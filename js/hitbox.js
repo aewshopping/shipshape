@@ -77,3 +77,83 @@ export function insideRigging(ship, x, y, h) {
   const l = toLocal(ship, x, y);
   return l.x >= RIGGING.xMin && l.x <= RIGGING.xMax && Math.abs(l.y) <= RIGGING.halfWidth;
 }
+
+// ---------------------------------------------------------------- collisions
+
+/** World-space hull outline of a ship (convex, counter-clockwise in screen space). */
+export function hullPolygon(ship) {
+  const c = Math.cos(ship.heading);
+  const s = Math.sin(ship.heading);
+  return HULL.outline.map(([lx, ly]) => ({
+    x: ship.x + lx * c - ly * s,
+    y: ship.y + lx * s + ly * c,
+    lx,
+    ly,
+  }));
+}
+
+function edgeNormals(poly) {
+  // Outward normal for each edge, whichever way the polygon winds.
+  let cx = 0;
+  let cy = 0;
+  for (const p of poly) { cx += p.x; cy += p.y; }
+  cx /= poly.length;
+  cy /= poly.length;
+  return poly.map((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    let nx = b.y - a.y;
+    let ny = -(b.x - a.x);
+    const len = Math.hypot(nx, ny) || 1;
+    nx /= len;
+    ny /= len;
+    if ((a.x - cx) * nx + (a.y - cy) * ny < 0) { nx = -nx; ny = -ny; }
+    return { x: nx, y: ny, i };
+  });
+}
+
+/**
+ * Contact between two ship hulls, found by testing each hull's outline
+ * vertices against the other (convex) hull. Returns null if they don't touch,
+ * otherwise the deepest penetration:
+ *   striker / struck: the ship whose vertex pokes into the other's hull,
+ *   point: that vertex (world x/y plus its local lx/ly on the striker),
+ *   normal: outward normal of the struck edge (world),
+ *   depth: penetration depth,
+ *   edge: index of the struck edge on the struck ship's outline.
+ */
+export function hullContact(a, b) {
+  const pa = hullPolygon(a);
+  const pb = hullPolygon(b);
+  let best = null;
+  for (const [striker, sp, struck, tp] of [[a, pa, b, pb], [b, pb, a, pa]]) {
+    const normals = edgeNormals(tp);
+    for (const v of sp) {
+      let maxD = -Infinity;
+      let edge = -1;
+      for (const n of normals) {
+        const e = tp[n.i];
+        const d = (v.x - e.x) * n.x + (v.y - e.y) * n.y; // signed distance outside this edge
+        if (d > maxD) { maxD = d; edge = n.i; }
+        if (maxD > 0) break; // outside: not penetrating
+      }
+      if (maxD >= 0) continue;
+      const depth = -maxD;
+      if (!best || depth > best.depth) {
+        const n = normals[edge];
+        best = { striker, struck, point: v, normal: { x: n.x, y: n.y }, depth, edge };
+      }
+    }
+  }
+  return best;
+}
+
+/** Classify an edge of the hull outline as stern, side or bow from its local normal. */
+export function edgeFace(edgeIndex) {
+  const o = HULL.outline;
+  const a = o[edgeIndex];
+  const b = o[(edgeIndex + 1) % o.length];
+  const mx = (a[0] + b[0]) / 2;
+  if (mx < -16) return 'stern';
+  if (mx > 6) return 'bow';
+  return 'side';
+}

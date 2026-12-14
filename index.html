@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Shipshape — Broadsides at Sea</title>
-  <meta name="claude:search" content="A turn-based age-of-sail naval duel played in the browser. Drag a ghost ship to plot your course, then both ships move at once while broadside cannons fire automatically. Bright 3D sea with waves, wakes and cannon smoke, viewed top-down. A WEGO tactics game similar to Steambirds, with sailing ships.">
+  <meta name="claude:search" content="A turn-based age-of-sail naval duel played in the browser. Drag a ghost ship to plot your course, then both ships move at once. Time your broadsides, choose round or chain shot, and ram for the kill. Bright 3D sea with waves, wakes and cannon smoke, viewed top-down. A WEGO tactics game similar to Steambirds, with sailing ships.">
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
     {
@@ -46,6 +46,23 @@
     <div id="hint" class="hidden"></div>
 
     <footer id="controls">
+      <div id="gun-row">
+        <button id="btn-fire-port" class="fire-btn port" type="button" data-side="port">
+          <span class="fire-title"><span class="wide">Fire </span>Port</span>
+          <span class="fire-status">Ready</span>
+          <span class="fire-reload"></span>
+        </button>
+        <button id="btn-ammo" type="button" aria-label="Change shot">
+          <span class="ammo-name">Round shot</span>
+          <span class="ammo-note">Tap to swap</span>
+        </button>
+        <button id="btn-fire-starboard" class="fire-btn starboard" type="button" data-side="starboard">
+          <span class="fire-title"><span class="wide">Fire </span>Starboard</span>
+          <span class="fire-status">Ready</span>
+          <span class="fire-reload"></span>
+        </button>
+      </div>
+      <div id="main-row">
       <button id="btn-view" class="icon-btn" type="button" aria-label="Change camera angle" title="Change camera angle">
         <span class="icon">🔭</span>
       </button>
@@ -56,6 +73,7 @@
       <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle sound">
         <span class="icon">🔊</span>
       </button>
+      </div>
     </footer>
 
     <div id="overlay" class="screen">
@@ -63,11 +81,10 @@
         <h1>Shipshape</h1>
         <p class="subtitle">Broadsides on the open sea</p>
         <ul class="howto">
-          <li><b>Drag</b> the ghost ship to plot where you'll be at the end of the turn.</li>
-          <li><b>Short moves</b> are slow but turn tightly. <b>Long moves</b> are fast but turn wide. Ships have momentum, so speed builds up and drops off over several turns.</li>
-          <li>Press <b>Set Sail</b>. Both ships move at the same time.</li>
-          <li>Cannons fire <b>broadside</b> automatically when the enemy is inside a firing arc. Shots through the <b>stern</b> do double damage. Shots in the <b>sails</b> slow a ship, and with no sails it can't move.</li>
-          <li><b>Ram</b> the enemy's side or stern with your bow. The faster you hit, the more damage you do.</li>
+          <li><b>Drag</b> the ghost ship to plot where you'll be at the end of the turn. Ships carry momentum and turn slowly, so think a few turns ahead.</li>
+          <li>Guns fire <b>only when ordered</b>. Tap <b>Fire port</b> (red) or <b>Fire starboard</b> (green), then drag the marker along your course to choose the moment. Reloading takes over two turns.</li>
+          <li><b>Round shot</b> smashes hulls. <b>Chain shot</b> shreds sails, which slows the enemy. Close range and shots into the <b>stern</b> hit hardest.</li>
+          <li><b>Ram</b> square into their side at full speed to cripple them. Glancing blows do little.</li>
         </ul>
         <button id="btn-play" type="button">Weigh Anchor</button>
       </div>

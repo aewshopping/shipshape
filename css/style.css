@@ -7,6 +7,8 @@
   --enemy: #ff5a4e;
   --gold: #ffcf5a;
   --sail: #fff4dc;
+  --port: #ff5d5d;
+  --starboard: #3fe08a;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -160,7 +162,7 @@ html, body {
 #hint {
   position: absolute;
   left: 50%;
-  bottom: calc(100px + var(--safe-bottom));
+  bottom: calc(170px + var(--safe-bottom));
   transform: translateX(-50%);
   width: max-content;
   max-width: min(92vw, 560px);
@@ -185,10 +187,86 @@ html, body {
   right: 0;
   bottom: calc(14px + var(--safe-bottom));
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+#main-row,
+#gun-row {
+  display: flex;
   justify-content: center;
   align-items: center;
   gap: 14px;
-  pointer-events: none;
+}
+
+#gun-row { gap: 8px; }
+
+.fire-btn,
+#btn-ammo {
+  position: relative;
+  overflow: hidden;
+  width: 128px;
+  min-height: 58px;
+  padding: 6px 8px 8px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+  background: var(--panel-solid);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  border: 3px solid transparent;
+  transition: background-color 0.2s, border-color 0.2s, opacity 0.2s;
+}
+
+.fire-title {
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.fire-status,
+.ammo-note {
+  font-size: 16px;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+.fire-btn.port { border-color: var(--port); }
+.fire-btn.starboard { border-color: var(--starboard); }
+.fire-btn.port .fire-title { color: #ff9c9c; }
+.fire-btn.starboard .fire-title { color: #8ff0b8; }
+
+.fire-btn.armed.port { background: #b8323a; }
+.fire-btn.armed.starboard { background: #188a4f; }
+.fire-btn.armed .fire-title,
+.fire-btn.armed .fire-status { color: #fff; }
+
+.fire-btn:disabled { opacity: 0.6; cursor: default; }
+
+.fire-reload {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 5px;
+  width: 0;
+  background: rgba(255, 255, 255, 0.75);
+}
+
+#btn-ammo { width: 118px; }
+.ammo-name { font-size: 16px; font-weight: 800; white-space: nowrap; }
+#btn-ammo.chain { background: #4b3a6e; }
+#btn-ammo.warn .ammo-note { color: var(--gold); }
+#btn-ammo:disabled { opacity: 0.6; cursor: default; }
+
+@media (max-width: 420px) {
+  #gun-row { gap: 6px; width: 100%; padding: 0 8px; }
+  .fire-btn { flex: 1 1 0; width: auto; min-width: 0; padding: 6px 4px 8px; }
+  #btn-ammo { flex: 0.9 1 0; width: auto; min-width: 0; padding: 6px 4px 8px; }
+  .fire-title .wide { display: none; }
 }
 
 #controls button { pointer-events: auto; }
@@ -420,7 +498,8 @@ button {
 /* Hide the in-game HUD while the title card is up. */
 body.title #hud,
 body.title #controls,
-body.title #hint {
+body.title #hint,
+body.title #speed-tag {
   opacity: 0;
   pointer-events: none;
 }

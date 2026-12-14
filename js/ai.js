@@ -1,17 +1,24 @@
-// Computer captain. At the start of each planning phase it tries a fan of
-// candidate manoeuvres against a few guesses of what the player will do, and
-// picks the one that gives the best mix of guns-on-target, raking angles,
-// ramming chances and safety.
+// Computer captain. It plays by exactly the same rules and stats as the
+// player. At the start of each planning phase it:
+//   1. decides which shot to load,
+//   2. tries a fan of candidate manoeuvres against a few guesses of what the
+//      player will do, scoring the best firing moments, raking angles and
+//      ramming chances for both sides,
+//   3. times its broadsides along the chosen course, firing only when it
+//      expects to hit.
 
-import { GUNS, SIDES, TURN_TIME, RAM, HIT_FACE } from './config.js';
+import { GUNS, SIDES, TURN_TIME, HIT_FACE } from './config.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { arcTarget } from './ship.js';
-import { insideHull } from './hitbox.js';
+import { insideHull, entryFace } from './hitbox.js';
+import { rangeMult, ammoRange, ramDamage } from './combat.js';
 import { rand } from './util.js';
 
 const SAMPLES = 12;
 
-export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2.5 } = {}) {
+export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.3, threat = 5 } = {}) {
+  chooseAmmo(me, foe);
+
   const predictions = predictFoe(foe);
   const healthFrac = me.health / me.maxHealth;
   const fear = caution * (healthFrac < 0.35 ? 1.4 : 1);
@@ -23,7 +30,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2.
       const cmd = commandFromUV(u, v, me);
       let score = 0;
       for (const p of predictions) {
-        score += p.weight * evaluate(me, cmd, foe, p.cmd, aggression, fear);
+        score += p.weight * evaluate(me, cmd, foe, p.cmd, aggression, fear, threat);
       }
       score += rand(-noise, noise);
       if (score > bestScore) {
@@ -32,7 +39,18 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2.
       }
     }
   }
+
+  me.orders = planFire(me, best, foe, predictions, fireThreshold);
   return best;
+}
+
+/** Load round shot by default; chain shot to cripple a healthy, fast enemy. */
+function chooseAmmo(me, foe) {
+  if (me.ammo === 'chain') {
+    if (foe.sailFrac < 0.35 || foe.health < foe.maxHealth * 0.35) me.ammo = 'round';
+  } else if (foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.health > foe.health) {
+    me.ammo = 'chain';
+  }
 }
 
 function predictFoe(foe) {
@@ -57,29 +75,44 @@ function faceMult(to, from) {
   return 1;
 }
 
-/** Estimated ram damage if `a`'s prow is inside `b` at these poses. */
-function ramValue(a, b) {
-  const tip = {
-    x: a.x + Math.cos(a.heading) * RAM.prow,
-    y: a.y + Math.sin(a.heading) * RAM.prow,
-  };
-  if (!insideHull(b, tip.x, tip.y, 2)) return 0;
-  const fx = Math.cos(a.heading);
-  const fy = Math.sin(a.heading);
-  const closing = a.speed - b.speed * (Math.cos(b.heading) * fx + Math.sin(b.heading) * fy);
-  if (closing < RAM.minClosing) return 0;
-  const head = Math.cos(a.heading - b.heading);
-  const face = head > 0.7 ? RAM.face.stern : head < -0.7 ? RAM.face.bow : RAM.face.side;
-  return closing * RAM.damagePerSpeed * face;
+/** How worthwhile a broadside of `ammo` from `side` would be right now (0 = no shot). */
+function shotValue(shooter, side, target, ammo, targetSailFrac) {
+  const a = arcTarget(shooter, side, target, ammoRange(ammo));
+  if (!a) return 0;
+  const useful = ammo === 'round' ? 1 : targetSailFrac > 0.3 ? 0.85 : 0.2;
+  return rangeMult(a.dist) * faceMult(target, shooter) * useful;
 }
 
-function evaluate(me, cmd, foe, foeCmd, aggression, fear) {
+/** Estimated ram damage if `a`'s prow is inside `b` at these poses. */
+function ramValue(a, b) {
+  const fx = Math.cos(a.heading);
+  const fy = Math.sin(a.heading);
+  const tip = { x: a.x + fx * 17, y: a.y + fy * 17, h: 2 };
+  if (!insideHull(b, tip.x, tip.y, 2)) return 0;
+  const back = { x: tip.x - fx * 6, y: tip.y - fy * 6, h: 2 };
+  const face = entryFace(b, back, tip);
+  const bf = { x: Math.cos(b.heading), y: Math.sin(b.heading) };
+  // Inward normal of the struck face.
+  let n;
+  if (face === 'stern') n = bf;
+  else if (face === 'bow') n = { x: -bf.x, y: -bf.y };
+  else {
+    const side = -(tip.x - b.x) * bf.y + (tip.y - b.y) * bf.x; // + = starboard
+    n = side > 0 ? { x: bf.y, y: -bf.x } : { x: -bf.y, y: bf.x };
+  }
+  const closing = (a.speed * fx - b.speed * bf.x) * n.x + (a.speed * fy - b.speed * bf.y) * n.y;
+  return ramDamage(closing, face === 'deck' ? 'side' : face, true);
+}
+
+function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
   const dt = TURN_TIME / SAMPLES;
-  const myReload = { ...me.reload };
-  const foeReload = { ...foe.reload };
   let score = 0;
   let pm = me.pose;
   let pf = foe.pose;
+  const myBest = { port: 0, starboard: 0 };
+  const foeBest = { port: 0, starboard: 0 };
+  const myReady = { port: me.readyAt('port'), starboard: me.readyAt('starboard') };
+  const foeReady = { port: foe.readyAt('port'), starboard: foe.readyAt('starboard') };
   let rammed = false;
   let gotRammed = false;
   for (let i = 1; i <= SAMPLES; i++) {
@@ -87,33 +120,22 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear) {
     pm = poseAt(me.pose, cmd, t);
     pf = poseAt(foe.pose, foeCmd, t);
     for (const side of SIDES) {
-      myReload[side] -= dt;
-      foeReload[side] -= dt;
-      if (myReload[side] <= 0) {
-        const a = arcTarget(pm, side, pf);
-        if (a) {
-          score += 10 * aggression * (1 - 0.5 * a.dist / GUNS.range) * faceMult(pf, pm);
-          myReload[side] = GUNS.reload;
-        }
-      }
-      if (foeReload[side] <= 0) {
-        const a = arcTarget(pf, side, pm);
-        if (a) {
-          score -= 9 * fear * (1 - 0.5 * a.dist / GUNS.range) * faceMult(pm, pf);
-          foeReload[side] = GUNS.reload;
-        }
-      }
+      if (t >= myReady[side]) myBest[side] = Math.max(myBest[side], shotValue(pm, side, pf, me.ammo, foe.sailFrac));
+      if (t >= foeReady[side]) foeBest[side] = Math.max(foeBest[side], shotValue(pf, side, pm, foe.ammo, me.sailFrac));
     }
     if (!rammed) {
       const r = ramValue(pm, pf);
-      if (r > 0) { score += r * 0.8 * aggression; rammed = true; }
+      if (r > 0) { score += r * 0.6 * aggression; rammed = true; }
     }
     if (!gotRammed) {
       const r = ramValue(pf, pm);
-      if (r > 0) { score -= r * fear; gotRammed = true; }
+      if (r > 0) { score -= r * 0.8 * fear; gotRammed = true; }
     }
-    const d = Math.hypot(pm.x - pf.x, pm.y - pf.y);
-    if (d < 30 && !rammed) score -= 2; // pointless scraping
+  }
+  // Assume each loaded broadside is fired at its best moment, by both sides.
+  for (const side of SIDES) {
+    score += 12 * aggression * myBest[side];
+    score -= threat * fear * foeBest[side];
   }
 
   // Set up the next turn: good range, enemy roughly abeam, not in their arcs,
@@ -121,15 +143,42 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear) {
   const dx = pf.x - pm.x;
   const dy = pf.y - pm.y;
   const d = Math.hypot(dx, dy) || 1;
-  const ideal = GUNS.range * 0.6;
+  const ideal = GUNS.range * 0.45;
   score -= Math.abs(d - ideal) * 0.05;
-  if (d > GUNS.range * 1.4) score -= (d - GUNS.range * 1.4) * 0.1;
+  // Hanging about out of range wins nothing: close the distance.
+  if (d > GUNS.range * 0.9) score -= (d - GUNS.range * 0.9) * 0.2 * aggression;
   const rel = Math.atan2(dy, dx) - pm.heading;
   const abeam = Math.abs(Math.sin(rel));
-  score += 4 * aggression * abeam * abeam;
+  if (d < GUNS.range) score += 3 * aggression * abeam * abeam;
   const relFoe = Math.atan2(-dy, -dx) - pf.heading;
   const exposed = Math.abs(Math.sin(relFoe));
   score -= 3 * fear * exposed * exposed;
-  if (Math.cos(relFoe) < -0.8) score += 3 * aggression; // astern of them
+  if (Math.cos(relFoe) < -0.8) score += 4 * aggression; // astern of them
+  if (Math.cos(relFoe) > 0.85 && d < 60) score -= 3 * fear; // across their bows: ram danger
   return score;
 }
+
+/** Choose when (if at all) to fire each broadside along the chosen course. */
+function planFire(me, cmd, foe, predictions, threshold) {
+  const orders = { port: null, starboard: null };
+  const steps = 30;
+  for (const side of SIDES) {
+    const ready = me.readyAt(side);
+    if (!Number.isFinite(ready)) continue;
+    let bestT = null;
+    let bestV = 0;
+    for (let i = 0; i <= steps; i++) {
+      const t = (i / steps) * TURN_TIME;
+      if (t < ready) continue;
+      const pm = poseAt(me.pose, cmd, t);
+      let v = 0;
+      for (const p of predictions) {
+        v += p.weight * shotValue(pm, side, poseAt(foe.pose, p.cmd, t), me.ammo, foe.sailFrac);
+      }
+      if (v > bestV) { bestV = v; bestT = t; }
+    }
+    if (bestT != null && bestV >= threshold) orders[side] = Math.min(TURN_TIME, bestT + rand(-0.05, 0.05));
+  }
+  return orders;
+}
+

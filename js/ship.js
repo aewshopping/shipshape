@@ -27,10 +27,16 @@ export class Ship {
     this.active = null;   // command being executed this turn
     this.turnTime = 0;
     this.impact = 1;      // speed multiplier after a collision this turn
-    this.ramCooldown = new Map();
+    this.push = { x: 0, y: 0 }; // sideways shove from a collision, decays
+    // Guns: seconds until each side is loaded, what each side holds, and
+    // which shot the crew loads next.
     this.reload = { port: 0, starboard: 0 };
-    this.collideCooldown = 0;
-    this.lastFired = { port: -99, starboard: -99 };
+    this.loaded = { port: 'round', starboard: 'round' };
+    this.ammo = 'round';
+    // Fire orders for the coming turn: seconds into the turn, or null.
+    this.orders = { port: null, starboard: null };
+    this.activeOrders = { port: null, starboard: null };
+    this.contacts = new Map(); // ship id -> seconds of contact memory left
   }
 
   get pose() {
@@ -62,10 +68,40 @@ export class Ship {
   }
 
   /** Lock in the planned command for the turn that is about to play out. */
+  /**
+   * Seconds into the coming turn at which `side` can fire the currently
+   * selected shot (Infinity if not this turn).
+   */
+  readyAt(side) {
+    let t;
+    if (this.loaded[side] === this.ammo) t = 0;
+    else if (this.loaded[side]) t = GUNS.switchTime; // must draw the other shot first
+    else t = this.reload[side];
+    return t <= TURN_TIME ? t : Infinity;
+  }
+
+  /** Seconds until `side` is loaded with the selected shot (for display). */
+  readyIn(side) {
+    if (this.loaded[side] === this.ammo) return 0;
+    if (this.loaded[side]) return GUNS.switchTime;
+    return this.reload[side];
+  }
+
   beginTurn() {
     this.turnTime = 0;
     this.impact = 1;
+    this.activeOrders = { port: null, starboard: null };
     if (!this.alive) return;
+    for (const side of SIDES) {
+      // Changing shot means drawing the old charge and reloading.
+      if (this.loaded[side] && this.loaded[side] !== this.ammo) {
+        this.loaded[side] = null;
+        this.reload[side] = GUNS.switchTime;
+      }
+      const t = this.orders[side];
+      if (t != null && t >= this.readyAt(side) - 1e-6) this.activeOrders[side] = t;
+    }
+    this.orders = { port: null, starboard: null };
     // The plan always starts from the speed the ship actually has now.
     this.active = { ...this.command, v0: this.speed };
   }
@@ -94,12 +130,27 @@ export class Ship {
     this.x += Math.cos(mid) * this.speed * dt;
     this.y += Math.sin(mid) * this.speed * dt;
     this.heading += this.turnRate * dt;
-    for (const side of SIDES) this.reload[side] = Math.max(0, this.reload[side] - dt);
-    this.collideCooldown = Math.max(0, this.collideCooldown - dt);
-    for (const [id, t] of this.ramCooldown) {
-      if (t - dt <= 0) this.ramCooldown.delete(id);
-      else this.ramCooldown.set(id, t - dt);
+    this.x += this.push.x * dt;
+    this.y += this.push.y * dt;
+    const k = Math.exp(-1.6 * dt);
+    this.push.x *= k;
+    this.push.y *= k;
+    for (const [id, t] of this.contacts) {
+      if (t <= dt) this.contacts.delete(id);
+      else this.contacts.set(id, t - dt);
     }
+    for (const side of SIDES) {
+      if (this.reload[side] > 0) {
+        this.reload[side] = Math.max(0, this.reload[side] - dt);
+        if (this.reload[side] === 0 && !this.loaded[side] && this.alive) this.loaded[side] = this.ammo;
+      }
+    }
+  }
+
+  /** Mark a side as fired: it is empty and starts reloading. */
+  fired(side) {
+    this.loaded[side] = null;
+    this.reload[side] = GUNS.reload;
   }
 
   damageSails(amount) {
@@ -121,8 +172,10 @@ export class Ship {
     return false;
   }
 
+  /** 1 when loaded, otherwise progress through the reload. */
   reloadFraction(side) {
-    return 1 - this.reload[side] / GUNS.reload;
+    if (this.loaded[side]) return 1;
+    return Math.max(0, 1 - this.reload[side] / GUNS.reload);
   }
 }
 
@@ -142,11 +195,11 @@ export function hullPoints(pose, length = SHIP.length) {
  * Is the point (tx,ty) inside the broadside arc on `side` of a ship at `pose`?
  * Returns the distance if so, otherwise -1.
  */
-export function inArc(pose, side, tx, ty) {
+export function inArc(pose, side, tx, ty, range = GUNS.range) {
   const dx = tx - pose.x;
   const dy = ty - pose.y;
   const d = Math.hypot(dx, dy);
-  if (d < GUNS.minRange || d > GUNS.range) return -1;
+  if (d < GUNS.minRange || d > range) return -1;
   const s = Math.sin(pose.heading);
   const c = Math.cos(pose.heading);
   const nx = side === 'starboard' ? -s : s;
@@ -156,9 +209,9 @@ export function inArc(pose, side, tx, ty) {
 }
 
 /** First hull point of `target` that lies in the arc, or null. */
-export function arcTarget(pose, side, targetPose) {
+export function arcTarget(pose, side, targetPose, range = GUNS.range) {
   for (const p of hullPoints(targetPose)) {
-    const d = inArc(pose, side, p.x, p.y);
+    const d = inArc(pose, side, p.x, p.y, range);
     if (d >= 0) return { ...p, dist: d };
   }
   return null;

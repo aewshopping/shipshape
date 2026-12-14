@@ -1,10 +1,14 @@
-// Flat on-the-water planning graphics: reachable area, the planned course,
-// the ghost ship at the end point and broadside firing arcs.
+// Flat on-the-water planning graphics: where each ship can reach, the
+// planned course, the ghost ship at the end point, broadside firing arcs and
+// the fire markers that time each broadside.
 
 import * as THREE from 'three';
 import { GUNS, SIDES, TURN_TIME } from './config.js';
 import { commandFromUV, poseAt } from './movement.js';
 import { buildGhostModel } from './shipModel.js';
+
+export const SIDE_COLORS = { port: 0xff5d5d, starboard: 0x3fe08a }; // navigation-light colours
+export const ENEMY_ARC_COLOR = 0xffbe3d;
 
 /** Material that draws over the ocean but under the ships. */
 function surfaceMaterial(color, opacity) {
@@ -23,33 +27,51 @@ function surfaceMaterial(color, opacity) {
 
 const OVERLAY_Y = 0.5;
 
-/** Two broadside wedges that follow a ship and show reload state. */
+/** Broadside wedges that follow a ship and show reload state. */
 export class ArcDisplay {
-  constructor(scene, color, { baseOpacity = 0.2, renderOrder = 1 } = {}) {
+  /**
+   * @param {THREE.Scene} scene
+   * @param {number|{port:number,starboard:number}} color one colour or one per side
+   */
+  constructor(scene, color, { baseOpacity = 0.2, renderOrder = 1, sides = SIDES, range = GUNS.range } = {}) {
     this.group = new THREE.Group();
-    this.color = color;
     this.baseOpacity = baseOpacity;
+    this.range = range;
     this.sides = {};
-    for (const side of SIDES) {
+    for (const side of sides) {
+      const c = typeof color === 'object' ? color[side] : color;
       const centre = side === 'starboard' ? -Math.PI / 2 : Math.PI / 2;
       const start = centre - GUNS.arcHalf;
       const len = GUNS.arcHalf * 2;
-      const fillGeo = new THREE.RingGeometry(4, GUNS.range, 24, 1, start, len);
-      fillGeo.rotateX(-Math.PI / 2);
-      const fill = new THREE.Mesh(fillGeo, surfaceMaterial(color, baseOpacity));
+      const fill = new THREE.Mesh(new THREE.BufferGeometry(), surfaceMaterial(c, baseOpacity));
       fill.renderOrder = renderOrder;
-      const edgeMat = surfaceMaterial(color, 0.75);
-      const edge = new THREE.Mesh(new THREE.BufferGeometry(), edgeMat);
+      const edge = new THREE.Mesh(new THREE.BufferGeometry(), surfaceMaterial(c, 0.75));
       edge.renderOrder = renderOrder;
       this.group.add(fill, edge);
-      this.sides[side] = { fill, edge, start, len, lastFrac: -1 };
+      this.sides[side] = { fill, edge, start, len, lastFrac: -1, lastRange: -1 };
     }
     this.group.position.y = OVERLAY_Y;
     scene.add(this.group);
+    this.setRange(range);
   }
 
   set visible(v) {
     this.group.visible = v;
+  }
+
+  /** Change the drawn range (e.g. shorter for chain shot). */
+  setRange(range) {
+    this.range = range;
+    for (const side of Object.keys(this.sides)) {
+      const s = this.sides[side];
+      if (s.lastRange === range) continue;
+      s.lastRange = range;
+      s.lastFrac = -1;
+      s.fill.geometry.dispose();
+      const g = new THREE.RingGeometry(4, range, 24, 1, s.start, s.len);
+      g.rotateX(-Math.PI / 2);
+      s.fill.geometry = g;
+    }
   }
 
   setPose(x, z, heading) {
@@ -59,28 +81,62 @@ export class ArcDisplay {
 
   /** fracs: {port, starboard} reload fractions in [0,1]; 1 = loaded. */
   setReload(fracs, emphasis = 1) {
-    for (const side of SIDES) {
+    for (const side of Object.keys(this.sides)) {
       const s = this.sides[side];
-      const f = Math.round(fracs[side] * 40) / 40;
+      const f = Math.round((fracs[side] ?? 1) * 40) / 40;
       const loaded = f >= 1;
       s.fill.material.opacity = this.baseOpacity * emphasis * (loaded ? 1 : 0.35);
-      s.edge.material.opacity = (loaded ? 0.85 : 0.55) * emphasis;
+      s.edge.material.opacity = (loaded ? 0.9 : 0.55) * emphasis;
       if (f !== s.lastFrac) {
         s.lastFrac = f;
         s.edge.geometry.dispose();
         const len = Math.max(0.001, s.len * f);
-        const g = new THREE.RingGeometry(GUNS.range - 3, GUNS.range, 24, 1, s.start + (s.len - len) / 2, len);
+        const g = new THREE.RingGeometry(this.range - 3, this.range, 24, 1, s.start + (s.len - len) / 2, len);
         g.rotateX(-Math.PI / 2);
         s.edge.geometry = g;
       }
     }
   }
+}
 
-  setOpacityScale(k) {
-    for (const side of SIDES) {
-      this.sides[side].fill.material.opacity *= k;
-      this.sides[side].edge.material.opacity *= k;
+/** A filled region covering every end point a ship can reach this turn. */
+class ReachFan {
+  constructor(parent, color, opacity) {
+    this.NU = 6;
+    this.NV = 24;
+    const verts = new Float32Array((this.NU + 1) * (this.NV + 1) * 3);
+    const idx = [];
+    for (let i = 0; i < this.NU; i++) {
+      for (let j = 0; j < this.NV; j++) {
+        const a = i * (this.NV + 1) + j;
+        const c = a + (this.NV + 1);
+        idx.push(a, c, a + 1, a + 1, c, c + 1);
+      }
     }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    geo.setIndex(idx);
+    this.mesh = new THREE.Mesh(geo, surfaceMaterial(color, opacity));
+    this.mesh.renderOrder = 1;
+    this.mesh.frustumCulled = false;
+    parent.add(this.mesh);
+  }
+
+  setShip(ship) {
+    const pose = ship.pose;
+    const pos = this.mesh.geometry.attributes.position;
+    for (let i = 0; i <= this.NU; i++) {
+      for (let j = 0; j <= this.NV; j++) {
+        const p = poseAt(pose, commandFromUV(i / this.NU, (j / this.NV) * 2 - 1, ship));
+        pos.setXYZ(i * (this.NV + 1) + j, p.x, OVERLAY_Y, p.y);
+      }
+    }
+    pos.needsUpdate = true;
+    this.mesh.geometry.computeBoundingSphere();
+  }
+
+  get positions() {
+    return this.mesh.geometry.attributes.position;
   }
 }
 
@@ -91,27 +147,8 @@ export class PlanOverlay {
     this.group = new THREE.Group();
     scene.add(this.group);
 
-    // Reachable region: a grid of end points over (speed, turn).
-    this.NU = 8;
-    this.NV = 28;
-    const verts = new Float32Array((this.NU + 1) * (this.NV + 1) * 3);
-    const idx = [];
-    for (let i = 0; i < this.NU; i++) {
-      for (let j = 0; j < this.NV; j++) {
-        const a = i * (this.NV + 1) + j;
-        const b = a + 1;
-        const c = a + (this.NV + 1);
-        const d = c + 1;
-        idx.push(a, c, b, b, c, d);
-      }
-    }
-    const fanGeo = new THREE.BufferGeometry();
-    fanGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-    fanGeo.setIndex(idx);
-    this.fan = new THREE.Mesh(fanGeo, surfaceMaterial(0xffffff, 0.13));
-    this.fan.renderOrder = 1;
-    this.fan.frustumCulled = false;
-    this.group.add(this.fan);
+    this.fan = new ReachFan(this.group, 0xffffff, 0.13);
+    this.enemyFan = new ReachFan(this.group, ENEMY_ARC_COLOR, 0.1);
 
     // Course ribbon (rebuilt as the plan changes).
     this.path = new THREE.Mesh(new THREE.BufferGeometry(), surfaceMaterial(0xffffff, 0.95));
@@ -135,53 +172,76 @@ export class PlanOverlay {
     this.handleFill.renderOrder = 2;
     this.group.add(this.handleFill);
 
-    // Arcs at the planned end point.
-    this.ghostArcs = new ArcDisplay(scene, 0xffffff, { baseOpacity: 0.07, renderOrder: 1 });
+    // Faint arcs at the planned end point.
+    this.ghostArcs = new ArcDisplay(scene, 0xffffff, { baseOpacity: 0.06, renderOrder: 1 });
 
+    // Fire markers: a disc on the course plus that side's arc at that moment.
+    this.markers = {};
+    for (const side of SIDES) {
+      const color = SIDE_COLORS[side];
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32), surfaceMaterial(color, 0.95));
+      disc.geometry.rotateX(-Math.PI / 2);
+      disc.renderOrder = 4;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 32), surfaceMaterial(0xffffff, 0.95));
+      ring.geometry.rotateX(-Math.PI / 2);
+      ring.renderOrder = 4;
+      const g = new THREE.Group();
+      g.add(disc, ring);
+      g.visible = false;
+      this.group.add(g);
+      const arc = new ArcDisplay(scene, color, { baseOpacity: 0.3, renderOrder: 2, sides: [side] });
+      arc.visible = false;
+      this.markers[side] = { group: g, arc, time: null, pose: null };
+    }
+
+    this.samples = [];
     this.endPose = null;
     this.handleRadius = 24;
-    this.dragging = false;
+    this.markerRadius = 9;
+    this.dragging = null; // 'ghost' | 'port' | 'starboard' | null
+    this._visible = true;
   }
 
   set visible(v) {
+    this._visible = v;
     this.group.visible = v;
     this.ghostArcs.visible = v;
+    for (const side of SIDES) {
+      const m = this.markers[side];
+      m.arc.visible = v && m.time != null;
+    }
   }
 
   get visible() {
-    return this.group.visible;
+    return this._visible;
   }
 
-  /** Rebuild the reachable fan for a ship (depends on its speed and sails). */
-  setStart(ship) {
-    const pose = ship.pose;
-    const pos = this.fan.geometry.attributes.position;
-    for (let i = 0; i <= this.NU; i++) {
-      for (let j = 0; j <= this.NV; j++) {
-        const cmd = commandFromUV(i / this.NU, (j / this.NV) * 2 - 1, ship);
-        const p = poseAt(pose, cmd);
-        pos.setXYZ(i * (this.NV + 1) + j, p.x, OVERLAY_Y, p.y);
-      }
+  /** Rebuild the reachable fans for the player and the enemy. */
+  setStart(ship, enemy) {
+    this.fan.setShip(ship);
+    if (enemy && enemy.alive) {
+      this.enemyFan.setShip(enemy);
+      this.enemyFan.mesh.visible = true;
+    } else {
+      this.enemyFan.mesh.visible = false;
     }
-    pos.needsUpdate = true;
-    this.fan.geometry.computeBoundingSphere();
   }
 
   /** Update the course ribbon, ghost and arcs for a command. */
-  setPlan(pose, cmd, { worldPerPx = 1, reload } = {}) {
+  setPlan(pose, cmd, { worldPerPx = 1, reload, range = GUNS.range } = {}) {
     const end = poseAt(pose, cmd);
     this.endPose = end;
 
-    // Dashed ribbon along the course, ending behind the ghost. Speed changes
-    // during the turn, so sample by time and measure distance as we go.
-    const width = Math.max(2.2, worldPerPx * 5);
+    // Sample the course by time; speed changes along it.
     const N = 90;
     const samples = [];
     const cum = [0];
     for (let i = 0; i <= N; i++) {
-      samples.push(poseAt(pose, cmd, (i / N) * TURN_TIME));
+      const t = (i / N) * TURN_TIME;
+      samples.push({ ...poseAt(pose, cmd, t), t });
       if (i > 0) cum.push(cum[i - 1] + Math.hypot(samples[i].x - samples[i - 1].x, samples[i].y - samples[i - 1].y));
     }
+    this.samples = samples;
     const total = cum[N];
     const at = (dist) => {
       let i = 1;
@@ -192,7 +252,10 @@ export class PlanOverlay {
       const a1 = samples[i];
       return { x: a0.x + (a1.x - a0.x) * f, y: a0.y + (a1.y - a0.y) * f, heading: a0.heading + (a1.heading - a0.heading) * f };
     };
-    const stopAt = Math.max(0, total - 17); // stop at the ghost's stern
+
+    // Dashed ribbon, ending behind the ghost.
+    const width = Math.max(2.2, worldPerPx * 5);
+    const stopAt = Math.max(0, total - 17);
     const dash = Math.max(5, worldPerPx * 14);
     const gap = dash * 0.6;
     const positions = [];
@@ -221,20 +284,87 @@ export class PlanOverlay {
     this.ghost.position.set(end.x, 0, end.y);
     this.ghost.rotation.y = -end.heading;
 
+    this.ghostArcs.setRange(range);
     this.ghostArcs.setPose(end.x, end.y, end.heading);
     if (reload) this.ghostArcs.setReload(reload, 1);
 
     this.handleRadius = Math.max(22, worldPerPx * 38);
     this.handle.position.set(end.x, OVERLAY_Y, end.y);
     this.handleFill.position.copy(this.handle.position);
+
+    this.markerRadius = Math.max(7, worldPerPx * 22);
+    this.range = range;
+    this.#placeMarkers();
+  }
+
+  /** Pose on the planned course at time t (interpolated from samples). */
+  poseAtTime(t) {
+    const s = this.samples;
+    if (!s.length) return null;
+    const f = Math.max(0, Math.min(1, t / TURN_TIME)) * (s.length - 1);
+    const i = Math.min(s.length - 2, Math.floor(f));
+    const k = f - i;
+    const a = s[i];
+    const b = s[i + 1];
+    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, heading: a.heading + (b.heading - a.heading) * k };
+  }
+
+  /** Time on the course closest to a world point, no earlier than tMin. */
+  timeNearest(x, y, tMin = 0) {
+    let best = TURN_TIME;
+    let bd = Infinity;
+    for (const s of this.samples) {
+      if (s.t < tMin - 1e-6) continue;
+      const d = (s.x - x) ** 2 + (s.y - y) ** 2;
+      if (d < bd) { bd = d; best = s.t; }
+    }
+    return best;
+  }
+
+  /** orders: {port: t|null, starboard: t|null} */
+  setOrders(orders) {
+    for (const side of SIDES) this.markers[side].time = orders[side];
+    this.#placeMarkers();
+  }
+
+  #placeMarkers() {
+    for (const side of SIDES) {
+      const m = this.markers[side];
+      const on = m.time != null && this.samples.length > 0;
+      m.group.visible = on;
+      m.arc.visible = on && this._visible;
+      if (!on) { m.pose = null; continue; }
+      const p = this.poseAtTime(m.time);
+      m.pose = p;
+      // Nudge the disc out toward its own side so port and starboard markers
+      // at the same moment don't sit on top of each other.
+      const s = side === 'starboard' ? 1 : -1;
+      const off = this.markerRadius * 0.9;
+      m.group.position.set(p.x - Math.sin(p.heading) * off * s, OVERLAY_Y, p.y + Math.cos(p.heading) * off * s);
+      m.group.scale.setScalar(this.markerRadius);
+      m.arc.setRange(this.range);
+      m.arc.setPose(p.x, p.y, p.heading);
+      m.arc.setReload({ [side]: 1 }, 1);
+    }
+  }
+
+  /** World position of a fire marker's disc. */
+  markerWorld(side) {
+    const m = this.markers[side];
+    return m.group.visible ? { x: m.group.position.x, y: m.group.position.z } : null;
   }
 
   update(time) {
-    const pulse = this.dragging ? 1.12 : 1 + Math.sin(time * 4) * 0.06;
+    const pulse = this.dragging === 'ghost' ? 1.12 : 1 + Math.sin(time * 4) * 0.06;
     const r = this.handleRadius * pulse;
     this.handle.scale.setScalar(r);
     this.handleFill.scale.setScalar(r);
-    this.handle.material.opacity = this.dragging ? 1 : 0.85;
+    this.handle.material.opacity = this.dragging === 'ghost' ? 1 : 0.85;
     this.ghostMat.opacity = 0.42 + Math.sin(time * 3) * 0.06;
+    for (const side of SIDES) {
+      const m = this.markers[side];
+      if (!m.group.visible) continue;
+      m.group.scale.setScalar(this.markerRadius * (this.dragging === side ? 1.25 : 1 + Math.sin(time * 5) * 0.05));
+    }
   }
 }

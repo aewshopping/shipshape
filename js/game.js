@@ -1,14 +1,14 @@
 // Ties everything together: renderer, scene, turn phases and the main loop.
 
 import * as THREE from 'three';
-import { TURN_TIME, SIM_STEP, SHIP, GUNS } from './config.js';
-import { Ship } from './ship.js';
-import { Combat } from './combat.js';
+import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES } from './config.js';
+import { Ship, inArc } from './ship.js';
+import { Combat, ammoRange } from './combat.js';
 import { planEnemyMove } from './ai.js';
-import { commandToward, commandFromUV, holdSpeedU } from './movement.js';
+import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { createOcean } from './ocean.js';
 import { ShipView } from './shipView.js';
-import { ArcDisplay, PlanOverlay } from './overlay.js';
+import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR } from './overlay.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
@@ -58,17 +58,25 @@ export class Game {
     this.input = new PlanInput(canvas, {
       enabled: () => this.phase === 'planning',
       pick: (x, y) => this.#pick(x, y),
-      handle: () => this.#handleScreen(),
-      handleWorld: () => (this.overlay.endPose ? { x: this.overlay.endPose.x, y: this.overlay.endPose.y } : null),
-      onStart: () => {
-        this.overlay.dragging = true;
+      grab: (x, y, world) => this.#grab(x, y, world),
+      hover: (x, y) => {
+        const g = this.#grab(x, y, null);
+        return g && g.kind !== 'sea';
+      },
+      onStart: (kind) => {
+        this.overlay.dragging = kind === 'sea' ? 'ghost' : kind;
         this.ui.hideHint();
       },
-      onDrag: (p) => this.#dragTo(p),
-      onEnd: () => { this.overlay.dragging = false; },
+      onDrag: (kind, p) => {
+        if (kind === 'port' || kind === 'starboard') this.#dragMarker(kind, p);
+        else this.#dragTo(p);
+      },
+      onEnd: () => { this.overlay.dragging = null; },
     });
 
     this.ui.onGo(() => this.endPlanning());
+    this.ui.onFire((side) => this.toggleFire(side));
+    this.ui.onAmmo(() => this.toggleAmmo());
     this.ui.onView(() => {
       const v = this.rig.cycleView();
       this.ui.setViewName(v.name);
@@ -85,6 +93,12 @@ export class Game {
         this.endPlanning();
       } else if (e.key === 'v' || e.key === 'V') {
         this.ui.viewBtn.click();
+      } else if (e.key === 'q' || e.key === 'Q') {
+        this.toggleFire('port');
+      } else if (e.key === 'e' || e.key === 'E') {
+        this.toggleFire('starboard');
+      } else if (e.key === 'a' || e.key === 'A') {
+        this.toggleAmmo();
       }
     });
 
@@ -153,16 +167,17 @@ export class Game {
     this.ships = [this.player, this.enemy];
     this.views = this.ships.map((s) => new ShipView(s, this.scene));
     this.arcs = [
-      new ArcDisplay(this.scene, 0xd9f6ff, { baseOpacity: 0.14 }),
-      new ArcDisplay(this.scene, 0xff6b5e, { baseOpacity: 0.16 }),
+      new ArcDisplay(this.scene, SIDE_COLORS, { baseOpacity: 0.13 }),
+      new ArcDisplay(this.scene, ENEMY_ARC_COLOR, { baseOpacity: 0.13 }),
     ];
+    this.enemyAmmo = this.enemy.ammo;
     this.turn = 1;
     this.ui.setTurn(1);
     this.ui.setHealth('player', 1);
     this.ui.setHealth('enemy', 1);
     this.ui.setSails('player', 1);
     this.ui.setSails('enemy', 1);
-    this.overlay.setStart(this.player);
+    this.overlay.setStart(this.player, this.enemy);
     this.#frameCamera(true);
   }
 
@@ -180,11 +195,19 @@ export class Game {
 
   beginPlanning() {
     this.phase = 'planning';
+    // The enemy plans first, in secret, from the same information you have.
     this.enemy.command = planEnemyMove(this.enemy, this.player);
-    // Default plan: hold the current speed and keep the same rudder.
+    if (this.enemy.ammo !== this.enemyAmmo) {
+      this.enemyAmmo = this.enemy.ammo;
+      const e = this.#project(this.enemy.x, 0, this.enemy.y);
+      this.ui.popup(`Loading ${AMMO[this.enemy.ammo].name.toLowerCase()}!`, e.x, e.y - 50, 'sails');
+    }
+    // Default plan: hold the current speed and keep the same rudder, guns silent.
     const p = this.player;
     p.command = commandFromUV(holdSpeedU(p), p.command.v ?? 0, p);
-    this.overlay.setStart(p);
+    p.orders = { port: null, starboard: null };
+    this.overlay.setStart(p, this.enemy);
+    this.overlay.setOrders(p.orders);
     this.#frameCamera(false);
     this.#refreshPlan();
     this.overlay.visible = true;
@@ -193,8 +216,10 @@ export class Game {
     this.ui.setGo({ enabled: true, label: 'Set Sail', progress: 0 });
     const hints = [
       'Drag the glowing ring to plot your course, then press Set Sail.',
-      'Ships have momentum: speed can only change a little each turn. Short moves turn tighter.',
-      'Fire through the enemy\'s stern for double damage, or ram their side with your bow!',
+      'Guns fire only when ordered. Tap Fire port (red) or Fire starboard (green), then drag the marker along your course to time the shot.',
+      'The orange fan shows everywhere the enemy can reach this turn. Predict where they will be!',
+      'Close-range and stern shots hit hardest. Firing in a hard turn spreads the shot.',
+      'Chain shot shreds sails; round shot sinks ships. Ram square into their side at full speed to cripple them.',
     ];
     if (this.hintTurns < hints.length) this.ui.showHint(hints[this.hintTurns]);
     else this.ui.hideHint();
@@ -210,6 +235,7 @@ export class Game {
     this.acc = 0;
     for (const s of this.ships) s.beginTurn();
     this.overlay.visible = false;
+    this.overlay.setOrders({ port: null, starboard: null });
     this.ui.hideHint();
     this.ui.setPhase('Under sail…');
     this.ui.setGo({ enabled: false, label: 'Sailing…', progress: 0 });
@@ -257,12 +283,23 @@ export class Game {
     };
   }
 
-  #handleScreen() {
+  /** What is under the pointer: a fire marker, the ghost, or open sea. */
+  #grab(px, py, world) {
+    const wpp = this.rig.worldPerPixel(this.viewport.h);
+    for (const side of SIDES) {
+      const m = this.overlay.markerWorld(side);
+      if (!m) continue;
+      const c = this.#project(m.x, 0, m.y);
+      if (Math.hypot(px - c.x, py - c.y) <= this.overlay.markerRadius / wpp + 14) return { kind: side };
+    }
     const e = this.overlay.endPose;
-    if (!e) return null;
-    const c = this.#project(e.x, 0, e.y);
-    const r = this.overlay.handleRadius / this.rig.worldPerPixel(this.viewport.h);
-    return { x: c.x, y: c.y, r };
+    if (e) {
+      const c = this.#project(e.x, 0, e.y);
+      if (Math.hypot(px - c.x, py - c.y) <= this.overlay.handleRadius / wpp + 16) {
+        return { kind: 'ghost', offset: world ? { x: e.x - world.x, y: e.y - world.y } : null };
+      }
+    }
+    return { kind: 'sea' };
   }
 
   #dragTo(p) {
@@ -270,15 +307,125 @@ export class Game {
     this.#refreshPlan();
   }
 
+  #dragMarker(side, p) {
+    const ready = this.player.readyAt(side);
+    if (!Number.isFinite(ready)) return;
+    this.player.orders[side] = this.overlay.timeNearest(p.x, p.y, ready);
+    this.overlay.setOrders(this.player.orders);
+  }
+
+  /** Arm or cancel a broadside order. */
+  toggleFire(side) {
+    if (this.phase !== 'planning') return;
+    const p = this.player;
+    if (p.orders[side] != null) {
+      p.orders[side] = null;
+    } else {
+      const ready = p.readyAt(side);
+      if (!Number.isFinite(ready)) return;
+      p.orders[side] = this.#defaultFireTime(side, ready);
+      this.ui.hideHint();
+    }
+    this.overlay.setOrders(p.orders);
+  }
+
+  /** Switch between round and chain shot. Loaded guns must be drawn and reloaded. */
+  toggleAmmo() {
+    if (this.phase !== 'planning') return;
+    const p = this.player;
+    p.ammo = p.ammo === 'round' ? 'chain' : 'round';
+    for (const side of SIDES) {
+      const ready = p.readyAt(side);
+      if (p.orders[side] == null) continue;
+      if (!Number.isFinite(ready)) p.orders[side] = null;
+      else p.orders[side] = Math.max(p.orders[side], ready);
+    }
+    this.overlay.setOrders(p.orders);
+    this.#refreshPlan();
+  }
+
+  /**
+   * A sensible starting moment for a broadside: when the enemy would be best
+   * placed in the arc if they simply held their course. It's only a guess;
+   * the enemy may well do something else.
+   */
+  #defaultFireTime(side, ready) {
+    const p = this.player;
+    const e = this.enemy;
+    const guess = commandFromUV(holdSpeedU(e), 0, e);
+    const range = ammoRange(p.ammo);
+    let best = null;
+    let bestScore = -Infinity;
+    for (let i = 0; i <= 30; i++) {
+      const t = (i / 30) * TURN_TIME;
+      if (t < ready) continue;
+      const me = this.overlay.poseAtTime(t);
+      const them = poseAt(e.pose, guess, t);
+      const d = inArc(me, side, them.x, them.y, range);
+      if (d < 0) continue;
+      const nx = side === 'starboard' ? -Math.sin(me.heading) : Math.sin(me.heading);
+      const ny = side === 'starboard' ? Math.cos(me.heading) : -Math.cos(me.heading);
+      const centred = ((them.x - me.x) * nx + (them.y - me.y) * ny) / d;
+      const score = centred - d / range * 0.5;
+      if (score > bestScore) { bestScore = score; best = t; }
+    }
+    return best ?? Math.max(ready, TURN_TIME / 2);
+  }
+
   #refreshPlan() {
+    const p = this.player;
     const reload = {};
     // Show what the guns will look like at the end of the move.
-    for (const side of ['port', 'starboard']) {
-      reload[side] = Math.min(1, (GUNS.reload - this.player.reload[side] + TURN_TIME) / GUNS.reload);
+    for (const side of SIDES) {
+      const t = p.orders[side];
+      if (t != null) reload[side] = Math.max(0, (TURN_TIME - t) / GUNS.reload);
+      else {
+        const left = p.readyIn(side) - TURN_TIME;
+        reload[side] = left <= 0 ? 1 : Math.max(0, 1 - left / GUNS.reload);
+      }
     }
-    this.overlay.setPlan(this.player.pose, this.player.command, {
+    this.overlay.setPlan(p.pose, p.command, {
       worldPerPx: this.rig.worldPerPixel(this.viewport.h),
       reload,
+      range: ammoRange(p.ammo),
+    });
+  }
+
+  /** Keep the Fire and ammo buttons in step with the guns. */
+  #updateGunUI() {
+    const p = this.player;
+    const planning = this.phase === 'planning';
+    for (const side of SIDES) {
+      const order = p.orders[side];
+      const ready = p.readyAt(side);
+      const readyIn = p.readyIn(side);
+      let status;
+      if (!planning) {
+        status = p.loaded[side] ? 'Loaded' : 'Reloading';
+      } else if (order != null) {
+        status = `Fires at ${order.toFixed(1)}s`;
+      } else if (ready === 0) {
+        status = 'Ready';
+      } else if (Number.isFinite(ready)) {
+        status = `Ready at ${ready.toFixed(1)}s`;
+      } else {
+        const turns = Math.ceil(readyIn / TURN_TIME - 1e-6) - 1;
+        status = turns <= 1 ? 'Next turn' : `In ${turns} turns`;
+      }
+      this.ui.setGun(side, {
+        status,
+        armed: planning && order != null,
+        enabled: planning && Number.isFinite(ready) && p.alive,
+        progress: p.loaded[side] && p.loaded[side] !== p.ammo ? 0 : p.reloadFraction(side),
+      });
+    }
+    const switching = SIDES.some((side) => p.loaded[side] && p.loaded[side] !== p.ammo);
+    this.ui.setAmmo({
+      name: AMMO[p.ammo].name,
+      note: switching ? 'Must reload' : 'Tap to swap',
+      chain: p.ammo === 'chain',
+      warn: switching,
+      enabled: planning && p.alive,
     });
   }
 
@@ -296,8 +443,10 @@ export class Game {
     add(e.x, e.y, 40);
     if (this.phase === 'planning' || this.phase === 'title') {
       // Everywhere the player could plot a move to.
-      const pos = this.overlay.fan.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i += 3) add(pos.getX(i), pos.getZ(i), 24);
+      for (const fan of [this.overlay.fan, this.overlay.enemyFan]) {
+        const pos = fan.positions;
+        for (let i = 0; i < pos.count; i += 3) add(pos.getX(i), pos.getZ(i), 24);
+      }
     } else {
       // Look ahead along both ships' courses so the camera leads the action.
       for (const s of this.ships) {
@@ -310,7 +459,7 @@ export class Game {
       immediate,
       viewportH: this.viewport.h,
       padTop: small ? 190 : 120,
-      padBottom: 110,
+      padBottom: 190,
       padSide: 10,
     });
   }
@@ -371,6 +520,10 @@ export class Game {
       switch (e.type) {
         case 'broadside':
           view?.recoil(e.side);
+          if (!e.onTarget && e.ship === this.player) {
+            const p = this.#project(e.ship.x, 0, e.ship.y);
+            this.ui.popup('Out of arc!', p.x, p.y - 50, 'sails');
+          }
           break;
         case 'shot': {
           this.effects.muzzle(e);
@@ -487,6 +640,7 @@ export class Game {
     this.ships.forEach((s, i) => {
       const arc = this.arcs[i];
       arc.visible = s.alive && this.phase !== 'title';
+      arc.setRange(ammoRange(s.ammo));
       arc.setPose(s.x, s.y, s.heading);
       arc.setReload(
         { port: s.reloadFraction('port'), starboard: s.reloadFraction('starboard') },
@@ -494,6 +648,7 @@ export class Game {
       );
     });
 
+    if (this.phase !== 'title') this.#updateGunUI();
     if (this.overlay.visible) {
       this.overlay.update(this.time);
       const e = this.overlay.endPose;

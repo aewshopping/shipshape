@@ -1,6 +1,6 @@
-// Pointer input for plotting a course. Works with mouse, pen and touch via
-// Pointer Events. Dragging the ghost's ring keeps the grab offset; touching
-// anywhere else on the sea moves the end point straight to the finger.
+// Pointer input for planning. Works with mouse, pen and touch via Pointer
+// Events. On pointer down the game decides what was grabbed (a fire marker,
+// the ghost ship, or open sea); drags are then reported in world space.
 
 export class PlanInput {
   /**
@@ -8,16 +8,17 @@ export class PlanInput {
    * @param {object} h handlers
    * @param {() => boolean} h.enabled
    * @param {(cx:number, cy:number) => {x:number,y:number}|null} h.pick screen -> world ground point
-   * @param {() => {x:number,y:number,r:number}|null} h.handle handle position/radius in CSS px
-   * @param {() => {x:number,y:number}|null} h.handleWorld handle position in world
-   * @param {(p:{x:number,y:number}) => void} h.onDrag target point in world
-   * @param {() => void} h.onStart
+   * @param {(cx:number, cy:number, world:{x:number,y:number}) => {kind:string, offset?:{x:number,y:number}}|null} h.grab
+   * @param {(cx:number, cy:number) => boolean} h.hover is the pointer over something grabbable?
+   * @param {(kind:string, p:{x:number,y:number}) => void} h.onDrag target point in world
+   * @param {(kind:string) => void} h.onStart
    * @param {() => void} h.onEnd
    */
   constructor(el, h) {
     this.el = el;
     this.h = h;
     this.pointerId = null;
+    this.kind = null;
     this.offset = { x: 0, y: 0 };
 
     el.addEventListener('pointerdown', (e) => this.#down(e));
@@ -43,39 +44,36 @@ export class PlanInput {
     const p = this.#local(e);
     const world = this.h.pick(p.x, p.y);
     if (!world) return;
+    const g = this.h.grab(p.x, p.y, world);
+    if (!g) return;
     e.preventDefault();
     this.pointerId = e.pointerId;
     try { this.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-
-    const handle = this.h.handle();
-    const hw = this.h.handleWorld();
-    const grabbed = handle && hw && Math.hypot(p.x - handle.x, p.y - handle.y) <= handle.r + 16;
-    this.offset = grabbed ? { x: hw.x - world.x, y: hw.y - world.y } : { x: 0, y: 0 };
+    this.kind = g.kind;
+    this.offset = g.offset || { x: 0, y: 0 };
     this.el.classList.add('grabbing');
-    this.h.onStart();
-    this.h.onDrag({ x: world.x + this.offset.x, y: world.y + this.offset.y });
+    this.h.onStart(this.kind);
+    this.h.onDrag(this.kind, { x: world.x + this.offset.x, y: world.y + this.offset.y });
   }
 
   #move(e) {
     if (e.pointerId !== this.pointerId) {
-      // Hover feedback for mice.
       if (e.pointerType === 'mouse' && this.pointerId === null && this.h.enabled()) {
         const p = this.#local(e);
-        const handle = this.h.handle();
-        const over = handle && Math.hypot(p.x - handle.x, p.y - handle.y) <= handle.r + 16;
-        this.el.style.cursor = over ? 'grab' : '';
+        this.el.style.cursor = this.h.hover(p.x, p.y) ? 'grab' : '';
       }
       return;
     }
     e.preventDefault();
     const p = this.#local(e);
     const world = this.h.pick(p.x, p.y);
-    if (world) this.h.onDrag({ x: world.x + this.offset.x, y: world.y + this.offset.y });
+    if (world) this.h.onDrag(this.kind, { x: world.x + this.offset.x, y: world.y + this.offset.y });
   }
 
   #up(e) {
     if (e.pointerId !== this.pointerId) return;
     this.pointerId = null;
+    this.kind = null;
     this.el.classList.remove('grabbing');
     this.h.onEnd();
   }
@@ -84,6 +82,7 @@ export class PlanInput {
     if (this.pointerId !== null) {
       try { this.el.releasePointerCapture(this.pointerId); } catch { /* ignore */ }
       this.pointerId = null;
+      this.kind = null;
       this.el.classList.remove('grabbing');
       this.h.onEnd();
     }

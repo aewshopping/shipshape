@@ -16,6 +16,19 @@ export class Effects {
     this.ballGeo = new THREE.SphereGeometry(1.0, 10, 8);
     this.ballMat = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.35, metalness: 0.6 });
     this.ballMeshes = new Map();
+    this.chainGeo = new THREE.SphereGeometry(0.75, 8, 6);
+    this.chainBarGeo = new THREE.CylinderGeometry(0.15, 0.15, 3.6, 5);
+    this.chainBarGeo.rotateZ(Math.PI / 2);
+  }
+
+  #makeChainShot() {
+    const g = new THREE.Group();
+    const a = new THREE.Mesh(this.chainGeo, this.ballMat);
+    const b = new THREE.Mesh(this.chainGeo, this.ballMat);
+    a.position.x = -1.8;
+    b.position.x = 1.8;
+    g.add(a, b, new THREE.Mesh(this.chainBarGeo, this.ballMat));
+    return g;
   }
 
   setScale(pixelHeight, fov) {
@@ -129,11 +142,12 @@ export class Effects {
       live.add(b.id);
       let m = this.ballMeshes.get(b.id);
       if (!m) {
-        m = new THREE.Mesh(this.ballGeo, this.ballMat);
+        m = b.ammo === 'chain' ? this.#makeChainShot() : new THREE.Mesh(this.ballGeo, this.ballMat);
         this.scene.add(m);
         this.ballMeshes.set(b.id, m);
       }
       m.position.set(b.x, b.h, b.y);
+      if (b.ammo === 'chain') m.rotation.set(0.4, b.spin + b.t * 18, 0); // tumbling
     }
     for (const [id, m] of this.ballMeshes) {
       if (!live.has(id)) {

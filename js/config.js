@@ -1,4 +1,5 @@
 // Tunable game constants. World units: a ship is ~34 units long.
+// Both ships use exactly these values: there are no per-side stats.
 
 export const DEG = Math.PI / 180;
 
@@ -8,13 +9,15 @@ export const TURN_TIME = 3;
 /** Fixed simulation step (seconds). */
 export const SIM_STEP = 1 / 60;
 
-export const SHIP = {
+export const SHIP = Object.freeze({
   length: 34,
   beam: 11,
   minSpeed: 8,          // units / second
   maxSpeed: 25,
-  turnAtMinSpeed: 110 * DEG, // max heading change in one turn when slow
-  turnAtMaxSpeed: 30 * DEG,  // ...and when fast
+  // Max heading change in one turn. A square-rigger can't pivot on the spot:
+  // even at its slowest it needs several turns to come about.
+  turnAtMinSpeed: 55 * DEG,
+  turnAtMaxSpeed: 28 * DEG,
   maxHealth: 100,
   maxSails: 100,
   startSpeed: 14,
@@ -23,12 +26,17 @@ export const SHIP = {
   accel: 6,             // max speed gained per turn (scaled down by sail damage)
   decel: 7,             // max speed lost per turn
   sailSpeedExponent: 0.6, // top speed = maxSpeed * sailFraction ^ this
-};
+});
 
 /** Hull and rigging volumes, in ship-local coordinates (x forward, y starboard, h up). */
 export const HULL = {
   top: 6,               // balls below this height can strike the hull
   bowStart: 0.5,        // fraction of half-length where the bow section begins
+  // Convex outline used for ship-to-ship collisions (x forward, y starboard).
+  outline: [
+    [-16.5, -5], [-12, -6], [5, -6], [11, -4.2], [17.5, 0],
+    [11, 4.2], [5, 6], [-12, 6], [-16.5, 5],
+  ],
 };
 
 export const RIGGING = {
@@ -41,48 +49,67 @@ export const RIGGING = {
 
 /** Damage multiplier by the face of the hull a ball enters through. */
 export const HIT_FACE = {
-  stern: 2.0,           // raking fire through the stern windows
+  stern: 1.75,          // raking fire through the stern windows
   bow: 1.25,
   side: 1.0,
   deck: 1.0,            // plunging shot
 };
 
-export const GUNS = {
-  range: 125,           // max broadside range
+export const GUNS = Object.freeze({
+  range: 125,           // max broadside range (same for both ships)
   minRange: 8,
-  arcHalf: 33 * DEG,    // half-width of each broadside arc, measured from the beam
-  reload: 4.0,          // seconds to reload one side
+  arcHalf: 30 * DEG,    // guns can be trained this far either side of the beam
+  reload: 7.0,          // seconds to reload one side after firing
+  switchTime: 4.5,      // seconds to draw and reload a loaded side with the other shot
   perSide: 5,           // cannons per side
   ballSpeed: 140,       // horizontal speed of a cannonball
   gravity: 80,          // purely visual arc height
   muzzleHeight: 3,
-  damageMin: 5,
-  damageMax: 7,
-  spreadBase: 1.6 * DEG,
-  spreadAtRange: 5 * DEG, // extra angular spread at maximum range
-  rangeError: 0.07,     // +- fraction of distance
+  spreadBase: 1.4 * DEG,
+  spreadAtRange: 4.5 * DEG, // extra angular spread at maximum range
+  spreadPerTurnRate: 12 * DEG, // extra spread per rad/s of turning: a steady platform shoots straighter
+  rangeError: 0.06,     // +- fraction of distance
   stagger: 0.07,        // seconds between each cannon in a broadside
-  highAimChance: 0.3,   // fraction of balls laid high, into the rigging
-  sailDamageMin: 5,
-  sailDamageMax: 8,
-};
+  // Damage falls off with distance travelled: this multiplier at point blank...
+  closeMult: 1.6,
+  // ...and this at maximum range.
+  farMult: 0.6,
+});
+
+/** What each kind of shot does. Damage values are per ball before range/face multipliers. */
+export const AMMO = Object.freeze({
+  round: {
+    name: 'Round shot',
+    hull: 7,            // solid iron balls smash timbers
+    sails: 3,           // and punch small holes in canvas
+    range: 1.0,         // fraction of GUNS.range
+    spread: 1.0,
+    aimHeight: [1, 4.5],
+    passesSails: true,  // carries on through the canvas
+  },
+  chain: {
+    name: 'Chain shot',
+    hull: 2,            // two half-balls on a chain: poor against oak
+    sails: 13,          // but scythes through rigging
+    range: 0.75,        // tumbles, so it carries less far
+    spread: 1.5,
+    aimHeight: [10, 22],
+    passesSails: false, // tangles in the rigging
+  },
+});
 
 export const RAM = {
-  prow: 19,             // distance from centre to the striking point of the prow
-  damagePerSpeed: 1.6,  // damage per unit of closing speed
-  minClosing: 3,        // slower than this is just a bump
-  face: { side: 1.0, stern: 1.3, bow: 0.4, deck: 1.0 },
-  rammerShare: 0.15,    // fraction of the damage the rammer's own bow takes
-  rammerSlow: 0.75,     // the rammer loses this fraction of its speed
-  victimSlow: 0.8,
-  cooldown: 1.5,
-};
-
-export const COLLISION = {
-  radius: 6.5,          // each hull is approximated by three circles of this radius
-  offset: 10,           // ...at the centre and this far fore and aft
-  damage: 1,            // side-to-side scrapes (prow rams are handled by RAM)
-  cooldown: 0.6,
+  // Damage = maxDamage * (closing speed into the struck face / maxSpeed) ^ exponent * face multiplier.
+  // A full-speed blow square into the side is close to fatal; a glancing brush is not.
+  maxDamage: 90,
+  exponent: 1.6,
+  minClosing: 2,        // slower than this is just a bump
+  face: { side: 1.0, stern: 1.1, bow: 0.35 },
+  strikerBow: 8,        // a striking point further forward than this (local x) counts as the prow
+  scrapeMult: 0.12,     // a hull side or stern striking something is only a scrape
+  rammerShare: 0.12,    // fraction of the damage the rammer's own bow takes
+  rammerSlow: 0.8,      // the rammer loses up to this fraction of its speed (head-on)
+  shove: 0.45,          // fraction of the closing speed imparted to the victim as a shove
 };
 
 export const SIDES = ['port', 'starboard'];
