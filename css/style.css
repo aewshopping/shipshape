@@ -1,0 +1,370 @@
+:root {
+  --ink: #fffdf6;
+  --ink-dim: rgba(255, 253, 246, 0.82);
+  --panel: rgba(8, 42, 64, 0.72);
+  --panel-solid: rgba(6, 34, 54, 0.92);
+  --player: #3fb6ff;
+  --enemy: #ff5a4e;
+  --gold: #ffcf5a;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  font-size: 16px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0a6c8f;
+  color: var(--ink);
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+#scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+#scene.grabbing { cursor: grabbing; }
+
+/* ---------- HUD ---------- */
+
+#hud {
+  position: absolute;
+  top: calc(8px + var(--safe-top));
+  left: calc(8px + var(--safe-left));
+  right: calc(8px + var(--safe-right));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.card {
+  flex: 1 1 0;
+  max-width: 280px;
+  min-width: 0;
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 8px 12px 10px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.card-name {
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 6px;
+}
+
+.card.enemy .card-name { text-align: right; }
+
+.tag {
+  font-size: 16px;
+  font-weight: 700;
+  color: #06263a;
+  background: var(--player);
+  border-radius: 6px;
+  padding: 0 6px;
+  margin-left: 4px;
+}
+
+.bar {
+  height: 14px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.bar .fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 7px;
+  transition: width 0.35s ease-out, background-color 0.35s;
+}
+
+.card.player .fill { background: var(--player); }
+.card.enemy .fill { background: var(--enemy); margin-left: auto; }
+.card .fill.low { background: var(--gold); }
+.card .fill.critical { background: #ff2d2d; animation: pulse 0.8s infinite alternate; }
+
+#turn-indicator {
+  flex: 0 0 auto;
+  text-align: center;
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 8px 14px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#turn-label { font-size: 18px; font-weight: 800; }
+#phase-label { font-size: 16px; color: var(--ink-dim); white-space: nowrap; }
+
+@media (max-width: 560px) {
+  #hud { flex-wrap: wrap; }
+  #turn-indicator { order: -1; flex-basis: 100%; display: flex; justify-content: center; gap: 12px; align-items: baseline; padding: 6px 12px; }
+  .card { max-width: none; }
+}
+
+/* ---------- Hint ---------- */
+
+#hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100px + var(--safe-bottom));
+  transform: translateX(-50%);
+  max-width: min(92vw, 560px);
+  background: var(--panel-solid);
+  border-radius: 14px;
+  padding: 12px 18px;
+  font-size: 17px;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.4s;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+#hint.hidden { opacity: 0; }
+
+/* ---------- Controls ---------- */
+
+#controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(14px + var(--safe-bottom));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+#controls button { pointer-events: auto; }
+
+button {
+  font-family: inherit;
+  color: var(--ink);
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#btn-go {
+  position: relative;
+  overflow: hidden;
+  min-width: 200px;
+  min-height: 60px;
+  padding: 0 28px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  border-radius: 30px;
+  background: linear-gradient(180deg, #ffd35e, #f0a21c);
+  color: #3b2300;
+  box-shadow: 0 6px 0 #b86f00, 0 10px 22px rgba(0, 0, 0, 0.3);
+  transition: transform 0.08s, box-shadow 0.08s, filter 0.2s;
+}
+
+#btn-go:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #b86f00, 0 6px 14px rgba(0, 0, 0, 0.3);
+}
+
+#btn-go:disabled {
+  cursor: default;
+  background: linear-gradient(180deg, #6fa9c4, #3f7f9e);
+  color: var(--ink);
+  box-shadow: 0 6px 0 #275a73, 0 10px 22px rgba(0, 0, 0, 0.2);
+}
+
+#btn-go .go-label { position: relative; z-index: 1; }
+
+#btn-go .go-progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.icon-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--panel);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-size: 26px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+.icon-btn:active { transform: scale(0.94); }
+.icon-btn.off { opacity: 0.55; }
+
+/* ---------- Screen-space labels ---------- */
+
+#labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ship-bar {
+  position: absolute;
+  width: 64px;
+  height: 10px;
+  margin-left: -32px;
+  margin-top: -5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+  will-change: transform;
+}
+
+.ship-bar .fill { height: 100%; transition: width 0.3s; }
+.ship-bar.player .fill { background: var(--player); }
+.ship-bar.enemy .fill { background: var(--enemy); }
+
+.popup {
+  position: absolute;
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff;
+  -webkit-text-stroke: 1px rgba(60, 0, 0, 0.6);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+  transform: translate(-50%, -50%);
+  animation: popup 1.2s ease-out forwards;
+  white-space: nowrap;
+}
+
+.popup.on-player { color: #ffd0cb; }
+.popup.on-enemy { color: #ffe27a; }
+.popup.big { font-size: 30px; }
+
+@keyframes popup {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
+  15% { opacity: 1; transform: translate(-50%, -80%) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -220%) scale(1); }
+}
+
+@keyframes pulse {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
+}
+
+/* ---------- Overlay screens ---------- */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
+  background: radial-gradient(ellipse at center, rgba(4, 40, 62, 0.15), rgba(2, 22, 36, 0.55));
+  transition: opacity 0.5s;
+  overflow-y: auto;
+}
+
+.screen.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.panel {
+  width: min(560px, 100%);
+  background: var(--panel-solid);
+  border-radius: 22px;
+  padding: 28px 26px 30px;
+  text-align: center;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+}
+
+.panel h1 {
+  margin: 0;
+  font-size: clamp(40px, 11vw, 60px);
+  letter-spacing: 0.02em;
+  color: var(--gold);
+  text-shadow: 0 3px 0 #8a5a00, 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+.panel h2 {
+  margin: 0 0 8px;
+  font-size: clamp(34px, 9vw, 48px);
+}
+
+.panel .subtitle {
+  margin: 6px 0 18px;
+  font-size: 19px;
+  color: var(--ink-dim);
+}
+
+.howto {
+  text-align: left;
+  font-size: 17px;
+  line-height: 1.45;
+  margin: 0 0 24px;
+  padding-left: 22px;
+}
+
+.howto li { margin-bottom: 8px; }
+
+#btn-play, .panel .btn {
+  min-height: 60px;
+  min-width: 220px;
+  padding: 0 30px;
+  font-size: 22px;
+  font-weight: 800;
+  border-radius: 30px;
+  background: linear-gradient(180deg, #ffd35e, #f0a21c);
+  color: #3b2300;
+  box-shadow: 0 6px 0 #b86f00, 0 10px 22px rgba(0, 0, 0, 0.3);
+}
+
+#btn-play:active, .panel .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b86f00; }
+
+.result-win h2 { color: var(--gold); }
+.result-lose h2 { color: #ff8a80; }
+.result-draw h2 { color: #c9e7ff; }
+
+/* Hide the in-game HUD while the title card is up. */
+body.title #hud,
+body.title #controls,
+body.title #hint {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#hud, #controls { transition: opacity 0.4s; }

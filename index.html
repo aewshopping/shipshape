@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0a6c8f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Shipshape — Broadsides at Sea</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body class="title">
+  <div id="app">
+    <canvas id="scene" aria-label="Sea battle"></canvas>
+
+    <!-- Screen-space labels (health bars over ships, damage numbers) -->
+    <div id="labels" aria-hidden="true"></div>
+
+    <header id="hud">
+      <div class="card player">
+        <div class="card-name">Kestrel <span class="tag">You</span></div>
+        <div class="bar"><div class="fill"></div></div>
+      </div>
+      <div id="turn-indicator">
+        <div id="turn-label">Turn 1</div>
+        <div id="phase-label">Plot your course</div>
+      </div>
+      <div class="card enemy">
+        <div class="card-name">Black Gannet</div>
+        <div class="bar"><div class="fill"></div></div>
+      </div>
+    </header>
+
+    <div id="hint" class="hidden"></div>
+
+    <footer id="controls">
+      <button id="btn-view" class="icon-btn" type="button" aria-label="Change camera angle" title="Change camera angle">
+        <span class="icon">🔭</span>
+      </button>
+      <button id="btn-go" type="button">
+        <span class="go-label">Set Sail</span>
+        <span class="go-progress"></span>
+      </button>
+      <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle sound">
+        <span class="icon">🔊</span>
+      </button>
+    </footer>
+
+    <div id="overlay" class="screen">
+      <div class="panel">
+        <h1>Shipshape</h1>
+        <p class="subtitle">Broadsides on the open sea</p>
+        <ul class="howto">
+          <li><b>Drag</b> the ghost ship to plot where you'll be at the end of the turn.</li>
+          <li><b>Short moves</b> are slow but turn tightly. <b>Long moves</b> are fast but turn wide.</li>
+          <li>Press <b>Set Sail</b>. Both ships move at the same time.</li>
+          <li>Cannons fire <b>broadside</b> automatically when the enemy is inside a firing arc.</li>
+        </ul>
+        <button id="btn-play" type="button">Weigh Anchor</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

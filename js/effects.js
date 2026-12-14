@@ -1,0 +1,125 @@
+// Turns combat events into particles, cannonball meshes and camera shake.
+
+import * as THREE from 'three';
+import { ParticleSystem } from './particles.js';
+import { rand } from './util.js';
+
+export class Effects {
+  constructor(scene) {
+    this.scene = scene;
+    this.surface = new ParticleSystem({ capacity: 2500, surface: true, soft: 0.7 });
+    this.air = new ParticleSystem({ capacity: 2000, soft: 0.75 });
+    this.glow = new ParticleSystem({ capacity: 600, blend: 'additive', soft: 0.8 });
+    this.debris = new ParticleSystem({ capacity: 600, soft: 0.25 });
+    for (const s of [this.surface, this.air, this.glow, this.debris]) scene.add(s.points);
+
+    this.ballGeo = new THREE.SphereGeometry(1.0, 10, 8);
+    this.ballMat = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.35, metalness: 0.6 });
+    this.ballMeshes = new Map();
+  }
+
+  setScale(pixelHeight, fov) {
+    for (const s of [this.surface, this.air, this.glow, this.debris]) s.setScale(pixelHeight, fov);
+  }
+
+  muzzle(e) {
+    const x = e.x + e.dirX * 1.5;
+    const z = e.y + e.dirY * 1.5;
+    const y = e.h;
+    this.glow.emit({ x, y, z, life: 0.14, size: 9, endSize: 14, color: 0xfff1b0, endColor: 0xff8a20, alpha: 1, endAlpha: 0 });
+    for (let i = 0; i < 6; i++) {
+      const sp = rand(10, 26);
+      this.air.emit({
+        x, y, z,
+        vx: e.dirX * sp + rand(-3, 3), vy: rand(1, 5), vz: e.dirY * sp + rand(-3, 3),
+        life: rand(1.6, 2.6), size: rand(4, 6), endSize: rand(14, 22),
+        color: 0xf6f2ea, endColor: 0xd8d6d2, alpha: 0.85, endAlpha: 0, drag: 1.6,
+      });
+    }
+  }
+
+  splash(x, z) {
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = rand(2, 9);
+      this.air.emit({
+        x, y: 0.5, z,
+        vx: Math.cos(a) * r, vy: rand(14, 30), vz: Math.sin(a) * r,
+        life: rand(0.7, 1.1), size: rand(2, 3.4), endSize: rand(3, 5),
+        color: 0xffffff, endColor: 0xc9f1ff, alpha: 0.95, endAlpha: 0.1, gravity: 50,
+      });
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      this.surface.emit({
+        x, y: 0.3, z,
+        vx: Math.cos(a) * 7, vz: Math.sin(a) * 7,
+        life: rand(1.2, 1.8), size: 4, endSize: 9,
+        color: 0xffffff, alpha: 0.9, endAlpha: 0, drag: 1.4,
+      });
+    }
+  }
+
+  hit(e) {
+    const x = e.x;
+    const z = e.y;
+    const y = Math.max(2.5, e.h);
+    const sp = Math.hypot(e.vx, e.vy) || 1;
+    const dx = e.vx / sp;
+    const dz = e.vy / sp;
+    this.glow.emit({ x, y, z, life: 0.18, size: 10, endSize: 16, color: 0xffe08a, endColor: 0xff5a10, alpha: 1, endAlpha: 0 });
+    for (let i = 0; i < 16; i++) {
+      this.debris.emit({
+        x, y, z,
+        vx: dx * rand(5, 25) + rand(-12, 12), vy: rand(8, 26), vz: dz * rand(5, 25) + rand(-12, 12),
+        life: rand(0.8, 1.4), size: rand(0.9, 1.8), endSize: 0.8,
+        color: Math.random() < 0.5 ? 0x6b4423 : 0xc8995a, alpha: 1, endAlpha: 1, gravity: 45,
+      });
+    }
+    for (let i = 0; i < 4; i++) {
+      this.air.emit({
+        x, y, z,
+        vx: rand(-4, 4), vy: rand(4, 9), vz: rand(-4, 4),
+        life: rand(1.2, 2), size: rand(4, 6), endSize: rand(12, 18),
+        color: 0x5a524c, endColor: 0x9b958f, alpha: 0.7, endAlpha: 0, drag: 0.8,
+      });
+    }
+  }
+
+  sunk(x, z) {
+    for (let i = 0; i < 3; i++) this.splash(x + rand(-10, 10), z + rand(-10, 10));
+  }
+
+  /** Mirror combat.balls as small black spheres. */
+  syncBalls(balls) {
+    const live = new Set();
+    for (const b of balls) {
+      live.add(b.id);
+      let m = this.ballMeshes.get(b.id);
+      if (!m) {
+        m = new THREE.Mesh(this.ballGeo, this.ballMat);
+        this.scene.add(m);
+        this.ballMeshes.set(b.id, m);
+      }
+      m.position.set(b.x, b.h, b.y);
+    }
+    for (const [id, m] of this.ballMeshes) {
+      if (!live.has(id)) {
+        this.scene.remove(m);
+        this.ballMeshes.delete(id);
+      }
+    }
+  }
+
+  update(dt) {
+    this.surface.update(dt);
+    this.air.update(dt);
+    this.glow.update(dt);
+    this.debris.update(dt);
+  }
+
+  clear() {
+    for (const s of [this.surface, this.air, this.glow, this.debris]) s.clear();
+    this.syncBalls([]);
+  }
+}
