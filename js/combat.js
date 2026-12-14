@@ -19,6 +19,11 @@ export function ammoRange(key) {
   return GUNS.range * AMMO[key].range;
 }
 
+/** True when `side`'s guns bear on the target: some of its hull is inside the arc and in range. */
+export function bears(pose, side, targetPose, ammo) {
+  return arcTarget(pose, side, targetPose, ammoRange(ammo)) != null;
+}
+
 /**
  * Damage of a ram given the closing speed into the struck face.
  * Squarer, faster blows do disproportionately more.
@@ -56,16 +61,17 @@ export class Combat {
     this.#collisions(ships);
   }
 
-  /** Fire any broadside whose ordered moment has come. */
+  /** "Fire as she bears": a side under orders fires once the enemy comes into its arc. */
   #orders(ships) {
     for (const ship of ships) {
       if (!ship.alive) continue;
+      const target = ships.find((s) => s !== ship && s.alive);
+      if (!target) continue;
       for (const side of SIDES) {
-        const t = ship.activeOrders[side];
-        if (t == null || ship.turnTime < t) continue;
-        ship.activeOrders[side] = null;
-        if (!ship.loaded[side]) continue;
-        this.#fire(ship, side, ships.find((s) => s !== ship && s.alive));
+        if (!ship.activeOrders[side] || !ship.loaded[side]) continue;
+        if (!bears(ship.pose, side, target.pose, ship.loaded[side])) continue;
+        ship.activeOrders[side] = false;
+        this.#fire(ship, side, target);
       }
     }
   }

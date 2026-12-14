@@ -33,9 +33,9 @@ export class Ship {
     this.reload = { port: 0, starboard: 0 };
     this.loaded = { port: 'round', starboard: 'round' };
     this.ammo = 'round';
-    // Fire orders for the coming turn: seconds into the turn, or null.
-    this.orders = { port: null, starboard: null };
-    this.activeOrders = { port: null, starboard: null };
+    // Standing orders for the coming turn: "fire as she bears" on each side.
+    this.orders = { port: false, starboard: false };
+    this.activeOrders = { port: false, starboard: false };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
   }
 
@@ -90,7 +90,7 @@ export class Ship {
   beginTurn() {
     this.turnTime = 0;
     this.impact = 1;
-    this.activeOrders = { port: null, starboard: null };
+    this.activeOrders = { port: false, starboard: false };
     if (!this.alive) return;
     for (const side of SIDES) {
       // Changing shot means drawing the old charge and reloading.
@@ -98,10 +98,9 @@ export class Ship {
         this.loaded[side] = null;
         this.reload[side] = GUNS.switchTime;
       }
-      const t = this.orders[side];
-      if (t != null && t >= this.readyAt(side) - 1e-6) this.activeOrders[side] = t;
+      this.activeOrders[side] = !!this.orders[side] && Number.isFinite(this.readyAt(side));
     }
-    this.orders = { port: null, starboard: null };
+    this.orders = { port: false, starboard: false };
     // The plan always starts from the speed the ship actually has now.
     this.active = { ...this.command, v0: this.speed };
   }

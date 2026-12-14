@@ -2,8 +2,8 @@
 
 import * as THREE from 'three';
 import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES } from './config.js';
-import { Ship, inArc } from './ship.js';
-import { Combat, ammoRange } from './combat.js';
+import { Ship } from './ship.js';
+import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove } from './ai.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { createOcean } from './ocean.js';
@@ -64,13 +64,10 @@ export class Game {
         return g && g.kind !== 'sea';
       },
       onStart: (kind) => {
-        this.overlay.dragging = kind === 'sea' ? 'ghost' : kind;
+        this.overlay.dragging = 'ghost';
         this.ui.hideHint();
       },
-      onDrag: (kind, p) => {
-        if (kind === 'port' || kind === 'starboard') this.#dragMarker(kind, p);
-        else this.#dragTo(p);
-      },
+      onDrag: (kind, p) => this.#dragTo(p),
       onEnd: () => { this.overlay.dragging = null; },
     });
 
@@ -205,9 +202,8 @@ export class Game {
     // Default plan: hold the current speed and keep the same rudder, guns silent.
     const p = this.player;
     p.command = commandFromUV(holdSpeedU(p), p.command.v ?? 0, p);
-    p.orders = { port: null, starboard: null };
+    p.orders = { port: false, starboard: false };
     this.overlay.setStart(p, this.enemy);
-    this.overlay.setOrders(p.orders);
     this.#frameCamera(false);
     this.#refreshPlan();
     this.overlay.visible = true;
@@ -216,8 +212,9 @@ export class Game {
     this.ui.setGo({ enabled: true, label: 'Set Sail', progress: 0 });
     const hints = [
       'Drag the glowing ring to plot your course, then press Set Sail.',
-      'Guns fire only when ordered. Tap Fire port (red) or Fire starboard (green), then drag the marker along your course to time the shot.',
-      'The orange fan shows everywhere the enemy can reach this turn. Predict where they will be!',
+      'Guns fire only when ordered. Tap Fire port (red) or Fire starboard (green) and that side will fire as she bears: the moment the enemy comes into its arc.',
+      'The orange fan shows everywhere the enemy can reach. A marker on your course shows where your guns would bear if they held their course.',
+      'Guns fire at the first chance they get, even at long range. Give the order only when the shot is worth it.',
       'Close-range and stern shots hit hardest. Firing in a hard turn spreads the shot.',
       'Chain shot shreds sails; round shot sinks ships. Ram square into their side at full speed to cripple them.',
     ];
@@ -283,15 +280,9 @@ export class Game {
     };
   }
 
-  /** What is under the pointer: a fire marker, the ghost, or open sea. */
+  /** What is under the pointer: the ghost or open sea. */
   #grab(px, py, world) {
     const wpp = this.rig.worldPerPixel(this.viewport.h);
-    for (const side of SIDES) {
-      const m = this.overlay.markerWorld(side);
-      if (!m) continue;
-      const c = this.#project(m.x, 0, m.y);
-      if (Math.hypot(px - c.x, py - c.y) <= this.overlay.markerRadius / wpp + 14) return { kind: side };
-    }
     const e = this.overlay.endPose;
     if (e) {
       const c = this.#project(e.x, 0, e.y);
@@ -307,26 +298,18 @@ export class Game {
     this.#refreshPlan();
   }
 
-  #dragMarker(side, p) {
-    const ready = this.player.readyAt(side);
-    if (!Number.isFinite(ready)) return;
-    this.player.orders[side] = this.overlay.timeNearest(p.x, p.y, ready);
-    this.overlay.setOrders(this.player.orders);
-  }
-
-  /** Arm or cancel a broadside order. */
+  /** Give or cancel the order to fire as she bears. */
   toggleFire(side) {
     if (this.phase !== 'planning') return;
     const p = this.player;
-    if (p.orders[side] != null) {
-      p.orders[side] = null;
+    if (p.orders[side]) {
+      p.orders[side] = false;
     } else {
-      const ready = p.readyAt(side);
-      if (!Number.isFinite(ready)) return;
-      p.orders[side] = this.#defaultFireTime(side, ready);
+      if (!Number.isFinite(p.readyAt(side))) return;
+      p.orders[side] = true;
       this.ui.hideHint();
     }
-    this.overlay.setOrders(p.orders);
+    this.#refreshPlan();
   }
 
   /** Switch between round and chain shot. Loaded guns must be drawn and reloaded. */
@@ -335,49 +318,37 @@ export class Game {
     const p = this.player;
     p.ammo = p.ammo === 'round' ? 'chain' : 'round';
     for (const side of SIDES) {
-      const ready = p.readyAt(side);
-      if (p.orders[side] == null) continue;
-      if (!Number.isFinite(ready)) p.orders[side] = null;
-      else p.orders[side] = Math.max(p.orders[side], ready);
+      if (!Number.isFinite(p.readyAt(side))) p.orders[side] = false;
     }
-    this.overlay.setOrders(p.orders);
     this.#refreshPlan();
   }
 
   /**
-   * A sensible starting moment for a broadside: when the enemy would be best
-   * placed in the arc if they simply held their course. It's only a guess;
-   * the enemy may well do something else.
+   * When an ordered side would first bear if the enemy simply held its
+   * course. It's only a guess: the enemy may well do something else, and the
+   * guns fire whenever the enemy really does come into the arc.
    */
-  #defaultFireTime(side, ready) {
+  #predictBearing(side) {
     const p = this.player;
     const e = this.enemy;
+    if (!p.orders[side] || !e.alive) return null;
+    const ready = p.readyAt(side);
     const guess = commandFromUV(holdSpeedU(e), 0, e);
-    const range = ammoRange(p.ammo);
-    let best = null;
-    let bestScore = -Infinity;
-    for (let i = 0; i <= 30; i++) {
-      const t = (i / 30) * TURN_TIME;
+    for (let i = 0; i <= 60; i++) {
+      const t = (i / 60) * TURN_TIME;
       if (t < ready) continue;
-      const me = this.overlay.poseAtTime(t);
-      const them = poseAt(e.pose, guess, t);
-      const d = inArc(me, side, them.x, them.y, range);
-      if (d < 0) continue;
-      const nx = side === 'starboard' ? -Math.sin(me.heading) : Math.sin(me.heading);
-      const ny = side === 'starboard' ? Math.cos(me.heading) : -Math.cos(me.heading);
-      const centred = ((them.x - me.x) * nx + (them.y - me.y) * ny) / d;
-      const score = centred - d / range * 0.5;
-      if (score > bestScore) { bestScore = score; best = t; }
+      if (bears(poseAt(p.pose, p.command, t), side, poseAt(e.pose, guess, t), p.ammo)) return t;
     }
-    return best ?? Math.max(ready, TURN_TIME / 2);
+    return null;
   }
 
   #refreshPlan() {
     const p = this.player;
     const reload = {};
+    const bearing = { port: this.#predictBearing('port'), starboard: this.#predictBearing('starboard') };
     // Show what the guns will look like at the end of the move.
     for (const side of SIDES) {
-      const t = p.orders[side];
+      const t = bearing[side];
       if (t != null) reload[side] = Math.max(0, (TURN_TIME - t) / GUNS.reload);
       else {
         const left = p.readyIn(side) - TURN_TIME;
@@ -389,6 +360,7 @@ export class Game {
       reload,
       range: ammoRange(p.ammo),
     });
+    this.overlay.setOrders(bearing);
   }
 
   /** Keep the Fire and ammo buttons in step with the guns. */
@@ -396,14 +368,15 @@ export class Game {
     const p = this.player;
     const planning = this.phase === 'planning';
     for (const side of SIDES) {
-      const order = p.orders[side];
+      // During the turn, show the order standing until the guns go off.
+      const order = planning ? p.orders[side] : p.activeOrders[side] && p.alive;
       const ready = p.readyAt(side);
       const readyIn = p.readyIn(side);
       let status;
-      if (!planning) {
+      if (order) {
+        status = 'As she bears';
+      } else if (!planning) {
         status = p.loaded[side] ? 'Loaded' : 'Reloading';
-      } else if (order != null) {
-        status = `Fires at ${order.toFixed(1)}s`;
       } else if (ready === 0) {
         status = 'Ready';
       } else if (Number.isFinite(ready)) {
@@ -414,7 +387,7 @@ export class Game {
       }
       this.ui.setGun(side, {
         status,
-        armed: planning && order != null,
+        armed: !!order,
         enabled: planning && Number.isFinite(ready) && p.alive,
         progress: p.loaded[side] && p.loaded[side] !== p.ammo ? 0 : p.reloadFraction(side),
       });

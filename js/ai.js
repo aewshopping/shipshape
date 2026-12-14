@@ -4,8 +4,8 @@
 //   2. tries a fan of candidate manoeuvres against a few guesses of what the
 //      player will do, scoring the best firing moments, raking angles and
 //      ramming chances for both sides,
-//   3. times its broadsides along the chosen course, firing only when it
-//      expects to hit.
+//   3. orders "fire as she bears" on a side only when the first moment the
+//      guns would bear promises a worthwhile shot.
 
 import { GUNS, SIDES, TURN_TIME, HIT_FACE } from './config.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -16,7 +16,7 @@ import { rand } from './util.js';
 
 const SAMPLES = 12;
 
-export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.3, threat = 5 } = {}) {
+export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5 } = {}) {
   chooseAmmo(me, foe);
 
   const predictions = predictFoe(foe);
@@ -119,9 +119,10 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
     const t = i * dt;
     pm = poseAt(me.pose, cmd, t);
     pf = poseAt(foe.pose, foeCmd, t);
+    // Guns fire as they bear, so a side's shot is the first one it gets.
     for (const side of SIDES) {
-      if (t >= myReady[side]) myBest[side] = Math.max(myBest[side], shotValue(pm, side, pf, me.ammo, foe.sailFrac));
-      if (t >= foeReady[side]) foeBest[side] = Math.max(foeBest[side], shotValue(pf, side, pm, foe.ammo, me.sailFrac));
+      if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo, foe.sailFrac);
+      if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo, me.sailFrac);
     }
     if (!rammed) {
       const r = ramValue(pm, pf);
@@ -132,7 +133,7 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
       if (r > 0) { score -= r * 0.8 * fear; gotRammed = true; }
     }
   }
-  // Assume each loaded broadside is fired at its best moment, by both sides.
+  // Assume both captains order every loaded broadside to fire as she bears.
   for (const side of SIDES) {
     score += 12 * aggression * myBest[side];
     score -= threat * fear * foeBest[side];
@@ -158,27 +159,32 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
   return score;
 }
 
-/** Choose when (if at all) to fire each broadside along the chosen course. */
+/**
+ * Decide whether to order each side to fire as she bears. The guns will go
+ * off at the first moment the enemy comes into the arc, so only give the
+ * order when that first shot is, on average, worth taking.
+ */
 function planFire(me, cmd, foe, predictions, threshold) {
-  const orders = { port: null, starboard: null };
+  const orders = { port: false, starboard: false };
   const steps = 30;
   for (const side of SIDES) {
     const ready = me.readyAt(side);
     if (!Number.isFinite(ready)) continue;
-    let bestT = null;
-    let bestV = 0;
-    for (let i = 0; i <= steps; i++) {
-      const t = (i / steps) * TURN_TIME;
-      if (t < ready) continue;
-      const pm = poseAt(me.pose, cmd, t);
-      let v = 0;
-      for (const p of predictions) {
-        v += p.weight * shotValue(pm, side, poseAt(foe.pose, p.cmd, t), me.ammo, foe.sailFrac);
+    let gain = 0;
+    let chance = 0;
+    for (const p of predictions) {
+      for (let i = 0; i <= steps; i++) {
+        const t = (i / steps) * TURN_TIME;
+        if (t < ready) continue;
+        const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo, foe.sailFrac);
+        if (v > 0) {
+          gain += p.weight * (v - threshold);
+          chance += p.weight;
+          break;
+        }
       }
-      if (v > bestV) { bestV = v; bestT = t; }
     }
-    if (bestT != null && bestV >= threshold) orders[side] = Math.min(TURN_TIME, bestT + rand(-0.05, 0.05));
+    orders[side] = chance > 0 && gain > 0;
   }
   return orders;
 }
-

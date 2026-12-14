@@ -33,9 +33,14 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
 
 ### Gunnery
 
-* **Guns fire only when you order it.** Tap **Fire port** (red, **Q**) or **Fire starboard** (green, **E**). A
-  marker in that colour appears on your planned course, and the arc drawn there shows where that broadside will
-  point when it fires. Drag the marker along the course to choose the moment. Tap the button again to cancel.
+* **Guns fire only when you order it.** Tap **Fire port** (red, **Q**) or **Fire starboard** (green, **E**) to
+  order that side to **fire as she bears**. During the coming turn, the broadside goes off the moment any part of
+  the enemy's hull comes inside that arc and within range of the loaded shot. Tap the button again to cancel.
+  The order lasts one turn. If the enemy never comes into the arc, the guns stay loaded.
+* **Choose your moment.** The gun crews fire at the first chance they get, even if it is a long-range shot at the
+  edge of the arc. Order a broadside on the turn you expect a close, square shot, and hold fire when you don't. A
+  marker in the side's colour shows where on your course the guns would bear if the enemy held its course, with the
+  arc drawn there. It's only a guess: the enemy moves at the same time as you.
 * **Reloading takes 7 seconds**, a little over two turns, so each broadside matters. The strip along the bottom of
   each fire button fills as that side reloads. The enemy's loaded state is shown by its amber arcs.
 * **Aim.** If the enemy is inside the arc when you fire, the guns train on it, leading a moving target. If not, the
@@ -84,12 +89,12 @@ All code is plain ES modules in `js/`:
 | `movement.js` | Turning movement with momentum (speed window per turn), sail speed cap, drag-to-command search |
 | `ship.js` | Ship state (hull, sails, momentum-driven speed), firing-arc checks |
 | `hitbox.js` | Hull outline and rigging volumes; which face was struck; hull-to-hull contact |
-| `combat.js` | Ordered broadsides, cannonball flight, range and face damage, ramming, collisions |
-| `ai.js` | Enemy captain: scores moves for broadsides, raking, ramming and safety; times its shots; picks ammo |
+| `combat.js` | "Fire as she bears" orders, cannonball flight, range and face damage, ramming, collisions |
+| `ai.js` | Enemy captain: scores moves for broadsides, raking, ramming and safety; decides when to order fire; picks ammo |
 | `ocean.js` | Wave shader (Gerstner-style swell, foam, glints, cloud shadows) and matching JS wave height |
 | `shipModel.js` | Procedural low-poly ship model |
 | `shipView.js` | Ship bobbing, heel, recoil, wake, damage smoke, sinking |
-| `overlay.js` | Planning visuals: both reach fans, course ribbon, ghost ship, fire markers, firing arcs |
+| `overlay.js` | Planning visuals: both reach fans, course ribbon, ghost ship, predicted bearing markers, firing arcs |
 | `effects.js` / `particles.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | Camera rig with auto-framing and switchable pitch |
 | `input.js` | Pointer-event drag handling |

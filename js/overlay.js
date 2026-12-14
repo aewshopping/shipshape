@@ -1,6 +1,6 @@
 // Flat on-the-water planning graphics: where each ship can reach, the
 // planned course, the ghost ship at the end point, broadside firing arcs and
-// the fire markers that time each broadside.
+// markers showing where ordered broadsides would bear.
 
 import * as THREE from 'three';
 import { GUNS, SIDES, TURN_TIME } from './config.js';
@@ -175,21 +175,22 @@ export class PlanOverlay {
     // Faint arcs at the planned end point.
     this.ghostArcs = new ArcDisplay(scene, 0xffffff, { baseOpacity: 0.06, renderOrder: 1 });
 
-    // Fire markers: a disc on the course plus that side's arc at that moment.
+    // Bearing markers: where a side ordered to fire as she bears would first
+    // bear if the enemy held its course. A disc on the course plus that arc.
     this.markers = {};
     for (const side of SIDES) {
       const color = SIDE_COLORS[side];
-      const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32), surfaceMaterial(color, 0.95));
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32), surfaceMaterial(color, 0.7));
       disc.geometry.rotateX(-Math.PI / 2);
       disc.renderOrder = 4;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 32), surfaceMaterial(0xffffff, 0.95));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.2, 32), surfaceMaterial(0xffffff, 0.8));
       ring.geometry.rotateX(-Math.PI / 2);
       ring.renderOrder = 4;
       const g = new THREE.Group();
       g.add(disc, ring);
       g.visible = false;
       this.group.add(g);
-      const arc = new ArcDisplay(scene, color, { baseOpacity: 0.3, renderOrder: 2, sides: [side] });
+      const arc = new ArcDisplay(scene, color, { baseOpacity: 0.24, renderOrder: 2, sides: [side] });
       arc.visible = false;
       this.markers[side] = { group: g, arc, time: null, pose: null };
     }
@@ -198,7 +199,7 @@ export class PlanOverlay {
     this.endPose = null;
     this.handleRadius = 24;
     this.markerRadius = 9;
-    this.dragging = null; // 'ghost' | 'port' | 'starboard' | null
+    this.dragging = null; // 'ghost' | null
     this._visible = true;
   }
 
@@ -292,7 +293,7 @@ export class PlanOverlay {
     this.handle.position.set(end.x, OVERLAY_Y, end.y);
     this.handleFill.position.copy(this.handle.position);
 
-    this.markerRadius = Math.max(7, worldPerPx * 22);
+    this.markerRadius = Math.max(5, worldPerPx * 14);
     this.range = range;
     this.#placeMarkers();
   }
@@ -309,19 +310,7 @@ export class PlanOverlay {
     return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, heading: a.heading + (b.heading - a.heading) * k };
   }
 
-  /** Time on the course closest to a world point, no earlier than tMin. */
-  timeNearest(x, y, tMin = 0) {
-    let best = TURN_TIME;
-    let bd = Infinity;
-    for (const s of this.samples) {
-      if (s.t < tMin - 1e-6) continue;
-      const d = (s.x - x) ** 2 + (s.y - y) ** 2;
-      if (d < bd) { bd = d; best = s.t; }
-    }
-    return best;
-  }
-
-  /** orders: {port: t|null, starboard: t|null} */
+  /** Predicted bearing times: {port: t|null, starboard: t|null} */
   setOrders(orders) {
     for (const side of SIDES) this.markers[side].time = orders[side];
     this.#placeMarkers();
@@ -339,19 +328,13 @@ export class PlanOverlay {
       // Nudge the disc out toward its own side so port and starboard markers
       // at the same moment don't sit on top of each other.
       const s = side === 'starboard' ? 1 : -1;
-      const off = this.markerRadius * 0.9;
+      const off = this.markerRadius * 1.5;
       m.group.position.set(p.x - Math.sin(p.heading) * off * s, OVERLAY_Y, p.y + Math.cos(p.heading) * off * s);
       m.group.scale.setScalar(this.markerRadius);
       m.arc.setRange(this.range);
       m.arc.setPose(p.x, p.y, p.heading);
       m.arc.setReload({ [side]: 1 }, 1);
     }
-  }
-
-  /** World position of a fire marker's disc. */
-  markerWorld(side) {
-    const m = this.markers[side];
-    return m.group.visible ? { x: m.group.position.x, y: m.group.position.z } : null;
   }
 
   update(time) {
@@ -364,7 +347,7 @@ export class PlanOverlay {
     for (const side of SIDES) {
       const m = this.markers[side];
       if (!m.group.visible) continue;
-      m.group.scale.setScalar(this.markerRadius * (this.dragging === side ? 1.25 : 1 + Math.sin(time * 5) * 0.05));
+      m.group.scale.setScalar(this.markerRadius * (1 + Math.sin(time * 5) * 0.08));
     }
   }
 }
