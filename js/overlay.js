@@ -152,12 +152,13 @@ export class PlanOverlay {
     return this.group.visible;
   }
 
-  /** Rebuild the reachable fan for a ship starting at `pose`. */
-  setStart(pose, stats) {
+  /** Rebuild the reachable fan for a ship (depends on its speed and sails). */
+  setStart(ship) {
+    const pose = ship.pose;
     const pos = this.fan.geometry.attributes.position;
     for (let i = 0; i <= this.NU; i++) {
       for (let j = 0; j <= this.NV; j++) {
-        const cmd = commandFromUV(i / this.NU, (j / this.NV) * 2 - 1, stats);
+        const cmd = commandFromUV(i / this.NU, (j / this.NV) * 2 - 1, ship);
         const p = poseAt(pose, cmd);
         pos.setXYZ(i * (this.NV + 1) + j, p.x, OVERLAY_Y, p.y);
       }
@@ -171,9 +172,26 @@ export class PlanOverlay {
     const end = poseAt(pose, cmd);
     this.endPose = end;
 
-    // Dashed ribbon along the arc, ending in an arrow head behind the ghost.
+    // Dashed ribbon along the course, ending behind the ghost. Speed changes
+    // during the turn, so sample by time and measure distance as we go.
     const width = Math.max(2.2, worldPerPx * 5);
-    const total = cmd.speed * TURN_TIME;
+    const N = 90;
+    const samples = [];
+    const cum = [0];
+    for (let i = 0; i <= N; i++) {
+      samples.push(poseAt(pose, cmd, (i / N) * TURN_TIME));
+      if (i > 0) cum.push(cum[i - 1] + Math.hypot(samples[i].x - samples[i - 1].x, samples[i].y - samples[i - 1].y));
+    }
+    const total = cum[N];
+    const at = (dist) => {
+      let i = 1;
+      while (i < N && cum[i] < dist) i++;
+      const span = cum[i] - cum[i - 1] || 1;
+      const f = Math.max(0, Math.min(1, (dist - cum[i - 1]) / span));
+      const a0 = samples[i - 1];
+      const a1 = samples[i];
+      return { x: a0.x + (a1.x - a0.x) * f, y: a0.y + (a1.y - a0.y) * f, heading: a0.heading + (a1.heading - a0.heading) * f };
+    };
     const stopAt = Math.max(0, total - 17); // stop at the ghost's stern
     const dash = Math.max(5, worldPerPx * 14);
     const gap = dash * 0.6;
@@ -188,7 +206,6 @@ export class PlanOverlay {
         b.x - bx, OVERLAY_Y, b.y - bz, a.x + ax, OVERLAY_Y, a.y + az, b.x + bx, OVERLAY_Y, b.y + bz,
       );
     };
-    const at = (dist) => poseAt(pose, cmd, total > 0 ? (dist / total) * TURN_TIME : 0);
     for (let d = 16; d < stopAt; d += dash + gap) {
       const d1 = Math.min(stopAt, d + dash);
       const steps = Math.max(1, Math.ceil((d1 - d) / 3));

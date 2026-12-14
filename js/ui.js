@@ -6,9 +6,14 @@ const $ = (sel) => document.querySelector(sel);
 export class UI {
   constructor() {
     this.cards = {
-      player: $('.card.player .fill'),
-      enemy: $('.card.enemy .fill'),
+      player: $('.card.player .fill.hull'),
+      enemy: $('.card.enemy .fill.hull'),
     };
+    this.sailCards = {
+      player: $('.card.player .fill.sails'),
+      enemy: $('.card.enemy .fill.sails'),
+    };
+    this.speedTag = $('#speed-tag');
     this.turnLabel = $('#turn-label');
     this.phaseLabel = $('#phase-label');
     this.go = $('#btn-go');
@@ -40,6 +45,45 @@ export class UI {
     el.style.width = `${Math.max(0, frac) * 100}%`;
     el.classList.toggle('low', frac <= 0.5 && frac > 0.25);
     el.classList.toggle('critical', frac <= 0.25);
+  }
+
+  setSails(team, frac) {
+    const el = this.sailCards[team];
+    el.style.width = `${Math.max(0, frac) * 100}%`;
+    el.classList.toggle('low', frac <= 0.5 && frac > 0.2);
+    el.classList.toggle('critical', frac <= 0.2);
+  }
+
+  /** Speed read-out beside the ghost ship. */
+  showSpeedTag(x, y, fromKnots, toKnots) {
+    const el = this.speedTag;
+    let cls = '';
+    let arrow = '';
+    if (toKnots <= 0) {
+      cls = 'stopped';
+    } else if (toKnots > fromKnots) {
+      cls = 'up';
+      arrow = '▲ ';
+    } else if (toKnots < fromKnots) {
+      cls = 'down';
+      arrow = '▼ ';
+    }
+    const text = toKnots <= 0 ? 'Dead in the water' : `${arrow}${toKnots} knots`;
+    if (el.dataset.text !== text) {
+      el.dataset.text = text;
+      el.innerHTML = '';
+      const span = document.createElement('span');
+      span.className = cls;
+      span.textContent = text;
+      el.appendChild(span);
+    }
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.classList.remove('hidden');
+  }
+
+  hideSpeedTag() {
+    this.speedTag.classList.add('hidden');
   }
 
   setTurn(n) { this.turnLabel.textContent = `Turn ${n}`; }
@@ -84,7 +128,7 @@ export class UI {
     if (!el) {
       el = document.createElement('div');
       el.className = `ship-bar ${ship.team}`;
-      el.innerHTML = '<div class="fill"></div>';
+      el.innerHTML = '<div class="track"><div class="fill hull"></div></div><div class="track sails"><div class="fill sails"></div></div>';
       this.labels.appendChild(el);
       this.shipBars.set(ship.id, el);
     }
@@ -96,7 +140,8 @@ export class UI {
     el.style.display = visible ? 'block' : 'none';
     if (!visible) return;
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    el.firstChild.style.width = `${(ship.health / ship.maxHealth) * 100}%`;
+    el.querySelector('.fill.hull').style.width = `${(ship.health / ship.maxHealth) * 100}%`;
+    el.querySelector('.fill.sails').style.width = `${ship.sailFrac * 100}%`;
   }
 
   clearShipBars() {

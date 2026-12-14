@@ -139,6 +139,34 @@ export class Audio {
     osc.stop(now + 0.3);
   }
 
+  /** Canvas tearing. */
+  rip(volume = 0.6) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const src = this.#noiseSource();
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2600, now);
+    bp.frequency.exponentialRampToValueAtTime(900, now + 0.25);
+    bp.Q.value = 2;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.35 * volume, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    src.connect(bp).connect(g).connect(this.master);
+    src.start(now);
+    src.stop(now + 0.32);
+  }
+
+  /** Timber crunching under a ram. */
+  crunch() {
+    if (!this.ctx || !this.enabled) return;
+    for (let i = 0; i < 4; i++) {
+      setTimeout(() => this.crack(1), i * 60);
+    }
+    this.boom(0.6, 0);
+  }
+
   bell() {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;

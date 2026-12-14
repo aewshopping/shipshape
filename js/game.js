@@ -5,7 +5,7 @@ import { TURN_TIME, SIM_STEP, SHIP, GUNS } from './config.js';
 import { Ship } from './ship.js';
 import { Combat } from './combat.js';
 import { planEnemyMove } from './ai.js';
-import { commandToward } from './movement.js';
+import { commandToward, commandFromUV, holdSpeedU } from './movement.js';
 import { createOcean } from './ocean.js';
 import { ShipView } from './shipView.js';
 import { ArcDisplay, PlanOverlay } from './overlay.js';
@@ -160,7 +160,9 @@ export class Game {
     this.ui.setTurn(1);
     this.ui.setHealth('player', 1);
     this.ui.setHealth('enemy', 1);
-    this.overlay.setStart(this.player.pose, this.player.stats);
+    this.ui.setSails('player', 1);
+    this.ui.setSails('enemy', 1);
+    this.overlay.setStart(this.player);
     this.#frameCamera(true);
   }
 
@@ -179,20 +181,23 @@ export class Game {
   beginPlanning() {
     this.phase = 'planning';
     this.enemy.command = planEnemyMove(this.enemy, this.player);
-    this.overlay.setStart(this.player.pose, this.player.stats);
+    // Default plan: hold the current speed and keep the same rudder.
+    const p = this.player;
+    p.command = commandFromUV(holdSpeedU(p), p.command.v ?? 0, p);
+    this.overlay.setStart(p);
     this.#frameCamera(false);
     this.#refreshPlan();
     this.overlay.visible = true;
     this.ui.setTurn(this.turn);
-    this.ui.setPhase('Plot your course');
+    this.ui.setPhase(p.dismasted ? (p.speed > 0.5 ? 'Sails gone: drifting' : 'Dead in the water!') : 'Plot your course');
     this.ui.setGo({ enabled: true, label: 'Set Sail', progress: 0 });
-    if (this.hintTurns === 0) {
-      this.ui.showHint('Drag the glowing ring to plot your course, then press Set Sail.');
-    } else if (this.hintTurns === 1) {
-      this.ui.showHint('Short moves turn tighter. Get the enemy inside your broadside arcs!');
-    } else {
-      this.ui.hideHint();
-    }
+    const hints = [
+      'Drag the glowing ring to plot your course, then press Set Sail.',
+      'Ships have momentum: speed can only change a little each turn. Short moves turn tighter.',
+      'Fire through the enemy\'s stern for double damage, or ram their side with your bow!',
+    ];
+    if (this.hintTurns < hints.length) this.ui.showHint(hints[this.hintTurns]);
+    else this.ui.hideHint();
     this.hintTurns++;
   }
 
@@ -261,7 +266,7 @@ export class Game {
   }
 
   #dragTo(p) {
-    this.player.command = commandToward(this.player.pose, p.x, p.y, this.player.stats);
+    this.player.command = commandToward(this.player, p.x, p.y);
     this.#refreshPlan();
   }
 
@@ -304,7 +309,7 @@ export class Game {
     this.rig.frame(box, {
       immediate,
       viewportH: this.viewport.h,
-      padTop: small ? 150 : 100,
+      padTop: small ? 190 : 120,
       padBottom: 110,
       padSide: 10,
     });
@@ -325,6 +330,38 @@ export class Game {
       this.#handleEvents(this.combat.takeEvents());
     }
     if (steps >= 8) this.acc = 0; // tab was in the background; don't spiral
+  }
+
+  /** Damage is gathered for a moment so a whole broadside shows as one pop-up. */
+  #pending(ship) {
+    let pd = this.pendingDamage.get(ship.id);
+    if (!pd) {
+      pd = { ship, hull: 0, sails: 0, raked: false, rammed: false, dismasted: false, timer: 0.3 };
+      this.pendingDamage.set(ship.id, pd);
+    }
+    return pd;
+  }
+
+  #flushPopups(dt) {
+    for (const [id, pd] of this.pendingDamage) {
+      pd.timer -= dt;
+      if (pd.timer > 0) continue;
+      this.pendingDamage.delete(id);
+      const p = this.#project(pd.ship.x, 0, pd.ship.y);
+      const side = pd.ship.team === 'player' ? 'on-player' : 'on-enemy';
+      let y = p.y - 20;
+      if (pd.hull > 0) {
+        if (pd.rammed) this.ui.popup(`Rammed! -${pd.hull}`, p.x, y, 'raked');
+        else if (pd.raked) this.ui.popup(`Raked! -${pd.hull}`, p.x, y, 'raked');
+        else this.ui.popup(`-${pd.hull}`, p.x, y, side);
+        y += 34;
+      }
+      if (pd.dismasted) {
+        this.ui.popup('Sails destroyed!', p.x, y, 'sails');
+      } else if (pd.sails > 0) {
+        this.ui.popup(`Sails -${pd.sails}`, p.x, y, 'sails');
+      }
+    }
   }
 
   #handleEvents(events) {
@@ -349,14 +386,34 @@ export class Game {
         case 'hit': {
           this.effects.hit(e);
           view?.hit();
-          this.audio.crack(e.ram ? 1 : 0.8);
+          this.audio.crack(e.face === 'stern' ? 1 : 0.8);
           this.rig.shake(e.ship === this.player ? 2.2 : 1.0);
-          if (e.damage > 0) {
-            const pd = this.pendingDamage.get(e.ship.id) || { amount: 0, timer: 0.3, ship: e.ship };
-            pd.amount += e.damage;
-            this.pendingDamage.set(e.ship.id, pd);
-          }
+          const pd = this.#pending(e.ship);
+          pd.hull += e.damage;
+          if (e.face === 'stern' && !e.scrape) pd.raked = true;
           this.ui.setHealth(e.ship.team, e.ship.health / e.ship.maxHealth);
+          break;
+        }
+        case 'sailHit': {
+          this.effects.sailHit(e);
+          this.audio.rip();
+          const pd = this.#pending(e.ship);
+          pd.sails += e.damage;
+          if (e.dismasted) pd.dismasted = true;
+          this.ui.setSails(e.ship.team, e.ship.sailFrac);
+          break;
+        }
+        case 'ram': {
+          this.effects.ram(e);
+          view?.hit();
+          this.views[this.ships.indexOf(e.by)]?.hit();
+          this.audio.crunch();
+          this.rig.shake(4);
+          const pd = this.#pending(e.ship);
+          pd.hull += e.damage;
+          pd.rammed = true;
+          this.#pending(e.by).hull += e.selfDamage;
+          for (const s of [e.ship, e.by]) this.ui.setHealth(s.team, s.health / s.maxHealth);
           break;
         }
         case 'sunk': {
@@ -416,15 +473,7 @@ export class Game {
 
     const moving = this.phase === 'executing' || this.phase === 'ending' || this.phase === 'over';
 
-    // Damage pop-ups are batched per broadside.
-    for (const [id, pd] of this.pendingDamage) {
-      pd.timer -= dt;
-      if (pd.timer <= 0) {
-        const p = this.#project(pd.ship.x, 26, pd.ship.y);
-        this.ui.popup(`-${pd.amount}`, p.x, p.y, pd.ship.team === 'player' ? 'on-player' : 'on-enemy');
-        this.pendingDamage.delete(id);
-      }
-    }
+    this.#flushPopups(dt);
 
     this.rig.update(dt);
     this.ocean.update(this.time, this.rig.target);
@@ -445,7 +494,16 @@ export class Game {
       );
     });
 
-    if (this.overlay.visible) this.overlay.update(this.time);
+    if (this.overlay.visible) {
+      this.overlay.update(this.time);
+      const e = this.overlay.endPose;
+      const c = this.#project(e.x, 0, e.y);
+      const r = (this.overlay.handleRadius * 1.1) / this.rig.worldPerPixel(this.viewport.h);
+      const knots = (v) => Math.round(v * 0.5);
+      this.ui.showSpeedTag(c.x, c.y + r + 6, knots(this.player.speed), knots(this.player.command.v1));
+    } else {
+      this.ui.hideSpeedTag();
+    }
 
     // Health bars over ships.
     this.views.forEach((v) => {

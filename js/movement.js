@@ -1,69 +1,117 @@
-// Steambirds-style movement: each turn a ship follows a single circular arc
-// with constant speed and constant turn rate. The player chooses the arc by
-// dragging the end point; slower (shorter) moves allow a sharper turn.
+// Steambirds-style movement with momentum. Each turn a ship turns at a
+// constant rate while its speed changes linearly from its current speed (v0)
+// to the planned speed (v1). How far v1 may differ from v0 is limited, so
+// speed has to be built up and shed over several turns. Slower moves allow
+// sharper turns, and damaged sails lower the top speed.
 
 import { SHIP, TURN_TIME } from './config.js';
 import { clamp01, lerp } from './util.js';
 
-/** Max heading change achievable over a whole turn at the given speed. */
+/** Highest speed the ship's remaining sails can drive it at. */
+export function speedCap(sailFrac, stats = SHIP) {
+  if (sailFrac <= 0) return 0;
+  return stats.maxSpeed * Math.pow(sailFrac, stats.sailSpeedExponent);
+}
+
+/** Max heading change achievable over a whole turn at the given average speed. */
 export function maxTurnFor(speed, stats = SHIP) {
+  if (speed < stats.minSpeed) {
+    // Below normal sailing speed there is less water flowing over the rudder.
+    return stats.turnAtMinSpeed * Math.max(0, speed) / stats.minSpeed;
+  }
   const t = clamp01((speed - stats.minSpeed) / (stats.maxSpeed - stats.minSpeed));
   return lerp(stats.turnAtMinSpeed, stats.turnAtMaxSpeed, t);
 }
 
 /**
- * Offset in the ship's local frame after `t` seconds of following `cmd`.
- * Local x points forward, local y points to starboard.
+ * Range of end-of-turn speeds available to a ship.
+ * `ship` needs { speed, sailFrac, stats }.
  */
-export function arcLocal(speed, turn, t = TURN_TIME) {
-  const dist = speed * t;
-  const th = turn * (t / TURN_TIME);
-  if (Math.abs(th) < 1e-6) return { x: dist, y: 0, h: 0 };
-  const r = dist / th;
-  return { x: r * Math.sin(th), y: r * (1 - Math.cos(th)), h: th };
-}
-
-/** World pose after `t` seconds of following `cmd` from `start` ({x,y,heading}). */
-export function poseAt(start, cmd, t = TURN_TIME) {
-  const l = arcLocal(cmd.speed, cmd.turn, t);
-  const c = Math.cos(start.heading);
-  const s = Math.sin(start.heading);
-  return {
-    x: start.x + l.x * c - l.y * s,
-    y: start.y + l.x * s + l.y * c,
-    heading: start.heading + l.h,
-  };
-}
-
-/** Build a command from normalised controls: u in [0,1] speed, v in [-1,1] turn. */
-export function commandFromUV(u, v, stats = SHIP) {
-  const speed = lerp(stats.minSpeed, stats.maxSpeed, clamp01(u));
-  return { speed, turn: Math.max(-1, Math.min(1, v)) * maxTurnFor(speed, stats), u, v };
+export function speedWindow(ship) {
+  const st = ship.stats || SHIP;
+  const v0 = ship.speed;
+  const sf = ship.sailFrac ?? 1;
+  const cap = speedCap(sf, st);
+  const accel = st.accel * Math.max(0.35, sf);
+  let hi = Math.min(cap, v0 + accel);
+  let lo = Math.max(Math.min(st.minSpeed, cap), v0 - st.decel);
+  if (lo > hi) {
+    // Either going too fast for the sails (shed speed as fast as possible)
+    // or too slow to reach sailing speed this turn (gain as fast as possible).
+    if (v0 - st.decel > cap) lo = hi = v0 - st.decel;
+    else lo = hi = Math.min(cap, v0 + accel);
+  }
+  return { v0, lo: Math.max(0, lo), hi: Math.max(0, hi), cap };
 }
 
 /**
- * Find the reachable command whose end point is closest to a world target.
- * Coarse grid search followed by a few refinement passes; cheap enough to run
- * on every pointer move.
+ * Build a command from normalised controls: u in [0,1] picks the end speed
+ * within the ship's window, v in [-1,1] picks the turn.
  */
-export function commandToward(start, tx, ty, stats = SHIP) {
-  const c = Math.cos(start.heading);
-  const s = Math.sin(start.heading);
-  const dx = tx - start.x;
-  const dy = ty - start.y;
-  const lx = dx * c + dy * s;
-  const ly = -dx * s + dy * c;
+export function commandFromUV(u, v, ship) {
+  const st = ship.stats || SHIP;
+  const w = speedWindow(ship);
+  u = clamp01(u);
+  v = Math.max(-1, Math.min(1, v));
+  const v1 = lerp(w.lo, w.hi, u);
+  const turn = v * maxTurnFor((w.v0 + v1) / 2, st);
+  return { v0: w.v0, v1, turn, u, v };
+}
 
+/** u value that keeps the current speed (or as close as allowed). */
+export function holdSpeedU(ship) {
+  const w = speedWindow(ship);
+  return w.hi > w.lo ? clamp01((w.v0 - w.lo) / (w.hi - w.lo)) : 0.5;
+}
+
+/** Speed at time t into the turn. */
+export function speedAt(cmd, t) {
+  return lerp(cmd.v0, cmd.v1, clamp01(t / TURN_TIME));
+}
+
+const SIMPSON_N = 16;
+
+/**
+ * World pose after `t` seconds of following `cmd` from `start` ({x,y,heading}).
+ * Integrates the linearly changing speed along the turning heading (Simpson's rule).
+ */
+export function poseAt(start, cmd, t = TURN_TIME) {
+  const w = cmd.turn / TURN_TIME;
+  const b = (cmd.v1 - cmd.v0) / TURN_TIME;
+  const h = t / SIMPSON_N;
+  let sx = 0;
+  let sy = 0;
+  for (let i = 0; i <= SIMPSON_N; i++) {
+    const tau = i * h;
+    const sp = cmd.v0 + b * tau;
+    const ang = start.heading + w * tau;
+    const k = i === 0 || i === SIMPSON_N ? 1 : i % 2 ? 4 : 2;
+    sx += k * sp * Math.cos(ang);
+    sy += k * sp * Math.sin(ang);
+  }
+  return {
+    x: start.x + (sx * h) / 3,
+    y: start.y + (sy * h) / 3,
+    heading: start.heading + w * t,
+    speed: cmd.v0 + b * t,
+  };
+}
+
+/**
+ * Find the available command whose end point is closest to a world target.
+ * Coarse grid search followed by a few refinement passes.
+ */
+export function commandToward(ship, tx, ty) {
+  const start = ship.pose;
   const err = (u, v) => {
-    const cmd = commandFromUV(u, v, stats);
-    const p = arcLocal(cmd.speed, cmd.turn);
-    return (p.x - lx) ** 2 + (p.y - ly) ** 2;
+    const p = poseAt(start, commandFromUV(u, v, ship));
+    return (p.x - tx) ** 2 + (p.y - ty) ** 2;
   };
 
   let bu = 0.5;
   let bv = 0;
   let best = Infinity;
-  const NU = 16;
+  const NU = 8;
   const NV = 32;
   for (let i = 0; i <= NU; i++) {
     for (let j = 0; j <= NV; j++) {
@@ -91,5 +139,5 @@ export function commandToward(start, tx, ty, stats = SHIP) {
     bu = nu;
     bv = nv;
   }
-  return commandFromUV(bu, bv, stats);
+  return commandFromUV(bu, bv, ship);
 }

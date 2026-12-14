@@ -183,6 +183,8 @@ export function buildShipModel(team) {
     band.position.set(m.x + 0.9, deckY + m.h * 0.68 + m.h * 0.125 - 0.6, 0);
     band.rotation.z = -0.3;
     root.add(band);
+    // The band belongs to the topsail just added; it goes when that sail goes.
+    sails[sails.length - 1].userData.band = band;
 
     const top = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.8, 0.6, 8), woodMat);
     top.position.set(m.x, deckY + m.h * 0.55, 0);
@@ -202,8 +204,8 @@ export function buildShipModel(team) {
   ], 3));
   jibGeo.computeVertexNormals();
   const jib = new THREE.Mesh(jibGeo, sailMat);
-  jib.rotation.x = 0.0;
   root.add(jib);
+  sails.push(jib);
 
   // Flag and pennant at the main masthead.
   const flagGeo = new THREE.PlaneGeometry(5, 3, 6, 1);

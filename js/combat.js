@@ -1,9 +1,12 @@
 // Broadside cannon fire, cannonball flight, hits and ship collisions.
 // Produces a list of events that the view and audio layers turn into effects.
 
-import { GUNS, SHIP, COLLISION, SIDES } from './config.js';
+import { GUNS, SHIP, COLLISION, SIDES, HIT_FACE, RAM } from './config.js';
 import { arcTarget } from './ship.js';
+import { entryFace, insideHull, insideRigging } from './hitbox.js';
 import { gauss, rand } from './util.js';
+
+const randInt = (lo, hi) => Math.floor(rand(lo, hi + 1));
 
 let ballId = 1;
 
@@ -31,6 +34,7 @@ export class Combat {
     this.#triggerBroadsides(ships);
     this.#updateQueue(dt, ships);
     this.#updateBalls(dt, ships);
+    this.#rams(ships);
     this.#collisions(ships);
   }
 
@@ -95,14 +99,21 @@ export class Combat {
       ay = py;
     }
 
-    // Inaccuracy grows with range.
+    // Lay the gun for the hull or, sometimes, high into the rigging.
+    const high = Math.random() < GUNS.highAimChance;
     const rangeFrac = Math.min(1, dist / GUNS.range);
+    let hAim = high ? rand(10, 24) : rand(1, 4.5);
+    hAim += gauss() * 1.5 * rangeFrac;
+
+    // Inaccuracy grows with range.
     const spread = GUNS.spreadBase + GUNS.spreadAtRange * rangeFrac;
     const ang = Math.atan2(ay - oy, ax - ox) + gauss() * spread;
-    const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError) + 6);
-    const tFlight = d / GUNS.ballSpeed;
+    const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError));
+    const tAim = d / GUNS.ballSpeed;
     const h0 = GUNS.muzzleHeight;
-    const vh = (0.5 * GUNS.gravity * tFlight * tFlight - h0) / tFlight;
+    // Vertical speed so that the ball is at hAim when it reaches the aim point;
+    // it then carries on until it strikes something or falls into the sea.
+    const vh = (hAim - h0 + 0.5 * GUNS.gravity * tAim * tAim) / tAim;
 
     const ball = {
       id: ballId++,
@@ -114,7 +125,7 @@ export class Combat {
       vy: Math.sin(ang) * GUNS.ballSpeed,
       vh,
       t: 0,
-      tFlight,
+      throughSails: new Set(), // ships whose rigging this ball already tore through
     };
     this.balls.push(ball);
     this.events.push({ type: 'shot', ship, side, x: ox, y: oy, h: h0, dirX: n.x, dirY: n.y, slot });
@@ -123,32 +134,80 @@ export class Combat {
   #updateBalls(dt, ships) {
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i];
+      const p0 = { x: b.x, y: b.y, h: b.h };
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.h += b.vh * dt;
       b.vh -= GUNS.gravity * dt;
       b.t += dt;
 
-      let hit = null;
+      let consumed = false;
       for (const s of ships) {
         if (s === b.owner || s.sinkTime > 3) continue;
-        if (hitsHull(s, b.x, b.y, b.h)) { hit = s; break; }
-      }
-      if (hit) {
-        this.balls.splice(i, 1);
-        if (hit.alive) {
-          const dmg = Math.round(rand(GUNS.damageMin, GUNS.damageMax + 0.99) - 0.49);
-          const sunk = hit.damage(dmg);
-          this.events.push({ type: 'hit', ship: hit, by: b.owner, x: b.x, y: b.y, h: b.h, damage: dmg, vx: b.vx, vy: b.vy });
-          if (sunk) this.events.push({ type: 'sunk', ship: hit });
-        } else {
-          this.events.push({ type: 'hit', ship: hit, by: b.owner, x: b.x, y: b.y, h: b.h, damage: 0, vx: b.vx, vy: b.vy });
+
+        if (insideHull(s, b.x, b.y, b.h)) {
+          const face = entryFace(s, p0, b);
+          let damage = 0;
+          let sunk = false;
+          if (s.alive) {
+            damage = Math.round(randInt(GUNS.damageMin, GUNS.damageMax) * HIT_FACE[face]);
+            sunk = s.damage(damage);
+          }
+          this.events.push({ type: 'hit', ship: s, by: b.owner, face, x: b.x, y: b.y, h: b.h, damage, vx: b.vx, vy: b.vy });
+          if (sunk) this.events.push({ type: 'sunk', ship: s });
+          consumed = true;
+          break;
         }
+
+        // Shot through the sails: canvas is torn, the ball carries on.
+        if (!b.throughSails.has(s.id) && insideRigging(s, b.x, b.y, b.h)) {
+          b.throughSails.add(s.id);
+          const torn = s.alive ? s.damageSails(randInt(GUNS.sailDamageMin, GUNS.sailDamageMax)) : 0;
+          this.events.push({ type: 'sailHit', ship: s, by: b.owner, x: b.x, y: b.y, h: b.h, damage: torn, vx: b.vx, vy: b.vy, dismasted: torn > 0 && s.dismasted });
+        }
+      }
+      if (consumed) {
+        this.balls.splice(i, 1);
         continue;
       }
-      if (b.t >= b.tFlight || b.h <= 0) {
+      if (b.h <= 0 || b.t > 4) {
         this.balls.splice(i, 1);
         this.events.push({ type: 'splash', x: b.x, y: b.y });
+      }
+    }
+  }
+
+  /** A ship driving its prow into another ship's hull. */
+  #rams(ships) {
+    for (const a of ships) {
+      if (!a.alive) continue;
+      const f = a.forward;
+      const tip = { x: a.x + f.x * RAM.prow, y: a.y + f.y * RAM.prow, h: 2 };
+      const back = { x: tip.x - f.x * 5, y: tip.y - f.y * 5, h: 2 };
+      for (const b of ships) {
+        if (b === a || b.sinkTime > 2 || a.ramCooldown.has(b.id)) continue;
+        if (!insideHull(b, tip.x, tip.y, 2)) continue;
+        // Don't count a hull that is already overlapping from the side.
+        if (insideHull(b, a.x, a.y, 2)) continue;
+
+        const va = a.velocity;
+        const vb = b.velocity;
+        const closing = (va.x - vb.x) * f.x + (va.y - vb.y) * f.y;
+        a.ramCooldown.set(b.id, RAM.cooldown);
+        if (closing < RAM.minClosing) continue;
+
+        const face = entryFace(b, back, tip);
+        const damage = Math.round(closing * RAM.damagePerSpeed * RAM.face[face]);
+        const selfDamage = Math.max(1, Math.round(damage * RAM.rammerShare));
+        a.impact *= 1 - RAM.rammerSlow;
+        b.impact *= RAM.victimSlow;
+        a.collideCooldown = b.collideCooldown = COLLISION.cooldown;
+
+        const sunkB = b.alive && b.damage(damage);
+        const sunkA = a.damage(selfDamage);
+        this.events.push({ type: 'ram', ship: b, by: a, face, damage, selfDamage, closing, x: tip.x, y: tip.y, h: 3 });
+        if (sunkB) this.events.push({ type: 'sunk', ship: b });
+        if (sunkA) this.events.push({ type: 'sunk', ship: a });
       }
     }
   }
@@ -182,7 +241,7 @@ export class Combat {
               for (const s of [a, b]) {
                 if (!s.alive) continue;
                 const sunk = s.damage(COLLISION.damage);
-                this.events.push({ type: 'hit', ship: s, by: s === a ? b : a, x, y, h: 3, damage: COLLISION.damage, ram: true, vx: 0, vy: 0 });
+                this.events.push({ type: 'hit', ship: s, by: s === a ? b : a, face: 'side', x, y, h: 3, damage: COLLISION.damage, scrape: true, vx: 0, vy: 0 });
                 if (sunk) this.events.push({ type: 'sunk', ship: s });
               }
             }
@@ -197,22 +256,7 @@ function circles(s, offset) {
   const f = s.forward;
   return [
     { x: s.x + f.x * offset, y: s.y + f.y * offset },
+    { x: s.x, y: s.y },
     { x: s.x - f.x * offset, y: s.y - f.y * offset },
   ];
-}
-
-/** Rough hull shape test: a rectangle with a tapered bow. */
-export function hitsHull(ship, x, y, h) {
-  if (h > 10) return false;
-  const c = Math.cos(ship.heading);
-  const s = Math.sin(ship.heading);
-  const dx = x - ship.x;
-  const dy = y - ship.y;
-  const lx = dx * c + dy * s;
-  const ly = -dx * s + dy * c;
-  const half = SHIP.length / 2;
-  if (lx < -half || lx > half) return false;
-  let w = SHIP.beam / 2 + 0.5;
-  if (lx > half * 0.45) w *= 1 - (lx - half * 0.45) / (half * 0.55) * 0.85;
-  return Math.abs(ly) <= w;
 }

@@ -86,6 +86,38 @@ export class Effects {
     }
   }
 
+  /** Canvas and splinters of the yards drifting down from a hit in the rigging. */
+  sailHit(e) {
+    const x = e.x;
+    const z = e.y;
+    const y = e.h;
+    const sp = Math.hypot(e.vx, e.vy) || 1;
+    for (let i = 0; i < 12; i++) {
+      this.debris.emit({
+        x, y, z,
+        vx: (e.vx / sp) * rand(4, 14) + rand(-6, 6), vy: rand(0, 8), vz: (e.vy / sp) * rand(4, 14) + rand(-6, 6),
+        life: rand(1.4, 2.4), size: rand(1.4, 2.6), endSize: 1,
+        color: e.ship.team === 'enemy' ? 0x4a4850 : 0xfff6e0, alpha: 1, endAlpha: 0.6, gravity: 9, drag: 1.4,
+      });
+    }
+    for (let i = 0; i < 4; i++) {
+      this.debris.emit({
+        x, y, z,
+        vx: rand(-8, 8), vy: rand(2, 10), vz: rand(-8, 8),
+        life: rand(0.9, 1.3), size: rand(0.8, 1.2), endSize: 0.8,
+        color: 0x6b4423, alpha: 1, endAlpha: 1, gravity: 40,
+      });
+    }
+  }
+
+  /** A prow driving into a hull: a big burst of timber and spray. */
+  ram(e) {
+    const hitLike = { x: e.x, y: e.y, h: 3, vx: 0, vy: 0 };
+    this.hit(hitLike);
+    this.hit(hitLike);
+    this.splash(e.x, e.y);
+  }
+
   sunk(x, z) {
     for (let i = 0; i < 3; i++) this.splash(x + rand(-10, 10), z + rand(-10, 10));
   }

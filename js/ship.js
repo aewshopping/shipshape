@@ -1,7 +1,7 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
 import { SHIP, GUNS, TURN_TIME, SIDES } from './config.js';
-import { commandFromUV } from './movement.js';
+import { commandFromUV, holdSpeedU, speedAt, speedCap } from './movement.js';
 
 let nextId = 1;
 
@@ -19,9 +19,15 @@ export class Ship {
     this.alive = true;     // false once health reaches zero
     this.sinking = false;
     this.sinkTime = 0;     // seconds of simulation since sinking began
-    this.command = commandFromUV(0.45, 0, stats);
-    this.speed = 0;
+    this.maxSails = stats.maxSails;
+    this.sails = stats.maxSails;
+    this.speed = stats.startSpeed; // actual current speed
     this.turnRate = 0;
+    this.command = commandFromUV(holdSpeedU(this), 0, this);
+    this.active = null;   // command being executed this turn
+    this.turnTime = 0;
+    this.impact = 1;      // speed multiplier after a collision this turn
+    this.ramCooldown = new Map();
     this.reload = { port: 0, starboard: 0 };
     this.collideCooldown = 0;
     this.lastFired = { port: -99, starboard: -99 };
@@ -42,6 +48,14 @@ export class Ship {
     return side === 'starboard' ? { x: -s, y: c } : { x: s, y: -c };
   }
 
+  get sailFrac() {
+    return this.sails / this.maxSails;
+  }
+
+  get dismasted() {
+    return this.sails <= 0;
+  }
+
   get velocity() {
     const f = this.forward;
     return { x: f.x * this.speed, y: f.y * this.speed };
@@ -49,17 +63,32 @@ export class Ship {
 
   /** Lock in the planned command for the turn that is about to play out. */
   beginTurn() {
+    this.turnTime = 0;
+    this.impact = 1;
     if (!this.alive) return;
-    this.speed = this.command.speed;
-    this.turnRate = this.command.turn / TURN_TIME;
+    // The plan always starts from the speed the ship actually has now.
+    this.active = { ...this.command, v0: this.speed };
   }
 
   step(dt) {
+    this.turnTime += dt;
     if (this.sinking) {
       this.sinkTime += dt;
       const k = Math.exp(-1.2 * dt);
       this.speed *= k;
       this.turnRate *= k;
+    } else if (this.active) {
+      const cmd = this.active;
+      const planned = speedAt(cmd, this.turnTime + dt * 0.5);
+      let v = planned * this.impact;
+      const cap = speedCap(this.sailFrac, this.stats);
+      if (v > cap) {
+        // Sails shot away mid-turn: lose way as fast as the ship can.
+        v = Math.max(cap, this.speed - (this.stats.decel / TURN_TIME) * dt);
+      }
+      this.speed = v;
+      // Keep to the planned track: turn in proportion to the distance sailed.
+      this.turnRate = planned > 1e-6 ? (cmd.turn / TURN_TIME) * (v / planned) : 0;
     }
     const mid = this.heading + this.turnRate * dt * 0.5;
     this.x += Math.cos(mid) * this.speed * dt;
@@ -67,6 +96,17 @@ export class Ship {
     this.heading += this.turnRate * dt;
     for (const side of SIDES) this.reload[side] = Math.max(0, this.reload[side] - dt);
     this.collideCooldown = Math.max(0, this.collideCooldown - dt);
+    for (const [id, t] of this.ramCooldown) {
+      if (t - dt <= 0) this.ramCooldown.delete(id);
+      else this.ramCooldown.set(id, t - dt);
+    }
+  }
+
+  damageSails(amount) {
+    if (this.sails <= 0) return 0;
+    const before = this.sails;
+    this.sails = Math.max(0, this.sails - amount);
+    return before - this.sails;
   }
 
   damage(amount) {

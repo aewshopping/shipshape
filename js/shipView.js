@@ -25,6 +25,21 @@ export class ShipView {
     this.smokeAcc = 0;
     this.gone = false;
     this.sinkSide = Math.random() < 0.5 ? -1 : 1;
+    // Sails are shot away one by one, in a random order.
+    this.sailOrder = model.sails.slice().sort(() => Math.random() - 0.5);
+    this.shownSails = -1;
+  }
+
+  #updateSails() {
+    const n = this.sailOrder.length;
+    const show = this.ship.sails <= 0 ? 0 : Math.max(1, Math.ceil(this.ship.sailFrac * n));
+    if (show === this.shownSails) return;
+    this.shownSails = show;
+    this.sailOrder.forEach((sail, i) => {
+      const visible = i < show;
+      sail.visible = visible;
+      if (sail.userData.band) sail.userData.band.visible = visible;
+    });
   }
 
   recoil(side) {
@@ -77,6 +92,8 @@ export class ShipView {
 
     this.tilt.position.y = y;
     this.tilt.rotation.set(roll, 0, pitch, 'YXZ');
+
+    this.#updateSails();
 
     // Flag flutter.
     const flag = this.model.flag;

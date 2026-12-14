@@ -6,6 +6,7 @@
   --player: #3fb6ff;
   --enemy: #ff5a4e;
   --gold: #ffcf5a;
+  --sail: #fff4dc;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -77,7 +78,7 @@ html, body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-bottom: 6px;
+  margin-bottom: 2px;
 }
 
 .card.enemy .card-name { text-align: right; }
@@ -91,6 +92,26 @@ html, body {
   padding: 0 6px;
   margin-left: 4px;
 }
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.stat-label {
+  flex: 0 0 auto;
+  width: 44px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+
+.card.enemy .stat { flex-direction: row-reverse; }
+.card.enemy .stat-label { text-align: right; }
+
+.stat .bar { flex: 1 1 auto; }
 
 .bar {
   height: 14px;
@@ -106,8 +127,12 @@ html, body {
   transition: width 0.35s ease-out, background-color 0.35s;
 }
 
-.card.player .fill { background: var(--player); }
-.card.enemy .fill { background: var(--enemy); margin-left: auto; }
+.card.player .fill.hull { background: var(--player); }
+.card.enemy .fill.hull { background: var(--enemy); }
+.card.enemy .fill { margin-left: auto; }
+.card .fill.sails { background: var(--sail); }
+.card .fill.sails.low { background: #e9d9a8; }
+.card .fill.sails.critical { background: #c9b98f; }
 .card .fill.low { background: var(--gold); }
 .card .fill.critical { background: #ff2d2d; animation: pulse 0.8s infinite alternate; }
 
@@ -137,6 +162,7 @@ html, body {
   left: 50%;
   bottom: calc(100px + var(--safe-bottom));
   transform: translateX(-50%);
+  width: max-content;
   max-width: min(92vw, 560px);
   background: var(--panel-solid);
   border-radius: 14px;
@@ -243,19 +269,49 @@ button {
 .ship-bar {
   position: absolute;
   width: 64px;
-  height: 10px;
   margin-left: -32px;
-  margin-top: -5px;
+  margin-top: -10px;
+  will-change: transform;
+}
+
+.ship-bar .track {
+  height: 10px;
   border-radius: 5px;
   background: rgba(0, 0, 0, 0.45);
   border: 2px solid rgba(255, 255, 255, 0.85);
   overflow: hidden;
-  will-change: transform;
+}
+
+.ship-bar .track.sails {
+  height: 7px;
+  margin: 2px 6px 0;
+  border-width: 1.5px;
 }
 
 .ship-bar .fill { height: 100%; transition: width 0.3s; }
-.ship-bar.player .fill { background: var(--player); }
-.ship-bar.enemy .fill { background: var(--enemy); }
+.ship-bar.player .fill.hull { background: var(--player); }
+.ship-bar.enemy .fill.hull { background: var(--enemy); }
+.ship-bar .fill.sails { background: var(--sail); }
+
+#speed-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, 0);
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--panel-solid);
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+#speed-tag.hidden { opacity: 0; }
+#speed-tag .up { color: #8dffa5; }
+#speed-tag .down { color: #ffb08a; }
+#speed-tag .stopped { color: #ff8a80; }
 
 .popup {
   position: absolute;
@@ -272,6 +328,8 @@ button {
 .popup.on-player { color: #ffd0cb; }
 .popup.on-enemy { color: #ffe27a; }
 .popup.big { font-size: 30px; }
+.popup.sails { color: #fff4dc; font-size: 20px; -webkit-text-stroke: 1px rgba(40, 40, 60, 0.6); }
+.popup.raked { color: #ffb347; font-size: 30px; }
 
 @keyframes popup {
   0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
