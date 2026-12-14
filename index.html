@@ -47,20 +47,26 @@
 
     <footer id="controls">
       <div id="gun-row">
-        <button id="btn-fire-port" class="fire-btn port" type="button" data-side="port">
-          <span class="fire-title"><span class="wide">Fire </span>Port</span>
-          <span class="fire-status">Ready</span>
-          <span class="fire-reload"></span>
-        </button>
-        <button id="btn-ammo" type="button" aria-label="Change shot">
-          <span class="ammo-name">Round shot</span>
-          <span class="ammo-note">Tap to swap</span>
-        </button>
-        <button id="btn-fire-starboard" class="fire-btn starboard" type="button" data-side="starboard">
-          <span class="fire-title"><span class="wide">Fire </span>Starboard</span>
-          <span class="fire-status">Ready</span>
-          <span class="fire-reload"></span>
-        </button>
+        <div class="gun-col port">
+          <button id="btn-ammo-port" class="ammo-btn" type="button" aria-label="Change port shot" title="Change port shot (A)">
+            <span class="ammo-name">Round shot</span><span class="ammo-swap">⇄</span>
+          </button>
+          <button id="btn-fire-port" class="fire-btn port" type="button" data-side="port" title="Fire as she bears (Q)">
+            <span class="fire-title">Fire Port</span>
+            <span class="fire-status">Ready</span>
+            <span class="fire-reload"></span>
+          </button>
+        </div>
+        <div class="gun-col starboard">
+          <button id="btn-ammo-starboard" class="ammo-btn" type="button" aria-label="Change starboard shot" title="Change starboard shot (D)">
+            <span class="ammo-name">Round shot</span><span class="ammo-swap">⇄</span>
+          </button>
+          <button id="btn-fire-starboard" class="fire-btn starboard" type="button" data-side="starboard" title="Fire as she bears (E)">
+            <span class="fire-title">Fire Starboard</span>
+            <span class="fire-status">Ready</span>
+            <span class="fire-reload"></span>
+          </button>
+        </div>
       </div>
       <div id="main-row">
       <button id="btn-view" class="icon-btn" type="button" aria-label="Change camera angle" title="Change camera angle">
@@ -83,7 +89,7 @@
         <ul class="howto">
           <li><b>Drag</b> the ghost ship to plot where you'll be at the end of the turn. Ships carry momentum and turn slowly, so think a few turns ahead.</li>
           <li>Guns fire <b>only when ordered</b>. Tap <b>Fire port</b> (red) or <b>Fire starboard</b> (green) to order <b>fire as she bears</b>: that side fires the moment the enemy comes into its arc. Reloading takes over two turns, so pick your turn.</li>
-          <li><b>Round shot</b> smashes hulls. <b>Chain shot</b> shreds sails, which slows the enemy. Close range and shots into the <b>stern</b> hit hardest.</li>
+          <li>Each side loads separately and can carry its own shot. <b>Round shot</b> smashes hulls. <b>Chain shot</b> shreds sails, which slows the enemy. Close range and shots into the <b>stern</b> hit hardest.</li>
           <li><b>Ram</b> square into their side at full speed to cripple them. Glancing blows do little.</li>
         </ul>
         <button id="btn-play" type="button">Weigh Anchor</button>

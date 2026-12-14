@@ -18,7 +18,10 @@ export class UI {
       port: $('#btn-fire-port'),
       starboard: $('#btn-fire-starboard'),
     };
-    this.ammoBtn = $('#btn-ammo');
+    this.ammoBtns = {
+      port: $('#btn-ammo-port'),
+      starboard: $('#btn-ammo-starboard'),
+    };
     this.turnLabel = $('#turn-label');
     this.phaseLabel = $('#phase-label');
     this.go = $('#btn-go');
@@ -36,7 +39,9 @@ export class UI {
   onFire(cb) {
     for (const side of Object.keys(this.fireBtns)) this.fireBtns[side].addEventListener('click', () => cb(side));
   }
-  onAmmo(cb) { this.ammoBtn.addEventListener('click', cb); }
+  onAmmo(cb) {
+    for (const side of Object.keys(this.ammoBtns)) this.ammoBtns[side].addEventListener('click', () => cb(side));
+  }
 
   /** Update a Fire button: status text, armed state, reload bar. */
   setGun(side, { status, armed = false, enabled = true, progress = 1 }) {
@@ -48,13 +53,14 @@ export class UI {
     el.querySelector('.fire-reload').style.width = `${Math.max(0, Math.min(1, progress)) * 100}%`;
   }
 
-  setAmmo({ name, note, chain, warn, enabled }) {
-    const el = this.ammoBtn;
+  /** Update a side's shot button. `warn` = guns must be drawn and reloaded. */
+  setAmmo(side, { name, chain, warn, enabled }) {
+    const el = this.ammoBtns[side];
     el.disabled = !enabled;
     el.classList.toggle('chain', chain);
     el.classList.toggle('warn', warn);
-    el.querySelector('.ammo-name').textContent = name;
-    el.querySelector('.ammo-note').textContent = note;
+    const n = el.querySelector('.ammo-name');
+    if (n.textContent !== name) n.textContent = name;
   }
   onView(cb) { this.viewBtn.addEventListener('click', cb); }
   onSound(cb) { this.soundBtn.addEventListener('click', cb); }

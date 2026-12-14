@@ -36,7 +36,6 @@ export class ArcDisplay {
   constructor(scene, color, { baseOpacity = 0.2, renderOrder = 1, sides = SIDES, range = GUNS.range } = {}) {
     this.group = new THREE.Group();
     this.baseOpacity = baseOpacity;
-    this.range = range;
     this.sides = {};
     for (const side of sides) {
       const c = typeof color === 'object' ? color[side] : color;
@@ -59,16 +58,17 @@ export class ArcDisplay {
     this.group.visible = v;
   }
 
-  /** Change the drawn range (e.g. shorter for chain shot). */
+  /** Change the drawn range (e.g. shorter for chain shot): a number, or {port, starboard}. */
   setRange(range) {
-    this.range = range;
     for (const side of Object.keys(this.sides)) {
       const s = this.sides[side];
-      if (s.lastRange === range) continue;
-      s.lastRange = range;
+      const r = typeof range === 'number' ? range : range[side] ?? GUNS.range;
+      s.range = r;
+      if (s.lastRange === r) continue;
+      s.lastRange = r;
       s.lastFrac = -1;
       s.fill.geometry.dispose();
-      const g = new THREE.RingGeometry(4, range, 24, 1, s.start, s.len);
+      const g = new THREE.RingGeometry(4, r, 24, 1, s.start, s.len);
       g.rotateX(-Math.PI / 2);
       s.fill.geometry = g;
     }
@@ -91,7 +91,7 @@ export class ArcDisplay {
         s.lastFrac = f;
         s.edge.geometry.dispose();
         const len = Math.max(0.001, s.len * f);
-        const g = new THREE.RingGeometry(this.range - 3, this.range, 24, 1, s.start + (s.len - len) / 2, len);
+        const g = new THREE.RingGeometry(s.range - 3, s.range, 24, 1, s.start + (s.len - len) / 2, len);
         g.rotateX(-Math.PI / 2);
         s.edge.geometry = g;
       }
@@ -331,7 +331,7 @@ export class PlanOverlay {
       const off = this.markerRadius * 1.5;
       m.group.position.set(p.x - Math.sin(p.heading) * off * s, OVERLAY_Y, p.y + Math.cos(p.heading) * off * s);
       m.group.scale.setScalar(this.markerRadius);
-      m.arc.setRange(this.range);
+      m.arc.setRange(this.range[side] ?? this.range);
       m.arc.setPose(p.x, p.y, p.heading);
       m.arc.setReload({ [side]: 1 }, 1);
     }

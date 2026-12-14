@@ -41,20 +41,24 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
   edge of the arc. Order a broadside on the turn you expect a close, square shot, and hold fire when you don't. A
   marker in the side's colour shows where on your course the guns would bear if the enemy held its course, with the
   arc drawn there. It's only a guess: the enemy moves at the same time as you.
-* **Reloading takes 7 seconds**, a little over two turns, so each broadside matters. The strip along the bottom of
-  each fire button fills as that side reloads. The enemy's loaded state is shown by its amber arcs.
+* **Each side loads separately.** Firing one broadside doesn't affect the other battery: you can fire your
+  starboard guns, wheel round and fire your port guns while starboard reloads. Reloading takes 7 seconds, a little
+  over two turns, so each broadside matters. The strip along the bottom of each fire button fills as that side reloads. The enemy's loaded state is shown by its amber arcs.
 * **Aim.** If the enemy is inside the arc when you fire, the guns train on it, leading a moving target. If not, the
   broadside goes off straight abeam and probably misses ("Out of arc!").
 * **Hold steady.** Firing in the middle of a hard turn scatters the shot. Shots also spread more at long range.
 * **Range matters.** Damage falls off from ×1.6 point-blank to ×0.6 at the edge of the arc. Balls fall into the sea
   just past maximum range.
-* **Ammunition.** The ammo button (**A**) swaps between:
+* **Ammunition.** Each side has its own shot button above its fire button (**A** for port, **D** for starboard).
+  You can carry chain shot on one side and round shot on the other. Each button swaps between:
   * **Round shot:** smashes hulls. About 7 hull damage per ball, five balls per broadside.
   * **Chain shot:** spinning pairs of balls that shred rigging (about 13 sail damage each) but barely scratch the hull.
     Shorter range and wider spread.
 
-  Guns that are already loaded with the other type must be drawn and reloaded (4.5 seconds) before they can fire the
-  new ammo. The computer chooses its own ammo, and a pop-up tells you when it switches.
+  If that side is already loaded with the other type, its guns must be drawn and reloaded (4.5 seconds) before they
+  can fire the new shot, and its shot button gets a gold border. The other side is not affected. Swapping while a
+  side is reloading anyway costs nothing extra. The computer chooses its own shot for each side, and a pop-up tells
+  you when it switches.
 * **Where the ball hits matters.**
   * **Stern:** a raking shot through the stern does ×1.75 damage.
   * **Bow:** ×1.25 damage.
@@ -75,7 +79,7 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
 * A ship sinks when its hull bar runs out. Both ships have exactly the same speed, turning, guns, range and armour.
 
 Controls work with touch, mouse or pen. 🔭 changes the camera angle (top-down, angled, low side-on). You can still plot
-your course in any view. **V** also changes the camera, **Q**/**E** order port/starboard broadsides, **A** swaps ammo, and 🔊 turns the sound on or off.
+your course in any view. **V** also changes the camera, **Q**/**E** order port/starboard broadsides, **A**/**D** swap port/starboard shot, and 🔊 turns the sound on or off.
 
 ## Code layout
 

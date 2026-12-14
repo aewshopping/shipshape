@@ -32,7 +32,7 @@ export class Ship {
     // which shot the crew loads next.
     this.reload = { port: 0, starboard: 0 };
     this.loaded = { port: 'round', starboard: 'round' };
-    this.ammo = 'round';
+    this.ammo = { port: 'round', starboard: 'round' }; // shot chosen for each battery
     // Standing orders for the coming turn: "fire as she bears" on each side.
     this.orders = { port: false, starboard: false };
     this.activeOrders = { port: false, starboard: false };
@@ -74,7 +74,7 @@ export class Ship {
    */
   readyAt(side) {
     let t;
-    if (this.loaded[side] === this.ammo) t = 0;
+    if (this.loaded[side] === this.ammo[side]) t = 0;
     else if (this.loaded[side]) t = GUNS.switchTime; // must draw the other shot first
     else t = this.reload[side];
     return t <= TURN_TIME ? t : Infinity;
@@ -82,7 +82,7 @@ export class Ship {
 
   /** Seconds until `side` is loaded with the selected shot (for display). */
   readyIn(side) {
-    if (this.loaded[side] === this.ammo) return 0;
+    if (this.loaded[side] === this.ammo[side]) return 0;
     if (this.loaded[side]) return GUNS.switchTime;
     return this.reload[side];
   }
@@ -94,7 +94,7 @@ export class Ship {
     if (!this.alive) return;
     for (const side of SIDES) {
       // Changing shot means drawing the old charge and reloading.
-      if (this.loaded[side] && this.loaded[side] !== this.ammo) {
+      if (this.loaded[side] && this.loaded[side] !== this.ammo[side]) {
         this.loaded[side] = null;
         this.reload[side] = GUNS.switchTime;
       }
@@ -141,7 +141,7 @@ export class Ship {
     for (const side of SIDES) {
       if (this.reload[side] > 0) {
         this.reload[side] = Math.max(0, this.reload[side] - dt);
-        if (this.reload[side] === 0 && !this.loaded[side] && this.alive) this.loaded[side] = this.ammo;
+        if (this.reload[side] === 0 && !this.loaded[side] && this.alive) this.loaded[side] = this.ammo[side];
       }
     }
   }

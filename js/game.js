@@ -73,7 +73,7 @@ export class Game {
 
     this.ui.onGo(() => this.endPlanning());
     this.ui.onFire((side) => this.toggleFire(side));
-    this.ui.onAmmo(() => this.toggleAmmo());
+    this.ui.onAmmo((side) => this.toggleAmmo(side));
     this.ui.onView(() => {
       const v = this.rig.cycleView();
       this.ui.setViewName(v.name);
@@ -95,7 +95,9 @@ export class Game {
       } else if (e.key === 'e' || e.key === 'E') {
         this.toggleFire('starboard');
       } else if (e.key === 'a' || e.key === 'A') {
-        this.toggleAmmo();
+        this.toggleAmmo('port');
+      } else if (e.key === 'd' || e.key === 'D') {
+        this.toggleAmmo('starboard');
       }
     });
 
@@ -167,7 +169,7 @@ export class Game {
       new ArcDisplay(this.scene, SIDE_COLORS, { baseOpacity: 0.13 }),
       new ArcDisplay(this.scene, ENEMY_ARC_COLOR, { baseOpacity: 0.13 }),
     ];
-    this.enemyAmmo = this.enemy.ammo;
+    this.enemyAmmo = { ...this.enemy.ammo };
     this.turn = 1;
     this.ui.setTurn(1);
     this.ui.setHealth('player', 1);
@@ -194,10 +196,14 @@ export class Game {
     this.phase = 'planning';
     // The enemy plans first, in secret, from the same information you have.
     this.enemy.command = planEnemyMove(this.enemy, this.player);
-    if (this.enemy.ammo !== this.enemyAmmo) {
-      this.enemyAmmo = this.enemy.ammo;
-      const e = this.#project(this.enemy.x, 0, this.enemy.y);
-      this.ui.popup(`Loading ${AMMO[this.enemy.ammo].name.toLowerCase()}!`, e.x, e.y - 50, 'sails');
+    // Announce a change of shot on either of the enemy's batteries.
+    const e = this.#project(this.enemy.x, 0, this.enemy.y);
+    let line = 0;
+    for (const side of SIDES) {
+      if (this.enemy.ammo[side] === this.enemyAmmo[side]) continue;
+      this.enemyAmmo[side] = this.enemy.ammo[side];
+      const name = side === 'port' ? 'Port' : 'Starboard';
+      this.ui.popup(`${name}: ${AMMO[this.enemy.ammo[side]].name.toLowerCase()}!`, e.x, e.y - 50 - 30 * line++, 'sails');
     }
     // Default plan: hold the current speed and keep the same rudder, guns silent.
     const p = this.player;
@@ -216,7 +222,7 @@ export class Game {
       'The orange fan shows everywhere the enemy can reach. A marker on your course shows where your guns would bear if they held their course.',
       'Guns fire at the first chance they get, even at long range. Give the order only when the shot is worth it.',
       'Close-range and stern shots hit hardest. Firing in a hard turn spreads the shot.',
-      'Chain shot shreds sails; round shot sinks ships. Ram square into their side at full speed to cripple them.',
+      'Each side loads its own shot: chain shreds sails, round sinks ships. Ram square into their side at full speed to cripple them.',
     ];
     if (this.hintTurns < hints.length) this.ui.showHint(hints[this.hintTurns]);
     else this.ui.hideHint();
@@ -312,14 +318,16 @@ export class Game {
     this.#refreshPlan();
   }
 
-  /** Switch between round and chain shot. Loaded guns must be drawn and reloaded. */
-  toggleAmmo() {
-    if (this.phase !== 'planning') return;
+  /**
+   * Switch one battery between round and chain shot. If those guns are
+   * already loaded with the other shot they must be drawn and reloaded;
+   * the other battery is not affected.
+   */
+  toggleAmmo(side) {
+    if (this.phase !== 'planning' || !this.player.alive) return;
     const p = this.player;
-    p.ammo = p.ammo === 'round' ? 'chain' : 'round';
-    for (const side of SIDES) {
-      if (!Number.isFinite(p.readyAt(side))) p.orders[side] = false;
-    }
+    p.ammo[side] = p.ammo[side] === 'round' ? 'chain' : 'round';
+    if (!Number.isFinite(p.readyAt(side))) p.orders[side] = false;
     this.#refreshPlan();
   }
 
@@ -337,7 +345,7 @@ export class Game {
     for (let i = 0; i <= 60; i++) {
       const t = (i / 60) * TURN_TIME;
       if (t < ready) continue;
-      if (bears(poseAt(p.pose, p.command, t), side, poseAt(e.pose, guess, t), p.ammo)) return t;
+      if (bears(poseAt(p.pose, p.command, t), side, poseAt(e.pose, guess, t), p.ammo[side])) return t;
     }
     return null;
   }
@@ -358,7 +366,7 @@ export class Game {
     this.overlay.setPlan(p.pose, p.command, {
       worldPerPx: this.rig.worldPerPixel(this.viewport.h),
       reload,
-      range: ammoRange(p.ammo),
+      range: this.#ranges(p),
     });
     this.overlay.setOrders(bearing);
   }
@@ -389,17 +397,20 @@ export class Game {
         status,
         armed: !!order,
         enabled: planning && Number.isFinite(ready) && p.alive,
-        progress: p.loaded[side] && p.loaded[side] !== p.ammo ? 0 : p.reloadFraction(side),
+        progress: p.loaded[side] && p.loaded[side] !== p.ammo[side] ? 0 : p.reloadFraction(side),
+      });
+      this.ui.setAmmo(side, {
+        name: AMMO[p.ammo[side]].name,
+        chain: p.ammo[side] === 'chain',
+        warn: !!p.loaded[side] && p.loaded[side] !== p.ammo[side],
+        enabled: planning && p.alive,
       });
     }
-    const switching = SIDES.some((side) => p.loaded[side] && p.loaded[side] !== p.ammo);
-    this.ui.setAmmo({
-      name: AMMO[p.ammo].name,
-      note: switching ? 'Must reload' : 'Tap to swap',
-      chain: p.ammo === 'chain',
-      warn: switching,
-      enabled: planning && p.alive,
-    });
+  }
+
+  /** Drawn range of each battery, which depends on the shot chosen for it. */
+  #ranges(ship) {
+    return { port: ammoRange(ship.ammo.port), starboard: ammoRange(ship.ammo.starboard) };
   }
 
   #frameCamera(immediate) {
@@ -432,7 +443,7 @@ export class Game {
       immediate,
       viewportH: this.viewport.h,
       padTop: small ? 190 : 120,
-      padBottom: 190,
+      padBottom: 240,
       padSide: 10,
     });
   }
@@ -613,7 +624,7 @@ export class Game {
     this.ships.forEach((s, i) => {
       const arc = this.arcs[i];
       arc.visible = s.alive && this.phase !== 'title';
-      arc.setRange(ammoRange(s.ammo));
+      arc.setRange(this.#ranges(s));
       arc.setPose(s.x, s.y, s.heading);
       arc.setReload(
         { port: s.reloadFraction('port'), starboard: s.reloadFraction('starboard') },

@@ -162,7 +162,7 @@ html, body {
 #hint {
   position: absolute;
   left: 50%;
-  bottom: calc(170px + var(--safe-bottom));
+  bottom: calc(222px + var(--safe-bottom));
   transform: translateX(-50%);
   width: max-content;
   max-width: min(92vw, 560px);
@@ -201,18 +201,22 @@ html, body {
   gap: 14px;
 }
 
-#gun-row { gap: 8px; }
+#gun-row { gap: 20px; align-items: stretch; }
 
-.fire-btn,
-#btn-ammo {
-  position: relative;
-  overflow: hidden;
-  width: 128px;
-  min-height: 58px;
-  padding: 6px 8px 8px;
-  border-radius: 16px;
+.gun-col {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  width: 160px;
+}
+
+.fire-btn,
+.ammo-btn {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  border-radius: 16px;
+  display: flex;
   align-items: center;
   justify-content: center;
   line-height: 1.15;
@@ -222,14 +226,19 @@ html, body {
   transition: background-color 0.2s, border-color 0.2s, opacity 0.2s;
 }
 
+.fire-btn {
+  min-height: 58px;
+  padding: 6px 8px 8px;
+  flex-direction: column;
+}
+
 .fire-title {
   font-size: 16px;
   font-weight: 800;
   white-space: nowrap;
 }
 
-.fire-status,
-.ammo-note {
+.fire-status {
   font-size: 16px;
   color: var(--ink-dim);
   white-space: nowrap;
@@ -256,17 +265,22 @@ html, body {
   background: rgba(255, 255, 255, 0.75);
 }
 
-#btn-ammo { width: 118px; }
-.ammo-name { font-size: 16px; font-weight: 800; white-space: nowrap; }
-#btn-ammo.chain { background: #4b3a6e; }
-#btn-ammo.warn .ammo-note { color: var(--gold); }
-#btn-ammo:disabled { opacity: 0.6; cursor: default; }
+.ammo-btn {
+  min-height: 44px;
+  padding: 4px 8px;
+  gap: 8px;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.ammo-name { font-size: 16px; font-weight: 700; white-space: nowrap; }
+.ammo-swap { font-size: 18px; color: var(--ink-dim); }
+.ammo-btn.chain { background: #4b3a6e; }
+.ammo-btn.warn { border-color: var(--gold); }
+.ammo-btn.warn .ammo-swap { color: var(--gold); }
+.ammo-btn:disabled { opacity: 0.6; cursor: default; }
 
 @media (max-width: 420px) {
-  #gun-row { gap: 6px; width: 100%; padding: 0 8px; }
-  .fire-btn { flex: 1 1 0; width: auto; min-width: 0; padding: 6px 4px 8px; }
-  #btn-ammo { flex: 0.9 1 0; width: auto; min-width: 0; padding: 6px 4px 8px; }
-  .fire-title .wide { display: none; }
+  #gun-row { gap: 10px; width: 100%; padding: 0 8px; }
+  .gun-col { flex: 1 1 0; width: auto; min-width: 0; }
 }
 
 #controls button { pointer-events: auto; }

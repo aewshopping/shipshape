@@ -44,13 +44,22 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   return best;
 }
 
-/** Load round shot by default; chain shot to cripple a healthy, fast enemy. */
+/**
+ * Load round shot by default. To cripple a healthy, faster enemy, load chain
+ * on one battery only (preferably one that is empty anyway, so nothing has
+ * to be drawn) and keep round shot in the other.
+ */
 function chooseAmmo(me, foe) {
-  if (me.ammo === 'chain') {
-    if (foe.sailFrac < 0.35 || foe.health < foe.maxHealth * 0.35) me.ammo = 'round';
-  } else if (foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.health > foe.health) {
-    me.ammo = 'chain';
+  const wantsChain = SIDES.some((s) => me.ammo[s] === 'chain')
+    ? !(foe.sailFrac < 0.35 || foe.health < foe.maxHealth * 0.35)
+    : foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.health > foe.health;
+  if (!wantsChain) {
+    for (const s of SIDES) me.ammo[s] = 'round';
+    return;
   }
+  if (SIDES.some((s) => me.ammo[s] === 'chain')) return;
+  const side = SIDES.reduce((a, b) => (me.readyIn(b) > me.readyIn(a) ? b : a));
+  me.ammo[side] = 'chain';
 }
 
 function predictFoe(foe) {
@@ -121,8 +130,8 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
     pf = poseAt(foe.pose, foeCmd, t);
     // Guns fire as they bear, so a side's shot is the first one it gets.
     for (const side of SIDES) {
-      if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo, foe.sailFrac);
-      if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo, me.sailFrac);
+      if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo[side], foe.sailFrac);
+      if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo[side], me.sailFrac);
     }
     if (!rammed) {
       const r = ramValue(pm, pf);
@@ -176,7 +185,7 @@ function planFire(me, cmd, foe, predictions, threshold) {
       for (let i = 0; i <= steps; i++) {
         const t = (i / steps) * TURN_TIME;
         if (t < ready) continue;
-        const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo, foe.sailFrac);
+        const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo[side], foe.sailFrac);
         if (v > 0) {
           gain += p.weight * (v - threshold);
           chance += p.weight;
