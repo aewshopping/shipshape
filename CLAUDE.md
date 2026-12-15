@@ -101,10 +101,10 @@ There is no test suite. Check changes in two ways.
    Average over many runs (it's random) and compare before and after a change. For whole battles, have
    `planEnemyMove` from `ai.js` steer both ships. Rough balance, as of the last tuning:
    * a battle lasts about 15–20 turns, and nearly all end in a sinking or a strike;
-   * one round-shot broadside at 30 units abeam kills about 7–8 men; grape (half the range, 40 balls a gun, each
-     going through every man it hits) about 35 there, about 35 at point blank abeam, about 36 raking her stern from
-     10 units, about 32 passing head to head 20 units off, and about 30 at 50 units. In AI battles the best single
-     turn of grape kills about 32. (Keep grape's range short: at double range, guns firing as she bears spent most
+   * one round-shot broadside at 30 units abeam kills about 7–8 men; grape (half the range, 40 balls a gun, kill chance
+     0.315, each going on through a man it hits half the time) about 28 there, about 33 at point blank abeam, about
+     28 raking her stern from 10 units, about 26 passing head to head 20 units off, and about 13 at 50 units. In AI
+     battles the best single turn of grape kills about 26, and battles last about 12 turns. (Keep grape's range short: at double range, guns firing as she bears spent most
      of it 80–120 units out, where it killed under one man a gun.);
    * about 0.3 masts are lost per battle;
    * the AI heaves to on only about 2% of its turns.

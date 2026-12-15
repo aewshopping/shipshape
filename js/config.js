@@ -120,8 +120,8 @@ export const AMMO = Object.freeze({
     fan: 90 * DEG,      // the whole arc they fan across, centred on the gun's aim
     pen: [40, 16],      // how far a ball sweeps across the deck: point blank (her whole length, raking), full range
     killRadius: 0.65,    // a ball passing this close to a man hits him...
-    killChance: 0.63,   // ...and kills him at point blank; half that at the end of its range
-    passOn: 1.0,        // chance a ball carries on to the next man after striking one: it goes through, so a rake mows down a file of men
+    killChance: 0.315,  // ...and kills him at point blank; half that at the end of its range
+    passOn: 0.5,        // chance a ball carries on to the next man after striking one, rather than stopping in him
     leak: 0,
     cloth: 0.01,
     mast: 0,
