@@ -185,6 +185,7 @@ export class Combat {
         const dist = Math.hypot(t.x - from.x, t.y - from.y);
         const ang = Math.atan2(t.y - from.y, t.x - from.x) + gauss() * sway;
         m.musket = MUSKET.reload * rand(0.8, 1.2);
+        m.firedAge = 0;
         // Into the target ship's frame.
         const o = toLocal(foe, from.x, from.y);
         const rel = ang - foe.heading;
@@ -243,29 +244,35 @@ export class Combat {
     const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError * kind.spread));
     let hAim = rand(kind.aimHeight[0], kind.aimHeight[1]) + gauss() * 1.5 * rangeFrac;
 
-    const tAim = d / GUNS.ballSpeed;
     const h0 = GUNS.muzzleHeight;
-    // Vertical speed so that the ball is at hAim when it reaches the aim point;
-    // it then carries on until it strikes something, falls in or is spent.
-    const vh = (hAim - h0 + 0.5 * GUNS.gravity * tAim * tAim) / tAim;
-
-    this.balls.push({
-      id: ballId++,
-      owner: ship,
-      ammo,
-      x: ox,
-      y: oy,
-      x0: ox,
-      y0: oy,
-      h: h0,
-      vx: Math.cos(ang) * GUNS.ballSpeed,
-      vy: Math.sin(ang) * GUNS.ballSpeed,
-      vh,
-      t: 0,
-      maxDist: range * 1.1,
-      spin: rand(0, Math.PI * 2),
-      throughSails: new Set(), // ships whose rigging this ball already tore through
-    });
+    // Grape shot leaves the muzzle as a fan of small balls; other shot is one ball.
+    const count = kind.pellets ?? 1;
+    for (let k = 0; k < count; k++) {
+      const a = count > 1 ? ang + gauss() * kind.fan : ang;
+      const dk = count > 1 ? d * rand(0.92, 1.08) : d;
+      const hk = count > 1 ? hAim + gauss() * 0.7 : hAim;
+      const tAim = dk / GUNS.ballSpeed;
+      // Vertical speed so that the ball is at hAim when it reaches the aim point;
+      // it then carries on until it strikes something, falls in or is spent.
+      const vh = (hk - h0 + 0.5 * GUNS.gravity * tAim * tAim) / tAim;
+      this.balls.push({
+        id: ballId++,
+        owner: ship,
+        ammo,
+        x: ox,
+        y: oy,
+        x0: ox,
+        y0: oy,
+        h: h0,
+        vx: Math.cos(a) * GUNS.ballSpeed,
+        vy: Math.sin(a) * GUNS.ballSpeed,
+        vh,
+        t: 0,
+        maxDist: range * 1.1,
+        spin: rand(0, Math.PI * 2),
+        throughSails: new Set(), // ships whose rigging this ball already tore through
+      });
+    }
     this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: h0, dirX: n.x, dirY: n.y, slot });
   }
 
@@ -306,7 +313,7 @@ export class Combat {
       }
       if (b.h <= 0 || travel > b.maxDist || b.t > 4) {
         this.balls.splice(i, 1);
-        this.events.push({ type: 'splash', x: b.x, y: b.y, spent: travel > b.maxDist });
+        this.events.push({ type: 'splash', x: b.x, y: b.y, spent: travel > b.maxDist, small: b.ammo === 'grape' });
       }
     }
   }

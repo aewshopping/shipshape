@@ -58,10 +58,11 @@ export class UI {
   }
 
   /** Update a side's shot button. `warn` = guns must be drawn and reloaded. */
-  setAmmo(side, { name, chain, warn, enabled }) {
+  setAmmo(side, { name, kind, warn, enabled }) {
     const el = this.ammoBtns[side];
     el.disabled = !enabled;
-    el.classList.toggle('chain', chain);
+    el.classList.toggle('chain', kind === 'chain');
+    el.classList.toggle('grape', kind === 'grape');
     el.classList.toggle('warn', warn);
     const n = el.querySelector('.ammo-name');
     if (n.textContent !== name) n.textContent = name;
@@ -102,7 +103,7 @@ export class UI {
   }
 
   /** Speed read-out beside the ghost ship. */
-  showSpeedTag(x, y, fromKnots, toKnots) {
+  showSpeedTag(x, y, fromKnots, toKnots, canSail = true) {
     const el = this.speedTag;
     let cls = '';
     let arrow = '';
@@ -115,7 +116,8 @@ export class UI {
       cls = 'down';
       arrow = '▼ ';
     }
-    const text = toKnots <= 0 ? 'Dead in the water' : `${arrow}${toKnots} knots`;
+    const stop = canSail ? 'Heave to: stopped' : 'Dead in the water';
+    const text = toKnots <= 0 ? stop : `${arrow}${toKnots} knots`;
     if (el.dataset.text !== text) {
       el.dataset.text = text;
       el.innerHTML = '';

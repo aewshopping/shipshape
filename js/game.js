@@ -340,14 +340,15 @@ export class Game {
   }
 
   /**
-   * Switch one battery between round and chain shot. If those guns are
+   * Switch one battery to the next kind of shot: round, chain, grape. If those guns are
    * already loaded with the other shot they must be drawn and reloaded;
    * the other battery is not affected. Before the first move it's free.
    */
   toggleAmmo(side) {
     if (this.phase !== 'planning' || !this.player.alive) return;
     const p = this.player;
-    p.ammo[side] = p.ammo[side] === 'round' ? 'chain' : 'round';
+    const order = ['round', 'chain', 'grape'];
+    p.ammo[side] = order[(order.indexOf(p.ammo[side]) + 1) % order.length];
     if (this.turn === 1) p.board.rearm(side);
     this.#refreshPlan();
   }
@@ -429,7 +430,7 @@ export class Game {
       });
       this.ui.setAmmo(side, {
         name: AMMO[p.ammo[side]].name,
-        chain: p.ammo[side] === 'chain',
+        kind: p.ammo[side],
         warn: b.sideGuns(side).some((g) => g.loaded && g.loaded !== p.ammo[side]),
         enabled: planning && p.alive,
       });
@@ -504,6 +505,14 @@ export class Game {
     if (steps >= 8) this.acc = 0; // tab was in the background; don't spiral
   }
 
+  /** True at most once every `gap` seconds for each key: keeps a hail of grape from deafening. */
+  #throttle(key, gap) {
+    this.lastSound ??= {};
+    if (this.time - (this.lastSound[key] ?? -Infinity) < gap) return false;
+    this.lastSound[key] = this.time;
+    return true;
+  }
+
   /** Damage is gathered for a moment so a whole broadside shows as one set of pop-ups. */
   #pending(ship) {
     let pd = this.pendingDamage.get(ship.id);
@@ -534,7 +543,7 @@ export class Game {
       const p = this.#project(pd.ship.x, 0, pd.ship.y);
       const who = pd.ship.team === 'player' ? 'on-player' : 'on-enemy';
       const lines = [];
-      const head = pd.rammed ? 'Rammed!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : '';
+      const head = pd.rammed ? 'Rammed!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : pd.grape ? 'Grapeshot!' : '';
       const dead = pd.killed ? `${pd.killed} killed` : '';
       if (head || dead) lines.push([[head, dead].filter(Boolean).join(' '), pd.rammed || pd.raked ? 'raked' : who]);
       if (pd.guns) lines.push([pd.guns === 1 ? 'Gun dismounted' : `${pd.guns} guns dismounted`, who]);
@@ -542,7 +551,7 @@ export class Game {
       if (pd.shot) lines.push([`Musket fire: ${pd.shot} killed`, who]);
       for (const m of pd.masts) lines.push([`${m} down!`, 'raked']);
       if (!pd.masts.length && pd.torn >= 0.01) lines.push([`Sails −${Math.round(pd.torn * 100)}%`, 'sails']);
-      if (!lines.length && pd.hits) lines.push(['Hit', who]);
+      if (!lines.length && pd.hits) lines.push([pd.grape ? 'Grapeshot: no one hurt' : 'Hit', who]);
       lines.forEach(([text, cls], k) => this.ui.popup(text, p.x, p.y - 20 + k * 32, cls));
     }
   }
@@ -567,10 +576,18 @@ export class Game {
           break;
         }
         case 'splash':
-          this.effects.splash(e.x, e.y);
-          this.audio.splash(0.5);
+          this.effects.splash(e.x, e.y, e.small);
+          if (!e.small || this.#throttle('splash', 0.08)) this.audio.splash(e.small ? 0.25 : 0.5);
           break;
         case 'hit': {
+          if (e.ammo === 'grape') {
+            // A storm of small balls: lighter effects, and not a crack for every one.
+            this.effects.hit(e, true);
+            if (this.#throttle('grape', 0.07)) this.audio.crack(0.35);
+            if (this.#throttle('grapeShake', 0.3)) this.rig.shake(e.ship === this.player ? 1.2 : 0.5);
+            this.#note(e).grape = true;
+            break;
+          }
           this.effects.hit(e);
           view?.hit();
           this.audio.crack(e.face === 'stern' ? 1 : 0.8);
@@ -695,8 +712,8 @@ export class Game {
       const e = this.overlay.endPose;
       const c = this.#project(e.x, 0, e.y);
       const r = (this.overlay.handleRadius * 1.1) / this.rig.worldPerPixel(this.viewport.h);
-      const knots = (v) => Math.round(v * 0.5);
-      this.ui.showSpeedTag(c.x, c.y + r + 6, knots(this.player.speed), knots(this.player.command.v1));
+      const knots = (v) => (v < 0.05 ? 0 : Math.max(1, Math.round(v * 0.5)));
+      this.ui.showSpeedTag(c.x, c.y + r + 6, knots(this.player.speed), knots(this.player.command.v1), !this.player.dismasted);
     } else {
       this.ui.hideSpeedTag();
     }

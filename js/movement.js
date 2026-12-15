@@ -2,7 +2,9 @@
 // constant rate while its speed changes linearly from its current speed (v0)
 // to the planned speed (v1). How far v1 may differ from v0 is limited, so
 // speed has to be built up and shed over several turns. Slower moves allow
-// sharper turns. Damaged sails lower the top speed and, even more, how
+// sharper turns, down to normal sailing speed (minSpeed); below that she
+// loses steerage, and a ship can come to a complete stop, where she can't
+// turn at all. Damaged sails lower the top speed and, even more, how
 // sharply she can turn.
 
 import { SHIP, TURN_TIME } from './config.js';
@@ -27,8 +29,11 @@ export function steerFactor(ship) {
 /** Max heading change achievable over a whole turn at the given average speed. */
 export function maxTurnFor(speed, stats = SHIP) {
   if (speed < stats.minSpeed) {
-    // Below normal sailing speed there is less water flowing over the rudder.
-    return stats.turnAtMinSpeed * Math.max(0, speed) / stats.minSpeed;
+    // Below normal sailing speed there is less and less water flowing over
+    // the rudder: a ship that's stopped can't turn at all, and one getting
+    // under way again turns only a little until she has steerage way.
+    const f = Math.max(0, speed) / stats.minSpeed;
+    return stats.turnAtMinSpeed * f * f;
   }
   const t = clamp01((speed - stats.minSpeed) / (stats.maxSpeed - stats.minSpeed));
   return lerp(stats.turnAtMinSpeed, stats.turnAtMaxSpeed, t);
@@ -45,7 +50,8 @@ export function speedWindow(ship) {
   const cap = ship.topSpeed ?? speedCap(sf, st);
   const accel = st.accel * Math.max(0.35, sf);
   let hi = Math.min(cap, v0 + accel);
-  let lo = Math.max(Math.min(st.minSpeed, cap), v0 - st.decel);
+  // She can shorten sail all the way to a stop and lie there as a gun platform.
+  let lo = Math.max(0, v0 - st.decel);
   if (lo > hi) {
     // Either going too fast for the sails (shed speed as fast as possible)
     // or too slow to reach sailing speed this turn (gain as fast as possible).

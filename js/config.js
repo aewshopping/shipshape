@@ -12,7 +12,7 @@ export const SIM_STEP = 1 / 60;
 export const SHIP = Object.freeze({
   length: 34,
   beam: 11,
-  minSpeed: 8,          // units / second
+  minSpeed: 8,          // units / second: the slowest she keeps full steerage (she can still stop)
   maxSpeed: 25,
   // Max heading change in one turn. A square-rigger can't pivot on the spot:
   // even at its slowest it needs several turns to come about.
@@ -112,6 +112,23 @@ export const AMMO = Object.freeze({
     spread: 1.5,
     aimHeight: [10, 22],
     passesSails: false, // tangles in the rigging: it loses force with each mast
+  },
+  grape: {
+    name: 'Grape shot',
+    crewOnly: true,     // a bag of small iron balls: murderous to men, harmless to oak
+    pellets: 7,         // balls per gun, fanning out as they leave the muzzle
+    fan: 3.5 * DEG,     // sd of each ball's direction about the gun's aim
+    pen: [22, 10],      // how far a ball sweeps across the deck: point blank, full range
+    killRadius: 0.55,   // a ball passing this close to a man hits him...
+    killChance: 0.45,   // ...and kills him at point blank; half that at the end of its range
+    passOn: 0.3,       // chance a ball carries on to the next man after striking one
+    leak: 0,
+    cloth: 0.01,
+    mast: 0,
+    range: 0.5,         // the balls lose their force quickly
+    spread: 1.0,
+    aimHeight: [3.6, 5.4], // swept across the deck, over the bulwarks
+    passesSails: true,
   },
 });
 

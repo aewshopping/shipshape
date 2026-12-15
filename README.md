@@ -22,10 +22,14 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
   You can also tap anywhere on the sea to send the ghost toward that point. The ghost snaps to the nearest
   position your ship can reach.
 * **Speed vs. turning.** A short move is slow and lets you turn more sharply. A long move is fast but can only
-  turn gently. Even at the slowest speed a ship turns at most 55° per turn (28° at full speed), so you can't spin
-  away from an enemy who has worked round to your stern. The pale fan shows everywhere you can reach this turn.
+  turn gently. Even at normal sailing speed (8) a ship turns at most 55° per turn (28° at full speed), so you can't
+  spin away from an enemy who has worked round to your stern.
+* **Heaving to.** You can shorten sail all the way down to a complete stop ("Heave to: stopped" under the ghost).
+  Below sailing speed she loses steerage fast, and once stopped she can't turn at all. She lies exactly where she
+  is, a steady gun platform, until you get her under way again, and she turns only a little until she has picked
+  up speed. The pale fan shows everywhere you can reach this turn.
   The faint amber fan shows everywhere the **enemy** can reach.
-* **Momentum.** Each turn your speed can rise by at most 6 or fall by at most 7 (on a scale of 8–25). The change is
+* **Momentum.** Each turn your speed can rise by at most 6 or fall by at most 7 (on a scale of 0–25). The change is
   spread smoothly over the turn, so building up or shedding speed takes a few turns. A tag under the ghost shows your
   planned speed in knots, with ▲ or ▼ when you're speeding up or slowing down.
 * **Set Sail.** Press the button (or Enter/Space). Both ships play out their moves at the same time over 3 seconds.
@@ -55,11 +59,15 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
 * **Range matters.** Close shot hits lower, smashes further across the deck and kills more men. Balls fall into the
   sea just past maximum range.
 * **Ammunition.** Each side has its own shot button above its fire button (**A** for port, **D** for starboard).
-  You can carry chain shot on one side and round shot on the other. Each button swaps between:
+  Each side can carry a different shot. Each button steps through:
   * **Round shot:** aimed at the hull, often between wind and water. Low hits hole the ship below the waterline.
     Higher hits smash across the deck, killing crew and dismounting guns.
-  * **Chain shot:** spinning pairs of balls fired high into the rigging. They tear sails and can bring down masts,
-    but barely touch the hull. Shorter range and wider spread.
+  * **Chain shot:** two half-balls joined by a chain, fired high into the rigging. They tear sails and can bring
+    down masts, but barely touch the hull. Shorter range and wider spread.
+  * **Grape shot:** a bag of small balls that fan out from each gun, seven to a gun, swept across the enemy's deck.
+    It only kills crew: no holes, no dismounted guns, no damage to the rigging. Each ball is traced across her deck
+    and can kill a man or two before it stops, so a fan of lines sweeps the deck plan. It's deadly close in (about
+    12 killed by a full broadside at 30 units, 7 at 60) but has half the range of round shot.
 
   **Before your first move** you can change either side's shot for free. After that, if a side's guns already
   hold the other type, they must be drawn and reloaded (4.5 seconds) before they can fire the new shot, and that
@@ -126,10 +134,12 @@ ship with the following:
 * the guns, with how loaded each one is
 * the two pumps, crossed out if wrecked, with a ring filling as the carpenters rebuild one
 * the masts and how much canvas each has left
-* every crew member, coloured by job, including marksmen at the rail
+* every crew member, seen from above in his job's colour and going about it: ramming home a gun, heaving at a
+  pump, hammering at a hole, hauling on a line, aiming or reloading a musket, or running to a new post
+* the fallen, lying where they dropped, still stirring, with blood spreading under them
 * the paths of recent shots and musket balls
 
-Below the plan it shows the water, crew, guns and sails, the leak and pump rates, and how many hands are on each
+Below the plan it shows the water, the crew left out of the full complement (for example 31/40), guns and sails, the leak and pump rates, and how many hands are on each
 job. Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the camera keeps
 both ships in view beside it. Tap ✕ or press **Escape** to close it.
 

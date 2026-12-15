@@ -297,6 +297,7 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .ammo-name { font-size: 16px; font-weight: 700; white-space: nowrap; }
 .ammo-swap { font-size: 18px; color: var(--ink-dim); }
 .ammo-btn.chain { background: #4b3a6e; }
+.ammo-btn.grape { background: #2f5a3a; }
 .ammo-btn.warn { border-color: var(--gold); }
 .ammo-btn.warn .ammo-swap { color: var(--gold); }
 .ammo-btn:disabled { opacity: 0.6; cursor: default; }
@@ -677,6 +678,11 @@ body.title #speed-tag {
   #deck-panel { top: calc(50px + var(--safe-top)); }
   body.deck-open .card { visibility: hidden; }
   #deck-canvas { aspect-ratio: 2.5; }
+}
+
+/* On a short screen there's no room for tips while the panel is open. */
+@media (max-width: 560px), (max-height: 700px) {
+  body.deck-open #hint { display: none; }
 }
 
 body.title #deck-panel { display: none; }

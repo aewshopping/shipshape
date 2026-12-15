@@ -16,18 +16,23 @@ export class Effects {
     this.ballGeo = new THREE.SphereGeometry(1.0, 10, 8);
     this.ballMat = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.35, metalness: 0.6 });
     this.ballMeshes = new Map();
+    // Chain shot: two half-balls joined by a length of chain, so it reads as
+    // one tumbling shot and not as two balls.
     this.chainGeo = new THREE.SphereGeometry(0.75, 8, 6);
-    this.chainBarGeo = new THREE.CylinderGeometry(0.15, 0.15, 3.6, 5);
+    this.chainBarGeo = new THREE.CylinderGeometry(0.32, 0.32, 3.2, 6);
     this.chainBarGeo.rotateZ(Math.PI / 2);
+    this.chainMat = new THREE.MeshStandardMaterial({ color: 0x6b5a4a, roughness: 0.6, metalness: 0.5 });
+    // Grape shot: a spray of small balls.
+    this.grapeGeo = new THREE.SphereGeometry(0.42, 6, 5);
   }
 
   #makeChainShot() {
     const g = new THREE.Group();
     const a = new THREE.Mesh(this.chainGeo, this.ballMat);
     const b = new THREE.Mesh(this.chainGeo, this.ballMat);
-    a.position.x = -1.8;
-    b.position.x = 1.8;
-    g.add(a, b, new THREE.Mesh(this.chainBarGeo, this.ballMat));
+    a.position.x = -1.6;
+    b.position.x = 1.6;
+    g.add(a, b, new THREE.Mesh(this.chainBarGeo, this.chainMat));
     return g;
   }
 
@@ -65,7 +70,19 @@ export class Effects {
     });
   }
 
-  splash(x, z) {
+  /** A ball falling into the sea (`small` for a grape-shot ball). */
+  splash(x, z, small = false) {
+    if (small) {
+      for (let i = 0; i < 4; i++) {
+        this.air.emit({
+          x, y: 0.4, z,
+          vx: rand(-2, 2), vy: rand(8, 16), vz: rand(-2, 2),
+          life: rand(0.5, 0.8), size: rand(1.2, 2), endSize: 2.5,
+          color: 0xffffff, endColor: 0xc9f1ff, alpha: 0.9, endAlpha: 0.1, gravity: 50,
+        });
+      }
+      return;
+    }
     for (let i = 0; i < 14; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = rand(2, 9);
@@ -87,13 +104,26 @@ export class Effects {
     }
   }
 
-  hit(e) {
+  /** A ball striking a hull (`light` for a grape-shot ball: a spatter of splinters). */
+  hit(e, light = false) {
     const x = e.x;
     const z = e.y;
     const y = Math.max(2.5, e.h);
     const sp = Math.hypot(e.vx, e.vy) || 1;
     const dx = e.vx / sp;
     const dz = e.vy / sp;
+    if (light) {
+      this.glow.emit({ x, y, z, life: 0.1, size: 3, endSize: 5, color: 0xffe08a, endColor: 0xff5a10, alpha: 0.9, endAlpha: 0 });
+      for (let i = 0; i < 3; i++) {
+        this.debris.emit({
+          x, y, z,
+          vx: dx * rand(4, 14) + rand(-6, 6), vy: rand(4, 12), vz: dz * rand(4, 14) + rand(-6, 6),
+          life: rand(0.5, 0.9), size: rand(0.6, 1.1), endSize: 0.6,
+          color: 0xc8995a, alpha: 1, endAlpha: 1, gravity: 45,
+        });
+      }
+      return;
+    }
     this.glow.emit({ x, y, z, life: 0.18, size: 10, endSize: 16, color: 0xffe08a, endColor: 0xff5a10, alpha: 1, endAlpha: 0 });
     for (let i = 0; i < 16; i++) {
       this.debris.emit({
@@ -156,7 +186,8 @@ export class Effects {
       live.add(b.id);
       let m = this.ballMeshes.get(b.id);
       if (!m) {
-        m = b.ammo === 'chain' ? this.#makeChainShot() : new THREE.Mesh(this.ballGeo, this.ballMat);
+        m = b.ammo === 'chain' ? this.#makeChainShot()
+          : new THREE.Mesh(b.ammo === 'grape' ? this.grapeGeo : this.ballGeo, this.ballMat);
         this.scene.add(m);
         this.ballMeshes.set(b.id, m);
       }

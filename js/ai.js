@@ -7,7 +7,7 @@
 //   3. orders "fire as she bears" on a side only when the first moment the
 //      guns would bear promises a worthwhile shot.
 
-import { GUNS, SIDES, TURN_TIME, HIT_FACE } from './config.js';
+import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE } from './config.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace } from './hitbox.js';
@@ -50,20 +50,25 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
 
 /**
  * Load round shot by default. To cripple a healthy, faster enemy, load chain
- * on one battery only (preferably one that is empty anyway, so nothing has
- * to be drawn) and keep round shot in the other.
+ * on one battery; to sweep the decks of a well-manned enemy at close range,
+ * load grape on one battery. Keep round shot in the other, and prefer a
+ * battery that is empty anyway, so nothing has to be drawn.
  */
 function chooseAmmo(me, foe) {
-  const wantsChain = SIDES.some((s) => me.ammo[s] === 'chain')
+  const has = (kind) => SIDES.some((s) => me.ammo[s] === kind);
+  const d = Math.hypot(foe.x - me.x, foe.y - me.y);
+  let want = null;
+  if (has('chain')
     ? !(foe.sailFrac < 0.6 || foe.floodFrac > 0.6 || foe.speed < me.speed - 1) // one good chain broadside, then back to round
-    : foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.floodFrac <= foe.floodFrac;
-  if (!wantsChain) {
-    for (const s of SIDES) me.ammo[s] = 'round';
-    return;
+    : foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.floodFrac <= foe.floodFrac) {
+    want = 'chain';
+  } else if (foe.crewFrac > 0.3 && d < ammoRange('grape') * (has('grape') ? 1.4 : 0.9)) {
+    want = 'grape';
   }
-  if (SIDES.some((s) => me.ammo[s] === 'chain')) return;
+  for (const s of SIDES) if (me.ammo[s] !== want) me.ammo[s] = 'round';
+  if (!want || has(want)) return;
   const side = SIDES.reduce((a, b) => (me.readyIn(b) > me.readyIn(a) ? b : a));
-  me.ammo[side] = 'chain';
+  me.ammo[side] = want;
 }
 
 function predictFoe(foe) {
@@ -89,10 +94,12 @@ function faceMult(to, from) {
 }
 
 /** How worthwhile a broadside of `ammo` from `side` would be right now (0 = no shot). */
-function shotValue(shooter, side, target, ammo, targetSailFrac) {
+function shotValue(shooter, side, target, ammo, targetShip) {
   const a = arcTarget(shooter, side, target, ammoRange(ammo));
   if (!a) return 0;
-  const useful = ammo === 'round' ? 1 : targetSailFrac > 0.6 ? 0.6 : 0.2;
+  const useful = ammo === 'round' ? 1
+    : ammo === 'grape' ? (targetShip.crewFrac > 0.3 ? 0.9 : 0.4)
+    : targetShip.sailFrac > 0.6 ? 0.6 : 0.2;
   return rangeMult(a.dist) * faceMult(target, shooter) * useful;
 }
 
@@ -137,8 +144,8 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
     pf = poseAt(foe.pose, foeCmd, t);
     // Guns fire as they bear, so a side's shot is the first one it gets.
     for (const side of SIDES) {
-      if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo[side], foe.sailFrac);
-      if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo[side], me.sailFrac);
+      if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo[side], foe);
+      if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo[side], me);
     }
     if (!rammed) {
       const r = ramValue(pm, pf);
@@ -172,6 +179,8 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
   score -= 3 * fear * exposed * exposed;
   if (Math.cos(relFoe) < -0.8) score += 4 * aggression; // astern of them
   if (Math.cos(relFoe) > 0.85 && d < 60) score -= 3 * fear; // across their bows: ram danger
+  // Lying stopped makes a steady gun platform, but she can't turn to answer a threat.
+  score -= Math.max(0, SHIP.minSpeed - cmd.v1) * 0.4 * fear;
   return score;
 }
 
@@ -192,7 +201,7 @@ function planFire(me, cmd, foe, predictions, threshold) {
       for (let i = 0; i <= steps; i++) {
         const t = (i / steps) * TURN_TIME;
         if (t < ready) continue;
-        const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo[side], foe.sailFrac);
+        const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo[side], foe);
         if (v > 0) {
           // Chain shot is judged by what it does to the rigging, not the hull.
           gain += p.weight * (v - threshold * (me.ammo[side] === 'chain' ? 0.5 : 1));

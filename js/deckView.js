@@ -15,6 +15,10 @@ const JOB_COLORS = {
   idle: '#9aa7b4',
 };
 
+/** Skin tones and hats (null: bare-headed) for the crew, chosen by each man's number. */
+const SKIN = ['#f1c9a5', '#d9a77c', '#b07a4f', '#7a4d2c', '#e8b892'];
+const HATS = ['#22252e', null, '#7a2424', null, '#24344d', '#22252e', null];
+
 /** The hull as drawn: the same curves as the 3D model, in ship-local units. */
 function hullPath(ctx, T) {
   const p = (x, y) => T(x, y);
@@ -41,6 +45,9 @@ export class DeckView {
     this.isOpen = false;
     this.onClose = null;
     this.size = { w: 0, h: 0, dpr: 1 };
+    this.poses = new Map(); // which way each man is facing, eased from frame to frame
+    this.lastTime = null;
+    this.frameDt = 0;
     this.tabs.forEach((t) => t.addEventListener('click', () => this.show(t.dataset.team)));
     this.panel.querySelector('.deck-close').addEventListener('click', () => this.close());
   }
@@ -89,6 +96,8 @@ export class DeckView {
     const ship = ships.find((s) => s.team === this.team);
     if (!ship) return;
     this.resize();
+    this.frameDt = this.lastTime == null ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime));
+    this.lastTime = time;
     this.#draw(ship, time);
     this.#stats(ship);
   }
@@ -111,7 +120,7 @@ export class DeckView {
     const flood = b.floodFrac;
     this.#set('water', `${Math.round(flood * 100)}%${arrow}`, flood > 0.6 || net > 0.05 ? 'bad' : flood > 0.3 ? 'warn' : '');
     const crew = b.crewAlive;
-    this.#set('crew', `${crew}`, crew <= CREW.strikeAt + 4 ? 'bad' : crew < CREW.sailHands ? 'warn' : '');
+    this.#set('crew', `${crew}/${CREW.count}`, crew <= CREW.strikeAt + 4 ? 'bad' : crew < CREW.sailHands ? 'warn' : '');
     const guns = b.workingGuns;
     this.#set('guns', `${guns}/${b.guns.length}`, guns <= 3 ? 'bad' : guns < b.guns.length ? 'warn' : '');
     const sail = Math.round(ship.sailFrac * 100);
@@ -340,8 +349,16 @@ export class DeckView {
       ctx.fillStyle = g.working ? '#4a3420' : '#6b6b6b';
       ctx.fillRect(-wid * 0.75, -wid * 0.75, wid * 1.5, wid * 1.5);
       const loaded = g.working && g.loaded === b.ammo[g.side];
+      // A gun that has just fired leaps back inboard, with a puff of smoke at the port.
+      const kick = g.working ? Math.max(0, 1 - g.firedAge / 0.6) : 0;
+      if (kick > 0) {
+        ctx.fillStyle = `rgba(235, 232, 225, ${0.8 * kick})`;
+        ctx.beginPath();
+        ctx.arc(0, out * (len + R(0.6) * (1.6 - kick)), R(0.9) * (1.6 - kick), 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = !g.working ? '#8a8a8a' : loaded ? '#121212' : '#3a3a3a';
-      ctx.fillRect(-wid / 2, out > 0 ? 0 : -len, wid, len);
+      ctx.fillRect(-wid / 2, (out > 0 ? 0 : -len) - out * kick * R(0.7), wid, len);
       ctx.restore();
       if (!g.working) {
         const r = wid;
@@ -353,6 +370,15 @@ export class DeckView {
         ctx.moveTo(x + r, y - r);
         ctx.lineTo(x - r, y + r);
         ctx.stroke();
+      } else if (loaded && g.loaded === 'grape') {
+        // Grape: a little cluster of balls.
+        ctx.fillStyle = '#9fe08a';
+        const r = Math.max(1.6, wid * 0.2);
+        for (const [ox, oy] of [[-1, -0.6], [1, -0.6], [0, 0.9]]) {
+          ctx.beginPath();
+          ctx.arc(x + ox * r * 1.2, y + oy * r * 1.2, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (loaded) {
         ctx.fillStyle = g.loaded === 'chain' ? '#c49cff' : '#e8e8e8';
         ctx.beginPath();
@@ -371,40 +397,241 @@ export class DeckView {
     // (a thin one for a musket ball).
     for (const t of b.traces) {
       const a = Math.max(0, 1 - t.age / 4);
-      ctx.strokeStyle = t.musket ? `rgba(255, 240, 220, ${a * 0.8})` : t.below ? `rgba(120, 210, 255, ${a})` : `rgba(255, 120, 60, ${a})`;
-      ctx.lineWidth = t.musket ? 1.5 : Math.max(2, s * 0.22);
+      ctx.strokeStyle = t.musket ? `rgba(255, 240, 220, ${a * 0.8})`
+        : t.grape ? `rgba(255, 150, 90, ${a * 0.75})`
+        : t.below ? `rgba(120, 210, 255, ${a})` : `rgba(255, 120, 60, ${a})`;
+      ctx.lineWidth = t.musket || t.grape ? 1.3 : Math.max(2, s * 0.22);
       ctx.beginPath();
       ctx.moveTo(...T(t.x0, t.y0));
       ctx.lineTo(...T(t.x1, t.y1));
       ctx.stroke();
     }
 
-    // Crew, coloured by job.
-    const cr = Math.max(3.5, R(0.42));
-    for (const c of b.crew) {
-      if (!c.alive) continue;
-      const [x, y] = T(c.x, c.y);
-      ctx.fillStyle = JOB_COLORS[c.job] ?? JOB_COLORS.idle;
-      ctx.beginPath();
-      ctx.arc(x, y, cr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-    }
-    // Recent casualties.
+    // The fallen, lying where they dropped, then the living at their work.
+    const k = Math.max(s * 1.3, 11); // figure scale: pixels per deck unit, a little larger than life so they read
+    for (const c of b.crew) if (!c.alive) this.#drawFallen(ctx, T(c.x, c.y), k, c, b, time);
+    for (const c of b.crew) if (c.alive) this.#drawHand(ctx, T(c.x, c.y), k, c, ship, time);
+    // A red ring flashes where a man has just been hit.
     for (const d of b.casualties) {
-      const a = Math.max(0, 1 - d.age / 4);
+      if (d.age > 1.2) continue;
       const [x, y] = T(d.x, d.y);
-      ctx.strokeStyle = `rgba(255, 60, 50, ${a})`;
+      ctx.strokeStyle = `rgba(255, 60, 50, ${1 - d.age / 1.2})`;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(x - cr, y - cr);
-      ctx.lineTo(x + cr, y + cr);
-      ctx.moveTo(x + cr, y - cr);
-      ctx.lineTo(x - cr, y + cr);
+      ctx.arc(x, y, k * (0.5 + d.age * 0.6), 0, Math.PI * 2);
       ctx.stroke();
     }
   }
-}
 
+  /** Which way a man faces: where he's running, or toward his work. */
+  #facing(c, ship, dt) {
+    const key = `${ship.id}:${c.id}`;
+    let pose = this.poses.get(key);
+    const t = c.task;
+    let tx = null;
+    let ty = null;
+    if (t && !c.atPost) {
+      tx = t.x;
+      ty = t.y;
+    } else if (t?.target && (c.job === 'gun' || c.job === 'standby' || c.job === 'pump' || c.job === 'carpenter')) {
+      tx = t.target.x;
+      ty = t.target.y;
+    } else if (c.job === 'rigger' && t?.target) {
+      tx = t.target.x;
+      ty = 0;
+    } else if (c.job === 'musket') {
+      tx = c.x;
+      ty = c.y + (Math.sign(c.y) || 1) * 5; // out over the rail
+    }
+    const want = tx == null || Math.hypot(tx - c.x, ty - c.y) < 0.05 ? (pose?.ang ?? -Math.PI / 2) : Math.atan2(ty - c.y, tx - c.x);
+    if (!pose) {
+      pose = { ang: want };
+      this.poses.set(key, pose);
+    }
+    const diff = Math.atan2(Math.sin(want - pose.ang), Math.cos(want - pose.ang));
+    pose.ang += diff * Math.min(1, dt * 10);
+    return pose.ang;
+  }
+
+  /**
+   * One of the crew, seen from above: shoulders in his job's colour, head and
+   * hands, and a small working animation that depends on his job.
+   */
+  #drawHand(ctx, [x, y], k, c, ship, time) {
+    const dt = this.frameDt;
+    const ang = this.#facing(c, ship, dt);
+    const ph = time + c.id * 0.73; // each man keeps his own rhythm
+    const color = JOB_COLORS[c.job] ?? JOB_COLORS.idle;
+    const skin = SKIN[c.id % SKIN.length];
+    let sway = 0;
+    let bob = 0;
+    let hands; // [forward, across] for each hand, in deck units
+    let musket = null; // [x0, y0, x1, y1]
+    let tool = null;
+    const running = c.task && !c.atPost;
+    if (running) {
+      const swing = Math.sin(ph * 12) * 0.28;
+      hands = [[0.05 + swing, -0.42], [0.05 - swing, 0.42]];
+      bob = Math.sin(ph * 24) * 0.04;
+    } else {
+      switch (c.job) {
+        case 'gun': { // ramming home and sponging out
+          const push = Math.sin(ph * 5) * 0.16;
+          hands = [[0.42 + push, -0.14], [0.42 + push, 0.14]];
+          bob = push * 0.3;
+          break;
+        }
+        case 'standby': // braced by a loaded gun
+          hands = [[0.22, -0.3], [0.22, 0.3]];
+          bob = Math.sin(ph * 1.6) * 0.02;
+          break;
+        case 'pump': { // heaving on the pump brake
+          const heave = Math.sin(ph * 5.5);
+          hands = [[0.42 + heave * 0.12, -0.2], [0.42 + heave * 0.12, 0.2]];
+          bob = heave * 0.08;
+          break;
+        }
+        case 'carpenter': { // holding a plank and hammering
+          const strike = Math.max(0, Math.sin(ph * 9));
+          hands = [[0.38, -0.22], [0.2 + strike * 0.26, 0.24]];
+          tool = [0.2 + strike * 0.26, 0.24];
+          break;
+        }
+        case 'rigger': { // hauling on a line, hand over hand
+          const haul = Math.sin(ph * 3.2) * 0.2;
+          hands = [[0.32 + haul, -0.18], [0.32 - haul, 0.18]];
+          break;
+        }
+        case 'musket':
+          if (c.musket > 0) {
+            // Reloading: musket upright, ramrod going up and down.
+            const ram = Math.abs(Math.sin(ph * 4)) * 0.18;
+            hands = [[0.2, 0.18], [0.38 + ram, 0.12]];
+            musket = [0.08, 0.22, 0.42, 0.16];
+          } else {
+            hands = [[0.2, 0.16], [0.55, 0.08]];
+            musket = [-0.1, 0.2, 1.0, 0.04];
+          }
+          break;
+        default: // waiting: shifting from foot to foot
+          hands = [[0.02, -0.44], [0.02, 0.44]];
+          sway = Math.sin(ph * 1.3) * 0.12;
+          break;
+      }
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang + sway);
+    ctx.translate(bob * k, 0);
+    const outline = 'rgba(0, 0, 0, 0.6)';
+    // Arms, then hands.
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.8, k * 0.13);
+    ctx.lineCap = 'round';
+    for (const [hx, hy] of hands) {
+      ctx.beginPath();
+      ctx.moveTo(0, Math.sign(hy) * k * 0.34);
+      ctx.lineTo(hx * k, hy * k);
+      ctx.stroke();
+    }
+    if (musket) {
+      ctx.strokeStyle = '#1e140c';
+      ctx.lineWidth = Math.max(1.8, k * 0.1);
+      ctx.beginPath();
+      ctx.moveTo(musket[0] * k, musket[1] * k);
+      ctx.lineTo(musket[2] * k, musket[3] * k);
+      ctx.stroke();
+      if (c.firedAge < 0.15) {
+        ctx.fillStyle = '#ffcf5a';
+        ctx.beginPath();
+        ctx.arc(musket[2] * k, musket[3] * k, k * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.fillStyle = skin;
+    for (const [hx, hy] of hands) {
+      ctx.beginPath();
+      ctx.arc(hx * k, hy * k, Math.max(1.2, k * 0.08), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (tool) {
+      ctx.fillStyle = '#4a4a4a';
+      ctx.fillRect(tool[0] * k - k * 0.06, tool[1] * k - k * 0.12, k * 0.14, k * 0.24);
+    }
+    // Shoulders.
+    ctx.fillStyle = color;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.max(2, k * 0.2), Math.max(3.6, k * 0.4), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Head, some in a hat or headscarf.
+    const hr = Math.max(2.2, k * 0.19);
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.arc(k * 0.04, 0, hr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    const hat = HATS[c.id % HATS.length];
+    if (hat) {
+      ctx.fillStyle = hat;
+      ctx.beginPath();
+      ctx.arc(k * 0.0, 0, hr * 0.85, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** A man who has fallen: lying on the deck, still stirring, a pool of blood spreading under him. */
+  #drawFallen(ctx, [x, y], k, c, b, time) {
+    const ph = time + c.id * 1.31;
+    const stir = 0.1 + 0.5 * Math.exp(-c.deadFor / 4); // thrashes at first, then stirs feebly
+    const skin = SKIN[c.id % SKIN.length];
+    ctx.save();
+    ctx.translate(x, y);
+    // Blood.
+    const pool = Math.min(1, 0.3 + c.deadFor / 3);
+    ctx.fillStyle = 'rgba(120, 12, 12, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, k * 0.55 * pool, k * 0.38 * pool, c.fallAng, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(c.fallAng + Math.sin(ph * 2.2) * stir * 0.08);
+    const cloth = '#8a7f74';
+    ctx.lineCap = 'round';
+    // Legs.
+    ctx.strokeStyle = '#4a4038';
+    ctx.lineWidth = Math.max(1.8, k * 0.13);
+    for (const side of [-1, 1]) {
+      const kick = Math.sin(ph * 5 + side) * stir * 0.25;
+      ctx.beginPath();
+      ctx.moveTo(-k * 0.3, side * k * 0.1);
+      ctx.lineTo(-k * 0.78, side * k * (0.16 + kick));
+      ctx.stroke();
+    }
+    // Arms flung out, twitching.
+    ctx.strokeStyle = cloth;
+    for (const side of [-1, 1]) {
+      const twitch = Math.sin(ph * 6.3 + side * 2) * stir * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(k * 0.2, side * k * 0.16);
+      ctx.lineTo(k * (0.38 + twitch * 0.3), side * k * (0.48 + twitch));
+      ctx.stroke();
+    }
+    // Body.
+    ctx.fillStyle = cloth;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.max(3.4, k * 0.36), Math.max(2, k * 0.19), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Head, rolling a little.
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.arc(k * 0.5, Math.sin(ph * 3.1) * stir * k * 0.06, Math.max(2.1, k * 0.18), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}

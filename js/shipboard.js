@@ -78,6 +78,7 @@ export class Shipboard {
           loaded: ammo[side],
           progress: 0,
           crewHere: 0, // hands at the gun right now
+          firedAge: Infinity, // seconds since it last fired (for the deck plan)
         });
       });
     }
@@ -92,7 +93,8 @@ export class Shipboard {
     this.crew = [];
     for (let i = 0; i < CREW.count; i++) {
       // musket: seconds until his musket is loaded again.
-      this.crew.push({ id: i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0 });
+      // deadFor/fallAng: how long he's lain dead and which way he fell; firedAge: since his musket went off.
+      this.crew.push({ id: i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0 });
     }
     this.assignTimer = 0;
     this.#assign(null);
@@ -271,6 +273,7 @@ export class Shipboard {
     for (const g of guns) {
       g.loaded = null;
       g.progress = 0;
+      g.firedAge = 0;
     }
   }
 
@@ -284,6 +287,32 @@ export class Shipboard {
     const mult = rangeMult(rangeFrac);
     const res = { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, mastsDown: [] };
     const entry = this.#clampToHull(lx, ly);
+    if (kind.crewOnly) {
+      // Grape: a small ball sweeping the deck. It hurts only the men in its path.
+      const pen = lerp(kind.pen[0], kind.pen[1], clamp01(rangeFrac)) * rand(0.8, 1.2);
+      const reach = clamp01(rangeFrac / kind.range); // 1 at the end of grape's short range
+      const chance = kind.killChance * (mult / GUNS.closeMult) * (1 - 0.5 * reach);
+      let end = pen;
+      const ox = entry.x - dx * 1.5;
+      const oy = entry.y - dy * 1.5;
+      const inPath = [];
+      for (const c of this.crew) {
+        if (!c.alive) continue;
+        const t = (c.x - ox) * dx + (c.y - oy) * dy;
+        if (t < 0 || t > pen) continue;
+        if (Math.abs((c.x - ox) * dy - (c.y - oy) * dx) < kind.killRadius) inPath.push({ c, t });
+      }
+      inPath.sort((p, q) => p.t - q.t);
+      for (const { c, t } of inPath) {
+        if (Math.random() < chance) {
+          this.#kill(c);
+          res.killed++;
+        }
+        if (Math.random() > kind.passOn) { end = t; break; } // the ball stops in him
+      }
+      this.traces.push({ x0: ox, y0: oy, x1: ox + dx * end, y1: oy + dy * end, age: 0, grape: true });
+      return res;
+    }
     if (h < HOLD.waterline) {
       res.leak = kind.leak * mult * rand(0.8, 1.2);
       this.#addHole(entry.x, entry.y, res.leak, true);
@@ -421,8 +450,13 @@ export class Shipboard {
     }
 
     for (const p of this.pumps) p.crew = 0;
-    for (const g of this.guns) g.crewHere = 0;
+    for (const g of this.guns) {
+      g.crewHere = 0;
+      g.firedAge += dt;
+    }
     for (const c of this.crew) {
+      if (!c.alive) c.deadFor += dt;
+      else c.firedAge += dt;
       if (!c.alive || !c.task) continue;
       const t = c.task;
       const dx = t.x - c.x;
@@ -647,6 +681,8 @@ export class Shipboard {
   #kill(c) {
     c.alive = false;
     c.task = null;
+    c.deadFor = 0;
+    c.fallAng = rand(0, Math.PI * 2);
     this.casualties.push({ x: c.x, y: c.y, age: 0 });
   }
 
