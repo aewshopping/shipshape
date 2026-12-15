@@ -1,5 +1,5 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
-// buttons, hints, overlays, bars that float over ships and damage pop-ups.
+// buttons, overlays, bars that float over ships and damage pop-ups.
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -42,7 +42,6 @@ export class UI {
     this.viewBtn = $('#btn-view');
     this.soundBtn = $('#btn-sound');
     this.restartBtn = $('#btn-restart');
-    this.hint = $('#hint');
     this.overlay = $('#overlay');
     this.titleHTML = this.overlay.innerHTML; // the start screen, to bring back from the menu
     this.youTag = $('.card.player .tag');
@@ -338,12 +337,6 @@ export class UI {
     this.goProgress.style.width = `${progress * 100}%`;
   }
 
-  showHint(text) {
-    this.hint.textContent = text;
-    this.hint.classList.remove('hidden');
-  }
-
-  hideHint() { this.hint.classList.add('hidden'); }
 
   hideOverlay() { this.overlay.classList.add('hidden'); }
 

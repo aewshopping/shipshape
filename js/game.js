@@ -79,7 +79,6 @@ export class Game {
     this.acc = 0;
     this.time = 0;
     this.goGuard = 0;
-    this.hintTurns = { player: 0, enemy: 0 };
     this.pendingDamage = new Map();
     this.tmpV = new THREE.Vector3();
 
@@ -93,7 +92,6 @@ export class Game {
       },
       onStart: (kind) => {
         this.overlay.dragging = 'ghost';
-        this.ui.hideHint();
       },
       onDrag: (kind, p) => this.#dragTo(p),
       onEnd: () => { this.overlay.dragging = null; },
@@ -103,7 +101,6 @@ export class Game {
     this.ui.onRestart(() => this.restart());
     this.ui.onCard((team) => {
       this.deck.toggle(team);
-      this.ui.hideHint();
       this.#refit();
     });
     this.deck.onClose = () => this.#refit();
@@ -293,7 +290,6 @@ export class Game {
     this.mode = mode;
     this.ui.setMode(mode);
     this.#setupBattle(); // with the crews the settings call for
-    this.hintTurns = { player: 0, enemy: 0 };
     this.beginPlanning();
   }
 
@@ -409,22 +405,10 @@ export class Game {
     this.ui.setGo({ enabled: true, label: two && this.planQueue.length ? 'Hand Over' : 'Set Sail', progress: 0 });
     this.ui.setActiveCard(two ? ship.team : null);
     this.ui.setStage(two ? ship.team : null);
-    const hints = [
-      'Drag the glowing ring to plot your course, then press Set Sail.',
-      'Fire as she bears starts on for both sides: each gun fires as soon as it can hit. Tap Fire port (red) or Fire starboard (green) to turn it off or on again. Before your first move you can also change shot for free.',
-      'The orange fan shows everywhere the enemy can reach. A marker on your course shows where your guns would bear if they held their course.',
-      'Guns fire at the first chance they get, even at long range. Cancel the order to hold your fire for a better shot.',
-      'Close-range and stern shots hit hardest. Firing in a hard turn spreads the shot.',
-      'Each side loads its own shot: chain shreds sails, round sinks ships. Ram square into their side at full speed to cripple them.',
-      'Tap a ship\'s card (or press S) to see her deck: crew, guns, leaks and the water in the hold.',
-    ];
-    const n = this.hintTurns[ship.team]++;
-    if (n < hints.length) this.ui.showHint(hints[n]);
-    else this.ui.hideHint();
     if (two) {
       this.curtain = true;
       this.ui.showHandover(
-        { team: ship.team, admiral: this.admiral(ship), ship: ship.name, other: this.admiral(ship.foe), turn: this.turn, intro: this.turn === 1 && n === 0 && ship === this.player },
+        { team: ship.team, admiral: this.admiral(ship), ship: ship.name, other: this.admiral(ship.foe), turn: this.turn, intro: this.turn === 1 && ship === this.player },
         () => this.#ready(),
       );
     }
@@ -476,7 +460,6 @@ export class Game {
     this.acc = 0;
     this.goGuard = this.time + 0.5; // a double tap on Set Sail shouldn't change the speed
     for (const s of this.ships) s.beginTurn();
-    this.ui.hideHint();
     this.ui.setPhase('Under sail…');
     this.ui.setGo({ enabled: true, label: this.#speedLabel(), progress: 0, speed: true });
   }
@@ -587,7 +570,6 @@ export class Game {
     } else {
       if (!p.alive || !p.board.sideGuns(side).length) return;
       p.orders[side] = true;
-      this.ui.hideHint();
     }
     this.#refreshPlan();
   }

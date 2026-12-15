@@ -20,8 +20,7 @@ your course, then both ships play out 3 seconds at once. It's rendered in 3D (th
   could see, nothing more. In two-player games neither captain may see the other's orders before the ships sail:
   anything a captain changes while planning must be hidden from the other (see below).
 * **Keep the README in step.** Every change a player can notice (a rule, a number, a control, a panel feature)
-  goes into `README.md`. Player-facing wording in `index.html` (the how-to list) and the hints in `game.js` must
-  stay true too.
+  goes into `README.md`. Player-facing wording in `index.html` (the how-to list) must stay true too.
 * **Plain, nautical comments.** Comments say *why* and read like the rest of the code, in period terms where they
   help (gun captain, heave to, strike her colours). Use the house style of a doc comment above each function or method.
 
