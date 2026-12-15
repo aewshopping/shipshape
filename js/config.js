@@ -66,7 +66,7 @@ export const HIT_FACE = {
 
 export const GUNS = Object.freeze({
   range: 125,           // max broadside range (same for both ships)
-  minRange: 8,
+  minRange: 2,          // guns can fire right up to hull-to-hull
   arcHalf: 30 * DEG,    // guns can be trained this far either side of the beam
   reload: 7.0,          // seconds for a gun crew at its gun to reload it
   switchTime: 4.5,      // seconds to draw a loaded gun and reload it with the other shot
@@ -118,10 +118,10 @@ export const AMMO = Object.freeze({
     crewOnly: true,     // a bag of small iron balls: murderous to men, harmless to oak
     pellets: 9,         // balls per gun, fanning out as they leave the muzzle
     fan: 90 * DEG,      // the whole arc they fan across, centred on the gun's aim
-    pen: [22, 10],      // how far a ball sweeps across the deck: point blank, full range
-    killRadius: 0.55,   // a ball passing this close to a man hits him...
-    killChance: 0.6,    // ...and kills him at point blank; half that at the end of its range
-    passOn: 0.3,       // chance a ball carries on to the next man after striking one
+    pen: [40, 16],      // how far a ball sweeps across the deck: point blank (her whole length, raking), full range
+    killRadius: 0.65,    // a ball passing this close to a man hits him...
+    killChance: 0.42,    // ...and kills him at point blank; half that at the end of its range
+    passOn: 0.8,        // chance a ball carries on to the next man after striking one: a rake mows down a file of men
     leak: 0,
     cloth: 0.01,
     mast: 0,

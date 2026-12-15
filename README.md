@@ -61,8 +61,8 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
   sharing its fire among them. He leads a moving target by her present course and speed. If she changes speed or
   turns while the ball is in flight, it can still miss.
 * **Hold steady.** Firing in the middle of a hard turn scatters the shot. Shots also spread more at long range.
-* **Range matters.** Close shot hits lower, smashes further across the deck and kills more men. Balls fall into the
-  sea just past maximum range.
+* **Range matters.** Close shot hits lower, smashes further across the deck and kills more men. Guns can fire right
+  up to hull-to-hull. Balls fall into the sea just past maximum range.
 * **Ammunition.** Each side has its own shot button above its fire button (**A** for port, **D** for starboard).
   Each side can carry a different shot. Each button steps through:
   * **Round shot:** aimed at the hull, often between wind and water. Low hits hole the ship below the waterline.
@@ -71,9 +71,10 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
     down masts, but barely touch the hull. Shorter range and wider spread.
   * **Grape shot:** a bag of small balls, nine to a gun, that fan out across a 90° arc, swept across the enemy's
     deck. It only kills crew: no holes, no dismounted guns, no damage to the rigging. Each ball is traced across her
-    deck and can kill a man or two before it stops, so a fan of lines sweeps the deck plan. It's deadly close in
-    (about 10 killed by a full broadside at 30 units abeam, and about 13 as she passes head to head 20 units off)
-    but has half the range of round shot.
+    deck and usually carries on through the men it strikes, so a fan of lines sweeps the deck plan. It's murderous
+    close in: a full broadside at point blank cuts down more than half her crew (about 22 of 40), a close rake
+    through her stern about 16, one at 30 units abeam about 14, and one as she passes head to head 20 units off
+    about 15. It has half the range of round shot.
 
   **Before your first move** you can change either side's shot for free. After that, if a side's guns already
   hold the other type, they must be drawn and reloaded (4.5 seconds) before they can fire the new shot, and that
