@@ -320,7 +320,9 @@ export class Combat {
 
         if (insideHull(s, b.x, b.y, b.h)) {
           const face = entryFace(s, p0, b);
-          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range }) : null;
+          // The gun it came from, in her frame, so the deck plan draws each ball's path from its own gun.
+          const from = toLocal(s, b.x0, b.y0);
+          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range, from }) : null;
           this.events.push({ type: 'hit', ship: s, by: b.owner, ammo: b.ammo, face, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? {}) });
           consumed = true;
           break;

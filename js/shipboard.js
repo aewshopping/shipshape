@@ -40,7 +40,7 @@ function segDist(p, a, b) {
 
 const sideSign = (side) => (side === 'starboard' ? 1 : -1);
 
-/** How far back along a ball's path, outside the hull, the deck plan starts drawing it: toward the gun that fired it. */
+/** If the firing gun isn't known, how far back along a ball's path, outside the hull, the deck plan starts drawing it. */
 const TRACE_BACK = 12;
 const rangeMult = (frac) => lerp(GUNS.closeMult, GUNS.farMult, clamp01(frac));
 
@@ -284,12 +284,15 @@ export class Shipboard {
    * A ball striking the hull at local (lx, ly), height h, travelling along
    * local direction (dx, dy). rangeFrac is how far it had flown, as a
    * fraction of full gun range: close shots hole deeper and smash further.
+   * `from` is where the gun that fired it stands, in this ship's frame.
    */
-  shotHit({ lx, ly, h, dx, dy, ammo, rangeFrac }) {
+  shotHit({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null }) {
     const kind = AMMO[ammo];
     const mult = rangeMult(rangeFrac);
     const res = { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, mastsDown: [] };
     const entry = this.#clampToHull(lx, ly);
+    // Each ball's path on the deck plan starts at the gun that fired it (`from`, in this ship's frame).
+    const start = from ?? { x: entry.x - dx * TRACE_BACK, y: entry.y - dy * TRACE_BACK };
     if (kind.crewOnly) {
       // Grape: a small ball sweeping the deck. It hurts only the men in its path.
       const pen = lerp(kind.pen[0], kind.pen[1], clamp01(rangeFrac)) * rand(0.8, 1.2);
@@ -313,13 +316,13 @@ export class Shipboard {
         }
         if (Math.random() > kind.passOn) { end = t; break; } // the ball stops in him
       }
-      this.traces.push({ x0: entry.x - dx * TRACE_BACK, y0: entry.y - dy * TRACE_BACK, x1: ox + dx * end, y1: oy + dy * end, age: 0, grape: true });
+      this.traces.push({ x0: start.x, y0: start.y, x1: ox + dx * end, y1: oy + dy * end, age: 0, grape: true });
       return res;
     }
     if (h < HOLD.waterline) {
       res.leak = kind.leak * mult * rand(0.8, 1.2);
       this.#addHole(entry.x, entry.y, res.leak, true);
-      this.traces.push({ x0: entry.x - dx * TRACE_BACK, y0: entry.y - dy * TRACE_BACK, x1: entry.x, y1: entry.y, age: 0, below: true });
+      this.traces.push({ x0: start.x, y0: start.y, x1: entry.x, y1: entry.y, age: 0, below: true });
       return res;
     }
     // Above the waterline: a shot hole, then carnage along its path.
@@ -327,7 +330,7 @@ export class Shipboard {
     const pen = lerp(kind.pen[0], kind.pen[1], clamp01(rangeFrac)) * rand(0.8, 1.2);
     const a = { x: entry.x, y: entry.y };
     const b = { x: entry.x + dx * pen, y: entry.y + dy * pen };
-    this.traces.push({ x0: a.x - dx * TRACE_BACK, y0: a.y - dy * TRACE_BACK, x1: b.x, y1: b.y, age: 0, below: false });
+    this.traces.push({ x0: start.x, y0: start.y, x1: b.x, y1: b.y, age: 0, below: false });
     const lethal = mult / GUNS.closeMult; // a spent ball does less harm
     res.killed = this.#killAlong(a, b, SHOT.killRadius, SHOT.killChance * lethal, SHOT.splinterRadius, SHOT.splinterChance * lethal);
     res.gunsLost = this.#dismountAlong(a, b, SHOT.gunRadius, SHOT.gunChance);
