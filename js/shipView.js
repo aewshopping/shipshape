@@ -18,6 +18,7 @@ export class ShipView {
     scene.add(this.root);
 
     this.roll = 0;          // recoil roll offset (radians)
+    this.tipsy = 0;         // 0-1: how drunkenly she's being handled (grog), eased in and out
     this.rollVel = 0;
     this.shudder = 0;
     this.sinkVisual = 0;    // seconds since sinking began (real time)
@@ -91,6 +92,15 @@ export class ShipView {
     const heel = moving ? -s.turnRate * s.speed * 0.012 : 0;
     let pitch = Math.atan(along) * 0.55;
     let roll = -Math.atan(across) * 0.55 + heel + this.roll;
+
+    // Grog: a drunken helmsman lets her wallow and yaw about her course.
+    this.tipsy += ((s.drunk && !s.sinking ? 1 : 0) - this.tipsy) * (1 - Math.exp(-1.5 * dt));
+    if (this.tipsy > 0.001) {
+      const ph = time + s.id * 2.3;
+      roll += this.tipsy * (Math.sin(ph * 1.1) * 0.09 + Math.sin(ph * 2.7) * 0.03);
+      pitch += this.tipsy * Math.sin(ph * 0.8) * 0.03;
+      this.root.rotation.y = -s.heading + this.tipsy * Math.sin(ph * 0.6) * 0.07;
+    }
     let y = h - s.floodFrac * 1.6; // settling lower as the hold fills
 
     if (this.shudder > 0.01) {

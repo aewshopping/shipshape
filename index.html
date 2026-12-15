@@ -21,13 +21,16 @@
   <div id="app">
     <canvas id="scene" aria-label="Sea battle"></canvas>
 
+    <!-- A drunken haze round the edges while your crew have had their grog. -->
+    <div id="grog-haze" aria-hidden="true"></div>
+
     <!-- Screen-space labels (health bars over ships, damage numbers) -->
     <div id="labels" aria-hidden="true"></div>
 
     <header id="hud">
       <button type="button" class="card player" data-team="player" aria-label="Kestrel: show ship's condition" title="Ship's condition (S)">
         <span class="card-name">Kestrel <span class="tag">You</span><span class="card-open" aria-hidden="true">▾</span></span>
-        <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span></span></span>
+        <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
         <span class="stat"><span class="stat-label">Sails</span><span class="bar"><span class="fill sails"></span></span></span>
       </button>
       <div id="turn-indicator">
@@ -36,7 +39,7 @@
       </div>
       <button type="button" class="card enemy" data-team="enemy" aria-label="Black Gannet: show ship's condition" title="Enemy's condition">
         <span class="card-name"><span class="card-open" aria-hidden="true">▾</span>Black Gannet</span>
-        <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span></span></span>
+        <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
         <span class="stat"><span class="stat-label">Sails</span><span class="bar"><span class="fill sails"></span></span></span>
       </button>
     </header>
@@ -83,6 +86,10 @@
             <span class="fire-reload"></span>
           </button>
         </div>
+        <button id="btn-grog" class="grog-btn ready" type="button" aria-label="Serve out the grog" title="Serve out the grog (G): once a battle">
+          <span class="grog-icon" aria-hidden="true">🥃</span>
+          <span class="grog-label">Grog</span>
+        </button>
         <div class="gun-col starboard">
           <button id="btn-ammo-starboard" class="ammo-btn" type="button" aria-label="Change starboard shot" title="Change starboard shot (D)">
             <span class="ammo-name">Round shot</span><span class="ammo-swap">⇄</span>

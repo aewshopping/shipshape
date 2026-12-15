@@ -37,6 +37,21 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
 * **Watch speed.** While a turn plays out, the big button shows the watch speed: tap it (or press **T**) to switch
   between ½×, 1× and 2×. The game remembers your choice.
 
+### Battle settings
+
+After choosing one player or two, the **Muster for Battle** screen sets up the battle:
+
+* **Admirals.** Each player is an admiral, and fills in his name (Admiral Ashby for the Kestrel and Admiral Thorne
+  for the Black Gannet unless you change them, up to 24 letters). The game calls you by it: on the handover screen,
+  in the turn box while you plan, and on the result screen with the score. Against the computer only the Kestrel's
+  admiral is named.
+* **Hands aboard each ship.** From 20 to 60 men, in fives (40 to begin with). Both ships always carry the same
+  number. A ship needs half her complement to set full sail, and strikes her colours with 15% of it left (6 of 40).
+* **Coming soon.** Fleets (more than one ship a side), terrain and weather are shown greyed out, for later.
+
+**To Battle!** sets sail, and **Back** returns to the start screen. The game remembers your settings; **Sail Again**
+and restarting a battle keep them.
+
 ### One player or two
 
 The start screen offers **One Player** (you sail the Kestrel against the computer's Black Gannet) or **Two Players**
@@ -44,7 +59,8 @@ on one screen:
 
 * **Secret orders.** Each captain in turn plots a course and gives orders (fire as she bears, shot) behind a handover
   screen that hides the sea. The other captain looks away until it's time to hand over. A captain's change of shot
-  isn't shown to the other while he plans: her guns show the shot they held at the start of the turn.
+  isn't shown to the other while he plans: her guns show the shot they held at the start of the turn. Nor is an
+  order to serve out the grog, until the ships sail.
 * **Then watch together.** When both have given orders, both ships sail at once. Each captain's plotted course and
   ghost ship are shown, so you see what the other meant to do, and any change of shot is called out over the ship.
 * **Look over the damage.** When the turn has played out, the ships heave to and wait. Open either ship's deck plan,
@@ -55,8 +71,21 @@ on one screen:
   orders, red while the Black Gannet's does, and grey while the ships sail and the damage is looked over. Each
   captain sees his own firing arcs in port and starboard colours and his opponent's reach and arcs in amber, just as
   in a one-player game. The card of the ship whose orders are being given is outlined in gold.
-* **Rematches.** The result screen names the winner, shows both crews' losses, and keeps a running score for as long
-  as you keep playing two-player battles. **Menu** goes back to the start screen.
+* **Rematches.** The result screen names the winning admiral, shows both crews' losses, and keeps a running score for
+  as long as you keep playing two-player battles with the same admirals. **Menu** goes back to the start screen.
+
+### Serve out the grog
+
+Once a battle, each captain can order a tot of grog for his crew with the 🥃 button between the two batteries (or
+**G**). It's served as the ships sail and lasts five turns, counting that one: the button counts down the turns
+left. Meanwhile every gun **loads twice as fast** (drawing a gun to change its shot too), but **every shot is 30%
+less accurate**: great guns and muskets scatter 30% wider. Tap the button again before sailing to countermand the
+order. Grog wears off at the end of its fifth turn, and the ship can't have any more that battle.
+
+Drunken crews show: "Grog served!" and "Sober again" pop up over the ship, a 🥃 sits by her crew count, her helmsman
+lets her wallow and yaw about her course, and on the deck plan her men reel and stagger at their posts. While your own
+crew are in their cups, the edges of the screen swim in an amber haze. The computer serves out its grog once you close
+to within about 70 units.
 
 ### Gunnery
 
@@ -119,7 +148,7 @@ and what it hits is what gets damaged.
   danger of foundering.
 * **Carpenters.** Spare hands plug holes, a slow job: a few turns for a single shot hole. Big breaches get up to
   four carpenters. Once every hole is plugged, no more water comes in and the pumps can clear the hold.
-* **Crew.** Each ship has 40 men. A ball crossing the deck kills the men in its path, and splinters can kill those
+* **Crew.** Each ship has 40 men unless the battle settings say otherwise. A ball crossing the deck kills the men in its path, and splinters can kill those
   beside it. A shot through the **stern** travels the whole length of the deck, so raking is deadly. Jobs are
   assigned automatically, in this order:
   1. the pumps, when there's water in the hold
@@ -132,8 +161,8 @@ and what it hits is what gets damaged.
   7. manning the other side's loaded guns
   8. muskets
 
-  Fewer men means fewer guns served, slower repairs and weaker pumping. Below 20 hands there aren't enough to work
-  the sails, and the ship slows.
+  Fewer men means fewer guns served, slower repairs and weaker pumping. Below half her complement (20 of 40) there
+  aren't enough hands to work the sails, and the ship slows.
 * **Muskets.** Hands with nothing else to do line the rail facing the enemy and take pot shots at her crew:
   gunners, pumpers, carpenters, anyone. Each musket ball is traced across her deck like a cannonball. It hits the
   first man in its path, if it isn't too high or too low, and harms only the crew, never the ship. Muskets reload
@@ -151,12 +180,16 @@ and what it hits is what gets damaged.
   and spanker (mizzen) as by her rudder. Half her canvas gone leaves about 57% of her top speed but only about 36%
   of her turning. Losing the foremast alone cuts her turning by more than half. The pale fan shows exactly what
   she can still reach. Sails shot away in the middle of a turn also stop her turning as hard as planned.
-* **Striking her colours.** A ship surrenders if she is down to 6 men or 1 working gun. That counts as a win.
+* **Striking her colours.** A ship surrenders if she is down to 15% of her complement (6 of 40) or 1 working gun.
+  That counts as a win.
 
 ### The ship's condition panel
 
-The **Water** and **Sails** bars on each ship's card at the top show how she is faring. A pulsing water bar means
-the water is rising. Tap either card (or press **S**) to open the condition panel. It shows a top-down plan of that
+The **Water** and **Sails** bars on each ship's card at the top show how she is faring. A sign at the end of the water
+bar says which way it's going: **+** the water is rising, **++** it's rising fast (gaining more than 3 a second on
+the pumps), and **−** the pumps are winning. A rising water bar also pulses. Over each ship, beside her small water
+and sails bars, a number such as 👤31/40 shows the hands she has left of those she sailed with (gold once she's too
+short-handed to set full sail, red as she nears striking). Tap either card (or press **S**) to open the condition panel. It shows a top-down plan of that
 ship with the following:
 
 * the water in the hold
@@ -189,7 +222,7 @@ both ships in view beside it. Tap ✕ or press **Escape** to close it.
 Both ships have exactly the same speed, turning, guns, crew and range.
 
 Controls work with touch, mouse or pen. 🔭 changes the camera angle (top-down, angled, low side-on). You can still plot
-your course in any view. **V** also changes the camera, **Q**/**E** switch fire as she bears on or off for port/starboard, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
+your course in any view. **V** also changes the camera, **Q**/**E** switch fire as she bears on or off for port/starboard, **A**/**D** swap port/starboard shot, **G** serves out the grog, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
 since the first tap only asks. **T** changes the watch speed.
 
 ## Code layout
@@ -199,10 +232,10 @@ All code is plain ES modules in `js/`:
 | File | Purpose |
 | --- | --- |
 | `main.js` | Entry point and animation loop |
-| `game.js` | Renderer, scene, one- and two-player modes, turn phases (planning → executing → review in two-player games, or ending), handover between captains, watch speed |
+| `game.js` | Renderer, scene, one- and two-player modes, turn phases (planning → executing → review in two-player games, or ending), battle settings, handover between captains, watch speed, grog orders |
 | `config.js` | Tunable constants shared by both ships (speeds, turn limits, guns, ammo, ram damage) |
 | `movement.js` | Turning movement with momentum (speed window per turn), sail speed cap and steering loss, drag-to-command search |
-| `ship.js` | Ship state (momentum-driven speed, top speed from canvas, flooding and crew), firing-arc checks |
+| `ship.js` | Ship state (momentum-driven speed, top speed from canvas, flooding and crew, grog), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot and musket balls across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; which face was struck; hull-to-hull contact |
 | `combat.js` | "Fire as she bears" orders (gun by gun), laying the guns, cannonball flight, hull and rigging hits, musketry, ramming, collisions, sinking and striking |
@@ -214,7 +247,7 @@ All code is plain ES modules in `js/`:
 | `effects.js` / `particles.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | Camera rig with auto-framing and switchable pitch |
 | `input.js` | Pointer-event drag handling |
-| `ui.js` | DOM HUD, floating water and sail bars, damage pop-ups, result screens |
+| `ui.js` | DOM HUD, floating water and sail bars with the crew count, damage pop-ups, battle settings, handover and result screens |
 | `deckView.js` | The ship's condition panel: a canvas deck plan and stats |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 

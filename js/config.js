@@ -134,12 +134,16 @@ export const AMMO = Object.freeze({
 
 /** The crew. Each figure on the deck plan stands for a handful of men. */
 export const CREW = Object.freeze({
-  count: 40,
+  count: 40,            // hands aboard each ship, unless the battle settings say otherwise...
+  countMin: 20,         // ...which offer anything from this many...
+  countMax: 60,         // ...to this many...
+  countStep: 5,         // ...in steps of this many
+
   gunCrew: 2,           // hands at a gun to load it at full speed
   loneHand: 0.25,       // a gun with only one man at it loads at this fraction of full speed (he can still fire it)
-  strikeAt: 6,          // a ship with this few left strikes her colours...
+  strikeFrac: 0.15,     // a ship with this share of her complement left strikes her colours (6 of 40)...
   strikeGuns: 1,        // ...as does one with this few guns still working
-  sailHands: 20,        // below this many crew she can't set full sail
+  sailHandsFrac: 0.5,   // with fewer than this share of her complement she can't set full sail
   shortHandedSpeed: 0.5, // top speed with no hands to spare, as a fraction
   runSpeed: 5,          // deck units per second
 });
@@ -157,6 +161,15 @@ export const HOLD = Object.freeze({
   pumpRepair: 60,       // carpenter-seconds to rebuild a wrecked pump: slower than plugging a shot hole
   pumpRepairCrew: 2,    // carpenters who can work on one pump at a time
   ramLeak: 18,          // leak from a full-power ram, scaled by how hard it was
+  fastLeak: 3,          // water per second gaining on the pumps that shows as "++" on her card: taking on water fast
+});
+
+/** "Serve out the grog": once a battle, a ship's crew get a tot that lasts a few turns. */
+export const GROG = Object.freeze({
+  turns: 5,             // turns it lasts, counting the turn it's served
+  reload: 2,            // guns load (and are drawn) this many times as fast meanwhile...
+  scatter: 1.3,         // ...but every shot, great gun or musket, scatters this much wider
+  closeIn: 70,          // units: the computer's captain serves it once the enemy is this close
 });
 
 /**

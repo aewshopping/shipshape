@@ -64,7 +64,7 @@ let holeId = 1;
 
 export class Shipboard {
   /** `ammo` is the ship's {port, starboard} shot choice (shared, not copied). */
-  constructor(ammo) {
+  constructor(ammo, complement = CREW.count) {
     this.ammo = ammo;
     this.water = 0;
 
@@ -93,8 +93,12 @@ export class Shipboard {
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
     this.casualties = []; // recent deaths: { x, y, age }
 
+    this.complement = complement; // hands she sailed with
+    this.strikeAt = Math.round(CREW.strikeFrac * complement);
+    this.sailHands = Math.round(CREW.sailHandsFrac * complement);
+    this.reloadBoost = 1; // faster loading while the grog lasts
     this.crew = [];
-    for (let i = 0; i < CREW.count; i++) {
+    for (let i = 0; i < complement; i++) {
       // musket: seconds until his musket is loaded again.
       // deadFor/fallAng: how long he's lain dead and which way he fell; firedAge: since his musket went off.
       this.crew.push({ id: i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0 });
@@ -198,7 +202,7 @@ export class Shipboard {
 
   /** How fast a gun loads with `n` men at it, as a fraction of a full crew's speed. */
   #loadRate(n) {
-    return n >= CREW.gunCrew ? 1 : n >= 1 ? CREW.loneHand : 0;
+    return (n >= CREW.gunCrew ? 1 : n >= 1 ? CREW.loneHand : 0) * this.reloadBoost;
   }
 
   /** Hands free to serve the guns: everyone not pumping or plugging leaks. */
@@ -660,8 +664,8 @@ export class Shipboard {
     }
     // Everyone else waits in the waist between the main and foremasts, ready to be called.
     free.forEach((c) => {
-      const spot = c.id % 40;
-      c.task = { key: `idle${spot}`, job: 'idle', x: 0.4 + (spot % 8) * 0.85, y: -2.6 + Math.floor(spot / 8) * 1.3, target: null };
+      const spot = c.id % 60;
+      c.task = { key: `idle${spot}`, job: 'idle', x: -1.2 + (spot % 10) * 0.85, y: -3.25 + Math.floor(spot / 10) * 1.3, target: null };
       c.job = 'idle';
     });
   }

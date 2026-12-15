@@ -3,8 +3,6 @@
 // in the hold, plus a few large read-outs. Hidden until the player opens it.
 // Bow to the right, port at the top, starboard at the bottom.
 
-import { CREW } from './config.js';
-
 const JOB_COLORS = {
   gun: '#ffb347',
   standby: '#ffb347',
@@ -157,7 +155,7 @@ export class DeckView {
     const flood = b.floodFrac;
     this.#set('water', `${Math.round(flood * 100)}%${arrow}`, flood > 0.6 || net > 0.05 ? 'bad' : flood > 0.3 ? 'warn' : '');
     const crew = b.crewAlive;
-    this.#set('crew', `${crew}/${CREW.count}`, crew <= CREW.strikeAt + 4 ? 'bad' : crew < CREW.sailHands ? 'warn' : '');
+    this.#set('crew', `${crew}/${b.complement}`, crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '');
     const guns = b.workingGuns;
     this.#set('guns', `${guns}/${b.guns.length}`, guns <= 3 ? 'bad' : guns < b.guns.length ? 'warn' : '');
     const sail = Math.round(ship.sailFrac * 100);
@@ -559,6 +557,12 @@ export class DeckView {
           sway = Math.sin(ph * 1.3) * 0.12;
           break;
       }
+    }
+    if (ship.drunk && c.alive) {
+      // In their cups: every man lurches and reels about his post.
+      sway += Math.sin(ph * 2.1) * 0.35;
+      x += Math.sin(ph * 1.3) * 0.25 * k;
+      y += Math.cos(ph * 1.7) * 0.25 * k;
     }
     ctx.save();
     ctx.translate(x, y);

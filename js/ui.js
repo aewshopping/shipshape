@@ -13,6 +13,11 @@ export class UI {
       player: $('.card.player .fill.water'),
       enemy: $('.card.enemy .fill.water'),
     };
+    this.trends = {
+      player: $('.card.player .trend'),
+      enemy: $('.card.enemy .trend'),
+    };
+    this.grogBtn = $('#btn-grog');
     this.sailCards = {
       player: $('.card.player .fill.sails'),
       enemy: $('.card.enemy .fill.sails'),
@@ -77,19 +82,106 @@ export class UI {
    * Two players: an opaque screen between captains, so neither sees the
    * other's orders. `onReady` when the captain whose turn it is takes the helm.
    */
-  showHandover({ team, name, other, turn, intro }, onReady) {
+  showHandover({ team, admiral, ship, other, turn, intro }, onReady) {
     this.overlay.innerHTML = `
       <div class="panel handover ${team}">
         <p class="subtitle">Turn ${turn}</p>
-        <h2 class="team-${team}">${name}</h2>
-        <p class="subtitle">Captain, issue your orders.<br><b>${other}'s captain: look away!</b></p>
+        <h2 class="team-${team}"></h2>
+        <p class="subtitle"><span class="ship-line"></span><br><b class="look-away"></b></p>
         ${intro ? '<p class="subtitle small">You each plot your move and give your orders in secret. Then both ships sail at once and you watch together.</p>' : ''}
         <button class="btn" type="button">Take the Helm</button>
       </div>`;
+    // Names are the players' own: set them as text, never as markup.
+    this.overlay.querySelector('h2').textContent = admiral;
+    this.overlay.querySelector('.ship-line').textContent = `The ${ship} awaits your orders.`;
+    this.overlay.querySelector('.look-away').textContent = `${other}: look away!`;
     this.overlay.classList.remove('hidden');
     this.overlay.classList.add('curtain');
     document.body.classList.add('curtain');
     this.overlay.querySelector('button').addEventListener('click', onReady, { once: true });
+  }
+
+  /**
+   * Battle settings, before the battle: the admirals' names (one, or two for a
+   * two-player game) and the hands aboard each ship. Fleets, terrain and
+   * weather are shown greyed out, for later. `onStart({ names, crew })` sets
+   * sail; `onBack()` returns to the start screen.
+   */
+  showSettings({ mode, names, crew, crewRange, nameMax }, onStart, onBack) {
+    const two = mode === 'two';
+    const admiral = (team, ship) => `
+        <label class="admiral ${team}">
+          <span class="pennant" aria-hidden="true"></span>
+          <span class="admiral-ship">${ship}</span>
+          <input type="text" maxlength="${nameMax}" autocomplete="off" spellcheck="false" aria-label="Admiral of the ${ship}">
+        </label>`;
+    this.overlay.innerHTML = `
+      <div class="panel settings">
+        <p class="kicker">${two ? 'Two Players' : 'One Player'}</p>
+        <h2>Muster for Battle</h2>
+        <section class="set-block">
+          <h3>${two ? 'Admirals' : 'Your admiral'}</h3>
+          ${admiral('player', 'Kestrel')}
+          ${two ? admiral('enemy', 'Black Gannet') : `
+          <div class="admiral enemy cpu">
+            <span class="pennant" aria-hidden="true"></span>
+            <span class="admiral-ship">Black Gannet</span>
+            <span class="cpu-name">The computer</span>
+          </div>`}
+        </section>
+        <section class="set-block">
+          <h3>Hands aboard each ship</h3>
+          <div class="crew-set">
+            <button class="step down" type="button" aria-label="Fewer hands">−</button>
+            <output class="crew-num" aria-live="polite"></output>
+            <button class="step up" type="button" aria-label="More hands">+</button>
+            <div class="muster" aria-hidden="true"></div>
+          </div>
+        </section>
+        <section class="set-block">
+          <h3>Coming soon</h3>
+          <div class="soon-row">
+            <div class="soon-tile" aria-disabled="true"><span class="soon-icon">⛵</span><b>Fleets</b><span>1 ship each</span></div>
+            <div class="soon-tile" aria-disabled="true"><span class="soon-icon">🏝️</span><b>Terrain</b><span>Open sea</span></div>
+            <div class="soon-tile" aria-disabled="true"><span class="soon-icon">🌤️</span><b>Weather</b><span>Fair wind</span></div>
+          </div>
+        </section>
+        <div class="btn-row">
+          <button class="btn alt back" type="button">Back</button>
+          <button class="btn sail" type="button">To Battle!</button>
+        </div>
+      </div>`;
+    this.overlay.classList.remove('hidden', 'curtain');
+    const root = this.overlay;
+    const inputs = {};
+    for (const team of two ? ['player', 'enemy'] : ['player']) {
+      inputs[team] = root.querySelector(`.admiral.${team} input`);
+      inputs[team].value = names[team];
+    }
+    // The hands aboard, shown as a muster of men on deck: one dot a man.
+    let hands = crew;
+    const num = root.querySelector('.crew-num');
+    const muster = root.querySelector('.muster');
+    const down = root.querySelector('.step.down');
+    const up = root.querySelector('.step.up');
+    const show = () => {
+      num.textContent = hands;
+      muster.replaceChildren(...Array.from({ length: hands }, () => document.createElement('i')));
+      down.disabled = hands <= crewRange.min;
+      up.disabled = hands >= crewRange.max;
+    };
+    down.addEventListener('click', () => { hands = Math.max(crewRange.min, hands - crewRange.step); show(); });
+    up.addEventListener('click', () => { hands = Math.min(crewRange.max, hands + crewRange.step); show(); });
+    show();
+    const sail = () => onStart({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), crew: hands });
+    root.querySelector('.sail').addEventListener('click', sail, { once: true });
+    root.querySelector('.back').addEventListener('click', onBack, { once: true });
+    for (const el of Object.values(inputs)) {
+      el.addEventListener('keydown', (e) => {
+        e.stopPropagation(); // typing a name mustn't work the guns
+        if (e.key === 'Enter') el.blur();
+      });
+    }
   }
 
   hideHandover() {
@@ -123,6 +215,20 @@ export class UI {
   }
   onAmmo(cb) {
     for (const side of Object.keys(this.ammoBtns)) this.ammoBtns[side].addEventListener('click', () => cb(side));
+  }
+  onGrog(cb) { this.grogBtn.addEventListener('click', cb); }
+
+  /**
+   * The grog button: 'ready' to serve, 'ordered' for this turn, 'drunk' with
+   * `turns` left, or 'dry' once it's been and gone.
+   */
+  setGrog({ state, turns, enabled }) {
+    const el = this.grogBtn;
+    el.disabled = !enabled;
+    for (const s of ['ready', 'ordered', 'drunk', 'dry']) el.classList.toggle(s, s === state);
+    const text = state === 'ordered' ? 'Served!' : state === 'drunk' ? `${turns} left` : state === 'dry' ? 'Dry' : 'Grog';
+    const label = el.querySelector('.grog-label');
+    if (label.textContent !== text) label.textContent = text;
   }
 
   /** Update a Fire button: status text, armed state, reload bar. */
@@ -162,13 +268,24 @@ export class UI {
     for (const team of Object.keys(this.cardEls)) this.cardEls[team].addEventListener('click', () => cb(team));
   }
 
-  /** Water in the hold: frac 0 (dry) to 1 (founders); `rising` makes it pulse. */
-  setWater(team, frac, rising) {
+  /**
+   * Water in the hold: frac 0 (dry) to 1 (founders). `net` is how fast it's
+   * gaining on the pumps: + while it rises (++ at `fast` or more, and the bar
+   * pulses), − while the pumps are winning.
+   */
+  setWater(team, frac, net = 0, fast = Infinity) {
     const el = this.cards[team];
     const w = `${(Math.max(0, Math.min(1, frac)) * 100).toFixed(1)}%`;
     if (el.style.width !== w) el.style.width = w;
-    el.classList.toggle('rising', !!rising);
+    const rising = net > 0.05;
+    el.classList.toggle('rising', rising);
     el.classList.toggle('critical', frac > 0.6);
+    const sign = net >= fast ? '++' : rising ? '+' : net < -0.05 && frac > 0.005 ? '−' : '';
+    const t = this.trends[team];
+    if (t.textContent !== sign) {
+      t.textContent = sign;
+      t.className = `trend${sign === '++' ? ' fast' : sign === '+' ? ' up' : sign ? ' down' : ''}`;
+    }
   }
 
   setSails(team, frac) {
@@ -261,7 +378,7 @@ export class UI {
     if (!el) {
       el = document.createElement('div');
       el.className = `ship-bar ${ship.team}`;
-      el.innerHTML = '<div class="track"><div class="fill water"></div></div><div class="track sails"><div class="fill sails"></div></div>';
+      el.innerHTML = '<div class="track"><div class="fill water"></div></div><div class="track sails"><div class="fill sails"></div></div><div class="crew-tag"></div>';
       this.labels.appendChild(el);
       this.shipBars.set(ship.id, el);
     }
@@ -275,6 +392,17 @@ export class UI {
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     el.querySelector('.fill.water').style.width = `${ship.floodFrac * 100}%`;
     el.querySelector('.fill.sails').style.width = `${ship.sailFrac * 100}%`;
+    // Hands left of those she sailed with, and a tot of grog while it lasts.
+    const b = ship.board;
+    const crew = b.crewAlive;
+    const text = `${ship.drunk ? '🥃 ' : ''}👤${crew}/${b.complement}`;
+    const tag = el.querySelector('.crew-tag');
+    // Beside the bars, on whichever side has room before the edge of the screen.
+    el.classList.toggle('tag-left', x > this.labels.clientWidth - 140);
+    if (tag.textContent !== text) {
+      tag.textContent = text;
+      tag.className = `crew-tag${crew <= b.strikeAt + 4 ? ' bad' : crew < b.sailHands ? ' warn' : ''}`;
+    }
   }
 
   clearShipBars() {

@@ -1,7 +1,7 @@
 // Ties everything together: renderer, scene, turn phases and the main loop.
 
 import * as THREE from 'three';
-import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW, GROG, HOLD } from './config.js';
 import { Ship } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove } from './ai.js';
@@ -20,6 +20,20 @@ const SKY_TOP = new THREE.Color(0x3d9eea);
 /** Watch speeds a turn can play out at, and where the choice is kept between visits. */
 const SPEEDS = [0.5, 1, 2];
 const SPEED_KEY = 'shipshape.speed';
+/** Battle settings chosen before the battle, and where they're kept between visits. */
+const SETTINGS_KEY = 'shipshape.settings';
+const DEFAULT_SETTINGS = { names: { player: 'Admiral Ashby', enemy: 'Admiral Thorne' }, crew: CREW.count };
+const NAME_MAX = 24;
+
+/** The battle settings last used, or the defaults. */
+function loadSettings() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}; } catch { /* nothing saved, or spoilt: use the defaults */ }
+  const name = (team) => (typeof saved.names?.[team] === 'string' && saved.names[team].trim() ? saved.names[team].trim().slice(0, NAME_MAX) : DEFAULT_SETTINGS.names[team]);
+  const crew = Number(saved.crew);
+  const ok = Number.isFinite(crew) && crew >= CREW.countMin && crew <= CREW.countMax;
+  return { names: { player: name('player'), enemy: name('enemy') }, crew: ok ? Math.round(crew) : DEFAULT_SETTINGS.crew };
+}
 const HORIZON = new THREE.Color(0xcdeeff);
 const SUN_DIR = new THREE.Vector3(-0.45, 0.82, -0.36).normalize();
 
@@ -57,6 +71,7 @@ export class Game {
     this.planner = null;      // the ship whose orders are being given
     this.curtain = false;     // two players: the handover screen is up
     this.score = { player: 0, enemy: 0 }; // two players: battles won this session
+    this.settings = loadSettings();
     this.speed = SPEEDS.includes(Number(localStorage.getItem(SPEED_KEY))) ? Number(localStorage.getItem(SPEED_KEY)) : 1;
     this.turn = 1;
     this.simTime = 0;
@@ -65,6 +80,7 @@ export class Game {
     this.goGuard = 0;
     this.hintTurns = { player: 0, enemy: 0 };
     this.pendingDamage = new Map();
+    this.grogSeen = new Map(); // ship -> whether her crew were last seen drunk
     this.tmpV = new THREE.Vector3();
 
     this.input = new PlanInput(canvas, {
@@ -93,6 +109,7 @@ export class Game {
     this.deck.onClose = () => this.#refit();
     this.ui.onFire((side) => this.toggleFire(side));
     this.ui.onAmmo((side) => this.toggleAmmo(side));
+    this.ui.onGrog(() => this.toggleGrog());
     this.ui.onView(() => {
       const v = this.rig.cycleView();
       this.ui.setViewName(v.name);
@@ -121,6 +138,8 @@ export class Game {
         this.ui.restartBtn.click();
       } else if (e.key === 'v' || e.key === 'V') {
         this.ui.viewBtn.click();
+      } else if (e.key === 'g' || e.key === 'G') {
+        this.toggleGrog();
       } else if (e.key === 'q' || e.key === 'Q') {
         this.toggleFire('port');
       } else if (e.key === 'e' || e.key === 'E') {
@@ -142,7 +161,35 @@ export class Game {
     this.#setupBattle();
     this.ui.setGo({ enabled: false, label: 'Set Sail' });
     this.ui.setPhase('Ready');
-    this.ui.showTitle((mode) => this.start(mode));
+    this.ui.showTitle((mode) => this.#muster(mode));
+  }
+
+  /** What a ship's captain is called: the admiral's name from the battle settings (the computer has none). */
+  admiral(ship) {
+    return this.mode === 'one' && ship === this.enemy ? 'The computer' : this.settings.names[ship.team];
+  }
+
+  /** The battle settings screen, between choosing one or two players and the battle. */
+  #muster(mode) {
+    this.ui.showSettings(
+      {
+        mode,
+        names: this.settings.names,
+        crew: this.settings.crew,
+        crewRange: { min: CREW.countMin, max: CREW.countMax, step: CREW.countStep },
+        nameMax: NAME_MAX,
+      },
+      ({ names, crew }) => {
+        const tidy = (team) => names[team].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[team];
+        const next = { names: { player: tidy('player'), enemy: mode === 'two' ? tidy('enemy') : this.settings.names.enemy }, crew };
+        // A fresh pair of admirals starts a fresh score.
+        if (next.names.player !== this.settings.names.player || next.names.enemy !== this.settings.names.enemy) this.score = { player: 0, enemy: 0 };
+        this.settings = next;
+        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* private browsing: just don't remember them */ }
+        this.start(mode);
+      },
+      () => this.ui.showTitle((m) => this.#muster(m)),
+    );
   }
 
   /** The overlay of the ship whose orders are being given. */
@@ -201,12 +248,14 @@ export class Game {
     this.effects.clear();
     this.combat.reset();
     this.pendingDamage.clear();
+    this.grogSeen.clear();
 
     // Start on opposite tacks, a little out of range.
     const a = Math.random() * Math.PI * 2;
     const r = 105;
-    this.player = new Ship({ name: 'Kestrel', team: 'player', x: -Math.cos(a) * r, y: -Math.sin(a) * r, heading: a + 0.5 });
-    this.enemy = new Ship({ name: 'Black Gannet', team: 'enemy', x: Math.cos(a) * r, y: Math.sin(a) * r, heading: a + Math.PI + 0.5 });
+    const crew = this.settings.crew;
+    this.player = new Ship({ name: 'Kestrel', team: 'player', x: -Math.cos(a) * r, y: -Math.sin(a) * r, heading: a + 0.5, crew });
+    this.enemy = new Ship({ name: 'Black Gannet', team: 'enemy', x: Math.cos(a) * r, y: Math.sin(a) * r, heading: a + Math.PI + 0.5, crew });
     // Keep the player starting roughly heading "up" the screen for orientation.
     this.player.foe = this.enemy;
     this.enemy.foe = this.player;
@@ -223,7 +272,7 @@ export class Game {
     this.turn = 1;
     this.ui.setTurn(1);
     for (const s of this.ships) {
-      this.ui.setWater(s.team, 0, false);
+      this.ui.setWater(s.team, 0, 0);
       this.ui.setSails(s.team, 1);
     }
     for (const o of Object.values(this.overlays)) {
@@ -245,7 +294,7 @@ export class Game {
     if (mode !== this.mode) this.score = { player: 0, enemy: 0 };
     this.mode = mode;
     this.ui.setMode(mode);
-    if (this.phase !== 'title') this.#setupBattle();
+    this.#setupBattle(); // with the crews the settings call for
     this.hintTurns = { player: 0, enemy: 0 };
     this.beginPlanning();
   }
@@ -266,7 +315,7 @@ export class Game {
     this.ui.setActiveCard(null);
     this.ui.setStage(null);
     document.body.classList.remove('watching');
-    this.ui.showTitle((mode) => this.start(mode));
+    this.ui.showTitle((mode) => this.#muster(mode));
   }
 
   /**
@@ -358,7 +407,7 @@ export class Game {
     this.#refreshPlan();
     this.overlay.visible = true;
     const what = ship.dismasted ? (ship.speed > 0.5 ? 'Sails gone: drifting' : 'Dead in the water!') : 'Plot your course';
-    this.ui.setPhase(two ? `${ship.name}: ${what.toLowerCase()}` : what);
+    this.ui.setPhase(two ? `${this.admiral(ship)}: ${what.toLowerCase()}` : what);
     this.ui.setGo({ enabled: true, label: two && this.planQueue.length ? 'Hand Over' : 'Set Sail', progress: 0 });
     this.ui.setActiveCard(two ? ship.team : null);
     this.ui.setStage(two ? ship.team : null);
@@ -370,6 +419,7 @@ export class Game {
       'Close-range and stern shots hit hardest. Firing in a hard turn spreads the shot.',
       'Each side loads its own shot: chain shreds sails, round sinks ships. Ram square into their side at full speed to cripple them.',
       'Tap a ship\'s card (or press S) to see her deck: crew, guns, leaks and the water in the hold.',
+      `Serve out the grog (🥃, or G) once a battle: for ${GROG.turns} turns your crews load twice as fast, but their shot scatters ${Math.round((GROG.scatter - 1) * 100)}% wider.`,
     ];
     const n = this.hintTurns[ship.team]++;
     if (n < hints.length) this.ui.showHint(hints[n]);
@@ -377,7 +427,7 @@ export class Game {
     if (two) {
       this.curtain = true;
       this.ui.showHandover(
-        { team: ship.team, name: ship.name, other: ship.foe.name, turn: this.turn, intro: this.turn === 1 && n === 0 && ship === this.player },
+        { team: ship.team, admiral: this.admiral(ship), ship: ship.name, other: this.admiral(ship.foe), turn: this.turn, intro: this.turn === 1 && n === 0 && ship === this.player },
         () => this.#ready(),
       );
     }
@@ -464,7 +514,7 @@ export class Game {
     const p = this.player;
     const e = this.enemy;
     const lines = [
-      `${p.name}: ${p.board.crewAlive} of ${CREW.count} crew left. ${e.name}: ${e.board.crewAlive}.`,
+      `${p.name}: ${p.board.crewAlive} of ${p.complement} crew left. ${e.name}: ${e.board.crewAlive}.`,
       `The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.`,
     ];
     let result;
@@ -475,13 +525,13 @@ export class Game {
       const [won, lost] = p.alive ? [p, e] : [e, p];
       this.score[won.team]++;
       result = {
-        title: `${won.name} Wins!`,
+        title: `${this.admiral(won)} Wins!`,
         text: lost.struck ? `Too few hands left to fight her: the ${lost.name} strikes her colours.` : `The ${lost.name} goes to the bottom.`,
         cls: won.team === 'player' ? 'p1' : 'p2',
       };
-      lines.push(`Score: ${p.name} ${this.score.player}, ${e.name} ${this.score.enemy}`);
+      lines.push(`Score: ${this.admiral(p)} ${this.score.player}, ${this.admiral(e)} ${this.score.enemy}`);
     } else if (!e.alive) {
-      result = { title: 'Victory!', text: e.struck ? 'The Black Gannet strikes her colours. She is your prize.' : 'The Black Gannet slips beneath the waves.', cls: 'win' };
+      result = { title: `Victory, ${this.admiral(p)}!`, text: e.struck ? 'The Black Gannet strikes her colours. She is your prize.' : 'The Black Gannet slips beneath the waves.', cls: 'win' };
     } else {
       result = p.struck
         ? { title: 'Defeat', text: 'Too few hands left to fight her: the Kestrel strikes her colours.', cls: 'lose' }
@@ -541,6 +591,18 @@ export class Game {
       this.ui.hideHint();
     }
     this.#refreshPlan();
+  }
+
+  /**
+   * Order the grog served out (or countermand it) for the ship being planned.
+   * It's served as she sails, once a battle; in two-player games the order is
+   * only seen once both ships are under way.
+   */
+  toggleGrog() {
+    const p = this.planner;
+    if (this.phase !== 'planning' || this.curtain || !p?.alive || p.grogServed) return;
+    p.grogOrder = !p.grogOrder;
+    this.ui.hideHint();
   }
 
   /**
@@ -639,6 +701,11 @@ export class Game {
         enabled: planning && p.alive,
       });
     }
+    this.ui.setGrog({
+      state: p.drunk ? 'drunk' : p.grogServed ? 'dry' : p.grogOrder ? 'ordered' : 'ready',
+      turns: p.grog,
+      enabled: planning && p.alive && !p.grogServed,
+    });
   }
 
   /** Drawn range of each battery, which depends on the shot chosen for it. */
@@ -934,10 +1001,25 @@ export class Game {
     if (this.phase !== 'title') {
       for (const s of this.ships) {
         const b = s.board;
-        this.ui.setWater(s.team, s.floodFrac, s.alive && b.inflow - b.pumping > 0.05);
+        this.ui.setWater(s.team, s.floodFrac, s.alive ? b.inflow - b.pumping : 0, HOLD.fastLeak);
         this.ui.setSails(s.team, s.sailFrac);
       }
       this.deck.update(this.ships, this.time);
+    }
+
+    // A drunken haze at the edges of the screen while your own crew are in their cups:
+    // yours against the computer, the planning captain's, or either as two captains watch.
+    const haze = this.phase === 'title' || this.curtain ? false
+      : this.mode === 'one' ? this.player.drunk
+        : this.phase === 'planning' ? this.planner.drunk : this.ships.some((s) => s.drunk);
+    document.body.classList.toggle('grog', haze);
+    // Call out a tot of grog served, or worn off, over the ship.
+    for (const s of this.ships) {
+      if (s.drunk === !!this.grogSeen.get(s)) continue;
+      this.grogSeen.set(s, s.drunk);
+      if (!s.alive) continue;
+      const at = this.#project(s.x, 0, s.y);
+      this.ui.popup(s.drunk ? 'Grog served!' : 'Sober again', at.x, at.y - 80, 'grog');
     }
 
     // Water and sail bars over ships.
