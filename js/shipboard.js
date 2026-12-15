@@ -8,11 +8,13 @@
 // guns (two hands to a gun), plugging leaks and repairing canvas, running
 // across the deck to wherever they're needed. Anyone left over lines the rail
 // facing the enemy with a musket. With fewer hands, fewer jobs get done.
+// The captain (the first man of her complement) takes no job: he keeps the
+// quarterdeck and watches the enemy.
 //
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, AMMO, CREW, HOLD, MASTS, RIG, SHOT, MUSKET, HULL, TURN_TIME, SIDES } from './config.js';
+import { GUNS, AMMO, CREW, CAPTAIN, HOLD, MASTS, RIG, SHOT, MUSKET, HULL, TURN_TIME, SIDES } from './config.js';
 import { rand, clamp01, lerp } from './util.js';
 
 // Starboard half of the hull outline, stern to bow.
@@ -102,6 +104,9 @@ export class Shipboard {
       // deadFor/fallAng: how long he's lain dead and which way he fell; firedAge: since his musket went off.
       this.crew.push({ id: i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0 });
     }
+    // leg: which end of his walk he's heading for; pause: seconds left standing there.
+    this.captain = Object.assign(this.crew[0], { captain: true, job: 'captain', leg: 0, pause: 0 });
+    this.captainMourned = false; // set once his fall has been reported
     this.assignTimer = 0;
     this.#assign(null);
     for (const c of this.crew) {
@@ -174,7 +179,7 @@ export class Shipboard {
   jobCounts() {
     const n = { gun: 0, pump: 0, carpenter: 0, rigger: 0, musket: 0, idle: 0 };
     for (const c of this.crew) {
-      if (!c.alive) continue;
+      if (!c.alive || c.captain) continue;
       const j = c.job === 'standby' ? 'gun' : c.job;
       n[j] = (n[j] ?? 0) + 1;
     }
@@ -207,7 +212,7 @@ export class Shipboard {
   /** Hands free to serve the guns: everyone not pumping or plugging leaks. */
   #gunHands() {
     let n = 0;
-    for (const c of this.crew) if (c.alive && c.job !== 'pump' && c.job !== 'carpenter') n++;
+    for (const c of this.crew) if (c.alive && !c.captain && c.job !== 'pump' && c.job !== 'carpenter') n++;
     return n;
   }
 
@@ -474,6 +479,10 @@ export class Shipboard {
       if (!c.alive) c.deadFor += dt;
       else c.firedAge += dt;
       if (!c.alive || !c.task) continue;
+      if (c.captain) {
+        this.#keepQuarterdeck(c, dt, facing);
+        continue;
+      }
       const t = c.task;
       const dx = t.x - c.x;
       const dy = t.y - c.y;
@@ -512,6 +521,33 @@ export class Shipboard {
         if (list[i].age > 4) list.splice(i, 1);
       }
     }
+  }
+
+  /**
+   * The captain walks his quarterdeck: fore and aft at a measured pace on the
+   * side facing the enemy, stopping at each end of his walk to study her. If
+   * she crosses to the other side, so does he.
+   */
+  #keepQuarterdeck(c, dt, facing) {
+    const x = CAPTAIN.pace[c.leg];
+    const y = (facing ? sideSign(facing) : 1) * CAPTAIN.beam;
+    if (c.task.x !== x || c.task.y !== y) c.task = { key: 'captain', job: 'captain', x, y, target: null };
+    const dx = x - c.x;
+    const dy = y - c.y;
+    const d = Math.hypot(dx, dy);
+    const step = CAPTAIN.walkSpeed * dt;
+    if (d > step) {
+      c.atPost = false;
+      c.x += (dx / d) * step;
+      c.y += (dy / d) * step;
+      return;
+    }
+    c.x = x;
+    c.y = y;
+    if (!c.atPost) c.pause = rand(CAPTAIN.pause[0], CAPTAIN.pause[1]);
+    c.atPost = true;
+    c.pause -= dt;
+    if (c.pause <= 0) c.leg = 1 - c.leg;
   }
 
   #work(c, dt) {
@@ -622,7 +658,10 @@ export class Shipboard {
     }
 
     groups.sort((a, b) => a.priority - b.priority);
-    const alive = this.crew.filter((c) => c.alive);
+    // The captain has his own post (see #keepQuarterdeck); only the hands are given jobs.
+    const cap = this.captain;
+    if (cap.alive && !cap.task) cap.task = { key: 'captain', job: 'captain', x: CAPTAIN.pace[0], y: CAPTAIN.beam, target: null };
+    const alive = this.crew.filter((c) => c.alive && !c.captain);
     const chosen = [];
     let left = alive.length;
     for (const g of groups) {

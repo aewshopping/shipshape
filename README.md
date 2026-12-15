@@ -150,6 +150,10 @@ and what it hits is what gets damaged.
 
   Fewer men means fewer guns served, slower repairs and weaker pumping. Below half her complement (20 of 40) there
   aren't enough hands to work the sails, and the ship slows.
+* **The captain.** One man of each crew is her captain, in a blue coat and a cocked hat. He takes no job: he walks
+  his quarterdeck on the side facing the enemy, stopping at each end of his walk to study her through his
+  telescope, and he's out with his sword whenever her guns fire. He counts in her complement and can be shot like
+  anyone else. When he falls, "Captain killed!" goes up over his ship, but she fights on just the same.
 * **Muskets.** Hands with nothing else to do line the rail facing the enemy and take pot shots at her crew:
   gunners, pumpers, carpenters, anyone. Each musket ball is traced across her deck like a cannonball. It hits the
   first man in its path, if it isn't too high or too low, and harms only the crew, never the ship. Muskets reload
@@ -184,14 +188,19 @@ ship with the following:
 * the guns, with how loaded each one is
 * the two pumps, crossed out if wrecked, with a ring filling as the carpenters rebuild one
 * the masts and how much canvas each has left
-* every crew member, seen from above in his job's colour and going about it: ramming home a gun, heaving at a
-  pump, hammering at a hole, hauling on a line, aiming or reloading a musket, or running to a new post
-* the fallen, lying where they dropped, still stirring, with blood spreading under them
+* every crew member, a jolly tar in a striped jersey and his own hat, going about his work: sponging and ramming
+  home a gun, heaving up the next shot, standing by with a glowing linstock, clapping his hands to his ears as his
+  gun goes off, heaving at a pump, kneeling to hammer a plank over a hole, hauling hand over hand on a line,
+  aiming, firing and reloading a musket, or running to a new post. A man looks the same whatever his job; only
+  what he's doing changes. Hands with nothing to do wait in the waist: looking about, tapping a foot, stretching,
+  or dancing a hornpipe
+* the captain on his quarterdeck
+* the fallen, flat on their backs where they dropped, still stirring, their hats knocked off
 * the paths of recent shots and musket balls, each drawn from the gun that fired it
 * her own guns going off, recoiling with a flash and smoke
 
-Below the plan it shows the water, the crew left out of the full complement (for example 31/40), guns and sails, the leak and pump rates, and how many hands are on each
-job. Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the camera keeps
+Below the plan it shows the water, the crew left out of the full complement (for example 31/40), guns and sails, the leak and pump rates, how many hands are on each
+job, and whether her captain is still on deck. Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the camera keeps
 both ships in view beside it. Tap ✕ or press **Escape** to close it.
 
 ### Ramming

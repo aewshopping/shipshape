@@ -294,10 +294,14 @@ export class Combat {
     }
   }
 
-  /** Has a ship's hold filled, or her crew fallen too low to fight? */
+  /** Has a ship's hold filled, or her crew fallen too low to fight? (And has her captain fallen?) */
   #fate(ships) {
     for (const s of ships) {
       if (!s.alive) continue;
+      if (!s.board.captain.alive && !s.board.captainMourned) {
+        s.board.captainMourned = true;
+        this.events.push({ type: 'captain', ship: s });
+      }
       if (s.board.water >= HOLD.capacity - 1e-6) {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });

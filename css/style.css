@@ -804,22 +804,12 @@ body.two[data-stage="review"] #btn-go {
 
 .deck-legend b { color: var(--ink); }
 
-.dot {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  margin-right: 5px;
-  vertical-align: -1px;
-  border: 1px solid rgba(0, 0, 0, 0.5);
+.deck-legend .ico {
+  font-style: normal;
+  margin-right: 4px;
 }
 
-.dot.gun { background: #ffb347; }
-.dot.pump { background: #5ec8ff; }
-.dot.carpenter { background: #ffe066; }
-.dot.rigger { background: #ffffff; }
-.dot.musket { background: #e76bff; }
-.dot.idle { background: #9aa7b4; }
+.deck-legend b.bad { color: #ff8a80; }
 
 /* On a phone the panel takes the place of the ship cards. */
 @media (max-width: 560px) {

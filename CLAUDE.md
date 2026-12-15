@@ -42,6 +42,12 @@ your course, then both ships play out 3 seconds at once. It's rendered in 3D (th
 * **The deck plan is the damage model.** `shipboard.js` holds each ship's guns, crew (40, each with a job), pumps, holes,
   masts and water. A ball that hits is traced across the plan in the ship's own frame: who it kills, which gun it
   dismounts, which hole it opens. `deckView.js` only draws that state.
+* **The captain** is `board.captain` (crew id 0, `c.captain`). `#assign` gives him no job; `#keepQuarterdeck` walks
+  him up and down the quarterdeck (`CAPTAIN` in `config.js`). He counts in `crewAlive` but not in `jobCounts` or the
+  hands free for the guns. When he falls, `Combat` emits a `captain` event. He has no other effect on the rules.
+* **The deck plan's figures** are upright cartoon sprites standing on the top-down deck: `#pose` places hands, feet
+  and props in each man's own frame (forward, to his right, up), and `#figure` draws them with parts nearer to the
+  viewer over his body. Looks come from his number, never his job; only the pose depends on the job.
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
   fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`.
 * **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot
@@ -76,10 +82,10 @@ your course, then both ships play out 3 seconds at once. It's rendered in 3D (th
 
 * **A new kind of shot:** `AMMO` in `config.js`, how it hits in `shipboard.js` (`shotHit`, rigging), how it flies in
   `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
-  (`.ammo-btn.<kind>`), the loaded-gun marker in `deckView.js`, effects and sound, the AI's `chooseAmmo` and
-  `shotValue`, then the README.
-* **A new crew job:** the priorities in `shipboard.js` `#work`, the colour in `deckView.js` `JOB_COLORS` and its pose
-  in `#drawHand`, the job counts under the plan (`index.html` and `#stats`), the legend, then the README.
+  (`.ammo-btn.<kind>`), the loaded-gun marker and the shot the gun crew carry (`#shot`) in `deckView.js`, effects
+  and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
+* **A new crew job:** the priorities in `shipboard.js` `#work`, its pose in `deckView.js` `#pose`, the job counts
+  under the plan (`index.html` and `#stats`), the legend's icon, then the README.
 * **A new battle setting:** a field in `game.settings` (with its default and its check in `loadSettings`), a block
   on the Muster for Battle screen in `ui.showSettings` that fits 360×640 without scrolling, then the README.
 * **A new control:** keep it finger-sized, add a keyboard shortcut if it fits, check it at 360 px wide, and add it to

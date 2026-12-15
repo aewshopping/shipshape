@@ -148,6 +148,18 @@ export const CREW = Object.freeze({
   runSpeed: 5,          // deck units per second
 });
 
+/**
+ * The captain: one of her complement, but he takes no part in the work. He
+ * keeps the quarterdeck, pacing fore and aft on the side facing the enemy and
+ * stopping at each end to study her. He can be shot like any other man.
+ */
+export const CAPTAIN = Object.freeze({
+  pace: [-15, -12],     // local x of the two ends of his walk on the quarterdeck...
+  beam: 2.4,            // ...this far out from the centreline, on the side facing the enemy
+  walkSpeed: 1.3,       // deck units per second: a measured pace, not a run
+  pause: [1.5, 3.5],    // seconds he stops at each end to look at the enemy (least, most)
+});
+
 /** Water in the hold. The ship founders when it reaches capacity. */
 export const HOLD = Object.freeze({
   capacity: 100,

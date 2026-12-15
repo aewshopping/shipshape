@@ -770,7 +770,7 @@ export class Game {
   #pending(ship) {
     let pd = this.pendingDamage.get(ship.id);
     if (!pd) {
-      pd = { ship, hits: 0, holes: 0, killed: 0, shot: 0, guns: 0, pumps: 0, torn: 0, masts: [], raked: false, rammed: false, timer: 0.35 };
+      pd = { ship, hits: 0, holes: 0, killed: 0, shot: 0, guns: 0, pumps: 0, torn: 0, masts: [], raked: false, rammed: false, captain: false, timer: 0.35 };
       this.pendingDamage.set(ship.id, pd);
     }
     return pd;
@@ -799,6 +799,7 @@ export class Game {
       const head = pd.rammed ? 'Rammed!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : pd.grape ? 'Grapeshot!' : '';
       const dead = pd.killed ? `${pd.killed} killed` : '';
       if (head || dead) lines.push([[head, dead].filter(Boolean).join(' '), pd.rammed || pd.raked ? 'raked' : who]);
+      if (pd.captain) lines.push(['Captain killed!', 'raked']);
       if (pd.guns) lines.push([pd.guns === 1 ? 'Gun dismounted' : `${pd.guns} guns dismounted`, who]);
       if (pd.pumps) lines.push([pd.pumps === 1 ? 'Pump wrecked!' : 'Both pumps wrecked!', 'raked']);
       if (pd.shot) lines.push([`Musket fire: ${pd.shot} killed`, who]);
@@ -883,6 +884,9 @@ export class Game {
           if (e.killed) this.#pending(e.ship).shot += e.killed;
           break;
         }
+        case 'captain':
+          this.#pending(e.ship).captain = true;
+          break;
         case 'struck': {
           this.audio.bell();
           const p = this.#project(e.ship.x, 30, e.ship.y);
