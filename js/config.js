@@ -166,14 +166,29 @@ export const HOLD = Object.freeze({
   pumps: [[12.6, 0], [-14.4, 0]], // one pump forward, one aft (abaft the wheel): a shot can wreck one
   pumpCrew: 2,          // crew per pump
   pumpRate: 0.35,       // water per second pumped by each crew member
-  plugRate: 0.035,      // leak stopped per second by each carpenter...
-  plugFrac: 0.015,      // ...plus this fraction of what's left: big breaches are fothered fast at first
+  plugRate: 0.0175,     // leak stopped per second by each carpenter (a pair works a leak: alone, he takes twice as long)...
+  plugFrac: 0.0075,     // ...plus this fraction of what's left: big breaches are fothered fast at first
                         // A hole is patched when its leak reaches zero.
   pumpRepair: 60,       // carpenter-seconds to rebuild a wrecked pump: slower than plugging a shot hole
   pumpRepairCrew: 2,    // carpenters who can work on one pump at a time
+  leakCrew: 2,          // carpenters to a leak: two plug it in good time (the second goes once every leak has one)
   ramLeak: 18,          // leak from a full-power ram, scaled by how hard it was
   fastLeak: 3,          // water per second gaining on the pumps that shows as "++" on her card: taking on water fast
 });
+
+/**
+ * The crew's duties in the order her captain wants them filled, most urgent
+ * first: hands go to the first that needs them, and on down the list. The helm
+ * comes before them all and isn't in the list. A captain may reorder them
+ * (the crew orders on her condition panel); both ships start with this order,
+ * and the computer keeps it. Whatever the order, once she's about to founder
+ * the pumps, the leaks and the pump repairs go to the head of it.
+ * `pumps` man the pumps; `guns` serve them, the side facing the enemy first;
+ * `leaks` plug shot holes; `pumpRepair` rebuilds wrecked pumps; `rigging`
+ * mends canvas; `muskets` line the rail (and spare hands stand by loaded guns
+ * on the far side).
+ */
+export const DUTIES = Object.freeze(['pumps', 'guns', 'leaks', 'pumpRepair', 'rigging', 'muskets']);
 
 /**
  * Masts, front to back. Canvas can be repaired; a fallen mast cannot.

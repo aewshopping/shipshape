@@ -48,28 +48,24 @@
         </div>
         <button type="button" class="deck-close" aria-label="Close ship's condition">✕</button>
       </div>
-      <div class="deck-stats">
-        <div class="ds"><span class="ds-k">💧 Hold</span><span class="ds-v" data-k="water">0%</span><span class="ds-bar"><i data-bar="water"></i></span></div>
-        <div class="ds"><span class="ds-k">👤 Crew</span><span class="ds-v" data-k="crew">40/40</span><span class="ds-bar"><i data-bar="crew"></i></span></div>
-        <div class="ds"><span class="ds-k">💥 Guns</span><span class="ds-v" data-k="guns">10/10</span><span class="ds-pips" data-k="pips"></span></div>
-        <div class="ds"><span class="ds-k">⛵ Sails</span><span class="ds-v" data-k="sails">100%</span><span class="ds-bar"><i data-bar="sails"></i></span></div>
-      </div>
-      <div class="deck-flow" data-k="flow">Hold dry</div>
-      <div class="deck-helm">
-        <svg class="wheel-ico" viewBox="-12 -12 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle r="6.5"/><path d="M0-11V11M-11 0H11M-7.8-7.8 7.8 7.8M-7.8 7.8 7.8-7.8"/></g><circle r="2.2" fill="currentColor"/></svg>
-        <span data-k="helm">The captain has the helm</span>
-      </div>
-      <div class="deck-repairs">
-        <div class="dr-head">Repairs</div>
+      <div class="deck-main">
+        <div class="deck-stats">
+          <div class="ds"><span class="ds-k">💧 Hold</span><span class="ds-v" data-k="water">0%</span></div>
+          <div class="ds"><span class="ds-k">👤 Crew</span><span class="ds-v" data-k="crew">40</span></div>
+          <div class="ds"><span class="ds-k">💥 Guns</span><span class="ds-v" data-k="guns">10</span></div>
+          <div class="ds"><span class="ds-k">⛵ Sails</span><span class="ds-v" data-k="sails">100%</span></div>
+        </div>
+        <div class="deck-alert hidden" data-k="alert"></div>
         <div class="dr-list" data-k="repairs"></div>
+        <button type="button" class="deck-more hidden">👥 Crew orders<span aria-hidden="true">›</span></button>
       </div>
-      <div class="deck-legend">
-        <span title="Guns"><i class="ico" aria-hidden="true">💥</i><em>Guns </em><b data-k="job-gun">0</b></span>
-        <span title="Pumps"><i class="ico" aria-hidden="true">💧</i><em>Pumps </em><b data-k="job-pump">0</b></span>
-        <span title="Carpenters"><i class="ico" aria-hidden="true">🔨</i><em>Carpenters </em><b data-k="job-carpenter">0</b></span>
-        <span title="Riggers"><i class="ico" aria-hidden="true">⛵</i><em>Riggers </em><b data-k="job-rigger">0</b></span>
-        <span title="Muskets"><i class="ico" aria-hidden="true">🎯</i><em>Muskets </em><b data-k="job-musket">0</b></span>
-        <span title="Idle"><i class="ico" aria-hidden="true">💤</i><em>Idle </em><b data-k="job-idle">0</b></span>
+      <div class="deck-orders hidden">
+        <div class="do-head">
+          <button type="button" class="do-back" aria-label="Back to her condition">‹</button>
+          <span class="do-title">Crew orders<small data-k="order-note">Top jobs get hands first</small></span>
+          <button type="button" class="do-reset">Reset</button>
+        </div>
+        <ol class="do-list"></ol>
       </div>
     </section>
 

@@ -43,17 +43,22 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   dismounts, which hole it opens. `shipArt.js` only draws that state.
 * **The helm comes first.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`):
   `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `#assign` puts the captain (`board.captain`,
-  crew id 0, `c.captain`) at the helm while he lives; after that the helm is the most urgent job (priority −1), and
+  crew id 0, `c.captain`) at the helm while he lives; after that the helm is the most urgent job, and
   the nearest hand is pulled off whatever he was doing to take it. `HELM` in `config.js` places the wheel. The
-  captain counts in `crewAlive` but not in `jobCounts` or the hands free for the guns. `Combat` emits `captain` when
+  captain counts in `crewAlive` but not in `dutyCounts` or the hands free for the guns. `Combat` emits `captain` when
   he falls and `helm` whenever the wheel is left unmanned.
 * **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above, turned to her heading at the
   map's scale (`shipView.js`). It draws less the smaller she is: no fittings below 2 px a unit, crew as dots below
   about 4.5, figures (and the wheel standing up among them) above that. The map zooms in until one sailor stands a
   good part of the screen high, so everything drawn on deck must hold up large. Keep one `ShipArt` per ship (it
   remembers which way each man faces and how far her wheel is over).
-* **The condition panel** (`deckView.js`) is figures only, no picture: the tiles, the guns' pips, the helm and the
-  repairs under way, kept up to date by changing only what changed in the page.
+* **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default, which
+  the AI keeps). `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
+  about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order. A leak takes
+  `HOLD.leakCrew` carpenters, the second only after every leak has one.
+* **The condition panel** (`deckView.js`) is figures only, no picture, and kept simple: four figures, at most one
+  warning, the repairs under way, and behind a button the crew orders (▲/▼ per duty, Reset). `deck.orders.can(ship)`
+  in `game.js` says who may see or change them. Keep it up to date by changing only what changed in the page.
 * **The crew figures** are upright cartoon sprites standing on the top-down deck, always upright on the screen
   whichever way she heads: `#pose` places hands, feet and props in each man's own frame (forward, to his right, up),
   and `#figure` draws them with parts nearer to the viewer over his body. Looks come from his number, never his job;
@@ -67,7 +72,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot
   seat). Everything the planning UI touches goes through `game.planner`, the ship whose orders are being given, never
   `game.player` directly; each ship has her own `PlanOverlay` (`game.overlays`). In two-player games each captain plans
-  behind a handover screen (`#startCaptain`, `ui.showHandover`). When he hands over, his shot choice is stashed and the
+  behind a handover screen (`#startCaptain`, `ui.showHandover`). When he hands over, his shot choice and crew orders are stashed and the
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
   The Kestrel always plans first. After each turn a two-player game sits in phase `'review'` (nothing moves) until
@@ -97,8 +102,8 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
   (`.ammo-btn.<kind>`), the loaded-gun marker and the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
   and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
-* **A new crew job:** the priorities in `shipboard.js` `#work`, its pose in `shipArt.js` `#pose`, the job counts
-  in the condition panel (`index.html` and `deckView.js` `#stats`), its icon there, then the README.
+* **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES`, `dutyOf` and
+  `DUTY_INFO` in `deckView.js`), the work in `#work`, its pose in `shipArt.js` `#pose`, then the README.
 * **A new battle setting:** a field in `game.settings` (with its default and its check in `loadSettings`), a block
   on the Muster for Battle screen in `ui.showSettings` that fits 360×640 without scrolling, then the README.
 * **A new control:** keep it finger-sized, add a keyboard shortcut if it fits, check it at 360 px wide, and add it to

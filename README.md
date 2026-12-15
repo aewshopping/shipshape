@@ -136,23 +136,23 @@ and what it hits is what gets damaged.
   rises. **At 100% water she sinks.** A flooding ship also sits lower and loses up to 35% of her speed.
 * **Pumps can be wrecked.** A ball crossing the deck can smash a pump, and so can a ram. A shot down the ship's
   length from bow or stern is the likeliest to find one. Two carpenters can rebuild a wrecked pump, but it's a
-  longer job than plugging a hole: about 30 seconds (ten turns) of work. They put it first only if the ship is in
-  danger of foundering.
-* **Carpenters.** Spare hands plug holes, a slow job: a few turns for a single shot hole. Big breaches get up to
-  four carpenters. Once every hole is plugged, no more water comes in and the pumps can clear the hold.
+  longer job than plugging a hole: about 30 seconds (ten turns) of work.
+* **Carpenters.** Spare hands plug holes, a slow job: a few turns for a single shot hole with two carpenters at it.
+  Each leak takes two; a carpenter working alone takes twice as long. The first carpenter goes to every leak before
+  any leak gets a second. Once every hole is plugged, no more water comes in and the pumps can clear the hold.
 * **Crew.** Each ship has 40 men unless the battle settings say otherwise. A ball crossing the deck kills the men in its path, and splinters can kill those
   beside it. A shot through the **stern** travels the whole length of the deck, so raking is deadly. Jobs are
   assigned automatically, in this order:
   1. the helm (see below)
   2. the pumps, when there's water in the hold
-  3. the worst leaks
-  4. the guns on the side facing the enemy
-  5. loading the other side's guns
-  6. plugging smaller leaks, then rebuilding wrecked pumps (these come straight after the worst leaks if she's
-     in danger of foundering)
-  7. the rigging
-  8. manning the other side's loaded guns
-  9. muskets
+  3. the guns: the side facing the enemy first, then loading the other side's
+  4. plugging leaks
+  5. rebuilding wrecked pumps
+  6. the rigging
+  7. muskets, and spare hands standing by the other side's loaded guns
+
+  The captain can change this order (all but the helm) with the **crew orders** on his ship's condition panel.
+  Whatever the order, a ship in danger of foundering puts her pumps, leaks and pump repairs first.
 
   Fewer men means fewer guns served, slower repairs and weaker pumping. Below half her complement (20 of 40) there
   aren't enough hands to work the sails, and the ship slows.
@@ -194,16 +194,19 @@ shows the hands she has left of those she sailed with (gold once she's too short
 nears striking). A small water bar also floats over each ship. Tap either card (or press **S**) to open the condition
 panel. It shows that ship's figures (to see her men at work, zoom in on her on the map):
 
-* **Hold**, **Crew**, **Guns** and **Sails**, each with a bar. Under the guns there's a pip for each gun, port's along
-  the top and starboard's below: filled when it's loaded, hollow while it's being loaded, struck through when it's
-  been dismounted.
-* the leak and pump rates, and how many pumps are left
-* who has the helm: the captain, a hand (once the captain has fallen), or nobody, in which case she can't steer
-* **Repairs**: every job under way, each with a bar that fills as the work goes on and how far it has got: plugging
-  each leak (and where it is), rebuilding a wrecked pump, mending each sail. Each shows how many hands are at it,
-  whether they're still on their way, or that there are none to spare. Masts lost over the side are listed too
-  (they can't be repaired).
-* how many hands are on each job
+* **Hold** (how full of water she is, with ▲ while it's rising), **Crew** (hands left), **Guns** (still mounted)
+  and **Sails**: gold when they're getting bad, red when they're dangerous.
+* one warning, only when something is wrong: nobody at the helm, both pumps wrecked, water gaining on the pumps,
+  her captain killed, or that she's foundering or has struck.
+* the repairs under way, each with a bar that fills as the work goes on and how far it has got: plugging each
+  leak (and where it is), rebuilding a wrecked pump, mending each sail. Each shows how many hands are at it, or
+  whether they're on the way or still waiting for someone free. Masts lost over the side are listed too (they
+  can't be repaired).
+* **Crew orders** (on your own ship's tab): the order in which your hands take up their duties, with how many are
+  at each now. Move a duty up or down with ▲ and ▼; **Reset** puts back the usual order. The helm always comes
+  first. You can change them while you plot your course, and they stand until you change them again. Against the
+  computer you can look at them at any time; in a two-player game each captain sees only his own, and only while
+  he plans. The computer keeps the usual order.
 
 Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the view keeps both ships
 in sight beside it. Tap ✕ or press **Escape** to close it.
@@ -262,7 +265,7 @@ All code is plain ES modules in `js/`:
 | `camera.js` | The view: auto-framing, the telescope's zoom levels, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
 | `ui.js` | DOM HUD (ship cards with water, sails and crew), floating water bars, damage pop-ups, battle settings, handover and result screens |
-| `deckView.js` | The ship's condition panel: her figures, the helm, the guns' pips and the repairs under way |
+| `deckView.js` | The ship's condition panel: her figures, a warning, the repairs under way, and the crew orders |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
 Game logic (`movement`, `ship`, `shipboard`, `combat`, `ai`) has no rendering dependencies, so it can run headless in Node.

@@ -111,6 +111,20 @@ export class Game {
       this.#refit();
     });
     this.deck.onClose = () => this.#refit();
+    // Crew orders are the captain's to give for his own ship while he plans
+    // her move. Against the computer he may look at them at any time; in a
+    // two-player game only while he plans, so neither captain sees the other's.
+    this.deck.orders = {
+      can: (ship) => {
+        if (!ship.alive || this.curtain) return null;
+        if (this.phase === 'planning') return ship === this.planner ? 'edit' : null;
+        return this.mode === 'one' && ship === this.player ? 'view' : null;
+      },
+      set: (ship, duties) => {
+        if (this.phase !== 'planning' || this.curtain || ship !== this.planner) return;
+        ship.board.duties = [...duties];
+      },
+    };
     this.ui.onFire((side) => this.toggleFire(side));
     this.ui.onAmmo((side) => this.toggleAmmo(side));
     this.ui.onView(() => {
@@ -343,13 +357,18 @@ export class Game {
     this.#startCaptain(this.player);
   }
 
-  /** A ship's shot and guns as they stand, so a captain's choices can be hidden and put back. */
+  /** A ship's shot, guns and crew orders as they stand, so a captain's choices can be hidden and put back. */
   #snapshot(ship) {
-    return { ammo: { ...ship.ammo }, guns: ship.board.guns.map((g) => ({ loaded: g.loaded, progress: g.progress })) };
+    return {
+      ammo: { ...ship.ammo },
+      guns: ship.board.guns.map((g) => ({ loaded: g.loaded, progress: g.progress })),
+      duties: [...ship.board.duties],
+    };
   }
 
   #restore(ship, snap) {
     Object.assign(ship.ammo, snap.ammo);
+    ship.board.duties = [...snap.duties];
     ship.board.guns.forEach((g, i) => {
       g.loaded = snap.guns[i].loaded;
       g.progress = snap.guns[i].progress;
@@ -407,9 +426,9 @@ export class Game {
     this.input.cancel();
     const p = this.planner;
     if (this.mode === 'two') {
-      // Put his choice of shot aside and show her as she was, so the next
-      // captain can't read it off her guns; it's all applied when she sails.
-      this.plans.set(p, { ammo: { ...p.ammo } });
+      // Put his choice of shot and crew orders aside and show her as she was, so
+      // the next captain can't read them off her; it's all applied when she sails.
+      this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties] });
       if (this.planQueue.length) {
         this.#restore(p, this.turnStart.get(p));
         this.#startCaptain(this.planQueue.shift());
@@ -418,6 +437,7 @@ export class Game {
       for (const [ship, plan] of this.plans) {
         const before = this.turnStart.get(ship);
         Object.assign(ship.ammo, plan.ammo);
+        ship.board.duties = plan.duties;
         if (this.turn === 1) for (const side of SIDES) if (plan.ammo[side] !== before.ammo[side]) ship.board.rearm(side);
         this.#announceAmmo(ship, before.ammo);
       }
