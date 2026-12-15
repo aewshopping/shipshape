@@ -17,7 +17,8 @@ your course, then both ships play out 3 seconds at once. It's rendered in 3D (th
 * **Both ships play by the same rules.** Equal speed, turning, guns, crew and range. Any new mechanic applies to
   both, and the enemy AI (`ai.js`) should know how to use it (or at least not be blind to it).
 * **Fair information.** The enemy plans its move before seeing yours. The player sees what the enemy's captain
-  could see, nothing more.
+  could see, nothing more. In two-player games neither captain may see the other's orders before the ships sail:
+  anything a captain changes while planning must be hidden from the other (see below).
 * **Keep the README in step.** Every change a player can notice (a rule, a number, a control, a panel feature)
   goes into `README.md`. Player-facing wording in `index.html` (the how-to list) and the hints in `game.js` must
   stay true too.
@@ -43,6 +44,14 @@ your course, then both ships play out 3 seconds at once. It's rendered in 3D (th
   dismounts, which hole it opens. `deckView.js` only draws that state.
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
   fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`.
+* **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot
+  seat). Everything the planning UI touches goes through `game.planner`, the ship whose orders are being given, never
+  `game.player` directly; each ship has her own `PlanOverlay` (`game.overlays`). In two-player games each captain plans
+  behind a handover screen (`#startCaptain`, `ui.showHandover`). When he hands over, his shot choice is stashed and the
+  ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
+  you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs or deck plan gives it away.
+* **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
+  Planning always runs in real time.
 
 ### Coordinates (the usual source of bugs)
 

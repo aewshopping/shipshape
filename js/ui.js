@@ -36,8 +36,56 @@ export class UI {
     this.restartBtn = $('#btn-restart');
     this.hint = $('#hint');
     this.overlay = $('#overlay');
+    this.titleHTML = this.overlay.innerHTML; // the start screen, to bring back from the menu
+    this.youTag = $('.card.player .tag');
     this.labels = $('#labels');
     this.shipBars = new Map();
+  }
+
+  /** One player or two. With two, neither card says "You": the captain giving orders has his card outlined. */
+  setMode(mode) {
+    const two = mode === 'two';
+    this.youTag.classList.toggle('hidden', two);
+    document.body.classList.toggle('two', two);
+  }
+
+  /** Mark the card of the ship whose orders are being given (null: neither). */
+  setActiveCard(team) {
+    for (const [t, el] of Object.entries(this.cardEls)) el.classList.toggle('active', t === team);
+  }
+
+  /** The start screen; `onPick('one' | 'two')` when a mode is chosen. */
+  showTitle(onPick) {
+    this.overlay.innerHTML = this.titleHTML;
+    this.overlay.classList.remove('hidden', 'curtain');
+    document.body.classList.add('title');
+    this.overlay.querySelector('#btn-play1').addEventListener('click', () => onPick('one'), { once: true });
+    this.overlay.querySelector('#btn-play2').addEventListener('click', () => onPick('two'), { once: true });
+  }
+
+  /**
+   * Two players: an opaque screen between captains, so neither sees the
+   * other's orders. `onReady` when the captain whose turn it is takes the helm.
+   */
+  showHandover({ team, name, other, turn, intro }, onReady) {
+    this.overlay.innerHTML = `
+      <div class="panel handover">
+        <p class="subtitle">Turn ${turn}</p>
+        <h2 class="team-${team}">${name}</h2>
+        <p class="subtitle">Your orders, captain.<br><b>${other}'s captain: look away!</b></p>
+        ${intro ? '<p class="subtitle small">You each plot your move and give your orders in secret. Then both ships sail at once and you watch together.</p>' : ''}
+        <button class="btn" type="button">Take the Helm</button>
+      </div>`;
+    this.overlay.classList.remove('hidden');
+    this.overlay.classList.add('curtain');
+    document.body.classList.add('curtain');
+    this.overlay.querySelector('button').addEventListener('click', onReady, { once: true });
+  }
+
+  hideHandover() {
+    this.overlay.classList.add('hidden');
+    this.overlay.classList.remove('curtain');
+    document.body.classList.remove('curtain');
   }
 
   onGo(cb) { this.go.addEventListener('click', cb); }
@@ -158,8 +206,10 @@ export class UI {
   setTurn(n) { this.turnLabel.textContent = `Turn ${n}`; }
   setPhase(text) { this.phaseLabel.textContent = text; }
 
-  setGo({ enabled, label, progress = 0 }) {
+  /** The big button: Set Sail when planning; while a turn plays out, `speed` makes it the watch-speed control. */
+  setGo({ enabled, label, progress = 0, speed = false }) {
     this.go.disabled = !enabled;
+    this.go.classList.toggle('speed', speed);
     if (label) this.goLabel.textContent = label;
     this.goProgress.style.width = `${progress * 100}%`;
   }
@@ -173,25 +223,26 @@ export class UI {
 
   hideOverlay() { this.overlay.classList.add('hidden'); }
 
-  showResult(kind, turns, onAgain) {
-    const titles = {
-      win: ['Victory!', 'The Black Gannet slips beneath the waves.'],
-      winStruck: ['Victory!', 'The Black Gannet strikes her colours. She is your prize.'],
-      lose: ['Sunk!', 'The Kestrel is lost. Try a sharper course.'],
-      loseStruck: ['Defeat', 'Too few hands left to fight her: the Kestrel strikes her colours.'],
-      draw: ['Both Ships Lost', 'Neither crew will see port again.'],
-    };
-    const [h, p] = titles[kind];
-    const cls = kind.startsWith('win') ? 'win' : kind.startsWith('lose') ? 'lose' : 'draw';
+  /**
+   * The end of a battle. `title`/`text`/`cls` say how it went; `lines` are
+   * extra lines (crew left, the score so far). Sail Again replays the same
+   * mode; Menu goes back to the start screen.
+   */
+  showResult({ title, text, cls, lines = [] }, onAgain, onMenu) {
+    const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
     this.overlay.innerHTML = `
       <div class="panel result-${cls}">
-        <h2>${h}</h2>
-        <p class="subtitle">${p}</p>
-        <p class="subtitle">The battle lasted ${turns} turn${turns === 1 ? '' : 's'}.</p>
-        <button class="btn" type="button">Sail Again</button>
+        <h2>${esc(title)}</h2>
+        <p class="subtitle">${esc(text)}</p>
+        ${lines.map((l) => `<p class="subtitle">${esc(l)}</p>`).join('')}
+        <div class="btn-row">
+          <button class="btn again" type="button">Sail Again</button>
+          <button class="btn alt menu" type="button">Menu</button>
+        </div>
       </div>`;
-    this.overlay.classList.remove('hidden');
-    this.overlay.querySelector('button').addEventListener('click', onAgain, { once: true });
+    this.overlay.classList.remove('hidden', 'curtain');
+    this.overlay.querySelector('.again').addEventListener('click', onAgain, { once: true });
+    this.overlay.querySelector('.menu').addEventListener('click', onMenu, { once: true });
   }
 
   /** Health bar floating above a ship. */

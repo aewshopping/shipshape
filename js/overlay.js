@@ -140,7 +140,7 @@ class ReachFan {
   }
 }
 
-/** Planning overlay for the player's ship. */
+/** Planning overlay for one ship: her reach, the course plotted, the ghost at its end and bearing markers. */
 export class PlanOverlay {
   constructor(scene, team) {
     this.scene = scene;
@@ -201,16 +201,32 @@ export class PlanOverlay {
     this.markerRadius = 9;
     this.dragging = null; // 'ghost' | null
     this._visible = true;
+    this.reveal = false;
+    this.enemyFanOn = true;
   }
 
   set visible(v) {
     this._visible = v;
     this.group.visible = v;
-    this.ghostArcs.visible = v;
+    this.ghostArcs.visible = v && !this.reveal;
     for (const side of SIDES) {
       const m = this.markers[side];
-      m.arc.visible = v && m.time != null;
+      m.arc.visible = v && m.time != null && !this.reveal;
     }
+  }
+
+  /**
+   * Reveal mode, for watching a two-player turn: only the course that was
+   * plotted and the ghost at its end, so both captains see what the other meant to do.
+   */
+  setReveal(on) {
+    this.reveal = on;
+    this.fan.mesh.visible = !on;
+    this.enemyFan.mesh.visible = !on && this.enemyFanOn;
+    this.handle.visible = !on;
+    this.handleFill.visible = !on;
+    this.visible = this._visible;
+    this.#placeMarkers();
   }
 
   get visible() {
@@ -220,12 +236,9 @@ export class PlanOverlay {
   /** Rebuild the reachable fans for the player and the enemy. */
   setStart(ship, enemy) {
     this.fan.setShip(ship);
-    if (enemy && enemy.alive) {
-      this.enemyFan.setShip(enemy);
-      this.enemyFan.mesh.visible = true;
-    } else {
-      this.enemyFan.mesh.visible = false;
-    }
+    this.enemyFanOn = !!(enemy && enemy.alive);
+    if (this.enemyFanOn) this.enemyFan.setShip(enemy);
+    this.enemyFan.mesh.visible = this.enemyFanOn && !this.reveal;
   }
 
   /** Update the course ribbon, ghost and arcs for a command. */
@@ -319,7 +332,7 @@ export class PlanOverlay {
   #placeMarkers() {
     for (const side of SIDES) {
       const m = this.markers[side];
-      const on = m.time != null && this.samples.length > 0;
+      const on = m.time != null && this.samples.length > 0 && !this.reveal;
       m.group.visible = on;
       m.arc.visible = on && this._visible;
       if (!on) { m.pose = null; continue; }

@@ -113,6 +113,10 @@ body.deck-open .card-open { transform: rotate(180deg); }
   padding: 0 6px;
   margin-left: 4px;
 }
+.tag.hidden { display: none; }
+
+/* Two players: the card of the captain giving orders. */
+.card.active { box-shadow: inset 0 0 0 3px var(--gold); }
 
 .stat {
   display: flex;
@@ -338,12 +342,16 @@ button {
   box-shadow: 0 2px 0 #b86f00, 0 6px 14px rgba(0, 0, 0, 0.3);
 }
 
+/* While a turn plays out, the big button sets the watch speed. */
+#btn-go.speed,
 #btn-go:disabled {
   cursor: default;
   background: linear-gradient(180deg, #6fa9c4, #3f7f9e);
   color: var(--ink);
   box-shadow: 0 6px 0 #275a73, 0 10px 22px rgba(0, 0, 0, 0.2);
 }
+
+#btn-go.speed { cursor: pointer; }
 
 #btn-go .go-label { position: relative; z-index: 1; }
 
@@ -541,6 +549,14 @@ button {
 
 .howto li { margin-bottom: 8px; }
 
+/* Short phones: tighten the start screen so both buttons fit without scrolling. */
+@media (max-height: 660px) {
+  .panel { padding: 18px 18px 22px; }
+  .panel .subtitle { margin: 2px 0 10px; }
+  .howto { font-size: 16px; line-height: 1.35; margin-bottom: 16px; }
+  .howto li { margin-bottom: 5px; }
+}
+
 #btn-play, .panel .btn {
   min-height: 60px;
   min-width: 220px;
@@ -555,9 +571,23 @@ button {
 
 #btn-play:active, .panel .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b86f00; }
 
+.panel .btn-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.panel .btn-row .btn { min-width: 0; flex: 0 1 220px; padding: 0 14px; font-size: 21px; }
+.panel .btn.alt {
+  background: linear-gradient(180deg, #6fa9c4, #3f7f9e);
+  color: var(--ink);
+  box-shadow: 0 6px 0 #275a73, 0 10px 22px rgba(0, 0, 0, 0.3);
+}
+
 .result-win h2 { color: var(--gold); }
 .result-lose h2 { color: #ff8a80; }
 .result-draw h2 { color: #c9e7ff; }
+.result-p1 h2 { color: var(--player); }
+.result-p2 h2 { color: var(--enemy); }
 
 /* Hide the in-game HUD while the title card is up. */
 body.title #hud,
@@ -567,6 +597,22 @@ body.title #speed-tag {
   opacity: 0;
   pointer-events: none;
 }
+
+/* Two players: the handover screen hides the sea and everything on it, so
+   neither captain sees the other's orders. */
+.screen.curtain { background: #082235; transition: none; }
+body.curtain #hud,
+body.curtain #controls,
+body.curtain #hint,
+body.curtain #speed-tag,
+body.curtain #labels,
+body.curtain #deck-panel { visibility: hidden; }
+.handover .team-player { color: var(--player); }
+.handover .team-enemy { color: var(--enemy); }
+.panel .subtitle.small { font-size: 17px; }
+
+/* Two players watching a turn play out: no one's gun buttons. */
+body.two.watching #gun-row { visibility: hidden; }
 
 #hud, #controls { transition: opacity 0.4s; }
 

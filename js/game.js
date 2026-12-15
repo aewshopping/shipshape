@@ -1,7 +1,7 @@
 // Ties everything together: renderer, scene, turn phases and the main loop.
 
 import * as THREE from 'three';
-import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW } from './config.js';
 import { Ship } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove } from './ai.js';
@@ -17,6 +17,9 @@ import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
 
 const SKY_TOP = new THREE.Color(0x3d9eea);
+/** Watch speeds a turn can play out at, and where the choice is kept between visits. */
+const SPEEDS = [0.5, 1, 2];
+const SPEED_KEY = 'shipshape.speed';
 const HORIZON = new THREE.Color(0xcdeeff);
 const SUN_DIR = new THREE.Vector3(-0.45, 0.82, -0.36).normalize();
 
@@ -42,23 +45,30 @@ export class Game {
     this.audio = new Audio();
     this.effects = new Effects(this.scene);
     this.combat = new Combat();
-    this.overlay = new PlanOverlay(this.scene, 'player');
-    this.overlay.visible = false;
+    // A planning overlay for each ship: in two-player games each captain plots his own.
+    this.overlays = { player: new PlanOverlay(this.scene, 'player'), enemy: new PlanOverlay(this.scene, 'enemy') };
+    for (const o of Object.values(this.overlays)) o.visible = false;
 
     this.ships = [];
     this.views = [];
     this.arcs = [];
     this.phase = 'title';
+    this.mode = 'one';        // 'one': you against the computer; 'two': two captains taking turns on one screen
+    this.planner = null;      // the ship whose orders are being given
+    this.curtain = false;     // two players: the handover screen is up
+    this.score = { player: 0, enemy: 0 }; // two players: battles won this session
+    this.speed = SPEEDS.includes(Number(localStorage.getItem(SPEED_KEY))) ? Number(localStorage.getItem(SPEED_KEY)) : 1;
     this.turn = 1;
     this.simTime = 0;
     this.acc = 0;
     this.time = 0;
-    this.hintTurns = 0;
+    this.goGuard = 0;
+    this.hintTurns = { player: 0, enemy: 0 };
     this.pendingDamage = new Map();
     this.tmpV = new THREE.Vector3();
 
     this.input = new PlanInput(canvas, {
-      enabled: () => this.phase === 'planning',
+      enabled: () => this.phase === 'planning' && !this.curtain,
       pick: (x, y) => this.#pick(x, y),
       grab: (x, y, world) => this.#grab(x, y, world),
       hover: (x, y) => {
@@ -73,7 +83,7 @@ export class Game {
       onEnd: () => { this.overlay.dragging = null; },
     });
 
-    this.ui.onGo(() => this.endPlanning());
+    this.ui.onGo(() => this.#onGo());
     this.ui.onRestart(() => this.restart());
     this.ui.onCard((team) => {
       this.deck.toggle(team);
@@ -94,9 +104,16 @@ export class Game {
     });
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
-      if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'planning') {
+      if ((e.key === 'Enter' || e.key === ' ') && this.curtain) {
+        e.preventDefault();
+        this.#ready();
+      } else if (this.curtain) {
+        // The handover screen is up: nothing else until the next captain takes the helm.
+      } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'planning') {
         e.preventDefault();
         this.endPlanning();
+      } else if (e.key === 't' || e.key === 'T') {
+        this.#cycleSpeed();
       } else if ((e.key === 'r' || e.key === 'R') && this.phase !== 'title') {
         this.ui.restartBtn.click();
       } else if (e.key === 'v' || e.key === 'V') {
@@ -110,7 +127,7 @@ export class Game {
       } else if (e.key === 'd' || e.key === 'D') {
         this.toggleAmmo('starboard');
       } else if ((e.key === 's' || e.key === 'S') && this.phase !== 'title') {
-        this.deck.toggle(this.deck.isOpen ? this.deck.team : 'player');
+        this.deck.toggle(this.deck.isOpen ? this.deck.team : (this.planner ?? this.player).team);
         this.#refit();
       } else if (e.key === 'Escape') {
         this.deck.close();
@@ -122,6 +139,12 @@ export class Game {
     this.#setupBattle();
     this.ui.setGo({ enabled: false, label: 'Set Sail' });
     this.ui.setPhase('Ready');
+    this.ui.showTitle((mode) => this.start(mode));
+  }
+
+  /** The overlay of the ship whose orders are being given. */
+  get overlay() {
+    return this.overlays[(this.planner ?? this.player)?.team ?? 'player'];
   }
 
   #buildEnvironment() {
@@ -167,7 +190,10 @@ export class Game {
 
   #setupBattle() {
     for (const v of this.views) v.dispose(this.scene);
-    for (const a of this.arcs) this.scene.remove(a.group);
+    for (const a of this.arcs) {
+      this.scene.remove(a.own.group);
+      this.scene.remove(a.foe.group);
+    }
     this.ui.clearShipBars();
     this.effects.clear();
     this.combat.reset();
@@ -183,10 +209,13 @@ export class Game {
     this.enemy.foe = this.player;
     this.ships = [this.player, this.enemy];
     this.views = this.ships.map((s) => new ShipView(s, this.scene));
-    this.arcs = [
-      new ArcDisplay(this.scene, SIDE_COLORS, { baseOpacity: 0.13 }),
-      new ArcDisplay(this.scene, ENEMY_ARC_COLOR, { baseOpacity: 0.13 }),
-    ];
+    // Each ship's arcs come in two colourings: port and starboard for the captain
+    // giving orders, amber for the ship he's up against.
+    this.arcs = this.ships.map(() => ({
+      own: new ArcDisplay(this.scene, SIDE_COLORS, { baseOpacity: 0.13 }),
+      foe: new ArcDisplay(this.scene, ENEMY_ARC_COLOR, { baseOpacity: 0.13 }),
+    }));
+    this.planner = this.player;
     this.enemyAmmo = { ...this.enemy.ammo };
     this.turn = 1;
     this.ui.setTurn(1);
@@ -194,17 +223,27 @@ export class Game {
       this.ui.setWater(s.team, 0, false);
       this.ui.setSails(s.team, 1);
     }
-    this.overlay.setStart(this.player, this.enemy);
+    for (const o of Object.values(this.overlays)) {
+      o.setReveal(false);
+      o.visible = false;
+      o.dragging = null;
+    }
+    this.overlays.player.setStart(this.player, this.enemy);
+    this.overlays.enemy.setStart(this.enemy, this.player);
     this.#frameCamera(true);
   }
 
-  start() {
+  /** Start a battle: `mode` 'one' (against the computer) or 'two' (two captains, one screen). */
+  start(mode = this.mode) {
     this.audio.unlock();
     this.ui.setSound(this.audio.enabled);
     this.ui.hideOverlay();
-    document.body.classList.remove('title');
+    document.body.classList.remove('title', 'watching');
+    if (mode !== this.mode) this.score = { player: 0, enemy: 0 };
+    this.mode = mode;
+    this.ui.setMode(mode);
     if (this.phase !== 'title') this.#setupBattle();
-    this.hintTurns = 0;
+    this.hintTurns = { player: 0, enemy: 0 };
     this.beginPlanning();
   }
 
@@ -212,38 +251,106 @@ export class Game {
   restart() {
     if (this.phase === 'title') return;
     this.input.cancel();
-    this.overlay.dragging = null;
     this.start();
+  }
+
+  /** Back to the start screen, to choose one player or two. */
+  #menu() {
+    this.curtain = false;
+    this.ui.hideHandover();
+    this.#setupBattle();
+    this.phase = 'title';
+    this.ui.setActiveCard(null);
+    document.body.classList.remove('watching');
+    this.ui.showTitle((mode) => this.start(mode));
+  }
+
+  /** The big button: Set Sail while planning; while a turn plays out, the watch speed. */
+  #onGo() {
+    if (this.phase === 'planning') this.endPlanning();
+    else if (this.phase === 'executing' && this.time > this.goGuard) this.#cycleSpeed();
+  }
+
+  /** Half, normal or double speed for watching the turns play out. */
+  #cycleSpeed() {
+    this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length];
+    try { localStorage.setItem(SPEED_KEY, String(this.speed)); } catch { /* private browsing: just don't remember it */ }
+  }
+
+  #speedLabel() {
+    return `Speed ${this.speed === 0.5 ? '½' : this.speed}×`;
   }
 
   // ----------------------------------------------------------------- phases
 
   beginPlanning() {
     this.phase = 'planning';
-    // The enemy plans first, in secret, from the same information you have.
-    this.enemy.command = planEnemyMove(this.enemy, this.player);
-    // Before the first move, either shot can be loaded at no cost.
-    if (this.turn === 1) for (const side of SIDES) this.enemy.board.rearm(side);
-    // Announce a change of shot on either of the enemy's batteries.
-    const e = this.#project(this.enemy.x, 0, this.enemy.y);
+    document.body.classList.remove('watching');
+    for (const o of Object.values(this.overlays)) {
+      o.setReveal(false);
+      o.visible = false;
+    }
+    this.ui.setTurn(this.turn);
+    if (this.mode === 'one') {
+      // The enemy plans first, in secret, from the same information you have.
+      this.enemy.command = planEnemyMove(this.enemy, this.player);
+      // Before the first move, either shot can be loaded at no cost.
+      if (this.turn === 1) for (const side of SIDES) this.enemy.board.rearm(side);
+      // Announce a change of shot on either of the enemy's batteries.
+      this.#announceAmmo(this.enemy, this.enemyAmmo);
+      this.enemyAmmo = { ...this.enemy.ammo };
+      this.#startCaptain(this.player);
+      return;
+    }
+    // Two captains, one screen: each gives his orders in turn without seeing the
+    // other's. Who goes first alternates, so neither always waits.
+    this.turnStart = new Map(this.ships.map((s) => [s, this.#snapshot(s)]));
+    this.plans = new Map();
+    const order = this.turn % 2 ? [this.player, this.enemy] : [this.enemy, this.player];
+    this.planQueue = order.slice(1);
+    this.#startCaptain(order[0]);
+  }
+
+  /** A ship's shot and guns as they stand, so a captain's choices can be hidden and put back. */
+  #snapshot(ship) {
+    return { ammo: { ...ship.ammo }, guns: ship.board.guns.map((g) => ({ loaded: g.loaded, progress: g.progress })) };
+  }
+
+  #restore(ship, snap) {
+    Object.assign(ship.ammo, snap.ammo);
+    ship.board.guns.forEach((g, i) => {
+      g.loaded = snap.guns[i].loaded;
+      g.progress = snap.guns[i].progress;
+    });
+  }
+
+  /** Pop-ups over a ship for each battery whose shot has changed since `before`. */
+  #announceAmmo(ship, before) {
+    const at = this.#project(ship.x, 0, ship.y);
     let line = 0;
     for (const side of SIDES) {
-      if (this.enemy.ammo[side] === this.enemyAmmo[side]) continue;
-      this.enemyAmmo[side] = this.enemy.ammo[side];
+      if (ship.ammo[side] === before[side]) continue;
       const name = side === 'port' ? 'Port' : 'Starboard';
-      this.ui.popup(`${name}: ${AMMO[this.enemy.ammo[side]].name.toLowerCase()}!`, e.x, e.y - 50 - 30 * line++, 'sails');
+      this.ui.popup(`${name}: ${AMMO[ship.ammo[side]].name.toLowerCase()}!`, at.x, at.y - 50 - 30 * line++, 'sails');
     }
+  }
+
+  /** Hand the helm to `ship`'s captain: plot her course and give her orders. */
+  #startCaptain(ship) {
+    this.planner = ship;
+    const two = this.mode === 'two';
     // Default plan: hold the current speed and keep the same rudder. Orders
-    // to fire as she bears stand until the player cancels them.
-    const p = this.player;
-    p.command = commandFromUV(holdSpeedU(p), p.command.v ?? 0, p);
-    this.overlay.setStart(p, this.enemy);
-    this.#frameCamera(false);
+    // to fire as she bears stand until her captain cancels them.
+    ship.command = commandFromUV(holdSpeedU(ship), ship.command.v ?? 0, ship);
+    for (const o of Object.values(this.overlays)) o.visible = false;
+    this.overlay.setStart(ship, ship.foe);
+    this.#frameCamera(!two);
     this.#refreshPlan();
     this.overlay.visible = true;
-    this.ui.setTurn(this.turn);
-    this.ui.setPhase(p.dismasted ? (p.speed > 0.5 ? 'Sails gone: drifting' : 'Dead in the water!') : 'Plot your course');
-    this.ui.setGo({ enabled: true, label: 'Set Sail', progress: 0 });
+    const what = ship.dismasted ? (ship.speed > 0.5 ? 'Sails gone: drifting' : 'Dead in the water!') : 'Plot your course';
+    this.ui.setPhase(two ? `${ship.name}: ${what.toLowerCase()}` : what);
+    this.ui.setGo({ enabled: true, label: two && this.planQueue.length ? 'Hand Over' : 'Set Sail', progress: 0 });
+    this.ui.setActiveCard(two ? ship.team : null);
     const hints = [
       'Drag the glowing ring to plot your course, then press Set Sail.',
       'Fire as she bears starts on for both sides: each gun fires as soon as it can hit. Tap Fire port (red) or Fire starboard (green) to turn it off or on again. Before your first move you can also change shot for free.',
@@ -253,24 +360,66 @@ export class Game {
       'Each side loads its own shot: chain shreds sails, round sinks ships. Ram square into their side at full speed to cripple them.',
       'Tap a ship\'s card (or press S) to see her deck: crew, guns, leaks and the water in the hold.',
     ];
-    if (this.hintTurns < hints.length) this.ui.showHint(hints[this.hintTurns]);
+    const n = this.hintTurns[ship.team]++;
+    if (n < hints.length) this.ui.showHint(hints[n]);
     else this.ui.hideHint();
-    this.hintTurns++;
+    if (two) {
+      this.curtain = true;
+      this.ui.showHandover(
+        { team: ship.team, name: ship.name, other: ship.foe.name, turn: this.turn, intro: this.turn === 1 && n === 0 && ship === this.player },
+        () => this.#ready(),
+      );
+    }
+  }
+
+  /** The captain at the screen has taken the helm: lift the handover screen. */
+  #ready() {
+    if (!this.curtain) return;
+    this.curtain = false;
+    this.ui.hideHandover();
+    this.#refit();
   }
 
   endPlanning() {
-    if (this.phase !== 'planning') return;
+    if (this.phase !== 'planning' || this.curtain) return;
     this.audio.unlock();
     this.input.cancel();
+    const p = this.planner;
+    if (this.mode === 'two') {
+      // Put his choice of shot aside and show her as she was, so the next
+      // captain can't read it off her guns; it's all applied when she sails.
+      this.plans.set(p, { ammo: { ...p.ammo } });
+      if (this.planQueue.length) {
+        this.#restore(p, this.turnStart.get(p));
+        this.#startCaptain(this.planQueue.shift());
+        return;
+      }
+      for (const [ship, plan] of this.plans) {
+        const before = this.turnStart.get(ship);
+        Object.assign(ship.ammo, plan.ammo);
+        if (this.turn === 1) for (const side of SIDES) if (plan.ammo[side] !== before.ammo[side]) ship.board.rearm(side);
+        this.#announceAmmo(ship, before.ammo);
+      }
+      // Reveal both captains' courses as the ships sail.
+      for (const o of Object.values(this.overlays)) {
+        o.setOrders({ port: null, starboard: null });
+        o.setReveal(true);
+        o.visible = true;
+      }
+      document.body.classList.add('watching');
+      this.ui.setActiveCard(null);
+    } else {
+      this.overlay.visible = false;
+      this.overlay.setOrders({ port: null, starboard: null });
+    }
     this.phase = 'executing';
     this.simTime = 0;
     this.acc = 0;
+    this.goGuard = this.time + 0.5; // a double tap on Set Sail shouldn't change the speed
     for (const s of this.ships) s.beginTurn();
-    this.overlay.visible = false;
-    this.overlay.setOrders({ port: null, starboard: null });
     this.ui.hideHint();
     this.ui.setPhase('Under sail…');
-    this.ui.setGo({ enabled: false, label: 'Sailing…', progress: 0 });
+    this.ui.setGo({ enabled: true, label: this.#speedLabel(), progress: 0, speed: true });
   }
 
   #endTurn() {
@@ -281,6 +430,7 @@ export class Game {
       const fate = (s) => (s.struck ? `${s.name} strikes her colours!` : `${s.name} is sinking!`);
       this.ui.setPhase(dead.length === 2 ? 'Both ships are lost!' : fate(dead[0]));
       this.ui.setGo({ enabled: false, label: 'Battle over', progress: 1 });
+      this.ui.setActiveCard(null);
       return;
     }
     this.turn++;
@@ -289,12 +439,33 @@ export class Game {
 
   #finish() {
     this.phase = 'over';
-    const pDead = !this.player.alive;
-    const eDead = !this.enemy.alive;
-    let kind = pDead && eDead ? 'draw' : eDead ? 'win' : 'lose';
-    if (kind === 'win' && this.enemy.struck) kind = 'winStruck';
-    if (kind === 'lose' && this.player.struck) kind = 'loseStruck';
-    this.ui.showResult(kind, this.turn, () => this.start());
+    const p = this.player;
+    const e = this.enemy;
+    const lines = [
+      `${p.name}: ${p.board.crewAlive} of ${CREW.count} crew left. ${e.name}: ${e.board.crewAlive}.`,
+      `The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.`,
+    ];
+    let result;
+    if (!p.alive && !e.alive) {
+      result = { title: 'Both Ships Lost', text: 'Neither crew will see port again.', cls: 'draw' };
+    } else if (this.mode === 'two') {
+      // Name the winner; keep a running score for rematches.
+      const [won, lost] = p.alive ? [p, e] : [e, p];
+      this.score[won.team]++;
+      result = {
+        title: `${won.name} Wins!`,
+        text: lost.struck ? `Too few hands left to fight her: the ${lost.name} strikes her colours.` : `The ${lost.name} goes to the bottom.`,
+        cls: won.team === 'player' ? 'p1' : 'p2',
+      };
+      lines.push(`Score: ${p.name} ${this.score.player}, ${e.name} ${this.score.enemy}`);
+    } else if (!e.alive) {
+      result = { title: 'Victory!', text: e.struck ? 'The Black Gannet strikes her colours. She is your prize.' : 'The Black Gannet slips beneath the waves.', cls: 'win' };
+    } else {
+      result = p.struck
+        ? { title: 'Defeat', text: 'Too few hands left to fight her: the Kestrel strikes her colours.', cls: 'lose' }
+        : { title: 'Sunk!', text: 'The Kestrel is lost. Try a sharper course.', cls: 'lose' };
+    }
+    this.ui.showResult({ ...result, lines }, () => this.start(), () => this.#menu());
   }
 
   // --------------------------------------------------------------- planning
@@ -332,14 +503,14 @@ export class Game {
   }
 
   #dragTo(p) {
-    this.player.command = commandToward(this.player, p.x, p.y);
+    this.planner.command = commandToward(this.planner, p.x, p.y);
     this.#refreshPlan();
   }
 
   /** Give or cancel the order to fire as she bears. */
   toggleFire(side) {
-    if (this.phase !== 'planning') return;
-    const p = this.player;
+    if (this.phase !== 'planning' || this.curtain) return;
+    const p = this.planner;
     if (p.orders[side]) {
       p.orders[side] = false;
     } else {
@@ -356,8 +527,8 @@ export class Game {
    * the other battery is not affected. Before the first move it's free.
    */
   toggleAmmo(side) {
-    if (this.phase !== 'planning' || !this.player.alive) return;
-    const p = this.player;
+    if (this.phase !== 'planning' || this.curtain || !this.planner.alive) return;
+    const p = this.planner;
     const order = ['round', 'chain', 'grape'];
     p.ammo[side] = order[(order.indexOf(p.ammo[side]) + 1) % order.length];
     if (this.turn === 1) p.board.rearm(side);
@@ -370,8 +541,8 @@ export class Game {
    * guns fire whenever the enemy really does come into the arc.
    */
   #predictBearing(side) {
-    const p = this.player;
-    const e = this.enemy;
+    const p = this.planner;
+    const e = p.foe;
     if (!p.orders[side] || !e.alive) return null;
     const ready = p.readyAt(side);
     const guess = commandFromUV(holdSpeedU(e), 0, e);
@@ -384,7 +555,7 @@ export class Game {
   }
 
   #refreshPlan() {
-    const p = this.player;
+    const p = this.planner;
     const reload = {};
     const bearing = { port: this.#predictBearing('port'), starboard: this.#predictBearing('starboard') };
     // Show what the guns will look like at the end of the move.
@@ -406,7 +577,7 @@ export class Game {
 
   /** Keep the Fire and ammo buttons in step with the guns. */
   #updateGunUI() {
-    const p = this.player;
+    const p = this.planner ?? this.player;
     const planning = this.phase === 'planning';
     const b = p.board;
     for (const side of SIDES) {
@@ -461,8 +632,8 @@ export class Game {
   }
 
   #frameCamera(immediate) {
-    const p = this.player;
-    const e = this.enemy;
+    const p = this.planner ?? this.player;
+    const e = p.foe;
     const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
     const add = (x, z, r) => {
       box.minX = Math.min(box.minX, x - r);
@@ -504,7 +675,7 @@ export class Game {
   #simulate(dt) {
     this.acc += dt;
     let steps = 0;
-    while (this.acc >= SIM_STEP && steps < 8) {
+    while (this.acc >= SIM_STEP && steps < 16) {
       this.acc -= SIM_STEP;
       steps++;
       if (this.phase === 'executing' && this.simTime >= TURN_TIME - 1e-6) break;
@@ -513,7 +684,7 @@ export class Game {
       this.simTime += SIM_STEP;
       this.#handleEvents(this.combat.takeEvents());
     }
-    if (steps >= 8) this.acc = 0; // tab was in the background; don't spiral
+    if (steps >= 16) this.acc = 0; // tab was in the background; don't spiral
   }
 
   /** True at most once every `gap` seconds for each key: keeps a hail of grape from deafening. */
@@ -574,7 +745,7 @@ export class Game {
       switch (e.type) {
         case 'broadside':
           view?.recoil(e.side);
-          if (!e.onTarget && e.ship === this.player) {
+          if (!e.onTarget && (e.ship === this.player || this.mode === 'two')) {
             const p = this.#project(e.ship.x, 0, e.ship.y);
             this.ui.popup('Out of arc!', p.x, p.y - 50, 'sails');
           }
@@ -678,53 +849,61 @@ export class Game {
     this.#adaptResolution(Math.min(dt, 0.25));
     dt = Math.min(dt, 0.1);
     this.time += dt;
+    const moving = this.phase === 'executing' || this.phase === 'ending' || this.phase === 'over';
+    // While the ships sail, the action runs at the chosen watch speed.
+    const sdt = moving ? dt * this.speed : dt;
 
     if (this.phase === 'executing') {
-      this.#simulate(dt);
-      this.ui.setGo({ enabled: false, progress: Math.min(1, this.simTime / TURN_TIME) });
+      this.#simulate(sdt);
+      this.ui.setGo({ enabled: true, label: this.#speedLabel(), progress: Math.min(1, this.simTime / TURN_TIME), speed: true });
       this.#frameCamera(false);
       if (this.simTime >= TURN_TIME - 1e-6) this.#endTurn();
     } else if (this.phase === 'ending' || this.phase === 'over') {
-      this.#simulate(dt);
+      this.#simulate(sdt);
       this.#frameCamera(false);
       if (this.phase === 'ending') {
-        this.endTimer -= dt;
+        this.endTimer -= sdt;
         if (this.endTimer <= 0) this.#finish();
       }
     }
 
-    const moving = this.phase === 'executing' || this.phase === 'ending' || this.phase === 'over';
-
-    this.#flushPopups(dt);
+    this.#flushPopups(sdt);
 
     this.rig.update(dt);
     this.ocean.update(this.time, this.rig.target);
     this.sky.position.copy(this.rig.camera.position);
 
-    this.views.forEach((v) => v.update(dt, this.time, moving, this.effects));
+    this.views.forEach((v) => v.update(sdt, this.time, moving, this.effects));
     this.effects.syncBalls(this.combat.balls);
-    this.effects.update(dt);
+    this.effects.update(sdt);
 
-    // Firing arcs follow the ships and show reload state.
+    // Firing arcs follow the ships and show reload state: in port and starboard
+    // colours for the captain giving orders (you, against the computer), amber for
+    // his opponent. Two captains watching a turn together both see their colours.
+    const viewer = this.mode === 'one' ? this.player : this.phase === 'planning' ? this.planner : null;
     this.ships.forEach((s, i) => {
-      const arc = this.arcs[i];
-      arc.visible = s.alive && this.phase !== 'title';
-      arc.setRange(this.#ranges(s));
-      arc.setPose(s.x, s.y, s.heading);
-      arc.setReload(
-        { port: s.reloadFraction('port'), starboard: s.reloadFraction('starboard') },
-        this.phase === 'planning' ? 1 : 0.6,
-      );
+      const own = !viewer || s === viewer;
+      for (const [arc, on] of [[this.arcs[i].own, own], [this.arcs[i].foe, !own]]) {
+        arc.visible = on && s.alive && this.phase !== 'title' && !this.curtain;
+        if (!arc.visible) continue;
+        arc.setRange(this.#ranges(s));
+        arc.setPose(s.x, s.y, s.heading);
+        arc.setReload(
+          { port: s.reloadFraction('port'), starboard: s.reloadFraction('starboard') },
+          this.phase === 'planning' ? 1 : 0.6,
+        );
+      }
     });
 
     if (this.phase !== 'title') this.#updateGunUI();
-    if (this.overlay.visible) {
-      this.overlay.update(this.time);
+    for (const o of Object.values(this.overlays)) if (o.visible) o.update(this.time);
+    if (this.phase === 'planning' && !this.curtain && this.overlay.visible) {
+      const p = this.planner;
       const e = this.overlay.endPose;
       const c = this.#project(e.x, 0, e.y);
       const r = (this.overlay.handleRadius * 1.1) / this.rig.worldPerPixel(this.viewport.h);
       const knots = (v) => (v < 0.05 ? 0 : Math.max(1, Math.round(v * 0.5)));
-      this.ui.showSpeedTag(c.x, c.y + r + 6, knots(this.player.speed), knots(this.player.command.v1), !this.player.dismasted);
+      this.ui.showSpeedTag(c.x, c.y + r + 6, knots(p.speed), knots(p.command.v1), !p.dismasted);
     } else {
       this.ui.hideSpeedTag();
     }

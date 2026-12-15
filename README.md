@@ -34,6 +34,24 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
   planned speed in knots, with ▲ or ▼ when you're speeding up or slowing down.
 * **Set Sail.** Press the button (or Enter/Space). Both ships play out their moves at the same time over 3 seconds.
   The computer chose its move (and its shots) before seeing yours.
+* **Watch speed.** While a turn plays out, the big button shows the watch speed: tap it (or press **T**) to switch
+  between ½×, 1× and 2×. The game remembers your choice.
+
+### One player or two
+
+The start screen offers **One Player** (you sail the Kestrel against the computer's Black Gannet) or **Two Players**
+on one screen:
+
+* **Secret orders.** Each captain in turn plots a course and gives orders (fire as she bears, shot) behind a handover
+  screen that hides the sea. The other captain looks away until it's time to hand over. A captain's change of shot
+  isn't shown to the other while he plans: her guns show the shot they held at the start of the turn.
+* **Then watch together.** When both have given orders, both ships sail at once. Each captain's plotted course and
+  ghost ship are shown, so you see what the other meant to do, and any change of shot is called out over the ship.
+* **Taking turns fairly.** Who plans first swaps every turn. Each captain sees his own firing arcs in port and
+  starboard colours and his opponent's reach and arcs in amber, just as in a one-player game. The card of the ship
+  whose orders are being given is outlined in gold.
+* **Rematches.** The result screen names the winner, shows both crews' losses, and keeps a running score for as long
+  as you keep playing two-player battles. **Menu** goes back to the start screen.
 
 ### Gunnery
 
@@ -168,7 +186,7 @@ Both ships have exactly the same speed, turning, guns, crew and range.
 
 Controls work with touch, mouse or pen. 🔭 changes the camera angle (top-down, angled, low side-on). You can still plot
 your course in any view. **V** also changes the camera, **Q**/**E** switch fire as she bears on or off for port/starboard, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
-since the first tap only asks.
+since the first tap only asks. **T** changes the watch speed.
 
 ## Code layout
 
@@ -177,7 +195,7 @@ All code is plain ES modules in `js/`:
 | File | Purpose |
 | --- | --- |
 | `main.js` | Entry point and animation loop |
-| `game.js` | Renderer, scene, turn phases (planning → executing → ending) |
+| `game.js` | Renderer, scene, one- and two-player modes, turn phases (planning → executing → ending), handover between captains, watch speed |
 | `config.js` | Tunable constants shared by both ships (speeds, turn limits, guns, ammo, ram damage) |
 | `movement.js` | Turning movement with momentum (speed window per turn), sail speed cap and steering loss, drag-to-command search |
 | `ship.js` | Ship state (momentum-driven speed, top speed from canvas, flooding and crew), firing-arc checks |
@@ -200,4 +218,4 @@ Game logic (`movement`, `ship`, `shipboard`, `combat`, `ai`) has no rendering de
 
 ## Version 1 scope
 
-One player ship against one computer ship on open sea. Wind has no effect, and there are no islands or rocks.
+One ship against another (the computer's, or a second player's on the same screen) on open sea. Wind has no effect, and there are no islands or rocks.

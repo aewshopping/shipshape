@@ -13,8 +13,6 @@ try {
   throw err;
 }
 
-document.getElementById('btn-play').addEventListener('click', () => game.start(), { once: true });
-
 let last = performance.now();
 function loop(now) {
   const dt = (now - last) / 1000;
