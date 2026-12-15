@@ -41,13 +41,19 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **The deck plan is the damage model.** `shipboard.js` holds each ship's guns, crew (40, each with a job), pumps, holes,
   masts and water. A ball that hits is traced across the plan in the ship's own frame: who it kills, which gun it
   dismounts, which hole it opens. `shipArt.js` only draws that state.
-* **The captain** is `board.captain` (crew id 0, `c.captain`). `#assign` gives him no job; `#keepQuarterdeck` walks
-  him up and down the quarterdeck (`CAPTAIN` in `config.js`). He counts in `crewAlive` but not in `jobCounts` or the
-  hands free for the guns. When he falls, `Combat` emits a `captain` event. He has no other effect on the rules.
-* **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above, for the map (`shipView.js`,
-  turned to her heading at the map's scale) and for the deck plan (`deckView.js`, bow to the right, large). It
-  draws less the smaller she is: no fittings below 2 px a unit, crew as dots below about 4.5, figures above that.
-  Keep one `ShipArt` per ship (it remembers which way each man faces).
+* **The helm comes first.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`):
+  `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `#assign` puts the captain (`board.captain`,
+  crew id 0, `c.captain`) at the helm while he lives; after that the helm is the most urgent job (priority −1), and
+  the nearest hand is pulled off whatever he was doing to take it. `HELM` in `config.js` places the wheel. The
+  captain counts in `crewAlive` but not in `jobCounts` or the hands free for the guns. `Combat` emits `captain` when
+  he falls and `helm` whenever the wheel is left unmanned.
+* **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above, turned to her heading at the
+  map's scale (`shipView.js`). It draws less the smaller she is: no fittings below 2 px a unit, crew as dots below
+  about 4.5, figures (and the wheel standing up among them) above that. The map zooms in until one sailor stands a
+  good part of the screen high, so everything drawn on deck must hold up large. Keep one `ShipArt` per ship (it
+  remembers which way each man faces and how far her wheel is over).
+* **The condition panel** (`deckView.js`) is figures only, no picture: the tiles, the guns' pips, the helm and the
+  repairs under way, kept up to date by changing only what changed in the page.
 * **The crew figures** are upright cartoon sprites standing on the top-down deck, always upright on the screen
   whichever way she heads: `#pose` places hands, feet and props in each man's own frame (forward, to his right, up),
   and `#figure` draws them with parts nearer to the viewer over his body. Looks come from his number, never his job;
@@ -63,7 +69,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   `game.player` directly; each ship has her own `PlanOverlay` (`game.overlays`). In two-player games each captain plans
   behind a handover screen (`#startCaptain`, `ui.showHandover`). When he hands over, his shot choice is stashed and the
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
-  you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs or deck plan gives it away.
+  you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
   The Kestrel always plans first. After each turn a two-player game sits in phase `'review'` (nothing moves) until
   **Next Turn**. `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
@@ -83,7 +89,6 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * Ship-local frame: **+x toward the bow** (hull runs about −16.5 to +17.5) and **+y to starboard**; port is −y.
   `toLocal(ship, x, y)` (in `hitbox.js`) and `toWorld` (in `combat.js`) convert between frames. A direction
   converts by subtracting the heading from its angle.
-* The deck plan draws the local frame with the bow to the right and port at the top (starboard at the bottom).
 * Gun positions along the hull are `GUNS.xs`; masts are `MASTS[].x`; pumps are `HOLD.pumps`.
 
 ## Adding things: checklists
@@ -93,7 +98,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   (`.ammo-btn.<kind>`), the loaded-gun marker and the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
   and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
 * **A new crew job:** the priorities in `shipboard.js` `#work`, its pose in `shipArt.js` `#pose`, the job counts
-  under the plan (`index.html` and `#stats`), the legend's icon, then the README.
+  in the condition panel (`index.html` and `deckView.js` `#stats`), its icon there, then the README.
 * **A new battle setting:** a field in `game.settings` (with its default and its check in `loadSettings`), a block
   on the Muster for Battle screen in `ui.showSettings` that fits 360×640 without scrolling, then the README.
 * **A new control:** keep it finger-sized, add a keyboard shortcut if it fits, check it at 360 px wide, and add it to
@@ -139,7 +144,7 @@ There is no test suite. Check changes in two ways.
    `window.shipshape` (`player`, `enemy`, `phase`, `turn`, `beginPlanning()`, …), so a script can place the ships and
    set orders before pressing **Set Sail** (`#btn-go`). Start a battle with `#btn-play1` or `#btn-play2`, then
    `.btn.sail` on the battle settings screen; open a ship's plan with
-   `.card.player` / `.card.enemy`, and screenshot `#deck-canvas`. Watch for `pageerror`s. To test pinch and pan,
+   `.card.player` / `.card.enemy`, and screenshot `#deck-panel`. Watch for `pageerror`s. To test pinch and pan,
    dispatch `PointerEvent`s with `pointerType: 'touch'` and two `pointerId`s on `#scene`.
    * Headless rendering is slow: a screenshot can take over a second of game time, so short animations are gone
      by the time it's taken. To freeze the game, wrap `shipshape.frame` with a time scale

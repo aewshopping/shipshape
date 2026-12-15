@@ -674,7 +674,7 @@ body.two[data-stage="review"] #btn-go {
 #deck-panel {
   position: absolute;
   z-index: 5;
-  top: calc(104px + var(--safe-top));
+  top: calc(112px + var(--safe-top));
   left: calc(8px + var(--safe-left));
   width: min(480px, calc(100vw - 16px));
   padding: 8px 10px 10px;
@@ -735,14 +735,6 @@ body.two[data-stage="review"] #btn-go {
   background: rgba(255, 255, 255, 0.1);
 }
 
-#deck-canvas {
-  display: block;
-  width: 100%;
-  aspect-ratio: 2.6;
-  border-radius: 10px;
-  background: radial-gradient(ellipse at center, #0d5f86 0%, #073b57 100%);
-}
-
 .deck-stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -758,8 +750,85 @@ body.two[data-stage="review"] #btn-go {
   padding: 2px 4px 4px;
 }
 
-.ds-k { font-size: 15px; color: var(--ink-dim); }
+.ds-k { font-size: 15px; color: var(--ink-dim); white-space: nowrap; }
 .ds-v { font-size: 19px; font-weight: 800; white-space: nowrap; }
+
+/* A little bar under each figure, and a pip for each gun. */
+.ds-bar {
+  width: 100%;
+  height: 7px;
+  margin-top: 3px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.ds-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--ink); transition: width 0.3s; }
+.ds-bar i[data-bar="water"] { background: #59c3ff; }
+.ds-bar i[data-bar="sails"] { background: var(--sail); }
+.ds-bar i.warn { background: var(--gold); }
+.ds-bar i.bad { background: #ff6b5f; }
+
+.ds-pips {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px 3px;
+  width: 100%;
+  margin-top: 3px;
+}
+.ds-pips i {
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 0 1.5px var(--side);
+}
+.ds-pips i.port { --side: var(--port); }
+.ds-pips i.starboard { --side: var(--starboard); }
+.ds-pips i.loaded { background: var(--side); }
+.ds-pips i.lost { background: transparent; box-shadow: none; opacity: 0.9; position: relative; }
+.ds-pips i.lost::after { content: ''; position: absolute; inset: 2px 0; background: #ff6b5f; border-radius: 2px; transform: rotate(-12deg); }
+
+.deck-helm {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.wheel-ico { width: 20px; height: 20px; flex: 0 0 20px; color: var(--gold); }
+.deck-helm .bad { color: #ff8a80; animation: pulse 1s ease-in-out infinite alternate; }
+
+/* Repairs under way: a pill each, filling as the work goes on, with the hands at it. */
+.deck-repairs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dr-head { font-size: 15px; font-weight: 800; color: var(--gold); }
+.dr-list { display: flex; flex-direction: column; gap: 4px; }
+.dr-none { font-size: 15px; color: var(--ink-dim); }
+.dr {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  font-size: 15px;
+  background: rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.dr-bar { position: absolute; inset: 0; }
+.dr-bar i { display: block; height: 100%; transition: width 0.3s; opacity: 0.45; }
+.dr-what, .dr-hands { position: relative; white-space: nowrap; }
+.dr-what { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dr-hands { flex: 0 0 auto; color: var(--ink-dim); }
+.dr-hands.bad { color: var(--gold); }
+.dr.hole .dr-bar i { background: #3aa6f0; }
+.dr.pump .dr-bar i { background: #e0a020; }
+.dr.sail .dr-bar i { background: #e8dcc0; }
+.dr.lost { color: var(--ink-dim); background: transparent; padding-left: 4px; min-height: 22px; }
 .ds-v.warn, .deck-flow.warn { color: var(--gold); }
 .ds-v.bad, .deck-flow.bad { color: #ff8a80; }
 
@@ -779,6 +848,7 @@ body.two[data-stage="review"] #btn-go {
 }
 
 .deck-legend b { color: var(--ink); }
+.deck-legend em { font-style: normal; }
 
 .deck-legend .ico {
   font-style: normal;
@@ -791,7 +861,10 @@ body.two[data-stage="review"] #btn-go {
 @media (max-width: 560px) {
   #deck-panel { top: calc(50px + var(--safe-top)); }
   body.deck-open .card { visibility: hidden; }
-  #deck-canvas { aspect-ratio: 2.5; }
+  /* The hands on each job in one row: the icons match the repairs above. */
+  .deck-legend em { display: none; }
+  .deck-legend { gap: 2px 12px; }
+  .deck-legend .ico { margin-right: 2px; }
 }
 
 body.title #deck-panel { display: none; }

@@ -1,31 +1,37 @@
-// The ship's condition panel: a top-down plan of one ship's deck, drawn on a
-// 2D canvas in the same bright cut-out cartoon style as the battle map, but
-// close enough to see every man. It shows the crew at work, the guns, pumps,
-// masts, holes and the water in the hold, plus a few large read-outs. Hidden
-// until the player opens it. Bow to the right, port at the top, starboard at
-// the bottom.
+// The ship's condition panel: the figures a captain wants at a glance, for
+// either ship. Water in the hold, hands left, guns (a pip for each, loaded,
+// loading or dismounted) and canvas, who has the helm, and every repair under
+// way with how far it's got and how many hands are at it. Hidden until the
+// player opens it. (To see the men themselves at work, zoom in on the map.)
 //
-// The ship herself is drawn by ShipArt (shipArt.js), the same painter the
-// battle map uses; this panel only adds the sea about her and the labels.
+// Everything here only reads the rules' state.
 
-import { ShipArt } from './shipArt.js';
+/** Which part of her a spot on deck is, by its distance along her (local x). */
+function partOf(x) {
+  if (x > 9) return 'bow';
+  if (x < -9) return 'quarter';
+  return 'waist';
+}
+
+/** What the sail on each mast is called. */
+const SAIL_NAMES = ['foresail', 'mainsail', 'mizzen sail'];
+const PUMP_NAMES = ['fore pump', 'after pump'];
+/** Most repairs listed at once (fewer on a phone, to leave the sea in view); the rest are summed up in one line. */
+const maxRepairs = () => (window.innerHeight < 720 ? 3 : 5);
 
 export class DeckView {
   constructor() {
     this.panel = document.querySelector('#deck-panel');
-    this.canvas = this.panel.querySelector('canvas');
-    this.ctx = this.canvas.getContext('2d');
     this.tabs = [...this.panel.querySelectorAll('.deck-tab')];
     this.values = {};
     for (const el of this.panel.querySelectorAll('[data-k]')) this.values[el.dataset.k] = el;
+    this.bars = {};
+    for (const el of this.panel.querySelectorAll('[data-bar]')) this.bars[el.dataset.bar] = el;
+    this.pips = [];         // one per gun, built for the first ship shown
+    this.rows = new Map();  // repair rows on show, by what's being repaired
     this.team = 'player';
     this.isOpen = false;
     this.onClose = null;
-    this.size = { w: 0, h: 0, dpr: 1 };
-    this.art = new ShipArt(); // the painter; it remembers which way each man is facing
-    this.lastTime = null;
-    this.frameDt = 0;
-    this.seaFlow = 0;       // how far the wave crests have slid aft
     this.tabs.forEach((t) => t.addEventListener('click', () => this.show(t.dataset.team)));
     this.panel.querySelector('.deck-close').addEventListener('click', () => this.close());
   }
@@ -37,7 +43,6 @@ export class DeckView {
     this.panel.classList.remove('hidden');
     document.body.classList.add('deck-open');
     for (const t of this.tabs) t.classList.toggle('on', t.dataset.team === team);
-    this.resize();
   }
 
   close() {
@@ -58,37 +63,36 @@ export class DeckView {
     for (const t of this.tabs) t.textContent = names[t.dataset.team];
   }
 
-  resize() {
-    const r = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(1, Math.round(r.width));
-    const h = Math.max(1, Math.round(r.height));
-    if (w === this.size.w && h === this.size.h && dpr === this.size.dpr) return;
-    this.size = { w, h, dpr };
-    this.canvas.width = w * dpr;
-    this.canvas.height = h * dpr;
-  }
-
-  update(ships, time) {
+  update(ships) {
     if (!this.isOpen) return;
     const ship = ships.find((s) => s.team === this.team);
     if (!ship) return;
-    this.resize();
-    this.frameDt = this.lastTime == null ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime));
-    this.lastTime = time;
-    this.#draw(ship, time);
     this.#stats(ship);
+    this.#guns(ship.board);
+    this.#helm(ship);
+    this.#repairs(ship.board);
   }
 
   #set(key, text, cls) {
     const el = this.values[key];
     if (!el) return;
     if (el.textContent !== text) el.textContent = text;
-    if (cls !== undefined && el.dataset.cls !== cls) {
-      el.dataset.cls = cls;
-      el.classList.remove('bad', 'warn');
-      if (cls) el.classList.add(cls);
-    }
+    this.#cls(el, cls);
+  }
+
+  /** Mark an element 'bad' or 'warn' (or neither), touching the page only when it changes. */
+  #cls(el, cls) {
+    if (cls === undefined || el.dataset.cls === cls) return;
+    el.dataset.cls = cls;
+    el.classList.remove('bad', 'warn');
+    if (cls) el.classList.add(cls);
+  }
+
+  #bar(key, frac, cls) {
+    const el = this.bars[key];
+    const w = `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%`;
+    if (el.style.width !== w) el.style.width = w;
+    this.#cls(el, cls);
   }
 
   #stats(ship) {
@@ -96,13 +100,19 @@ export class DeckView {
     const net = b.inflow - b.pumping;
     const arrow = net > 0.05 ? ' ▲' : net < -0.05 && b.water > 0.5 ? ' ▼' : '';
     const flood = b.floodFrac;
-    this.#set('water', `${Math.round(flood * 100)}%${arrow}`, flood > 0.6 || net > 0.05 ? 'bad' : flood > 0.3 ? 'warn' : '');
+    const water = flood > 0.6 || net > 0.05 ? 'bad' : flood > 0.3 ? 'warn' : '';
+    this.#set('water', `${Math.round(flood * 100)}%${arrow}`, water);
+    this.#bar('water', flood, water === 'bad' ? 'bad' : '');
     const crew = b.crewAlive;
-    this.#set('crew', `${crew}/${b.complement}`, crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '');
+    const hands = crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '';
+    this.#set('crew', `${crew}/${b.complement}`, hands);
+    this.#bar('crew', crew / b.complement, hands);
     const guns = b.workingGuns;
     this.#set('guns', `${guns}/${b.guns.length}`, guns <= 3 ? 'bad' : guns < b.guns.length ? 'warn' : '');
     const sail = Math.round(ship.sailFrac * 100);
-    this.#set('sails', `${sail}%`, sail < 35 ? 'bad' : sail < 80 ? 'warn' : '');
+    const sails = sail < 35 ? 'bad' : sail < 80 ? 'warn' : '';
+    this.#set('sails', `${sail}%`, sails);
+    this.#bar('sails', ship.sailFrac, sails);
     let flow;
     if (ship.sinking) flow = 'Foundering!';
     else if (ship.struck) flow = 'Colours struck';
@@ -113,67 +123,116 @@ export class DeckView {
     this.#set('flow', flow, net > 0.05 || !pumps ? 'bad' : '');
     const jobs = b.jobCounts();
     for (const j of ['gun', 'pump', 'carpenter', 'rigger', 'musket', 'idle']) this.#set(`job-${j}`, `${jobs[j] ?? 0}`);
-    const cap = b.captain.alive;
-    this.#set('captain', cap ? 'on deck' : 'killed', cap ? '' : 'bad');
   }
 
-  /** The sea, the side labels, then the ship herself, bow to the right. */
-  #draw(ship, time) {
-    const { w, h, dpr } = this.size;
-    const ctx = this.ctx;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-
-    // Fit the hull (and some room for spars over the side) into the canvas.
-    const s = Math.min((w - 24) / 36, (h - 10) / 15);
-    const cx = w / 2 - 0.5 * s;
-    const cy = h / 2;
-    this.#sea(ctx, ship, time, (x, y) => [cx + x * s, cy + y * s], s);
-
-    // Side labels, so port and starboard read at a glance.
-    // (In the corners beside the bow, where the hull is narrow.)
-    ctx.font = '800 15px "Trebuchet MS", system-ui, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(8, 30, 55, 0.85)';
-    ctx.textBaseline = 'top';
-    ctx.strokeText('Port', w - 8, 5);
-    ctx.fillStyle = '#ff9f9f';
-    ctx.fillText('Port', w - 8, 5);
-    ctx.textBaseline = 'bottom';
-    ctx.strokeText('Starboard', w - 8, h - 4);
-    ctx.fillStyle = '#8ff5bb';
-    ctx.fillText('Starboard', w - 8, h - 4);
-    ctx.textAlign = 'left';
-
-    // Figures a little larger than life, so every man reads.
-    this.art.draw(ctx, ship, { x: cx, y: cy, rot: 0, s, time, dt: this.frameDt, figureMin: 12, wake: true });
-  }
-
-  /** A bright cartoon sea, its wave crests sliding aft as she makes way. */
-  #sea(ctx, ship, time, T, s) {
-    const { w, h } = this.size;
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#2c98d4');
-    g.addColorStop(0.5, '#1f7fbf');
-    g.addColorStop(1, '#2c98d4');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    const step = 4.2; // deck units between crests
-    this.seaFlow = (this.seaFlow + this.frameDt * (0.6 + Math.max(0, ship.speed) * 0.35)) % (step * 1000);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-    ctx.lineWidth = Math.max(1.5, s * 0.16);
-    ctx.lineCap = 'round';
-    for (let row = -4; row <= 4; row++) {
-      const y = row * 2.1 + 0.6;
-      const off = (row * 1.7 + 10 * step - this.seaFlow) % step;
-      for (let col = -6; col <= 6; col++) {
-        const [px, py] = T(col * step + off, y + Math.sin(time * 1.5 + col + row) * 0.15);
-        ctx.beginPath();
-        ctx.arc(px, py, s * 0.55, Math.PI * 1.15, Math.PI * 1.85);
-        ctx.stroke();
-      }
+  /** A pip for each gun, port's along the top and starboard's below: filled when loaded, struck through when lost. */
+  #guns(b) {
+    const box = this.values.pips;
+    if (this.pips.length !== b.guns.length) {
+      box.replaceChildren();
+      const order = [...b.guns].sort((p, q) => (p.side === q.side ? q.x - p.x : p.side === 'port' ? -1 : 1));
+      this.pips = order.map((g) => {
+        const el = document.createElement('i');
+        el.className = g.side;
+        box.append(el);
+        return { el, id: g.id, state: null };
+      });
     }
+    for (const pip of this.pips) {
+      const g = b.guns[pip.id];
+      const state = !g.working ? 'lost' : g.loaded === b.ammo[g.side] ? 'loaded' : '';
+      if (state === pip.state) continue;
+      pip.state = state;
+      pip.el.className = `${g.side} ${state}`;
+    }
+  }
+
+  /** Who has the helm: without a man at the wheel she can't steer. */
+  #helm(ship) {
+    const b = ship.board;
+    const hand = b.helm.hand;
+    let text;
+    let cls = '';
+    if (!ship.alive) text = b.captain.alive ? 'The captain stands by the wheel' : 'Her captain is dead';
+    else if (hand?.captain) text = 'The captain has the helm';
+    else if (hand) text = 'Captain killed: a hand has the helm';
+    else {
+      text = 'Nobody at the helm! She can’t steer';
+      cls = 'bad';
+    }
+    this.#set('helm', text, cls);
+  }
+
+  /** Every repair under way: holes being plugged, pumps rebuilt, canvas mended. Masts lost for good come last. */
+  #repairs(b) {
+    const work = [];
+    const handsOn = (target) => {
+      let at = 0;
+      let coming = 0;
+      for (const c of b.crew) {
+        if (!c.alive || c.task?.target !== target) continue;
+        if (c.atPost) at++;
+        else coming++;
+      }
+      return { at, coming };
+    };
+    const holes = b.holes.filter((h) => !h.patched && h.leak > 0).sort((p, q) => q.leak - p.leak);
+    for (const h of holes) {
+      const side = h.y >= 0 ? 'starboard' : 'port';
+      work.push({ key: `h${h.id}`, kind: 'hole', what: `🔨 Leak, ${side} ${partOf(h.x)}`, frac: 1 - h.leak / Math.max(h.start, 1e-6), ...handsOn(h) });
+    }
+    for (const p of b.pumps) {
+      if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: `🔨 Rebuilding the ${PUMP_NAMES[p.id] ?? 'pump'}`, frac: p.repair, ...handsOn(p) });
+    }
+    for (const m of b.masts) {
+      if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: `⛵ Mending the ${SAIL_NAMES[m.id] ?? 'canvas'}`, frac: m.cloth, ...handsOn(m) });
+    }
+    for (const m of b.masts) {
+      if (!m.up) work.push({ key: `m${m.id}`, kind: 'lost', what: `${m.name} gone by the board`, frac: null });
+    }
+
+    const list = this.values.repairs;
+    const most = maxRepairs();
+    const shown = work.slice(0, most);
+    if (work.length > most) shown.push({ key: 'more', kind: 'lost', what: `…and ${work.length - most} more`, frac: null });
+    if (!shown.length) shown.push({ key: 'none', kind: 'none', what: 'Nothing to repair', frac: null });
+
+    const keep = new Set(shown.map((w) => w.key));
+    for (const [key, row] of this.rows) {
+      if (keep.has(key)) continue;
+      row.el.remove();
+      this.rows.delete(key);
+    }
+    shown.forEach((w, i) => {
+      let row = this.rows.get(w.key);
+      if (!row) {
+        const el = document.createElement('div');
+        el.className = w.kind === 'none' ? 'dr-none' : `dr ${w.kind}`;
+        const what = document.createElement('span');
+        what.className = 'dr-what';
+        el.append(what);
+        row = { el, what };
+        if (w.frac != null) {
+          row.hands = document.createElement('span');
+          row.hands.className = 'dr-hands';
+          const bar = document.createElement('span');
+          bar.className = 'dr-bar';
+          row.fill = document.createElement('i');
+          bar.append(row.fill);
+          el.prepend(bar);
+          el.append(row.hands);
+        }
+        this.rows.set(w.key, row);
+      }
+      if (list.children[i] !== row.el) list.insertBefore(row.el, list.children[i] ?? null);
+      if (row.what.textContent !== w.what) row.what.textContent = w.what;
+      if (w.frac == null) return;
+      const pct = Math.round(Math.max(0, Math.min(1, w.frac)) * 100);
+      const width = `${pct}%`;
+      if (row.fill.style.width !== width) row.fill.style.width = width;
+      const hands = w.at ? `${pct}% · ${w.at} at it` : w.coming ? `${pct}% · coming` : `${pct}% · no hands`;
+      if (row.hands.textContent !== hands) row.hands.textContent = hands;
+      this.#cls(row.hands, w.at || w.coming ? '' : 'bad');
+    });
   }
 }

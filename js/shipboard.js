@@ -8,13 +8,14 @@
 // guns (two hands to a gun), plugging leaks and repairing canvas, running
 // across the deck to wherever they're needed. Anyone left over lines the rail
 // facing the enemy with a musket. With fewer hands, fewer jobs get done.
-// The captain (the first man of her complement) takes no job: he keeps the
-// quarterdeck and watches the enemy.
+// Someone must always be at the helm, or she can't alter course: the
+// captain (the first man of her complement) steers her himself, and if he
+// falls the nearest hand runs to the wheel before any other job is filled.
 //
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, AMMO, CREW, CAPTAIN, HOLD, MASTS, RIG, SHOT, MUSKET, HULL, TURN_TIME, SIDES } from './config.js';
+import { GUNS, AMMO, CREW, HELM, HOLD, MASTS, RIG, SHOT, MUSKET, HULL, TURN_TIME, SIDES } from './config.js';
 import { rand, clamp01, lerp } from './util.js';
 
 // Starboard half of the hull outline, stern to bow.
@@ -104,8 +105,9 @@ export class Shipboard {
       // deadFor/fallAng: how long he's lain dead and which way he fell; firedAge: since his musket went off.
       this.crew.push({ id: i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0 });
     }
-    // leg: which end of his walk he's heading for; pause: seconds left standing there.
-    this.captain = Object.assign(this.crew[0], { captain: true, job: 'captain', leg: 0, pause: 0 });
+    // The wheel; `hand` is whoever is standing at it this moment (null: nobody, and she can't steer).
+    this.helm = { x: HELM.x, y: 0, hand: null };
+    this.captain = Object.assign(this.crew[0], { captain: true, job: 'helm' });
     this.captainMourned = false; // set once his fall has been reported
     this.assignTimer = 0;
     this.#assign(null);
@@ -113,6 +115,8 @@ export class Shipboard {
       c.x = c.task.x;
       c.y = c.task.y;
     }
+    this.helm.hand = this.captain; // he's at the wheel from the start
+    this.helmWas = true;           // was she steering at the last look (for the alarm when she isn't)
   }
 
   // ------------------------------------------------------------- queries
@@ -171,13 +175,18 @@ export class Shipboard {
     return f;
   }
 
+  /** Is a man at the wheel? Without one she can't alter course. */
+  get helmed() {
+    return !!this.helm.hand;
+  }
+
   get workingGuns() {
     return this.guns.filter((g) => g.working).length;
   }
 
   /** How many crew are on each kind of job. */
   jobCounts() {
-    const n = { gun: 0, pump: 0, carpenter: 0, rigger: 0, musket: 0, idle: 0 };
+    const n = { helm: 0, gun: 0, pump: 0, carpenter: 0, rigger: 0, musket: 0, idle: 0 };
     for (const c of this.crew) {
       if (!c.alive || c.captain) continue;
       const j = c.job === 'standby' ? 'gun' : c.job;
@@ -212,7 +221,7 @@ export class Shipboard {
   /** Hands free to serve the guns: everyone not pumping or plugging leaks. */
   #gunHands() {
     let n = 0;
-    for (const c of this.crew) if (c.alive && !c.captain && c.job !== 'pump' && c.job !== 'carpenter') n++;
+    for (const c of this.crew) if (c.alive && !c.captain && c.job !== 'pump' && c.job !== 'carpenter' && c.job !== 'helm') n++;
     return n;
   }
 
@@ -475,14 +484,11 @@ export class Shipboard {
       g.crewHere = 0;
       g.firedAge += dt;
     }
+    this.helm.hand = null;
     for (const c of this.crew) {
       if (!c.alive) c.deadFor += dt;
       else c.firedAge += dt;
       if (!c.alive || !c.task) continue;
-      if (c.captain) {
-        this.#keepQuarterdeck(c, dt, facing);
-        continue;
-      }
       const t = c.task;
       const dx = t.x - c.x;
       const dy = t.y - c.y;
@@ -498,6 +504,7 @@ export class Shipboard {
       c.y = t.y;
       if (c.job === 'gun' || c.job === 'standby') t.target.crewHere++;
       else if (c.job === 'pump') t.target.crew++;
+      else if (c.job === 'helm') this.helm.hand = c;
       else this.#work(c, dt);
     }
     // Each gun loads on its own, only while hands are at it: at full speed with its
@@ -521,33 +528,6 @@ export class Shipboard {
         if (list[i].age > 4) list.splice(i, 1);
       }
     }
-  }
-
-  /**
-   * The captain walks his quarterdeck: fore and aft at a measured pace on the
-   * side facing the enemy, stopping at each end of his walk to study her. If
-   * she crosses to the other side, so does he.
-   */
-  #keepQuarterdeck(c, dt, facing) {
-    const x = CAPTAIN.pace[c.leg];
-    const y = (facing ? sideSign(facing) : 1) * CAPTAIN.beam;
-    if (c.task.x !== x || c.task.y !== y) c.task = { key: 'captain', job: 'captain', x, y, target: null };
-    const dx = x - c.x;
-    const dy = y - c.y;
-    const d = Math.hypot(dx, dy);
-    const step = CAPTAIN.walkSpeed * dt;
-    if (d > step) {
-      c.atPost = false;
-      c.x += (dx / d) * step;
-      c.y += (dy / d) * step;
-      return;
-    }
-    c.x = x;
-    c.y = y;
-    if (!c.atPost) c.pause = rand(CAPTAIN.pause[0], CAPTAIN.pause[1]);
-    c.atPost = true;
-    c.pause -= dt;
-    if (c.pause <= 0) c.leg = 1 - c.leg;
   }
 
   #work(c, dt) {
@@ -597,6 +577,16 @@ export class Shipboard {
     const add = (priority, ...slots) => groups.push({ priority, slots });
     const addGun = (priority, ...slots) => groups.push({ priority, slots, partial: true });
     const inflow = this.inflow;
+
+    // The helm before all else. The captain keeps it himself while he lives.
+    const helm = slot('helm', 'helm', HELM.stand, 0, this.helm);
+    const cap = this.captain;
+    if (cap.alive) {
+      cap.task = helm;
+      cap.job = 'helm';
+    } else {
+      add(-1, helm);
+    }
 
     // Pumps: man them all once there's water in the hold, enough to match any inflow otherwise.
     const pumpHands = this.water > 0.5 ? Infinity : Math.ceil(inflow / HOLD.pumpRate);
@@ -658,9 +648,7 @@ export class Shipboard {
     }
 
     groups.sort((a, b) => a.priority - b.priority);
-    // The captain has his own post (see #keepQuarterdeck); only the hands are given jobs.
-    const cap = this.captain;
-    if (cap.alive && !cap.task) cap.task = { key: 'captain', job: 'captain', x: CAPTAIN.pace[0], y: CAPTAIN.beam, target: null };
+    // The captain is already at the wheel; the hands share out the rest.
     const alive = this.crew.filter((c) => c.alive && !c.captain);
     const chosen = [];
     let left = alive.length;
@@ -676,6 +664,18 @@ export class Shipboard {
     // Keep crew on jobs that are still wanted.
     const filled = new Set();
     const free = [];
+    // An empty helm can't wait for whoever is left over: the nearest hand drops
+    // what he's doing and runs to the wheel, and his own job goes to another.
+    const wheel = byKey.get('helm');
+    if (wheel && !alive.some((c) => c.task?.key === 'helm')) {
+      let near = null;
+      let nd = Infinity;
+      for (const c of alive) {
+        const d = (c.x - wheel.x) ** 2 + (c.y - wheel.y) ** 2;
+        if (d < nd) { nd = d; near = c; }
+      }
+      if (near) near.task = wheel;
+    }
     for (const c of alive) {
       const t = c.task && byKey.get(c.task.key);
       if (t && !filled.has(t.key)) {

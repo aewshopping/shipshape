@@ -51,9 +51,13 @@ export class CameraRig {
     this.viewIndex = 0;
   }
 
-  /** Closest and farthest the glass can be drawn, in pixels per world unit. */
+  /**
+   * Farthest and closest the glass can be drawn, in pixels per world unit:
+   * from the whole fight down to a single sailor standing a good part of the
+   * screen high.
+   */
   get #limits() {
-    return { min: this.h / 960, max: Math.min(this.w, this.h) / 32 };
+    return { min: this.h / 960, max: Math.min(this.w, this.h) / 5 };
   }
 
   /** Zoom by `factor` keeping the sea under the screen point (px, py) still. */

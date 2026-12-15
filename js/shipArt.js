@@ -12,6 +12,7 @@
 // masts follow the deck plan in shipboard.js.
 
 import { deckHalfWidth } from './shipboard.js';
+import { HELM } from './config.js';
 
 const TAU = Math.PI * 2;
 const INK = '#1e140d';
@@ -48,6 +49,10 @@ const FLASH_TIME = 0.25;   // seconds a muzzle flash lasts
 const SMOKE_TIME = 1.6;    // seconds a gun's smoke hangs about after she fires
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
+/** The ship's wheel as it stands on deck, in figure units: its radius and the height of its hub. */
+const WHEEL = { r: 0.42, h: 0.64 };
+/** How far the wheel is put over for each radian a second she's turning. */
+const WHEEL_TURNS = 6;
 
 /** A smooth 0-1-0 pulse with a period of 1. */
 const pulse = (t) => 0.5 - 0.5 * Math.cos(t * TAU);
@@ -333,6 +338,7 @@ export class ShipArt {
     this.k = 12;            // pixels per figure unit (a deck unit, scaled up a little), this frame
     this.rot = 0;           // how far the ship is turned on screen
     this.foeAng = null;     // which way the enemy bears, in the ship's frame
+    this.wheel = 0;         // how far her wheel is put over (radians)
   }
 
   /**
@@ -355,6 +361,13 @@ export class ShipArt {
     const foe = ship.foe;
     this.foeAng = foe && foe.alive ? Math.atan2(foe.y - ship.y, foe.x - ship.x) - ship.heading : null;
     this.pal = PALETTE[ship.team] ?? PALETTE.player;
+    // Figure scale: pixels per deck unit, a little larger than life so they read.
+    this.k = Math.max(s * 1.45, figureMin);
+    // The wheel follows her rudder; with no hand on it, it stays where it was left.
+    if (b.helmed) {
+      const want = Math.max(-2.5, Math.min(2.5, ship.turnRate * WHEEL_TURNS));
+      this.wheel += (want - this.wheel) * Math.min(1, dt * 4);
+    }
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
@@ -398,14 +411,18 @@ export class ShipArt {
     // Her crew. With room enough, each man as a little figure at his work: the
     // fallen lying where they dropped, then the living, drawn from the top of
     // the screen down so nearer men stand in front. With less room, a dot each.
-    // Figure scale: pixels per deck unit, a little larger than life so they read.
-    const k = (this.k = Math.max(s * 1.45, figureMin));
+    // The wheel stands among them, so it's sorted in with the men.
+    const k = this.k;
     if (k >= 6.5) {
       for (const c of b.crew) if (!c.alive) this.#drawFallen(ctx, T(c.x, c.y), c, time);
       const sn = Math.sin(rot);
       const cs = Math.cos(rot);
-      const living = b.crew.filter((c) => c.alive).sort((p, q) => (p.x * sn + p.y * cs) - (q.x * sn + q.y * cs));
-      for (const c of living) this.#drawHand(ctx, T(c.x, c.y), c, ship, time);
+      const wheel = { wheel: true, x: HELM.x, y: 0 };
+      const standing = [...b.crew.filter((c) => c.alive), wheel].sort((p, q) => (p.x * sn + p.y * cs) - (q.x * sn + q.y * cs));
+      for (const c of standing) {
+        if (c.wheel) this.#drawWheel(ctx, T(c.x, c.y));
+        else this.#drawHand(ctx, T(c.x, c.y), c, ship, time);
+      }
       // A cartoon burst, then a red ring, where a man has just been hit.
       for (const d of b.casualties) {
         if (d.age > 1.2) continue;
@@ -627,19 +644,10 @@ export class ShipArt {
     ctx.stroke();
     if (!fine) return;
 
-    // The wheel, right aft, and the stern lantern glowing above her taffrail.
-    const [wx, wy] = T(-15.3, 0);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = Math.max(1.5, s * 0.14);
-    ctx.beginPath();
-    for (let i = 0; i < 4; i++) {
-      const y = wy + (i - 1.5) * 0.45 * s;
-      ctx.moveTo(wx - 0.5 * s, y);
-      ctx.lineTo(wx + 0.5 * s, y);
-    }
-    ctx.stroke();
-    ellipse(ctx, wx, wy, 0.2 * s, 0.85 * s);
-    inked(ctx, '#b06d2e', lw * 0.8);
+    // The wheel (seen from above when the men are too small to draw; close to,
+    // it stands up among them), and the stern lantern glowing above her taffrail.
+    const [wx, wy] = T(HELM.x, 0);
+    if (this.k < 6.5) this.#wheelFromAbove(ctx, wx, wy, s, lw);
     const [lx, ly] = T(-16.75, 0);
     const flicker = 0.85 + 0.15 * Math.sin(time * 9) * Math.sin(time * 5.3);
     const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, 1.4 * s);
@@ -925,6 +933,9 @@ export class ShipArt {
     if (t && !c.atPost) {
       tx = t.x;
       ty = t.y;
+    } else if (c.job === 'helm') {
+      tx = c.x + 1; // at the wheel, looking forward over it
+      ty = c.y;
     } else if (c.captain) {
       if (this.foeAng != null) {
         tx = c.x + Math.cos(this.foeAng);
@@ -989,6 +1000,14 @@ export class ShipArt {
       return p;
     }
     switch (c.job) {
+      case 'helm': {
+        // At the wheel, putting it over as she turns.
+        p.hands = this.#wheelHands(1);
+        p.feet = [[0.02, -0.14], [-0.04, 0.14]];
+        p.lean = 0.04;
+        p.sway = Math.sin(ph * 0.8) * 0.05;
+        break;
+      }
       case 'gun':
         if (slot % 2 === 0) {
           // Sponging out and ramming home: in, out, in again.
@@ -1213,27 +1232,19 @@ export class ShipArt {
       p.hop = 0.02 * Math.abs(Math.cos(ph * 6));
       return p;
     }
+    // At the wheel, conning her himself.
+    p.hands = this.#wheelHands(1.12);
+    p.feet = [[0.02, -0.15], [-0.04, 0.15]];
+    p.lean = 0.04;
+    p.sway = Math.sin(ph * 0.6) * 0.05;
     if (ship.board.guns.some((g) => g.firedAge < SWORD_TIME)) {
+      // Her guns are speaking: one hand keeps the wheel, the other waves his sword over his head.
       const fl = Math.sin(ph * 9) * 0.08;
-      p.hands = [[0.45, 0.24, 1.0 + fl], [0.0, -0.36, 0.54]];
-      p.feet = [[0.18, -0.12], [-0.1, 0.12]];
-      p.lean = 0.06;
-      p.props.push({ at: [0.8, 0.2], draw: (P) => {
-        inkLine(this.ctx, [...P(0.45, 0.24, 1.0 + fl), ...P(0.95, 0.24, 1.85 + fl * 2)], '#eef2f8', 0.06 * this.k, lw);
-        ellipse(this.ctx, ...P(0.47, 0.24, 1.03 + fl), 0.1 * this.k, 0.05 * this.k, 0.4);
+      p.hands[1] = [0.3, 0.3, 1.0 + fl];
+      p.props.push({ at: [0.6, 0.3], draw: (P) => {
+        inkLine(this.ctx, [...P(0.3, 0.3, 1.0 + fl), ...P(0.75, 0.32, 1.85 + fl * 2)], '#eef2f8', 0.06 * this.k, lw);
+        ellipse(this.ctx, ...P(0.32, 0.3, 1.03 + fl), 0.1 * this.k, 0.05 * this.k, 0.4);
         inked(this.ctx, GOLD, lw * 0.8);
-      } });
-    } else {
-      // Levelled at her: seen end-on when he looks our way, so it rises as it comes toward us.
-      const up = 0.7 * Math.max(0, Math.sin(ang));
-      p.hands = [[0.22, -0.06, 1.0 + up * 0.3], [0.42, 0.0, 1.03 + up * 0.6]];
-      p.sway = Math.sin(ph * 0.6) * 0.15;
-      p.props.push({ at: [0.5, 0], draw: (P) => {
-        const k = this.k;
-        inkLine(this.ctx, [...P(0.12, 0, 1.06), ...P(0.45, 0, 1.08 + up * 0.45)], '#e0a83a', 0.13 * k, lw);
-        inkLine(this.ctx, [...P(0.45, 0, 1.08 + up * 0.45), ...P(0.8, 0, 1.12 + up * 0.8)], '#f0c860', 0.09 * k, lw);
-        circle(this.ctx, ...P(0.8, 0, 1.12 + up * 0.8), 0.07 * k);
-        inked(this.ctx, '#9fd6ff', lw * 0.7);
       } });
     }
     return p;
@@ -1268,6 +1279,85 @@ export class ShipArt {
   }
 
   /** One of the crew at his work (or the captain on his quarterdeck), standing on the deck at his place. */
+  /** The wheel and its pedestal seen from above: a bar of spokes athwartships. */
+  #wheelFromAbove(ctx, wx, wy, s, lw) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(1.5, s * 0.14);
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const y = wy + (i - 1.5) * 0.45 * s;
+      ctx.moveTo(wx - 0.5 * s, y);
+      ctx.lineTo(wx + 0.5 * s, y);
+    }
+    ctx.stroke();
+    ellipse(ctx, wx, wy, 0.2 * s, 0.85 * s);
+    inked(ctx, '#b06d2e', lw * 0.8);
+  }
+
+  /**
+   * The ship's wheel standing on its pedestal, drawn upright like the men: a
+   * spoked rim facing fore and aft, so it's seen face on when she heads up or
+   * down the screen and edge on when she heads across it. It turns as she does.
+   */
+  #drawWheel(ctx, [x, y]) {
+    const k = this.k;
+    const lw = Math.max(1, this.lw * 0.7);
+    // Her fore and aft line as it lies on the screen, and the figure projection
+    // for something standing on her centreline (f forward, s to starboard, u up).
+    const fx = Math.cos(this.rot);
+    const fy = Math.sin(this.rot);
+    const P = (f, s, u) => [(f * fx - s * fy) * k, (f * fy + s * fx - u) * k];
+    const { r, h } = WHEEL;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-this.rot); // upright on the screen, like the men
+    // The pedestal: two stout posts and a crosspiece.
+    for (const e of [-1, 1]) inkLine(ctx, [...P(-0.05, e * 0.1, 0), ...P(-0.05, e * 0.1, h)], '#8a5226', 0.09 * k, lw);
+    inkLine(ctx, [...P(-0.05, -0.16, 0.06), ...P(-0.05, 0.16, 0.06)], '#8a5226', 0.1 * k, lw);
+    // Spokes, running out past the rim into handles.
+    for (let i = 0; i < 8; i++) {
+      const a = this.wheel + (i * Math.PI) / 4;
+      const end = P(0, 1.35 * r * Math.cos(a), h + 1.35 * r * Math.sin(a));
+      inkLine(ctx, [...P(0, 0, h), ...end], '#c98a4b', 0.06 * k, lw * 0.8);
+      circle(ctx, ...end, 0.045 * k);
+      inked(ctx, '#c98a4b', lw * 0.7);
+    }
+    // The rim.
+    ctx.beginPath();
+    for (let i = 0; i <= 28; i++) {
+      const a = (i / 28) * TAU;
+      const [px, py] = P(0, r * Math.cos(a), h + r * Math.sin(a));
+      if (i) ctx.lineTo(px, py);
+      else ctx.moveTo(px, py);
+    }
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.09 * k + lw * 2;
+    ctx.stroke();
+    ctx.strokeStyle = '#a8632c';
+    ctx.lineWidth = 0.09 * k;
+    ctx.stroke();
+    // The brass hub.
+    circle(ctx, ...P(0, 0, h), 0.07 * k);
+    inked(ctx, GOLD, lw * 0.8);
+    ctx.restore();
+  }
+
+  /**
+   * Hands on the wheel's spokes for the man at the helm (standing just abaft
+   * it, facing forward), in his own frame. `scale` is his size (the captain's
+   * a little larger). He shifts his grip as he puts the wheel over.
+   */
+  #wheelHands(scale) {
+    const f = (HELM.x - HELM.stand) / 1.45 / scale - 0.04;
+    const { r, h } = WHEEL;
+    const turn = Math.max(-0.6, Math.min(0.6, this.wheel * 0.3));
+    return [-1, 1].map((e) => {
+      const a = Math.PI / 2 - e * 1.1 - turn; // ten to two: left hand to port, right to starboard
+      return [f, (r * Math.cos(a)) / scale, (h + r * Math.sin(a)) / scale];
+    });
+  }
+
   #drawHand(ctx, [x, y], c, ship, time) {
     const ang = this.#facing(c, ship, this.dt);
     const ph = time + c.id * 0.73; // each man keeps his own rhythm

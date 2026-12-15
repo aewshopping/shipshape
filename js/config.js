@@ -149,22 +149,21 @@ export const CREW = Object.freeze({
 });
 
 /**
- * The captain: one of her complement, but he takes no part in the work. He
- * keeps the quarterdeck, pacing fore and aft on the side facing the enemy and
- * stopping at each end to study her. He can be shot like any other man.
+ * The helm. She answers her helm only while a man stands at the wheel: with
+ * nobody there she can't alter course and runs straight on until a new hand
+ * takes it. The captain steers her himself; if he falls, keeping a man at the
+ * helm comes before every other job aboard.
  */
-export const CAPTAIN = Object.freeze({
-  pace: [-15, -12],     // local x of the two ends of his walk on the quarterdeck...
-  beam: 2.4,            // ...this far out from the centreline, on the side facing the enemy
-  walkSpeed: 1.3,       // deck units per second: a measured pace, not a run
-  pause: [1.5, 3.5],    // seconds he stops at each end to look at the enemy (least, most)
+export const HELM = Object.freeze({
+  x: -12.1,             // local x of the wheel, on the quarterdeck, on her centreline
+  stand: -12.75,        // where the man at the helm stands, just abaft the wheel, facing forward
 });
 
 /** Water in the hold. The ship founders when it reaches capacity. */
 export const HOLD = Object.freeze({
   capacity: 100,
   waterline: 2.2,       // a ball striking lower than this holes her below the waterline
-  pumps: [[12.6, 0], [-13.4, 0]], // one pump forward, one aft: a shot can wreck one
+  pumps: [[12.6, 0], [-14.4, 0]], // one pump forward, one aft (abaft the wheel): a shot can wreck one
   pumpCrew: 2,          // crew per pump
   pumpRate: 0.35,       // water per second pumped by each crew member
   plugRate: 0.035,      // leak stopped per second by each carpenter...
