@@ -1,12 +1,11 @@
-// Ties everything together: renderer, scene, turn phases and the main loop.
+// Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import * as THREE from 'three';
 import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW, HOLD } from './config.js';
 import { Ship } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove } from './ai.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
-import { createOcean } from './ocean.js';
+import { Sea } from './sea.js';
 import { ShipView } from './shipView.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR } from './overlay.js';
 import { Effects } from './effects.js';
@@ -16,7 +15,6 @@ import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
 
-const SKY_TOP = new THREE.Color(0x3d9eea);
 /** Watch speeds a turn can play out at, and where the choice is kept between visits. */
 const SPEEDS = [0.5, 1, 2];
 const SPEED_KEY = 'shipshape.speed';
@@ -35,33 +33,27 @@ function loadSettings() {
   const ok = Number.isFinite(crew) && crew >= CREW.countMin && crew <= CREW.countMax;
   return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, crew: ok ? Math.round(crew) : DEFAULT_SETTINGS.crew };
 }
-const HORIZON = new THREE.Color(0xcdeeff);
-const SUN_DIR = new THREE.Vector3(-0.45, 0.82, -0.36).normalize();
+/** Frames a second while nothing on the map is moving (planning, between turns): the sea barely stirs, and it saves the battery. */
+const IDLE_FPS = 30;
 
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.ctx = canvas.getContext('2d', { alpha: false });
     this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    this.renderer.setPixelRatio(this.maxPixelRatio);
+    this.pixelRatio = this.maxPixelRatio;
     this.perf = { time: 0, frames: 0, cooldown: 3 };
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-
-    this.scene = new THREE.Scene();
-    this.scene.background = HORIZON.clone();
-    this.scene.fog = new THREE.Fog(HORIZON, 2200, 6000);
-    this.rig = new CameraRig(1);
-
-    this.#buildEnvironment();
+    this.idle = 0; // seconds since the map was last drawn, while it's idle
+    this.rig = new CameraRig();
+    this.sea = new Sea();
 
     this.ui = new UI();
     this.deck = new DeckView();
     this.audio = new Audio();
-    this.effects = new Effects(this.scene);
+    this.effects = new Effects();
     this.combat = new Combat();
     // A planning overlay for each ship: in two-player games each captain plots his own.
-    this.overlays = { player: new PlanOverlay(this.scene, 'player'), enemy: new PlanOverlay(this.scene, 'enemy') };
+    this.overlays = { player: new PlanOverlay('player'), enemy: new PlanOverlay('enemy') };
     for (const o of Object.values(this.overlays)) o.visible = false;
 
     this.ships = [];
@@ -80,7 +72,6 @@ export class Game {
     this.time = 0;
     this.goGuard = 0;
     this.pendingDamage = new Map();
-    this.tmpV = new THREE.Vector3();
 
     this.input = new PlanInput(canvas, {
       enabled: () => this.phase === 'planning' && !this.curtain,
@@ -92,9 +83,25 @@ export class Game {
       },
       onStart: (kind) => {
         this.overlay.dragging = 'ghost';
+        this.plotFrom = { ...this.planner.command }; // to put back if the plot turns into a pinch
       },
       onDrag: (kind, p) => this.#dragTo(p),
       onEnd: () => { this.overlay.dragging = null; },
+      onCancel: () => {
+        if (!this.plotFrom || this.phase !== 'planning') return;
+        this.planner.command = this.plotFrom;
+        this.#refreshPlan();
+      },
+      // Looking about: any time there's a battle on the map and no handover screen up.
+      canLook: () => this.phase !== 'title' && !this.curtain,
+      onPan: (dx, dy) => this.rig.panBy(dx, dy),
+      onZoom: (f, x, y) => this.rig.zoomAt(f, x, y),
+      onLookEnd: () => {
+        this.ui.setViewName('Look about');
+        this.idle = Infinity;
+        // The drag ring keeps a size a finger can find at the new scale.
+        if (this.phase === 'planning' && !this.curtain) this.#refreshPlan();
+      },
     });
 
     this.ui.onGo(() => this.#onGo());
@@ -109,6 +116,9 @@ export class Game {
     this.ui.onView(() => {
       const v = this.rig.cycleView();
       this.ui.setViewName(v.name);
+      this.idle = Infinity;
+      if (this.phase !== 'title') this.#frameCamera(false);
+      if (this.phase === 'planning') this.#refreshPlan();
     });
     this.ui.onSound(() => {
       this.audio.unlock();
@@ -193,57 +203,26 @@ export class Game {
     return this.overlays[(this.planner ?? this.player)?.team ?? 'player'];
   }
 
-  #buildEnvironment() {
-    const hemi = new THREE.HemisphereLight(0xd8f1ff, 0x1d6b86, 1.5);
-    this.scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xfff3dc, 2.4);
-    sun.position.copy(SUN_DIR).multiplyScalar(100);
-    this.scene.add(sun);
-
-    this.ocean = createOcean({ sunDir: SUN_DIR, fogColor: HORIZON });
-    this.scene.add(this.ocean.mesh);
-
-    const skyGeo = new THREE.SphereGeometry(20000, 32, 16);
-    const skyMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      uniforms: { uTop: { value: SKY_TOP }, uHorizon: { value: HORIZON } },
-      vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; varying vec3 vDir;
-        void main(){ float t = clamp(vDir.y * 2.2, 0.0, 1.0); gl_FragColor = vec4(mix(uHorizon, uTop, pow(t, 0.7)), 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        }`,
-    });
-    this.sky = new THREE.Mesh(skyGeo, skyMat);
-    this.sky.renderOrder = -2;
-    this.sky.frustumCulled = false;
-    this.scene.add(this.sky);
-  }
-
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    this.renderer.setSize(w, h, false);
-    this.rig.camera.aspect = w / h;
-    this.rig.camera.updateProjectionMatrix();
-    this.effects.setScale(h * this.renderer.getPixelRatio(), (this.rig.camera.fov * Math.PI) / 180);
+    this.canvas.width = Math.round(w * this.pixelRatio);
+    this.canvas.height = Math.round(h * this.pixelRatio);
+    this.rig.setViewport(w, h);
     this.viewport = { w, h };
+    this.idle = Infinity; // draw at once
     if (this.phase === 'planning') this.#frameCamera(false);
   }
 
   // ------------------------------------------------------------------ setup
 
   #setupBattle() {
-    for (const v of this.views) v.dispose(this.scene);
-    for (const a of this.arcs) {
-      this.scene.remove(a.own.group);
-      this.scene.remove(a.foe.group);
-    }
     this.ui.clearShipBars();
     this.effects.clear();
     this.combat.reset();
     this.pendingDamage.clear();
+    this.rig.resetLook();
+    this.ui.setViewName(this.rig.view.name);
 
     // Start on opposite tacks, a little out of range.
     const a = Math.random() * Math.PI * 2;
@@ -255,12 +234,12 @@ export class Game {
     this.player.foe = this.enemy;
     this.enemy.foe = this.player;
     this.ships = [this.player, this.enemy];
-    this.views = this.ships.map((s) => new ShipView(s, this.scene));
+    this.views = this.ships.map((s) => new ShipView(s));
     // Each ship's arcs come in two colourings: port and starboard for the captain
     // giving orders, amber for the ship he's up against.
     this.arcs = this.ships.map(() => ({
-      own: new ArcDisplay(this.scene, SIDE_COLORS, { baseOpacity: 0.13 }),
-      foe: new ArcDisplay(this.scene, ENEMY_ARC_COLOR, { baseOpacity: 0.13 }),
+      own: new ArcDisplay(SIDE_COLORS, { baseOpacity: 0.13 }),
+      foe: new ArcDisplay(ENEMY_ARC_COLOR, { baseOpacity: 0.13 }),
     }));
     this.planner = this.player;
     this.enemyAmmo = { ...this.enemy.ammo };
@@ -524,28 +503,22 @@ export class Game {
 
   // --------------------------------------------------------------- planning
 
+  /** The point on the sea under a screen point. */
   #pick(cx, cy) {
-    const ndc = new THREE.Vector2((cx / this.viewport.w) * 2 - 1, -(cy / this.viewport.h) * 2 + 1);
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(ndc, this.rig.camera);
-    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    const hit = new THREE.Vector3();
-    if (!ray.ray.intersectPlane(plane, hit)) return null;
-    return { x: hit.x, y: hit.z };
+    return this.rig.toWorld(cx, cy);
   }
 
-  #project(x, y, z) {
-    this.tmpV.set(x, y, z).project(this.rig.camera);
-    return {
-      x: (this.tmpV.x * 0.5 + 0.5) * this.viewport.w,
-      y: (-this.tmpV.y * 0.5 + 0.5) * this.viewport.h,
-      visible: this.tmpV.z < 1,
-    };
+  /** A point on the sea (`h` units above it) on the screen. */
+  #project(x, h, y) {
+    const p = this.rig.toScreen(x, y);
+    p.y -= h * 0.5 * this.rig.scale;
+    p.visible = p.x > -50 && p.x < this.viewport.w + 50 && p.y > -50 && p.y < this.viewport.h + 50;
+    return p;
   }
 
   /** What is under the pointer: the ghost or open sea. */
   #grab(px, py, world) {
-    const wpp = this.rig.worldPerPixel(this.viewport.h);
+    const wpp = this.rig.worldPerPixel();
     const e = this.overlay.endPose;
     if (e) {
       const c = this.#project(e.x, 0, e.y);
@@ -621,7 +594,7 @@ export class Game {
       }
     }
     this.overlay.setPlan(p.pose, p.command, {
-      worldPerPx: this.rig.worldPerPixel(this.viewport.h),
+      worldPerPx: this.rig.worldPerPixel(),
       reload,
       range: this.#ranges(p),
     });
@@ -687,20 +660,19 @@ export class Game {
   #frameCamera(immediate) {
     const p = this.planner ?? this.player;
     const e = p.foe;
-    const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
-    const add = (x, z, r) => {
+    const box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+    const add = (x, y, r) => {
       box.minX = Math.min(box.minX, x - r);
       box.maxX = Math.max(box.maxX, x + r);
-      box.minZ = Math.min(box.minZ, z - r);
-      box.maxZ = Math.max(box.maxZ, z + r);
+      box.minY = Math.min(box.minY, y - r);
+      box.maxY = Math.max(box.maxY, y + r);
     };
     add(p.x, p.y, 34);
     add(e.x, e.y, 40);
     if (this.phase === 'planning' || this.phase === 'title') {
       // Everywhere the player could plot a move to.
       for (const fan of [this.overlay.fan, this.overlay.enemyFan]) {
-        const pos = fan.positions;
-        for (let i = 0; i < pos.count; i += 3) add(pos.getX(i), pos.getZ(i), 24);
+        for (let i = 0; i < fan.points.length; i += 3) add(fan.points[i].x, fan.points[i].y, 24);
       }
     } else {
       // Look ahead along both ships' courses so the camera leads the action.
@@ -713,9 +685,23 @@ export class Game {
     // Keep the ships clear of the ship's-condition panel when it's open:
     // beside it on a wide screen, below it on a phone.
     const panel = this.deck.isOpen ? this.deck.panel.getBoundingClientRect() : null;
+    // Pulled in with the glass: on the ship being given orders (and where she's
+    // bound, unless right in on her deck), or the viewer's ship as the turn plays out.
+    // Two captains watching together share the middle of the fight.
+    let focus = null;
+    if (this.phase === 'planning' && this.overlay.endPose) {
+      const end = this.overlay.endPose;
+      const k = this.rig.view.zoom > 3 ? 0.15 : 0.5;
+      focus = { x: p.x + (end.x - p.x) * k, y: p.y + (end.y - p.y) * k };
+    } else if (this.mode === 'one' || !e.alive) {
+      focus = { x: this.player.x, y: this.player.y };
+      if (!this.player.alive || this.views[0]?.gone) focus = { x: e.x, y: e.y };
+    } else {
+      focus = { x: (p.x + e.x) / 2, y: (p.y + e.y) / 2 };
+    }
     this.rig.frame(box, {
       immediate,
-      viewportH: this.viewport.h,
+      focus,
       padTop: panel && small ? panel.bottom + 10 : small ? 190 : 120,
       padBottom: 240,
       padSide: 10,
@@ -806,7 +792,7 @@ export class Game {
           break;
         case 'shot': {
           this.effects.muzzle(e);
-          const d = Math.hypot(e.x - listener.x, e.y - listener.z);
+          const d = Math.hypot(e.x - listener.x, e.y - listener.y);
           this.audio.boom(0.8, d);
           this.rig.shake(e.ship === this.player ? 0.5 : 0.3);
           break;
@@ -862,7 +848,7 @@ export class Game {
         }
         case 'musket': {
           this.effects.musket(e);
-          this.audio.musket(Math.hypot(e.x - listener.x, e.y - listener.z));
+          this.audio.musket(Math.hypot(e.x - listener.x, e.y - listener.y));
           if (e.killed) this.#pending(e.ship).shot += e.killed;
           break;
         }
@@ -883,27 +869,30 @@ export class Game {
 
   // -------------------------------------------------------------- main loop
 
-  /** Lower the render resolution if frames are consistently slow. */
-  #adaptResolution(dt) {
+  /** Lower the map's resolution if drawing it is consistently slow (`ms`: how long this frame's drawing took). */
+  #adaptResolution(ms) {
     const p = this.perf;
-    p.cooldown -= dt;
-    p.time += dt;
+    p.time += ms;
     p.frames++;
-    if (p.time < 2) return;
+    if (p.frames < 60) return;
     const avg = p.time / p.frames;
     p.time = 0;
     p.frames = 0;
-    if (p.cooldown > 0) return;
-    const pr = this.renderer.getPixelRatio();
-    if (avg > 1 / 40 && pr > 1) {
-      this.renderer.setPixelRatio(Math.max(1, pr - 0.25));
+    if (avg > 14 && this.pixelRatio > 1) {
+      this.pixelRatio = Math.max(1, this.pixelRatio - 0.25);
       this.resize();
-      p.cooldown = 2;
     }
   }
 
+  /** True while anything on the map is moving, so it must be drawn every frame. */
+  get #busy() {
+    return this.phase === 'executing' || this.phase === 'ending' || this.phase === 'over'
+      || this.input.active || this.rig.settling
+      || this.effects.air.length > 0 || this.effects.surface.length > 0
+      || this.views.some((v) => v.shudder > 0.02 || Math.abs(v.roll) > 0.02 || (v.ship.sinking && !v.gone));
+  }
+
   frame(dt) {
-    this.#adaptResolution(Math.min(dt, 0.25));
     dt = Math.min(dt, 0.1);
     this.time += dt;
     const moving = this.phase === 'executing' || this.phase === 'ending' || this.phase === 'over';
@@ -925,11 +914,7 @@ export class Game {
     }
 
     this.#flushPopups(sdt);
-
     this.rig.update(dt);
-    this.ocean.update(this.time, this.rig.target);
-    this.sky.position.copy(this.rig.camera.position);
-
     this.views.forEach((v) => v.update(sdt, this.time, moving, this.effects));
     this.effects.syncBalls(this.combat.balls);
     this.effects.update(sdt);
@@ -958,7 +943,7 @@ export class Game {
       const p = this.planner;
       const e = this.overlay.endPose;
       const c = this.#project(e.x, 0, e.y);
-      const r = (this.overlay.handleRadius * 1.1) / this.rig.worldPerPixel(this.viewport.h);
+      const r = this.overlay.handleRadius * 1.1 * this.rig.scale;
       const knots = (v) => (v < 0.05 ? 0 : Math.max(1, Math.round(v * 0.5)));
       this.ui.showSpeedTag(c.x, c.y + r + 6, knots(p.speed), knots(p.command.v1), !p.dismasted);
     } else {
@@ -978,17 +963,50 @@ export class Game {
           level: crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '',
         });
       }
-      this.deck.update(this.ships, this.time);
     }
 
     // Water bars over ships.
     this.views.forEach((v) => {
       const s = v.ship;
       const p = this.#project(s.x, 0, s.y);
-      const offset = 24 / this.rig.worldPerPixel(this.viewport.h) + 14;
+      const offset = 22 * this.rig.scale + 14;
       this.ui.placeShipBar(s, p.x, p.y - offset, p.visible && !v.gone && this.phase !== 'title' && s.alive);
     });
 
-    this.renderer.render(this.scene, this.rig.camera);
+    // Draw the map: every frame while anything moves, otherwise a few times a
+    // second, which is plenty for the swell and spares the battery.
+    this.idle += dt;
+    if (!this.#busy && this.idle < 1 / IDLE_FPS - 0.004) return;
+    const drawDt = Math.min(0.1, this.idle);
+    this.idle = 0;
+    const t0 = performance.now();
+    this.#draw(drawDt);
+    if (this.phase !== 'title') this.deck.update(this.ships, this.time);
+    this.#adaptResolution(performance.now() - t0);
+  }
+
+  /**
+   * The battle map, bottom to top: the sea, where each ship could sail, the
+   * firing arcs, the plotted course and ghost, foam, the ships, then smoke,
+   * shot and spray, and the bearing markers over all.
+   */
+  #draw(dt) {
+    const ctx = this.ctx;
+    const pr = this.pixelRatio;
+    const { w, h } = this.viewport;
+    const cam = this.rig;
+    ctx.setTransform(pr, 0, 0, pr, 0, 0);
+    this.sea.draw(ctx, cam, w, h, this.time, dt);
+    const overlays = Object.values(this.overlays).filter((o) => o.visible);
+    for (const o of overlays) o.drawFans(ctx, cam);
+    for (const a of this.arcs) {
+      a.own.draw(ctx, cam);
+      a.foe.draw(ctx, cam);
+    }
+    for (const o of overlays) o.draw(ctx, cam);
+    this.effects.drawSurface(ctx, cam);
+    for (const v of this.views) v.draw(ctx, cam, this.time, dt);
+    this.effects.drawAir(ctx, cam);
+    for (const o of overlays) o.drawMarkers(ctx, cam);
   }
 }

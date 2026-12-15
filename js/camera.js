@@ -1,64 +1,127 @@
-// Camera rig: looks straight down for play, can tilt toward a side-on view.
-// Framing is expressed as a ground target and a distance; everything eases.
+// The lookout's glass: a flat top-down view of the sea. It keeps both ships
+// (and where they can sail) in frame, easing as they move, and can be pulled
+// in closer on one ship. A player can also pinch and drag to look about for
+// himself; then the glass stays where he put it until he asks for it back.
+// World x runs to the right and world y down the screen.
 
-import * as THREE from 'three';
 import { damp } from './util.js';
 
+/** How close the glass is drawn: 1 frames both ships, more pulls in on one of them. */
 export const VIEWS = [
-  { name: 'Top-down', pitch: 89.4 * Math.PI / 180, distScale: 1 },
-  { name: 'Angled', pitch: 52 * Math.PI / 180, distScale: 0.92 },
-  { name: 'Low', pitch: 24 * Math.PI / 180, distScale: 0.75 },
+  { name: 'Both ships', zoom: 1 },
+  { name: 'Close in', zoom: 2.4 },
+  { name: 'On deck', zoom: 5.5 },
 ];
 
 export class CameraRig {
-  constructor(aspect) {
-    this.camera = new THREE.PerspectiveCamera(38, aspect, 5, 30000);
-    this.target = new THREE.Vector3();
-    this.goalTarget = new THREE.Vector3();
-    this.distance = 500;
-    this.goalDistance = 500;
+  constructor() {
+    this.x = 0;              // the world point at the middle of the screen
+    this.y = 0;
+    this.scale = 1;          // pixels per world unit
+    this.goal = { x: 0, y: 0, scale: 1 };
     this.viewIndex = 0;
-    this.pitch = VIEWS[0].pitch;
-    this.shakeAmount = 0;
-    this.shakeOffset = new THREE.Vector3();
-    this.minDistance = 220;
-    this.maxDistance = 1400;
+    this.shakeAmount = 0;    // pixels
+    this.shakeX = 0;
+    this.shakeY = 0;
+    this.w = 1;
+    this.h = 1;
+    this.manual = false;     // the player has panned or zoomed: stop framing for him
+    this.bounds = null;      // the box last framed: looking about stays near it
   }
 
   get view() {
     return VIEWS[this.viewIndex];
   }
 
+  /** The world point under the middle of the screen (for the sound of the guns). */
+  get target() {
+    return { x: this.x, y: this.y };
+  }
+
+  /** The telescope: back to framing the action if he's been looking about, else the next view. */
   cycleView() {
-    this.viewIndex = (this.viewIndex + 1) % VIEWS.length;
+    if (this.manual) this.manual = false;
+    else this.viewIndex = (this.viewIndex + 1) % VIEWS.length;
     return this.view;
   }
 
+  /** Back to framing the action from far off (a new battle). */
+  resetLook() {
+    this.manual = false;
+    this.viewIndex = 0;
+  }
+
+  /** Closest and farthest the glass can be drawn, in pixels per world unit. */
+  get #limits() {
+    return { min: this.h / 960, max: Math.min(this.w, this.h) / 32 };
+  }
+
+  /** Zoom by `factor` keeping the sea under the screen point (px, py) still. */
+  zoomAt(factor, px, py) {
+    const before = this.toWorld(px, py);
+    const { min, max } = this.#limits;
+    this.scale = Math.min(max, Math.max(min, this.scale * factor));
+    const after = this.toWorld(px, py);
+    this.x += before.x - after.x;
+    this.y += before.y - after.y;
+    this.#hold();
+  }
+
+  /** Slide the view by (dx, dy) pixels, as if dragging the sea. */
+  panBy(dx, dy) {
+    this.x -= dx / this.scale;
+    this.y -= dy / this.scale;
+    this.#hold();
+  }
+
+  /** Keep the view where the player put it (but never far from the fight). */
+  #hold() {
+    this.manual = true;
+    const b = this.bounds;
+    if (b) {
+      const m = 150; // world units he may look past the action
+      this.x = Math.min(b.maxX + m, Math.max(b.minX - m, this.x));
+      this.y = Math.min(b.maxY + m, Math.max(b.minY - m, this.y));
+    }
+    this.goal = { x: this.x, y: this.y, scale: this.scale };
+  }
+
+  setViewport(w, h) {
+    this.w = w;
+    this.h = h;
+  }
+
   /**
-   * Choose a target and distance so that the given ground-space box
-   * ({minX,maxX,minZ,maxZ}) is visible with some screen padding.
+   * Choose a centre and scale so the given world box ({minX,maxX,minY,maxY})
+   * fits the screen inside the padding (in pixels). With the glass pulled in,
+   * `focus` ({x, y}) is put in the middle instead, at a closer scale.
    */
-  frame(box, { immediate = false, padTop = 90, padBottom = 110, padSide = 20, padLeft = padSide, padRight = padSide, viewportH = 800 } = {}) {
-    const cx = (box.minX + box.maxX) / 2;
-    const cz = (box.minZ + box.maxZ) / 2;
-    const halfW = (box.maxX - box.minX) / 2;
-    const halfH = (box.maxZ - box.minZ) / 2;
-    const tanV = Math.tan((this.camera.fov * Math.PI) / 360);
-    const aspect = this.camera.aspect;
-    // Fraction of the screen available once HUD padding is removed.
-    const usableV = Math.max(0.4, 1 - (padTop + padBottom) / viewportH);
-    const usableH = Math.max(0.45, 1 - (padLeft + padRight) / (viewportH * aspect));
-    let d = Math.max(halfH / (tanV * usableV), halfW / (tanV * aspect * usableH));
-    d = Math.min(this.maxDistance, Math.max(this.minDistance, d));
+  frame(box, { immediate = false, padTop = 90, padBottom = 110, padSide = 20, padLeft = padSide, padRight = padSide, focus = null } = {}) {
+    this.bounds = box;
+    if (this.manual) return;
+    const usableW = Math.max(this.w * 0.45, this.w - padLeft - padRight);
+    const usableH = Math.max(this.h * 0.4, this.h - padTop - padBottom);
+    const halfW = Math.max(1, (box.maxX - box.minX) / 2);
+    const halfH = Math.max(1, (box.maxY - box.minY) / 2);
+    // Never so close that a ship fills the screen, nor so far that she's a speck.
+    let scale = Math.min(usableW / (2 * halfW), usableH / (2 * halfH));
+    scale = Math.min(this.h / 150, Math.max(this.h / 960, scale));
+    let cx = (box.minX + box.maxX) / 2;
+    let cy = (box.minY + box.maxY) / 2;
+    const zoom = this.view.zoom;
+    if (zoom > 1 && focus) {
+      scale = Math.min(scale * zoom, Math.min(this.w, this.h) / 40);
+      cx = focus.x;
+      cy = focus.y;
+    }
     // Shift so the box sits in the middle of the unpadded area.
-    const worldPerPx = (2 * tanV * d) / viewportH;
-    const shiftZ = ((padTop - padBottom) / 2) * worldPerPx;
-    const shiftX = ((padLeft - padRight) / 2) * worldPerPx;
-    this.goalTarget.set(cx - shiftX, 0, cz - shiftZ);
-    this.goalDistance = d;
+    this.goal.x = cx - (padLeft - padRight) / 2 / scale;
+    this.goal.y = cy - (padTop - padBottom) / 2 / scale;
+    this.goal.scale = scale;
     if (immediate) {
-      this.target.copy(this.goalTarget);
-      this.distance = d;
+      this.x = this.goal.x;
+      this.y = this.goal.y;
+      this.scale = scale;
     }
   }
 
@@ -66,33 +129,48 @@ export class CameraRig {
     this.shakeAmount = Math.min(6, this.shakeAmount + amount);
   }
 
+  /** Ease toward the goal; the scale eases in proportion, so zooming feels even. */
   update(dt) {
     const k = damp(3.2, dt);
-    this.target.lerp(this.goalTarget, k);
-    this.distance += (this.goalDistance - this.distance) * k;
-    this.pitch += (this.view.pitch - this.pitch) * damp(4, dt);
-
+    this.x += (this.goal.x - this.x) * k;
+    this.y += (this.goal.y - this.y) * k;
+    this.scale *= Math.exp(Math.log(this.goal.scale / this.scale) * k);
     this.shakeAmount *= Math.exp(-6 * dt);
-    this.shakeOffset.set(
-      (Math.random() - 0.5) * this.shakeAmount,
-      0,
-      (Math.random() - 0.5) * this.shakeAmount,
-    );
-
-    const d = this.distance * this.view.distScale;
-    const c = this.camera;
-    c.position.set(
-      this.target.x,
-      this.target.y + Math.sin(this.pitch) * d,
-      this.target.z + Math.cos(this.pitch) * d,
-    ).add(this.shakeOffset);
-    c.up.set(0, 1, 0);
-    c.lookAt(this.target.x + this.shakeOffset.x, 0, this.target.z + this.shakeOffset.z);
+    this.shakeX = (Math.random() - 0.5) * this.shakeAmount;
+    this.shakeY = (Math.random() - 0.5) * this.shakeAmount;
   }
 
-  /** World units per screen pixel at the target (approximate, for UI sizing). */
-  worldPerPixel(viewportH) {
-    const tanV = Math.tan((this.camera.fov * Math.PI) / 360);
-    return (2 * tanV * this.distance * this.view.distScale) / viewportH;
+  /** True while the glass is still swinging toward its mark (so the picture must be redrawn). */
+  get settling() {
+    return Math.abs(this.goal.scale / this.scale - 1) > 0.002
+      || Math.hypot(this.goal.x - this.x, this.goal.y - this.y) * this.scale > 0.3
+      || this.shakeAmount > 0.05;
+  }
+
+  /** World point to screen pixels. */
+  toScreen(x, y) {
+    return {
+      x: (x - this.x) * this.scale + this.w / 2 + this.shakeX,
+      y: (y - this.y) * this.scale + this.h / 2 + this.shakeY,
+    };
+  }
+
+  /** Screen pixels to a world point. */
+  toWorld(px, py) {
+    return {
+      x: (px - this.w / 2 - this.shakeX) / this.scale + this.x,
+      y: (py - this.h / 2 - this.shakeY) / this.scale + this.y,
+    };
+  }
+
+  /** World units per screen pixel. */
+  worldPerPixel() {
+    return 1 / this.scale;
+  }
+
+  /** Set a 2D context to draw in world units (after its pixel ratio transform `dpr`). */
+  apply(ctx, dpr) {
+    const s = this.scale * dpr;
+    ctx.setTransform(s, 0, 0, s, (this.w / 2 + this.shakeX - this.x * this.scale) * dpr, (this.h / 2 + this.shakeY - this.y * this.scale) * dpr);
   }
 }

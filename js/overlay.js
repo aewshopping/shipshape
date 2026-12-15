@@ -1,198 +1,177 @@
-// Flat on-the-water planning graphics: where each ship can reach, the
-// planned course, the ghost ship at the end point, broadside firing arcs and
-// markers showing where ordered broadsides would bear.
+// Planning graphics painted flat on the sea: where each ship can reach, the
+// course plotted, the ghost ship at its end, the broadside firing arcs and the
+// markers showing where ordered broadsides would bear. Drawn in screen pixels
+// on the battle map's canvas, in the same inked cartoon style as the ships.
 
-import * as THREE from 'three';
 import { GUNS, SIDES, TURN_TIME } from './config.js';
 import { commandFromUV, poseAt } from './movement.js';
-import { buildGhostModel } from './shipModel.js';
+import { ShipArt } from './shipArt.js';
 
-export const SIDE_COLORS = { port: 0xff5d5d, starboard: 0x3fe08a }; // navigation-light colours
-export const ENEMY_ARC_COLOR = 0xffbe3d;
+const TAU = Math.PI * 2;
+const INK = 'rgba(20, 14, 9, 0.55)';
 
-/** Material that draws over the ocean but under the ships. */
-function surfaceMaterial(color, opacity) {
-  return new THREE.MeshBasicMaterial({
-    color,
-    opacity,
-    transparent: false,
-    depthTest: false,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.CustomBlending,
-    blendSrc: THREE.SrcAlphaFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
-  });
-}
+export const SIDE_COLORS = { port: '#ff5d5d', starboard: '#3fe08a' }; // navigation-light colours
+export const ENEMY_ARC_COLOR = '#ffbe3d';
 
-const OVERLAY_Y = 0.5;
+/** Which way a side's guns point, as a world angle, for a ship heading `h` (starboard is to her right). */
+const sideAngle = (side, h) => h + (side === 'starboard' ? Math.PI / 2 : -Math.PI / 2);
 
 /** Broadside wedges that follow a ship and show reload state. */
 export class ArcDisplay {
-  /**
-   * @param {THREE.Scene} scene
-   * @param {number|{port:number,starboard:number}} color one colour or one per side
-   */
-  constructor(scene, color, { baseOpacity = 0.2, renderOrder = 1, sides = SIDES, range = GUNS.range } = {}) {
-    this.group = new THREE.Group();
+  /** @param {string|{port:string,starboard:string}} color one colour or one per side */
+  constructor(color, { baseOpacity = 0.2, sides = SIDES, range = GUNS.range, outline = true } = {}) {
     this.baseOpacity = baseOpacity;
+    this.outline = outline;
+    this.visible = true;
+    this.pose = { x: 0, y: 0, heading: 0 };
     this.sides = {};
     for (const side of sides) {
-      const c = typeof color === 'object' ? color[side] : color;
-      const centre = side === 'starboard' ? -Math.PI / 2 : Math.PI / 2;
-      const start = centre - GUNS.arcHalf;
-      const len = GUNS.arcHalf * 2;
-      const fill = new THREE.Mesh(new THREE.BufferGeometry(), surfaceMaterial(c, baseOpacity));
-      fill.renderOrder = renderOrder;
-      const edge = new THREE.Mesh(new THREE.BufferGeometry(), surfaceMaterial(c, 0.75));
-      edge.renderOrder = renderOrder;
-      this.group.add(fill, edge);
-      this.sides[side] = { fill, edge, start, len, lastFrac: -1, lastRange: -1 };
+      this.sides[side] = { color: typeof color === 'object' ? color[side] : color, range, frac: 1, fill: baseOpacity, edge: 0.9 };
     }
-    this.group.position.y = OVERLAY_Y;
-    scene.add(this.group);
-    this.setRange(range);
   }
 
-  set visible(v) {
-    this.group.visible = v;
-  }
-
-  /** Change the drawn range (e.g. shorter for chain shot): a number, or {port, starboard}. */
+  /** Change the drawn range (e.g. shorter for grape): a number, or {port, starboard}. */
   setRange(range) {
     for (const side of Object.keys(this.sides)) {
-      const s = this.sides[side];
-      const r = typeof range === 'number' ? range : range[side] ?? GUNS.range;
-      s.range = r;
-      if (s.lastRange === r) continue;
-      s.lastRange = r;
-      s.lastFrac = -1;
-      s.fill.geometry.dispose();
-      const g = new THREE.RingGeometry(4, r, 24, 1, s.start, s.len);
-      g.rotateX(-Math.PI / 2);
-      s.fill.geometry = g;
+      this.sides[side].range = typeof range === 'number' ? range : range[side] ?? GUNS.range;
     }
   }
 
-  setPose(x, z, heading) {
-    this.group.position.set(x, OVERLAY_Y, z);
-    this.group.rotation.y = -heading;
+  setPose(x, y, heading) {
+    this.pose = { x, y, heading };
   }
 
   /** fracs: {port, starboard} reload fractions in [0,1]; 1 = loaded. */
   setReload(fracs, emphasis = 1) {
     for (const side of Object.keys(this.sides)) {
       const s = this.sides[side];
-      const f = Math.round((fracs[side] ?? 1) * 40) / 40;
+      const f = Math.max(0, Math.min(1, fracs[side] ?? 1));
       const loaded = f >= 1;
-      s.fill.material.opacity = this.baseOpacity * emphasis * (loaded ? 1 : 0.35);
-      s.edge.material.opacity = (loaded ? 0.9 : 0.55) * emphasis;
-      if (f !== s.lastFrac) {
-        s.lastFrac = f;
-        s.edge.geometry.dispose();
-        const len = Math.max(0.001, s.len * f);
-        const g = new THREE.RingGeometry(s.range - 3, s.range, 24, 1, s.start + (s.len - len) / 2, len);
-        g.rotateX(-Math.PI / 2);
-        s.edge.geometry = g;
+      s.frac = f;
+      s.fill = this.baseOpacity * emphasis * (loaded ? 1 : 0.35);
+      s.edge = (loaded ? 0.9 : 0.55) * emphasis;
+    }
+  }
+
+  /** Each wedge: a wash of colour, a thin inked rim, and a bold band at the edge that fills as the guns load. */
+  draw(ctx, cam) {
+    if (!this.visible) return;
+    const c = cam.toScreen(this.pose.x, this.pose.y);
+    const s = cam.scale;
+    for (const side of Object.keys(this.sides)) {
+      const d = this.sides[side];
+      const mid = sideAngle(side, this.pose.heading);
+      const a0 = mid - GUNS.arcHalf;
+      const a1 = mid + GUNS.arcHalf;
+      const r0 = 4 * s;
+      const r1 = d.range * s;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r1, a0, a1);
+      ctx.arc(c.x, c.y, r0, a1, a0, true);
+      ctx.closePath();
+      ctx.globalAlpha = d.fill;
+      ctx.fillStyle = d.color;
+      ctx.fill();
+      if (this.outline) {
+        ctx.globalAlpha = Math.min(1, d.fill * 3);
+        ctx.strokeStyle = d.color;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([5, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (d.frac > 0.001) {
+        const half = GUNS.arcHalf * d.frac;
+        const band = Math.max(3, Math.min(6, 3 * s));
+        ctx.globalAlpha = d.edge;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = band + 2.5;
+        ctx.strokeStyle = INK;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r1 - band / 2, mid - half, mid + half);
+        ctx.stroke();
+        ctx.lineWidth = band;
+        ctx.strokeStyle = d.color;
+        ctx.stroke();
       }
     }
+    ctx.globalAlpha = 1;
   }
 }
 
-/** A filled region covering every end point a ship can reach this turn. */
+/** The region covering every end point a ship can reach this turn. */
 class ReachFan {
-  constructor(parent, color, opacity) {
+  constructor(color, opacity) {
     this.NU = 6;
     this.NV = 24;
-    const verts = new Float32Array((this.NU + 1) * (this.NV + 1) * 3);
-    const idx = [];
-    for (let i = 0; i < this.NU; i++) {
-      for (let j = 0; j < this.NV; j++) {
-        const a = i * (this.NV + 1) + j;
-        const c = a + (this.NV + 1);
-        idx.push(a, c, a + 1, a + 1, c, c + 1);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-    geo.setIndex(idx);
-    this.mesh = new THREE.Mesh(geo, surfaceMaterial(color, opacity));
-    this.mesh.renderOrder = 1;
-    this.mesh.frustumCulled = false;
-    parent.add(this.mesh);
+    this.color = color;
+    this.opacity = opacity;
+    this.visible = true;
+    this.points = []; // (NU+1)×(NV+1) end points, by speed then rudder
   }
 
   setShip(ship) {
     const pose = ship.pose;
-    const pos = this.mesh.geometry.attributes.position;
+    this.points = [];
     for (let i = 0; i <= this.NU; i++) {
       for (let j = 0; j <= this.NV; j++) {
-        const p = poseAt(pose, commandFromUV(i / this.NU, (j / this.NV) * 2 - 1, ship));
-        pos.setXYZ(i * (this.NV + 1) + j, p.x, OVERLAY_Y, p.y);
+        this.points.push(poseAt(pose, commandFromUV(i / this.NU, (j / this.NV) * 2 - 1, ship)));
       }
     }
-    pos.needsUpdate = true;
-    this.mesh.geometry.computeBoundingSphere();
   }
 
-  get positions() {
-    return this.mesh.geometry.attributes.position;
+  /** Fill the reach and dash round its rim. */
+  draw(ctx, cam) {
+    if (!this.visible || !this.points.length) return;
+    const { NU, NV } = this;
+    const at = (i, j) => cam.toScreen(this.points[i * (NV + 1) + j].x, this.points[i * (NV + 1) + j].y);
+    // Each strip between two speeds, so a fan that folds over itself still fills.
+    ctx.fillStyle = this.color;
+    ctx.globalAlpha = this.opacity;
+    ctx.beginPath();
+    for (let i = 0; i < NU; i++) {
+      let p = at(i, 0);
+      ctx.moveTo(p.x, p.y);
+      for (let j = 1; j <= NV; j++) { p = at(i, j); ctx.lineTo(p.x, p.y); }
+      for (let j = NV; j >= 0; j--) { p = at(i + 1, j); ctx.lineTo(p.x, p.y); }
+      ctx.closePath();
+    }
+    ctx.fill('nonzero');
+    // The rim: full sail at the far edge, the hardest turns at the sides.
+    ctx.globalAlpha = Math.min(1, this.opacity * 4);
+    ctx.strokeStyle = this.color;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    let p = at(0, 0);
+    ctx.moveTo(p.x, p.y);
+    for (let i = 1; i <= NU; i++) { p = at(i, 0); ctx.lineTo(p.x, p.y); }
+    for (let j = 1; j <= NV; j++) { p = at(NU, j); ctx.lineTo(p.x, p.y); }
+    for (let i = NU - 1; i >= 0; i--) { p = at(i, NV); ctx.lineTo(p.x, p.y); }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
   }
 }
 
 /** Planning overlay for one ship: her reach, the course plotted, the ghost at its end and bearing markers. */
 export class PlanOverlay {
-  constructor(scene, team) {
-    this.scene = scene;
-    this.group = new THREE.Group();
-    scene.add(this.group);
-
-    this.fan = new ReachFan(this.group, 0xffffff, 0.13);
-    this.enemyFan = new ReachFan(this.group, ENEMY_ARC_COLOR, 0.1);
-
-    // Course ribbon (rebuilt as the plan changes).
-    this.path = new THREE.Mesh(new THREE.BufferGeometry(), surfaceMaterial(0xffffff, 0.95));
-    this.path.renderOrder = 2;
-    this.path.frustumCulled = false;
-    this.group.add(this.path);
-
-    // Ghost ship at the end of the course.
-    const ghost = buildGhostModel(team);
-    this.ghost = ghost.root;
-    this.ghostMat = ghost.material;
-    this.group.add(this.ghost);
-
-    // Grab handle ring around the ghost.
-    this.handle = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), surfaceMaterial(0xffcf5a, 0.95));
-    this.handle.geometry.rotateX(-Math.PI / 2);
-    this.handle.renderOrder = 3;
-    this.group.add(this.handle);
-    this.handleFill = new THREE.Mesh(new THREE.CircleGeometry(1, 48), surfaceMaterial(0xffcf5a, 0.16));
-    this.handleFill.geometry.rotateX(-Math.PI / 2);
-    this.handleFill.renderOrder = 2;
-    this.group.add(this.handleFill);
+  constructor(team) {
+    this.team = team;
+    this.fan = new ReachFan('#ffffff', 0.13);
+    this.enemyFan = new ReachFan(ENEMY_ARC_COLOR, 0.1);
+    this.art = new ShipArt();
+    this.ship = null;
 
     // Faint arcs at the planned end point.
-    this.ghostArcs = new ArcDisplay(scene, 0xffffff, { baseOpacity: 0.06, renderOrder: 1 });
+    this.ghostArcs = new ArcDisplay('#ffffff', { baseOpacity: 0.06, outline: false });
 
     // Bearing markers: where a side ordered to fire as she bears would first
     // bear if the enemy held its course. A disc on the course plus that arc.
     this.markers = {};
     for (const side of SIDES) {
-      const color = SIDE_COLORS[side];
-      const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 32), surfaceMaterial(color, 0.7));
-      disc.geometry.rotateX(-Math.PI / 2);
-      disc.renderOrder = 4;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.2, 32), surfaceMaterial(0xffffff, 0.8));
-      ring.geometry.rotateX(-Math.PI / 2);
-      ring.renderOrder = 4;
-      const g = new THREE.Group();
-      g.add(disc, ring);
-      g.visible = false;
-      this.group.add(g);
-      const arc = new ArcDisplay(scene, color, { baseOpacity: 0.24, renderOrder: 2, sides: [side] });
-      arc.visible = false;
-      this.markers[side] = { group: g, arc, time: null, pose: null };
+      const arc = new ArcDisplay(SIDE_COLORS[side], { baseOpacity: 0.24, sides: [side] });
+      this.markers[side] = { arc, time: null, pose: null, at: null };
     }
 
     this.samples = [];
@@ -200,19 +179,10 @@ export class PlanOverlay {
     this.handleRadius = 24;
     this.markerRadius = 9;
     this.dragging = null; // 'ghost' | null
-    this._visible = true;
+    this.visible = true;
     this.reveal = false;
     this.enemyFanOn = true;
-  }
-
-  set visible(v) {
-    this._visible = v;
-    this.group.visible = v;
-    this.ghostArcs.visible = v && !this.reveal;
-    for (const side of SIDES) {
-      const m = this.markers[side];
-      m.arc.visible = v && m.time != null && !this.reveal;
-    }
+    this.time = 0;
   }
 
   /**
@@ -221,27 +191,21 @@ export class PlanOverlay {
    */
   setReveal(on) {
     this.reveal = on;
-    this.fan.mesh.visible = !on;
-    this.enemyFan.mesh.visible = !on && this.enemyFanOn;
-    this.handle.visible = !on;
-    this.handleFill.visible = !on;
-    this.visible = this._visible;
+    this.fan.visible = !on;
+    this.enemyFan.visible = !on && this.enemyFanOn;
     this.#placeMarkers();
   }
 
-  get visible() {
-    return this._visible;
-  }
-
-  /** Rebuild the reachable fans for the player and the enemy. */
+  /** Work out where the ship and her enemy could reach this turn. */
   setStart(ship, enemy) {
+    this.ship = ship;
     this.fan.setShip(ship);
     this.enemyFanOn = !!(enemy && enemy.alive);
     if (this.enemyFanOn) this.enemyFan.setShip(enemy);
-    this.enemyFan.mesh.visible = this.enemyFanOn && !this.reveal;
+    this.enemyFan.visible = this.enemyFanOn && !this.reveal;
   }
 
-  /** Update the course ribbon, ghost and arcs for a command. */
+  /** Update the course, ghost and arcs for a command. */
   setPlan(pose, cmd, { worldPerPx = 1, reload, range = GUNS.range } = {}) {
     const end = poseAt(pose, cmd);
     this.endPose = end;
@@ -256,56 +220,13 @@ export class PlanOverlay {
       if (i > 0) cum.push(cum[i - 1] + Math.hypot(samples[i].x - samples[i - 1].x, samples[i].y - samples[i - 1].y));
     }
     this.samples = samples;
-    const total = cum[N];
-    const at = (dist) => {
-      let i = 1;
-      while (i < N && cum[i] < dist) i++;
-      const span = cum[i] - cum[i - 1] || 1;
-      const f = Math.max(0, Math.min(1, (dist - cum[i - 1]) / span));
-      const a0 = samples[i - 1];
-      const a1 = samples[i];
-      return { x: a0.x + (a1.x - a0.x) * f, y: a0.y + (a1.y - a0.y) * f, heading: a0.heading + (a1.heading - a0.heading) * f };
-    };
-
-    // Dashed ribbon, ending behind the ghost.
-    const width = Math.max(2.2, worldPerPx * 5);
-    const stopAt = Math.max(0, total - 17);
-    const dash = Math.max(5, worldPerPx * 14);
-    const gap = dash * 0.6;
-    const positions = [];
-    const pushQuad = (a, b) => {
-      const ax = -Math.sin(a.heading) * width / 2;
-      const az = Math.cos(a.heading) * width / 2;
-      const bx = -Math.sin(b.heading) * width / 2;
-      const bz = Math.cos(b.heading) * width / 2;
-      positions.push(
-        a.x - ax, OVERLAY_Y, a.y - az, a.x + ax, OVERLAY_Y, a.y + az, b.x - bx, OVERLAY_Y, b.y - bz,
-        b.x - bx, OVERLAY_Y, b.y - bz, a.x + ax, OVERLAY_Y, a.y + az, b.x + bx, OVERLAY_Y, b.y + bz,
-      );
-    };
-    for (let d = 16; d < stopAt; d += dash + gap) {
-      const d1 = Math.min(stopAt, d + dash);
-      const steps = Math.max(1, Math.ceil((d1 - d) / 3));
-      for (let k = 0; k < steps; k++) {
-        pushQuad(at(d + ((d1 - d) * k) / steps), at(d + ((d1 - d) * (k + 1)) / steps));
-      }
-    }
-    this.path.geometry.dispose();
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    this.path.geometry = g;
-
-    this.ghost.position.set(end.x, 0, end.y);
-    this.ghost.rotation.y = -end.heading;
+    this.cum = cum;
 
     this.ghostArcs.setRange(range);
     this.ghostArcs.setPose(end.x, end.y, end.heading);
     if (reload) this.ghostArcs.setReload(reload, 1);
 
     this.handleRadius = Math.max(22, worldPerPx * 38);
-    this.handle.position.set(end.x, OVERLAY_Y, end.y);
-    this.handleFill.position.copy(this.handle.position);
-
     this.markerRadius = Math.max(5, worldPerPx * 14);
     this.range = range;
     this.#placeMarkers();
@@ -333,17 +254,15 @@ export class PlanOverlay {
     for (const side of SIDES) {
       const m = this.markers[side];
       const on = m.time != null && this.samples.length > 0 && !this.reveal;
-      m.group.visible = on;
-      m.arc.visible = on && this._visible;
-      if (!on) { m.pose = null; continue; }
+      m.arc.visible = on;
+      if (!on) { m.pose = null; m.at = null; continue; }
       const p = this.poseAtTime(m.time);
       m.pose = p;
       // Nudge the disc out toward its own side so port and starboard markers
       // at the same moment don't sit on top of each other.
       const s = side === 'starboard' ? 1 : -1;
       const off = this.markerRadius * 1.5;
-      m.group.position.set(p.x - Math.sin(p.heading) * off * s, OVERLAY_Y, p.y + Math.cos(p.heading) * off * s);
-      m.group.scale.setScalar(this.markerRadius);
+      m.at = { x: p.x - Math.sin(p.heading) * off * s, y: p.y + Math.cos(p.heading) * off * s };
       m.arc.setRange(this.range[side] ?? this.range);
       m.arc.setPose(p.x, p.y, p.heading);
       m.arc.setReload({ [side]: 1 }, 1);
@@ -351,16 +270,98 @@ export class PlanOverlay {
   }
 
   update(time) {
-    const pulse = this.dragging === 'ghost' ? 1.12 : 1 + Math.sin(time * 4) * 0.06;
-    const r = this.handleRadius * pulse;
-    this.handle.scale.setScalar(r);
-    this.handleFill.scale.setScalar(r);
-    this.handle.material.opacity = this.dragging === 'ghost' ? 1 : 0.85;
-    this.ghostMat.opacity = 0.42 + Math.sin(time * 3) * 0.06;
+    this.time = time;
+  }
+
+  /** Where she and her enemy could reach: drawn first, under everything else. */
+  drawFans(ctx, cam) {
+    if (!this.visible) return;
+    this.enemyFan.draw(ctx, cam);
+    this.fan.draw(ctx, cam);
+  }
+
+  /** The course, the arcs at its end and where the guns would bear, the ghost and her handle. */
+  draw(ctx, cam) {
+    if (!this.visible || !this.endPose) return;
+    const time = this.time;
+    const end = this.endPose;
+    if (!this.reveal) this.ghostArcs.draw(ctx, cam);
+    for (const side of SIDES) this.markers[side].arc.draw(ctx, cam);
+    this.#course(ctx, cam);
+
+    // The ghost: where she'll be when the turn is done.
+    const g = cam.toScreen(end.x, end.y);
+    if (this.ship) {
+      ctx.globalAlpha = 0.75 + Math.sin(time * 3) * 0.1;
+      this.art.draw(ctx, this.ship, { x: g.x, y: g.y, rot: end.heading, s: cam.scale, time, ghost: true });
+      ctx.globalAlpha = 1;
+    }
+
+    // The gold ring you drag her by, breathing gently.
+    if (!this.reveal) {
+      const pulse = this.dragging === 'ghost' ? 1.12 : 1 + Math.sin(time * 4) * 0.06;
+      const r = this.handleRadius * pulse * cam.scale;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, r, 0, TAU);
+      ctx.fillStyle = 'rgba(255, 207, 90, 0.16)';
+      ctx.fill();
+      ctx.lineWidth = Math.max(4, r * 0.14) + 2.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.lineWidth = Math.max(4, r * 0.14);
+      ctx.strokeStyle = this.dragging === 'ghost' ? '#ffd76a' : '#ffcf5a';
+      ctx.stroke();
+    }
+  }
+
+  /** Bearing markers: drawn last, over the ships, so they're never lost under a hull. */
+  drawMarkers(ctx, cam) {
+    if (!this.visible || this.reveal) return;
     for (const side of SIDES) {
       const m = this.markers[side];
-      if (!m.group.visible) continue;
-      m.group.scale.setScalar(this.markerRadius * (1 + Math.sin(time * 5) * 0.08));
+      if (!m.at) continue;
+      const p = cam.toScreen(m.at.x, m.at.y);
+      const r = this.markerRadius * cam.scale * (1 + Math.sin(this.time * 5) * 0.08);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, TAU);
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = SIDE_COLORS[side];
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = Math.max(2, r * 0.2) + 2;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.lineWidth = Math.max(2, r * 0.2);
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
     }
+  }
+
+  /** The course plotted: a bold dashed line, inked like the ships, stopping short of the ghost. */
+  #course(ctx, cam) {
+    const s = this.samples;
+    if (s.length < 2) return;
+    const cum = this.cum;
+    const total = cum[cum.length - 1];
+    const start = 16;
+    const stop = total - 17;
+    if (stop <= start) return;
+    ctx.beginPath();
+    let first = true;
+    for (let i = 0; i < s.length; i++) {
+      if (cum[i] < start || cum[i] > stop) continue;
+      const p = cam.toScreen(s[i].x, s[i].y);
+      if (first) { ctx.moveTo(p.x, p.y); first = false; } else ctx.lineTo(p.x, p.y);
+    }
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([14, 9]);
+    ctx.lineWidth = 7.5;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 }

@@ -14,13 +14,18 @@ python3 -m http.server 8000
 
 (It has to be served over HTTP, not opened as a `file://` URL, because browsers block ES modules from local files.)
 
-The only dependency is [three.js](https://threejs.org/). It loads from the jsDelivr CDN through the import map in `index.html`.
+There are no dependencies. The whole battle is drawn flat, top-down, on a plain 2D canvas, in a bright inked
+cartoon style: honey-coloured decks, cream (or, on the Black Gannet, dark) canvas, white puffs of smoke and
+picture-book waves. It keeps the drawing light so a phone's battery lasts, and it draws only a few times a second
+while nothing is moving.
 
 ## How it plays
 
 * **Plan.** Drag the glowing ring (the ghost ship) to choose where your ship will be at the end of the turn.
   You can also tap anywhere on the sea to send the ghost toward that point. The ghost snaps to the nearest
   position your ship can reach.
+* **Look about.** Pinch with two fingers to zoom in or out (the mouse wheel does it too), and drag the sea to pan.
+  Zoom right in and you can watch every man at his work on deck. Tap 🔭 to have the view follow the action again.
 * **Speed vs. turning.** A short move is slow and lets you turn more sharply. A long move is fast but can only
   turn gently. Even at normal sailing speed (8) a ship turns at most 55° per turn (28° at full speed), so you can't
   spin away from an enemy who has worked round to your stern.
@@ -64,7 +69,7 @@ on one screen:
 * **Then watch together.** When both have given orders, both ships sail at once. Each captain's plotted course and
   ghost ship are shown, so you see what the other meant to do, and any change of shot is called out over the ship.
 * **Look over the damage.** When the turn has played out, the ships heave to and wait. Open either ship's deck plan,
-  change the camera view, and take your time. Then press **Next Turn** (or Enter) to bring up the Kestrel captain's
+  zoom in and look about, and take your time. Then press **Next Turn** (or Enter) to bring up the Kestrel captain's
   handover screen.
 * **Whose turn it is.** The Kestrel's captain always plans first, then the Black Gannet's. The colours tell you the
   stage: a border round the screen, the turn box and the big button are blue while the Kestrel's captain gives
@@ -200,8 +205,8 @@ ship with the following:
 * her own guns going off, recoiling with a flash and smoke
 
 Below the plan it shows the water, the crew left out of the full complement (for example 31/40), guns and sails, the leak and pump rates, how many hands are on each
-job, and whether her captain is still on deck. Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the camera keeps
-both ships in view beside it. Tap ✕ or press **Escape** to close it.
+job, and whether her captain is still on deck. Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the view keeps
+both ships in sight beside it. Tap ✕ or press **Escape** to close it.
 
 ### Ramming
 
@@ -217,8 +222,9 @@ both ships in view beside it. Tap ✕ or press **Escape** to close it.
 
 Both ships have exactly the same speed, turning, guns, crew and range.
 
-Controls work with touch, mouse or pen. 🔭 changes the camera angle (top-down, angled, low side-on). You can still plot
-your course in any view. **V** also changes the camera, **Q**/**E** switch fire as she bears on or off for port/starboard, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
+Controls work with touch, mouse or pen. Pinch (or turn the mouse wheel) to zoom and drag the sea to pan; the view then
+stays where you put it. 🔭 brings back a view that follows the action, and each further tap pulls it closer: both ships,
+close in on yours, and right down on her deck. You can plot your course at any zoom. **V** does the same as 🔭, **Q**/**E** switch fire as she bears on or off for port/starboard, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
 since the first tap only asks. **T** changes the watch speed.
 
 ## Code layout
@@ -228,7 +234,7 @@ All code is plain ES modules in `js/`:
 | File | Purpose |
 | --- | --- |
 | `main.js` | Entry point and animation loop |
-| `game.js` | Renderer, scene, one- and two-player modes, turn phases (planning → executing → review in two-player games, or ending), battle settings, handover between captains, watch speed |
+| `game.js` | The battle map's canvas and what's drawn on it, the frame rate (lower while nothing moves), one- and two-player modes, turn phases (planning → executing → review in two-player games, or ending), battle settings, handover between captains, watch speed |
 | `config.js` | Tunable constants shared by both ships (speeds, turn limits, guns, ammo, ram damage) |
 | `movement.js` | Turning movement with momentum (speed window per turn), sail speed cap and steering loss, drag-to-command search |
 | `ship.js` | Ship state (momentum-driven speed, top speed from canvas, flooding and crew), firing-arc checks |
@@ -236,15 +242,15 @@ All code is plain ES modules in `js/`:
 | `hitbox.js` | Hull outline and rigging volumes; which face was struck; hull-to-hull contact |
 | `combat.js` | "Fire as she bears" orders (gun by gun), laying the guns, cannonball flight, hull and rigging hits, musketry, ramming, collisions, sinking and striking |
 | `ai.js` | Enemy captain: scores moves for broadsides, raking, ramming and safety; decides when to order fire; picks ammo |
-| `ocean.js` | Wave shader (Gerstner-style swell, foam, glints, cloud shadows) and matching JS wave height |
-| `shipModel.js` | Procedural low-poly ship model |
-| `shipView.js` | Ship bobbing, heel, recoil, wake, damage smoke, falling masts, dismounted guns, settling and sinking |
-| `overlay.js` | Planning visuals: both reach fans, course ribbon, ghost ship, predicted bearing markers, firing arcs |
-| `effects.js` / `particles.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
-| `camera.js` | Camera rig with auto-framing and switchable pitch |
-| `input.js` | Pointer-event drag handling |
+| `sea.js` | The cartoon sea and its wave crests |
+| `shipArt.js` | Draws a ship from above: hull, deck, guns, pumps, masts and sails, holes, water in the hold, and her crew at work (dots from far off, figures close to). Used by both the map and the deck plan |
+| `shipView.js` | A ship on the map: recoil, shudder, wake, damage smoke and sinking |
+| `overlay.js` | Planning visuals: both reach fans, course, ghost ship, predicted bearing markers, firing arcs |
+| `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
+| `camera.js` | The view: auto-framing, the telescope's zoom levels, pinch-zoom and pan |
+| `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
 | `ui.js` | DOM HUD (ship cards with water, sails and crew), floating water bars, damage pop-ups, battle settings, handover and result screens |
-| `deckView.js` | The ship's condition panel: a canvas deck plan and stats |
+| `deckView.js` | The ship's condition panel: the deck plan (drawn by `shipArt.js`) and stats |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
 Game logic (`movement`, `ship`, `shipboard`, `combat`, `ai`) has no rendering dependencies, so it can run headless in Node.

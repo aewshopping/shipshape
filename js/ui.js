@@ -253,7 +253,7 @@ export class UI {
   }
 
   setViewName(name) {
-    this.viewBtn.title = `Camera: ${name}`;
+    this.viewBtn.title = `Telescope: ${name} (V)`;
   }
 
   /** Tap a ship's card to see her condition. */

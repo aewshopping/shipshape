@@ -9,7 +9,7 @@ try {
 } catch (err) {
   console.error(err);
   document.querySelector('#overlay .panel').innerHTML =
-    '<h2>Can\'t start</h2><p class="subtitle">This game needs WebGL, which your browser does not seem to support.</p>';
+    '<h2>Can\'t start</h2><p class="subtitle">Something went wrong setting up the battle map. Try reloading the page.</p>';
   throw err;
 }
 
