@@ -45,9 +45,10 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
   edge of the arc. Give the order when you expect a close, square shot, and cancel it to hold your fire. A marker
   in the side's colour shows where on your course the guns would bear if the enemy held its course, with the arc
   drawn there. It's only a guess: the enemy moves at the same time as you.
-* **Each gun needs two hands.** A gun reloads in 7 seconds, a little over two turns, but only while its two-man crew
-  is at it, and it fires only while they are. A loaded gun with nobody at it is silent. Each side loads
-  separately. Crews go first to the side facing the enemy, to man the loaded guns and load the rest. Then they
+* **Each gun is served by two hands.** Every gun loads on its own. It reloads in 7 seconds, a little over two turns,
+  but only while its crew is at it, and it fires only while someone is. A loaded gun with nobody at it is silent.
+  When the hands run out, an odd man can serve a gun alone: he loads it at a quarter of the speed (28 seconds) and
+  can fire it. Each side loads separately. Crews go first to the side facing the enemy, to man the loaded guns and load the rest. Then they
   load the other side, and they run across the deck when the enemy changes sides. With a full crew both sides are
   served at once. With a thin crew, fewer guns are served. The fire button shows how many guns can fire this turn
   ("3 of 5 ready"). The strip along its bottom fills as the guns load. The enemy's loaded state is shown by its

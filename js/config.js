@@ -135,7 +135,8 @@ export const AMMO = Object.freeze({
 /** The crew. Each figure on the deck plan stands for a handful of men. */
 export const CREW = Object.freeze({
   count: 40,
-  gunCrew: 2,           // hands needed at a gun to load it or fire it
+  gunCrew: 2,           // hands at a gun to load it at full speed
+  loneHand: 0.25,       // a gun with only one man at it loads at this fraction of full speed (he can still fire it)
   strikeAt: 6,          // a ship with this few left strikes her colours...
   strikeGuns: 1,        // ...as does one with this few guns still working
   sailHands: 20,        // below this many crew she can't set full sail

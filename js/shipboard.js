@@ -188,13 +188,18 @@ export class Shipboard {
     return this.sideGuns(side).filter((g) => g.loaded === this.ammo[side]);
   }
 
-  /** Loaded guns on `side` with a full crew standing at them: the ones that can fire now. */
+  /** Loaded guns on `side` with at least one man standing at them: the ones that can fire now. */
   mannedGuns(side) {
-    return this.readyGuns(side).filter((g) => g.crewHere >= CREW.gunCrew);
+    return this.readyGuns(side).filter((g) => g.crewHere >= 1);
   }
 
   #loadTime(g) {
     return g.loaded ? GUNS.switchTime : GUNS.reload;
+  }
+
+  /** How fast a gun loads with `n` men at it, as a fraction of a full crew's speed. */
+  #loadRate(n) {
+    return n >= CREW.gunCrew ? 1 : n >= 1 ? CREW.loneHand : 0;
   }
 
   /** Hands free to serve the guns: everyone not pumping or plugging leaks. */
@@ -206,7 +211,8 @@ export class Shipboard {
 
   /**
    * Seconds until each working gun on `side` could fire: its crew getting to
-   * it (or running across the deck if nobody is there), then any loading left.
+   * it (or running across the deck if nobody is there), then any loading left,
+   * slower if only one man is serving it.
    */
   #gunTimes(side) {
     const times = [];
@@ -218,16 +224,17 @@ export class Shipboard {
         n++;
         walk = Math.max(walk, Math.hypot(c.task.x - c.x, c.task.y - c.y) / CREW.runSpeed);
       }
-      if (n < CREW.gunCrew) walk = CROSS_DECK;
-      const loading = g.loaded === this.ammo[side] ? 0 : (1 - g.progress) * this.#loadTime(g);
+      if (n === 0) walk = CROSS_DECK;
+      const rate = n === 0 ? 1 : this.#loadRate(n);
+      const loading = g.loaded === this.ammo[side] ? 0 : ((1 - g.progress) * this.#loadTime(g)) / rate;
       times.push(walk + loading);
     }
     return times.sort((p, q) => p - q);
   }
 
-  /** How many guns the crew can serve at once. */
+  /** How many guns the crew can serve at once (an odd man serves one alone). */
   #gunCrews() {
-    return Math.floor(this.#gunHands() / CREW.gunCrew);
+    return Math.ceil(this.#gunHands() / CREW.gunCrew);
   }
 
   /** Seconds until `side` could fire a gun (Infinity if it can't: no guns or no hands). */
@@ -487,10 +494,11 @@ export class Shipboard {
       else if (c.job === 'pump') t.target.crew++;
       else this.#work(c, dt);
     }
-    // A gun is loaded only while its full crew is at it.
+    // Each gun loads on its own, only while hands are at it: at full speed with its
+    // full crew, at a crawl with one man doing the work of two.
     for (const g of this.guns) {
-      if (!g.working || g.loaded === this.ammo[g.side] || g.crewHere < CREW.gunCrew) continue;
-      g.progress += dt / this.#loadTime(g);
+      if (!g.working || g.loaded === this.ammo[g.side] || g.crewHere < 1) continue;
+      g.progress += (dt * this.#loadRate(g.crewHere)) / this.#loadTime(g);
       if (g.progress >= 1) {
         g.loaded = this.ammo[g.side];
         g.progress = 0;
@@ -548,11 +556,13 @@ export class Shipboard {
    * otherwise the nearest free hand takes it.
    */
   #assign(facing) {
-    // Jobs come in groups that are filled whole or not at all: a gun needs
-    // its full crew. Lower priority numbers are more urgent.
+    // Jobs come in groups that are filled whole or not at all, except that a
+    // gun takes a single man when there's only one hand left for it (he loads
+    // it slowly). Lower priority numbers are more urgent.
     const groups = [];
     const slot = (key, job, x, y, target) => ({ key, job, x, y, target });
     const add = (priority, ...slots) => groups.push({ priority, slots });
+    const addGun = (priority, ...slots) => groups.push({ priority, slots, partial: true });
     const inflow = this.inflow;
 
     // Pumps: man them all once there's water in the hold, enough to match any inflow otherwise.
@@ -598,7 +608,7 @@ export class Shipboard {
       for (let k = 0; k < CREW.gunCrew; k++) {
         slots.push(slot(`g${g.id}.${k}`, job, g.x + (k - (CREW.gunCrew - 1) / 2) * 1.1, g.stationY, g));
       }
-      add(priority, ...slots);
+      addGun(priority, ...slots);
     }
 
     // Riggers repair canvas on masts that are still standing.
@@ -619,9 +629,11 @@ export class Shipboard {
     const chosen = [];
     let left = alive.length;
     for (const g of groups) {
-      if (g.slots.length > left) continue;
-      chosen.push(...g.slots);
-      left -= g.slots.length;
+      if (!left) break;
+      const take = g.slots.length <= left ? g.slots : g.partial ? g.slots.slice(0, left) : null;
+      if (!take) continue;
+      chosen.push(...take);
+      left -= take.length;
     }
     const byKey = new Map(chosen.map((t) => [t.key, t]));
 
