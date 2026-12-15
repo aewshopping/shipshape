@@ -49,6 +49,16 @@ export class UI {
     document.body.classList.toggle('two', two);
   }
 
+  /**
+   * Colour the screen by what's happening in a two-player game: `team` while
+   * that captain gives his orders, 'watch' as the turn plays out, 'review' while
+   * both look over the damage, null for none.
+   */
+  setStage(stage) {
+    if (stage) document.body.dataset.stage = stage;
+    else delete document.body.dataset.stage;
+  }
+
   /** Mark the card of the ship whose orders are being given (null: neither). */
   setActiveCard(team) {
     for (const [t, el] of Object.entries(this.cardEls)) el.classList.toggle('active', t === team);
@@ -69,10 +79,10 @@ export class UI {
    */
   showHandover({ team, name, other, turn, intro }, onReady) {
     this.overlay.innerHTML = `
-      <div class="panel handover">
+      <div class="panel handover ${team}">
         <p class="subtitle">Turn ${turn}</p>
         <h2 class="team-${team}">${name}</h2>
-        <p class="subtitle">Your orders, captain.<br><b>${other}'s captain: look away!</b></p>
+        <p class="subtitle">Captain, issue your orders.<br><b>${other}'s captain: look away!</b></p>
         ${intro ? '<p class="subtitle small">You each plot your move and give your orders in secret. Then both ships sail at once and you watch together.</p>' : ''}
         <button class="btn" type="button">Take the Helm</button>
       </div>`;

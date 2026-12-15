@@ -614,6 +614,52 @@ body.curtain #deck-panel { visibility: hidden; }
 /* Two players watching a turn play out: no one's gun buttons. */
 body.two.watching #gun-row { visibility: hidden; }
 
+/*
+ * Two players: the stage in colour. A border round the screen, the turn box and
+ * the big button are blue while the Kestrel's captain gives orders, red for the
+ * Black Gannet's, and neutral grey while the ships sail and the damage is reviewed.
+ */
+body.two[data-stage="player"] { --stage: var(--player); }
+body.two[data-stage="enemy"] { --stage: var(--enemy); }
+body.two[data-stage="watch"],
+body.two[data-stage="review"] { --stage: #c9d4dc; }
+
+#stage-frame { display: none; }
+body.two[data-stage] #stage-frame {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  border: 5px solid var(--stage);
+}
+body.two[data-stage] #turn-indicator { box-shadow: inset 0 0 0 3px var(--stage); }
+
+body.two[data-stage="player"] #btn-go,
+.handover.player .btn {
+  background: linear-gradient(180deg, #8ad6ff, #2b9be2);
+  color: #04243a;
+  box-shadow: 0 6px 0 #17689c, 0 10px 22px rgba(0, 0, 0, 0.3);
+}
+body.two[data-stage="enemy"] #btn-go,
+.handover.enemy .btn {
+  background: linear-gradient(180deg, #ff958b, #e0463b);
+  color: #3a0703;
+  box-shadow: 0 6px 0 #9c2a22, 0 10px 22px rgba(0, 0, 0, 0.3);
+}
+body.two[data-stage="watch"] #btn-go {
+  background: linear-gradient(180deg, #a7b3bc, #75848f);
+  color: #10181e;
+  box-shadow: 0 6px 0 #4b5861, 0 10px 22px rgba(0, 0, 0, 0.2);
+}
+body.two[data-stage="review"] #btn-go {
+  background: linear-gradient(180deg, #ffffff, #d3dce2);
+  color: #10181e;
+  box-shadow: 0 6px 0 #7f8d97, 0 10px 22px rgba(0, 0, 0, 0.3);
+}
+.handover.player { border-color: var(--player); }
+.handover.enemy { border-color: var(--enemy); }
+
 #hud, #controls { transition: opacity 0.4s; }
 
 /* ---------- Ship's condition (deck plan) ---------- */

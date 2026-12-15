@@ -47,9 +47,14 @@ on one screen:
   isn't shown to the other while he plans: her guns show the shot they held at the start of the turn.
 * **Then watch together.** When both have given orders, both ships sail at once. Each captain's plotted course and
   ghost ship are shown, so you see what the other meant to do, and any change of shot is called out over the ship.
-* **Taking turns fairly.** Who plans first swaps every turn. Each captain sees his own firing arcs in port and
-  starboard colours and his opponent's reach and arcs in amber, just as in a one-player game. The card of the ship
-  whose orders are being given is outlined in gold.
+* **Look over the damage.** When the turn has played out, the ships heave to and wait. Open either ship's deck plan,
+  change the camera view, and take your time. Then press **Next Turn** (or Enter) to bring up the Kestrel captain's
+  handover screen.
+* **Whose turn it is.** The Kestrel's captain always plans first, then the Black Gannet's. The colours tell you the
+  stage: a border round the screen, the turn box and the big button are blue while the Kestrel's captain gives
+  orders, red while the Black Gannet's does, and grey while the ships sail and the damage is looked over. Each
+  captain sees his own firing arcs in port and starboard colours and his opponent's reach and arcs in amber, just as
+  in a one-player game. The card of the ship whose orders are being given is outlined in gold.
 * **Rematches.** The result screen names the winner, shows both crews' losses, and keeps a running score for as long
   as you keep playing two-player battles. **Menu** goes back to the start screen.
 
@@ -87,12 +92,12 @@ on one screen:
     Higher hits smash across the deck, killing crew and dismounting guns.
   * **Chain shot:** two half-balls joined by a chain, fired high into the rigging. They tear sails and can bring
     down masts, but barely touch the hull. Shorter range and wider spread.
-  * **Grape shot:** a bag of small balls, nine to a gun, that fan out across a 90° arc, swept across the enemy's
-    deck. It only kills crew: no holes, no dismounted guns, no damage to the rigging. Each ball is traced across her
-    deck and usually carries on through the men it strikes, so a fan of lines sweeps the deck plan. It's murderous
-    close in: a full broadside at point blank cuts down more than half her crew (about 22 of 40), a close rake
-    through her stern about 16, one at 30 units abeam about 14, and one as she passes head to head 20 units off
-    about 15. It has half the range of round shot.
+  * **Grape shot:** a bag of small balls, fourteen to a gun, that fan out across a 90° arc, swept across the
+    enemy's deck. It only kills crew: no holes, no dismounted guns, no damage to the rigging. Each ball is traced
+    across her deck and goes on through every man it strikes, so a fan of lines sweeps the deck plan. It's
+    murderous close in: a full broadside at point blank or a close rake through her stern cuts down most of her
+    crew (about 32–34 of 40), one at 30 units abeam about 30, and one as she passes head to head 20 units off about
+    30. It has the same range as round shot, but the fan spreads thin far out: about 17 at 50 units, 7 at 80.
 
   **Before your first move** you can change either side's shot for free. After that, if a side's guns already
   hold the other type, they must be drawn and reloaded (4.5 seconds) before they can fire the new shot, and that
@@ -195,7 +200,7 @@ All code is plain ES modules in `js/`:
 | File | Purpose |
 | --- | --- |
 | `main.js` | Entry point and animation loop |
-| `game.js` | Renderer, scene, one- and two-player modes, turn phases (planning → executing → ending), handover between captains, watch speed |
+| `game.js` | Renderer, scene, one- and two-player modes, turn phases (planning → executing → review in two-player games, or ending), handover between captains, watch speed |
 | `config.js` | Tunable constants shared by both ships (speeds, turn limits, guns, ammo, ram damage) |
 | `movement.js` | Turning movement with momentum (speed window per turn), sail speed cap and steering loss, drag-to-command search |
 | `ship.js` | Ship state (momentum-driven speed, top speed from canvas, flooding and crew), firing-arc checks |

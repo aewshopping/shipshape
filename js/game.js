@@ -112,6 +112,9 @@ export class Game {
       } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'planning') {
         e.preventDefault();
         this.endPlanning();
+      } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'review') {
+        e.preventDefault();
+        this.#onGo();
       } else if (e.key === 't' || e.key === 'T') {
         this.#cycleSpeed();
       } else if ((e.key === 'r' || e.key === 'R') && this.phase !== 'title') {
@@ -261,14 +264,22 @@ export class Game {
     this.#setupBattle();
     this.phase = 'title';
     this.ui.setActiveCard(null);
+    this.ui.setStage(null);
     document.body.classList.remove('watching');
     this.ui.showTitle((mode) => this.start(mode));
   }
 
-  /** The big button: Set Sail while planning; while a turn plays out, the watch speed. */
+  /**
+   * The big button: Set Sail while planning; while a turn plays out, the watch
+   * speed; once two captains have looked over the damage, on to the next turn.
+   */
   #onGo() {
     if (this.phase === 'planning') this.endPlanning();
     else if (this.phase === 'executing' && this.time > this.goGuard) this.#cycleSpeed();
+    else if (this.phase === 'review' && this.time > this.goGuard) {
+      this.turn++;
+      this.beginPlanning();
+    }
   }
 
   /** Half, normal or double speed for watching the turns play out. */
@@ -303,12 +314,11 @@ export class Game {
       return;
     }
     // Two captains, one screen: each gives his orders in turn without seeing the
-    // other's. Who goes first alternates, so neither always waits.
+    // other's. The Kestrel's captain always goes first, so both know whose turn it is.
     this.turnStart = new Map(this.ships.map((s) => [s, this.#snapshot(s)]));
     this.plans = new Map();
-    const order = this.turn % 2 ? [this.player, this.enemy] : [this.enemy, this.player];
-    this.planQueue = order.slice(1);
-    this.#startCaptain(order[0]);
+    this.planQueue = [this.enemy];
+    this.#startCaptain(this.player);
   }
 
   /** A ship's shot and guns as they stand, so a captain's choices can be hidden and put back. */
@@ -351,6 +361,7 @@ export class Game {
     this.ui.setPhase(two ? `${ship.name}: ${what.toLowerCase()}` : what);
     this.ui.setGo({ enabled: true, label: two && this.planQueue.length ? 'Hand Over' : 'Set Sail', progress: 0 });
     this.ui.setActiveCard(two ? ship.team : null);
+    this.ui.setStage(two ? ship.team : null);
     const hints = [
       'Drag the glowing ring to plot your course, then press Set Sail.',
       'Fire as she bears starts on for both sides: each gun fires as soon as it can hit. Tap Fire port (red) or Fire starboard (green) to turn it off or on again. Before your first move you can also change shot for free.',
@@ -408,6 +419,7 @@ export class Game {
       }
       document.body.classList.add('watching');
       this.ui.setActiveCard(null);
+      this.ui.setStage('watch');
     } else {
       this.overlay.visible = false;
       this.overlay.setOrders({ port: null, starboard: null });
@@ -431,6 +443,16 @@ export class Game {
       this.ui.setPhase(dead.length === 2 ? 'Both ships are lost!' : fate(dead[0]));
       this.ui.setGo({ enabled: false, label: 'Battle over', progress: 1 });
       this.ui.setActiveCard(null);
+      return;
+    }
+    if (this.mode === 'two') {
+      // Heave to between turns so both captains can look over the damage, open
+      // either ship's deck plan and change the view, before the next orders.
+      this.phase = 'review';
+      this.goGuard = this.time + 0.6; // a late tap on the speed button shouldn't skip it
+      this.ui.setStage('review');
+      this.ui.setPhase('Look over the damage');
+      this.ui.setGo({ enabled: true, label: 'Next Turn', progress: 0 });
       return;
     }
     this.turn++;

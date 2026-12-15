@@ -50,6 +50,9 @@ your course, then both ships play out 3 seconds at once. It's rendered in 3D (th
   behind a handover screen (`#startCaptain`, `ui.showHandover`). When he hands over, his shot choice is stashed and the
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs or deck plan gives it away.
+  The Kestrel always plans first. After each turn a two-player game sits in phase `'review'` (nothing moves) until
+  **Next Turn**. `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
+  colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time.
 
@@ -98,8 +101,9 @@ There is no test suite. Check changes in two ways.
    Average over many runs (it's random) and compare before and after a change. For whole battles, have
    `planEnemyMove` from `ai.js` steer both ships. Rough balance, as of the last tuning:
    * a battle lasts about 15–20 turns, and nearly all end in a sinking or a strike;
-   * one round-shot broadside at 30 units abeam kills about 7–8 men; grape about 14 there, about 22 (over half the
-     crew) at point blank abeam, about 16 raking her stern from 10 units, and about 15 passing head to head 20 units off;
+   * one round-shot broadside at 30 units abeam kills about 7–8 men; grape (out to full range, 14 balls a gun, each
+     going through every man it hits) about 30 there, about 34 at point blank abeam, about 32 raking her stern from
+     10 units, about 30 passing head to head 20 units off, and about 17 at 50 units;
    * about 0.3 masts are lost per battle;
    * the AI heaves to on only about 2% of its turns.
 
