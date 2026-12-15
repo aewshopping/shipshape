@@ -106,7 +106,7 @@ export class Shipboard {
     }
 
     // repair: progress (0-1) rebuilding a wrecked pump.
-    this.pumps = HOLD.pumps.map(([x, y], id) => ({ id, x, y, crew: 0, spin: 0, working: true, repair: 0, isPump: true }));
+    this.pumps = HOLD.pumps.map(([x, y], id) => ({ id, x, y, crew: 0, working: true, repair: 0, isPump: true }));
     this.masts = MASTS.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0, fallAge: 0 }));
     this.holes = [];      // { id, x, y, leak, start, size, below, patched }
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
@@ -536,7 +536,6 @@ export class Shipboard {
       }
     }
 
-    for (const p of this.pumps) if (p.crew && p.working) p.spin += dt * p.crew * 3;
     this.water = Math.max(0, Math.min(HOLD.capacity, this.water + (this.inflow - this.pumping) * dt));
 
     for (const m of this.masts) if (!m.up) m.fallAge += dt;

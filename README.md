@@ -214,14 +214,16 @@ in sight beside it. Tap ✕ or press **Escape** to close it.
 ### On the map
 
 Zoom right in on a ship (pinch, the mouse wheel, or 🔭 a few times) and her whole crew is there at work. Each man is
-a jolly tar in a striped jersey and his own hat, and he looks the same whatever his job; only what he's doing changes.
-You'll see men sponging and ramming home a gun, heaving up the next shot, standing by with a glowing linstock,
-clapping their hands to their ears as the gun goes off, heaving at a pump, kneeling to hammer a plank over a hole,
-hauling hand over hand on a line, and aiming, firing and reloading muskets. Others run to a new post. Hands with
-nothing to do wait in the waist, looking about, tapping a foot, stretching or dancing a hornpipe. The captain is at
-the wheel. The fallen lie on their backs where they dropped, their hats knocked off. The paths of recent shots
-and musket balls are streaked across her deck. You can zoom in until a single sailor stands a good part of the
-screen high.
+a jolly tar in a striped jersey and his own hat, and he looks the same whatever his job; only what he's doing
+changes. You'll see men sponging and ramming home a gun, heaving up the next shot, standing by with a glowing
+linstock, clapping their hands to their ears as the gun goes off, throwing their weight up and down on a pump's
+brake (even while you plan), kneeling to hammer a plank over a hole, hauling hand over hand on a line, and aiming,
+firing and reloading muskets. Others run to a new post. Hands with nothing to do wait in the waist, looking about,
+tapping a foot, stretching or dancing a hornpipe. The captain is at the wheel. The fallen lie still on their backs
+where they dropped, in a pool of blood, their hats knocked off; further out, each is a red blot on her deck. The sea
+fountains up through every open leak below the waterline, higher for a bigger hole. The paths of recent shots and
+musket balls are streaked across her deck. You can zoom in until a single sailor stands a good part of the screen
+high.
 
 ### Ramming
 
