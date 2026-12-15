@@ -12,8 +12,18 @@ let ballId = 1;
 
 /** How far from her middle, along her length, a gun captain will aim (her hull runs -16.5 to 17.5). */
 const LAY_REACH = 12;
-/** Shifts from a gun's natural aim point to try if he can't train his gun onto it, nearest first. */
+/** Shifts from a gun's chosen aim point to try if he can't train his gun onto it, nearest first. */
 const LAY_SHIFTS = [0, 3, -3, 6, -6, 9, -9, 12, -12, 15, -15, 18, -18, 21, -21, 24, -24];
+/** The spots along her hull (offsets from her middle) a gun captain picks among. */
+const AIM_SPOTS = Array.from({ length: 29 }, (_, i) => -14 + i);
+/**
+ * Gun captains spread their fire: each aims at a part of her that the other
+ * guns haven't just aimed at. A spot counts as covered for AIM.memory seconds
+ * within AIM.spacing of where a gun aimed; a captain who can only bear on
+ * covered spots waits up to AIM.patience seconds for a fresh part of her to
+ * swing into his arc, then fires anyway. Chain shot ignores this and goes for the masts.
+ */
+const AIM = { memory: 2.5, spacing: 5, patience: 0.9 };
 
 /**
  * The part of the target's hull opposite a gun: where the gun's line of fire,
@@ -35,39 +45,48 @@ function naturalAim(ox, oy, beamAngle, target) {
 }
 
 /**
- * Lay one gun, firing from (ox, oy), on a moving target: aim at the part of
- * her opposite the gun (plus `scatter`, the gun captain's own choice) if the
- * gun can be trained that far, otherwise at the nearest part of her it can
- * bear on, leading her by her present course and speed.
+ * Lay one gun, firing from (ox, oy), on a moving target: aim at `aimOff`
+ * along her hull (the gun captain's choice; by default the part of her
+ * opposite the gun) if the gun can be trained that far, otherwise at the
+ * nearest part of her it can bear on, leading her by her present course and speed.
  * Returns the bearing, the distance to the aim point and how far (radians)
  * beyond the gun's training limit that is (0 if the gun bears).
  */
-function layGun(ox, oy, beamAngle, target, scatter = 0) {
-  const tf = target.forward;
-  const v = target.velocity;
-  const natural = Math.max(-LAY_REACH, Math.min(LAY_REACH, naturalAim(ox, oy, beamAngle, target) + scatter));
+function layGun(ox, oy, beamAngle, target, aimOff = null) {
+  const natural = aimOff ?? naturalAim(ox, oy, beamAngle, target);
   let best = null;
   for (const shift of LAY_SHIFTS) {
     const off = natural + shift;
-    if (Math.abs(off) > LAY_REACH) continue;
-    let ax = target.x + tf.x * off;
-    let ay = target.y + tf.y * off;
-    let dist = Math.hypot(ax - ox, ay - oy);
-    for (let k = 0; k < 3; k++) {
-      const t = dist / GUNS.ballSpeed;
-      ax = target.x + tf.x * off + v.x * t;
-      ay = target.y + tf.y * off + v.y * t;
-      dist = Math.hypot(ax - ox, ay - oy);
-    }
-    let rel = Math.atan2(ay - oy, ax - ox) - beamAngle;
-    rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-    const over = Math.max(0, Math.abs(rel) - GUNS.arcHalf);
-    if (!best || over < best.over) best = { over, rel, dist };
-    if (over === 0) break;
+    if (Math.abs(off - 0.5) > 15.5) continue;
+    const lay = layAt(ox, oy, beamAngle, target, off);
+    if (!best || lay.over < best.over) best = lay;
+    if (lay.over === 0) break;
   }
   // Guns can only be trained so far round.
   const rel = Math.max(-GUNS.arcHalf, Math.min(GUNS.arcHalf, best.rel));
   return { ang: beamAngle + rel, dist: best.dist, over: best.over };
+}
+
+/**
+ * Lay a gun on the spot `off` along the target's hull, leading her by her
+ * present course and speed: the bearing relative to the beam, the distance,
+ * and how far (radians) beyond the gun's training limit that is.
+ */
+function layAt(ox, oy, beamAngle, target, off) {
+  const tf = target.forward;
+  const v = target.velocity;
+  let ax = target.x + tf.x * off;
+  let ay = target.y + tf.y * off;
+  let dist = Math.hypot(ax - ox, ay - oy);
+  for (let k = 0; k < 3; k++) {
+    const t = dist / GUNS.ballSpeed;
+    ax = target.x + tf.x * off + v.x * t;
+    ay = target.y + tf.y * off + v.y * t;
+    dist = Math.hypot(ax - ox, ay - oy);
+  }
+  let rel = Math.atan2(ay - oy, ax - ox) - beamAngle;
+  rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+  return { rel, dist, over: Math.max(0, Math.abs(rel) - GUNS.arcHalf) };
 }
 
 /** Where a gun at local x on `side` fires from, in world space. */
@@ -117,12 +136,17 @@ export class Combat {
     this.balls = [];
     this.queue = [];   // cannons waiting to fire (ripple broadside)
     this.events = [];
+    this.time = 0;
+    this.aims = new Map(); // firing ship -> [{ off, t }]: where her guns have lately aimed on the enemy
+    this.waiting = new Map(); // gun -> when it first bore but held for a fresh spot
   }
 
   reset() {
     this.balls.length = 0;
     this.queue.length = 0;
     this.events.length = 0;
+    this.aims.clear();
+    this.waiting.clear();
   }
 
   /** Drain events produced since the last call. */
@@ -133,6 +157,7 @@ export class Combat {
   }
 
   update(dt, ships) {
+    this.time += dt;
     this.#orders(ships);
     this.#muskets(ships);
     this.#updateQueue(dt);
@@ -160,27 +185,73 @@ export class Combat {
         if (Math.hypot(target.x - ship.x, target.y - ship.y) > range + SHIP.length) continue;
         const n = ship.sideNormal(side);
         const beam = Math.atan2(n.y, n.x);
-        const guns = manned.filter((g) => {
+        const guns = [];
+        for (const g of manned) {
           const o = muzzle(ship, side, g.x);
-          const lay = layGun(o.x, o.y, beam, target);
-          return lay.over === 0 && lay.dist <= range && lay.dist >= GUNS.minRange;
-        });
+          const off = this.#chooseAim(ship, side, g, o, beam, target, range);
+          if (off != null) guns.push({ gun: g, off });
+        }
         if (guns.length) this.#fire(ship, side, target, guns);
       }
     }
   }
 
-  /** Fire these guns, all of which bear on `target`. */
+  /**
+   * Where along the target's hull this gun's captain will aim, if he fires
+   * now, or null if his gun doesn't bear (or he's holding for a fresh spot).
+   * Round and grape go for a part of her the other guns haven't just hit,
+   * nearest the part opposite him; chain goes for a standing mast, the
+   * nearest that the other guns haven't just fired at.
+   * The choice is recorded at once, so the next gun along picks another spot.
+   */
+  #chooseAim(ship, side, gun, o, beam, target, range) {
+    const ammo = ship.ammo[side];
+    const natural = naturalAim(o.x, o.y, beam, target);
+    const masts = ammo === 'chain' ? target.board.masts.filter((m) => m.up).map((m) => m.x) : null;
+    const recent = (this.aims.get(ship) ?? []).filter((a) => this.time - a.t < AIM.memory);
+    let best = null;
+    for (const off of AIM_SPOTS) {
+      const lay = layAt(o.x, o.y, beam, target, off);
+      if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
+      let score;
+      let fresh = true;
+      if (masts?.length) {
+        // Chain: the nearest standing mast, sharing the fire out among them.
+        score = -Math.min(...masts.map((x) => Math.abs(off - x) + 4 * recent.filter((a) => Math.abs(a.off - x) < 2).length));
+      } else {
+        const gap = Math.min(AIM.spacing, ...recent.map((a) => Math.abs(off - a.off)));
+        fresh = gap >= AIM.spacing * 0.5;
+        score = gap - 0.05 * Math.abs(off - natural);
+      }
+      if (!best || score > best.score) best = { off, score, fresh };
+    }
+    if (!best) {
+      this.waiting.delete(gun);
+      return null;
+    }
+    if (!best.fresh) {
+      // Every part of her he can reach has just been hit: wait a moment for more of her to bear.
+      const since = this.waiting.get(gun);
+      if (since == null) this.waiting.set(gun, this.time);
+      if (since == null || this.time - since < AIM.patience) return null;
+    }
+    this.waiting.delete(gun);
+    recent.push({ off: best.off, t: this.time });
+    this.aims.set(ship, recent);
+    return best.off;
+  }
+
+  /** Fire these guns ({ gun, off }: each with the spot along her hull it's laid on), all of which bear on `target`. */
   #fire(ship, side, target, guns) {
     const ammo = ship.ammo[side];
     const aim = !!target;
     const steadiness = Math.abs(ship.turnRate);
-    ship.board.fire(guns);
+    ship.board.fire(guns.map((g) => g.gun));
     this.events.push({ type: 'broadside', ship, side, ammo, guns: guns.length, onTarget: aim });
-    guns.slice().sort(() => Math.random() - 0.5).forEach((gun, i) => {
+    guns.slice().sort(() => Math.random() - 0.5).forEach(({ gun, off }, i) => {
       this.queue.push({
         ship, side, ammo, gun, slot: gun.index, gx: gun.x, steadiness,
-        scatter: gauss() * 2.5, // each gun captain picks his own spot near the part of her opposite him
+        aimOff: off + gauss() * 0.8,
         target: aim ? target : null,
         delay: i * GUNS.stagger + rand(0, 0.03),
       });
@@ -248,7 +319,7 @@ export class Combat {
     }
   }
 
-  #spawnBall({ ship, side, ammo, slot, gx, steadiness, target, scatter }) {
+  #spawnBall({ ship, side, ammo, slot, gx, steadiness, target, aimOff }) {
     const kind = AMMO[ammo];
     const range = ammoRange(ammo);
     const n = ship.sideNormal(side);
@@ -258,7 +329,7 @@ export class Combat {
     let ang = beamAngle;
     let dist = range * 0.85;
     if (target && target.alive) {
-      const lay = layGun(ox, oy, beamAngle, target, scatter);
+      const lay = layGun(ox, oy, beamAngle, target, aimOff);
       ang = lay.ang;
       dist = lay.dist;
     }
@@ -270,11 +341,19 @@ export class Combat {
     const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError * kind.spread));
     let hAim = rand(kind.aimHeight[0], kind.aimHeight[1]) + gauss() * 1.5 * rangeFrac;
 
+    // Show the gun going off on the plan of the ship she fired at, where it really stands.
+    const victim = target ?? ship.foe;
+    if (victim?.alive) {
+      const at = toLocal(victim, ox, oy);
+      victim.board.foeFired(at.x, at.y, Math.cos(ang - victim.heading), Math.sin(ang - victim.heading));
+    }
+
     const h0 = GUNS.muzzleHeight;
     // Grape shot leaves the muzzle as a fan of small balls; other shot is one ball.
     const count = kind.pellets ?? 1;
     for (let k = 0; k < count; k++) {
-      const a = count > 1 ? ang + gauss() * kind.fan : ang;
+      // Grape spreads evenly across its fan, each ball jittered within its share of it.
+      const a = count > 1 ? ang + kind.fan * ((k + rand(0.1, 0.9)) / count - 0.5) : ang;
       const dk = count > 1 ? d * rand(0.92, 1.08) : d;
       const hk = count > 1 ? hAim + gauss() * 0.7 : hAim;
       const tAim = dk / GUNS.ballSpeed;

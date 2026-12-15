@@ -106,8 +106,8 @@ export const AMMO = Object.freeze({
     name: 'Chain shot',
     leak: 0.5,          // two half-balls on a chain: poor against oak
     pen: [4, 2],
-    cloth: 0.32,        // but scythes through rigging
-    mast: 0.5,
+    cloth: 0.27,        // but scythes through rigging
+    mast: 0.3,
     range: 0.75,        // tumbles, so it carries less far
     spread: 1.5,
     aimHeight: [10, 22],
@@ -116,8 +116,8 @@ export const AMMO = Object.freeze({
   grape: {
     name: 'Grape shot',
     crewOnly: true,     // a bag of small iron balls: murderous to men, harmless to oak
-    pellets: 7,         // balls per gun, fanning out as they leave the muzzle
-    fan: 3.5 * DEG,     // sd of each ball's direction about the gun's aim
+    pellets: 9,         // balls per gun, fanning out as they leave the muzzle
+    fan: 90 * DEG,      // the whole arc they fan across, centred on the gun's aim
     pen: [22, 10],      // how far a ball sweeps across the deck: point blank, full range
     killRadius: 0.55,   // a ball passing this close to a man hits him...
     killChance: 0.6,    // ...and kills him at point blank; half that at the end of its range

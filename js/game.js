@@ -74,6 +74,7 @@ export class Game {
     });
 
     this.ui.onGo(() => this.endPlanning());
+    this.ui.onRestart(() => this.restart());
     this.ui.onCard((team) => {
       this.deck.toggle(team);
       this.ui.hideHint();
@@ -96,6 +97,8 @@ export class Game {
       if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'planning') {
         e.preventDefault();
         this.endPlanning();
+      } else if ((e.key === 'r' || e.key === 'R') && this.phase !== 'title') {
+        this.ui.restartBtn.click();
       } else if (e.key === 'v' || e.key === 'V') {
         this.ui.viewBtn.click();
       } else if (e.key === 'q' || e.key === 'Q') {
@@ -205,6 +208,14 @@ export class Game {
     this.beginPlanning();
   }
 
+  /** Abandon this battle, whatever is happening, and start a fresh one. */
+  restart() {
+    if (this.phase === 'title') return;
+    this.input.cancel();
+    this.overlay.dragging = null;
+    this.start();
+  }
+
   // ----------------------------------------------------------------- phases
 
   beginPlanning() {
@@ -235,7 +246,7 @@ export class Game {
     this.ui.setGo({ enabled: true, label: 'Set Sail', progress: 0 });
     const hints = [
       'Drag the glowing ring to plot your course, then press Set Sail.',
-      'Guns fire only when ordered. Tap Fire port (red) or Fire starboard (green) and each gun on that side fires as she bears, until you tap again to cancel. Before your first move you can also change shot for free.',
+      'Fire as she bears starts on for both sides: each gun fires as soon as it can hit. Tap Fire port (red) or Fire starboard (green) to turn it off or on again. Before your first move you can also change shot for free.',
       'The orange fan shows everywhere the enemy can reach. A marker on your course shows where your guns would bear if they held their course.',
       'Guns fire at the first chance they get, even at long range. Cancel the order to hold your fire for a better shot.',
       'Close-range and stern shots hit hardest. Firing in a hard turn spreads the shot.',

@@ -92,6 +92,7 @@ export class Shipboard {
     this.holes = [];      // { id, x, y, leak, start, size, below, patched }
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
     this.casualties = []; // recent deaths: { x, y, age }
+    this.foeGuns = [];    // enemy guns just fired at her, in her frame: { x, y, dx, dy, age }
 
     this.crew = [];
     for (let i = 0; i < CREW.count; i++) {
@@ -278,6 +279,11 @@ export class Shipboard {
       g.progress = 0;
       g.firedAge = 0;
     }
+  }
+
+  /** An enemy gun at local (x, y) has just fired along local direction (dx, dy): the deck plan shows it go off. */
+  foeFired(x, y, dx, dy) {
+    this.foeGuns.push({ x, y, dx, dy, age: 0 });
   }
 
   /**
@@ -495,7 +501,7 @@ export class Shipboard {
     this.water = Math.max(0, Math.min(HOLD.capacity, this.water + (this.inflow - this.pumping) * dt));
 
     for (const m of this.masts) if (!m.up) m.fallAge += dt;
-    for (const list of [this.traces, this.casualties]) {
+    for (const list of [this.traces, this.casualties, this.foeGuns]) {
       for (let i = list.length - 1; i >= 0; i--) {
         list[i].age += dt;
         if (list[i].age > 4) list.splice(i, 1);

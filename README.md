@@ -37,10 +37,10 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
 
 ### Gunnery
 
-* **Guns fire only when you order it.** Tap **Fire port** (red, **Q**) or **Fire starboard** (green, **E**) to
-  order that side to **fire as she bears**. From then on, each gun on that side fires the moment it is loaded,
+* **Both broadsides start ordered to fire as she bears.** Each gun fires the moment it is loaded,
   has its crew at it, and can be trained on the enemy's hull within range of its shot. Guns that finish reloading
-  later fire when they bear too. **The order stands from turn to turn until you tap the button again to cancel it.**
+  later fire when they bear too. Tap **Fire port** (red, **Q**) or **Fire starboard** (green, **E**) to hold that
+  side's fire, and again to give the order once more. **Orders stand from turn to turn until you change them.**
 * **Choose your moment.** The gun crews fire at the first chance they get, even if it is a long-range shot at the
   edge of the arc. Give the order when you expect a close, square shot, and cancel it to hold your fire. A marker
   in the side's colour shows where on your course the guns would bear if the enemy held its course, with the arc
@@ -52,11 +52,13 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
   served at once. With a thin crew, fewer guns are served. The fire button shows how many guns can fire this turn
   ("3 of 5 ready"). The strip along its bottom fills as the guns load. The enemy's loaded state is shown by its
   amber arcs.
-* **Aim.** Each gun captain lays his gun on the part of the enemy opposite his own gun, where its line of fire
-  straight out from the side crosses her, give or take a little. So a broadside is spread along her length, and
-  close in, each gun's shot crosses her deck in its own place. If he can't train his gun that far, he aims at the
-  nearest part of her he can reach. He leads a moving target by her present course and speed. If she changes speed
-  or turns while the ball is in flight, it can still miss.
+* **Aim.** Each gun captain picks a spot along the enemy's hull that the other guns haven't just fired at (a
+  spot counts as hit for 2.5 seconds), preferring the part of her opposite his own gun. So a broadside is spread
+  along her length, and each gun's shot crosses her deck in its own place. If every part of her he can train his
+  gun on has just been hit (say, only her bow bears as she comes up), he holds fire for up to about a second while
+  more of her swings into his arc, then fires anyway. Chain shot doesn't spread: it goes for a standing mast,
+  sharing its fire among them. He leads a moving target by her present course and speed. If she changes speed or
+  turns while the ball is in flight, it can still miss.
 * **Hold steady.** Firing in the middle of a hard turn scatters the shot. Shots also spread more at long range.
 * **Range matters.** Close shot hits lower, smashes further across the deck and kills more men. Balls fall into the
   sea just past maximum range.
@@ -66,10 +68,11 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
     Higher hits smash across the deck, killing crew and dismounting guns.
   * **Chain shot:** two half-balls joined by a chain, fired high into the rigging. They tear sails and can bring
     down masts, but barely touch the hull. Shorter range and wider spread.
-  * **Grape shot:** a bag of small balls that fan out from each gun, seven to a gun, swept across the enemy's deck.
-    It only kills crew: no holes, no dismounted guns, no damage to the rigging. Each ball is traced across her deck
-    and can kill a man or two before it stops, so a fan of lines sweeps the deck plan. It's deadly close in (about
-    12 killed by a full broadside at 30 units, 7 at 60) but has half the range of round shot.
+  * **Grape shot:** a bag of small balls, nine to a gun, that fan out across a 90° arc, swept across the enemy's
+    deck. It only kills crew: no holes, no dismounted guns, no damage to the rigging. Each ball is traced across her
+    deck and can kill a man or two before it stops, so a fan of lines sweeps the deck plan. It's deadly close in
+    (about 10 killed by a full broadside at 30 units abeam, and about 13 as she passes head to head 20 units off)
+    but has half the range of round shot.
 
   **Before your first move** you can change either side's shot for free. After that, if a side's guns already
   hold the other type, they must be drawn and reloaded (4.5 seconds) before they can fire the new shot, and that
@@ -139,7 +142,9 @@ ship with the following:
 * every crew member, seen from above in his job's colour and going about it: ramming home a gun, heaving at a
   pump, hammering at a hole, hauling on a line, aiming or reloading a musket, or running to a new post
 * the fallen, lying where they dropped, still stirring, with blood spreading under them
-* the paths of recent shots and musket balls, drawn from the direction of the gun that fired them
+* the paths of recent shots and musket balls, each drawn from the gun that fired it
+* guns going off: her own recoil with a flash and smoke, and the enemy's guns, in the enemy's colour, flash at
+  the edge of the plan where their fire comes in (or where they really are, if that's on the plan)
 
 Below the plan it shows the water, the crew left out of the full complement (for example 31/40), guns and sails, the leak and pump rates, and how many hands are on each
 job. Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the camera keeps
@@ -160,7 +165,8 @@ both ships in view beside it. Tap ✕ or press **Escape** to close it.
 Both ships have exactly the same speed, turning, guns, crew and range.
 
 Controls work with touch, mouse or pen. 🔭 changes the camera angle (top-down, angled, low side-on). You can still plot
-your course in any view. **V** also changes the camera, **Q**/**E** order port/starboard broadsides, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off.
+your course in any view. **V** also changes the camera, **Q**/**E** switch fire as she bears on or off for port/starboard, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
+since the first tap only asks.
 
 ## Code layout
 

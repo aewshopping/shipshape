@@ -1,0 +1,114 @@
+# Shipshape: notes for agents
+
+An age-of-sail naval duel for the browser, in the style of *Steambirds*: simultaneous (WEGO) turns, drag to plot
+your course, then both ships play out 3 seconds at once. It's rendered in 3D (three.js) but played top-down. Read
+`README.md` first: it is the player-facing rulebook, and the code is expected to match it.
+
+## Ground rules
+
+* **No build step.** Plain HTML, CSS and ES modules. three.js 0.170.0 comes from the jsDelivr CDN through the
+  import map in `index.html`. Don't add bundlers, npm dependencies or frameworks. Serve the folder over HTTP
+  (`python3 -m http.server 8123`); `file://` won't load modules.
+* **Mobile first.** It must play on a phone held upright (check 390×664 and 360×640) as well as on a desktop.
+  * No tiny text: 15–16 px is the floor for anything a player reads, and buttons are finger-sized (about 44 px or more).
+  * Screen space is precious. Prefer reusing an existing panel or button over adding chrome, and check that new
+    UI doesn't cover the ships, the course ring or other controls at both sizes. The title card's how-to list must
+    still fit an iPhone-12-sized screen.
+* **Both ships play by the same rules.** Equal speed, turning, guns, crew and range. Any new mechanic applies to
+  both, and the enemy AI (`ai.js`) should know how to use it (or at least not be blind to it).
+* **Fair information.** The enemy plans its move before seeing yours. The player sees what the enemy's captain
+  could see, nothing more.
+* **Keep the README in step.** Every change a player can notice (a rule, a number, a control, a panel feature)
+  goes into `README.md`. Player-facing wording in `index.html` (the how-to list) and the hints in `game.js` must
+  stay true too.
+* **Plain, nautical comments.** Comments say *why* and read like the rest of the code, in period terms where they
+  help (gun captain, heave to, strike her colours). Use the house style of a doc comment above each function or method.
+
+## Architecture
+
+| Layer | Files | Notes |
+| --- | --- | --- |
+| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no three.js. Must keep running in Node so balance can be tested by simulation. |
+| Presentation | `game.js`, `shipView.js`, `shipModel.js`, `effects.js`, `particles.js`, `overlay.js`, `ocean.js`, `camera.js`, `deckView.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+
+* **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
+  through the rules.
+* **Events.** `Combat.update()` pushes events (`broadside`, `hit`, `musket`, `sunk`, `struck`, …), and `game.js`
+  drains them with `takeEvents()` and turns them into effects, sounds and pop-ups. New consequences should be events,
+  not direct calls from the rules into the view.
+* **Fixed time step.** The sim steps at `SIM_STEP` (1/60 s); a turn is `TURN_TIME` (3 s). Randomness uses `Math.random`
+  through `util.js` helpers (`gauss`, `rand`).
+* **The deck plan is the damage model.** `shipboard.js` holds each ship's guns, crew (40, each with a job), pumps, holes,
+  masts and water. A ball that hits is traced across the plan in the ship's own frame: who it kills, which gun it
+  dismounts, which hole it opens. `deckView.js` only draws that state.
+* **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
+  fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`.
+
+### Coordinates (the usual source of bugs)
+
+* World: x, y on the sea plane (three.js x, z). `heading` is in radians, and `ship.forward` is `(cos h, sin h)`.
+* Ship-local frame: **+x toward the bow** (hull runs about −16.5 to +17.5) and **+y to starboard**; port is −y.
+  `toLocal(ship, x, y)` (in `hitbox.js`) and `toWorld` (in `combat.js`) convert between frames. A direction
+  converts by subtracting the heading from its angle.
+* The deck plan draws the local frame with the bow to the right and port at the top (starboard at the bottom).
+* Gun positions along the hull are `GUNS.xs`; masts are `MASTS[].x`; pumps are `HOLD.pumps`.
+
+## Adding things: checklists
+
+* **A new kind of shot:** `AMMO` in `config.js`, how it hits in `shipboard.js` (`shotHit`, rigging), how it flies in
+  `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
+  (`.ammo-btn.<kind>`), the loaded-gun marker in `deckView.js`, effects and sound, the AI's `chooseAmmo` and
+  `shotValue`, then the README.
+* **A new crew job:** the priorities in `shipboard.js` `#work`, the colour in `deckView.js` `JOB_COLORS` and its pose
+  in `#drawHand`, the job counts under the plan (`index.html` and `#stats`), the legend, then the README.
+* **A new control:** keep it finger-sized, add a keyboard shortcut if it fits, check it at 360 px wide, and add it to
+  the README's controls paragraph. Anything destructive (like restart) needs a second tap to confirm.
+
+## Testing
+
+There is no test suite. Check changes in two ways.
+
+1. **Headless simulation for rules and balance.** Import the rule modules straight into a Node `.mjs` script, set up
+   two `Ship`s and a `Combat`, and step them:
+
+   ```js
+   import { Ship } from './js/ship.js';
+   import { Combat } from './js/combat.js';
+   import { commandFromUV } from './js/movement.js';
+   import { SIM_STEP, TURN_TIME } from './js/config.js';
+   const a = new Ship({ name: 'A', team: 'player', x: 0, y: 0, heading: 0 });
+   const b = new Ship({ name: 'B', team: 'enemy', x: 0, y: 30, heading: 0 }); // 30 units off A's starboard beam
+   a.foe = b; b.foe = a;
+   a.orders = { port: false, starboard: true }; b.orders = { port: false, starboard: false };
+   a.command = commandFromUV(0.5, 0, a); b.command = commandFromUV(0.5, 0, b);
+   a.beginTurn(); b.beginTurn();
+   const c = new Combat();
+   for (let t = 0; t < TURN_TIME; t += SIM_STEP) { a.step(SIM_STEP); b.step(SIM_STEP); c.update(SIM_STEP, [a, b]); c.takeEvents(); }
+   ```
+
+   Average over many runs (it's random) and compare before and after a change. For whole battles, have
+   `planEnemyMove` from `ai.js` steer both ships. Rough balance, as of the last tuning:
+   * a battle lasts about 15–20 turns, and nearly all end in a sinking or a strike;
+   * one round-shot broadside at 30 units abeam kills about 7–8 men; grape about 10 (about 13 when passing head to head);
+   * about 0.3 masts are lost per battle;
+   * the AI heaves to on only about 2% of its turns.
+
+   If a change moves these a lot, say so and retune deliberately.
+2. **The real page in a browser.** Playwright and Chromium are available. Launch with
+   `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader` for WebGL. The game object is
+   `window.shipshape` (`player`, `enemy`, `phase`, `turn`, `beginPlanning()`, …), so a script can place the ships and
+   set orders before pressing **Set Sail** (`#btn-go`). Start a battle with `#btn-play`, open a ship's plan with
+   `.card.player` / `.card.enemy`, and screenshot `#deck-canvas`. Watch for `pageerror`s.
+   * Software rendering is slow: a screenshot can take over a second of game time, so short animations are gone
+     by the time it's taken. To freeze the game, wrap `shipshape.frame` with a time scale
+     (`const f = g.frame.bind(g); g.frame = (dt) => f(dt * window.__ts)`), set `__ts = 0`, and advance by hand.
+   * Check both a desktop viewport and a phone (390×664, and 360×640 for the bottom row of buttons).
+
+Run `node --check js/<file>.js` after editing a module; a syntax error otherwise only shows up as a blank page.
+
+## Conventions
+
+* Small, focused commits, with a message that says what changed for the player and why.
+* Keep the UI's colour language: port red (`--port`), starboard green (`--starboard`), the player blue
+  (`--player`), the enemy red (`--enemy`) and gold (`--gold`) for warnings and highlights.
+* Prefer extending what's there (an existing panel, event, helper or config block) over parallel new structures.

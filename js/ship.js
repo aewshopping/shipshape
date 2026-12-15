@@ -32,8 +32,8 @@ export class Ship {
     this.turnTime = 0;
     this.impact = 1;      // speed multiplier after a collision this turn
     this.push = { x: 0, y: 0 }; // sideways shove from a collision, decays
-    // Standing orders: "fire as she bears" on each side, until cancelled.
-    this.orders = { port: false, starboard: false };
+    // Standing orders: "fire as she bears" on each side. Both start given; they stand until cancelled.
+    this.orders = { port: true, starboard: true };
     this.activeOrders = { port: false, starboard: false };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
   }

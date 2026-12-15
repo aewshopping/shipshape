@@ -33,6 +33,7 @@ export class UI {
     this.goProgress = $('#btn-go .go-progress');
     this.viewBtn = $('#btn-view');
     this.soundBtn = $('#btn-sound');
+    this.restartBtn = $('#btn-restart');
     this.hint = $('#hint');
     this.overlay = $('#overlay');
     this.labels = $('#labels');
@@ -40,6 +41,25 @@ export class UI {
   }
 
   onGo(cb) { this.go.addEventListener('click', cb); }
+
+  /** Restart takes two taps: the first arms it for a few seconds. */
+  onRestart(cb) {
+    const btn = this.restartBtn;
+    let timer = null;
+    const disarm = () => {
+      clearTimeout(timer);
+      btn.classList.remove('confirm');
+    };
+    btn.addEventListener('click', () => {
+      if (btn.classList.contains('confirm')) {
+        disarm();
+        cb();
+      } else {
+        btn.classList.add('confirm');
+        timer = setTimeout(disarm, 3000);
+      }
+    });
+  }
   onFire(cb) {
     for (const side of Object.keys(this.fireBtns)) this.fireBtns[side].addEventListener('click', () => cb(side));
   }

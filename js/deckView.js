@@ -19,6 +19,43 @@ const JOB_COLORS = {
 const SKIN = ['#f1c9a5', '#d9a77c', '#b07a4f', '#7a4d2c', '#e8b892'];
 const HATS = ['#22252e', null, '#7a2424', null, '#24344d', '#22252e', null];
 
+const FLASH_TIME = 0.25;   // seconds a muzzle flash lasts
+const SMOKE_TIME = 1.6;    // seconds a gun's smoke hangs about after she fires
+
+/**
+ * A gun going off, drawn in a frame whose origin is the muzzle and whose +x
+ * points out of it: a flash that blooms and dies, then smoke rolling away.
+ */
+function gunFiring(ctx, size, age) {
+  if (age > SMOKE_TIME) return;
+  for (let k = 0; k < 3; k++) {
+    const grow = Math.min(1, (age + k * 0.1) / SMOKE_TIME);
+    const a = 0.55 * (1 - grow) * Math.min(1, age / 0.05 + 0.3);
+    ctx.fillStyle = `rgba(235, 232, 225, ${a})`;
+    ctx.beginPath();
+    ctx.arc(size * (0.5 + grow * (k + 1) * 1.1), size * (k - 1) * grow * 0.7, size * (0.4 + grow * 0.8), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (age < FLASH_TIME) {
+    const t = age / FLASH_TIME;
+    const r = size * (0.7 + 0.9 * t);
+    const alpha = ctx.globalAlpha;
+    ctx.globalAlpha = alpha * (1 - t * t);
+    ctx.fillStyle = '#ff9a1f';
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.6);
+    ctx.lineTo(r * 2.1, 0);
+    ctx.lineTo(0, r * 0.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff3b8';
+    ctx.beginPath();
+    ctx.arc(r * 0.4, 0, r * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+  }
+}
+
 /** The hull as drawn: the same curves as the 3D model, in ship-local units. */
 function hullPath(ctx, T) {
   const p = (x, y) => T(x, y);
@@ -135,6 +172,60 @@ export class DeckView {
     this.#set('flow', flow, net > 0.05 || !pumps ? 'bad' : '');
     const jobs = b.jobCounts();
     for (const j of ['gun', 'pump', 'carpenter', 'rigger', 'musket', 'idle']) this.#set(`job-${j}`, `${jobs[j] ?? 0}`);
+  }
+
+  /**
+   * The enemy's guns going off: each where it really stands, if that is on the
+   * plan, or else at the edge of the plan on the line it fired along, so a
+   * broadside from alongside shows as a row of guns firing in from the edge.
+   */
+  #drawFoeGuns(b, T, R, s, color) {
+    const { w, h } = this.size;
+    const [ox, oy] = T(0, 0);
+    const len = R(1.9);
+    const pad = Math.max(14, len * 0.75);
+    // The visible sea, in ship units, inset so the muzzle and most of the barrel show
+    // (the rest of her gun is off the edge of the plan, as she is).
+    const x0 = (pad - ox) / s, x1 = (w - pad - ox) / s;
+    const y0 = (pad - oy) / s, y1 = (h - pad - oy) / s;
+    const ctx = this.ctx;
+    const wid = Math.max(5, R(0.95));
+    for (const f of b.foeGuns) {
+      if (f.age > SMOKE_TIME) continue;
+      let px = f.x, py = f.y;
+      if (px < x0 || px > x1 || py < y0 || py > y1) {
+        // Where her line of fire enters the plan (slab test on the inset rectangle).
+        let tIn = 0, tOut = Infinity;
+        for (const [p, d, lo, hi] of [[f.x, f.dx, x0, x1], [f.y, f.dy, y0, y1]]) {
+          if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) tIn = Infinity; continue; }
+          const ta = (lo - p) / d, tb = (hi - p) / d;
+          tIn = Math.max(tIn, Math.min(ta, tb));
+          tOut = Math.min(tOut, Math.max(ta, tb));
+        }
+        if (!(tIn <= tOut)) continue; // her shot never crosses the plan
+        px = f.x + f.dx * tIn;
+        py = f.y + f.dy * tIn;
+      }
+      const [x, y] = T(px, py);
+      const kick = Math.max(0, 1 - f.age / 0.6);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.atan2(f.dy, f.dx));
+      // The gun, in her colours, its barrel along her line of fire, leaping back as it fires.
+      ctx.globalAlpha = Math.min(1, (SMOKE_TIME - f.age) / 0.5);
+      ctx.save();
+      ctx.translate(-kick * R(0.7), 0);
+      ctx.fillStyle = '#1a1a1a';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      for (const [rx, ry, rw, rh] of [[-len - wid * 0.9, -wid * 0.8, wid * 1.6, wid * 1.6], [-len, -wid / 2, len, wid]]) {
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeRect(rx, ry, rw, rh);
+      }
+      ctx.restore();
+      gunFiring(ctx, R(1.3), f.age);
+      ctx.restore();
+    }
   }
 
   #draw(ship, time) {
@@ -338,6 +429,7 @@ export class DeckView {
 
     // Guns: barrels pointing outboard. Loaded (with a dot for the shot),
     // loading (a ring filling up), or dismounted (askew, crossed out).
+    const firing = []; // [x, y, out, age] of each gun's muzzle as she fires
     for (const g of b.guns) {
       const [x, y] = T(g.x, g.y);
       const out = Math.sign(g.y);
@@ -349,17 +441,12 @@ export class DeckView {
       ctx.fillStyle = g.working ? '#4a3420' : '#6b6b6b';
       ctx.fillRect(-wid * 0.75, -wid * 0.75, wid * 1.5, wid * 1.5);
       const loaded = g.working && g.loaded === b.ammo[g.side];
-      // A gun that has just fired leaps back inboard, with a puff of smoke at the port.
+      // A gun that has just fired leaps back inboard (her flash and smoke go on after the barrel).
       const kick = g.working ? Math.max(0, 1 - g.firedAge / 0.6) : 0;
-      if (kick > 0) {
-        ctx.fillStyle = `rgba(235, 232, 225, ${0.8 * kick})`;
-        ctx.beginPath();
-        ctx.arc(0, out * (len + R(0.6) * (1.6 - kick)), R(0.9) * (1.6 - kick), 0, Math.PI * 2);
-        ctx.fill();
-      }
       ctx.fillStyle = !g.working ? '#8a8a8a' : loaded ? '#121212' : '#3a3a3a';
       ctx.fillRect(-wid / 2, (out > 0 ? 0 : -len) - out * kick * R(0.7), wid, len);
       ctx.restore();
+      if (g.working && g.firedAge < SMOKE_TIME) firing.push([x, y + out * (len - kick * R(0.7)), out, g.firedAge]);
       if (!g.working) {
         const r = wid;
         ctx.strokeStyle = '#ff5a4e';
@@ -393,6 +480,14 @@ export class DeckView {
       }
     }
 
+    for (const [x, y, out, age] of firing) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((Math.PI / 2) * out);
+      gunFiring(ctx, R(1.2), age);
+      ctx.restore();
+    }
+
     // Shot through the ship: a fading streak along each ball's path
     // (a thin one for a musket ball).
     for (const t of b.traces) {
@@ -421,6 +516,8 @@ export class DeckView {
       ctx.arc(x, y, k * (0.5 + d.age * 0.6), 0, Math.PI * 2);
       ctx.stroke();
     }
+    // The enemy's guns going off, over everything else.
+    this.#drawFoeGuns(b, T, R, s, ship.team === 'player' ? '#ff5a4e' : '#3fb6ff');
   }
 
   /** Which way a man faces: where he's running, or toward his work. */
