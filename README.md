@@ -14,13 +14,18 @@ python3 -m http.server 8000
 
 (It has to be served over HTTP, not opened as a `file://` URL, because browsers block ES modules from local files.)
 
-The only dependency is [three.js](https://threejs.org/). It loads from the jsDelivr CDN through the import map in `index.html`.
+There are no dependencies. The whole battle is drawn flat, top-down, on a plain 2D canvas, in a bright inked
+cartoon style: honey-coloured decks, cream (or, on the Black Gannet, dark) canvas, white puffs of smoke and
+picture-book waves. It keeps the drawing light so a phone's battery lasts, and it draws only a few times a second
+while nothing is moving.
 
 ## How it plays
 
 * **Plan.** Drag the glowing ring (the ghost ship) to choose where your ship will be at the end of the turn.
   You can also tap anywhere on the sea to send the ghost toward that point. The ghost snaps to the nearest
   position your ship can reach.
+* **Look about.** Pinch with two fingers to zoom in or out (the mouse wheel does it too), and drag the sea to pan.
+  Zoom right in and you can watch every man at his work on deck. Tap 🔭 to have the view follow the action again.
 * **Speed vs. turning.** A short move is slow and lets you turn more sharply. A long move is fast but can only
   turn gently. Even at normal sailing speed (8) a ship turns at most 55° per turn (28° at full speed), so you can't
   spin away from an enemy who has worked round to your stern.
@@ -63,8 +68,8 @@ on one screen:
   isn't shown to the other while he plans: her guns show the shot they held at the start of the turn.
 * **Then watch together.** When both have given orders, both ships sail at once. Each captain's plotted course and
   ghost ship are shown, so you see what the other meant to do, and any change of shot is called out over the ship.
-* **Look over the damage.** When the turn has played out, the ships heave to and wait. Open either ship's deck plan,
-  change the camera view, and take your time. Then press **Next Turn** (or Enter) to bring up the Kestrel captain's
+* **Look over the damage.** When the turn has played out, the ships heave to and wait. Open either ship's condition panel,
+  zoom in and look about, and take your time. Then press **Next Turn** (or Enter) to bring up the Kestrel captain's
   handover screen.
 * **Whose turn it is.** The Kestrel's captain always plans first, then the Black Gannet's. The colours tell you the
   stage: a border round the screen, the turn box and the big button are blue while the Kestrel's captain gives
@@ -111,7 +116,7 @@ on one screen:
   * **Grape shot:** a bag of small balls, forty to a gun, that fan out across a 90° arc, swept across the
     enemy's deck. It only kills crew: no holes, no dismounted guns, no damage to the rigging. Each ball is traced
     across her deck, and half the time it goes on through a man it strikes to the next, so a fan of lines sweeps
-    the deck plan. It's murderous close in: a full broadside at point blank cuts down most of her crew (about 33
+    her deck. It's murderous close in: a full broadside at point blank cuts down most of her crew (about 33
     of 40), a close rake through her stern or one at 30 units abeam about 28, one as she passes head to head 20
     units off about 26, and one at 50 units about 13. It has half the range of round shot.
 
@@ -131,25 +136,35 @@ and what it hits is what gets damaged.
   rises. **At 100% water she sinks.** A flooding ship also sits lower and loses up to 35% of her speed.
 * **Pumps can be wrecked.** A ball crossing the deck can smash a pump, and so can a ram. A shot down the ship's
   length from bow or stern is the likeliest to find one. Two carpenters can rebuild a wrecked pump, but it's a
-  longer job than plugging a hole: about 30 seconds (ten turns) of work. They put it first only if the ship is in
-  danger of foundering.
-* **Carpenters.** Spare hands plug holes, a slow job: a few turns for a single shot hole. Big breaches get up to
-  four carpenters. Once every hole is plugged, no more water comes in and the pumps can clear the hold.
+  longer job than plugging a hole: about 30 seconds (ten turns) of work.
+* **Carpenters.** Spare hands plug holes, a slow job: a few turns for a single shot hole with two carpenters at it.
+  Each leak takes two; a carpenter working alone takes twice as long. The first carpenter goes to every leak before
+  any leak gets a second. Once every hole is plugged, no more water comes in and the pumps can clear the hold.
 * **Crew.** Each ship has 40 men unless the battle settings say otherwise. A ball crossing the deck kills the men in its path, and splinters can kill those
   beside it. A shot through the **stern** travels the whole length of the deck, so raking is deadly. Jobs are
   assigned automatically, in this order:
-  1. the pumps, when there's water in the hold
-  2. the worst leaks
-  3. the guns on the side facing the enemy
-  4. loading the other side's guns
-  5. plugging smaller leaks, then rebuilding wrecked pumps (these come straight after the worst leaks if she's
-     in danger of foundering)
+  1. the helm (see below)
+  2. the pumps, when there's water in the hold
+  3. the guns: the side facing the enemy first, then loading the other side's
+  4. plugging leaks
+  5. rebuilding wrecked pumps
   6. the rigging
-  7. manning the other side's loaded guns
-  8. muskets
+  7. muskets, and spare hands standing by the other side's loaded guns
+
+  The captain can change this order (all but the helm) with the **crew orders** on his ship's condition panel.
+  Whatever the order, a ship in danger of foundering puts her pumps, leaks and pump repairs first.
 
   Fewer men means fewer guns served, slower repairs and weaker pumping. Below half her complement (20 of 40) there
   aren't enough hands to work the sails, and the ship slows.
+* **The helm.** A ship answers her helm only while a man stands at the wheel, on the quarterdeck just forward of
+  the after pump. With nobody there she can't alter course at all and runs straight on, whatever was plotted,
+  until someone takes the wheel again. Keeping a man at the helm comes before every other job aboard.
+* **The captain.** One man of each crew is her captain, in a blue coat and a cocked hat, and he steers her
+  himself: he stands at the wheel all battle, putting it over as she turns, and waves his sword over his head with
+  his free hand whenever her guns fire. He counts in her complement and can be shot like anyone else. When he
+  falls, "Captain killed!" and "Helm unmanned!" go up over his ship, and the nearest hand drops what he's doing and
+  runs to the wheel. That usually takes about a second, and until he gets there she holds her heading. The same
+  happens whenever the man at the helm is killed.
 * **Muskets.** Hands with nothing else to do line the rail facing the enemy and take pot shots at her crew:
   gunners, pumpers, carpenters, anyone. Each musket ball is traced across her deck like a cannonball. It hits the
   first man in its path, if it isn't too high or too low, and harms only the crew, never the ship. Muskets reload
@@ -176,23 +191,37 @@ The **Water** and **Sails** bars on each ship's card at the top show how she is 
 bar says which way it's going: **+** the water is rising, **++** it's rising fast (gaining more than 3 a second on
 the pumps), and **−** the pumps are winning. A rising water bar also pulses. Under the bars, a number such as 👤31/40
 shows the hands she has left of those she sailed with (gold once she's too short-handed to set full sail, red as she
-nears striking). A small water bar also floats over each ship. Tap either card (or press **S**) to open the condition panel. It shows a top-down plan of that
-ship with the following:
+nears striking). A small water bar also floats over each ship. Tap either card (or press **S**) to open the condition
+panel. It shows that ship's figures (to see her men at work, zoom in on her on the map):
 
-* the water in the hold
-* each hole, leaking or plugged
-* the guns, with how loaded each one is
-* the two pumps, crossed out if wrecked, with a ring filling as the carpenters rebuild one
-* the masts and how much canvas each has left
-* every crew member, seen from above in his job's colour and going about it: ramming home a gun, heaving at a
-  pump, hammering at a hole, hauling on a line, aiming or reloading a musket, or running to a new post
-* the fallen, lying where they dropped, still stirring, with blood spreading under them
-* the paths of recent shots and musket balls, each drawn from the gun that fired it
-* her own guns going off, recoiling with a flash and smoke
+* **Hold** (how full of water she is, with ▲ while it's rising), **Crew** (hands left of those she sailed with), **Guns** (still mounted, of all she carries)
+  and **Sails**: gold when they're getting bad, red when they're dangerous.
+* one warning, only when something is wrong: nobody at the helm, both pumps wrecked, water gaining on the pumps,
+  her captain killed, or that she's foundering or has struck.
+* the repairs under way, each with a bar that fills as the work goes on and how far it has got: plugging each
+  leak (and where it is), rebuilding a wrecked pump, mending each sail. Each shows how many hands are at it, or
+  whether they're on the way or still waiting for someone free. Masts lost over the side are listed too (they
+  can't be repaired).
+* **Crew orders** (on your own ship's tab): the order in which your hands take up their duties, with how many are
+  at each now. Move a duty up or down with ▲ and ▼; **Reset** puts back the usual order. The helm always comes
+  first. You can change them while you plot your course, and they stand until you change them again. Against the
+  computer you can look at them at any time; in a two-player game each captain sees only his own, and only while
+  he plans. The computer keeps the usual order.
 
-Below the plan it shows the water, the crew left out of the full complement (for example 31/40), guns and sails, the leak and pump rates, and how many hands are on each
-job. Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the camera keeps
-both ships in view beside it. Tap ✕ or press **Escape** to close it.
+Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the view keeps both ships
+in sight beside it. Tap ✕ or press **Escape** to close it.
+
+### On the map
+
+Zoom right in on a ship (pinch, the mouse wheel, or 🔭 a few times) and her whole crew is there at work. Each man is
+a jolly tar in a striped jersey and his own hat, and he looks the same whatever his job; only what he's doing changes.
+You'll see men sponging and ramming home a gun, heaving up the next shot, standing by with a glowing linstock,
+clapping their hands to their ears as the gun goes off, heaving at a pump, kneeling to hammer a plank over a hole,
+hauling hand over hand on a line, and aiming, firing and reloading muskets. Others run to a new post. Hands with
+nothing to do wait in the waist, looking about, tapping a foot, stretching or dancing a hornpipe. The captain is at
+the wheel. The fallen lie on their backs where they dropped, their hats knocked off. The paths of recent shots
+and musket balls are streaked across her deck. You can zoom in until a single sailor stands a good part of the
+screen high.
 
 ### Ramming
 
@@ -208,8 +237,9 @@ both ships in view beside it. Tap ✕ or press **Escape** to close it.
 
 Both ships have exactly the same speed, turning, guns, crew and range.
 
-Controls work with touch, mouse or pen. 🔭 changes the camera angle (top-down, angled, low side-on). You can still plot
-your course in any view. **V** also changes the camera, **Q**/**E** switch fire as she bears on or off for port/starboard, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
+Controls work with touch, mouse or pen. Pinch (or turn the mouse wheel) to zoom and drag the sea to pan; the view then
+stays where you put it. 🔭 brings back a view that follows the action, and each further tap pulls it closer: both ships,
+close in on yours, and right down on her deck. You can plot your course at any zoom. **V** does the same as 🔭, **Q**/**E** switch fire as she bears on or off for port/starboard, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
 since the first tap only asks. **T** changes the watch speed.
 
 ## Code layout
@@ -219,7 +249,7 @@ All code is plain ES modules in `js/`:
 | File | Purpose |
 | --- | --- |
 | `main.js` | Entry point and animation loop |
-| `game.js` | Renderer, scene, one- and two-player modes, turn phases (planning → executing → review in two-player games, or ending), battle settings, handover between captains, watch speed |
+| `game.js` | The battle map's canvas and what's drawn on it, the frame rate (lower while nothing moves), one- and two-player modes, turn phases (planning → executing → review in two-player games, or ending), battle settings, handover between captains, watch speed |
 | `config.js` | Tunable constants shared by both ships (speeds, turn limits, guns, ammo, ram damage) |
 | `movement.js` | Turning movement with momentum (speed window per turn), sail speed cap and steering loss, drag-to-command search |
 | `ship.js` | Ship state (momentum-driven speed, top speed from canvas, flooding and crew), firing-arc checks |
@@ -227,15 +257,15 @@ All code is plain ES modules in `js/`:
 | `hitbox.js` | Hull outline and rigging volumes; which face was struck; hull-to-hull contact |
 | `combat.js` | "Fire as she bears" orders (gun by gun), laying the guns, cannonball flight, hull and rigging hits, musketry, ramming, collisions, sinking and striking |
 | `ai.js` | Enemy captain: scores moves for broadsides, raking, ramming and safety; decides when to order fire; picks ammo |
-| `ocean.js` | Wave shader (Gerstner-style swell, foam, glints, cloud shadows) and matching JS wave height |
-| `shipModel.js` | Procedural low-poly ship model |
-| `shipView.js` | Ship bobbing, heel, recoil, wake, damage smoke, falling masts, dismounted guns, settling and sinking |
-| `overlay.js` | Planning visuals: both reach fans, course ribbon, ghost ship, predicted bearing markers, firing arcs |
-| `effects.js` / `particles.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
-| `camera.js` | Camera rig with auto-framing and switchable pitch |
-| `input.js` | Pointer-event drag handling |
+| `sea.js` | The cartoon sea and its wave crests |
+| `shipArt.js` | Draws a ship from above: hull, deck, guns, pumps, masts and sails, holes, water in the hold, the wheel, and her crew at work (dots from far off, figures close to) |
+| `shipView.js` | A ship on the map: recoil, shudder, wake, damage smoke and sinking |
+| `overlay.js` | Planning visuals: both reach fans, course, ghost ship, predicted bearing markers, firing arcs |
+| `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
+| `camera.js` | The view: auto-framing, the telescope's zoom levels, pinch-zoom and pan |
+| `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
 | `ui.js` | DOM HUD (ship cards with water, sails and crew), floating water bars, damage pop-ups, battle settings, handover and result screens |
-| `deckView.js` | The ship's condition panel: a canvas deck plan and stats |
+| `deckView.js` | The ship's condition panel: her figures, a warning, the repairs under way, and the crew orders |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
 Game logic (`movement`, `ship`, `shipboard`, `combat`, `ai`) has no rendering dependencies, so it can run headless in Node.

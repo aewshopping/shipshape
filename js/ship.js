@@ -143,9 +143,11 @@ export class Ship {
       }
       this.speed = v;
       // Keep to the planned track: turn in proportion to the distance sailed.
-      // Sails shot away mid-turn also leave her unable to turn as hard as planned.
+      // Sails shot away mid-turn also leave her unable to turn as hard as planned,
+      // and with nobody at the wheel she can't turn at all: she runs straight on.
       const steer = Math.min(1, steerFactor(this) / cmd.steer);
-      this.turnRate = planned > 1e-6 ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
+      const helmed = this.board.helmed;
+      this.turnRate = planned > 1e-6 && helmed ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
     }
     const mid = this.heading + this.turnRate * dt * 0.5;
     this.x += Math.cos(mid) * this.speed * dt;

@@ -1,13 +1,13 @@
 # Shipshape: notes for agents
 
 An age-of-sail naval duel for the browser, in the style of *Steambirds*: simultaneous (WEGO) turns, drag to plot
-your course, then both ships play out 3 seconds at once. It's rendered in 3D (three.js) but played top-down. Read
+your course, then both ships play out 3 seconds at once. It's drawn flat and top-down on a 2D canvas, in a bright inked cartoon style. Read
 `README.md` first: it is the player-facing rulebook, and the code is expected to match it.
 
 ## Ground rules
 
-* **No build step.** Plain HTML, CSS and ES modules. three.js 0.170.0 comes from the jsDelivr CDN through the
-  import map in `index.html`. Don't add bundlers, npm dependencies or frameworks. Serve the folder over HTTP
+* **No build step.** Plain HTML, CSS and ES modules, with no dependencies at all. Don't add bundlers, npm
+  dependencies, frameworks or WebGL: the map is a 2D canvas so it's kind to a phone's battery. Serve the folder over HTTP
   (`python3 -m http.server 8123`); `file://` won't load modules.
 * **Mobile first.** It must play on a phone held upright (check 390×664 and 360×640) as well as on a desktop.
   * No tiny text: 15–16 px is the floor for anything a player reads, and buttons are finger-sized (about 44 px or more).
@@ -20,8 +20,7 @@ your course, then both ships play out 3 seconds at once. It's rendered in 3D (th
   could see, nothing more. In two-player games neither captain may see the other's orders before the ships sail:
   anything a captain changes while planning must be hidden from the other (see below).
 * **Keep the README in step.** Every change a player can notice (a rule, a number, a control, a panel feature)
-  goes into `README.md`. Player-facing wording in `index.html` (the how-to list) and the hints in `game.js` must
-  stay true too.
+  goes into `README.md`. Player-facing wording in `index.html` (the how-to list) must stay true too.
 * **Plain, nautical comments.** Comments say *why* and read like the rest of the code, in period terms where they
   help (gun captain, heave to, strike her colours). Use the house style of a doc comment above each function or method.
 
@@ -29,8 +28,8 @@ your course, then both ships play out 3 seconds at once. It's rendered in 3D (th
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no three.js. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `shipView.js`, `shipModel.js`, `effects.js`, `particles.js`, `overlay.js`, `ocean.js`, `camera.js`, `deckView.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Presentation | `game.js`, `shipArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
@@ -41,15 +40,41 @@ your course, then both ships play out 3 seconds at once. It's rendered in 3D (th
   through `util.js` helpers (`gauss`, `rand`).
 * **The deck plan is the damage model.** `shipboard.js` holds each ship's guns, crew (40, each with a job), pumps, holes,
   masts and water. A ball that hits is traced across the plan in the ship's own frame: who it kills, which gun it
-  dismounts, which hole it opens. `deckView.js` only draws that state.
+  dismounts, which hole it opens. `shipArt.js` only draws that state.
+* **The helm comes first.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`):
+  `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `#assign` puts the captain (`board.captain`,
+  crew id 0, `c.captain`) at the helm while he lives; after that the helm is the most urgent job, and
+  the nearest hand is pulled off whatever he was doing to take it. `HELM` in `config.js` places the wheel. The
+  captain counts in `crewAlive` but not in `dutyCounts` or the hands free for the guns. `Combat` emits `captain` when
+  he falls and `helm` whenever the wheel is left unmanned.
+* **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above, turned to her heading at the
+  map's scale (`shipView.js`). It draws less the smaller she is: no fittings below 2 px a unit, crew as dots below
+  about 4.5, figures (and the wheel standing up among them) above that. The map zooms in until one sailor stands a
+  good part of the screen high, so everything drawn on deck must hold up large. Keep one `ShipArt` per ship (it
+  remembers which way each man faces and how far her wheel is over).
+* **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default, which
+  the AI keeps). `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
+  about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order. A leak takes
+  `HOLD.leakCrew` carpenters, the second only after every leak has one.
+* **The condition panel** (`deckView.js`) is figures only, no picture, and kept simple: four figures, at most one
+  warning, the repairs under way, and behind a button the crew orders (▲/▼ per duty, Reset). `deck.orders.can(ship)`
+  in `game.js` says who may see or change them. Keep it up to date by changing only what changed in the page.
+* **The crew figures** are upright cartoon sprites standing on the top-down deck, always upright on the screen
+  whichever way she heads: `#pose` places hands, feet and props in each man's own frame (forward, to his right, up),
+  and `#figure` draws them with parts nearer to the viewer over his body. Looks come from his number, never his job;
+  only the pose depends on the job.
+* **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, fans, arcs, course and ghost, foam, ships, smoke and
+  shot, markers. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
+  the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
+  The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`); 🔭 hands it back.
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
   fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`.
 * **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot
   seat). Everything the planning UI touches goes through `game.planner`, the ship whose orders are being given, never
   `game.player` directly; each ship has her own `PlanOverlay` (`game.overlays`). In two-player games each captain plans
-  behind a handover screen (`#startCaptain`, `ui.showHandover`). When he hands over, his shot choice is stashed and the
+  behind a handover screen (`#startCaptain`, `ui.showHandover`). When he hands over, his shot choice and crew orders are stashed and the
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
-  you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs or deck plan gives it away.
+  you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
   The Kestrel always plans first. After each turn a two-player game sits in phase `'review'` (nothing moves) until
   **Next Turn**. `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
@@ -65,21 +90,20 @@ your course, then both ships play out 3 seconds at once. It's rendered in 3D (th
 
 ### Coordinates (the usual source of bugs)
 
-* World: x, y on the sea plane (three.js x, z). `heading` is in radians, and `ship.forward` is `(cos h, sin h)`.
+* World: x, y on the sea plane; on screen x runs right and y runs down (`camera.js` `toScreen`/`toWorld`). `heading` is in radians, and `ship.forward` is `(cos h, sin h)`.
 * Ship-local frame: **+x toward the bow** (hull runs about −16.5 to +17.5) and **+y to starboard**; port is −y.
   `toLocal(ship, x, y)` (in `hitbox.js`) and `toWorld` (in `combat.js`) convert between frames. A direction
   converts by subtracting the heading from its angle.
-* The deck plan draws the local frame with the bow to the right and port at the top (starboard at the bottom).
 * Gun positions along the hull are `GUNS.xs`; masts are `MASTS[].x`; pumps are `HOLD.pumps`.
 
 ## Adding things: checklists
 
 * **A new kind of shot:** `AMMO` in `config.js`, how it hits in `shipboard.js` (`shotHit`, rigging), how it flies in
   `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
-  (`.ammo-btn.<kind>`), the loaded-gun marker in `deckView.js`, effects and sound, the AI's `chooseAmmo` and
-  `shotValue`, then the README.
-* **A new crew job:** the priorities in `shipboard.js` `#work`, the colour in `deckView.js` `JOB_COLORS` and its pose
-  in `#drawHand`, the job counts under the plan (`index.html` and `#stats`), the legend, then the README.
+  (`.ammo-btn.<kind>`), the loaded-gun marker and the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
+  and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
+* **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES`, `dutyOf` and
+  `DUTY_INFO` in `deckView.js`), the work in `#work`, its pose in `shipArt.js` `#pose`, then the README.
 * **A new battle setting:** a field in `game.settings` (with its default and its check in `loadSettings`), a block
   on the Muster for Battle screen in `ui.showSettings` that fits 360×640 without scrolling, then the README.
 * **A new control:** keep it finger-sized, add a keyboard shortcut if it fits, check it at 360 px wide, and add it to
@@ -121,12 +145,13 @@ There is no test suite. Check changes in two ways.
 
    If a change moves these a lot, say so and retune deliberately.
 2. **The real page in a browser.** Playwright and Chromium are available. Launch with
-   `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader` for WebGL. The game object is
+   the default `chromium.launch()`. The game object is
    `window.shipshape` (`player`, `enemy`, `phase`, `turn`, `beginPlanning()`, …), so a script can place the ships and
    set orders before pressing **Set Sail** (`#btn-go`). Start a battle with `#btn-play1` or `#btn-play2`, then
    `.btn.sail` on the battle settings screen; open a ship's plan with
-   `.card.player` / `.card.enemy`, and screenshot `#deck-canvas`. Watch for `pageerror`s.
-   * Software rendering is slow: a screenshot can take over a second of game time, so short animations are gone
+   `.card.player` / `.card.enemy`, and screenshot `#deck-panel`. Watch for `pageerror`s. To test pinch and pan,
+   dispatch `PointerEvent`s with `pointerType: 'touch'` and two `pointerId`s on `#scene`.
+   * Headless rendering is slow: a screenshot can take over a second of game time, so short animations are gone
      by the time it's taken. To freeze the game, wrap `shipshape.frame` with a time scale
      (`const f = g.frame.bind(g); g.frame = (dt) => f(dt * window.__ts)`), set `__ts = 0`, and advance by hand.
    * Check both a desktop viewport and a phone (390×664, and 360×640 for the bottom row of buttons).
