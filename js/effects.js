@@ -51,6 +51,20 @@ export class Effects {
     }
   }
 
+  /** A musket going off at the rail: a little flash and a puff of smoke. */
+  musket(e) {
+    const x = e.x + e.dirX * 0.8;
+    const z = e.y + e.dirY * 0.8;
+    const y = 4.2;
+    this.glow.emit({ x, y, z, life: 0.08, size: 2.5, endSize: 4, color: 0xfff1b0, endColor: 0xff8a20, alpha: 0.9, endAlpha: 0 });
+    this.air.emit({
+      x, y, z,
+      vx: e.dirX * 6 + rand(-1, 1), vy: rand(0.5, 2), vz: e.dirY * 6 + rand(-1, 1),
+      life: rand(1, 1.6), size: 1.5, endSize: rand(5, 7),
+      color: 0xf6f2ea, endColor: 0xd8d6d2, alpha: 0.7, endAlpha: 0, drag: 1.8,
+    });
+  }
+
   splash(x, z) {
     for (let i = 0; i < 14; i++) {
       const a = Math.random() * Math.PI * 2;

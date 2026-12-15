@@ -1,7 +1,7 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
 import { SHIP, GUNS, SIDES, CREW, TURN_TIME } from './config.js';
-import { commandFromUV, holdSpeedU, speedAt, speedCap } from './movement.js';
+import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
 
@@ -32,7 +32,7 @@ export class Ship {
     this.turnTime = 0;
     this.impact = 1;      // speed multiplier after a collision this turn
     this.push = { x: 0, y: 0 }; // sideways shove from a collision, decays
-    // Standing orders for the coming turn: "fire as she bears" on each side.
+    // Standing orders: "fire as she bears" on each side, until cancelled.
     this.orders = { port: false, starboard: false };
     this.activeOrders = { port: false, starboard: false };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
@@ -55,6 +55,11 @@ export class Ship {
 
   get sailFrac() {
     return this.board.sailFrac;
+  }
+
+  /** Turning power left in her canvas (see MASTS.steer). */
+  get steerFrac() {
+    return this.board.steerFrac;
   }
 
   get dismasted() {
@@ -109,13 +114,10 @@ export class Ship {
     this.impact = 1;
     this.activeOrders = { port: false, starboard: false };
     if (!this.alive) return;
-    // The order stands for the whole turn: each gun fires as it's loaded and bears.
-    for (const side of SIDES) {
-      this.activeOrders[side] = !!this.orders[side] && Number.isFinite(this.readyAt(side));
-    }
-    this.orders = { port: false, starboard: false };
+    // An order stands until it's cancelled: each gun fires as it's loaded, manned and bears.
+    for (const side of SIDES) this.activeOrders[side] = !!this.orders[side];
     // The plan always starts from the speed the ship actually has now.
-    this.active = { ...this.command, v0: this.speed };
+    this.active = { ...this.command, v0: this.speed, steer: steerFactor(this) };
   }
 
   step(dt) {
@@ -136,7 +138,9 @@ export class Ship {
       }
       this.speed = v;
       // Keep to the planned track: turn in proportion to the distance sailed.
-      this.turnRate = planned > 1e-6 ? (cmd.turn / TURN_TIME) * (v / planned) : 0;
+      // Sails shot away mid-turn also leave her unable to turn as hard as planned.
+      const steer = Math.min(1, steerFactor(this) / cmd.steer);
+      this.turnRate = planned > 1e-6 ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
     }
     const mid = this.heading + this.turnRate * dt * 0.5;
     this.x += Math.cos(mid) * this.speed * dt;

@@ -158,6 +158,24 @@ export class Audio {
     src.stop(now + 0.32);
   }
 
+  /** A distant musket shot: a short, dry crack. */
+  musket(distance = 0) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const volume = 0.12 / (1 + distance / 120);
+    const src = this.#noiseSource();
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 2000 + Math.random() * 800;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(volume, now + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    src.connect(hp).connect(g).connect(this.master);
+    src.start(now);
+    src.stop(now + 0.1);
+  }
+
   /** Timber crunching under a ram. */
   crunch() {
     if (!this.ctx || !this.enabled) return;

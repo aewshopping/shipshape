@@ -211,6 +211,8 @@ export class Game {
     this.phase = 'planning';
     // The enemy plans first, in secret, from the same information you have.
     this.enemy.command = planEnemyMove(this.enemy, this.player);
+    // Before the first move, either shot can be loaded at no cost.
+    if (this.turn === 1) for (const side of SIDES) this.enemy.board.rearm(side);
     // Announce a change of shot on either of the enemy's batteries.
     const e = this.#project(this.enemy.x, 0, this.enemy.y);
     let line = 0;
@@ -220,10 +222,10 @@ export class Game {
       const name = side === 'port' ? 'Port' : 'Starboard';
       this.ui.popup(`${name}: ${AMMO[this.enemy.ammo[side]].name.toLowerCase()}!`, e.x, e.y - 50 - 30 * line++, 'sails');
     }
-    // Default plan: hold the current speed and keep the same rudder, guns silent.
+    // Default plan: hold the current speed and keep the same rudder. Orders
+    // to fire as she bears stand until the player cancels them.
     const p = this.player;
     p.command = commandFromUV(holdSpeedU(p), p.command.v ?? 0, p);
-    p.orders = { port: false, starboard: false };
     this.overlay.setStart(p, this.enemy);
     this.#frameCamera(false);
     this.#refreshPlan();
@@ -233,9 +235,9 @@ export class Game {
     this.ui.setGo({ enabled: true, label: 'Set Sail', progress: 0 });
     const hints = [
       'Drag the glowing ring to plot your course, then press Set Sail.',
-      'Guns fire only when ordered. Tap Fire port (red) or Fire starboard (green) and that side will fire as she bears: the moment the enemy comes into its arc.',
+      'Guns fire only when ordered. Tap Fire port (red) or Fire starboard (green) and each gun on that side fires as she bears, until you tap again to cancel. Before your first move you can also change shot for free.',
       'The orange fan shows everywhere the enemy can reach. A marker on your course shows where your guns would bear if they held their course.',
-      'Guns fire at the first chance they get, even at long range. Give the order only when the shot is worth it.',
+      'Guns fire at the first chance they get, even at long range. Cancel the order to hold your fire for a better shot.',
       'Close-range and stern shots hit hardest. Firing in a hard turn spreads the shot.',
       'Each side loads its own shot: chain shreds sails, round sinks ships. Ram square into their side at full speed to cripple them.',
       'Tap a ship\'s card (or press S) to see her deck: crew, guns, leaks and the water in the hold.',
@@ -330,7 +332,7 @@ export class Game {
     if (p.orders[side]) {
       p.orders[side] = false;
     } else {
-      if (!Number.isFinite(p.readyAt(side))) return;
+      if (!p.alive || !p.board.sideGuns(side).length) return;
       p.orders[side] = true;
       this.ui.hideHint();
     }
@@ -340,13 +342,13 @@ export class Game {
   /**
    * Switch one battery between round and chain shot. If those guns are
    * already loaded with the other shot they must be drawn and reloaded;
-   * the other battery is not affected.
+   * the other battery is not affected. Before the first move it's free.
    */
   toggleAmmo(side) {
     if (this.phase !== 'planning' || !this.player.alive) return;
     const p = this.player;
     p.ammo[side] = p.ammo[side] === 'round' ? 'chain' : 'round';
-    if (!Number.isFinite(p.readyAt(side))) p.orders[side] = false;
+    if (this.turn === 1) p.board.rearm(side);
     this.#refreshPlan();
   }
 
@@ -400,16 +402,17 @@ export class Game {
       const order = planning ? p.orders[side] : p.activeOrders[side] && p.alive;
       const working = b.sideGuns(side).length;
       const loaded = b.readyGuns(side).length;
-      const thisTurn = b.gunsThisTurn(side);
+      const thisTurn = b.gunsThisTurn(side); // loaded (or loading) and with hands to fire them
       let status;
       if (!working) {
         status = 'Guns lost';
       } else if (order) {
-        status = planning ? `As she bears (${thisTurn})` : 'As she bears';
+        status = !planning ? 'As she bears' : thisTurn ? `As she bears (${thisTurn})` : 'As she bears: loading';
       } else if (!planning) {
-        status = loaded ? `${loaded} loaded` : 'Reloading';
-      } else if (loaded) {
-        status = loaded === working ? `${loaded} loaded` : `${loaded} of ${working} loaded`;
+        const manned = b.mannedGuns(side).length;
+        status = manned ? `${manned} manned` : loaded ? `${loaded} loaded` : 'Reloading';
+      } else if (loaded && thisTurn) {
+        status = thisTurn === working ? `${thisTurn} loaded` : `${thisTurn} of ${working} ready`;
       } else if (thisTurn) {
         status = `Ready at ${p.readyAt(side).toFixed(1)}s`;
       } else if (Number.isFinite(p.readyIn(side))) {
@@ -421,7 +424,7 @@ export class Game {
       this.ui.setGun(side, {
         status,
         armed: !!order,
-        enabled: planning && thisTurn > 0 && p.alive,
+        enabled: planning && working > 0 && p.alive,
         progress: p.reloadFraction(side),
       });
       this.ui.setAmmo(side, {
@@ -505,7 +508,7 @@ export class Game {
   #pending(ship) {
     let pd = this.pendingDamage.get(ship.id);
     if (!pd) {
-      pd = { ship, hits: 0, holes: 0, killed: 0, guns: 0, torn: 0, masts: [], raked: false, rammed: false, timer: 0.35 };
+      pd = { ship, hits: 0, holes: 0, killed: 0, shot: 0, guns: 0, pumps: 0, torn: 0, masts: [], raked: false, rammed: false, timer: 0.35 };
       this.pendingDamage.set(ship.id, pd);
     }
     return pd;
@@ -517,6 +520,7 @@ export class Game {
     if (e.leak > 0.3) pd.holes++;
     pd.killed += e.killed ?? 0;
     pd.guns += e.gunsLost ?? 0;
+    pd.pumps += e.pumpsLost ?? 0;
     pd.torn += e.torn ?? 0;
     if (e.mastsDown) pd.masts.push(...e.mastsDown);
     return pd;
@@ -534,6 +538,8 @@ export class Game {
       const dead = pd.killed ? `${pd.killed} killed` : '';
       if (head || dead) lines.push([[head, dead].filter(Boolean).join(' '), pd.rammed || pd.raked ? 'raked' : who]);
       if (pd.guns) lines.push([pd.guns === 1 ? 'Gun dismounted' : `${pd.guns} guns dismounted`, who]);
+      if (pd.pumps) lines.push([pd.pumps === 1 ? 'Pump wrecked!' : 'Both pumps wrecked!', 'raked']);
+      if (pd.shot) lines.push([`Musket fire: ${pd.shot} killed`, who]);
       for (const m of pd.masts) lines.push([`${m} down!`, 'raked']);
       if (!pd.masts.length && pd.torn >= 0.01) lines.push([`Sails −${Math.round(pd.torn * 100)}%`, 'sails']);
       if (!lines.length && pd.hits) lines.push(['Hit', who]);
@@ -599,6 +605,12 @@ export class Game {
           this.rig.shake(4);
           const p = this.#project(e.ship.x, 30, e.ship.y);
           setTimeout(() => this.ui.popup('Sunk!', p.x, p.y - 40, 'big'), 350);
+          break;
+        }
+        case 'musket': {
+          this.effects.musket(e);
+          this.audio.musket(Math.hypot(e.x - listener.x, e.y - listener.z));
+          if (e.killed) this.#pending(e.ship).shot += e.killed;
           break;
         }
         case 'struck': {

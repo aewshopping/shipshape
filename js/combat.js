@@ -3,12 +3,64 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD } from './config.js';
+import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD, MUSKET } from './config.js';
 import { arcTarget } from './ship.js';
 import { entryFace, insideHull, insideRigging, hullContact, edgeFace, toLocal } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 
 let ballId = 1;
+
+/** Points along a target's hull a gun captain might lay on, most central first. */
+const LAY_OFFSETS = [0, 3, -3, 6, -6, 9, -9, 12, -12];
+
+/**
+ * Lay one gun, firing from (ox, oy), on a moving target: aim at the middle of
+ * her hull if the gun can be trained that far, otherwise at the nearest part
+ * of her it can bear on, leading her by her present course and speed.
+ * Returns the bearing, the distance to the aim point and how far (radians)
+ * beyond the gun's training limit that is (0 if the gun bears).
+ */
+function layGun(ox, oy, beamAngle, target) {
+  const tf = target.forward;
+  const v = target.velocity;
+  let best = null;
+  for (const off of LAY_OFFSETS) {
+    let ax = target.x + tf.x * off;
+    let ay = target.y + tf.y * off;
+    let dist = Math.hypot(ax - ox, ay - oy);
+    for (let k = 0; k < 3; k++) {
+      const t = dist / GUNS.ballSpeed;
+      ax = target.x + tf.x * off + v.x * t;
+      ay = target.y + tf.y * off + v.y * t;
+      dist = Math.hypot(ax - ox, ay - oy);
+    }
+    let rel = Math.atan2(ay - oy, ax - ox) - beamAngle;
+    rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    const over = Math.max(0, Math.abs(rel) - GUNS.arcHalf);
+    if (!best || over < best.over) best = { over, rel, dist };
+    if (over === 0) break;
+  }
+  // Guns can only be trained so far round.
+  const rel = Math.max(-GUNS.arcHalf, Math.min(GUNS.arcHalf, best.rel));
+  return { ang: beamAngle + rel, dist: best.dist, over: best.over };
+}
+
+/** Where a gun at local x on `side` fires from, in world space. */
+function muzzle(ship, side, gx) {
+  const f = ship.forward;
+  const n = ship.sideNormal(side);
+  return {
+    x: ship.x + f.x * gx + n.x * (SHIP.beam / 2 + 0.8),
+    y: ship.y + f.y * gx + n.y * (SHIP.beam / 2 + 0.8),
+  };
+}
+
+/** World position of a point in a ship's local frame. */
+function toWorld(ship, lx, ly) {
+  const c = Math.cos(ship.heading);
+  const s = Math.sin(ship.heading);
+  return { x: ship.x + lx * c - ly * s, y: ship.y + lx * s + ly * c };
+}
 
 /** Damage multiplier for a ball that has travelled `dist`: close shots hit harder. */
 export function rangeMult(dist) {
@@ -57,6 +109,7 @@ export class Combat {
 
   update(dt, ships) {
     this.#orders(ships);
+    this.#muskets(ships);
     this.#updateQueue(dt);
     this.#updateBalls(dt, ships);
     this.#collisions(ships);
@@ -64,9 +117,10 @@ export class Combat {
   }
 
   /**
-   * "Fire as she bears": while a side is under orders, every gun on it that
-   * is loaded fires once the enemy is in the arc, including guns whose crews
-   * finish loading later in the turn.
+   * "Fire as she bears": while a side is under orders, each gun on it that
+   * is loaded and manned fires the moment it can be trained on the enemy's
+   * hull within range, including guns whose crews finish loading, or arrive,
+   * later on. Guns that bear at the same moment go off together in a ripple.
    */
   #orders(ships) {
     for (const ship of ships) {
@@ -75,31 +129,71 @@ export class Combat {
       if (!target) continue;
       for (const side of SIDES) {
         if (!ship.activeOrders[side]) continue;
-        const guns = ship.board.readyGuns(side);
-        if (!guns.length) continue;
-        if (!bears(ship.pose, side, target.pose, ship.ammo[side])) continue;
-        this.#fire(ship, side, target, guns);
+        const manned = ship.board.mannedGuns(side);
+        if (!manned.length) continue;
+        const range = ammoRange(ship.ammo[side]);
+        if (Math.hypot(target.x - ship.x, target.y - ship.y) > range + SHIP.length) continue;
+        const n = ship.sideNormal(side);
+        const beam = Math.atan2(n.y, n.x);
+        const guns = manned.filter((g) => {
+          const o = muzzle(ship, side, g.x);
+          const lay = layGun(o.x, o.y, beam, target);
+          return lay.over === 0 && lay.dist <= range && lay.dist >= GUNS.minRange;
+        });
+        if (guns.length) this.#fire(ship, side, target, guns);
       }
     }
   }
 
+  /** Fire these guns, all of which bear on `target`. */
   #fire(ship, side, target, guns) {
     const ammo = ship.ammo[side];
-    const range = ammoRange(ammo);
-    // Gun captains train their pieces onto the enemy if it is inside the arc;
-    // otherwise the broadside goes straight out from the beam.
-    const aim = target ? arcTarget(ship.pose, side, target.pose, range * 1.05) : null;
+    const aim = !!target;
     const steadiness = Math.abs(ship.turnRate);
     ship.board.fire(guns);
-    this.events.push({ type: 'broadside', ship, side, ammo, guns: guns.length, onTarget: !!aim });
+    this.events.push({ type: 'broadside', ship, side, ammo, guns: guns.length, onTarget: aim });
     guns.slice().sort(() => Math.random() - 0.5).forEach((gun, i) => {
       this.queue.push({
-        ship, side, ammo, slot: gun.index, gx: gun.x, steadiness,
+        ship, side, ammo, gun, slot: gun.index, gx: gun.x, steadiness,
         target: aim ? target : null,
-        aimOffset: aim ? aim.off : 0,
         delay: i * GUNS.stagger + rand(0, 0.03),
       });
     });
+  }
+
+  /**
+   * Musketry: each marksman at the rail with a loaded musket picks a man on
+   * the enemy's deck within range and fires. The ball is traced across her
+   * deck from where he stands.
+   */
+  #muskets(ships) {
+    for (const ship of ships) {
+      if (!ship.alive) continue;
+      const foe = ships.find((s) => s !== ship && s.alive);
+      if (!foe) continue;
+      if (Math.hypot(foe.x - ship.x, foe.y - ship.y) > MUSKET.range + SHIP.length) continue;
+      const shooters = ship.board.marksmen();
+      if (!shooters.length) continue;
+      const targets = foe.board.crew.filter((c) => c.alive).map((c) => ({ c, ...toWorld(foe, c.x, c.y) }));
+      if (!targets.length) continue;
+      const sway = MUSKET.spread + MUSKET.turnSpread * Math.abs(ship.turnRate);
+      for (const m of shooters) {
+        const from = toWorld(ship, m.x, m.y);
+        const inRange = targets.filter((t) => Math.hypot(t.x - from.x, t.y - from.y) <= MUSKET.range);
+        if (!inRange.length) continue;
+        const t = inRange[Math.floor(Math.random() * inRange.length)];
+        const dist = Math.hypot(t.x - from.x, t.y - from.y);
+        const ang = Math.atan2(t.y - from.y, t.x - from.x) + gauss() * sway;
+        m.musket = MUSKET.reload * rand(0.8, 1.2);
+        // Into the target ship's frame.
+        const o = toLocal(foe, from.x, from.y);
+        const rel = ang - foe.heading;
+        // Too high or too low and it misses everyone; that gets likelier with distance.
+        const level = Math.abs(gauss() * sway * dist) < MUSKET.manHeight / 2;
+        const res = foe.board.musketHit({ ox: o.x, oy: o.y, dx: Math.cos(rel), dy: Math.sin(rel), dist, level });
+        this.events.push({ type: 'musket', ship: foe, by: ship, x: from.x, y: from.y, dirX: Math.cos(ang), dirY: Math.sin(ang), ...res });
+      }
+    }
   }
 
   /** Has a ship's hold filled, or her crew fallen too low to fight? */
@@ -122,40 +216,24 @@ export class Combat {
       q.delay -= dt;
       if (q.delay > 0) continue;
       this.queue.splice(i, 1);
-      if (!q.ship.alive) continue; // a sinking ship's remaining guns fall silent
+      if (!q.ship.alive || !q.gun.working) continue; // a sinking ship's guns, or one just dismounted, fall silent
       this.#spawnBall(q);
     }
   }
 
-  #spawnBall({ ship, side, ammo, slot, gx, steadiness, target, aimOffset }) {
+  #spawnBall({ ship, side, ammo, slot, gx, steadiness, target }) {
     const kind = AMMO[ammo];
     const range = ammoRange(ammo);
-    const f = ship.forward;
     const n = ship.sideNormal(side);
-    const along = gx;
-    const ox = ship.x + f.x * along + n.x * (SHIP.beam / 2 + 0.8);
-    const oy = ship.y + f.y * along + n.y * (SHIP.beam / 2 + 0.8);
+    const { x: ox, y: oy } = muzzle(ship, side, gx);
     const beamAngle = Math.atan2(n.y, n.x);
 
     let ang = beamAngle;
     let dist = range * 0.85;
     if (target && target.alive) {
-      // Lead the target based on its current velocity.
-      const tf = target.forward;
-      const v = target.velocity;
-      let ax = target.x + tf.x * aimOffset;
-      let ay = target.y + tf.y * aimOffset;
-      dist = Math.hypot(ax - ox, ay - oy);
-      for (let k = 0; k < 2; k++) {
-        const t = dist / GUNS.ballSpeed;
-        ax = target.x + tf.x * aimOffset + v.x * t;
-        ay = target.y + tf.y * aimOffset + v.y * t;
-        dist = Math.hypot(ax - ox, ay - oy);
-      }
-      // Guns can only be trained so far round.
-      let rel = Math.atan2(ay - oy, ax - ox) - beamAngle;
-      rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-      ang = beamAngle + Math.max(-GUNS.arcHalf, Math.min(GUNS.arcHalf, rel));
+      const lay = layGun(ox, oy, beamAngle, target);
+      ang = lay.ang;
+      dist = lay.dist;
     }
 
     // Inaccuracy grows with range, with turning while firing, and for chain shot.
@@ -288,7 +366,7 @@ export class Combat {
           // The prow stoves in the struck hull below the waterline.
           const severity = ramDamage(closing, face, true) / RAM.maxDamage;
           const at = toLocal(struck, x, y);
-          const res = struck.alive ? struck.board.rammed(at.x, at.y, severity) : { leak: 0, killed: 0, gunsLost: 0 };
+          const res = struck.alive ? struck.board.rammed(at.x, at.y, severity) : { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0 };
           const selfLeak = HOLD.ramLeak * severity * RAM.rammerShare;
           if (striker.alive) striker.board.stove(c.point.lx, c.point.ly, selfLeak);
           this.events.push({ type: 'ram', ship: struck, by: striker, face, severity, closing, x, y, h: 3, selfLeak, ...res });

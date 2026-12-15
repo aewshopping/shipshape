@@ -23,7 +23,13 @@ export const SHIP = Object.freeze({
   // (the change is spread smoothly across the turn).
   accel: 6,             // max speed gained per turn (scaled down by sail damage)
   decel: 7,             // max speed lost per turn
-  sailSpeedExponent: 0.6, // top speed = maxSpeed * sailFraction ^ this
+  sailSpeedExponent: 0.8, // top speed = maxSpeed * sailFraction ^ this
+  // Turning needs canvas even more than speed does: a ship is steered as much
+  // by her head-sails and spanker as by the rudder. The turn limit is scaled by
+  // steerMin + (1 - steerMin) * steering ^ steerExponent, where steering is the
+  // share of canvas left, weighted by each mast's MASTS.steer.
+  steerMin: 0.15,
+  steerExponent: 2,
   floodSpeedLoss: 0.35, // fraction of top speed lost with a full hold
 });
 
@@ -90,7 +96,7 @@ export const AMMO = Object.freeze({
     leak: 2.6,          // water per second through a hole below the waterline
     pen: [30, 9],       // how far it smashes across the deck: point blank, full range
     cloth: 0.07,        // fraction of a mast's canvas torn by a ball through it
-    mast: 0.22,         // damage to a mast it strikes (a mast falls at 1)
+    mast: 0.3,          // damage to a mast it strikes (a mast falls at 1)
     range: 1.0,         // fraction of GUNS.range
     spread: 1.0,
     aimHeight: [0.5, 4.2], // gunners aim for the hull, often between wind and water
@@ -101,7 +107,7 @@ export const AMMO = Object.freeze({
     leak: 0.5,          // two half-balls on a chain: poor against oak
     pen: [4, 2],
     cloth: 0.32,        // but scythes through rigging
-    mast: 0.4,
+    mast: 0.5,
     range: 0.75,        // tumbles, so it carries less far
     spread: 1.5,
     aimHeight: [10, 22],
@@ -109,12 +115,13 @@ export const AMMO = Object.freeze({
   },
 });
 
-/** The crew. Each figure on the deck plan is one gun crew's worth of men. */
+/** The crew. Each figure on the deck plan stands for a handful of men. */
 export const CREW = Object.freeze({
-  count: 30,
-  strikeAt: 5,          // a ship with this few left strikes her colours...
+  count: 40,
+  gunCrew: 2,           // hands needed at a gun to load it or fire it
+  strikeAt: 6,          // a ship with this few left strikes her colours...
   strikeGuns: 1,        // ...as does one with this few guns still working
-  sailHands: 15,        // below this many crew she can't set full sail
+  sailHands: 20,        // below this many crew she can't set full sail
   shortHandedSpeed: 0.5, // top speed with no hands to spare, as a fraction
   runSpeed: 5,          // deck units per second
 });
@@ -123,26 +130,29 @@ export const CREW = Object.freeze({
 export const HOLD = Object.freeze({
   capacity: 100,
   waterline: 2.2,       // a ball striking lower than this holes her below the waterline
-  pumps: [[-4.6, -1.8], [-4.6, 1.8]], // two chain pumps either side of the mainmast
+  pumps: [[12.6, 0], [-13.4, 0]], // one pump forward, one aft: a shot can wreck one
   pumpCrew: 2,          // crew per pump
-  pumpRate: 0.35,        // water per second pumped by each crew member
-  plugRate: 0.06,       // leak stopped per second by each carpenter...
-  plugFrac: 0.03,       // ...plus this fraction of what's left: big breaches are fothered fast at first
-  seep: 0.3,            // a patched hole still lets in this fraction of its original leak...
-  seepMax: 0.8,         // ...but no more than this
+  pumpRate: 0.35,       // water per second pumped by each crew member
+  plugRate: 0.035,      // leak stopped per second by each carpenter...
+  plugFrac: 0.015,      // ...plus this fraction of what's left: big breaches are fothered fast at first
+                        // A hole is patched when its leak reaches zero.
   ramLeak: 18,          // leak from a full-power ram, scaled by how hard it was
 });
 
-/** Masts, front to back. Canvas can be repaired; a fallen mast cannot. */
+/**
+ * Masts, front to back. Canvas can be repaired; a fallen mast cannot.
+ * `area` is its share of the driving canvas (speed); `steer` its share of
+ * the turning power: the sails at either end do most of the steering.
+ */
 export const MASTS = Object.freeze([
-  { name: 'Foremast', x: 7.5, area: 0.36, yard: 6.75 },
-  { name: 'Mainmast', x: -1, area: 0.42, yard: 7.75 },
-  { name: 'Mizzen', x: -9.5, area: 0.22, yard: 5.75 },
+  { name: 'Foremast', x: 7.5, area: 0.36, steer: 0.45, yard: 6.75 },
+  { name: 'Mainmast', x: -1, area: 0.42, steer: 0.2, yard: 7.75 },
+  { name: 'Mizzen', x: -9.5, area: 0.22, steer: 0.35, yard: 5.75 },
 ]);
 
 export const RIG = Object.freeze({
   band: 3.2,            // a ball within this distance (along the hull) of a mast passes through its sails
-  mastRadius: 0.8,      // ...and within this distance strikes the mast itself
+  mastRadius: 1.2,      // ...and within this distance strikes the mast (or its shrouds and stays)
   repairRate: 0.015,    // canvas repaired per second by each rigger
   riggersPerMast: 2,
 });
@@ -155,6 +165,23 @@ export const SHOT = Object.freeze({
   splinterChance: 0.12,
   gunRadius: 1.1,
   gunChance: 0.55,      // chance a gun the ball passes is dismounted
+  pumpRadius: 1.1,
+  pumpChance: 0.6,      // chance a pump the ball passes is wrecked
+});
+
+/**
+ * Musketry. Hands with nothing else to do line the rail facing the enemy and
+ * pick off her crew. Each ball is traced across the enemy's deck like a
+ * cannonball, but it only harms the first man in its path.
+ */
+export const MUSKET = Object.freeze({
+  range: 50,            // furthest a marksman will fire at a man
+  reload: 10,           // seconds to reload (+-20%)
+  spread: 2 * DEG,      // aiming error (sd), across and up and down, from a rolling deck
+  turnSpread: 4 * DEG,  // extra error per rad/s the firer's ship is turning
+  hitRadius: 0.45,      // a ball passing this close to a man hits him...
+  manHeight: 1.8,       // ...if it isn't too high or too low
+  killChance: 0.4,      // a hit kills (or puts him out of the fight)
 });
 
 export const RAM = {

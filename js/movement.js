@@ -2,7 +2,8 @@
 // constant rate while its speed changes linearly from its current speed (v0)
 // to the planned speed (v1). How far v1 may differ from v0 is limited, so
 // speed has to be built up and shed over several turns. Slower moves allow
-// sharper turns, and damaged sails lower the top speed.
+// sharper turns. Damaged sails lower the top speed and, even more, how
+// sharply she can turn.
 
 import { SHIP, TURN_TIME } from './config.js';
 import { clamp01, lerp } from './util.js';
@@ -11,6 +12,16 @@ import { clamp01, lerp } from './util.js';
 export function speedCap(sailFrac, stats = SHIP) {
   if (sailFrac <= 0) return 0;
   return stats.maxSpeed * Math.pow(sailFrac, stats.sailSpeedExponent);
+}
+
+/**
+ * How much of her normal turning a ship can manage with the canvas she has
+ * left (ship.steerFrac, 0-1). Falls away much faster than her speed does.
+ */
+export function steerFactor(ship) {
+  const st = ship.stats || SHIP;
+  const f = ship.steerFrac ?? 1;
+  return st.steerMin + (1 - st.steerMin) * Math.pow(Math.max(0, f), st.steerExponent);
 }
 
 /** Max heading change achievable over a whole turn at the given average speed. */
@@ -54,7 +65,7 @@ export function commandFromUV(u, v, ship) {
   u = clamp01(u);
   v = Math.max(-1, Math.min(1, v));
   const v1 = lerp(w.lo, w.hi, u);
-  const turn = v * maxTurnFor((w.v0 + v1) / 2, st);
+  const turn = v * maxTurnFor((w.v0 + v1) / 2, st) * steerFactor(ship);
   return { v0: w.v0, v1, turn, u, v };
 }
 

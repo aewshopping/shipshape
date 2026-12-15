@@ -34,21 +34,23 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
 ### Gunnery
 
 * **Guns fire only when you order it.** Tap **Fire port** (red, **Q**) or **Fire starboard** (green, **E**) to
-  order that side to **fire as she bears**. For the coming turn, each loaded gun on that side fires as soon as any
-  part of the enemy's hull is inside the arc and within range of its shot. Guns that finish reloading during the turn
-  join in. Tap the button again to cancel. The order lasts one turn. If the enemy never comes into the arc, the guns
-  stay loaded.
+  order that side to **fire as she bears**. From then on, each gun on that side fires the moment it is loaded,
+  has its crew at it, and can be trained on the enemy's hull within range of its shot. Guns that finish reloading
+  later fire when they bear too. **The order stands from turn to turn until you tap the button again to cancel it.**
 * **Choose your moment.** The gun crews fire at the first chance they get, even if it is a long-range shot at the
-  edge of the arc. Order a broadside on the turn you expect a close, square shot, and hold fire when you don't. A
-  marker in the side's colour shows where on your course the guns would bear if the enemy held its course, with the
-  arc drawn there. It's only a guess: the enemy moves at the same time as you.
-* **Each gun is loaded by its crew.** A gun reloads in 7 seconds, a little over two turns, but only while hands are
-  working it. Each side loads separately. After a broadside the crew run across the deck to load whichever side
-  needs them. With a full crew both sides load at once. With a thin crew the guns load one at a time, or not at
-  all. The fire button shows how many guns are loaded ("3 of 5 loaded"). The strip along its bottom fills as the
-  next gun loads. The enemy's loaded state is shown by its amber arcs.
-* **Aim.** If the enemy is inside the arc when you fire, the guns train on it, leading a moving target. If not, the
-  broadside goes off straight abeam and probably misses ("Out of arc!").
+  edge of the arc. Give the order when you expect a close, square shot, and cancel it to hold your fire. A marker
+  in the side's colour shows where on your course the guns would bear if the enemy held its course, with the arc
+  drawn there. It's only a guess: the enemy moves at the same time as you.
+* **Each gun needs two hands.** A gun reloads in 7 seconds, a little over two turns, but only while its two-man crew
+  is at it, and it fires only while they are. A loaded gun with nobody at it is silent. Each side loads
+  separately. Crews go first to the side facing the enemy, to man the loaded guns and load the rest. Then they
+  load the other side, and they run across the deck when the enemy changes sides. With a full crew both sides are
+  served at once. With a thin crew, fewer guns are served. The fire button shows how many guns can fire this turn
+  ("3 of 5 ready"). The strip along its bottom fills as the guns load. The enemy's loaded state is shown by its
+  amber arcs.
+* **Aim.** Each gun captain lays his gun on the middle of the enemy's hull if he can train that far, or on the
+  nearest part of her he can reach, leading a moving target by her present course and speed. If she changes speed
+  or turns while the ball is in flight, it can still miss.
 * **Hold steady.** Firing in the middle of a hard turn scatters the shot. Shots also spread more at long range.
 * **Range matters.** Close shot hits lower, smashes further across the deck and kills more men. Balls fall into the
   sea just past maximum range.
@@ -59,8 +61,9 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
   * **Chain shot:** spinning pairs of balls fired high into the rigging. They tear sails and can bring down masts,
     but barely touch the hull. Shorter range and wider spread.
 
-  If a side's guns already hold the other type, they must be drawn and reloaded (4.5 seconds) before they can fire
-  the new shot, and that side's shot button gets a gold border. The other side is not affected. The computer
+  **Before your first move** you can change either side's shot for free. After that, if a side's guns already
+  hold the other type, they must be drawn and reloaded (4.5 seconds) before they can fire the new shot, and that
+  side's shot button gets a gold border. The other side is not affected. The computer
   chooses its own shot for each side, and a pop-up tells you when it switches.
 
 ### Damage: water, crew, guns and masts
@@ -68,25 +71,46 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
 There are no hit points. Every ball is traced across a top-down plan of the ship from the direction it came from,
 and what it hits is what gets damaged.
 
-* **Holes and water.** A ball that strikes below the waterline makes a hole, and water pours into the hold. Two
-  pumps amidships, two hands each, can clear about 1.4 units a second between them. While the leaks are less than
-  the pumps can manage, the ship stays afloat. When they are more, the water rises. **At 100% water she sinks.**
-  A flooding ship also sits lower and loses up to 35% of her speed.
-* **Carpenters.** Spare hands plug holes, a slow job. A plugged hole still seeps a little, so a well-holed ship
-  needs her pumps manned for the rest of the fight.
-* **Crew.** Each ship has 30 men. A ball crossing the deck kills the men in its path, and splinters can kill those
+* **Holes and water.** A ball that strikes below the waterline makes a hole, and water pours into the hold. There
+  are two pumps, one forward and one aft, each worked by two hands. Together they can clear about 1.4 units a
+  second. While the leaks are less than the pumps can manage, the ship stays afloat. When they are more, the water
+  rises. **At 100% water she sinks.** A flooding ship also sits lower and loses up to 35% of her speed.
+* **Pumps can be wrecked.** A ball crossing the deck can smash a pump, and so can a ram. A wrecked pump is out of
+  action for the rest of the battle. A shot down the ship's length from bow or stern is the likeliest to find one.
+* **Carpenters.** Spare hands plug holes, a slow job: a few turns for a single shot hole. Big breaches get up to
+  four carpenters. Once every hole is plugged, no more water comes in and the pumps can clear the hold.
+* **Crew.** Each ship has 40 men. A ball crossing the deck kills the men in its path, and splinters can kill those
   beside it. A shot through the **stern** travels the whole length of the deck, so raking is deadly. Jobs are
-  assigned automatically. Pumps come first when the water is rising, then the worst leaks, then the guns on the
-  side facing the enemy, then the other guns, then the rigging. Fewer men means fewer guns loaded, slower repairs
-  and weaker pumping. Below 15 hands there aren't enough to work the sails, and the ship slows.
+  assigned automatically, in this order:
+  1. the pumps, when there's water in the hold
+  2. the worst leaks
+  3. the guns on the side facing the enemy
+  4. loading the other side's guns
+  5. plugging smaller leaks
+  6. the rigging
+  7. manning the other side's loaded guns
+  8. muskets
+
+  Fewer men means fewer guns served, slower repairs and weaker pumping. Below 20 hands there aren't enough to work
+  the sails, and the ship slows.
+* **Muskets.** Hands with nothing else to do line the rail facing the enemy and take pot shots at her crew:
+  gunners, pumpers, carpenters, anyone. Each musket ball is traced across her deck like a cannonball. It hits the
+  first man in its path, if it isn't too high or too low, and harms only the crew, never the ship. Muskets reload
+  slowly, are reached only at close range (within about 50 units) and miss more as the range grows. Expect them to
+  kill a few men in a close fight.
 * **Guns.** A ball that strikes a gun can dismount it. It stays out of action for the rest of the battle, so the
   broadside is weaker.
 * **Sails and masts.** There are three masts (fore, main and mizzen), each with its own canvas. A ball through
   the rigging tears the sails of every mast it crosses, so a shot along the ship's length (from ahead or astern)
   does the most harm. A ball that strikes a mast damages it, and enough damage brings it down. It falls over the
   side, crushing anyone underneath and taking its sails with it. Riggers slowly mend torn canvas but can't raise a
-  fallen mast. Less canvas means a lower top speed and slower acceleration. With no masts left a ship drifts to a stop.
-* **Striking her colours.** A ship surrenders if she is down to 5 men or 1 working gun. That counts as a win.
+  fallen mast. With no masts left a ship drifts to a stop.
+* **Lost canvas costs turning most of all.** Less canvas means a lower top speed and slower acceleration. It costs
+  her ability to turn much faster still, because a square-rigger is steered as much by her head-sails (foremast)
+  and spanker (mizzen) as by her rudder. Half her canvas gone leaves about 57% of her top speed but only about 36%
+  of her turning. Losing the foremast alone cuts her turning by more than half. The pale fan shows exactly what
+  she can still reach. Sails shot away in the middle of a turn also stop her turning as hard as planned.
+* **Striking her colours.** A ship surrenders if she is down to 6 men or 1 working gun. That counts as a win.
 
 ### The ship's condition panel
 
@@ -97,9 +121,10 @@ ship with the following:
 * the water in the hold
 * each hole, leaking or plugged
 * the guns, with how loaded each one is
+* the two pumps, crossed out if wrecked
 * the masts and how much canvas each has left
-* every crew member, coloured by job
-* the paths of recent shots
+* every crew member, coloured by job, including marksmen at the rail
+* the paths of recent shots and musket balls
 
 Below the plan it shows the water, crew, guns and sails, the leak and pump rates, and how many hands are on each
 job. Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the camera keeps
@@ -110,8 +135,8 @@ both ships in view beside it. Tap ✕ or press **Escape** to close it.
 * Collisions use the true hull outline. What counts is the **closing speed**, meaning how fast the two hulls are
   moving into each other along the line of impact, not just how fast you're going.
 * Driving your bow square into the enemy's side at full speed stoves in her planking below the waterline. The leak
-  is far more than her pumps can manage, and she sinks within a few turns. At half speed she can usually save
-  herself if her pumps and carpenters are manned. The impact also kills men and can dismount guns near the point
+  is far more than her pumps can manage, and she sinks within a few turns. At half speed it's a near thing: with
+  her pumps and carpenters manned she survives about half the time. The impact also kills men and can dismount guns near the point
   of impact.
 * Stern rams do a little more, and bow-to-bow far less. Glancing blows, brushing bows and side-by-side scrapes open
   only small leaks.
@@ -131,11 +156,11 @@ All code is plain ES modules in `js/`:
 | `main.js` | Entry point and animation loop |
 | `game.js` | Renderer, scene, turn phases (planning → executing → ending) |
 | `config.js` | Tunable constants shared by both ships (speeds, turn limits, guns, ammo, ram damage) |
-| `movement.js` | Turning movement with momentum (speed window per turn), sail speed cap, drag-to-command search |
+| `movement.js` | Turning movement with momentum (speed window per turn), sail speed cap and steering loss, drag-to-command search |
 | `ship.js` | Ship state (momentum-driven speed, top speed from canvas, flooding and crew), firing-arc checks |
-| `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
+| `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot and musket balls across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; which face was struck; hull-to-hull contact |
-| `combat.js` | "Fire as she bears" orders, cannonball flight, hull and rigging hits, ramming, collisions, sinking and striking |
+| `combat.js` | "Fire as she bears" orders (gun by gun), laying the guns, cannonball flight, hull and rigging hits, musketry, ramming, collisions, sinking and striking |
 | `ai.js` | Enemy captain: scores moves for broadsides, raking, ramming and safety; decides when to order fire; picks ammo |
 | `ocean.js` | Wave shader (Gerstner-style swell, foam, glints, cloud shadows) and matching JS wave height |
 | `shipModel.js` | Procedural low-poly ship model |

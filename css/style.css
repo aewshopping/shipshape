@@ -669,6 +669,7 @@ body.title #speed-tag {
 .dot.pump { background: #5ec8ff; }
 .dot.carpenter { background: #ffe066; }
 .dot.rigger { background: #ffffff; }
+.dot.musket { background: #e76bff; }
 .dot.idle { background: #9aa7b4; }
 
 /* On a phone the panel takes the place of the ship cards. */

@@ -11,6 +11,7 @@ const JOB_COLORS = {
   pump: '#5ec8ff',
   carpenter: '#ffe066',
   rigger: '#ffffff',
+  musket: '#e76bff',
   idle: '#9aa7b4',
 };
 
@@ -120,9 +121,11 @@ export class DeckView {
     else if (ship.struck) flow = 'Colours struck';
     else if (b.inflow < 0.05 && b.water < 0.5) flow = 'Hold dry';
     else flow = `Leaking ${b.inflow.toFixed(1)}/s · Pumping ${b.pumping.toFixed(1)}/s`;
-    this.#set('flow', flow, net > 0.05 ? 'bad' : '');
+    const pumps = b.workingPumps;
+    if (!ship.sinking && !ship.struck && pumps < b.pumps.length) flow += pumps ? ' · 1 pump left' : ' · No pumps!';
+    this.#set('flow', flow, net > 0.05 || !pumps ? 'bad' : '');
     const jobs = b.jobCounts();
-    for (const j of ['gun', 'pump', 'carpenter', 'rigger', 'idle']) this.#set(`job-${j}`, `${jobs[j] ?? 0}`);
+    for (const j of ['gun', 'pump', 'carpenter', 'rigger', 'musket', 'idle']) this.#set(`job-${j}`, `${jobs[j] ?? 0}`);
   }
 
   #draw(ship, time) {
@@ -246,7 +249,7 @@ export class DeckView {
       }
     }
 
-    // Pumps.
+    // Pumps (a wrecked one is crossed out).
     for (const p of b.pumps) {
       const [x, y] = T(p.x, p.y);
       const r = R(0.75);
@@ -254,6 +257,17 @@ export class DeckView {
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
+      if (!p.working) {
+        ctx.strokeStyle = '#ff5a4e';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x - r * 1.2, y - r * 1.2);
+        ctx.lineTo(x + r * 1.2, y + r * 1.2);
+        ctx.moveTo(x + r * 1.2, y - r * 1.2);
+        ctx.lineTo(x - r * 1.2, y + r * 1.2);
+        ctx.stroke();
+        continue;
+      }
       ctx.strokeStyle = p.crew ? '#5ec8ff' : '#2b3138';
       ctx.lineWidth = Math.max(2, s * 0.2);
       ctx.stroke();
@@ -345,11 +359,12 @@ export class DeckView {
       }
     }
 
-    // Shot through the ship: a fading streak along each ball's path.
+    // Shot through the ship: a fading streak along each ball's path
+    // (a thin one for a musket ball).
     for (const t of b.traces) {
       const a = Math.max(0, 1 - t.age / 4);
-      ctx.strokeStyle = t.below ? `rgba(120, 210, 255, ${a})` : `rgba(255, 120, 60, ${a})`;
-      ctx.lineWidth = Math.max(2, s * 0.22);
+      ctx.strokeStyle = t.musket ? `rgba(255, 240, 220, ${a * 0.8})` : t.below ? `rgba(120, 210, 255, ${a})` : `rgba(255, 120, 60, ${a})`;
+      ctx.lineWidth = t.musket ? 1.5 : Math.max(2, s * 0.22);
       ctx.beginPath();
       ctx.moveTo(...T(t.x0, t.y0));
       ctx.lineTo(...T(t.x1, t.y1));
