@@ -249,7 +249,7 @@ export class DeckView {
       }
     }
 
-    // Pumps (a wrecked one is crossed out).
+    // Pumps (a wrecked one is crossed out until the carpenters rebuild it).
     for (const p of b.pumps) {
       const [x, y] = T(p.x, p.y);
       const r = R(0.75);
@@ -258,6 +258,14 @@ export class DeckView {
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
       if (!p.working) {
+        if (p.repair > 0) {
+          // Carpenters at work: a ring fills as the pump is rebuilt.
+          ctx.strokeStyle = '#ffe066';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(x, y, r * 1.6, -Math.PI / 2, -Math.PI / 2 + p.repair * Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.strokeStyle = '#ff5a4e';
         ctx.lineWidth = 2.5;
         ctx.beginPath();

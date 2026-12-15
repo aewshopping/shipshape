@@ -82,7 +82,8 @@ export class Shipboard {
       });
     }
 
-    this.pumps = HOLD.pumps.map(([x, y], id) => ({ id, x, y, crew: 0, spin: 0, working: true }));
+    // repair: progress (0-1) rebuilding a wrecked pump.
+    this.pumps = HOLD.pumps.map(([x, y], id) => ({ id, x, y, crew: 0, spin: 0, working: true, repair: 0, isPump: true }));
     this.masts = MASTS.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0, fallAge: 0 }));
     this.holes = [];      // { id, x, y, leak, start, size, below, patched }
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
@@ -466,6 +467,17 @@ export class Shipboard {
     const t = c.task;
     switch (c.job) {
       case 'carpenter': {
+        if (t.target.isPump) {
+          // Rebuilding a wrecked pump.
+          const p = t.target;
+          if (p.working) break;
+          p.repair += dt / HOLD.pumpRepair;
+          if (p.repair >= 1) {
+            p.working = true;
+            p.repair = 0;
+          }
+          break;
+        }
         const h = t.target;
         h.leak = Math.max(0, h.leak - (HOLD.plugRate + HOLD.plugFrac * h.leak) * dt);
         if (h.leak <= 0) h.patched = true;
@@ -516,6 +528,14 @@ export class Shipboard {
       for (let k = 0; k < n; k++) {
         const inward = Math.sign(h.y) || 1;
         add(danger ? 1 : 3, slot(`h${h.id}.${k}`, 'carpenter', h.x + (k - (n - 1) / 2) * 0.9, h.y - inward * 0.9, h));
+      }
+    }
+
+    // Carpenters also rebuild wrecked pumps: a longer job, urgent only if she's in danger.
+    for (const p of this.pumps) {
+      if (p.working) continue;
+      for (let k = 0; k < HOLD.pumpRepairCrew; k++) {
+        add(danger ? 1.5 : 3.5, slot(`pr${p.id}.${k}`, 'carpenter', p.x + (k ? 0.9 : -0.9), p.y + (k ? 0.9 : -0.9), p));
       }
     }
 
@@ -637,6 +657,7 @@ export class Shipboard {
       if (segDist(pump, a, b) < r && Math.random() < p) {
         pump.working = false;
         pump.crew = 0;
+        pump.repair = 0;
         lost++;
       }
     }

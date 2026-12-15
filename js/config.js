@@ -136,6 +136,8 @@ export const HOLD = Object.freeze({
   plugRate: 0.035,      // leak stopped per second by each carpenter...
   plugFrac: 0.015,      // ...plus this fraction of what's left: big breaches are fothered fast at first
                         // A hole is patched when its leak reaches zero.
+  pumpRepair: 60,       // carpenter-seconds to rebuild a wrecked pump: slower than plugging a shot hole
+  pumpRepairCrew: 2,    // carpenters who can work on one pump at a time
   ramLeak: 18,          // leak from a full-power ram, scaled by how hard it was
 });
 

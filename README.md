@@ -75,8 +75,10 @@ and what it hits is what gets damaged.
   are two pumps, one forward and one aft, each worked by two hands. Together they can clear about 1.4 units a
   second. While the leaks are less than the pumps can manage, the ship stays afloat. When they are more, the water
   rises. **At 100% water she sinks.** A flooding ship also sits lower and loses up to 35% of her speed.
-* **Pumps can be wrecked.** A ball crossing the deck can smash a pump, and so can a ram. A wrecked pump is out of
-  action for the rest of the battle. A shot down the ship's length from bow or stern is the likeliest to find one.
+* **Pumps can be wrecked.** A ball crossing the deck can smash a pump, and so can a ram. A shot down the ship's
+  length from bow or stern is the likeliest to find one. Two carpenters can rebuild a wrecked pump, but it's a
+  longer job than plugging a hole: about 30 seconds (ten turns) of work. They put it first only if the ship is in
+  danger of foundering.
 * **Carpenters.** Spare hands plug holes, a slow job: a few turns for a single shot hole. Big breaches get up to
   four carpenters. Once every hole is plugged, no more water comes in and the pumps can clear the hold.
 * **Crew.** Each ship has 40 men. A ball crossing the deck kills the men in its path, and splinters can kill those
@@ -86,7 +88,8 @@ and what it hits is what gets damaged.
   2. the worst leaks
   3. the guns on the side facing the enemy
   4. loading the other side's guns
-  5. plugging smaller leaks
+  5. plugging smaller leaks, then rebuilding wrecked pumps (these come straight after the worst leaks if she's
+     in danger of foundering)
   6. the rigging
   7. manning the other side's loaded guns
   8. muskets
@@ -121,7 +124,7 @@ ship with the following:
 * the water in the hold
 * each hole, leaking or plugged
 * the guns, with how loaded each one is
-* the two pumps, crossed out if wrecked
+* the two pumps, crossed out if wrecked, with a ring filling as the carpenters rebuild one
 * the masts and how much canvas each has left
 * every crew member, coloured by job, including marksmen at the rail
 * the paths of recent shots and musket balls
