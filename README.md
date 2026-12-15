@@ -194,7 +194,7 @@ shows the hands she has left of those she sailed with (gold once she's too short
 nears striking). A small water bar also floats over each ship. Tap either card (or press **S**) to open the condition
 panel. It shows that ship's figures (to see her men at work, zoom in on her on the map):
 
-* **Hold** (how full of water she is, with ▲ while it's rising), **Crew** (hands left), **Guns** (still mounted)
+* **Hold** (how full of water she is, with ▲ while it's rising), **Crew** (hands left of those she sailed with), **Guns** (still mounted, of all she carries)
   and **Sails**: gold when they're getting bad, red when they're dangerous.
 * one warning, only when something is wrong: nobody at the helm, both pumps wrecked, water gaining on the pumps,
   her captain killed, or that she's foundering or has struck.

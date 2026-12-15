@@ -133,9 +133,9 @@ export class DeckView {
     const flood = b.floodFrac;
     this.#set('water', `${Math.round(flood * 100)}%${rising ? ' ▲' : ''}`, flood > 0.6 || rising ? 'bad' : flood > 0.3 ? 'warn' : '');
     const crew = b.crewAlive;
-    this.#set('crew', `${crew}`, crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '');
+    this.#set('crew', `${crew}/${b.complement}`, crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '');
     const guns = b.workingGuns;
-    this.#set('guns', `${guns}`, guns <= 3 ? 'bad' : guns < b.guns.length ? 'warn' : '');
+    this.#set('guns', `${guns}/${b.guns.length}`, guns <= 3 ? 'bad' : guns < b.guns.length ? 'warn' : '');
     const sail = Math.round(ship.sailFrac * 100);
     this.#set('sails', `${sail}%`, sail < 35 ? 'bad' : sail < 80 ? 'warn' : '');
 
