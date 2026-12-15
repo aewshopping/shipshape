@@ -120,7 +120,7 @@ export const AMMO = Object.freeze({
     fan: 3.5 * DEG,     // sd of each ball's direction about the gun's aim
     pen: [22, 10],      // how far a ball sweeps across the deck: point blank, full range
     killRadius: 0.55,   // a ball passing this close to a man hits him...
-    killChance: 0.45,   // ...and kills him at point blank; half that at the end of its range
+    killChance: 0.6,    // ...and kills him at point blank; half that at the end of its range
     passOn: 0.3,       // chance a ball carries on to the next man after striking one
     leak: 0,
     cloth: 0.01,
@@ -179,9 +179,9 @@ export const RIG = Object.freeze({
 /** What a ball does to the people and guns it passes. */
 export const SHOT = Object.freeze({
   killRadius: 0.8,
-  killChance: 0.45,     // at point blank; less at range
+  killChance: 0.62,    // at point blank; less at range
   splinterRadius: 1.4,  // flying splinters
-  splinterChance: 0.12,
+  splinterChance: 0.22,
   gunRadius: 1.1,
   gunChance: 0.55,      // chance a gun the ball passes is dismounted
   pumpRadius: 1.1,

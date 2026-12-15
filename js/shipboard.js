@@ -39,6 +39,9 @@ function segDist(p, a, b) {
 }
 
 const sideSign = (side) => (side === 'starboard' ? 1 : -1);
+
+/** How far back along a ball's path, outside the hull, the deck plan starts drawing it: toward the gun that fired it. */
+const TRACE_BACK = 12;
 const rangeMult = (frac) => lerp(GUNS.closeMult, GUNS.farMult, clamp01(frac));
 
 /** Seconds for a gun crew to come across the deck to a gun nobody is at. */
@@ -310,13 +313,13 @@ export class Shipboard {
         }
         if (Math.random() > kind.passOn) { end = t; break; } // the ball stops in him
       }
-      this.traces.push({ x0: ox, y0: oy, x1: ox + dx * end, y1: oy + dy * end, age: 0, grape: true });
+      this.traces.push({ x0: entry.x - dx * TRACE_BACK, y0: entry.y - dy * TRACE_BACK, x1: ox + dx * end, y1: oy + dy * end, age: 0, grape: true });
       return res;
     }
     if (h < HOLD.waterline) {
       res.leak = kind.leak * mult * rand(0.8, 1.2);
       this.#addHole(entry.x, entry.y, res.leak, true);
-      this.traces.push({ x0: entry.x - dx * 3, y0: entry.y - dy * 3, x1: entry.x, y1: entry.y, age: 0, below: true });
+      this.traces.push({ x0: entry.x - dx * TRACE_BACK, y0: entry.y - dy * TRACE_BACK, x1: entry.x, y1: entry.y, age: 0, below: true });
       return res;
     }
     // Above the waterline: a shot hole, then carnage along its path.
@@ -324,7 +327,7 @@ export class Shipboard {
     const pen = lerp(kind.pen[0], kind.pen[1], clamp01(rangeFrac)) * rand(0.8, 1.2);
     const a = { x: entry.x, y: entry.y };
     const b = { x: entry.x + dx * pen, y: entry.y + dy * pen };
-    this.traces.push({ x0: a.x - dx * 3, y0: a.y - dy * 3, x1: b.x, y1: b.y, age: 0, below: false });
+    this.traces.push({ x0: a.x - dx * TRACE_BACK, y0: a.y - dy * TRACE_BACK, x1: b.x, y1: b.y, age: 0, below: false });
     const lethal = mult / GUNS.closeMult; // a spent ball does less harm
     res.killed = this.#killAlong(a, b, SHOT.killRadius, SHOT.killChance * lethal, SHOT.splinterRadius, SHOT.splinterChance * lethal);
     res.gunsLost = this.#dismountAlong(a, b, SHOT.gunRadius, SHOT.gunChance);

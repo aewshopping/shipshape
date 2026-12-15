@@ -52,8 +52,10 @@ The only dependency is [three.js](https://threejs.org/). It loads from the jsDel
   served at once. With a thin crew, fewer guns are served. The fire button shows how many guns can fire this turn
   ("3 of 5 ready"). The strip along its bottom fills as the guns load. The enemy's loaded state is shown by its
   amber arcs.
-* **Aim.** Each gun captain lays his gun on the middle of the enemy's hull if he can train that far, or on the
-  nearest part of her he can reach, leading a moving target by her present course and speed. If she changes speed
+* **Aim.** Each gun captain lays his gun on the part of the enemy opposite his own gun, where its line of fire
+  straight out from the side crosses her, give or take a little. So a broadside is spread along her length, and
+  close in, each gun's shot crosses her deck in its own place. If he can't train his gun that far, he aims at the
+  nearest part of her he can reach. He leads a moving target by her present course and speed. If she changes speed
   or turns while the ball is in flight, it can still miss.
 * **Hold steady.** Firing in the middle of a hard turn scatters the shot. Shots also spread more at long range.
 * **Range matters.** Close shot hits lower, smashes further across the deck and kills more men. Balls fall into the
@@ -137,7 +139,7 @@ ship with the following:
 * every crew member, seen from above in his job's colour and going about it: ramming home a gun, heaving at a
   pump, hammering at a hole, hauling on a line, aiming or reloading a musket, or running to a new post
 * the fallen, lying where they dropped, still stirring, with blood spreading under them
-* the paths of recent shots and musket balls
+* the paths of recent shots and musket balls, drawn from the direction of the gun that fired them
 
 Below the plan it shows the water, the crew left out of the full complement (for example 31/40), guns and sails, the leak and pump rates, and how many hands are on each
 job. Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the camera keeps

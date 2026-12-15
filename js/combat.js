@@ -10,21 +10,46 @@ import { gauss, rand, clamp01, lerp } from './util.js';
 
 let ballId = 1;
 
-/** Points along a target's hull a gun captain might lay on, most central first. */
-const LAY_OFFSETS = [0, 3, -3, 6, -6, 9, -9, 12, -12];
+/** How far from her middle, along her length, a gun captain will aim (her hull runs -16.5 to 17.5). */
+const LAY_REACH = 12;
+/** Shifts from a gun's natural aim point to try if he can't train his gun onto it, nearest first. */
+const LAY_SHIFTS = [0, 3, -3, 6, -6, 9, -9, 12, -12, 15, -15, 18, -18, 21, -21, 24, -24];
 
 /**
- * Lay one gun, firing from (ox, oy), on a moving target: aim at the middle of
- * her hull if the gun can be trained that far, otherwise at the nearest part
- * of her it can bear on, leading her by her present course and speed.
+ * The part of the target's hull opposite a gun: where the gun's line of fire,
+ * straight out from the beam, crosses her centreline. Each gun of a broadside
+ * has its own, so the shot is spread along her length instead of all landing
+ * in one place. Returns an offset along her hull (+ toward her bow).
+ */
+function naturalAim(ox, oy, beamAngle, target) {
+  const nx = Math.cos(beamAngle);
+  const ny = Math.sin(beamAngle);
+  const f = target.forward;
+  const det = f.x * ny - nx * f.y;
+  // Bow or stern on to the gun: the ball will rake her length wherever it's aimed.
+  if (Math.abs(det) < 0.25) return 0;
+  const dx = target.x - ox;
+  const dy = target.y - oy;
+  const u = (nx * dy - ny * dx) / det;
+  return Math.max(-LAY_REACH, Math.min(LAY_REACH, u));
+}
+
+/**
+ * Lay one gun, firing from (ox, oy), on a moving target: aim at the part of
+ * her opposite the gun (plus `scatter`, the gun captain's own choice) if the
+ * gun can be trained that far, otherwise at the nearest part of her it can
+ * bear on, leading her by her present course and speed.
  * Returns the bearing, the distance to the aim point and how far (radians)
  * beyond the gun's training limit that is (0 if the gun bears).
  */
-function layGun(ox, oy, beamAngle, target) {
+function layGun(ox, oy, beamAngle, target, scatter = 0) {
   const tf = target.forward;
   const v = target.velocity;
+  const natural = Math.max(-LAY_REACH, Math.min(LAY_REACH, naturalAim(ox, oy, beamAngle, target) + scatter));
   let best = null;
-  for (const off of LAY_OFFSETS) {
+  for (const shift of LAY_SHIFTS) {
+    const off = natural + shift;
+    if (Math.abs(off) > LAY_REACH) continue;
     let ax = target.x + tf.x * off;
     let ay = target.y + tf.y * off;
     let dist = Math.hypot(ax - ox, ay - oy);
@@ -155,6 +180,7 @@ export class Combat {
     guns.slice().sort(() => Math.random() - 0.5).forEach((gun, i) => {
       this.queue.push({
         ship, side, ammo, gun, slot: gun.index, gx: gun.x, steadiness,
+        scatter: gauss() * 2.5, // each gun captain picks his own spot near the part of her opposite him
         target: aim ? target : null,
         delay: i * GUNS.stagger + rand(0, 0.03),
       });
@@ -222,7 +248,7 @@ export class Combat {
     }
   }
 
-  #spawnBall({ ship, side, ammo, slot, gx, steadiness, target }) {
+  #spawnBall({ ship, side, ammo, slot, gx, steadiness, target, scatter }) {
     const kind = AMMO[ammo];
     const range = ammoRange(ammo);
     const n = ship.sideNormal(side);
@@ -232,7 +258,7 @@ export class Combat {
     let ang = beamAngle;
     let dist = range * 0.85;
     if (target && target.alive) {
-      const lay = layGun(ox, oy, beamAngle, target);
+      const lay = layGun(ox, oy, beamAngle, target, scatter);
       ang = lay.ang;
       dist = lay.dist;
     }
