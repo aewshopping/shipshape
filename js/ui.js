@@ -17,7 +17,14 @@ export class UI {
       player: $('.card.player .trend'),
       enemy: $('.card.enemy .trend'),
     };
-    this.grogBtn = $('#btn-grog');
+    this.grogBtns = {
+      player: $('.card.player .grog-btn'),
+      enemy: $('.card.enemy .grog-btn'),
+    };
+    this.crewEls = {
+      player: $('.card.player .crew'),
+      enemy: $('.card.enemy .crew'),
+    };
     this.sailCards = {
       player: $('.card.player .fill.sails'),
       enemy: $('.card.enemy .fill.sails'),
@@ -216,19 +223,37 @@ export class UI {
   onAmmo(cb) {
     for (const side of Object.keys(this.ammoBtns)) this.ammoBtns[side].addEventListener('click', () => cb(side));
   }
-  onGrog(cb) { this.grogBtn.addEventListener('click', cb); }
+  /** The 🥃 on a ship's card: `cb(team)` to serve out (or countermand) her grog. */
+  onGrog(cb) {
+    for (const [team, el] of Object.entries(this.grogBtns)) {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation(); // not a tap on the card
+        cb(team);
+      });
+    }
+  }
 
   /**
-   * The grog button: 'ready' to serve, 'ordered' for this turn, 'drunk' with
-   * `turns` left, or 'dry' once it's been and gone.
+   * A ship's grog: 'ready' to serve, 'ordered' this turn (only ever shown to
+   * her own captain), or 'used' once served; `enabled` while her captain plans.
    */
-  setGrog({ state, turns, enabled }) {
-    const el = this.grogBtn;
+  setGrog(team, { state, enabled }) {
+    const el = this.grogBtns[team];
     el.disabled = !enabled;
-    for (const s of ['ready', 'ordered', 'drunk', 'dry']) el.classList.toggle(s, s === state);
-    const text = state === 'ordered' ? 'Served!' : state === 'drunk' ? `${turns} left` : state === 'dry' ? 'Dry' : 'Grog';
-    const label = el.querySelector('.grog-label');
-    if (label.textContent !== text) label.textContent = text;
+    for (const s of ['ready', 'ordered', 'used']) el.classList.toggle(s, s === state);
+  }
+
+  /** Hands left of those she sailed with, on her card; a woozy face while they've had their grog. */
+  setCrew(team, { alive, complement, drunk, level }) {
+    const el = this.crewEls[team];
+    const icon = drunk ? '🥴' : '👤';
+    const text = `${alive}/${complement}`;
+    const [i, n] = el.children;
+    if (i.textContent !== icon) i.textContent = icon;
+    if (n.textContent !== text) n.textContent = text;
+    el.classList.toggle('warn', level === 'warn');
+    el.classList.toggle('bad', level === 'bad');
+    el.classList.toggle('drunk', drunk);
   }
 
   /** Update a Fire button: status text, armed state, reload bar. */
@@ -265,7 +290,16 @@ export class UI {
 
   /** Tap a ship's card to see her condition. */
   onCard(cb) {
-    for (const team of Object.keys(this.cardEls)) this.cardEls[team].addEventListener('click', () => cb(team));
+    for (const team of Object.keys(this.cardEls)) {
+      const el = this.cardEls[team];
+      el.addEventListener('click', () => cb(team));
+      el.addEventListener('keydown', (e) => {
+        if (e.target !== el || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        e.stopPropagation(); // not Set Sail
+        cb(team);
+      });
+    }
   }
 
   /**
@@ -372,13 +406,13 @@ export class UI {
     this.overlay.querySelector('.menu').addEventListener('click', onMenu, { once: true });
   }
 
-  /** Health bar floating above a ship. */
+  /** The water in her hold, in a small bar floating above a ship. */
   shipBar(ship) {
     let el = this.shipBars.get(ship.id);
     if (!el) {
       el = document.createElement('div');
       el.className = `ship-bar ${ship.team}`;
-      el.innerHTML = '<div class="track"><div class="fill water"></div></div><div class="track sails"><div class="fill sails"></div></div><div class="crew-tag"></div>';
+      el.innerHTML = '<div class="track"><div class="fill water"></div></div>';
       this.labels.appendChild(el);
       this.shipBars.set(ship.id, el);
     }
@@ -391,18 +425,6 @@ export class UI {
     if (!visible) return;
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     el.querySelector('.fill.water').style.width = `${ship.floodFrac * 100}%`;
-    el.querySelector('.fill.sails').style.width = `${ship.sailFrac * 100}%`;
-    // Hands left of those she sailed with, and a tot of grog while it lasts.
-    const b = ship.board;
-    const crew = b.crewAlive;
-    const text = `${ship.drunk ? '🥃 ' : ''}👤${crew}/${b.complement}`;
-    const tag = el.querySelector('.crew-tag');
-    // Beside the bars, on whichever side has room before the edge of the screen.
-    el.classList.toggle('tag-left', x > this.labels.clientWidth - 140);
-    if (tag.textContent !== text) {
-      tag.textContent = text;
-      tag.className = `crew-tag${crew <= b.strikeAt + 4 ? ' bad' : crew < b.sailHands ? ' warn' : ''}`;
-    }
   }
 
   clearShipBars() {

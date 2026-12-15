@@ -102,7 +102,42 @@ html, body {
 }
 .card.enemy .card-open { margin: 0 8px 0 2px; }
 body.deck-open .card-open { transform: rotate(180deg); }
-.card:active { transform: scale(0.98); }
+.card:active:not(:has(.grog-btn:active)) { transform: scale(0.98); }
+
+/* Under the bars: the hands left (a woozy face while they've had their grog) and the 🥃 to serve it. */
+.crew-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 22px;
+  margin-top: 4px;
+}
+.card.enemy .crew-row { flex-direction: row-reverse; }
+.crew { font-size: 15px; font-weight: 800; white-space: nowrap; color: var(--ink-dim); }
+.crew-icon { margin-right: 3px; }
+.crew.warn { color: var(--gold); }
+.crew.bad { color: #ff8a80; }
+.crew.drunk .crew-icon { display: inline-block; animation: tipsy 1.6s ease-in-out infinite alternate; }
+.grog-btn {
+  position: relative;
+  width: 32px;
+  height: 24px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  transition: opacity 0.2s, background-color 0.2s;
+}
+.grog-btn::before { content: ''; position: absolute; inset: -10px -8px; } /* a finger-sized target */
+.grog-btn.ordered { background: rgba(255, 207, 90, 0.35); box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(255, 207, 90, 0.7); }
+.grog-btn.used { opacity: 0.3; filter: grayscale(1); }
+.grog-btn:disabled { cursor: inherit; }
+@keyframes tipsy {
+  from { transform: rotate(-14deg); }
+  to { transform: rotate(14deg); }
+}
 
 .tag {
   font-size: 16px;
@@ -329,38 +364,8 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .ammo-btn.warn .ammo-swap { color: var(--gold); }
 .ammo-btn:disabled { opacity: 0.6; cursor: default; }
 
-/* Serve out the grog: between the two batteries, once a battle. */
-.grog-btn {
-  flex: 0 0 58px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 6px 2px;
-  border-radius: 16px;
-  background: var(--panel-solid);
-  border: 3px solid rgba(255, 207, 90, 0.55);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
-  transition: background-color 0.2s, border-color 0.2s, opacity 0.2s;
-}
-.grog-icon { font-size: 26px; line-height: 1; }
-.grog-label { font-size: 15px; font-weight: 800; white-space: nowrap; color: #ffe2a0; }
-.grog-btn.ordered { background: #c98a1c; border-color: var(--gold); }
-.grog-btn.ordered .grog-label { color: #2b1700; }
-.grog-btn.ordered .grog-icon,
-.grog-btn.drunk .grog-icon { animation: tipsy 1.6s ease-in-out infinite alternate; }
-.grog-btn.drunk { background: #6b4a12; border-color: var(--gold); }
-.grog-btn.dry { opacity: 0.5; border-color: rgba(255, 255, 255, 0.15); }
-.grog-btn:disabled { cursor: default; }
-@keyframes tipsy {
-  from { transform: rotate(-14deg) translateY(1px); }
-  to { transform: rotate(14deg) translateY(-1px); }
-}
-
 @media (max-width: 420px) {
   #gun-row { gap: 10px; width: 100%; padding: 0 8px; }
-  .grog-btn { flex-basis: 52px; }
   .gun-col { flex: 1 1 0; width: auto; min-width: 0; }
 }
 
@@ -484,33 +489,11 @@ button {
   overflow: hidden;
 }
 
-.ship-bar .track.sails {
-  height: 7px;
-  margin: 2px 6px 0;
-  border-width: 1.5px;
-}
 
 .ship-bar .fill { height: 100%; transition: width 0.3s; }
 .ship-bar .fill.water { background: #3aa0ff; }
 .ship-bar.player .track:first-child { border-color: var(--player); }
 .ship-bar.enemy .track:first-child { border-color: var(--enemy); }
-.ship-bar .fill.sails { background: var(--sail); }
-
-/* Hands left of those she sailed with, beside the bars over her. */
-.ship-bar .crew-tag {
-  position: absolute;
-  left: calc(100% + 6px);
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 15px;
-  font-weight: 800;
-  white-space: nowrap;
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 2px #000;
-}
-.ship-bar.tag-left .crew-tag { left: auto; right: calc(100% + 6px); }
-.ship-bar .crew-tag.warn { color: var(--gold); }
-.ship-bar .crew-tag.bad { color: #ff8a80; }
 
 /* Grog: the edges of the world swim a little while your own crew are in their cups. */
 #grog-haze {

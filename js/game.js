@@ -109,7 +109,9 @@ export class Game {
     this.deck.onClose = () => this.#refit();
     this.ui.onFire((side) => this.toggleFire(side));
     this.ui.onAmmo((side) => this.toggleAmmo(side));
-    this.ui.onGrog(() => this.toggleGrog());
+    this.ui.onGrog((team) => {
+      if (team === this.planner?.team) this.toggleGrog();
+    });
     this.ui.onView(() => {
       const v = this.rig.cycleView();
       this.ui.setViewName(v.name);
@@ -419,7 +421,7 @@ export class Game {
       'Close-range and stern shots hit hardest. Firing in a hard turn spreads the shot.',
       'Each side loads its own shot: chain shreds sails, round sinks ships. Ram square into their side at full speed to cripple them.',
       'Tap a ship\'s card (or press S) to see her deck: crew, guns, leaks and the water in the hold.',
-      `Serve out the grog (🥃, or G) once a battle: for ${GROG.turns} turns your crews load twice as fast, but their shot scatters ${Math.round((GROG.scatter - 1) * 100)}% wider.`,
+      `Serve out the grog (tap 🥃 on your ship's card, or G) once a battle: for ${GROG.turns} turns your crews load twice as fast, but their shot scatters ${Math.round((GROG.scatter - 1) * 100)}% wider.`,
     ];
     const n = this.hintTurns[ship.team]++;
     if (n < hints.length) this.ui.showHint(hints[n]);
@@ -701,11 +703,14 @@ export class Game {
         enabled: planning && p.alive,
       });
     }
-    this.ui.setGrog({
-      state: p.drunk ? 'drunk' : p.grogServed ? 'dry' : p.grogOrder ? 'ordered' : 'ready',
-      turns: p.grog,
-      enabled: planning && p.alive && !p.grogServed,
-    });
+    // Each card's 🥃: only the captain giving orders can serve his, and only he sees it ordered.
+    for (const s of this.ships) {
+      const mine = s === p && planning && !this.curtain;
+      this.ui.setGrog(s.team, {
+        state: s.grogServed ? 'used' : mine && s.grogOrder ? 'ordered' : 'ready',
+        enabled: mine && s.alive && !s.grogServed,
+      });
+    }
   }
 
   /** Drawn range of each battery, which depends on the shot chosen for it. */
@@ -1003,6 +1008,13 @@ export class Game {
         const b = s.board;
         this.ui.setWater(s.team, s.floodFrac, s.alive ? b.inflow - b.pumping : 0, HOLD.fastLeak);
         this.ui.setSails(s.team, s.sailFrac);
+        const crew = b.crewAlive;
+        this.ui.setCrew(s.team, {
+          alive: crew,
+          complement: b.complement,
+          drunk: s.drunk,
+          level: crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '',
+        });
       }
       this.deck.update(this.ships, this.time);
     }
@@ -1022,7 +1034,7 @@ export class Game {
       this.ui.popup(s.drunk ? 'Grog served!' : 'Sober again', at.x, at.y - 80, 'grog');
     }
 
-    // Water and sail bars over ships.
+    // Water bars over ships.
     this.views.forEach((v) => {
       const s = v.ship;
       const p = this.#project(s.x, 0, s.y);

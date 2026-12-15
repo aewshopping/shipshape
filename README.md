@@ -76,14 +76,14 @@ on one screen:
 
 ### Serve out the grog
 
-Once a battle, each captain can order a tot of grog for his crew with the 🥃 button between the two batteries (or
-**G**). It's served as the ships sail and lasts five turns, counting that one: the button counts down the turns
-left. Meanwhile every gun **loads twice as fast** (drawing a gun to change its shot too), but **every shot is 30%
+Once a battle, each captain can order a tot of grog for his crew: tap the 🥃 on his ship's card (or press **G**).
+It glows gold while ordered. It's served as the ships sail and lasts five turns, counting that one, after which
+the 🥃 stays greyed out. Meanwhile every gun **loads twice as fast** (drawing a gun to change its shot too), but **every shot is 30%
 less accurate**: great guns and muskets scatter 30% wider. Tap the button again before sailing to countermand the
 order. Grog wears off at the end of its fifth turn, and the ship can't have any more that battle.
 
-Drunken crews show: "Grog served!" and "Sober again" pop up over the ship, a 🥃 sits by her crew count, her helmsman
-lets her wallow and yaw about her course, and on the deck plan her men reel and stagger at their posts. While your own
+Drunken crews show: "Grog served!" and "Sober again" pop up over the ship, the 👤 by her crew count on her card
+becomes a woozy 🥴, her helmsman lets her wallow and yaw about her course, and on the deck plan her men reel and stagger at their posts. While your own
 crew are in their cups, the edges of the screen swim in an amber haze. The computer serves out its grog once you close
 to within about 70 units.
 
@@ -187,9 +187,9 @@ and what it hits is what gets damaged.
 
 The **Water** and **Sails** bars on each ship's card at the top show how she is faring. A sign at the end of the water
 bar says which way it's going: **+** the water is rising, **++** it's rising fast (gaining more than 3 a second on
-the pumps), and **−** the pumps are winning. A rising water bar also pulses. Over each ship, beside her small water
-and sails bars, a number such as 👤31/40 shows the hands she has left of those she sailed with (gold once she's too
-short-handed to set full sail, red as she nears striking). Tap either card (or press **S**) to open the condition panel. It shows a top-down plan of that
+the pumps), and **−** the pumps are winning. A rising water bar also pulses. Under the bars, a number such as 👤31/40
+shows the hands she has left of those she sailed with (gold once she's too short-handed to set full sail, red as she
+nears striking), beside her 🥃. A small water bar also floats over each ship. Tap either card (or press **S**) to open the condition panel. It shows a top-down plan of that
 ship with the following:
 
 * the water in the hold
@@ -247,7 +247,7 @@ All code is plain ES modules in `js/`:
 | `effects.js` / `particles.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | Camera rig with auto-framing and switchable pitch |
 | `input.js` | Pointer-event drag handling |
-| `ui.js` | DOM HUD, floating water and sail bars with the crew count, damage pop-ups, battle settings, handover and result screens |
+| `ui.js` | DOM HUD (ship cards with water, sails, crew and grog), floating water bars, damage pop-ups, battle settings, handover and result screens |
 | `deckView.js` | The ship's condition panel: a canvas deck plan and stats |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
