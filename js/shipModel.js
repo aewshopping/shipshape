@@ -2,6 +2,7 @@
 // waterline at y = 0. Returns the group plus references to animated parts.
 
 import * as THREE from 'three';
+import { GUNS, MASTS } from './config.js';
 
 export const PALETTES = {
   player: {
@@ -138,57 +139,64 @@ export function buildShipModel(team) {
   const gunMat = std(0x1a1a1a, { roughness: 0.5, metalness: 0.4 });
   const gunGeo = new THREE.CylinderGeometry(0.42, 0.5, 2.4, 8);
   gunGeo.rotateX(Math.PI / 2);
-  for (let i = 0; i < 5; i++) {
-    const x = -10.5 + i * 5.2;
-    for (const side of [-1, 1]) {
+  const guns = []; // matches the deck plan: port 0-4 then starboard 0-4
+  for (const side of [-1, 1]) {
+    GUNS.xs.forEach((x) => {
       const g = new THREE.Mesh(gunGeo, gunMat);
       g.position.set(x, 2.1, side * 5.9);
       root.add(g);
-    }
+      guns.push(g);
+    });
   }
 
   // Masts, yards and sails.
   const woodMat = std(0x5b3a1e);
   const sailMat = std(pal.sail, { side: THREE.DoubleSide, roughness: 0.95 });
   const trimMat = std(pal.sailTrim, { side: THREE.DoubleSide, roughness: 0.95 });
-  const sails = [];
-  const masts = [
-    { x: 7.5, h: 25, w: 13.5 },
-    { x: -1, h: 29, w: 15.5 },
-    { x: -9.5, h: 21, w: 11.5 },
+  // Each mast is a group pivoting at the deck, so it can be shot away and fall.
+  const masts = [];
+  const mastSpecs = [
+    { x: MASTS[0].x, h: 25, w: 13.5 },
+    { x: MASTS[1].x, h: 29, w: 15.5 },
+    { x: MASTS[2].x, h: 21, w: 11.5 },
   ];
-  for (const m of masts) {
+  for (const m of mastSpecs) {
+    const group = new THREE.Group();
+    group.position.set(m.x, deckY, 0);
+    root.add(group);
+    const sails = [];
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, m.h, 7), woodMat);
-    mast.position.set(m.x, deckY + m.h / 2, 0);
-    root.add(mast);
+    mast.position.set(0, m.h / 2, 0);
+    group.add(mast);
 
     const tiers = [
-      { y: deckY + m.h * 0.36, w: m.w, hgt: m.h * 0.3, mat: sailMat },
-      { y: deckY + m.h * 0.68, w: m.w * 0.78, hgt: m.h * 0.25, mat: sailMat },
+      { y: m.h * 0.36, w: m.w, hgt: m.h * 0.3, mat: sailMat },
+      { y: m.h * 0.68, w: m.w * 0.78, hgt: m.h * 0.25, mat: sailMat },
     ];
     tiers.forEach((t, idx) => {
       const sail = new THREE.Mesh(sailGeometry(t.w, t.hgt, 4.4 - idx * 0.9), t.mat);
-      sail.position.set(m.x + 0.6, t.y, 0);
+      sail.position.set(0.6, t.y, 0);
       sail.rotation.z = -0.3; // leaning into the wind so the sails read from above
-      root.add(sail);
+      group.add(sail);
       sails.push(sail);
       const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, t.w + 1.4, 6), woodMat);
       yard.rotation.x = Math.PI / 2;
-      yard.position.set(m.x + 0.3, t.y + t.hgt / 2, 0);
-      root.add(yard);
+      yard.position.set(0.3, t.y + t.hgt / 2, 0);
+      group.add(yard);
     });
 
     // A coloured band across the top of each topsail.
     const band = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, m.w * 0.72), trimMat);
-    band.position.set(m.x + 0.9, deckY + m.h * 0.68 + m.h * 0.125 - 0.6, 0);
+    band.position.set(0.9, m.h * 0.68 + m.h * 0.125 - 0.6, 0);
     band.rotation.z = -0.3;
-    root.add(band);
+    group.add(band);
     // The band belongs to the topsail just added; it goes when that sail goes.
     sails[sails.length - 1].userData.band = band;
 
     const top = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.8, 0.6, 8), woodMat);
-    top.position.set(m.x, deckY + m.h * 0.55, 0);
-    root.add(top);
+    top.position.set(0, m.h * 0.55, 0);
+    group.add(top);
+    masts.push({ group, sails, height: m.h });
   }
 
   // Bowsprit and jib.
@@ -196,23 +204,25 @@ export function buildShipModel(team) {
   bowsprit.rotation.z = -Math.PI / 2 + 0.28;
   bowsprit.position.set(19.5, deckY + 2.4, 0);
   root.add(bowsprit);
+  // The jib is set from the foremast, so it goes when the foremast does.
+  const fx = mastSpecs[0].x;
   const jibGeo = new THREE.BufferGeometry();
   jibGeo.setAttribute('position', new THREE.Float32BufferAttribute([
-    25, deckY + 4, 0,
-    8, deckY + 2, 0,
-    8, deckY + 22, 0,
+    25 - fx, 4, 0,
+    8 - fx, 2, 0,
+    8 - fx, 22, 0,
   ], 3));
   jibGeo.computeVertexNormals();
   const jib = new THREE.Mesh(jibGeo, sailMat);
-  root.add(jib);
-  sails.push(jib);
+  masts[0].group.add(jib);
+  masts[0].sails.push(jib);
 
-  // Flag and pennant at the main masthead.
+  // Flag at the main masthead (struck when she surrenders).
   const flagGeo = new THREE.PlaneGeometry(5, 3, 6, 1);
   flagGeo.translate(-2.5, 0, 0);
   const flag = new THREE.Mesh(flagGeo, std(pal.flag, { side: THREE.DoubleSide }));
-  flag.position.set(-1, deckY + 29 + 1.2, 0);
-  root.add(flag);
+  flag.position.set(0, mastSpecs[1].h + 1.2, 0);
+  masts[1].group.add(flag);
 
   // Stern lanterns.
   const lampMat = new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffa630, emissiveIntensity: 0.8 });
@@ -229,7 +239,7 @@ export function buildShipModel(team) {
     }
   });
 
-  return { root, sails, flag, deckY };
+  return { root, masts, guns, flag, deckY };
 }
 
 /** A translucent copy used to preview the planned end position. */

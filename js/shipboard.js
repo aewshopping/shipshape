@@ -1,0 +1,526 @@
+// What happens inside a ship: a top-down deck plan with guns, pumps, masts
+// and crew. Cannonballs are traced across the plan along the direction they
+// came from: below the waterline they hole the hull and let water in; at deck
+// level they kill crew and dismount guns along their path. Shot through the
+// rigging tears the canvas of each mast it passes and can bring a mast down.
+//
+// The crew are given jobs automatically: pumping, loading the guns, plugging
+// leaks and repairing canvas, running across the deck to wherever they're
+// needed. With fewer hands, fewer jobs get done.
+//
+// Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
+// y to starboard (port is negative y). Pure logic: no rendering.
+
+import { GUNS, AMMO, CREW, HOLD, MASTS, RIG, SHOT, HULL, TURN_TIME, SIDES } from './config.js';
+import { rand, clamp01, lerp } from './util.js';
+
+// Starboard half of the hull outline, stern to bow.
+const HALF = HULL.outline.filter(([, y]) => y >= 0).sort((a, b) => a[0] - b[0]);
+
+/** Half-width of the deck at local x (0 beyond the ends). */
+export function deckHalfWidth(x) {
+  if (x < HALF[0][0] || x > HALF[HALF.length - 1][0]) return 0;
+  for (let i = 1; i < HALF.length; i++) {
+    const [x0, y0] = HALF[i - 1];
+    const [x1, y1] = HALF[i];
+    if (x <= x1) return y0 + ((x - x0) / (x1 - x0 || 1)) * (y1 - y0);
+  }
+  return 0;
+}
+
+/** Distance from point p to the segment a-b. */
+function segDist(p, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = clamp01(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2);
+  return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+}
+
+const sideSign = (side) => (side === 'starboard' ? 1 : -1);
+const rangeMult = (frac) => lerp(GUNS.closeMult, GUNS.farMult, clamp01(frac));
+
+let holeId = 1;
+
+export class Shipboard {
+  /** `ammo` is the ship's {port, starboard} shot choice (shared, not copied). */
+  constructor(ammo) {
+    this.ammo = ammo;
+    this.water = 0;
+
+    this.guns = [];
+    for (const side of SIDES) {
+      GUNS.xs.forEach((x, index) => {
+        const hw = deckHalfWidth(x);
+        const s = sideSign(side);
+        this.guns.push({
+          id: this.guns.length, side, index, x,
+          y: s * (hw - 1.0),
+          stationY: s * Math.max(0.8, hw - 2.4), // where its crew stands to work it
+          working: true,
+          loaded: ammo[side],
+          progress: 0,
+        });
+      });
+    }
+
+    this.pumps = HOLD.pumps.map(([x, y], id) => ({ id, x, y, crew: 0, spin: 0 }));
+    this.masts = MASTS.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0, fallAge: 0 }));
+    this.holes = [];      // { id, x, y, leak, start, size, below, patched }
+    this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
+    this.casualties = []; // recent deaths: { x, y, age }
+
+    this.crew = [];
+    for (let i = 0; i < CREW.count; i++) {
+      this.crew.push({ id: i, x: 0, y: 0, alive: true, task: null, job: 'idle' });
+    }
+    this.assignTimer = 0;
+    this.#assign(null);
+    for (const c of this.crew) {
+      c.x = c.task.x;
+      c.y = c.task.y;
+    }
+  }
+
+  // ------------------------------------------------------------- queries
+
+  get crewAlive() {
+    let n = 0;
+    for (const c of this.crew) if (c.alive) n++;
+    return n;
+  }
+
+  get floodFrac() {
+    return this.water / HOLD.capacity;
+  }
+
+  /** Fraction of full sail area still drawing. */
+  get sailFrac() {
+    let f = 0;
+    for (const m of this.masts) if (m.up) f += m.area * m.cloth;
+    return f;
+  }
+
+  get mastsUp() {
+    return this.masts.filter((m) => m.up).length;
+  }
+
+  /** Water per second coming in through open holes. */
+  get inflow() {
+    let f = 0;
+    for (const h of this.holes) f += h.leak;
+    return f;
+  }
+
+  /** Water per second the crew at the pumps are removing right now. */
+  get pumping() {
+    let n = 0;
+    for (const p of this.pumps) n += p.crew;
+    return n * HOLD.pumpRate;
+  }
+
+  /** Most water the pumps can shift with full crews. */
+  get pumpCapacity() {
+    return this.pumps.length * HOLD.pumpCrew * HOLD.pumpRate;
+  }
+
+  get workingGuns() {
+    return this.guns.filter((g) => g.working).length;
+  }
+
+  /** How many crew are on each kind of job. */
+  jobCounts() {
+    const n = { gun: 0, pump: 0, carpenter: 0, rigger: 0, idle: 0 };
+    for (const c of this.crew) {
+      if (!c.alive) continue;
+      const j = c.job === 'standby' ? 'gun' : c.job;
+      n[j] = (n[j] ?? 0) + 1;
+    }
+    return n;
+  }
+
+  sideGuns(side) {
+    return this.guns.filter((g) => g.side === side && g.working);
+  }
+
+  /** Guns on `side` loaded with that side's chosen shot. */
+  readyGuns(side) {
+    return this.sideGuns(side).filter((g) => g.loaded === this.ammo[side]);
+  }
+
+  #loadTime(g) {
+    return g.loaded ? GUNS.switchTime : GUNS.reload;
+  }
+
+  /** Guns on `side` someone is loading or on the way to load, with seconds until each is ready. */
+  #loadingTimes(side) {
+    const times = [];
+    for (const c of this.crew) {
+      if (!c.alive || c.job !== 'gun') continue;
+      const g = c.task.target;
+      if (g.side !== side || !g.working || g.loaded === this.ammo[side]) continue;
+      const walk = Math.hypot(c.task.x - c.x, c.task.y - c.y) / CREW.runSpeed;
+      times.push(walk + (1 - g.progress) * this.#loadTime(g));
+    }
+    return times;
+  }
+
+  /** Seconds until `side` has at least one gun ready (Infinity if nobody is loading it). */
+  readyIn(side) {
+    if (this.readyGuns(side).length) return 0;
+    const t = this.#loadingTimes(side);
+    return t.length ? Math.min(...t) : Infinity;
+  }
+
+  /** As readyIn, but Infinity if that isn't during the coming turn. */
+  readyAt(side) {
+    const t = this.readyIn(side);
+    return t <= TURN_TIME ? t : Infinity;
+  }
+
+  /** Guns on `side` that will be ready to fire during the coming turn. */
+  gunsThisTurn(side) {
+    return this.readyGuns(side).length + this.#loadingTimes(side).filter((t) => t <= TURN_TIME).length;
+  }
+
+  /** Fraction of a full broadside `side` can fire this turn. */
+  firepower(side) {
+    return this.gunsThisTurn(side) / GUNS.perSide;
+  }
+
+  /** Loaded share of the side's working guns, for the reload displays. */
+  reloadFraction(side) {
+    const all = this.sideGuns(side);
+    if (!all.length) return 0;
+    let f = 0;
+    for (const g of all) f += g.loaded === this.ammo[side] ? 1 : g.progress;
+    return f / all.length;
+  }
+
+  // ------------------------------------------------------------- actions
+
+  /** Fire the given guns: they are empty until their crews reload them. */
+  fire(guns) {
+    for (const g of guns) {
+      g.loaded = null;
+      g.progress = 0;
+    }
+  }
+
+  /**
+   * A ball striking the hull at local (lx, ly), height h, travelling along
+   * local direction (dx, dy). rangeFrac is how far it had flown, as a
+   * fraction of full gun range: close shots hole deeper and smash further.
+   */
+  shotHit({ lx, ly, h, dx, dy, ammo, rangeFrac }) {
+    const kind = AMMO[ammo];
+    const mult = rangeMult(rangeFrac);
+    const res = { leak: 0, killed: 0, gunsLost: 0, mastsDown: [] };
+    const entry = this.#clampToHull(lx, ly);
+    if (h < HOLD.waterline) {
+      res.leak = kind.leak * mult * rand(0.8, 1.2);
+      this.#addHole(entry.x, entry.y, res.leak, true);
+      this.traces.push({ x0: entry.x - dx * 3, y0: entry.y - dy * 3, x1: entry.x, y1: entry.y, age: 0, below: true });
+      return res;
+    }
+    // Above the waterline: a shot hole, then carnage along its path.
+    this.#addHole(entry.x, entry.y, 0, false);
+    const pen = lerp(kind.pen[0], kind.pen[1], clamp01(rangeFrac)) * rand(0.8, 1.2);
+    const a = { x: entry.x, y: entry.y };
+    const b = { x: entry.x + dx * pen, y: entry.y + dy * pen };
+    this.traces.push({ x0: a.x - dx * 3, y0: a.y - dy * 3, x1: b.x, y1: b.y, age: 0, below: false });
+    const lethal = mult / GUNS.closeMult; // a spent ball does less harm
+    res.killed = this.#killAlong(a, b, SHOT.killRadius, SHOT.killChance * lethal, SHOT.splinterRadius, SHOT.splinterChance * lethal);
+    res.gunsLost = this.#dismountAlong(a, b, SHOT.gunRadius, SHOT.gunChance);
+    // A ball down the centreline can strike the foot of a mast.
+    for (const m of this.masts) {
+      if (m.up && segDist(m, a, b) < RIG.mastRadius) {
+        m.hp -= kind.mast * mult * 0.6;
+        if (m.hp <= 0) res.mastsDown.push(this.#fell(m, dy >= 0 ? 1 : -1, res));
+      }
+    }
+    return res;
+  }
+
+  /**
+   * A ball passing through the rigging, entering at local (lx, ly) and
+   * travelling along (dx, dy). It tears the canvas of each mast whose sails
+   * it crosses (all three on a raking shot) and may strike a mast.
+   */
+  riggingHit({ lx, ly, dx, dy, ammo, rangeFrac }) {
+    const kind = AMMO[ammo];
+    const mult = rangeMult(rangeFrac);
+    const res = { torn: 0, mastsDown: [], killed: 0, gunsLost: 0 };
+    // Sample the ball's path on through the rigging, noting which sails it
+    // passes and how close it comes to each mast, in the order it meets them.
+    const hits = new Map();
+    for (let t = 0; t <= 40; t += 0.4) {
+      const x = lx + dx * t;
+      const y = ly + dy * t;
+      for (const m of this.masts) {
+        if (!m.up) continue;
+        const inSail = Math.abs(x - m.x) <= RIG.band && Math.abs(y) <= m.yard;
+        const d = Math.hypot(x - m.x, y);
+        let h = hits.get(m);
+        if (!inSail && !h) continue;
+        if (!h) { h = { order: t, sail: false, dist: Infinity }; hits.set(m, h); }
+        if (inSail) h.sail = true;
+        h.dist = Math.min(h.dist, d);
+      }
+    }
+    let force = 1;
+    for (const [m, h] of [...hits].sort((p, q) => p[1].order - q[1].order)) {
+      if (!h.sail) continue;
+      const tear = kind.cloth * mult * force * rand(0.8, 1.2);
+      const before = m.cloth;
+      m.cloth = Math.max(0, m.cloth - tear);
+      res.torn += (before - m.cloth) * m.area;
+      if (h.dist < RIG.mastRadius) {
+        m.hp -= kind.mast * mult * force;
+        if (m.hp <= 0) res.mastsDown.push(this.#fell(m, dy >= 0 ? 1 : -1, res));
+      }
+      force *= kind.passesSails ? 0.9 : 0.55; // chain shot tangles and loses force
+    }
+    return res;
+  }
+
+  /** Rammed at local (lx, ly). severity 1 = a full-speed blow square into the side. */
+  rammed(lx, ly, severity) {
+    const p = this.#clampToHull(lx, ly);
+    const res = { leak: HOLD.ramLeak * severity, killed: 0, gunsLost: 0, mastsDown: [] };
+    if (res.leak > 0.05) this.#addHole(p.x, p.y, res.leak, true);
+    const r = 1.2 + 3.5 * severity;
+    res.killed = this.#killAlong(p, p, r, 0.75, r * 1.6, 0.25);
+    res.gunsLost = this.#dismountAlong(p, p, r, 0.8);
+    return res;
+  }
+
+  /** Damage to the rammer's own bow, or to either ship in a scrape. */
+  stove(lx, ly, leak) {
+    const p = this.#clampToHull(lx, ly);
+    if (leak > 0.05) this.#addHole(p.x, p.y, leak, true);
+    return { leak, killed: 0, gunsLost: 0, mastsDown: [] };
+  }
+
+  // -------------------------------------------------------------- update
+
+  /**
+   * Advance the crew's work and the water in the hold. `facing` is the side
+   * the enemy is on, so its guns are loaded first.
+   */
+  update(dt, facing = null) {
+    this.assignTimer -= dt;
+    if (this.assignTimer <= 0) {
+      this.#assign(facing);
+      this.assignTimer = 0.25;
+    }
+
+    for (const p of this.pumps) p.crew = 0;
+    for (const c of this.crew) {
+      if (!c.alive || !c.task) continue;
+      const t = c.task;
+      const dx = t.x - c.x;
+      const dy = t.y - c.y;
+      const d = Math.hypot(dx, dy);
+      const step = CREW.runSpeed * dt;
+      if (d > step) {
+        c.x += (dx / d) * step;
+        c.y += (dy / d) * step;
+        continue;
+      }
+      c.x = t.x;
+      c.y = t.y;
+      this.#work(c, dt);
+    }
+
+    for (const p of this.pumps) if (p.crew) p.spin += dt * p.crew * 3;
+    this.water = Math.max(0, Math.min(HOLD.capacity, this.water + (this.inflow - this.pumping) * dt));
+
+    for (const m of this.masts) if (!m.up) m.fallAge += dt;
+    for (const list of [this.traces, this.casualties]) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        list[i].age += dt;
+        if (list[i].age > 4) list.splice(i, 1);
+      }
+    }
+  }
+
+  #work(c, dt) {
+    const t = c.task;
+    switch (c.job) {
+      case 'gun': {
+        const g = t.target;
+        if (!g.working || g.loaded === this.ammo[g.side]) break;
+        g.progress += dt / this.#loadTime(g);
+        if (g.progress >= 1) {
+          g.loaded = this.ammo[g.side];
+          g.progress = 0;
+        }
+        break;
+      }
+      case 'pump':
+        t.target.crew++;
+        break;
+      case 'carpenter': {
+        const h = t.target;
+        const floor = Math.min(h.start * HOLD.seep, HOLD.seepMax);
+        h.leak = Math.max(floor, h.leak - (HOLD.plugRate + HOLD.plugFrac * h.leak) * dt);
+        if (h.leak <= floor + 1e-9) h.patched = true;
+        break;
+      }
+      case 'rigger': {
+        const m = t.target;
+        if (m.up) m.cloth = Math.min(1, m.cloth + RIG.repairRate * dt);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  /**
+   * Hand out jobs. Tasks are ranked; the most urgent ones get the crew that
+   * are left. Crew keep a job they already have while it's still needed, and
+   * otherwise the nearest free hand takes it.
+   */
+  #assign(facing) {
+    const tasks = [];
+    const add = (key, job, x, y, target, priority) => tasks.push({ key, job, x, y, target, priority });
+    const inflow = this.inflow;
+
+    // Pumps: man them all once there's water in the hold, enough to match any inflow otherwise.
+    const pumpHands = this.water > 0.5 ? Infinity : Math.ceil(inflow / HOLD.pumpRate);
+    let hands = 0;
+    for (let k = 0; k < HOLD.pumpCrew; k++) {
+      for (const p of this.pumps) {
+        if (hands++ >= pumpHands) break;
+        add(`p${p.id}.${k}`, 'pump', p.x + (k ? 0.9 : -0.9), p.y, p, 0);
+      }
+    }
+
+    // About to founder? Then stopping leaks comes before fighting.
+    const net = inflow - this.pumpCapacity;
+    const danger = this.water + net * 20 > HOLD.capacity * 0.85;
+    for (const h of this.holes) {
+      if (h.patched || h.leak <= 0) continue;
+      const n = h.leak > 6 ? 3 : h.leak > 3 ? 2 : 1;
+      for (let k = 0; k < n; k++) {
+        const inward = Math.sign(h.y) || 1;
+        add(`h${h.id}.${k}`, 'carpenter', h.x + (k - (n - 1) / 2) * 0.9, h.y - inward * 0.9, h, danger ? 1 : 3);
+      }
+    }
+
+    // Guns that need loading: the side facing the enemy first.
+    for (const g of this.guns) {
+      if (!g.working) continue;
+      const needs = g.loaded !== this.ammo[g.side];
+      const priority = needs ? (g.side === facing || !facing ? 2 : 2.5) : 5; // 5: stand by a loaded gun
+      add(`g${g.id}`, needs ? 'gun' : 'standby', g.x, g.stationY, g, priority);
+    }
+
+    // Riggers repair canvas on masts that are still standing.
+    for (const m of this.masts) {
+      if (!m.up || m.cloth >= 0.999) continue;
+      for (let k = 0; k < RIG.riggersPerMast; k++) {
+        add(`r${m.id}.${k}`, 'rigger', m.x + (k ? 1 : -1), k ? 1.2 : -1.2, m, 4);
+      }
+    }
+
+    tasks.sort((a, b) => a.priority - b.priority);
+    const alive = this.crew.filter((c) => c.alive);
+    const chosen = tasks.slice(0, alive.length);
+    const byKey = new Map(chosen.map((t) => [t.key, t]));
+
+    // Keep crew on jobs that are still wanted.
+    const filled = new Set();
+    const free = [];
+    for (const c of alive) {
+      const t = c.task && byKey.get(c.task.key);
+      if (t && !filled.has(t.key)) {
+        c.task = t;
+        c.job = t.job;
+        filled.add(t.key);
+      } else {
+        free.push(c);
+      }
+    }
+    // The nearest free hand takes each unfilled job.
+    for (const t of chosen) {
+      if (filled.has(t.key) || !free.length) continue;
+      let best = 0;
+      let bd = Infinity;
+      free.forEach((c, i) => {
+        const d = (c.x - t.x) ** 2 + (c.y - t.y) ** 2;
+        if (d < bd) { bd = d; best = i; }
+      });
+      const c = free.splice(best, 1)[0];
+      c.task = t;
+      c.job = t.job;
+      filled.add(t.key);
+    }
+    // Everyone else waits in the waist between the main and foremasts, ready to be called.
+    free.forEach((c) => {
+      const spot = c.id % 25;
+      c.task = { key: `idle${spot}`, job: 'idle', x: 1.2 + (spot % 5) * 1.1, y: -2.6 + Math.floor(spot / 5) * 1.3, target: null };
+      c.job = 'idle';
+    });
+  }
+
+  // ------------------------------------------------------------- helpers
+
+  #clampToHull(x, y) {
+    const cx = Math.max(HALF[0][0] + 0.3, Math.min(HALF[HALF.length - 1][0] - 1, x));
+    const hw = Math.max(0.5, deckHalfWidth(cx) - 0.4);
+    return { x: cx, y: Math.max(-hw, Math.min(hw, y)) };
+  }
+
+  #addHole(x, y, leak, below) {
+    this.holes.push({ id: holeId++, x, y, leak, start: leak, size: Math.max(0.5, Math.sqrt(Math.max(leak, 0.3)) * 0.8), below, patched: false });
+    if (this.holes.length > 60) {
+      const i = this.holes.findIndex((h) => h.leak <= 0); // forget old shot holes above the waterline
+      if (i >= 0) this.holes.splice(i, 1);
+    }
+  }
+
+  /** Kill crew near the segment a-b: certain death close in, flying splinters further out. */
+  #killAlong(a, b, r1, p1, r2, p2) {
+    let killed = 0;
+    for (const c of this.crew) {
+      if (!c.alive) continue;
+      const d = segDist(c, a, b);
+      if ((d < r1 && Math.random() < p1) || (d >= r1 && d < r2 && Math.random() < p2)) {
+        c.alive = false;
+        c.task = null;
+        killed++;
+        this.casualties.push({ x: c.x, y: c.y, age: 0 });
+      }
+    }
+    return killed;
+  }
+
+  #dismountAlong(a, b, r, p) {
+    let lost = 0;
+    for (const g of this.guns) {
+      if (!g.working) continue;
+      if (segDist(g, a, b) < r && Math.random() < p) {
+        g.working = false;
+        g.loaded = null;
+        g.progress = 0;
+        lost++;
+      }
+    }
+    return lost;
+  }
+
+  /** Bring a mast down over the side, crushing anyone in the way. */
+  #fell(m, side, res) {
+    m.up = false;
+    m.cloth = 0;
+    m.hp = 0;
+    m.fallSide = side;
+    m.fallAge = 0;
+    const tip = { x: m.x + 2, y: side * 14 };
+    res.killed += this.#killAlong(m, tip, 1.0, 0.7, 1.0, 0);
+    return m.name;
+  }
+}

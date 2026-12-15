@@ -14,6 +14,7 @@ import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
+import { DeckView } from './deckView.js';
 
 const SKY_TOP = new THREE.Color(0x3d9eea);
 const HORIZON = new THREE.Color(0xcdeeff);
@@ -37,6 +38,7 @@ export class Game {
     this.#buildEnvironment();
 
     this.ui = new UI();
+    this.deck = new DeckView();
     this.audio = new Audio();
     this.effects = new Effects(this.scene);
     this.combat = new Combat();
@@ -72,6 +74,12 @@ export class Game {
     });
 
     this.ui.onGo(() => this.endPlanning());
+    this.ui.onCard((team) => {
+      this.deck.toggle(team);
+      this.ui.hideHint();
+      this.#refit();
+    });
+    this.deck.onClose = () => this.#refit();
     this.ui.onFire((side) => this.toggleFire(side));
     this.ui.onAmmo((side) => this.toggleAmmo(side));
     this.ui.onView(() => {
@@ -98,6 +106,11 @@ export class Game {
         this.toggleAmmo('port');
       } else if (e.key === 'd' || e.key === 'D') {
         this.toggleAmmo('starboard');
+      } else if ((e.key === 's' || e.key === 'S') && this.phase !== 'title') {
+        this.deck.toggle(this.deck.isOpen ? this.deck.team : 'player');
+        this.#refit();
+      } else if (e.key === 'Escape') {
+        this.deck.close();
       }
     });
 
@@ -163,6 +176,8 @@ export class Game {
     this.player = new Ship({ name: 'Kestrel', team: 'player', x: -Math.cos(a) * r, y: -Math.sin(a) * r, heading: a + 0.5 });
     this.enemy = new Ship({ name: 'Black Gannet', team: 'enemy', x: Math.cos(a) * r, y: Math.sin(a) * r, heading: a + Math.PI + 0.5 });
     // Keep the player starting roughly heading "up" the screen for orientation.
+    this.player.foe = this.enemy;
+    this.enemy.foe = this.player;
     this.ships = [this.player, this.enemy];
     this.views = this.ships.map((s) => new ShipView(s, this.scene));
     this.arcs = [
@@ -172,10 +187,10 @@ export class Game {
     this.enemyAmmo = { ...this.enemy.ammo };
     this.turn = 1;
     this.ui.setTurn(1);
-    this.ui.setHealth('player', 1);
-    this.ui.setHealth('enemy', 1);
-    this.ui.setSails('player', 1);
-    this.ui.setSails('enemy', 1);
+    for (const s of this.ships) {
+      this.ui.setWater(s.team, 0, false);
+      this.ui.setSails(s.team, 1);
+    }
     this.overlay.setStart(this.player, this.enemy);
     this.#frameCamera(true);
   }
@@ -223,6 +238,7 @@ export class Game {
       'Guns fire at the first chance they get, even at long range. Give the order only when the shot is worth it.',
       'Close-range and stern shots hit hardest. Firing in a hard turn spreads the shot.',
       'Each side loads its own shot: chain shreds sails, round sinks ships. Ram square into their side at full speed to cripple them.',
+      'Tap a ship\'s card (or press S) to see her deck: crew, guns, leaks and the water in the hold.',
     ];
     if (this.hintTurns < hints.length) this.ui.showHint(hints[this.hintTurns]);
     else this.ui.hideHint();
@@ -249,7 +265,8 @@ export class Game {
     if (dead.length) {
       this.phase = 'ending';
       this.endTimer = 4;
-      this.ui.setPhase(dead.length === 2 ? 'Both ships are going down!' : `${dead[0].name} is sinking!`);
+      const fate = (s) => (s.struck ? `${s.name} strikes her colours!` : `${s.name} is sinking!`);
+      this.ui.setPhase(dead.length === 2 ? 'Both ships are lost!' : fate(dead[0]));
       this.ui.setGo({ enabled: false, label: 'Battle over', progress: 1 });
       return;
     }
@@ -261,7 +278,9 @@ export class Game {
     this.phase = 'over';
     const pDead = !this.player.alive;
     const eDead = !this.enemy.alive;
-    const kind = pDead && eDead ? 'draw' : eDead ? 'win' : 'lose';
+    let kind = pDead && eDead ? 'draw' : eDead ? 'win' : 'lose';
+    if (kind === 'win' && this.enemy.struck) kind = 'winStruck';
+    if (kind === 'lose' && this.player.struck) kind = 'loseStruck';
     this.ui.showResult(kind, this.turn, () => this.start());
   }
 
@@ -375,34 +394,40 @@ export class Game {
   #updateGunUI() {
     const p = this.player;
     const planning = this.phase === 'planning';
+    const b = p.board;
     for (const side of SIDES) {
       // During the turn, show the order standing until the guns go off.
       const order = planning ? p.orders[side] : p.activeOrders[side] && p.alive;
-      const ready = p.readyAt(side);
-      const readyIn = p.readyIn(side);
+      const working = b.sideGuns(side).length;
+      const loaded = b.readyGuns(side).length;
+      const thisTurn = b.gunsThisTurn(side);
       let status;
-      if (order) {
-        status = 'As she bears';
+      if (!working) {
+        status = 'Guns lost';
+      } else if (order) {
+        status = planning ? `As she bears (${thisTurn})` : 'As she bears';
       } else if (!planning) {
-        status = p.loaded[side] ? 'Loaded' : 'Reloading';
-      } else if (ready === 0) {
-        status = 'Ready';
-      } else if (Number.isFinite(ready)) {
-        status = `Ready at ${ready.toFixed(1)}s`;
-      } else {
-        const turns = Math.ceil(readyIn / TURN_TIME - 1e-6) - 1;
+        status = loaded ? `${loaded} loaded` : 'Reloading';
+      } else if (loaded) {
+        status = loaded === working ? `${loaded} loaded` : `${loaded} of ${working} loaded`;
+      } else if (thisTurn) {
+        status = `Ready at ${p.readyAt(side).toFixed(1)}s`;
+      } else if (Number.isFinite(p.readyIn(side))) {
+        const turns = Math.ceil(p.readyIn(side) / TURN_TIME - 1e-6) - 1;
         status = turns <= 1 ? 'Next turn' : `In ${turns} turns`;
+      } else {
+        status = 'No gun crews';
       }
       this.ui.setGun(side, {
         status,
         armed: !!order,
-        enabled: planning && Number.isFinite(ready) && p.alive,
-        progress: p.loaded[side] && p.loaded[side] !== p.ammo[side] ? 0 : p.reloadFraction(side),
+        enabled: planning && thisTurn > 0 && p.alive,
+        progress: p.reloadFraction(side),
       });
       this.ui.setAmmo(side, {
         name: AMMO[p.ammo[side]].name,
         chain: p.ammo[side] === 'chain',
-        warn: !!p.loaded[side] && p.loaded[side] !== p.ammo[side],
+        warn: b.sideGuns(side).some((g) => g.loaded && g.loaded !== p.ammo[side]),
         enabled: planning && p.alive,
       });
     }
@@ -411,6 +436,13 @@ export class Game {
   /** Drawn range of each battery, which depends on the shot chosen for it. */
   #ranges(ship) {
     return { port: ammoRange(ship.ammo.port), starboard: ammoRange(ship.ammo.starboard) };
+  }
+
+  /** Re-frame the battle after the panel opens or closes (and rescale the plan's handles). */
+  #refit() {
+    if (this.phase === 'title') return;
+    this.#frameCamera(false);
+    if (this.phase === 'planning') requestAnimationFrame(() => this.#refreshPlan());
   }
 
   #frameCamera(immediate) {
@@ -439,12 +471,16 @@ export class Game {
       }
     }
     const small = this.viewport.w < 560;
+    // Keep the ships clear of the ship's-condition panel when it's open:
+    // beside it on a wide screen, below it on a phone.
+    const panel = this.deck.isOpen ? this.deck.panel.getBoundingClientRect() : null;
     this.rig.frame(box, {
       immediate,
       viewportH: this.viewport.h,
-      padTop: small ? 190 : 120,
+      padTop: panel && small ? panel.bottom + 10 : small ? 190 : 120,
       padBottom: 240,
       padSide: 10,
+      padLeft: panel && !small ? panel.right + 10 : 10,
     });
   }
 
@@ -465,13 +501,24 @@ export class Game {
     if (steps >= 8) this.acc = 0; // tab was in the background; don't spiral
   }
 
-  /** Damage is gathered for a moment so a whole broadside shows as one pop-up. */
+  /** Damage is gathered for a moment so a whole broadside shows as one set of pop-ups. */
   #pending(ship) {
     let pd = this.pendingDamage.get(ship.id);
     if (!pd) {
-      pd = { ship, hull: 0, sails: 0, raked: false, rammed: false, dismasted: false, timer: 0.3 };
+      pd = { ship, hits: 0, holes: 0, killed: 0, guns: 0, torn: 0, masts: [], raked: false, rammed: false, timer: 0.35 };
       this.pendingDamage.set(ship.id, pd);
     }
+    return pd;
+  }
+
+  #note(e) {
+    const pd = this.#pending(e.ship);
+    pd.hits++;
+    if (e.leak > 0.3) pd.holes++;
+    pd.killed += e.killed ?? 0;
+    pd.guns += e.gunsLost ?? 0;
+    pd.torn += e.torn ?? 0;
+    if (e.mastsDown) pd.masts.push(...e.mastsDown);
     return pd;
   }
 
@@ -481,19 +528,16 @@ export class Game {
       if (pd.timer > 0) continue;
       this.pendingDamage.delete(id);
       const p = this.#project(pd.ship.x, 0, pd.ship.y);
-      const side = pd.ship.team === 'player' ? 'on-player' : 'on-enemy';
-      let y = p.y - 20;
-      if (pd.hull > 0) {
-        if (pd.rammed) this.ui.popup(`Rammed! -${pd.hull}`, p.x, y, 'raked');
-        else if (pd.raked) this.ui.popup(`Raked! -${pd.hull}`, p.x, y, 'raked');
-        else this.ui.popup(`-${pd.hull}`, p.x, y, side);
-        y += 34;
-      }
-      if (pd.dismasted) {
-        this.ui.popup('Sails destroyed!', p.x, y, 'sails');
-      } else if (pd.sails > 0) {
-        this.ui.popup(`Sails -${pd.sails}`, p.x, y, 'sails');
-      }
+      const who = pd.ship.team === 'player' ? 'on-player' : 'on-enemy';
+      const lines = [];
+      const head = pd.rammed ? 'Rammed!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : '';
+      const dead = pd.killed ? `${pd.killed} killed` : '';
+      if (head || dead) lines.push([[head, dead].filter(Boolean).join(' '), pd.rammed || pd.raked ? 'raked' : who]);
+      if (pd.guns) lines.push([pd.guns === 1 ? 'Gun dismounted' : `${pd.guns} guns dismounted`, who]);
+      for (const m of pd.masts) lines.push([`${m} down!`, 'raked']);
+      if (!pd.masts.length && pd.torn >= 0.01) lines.push([`Sails −${Math.round(pd.torn * 100)}%`, 'sails']);
+      if (!lines.length && pd.hits) lines.push(['Hit', who]);
+      lines.forEach(([text, cls], k) => this.ui.popup(text, p.x, p.y - 20 + k * 32, cls));
     }
   }
 
@@ -525,19 +569,18 @@ export class Game {
           view?.hit();
           this.audio.crack(e.face === 'stern' ? 1 : 0.8);
           this.rig.shake(e.ship === this.player ? 2.2 : 1.0);
-          const pd = this.#pending(e.ship);
-          pd.hull += e.damage;
+          const pd = this.#note(e);
           if (e.face === 'stern' && !e.scrape) pd.raked = true;
-          this.ui.setHealth(e.ship.team, e.ship.health / e.ship.maxHealth);
           break;
         }
         case 'sailHit': {
           this.effects.sailHit(e);
           this.audio.rip();
-          const pd = this.#pending(e.ship);
-          pd.sails += e.damage;
-          if (e.dismasted) pd.dismasted = true;
-          this.ui.setSails(e.ship.team, e.ship.sailFrac);
+          this.#note(e);
+          if (e.mastsDown.length) {
+            this.audio.crunch();
+            this.rig.shake(e.ship === this.player ? 2.5 : 1.2);
+          }
           break;
         }
         case 'ram': {
@@ -546,11 +589,7 @@ export class Game {
           this.views[this.ships.indexOf(e.by)]?.hit();
           this.audio.crunch();
           this.rig.shake(4);
-          const pd = this.#pending(e.ship);
-          pd.hull += e.damage;
-          pd.rammed = true;
-          this.#pending(e.by).hull += e.selfDamage;
-          for (const s of [e.ship, e.by]) this.ui.setHealth(s.team, s.health / s.maxHealth);
+          this.#note(e).rammed = true;
           break;
         }
         case 'sunk': {
@@ -560,6 +599,12 @@ export class Game {
           this.rig.shake(4);
           const p = this.#project(e.ship.x, 30, e.ship.y);
           setTimeout(() => this.ui.popup('Sunk!', p.x, p.y - 40, 'big'), 350);
+          break;
+        }
+        case 'struck': {
+          this.audio.bell();
+          const p = this.#project(e.ship.x, 30, e.ship.y);
+          this.ui.popup('Colours struck!', p.x, p.y - 40, 'big');
           break;
         }
         default:
@@ -644,7 +689,17 @@ export class Game {
       this.ui.hideSpeedTag();
     }
 
-    // Health bars over ships.
+    // Water and sails on the cards, and the deck plan if it's open.
+    if (this.phase !== 'title') {
+      for (const s of this.ships) {
+        const b = s.board;
+        this.ui.setWater(s.team, s.floodFrac, s.alive && b.inflow - b.pumping > 0.05);
+        this.ui.setSails(s.team, s.sailFrac);
+      }
+      this.deck.update(this.ships, this.time);
+    }
+
+    // Water and sail bars over ships.
     this.views.forEach((v) => {
       const s = v.ship;
       const p = this.#project(s.x, 0, s.y);

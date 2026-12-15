@@ -1,7 +1,9 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, TURN_TIME, SIDES } from './config.js';
+import { SHIP, GUNS, SIDES, CREW, TURN_TIME } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap } from './movement.js';
+import { Shipboard } from './shipboard.js';
+import { toLocal } from './hitbox.js';
 
 let nextId = 1;
 
@@ -14,13 +16,15 @@ export class Ship {
     this.x = x;
     this.y = y;
     this.heading = heading;
-    this.maxHealth = stats.maxHealth;
-    this.health = stats.maxHealth;
-    this.alive = true;     // false once health reaches zero
+    this.alive = true;     // false once she founders or strikes her colours
     this.sinking = false;
+    this.struck = false;   // surrendered: too few crew left to fight her
     this.sinkTime = 0;     // seconds of simulation since sinking began
-    this.maxSails = stats.maxSails;
-    this.sails = stats.maxSails;
+    this.foe = null;       // the enemy ship, so the crew know which guns to load first
+    // Which shot the crews load into each battery. Guns, crew, water and
+    // masts live on the deck plan.
+    this.ammo = { port: 'round', starboard: 'round' };
+    this.board = new Shipboard(this.ammo);
     this.speed = stats.startSpeed; // actual current speed
     this.turnRate = 0;
     this.command = commandFromUV(holdSpeedU(this), 0, this);
@@ -28,11 +32,6 @@ export class Ship {
     this.turnTime = 0;
     this.impact = 1;      // speed multiplier after a collision this turn
     this.push = { x: 0, y: 0 }; // sideways shove from a collision, decays
-    // Guns: seconds until each side is loaded, what each side holds, and
-    // which shot the crew loads next.
-    this.reload = { port: 0, starboard: 0 };
-    this.loaded = { port: 'round', starboard: 'round' };
-    this.ammo = { port: 'round', starboard: 'round' }; // shot chosen for each battery
     // Standing orders for the coming turn: "fire as she bears" on each side.
     this.orders = { port: false, starboard: false };
     this.activeOrders = { port: false, starboard: false };
@@ -55,11 +54,28 @@ export class Ship {
   }
 
   get sailFrac() {
-    return this.sails / this.maxSails;
+    return this.board.sailFrac;
   }
 
   get dismasted() {
-    return this.sails <= 0;
+    return this.sailFrac <= 0.001;
+  }
+
+  /** How full the hold is: 1 = foundering. */
+  get floodFrac() {
+    return this.board.floodFrac;
+  }
+
+  get crewFrac() {
+    return this.board.crewAlive / CREW.count;
+  }
+
+  /** Top speed with the sails, water and hands she has now. */
+  get topSpeed() {
+    const hands = Math.min(1, this.board.crewAlive / CREW.sailHands);
+    return speedCap(this.sailFrac, this.stats)
+      * (1 - this.stats.floodSpeedLoss * this.floodFrac)
+      * (CREW.shortHandedSpeed + (1 - CREW.shortHandedSpeed) * hands);
   }
 
   get velocity() {
@@ -67,24 +83,25 @@ export class Ship {
     return { x: f.x * this.speed, y: f.y * this.speed };
   }
 
-  /** Lock in the planned command for the turn that is about to play out. */
-  /**
-   * Seconds into the coming turn at which `side` can fire the currently
-   * selected shot (Infinity if not this turn).
-   */
+  /** Seconds into the coming turn at which `side` will have a gun ready (Infinity if not this turn). */
   readyAt(side) {
-    let t;
-    if (this.loaded[side] === this.ammo[side]) t = 0;
-    else if (this.loaded[side]) t = GUNS.switchTime; // must draw the other shot first
-    else t = this.reload[side];
-    return t <= TURN_TIME ? t : Infinity;
+    return this.board.readyAt(side);
   }
 
-  /** Seconds until `side` is loaded with the selected shot (for display). */
+  /** Seconds until `side` has a gun ready (Infinity if nobody is loading it). */
   readyIn(side) {
-    if (this.loaded[side] === this.ammo[side]) return 0;
-    if (this.loaded[side]) return GUNS.switchTime;
-    return this.reload[side];
+    return this.board.readyIn(side);
+  }
+
+  /** Loaded share of a side's guns. */
+  reloadFraction(side) {
+    return this.board.reloadFraction(side);
+  }
+
+  /** Which side the enemy is on, so those guns are loaded first. */
+  #facing() {
+    if (!this.foe || !this.foe.alive) return null;
+    return toLocal(this, this.foe.x, this.foe.y).y >= 0 ? 'starboard' : 'port';
   }
 
   beginTurn() {
@@ -92,12 +109,8 @@ export class Ship {
     this.impact = 1;
     this.activeOrders = { port: false, starboard: false };
     if (!this.alive) return;
+    // The order stands for the whole turn: each gun fires as it's loaded and bears.
     for (const side of SIDES) {
-      // Changing shot means drawing the old charge and reloading.
-      if (this.loaded[side] && this.loaded[side] !== this.ammo[side]) {
-        this.loaded[side] = null;
-        this.reload[side] = GUNS.switchTime;
-      }
       this.activeOrders[side] = !!this.orders[side] && Number.isFinite(this.readyAt(side));
     }
     this.orders = { port: false, starboard: false };
@@ -116,7 +129,7 @@ export class Ship {
       const cmd = this.active;
       const planned = speedAt(cmd, this.turnTime + dt * 0.5);
       let v = planned * this.impact;
-      const cap = speedCap(this.sailFrac, this.stats);
+      const cap = this.topSpeed;
       if (v > cap) {
         // Sails shot away mid-turn: lose way as fast as the ship can.
         v = Math.max(cap, this.speed - (this.stats.decel / TURN_TIME) * dt);
@@ -138,43 +151,20 @@ export class Ship {
       if (t <= dt) this.contacts.delete(id);
       else this.contacts.set(id, t - dt);
     }
-    for (const side of SIDES) {
-      if (this.reload[side] > 0) {
-        this.reload[side] = Math.max(0, this.reload[side] - dt);
-        if (this.reload[side] === 0 && !this.loaded[side] && this.alive) this.loaded[side] = this.ammo[side];
-      }
-    }
+    if (this.alive) this.board.update(dt, this.#facing());
   }
 
-  /** Mark a side as fired: it is empty and starts reloading. */
-  fired(side) {
-    this.loaded[side] = null;
-    this.reload[side] = GUNS.reload;
+  /** The hold is full: she founders. */
+  sink() {
+    this.alive = false;
+    this.sinking = true;
+    this.sinkTime = 0;
   }
 
-  damageSails(amount) {
-    if (this.sails <= 0) return 0;
-    const before = this.sails;
-    this.sails = Math.max(0, this.sails - amount);
-    return before - this.sails;
-  }
-
-  damage(amount) {
-    if (!this.alive) return false;
-    this.health = Math.max(0, this.health - amount);
-    if (this.health <= 0) {
-      this.alive = false;
-      this.sinking = true;
-      this.sinkTime = 0;
-      return true; // sunk
-    }
-    return false;
-  }
-
-  /** 1 when loaded, otherwise progress through the reload. */
-  reloadFraction(side) {
-    if (this.loaded[side]) return 1;
-    return Math.max(0, 1 - this.reload[side] / GUNS.reload);
+  /** Too few hands left to work her: she strikes her colours. */
+  strike() {
+    this.alive = false;
+    this.struck = true;
   }
 }
 

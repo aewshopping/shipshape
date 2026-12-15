@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Shipshape — Broadsides at Sea</title>
-  <meta name="claude:search" content="A turn-based age-of-sail naval duel played in the browser. Drag a ghost ship to plot your course, then both ships move at once. Order your broadsides to fire as she bears, choose round or chain shot, and ram for the kill. Bright 3D sea with waves, wakes and cannon smoke, viewed top-down. A WEGO tactics game similar to Steambirds, with sailing ships.">
+  <meta name="claude:search" content="A turn-based age-of-sail naval duel played in the browser. Drag a ghost ship to plot your course, then both ships move at once. Order your broadsides to fire as she bears and choose round or chain shot. Every ball is traced across a top-down deck plan: shot below the waterline lets the sea in, crew are killed, guns dismounted and masts brought down, while the survivors man the pumps, plug holes and serve the guns. Sink the enemy or make her strike her colours. Bright 3D sea viewed top-down; a WEGO tactics game similar to Steambirds, with sailing ships.">
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
     {
@@ -25,21 +25,46 @@
     <div id="labels" aria-hidden="true"></div>
 
     <header id="hud">
-      <div class="card player">
-        <div class="card-name">Kestrel <span class="tag">You</span></div>
-        <div class="stat"><span class="stat-label">Hull</span><div class="bar"><div class="fill hull"></div></div></div>
-        <div class="stat"><span class="stat-label">Sails</span><div class="bar"><div class="fill sails"></div></div></div>
-      </div>
+      <button type="button" class="card player" data-team="player" aria-label="Kestrel: show ship's condition" title="Ship's condition (S)">
+        <span class="card-name">Kestrel <span class="tag">You</span><span class="card-open" aria-hidden="true">▾</span></span>
+        <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span></span></span>
+        <span class="stat"><span class="stat-label">Sails</span><span class="bar"><span class="fill sails"></span></span></span>
+      </button>
       <div id="turn-indicator">
         <div id="turn-label">Turn 1</div>
         <div id="phase-label">Plot your course</div>
       </div>
-      <div class="card enemy">
-        <div class="card-name">Black Gannet</div>
-        <div class="stat"><span class="stat-label">Hull</span><div class="bar"><div class="fill hull"></div></div></div>
-        <div class="stat"><span class="stat-label">Sails</span><div class="bar"><div class="fill sails"></div></div></div>
-      </div>
+      <button type="button" class="card enemy" data-team="enemy" aria-label="Black Gannet: show ship's condition" title="Enemy's condition">
+        <span class="card-name"><span class="card-open" aria-hidden="true">▾</span>Black Gannet</span>
+        <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span></span></span>
+        <span class="stat"><span class="stat-label">Sails</span><span class="bar"><span class="fill sails"></span></span></span>
+      </button>
     </header>
+
+    <section id="deck-panel" class="hidden" aria-label="Ship's condition">
+      <div class="deck-head">
+        <div class="deck-tabs">
+          <button type="button" class="deck-tab on" data-team="player">Kestrel</button>
+          <button type="button" class="deck-tab" data-team="enemy">Black Gannet</button>
+        </div>
+        <button type="button" class="deck-close" aria-label="Close ship's condition">✕</button>
+      </div>
+      <canvas id="deck-canvas"></canvas>
+      <div class="deck-stats">
+        <div class="ds"><span class="ds-k">Water</span><span class="ds-v" data-k="water">0%</span></div>
+        <div class="ds"><span class="ds-k">Crew</span><span class="ds-v" data-k="crew">30</span></div>
+        <div class="ds"><span class="ds-k">Guns</span><span class="ds-v" data-k="guns">10/10</span></div>
+        <div class="ds"><span class="ds-k">Sails</span><span class="ds-v" data-k="sails">100%</span></div>
+      </div>
+      <div class="deck-flow" data-k="flow">Hold dry</div>
+      <div class="deck-legend">
+        <span><i class="dot gun"></i>Guns <b data-k="job-gun">0</b></span>
+        <span><i class="dot pump"></i>Pumps <b data-k="job-pump">0</b></span>
+        <span><i class="dot carpenter"></i>Carpenters <b data-k="job-carpenter">0</b></span>
+        <span><i class="dot rigger"></i>Riggers <b data-k="job-rigger">0</b></span>
+        <span><i class="dot idle"></i>Idle <b data-k="job-idle">0</b></span>
+      </div>
+    </section>
 
     <div id="speed-tag" class="hidden"></div>
 
@@ -87,10 +112,11 @@
         <h1>Shipshape</h1>
         <p class="subtitle">Broadsides on the open sea</p>
         <ul class="howto">
-          <li><b>Drag</b> the ghost ship to plot where you'll be at the end of the turn. Ships carry momentum and turn slowly, so think a few turns ahead.</li>
-          <li>Guns fire <b>only when ordered</b>. Tap <b>Fire port</b> (red) or <b>Fire starboard</b> (green) to order <b>fire as she bears</b>: that side fires the moment the enemy comes into its arc. Reloading takes over two turns, so pick your turn.</li>
-          <li>Each side loads separately and can carry its own shot. <b>Round shot</b> smashes hulls. <b>Chain shot</b> shreds sails, which slows the enemy. Close range and shots into the <b>stern</b> hit hardest.</li>
-          <li><b>Ram</b> square into their side at full speed to cripple them. Glancing blows do little.</li>
+          <li><b>Drag</b> the ghost ship to plot your move. Ships carry momentum, so think ahead.</li>
+          <li>Tap <b>Fire port</b> or <b>Fire starboard</b>: each loaded gun on that side fires <b>as she bears</b>.</li>
+          <li><b>Round shot</b> holes the hull, kills crew and dismounts guns. <b>Chain shot</b> tears sails and fells masts. Rake the <b>stern</b>!</li>
+          <li>A ship sinks when her hold fills. Tap a ship's card to see her deck.</li>
+          <li><b>Ram</b> square into their side at full speed to stove her in.</li>
         </ul>
         <button id="btn-play" type="button">Weigh Anchor</button>
       </div>

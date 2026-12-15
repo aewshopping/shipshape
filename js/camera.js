@@ -38,7 +38,7 @@ export class CameraRig {
    * Choose a target and distance so that the given ground-space box
    * ({minX,maxX,minZ,maxZ}) is visible with some screen padding.
    */
-  frame(box, { immediate = false, padTop = 90, padBottom = 110, padSide = 20, viewportH = 800 } = {}) {
+  frame(box, { immediate = false, padTop = 90, padBottom = 110, padSide = 20, padLeft = padSide, padRight = padSide, viewportH = 800 } = {}) {
     const cx = (box.minX + box.maxX) / 2;
     const cz = (box.minZ + box.maxZ) / 2;
     const halfW = (box.maxX - box.minX) / 2;
@@ -47,13 +47,14 @@ export class CameraRig {
     const aspect = this.camera.aspect;
     // Fraction of the screen available once HUD padding is removed.
     const usableV = Math.max(0.4, 1 - (padTop + padBottom) / viewportH);
-    const usableH = Math.max(0.6, 1 - (2 * padSide) / (viewportH * aspect));
+    const usableH = Math.max(0.45, 1 - (padLeft + padRight) / (viewportH * aspect));
     let d = Math.max(halfH / (tanV * usableV), halfW / (tanV * aspect * usableH));
     d = Math.min(this.maxDistance, Math.max(this.minDistance, d));
     // Shift so the box sits in the middle of the unpadded area.
     const worldPerPx = (2 * tanV * d) / viewportH;
     const shiftZ = ((padTop - padBottom) / 2) * worldPerPx;
-    this.goalTarget.set(cx, 0, cz - shiftZ);
+    const shiftX = ((padLeft - padRight) / 2) * worldPerPx;
+    this.goalTarget.set(cx - shiftX, 0, cz - shiftZ);
     this.goalDistance = d;
     if (immediate) {
       this.target.copy(this.goalTarget);

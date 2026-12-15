@@ -20,8 +20,12 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   chooseAmmo(me, foe);
 
   const predictions = predictFoe(foe);
-  const healthFrac = me.health / me.maxHealth;
-  const fear = caution * (healthFrac < 0.35 ? 1.4 : 1);
+  // Warier when taking on water or short of hands.
+  const fear = caution * (me.floodFrac > 0.6 || me.crewFrac < 0.4 ? 1.4 : 1);
+  // Impatient after hanging about at long range: close in and settle it.
+  const apart = Math.hypot(foe.x - me.x, foe.y - me.y);
+  me.aiPatience = apart > GUNS.range * 0.6 ? (me.aiPatience ?? 0) + 1 : 0;
+  aggression *= 1 + Math.min(2, 0.25 * me.aiPatience);
 
   let best = null;
   let bestScore = -Infinity;
@@ -51,8 +55,8 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
  */
 function chooseAmmo(me, foe) {
   const wantsChain = SIDES.some((s) => me.ammo[s] === 'chain')
-    ? !(foe.sailFrac < 0.35 || foe.health < foe.maxHealth * 0.35)
-    : foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.health > foe.health;
+    ? !(foe.sailFrac < 0.6 || foe.floodFrac > 0.6 || foe.speed < me.speed - 1) // one good chain broadside, then back to round
+    : foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.floodFrac <= foe.floodFrac;
   if (!wantsChain) {
     for (const s of SIDES) me.ammo[s] = 'round';
     return;
@@ -88,7 +92,7 @@ function faceMult(to, from) {
 function shotValue(shooter, side, target, ammo, targetSailFrac) {
   const a = arcTarget(shooter, side, target, ammoRange(ammo));
   if (!a) return 0;
-  const useful = ammo === 'round' ? 1 : targetSailFrac > 0.3 ? 0.85 : 0.2;
+  const useful = ammo === 'round' ? 1 : targetSailFrac > 0.6 ? 0.6 : 0.2;
   return rangeMult(a.dist) * faceMult(target, shooter) * useful;
 }
 
@@ -122,6 +126,9 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
   const foeBest = { port: 0, starboard: 0 };
   const myReady = { port: me.readyAt('port'), starboard: me.readyAt('starboard') };
   const foeReady = { port: foe.readyAt('port'), starboard: foe.readyAt('starboard') };
+  // A broadside is only as heavy as the guns that will be loaded for it.
+  const myPower = { port: me.board.firepower('port'), starboard: me.board.firepower('starboard') };
+  const foePower = { port: foe.board.firepower('port'), starboard: foe.board.firepower('starboard') };
   let rammed = false;
   let gotRammed = false;
   for (let i = 1; i <= SAMPLES; i++) {
@@ -144,8 +151,8 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
   }
   // Assume both captains order every loaded broadside to fire as she bears.
   for (const side of SIDES) {
-    score += 12 * aggression * myBest[side];
-    score -= threat * fear * foeBest[side];
+    score += 12 * aggression * myBest[side] * myPower[side];
+    score -= threat * fear * foeBest[side] * foePower[side];
   }
 
   // Set up the next turn: good range, enemy roughly abeam, not in their arcs,
@@ -187,7 +194,8 @@ function planFire(me, cmd, foe, predictions, threshold) {
         if (t < ready) continue;
         const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo[side], foe.sailFrac);
         if (v > 0) {
-          gain += p.weight * (v - threshold);
+          // Chain shot is judged by what it does to the rigging, not the hull.
+          gain += p.weight * (v - threshold * (me.ammo[side] === 'chain' ? 0.5 : 1));
           chance += p.weight;
           break;
         }

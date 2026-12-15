@@ -25,13 +25,13 @@ export function maxTurnFor(speed, stats = SHIP) {
 
 /**
  * Range of end-of-turn speeds available to a ship.
- * `ship` needs { speed, sailFrac, stats }.
+ * `ship` needs { speed, sailFrac, stats } and optionally topSpeed (sails and flooding).
  */
 export function speedWindow(ship) {
   const st = ship.stats || SHIP;
   const v0 = ship.speed;
   const sf = ship.sailFrac ?? 1;
-  const cap = speedCap(sf, st);
+  const cap = ship.topSpeed ?? speedCap(sf, st);
   const accel = st.accel * Math.max(0.35, sf);
   let hi = Math.min(cap, v0 + accel);
   let lo = Math.max(Math.min(st.minSpeed, cap), v0 - st.decel);

@@ -18,14 +18,13 @@ export const SHIP = Object.freeze({
   // even at its slowest it needs several turns to come about.
   turnAtMinSpeed: 55 * DEG,
   turnAtMaxSpeed: 28 * DEG,
-  maxHealth: 100,
-  maxSails: 100,
   startSpeed: 14,
   // Momentum: how much the speed can change from one turn to the next
   // (the change is spread smoothly across the turn).
   accel: 6,             // max speed gained per turn (scaled down by sail damage)
   decel: 7,             // max speed lost per turn
   sailSpeedExponent: 0.6, // top speed = maxSpeed * sailFraction ^ this
+  floodSpeedLoss: 0.35, // fraction of top speed lost with a full hold
 });
 
 /** Hull and rigging volumes, in ship-local coordinates (x forward, y starboard, h up). */
@@ -47,7 +46,11 @@ export const RIGGING = {
   hMax: 33,
 };
 
-/** Damage multiplier by the face of the hull a ball enters through. */
+/**
+ * How much the computer captain values a shot into each face. Damage itself
+ * comes from where the ball goes on the deck plan (see shipboard.js): a
+ * raking shot through the stern travels the whole length of the deck.
+ */
 export const HIT_FACE = {
   stern: 1.75,          // raking fire through the stern windows
   bow: 1.25,
@@ -59,9 +62,10 @@ export const GUNS = Object.freeze({
   range: 125,           // max broadside range (same for both ships)
   minRange: 8,
   arcHalf: 30 * DEG,    // guns can be trained this far either side of the beam
-  reload: 7.0,          // seconds to reload one side after firing
-  switchTime: 4.5,      // seconds to draw and reload a loaded side with the other shot
+  reload: 7.0,          // seconds for a gun crew at its gun to reload it
+  switchTime: 4.5,      // seconds to draw a loaded gun and reload it with the other shot
   perSide: 5,           // cannons per side
+  xs: [-10.5, -5.3, -0.1, 5.1, 10.3], // where the guns sit along the hull (local x)
   ballSpeed: 140,       // horizontal speed of a cannonball
   gravity: 80,          // purely visual arc height
   muzzleHeight: 3,
@@ -76,26 +80,81 @@ export const GUNS = Object.freeze({
   farMult: 0.6,
 });
 
-/** What each kind of shot does. Damage values are per ball before range/face multipliers. */
+/**
+ * What each kind of shot does, per ball, before the range multiplier
+ * (GUNS.closeMult at point blank down to GUNS.farMult at full range).
+ */
 export const AMMO = Object.freeze({
   round: {
     name: 'Round shot',
-    hull: 7,            // solid iron balls smash timbers
-    sails: 3,           // and punch small holes in canvas
+    leak: 2.6,          // water per second through a hole below the waterline
+    pen: [30, 9],       // how far it smashes across the deck: point blank, full range
+    cloth: 0.07,        // fraction of a mast's canvas torn by a ball through it
+    mast: 0.22,         // damage to a mast it strikes (a mast falls at 1)
     range: 1.0,         // fraction of GUNS.range
     spread: 1.0,
-    aimHeight: [1, 4.5],
+    aimHeight: [0.5, 4.2], // gunners aim for the hull, often between wind and water
     passesSails: true,  // carries on through the canvas
   },
   chain: {
     name: 'Chain shot',
-    hull: 2,            // two half-balls on a chain: poor against oak
-    sails: 13,          // but scythes through rigging
+    leak: 0.5,          // two half-balls on a chain: poor against oak
+    pen: [4, 2],
+    cloth: 0.32,        // but scythes through rigging
+    mast: 0.4,
     range: 0.75,        // tumbles, so it carries less far
     spread: 1.5,
     aimHeight: [10, 22],
-    passesSails: false, // tangles in the rigging
+    passesSails: false, // tangles in the rigging: it loses force with each mast
   },
+});
+
+/** The crew. Each figure on the deck plan is one gun crew's worth of men. */
+export const CREW = Object.freeze({
+  count: 30,
+  strikeAt: 5,          // a ship with this few left strikes her colours...
+  strikeGuns: 1,        // ...as does one with this few guns still working
+  sailHands: 15,        // below this many crew she can't set full sail
+  shortHandedSpeed: 0.5, // top speed with no hands to spare, as a fraction
+  runSpeed: 5,          // deck units per second
+});
+
+/** Water in the hold. The ship founders when it reaches capacity. */
+export const HOLD = Object.freeze({
+  capacity: 100,
+  waterline: 2.2,       // a ball striking lower than this holes her below the waterline
+  pumps: [[-4.6, -1.8], [-4.6, 1.8]], // two chain pumps either side of the mainmast
+  pumpCrew: 2,          // crew per pump
+  pumpRate: 0.35,        // water per second pumped by each crew member
+  plugRate: 0.06,       // leak stopped per second by each carpenter...
+  plugFrac: 0.03,       // ...plus this fraction of what's left: big breaches are fothered fast at first
+  seep: 0.3,            // a patched hole still lets in this fraction of its original leak...
+  seepMax: 0.8,         // ...but no more than this
+  ramLeak: 18,          // leak from a full-power ram, scaled by how hard it was
+});
+
+/** Masts, front to back. Canvas can be repaired; a fallen mast cannot. */
+export const MASTS = Object.freeze([
+  { name: 'Foremast', x: 7.5, area: 0.36, yard: 6.75 },
+  { name: 'Mainmast', x: -1, area: 0.42, yard: 7.75 },
+  { name: 'Mizzen', x: -9.5, area: 0.22, yard: 5.75 },
+]);
+
+export const RIG = Object.freeze({
+  band: 3.2,            // a ball within this distance (along the hull) of a mast passes through its sails
+  mastRadius: 0.8,      // ...and within this distance strikes the mast itself
+  repairRate: 0.015,    // canvas repaired per second by each rigger
+  riggersPerMast: 2,
+});
+
+/** What a ball does to the people and guns it passes. */
+export const SHOT = Object.freeze({
+  killRadius: 0.8,
+  killChance: 0.45,     // at point blank; less at range
+  splinterRadius: 1.4,  // flying splinters
+  splinterChance: 0.12,
+  gunRadius: 1.1,
+  gunChance: 0.55,      // chance a gun the ball passes is dismounted
 });
 
 export const RAM = {

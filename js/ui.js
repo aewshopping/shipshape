@@ -1,13 +1,17 @@
-// DOM heads-up display: health cards, turn/phase, buttons, hints, overlays,
-// health bars that float over ships and damage pop-ups.
+// DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
+// buttons, hints, overlays, bars that float over ships and damage pop-ups.
 
 const $ = (sel) => document.querySelector(sel);
 
 export class UI {
   constructor() {
+    this.cardEls = {
+      player: $('.card.player'),
+      enemy: $('.card.enemy'),
+    };
     this.cards = {
-      player: $('.card.player .fill.hull'),
-      enemy: $('.card.enemy .fill.hull'),
+      player: $('.card.player .fill.water'),
+      enemy: $('.card.enemy .fill.water'),
     };
     this.sailCards = {
       player: $('.card.player .fill.sails'),
@@ -74,16 +78,25 @@ export class UI {
     this.viewBtn.title = `Camera: ${name}`;
   }
 
-  setHealth(team, frac) {
+  /** Tap a ship's card to see her condition. */
+  onCard(cb) {
+    for (const team of Object.keys(this.cardEls)) this.cardEls[team].addEventListener('click', () => cb(team));
+  }
+
+  /** Water in the hold: frac 0 (dry) to 1 (founders); `rising` makes it pulse. */
+  setWater(team, frac, rising) {
     const el = this.cards[team];
-    el.style.width = `${Math.max(0, frac) * 100}%`;
-    el.classList.toggle('low', frac <= 0.5 && frac > 0.25);
-    el.classList.toggle('critical', frac <= 0.25);
+    const w = `${(Math.max(0, Math.min(1, frac)) * 100).toFixed(1)}%`;
+    if (el.style.width !== w) el.style.width = w;
+    el.classList.toggle('rising', !!rising);
+    el.classList.toggle('critical', frac > 0.6);
   }
 
   setSails(team, frac) {
     const el = this.sailCards[team];
-    el.style.width = `${Math.max(0, frac) * 100}%`;
+    const w = `${(Math.max(0, frac) * 100).toFixed(1)}%`;
+    if (el.style.width === w) return;
+    el.style.width = w;
     el.classList.toggle('low', frac <= 0.5 && frac > 0.2);
     el.classList.toggle('critical', frac <= 0.2);
   }
@@ -141,12 +154,15 @@ export class UI {
   showResult(kind, turns, onAgain) {
     const titles = {
       win: ['Victory!', 'The Black Gannet slips beneath the waves.'],
+      winStruck: ['Victory!', 'The Black Gannet strikes her colours. She is your prize.'],
       lose: ['Sunk!', 'The Kestrel is lost. Try a sharper course.'],
+      loseStruck: ['Defeat', 'Too few hands left to fight her: the Kestrel strikes her colours.'],
       draw: ['Both Ships Lost', 'Neither crew will see port again.'],
     };
     const [h, p] = titles[kind];
+    const cls = kind.startsWith('win') ? 'win' : kind.startsWith('lose') ? 'lose' : 'draw';
     this.overlay.innerHTML = `
-      <div class="panel result-${kind}">
+      <div class="panel result-${cls}">
         <h2>${h}</h2>
         <p class="subtitle">${p}</p>
         <p class="subtitle">The battle lasted ${turns} turn${turns === 1 ? '' : 's'}.</p>
@@ -162,7 +178,7 @@ export class UI {
     if (!el) {
       el = document.createElement('div');
       el.className = `ship-bar ${ship.team}`;
-      el.innerHTML = '<div class="track"><div class="fill hull"></div></div><div class="track sails"><div class="fill sails"></div></div>';
+      el.innerHTML = '<div class="track"><div class="fill water"></div></div><div class="track sails"><div class="fill sails"></div></div>';
       this.labels.appendChild(el);
       this.shipBars.set(ship.id, el);
     }
@@ -174,7 +190,7 @@ export class UI {
     el.style.display = visible ? 'block' : 'none';
     if (!visible) return;
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    el.querySelector('.fill.hull').style.width = `${(ship.health / ship.maxHealth) * 100}%`;
+    el.querySelector('.fill.water').style.width = `${ship.floodFrac * 100}%`;
     el.querySelector('.fill.sails').style.width = `${ship.sailFrac * 100}%`;
   }
 

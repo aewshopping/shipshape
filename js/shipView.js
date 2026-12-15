@@ -25,21 +25,41 @@ export class ShipView {
     this.smokeAcc = 0;
     this.gone = false;
     this.sinkSide = Math.random() < 0.5 ? -1 : 1;
-    // Sails are shot away one by one, in a random order.
-    this.sailOrder = model.sails.slice().sort(() => Math.random() - 0.5);
-    this.shownSails = -1;
+    // Each mast's sails are shot away one by one, in a random order.
+    this.masts = model.masts.map((m) => ({
+      ...m,
+      order: m.sails.slice().sort(() => Math.random() - 0.5),
+      shown: -1,
+      fall: 0,
+    }));
   }
 
-  #updateSails() {
-    const n = this.sailOrder.length;
-    const show = this.ship.sails <= 0 ? 0 : Math.max(1, Math.ceil(this.ship.sailFrac * n));
-    if (show === this.shownSails) return;
-    this.shownSails = show;
-    this.sailOrder.forEach((sail, i) => {
-      const visible = i < show;
-      sail.visible = visible;
-      if (sail.userData.band) sail.userData.band.visible = visible;
+  /** Sails follow each mast's canvas; fallen masts topple over the side. */
+  #updateRig(dt) {
+    const board = this.ship.board;
+    this.masts.forEach((mv, i) => {
+      const m = board.masts[i];
+      const n = mv.order.length;
+      const show = m.cloth <= 0.001 ? 0 : Math.max(1, Math.ceil(m.cloth * n));
+      if (show !== mv.shown) {
+        mv.shown = show;
+        mv.order.forEach((sail, k) => {
+          sail.visible = k < show;
+          if (sail.userData.band) sail.userData.band.visible = k < show;
+        });
+      }
+      if (!m.up && mv.group.visible) {
+        // Topples over the side, speeding up as it goes, then is cut away.
+        mv.fall = Math.min(1, mv.fall + dt * (0.4 + mv.fall * 2.2));
+        mv.group.rotation.set(m.fallSide * mv.fall * 1.5, 0, -mv.fall * 0.25);
+        mv.group.position.y = this.model.deckY - mv.fall * 3;
+        if (m.fallAge > 8) mv.group.visible = false;
+      }
     });
+    board.guns.forEach((g, i) => {
+      this.model.guns[i].visible = g.working;
+    });
+    this.model.flag.visible = !this.ship.struck;
   }
 
   recoil(side) {
@@ -71,7 +91,7 @@ export class ShipView {
     const heel = moving ? -s.turnRate * s.speed * 0.012 : 0;
     let pitch = Math.atan(along) * 0.55;
     let roll = -Math.atan(across) * 0.55 + heel + this.roll;
-    let y = h;
+    let y = h - s.floodFrac * 1.6; // settling lower as the hold fills
 
     if (this.shudder > 0.01) {
       roll += (Math.random() - 0.5) * 0.08 * this.shudder;
@@ -93,7 +113,7 @@ export class ShipView {
     this.tilt.position.y = y;
     this.tilt.rotation.set(roll, 0, pitch, 'YXZ');
 
-    this.#updateSails();
+    this.#updateRig(dt);
 
     // Flag flutter.
     const flag = this.model.flag;
@@ -135,10 +155,10 @@ export class ShipView {
       }
     }
 
-    // Damage smoke and fire.
-    const frac = s.health / s.maxHealth;
-    if (frac < 0.6 || s.sinking) {
-      const heavy = frac < 0.3 || s.sinking;
+    // Damage smoke and fire as she fills and loses her guns.
+    const hurt = Math.max(s.floodFrac, 1 - s.board.workingGuns / s.board.guns.length);
+    if (hurt > 0.4 || s.sinking) {
+      const heavy = hurt > 0.7 || s.sinking;
       this.smokeAcc += dt * (heavy ? 14 : 5);
       while (this.smokeAcc >= 1) {
         this.smokeAcc -= 1;

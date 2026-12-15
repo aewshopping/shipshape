@@ -63,6 +63,14 @@ html, body {
 }
 
 .card {
+  /* The cards are buttons: tap one to see that ship's condition. */
+  display: block;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
   flex: 1 1 0;
   max-width: 280px;
   min-width: 0;
@@ -75,6 +83,7 @@ html, body {
 }
 
 .card-name {
+  display: block;
   font-size: 17px;
   font-weight: 700;
   white-space: nowrap;
@@ -84,6 +93,16 @@ html, body {
 }
 
 .card.enemy .card-name { text-align: right; }
+
+.card-open {
+  display: inline-block;
+  margin: 0 2px 0 8px;
+  color: var(--ink-dim);
+  transition: transform 0.2s;
+}
+.card.enemy .card-open { margin: 0 8px 0 2px; }
+body.deck-open .card-open { transform: rotate(180deg); }
+.card:active { transform: scale(0.98); }
 
 .tag {
   font-size: 16px;
@@ -116,6 +135,7 @@ html, body {
 .stat .bar { flex: 1 1 auto; }
 
 .bar {
+  display: block;
   height: 14px;
   border-radius: 7px;
   background: rgba(0, 0, 0, 0.35);
@@ -123,14 +143,17 @@ html, body {
 }
 
 .bar .fill {
+  display: block;
   height: 100%;
   width: 100%;
   border-radius: 7px;
   transition: width 0.35s ease-out, background-color 0.35s;
 }
 
-.card.player .fill.hull { background: var(--player); }
-.card.enemy .fill.hull { background: var(--enemy); }
+/* Water in the hold: an empty bar is a dry ship; full means she founders. */
+.card .fill.water { background: #3aa0ff; width: 0; }
+.card .fill.water.rising { animation: pulse 0.8s infinite alternate; }
+.card .fill.water.critical { background: #ff2d2d; }
 .card.enemy .fill { margin-left: auto; }
 .card .fill.sails { background: var(--sail); }
 .card .fill.sails.low { background: #e9d9a8; }
@@ -381,8 +404,9 @@ button {
 }
 
 .ship-bar .fill { height: 100%; transition: width 0.3s; }
-.ship-bar.player .fill.hull { background: var(--player); }
-.ship-bar.enemy .fill.hull { background: var(--enemy); }
+.ship-bar .fill.water { background: #3aa0ff; }
+.ship-bar.player .track:first-child { border-color: var(--player); }
+.ship-bar.enemy .track:first-child { border-color: var(--enemy); }
 .ship-bar .fill.sails { background: var(--sail); }
 
 #speed-tag {
@@ -519,3 +543,139 @@ body.title #speed-tag {
 }
 
 #hud, #controls { transition: opacity 0.4s; }
+
+/* ---------- Ship's condition (deck plan) ---------- */
+
+#deck-panel {
+  position: absolute;
+  z-index: 5;
+  top: calc(104px + var(--safe-top));
+  left: calc(8px + var(--safe-left));
+  width: min(480px, calc(100vw - 16px));
+  padding: 8px 10px 10px;
+  background: var(--panel-solid);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#deck-panel.hidden { display: none; }
+
+.deck-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.deck-tabs {
+  display: flex;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.deck-tab,
+.deck-close {
+  font: inherit;
+  color: var(--ink);
+  border: 0;
+  border-radius: 12px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.deck-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 10px;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-dim);
+}
+
+.deck-tab.on { background: rgba(255, 255, 255, 0.2); color: var(--ink); }
+.deck-tab[data-team="player"].on { box-shadow: inset 0 -3px 0 var(--player); }
+.deck-tab[data-team="enemy"].on { box-shadow: inset 0 -3px 0 var(--enemy); }
+
+.deck-close {
+  flex: 0 0 44px;
+  width: 44px;
+  font-size: 20px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+#deck-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2.6;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at center, #0d5f86 0%, #073b57 100%);
+}
+
+.deck-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.ds {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 2px 4px 4px;
+}
+
+.ds-k { font-size: 15px; color: var(--ink-dim); }
+.ds-v { font-size: 19px; font-weight: 800; white-space: nowrap; }
+.ds-v.warn, .deck-flow.warn { color: var(--gold); }
+.ds-v.bad, .deck-flow.bad { color: #ff8a80; }
+
+.deck-flow {
+  font-size: 16px;
+  text-align: center;
+  color: var(--ink-dim);
+}
+
+.deck-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  font-size: 15px;
+  color: var(--ink-dim);
+}
+
+.deck-legend b { color: var(--ink); }
+
+.dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: -1px;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+}
+
+.dot.gun { background: #ffb347; }
+.dot.pump { background: #5ec8ff; }
+.dot.carpenter { background: #ffe066; }
+.dot.rigger { background: #ffffff; }
+.dot.idle { background: #9aa7b4; }
+
+/* On a phone the panel takes the place of the ship cards. */
+@media (max-width: 560px) {
+  #deck-panel { top: calc(50px + var(--safe-top)); }
+  body.deck-open .card { visibility: hidden; }
+  #deck-canvas { aspect-ratio: 2.5; }
+}
+
+body.title #deck-panel { display: none; }

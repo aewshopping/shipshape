@@ -1,10 +1,11 @@
 // Broadside fire (only when ordered), cannonball flight, hull and rigging
-// hits, and ship-to-ship collisions including rams. Produces a list of events
-// that the view and audio layers turn into effects.
+// hits, and ship-to-ship collisions including rams. What a hit actually does
+// is worked out on the struck ship's deck plan (shipboard.js). Produces a
+// list of events that the view and audio layers turn into effects.
 
-import { GUNS, SHIP, SIDES, HIT_FACE, RAM, AMMO } from './config.js';
+import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD } from './config.js';
 import { arcTarget } from './ship.js';
-import { entryFace, insideHull, insideRigging, hullContact, edgeFace } from './hitbox.js';
+import { entryFace, insideHull, insideRigging, hullContact, edgeFace, toLocal } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 
 let ballId = 1;
@@ -59,43 +60,60 @@ export class Combat {
     this.#updateQueue(dt);
     this.#updateBalls(dt, ships);
     this.#collisions(ships);
+    this.#fate(ships);
   }
 
-  /** "Fire as she bears": a side under orders fires once the enemy comes into its arc. */
+  /**
+   * "Fire as she bears": while a side is under orders, every gun on it that
+   * is loaded fires once the enemy is in the arc, including guns whose crews
+   * finish loading later in the turn.
+   */
   #orders(ships) {
     for (const ship of ships) {
       if (!ship.alive) continue;
       const target = ships.find((s) => s !== ship && s.alive);
       if (!target) continue;
       for (const side of SIDES) {
-        if (!ship.activeOrders[side] || !ship.loaded[side]) continue;
-        if (!bears(ship.pose, side, target.pose, ship.loaded[side])) continue;
-        ship.activeOrders[side] = false;
-        this.#fire(ship, side, target);
+        if (!ship.activeOrders[side]) continue;
+        const guns = ship.board.readyGuns(side);
+        if (!guns.length) continue;
+        if (!bears(ship.pose, side, target.pose, ship.ammo[side])) continue;
+        this.#fire(ship, side, target, guns);
       }
     }
   }
 
-  #fire(ship, side, target) {
-    const ammo = ship.loaded[side];
+  #fire(ship, side, target, guns) {
+    const ammo = ship.ammo[side];
     const range = ammoRange(ammo);
     // Gun captains train their pieces onto the enemy if it is inside the arc;
     // otherwise the broadside goes straight out from the beam.
     const aim = target ? arcTarget(ship.pose, side, target.pose, range * 1.05) : null;
     const steadiness = Math.abs(ship.turnRate);
-    ship.fired(side);
-    this.events.push({ type: 'broadside', ship, side, ammo, onTarget: !!aim });
-    const slots = [];
-    for (let i = 0; i < GUNS.perSide; i++) slots.push(i);
-    slots.sort(() => Math.random() - 0.5);
-    slots.forEach((slot, i) => {
+    ship.board.fire(guns);
+    this.events.push({ type: 'broadside', ship, side, ammo, guns: guns.length, onTarget: !!aim });
+    guns.slice().sort(() => Math.random() - 0.5).forEach((gun, i) => {
       this.queue.push({
-        ship, side, ammo, slot, steadiness,
+        ship, side, ammo, slot: gun.index, gx: gun.x, steadiness,
         target: aim ? target : null,
         aimOffset: aim ? aim.off : 0,
         delay: i * GUNS.stagger + rand(0, 0.03),
       });
     });
+  }
+
+  /** Has a ship's hold filled, or her crew fallen too low to fight? */
+  #fate(ships) {
+    for (const s of ships) {
+      if (!s.alive) continue;
+      if (s.board.water >= HOLD.capacity - 1e-6) {
+        s.sink();
+        this.events.push({ type: 'sunk', ship: s });
+      } else if (s.board.crewAlive <= CREW.strikeAt || s.board.workingGuns <= CREW.strikeGuns) {
+        s.strike();
+        this.events.push({ type: 'struck', ship: s });
+      }
+    }
   }
 
   #updateQueue(dt) {
@@ -109,13 +127,12 @@ export class Combat {
     }
   }
 
-  #spawnBall({ ship, side, ammo, slot, steadiness, target, aimOffset }) {
+  #spawnBall({ ship, side, ammo, slot, gx, steadiness, target, aimOffset }) {
     const kind = AMMO[ammo];
     const range = ammoRange(ammo);
     const f = ship.forward;
     const n = ship.sideNormal(side);
-    const span = SHIP.length * 0.62;
-    const along = -span / 2 + (span * slot) / Math.max(1, GUNS.perSide - 1);
+    const along = gx;
     const ox = ship.x + f.x * along + n.x * (SHIP.beam / 2 + 0.8);
     const oy = ship.y + f.y * along + n.y * (SHIP.beam / 2 + 0.8);
     const beamAngle = Math.atan2(n.y, n.x);
@@ -185,7 +202,6 @@ export class Combat {
       b.vh -= GUNS.gravity * dt;
       b.t += dt;
       const travel = Math.hypot(b.x - b.x0, b.y - b.y0);
-      const mult = rangeMult(travel);
 
       let consumed = false;
       for (const s of ships) {
@@ -193,23 +209,16 @@ export class Combat {
 
         if (insideHull(s, b.x, b.y, b.h)) {
           const face = entryFace(s, p0, b);
-          let damage = 0;
-          let sunk = false;
-          if (s.alive) {
-            damage = Math.max(1, Math.round(kind.hull * mult * HIT_FACE[face] * rand(0.85, 1.15)));
-            sunk = s.damage(damage);
-          }
-          this.events.push({ type: 'hit', ship: s, by: b.owner, ammo: b.ammo, face, x: b.x, y: b.y, h: b.h, damage, vx: b.vx, vy: b.vy });
-          if (sunk) this.events.push({ type: 'sunk', ship: s });
+          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range }) : null;
+          this.events.push({ type: 'hit', ship: s, by: b.owner, ammo: b.ammo, face, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? {}) });
           consumed = true;
           break;
         }
 
         if (!b.throughSails.has(s.id) && insideRigging(s, b.x, b.y, b.h)) {
           b.throughSails.add(s.id);
-          const amount = Math.max(1, Math.round(kind.sails * mult * rand(0.85, 1.15)));
-          const torn = s.alive ? s.damageSails(amount) : 0;
-          this.events.push({ type: 'sailHit', ship: s, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: b.h, damage: torn, vx: b.vx, vy: b.vy, dismasted: torn > 0 && s.dismasted });
+          const res = s.alive ? s.board.riggingHit({ ...this.#local(s, b), ammo: b.ammo, rangeFrac: travel / GUNS.range }) : null;
+          this.events.push({ type: 'sailHit', ship: s, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? { torn: 0, mastsDown: [] }) });
           if (!kind.passesSails) { consumed = true; break; } // chain shot tangles in the rigging
         }
       }
@@ -222,6 +231,15 @@ export class Combat {
         this.events.push({ type: 'splash', x: b.x, y: b.y, spent: travel > b.maxDist });
       }
     }
+  }
+
+  /** A ball's position and direction of travel in a ship's local frame. */
+  #local(ship, b) {
+    const l = toLocal(ship, b.x, b.y);
+    const c = Math.cos(ship.heading);
+    const sn = Math.sin(ship.heading);
+    const sp = Math.hypot(b.vx, b.vy) || 1;
+    return { lx: l.x, ly: l.y, dx: (b.vx * c + b.vy * sn) / sp, dy: (-b.vx * sn + b.vy * c) / sp };
   }
 
   /** Hull-on-hull contacts: separate the ships and work out ram damage. */
@@ -267,21 +285,21 @@ export class Combat {
         struck.push.y -= normal.y * closing * RAM.shove;
 
         if (prow) {
-          const damage = Math.round(ramDamage(closing, face, true));
-          const selfDamage = Math.max(1, Math.round(damage * RAM.rammerShare));
-          const sunkStruck = struck.alive && struck.damage(damage);
-          const sunkStriker = striker.alive && striker.damage(selfDamage);
-          this.events.push({ type: 'ram', ship: struck, by: striker, face, damage, selfDamage, closing, x, y, h: 3 });
-          if (sunkStruck) this.events.push({ type: 'sunk', ship: struck });
-          if (sunkStriker) this.events.push({ type: 'sunk', ship: striker });
+          // The prow stoves in the struck hull below the waterline.
+          const severity = ramDamage(closing, face, true) / RAM.maxDamage;
+          const at = toLocal(struck, x, y);
+          const res = struck.alive ? struck.board.rammed(at.x, at.y, severity) : { leak: 0, killed: 0, gunsLost: 0 };
+          const selfLeak = HOLD.ramLeak * severity * RAM.rammerShare;
+          if (striker.alive) striker.board.stove(c.point.lx, c.point.ly, selfLeak);
+          this.events.push({ type: 'ram', ship: struck, by: striker, face, severity, closing, x, y, h: 3, selfLeak, ...res });
         } else {
-          // Hulls sideswiping: both get a scrape.
-          const damage = Math.max(1, Math.round(ramDamage(closing, face, false)));
+          // Hulls sideswiping: both get a scrape, mostly above the waterline.
+          const severity = ramDamage(closing, face, false) / RAM.maxDamage;
           for (const s of [struck, striker]) {
             if (!s.alive) continue;
-            const sunk = s.damage(damage);
-            this.events.push({ type: 'hit', ship: s, by: s === struck ? striker : struck, face: 'side', x, y, h: 3, damage, scrape: true, vx: 0, vy: 0 });
-            if (sunk) this.events.push({ type: 'sunk', ship: s });
+            const at = toLocal(s, x, y);
+            const res = s.board.stove(at.x, at.y, HOLD.ramLeak * severity * 0.3);
+            this.events.push({ type: 'hit', ship: s, by: s === struck ? striker : struck, face: 'side', x, y, h: 3, scrape: true, vx: 0, vy: 0, ...res });
           }
         }
       }
