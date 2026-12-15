@@ -168,8 +168,7 @@ ship with the following:
   pump, hammering at a hole, hauling on a line, aiming or reloading a musket, or running to a new post
 * the fallen, lying where they dropped, still stirring, with blood spreading under them
 * the paths of recent shots and musket balls, each drawn from the gun that fired it
-* guns going off: her own recoil with a flash and smoke, and the enemy's guns, in the enemy's colour, flash at
-  the edge of the plan where their fire comes in (or where they really are, if that's on the plan)
+* her own guns going off, recoiling with a flash and smoke
 
 Below the plan it shows the water, the crew left out of the full complement (for example 31/40), guns and sails, the leak and pump rates, and how many hands are on each
 job. Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the camera keeps

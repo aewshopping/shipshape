@@ -341,13 +341,6 @@ export class Combat {
     const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError * kind.spread));
     let hAim = rand(kind.aimHeight[0], kind.aimHeight[1]) + gauss() * 1.5 * rangeFrac;
 
-    // Show the gun going off on the plan of the ship she fired at, where it really stands.
-    const victim = target ?? ship.foe;
-    if (victim?.alive) {
-      const at = toLocal(victim, ox, oy);
-      victim.board.foeFired(at.x, at.y, Math.cos(ang - victim.heading), Math.sin(ang - victim.heading));
-    }
-
     const h0 = GUNS.muzzleHeight;
     // Grape shot leaves the muzzle as a fan of small balls; other shot is one ball.
     const count = kind.pellets ?? 1;
