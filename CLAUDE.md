@@ -53,17 +53,13 @@ your course, then both ships play out 3 seconds at once. It's rendered in 3D (th
   The Kestrel always plans first. After each turn a two-player game sits in phase `'review'` (nothing moves) until
   **Next Turn**. `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
-* **Battle settings.** `game.settings` (`names` of the admirals by team, `crew`) comes from the Muster for Battle
+* **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
+  `computer` for the Black Gannet against the computer; and `crew`) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (`new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.strikeAt` / `board.sailHands`, which scale with it. Names are the players' own
   text: set them with `textContent`, never as markup. New settings (fleets, terrain, weather are greyed out
   there for now) belong in `game.settings` and that screen.
-* **Grog.** `ship.grogOrder` is given while planning (`game.toggleGrog`, the AI's `wantGrog`), served in
-  `beginTurn` once a battle, and lasts `GROG.turns`. `ship.grog` counts the turns left and drops when a turn's time
-  runs out (in `step`), so it is right while planning too. While it lasts, `board.reloadBoost` speeds every gun's
-  loading and `GROG.scatter` widens every shot (`#spawnBall`, muskets). The order is a ship flag that nothing in
-  the HUD shows the other captain until she sails, which keeps it secret in two-player games.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time.
 
@@ -113,9 +109,8 @@ There is no test suite. Check changes in two ways.
 
    Average over many runs (it's random) and compare before and after a change. For whole battles, have
    `planEnemyMove` from `ai.js` steer both ships. Rough balance, as of the last tuning:
-   * a battle lasts about 15–20 turns (about 15 at 40 hands with both sides serving grog, 18 at 20 hands), and nearly
-     all end in a sinking or a strike;
-   * grog is worth having: a ship that serves it wins about 60% of battles against one that never does;
+   * a battle lasts about 15–20 turns (about 15 at 40 hands, and about the same at 20), and nearly all end in a
+     sinking or a strike;
    * one round-shot broadside at 30 units abeam kills about 7–8 men; grape (half the range, 40 balls a gun, kill chance
      0.315, each going on through a man it hits half the time) about 28 there, about 33 at point blank abeam, about
      28 raking her stern from 10 units, about 26 passing head to head 20 units off, and about 13 at 50 units. In AI

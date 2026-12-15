@@ -43,8 +43,9 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 
 * **Admirals.** Each player is an admiral, and fills in his name (Admiral Ashby for the Kestrel and Admiral Thorne
   for the Black Gannet unless you change them, up to 24 letters). The game calls you by it: on the handover screen,
-  in the turn box while you plan, and on the result screen with the score. Against the computer only the Kestrel's
-  admiral is named.
+  in the turn box while you plan, and on the result screen with the score. Against the computer, the Black Gannet
+  is commanded by the dreaded Admiral Barnacle Bottoms (rename him if you dare), who has the last word on the result
+  screen.
 * **Hands aboard each ship.** From 20 to 60 men, in fives (40 to begin with). Both ships always carry the same
   number. A ship needs half her complement to set full sail, and strikes her colours with 15% of it left (6 of 40).
 * **Coming soon.** Fleets (more than one ship a side), terrain and weather are shown greyed out, for later.
@@ -59,8 +60,7 @@ on one screen:
 
 * **Secret orders.** Each captain in turn plots a course and gives orders (fire as she bears, shot) behind a handover
   screen that hides the sea. The other captain looks away until it's time to hand over. A captain's change of shot
-  isn't shown to the other while he plans: her guns show the shot they held at the start of the turn. Nor is an
-  order to serve out the grog, until the ships sail.
+  isn't shown to the other while he plans: her guns show the shot they held at the start of the turn.
 * **Then watch together.** When both have given orders, both ships sail at once. Each captain's plotted course and
   ghost ship are shown, so you see what the other meant to do, and any change of shot is called out over the ship.
 * **Look over the damage.** When the turn has played out, the ships heave to and wait. Open either ship's deck plan,
@@ -73,19 +73,6 @@ on one screen:
   in a one-player game. The card of the ship whose orders are being given is outlined in gold.
 * **Rematches.** The result screen names the winning admiral, shows both crews' losses, and keeps a running score for
   as long as you keep playing two-player battles with the same admirals. **Menu** goes back to the start screen.
-
-### Serve out the grog
-
-Once a battle, each captain can order a tot of grog for his crew: tap the 🥃 on his ship's card (or press **G**).
-It glows gold while ordered. It's served as the ships sail and lasts five turns, counting that one, after which
-the 🥃 stays greyed out. Meanwhile every gun **loads twice as fast** (drawing a gun to change its shot too), but **every shot is 30%
-less accurate**: great guns and muskets scatter 30% wider. Tap the button again before sailing to countermand the
-order. Grog wears off at the end of its fifth turn, and the ship can't have any more that battle.
-
-Drunken crews show: "Grog served!" and "Sober again" pop up over the ship, the 👤 by her crew count on her card
-becomes a woozy 🥴, her helmsman lets her wallow and yaw about her course, and on the deck plan her men reel and stagger at their posts. While your own
-crew are in their cups, the edges of the screen swim in an amber haze. The computer serves out its grog once you close
-to within about 70 units.
 
 ### Gunnery
 
@@ -189,7 +176,7 @@ The **Water** and **Sails** bars on each ship's card at the top show how she is 
 bar says which way it's going: **+** the water is rising, **++** it's rising fast (gaining more than 3 a second on
 the pumps), and **−** the pumps are winning. A rising water bar also pulses. Under the bars, a number such as 👤31/40
 shows the hands she has left of those she sailed with (gold once she's too short-handed to set full sail, red as she
-nears striking), beside her 🥃. A small water bar also floats over each ship. Tap either card (or press **S**) to open the condition panel. It shows a top-down plan of that
+nears striking). A small water bar also floats over each ship. Tap either card (or press **S**) to open the condition panel. It shows a top-down plan of that
 ship with the following:
 
 * the water in the hold
@@ -222,7 +209,7 @@ both ships in view beside it. Tap ✕ or press **Escape** to close it.
 Both ships have exactly the same speed, turning, guns, crew and range.
 
 Controls work with touch, mouse or pen. 🔭 changes the camera angle (top-down, angled, low side-on). You can still plot
-your course in any view. **V** also changes the camera, **Q**/**E** switch fire as she bears on or off for port/starboard, **A**/**D** swap port/starboard shot, **G** serves out the grog, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
+your course in any view. **V** also changes the camera, **Q**/**E** switch fire as she bears on or off for port/starboard, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
 since the first tap only asks. **T** changes the watch speed.
 
 ## Code layout
@@ -232,10 +219,10 @@ All code is plain ES modules in `js/`:
 | File | Purpose |
 | --- | --- |
 | `main.js` | Entry point and animation loop |
-| `game.js` | Renderer, scene, one- and two-player modes, turn phases (planning → executing → review in two-player games, or ending), battle settings, handover between captains, watch speed, grog orders |
+| `game.js` | Renderer, scene, one- and two-player modes, turn phases (planning → executing → review in two-player games, or ending), battle settings, handover between captains, watch speed |
 | `config.js` | Tunable constants shared by both ships (speeds, turn limits, guns, ammo, ram damage) |
 | `movement.js` | Turning movement with momentum (speed window per turn), sail speed cap and steering loss, drag-to-command search |
-| `ship.js` | Ship state (momentum-driven speed, top speed from canvas, flooding and crew, grog), firing-arc checks |
+| `ship.js` | Ship state (momentum-driven speed, top speed from canvas, flooding and crew), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot and musket balls across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; which face was struck; hull-to-hull contact |
 | `combat.js` | "Fire as she bears" orders (gun by gun), laying the guns, cannonball flight, hull and rigging hits, musketry, ramming, collisions, sinking and striking |
@@ -247,7 +234,7 @@ All code is plain ES modules in `js/`:
 | `effects.js` / `particles.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | Camera rig with auto-framing and switchable pitch |
 | `input.js` | Pointer-event drag handling |
-| `ui.js` | DOM HUD (ship cards with water, sails, crew and grog), floating water bars, damage pop-ups, battle settings, handover and result screens |
+| `ui.js` | DOM HUD (ship cards with water, sails and crew), floating water bars, damage pop-ups, battle settings, handover and result screens |
 | `deckView.js` | The ship's condition panel: a canvas deck plan and stats |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 

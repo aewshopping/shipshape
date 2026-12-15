@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, CREW, GROG, TURN_TIME } from './config.js';
+import { SHIP, GUNS, SIDES, CREW, TURN_TIME } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
@@ -36,16 +36,6 @@ export class Ship {
     this.orders = { port: true, starboard: true };
     this.activeOrders = { port: false, starboard: false };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
-    // Serve out the grog: ordered while planning, served as she sails, once a battle.
-    this.grogOrder = false;
-    this.grogServed = false;
-    this.grog = 0;        // turns of grog left, counting the one under way
-    this.turnOver = true; // this turn's time has run out (the grog wears off a turn at a time)
-  }
-
-  /** Her crew have had their grog: quicker at the guns, wilder with them. */
-  get drunk() {
-    return this.grog > 0;
   }
 
   /** How many hands she sailed with. */
@@ -128,14 +118,6 @@ export class Ship {
     this.turnTime = 0;
     this.impact = 1;
     this.activeOrders = { port: false, starboard: false };
-    this.turnOver = false;
-    // An order to serve the grog is carried out as she sails.
-    if (this.grogOrder && !this.grogServed && this.alive) {
-      this.grog = GROG.turns;
-      this.grogServed = true;
-    }
-    this.grogOrder = false;
-    this.board.reloadBoost = this.drunk ? GROG.reload : 1;
     if (!this.alive) return;
     // An order stands until it's cancelled: each gun fires as it's loaded, manned and bears.
     for (const side of SIDES) this.activeOrders[side] = !!this.orders[side];
@@ -145,12 +127,6 @@ export class Ship {
 
   step(dt) {
     this.turnTime += dt;
-    if (!this.turnOver && this.turnTime >= TURN_TIME - 1e-6) {
-      // The turn is done: one turn less of grog.
-      this.turnOver = true;
-      if (this.grog > 0) this.grog--;
-      this.board.reloadBoost = this.drunk ? GROG.reload : 1;
-    }
     if (this.sinking) {
       this.sinkTime += dt;
       const k = Math.exp(-1.2 * dt);

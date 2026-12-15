@@ -7,7 +7,7 @@
 //   3. orders "fire as she bears" on a side only when the first moment the
 //      guns would bear promises a worthwhile shot.
 
-import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, GROG } from './config.js';
+import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE } from './config.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace } from './hitbox.js';
@@ -18,7 +18,6 @@ const SAMPLES = 12;
 
 export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5 } = {}) {
   chooseAmmo(me, foe);
-  me.grogOrder = wantGrog(me, foe);
 
   const predictions = predictFoe(foe);
   // Warier when taking on water or short of hands.
@@ -70,15 +69,6 @@ function chooseAmmo(me, foe) {
   if (!want || has(want)) return;
   const side = SIDES.reduce((a, b) => (me.readyIn(b) > me.readyIn(a) ? b : a));
   me.ammo[side] = want;
-}
-
-/**
- * Serve out the grog when the ships are closing to fight it out: quick
- * reloading counts for most at close range, where wild aim matters least.
- */
-function wantGrog(me, foe, closeIn = GROG.closeIn) {
-  if (me.grogServed || !foe.alive) return false;
-  return Math.hypot(foe.x - me.x, foe.y - me.y) < closeIn;
 }
 
 function predictFoe(foe) {

@@ -96,7 +96,6 @@ export class Shipboard {
     this.complement = complement; // hands she sailed with
     this.strikeAt = Math.round(CREW.strikeFrac * complement);
     this.sailHands = Math.round(CREW.sailHandsFrac * complement);
-    this.reloadBoost = 1; // faster loading while the grog lasts
     this.crew = [];
     for (let i = 0; i < complement; i++) {
       // musket: seconds until his musket is loaded again.
@@ -202,7 +201,7 @@ export class Shipboard {
 
   /** How fast a gun loads with `n` men at it, as a fraction of a full crew's speed. */
   #loadRate(n) {
-    return (n >= CREW.gunCrew ? 1 : n >= 1 ? CREW.loneHand : 0) * this.reloadBoost;
+    return n >= CREW.gunCrew ? 1 : n >= 1 ? CREW.loneHand : 0;
   }
 
   /** Hands free to serve the guns: everyone not pumping or plugging leaks. */

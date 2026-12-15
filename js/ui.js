@@ -17,10 +17,6 @@ export class UI {
       player: $('.card.player .trend'),
       enemy: $('.card.enemy .trend'),
     };
-    this.grogBtns = {
-      player: $('.card.player .grog-btn'),
-      enemy: $('.card.enemy .grog-btn'),
-    };
     this.crewEls = {
       player: $('.card.player .crew'),
       enemy: $('.card.enemy .crew'),
@@ -109,8 +105,8 @@ export class UI {
   }
 
   /**
-   * Battle settings, before the battle: the admirals' names (one, or two for a
-   * two-player game) and the hands aboard each ship. Fleets, terrain and
+   * Battle settings, before the battle: the admirals' names (the Black Gannet's
+   * is the computer's in a one-player game) and the hands aboard each ship. Fleets, terrain and
    * weather are shown greyed out, for later. `onStart({ names, crew })` sets
    * sail; `onBack()` returns to the start screen.
    */
@@ -127,14 +123,9 @@ export class UI {
         <p class="kicker">${two ? 'Two Players' : 'One Player'}</p>
         <h2>Muster for Battle</h2>
         <section class="set-block">
-          <h3>${two ? 'Admirals' : 'Your admiral'}</h3>
+          <h3>Admirals</h3>
           ${admiral('player', 'Kestrel')}
-          ${two ? admiral('enemy', 'Black Gannet') : `
-          <div class="admiral enemy cpu">
-            <span class="pennant" aria-hidden="true"></span>
-            <span class="admiral-ship">Black Gannet</span>
-            <span class="cpu-name">The computer</span>
-          </div>`}
+          ${admiral('enemy', two ? 'Black Gannet' : 'Black Gannet (the computer)')}
         </section>
         <section class="set-block">
           <h3>Hands aboard each ship</h3>
@@ -161,9 +152,10 @@ export class UI {
     this.overlay.classList.remove('hidden', 'curtain');
     const root = this.overlay;
     const inputs = {};
-    for (const team of two ? ['player', 'enemy'] : ['player']) {
-      inputs[team] = root.querySelector(`.admiral.${team} input`);
-      inputs[team].value = names[team];
+    // The Black Gannet's admiral is the second player, or the computer in a one-player game.
+    for (const [team, key] of [['player', 'player'], ['enemy', two ? 'enemy' : 'computer']]) {
+      inputs[key] = root.querySelector(`.admiral.${team} input`);
+      inputs[key].value = names[key];
     }
     // The hands aboard, shown as a muster of men on deck: one dot a man.
     let hands = crew;
@@ -223,37 +215,14 @@ export class UI {
   onAmmo(cb) {
     for (const side of Object.keys(this.ammoBtns)) this.ammoBtns[side].addEventListener('click', () => cb(side));
   }
-  /** The 🥃 on a ship's card: `cb(team)` to serve out (or countermand) her grog. */
-  onGrog(cb) {
-    for (const [team, el] of Object.entries(this.grogBtns)) {
-      el.addEventListener('click', (e) => {
-        e.stopPropagation(); // not a tap on the card
-        cb(team);
-      });
-    }
-  }
-
-  /**
-   * A ship's grog: 'ready' to serve, 'ordered' this turn (only ever shown to
-   * her own captain), or 'used' once served; `enabled` while her captain plans.
-   */
-  setGrog(team, { state, enabled }) {
-    const el = this.grogBtns[team];
-    el.disabled = !enabled;
-    for (const s of ['ready', 'ordered', 'used']) el.classList.toggle(s, s === state);
-  }
-
-  /** Hands left of those she sailed with, on her card; a woozy face while they've had their grog. */
-  setCrew(team, { alive, complement, drunk, level }) {
+  /** Hands left of those she sailed with, on her card: gold when short-handed, red near striking. */
+  setCrew(team, { alive, complement, level }) {
     const el = this.crewEls[team];
-    const icon = drunk ? '🥴' : '👤';
     const text = `${alive}/${complement}`;
-    const [i, n] = el.children;
-    if (i.textContent !== icon) i.textContent = icon;
+    const n = el.querySelector('.crew-count');
     if (n.textContent !== text) n.textContent = text;
     el.classList.toggle('warn', level === 'warn');
     el.classList.toggle('bad', level === 'bad');
-    el.classList.toggle('drunk', drunk);
   }
 
   /** Update a Fire button: status text, armed state, reload bar. */
@@ -293,12 +262,6 @@ export class UI {
     for (const team of Object.keys(this.cardEls)) {
       const el = this.cardEls[team];
       el.addEventListener('click', () => cb(team));
-      el.addEventListener('keydown', (e) => {
-        if (e.target !== el || (e.key !== 'Enter' && e.key !== ' ')) return;
-        e.preventDefault();
-        e.stopPropagation(); // not Set Sail
-        cb(team);
-      });
     }
   }
 

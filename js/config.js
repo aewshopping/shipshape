@@ -164,14 +164,6 @@ export const HOLD = Object.freeze({
   fastLeak: 3,          // water per second gaining on the pumps that shows as "++" on her card: taking on water fast
 });
 
-/** "Serve out the grog": once a battle, a ship's crew get a tot that lasts a few turns. */
-export const GROG = Object.freeze({
-  turns: 5,             // turns it lasts, counting the turn it's served
-  reload: 2,            // guns load (and are drawn) this many times as fast meanwhile...
-  scatter: 1.3,         // ...but every shot, great gun or musket, scatters this much wider
-  closeIn: 70,          // units: the computer's captain serves it once the enemy is this close
-});
-
 /**
  * Masts, front to back. Canvas can be repaired; a fallen mast cannot.
  * `area` is its share of the driving canvas (speed); `steer` its share of

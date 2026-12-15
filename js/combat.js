@@ -3,7 +3,7 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD, MUSKET, GROG } from './config.js';
+import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD, MUSKET } from './config.js';
 import { arcTarget } from './ship.js';
 import { entryFace, insideHull, insideRigging, hullContact, edgeFace, toLocal } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
@@ -273,7 +273,7 @@ export class Combat {
       if (!shooters.length) continue;
       const targets = foe.board.crew.filter((c) => c.alive).map((c) => ({ c, ...toWorld(foe, c.x, c.y) }));
       if (!targets.length) continue;
-      const sway = (MUSKET.spread + MUSKET.turnSpread * Math.abs(ship.turnRate)) * (ship.drunk ? GROG.scatter : 1);
+      const sway = MUSKET.spread + MUSKET.turnSpread * Math.abs(ship.turnRate);
       for (const m of shooters) {
         const from = toWorld(ship, m.x, m.y);
         const inRange = targets.filter((t) => Math.hypot(t.x - from.x, t.y - from.y) <= MUSKET.range);
@@ -336,12 +336,10 @@ export class Combat {
 
     // Inaccuracy grows with range, with turning while firing, and for chain shot.
     const rangeFrac = Math.min(1, dist / GUNS.range);
-    // Gun crews in their cups lay their guns less carefully.
-    const tipsy = ship.drunk ? GROG.scatter : 1;
-    const spread = (GUNS.spreadBase + GUNS.spreadAtRange * rangeFrac + GUNS.spreadPerTurnRate * steadiness) * kind.spread * tipsy;
+    const spread = (GUNS.spreadBase + GUNS.spreadAtRange * rangeFrac + GUNS.spreadPerTurnRate * steadiness) * kind.spread;
     ang += gauss() * spread;
-    const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError * kind.spread * tipsy));
-    let hAim = rand(kind.aimHeight[0], kind.aimHeight[1]) + gauss() * 1.5 * rangeFrac * tipsy;
+    const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError * kind.spread));
+    let hAim = rand(kind.aimHeight[0], kind.aimHeight[1]) + gauss() * 1.5 * rangeFrac;
 
     const h0 = GUNS.muzzleHeight;
     // Grape shot leaves the muzzle as a fan of small balls; other shot is one ball.

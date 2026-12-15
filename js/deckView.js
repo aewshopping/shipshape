@@ -558,12 +558,6 @@ export class DeckView {
           break;
       }
     }
-    if (ship.drunk && c.alive) {
-      // In their cups: every man lurches and reels about his post.
-      sway += Math.sin(ph * 2.1) * 0.35;
-      x += Math.sin(ph * 1.3) * 0.25 * k;
-      y += Math.cos(ph * 1.7) * 0.25 * k;
-    }
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(ang + sway);
