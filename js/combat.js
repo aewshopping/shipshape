@@ -111,22 +111,14 @@ export function rangeMult(dist) {
   return lerp(GUNS.closeMult, GUNS.farMult, clamp01(dist / GUNS.range));
 }
 
-/** Effective range of a shot type: how far its balls carry. */
+/** Effective range of a shot type. */
 export function ammoRange(key) {
   return GUNS.range * AMMO[key].range;
 }
 
-/**
- * How close the enemy must be before a gun captain fires this shot as she
- * bears: its range, or nearer for shot he won't waste far out (grape).
- */
-export function fireRange(key) {
-  return Math.min(ammoRange(key), AMMO[key].holdFire ?? Infinity);
-}
-
-/** True when `side`'s guns bear on the target: some of its hull is inside the arc and close enough to fire. */
+/** True when `side`'s guns bear on the target: some of its hull is inside the arc and in range. */
 export function bears(pose, side, targetPose, ammo) {
-  return arcTarget(pose, side, targetPose, fireRange(ammo)) != null;
+  return arcTarget(pose, side, targetPose, ammoRange(ammo)) != null;
 }
 
 /**
@@ -189,7 +181,7 @@ export class Combat {
         if (!ship.activeOrders[side]) continue;
         const manned = ship.board.mannedGuns(side);
         if (!manned.length) continue;
-        const range = fireRange(ship.ammo[side]);
+        const range = ammoRange(ship.ammo[side]);
         if (Math.hypot(target.x - ship.x, target.y - ship.y) > range + SHIP.length) continue;
         const n = ship.sideNormal(side);
         const beam = Math.atan2(n.y, n.x);

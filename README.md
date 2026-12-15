@@ -92,14 +92,12 @@ on one screen:
     Higher hits smash across the deck, killing crew and dismounting guns.
   * **Chain shot:** two half-balls joined by a chain, fired high into the rigging. They tear sails and can bring
     down masts, but barely touch the hull. Shorter range and wider spread.
-  * **Grape shot:** a bag of small balls, twenty to a gun, that fan out across a 90° arc, swept across the
+  * **Grape shot:** a bag of small balls, forty to a gun, that fan out across a 90° arc, swept across the
     enemy's deck. It only kills crew: no holes, no dismounted guns, no damage to the rigging. Each ball is traced
     across her deck and goes on through every man it strikes, so a fan of lines sweeps the deck plan. It's
-    murderous close in: a full broadside at point blank or a close rake through her stern cuts down most of her
-    crew (about 35 of 40), one at 30 units abeam about 34, and one as she passes head to head 20 units off about
-    31, and one at 50 units about 22. Its balls carry as far as round shot, but gun captains won't waste a charge
-    of grape far out, where the fan spreads thin: even under orders to fire as she bears, they hold it until the
-    enemy is within 50 units (the firing arc for a battery loaded with grape is drawn that short).
+    murderous: a full broadside at point blank or a close rake through her stern cuts down most of her crew
+    (about 35–36 of 40), one at 30 units abeam about 35, one as she passes head to head 20 units off about 32,
+    and one at 50 units about 30. It has half the range of round shot.
 
   **Before your first move** you can change either side's shot for free. After that, if a side's guns already
   hold the other type, they must be drawn and reloaded (4.5 seconds) before they can fire the new shot, and that

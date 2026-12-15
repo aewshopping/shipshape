@@ -116,7 +116,7 @@ export const AMMO = Object.freeze({
   grape: {
     name: 'Grape shot',
     crewOnly: true,     // a bag of small iron balls: murderous to men, harmless to oak
-    pellets: 20,        // balls per gun, fanning out as they leave the muzzle
+    pellets: 40,        // balls per gun, fanning out as they leave the muzzle
     fan: 90 * DEG,      // the whole arc they fan across, centred on the gun's aim
     pen: [40, 16],      // how far a ball sweeps across the deck: point blank (her whole length, raking), full range
     killRadius: 0.65,    // a ball passing this close to a man hits him...
@@ -125,8 +125,7 @@ export const AMMO = Object.freeze({
     leak: 0,
     cloth: 0.01,
     mast: 0,
-    range: 1.0,         // as far as round shot, but the fan spreads thin at long range
-    holdFire: 50,       // units: gun captains hold a charge of grape until the enemy is this close, not waste it far out
+    range: 0.5,         // the balls lose their force quickly
     spread: 1.0,
     aimHeight: [3.6, 5.4], // swept across the deck, over the bulwarks
     passesSails: true,
