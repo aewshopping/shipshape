@@ -97,7 +97,9 @@ on one screen:
     across her deck and goes on through every man it strikes, so a fan of lines sweeps the deck plan. It's
     murderous close in: a full broadside at point blank or a close rake through her stern cuts down most of her
     crew (about 35 of 40), one at 30 units abeam about 34, and one as she passes head to head 20 units off about
-    31. It has the same range as round shot, but the fan spreads thin far out: about 22 at 50 units, 9 at 80.
+    31, and one at 50 units about 22. Its balls carry as far as round shot, but gun captains won't waste a charge
+    of grape far out, where the fan spreads thin: even under orders to fire as she bears, they hold it until the
+    enemy is within 50 units (the firing arc for a battery loaded with grape is drawn that short).
 
   **Before your first move** you can change either side's shot for free. After that, if a side's guns already
   hold the other type, they must be drawn and reloaded (4.5 seconds) before they can fire the new shot, and that

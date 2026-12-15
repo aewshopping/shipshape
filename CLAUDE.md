@@ -103,8 +103,9 @@ There is no test suite. Check changes in two ways.
    * a battle lasts about 15–20 turns, and nearly all end in a sinking or a strike;
    * one round-shot broadside at 30 units abeam kills about 7–8 men; grape (out to full range, 20 balls a gun, each
      going through every man it hits) about 34 there, about 35 at point blank abeam, about 35 raking her stern from
-     10 units, about 31 passing head to head 20 units off, and about 22 at 50 units. In AI battles most grape is
-     fired as she bears at 80–120 units, where it kills under one man a gun;
+     10 units, about 31 passing head to head 20 units off, and about 22 at 50 units. Gun captains hold grape
+     until the enemy is within `holdFire` (50 units; `fireRange` in `combat.js`), since fired as she bears at
+     80–120 units it killed under one man a gun. In AI battles the best turn of grape kills about 30;
    * about 0.3 masts are lost per battle;
    * the AI heaves to on only about 2% of its turns.
 

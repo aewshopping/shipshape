@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW } from './config.js';
 import { Ship } from './ship.js';
-import { Combat, ammoRange, bears } from './combat.js';
+import { Combat, fireRange, bears } from './combat.js';
 import { planEnemyMove } from './ai.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { createOcean } from './ocean.js';
@@ -366,7 +366,7 @@ export class Game {
       'Drag the glowing ring to plot your course, then press Set Sail.',
       'Fire as she bears starts on for both sides: each gun fires as soon as it can hit. Tap Fire port (red) or Fire starboard (green) to turn it off or on again. Before your first move you can also change shot for free.',
       'The orange fan shows everywhere the enemy can reach. A marker on your course shows where your guns would bear if they held their course.',
-      'Guns fire at the first chance they get, even at long range. Cancel the order to hold your fire for a better shot.',
+      'Guns fire at the first chance they get, even at long range (grape waits until she\'s close). Cancel the order to hold your fire for a better shot.',
       'Close-range and stern shots hit hardest. Firing in a hard turn spreads the shot.',
       'Each side loads its own shot: chain shreds sails, round sinks ships. Ram square into their side at full speed to cripple them.',
       'Tap a ship\'s card (or press S) to see her deck: crew, guns, leaks and the water in the hold.',
@@ -643,7 +643,7 @@ export class Game {
 
   /** Drawn range of each battery, which depends on the shot chosen for it. */
   #ranges(ship) {
-    return { port: ammoRange(ship.ammo.port), starboard: ammoRange(ship.ammo.starboard) };
+    return { port: fireRange(ship.ammo.port), starboard: fireRange(ship.ammo.starboard) };
   }
 
   /** Re-frame the battle after the panel opens or closes (and rescale the plan's handles). */

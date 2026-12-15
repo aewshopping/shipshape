@@ -11,7 +11,7 @@ import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE } from './config.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace } from './hitbox.js';
-import { rangeMult, ammoRange, ramDamage } from './combat.js';
+import { rangeMult, fireRange, ramDamage } from './combat.js';
 import { rand } from './util.js';
 
 const SAMPLES = 12;
@@ -62,7 +62,7 @@ function chooseAmmo(me, foe) {
     ? !(foe.sailFrac < 0.6 || foe.floodFrac > 0.6 || foe.speed < me.speed - 1) // one good chain broadside, then back to round
     : foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.floodFrac <= foe.floodFrac) {
     want = 'chain';
-  } else if (foe.crewFrac > 0.3 && d < ammoRange('grape') * (has('grape') ? 1.4 : 0.9)) {
+  } else if (foe.crewFrac > 0.3 && d < fireRange('grape') * (has('grape') ? 1.75 : 1.1)) {
     want = 'grape';
   }
   for (const s of SIDES) if (me.ammo[s] !== want) me.ammo[s] = 'round';
@@ -95,7 +95,7 @@ function faceMult(to, from) {
 
 /** How worthwhile a broadside of `ammo` from `side` would be right now (0 = no shot). */
 function shotValue(shooter, side, target, ammo, targetShip) {
-  const a = arcTarget(shooter, side, target, ammoRange(ammo));
+  const a = arcTarget(shooter, side, target, fireRange(ammo));
   if (!a) return 0;
   const useful = ammo === 'round' ? 1
     : ammo === 'grape' ? (targetShip.crewFrac > 0.3 ? 0.9 : 0.4)

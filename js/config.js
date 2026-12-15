@@ -126,6 +126,7 @@ export const AMMO = Object.freeze({
     cloth: 0.01,
     mast: 0,
     range: 1.0,         // as far as round shot, but the fan spreads thin at long range
+    holdFire: 50,       // units: gun captains hold a charge of grape until the enemy is this close, not waste it far out
     spread: 1.0,
     aimHeight: [3.6, 5.4], // swept across the deck, over the bulwarks
     passesSails: true,
