@@ -248,7 +248,10 @@ export class Boarding {
     const time = Math.max(0, TURN_TIME - striker.turnTime) + TURN_TIME * RAM.tangleTurns;
     let link = this.linkOf(striker, struck);
     if (link) {
+      // Grappled already, and now rammed hard: the hulls are locked as well as lashed.
       link.tangled = Math.max(link.tangled ?? 0, time);
+      link.ram = true;
+      link.alongside = true;
     } else {
       link = {
         a: striker, b: struck,
@@ -261,6 +264,7 @@ export class Boarding {
         boarded: false,
         by: striker,
         ram: true,
+        alongside: true,
         tangled: time,
       };
       this.links.push(link);
@@ -362,6 +366,7 @@ export class Boarding {
           boarded: false,
           by: s,
           ram: false,
+          alongside: false, // the hulls have yet to meet: until they do, the line only pulls when taut
           tangled: 0,
         };
         this.links.push(link);
@@ -374,27 +379,33 @@ export class Boarding {
 
     if (link) {
       // The lines are hauled in, drawing the ships together where the irons bit.
-      // Grappled, the ships come to sail at one speed, between the two they would;
+      // A line holds only in tension: as the ships close it goes slack, and the
+      // slack is taken in at once, so the line never pushes and her way is her
+      // own until the hulls meet (a ram as hard as she was sailing). Once they
+      // have met, the ships come to sail at one speed, between the two they would;
       // locked by a ram, they simply drag each other along by the hulls.
       const { a: la, b: lb } = link;
-      link.rope = Math.max(GRAPPLE.rest, link.rope - GRAPPLE.haul * dt);
       // Hulls alongside each other but the line far longer than it's hauled to: it has come round
       // one of them as the ships swung, and the irons shift to where the hulls now meet.
       const seen = la === a ? gap : flip(gap);
       const pa = toWorld(la, link.la.x, link.la.y);
       const pb = toWorld(lb, link.lb.x, link.lb.y);
-      if (gap.dist <= GRAPPLE.reach && Math.hypot(pa.x - pb.x, pa.y - pb.y) > link.rope + GRAPPLE.reseat) {
+      const span = Math.hypot(pa.x - pb.x, pa.y - pb.y);
+      if (gap.dist <= GRAPPLE.reach && span > link.rope + GRAPPLE.reseat) {
         link.la = seen.la;
         link.lb = seen.lb;
       }
+      link.rope = Math.max(GRAPPLE.rest, Math.min(link.rope, span) - GRAPPLE.haul * dt);
       haul(la, link.la, lb, link.lb, link.rope, dt);
+      // Hauled gently together, too slowly for a blow: alongside, as if they'd touched.
+      if (!link.alongside && gap.dist <= GRAPPLE.rest + 0.5 && rel < RAM.minClosing) link.alongside = true;
       // The way the two ships make together, as one: half the sum of each one's own way.
       link.vel = {
         x: (la.ownSpeed * Math.cos(la.heading) + lb.ownSpeed * Math.cos(lb.heading)) / 2,
         y: (la.ownSpeed * Math.sin(la.heading) + lb.ownSpeed * Math.sin(lb.heading)) / 2,
       };
-      // Locked by a ram they're one at once; grappled, as the lines are hauled taut.
-      link.grip = link.ram ? 1 : Math.min(1, link.grip + GRAPPLE.match * dt);
+      // Locked by a ram they're one at once; grappled, from when the hulls meet.
+      link.grip = link.ram ? 1 : link.alongside ? Math.min(1, link.grip + GRAPPLE.match * dt) : 0;
       link.crossable = gap.dist <= GRAPPLE.cross;
       link.gap = la === a ? gap : flip(gap);
       a.lash = link;

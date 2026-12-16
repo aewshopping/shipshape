@@ -226,9 +226,10 @@ export class Ship {
         // Sails shot away mid-turn: lose way as fast as the ship can.
         v = Math.max(cap, this.speed - (this.stats.decel / TURN_TIME) * dt);
       }
-      // Lashed to the enemy, hulls grinding and lines straining, she loses way
-      // steadily, whatever her sails would give her, until she lies still.
-      if (this.lash) {
+      // Lashed alongside the enemy (or locked by a ram), hulls grinding and lines straining,
+      // she loses way steadily, whatever her sails would give her, until she lies still.
+      // Grappled but not yet alongside, she keeps her way: a line can't push.
+      if (this.lash?.alongside) {
         this.lashWay = Math.max(0, Math.min(this.lashWay ?? this.speed, this.speed) - GRAPPLE.brake * dt);
         v = Math.min(v, this.lashWay);
       } else {

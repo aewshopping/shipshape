@@ -338,11 +338,15 @@ her colours.
   has stood ready a moment is within 4 units of where the hulls are nearest, they throw the irons. Either ship's
   grapplers can do it. A ram that locks the ships together does the grapplers' work for them for a turn (see
   **Ramming**). The irons bite where the two hulls are nearest, so the ships can be
-  grappled side to side, bow to side, stern to bow: however they came together. The lines are hauled in, pulling the
-  ships together at that point at 4 units a second, and the two ships come to make one way through the water: the
-  average of where each one's own sails and course would take her (lashed head to tail, pulling against each other,
-  they make none). Hulls grinding and lines straining, lashed ships also lose way steadily, 2.5 a second on the
-  0–25 speed scale whatever their orders, and soon lie still (from normal sailing speed, in about two turns).
+  grappled side to side, bow to side, stern to bow: however they came together. A line holds only in tension, never
+  in compression: throwing the irons doesn't change either ship's way. The lines are hauled in at 4 units a second,
+  and faster still if the ships are closing, since the slack is taken in as fast as it comes; they pull only when
+  taut, drawing the ships together at that point. So a ship that drives into the enemy she has grappled rams her as
+  hard as if no line held them (see **Ramming**). Once the hulls have met (or been hauled gently together), the two
+  ships come to make one way through the water: the average of where each one's own sails and course would take her
+  (lashed head to tail, pulling against each other, they make none). Hulls grinding and lines straining, they also
+  lose way steadily, 2.5 a second on the 0–25 speed scale whatever their orders, and soon lie still (from normal
+  sailing speed, in about two turns).
   Locked together by a ram, the same. Lashed, a ship answers her helm at 40% of her usual rate, with the other to bring round too, and
   stops turning the moment her helm is centred. The lines pull where the irons bit, but a ship gives to them mostly
   fore and aft: the water holds her side, and a line can swing her round no faster than about 34° a turn. If the

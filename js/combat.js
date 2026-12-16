@@ -572,9 +572,11 @@ export class Combat {
         const a = ships[i];
         const b = ships[j];
         if (a.sinkTime > 2 || b.sinkTime > 2) continue;
-        // Lashed or locked together, the hulls are as good as touching: when they part,
-        // the first bump is the same hulls grinding, not a fresh blow.
-        if (this.boarding.linkOf(a, b)) {
+        // Lashed alongside or locked together, the hulls are as good as touching: when they
+        // part, the first bump is the same hulls grinding, not a fresh blow. Grappled but not
+        // yet met, the line holds nothing off: the first meeting can be a ram.
+        const link = this.boarding.linkOf(a, b);
+        if (link?.alongside) {
           a.contacts.set(b.id, 0.8);
           b.contacts.set(a.id, 0.8);
         }
@@ -585,9 +587,11 @@ export class Combat {
 
         // Hulls that touched a moment ago are still grinding together, not a new blow;
         // ships lashed together only grind, and hulls crossed with no corner driven in only scrape past.
-        const grinding = a.contacts.has(b.id) || !!this.boarding.linkOf(a, b);
+        const grinding = a.contacts.has(b.id) || !!link?.alongside;
         a.contacts.set(b.id, 0.8);
         b.contacts.set(a.id, 0.8);
+        // The hulls have met: from now on the grappled ships grind alongside.
+        if (link) link.alongside = true;
         if (grinding || !c) continue;
         const { striker, struck, normal } = c;
 
