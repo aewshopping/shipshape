@@ -15,7 +15,7 @@
 // masts follow the deck plan in shipboard.js.
 
 import { deckHalfWidth } from './shipboard.js';
-import { HELM } from './config.js';
+import { CREW, HELM } from './config.js';
 
 const TAU = Math.PI * 2;
 const INK = '#1e140d';
@@ -101,6 +101,17 @@ function inkLine(ctx, pts, color, width, lw) {
 }
 
 /** A cartoon burst: a spiky star of `n` points between radii r0 and r1. */
+/** The nearest of some men to him. */
+function nearest(c, men) {
+  let best = null;
+  let d = Infinity;
+  for (const m of men) {
+    const e = (m.x - c.x) ** 2 + (m.y - c.y) ** 2;
+    if (e < d) { d = e; best = m; }
+  }
+  return best;
+}
+
 function starPath(ctx, x, y, r0, r1, n, rot = 0) {
   ctx.beginPath();
   for (let i = 0; i < n * 2; i++) {
@@ -441,6 +452,7 @@ export class ShipArt {
         if (c.wheel) this.#drawWheel(ctx, T(c.x, c.y));
         else this.#drawHand(ctx, T(c.x, c.y), c, ship, time);
       }
+      this.#clashes(ctx, people, T, time, k, lw, s);
       // A cartoon burst, then a red ring, where a man has just been hit.
       for (const d of b.casualties) {
         if (d.age > 1.2) continue;
@@ -472,6 +484,7 @@ export class ShipArt {
         ctx.fillStyle = jersey(c)[1];
         ctx.fill();
       }
+      this.#clashes(ctx, people, T, time, 0, lw, s);
     }
     this.#fountains(ctx, b, time, T, R, lw);
     // Going down: the sea closes over her.
@@ -482,6 +495,43 @@ export class ShipArt {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  /**
+   * Fights hand to hand, so they catch the eye: with the men drawn as figures,
+   * sparks where the blades meet above them, each time they clash; with the
+   * men as dots, a gold star over each fight, beating.
+   */
+  #clashes(ctx, people, T, time, k, lw, s) {
+    const fights = new Set();
+    for (const c of people) if (c.alive && c.fight) fights.add(c.fight);
+    for (const f of fights) {
+      const men = f.sides.flat();
+      if (!men.length) continue;
+      let x = 0;
+      let y = 0;
+      for (const c of men) {
+        x += c.x;
+        y += c.y;
+      }
+      const [cx, cy] = T(x / men.length, y / men.length);
+      const beat = (time * CREW.animRate * 1.6 + men[0].id * 0.37) % 1; // about one clash a second
+      if (k) {
+        if (beat > 0.3) continue;
+        const t = beat / 0.3;
+        starPath(ctx, cx, cy - k * 1.1, k * (0.15 + t * 0.2), k * (0.45 + t * 0.55), 7, men[0].id + t);
+        ctx.globalAlpha = 1 - t * t;
+        inked(ctx, '#ffe14d', lw);
+        starPath(ctx, cx, cy - k * 1.1, k * 0.06, k * (0.2 + t * 0.25), 7, men[0].id + t + 0.4);
+        ctx.fillStyle = '#fffbe8';
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else {
+        const r = Math.max(4, s * 1.5) * (0.9 + 0.25 * Math.sin(beat * TAU));
+        starPath(ctx, cx, cy, r * 0.45, r, 5, -Math.PI / 2);
+        inked(ctx, GOLD, Math.max(1, lw * 0.6));
+      }
+    }
   }
 
   /** The planned end of a move: a pale outline of her hull and sails. */
@@ -777,7 +827,7 @@ export class ShipArt {
    * the clock rather than the sim, so the men heave on while the captains plan.
    */
   #pumpBeat(pump) {
-    return Math.sin(this.time * PUMP_BEAT + pump.id * 1.9);
+    return Math.sin(this.time * CREW.animRate * PUMP_BEAT + pump.id * 1.9);
   }
 
   /**
@@ -815,7 +865,7 @@ export class ShipArt {
       inked(ctx, '#f0c24b', lw * 0.7);
       if (p.crew) {
         for (let j = 0; j < 4; j++) {
-          const q = (this.time * PUMP_BEAT / TAU + p.id * 0.3 + j / 4) % 1;
+          const q = (this.time * CREW.animRate * PUMP_BEAT / TAU + p.id * 0.3 + j / 4) % 1;
           const a = j * (Math.PI / 2) + 0.6;
           circle(ctx, x + Math.cos(a) * r * (0.7 + q * 1.3), y + Math.sin(a) * r * (0.7 + q * 1.3), R(0.13) * (1 - q));
           ctx.fillStyle = `rgba(150, 225, 255, ${1 - q})`;
@@ -1004,7 +1054,7 @@ export class ShipArt {
     let pose = this.poses.get(key);
     const t = c.task;
     const goal = c.goal ?? t;
-    const foe = c.fight ? (c.fight.a === c ? c.fight.b : c.fight.a) : null;
+    const foe = c.fight ? nearest(c, c.fight.sides[c.fight.sides[0].includes(c) ? 1 : 0]) : null;
     let tx = null;
     let ty = null;
     if (foe) {
@@ -1047,7 +1097,7 @@ export class ShipArt {
       this.poses.set(key, pose);
     }
     const diff = Math.atan2(Math.sin(want - pose.ang), Math.cos(want - pose.ang));
-    pose.ang += diff * Math.min(1, dt * 10);
+    pose.ang += diff * Math.min(1, dt * 10 * CREW.animRate);
     return pose.ang;
   }
 
@@ -1505,7 +1555,7 @@ export class ShipArt {
 
   #drawHand(ctx, [x, y], c, ship, time) {
     const ang = this.#facing(c, ship, this.dt);
-    const ph = time + c.id * 0.73; // each man keeps his own rhythm
+    const ph = time * CREW.animRate + c.id * 0.73; // each man keeps his own rhythm, at an easy pace to watch
     const p = this.#pose(c, ship, ph, ang);
     ctx.save();
     ctx.translate(x, y);

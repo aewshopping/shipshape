@@ -62,7 +62,7 @@ const TRACE_BACK = 12;
 const rangeMult = (frac) => lerp(GUNS.closeMult, GUNS.farMult, clamp01(frac));
 
 /** Seconds for a gun crew to come across the deck to a gun nobody is at. */
-const CROSS_DECK = 2.5;
+const CROSS_DECK = 5;
 
 /** Places along the rail where marksmen stand: between the guns, waist first, then a second rank. */
 function railSpots(side) {

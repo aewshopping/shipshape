@@ -154,7 +154,7 @@ export class DeckView {
     else if (!b.workingPumps && (b.inflow > 0.05 || b.water > 0.5)) alert = 'Both pumps wrecked!';
     else if (rising) alert = 'Taking on water faster than she pumps';
     else if (ship.lash) {
-      alert = 'Grappled to the enemy';
+      alert = ship.lash.ram ? 'Locked together by the ram' : 'Grappled to the enemy';
       cls = 'warn';
     } else if (!b.captain.alive) {
       alert = 'Captain killed: a hand has the helm';

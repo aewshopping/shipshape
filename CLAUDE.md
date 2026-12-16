@@ -74,14 +74,27 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Boarding** (`boarding.js`, run by `Combat.update` after collisions; `combat.boarding`). Each step it works out
   `ship.melee` (where to throw the irons, muster the boarding party or stand to repel), which `Ship.step` passes into
   `board.update`, so `#assign` adds grapple (straight after the helm), `board` and `repel` slots. It throws and
-  holds the lines (`links`: anchors in each ship's frame, hauled in to `GRAPPLE.rest`, positions corrected after
-  both ships move), sets `ship.lash` so lashed ships share one speed, moves boarders (`c.goal`), runs the fights
-  (`fights`, strengths from `MELEE`), surrenders (`#capture`, `ship.capture(by)`) and rafts. Where a man is:
+  holds the lines (`links`: anchors `la`/`lb` in the frames of `link.a`/`link.b`, which needn't be the order the
+  ships are paired in, so always go by `link.a`; `link.gap` is seen from `link.a`; hauled in to `GRAPPLE.rest`,
+  positions corrected after both ships move), sets `ship.lash` so lashed ships share one speed, moves boarders
+  (`c.goal`), runs the fights (`fights`: `sides`, one or two men each, `MELEE.gang`; strengths from `MELEE`),
+  surrenders (`#capture`, `ship.capture(by)`) and rafts. Where a man is:
   `c.home` (his ship), `c.aboard` (the enemy's deck plan when he's on her deck, and then his x, y are in **her**
   frame), `c.prisoner` (in the hold of the ship he's on), `c.raft`; `c.fight` while he fights. Anything that
   looks at the men on a deck (shot, grape, muskets, ramming, the drawing) must use `board.onDeck()`, never
   `board.crew`, and counts of hands in the fight skip prisoners and rafts (`crewAlive` does). New events:
-  `grapple`, `castOff`, `boarded`, `melee`, `captured`, `yield`, `raft`, `rescued`.
+  `grapple`, `castOff`, `boarded`, `melee`, `captured`, `yield`, `raft`, `rescued`, `tangle`.
+  Grapplers stand where `predictMeeting` says the hulls will first come within reach (each ship holding her speed
+  and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s). A hard ram calls `boarding.tangle`: a link
+  with `ram` set and `tangled` seconds left (the rest of the turn and `RAM.tangleTurns` more), which holds whatever
+  the grapplers do, shares no speed (`grip` stays 0; the hulls drag each other) and on expiry becomes a grapple if
+  either side is holding, else casts off (`castOff` with `untangled`).
+* **Ram momentum** (`combat.js` `shareMomentum`): along the rammer's heading both ships come to the mean speed
+  (what changes along a ship's heading goes into `impact`, what changes across it into `push`), then the rammer's
+  `impact` is cut by `RAM.crush` × the damage done.
+* **Crew pace.** `CREW.runSpeed` is how fast men move on deck and `CREW.animRate` the pace of their drawn movements
+  (gait, swings, heaves, pump beat); both are slowed so a boarding can be watched. The work itself (loading,
+  pumping, plugging) has its own rates: don't tie those to either.
   A ship taken (carried, or struck) is offered to her captor on the result screen (`#prize` in `game.js`,
   `ui.showResult`'s `prize`): sail her (`setPrizeCrew`) or scuttle her (`scuttle`); the computer keeps hers.
 * **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot
@@ -153,8 +166,8 @@ There is no test suite. Check changes in two ways.
 
    Average over many runs (it's random) and compare before and after a change. For whole battles, have
    `planEnemyMove` from `ai.js` steer both ships. Rough balance, as of the last tuning:
-   * a battle lasts about 15–20 turns (about 15 at 40 hands, and about the same at 20), and nearly all end in a
-     sinking or a strike;
+   * a battle lasts about 15–20 turns (about 16 on average at 40 hands, median about 12, and about the same at
+     20), and nearly all end in a sinking or a strike;
    * one round-shot broadside at 30 units abeam kills about 7–8 men; grape (half the range, 40 balls a gun, kill chance
      0.315, each going on through a man it hits half the time) about 28 there, about 33 at point blank abeam, about
      28 raking her stern from 10 units, about 26 passing head to head 20 units off, and about 13 at 50 units. In AI
@@ -163,8 +176,11 @@ There is no test suite. Check changes in two ways.
    * about 0.3 masts are lost per battle;
    * the AI heaves to on only about 2% of its turns;
    * the AI grapples only with a big lead in hands (it doesn't steer for it), so nearly no AI battle ends in a
-     boarding. A boarding of a full crew defending against an equal one usually fails: repellers on their own deck
-     with their captain alive fight at ×1.25 and shoot the boarders as they come.
+     boarding (about 5 grapples in 100 AI battles). A boarding of a full crew defending against an equal one usually
+     fails (40 boarding 40 standing to repel: the boarders lose about 34 men to 13): repellers on their own deck
+     with their captain alive fight at ×1.25, shoot the boarders as they come and gang up two on one. 40 against 25
+     carries her nearly always, in about 5–6 turns; a fight lasts 3–4.5 s;
+   * ships passing head to head 11 units a second apart, one ordered to grapple, grapple about 5 times in 6.
 
    If a change moves these a lot, say so and retune deliberately.
 2. **The real page in a browser.** Playwright and Chromium are available. Launch with

@@ -150,7 +150,9 @@ export const CREW = Object.freeze({
   strikeGuns: 1,        // ...as does one with this few guns still working
   sailHandsFrac: 0.5,   // with fewer than this share of her complement she can't set full sail
   shortHandedSpeed: 0.5, // top speed with no hands to spare, as a fraction
-  runSpeed: 5,          // deck units per second
+  runSpeed: 2.5,        // deck units per second: slow enough to watch the men at work and fighting
+  animRate: 0.5,        // the pace of the men's movements on deck (their gait, swings and heaves), as a fraction of life:
+                        // drawing only; the work itself (loading, pumping, plugging) goes at its own rate
 });
 
 /**
@@ -254,8 +256,14 @@ export const RAM = {
   strikerBow: 8,        // a striking point further forward than this (local x) counts as the prow
   scrapeMult: 0.12,     // a hull side or stern striking something is only a scrape
   rammerShare: 0.12,    // fraction of the damage the rammer's own bow takes
-  rammerSlow: 0.8,      // the rammer loses up to this fraction of its speed (head-on)
-  shove: 0.45,          // fraction of the closing speed imparted to the victim as a shove
+  // Momentum: along the line of the blow both hulls come to one speed, as two equal ships meeting
+  // dead (head to head both stop; into her side, the rammer keeps half her way and shoves her aside
+  // with the rest). Then the rammer's bow crushes in, costing her this share of the way she has
+  // left for each unit of severity (a full-power ram into a side stops her dead).
+  crush: 1.0,
+  tangleAt: 0.1,        // a ram this hard (the share of maxDamage it would do square into a side: about 6 units / s
+                        // closing) locks the hulls together, whatever face it strikes, for
+  tangleTurns: 1,       // the rest of that turn and this many more: they drift as one, and men can cross
 };
 
 /**
@@ -270,8 +278,11 @@ export const GRAPPLE = Object.freeze({
   crew: 4,              // hands who throw and hold the irons
   ready: 16,            // hull to hull gap at which they run to the rail, ready to throw
   reach: 5.5,           // furthest gap the irons can be thrown across: half her beam
-  maxRelSpeed: 9,       // units / second: passing faster than this, the irons won't hold
-  throwTime: 0.8,       // seconds a grappler stands at the rail before the irons are thrown
+  maxRelSpeed: 12,      // units / second: passing faster than this, the irons won't hold
+  throwTime: 0.5,       // seconds a grappler must have stood ready at the rail before he can throw
+  toss: 4,              // a grappler this far along the deck from where the ships are nearest can still throw
+  lookahead: 6,         // seconds ahead the grapplers judge where the ships will meet, and wait there
+  standBy: 30,          // with her this close (hull to hull), the grapplers stand by at the waist on her side
   haul: 4,              // units / second the lines are hauled in, drawing the ships together
   rest: 0.5,            // the gap the lines are hauled down to
   cross: 2.2,           // a gap a man can jump between the ships
@@ -284,7 +295,10 @@ export const GRAPPLE = Object.freeze({
  */
 export const MELEE = Object.freeze({
   reach: 0.9,           // a boarder this close to an enemy engages him
-  time: 1.2,            // seconds a fight lasts (+-30%)
+  // Seconds a fight lasts (+-20%): a turn or more, so both captains see it coming and can answer it.
+  time: 3.75,
+  gang: 2,              // most men on one side of a fight: a second man can join it to tip the odds
+  join: 4,              // a man standing to repel goes at a boarder this near him
   home: 1.25,           // a man on his own deck while his captain lives fights this much harder...
   busy: 0.5,            // ...one caught at another job (not repelling boarders) this much worse...
   captain: 2,           // ...and a captain this much better

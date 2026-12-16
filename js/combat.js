@@ -107,6 +107,37 @@ function toWorld(ship, lx, ly) {
   return { x: ship.x + lx * c - ly * s, y: ship.y + lx * s + ly * c };
 }
 
+/**
+ * Two equal ships meeting dead: along the line of the blow (`normal`, a unit
+ * vector either way along it) both hulls come to the same speed, the mean of the two. Head to head, both are
+ * stopped; driven into her side, the rammer keeps half her way and her victim
+ * is shoved bodily aside with the other half. A ship's speed is only ever
+ * along her heading, so what the blow does across her heading becomes a shove
+ * (`push`, which dies away), and what it does along it checks her way
+ * (`impact`, for the rest of the turn) or, from astern, shoves her on.
+ */
+function shareMomentum(a, b, normal) {
+  const vel = (s) => ({ x: s.velocity.x + s.push.x, y: s.velocity.y + s.push.y });
+  const va = vel(a);
+  const vb = vel(b);
+  const an = va.x * normal.x + va.y * normal.y;
+  const bn = vb.x * normal.x + vb.y * normal.y;
+  const mean = (an + bn) / 2;
+  for (const [s, vn] of [[a, an], [b, bn]]) {
+    const dv = mean - vn; // change of speed along the normal
+    const f = s.forward;
+    const along = dv * (normal.x * f.x + normal.y * f.y);
+    s.push.x += normal.x * dv - f.x * along;
+    s.push.y += normal.y * dv - f.y * along;
+    if (along >= 0) {
+      s.push.x += f.x * along;
+      s.push.y += f.y * along;
+    } else if (s.speed > 0.01) {
+      s.impact *= clamp01((s.speed + along) / s.speed);
+    }
+  }
+}
+
 /** Damage multiplier for a ball that has travelled `dist`: close shots hit harder. */
 export function rangeMult(dist) {
   return lerp(GUNS.closeMult, GUNS.farMult, clamp01(dist / GUNS.range));
@@ -490,16 +521,19 @@ export class Combat {
         const x = c.point.x;
         const y = c.point.y;
 
-        // Momentum: the striker is checked, the victim is shoved.
-        const frac = clamp01(closing / Math.max(1, striker.speed));
-        striker.impact *= 1 - RAM.rammerSlow * frac;
-        struck.impact *= 0.85;
-        struck.push.x -= normal.x * closing * RAM.shove;
-        struck.push.y -= normal.y * closing * RAM.shove;
+        // Momentum: along the line of the blow (the way her bow was driving, for a ram;
+        // square to the hulls, for a scrape) the hulls come to one speed. Then the
+        // rammer's bow crushes in, costing her way in proportion to the damage she does.
+        shareMomentum(striker, struck, prow ? striker.forward : normal);
+        const severity = ramDamage(closing, face, prow) / RAM.maxDamage;
+        if (prow) striker.impact *= Math.max(0, 1 - RAM.crush * severity);
+        // A hard blow locks the hulls together for a turn, bow to bow as surely as bow to side
+        // (however strong her bows, the headrigging fouls); a glancing one doesn't.
+        const force = ramDamage(closing, 'side', true) / RAM.maxDamage;
+        if (prow && force >= RAM.tangleAt) this.boarding.tangle(striker, struck, c.point, this.events);
 
         if (prow) {
           // The prow stoves in the struck hull below the waterline.
-          const severity = ramDamage(closing, face, true) / RAM.maxDamage;
           const at = toLocal(struck, x, y);
           const res = struck.alive ? struck.board.rammed(at.x, at.y, severity) : { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0 };
           const selfLeak = HOLD.ramLeak * severity * RAM.rammerShare;
@@ -507,7 +541,6 @@ export class Combat {
           this.events.push({ type: 'ram', ship: struck, by: striker, face, severity, closing, x, y, h: 3, selfLeak, ...res });
         } else {
           // Hulls sideswiping: both get a scrape, mostly above the waterline.
-          const severity = ramDamage(closing, face, false) / RAM.maxDamage;
           for (const s of [struck, striker]) {
             if (!s.alive) continue;
             const at = toLocal(s, x, y);

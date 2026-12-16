@@ -197,15 +197,25 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
  * Boarding orders, from the hands each side has left (as plain to the other
  * captain as the guns): with clearly more, grapple her when alongside; with
  * more, board; otherwise stand to repel boarders, where her men fight on
- * their own deck with their captain's eye on them.
+ * their own deck with their captain's eye on them. Once boarders are
+ * fighting, she answers what she sees: boarded herself, she calls her men
+ * home to repel; her own boarding party losing, she recalls it.
  */
 function planBoarding(me, foe) {
   const mine = me.board.crewAlive;
   const theirs = Math.max(1, foe.board.crewAlive);
-  return {
-    grapple: mine >= theirs * 1.5 && mine >= 10,
-    board: mine >= theirs * 1.2,
-  };
+  const up = (c) => c.alive && !c.prisoner && !c.raft;
+  const invaders = foe.board.crew.filter((c) => up(c) && c.aboard === me.board).length;
+  const away = me.board.crew.filter((c) => up(c) && c.aboard === foe.board).length;
+  const defenders = foe.board.crew.filter((c) => up(c) && !c.aboard).length;
+  // Locked together by a ram with the hands to win: make fast before she works free.
+  const grapple = (mine >= theirs * 1.5 && mine >= 10) || (!!me.lash?.ram && mine >= theirs * 1.2);
+  let board = mine >= theirs * 1.2;
+  // Boarders on her own deck: unless she has them well beaten, keep her people home to
+  // repel them, where they fight hardest. A boarding party losing on the enemy's deck comes home.
+  if (invaders && mine < theirs * 2) board = false;
+  if (away && away < defenders * 0.7 && mine < theirs * 2) board = false;
+  return { grapple, board };
 }
 
 function planFire(me, cmd, foe, predictions, threshold) {
