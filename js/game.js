@@ -7,7 +7,7 @@ import { planEnemyMove } from './ai.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { Sea } from './sea.js';
 import { ShipView } from './shipView.js';
-import { drawRaft } from './shipArt.js';
+import { drawRaft } from './raftArt.js';
 import { RAMPS } from './palette.js';
 import { artLevel, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR } from './overlay.js';
@@ -1202,7 +1202,15 @@ export class Game {
     this.effects.drawSurface(ctx, cam);
     for (const r of this.combat.boarding.rafts) {
       const p = cam.toScreen(r.x, r.y);
-      drawRaft(ctx, r, { x: p.x, y: p.y, s: cam.scale, time: this.time });
+      // The castaways hail the nearest ship afloat, whoever's she is.
+      let toward = null;
+      let best = Infinity;
+      for (const s of this.ships) {
+        if (!s.alive && s.sinking) continue;
+        const d = Math.hypot(s.x - r.x, s.y - r.y);
+        if (d < best) { best = d; toward = Math.atan2(s.y - r.y, s.x - r.x); }
+      }
+      drawRaft(ctx, r, { x: p.x, y: p.y, s: cam.scale, time: this.time, toward });
     }
     for (const v of this.views) v.draw(ctx, cam, this.time, dt);
     this.#drawLines(ctx, cam);

@@ -127,8 +127,9 @@ Kestrel against the computer's Black Gannet) or **Two Players** on one screen:
   * **Round shot:** aimed at the hull, often between wind and water. A low hit can hole the ship below the
     waterline, but about a third of the balls that strike that low bury themselves in her thick lower planking and let no water
     in. Higher hits smash across the deck, killing crew and dismounting guns.
-  * **Chain shot:** two half-balls joined by a chain, fired high into the rigging. They tear sails and can bring
-    down masts, but barely touch the hull. Shorter range and wider spread.
+  * **Chain shot:** two half-balls joined by a chain, fired high into the rigging. They shred sails (each ball
+    tears away about two-fifths of a mast's canvas, up to two-thirds at point blank: nearly six times what a round
+    shot does) and can bring down masts as round shot can, but barely touch the hull. Shorter range and wider spread.
   * **Grape shot:** a bag of small balls, forty to a gun, that fan out across a 90° arc, swept across the
     enemy's deck. It only kills crew: no holes, no dismounted guns, no damage to the rigging. Each ball is traced
     across her deck, and half the time it goes on through a man it strikes to the next, so a fan of lines sweeps
@@ -261,7 +262,7 @@ her waist, spreading fore and aft and up to her rails the deeper she floods.
 The sea fountains up through every open leak below the waterline, higher for a bigger hole. The paths of recent
 shots and musket balls are streaked across her deck. You can zoom in until each sailor is drawn in all his detail
 (24 pixels tall, each pixel 4 screen pixels); closer than that would only blow the pixels up. As you pull back the
-pixels grow finer, down to 2 screen pixels with the whole fight in view, so a ship seen whole keeps her sails, guns
+pixels grow finer, down to 1½ screen pixels with the whole fight in view, so a ship seen whole keeps her sails, guns
 and men. When you stop zooming, the view settles on the nearest size where the pixels are exactly square on your
 screen. Further out the men are
 drawn smaller, then as single pixels of their jerseys, and from very far off each ship becomes a little marker in
@@ -360,7 +361,9 @@ her colours.
 * **Rafts.** When a ship sinks under fire, half her men on deck reach a raft and the rest drown, and any prisoners
   in her hold go down with her. A raft drifts to a stop and is picked up by the first ship to come alongside it
   (within 3 units of her hull): her own men go back to work, anyone else into her hold as prisoners. A raft can't
-  be shot. A side with only a raft left has lost.
+  be shot. A side with only a raft left has lost. Every man on a raft is drawn, in his own ship's colours: a
+  lashed-up platform of timbers with a jury mast and a scrap of sail, one man standing on a cask waving a rag at
+  the nearest ship, the rest sitting, slumped, lying spent or reaching out toward her.
 * **The computer** grapples only when it has half as many hands again as you (or a fifth more, to make fast while
   locked by a ram), boards only with a fifth more, and otherwise stands to repel boarders. Boarded itself, it keeps
   its people home to repel unless it has twice your hands; its boarding party losing on your deck, it calls it home.
@@ -393,6 +396,7 @@ All code is plain ES modules in `js/`:
 | `sea.js` | The sea and its stepped pixel wave crests |
 | `shipArt.js` | Paints a ship from above in pixel art, lit by the sun, with her shadow: hull, deck, guns, pumps, masts and sails, holes, water in the hold, the wheel, and her crew at work (dots from far off, figures close to) |
 | `crewArt.js` | The crew's pixel art: each man's look, his figure in four views put together from his pose, the smaller pictures, the fallen and their blood |
+| `raftArt.js` | The rafts and the castaways on them, in pixel art |
 | `palette.js`, `pixels.js` | The 64-colour palette, and the rules every pixel follows: the pixel size, the levels of detail, the sun |
 | `shipView.js` | A ship on the map: recoil, shudder, wake, damage smoke and sinking |
 | `overlay.js` | Planning visuals: both reach fans, course, ghost ship, predicted bearing markers, firing arcs |

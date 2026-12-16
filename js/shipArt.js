@@ -28,7 +28,7 @@ const TAU = Math.PI * 2;
 const R = RAMPS;
 
 // How much is drawn as she gets smaller, in pixels of art a world unit.
-const DETAIL = {
+export const DETAIL = {
   xl: 7.8,      // each man a puppet at his work, 24 pixels tall, and the wheel standing up among them
   mid: 4.6,     // the men drawn smaller (14, 9 and 4 pixels), from their pictures
   small: 3.2,
@@ -50,7 +50,7 @@ const pulse = (t) => 0.5 - 0.5 * Math.cos(t * TAU);
 
 /** The part of her own frame painted: bow to stern, and her yards and fallen spars either side. */
 const PLAN = { x0: -21, x1: 21, y0: -10, y1: 10 };
-const TEAMS = {
+export const TEAMS = {
   player: { team: 'blue', sail: 'canvas', trim: ['blue', 2], dot: R.blue[2] },
   enemy: { team: 'red', sail: 'dusk', trim: ['red', 2], dot: R.red[2] },
 };
@@ -1559,51 +1559,3 @@ function hullPath(ctx, T) {
   ctx.closePath();
 }
 
-const rafts = new Map();
-
-/**
- * A raft of men off a ship that went down, at (x, y) on the canvas, `s`
- * pixels to a unit: lashed planks, two battens across, and the men huddled
- * aboard in their ships' colours, bobbing on the swell.
- */
-export function drawRaft(ctx, raft, { x, y, s, time }) {
-  const art = artLevel(s);
-  if (art < DETAIL.marker) return;
-  const p = s / art;
-  const n = raft.men.length;
-  const key = `${n}|${art}`;
-  let sp = rafts.get(raft.id);
-  if (sp?.key !== key) {
-    const cols = Math.max(2, Math.ceil(Math.sqrt(n * 1.5)));
-    const rows = Math.max(2, Math.ceil(n / cols));
-    const w = Math.max(4, Math.round((cols * 1.05 + 0.9) * art));
-    const h = Math.max(4, Math.round((rows * 1.05 + 0.9) * art));
-    const pix = new Uint32Array(w * h);
-    const plank = Math.max(2, Math.round(0.8 * art));
-    const batten = Math.max(1, art * 0.1);
-    for (let j = 0; j < h; j++) {
-      for (let i = 0; i < w; i++) {
-        const edge = j % plank === plank - 1 || i === 0 || i === w - 1 || j === 0 || j === h - 1;
-        const across = Math.abs(i - Math.round(w * 0.2)) < batten || Math.abs(i - Math.round(w * 0.8)) < batten;
-        pix[j * w + i] = word(edge ? R.wood[2] : across ? R.wood[1] : Math.floor(j / plank) % 2 ? R.wood[4] : R.wood[5]);
-      }
-    }
-    const man = Math.max(1, Math.round(0.6 * art));
-    raft.men.forEach((c, i) => {
-      const cx = Math.round((0.95 + (i % cols) * 1.05) * art - man / 2);
-      const cy = Math.round((0.95 + Math.floor(i / cols) * 1.05) * art - man / 2);
-      const col = word((TEAMS[c.team] ?? TEAMS.player).dot);
-      for (let j = 0; j < man; j++) for (let k = 0; k < man; k++) if (cy + j < h && cx + k < w) pix[(cy + j) * w + cx + k] = col;
-      if (man >= 2) pix[cy * w + cx] = word(lookOf(c).S[1]);
-    });
-    sp = { key, cv: canvasOf(pix, w, h), w, h };
-    rafts.set(raft.id, sp);
-  }
-  ctx.imageSmoothingEnabled = false;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(raft.id * 1.3 + Math.sin(time * 0.7 + raft.id) * 0.06);
-  ctx.scale(p, p);
-  ctx.drawImage(sp.cv, -sp.w / 2, -sp.h / 2);
-  ctx.restore();
-}

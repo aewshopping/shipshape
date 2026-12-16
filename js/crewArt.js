@@ -448,17 +448,18 @@ const smalls = new Map();
 
 /**
  * A man from one of the hand-drawn smaller sets (`mid` 14 px, `small` 9,
- * `tiny` 4), in a view; a dead one lies on his side, his shirt bloodied.
+ * `tiny` 4), in a view; a dead one lies on his side, his shirt bloodied,
+ * and `lie` lays a living one down (spent, on a raft).
  * { cv, w, h, ax, ay }, his feet (or his middle, if he's down) at (ax, ay).
  */
-export function smallSprite(look, set, view, dead = false) {
-  const key = `${look.team}|${look.id}|${look.captain ? 1 : 0}|${set}|${view}|${dead ? 1 : 0}`;
+export function smallSprite(look, set, view, dead = false, lie = dead) {
+  const key = `${look.team}|${look.id}|${look.captain ? 1 : 0}|${set}|${view}|${dead ? 1 : 0}|${lie ? 1 : 0}`;
   let sp = smalls.get(key);
   if (sp) return sp;
   const S = set === 'mid' ? MID : set === 'small' ? SMALL : TINY;
-  const v = dead ? 'front' : view === 'back' ? 'back' : view === 'front' ? 'front' : 'side';
+  const v = lie ? 'front' : view === 'back' ? 'back' : view === 'front' ? 'front' : 'side';
   let g = S[v].map((r) => r.split(''));
-  if (view === 'left' && !dead) g = g.map((r) => r.reverse());
+  if (view === 'left' && !lie) g = g.map((r) => r.reverse());
   if (dead) {
     const spots = set === 'mid' ? [[6, 3], [6, 4], [7, 2], [7, 3], [7, 4], [7, 5], [8, 3], [8, 4]] : set === 'small' ? [[2, 2], [3, 1], [3, 2], [3, 3]] : [[2, 0], [2, 1]];
     for (const [j, i] of spots) if (g[j][i] !== '.') g[j][i] = set === 'mid' && j === 7 && (i === 3 || i === 4) ? 'x' : 'X';
@@ -480,7 +481,7 @@ export function smallSprite(look, set, view, dead = false) {
   let pix = finish(cols, parts, fixed, w, h, outline);
   let ax = w / 2;
   let ay = h - m;
-  if (dead) {
+  if (lie) {
     ({ pix, w, h } = quarter({ pix, w, h }, look.id % 2 === 0));
     ax = w / 2;
     ay = h / 2;
@@ -515,6 +516,23 @@ export function fallenSprite(look) {
   const q = quarter(up, look.id % 2 === 0);
   sp = { cv: canvasOf(q.pix, q.w, q.h), w: q.w, h: q.h, ax: q.w / 2, ay: q.h / 2 };
   fallen.set(key, sp);
+  return sp;
+}
+
+const lying = new Map();
+
+/** A large figure alive but spent, lying flat on his back with an arm over his eyes or flung out (on a raft). */
+export function lyingSprite(look) {
+  const key = `${look.team}|${look.id}|${look.captain ? 1 : 0}`;
+  let sp = lying.get(key);
+  if (sp) return sp;
+  const pose = look.id % 3
+    ? { hands: [[0.06, -0.08, 0.78], [0, 0.42, 0.5]], feet: [[0, -0.16], [0, 0.05]] }
+    : { hands: [[0, -0.36, 0.3], [0, 0.36, 0.3]], feet: [[0, -0.12], [0, 0.12]] };
+  const up = figureSprite(look, pose, 'front', { blink: true });
+  const q = quarter(up, look.id % 2 === 0);
+  sp = { cv: canvasOf(q.pix, q.w, q.h), w: q.w, h: q.h, ax: q.w / 2, ay: q.h / 2 };
+  lying.set(key, sp);
   return sp;
 }
 

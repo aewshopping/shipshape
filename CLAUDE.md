@@ -29,7 +29,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `shipArt.js`, `crewArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
@@ -51,7 +51,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   light; no half-transparent pixels), painted a pixel at a time into small canvases and drawn turned and placed at
   the screen's own resolution with `imageSmoothingEnabled = false`. `pixels.js` holds the rules: a pixel of art
   is `PIXEL` (4) CSS pixels up close (from `FULL_AT` pixels of art a unit), growing finer as the view pulls back,
-  with the square root of the zoom, down to `PIXEL_FAR` (2), so far views keep their detail (`pixelSize`). The
+  with the square root of the zoom, down to `PIXEL_FAR` (1.5), so far views keep their detail (`pixelSize`). The
   level of detail (`artLevel`, pixels of art a world unit) goes in eight steps to each doubling of art, up to
   `ART_CAP`, where a sailor is `DETAIL_PX` (24) pixels tall; `scaleFor(art)` is the zoom that draws a level exactly
   (never `art * PIXEL`). `camera.js` caps the zoom there and settles onto an exact level (`#settled`) a moment after the player stops
@@ -86,7 +86,9 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   coloured with `ink()`), parts nearer the viewer over his body; light and shade and the ink outline are worked
   out after. Sprites are cached by what they show. Further off he's one of the hand-drawn smaller pictures
   (`smallSprite`). The fallen lie in a `bloodPool` painted in the ship's frame and clipped to her deck. Looks come
-  from his number, never his job; only the pose depends on the job.
+  from his number, never his job; only the pose depends on the job. `raftArt.js` draws the rafts the same way:
+  every man aboard (`raft.men`), each given a place and an attitude for that raft (`planOf`: one hails from a cask,
+  drawn over the rest; others sit, slump, lie, `lyingSprite`, or reach toward the nearest ship, `toward`).
 * **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, ships' shadows, fans, arcs, course and ghost, foam,
   ships, grapple lines, smoke and shot, markers. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
