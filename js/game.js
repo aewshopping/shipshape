@@ -35,6 +35,12 @@ function loadSettings() {
   const ok = Number.isFinite(crew) && crew >= CREW.countMin && crew <= CREW.countMax;
   return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, crew: ok ? Math.round(crew) : DEFAULT_SETTINGS.crew };
 }
+/** The watch speed last chosen, or normal speed (where the browser keeps nothing, as in a sandboxed frame). */
+function loadSpeed() {
+  let saved = NaN;
+  try { saved = Number(localStorage.getItem(SPEED_KEY)); } catch { /* storage refused: normal speed */ }
+  return SPEEDS.includes(saved) ? saved : 1;
+}
 /** Frames a second while nothing on the map is moving (planning, between turns): the sea barely stirs, and it saves the battery. */
 const IDLE_FPS = 30;
 
@@ -67,7 +73,7 @@ export class Game {
     this.curtain = false;     // two players: the handover screen is up
     this.score = { player: 0, enemy: 0 }; // two players: battles won this session
     this.settings = loadSettings();
-    this.speed = SPEEDS.includes(Number(localStorage.getItem(SPEED_KEY))) ? Number(localStorage.getItem(SPEED_KEY)) : 1;
+    this.speed = loadSpeed();
     this.turn = 1;
     this.simTime = 0;
     this.acc = 0;
