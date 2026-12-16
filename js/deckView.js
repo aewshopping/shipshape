@@ -144,13 +144,23 @@ export class DeckView {
 
     let alert = '';
     let cls = 'bad';
+    const boarders = b.other ? b.other.crew.filter((c) => c.alive && !c.prisoner && c.aboard === b).length : 0;
+    const held = b.prisoners.length;
     if (ship.sinking) alert = 'She’s foundering!';
+    else if (ship.captured) alert = 'Carried by boarders: her people are prisoners';
     else if (ship.struck) alert = 'She has struck her colours';
+    else if (boarders) alert = `${boarders} enemy boarder${boarders === 1 ? '' : 's'} on her deck!`;
     else if (!b.helm.hand) alert = 'Nobody at the helm: she can’t steer!';
     else if (!b.workingPumps && (b.inflow > 0.05 || b.water > 0.5)) alert = 'Both pumps wrecked!';
     else if (rising) alert = 'Taking on water faster than she pumps';
-    else if (!b.captain.alive) {
+    else if (ship.lash) {
+      alert = 'Grappled to the enemy';
+      cls = 'warn';
+    } else if (!b.captain.alive) {
       alert = 'Captain killed: a hand has the helm';
+      cls = 'warn';
+    } else if (held) {
+      alert = `${held} prisoner${held === 1 ? '' : 's'} in her hold`;
       cls = 'warn';
     }
     this.values.alert.classList.toggle('hidden', !alert);

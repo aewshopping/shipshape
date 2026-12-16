@@ -7,6 +7,7 @@ import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD, MUSKET } from './config.js';
 import { arcTarget } from './ship.js';
 import { entryFace, insideHull, insideRigging, hullContact, edgeFace, toLocal } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
+import { Boarding } from './boarding.js';
 
 let ballId = 1;
 
@@ -139,6 +140,7 @@ export class Combat {
     this.time = 0;
     this.aims = new Map(); // firing ship -> [{ off, t }]: where her guns have lately aimed on the enemy
     this.waiting = new Map(); // gun -> when it first bore but held for a fresh spot
+    this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
   }
 
   reset() {
@@ -147,6 +149,7 @@ export class Combat {
     this.events.length = 0;
     this.aims.clear();
     this.waiting.clear();
+    this.boarding.reset();
   }
 
   /** Drain events produced since the last call. */
@@ -163,6 +166,7 @@ export class Combat {
     this.#updateQueue(dt);
     this.#updateBalls(dt, ships);
     this.#collisions(ships);
+    this.boarding.update(dt, ships, this.events);
     this.#fate(ships);
   }
 
@@ -259,19 +263,26 @@ export class Combat {
   }
 
   /**
-   * Musketry: each marksman at the rail with a loaded musket picks a man on
-   * the enemy's deck within range and fires. The ball is traced across her
-   * deck from where he stands.
+   * Musketry: each marksman at the rail (or standing to repel boarders) with
+   * a loaded musket picks an enemy within range, on the enemy's deck or a
+   * boarder on his own, and fires; never into a fight hand to hand. The ball
+   * is traced across the deck the man he aimed at stands on, and strikes the
+   * first man in its path, friend or foe.
    */
   #muskets(ships) {
     for (const ship of ships) {
       if (!ship.alive) continue;
-      const foe = ships.find((s) => s !== ship && s.alive);
+      const foe = ships.find((s) => s !== ship && !s.sinking);
       if (!foe) continue;
-      if (Math.hypot(foe.x - ship.x, foe.y - ship.y) > MUSKET.range + SHIP.length) continue;
       const shooters = ship.board.marksmen();
       if (!shooters.length) continue;
-      const targets = foe.board.crew.filter((c) => c.alive).map((c) => ({ c, ...toWorld(foe, c.x, c.y) }));
+      const near = Math.hypot(foe.x - ship.x, foe.y - ship.y) <= MUSKET.range + SHIP.length;
+      const targets = [];
+      for (const deck of near ? [foe, ship] : [ship]) {
+        for (const c of deck.board.onDeck()) {
+          if (c.alive && c.team !== ship.team && !c.fight) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
+        }
+      }
       if (!targets.length) continue;
       const sway = MUSKET.spread + MUSKET.turnSpread * Math.abs(ship.turnRate);
       for (const m of shooters) {
@@ -283,13 +294,14 @@ export class Combat {
         const ang = Math.atan2(t.y - from.y, t.x - from.x) + gauss() * sway;
         m.musket = MUSKET.reload * rand(0.8, 1.2);
         m.firedAge = 0;
-        // Into the target ship's frame.
-        const o = toLocal(foe, from.x, from.y);
-        const rel = ang - foe.heading;
+        // Into the frame of the deck he's firing across.
+        const deck = t.deck;
+        const o = toLocal(deck, from.x, from.y);
+        const rel = ang - deck.heading;
         // Too high or too low and it misses everyone; that gets likelier with distance.
         const level = Math.abs(gauss() * sway * dist) < MUSKET.manHeight / 2;
-        const res = foe.board.musketHit({ ox: o.x, oy: o.y, dx: Math.cos(rel), dy: Math.sin(rel), dist, level });
-        this.events.push({ type: 'musket', ship: foe, by: ship, x: from.x, y: from.y, dirX: Math.cos(ang), dirY: Math.sin(ang), ...res });
+        const res = deck.board.musketHit({ ox: o.x, oy: o.y, dx: Math.cos(rel), dy: Math.sin(rel), dist, level, by: m });
+        this.events.push({ type: 'musket', ship: deck, by: ship, x: from.x, y: from.y, dirX: Math.cos(ang), dirY: Math.sin(ang), ...res });
       }
     }
   }
@@ -312,8 +324,13 @@ export class Combat {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
       } else if (s.board.crewAlive <= s.board.strikeAt || s.board.workingGuns <= CREW.strikeGuns) {
-        s.strike();
-        this.events.push({ type: 'struck', ship: s });
+        // With the enemy alongside or aboard, she is carried and her people made prisoner.
+        const by = ships.find((o) => o !== s && o.alive);
+        if (by && this.boarding.boardedBy(s, by)) this.boarding.carry(s, by, this.events);
+        else {
+          s.strike();
+          this.events.push({ type: 'struck', ship: s });
+        }
       }
     }
   }
@@ -461,8 +478,9 @@ export class Combat {
         struck.x -= normal.x * sep * 0.5;
         struck.y -= normal.y * sep * 0.5;
 
-        // Hulls that touched a moment ago are still grinding together, not a new blow.
-        const grinding = striker.contacts.has(struck.id);
+        // Hulls that touched a moment ago are still grinding together, not a new blow;
+        // ships lashed together only grind.
+        const grinding = striker.contacts.has(struck.id) || !!this.boarding.linkOf(a, b);
         striker.contacts.set(struck.id, 0.8);
         struck.contacts.set(striker.id, 0.8);
         if (grinding || closing < RAM.minClosing) continue;

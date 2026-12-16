@@ -151,8 +151,8 @@ and what it hits is what gets damaged.
   assigned automatically, in this order:
   1. the helm (see below)
   2. the pumps, when there's water in the hold
-  3. the boarding party, when she's grappled to the enemy and ordered to board (see **Boarding**)
-  4. repelling boarders, when she's grappled but not boarding, or has enemies on her deck
+  3. the boarding party, when she's grappled to the enemy (or has enemies on her deck) and ordered to board (see **Boarding**)
+  4. repelling boarders, when she's grappled or has enemies on her deck, and isn't ordered to board
   5. the active guns (see **Gunnery**)
   6. loading the idle guns
   7. plugging leaks
@@ -176,7 +176,8 @@ and what it hits is what gets damaged.
   runs to the wheel. That usually takes about a second, and until he gets there she holds her heading. The same
   happens whenever the man at the helm is killed.
 * **Muskets.** Hands with nothing else to do line the rail facing the enemy and take pot shots at her crew:
-  gunners, pumpers, carpenters, anyone. Each musket ball is traced across her deck like a cannonball. It hits the
+  gunners, pumpers, carpenters, anyone (and so do hands standing to repel boarders, at boarders on their own deck
+  too, but never into a fight hand to hand). Each musket ball is traced across her deck like a cannonball. It hits the
   first man in its path, if it isn't too high or too low, and harms only the crew, never the ship. Muskets reload
   slowly, are reached only at close range (within about 50 units) and miss more as the range grows. Expect them to
   kill a few men in a close fight.
@@ -193,7 +194,8 @@ and what it hits is what gets damaged.
   of her turning. Losing the foremast alone cuts her turning by more than half. The pale fan shows exactly what
   she can still reach. Sails shot away in the middle of a turn also stop her turning as hard as planned.
 * **Striking her colours.** A ship surrenders if she is down to 15% of her complement (6 of 40) or 1 working gun.
-  That counts as a win.
+  That counts as a win. If she strikes while the enemy is lashed alongside or has boarders on her deck, she is
+  carried as if by boarding, and her people are made prisoner (see **Boarding**).
 
 ### The ship's condition panel
 
@@ -205,8 +207,9 @@ panel. It shows that ship's figures (to see her men at work, zoom in on her on t
 
 * **Hold** (how full of water she is, with ▲ while it's rising), **Crew** (hands left of those she sailed with), **Guns** (still mounted, of all she carries)
   and **Sails**: gold when they're getting bad, red when they're dangerous.
-* one warning, only when something is wrong: nobody at the helm, both pumps wrecked, water gaining on the pumps,
-  her captain killed, or that she's foundering or has struck.
+* one warning, only when something is wrong: enemy boarders on her deck, nobody at the helm, both pumps wrecked,
+  water gaining on the pumps, grappled to the enemy, her captain killed, prisoners in her hold, or that she's
+  foundering, has struck or has been carried by boarders.
 * the repairs under way, each with a bar that fills as the work goes on and how far it has got: plugging each
   leak (and where it is), rebuilding a wrecked pump, mending each sail. Each shows how many hands are at it, or
   whether they're on the way or still waiting for someone free. Masts lost over the side are listed too (they
@@ -228,7 +231,8 @@ tell the two crews apart when they're mixed together) and his own hat, and he lo
 what he's doing changes. You'll see men sponging and ramming home a gun, heaving up the next shot, standing by with
 a glowing linstock, clapping their hands to their ears as the gun goes off, throwing their weight up and down on a
 pump's brake (even while you plan), kneeling to hammer a plank over a hole, hauling hand over hand on a line, and
-aiming, firing and reloading muskets. Others run to a new post. Hands with nothing to do wait in the waist, looking
+aiming, firing and reloading muskets. Grapplers lean back on their lines, the boarding party waits with cutlasses
+raised and then charges across, and men locked in a fight hand to hand slash at each other. Others run to a new post. Hands with nothing to do wait in the waist, looking
 about, tapping a foot, stretching or dancing a hornpipe. The captain is at the wheel. The fallen lie still on their
 backs where they dropped, in a pool of blood, their hats knocked off; further out, each is a red blot on her deck.
 The sea fountains up through every open leak below the waterline, higher for a bigger hole. The paths of recent
@@ -246,6 +250,60 @@ screen high.
 * Stern rams do a little more, and bow-to-bow far less. Glancing blows, brushing bows and side-by-side scrapes open
   only small leaks.
 * The rammer's bow is damaged too, and the impact kills most of its way. The victim is shoved aside.
+
+### Boarding
+
+* **Two orders.** Over the guns, on the left, are two toggles. **Grapple** (a grappling iron, key **G**) means
+  "grapple her when she's in reach"; it starts off. **Board** (crossed cutlasses, key **B**) means "board her once
+  we're grappled"; it starts on. Turned off it becomes **Defend** (a shield): stand to repel boarders. Both are
+  standing orders, given while you plan, like the order to fire.
+* **Grappling.** When the ships close to within about 16 units of hull, four hands of a ship ordered to grapple
+  run to her rail nearest the enemy, straight after the man at the helm. Once the gap is down to half a beam (5.5
+  units) and the ships aren't passing too fast (closing or passing at under 9 units a second), they throw the
+  irons. Either ship's grapplers can do it. The irons bite where the two hulls are nearest, so the ships can be
+  grappled side to side, bow to side, stern to bow: however they came together. The lines are hauled in, pulling the
+  ships together at that point at 4 units a second, and the two ships come to sail at the same speed, between the
+  speeds their own courses would give them. Lashed together, their hulls grind but don't ram.
+* **Holding on.** The ships stay lashed while a single grappler of either ship is still holding a line, with his
+  captain still ordering it. Grapplers hold on through a fight hand to hand (at a disadvantage: it isn't their
+  job), until they're killed. Turn **Grapple** off and your grapplers cast off; if the enemy's are still holding,
+  you stay lashed until they cast off or are cut down.
+* **Crossing.** Once the ships are drawn close enough to jump (a gap of about 2 units), a ship ordered to board
+  sends her boarding party across where the hulls are nearest. How many go is set by where **Boarding party**
+  stands in her crew orders: every hand not needed for a duty above it. Each boarder makes for the nearest enemy
+  on the deck he's on who isn't already fighting, and takes him on. When there's nobody left to fight on that deck,
+  he crosses back to fight any boarders on his own. A ship with enemies on her deck sends her boarding party at
+  them too, lashed or not. Turn **Board** off and your boarders aboard her come back while the ships are lashed.
+* **Repelling boarders.** A grappled ship that isn't boarding (or has boarders aboard) puts hands, as many as the
+  crew orders allow, in a ring back from where the ships meet. They stand fast and shoot their muskets, reloading
+  between shots, until a boarder engages one of them. The captain never boards and never shoots, but fights if
+  he's attacked.
+* **Hand to hand.** Each fight is one man against one and lasts about a second. It's an even chance, with each
+  man's strength multiplied by what applies to him: **×1.25** on his own deck while his captain lives, **×0.5** if
+  he was caught at another job (a gun, a pump, the grapples; not repelling boarders) and **×2** for a captain. His
+  chance is his strength over the sum of both. The loser is killed. A man fighting can't work his gun or pump, and
+  can't be picked out by a marksman. "Hand to hand: 3 killed" goes up over the ship who lost them.
+* **Carried by boarders.** A boarded ship yields when her men number less than half the enemy on her deck, or
+  less than a quarter while her captain lives. While the ships are lashed together all her men count, wherever
+  they are; once they drift apart, only those on her own deck. Every man of hers still standing is made prisoner:
+  in her own hold, or in the enemy's if he was aboard her. The boarders become her prize crew.
+* **Cut off.** If the ships drift apart with boarders on the enemy's deck (their grapplers dead or cast off),
+  those boarders can't get home. They fight on while they number at least half of her men on that deck, and
+  surrender as soon as they don't, to sit out the battle as prisoners in her hold. If the ships grapple again, the
+  usual rules apply again.
+* **The prize.** Take a ship and the result screen asks what to do with her. **Sail her** keeps her as your prize.
+  If the ships are still lashed together you choose her prize crew, how many of your hands go aboard her, with −
+  and +; once they've drifted apart, whoever is aboard her stays. **Scuttle her** sends her to the bottom: her
+  people (your prisoners) and your men aboard her take to a raft, though your men step back aboard your own ship if
+  she's still alongside. The computer always keeps a ship it takes, with half its hands aboard.
+* **Rafts.** When a ship sinks under fire, half her men on deck reach a raft and the rest drown, and any prisoners
+  in her hold go down with her. A raft drifts to a stop and is picked up by the first ship to come alongside it
+  (within 3 units of her hull): her own men go back to work, anyone else into her hold as prisoners. A raft can't
+  be shot. A side with only a raft left has lost.
+* **The computer** grapples only when it has half as many hands again as you, boards only with a fifth more, and
+  otherwise stands to repel boarders.
+* **Her condition panel** warns of enemy boarders on her deck, of being grappled, of being carried, and of the
+  prisoners in her hold.
 
 Both ships have exactly the same speed, turning, guns, crew and range.
 
@@ -266,9 +324,10 @@ All code is plain ES modules in `js/`:
 | `movement.js` | Turning movement with momentum (speed window per turn), sail speed cap and steering loss, drag-to-command search |
 | `ship.js` | Ship state (momentum-driven speed, top speed from canvas, flooding and crew), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot and musket balls across the deck |
-| `hitbox.js` | Hull outline and rigging volumes; which face was struck; hull-to-hull contact |
+| `hitbox.js` | Hull outline and rigging volumes; which face was struck; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | "Fire as she bears" orders (gun by gun), laying the guns, cannonball flight, hull and rigging hits, musketry, ramming, collisions, sinking and striking |
-| `ai.js` | Enemy captain: scores moves for broadsides, raking, ramming and safety; decides when to order fire; picks ammo |
+| `boarding.js` | Grappling and the lines hauling the ships together, the boarding party and repelling boarders, fights hand to hand, ships carried and boarders cut off, prisoners, prizes and rafts |
+| `ai.js` | Enemy captain: scores moves for broadsides, raking, ramming and safety; decides when to order fire, grapple and board; picks ammo |
 | `sea.js` | The cartoon sea and its wave crests |
 | `shipArt.js` | Draws a ship from above: hull, deck, guns, pumps, masts and sails, holes, water in the hold, the wheel, and her crew at work (dots from far off, figures close to) |
 | `shipView.js` | A ship on the map: recoil, shudder, wake, damage smoke and sinking |
@@ -280,7 +339,7 @@ All code is plain ES modules in `js/`:
 | `deckView.js` | The ship's condition panel: her figures, a warning, the repairs under way, and the crew orders |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
-Game logic (`movement`, `ship`, `shipboard`, `combat`, `ai`) has no rendering dependencies, so it can run headless in Node.
+Game logic (`movement`, `ship`, `shipboard`, `combat`, `boarding`, `ai`) has no rendering dependencies, so it can run headless in Node.
 
 ## Version 1 scope
 

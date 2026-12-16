@@ -610,6 +610,30 @@ button {
   box-shadow: 0 6px 0 #275a73, 0 10px 22px rgba(0, 0, 0, 0.3);
 }
 
+/* A prize taken: sail her (choosing her prize crew while the ships are still lashed together) or scuttle her. */
+.prize {
+  margin: 4px 0 18px;
+  padding: 12px 10px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.prize-q { margin: 0 0 10px; font-size: 17px; }
+.prize-crew { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; font-size: 17px; }
+.prize-crew span { white-space: nowrap; }
+.prize-crew b { min-width: 72px; font-size: 19px; white-space: nowrap; }
+.prize .btn-row .btn { font-size: 18px; min-height: 50px; padding: 0 6px; white-space: nowrap; }
+.prize .prize-done { margin: 0; }
+/* With the prize to settle as well, the result card tightens up to fit a phone. */
+@media (max-height: 760px) {
+  .panel.has-prize { padding: 14px 14px 16px; }
+  .panel.has-prize h2 { font-size: 30px; margin-bottom: 4px; }
+  .panel.has-prize .subtitle { margin: 2px 0 6px; font-size: 16px; }
+  .panel.has-prize .prize { margin: 4px 0 10px; padding: 8px; }
+  .panel.has-prize .prize-q { margin-bottom: 6px; font-size: 16px; }
+  .panel.has-prize .prize-crew { margin-bottom: 8px; font-size: 16px; }
+  .panel.has-prize .btn-row .btn { min-height: 50px; font-size: 18px; }
+}
+
 .result-win h2 { color: var(--gold); }
 .result-lose h2 { color: #ff8a80; }
 .result-draw h2 { color: #c9e7ff; }
@@ -1030,8 +1054,10 @@ body.title #deck-panel { display: none; }
 
 /* Hands aboard: a stepper, and the muster of men it makes, one dot a man. */
 .crew-set { display: flex; align-items: center; gap: 10px; }
-.crew-set .step {
+.crew-set .step,
+.prize-crew .step {
   flex: 0 0 48px;
+  width: 48px;
   height: 48px;
   border-radius: 50%;
   font-size: 28px;
@@ -1041,8 +1067,10 @@ body.title #deck-panel { display: none; }
   color: #3b2300;
   box-shadow: 0 4px 0 #b86f00;
 }
-.crew-set .step:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
-.crew-set .step:disabled { opacity: 0.35; cursor: default; }
+.crew-set .step:active:not(:disabled),
+.prize-crew .step:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
+.crew-set .step:disabled,
+.prize-crew .step:disabled { opacity: 0.35; cursor: default; }
 .crew-num { flex: 0 0 46px; text-align: center; font-size: 30px; font-weight: 900; }
 .muster {
   flex: 1 1 auto;

@@ -185,6 +185,35 @@ export class Audio {
     this.boom(0.6, 0);
   }
 
+  /** Steel on steel: cutlasses meeting hand to hand. */
+  clash(volume = 0.5) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const src = this.#noiseSource();
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 3500;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.2 * volume, now + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+    src.connect(hp).connect(g).connect(this.master);
+    src.start(now);
+    src.stop(now + 0.08);
+    // The ring of the blades, slightly out of tune with each other.
+    for (const f of [2400 + Math.random() * 600, 3700 + Math.random() * 500]) {
+      const o = this.ctx.createOscillator();
+      o.frequency.value = f;
+      const og = this.ctx.createGain();
+      og.gain.setValueAtTime(0.0001, now);
+      og.gain.exponentialRampToValueAtTime(0.05 * volume, now + 0.004);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      o.connect(og).connect(this.master);
+      o.start(now);
+      o.stop(now + 0.4);
+    }
+  }
+
   bell() {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;

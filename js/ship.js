@@ -18,14 +18,21 @@ export class Ship {
     this.heading = heading;
     this.alive = true;     // false once she founders or strikes her colours
     this.sinking = false;
-    this.struck = false;   // surrendered: too few crew left to fight her
+    this.struck = false;   // surrendered: too few crew left to fight her, or taken by boarders
+    this.captured = false; // taken by boarders: her people are prisoners
+    this.capturedBy = null;
+    this.prize = null;     // once taken: 'sail' (kept as a prize) or 'scuttle'
     this.sinkTime = 0;     // seconds of simulation since sinking began
     this.foe = null;       // the enemy ship, so the crew know which guns to load first
     // Which shot the crews load into each battery. Guns, crew, water and
     // masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
     this.board = new Shipboard(this.ammo, crew);
-    for (const c of this.board.crew) c.team = team; // his ship's colours, wherever he is
+    // His ship and her colours, wherever he is.
+    for (const c of this.board.crew) {
+      c.team = team;
+      c.home = this;
+    }
 
     this.speed = stats.startSpeed; // actual current speed
     this.turnRate = 0;
@@ -40,6 +47,12 @@ export class Ship {
     this.orders = { port: true, starboard: true, grapple: false, board: true };
     this.activeOrders = { port: false, starboard: false, grapple: false, board: true };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
+    // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
+    this.lash = null;
+    this.ownSpeed = this.speed; // the speed her own sails and helm would give her
+    // What her officers see of a boarding (boarding.js): where to throw the
+    // irons, muster the boarding party, or stand to repel boarders.
+    this.melee = {};
   }
 
   /** How many hands she sailed with. */
@@ -170,6 +183,9 @@ export class Ship {
         // Sails shot away mid-turn: lose way as fast as the ship can.
         v = Math.max(cap, this.speed - (this.stats.decel / TURN_TIME) * dt);
       }
+      this.ownSpeed = v;
+      // Grappled, the two ships come to sail as one.
+      if (this.lash) v += (this.lash.speed - v) * this.lash.grip;
       this.speed = v;
       // Keep to the planned track: turn in proportion to the distance sailed.
       // Sails shot away mid-turn also leave her unable to turn as hard as planned,
@@ -191,7 +207,7 @@ export class Ship {
       if (t <= dt) this.contacts.delete(id);
       else this.contacts.set(id, t - dt);
     }
-    if (this.alive) this.board.update(dt, { facing: this.#facing(), active: this.#activeSides() });
+    if (this.alive) this.board.update(dt, { facing: this.#facing(), active: this.#activeSides(), ...this.melee });
   }
 
   /** The hold is full: she founders. */
@@ -205,6 +221,13 @@ export class Ship {
   strike() {
     this.alive = false;
     this.struck = true;
+  }
+
+  /** Carried by boarders: she strikes to `by`, and her people are made prisoner. */
+  capture(by) {
+    this.strike();
+    this.captured = true;
+    this.capturedBy = by;
   }
 }
 
