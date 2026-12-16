@@ -88,7 +88,10 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   `board.crew`, and counts of hands in the fight skip prisoners and rafts (`crewAlive` does). New events:
   `grapple`, `castOff`, `boarded`, `melee`, `captured`, `yield`, `raft`, `rescued`, `tangle`.
   Grapplers stand where `predictMeeting` says the hulls will first come within reach (each ship holding her speed
-  and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s). A hard ram calls `boarding.tangle`: a link
+  and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s for each pair, `meets`). Consorts (ships of
+  one team) skip `#pair` unless a link already holds them (a collision can foul them together). A pair far apart,
+  unlinked and with neither ordered to grapple gets the `FAR` gap instead of `hullGap`: nothing then reads it but
+  the repellers' spot, which needs no measuring. A hard ram calls `boarding.tangle`: a link
   with `ram` set and `tangled` seconds left (the rest of the turn and `RAM.tangleTurns` more), which holds whatever
   the grapplers do, shares their way at once (`grip` 1, the helm at ×`GRAPPLE.helm`) and on expiry becomes a grapple if
   either side is holding, else casts off (`castOff` with `untangled`).
@@ -97,6 +100,12 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   after `boarding.update`, so the lines can't leave one hull inside another. `hullContact` (a corner of one hull
   inside the other) now only decides whether contact is a ram, and where. Anything else that moves a ship by hand
   must run before `#keepApart`.
+* **Every pair, every step, so keep it cheap.** Hull tests run for each pair of ships 60 times a second, which is
+  what grows fastest with a fleet. `hullsApart` (two middles further apart than twice `HULL_RADIUS`) rejects a
+  pair before any exact test, `hullShape` keeps each ship's outline and edge normals until she moves or turns
+  (`ship.hullCache`; never change what `hullPolygon` returns), and `beyondShot` lets a ball skip a ship it can't
+  reach before `insideHull`/`insideRigging`. A shortcut like these must give exactly the same results: check with a
+  seeded run (below).
 * **Lashed ships move as one.** `link.vel` is the mean of both ships' own way (`ownSpeed` along each heading);
   `Ship.velocity`/`#way` blend her own way toward it by `link.grip` (1 at once for a ram lock), so lashed ships make
   the same way whichever way each points. While `ship.lash` is set, `Ship.step` caps her speed with `lashWay`,
@@ -195,7 +204,10 @@ There is no test suite. Check changes in two ways.
    for (let t = 0; t < TURN_TIME; t += SIM_STEP) { a.step(SIM_STEP); b.step(SIM_STEP); c.update(SIM_STEP, [a, b]); c.takeEvents(); }
    ```
 
-   Average over many runs (it's random) and compare before and after a change. For whole battles, have
+   Average over many runs (it's random) and compare before and after a change. A change that should only make
+   things faster should change nothing at all: replace `Math.random` with a seeded generator, run a few battles, and
+   compare a fingerprint of every event and the ships' final state before and after (2 ships: about 70 µs a sim
+   step on a desktop; 16 ships, 8 a side: about 0.9 ms). For whole battles, have
    `planEnemyMove` from `ai.js` steer both ships. Rough balance, as of the last tuning:
    * a battle lasts about 26 turns on average at 40 hands (median about 23), since about a third of the round shot
      striking below the waterline lodges without holing her (`AMMO.round.breach` 0.65). About 1 AI battle in 20 is

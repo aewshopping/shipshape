@@ -9,7 +9,7 @@
 // ship he's on, or on a raft.
 
 import { GRAPPLE, MELEE, RAFT, RAM, SHIP, TURN_TIME } from './config.js';
-import { hullGap, toLocal } from './hitbox.js';
+import { hullGap, hullsApart, toLocal } from './hitbox.js';
 import { deckSpot } from './shipboard.js';
 import { rand } from './util.js';
 
@@ -54,6 +54,9 @@ function predictMeeting(a, b) {
   }
   return null;
 }
+
+/** The gap between ships too far apart to be worth measuring: no reach, no place on either hull. */
+const FAR = Object.freeze({ dist: Infinity, pa: null, pb: null, la: Object.freeze({ x: 0, y: 0 }), lb: Object.freeze({ x: 0, y: 0 }) });
 
 /** How hard a ship is to swing, for her mass: a plank of her length and beam turning about its middle. */
 const SWING = (SHIP.length ** 2 + SHIP.beam ** 2) / 12;
@@ -123,7 +126,7 @@ export class Boarding {
     this.fights = [];     // men fighting hand to hand, one against one: { sides: [[a], [b]], deck, t }
     this.rafts = [];      // { id, x, y, vx, vy, men, age }
     this.throwing = new Map(); // ship -> seconds her grapplers have stood ready at the rail
-    this.meet = null;     // where the ships will meet, as last judged (#meeting)
+    this.meets = new Map(); // each pair's meeting place, as last judged (#meeting)
   }
 
   reset() {
@@ -131,7 +134,7 @@ export class Boarding {
     this.fights.length = 0;
     this.rafts.length = 0;
     this.throwing.clear();
-    this.meet = null;
+    this.meets.clear();
   }
 
   /** The lashing between two ships, if they're grappled. */
@@ -154,7 +157,13 @@ export class Boarding {
     this.#abandonShips(ships, events);
     this.#swings(dt, events);
     for (let i = 0; i < ships.length; i++) {
-      for (let j = i + 1; j < ships.length; j++) this.#pair(dt, ships[i], ships[j], events);
+      for (let j = i + 1; j < ships.length; j++) {
+        const a = ships[i];
+        const b = ships[j];
+        // Consorts don't grapple or board each other; but hulls fouled in a collision are worked free all the same.
+        if (a.team === b.team && !this.linkOf(a, b)) continue;
+        this.#pair(dt, a, b, events);
+      }
     }
     this.#boarders(ships, events);
     this.#fight(dt, events);
@@ -208,10 +217,11 @@ export class Boarding {
    * every tenth of a second.
    */
   #meeting(dt, a, b) {
-    const m = this.meet;
-    if (m && m.a === a && m.b === b && (m.age += dt) < 0.1) return m.at;
+    const key = `${a.id}|${b.id}`;
+    const m = this.meets.get(key);
+    if (m && (m.age += dt) < 0.1) return m.at;
     const at = predictMeeting(a, b);
-    this.meet = { a, b, age: 0, at };
+    this.meets.set(key, { age: 0, at });
     return at;
   }
 
@@ -223,7 +233,10 @@ export class Boarding {
       if (link) this.#castOff(link, events);
       return;
     }
-    const gap = hullGap(a, b);
+    // Ships far apart, neither lashed nor ordered to grapple, need no measuring:
+    // nothing below asks how far apart they are but the grapplers.
+    const gap = !link && !a.activeOrders.grapple && !b.activeOrders.grapple && hullsApart(a, b, GRAPPLE.standBy + 1)
+      ? FAR : hullGap(a, b);
     const va = a.velocity;
     const vb = b.velocity;
     const rel = Math.hypot(va.x - vb.x, va.y - vb.y);

@@ -5,7 +5,7 @@
 
 import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD, MUSKET } from './config.js';
 import { arcTarget } from './ship.js';
-import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal } from './hitbox.js';
+import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 import { Boarding } from './boarding.js';
 
@@ -462,7 +462,7 @@ export class Combat {
 
       let consumed = false;
       for (const s of ships) {
-        if (s === b.owner || s.sinkTime > 3) continue;
+        if (s === b.owner || s.sinkTime > 3 || beyondShot(s, b.x, b.y)) continue;
 
         if (insideHull(s, b.x, b.y, b.h)) {
           const face = entryFace(s, p0, b);
