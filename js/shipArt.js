@@ -59,7 +59,32 @@ const RID = Object.fromEntries(RAMP_IDS.map((k, i) => [k, i]));
 const WORDS = RAMP_IDS.map((r) => R[r].map(word));
 const LAYER = { hull: 1, fitting: 2, sail: 3, mast: 4, flag: 5 };
 const SHADOW = word(R.sea[2]);
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/** Smooth noise over her deck, about a unit and a half to a swell: the ragged edge of the water in her waist. */
+function swell(lx, ly, k) {
+  const u = lx / 1.6;
+  const v = ly / 1.6;
+  const i = Math.floor(u);
+  const j = Math.floor(v);
+  const fu = u - i;
+  const fv = v - j;
+  const su = fu * fu * (3 - 2 * fu);
+  const sv = fv * fv * (3 - 2 * fv);
+  const a = hash(i, j, k) + (hash(i + 1, j, k) - hash(i, j, k)) * su;
+  const b = hash(i, j + 1, k) + (hash(i + 1, j + 1, k) - hash(i, j + 1, k)) * su;
+  return a + (b - a) * sv;
+}
+
+/**
+ * How high water must stand in her hold to come over her deck at (lx, ly),
+ * from 0 to about 1: it shows first in the waist, low amidships, and creeps
+ * out toward her rails and up onto the quarterdeck and forecastle last.
+ */
+function floodsAt(lx, ly) {
+  const hw = Math.max(0.5, deckHalfWidth(lx));
+  const raised = lx < -8 || lx > 9.5 ? 0.12 : 0;
+  return 0.5 * Math.abs(lx - 1) / 17 + 0.25 * Math.abs(ly) / hw + raised + 0.28 * swell(lx, ly, 9) - 0.05;
+}
 
 /** Whether a point in her frame is on her deck, inside the bulwarks (where blood can lie). */
 const onDeck = (lx, ly) => Math.abs(ly) < deckHalfWidth(lx) - 1.2;
@@ -312,16 +337,25 @@ function shipSprite(team, art, bin, b, struck) {
   const fix = new Uint8Array(n); // painted already in its final tone: no outline
   const set = (k, r, t) => { ramp[k] = RID[r]; tone[k] = t; fix[k] = 1; };
   const cell = (lx, ly) => [Math.floor((lx - PLAN.x0) * art + 1), Math.floor((ly - PLAN.y0) * art + 1)];
-  // Water in her hold shows through as her deck floods, more of it the deeper it is.
+  // Water in her hold comes up over her deck as she floods: a pool in her waist
+  // that spreads the deeper it is, darker where it's deep, with her boards
+  // darkened by the wet just beyond its edge and a glint here and there.
   const flood = Math.min(1, b.floodFrac);
   if (flood > 0.03) {
     const wood = RID.wood;
-    const lim = flood * 16 * 0.85;
+    const lim = flood * 1.05;
+    const wet = 0.06;
     for (let j = 1; j < gh - 1; j++) {
+      const ly = PLAN.y0 + (j - 0.5) / art;
       for (let i = 1; i < gw - 1; i++) {
         const k = j * gw + i;
-        if (layer[k] !== LAYER.hull || part[k] !== 0 || ramp[k] !== wood || tone[k] < 3) continue;
-        if (BAYER[(j & 3) * 4 + (i & 3)] < lim) set(k, 'sea', tone[k] >= 5 ? 3 : 2);
+        if (layer[k] !== LAYER.hull || (part[k] !== 0 && part[k] !== 2) || ramp[k] !== wood || tone[k] < 3) continue;
+        const lx = PLAN.x0 + (i - 0.5) / art;
+        const d = lim - floodsAt(lx, ly);
+        if (d < -wet) continue;
+        if (d < 0) set(k, 'wood', tone[k] - 1);
+        else if (hash(i, j, 77) < 0.015) set(k, 'sea', 5);
+        else set(k, 'sea', d > 0.16 ? 2 : 3);
       }
     }
   }

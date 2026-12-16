@@ -50,9 +50,11 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Pixel art.** Everything on the map is pixel art in the 64 colours of `palette.js` (ramps, dark to
   light; no half-transparent pixels), painted a pixel at a time into small canvases and drawn turned and placed at
   the screen's own resolution with `imageSmoothingEnabled = false`. `pixels.js` holds the rules: a pixel of art
-  is `PIXEL` (4) CSS pixels once the view is still; the level of detail (`artLevel`, pixels of art a world unit)
-  goes in eight steps to each doubling of zoom, up to `ART_CAP`, where a sailor is `DETAIL_PX` (24) pixels tall.
-  `camera.js` caps the zoom there and settles onto an exact level (`#settled`) a moment after the player stops
+  is `PIXEL` (4) CSS pixels up close (from `FULL_AT` pixels of art a unit), growing finer as the view pulls back,
+  with the square root of the zoom, down to `PIXEL_FAR` (2), so far views keep their detail (`pixelSize`). The
+  level of detail (`artLevel`, pixels of art a world unit) goes in eight steps to each doubling of art, up to
+  `ART_CAP`, where a sailor is `DETAIL_PX` (24) pixels tall; `scaleFor(art)` is the zoom that draws a level exactly
+  (never `art * PIXEL`). `camera.js` caps the zoom there and settles onto an exact level (`#settled`) a moment after the player stops
   pinching (`zoomHeld`). Things drawn upright on the screen (men, marks, particles) snap to device pixels with
   `snapper`. The sun (`SUN`) stands in the upper left of the screen: a ship or gun is lit for one of `BINS` (16)
   headings to it (`sunBin`), and shadows fall away from it on the water. Each shape is outlined in a darker colour
@@ -61,7 +63,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **One painter for every ship.** `ShipArt` (`shipArt.js`) paints a ship from above at the map's scale
   (`shipView.js`). `matAt` says what her plan shows at each point ([ramp, tone, layer, part]); `basePlan` paints it
   per level, sun bin and state of masts, pumps and colours (the slow part, cached), and `shipSprite` adds holes and
-  flooding (`damageKey`) and the outlines, giving her deck (`cv`), rig (`top`) and two shadow silhouettes. Guns are
+  flooding (`damageKey`; water pools in her waist first, `floodsAt`) and the outlines, giving her deck (`cv`), rig (`top`) and two shadow silhouettes. Guns are
   painted on their own (`gunSprite`) and drawn between deck and rig, leaping back as they fire (`recoil`).
   `drawShadow` runs for every ship before any ship is drawn (`game.js` `#draw`). It draws less the smaller she is
   (`DETAIL`): no fittings below 2 pixels of art a unit, men as single pixels below 1.6, the hand-drawn small

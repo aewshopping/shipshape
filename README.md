@@ -256,11 +256,14 @@ stops at her bulwarks; further out, each is a red blot on her deck. Each gun lea
 yellow-hot flash, tongues of orange and red flame and sparks, then a cloud of smoke, and her crew run it out again.
 A marker over each gun shows how it's loaded (a white ball for round shot, green grape, chain), a gold ring fills
 round it while it loads, and a red cross marks a gun knocked off its carriage, a smashed pump or a mast shot away.
-Shot holes, patches and water rising in her hold show on her deck.
+Shot holes and patches show on her deck, and as her hold fills, water comes up over her deck: first a pool in
+her waist, spreading fore and aft and up to her rails the deeper she floods.
 The sea fountains up through every open leak below the waterline, higher for a bigger hole. The paths of recent
 shots and musket balls are streaked across her deck. You can zoom in until each sailor is drawn in all his detail
-(24 pixels tall, each pixel 4 screen pixels); closer than that would only blow the pixels up. When you stop zooming,
-the view settles on the nearest size where the pixels are exactly square on your screen. Further out the men are
+(24 pixels tall, each pixel 4 screen pixels); closer than that would only blow the pixels up. As you pull back the
+pixels grow finer, down to 2 screen pixels with the whole fight in view, so a ship seen whole keeps her sails, guns
+and men. When you stop zooming, the view settles on the nearest size where the pixels are exactly square on your
+screen. Further out the men are
 drawn smaller, then as single pixels of their jerseys, and from very far off each ship becomes a little marker in
 her colours.
 

@@ -5,7 +5,7 @@
 // World x runs to the right and world y down the screen.
 
 import { damp } from './util.js';
-import { PIXEL, ART_CAP, artLevel } from './pixels.js';
+import { ART_CAP, artLevel, scaleFor } from './pixels.js';
 
 /** Seconds after the last pinch or wheel before the glass settles to a whole pixel size. */
 const SETTLE_AFTER = 0.25;
@@ -63,17 +63,17 @@ export class CameraRig {
    * pixels up).
    */
   get #limits() {
-    return { min: this.h / 960, max: ART_CAP * PIXEL };
+    return { min: this.h / 960, max: scaleFor(ART_CAP) };
   }
 
   /**
-   * The nearest scale to `s` where a pixel of art is exactly PIXEL screen
-   * pixels, so the pixel art is drawn crisp when the glass is still.
+   * The nearest scale to `s` where a level of detail is drawn exactly, so
+   * the pixel art is crisp and even when the glass is still.
    */
   #settled(s) {
     const { min, max } = this.#limits;
-    let want = artLevel(s) * PIXEL;
-    if (want > max * 1.0001) want /= 2 ** (1 / 8);
+    let want = scaleFor(artLevel(s));
+    if (want > max * 1.0001) want = scaleFor(artLevel(s) / 2 ** (1 / 8));
     return want < min ? s : want;
   }
 
@@ -128,7 +128,7 @@ export class CameraRig {
     // Never so close that a ship fills the screen, nor so far that she's a speck.
     let scale = Math.min(usableW / (2 * halfW), usableH / (2 * halfH));
     scale = Math.min(this.h / 150, Math.max(this.h / 960, scale));
-    const near = ART_CAP * PIXEL;
+    const near = scaleFor(ART_CAP);
     let cx = (box.minX + box.maxX) / 2;
     let cy = (box.minY + box.maxY) / 2;
     const zoom = this.view.zoom;

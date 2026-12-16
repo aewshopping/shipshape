@@ -1,11 +1,17 @@
 // The rules of the pixel art, shared by everything drawn on the map. Art is
 // drawn a pixel at a time at a few levels of detail, eight to each doubling of
 // zoom, and placed and turned at the screen's own resolution, so ships slide
-// and swing smoothly while their pixels stay crisp squares. Once the glass is
-// still it settles where a pixel of art is exactly PIXEL CSS pixels across.
+// and swing smoothly while their pixels stay crisp squares. Up close a pixel
+// of art is PIXEL CSS pixels across; as the glass pulls back the pixels grow
+// finer, down to PIXEL_FAR, so a ship seen whole keeps her men, guns and
+// fittings. Once the glass is still it settles on an exact level of detail.
 
-/** CSS pixels to a pixel of art, once the glass settles. */
+/** CSS pixels to a pixel of art up close (from FULL_AT pixels of art a unit, about a ship and a half across a phone). */
 export const PIXEL = 4;
+/** CSS pixels to a pixel of art with the glass pulled right back. */
+export const PIXEL_FAR = 2;
+/** The level of detail (pixels of art a unit) from which a pixel of art is a full PIXEL across. */
+export const FULL_AT = 4;
 /** Levels of detail to each doubling of zoom: a pixel never strays more than 4% from its size. */
 export const LEVELS = 8;
 /** The tallest a sailor is drawn, in pixels of art: it caps the detail, and so the closest the glass can come. */
@@ -30,9 +36,26 @@ export const BINS = 16;
 
 const TAU = Math.PI * 2;
 
+// The scales (CSS pixels a world unit) where the pixels stop growing finer: between them
+// a pixel of art grows with the square root of the zoom, so detail still rises steadily.
+const FULL_SCALE = FULL_AT * PIXEL;
+const FAR_SCALE = FULL_SCALE * (PIXEL_FAR / PIXEL) ** 2;
+
+/** How many CSS pixels across a pixel of art is, at `s` CSS pixels a world unit. */
+export function pixelSize(s) {
+  return Math.min(PIXEL, Math.max(PIXEL_FAR, PIXEL * Math.sqrt(s / FULL_SCALE)));
+}
+
 /** The level of detail (pixels of art a world unit) for a view at `s` CSS pixels a unit. */
 export function artLevel(s) {
-  return Math.min(ART_CAP, Math.max(ART_MIN, 2 ** (Math.round(Math.log2(s / PIXEL) * LEVELS) / LEVELS)));
+  return Math.min(ART_CAP, Math.max(ART_MIN, 2 ** (Math.round(Math.log2(s / pixelSize(s)) * LEVELS) / LEVELS)));
+}
+
+/** The scale (CSS pixels a world unit) at which `art` is drawn exactly: where the glass settles. */
+export function scaleFor(art) {
+  if (art * PIXEL >= FULL_SCALE) return art * PIXEL;
+  if (art * PIXEL_FAR <= FAR_SCALE) return art * PIXEL_FAR;
+  return (art * PIXEL) ** 2 / FULL_SCALE;
 }
 
 /** Which of the BINS sun angles lights a thing turned `heading` radians on the map. */
