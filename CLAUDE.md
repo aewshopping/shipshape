@@ -75,8 +75,9 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   `ship.melee` (where to throw the irons, muster the boarding party or stand to repel), which `Ship.step` passes into
   `board.update`, so `#assign` adds grapple (straight after the helm), `board` and `repel` slots. It throws and
   holds the lines (`links`: anchors `la`/`lb` in the frames of `link.a`/`link.b`, which needn't be the order the
-  ships are paired in, so always go by `link.a`; `link.gap` is seen from `link.a`; hauled in to `GRAPPLE.rest`,
-  positions corrected after both ships move), sets `ship.lash` so lashed ships share one speed, moves boarders
+  ships are paired in, so always go by `link.a`; `link.gap` is seen from `link.a`; hauled in to `GRAPPLE.rest`
+  by `haul`, which corrects positions after both ships move, pulling at the irons so a ship held off her middle
+  swings as well as moves), sets `ship.lash` so lashed ships share one speed, moves boarders
   (`c.goal`), runs the fights (`fights`: `sides`, one or two men each, `MELEE.gang`; strengths from `MELEE`),
   surrenders (`#capture`, `ship.capture(by)`) and rafts. Where a man is:
   `c.home` (his ship), `c.aboard` (the enemy's deck plan when he's on her deck, and then his x, y are in **her**
@@ -89,6 +90,11 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   with `ram` set and `tangled` seconds left (the rest of the turn and `RAM.tangleTurns` more), which holds whatever
   the grapplers do, shares no speed (`grip` stays 0; the hulls drag each other) and on expiry becomes a grapple if
   either side is holding, else casts off (`castOff` with `untangled`).
+* **Hulls never pass through.** `hullOverlap` (`hitbox.js`) is an exact separating-axes test on the convex hull
+  outlines; `#collisions` parts overlapping ships by its shortest push (`parted`), and `#keepApart` does it again
+  after `boarding.update`, so the lines can't leave one hull inside another. `hullContact` (a corner of one hull
+  inside the other) now only decides whether contact is a ram, and where. Anything else that moves a ship by hand
+  must run before `#keepApart`.
 * **Ram momentum** (`combat.js` `shareMomentum`): along the rammer's heading both ships come to the mean speed
   (what changes along a ship's heading goes into `impact`, what changes across it into `push`), then the rammer's
   `impact` is cut by `RAM.crush` × the damage done.

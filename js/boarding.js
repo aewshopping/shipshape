@@ -55,6 +55,37 @@ function predictMeeting(a, b) {
   return null;
 }
 
+/** How hard a ship is to swing, for her mass: a plank of her length and beam turning about its middle. */
+const SWING = (SHIP.length ** 2 + SHIP.beam ** 2) / 12;
+
+/**
+ * The pull of a line made fast at `pa` on ship a (in her frame) and `pb` on
+ * ship b, taken in to `rope`. It pulls at the irons, not at the ships'
+ * middles, so a ship held by her stern or bow swings about it as well as
+ * being drawn along: each ship gives way partly by moving and partly by
+ * turning, as much more by turning as the iron is further from her middle.
+ */
+function haul(a, pa, b, pb, rope) {
+  const wa = toWorld(a, pa.x, pa.y);
+  const wb = toWorld(b, pb.x, pb.y);
+  const dx = wb.x - wa.x;
+  const dy = wb.y - wa.y;
+  const d = Math.hypot(dx, dy);
+  if (d <= rope) return;
+  const nx = dx / d;
+  const ny = dy / d;
+  // How far round each iron sits from its ship's middle, across the line: what turns her.
+  const ta = (wa.x - a.x) * ny - (wa.y - a.y) * nx;
+  const tb = (wb.x - b.x) * ny - (wb.y - b.y) * nx;
+  const k = (d - rope) / (2 + (ta * ta + tb * tb) / SWING);
+  a.x += nx * k;
+  a.y += ny * k;
+  a.heading += (ta * k) / SWING;
+  b.x -= nx * k;
+  b.y -= ny * k;
+  b.heading -= (tb * k) / SWING;
+}
+
 /** Is he still in the fight: alive, not taken, not adrift? */
 const standing = (c) => c.alive && !c.prisoner && !c.raft;
 
@@ -236,18 +267,7 @@ export class Boarding {
       // locked by a ram, they simply drag each other along by the hulls.
       const { a: la, b: lb } = link;
       link.rope = Math.max(GRAPPLE.rest, link.rope - GRAPPLE.haul * dt);
-      const pa = toWorld(la, link.la.x, link.la.y);
-      const pb = toWorld(lb, link.lb.x, link.lb.y);
-      const dx = pb.x - pa.x;
-      const dy = pb.y - pa.y;
-      const d = Math.hypot(dx, dy);
-      if (d > link.rope) {
-        const k = (d - link.rope) / d / 2;
-        la.x += dx * k;
-        la.y += dy * k;
-        lb.x -= dx * k;
-        lb.y -= dy * k;
-      }
+      haul(la, link.la, lb, link.lb, link.rope);
       link.speed = (la.ownSpeed + lb.ownSpeed) / 2;
       link.grip = link.ram ? 0 : Math.min(1, link.grip + GRAPPLE.match * dt);
       link.crossable = gap.dist <= GRAPPLE.cross;

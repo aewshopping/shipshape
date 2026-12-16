@@ -5,7 +5,7 @@
 
 import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD, MUSKET } from './config.js';
 import { arcTarget } from './ship.js';
-import { entryFace, insideHull, insideRigging, hullContact, edgeFace, toLocal } from './hitbox.js';
+import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 import { Boarding } from './boarding.js';
 
@@ -138,6 +138,21 @@ function shareMomentum(a, b, normal) {
   }
 }
 
+/**
+ * Part two hulls that overlap, by the shortest push that does it, half to
+ * each. Returns whether they had to be.
+ */
+function parted(a, b) {
+  const o = hullOverlap(a, b);
+  if (!o) return false;
+  const sep = (o.depth + 0.05) * 0.5;
+  a.x += o.normal.x * sep;
+  a.y += o.normal.y * sep;
+  b.x -= o.normal.x * sep;
+  b.y -= o.normal.y * sep;
+  return true;
+}
+
 /** Damage multiplier for a ball that has travelled `dist`: close shots hit harder. */
 export function rangeMult(dist) {
   return lerp(GUNS.closeMult, GUNS.farMult, clamp01(dist / GUNS.range));
@@ -198,6 +213,7 @@ export class Combat {
     this.#updateBalls(dt, ships);
     this.#collisions(ships);
     this.boarding.update(dt, ships, this.events);
+    this.#keepApart(ships);
     this.#fate(ships);
   }
 
@@ -485,6 +501,20 @@ export class Combat {
     return { lx: l.x, ly: l.y, dx: (b.vx * c + b.vy * sn) / sp, dy: (-b.vx * sn + b.vy * c) / sp };
   }
 
+  /**
+   * Lines hauled taut can't pull one hull through another: once the
+   * grapples have had their pull, any ships they've drawn into each other are
+   * parted again, hull holding hull off.
+   */
+  #keepApart(ships) {
+    for (let i = 0; i < ships.length; i++) {
+      for (let j = i + 1; j < ships.length; j++) {
+        if (ships[i].sinkTime > 2 || ships[j].sinkTime > 2) continue;
+        parted(ships[i], ships[j]);
+      }
+    }
+  }
+
   /** Hull-on-hull contacts: separate the ships and work out ram damage. */
   #collisions(ships) {
     for (let i = 0; i < ships.length; i++) {
@@ -492,8 +522,17 @@ export class Combat {
         const a = ships[i];
         const b = ships[j];
         if (a.sinkTime > 2 || b.sinkTime > 2) continue;
+        if (!hullOverlap(a, b)) continue;
+        // The corner of one hull driven into the other, if there is one: that makes a blow.
         const c = hullContact(a, b);
-        if (!c) continue;
+        parted(a, b);
+
+        // Hulls that touched a moment ago are still grinding together, not a new blow;
+        // ships lashed together only grind, and hulls crossed with no corner driven in only scrape past.
+        const grinding = a.contacts.has(b.id) || !!this.boarding.linkOf(a, b);
+        a.contacts.set(b.id, 0.8);
+        b.contacts.set(a.id, 0.8);
+        if (grinding || !c) continue;
         const { striker, struck, normal } = c;
 
         // Closing speed of the striking point into the struck face.
@@ -501,20 +540,7 @@ export class Combat {
         const vt = struck.velocity;
         const closing = -((vs.x + striker.push.x - vt.x - struck.push.x) * normal.x
           + (vs.y + striker.push.y - vt.y - struck.push.y) * normal.y);
-
-        // Separate the hulls along the struck face's normal.
-        const sep = c.depth + 0.05;
-        striker.x += normal.x * sep * 0.5;
-        striker.y += normal.y * sep * 0.5;
-        struck.x -= normal.x * sep * 0.5;
-        struck.y -= normal.y * sep * 0.5;
-
-        // Hulls that touched a moment ago are still grinding together, not a new blow;
-        // ships lashed together only grind.
-        const grinding = striker.contacts.has(struck.id) || !!this.boarding.linkOf(a, b);
-        striker.contacts.set(struck.id, 0.8);
-        struck.contacts.set(striker.id, 0.8);
-        if (grinding || closing < RAM.minClosing) continue;
+        if (closing < RAM.minClosing) continue;
 
         const face = edgeFace(c.edge);
         const prow = c.point.lx > RAM.strikerBow;

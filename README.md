@@ -278,7 +278,9 @@ screen high.
   **Ramming**). The irons bite where the two hulls are nearest, so the ships can be
   grappled side to side, bow to side, stern to bow: however they came together. The lines are hauled in, pulling the
   ships together at that point at 4 units a second, and the two ships come to sail at the same speed, between the
-  speeds their own courses would give them. Lashed together, their hulls grind but don't ram.
+  speeds their own courses would give them. The lines pull where the irons bit, so ships lashed by the bow or stern
+  swing about that point as they try to turn; the hulls hold each other off, and the lines can never drag one
+  through the other. Lashed together, their hulls grind but don't ram.
 * **Holding on.** The ships stay lashed while a single grappler of either ship is still holding a line, with his
   captain still ordering it. Grapplers hold on through a fight hand to hand (at a disadvantage: it isn't their
   job), until they're killed. Turn **Grapple** off and your grapplers cast off; if the enemy's are still holding,
