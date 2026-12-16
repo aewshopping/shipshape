@@ -15,6 +15,7 @@ import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
+import { paintTitle } from './titleArt.js';
 
 /** Watch speeds a turn can play out at, and where the choice is kept between visits. */
 const SPEEDS = [0.5, 1, 2];
@@ -152,7 +153,7 @@ export class Game {
       } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'planning') {
         e.preventDefault();
         this.endPlanning();
-      } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'review') {
+      } else if ((e.key === 'Enter' || e.key === ' ') && (this.phase === 'review' || this.phase === 'ending')) {
         e.preventDefault();
         this.#onGo();
       } else if (e.key === 't' || e.key === 'T') {
@@ -184,7 +185,13 @@ export class Game {
     this.#setupBattle();
     this.ui.setGo({ enabled: false, label: 'Set Sail' });
     this.ui.setPhase('Ready');
+    this.#title();
+  }
+
+  /** The start screen: a picture of a fight at sea, and a choice of one player or two. */
+  #title() {
     this.ui.showTitle((mode) => this.#muster(mode));
+    paintTitle(this.ui.titleCanvas());
   }
 
   /** What a ship's captain is called: the admiral's name from the battle settings. */
@@ -213,7 +220,7 @@ export class Game {
         try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* private browsing: just don't remember them */ }
         this.start(mode);
       },
-      () => this.ui.showTitle((m) => this.#muster(m)),
+      () => this.#title(),
     );
   }
 
@@ -231,6 +238,7 @@ export class Game {
     this.viewport = { w, h };
     this.idle = Infinity; // draw at once
     if (this.phase === 'planning') this.#frameCamera(false);
+    if (this.phase === 'title') paintTitle(this.ui.titleCanvas()); // the start screen's picture, if it's up, to its new size
   }
 
   // ------------------------------------------------------------------ setup
@@ -290,11 +298,12 @@ export class Game {
     this.beginPlanning();
   }
 
-  /** Abandon this battle, whatever is happening, and start a fresh one. */
+  /** Abandon this battle, whatever is happening, and go back to the start screen to choose one player or two. */
   restart() {
     if (this.phase === 'title') return;
     this.input.cancel();
-    this.start();
+    this.deck.close();
+    this.#menu();
   }
 
   /** Back to the start screen, to choose one player or two. */
@@ -306,12 +315,13 @@ export class Game {
     this.ui.setActiveCard(null);
     this.ui.setStage(null);
     document.body.classList.remove('watching');
-    this.ui.showTitle((mode) => this.#muster(mode));
+    this.#title();
   }
 
   /**
    * The big button: Set Sail while planning; while a turn plays out, the watch
-   * speed; once two captains have looked over the damage, on to the next turn.
+   * speed; once two captains have looked over the damage, on to the next turn;
+   * with the battle decided and the carnage looked over, the battle report.
    */
   #onGo() {
     if (this.phase === 'planning') this.endPlanning();
@@ -319,6 +329,8 @@ export class Game {
     else if (this.phase === 'review' && this.time > this.goGuard) {
       this.turn++;
       this.beginPlanning();
+    } else if (this.phase === 'ending' && this.time > this.goGuard) {
+      this.#finish();
     }
   }
 
@@ -470,12 +482,17 @@ export class Game {
   #endTurn() {
     const dead = this.ships.filter((s) => !s.alive);
     if (dead.length) {
+      // The battle is decided, but the report waits: the ships drift on, the
+      // loser goes down or hauls down her flag, and the captains can look over
+      // the carnage, open either ship's condition and zoom in on her deck, for
+      // as long as they like. The big button brings up the battle report.
       this.phase = 'ending';
-      this.endTimer = 4;
+      this.goGuard = this.time + 1; // a late tap on the speed button shouldn't skip it
       const fate = (s) => (s.captured ? `Boarders carry the ${s.name}!` : s.struck ? `${s.name} strikes her colours!` : `${s.name} is sinking!`);
       this.ui.setPhase(dead.length === 2 ? 'Both ships are lost!' : fate(dead[0]));
-      this.ui.setGo({ enabled: false, label: 'Battle over', progress: 1 });
+      this.ui.setGo({ enabled: true, label: 'Results', progress: 0 });
       this.ui.setActiveCard(null);
+      this.ui.setStage(this.mode === 'two' ? 'review' : null);
       return;
     }
     if (this.mode === 'two') {
@@ -492,8 +509,10 @@ export class Game {
     this.beginPlanning();
   }
 
+  /** The battle report: who won, the crews' losses, the score, and what's to be done with a prize. */
   #finish() {
     this.phase = 'over';
+    this.ui.setGo({ enabled: false, label: 'Battle over', progress: 1 });
     const p = this.player;
     const e = this.enemy;
     const lines = [
@@ -1021,10 +1040,6 @@ export class Game {
     } else if (this.phase === 'ending' || this.phase === 'over') {
       this.#simulate(sdt);
       this.#frameCamera(false);
-      if (this.phase === 'ending') {
-        this.endTimer -= sdt;
-        if (this.endTimer <= 0) this.#finish();
-      }
     }
 
     this.#flushPopups(sdt);

@@ -566,22 +566,21 @@ button {
   color: var(--ink-dim);
 }
 
-.howto {
-  text-align: left;
-  font-size: 17px;
-  line-height: 1.45;
-  margin: 0 0 24px;
-  padding-left: 22px;
+/* The start screen's picture: two ships trading broadsides, painted by the map's own painters. */
+.title-art {
+  display: block;
+  width: 100%;
+  margin: 0 0 22px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: #2c98d4;
 }
-
-.howto li { margin-bottom: 8px; }
 
 /* Short phones: tighten the start screen so both buttons fit without scrolling. */
 @media (max-height: 660px) {
   .panel { padding: 18px 18px 22px; }
   .panel .subtitle { margin: 2px 0 10px; }
-  .howto { font-size: 16px; line-height: 1.35; margin-bottom: 16px; }
-  .howto li { margin-bottom: 5px; }
+  .title-art { margin-bottom: 16px; }
 }
 
 #btn-play, .panel .btn {
