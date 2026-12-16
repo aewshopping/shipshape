@@ -368,8 +368,9 @@ her colours.
   in her hold go down with her. A raft drifts to a stop and is picked up by the first ship to come alongside it
   (within 3 units of her hull): her own men go back to work, anyone else into her hold as prisoners. A raft can't
   be shot. A side with only a raft left has lost. Every man on a raft is drawn, in his own ship's colours: a
-  lashed-up platform of timbers with a jury mast and a scrap of sail, one man standing on a cask waving a rag at
-  the nearest ship, the rest sitting, slumped, lying spent or reaching out toward her.
+  lashed-up platform of timbers under a jury mast stayed to both ends, its torn sail flapping, one man standing on
+  a cask waving a rag at the nearest ship, the rest sitting, slumped, lying spent or reaching out toward her,
+  whole men with arms and legs however far the glass is pulled back.
 * **The computer** grapples only when it has half as many hands again as you (or a fifth more, to make fast while
   locked by a ram), boards only with a fifth more, and otherwise stands to repel boarders. Boarded itself, it keeps
   its people home to repel unless it has twice your hands; its boarding party losing on your deck, it calls it home.

@@ -88,7 +88,9 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   (`smallSprite`). The fallen lie in a `bloodPool` painted in the ship's frame and clipped to her deck. Looks come
   from his number, never his job; only the pose depends on the job. `raftArt.js` draws the rafts the same way:
   every man aboard (`raft.men`), each given a place and an attitude for that raft (`planOf`: one hails from a cask,
-  drawn over the rest; others sit, slump, lie, `lyingSprite`, or reach toward the nearest ship, `toward`).
+  drawn over the rest; others sit, slump, lie, `lyingSprite`, or reach toward the nearest ship, `toward`). Below
+  the puppets they use `castawaySprite` (sitting, reaching and lying pictures with legs, in `mid`, `small` and
+  `tiny`); the jury mast and its tattered sail stand upright behind them (`sailSprite`).
 * **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, ships' shadows, fans, arcs, course and ghost, foam,
   ships, grapple lines, smoke and shot, markers. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare

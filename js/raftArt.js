@@ -1,6 +1,6 @@
 // The rafts that carry men off a ship going down, in pixel art: a crude
 // platform of spars and planks lashed together, its ends ragged, with a jury
-// mast and a scrap of sail, the sea washing at its edges, and every man aboard
+// mast standing up from it and a tattered sail, the sea washing at its edges, and every man aboard
 // drawn as he is on a deck: upright on the screen, in his own ship's colours.
 // They are castaways, not a crew at work, so they sit, kneel, slump with a head
 // in one hand, lie spent, reach out, and one stands on a cask waving a rag at
@@ -10,16 +10,20 @@
 
 import { RAMPS, word } from './palette.js';
 import { artLevel, snapper, canvasOf, hash } from './pixels.js';
-import { FIG_K, lookOf, figureSprite, smallSprite, lyingSprite, viewFor, ink } from './crewArt.js';
+import { FIG_K, lookOf, figureSprite, smallSprite, lyingSprite, castawaySprite, viewFor, ink } from './crewArt.js';
 import { DETAIL, TEAMS } from './shipArt.js';
 
 const R = RAMPS;
 const VIEWS = ['front', 'right', 'left', 'back', 'front', 'right', 'left'];
 const BARREL = 0.38; // the height of the cask he stands on, in figure units
 const SWAY = 0.06;   // how far the raft rocks on the swell, in radians
+// The jury mast and its sail, standing up from the raft, in world units: a spar
+// leaning as it was lashed, a yard across it and a square of canvas hanging in rags.
+const RIG = { height: 5.2, lean: 0.1, yard: 4.5, span: 1.8, drop: 2.6 };
 
 const plans = new Map();    // raft id -> where everything is, for the men aboard
 const pictures = new Map(); // raft id -> the platform painted at a level of detail
+const sails = new Map();    // raft id, level and flutter -> the mast and sail standing up
 
 /**
  * Where everything is on a raft of `n` men, in its own frame (u along it, v
@@ -77,8 +81,8 @@ function planOf(raft) {
 
 /**
  * The raft itself, seen from above at `art` pixels a unit: its timbers, the
- * planks lashed across them, the jury mast and its patched sail bellying, and
- * the cask, each outlined in a darker colour of its own.
+ * planks lashed across them, the foot of the jury mast and the cask, each
+ * outlined in a darker colour of its own.
  */
 function platform(raft, plan, art) {
   const key = `${plan.n}|${art}`;
@@ -92,7 +96,6 @@ function platform(raft, plan, art) {
   const px = 1 / art;
   const nb = beams.length;
   const bw = W / nb;
-  const yard = W * 0.44;
   const crosses = [-0.36 * L, 0.02 * L, 0.4 * L];
   for (let j = 0; j < gh; j++) {
     const v = (j + 0.5 - gh / 2) / art;
@@ -121,23 +124,24 @@ function platform(raft, plan, art) {
       // The cask he stands on, its hoops.
       const dc = Math.hypot(u - cask.u, v - cask.v);
       if (dc < 0.42) { r = dc > 0.3 ? 'iron' : 'wood'; t = dc > 0.3 ? 2 : 4; }
-      // The jury mast, a spar for a yard, and a ragged sail bellying from it.
-      const du = u - mast.u;
-      const dv = (v - mast.v) / yard;
-      if (Math.abs(dv) < 1) {
-        const belly = 0.85 * (1 - dv * dv);
-        if (du >= 0 && du < belly && hash(Math.floor(u * 2.2), Math.floor(v * 2.2), raft.id + 9) > 0.12) {
-          r = 'canvas';
-          t = du > belly * 0.55 ? 3 : 2;
-          if (Math.abs(dv) > 0.55 && Math.abs(dv) < 0.75 && du < belly * 0.5) { r = 'canvas'; t = 1; } // a patch
-        }
-        if (Math.abs(du) < Math.max(px * 0.6, 0.08)) { r = 'wood'; t = 1; }
-      }
-      if (Math.hypot(du, v - mast.v) < 0.18) { r = 'wood'; t = 0; }
+      // The foot of the jury mast, stepped through the timbers and wedged (the mast and its sail stand up from it, drawn on their own).
+      const dm = Math.hypot(u - mast.u, v - mast.v);
+      if (dm < 0.3) { r = 'wood'; t = dm < 0.16 ? 0 : 2; }
       if (r) { ramp[k] = r; tone[k] = t; }
     }
   }
-  // Each shape outlined in a darker colour of its own, where it meets the sea or another shape.
+  const words = outlined(ramp, tone, gw, gh);
+  pic = { key, cv: canvasOf(words, gw, gh), w: gw, h: gh };
+  pictures.set(raft.id, pic);
+  if (pictures.size > 40) pictures.delete(pictures.keys().next().value);
+  return pic;
+}
+
+/**
+ * A picture's materials (a ramp and a tone a pixel) as colours, each shape
+ * outlined in a darker colour of its own where it meets the sea or another shape.
+ */
+function outlined(ramp, tone, gw, gh) {
   const words = new Uint32Array(gw * gh);
   for (let j = 0; j < gh; j++) {
     for (let i = 0; i < gw; i++) {
@@ -152,10 +156,75 @@ function platform(raft, plan, art) {
       words[k] = word(R[r][Math.min(R[r].length - 1, t)]);
     }
   }
-  pic = { key, cv: canvasOf(words, gw, gh), w: gw, h: gh };
-  pictures.set(raft.id, pic);
-  if (pictures.size > 40) pictures.delete(pictures.keys().next().value);
-  return pic;
+  return words;
+}
+/**
+ * The jury mast and its tattered sail, standing upright on the screen like the
+ * men, at `art` pixels a unit: the spar leaning, the yard across it, and the
+ * canvas bellying toward us, lit from the upper left, patched, holed and torn
+ * to streamers along its foot, which flutter (`flap`, 0 or 1). { cv, w, h, ax,
+ * ay }, the foot of the mast at (ax, ay).
+ */
+function sailSprite(raft, art, flap) {
+  const key = `${raft.id}|${art}|${flap}`;
+  let sp = sails.get(key);
+  if (sp) return sp;
+  const { height, lean, yard, span, drop } = RIG;
+  const id = raft.id;
+  const pad = 2;
+  const w = Math.ceil((2 * span + 0.6 + lean * height) * art) + 2 * pad;
+  const h = Math.ceil((height + 0.3) * art) + 2 * pad;
+  const ax = pad + Math.ceil((span + 0.3) * art);
+  const ay = h - pad;
+  const ramp = new Array(w * h).fill(null);
+  const tone = new Int8Array(w * h);
+  const px = 1 / art;
+  for (let j = 0; j < h; j++) {
+    const z = (ay - j - 0.5) / art; // height above the raft
+    for (let i = 0; i < w; i++) {
+      const mx = lean * z;          // the mast's lean at this height
+      const dx = (i + 0.5 - ax) / art - mx;
+      const k = j * w + i;
+      let r = null;
+      let t = 0;
+      // The canvas: hung from the yard, narrowing a little toward its foot.
+      const top = yard - 0.08 * dx;  // the yard droops a little to starboard
+      const depth = top - z;
+      const half = span * (1 - 0.12 * (depth / drop));
+      if (depth >= 0 && depth <= drop + 0.7 && Math.abs(dx) <= half) {
+        const strip = Math.floor((dx + span) / 0.32);
+        // Torn along the foot: some strips ripped short, a few left hanging in streamers.
+        const torn = hash(strip, 3, id) < 0.45 ? 0.25 + 0.9 * hash(strip, 4, id) : 0;
+        const streamer = hash(strip, 5, id) > 0.78;
+        const flutter = flap * 0.12 * (hash(strip, 6, id) - 0.5);
+        let foot = drop - torn + flutter;
+        if (streamer) foot = drop + 0.35 + 0.35 * hash(strip, 7, id) + flutter;
+        const inStrip = streamer ? Math.abs(((dx + span) / 0.32) % 1 - 0.5) < 0.3 + px : true;
+        const hole = hash(Math.floor((dx + 3) / 0.38), Math.floor(depth / 0.38), id + 11) > 0.9 && depth > 0.3 && depth < drop - 0.4;
+        if (depth <= foot && (depth <= drop || inStrip) && !hole) {
+          r = 'canvas';
+          // Bellied toward us: lit on the left, in shade toward the right and low down.
+          const u = dx / span;
+          t = u < -0.35 ? 3 : u < 0.35 ? 2 : 1;
+          if (depth > drop * 0.75 && t > 1) t--;
+          // A patch sewn over an old tear, and a seam between the cloths.
+          if (u > 0.1 && u < 0.5 && depth > 0.6 && depth < 1.3) t = 1;
+          if (art >= 4 && Math.abs((((dx + span) / 0.85) % 1) - 0.5) < px * 0.6) t = Math.max(1, t - 1);
+        }
+      }
+      // The yard across the masthead.
+      if (Math.abs(z - (yard - 0.08 * dx) - 0.05) < Math.max(px * 0.6, 0.07) && Math.abs(dx) < span + 0.25) { r = 'wood'; t = 2; }
+      // The mast, lit on its left.
+      const thick = Math.max(px * 0.6, 0.09);
+      if (z >= 0 && z <= height && Math.abs(dx) < thick) { r = 'wood'; t = dx < 0 ? 4 : 2; }
+      if (r) { ramp[k] = r; tone[k] = t; }
+    }
+  }
+  const words = outlined(ramp, tone, w, h);
+  sp = { cv: canvasOf(words, w, h), w, h, ax, ay };
+  sails.set(key, sp);
+  if (sails.size > 80) sails.delete(sails.keys().next().value);
+  return sp;
 }
 
 /**
@@ -246,15 +315,33 @@ export function drawRaft(ctx, raft, { x, y, s, time, toward = null }) {
     const n = art >= 3 ? 2 : 1;
     ctx.fillRect(dev(fx - (n * p) / 2), dev(fy - (n * p) / 2), dev(n * p), dev(n * p));
   }
+  // The stays from the masthead to either end of the raft, behind the men.
+  const [fx0, fy0] = at(plan.mast.u, plan.mast.v);
+  const head = [fx0 + RIG.lean * RIG.height * s, fy0 - RIG.height * s];
+  if (art >= DETAIL.dot) {
+    ctx.fillStyle = R.wood[1];
+    for (const end of [-1, 1]) {
+      const [ex, ey] = at(end * (plan.L / 2 - 0.2), plan.mast.v * 0.5);
+      const n = Math.ceil(Math.hypot(ex - head[0], ey - head[1]) / p);
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        ctx.fillRect(dev(head[0] + (ex - head[0]) * t - p / 2), dev(head[1] + (ey - head[1]) * t - p / 2), dev(p), dev(p));
+      }
+    }
+  }
+  // The mast and its sail behind them all, so no man is ever hidden by the canvas.
+  const put = (sp, mx, my) => ctx.drawImage(sp.cv, dev(mx - sp.ax * p), dev(my - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
+  put(sailSprite(raft, art, Math.floor(time * 2 + raft.id) % 2), fx0, fy0);
   // The men, nearer the bottom of the screen in front, and the man on his cask over all.
   const set = art >= DETAIL.xl ? 'xl' : art >= DETAIL.mid ? 'mid' : art >= DETAIL.small ? 'small' : art >= DETAIL.tiny ? 'tiny' : 'dot';
   const hopeful = toward == null ? null : viewFor(toward);
-  const men = raft.men.map((c, i) => {
+  const items = raft.men.map((c, i) => {
     const m = plan.men[i];
     const [mx, my] = at(m.u, m.v);
     return { c, m, mx, my };
-  }).sort((a, b) => (a.m.role === 'hail') - (b.m.role === 'hail') || a.my - b.my); // the man on the cask stands above them all
-  for (const { c, m, mx, my } of men) {
+  });
+  items.sort((a, b) => (a.m.role === 'hail') - (b.m.role === 'hail') || a.my - b.my);
+  for (const { c, m, mx, my } of items) {
     const look = lookOf(c);
     const view = (m.role === 'hail' || m.role === 'reach') && hopeful ? hopeful : m.view ?? 'front';
     if (set === 'dot') {
@@ -264,42 +351,39 @@ export function drawRaft(ctx, raft, { x, y, s, time, toward = null }) {
       continue;
     }
     if (set === 'xl') {
-      const sp = m.role === 'lie' ? lyingSprite(look) : figureSprite(look, castawayPose(m.role, time, c.id), view, { K: FIG_K, blink: m.role === 'despair' });
-      ctx.drawImage(sp.cv, dev(mx - sp.ax * p), dev(my - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
+      put(m.role === 'lie' ? lyingSprite(look) : figureSprite(look, castawayPose(m.role, time, c.id), view, { K: FIG_K, blink: m.role === 'despair' }), mx, my);
       continue;
     }
-    // Further off, the smaller pictures: sitting and kneeling men show only above the waist.
-    if (m.role === 'lie') {
-      const sp = smallSprite(look, set, 'front', false, true);
-      ctx.drawImage(sp.cv, dev(mx - sp.ax * p), dev(my - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
+    if (m.role !== 'hail') {
+      // Further off, the smaller pictures, legs and all: sitting, kneeling with an arm up, or lying flat out.
+      put(castawaySprite(look, set, m.role === 'lie' ? 'lie' : m.role === 'reach' ? 'reach' : 'sit', view), mx, my);
       continue;
     }
+    // On his cask, a rag waving over his head.
     const sp = smallSprite(look, set, view);
-    if (m.role === 'hail') {
-      // On his cask, a rag waving over his head.
-      const bw = Math.max(2, Math.round(art * 0.55));
-      const bh = Math.max(2, Math.round(art * 0.4));
-      ctx.fillStyle = R.wood[0];
-      ctx.fillRect(dev(mx - (bw * p) / 2 - p), dev(my - bh * p - p), dev((bw + 2) * p), dev((bh + 1) * p));
-      ctx.fillStyle = R.wood[4];
-      ctx.fillRect(dev(mx - (bw * p) / 2), dev(my - bh * p), dev(bw * p), dev(bh * p));
-      ctx.fillStyle = R.iron[1];
-      ctx.fillRect(dev(mx - (bw * p) / 2), dev(my - Math.ceil(bh / 2) * p), dev(bw * p), dev(p));
-      const top = my - bh * p;
-      ctx.drawImage(sp.cv, dev(mx - sp.ax * p), dev(top - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
-      const side = Math.sin(time * 5 + c.id) > 0 ? 1 : -1;
-      const rx = side > 0 ? mx + (sp.w / 2 - 2) * p : mx - (sp.w / 2 + 1) * p;
-      const ry = top - (sp.ay + 1) * p;
+    const bw = Math.max(2, Math.round(art * 0.55));
+    const bh = Math.max(2, Math.round(art * 0.4));
+    ctx.fillStyle = R.wood[0];
+    ctx.fillRect(dev(mx - (bw * p) / 2 - p), dev(my - bh * p - p), dev((bw + 2) * p), dev((bh + 1) * p));
+    ctx.fillStyle = R.wood[4];
+    ctx.fillRect(dev(mx - (bw * p) / 2), dev(my - bh * p), dev(bw * p), dev(bh * p));
+    ctx.fillStyle = R.iron[1];
+    ctx.fillRect(dev(mx - (bw * p) / 2), dev(my - Math.ceil(bh / 2) * p), dev(bw * p), dev(p));
+    const top = my - bh * p;
+    put(sp, mx, top);
+    // The rag, sized to the picture: three pixels by two with a red stripe, then two by one, outlined but for the smallest.
+    const side = Math.sin(time * 5 + c.id) > 0 ? 1 : -1;
+    const rw = set === 'mid' ? 3 : 2;
+    const rh = set === 'mid' ? 2 : 1;
+    const rx = side > 0 ? mx + (sp.w / 2 - 1) * p : mx - (sp.w / 2 - 1 + rw) * p;
+    const ry = top - (sp.ay + rh) * p;
+    if (set !== 'tiny') {
       ctx.fillStyle = R.ink[0];
-      ctx.fillRect(dev(rx - p), dev(ry - p), dev(5 * p), dev(4 * p));
-      ctx.fillStyle = R.white[5];
-      ctx.fillRect(dev(rx), dev(ry), dev(3 * p), dev(2 * p));
-      ctx.fillStyle = R.red[3];
-      ctx.fillRect(dev(rx), dev(ry + p), dev(3 * p), dev(p));
-      continue;
+      ctx.fillRect(dev(rx - p), dev(ry - p), dev((rw + 2) * p), dev((rh + 2) * p));
     }
-    const keep = m.role === 'reach' ? 0.72 : 0.6;
-    const hh = Math.max(1, Math.round(sp.h * keep));
-    ctx.drawImage(sp.cv, 0, 0, sp.w, hh, dev(mx - sp.ax * p), dev(my - hh * p), dev(sp.w * p), dev(hh * p));
+    ctx.fillStyle = R.white[5];
+    ctx.fillRect(dev(rx), dev(ry), dev(rw * p), dev(rh * p));
+    ctx.fillStyle = R.red[3];
+    ctx.fillRect(dev(rx), dev(ry + (rh - 1) * p), dev(rw * p), dev(p));
   }
 }

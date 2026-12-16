@@ -491,6 +491,99 @@ export function smallSprite(look, set, view, dead = false, lie = dead) {
   return sp;
 }
 
+// ---------- castaways on a raft, seen from further off: sitting, lying, reaching ----------
+
+// Each a hand-drawn picture in the smaller sets, legs and all: sitting with his
+// legs out before him, lying full length, or kneeling with an arm thrown up.
+// The side views face right (mirrored for left); lying, he's drawn standing and
+// turned a quarter round.
+const CAST = {
+  mid: {
+    sit: {
+      front: ['..hhhh..', '.hhhhhh.', '.SESSES.', '.SpSSpS.', '..SMMS..', '.KJNNJK.', 'KKWWWWKK', 'KKJJJJKK', 'SSWWWWSS', '.TLUULT.', 'TTTTTTTT', 'BB....BB'],
+      back: ['..hhhh..', '.hhhhhh.', '.aaaaaa.', '.aaaaaa.', '..SSSS..', '.KQQQQK.', 'KKQQQQKK', 'KKJJJJKK', 'SSWWWWSS', '.TLLLLT.', 'TT....TT'],
+      side: ['..hhhh....', '.hhhhhh...', '.aaSSES...', '.aSSSSSS..', '..SSSMS...', '..JJJN....', '..WkKW....', '..JkKJ....', '..WSSW....', '..LLTTTTTB', '..TTTTTTTB'],
+    },
+    reach: {
+      front: ['.......S', '.......K', '..hhhh.K', '.hhhhhhK', '.SESSESK', '.SpSSpSK', '..SMMSK.', '.KJNNJK.', 'KKWWWWK.', 'KKJJJJ..', 'SSWWWW..', '.TLUULT.', 'TTTTTTTT', 'BB....BB'],
+      back: ['.......S', '.......K', '..hhhh.K', '.hhhhhhK', '.aaaaaaK', '.aaaaaaK', '..SSSSK.', '.KQQQQK.', 'KKQQQQK.', 'KKJJJJ..', 'SSWWWW..', '.TLLLLT.', 'TT....TT'],
+      side: ['........S.', '.......K..', '..hhhh.K..', '.hhhhhhK..', '.aaSSESK..', '.aSSSSSK..', '..SSSMK...', '..JJJK....', '..WkKW....', '..JkKJ....', '..WSSW....', '..LLTTTTTB', '..TTTTTTTB'],
+    },
+    lie: ['..hhhh..', '.hhhhhh.', '.SESSES.', '.SpSSpS.', '..SMMS..', '.KJNNJK.', 'KKWWWWKK', 'KKJJJJKK', 'SSWWWWSS', '..LUUL..', '.TTTTTT.', '.TT..TT.', '.TT..TT.', '.BB..BB.'],
+  },
+  small: {
+    sit: {
+      front: ['.hhh.', '.SSS.', 'KWWWK', 'SJJJS', 'TLLLT', 'B...B'],
+      back: ['.hhh.', '.aaa.', 'KQQQK', 'SJJJS', 'TLLLT'],
+      side: ['.hhh..', '.aSS..', '.WKW..', '.JSJ..', '.LTTTB'],
+    },
+    reach: {
+      front: ['....S', '.hhhK', '.SSSK', 'KWWW.', 'SJJJ.', 'TLLLT', 'B...B'],
+      back: ['....S', '.hhhK', '.aaaK', 'KQQQ.', 'SJJJ.', 'TLLLT'],
+      side: ['....S.', '.hhhK.', '.aSSK.', '.WKW..', '.JSJ..', '.LTTTB'],
+    },
+    lie: ['.hhh.', '.SSS.', 'KWWWK', 'SJJJS', '.LLL.', '.T.T.', '.T.T.', '.B.B.'],
+  },
+  tiny: {
+    sit: { front: ['hh', 'SS', 'KK', 'TB'], back: ['hh', 'aa', 'KK', 'TT'], side: ['hh.', 'SS.', 'KK.', 'TTB'] },
+    reach: { front: ['.S.', 'hhK', 'SS.', 'KK.', 'TB.'], back: ['.S.', 'hhK', 'aa.', 'KK.', 'TT.'], side: ['..S', 'hhK', 'SS.', 'KK.', 'TTB'] },
+    lie: ['hh', 'SS', 'KK', 'TT', 'BB'],
+  },
+};
+
+const castaways = new Map();
+
+/**
+ * A castaway on a raft in one of the smaller sets (`mid`, `small`, `tiny`):
+ * `how` is 'sit' (or slumped), 'reach' (kneeling, an arm thrown up) or 'lie'
+ * (flat out, spent). { cv, w, h, ax, ay }: (ax, ay) is where he sits on the
+ * raft, under his middle.
+ */
+export function castawaySprite(look, set, how, view) {
+  const key = `${look.team}|${look.id}|${look.captain ? 1 : 0}|${set}|${how}|${view}`;
+  let sp = castaways.get(key);
+  if (sp) return sp;
+  const S = CAST[set] ?? CAST.tiny;
+  const v = view === 'back' ? 'back' : view === 'front' ? 'front' : 'side';
+  let g = (how === 'lie' ? S.lie : S[how === 'reach' ? 'reach' : 'sit'][v]).map((r) => r.split(''));
+  if (how !== 'lie' && view === 'left') g = g.map((r) => r.reverse());
+  const outline = set !== 'tiny';
+  const m = outline ? 1 : 0;
+  const gw = Math.max(...g.map((r) => r.length));
+  let w = gw + 2 * m;
+  let h = g.length + 2 * m;
+  const cols = new Array(w * h);
+  const parts = new Uint8Array(w * h);
+  const fixed = new Uint8Array(w * h);
+  g.forEach((row, j) => row.forEach((ch, i) => {
+    if (ch === '.') return;
+    const k = (j + m) * w + i + m;
+    cols[k] = look[ch];
+    parts[k] = PART[ch];
+    fixed[k] = FIXED_TONE.has(ch) ? 1 : 0;
+  }));
+  let pix = finish(cols, parts, fixed, w, h, outline);
+  // He sits under the middle of his head, whichever way his legs go.
+  let best = -1;
+  let ax = w / 2;
+  g.forEach((row, j) => {
+    const cols2 = row.map((ch, i) => (ch === 'h' || ch === 'a' ? i : -1)).filter((i) => i >= 0);
+    if (cols2.length > best) {
+      best = cols2.length;
+      ax = m + (cols2[0] + cols2[cols2.length - 1] + 1) / 2;
+    }
+  });
+  let ay = h - m;
+  if (how === 'lie') {
+    ({ pix, w, h } = quarter({ pix, w, h }, look.id % 2 === 0));
+    ax = w / 2;
+    ay = h / 2;
+  }
+  sp = { cv: canvasOf(pix, w, h), w, h, ax, ay };
+  castaways.set(key, sp);
+  return sp;
+}
+
 /** Turn a painted picture a quarter round (clockwise if `cw`), for a man lying where he fell. */
 export function quarter({ pix, w, h }, cw) {
   const out = new Uint32Array(w * h);
