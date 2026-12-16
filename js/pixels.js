@@ -9,7 +9,7 @@
 /** CSS pixels to a pixel of art up close (from FULL_AT pixels of art a unit, about a ship and a half across a phone). */
 export const PIXEL = 4;
 /** CSS pixels to a pixel of art with the glass pulled right back. */
-export const PIXEL_FAR = 2;
+export const PIXEL_FAR = 1.5;
 /** The level of detail (pixels of art a unit) from which a pixel of art is a full PIXEL across. */
 export const FULL_AT = 4;
 /** Levels of detail to each doubling of zoom: a pixel never strays more than 4% from its size. */

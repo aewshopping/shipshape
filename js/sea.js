@@ -1,11 +1,11 @@
 // The open sea, in the same pixel art as the ships: one bright blue, with
 // little crests that grow, glint and fade in steps, drifting with the water.
 // The crests are fixed to the sea (they slide past as the glass follows the
-// ships) and spaced in pixels of art, so the sea never looks empty or crowded
-// at any zoom.
+// ships) and spaced by screen pixels, so the sea never looks empty or crowded
+// at any zoom, however fine the pixels of art are drawn.
 
 import { RAMPS } from './palette.js';
-import { artLevel, snapper, hash } from './pixels.js';
+import { PIXEL, artLevel, snapper, hash } from './pixels.js';
 
 const R = RAMPS;
 const LENGTHS = [1, 3, 5, 3]; // a crest's length in pixels as it rises and falls
@@ -24,8 +24,8 @@ export class Sea {
     const art = artLevel(s);
     const p = s / art;
     const dev = snapper(ctx);
-    // Crests about 18 to 36 pixels of art apart: a power of two in world units.
-    const step = 2 ** Math.ceil(Math.log2(18 / art));
+    // Crests about 72 to 144 screen pixels apart, however fine the pixels: a power of two in world units.
+    const step = 2 ** Math.ceil(Math.log2((18 * PIXEL) / s));
     const tl = cam.toWorld(-40, -40);
     const br = cam.toWorld(w + 40, h + 40);
     const drift = this.drift;
