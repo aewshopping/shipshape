@@ -50,6 +50,7 @@ export class Ship {
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
+    this.lashWay = null; // lashed: the most way she can still make, falling steadily to nothing (GRAPPLE.brake)
     this.ownSpeed = this.speed; // the speed her own sails and helm would give her
     // What her officers see of a boarding (boarding.js): where to throw the
     // irons, muster the boarding party, or stand to repel boarders.
@@ -197,6 +198,14 @@ export class Ship {
       if (v > cap) {
         // Sails shot away mid-turn: lose way as fast as the ship can.
         v = Math.max(cap, this.speed - (this.stats.decel / TURN_TIME) * dt);
+      }
+      // Lashed to the enemy, hulls grinding and lines straining, she loses way
+      // steadily, whatever her sails would give her, until she lies still.
+      if (this.lash) {
+        this.lashWay = Math.max(0, Math.min(this.lashWay ?? this.speed, this.speed) - GRAPPLE.brake * dt);
+        v = Math.min(v, this.lashWay);
+      } else {
+        this.lashWay = null;
       }
       this.ownSpeed = v;
       this.speed = v;

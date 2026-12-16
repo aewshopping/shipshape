@@ -291,7 +291,9 @@ screen high.
   grappled side to side, bow to side, stern to bow: however they came together. The lines are hauled in, pulling the
   ships together at that point at 4 units a second, and the two ships come to make one way through the water: the
   average of where each one's own sails and course would take her (lashed head to tail, pulling against each other,
-  they make none). Lashed, a ship answers her helm at 40% of her usual rate, with the other to bring round too, and
+  they make none). Hulls grinding and lines straining, lashed ships also lose way steadily, 2.5 a second on the
+  0–25 speed scale whatever their orders, and soon lie still (from normal sailing speed, in about two turns).
+  Locked together by a ram, the same. Lashed, a ship answers her helm at 40% of her usual rate, with the other to bring round too, and
   stops turning the moment her helm is centred. The lines pull where the irons bit, but a ship gives to them mostly
   fore and aft: the water holds her side, and a line can swing her round no faster than about 34° a turn. If the
   ships swing until a line would run round a hull, the irons shift to where the hulls meet. The hulls hold each other

@@ -99,7 +99,9 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   must run before `#keepApart`.
 * **Lashed ships move as one.** `link.vel` is the mean of both ships' own way (`ownSpeed` along each heading);
   `Ship.velocity`/`#way` blend her own way toward it by `link.grip` (1 at once for a ram lock), so lashed ships make
-  the same way whichever way each points. `haul` gives a pull mostly fore and aft (`GRAPPLE.sideGive`,
+  the same way whichever way each points. While `ship.lash` is set, `Ship.step` caps her speed with `lashWay`,
+  which falls by `GRAPPLE.brake` a second to nothing, so lashed ships come steadily to a stop whatever their orders
+  (the planned speed of the next turn starts from it too). `haul` gives a pull mostly fore and aft (`GRAPPLE.sideGive`,
   `swingGive`) and caps the swing (`maxSwing`); irons re-seat (`reseat`) when a line would run round a hull. Ships
   carry no turning momentum: heading changes only by the helm (×`GRAPPLE.helm` while lashed) and these pulls.
   `push` dies away by `SHIP.pushDrag` along the keel and `SHIP.sideDrag` across it. Lashed ships count as touching

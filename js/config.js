@@ -307,6 +307,8 @@ export const GRAPPLE = Object.freeze({
   landing: 3,           // ...landing this far inboard of her rail, not in a heap at it
   rail: 1.5,            // a boarder this near the place to cross takes a line and swings
   match: 2,             // per second: how fast the lashed ships' speeds come together
+  brake: 2.5,           // units / second lost each second while lashed (or locked by a ram), whatever her orders:
+                        // hulls grinding and lines straining, she comes steadily to a stop (from 14 in about two turns)
 });
 
 /**
