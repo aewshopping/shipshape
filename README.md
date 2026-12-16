@@ -413,12 +413,10 @@ her colours.
     lashed, else in her boats), and her people take to a raft.
 
   The enemy can take her back by boarding her, just as you could have taken back one of yours.
-* **The prize at the end.** Take a ship that ends the battle and the result screen asks what to do with her. **Sail
-  her** keeps her as your prize. If the ships are still lashed together you choose her prize crew, how many of your
-  hands go aboard her, with − and +; once they've drifted apart, whoever is aboard her stays. **Scuttle her** sends
-  her to the bottom: her people (your prisoners) and your men aboard her take to a raft, though your men step back
-  aboard your own ship if she's still alongside. The computer always keeps a ship it takes at the end, with half its
-  hands aboard; one it takes while the fight goes on it sails if she can fight, and otherwise scuttles.
+* **The prize at the end.** A ship taken as the battle ends is the winner's to keep, with half her captor's hands
+  aboard her: the result screen says so, and asks nothing. (Sailing or scuttling a prize is a choice for while the
+  fight goes on.) The computer, too, keeps the ships it takes at the end; one it takes while the fight goes on it
+  sails if she can fight, and otherwise scuttles.
 * **Rafts.** When a ship sinks under fire, half her men on deck reach a raft and the rest drown, and any prisoners
   in her hold go down with her. A raft drifts to a stop and is picked up by the first ship to come alongside it
   (within 3 units of her hull): her own men go back to work, men of another ship of her side join her crew (or her

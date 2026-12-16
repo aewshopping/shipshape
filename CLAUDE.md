@@ -190,8 +190,8 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   stands, at least `MELEE.stand` from the `repel` spot (the irons' anchor while lashed, so it doesn't slide as the
   hulls grind), keyed by the place so a man keeps his while it's wanted; `boarding.#repel` never sets a goal: a
   repeller fights only a boarder who comes within `MELEE.reach` of him.
-  A ship taken (carried, or struck) is offered to her captor on the result screen (`#prize` in `game.js`,
-  `ui.showResult`'s `prize`): sail her (`setPrizeCrew`) or scuttle her (`scuttle`); the computer keeps hers.
+  A ship taken (carried, or struck) when the battle ends is simply kept by the winner (`#keepPrizes` in `game.js`,
+  `setPrizeCrew` with half the captor's hands); the result screen asks nothing.
 * **One player or two.** `game.mode` is `'one'` (the AI plans every enemy ship in `beginPlanning`, each knowing the
   plans of those before her, `planned`) or `'two'` (hot seat). Everything the planning UI touches goes through
   `game.planner`, the ship whose orders are being given, never `game.player` directly (that's the flagship, the
@@ -221,7 +221,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   ships by their names. The crew is per ship (`new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.strikeAt` / `board.sailHands`, which scale with it. Names are the players' own
   text: set them with `textContent`, never as markup. The report has duel and fleet forms (`#duelLines`/
-  `#fleetLines`, `#duelResult`/`#fleetResult`); `#prizes` gives one box per prize. New settings (terrain and weather are greyed out
+  `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings (terrain and weather are greyed out
   there for now) belong in `game.settings` and that screen.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time.

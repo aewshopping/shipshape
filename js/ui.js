@@ -511,21 +511,16 @@ export class UI {
 
   /**
    * The end of a battle. `title`/`text`/`cls` say how it went; `lines` are
-   * extra lines (crew left, the score so far). Sail Again replays the same
-   * mode; Menu goes back to the start screen. `prizes`, the ships the winner
-   * has taken and may choose what to do with: each { name, canSplit, aboard,
-   * max, sail(n), scuttle() }. With the ships still lashed together
-   * (`canSplit`) he also chooses how many of his men (out of `max`) go aboard
-   * her as her prize crew.
+   * extra lines (crew left, prizes kept, the score so far). Sail Again replays
+   * the same mode; Menu goes back to the start screen.
    */
-  showResult({ title, text, cls, lines = [], prizes = [] }, onAgain, onMenu) {
+  showResult({ title, text, cls, lines = [] }, onAgain, onMenu) {
     const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
     this.overlay.innerHTML = `
-      <div class="panel result-${cls}${prizes.length ? ' has-prize' : ''}">
+      <div class="panel result-${cls}">
         <h2>${esc(title)}</h2>
         <p class="subtitle">${esc(text)}</p>
         ${lines.map((l) => `<p class="subtitle">${esc(l)}</p>`).join('')}
-        ${prizes.map(() => PRIZE_BOX).join('')}
         <div class="btn-row">
           <button class="btn again" type="button">Sail Again</button>
           <button class="btn alt menu" type="button">Menu</button>
@@ -534,17 +529,6 @@ export class UI {
     this.overlay.classList.remove('hidden', 'curtain');
     this.overlay.querySelector('.again').addEventListener('click', onAgain, { once: true });
     this.overlay.querySelector('.menu').addEventListener('click', onMenu, { once: true });
-    const boxes = this.overlay.querySelectorAll('.prize');
-    prizes.forEach((prize, i) => this.#prizeBox(boxes[i], {
-      ...prize,
-      min: 1,
-      of: prize.max + 1,
-      question: prizes.length > 1
-        ? `The ${prize.name} is yours: sail or scuttle?`
-        : `The ${prize.name} is yours. Sail her as a prize, or scuttle her?`,
-      sailed: (n) => (prize.canSplit ? `The ${prize.name} sails as your prize, with ${n} of your hands aboard her.` : `The ${prize.name} sails as your prize.`),
-      scuttled: `The ${prize.name} goes to the bottom, and her people take to a raft.`,
-    }));
   }
 
   /**
@@ -583,8 +567,8 @@ export class UI {
   }
 
   /**
-   * One prize to decide: sail her (with a prize crew from `min` to `max`, of
-   * `of` if given, while the ships are lashed together) or scuttle her.
+   * One prize to decide: sail her (with a prize crew from `min` to `max`
+   * while the ships are lashed together) or scuttle her.
    */
   #prizeBox(el, prize, onDecided = () => {}) {
     el.querySelector('.prize-q').textContent = prize.question;
@@ -592,7 +576,7 @@ export class UI {
     const lo = prize.min ?? 1;
     let n = Math.max(lo, Math.min(prize.max, prize.aboard || Math.ceil((lo + prize.max) / 2)));
     const show = () => {
-      el.querySelector('.prize-n').textContent = prize.of ? `${n} of ${prize.of}` : `${n}`;
+      el.querySelector('.prize-n').textContent = `${n}`;
       el.querySelector('.less').disabled = n <= lo;
       el.querySelector('.more').disabled = n >= prize.max;
     };

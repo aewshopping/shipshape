@@ -688,7 +688,7 @@ button {
 .prize .btn-row .btn { font-size: 18px; min-height: 50px; padding: 0 6px; white-space: nowrap; }
 .prize .prize-done { margin: 0; }
 .prize-crew.hidden { display: none; }
-/* With the prize to settle as well, the result card tightens up to fit a phone. */
+/* With prizes to settle, the Prize Taken card tightens up to fit a phone. */
 @media (max-height: 760px) {
   .panel.has-prize { padding: 14px 14px 16px; }
   .panel.has-prize h2 { font-size: 30px; margin-bottom: 4px; }

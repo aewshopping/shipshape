@@ -853,7 +853,7 @@ export class Game {
     const victor = this.#victor();
     const lines = this.settings.fleet === 1 ? this.#duelLines() : this.#fleetLines();
     const result = this.settings.fleet === 1 ? this.#duelResult(victor, lines) : this.#fleetResult(victor, lines);
-    result.prizes = this.#prizes(lines, victor);
+    this.#keepPrizes(lines, victor);
     this.ui.showResult({ ...result, lines }, () => this.start(), () => this.#menu());
   }
 
@@ -954,16 +954,15 @@ export class Game {
   }
 
   /**
-   * Ships taken, not sunk: each captor sails her as a prize or scuttles her.
-   * A captain playing chooses on the result screen (and, with the ships still
-   * lashed together, how many of his hands go aboard her); the computer keeps
-   * them, with half its hands aboard. A ship that struck to nobody is the
-   * prize of the winner's nearest ship.
+   * Ships taken, not sunk, when the battle ends: the winner keeps them all as
+   * prizes, with half his captor's hands aboard each (his choice to sail or
+   * scuttle a prize comes while the fight goes on, not after it). A ship that
+   * struck to nobody is the prize of the winner's nearest ship. In a fleet
+   * action the report names them in one line; a duel's verdict already does.
    */
-  #prizes(lines, victor) {
-    if (!victor) return [];
+  #keepPrizes(lines, victor) {
+    if (!victor) return;
     const b = this.combat.boarding;
-    const out = [];
     const kept = [];
     for (const lost of this.ships) {
       if (lost.sinking || !lost.struck || lost.team === victor) continue;
@@ -975,30 +974,15 @@ export class Game {
         won = mine[0] ?? this.fleetOf(victor)[0] ?? this.squadron(victor)[0];
       }
       if (!won) continue;
-      const canSplit = b.crossable(lost, won);
       const hands = won.board.crew.filter((c) => c.alive && !c.prisoner && !c.raft && !c.captain && (!c.aboard || c.aboard === lost.board)).length;
-      const max = Math.max(1, won.alive ? hands - 1 : hands);
-      if (this.mode === 'one' && victor === 'enemy') {
-        b.setPrizeCrew(lost, won, Math.ceil(hands / 2));
-        kept.push(lost.name);
-        continue;
-      }
-      out.push({
-        name: lost.name,
-        canSplit,
-        aboard: b.prizeCrew(lost, won),
-        max,
-        sail: (n) => b.setPrizeCrew(lost, won, n),
-        scuttle: () => b.scuttle(lost, won, this.combat.events),
-      });
+      b.setPrizeCrew(lost, won, Math.ceil(hands / 2));
+      kept.push(lost.name);
     }
-    // The computer keeps every prize it took: one line for them all, to keep the report short.
-    if (kept.length) {
-      const names = kept.map((n) => `the ${n}`);
-      const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
-      lines.push(`${this.admiralOf('enemy')} keeps ${list} as ${kept.length > 1 ? 'prizes' : 'a prize'}.`);
-    }
-    return out;
+    if (!kept.length || this.settings.fleet === 1) return;
+    const names = kept.map((n) => `the ${n}`);
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+    const who = this.mode === 'one' && victor === 'player' ? 'You keep' : `${this.admiralOf(victor)} keeps`;
+    lines.push(`${who} ${list} as ${kept.length > 1 ? 'prizes' : 'a prize'}.`);
   }
 
   // --------------------------------------------------------------- planning
