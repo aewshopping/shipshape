@@ -4,9 +4,12 @@
 // pumps, masts, sails, holes and the water in her hold, and her crew at work.
 // The less room a ship has on screen, the less of this is drawn.
 //
-// A sailor dresses the same whatever his job: his jersey, hat and nose are his
-// own, chosen by his number. Only what he's doing changes. The captain wears a
-// blue coat with gold epaulettes and a cocked hat.
+// A sailor dresses the same whatever his job: his hat, nose and the pattern of
+// his jersey are his own, chosen by his number, and its stripes are his ship's
+// colour (blue for the Kestrel's men, red for the Gannet's), so the two crews
+// can be told apart when they're mixed up together. Only what he's doing
+// changes. The captain wears a coat in his ship's colour with gold epaulettes
+// and a cocked hat.
 //
 // Everything here only draws the rules' state; the sizes of guns, pumps and
 // masts follow the deck plan in shipboard.js.
@@ -20,19 +23,25 @@ const INK = '#1e140d';
 /** Each man's looks, by his number: skin and nose, jersey (ground and stripe) and hat. */
 const SKIN = ['#f7cfa6', '#e8b088', '#c98d5e', '#8d5a36', '#f2bf98'];
 const NOSE = ['#f3a487', '#e39170', '#bf7448', '#7a4a2c', '#ee9c80'];
-const JERSEY = [
-  ['#ffffff', '#2b63d9'],
-  ['#ffffff', '#e03b2f'],
-  ['#fff4d2', '#2b63d9'],
-  ['#ffffff', '#1f2d6b'],
-  ['#fff4d2', '#e03b2f'],
-];
+/** Jerseys (ground and stripe) and bandanas for each ship's men, and her captain's coat. */
+const LOOKS = {
+  player: {
+    jersey: [['#ffffff', '#2b63d9'], ['#fff4d2', '#2b63d9'], ['#ffffff', '#1f2d6b'], ['#fff4d2', '#3d8ff0'], ['#ffffff', '#3d8ff0']],
+    bandana: ['#2b63d9', '#1f2d6b', '#3d8ff0'],
+    coat: '#23409a',
+  },
+  enemy: {
+    jersey: [['#ffffff', '#e03b2f'], ['#fff4d2', '#e03b2f'], ['#ffffff', '#8f1d1d'], ['#fff4d2', '#c22a20'], ['#ffffff', '#8f1d1d']],
+    bandana: ['#e03b2f', '#8f1d1d', '#c22a20'],
+    coat: '#9a2323',
+  },
+};
+const looks = (c) => LOOKS[c.team] ?? LOOKS.player;
+const jersey = (c) => (c.captain ? [looks(c).coat, looks(c).coat] : looks(c).jersey[(c.id * 3) % looks(c).jersey.length]);
 const HATS = ['cap', 'bobble', 'bandana', 'straw', 'hair', 'tar', 'bobble', 'hair', 'cap'];
 const HAIR = ['#2b1a10', '#c2561f', '#6b4423', '#e8c26a'];
-const BANDANA = ['#e03b2f', '#2b63d9', '#f2b705'];
 /** What a man waiting in the waist gets up to, by his number. */
 const IDLE = ['look', 'jig', 'hips', 'stretch', 'look', 'hips', 'jig'];
-const COAT = '#23409a';
 const GOLD = '#f6c445';
 /** Her pennant, in her side's colours. */
 const PENNANT = { player: '#3fb6ff', enemy: '#ff5a4e' };
@@ -102,6 +111,12 @@ function starPath(ctx, x, y, r0, r1, n, rot = 0) {
   }
   ctx.closePath();
 }
+
+/** Strokes of a pump's brake, in radians a second (a stroke a little under a second). */
+const PUMP_BEAT = 7;
+/** Blood: a dead man's pool, and the splashes round it. */
+const BLOOD = '#c8101a';
+const BLOOD_DARK = '#7a0610';
 
 /** A red cross over something wrecked (a gun, a pump, a mast). */
 function crossOut(ctx, x, y, r) {
@@ -190,7 +205,7 @@ function drawHat(ctx, c, x, y, r, fx, fy, lw, part) {
         inkLine(ctx, [bx, by - r * 0.6, bx - fx * r * 0.7, by + r * 0.4], '#ffffff', r * 0.17, lw * 0.5);
         break;
       case 'bandana': {
-        const col = BANDANA[c.id % BANDANA.length];
+        const col = looks(c).bandana[c.id % looks(c).bandana.length];
         for (const e of [-1, 1]) {
           ctx.beginPath();
           ctx.moveTo(bx, by - r * 0.35);
@@ -263,7 +278,7 @@ function drawHat(ctx, c, x, y, r, fx, fy, lw, part) {
       ctx.beginPath();
       ctx.arc(x, y - r * 0.05, r * 1.05, Math.PI * 1.02, Math.PI * 1.98);
       ctx.closePath();
-      inked(ctx, BANDANA[c.id % BANDANA.length], lw);
+      inked(ctx, looks(c).bandana[c.id % looks(c).bandana.length], lw);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
       for (const [dx, dy] of [[-0.5, -0.4], [0.05, -0.75], [0.55, -0.35]]) {
         circle(ctx, x + dx * r, y + dy * r, r * 0.13);
@@ -353,6 +368,7 @@ export class ShipArt {
     const b = ship.board;
     this.ctx = ctx;
     this.dt = dt;
+    this.time = time;
     this.s = s;
     this.rot = rot;
     const lw = (this.lw = Math.max(1.2, s * 0.13)); // the ink outline
@@ -412,13 +428,15 @@ export class ShipArt {
     // fallen lying where they dropped, then the living, drawn from the top of
     // the screen down so nearer men stand in front. With less room, a dot each.
     // The wheel stands among them, so it's sorted in with the men.
+    // Everyone on her deck: her own hands, and any enemy who has boarded her, in his own ship's colours.
+    const people = b.onDeck();
     const k = this.k;
     if (k >= 6.5) {
-      for (const c of b.crew) if (!c.alive) this.#drawFallen(ctx, T(c.x, c.y), c, time);
+      for (const c of people) if (!c.alive) this.#drawFallen(ctx, T(c.x, c.y), c, time);
       const sn = Math.sin(rot);
       const cs = Math.cos(rot);
       const wheel = { wheel: true, x: HELM.x, y: 0 };
-      const standing = [...b.crew.filter((c) => c.alive), wheel].sort((p, q) => (p.x * sn + p.y * cs) - (q.x * sn + q.y * cs));
+      const standing = [...people.filter((c) => c.alive), wheel].sort((p, q) => (p.x * sn + p.y * cs) - (q.x * sn + q.y * cs));
       for (const c of standing) {
         if (c.wheel) this.#drawWheel(ctx, T(c.x, c.y));
         else this.#drawHand(ctx, T(c.x, c.y), c, ship, time);
@@ -441,13 +459,21 @@ export class ShipArt {
         ctx.stroke();
       }
     } else if (s >= 2.2) {
-      for (const c of b.crew) {
+      for (const c of people) {
+        if (c.alive) continue;
+        // A splash of blood, not a dot, so he isn't taken for a man still standing.
+        starPath(ctx, ...T(c.x, c.y), s * 0.3, s * 0.7, 7, c.id);
+        ctx.fillStyle = BLOOD;
+        ctx.fill();
+      }
+      for (const c of people) {
         if (!c.alive) continue;
         circle(ctx, ...T(c.x, c.y), s * 0.35);
-        ctx.fillStyle = c.captain ? COAT : JERSEY[(c.id * 3) % JERSEY.length][1];
+        ctx.fillStyle = jersey(c)[1];
         ctx.fill();
       }
     }
+    this.#fountains(ctx, b, time, T, R, lw);
     // Going down: the sea closes over her.
     if (sink > 0) {
       ctx.globalAlpha = 1;
@@ -706,6 +732,55 @@ export class ShipArt {
   }
 
   /**
+   * Open leaks below the waterline: the sea fountains up through each, higher
+   * for a bigger hole, rising and falling in gouts and throwing off drops.
+   * Drawn upright on the screen, like the men, and over them.
+   */
+  #fountains(ctx, b, time, T, R, lw) {
+    for (const hole of b.holes) {
+      if (!hole.below || hole.patched || hole.leak <= 0) continue;
+      const [x, y] = T(hole.x, hole.y);
+      const r = R(hole.size * 0.75);
+      const surge = 0.75 + 0.25 * Math.sin(time * 9 + hole.id * 2.3);
+      const h = R(0.9 + Math.min(3, hole.leak) * 0.45) * surge;
+      const w = Math.max(1.2, r * 0.32);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-this.rot);
+      // The jet: a wobbling column, wider at the foot, with a frothy head.
+      const wob = Math.sin(time * 13 + hole.id) * w * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(-w, 0);
+      ctx.quadraticCurveTo(-w * 0.5 + wob, -h * 0.5, -w * 0.45 + wob, -h);
+      ctx.lineTo(w * 0.45 + wob, -h);
+      ctx.quadraticCurveTo(w * 0.5 + wob, -h * 0.5, w, 0);
+      ctx.closePath();
+      inked(ctx, 'rgba(170, 232, 255, 0.92)', lw * 0.5);
+      circle(ctx, wob, -h, w * 0.85);
+      inked(ctx, '#f2fcff', lw * 0.5);
+      // Drops thrown off the head, falling to either side.
+      for (let j = 0; j < 6; j++) {
+        const q = (time * 1.6 + j / 6 + hole.id * 0.17) % 1;
+        const e = j % 2 ? 1 : -1;
+        const dx = wob + e * (0.4 + (j % 3) * 0.35) * h * 0.55 * q;
+        const dy = -h + h * 1.1 * q * q - h * 0.35 * q;
+        circle(ctx, dx, dy, Math.max(0.9, w * 0.45 * (1 - q * 0.6)));
+        ctx.fillStyle = `rgba(190, 240, 255, ${1 - q})`;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Where a manned pump's brake is in its stroke, -1 to 1. It keeps time with
+   * the clock rather than the sim, so the men heave on while the captains plan.
+   */
+  #pumpBeat(pump) {
+    return Math.sin(this.time * PUMP_BEAT + pump.id * 1.9);
+  }
+
+  /**
    * Pumps: a wooden barrel with a brass cap and a brake across it whose ends
    * rise and fall as the men heave, drops of water flying while it's worked.
    * A wrecked one is crossed out until the carpenters rebuild it.
@@ -728,7 +803,7 @@ export class ShipArt {
         crossOut(ctx, x, y, r * 1.1);
         continue;
       }
-      const rock = p.crew ? Math.sin(p.spin) : 0;
+      const rock = p.crew ? this.#pumpBeat(p) : 0;
       inkLine(ctx, [x - R(0.5), y, x + R(0.5), y], '#b5793a', R(0.2), lw * 0.6);
       for (const e of [-1, 1]) {
         circle(ctx, x + e * R(0.5), y, R(0.15) * (1 + 0.4 * e * rock));
@@ -740,7 +815,7 @@ export class ShipArt {
       inked(ctx, '#f0c24b', lw * 0.7);
       if (p.crew) {
         for (let j = 0; j < 4; j++) {
-          const q = (p.spin / TAU + j / 4) % 1;
+          const q = (this.time * PUMP_BEAT / TAU + p.id * 0.3 + j / 4) % 1;
           const a = j * (Math.PI / 2) + 0.6;
           circle(ctx, x + Math.cos(a) * r * (0.7 + q * 1.3), y + Math.sin(a) * r * (0.7 + q * 1.3), R(0.13) * (1 - q));
           ctx.fillStyle = `rgba(150, 225, 255, ${1 - q})`;
@@ -925,14 +1000,29 @@ export class ShipArt {
 
   /** Which way a man faces: where he's running, toward his work, or (the captain) at the enemy. */
   #facing(c, ship, dt) {
-    const key = `${ship.id}:${c.id}`;
+    const key = `${c.team}:${c.id}`; // a boarder is drawn on the enemy's deck too
     let pose = this.poses.get(key);
     const t = c.task;
+    const goal = c.goal ?? t;
+    const foe = c.fight ? (c.fight.a === c ? c.fight.b : c.fight.a) : null;
     let tx = null;
     let ty = null;
-    if (t && !c.atPost) {
-      tx = t.x;
-      ty = t.y;
+    if (foe) {
+      tx = foe.x; // squared up to the man he's fighting
+      ty = foe.y;
+    } else if (goal && !c.atPost) {
+      tx = goal.x;
+      ty = goal.y;
+    } else if (c.job === 'grapple' && t?.target) {
+      tx = c.x; // out over the rail, toward the enemy
+      ty = c.y + (Math.sign(c.y) || 1) * 5;
+      if (Math.abs(c.y) < 1.5) {
+        tx = c.x + (Math.sign(c.x) || 1) * 5; // over her stern or bow
+        ty = c.y;
+      }
+    } else if ((c.job === 'repel' || c.job === 'board') && t?.target) {
+      tx = t.target.x; // toward where the boarders come over
+      ty = t.target.y;
     } else if (c.job === 'helm') {
       tx = c.x + 1; // at the wheel, looking forward over it
       ty = c.y;
@@ -977,14 +1067,30 @@ export class ShipArt {
       hop: 0, lean: 0, crouch: 0, sway: 0, look: 0, props: [],
     };
     const lw = this.lw * 0.7;
+    if (c.fight) {
+      // Hand to hand: cutlass (or the captain's sword) slashing, the other fist up, feet planted wide.
+      const cut = Math.sin(ph * 9);
+      p.hands = [[0.22, -0.18, 0.72 + 0.1 * Math.cos(ph * 9)], [0.3 + 0.2 * cut, 0.22, 0.95 + 0.35 * cut]];
+      p.feet = [[0.2, -0.14], [-0.16, 0.14]];
+      p.lean = 0.1 + 0.08 * cut;
+      p.hop = 0.04 * Math.abs(cut);
+      p.sway = cut * 0.15;
+      p.props.push({ at: [0.8, 0.3], draw: (P) => this.#cutlass(P, 0.3 + 0.2 * cut, 0.22, 0.95 + 0.35 * cut, cut, lw) });
+      return p;
+    }
     if (c.captain) return this.#captainPose(c, ship, ph, ang, p);
-    if (c.task && !c.atPost) {
+    if ((c.goal || c.task) && !c.atPost) {
       // Running: arms pumping, legs striding, a spring in every step.
       const st = Math.sin(ph * 11);
       p.feet = [[0.26 * st, -0.11, 0.08 * Math.max(0, st)], [-0.26 * st, 0.11, 0.08 * Math.max(0, -st)]];
       p.hands = [[-0.24 * st, -0.3, 0.52], [0.24 * st, 0.3, 0.52]];
       p.hop = 0.07 * Math.abs(Math.cos(ph * 11));
       p.lean = 0.08;
+      // A boarder runs at them with his cutlass up.
+      if (c.job === 'board' || c.aboard) {
+        p.hands[1] = [0.2, 0.28, 1.05];
+        p.props.push({ at: [0.5, 0.3], draw: (P) => this.#cutlass(P, 0.2, 0.28, 1.05, 0.6, lw) });
+      }
       return p;
     }
     const t = c.task;
@@ -1000,6 +1106,28 @@ export class ShipArt {
       return p;
     }
     switch (c.job) {
+      case 'grapple': {
+        // Hauling on a grapple's line, leaning back with his weight on it, hand over hand.
+        const pull = pulse((ph * 0.7) % 1);
+        p.hands = [[0.42 - 0.12 * pull, -0.06, 0.62], [0.2 - 0.12 * pull, 0.06, 0.58]];
+        p.feet = [[0.12, -0.13], [-0.2, 0.13]];
+        p.lean = -0.16 - 0.06 * pull;
+        p.props.push({ at: [1, 0], draw: (P) => {
+          inkLine(this.ctx, [...P(-0.1, 0, 0.55), ...P(0.42 - 0.12 * pull, -0.03, 0.6), ...P(1.6, 0, 0.5)], '#c9a46a', 0.05 * this.k, lw * 0.6);
+        } });
+        break;
+      }
+      case 'board':
+      case 'prize': {
+        // Waiting to go over (or holding the prize): cutlass ready, up on his toes.
+        const bob = Math.abs(Math.sin(ph * 4));
+        p.hands = [[0.16, -0.2, 0.6], [0.28, 0.26, 0.85 + 0.05 * bob]];
+        p.feet = [[0.14, -0.13], [-0.1, 0.13]];
+        p.hop = c.job === 'board' ? 0.03 * bob : 0;
+        p.lean = 0.06;
+        p.props.push({ at: [0.6, 0.3], draw: (P) => this.#cutlass(P, 0.28, 0.26, 0.85 + 0.05 * bob, 0.3, lw) });
+        break;
+      }
       case 'helm': {
         // At the wheel, putting it over as she turns.
         p.hands = this.#wheelHands(1);
@@ -1067,12 +1195,17 @@ export class ShipArt {
         }
         break;
       case 'pump': {
-        // Heaving on the brake: up as his end rises, down as it falls.
-        const hv = Math.sin(g.spin) * (c.x < g.x ? -1 : 1);
-        p.hands = [[0.42, -0.16, 0.55 + 0.16 * hv], [0.42, 0.16, 0.55 + 0.16 * hv]];
-        p.feet = [[0.12, -0.13], [-0.08, 0.13]];
-        p.crouch = 0.35 - 0.35 * hv;
-        p.lean = 0.14 - 0.06 * hv;
+        // Heaving on the brake: hauled up high as his end rises, then thrown
+        // down with his whole weight, knees bent, as it falls; the men at the
+        // two ends work against each other.
+        const hv = this.#pumpBeat(g) * (c.x < g.x ? -1 : 1);
+        const up = 0.62 + 0.3 * hv;
+        p.hands = [[0.4, -0.16, up], [0.4, 0.16, up]];
+        p.feet = [[0.14, -0.14], [-0.1, 0.14]];
+        p.crouch = 0.3 - 0.3 * hv;
+        p.lean = 0.2 - 0.12 * hv;
+        p.hop = 0.03 * Math.max(0, hv);
+        p.look = -0.15 * hv;
         break;
       }
       case 'carpenter': {
@@ -1143,6 +1276,7 @@ export class ShipArt {
         } });
         break;
       }
+      case 'repel':
       case 'musket': {
         if (c.musket > 0 && c.firedAge > 0.45) {
           // Reloading: musket upright, the ramrod flying up and down.
@@ -1248,6 +1382,17 @@ export class ShipArt {
       } });
     }
     return p;
+  }
+
+  /**
+   * A cutlass in his hand at (f, s, u): the blade raised from the hilt and
+   * swung forward by `swing` (-1 back over his shoulder, 1 cutting down).
+   */
+  #cutlass(P, f, s, u, swing, lw) {
+    const a = 1.1 - swing * 0.9; // the blade's angle up from forward
+    const tip = [f + Math.cos(a) * 0.5, s + 0.02, u + Math.sin(a) * 0.5];
+    inkLine(this.ctx, [...P(f, s, u), ...P(...tip)], '#e8edf4', 0.07 * this.k, lw);
+    inkLine(this.ctx, [...P(f, s - 0.08, u), ...P(f, s + 0.08, u)], GOLD, 0.05 * this.k, lw * 0.6);
   }
 
   /** A round shot, a chain shot or a canvas bag of grape, carried in both hands. */
@@ -1383,7 +1528,7 @@ export class ShipArt {
     const lw = Math.max(1, this.lw * 0.7);
     const cap = !!c.captain;
     const skin = SKIN[c.id % SKIN.length];
-    const [ground, stripe] = cap ? [COAT, COAT] : JERSEY[(c.id * 3) % JERSEY.length];
+    const [ground, stripe] = jersey(c);
     const fx = Math.cos(ang);
     const fy = Math.sin(ang);
     const P = (f, s, u) => [(f * fx - s * fy) * k, (f * fy + s * fx - u) * k];
@@ -1564,18 +1709,36 @@ export class ShipArt {
     }
   }
 
-  /** A man who has fallen: flat on his back, eyes crossed out, his hat knocked off beside him. */
+  /**
+   * A man who has fallen: flat on his back and quite still, eyes crossed out,
+   * his hat knocked off beside him, a wound on his chest and a pool of blood
+   * spreading round him, with splashes where it flew.
+   */
   #drawFallen(ctx, [x, y], c, time) {
     const k = this.k;
-    const ph = time + c.id * 1.31;
-    const stir = 0.1 + 0.5 * Math.exp(-c.deadFor / 4); // thrashes at first, then stirs feebly
     const lw = Math.max(1, this.lw * 0.7);
     ctx.save();
     ctx.translate(x, y);
-    const pool = Math.min(1, 0.3 + c.deadFor / 3);
-    ctx.fillStyle = 'rgba(150, 20, 20, 0.45)';
-    ellipse(ctx, 0, 0, k * 0.55 * pool, k * 0.32 * pool);
+    const pool = Math.min(1, 0.45 + c.deadFor / 1.5);
+    // A lumpy pool: a few overlapping blots, the same shape each time for the same man.
+    ctx.fillStyle = BLOOD;
+    for (let j = 0; j < 5; j++) {
+      const a = c.id * 2.4 + j * 1.3;
+      const d = j ? 0.32 + 0.12 * Math.sin(c.id * 1.7 + j * 3) : 0;
+      ellipse(ctx, Math.cos(a) * d * k * pool, Math.sin(a) * d * 0.7 * k * pool, k * 0.42 * pool, k * 0.3 * pool, a);
+      ctx.fill();
+    }
+    ctx.fillStyle = BLOOD_DARK;
+    ellipse(ctx, 0, 0.05 * k, k * 0.3 * pool, k * 0.18 * pool, c.id);
     ctx.fill();
+    // Splashes.
+    ctx.fillStyle = BLOOD;
+    for (let j = 0; j < 4; j++) {
+      const a = c.fallAng + j * 1.7 + c.id;
+      const d = (0.75 + 0.2 * Math.sin(c.id + j * 5)) * k;
+      circle(ctx, Math.cos(a) * d, Math.sin(a) * d * 0.7, k * (0.05 + 0.03 * (j % 2)));
+      ctx.fill();
+    }
     // His hat, where it rolled.
     if (c.captain || HATS[c.id % HATS.length] !== 'hair') {
       ctx.save();
@@ -1584,19 +1747,57 @@ export class ShipArt {
       drawHat(ctx, c, 0, 0.9 * 0.19 * k, 0.19 * k, 0, 1, lw, 'top');
       ctx.restore();
     }
-    // Laid out along the deck, head to one side, still twitching.
+    // Laid out along the deck, head to one side, arms flung out.
     const side = Math.cos(c.fallAng) >= 0 ? 1 : -1;
-    ctx.rotate(side * (Math.PI / 2) + Math.sin(c.fallAng * 3) * 0.3 + Math.sin(ph * 2.2) * stir * 0.06);
+    ctx.rotate(side * (Math.PI / 2) + Math.sin(c.fallAng * 3) * 0.3);
     ctx.translate(0, 0.62 * k);
-    const kick = (e) => Math.sin(ph * 5 + e) * stir * 0.12;
-    const tw = (e) => Math.sin(ph * 6.3 + e * 2) * stir * 0.25;
     const p = {
-      hands: [[0, -0.42 - tw(-1) * 0.4, 0.75 + tw(-1)], [0, 0.42 + tw(1) * 0.4, 0.75 - tw(1)]],
-      feet: [[0, -0.2 - kick(-1)], [0, 0.2 + kick(1)]],
+      hands: [[0, -0.5, 0.72], [0, 0.48, 0.82]],
+      feet: [[0, -0.22], [0, 0.17]],
       hop: 0, lean: 0, crouch: 0, sway: 0, look: 0, props: [],
     };
     this.#figure(ctx, c, p, Math.PI / 2, true);
+    // The wound, over his chest.
+    ellipse(ctx, 0.04 * k, -0.6 * k, 0.13 * k, 0.1 * k, 0.4);
+    inked(ctx, BLOOD, lw * 0.6);
     ctx.restore();
   }
 }
 
+
+/**
+ * A raft of men off a ship that went down, at (x, y) on the canvas, `s`
+ * pixels to a unit: lashed planks, a stump of spar with a rag on it, and the
+ * men huddled aboard in their ships' colours, bobbing on the swell.
+ */
+export function drawRaft(ctx, raft, { x, y, s, time }) {
+  const n = raft.men.length;
+  const cols = Math.max(2, Math.ceil(Math.sqrt(n * 1.5)));
+  const rows = Math.max(2, Math.ceil(n / cols));
+  const w = cols * 1.05 + 0.9;
+  const h = rows * 1.05 + 0.9;
+  const lw = Math.max(1, s * 0.12);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(raft.id * 1.3 + Math.sin(time * 0.7 + raft.id) * 0.06);
+  // Planks, lashed side by side.
+  const planks = Math.max(3, Math.round(h / 0.8));
+  for (let i = 0; i < planks; i++) {
+    const py = (-h / 2 + (i + 0.5) * (h / planks)) * s;
+    ctx.beginPath();
+    ctx.rect((-w / 2 + ((i * 0.37) % 0.4)) * s, py - (h / planks / 2) * s, (w - 0.2) * s, (h / planks) * s * 0.92);
+    inked(ctx, i % 2 ? '#b07a42' : '#c48c50', lw * 0.8);
+  }
+  inkLine(ctx, [-w * 0.3 * s, -h / 2 * s, -w * 0.3 * s, h / 2 * s], '#7a4a22', 0.18 * s, lw * 0.6);
+  inkLine(ctx, [w * 0.3 * s, -h / 2 * s, w * 0.3 * s, h / 2 * s], '#7a4a22', 0.18 * s, lw * 0.6);
+  // The men.
+  raft.men.forEach((c, i) => {
+    const cx = (-w / 2 + 0.95 + (i % cols) * 1.05) * s;
+    const cy = (-h / 2 + 0.95 + Math.floor(i / cols) * 1.05) * s - Math.abs(Math.sin(time * 2 + i)) * s * 0.08;
+    circle(ctx, cx, cy, s * 0.42);
+    inked(ctx, jersey(c)[1], lw * 0.7);
+    circle(ctx, cx, cy - s * 0.1, s * 0.2);
+    inked(ctx, SKIN[c.id % SKIN.length], lw * 0.5);
+  });
+  ctx.restore();
+}

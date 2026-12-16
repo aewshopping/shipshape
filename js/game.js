@@ -1,12 +1,13 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW, HOLD } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW, HOLD, GRAPPLE } from './config.js';
 import { Ship } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove } from './ai.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { Sea } from './sea.js';
 import { ShipView } from './shipView.js';
+import { drawRaft } from './shipArt.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR } from './overlay.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
@@ -125,7 +126,9 @@ export class Game {
         ship.board.duties = [...duties];
       },
     };
-    this.ui.onFire((side) => this.toggleFire(side));
+    this.ui.onFire(() => this.toggleFire());
+    this.ui.onGrapple(() => this.toggleOrder('grapple'));
+    this.ui.onBoard(() => this.toggleOrder('board'));
     this.ui.onAmmo((side) => this.toggleAmmo(side));
     this.ui.onView(() => {
       const v = this.rig.cycleView();
@@ -158,10 +161,12 @@ export class Game {
         this.ui.restartBtn.click();
       } else if (e.key === 'v' || e.key === 'V') {
         this.ui.viewBtn.click();
-      } else if (e.key === 'q' || e.key === 'Q') {
-        this.toggleFire('port');
-      } else if (e.key === 'e' || e.key === 'E') {
-        this.toggleFire('starboard');
+      } else if ('qQeEfF'.includes(e.key)) {
+        this.toggleFire();
+      } else if (e.key === 'g' || e.key === 'G') {
+        this.toggleOrder('grapple');
+      } else if (e.key === 'b' || e.key === 'B') {
+        this.toggleOrder('board');
       } else if (e.key === 'a' || e.key === 'A') {
         this.toggleAmmo('port');
       } else if (e.key === 'd' || e.key === 'D') {
@@ -261,7 +266,6 @@ export class Game {
     this.ui.setTurn(1);
     for (const s of this.ships) {
       this.ui.setWater(s.team, 0, 0);
-      this.ui.setSails(s.team, 1);
     }
     for (const o of Object.values(this.overlays)) {
       o.setReveal(false);
@@ -468,7 +472,7 @@ export class Game {
     if (dead.length) {
       this.phase = 'ending';
       this.endTimer = 4;
-      const fate = (s) => (s.struck ? `${s.name} strikes her colours!` : `${s.name} is sinking!`);
+      const fate = (s) => (s.captured ? `Boarders carry the ${s.name}!` : s.struck ? `${s.name} strikes her colours!` : `${s.name} is sinking!`);
       this.ui.setPhase(dead.length === 2 ? 'Both ships are lost!' : fate(dead[0]));
       this.ui.setGo({ enabled: false, label: 'Battle over', progress: 1 });
       this.ui.setActiveCard(null);
@@ -496,6 +500,11 @@ export class Game {
       `${p.name}: ${p.board.crewAlive} of ${p.complement} crew left. ${e.name}: ${e.board.crewAlive}.`,
       `The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.`,
     ];
+    const taken = (s) => s.board.crew.filter((c) => c.alive && c.prisoner).length;
+    for (const s of [p, e]) {
+      const n = taken(s);
+      if (n) lines.push(`${n} of the ${s.name}’s crew taken prisoner.`);
+    }
     let result;
     if (!p.alive && !e.alive) {
       result = { title: 'Both Ships Lost', text: 'Neither crew will see port again.', cls: 'draw' };
@@ -505,20 +514,58 @@ export class Game {
       this.score[won.team]++;
       result = {
         title: `${this.admiral(won)} Wins!`,
-        text: lost.struck ? `Too few hands left to fight her: the ${lost.name} strikes her colours.` : `The ${lost.name} goes to the bottom.`,
+        text: lost.captured ? `Boarders carry the ${lost.name}: she is ${this.admiral(won)}’s prize.`
+          : lost.struck ? `Too few hands left to fight her: the ${lost.name} strikes her colours.` : `The ${lost.name} goes to the bottom.`,
         cls: won.team === 'player' ? 'p1' : 'p2',
       };
       lines.push(`Score: ${this.admiral(p)} ${this.score.player}, ${this.admiral(e)} ${this.score.enemy}`);
     } else if (!e.alive) {
       const foe = this.admiral(e);
-      result = { title: `Victory, ${this.admiral(p)}!`, text: e.struck ? `The Black Gannet strikes her colours. She is your prize, and ${foe} your prisoner.` : `The Black Gannet slips beneath the waves, and ${foe} with her.`, cls: 'win' };
+      result = {
+        title: `Victory, ${this.admiral(p)}!`,
+        text: e.captured ? `Your boarders carry the Black Gannet. She is your prize, and ${foe} your prisoner.`
+          : e.struck ? `The Black Gannet strikes her colours. She is your prize, and ${foe} your prisoner.` : `The Black Gannet slips beneath the waves, and ${foe} with her.`,
+        cls: 'win',
+      };
     } else {
       const foe = this.admiral(e);
-      result = p.struck
-        ? { title: 'Defeat', text: `Too few hands left to fight her: the Kestrel strikes her colours to ${foe}.`, cls: 'lose' }
-        : { title: 'Sunk!', text: `The Kestrel is lost, and ${foe} sails home in triumph. Try a sharper course.`, cls: 'lose' };
+      result = p.captured
+        ? { title: 'Taken!', text: `Boarders carry the Kestrel. ${foe} takes her as a prize, and you are a prisoner.`, cls: 'lose' }
+        : p.struck
+          ? { title: 'Defeat', text: `Too few hands left to fight her: the Kestrel strikes her colours to ${foe}.`, cls: 'lose' }
+          : { title: 'Sunk!', text: `The Kestrel is lost, and ${foe} sails home in triumph. Try a sharper course.`, cls: 'lose' };
     }
+    result.prize = this.#prize(lines);
     this.ui.showResult({ ...result, lines }, () => this.start(), () => this.#menu());
+  }
+
+  /**
+   * A ship taken, not sunk: her captor sails her as a prize or scuttles her.
+   * A captain playing chooses on the result screen (and, with the ships still
+   * lashed together, how many of his hands go aboard her); the computer keeps
+   * her, with half its hands aboard.
+   */
+  #prize(lines) {
+    const won = this.ships.find((s) => s.alive);
+    const lost = this.ships.find((s) => s !== won);
+    if (!won || !lost?.struck || lost.sinking) return null;
+    const b = this.combat.boarding;
+    const canSplit = b.crossable(lost, won);
+    const hands = won.board.crew.filter((c) => c.alive && !c.prisoner && !c.raft && !c.captain && (!c.aboard || c.aboard === lost.board)).length;
+    const max = Math.max(1, hands - 1);
+    if (this.mode === 'one' && won === this.enemy) {
+      b.setPrizeCrew(lost, won, Math.ceil(hands / 2));
+      lines.push(`${this.admiral(won)} keeps the ${lost.name} as a prize.`);
+      return null;
+    }
+    return {
+      name: lost.name,
+      canSplit,
+      aboard: b.prizeCrew(lost, won),
+      max,
+      sail: (n) => b.setPrizeCrew(lost, won, n),
+      scuttle: () => b.scuttle(lost, won, this.combat.events),
+    };
   }
 
   // --------------------------------------------------------------- planning
@@ -554,17 +601,21 @@ export class Game {
     this.#refreshPlan();
   }
 
-  /** Give or cancel the order to fire as she bears. */
-  toggleFire(side) {
+  /** Give or cancel the order to fire as she bears: one order, for both batteries. */
+  toggleFire() {
     if (this.phase !== 'planning' || this.curtain) return;
     const p = this.planner;
-    if (p.orders[side]) {
-      p.orders[side] = false;
-    } else {
-      if (!p.alive || !p.board.sideGuns(side).length) return;
-      p.orders[side] = true;
-    }
+    const on = !(p.orders.port || p.orders.starboard);
+    if (on && (!p.alive || !p.board.workingGuns)) return;
+    p.orders.port = on;
+    p.orders.starboard = on;
     this.#refreshPlan();
+  }
+
+  /** Turn a standing order (grapple, or board rather than defend) on or off. */
+  toggleOrder(key) {
+    if (this.phase !== 'planning' || this.curtain || !this.planner.alive) return;
+    this.planner.orders[key] = !this.planner.orders[key];
   }
 
   /**
@@ -621,48 +672,32 @@ export class Game {
     this.overlay.setOrders(bearing);
   }
 
-  /** Keep the Fire and ammo buttons in step with the guns. */
+  /** Keep the Fire, shot and boarding buttons in step with the ship and her guns. */
   #updateGunUI() {
     const p = this.planner ?? this.player;
     const planning = this.phase === 'planning';
     const b = p.board;
+    const orders = planning ? p.orders : p.activeOrders;
+    const armed = !!(orders.port || orders.starboard) && p.alive;
+    this.ui.setFire({ armed, enabled: planning && p.alive && b.workingGuns > 0 });
+    // On each side's shot button: how many of her guns are loaded and manned, or
+    // while none are, the seconds until the next is, with a ring that fills to it.
     for (const side of SIDES) {
-      // During the turn, show the order standing until the guns go off.
-      const order = planning ? p.orders[side] : p.activeOrders[side] && p.alive;
-      const working = b.sideGuns(side).length;
-      const loaded = b.readyGuns(side).length;
-      const thisTurn = b.gunsThisTurn(side); // loaded (or loading) and with hands to fire them
-      let status;
-      if (!working) {
-        status = 'Guns lost';
-      } else if (order) {
-        status = !planning ? 'As she bears' : thisTurn ? `As she bears (${thisTurn})` : 'As she bears: loading';
-      } else if (!planning) {
-        const manned = b.mannedGuns(side).length;
-        status = manned ? `${manned} manned` : loaded ? `${loaded} loaded` : 'Reloading';
-      } else if (loaded && thisTurn) {
-        status = thisTurn === working ? `${thisTurn} loaded` : `${thisTurn} of ${working} ready`;
-      } else if (thisTurn) {
-        status = `Ready at ${p.readyAt(side).toFixed(1)}s`;
-      } else if (Number.isFinite(p.readyIn(side))) {
-        const turns = Math.ceil(p.readyIn(side) / TURN_TIME - 1e-6) - 1;
-        status = turns <= 1 ? 'Next turn' : `In ${turns} turns`;
-      } else {
-        status = 'No gun crews';
-      }
-      this.ui.setGun(side, {
-        status,
-        armed: !!order,
-        enabled: planning && working > 0 && p.alive,
-        progress: p.reloadFraction(side),
-      });
+      const fighting = p.alive && this.phase !== 'ending' && this.phase !== 'over';
+      const ready = fighting ? b.readyCount(side) : 0;
+      const wait = fighting ? b.readyIn(side) : Infinity;
+      const count = !b.sideGuns(side).length ? '✕' : ready ? String(ready) : Number.isFinite(wait) ? `${Math.ceil(wait)}s` : '–';
       this.ui.setAmmo(side, {
         name: AMMO[p.ammo[side]].name,
         kind: p.ammo[side],
         warn: b.sideGuns(side).some((g) => g.loaded && g.loaded !== p.ammo[side]),
         enabled: planning && p.alive,
+        reload: ready ? 1 : Number.isFinite(wait) ? 1 - wait / GUNS.reload : 0,
+        count,
+        ready: ready > 0,
       });
     }
+    this.ui.setBoarding({ grapple: !!orders.grapple, board: !!orders.board, enabled: planning && p.alive });
   }
 
   /** Drawn range of each battery, which depends on the shot chosen for it. */
@@ -722,7 +757,7 @@ export class Game {
     this.rig.frame(box, {
       immediate,
       focus,
-      padTop: panel && small ? panel.bottom + 10 : small ? 190 : 120,
+      padTop: panel && small ? panel.bottom + 10 : small ? 130 : 90,
       padBottom: 240,
       padSide: 10,
       padLeft: panel && !small ? panel.right + 10 : 10,
@@ -758,7 +793,7 @@ export class Game {
   #pending(ship) {
     let pd = this.pendingDamage.get(ship.id);
     if (!pd) {
-      pd = { ship, hits: 0, holes: 0, killed: 0, shot: 0, guns: 0, pumps: 0, torn: 0, masts: [], raked: false, rammed: false, captain: false, helm: false, timer: 0.35 };
+      pd = { ship, hits: 0, holes: 0, killed: 0, shot: 0, cut: 0, guns: 0, pumps: 0, torn: 0, masts: [], raked: false, rammed: false, captain: false, helm: false, timer: 0.35 };
       this.pendingDamage.set(ship.id, pd);
     }
     return pd;
@@ -792,6 +827,7 @@ export class Game {
       if (pd.guns) lines.push([pd.guns === 1 ? 'Gun dismounted' : `${pd.guns} guns dismounted`, who]);
       if (pd.pumps) lines.push([pd.pumps === 1 ? 'Pump wrecked!' : 'Both pumps wrecked!', 'raked']);
       if (pd.shot) lines.push([`Musket fire: ${pd.shot} killed`, who]);
+      if (pd.cut) lines.push([`Hand to hand: ${pd.cut} killed`, who]);
       for (const m of pd.masts) lines.push([`${m} down!`, 'raked']);
       if (!pd.masts.length && pd.torn >= 0.01) lines.push([`Sails −${Math.round(pd.torn * 100)}%`, 'sails']);
       if (!lines.length && pd.hits) lines.push([pd.grape ? 'Grapeshot: no one hurt' : 'Hit', who]);
@@ -864,7 +900,7 @@ export class Game {
           this.audio.bell();
           this.rig.shake(4);
           const p = this.#project(e.ship.x, 30, e.ship.y);
-          setTimeout(() => this.ui.popup('Sunk!', p.x, p.y - 40, 'big'), 350);
+          setTimeout(() => this.ui.popup(e.scuttled ? 'Scuttled!' : 'Sunk!', p.x, p.y - 40, 'big'), 350);
           break;
         }
         case 'musket': {
@@ -883,6 +919,50 @@ export class Game {
           this.audio.bell();
           const p = this.#project(e.ship.x, 30, e.ship.y);
           this.ui.popup('Colours struck!', p.x, p.y - 40, 'big');
+          break;
+        }
+        case 'grapple': {
+          this.audio.crunch();
+          this.rig.shake(1.5);
+          const p = this.#project(e.x, 8, e.y);
+          this.ui.popup('Grappled!', p.x, p.y - 30, 'big');
+          break;
+        }
+        case 'castOff': {
+          const p = this.#project(e.x, 8, e.y);
+          this.ui.popup('Cast off!', p.x, p.y - 30, 'sails');
+          break;
+        }
+        case 'boarded': {
+          const p = this.#project(e.x, 8, e.y);
+          this.ui.popup('Boarders away!', p.x, p.y - 30, 'raked');
+          break;
+        }
+        case 'melee':
+          if (this.#throttle('clash', 0.09)) this.audio.clash(0.5);
+          this.#pending(e.lost).cut++;
+          if (e.captain) this.#pending(e.lost).captain = true;
+          break;
+        case 'captured': {
+          this.audio.bell();
+          const p = this.#project(e.ship.x, 30, e.ship.y);
+          this.ui.popup('Carried by boarders!', p.x, p.y - 40, 'big');
+          break;
+        }
+        case 'yield': {
+          const p = this.#project(e.x, 8, e.y);
+          this.ui.popup(`${e.count} boarder${e.count === 1 ? '' : 's'} yield`, p.x, p.y - 30, 'raked');
+          break;
+        }
+        case 'raft': {
+          const p = this.#project(e.x, 0, e.y);
+          setTimeout(() => this.ui.popup(`${e.count} on a raft`, p.x, p.y - 20, 'sails'), 900);
+          break;
+        }
+        case 'rescued': {
+          const p = this.#project(e.x, 0, e.y);
+          const text = e.prisoners ? `${e.prisoners} taken prisoner` : `${e.own} picked up`;
+          this.ui.popup(text, p.x, p.y - 20, 'sails');
           break;
         }
         default:
@@ -974,18 +1054,11 @@ export class Game {
       this.ui.hideSpeedTag();
     }
 
-    // Water and sails on the cards, and the deck plan if it's open.
+    // Water on the cards (sails and hands are in the condition panel), and the deck plan if it's open.
     if (this.phase !== 'title') {
       for (const s of this.ships) {
         const b = s.board;
         this.ui.setWater(s.team, s.floodFrac, s.alive ? b.inflow - b.pumping : 0, HOLD.fastLeak);
-        this.ui.setSails(s.team, s.sailFrac);
-        const crew = b.crewAlive;
-        this.ui.setCrew(s.team, {
-          alive: crew,
-          complement: b.complement,
-          level: crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '',
-        });
       }
     }
 
@@ -1010,6 +1083,47 @@ export class Game {
   }
 
   /**
+   * Grappling lines: from each man holding one to where its iron bit on the
+   * other ship, sagging a little until they're hauled taut.
+   */
+  #drawLines(ctx, cam) {
+    const world = (ship, lx, ly) => {
+      const c = Math.cos(ship.heading);
+      const sn = Math.sin(ship.heading);
+      return cam.toScreen(ship.x + lx * c - ly * sn, ship.y + lx * sn + ly * c);
+    };
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const l of this.combat.boarding.links) {
+      for (const [s, o, at] of [[l.a, l.b, l.lb], [l.b, l.a, l.la]]) {
+        let i = 0;
+        for (const c of s.board.crew) {
+          if (!c.alive || c.aboard || c.prisoner || c.job !== 'grapple') continue;
+          const p = world(s, c.x, c.y);
+          const q = world(o, at.x + (i++ - 1.5) * 0.9, at.y);
+          const sag = Math.max(0, l.rope - GRAPPLE.rest) * 0.3 * cam.scale;
+          // A line about a tenth of a unit thick (as thick as a man's arm, near enough), inked.
+          const core = Math.max(1.2, 0.1 * cam.scale);
+          for (const [col, w] of [['#1e140d', core + 2], ['#d9b779', core]]) {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = w;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.quadraticCurveTo((p.x + q.x) / 2, (p.y + q.y) / 2 + sag, q.x, q.y);
+            ctx.stroke();
+          }
+          // The iron, hooked over her rail.
+          ctx.fillStyle = '#4a4c55';
+          ctx.beginPath();
+          ctx.arc(q.x, q.y, Math.max(2, cam.scale * 0.15), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  /**
    * The battle map, bottom to top: the sea, where each ship could sail, the
    * firing arcs, the plotted course and ghost, foam, the ships, then smoke,
    * shot and spray, and the bearing markers over all.
@@ -1029,7 +1143,12 @@ export class Game {
     }
     for (const o of overlays) o.draw(ctx, cam);
     this.effects.drawSurface(ctx, cam);
+    for (const r of this.combat.boarding.rafts) {
+      const p = cam.toScreen(r.x, r.y);
+      drawRaft(ctx, r, { x: p.x, y: p.y, s: cam.scale, time: this.time });
+    }
     for (const v of this.views) v.draw(ctx, cam, this.time, dt);
+    this.#drawLines(ctx, cam);
     this.effects.drawAir(ctx, cam);
     for (const o of overlays) o.drawMarkers(ctx, cam);
   }

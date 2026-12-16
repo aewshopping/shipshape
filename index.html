@@ -21,10 +21,6 @@
       <button type="button" class="card player" data-team="player" aria-label="Kestrel: show ship's condition" title="Ship's condition (S)">
         <span class="card-name">Kestrel <span class="tag">You</span><span class="card-open" aria-hidden="true">▾</span></span>
         <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
-        <span class="stat"><span class="stat-label">Sails</span><span class="bar"><span class="fill sails"></span></span></span>
-        <span class="crew-row">
-          <span class="crew" title="Hands left of those she sailed with"><span class="crew-icon" aria-hidden="true">👤</span><span class="crew-count">40/40</span></span>
-        </span>
       </button>
       <div id="turn-indicator">
         <div id="turn-label">Turn 1</div>
@@ -33,10 +29,6 @@
       <button type="button" class="card enemy" data-team="enemy" aria-label="Black Gannet: show ship's condition" title="Enemy's condition">
         <span class="card-name"><span class="card-open" aria-hidden="true">▾</span>Black Gannet</span>
         <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
-        <span class="stat"><span class="stat-label">Sails</span><span class="bar"><span class="fill sails"></span></span></span>
-        <span class="crew-row">
-          <span class="crew" title="Hands left of those she sailed with"><span class="crew-icon" aria-hidden="true">👤</span><span class="crew-count">40/40</span></span>
-        </span>
       </button>
     </header>
 
@@ -72,27 +64,29 @@
     <div id="speed-tag" class="hidden"></div>
 
     <footer id="controls">
+      <div id="order-row">
+        <button id="btn-grapple" class="order-btn" type="button" aria-pressed="false" title="Grapple when in reach (G)">
+          <svg class="order-ico" viewBox="-12 -12 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-1-7V6"/><circle cx="-1" cy="-9" r="1.9"/><path d="M1-9.5C5-11 6-6 9.5-8.5"/><path d="M-1 6C-7 6-9.5 2-9.5-2l2.5 1.5M-1 6C5 6 7.5 2 7.5-2L5-.5"/><path d="M-1 6C-3.5 4-4.5 1.5-4-1.5M-1 6C1.5 4 2.5 1.5 2-1.5"/></g></svg>
+          <span class="order-word">Grapple</span>
+        </button>
+        <button id="btn-board" class="order-btn" type="button" aria-pressed="false" title="Board them, or stand to repel boarders (B)">
+          <svg class="order-ico attack" viewBox="-12 -12 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M-9-9 6 6M9-9-6 6"/><path d="M3 9 9 3M-3 9-9 3"/></g></svg>
+          <svg class="order-ico defend" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-10 8.5-7V0C8.5 5 4.5 8.5 0 10.5-4.5 8.5-8.5 5-8.5 0V-7Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
+          <span class="order-word">Defend</span>
+        </button>
+      </div>
       <div id="gun-row">
-        <div class="gun-col port">
-          <button id="btn-ammo-port" class="ammo-btn" type="button" aria-label="Change port shot" title="Change port shot (A)">
-            <span class="ammo-name">Round shot</span><span class="ammo-swap">⇄</span>
-          </button>
-          <button id="btn-fire-port" class="fire-btn port" type="button" data-side="port" title="Fire as she bears (Q)">
-            <span class="fire-title">Fire Port</span>
-            <span class="fire-status">Ready</span>
-            <span class="fire-reload"></span>
-          </button>
-        </div>
-        <div class="gun-col starboard">
-          <button id="btn-ammo-starboard" class="ammo-btn" type="button" aria-label="Change starboard shot" title="Change starboard shot (D)">
-            <span class="ammo-name">Round shot</span><span class="ammo-swap">⇄</span>
-          </button>
-          <button id="btn-fire-starboard" class="fire-btn starboard" type="button" data-side="starboard" title="Fire as she bears (E)">
-            <span class="fire-title">Fire Starboard</span>
-            <span class="fire-status">Ready</span>
-            <span class="fire-reload"></span>
-          </button>
-        </div>
+        <button id="btn-ammo-port" class="ammo-btn port" type="button" aria-label="Change port shot" title="Port shot: tap to change (A)">
+          <span class="ammo-ring" aria-hidden="true"><span class="ammo-ico"></span></span>
+          <b class="ammo-count" aria-hidden="true"></b>
+        </button>
+        <button id="btn-fire" class="fire-btn" type="button" title="Fire as she bears (F)">
+          <span class="fire-title">Fire as she bears</span>
+        </button>
+        <button id="btn-ammo-starboard" class="ammo-btn starboard" type="button" aria-label="Change starboard shot" title="Starboard shot: tap to change (D)">
+          <span class="ammo-ring" aria-hidden="true"><span class="ammo-ico"></span></span>
+          <b class="ammo-count" aria-hidden="true"></b>
+        </button>
       </div>
       <div id="main-row">
       <button id="btn-view" class="icon-btn" type="button" aria-label="Telescope: look closer" title="Telescope: look closer (V)">
@@ -117,10 +111,10 @@
         <p class="subtitle">Broadsides on the open sea</p>
         <ul class="howto">
           <li><b>Drag</b> the ghost ship to plot your move. Ships carry momentum, so think ahead. <b>Pinch</b> to look closer.</li>
-          <li>Each gun fires <b>as she bears</b>. Tap <b>Fire</b> to turn that off or on for a side.</li>
+          <li>Each gun fires <b>as she bears</b>. Tap <b>Fire</b> to hold or loose your broadsides.</li>
           <li><b>Round shot</b> holes the hull and smashes guns. <b>Chain</b> tears sails. <b>Grape</b> sweeps men off the deck.</li>
           <li>A ship sinks when her hold fills. Lost sails cost turning. Tap a ship's card to see her condition.</li>
-          <li><b>Ram</b> square into their side at full speed to stove her in.</li>
+          <li><b>Ram</b> her side to stove her in, or <b>grapple</b> and <b>board</b> her.</li>
         </ul>
         <div class="btn-row">
           <button id="btn-play1" class="btn" type="button">One Player</button>

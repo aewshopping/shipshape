@@ -104,20 +104,6 @@ html, body {
 body.deck-open .card-open { transform: rotate(180deg); }
 .card:active { transform: scale(0.98); }
 
-/* Under the bars: the hands left of those she sailed with. */
-.crew-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  height: 22px;
-  margin-top: 4px;
-}
-.card.enemy .crew-row { flex-direction: row-reverse; }
-.crew { font-size: 15px; font-weight: 800; white-space: nowrap; color: var(--ink-dim); }
-.crew-icon { margin-right: 3px; }
-.crew.warn { color: var(--gold); }
-.crew.bad { color: #ff8a80; }
 .tag {
   font-size: 16px;
   font-weight: 700;
@@ -193,9 +179,6 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .card .fill.water.rising { animation: pulse 0.8s infinite alternate; }
 .card .fill.water.critical { background: #ff2d2d; }
 .card.enemy .fill { margin-left: auto; }
-.card .fill.sails { background: var(--sail); }
-.card .fill.sails.low { background: #e9d9a8; }
-.card .fill.sails.critical { background: #c9b98f; }
 .card .fill.low { background: var(--gold); }
 .card .fill.critical { background: #ff2d2d; animation: pulse 0.8s infinite alternate; }
 
@@ -236,27 +219,24 @@ body.deck-open .card-open { transform: rotate(180deg); }
 }
 
 #main-row,
-#gun-row {
+#gun-row,
+#order-row {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 14px;
 }
 
-#gun-row { gap: 20px; align-items: stretch; }
-
-.gun-col {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 160px;
-}
+/* The shot for each battery either side of the one Fire button: port on the left, starboard on the right. */
+#gun-row { gap: 8px; align-items: stretch; width: min(392px, 100%); padding: 0 8px; }
+/* Standing orders for boarding, small, at the left over the guns. */
+#order-row { justify-content: flex-start; gap: 8px; width: min(392px, 100%); padding: 0 8px; }
 
 .fire-btn,
-.ammo-btn {
+.ammo-btn,
+.order-btn {
   position: relative;
   overflow: hidden;
-  width: 100%;
   border-radius: 16px;
   display: flex;
   align-items: center;
@@ -269,9 +249,12 @@ body.deck-open .card-open { transform: rotate(180deg); }
 }
 
 .fire-btn {
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 58px;
-  padding: 6px 8px 8px;
+  padding: 5px 8px 6px;
   flex-direction: column;
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .fire-title {
@@ -280,51 +263,86 @@ body.deck-open .card-open { transform: rotate(180deg); }
   white-space: nowrap;
 }
 
-.fire-status {
-  font-size: 16px;
-  color: var(--ink-dim);
-  white-space: nowrap;
+.fire-btn.armed {
+  background: linear-gradient(90deg, #b8323a, #7a5a3a 50%, #188a4f);
+  border-color: rgba(255, 255, 255, 0.85);
 }
+.fire-btn.armed .fire-title { color: #fff; }
 
-.fire-btn.port { border-color: var(--port); }
-.fire-btn.starboard { border-color: var(--starboard); }
-.fire-btn.port .fire-title { color: #ff9c9c; }
-.fire-btn.starboard .fire-title { color: #8ff0b8; }
+.fire-btn:disabled,
+.ammo-btn:disabled,
+.order-btn:disabled { opacity: 0.6; cursor: default; }
 
-.fire-btn.armed.port { background: #b8323a; }
-.fire-btn.armed.starboard { background: #188a4f; }
-.fire-btn.armed .fire-title,
-.fire-btn.armed .fire-status { color: #fff; }
-
-.fire-btn:disabled { opacity: 0.6; cursor: default; }
-
-.fire-reload {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 5px;
-  width: 0;
-  background: rgba(255, 255, 255, 0.75);
-}
-
+/*
+ * Each battery's shot, as a picture, in a ring that sweeps round in the side's
+ * colour as her next gun loads. The badge is how many guns are ready, or the
+ * seconds until one is; the button glows while one is ready.
+ */
 .ammo-btn {
-  min-height: 44px;
-  padding: 4px 8px;
-  gap: 8px;
-  border-color: rgba(255, 255, 255, 0.18);
+  --side: var(--port);
+  --reload: 0;
+  flex: 0 0 66px;
+  min-height: 58px;
+  padding: 4px;
+  transition: background-color 0.2s, border-color 0.2s, opacity 0.2s, box-shadow 0.2s;
 }
-.ammo-name { font-size: 16px; font-weight: 700; white-space: nowrap; }
-.ammo-swap { font-size: 18px; color: var(--ink-dim); }
-.ammo-btn.chain { background: #4b3a6e; }
-.ammo-btn.grape { background: #2f5a3a; }
+.ammo-btn.port { border-color: var(--port); }
+.ammo-btn.starboard { --side: var(--starboard); border-color: var(--starboard); }
+.ammo-btn[data-kind="chain"] { background: #4b3a6e; }
+.ammo-btn[data-kind="grape"] { background: #2f5a3a; }
 .ammo-btn.warn { border-color: var(--gold); }
-.ammo-btn.warn .ammo-swap { color: var(--gold); }
-.ammo-btn:disabled { opacity: 0.6; cursor: default; }
-
-@media (max-width: 420px) {
-  #gun-row { gap: 10px; width: 100%; padding: 0 8px; }
-  .gun-col { flex: 1 1 0; width: auto; min-width: 0; }
+.ammo-btn.ready { box-shadow: 0 0 0 2px var(--side), 0 0 16px var(--side), 0 4px 14px rgba(0, 0, 0, 0.25); }
+.ammo-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
 }
+.ammo-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--side) calc(var(--reload) * 1turn), rgba(255, 255, 255, 0.16) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+}
+.ammo-ico { display: block; width: 30px; height: 30px; }
+.ammo-ico svg { display: block; width: 100%; height: 100%; }
+.ammo-count {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  min-width: 20px;
+  padding: 0 4px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 19px;
+  text-align: center;
+  color: #fff;
+  background: var(--side);
+}
+.ammo-count:empty { display: none; }
+.ammo-count.wait { background: rgba(0, 0, 0, 0.6); color: var(--gold); }
+
+/* Grapple, and board or defend: lit up gold when given. */
+.order-btn {
+  min-height: 44px;
+  padding: 2px 12px 2px 8px;
+  gap: 6px;
+  border-radius: 14px;
+  color: var(--ink-dim);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.order-ico { width: 24px; height: 24px; flex: 0 0 24px; }
+.order-word { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.order-btn.on { background: var(--gold); color: #3a2300; border-color: #fff3c4; }
+#btn-board .defend { display: none; }
+#btn-board:not(.on) .attack { display: none; }
+#btn-board:not(.on) .defend { display: block; }
 
 #controls button { pointer-events: auto; }
 
@@ -592,6 +610,30 @@ button {
   box-shadow: 0 6px 0 #275a73, 0 10px 22px rgba(0, 0, 0, 0.3);
 }
 
+/* A prize taken: sail her (choosing her prize crew while the ships are still lashed together) or scuttle her. */
+.prize {
+  margin: 4px 0 18px;
+  padding: 12px 10px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.prize-q { margin: 0 0 10px; font-size: 17px; }
+.prize-crew { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; font-size: 17px; }
+.prize-crew span { white-space: nowrap; }
+.prize-crew b { min-width: 72px; font-size: 19px; white-space: nowrap; }
+.prize .btn-row .btn { font-size: 18px; min-height: 50px; padding: 0 6px; white-space: nowrap; }
+.prize .prize-done { margin: 0; }
+/* With the prize to settle as well, the result card tightens up to fit a phone. */
+@media (max-height: 760px) {
+  .panel.has-prize { padding: 14px 14px 16px; }
+  .panel.has-prize h2 { font-size: 30px; margin-bottom: 4px; }
+  .panel.has-prize .subtitle { margin: 2px 0 6px; font-size: 16px; }
+  .panel.has-prize .prize { margin: 4px 0 10px; padding: 8px; }
+  .panel.has-prize .prize-q { margin-bottom: 6px; font-size: 16px; }
+  .panel.has-prize .prize-crew { margin-bottom: 8px; font-size: 16px; }
+  .panel.has-prize .btn-row .btn { min-height: 50px; font-size: 18px; }
+}
+
 .result-win h2 { color: var(--gold); }
 .result-lose h2 { color: #ff8a80; }
 .result-draw h2 { color: #c9e7ff; }
@@ -619,7 +661,8 @@ body.curtain #deck-panel { visibility: hidden; }
 .panel .subtitle.small { font-size: 17px; }
 
 /* Two players watching a turn play out: no one's gun buttons. */
-body.two.watching #gun-row { visibility: hidden; }
+body.two.watching #gun-row,
+body.two.watching #order-row { visibility: hidden; }
 
 /*
  * Two players: the stage in colour. A border round the screen, the turn box and
@@ -672,9 +715,12 @@ body.two[data-stage="review"] #btn-go {
 /* ---------- Ship's condition (deck plan) ---------- */
 
 #deck-panel {
+  --panel-top: 82px;
   position: absolute;
   z-index: 5;
-  top: calc(112px + var(--safe-top));
+  top: calc(var(--panel-top) + var(--safe-top));
+  /* Never down over the buttons at the bottom: the crew orders scroll inside it instead. */
+  max-height: calc(100% - var(--panel-top) - var(--safe-top) - 212px - var(--safe-bottom));
   left: calc(8px + var(--safe-left));
   width: min(480px, calc(100vw - 16px));
   padding: 8px 10px 10px;
@@ -858,6 +904,7 @@ body.two[data-stage="review"] #btn-go {
 .do-reset:disabled { opacity: 0.35; cursor: default; }
 .deck-orders.locked .do-reset { display: none; }
 
+.deck-orders:not(.hidden) { min-height: 0; flex: 1 1 auto; }
 .do-list {
   list-style: none;
   margin: 0;
@@ -865,6 +912,10 @@ body.two[data-stage="review"] #btn-go {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .do-row {
   display: flex;
@@ -907,7 +958,7 @@ body.two[data-stage="review"] #btn-go {
 
 /* On a phone the panel takes the place of the ship cards. */
 @media (max-width: 560px) {
-  #deck-panel { top: calc(50px + var(--safe-top)); }
+  #deck-panel { --panel-top: 50px; }
   body.deck-open .card { visibility: hidden; }
 }
 
@@ -1003,8 +1054,10 @@ body.title #deck-panel { display: none; }
 
 /* Hands aboard: a stepper, and the muster of men it makes, one dot a man. */
 .crew-set { display: flex; align-items: center; gap: 10px; }
-.crew-set .step {
+.crew-set .step,
+.prize-crew .step {
   flex: 0 0 48px;
+  width: 48px;
   height: 48px;
   border-radius: 50%;
   font-size: 28px;
@@ -1014,8 +1067,10 @@ body.title #deck-panel { display: none; }
   color: #3b2300;
   box-shadow: 0 4px 0 #b86f00;
 }
-.crew-set .step:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
-.crew-set .step:disabled { opacity: 0.35; cursor: default; }
+.crew-set .step:active:not(:disabled),
+.prize-crew .step:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
+.crew-set .step:disabled,
+.prize-crew .step:disabled { opacity: 0.35; cursor: default; }
 .crew-num { flex: 0 0 46px; text-align: center; font-size: 30px; font-weight: 900; }
 .muster {
   flex: 1 1 auto;

@@ -24,7 +24,10 @@ const PUMP_NAMES = ['Fore pump', 'After pump'];
 /** Each duty in the crew orders: its icon and name. */
 const DUTY_INFO = {
   pumps: { icon: '💧', name: 'Pumps' },
-  guns: { icon: '💥', name: 'Guns' },
+  boarding: { icon: '⚔️', name: 'Boarding party' },
+  repel: { icon: '🛡️', name: 'Repel boarders' },
+  activeGuns: { icon: '💥', name: 'Active guns' },
+  idleGuns: { icon: '⚫', name: 'Idle guns' },
   leaks: { icon: '🔨', name: 'Plug leaks' },
   pumpRepair: { icon: '🛠️', name: 'Mend pumps' },
   rigging: { icon: '⛵', name: 'Mend sails' },
@@ -141,13 +144,23 @@ export class DeckView {
 
     let alert = '';
     let cls = 'bad';
+    const boarders = b.other ? b.other.crew.filter((c) => c.alive && !c.prisoner && c.aboard === b).length : 0;
+    const held = b.prisoners.length;
     if (ship.sinking) alert = 'She’s foundering!';
+    else if (ship.captured) alert = 'Carried by boarders: her people are prisoners';
     else if (ship.struck) alert = 'She has struck her colours';
+    else if (boarders) alert = `${boarders} enemy boarder${boarders === 1 ? '' : 's'} on her deck!`;
     else if (!b.helm.hand) alert = 'Nobody at the helm: she can’t steer!';
     else if (!b.workingPumps && (b.inflow > 0.05 || b.water > 0.5)) alert = 'Both pumps wrecked!';
     else if (rising) alert = 'Taking on water faster than she pumps';
-    else if (!b.captain.alive) {
+    else if (ship.lash) {
+      alert = 'Grappled to the enemy';
+      cls = 'warn';
+    } else if (!b.captain.alive) {
       alert = 'Captain killed: a hand has the helm';
+      cls = 'warn';
+    } else if (held) {
+      alert = `${held} prisoner${held === 1 ? '' : 's'} in her hold`;
       cls = 'warn';
     }
     this.values.alert.classList.toggle('hidden', !alert);
@@ -297,6 +310,7 @@ export class DeckView {
       if (Math.abs(dy) < 1) continue;
       r.li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
     }
+    if (moved) this.duties.get(moved).li.scrollIntoView({ block: 'nearest' });
     if (moved) this.duties.get(moved).li.animate([{ backgroundColor: 'rgba(255, 207, 90, 0.4)' }, { backgroundColor: 'rgba(255, 255, 255, 0.07)' }], { duration: 600, easing: 'ease-out' });
   }
 

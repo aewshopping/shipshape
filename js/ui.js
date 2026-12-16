@@ -3,6 +3,22 @@
 
 const $ = (sel) => document.querySelector(sel);
 
+/**
+ * Little pictures of each kind of shot for the shot buttons, inked like the
+ * map: a round ball; two half-balls joined by a bar (chain or bar shot, for
+ * the rigging); a cluster of small balls (grape).
+ */
+const IRON = 'fill="#3a4148" stroke="#0c0f12" stroke-width="1.6"';
+const SHINE = 'fill="#c9d3db"';
+const SHOT_ICONS = {
+  round: `<svg viewBox="-12 -12 24 24"><circle r="8.5" ${IRON}/><circle cx="-3" cy="-3.2" r="2.4" ${SHINE}/></svg>`,
+  chain: `<svg viewBox="-14 -12 28 24"><path d="M-7 0H7" stroke="#0c0f12" stroke-width="4.4"/><path d="M-7 0H7" stroke="#8b949c" stroke-width="2"/>`
+    + `<path d="M-7.5-7A7 7 0 0 0-7.5 7Z" ${IRON}/><path d="M7.5-7A7 7 0 0 1 7.5 7Z" ${IRON}/>`
+    + `<circle cx="-10" cy="-2.5" r="1.4" ${SHINE}/><circle cx="9" cy="-3" r="1.4" ${SHINE}/></svg>`,
+  grape: `<svg viewBox="-12 -12 24 24">${[[0, 0], [-5.5, -2], [5.5, -2], [-3, 4.8], [3, 4.8], [-2.6, -6.4], [2.8, -6.2]]
+    .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.4" ${IRON}/><circle cx="${x - 1}" cy="${y - 1.1}" r="0.9" ${SHINE}/>`).join('')}</svg>`,
+};
+
 export class UI {
   constructor() {
     this.cardEls = {
@@ -17,19 +33,10 @@ export class UI {
       player: $('.card.player .trend'),
       enemy: $('.card.enemy .trend'),
     };
-    this.crewEls = {
-      player: $('.card.player .crew'),
-      enemy: $('.card.enemy .crew'),
-    };
-    this.sailCards = {
-      player: $('.card.player .fill.sails'),
-      enemy: $('.card.enemy .fill.sails'),
-    };
     this.speedTag = $('#speed-tag');
-    this.fireBtns = {
-      port: $('#btn-fire-port'),
-      starboard: $('#btn-fire-starboard'),
-    };
+    this.fireBtn = $('#btn-fire');
+    this.grappleBtn = $('#btn-grapple');
+    this.boardBtn = $('#btn-board');
     this.ammoBtns = {
       port: $('#btn-ammo-port'),
       starboard: $('#btn-ammo-starboard'),
@@ -209,41 +216,67 @@ export class UI {
     });
   }
   onFire(cb) {
-    for (const side of Object.keys(this.fireBtns)) this.fireBtns[side].addEventListener('click', () => cb(side));
+    this.fireBtn.addEventListener('click', cb);
+  }
+  onGrapple(cb) {
+    this.grappleBtn.addEventListener('click', cb);
+  }
+  onBoard(cb) {
+    this.boardBtn.addEventListener('click', cb);
   }
   onAmmo(cb) {
     for (const side of Object.keys(this.ammoBtns)) this.ammoBtns[side].addEventListener('click', () => cb(side));
   }
-  /** Hands left of those she sailed with, on her card: gold when short-handed, red near striking. */
-  setCrew(team, { alive, complement, level }) {
-    const el = this.crewEls[team];
-    const text = `${alive}/${complement}`;
-    const n = el.querySelector('.crew-count');
-    if (n.textContent !== text) n.textContent = text;
-    el.classList.toggle('warn', level === 'warn');
-    el.classList.toggle('bad', level === 'bad');
-  }
-
-  /** Update a Fire button: status text, armed state, reload bar. */
-  setGun(side, { status, armed = false, enabled = true, progress = 1 }) {
-    const el = this.fireBtns[side];
+  /**
+   * The Fire button: whether she fires as she bears (one order for both
+   * batteries), and under it each battery's count (port on the left,
+   * starboard on the right) and what the count means.
+   */
+  setFire({ armed, enabled }) {
+    const el = this.fireBtn;
     el.disabled = !enabled;
     el.classList.toggle('armed', armed);
-    const st = el.querySelector('.fire-status');
-    if (st.textContent !== status) st.textContent = status;
-    el.querySelector('.fire-reload').style.width = `${Math.max(0, Math.min(1, progress)) * 100}%`;
+    const title = el.querySelector('.fire-title');
+    const text = armed ? 'Fire as she bears' : 'Hold fire';
+    if (title.textContent !== text) title.textContent = text;
   }
 
-  /** Update a side's shot button. `warn` = guns must be drawn and reloaded. */
-  setAmmo(side, { name, kind, warn, enabled }) {
+  /**
+   * A side's shot button: a picture of the shot inside a ring that sweeps
+   * round in the side's colour as her next gun loads (`reload`, 0-1), and a
+   * badge (`count`): guns ready to fire, or while none are, the seconds until
+   * the next. It glows when a gun on that side is ready, and gets a gold
+   * border when guns must be drawn and reloaded with the new shot.
+   */
+  setAmmo(side, { name, kind, warn, enabled, reload = 1, count = '', ready = false }) {
     const el = this.ammoBtns[side];
     el.disabled = !enabled;
-    el.classList.toggle('chain', kind === 'chain');
-    el.classList.toggle('grape', kind === 'grape');
+    if (el.dataset.kind !== kind) {
+      el.dataset.kind = kind;
+      el.querySelector('.ammo-ico').innerHTML = SHOT_ICONS[kind] ?? SHOT_ICONS.round;
+      el.setAttribute('aria-label', `${side === 'port' ? 'Port' : 'Starboard'}: ${name}. Tap to change.`);
+    }
     el.classList.toggle('warn', warn);
-    const n = el.querySelector('.ammo-name');
-    if (n.textContent !== name) n.textContent = name;
+    el.classList.toggle('ready', ready);
+    el.style.setProperty('--reload', Math.max(0, Math.min(1, reload)).toFixed(3));
+    const badge = el.querySelector('.ammo-count');
+    if (badge.textContent !== count) badge.textContent = count;
+    badge.classList.toggle('wait', !ready);
   }
+
+  /** The grapple and board-or-defend toggles. */
+  setBoarding({ grapple, board, enabled }) {
+    this.grappleBtn.disabled = !enabled;
+    this.boardBtn.disabled = !enabled;
+    this.grappleBtn.classList.toggle('on', grapple);
+    this.grappleBtn.setAttribute('aria-pressed', String(grapple));
+    this.boardBtn.classList.toggle('on', board);
+    this.boardBtn.setAttribute('aria-pressed', String(board));
+    const word = this.boardBtn.querySelector('.order-word');
+    const text = board ? 'Board' : 'Defend';
+    if (word.textContent !== text) word.textContent = text;
+  }
+
   onView(cb) { this.viewBtn.addEventListener('click', cb); }
   onSound(cb) { this.soundBtn.addEventListener('click', cb); }
 
@@ -282,15 +315,6 @@ export class UI {
       t.textContent = sign;
       t.className = `trend${sign === '++' ? ' fast' : sign === '+' ? ' up' : sign ? ' down' : ''}`;
     }
-  }
-
-  setSails(team, frac) {
-    const el = this.sailCards[team];
-    const w = `${(Math.max(0, frac) * 100).toFixed(1)}%`;
-    if (el.style.width === w) return;
-    el.style.width = w;
-    el.classList.toggle('low', frac <= 0.5 && frac > 0.2);
-    el.classList.toggle('critical', frac <= 0.2);
   }
 
   /** Speed read-out beside the ghost ship. */
@@ -343,15 +367,32 @@ export class UI {
   /**
    * The end of a battle. `title`/`text`/`cls` say how it went; `lines` are
    * extra lines (crew left, the score so far). Sail Again replays the same
-   * mode; Menu goes back to the start screen.
+   * mode; Menu goes back to the start screen. `prize`, if the winner may
+   * choose what to do with the ship he has taken: { name, canSplit, aboard,
+   * max, sail(n), scuttle() }. With the ships still lashed together
+   * (`canSplit`) he also chooses how many of his men (out of `max`) go
+   * aboard her as her prize crew.
    */
-  showResult({ title, text, cls, lines = [] }, onAgain, onMenu) {
+  showResult({ title, text, cls, lines = [], prize = null }, onAgain, onMenu) {
     const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
     this.overlay.innerHTML = `
-      <div class="panel result-${cls}">
+      <div class="panel result-${cls}${prize ? ' has-prize' : ''}">
         <h2>${esc(title)}</h2>
         <p class="subtitle">${esc(text)}</p>
         ${lines.map((l) => `<p class="subtitle">${esc(l)}</p>`).join('')}
+        ${prize ? `<div class="prize">
+          <p class="prize-q"></p>
+          <div class="prize-crew${prize.canSplit ? '' : ' hidden'}">
+            <span>Prize crew</span>
+            <button class="step less" type="button" aria-label="Fewer hands">−</button>
+            <b class="prize-n"></b>
+            <button class="step more" type="button" aria-label="More hands">+</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn prize-sail" type="button">⛵ Sail her</button>
+            <button class="btn alt prize-scuttle" type="button">🔥 Scuttle her</button>
+          </div>
+        </div>` : ''}
         <div class="btn-row">
           <button class="btn again" type="button">Sail Again</button>
           <button class="btn alt menu" type="button">Menu</button>
@@ -360,6 +401,29 @@ export class UI {
     this.overlay.classList.remove('hidden', 'curtain');
     this.overlay.querySelector('.again').addEventListener('click', onAgain, { once: true });
     this.overlay.querySelector('.menu').addEventListener('click', onMenu, { once: true });
+    if (!prize) return;
+    const box = this.overlay.querySelector('.prize');
+    box.querySelector('.prize-q').textContent = `The ${prize.name} is yours. Sail her as a prize, or scuttle her?`;
+    let n = Math.max(1, Math.min(prize.max, prize.aboard || Math.ceil(prize.max / 2)));
+    const show = () => {
+      box.querySelector('.prize-n').textContent = `${n} of ${prize.max + 1}`;
+      box.querySelector('.less').disabled = n <= 1;
+      box.querySelector('.more').disabled = n >= prize.max;
+    };
+    show();
+    box.querySelector('.less').addEventListener('click', () => { n = Math.max(1, n - 1); show(); });
+    box.querySelector('.more').addEventListener('click', () => { n = Math.min(prize.max, n + 1); show(); });
+    const done = (msg) => {
+      box.replaceChildren(Object.assign(document.createElement('p'), { className: 'subtitle prize-done', textContent: msg }));
+    };
+    box.querySelector('.prize-sail').addEventListener('click', () => {
+      prize.sail(n);
+      done(prize.canSplit ? `She sails as your prize, with ${n} of your hands aboard her.` : 'She sails as your prize.');
+    }, { once: true });
+    box.querySelector('.prize-scuttle').addEventListener('click', () => {
+      prize.scuttle();
+      done('She goes to the bottom, and her people take to a raft.');
+    }, { once: true });
   }
 
   /** The water in her hold, in a small bar floating above a ship. */

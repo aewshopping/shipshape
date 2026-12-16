@@ -157,3 +157,40 @@ export function edgeFace(edgeIndex) {
   if (mx > 6) return 'bow';
   return 'side';
 }
+
+/** The point on segment a-b nearest to p. */
+function nearestOnSegment(p, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+  return { x: a.x + dx * t, y: a.y + dy * t };
+}
+
+/**
+ * The narrowest gap between two hulls, where a man would jump or a grappling
+ * iron be thrown: its width (0 where they touch) and the nearest point of each
+ * hull, in the world (`pa`, `pb`) and in that ship's own frame (`la`, `lb`).
+ */
+export function hullGap(a, b) {
+  const pa = hullPolygon(a);
+  const pb = hullPolygon(b);
+  let best = null;
+  const tryPair = (v, poly, vOnA) => {
+    for (let i = 0; i < poly.length; i++) {
+      const q = nearestOnSegment(v, poly[i], poly[(i + 1) % poly.length]);
+      const d = Math.hypot(q.x - v.x, q.y - v.y);
+      if (!best || d < best.dist) best = vOnA ? { dist: d, pa: v, pb: q } : { dist: d, pa: q, pb: v };
+    }
+  };
+  for (const v of pa) tryPair(v, pb, true);
+  for (const v of pb) tryPair(v, pa, false);
+  const touching = hullContact(a, b) != null;
+  return {
+    dist: touching ? 0 : best.dist,
+    pa: { x: best.pa.x, y: best.pa.y },
+    pb: { x: best.pb.x, y: best.pb.y },
+    la: toLocal(a, best.pa.x, best.pa.y),
+    lb: toLocal(b, best.pb.x, best.pb.y),
+  };
+}

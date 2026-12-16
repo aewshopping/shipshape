@@ -7,7 +7,9 @@
 // The crew are given jobs automatically: pumping, loading and firing the
 // guns (two hands to a gun), plugging leaks (two carpenters to a leak) and
 // repairing canvas, running across the deck to wherever they're needed.
-// Anyone left over lines the rail facing the enemy with a musket. With fewer
+// Anyone left over lines the rail facing the enemy with a musket. Alongside
+// the enemy, hands throw and hold the grappling irons, and the boarding party
+// musters where the ships are nearest, or hands stand to repel boarders. With fewer
 // hands, fewer jobs get done: the captain's order of duties (`duties`) says
 // which come first.
 // Someone must always be at the helm, or she can't alter course: the
@@ -17,7 +19,7 @@
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, AMMO, CREW, HELM, HOLD, MASTS, RIG, SHOT, MUSKET, HULL, TURN_TIME, SIDES, DUTIES } from './config.js';
+import { GUNS, AMMO, CREW, HELM, HOLD, MASTS, RIG, SHOT, MUSKET, HULL, TURN_TIME, SIDES, DUTIES, GRAPPLE } from './config.js';
 import { rand, clamp01, lerp } from './util.js';
 
 // Starboard half of the hull outline, stern to bow.
@@ -32,6 +34,16 @@ export function deckHalfWidth(x) {
     if (x <= x1) return y0 + ((x - x0) / (x1 - x0 || 1)) * (y1 - y0);
   }
   return 0;
+}
+
+/**
+ * A spot on her deck near local (x, y), at least `inset` in from her rail: a
+ * point on her side is brought in over the deck.
+ */
+export function deckSpot(x, y, inset = 0.7) {
+  const cx = Math.max(HALF[0][0] + inset, Math.min(HALF[HALF.length - 1][0] - inset - 1, x));
+  const hw = Math.max(0, deckHalfWidth(cx) - inset);
+  return { x: cx, y: Math.max(-hw, Math.min(hw, y)) };
 }
 
 /** Distance from point p to the segment a-b. */
@@ -69,16 +81,8 @@ let holeId = 1;
 
 /** Which of the captain's duties a man's job comes under. */
 function dutyOf(c) {
-  switch (c.job) {
-    case 'helm': return 'helm';
-    case 'pump': return 'pumps';
-    case 'gun':
-    case 'standby': return 'guns';
-    case 'carpenter': return c.task?.target?.isPump ? 'pumpRepair' : 'leaks';
-    case 'rigger': return 'rigging';
-    case 'musket': return 'muskets';
-    default: return 'idle';
-  }
+  if (c.captain) return 'helm';
+  return c.task?.duty ?? 'idle';
 }
 
 export class Shipboard {
@@ -106,7 +110,7 @@ export class Shipboard {
     }
 
     // repair: progress (0-1) rebuilding a wrecked pump.
-    this.pumps = HOLD.pumps.map(([x, y], id) => ({ id, x, y, crew: 0, spin: 0, working: true, repair: 0, isPump: true }));
+    this.pumps = HOLD.pumps.map(([x, y], id) => ({ id, x, y, crew: 0, working: true, repair: 0, isPump: true }));
     this.masts = MASTS.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0, fallAge: 0 }));
     this.holes = [];      // { id, x, y, leak, start, size, below, patched }
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
@@ -119,15 +123,22 @@ export class Shipboard {
     for (let i = 0; i < complement; i++) {
       // musket: seconds until his musket is loaded again.
       // deadFor/fallAng: how long he's lain dead and which way he fell; firedAge: since his musket went off.
-      this.crew.push({ id: i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0 });
+      // Where he is: `aboard` is the enemy's deck plan if he has boarded her (his x, y are then in her
+      // frame), `prisoner` if he has yielded (in the hold of the ship he's on), `raft` if he's on one.
+      // `fight` is the hand-to-hand fight he's in; `goal`, where a boarder is making for.
+      this.crew.push({
+        id: i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
+        aboard: null, prisoner: false, raft: null, fight: null, goal: null,
+      });
     }
     // The wheel; `hand` is whoever is standing at it this moment (null: nobody, and she can't steer).
     this.helm = { x: HELM.x, y: 0, hand: null };
     this.captain = Object.assign(this.crew[0], { captain: true, job: 'helm' });
     this.captainMourned = false; // set once his fall has been reported
+    this.other = null;           // the enemy's deck plan, once she's in sight: her boarders may stand on ours
     this.duties = [...DUTIES];   // the captain's order of jobs for the hands, most urgent first
     this.assignTimer = 0;
-    this.#assign(null);
+    this.#assign({});
     for (const c of this.crew) {
       c.x = c.task.x;
       c.y = c.task.y;
@@ -138,10 +149,28 @@ export class Shipboard {
 
   // ------------------------------------------------------------- queries
 
+  /** Her hands still in the fight: alive, not taken prisoner, not cast adrift. */
   get crewAlive() {
     let n = 0;
-    for (const c of this.crew) if (c.alive) n++;
+    for (const c of this.crew) if (c.alive && !c.prisoner && !c.raft) n++;
     return n;
+  }
+
+  /**
+   * Everyone standing on her deck, living or dead: her own hands who haven't
+   * boarded the enemy or been taken, and any enemy who has boarded her.
+   */
+  onDeck() {
+    const here = this.crew.filter((c) => !c.aboard && !c.prisoner && !c.raft);
+    if (this.other) for (const c of this.other.crew) if (c.aboard === this && !c.prisoner && !c.raft) here.push(c);
+    return here;
+  }
+
+  /** Prisoners in her hold: her own men if she has been taken, and enemies who yielded aboard her. */
+  get prisoners() {
+    const held = this.crew.filter((c) => c.alive && c.prisoner && !c.aboard);
+    if (this.other) for (const c of this.other.crew) if (c.alive && c.prisoner && c.aboard === this) held.push(c);
+    return held;
   }
 
   get floodFrac() {
@@ -201,13 +230,16 @@ export class Shipboard {
     return this.guns.filter((g) => g.working).length;
   }
 
-  /** How many crew are on each kind of job. */
-  /** Hands on each of the captain's duties now (the helm included, the captain not), and those with nothing to do. */
+  /**
+   * Hands on each of the captain's duties now (the helm and the grapples
+   * included, the captain not; boarders away on the enemy's deck count as the
+   * boarding party), and those with nothing to do.
+   */
   dutyCounts() {
-    const n = { helm: 0, idle: 0 };
+    const n = { helm: 0, grapple: 0, idle: 0 };
     for (const d of DUTIES) n[d] = 0;
     for (const c of this.crew) {
-      if (!c.alive || c.captain) continue;
+      if (!c.alive || c.captain || c.prisoner || c.raft) continue;
       n[dutyOf(c)]++;
     }
     return n;
@@ -239,7 +271,9 @@ export class Shipboard {
   /** Hands free to serve the guns: everyone not pumping or plugging leaks. */
   #gunHands() {
     let n = 0;
-    for (const c of this.crew) if (c.alive && !c.captain && c.job !== 'pump' && c.job !== 'carpenter' && c.job !== 'helm') n++;
+    for (const c of this.crew) {
+      if (c.alive && !c.captain && !c.aboard && !c.prisoner && !c.raft && c.job !== 'pump' && c.job !== 'carpenter' && c.job !== 'helm' && c.job !== 'grapple') n++;
+    }
     return n;
   }
 
@@ -286,6 +320,12 @@ export class Shipboard {
   /** Guns on `side` that could be loaded and manned during the coming turn. */
   gunsThisTurn(side) {
     const n = this.#gunTimes(side).filter((t) => t <= TURN_TIME).length;
+    return Math.min(n, this.#gunCrews());
+  }
+
+  /** Guns on `side` loaded, with their crews at them: ready to fire the moment they bear. */
+  readyCount(side) {
+    const n = this.#gunTimes(side).filter((t) => t < 0.05).length;
     return Math.min(n, this.#gunCrews());
   }
 
@@ -344,7 +384,7 @@ export class Shipboard {
       const ox = entry.x - dx * 1.5;
       const oy = entry.y - dy * 1.5;
       const inPath = [];
-      for (const c of this.crew) {
+      for (const c of this.onDeck()) {
         if (!c.alive) continue;
         const t = (c.x - ox) * dx + (c.y - oy) * dy;
         if (t < 0 || t > pen) continue;
@@ -444,17 +484,18 @@ export class Shipboard {
   /**
    * A musket ball fired from local (ox, oy) along (dx, dy), aimed at a man
    * `dist` away. It strikes the first man it passes close to, who may be the
-   * one aimed at or someone in the way, and goes no further. `level` is
-   * false when it flies high or low and misses everyone.
+   * one aimed at or someone in the way (friend or foe), and goes no further.
+   * `level` is false when it flies high or low and misses everyone; `by` is
+   * the marksman, if he's on this deck himself.
    */
-  musketHit({ ox, oy, dx, dy, dist, level = true }) {
+  musketHit({ ox, oy, dx, dy, dist, level = true, by = null }) {
     const end = dist + 4;
     let hit = null;
     let ht = Infinity;
     const a = { x: ox, y: oy };
     const b = { x: ox + dx * end, y: oy + dy * end };
-    for (const c of this.crew) {
-      if (!c.alive || !level) continue;
+    for (const c of this.onDeck()) {
+      if (!c.alive || !level || c === by) continue;
       const t = (c.x - ox) * dx + (c.y - oy) * dy;
       if (t < 0 || t > end || t >= ht) continue;
       if (segDist(c, a, b) < MUSKET.hitRadius) { hit = c; ht = t; }
@@ -472,9 +513,15 @@ export class Shipboard {
     return { killed, hit: !!hit };
   }
 
-  /** Marksmen at the rail with a loaded musket. */
+  /** Marksmen at the rail, or standing to repel boarders, with a loaded musket. */
   marksmen() {
-    return this.crew.filter((c) => c.alive && c.job === 'musket' && c.atPost && c.musket <= 0);
+    return this.crew.filter((c) => c.alive && (c.job === 'musket' || c.job === 'repel') && c.atPost && c.musket <= 0
+      && !c.aboard && !c.prisoner && !c.raft && !c.fight);
+  }
+
+  /** A man on her deck falls (in a fight hand to hand). */
+  kill(c) {
+    this.#kill(c);
   }
 
   /** Damage to the rammer's own bow, or to either ship in a scrape. */
@@ -487,13 +534,16 @@ export class Shipboard {
   // -------------------------------------------------------------- update
 
   /**
-   * Advance the crew's work and the water in the hold. `facing` is the side
-   * the enemy is on, so its guns are loaded first.
+   * Advance the crew's work and the water in the hold. `sit` is what her
+   * officers know of the fight: `facing`, the side the enemy is on (where the
+   * muskets line the rail), and `active`, the batteries that could bear on
+   * him soon (manned first).
    */
-  update(dt, facing = null) {
+  update(dt, sit = {}) {
+    this.sit = sit;
     this.assignTimer -= dt;
     if (this.assignTimer <= 0) {
-      this.#assign(facing);
+      this.#assign(sit);
       this.assignTimer = 0.25;
     }
 
@@ -506,8 +556,11 @@ export class Shipboard {
     for (const c of this.crew) {
       if (!c.alive) c.deadFor += dt;
       else c.firedAge += dt;
-      if (!c.alive || !c.task) continue;
-      const t = c.task;
+      // Prisoners and men adrift do nothing; a man fighting hand to hand stands his ground.
+      if (!c.alive || c.prisoner || c.raft || c.fight) continue;
+      // A boarder makes for his goal (an enemy, or the place to cross); everyone else for his post.
+      const t = c.goal ?? c.task;
+      if (!t) continue;
       const dx = t.x - c.x;
       const dy = t.y - c.y;
       const d = Math.hypot(dx, dy);
@@ -520,6 +573,7 @@ export class Shipboard {
       }
       c.x = t.x;
       c.y = t.y;
+      if (c.aboard || c.job === 'board' || c.job === 'grapple') continue; // fighting, or holding the irons
       if (c.job === 'gun' || c.job === 'standby') t.target.crewHere++;
       else if (c.job === 'pump') t.target.crew++;
       else if (c.job === 'helm') this.helm.hand = c;
@@ -536,7 +590,6 @@ export class Shipboard {
       }
     }
 
-    for (const p of this.pumps) if (p.crew && p.working) p.spin += dt * p.crew * 3;
     this.water = Math.max(0, Math.min(HOLD.capacity, this.water + (this.inflow - this.pumping) * dt));
 
     for (const m of this.masts) if (!m.up) m.fallAge += dt;
@@ -574,6 +627,8 @@ export class Shipboard {
         break;
       }
       case 'musket':
+      case 'repel':
+        // Standing still at his post with nothing else to do, he reloads his musket.
         c.musket = Math.max(0, c.musket - dt);
         break;
       default:
@@ -586,16 +641,19 @@ export class Shipboard {
    * are left. Crew keep a job they already have while it's still needed, and
    * otherwise the nearest free hand takes it.
    */
-  #assign(facing) {
+  #assign({ facing = null, active = null, grapple = null, muster = null, repel = null } = {}) {
     // Jobs come in groups that are filled whole or not at all, except that a
     // gun takes a single man when there's only one hand left for it (he loads
     // it slowly). Lower priority numbers are more urgent: each duty's place in
     // the captain's order, plus a fraction to rank the jobs within it.
     const groups = [];
-    const slot = (key, job, x, y, target) => ({ key, job, x, y, target });
+    const slot = (key, job, x, y, target, duty) => ({ key, job, x, y, target, duty });
     const add = (priority, ...slots) => groups.push({ priority, slots });
     const addGun = (priority, ...slots) => groups.push({ priority, slots, partial: true });
     const inflow = this.inflow;
+    // The hands to share out: the captain stays at the wheel, and men who have
+    // boarded the enemy, been taken or are fighting hand to hand aren't to be had.
+    const alive = this.crew.filter((c) => c.alive && !c.captain && !c.aboard && !c.prisoner && !c.raft && !c.fight);
 
     // About to founder? Then the pumps and stopping leaks come before fighting,
     // whatever the order: they go to the head of it, keeping their places among themselves.
@@ -608,7 +666,7 @@ export class Shipboard {
     };
 
     // The helm before all else. The captain keeps it himself while he lives.
-    const helm = slot('helm', 'helm', HELM.stand, 0, this.helm);
+    const helm = slot('helm', 'helm', HELM.stand, 0, this.helm, 'helm');
     const cap = this.captain;
     if (cap.alive) {
       cap.task = helm;
@@ -617,13 +675,46 @@ export class Shipboard {
       add(-DUTIES.length - 1, helm);
     }
 
+    // Alongside the enemy with grappling ordered: hands to the rail nearest her
+    // with the irons, next after the helm, to throw them and hold on.
+    if (grapple) {
+      const at = deckSpot(grapple.x, grapple.y);
+      const along = Math.abs(at.y) >= deckHalfWidth(at.x) - 1.6; // on her side, not her stern or bow
+      for (let k = 0; k < GRAPPLE.crew; k++) {
+        const off = (k - (GRAPPLE.crew - 1) / 2) * 1.1;
+        const p = along ? deckSpot(at.x + off, at.y) : deckSpot(at.x, at.y + off);
+        add(-DUTIES.length - 0.5 + k * 0.01, slot(`gr${k}`, 'grapple', p.x, p.y, grapple, 'grapple'));
+      }
+    }
+
+    // Boarding: the boarding party musters where the ships are nearest (and
+    // from there goes for the enemy), as many as the captain's order allows.
+    // Or, not boarding, hands stand in a ring back from that spot to repel
+    // boarders, muskets loaded.
+    if (muster) {
+      alive.forEach((c, i) => {
+        const a = i * 2.4;
+        const r = 0.9 * Math.sqrt(i);
+        const p = deckSpot(muster.x + Math.cos(a) * r, muster.y + Math.sin(a) * r);
+        add(rank('boarding') + i * 1e-3, slot(`b${i}`, 'board', p.x, p.y, muster, 'boarding'));
+      });
+    } else if (repel) {
+      alive.forEach((c, i) => {
+        const ring = Math.floor(i / 8);
+        const a = (i % 8) * (Math.PI / 4) + ring * 0.4;
+        const r = 3.5 + ring * 1.5;
+        const p = deckSpot(repel.x + Math.cos(a) * r, repel.y + Math.sin(a) * r, 0.9);
+        add(rank('repel') + i * 1e-3, slot(`rp${i}`, 'repel', p.x, p.y, repel, 'repel'));
+      });
+    }
+
     // Pumps: man them all once there's water in the hold, enough to match any inflow otherwise.
     const pumpHands = this.water > 0.5 ? Infinity : Math.ceil(inflow / HOLD.pumpRate);
     let hands = 0;
     for (let k = 0; k < HOLD.pumpCrew; k++) {
       for (const p of this.pumps) {
         if (!p.working || hands++ >= pumpHands) continue;
-        add(rank('pumps'), slot(`p${p.id}.${k}`, 'pump', p.x + (k ? 0.9 : -0.9), p.y, p));
+        add(rank('pumps'), slot(`p${p.id}.${k}`, 'pump', p.x + (k ? 0.9 : -0.9), p.y, p, 'pumps'));
       }
     }
 
@@ -632,7 +723,7 @@ export class Shipboard {
       if (h.patched || h.leak <= 0) continue;
       const inward = Math.sign(h.y) || 1;
       for (let k = 0; k < HOLD.leakCrew; k++) {
-        add(rank('leaks') + k * 0.2, slot(`h${h.id}.${k}`, 'carpenter', h.x + (k ? 0.45 : -0.45), h.y - inward * 0.9, h));
+        add(rank('leaks') + k * 0.2, slot(`h${h.id}.${k}`, 'carpenter', h.x + (k ? 0.45 : -0.45), h.y - inward * 0.9, h, 'leaks'));
       }
     }
 
@@ -640,24 +731,25 @@ export class Shipboard {
     for (const p of this.pumps) {
       if (p.working) continue;
       for (let k = 0; k < HOLD.pumpRepairCrew; k++) {
-        add(rank('pumpRepair'), slot(`pr${p.id}.${k}`, 'carpenter', p.x + (k ? 0.9 : -0.9), p.y + (k ? 0.9 : -0.9), p));
+        add(rank('pumpRepair'), slot(`pr${p.id}.${k}`, 'carpenter', p.x + (k ? 0.9 : -0.9), p.y + (k ? 0.9 : -0.9), p, 'pumpRepair'));
       }
     }
 
-    // Guns: crews go to the side facing the enemy first, to man the loaded
-    // guns and load the rest; then they load the other side. Loaded guns on
-    // the far side are manned only by spare hands: after all the other gun
+    // Guns: the active guns, those that could bear on the enemy soon, are
+    // manned (loaded ones first) and loaded; the idle ones are loaded, and
+    // once loaded are manned only by spare hands: after all the other gun
     // work, and before the muskets if those come later.
-    const spare = Math.max(rank('guns'), rank('muskets')) + 0.6;
+    const spare = Math.max(rank('activeGuns'), rank('idleGuns'), rank('muskets')) + 0.6;
     for (const g of this.guns) {
       if (!g.working) continue;
       const needs = g.loaded !== this.ammo[g.side];
-      const near = !facing || g.side === facing;
-      const priority = near ? rank('guns') + (needs ? 0.1 : 0) : needs ? rank('guns') + 0.5 : spare;
+      const live = active ? active[g.side] : !facing || g.side === facing;
+      const duty = live ? 'activeGuns' : 'idleGuns';
+      const priority = live ? rank('activeGuns') + (needs ? 0.1 : 0) : needs ? rank('idleGuns') : spare;
       const job = needs ? 'gun' : 'standby';
       const slots = [];
       for (let k = 0; k < CREW.gunCrew; k++) {
-        slots.push(slot(`g${g.id}.${k}`, job, g.x + (k - (CREW.gunCrew - 1) / 2) * 1.1, g.stationY, g));
+        slots.push(slot(`g${g.id}.${k}`, job, g.x + (k - (CREW.gunCrew - 1) / 2) * 1.1, g.stationY, g, duty));
       }
       addGun(priority, ...slots);
     }
@@ -666,18 +758,17 @@ export class Shipboard {
     for (const m of this.masts) {
       if (!m.up || m.cloth >= 0.999) continue;
       for (let k = 0; k < RIG.riggersPerMast; k++) {
-        add(rank('rigging'), slot(`r${m.id}.${k}`, 'rigger', m.x + (k ? 1 : -1), k ? 1.2 : -1.2, m));
+        add(rank('rigging'), slot(`r${m.id}.${k}`, 'rigger', m.x + (k ? 1 : -1), k ? 1.2 : -1.2, m, 'rigging'));
       }
     }
 
     // The rest line the rail facing the enemy with a musket.
     if (facing) {
-      RAIL[facing].forEach((p, i) => add(rank('muskets') + 0.7, slot(`m${facing}${i}`, 'musket', p.x, p.y, null)));
+      RAIL[facing].forEach((p, i) => add(rank('muskets') + 0.7, slot(`m${facing}${i}`, 'musket', p.x, p.y, null, 'muskets')));
     }
 
     groups.sort((a, b) => a.priority - b.priority);
     // The captain is already at the wheel; the hands share out the rest.
-    const alive = this.crew.filter((c) => c.alive && !c.captain);
     const chosen = [];
     let left = alive.length;
     for (const g of groups) {
@@ -689,8 +780,10 @@ export class Shipboard {
     }
     const byKey = new Map(chosen.map((t) => [t.key, t]));
 
-    // Keep crew on jobs that are still wanted.
+    // Keep crew on jobs that are still wanted. A man fighting hand to hand
+    // keeps his post: nobody takes it from him while he fights.
     const filled = new Set();
+    for (const c of this.crew) if (c.alive && c.fight && !c.aboard && c.task) filled.add(c.task.key);
     const free = [];
     // An empty helm can't wait for whoever is left over: the nearest hand drops
     // what he's doing and runs to the wheel, and his own job goes to another.
@@ -734,6 +827,7 @@ export class Shipboard {
       c.task = { key: `idle${spot}`, job: 'idle', x: -1.2 + (spot % 10) * 0.85, y: -3.25 + Math.floor(spot / 10) * 1.3, target: null };
       c.job = 'idle';
     });
+    for (const c of alive) if (c.job !== 'board') c.goal = null;
   }
 
   // ------------------------------------------------------------- helpers
@@ -755,7 +849,7 @@ export class Shipboard {
   /** Kill crew near the segment a-b: certain death close in, flying splinters further out. */
   #killAlong(a, b, r1, p1, r2, p2) {
     let killed = 0;
-    for (const c of this.crew) {
+    for (const c of this.onDeck()) {
       if (!c.alive) continue;
       const d = segDist(c, a, b);
       if ((d < r1 && Math.random() < p1) || (d >= r1 && d < r2 && Math.random() < p2)) {
@@ -769,6 +863,8 @@ export class Shipboard {
   #kill(c) {
     c.alive = false;
     c.task = null;
+    c.goal = null;
+    c.fight = null;
     c.deadFor = 0;
     c.fallAng = rand(0, Math.PI * 2);
     this.casualties.push({ x: c.x, y: c.y, age: 0 });

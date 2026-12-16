@@ -4,8 +4,11 @@
 //   2. tries a fan of candidate manoeuvres against a few guesses of what the
 //      player will do, scoring the best firing moments, raking angles and
 //      ramming chances for both sides,
-//   3. orders "fire as she bears" on a side only when the first moment the
-//      guns would bear promises a worthwhile shot.
+//   3. orders "fire as she bears" (one order for both batteries, as the
+//      player has) only when the first moment a battery would bear promises
+//      a worthwhile shot,
+//   4. grapples and boards only with the stronger crew; otherwise stands to
+//      repel boarders.
 
 import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE } from './config.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -44,7 +47,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
     }
   }
 
-  me.orders = planFire(me, best, foe, predictions, fireThreshold);
+  Object.assign(me.orders, planFire(me, best, foe, predictions, fireThreshold), planBoarding(me, foe));
   return best;
 }
 
@@ -185,10 +188,26 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
 }
 
 /**
- * Decide whether to order each side to fire as she bears. The guns will go
- * off at the first moment the enemy comes into the arc, so only give the
- * order when that first shot is, on average, worth taking.
+ * Decide whether to order her to fire as she bears. The guns will go off at
+ * the first moment the enemy comes into an arc, so only give the order when
+ * that first shot, from either battery, is on average worth taking. It's one
+ * order for both batteries, as the player has.
  */
+/**
+ * Boarding orders, from the hands each side has left (as plain to the other
+ * captain as the guns): with clearly more, grapple her when alongside; with
+ * more, board; otherwise stand to repel boarders, where her men fight on
+ * their own deck with their captain's eye on them.
+ */
+function planBoarding(me, foe) {
+  const mine = me.board.crewAlive;
+  const theirs = Math.max(1, foe.board.crewAlive);
+  return {
+    grapple: mine >= theirs * 1.5 && mine >= 10,
+    board: mine >= theirs * 1.2,
+  };
+}
+
 function planFire(me, cmd, foe, predictions, threshold) {
   const orders = { port: false, starboard: false };
   const steps = 30;
@@ -212,5 +231,6 @@ function planFire(me, cmd, foe, predictions, threshold) {
     }
     orders[side] = chance > 0 && gain > 0;
   }
-  return orders;
+  const fire = orders.port || orders.starboard;
+  return { port: fire, starboard: fire };
 }

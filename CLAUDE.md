@@ -28,7 +28,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
 | Presentation | `game.js`, `shipArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
@@ -68,7 +68,22 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
   The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`); 🔭 hands it back.
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
-  fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`.
+  fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`. `grapple`
+  (starts off) and `board` (starts off, which is "defend": grappled, her hands stay home and repel) stand the
+  same way in `ship.orders`, copied to `activeOrders` when she sails.
+* **Boarding** (`boarding.js`, run by `Combat.update` after collisions; `combat.boarding`). Each step it works out
+  `ship.melee` (where to throw the irons, muster the boarding party or stand to repel), which `Ship.step` passes into
+  `board.update`, so `#assign` adds grapple (straight after the helm), `board` and `repel` slots. It throws and
+  holds the lines (`links`: anchors in each ship's frame, hauled in to `GRAPPLE.rest`, positions corrected after
+  both ships move), sets `ship.lash` so lashed ships share one speed, moves boarders (`c.goal`), runs the fights
+  (`fights`, strengths from `MELEE`), surrenders (`#capture`, `ship.capture(by)`) and rafts. Where a man is:
+  `c.home` (his ship), `c.aboard` (the enemy's deck plan when he's on her deck, and then his x, y are in **her**
+  frame), `c.prisoner` (in the hold of the ship he's on), `c.raft`; `c.fight` while he fights. Anything that
+  looks at the men on a deck (shot, grape, muskets, ramming, the drawing) must use `board.onDeck()`, never
+  `board.crew`, and counts of hands in the fight skip prisoners and rafts (`crewAlive` does). New events:
+  `grapple`, `castOff`, `boarded`, `melee`, `captured`, `yield`, `raft`, `rescued`.
+  A ship taken (carried, or struck) is offered to her captor on the result screen (`#prize` in `game.js`,
+  `ui.showResult`'s `prize`): sail her (`setPrizeCrew`) or scuttle her (`scuttle`); the computer keeps hers.
 * **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot
   seat). Everything the planning UI touches goes through `game.planner`, the ship whose orders are being given, never
   `game.player` directly; each ship has her own `PlanOverlay` (`game.overlays`). In two-player games each captain plans
@@ -92,6 +107,8 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 
 * World: x, y on the sea plane; on screen x runs right and y runs down (`camera.js` `toScreen`/`toWorld`). `heading` is in radians, and `ship.forward` is `(cos h, sin h)`.
 * Ship-local frame: **+x toward the bow** (hull runs about −16.5 to +17.5) and **+y to starboard**; port is −y.
+  A man's x, y are in the frame of the deck he stands on (`c.aboard`'s ship, or his own); `hullGap` (in
+  `hitbox.js`) gives the narrowest gap between two hulls and the nearest point of each in both frames.
   `toLocal(ship, x, y)` (in `hitbox.js`) and `toWorld` (in `combat.js`) convert between frames. A direction
   converts by subtracting the heading from its angle.
 * Gun positions along the hull are `GUNS.xs`; masts are `MASTS[].x`; pumps are `HOLD.pumps`.
@@ -104,6 +121,9 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
 * **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES`, `dutyOf` and
   `DUTY_INFO` in `deckView.js`), the work in `#work`, its pose in `shipArt.js` `#pose`, then the README.
+* **A new boarding rule:** numbers in `GRAPPLE`/`MELEE`/`RAFT` (`config.js`), the logic in `boarding.js`, any new
+  slots in `#assign`, the pose in `shipArt.js`, the pop-up in `game.js` `#handleEvents`, the AI's `planBoarding`,
+  then the README's **Boarding** section.
 * **A new battle setting:** a field in `game.settings` (with its default and its check in `loadSettings`), a block
   on the Muster for Battle screen in `ui.showSettings` that fits 360×640 without scrolling, then the README.
 * **A new control:** keep it finger-sized, add a keyboard shortcut if it fits, check it at 360 px wide, and add it to
@@ -141,7 +161,10 @@ There is no test suite. Check changes in two ways.
      battles the best single turn of grape kills about 26. (Keep grape's range short: at double range, guns firing as
      she bears spent most of it 80–120 units out, where it killed under one man a gun.);
    * about 0.3 masts are lost per battle;
-   * the AI heaves to on only about 2% of its turns.
+   * the AI heaves to on only about 2% of its turns;
+   * the AI grapples only with a big lead in hands (it doesn't steer for it), so nearly no AI battle ends in a
+     boarding. A boarding of a full crew defending against an equal one usually fails: repellers on their own deck
+     with their captain alive fight at ×1.25 and shoot the boarders as they come.
 
    If a change moves these a lot, say so and retune deliberately.
 2. **The real page in a browser.** Playwright and Chromium are available. Launch with

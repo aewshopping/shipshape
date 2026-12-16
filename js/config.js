@@ -80,6 +80,11 @@ export const GUNS = Object.freeze({
   spreadPerTurnRate: 12 * DEG, // extra spread per rad/s of turning: a steady platform shoots straighter
   rangeError: 0.06,     // +- fraction of distance
   stagger: 0.07,        // seconds between each cannon in a broadside
+  // A battery is "active" (its guns manned first) if the enemy could come into
+  // its arc and range within this many seconds: she turning as hard as she
+  // can, and the enemy going anywhere at the speeds both have now...
+  activeHorizon: 4.5,
+  activeMargin: 15 * DEG, // ...with this much to spare, to err on the side of manning a gun
   // Damage falls off with distance travelled: this multiplier at point blank...
   closeMult: 1.6,
   // ...and this at maximum range.
@@ -179,16 +184,20 @@ export const HOLD = Object.freeze({
 /**
  * The crew's duties in the order her captain wants them filled, most urgent
  * first: hands go to the first that needs them, and on down the list. The helm
- * comes before them all and isn't in the list. A captain may reorder them
+ * and, once she's alongside the enemy with grappling ordered, the grapples
+ * come before them all and aren't in the list. A captain may reorder them
  * (the crew orders on her condition panel); both ships start with this order,
  * and the computer keeps it. Whatever the order, once she's about to founder
  * the pumps, the leaks and the pump repairs go to the head of it.
- * `pumps` man the pumps; `guns` serve them, the side facing the enemy first;
- * `leaks` plug shot holes; `pumpRepair` rebuilds wrecked pumps; `rigging`
- * mends canvas; `muskets` line the rail (and spare hands stand by loaded guns
- * on the far side).
+ * `pumps` man the pumps; `boarding` is the boarding party, who cross to the
+ * enemy and fight hand to hand; `repel` stand to repel boarders (when she
+ * isn't boarding, while grappled or with enemies aboard); `activeGuns` load
+ * and man the guns that could bear on the enemy soon; `idleGuns` load the
+ * others (and spare hands stand by them once loaded); `leaks` plug shot
+ * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas;
+ * `muskets` line the rail.
  */
-export const DUTIES = Object.freeze(['pumps', 'guns', 'leaks', 'pumpRepair', 'rigging', 'muskets']);
+export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'muskets']);
 
 /**
  * Masts, front to back. Canvas can be repaired; a fallen mast cannot.
@@ -248,5 +257,54 @@ export const RAM = {
   rammerSlow: 0.8,      // the rammer loses up to this fraction of its speed (head-on)
   shove: 0.45,          // fraction of the closing speed imparted to the victim as a shove
 };
+
+/**
+ * Grappling. With the ships close and not passing too fast, a ship ordered to
+ * grapple sends hands to her rail nearest the enemy to throw the irons. Once
+ * they bite, the lines are hauled in, drawing the ships together at the points
+ * where they were nearest, and the lashed ships sail at one speed. They stay
+ * lashed while a single grappler of either ship holds on (and his captain
+ * still wants it); when the last lets go, or falls, they can part.
+ */
+export const GRAPPLE = Object.freeze({
+  crew: 4,              // hands who throw and hold the irons
+  ready: 16,            // hull to hull gap at which they run to the rail, ready to throw
+  reach: 5.5,           // furthest gap the irons can be thrown across: half her beam
+  maxRelSpeed: 9,       // units / second: passing faster than this, the irons won't hold
+  throwTime: 0.8,       // seconds a grappler stands at the rail before the irons are thrown
+  haul: 4,              // units / second the lines are hauled in, drawing the ships together
+  rest: 0.5,            // the gap the lines are hauled down to
+  cross: 2.2,           // a gap a man can jump between the ships
+  match: 2,             // per second: how fast the lashed ships' speeds come together
+});
+
+/**
+ * Boarding and hand-to-hand fighting. Each fight is one man against one: an
+ * even chance, with each man's strength multiplied by what applies to him.
+ */
+export const MELEE = Object.freeze({
+  reach: 0.9,           // a boarder this close to an enemy engages him
+  time: 1.2,            // seconds a fight lasts (+-30%)
+  home: 1.25,           // a man on his own deck while his captain lives fights this much harder...
+  busy: 0.5,            // ...one caught at another job (not repelling boarders) this much worse...
+  captain: 2,           // ...and a captain this much better
+  // A ship boarded yields when her men (all of them while the ships are lashed,
+  // only those on her own deck if not) fall below this share of the enemy on her deck...
+  surrender: 0.5,
+  surrenderCaptain: 0.25, // ...or below this share while her captain lives
+  // Boarders cut off on the enemy's deck yield when fewer than this share of her men there.
+  isolated: 0.5,
+});
+
+/**
+ * Rafts. When a ship goes down, half her hands on deck reach a raft (anyone in
+ * her hold goes down with her); a scuttled prize puts everyone aboard on one.
+ * A raft drifts until a ship comes alongside and picks it up. It can't be shot.
+ */
+export const RAFT = Object.freeze({
+  survive: 0.5,         // share of a foundering ship's men on deck who reach the raft
+  pickup: 3,            // a ship whose hull comes this close takes the raft aboard
+  drift: 0.6,           // per second, the share of its way a raft loses
+});
 
 export const SIDES = ['port', 'starboard'];
