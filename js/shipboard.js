@@ -69,16 +69,8 @@ let holeId = 1;
 
 /** Which of the captain's duties a man's job comes under. */
 function dutyOf(c) {
-  switch (c.job) {
-    case 'helm': return 'helm';
-    case 'pump': return 'pumps';
-    case 'gun':
-    case 'standby': return 'guns';
-    case 'carpenter': return c.task?.target?.isPump ? 'pumpRepair' : 'leaks';
-    case 'rigger': return 'rigging';
-    case 'musket': return 'muskets';
-    default: return 'idle';
-  }
+  if (c.captain) return 'helm';
+  return c.task?.duty ?? 'idle';
 }
 
 export class Shipboard {
@@ -127,7 +119,7 @@ export class Shipboard {
     this.captainMourned = false; // set once his fall has been reported
     this.duties = [...DUTIES];   // the captain's order of jobs for the hands, most urgent first
     this.assignTimer = 0;
-    this.#assign(null);
+    this.#assign({});
     for (const c of this.crew) {
       c.x = c.task.x;
       c.y = c.task.y;
@@ -487,13 +479,16 @@ export class Shipboard {
   // -------------------------------------------------------------- update
 
   /**
-   * Advance the crew's work and the water in the hold. `facing` is the side
-   * the enemy is on, so its guns are loaded first.
+   * Advance the crew's work and the water in the hold. `sit` is what her
+   * officers know of the fight: `facing`, the side the enemy is on (where the
+   * muskets line the rail), and `active`, the batteries that could bear on
+   * him soon (manned first).
    */
-  update(dt, facing = null) {
+  update(dt, sit = {}) {
+    this.sit = sit;
     this.assignTimer -= dt;
     if (this.assignTimer <= 0) {
-      this.#assign(facing);
+      this.#assign(sit);
       this.assignTimer = 0.25;
     }
 
@@ -585,13 +580,13 @@ export class Shipboard {
    * are left. Crew keep a job they already have while it's still needed, and
    * otherwise the nearest free hand takes it.
    */
-  #assign(facing) {
+  #assign({ facing = null, active = null } = {}) {
     // Jobs come in groups that are filled whole or not at all, except that a
     // gun takes a single man when there's only one hand left for it (he loads
     // it slowly). Lower priority numbers are more urgent: each duty's place in
     // the captain's order, plus a fraction to rank the jobs within it.
     const groups = [];
-    const slot = (key, job, x, y, target) => ({ key, job, x, y, target });
+    const slot = (key, job, x, y, target, duty) => ({ key, job, x, y, target, duty });
     const add = (priority, ...slots) => groups.push({ priority, slots });
     const addGun = (priority, ...slots) => groups.push({ priority, slots, partial: true });
     const inflow = this.inflow;
@@ -607,7 +602,7 @@ export class Shipboard {
     };
 
     // The helm before all else. The captain keeps it himself while he lives.
-    const helm = slot('helm', 'helm', HELM.stand, 0, this.helm);
+    const helm = slot('helm', 'helm', HELM.stand, 0, this.helm, 'helm');
     const cap = this.captain;
     if (cap.alive) {
       cap.task = helm;
@@ -622,7 +617,7 @@ export class Shipboard {
     for (let k = 0; k < HOLD.pumpCrew; k++) {
       for (const p of this.pumps) {
         if (!p.working || hands++ >= pumpHands) continue;
-        add(rank('pumps'), slot(`p${p.id}.${k}`, 'pump', p.x + (k ? 0.9 : -0.9), p.y, p));
+        add(rank('pumps'), slot(`p${p.id}.${k}`, 'pump', p.x + (k ? 0.9 : -0.9), p.y, p, 'pumps'));
       }
     }
 
@@ -631,7 +626,7 @@ export class Shipboard {
       if (h.patched || h.leak <= 0) continue;
       const inward = Math.sign(h.y) || 1;
       for (let k = 0; k < HOLD.leakCrew; k++) {
-        add(rank('leaks') + k * 0.2, slot(`h${h.id}.${k}`, 'carpenter', h.x + (k ? 0.45 : -0.45), h.y - inward * 0.9, h));
+        add(rank('leaks') + k * 0.2, slot(`h${h.id}.${k}`, 'carpenter', h.x + (k ? 0.45 : -0.45), h.y - inward * 0.9, h, 'leaks'));
       }
     }
 
@@ -639,24 +634,25 @@ export class Shipboard {
     for (const p of this.pumps) {
       if (p.working) continue;
       for (let k = 0; k < HOLD.pumpRepairCrew; k++) {
-        add(rank('pumpRepair'), slot(`pr${p.id}.${k}`, 'carpenter', p.x + (k ? 0.9 : -0.9), p.y + (k ? 0.9 : -0.9), p));
+        add(rank('pumpRepair'), slot(`pr${p.id}.${k}`, 'carpenter', p.x + (k ? 0.9 : -0.9), p.y + (k ? 0.9 : -0.9), p, 'pumpRepair'));
       }
     }
 
-    // Guns: crews go to the side facing the enemy first, to man the loaded
-    // guns and load the rest; then they load the other side. Loaded guns on
-    // the far side are manned only by spare hands: after all the other gun
+    // Guns: the active guns, those that could bear on the enemy soon, are
+    // manned (loaded ones first) and loaded; the idle ones are loaded, and
+    // once loaded are manned only by spare hands: after all the other gun
     // work, and before the muskets if those come later.
-    const spare = Math.max(rank('guns'), rank('muskets')) + 0.6;
+    const spare = Math.max(rank('activeGuns'), rank('idleGuns'), rank('muskets')) + 0.6;
     for (const g of this.guns) {
       if (!g.working) continue;
       const needs = g.loaded !== this.ammo[g.side];
-      const near = !facing || g.side === facing;
-      const priority = near ? rank('guns') + (needs ? 0.1 : 0) : needs ? rank('guns') + 0.5 : spare;
+      const live = active ? active[g.side] : !facing || g.side === facing;
+      const duty = live ? 'activeGuns' : 'idleGuns';
+      const priority = live ? rank('activeGuns') + (needs ? 0.1 : 0) : needs ? rank('idleGuns') : spare;
       const job = needs ? 'gun' : 'standby';
       const slots = [];
       for (let k = 0; k < CREW.gunCrew; k++) {
-        slots.push(slot(`g${g.id}.${k}`, job, g.x + (k - (CREW.gunCrew - 1) / 2) * 1.1, g.stationY, g));
+        slots.push(slot(`g${g.id}.${k}`, job, g.x + (k - (CREW.gunCrew - 1) / 2) * 1.1, g.stationY, g, duty));
       }
       addGun(priority, ...slots);
     }
@@ -665,13 +661,13 @@ export class Shipboard {
     for (const m of this.masts) {
       if (!m.up || m.cloth >= 0.999) continue;
       for (let k = 0; k < RIG.riggersPerMast; k++) {
-        add(rank('rigging'), slot(`r${m.id}.${k}`, 'rigger', m.x + (k ? 1 : -1), k ? 1.2 : -1.2, m));
+        add(rank('rigging'), slot(`r${m.id}.${k}`, 'rigger', m.x + (k ? 1 : -1), k ? 1.2 : -1.2, m, 'rigging'));
       }
     }
 
     // The rest line the rail facing the enemy with a musket.
     if (facing) {
-      RAIL[facing].forEach((p, i) => add(rank('muskets') + 0.7, slot(`m${facing}${i}`, 'musket', p.x, p.y, null)));
+      RAIL[facing].forEach((p, i) => add(rank('muskets') + 0.7, slot(`m${facing}${i}`, 'musket', p.x, p.y, null, 'muskets')));
     }
 
     groups.sort((a, b) => a.priority - b.priority);

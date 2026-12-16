@@ -4,9 +4,12 @@
 // pumps, masts, sails, holes and the water in her hold, and her crew at work.
 // The less room a ship has on screen, the less of this is drawn.
 //
-// A sailor dresses the same whatever his job: his jersey, hat and nose are his
-// own, chosen by his number. Only what he's doing changes. The captain wears a
-// blue coat with gold epaulettes and a cocked hat.
+// A sailor dresses the same whatever his job: his hat, nose and the pattern of
+// his jersey are his own, chosen by his number, and its stripes are his ship's
+// colour (blue for the Kestrel's men, red for the Gannet's), so the two crews
+// can be told apart when they're mixed up together. Only what he's doing
+// changes. The captain wears a coat in his ship's colour with gold epaulettes
+// and a cocked hat.
 //
 // Everything here only draws the rules' state; the sizes of guns, pumps and
 // masts follow the deck plan in shipboard.js.
@@ -20,19 +23,25 @@ const INK = '#1e140d';
 /** Each man's looks, by his number: skin and nose, jersey (ground and stripe) and hat. */
 const SKIN = ['#f7cfa6', '#e8b088', '#c98d5e', '#8d5a36', '#f2bf98'];
 const NOSE = ['#f3a487', '#e39170', '#bf7448', '#7a4a2c', '#ee9c80'];
-const JERSEY = [
-  ['#ffffff', '#2b63d9'],
-  ['#ffffff', '#e03b2f'],
-  ['#fff4d2', '#2b63d9'],
-  ['#ffffff', '#1f2d6b'],
-  ['#fff4d2', '#e03b2f'],
-];
+/** Jerseys (ground and stripe) and bandanas for each ship's men, and her captain's coat. */
+const LOOKS = {
+  player: {
+    jersey: [['#ffffff', '#2b63d9'], ['#fff4d2', '#2b63d9'], ['#ffffff', '#1f2d6b'], ['#fff4d2', '#3d8ff0'], ['#ffffff', '#3d8ff0']],
+    bandana: ['#2b63d9', '#1f2d6b', '#3d8ff0'],
+    coat: '#23409a',
+  },
+  enemy: {
+    jersey: [['#ffffff', '#e03b2f'], ['#fff4d2', '#e03b2f'], ['#ffffff', '#8f1d1d'], ['#fff4d2', '#c22a20'], ['#ffffff', '#8f1d1d']],
+    bandana: ['#e03b2f', '#8f1d1d', '#c22a20'],
+    coat: '#9a2323',
+  },
+};
+const looks = (c) => LOOKS[c.team] ?? LOOKS.player;
+const jersey = (c) => (c.captain ? [looks(c).coat, looks(c).coat] : looks(c).jersey[(c.id * 3) % looks(c).jersey.length]);
 const HATS = ['cap', 'bobble', 'bandana', 'straw', 'hair', 'tar', 'bobble', 'hair', 'cap'];
 const HAIR = ['#2b1a10', '#c2561f', '#6b4423', '#e8c26a'];
-const BANDANA = ['#e03b2f', '#2b63d9', '#f2b705'];
 /** What a man waiting in the waist gets up to, by his number. */
 const IDLE = ['look', 'jig', 'hips', 'stretch', 'look', 'hips', 'jig'];
-const COAT = '#23409a';
 const GOLD = '#f6c445';
 /** Her pennant, in her side's colours. */
 const PENNANT = { player: '#3fb6ff', enemy: '#ff5a4e' };
@@ -196,7 +205,7 @@ function drawHat(ctx, c, x, y, r, fx, fy, lw, part) {
         inkLine(ctx, [bx, by - r * 0.6, bx - fx * r * 0.7, by + r * 0.4], '#ffffff', r * 0.17, lw * 0.5);
         break;
       case 'bandana': {
-        const col = BANDANA[c.id % BANDANA.length];
+        const col = looks(c).bandana[c.id % looks(c).bandana.length];
         for (const e of [-1, 1]) {
           ctx.beginPath();
           ctx.moveTo(bx, by - r * 0.35);
@@ -269,7 +278,7 @@ function drawHat(ctx, c, x, y, r, fx, fy, lw, part) {
       ctx.beginPath();
       ctx.arc(x, y - r * 0.05, r * 1.05, Math.PI * 1.02, Math.PI * 1.98);
       ctx.closePath();
-      inked(ctx, BANDANA[c.id % BANDANA.length], lw);
+      inked(ctx, looks(c).bandana[c.id % looks(c).bandana.length], lw);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
       for (const [dx, dy] of [[-0.5, -0.4], [0.05, -0.75], [0.55, -0.35]]) {
         circle(ctx, x + dx * r, y + dy * r, r * 0.13);
@@ -458,7 +467,7 @@ export class ShipArt {
       for (const c of b.crew) {
         if (!c.alive) continue;
         circle(ctx, ...T(c.x, c.y), s * 0.35);
-        ctx.fillStyle = c.captain ? COAT : JERSEY[(c.id * 3) % JERSEY.length][1];
+        ctx.fillStyle = jersey(c)[1];
         ctx.fill();
       }
     }
@@ -1452,7 +1461,7 @@ export class ShipArt {
     const lw = Math.max(1, this.lw * 0.7);
     const cap = !!c.captain;
     const skin = SKIN[c.id % SKIN.length];
-    const [ground, stripe] = cap ? [COAT, COAT] : JERSEY[(c.id * 3) % JERSEY.length];
+    const [ground, stripe] = jersey(c);
     const fx = Math.cos(ang);
     const fy = Math.sin(ang);
     const P = (f, s, u) => [(f * fx - s * fy) * k, (f * fy + s * fx - u) * k];

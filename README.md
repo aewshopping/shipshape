@@ -63,7 +63,7 @@ and restarting a battle keep them.
 The start screen offers **One Player** (you sail the Kestrel against the computer's Black Gannet) or **Two Players**
 on one screen:
 
-* **Secret orders.** Each captain in turn plots a course and gives orders (fire as she bears, shot) behind a handover
+* **Secret orders.** Each captain in turn plots a course and gives orders (fire as she bears, shot, grapple, board, crew orders) behind a handover
   screen that hides the sea. The other captain looks away until it's time to hand over. A captain's change of shot
   isn't shown to the other while he plans: her guns show the shot they held at the start of the turn.
 * **Then watch together.** When both have given orders, both ships sail at once. Each captain's plotted course and
@@ -81,10 +81,11 @@ on one screen:
 
 ### Gunnery
 
-* **Both broadsides start ordered to fire as she bears.** Each gun fires the moment it is loaded,
-  has its crew at it, and can be trained on the enemy's hull within range of its shot. Guns that finish reloading
-  later fire when they bear too. Tap **Fire port** (red, **Q**) or **Fire starboard** (green, **E**) to hold that
-  side's fire, and again to give the order once more. **Orders stand from turn to turn until you change them.**
+* **She starts ordered to fire as she bears.** Each gun fires the moment it is loaded, has its crew at it, and can
+  be trained on the enemy's hull within range of its shot. Guns that finish reloading later fire when they bear
+  too. The order covers both broadsides: tap **Fire as she bears** (the wide button in the middle, **F**) to hold
+  fire ("Hold fire"), and again to give the order once more. **Orders stand from turn to turn until you change
+  them.**
 * **Choose your moment.** The gun crews fire at the first chance they get, even if it is a long-range shot at the
   edge of the arc. Give the order when you expect a close, square shot, and cancel it to hold your fire. A marker
   in the side's colour shows where on your course the guns would bear if the enemy held its course, with the arc
@@ -92,11 +93,15 @@ on one screen:
 * **Each gun is served by two hands.** Every gun loads on its own. It reloads in 7 seconds, a little over two turns,
   but only while its crew is at it, and it fires only while someone is. A loaded gun with nobody at it is silent.
   When the hands run out, an odd man can serve a gun alone: he loads it at a quarter of the speed (28 seconds) and
-  can fire it. Each side loads separately. Crews go first to the side facing the enemy, to man the loaded guns and load the rest. Then they
-  load the other side, and they run across the deck when the enemy changes sides. With a full crew both sides are
-  served at once. With a thin crew, fewer guns are served. The fire button shows how many guns can fire this turn
-  ("3 of 5 ready"). The strip along its bottom fills as the guns load. The enemy's loaded state is shown by its
-  amber arcs.
+  can fire it. Each side loads separately. A battery is **active** if the enemy could come into its arc and range
+  within a turn and a half (her turning as hard as she can, and him going anywhere at his speed): its guns are
+  manned and loaded first, the loaded ones first of all. That errs on the side of manning a gun that never bears.
+  The other battery is **idle**: its guns are loaded next, and once loaded are manned only by spare hands. Crews run
+  across the deck when the enemy changes sides. With a full crew both sides are served at once. With a thin crew,
+  fewer guns are served. Under **Fire as she bears**, the figures on the left and right are how many port and
+  starboard guns can fire this turn (how many are manned while she sails; ✕ when a side's guns are all lost). The
+  strip along the bottom of each side's shot button fills as its guns load. The enemy's loaded state is shown by
+  its amber arcs.
 * **Aim.** Each gun captain picks a spot along the enemy's hull that the other guns haven't just fired at (a
   spot counts as hit for 2.5 seconds), preferring the part of her opposite his own gun. So a broadside is spread
   along her length, and each gun's shot crosses her deck in its own place. If every part of her he can train his
@@ -107,8 +112,9 @@ on one screen:
 * **Hold steady.** Firing in the middle of a hard turn scatters the shot. Shots also spread more at long range.
 * **Range matters.** Close shot hits lower, smashes further across the deck and kills more men. Guns can fire right
   up to hull-to-hull. Balls fall into the sea just past maximum range.
-* **Ammunition.** Each side has its own shot button above its fire button (**A** for port, **D** for starboard).
-  Each side can carry a different shot. Each button steps through:
+* **Ammunition.** Each side has its own shot button either side of **Fire as she bears**: port on the left (red
+  border, **A**), starboard on the right (green, **D**). It shows a picture of the shot loaded: a round ball, two
+  half-balls on a bar, or a cluster of grape. Each side can carry a different shot. Each button steps through:
   * **Round shot:** aimed at the hull, often between wind and water. Low hits hole the ship below the waterline.
     Higher hits smash across the deck, killing crew and dismounting guns.
   * **Chain shot:** two half-balls joined by a chain, fired high into the rigging. They tear sails and can bring
@@ -145,13 +151,17 @@ and what it hits is what gets damaged.
   assigned automatically, in this order:
   1. the helm (see below)
   2. the pumps, when there's water in the hold
-  3. the guns: the side facing the enemy first, then loading the other side's
-  4. plugging leaks
-  5. rebuilding wrecked pumps
-  6. the rigging
-  7. muskets, and spare hands standing by the other side's loaded guns
+  3. the boarding party, when she's grappled to the enemy and ordered to board (see **Boarding**)
+  4. repelling boarders, when she's grappled but not boarding, or has enemies on her deck
+  5. the active guns (see **Gunnery**)
+  6. loading the idle guns
+  7. plugging leaks
+  8. rebuilding wrecked pumps
+  9. the rigging
+  10. muskets, and spare hands standing by the idle guns once they're loaded
 
-  The captain can change this order (all but the helm) with the **crew orders** on his ship's condition panel.
+  While she's grappling the enemy, four hands hold the grapples, straight after the helm. The captain can change
+  the order of the rest with the **crew orders** on his ship's condition panel.
   Whatever the order, a ship in danger of foundering puts her pumps, leaks and pump repairs first.
 
   Fewer men means fewer guns served, slower repairs and weaker pumping. Below half her complement (20 of 40) there
@@ -187,11 +197,10 @@ and what it hits is what gets damaged.
 
 ### The ship's condition panel
 
-The **Water** and **Sails** bars on each ship's card at the top show how she is faring. A sign at the end of the water
-bar says which way it's going: **+** the water is rising, **++** it's rising fast (gaining more than 3 a second on
-the pumps), and **−** the pumps are winning. A rising water bar also pulses. Under the bars, a number such as 👤31/40
-shows the hands she has left of those she sailed with (gold once she's too short-handed to set full sail, red as she
-nears striking). A small water bar also floats over each ship. Tap either card (or press **S**) to open the condition
+Each ship's card at the top shows just her name and the **Water** in her hold, to leave the sea in view. A sign at
+the end of the water bar says which way it's going: **+** the water is rising, **++** it's rising fast (gaining
+more than 3 a second on the pumps), and **−** the pumps are winning. A rising water bar also pulses. A small water
+bar also floats over each ship. Tap either card (or press **S**) to open the condition
 panel. It shows that ship's figures (to see her men at work, zoom in on her on the map):
 
 * **Hold** (how full of water she is, with ▲ while it's rising), **Crew** (hands left of those she sailed with), **Guns** (still mounted, of all she carries)
@@ -214,16 +223,17 @@ in sight beside it. Tap ✕ or press **Escape** to close it.
 ### On the map
 
 Zoom right in on a ship (pinch, the mouse wheel, or 🔭 a few times) and her whole crew is there at work. Each man is
-a jolly tar in a striped jersey and his own hat, and he looks the same whatever his job; only what he's doing
-changes. You'll see men sponging and ramming home a gun, heaving up the next shot, standing by with a glowing
-linstock, clapping their hands to their ears as the gun goes off, throwing their weight up and down on a pump's
-brake (even while you plan), kneeling to hammer a plank over a hole, hauling hand over hand on a line, and aiming,
-firing and reloading muskets. Others run to a new post. Hands with nothing to do wait in the waist, looking about,
-tapping a foot, stretching or dancing a hornpipe. The captain is at the wheel. The fallen lie still on their backs
-where they dropped, in a pool of blood, their hats knocked off; further out, each is a red blot on her deck. The sea
-fountains up through every open leak below the waterline, higher for a bigger hole. The paths of recent shots and
-musket balls are streaked across her deck. You can zoom in until a single sailor stands a good part of the screen
-high.
+a jolly tar in a jersey striped in his ship's colour (blue for the Kestrel, red for the Black Gannet, so you can
+tell the two crews apart when they're mixed together) and his own hat, and he looks the same whatever his job; only
+what he's doing changes. You'll see men sponging and ramming home a gun, heaving up the next shot, standing by with
+a glowing linstock, clapping their hands to their ears as the gun goes off, throwing their weight up and down on a
+pump's brake (even while you plan), kneeling to hammer a plank over a hole, hauling hand over hand on a line, and
+aiming, firing and reloading muskets. Others run to a new post. Hands with nothing to do wait in the waist, looking
+about, tapping a foot, stretching or dancing a hornpipe. The captain is at the wheel. The fallen lie still on their
+backs where they dropped, in a pool of blood, their hats knocked off; further out, each is a red blot on her deck.
+The sea fountains up through every open leak below the waterline, higher for a bigger hole. The paths of recent
+shots and musket balls are streaked across her deck. You can zoom in until a single sailor stands a good part of the
+screen high.
 
 ### Ramming
 
@@ -241,7 +251,7 @@ Both ships have exactly the same speed, turning, guns, crew and range.
 
 Controls work with touch, mouse or pen. Pinch (or turn the mouse wheel) to zoom and drag the sea to pan; the view then
 stays where you put it. 🔭 brings back a view that follows the action, and each further tap pulls it closer: both ships,
-close in on yours, and right down on her deck. You can plot your course at any zoom. **V** does the same as 🔭, **Q**/**E** switch fire as she bears on or off for port/starboard, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
+close in on yours, and right down on her deck. You can plot your course at any zoom. **V** does the same as 🔭, **F** (or **Q** or **E**) turns fire as she bears on or off, **G** grapple, **B** board or defend, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
 since the first tap only asks. **T** changes the watch speed.
 
 ## Code layout
@@ -266,7 +276,7 @@ All code is plain ES modules in `js/`:
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | The view: auto-framing, the telescope's zoom levels, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
-| `ui.js` | DOM HUD (ship cards with water, sails and crew), floating water bars, damage pop-ups, battle settings, handover and result screens |
+| `ui.js` | DOM HUD (ship cards with water; the Fire, shot and boarding buttons), floating water bars, damage pop-ups, battle settings, handover and result screens |
 | `deckView.js` | The ship's condition panel: her figures, a warning, the repairs under way, and the crew orders |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 

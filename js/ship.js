@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, CREW, TURN_TIME } from './config.js';
+import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
@@ -25,6 +25,8 @@ export class Ship {
     // masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
     this.board = new Shipboard(this.ammo, crew);
+    for (const c of this.board.crew) c.team = team; // his ship's colours, wherever he is
+
     this.speed = stats.startSpeed; // actual current speed
     this.turnRate = 0;
     this.command = commandFromUV(holdSpeedU(this), 0, this);
@@ -32,9 +34,11 @@ export class Ship {
     this.turnTime = 0;
     this.impact = 1;      // speed multiplier after a collision this turn
     this.push = { x: 0, y: 0 }; // sideways shove from a collision, decays
-    // Standing orders: "fire as she bears" on each side. Both start given; they stand until cancelled.
-    this.orders = { port: true, starboard: true };
-    this.activeOrders = { port: false, starboard: false };
+    // Standing orders, given while her captain plans and acted on when she sails; they stand
+    // until changed. "Fire as she bears" (one order, kept for each battery), grapple the enemy
+    // when she's in reach, and board her (or, if not, stand to repel boarders).
+    this.orders = { port: true, starboard: true, grapple: false, board: true };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: true };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
   }
 
@@ -108,19 +112,44 @@ export class Ship {
     return this.board.reloadFraction(side);
   }
 
-  /** Which side the enemy is on, so those guns are loaded first. */
+  /** Which side the enemy is on, so the muskets line that rail. */
   #facing() {
     if (!this.foe || !this.foe.alive) return null;
     return toLocal(this, this.foe.x, this.foe.y).y >= 0 ? 'starboard' : 'port';
   }
 
+  /**
+   * Which batteries could bear on the enemy soon, so their guns are manned
+   * first: those whose arc the enemy could come into, and within whose range,
+   * inside GUNS.activeHorizon, with her turning as hard as she can and him
+   * going anywhere at the speed he has. It errs on the side of manning a gun.
+   */
+  #activeSides() {
+    const foe = this.foe;
+    if (!foe || !foe.alive) return { port: false, starboard: false };
+    const l = toLocal(this, foe.x, foe.y);
+    const d = Math.hypot(l.x, l.y) || 1e-6;
+    const h = GUNS.activeHorizon;
+    const closing = (this.speed + foe.speed) * h;
+    const swing = (this.stats.turnAtMinSpeed / TURN_TIME) * h + Math.min(Math.PI, closing / d) + GUNS.activeMargin;
+    const bearing = Math.atan2(l.y, l.x); // + to starboard
+    const out = {};
+    for (const side of SIDES) {
+      const beam = side === 'starboard' ? Math.PI / 2 : -Math.PI / 2;
+      const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - GUNS.arcHalf;
+      const reach = GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + SHIP.length / 2 + closing;
+      out[side] = d <= reach && off <= swing;
+    }
+    return out;
+  }
+
   beginTurn() {
     this.turnTime = 0;
     this.impact = 1;
-    this.activeOrders = { port: false, starboard: false };
+    this.activeOrders = { ...this.activeOrders, port: false, starboard: false };
     if (!this.alive) return;
     // An order stands until it's cancelled: each gun fires as it's loaded, manned and bears.
-    for (const side of SIDES) this.activeOrders[side] = !!this.orders[side];
+    this.activeOrders = { ...this.orders };
     // The plan always starts from the speed the ship actually has now.
     this.active = { ...this.command, v0: this.speed, steer: steerFactor(this) };
   }
@@ -162,7 +191,7 @@ export class Ship {
       if (t <= dt) this.contacts.delete(id);
       else this.contacts.set(id, t - dt);
     }
-    if (this.alive) this.board.update(dt, this.#facing());
+    if (this.alive) this.board.update(dt, { facing: this.#facing(), active: this.#activeSides() });
   }
 
   /** The hold is full: she founders. */

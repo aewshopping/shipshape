@@ -24,7 +24,10 @@ const PUMP_NAMES = ['Fore pump', 'After pump'];
 /** Each duty in the crew orders: its icon and name. */
 const DUTY_INFO = {
   pumps: { icon: '💧', name: 'Pumps' },
-  guns: { icon: '💥', name: 'Guns' },
+  boarding: { icon: '⚔️', name: 'Boarding party' },
+  repel: { icon: '🛡️', name: 'Repel boarders' },
+  activeGuns: { icon: '💥', name: 'Active guns' },
+  idleGuns: { icon: '⚫', name: 'Idle guns' },
   leaks: { icon: '🔨', name: 'Plug leaks' },
   pumpRepair: { icon: '🛠️', name: 'Mend pumps' },
   rigging: { icon: '⛵', name: 'Mend sails' },
@@ -297,6 +300,7 @@ export class DeckView {
       if (Math.abs(dy) < 1) continue;
       r.li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
     }
+    if (moved) this.duties.get(moved).li.scrollIntoView({ block: 'nearest' });
     if (moved) this.duties.get(moved).li.animate([{ backgroundColor: 'rgba(255, 207, 90, 0.4)' }, { backgroundColor: 'rgba(255, 255, 255, 0.07)' }], { duration: 600, easing: 'ease-out' });
   }
 

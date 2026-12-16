@@ -4,8 +4,9 @@
 //   2. tries a fan of candidate manoeuvres against a few guesses of what the
 //      player will do, scoring the best firing moments, raking angles and
 //      ramming chances for both sides,
-//   3. orders "fire as she bears" on a side only when the first moment the
-//      guns would bear promises a worthwhile shot.
+//   3. orders "fire as she bears" (one order for both batteries, as the
+//      player has) only when the first moment a battery would bear promises
+//      a worthwhile shot.
 
 import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE } from './config.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -44,7 +45,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
     }
   }
 
-  me.orders = planFire(me, best, foe, predictions, fireThreshold);
+  Object.assign(me.orders, planFire(me, best, foe, predictions, fireThreshold));
   return best;
 }
 
@@ -185,9 +186,10 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
 }
 
 /**
- * Decide whether to order each side to fire as she bears. The guns will go
- * off at the first moment the enemy comes into the arc, so only give the
- * order when that first shot is, on average, worth taking.
+ * Decide whether to order her to fire as she bears. The guns will go off at
+ * the first moment the enemy comes into an arc, so only give the order when
+ * that first shot, from either battery, is on average worth taking. It's one
+ * order for both batteries, as the player has.
  */
 function planFire(me, cmd, foe, predictions, threshold) {
   const orders = { port: false, starboard: false };
@@ -212,5 +214,6 @@ function planFire(me, cmd, foe, predictions, threshold) {
     }
     orders[side] = chance > 0 && gain > 0;
   }
-  return orders;
+  const fire = orders.port || orders.starboard;
+  return { port: fire, starboard: fire };
 }

@@ -80,6 +80,11 @@ export const GUNS = Object.freeze({
   spreadPerTurnRate: 12 * DEG, // extra spread per rad/s of turning: a steady platform shoots straighter
   rangeError: 0.06,     // +- fraction of distance
   stagger: 0.07,        // seconds between each cannon in a broadside
+  // A battery is "active" (its guns manned first) if the enemy could come into
+  // its arc and range within this many seconds: she turning as hard as she
+  // can, and the enemy going anywhere at the speeds both have now...
+  activeHorizon: 4.5,
+  activeMargin: 15 * DEG, // ...with this much to spare, to err on the side of manning a gun
   // Damage falls off with distance travelled: this multiplier at point blank...
   closeMult: 1.6,
   // ...and this at maximum range.
@@ -179,16 +184,20 @@ export const HOLD = Object.freeze({
 /**
  * The crew's duties in the order her captain wants them filled, most urgent
  * first: hands go to the first that needs them, and on down the list. The helm
- * comes before them all and isn't in the list. A captain may reorder them
+ * and, once she's alongside the enemy with grappling ordered, the grapples
+ * come before them all and aren't in the list. A captain may reorder them
  * (the crew orders on her condition panel); both ships start with this order,
  * and the computer keeps it. Whatever the order, once she's about to founder
  * the pumps, the leaks and the pump repairs go to the head of it.
- * `pumps` man the pumps; `guns` serve them, the side facing the enemy first;
- * `leaks` plug shot holes; `pumpRepair` rebuilds wrecked pumps; `rigging`
- * mends canvas; `muskets` line the rail (and spare hands stand by loaded guns
- * on the far side).
+ * `pumps` man the pumps; `boarding` is the boarding party, who cross to the
+ * enemy and fight hand to hand; `repel` stand to repel boarders (when she
+ * isn't boarding, while grappled or with enemies aboard); `activeGuns` load
+ * and man the guns that could bear on the enemy soon; `idleGuns` load the
+ * others (and spare hands stand by them once loaded); `leaks` plug shot
+ * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas;
+ * `muskets` line the rail.
  */
-export const DUTIES = Object.freeze(['pumps', 'guns', 'leaks', 'pumpRepair', 'rigging', 'muskets']);
+export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'muskets']);
 
 /**
  * Masts, front to back. Canvas can be repaired; a fallen mast cannot.

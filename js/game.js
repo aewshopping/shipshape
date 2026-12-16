@@ -125,7 +125,9 @@ export class Game {
         ship.board.duties = [...duties];
       },
     };
-    this.ui.onFire((side) => this.toggleFire(side));
+    this.ui.onFire(() => this.toggleFire());
+    this.ui.onGrapple(() => this.toggleOrder('grapple'));
+    this.ui.onBoard(() => this.toggleOrder('board'));
     this.ui.onAmmo((side) => this.toggleAmmo(side));
     this.ui.onView(() => {
       const v = this.rig.cycleView();
@@ -158,10 +160,12 @@ export class Game {
         this.ui.restartBtn.click();
       } else if (e.key === 'v' || e.key === 'V') {
         this.ui.viewBtn.click();
-      } else if (e.key === 'q' || e.key === 'Q') {
-        this.toggleFire('port');
-      } else if (e.key === 'e' || e.key === 'E') {
-        this.toggleFire('starboard');
+      } else if ('qQeEfF'.includes(e.key)) {
+        this.toggleFire();
+      } else if (e.key === 'g' || e.key === 'G') {
+        this.toggleOrder('grapple');
+      } else if (e.key === 'b' || e.key === 'B') {
+        this.toggleOrder('board');
       } else if (e.key === 'a' || e.key === 'A') {
         this.toggleAmmo('port');
       } else if (e.key === 'd' || e.key === 'D') {
@@ -261,7 +265,6 @@ export class Game {
     this.ui.setTurn(1);
     for (const s of this.ships) {
       this.ui.setWater(s.team, 0, 0);
-      this.ui.setSails(s.team, 1);
     }
     for (const o of Object.values(this.overlays)) {
       o.setReveal(false);
@@ -554,17 +557,21 @@ export class Game {
     this.#refreshPlan();
   }
 
-  /** Give or cancel the order to fire as she bears. */
-  toggleFire(side) {
+  /** Give or cancel the order to fire as she bears: one order, for both batteries. */
+  toggleFire() {
     if (this.phase !== 'planning' || this.curtain) return;
     const p = this.planner;
-    if (p.orders[side]) {
-      p.orders[side] = false;
-    } else {
-      if (!p.alive || !p.board.sideGuns(side).length) return;
-      p.orders[side] = true;
-    }
+    const on = !(p.orders.port || p.orders.starboard);
+    if (on && (!p.alive || !p.board.workingGuns)) return;
+    p.orders.port = on;
+    p.orders.starboard = on;
     this.#refreshPlan();
+  }
+
+  /** Turn a standing order (grapple, or board rather than defend) on or off. */
+  toggleOrder(key) {
+    if (this.phase !== 'planning' || this.curtain || !this.planner.alive) return;
+    this.planner.orders[key] = !this.planner.orders[key];
   }
 
   /**
@@ -621,48 +628,36 @@ export class Game {
     this.overlay.setOrders(bearing);
   }
 
-  /** Keep the Fire and ammo buttons in step with the guns. */
+  /** Keep the Fire, shot and boarding buttons in step with the ship and her guns. */
   #updateGunUI() {
     const p = this.planner ?? this.player;
     const planning = this.phase === 'planning';
     const b = p.board;
+    const orders = planning ? p.orders : p.activeOrders;
+    const armed = !!(orders.port || orders.starboard) && p.alive;
+    // Under the order, each battery's count: guns that can fire this turn while
+    // planning, guns manned while she sails.
+    const count = (side) => {
+      if (!b.sideGuns(side).length) return '✕';
+      return String(planning ? b.gunsThisTurn(side) : b.mannedGuns(side).length);
+    };
+    this.ui.setFire({
+      armed,
+      enabled: planning && p.alive && b.workingGuns > 0,
+      word: planning ? 'ready' : 'manned',
+      port: count('port'),
+      starboard: count('starboard'),
+    });
     for (const side of SIDES) {
-      // During the turn, show the order standing until the guns go off.
-      const order = planning ? p.orders[side] : p.activeOrders[side] && p.alive;
-      const working = b.sideGuns(side).length;
-      const loaded = b.readyGuns(side).length;
-      const thisTurn = b.gunsThisTurn(side); // loaded (or loading) and with hands to fire them
-      let status;
-      if (!working) {
-        status = 'Guns lost';
-      } else if (order) {
-        status = !planning ? 'As she bears' : thisTurn ? `As she bears (${thisTurn})` : 'As she bears: loading';
-      } else if (!planning) {
-        const manned = b.mannedGuns(side).length;
-        status = manned ? `${manned} manned` : loaded ? `${loaded} loaded` : 'Reloading';
-      } else if (loaded && thisTurn) {
-        status = thisTurn === working ? `${thisTurn} loaded` : `${thisTurn} of ${working} ready`;
-      } else if (thisTurn) {
-        status = `Ready at ${p.readyAt(side).toFixed(1)}s`;
-      } else if (Number.isFinite(p.readyIn(side))) {
-        const turns = Math.ceil(p.readyIn(side) / TURN_TIME - 1e-6) - 1;
-        status = turns <= 1 ? 'Next turn' : `In ${turns} turns`;
-      } else {
-        status = 'No gun crews';
-      }
-      this.ui.setGun(side, {
-        status,
-        armed: !!order,
-        enabled: planning && working > 0 && p.alive,
-        progress: p.reloadFraction(side),
-      });
       this.ui.setAmmo(side, {
         name: AMMO[p.ammo[side]].name,
         kind: p.ammo[side],
         warn: b.sideGuns(side).some((g) => g.loaded && g.loaded !== p.ammo[side]),
         enabled: planning && p.alive,
+        progress: p.reloadFraction(side),
       });
     }
+    this.ui.setBoarding({ grapple: !!orders.grapple, board: !!orders.board, enabled: planning && p.alive });
   }
 
   /** Drawn range of each battery, which depends on the shot chosen for it. */
@@ -722,7 +717,7 @@ export class Game {
     this.rig.frame(box, {
       immediate,
       focus,
-      padTop: panel && small ? panel.bottom + 10 : small ? 190 : 120,
+      padTop: panel && small ? panel.bottom + 10 : small ? 130 : 90,
       padBottom: 240,
       padSide: 10,
       padLeft: panel && !small ? panel.right + 10 : 10,
@@ -974,18 +969,11 @@ export class Game {
       this.ui.hideSpeedTag();
     }
 
-    // Water and sails on the cards, and the deck plan if it's open.
+    // Water on the cards (sails and hands are in the condition panel), and the deck plan if it's open.
     if (this.phase !== 'title') {
       for (const s of this.ships) {
         const b = s.board;
         this.ui.setWater(s.team, s.floodFrac, s.alive ? b.inflow - b.pumping : 0, HOLD.fastLeak);
-        this.ui.setSails(s.team, s.sailFrac);
-        const crew = b.crewAlive;
-        this.ui.setCrew(s.team, {
-          alive: crew,
-          complement: b.complement,
-          level: crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '',
-        });
       }
     }
 
