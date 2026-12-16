@@ -15,7 +15,8 @@ export class Ship {
   constructor({ name, team, x, y, heading, stats = SHIP, crew = CREW.count, idBase = 0 }) {
     this.id = nextId++;
     this.name = name;
-    this.team = team; // 'player' | 'enemy'
+    this.team = team; // 'player' | 'enemy': who commands her now (her captor's, once she sails as his prize)
+    this.origin = team; // the squadron she sailed with, whoever has her now
     this.stats = stats;
     this.x = x;
     this.y = y;
@@ -296,6 +297,23 @@ export class Ship {
     this.capturedBy = null;
     this.prize = null;
     this.active = null; // her captain gives her fresh orders next turn
+  }
+
+  /**
+   * A prize her captor sails and fights: she hoists his colours and is one of
+   * his ships from now on, her standing orders and helm her new captain's to set.
+   */
+  commission(team) {
+    this.team = team;
+    this.alive = true;
+    this.struck = false;
+    this.captured = false;
+    this.capturedBy = null;
+    this.prize = null;
+    this.active = null;
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false };
+    this.command = commandFromUV(holdSpeedU(this), 0, this);
   }
 
   /** Her own side has freed her people, but with too few hands or guns left to fight her she lies struck, nobody's prize. */

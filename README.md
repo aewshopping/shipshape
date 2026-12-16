@@ -51,6 +51,12 @@ art.
   press **N**) to take her in hand instead; each of your ships keeps her plotted course and ghost, drawn with a
   small white ring, and her orders, until you change them. A ship you leave alone holds her speed and her helm.
   The squadrons start in line abreast, facing each other. The enemy's reach and arcs are shown for all his ships.
+* **Squadron cards.** With more than one ship a side, each side's card at the top is a row of tabs, one for each
+  ship that side commands (a prize it sails included). The ship on show has the wide tab, with her name; the others
+  a narrow tab with her initial (✕ once she's sunk, ⚑ once she's struck or carried, but not yet sailed by her
+  captor). A thin water bar runs along the foot of each tab. Tap a narrow tab to put that ship on show: one of
+  yours, while you plan, is taken in hand, as if you'd tapped her on the map. Tap the wide tab to open (or close)
+  that ship's condition panel.
 * **Watch speed.** While a turn plays out, the big button shows the watch speed: tap it (or press **T**) to switch
   between ½×, 1× and 2×. The game remembers your choice.
 * **It's not over until it's over.** The battle goes on as long as both sides are still in the fight: holding a
@@ -233,7 +239,8 @@ and what it hits is what gets damaged.
 
 ### The ship's condition panel
 
-Each ship's card at the top shows just her name and the **Water** in her hold, to leave the sea in view. A sign at
+Each ship's card at the top shows just her name and the **Water** in her hold, to leave the sea in view (in a
+squadron, one tab a ship: see **Squadron cards**). A sign at
 the end of the water bar says which way it's going: **+** the water is rising, **++** it's rising fast (gaining
 more than 3 a second on the pumps), and **−** the pumps are winning. A rising water bar also pulses. A small water
 bar also floats over each ship. Tap either card (or press **S**) to open the condition
@@ -387,11 +394,27 @@ her colours.
   their own ship goes down under them, those boarders can't get home. They fight on while they number at least half of her men on that deck, and
   surrender as soon as they don't, to sit out the battle as prisoners in her hold. If the ships grapple again, the
   usual rules apply again.
-* **The prize.** Take a ship and the result screen asks what to do with her. **Sail her** keeps her as your prize.
-  If the ships are still lashed together you choose her prize crew, how many of your hands go aboard her, with −
-  and +; once they've drifted apart, whoever is aboard her stays. **Scuttle her** sends her to the bottom: her
-  people (your prisoners) and your men aboard her take to a raft, though your men step back aboard your own ship if
-  she's still alongside. The computer always keeps a ship it takes, with half its hands aboard.
+* **A prize while the fight goes on.** Take a ship while the battle goes on (in a squadron, or with enemy boarders
+  still fighting) and she lies hove to until the next turn. Before anyone plans it, the **Prize Taken!** screen asks
+  her captor what to do with her (both captains' prizes, in the open, in a two-player game):
+  * **Sail her** and she's one of your ships from then on, to plot and fight like any other, with her own guns,
+    pumps and carpenters. Her prize crew (your men aboard her, and any of your consorts') sign on as her crew, the
+    one nearest her wheel her prize master and captain; her own people stay in her hold as prisoners. She hoists
+    your colours on her rail and pennant (her canvas stays her own) and joins your card's tabs, taken in hand first
+    so you can plot her course at once. If the ships are still lashed together you choose her prize crew with − and
+    +: at least enough that she won't strike again at once (more than 15% of her complement), and no more than
+    leaves your own ship enough to fight. Apart, whoever is aboard her stays. She can only sail if she'd fight:
+    with too few hands aboard, or one gun or none left working, the screen says so and offers only scuttling.
+  * **Scuttle her** and she goes to the bottom: your men aboard her go back to their own ship (across the rail if
+    lashed, else in her boats), and her people take to a raft.
+
+  The enemy can take her back by boarding her, just as you could have taken back one of yours.
+* **The prize at the end.** Take a ship that ends the battle and the result screen asks what to do with her. **Sail
+  her** keeps her as your prize. If the ships are still lashed together you choose her prize crew, how many of your
+  hands go aboard her, with − and +; once they've drifted apart, whoever is aboard her stays. **Scuttle her** sends
+  her to the bottom: her people (your prisoners) and your men aboard her take to a raft, though your men step back
+  aboard your own ship if she's still alongside. The computer always keeps a ship it takes at the end, with half its
+  hands aboard; one it takes while the fight goes on it sails if she can fight, and otherwise scuttles.
 * **Rafts.** When a ship sinks under fire, half her men on deck reach a raft and the rest drown, and any prisoners
   in her hold go down with her. A raft drifts to a stop and is picked up by the first ship to come alongside it
   (within 3 units of her hull): her own men go back to work, men of another ship of her side join her crew (or her

@@ -132,6 +132,15 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   too). A raft picked up by a ship of the castaways' side is enlisted (`#enlist`: moved into her crew, or her prize
   crew); anyone else becomes a prisoner. Crew ids run from each ship's `idBase` (100 a ship), so they're unique on
   a side.
+  **Prizes mid-battle.** A ship captured while the fight goes on heaves to with `prize` null until
+  `game.#decidePrizes` (start of `beginPlanning`, before `#planTurn`; phase `'prizes'` while `ui.showPrizes` is up;
+  the computer uses `ai.planPrize`). `boarding.prizeTerms` says whether she can sail (hands above `strikeAt`, guns
+  above `CREW.strikeGuns`) and the prize crew's bounds; `commission` enlists every standing man of the captor's
+  side on her deck, makes the one nearest the wheel `board.captain`, and calls `ship.commission(team)`, which sets
+  `ship.team` to the captor's: she is then simply one of his ships (`fleetOf`). `ship.origin` keeps the squadron
+  she sailed with: use `squadron(team)` and `origin` for the report, `team`/`side` for everything else, and
+  `admiralOf(team)` rather than `admiral(this.enemy)`. `shipArt` paints her rail and pennant in her captor's
+  colours over her own canvas (`colours(ship)`). Event: `commissioned`.
   Grapplers stand where `predictMeeting` says the hulls will first come within reach (each ship holding her speed
   and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s for each pair, `meets`). Consorts (ships of
   one team) skip `#pair` unless a link already holds them (a collision can foul them together). A pair far apart,
@@ -185,8 +194,10 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   `game.planner`, the ship whose orders are being given, never `game.player` directly (that's the flagship, the
   Kestrel; `fleetOf(team)` lists a side). Each ship has her own `PlanOverlay` (`game.overlays`, a Map); only the
   planner's is `primary` (fans, arcs, markers, gold ring), the rest of `planTeam` show course and ghost
-  (`#plotFor`). `#take(ship)` puts a ship in hand (a tap on her, `#tapShip`, or **N**, `#nextShip`); `selected[team]`
-  and `#featured(team)` say which ship each side's card and deck tab show. In two-player games each captain plans
+  (`#plotFor`). `#take(ship)` puts a ship in hand (a tap on her, `#tapShip`, her card's tab, `#tabShip`, or **N**,
+  `#nextShip`); `selected[team]` and `#featured(team)` say which ship each side's card and deck tab show. With
+  more than one ship a side the cards are rows of tabs (`ui.setFleet`, `.card.fleet`); the card is a `div` with
+  a `.card-head` button for a duel. In two-player games each captain plans
   behind a handover screen (`#startCaptain(team)`, `ui.showHandover`). When he hands over, the shot choice, crew orders and strike order of each of his ships are stashed and the
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.

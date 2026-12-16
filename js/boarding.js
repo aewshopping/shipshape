@@ -10,9 +10,12 @@
 //
 // In a fleet action any number of ships may be in it. Two ships are enemies by
 // the side each fights for now (`ship.side`): a ship carried by the enemy is
-// his, until her own side boards her and takes her back.
+// his, until her own side boards her and takes her back. A prize taken while
+// the fight goes on lies hove to until her captor chooses (`prizeTerms`): sail
+// her (`commission`: she hoists his colours and fights as one of his ships)
+// or scuttle her (`scuttle`).
 
-import { CREW, GRAPPLE, MELEE, RAFT, RAM, SHIP, TURN_TIME } from './config.js';
+import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, SHIP, TURN_TIME } from './config.js';
 import { hullGap, hullsApart, toLocal } from './hitbox.js';
 import { deckSpot } from './shipboard.js';
 import { rand } from './util.js';
@@ -873,31 +876,98 @@ export class Boarding {
   }
 
   /**
-   * Scuttle a prize: everyone aboard her takes to a raft, her prisoners too,
-   * except the captor's men, who step back aboard their own ship if the ships
-   * are still lashed together. Then she goes down.
+   * What her captor may do with a prize taken while the fight goes on. Sail
+   * her only if she'd fight: hands enough not to strike again at once, and
+   * more than one gun working. Lashed alongside, he chooses how many of his
+   * own hands go aboard her (`min` to `max`), keeping enough to fight his own
+   * ship; otherwise whoever is aboard her stays. `others` are his consorts'
+   * men aboard her, who join her crew too. `why` says what stops her sailing:
+   * 'hands' or 'guns'.
+   */
+  prizeTerms(prize, captor) {
+    const team = captor.team;
+    const aboard = prize.board.onDeck().filter((c) => standing(c) && c.team === team).length;
+    const mine = this.prizeCrew(prize, captor);
+    const others = aboard - mine;
+    const need = prize.board.strikeAt + 1;
+    const canSplit = captor.alive && this.crossable(prize, captor);
+    let min = mine;
+    let max = mine;
+    if (canSplit) {
+      const hands = captor.board.crew.filter((c) => standing(c) && !c.captain && (!c.aboard || c.aboard === prize.board)).length;
+      max = Math.max(0, Math.min(hands, captor.board.crewAlive - captor.board.strikeAt - 1));
+      min = Math.min(max, Math.max(1, need - others));
+    }
+    const guns = prize.board.workingGuns > CREW.strikeGuns;
+    const hands = max + others >= need;
+    return { canSplit, aboard: mine, others, min, max, sail: guns && hands, why: !guns ? 'guns' : !hands ? 'hands' : null };
+  }
+
+  /**
+   * Sail a prize as one of her captor's ships: `n` of his hands aboard her
+   * (lashed alongside; otherwise whoever is there), who sign on as her crew
+   * with every other man of his side on her deck, the one nearest her wheel
+   * her prize master and captain. Her own people stay in her hold.
+   */
+  commission(prize, captor, n, events) {
+    if (n != null) this.setPrizeCrew(prize, captor, n);
+    const team = captor.team;
+    const crew = prize.board.onDeck().filter((c) => standing(c) && c.team === team);
+    for (const c of crew) {
+      if (c.home !== prize) this.#enlist(c, prize);
+      if (c.fight) continue;
+      c.job = 'idle';
+      c.task = null;
+      c.goal = null;
+      c.nudge = null;
+    }
+    // Her old captain, if he lives, is a prisoner below: the prize master takes the wheel.
+    const b = prize.board;
+    b.captain.captain = false;
+    const wheel = (c) => Math.hypot(c.x - b.helm.x, c.y - b.helm.y);
+    const master = crew.filter((c) => !c.fight).sort((p, q) => wheel(p) - wheel(q))[0] ?? crew[0];
+    if (master) {
+      master.captain = true;
+      b.captain = master;
+    }
+    b.captainMourned = false;
+    b.duties = [...DUTIES];
+    prize.commission(team);
+    const w = toWorld(prize, 0, 0);
+    events.push({ type: 'commissioned', ship: prize, by: captor, crew: crew.length, x: w.x, y: w.y });
+  }
+
+  /**
+   * Scuttle a prize: her captor's men (and any of their side aboard her) go
+   * home to their own ships, across the rail if lashed alongside, else in her
+   * boats; everyone else aboard her, her prisoners too, takes to a raft.
+   * Then she goes down.
    */
   scuttle(prize, captor, events) {
     prize.prize = 'scuttle';
-    const lashed = this.crossable(prize, captor);
     const men = [];
     for (const c of prize.board.onDeck()) if (standing(c)) men.push(c);
     for (const c of prize.board.prisoners) men.push(c);
     const off = [];
     for (const c of men) {
       c.swing = null;
-      if (c.home === captor && lashed) {
+      c.fight = null;
+      const home = c.home;
+      if (!c.prisoner && c.team === captor.team && home !== prize && home.alive && home.side === c.team) {
         c.aboard = null;
         c.task = null;
         c.job = 'idle';
         c.goal = null;
-        const p = deckSpot(c.home.board.helm.x + rand(2, 10), rand(-3, 3));
+        c.nudge = null;
+        const p = deckSpot(home.board.helm.x + rand(2, 10), rand(-3, 3));
         c.x = p.x;
         c.y = p.y;
       } else {
         off.push(c);
       }
     }
+    // Nobody fights on aboard a ship going down.
+    this.fights = this.fights.filter((f) => f.deck !== prize);
     prize.rafted = true;
     this.#launch(prize, off, captor, events);
     prize.sink();
@@ -1004,7 +1074,7 @@ export class Boarding {
           c.job = 'idle';
           c.x = entry.x;
           c.y = entry.y;
-          if (c.home === s) {
+          if (c.home === s && c.team === s.side) {
             c.aboard = null;
             c.prisoner = false;
             own++;
@@ -1019,7 +1089,8 @@ export class Boarding {
             c.task = { key: 'aboard', job: 'prize', x: c.x, y: c.y, target: null, duty: 'boarding' };
             joined++;
           } else {
-            c.aboard = s.board;
+            // The enemy, even her own people picked up by her once she sails for her captor.
+            c.aboard = c.home === s ? null : s.board;
             c.prisoner = true;
           }
         }

@@ -141,7 +141,7 @@ function matAt(lx, ly, T, art, sx, sy, b, struck) {
   if (main.up && !struck) {
     const u = (main.x - lx) / 4.2;
     if (u >= 0 && u <= 1 && Math.abs(ly - Math.sin(u * 4) * 0.3 * u) < Math.max(px * 0.6, 0.4 * (1 - u) + 0.05)) {
-      return [T.team, u < 0.5 ? 3 : 2, LAYER.flag, 1];
+      return [T.flag ?? T.team, u < 0.5 ? 3 : 2, LAYER.flag, 1];
     }
   }
   for (const m of masts) {
@@ -222,7 +222,7 @@ function matAt(lx, ly, T, art, sx, sy, b, struck) {
   if (art >= 0.9 && d < 1.2) {
     for (const g of b.guns) if (Math.sign(g.y) === side && Math.abs(lx - g.x) < 0.6) return ['wood', 0, LAYER.hull, 0];
   }
-  if (d < Math.max(px, 0.45)) return [T.team, 2 + lit, LAYER.hull, 0];
+  if (d < Math.max(px, 0.45)) return [T.flag ?? T.team, 2 + lit, LAYER.hull, 0];
   if (art >= 1.2 && d < Math.max(2 * px, 0.85)) return side < 0 ? ['red', 2 + lit - dark, LAYER.hull, 0] : ['green', 1 + lit - dark, LAYER.hull, 0];
   if (art >= 2 && d < 1.2) return ['wood', 3 - lit - dark, LAYER.hull, 0];
   if (art >= 1.6 && lx > 2.4 && lx < 5 && Math.abs(ly) < 1.2) {
@@ -245,6 +245,11 @@ const bases = new Map(); // key -> base, oldest first
 let basePixels = 0;
 const BASE_BUDGET = 6e6;
 
+/** Her colours: her own, or (a prize sailing for her captor) her own canvas under his: 'enemy' or 'enemy/player'. */
+function colours(ship) {
+  return ship.origin && ship.origin !== ship.team ? `${ship.origin}/${ship.team}` : ship.team;
+}
+
 /** The key of her plan: what it's painted for. */
 function baseKey(team, art, bin, b, struck) {
   let key = `${team}|${art}|${bin}|${struck ? 1 : 0}|`;
@@ -262,7 +267,9 @@ function basePlan(team, art, bin, b, struck) {
     bases.set(key, base);
     return base;
   }
-  const T = TEAMS[team] ?? TEAMS.player;
+  // A prize sailing for her captor keeps her own canvas, with his colours on her rail and pennant ('enemy/player').
+  const [own, flying = own] = team.split('/');
+  const T = { ...(TEAMS[own] ?? TEAMS.player), flag: (TEAMS[flying] ?? TEAMS.player).team };
   const sun = sunOf(bin);
   const gw = Math.ceil((PLAN.x1 - PLAN.x0) * art) + 2;
   const gh = Math.ceil((PLAN.y1 - PLAN.y0) * art) + 2;
@@ -687,9 +694,9 @@ export class ShipArt {
     let art = artLevel(s);
     const bin = sunBin(rot);
     if (zooming && this.shown && art !== this.shown && art > 3 && this.shown >= DETAIL.marker
-      && Math.abs(Math.log(art / this.shown)) < 0.4 && !bases.has(baseKey(ship.team, art, bin, ship.board, ship.struck))) art = this.shown;
+      && Math.abs(Math.log(art / this.shown)) < 0.4 && !bases.has(baseKey(colours(ship), art, bin, ship.board, ship.struck))) art = this.shown;
     this.shown = art;
-    const sp = art < DETAIL.marker ? null : shipSprite(ship.team, art, bin, ship.board, ship.struck);
+    const sp = art < DETAIL.marker ? null : shipSprite(colours(ship), art, bin, ship.board, ship.struck);
     return { art, p: s / art, sp };
   }
 

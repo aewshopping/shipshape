@@ -19,6 +19,21 @@ const SHOT_ICONS = {
     .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.4" ${IRON}/><circle cx="${x - 1}" cy="${y - 1.1}" r="0.9" ${SHINE}/>`).join('')}</svg>`,
 };
 
+/** A prize to decide: her prize crew (while lashed alongside), then sail or scuttle. */
+const PRIZE_BOX = `<div class="prize">
+          <p class="prize-q"></p>
+          <div class="prize-crew">
+            <span>Prize crew</span>
+            <button class="step less" type="button" aria-label="Fewer hands">−</button>
+            <b class="prize-n"></b>
+            <button class="step more" type="button" aria-label="More hands">+</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn prize-sail" type="button">⛵ Sail her</button>
+            <button class="btn alt prize-scuttle" type="button">🔥 Scuttle her</button>
+          </div>
+        </div>`;
+
 export class UI {
   constructor() {
     this.cardEls = {
@@ -59,6 +74,58 @@ export class UI {
     this.youTag = $('.card.player .tag');
     this.labels = $('#labels');
     this.shipBars = new Map();
+    this.fleets = { player: $('.card.player .card-fleet'), enemy: $('.card.enemy .card-fleet') };
+    this.fleetKeys = { player: '', enemy: '' };
+  }
+
+  /**
+   * A squadron's tabs on her side's card (a fleet action): one per ship, each
+   * { name, short, on (the ship on show), out ('✕' sunk, '⚑' struck or taken,
+   * or null), water (0 to 1), rising }. Built afresh only when the ships or
+   * their state change; the water is kept up to date every call. With no
+   * tabs the card shows its single ship, as in a duel.
+   */
+  setFleet(team, tabs) {
+    const card = this.cardEls[team];
+    const box = this.fleets[team];
+    card.classList.toggle('fleet', tabs.length > 0);
+    const key = tabs.map((t) => `${t.name}|${t.on ? 1 : 0}|${t.out ?? ''}`).join(',');
+    if (key !== this.fleetKeys[team]) {
+      this.fleetKeys[team] = key;
+      box.replaceChildren(...tabs.map((t, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `ship-tab${t.on ? ' on' : ''}${t.out ? ' out' : ''}`;
+        b.dataset.i = i;
+        b.textContent = t.on ? `${t.short}${t.out ? ` ${t.out}` : ''}` : (t.out ?? t.short[0]);
+        b.title = t.on ? `${t.name}: show her condition` : `${t.name}: put her on show`;
+        b.setAttribute('aria-label', b.title);
+        b.setAttribute('aria-pressed', t.on ? 'true' : 'false');
+        const bar = document.createElement('span');
+        bar.className = 'tab-bar';
+        bar.innerHTML = '<span class="fill"></span>';
+        b.appendChild(bar);
+        return b;
+      }));
+    }
+    tabs.forEach((t, i) => {
+      const fill = box.children[i]?.querySelector('.fill');
+      if (!fill) return;
+      const w = `${(Math.max(0, Math.min(1, t.water)) * 100).toFixed(1)}%`;
+      if (fill.style.width !== w) fill.style.width = w;
+      fill.classList.toggle('rising', !!t.rising);
+      fill.classList.toggle('critical', t.water > 0.6);
+    });
+  }
+
+  /** A squadron tab tapped: `cb(team, index)`. */
+  onShipTab(cb) {
+    for (const team of Object.keys(this.fleets)) {
+      this.fleets[team].addEventListener('click', (e) => {
+        const b = e.target.closest('.ship-tab');
+        if (b) cb(team, Number(b.dataset.i));
+      });
+    }
   }
 
   /** One player or two. With two, neither card says "You": the captain giving orders has his card outlined. */
@@ -83,7 +150,7 @@ export class UI {
     const el = this.cardShips[team];
     if (el.textContent === name) return;
     el.textContent = name;
-    this.cardEls[team].setAttribute('aria-label', `${name}: show ship's condition`);
+    this.cardEls[team].querySelector('.card-head').setAttribute('aria-label', `${name}: show ship's condition`);
   }
 
   /** Mark the card of the ship whose orders are being given (null: neither). */
@@ -371,8 +438,7 @@ export class UI {
   /** Tap a ship's card to see her condition. */
   onCard(cb) {
     for (const team of Object.keys(this.cardEls)) {
-      const el = this.cardEls[team];
-      el.addEventListener('click', () => cb(team));
+      this.cardEls[team].querySelector('.card-head').addEventListener('click', () => cb(team));
     }
   }
 
@@ -454,25 +520,12 @@ export class UI {
    */
   showResult({ title, text, cls, lines = [], prizes = [] }, onAgain, onMenu) {
     const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-    const box = (prize) => `<div class="prize">
-          <p class="prize-q"></p>
-          <div class="prize-crew${prize.canSplit ? '' : ' hidden'}">
-            <span>Prize crew</span>
-            <button class="step less" type="button" aria-label="Fewer hands">−</button>
-            <b class="prize-n"></b>
-            <button class="step more" type="button" aria-label="More hands">+</button>
-          </div>
-          <div class="btn-row">
-            <button class="btn prize-sail" type="button">⛵ Sail her</button>
-            <button class="btn alt prize-scuttle" type="button">🔥 Scuttle her</button>
-          </div>
-        </div>`;
     this.overlay.innerHTML = `
       <div class="panel result-${cls}${prizes.length ? ' has-prize' : ''}">
         <h2>${esc(title)}</h2>
         <p class="subtitle">${esc(text)}</p>
         ${lines.map((l) => `<p class="subtitle">${esc(l)}</p>`).join('')}
-        ${prizes.map(box).join('')}
+        ${prizes.map(() => PRIZE_BOX).join('')}
         <div class="btn-row">
           <button class="btn again" type="button">Sail Again</button>
           <button class="btn alt menu" type="button">Menu</button>
@@ -482,32 +535,84 @@ export class UI {
     this.overlay.querySelector('.again').addEventListener('click', onAgain, { once: true });
     this.overlay.querySelector('.menu').addEventListener('click', onMenu, { once: true });
     const boxes = this.overlay.querySelectorAll('.prize');
-    prizes.forEach((prize, i) => {
-      const el = boxes[i];
-      el.querySelector('.prize-q').textContent = prizes.length > 1
+    prizes.forEach((prize, i) => this.#prizeBox(boxes[i], {
+      ...prize,
+      min: 1,
+      of: prize.max + 1,
+      question: prizes.length > 1
         ? `The ${prize.name} is yours: sail or scuttle?`
-        : `The ${prize.name} is yours. Sail her as a prize, or scuttle her?`;
-      let n = Math.max(1, Math.min(prize.max, prize.aboard || Math.ceil(prize.max / 2)));
-      const show = () => {
-        el.querySelector('.prize-n').textContent = `${n} of ${prize.max + 1}`;
-        el.querySelector('.less').disabled = n <= 1;
-        el.querySelector('.more').disabled = n >= prize.max;
-      };
-      show();
-      el.querySelector('.less').addEventListener('click', () => { n = Math.max(1, n - 1); show(); });
-      el.querySelector('.more').addEventListener('click', () => { n = Math.min(prize.max, n + 1); show(); });
-      const done = (msg) => {
-        el.replaceChildren(Object.assign(document.createElement('p'), { className: 'subtitle prize-done', textContent: msg }));
-      };
-      el.querySelector('.prize-sail').addEventListener('click', () => {
-        prize.sail(n);
-        done(prize.canSplit ? `The ${prize.name} sails as your prize, with ${n} of your hands aboard her.` : `The ${prize.name} sails as your prize.`);
-      }, { once: true });
-      el.querySelector('.prize-scuttle').addEventListener('click', () => {
-        prize.scuttle();
-        done(`The ${prize.name} goes to the bottom, and her people take to a raft.`);
-      }, { once: true });
+        : `The ${prize.name} is yours. Sail her as a prize, or scuttle her?`,
+      sailed: (n) => (prize.canSplit ? `The ${prize.name} sails as your prize, with ${n} of your hands aboard her.` : `The ${prize.name} sails as your prize.`),
+      scuttled: `The ${prize.name} goes to the bottom, and her people take to a raft.`,
+    }));
+  }
+
+  /**
+   * Ships taken while the battle goes on: before anyone plans, each captor
+   * chooses to sail his prize as one of his own ships, or scuttle her.
+   * `prizes`: each { name, admiral (named in a two-player game), canSplit,
+   * aboard, min, max, why (what stops her sailing, if anything), goHome
+   * (his men aboard her have a ship to go back to), sail(n), scuttle() }. `onDone` once every prize is decided.
+   */
+  showPrizes(prizes, onDone) {
+    this.overlay.innerHTML = `
+      <div class="panel has-prize prizes">
+        <h2>Prize Taken!</h2>
+        ${prizes.map(() => PRIZE_BOX).join('')}
+      </div>`;
+    this.overlay.classList.remove('hidden', 'curtain');
+    const boxes = this.overlay.querySelectorAll('.prize');
+    let left = prizes.length;
+    const decided = () => {
+      if (--left > 0) return;
+      setTimeout(() => {
+        this.hideOverlay();
+        onDone();
+      }, 900);
+    };
+    prizes.forEach((prize, i) => {
+      const who = prize.admiral ? `${prize.admiral}: the` : 'The';
+      const why = { hands: 'Too few hands aboard to work her: scuttle her?', guns: 'Her guns are all out of action: scuttle her?' }[prize.why];
+      this.#prizeBox(boxes[i], {
+        ...prize,
+        question: why ? `${who} ${prize.name} is yours. ${why}` : `${who} ${prize.name} is yours. Sail her into the fight, or scuttle her?`,
+        sailed: (n) => (prize.canSplit ? `The ${prize.name} hoists your colours, with ${n} of your hands aboard her.` : `The ${prize.name} hoists your colours.`),
+        scuttled: `The ${prize.name} goes to the bottom. ${prize.goHome ? 'Your men go back to their ship; hers take' : 'Everyone aboard her takes'} to a raft.`,
+      }, decided);
     });
+  }
+
+  /**
+   * One prize to decide: sail her (with a prize crew from `min` to `max`, of
+   * `of` if given, while the ships are lashed together) or scuttle her.
+   */
+  #prizeBox(el, prize, onDecided = () => {}) {
+    el.querySelector('.prize-q').textContent = prize.question;
+    el.querySelector('.prize-crew').classList.toggle('hidden', !prize.canSplit || !!prize.why);
+    const lo = prize.min ?? 1;
+    let n = Math.max(lo, Math.min(prize.max, prize.aboard || Math.ceil((lo + prize.max) / 2)));
+    const show = () => {
+      el.querySelector('.prize-n').textContent = prize.of ? `${n} of ${prize.of}` : `${n}`;
+      el.querySelector('.less').disabled = n <= lo;
+      el.querySelector('.more').disabled = n >= prize.max;
+    };
+    show();
+    el.querySelector('.less').addEventListener('click', () => { n = Math.max(lo, n - 1); show(); });
+    el.querySelector('.more').addEventListener('click', () => { n = Math.min(prize.max, n + 1); show(); });
+    const sail = el.querySelector('.prize-sail');
+    sail.disabled = !!prize.why;
+    const done = (msg) => {
+      el.replaceChildren(Object.assign(document.createElement('p'), { className: 'subtitle prize-done', textContent: msg }));
+      onDecided();
+    };
+    sail.addEventListener('click', () => {
+      prize.sail(n);
+      done(prize.sailed(n));
+    }, { once: true });
+    el.querySelector('.prize-scuttle').addEventListener('click', () => {
+      prize.scuttle();
+      done(prize.scuttled);
+    }, { once: true });
   }
 
   /** The water in her hold, in a small bar floating above a ship. */
@@ -515,7 +620,6 @@ export class UI {
     let el = this.shipBars.get(ship.id);
     if (!el) {
       el = document.createElement('div');
-      el.className = `ship-bar ${ship.team}`;
       el.innerHTML = '<div class="track"><div class="fill water"></div></div>';
       this.labels.appendChild(el);
       this.shipBars.set(ship.id, el);
@@ -525,6 +629,9 @@ export class UI {
 
   placeShipBar(ship, x, y, visible) {
     const el = this.shipBar(ship);
+    // In her side's colour: her captor's, once she sails as his prize.
+    const cls = `ship-bar ${ship.team}`;
+    if (el.className !== cls) el.className = cls;
     el.style.display = visible ? 'block' : 'none';
     if (!visible) return;
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;

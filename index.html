@@ -18,18 +18,24 @@
     <div id="labels" aria-hidden="true"></div>
 
     <header id="hud">
-      <button type="button" class="card player" data-team="player" aria-label="Kestrel: show ship's condition" title="Ship's condition (S)">
-        <span class="card-name"><span class="card-ship">Kestrel</span> <span class="tag">You</span><span class="card-open" aria-hidden="true">▾</span></span>
-        <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
-      </button>
+      <div class="card player" data-team="player">
+        <button type="button" class="card-head" aria-label="Kestrel: show ship's condition" title="Ship's condition (S)">
+          <span class="card-name"><span class="card-ship">Kestrel</span> <span class="tag">You</span><span class="card-open" aria-hidden="true">▾</span></span>
+          <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
+        </button>
+        <div class="card-fleet" role="group" aria-label="Your ships"></div>
+      </div>
       <div id="turn-indicator">
         <div id="turn-label">Turn 1</div>
         <div id="phase-label">Plot your course</div>
       </div>
-      <button type="button" class="card enemy" data-team="enemy" aria-label="Black Gannet: show ship's condition" title="Enemy's condition">
-        <span class="card-name"><span class="card-open" aria-hidden="true">▾</span><span class="card-ship">Black Gannet</span></span>
-        <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
-      </button>
+      <div class="card enemy" data-team="enemy">
+        <button type="button" class="card-head" aria-label="Black Gannet: show ship's condition" title="Enemy's condition">
+          <span class="card-name"><span class="card-open" aria-hidden="true">▾</span><span class="card-ship">Black Gannet</span></span>
+          <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
+        </button>
+        <div class="card-fleet" role="group" aria-label="Enemy ships"></div>
+      </div>
     </header>
 
     <section id="deck-panel" class="hidden" aria-label="Ship's condition">

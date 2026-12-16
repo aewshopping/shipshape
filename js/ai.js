@@ -13,7 +13,9 @@
 // In a fleet action it fights the nearest enemy, keeps an eye on the others'
 // broadsides, keeps clear of its consorts, casts off from a prize it has
 // taken while there's still fighting to do, and goes to win back a consort the
-// enemy has carried, if her prize crew are few enough.
+// enemy has carried, if her prize crew are few enough. A ship it takes while
+// the fight goes on it sails as one of its own if she can fight (`planPrize`),
+// otherwise it scuttles her.
 
 import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE } from './config.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -343,4 +345,15 @@ function planFire(me, cmd, foe, predictions, threshold) {
   }
   const fire = orders.port || orders.starboard;
   return { port: fire, starboard: fire };
+}
+
+/**
+ * What to do with a prize taken while the fight goes on, given her terms
+ * (`Boarding.prizeTerms`): sail her, with a prize crew halfway between what
+ * she needs and what her captor can spare, if she'd fight; else scuttle her,
+ * so the enemy can't win her back.
+ */
+export function planPrize(terms) {
+  if (!terms.sail) return { sail: false };
+  return { sail: true, n: terms.canSplit ? Math.round((terms.min + terms.max) / 2) : null };
 }
