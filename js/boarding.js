@@ -429,6 +429,7 @@ export class Boarding {
   /** A boarder with nobody free to fight stands fast where he is. */
   #standBy(c) {
     c.goal = null;
+    c.nudge = null; // where he stands now is his place: stepping aside from his mates has done its work
     if (c.aboard && c.task) {
       c.task.x = c.x;
       c.task.y = c.y;
@@ -451,6 +452,7 @@ export class Boarding {
     c.x = start.x;
     c.y = start.y;
     c.goal = null;
+    c.nudge = null;
     c.aboard = across === c.home ? null : across.board;
     c.task = c.aboard ? { key: 'aboard', job: 'board', x: land.x, y: land.y, target: null, duty: 'boarding' } : null;
     if (!c.aboard) c.job = 'idle';
@@ -485,24 +487,21 @@ export class Boarding {
   }
 
   /**
-   * A man standing to repel boarders keeps his place and his musket, but goes
-   * at a boarder who comes near him and isn't already fighting one of his
-   * shipmates: man to man, never two on one.
+   * A man standing to repel boarders holds his ground and plies his musket:
+   * he never leaves his place to go at a boarder. Only one who comes right up
+   * to him, and isn't already fighting one of his shipmates, does he meet
+   * hand to hand: man to man, never two on one.
    */
   #repel(c, home, onDeck) {
+    c.goal = null;
     let target = null;
-    let best = MELEE.join ** 2;
+    let best = MELEE.reach ** 2;
     for (const e of onDeck) {
       if (e.team === c.team || e.swing || e.fight) continue;
       const d = (e.x - c.x) ** 2 + (e.y - c.y) ** 2;
-      if (d < best) { best = d; target = e; }
+      if (d <= best) { best = d; target = e; }
     }
-    if (!target) {
-      c.goal = null;
-      return;
-    }
-    c.goal = { x: target.x, y: target.y };
-    if (Math.sqrt(best) <= MELEE.reach) this.#engage(c, target, home);
+    if (target) this.#engage(c, target, home);
   }
 
   /** How hard a man fights, on the deck of `deck`. */
@@ -633,6 +632,7 @@ export class Boarding {
       if (standing(c) && c.aboard === s.board) {
         c.job = 'prize';
         c.goal = null;
+        c.nudge = null;
         if (c.task) c.task = { ...c.task, job: 'prize', x: c.x, y: c.y };
       }
     }
@@ -669,6 +669,7 @@ export class Boarding {
       c.fight = null;
       c.swing = null;
       c.goal = null;
+      c.nudge = null;
       if (ship === captor) {
         c.aboard = null;
         c.task = null;

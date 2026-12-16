@@ -103,6 +103,7 @@ export const AMMO = Object.freeze({
   round: {
     name: 'Round shot',
     leak: 2.6,          // water per second through a hole below the waterline
+    breach: 0.5,        // chance a ball striking below the waterline breaches her; else it lodges in her thick lower planking
     pen: [30, 9],       // how far it smashes across the deck: point blank, full range
     cloth: 0.07,        // fraction of a mast's canvas torn by a ball through it
     mast: 0.3,          // damage to a mast it strikes (a mast falls at 1)
@@ -155,6 +156,8 @@ export const CREW = Object.freeze({
   sailHandsFrac: 0.5,   // with fewer than this share of her complement she can't set full sail
   shortHandedSpeed: 0.5, // top speed with no hands to spare, as a fraction
   runSpeed: 2.5,        // deck units per second: slow enough to watch the men at work and fighting
+  room: 0.8,            // deck units a man standing needs to himself: men pass through each other, but don't stand in one place
+  shuffle: 1.5,         // deck units per second a man standing in another's way steps aside
   animRate: 0.5,        // the pace of the men's movements on deck (their gait, swings and heaves), as a fraction of life:
                         // drawing only; the work itself (loading, pumping, plugging) goes at its own rate
 });
@@ -183,7 +186,8 @@ export const HOLD = Object.freeze({
   pumpRepair: 60,       // carpenter-seconds to rebuild a wrecked pump: slower than plugging a shot hole
   pumpRepairCrew: 2,    // carpenters who can work on one pump at a time
   leakCrew: 2,          // carpenters to a leak: two plug it in good time (the second goes once every leak has one)
-  ramLeak: 18,          // leak from a full-power ram, scaled by how hard it was
+  ramLeak: 6,           // leak from a full-power ram, scaled by how hard it was: a stove-in plank or two, not a breach
+                        // her pumps can never answer, so a boarding has time to play out
   fastLeak: 3,          // water per second gaining on the pumps that shows as "++" on her card: taking on water fast
 });
 
@@ -281,7 +285,7 @@ export const RAM = {
 export const GRAPPLE = Object.freeze({
   crew: 4,              // hands who throw and hold the irons
   ready: 16,            // hull to hull gap at which they run to the rail, ready to throw
-  reach: 5.5,           // furthest gap the irons can be thrown across: half her beam
+  reach: 11,            // furthest gap the irons can be thrown across: her beam
   maxRelSpeed: 12,      // units / second: passing faster than this, the irons won't hold
   throwTime: 0.5,       // seconds a grappler must have stood ready at the rail before he can throw
   toss: 4,              // a grappler this far along the deck from where the ships are nearest can still throw
@@ -312,7 +316,7 @@ export const MELEE = Object.freeze({
   reach: 0.9,           // a boarder this close to an enemy engages him
   // Seconds a fight lasts (+-20%): a turn or more, so both captains see it coming and can answer it.
   time: 3.75,
-  join: 4,              // a man standing to repel goes at a boarder this near him
+  stand: 5,             // hands standing to repel form up at least this far back from where boarders come over
   home: 1.1,            // a man on his own deck while his captain lives fights this much harder...
   busy: 0.5,            // ...one caught at another job (not repelling boarders) this much worse...
   captain: 2,           // ...and a captain this much better
