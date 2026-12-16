@@ -281,6 +281,12 @@ export class Shipboard {
     return Math.min(n, this.#gunCrews());
   }
 
+  /** Guns on `side` loaded, with their crews at them: ready to fire the moment they bear. */
+  readyCount(side) {
+    const n = this.#gunTimes(side).filter((t) => t < 0.05).length;
+    return Math.min(n, this.#gunCrews());
+  }
+
   /** Fraction of a full broadside `side` can fire this turn. */
   firepower(side) {
     return this.gunsThisTurn(side) / GUNS.perSide;

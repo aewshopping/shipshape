@@ -98,10 +98,10 @@ on one screen:
   manned and loaded first, the loaded ones first of all. That errs on the side of manning a gun that never bears.
   The other battery is **idle**: its guns are loaded next, and once loaded are manned only by spare hands. Crews run
   across the deck when the enemy changes sides. With a full crew both sides are served at once. With a thin crew,
-  fewer guns are served. Under **Fire as she bears**, the figures on the left and right are how many port and
-  starboard guns can fire this turn (how many are manned while she sails; ✕ when a side's guns are all lost). The
-  strip along the bottom of each side's shot button fills as its guns load. The enemy's loaded state is shown by
-  its amber arcs.
+  fewer guns are served. Each side's shot button shows when that battery can fire: a ring round the shot sweeps
+  round in the side's colour as its next gun loads, and the badge in its corner is how many of its guns are loaded
+  and manned (the button glows while any are), or, while none are, the seconds until the next one is (✕ when a
+  side's guns are all lost). The enemy's loaded state is shown by its amber arcs.
 * **Aim.** Each gun captain picks a spot along the enemy's hull that the other guns haven't just fired at (a
   spot counts as hit for 2.5 seconds), preferring the part of her opposite his own gun. So a broadside is spread
   along her length, and each gun's shot crosses her deck in its own place. If every part of her he can train his

@@ -635,26 +635,21 @@ export class Game {
     const b = p.board;
     const orders = planning ? p.orders : p.activeOrders;
     const armed = !!(orders.port || orders.starboard) && p.alive;
-    // Under the order, each battery's count: guns that can fire this turn while
-    // planning, guns manned while she sails.
-    const count = (side) => {
-      if (!b.sideGuns(side).length) return '✕';
-      return String(planning ? b.gunsThisTurn(side) : b.mannedGuns(side).length);
-    };
-    this.ui.setFire({
-      armed,
-      enabled: planning && p.alive && b.workingGuns > 0,
-      word: planning ? 'ready' : 'manned',
-      port: count('port'),
-      starboard: count('starboard'),
-    });
+    this.ui.setFire({ armed, enabled: planning && p.alive && b.workingGuns > 0 });
+    // On each side's shot button: how many of her guns are loaded and manned, or
+    // while none are, the seconds until the next is, with a ring that fills to it.
     for (const side of SIDES) {
+      const ready = p.alive ? b.readyCount(side) : 0;
+      const wait = p.alive ? b.readyIn(side) : Infinity;
+      const count = !b.sideGuns(side).length ? '✕' : ready ? String(ready) : Number.isFinite(wait) ? `${Math.ceil(wait)}s` : '–';
       this.ui.setAmmo(side, {
         name: AMMO[p.ammo[side]].name,
         kind: p.ammo[side],
         warn: b.sideGuns(side).some((g) => g.loaded && g.loaded !== p.ammo[side]),
         enabled: planning && p.alive,
-        progress: p.reloadFraction(side),
+        reload: ready ? 1 : Number.isFinite(wait) ? 1 - wait / GUNS.reload : 0,
+        count,
+        ready: ready > 0,
       });
     }
     this.ui.setBoarding({ grapple: !!orders.grapple, board: !!orders.board, enabled: planning && p.alive });

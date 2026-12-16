@@ -232,22 +232,23 @@ export class UI {
    * batteries), and under it each battery's count (port on the left,
    * starboard on the right) and what the count means.
    */
-  setFire({ armed, enabled, word, port, starboard }) {
+  setFire({ armed, enabled }) {
     const el = this.fireBtn;
     el.disabled = !enabled;
     el.classList.toggle('armed', armed);
-    const set = (sel, text) => {
-      const n = el.querySelector(sel);
-      if (n.textContent !== text) n.textContent = text;
-    };
-    set('.fire-title', armed ? 'Fire as she bears' : 'Hold fire');
-    set('.fs-word', word);
-    set('.fs-port', port);
-    set('.fs-starboard', starboard);
+    const title = el.querySelector('.fire-title');
+    const text = armed ? 'Fire as she bears' : 'Hold fire';
+    if (title.textContent !== text) title.textContent = text;
   }
 
-  /** A side's shot button: a picture of the shot, a bar for the battery's reload, gold when guns must be drawn and reloaded. */
-  setAmmo(side, { name, kind, warn, enabled, progress = 1 }) {
+  /**
+   * A side's shot button: a picture of the shot inside a ring that sweeps
+   * round in the side's colour as her next gun loads (`reload`, 0-1), and a
+   * badge (`count`): guns ready to fire, or while none are, the seconds until
+   * the next. It glows when a gun on that side is ready, and gets a gold
+   * border when guns must be drawn and reloaded with the new shot.
+   */
+  setAmmo(side, { name, kind, warn, enabled, reload = 1, count = '', ready = false }) {
     const el = this.ammoBtns[side];
     el.disabled = !enabled;
     if (el.dataset.kind !== kind) {
@@ -256,7 +257,11 @@ export class UI {
       el.setAttribute('aria-label', `${side === 'port' ? 'Port' : 'Starboard'}: ${name}. Tap to change.`);
     }
     el.classList.toggle('warn', warn);
-    el.querySelector('.ammo-reload').style.width = `${Math.max(0, Math.min(1, progress)) * 100}%`;
+    el.classList.toggle('ready', ready);
+    el.style.setProperty('--reload', Math.max(0, Math.min(1, reload)).toFixed(3));
+    const badge = el.querySelector('.ammo-count');
+    if (badge.textContent !== count) badge.textContent = count;
+    badge.classList.toggle('wait', !ready);
   }
 
   /** The grapple and board-or-defend toggles. */
