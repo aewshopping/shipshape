@@ -488,10 +488,11 @@ export class Game {
   #endTurn() {
     const dead = this.ships.filter((s) => !s.alive);
     if (dead.length) {
-      // The battle is decided, but the report waits: the ships drift on, the
-      // loser goes down or hauls down her flag, and the captains can look over
-      // the carnage, open either ship's condition and zoom in on her deck, for
-      // as long as they like. The big button brings up the battle report.
+      // The battle is decided, but the report waits: the ships heave to as at
+      // the end of any turn, the loser goes down or hauls down her flag, and the
+      // captains can look over the carnage, open either ship's condition and zoom
+      // in on her deck, for as long as they like. The big button (Results)
+      // brings up the battle report.
       this.phase = 'ending';
       this.goGuard = this.time + 1; // a late tap on the speed button shouldn't skip it
       const fate = (s) => (s.captured ? `Boarders carry the ${s.name}!` : s.struck ? `${s.name} strikes her colours!` : `${s.name} is sinking!`);
@@ -1025,7 +1026,7 @@ export class Game {
 
   /** True while anything on the map is moving, so it must be drawn every frame. */
   get #busy() {
-    return this.phase === 'executing' || this.phase === 'ending' || this.phase === 'over'
+    return this.phase === 'executing'
       || this.input.active || this.rig.settling
       || this.effects.air.length > 0 || this.effects.surface.length > 0
       || this.views.some((v) => v.shudder > 0.02 || Math.abs(v.roll) > 0.02 || (v.ship.sinking && !v.gone));
@@ -1034,7 +1035,8 @@ export class Game {
   frame(dt) {
     dt = Math.min(dt, 0.1);
     this.time += dt;
-    const moving = this.phase === 'executing' || this.phase === 'ending' || this.phase === 'over';
+    // Only while a turn plays out do the ships sail; between turns and once the battle is decided they lie hove to.
+    const moving = this.phase === 'executing';
     // While the ships sail, the action runs at the chosen watch speed.
     const sdt = moving ? dt * this.speed : dt;
 
@@ -1044,8 +1046,9 @@ export class Game {
       this.#frameCamera(false);
       if (this.simTime >= TURN_TIME - 1e-6) this.#endTurn();
     } else if (this.phase === 'ending' || this.phase === 'over') {
-      this.#simulate(sdt);
-      this.#frameCamera(false);
+      // The battle is decided and the ships lie still, as at the end of any turn. Only what
+      // the result screen does (a prize scuttled) still has news to tell.
+      this.#handleEvents(this.combat.takeEvents());
     }
 
     this.#flushPopups(sdt);
