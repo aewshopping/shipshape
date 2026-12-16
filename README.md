@@ -187,7 +187,7 @@ and what it hits is what gets damaged.
   gunners, pumpers, carpenters, anyone (and so do hands standing to repel boarders, at boarders on their own deck
   too, but never into a fight hand to hand). Each musket ball is traced across her deck like a cannonball. It hits the
   first man in its path, if it isn't too high or too low, and harms only the crew, never the ship. Muskets reload
-  slowly, reach only at close range (about 31 units, half the range of grape) and miss more as the range grows. Expect them to
+  slowly, reach only at close range (within about 50 units) and miss more as the range grows. Expect them to
   kill a few men in a close fight.
 * **Guns.** A ball that strikes a gun can dismount it. It stays out of action for the rest of the battle, so the
   broadside is weaker.

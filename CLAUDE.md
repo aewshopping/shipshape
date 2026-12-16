@@ -121,7 +121,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Repelling boarders** hold their ground: `#assign` gives each hand the free place in `DECK_GRID` nearest where he
   stands, at least `MELEE.stand` from the `repel` spot (the irons' anchor while lashed, so it doesn't slide as the
   hulls grind), keyed by the place so a man keeps his while it's wanted; `boarding.#repel` never sets a goal: a
-  repeller fights only a boarder who comes within `MELEE.reach` of him. `MUSKET.range` is half grape's range.
+  repeller fights only a boarder who comes within `MELEE.reach` of him.
   A ship taken (carried, or struck) is offered to her captor on the result screen (`#prize` in `game.js`,
   `ui.showResult`'s `prize`): sail her (`setPrizeCrew`) or scuttle her (`scuttle`); the computer keeps hers.
 * **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot

@@ -245,7 +245,7 @@ export const SHOT = Object.freeze({
  * cannonball, but it only harms the first man in its path.
  */
 export const MUSKET = Object.freeze({
-  range: (GUNS.range * AMMO.grape.range) / 2, // furthest a marksman will fire at a man: half grape's range (about 31)
+  range: 50,            // furthest a marksman will fire at a man
   reload: 10,           // seconds to reload (+-20%)
   spread: 2 * DEG,      // aiming error (sd), across and up and down, from a rolling deck
   turnSpread: 4 * DEG,  // extra error per rad/s the firer's ship is turning
