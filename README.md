@@ -41,6 +41,10 @@ while nothing is moving.
   The computer chose its move (and its shots) before seeing yours.
 * **Watch speed.** While a turn plays out, the big button shows the watch speed: tap it (or press **T**) to switch
   between ½×, 1× and 2×. The game remembers your choice.
+* **After the battle.** When a ship sinks, strikes her colours or is carried, the battle is decided, but the report
+  waits. The ships drift on, the loser goes down, and you can look over the carnage for as long as you like: pan,
+  zoom in on either deck, open either ship's condition panel. Then tap **Results** (or press Enter) for the battle
+  report.
 
 ### Battle settings
 
@@ -56,12 +60,12 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 * **Coming soon.** Fleets (more than one ship a side), terrain and weather are shown greyed out, for later.
 
 **To Battle!** sets sail, and **Back** returns to the start screen. The game remembers your settings; **Sail Again**
-and restarting a battle keep them.
+and a new battle from the start screen keep them.
 
 ### One player or two
 
-The start screen offers **One Player** (you sail the Kestrel against the computer's Black Gannet) or **Two Players**
-on one screen:
+The start screen shows the Kestrel and the Black Gannet trading broadsides, and offers **One Player** (you sail the
+Kestrel against the computer's Black Gannet) or **Two Players** on one screen:
 
 * **Secret orders.** Each captain in turn plots a course and gives orders (fire as she bears, shot, grapple, board, crew orders) behind a handover
   screen that hides the sea. The other captain looks away until it's time to hand over. A captain's change of shot
@@ -115,8 +119,9 @@ on one screen:
 * **Ammunition.** Each side has its own shot button either side of **Fire as she bears**: port on the left (red
   border, **A**), starboard on the right (green, **D**). It shows a picture of the shot loaded: a round ball, two
   half-balls on a bar, or a cluster of grape. Each side can carry a different shot. Each button steps through:
-  * **Round shot:** aimed at the hull, often between wind and water. Low hits hole the ship below the waterline.
-    Higher hits smash across the deck, killing crew and dismounting guns.
+  * **Round shot:** aimed at the hull, often between wind and water. A low hit can hole the ship below the
+    waterline, but half the balls that strike that low bury themselves in her thick lower planking and let no water
+    in. Higher hits smash across the deck, killing crew and dismounting guns.
   * **Chain shot:** two half-balls joined by a chain, fired high into the rigging. They tear sails and can bring
     down masts, but barely touch the hull. Shorter range and wider spread.
   * **Grape shot:** a bag of small balls, forty to a gun, that fan out across a 90° arc, swept across the
@@ -136,7 +141,8 @@ on one screen:
 There are no hit points. Every ball is traced across a top-down plan of the ship from the direction it came from,
 and what it hits is what gets damaged.
 
-* **Holes and water.** A ball that strikes below the waterline makes a hole, and water pours into the hold. There
+* **Holes and water.** Half the round shot that strikes below the waterline makes a hole (the rest lodges in her
+  thick lower planking), and water pours into the hold. There
   are two pumps, one forward and one aft, each worked by two hands. Together they can clear about 1.4 units a
   second. While the leaks are less than the pumps can manage, the ship stays afloat. When they are more, the water
   rises. **At 100% water she sinks.** A flooding ship also sits lower and loses up to 35% of her speed.
@@ -236,7 +242,9 @@ pump's brake (even while you plan), kneeling to hammer a plank over a hole, haul
 aiming, firing and reloading muskets. Grapplers lean back on their lines, the boarding party waits with cutlasses
 raised and then charges across, and men locked in a fight hand to hand slash at each other, sparks flying where the
 blades meet (further out, a gold star beats over each fight). The men move at an easy pace you can follow, and a
-fight lasts a turn or so, so you can watch a boarding develop. Others run to a new post. Hands with nothing to do wait in the waist, looking
+fight lasts a turn or so, so you can watch a boarding develop. Others run to a new post. Men pass through each other
+on the move, but standing they each keep a little room: a crowd at the rail or a boarding party standing by spreads
+out rather than piling up in one spot. Hands with nothing to do wait in the waist, looking
 about, tapping a foot, stretching or dancing a hornpipe. The captain is at the wheel. The fallen lie still on their
 backs where they dropped, in a pool of blood, their hats knocked off; further out, each is a red blot on her deck.
 The sea fountains up through every open leak below the waterline, higher for a bigger hole. The paths of recent
@@ -247,10 +255,10 @@ screen high.
 
 * Collisions use the true hull outline. What counts is the **closing speed**, meaning how fast the two hulls are
   moving into each other along the line of impact, not just how fast you're going.
-* Driving your bow square into the enemy's side at full speed stoves in her planking below the waterline. The leak
-  is far more than her pumps can manage, and she sinks within a few turns. At half speed it's a near thing: with
-  her pumps and carpenters manned she survives about half the time. The impact also kills men and can dismount guns near the point
-  of impact.
+* Driving your bow square into the enemy's side at full speed stoves in a plank or two below the waterline. The leak
+  is about four times what her pumps can manage, and she founders in about ten turns: time enough for a boarding to
+  be fought out first. At three-quarter speed or less her pumps and carpenters nearly always save her. The impact
+  also kills men and can dismount guns near the point of impact.
 * Stern rams do a little more, and bow-to-bow far less. Glancing blows, brushing bows and side-by-side scrapes open
   only small leaks.
 * **Momentum.** Along the line the rammer's bow was driving, the two hulls come to one speed, as two equal ships
@@ -274,7 +282,7 @@ screen high.
 * **Grappling.** Four hands of a ship ordered to grapple take the irons, straight after the man at the helm. With
   the enemy within 30 units of hull they stand by at the waist on her side. They judge where the ships will meet,
   if they hold their courses, up to 6 seconds ahead, and go to that place on the rail to wait for her; once she's
-  within 16 units and isn't coming their way, to the rail nearest her. When the gap is down to half a beam (5.5
+  within 16 units and isn't coming their way, to the rail nearest her. When the gap is down to a beam (11
   units), the ships aren't passing too fast (closing or passing at under 12 units a second), and a grappler who
   has stood ready a moment is within 4 units of where the hulls are nearest, they throw the irons. Either ship's
   grapplers can do it. A ram that locks the ships together does the grapplers' work for them for a turn (see
@@ -304,9 +312,10 @@ screen high.
   ships meet and cross home, where they take up places repelling boarders. A man already fighting finishes his
   fight first; boarders cut off on her deck, with the ships apart, have no way home and fight on.
 * **Repelling boarders.** A grappled ship that isn't boarding (or has boarders aboard) puts hands, as many as the
-  crew orders allow, in a ring back from where the ships meet. They stand fast and shoot their muskets, reloading
-  between shots, and go at any boarder who comes within 4 units of them and isn't already fighting. The captain
-  never boards and never shoots, but fights if he's attacked.
+  crew orders allow, across her deck at least 5 units back from where the boarders come over, clear of where they
+  land. They hold their ground and shoot their muskets, reloading between shots, and never go at a boarder: they
+  fight hand to hand only when one comes right up to them. The captain never boards and never shoots, but fights
+  if he's attacked.
 * **Hand to hand.** A fight lasts 3 to 4½ seconds, a turn or so, so both captains see a boarding developing and
   can answer it: send more men, call them home, open with grape, cast off. Every fight is one man against one:
   nobody joins a fight already under way, so more men only means more fights at once, never two on one. Each man's
@@ -342,8 +351,8 @@ Both ships have exactly the same speed, turning, guns, crew and range.
 
 Controls work with touch, mouse or pen. Pinch (or turn the mouse wheel) to zoom and drag the sea to pan; the view then
 stays where you put it. 🔭 brings back a view that follows the action, and each further tap pulls it closer: both ships,
-close in on yours, and right down on her deck. You can plot your course at any zoom. **V** does the same as 🔭, **F** (or **Q** or **E**) turns fire as she bears on or off, **G** grapple, **B** board or defend, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) restarts the battle: tap it twice,
-since the first tap only asks. **T** changes the watch speed.
+close in on yours, and right down on her deck. You can plot your course at any zoom. **V** does the same as 🔭, **F** (or **Q** or **E**) turns fire as she bears on or off, **G** grapple, **B** board or defend, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) abandons the battle and goes back to
+the start screen, to choose one player or two: tap it twice, since the first tap only asks. **T** changes the watch speed.
 
 ## Code layout
 
@@ -352,7 +361,7 @@ All code is plain ES modules in `js/`:
 | File | Purpose |
 | --- | --- |
 | `main.js` | Entry point and animation loop |
-| `game.js` | The battle map's canvas and what's drawn on it, the frame rate (lower while nothing moves), one- and two-player modes, turn phases (planning → executing → review in two-player games, or ending), battle settings, handover between captains, watch speed |
+| `game.js` | The battle map's canvas and what's drawn on it, the frame rate (lower while nothing moves), one- and two-player modes, turn phases (planning → executing → review in two-player games, or ending, where the battle is decided and you look about until the report), battle settings, handover between captains, watch speed |
 | `config.js` | Tunable constants shared by both ships (speeds, turn limits, guns, ammo, ram damage) |
 | `movement.js` | Turning movement with momentum (speed window per turn), sail speed cap and steering loss, drag-to-command search |
 | `ship.js` | Ship state (momentum-driven speed, top speed from canvas, flooding and crew), firing-arc checks |
@@ -368,6 +377,7 @@ All code is plain ES modules in `js/`:
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | The view: auto-framing, the telescope's zoom levels, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
+| `titleArt.js` | The start screen's picture: the two ships trading broadsides, painted once by the map's own painters |
 | `ui.js` | DOM HUD (ship cards with water; the Fire, shot and boarding buttons), floating water bars, damage pop-ups, battle settings, handover and result screens |
 | `deckView.js` | The ship's condition panel: her figures, a warning, the repairs under way, and the crew orders |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |

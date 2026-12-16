@@ -12,15 +12,15 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Mobile first.** It must play on a phone held upright (check 390×664 and 360×640) as well as on a desktop.
   * No tiny text: 15–16 px is the floor for anything a player reads, and buttons are finger-sized (about 44 px or more).
   * Screen space is precious. Prefer reusing an existing panel or button over adding chrome, and check that new
-    UI doesn't cover the ships, the course ring or other controls at both sizes. The title card's how-to list must
-    still fit an iPhone-12-sized screen.
+    UI doesn't cover the ships, the course ring or other controls at both sizes. The title card (a picture, painted
+    by `titleArt.js`, and the two mode buttons: no instructions) must still fit a 360×640 screen.
 * **Both ships play by the same rules.** Equal speed, turning, guns, crew and range. Any new mechanic applies to
   both, and the enemy AI (`ai.js`) should know how to use it (or at least not be blind to it).
 * **Fair information.** The enemy plans its move before seeing yours. The player sees what the enemy's captain
   could see, nothing more. In two-player games neither captain may see the other's orders before the ships sail:
   anything a captain changes while planning must be hidden from the other (see below).
 * **Keep the README in step.** Every change a player can notice (a rule, a number, a control, a panel feature)
-  goes into `README.md`. Player-facing wording in `index.html` (the how-to list) must stay true too.
+  goes into `README.md`. Player-facing wording in `index.html` (labels and button titles) must stay true too.
 * **Plain, nautical comments.** Comments say *why* and read like the rest of the code, in period terms where they
   help (gun captain, heave to, strike her colours). Use the house style of a doc comment above each function or method.
 
@@ -29,7 +29,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `shipArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `shipArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
@@ -113,6 +113,14 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Crew pace.** `CREW.runSpeed` is how fast men move on deck and `CREW.animRate` the pace of their drawn movements
   (gait, swings, heaves, pump beat); both are slowed so a boarding can be watched. The work itself (loading,
   pumping, plugging) has its own rates: don't tie those to either.
+* **Room on deck.** Men walking pass through each other, but men standing (`atPost`, or fighting) keep `CREW.room`
+  apart: `Shipboard.#makeRoom` runs over `onDeck()` after each step and steps the free man aside (at
+  `CREW.shuffle`), never one at a fixed post (`FIXED` jobs, the captain) or fighting, except that two men in
+  separate fights both give. The step is kept in `c.nudge` (keyed to his task, easing off over time) and added to
+  where he walks; clear `c.nudge` wherever you set a man's task to where he stands (as `#standBy` does).
+* **Repelling boarders** hold their ground: `#assign` gives them places from `DECK_GRID` at least `MELEE.stand` back
+  from the `repel` spot, keyed by the place so a man keeps his while it's wanted, and `boarding.#repel` never sets a
+  goal: a repeller fights only a boarder who comes within `MELEE.reach` of him.
   A ship taken (carried, or struck) is offered to her captor on the result screen (`#prize` in `game.js`,
   `ui.showResult`'s `prize`): sail her (`setPrizeCrew`) or scuttle her (`scuttle`); the computer keeps hers.
 * **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot
@@ -122,7 +130,9 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
   The Kestrel always plans first. After each turn a two-player game sits in phase `'review'` (nothing moves) until
-  **Next Turn**. `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
+  **Next Turn**. Once a ship is lost, either mode goes to phase `'ending'`: the sim keeps running so the captains can
+  look over the carnage, and only **Results** (`#finish`, phase `'over'`) brings up the report. ↻ (`restart`)
+  abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
   `computer` for the Black Gannet against the computer; and `crew`) comes from the Muster for Battle
@@ -184,8 +194,12 @@ There is no test suite. Check changes in two ways.
 
    Average over many runs (it's random) and compare before and after a change. For whole battles, have
    `planEnemyMove` from `ai.js` steer both ships. Rough balance, as of the last tuning:
-   * a battle lasts about 15–20 turns (about 16 on average at 40 hands, median about 12, and about the same at
-     20), and nearly all end in a sinking or a strike;
+   * a battle lasts about 30 turns on average at 40 hands (median about 27), since half the round shot striking
+     below the waterline lodges without holing her (`AMMO.round.breach`). About 1 AI battle in 10 is still
+     undecided after 60 turns: two battered computer captains drifting apart out of range. Before that change and
+     the smaller ram leak, battles averaged about 16 turns (median 12), and nearly all ended in a sinking;
+   * a full-speed ram square into her side (`HOLD.ramLeak` 6) sinks her in about 10 turns; at 18 a second or less
+     closing, her pumps and carpenters nearly always save her;
    * one round-shot broadside at 30 units abeam kills about 7–8 men; grape (half the range, 40 balls a gun, kill chance
      0.315, each going on through a man it hits half the time) about 28 there, about 33 at point blank abeam, about
      28 raking her stern from 10 units, about 26 passing head to head 20 units off, and about 13 at 50 units. In AI
@@ -193,13 +207,15 @@ There is no test suite. Check changes in two ways.
      she bears spent most of it 80–120 units out, where it killed under one man a gun.);
    * about 0.3 masts are lost per battle;
    * the AI heaves to on only about 2% of its turns;
-   * the AI grapples only with a big lead in hands (it doesn't steer for it), so nearly no AI battle ends in a
-     boarding (about 5 grapples in 100 AI battles). A boarding of a full crew defending against an equal one usually
+   * the AI grapples only with a big lead in hands (it doesn't steer for it), so few AI battles end in a boarding
+     (about 30 grapples in 100 AI battles, with the longer battles and the irons reaching a beam, 11 units; about 5
+     before). A boarding of a full crew defending against an equal one usually
      fails: repellers on their own deck with their captain alive fight at ×1.1 and shoot the boarders as they come
      (40 boarding 40: carried about 1 time in 20, the boarders losing about 33 men to 17). Every fight is one on one,
      so numbers don't swamp the defender's edge. 40 against 25 carries her about 8 times in 10, in about 7 turns;
      40 against 20 nearly always; a fight lasts 3–4.5 s;
-   * ships passing head to head 11 units a second apart, one ordered to grapple, grapple about 5 times in 6.
+   * ships passing head to head 11 units a second apart, one ordered to grapple, grapple about 5 times in 6 (measured
+     when the irons reached only half a beam; more often now).
 
    If a change moves these a lot, say so and retune deliberately.
 2. **The real page in a browser.** Playwright and Chromium are available. Launch with
