@@ -254,9 +254,10 @@ screen high.
 ### Boarding
 
 * **Two orders.** Over the guns, on the left, are two toggles. **Grapple** (a grappling iron, key **G**) means
-  "grapple her when she's in reach"; it starts off. **Board** (crossed cutlasses, key **B**) means "board her once
-  we're grappled"; it starts on. Turned off it becomes **Defend** (a shield): stand to repel boarders. Both are
-  standing orders, given while you plan, like the order to fire.
+  "grapple her when she's in reach"; it starts off. The other is **Defend** (a shield, key **B**) to begin with:
+  grappled, your hands stay aboard your own ship and stand to repel boarders. Tap it and it becomes **Board**
+  (crossed cutlasses, lit gold): send the boarding party over. So turning on Grapple alone lashes her alongside
+  and waits for your order to board. Both are standing orders, given while you plan, like the order to fire.
 * **Grappling.** When the ships close to within about 16 units of hull, four hands of a ship ordered to grapple
   run to her rail nearest the enemy, straight after the man at the helm. Once the gap is down to half a beam (5.5
   units) and the ships aren't passing too fast (closing or passing at under 9 units a second), they throw the
@@ -273,7 +274,9 @@ screen high.
   stands in her crew orders: every hand not needed for a duty above it. Each boarder makes for the nearest enemy
   on the deck he's on who isn't already fighting, and takes him on. When there's nobody left to fight on that deck,
   he crosses back to fight any boarders on his own. A ship with enemies on her deck sends her boarding party at
-  them too, lashed or not. Turn **Board** off and your boarders aboard her come back while the ships are lashed.
+  them too, lashed or not. Switch back to **Defend** and your boarders aboard her break off, make for where the
+  ships meet and cross home, where they take up places repelling boarders. A man already fighting finishes his
+  fight first; boarders cut off on her deck, with the ships apart, have no way home and fight on.
 * **Repelling boarders.** A grappled ship that isn't boarding (or has boarders aboard) puts hands, as many as the
   crew orders allow, in a ring back from where the ships meet. They stand fast and shoot their muskets, reloading
   between shots, until a boarder engages one of them. The captain never boards and never shoots, but fights if

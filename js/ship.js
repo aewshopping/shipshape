@@ -43,9 +43,10 @@ export class Ship {
     this.push = { x: 0, y: 0 }; // sideways shove from a collision, decays
     // Standing orders, given while her captain plans and acted on when she sails; they stand
     // until changed. "Fire as she bears" (one order, kept for each battery), grapple the enemy
-    // when she's in reach, and board her (or, if not, stand to repel boarders).
-    this.orders = { port: true, starboard: true, grapple: false, board: true };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: true };
+    // when she's in reach, and board her. Board starts off: grappled, her hands stand to repel
+    // boarders on her own deck until her captain gives the order to go over.
+    this.orders = { port: true, starboard: true, grapple: false, board: false };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;

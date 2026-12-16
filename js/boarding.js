@@ -187,7 +187,9 @@ export class Boarding {
    * for the nearest enemy on the deck he's on who isn't already fighting, and
    * takes him on when he reaches him. With none left there, he crosses to the
    * other deck where the ships are lashed and near enough to jump. Boarders
-   * recalled (their captain no longer boarding) cross back while they can.
+   * recalled (their captain has ordered Defend) make for their own ship, cross
+   * back and are given places repelling boarders; cut off from her, with the
+   * ships apart, they have no choice but to fight on.
    */
   #boarders(ships, events) {
     // The men still fighting on each deck.
@@ -203,7 +205,7 @@ export class Boarding {
         const across = ships.find((s) => s !== deck);
         if (!deck || !across) continue;
         const link = this.linkOf(deck, across);
-        const recalled = c.aboard && (!home.alive || !home.activeOrders.board);
+        const recalled = c.aboard && (!home.alive || !home.activeOrders.board) && !!link?.crossable;
         const foes = recalled ? [] : decks.get(deck).filter((e) => e.team !== c.team);
         if (foes.length) {
           // Make for the nearest enemy not already locked in a fight (or the nearest of all, to wait his turn).

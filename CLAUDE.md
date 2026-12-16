@@ -69,8 +69,8 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`); 🔭 hands it back.
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
   fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`. `grapple`
-  (starts off) and `board` (starts on; off is "defend") stand the same way in `ship.orders`, copied to
-  `activeOrders` when she sails.
+  (starts off) and `board` (starts off, which is "defend": grappled, her hands stay home and repel) stand the
+  same way in `ship.orders`, copied to `activeOrders` when she sails.
 * **Boarding** (`boarding.js`, run by `Combat.update` after collisions; `combat.boarding`). Each step it works out
   `ship.melee` (where to throw the irons, muster the boarding party or stand to repel), which `Ship.step` passes into
   `board.update`, so `#assign` adds grapple (straight after the helm), `board` and `repel` slots. It throws and
