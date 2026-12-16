@@ -312,7 +312,6 @@ export const MELEE = Object.freeze({
   reach: 0.9,           // a boarder this close to an enemy engages him
   // Seconds a fight lasts (+-20%): a turn or more, so both captains see it coming and can answer it.
   time: 3.75,
-  gang: 2,              // most men on one side of a fight: a second man can join it to tip the odds
   join: 4,              // a man standing to repel goes at a boarder this near him
   home: 1.1,            // a man on his own deck while his captain lives fights this much harder...
   busy: 0.5,            // ...one caught at another job (not repelling boarders) this much worse...

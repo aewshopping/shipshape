@@ -120,7 +120,7 @@ export class Boarding {
     // Ships grappled together, or locked by a ram (`ram`, for `tangled` seconds more):
     // { a, b, la, lb, rope, speed, grip, crossable, boarded, by, ram, tangled, gap (seen from a) }
     this.links = [];
-    this.fights = [];     // men fighting hand to hand, one or two a side: { sides: [[...], [...]], deck, t }
+    this.fights = [];     // men fighting hand to hand, one against one: { sides: [[a], [b]], deck, t }
     this.rafts = [];      // { id, x, y, vx, vy, men, age }
     this.throwing = new Map(); // ship -> seconds her grapplers have stood ready at the rail
     this.meet = null;     // where the ships will meet, as last judged (#meeting)
@@ -362,8 +362,10 @@ export class Boarding {
 
   /**
    * The boarding party at work, and boarders on the enemy's deck: each makes
-   * for the nearest enemy on the deck he's on who isn't already fighting, and
-   * takes him on when he reaches him. With none left there, he crosses to the
+   * for the nearest enemy on the deck he's on who isn't already fighting (the
+   * captain as much as any man, and no more), and takes him on when he reaches
+   * him. Fights are man to man: if every enemy there is already engaged, he
+   * stands by where he is until one is free. With none left there, he crosses to the
    * other deck where the ships are lashed and near enough to jump. Boarders
    * recalled (their captain has ordered Defend) make for their own ship, cross
    * back and are given places repelling boarders; cut off from her, with the
@@ -391,16 +393,21 @@ export class Boarding {
         const recalled = c.aboard && (!home.alive || !home.activeOrders.board) && !!link?.crossable;
         const foes = recalled ? [] : decks.get(deck).filter((e) => e.team !== c.team);
         if (foes.length) {
-          // Make for the nearest enemy not already locked in a fight, or failing that one he
-          // can lend a hand against (two on one), or else the nearest of all, to wait his turn.
+          // Make for the nearest enemy not already locked in a fight. If they all are,
+          // stand by: no man joins another's fight, so he waits for one to come free.
           let target = null;
           let best = Infinity;
           for (const e of foes) {
-            const d = (e.x - c.x) ** 2 + (e.y - c.y) ** 2 + (!e.fight ? 0 : this.#room(e.fight, e) ? 25 : 400);
+            if (e.fight) continue;
+            const d = (e.x - c.x) ** 2 + (e.y - c.y) ** 2;
             if (d < best) { best = d; target = e; }
           }
-          c.goal = { x: target.x, y: target.y };
-          if (Math.hypot(target.x - c.x, target.y - c.y) <= MELEE.reach) this.#engage(c, target, deck);
+          if (target) {
+            c.goal = { x: target.x, y: target.y };
+            if (Math.sqrt(best) <= MELEE.reach) this.#engage(c, target, deck);
+          } else {
+            this.#standBy(c);
+          }
           continue;
         }
         const onward = recalled || (!c.aboard && decks.get(across).some((e) => e.team !== c.team));
@@ -414,12 +421,17 @@ export class Boarding {
           continue;
         }
         // Nobody to fight and nowhere to go: stand fast where he is.
-        c.goal = null;
-        if (c.aboard && c.task) {
-          c.task.x = c.x;
-          c.task.y = c.y;
-        }
+        this.#standBy(c);
       }
+    }
+  }
+
+  /** A boarder with nobody free to fight stands fast where he is. */
+  #standBy(c) {
+    c.goal = null;
+    if (c.aboard && c.task) {
+      c.task.x = c.x;
+      c.task.y = c.y;
     }
   }
 
@@ -474,14 +486,14 @@ export class Boarding {
 
   /**
    * A man standing to repel boarders keeps his place and his musket, but goes
-   * at a boarder who comes near him, or at one already fighting a shipmate
-   * close by, to make it two on one.
+   * at a boarder who comes near him and isn't already fighting one of his
+   * shipmates: man to man, never two on one.
    */
   #repel(c, home, onDeck) {
     let target = null;
     let best = MELEE.join ** 2;
     for (const e of onDeck) {
-      if (e.team === c.team || e.swing || (e.fight && !this.#room(e.fight, e))) continue;
+      if (e.team === c.team || e.swing || e.fight) continue;
       const d = (e.x - c.x) ** 2 + (e.y - c.y) ** 2;
       if (d < best) { best = d; target = e; }
     }
@@ -502,24 +514,14 @@ export class Boarding {
     return s;
   }
 
-  /** Is there room in this fight for another man against `e`? */
-  #room(f, e) {
-    const theirs = f.sides[0].includes(e) ? 1 : 0;
-    return f.sides[theirs].length < MELEE.gang;
-  }
-
   /**
-   * Man against man, or a second man joining a fight against him already
-   * under way. Fights last a turn or so, long enough to watch them and answer.
+   * Man against man. A man already fighting is left to it: nobody joins a
+   * fight, so numbers tell only in how many fights there are at once.
+   * Fights last a turn or so, long enough to watch them and answer.
    */
   #engage(c, e, deck) {
     c.goal = null;
-    if (e.fight) {
-      if (!this.#room(e.fight, e)) return;
-      e.fight.sides[e.fight.sides[0].includes(e) ? 1 : 0].push(c);
-      c.fight = e.fight;
-      return;
-    }
+    if (e.fight) return;
     const f = { sides: [[c], [e]], deck, t: MELEE.time * rand(0.8, 1.2) };
     c.fight = f;
     e.fight = f;
@@ -527,8 +529,8 @@ export class Boarding {
   }
 
   /**
-   * Fights hand to hand run their course: one man falls, on the side that
-   * loses. Each side's chance is its strength against the other's.
+   * Fights hand to hand run their course: one man falls, the one who loses.
+   * Each man's chance is his strength against the other's.
    */
   #fight(dt, events) {
     for (let i = this.fights.length - 1; i >= 0; i--) {

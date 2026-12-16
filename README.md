@@ -297,22 +297,22 @@ screen high.
   landing about 3 units inboard of her rail in about a second and a half. Nobody can shoot or strike a man in
   mid-swing. How many go is set by where **Boarding party**
   stands in her crew orders: every hand not needed for a duty above it. Each boarder makes for the nearest enemy
-  on the deck he's on who isn't already fighting, and takes him on. When there's nobody left to fight on that deck,
+  on the deck he's on who isn't already fighting, the captain as much as any man, and takes him on. If every enemy
+  there is already fighting, he stands by until one is free. When there's nobody left to fight on that deck,
   he crosses back to fight any boarders on his own. A ship with enemies on her deck sends her boarding party at
   them too, lashed or not. Switch back to **Defend** and your boarders aboard her break off, make for where the
   ships meet and cross home, where they take up places repelling boarders. A man already fighting finishes his
   fight first; boarders cut off on her deck, with the ships apart, have no way home and fight on.
 * **Repelling boarders.** A grappled ship that isn't boarding (or has boarders aboard) puts hands, as many as the
   crew orders allow, in a ring back from where the ships meet. They stand fast and shoot their muskets, reloading
-  between shots, and go at any boarder who comes within 4 units of them, or who is fighting a shipmate nearby, to
-  make it two on one. The captain never boards and never shoots, but fights if he's attacked.
+  between shots, and go at any boarder who comes within 4 units of them and isn't already fighting. The captain
+  never boards and never shoots, but fights if he's attacked.
 * **Hand to hand.** A fight lasts 3 to 4½ seconds, a turn or so, so both captains see a boarding developing and
-  can answer it: send more men, call them home, open with grape, cast off. It starts one against one, and a second
-  man of either side can join in (two at most a side): a boarder picks a free enemy first, then a fight where he
-  can make it two on one. Each man's strength is multiplied by what applies to him: **×1.1** on his own deck
-  while his captain lives, **×0.5** if he was caught at another job (a gun, a pump, the grapples; not repelling
-  boarders) and **×2** for a captain. A side's chance is its strength over the sum of both. When it's over one man
-  of the losing side is killed and the rest are free to fight again. A man fighting can't work his gun or pump, and
+  can answer it: send more men, call them home, open with grape, cast off. Every fight is one man against one:
+  nobody joins a fight already under way, so more men only means more fights at once, never two on one. Each man's
+  strength is multiplied by what applies to him: **×1.1** on his own deck while his captain lives, **×0.5** if he was caught at another job (a gun, a pump, the grapples; not repelling
+  boarders) and **×2** for a captain. A man's chance is his strength over the sum of both. When it's over the loser
+  is killed and the winner is free to fight again. A man fighting can't work his gun or pump, and
   can't be picked out by a marksman. "Hand to hand: 3 killed" goes up over the ship who lost them. Against an even
   crew standing to repel, a boarding usually fails; with a clear lead in hands it carries her in about seven turns.
 * **Carried by boarders.** A boarded ship yields when her men number less than half the enemy on her deck, or

@@ -80,7 +80,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   ships are paired in, so always go by `link.a`; `link.gap` is seen from `link.a`; hauled in to `GRAPPLE.rest`
   by `haul`, which corrects positions after both ships move, pulling at the irons so a ship held off her middle
   swings as well as moves), sets `ship.lash` so lashed ships share one speed, moves boarders
-  (`c.goal`), runs the fights (`fights`: `sides`, one or two men each, `MELEE.gang`; strengths from `MELEE`),
+  (`c.goal`), runs the fights (`fights`: `sides`, one man each, never joined; strengths from `MELEE`),
   surrenders (`#capture`, `ship.capture(by)`) and rafts. Where a man is:
   `c.home` (his ship), `c.aboard` (the enemy's deck plan when he's on her deck, and then his x, y are in **her**
   frame), `c.prisoner` (in the hold of the ship he's on), `c.raft`; `c.fight` while he fights. Anything that
@@ -195,10 +195,10 @@ There is no test suite. Check changes in two ways.
    * the AI heaves to on only about 2% of its turns;
    * the AI grapples only with a big lead in hands (it doesn't steer for it), so nearly no AI battle ends in a
      boarding (about 5 grapples in 100 AI battles). A boarding of a full crew defending against an equal one usually
-     fails (40 boarding 40 standing to repel: the boarders lose about 34 men to 13): repellers on their own deck
-     with their captain alive fight at ×1.1, shoot the boarders as they come and gang up two on one (40 boarding 40:
-     the boarders lose about 34 men to 10). 40 against 25 carries her about 9 times in 10, in about 7 turns; a fight
-     lasts 3–4.5 s;
+     fails: repellers on their own deck with their captain alive fight at ×1.1 and shoot the boarders as they come
+     (40 boarding 40: carried about 1 time in 20, the boarders losing about 33 men to 17). Every fight is one on one,
+     so numbers don't swamp the defender's edge. 40 against 25 carries her about 8 times in 10, in about 7 turns;
+     40 against 20 nearly always; a fight lasts 3–4.5 s;
    * ships passing head to head 11 units a second apart, one ordered to grapple, grapple about 5 times in 6.
 
    If a change moves these a lot, say so and retune deliberately.
