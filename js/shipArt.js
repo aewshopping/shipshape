@@ -15,7 +15,7 @@
 // masts follow the deck plan in shipboard.js.
 
 import { deckHalfWidth } from './shipboard.js';
-import { CREW, HELM } from './config.js';
+import { CREW, GRAPPLE, HELM } from './config.js';
 
 const TAU = Math.PI * 2;
 const INK = '#1e140d';
@@ -380,6 +380,7 @@ export class ShipArt {
     this.ctx = ctx;
     this.dt = dt;
     this.time = time;
+    this.s = s;
     this.s = s;
     this.rot = rot;
     const lw = (this.lw = Math.max(1.2, s * 0.13)); // the ink outline
@@ -1057,7 +1058,10 @@ export class ShipArt {
     const foe = c.fight ? nearest(c, c.fight.sides[c.fight.sides[0].includes(c) ? 1 : 0]) : null;
     let tx = null;
     let ty = null;
-    if (foe) {
+    if (c.swing) {
+      tx = c.swing.x1; // toward where he'll land
+      ty = c.swing.y1;
+    } else if (foe) {
       tx = foe.x; // squared up to the man he's fighting
       ty = foe.y;
     } else if (goal && !c.atPost) {
@@ -1117,6 +1121,7 @@ export class ShipArt {
       hop: 0, lean: 0, crouch: 0, sway: 0, look: 0, props: [],
     };
     const lw = this.lw * 0.7;
+    if (c.swing) return this.#swingPose(c, p, lw);
     if (c.fight) {
       // Hand to hand: cutlass (or the captain's sword) slashing, the other fist up, feet planted wide.
       const cut = Math.sin(ph * 9);
@@ -1443,6 +1448,31 @@ export class ShipArt {
     const tip = [f + Math.cos(a) * 0.5, s + 0.02, u + Math.sin(a) * 0.5];
     inkLine(this.ctx, [...P(f, s, u), ...P(...tip)], '#e8edf4', 0.07 * this.k, lw);
     inkLine(this.ctx, [...P(f, s - 0.08, u), ...P(f, s + 0.08, u)], GOLD, 0.05 * this.k, lw * 0.6);
+  }
+
+  /**
+   * Swinging across to the enemy on a line from the rigging: hanging by one
+   * hand with his feet tucked, cutlass out in the other, up off the deck in
+   * the middle of the swing. The line runs up out of sight to the yard he
+   * swung from, leaning back toward it as he goes.
+   */
+  #swingPose(c, p, lw) {
+    const w = c.swing;
+    const u = Math.min(1, w.t / GRAPPLE.swingTime);
+    const lift = Math.sin(Math.PI * u) * 1.3;
+    const grip = [0.05, -0.12, 1.85];
+    p.hands = [grip, [0.32, 0.26, 1.15]];
+    p.feet = [[0.2, -0.08, 0.18], [0.28, 0.1, 0.12]];
+    p.hop = lift;
+    p.lean = 0.05;
+    p.crouch = 0.5;
+    // Where the line is made fast above, in figure units: back the way he came at the start,
+    // over his head halfway, ahead of him at the end (the swing's span, scaled from the deck to his size).
+    const span = (Math.hypot(w.x1 - w.x0, w.y1 - w.y0) * (this.s || 1)) / this.k;
+    const top = [grip[0] + (0.5 - u) * -span * 0.6, grip[1], 7];
+    p.props.push({ at: [0, -0.12], draw: (P) => inkLine(this.ctx, [...P(...grip), ...P(top[0], top[1], top[2] - p.hop)], '#d9b779', 0.06 * this.k, lw) });
+    p.props.push({ at: [0.6, 0.3], draw: (P) => this.#cutlass(P, 0.32, 0.26, 1.15, 0.5, lw) });
+    return p;
   }
 
   /** A round shot, a chain shot or a canvas bag of grape, carried in both hands. */

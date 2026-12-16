@@ -59,13 +59,34 @@ function predictMeeting(a, b) {
 const SWING = (SHIP.length ** 2 + SHIP.beam ** 2) / 12;
 
 /**
+ * How a ship gives to a pull along (nx, ny) at a point `t` round from her
+ * middle (across the line): `move`, the way she's drawn, mostly along her keel
+ * since the water holds her side; `turn`, how much she swings per unit of
+ * pull; and `give`, how readily she yields to it at all.
+ */
+function yields(s, nx, ny, t) {
+  const fx = Math.cos(s.heading);
+  const fy = Math.sin(s.heading);
+  const along = nx * fx + ny * fy;
+  const across = -nx * fy + ny * fx;
+  const side = GRAPPLE.sideGive;
+  const turn = (GRAPPLE.swingGive * t) / SWING;
+  return {
+    move: { x: fx * along - fy * across * side, y: fy * along + fx * across * side },
+    turn,
+    give: along * along + side * across * across + turn * t,
+  };
+}
+
+/**
  * The pull of a line made fast at `pa` on ship a (in her frame) and `pb` on
  * ship b, taken in to `rope`. It pulls at the irons, not at the ships'
  * middles, so a ship held by her stern or bow swings about it as well as
- * being drawn along: each ship gives way partly by moving and partly by
- * turning, as much more by turning as the iron is further from her middle.
+ * being drawn along. Each gives way as a ship does in the water: freely along
+ * her keel, hardly at all sideways, and slowly round, so two ships straining
+ * against each other stand still rather than spin.
  */
-function haul(a, pa, b, pb, rope) {
+function haul(a, pa, b, pb, rope, dt) {
   const wa = toWorld(a, pa.x, pa.y);
   const wb = toWorld(b, pb.x, pb.y);
   const dx = wb.x - wa.x;
@@ -75,15 +96,17 @@ function haul(a, pa, b, pb, rope) {
   const nx = dx / d;
   const ny = dy / d;
   // How far round each iron sits from its ship's middle, across the line: what turns her.
-  const ta = (wa.x - a.x) * ny - (wa.y - a.y) * nx;
-  const tb = (wb.x - b.x) * ny - (wb.y - b.y) * nx;
-  const k = (d - rope) / (2 + (ta * ta + tb * tb) / SWING);
-  a.x += nx * k;
-  a.y += ny * k;
-  a.heading += (ta * k) / SWING;
-  b.x -= nx * k;
-  b.y -= ny * k;
-  b.heading -= (tb * k) / SWING;
+  const ya = yields(a, nx, ny, (wa.x - a.x) * ny - (wa.y - a.y) * nx);
+  const yb = yields(b, nx, ny, (wb.x - b.x) * ny - (wb.y - b.y) * nx);
+  const k = (d - rope) / (ya.give + yb.give);
+  const most = GRAPPLE.maxSwing * dt;
+  const clamp = (x) => Math.max(-most, Math.min(most, x));
+  a.x += ya.move.x * k;
+  a.y += ya.move.y * k;
+  a.heading += clamp(ya.turn * k);
+  b.x -= yb.move.x * k;
+  b.y -= yb.move.y * k;
+  b.heading -= clamp(yb.turn * k);
 }
 
 /** Is he still in the fight: alive, not taken, not adrift? */
@@ -92,6 +115,7 @@ const standing = (c) => c.alive && !c.prisoner && !c.raft;
 let raftId = 1;
 
 export class Boarding {
+  #ships = null;
   constructor() {
     // Ships grappled together, or locked by a ram (`ram`, for `tangled` seconds more):
     // { a, b, la, lb, rope, speed, grip, crossable, boarded, by, ram, tangled, gap (seen from a) }
@@ -122,11 +146,13 @@ export class Boarding {
 
   update(dt, ships, events) {
     // Each deck plan knows the other's, so boarders show on, and can be hit on, the deck they stand on.
+    this.#ships = ships;
     for (const s of ships) {
       s.board.other = ships.find((o) => o !== s)?.board ?? null;
       s.melee = {};
     }
     this.#abandonShips(ships, events);
+    this.#swings(dt, events);
     for (let i = 0; i < ships.length; i++) {
       for (let j = i + 1; j < ships.length; j++) this.#pair(dt, ships[i], ships[j], events);
     }
@@ -161,7 +187,7 @@ export class Boarding {
         la: { x: point.lx, y: point.ly },
         lb: toLocal(struck, point.x, point.y),
         rope: GRAPPLE.rest,
-        speed: (striker.speed + struck.speed) / 2,
+        vel: { x: 0, y: 0 },
         grip: 0,
         crossable: false,
         boarded: false,
@@ -245,7 +271,7 @@ export class Boarding {
         link = {
           a, b, la: gap.la, lb: gap.lb,
           rope: Math.max(gap.dist, GRAPPLE.rest),
-          speed: (a.speed + b.speed) / 2,
+          vel: { x: 0, y: 0 },
           grip: 0,
           crossable: false,
           boarded: false,
@@ -267,9 +293,23 @@ export class Boarding {
       // locked by a ram, they simply drag each other along by the hulls.
       const { a: la, b: lb } = link;
       link.rope = Math.max(GRAPPLE.rest, link.rope - GRAPPLE.haul * dt);
-      haul(la, link.la, lb, link.lb, link.rope);
-      link.speed = (la.ownSpeed + lb.ownSpeed) / 2;
-      link.grip = link.ram ? 0 : Math.min(1, link.grip + GRAPPLE.match * dt);
+      // Hulls alongside each other but the line far longer than it's hauled to: it has come round
+      // one of them as the ships swung, and the irons shift to where the hulls now meet.
+      const seen = la === a ? gap : flip(gap);
+      const pa = toWorld(la, link.la.x, link.la.y);
+      const pb = toWorld(lb, link.lb.x, link.lb.y);
+      if (gap.dist <= GRAPPLE.reach && Math.hypot(pa.x - pb.x, pa.y - pb.y) > link.rope + GRAPPLE.reseat) {
+        link.la = seen.la;
+        link.lb = seen.lb;
+      }
+      haul(la, link.la, lb, link.lb, link.rope, dt);
+      // The way the two ships make together, as one: half the sum of each one's own way.
+      link.vel = {
+        x: (la.ownSpeed * Math.cos(la.heading) + lb.ownSpeed * Math.cos(lb.heading)) / 2,
+        y: (la.ownSpeed * Math.sin(la.heading) + lb.ownSpeed * Math.sin(lb.heading)) / 2,
+      };
+      // Locked by a ram they're one at once; grappled, as the lines are hauled taut.
+      link.grip = link.ram ? 1 : Math.min(1, link.grip + GRAPPLE.match * dt);
       link.crossable = gap.dist <= GRAPPLE.cross;
       link.gap = la === a ? gap : flip(gap);
       a.lash = link;
@@ -331,10 +371,11 @@ export class Boarding {
    */
   #boarders(ships, events) {
     // The men still fighting on each deck.
-    const decks = new Map(ships.map((s) => [s, s.board.onDeck().filter(standing)]));
+    // (Not men in mid-air, swinging across: nobody can reach them till they land.)
+    const decks = new Map(ships.map((s) => [s, s.board.onDeck().filter((c) => standing(c) && !c.swing)]));
     for (const home of ships) {
       for (const c of home.board.crew) {
-        if (!standing(c) || c.fight) continue;
+        if (!standing(c) || c.fight || c.swing) continue;
         if (c.job === 'repel' && !c.aboard) {
           this.#repel(c, home, decks.get(home));
           continue;
@@ -364,29 +405,12 @@ export class Boarding {
         }
         const onward = recalled || (!c.aboard && decks.get(across).some((e) => e.team !== c.team));
         if (link?.crossable && onward) {
-          // To where the ships are nearest, and over.
+          // To the rail where the ships are nearest, and over on a line from the rigging.
           const gap = link.gap;
           const here = deckSpot(...(deck === link.a ? [gap.la.x, gap.la.y] : [gap.lb.x, gap.lb.y]), 0.6);
           c.goal = here;
-          if (Math.hypot(here.x - c.x, here.y - c.y) > 0.6) continue;
-          const there = deckSpot(...(across === link.a ? [gap.la.x, gap.la.y] : [gap.lb.x, gap.lb.y]), 0.6);
-          c.x = there.x + rand(-0.3, 0.3);
-          c.y = there.y + rand(-0.3, 0.3);
-          c.goal = null;
-          if (across === home) {
-            // Back aboard his own ship: he'll be given a job.
-            c.aboard = null;
-            c.task = null;
-            c.job = 'idle';
-          } else {
-            c.aboard = across.board;
-            c.task = { key: 'aboard', job: 'board', x: c.x, y: c.y, target: null, duty: 'boarding' };
-            if (!link.boarded) {
-              link.boarded = true;
-              const w = toWorld(across, c.x, c.y);
-              events.push({ type: 'boarded', ship: across, by: home, x: w.x, y: w.y });
-            }
-          }
+          if (Math.hypot(here.x - c.x, here.y - c.y) > GRAPPLE.rail) continue;
+          this.#swingOver(c, deck, across, across === link.a ? gap.la : gap.lb);
           continue;
         }
         // Nobody to fight and nowhere to go: stand fast where he is.
@@ -394,6 +418,55 @@ export class Boarding {
         if (c.aboard && c.task) {
           c.task.x = c.x;
           c.task.y = c.y;
+        }
+      }
+    }
+  }
+
+  /**
+   * He takes a line and swings across: from where he stands to a spot a
+   * little inboard of the other ship's rail (`at`, where she's nearest, in
+   * her frame). From the moment he lets go of his own ship he's reckoned
+   * aboard the other, his place in her frame, flying until he lands.
+   */
+  #swingOver(c, deck, across, at) {
+    const from = toWorld(deck, c.x, c.y);
+    const start = toLocal(across, from.x, from.y);
+    // Inboard of her rail, toward her middle, and spread a little so they don't land in a heap.
+    const len = Math.hypot(at.x, at.y) || 1;
+    const land = deckSpot(at.x - (at.x / len) * GRAPPLE.landing + rand(-1, 1), at.y - (at.y / len) * GRAPPLE.landing + rand(-0.6, 0.6));
+    c.swing = { t: 0, x0: start.x, y0: start.y, x1: land.x, y1: land.y, home: across === c.home };
+    c.x = start.x;
+    c.y = start.y;
+    c.goal = null;
+    c.aboard = across === c.home ? null : across.board;
+    c.task = c.aboard ? { key: 'aboard', job: 'board', x: land.x, y: land.y, target: null, duty: 'boarding' } : null;
+    if (!c.aboard) c.job = 'idle';
+  }
+
+  /** Men swinging across fly on, and land; the first of a boarding party to land is the news. */
+  #swings(dt, events) {
+    for (const s of this.#ships ?? []) {
+      for (const c of s.board.crew) {
+        const w = c.swing;
+        if (!w) continue;
+        if (!standing(c)) {
+          c.swing = null;
+          continue;
+        }
+        w.t += dt;
+        const u = Math.min(1, w.t / GRAPPLE.swingTime);
+        c.x = w.x0 + (w.x1 - w.x0) * u;
+        c.y = w.y0 + (w.y1 - w.y0) * u;
+        if (u < 1) continue;
+        c.swing = null;
+        if (w.home || !c.aboard) continue;
+        const deck = this.#ships.find((o) => o.board === c.aboard);
+        const link = deck && this.linkOf(deck, s);
+        if (link && !link.boarded) {
+          link.boarded = true;
+          const p = toWorld(deck, c.x, c.y);
+          events.push({ type: 'boarded', ship: deck, by: s, x: p.x, y: p.y });
         }
       }
     }
@@ -408,7 +481,7 @@ export class Boarding {
     let target = null;
     let best = MELEE.join ** 2;
     for (const e of onDeck) {
-      if (e.team === c.team || (e.fight && !this.#room(e.fight, e))) continue;
+      if (e.team === c.team || e.swing || (e.fight && !this.#room(e.fight, e))) continue;
       const d = (e.x - c.x) ** 2 + (e.y - c.y) ** 2;
       if (d < best) { best = d; target = e; }
     }
@@ -537,6 +610,7 @@ export class Boarding {
 
   #takePrisoner(c) {
     c.prisoner = true;
+    c.swing = null;
     c.fight = null;
     c.goal = null;
     c.task = null;
@@ -591,6 +665,7 @@ export class Boarding {
       c.x = q.x;
       c.y = q.y;
       c.fight = null;
+      c.swing = null;
       c.goal = null;
       if (ship === captor) {
         c.aboard = null;
@@ -619,6 +694,7 @@ export class Boarding {
     for (const c of prize.board.prisoners) men.push(c);
     const off = [];
     for (const c of men) {
+      c.swing = null;
       if (c.home === captor && lashed) {
         c.aboard = null;
         c.task = null;
@@ -659,6 +735,7 @@ export class Boarding {
           c.job = 'idle';
           c.goal = null;
           c.fight = null;
+          c.swing = null;
           const p = deckSpot(rand(-8, 8), rand(-3, 3));
           c.x = p.x;
           c.y = p.y;
@@ -689,6 +766,7 @@ export class Boarding {
       c.aboard = null;
       c.prisoner = false;
       c.fight = null;
+      c.swing = null;
       c.goal = null;
       c.task = null;
     }

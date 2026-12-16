@@ -19,6 +19,10 @@ export const SHIP = Object.freeze({
   turnAtMinSpeed: 55 * DEG,
   turnAtMaxSpeed: 28 * DEG,
   startSpeed: 14,
+  // The water's grip on a shove (from a ram, or hulls grinding): per second, how fast it dies away. Along her
+  // keel she glides on; across it her whole side bears on the water and she stops in a fraction of a second.
+  pushDrag: 1.6,
+  sideDrag: 7,
   // Momentum: how much the speed can change from one turn to the next
   // (the change is spread smoothly across the turn).
   accel: 6,             // max speed gained per turn (scaled down by sail damage)
@@ -285,7 +289,18 @@ export const GRAPPLE = Object.freeze({
   standBy: 30,          // with her this close (hull to hull), the grapplers stand by at the waist on her side
   haul: 4,              // units / second the lines are hauled in, drawing the ships together
   rest: 0.5,            // the gap the lines are hauled down to
-  cross: 2.2,           // a gap a man can jump between the ships
+  // How the pull of a line or a locked ram moves a ship. Along her keel she gives freely; across it the water
+  // holds her side (this much as readily), and she turns slowly (this fraction of a free plank's give).
+  sideGive: 0.1,
+  swingGive: 0.2,
+  helm: 0.4,            // lashed, she turns at this fraction of her rate: she has the other ship to bring round too
+  maxSwing: 0.2,        // radians / second: the fastest a line can swing a ship round, against the water
+  reseat: 1.5,          // hulls touching but the line this much longer than its length (it runs round a hull):
+                        // the irons shift to where the hulls meet
+  cross: 6,             // a gap men can cross, swinging over on lines from the rigging...
+  swingTime: 1.4,       // ...in this many seconds...
+  landing: 3,           // ...landing this far inboard of her rail, not in a heap at it
+  rail: 1.5,            // a boarder this near the place to cross takes a line and swings
   match: 2,             // per second: how fast the lashed ships' speeds come together
 });
 
@@ -299,7 +314,7 @@ export const MELEE = Object.freeze({
   time: 3.75,
   gang: 2,              // most men on one side of a fight: a second man can join it to tip the odds
   join: 4,              // a man standing to repel goes at a boarder this near him
-  home: 1.25,           // a man on his own deck while his captain lives fights this much harder...
+  home: 1.1,            // a man on his own deck while his captain lives fights this much harder...
   busy: 0.5,            // ...one caught at another job (not repelling boarders) this much worse...
   captain: 2,           // ...and a captain this much better
   // A ship boarded yields when her men (all of them while the ships are lashed,

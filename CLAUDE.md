@@ -54,7 +54,9 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   remembers which way each man faces and how far her wheel is over).
 * **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default, which
   the AI keeps). `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
-  about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order. A leak takes
+  about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order, except that boarding and
+  repelling stay above them if the captain put them there (`#foundering`). Posts held by men fighting (`held`) count
+  as filled, so the hands left over go to the next job, not idle. A leak takes
   `HOLD.leakCrew` carpenters, the second only after every leak has one.
 * **The condition panel** (`deckView.js`) is figures only, no picture, and kept simple: four figures, at most one
   warning, the repairs under way, and behind a button the crew orders (▲/▼ per duty, Reset). `deck.orders.can(ship)`
@@ -88,13 +90,23 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   Grapplers stand where `predictMeeting` says the hulls will first come within reach (each ship holding her speed
   and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s). A hard ram calls `boarding.tangle`: a link
   with `ram` set and `tangled` seconds left (the rest of the turn and `RAM.tangleTurns` more), which holds whatever
-  the grapplers do, shares no speed (`grip` stays 0; the hulls drag each other) and on expiry becomes a grapple if
+  the grapplers do, shares their way at once (`grip` 1, the helm at ×`GRAPPLE.helm`) and on expiry becomes a grapple if
   either side is holding, else casts off (`castOff` with `untangled`).
 * **Hulls never pass through.** `hullOverlap` (`hitbox.js`) is an exact separating-axes test on the convex hull
   outlines; `#collisions` parts overlapping ships by its shortest push (`parted`), and `#keepApart` does it again
   after `boarding.update`, so the lines can't leave one hull inside another. `hullContact` (a corner of one hull
   inside the other) now only decides whether contact is a ram, and where. Anything else that moves a ship by hand
   must run before `#keepApart`.
+* **Lashed ships move as one.** `link.vel` is the mean of both ships' own way (`ownSpeed` along each heading);
+  `Ship.velocity`/`#way` blend her own way toward it by `link.grip` (1 at once for a ram lock), so lashed ships make
+  the same way whichever way each points. `haul` gives a pull mostly fore and aft (`GRAPPLE.sideGive`,
+  `swingGive`) and caps the swing (`maxSwing`); irons re-seat (`reseat`) when a line would run round a hull. Ships
+  carry no turning momentum: heading changes only by the helm (×`GRAPPLE.helm` while lashed) and these pulls.
+  `push` dies away by `SHIP.pushDrag` along the keel and `SHIP.sideDrag` across it. Lashed ships count as touching
+  (`contacts`), so parting isn't a fresh ram.
+* **Crossing** is a swing (`#swingOver`, `#swings`): `c.swing` (`t`, start and landing in the destination deck's
+  frame) while he flies; he's reckoned aboard from the start, but anything that moves, targets or kills men on a deck
+  skips `c.swing`, and `shipArt` draws him lifted on a line (`#swingPose`).
 * **Ram momentum** (`combat.js` `shareMomentum`): along the rammer's heading both ships come to the mean speed
   (what changes along a ship's heading goes into `impact`, what changes across it into `push`), then the rammer's
   `impact` is cut by `RAM.crush` × the damage done.
@@ -184,8 +196,9 @@ There is no test suite. Check changes in two ways.
    * the AI grapples only with a big lead in hands (it doesn't steer for it), so nearly no AI battle ends in a
      boarding (about 5 grapples in 100 AI battles). A boarding of a full crew defending against an equal one usually
      fails (40 boarding 40 standing to repel: the boarders lose about 34 men to 13): repellers on their own deck
-     with their captain alive fight at ×1.25, shoot the boarders as they come and gang up two on one. 40 against 25
-     carries her nearly always, in about 5–6 turns; a fight lasts 3–4.5 s;
+     with their captain alive fight at ×1.1, shoot the boarders as they come and gang up two on one (40 boarding 40:
+     the boarders lose about 34 men to 10). 40 against 25 carries her about 9 times in 10, in about 7 turns; a fight
+     lasts 3–4.5 s;
    * ships passing head to head 11 units a second apart, one ordered to grapple, grapple about 5 times in 6.
 
    If a change moves these a lot, say so and retune deliberately.

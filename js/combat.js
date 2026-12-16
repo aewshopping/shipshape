@@ -327,7 +327,7 @@ export class Combat {
       const targets = [];
       for (const deck of near ? [foe, ship] : [ship]) {
         for (const c of deck.board.onDeck()) {
-          if (c.alive && c.team !== ship.team && !c.fight) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
+          if (c.alive && c.team !== ship.team && !c.fight && !c.swing) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
         }
       }
       if (!targets.length) continue;
@@ -522,6 +522,12 @@ export class Combat {
         const a = ships[i];
         const b = ships[j];
         if (a.sinkTime > 2 || b.sinkTime > 2) continue;
+        // Lashed or locked together, the hulls are as good as touching: when they part,
+        // the first bump is the same hulls grinding, not a fresh blow.
+        if (this.boarding.linkOf(a, b)) {
+          a.contacts.set(b.id, 0.8);
+          b.contacts.set(a.id, 0.8);
+        }
         if (!hullOverlap(a, b)) continue;
         // The corner of one hull driven into the other, if there is one: that makes a blow.
         const c = hullContact(a, b);
