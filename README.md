@@ -162,7 +162,9 @@ and what it hits is what gets damaged.
 
   While she's grappling the enemy, four hands hold the grapples, straight after the helm. The captain can change
   the order of the rest with the **crew orders** on his ship's condition panel.
-  Whatever the order, a ship in danger of foundering puts her pumps, leaks and pump repairs first.
+  Whatever the order, a ship in danger of foundering puts her pumps, leaks and pump repairs ahead of everything
+  else, except boarding and repelling boarders if you've put those above the pumps: then your hands fight first,
+  and she may founder.
 
   Fewer men means fewer guns served, slower repairs and weaker pumping. Below half her complement (20 of 40) there
   aren't enough hands to work the sails, and the ship slows.
@@ -173,7 +175,7 @@ and what it hits is what gets damaged.
   himself: he stands at the wheel all battle, putting it over as she turns, and waves his sword over his head with
   his free hand whenever her guns fire. He counts in her complement and can be shot like anyone else. When he
   falls, "Captain killed!" and "Helm unmanned!" go up over his ship, and the nearest hand drops what he's doing and
-  runs to the wheel. That usually takes about a second, and until he gets there she holds her heading. The same
+  runs to the wheel. That usually takes a second or two, and until he gets there she holds her heading. The same
   happens whenever the man at the helm is killed.
 * **Muskets.** Hands with nothing else to do line the rail facing the enemy and take pot shots at her crew:
   gunners, pumpers, carpenters, anyone (and so do hands standing to repel boarders, at boarders on their own deck
@@ -232,7 +234,9 @@ what he's doing changes. You'll see men sponging and ramming home a gun, heaving
 a glowing linstock, clapping their hands to their ears as the gun goes off, throwing their weight up and down on a
 pump's brake (even while you plan), kneeling to hammer a plank over a hole, hauling hand over hand on a line, and
 aiming, firing and reloading muskets. Grapplers lean back on their lines, the boarding party waits with cutlasses
-raised and then charges across, and men locked in a fight hand to hand slash at each other. Others run to a new post. Hands with nothing to do wait in the waist, looking
+raised and then charges across, and men locked in a fight hand to hand slash at each other, sparks flying where the
+blades meet (further out, a gold star beats over each fight). The men move at an easy pace you can follow, and a
+fight lasts a turn or so, so you can watch a boarding develop. Others run to a new post. Hands with nothing to do wait in the waist, looking
 about, tapping a foot, stretching or dancing a hornpipe. The captain is at the wheel. The fallen lie still on their
 backs where they dropped, in a pool of blood, their hats knocked off; further out, each is a red blot on her deck.
 The sea fountains up through every open leak below the waterline, higher for a bigger hole. The paths of recent
@@ -249,7 +253,16 @@ screen high.
   of impact.
 * Stern rams do a little more, and bow-to-bow far less. Glancing blows, brushing bows and side-by-side scrapes open
   only small leaks.
-* The rammer's bow is damaged too, and the impact kills most of its way. The victim is shoved aside.
+* **Momentum.** Along the line the rammer's bow was driving, the two hulls come to one speed, as two equal ships
+  meeting dead would: head to head, both stop; square into her side, the rammer keeps half her way and the victim
+  is shoved bodily aside with the other half. Then the rammer's bow crushes in, costing her more of her way the more
+  damage she does: a full-power ram into a side stops her dead. Her bow takes some of the damage too. The water
+  soon takes a sideways shove off a ship (in a fraction of a second; a shove along her keel she carries further).
+* **Locked together.** A hard ram (closing at about 6 units a second or more, head to head as well as into a side)
+  fouls the two ships together, "Fouled! Locked together". For the rest of that turn and the whole of the next they
+  drift as one, making the way of the two together, and men can cross as if they were grappled. Then they work
+  free ("Worked free!"), unless either ship's grapplers have made fast meanwhile ("Made fast!"), when they stay
+  grappled. A glancing blow or a scrape doesn't lock them.
 
 ### Boarding
 
@@ -258,34 +271,50 @@ screen high.
   grappled, your hands stay aboard your own ship and stand to repel boarders. Tap it and it becomes **Board**
   (crossed cutlasses, lit gold): send the boarding party over. So turning on Grapple alone lashes her alongside
   and waits for your order to board. Both are standing orders, given while you plan, like the order to fire.
-* **Grappling.** When the ships close to within about 16 units of hull, four hands of a ship ordered to grapple
-  run to her rail nearest the enemy, straight after the man at the helm. Once the gap is down to half a beam (5.5
-  units) and the ships aren't passing too fast (closing or passing at under 9 units a second), they throw the
-  irons. Either ship's grapplers can do it. The irons bite where the two hulls are nearest, so the ships can be
+* **Grappling.** Four hands of a ship ordered to grapple take the irons, straight after the man at the helm. With
+  the enemy within 30 units of hull they stand by at the waist on her side. They judge where the ships will meet,
+  if they hold their courses, up to 6 seconds ahead, and go to that place on the rail to wait for her; once she's
+  within 16 units and isn't coming their way, to the rail nearest her. When the gap is down to half a beam (5.5
+  units), the ships aren't passing too fast (closing or passing at under 12 units a second), and a grappler who
+  has stood ready a moment is within 4 units of where the hulls are nearest, they throw the irons. Either ship's
+  grapplers can do it. A ram that locks the ships together does the grapplers' work for them for a turn (see
+  **Ramming**). The irons bite where the two hulls are nearest, so the ships can be
   grappled side to side, bow to side, stern to bow: however they came together. The lines are hauled in, pulling the
-  ships together at that point at 4 units a second, and the two ships come to sail at the same speed, between the
-  speeds their own courses would give them. Lashed together, their hulls grind but don't ram.
+  ships together at that point at 4 units a second, and the two ships come to make one way through the water: the
+  average of where each one's own sails and course would take her (lashed head to tail, pulling against each other,
+  they make none). Lashed, a ship answers her helm at 40% of her usual rate, with the other to bring round too, and
+  stops turning the moment her helm is centred. The lines pull where the irons bit, but a ship gives to them mostly
+  fore and aft: the water holds her side, and a line can swing her round no faster than about 34° a turn. If the
+  ships swing until a line would run round a hull, the irons shift to where the hulls meet. The hulls hold each other
+  off, and the lines can never drag one through the other. Lashed together, their hulls grind but don't ram, even
+  for a moment after they part.
 * **Holding on.** The ships stay lashed while a single grappler of either ship is still holding a line, with his
   captain still ordering it. Grapplers hold on through a fight hand to hand (at a disadvantage: it isn't their
   job), until they're killed. Turn **Grapple** off and your grapplers cast off; if the enemy's are still holding,
   you stay lashed until they cast off or are cut down.
-* **Crossing.** Once the ships are drawn close enough to jump (a gap of about 2 units), a ship ordered to board
-  sends her boarding party across where the hulls are nearest. How many go is set by where **Boarding party**
+* **Crossing.** Once the ships are lashed within 6 units of each other, a ship ordered to board sends her boarding
+  party across where the hulls are nearest: each man runs to the rail, takes a line from the rigging and swings over,
+  landing about 3 units inboard of her rail in about a second and a half. Nobody can shoot or strike a man in
+  mid-swing. How many go is set by where **Boarding party**
   stands in her crew orders: every hand not needed for a duty above it. Each boarder makes for the nearest enemy
-  on the deck he's on who isn't already fighting, and takes him on. When there's nobody left to fight on that deck,
+  on the deck he's on who isn't already fighting, the captain as much as any man, and takes him on. If every enemy
+  there is already fighting, he stands by until one is free. When there's nobody left to fight on that deck,
   he crosses back to fight any boarders on his own. A ship with enemies on her deck sends her boarding party at
   them too, lashed or not. Switch back to **Defend** and your boarders aboard her break off, make for where the
   ships meet and cross home, where they take up places repelling boarders. A man already fighting finishes his
   fight first; boarders cut off on her deck, with the ships apart, have no way home and fight on.
 * **Repelling boarders.** A grappled ship that isn't boarding (or has boarders aboard) puts hands, as many as the
   crew orders allow, in a ring back from where the ships meet. They stand fast and shoot their muskets, reloading
-  between shots, until a boarder engages one of them. The captain never boards and never shoots, but fights if
-  he's attacked.
-* **Hand to hand.** Each fight is one man against one and lasts about a second. It's an even chance, with each
-  man's strength multiplied by what applies to him: **×1.25** on his own deck while his captain lives, **×0.5** if
-  he was caught at another job (a gun, a pump, the grapples; not repelling boarders) and **×2** for a captain. His
-  chance is his strength over the sum of both. The loser is killed. A man fighting can't work his gun or pump, and
-  can't be picked out by a marksman. "Hand to hand: 3 killed" goes up over the ship who lost them.
+  between shots, and go at any boarder who comes within 4 units of them and isn't already fighting. The captain
+  never boards and never shoots, but fights if he's attacked.
+* **Hand to hand.** A fight lasts 3 to 4½ seconds, a turn or so, so both captains see a boarding developing and
+  can answer it: send more men, call them home, open with grape, cast off. Every fight is one man against one:
+  nobody joins a fight already under way, so more men only means more fights at once, never two on one. Each man's
+  strength is multiplied by what applies to him: **×1.1** on his own deck while his captain lives, **×0.5** if he was caught at another job (a gun, a pump, the grapples; not repelling
+  boarders) and **×2** for a captain. A man's chance is his strength over the sum of both. When it's over the loser
+  is killed and the winner is free to fight again. A man fighting can't work his gun or pump, and
+  can't be picked out by a marksman. "Hand to hand: 3 killed" goes up over the ship who lost them. Against an even
+  crew standing to repel, a boarding usually fails; with a clear lead in hands it carries her in about seven turns.
 * **Carried by boarders.** A boarded ship yields when her men number less than half the enemy on her deck, or
   less than a quarter while her captain lives. While the ships are lashed together all her men count, wherever
   they are; once they drift apart, only those on her own deck. Every man of hers still standing is made prisoner:
@@ -303,8 +332,9 @@ screen high.
   in her hold go down with her. A raft drifts to a stop and is picked up by the first ship to come alongside it
   (within 3 units of her hull): her own men go back to work, anyone else into her hold as prisoners. A raft can't
   be shot. A side with only a raft left has lost.
-* **The computer** grapples only when it has half as many hands again as you, boards only with a fifth more, and
-  otherwise stands to repel boarders.
+* **The computer** grapples only when it has half as many hands again as you (or a fifth more, to make fast while
+  locked by a ram), boards only with a fifth more, and otherwise stands to repel boarders. Boarded itself, it keeps
+  its people home to repel unless it has twice your hands; its boarding party losing on your deck, it calls it home.
 * **Her condition panel** warns of enemy boarders on her deck, of being grappled, of being carried, and of the
   prisoners in her hold.
 

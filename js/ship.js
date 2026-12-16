@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO } from './config.js';
+import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO, GRAPPLE } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
@@ -106,9 +106,23 @@ export class Ship {
       * (CREW.shortHandedSpeed + (1 - CREW.shortHandedSpeed) * hands);
   }
 
+  /**
+   * Her way through the water: along her heading at her speed, or, lashed to
+   * the other ship, coming to the way the two make together as the irons take hold.
+   */
   get velocity() {
-    const f = this.forward;
-    return { x: f.x * this.speed, y: f.y * this.speed };
+    return this.#way(this.heading);
+  }
+
+  #way(heading) {
+    let x = Math.cos(heading) * this.speed;
+    let y = Math.sin(heading) * this.speed;
+    const g = this.lash?.grip ?? 0;
+    if (g > 0) {
+      x += (this.lash.vel.x - x) * g;
+      y += (this.lash.vel.y - y) * g;
+    }
+    return { x, y };
   }
 
   /** Seconds into the coming turn at which `side` will have a gun ready (Infinity if not this turn). */
@@ -185,8 +199,6 @@ export class Ship {
         v = Math.max(cap, this.speed - (this.stats.decel / TURN_TIME) * dt);
       }
       this.ownSpeed = v;
-      // Grappled, the two ships come to sail as one.
-      if (this.lash) v += (this.lash.speed - v) * this.lash.grip;
       this.speed = v;
       // Keep to the planned track: turn in proportion to the distance sailed.
       // Sails shot away mid-turn also leave her unable to turn as hard as planned,
@@ -194,16 +206,25 @@ export class Ship {
       const steer = Math.min(1, steerFactor(this) / cmd.steer);
       const helmed = this.board.helmed;
       this.turnRate = planned > 1e-6 && helmed ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
+      // Lashed or locked to the other ship, she has her to bring round as well.
+      if (this.lash) this.turnRate *= 1 - (1 - GRAPPLE.helm) * (this.lash.ram ? 1 : this.lash.grip);
     }
-    const mid = this.heading + this.turnRate * dt * 0.5;
-    this.x += Math.cos(mid) * this.speed * dt;
-    this.y += Math.sin(mid) * this.speed * dt;
+    // Lashed, the two ships make one way through the water, whichever way each
+    // points (head to tail, pulling against each other, they make none).
+    const way = this.#way(this.heading + this.turnRate * dt * 0.5);
+    this.x += way.x * dt;
+    this.y += way.y * dt;
     this.heading += this.turnRate * dt;
     this.x += this.push.x * dt;
     this.y += this.push.y * dt;
-    const k = Math.exp(-1.6 * dt);
-    this.push.x *= k;
-    this.push.y *= k;
+    // The water takes the way off a shove, far faster across her keel than along it.
+    const f = this.forward;
+    const along = this.push.x * f.x + this.push.y * f.y;
+    const across = -this.push.x * f.y + this.push.y * f.x;
+    const ka = along * Math.exp(-SHIP.pushDrag * dt);
+    const kc = across * Math.exp(-SHIP.sideDrag * dt);
+    this.push.x = f.x * ka - f.y * kc;
+    this.push.y = f.y * ka + f.x * kc;
     for (const [id, t] of this.contacts) {
       if (t <= dt) this.contacts.delete(id);
       else this.contacts.set(id, t - dt);

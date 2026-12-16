@@ -5,7 +5,7 @@
 
 import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD, MUSKET } from './config.js';
 import { arcTarget } from './ship.js';
-import { entryFace, insideHull, insideRigging, hullContact, edgeFace, toLocal } from './hitbox.js';
+import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 import { Boarding } from './boarding.js';
 
@@ -107,6 +107,52 @@ function toWorld(ship, lx, ly) {
   return { x: ship.x + lx * c - ly * s, y: ship.y + lx * s + ly * c };
 }
 
+/**
+ * Two equal ships meeting dead: along the line of the blow (`normal`, a unit
+ * vector either way along it) both hulls come to the same speed, the mean of the two. Head to head, both are
+ * stopped; driven into her side, the rammer keeps half her way and her victim
+ * is shoved bodily aside with the other half. A ship's speed is only ever
+ * along her heading, so what the blow does across her heading becomes a shove
+ * (`push`, which dies away), and what it does along it checks her way
+ * (`impact`, for the rest of the turn) or, from astern, shoves her on.
+ */
+function shareMomentum(a, b, normal) {
+  const vel = (s) => ({ x: s.velocity.x + s.push.x, y: s.velocity.y + s.push.y });
+  const va = vel(a);
+  const vb = vel(b);
+  const an = va.x * normal.x + va.y * normal.y;
+  const bn = vb.x * normal.x + vb.y * normal.y;
+  const mean = (an + bn) / 2;
+  for (const [s, vn] of [[a, an], [b, bn]]) {
+    const dv = mean - vn; // change of speed along the normal
+    const f = s.forward;
+    const along = dv * (normal.x * f.x + normal.y * f.y);
+    s.push.x += normal.x * dv - f.x * along;
+    s.push.y += normal.y * dv - f.y * along;
+    if (along >= 0) {
+      s.push.x += f.x * along;
+      s.push.y += f.y * along;
+    } else if (s.speed > 0.01) {
+      s.impact *= clamp01((s.speed + along) / s.speed);
+    }
+  }
+}
+
+/**
+ * Part two hulls that overlap, by the shortest push that does it, half to
+ * each. Returns whether they had to be.
+ */
+function parted(a, b) {
+  const o = hullOverlap(a, b);
+  if (!o) return false;
+  const sep = (o.depth + 0.05) * 0.5;
+  a.x += o.normal.x * sep;
+  a.y += o.normal.y * sep;
+  b.x -= o.normal.x * sep;
+  b.y -= o.normal.y * sep;
+  return true;
+}
+
 /** Damage multiplier for a ball that has travelled `dist`: close shots hit harder. */
 export function rangeMult(dist) {
   return lerp(GUNS.closeMult, GUNS.farMult, clamp01(dist / GUNS.range));
@@ -167,6 +213,7 @@ export class Combat {
     this.#updateBalls(dt, ships);
     this.#collisions(ships);
     this.boarding.update(dt, ships, this.events);
+    this.#keepApart(ships);
     this.#fate(ships);
   }
 
@@ -280,7 +327,7 @@ export class Combat {
       const targets = [];
       for (const deck of near ? [foe, ship] : [ship]) {
         for (const c of deck.board.onDeck()) {
-          if (c.alive && c.team !== ship.team && !c.fight) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
+          if (c.alive && c.team !== ship.team && !c.fight && !c.swing) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
         }
       }
       if (!targets.length) continue;
@@ -454,6 +501,20 @@ export class Combat {
     return { lx: l.x, ly: l.y, dx: (b.vx * c + b.vy * sn) / sp, dy: (-b.vx * sn + b.vy * c) / sp };
   }
 
+  /**
+   * Lines hauled taut can't pull one hull through another: once the
+   * grapples have had their pull, any ships they've drawn into each other are
+   * parted again, hull holding hull off.
+   */
+  #keepApart(ships) {
+    for (let i = 0; i < ships.length; i++) {
+      for (let j = i + 1; j < ships.length; j++) {
+        if (ships[i].sinkTime > 2 || ships[j].sinkTime > 2) continue;
+        parted(ships[i], ships[j]);
+      }
+    }
+  }
+
   /** Hull-on-hull contacts: separate the ships and work out ram damage. */
   #collisions(ships) {
     for (let i = 0; i < ships.length; i++) {
@@ -461,8 +522,23 @@ export class Combat {
         const a = ships[i];
         const b = ships[j];
         if (a.sinkTime > 2 || b.sinkTime > 2) continue;
+        // Lashed or locked together, the hulls are as good as touching: when they part,
+        // the first bump is the same hulls grinding, not a fresh blow.
+        if (this.boarding.linkOf(a, b)) {
+          a.contacts.set(b.id, 0.8);
+          b.contacts.set(a.id, 0.8);
+        }
+        if (!hullOverlap(a, b)) continue;
+        // The corner of one hull driven into the other, if there is one: that makes a blow.
         const c = hullContact(a, b);
-        if (!c) continue;
+        parted(a, b);
+
+        // Hulls that touched a moment ago are still grinding together, not a new blow;
+        // ships lashed together only grind, and hulls crossed with no corner driven in only scrape past.
+        const grinding = a.contacts.has(b.id) || !!this.boarding.linkOf(a, b);
+        a.contacts.set(b.id, 0.8);
+        b.contacts.set(a.id, 0.8);
+        if (grinding || !c) continue;
         const { striker, struck, normal } = c;
 
         // Closing speed of the striking point into the struck face.
@@ -470,36 +546,26 @@ export class Combat {
         const vt = struck.velocity;
         const closing = -((vs.x + striker.push.x - vt.x - struck.push.x) * normal.x
           + (vs.y + striker.push.y - vt.y - struck.push.y) * normal.y);
-
-        // Separate the hulls along the struck face's normal.
-        const sep = c.depth + 0.05;
-        striker.x += normal.x * sep * 0.5;
-        striker.y += normal.y * sep * 0.5;
-        struck.x -= normal.x * sep * 0.5;
-        struck.y -= normal.y * sep * 0.5;
-
-        // Hulls that touched a moment ago are still grinding together, not a new blow;
-        // ships lashed together only grind.
-        const grinding = striker.contacts.has(struck.id) || !!this.boarding.linkOf(a, b);
-        striker.contacts.set(struck.id, 0.8);
-        struck.contacts.set(striker.id, 0.8);
-        if (grinding || closing < RAM.minClosing) continue;
+        if (closing < RAM.minClosing) continue;
 
         const face = edgeFace(c.edge);
         const prow = c.point.lx > RAM.strikerBow;
         const x = c.point.x;
         const y = c.point.y;
 
-        // Momentum: the striker is checked, the victim is shoved.
-        const frac = clamp01(closing / Math.max(1, striker.speed));
-        striker.impact *= 1 - RAM.rammerSlow * frac;
-        struck.impact *= 0.85;
-        struck.push.x -= normal.x * closing * RAM.shove;
-        struck.push.y -= normal.y * closing * RAM.shove;
+        // Momentum: along the line of the blow (the way her bow was driving, for a ram;
+        // square to the hulls, for a scrape) the hulls come to one speed. Then the
+        // rammer's bow crushes in, costing her way in proportion to the damage she does.
+        shareMomentum(striker, struck, prow ? striker.forward : normal);
+        const severity = ramDamage(closing, face, prow) / RAM.maxDamage;
+        if (prow) striker.impact *= Math.max(0, 1 - RAM.crush * severity);
+        // A hard blow locks the hulls together for a turn, bow to bow as surely as bow to side
+        // (however strong her bows, the headrigging fouls); a glancing one doesn't.
+        const force = ramDamage(closing, 'side', true) / RAM.maxDamage;
+        if (prow && force >= RAM.tangleAt) this.boarding.tangle(striker, struck, c.point, this.events);
 
         if (prow) {
           // The prow stoves in the struck hull below the waterline.
-          const severity = ramDamage(closing, face, true) / RAM.maxDamage;
           const at = toLocal(struck, x, y);
           const res = struck.alive ? struck.board.rammed(at.x, at.y, severity) : { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0 };
           const selfLeak = HOLD.ramLeak * severity * RAM.rammerShare;
@@ -507,7 +573,6 @@ export class Combat {
           this.events.push({ type: 'ram', ship: struck, by: striker, face, severity, closing, x, y, h: 3, selfLeak, ...res });
         } else {
           // Hulls sideswiping: both get a scrape, mostly above the waterline.
-          const severity = ramDamage(closing, face, false) / RAM.maxDamage;
           for (const s of [struck, striker]) {
             if (!s.alive) continue;
             const at = toLocal(s, x, y);

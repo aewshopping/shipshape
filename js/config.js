@@ -19,6 +19,10 @@ export const SHIP = Object.freeze({
   turnAtMinSpeed: 55 * DEG,
   turnAtMaxSpeed: 28 * DEG,
   startSpeed: 14,
+  // The water's grip on a shove (from a ram, or hulls grinding): per second, how fast it dies away. Along her
+  // keel she glides on; across it her whole side bears on the water and she stops in a fraction of a second.
+  pushDrag: 1.6,
+  sideDrag: 7,
   // Momentum: how much the speed can change from one turn to the next
   // (the change is spread smoothly across the turn).
   accel: 6,             // max speed gained per turn (scaled down by sail damage)
@@ -150,7 +154,9 @@ export const CREW = Object.freeze({
   strikeGuns: 1,        // ...as does one with this few guns still working
   sailHandsFrac: 0.5,   // with fewer than this share of her complement she can't set full sail
   shortHandedSpeed: 0.5, // top speed with no hands to spare, as a fraction
-  runSpeed: 5,          // deck units per second
+  runSpeed: 2.5,        // deck units per second: slow enough to watch the men at work and fighting
+  animRate: 0.5,        // the pace of the men's movements on deck (their gait, swings and heaves), as a fraction of life:
+                        // drawing only; the work itself (loading, pumping, plugging) goes at its own rate
 });
 
 /**
@@ -254,8 +260,14 @@ export const RAM = {
   strikerBow: 8,        // a striking point further forward than this (local x) counts as the prow
   scrapeMult: 0.12,     // a hull side or stern striking something is only a scrape
   rammerShare: 0.12,    // fraction of the damage the rammer's own bow takes
-  rammerSlow: 0.8,      // the rammer loses up to this fraction of its speed (head-on)
-  shove: 0.45,          // fraction of the closing speed imparted to the victim as a shove
+  // Momentum: along the line of the blow both hulls come to one speed, as two equal ships meeting
+  // dead (head to head both stop; into her side, the rammer keeps half her way and shoves her aside
+  // with the rest). Then the rammer's bow crushes in, costing her this share of the way she has
+  // left for each unit of severity (a full-power ram into a side stops her dead).
+  crush: 1.0,
+  tangleAt: 0.1,        // a ram this hard (the share of maxDamage it would do square into a side: about 6 units / s
+                        // closing) locks the hulls together, whatever face it strikes, for
+  tangleTurns: 1,       // the rest of that turn and this many more: they drift as one, and men can cross
 };
 
 /**
@@ -270,11 +282,25 @@ export const GRAPPLE = Object.freeze({
   crew: 4,              // hands who throw and hold the irons
   ready: 16,            // hull to hull gap at which they run to the rail, ready to throw
   reach: 5.5,           // furthest gap the irons can be thrown across: half her beam
-  maxRelSpeed: 9,       // units / second: passing faster than this, the irons won't hold
-  throwTime: 0.8,       // seconds a grappler stands at the rail before the irons are thrown
+  maxRelSpeed: 12,      // units / second: passing faster than this, the irons won't hold
+  throwTime: 0.5,       // seconds a grappler must have stood ready at the rail before he can throw
+  toss: 4,              // a grappler this far along the deck from where the ships are nearest can still throw
+  lookahead: 6,         // seconds ahead the grapplers judge where the ships will meet, and wait there
+  standBy: 30,          // with her this close (hull to hull), the grapplers stand by at the waist on her side
   haul: 4,              // units / second the lines are hauled in, drawing the ships together
   rest: 0.5,            // the gap the lines are hauled down to
-  cross: 2.2,           // a gap a man can jump between the ships
+  // How the pull of a line or a locked ram moves a ship. Along her keel she gives freely; across it the water
+  // holds her side (this much as readily), and she turns slowly (this fraction of a free plank's give).
+  sideGive: 0.1,
+  swingGive: 0.2,
+  helm: 0.4,            // lashed, she turns at this fraction of her rate: she has the other ship to bring round too
+  maxSwing: 0.2,        // radians / second: the fastest a line can swing a ship round, against the water
+  reseat: 1.5,          // hulls touching but the line this much longer than its length (it runs round a hull):
+                        // the irons shift to where the hulls meet
+  cross: 6,             // a gap men can cross, swinging over on lines from the rigging...
+  swingTime: 1.4,       // ...in this many seconds...
+  landing: 3,           // ...landing this far inboard of her rail, not in a heap at it
+  rail: 1.5,            // a boarder this near the place to cross takes a line and swings
   match: 2,             // per second: how fast the lashed ships' speeds come together
 });
 
@@ -284,8 +310,10 @@ export const GRAPPLE = Object.freeze({
  */
 export const MELEE = Object.freeze({
   reach: 0.9,           // a boarder this close to an enemy engages him
-  time: 1.2,            // seconds a fight lasts (+-30%)
-  home: 1.25,           // a man on his own deck while his captain lives fights this much harder...
+  // Seconds a fight lasts (+-20%): a turn or more, so both captains see it coming and can answer it.
+  time: 3.75,
+  join: 4,              // a man standing to repel goes at a boarder this near him
+  home: 1.1,            // a man on his own deck while his captain lives fights this much harder...
   busy: 0.5,            // ...one caught at another job (not repelling boarders) this much worse...
   captain: 2,           // ...and a captain this much better
   // A ship boarded yields when her men (all of them while the ships are lashed,

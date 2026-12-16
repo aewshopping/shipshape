@@ -777,6 +777,10 @@ export class Game {
       this.combat.update(SIM_STEP, this.ships);
       this.simTime += SIM_STEP;
       this.#handleEvents(this.combat.takeEvents());
+      // The din of men fighting hand to hand, steel on steel, for as long as they fight.
+      if (this.combat.boarding.fights.length && this.#throttle('fray', 0.5)) {
+        this.audio.clash(Math.min(0.4, 0.12 + 0.04 * this.combat.boarding.fights.length));
+      }
     }
     if (steps >= 16) this.acc = 0; // tab was in the background; don't spiral
   }
@@ -925,12 +929,18 @@ export class Game {
           this.audio.crunch();
           this.rig.shake(1.5);
           const p = this.#project(e.x, 8, e.y);
-          this.ui.popup('Grappled!', p.x, p.y - 30, 'big');
+          this.ui.popup(e.fast ? 'Made fast!' : 'Grappled!', p.x, p.y - 30, 'big');
+          break;
+        }
+        case 'tangle': {
+          // Locked together by the ram: said below the ram's own pop-up.
+          const p = this.#project(e.x, 8, e.y);
+          this.ui.popup('Fouled! Locked together', p.x, p.y + 10, 'raked');
           break;
         }
         case 'castOff': {
           const p = this.#project(e.x, 8, e.y);
-          this.ui.popup('Cast off!', p.x, p.y - 30, 'sails');
+          this.ui.popup(e.untangled ? 'Worked free!' : 'Cast off!', p.x, p.y - 30, 'sails');
           break;
         }
         case 'boarded': {
@@ -1095,6 +1105,22 @@ export class Game {
     ctx.save();
     ctx.lineCap = 'round';
     for (const l of this.combat.boarding.links) {
+      if (l.tangled > 0) {
+        // Locked by a ram: a snarl of fouled rigging and splintered timber where her bow went in.
+        const p = world(l.b, l.lb.x, l.lb.y);
+        const r = Math.max(8, cam.scale * 2.4);
+        for (const [col, w] of [['#1e140d', Math.max(2.5, 0.16 * cam.scale)], ['#c9a46a', Math.max(1.2, 0.08 * cam.scale)]]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          for (let i = 0; i < 4; i++) {
+            const a = i * 1.7 + l.a.id;
+            ctx.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r);
+            ctx.quadraticCurveTo(p.x + Math.cos(a + 2) * r * 0.9, p.y + Math.sin(a + 2) * r * 0.9, p.x + Math.cos(a + 3.4) * r * 0.7, p.y + Math.sin(a + 3.4) * r * 0.7);
+          }
+          ctx.stroke();
+        }
+      }
       for (const [s, o, at] of [[l.a, l.b, l.lb], [l.b, l.a, l.la]]) {
         let i = 0;
         for (const c of s.board.crew) {

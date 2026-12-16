@@ -147,6 +147,47 @@ export function hullContact(a, b) {
   return best;
 }
 
+/**
+ * How far two hulls overlap, by separating axes: each hull's outline is
+ * convex, so they overlap only if their shadows overlap along every edge's
+ * normal of both. Unlike the vertex test in `hullContact`, this also catches
+ * hulls crossed like an X, no corner of either inside the other. Returns null
+ * if they're clear, otherwise the shortest push that parts them: `depth` along
+ * `normal`, a unit vector pointing from b toward a.
+ */
+export function hullOverlap(a, b) {
+  const pa = hullPolygon(a);
+  const pb = hullPolygon(b);
+  let depth = Infinity;
+  let normal = null;
+  for (const n of [...edgeNormals(pa), ...edgeNormals(pb)]) {
+    let minA = Infinity;
+    let maxA = -Infinity;
+    let minB = Infinity;
+    let maxB = -Infinity;
+    for (const p of pa) {
+      const d = p.x * n.x + p.y * n.y;
+      if (d < minA) minA = d;
+      if (d > maxA) maxA = d;
+    }
+    for (const p of pb) {
+      const d = p.x * n.x + p.y * n.y;
+      if (d < minB) minB = d;
+      if (d > maxB) maxB = d;
+    }
+    // Parting them along this axis: a goes down it (past b's low end) or up it (past b's high end).
+    const down = maxA - minB;
+    const up = maxB - minA;
+    const o = Math.min(down, up);
+    if (o <= 0) return null;
+    if (o < depth) {
+      depth = o;
+      normal = down < up ? { x: -n.x, y: -n.y } : { x: n.x, y: n.y };
+    }
+  }
+  return { depth, normal };
+}
+
 /** Classify an edge of the hull outline as stern, side or bow from its local normal. */
 export function edgeFace(edgeIndex) {
   const o = HULL.outline;
