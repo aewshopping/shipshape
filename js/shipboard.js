@@ -803,20 +803,36 @@ export class Shipboard {
         add(rank('boarding') + i * 1e-3, slot(`b${i}`, 'board', p.x, p.y, muster, 'boarding'));
       }
     } else if (repel) {
-      // Standing to repel, they form up across her deck well back from where the
-      // boarders come over, clear of where they'll land, nearest places first:
-      // there they hold their ground and shoot, and let the boarders come to them.
-      // Each place is his own (keyed by the place, not its rank), so a man keeps
-      // it while it's still wanted, however the boarders move.
-      const line = DECK_GRID
-        .map((p) => ({ p, d: Math.hypot(p.x - repel.x, p.y - repel.y) }))
-        .filter((q) => q.d >= MELEE.stand)
-        .sort((u, v) => u.d - v.d);
-      const n = Math.min(posts, line.length);
-      for (let i = 0; i < n; i++) {
-        const { p } = line[i];
-        add(rank('repel') + i * 1e-3, slot(`rp${p.id}`, 'repel', p.x, p.y, repel, 'repel'));
+      // Standing to repel, each man takes the place nearest where he already
+      // stands, so long as it's clear of where the boarders come over and land:
+      // there he holds his ground and shoots, and lets the boarders come to him.
+      // Nobody crosses the deck to muster; a man inside that ground steps back
+      // out of it. Each place is keyed by the place, not by who's nearest, so a
+      // man keeps his while it's still wanted, however the boarders move. Posts
+      // held by men fighting stay theirs.
+      const open = DECK_GRID.filter((p) => Math.hypot(p.x - repel.x, p.y - repel.y) >= MELEE.stand);
+      const taken = new Set();
+      const mine = [];
+      for (const c of this.crew) {
+        const key = c.alive && c.fight && !c.aboard ? c.task?.key : null;
+        if (key?.startsWith('rp')) taken.add(Number(key.slice(2)));
       }
+      const hands = alive
+        .map((c) => ({ c, d: Math.min(...open.map((p) => Math.hypot(p.x - c.x, p.y - c.y))) }))
+        .sort((u, v) => u.d - v.d);
+      for (const { c } of hands) {
+        let best = null;
+        let bd = Infinity;
+        for (const p of open) {
+          if (taken.has(p.id)) continue;
+          const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2;
+          if (d < bd) { bd = d; best = p; }
+        }
+        if (!best) break;
+        taken.add(best.id);
+        mine.push(best);
+      }
+      mine.forEach((p, i) => add(rank('repel') + i * 1e-3, slot(`rp${p.id}`, 'repel', p.x, p.y, repel, 'repel')));
     }
 
     // Pumps: man them all once there's water in the hold, enough to match any inflow otherwise.

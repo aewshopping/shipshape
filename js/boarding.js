@@ -340,9 +340,13 @@ export class Boarding {
       }
       const invaders = o.board.crew.filter((c) => standing(c) && c.aboard === s.board);
       const theirs = o.board.crew.some(standing);
-      // Where boarders come over the side: where the ships are nearest, or (if
-      // they're no longer lashed) where the boarders already aboard her stand.
-      const spot = link?.crossable || !invaders.length ? deckSpot(mine.x, mine.y, 0.6) : centroid(invaders);
+      // Where boarders come over the side: where the irons bit, while she's lashed (it
+      // shifts only if the irons do, so her repellers keep their places as the hulls
+      // grind and swing); else where the ships are nearest, or (if they're no longer
+      // lashed) where the boarders already aboard her stand.
+      const bit = link && (s === link.a ? link.la : link.lb);
+      const spot = bit ? deckSpot(bit.x, bit.y, 0.6)
+        : link?.crossable || !invaders.length ? deckSpot(mine.x, mine.y, 0.6) : centroid(invaders);
       if (s.activeOrders.board) {
         if ((link || invaders.length) && theirs) m.muster = spot;
       } else if (link || invaders.length) {

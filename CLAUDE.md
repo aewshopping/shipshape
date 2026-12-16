@@ -118,9 +118,10 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   `CREW.shuffle`), never one at a fixed post (`FIXED` jobs, the captain) or fighting, except that two men in
   separate fights both give. The step is kept in `c.nudge` (keyed to his task, easing off over time) and added to
   where he walks; clear `c.nudge` wherever you set a man's task to where he stands (as `#standBy` does).
-* **Repelling boarders** hold their ground: `#assign` gives them places from `DECK_GRID` at least `MELEE.stand` back
-  from the `repel` spot, keyed by the place so a man keeps his while it's wanted, and `boarding.#repel` never sets a
-  goal: a repeller fights only a boarder who comes within `MELEE.reach` of him.
+* **Repelling boarders** hold their ground: `#assign` gives each hand the free place in `DECK_GRID` nearest where he
+  stands, at least `MELEE.stand` from the `repel` spot (the irons' anchor while lashed, so it doesn't slide as the
+  hulls grind), keyed by the place so a man keeps his while it's wanted; `boarding.#repel` never sets a goal: a
+  repeller fights only a boarder who comes within `MELEE.reach` of him. `MUSKET.range` is half grape's range.
   A ship taken (carried, or struck) is offered to her captor on the result screen (`#prize` in `game.js`,
   `ui.showResult`'s `prize`): sail her (`setPrizeCrew`) or scuttle her (`scuttle`); the computer keeps hers.
 * **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot
@@ -130,8 +131,8 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
   The Kestrel always plans first. After each turn a two-player game sits in phase `'review'` (nothing moves) until
-  **Next Turn**. Once a ship is lost, either mode goes to phase `'ending'`: the sim keeps running so the captains can
-  look over the carnage, and only **Results** (`#finish`, phase `'over'`) brings up the report. ↻ (`restart`)
+  **Next Turn**. Once a ship is lost, either mode goes to phase `'ending'`: like `'review'`, nothing moves (the sim
+  stops; only `combat` events, such as a prize scuttled, are still handled), so the captains can look over the carnage, and only **Results** (`#finish`, phase `'over'`) brings up the report. ↻ (`restart`)
   abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
@@ -194,9 +195,10 @@ There is no test suite. Check changes in two ways.
 
    Average over many runs (it's random) and compare before and after a change. For whole battles, have
    `planEnemyMove` from `ai.js` steer both ships. Rough balance, as of the last tuning:
-   * a battle lasts about 30 turns on average at 40 hands (median about 27), since half the round shot striking
-     below the waterline lodges without holing her (`AMMO.round.breach`). About 1 AI battle in 10 is still
-     undecided after 60 turns: two battered computer captains drifting apart out of range. Before that change and
+   * a battle lasts about 26 turns on average at 40 hands (median about 23), since about a third of the round shot
+     striking below the waterline lodges without holing her (`AMMO.round.breach` 0.65). About 1 AI battle in 20 is
+     still undecided after 60 turns: two battered computer captains drifting apart out of range; about 1 in 10 ends
+     with a ship carried by boarders. Before that change and
      the smaller ram leak, battles averaged about 16 turns (median 12), and nearly all ended in a sinking;
    * a full-speed ram square into her side (`HOLD.ramLeak` 6) sinks her in about 10 turns; at 18 a second or less
      closing, her pumps and carpenters nearly always save her;
@@ -208,14 +210,16 @@ There is no test suite. Check changes in two ways.
    * about 0.3 masts are lost per battle;
    * the AI heaves to on only about 2% of its turns;
    * the AI grapples only with a big lead in hands (it doesn't steer for it), so few AI battles end in a boarding
-     (about 30 grapples in 100 AI battles, with the longer battles and the irons reaching a beam, 11 units; about 5
-     before). A boarding of a full crew defending against an equal one usually
-     fails: repellers on their own deck with their captain alive fight at ×1.1 and shoot the boarders as they come
-     (40 boarding 40: carried about 1 time in 20, the boarders losing about 33 men to 17). Every fight is one on one,
-     so numbers don't swamp the defender's edge. 40 against 25 carries her about 8 times in 10, in about 7 turns;
-     40 against 20 nearly always; a fight lasts 3–4.5 s;
-   * ships passing head to head 11 units a second apart, one ordered to grapple, grapple about 5 times in 6 (measured
-     when the irons reached only half a beam; more often now).
+     (about 40 grapples in 100 AI battles, with the longer battles and the irons reaching 20 units; about 5 before).
+     A boarding of a full crew defending against an equal one fails: repellers stand where they are, on their own
+     deck with their captain alive, fight at ×1.1 and shoot the boarders as they come (40 boarding 40: never carried
+     in 40 tries, the boarders losing about 31 men to 12). Every fight is one on one, so numbers don't swamp the
+     defender's edge. 40 against 25 carries her about half the time, in about 8 turns; 40 against 20 about 8 times
+     in 10 (before repellers held their places, about 7 in 10 and nearly always); a fight lasts 3–4.5 s;
+   * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
+     (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a
+     unit inside it); passing head to head at 8 each (16 a second), every time, at about 20; at 12 each (24 a
+     second), never. Hauled in at 4 a second, a 20-unit grapple takes about two turns before men can cross.
 
    If a change moves these a lot, say so and retune deliberately.
 2. **The real page in a browser.** Playwright and Chromium are available. Launch with

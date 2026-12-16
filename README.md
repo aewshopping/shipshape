@@ -42,7 +42,7 @@ while nothing is moving.
 * **Watch speed.** While a turn plays out, the big button shows the watch speed: tap it (or press **T**) to switch
   between ½×, 1× and 2×. The game remembers your choice.
 * **After the battle.** When a ship sinks, strikes her colours or is carried, the battle is decided, but the report
-  waits. The ships drift on, the loser goes down, and you can look over the carnage for as long as you like: pan,
+  waits. The ships heave to, as at the end of every turn, the loser goes down, and you can look over the carnage for as long as you like: pan,
   zoom in on either deck, open either ship's condition panel. Then tap **Results** (or press Enter) for the battle
   report.
 
@@ -120,7 +120,7 @@ Kestrel against the computer's Black Gannet) or **Two Players** on one screen:
   border, **A**), starboard on the right (green, **D**). It shows a picture of the shot loaded: a round ball, two
   half-balls on a bar, or a cluster of grape. Each side can carry a different shot. Each button steps through:
   * **Round shot:** aimed at the hull, often between wind and water. A low hit can hole the ship below the
-    waterline, but half the balls that strike that low bury themselves in her thick lower planking and let no water
+    waterline, but about a third of the balls that strike that low bury themselves in her thick lower planking and let no water
     in. Higher hits smash across the deck, killing crew and dismounting guns.
   * **Chain shot:** two half-balls joined by a chain, fired high into the rigging. They tear sails and can bring
     down masts, but barely touch the hull. Shorter range and wider spread.
@@ -141,8 +141,8 @@ Kestrel against the computer's Black Gannet) or **Two Players** on one screen:
 There are no hit points. Every ball is traced across a top-down plan of the ship from the direction it came from,
 and what it hits is what gets damaged.
 
-* **Holes and water.** Half the round shot that strikes below the waterline makes a hole (the rest lodges in her
-  thick lower planking), and water pours into the hold. There
+* **Holes and water.** About two in three round shot that strike below the waterline make a hole (the rest lodge
+  in her thick lower planking), and water pours into the hold. There
   are two pumps, one forward and one aft, each worked by two hands. Together they can clear about 1.4 units a
   second. While the leaks are less than the pumps can manage, the ship stays afloat. When they are more, the water
   rises. **At 100% water she sinks.** A flooding ship also sits lower and loses up to 35% of her speed.
@@ -187,7 +187,7 @@ and what it hits is what gets damaged.
   gunners, pumpers, carpenters, anyone (and so do hands standing to repel boarders, at boarders on their own deck
   too, but never into a fight hand to hand). Each musket ball is traced across her deck like a cannonball. It hits the
   first man in its path, if it isn't too high or too low, and harms only the crew, never the ship. Muskets reload
-  slowly, are reached only at close range (within about 50 units) and miss more as the range grows. Expect them to
+  slowly, reach only at close range (about 31 units, half the range of grape) and miss more as the range grows. Expect them to
   kill a few men in a close fight.
 * **Guns.** A ball that strikes a gun can dismount it. It stays out of action for the rest of the battle, so the
   broadside is weaker.
@@ -280,10 +280,11 @@ screen high.
   (crossed cutlasses, lit gold): send the boarding party over. So turning on Grapple alone lashes her alongside
   and waits for your order to board. Both are standing orders, given while you plan, like the order to fire.
 * **Grappling.** Four hands of a ship ordered to grapple take the irons, straight after the man at the helm. With
-  the enemy within 30 units of hull they stand by at the waist on her side. They judge where the ships will meet,
+  the enemy within 40 units of hull they stand by at the waist on her side. They judge where the ships will meet,
   if they hold their courses, up to 6 seconds ahead, and go to that place on the rail to wait for her; once she's
-  within 16 units and isn't coming their way, to the rail nearest her. When the gap is down to a beam (11
-  units), the ships aren't passing too fast (closing or passing at under 12 units a second), and a grappler who
+  within 28 units and isn't coming their way, to the rail nearest her. The irons fly on long lines: when the gap is
+  down to 20 units (nearly two beams), the ships aren't passing too fast (closing or passing at under 20 units a
+  second: two ships at sailing speed passing head to head can still do it), and a grappler who
   has stood ready a moment is within 4 units of where the hulls are nearest, they throw the irons. Either ship's
   grapplers can do it. A ram that locks the ships together does the grapplers' work for them for a turn (see
   **Ramming**). The irons bite where the two hulls are nearest, so the ships can be
@@ -311,10 +312,11 @@ screen high.
   them too, lashed or not. Switch back to **Defend** and your boarders aboard her break off, make for where the
   ships meet and cross home, where they take up places repelling boarders. A man already fighting finishes his
   fight first; boarders cut off on her deck, with the ships apart, have no way home and fight on.
-* **Repelling boarders.** A grappled ship that isn't boarding (or has boarders aboard) puts hands, as many as the
-  crew orders allow, across her deck at least 5 units back from where the boarders come over, clear of where they
-  land. They hold their ground and shoot their muskets, reloading between shots, and never go at a boarder: they
-  fight hand to hand only when one comes right up to them. The captain never boards and never shoots, but fights
+* **Repelling boarders.** A grappled ship that isn't boarding (or has boarders aboard) sets hands, as many as the
+  crew orders allow, to repel them. Each stands fast where he already is, so nobody crosses the deck to muster,
+  except that anyone within 5 units of where the boarders come over (where the irons bit, while she's lashed) steps
+  back out of their landing ground. They hold their ground and shoot their muskets, reloading between shots, and
+  never go at a boarder: they fight hand to hand only when one comes right up to them. The captain never boards and never shoots, but fights
   if he's attacked.
 * **Hand to hand.** A fight lasts 3 to 4½ seconds, a turn or so, so both captains see a boarding developing and
   can answer it: send more men, call them home, open with grape, cast off. Every fight is one man against one:
