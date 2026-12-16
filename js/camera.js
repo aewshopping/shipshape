@@ -5,6 +5,10 @@
 // World x runs to the right and world y down the screen.
 
 import { damp } from './util.js';
+import { ART_CAP, artLevel, scaleFor } from './pixels.js';
+
+/** Seconds after the last pinch or wheel before the glass settles to a whole pixel size. */
+const SETTLE_AFTER = 0.25;
 
 /** How close the glass is drawn: 1 frames both ships, more pulls in on one of them. */
 export const VIEWS = [
@@ -27,6 +31,7 @@ export class CameraRig {
     this.h = 1;
     this.manual = false;     // the player has panned or zoomed: stop framing for him
     this.bounds = null;      // the box last framed: looking about stays near it
+    this.zoomHeld = 0;       // seconds before a pinched zoom settles
   }
 
   get view() {
@@ -53,11 +58,23 @@ export class CameraRig {
 
   /**
    * Farthest and closest the glass can be drawn, in pixels per world unit:
-   * from the whole fight down to a single sailor standing a good part of the
-   * screen high.
+   * from the whole fight down to a sailor drawn in all his detail, each pixel
+   * of him PIXEL screen pixels across (closer than that would only blow the
+   * pixels up).
    */
   get #limits() {
-    return { min: this.h / 960, max: Math.min(this.w, this.h) / 5 };
+    return { min: this.h / 960, max: scaleFor(ART_CAP) };
+  }
+
+  /**
+   * The nearest scale to `s` where a level of detail is drawn exactly, so
+   * the pixel art is crisp and even when the glass is still.
+   */
+  #settled(s) {
+    const { min, max } = this.#limits;
+    let want = scaleFor(artLevel(s));
+    if (want > max * 1.0001) want = scaleFor(artLevel(s) / 2 ** (1 / 8));
+    return want < min ? s : want;
   }
 
   /** Zoom by `factor` keeping the sea under the screen point (px, py) still. */
@@ -65,6 +82,7 @@ export class CameraRig {
     const before = this.toWorld(px, py);
     const { min, max } = this.#limits;
     this.scale = Math.min(max, Math.max(min, this.scale * factor));
+    this.zoomHeld = SETTLE_AFTER;
     const after = this.toWorld(px, py);
     this.x += before.x - after.x;
     this.y += before.y - after.y;
@@ -87,7 +105,7 @@ export class CameraRig {
       this.x = Math.min(b.maxX + m, Math.max(b.minX - m, this.x));
       this.y = Math.min(b.maxY + m, Math.max(b.minY - m, this.y));
     }
-    this.goal = { x: this.x, y: this.y, scale: this.scale };
+    this.goal = { x: this.x, y: this.y, scale: this.zoomHeld > 0 ? this.scale : this.goal.scale };
   }
 
   setViewport(w, h) {
@@ -110,22 +128,23 @@ export class CameraRig {
     // Never so close that a ship fills the screen, nor so far that she's a speck.
     let scale = Math.min(usableW / (2 * halfW), usableH / (2 * halfH));
     scale = Math.min(this.h / 150, Math.max(this.h / 960, scale));
+    const near = scaleFor(ART_CAP);
     let cx = (box.minX + box.maxX) / 2;
     let cy = (box.minY + box.maxY) / 2;
     const zoom = this.view.zoom;
     if (zoom > 1 && focus) {
-      scale = Math.min(scale * zoom, Math.min(this.w, this.h) / 40);
+      scale = Math.min(scale * zoom, Math.min(this.w, this.h) / 40, near);
       cx = focus.x;
       cy = focus.y;
     }
     // Shift so the box sits in the middle of the unpadded area.
     this.goal.x = cx - (padLeft - padRight) / 2 / scale;
     this.goal.y = cy - (padTop - padBottom) / 2 / scale;
-    this.goal.scale = scale;
+    this.goal.scale = this.#settled(scale);
     if (immediate) {
       this.x = this.goal.x;
       this.y = this.goal.y;
-      this.scale = scale;
+      this.scale = this.goal.scale;
     }
   }
 
@@ -135,6 +154,11 @@ export class CameraRig {
 
   /** Ease toward the goal; the scale eases in proportion, so zooming feels even. */
   update(dt) {
+    // Once the player stops pinching, ease onto the nearest whole pixel size.
+    if (this.zoomHeld > 0) {
+      this.zoomHeld -= dt;
+      if (this.zoomHeld <= 0) this.goal.scale = this.#settled(this.scale);
+    }
     const k = damp(3.2, dt);
     this.x += (this.goal.x - this.x) * k;
     this.y += (this.goal.y - this.y) * k;

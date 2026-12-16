@@ -27,6 +27,23 @@ function insideFootprint(lx, ly) {
   return lx >= -half && lx <= half && Math.abs(ly) <= halfWidthAt(lx);
 }
 
+/**
+ * How far from her middle any part of her that shot can strike reaches: the
+ * hull's footprint (as `insideFootprint` judges it) or the rigging, whichever
+ * is further. A ball further off than this can't touch her.
+ */
+const SHOT_REACH = Math.max(
+  Math.hypot(SHIP.length / 2, SHIP.beam / 2 + 0.5),
+  Math.hypot(Math.max(-RIGGING.xMin, RIGGING.xMax), RIGGING.halfWidth),
+) + 0.5;
+
+/** Whether a ball at (x, y) is too far from her to strike hull or rigging: a cheap test, before the exact ones. */
+export function beyondShot(ship, x, y) {
+  const dx = x - ship.x;
+  const dy = y - ship.y;
+  return dx * dx + dy * dy > SHOT_REACH * SHOT_REACH;
+}
+
 /** Is a world point (x, y, height h) inside the hull? */
 export function insideHull(ship, x, y, h = 0) {
   if (h > HULL.top) return false;
@@ -80,16 +97,44 @@ export function insideRigging(ship, x, y, h) {
 
 // ---------------------------------------------------------------- collisions
 
-/** World-space hull outline of a ship (convex, counter-clockwise in screen space). */
-export function hullPolygon(ship) {
+/** How far the hull's furthest corner lies from her middle: hulls whose middles are further apart than twice this can't touch. */
+const HULL_RADIUS = Math.max(...HULL.outline.map(([lx, ly]) => Math.hypot(lx, ly)));
+
+/**
+ * Whether two hulls are further apart than `gap` at their nearest, judged
+ * cheaply by their middles alone: true only when they certainly are.
+ */
+export function hullsApart(a, b, gap = 0) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const far = 2 * HULL_RADIUS + gap;
+  return dx * dx + dy * dy > far * far;
+}
+
+/**
+ * Her hull outline in the world and the outward normal of each edge, worked out
+ * once for wherever she lies and kept on her until she moves or turns (many
+ * pairs of ships ask for it each step). Callers must not change it.
+ */
+function hullShape(ship) {
+  const k = ship.hullCache;
+  if (k && k.x === ship.x && k.y === ship.y && k.h === ship.heading) return k;
   const c = Math.cos(ship.heading);
   const s = Math.sin(ship.heading);
-  return HULL.outline.map(([lx, ly]) => ({
+  const poly = HULL.outline.map(([lx, ly]) => ({
     x: ship.x + lx * c - ly * s,
     y: ship.y + lx * s + ly * c,
     lx,
     ly,
   }));
+  const shape = { x: ship.x, y: ship.y, h: ship.heading, poly, normals: edgeNormals(poly) };
+  ship.hullCache = shape;
+  return shape;
+}
+
+/** World-space hull outline of a ship (convex, counter-clockwise in screen space). Shared: don't change it. */
+export function hullPolygon(ship) {
+  return hullShape(ship).poly;
 }
 
 function edgeNormals(poly) {
@@ -122,11 +167,11 @@ function edgeNormals(poly) {
  *   edge: index of the struck edge on the struck ship's outline.
  */
 export function hullContact(a, b) {
-  const pa = hullPolygon(a);
-  const pb = hullPolygon(b);
+  if (hullsApart(a, b)) return null;
+  const A = hullShape(a);
+  const B = hullShape(b);
   let best = null;
-  for (const [striker, sp, struck, tp] of [[a, pa, b, pb], [b, pb, a, pa]]) {
-    const normals = edgeNormals(tp);
+  for (const [striker, sp, struck, tp, normals] of [[a, A.poly, b, B.poly, B.normals], [b, B.poly, a, A.poly, A.normals]]) {
     for (const v of sp) {
       let maxD = -Infinity;
       let edge = -1;
@@ -156,11 +201,14 @@ export function hullContact(a, b) {
  * `normal`, a unit vector pointing from b toward a.
  */
 export function hullOverlap(a, b) {
-  const pa = hullPolygon(a);
-  const pb = hullPolygon(b);
+  if (hullsApart(a, b)) return null;
+  const A = hullShape(a);
+  const B = hullShape(b);
+  const pa = A.poly;
+  const pb = B.poly;
   let depth = Infinity;
   let normal = null;
-  for (const n of [...edgeNormals(pa), ...edgeNormals(pb)]) {
+  for (const n of [...A.normals, ...B.normals]) {
     let minA = Infinity;
     let maxA = -Infinity;
     let minB = Infinity;
@@ -199,15 +247,6 @@ export function edgeFace(edgeIndex) {
   return 'side';
 }
 
-/** The point on segment a-b nearest to p. */
-function nearestOnSegment(p, a, b) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len2 = dx * dx + dy * dy || 1;
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
-  return { x: a.x + dx * t, y: a.y + dy * t };
-}
-
 /**
  * The narrowest gap between two hulls, where a man would jump or a grappling
  * iron be thrown: its width (0 where they touch) and the nearest point of each
@@ -216,22 +255,39 @@ function nearestOnSegment(p, a, b) {
 export function hullGap(a, b) {
   const pa = hullPolygon(a);
   const pb = hullPolygon(b);
-  let best = null;
+  // Every corner of each hull against every edge of the other; the nearest pair wins.
+  // (Worked in plain numbers, not little objects: many pairs of ships ask this each step.)
+  let dist = Infinity;
+  let ax = 0;
+  let ay = 0;
+  let bx = 0;
+  let by = 0;
   const tryPair = (v, poly, vOnA) => {
-    for (let i = 0; i < poly.length; i++) {
-      const q = nearestOnSegment(v, poly[i], poly[(i + 1) % poly.length]);
-      const d = Math.hypot(q.x - v.x, q.y - v.y);
-      if (!best || d < best.dist) best = vOnA ? { dist: d, pa: v, pb: q } : { dist: d, pa: q, pb: v };
+    const n = poly.length;
+    for (let i = 0; i < n; i++) {
+      const p = poly[i];
+      const q = poly[(i + 1) % n];
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      const len2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((v.x - p.x) * dx + (v.y - p.y) * dy) / len2));
+      const nx = p.x + dx * t;
+      const ny = p.y + dy * t;
+      const d = Math.hypot(nx - v.x, ny - v.y);
+      if (d < dist) {
+        dist = d;
+        if (vOnA) { ax = v.x; ay = v.y; bx = nx; by = ny; } else { ax = nx; ay = ny; bx = v.x; by = v.y; }
+      }
     }
   };
   for (const v of pa) tryPair(v, pb, true);
   for (const v of pb) tryPair(v, pa, false);
   const touching = hullContact(a, b) != null;
   return {
-    dist: touching ? 0 : best.dist,
-    pa: { x: best.pa.x, y: best.pa.y },
-    pb: { x: best.pb.x, y: best.pb.y },
-    la: toLocal(a, best.pa.x, best.pa.y),
-    lb: toLocal(b, best.pb.x, best.pb.y),
+    dist: touching ? 0 : dist,
+    pa: { x: ax, y: ay },
+    pb: { x: bx, y: by },
+    la: toLocal(a, ax, ay),
+    lb: toLocal(b, bx, by),
   };
 }

@@ -1,7 +1,7 @@
 # Shipshape: notes for agents
 
 An age-of-sail naval duel for the browser, in the style of *Steambirds*: simultaneous (WEGO) turns, drag to plot
-your course, then both ships play out 3 seconds at once. It's drawn flat and top-down on a 2D canvas, in a bright inked cartoon style. Read
+your course, then both ships play out 3 seconds at once. It's drawn flat and top-down on a 2D canvas, in bright pixel art. Read
 `README.md` first: it is the player-facing rulebook, and the code is expected to match it.
 
 ## Ground rules
@@ -12,15 +12,15 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Mobile first.** It must play on a phone held upright (check 390×664 and 360×640) as well as on a desktop.
   * No tiny text: 15–16 px is the floor for anything a player reads, and buttons are finger-sized (about 44 px or more).
   * Screen space is precious. Prefer reusing an existing panel or button over adding chrome, and check that new
-    UI doesn't cover the ships, the course ring or other controls at both sizes. The title card's how-to list must
-    still fit an iPhone-12-sized screen.
+    UI doesn't cover the ships, the course ring or other controls at both sizes. The title card (a picture, painted
+    by `titleArt.js`, and the two mode buttons: no instructions) must still fit a 360×640 screen.
 * **Both ships play by the same rules.** Equal speed, turning, guns, crew and range. Any new mechanic applies to
   both, and the enemy AI (`ai.js`) should know how to use it (or at least not be blind to it).
 * **Fair information.** The enemy plans its move before seeing yours. The player sees what the enemy's captain
   could see, nothing more. In two-player games neither captain may see the other's orders before the ships sail:
   anything a captain changes while planning must be hidden from the other (see below).
 * **Keep the README in step.** Every change a player can notice (a rule, a number, a control, a panel feature)
-  goes into `README.md`. Player-facing wording in `index.html` (the how-to list) must stay true too.
+  goes into `README.md`. Player-facing wording in `index.html` (labels and button titles) must stay true too.
 * **Plain, nautical comments.** Comments say *why* and read like the rest of the code, in period terms where they
   help (gun captain, heave to, strike her colours). Use the house style of a doc comment above each function or method.
 
@@ -29,7 +29,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `shipArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
@@ -47,11 +47,29 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   the nearest hand is pulled off whatever he was doing to take it. `HELM` in `config.js` places the wheel. The
   captain counts in `crewAlive` but not in `dutyCounts` or the hands free for the guns. `Combat` emits `captain` when
   he falls and `helm` whenever the wheel is left unmanned.
-* **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above, turned to her heading at the
-  map's scale (`shipView.js`). It draws less the smaller she is: no fittings below 2 px a unit, crew as dots below
-  about 4.5, figures (and the wheel standing up among them) above that. The map zooms in until one sailor stands a
-  good part of the screen high, so everything drawn on deck must hold up large. Keep one `ShipArt` per ship (it
-  remembers which way each man faces and how far her wheel is over).
+* **Pixel art.** Everything on the map is pixel art in the 64 colours of `palette.js` (ramps, dark to
+  light; no half-transparent pixels), painted a pixel at a time into small canvases and drawn turned and placed at
+  the screen's own resolution with `imageSmoothingEnabled = false`. `pixels.js` holds the rules: a pixel of art
+  is `PIXEL` (4) CSS pixels up close (from `FULL_AT` pixels of art a unit), growing finer as the view pulls back,
+  with the square root of the zoom, down to `PIXEL_FAR` (1.5), so far views keep their detail (`pixelSize`). The
+  level of detail (`artLevel`, pixels of art a world unit) goes in eight steps to each doubling of art, up to
+  `ART_CAP`, where a sailor is `DETAIL_PX` (24) pixels tall; `scaleFor(art)` is the zoom that draws a level exactly
+  (never `art * PIXEL`). `camera.js` caps the zoom there and settles onto an exact level (`#settled`) a moment after the player stops
+  pinching (`zoomHeld`). Things drawn upright on the screen (men, marks, particles) snap to device pixels with
+  `snapper`. The sun (`SUN`) stands in the upper left of the screen: a ship or gun is lit for one of `BINS` (16)
+  headings to it (`sunBin`), and shadows fall away from it on the water. Each shape is outlined in a darker colour
+  of its own ramp; only the crew have the dark ink outline. The UI, the course, ghost and firing arcs stay smooth
+  vector lines.
+* **One painter for every ship.** `ShipArt` (`shipArt.js`) paints a ship from above at the map's scale
+  (`shipView.js`). `matAt` says what her plan shows at each point ([ramp, tone, layer, part]); `basePlan` paints it
+  per level, sun bin and state of masts, pumps and colours (the slow part, cached), and `shipSprite` adds holes and
+  flooding (`damageKey`; water pools in her waist first, `floodsAt`) and the outlines, giving her deck (`cv`), rig (`top`) and two shadow silhouettes. Guns are
+  painted on their own (`gunSprite`) and drawn between deck and rig, leaping back as they fire (`recoil`).
+  `drawShadow` runs for every ship before any ship is drawn (`game.js` `#draw`). It draws less the smaller she is
+  (`DETAIL`): no fittings below 2 pixels of art a unit, men as single pixels below 1.6, the hand-drawn small
+  pictures up to 7.8, puppets (and the wheel standing up among them) above; below `DETAIL.marker` a marker. While
+  the glass zooms, a level not yet painted isn't painted at once (`#prepare`). Keep one `ShipArt` per ship (it
+  remembers which way each man faces and how far her wheel is over, and her blood pools and shot streaks).
 * **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default, which
   the AI keeps). `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
   about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order, except that boarding and
@@ -61,12 +79,19 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **The condition panel** (`deckView.js`) is figures only, no picture, and kept simple: four figures, at most one
   warning, the repairs under way, and behind a button the crew orders (▲/▼ per duty, Reset). `deck.orders.can(ship)`
   in `game.js` says who may see or change them. Keep it up to date by changing only what changed in the page.
-* **The crew figures** are upright cartoon sprites standing on the top-down deck, always upright on the screen
-  whichever way she heads: `#pose` places hands, feet and props in each man's own frame (forward, to his right, up),
-  and `#figure` draws them with parts nearer to the viewer over his body. Looks come from his number, never his job;
-  only the pose depends on the job.
-* **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, fans, arcs, course and ghost, foam, ships, smoke and
-  shot, markers. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
+* **The crew figures** (`crewArt.js`) are upright pixel sprites standing on the top-down deck, always upright on the
+  screen whichever way she heads, seen in one of four views (`viewFor`, with some hysteresis). Up close each is a
+  puppet (`figureSprite`): a hand-drawn head and body, and arms, legs and props drawn in pixels from the pose that
+  `ShipArt#pose` gives in his own frame (forward, to his right, up; props are pixel shapes, `line`/`dot`/`box`,
+  coloured with `ink()`), parts nearer the viewer over his body; light and shade and the ink outline are worked
+  out after. Sprites are cached by what they show. Further off he's one of the hand-drawn smaller pictures
+  (`smallSprite`). The fallen lie in a `bloodPool` painted in the ship's frame and clipped to her deck. Looks come
+  from his number, never his job; only the pose depends on the job. `raftArt.js` draws the rafts the same way:
+  every man aboard (`raft.men`), each given a place and an attitude for that raft (`planOf`: one hails from a cask,
+  drawn over the rest; others sit, slump, lie, `lyingSprite`, or reach toward the nearest ship, `toward`).
+* **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, ships' shadows, fans, arcs, course and ghost, foam,
+  ships, grapple lines, smoke and shot, markers. Particles (`effects.js`) are squares of the palette; give one
+  `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
   The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`); 🔭 hands it back.
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
@@ -88,7 +113,10 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   `board.crew`, and counts of hands in the fight skip prisoners and rafts (`crewAlive` does). New events:
   `grapple`, `castOff`, `boarded`, `melee`, `captured`, `yield`, `raft`, `rescued`, `tangle`.
   Grapplers stand where `predictMeeting` says the hulls will first come within reach (each ship holding her speed
-  and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s). A hard ram calls `boarding.tangle`: a link
+  and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s for each pair, `meets`). Consorts (ships of
+  one team) skip `#pair` unless a link already holds them (a collision can foul them together). A pair far apart,
+  unlinked and with neither ordered to grapple gets the `FAR` gap instead of `hullGap`: nothing then reads it but
+  the repellers' spot, which needs no measuring. A hard ram calls `boarding.tangle`: a link
   with `ram` set and `tangled` seconds left (the rest of the turn and `RAM.tangleTurns` more), which holds whatever
   the grapplers do, shares their way at once (`grip` 1, the helm at ×`GRAPPLE.helm`) and on expiry becomes a grapple if
   either side is holding, else casts off (`castOff` with `untangled`).
@@ -97,9 +125,17 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   after `boarding.update`, so the lines can't leave one hull inside another. `hullContact` (a corner of one hull
   inside the other) now only decides whether contact is a ram, and where. Anything else that moves a ship by hand
   must run before `#keepApart`.
+* **Every pair, every step, so keep it cheap.** Hull tests run for each pair of ships 60 times a second, which is
+  what grows fastest with a fleet. `hullsApart` (two middles further apart than twice `HULL_RADIUS`) rejects a
+  pair before any exact test, `hullShape` keeps each ship's outline and edge normals until she moves or turns
+  (`ship.hullCache`; never change what `hullPolygon` returns), and `beyondShot` lets a ball skip a ship it can't
+  reach before `insideHull`/`insideRigging`. A shortcut like these must give exactly the same results: check with a
+  seeded run (below).
 * **Lashed ships move as one.** `link.vel` is the mean of both ships' own way (`ownSpeed` along each heading);
   `Ship.velocity`/`#way` blend her own way toward it by `link.grip` (1 at once for a ram lock), so lashed ships make
-  the same way whichever way each points. `haul` gives a pull mostly fore and aft (`GRAPPLE.sideGive`,
+  the same way whichever way each points. While `ship.lash` is set, `Ship.step` caps her speed with `lashWay`,
+  which falls by `GRAPPLE.brake` a second to nothing, so lashed ships come steadily to a stop whatever their orders
+  (the planned speed of the next turn starts from it too). `haul` gives a pull mostly fore and aft (`GRAPPLE.sideGive`,
   `swingGive`) and caps the swing (`maxSwing`); irons re-seat (`reseat`) when a line would run round a hull. Ships
   carry no turning momentum: heading changes only by the helm (×`GRAPPLE.helm` while lashed) and these pulls.
   `push` dies away by `SHIP.pushDrag` along the keel and `SHIP.sideDrag` across it. Lashed ships count as touching
@@ -113,6 +149,15 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Crew pace.** `CREW.runSpeed` is how fast men move on deck and `CREW.animRate` the pace of their drawn movements
   (gait, swings, heaves, pump beat); both are slowed so a boarding can be watched. The work itself (loading,
   pumping, plugging) has its own rates: don't tie those to either.
+* **Room on deck.** Men walking pass through each other, but men standing (`atPost`, or fighting) keep `CREW.room`
+  apart: `Shipboard.#makeRoom` runs over `onDeck()` after each step and steps the free man aside (at
+  `CREW.shuffle`), never one at a fixed post (`FIXED` jobs, the captain) or fighting, except that two men in
+  separate fights both give. The step is kept in `c.nudge` (keyed to his task, easing off over time) and added to
+  where he walks; clear `c.nudge` wherever you set a man's task to where he stands (as `#standBy` does).
+* **Repelling boarders** hold their ground: `#assign` gives each hand the free place in `DECK_GRID` nearest where he
+  stands, at least `MELEE.stand` from the `repel` spot (the irons' anchor while lashed, so it doesn't slide as the
+  hulls grind), keyed by the place so a man keeps his while it's wanted; `boarding.#repel` never sets a goal: a
+  repeller fights only a boarder who comes within `MELEE.reach` of him.
   A ship taken (carried, or struck) is offered to her captor on the result screen (`#prize` in `game.js`,
   `ui.showResult`'s `prize`): sail her (`setPrizeCrew`) or scuttle her (`scuttle`); the computer keeps hers.
 * **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot
@@ -122,7 +167,14 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
   The Kestrel always plans first. After each turn a two-player game sits in phase `'review'` (nothing moves) until
-  **Next Turn**. `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
+  **Next Turn**. The battle is decided only when fewer than two sides are still in the fight (`#inTheFight`: a side
+  holds a ship afloat, `#holder`, her own or one its boarders carried, or has men fighting aboard one); the winner
+  is the side left (`#victor`), even if its own ship went down. A captain whose ship is lost while his boarders fight
+  on has no orders (`#startCaptain` shows **Fight On**; two-player games queue only captains with a ship), his
+  ship's men aboard the enemy keep moving (`Shipboard.updateAway`), and her foe stands to repel them. Then either
+  mode goes to phase `'ending'`: like `'review'`, nothing moves (the sim
+  stops; only `combat` events, such as a prize scuttled, are still handled), so the captains can look over the carnage, and only **Results** (`#finish`, phase `'over'`) brings up the report. ↻ (`restart`)
+  abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
   `computer` for the Black Gannet against the computer; and `crew`) comes from the Muster for Battle
@@ -182,10 +234,18 @@ There is no test suite. Check changes in two ways.
    for (let t = 0; t < TURN_TIME; t += SIM_STEP) { a.step(SIM_STEP); b.step(SIM_STEP); c.update(SIM_STEP, [a, b]); c.takeEvents(); }
    ```
 
-   Average over many runs (it's random) and compare before and after a change. For whole battles, have
+   Average over many runs (it's random) and compare before and after a change. A change that should only make
+   things faster should change nothing at all: replace `Math.random` with a seeded generator, run a few battles, and
+   compare a fingerprint of every event and the ships' final state before and after (2 ships: about 70 µs a sim
+   step on a desktop; 16 ships, 8 a side: about 0.9 ms). For whole battles, have
    `planEnemyMove` from `ai.js` steer both ships. Rough balance, as of the last tuning:
-   * a battle lasts about 15–20 turns (about 16 on average at 40 hands, median about 12, and about the same at
-     20), and nearly all end in a sinking or a strike;
+   * a battle lasts about 26 turns on average at 40 hands (median about 23), since about a third of the round shot
+     striking below the waterline lodges without holing her (`AMMO.round.breach` 0.65). About 1 AI battle in 20 is
+     still undecided after 60 turns: two battered computer captains drifting apart out of range; about 1 in 10 ends
+     with a ship carried by boarders. Before that change and
+     the smaller ram leak, battles averaged about 16 turns (median 12), and nearly all ended in a sinking;
+   * a full-speed ram square into her side (`HOLD.ramLeak` 6) sinks her in about 10 turns; at 18 a second or less
+     closing, her pumps and carpenters nearly always save her;
    * one round-shot broadside at 30 units abeam kills about 7–8 men; grape (half the range, 40 balls a gun, kill chance
      0.315, each going on through a man it hits half the time) about 28 there, about 33 at point blank abeam, about
      28 raking her stern from 10 units, about 26 passing head to head 20 units off, and about 13 at 50 units. In AI
@@ -193,13 +253,17 @@ There is no test suite. Check changes in two ways.
      she bears spent most of it 80–120 units out, where it killed under one man a gun.);
    * about 0.3 masts are lost per battle;
    * the AI heaves to on only about 2% of its turns;
-   * the AI grapples only with a big lead in hands (it doesn't steer for it), so nearly no AI battle ends in a
-     boarding (about 5 grapples in 100 AI battles). A boarding of a full crew defending against an equal one usually
-     fails: repellers on their own deck with their captain alive fight at ×1.1 and shoot the boarders as they come
-     (40 boarding 40: carried about 1 time in 20, the boarders losing about 33 men to 17). Every fight is one on one,
-     so numbers don't swamp the defender's edge. 40 against 25 carries her about 8 times in 10, in about 7 turns;
-     40 against 20 nearly always; a fight lasts 3–4.5 s;
-   * ships passing head to head 11 units a second apart, one ordered to grapple, grapple about 5 times in 6.
+   * the AI grapples only with a big lead in hands (it doesn't steer for it), so few AI battles end in a boarding
+     (about 40 grapples in 100 AI battles, with the longer battles and the irons reaching 20 units; about 5 before).
+     A boarding of a full crew defending against an equal one fails: repellers stand where they are, on their own
+     deck with their captain alive, fight at ×1.1 and shoot the boarders as they come (40 boarding 40: never carried
+     in 40 tries, the boarders losing about 31 men to 12). Every fight is one on one, so numbers don't swamp the
+     defender's edge. 40 against 25 carries her about half the time, in about 8 turns; 40 against 20 about 8 times
+     in 10 (before repellers held their places, about 7 in 10 and nearly always); a fight lasts 3–4.5 s;
+   * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
+     (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a
+     unit inside it); passing head to head at 8 each (16 a second), every time, at about 20; at 12 each (24 a
+     second), never. Hauled in at 4 a second, a 20-unit grapple takes about two turns before men can cross.
 
    If a change moves these a lot, say so and retune deliberately.
 2. **The real page in a browser.** Playwright and Chromium are available. Launch with

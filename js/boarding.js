@@ -9,7 +9,7 @@
 // ship he's on, or on a raft.
 
 import { GRAPPLE, MELEE, RAFT, RAM, SHIP, TURN_TIME } from './config.js';
-import { hullGap, toLocal } from './hitbox.js';
+import { hullGap, hullsApart, toLocal } from './hitbox.js';
 import { deckSpot } from './shipboard.js';
 import { rand } from './util.js';
 
@@ -54,6 +54,9 @@ function predictMeeting(a, b) {
   }
   return null;
 }
+
+/** The gap between ships too far apart to be worth measuring: no reach, no place on either hull. */
+const FAR = Object.freeze({ dist: Infinity, pa: null, pb: null, la: Object.freeze({ x: 0, y: 0 }), lb: Object.freeze({ x: 0, y: 0 }) });
 
 /** How hard a ship is to swing, for her mass: a plank of her length and beam turning about its middle. */
 const SWING = (SHIP.length ** 2 + SHIP.beam ** 2) / 12;
@@ -123,7 +126,7 @@ export class Boarding {
     this.fights = [];     // men fighting hand to hand, one against one: { sides: [[a], [b]], deck, t }
     this.rafts = [];      // { id, x, y, vx, vy, men, age }
     this.throwing = new Map(); // ship -> seconds her grapplers have stood ready at the rail
-    this.meet = null;     // where the ships will meet, as last judged (#meeting)
+    this.meets = new Map(); // each pair's meeting place, as last judged (#meeting)
   }
 
   reset() {
@@ -131,7 +134,7 @@ export class Boarding {
     this.fights.length = 0;
     this.rafts.length = 0;
     this.throwing.clear();
-    this.meet = null;
+    this.meets.clear();
   }
 
   /** The lashing between two ships, if they're grappled. */
@@ -154,7 +157,13 @@ export class Boarding {
     this.#abandonShips(ships, events);
     this.#swings(dt, events);
     for (let i = 0; i < ships.length; i++) {
-      for (let j = i + 1; j < ships.length; j++) this.#pair(dt, ships[i], ships[j], events);
+      for (let j = i + 1; j < ships.length; j++) {
+        const a = ships[i];
+        const b = ships[j];
+        // Consorts don't grapple or board each other; but hulls fouled in a collision are worked free all the same.
+        if (a.team === b.team && !this.linkOf(a, b)) continue;
+        this.#pair(dt, a, b, events);
+      }
     }
     this.#boarders(ships, events);
     this.#fight(dt, events);
@@ -208,10 +217,11 @@ export class Boarding {
    * every tenth of a second.
    */
   #meeting(dt, a, b) {
-    const m = this.meet;
-    if (m && m.a === a && m.b === b && (m.age += dt) < 0.1) return m.at;
+    const key = `${a.id}|${b.id}`;
+    const m = this.meets.get(key);
+    if (m && (m.age += dt) < 0.1) return m.at;
     const at = predictMeeting(a, b);
-    this.meet = { a, b, age: 0, at };
+    this.meets.set(key, { age: 0, at });
     return at;
   }
 
@@ -219,11 +229,19 @@ export class Boarding {
   #pair(dt, a, b, events) {
     let link = this.linkOf(a, b);
     if (a.sinking || b.sinking) {
-      // Cut away from a ship going down.
+      // Cut away from a ship going down; her boarders left aboard the other fight on, and are repelled.
       if (link) this.#castOff(link, events);
+      for (const [s, o] of [[a, b], [b, a]]) {
+        if (!s.alive) continue;
+        const invaders = o.board.crew.filter((c) => standing(c) && c.aboard === s.board);
+        if (invaders.length) s.melee.repel = centroid(invaders);
+      }
       return;
     }
-    const gap = hullGap(a, b);
+    // Ships far apart, neither lashed nor ordered to grapple, need no measuring:
+    // nothing below asks how far apart they are but the grapplers.
+    const gap = !link && !a.activeOrders.grapple && !b.activeOrders.grapple && hullsApart(a, b, GRAPPLE.standBy + 1)
+      ? FAR : hullGap(a, b);
     const va = a.velocity;
     const vb = b.velocity;
     const rel = Math.hypot(va.x - vb.x, va.y - vb.y);
@@ -340,9 +358,13 @@ export class Boarding {
       }
       const invaders = o.board.crew.filter((c) => standing(c) && c.aboard === s.board);
       const theirs = o.board.crew.some(standing);
-      // Where boarders come over the side: where the ships are nearest, or (if
-      // they're no longer lashed) where the boarders already aboard her stand.
-      const spot = link?.crossable || !invaders.length ? deckSpot(mine.x, mine.y, 0.6) : centroid(invaders);
+      // Where boarders come over the side: where the irons bit, while she's lashed (it
+      // shifts only if the irons do, so her repellers keep their places as the hulls
+      // grind and swing); else where the ships are nearest, or (if they're no longer
+      // lashed) where the boarders already aboard her stand.
+      const bit = link && (s === link.a ? link.la : link.lb);
+      const spot = bit ? deckSpot(bit.x, bit.y, 0.6)
+        : link?.crossable || !invaders.length ? deckSpot(mine.x, mine.y, 0.6) : centroid(invaders);
       if (s.activeOrders.board) {
         if ((link || invaders.length) && theirs) m.muster = spot;
       } else if (link || invaders.length) {
@@ -429,6 +451,7 @@ export class Boarding {
   /** A boarder with nobody free to fight stands fast where he is. */
   #standBy(c) {
     c.goal = null;
+    c.nudge = null; // where he stands now is his place: stepping aside from his mates has done its work
     if (c.aboard && c.task) {
       c.task.x = c.x;
       c.task.y = c.y;
@@ -451,6 +474,7 @@ export class Boarding {
     c.x = start.x;
     c.y = start.y;
     c.goal = null;
+    c.nudge = null;
     c.aboard = across === c.home ? null : across.board;
     c.task = c.aboard ? { key: 'aboard', job: 'board', x: land.x, y: land.y, target: null, duty: 'boarding' } : null;
     if (!c.aboard) c.job = 'idle';
@@ -485,24 +509,21 @@ export class Boarding {
   }
 
   /**
-   * A man standing to repel boarders keeps his place and his musket, but goes
-   * at a boarder who comes near him and isn't already fighting one of his
-   * shipmates: man to man, never two on one.
+   * A man standing to repel boarders holds his ground and plies his musket:
+   * he never leaves his place to go at a boarder. Only one who comes right up
+   * to him, and isn't already fighting one of his shipmates, does he meet
+   * hand to hand: man to man, never two on one.
    */
   #repel(c, home, onDeck) {
+    c.goal = null;
     let target = null;
-    let best = MELEE.join ** 2;
+    let best = MELEE.reach ** 2;
     for (const e of onDeck) {
       if (e.team === c.team || e.swing || e.fight) continue;
       const d = (e.x - c.x) ** 2 + (e.y - c.y) ** 2;
-      if (d < best) { best = d; target = e; }
+      if (d <= best) { best = d; target = e; }
     }
-    if (!target) {
-      c.goal = null;
-      return;
-    }
-    c.goal = { x: target.x, y: target.y };
-    if (Math.sqrt(best) <= MELEE.reach) this.#engage(c, target, home);
+    if (target) this.#engage(c, target, home);
   }
 
   /** How hard a man fights, on the deck of `deck`. */
@@ -570,15 +591,15 @@ export class Boarding {
    * A boarded ship yields when her men are too few against the enemy on her
    * deck: all her men count while the ships are lashed together, only those
    * on her own deck once they're apart. Boarders cut off on the enemy's deck
-   * yield when they're too few against her men there.
+   * (the ships apart, or their own ship gone down) yield when they're too few
+   * against her men there.
    */
   #surrender(ships, events) {
     for (const s of ships) {
-      if (!s.alive) continue;
       const o = ships.find((x) => x !== s);
       if (!o) continue;
       const lashed = this.crossable(s, o);
-      const invaders = o.board.crew.filter((c) => standing(c) && c.aboard === s.board).length;
+      const invaders = s.alive ? o.board.crew.filter((c) => standing(c) && c.aboard === s.board).length : 0;
       if (invaders) {
         const mine = s.board.crew.filter((c) => standing(c) && (lashed || !c.aboard)).length;
         const limit = s.board.captain.alive ? MELEE.surrenderCaptain : MELEE.surrender;
@@ -633,6 +654,7 @@ export class Boarding {
       if (standing(c) && c.aboard === s.board) {
         c.job = 'prize';
         c.goal = null;
+        c.nudge = null;
         if (c.task) c.task = { ...c.task, job: 'prize', x: c.x, y: c.y };
       }
     }
@@ -669,6 +691,7 @@ export class Boarding {
       c.fight = null;
       c.swing = null;
       c.goal = null;
+      c.nudge = null;
       if (ship === captor) {
         c.aboard = null;
         c.task = null;

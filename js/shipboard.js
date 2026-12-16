@@ -19,7 +19,7 @@
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, AMMO, CREW, HELM, HOLD, MASTS, RIG, SHOT, MUSKET, HULL, TURN_TIME, SIDES, DUTIES, GRAPPLE } from './config.js';
+import { GUNS, AMMO, CREW, HELM, HOLD, MASTS, RIG, SHOT, MUSKET, HULL, TURN_TIME, SIDES, DUTIES, GRAPPLE, MELEE } from './config.js';
 import { rand, clamp01, lerp } from './util.js';
 
 // Starboard half of the hull outline, stern to bow.
@@ -76,6 +76,27 @@ function railSpots(side) {
   return [0.6, 1.6].flatMap((inset) => xs.map((x) => ({ x, y: s * (deckHalfWidth(x) - inset) })));
 }
 const RAIL = { port: railSpots('port'), starboard: railSpots('starboard') };
+
+/**
+ * Places across her deck, a man's width apart, where hands can form up to
+ * repel boarders: clear of the guns, the pumps, the wheel and the masts.
+ */
+function deckGrid() {
+  const spots = [];
+  const busy = [...GUNS.xs.map((x) => [x, null]), ...HOLD.pumps, [HELM.stand, 0], ...MASTS.map((m) => [m.x, 0])];
+  for (let x = -15; x <= 16; x += 1.1) {
+    const hw = deckHalfWidth(x) - 0.9;
+    for (let y = -hw; y <= hw + 1e-6; y += 1.1) {
+      if (busy.some(([bx, by]) => Math.abs(bx - x) < 1 && (by === null ? Math.abs(y) > hw - 1.8 : Math.abs(by - y) < 1.4))) continue;
+      spots.push({ id: spots.length, x, y });
+    }
+  }
+  return spots;
+}
+const DECK_GRID = deckGrid();
+
+/** Jobs that keep a man at one exact place (a gun, a pump, the wheel...): others step aside for him. */
+const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'helm', 'grapple']);
 
 let holeId = 1;
 
@@ -402,6 +423,12 @@ export class Shipboard {
       return res;
     }
     if (h < HOLD.waterline) {
+      if (Math.random() >= (kind.breach ?? 1)) {
+        // It buries itself in her thick lower planking, and the sea stays out.
+        res.lodged = true;
+        this.traces.push({ x0: start.x, y0: start.y, x1: entry.x, y1: entry.y, age: 0, below: true });
+        return res;
+      }
       res.leak = kind.leak * mult * rand(0.8, 1.2);
       this.#addHole(entry.x, entry.y, res.leak, true);
       this.traces.push({ x0: start.x, y0: start.y, x1: entry.x, y1: entry.y, age: 0, below: true });
@@ -534,6 +561,50 @@ export class Shipboard {
   // -------------------------------------------------------------- update
 
   /**
+   * A man makes for his goal (an enemy, or the place to cross), or else for his
+   * post: the task he's walking to once he stands there, or null while he's
+   * still on his way or has nowhere to go.
+   */
+  #walk(c, dt) {
+    const t = c.goal ?? c.task;
+    if (!t) return null;
+    // Where he stands at his post: a little aside from it, if he has had to make room for a shipmate.
+    if (c.nudge && (c.goal || c.nudge.key !== c.task.key)) c.nudge = null;
+    const tx = t.x + (c.nudge?.x ?? 0);
+    const ty = t.y + (c.nudge?.y ?? 0);
+    const dx = tx - c.x;
+    const dy = ty - c.y;
+    const d = Math.hypot(dx, dy);
+    const step = CREW.runSpeed * dt;
+    c.atPost = d <= step;
+    if (!c.atPost) {
+      c.x += (dx / d) * step;
+      c.y += (dy / d) * step;
+      return null;
+    }
+    c.x = tx;
+    c.y = ty;
+    return t;
+  }
+
+  /**
+   * Her men still fighting aboard the enemy after she is lost (going down, or
+   * struck): no orders reach them from her any more, but they fight on where
+   * they are, making for the enemy as before, and her dead are still counted.
+   */
+  updateAway(dt) {
+    for (const c of this.crew) {
+      if (!c.alive) {
+        c.deadFor += dt;
+        continue;
+      }
+      c.firedAge += dt;
+      if (!c.aboard || c.prisoner || c.raft || c.fight || c.swing) continue;
+      this.#walk(c, dt);
+    }
+  }
+
+  /**
    * Advance the crew's work and the water in the hold. `sit` is what her
    * officers know of the fight: `facing`, the side the enemy is on (where the
    * muskets line the rail), and `active`, the batteries that could bear on
@@ -558,21 +629,8 @@ export class Shipboard {
       else c.firedAge += dt;
       // Prisoners and men adrift do nothing; a man fighting hand to hand stands his ground.
       if (!c.alive || c.prisoner || c.raft || c.fight || c.swing) continue;
-      // A boarder makes for his goal (an enemy, or the place to cross); everyone else for his post.
-      const t = c.goal ?? c.task;
+      const t = this.#walk(c, dt);
       if (!t) continue;
-      const dx = t.x - c.x;
-      const dy = t.y - c.y;
-      const d = Math.hypot(dx, dy);
-      const step = CREW.runSpeed * dt;
-      c.atPost = d <= step;
-      if (!c.atPost) {
-        c.x += (dx / d) * step;
-        c.y += (dy / d) * step;
-        continue;
-      }
-      c.x = t.x;
-      c.y = t.y;
       if (c.aboard || c.job === 'board' || c.job === 'grapple') continue; // fighting, or holding the irons
       if (c.job === 'gun' || c.job === 'standby') t.target.crewHere++;
       else if (c.job === 'pump') t.target.crew++;
@@ -591,6 +649,7 @@ export class Shipboard {
     }
 
     this.water = Math.max(0, Math.min(HOLD.capacity, this.water + (this.inflow - this.pumping) * dt));
+    this.#makeRoom(dt);
 
     for (const m of this.masts) if (!m.up) m.fallAge += dt;
     for (const list of [this.traces, this.casualties]) {
@@ -599,6 +658,70 @@ export class Shipboard {
         if (list[i].age > 4) list.splice(i, 1);
       }
     }
+  }
+
+  /**
+   * Men standing on her deck (hers, and any boarders) don't stand in one
+   * another's boots. A man walking passes through the crowd; once he stands,
+   * anyone closer than `CREW.room` steps aside, a little at a time. A man at
+   * a gun, a pump or the wheel, or fighting, holds his place, and the other
+   * gives way; two free men, or two men in separate fights, each give half. He keeps the step aside (`nudge`)
+   * while he holds the same post, easing back toward it as room opens up.
+   */
+  #makeRoom(dt) {
+    const men = this.onDeck().filter((c) => c.alive && !c.swing && (c.fight || c.atPost));
+    const room = CREW.room;
+    const most = CREW.shuffle * dt;
+    const ease = Math.exp(-0.3 * dt);
+    const fixed = (c) => !!c.fight || c.captain || FIXED.has(c.job) || !c.task;
+    for (const c of men) {
+      if (c.nudge) {
+        c.nudge.x *= ease;
+        c.nudge.y *= ease;
+      }
+    }
+    for (let i = 0; i < men.length; i++) {
+      const a = men[i];
+      for (let j = i + 1; j < men.length; j++) {
+        const b = men[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        if (Math.abs(dx) >= room || Math.abs(dy) >= room) continue;
+        let d = Math.hypot(dx, dy);
+        if (d >= room) continue;
+        // Two men each fighting his own fight shoulder each other apart like any two free men.
+        const brawl = a.fight && b.fight;
+        const fa = !brawl && fixed(a);
+        const fb = !brawl && fixed(b);
+        if (fa && fb) continue;
+        if (d < 1e-3) {
+          // Standing in the very same spot: part them by their numbers, so each goes his own way.
+          const ang = (a.id * 2.4 + b.id * 1.3) % (Math.PI * 2);
+          dx = Math.cos(ang);
+          dy = Math.sin(ang);
+          d = 1;
+        }
+        const push = Math.min(room - Math.min(d, room), most);
+        const ux = dx / d;
+        const uy = dy / d;
+        const sa = fa ? 0 : fb ? 1 : 0.5;
+        this.#stepAside(a, -ux * push * sa, -uy * push * sa);
+        this.#stepAside(b, ux * push * (1 - sa), uy * push * (1 - sa));
+      }
+    }
+  }
+
+  /** Move a standing man aside by (dx, dy), keeping him on the deck, and remember it against his post. */
+  #stepAside(c, dx, dy) {
+    if (!dx && !dy) return;
+    const p = deckSpot(c.x + dx, c.y + dy, 0.4);
+    const mx = p.x - c.x;
+    const my = p.y - c.y;
+    c.x = p.x;
+    c.y = p.y;
+    if (!c.nudge || c.nudge.key !== c.task.key) c.nudge = { key: c.task.key, x: 0, y: 0 };
+    c.nudge.x += mx;
+    c.nudge.y += my;
   }
 
   #work(c, dt) {
@@ -707,13 +830,36 @@ export class Shipboard {
         add(rank('boarding') + i * 1e-3, slot(`b${i}`, 'board', p.x, p.y, muster, 'boarding'));
       }
     } else if (repel) {
-      for (let i = 0; i < posts; i++) {
-        const ring = Math.floor(i / 8);
-        const a = (i % 8) * (Math.PI / 4) + ring * 0.4;
-        const r = 3.5 + ring * 1.5;
-        const p = deckSpot(repel.x + Math.cos(a) * r, repel.y + Math.sin(a) * r, 0.9);
-        add(rank('repel') + i * 1e-3, slot(`rp${i}`, 'repel', p.x, p.y, repel, 'repel'));
+      // Standing to repel, each man takes the place nearest where he already
+      // stands, so long as it's clear of where the boarders come over and land:
+      // there he holds his ground and shoots, and lets the boarders come to him.
+      // Nobody crosses the deck to muster; a man inside that ground steps back
+      // out of it. Each place is keyed by the place, not by who's nearest, so a
+      // man keeps his while it's still wanted, however the boarders move. Posts
+      // held by men fighting stay theirs.
+      const open = DECK_GRID.filter((p) => Math.hypot(p.x - repel.x, p.y - repel.y) >= MELEE.stand);
+      const taken = new Set();
+      const mine = [];
+      for (const c of this.crew) {
+        const key = c.alive && c.fight && !c.aboard ? c.task?.key : null;
+        if (key?.startsWith('rp')) taken.add(Number(key.slice(2)));
       }
+      const hands = alive
+        .map((c) => ({ c, d: Math.min(...open.map((p) => Math.hypot(p.x - c.x, p.y - c.y))) }))
+        .sort((u, v) => u.d - v.d);
+      for (const { c } of hands) {
+        let best = null;
+        let bd = Infinity;
+        for (const p of open) {
+          if (taken.has(p.id)) continue;
+          const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2;
+          if (d < bd) { bd = d; best = p; }
+        }
+        if (!best) break;
+        taken.add(best.id);
+        mine.push(best);
+      }
+      mine.forEach((p, i) => add(rank('repel') + i * 1e-3, slot(`rp${p.id}`, 'repel', p.x, p.y, repel, 'repel')));
     }
 
     // Pumps: man them all once there's water in the hold, enough to match any inflow otherwise.

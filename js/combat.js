@@ -5,7 +5,7 @@
 
 import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD, MUSKET } from './config.js';
 import { arcTarget } from './ship.js';
-import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal } from './hitbox.js';
+import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 import { Boarding } from './boarding.js';
 
@@ -371,9 +371,10 @@ export class Combat {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
       } else if (s.board.crewAlive <= s.board.strikeAt || s.board.workingGuns <= CREW.strikeGuns) {
-        // With the enemy alongside or aboard, she is carried and her people made prisoner.
-        const by = ships.find((o) => o !== s && o.alive);
-        if (by && this.boarding.boardedBy(s, by)) this.boarding.carry(s, by, this.events);
+        // With the enemy alongside or aboard, she is carried and her people made prisoner
+        // (even by boarders whose own ship has gone down under them).
+        const by = ships.find((o) => o !== s && (o.alive || o.sinking) && this.boarding.boardedBy(s, o));
+        if (by) this.boarding.carry(s, by, this.events);
         else {
           s.strike();
           this.events.push({ type: 'struck', ship: s });
@@ -462,7 +463,7 @@ export class Combat {
 
       let consumed = false;
       for (const s of ships) {
-        if (s === b.owner || s.sinkTime > 3) continue;
+        if (s === b.owner || s.sinkTime > 3 || beyondShot(s, b.x, b.y)) continue;
 
         if (insideHull(s, b.x, b.y, b.h)) {
           const face = entryFace(s, p0, b);

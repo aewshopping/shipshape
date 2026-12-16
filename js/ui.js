@@ -78,13 +78,18 @@ export class UI {
     for (const [t, el] of Object.entries(this.cardEls)) el.classList.toggle('active', t === team);
   }
 
-  /** The start screen; `onPick('one' | 'two')` when a mode is chosen. */
+  /** The start screen (a picture and the choice of mode); `onPick('one' | 'two')` when a mode is chosen. */
   showTitle(onPick) {
     this.overlay.innerHTML = this.titleHTML;
     this.overlay.classList.remove('hidden', 'curtain');
     document.body.classList.add('title');
     this.overlay.querySelector('#btn-play1').addEventListener('click', () => onPick('one'), { once: true });
     this.overlay.querySelector('#btn-play2').addEventListener('click', () => onPick('two'), { once: true });
+  }
+
+  /** The canvas the start screen's picture is painted on, while it's shown. */
+  titleCanvas() {
+    return this.overlay.querySelector('.title-art');
   }
 
   /**
@@ -197,7 +202,7 @@ export class UI {
 
   onGo(cb) { this.go.addEventListener('click', cb); }
 
-  /** Restart takes two taps: the first arms it for a few seconds. */
+  /** Abandoning the battle takes two taps: the first arms it for a few seconds. */
   onRestart(cb) {
     const btn = this.restartBtn;
     let timer = null;
