@@ -116,7 +116,7 @@ export const AMMO = Object.freeze({
     name: 'Chain shot',
     leak: 0.5,          // two half-balls on a chain: poor against oak
     pen: [4, 2],
-    cloth: 0.27,        // but scythes through rigging
+    cloth: 0.405,       // but scythes through rigging and canvas
     mast: 0.3,
     range: 0.75,        // tumbles, so it carries less far
     spread: 1.5,
