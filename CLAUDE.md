@@ -167,7 +167,12 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
   The Kestrel always plans first. After each turn a two-player game sits in phase `'review'` (nothing moves) until
-  **Next Turn**. Once a ship is lost, either mode goes to phase `'ending'`: like `'review'`, nothing moves (the sim
+  **Next Turn**. The battle is decided only when fewer than two sides are still in the fight (`#inTheFight`: a side
+  holds a ship afloat, `#holder`, her own or one its boarders carried, or has men fighting aboard one); the winner
+  is the side left (`#victor`), even if its own ship went down. A captain whose ship is lost while his boarders fight
+  on has no orders (`#startCaptain` shows **Fight On**; two-player games queue only captains with a ship), his
+  ship's men aboard the enemy keep moving (`Shipboard.updateAway`), and her foe stands to repel them. Then either
+  mode goes to phase `'ending'`: like `'review'`, nothing moves (the sim
   stops; only `combat` events, such as a prize scuttled, are still handled), so the captains can look over the carnage, and only **Results** (`#finish`, phase `'over'`) brings up the report. ↻ (`restart`)
   abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.

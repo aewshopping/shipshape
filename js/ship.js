@@ -239,6 +239,7 @@ export class Ship {
       else this.contacts.set(id, t - dt);
     }
     if (this.alive) this.board.update(dt, { facing: this.#facing(), active: this.#activeSides(), ...this.melee });
+    else this.board.updateAway(dt);
   }
 
   /** The hold is full: she founders. */

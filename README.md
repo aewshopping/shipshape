@@ -46,7 +46,12 @@ art.
   The computer chose its move (and its shots) before seeing yours.
 * **Watch speed.** While a turn plays out, the big button shows the watch speed: tap it (or press **T**) to switch
   between ½×, 1× and 2×. The game remembers your choice.
-* **After the battle.** When a ship sinks, strikes her colours or is carried, the battle is decided, but the report
+* **It's not over until it's over.** The battle goes on as long as both sides are still in the fight: holding a
+  ship afloat, or with boarders still fighting on the enemy's deck. If your ship goes down (or strikes) while your
+  boarders are aboard the enemy, they fight on: you have no orders to give, so tap **Fight On** to watch each turn
+  (in a two-player game only the other captain plans). If they carry her, you win, and she is your prize; if
+  they're killed or yield, you lose.
+* **After the battle.** Once only one side (or neither) is left in the fight, the battle is decided, but the report
   waits. The ships heave to, as at the end of every turn, the loser goes down, and you can look over the carnage for as long as you like: pan,
   zoom in on either deck, open either ship's condition panel. Then tap **Results** (or press Enter) for the battle
   report.
@@ -346,11 +351,12 @@ her colours.
   can't be picked out by a marksman. "Hand to hand: 3 killed" goes up over the ship who lost them. Against an even
   crew standing to repel, a boarding usually fails; with a clear lead in hands it carries her in about seven turns.
 * **Carried by boarders.** A boarded ship yields when her men number less than half the enemy on her deck, or
-  less than a quarter while her captain lives. While the ships are lashed together all her men count, wherever
+  less than a quarter while her captain lives, or strikes with boarders aboard (even if their own ship has gone
+  down). While the ships are lashed together all her men count, wherever
   they are; once they drift apart, only those on her own deck. Every man of hers still standing is made prisoner:
   in her own hold, or in the enemy's if he was aboard her. The boarders become her prize crew.
-* **Cut off.** If the ships drift apart with boarders on the enemy's deck (their grapplers dead or cast off),
-  those boarders can't get home. They fight on while they number at least half of her men on that deck, and
+* **Cut off.** If the ships drift apart with boarders on the enemy's deck (their grapplers dead or cast off), or
+  their own ship goes down under them, those boarders can't get home. They fight on while they number at least half of her men on that deck, and
   surrender as soon as they don't, to sit out the battle as prisoners in her hold. If the ships grapple again, the
   usual rules apply again.
 * **The prize.** Take a ship and the result screen asks what to do with her. **Sail her** keeps her as your prize.

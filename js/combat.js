@@ -371,9 +371,10 @@ export class Combat {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
       } else if (s.board.crewAlive <= s.board.strikeAt || s.board.workingGuns <= CREW.strikeGuns) {
-        // With the enemy alongside or aboard, she is carried and her people made prisoner.
-        const by = ships.find((o) => o !== s && o.alive);
-        if (by && this.boarding.boardedBy(s, by)) this.boarding.carry(s, by, this.events);
+        // With the enemy alongside or aboard, she is carried and her people made prisoner
+        // (even by boarders whose own ship has gone down under them).
+        const by = ships.find((o) => o !== s && (o.alive || o.sinking) && this.boarding.boardedBy(s, o));
+        if (by) this.boarding.carry(s, by, this.events);
         else {
           s.strike();
           this.events.push({ type: 'struck', ship: s });

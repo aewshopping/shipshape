@@ -561,6 +561,50 @@ export class Shipboard {
   // -------------------------------------------------------------- update
 
   /**
+   * A man makes for his goal (an enemy, or the place to cross), or else for his
+   * post: the task he's walking to once he stands there, or null while he's
+   * still on his way or has nowhere to go.
+   */
+  #walk(c, dt) {
+    const t = c.goal ?? c.task;
+    if (!t) return null;
+    // Where he stands at his post: a little aside from it, if he has had to make room for a shipmate.
+    if (c.nudge && (c.goal || c.nudge.key !== c.task.key)) c.nudge = null;
+    const tx = t.x + (c.nudge?.x ?? 0);
+    const ty = t.y + (c.nudge?.y ?? 0);
+    const dx = tx - c.x;
+    const dy = ty - c.y;
+    const d = Math.hypot(dx, dy);
+    const step = CREW.runSpeed * dt;
+    c.atPost = d <= step;
+    if (!c.atPost) {
+      c.x += (dx / d) * step;
+      c.y += (dy / d) * step;
+      return null;
+    }
+    c.x = tx;
+    c.y = ty;
+    return t;
+  }
+
+  /**
+   * Her men still fighting aboard the enemy after she is lost (going down, or
+   * struck): no orders reach them from her any more, but they fight on where
+   * they are, making for the enemy as before, and her dead are still counted.
+   */
+  updateAway(dt) {
+    for (const c of this.crew) {
+      if (!c.alive) {
+        c.deadFor += dt;
+        continue;
+      }
+      c.firedAge += dt;
+      if (!c.aboard || c.prisoner || c.raft || c.fight || c.swing) continue;
+      this.#walk(c, dt);
+    }
+  }
+
+  /**
    * Advance the crew's work and the water in the hold. `sit` is what her
    * officers know of the fight: `facing`, the side the enemy is on (where the
    * muskets line the rail), and `active`, the batteries that could bear on
@@ -585,25 +629,8 @@ export class Shipboard {
       else c.firedAge += dt;
       // Prisoners and men adrift do nothing; a man fighting hand to hand stands his ground.
       if (!c.alive || c.prisoner || c.raft || c.fight || c.swing) continue;
-      // A boarder makes for his goal (an enemy, or the place to cross); everyone else for his post.
-      const t = c.goal ?? c.task;
+      const t = this.#walk(c, dt);
       if (!t) continue;
-      // Where he stands at his post: a little aside from it, if he has had to make room for a shipmate.
-      if (c.nudge && (c.goal || c.nudge.key !== c.task.key)) c.nudge = null;
-      const tx = t.x + (c.nudge?.x ?? 0);
-      const ty = t.y + (c.nudge?.y ?? 0);
-      const dx = tx - c.x;
-      const dy = ty - c.y;
-      const d = Math.hypot(dx, dy);
-      const step = CREW.runSpeed * dt;
-      c.atPost = d <= step;
-      if (!c.atPost) {
-        c.x += (dx / d) * step;
-        c.y += (dy / d) * step;
-        continue;
-      }
-      c.x = tx;
-      c.y = ty;
       if (c.aboard || c.job === 'board' || c.job === 'grapple') continue; // fighting, or holding the irons
       if (c.job === 'gun' || c.job === 'standby') t.target.crewHere++;
       else if (c.job === 'pump') t.target.crew++;

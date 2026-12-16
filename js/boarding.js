@@ -229,8 +229,13 @@ export class Boarding {
   #pair(dt, a, b, events) {
     let link = this.linkOf(a, b);
     if (a.sinking || b.sinking) {
-      // Cut away from a ship going down.
+      // Cut away from a ship going down; her boarders left aboard the other fight on, and are repelled.
       if (link) this.#castOff(link, events);
+      for (const [s, o] of [[a, b], [b, a]]) {
+        if (!s.alive) continue;
+        const invaders = o.board.crew.filter((c) => standing(c) && c.aboard === s.board);
+        if (invaders.length) s.melee.repel = centroid(invaders);
+      }
       return;
     }
     // Ships far apart, neither lashed nor ordered to grapple, need no measuring:
@@ -586,15 +591,15 @@ export class Boarding {
    * A boarded ship yields when her men are too few against the enemy on her
    * deck: all her men count while the ships are lashed together, only those
    * on her own deck once they're apart. Boarders cut off on the enemy's deck
-   * yield when they're too few against her men there.
+   * (the ships apart, or their own ship gone down) yield when they're too few
+   * against her men there.
    */
   #surrender(ships, events) {
     for (const s of ships) {
-      if (!s.alive) continue;
       const o = ships.find((x) => x !== s);
       if (!o) continue;
       const lashed = this.crossable(s, o);
-      const invaders = o.board.crew.filter((c) => standing(c) && c.aboard === s.board).length;
+      const invaders = s.alive ? o.board.crew.filter((c) => standing(c) && c.aboard === s.board).length : 0;
       if (invaders) {
         const mine = s.board.crew.filter((c) => standing(c) && (lashed || !c.aboard)).length;
         const limit = s.board.captain.alive ? MELEE.surrenderCaptain : MELEE.surrender;
