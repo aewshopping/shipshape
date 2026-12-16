@@ -8,6 +8,8 @@ import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js'
 import { Sea } from './sea.js';
 import { ShipView } from './shipView.js';
 import { drawRaft } from './shipArt.js';
+import { RAMPS } from './palette.js';
+import { artLevel, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR } from './overlay.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
@@ -1118,63 +1120,66 @@ export class Game {
 
   /**
    * Grappling lines: from each man holding one to where its iron bit on the
-   * other ship, sagging a little until they're hauled taut.
+   * other ship, sagging a little until they're hauled taut, drawn in pixels
+   * like the ships. A ram's lock is a snarl of fouled rigging and timber.
    */
   #drawLines(ctx, cam) {
+    const art = artLevel(cam.scale);
+    if (art < 0.75) return;
+    const p = cam.scale / art;
+    const dev = snapper(ctx);
     const world = (ship, lx, ly) => {
       const c = Math.cos(ship.heading);
       const sn = Math.sin(ship.heading);
       return cam.toScreen(ship.x + lx * c - ly * sn, ship.y + lx * sn + ly * c);
     };
-    ctx.save();
-    ctx.lineCap = 'round';
+    /** A line of pixels along the screen points `pts`, each pixel a pixel of art. */
+    const line = (pts, col) => {
+      ctx.fillStyle = col;
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [a, b] = [pts[k], pts[k + 1]];
+        const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / p));
+        for (let i = 0; i <= n; i++) {
+          const x = a.x + ((b.x - a.x) * i) / n;
+          const y = a.y + ((b.y - a.y) * i) / n;
+          ctx.fillRect(dev(Math.round(x / p) * p), dev(Math.round(y / p) * p), dev(p), dev(p));
+        }
+      }
+    };
     for (const l of this.combat.boarding.links) {
       if (l.tangled > 0) {
-        // Locked by a ram: a snarl of fouled rigging and splintered timber where her bow went in.
-        const p = world(l.b, l.lb.x, l.lb.y);
-        const r = Math.max(8, cam.scale * 2.4);
-        for (const [col, w] of [['#1e140d', Math.max(2.5, 0.16 * cam.scale)], ['#c9a46a', Math.max(1.2, 0.08 * cam.scale)]]) {
-          ctx.strokeStyle = col;
-          ctx.lineWidth = w;
-          ctx.beginPath();
-          for (let i = 0; i < 4; i++) {
-            const a = i * 1.7 + l.a.id;
-            ctx.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r);
-            ctx.quadraticCurveTo(p.x + Math.cos(a + 2) * r * 0.9, p.y + Math.sin(a + 2) * r * 0.9, p.x + Math.cos(a + 3.4) * r * 0.7, p.y + Math.sin(a + 3.4) * r * 0.7);
-          }
-          ctx.stroke();
+        const at = world(l.b, l.lb.x, l.lb.y);
+        const r = Math.max(4, art * 2.4) * p;
+        for (let i = 0; i < 5; i++) {
+          const a = i * 1.7 + l.a.id;
+          const pts = [0, 1, 2].map((k) => ({ x: at.x + Math.cos(a + k * 1.6) * r * (1 - k * 0.2), y: at.y + Math.sin(a + k * 1.6) * r * (1 - k * 0.2) }));
+          line(pts, i % 2 ? RAMPS.wood[5] : RAMPS.wood[2]);
         }
       }
       for (const [s, o, at] of [[l.a, l.b, l.lb], [l.b, l.a, l.la]]) {
         let i = 0;
         for (const c of s.board.crew) {
           if (!c.alive || c.aboard || c.prisoner || c.job !== 'grapple') continue;
-          const p = world(s, c.x, c.y);
-          const q = world(o, at.x + (i++ - 1.5) * 0.9, at.y);
+          const a = world(s, c.x, c.y);
+          const b = world(o, at.x + (i++ - 1.5) * 0.9, at.y);
           const sag = Math.max(0, l.rope - GRAPPLE.rest) * 0.3 * cam.scale;
-          // A line about a tenth of a unit thick (as thick as a man's arm, near enough), inked.
-          const core = Math.max(1.2, 0.1 * cam.scale);
-          for (const [col, w] of [['#1e140d', core + 2], ['#d9b779', core]]) {
-            ctx.strokeStyle = col;
-            ctx.lineWidth = w;
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.quadraticCurveTo((p.x + q.x) / 2, (p.y + q.y) / 2 + sag, q.x, q.y);
-            ctx.stroke();
+          const pts = [];
+          for (let k = 0; k <= 8; k++) {
+            const t = k / 8;
+            pts.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + sag * 4 * t * (1 - t) });
           }
+          line(pts.map((q) => ({ x: q.x, y: q.y + p })), RAMPS.wood[2]);
+          line(pts, RAMPS.wood[5]);
           // The iron, hooked over her rail.
-          ctx.fillStyle = '#4a4c55';
-          ctx.beginPath();
-          ctx.arc(q.x, q.y, Math.max(2, cam.scale * 0.15), 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = RAMPS.iron[1];
+          ctx.fillRect(dev(b.x - p), dev(b.y - p), dev(2 * p), dev(2 * p));
         }
       }
     }
-    ctx.restore();
   }
 
   /**
-   * The battle map, bottom to top: the sea, where each ship could sail, the
+   * The battle map, bottom to top: the sea, the ships' shadows, where each ship could sail, the
    * firing arcs, the plotted course and ghost, foam, the ships, then smoke,
    * shot and spray, and the bearing markers over all.
    */
@@ -1186,6 +1191,8 @@ export class Game {
     ctx.setTransform(pr, 0, 0, pr, 0, 0);
     this.sea.draw(ctx, cam, w, h, this.time, dt);
     const overlays = Object.values(this.overlays).filter((o) => o.visible);
+    ctx.imageSmoothingEnabled = false;
+    for (const v of this.views) v.drawShadow(ctx, cam);
     for (const o of overlays) o.drawFans(ctx, cam);
     for (const a of this.arcs) {
       a.own.draw(ctx, cam);

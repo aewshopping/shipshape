@@ -1,31 +1,31 @@
-// Turns combat events into cartoon smoke, flashes, splashes and flying
-// splinters, and draws the balls in flight. Everything is a little flat shape
-// on the battle map's canvas: puffs of smoke are white with an inked rim (the
-// rims of overlapping puffs merge into one cloud), flashes are yellow stars,
-// spray is white drops thrown up and falling back.
+// Turns combat events into smoke, flashes, splashes and flying splinters, and
+// draws the balls in flight, all as little square pixels of the palette, the
+// same size as the pixels of the ships: a gun's flash is a yellow-hot heart
+// with tongues of orange and red flame and sparks, its smoke grey squares that
+// swell and thin away, spray white squares thrown up and falling back.
 //
 // A particle lives in world units: x, y on the sea, z its height above it
 // (drawn a little up the screen, so a splash leaps and falls back).
 
 import { rand } from './util.js';
+import { RAMPS } from './palette.js';
+import { artLevel, snapper } from './pixels.js';
 
 const TAU = Math.PI * 2;
-const INK = '#1e140d';
+const R = RAMPS;
 /** How far up the screen a particle is drawn for each unit of height (a gentle cheat on top-down). */
 const LIFT = 0.5;
 const CAPACITY = 1600; // particles in each layer, at most
 
-/** A star (for flashes): `n` points between radii r0 and r1. */
-function starPath(ctx, x, y, r0, r1, n, rot) {
-  ctx.beginPath();
-  for (let i = 0; i < n * 2; i++) {
-    const a = rot + (i / (n * 2)) * TAU;
-    const r = i % 2 ? r0 : r1;
-    if (i) ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    else ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-  }
-  ctx.closePath();
-}
+// The colours a particle passes through as it ages, first to last.
+const SMOKE = [R.white[5], R.white[4], R.white[4], R.white[3], R.white[2]];
+const SOOT = [R.white[2], R.white[1], R.white[1], R.white[0], R.dusk[2]];
+const FIRE = [R.gold[3], R.gold[2], R.fire[2], R.fire[1], R.red[2], R.red[1]];
+const EMBER = [R.fire[2], R.fire[1], R.red[2], R.red[1]];
+const FOAM = [R.white[5], R.white[5], R.sea[5], R.sea[4]];
+const SPRAY = [R.white[5], R.white[5], R.sea[5]];
+const CHIPS = [[R.wood[6], R.wood[4]], [R.wood[4], R.wood[2]], [R.wood[2], R.wood[1]]];
+const CLOTH = { player: [R.canvas[3], R.canvas[2], R.canvas[1]], enemy: [R.dusk[3], R.dusk[2], R.dusk[1]] };
 
 export class Effects {
   constructor() {
@@ -37,32 +37,46 @@ export class Effects {
   }
 
   /**
-   * Add a particle. `kind`: 'foam' (on the water), 'puff' (smoke), 'flash',
-   * 'spark', 'drop' (spray), 'chip' (a splinter), 'rag' (torn canvas), 'ring'
-   * (a ripple). Sizes are world-unit diameters, from `size` to `endSize`.
+   * Add a particle. `kind`: 'foam' and 'ring' (a ripple) lie on the water,
+   * anything else is in the air. `cols` are the colours it passes through as
+   * it ages; sizes are world units across, from `size` to `endSize`. A
+   * `smoke` puff swells, then thins away, and drifts on the `wind`.
    */
   emit(p) {
     const q = {
       x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 1, age: 0, size: 1, endSize: p.size ?? 1,
-      color: '#ffffff', alpha: 1, endAlpha: 0, drag: 0, gravity: 0, spin: rand(0, TAU), turn: rand(-8, 8), fadeIn: 0, ...p,
+      cols: SMOKE, drag: 0, gravity: 0, wind: 0, ...p,
     };
     const layer = q.kind === 'foam' || q.kind === 'ring' ? this.surface : this.air;
     if (layer.length >= CAPACITY) layer.shift();
     layer.push(q);
   }
 
+  /** A gun going off: a yellow-hot heart, tongues of yellow, orange and red flame, sparks, then the smoke. */
   muzzle(e) {
-    const x = e.x + e.dirX * 1.5;
-    const y = e.y + e.dirY * 1.5;
+    const x = e.x + e.dirX * 0.5;
+    const y = e.y + e.dirY * 0.5;
     const z = e.h;
-    this.emit({ kind: 'flash', x, y, z, life: 0.16, size: 7, endSize: 11, color: '#ffe14d', alpha: 1, endAlpha: 0.2 });
-    for (let i = 0; i < 6; i++) {
-      const sp = rand(10, 26);
+    for (let i = 0; i < 4; i++) {
+      this.emit({ kind: 'flash', x: x + e.dirX * i * 0.8, y: y + e.dirY * i * 0.8, z, life: 0.3 - i * 0.03, size: 2.8 - i * 0.5, endSize: 1, cols: FIRE });
+    }
+    const ang = Math.atan2(e.dirY, e.dirX);
+    for (let i = 0; i < 12; i++) {
+      const a = ang + rand(-0.55, 0.55);
+      const sp = rand(6, 20);
+      this.emit({ kind: 'flash', x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.2, 0.4), size: rand(0.8, 1.4), endSize: 0.4, cols: FIRE, drag: 5 });
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = ang + rand(-0.9, 0.9);
+      const sp = rand(14, 30);
+      this.emit({ kind: 'spark', x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.2, 0.45), size: 0.45, cols: EMBER, drag: 3.5 });
+    }
+    for (let i = 0; i < 10; i++) {
+      const sp = rand(3, 13);
       this.emit({
-        kind: 'puff', x, y, z,
-        vx: e.dirX * sp + rand(-3, 3), vy: e.dirY * sp + rand(-3, 3), vz: rand(0.5, 2),
-        life: rand(1.6, 2.6), size: rand(3, 5), endSize: rand(10, 15),
-        color: '#fbf8f0', alpha: 0.95, endAlpha: 0, drag: 1.6,
+        kind: 'puff', x: x + rand(-0.5, 0.5), y: y + rand(-0.5, 0.5), z: z + 0.2,
+        vx: e.dirX * sp + rand(-1.5, 1.5), vy: e.dirY * sp + rand(-1.5, 1.5), vz: rand(0.5, 2),
+        life: rand(1.8, 3), size: rand(1, 1.8), endSize: rand(3.5, 5.5), cols: SMOKE, drag: 1.6, wind: 1.2, smoke: true,
       });
     }
   }
@@ -71,38 +85,35 @@ export class Effects {
   musket(e) {
     const x = e.x + e.dirX * 0.8;
     const y = e.y + e.dirY * 0.8;
-    this.emit({ kind: 'flash', x, y, z: 4, life: 0.1, size: 2.2, endSize: 3.5, color: '#ffe14d', alpha: 1, endAlpha: 0.2 });
+    this.emit({ kind: 'flash', x, y, z: 4, life: 0.12, size: 0.9, endSize: 0.5, cols: FIRE });
     this.emit({
-      kind: 'puff', x, y, z: 4,
-      vx: e.dirX * 6 + rand(-1, 1), vy: e.dirY * 6 + rand(-1, 1), vz: rand(0.3, 1),
-      life: rand(1, 1.6), size: 1.4, endSize: rand(4, 5.5),
-      color: '#fbf8f0', alpha: 0.85, endAlpha: 0, drag: 1.8,
+      kind: 'puff', x, y, z: 4, vx: e.dirX * 6 + rand(-1, 1), vy: e.dirY * 6 + rand(-1, 1), vz: rand(0.3, 1),
+      life: rand(1, 1.6), size: 0.6, endSize: rand(1.8, 2.4), cols: SMOKE, drag: 1.8, wind: 1, smoke: true,
     });
   }
 
-  /** A ball falling into the sea (`small` for a grape-shot ball). */
+  /** A ball falling into the sea (`small` for a grape-shot ball): white squares thrown up, a ring of foam. */
   splash(x, y, small = false) {
     if (small) {
       for (let i = 0; i < 3; i++) {
-        this.emit({
-          kind: 'drop', x, y, z: 0.4, vx: rand(-2, 2), vy: rand(-2, 2), vz: rand(8, 14),
-          life: rand(0.45, 0.7), size: rand(0.9, 1.4), endSize: 0.8, color: '#ffffff', alpha: 1, endAlpha: 0.4, gravity: 50,
-        });
+        this.emit({ kind: 'drop', x, y, z: 0.4, vx: rand(-2, 2), vy: rand(-2, 2), vz: rand(8, 14), life: rand(0.45, 0.7), size: 0.6, cols: SPRAY, gravity: 50 });
       }
-      this.emit({ kind: 'ring', x, y, life: 0.6, size: 1.5, endSize: 5, color: '#ffffff', alpha: 0.8, endAlpha: 0 });
+      this.emit({ kind: 'ring', x, y, life: 0.6, size: 1.5, endSize: 4, cols: FOAM });
       return;
     }
     for (let i = 0; i < 12; i++) {
       const a = Math.random() * TAU;
-      const r = rand(2, 8);
+      const r = rand(1, 6);
       this.emit({
-        kind: 'drop', x, y, z: 0.5, vx: Math.cos(a) * r, vy: Math.sin(a) * r, vz: rand(14, 28),
-        life: rand(0.7, 1.1), size: rand(1.4, 2.4), endSize: 1.2, color: '#ffffff', alpha: 1, endAlpha: 0.5, gravity: 50,
+        kind: 'drop', x, y, z: 0.5, vx: Math.cos(a) * r, vy: Math.sin(a) * r, vz: rand(12, 26),
+        life: rand(0.7, 1.1), size: rand(0.8, 1.5), endSize: 0.6, cols: SPRAY, gravity: 50,
       });
     }
-    this.emit({ kind: 'foam', x, y, life: 1.4, size: 5, endSize: 9, color: '#ffffff', alpha: 0.9, endAlpha: 0 });
-    this.emit({ kind: 'ring', x, y, life: 1.3, size: 4, endSize: 18, color: '#ffffff', alpha: 0.9, endAlpha: 0 });
-    this.emit({ kind: 'ring', x, y, life: 1.6, size: 2, endSize: 11, color: '#ffffff', alpha: 0.7, endAlpha: 0 });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU;
+      this.emit({ kind: 'foam', x: x + Math.cos(a) * 0.8, y: y + Math.sin(a) * 0.8, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, drag: 2.5, life: rand(1, 1.5), size: 1, endSize: 0.7, cols: FOAM });
+    }
+    this.emit({ kind: 'ring', x, y, life: 1.3, size: 3, endSize: 12, cols: FOAM });
   }
 
   /** A ball striking a hull (`light` for a grape-shot ball: a spatter of splinters). */
@@ -113,27 +124,25 @@ export class Effects {
     const sp = Math.hypot(e.vx, e.vy) || 1;
     const dx = e.vx / sp;
     const dy = e.vy / sp;
-    if (light) {
-      this.emit({ kind: 'spark', x, y, z, life: 0.12, size: 2.5, endSize: 4, color: '#ffe14d', alpha: 1, endAlpha: 0.2 });
-      for (let i = 0; i < 2; i++) {
+    const chip = (n, lo, hi, spread, size) => {
+      for (let i = 0; i < n; i++) {
         this.emit({
-          kind: 'chip', x, y, z, vx: dx * rand(4, 14) + rand(-6, 6), vy: dy * rand(4, 14) + rand(-6, 6), vz: rand(4, 12),
-          life: rand(0.5, 0.9), size: rand(0.8, 1.3), color: '#c8995a', alpha: 1, endAlpha: 1, gravity: 45,
+          kind: 'chip', x, y, z, vx: dx * rand(lo, hi) + rand(-spread, spread), vy: dy * rand(lo, hi) + rand(-spread, spread), vz: rand(6, 20),
+          life: rand(0.6, 1.2), size: rand(size * 0.6, size), cols: CHIPS[i % CHIPS.length], gravity: 45,
         });
       }
+    };
+    if (light) {
+      this.emit({ kind: 'flash', x, y, z, life: 0.12, size: 1, endSize: 0.5, cols: FIRE });
+      chip(2, 4, 14, 6, 0.6);
       return;
     }
-    this.emit({ kind: 'flash', x, y, z, life: 0.22, size: 9, endSize: 14, color: '#ffd23f', alpha: 1, endAlpha: 0.2 });
-    for (let i = 0; i < 14; i++) {
-      this.emit({
-        kind: 'chip', x, y, z, vx: dx * rand(5, 25) + rand(-12, 12), vy: dy * rand(5, 25) + rand(-12, 12), vz: rand(8, 24),
-        life: rand(0.8, 1.4), size: rand(1.2, 2.2), color: Math.random() < 0.5 ? '#6b4423' : '#c8995a', alpha: 1, endAlpha: 1, gravity: 45,
-      });
-    }
+    for (let i = 0; i < 3; i++) this.emit({ kind: 'flash', x: x + rand(-0.6, 0.6), y: y + rand(-0.6, 0.6), z, life: 0.22, size: 2.4 - i * 0.5, endSize: 0.8, cols: FIRE });
+    chip(14, 5, 25, 12, 1.1);
     for (let i = 0; i < 4; i++) {
       this.emit({
         kind: 'puff', x, y, z, vx: rand(-4, 4), vy: rand(-4, 4), vz: rand(1, 3),
-        life: rand(1.2, 2), size: rand(3, 5), endSize: rand(9, 13), color: '#8d847c', alpha: 0.9, endAlpha: 0, drag: 0.8,
+        life: rand(1.2, 2), size: rand(1, 1.6), endSize: rand(3, 4.5), cols: SOOT, drag: 0.8, wind: 0.8, smoke: true,
       });
     }
   }
@@ -141,18 +150,18 @@ export class Effects {
   /** Canvas and splinters of the yards fluttering down from a hit in the rigging. */
   sailHit(e) {
     const sp = Math.hypot(e.vx, e.vy) || 1;
-    const cloth = e.ship.team === 'enemy' ? '#4a4852' : '#fff8e6';
+    const cloth = CLOTH[e.ship.team] ?? CLOTH.player;
     for (let i = 0; i < 10; i++) {
       this.emit({
         kind: 'rag', x: e.x, y: e.y, z: e.h,
         vx: (e.vx / sp) * rand(4, 14) + rand(-6, 6), vy: (e.vy / sp) * rand(4, 14) + rand(-6, 6), vz: rand(0, 6),
-        life: rand(1.4, 2.4), size: rand(1.6, 2.8), color: cloth, alpha: 1, endAlpha: 0.4, gravity: 9, drag: 1.4,
+        life: rand(1.4, 2.4), size: rand(0.7, 1.2), cols: cloth, gravity: 9, drag: 1.4, flutter: rand(0, TAU),
       });
     }
     for (let i = 0; i < 4; i++) {
       this.emit({
         kind: 'chip', x: e.x, y: e.y, z: e.h, vx: rand(-8, 8), vy: rand(-8, 8), vz: rand(2, 10),
-        life: rand(0.9, 1.3), size: rand(1, 1.5), color: '#6b4423', alpha: 1, endAlpha: 1, gravity: 40,
+        life: rand(0.9, 1.3), size: rand(0.5, 0.8), cols: CHIPS[2], gravity: 40,
       });
     }
   }
@@ -181,17 +190,13 @@ export class Effects {
         p.age += dt;
         if (p.age >= p.life) continue;
         const k = Math.exp(-p.drag * dt);
-        p.vx *= k;
+        p.vx = p.vx * k + p.wind * dt;
         p.vy *= k;
         p.vz = p.vz * k - p.gravity * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.z += p.vz * dt;
-        if (p.z < 0 && p.gravity > 0) {
-          // Back into the sea (or onto the deck): gone.
-          continue;
-        }
-        p.spin += p.turn * dt;
+        if (p.z < 0 && p.gravity > 0) continue; // back into the sea (or onto the deck): gone
         layer[n++] = p;
       }
       layer.length = n;
@@ -200,148 +205,107 @@ export class Effects {
 
   /** Foam and ripples, under the ships. */
   drawSurface(ctx, cam) {
-    const s = cam.scale;
-    for (const p of this.surface) {
-      const t = p.age / p.life;
-      const a = p.alpha + (p.endAlpha - p.alpha) * t;
-      const r = Math.max(0.8, ((p.size + (p.endSize - p.size) * t) / 2) * s);
-      const q = cam.toScreen(p.x, p.y);
-      ctx.globalAlpha = a;
-      ctx.beginPath();
-      ctx.arc(q.x, q.y, r, 0, TAU);
-      if (p.kind === 'ring') {
-        ctx.lineWidth = Math.max(1.2, 0.5 * s);
-        ctx.strokeStyle = p.color;
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = p.color;
-        ctx.fill();
+    const art = artLevel(cam.scale);
+    const p = cam.scale / art;
+    const dev = snapper(ctx);
+    for (const q of this.surface) {
+      const t = q.age / q.life;
+      const at = cam.toScreen(q.x, q.y);
+      ctx.fillStyle = q.cols[Math.min(q.cols.length - 1, Math.floor(t * q.cols.length))];
+      const size = q.size + (q.endSize - q.size) * t;
+      if (q.kind === 'ring') {
+        // A ring of foam squares spreading out, broken up as it fades.
+        const r = Math.max(1, Math.round((size / 2) * art));
+        const n = Math.max(8, Math.round(r * 5));
+        for (let i = 0; i < n; i++) {
+          if (t > 0.5 && i % 2) continue;
+          const a = (i / n) * TAU;
+          ctx.fillRect(dev(at.x + Math.round(Math.cos(a) * r) * p), dev(at.y + Math.round(Math.sin(a) * r * 0.8) * p), dev(p), dev(p));
+        }
+        continue;
       }
+      const n = Math.max(1, Math.round(size * art));
+      ctx.fillRect(dev(at.x - (n * p) / 2), dev(at.y - (n * p) / 2), dev(n * p), dev(n * p));
     }
-    ctx.globalAlpha = 1;
   }
 
-  /** Balls, smoke, spray and splinters, over the ships. */
+  /** Balls, smoke, flame, spray and splinters, over the ships. */
   drawAir(ctx, cam) {
-    const s = cam.scale;
-    this.#drawBalls(ctx, cam);
-    // Smoke: every puff's inked rim first, then all the fills over them, so
-    // overlapping puffs merge into one cloud with a single outline.
-    const puffs = [];
-    for (const p of this.air) {
-      if (p.kind !== 'puff') continue;
-      const t = p.age / p.life;
-      const fade = p.fadeIn > 0 ? Math.min(1, p.age / p.fadeIn) : 1;
-      const q = cam.toScreen(p.x, p.y - p.z * LIFT);
-      puffs.push({ q, r: Math.max(1.5, ((p.size + (p.endSize - p.size) * t) / 2) * s), a: (p.alpha + (p.endAlpha - p.alpha) * t) * fade, c: p.color });
-    }
-    const rim = Math.max(1.2, Math.min(2.5, 0.3 * s));
-    for (const u of puffs) {
-      ctx.globalAlpha = u.a * 0.55;
-      ctx.beginPath();
-      ctx.arc(u.q.x, u.q.y, u.r + rim, 0, TAU);
-      ctx.fillStyle = INK;
-      ctx.fill();
-    }
-    for (const u of puffs) {
-      ctx.globalAlpha = u.a;
-      ctx.beginPath();
-      ctx.arc(u.q.x, u.q.y, u.r, 0, TAU);
-      ctx.fillStyle = u.c;
-      ctx.fill();
-    }
-    // Everything else.
-    for (const p of this.air) {
-      if (p.kind === 'puff') continue;
-      const t = p.age / p.life;
-      const a = p.alpha + (p.endAlpha - p.alpha) * t;
-      const r = Math.max(0.9, ((p.size + (p.endSize - p.size) * t) / 2) * s);
-      const q = cam.toScreen(p.x, p.y - p.z * LIFT);
-      ctx.globalAlpha = a;
-      switch (p.kind) {
-        case 'flash':
-        case 'spark':
-          starPath(ctx, q.x, q.y, r * 0.5, r, p.kind === 'flash' ? 8 : 5, p.spin);
-          ctx.fillStyle = p.color;
-          ctx.fill();
-          ctx.lineWidth = Math.max(1, rim * 0.8);
-          ctx.strokeStyle = '#ff7a1a';
-          ctx.stroke();
-          break;
-        case 'chip':
-        case 'rag': {
-          // A splinter (a short stick) or a scrap of canvas, tumbling.
-          const c = Math.cos(p.spin);
-          const sn = Math.sin(p.spin);
-          const l = r * (p.kind === 'chip' ? 1.2 : 1);
-          const w = p.kind === 'chip' ? r * 0.35 : r * 0.7;
-          ctx.beginPath();
-          ctx.moveTo(q.x + c * l - sn * w, q.y + sn * l + c * w);
-          ctx.lineTo(q.x - c * l - sn * w, q.y - sn * l + c * w);
-          ctx.lineTo(q.x - c * l + sn * w, q.y - sn * l - c * w);
-          ctx.lineTo(q.x + c * l + sn * w, q.y + sn * l - c * w);
-          ctx.closePath();
-          ctx.fillStyle = p.color;
-          ctx.fill();
-          ctx.lineWidth = 1;
-          ctx.strokeStyle = INK;
-          ctx.stroke();
-          break;
+    const art = artLevel(cam.scale);
+    const p = cam.scale / art;
+    const dev = snapper(ctx);
+    this.#drawBalls(ctx, cam, art, p, dev);
+    // Smoke under the flame and spray, so a fresh flash shows through its own smoke.
+    for (const pass of [true, false]) {
+      for (const q of this.air) {
+        if (!!q.smoke !== pass) continue;
+        const t = q.age / q.life;
+        let size;
+        if (q.smoke) {
+          // Swells, then thins away to a quarter of its size.
+          size = t < 0.55 ? q.size + (q.endSize - q.size) * (t / 0.55) : q.endSize * (1 - ((t - 0.55) / 0.45) * 0.75);
+        } else {
+          size = q.size + (q.endSize - q.size) * t;
         }
-        default: // spray
-          ctx.beginPath();
-          ctx.arc(q.x, q.y, r, 0, TAU);
-          ctx.fillStyle = p.color;
-          ctx.fill();
-          ctx.lineWidth = 1;
-          ctx.strokeStyle = 'rgba(30, 110, 170, 0.8)';
-          ctx.stroke();
+        const ci = Math.min(q.cols.length - 1, Math.floor(t * q.cols.length));
+        const at = cam.toScreen(q.x, q.y - q.z * LIFT);
+        const n = Math.max(1, Math.round(size * art));
+        if (q.kind === 'chip' || q.kind === 'rag') {
+          // A splinter (a short stick) or a scrap of canvas, tumbling end over end.
+          const turn = Math.floor((q.age * 12 + (q.flutter ?? q.vz)) % 4);
+          const long = Math.max(1, n);
+          const thin = q.kind === 'rag' ? Math.max(1, Math.round(n * 0.6)) : 1;
+          const [w, h] = turn % 2 ? [thin, long] : [long, thin];
+          ctx.fillStyle = q.cols[turn % 2 ? 1 : 0];
+          ctx.fillRect(dev(at.x - (w * p) / 2), dev(at.y - (h * p) / 2), dev(w * p), dev(h * p));
+          continue;
+        }
+        const x = dev(at.x - (n * p) / 2);
+        const y = dev(at.y - (n * p) / 2);
+        ctx.fillStyle = q.cols[ci];
+        ctx.fillRect(x, y, dev(n * p), dev(n * p));
+        if (q.smoke && n >= 3) {
+          // A puff in the sun: its lower right edge a shade darker.
+          ctx.fillStyle = q.cols[Math.min(q.cols.length - 1, ci + 1)];
+          ctx.fillRect(x, dev(y + (n - 1) * p), dev(n * p), dev(p));
+          ctx.fillRect(dev(x + (n - 1) * p), y, dev(p), dev(n * p));
+        }
       }
     }
-    ctx.globalAlpha = 1;
   }
 
   /** Each ball in flight: its shadow on the water, and the ball itself lifted by its height. */
-  #drawBalls(ctx, cam) {
-    const s = cam.scale;
+  #drawBalls(ctx, cam, art, p, dev) {
     for (const b of this.balls) {
       const g = cam.toScreen(b.x, b.y);
       const q = cam.toScreen(b.x, b.y - b.h * LIFT);
       const grape = b.ammo === 'grape';
-      const r = Math.max(grape ? 1.3 : 2.2, (grape ? 0.42 : 1.0) * s);
-      ctx.fillStyle = 'rgba(10, 40, 70, 0.3)';
-      ctx.beginPath();
-      ctx.ellipse(g.x, g.y, r, r * 0.7, 0, 0, TAU);
-      ctx.fill();
+      const n = grape ? Math.max(1, Math.round(0.35 * art)) : Math.max(2, Math.round(0.8 * art));
+      const sq = (x, y, col) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(dev(x - (n * p) / 2), dev(y - (n * p) / 2), dev(n * p), dev(n * p));
+      };
+      sq(g.x, g.y, R.sea[2]);
       if (b.ammo === 'chain') {
         // Two balls and a length of chain, tumbling end over end.
-        const a = b.spin + b.t * 18;
-        const l = Math.max(3, 1.6 * s);
-        const dx = Math.cos(a) * l;
-        const dy = Math.sin(a) * l;
-        ctx.strokeStyle = '#6b5a4a';
-        ctx.lineWidth = Math.max(1.2, 0.5 * s);
-        ctx.beginPath();
-        ctx.moveTo(q.x - dx, q.y - dy);
-        ctx.lineTo(q.x + dx, q.y + dy);
-        ctx.stroke();
-        for (const k of [-1, 1]) {
-          ctx.beginPath();
-          ctx.arc(q.x + dx * k, q.y + dy * k, r * 0.8, 0, TAU);
-          ctx.fillStyle = '#1b1715';
-          ctx.fill();
+        const a = Math.round(((b.spin + b.t * 18) / TAU) * 8) * (TAU / 8);
+        const l = Math.max(2, Math.round(1.6 * art));
+        const dx = Math.round(Math.cos(a) * l);
+        const dy = Math.round(Math.sin(a) * l);
+        ctx.fillStyle = R.iron[2];
+        const steps = Math.max(Math.abs(dx), Math.abs(dy)) * 2;
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps - 0.5;
+          ctx.fillRect(dev(q.x + Math.round(dx * 2 * u) * p), dev(q.y + Math.round(dy * 2 * u) * p), dev(p), dev(p));
         }
+        sq(q.x - dx * p, q.y - dy * p, R.iron[0]);
+        sq(q.x + dx * p, q.y + dy * p, R.iron[0]);
         continue;
       }
-      ctx.beginPath();
-      ctx.arc(q.x, q.y, r, 0, TAU);
-      ctx.fillStyle = '#1b1715';
-      ctx.fill();
-      if (!grape && r > 2.5) {
-        ctx.beginPath();
-        ctx.arc(q.x - r * 0.35, q.y - r * 0.35, r * 0.3, 0, TAU);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.fill();
+      sq(q.x, q.y, R.iron[0]);
+      if (!grape && n >= 3) {
+        ctx.fillStyle = R.iron[3];
+        ctx.fillRect(dev(q.x - (n * p) / 2 + p), dev(q.y - (n * p) / 2 + p), dev(p), dev(p));
       }
     }
   }

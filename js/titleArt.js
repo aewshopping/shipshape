@@ -9,6 +9,7 @@ import { ShipArt } from './shipArt.js';
 import { Sea } from './sea.js';
 import { Effects } from './effects.js';
 import { SIDES } from './config.js';
+import { PIXEL, artLevel } from './pixels.js';
 
 /** The picture's width over its height, and how many world units fit across it. */
 const ASPECT = 1.7;
@@ -44,7 +45,7 @@ export function paintTitle(canvas) {
   ctx.setTransform(pr, 0, 0, pr, 0, 0);
 
   // A view the painters understand: world units to the picture's pixels.
-  const scale = w / SPAN;
+  const scale = artLevel(w / SPAN) * PIXEL; // a whole pixel size, so the pixel art is crisp
   const cam = {
     scale,
     toScreen: (x, y) => ({ x: w / 2 + x * scale, y: h / 2 + y * scale }),
@@ -80,18 +81,30 @@ export function paintTitle(canvas) {
     { x: -2, y: 1, h: 3, ammo: 'round', t: 0, spin: 0 },
     { x: 10, y: 3.5, h: 2.6, ammo: 'round', t: 0, spin: 0 },
   ]);
-  for (const [x, y] of [[19, 7], [-17, -5], [29, -11], [-28, 10]]) {
-    fx.emit({ kind: 'foam', x, y, life: 1.4, size: 3, endSize: 6, color: '#ffffff', alpha: 0.95, endAlpha: 0 });
-    fx.emit({ kind: 'ring', x, y, life: 1.3, size: 3, endSize: 12, color: '#ffffff', alpha: 0.9, endAlpha: 0 });
-    fx.emit({ kind: 'ring', x, y, life: 1.6, size: 1.5, endSize: 7, color: '#ffffff', alpha: 0.8, endAlpha: 0 });
+  for (const [x, y] of [[19, 7], [-17, -5], [29, -11], [-28, 10]]) fx.splash(x, y);
+  // Each gun that has just gone off: its flash and smoke at the muzzle.
+  for (const s of [kestrel, gannet]) {
+    const c = Math.cos(s.heading);
+    const sn = Math.sin(s.heading);
+    for (const gun of s.board.guns) {
+      if (!(gun.firedAge < 0.6)) continue;
+      const out = Math.sign(gun.y);
+      const ly = gun.y + out * 2.9;
+      fx.muzzle({ x: s.x + gun.x * c - ly * sn, y: s.y + gun.x * sn + ly * c, dirX: -sn * out, dirY: c * out, h: 1 });
+    }
   }
-  fx.update(0.4);
+  fx.update(0.12);
 
   new Sea().draw(ctx, cam, w, h, 1.3, 0);
   fx.drawSurface(ctx, cam);
-  for (const s of [gannet, kestrel]) {
+  const arts = new Map([gannet, kestrel].map((s) => [s, new ShipArt()]));
+  for (const [s, art] of arts) {
     const p = cam.toScreen(s.x, s.y);
-    new ShipArt().draw(ctx, s, { x: p.x, y: p.y, rot: s.heading, s: scale, time: 0.4, dt: 0 });
+    art.drawShadow(ctx, s, { x: p.x, y: p.y, rot: s.heading, s: scale });
+  }
+  for (const [s, art] of arts) {
+    const p = cam.toScreen(s.x, s.y);
+    art.draw(ctx, s, { x: p.x, y: p.y, rot: s.heading, s: scale, time: 0.4, dt: 0 });
   }
   fx.drawAir(ctx, cam);
 }

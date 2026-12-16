@@ -14,10 +14,15 @@ python3 -m http.server 8000
 
 (It has to be served over HTTP, not opened as a `file://` URL, because browsers block ES modules from local files.)
 
-There are no dependencies. The whole battle is drawn flat, top-down, on a plain 2D canvas, in a bright inked
-cartoon style: honey-coloured decks, cream (or, on the Black Gannet, dark) canvas, white puffs of smoke and
-picture-book waves. It keeps the drawing light so a phone's battery lasts, and it draws only a few times a second
-while nothing is moving.
+There are no dependencies. The whole battle is drawn flat, top-down, on a plain 2D canvas, in bright, cheerful
+pixel art from a palette of 64 colours: honey-coloured decks, cream (or, on the Black Gannet, dark) canvas, grey
+squares of smoke and stepped waves. A pixel of art is 4 screen pixels across once the view is still, the ships
+turn smoothly while their pixels stay crisp, and the sun stands high in the upper left wherever they sail, so each
+hull is lit on that side and throws its shadow down and to the right on the water. It keeps the drawing light so a
+phone's battery lasts, and it draws only a few times a second while nothing is moving.
+
+The user interface (buttons, panels, the course you plot, the firing arcs) stays in smooth lines over the pixel
+art.
 
 ## How it plays
 
@@ -234,7 +239,7 @@ in sight beside it. Tap ✕ or press **Escape** to close it.
 ### On the map
 
 Zoom right in on a ship (pinch, the mouse wheel, or 🔭 a few times) and her whole crew is there at work. Each man is
-a jolly tar in a jersey striped in his ship's colour (blue for the Kestrel, red for the Black Gannet, so you can
+a little pixel-art tar, up to 24 pixels tall, in a jersey striped in his ship's colour (blue for the Kestrel, red for the Black Gannet, so you can
 tell the two crews apart when they're mixed together) and his own hat, and he looks the same whatever his job; only
 what he's doing changes. You'll see men sponging and ramming home a gun, heaving up the next shot, standing by with
 a glowing linstock, clapping their hands to their ears as the gun goes off, throwing their weight up and down on a
@@ -246,10 +251,18 @@ fight lasts a turn or so, so you can watch a boarding develop. Others run to a n
 on the move, but standing they each keep a little room: a crowd at the rail or a boarding party standing by spreads
 out rather than piling up in one spot. Hands with nothing to do wait in the waist, looking
 about, tapping a foot, stretching or dancing a hornpipe. The captain is at the wheel. The fallen lie still on their
-backs where they dropped, in a pool of blood, their hats knocked off; further out, each is a red blot on her deck.
+backs where they dropped, eyes shut and shirts bloodied, in a pool of blood that spreads over a few seconds and
+stops at her bulwarks; further out, each is a red blot on her deck. Each gun leaps back inboard as it fires, with a
+yellow-hot flash, tongues of orange and red flame and sparks, then a cloud of smoke, and her crew run it out again.
+A marker over each gun shows how it's loaded (a white ball for round shot, green grape, chain), a gold ring fills
+round it while it loads, and a red cross marks a gun knocked off its carriage, a smashed pump or a mast shot away.
+Shot holes, patches and water rising in her hold show on her deck.
 The sea fountains up through every open leak below the waterline, higher for a bigger hole. The paths of recent
-shots and musket balls are streaked across her deck. You can zoom in until a single sailor stands a good part of the
-screen high.
+shots and musket balls are streaked across her deck. You can zoom in until each sailor is drawn in all his detail
+(24 pixels tall, each pixel 4 screen pixels); closer than that would only blow the pixels up. When you stop zooming,
+the view settles on the nearest size where the pixels are exactly square on your screen. Further out the men are
+drawn smaller, then as single pixels of their jerseys, and from very far off each ship becomes a little marker in
+her colours.
 
 ### Ramming
 
@@ -374,11 +387,13 @@ All code is plain ES modules in `js/`:
 | `combat.js` | "Fire as she bears" orders (gun by gun), laying the guns, cannonball flight, hull and rigging hits, musketry, ramming, collisions, sinking and striking |
 | `boarding.js` | Grappling and the lines hauling the ships together, the boarding party and repelling boarders, fights hand to hand, ships carried and boarders cut off, prisoners, prizes and rafts |
 | `ai.js` | Enemy captain: scores moves for broadsides, raking, ramming and safety; decides when to order fire, grapple and board; picks ammo |
-| `sea.js` | The cartoon sea and its wave crests |
-| `shipArt.js` | Draws a ship from above: hull, deck, guns, pumps, masts and sails, holes, water in the hold, the wheel, and her crew at work (dots from far off, figures close to) |
+| `sea.js` | The sea and its stepped pixel wave crests |
+| `shipArt.js` | Paints a ship from above in pixel art, lit by the sun, with her shadow: hull, deck, guns, pumps, masts and sails, holes, water in the hold, the wheel, and her crew at work (dots from far off, figures close to) |
+| `crewArt.js` | The crew's pixel art: each man's look, his figure in four views put together from his pose, the smaller pictures, the fallen and their blood |
+| `palette.js`, `pixels.js` | The 64-colour palette, and the rules every pixel follows: the pixel size, the levels of detail, the sun |
 | `shipView.js` | A ship on the map: recoil, shudder, wake, damage smoke and sinking |
 | `overlay.js` | Planning visuals: both reach fans, course, ghost ship, predicted bearing markers, firing arcs |
-| `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
+| `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs, all as squares of the palette |
 | `camera.js` | The view: auto-framing, the telescope's zoom levels, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
 | `titleArt.js` | The start screen's picture: the two ships trading broadsides, painted once by the map's own painters |

@@ -1,9 +1,16 @@
-// A ship on the battle map: drawn by ShipArt from above, shuddering when hit,
+// A ship on the battle map: drawn by ShipArt from above in pixel art, shuddering when hit,
 // lurching from her own broadsides, trailing foam, smoking when badly hurt,
 // and going down when she founders.
 
 import { ShipArt } from './shipArt.js';
 import { rand } from './util.js';
+import { RAMPS as R } from './palette.js';
+
+// The colours of what she throws off, as it ages.
+const FOAM = [R.white[5], R.white[5], R.sea[5], R.sea[4]];
+const GREY = [R.white[3], R.white[2], R.white[2], R.white[1]];
+const SOOT = [R.white[2], R.white[1], R.white[1], R.white[0], R.dusk[2]];
+const EMBER = [R.gold[3], R.fire[2], R.fire[1], R.red[2]];
 
 export class ShipView {
   constructor(ship) {
@@ -16,6 +23,7 @@ export class ShipView {
     this.wakeAcc = 0;
     this.smokeAcc = 0;
     this.gone = false;
+    this.place = null;      // where she's drawn this frame, worked out with her shadow
   }
 
   /** A broadside kicks her the other way. */
@@ -40,9 +48,8 @@ export class ShipView {
     if (fx && !this.gone) this.#emit(dt, moving, fx);
   }
 
-  /** Draw her at `cam`'s scale (a very small scale draws her plainer). */
-  draw(ctx, cam, time, dt) {
-    if (this.gone) return;
+  /** Where she's drawn this frame: her middle on screen, how she's turned, and how far she's gone down. */
+  #placing(cam) {
     const s = this.ship;
     const c = Math.cos(s.heading);
     const sn = Math.sin(s.heading);
@@ -56,7 +63,22 @@ export class ShipView {
     const p = cam.toScreen(s.x + ox, s.y + oy);
     const sink = s.sinking ? Math.min(1, this.sinkVisual / 5.5) : 0;
     const rot = s.heading + (s.sinking ? Math.min(0.5, this.sinkVisual * 0.12) : 0);
-    this.art.draw(ctx, s, { x: p.x, y: p.y, rot, s: cam.scale, time, dt, sink });
+    return { x: p.x, y: p.y, rot, s: cam.scale, sink };
+  }
+
+  /** Her shadow on the water (every ship's is drawn before any ship). */
+  drawShadow(ctx, cam) {
+    if (this.gone) return;
+    this.place = this.#placing(cam);
+    this.art.drawShadow(ctx, this.ship, this.place);
+  }
+
+  /** Draw her at `cam`'s scale (a very small scale draws her plainer). */
+  draw(ctx, cam, time, dt) {
+    if (this.gone) return;
+    const at = this.place ?? this.#placing(cam);
+    this.place = null;
+    this.art.draw(ctx, this.ship, { ...at, time, dt });
   }
 
   /** Foam at her bow and stern, smoke when she's hurt, bubbles as she goes down. */
@@ -72,16 +94,14 @@ export class ShipView {
         this.wakeAcc -= 1;
         fx.emit({
           kind: 'foam', x: s.x - c * 16 + rand(-1.5, 1.5), y: s.y - sn * 16 + rand(-1.5, 1.5),
-          vx: rand(-1, 1), vy: rand(-1, 1), life: rand(2.2, 3.2), size: rand(4, 6), endSize: rand(9, 13),
-          color: '#ffffff', alpha: 0.6, endAlpha: 0,
+          vx: rand(-1, 1), vy: rand(-1, 1), life: rand(2.2, 3.2), size: rand(0.7, 1.1), endSize: 0.4, cols: FOAM,
         });
         for (const side of [-1, 1]) {
           const out = 3 + speed * 0.15;
           fx.emit({
             kind: 'foam', x: s.x + c * 13 - sn * side * 4, y: s.y + sn * 13 + c * side * 4,
             vx: -sn * side * out - c * 2, vy: c * side * out - sn * 2,
-            life: rand(1.6, 2.4), size: rand(2, 3), endSize: rand(5, 7),
-            color: '#ffffff', alpha: 0.85, endAlpha: 0, drag: 0.6,
+            life: rand(1.6, 2.4), size: rand(0.5, 0.8), endSize: 0.3, cols: FOAM, drag: 0.6,
           });
         }
       }
@@ -99,13 +119,12 @@ export class ShipView {
         const y = s.y + sn * off + rand(-2, 2);
         fx.emit({
           kind: 'puff', x, y, z: 4, vx: rand(-1.5, 1.5) - c * speed * 0.4, vy: rand(-1.5, 1.5) - sn * speed * 0.4, vz: rand(3, 6),
-          life: rand(2, 3.4), size: rand(3, 5), endSize: rand(12, 18),
-          color: heavy ? '#5d5550' : '#a39d97', alpha: heavy ? 0.9 : 0.75, endAlpha: 0, drag: 0.3, fadeIn: 0.2,
+          life: rand(2, 3.4), size: rand(1, 1.6), endSize: rand(3.5, 5.5), cols: heavy ? SOOT : GREY, drag: 0.3, wind: 0.8, smoke: true,
         });
         if (heavy && Math.random() < 0.5) {
           fx.emit({
             kind: 'spark', x, y, z: 4, vx: rand(-1, 1), vy: rand(-1, 1), vz: rand(2, 5),
-            life: rand(0.4, 0.8), size: rand(2.5, 4), endSize: 1, color: '#ffb030', alpha: 1, endAlpha: 0,
+            life: rand(0.4, 0.8), size: rand(0.6, 1), endSize: 0.4, cols: EMBER,
           });
         }
       }
@@ -115,8 +134,7 @@ export class ShipView {
     if (s.sinking && Math.random() < dt * 30) {
       fx.emit({
         kind: 'foam', x: s.x + rand(-14, 14) * c, y: s.y + rand(-14, 14) * sn,
-        vx: rand(-3, 3), vy: rand(-3, 3), life: rand(1, 2), size: rand(2, 4), endSize: rand(7, 11),
-        color: '#ffffff', alpha: 0.85, endAlpha: 0,
+        vx: rand(-3, 3), vy: rand(-3, 3), life: rand(1, 2), size: rand(0.5, 0.9), endSize: rand(1, 1.6), cols: FOAM,
       });
     }
   }

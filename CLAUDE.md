@@ -1,7 +1,7 @@
 # Shipshape: notes for agents
 
 An age-of-sail naval duel for the browser, in the style of *Steambirds*: simultaneous (WEGO) turns, drag to plot
-your course, then both ships play out 3 seconds at once. It's drawn flat and top-down on a 2D canvas, in a bright inked cartoon style. Read
+your course, then both ships play out 3 seconds at once. It's drawn flat and top-down on a 2D canvas, in bright pixel art. Read
 `README.md` first: it is the player-facing rulebook, and the code is expected to match it.
 
 ## Ground rules
@@ -29,7 +29,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `shipArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `shipArt.js`, `crewArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
@@ -47,11 +47,27 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   the nearest hand is pulled off whatever he was doing to take it. `HELM` in `config.js` places the wheel. The
   captain counts in `crewAlive` but not in `dutyCounts` or the hands free for the guns. `Combat` emits `captain` when
   he falls and `helm` whenever the wheel is left unmanned.
-* **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above, turned to her heading at the
-  map's scale (`shipView.js`). It draws less the smaller she is: no fittings below 2 px a unit, crew as dots below
-  about 4.5, figures (and the wheel standing up among them) above that. The map zooms in until one sailor stands a
-  good part of the screen high, so everything drawn on deck must hold up large. Keep one `ShipArt` per ship (it
-  remembers which way each man faces and how far her wheel is over).
+* **Pixel art.** Everything on the map is pixel art in the 64 colours of `palette.js` (ramps, dark to
+  light; no half-transparent pixels), painted a pixel at a time into small canvases and drawn turned and placed at
+  the screen's own resolution with `imageSmoothingEnabled = false`. `pixels.js` holds the rules: a pixel of art
+  is `PIXEL` (4) CSS pixels once the view is still; the level of detail (`artLevel`, pixels of art a world unit)
+  goes in eight steps to each doubling of zoom, up to `ART_CAP`, where a sailor is `DETAIL_PX` (24) pixels tall.
+  `camera.js` caps the zoom there and settles onto an exact level (`#settled`) a moment after the player stops
+  pinching (`zoomHeld`). Things drawn upright on the screen (men, marks, particles) snap to device pixels with
+  `snapper`. The sun (`SUN`) stands in the upper left of the screen: a ship or gun is lit for one of `BINS` (16)
+  headings to it (`sunBin`), and shadows fall away from it on the water. Each shape is outlined in a darker colour
+  of its own ramp; only the crew have the dark ink outline. The UI, the course, ghost and firing arcs stay smooth
+  vector lines.
+* **One painter for every ship.** `ShipArt` (`shipArt.js`) paints a ship from above at the map's scale
+  (`shipView.js`). `matAt` says what her plan shows at each point ([ramp, tone, layer, part]); `basePlan` paints it
+  per level, sun bin and state of masts, pumps and colours (the slow part, cached), and `shipSprite` adds holes and
+  flooding (`damageKey`) and the outlines, giving her deck (`cv`), rig (`top`) and two shadow silhouettes. Guns are
+  painted on their own (`gunSprite`) and drawn between deck and rig, leaping back as they fire (`recoil`).
+  `drawShadow` runs for every ship before any ship is drawn (`game.js` `#draw`). It draws less the smaller she is
+  (`DETAIL`): no fittings below 2 pixels of art a unit, men as single pixels below 1.6, the hand-drawn small
+  pictures up to 7.8, puppets (and the wheel standing up among them) above; below `DETAIL.marker` a marker. While
+  the glass zooms, a level not yet painted isn't painted at once (`#prepare`). Keep one `ShipArt` per ship (it
+  remembers which way each man faces and how far her wheel is over, and her blood pools and shot streaks).
 * **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default, which
   the AI keeps). `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
   about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order, except that boarding and
@@ -61,12 +77,17 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **The condition panel** (`deckView.js`) is figures only, no picture, and kept simple: four figures, at most one
   warning, the repairs under way, and behind a button the crew orders (▲/▼ per duty, Reset). `deck.orders.can(ship)`
   in `game.js` says who may see or change them. Keep it up to date by changing only what changed in the page.
-* **The crew figures** are upright cartoon sprites standing on the top-down deck, always upright on the screen
-  whichever way she heads: `#pose` places hands, feet and props in each man's own frame (forward, to his right, up),
-  and `#figure` draws them with parts nearer to the viewer over his body. Looks come from his number, never his job;
-  only the pose depends on the job.
-* **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, fans, arcs, course and ghost, foam, ships, smoke and
-  shot, markers. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
+* **The crew figures** (`crewArt.js`) are upright pixel sprites standing on the top-down deck, always upright on the
+  screen whichever way she heads, seen in one of four views (`viewFor`, with some hysteresis). Up close each is a
+  puppet (`figureSprite`): a hand-drawn head and body, and arms, legs and props drawn in pixels from the pose that
+  `ShipArt#pose` gives in his own frame (forward, to his right, up; props are pixel shapes, `line`/`dot`/`box`,
+  coloured with `ink()`), parts nearer the viewer over his body; light and shade and the ink outline are worked
+  out after. Sprites are cached by what they show. Further off he's one of the hand-drawn smaller pictures
+  (`smallSprite`). The fallen lie in a `bloodPool` painted in the ship's frame and clipped to her deck. Looks come
+  from his number, never his job; only the pose depends on the job.
+* **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, ships' shadows, fans, arcs, course and ghost, foam,
+  ships, grapple lines, smoke and shot, markers. Particles (`effects.js`) are squares of the palette; give one
+  `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
   The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`); 🔭 hands it back.
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
