@@ -144,7 +144,7 @@ export class DeckView {
 
     let alert = '';
     let cls = 'bad';
-    const boarders = b.other ? b.other.crew.filter((c) => c.alive && !c.prisoner && c.aboard === b).length : 0;
+    const boarders = b.onDeck().filter((c) => c.alive && c.team !== ship.team).length;
     const held = b.prisoners.length;
     if (ship.sinking) alert = 'She’s foundering!';
     else if (ship.captured) alert = 'Carried by boarders: her people are prisoners';

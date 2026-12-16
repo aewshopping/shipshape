@@ -14,7 +14,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   * Screen space is precious. Prefer reusing an existing panel or button over adding chrome, and check that new
     UI doesn't cover the ships, the course ring or other controls at both sizes. The title card (a picture, painted
     by `titleArt.js`, and the two mode buttons: no instructions) must still fit a 360×640 screen.
-* **Both ships play by the same rules.** Equal speed, turning, guns, crew and range. Any new mechanic applies to
+* **Both sides play by the same rules.** Equal speed, turning, guns, crew and range. Any new mechanic applies to
   both, and the enemy AI (`ai.js`) should know how to use it (or at least not be blind to it).
 * **Fair information.** The enemy plans its move before seeing yours. The player sees what the enemy's captain
   could see, nothing more. In two-player games neither captain may see the other's orders before the ships sail:
@@ -99,7 +99,13 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
   fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`. `grapple`
   (starts off) and `board` (starts off, which is "defend": grappled, her hands stay home and repel) stand the
-  same way in `ship.orders`, copied to `activeOrders` when she sails.
+  same way in `ship.orders`, copied to `activeOrders` when she sails. `surrender` (strike to the ship alongside)
+  lasts one turn: `beginTurn` clears it once copied. `board` and `surrender` are cleared in `beginPlanning` unless
+  she's in a grapple (`game.#grappled`), which is also when the UI shows their buttons; the same goes for the AI.
+  In a fleet, `Combat.#sightFoes` sets `ship.foes` (enemies in the fight, nearest first; `ship.foe` the first),
+  `#orders` fires at the first that a gun bears on, and `#fouled` holds fire while a ship that isn't an enemy in
+  the fight lies near the line of fire (or just beyond the target). Aim memory is keyed per target only when
+  needed, so a duel runs as before.
 * **Boarding** (`boarding.js`, run by `Combat.update` after collisions; `combat.boarding`). Each step it works out
   `ship.melee` (where to throw the irons, muster the boarding party or stand to repel), which `Ship.step` passes into
   `board.update`, so `#assign` adds grapple (straight after the helm), `board` and `repel` slots. It throws and
@@ -113,7 +119,19 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   frame), `c.prisoner` (in the hold of the ship he's on), `c.raft`; `c.fight` while he fights. Anything that
   looks at the men on a deck (shot, grape, muskets, ramming, the drawing) must use `board.onDeck()`, never
   `board.crew`, and counts of hands in the fight skip prisoners and rafts (`crewAlive` does). New events:
-  `grapple`, `castOff`, `boarded`, `melee`, `captured`, `yield`, `raft`, `rescued`, `tangle`.
+  `grapple`, `castOff`, `boarded`, `melee`, `captured` (with `freed`), `yield`, `retaken`, `raft`, `rescued` (with
+  `joined`), `tangle`.
+  **Fleets.** `board.others` holds every other ship's board (`onDeck`, `prisoners` look through them all). Who
+  holds a ship is `ship.side` (her team, her captor's once taken, null if sinking or struck to nobody); `hostile`
+  in `boarding.js` compares sides, so a captured consort can be boarded and retaken. A ship may be in several
+  links but throws irons only once (`free`). `#surrender` handles an ordered strike (to the enemy with most men
+  aboard, or lashed to her), a prize crew outnumbered by her own side's boarders (`#retake`: they yield, her people
+  are freed, `#free`, and she fights again with `ship.retake()` if she has hands and guns enough, else lies struck,
+  `release()`), a ship struck to nobody being taken, and cut-off boarders, grouped by home ship. `#capture` also
+  frees the captor's men held in her hold. Consort men on her deck count with her (`friendsAboard`, in `#fate`
+  too). A raft picked up by a ship of the castaways' side is enlisted (`#enlist`: moved into her crew, or her prize
+  crew); anyone else becomes a prisoner. Crew ids run from each ship's `idBase` (100 a ship), so they're unique on
+  a side.
   Grapplers stand where `predictMeeting` says the hulls will first come within reach (each ship holding her speed
   and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s for each pair, `meets`). Consorts (ships of
   one team) skip `#pair` unless a link already holds them (a collision can foul them together). A pair far apart,
@@ -162,10 +180,14 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   repeller fights only a boarder who comes within `MELEE.reach` of him.
   A ship taken (carried, or struck) is offered to her captor on the result screen (`#prize` in `game.js`,
   `ui.showResult`'s `prize`): sail her (`setPrizeCrew`) or scuttle her (`scuttle`); the computer keeps hers.
-* **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot
-  seat). Everything the planning UI touches goes through `game.planner`, the ship whose orders are being given, never
-  `game.player` directly; each ship has her own `PlanOverlay` (`game.overlays`). In two-player games each captain plans
-  behind a handover screen (`#startCaptain`, `ui.showHandover`). When he hands over, his shot choice and crew orders are stashed and the
+* **One player or two.** `game.mode` is `'one'` (the AI plans every enemy ship in `beginPlanning`, each knowing the
+  plans of those before her, `planned`) or `'two'` (hot seat). Everything the planning UI touches goes through
+  `game.planner`, the ship whose orders are being given, never `game.player` directly (that's the flagship, the
+  Kestrel; `fleetOf(team)` lists a side). Each ship has her own `PlanOverlay` (`game.overlays`, a Map); only the
+  planner's is `primary` (fans, arcs, markers, gold ring), the rest of `planTeam` show course and ghost
+  (`#plotFor`). `#take(ship)` puts a ship in hand (a tap on her, `#tapShip`, or **N**, `#nextShip`); `selected[team]`
+  and `#featured(team)` say which ship each side's card and deck tab show. In two-player games each captain plans
+  behind a handover screen (`#startCaptain(team)`, `ui.showHandover`). When he hands over, the shot choice, crew orders and strike order of each of his ships are stashed and the
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
   The Kestrel always plans first. After each turn a two-player game sits in phase `'review'` (nothing moves) until
@@ -179,11 +201,13 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
-  `computer` for the Black Gannet against the computer; and `crew`) comes from the Muster for Battle
+  `computer` for the Black Gannet against the computer; `crew`; and `fleet`, 1 to 3 ships a side, named in
+  `SHIP_NAMES` and set abreast `FLEET_SPACING` apart) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (`new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.strikeAt` / `board.sailHands`, which scale with it. Names are the players' own
-  text: set them with `textContent`, never as markup. New settings (fleets, terrain, weather are greyed out
+  text: set them with `textContent`, never as markup. The report has duel and fleet forms (`#duelLines`/
+  `#fleetLines`, `#duelResult`/`#fleetResult`); `#prizes` gives one box per prize. New settings (terrain and weather are greyed out
   there for now) belong in `game.settings` and that screen.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time.

@@ -23,6 +23,7 @@ export const SHIP = Object.freeze({
   // keel she glides on; across it her whole side bears on the water and she stops in a fraction of a second.
   pushDrag: 1.6,
   sideDrag: 7,
+  heaveTo: 0.5,         // per second, the share of her way a ship struck or taken loses as she lies hove to
   // Momentum: how much the speed can change from one turn to the next
   // (the change is spread smoothly across the turn).
   accel: 6,             // max speed gained per turn (scaled down by sail damage)

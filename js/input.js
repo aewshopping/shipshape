@@ -3,6 +3,7 @@
 //
 // * Drag the ghost ship's ring to plot the course (while planning).
 // * Tap open sea to send the ghost toward that point (while planning).
+// * Tap a ship to take her in hand, or to show her on her side's card.
 // * Drag the sea with one finger (or the mouse) to look about.
 // * Pinch with two fingers to zoom in or out, moving them together to pan;
 //   the mouse wheel zooms too.
@@ -21,6 +22,7 @@ export class PlanInput {
    * @param {(cx:number, cy:number) => {x:number,y:number}|null} h.pick screen -> world point on the sea
    * @param {(cx:number, cy:number, world:{x:number,y:number}) => {kind:string, offset?:{x:number,y:number}}|null} h.grab
    * @param {(cx:number, cy:number) => boolean} h.hover is the pointer over something grabbable?
+   * @param {(cx:number, cy:number) => boolean} [h.tap] a tap: true if it fell on a ship (and was dealt with)
    * @param {(kind:string, p:{x:number,y:number}) => void} h.onDrag target point in world
    * @param {(kind:string) => void} h.onStart
    * @param {() => void} h.onEnd
@@ -157,7 +159,9 @@ export class PlanInput {
     this.el.classList.remove('grabbing');
     if (mode === 'plot') this.#endPlot(false);
     else if (mode === 'pan' || mode === 'pinch') this.h.onLookEnd();
-    else if (mode === 'tap' && !cancelled && this.start.button === 0 && this.h.enabled()) {
+    else if (mode === 'tap' && !cancelled && this.start.button === 0 && this.h.tap?.(this.start.x, this.start.y)) {
+      // A tap on a ship: dealt with.
+    } else if (mode === 'tap' && !cancelled && this.start.button === 0 && this.h.enabled()) {
       // A tap on open sea: send the ghost toward it.
       const world = this.h.pick(this.start.x, this.start.y);
       if (world) {

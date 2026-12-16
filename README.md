@@ -44,6 +44,13 @@ art.
   planned speed in knots, with ▲ or ▼ when you're speeding up or slowing down.
 * **Set Sail.** Press the button (or Enter/Space). Both ships play out their moves at the same time over 3 seconds.
   The computer chose its move (and its shots) before seeing yours.
+* **Squadrons.** With two or three ships a side (see **Battle settings**), you give every ship of yours her orders
+  each turn, then one **Set Sail** sails them all at once. One ship at a time is in your hand: hers is the gold
+  ring and the pale fan, her firing arcs and markers are shown, and the shot, fire, grapple, board and strike
+  buttons, her card and the condition panel all speak for her. Tap one of your other ships (or her ghost, or
+  press **N**) to take her in hand instead; each of your ships keeps her plotted course and ghost, drawn with a
+  small white ring, and her orders, until you change them. A ship you leave alone holds her speed and her helm.
+  The squadrons start in line abreast, facing each other. The enemy's reach and arcs are shown for all his ships.
 * **Watch speed.** While a turn plays out, the big button shows the watch speed: tap it (or press **T**) to switch
   between ½×, 1× and 2×. The game remembers your choice.
 * **It's not over until it's over.** The battle goes on as long as both sides are still in the fight: holding a
@@ -65,9 +72,12 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   in the turn box while you plan, and on the result screen with the score. Against the computer, the Black Gannet
   is commanded by the dreaded Admiral Barnacle Bottoms (rename him if you dare), who has the last word on the result
   screen.
-* **Hands aboard each ship.** From 20 to 60 men, in fives (40 to begin with). Both ships always carry the same
+* **Ships each side.** One, two or three (one to begin with). A single ship each is a duel between the Kestrel and
+  the Black Gannet; the Osprey and the Merlin join the Kestrel, and the Black Skua and the Black Petrel the Black
+  Gannet, for squadrons of two or three. Both sides always have the same number.
+* **Hands aboard each ship.** From 20 to 60 men, in fives (40 to begin with). Every ship always carries the same
   number. A ship needs half her complement to set full sail, and strikes her colours with 15% of it left (6 of 40).
-* **Coming soon.** Fleets (more than one ship a side), terrain and weather are shown greyed out, for later.
+* **Coming soon.** Terrain and weather are shown greyed out, for later.
 
 **To Battle!** sets sail, and **Back** returns to the start screen. The game remembers your settings; **Sail Again**
 and a new battle from the start screen keep them.
@@ -77,8 +87,8 @@ and a new battle from the start screen keep them.
 The start screen shows the Kestrel and the Black Gannet trading broadsides, and offers **One Player** (you sail the
 Kestrel against the computer's Black Gannet) or **Two Players** on one screen:
 
-* **Secret orders.** Each captain in turn plots a course and gives orders (fire as she bears, shot, grapple, board, crew orders) behind a handover
-  screen that hides the sea. The other captain looks away until it's time to hand over. A captain's change of shot
+* **Secret orders.** Each captain in turn plots a course and gives orders (fire as she bears, shot, grapple, board,
+  strike, crew orders) for each of his ships behind a handover screen that hides the sea. The other captain looks away until it's time to hand over. A captain's change of shot
   isn't shown to the other while he plans: her guns show the shot they held at the start of the turn.
 * **Then watch together.** When both have given orders, both ships sail at once. Each captain's plotted course and
   ghost ship are shown, so you see what the other meant to do, and any change of shot is called out over the ship.
@@ -104,6 +114,9 @@ Kestrel against the computer's Black Gannet) or **Two Players** on one screen:
   edge of the arc. Give the order when you expect a close, square shot, and cancel it to hold your fire. A marker
   in the side's colour shows where on your course the guns would bear if the enemy held its course, with the arc
   drawn there. It's only a guess: the enemy moves at the same time as you.
+* **Mind your friends.** In a squadron each gun fires at the nearest enemy it bears on, but a gun captain never
+  fires with a ship of his own side (or a ship out of the fight, struck or taken) in his line of fire, near it, or
+  just beyond the enemy he's aiming at. He waits for a clear shot.
 * **Each gun is served by two hands.** Every gun loads on its own. It reloads in 7 seconds, a little over two turns,
   but only while its crew is at it, and it fires only while someone is. A loaded gun with nobody at it is silent.
   When the hands run out, an odd man can serve a gun alone: he loads it at a quarter of the speed (28 seconds) and
@@ -214,7 +227,9 @@ and what it hits is what gets damaged.
   she can still reach. Sails shot away in the middle of a turn also stop her turning as hard as planned.
 * **Striking her colours.** A ship surrenders if she is down to 15% of her complement (6 of 40) or 1 working gun.
   That counts as a win. If she strikes while the enemy is lashed alongside or has boarders on her deck, she is
-  carried as if by boarding, and her people are made prisoner (see **Boarding**).
+  carried as if by boarding, and her people are made prisoner (see **Boarding**). A ship that has struck, or been
+  taken while the battle goes on, lets fly her sheets and heaves to, losing about 40% of her way each second, and
+  answers no helm. Grappled, a captain can strike on his own order (see **Boarding**).
 
 ### The ship's condition panel
 
@@ -239,7 +254,8 @@ panel. It shows that ship's figures (to see her men at work, zoom in on her on t
   computer you can look at them at any time; in a two-player game each captain sees only his own, and only while
   he plans. The computer keeps the usual order.
 
-Tabs switch between your ship and the enemy's. It stays open while the turn plays out, and the view keeps both ships
+Tabs switch between your ship and the enemy's. In a squadron each side's card and tab show one of its ships: yours
+the one in hand, the enemy's the one you last tapped on the map (tap any ship to put her on show). It stays open while the turn plays out, and the view keeps both ships
 in sight beside it. Tap ✕ or press **Escape** to close it.
 
 ### On the map
@@ -296,11 +312,16 @@ her colours.
 
 ### Boarding
 
-* **Two orders.** Over the guns, on the left, are two toggles. **Grapple** (a grappling iron, key **G**) means
-  "grapple her when she's in reach"; it starts off. The other is **Defend** (a shield, key **B**) to begin with:
-  grappled, your hands stay aboard your own ship and stand to repel boarders. Tap it and it becomes **Board**
-  (crossed cutlasses, lit gold): send the boarding party over. So turning on Grapple alone lashes her alongside
-  and waits for your order to board. Both are standing orders, given while you plan, like the order to fire.
+* **Three orders.** Over the guns, on the left, is **Grapple** (a grappling iron, key **G**): "grapple her when
+  she's in reach"; it starts off. Once she's grappled (or locked by a ram), two more buttons appear beside it, and
+  they go again when she's free. **Defend** (a shield, key **B**) to begin with: your hands stay aboard your own
+  ship and stand to repel boarders. Tap it and it becomes **Board** (crossed cutlasses, lit gold): send the boarding
+  party over. So turning on Grapple alone lashes her alongside and waits for your order to board. Grapple and
+  Board are standing orders, given while you plan, like the order to fire. **Strike** (a flag) strikes her colours
+  to the enemy alongside: tap it twice, since the first tap only asks ("Sure?"), and it reads **Striking**. Tap
+  it again to think better of it. When the ships sail she yields at once, as if carried: her people are made
+  prisoner and the enemy with most men on her deck (or lashed to her) takes her as his prize. It lasts only the
+  turn it's given.
 * **Grappling.** Four hands of a ship ordered to grapple take the irons, straight after the man at the helm. With
   the enemy within 40 units of hull they stand by at the waist on her side. They judge where the ships will meet,
   if they hold their courses, up to 6 seconds ahead, and go to that place on the rail to wait for her; once she's
@@ -353,8 +374,15 @@ her colours.
 * **Carried by boarders.** A boarded ship yields when her men number less than half the enemy on her deck, or
   less than a quarter while her captain lives, or strikes with boarders aboard (even if their own ship has gone
   down). While the ships are lashed together all her men count, wherever
-  they are; once they drift apart, only those on her own deck. Every man of hers still standing is made prisoner:
-  in her own hold, or in the enemy's if he was aboard her. The boarders become her prize crew.
+  they are; once they drift apart, only those on her own deck. In a squadron, men of her consorts on her deck count
+  with her own. Every man of hers still standing is made prisoner: in her own hold, or in the enemy's if he was
+  aboard her. The boarders become her prize crew, and any of their own side held in her hold are freed to join them
+  (or go back to work, if she was their own ship).
+* **Retaking a prize.** In a squadron, a ship of yours the enemy has taken can be taken back: grapple her and board
+  her, as you would any enemy. Her prize crew yield when they number less than half your boarders on her deck.
+  They are made prisoner, and her own people in her hold are freed. If she has hands enough to fight (more than
+  she'd strike with) and more than one gun, she fights again under her own colours; otherwise she lies struck and
+  out of the fight. An enemy ship that struck to nobody is taken the same way, by boarding her.
 * **Cut off.** If the ships drift apart with boarders on the enemy's deck (their grapplers dead or cast off), or
   their own ship goes down under them, those boarders can't get home. They fight on while they number at least half of her men on that deck, and
   surrender as soon as they don't, to sit out the battle as prisoners in her hold. If the ships grapple again, the
@@ -366,22 +394,26 @@ her colours.
   she's still alongside. The computer always keeps a ship it takes, with half its hands aboard.
 * **Rafts.** When a ship sinks under fire, half her men on deck reach a raft and the rest drown, and any prisoners
   in her hold go down with her. A raft drifts to a stop and is picked up by the first ship to come alongside it
-  (within 3 units of her hull): her own men go back to work, anyone else into her hold as prisoners. A raft can't
-  be shot. A side with only a raft left has lost. Every man on a raft is drawn, in his own ship's colours: a
+  (within 3 units of her hull): her own men go back to work, men of another ship of her side join her crew (or her
+  prize crew, if she's a prize), and the enemy's go into her hold as prisoners. It's put over the side away from
+  the nearest ship. A raft can't be shot. A side with only a raft left has lost. Every man on a raft is drawn, in his own ship's colours: a
   lashed-up platform of timbers under a jury mast stayed to both ends, its torn sail flapping, one man standing on
   a cask waving a rag at the nearest ship, the rest sitting, slumped, lying spent or reaching out toward her,
   whole men with arms and legs however far the glass is pulled back.
 * **The computer** grapples only when it has half as many hands again as you (or a fifth more, to make fast while
   locked by a ram), boards only with a fifth more, and otherwise stands to repel boarders. Boarded itself, it keeps
   its people home to repel unless it has twice your hands; its boarding party losing on your deck, it calls it home.
+  Lashed to you with at least four of your men aboard and fewer than six of its own for every ten of them, it
+  strikes. In a squadron it fights the nearest of your ships while keeping an eye on the rest, keeps its ships
+  clear of each other, and comes alongside a ship of its own you've taken to board her and take her back.
 * **Her condition panel** warns of enemy boarders on her deck, of being grappled, of being carried, and of the
   prisoners in her hold.
 
-Both ships have exactly the same speed, turning, guns, crew and range.
+Every ship has exactly the same speed, turning, guns, crew and range.
 
 Controls work with touch, mouse or pen. Pinch (or turn the mouse wheel) to zoom and drag the sea to pan; the view then
 stays where you put it. 🔭 brings back a view that follows the action, and each further tap pulls it closer: both ships,
-close in on yours, and right down on her deck. You can plot your course at any zoom. **V** does the same as 🔭, **F** (or **Q** or **E**) turns fire as she bears on or off, **G** grapple, **B** board or defend, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) abandons the battle and goes back to
+close in on yours, and right down on her deck. You can plot your course at any zoom. **V** does the same as 🔭, **F** (or **Q** or **E**) turns fire as she bears on or off, **G** grapple, **B** board or defend (only while grappled), **N** takes the next of your ships in hand, **A**/**D** swap port/starboard shot, **S** opens the condition panel, and 🔊 turns the sound on or off. ↻ (or **R**) abandons the battle and goes back to
 the start screen, to choose one player or two: tap it twice, since the first tap only asks. **T** changes the watch speed.
 
 ## Code layout
@@ -419,4 +451,4 @@ Game logic (`movement`, `ship`, `shipboard`, `combat`, `boarding`, `ai`) has no 
 
 ## Version 1 scope
 
-One ship against another (the computer's, or a second player's on the same screen) on open sea. Wind has no effect, and there are no islands or rocks.
+One, two or three ships a side (against the computer, or a second player on the same screen) on open sea. Wind has no effect, and there are no islands or rocks.

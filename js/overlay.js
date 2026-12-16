@@ -154,12 +154,18 @@ class ReachFan {
   }
 }
 
-/** Planning overlay for one ship: her reach, the course plotted, the ghost at its end and bearing markers. */
+/**
+ * Planning overlay for one ship: her reach, the course plotted, the ghost at
+ * its end and bearing markers. In a squadron only the ship in hand
+ * (`primary`) shows her reach, the enemy's, her arcs and markers and the big
+ * ring; the others show their course and ghost with a smaller ring to take
+ * them in hand by.
+ */
 export class PlanOverlay {
   constructor(team) {
     this.team = team;
     this.fan = new ReachFan('#ffffff', 0.13);
-    this.enemyFan = new ReachFan(ENEMY_ARC_COLOR, 0.1);
+    this.enemyFans = [];
     this.art = new ShipArt();
     this.ship = null;
 
@@ -180,8 +186,8 @@ export class PlanOverlay {
     this.markerRadius = 9;
     this.dragging = null; // 'ghost' | null
     this.visible = true;
+    this.primary = true;
     this.reveal = false;
-    this.enemyFanOn = true;
     this.time = 0;
   }
 
@@ -191,18 +197,18 @@ export class PlanOverlay {
    */
   setReveal(on) {
     this.reveal = on;
-    this.fan.visible = !on;
-    this.enemyFan.visible = !on && this.enemyFanOn;
     this.#placeMarkers();
   }
 
-  /** Work out where the ship and her enemy could reach this turn. */
-  setStart(ship, enemy) {
+  /** Work out where the ship and her enemies (a list) could reach this turn. */
+  setStart(ship, enemies = []) {
     this.ship = ship;
     this.fan.setShip(ship);
-    this.enemyFanOn = !!(enemy && enemy.alive);
-    if (this.enemyFanOn) this.enemyFan.setShip(enemy);
-    this.enemyFan.visible = this.enemyFanOn && !this.reveal;
+    this.enemyFans = enemies.filter((e) => e?.alive).map((e) => {
+      const f = new ReachFan(ENEMY_ARC_COLOR, enemies.length > 1 ? 0.07 : 0.1);
+      f.setShip(e);
+      return f;
+    });
   }
 
   /** Update the course, ghost and arcs for a command. */
@@ -253,7 +259,7 @@ export class PlanOverlay {
   #placeMarkers() {
     for (const side of SIDES) {
       const m = this.markers[side];
-      const on = m.time != null && this.samples.length > 0 && !this.reveal;
+      const on = m.time != null && this.samples.length > 0 && !this.reveal && this.primary;
       m.arc.visible = on;
       if (!on) { m.pose = null; m.at = null; continue; }
       const p = this.poseAtTime(m.time);
@@ -275,8 +281,8 @@ export class PlanOverlay {
 
   /** Where she and her enemy could reach: drawn first, under everything else. */
   drawFans(ctx, cam) {
-    if (!this.visible) return;
-    this.enemyFan.draw(ctx, cam);
+    if (!this.visible || this.reveal || !this.primary) return;
+    for (const f of this.enemyFans) f.draw(ctx, cam);
     this.fan.draw(ctx, cam);
   }
 
@@ -285,7 +291,7 @@ export class PlanOverlay {
     if (!this.visible || !this.endPose) return;
     const time = this.time;
     const end = this.endPose;
-    if (!this.reveal) this.ghostArcs.draw(ctx, cam);
+    if (!this.reveal && this.primary) this.ghostArcs.draw(ctx, cam);
     for (const side of SIDES) this.markers[side].arc.draw(ctx, cam);
     this.#course(ctx, cam);
 
@@ -297,8 +303,18 @@ export class PlanOverlay {
       ctx.globalAlpha = 1;
     }
 
-    // The gold ring you drag her by, breathing gently.
-    if (!this.reveal) {
+    // The gold ring you drag her by, breathing gently; a smaller, still white one round a ship not in hand.
+    if (!this.reveal && !this.primary) {
+      const r = this.handleRadius * 0.7 * cam.scale;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, r, 0, TAU);
+      ctx.lineWidth = 5.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.stroke();
+    } else if (!this.reveal) {
       const pulse = this.dragging === 'ghost' ? 1.12 : 1 + Math.sin(time * 4) * 0.06;
       const r = this.handleRadius * pulse * cam.scale;
       ctx.beginPath();
@@ -316,7 +332,7 @@ export class PlanOverlay {
 
   /** Bearing markers: drawn last, over the ships, so they're never lost under a hull. */
   drawMarkers(ctx, cam) {
-    if (!this.visible || this.reveal) return;
+    if (!this.visible || this.reveal || !this.primary) return;
     for (const side of SIDES) {
       const m = this.markers[side];
       if (!m.at) continue;

@@ -37,6 +37,11 @@ export class UI {
     this.fireBtn = $('#btn-fire');
     this.grappleBtn = $('#btn-grapple');
     this.boardBtn = $('#btn-board');
+    this.surrenderBtn = $('#btn-surrender');
+    this.cardShips = {
+      player: $('.card.player .card-ship'),
+      enemy: $('.card.enemy .card-ship'),
+    };
     this.ammoBtns = {
       port: $('#btn-ammo-port'),
       starboard: $('#btn-ammo-starboard'),
@@ -73,6 +78,14 @@ export class UI {
     else delete document.body.dataset.stage;
   }
 
+  /** Show `name` on a side's card: in a squadron, the ship of that side on show. */
+  setCardName(team, name) {
+    const el = this.cardShips[team];
+    if (el.textContent === name) return;
+    el.textContent = name;
+    this.cardEls[team].setAttribute('aria-label', `${name}: show ship's condition`);
+  }
+
   /** Mark the card of the ship whose orders are being given (null: neither). */
   setActiveCard(team) {
     for (const [t, el] of Object.entries(this.cardEls)) el.classList.toggle('active', t === team);
@@ -96,7 +109,7 @@ export class UI {
    * Two players: an opaque screen between captains, so neither sees the
    * other's orders. `onReady` when the captain whose turn it is takes the helm.
    */
-  showHandover({ team, admiral, ship, other, turn, intro }, onReady) {
+  showHandover({ team, admiral, ship, fleet = 1, other, turn, intro }, onReady) {
     this.overlay.innerHTML = `
       <div class="panel handover ${team}">
         <p class="subtitle">Turn ${turn}</p>
@@ -107,7 +120,7 @@ export class UI {
       </div>`;
     // Names are the players' own: set them as text, never as markup.
     this.overlay.querySelector('h2').textContent = admiral;
-    this.overlay.querySelector('.ship-line').textContent = `The ${ship} awaits your orders.`;
+    this.overlay.querySelector('.ship-line').textContent = fleet > 1 ? `Your ${fleet} ships await your orders.` : `The ${ship} awaits your orders.`;
     this.overlay.querySelector('.look-away').textContent = `${other}: look away!`;
     this.overlay.classList.remove('hidden');
     this.overlay.classList.add('curtain');
@@ -117,11 +130,12 @@ export class UI {
 
   /**
    * Battle settings, before the battle: the admirals' names (the Black Gannet's
-   * is the computer's in a one-player game) and the hands aboard each ship. Fleets, terrain and
-   * weather are shown greyed out, for later. `onStart({ names, crew })` sets
-   * sail; `onBack()` returns to the start screen.
+   * is the computer's in a one-player game), the ships each side brings and
+   * the hands aboard each ship. Terrain and weather are shown greyed out, for
+   * later. `onStart({ names, crew, fleet })` sets sail; `onBack()` returns to
+   * the start screen.
    */
-  showSettings({ mode, names, crew, crewRange, nameMax }, onStart, onBack) {
+  showSettings({ mode, names, crew, crewRange, fleet = 1, fleets = [1, 2, 3], nameMax }, onStart, onBack) {
     const two = mode === 'two';
     const admiral = (team, ship) => `
         <label class="admiral ${team}">
@@ -139,6 +153,12 @@ export class UI {
           ${admiral('enemy', two ? 'Black Gannet' : 'Black Gannet (the computer)')}
         </section>
         <section class="set-block">
+          <h3>Ships each side</h3>
+          <div class="fleet-set" role="radiogroup" aria-label="Ships each side">
+            ${fleets.map((n) => `<button class="fleet-btn" type="button" role="radio" data-n="${n}" aria-label="${n} ship${n === 1 ? '' : 's'} each"><b>${n}</b><span class="fleet-hulls" aria-hidden="true">${'<i></i>'.repeat(n)}</span></button>`).join('')}
+          </div>
+        </section>
+        <section class="set-block">
           <h3>Hands aboard each ship</h3>
           <div class="crew-set">
             <button class="step down" type="button" aria-label="Fewer hands">−</button>
@@ -150,7 +170,6 @@ export class UI {
         <section class="set-block">
           <h3>Coming soon</h3>
           <div class="soon-row">
-            <div class="soon-tile" aria-disabled="true"><span class="soon-icon">⛵</span><b>Fleets</b><span>1 ship each</span></div>
             <div class="soon-tile" aria-disabled="true"><span class="soon-icon">🏝️</span><b>Terrain</b><span>Open sea</span></div>
             <div class="soon-tile" aria-disabled="true"><span class="soon-icon">🌤️</span><b>Weather</b><span>Fair wind</span></div>
           </div>
@@ -183,7 +202,19 @@ export class UI {
     down.addEventListener('click', () => { hands = Math.max(crewRange.min, hands - crewRange.step); show(); });
     up.addEventListener('click', () => { hands = Math.min(crewRange.max, hands + crewRange.step); show(); });
     show();
-    const sail = () => onStart({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), crew: hands });
+    // Ships each side: one of the choices, lit up.
+    let ships = fleet;
+    const fleetBtns = [...root.querySelectorAll('.fleet-btn')];
+    const pick = () => {
+      for (const b of fleetBtns) {
+        const on = Number(b.dataset.n) === ships;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', String(on));
+      }
+    };
+    for (const b of fleetBtns) b.addEventListener('click', () => { ships = Number(b.dataset.n); pick(); });
+    pick();
+    const sail = () => onStart({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), crew: hands, fleet: ships });
     root.querySelector('.sail').addEventListener('click', sail, { once: true });
     root.querySelector('.back').addEventListener('click', onBack, { once: true });
     for (const el of Object.values(inputs)) {
@@ -229,6 +260,39 @@ export class UI {
   onBoard(cb) {
     this.boardBtn.addEventListener('click', cb);
   }
+
+  /**
+   * Strike her colours: giving the order takes two taps (the first arms the
+   * button for a few seconds); taking it back, one.
+   */
+  onSurrender(cb) {
+    const btn = this.surrenderBtn;
+    let timer = null;
+    const disarm = () => {
+      clearTimeout(timer);
+      btn.classList.remove('confirm');
+      this.#surrenderWord();
+    };
+    btn.addEventListener('click', () => {
+      if (btn.classList.contains('on') || btn.classList.contains('confirm')) {
+        disarm();
+        cb();
+      } else {
+        btn.classList.add('confirm');
+        this.#surrenderWord();
+        timer = setTimeout(disarm, 3000);
+      }
+    });
+    this.disarmSurrender = disarm;
+  }
+
+  /** The strike button's word: Strike, Sure? while armed, Striking once given. */
+  #surrenderWord() {
+    const btn = this.surrenderBtn;
+    const word = btn.querySelector('.order-word');
+    const text = btn.classList.contains('on') ? 'Striking' : btn.classList.contains('confirm') ? 'Sure?' : 'Strike';
+    if (word.textContent !== text) word.textContent = text;
+  }
   onAmmo(cb) {
     for (const side of Object.keys(this.ammoBtns)) this.ammoBtns[side].addEventListener('click', () => cb(side));
   }
@@ -269,10 +333,20 @@ export class UI {
     badge.classList.toggle('wait', !ready);
   }
 
-  /** The grapple and board-or-defend toggles. */
-  setBoarding({ grapple, board, enabled }) {
+  /**
+   * The grapple, board-or-defend and strike toggles. Board or defend and
+   * strike are only there while she's in a grapple (`grappled`).
+   */
+  setBoarding({ grapple, board, surrender = false, enabled, grappled = true }) {
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled;
+    this.surrenderBtn.disabled = !enabled;
+    this.boardBtn.classList.toggle('hidden', !grappled);
+    this.surrenderBtn.classList.toggle('hidden', !grappled);
+    if ((!grappled || !enabled) && this.surrenderBtn.classList.contains('confirm')) this.disarmSurrender?.();
+    this.surrenderBtn.classList.toggle('on', surrender);
+    this.surrenderBtn.setAttribute('aria-pressed', String(surrender));
+    this.#surrenderWord();
     this.grappleBtn.classList.toggle('on', grapple);
     this.grappleBtn.setAttribute('aria-pressed', String(grapple));
     this.boardBtn.classList.toggle('on', board);
@@ -372,20 +446,15 @@ export class UI {
   /**
    * The end of a battle. `title`/`text`/`cls` say how it went; `lines` are
    * extra lines (crew left, the score so far). Sail Again replays the same
-   * mode; Menu goes back to the start screen. `prize`, if the winner may
-   * choose what to do with the ship he has taken: { name, canSplit, aboard,
+   * mode; Menu goes back to the start screen. `prizes`, the ships the winner
+   * has taken and may choose what to do with: each { name, canSplit, aboard,
    * max, sail(n), scuttle() }. With the ships still lashed together
-   * (`canSplit`) he also chooses how many of his men (out of `max`) go
-   * aboard her as her prize crew.
+   * (`canSplit`) he also chooses how many of his men (out of `max`) go aboard
+   * her as her prize crew.
    */
-  showResult({ title, text, cls, lines = [], prize = null }, onAgain, onMenu) {
+  showResult({ title, text, cls, lines = [], prizes = [] }, onAgain, onMenu) {
     const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-    this.overlay.innerHTML = `
-      <div class="panel result-${cls}${prize ? ' has-prize' : ''}">
-        <h2>${esc(title)}</h2>
-        <p class="subtitle">${esc(text)}</p>
-        ${lines.map((l) => `<p class="subtitle">${esc(l)}</p>`).join('')}
-        ${prize ? `<div class="prize">
+    const box = (prize) => `<div class="prize">
           <p class="prize-q"></p>
           <div class="prize-crew${prize.canSplit ? '' : ' hidden'}">
             <span>Prize crew</span>
@@ -397,7 +466,13 @@ export class UI {
             <button class="btn prize-sail" type="button">⛵ Sail her</button>
             <button class="btn alt prize-scuttle" type="button">🔥 Scuttle her</button>
           </div>
-        </div>` : ''}
+        </div>`;
+    this.overlay.innerHTML = `
+      <div class="panel result-${cls}${prizes.length ? ' has-prize' : ''}">
+        <h2>${esc(title)}</h2>
+        <p class="subtitle">${esc(text)}</p>
+        ${lines.map((l) => `<p class="subtitle">${esc(l)}</p>`).join('')}
+        ${prizes.map(box).join('')}
         <div class="btn-row">
           <button class="btn again" type="button">Sail Again</button>
           <button class="btn alt menu" type="button">Menu</button>
@@ -406,29 +481,33 @@ export class UI {
     this.overlay.classList.remove('hidden', 'curtain');
     this.overlay.querySelector('.again').addEventListener('click', onAgain, { once: true });
     this.overlay.querySelector('.menu').addEventListener('click', onMenu, { once: true });
-    if (!prize) return;
-    const box = this.overlay.querySelector('.prize');
-    box.querySelector('.prize-q').textContent = `The ${prize.name} is yours. Sail her as a prize, or scuttle her?`;
-    let n = Math.max(1, Math.min(prize.max, prize.aboard || Math.ceil(prize.max / 2)));
-    const show = () => {
-      box.querySelector('.prize-n').textContent = `${n} of ${prize.max + 1}`;
-      box.querySelector('.less').disabled = n <= 1;
-      box.querySelector('.more').disabled = n >= prize.max;
-    };
-    show();
-    box.querySelector('.less').addEventListener('click', () => { n = Math.max(1, n - 1); show(); });
-    box.querySelector('.more').addEventListener('click', () => { n = Math.min(prize.max, n + 1); show(); });
-    const done = (msg) => {
-      box.replaceChildren(Object.assign(document.createElement('p'), { className: 'subtitle prize-done', textContent: msg }));
-    };
-    box.querySelector('.prize-sail').addEventListener('click', () => {
-      prize.sail(n);
-      done(prize.canSplit ? `She sails as your prize, with ${n} of your hands aboard her.` : 'She sails as your prize.');
-    }, { once: true });
-    box.querySelector('.prize-scuttle').addEventListener('click', () => {
-      prize.scuttle();
-      done('She goes to the bottom, and her people take to a raft.');
-    }, { once: true });
+    const boxes = this.overlay.querySelectorAll('.prize');
+    prizes.forEach((prize, i) => {
+      const el = boxes[i];
+      el.querySelector('.prize-q').textContent = prizes.length > 1
+        ? `The ${prize.name} is yours: sail or scuttle?`
+        : `The ${prize.name} is yours. Sail her as a prize, or scuttle her?`;
+      let n = Math.max(1, Math.min(prize.max, prize.aboard || Math.ceil(prize.max / 2)));
+      const show = () => {
+        el.querySelector('.prize-n').textContent = `${n} of ${prize.max + 1}`;
+        el.querySelector('.less').disabled = n <= 1;
+        el.querySelector('.more').disabled = n >= prize.max;
+      };
+      show();
+      el.querySelector('.less').addEventListener('click', () => { n = Math.max(1, n - 1); show(); });
+      el.querySelector('.more').addEventListener('click', () => { n = Math.min(prize.max, n + 1); show(); });
+      const done = (msg) => {
+        el.replaceChildren(Object.assign(document.createElement('p'), { className: 'subtitle prize-done', textContent: msg }));
+      };
+      el.querySelector('.prize-sail').addEventListener('click', () => {
+        prize.sail(n);
+        done(prize.canSplit ? `The ${prize.name} sails as your prize, with ${n} of your hands aboard her.` : `The ${prize.name} sails as your prize.`);
+      }, { once: true });
+      el.querySelector('.prize-scuttle').addEventListener('click', () => {
+        prize.scuttle();
+        done(`The ${prize.name} goes to the bottom, and her people take to a raft.`);
+      }, { once: true });
+    });
   }
 
   /** The water in her hold, in a small bar floating above a ship. */

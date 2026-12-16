@@ -340,6 +340,11 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .order-ico { width: 24px; height: 24px; flex: 0 0 24px; }
 .order-word { font-size: 15px; font-weight: 800; white-space: nowrap; }
 .order-btn.on { background: var(--gold); color: #3a2300; border-color: #fff3c4; }
+/* Board or defend, and strike, only while she's in a grapple. */
+.order-btn.hidden { display: none; }
+/* Strike her colours: red while armed for the second tap, and once given. */
+#btn-surrender.confirm { background: #8a2a2a; color: #fff; border-color: #ffb3ad; }
+#btn-surrender.on { background: #c0392b; color: #fff; border-color: #fff3c4; }
 #btn-board .defend { display: none; }
 #btn-board:not(.on) .attack { display: none; }
 #btn-board:not(.on) .defend { display: block; }
@@ -526,6 +531,8 @@ button {
   inset: 0;
   display: grid;
   place-items: center;
+  /* A report taller than the screen (a squadron's prizes) starts at the top and scrolls, never cut off above. */
+  place-items: safe center;
   padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
   background: radial-gradient(ellipse at center, rgba(4, 40, 62, 0.15), rgba(2, 22, 36, 0.55));
   transition: opacity 0.5s;
@@ -622,6 +629,7 @@ button {
 .prize-crew b { min-width: 72px; font-size: 19px; white-space: nowrap; }
 .prize .btn-row .btn { font-size: 18px; min-height: 50px; padding: 0 6px; white-space: nowrap; }
 .prize .prize-done { margin: 0; }
+.prize-crew.hidden { display: none; }
 /* With the prize to settle as well, the result card tightens up to fit a phone. */
 @media (max-height: 760px) {
   .panel.has-prize { padding: 14px 14px 16px; }
@@ -1092,14 +1100,33 @@ body.title #deck-panel { display: none; }
 .muster i:nth-child(4n) { background: #f2e6c9; }
 .muster i:nth-child(7n) { background: #ff8a80; }
 
-/* Not yet: fleets, terrain and weather, greyed out. */
-.soon-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+/* Ships each side: one, two or three, each a button with that many little hulls. */
+.fleet-set { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fleet-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  font-size: 22px;
+}
+.fleet-btn.on { background: linear-gradient(180deg, #ffd35e, #f0a21c); color: #3b2300; border-color: #fff3c4; }
+.fleet-hulls { display: flex; gap: 3px; }
+.fleet-hulls i { width: 7px; height: 16px; border-radius: 50% 50% 30% 30%; background: currentColor; opacity: 0.8; }
+
+/* Not yet: terrain and weather, greyed out. */
+.soon-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .soon-tile {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 1px;
-  padding: 6px 4px 8px;
+  column-gap: 6px;
+  padding: 4px 4px 6px;
   border-radius: 14px;
   border: 2px dashed rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.04);
@@ -1112,6 +1139,13 @@ body.title #deck-panel { display: none; }
 .soon-icon { font-size: 22px; filter: grayscale(1); opacity: 0.55; }
 .settings .btn-row { margin-top: 14px; }
 
+@media (max-height: 760px) {
+  /* On a phone the greyed-out tiles shrink to a single line each. */
+  .soon-tile span:not(.soon-icon) { display: none; }
+  .soon-icon { font-size: 18px; }
+  .settings .kicker { display: none; }
+  .fleet-btn { min-height: 44px; }
+}
 @media (max-height: 680px) {
   .panel.settings { padding: 14px 14px 16px; }
   .panel.settings h2 { margin-bottom: 8px; }

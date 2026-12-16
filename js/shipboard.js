@@ -107,8 +107,11 @@ function dutyOf(c) {
 }
 
 export class Shipboard {
-  /** `ammo` is the ship's {port, starboard} shot choice (shared, not copied). */
-  constructor(ammo, complement = CREW.count) {
+  /**
+   * `ammo` is the ship's {port, starboard} shot choice (shared, not copied);
+   * `idBase` is the first of her men's numbers.
+   */
+  constructor(ammo, complement = CREW.count, idBase = 0) {
     this.ammo = ammo;
     this.water = 0;
 
@@ -148,7 +151,7 @@ export class Shipboard {
       // frame), `prisoner` if he has yielded (in the hold of the ship he's on), `raft` if he's on one.
       // `fight` is the hand-to-hand fight he's in; `goal`, where a boarder is making for.
       this.crew.push({
-        id: i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
+        id: idBase + i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
         aboard: null, prisoner: false, raft: null, fight: null, goal: null,
       });
     }
@@ -156,7 +159,7 @@ export class Shipboard {
     this.helm = { x: HELM.x, y: 0, hand: null };
     this.captain = Object.assign(this.crew[0], { captain: true, job: 'helm' });
     this.captainMourned = false; // set once his fall has been reported
-    this.other = null;           // the enemy's deck plan, once she's in sight: her boarders may stand on ours
+    this.others = [];            // every other ship's deck plan in the fight: their boarders may stand on ours
     this.duties = [...DUTIES];   // the captain's order of jobs for the hands, most urgent first
     this.assignTimer = 0;
     this.#assign({});
@@ -183,14 +186,14 @@ export class Shipboard {
    */
   onDeck() {
     const here = this.crew.filter((c) => !c.aboard && !c.prisoner && !c.raft);
-    if (this.other) for (const c of this.other.crew) if (c.aboard === this && !c.prisoner && !c.raft) here.push(c);
+    for (const o of this.others) for (const c of o.crew) if (c.aboard === this && !c.prisoner && !c.raft) here.push(c);
     return here;
   }
 
   /** Prisoners in her hold: her own men if she has been taken, and enemies who yielded aboard her. */
   get prisoners() {
     const held = this.crew.filter((c) => c.alive && c.prisoner && !c.aboard);
-    if (this.other) for (const c of this.other.crew) if (c.alive && c.prisoner && c.aboard === this) held.push(c);
+    for (const o of this.others) for (const c of o.crew) if (c.alive && c.prisoner && c.aboard === this) held.push(c);
     return held;
   }
 
