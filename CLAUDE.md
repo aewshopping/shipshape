@@ -64,7 +64,9 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   (`shipView.js`). `matAt` says what her plan shows at each point ([ramp, tone, layer, part]); `basePlan` paints it
   per level, sun bin and state of masts, pumps and colours (the slow part, cached), and `shipSprite` adds holes and
   flooding (`damageKey`; water pools in her waist first, `floodsAt`) and the outlines, giving her deck (`cv`), rig (`top`) and two shadow silhouettes. Guns are
-  painted on their own (`gunSprite`) and drawn between deck and rig, leaping back as they fire (`recoil`); so is
+  painted on their own (`gunSprite`) and drawn between deck and rig, trained toward the nearest enemy
+  within `GUNS.arcHalf` (`#trainGuns`, for show only: the rules lay each gun as it fires) and leaping back along the
+  barrel as they fire (`recoil`); so is
   anything that moves, like the ensign fluttering over her stern (`ensignSprite`, a few cached frames, hidden when
   she's struck). Fittings that need detail have their own small painters (`pumpAt`, `figureheadAt`, a fallen mast's
   `fallenAt`) called from `matAt`.

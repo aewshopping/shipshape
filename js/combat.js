@@ -495,7 +495,8 @@ export class Combat {
         throughSails: new Set(), // ships whose rigging this ball already tore through
       });
     }
-    this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: h0, dirX: n.x, dirY: n.y, slot });
+    // The flash and smoke go the way she was laid, not square out of her side.
+    this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: h0, dirX: Math.cos(ang), dirY: Math.sin(ang), slot });
   }
 
   #updateBalls(dt, ships) {

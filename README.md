@@ -287,7 +287,9 @@ on the move, but standing they each keep a little room: a crowd at the rail or a
 out rather than piling up in one spot. Hands with nothing to do wait in the waist, looking
 about, tapping a foot, stretching or dancing a hornpipe. The captain is at the wheel. The fallen lie still on their
 backs where they dropped, eyes shut and shirts bloodied, in a pool of blood that spreads over a few seconds and
-stops at her bulwarks; further out, each is a red blot on her deck. Each gun leaps back inboard as it fires, with a
+stops at her bulwarks; further out, each is a red blot on her deck. Her gun crews train their guns round toward
+the nearest enemy, as far as the gunports allow (30° either side of the beam), and run them back square when she's
+out of reach or abaft them; it's only for show, and never holds up a shot. Each gun leaps back inboard as it fires, with a
 yellow-hot flash, tongues of orange and red flame and sparks, then a cloud of smoke, and her crew run it out again.
 A marker over each gun shows how it's loaded (a white ball for round shot, green grape, chain), a gold ring fills
 round it while it loads, and a red cross marks a gun knocked off its carriage, a smashed pump or a mast shot away.

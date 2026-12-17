@@ -19,7 +19,7 @@
 // masts follow the deck plan in shipboard.js.
 
 import { deckHalfWidth } from './shipboard.js';
-import { CREW, GRAPPLE, HELM } from './config.js';
+import { CREW, GRAPPLE, GUNS, HELM } from './config.js';
 import { RAMPS, word } from './palette.js';
 import { SUN, SUN_UP, SUN_FLAT, artLevel, sunBin, sunOf, snapper, canvasOf, hash } from './pixels.js';
 import { FIG_K, lookOf, figureSprite, smallSprite, fallenSprite, bloodPool, viewFor, ink, thingSprite } from './crewArt.js';
@@ -522,6 +522,8 @@ function shipSprite(team, art, bin, b, struck) {
 // trunnions sit at (0, 0), which is the gun's place on her deck.
 const GUN = { u0: -1.9, u1: 2.8, v0: -1.4, v1: 1.4 };
 const RECOIL = 1.1; // units the gun leaps back inboard when she fires
+const TRAIN_RATE = 1.5;  // how briskly the gun crews train round toward the enemy (fraction a second, eased)
+const TRAIN_REACH = 1.3; // they start training on an enemy this many times the guns' longest range off
 
 /** Half the width of the barrel at u: thick at the breech, tapering, swelling again at the muzzle. */
 function barrelHalf(u) {
@@ -827,6 +829,7 @@ export class ShipArt {
     this.lastS = 0;
     this.zoomedAt = -1e9;   // when the scale last changed
     this.pools = new Map(); // each fallen man's pool of blood, as last painted
+    this.train = new Map(); // each gun's training, radians aft (−) or forward (+) of square to her side
     this.traces = null;     // the shot streaks across her, as last painted
     this.time = 0;
     this.dt = 0;
@@ -917,6 +920,7 @@ export class ShipArt {
     this.#put(ctx, sp.cv, x, y, rot, p, art);
     this.#traces(ctx, b, x, y, rot, p, art);
     if (art >= DETAIL.fittings) this.#waterworks(ctx, b, x, y, rot, p, art);
+    this.#trainGuns(ship);
     for (const g of b.guns) this.#gun(ctx, g, x, y, rot, p, art, false);
     this.#put(ctx, sp.top, x, y, rot, p, art);
     this.#ensign(ctx, ship, x, y, rot, p, art, false);
@@ -939,18 +943,56 @@ export class ShipArt {
     ctx.restore();
   }
 
-  /** One gun on her deck: turned outboard, lit for where the sun stands to it, leaping back as she fires. */
+  /**
+   * Her gun crews train their guns round toward the nearest enemy, as far as
+   * the ports allow (the guns' own arc either side of the beam), and run them
+   * back square when she's astern of them or out of reach. Only for the look
+   * of it: the gun captains lay their guns in the rules as they fire, whatever
+   * the picture shows. A gun leaping back from her shot holds where she was.
+   */
+  #trainGuns(ship) {
+    const foe = (ship.foes ?? []).find((f) => f.alive && !f.sinking) ?? (ship.foe?.alive ? ship.foe : null);
+    const c = Math.cos(ship.heading);
+    const s = Math.sin(ship.heading);
+    const ease = Math.min(1, (this.dt ?? 0) * TRAIN_RATE);
+    // Guns with a crew told off to them (counted at their posts only once she's under way).
+    const crewed = new Set();
+    for (const m of ship.board.onDeck()) if (m.alive && !m.aboard && (m.job === 'gun' || m.job === 'standby') && m.task?.target) crewed.add(m.task.target);
+    for (const g of ship.board.guns) {
+      if (!g.working || !(g.crewHere >= 1 || crewed.has(g)) || recoil(g) > 0) continue;
+      const out = Math.sign(g.y);
+      let want = 0;
+      if (foe) {
+        // The enemy in her own frame, then the bearing from this gun to her.
+        const wx = foe.x - ship.x;
+        const wy = foe.y - ship.y;
+        const tx = wx * c + wy * s - g.x;
+        const ty = -wx * s + wy * c - g.y;
+        if (Math.hypot(tx, ty) < GUNS.range * TRAIN_REACH) {
+          let rel = Math.atan2(ty, tx) - (out * Math.PI) / 2;
+          rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+          if (Math.abs(rel) < Math.PI / 2) want = Math.max(-GUNS.arcHalf, Math.min(GUNS.arcHalf, rel));
+        }
+      }
+      const now = this.train.get(g) ?? 0;
+      this.train.set(g, now + (want - now) * ease);
+    }
+  }
+
+  /** One gun on her deck: turned outboard and trained, lit for where the sun stands to it, leaping back along her barrel as she fires. */
   #gun(ctx, g, x, y, rot, p, art, shadow) {
     if (art < 0.9) return;
     const out = Math.sign(g.y);
     const askew = g.working ? 0 : 0.6 * out;
-    const gs = gunSprite(art, sunBin(rot + (out * Math.PI) / 2 + askew), !g.working);
+    const dir = (out * Math.PI) / 2 + askew + (g.working ? this.train.get(g) ?? 0 : 0);
+    const back = RECOIL * recoil(g);
+    const gs = gunSprite(art, sunBin(rot + dir), !g.working);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
     ctx.scale(p, p);
-    ctx.translate(g.x * art, (g.y - out * RECOIL * recoil(g)) * art);
-    ctx.rotate((out * Math.PI) / 2 + askew);
+    ctx.translate((g.x - Math.cos(dir) * back) * art, (g.y - Math.sin(dir) * back) * art);
+    ctx.rotate(dir);
     ctx.drawImage(shadow ? gs.shadow : gs.cv, GUN.u0 * art - 1, GUN.v0 * art - 1);
     ctx.restore();
   }
