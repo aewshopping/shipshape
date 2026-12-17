@@ -286,7 +286,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **A new battle setting:** a field in `game.settings` (with its default and its check in `loadSettings`), a block
   on the Muster for Battle screen in `ui.showSettings` that fits 360×640 without scrolling, then the README.
 * **A new control:** keep it finger-sized, add a keyboard shortcut if it fits, check it at 360 px wide, and add it to
-  the README's controls paragraph. Anything destructive (like restart) needs a second tap to confirm.
+  the README's **Controls** section. Anything destructive (like restart) needs a second tap to confirm.
 
 ## Testing
 
