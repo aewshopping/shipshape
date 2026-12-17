@@ -4,8 +4,7 @@
 // high in the upper left of the screen wherever she heads, so each ship is
 // painted lit for one of sixteen headings to it, with the shadows of her hull
 // and rig thrown down and to the right on the water. Every shape is outlined
-// in a darker colour of its own; only the crew have dark ink outlines, so the
-// men stand out on her deck.
+// in a darker colour of its own, the men aboard her too.
 //
 // Her deck, rails, masts, sails, pumps, holes and the water in her hold are one
 // picture, painted again only when something changes (a mast falls, a shot
