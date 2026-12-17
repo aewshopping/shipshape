@@ -1331,7 +1331,7 @@ export class Boarding {
   #row(dt, op, ships, events) {
     const boat = op.boat;
     boat.age += dt;
-    boat.stroke = (boat.stroke + dt * 1.2) % 1;
+    boat.stroke = (boat.stroke + dt * TRANSFER.strokes) % 1;
     const sent = boat.retarget;
     boat.retarget = null;
     if (sent && !sent.sinking) {

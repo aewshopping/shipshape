@@ -3,14 +3,14 @@
 // thwarts across her, a coxswain at the tiller facing forward and the hands
 // at the oars facing aft, every man drawn upright on the screen as he is on a
 // deck, in his own ship's colours. The oars swing through their stroke as the
-// boat goes.
+// boat goes, and her side's pennant streams from a staff at her transom.
 //
 // Only draws: where she's bound and who is in her are boarding.js's business.
 
 import { RAMPS, word } from './palette.js';
 import { artLevel, snapper, canvasOf } from './pixels.js';
 import { FIG_K, lookOf, figureSprite, castawaySprite, viewFor, ink } from './crewArt.js';
-import { DETAIL, TEAMS } from './shipArt.js';
+import { DETAIL, TEAMS, drawBoatPennant } from './shipArt.js';
 import { TRANSFER } from './config.js';
 
 const R = RAMPS;
@@ -19,6 +19,7 @@ const W = TRANSFER.boatBeam;
 /** The thwarts the rowers sit on, from forward aft (units along her from her middle), and the coxswain's seat. */
 const THWARTS = [2.1, 0.8, -0.5, -1.8];
 const COX = -2.85;
+const STAFF = -3.25; // the pennant's staff, at her transom
 const OAR = { reach: 2.2, sweep: 0.55 }; // how far an oar reaches out from the gunwale, and its swing (radians either way)
 
 const hulls = new Map(); // level of detail -> the boat painted from above
@@ -128,10 +129,11 @@ function coxPose() {
 
 /**
  * A boat at (x, y) on the canvas, `s` CSS pixels to a unit, `boat` her state
- * (heading, the men in her, where the oars are in their stroke). Her wake
- * is the effects' business; this is the boat, her oars and her people.
+ * (heading, the men in her, where the oars are in their stroke); `time`
+ * (seconds) for the flutter of her pennant. Her wake is the effects'
+ * business; this is the boat, her oars, her pennant and her people.
  */
-export function drawBoat(ctx, boat, { x, y, s }) {
+export function drawBoat(ctx, boat, { x, y, s, time = 0 }) {
   const art = artLevel(s);
   if (art < DETAIL.marker) return;
   const p = s / art;
@@ -199,4 +201,6 @@ export function drawBoat(ctx, boat, { x, y, s }) {
       put(castawaySprite(look, set, 'sit', view), mx, my);
     }
   }
+  // Her pennant flies above their heads.
+  drawBoatPennant(ctx, boat.team, STAFF, { x, y, rot, p, art, time });
 }

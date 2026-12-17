@@ -896,12 +896,18 @@ function ensignMat(u, v, art, phase, sx, sy, ramp) {
 // tapers to a point and ripples along its length as the ensign does.
 const PENNANT = { len: 4.2, frames: 8, beat: 0.5 }; // units from the masthead; s for one ripple
 const PEN = { u0: -0.2, u1: 4.5, v0: -1, v1: 1 };
+// A ship's boat flies a shorter one from a little staff at her transom, quicker in its flutter for her pace.
+const BOAT_PENNANT = { len: 2.9, frames: 8, beat: 0.35, staff: 0.15 };
+const BOAT_PEN = { u0: -0.3, u1: 3.2, v0: -0.8, v1: 0.8 };
 
-/** What her pennant shows at (u, v), u aft from the masthead, at `phase` of its flutter: [ramp, tone, layer] or null. */
-function pennantMat(u, v, art, phase, sx, sy, ramp) {
+/**
+ * What her pennant shows at (u, v), u aft from the masthead, at `phase` of its
+ * flutter: [ramp, tone, layer] or null. `len` is how long it is.
+ */
+function pennantMat(u, v, art, phase, sx, sy, ramp, len = PENNANT.len) {
   const px = 1 / art;
-  if (u < 0 || u > PENNANT.len) return null;
-  const t = u / PENNANT.len;
+  if (u < 0 || u > len) return null;
+  const t = u / len;
   const w = u * 2.6 - phase;
   const mid = 0.38 * t * Math.sin(w);
   const half = Math.max(px * 0.6, (0.4 * (1 - t) + 0.05) * (0.75 + 0.25 * Math.abs(Math.cos(w))));
@@ -910,13 +916,20 @@ function pennantMat(u, v, art, phase, sx, sy, ramp) {
   return [ramp, (t < 0.5 ? 3 : 2) + (lean > 0.5 ? 1 : lean < -0.5 ? -1 : 0), 1];
 }
 
-const ENSIGN_FLAG = { mat: ensignMat, box: ENS, frames: ENSIGN.frames };
-const PENNANT_FLAG = { mat: pennantMat, box: PEN, frames: PENNANT.frames };
+/** The boat's pennant, and its staff with a gilt truck where it's made fast. */
+function boatPennantMat(u, v, art, phase, sx, sy, ramp) {
+  if (Math.hypot(u, v) < Math.max(0.6 / art, BOAT_PENNANT.staff)) return ['gold', 2, 2];
+  return pennantMat(u, v, art, phase, sx, sy, ramp, BOAT_PENNANT.len);
+}
+
+const ENSIGN_FLAG = { key: 'e', mat: ensignMat, box: ENS, frames: ENSIGN.frames };
+const PENNANT_FLAG = { key: 'p', mat: pennantMat, box: PEN, frames: PENNANT.frames };
+const BOAT_FLAG = { key: 'b', mat: boatPennantMat, box: BOAT_PEN, frames: BOAT_PENNANT.frames };
 const ensigns = new Map(); // `${kind}|${art}|${bin}|${ramp}|${frame}` -> { cv, shadow }
 
 /** Her ensign or pennant (`flag`) painted at `art` pixels a unit for sun bin `bin`, in colour `ramp`, at `frame` of its flutter. */
 function ensignSprite(art, bin, ramp, frame, flag = ENSIGN_FLAG) {
-  const key = `${flag === ENSIGN_FLAG ? 'e' : 'p'}|${art}|${bin}|${ramp}|${frame}`;
+  const key = `${flag.key}|${art}|${bin}|${ramp}|${frame}`;
   let sp = ensigns.get(key);
   if (sp) return sp;
   const sun = sunOf(bin);
@@ -956,6 +969,25 @@ function ensignSprite(art, bin, ramp, frame, flag = ENSIGN_FLAG) {
   if (ensigns.size > 600) ensigns.clear();
   ensigns.set(key, sp);
   return sp;
+}
+
+/**
+ * A ship's boat's pennant in her side's colours (`team`), its staff at `u`
+ * along her (from her middle, + toward the bow), she at (x, y) on the canvas
+ * heading `rot`, `p` CSS pixels a pixel of art, at `art` pixels a unit;
+ * `time` (seconds) sets its flutter.
+ */
+export function drawBoatPennant(ctx, team, u, { x, y, rot, p, art, time }) {
+  if (art < 1) return;
+  const frame = Math.floor((time / BOAT_PENNANT.beat) * BOAT_PENNANT.frames) % BOAT_PENNANT.frames;
+  const T = TEAMS[team] ?? TEAMS.player;
+  const ps = ensignSprite(art, sunBin(rot), T.team, (frame + BOAT_PENNANT.frames) % BOAT_PENNANT.frames, BOAT_FLAG);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(p, p);
+  ctx.drawImage(ps.cv, (u - BOAT_PEN.u1) * art - 1, BOAT_PEN.v0 * art - 1);
+  ctx.restore();
 }
 
 // ---------------------------------------------------------------- little pictures drawn upright

@@ -2112,7 +2112,7 @@ export class Game {
     }
     for (const boat of this.combat.boarding.boats) {
       const p = cam.toScreen(boat.x, boat.y);
-      drawBoat(ctx, boat, { x: p.x, y: p.y, s: cam.scale });
+      drawBoat(ctx, boat, { x: p.x, y: p.y, s: cam.scale, time: this.time });
     }
     for (const v of this.views) v.draw(ctx, cam, this.time, dt);
     this.#drawLines(ctx, cam);
