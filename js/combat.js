@@ -3,7 +3,7 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD, MUSKET } from './config.js';
+import { GUNS, SHIP, SIDES, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER } from './config.js';
 import { arcTarget } from './ship.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
@@ -239,11 +239,16 @@ export class Combat {
    * hull within range (the nearest that it bears on), including guns whose
    * crews finish loading, or arrive, later on. Guns that bear at the same
    * moment go off together in a ripple. No gun captain fires with a ship of
-   * his own side, or a prize full of his shipmates, in his line of fire.
+   * his own side, or a prize full of his shipmates, in his line of fire, nor
+   * on a ship that has struck. With no ship to bear on, a gun or two may try
+   * for an enemy's boat pulling across (`#atBoats`).
    */
   #orders(ships) {
+    const boats = this.boarding.boats;
     for (const ship of ships) {
-      if (!ship.alive || !ship.foes?.length) continue;
+      if (!ship.alive) continue;
+      const enemyBoats = boats.filter((b) => b.alive && b.side !== ship.side);
+      if (!ship.foes?.length && !enemyBoats.length) continue;
       // Ships not to be fired on: friends, and any ship out of the fight that isn't going down.
       const blockers = ships.filter((o) => o !== ship && o.sinkTime < 3 && !(o.alive && o.side !== ship.side));
       for (const side of SIDES) {
@@ -253,7 +258,8 @@ export class Combat {
         const range = ammoRange(ship.ammo[side]);
         const n = ship.sideNormal(side);
         const beam = Math.atan2(n.y, n.x);
-        for (const target of ship.foes) {
+        let fired = false;
+        for (const target of ship.foes ?? []) {
           if (Math.hypot(target.x - ship.x, target.y - ship.y) > range + SHIP.length) break;
           const guns = [];
           for (const g of manned) {
@@ -263,10 +269,40 @@ export class Combat {
           }
           if (guns.length) {
             this.#fire(ship, side, target, guns);
+            fired = true;
             break;
           }
         }
+        if (!fired && enemyBoats.length) this.#atBoats(ship, side, manned, enemyBoats, range, beam, blockers);
       }
+    }
+  }
+
+  /**
+   * A boat full of the enemy's hands pulling across within range: no more
+   * than `TRANSFER.gunsAt` of her guns try for each boat at a time (a small
+   * mark, and not worth a broadside), each laid on her as she goes.
+   */
+  #atBoats(ship, side, manned, boats, range, beam, blockers) {
+    for (const boat of boats) {
+      if (Math.hypot(boat.x - ship.x, boat.y - ship.y) > range + SHIP.length) continue;
+      const key = `${ship.id}>b${boat.id}`;
+      const recent = (this.aims.get(key) ?? []).filter((a) => this.time - a.t < AIM.memory);
+      const guns = [];
+      for (const g of manned) {
+        if (recent.length + guns.length >= TRANSFER.gunsAt) break;
+        const o = muzzle(ship, side, g.x);
+        const lay = layAt(o.x, o.y, beam, boat, 0);
+        if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
+        if (this.#fouled(o, beam + lay.rel, lay.dist, ship.ammo[side], blockers)) continue;
+        guns.push({ gun: g, off: 0 });
+      }
+      if (!guns.length) continue;
+      for (const g of guns) recent.push({ off: 0, t: this.time });
+      this.aims.set(key, recent);
+      this.#fire(ship, side, boat, guns);
+      manned = manned.filter((g) => !guns.some((x) => x.gun === g));
+      if (!manned.length) return;
     }
   }
 
@@ -376,7 +412,8 @@ export class Combat {
       const targets = [];
       for (const deck of decks) {
         for (const c of deck.board.onDeck()) {
-          if (c.alive && c.team !== ship.team && !c.fight && !c.swing) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
+          // Never at the people of a ship that has struck: they're out of the fight.
+          if (c.alive && c.team !== ship.team && !c.fight && !c.swing && !(deck.surrendered && c.team === deck.team)) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
         }
       }
       if (!targets.length) continue;
@@ -408,11 +445,19 @@ export class Combat {
    */
   #fate(ships) {
     for (const s of ships) {
-      if (!s.alive) continue;
+      if (!s.alive && !s.surrendered) continue;
       // Her surgeons' work: a man brought round, or a body over the side.
       for (const n of s.board.notices.splice(0)) {
         const w = toWorld(s, n.x, n.y);
         this.events.push({ ...n, ship: s, x: w.x, y: w.y });
+      }
+      // Struck, her people still pump and plug; but if the sea beats them she goes down all the same.
+      if (!s.alive) {
+        if (s.board.water >= HOLD.capacity - 1e-6) {
+          s.sink();
+          this.events.push({ type: 'sunk', ship: s });
+        }
+        continue;
       }
       if (!s.board.captain.alive && !s.board.captainMourned) {
         s.board.captainMourned = true;
@@ -457,7 +502,12 @@ export class Combat {
 
     let ang = beamAngle;
     let dist = range * 0.85;
-    if (target && target.alive) {
+    if (target?.isBoat && target.alive) {
+      // A boat: laid on her middle, as near as the gun will train.
+      const lay = layAt(ox, oy, beamAngle, target, 0);
+      ang = beamAngle + Math.max(-GUNS.arcHalf, Math.min(GUNS.arcHalf, lay.rel));
+      dist = lay.dist;
+    } else if (target && target.alive) {
       const lay = layGun(ox, oy, beamAngle, target, aimOff);
       ang = lay.ang;
       dist = lay.dist;
@@ -468,7 +518,9 @@ export class Combat {
     const spread = (GUNS.spreadBase + GUNS.spreadAtRange * rangeFrac + GUNS.spreadPerTurnRate * steadiness) * kind.spread;
     ang += gauss() * spread;
     const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError * kind.spread));
-    let hAim = rand(kind.aimHeight[0], kind.aimHeight[1]) + gauss() * 1.5 * rangeFrac;
+    // A boat sits low in the water: the guns are depressed to skim it.
+    let hAim = target?.isBoat ? rand(0.2, TRANSFER.boatHeight) : rand(kind.aimHeight[0], kind.aimHeight[1]);
+    hAim += gauss() * 1.5 * rangeFrac;
 
     const h0 = GUNS.muzzleHeight;
     // Grape shot leaves the muzzle as a fan of small balls; other shot is one ball.
@@ -535,6 +587,18 @@ export class Combat {
           const res = s.alive ? s.board.riggingHit({ ...this.#local(s, b), ammo: b.ammo, rangeFrac: travel / GUNS.range }) : null;
           this.events.push({ type: 'sailHit', ship: s, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? { torn: 0, mastsDown: [] }) });
           if (!kind.passesSails) { consumed = true; break; } // chain shot tangles in the rigging
+        }
+      }
+      // A boat in its path, low on the water: any boat but one of the gun's own side.
+      if (!consumed && b.h >= 0 && b.h <= TRANSFER.boatHeight) {
+        for (const boat of this.boarding.boats) {
+          if (boat.sunk || boat.side === b.owner.team) continue;
+          const l = toLocal(boat, b.x, b.y);
+          if (Math.abs(l.x) > TRANSFER.boatLength / 2 || Math.abs(l.y) > TRANSFER.boatBeam / 2) continue;
+          const res = this.boarding.boatHit(boat, b.ammo, travel / GUNS.range, this.events);
+          this.events.push({ type: 'boatHit', boat, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...res });
+          consumed = true;
+          break;
         }
       }
       if (consumed) {

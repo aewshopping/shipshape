@@ -381,3 +381,34 @@ export class PlanOverlay {
     ctx.setLineDash([]);
   }
 }
+
+/** The colours of each side's ring, as on the cards. */
+const SHOWN_COLORS = { player: '#3fb6ff', enemy: '#ff5a4e' };
+
+/**
+ * A ring on the water round a ship on show on her side's card, in four arcs
+ * like a gunner's sights, so the captain can find on the map the ship whose
+ * figures he's reading. `bold` for the ship the condition panel shows; `fresh`
+ * runs from 1 down to 0 as the ring closes in on a ship just chosen.
+ */
+export function drawShownRing(ctx, cam, ship, { bold = false, fresh = 0 } = {}) {
+  const p = cam.toScreen(ship.x, ship.y);
+  const ease = fresh * fresh;
+  const r = Math.max(18, 23 * cam.scale) * (1 + 0.7 * ease) + (bold ? 2 : 0);
+  const w = bold ? 4.5 : 3;
+  ctx.globalAlpha = 1 - ease * 0.6;
+  ctx.lineCap = 'round';
+  // Inked dark, edged white and cored in her side's colour, so the Kestrel's blue shows on a blue sea.
+  for (const [width, colour] of [[w + 5, 'rgba(8, 24, 40, 0.8)'], [w + 2, '#ffffff'], [w - 1, SHOWN_COLORS[ship.team] ?? '#ffffff']]) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = colour;
+    for (let k = 0; k < 4; k++) {
+      const a = (k * TAU) / 4 + Math.PI / 4 + ease;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, a - 0.5, a + 0.5);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineCap = 'butt';
+}

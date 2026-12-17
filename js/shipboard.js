@@ -277,7 +277,7 @@ export class Shipboard {
    * boarding party), and those with nothing to do.
    */
   dutyCounts() {
-    const n = { helm: 0, grapple: 0, idle: 0 };
+    const n = { helm: 0, grapple: 0, idle: 0, transfer: 0 };
     for (const d of DUTIES) n[d] = 0;
     for (const c of this.crew) {
       if (!c.alive || c.captain || c.prisoner || c.raft) continue;
@@ -631,7 +631,8 @@ export class Shipboard {
    * Advance the crew's work and the water in the hold. `sit` is what her
    * officers know of the fight: `facing`, the side the enemy is on (where the
    * muskets line the rail), and `active`, the batteries that could bear on
-   * him soon (manned first).
+   * him soon (manned first). `struck`: her colours are down, and her people
+   * only pump, plug, mend and tend the wounded.
    */
   update(dt, sit = {}) {
     this.sit = sit;
@@ -655,7 +656,7 @@ export class Shipboard {
       if (!c.alive || c.prisoner || c.raft || c.fight || c.swing) continue;
       const t = this.#walk(c, dt);
       if (!t) continue;
-      if (c.aboard || c.job === 'board' || c.job === 'grapple') continue; // fighting, or holding the irons
+      if (c.aboard || c.job === 'board' || c.job === 'grapple' || c.job === 'transfer') continue; // fighting, holding the irons, or waiting at the rail to cross
       if (c.job === 'gun' || c.job === 'standby') {
         t.target.crewHere++;
         t.target.hands += fitness(c);
@@ -797,7 +798,7 @@ export class Shipboard {
    * are left. Crew keep a job they already have while it's still needed, and
    * otherwise the nearest free hand takes it.
    */
-  #assign({ facing = null, active = null, grapple = null, muster = null, repel = null } = {}) {
+  #assign({ facing = null, active = null, grapple = null, muster = null, repel = null, struck = false } = {}) {
     // Jobs come in groups that are filled whole or not at all, except that a
     // gun takes a single man when there's only one hand left for it (he loads
     // it slowly). Lower priority numbers are more urgent: each duty's place in
@@ -809,7 +810,8 @@ export class Shipboard {
     const inflow = this.inflow;
     // The hands to share out: the captain stays at the wheel, and men who have
     // boarded the enemy, been taken or are fighting hand to hand aren't to be had.
-    const alive = this.crew.filter((c) => c.alive && !c.captain && !c.aboard && !c.prisoner && !c.raft && !c.fight && !c.swing);
+    // Men told off to cross to another ship are hers no longer, to be had for anything else.
+    const alive = this.crew.filter((c) => c.alive && !c.captain && !c.aboard && !c.prisoner && !c.raft && !c.fight && !c.swing && !c.transfer);
     // Posts held by men fighting hand to hand on her deck: they keep them, and
     // nobody else is sent to them.
     const held = new Set();
@@ -925,14 +927,18 @@ export class Shipboard {
     // Guns: the active guns, those that could bear on the enemy soon, are
     // manned (loaded ones first) and loaded; the idle ones are loaded, and
     // once loaded are manned only by spare hands: after all the other gun
-    // work, and before the muskets if those come later.
+    // work, and before the muskets if those come later. With the enemy close
+    // both batteries may be active: the one he bears on now (`lead`, else the
+    // side he's on) is served first, loaded and loading, before the other.
     const spare = Math.max(rank('activeGuns'), rank('idleGuns'), rank('muskets')) + 0.6;
+    const lead = active?.lead ?? facing;
     for (const g of this.guns) {
-      if (!g.working) continue;
+      if (!g.working || struck) continue; // her colours struck, nobody serves a gun
       const needs = g.loaded !== this.ammo[g.side];
       const live = active ? active[g.side] : !facing || g.side === facing;
       const duty = live ? 'activeGuns' : 'idleGuns';
-      const priority = live ? rank('activeGuns') + (needs ? 0.1 : 0) : needs ? rank('idleGuns') : spare;
+      const after = lead && g.side !== lead ? 0.2 : 0;
+      const priority = live ? rank('activeGuns') + after + (needs ? 0.1 : 0) : needs ? rank('idleGuns') : spare;
       const job = needs ? 'gun' : 'standby';
       const slots = [];
       for (let k = 0; k < CREW.gunCrew; k++) {
@@ -962,7 +968,7 @@ export class Shipboard {
     }
 
     // The rest line the rail facing the enemy with a musket.
-    if (facing) {
+    if (facing && !struck) {
       RAIL[facing].forEach((p, i) => add(rank('muskets') + 0.7, slot(`m${facing}${i}`, 'musket', p.x, p.y, null, 'muskets')));
     }
 

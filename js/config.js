@@ -217,8 +217,9 @@ export const HOLD = Object.freeze({
  * and, once she's alongside the enemy with grappling ordered, the grapples
  * come before them all and aren't in the list. A captain may reorder them
  * (the crew orders on her condition panel); both ships start with this order,
- * and the computer keeps it. Whatever the order, once she's about to founder
- * the pumps, the leaks and the pump repairs go to the head of it.
+ * and the computer shifts it each turn to what she needs (`planDuties` in
+ * ai.js, `AI_DUTIES`). Whatever the order, once she's about to founder the
+ * pumps, the leaks and the pump repairs go to the head of it.
  * `pumps` man the pumps; `boarding` is the boarding party, who cross to the
  * enemy and fight hand to hand; `repel` stand to repel boarders (when she
  * isn't boarding, while grappled or with enemies aboard); `activeGuns` load
@@ -227,7 +228,20 @@ export const HOLD = Object.freeze({
  * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas;
  * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail.
  */
-export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'surgeon', 'muskets']);
+export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'muskets']);
+
+/**
+ * When the computer's captain changes his crew's order of duties. Holed and
+ * gaining water, he sends the carpenters to the leaks (and to wrecked pumps)
+ * before the surgeons and the idle guns; sinking, before the guns too, so
+ * only the pumps, and boarding or repelling while grappled, come first.
+ */
+export const AI_DUTIES = Object.freeze({
+  leakWater: 0.1,       // share of her hold full that sends the carpenters to the leaks ahead of the surgeons...
+  leakInflow: 0.5,      // ...or the leaks running at this share of what her pumps can shift
+  sinkWater: 0.4,       // share of her hold full that counts as sinking...
+  sinkTurns: 12,        // ...or turns until she founders at the rate the water is gaining on full pumps
+});
 
 /**
  * Masts, front to back. Canvas can be repaired; a fallen mast cannot.
@@ -352,14 +366,42 @@ export const MELEE = Object.freeze({
 });
 
 /**
- * Rafts. When a ship goes down, half her hands on deck reach a raft (anyone in
- * her hold goes down with her); a scuttled prize puts everyone aboard on one.
+ * Rafts. When a ship goes down, every man standing on her deck gets away on a
+ * raft (anyone in her hold goes down with her); a scuttled prize puts everyone
+ * aboard on one, her prisoners too.
  * A raft drifts until a ship comes alongside and picks it up. It can't be shot.
  */
 export const RAFT = Object.freeze({
-  survive: 0.5,         // share of a foundering ship's men on deck who reach the raft
   pickup: 3,            // a ship whose hull comes this close takes the raft aboard
   drift: 0.6,           // per second, the share of its way a raft loses
+});
+
+/**
+ * Sending hands between ships: to a consort, to take possession of a ship
+ * that has struck, or to board an enemy. Alongside, they swing across on
+ * lines; otherwise they pull across in a ship's boat, which goes straight for
+ * her, and can be fired on or sunk on the way; an enemy that runs into her is
+ * boarded.
+ */
+export const TRANSFER = Object.freeze({
+  minCrew: 5,           // hands each ship must be left with (or the strike limit and one more, if that's more)
+  maxOps: 3,            // parties a ship may have away at once (and a side no more boats than ships still fighting)
+  swingGap: 6,          // hull to hull gap the men swing across rather than take to a boat (as GRAPPLE.cross)
+  muster: 2,            // seconds at most the party takes to gather at the rail before the boat is away
+  boatSpeed: 24,        // units / second: 12 knots, under oars
+  boatAccel: 30,        // units / second each second: they bend to the oars at once
+  boatTurn: 4,          // radians / second the boat can turn: she spins on her own length
+  boatLength: 7,        // her length, bow to stern
+  boatBeam: 2.6,        // and her beam
+  boatHeight: 1.4,      // shot lower than this over the water strikes her
+  arrive: 2,            // a boat this near a ship's hull comes alongside her
+  // What shot does to a boat. A round shot stoves her in; chain shot (made for the rigging) seldom finds
+  // her low hull; grape kills the men as on any deck (AMMO.grape.killChance a ball).
+  roundSink: 0.85,      // chance a round shot striking her sends her down
+  roundKill: 0.3,       // chance each man aboard her is killed by it, or by the splinters
+  chainSink: 0.15,
+  chainKill: 0.08,
+  gunsAt: 2,            // guns of a ship that may fire at one boat each AIM.memory seconds
 });
 
 export const SIDES = ['port', 'starboard'];

@@ -2,7 +2,8 @@
 
 An age-of-sail naval duel for the browser, in the style of *Steambirds*: simultaneous (WEGO) turns, drag to plot
 your course, then both ships play out 3 seconds at once. It's drawn flat and top-down on a 2D canvas, in bright pixel art. Read
-`README.md` first: it is the player-facing rulebook, and the code is expected to match it.
+`README.md` first: it is the player-facing rulebook (the mechanics a player needs, not every detail), and the
+code is expected to match it.
 
 ## Ground rules
 
@@ -19,8 +20,12 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Fair information.** The enemy plans its move before seeing yours. The player sees what the enemy's captain
   could see, nothing more. In two-player games neither captain may see the other's orders before the ships sail:
   anything a captain changes while planning must be hidden from the other (see below).
-* **Keep the README in step.** Every change a player can notice (a rule, a number, a control, a panel feature)
-  goes into `README.md`. Player-facing wording in `index.html` (labels and button titles) must stay true too.
+* **Keep the README true, and short.** `README.md` explains only the game mechanics that matter to someone playing:
+  the rules, controls and panels a player needs to know. The default is *not* to add a change to it: add or reword
+  something only when players would care (a new rule, control or panel feature, or a change to how one works), and
+  leave out fixes, tuning and the inner workings (how the crew pick their posts, tie-breaks, edge cases). What it
+  does say must stay true, so change it when a change makes it wrong. Player-facing wording in `index.html` (labels
+  and button titles) must stay true too.
 * **Plain, nautical comments.** Comments say *why* and read like the rest of the code, in period terms where they
   help (gun captain, heave to, strike her colours). Use the house style of a doc comment above each function or method.
 
@@ -29,7 +34,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
@@ -99,15 +104,20 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   draws the peg (his right leg, `LIMB.peg`, under the inner half of his thigh, a pixel of outline from his good leg)
   and the white sleeve (`SLEEVE`) hanging to the elbow and folded back up at 45° to a pin on his chest (his right arm, Nelson's), `WOUNDS_SMALL` the smaller sets; `ShipArt#pose`
   mirrors a one-armed man's `#stance` so he works left-handed.
-* **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default, which
-  the AI keeps). `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
+* **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default; the
+  AI re-orders it each turn in `planDuties`, leaks up when holed and above the guns when sinking, `AI_DUTIES`).
+  `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
   about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order, except that boarding and
   repelling stay above them if the captain put them there (`#foundering`). Posts held by men fighting (`held`) count
   as filled, so the hands left over go to the next job, not idle. A leak takes
   `HOLD.leakCrew` carpenters, the second only after every leak has one.
-* **The condition panel** (`deckView.js`) is figures only, no picture, and kept simple: four figures, at most one
-  warning, the repairs under way, and behind a button the crew orders (▲/▼ per duty, Reset). `deck.orders.can(ship)`
-  in `game.js` says who may see or change them. Keep it up to date by changing only what changed in the page.
+* **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
+  card turns it) and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
+  her last sailing, `game.waterMarks`, and leaks against pumps; hands with her striking mark; a pip a gun; a bar a
+  mast), at most one warning, the repairs under way, and behind a button the crew orders (▲/▼ per duty, Reset).
+  `deck.orders.can(ship)` in `game.js` says who may see or change them. Keep it up to date by changing only what
+  changed in the page. `game.#drawRings` rings the ship it shows on the map (and in a fleet action each card's
+  ship), with `drawShownRing` from `overlay.js`.
 * **The crew figures** (`crewArt.js`) are upright pixel sprites standing on the top-down deck, always upright on the
   screen whichever way she heads, seen in one of four views (`viewFor`, with some hysteresis). Up close each is a
   puppet (`figureSprite`): a hand-drawn head (8 by 8) and jersey (5 wide, 8 deep), and arms, legs and props drawn
@@ -135,9 +145,12 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
   fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`. `grapple`
   (starts off) and `board` (starts off, which is "defend": grappled, her hands stay home and repel) stand the
-  same way in `ship.orders`, copied to `activeOrders` when she sails. `surrender` (strike to the ship alongside)
-  lasts one turn: `beginTurn` clears it once copied. `board` and `surrender` are cleared in `beginPlanning` unless
-  she's in a grapple (`game.#grappled`), which is also when the UI shows their buttons; the same goes for the AI.
+  same way in `ship.orders`, copied to `activeOrders` when she sails. `surrender` (strike her colours, at any time)
+  and `transfers` (parties of hands to send, `{to, n}`) last one turn: `beginTurn` clears them once copied, and
+  `beginPlanning` clears them too; `board` is cleared there unless she's in a grapple (`game.#grappled`), which is
+  also when the UI shows its button; the same goes for the AI. A boat is sent to another ship by `boat.orders.to`,
+  copied to `boat.retarget` when the ships sail. All of these sit behind the crew-orders trumpet (`#btn-orders`,
+  `ui.toggleOrderSet`).
   In a fleet, `Combat.#sightFoes` sets `ship.foes` (enemies in the fight, nearest first; `ship.foe` the first),
   `#orders` fires at the first that a gun bears on, and `#fouled` holds fire while a ship that isn't an enemy in
   the fight lies near the line of fire (or just beyond the target). Aim memory is keyed per target only when
@@ -155,8 +168,34 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   frame), `c.prisoner` (in the hold of the ship he's on), `c.raft`; `c.fight` while he fights. Anything that
   looks at the men on a deck (shot, grape, muskets, ramming, the drawing) must use `board.onDeck()`, never
   `board.crew`, and counts of hands in the fight skip prisoners and rafts (`crewAlive` does). New events:
-  `grapple`, `castOff`, `boarded`, `melee`, `captured` (with `freed`), `yield`, `retaken`, `raft`, `rescued` (with
-  `joined`), `tangle`.
+  `grapple`, `castOff`, `boarded`, `melee`, `captured` (with `freed`, and `possession` when she'd already struck),
+  `yield`, `retaken`, `raft`, `rescued` (with `joined`), `tangle`, `struck` (`ordered`, struck to nobody).
+  **Struck ships.** `ship.surrendered` (struck, not yet taken, not sinking): `Ship.step` still runs her
+  `board.update` with `struck`, so her people pump, plug, mend and tend the wounded but man no guns or muskets;
+  `Combat` never fires on her (`#orders` aims only at ships in the fight) and `#fate` still sinks her when her hold
+  fills. The first enemy who stands on her deck takes her without a fight (`#surrender`).
+  **Transfers** (`TRANSFER` in `config.js`). `transferTerms(from, to)` says whether a ship may send hands to another
+  (any ship afloat, `canReceive`; one the enemy holds, fighting or a prize, `heldAgainst`, is boarded, and the sheet
+  warns and asks twice, a button's `confirm`), how many (each ship keeps `minCrewOf`, counting her side's men in the
+  other's hold or idle on a struck deck, `handsOf`), and how: `swing` within `TRANSFER.swingGap`, else `boat`. `send`
+  tells off the men (`c.transfer = op`, job `transfer`, never the captain, helm or grapple hands) into an op in
+  `boarding.ops`, at most `maxOps` a ship, and a side's boats (`boatsOf`, parties mustering for one included) no more
+  than its ships still fighting (`boatRoom`; a party that would need a boat when none is free stays, `noBoat`).
+  `#transfers` musters them at the rail, swings them across (`#swingAcross`; into an enemy all together) or launches a
+  `Boat` (`boarding.boats`; men in her have `c.raft = boat`, so everything that skips rafts skips them). `#row` steers
+  her (fast, no player control), takes up a new goal (`retarget`, any ship afloat), turns her back to the sender or
+  the nearest friend if the goal sinks or changes hands (`#bound`, by `op.held`, her side when they set out;
+  `#haven`), and makes any enemy ship that touches her her goal (`boatFouled`): her men board. `#landed` enlists them
+  in a friend (a struck ship of their own rehoists her colours, `retake`, if she then has hands and guns enough),
+  sends them in as boarders on a ship the enemy holds (cut off, so `#surrender` makes them yield if too few), or takes
+  possession of a struck ship (`#capture`) whatever her numbers. Guns fire at a boat only when no ship bears
+  (`Combat.#atBoats`, at most `gunsAt` guns a boat); a ball through her goes to `boatHit`, which kills men and may
+  sink her (survivors to a raft). Events: `transfer`, `boatAway`, `boatHit`, `boatSunk`, `boatFouled`, `boatTurned`,
+  `boatBack`, `boatHome`, `transferred` (`boarding` if they went in as boarders), `rehoisted`. The AI sends hands in
+  `ai.planTransfers` (boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI, Transfer
+  (`game.startTransfer`) rings the ships she may send to (`picking`, `#drawTransfers`); a tap opens the sheet
+  (`ui.showSheet`: both ships' crews side by side, chips that open each one's condition panel, `#zoom`); a tap on her
+  boat while planning offers New target (`#openBoat`, `#pickFor`, then `#openRedirect`: all her men go).
   **Fleets.** `board.others` holds every other ship's board (`onDeck`, `prisoners` look through them all). Who
   holds a ship is `ship.side` (her team, her captor's once taken, null if sinking or struck to nobody); `hostile`
   in `boarding.js` compares sides, so a captured consort can be boarded and retaken. A ship may be in several
@@ -169,7 +208,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   crew); anyone else becomes a prisoner. Crew ids run from each ship's `idBase` (100 a ship), so they're unique on
   a side.
   **Prizes mid-battle.** A ship captured while the fight goes on heaves to with `prize` null until
-  `game.#decidePrizes` (start of `beginPlanning`, before `#planTurn`; phase `'prizes'` while `ui.showPrizes` is up;
+  `game.#decidePrizes` (start of `beginPlanning`, before `#planTurn`; phase `'prizes'` while its sheet is up, `#askPrize` with `ui.showSheet`;
   the computer uses `ai.planPrize`). `boarding.prizeTerms` says whether she can sail (hands above `strikeAt`, guns
   above `CREW.strikeGuns`) and the prize crew's bounds; `commission` enlists every standing man of the captor's
   side on her deck, makes the one nearest the wheel `board.captain`, and calls `ship.commission(team)`, which sets

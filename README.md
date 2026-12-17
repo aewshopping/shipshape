@@ -24,9 +24,11 @@ Controls work with touch, mouse or pen.
 * **Look about:** pinch (or turn the mouse wheel) to zoom and drag the sea to pan; the view then stays where you put
   it. 🔭 (**V**) brings back a view that follows the action, and each further tap pulls it closer: both ships, close
   in on yours, and right down on her deck.
+* **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Board**/**Defend** (only
+  while grappled), **Strike** and **Transfer**. A gold dot on the trumpet means an order is given.
 * **Keys:** **Enter**/**Space** set sail, **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
-  port/starboard shot, **G** grapple, **B** board or defend (only while grappled), **N** next of your ships, **S**
-  condition panel, **T** watch speed, **Escape** close the panel.
+  port/starboard shot, **O** crew orders, **G** grapple, **B** board or defend (only while grappled), **X** transfer,
+  **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * 🔊 turns the sound on or off. ↻ (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
 
@@ -49,7 +51,8 @@ Controls work with touch, mouse or pen.
   condition panel speak for her. Tap another of your ships (or her ghost, or press **N**) to take her in hand. A ship
   you leave alone keeps her plotted course and orders. Each side's card becomes a row of tabs, one a ship: the ship
   on show has the wide tab with her name, the others her initial (✕ sunk, ⚑ struck or carried). Tap a narrow tab to
-  show that ship, the wide one to open her condition panel.
+  show that ship, the wide one to open her condition panel. On the map, sights in her side's colour (blue yours, red
+  the enemy's) ring each card's ship on show, so you can see which ship is which.
 * **It's not over until it's over.** The battle goes on while both sides are still in the fight: holding a ship
   afloat, or with boarders still fighting on an enemy's deck. If your ship is lost while your boarders fight on, tap
   **Fight On** to watch each turn; if they carry her, you win and she is your prize.
@@ -76,8 +79,8 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 **One Player** sails the Kestrel against the computer's Black Gannet. **Two Players** share one screen:
 
 * **Secret orders.** Each captain in turn gives his orders behind a handover screen that hides the sea. Nothing he
-  changes (course, shot, crew orders, strike) is shown to the other before the ships sail. The Kestrel's captain always
-  plans first.
+  changes (course, shot, crew orders, strike, hands sent across, a boat sent elsewhere) is shown to the other before
+  the ships sail. The Kestrel's captain always plans first.
 * **Watch together.** Both squadrons sail at once, each plotted course shown. When the turn has played out the ships
   wait while you look over the damage; **Next Turn** (or Enter) brings up the next handover.
 * **Whose turn it is.** The screen border, turn box and big button are blue while the Kestrel's captain plans, red
@@ -136,11 +139,11 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   3. the boarding party, when ordered to board (see **Boarding**)
   4. repelling boarders, when grappled or boarded and not ordered to board
   5. the active guns
-  6. loading the idle guns
-  7. plugging leaks
-  8. rebuilding wrecked pumps
-  9. the rigging
-  10. surgeons (see below)
+  6. surgeons (see below)
+  7. loading the idle guns
+  8. plugging leaks
+  9. rebuilding wrecked pumps
+  10. the rigging
   11. muskets, and standing by the idle guns
 
   While grappling, four hands hold the grapples, straight after the helm. You can change the order of the rest with
@@ -169,23 +172,36 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 * **Lost canvas costs turning most of all.** Half her canvas gone leaves about 57% of her top speed but only about
   36% of her turning; losing the foremast alone more than halves it. The pale fan shows what she can still reach.
 * **Striking her colours.** A ship surrenders when she's down to 15% of her complement or 1 working gun, which counts
-  as a win. If the enemy is lashed alongside or has boarders on her deck, she is carried as if by boarding (see
-  **Boarding**). A struck or taken ship heaves to and answers no helm.
+  as a win. Her captain can also strike at any time: **Strike** (tap twice) in the crew orders. If the enemy is lashed
+  alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
+  and answers no helm. Her people keep pumping, plugging leaks, mending and tending the wounded, but nothing else.
+  Nobody fires on her, but the enemy can still take her: the first enemy on her deck takes her without a fight, and
+  her people go below as prisoners.
 
 ### The ship's condition panel
 
 Each ship's card shows her name and the **Water** in her hold: **+** rising, **++** rising fast, **−** the pumps are
 winning. A small water bar also floats over each ship. Tap a card (or **S**) to open her condition panel:
 
-* **Hold**, **Crew**, **Guns** and **Sails**: gold when they're getting bad, red when they're dangerous.
-* One warning when something is wrong: boarders on her deck, nobody at the helm, both pumps wrecked, water gaining,
-  grappled, captain killed, prisoners in her hold, foundering, struck or carried.
-* The repairs under way, each with a bar and how many hands are at it. Masts lost over the side are listed too.
+* Her name heads the panel, and bold sights ring her on the map.
+* **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
+  (blue, from the left) push against her **Pumps** (green, from the right): whichever is past the middle mark is
+  winning.
+* **Crew**: the hands fit to fight, and a bar of what's left of her complement; the gold mark is where she strikes.
+* **Guns**: a pip a gun, port (red) above starboard (green), bow to the right; a dark pip is dismounted.
+* **Masts**: fore, main and mizzen, each filled by the canvas still on it (gold once it's in rags); a fallen mast is a
+  red stump.
+* The figures turn gold when they're getting bad and red when they're dangerous.
+* One warning when something is wrong: boarders on her deck, nobody at the helm, both pumps wrecked, leaks beating
+  the pumps, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
+* The repairs under way, each a bar filling as the work goes on, with a 👤 for each hand at it (🏃 while they're on
+  their way, ⏳ while nobody is). A leak's side is in its colour: port red, starboard green.
 * **Crew orders** (your own ship): the order your hands take up their duties, with how many are at each. Move a duty
   with ▲ and ▼; **Reset** restores the usual order. They stand until you change them. In a two-player game each
   captain sees only his own, and only while he plans.
 
-Tabs switch between the ships. The panel stays open while the turn plays out. Tap ✕ or press **Escape** to close it.
+To see another ship, tap her card (on a phone, close the panel first: it covers the cards). The panel stays open
+while the turn plays out. Tap ✕ or press **Escape** to close it.
 
 ### On the map
 
@@ -216,9 +232,8 @@ marker in her colours.
 ### Boarding
 
 * **Orders.** **Grapple** (**G**) means "grapple her when she's in reach"; it starts off. Once grappled (or locked by a
-  ram), two more buttons appear. **Defend** / **Board** (**B**): your hands stay home and repel boarders, or the
-  boarding party goes over. **Strike** (tap twice) strikes your colours to the enemy alongside for that turn: your
-  people are made prisoner and she becomes his prize. Grapple and Board stand from turn to turn.
+  ram), **Defend** / **Board** (**B**) appears: your hands stay home and repel boarders, or the boarding party goes
+  over. Grapple and Board stand from turn to turn.
 * **Grappling.** Four hands take the irons and wait at the rail where the ships will meet. When the gap is down to 20
   units and the ships aren't passing faster than 20 units a second, they throw. The lines haul in at 4 units a second
   and pull only when taut, so a grappled ship can still ram. Once the hulls meet, the two ships make one way between
@@ -244,20 +259,46 @@ marker in her colours.
   least half of her men on that deck, then surrender.
 * **Retaking a prize.** A ship of yours the enemy has taken can be boarded and taken back. If she has hands and guns
   enough she fights again under her own colours; otherwise she lies struck. A ship struck to nobody is taken by
-  boarding her.
-* **A prize while the fight goes on.** Take a ship mid-battle and the **Prize Taken!** screen asks what to do with her:
-  * **Sail her:** she joins your squadron with your boarders as her crew (choose how many with − and + if still
-    lashed) and your colours on her rail and ensign. She can sail only if she has more than 15% of her complement and
-    more than one working gun.
+  boarding her, or by sending hands to her (see **Sending hands across**).
+* **A prize while the fight goes on.** Take a ship mid-battle and, before the next turn, you're asked what to do with
+  her. The two ships are shown side by side with their hands; tap either to see her condition.
+  * **Sail her:** she joins your squadron with your boarders as her crew and your colours on her rail and ensign. If
+    she's still lashed or close alongside, choose how many of your hands go with − and +. She can sail only if she has
+    more than 15% of her complement and more than one working gun.
   * **Scuttle her:** your men go home and her people take to a raft.
 
   The enemy can take her back by boarding her.
 * **The prize at the end.** A ship taken as the battle ends is the winner's to keep.
-* **Rafts.** When a ship sinks under fire, half her men on deck reach a raft; prisoners in her hold go down with her.
-  The first ship to come within 3 units picks it up: her own side join her crew, the enemy go into her hold. A raft
-  can't be shot. A side with only a raft left has lost.
+* **Rafts.** When a ship sinks under fire, every man still standing on her deck gets away on a raft; prisoners in her
+  hold go down with her. The first ship to come within 3 units picks it up: her own side join her crew, the enemy go
+  into her hold. A raft can't be shot. A side with only a raft left has lost.
 * **The computer** grapples only with half as many hands again as you, boards only with a fifth more, and otherwise
   stands to repel. It strikes when lashed to you and badly outnumbered on its own deck.
+
+### Sending hands across
+
+* **Transfer** (**X**), then tap any other ship: one of yours, one that has struck, or an enemy. The sheet shows both ships'
+  hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship keeps
+  at least 5 hands, or one more than she'd strike at if that's more. A struck ship needs as many aboard to be taken,
+  and your men already aboard her, or held in her hold, count. The order is carried out when you set sail; tap the
+  same ship again to change or remove it. A ship can have at most 3 parties away at once, and your side no more
+  boats away than it has ships still fighting (boats already away when you lose a ship carry on).
+* **Getting there.** Within 6 units of her, they swing across. Further off they take a boat, which pulls straight
+  for her at 12 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
+  bring them back); everyone in her goes. If the ship she's bound for sinks, or is taken by someone else, she turns
+  back.
+* **Arriving.** Hands sent to one of your ships join her crew. A ship of yours that struck hoists her colours again
+  if she then has the hands and guns to fight. On an enemy that struck, they take possession of her, and her people go
+  below as prisoners however many they are. On an enemy still fighting, or a ship of yours the enemy holds, they
+  board her and fight for her. That's a gamble, so Send asks twice: her guns and muskets play on them all the way,
+  and with no line back to their own ship they yield if they're fewer than half the hands on her deck. Against a
+  ship with few hands left, coming up where her guns don't bear (under her stern, say), it can carry her.
+* **Boats under fire.** Enemy guns fire at a boat (a gun or two at a time). A round shot will very likely sink her and
+  kill some of the men; chain shot seldom does much; grape kills men in her as on a deck. Men left alive when she
+  sinks go onto a raft. An enemy ship that runs into a boat gets her men aboard: they board her and fight.
+* **The computer** sends hands to take a struck enemy, to man a struck ship of its own, or to help a ship short of
+  hands, if it can spare them and no enemy ship is close by. It boards an enemy this way only when she's near and
+  down to a dozen hands or fewer, and it can send two and a half times as many.
 
 ## Code layout
 
@@ -273,12 +314,13 @@ All code is plain ES modules in `js/`:
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions, sinking and striking |
-| `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes and rafts |
-| `ai.js` | Enemy captain: scores moves; decides when to fire, grapple and board; picks ammo |
+| `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
+| `ai.js` | Enemy captain: scores moves; decides when to fire, grapple, board and send hands across; picks ammo |
 | `sea.js` | The sea and its pixel wave crests |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `crewArt.js` | The crew's pixel art: each man's look and figure in four views, the smaller pictures, the fallen |
 | `raftArt.js` | The rafts and the castaways on them |
+| `boatArt.js` | The boats carrying hands between ships, and their rowers |
 | `palette.js`, `pixels.js` | The 64-colour palette, and the pixel size, levels of detail and the sun |
 | `shipView.js` | A ship on the map: recoil, shudder, wake, damage smoke and sinking |
 | `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing markers, firing arcs |
@@ -286,7 +328,7 @@ All code is plain ES modules in `js/`:
 | `camera.js` | The view: auto-framing, the telescope's zoom levels, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
 | `titleArt.js` | The start screen's picture |
-| `ui.js` | DOM HUD, floating water bars, pop-ups, battle settings, handover and result screens |
+| `ui.js` | DOM HUD, crew orders, the transfer and prize sheet, floating water bars, pop-ups, battle settings, handover and result screens |
 | `deckView.js` | The ship's condition panel |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 

@@ -8,7 +8,14 @@
 //      player has) only when the first moment a battery would bear promises
 //      a worthwhile shot,
 //   4. grapples and boards only with the stronger crew; otherwise stands to
-//      repel boarders, and strikes when boarders have her hopelessly beaten.
+//      repel boarders, and strikes when boarders have her hopelessly beaten,
+//   5. sets her crew's order of duties: holed, the leaks before the surgeons;
+//      sinking, before the guns too,
+//   6. sends hands across (`planTransfers`) to take possession of an enemy that
+//      has struck, to man a struck ship of her own again, or to help a consort
+//      short of hands, when she can spare them and no enemy lies in the way;
+//      and boards a near enemy with only a handful of hands left from a boat,
+//      with numbers enough to carry her even with her captain standing.
 //
 // In a fleet action it fights the nearest enemy, keeps an eye on the others'
 // broadsides, keeps clear of its consorts, casts off from a prize it has
@@ -17,7 +24,8 @@
 // the fight goes on it sails as one of its own if she can fight (`planPrize`),
 // otherwise it scuttles her.
 
-import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE } from './config.js';
+import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, DUTIES, HOLD, AI_DUTIES, CREW } from './config.js';
+import { minCrewOf } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace } from './hitbox.js';
@@ -48,6 +56,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   // A consort carried by the enemy, near and lightly held: go and take her back.
   const prize = rescueTarget(me, fleet, main);
   const target = prize ?? main;
+  planDuties(me);
   if (!target) return commandFromUV(holdSpeedU(me), 0, me);
 
   chooseAmmo(me, main ?? target);
@@ -82,6 +91,32 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const fire = main ? planFire(me, best, main, predictFoe(main), fireThreshold) : { port: false, starboard: false };
   Object.assign(me.orders, fire, planBoarding(me, main, fleet, prize));
   return best;
+}
+
+/**
+ * Her crew's order of duties for the coming turn: the usual order, but with
+ * the sea coming in the carpenters go to the leaks (and to any wrecked pump)
+ * before the surgeons and the idle guns, and once she's sinking before the
+ * guns as well, straight after the pumps (and the boarding or repelling, which
+ * only call for hands while she's grappled). Her own state only: the player's
+ * captain sees as much of his own ship.
+ */
+export function planDuties(me) {
+  const b = me.board;
+  const order = [...DUTIES];
+  const gain = b.inflow - b.pumpCapacity;
+  const turnsLeft = gain > 0 ? (HOLD.capacity - b.water) / gain / TURN_TIME : Infinity;
+  const sinking = b.inflow > 0 && (b.floodFrac >= AI_DUTIES.sinkWater || turnsLeft < AI_DUTIES.sinkTurns || !b.workingPumps);
+  const holed = b.inflow > 0 && (b.floodFrac >= AI_DUTIES.leakWater || b.inflow >= AI_DUTIES.leakInflow * b.pumpCapacity);
+  if (sinking || holed || !b.workingPumps) {
+    const saving = ['leaks', 'pumpRepair'];
+    const rest = order.filter((d) => !saving.includes(d));
+    const at = rest.indexOf(sinking ? 'activeGuns' : 'surgeon');
+    rest.splice(at, 0, ...saving);
+    b.duties = rest;
+  } else {
+    b.duties = order;
+  }
 }
 
 /**
@@ -345,6 +380,73 @@ function planFire(me, cmd, foe, predictions, threshold) {
   }
   const fire = orders.port || orders.starboard;
   return { port: fire, starboard: fire };
+}
+
+/** Share of her complement she keeps aboard, whatever else she sends hands to do. */
+const KEEP_HANDS = 0.4;
+/** An enemy ship this near the ship she'd send to would take the boat, or the men once there. */
+const BOAT_DANGER = 45;
+/**
+ * Boarding by boat an enemy still fighting: only one this near, with this few
+ * hands or fewer on her own deck, and with `odds` men to each of hers (enough
+ * to carry her about nine times in ten).
+ */
+const BOAT_BOARD = { hands: 12, near: 70, odds: 2.5 };
+
+/**
+ * Hands to send across this turn (`me.orders.transfers`): to take possession
+ * of an enemy that has struck (the best prize), to man again one of her own
+ * that struck with guns still to fight, or to a consort short of hands. Only
+ * hands she can spare while keeping `KEEP_HANDS` of her complement, only
+ * where no enemy ship lies close by her goal, and never a second party where
+ * one of hers is already on its way (nor a boat beyond her side's share). An enemy still fighting is boarded this
+ * way only when she's close and so short of hands that the party would carry
+ * her outright (`BOAT_BOARD`).
+ */
+export function planTransfers(me, ships, boarding) {
+  me.orders.transfers = [];
+  if (!me.alive) return;
+  const enemies = ships.filter((s) => s.alive && s.side !== me.side);
+  const spare = me.board.crewAlive - Math.max(minCrewOf(me), Math.round(me.complement * KEEP_HANDS));
+  // Boats her consorts have already been ordered away in this turn: they count against her side's boats.
+  const boats = ships.reduce((k, s) => k + (s === me || s.team !== me.team ? 0 : s.orders.transfers
+    .filter((t) => boarding.transferTerms(s, t.to, 0, 0, 0, ships).mode === 'boat').length), 0);
+  let best = null;
+  for (const s of ships) {
+    if (s === me || s.sinking) continue;
+    const d = Math.hypot(s.x - me.x, s.y - me.y);
+    if (d > GUNS.range * 1.3) continue;
+    if (boarding.ops.some((o) => o.to === s && o.team === me.team)) continue;
+    if (enemies.some((e) => e !== s && Math.hypot(e.x - s.x, e.y - s.y) < BOAT_DANGER)) continue;
+    const terms = boarding.transferTerms(me, s, 0, 0, boats, ships);
+    if (terms.why) continue;
+    let n;
+    let value;
+    if (s.alive && s.side !== me.side) {
+      // Her people left on her own deck: a party this many times theirs carries her.
+      const hands = s.board.crew.filter((c) => up(c) && !c.aboard).length;
+      if (hands > BOAT_BOARD.hands || d > BOAT_BOARD.near) continue;
+      n = Math.max(terms.min, Math.ceil(BOAT_BOARD.odds * hands) + 1);
+      if (n > Math.min(terms.max, spare)) continue; // too few to spare: they'd only be taken
+      value = 2.5;
+    } else if (s.surrendered && s.team !== me.team) {
+      n = terms.min + 2;
+      value = 3;
+    } else if (s.surrendered && s.team === me.team && s.board.workingGuns > CREW.strikeGuns) {
+      n = Math.max(terms.min, minCrewOf(s) + 4 - terms.toCount);
+      value = 2;
+    } else if (s.alive && s.team === me.team && s.board.crewAlive < minCrewOf(s) + 6 && me.board.crewAlive > s.board.crewAlive + 12) {
+      n = Math.floor((me.board.crewAlive - s.board.crewAlive) / 3);
+      value = 1;
+    } else {
+      continue;
+    }
+    n = Math.min(n, terms.max, spare);
+    if (n < terms.min) continue;
+    const score = value - d / 200;
+    if (!best || score > best.score) best = { to: s, n, score };
+  }
+  if (best) me.orders.transfers = [{ to: best.to, n: best.n }];
 }
 
 /**
