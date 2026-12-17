@@ -40,6 +40,9 @@ export const DETAIL = {
 };
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
+// Looks under trial, to choose between: the fountain over a leak ('jet', 'gouts' or 'spring') and the
+// scar a ball leaves ('breach', 'stove' or 'timbers').
+export const STYLE = { fountain: 'jet', scar: 'breach' };
 const FOUNT = { rise: 4, perLeak: 1.5, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
 const WHEEL = { r: 0.42, h: 0.64 }; // the wheel's radius and the height of its hub, in figure units
@@ -400,7 +403,7 @@ const SPRITE_BUDGET = 8e6;
 
 /** What has happened to her that her picture shows beyond her plan: holes and the water in her hold. */
 function damageKey(b) {
-  let k = `${Math.round(Math.min(1, b.floodFrac) * 16)}|`;
+  let k = `${STYLE.scar}|${Math.round(Math.min(1, b.floodFrac) * 16)}|`;
   for (const h of b.holes) k += `${h.id}${h.below ? (h.patched ? 'p' : 'b') : ''},`;
   return k;
 }
@@ -411,54 +414,152 @@ function damageKey(b) {
  * kept apart, so her guns can go between them.
  */
 /**
- * Where a ball struck her and didn't let the sea in, painted over her plan:
- * a ragged gap smashed through her rail and bulwark, splintered pale at its
- * ends, with scorched, dented boards round it and splinters strewn inboard
- * the way the ball went; or, for a ball buried in her side, the black ball
+ * Where a ball struck her and didn't let the sea in, painted over her plan,
+ * in one of the looks under trial (`STYLE.scar`), each shaped a little
+ * differently for every strike (by the hole's own number): the gap it
+ * smashed through her rail, and broken pieces of plank thrown about her deck
+ * the way the ball went. A ball buried in her side shows as the black ball
  * itself in a ring of crushed planking, cracks running out from it.
  */
 function scar(h, art, gw, gh, layer, set, cell) {
   const px = 1 / art;
-  const ux = h.dx || 0;
-  const uy = h.dy || -(Math.sign(h.y) || 1);
+  const rnd = (n) => hash(h.id, n, 41);
+  const side = Math.sign(h.y) || 1;
+  // The way the ball went (inboard), and along her side at the strike.
+  let ux = h.dx || 0;
+  let uy = h.dy || -side;
   const ul = Math.hypot(ux, uy) || 1;
+  ux /= ul;
+  uy /= ul;
   const [ci, cj] = cell(h.x, h.y);
-  const reach = Math.ceil(3.4 * art) + 1;
-  const big = Math.max(0.75, 2.2 * px) * (0.85 + 0.4 * hash(h.id, 1, 5));
+  const reach = Math.ceil(3.8 * art) + 1;
+  const look = scarLook(h, rnd, ux, uy, side, px);
   for (let j = Math.max(1, cj - reach); j <= Math.min(gh - 2, cj + reach); j++) {
     for (let i = Math.max(1, ci - reach); i <= Math.min(gw - 2, ci + reach); i++) {
       const k = j * gw + i;
       if (layer[k] !== LAYER.hull && layer[k] !== LAYER.fitting) continue;
       const dx = PLAN.x0 + (i - 0.5) / art - h.x;
       const dy = PLAN.y0 + (j - 0.5) / art - h.y;
-      const d = Math.hypot(dx, dy);
-      const a = Math.atan2(dy, dx);
-      const n = hash(i, j, h.id);
       if (h.lodged) {
+        const d = Math.hypot(dx, dy);
+        const a = Math.atan2(dy, dx);
         const r = Math.max(0.32, 1.3 * px);
-        if (d < r) {
-          set(k, 'iron', d > r - px * 0.9 ? 0 : dx + dy < -0.35 * r ? 3 : 1);
-          continue;
-        }
-        if (d < r + Math.max(0.35, px * 1.2) && n > 0.25) set(k, 'wood', 1);
-        else if (d < 1.4 && Math.abs(Math.sin(a * 2.5 + h.id)) < 0.1 + 0.6 * px / d) set(k, 'wood', 2);
+        if (d < r) set(k, 'iron', d > r - px * 0.9 ? 0 : dx + dy < -0.35 * r ? 3 : 1);
+        else if (d < r + Math.max(0.3, px * 1.2)) set(k, 'wood', 1);
+        else if (d < 1.4 && Math.abs(Math.sin(a * 2.5 + h.id)) < 0.08 + 0.6 * px / d) set(k, 'wood', 2);
         continue;
       }
-      const edge = big * (0.8 + 0.22 * Math.cos(5 * a + h.id) + 0.12 * (n - 0.5));
-      if (d < edge * 0.68) set(k, 'wood', 0);
-      else if (d < edge) set(k, 'wood', n > 0.45 ? 6 : 2);
-      else if (d < edge + 0.55 && n > 0.5) set(k, 'wood', 1);
-      else {
-        // Splinters strewn across her deck along the ball's path.
-        const t = (dx * ux + dy * uy) / ul;
-        const c = Math.abs(dx * uy - dy * ux) / ul;
-        if (t > 0.5 && t < 3.2 && c < 0.3 + 0.35 * t) {
-          if (n > 0.9) set(k, 'wood', 6);
-          else if (n < 0.05) set(k, 'wood', 1);
-        }
-      }
+      const q = look(dx, dy);
+      if (q) set(k, q[0], q[1]);
     }
   }
+}
+
+/**
+ * A piece of broken plank: a rectangle `len` by `wid` at (x, y) in the
+ * strike's frame turned `ang`, dark-edged and lit along one side, its ends splintered.
+ * Gives the tone at (dx, dy), or -1 off it.
+ */
+function plankAt(pc, dx, dy, px) {
+  const c = Math.cos(pc.ang);
+  const s = Math.sin(pc.ang);
+  const u = (dx - pc.x) * c + (dy - pc.y) * s;
+  const v = -(dx - pc.x) * s + (dy - pc.y) * c;
+  const hl = pc.len / 2;
+  const hw = Math.max(pc.wid / 2, px * 0.55);
+  if (Math.abs(v) > hw) return -1;
+  // A splintered end: ragged, a point or two longer on one side than the other.
+  const jag = (Math.sin(v * 9 + pc.seed * 7) * 0.5 + 0.5) * Math.min(0.3, pc.len * 0.25);
+  if (Math.abs(u) > hl - (u > 0 ? jag : 0.3 * jag)) return -1;
+  // A dark edge all round, and its upper face catching the light along one side.
+  if (hw > px * 1.4 && (Math.abs(v) > hw - px || Math.abs(u) > hl - jag - px)) return 1;
+  if (hw > px * 2.4 && v < -hw + px * 2) return Math.min(6, pc.tone + 2);
+  return pc.tone;
+}
+
+/**
+ * How one strike looks in the style under trial: a function from (dx, dy),
+ * the offset from where the ball struck, to [ramp, tone] or null.
+ */
+function scarLook(h, rnd, ux, uy, side, px) {
+  const style = STYLE.scar;
+  const inb = (t, a) => [ux * t - uy * a, uy * t + ux * a]; // t inboard along the ball's way, a across it
+  const pieces = [];
+  // Strewn pieces of plank, flung inboard along the ball's way, each lying its own way.
+  const strew = (n, t0, t1, l0, l1, w0, w1, splay) => {
+    for (let q = 0; q < n; q++) {
+      const t = t0 + (t1 - t0) * rnd(10 + q);
+      const [x, y] = inb(t, (rnd(20 + q) - 0.5) * (0.5 + splay * t));
+      pieces.push({ x, y, ang: Math.atan2(uy, ux) + (rnd(30 + q) - 0.5) * 2.4, len: l0 + (l1 - l0) * rnd(40 + q), wid: w0 + (w1 - w0) * rnd(50 + q), tone: rnd(60 + q) > 0.4 ? 2 : 3, seed: rnd(70 + q) });
+    }
+  };
+  const scale = 0.85 + 0.4 * rnd(1);
+  if (style === 'stove') {
+    // Stove in: a short run of her deck planks broken and sprung, the boards
+    // tilted up out of line with dark gaps between, the rail cracked through.
+    const len = (1.6 + 1.2 * rnd(2)) * scale;
+    const rows = 1 + Math.floor(rnd(3) * 2.2);
+    const off = (rnd(4) - 0.5) * 0.8;
+    for (let r = 0; r < rows; r++) {
+      const along = off + (rnd(80 + r) - 0.5) * 0.6;
+      const depth = 0.7 + r * 0.6;
+      const [x, y] = inb(depth, 0);
+      pieces.push({ x: x + along, y, ang: (rnd(90 + r) - 0.5) * 0.7, len: len * (0.55 + 0.3 * rnd(95 + r)), wid: 0.42, tone: 6, seed: rnd(99 + r) });
+    }
+    strew(1 + Math.floor(rnd(5) * 2), 1.8, 3, 0.4, 0.8, 0.14, 0.22, 0.3);
+    return (dx, dy) => {
+      for (const pc of pieces) {
+        const t = plankAt(pc, dx, dy, px);
+        if (t >= 0) return ['wood', t];
+      }
+      // The dark hollow under the sprung boards, and the crack through her rail.
+      const t = dx * ux + dy * uy;
+      const a = dx * -uy + dy * ux;
+      if (t > -0.6 && t < 0.4 + rows * 0.6 && Math.abs(a) < len * 0.55 + Math.sin(t * 5 + h.id) * 0.15) return ['wood', t < 0 ? 0 : 1];
+      return null;
+    };
+  }
+  if (style === 'timbers') {
+    // Her rail shattered along a good stretch, a scorched patch round it,
+    // and a few big timbers thrown across her deck.
+    const run = (1.4 + 1.2 * rnd(2)) * scale;
+    const burn = 1.2 + 0.6 * rnd(3);
+    strew(2 + Math.floor(rnd(5) * 2), 1.2, 3.4, 1.1, 2.1, 0.3, 0.42, 0.25);
+    return (dx, dy) => {
+      for (const pc of pieces) {
+        const t = plankAt(pc, dx, dy, px);
+        if (t >= 0) return ['wood', t];
+      }
+      const t = dx * ux + dy * uy;
+      const a = dx * -uy + dy * ux;
+      const gap = 0.55 + 0.25 * Math.sin(a * 3 + h.id) + 0.1 * Math.sin(a * 7 + h.id * 3);
+      if (Math.abs(a) < run / 2 && t < gap) return ['wood', 0];
+      if (Math.abs(a) < run / 2 + 0.2 && t < gap + 0.25) return ['wood', 6];
+      const r = Math.hypot(t * 1.3, a) / burn;
+      if (r < 1 + 0.2 * Math.sin(Math.atan2(t, a) * 4 + h.id)) return ['wood', r < 0.6 ? 1 : 2];
+      return null;
+    };
+  }
+  // Breach: a ragged gap punched through her rail, two broken plank ends left
+  // bent in at its sides, and splinters strewn across her deck.
+  const big = Math.max(0.7, 2.2 * px) * scale;
+  for (const e of [-1, 1]) {
+    const [x, y] = inb(0.15, e * big * 0.95);
+    pieces.push({ x, y, ang: Math.atan2(uy, ux) + e * (1.1 + 0.3 * rnd(6 + e)), len: 0.7 + 0.4 * rnd(7 + e), wid: 0.26, tone: 3, seed: rnd(8 + e) });
+  }
+  strew(3 + Math.floor(rnd(5) * 4), 0.9, 3.2, 0.5, 1.3, 0.2, 0.32, 0.35);
+  return (dx, dy) => {
+    for (const pc of pieces) {
+      const t = plankAt(pc, dx, dy, px);
+      if (t >= 0) return ['wood', t];
+    }
+    const d = Math.hypot(dx, dy);
+    const a = Math.atan2(dy, dx);
+    const edge = big * (0.8 + 0.2 * Math.cos(5 * a + h.id) + 0.12 * Math.cos(9 * a + h.id * 2));
+    if (d < edge * 0.75) return ['wood', 0];
+    if (d < edge) return ['wood', 1];
+    return null;
+  };
 }
 
 function shipSprite(team, art, bin, b, struck) {
@@ -507,10 +608,9 @@ function shipSprite(team, art, bin, b, struck) {
       scar(h, art, gw, gh, layer, set, cell);
       continue;
     }
-    const r = Math.max(1.2 / art, h.size * 0.75 * (h.below ? 1 : 0.7));
+    const r = h.patched ? Math.max(1.2 / art, h.size * 0.75) : Math.max(1.3 / art, 0.25 + 0.15 * h.size);
     const [ci, cj] = cell(h.x, h.y);
     const reach = Math.ceil(r * art * 1.4) + 1;
-    const rot = h.id * 1.7;
     const tilt = (h.id % 5) * 0.15 - 0.3;
     const px = 1 / (r * art);
     for (let j = Math.max(1, cj - reach); j <= Math.min(gh - 2, cj + reach); j++) {
@@ -529,11 +629,11 @@ function shipSprite(team, art, bin, b, struck) {
           else set(k, 'wood', rim ? 3 : 5);
           continue;
         }
+        // Open: a small round hole, the sea welling in it, a dark lip of broken planking round it.
         const d = Math.hypot(dx, dy) / r;
-        const a = Math.atan2(dy, dx) + rot;
-        const edge = h.below ? 0.85 + 0.12 * Math.cos(7 * a) : 0.55 + 0.3 * Math.cos(6 * a);
-        if (d < edge) set(k, h.below ? 'sea' : 'wood', 0);
-        else if (d < edge + 1.2 * px) set(k, 'wood', h.below ? 0 : 6);
+        if (d < 0.6) set(k, 'sea', 0);
+        else if (d < 1) set(k, 'sea', 2);
+        else if (d < 1 + 1.2 * px) set(k, 'wood', 0);
       }
     }
   }
@@ -1206,17 +1306,21 @@ export class ShipArt {
   }
 
   /**
-   * Open leaks below the waterline: the sea bursts up through each in a
-   * fountain of drops, white, pale and deep blue, flung high and wide and
-   * falling away to either side, more and higher the bigger the hole: made
-   * big on purpose, so a leak shows through any crowd on her deck. Each drop
-   * flies a fixed arc on its own cycle, so nothing need be remembered between
+   * Open leaks below the waterline: the sea bursts up through each small
+   * round hole in a fountain of drops, white, pale and deep blue, flung up
+   * and out and falling away to either side, more and higher the bigger the
+   * hole: made big on purpose, so a leak shows through any crowd on her
+   * deck. The look is under trial (`STYLE.fountain`): a steady jet, gouts in
+   * bursts, or a bubbling spring throwing its spray wide. Each drop flies a
+   * fixed arc on its own cycle, so nothing need be remembered between
    * frames. Drawn upright on the screen, like the men, and over them.
    */
   #fountains(ctx, b, at, art, p, dev) {
     const unit = art * p; // CSS pixels a world unit
     const cols = [R.white[5], R.sea[5], R.sea[4], R.sea[3], R.white[4]];
     const size = Math.max(1, Math.round(art / 3.5)); // pixels of art a drop
+    const step = p * size;
+    const style = STYLE.fountain;
     const sq = (x, y, n, col) => {
       ctx.fillStyle = col;
       ctx.fillRect(dev(x - (n * p) / 2), dev(y - (n * p) / 2), dev(n * p), dev(n * p));
@@ -1225,31 +1329,55 @@ export class ShipArt {
       if (!h.below || h.patched || h.leak <= 0) continue;
       const [x, y] = at(h.x, h.y);
       const force = Math.min(3, h.leak);
-      const high = FOUNT.rise + FOUNT.perLeak * force;
+      let high = FOUNT.rise + FOUNT.perLeak * force;
+      let spread = FOUNT.spread;
+      let life = FOUNT.life;
       const drops = Math.round(FOUNT.drops + FOUNT.dropsPerLeak * force);
-      // The jet itself, churning at the hole.
-      const surge = 0.8 + 0.2 * Math.sin(this.time * 11 + h.id * 2.3);
-      const jet = high * 0.35 * surge * unit;
-      for (let z = 0; z < jet; z += p * size) {
-        const wob = Math.sin(this.time * 15 + h.id + z * 0.2) * p * size;
-        const w = Math.max(1, Math.round(size * 2 * (1 - (0.5 * z) / jet)));
-        for (let i = -w; i <= w; i++) sq(x + wob + i * p * size, y - z, size, i === -w ? R.sea[5] : i === w ? R.sea[3] : R.sea[4]);
+      if (style === 'spring') {
+        // Low and wide: a dome of churning water over the hole, its spray thrown far out.
+        high *= 0.45;
+        spread *= 1.6;
+        life *= 0.8;
+        const dome = (0.55 + 0.1 * force) * unit;
+        for (let zy = 0; zy < dome; zy += step) {
+          const w = Math.sqrt(Math.max(0, 1 - (zy / dome) ** 2)) * dome * 1.3;
+          for (let zx = -w; zx <= w; zx += step) {
+            const f = hash(Math.round(zx / step), Math.round(zy / step), Math.floor(this.time * 12) + h.id);
+            sq(x + zx, y - zy, size, f > 0.8 ? R.white[5] : f > 0.45 ? R.sea[4] : R.sea[3]);
+          }
+        }
+      } else if (style === 'jet') {
+        // A narrow jet straight up out of the hole, wavering a little.
+        const jet = high * 0.45 * (0.85 + 0.15 * Math.sin(this.time * 11 + h.id * 2.3)) * unit;
+        for (let z = 0; z < jet; z += step) {
+          const wob = Math.sin(this.time * 15 + h.id + z * 0.2) * step * 0.6;
+          sq(x + wob - step / 2, y - z, size, R.sea[4]);
+          sq(x + wob + step / 2, y - z, size, z > jet - step * 2 ? R.white[5] : R.sea[5]);
+        }
       }
-      // The drops, each on its own arc up and out and down to the side.
+      // The drops, each up from the hole and out on its own arc and down to the side.
       for (let k = 0; k < drops; k++) {
         const r1 = hash(h.id, k, 1);
         const r2 = hash(h.id, k, 2);
         const r3 = hash(h.id, k, 3);
-        const life = FOUNT.life * (0.75 + 0.5 * r1);
-        const q = (this.time / life + r2) % 1;
+        const dl = life * (0.75 + 0.5 * r1);
+        // In gouts, the drops leave in three bursts a cycle, so they climb together.
+        const start = style === 'gouts' ? Math.floor(r2 * 3) / 3 + r1 * 0.06 : r2;
+        const q = (this.time / (style === 'gouts' ? life : dl) + start) % 1;
         const z = 4 * high * (0.55 + 0.45 * r3) * q * (1 - q);
-        const out = (r2 - 0.5) * 2 * FOUNT.spread * q;
-        const deep = (r1 - 0.5) * FOUNT.spread * 0.5 * q;
+        const out = (r2 - 0.5) * 2 * spread * q;
+        const deep = (r1 - 0.5) * spread * 0.5 * q;
         const col = q > 0.88 ? R.white[5] : cols[(k + (q > 0.5 ? 2 : 0)) % cols.length];
         sq(x + out * unit, y + deep * unit - z * unit, k % 3 ? size : size + 1, col);
       }
+      // Foam boiling round the lip of the hole.
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * TAU + this.time * 3 + h.id;
+        sq(x + Math.cos(a) * 0.45 * unit, y + Math.sin(a) * 0.3 * unit, size, k % 2 ? R.white[5] : R.sea[5]);
+      }
     }
   }
+
 
 
   /**
