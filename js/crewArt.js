@@ -4,8 +4,8 @@
 // side-on either way); his arms, legs and whatever he holds are drawn from
 // his pose in pixels of the same size, so every job aboard has its own
 // movements. Light and shade are worked out after he's put together, always
-// lit from the left like everything else, and the whole figure gets a dark ink
-// outline. He's slim: a small round head, a long striped jersey and short legs
+// lit from the left like everything else, and the whole figure is outlined in
+// a darker shade of whatever each edge of him is. He's slim: a small round head, a long striped jersey and short legs
 // that hang straight from its edges. Further off he's one of three smaller
 // hand-drawn pictures, then a dot.
 //
@@ -97,8 +97,8 @@ const QUEUE_SMALL = {
 };
 
 // His wounds in the smaller sets, as [row, column, mark] changes to the drawing
-// ('.' clears a pixel): `peg`, a wooden leg below the knee; `arm`, the right arm
-// gone and its empty white sleeve pinned across his chest. Side views face right.
+// ('.' clears a pixel): `peg`, a wooden leg; `arm`, the right arm gone and its
+// empty white sleeve hanging to the elbow, folded up and pinned across his chest. Side views face right.
 const WOUNDS_SMALL = {
   mid: {
     peg: {
@@ -107,8 +107,8 @@ const WOUNDS_SMALL = {
       side: [[10, 2, 'w'], [11, 2, 'w'], [11, 3, 'B'], [11, 4, 'B']],
     },
     arm: {
-      front: [[4, 0, '.'], [5, 0, '.'], [6, 0, '.'], [7, 0, '.'], [4, 1, 'b'], [4, 2, 'b'], [6, 3, 'b'], [6, 4, 'b']],
-      back: [[4, 6, '.'], [5, 6, '.'], [6, 6, '.'], [7, 6, '.']],
+      front: [[4, 0, 'b'], [5, 0, 'b'], [6, 0, 'b'], [7, 0, '.'], [6, 1, 'b'], [5, 1, 'b'], [5, 2, 'b'], [4, 2, 'b'], [4, 3, 'g']],
+      back: [[4, 6, 'b'], [5, 6, 'b'], [6, 6, '.'], [7, 6, '.']],
       side: [[5, 3, 'W'], [6, 3, 'J'], [7, 3, 'W'], [5, 2, 'K']],
     },
   },
@@ -119,8 +119,8 @@ const WOUNDS_SMALL = {
       side: [[5, 1, 'w'], [6, 1, 'w']],
     },
     arm: {
-      front: [[2, 0, '.'], [3, 0, '.'], [4, 0, '.'], [2, 1, 'b'], [4, 2, 'b'], [4, 3, 'b']],
-      back: [[2, 4, '.'], [3, 4, '.'], [4, 4, '.']],
+      front: [[2, 0, 'b'], [3, 0, 'b'], [4, 0, '.'], [3, 1, 'b'], [2, 2, 'b']],
+      back: [[2, 4, 'b'], [3, 4, '.'], [4, 4, '.']],
       side: [[3, 2, 'W'], [4, 2, 'J']],
     },
   },
@@ -264,12 +264,10 @@ function torsoGrid(look, view, dead) {
 /**
  * Light, shade and outline: along each row a run of one part is lit at its
  * left end and shadowed at its right (marks of a fixed tone keep theirs), then
- * the dark ink outline round the whole figure. `cols` holds each pixel's
+ * the outline round the whole figure, each pixel of it a shade darker than what it borders. `cols` holds each pixel's
  * colour triple, `parts` its part (0 for nothing), `fixed` whether its tone is set.
- * Beside a wooden leg (part `peg`) the ink leaves one pixel bare where his
- * other leg stands close by, so the deck shows through between peg and leg.
  */
-function finish(cols, parts, fixed, w, h, outline = true, peg = 0) {
+function finish(cols, parts, fixed, w, h, outline = true) {
   const pix = new Uint32Array(w * h);
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
@@ -291,17 +289,41 @@ function finish(cols, parts, fixed, w, h, outline = true, peg = 0) {
     }
   }
   if (!outline) return pix;
-  const inkw = word(RAMPS.ink[0]);
-  const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && parts[y * w + x];
-  const gap = (x, y) => [-1, 1].some((s) => solid(x + s, y) === peg && (solid(x - s, y) || solid(x - 2 * s, y)));
+  // Each pixel round him takes the edge colour of what it borders (`rim`),
+  // the lightest where it borders several, so a darker thing beside a lighter
+  // (a wooden leg by his good one) keeps a pixel of the lighter's edge between.
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (parts[y * w + x]) continue;
-      if (peg && gap(x, y)) continue;
-      if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) pix[y * w + x] = inkw;
+      let best = null;
+      for (const [i, j] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        if (i < 0 || j < 0 || i >= w || j >= h || !parts[j * w + i]) continue;
+        const r = rim(cols[j * w + i][0]);
+        if (!best || r.lum > best.lum) best = r;
+      }
+      if (best) pix[y * w + x] = best.word;
     }
   }
   return pix;
+}
+
+// Where each colour stands in its ramp, to find the one a step darker.
+const RAMP_AT = new Map(Object.entries(RAMPS).flatMap(([name, r]) => r.map((c, i) => [c, [r, i]])));
+const rims = new Map();
+
+/**
+ * The outline beside a pixel whose shaded tone is `hex`: a step down its own
+ * ramp, as the ship's timbers are outlined, rather than one ink for all.
+ */
+function rim(hex) {
+  let r = rims.get(hex);
+  if (r) return r;
+  const [ramp, i] = RAMP_AT.get(hex) ?? [RAMPS.ink, 0];
+  const c = ramp[Math.max(0, i - 1)];
+  const n = parseInt(c.slice(1), 16);
+  r = { word: word(c), lum: 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 0xff) + 0.11 * (n & 0xff) };
+  rims.set(hex, r);
+  return r;
 }
 
 // ---------- the puppet ----------
@@ -319,6 +341,9 @@ const HIP = 0.42;
 const TRUNK = (TORSO.front.length - 0.5) / FIG_K;
 const POSE_HIP = 0.36;
 const POSE_SHOULDER = 0.76;
+// An empty sleeve, bright white with a grey fold down its shaded edge, so it
+// shows against the white stripes of his jersey.
+const SLEEVE = [RAMPS.white[2], RAMPS.white[5], RAMPS.white[5]];
 const SHOULDER_W = 0.23; // half the width across his shoulders, so his arms hang from the jersey's edges
 const LEG_W = 2;         // pixels across a leg (his arms and hands are one)
 
@@ -422,12 +447,12 @@ export function figureSprite(look, pose, view, { K = FIG_K, blink = false, dead 
     if (look.wounds >= 1 && i === 1) {
       // His wooden leg: his trouser leg cut off high on the thigh and strapped
       // round the top of a long dark turned peg, a pixel thick, that stumps on
-      // the deck where his foot was, a gap between it and his good leg. No shoe.
+      // the deck where his foot was, a pixel's outline from his good leg. No shoe.
       const knee = [Math.round(a[0] + (b[0] - a[0]) * 0.25), Math.round(a[1] + (b[1] - a[1]) * 0.25)];
       ops.push({ d, kind: 'line', pts: [a, knee], w: LEG_W, col: trews, part: LIMB.legR });
       const W = RAMPS.wood;
-      ops.push({ d: d + 0.0001, kind: 'box', x: knee[0], y: knee[1] + 1, w: LEG_W, h: 1, col: [W[0], W[0], W[0]], part: LIMB.legR, fixed: true });
-      const px = knee[0] + (knee[0] + 1 <= tx ? 0 : 1); // under the outer half of his thigh
+      ops.push({ d: d + 0.0001, kind: 'box', x: knee[0], y: knee[1] + 1, w: LEG_W, h: 1, col: [W[0], W[0], W[0]], part: LIMB.peg, fixed: true });
+      const px = knee[0] + (knee[0] + 1 <= tx ? 1 : 0); // under the inner half of his thigh
       const foot = [px + (b[0] - knee[0]), b[1]];
       ops.push({ d: d + 0.0002, kind: 'line', pts: [[px, knee[1] + 2], foot], w: 1, col: far ? [W[1], W[1], W[1]] : [W[1], W[2], W[3]], part: LIMB.peg });
       ops.push({ d: d + 0.0003, kind: 'box', x: foot[0], y: foot[1], w: 1, h: 1, col: [W[0], W[0], W[0]], part: LIMB.peg, fixed: true });
@@ -454,12 +479,14 @@ export function figureSprite(look, pose, view, { K = FIG_K, blink = false, dead 
     const a = P(lean, e * (SHOULDER_W - 0.03), sh - 0.08);
     if (look.wounds >= 2 && i === 1) {
       // His right arm gone, as Lord Nelson's was: the empty sleeve, white,
-      // folded across his chest and pinned there with a gold pin. Seen from
-      // behind, it's out of sight. (`ShipArt#pose` has him do everything
+      // hanging from his shoulder to the elbow, then folded up across his
+      // chest and pinned high on it with a gold pin. Seen from behind, only
+      // the upper sleeve shows. (`ShipArt#pose` has him do everything
       // left-handed, so whatever he holds is in the hand he has.)
-      const pin = P(lean + 0.12, -0.1, sh - 0.32);
+      const elbow = P(lean + 0.04, SHOULDER_W - 0.05, sh - 0.26);
+      const pin = P(lean + 0.12, -0.06, sh - 0.14);
       const d = depth(0.2, 0) + 0.002;
-      ops.push({ d, kind: 'line', pts: [P(lean, SHOULDER_W - 0.05, sh - 0.1), pin], w: 2, col: look.b, part: LIMB.armR });
+      ops.push({ d, kind: 'line', pts: [P(lean, SHOULDER_W - 0.05, sh - 0.08), elbow, pin], w: 2, col: SLEEVE, part: LIMB.armR });
       ops.push({ d: d + 0.0001, kind: 'box', x: pin[0], y: pin[1], w: 1, h: 1, col: look.g, part: LIMB.hand, fixed: true });
       return;
     }
@@ -563,7 +590,7 @@ function rasterize(look, ops) {
       }
     }
   }
-  const pix = finish(cols, parts, fixed, w, h, true, LIMB.peg);
+  const pix = finish(cols, parts, fixed, w, h);
   return { cv: canvasOf(pix, w, h), w, h, ax: -x0, ay: -y0, pix };
 }
 
@@ -607,7 +634,7 @@ export function smallSprite(look, set, view, dead = false, lie = dead) {
     parts[k] = PART[ch];
     fixed[k] = FIXED_TONE.has(ch) ? 1 : 0;
   }));
-  let pix = finish(cols, parts, fixed, w, h, outline, PART.w);
+  let pix = finish(cols, parts, fixed, w, h, outline);
   let ax = w / 2;
   let ay = h - m;
   if (lie) {

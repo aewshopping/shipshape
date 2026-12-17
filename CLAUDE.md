@@ -58,7 +58,8 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   pinching (`zoomHeld`). Things drawn upright on the screen (men, marks, particles) snap to device pixels with
   `snapper`. The sun (`SUN`) stands in the upper left of the screen: a ship or gun is lit for one of `BINS` (16)
   headings to it (`sunBin`), and shadows fall away from it on the water. Each shape is outlined in a darker colour
-  of its own ramp; only the crew have the dark ink outline. The UI, the course, ghost and firing arcs stay smooth
+  of its own ramp; the crew too (`rim` in `crewArt.js`: a step down the ramp of what each outline pixel borders, the
+  lightest where it borders several). The UI, the course, ghost and firing arcs stay smooth
   vector lines.
 * **One painter for every ship.** `ShipArt` (`shipArt.js`) paints a ship from above at the map's scale
   (`shipView.js`). `matAt` says what her plan shows at each point ([ramp, tone, layer, part]); `basePlan` paints it
@@ -95,8 +96,8 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   `boarding.#strength`. `c.falls` counts his deaths (blood pools are keyed by it). The board queues `notices`, which
   `Combat.#fate` turns into `revived` (with `wounds`) and `overboard` events (a splash, in `game.js`). `lookOf`
   keys a man's look by his wounds (`look.wounds`, `look.tag`), so every sprite cache does too; `figureSprite`
-  draws the peg (his right leg, `LIMB.peg`, which `finish` keeps a bare pixel clear of his other leg) and the
-  white sleeve pinned across his chest (his right arm, Nelson's), `WOUNDS_SMALL` the smaller sets; `ShipArt#pose`
+  draws the peg (his right leg, `LIMB.peg`, under the inner half of his thigh, a pixel of outline from his good leg)
+  and the white sleeve (`SLEEVE`) hanging to the elbow and folded up to a pin on his chest (his right arm, Nelson's), `WOUNDS_SMALL` the smaller sets; `ShipArt#pose`
   mirrors a one-armed man's `#stance` so he works left-handed.
 * **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default, which
   the AI keeps). `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
@@ -112,7 +113,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   puppet (`figureSprite`): a hand-drawn head (8 by 8) and jersey (5 wide, 8 deep), and arms, legs and props drawn
   in pixels from the pose that `ShipArt#pose` gives in his own frame (forward, to his right, up; props are pixel
   shapes, `line`/`dot`/`box`, coloured with `ink()`), parts nearer the viewer over his body; light and shade and
-  the ink outline are worked out after. Poses give heights for a reference man (hip `POSE_HIP`, shoulders
+  the outline are worked out after (`finish`). Poses give heights for a reference man (hip `POSE_HIP`, shoulders
   `POSE_SHOULDER`); `bodyHeight` fits them to his build (`HIP`, `TRUNK`), and anything a man reaches for that's
   drawn apart from him (the wheel) must go through it too. Legs hang straight from the jersey's edges (side on,
   from its middle), are of fixed length with a knee that bends forward (a foot out of reach is lifted), and side

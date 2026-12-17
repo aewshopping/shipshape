@@ -222,7 +222,7 @@ and what it hits is what gets damaged.
   stays on the deck. A man brought round isn't what he was:
   * the first time he stands up on a **wooden leg**, and does everything at **75%** of what he could do whole;
   * killed again, he can be brought round once more, now with his **right arm gone** as well, as Lord Nelson's was, its
-    empty white sleeve pinned across his chest; he works left-handed, at **50%**;
+    empty white sleeve folded up at the elbow and pinned across his chest; he works left-handed, at **50%**;
   * killed a third time, he stays dead, and the surgeon puts him straight over the side.
 
   "Everything" means everything: he walks slower, and he loads a gun, pumps, plugs a leak, mends canvas and
