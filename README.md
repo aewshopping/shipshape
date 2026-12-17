@@ -224,7 +224,8 @@ and what it hits is what gets damaged.
 * **Sails and masts.** There are three masts (fore, main and mizzen), each with its own canvas. A ball through
   the rigging tears the sails of every mast it crosses, so a shot along the ship's length (from ahead or astern)
   does the most harm. A ball that strikes a mast damages it, and enough damage brings it down. It falls over the
-  side, crushing anyone underneath and taking its sails with it. Riggers slowly mend torn canvas but can't raise a
+  side, crushing anyone underneath and taking its sails with it: you'll see the spar lying out across her rail with
+  its yard and crumpled, holed canvas in the water, until the wreckage is cut away a few seconds later. Riggers slowly mend torn canvas but can't raise a
   fallen mast. With no masts left a ship drifts to a stop.
 * **Lost canvas costs turning most of all.** Less canvas means a lower top speed and slower acceleration. It costs
   her ability to turn much faster still, because a square-rigger is steered as much by her head-sails (foremast)
@@ -266,6 +267,10 @@ the one in hand, the enemy's the one you last tapped on the map (tap any ship to
 in sight beside it. Tap ✕ or press **Escape** to close it.
 
 ### On the map
+
+Each ship flies a pennant from her mainmast and an ensign that flutters from the staff over her stern, both in
+her side's colours (hauled down when she strikes); a gilded figurehead looks out from under her bowsprit, and her
+two pumps stand on the centreline, each an iron-hooped barrel with a long brake across it and a handle at each end.
 
 Zoom right in on a ship (pinch, the mouse wheel, or 🔭 a few times) and her whole crew is there at work. Each man is
 a little pixel-art tar, up to 24 pixels tall, in a jersey striped in his ship's colour (blue for the Kestrel, red for the Black Gannet, so you can
@@ -404,7 +409,7 @@ her colours.
   * **Sail her** and she's one of your ships from then on, to plot and fight like any other, with her own guns,
     pumps and carpenters. Her prize crew (your men aboard her, and any of your consorts') sign on as her crew, the
     one nearest her wheel her prize master and captain; her own people stay in her hold as prisoners. She hoists
-    your colours on her rail and pennant (her canvas stays her own) and joins your card's tabs, taken in hand first
+    your colours on her rail, pennant and ensign (her canvas stays her own) and joins your card's tabs, taken in hand first
     so you can plot her course at once. If the ships are still lashed together you choose her prize crew with − and
     +: at least enough that she won't strike again at once (more than 15% of her complement), and no more than
     leaves your own ship enough to fight. Apart, whoever is aboard her stays. She can only sail if she'd fight:

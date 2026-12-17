@@ -64,7 +64,10 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   (`shipView.js`). `matAt` says what her plan shows at each point ([ramp, tone, layer, part]); `basePlan` paints it
   per level, sun bin and state of masts, pumps and colours (the slow part, cached), and `shipSprite` adds holes and
   flooding (`damageKey`; water pools in her waist first, `floodsAt`) and the outlines, giving her deck (`cv`), rig (`top`) and two shadow silhouettes. Guns are
-  painted on their own (`gunSprite`) and drawn between deck and rig, leaping back as they fire (`recoil`).
+  painted on their own (`gunSprite`) and drawn between deck and rig, leaping back as they fire (`recoil`); so is
+  anything that moves, like the ensign fluttering over her stern (`ensignSprite`, a few cached frames, hidden when
+  she's struck). Fittings that need detail have their own small painters (`pumpAt`, `figureheadAt`, a fallen mast's
+  `fallenAt`) called from `matAt`.
   `drawShadow` runs for every ship before any ship is drawn (`game.js` `#draw`). It draws less the smaller she is
   (`DETAIL`): no fittings below 2 pixels of art a unit, men as single pixels below 1.6, the hand-drawn small
   pictures up to 7.8, puppets (and the wheel standing up among them) above; below `DETAIL.marker` a marker. While
@@ -139,7 +142,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   side on her deck, makes the one nearest the wheel `board.captain`, and calls `ship.commission(team)`, which sets
   `ship.team` to the captor's: she is then simply one of his ships (`fleetOf`). `ship.origin` keeps the squadron
   she sailed with: use `squadron(team)` and `origin` for the report, `team`/`side` for everything else, and
-  `admiralOf(team)` rather than `admiral(this.enemy)`. `shipArt` paints her rail and pennant in her captor's
+  `admiralOf(team)` rather than `admiral(this.enemy)`. `shipArt` paints her rail, pennant and ensign in her captor's
   colours over her own canvas (`colours(ship)`). Event: `commissioned`.
   Grapplers stand where `predictMeeting` says the hulls will first come within reach (each ship holding her speed
   and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s for each pair, `meets`). Consorts (ships of

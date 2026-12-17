@@ -125,6 +125,96 @@ function shaded(lx, ly, sx, sy, art, masts) {
 }
 
 /**
+ * A mast gone by the board, at (dx, ly) from where she stood: the spar
+ * lying out over the side with its broken butt at the rail, the yard across
+ * it and the sail crumpled in folds between, the shrouds trailing back to
+ * her chains. [ramp, tone, layer, part], with 'sail' for her own canvas.
+ */
+function fallenAt(dx, ly, m, px, sx, sy) {
+  const ex = 2.4;
+  const ey = m.fallSide * 9.2;
+  const len = Math.hypot(ex, ey);
+  const ux = ex / len;
+  const uy = ey / len;
+  const along = dx * ux + ly * uy;
+  const across = -dx * uy + ly * ux;
+  if (along < 0.4 || along > len + 0.4) return null;
+  const lit = (-uy * sx + ux * sy) * Math.sign(across);
+  const t = along / len;
+  // The spar itself, tapering toward the masthead, splintered at the butt.
+  const half = Math.max(px * 0.6, 0.36 - 0.16 * t);
+  if (Math.abs(across) < half && along < len) {
+    if (along < 1.1 && hash(Math.floor(along * 5), Math.floor(across * 5), m.id) > 0.6) return ['wood', 1, LAYER.sail, 15 + m.id];
+    return ['wood', lit > 0.2 ? 4 : 2, LAYER.mast, 15 + m.id];
+  }
+  // The yard, still crossed on her, lying across the spar.
+  const ya = len * 0.62;
+  const yh = m.yard * 0.8;
+  if (Math.abs(along - ya) < Math.max(px * 0.6, 0.24) && Math.abs(across) < yh) return ['wood', 3, LAYER.mast, 25 + m.id];
+  // The sail beyond it, its folds catching the sun in bands, holed here and there.
+  const u = (along - ya) / (len - ya);
+  if (u > 0 && u < 1 && Math.abs(across) < yh * (1 - 0.55 * u) + 0.3 * Math.sin(along * 3 + m.id)) {
+    if (hash(Math.floor(along * 1.6), Math.floor(across * 1.6), m.id + 7) > 0.93) return null;
+    const fold = Math.sin(across * 2.1 + along * 0.8);
+    return ['sail', fold > 0.35 ? 3 : fold < -0.35 ? 1 : 2, LAYER.sail, 18 + m.id];
+  }
+  // Her shrouds and stays, trailing from the spar back to the rail.
+  if (px < 0.5 && along < ya) {
+    for (const k of [-1, 1]) {
+      const off = k * (0.25 + 0.9 * (1 - along / ya));
+      if (Math.abs(across - off) < Math.max(px * 0.45, 0.08)) return ['wood', 0, LAYER.sail, 15 + m.id];
+    }
+  }
+  return null;
+}
+
+/**
+ * A chain pump at (dx, dy) from its middle: the round barrel hooped with
+ * iron, the brass boss of its sprocket in the middle, and the long brake
+ * fore and aft across it with a cross handle at each end, where her hands
+ * stand to heave. Smashed, a scatter of broken staves.
+ */
+function pumpAt(dx, dy, pm, px, sx, sy) {
+  const r = Math.hypot(dx, dy);
+  if (!pm.working) {
+    if (r < 0.7 && hash(Math.floor((dx + pm.x) * 4), Math.floor(dy * 4), pm.id) > 0.3) return r < 0.3 ? ['iron', 1, LAYER.fitting, 60 + pm.id] : ['wood', r < 0.5 ? 1 : 2, LAYER.fitting, 60 + pm.id];
+    return null;
+  }
+  const lit = r > 0 ? (dx * sx + dy * sy) / r : 0;
+  const brake = Math.abs(dy) < Math.max(px * 0.55, 0.14) && Math.abs(dx) < 0.86;
+  // The boss over everything, then the brake across the barrel.
+  if (r < 0.2) return ['gold', lit > 0.2 ? 3 : 2, LAYER.fitting, 64 + pm.id];
+  if (brake) return ['wood', dy * sy > 0 ? 5 : 3, LAYER.fitting, 62 + pm.id];
+  // The handles across the ends of the brake.
+  if (Math.abs(dx) > 0.72 && Math.abs(dx) < 0.86 && Math.abs(dy) < 0.4) return ['wood', 4, LAYER.fitting, 62 + pm.id];
+  if (r < 0.6) {
+    // The iron rim of the barrel and a hoop inside it; lit staves between.
+    if (r > 0.6 - Math.max(px, 0.12)) return ['iron', lit > 0.3 ? 2 : 1, LAYER.fitting, 60 + pm.id];
+    if (Math.abs(r - 0.34) < Math.max(px * 0.5, 0.05)) return ['iron', 2, LAYER.fitting, 60 + pm.id];
+    return ['wood', lit > 0.3 ? 5 : lit < -0.3 ? 3 : 4, LAYER.fitting, 60 + pm.id];
+  }
+  return null;
+}
+
+/**
+ * Her figurehead, carved and gilded at the stem under the bowsprit: a
+ * crowned head on a scrolled breast, a little wider than the spar above
+ * it, so the gold shows either side.
+ */
+function figureheadAt(lx, ly, px, sx, sy) {
+  const u = lx - 17.4;
+  if (u < -0.5 || u > 1.9) return null;
+  const half = u < 0.2 ? 0.8 - 0.35 * (u + 0.5) : u < 1.15 ? 0.58 + 0.14 * Math.sin((u - 0.2) * 3.3) : 0.6 * Math.sqrt(Math.max(0, 1 - ((u - 1.4) / 0.5) ** 2));
+  if (Math.abs(ly) >= Math.max(half, px * 0.5)) return null;
+  const n = ly / Math.max(half, 0.05);
+  const lit = n * sy * SUN_FLAT + Math.sqrt(Math.max(0, 1 - n * n)) * SUN_UP + (u > 1.15 ? sx * 0.3 : 0);
+  // A dark crease where head meets breast, and the band of her crown.
+  if (Math.abs(u - 1.15) < Math.max(px * 0.5, 0.07)) return ['gold', 0, LAYER.fitting, 31];
+  if (u > 1.6 && u < 1.6 + Math.max(px, 0.1)) return ['red', 2, LAYER.fitting, 31];
+  return ['gold', lit > 0.85 ? 3 : lit > 0.55 ? 2 : 1, LAYER.fitting, 31];
+}
+
+/**
  * What her plan shows at local (lx, ly), lit by a sun toward (sx, sy) in her
  * own frame: [ramp, tone, layer, part], or null for open sea. The layer says
  * what lies over what, so the outline goes on the upper shape. `b` is her
@@ -154,16 +244,8 @@ function matAt(lx, ly, T, art, sx, sy, b, struck) {
       return ['wood', lit > 0.3 ? 6 : lit < -0.3 ? 3 : 5, LAYER.mast, 10 + m.id];
     }
     if (!m.up && m.fallAge < 8) {
-      // Fallen over the side, her spar and its sail dragging in the water until it's cut away.
-      const ex = m.x + 2.4;
-      const ey = m.fallSide * 9.2;
-      const len = Math.hypot(ex - m.x, ey);
-      const along = (dx * (ex - m.x) + ly * ey) / len;
-      const across = Math.abs(dx * ey - ly * (ex - m.x)) / len;
-      if (along > 0 && along < len && across < Math.max(px * 0.6, 0.3)) return ['wood', 3, LAYER.sail, 15 + m.id];
-      const cx = lx - (m.x + 1.6);
-      const cy = ly - m.fallSide * 7.6;
-      if (cx * cx * 1.4 + cy * cy < 1.6 && hash(Math.floor(lx * 2.5), Math.floor(ly * 2.5), m.id) > 0.3) return [T.sail, 1, LAYER.sail, 18 + m.id];
+      const q = fallenAt(dx, ly, m, px, sx, sy);
+      if (q) return q[0] === 'sail' ? [T.sail, q[1], LAYER.sail, 18 + m.id] : q;
     }
   }
   const s = sailAt(lx, ly, art, masts);
@@ -184,6 +266,10 @@ function matAt(lx, ly, T, art, sx, sy, b, struck) {
   }
   // Bowsprit and jib-boom.
   if (lx > 13 && lx < 19.6 && Math.abs(ly) < Math.max(px * 0.55, 0.3)) return ['wood', ly * sy > 0.05 ? 5 : 3, LAYER.fitting, 30];
+  if (art >= 1.2) {
+    const q = figureheadAt(lx, ly, px, sx, sy);
+    if (q) return q;
+  }
   // The stern lantern, over her taffrail.
   if (art >= 1.2) {
     const ld = Math.hypot(lx + 16.75, ly);
@@ -194,24 +280,14 @@ function matAt(lx, ly, T, art, sx, sy, b, struck) {
   const d = hw - Math.abs(ly);
   if (art >= DETAIL.fittings) {
     for (const pm of b.pumps) {
-      const dx = lx - pm.x;
-      const dy = ly - pm.y;
-      const r2 = dx * dx + dy * dy;
-      if (!pm.working) {
-        // Smashed: a ring of broken staves.
-        if (r2 < 0.55 * 0.55 && hash(Math.floor(lx * 4), Math.floor(ly * 4), pm.id) > 0.35) return ['white', r2 < 0.2 ? 1 : 2, LAYER.fitting, 60 + pm.id];
-        continue;
-      }
-      if (r2 < 0.2 * 0.2) return ['gold', 2, LAYER.fitting, 64 + pm.id];
-      if (r2 < 0.45 * 0.45) return ['wood', dx * sx + dy * sy > 0.1 ? 4 : 2, LAYER.fitting, 60 + pm.id];
-      // The brake, fore and aft across the barrel.
-      if (Math.abs(dy) < Math.max(px * 0.5, 0.12) && Math.abs(dx) < 0.85) return ['wood', 3, LAYER.fitting, 62 + pm.id];
+      const q = pumpAt(lx - pm.x, ly - pm.y, pm, px, sx, sy);
+      if (q) return q;
     }
     const hd = Math.hypot(lx - HELM.x, ly);
     if (hd < 0.6) return hd < 0.18 ? ['gold', 2, LAYER.fitting, 70] : hd > 0.6 - Math.max(px, 0.2) ? ['wood', 1, LAYER.fitting, 70] : ['wood', 3, LAYER.fitting, 70];
   }
-  // Her side, lit where it faces the sun: the wale in her own colour, the band that shows port or starboard,
-  // then the inside of her bulwark, lit on the far side from the sun.
+  // Her side, lit where it faces the sun: the wale in her own colour, then the
+  // inside of her bulwark, lit on the far side from the sun.
   const slope = (deckHalfWidth(lx + 0.1) - deckHalfWidth(lx - 0.1)) / 0.2;
   const side = ly < 0 ? -1 : 1;
   const nl = Math.hypot(slope, 1);
@@ -223,7 +299,6 @@ function matAt(lx, ly, T, art, sx, sy, b, struck) {
     for (const g of b.guns) if (Math.sign(g.y) === side && Math.abs(lx - g.x) < 0.6) return ['wood', 0, LAYER.hull, 0];
   }
   if (d < Math.max(px, 0.45)) return [T.flag ?? T.team, 2 + lit, LAYER.hull, 0];
-  if (art >= 1.2 && d < Math.max(2 * px, 0.85)) return side < 0 ? ['red', 2 + lit - dark, LAYER.hull, 0] : ['green', 1 + lit - dark, LAYER.hull, 0];
   if (art >= 2 && d < 1.2) return ['wood', 3 - lit - dark, LAYER.hull, 0];
   if (art >= 1.6 && lx > 2.4 && lx < 5 && Math.abs(ly) < 1.2) {
     // The main hatch and its grating.
@@ -536,6 +611,76 @@ function recoil(g) {
   return 1 - t * t * (3 - 2 * t);
 }
 
+// Her ensign, flying from the staff over her taffrail and streaming aft, its
+// folds rippling out along it. Drawn every frame from one of a few pictures
+// of the flutter, like the guns, since her plan is painted once and kept.
+const ENSIGN = { x: -17.35, len: 3.3, half: 0.75, frames: 8, beat: 0.6 }; // staff in her frame; units; s for one ripple
+const ENS = { u0: -0.4, u1: 3.9, v0: -1.6, v1: 1.6 };
+
+/** What her ensign shows at (u, v), u aft from the staff, at `phase` of its flutter: [ramp, tone, layer] or null. */
+function ensignMat(u, v, art, phase, sx, sy, ramp) {
+  const px = 1 / art;
+  // The staff and its gilt truck.
+  if (Math.hypot(u, v) < Math.max(px * 0.6, 0.2)) return ['gold', 2, 2];
+  if (u < 0.05 || u > ENSIGN.len) return null;
+  const t = u / ENSIGN.len;
+  const w = u * 2.3 - phase;
+  // Free at the fly, it swings further across the further it is from the staff.
+  const mid = 0.45 * t * Math.sin(w);
+  const half = Math.max(px * 0.6, ENSIGN.half * (1 - 0.2 * t) * (0.7 + 0.3 * Math.abs(Math.cos(w))));
+  const off = v - mid;
+  if (Math.abs(off) > half) return null;
+  // Each fold is lit as it turns to the sun, ragged a little at the fly.
+  if (t > 0.9 && hash(Math.floor(u * 6), Math.floor(v * 6), 3) > 0.6) return null;
+  const lean = Math.cos(w) * (sy >= 0 ? 1 : -1) - sx * 0.3;
+  return [ramp, lean > 0.4 ? 3 : lean < -0.4 ? 1 : 2, 1];
+}
+
+const ensigns = new Map(); // `${art}|${bin}|${ramp}|${frame}` -> { cv, shadow }
+
+/** Her ensign painted at `art` pixels a unit for sun bin `bin`, in colour `ramp`, at `frame` of its flutter. */
+function ensignSprite(art, bin, ramp, frame) {
+  const key = `${art}|${bin}|${ramp}|${frame}`;
+  let sp = ensigns.get(key);
+  if (sp) return sp;
+  const sun = sunOf(bin);
+  const phase = (frame / ENSIGN.frames) * TAU;
+  const gw = Math.ceil((ENS.u1 - ENS.u0) * art) + 2;
+  const gh = Math.ceil((ENS.v1 - ENS.v0) * art) + 2;
+  const n = gw * gh;
+  const rid = new Uint8Array(n);
+  const tone = new Int8Array(n);
+  const layer = new Uint8Array(n);
+  for (let j = 1; j < gh - 1; j++) {
+    for (let i = 1; i < gw - 1; i++) {
+      // u runs aft, so the picture's x runs the other way to hers.
+      const q = ensignMat(ENS.u1 - (i - 0.5) / art, ENS.v0 + (j - 0.5) / art, art, phase, sun.x, sun.y, ramp);
+      if (!q) continue;
+      const k = j * gw + i;
+      rid[k] = RID[q[0]];
+      tone[k] = q[1];
+      layer[k] = q[2];
+    }
+  }
+  const pix = new Uint32Array(n);
+  const sh = new Uint32Array(n);
+  for (let k = 0; k < n; k++) {
+    const L = layer[k];
+    if (!L) continue;
+    let t = tone[k];
+    for (const nb of [k - 1, k + 1, k - gw, k + gw]) {
+      if (layer[nb] < L) { t = art >= 1.5 ? Math.min(t - 2, 1) : t - 1; break; }
+    }
+    const W = WORDS[rid[k]];
+    pix[k] = W[Math.max(0, Math.min(W.length - 1, t))];
+    sh[k] = SHADOW;
+  }
+  sp = { cv: canvasOf(pix, gw, gh), shadow: canvasOf(sh, gw, gh) };
+  if (ensigns.size > 300) ensigns.clear();
+  ensigns.set(key, sp);
+  return sp;
+}
+
 // ---------------------------------------------------------------- little pictures drawn upright
 
 /** A small picture from rows of letters, each letter a colour from `cols` ('.' for nothing). */
@@ -714,6 +859,7 @@ export class ShipArt {
     ctx.globalAlpha = fade;
     const sl = Math.hypot(SUN.x, SUN.y);
     this.#put(ctx, sp.rig, x - (SUN.x / sl) * 2.6 * s, y - (SUN.y / sl) * 2.6 * s, rot, p, art);
+    this.#ensign(ctx, ship, x - (SUN.x / sl) * 2.2 * s, y - (SUN.y / sl) * 2.2 * s, rot, p, art, true);
     const hx = x - (SUN.x / sl) * 0.9 * s;
     const hy = y - (SUN.y / sl) * 0.9 * s;
     this.#put(ctx, sp.hull, hx, hy, rot, p, art);
@@ -765,6 +911,7 @@ export class ShipArt {
     if (art >= DETAIL.fittings) this.#waterworks(ctx, b, x, y, rot, p, art);
     for (const g of b.guns) this.#gun(ctx, g, x, y, rot, p, art, false);
     this.#put(ctx, sp.top, x, y, rot, p, art);
+    this.#ensign(ctx, ship, x, y, rot, p, art, false);
     const cs = Math.cos(rot);
     const sn = Math.sin(rot);
     const at = (lx, ly) => [x + (lx * cs - ly * sn) * s, y + (lx * sn + ly * cs) * s];
@@ -797,6 +944,20 @@ export class ShipArt {
     ctx.translate(g.x * art, (g.y - out * RECOIL * recoil(g)) * art);
     ctx.rotate((out * Math.PI) / 2 + askew);
     ctx.drawImage(shadow ? gs.shadow : gs.cv, GUN.u0 * art - 1, GUN.v0 * art - 1);
+    ctx.restore();
+  }
+
+  /** Her ensign at the stern, in her colours (her captor's, for a prize), fluttering; hauled down when she strikes. */
+  #ensign(ctx, ship, x, y, rot, p, art, shadow) {
+    if (art < 1 || ship.struck || !ship.side) return;
+    const frame = Math.floor(((this.time ?? 0) / ENSIGN.beat) * ENSIGN.frames) % ENSIGN.frames;
+    const T = TEAMS[ship.team] ?? TEAMS.player;
+    const es = ensignSprite(art, sunBin(rot), T.team, (frame + ENSIGN.frames) % ENSIGN.frames);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(p, p);
+    ctx.drawImage(shadow ? es.shadow : es.cv, (ENSIGN.x - ENS.u1) * art - 1, ENS.v0 * art - 1);
     ctx.restore();
   }
 
