@@ -5,7 +5,9 @@
 // his pose in pixels of the same size, so every job aboard has its own
 // movements. Light and shade are worked out after he's put together, always
 // lit from the left like everything else, and the whole figure gets a dark ink
-// outline. Further off he's one of three smaller hand-drawn pictures, then a dot.
+// outline. He's slim: a small round head, a long striped jersey and short legs
+// that hang straight from its edges. Further off he's one of three smaller
+// hand-drawn pictures, then a dot.
 //
 // Key to the drawings:
 //   .  nothing          a  hair             h  hat              H  hat band / turned-up brim
@@ -14,6 +16,7 @@
 //   W  stripe           K  sleeve           k  sleeve, shadowed N  neckerchief
 //   Q  collar flap      L  belt             U  buckle           T  trousers
 //   B  shoe             o  ink line         X  blood            x  blood, darkest
+//   (on a pigtail, a is the hair and N its ribbon)
 //   _  (on a hat) leave what's beneath
 
 import { RAMPS, word } from './palette.js';
@@ -24,77 +27,58 @@ const TAU = Math.PI * 2;
 /** Pixels of art to a unit of a man's own frame, for the large figures (a hand stands about 1.4 units). */
 export const FIG_K = 15;
 
-// ---------- heads: 10 rows, 14 wide ----------
+// ---------- heads: 8 rows, 8 wide ----------
+// A small round face on a slim man (a pixel for each eye), so most of his
+// height is jersey and the stripes read from afar.
 const HEAD = {
-  front: [
-    '..............',
-    '....aaaaaa....',
-    '...aaaaaaaa...',
-    '...aaSSSaaa...',
-    '...aSSSSSSa...',
-    '..SSSESSESSS..',
-    '..SSSESSESSS..',
-    '...SpSSSSpS...',
-    '...SSSMMSSS...',
-    '....SSSSSS....',
-  ],
-  back: [
-    '..............',
-    '....aaaaaa....',
-    '...aaaaaaaa...',
-    '...aaaaaaaa...',
-    '...aaaaaaaa...',
-    '..SaaaaaaaaS..',
-    '..SaaaaaaaaS..',
-    '...aaaaaaaa...',
-    '....aaaaaa....',
-    '....SSSSSS....',
-  ],
-  side: [
-    '..............',
-    '.....aaaaa....',
-    '....aaaaaaa...',
-    '...aaaaaaaaa..',
-    '...aaaaaaSSS..',
-    '...aaaSSSSES..',
-    '...aaaSsSSESS.',
-    '...aaSSSSSpSS.',
-    '....aSSSSSMS..',
-    '.....SSSSSS...',
-  ],
+  front: ['........', '..aaaa..', '.aaaaaa.', '.aSSSSa.', '.SESSES.', '.SSSSSS.', '..SMMS..', '...SS...'],
+  back: ['........', '..aaaa..', '.aaaaaa.', '.aaaaaa.', '.aaaaaa.', '.SaaaaS.', '..aaaa..', '...SS...'],
+  // Side on, no longer than he is tall: six pixels with the nose, the back of his skull rounded off.
+  side: ['........', '...aaa..', '..aaaaa.', '..aaSSS.', '..aSSES.', '..aSSSSS', '...SSMS.', '....SS..'],
 };
 
 // Hats, laid over the head: `_` leaves the head as it is.
 const HATS = {
   hair: { front: [], back: [], side: [] },
+  queue: { front: [], back: [], side: [] }, // his own hair, and a pigtail (QUEUE) down his back
   bobble: {
-    front: ['______bb______', '____hhhhhh____', '___hhhhhhhh___', '___HHHHHHHH___'],
-    back: ['______bb______', '____hhhhhh____', '___hhhhhhhh___', '___HHHHHHHH___'],
-    side: ['___bb_________', '.....hhhhh____', '____hhhhhhh___', '___HHHHHHHHH__'],
+    front: ['...bb...', '..hhhh..', '.hhhhhh.', '.HHHHHH.'],
+    back: ['...bb...', '..hhhh..', '.hhhhhh.', '.HHHHHH.'],
+    side: ['...b....', '...hhh__', '..hhhhh_', '..HHHHH_'],
   },
   bandana: {
-    front: ['______________', '____hhhhhh____', '___hhhhhhhh___', '___hhhhhhhh___', '___h______h___'],
-    back: ['______________', '____hhhhhh____', '___hhhhhhhh___', '___hhhhhhhh___', '___hhhhhhhh___', '______hh______', '______h_h_____'],
-    side: ['______________', '.....hhhhh____', '____hhhhhhh___', '___hhhhhhhhh__', '__hhh_________', '.hh___________', '.h____________'],
+    front: ['________', '..hhhh..', '.hhhhhh.', '.h____h.'],
+    back: ['________', '..hhhh..', '.hhhhhh.', '.hhhhhh.', '.hhhhhh.', '___hh___', '___h_h__'],
+    side: ['________', '...hhh__', '..hhhhh_', '.hhh____', '.h______'],
   },
   straw: {
-    front: ['.....hhhh.....', '....hhhhhh....', '....HHHHHH....', '.hhhhhhhhhhhh.', '___ssssssss___'],
-    back: ['.....hhhh.....', '....hhhhhh....', '....HHHHHH....', '.hhhhhhhhhhhh.'],
-    side: ['......hhhh....', '.....hhhhhh...', '.....HHHHHH...', '.hhhhhhhhhhhhh', '_________sss__'],
+    front: ['..hhhh..', '..HHHH..', 'hhhhhhhh', '_ssssss_'],
+    back: ['..hhhh..', '..HHHH..', 'hhhhhhhh'],
+    side: ['...hhh..', '...HHH..', '.hhhhhhh', '_____ss_'],
   },
   captain: {
-    front: ['......gg......', '....hhhhhh....', '..hhhhhhhhhh..', '.hgggggggggggh', '_hh________hh_'],
-    back: ['..............', '....hhhhhh....', '..hhhhhhhhhh..', '.hgggggggggggh', '_hh________hh_'],
-    side: ['......g.......', '.....hhhh.....', '....hhhhhh....', '...hhhhhhhh...', '...gggggggg___'],
+    front: ['...gg...', '..hhhh..', '.hhhhhh.', 'hggggggh'],
+    back: ['........', '..hhhh..', '.hhhhhh.', 'hggggggh'],
+    side: ['....g...', '...hhh..', '..hhhhh.', '.gggggg.'],
   },
 };
-const STYLES = ['hair', 'bobble', 'bandana', 'straw', 'bobble', 'hair', 'bandana', 'straw', 'hair'];
+const STYLES = ['hair', 'bobble', 'bandana', 'straw', 'bobble', 'queue', 'bandana', 'straw', 'hair'];
+
+// A sailor's tarred pigtail, tied at the nape with a ribbon (his neckerchief's
+// colour) and hanging down his back: rows from the head's sixth row, 8 wide like
+// the head. Side on it hangs behind him; face on it's hidden.
+const QUEUE = {
+  back: ['...aa...', '...NN...', '...aa...', '....a...', '....a...', '...aa...'],
+  side: ['.aa.....', '.NN.....', '.a......', '.a......', '.a......', 'aa......'],
+};
 
 // ---------- the smaller sets, for a man seen from further off: one drawing each ----------
+// Slim like the puppet: a small head, a long striped jersey, short legs under
+// the edges of it.
 const MID = {
-  front: ['..hhhh..', '.hhhhhh.', '.SESSES.', '.SpSSpS.', '..SMMS..', '.KJNNJK.', 'KKWWWWKK', 'KKJJJJKK', 'SSWWWWSS', '..LUUL..', '.TTTTTT.', '.BB..BB.'],
-  back: ['..hhhh..', '.hhhhhh.', '.aaaaaa.', '.aaaaaa.', '..SSSS..', '.KQQQQK.', 'KKQQQQKK', 'KKJJJJKK', 'SSWWWWSS', '..LLLL..', '.TTTTTT.', '.BB..BB.'],
-  side: ['..hhhh..', '.hhhhhh.', '.aaSSES.', '.aSSSSSS', '..SSSMS.', '..JJJN..', '..WkKW..', '..JkKJ..', '..WSSW..', '..LSSL..', '..TTTT..', '..BBBBB.'],
+  front: ['..hhh..', '.hhhhh.', '.SESES.', '.SSMSS.', 'KJJNJJK', 'KWWWWWK', 'KJJJJJK', 'SWWWWWS', '.LLULL.', '.TT.TT.', '.TT.TT.', '.BB.BB.'],
+  back: ['..hhh..', '.hhhhh.', '.aaaaa.', '.aaaaa.', 'KQQQQQK', 'KQQQQQK', 'KJJJJJK', 'SWWWWWS', '.LLLLL.', '.TT.TT.', '.TT.TT.', '.BB.BB.'],
+  side: ['..hhh..', '.hhhhh.', '.aaSES.', '.aSSSSS', '.JJKN..', '.WWKW..', '.JJKJ..', '.WWSW..', '.LLLL..', '..TT...', '..TT...', '..BBB..'],
 };
 const TINY = {
   front: ['hh', 'SS', 'KK', 'TT'],
@@ -102,9 +86,14 @@ const TINY = {
   side: ['hh', 'SS', 'KK', 'TT'],
 };
 const SMALL = {
-  front: ['.hhh.', '.SSS.', 'KWWWK', 'SJJJS', '.LLL.', '.T.T.', '.B.B.'],
-  back: ['.hhh.', '.aaa.', 'KQQQK', 'SJJJS', '.LLL.', '.T.T.', '.B.B.'],
-  side: ['.hhh.', '.aSS.', '.WKW.', '.JSJ.', '.LLL.', '.TT..', '.BBB.'],
+  front: ['.hhh.', '.SSS.', 'KJNJK', 'KWWWK', 'SJJJS', '.T.T.', '.B.B.'],
+  back: ['.hhh.', '.aaa.', 'KQQQK', 'KJJJK', 'SWWWS', '.T.T.', '.B.B.'],
+  side: ['.hhh.', '.aSS.', '.JKN.', '.WKW.', '.JSJ.', '..T..', '..BB.'],
+};
+// Where the pigtail shows in the smaller sets: [row, column] of each pixel of it.
+const QUEUE_SMALL = {
+  mid: { back: [[4, 3], [5, 3], [6, 3]], side: [[4, 0], [5, 0], [6, 0]] },
+  small: { back: [[2, 2], [3, 2]], side: [[2, 0]] },
 };
 
 // ---------- his colours, from his number ----------
@@ -141,7 +130,7 @@ function makeLook(id, team, captain) {
   const skin = SKINS[id % SKINS.length];
   let hat = HAT_COLS[(id * 5) % HAT_COLS.length];
   if (style === 'straw') hat = tri(R.canvas, 2);
-  if (style === 'hair') hat = hair;
+  if (style === 'hair' || style === 'queue') hat = hair;
   if (captain) hat = [R.ink[0], R.ink[1], R.iron[1]];
   const band = style === 'straw' ? tri(R.blue, 1) : [hat[0], hat[0], hat[1]];
   return {
@@ -165,14 +154,15 @@ function makeLook(id, team, captain) {
 const PART = { X: 5, x: 5, a: 1, h: 2, H: 2, b: 3, g: 2, S: 4, s: 4, E: 4, M: 4, p: 4, J: 5, W: 5, N: 5, Q: 5, K: 6, k: 6, L: 7, U: 7, T: 8, B: 9, w: 10 };
 const FIXED_TONE = new Set(['X', 'x', 'E', 'M', 'p', 'U', 'o', 'g', 's', 'k', 'b']);
 
-// His body from collar to belt, 6 pixels across; the arms are drawn from his pose.
+// His body from collar to belt, 5 pixels across and 8 deep: a long striped
+// jersey with a bit of a belly side on. The arms are drawn from his pose.
 const TORSO = {
-  front: ['JJNNJJ', 'JJNNJJ', 'WWNWWW', 'JJJJJJ', 'WWWWWW', 'JJJJJJ', 'LLUULL'],
-  back: ['JJJJJJ', 'QQQQQQ', 'QQQQQQ', 'JJJJJJ', 'WWWWWW', 'JJJJJJ', 'LLLLLL'],
-  side: ['.JJJNN', 'JJJJJN', 'WWWWWW', 'JJJJJJ', 'WWWWWW', 'JJJJJJ', 'LLLLLL'],
+  front: ['JJNJJ', 'JJNJJ', 'WWWWW', 'JJJJJ', 'WWWWW', 'JJJJJ', 'WWWWW', 'LLULL'],
+  back: ['JJJJJ', 'QQQQQ', 'QQQQQ', 'WWWWW', 'JJJJJ', 'WWWWW', 'JJJJJ', 'LLLLL'],
+  side: ['.JJN.', 'JJJN.', 'WWWW.', 'JJJJJ', 'WWWWW', 'JJJJJ', 'WWWW.', 'LLLL.'],
 };
 // The bloodstain on a fallen man's shirt, over the torso.
-const STAIN = ['......', '..X...', '.XXXX.', 'XXxxX.', '.XxxXX', '.XXXX.', '..XX..'];
+const STAIN = ['.....', '..X..', '.XXX.', 'XXxX.', '.XxXX', '.XXX.', '..X..', '.....'];
 
 // ---------- painting a grid of marks ----------
 
@@ -203,17 +193,15 @@ function headGrid(look, view, { blink = false, eyes = 0, dead = false } = {}) {
       for (const i of idx) row[i + eyes] = 'E';
     }
   }
-  if (blink || dead) {
-    // Eyes shut: only the lower half of each eye shows, a line of ink.
-    for (let j = 0; j < g.length - 1; j++) {
-      for (let i = 0; i < g[j].length; i++) if (g[j][i] === 'E' && g[j + 1][i] === 'E') g[j][i] = 'S';
-    }
+  if (blink && !dead) {
+    // Eyes shut: each eye a pixel of lid, a shade darker than his skin.
+    for (const row of g) for (let i = 0; i < row.length; i++) if (row[i] === 'E') row[i] = 's';
   }
   if (dead && v === 'front') {
     // Struck down: eyes screwed shut (each a line two pixels long) and his mouth fallen open.
     for (const row of g) {
       const idx = row.map((ch, i) => (ch === 'E' ? i : -1)).filter((i) => i >= 0);
-      for (const i of idx) row[i < 7 ? i - 1 : i + 1] = 'E';
+      for (const i of idx) row[i < row.length / 2 ? i - 1 : i + 1] = 'E';
       for (let i = 0; i < row.length; i++) if (row[i] === 'M') row[i] = 'o';
     }
   }
@@ -228,11 +216,11 @@ function torsoGrid(look, view, dead) {
   if (look.captain) {
     for (const row of g) for (let i = 0; i < row.length; i++) if (row[i] === 'Q') row[i] = 'J';
     g[0][0] = 'g';
-    g[0][5] = 'g';
+    g[0][g[0].length - 1] = 'g';
   }
   if (dead) {
     STAIN.forEach((row, j) => {
-      for (let i = 0; i < 6; i++) if (row[i] !== '.' && 'JWNQ'.includes(g[j][i])) g[j][i] = row[i];
+      for (let i = 0; i < row.length; i++) if (row[i] !== '.' && 'JWNQ'.includes(g[j][i])) g[j][i] = row[i];
     });
   }
   return g;
@@ -282,7 +270,25 @@ function finish(cols, parts, fixed, w, h, outline = true) {
 /** The angle on the screen a man faces in each view (0 to the right, down the screen positive). */
 const VIEW_ANGLE = { front: Math.PI / 2, back: -Math.PI / 2, right: 0, left: Math.PI };
 /** Parts that aren't the hand-drawn head and body, for light and shade. */
-const LIMB = { legL: 20, legR: 21, armL: 22, armR: 23, shoe: 9, hand: 4, prop: 30 };
+const LIMB = { legL: 20, legR: 21, armL: 22, armR: 23, shoe: 9, shoeFar: 12, hand: 4, prop: 30 };
+
+// His build, in figure units: feet to hip, and the hip to his shoulders (the
+// jersey's rows). Poses are worked out for a reference man with his hip at
+// POSE_HIP and his shoulders at POSE_SHOULDER, and fitted to this build joint by
+// joint (`bodyHeight`), so a hand held at the hip or the shoulder lands there.
+const HIP = 0.42;
+const TRUNK = (TORSO.front.length - 0.5) / FIG_K;
+const POSE_HIP = 0.36;
+const POSE_SHOULDER = 0.76;
+const SHOULDER_W = 0.23; // half the width across his shoulders, so his arms hang from the jersey's edges
+const LEG_W = 2;         // pixels across a leg (his arms and hands are one)
+
+/** A height in a pose (in figure units, for the reference man) fitted to his build. */
+export function bodyHeight(u) {
+  if (u <= POSE_HIP) return (u / POSE_HIP) * HIP;
+  if (u <= POSE_SHOULDER) return HIP + ((u - POSE_HIP) / (POSE_SHOULDER - POSE_HIP)) * TRUNK;
+  return HIP + TRUNK + (u - POSE_SHOULDER) * 0.75;
+}
 
 /** The view nearest to a screen angle, holding the last one until he's turned well past the halfway mark. */
 export function viewFor(angle, last) {
@@ -312,40 +318,90 @@ export function figureSprite(look, pose, view, { K = FIG_K, blink = false, dead 
   const fx = Math.round(Math.cos(ang));
   const fy = Math.round(Math.sin(ang));
   const P = (f, s, u) => [Math.round((f * fx - s * fy) * K), Math.round((f * fy + s * fx - u) * K)];
+  const Pu = (f, s, u) => [(f * fx - s * fy) * K, (f * fy + s * fx - u) * K]; // unrounded
   const depth = (f, s) => f * fy + s * fx;
-  const { hands, feet, hop = 0, lean = 0, crouch = 0, props = [] } = pose;
+  const fit = ([f, s, u, x]) => [f, s, bodyHeight(u), x];
+  const hands = pose.hands.map(fit);
+  const feet = pose.feet.map(([f, s, u = 0]) => [f, s, bodyHeight(u)]);
+  const props = (pose.props ?? []).map((pr) => ({ ...pr, prims: pr.prims.map((q) => (
+    q.line ? { ...q, line: q.line.map(fit) } : q.dot ? { ...q, dot: fit(q.dot) } : q.box ? { ...q, box: fit(q.box) } : q)) }));
+  const { hop = 0, lean = 0, crouch = 0 } = pose;
   const cap = look.captain;
-  const leg = 0.36 * (1 - 0.5 * crouch);
-  const hip = leg + hop;
-  const sh = hip + 0.4;
-  const head = sh + 0.21;
+  const hip = HIP * (1 - 0.5 * crouch) + hop;
+  const sh = hip + TRUNK;
+  const tg = torsoGrid(look, view, dead);
+  const eyes = view === 'front' && Math.abs(pose.look ?? 0) > 0.45 ? Math.sign(pose.look) : 0;
+  const hg = headGrid(look, view, { blink, eyes, dead });
+  const [tx, ty] = P(lean, 0, sh + 0.03);
+  const tw = tg[0].length;
   const ops = []; // { d, kind, ... } in pixels from his feet
-  // Legs, from the hip down, knees bent forward as he crouches; a shoe at the end of each.
+  // Legs, from the hip down, and a shoe at the end of each.
   feet.forEach(([ff, fs, fu = 0], i) => {
     const e = i ? 1 : -1;
-    const a = P(lean * 0.3, e * 0.1, hip);
-    const b = P(ff, fs, fu + hop);
-    const pts = [a];
-    if (crouch > 0.1) {
-      const m = P((lean * 0.3 + ff) / 2 + 0.16 * crouch, (e * 0.1 + fs) / 2, (hip + fu + hop) / 2);
-      pts.push(m);
+    // Each leg hangs straight down from its own edge of his jersey (both from its
+    // middle, seen side on). Side on, how far apart his feet stand athwart him
+    // shows as a pixel of depth at most, so both feet stay on the deck.
+    const q = fx ? 0.25 : 1;
+    const H = [lean * 0.3, e * 0.1 * q, hip];
+    const left = tx - (tw >> 1);
+    const ax = fx ? tx - (LEG_W >> 1) : (P(...H)[0] < tx ? left : left + tw - LEG_W);
+    // A leg is as long as it is: a foot out of reach is drawn lifted toward the
+    // hip, and one within reach bends the knee forward, thigh and shin alike.
+    const L = HIP * 1.04;
+    let F = [ff, fs * q, fu + hop];
+    let v = [F[0] - H[0], F[1] - H[1], F[2] - H[2]];
+    let dist = Math.hypot(...v);
+    if (dist > L) {
+      v = v.map((c) => (c * L) / dist);
+      F = [H[0] + v[0], H[1] + v[1], H[2] + v[2]];
+      dist = L;
     }
+    const bend = Math.sqrt(Math.max(0, (L * L - dist * dist) / 4));
+    const lf = Math.hypot(v[0], v[2]) || 1;
+    let nf = -v[2] / lf;
+    let nu = v[0] / lf;
+    if (nf < 0) { nf = -nf; nu = -nu; }
+    const kn = [(H[0] + F[0]) / 2 + nf * bend, (H[1] + F[1]) / 2, (H[2] + F[2]) / 2 + nu * bend];
+    const uh = Pu(...H);
+    const uk = Pu(...kn);
+    const uf = Pu(...F);
+    const a = [ax, Math.round(uh[1])];
+    const b = [ax + Math.round(uf[0] - uh[0]), Math.round(uf[1])];
+    const pts = [a];
+    if (bend * K >= 0.6) pts.push([ax + Math.round(uk[0] - uh[0]), Math.round(uk[1])]);
     pts.push([b[0], b[1] - 1]);
-    const d = -10 + depth(ff, fs) + i * 0.001;
-    ops.push({ d, kind: 'line', pts, w: 3, col: look.T, part: i ? LIMB.legR : LIMB.legL });
-    if (cap) ops.push({ d: d + 0.0001, kind: 'line', pts: [[b[0], b[1] - 3], [b[0], b[1] - 1]], w: 3, col: look.B, part: LIMB.shoe });
-    const toe = fx;
-    ops.push({ d: d + 0.0002, kind: 'box', x: b[0] - 1 + (toe > 0 ? 0 : toe < 0 ? -1 : 0), y: b[1] - 1, w: fx ? 4 : 3, h: 2, col: look.B, part: LIMB.shoe });
+    // Side on, the leading leg is drawn nearer and the trailing one behind it in
+    // shadow, so a bent knee shows in front and the two legs read apart. (Seen in
+    // profile, which leg is his left can't be told anyway.)
+    let far = false;
+    if (fx) {
+      const other = feet[1 - i][0];
+      far = ff < other || (ff === other && e * fx < 0);
+    }
+    const d = fx ? -10 + (far ? 0 : 0.5) + i * 0.001 : -10 + depth(ff, fs) + i * 0.001;
+    ops.push({ d, kind: 'line', pts, w: LEG_W, col: far ? [look.T[0], look.T[0], look.T[1]] : look.T, part: i ? LIMB.legR : LIMB.legL });
+    // A shoe of fixed tones (shaded like the rest, its toe went to ink and was lost
+    // in the outline), the far one a shade darker. Side on: a sole from his heel,
+    // flush with the back of his leg, to a toe cap a pixel past his shin, catching
+    // the light. Face or back on: a pixel of shoe under each leg. A captain has boots.
+    const I = RAMPS.iron;
+    const shoe = far ? [I[1], I[1], I[1]] : [I[2], I[2], I[2]];
+    const part = far ? LIMB.shoeFar : LIMB.shoe;
+    if (cap) ops.push({ d: d + 0.0001, kind: 'box', x: b[0], y: b[1] - 3, w: LEG_W, h: 3, col: far ? [look.B[0], look.B[0], look.B[0]] : look.B, part });
+    if (fx) {
+      const heel = fx > 0 ? b[0] : b[0] - 1;
+      ops.push({ d: d + 0.0002, kind: 'box', x: heel, y: b[1], w: LEG_W + 1, h: 1, col: shoe, part, fixed: true });
+      if (!far) ops.push({ d: d + 0.0003, kind: 'box', x: fx > 0 ? heel + LEG_W : heel, y: b[1], w: 1, h: 1, col: [I[3], I[3], I[3]], part, fixed: true });
+    } else ops.push({ d: d + 0.0002, kind: 'box', x: b[0], y: b[1], w: LEG_W, h: 1, col: shoe, part, fixed: true });
   });
-  // Arms, from the shoulder to the hand.
-  const sw = 0.2;
+  // Arms, from the shoulder to the hand: a pixel thick, and a pixel of hand.
   hands.forEach(([hf, hs, hu, from], i) => {
     const e = from ?? (i ? 1 : -1);
-    const a = P(lean, e * (sw - 0.03), sh - 0.08);
+    const a = P(lean, e * (SHOULDER_W - 0.03), sh - 0.08);
     const b = P(hf + lean * 0.5, hs, hu + hop);
     const d = depth(hf, hs) + 0.001 * i;
-    ops.push({ d, kind: 'line', pts: [a, b], w: 2, col: look.K, part: i ? LIMB.armR : LIMB.armL });
-    ops.push({ d: d + 0.0001, kind: 'box', x: b[0] - 1, y: b[1] - 1, w: 2, h: 2, col: cap ? look.W2 : look.S, part: LIMB.hand });
+    ops.push({ d, kind: 'line', pts: [a, b], w: 1, col: look.K, part: i ? LIMB.armR : LIMB.armL });
+    ops.push({ d: d + 0.0001, kind: 'box', x: b[0], y: b[1], w: 1, h: 1, col: cap ? look.W2 : look.S, part: LIMB.hand });
   });
   // Whatever he holds: it moves with him.
   const held = ([f, s, u]) => P(f + lean * 0.5, s, u + hop);
@@ -357,12 +413,16 @@ export function figureSprite(look, pose, view, { K = FIG_K, blink = false, dead 
       else if (q.box) { const [x, y] = held(q.box); ops.push({ d, kind: 'box', x: x - (q.w >> 1), y: y - (q.h >> 1), w: q.w, h: q.h, col: q.col, part: LIMB.prop, fixed: true }); }
     }
   }
-  // His body and head, drawn by hand.
-  const [tx, ty] = P(lean, 0, sh + 0.03);
-  const [hx, hy] = P(lean, 0, head);
-  const eyes = view === 'front' && Math.abs(pose.look ?? 0) > 0.45 ? Math.sign(pose.look) : 0;
-  ops.push({ d: 0, kind: 'grid', g: torsoGrid(look, view, dead), x: tx - 3, y: ty });
-  ops.push({ d: 0.00001, kind: 'grid', g: headGrid(look, view, { blink, eyes, dead }), x: hx - 7, y: hy - 7 });
+  // His body and head, drawn by hand, the head sitting on his collar.
+  const hx = tx - (hg[0].length >> 1);
+  const hy = ty - hg.length + 1;
+  ops.push({ d: 0, kind: 'grid', g: tg, x: tx - (tw >> 1), y: ty });
+  ops.push({ d: 0.00001, kind: 'grid', g: hg, x: hx, y: hy });
+  if (look.style === 'queue' && view !== 'front') {
+    let g = QUEUE[view === 'back' ? 'back' : 'side'].map((r) => r.split(''));
+    if (view === 'left') g = g.map((r) => r.reverse());
+    ops.push({ d: 0.00002, kind: 'grid', g, x: hx, y: hy + 5 });
+  }
   // Kept by what it shows.
   let key = `${look.team}|${look.id}|${cap ? 1 : 0}|${view}|${dead ? 1 : 0}|${blink ? 1 : 0}|${eyes}|${hx},${hy},${tx},${ty}`;
   for (const o of ops) {
@@ -459,10 +519,11 @@ export function smallSprite(look, set, view, dead = false, lie = dead) {
   const S = set === 'mid' ? MID : set === 'small' ? SMALL : TINY;
   const v = lie ? 'front' : view === 'back' ? 'back' : view === 'front' ? 'front' : 'side';
   let g = S[v].map((r) => r.split(''));
+  if (look.style === 'queue' && !lie) for (const [j, i] of QUEUE_SMALL[set]?.[v] ?? []) g[j][i] = 'a';
   if (view === 'left' && !lie) g = g.map((r) => r.reverse());
   if (dead) {
-    const spots = set === 'mid' ? [[6, 3], [6, 4], [7, 2], [7, 3], [7, 4], [7, 5], [8, 3], [8, 4]] : set === 'small' ? [[2, 2], [3, 1], [3, 2], [3, 3]] : [[2, 0], [2, 1]];
-    for (const [j, i] of spots) if (g[j][i] !== '.') g[j][i] = set === 'mid' && j === 7 && (i === 3 || i === 4) ? 'x' : 'X';
+    const spots = set === 'mid' ? [[5, 3], [6, 2], [6, 3], [6, 4], [7, 2], [7, 3]] : set === 'small' ? [[3, 2], [4, 1], [4, 2], [4, 3]] : [[2, 0], [2, 1]];
+    for (const [j, i] of spots) if (g[j][i] !== '.') g[j][i] = set === 'mid' && j === 6 && i === 3 ? 'x' : 'X';
   }
   const outline = set !== 'tiny';
   const m = outline ? 1 : 0;
@@ -500,29 +561,29 @@ export function smallSprite(look, set, view, dead = false, lie = dead) {
 const CAST = {
   mid: {
     sit: {
-      front: ['..hhhh..', '.hhhhhh.', '.SESSES.', '.SpSSpS.', '..SMMS..', '.KJNNJK.', 'KKWWWWKK', 'KKJJJJKK', 'SSWWWWSS', '.TLUULT.', 'TTTTTTTT', 'BB....BB'],
-      back: ['..hhhh..', '.hhhhhh.', '.aaaaaa.', '.aaaaaa.', '..SSSS..', '.KQQQQK.', 'KKQQQQKK', 'KKJJJJKK', 'SSWWWWSS', '.TLLLLT.', 'TT....TT'],
-      side: ['..hhhh....', '.hhhhhh...', '.aaSSES...', '.aSSSSSS..', '..SSSMS...', '..JJJN....', '..WkKW....', '..JkKJ....', '..WSSW....', '..LLTTTTTB', '..TTTTTTTB'],
+      front: ['..hhh..', '.hhhhh.', '.SESES.', '.SSMSS.', 'KJJNJJK', 'KWWWWWK', 'KJJJJJK', 'SWWWWWS', 'TLLULLT', 'TT...TT', 'BB...BB'],
+      back: ['..hhh..', '.hhhhh.', '.aaaaa.', '.aaaaa.', 'KQQQQQK', 'KQQQQQK', 'KJJJJJK', 'SWWWWWS', 'TLLLLLT', 'TT...TT'],
+      side: ['..hhh...', '.hhhhh..', '.aaSES..', '.aSSSSS.', '.JJKN...', '.WWKW...', '.JJKJ...', '.WWSW...', '.LLTTTTB', '.TTTTTTB'],
     },
     reach: {
-      front: ['.......S', '.......K', '..hhhh.K', '.hhhhhhK', '.SESSESK', '.SpSSpSK', '..SMMSK.', '.KJNNJK.', 'KKWWWWK.', 'KKJJJJ..', 'SSWWWW..', '.TLUULT.', 'TTTTTTTT', 'BB....BB'],
-      back: ['.......S', '.......K', '..hhhh.K', '.hhhhhhK', '.aaaaaaK', '.aaaaaaK', '..SSSSK.', '.KQQQQK.', 'KKQQQQK.', 'KKJJJJ..', 'SSWWWW..', '.TLLLLT.', 'TT....TT'],
-      side: ['........S.', '.......K..', '..hhhh.K..', '.hhhhhhK..', '.aaSSESK..', '.aSSSSSK..', '..SSSMK...', '..JJJK....', '..WkKW....', '..JkKJ....', '..WSSW....', '..LLTTTTTB', '..TTTTTTTB'],
+      front: ['......S', '......K', '..hhh.K', '.hhhhhK', '.SESESK', '.SSMSK.', 'KJJNJK.', 'KWWWWW.', 'KJJJJJ.', 'SWWWWW.', 'TLLULLT', 'TT...TT', 'BB...BB'],
+      back: ['......S', '......K', '..hhh.K', '.hhhhhK', '.aaaaaK', '.aaaaK.', 'KQQQQK.', 'KQQQQQ.', 'KJJJJJ.', 'SWWWWW.', 'TLLLLLT', 'TT...TT'],
+      side: ['.......S', '......K.', '..hhh.K.', '.hhhhhK.', '.aaSESK.', '.aSSSSK.', '.JJJNK..', '.WWWW...', '.JJJJ...', '.WWWW...', '.LLTTTTB', '.TTTTTTB'],
     },
-    lie: ['..hhhh..', '.hhhhhh.', '.SESSES.', '.SpSSpS.', '..SMMS..', '.KJNNJK.', 'KKWWWWKK', 'KKJJJJKK', 'SSWWWWSS', '..LUUL..', '.TTTTTT.', '.TT..TT.', '.TT..TT.', '.BB..BB.'],
+    lie: ['..hhh..', '.hhhhh.', '.SESES.', '.SSMSS.', 'KJJNJJK', 'KWWWWWK', 'KJJJJJK', 'SWWWWWS', '.LLULL.', '.TT.TT.', '.TT.TT.', '.TT.TT.', '.BB.BB.'],
   },
   small: {
     sit: {
-      front: ['.hhh.', '.SSS.', 'KWWWK', 'SJJJS', 'TLLLT', 'B...B'],
-      back: ['.hhh.', '.aaa.', 'KQQQK', 'SJJJS', 'TLLLT'],
-      side: ['.hhh..', '.aSS..', '.WKW..', '.JSJ..', '.LTTTB'],
+      front: ['.hhh.', '.SSS.', 'KJNJK', 'KWWWK', 'SJJJS', 'TLLLT', 'B...B'],
+      back: ['.hhh.', '.aaa.', 'KQQQK', 'KJJJK', 'SWWWS', 'TLLLT'],
+      side: ['.hhh..', '.aSS..', '.JKN..', '.WKW..', '.JSJ..', '.LTTTB'],
     },
     reach: {
-      front: ['....S', '.hhhK', '.SSSK', 'KWWW.', 'SJJJ.', 'TLLLT', 'B...B'],
-      back: ['....S', '.hhhK', '.aaaK', 'KQQQ.', 'SJJJ.', 'TLLLT'],
-      side: ['....S.', '.hhhK.', '.aSSK.', '.WKW..', '.JSJ..', '.LTTTB'],
+      front: ['....S', '.hhhK', '.SSSK', 'KJNJ.', 'KWWW.', 'SJJJ.', 'TLLLT', 'B...B'],
+      back: ['....S', '.hhhK', '.aaaK', 'KQQQ.', 'KJJJ.', 'SWWW.', 'TLLLT'],
+      side: ['....S.', '.hhhK.', '.aSSK.', '.JKN..', '.WKW..', '.JSJ..', '.LTTTB'],
     },
-    lie: ['.hhh.', '.SSS.', 'KWWWK', 'SJJJS', '.LLL.', '.T.T.', '.T.T.', '.B.B.'],
+    lie: ['.hhh.', '.SSS.', 'KJNJK', 'KWWWK', 'SJJJS', '.T.T.', '.T.T.', '.B.B.'],
   },
   tiny: {
     sit: { front: ['hh', 'SS', 'KK', 'TB'], back: ['hh', 'aa', 'KK', 'TT'], side: ['hh.', 'SS.', 'KK.', 'TTB'] },

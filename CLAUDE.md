@@ -91,10 +91,15 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   in `game.js` says who may see or change them. Keep it up to date by changing only what changed in the page.
 * **The crew figures** (`crewArt.js`) are upright pixel sprites standing on the top-down deck, always upright on the
   screen whichever way she heads, seen in one of four views (`viewFor`, with some hysteresis). Up close each is a
-  puppet (`figureSprite`): a hand-drawn head and body, and arms, legs and props drawn in pixels from the pose that
-  `ShipArt#pose` gives in his own frame (forward, to his right, up; props are pixel shapes, `line`/`dot`/`box`,
-  coloured with `ink()`), parts nearer the viewer over his body; light and shade and the ink outline are worked
-  out after. Sprites are cached by what they show. Further off he's one of the hand-drawn smaller pictures
+  puppet (`figureSprite`): a hand-drawn head (8 by 8) and jersey (5 wide, 8 deep), and arms, legs and props drawn
+  in pixels from the pose that `ShipArt#pose` gives in his own frame (forward, to his right, up; props are pixel
+  shapes, `line`/`dot`/`box`, coloured with `ink()`), parts nearer the viewer over his body; light and shade and
+  the ink outline are worked out after. Poses give heights for a reference man (hip `POSE_HIP`, shoulders
+  `POSE_SHOULDER`); `bodyHeight` fits them to his build (`HIP`, `TRUNK`), and anything a man reaches for that's
+  drawn apart from him (the wheel) must go through it too. Legs hang straight from the jersey's edges (side on,
+  from its middle), are of fixed length with a knee that bends forward (a foot out of reach is lifted), and side
+  on the leading leg is drawn in front and the other in shade. Shoes have fixed tones. Hair styles are `STYLES`
+  (`queue` adds a pigtail, `QUEUE`); muskets are all drawn by `musket()` in `shipArt.js`. Sprites are cached by what they show. Further off he's one of the hand-drawn smaller pictures
   (`smallSprite`). The fallen lie in a `bloodPool` painted in the ship's frame and clipped to her deck. Looks come
   from his number, never his job; only the pose depends on the job. `raftArt.js` draws the rafts the same way:
   every man aboard (`raft.men`), each given a place and an attitude for that raft (`planOf`: one hails from a cask,

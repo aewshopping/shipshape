@@ -274,12 +274,14 @@ runs out from her stem, and her two pumps stand on the centreline, each an iron-
 across it and a handle at each end (the forward pump's brake lies across her, the after one's fore and aft).
 
 Zoom right in on a ship (pinch, the mouse wheel, or 🔭 a few times) and her whole crew is there at work. Each man is
-a little pixel-art tar, up to 24 pixels tall, in a jersey striped in his ship's colour (blue for the Kestrel, red for the Black Gannet, so you can
-tell the two crews apart when they're mixed together) and his own hat, and he looks the same whatever his job; only
-what he's doing changes. You'll see men sponging and ramming home a gun, heaving up the next shot, standing by with
+a little pixel-art tar, up to 24 pixels tall: slim, with a small round face, a long jersey striped in his ship's colour
+(blue for the Kestrel, red for the Black Gannet, so you can tell the two crews apart when they're mixed together) and
+short legs. Each has his own hat (a bobble cap, a bandana, a straw hat) or his own hair, some of them in a tarred
+pigtail tied with a ribbon. He looks the same whatever his job; only what he's doing changes. Seen side on, his
+leading leg is drawn in front and his knees bend as he walks, crouches or runs (kicking up his heels behind him). You'll see men sponging and ramming home a gun, heaving up the next shot, standing by with
 a glowing linstock, clapping their hands to their ears as the gun goes off, throwing their weight up and down on a
 pump's brake (even while you plan), kneeling to hammer a plank over a hole, hauling hand over hand on a line, and
-aiming, firing and reloading muskets. Grapplers lean back on their lines, the boarding party waits with cutlasses
+aiming, firing and reloading muskets (every musket alike: a short wooden stock and an iron barrel). Grapplers lean back on their lines, the boarding party waits with cutlasses
 raised and then charges across, and men locked in a fight hand to hand slash at each other, sparks flying where the
 blades meet (further out, a gold star beats over each fight). The men move at an easy pace you can follow, and a
 fight lasts a turn or so, so you can watch a boarding develop. Others run to a new post. Men pass through each other

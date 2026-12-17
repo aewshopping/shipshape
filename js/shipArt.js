@@ -22,7 +22,7 @@ import { deckHalfWidth } from './shipboard.js';
 import { CREW, GRAPPLE, GUNS, HELM } from './config.js';
 import { RAMPS, word } from './palette.js';
 import { SUN, SUN_UP, SUN_FLAT, artLevel, sunBin, sunOf, snapper, canvasOf, hash } from './pixels.js';
-import { FIG_K, lookOf, figureSprite, smallSprite, fallenSprite, bloodPool, viewFor, ink, thingSprite } from './crewArt.js';
+import { FIG_K, lookOf, figureSprite, smallSprite, fallenSprite, bloodPool, viewFor, ink, thingSprite, bodyHeight } from './crewArt.js';
 
 const TAU = Math.PI * 2;
 const R = RAMPS;
@@ -1539,9 +1539,10 @@ export class ShipArt {
     }
     if (c.captain) return this.#captainPose(c, ship, ph, p, toFig);
     if ((c.goal || c.task) && !c.atPost) {
-      // Running: arms pumping, legs striding, a spring in every step.
+      // Running: arms pumping, legs striding, a spring in every step, the
+      // trailing foot kicked up behind him with the knee bent.
       const st = Math.sin(ph * 11);
-      p.feet = [[0.26 * st, -0.11, 0.08 * Math.max(0, st)], [-0.26 * st, 0.11, 0.08 * Math.max(0, -st)]];
+      p.feet = [[0.2 * st, -0.11, 0.18 * Math.max(0, -st)], [-0.2 * st, 0.11, 0.18 * Math.max(0, st)]];
       p.hands = [[-0.24 * st, -0.3, 0.52], [0.24 * st, 0.3, 0.52]];
       p.hop = 0.07 * Math.abs(Math.cos(ph * 11));
       p.lean = 0.08;
@@ -1688,9 +1689,10 @@ export class ShipArt {
           // Reloading: musket upright, the ramrod flying up and down.
           const ram = Math.abs(Math.sin(ph * 5)) * 0.25;
           p.hands = [[0.22, 0.12, 0.6], [0.26, 0.1, 1.05 + ram]];
+          p.hands[1] = [0.22, 0.14, 1.45 + ram];
           p.props.push({ at: [0.3, 0.12], prims: [
-            { line: [[0.22, 0.14, 0.1], [0.22, 0.14, 1.25]], col: ink('wood', 2), w: 2 },
-            { line: [[0.26, 0.1, 0.9 + ram], [0.26, 0.1, 1.45 + ram]], col: ink('white', 3) },
+            ...musket([0.22, 0.14, 0.05], [0.22, 0.14, 1.27]),
+            { line: [[0.22, 0.14, 0.95 + ram], [0.22, 0.14, 1.45 + ram]], col: ink('white', 3) },
           ] });
         } else {
           // Taking aim over the rail; a kick and a flash as he fires.
@@ -1698,10 +1700,7 @@ export class ShipArt {
           p.hands = [[0.18, 0.1, 0.84], [0.55, 0.03, 0.88]];
           p.feet = [[0.18, -0.12], [-0.12, 0.12]];
           p.lean = 0.06 - 0.16 * kick;
-          const prims = [
-            { line: [[-0.12, 0.14, 0.82], [0.4, 0.07, 0.88]], col: ink('wood', 2), w: 2 },
-            { line: [[0.38, 0.07, 0.88], [1.1, 0.02, 0.94]], col: ink('iron', 1) },
-          ];
+          const prims = musket([-0.12, 0.14, 0.82], [1.1, 0.02, 0.94]);
           if (c.firedAge < 0.12) {
             prims.push({ dot: [1.25, 0.02, 0.95], r: 2.5, col: ink('fire', 1) });
             prims.push({ dot: [1.25, 0.02, 0.95], r: 1.2, col: ink('gold', 3) });
@@ -1759,7 +1758,7 @@ export class ShipArt {
   #captainPose(c, ship, ph, p, toFig) {
     if (!c.atPost) {
       const st = Math.sin(ph * 6);
-      p.feet = [[0.2 * st, -0.11, 0.05 * Math.max(0, st)], [-0.2 * st, 0.11, 0.05 * Math.max(0, -st)]];
+      p.feet = [[0.2 * st, -0.11, 0.06 * Math.max(0, -st)], [-0.2 * st, 0.11, 0.06 * Math.max(0, st)]];
       p.hands = [[-0.14, -0.13, 0.5], [-0.14, 0.13, 0.5]];
       p.hop = 0.02 * Math.abs(Math.cos(ph * 6));
       return p;
@@ -1851,6 +1850,11 @@ export class ShipArt {
     }
     prims.push({ line: rim, col: ink('wood', 2), w: 2 });
     prims.push({ dot: [0, 0, h], r: 1, col: ink('gold', 2) });
+    // Heights fitted to the men's build, as their hands on the spokes are.
+    for (const q of prims) {
+      if (q.line) q.line = q.line.map(([f, s, u]) => [f, s, bodyHeight(u)]);
+      if (q.dot) q.dot = [q.dot[0], q.dot[1], bodyHeight(q.dot[2])];
+    }
     const sp = thingSprite(`wheel${step & 7}`, prims, this.wheelView);
     ctx.drawImage(sp.cv, dev(x - sp.ax * p), dev(y - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
   }
@@ -1890,6 +1894,20 @@ function cutlass(f, s, u, swing) {
     { line: [[f, s, u], tip], col: ink('white', 4) },
     { line: [[f, s - 0.08, u], [f, s + 0.08, u]], col: ink('gold', 2) },
   ] };
+}
+
+/**
+ * A musket from its butt to its muzzle (points in his frame): the same piece
+ * whatever he's doing with it, aimed or stood up to load. A short wooden stock,
+ * a pixel of iron at the lock, and a lighter iron barrel.
+ */
+function musket(butt, muzzle) {
+  const at = (t) => butt.map((v, k) => v + (muzzle[k] - v) * t);
+  return [
+    { line: [at(0.36), muzzle], col: ink('iron', 2) },
+    { line: [butt, at(0.4)], col: ink('wood', 2), w: 2 },
+    { dot: at(0.38), r: 0, col: ink('iron', 3) },
+  ];
 }
 
 /** A round shot, a chain shot or a canvas bag of grape, carried in both hands at (f, 0, u). */
