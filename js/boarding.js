@@ -17,7 +17,7 @@
 
 import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, SHIP, TURN_TIME } from './config.js';
 import { hullGap, hullsApart, toLocal } from './hitbox.js';
-import { deckSpot } from './shipboard.js';
+import { deckSpot, fitness } from './shipboard.js';
 import { rand } from './util.js';
 
 /** World position of a point in a ship's frame. */
@@ -621,7 +621,7 @@ export class Boarding {
 
   /** How hard a man fights, on the deck of `deck`. */
   #strength(c, deck) {
-    let s = 1;
+    let s = fitness(c); // a man on a wooden leg, or with an arm gone, fights the worse for it
     if (c.captain) s *= MELEE.captain;
     else if (c.job !== 'board' && c.job !== 'repel') s *= MELEE.busy; // taken at his gun, his pump, his grapple...
     if (c.home === deck && deck.board.captain.alive) s *= MELEE.home;

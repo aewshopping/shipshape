@@ -164,6 +164,24 @@ export const CREW = Object.freeze({
 });
 
 /**
+ * The surgeons. Hands told off as surgeons go to each of her fallen in turn
+ * and work on him (chest pressed, breath given) for `reviveTime` seconds; half
+ * the time he comes round, and stands up a slower man: the first time on a
+ * wooden leg, the second with an arm gone as well, each wound taking
+ * `woundPenalty` of what he could do whole off everything he does (walking,
+ * loading, pumping, plugging, mending, reloading, fighting). Otherwise, or a
+ * third time, or if he isn't one of hers, they shove him to the rail and over
+ * the side. No limit to how many: one surgeon to each body.
+ */
+export const SURGEON = Object.freeze({
+  reviveTime: 6,        // seconds of work on a fallen man before he comes round or not (a wounded surgeon takes longer)
+  reviveChance: 0.5,    // chance he comes round
+  woundPenalty: 0.25,   // each wound takes this share of what he could do whole off all he does
+  maxWounds: 2,         // a man killed with this many wounds stays dead
+  dragSpeed: 0.5,       // a surgeon shoving a body to the rail goes at this fraction of his own pace
+});
+
+/**
  * The helm. She answers her helm only while a man stands at the wheel: with
  * nobody there she can't alter course and runs straight on until a new hand
  * takes it. The captain steers her himself; if he falls, keeping a man at the
@@ -207,9 +225,9 @@ export const HOLD = Object.freeze({
  * and man the guns that could bear on the enemy soon; `idleGuns` load the
  * others (and spare hands stand by them once loaded); `leaks` plug shot
  * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas;
- * `muskets` line the rail.
+ * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail.
  */
-export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'muskets']);
+export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'surgeon', 'muskets']);
 
 /**
  * Masts, front to back. Canvas can be repaired; a fallen mast cannot.

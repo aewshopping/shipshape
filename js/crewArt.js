@@ -96,6 +96,36 @@ const QUEUE_SMALL = {
   small: { back: [[2, 2], [3, 2]], side: [[2, 0]] },
 };
 
+// His wounds in the smaller sets, as [row, column, mark] changes to the drawing
+// ('.' clears a pixel): `peg`, a wooden leg below the knee; `arm`, the left arm
+// gone and its empty sleeve pinned across his chest. Side views face right.
+const WOUNDS_SMALL = {
+  mid: {
+    peg: {
+      front: [[10, 1, '.'], [10, 2, 'w'], [11, 1, '.'], [11, 2, 'w']],
+      back: [[10, 4, 'w'], [10, 5, '.'], [11, 4, 'w'], [11, 5, '.']],
+      side: [[10, 2, 'w'], [11, 2, 'w'], [11, 3, 'B'], [11, 4, 'B']],
+    },
+    arm: {
+      front: [[4, 6, '.'], [5, 6, '.'], [6, 6, '.'], [7, 6, '.'], [5, 4, 'K'], [5, 5, 'K']],
+      back: [[4, 0, '.'], [5, 0, '.'], [6, 0, '.'], [7, 0, '.']],
+      side: [[5, 3, 'W'], [6, 3, 'J'], [7, 3, 'W'], [5, 2, 'K']],
+    },
+  },
+  small: {
+    peg: {
+      front: [[6, 1, 'w']],
+      back: [[6, 3, 'w']],
+      side: [[5, 1, 'w'], [6, 1, 'w']],
+    },
+    arm: {
+      front: [[2, 4, '.'], [3, 4, '.'], [4, 4, '.'], [3, 3, 'K']],
+      back: [[2, 0, '.'], [3, 0, '.'], [4, 0, '.']],
+      side: [[3, 2, 'W'], [4, 2, 'J']],
+    },
+  },
+};
+
 // ---------- his colours, from his number ----------
 const R = RAMPS;
 const tri = (ramp, i) => [ramp[Math.max(0, i - 1)], ramp[i], ramp[Math.min(ramp.length - 1, i + 1)]];
@@ -110,14 +140,19 @@ const TEAM_COLS = {
 
 const lookCache = new Map();
 
-/** His look: his hat or hair, his skin and the colours he wears. Never his job: only his number and his ship. */
+/**
+ * His look: his hat or hair, his skin and the colours he wears, and his
+ * wounds (`wounds`: 1 a wooden leg, 2 an arm gone as well). Never his job:
+ * only his number, his ship and what the surgeons have made of him.
+ */
 export function lookOf(c) {
   const { id, team } = c;
   const captain = !!c.captain;
-  const key = `${team}|${id}|${captain}`;
+  const wounds = c.wounds ?? 0;
+  const key = `${team}|${id}|${captain}|${wounds}`;
   const known = lookCache.get(key);
   if (known) return known;
-  const look = makeLook(id, team, captain);
+  const look = { ...makeLook(id, team, captain), wounds, tag: `${team}|${id}|${captain ? 1 : 0}|${wounds}` };
   lookCache.set(key, look);
   return look;
 }
@@ -270,7 +305,7 @@ function finish(cols, parts, fixed, w, h, outline = true) {
 /** The angle on the screen a man faces in each view (0 to the right, down the screen positive). */
 const VIEW_ANGLE = { front: Math.PI / 2, back: -Math.PI / 2, right: 0, left: Math.PI };
 /** Parts that aren't the hand-drawn head and body, for light and shade. */
-const LIMB = { legL: 20, legR: 21, armL: 22, armR: 23, shoe: 9, shoeFar: 12, hand: 4, prop: 30 };
+const LIMB = { legL: 20, legR: 21, armL: 22, armR: 23, shoe: 9, shoeFar: 12, hand: 4, prop: 30, peg: 13 };
 
 // His build, in figure units: feet to hip, and the hip to his shoulders (the
 // jersey's rows). Poses are worked out for a reference man with his hip at
@@ -379,7 +414,22 @@ export function figureSprite(look, pose, view, { K = FIG_K, blink = false, dead 
       far = ff < other || (ff === other && e * fx < 0);
     }
     const d = fx ? -10 + (far ? 0 : 0.5) + i * 0.001 : -10 + depth(ff, fs) + i * 0.001;
-    ops.push({ d, kind: 'line', pts, w: LEG_W, col: far ? [look.T[0], look.T[0], look.T[1]] : look.T, part: i ? LIMB.legR : LIMB.legL });
+    const trews = far ? [look.T[0], look.T[0], look.T[1]] : look.T;
+    if (look.wounds >= 1 && i === 1) {
+      // His wooden leg: his trouser leg cut off above the knee and strapped
+      // round the top of a dark turned peg, a pixel thick, that stumps on the
+      // deck where his foot was. No shoe.
+      const knee = [Math.round(a[0] + (b[0] - a[0]) * 0.4), Math.round(a[1] + (b[1] - a[1]) * 0.4)];
+      ops.push({ d, kind: 'line', pts: [a, knee], w: LEG_W, col: trews, part: LIMB.legR });
+      const W = RAMPS.wood;
+      ops.push({ d: d + 0.0001, kind: 'box', x: knee[0], y: knee[1] + 1, w: LEG_W, h: 1, col: [W[0], W[0], W[0]], part: LIMB.peg, fixed: true });
+      const px = knee[0] + (knee[0] + 1 <= tx ? 1 : 0); // under the inner half of his thigh
+      const foot = [px + (b[0] - knee[0]), b[1]];
+      ops.push({ d: d + 0.0002, kind: 'line', pts: [[px, knee[1] + 2], foot], w: 1, col: far ? [W[1], W[1], W[1]] : [W[1], W[2], W[3]], part: LIMB.peg });
+      ops.push({ d: d + 0.0003, kind: 'box', x: foot[0], y: foot[1], w: 1, h: 1, col: [W[0], W[0], W[0]], part: LIMB.peg, fixed: true });
+      return;
+    }
+    ops.push({ d, kind: 'line', pts, w: LEG_W, col: trews, part: i ? LIMB.legR : LIMB.legL });
     // A shoe of fixed tones (shaded like the rest, its toe went to ink and was lost
     // in the outline), the far one a shade darker. Side on: a sole from his heel,
     // flush with the back of his leg, to a toe cap a pixel past his shin, catching
@@ -398,6 +448,15 @@ export function figureSprite(look, pose, view, { K = FIG_K, blink = false, dead 
   hands.forEach(([hf, hs, hu, from], i) => {
     const e = from ?? (i ? 1 : -1);
     const a = P(lean, e * (SHOULDER_W - 0.03), sh - 0.08);
+    if (look.wounds >= 2 && i === 0) {
+      // His left arm gone: the empty sleeve folded across his chest and pinned
+      // there, as Lord Nelson wore his. Seen from behind, it's out of sight.
+      const pin = P(lean + 0.12, 0.08, sh - 0.3);
+      const d = depth(0.2, 0) + 0.002;
+      ops.push({ d, kind: 'line', pts: [P(lean, -(SHOULDER_W - 0.03), sh - 0.1), pin], w: 1, col: look.K, part: LIMB.armL });
+      ops.push({ d: d + 0.0001, kind: 'box', x: pin[0], y: pin[1], w: 1, h: 1, col: look.g, part: LIMB.hand, fixed: true });
+      return;
+    }
     const b = P(hf + lean * 0.5, hs, hu + hop);
     const d = depth(hf, hs) + 0.001 * i;
     ops.push({ d, kind: 'line', pts: [a, b], w: 1, col: look.K, part: i ? LIMB.armR : LIMB.armL });
@@ -424,7 +483,7 @@ export function figureSprite(look, pose, view, { K = FIG_K, blink = false, dead 
     ops.push({ d: 0.00002, kind: 'grid', g, x: hx, y: hy + 5 });
   }
   // Kept by what it shows.
-  let key = `${look.team}|${look.id}|${cap ? 1 : 0}|${view}|${dead ? 1 : 0}|${blink ? 1 : 0}|${eyes}|${hx},${hy},${tx},${ty}`;
+  let key = `${look.tag}|${view}|${dead ? 1 : 0}|${blink ? 1 : 0}|${eyes}|${hx},${hy},${tx},${ty}`;
   for (const o of ops) {
     if (o.kind === 'line') key += `|l${o.w}${o.col[1]}${o.pts.join(';')}@${o.d > 0 ? 1 : 0}`;
     else if (o.kind === 'box') key += `|b${o.x},${o.y},${o.w},${o.h}${o.col[1]}`;
@@ -513,13 +572,16 @@ const smalls = new Map();
  * { cv, w, h, ax, ay }, his feet (or his middle, if he's down) at (ax, ay).
  */
 export function smallSprite(look, set, view, dead = false, lie = dead) {
-  const key = `${look.team}|${look.id}|${look.captain ? 1 : 0}|${set}|${view}|${dead ? 1 : 0}|${lie ? 1 : 0}`;
+  const key = `${look.tag}|${set}|${view}|${dead ? 1 : 0}|${lie ? 1 : 0}`;
   let sp = smalls.get(key);
   if (sp) return sp;
   const S = set === 'mid' ? MID : set === 'small' ? SMALL : TINY;
   const v = lie ? 'front' : view === 'back' ? 'back' : view === 'front' ? 'front' : 'side';
   let g = S[v].map((r) => r.split(''));
   if (look.style === 'queue' && !lie) for (const [j, i] of QUEUE_SMALL[set]?.[v] ?? []) g[j][i] = 'a';
+  const scars = WOUNDS_SMALL[set];
+  if (scars && look.wounds >= 1) for (const [j, i, ch] of scars.peg[v]) g[j][i] = ch;
+  if (scars && look.wounds >= 2) for (const [j, i, ch] of scars.arm[v]) g[j][i] = ch;
   if (view === 'left' && !lie) g = g.map((r) => r.reverse());
   if (dead) {
     const spots = set === 'mid' ? [[5, 3], [6, 2], [6, 3], [6, 4], [7, 2], [7, 3]] : set === 'small' ? [[3, 2], [4, 1], [4, 2], [4, 3]] : [[2, 0], [2, 1]];
@@ -662,7 +724,7 @@ const fallen = new Map();
 
 /** A large figure lying where he fell: flat on his back, arms flung out, his shirt soaked red. */
 export function fallenSprite(look) {
-  const key = `${look.team}|${look.id}|${look.captain ? 1 : 0}`;
+  const key = look.tag;
   let sp = fallen.get(key);
   if (sp) return sp;
   const pose = { hands: [[0, -0.5, 0.72], [0, 0.48, 0.82]], feet: [[0, -0.18], [0, 0.17]] };
@@ -677,7 +739,7 @@ const lying = new Map();
 
 /** A large figure alive but spent, lying flat on his back with an arm over his eyes or flung out (on a raft). */
 export function lyingSprite(look) {
-  const key = `${look.team}|${look.id}|${look.captain ? 1 : 0}`;
+  const key = look.tag;
   let sp = lying.get(key);
   if (sp) return sp;
   const pose = look.id % 3

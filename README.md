@@ -194,7 +194,8 @@ and what it hits is what gets damaged.
   7. plugging leaks
   8. rebuilding wrecked pumps
   9. the rigging
-  10. muskets, and spare hands standing by the idle guns once they're loaded
+  10. surgeons, one to each of the fallen on her deck (see **Surgeons**)
+  11. muskets, and spare hands standing by the idle guns once they're loaded
 
   While she's grappling the enemy, four hands hold the grapples, straight after the helm. The captain can change
   the order of the rest with the **crew orders** on his ship's condition panel.
@@ -213,6 +214,25 @@ and what it hits is what gets damaged.
   falls, "Captain killed!" and "Helm unmanned!" go up over his ship, and the nearest hand drops what he's doing and
   runs to the wheel. That usually takes a second or two, and until he gets there she holds her heading. The same
   happens whenever the man at the helm is killed.
+* **Surgeons.** Any hand can be told off as a surgeon, low down the crew orders by default (after the rigging,
+  before the muskets): one goes to each of the fallen on her deck, as many as there are hands to spare and men
+  down. He kneels by one of his own shipmates, his bag beside him, and works on him: pressing on his chest and
+  bending to breathe for him, for 6 seconds (two turns). Half the time the man comes round and gets up ("Back from the dead: peg leg!"); otherwise
+  the surgeon shoves the body across the deck to the nearest rail and over the side, with a splash. The blood
+  stays on the deck. A man brought round isn't what he was:
+  * the first time he stands up on a **wooden leg**, and does everything at **75%** of what he could do whole;
+  * killed again, he can be brought round once more, now with his **left arm gone** as well, its empty sleeve
+    pinned across his chest like Lord Nelson's, at **50%**;
+  * killed a third time, he stays dead, and the surgeon puts him straight over the side.
+
+  "Everything" means everything: he walks slower, and he loads a gun, pumps, plugs a leak, mends canvas and
+  reloads his musket slower, and fights hand to hand at that fraction of his strength. Two men at a gun or a pump
+  work at their average pace, so a whole man and one on a wooden leg load a gun at seven eighths of full speed. A
+  surgeon on a wooden leg is a slower surgeon too. The captain can be brought round like anyone else, and takes the
+  wheel again ("The captain lives!"). Enemy dead on her deck (boarders who fell there) aren't tended: the surgeons
+  heave them straight over the side. Both ships have surgeons, and the computer keeps them in the same place in its
+  crew orders. In a battle between computer captains about 11 men a battle are brought round, about 1 of them for
+  the second time, and the battles last about as long as before.
 * **Muskets.** Hands with nothing else to do line the rail facing the enemy and take pot shots at her crew:
   gunners, pumpers, carpenters, anyone (and so do hands standing to repel boarders, at boarders on their own deck
   too, but never into a fight hand to hand). Each musket ball is traced across her deck like a cannonball. It hits the
@@ -277,10 +297,13 @@ Zoom right in on a ship (pinch, the mouse wheel, or 🔭 a few times) and her wh
 a little pixel-art tar, up to 24 pixels tall: slim, with a small round face, a long jersey striped in his ship's colour
 (blue for the Kestrel, red for the Black Gannet, so you can tell the two crews apart when they're mixed together) and
 short legs. Each has his own hat (a bobble cap, a bandana, a straw hat) or his own hair, some of them in a tarred
-pigtail tied with a ribbon. He looks the same whatever his job; only what he's doing changes. Seen side on, his
+pigtail tied with a ribbon. A man the surgeons have brought round stumps about on a dark wooden peg below the knee,
+and one brought round twice has his empty left sleeve pinned across his chest as well. He looks the same whatever
+his job; only what he's doing changes. Seen side on, his
 leading leg is drawn in front and his knees bend as he walks, crouches or runs (kicking up his heels behind him). You'll see men sponging and ramming home a gun, heaving up the next shot, standing by with
 a glowing linstock, clapping their hands to their ears as the gun goes off, throwing their weight up and down on a
-pump's brake (even while you plan), kneeling to hammer a plank over a hole, hauling hand over hand on a line, and
+pump's brake (even while you plan), kneeling to hammer a plank over a hole, kneeling over a fallen shipmate pumping at his chest, shoving a body over
+the side, hauling hand over hand on a line, and
 aiming, firing and reloading muskets (every musket alike: a short wooden stock and an iron barrel). Grapplers lean back on their lines, the boarding party waits with cutlasses
 raised and then charges across, and men locked in a fight hand to hand slash at each other, sparks flying where the
 blades meet (further out, a gold star beats over each fight). The men move at an easy pace you can follow, and a

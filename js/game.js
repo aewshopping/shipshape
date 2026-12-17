@@ -1357,6 +1357,19 @@ export class Game {
         case 'captain':
           this.#pending(e.ship).captain = true;
           break;
+        case 'revived': {
+          // A man brought round by her surgeons, a wound the worse for it.
+          if (!this.#throttle(`revived${e.ship.id}`, 0.8)) break;
+          const p = this.#project(e.x, 4, e.y);
+          const text = e.man.captain ? 'The captain lives!' : e.wounds >= 2 ? 'Up again, one arm short!' : 'Back from the dead: peg leg!';
+          this.ui.popup(text, p.x, p.y - 30, 'sails');
+          break;
+        }
+        case 'overboard':
+          // A body heaved over the side: a splash alongside.
+          this.effects.splash(e.x, e.y);
+          if (this.#throttle('overboard', 0.15)) this.audio.splash(0.3);
+          break;
         case 'helm':
           this.#pending(e.ship).helm = true;
           break;
