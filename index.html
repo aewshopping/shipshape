@@ -40,18 +40,26 @@
 
     <section id="deck-panel" class="hidden" aria-label="Ship's condition">
       <div class="deck-head">
-        <div class="deck-tabs">
-          <button type="button" class="deck-tab on" data-team="player">Kestrel</button>
-          <button type="button" class="deck-tab" data-team="enemy">Black Gannet</button>
-        </div>
+        <span class="deck-title" data-team="player">Kestrel</span>
         <button type="button" class="deck-close" aria-label="Close ship's condition">✕</button>
       </div>
       <div class="deck-main">
+        <div class="ds ds-hold">
+          <span class="ds-k">💧 Hold</span>
+          <span class="tank" title="Water in her hold; the white mark is where it stood when she last set sail">
+            <i class="tank-fill"></i><i class="tank-mark hidden"></i><b class="tank-v" data-k="water">0%</b>
+          </span>
+          <span class="flow-k">Leaks</span>
+          <span class="flow" title="Water coming in through her leaks against what her pumps throw out">
+            <i class="flow-in"></i><i class="flow-out"></i>
+          </span>
+          <span class="flow-k">Pumps</span>
+        </div>
         <div class="deck-stats">
-          <div class="ds"><span class="ds-k">💧 Hold</span><span class="ds-v" data-k="water">0%</span></div>
-          <div class="ds"><span class="ds-k">👤 Crew</span><span class="ds-v" data-k="crew">40/40</span></div>
-          <div class="ds"><span class="ds-k">💥 Guns</span><span class="ds-v" data-k="guns">10/10</span></div>
-          <div class="ds"><span class="ds-k">⛵ Sails</span><span class="ds-v" data-k="sails">100%</span></div>
+          <div class="ds"><span class="ds-k">👤 Crew</span><span class="ds-v" data-k="crew">40</span>
+            <span class="gauge" title="Hands fit to fight; she strikes at the gold mark"><i class="gauge-fill"></i><i class="gauge-mark"></i></span></div>
+          <div class="ds"><span class="ds-k">💥 Guns</span><span class="pips" data-k="gun-pips" title="Her guns, port above, starboard below; dark ones are dismounted"></span></div>
+          <div class="ds"><span class="ds-k">⛵ Masts</span><span class="masts" data-k="masts" title="Her masts, fore to mizzen: each filled by the canvas left on it"></span></div>
         </div>
         <div class="deck-alert hidden" data-k="alert"></div>
         <div class="dr-list" data-k="repairs"></div>

@@ -49,7 +49,8 @@ Controls work with touch, mouse or pen.
   condition panel speak for her. Tap another of your ships (or her ghost, or press **N**) to take her in hand. A ship
   you leave alone keeps her plotted course and orders. Each side's card becomes a row of tabs, one a ship: the ship
   on show has the wide tab with her name, the others her initial (✕ sunk, ⚑ struck or carried). Tap a narrow tab to
-  show that ship, the wide one to open her condition panel.
+  show that ship, the wide one to open her condition panel. On the map, sights in her side's colour (blue yours, red
+  the enemy's) ring each card's ship on show, so you can see which ship is which.
 * **It's not over until it's over.** The battle goes on while both sides are still in the fight: holding a ship
   afloat, or with boarders still fighting on an enemy's deck. If your ship is lost while your boarders fight on, tap
   **Fight On** to watch each turn; if they carry her, you win and she is your prize.
@@ -177,15 +178,25 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 Each ship's card shows her name and the **Water** in her hold: **+** rising, **++** rising fast, **−** the pumps are
 winning. A small water bar also floats over each ship. Tap a card (or **S**) to open her condition panel:
 
-* **Hold**, **Crew**, **Guns** and **Sails**: gold when they're getting bad, red when they're dangerous.
-* One warning when something is wrong: boarders on her deck, nobody at the helm, both pumps wrecked, water gaining,
-  grappled, captain killed, prisoners in her hold, foundering, struck or carried.
-* The repairs under way, each with a bar and how many hands are at it. Masts lost over the side are listed too.
+* Her name heads the panel, and bold sights ring her on the map.
+* **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
+  (blue, from the left) push against her **Pumps** (green, from the right): whichever is past the middle mark is
+  winning.
+* **Crew**: the hands fit to fight, and a bar of what's left of her complement; the gold mark is where she strikes.
+* **Guns**: a pip a gun, port (red) above starboard (green), bow to the right; a dark pip is dismounted.
+* **Masts**: fore, main and mizzen, each filled by the canvas still on it (gold once it's in rags); a fallen mast is a
+  red stump.
+* The figures turn gold when they're getting bad and red when they're dangerous.
+* One warning when something is wrong: boarders on her deck, nobody at the helm, both pumps wrecked, leaks beating
+  the pumps, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
+* The repairs under way, each a bar filling as the work goes on, with a 👤 for each hand at it (🏃 while they're on
+  their way, ⏳ while nobody is). A leak's side is in its colour: port red, starboard green.
 * **Crew orders** (your own ship): the order your hands take up their duties, with how many are at each. Move a duty
   with ▲ and ▼; **Reset** restores the usual order. They stand until you change them. In a two-player game each
   captain sees only his own, and only while he plans.
 
-Tabs switch between the ships. The panel stays open while the turn plays out. Tap ✕ or press **Escape** to close it.
+To see another ship, tap her card (on a phone, close the panel first: it covers the cards). The panel stays open
+while the turn plays out. Tap ✕ or press **Escape** to close it.
 
 ### On the map
 

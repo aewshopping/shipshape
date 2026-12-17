@@ -10,7 +10,7 @@ import { ShipView } from './shipView.js';
 import { drawRaft } from './raftArt.js';
 import { RAMPS } from './palette.js';
 import { artLevel, snapper } from './pixels.js';
-import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR } from './overlay.js';
+import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
@@ -53,6 +53,8 @@ function loadSpeed() {
 }
 /** Frames a second while nothing on the map is moving (planning, between turns): the sea barely stirs, and it saves the battery. */
 const IDLE_FPS = 30;
+/** Seconds a ring takes to close in on a ship just put on show. */
+const RING_CLOSE = 0.35;
 
 export class Game {
   constructor(canvas) {
@@ -80,6 +82,9 @@ export class Game {
     this.mode = 'one';        // 'one': you against the computer; 'two': two captains taking turns on one screen
     this.planner = null;      // the ship whose orders are being given
     this.selected = { player: null, enemy: null }; // each side's ship on show (its card and condition panel)
+    this.ringed = { player: null, enemy: null };    // the ship ringed on the map for each side, and when she was
+    this.ringAt = { player: -Infinity, enemy: -Infinity }; // chosen, so the ring can close in on her
+    this.waterMarks = new Map(); // the water in each ship's hold when she last set sail (the mark on the panel's gauge)
     this.curtain = false;     // two players: the handover screen is up
     this.score = { player: 0, enemy: 0 }; // two players: battles won this session
     this.settings = loadSettings();
@@ -333,6 +338,7 @@ export class Game {
     this.enemy = this.ships.find((s) => s.team === 'enemy');
     for (const s of this.ships) s.foe = s.team === 'player' ? this.enemy : this.player;
     this.selected = { player: this.player, enemy: this.enemy };
+    this.waterMarks = new Map();
     this.views = this.ships.map((s) => new ShipView(s));
     this.overlays = new Map(this.ships.map((s) => [s, new PlanOverlay(s.team)]));
     // Each ship's arcs come in two colourings: port and starboard for the captain
@@ -752,6 +758,7 @@ export class Game {
     this.acc = 0;
     this.goGuard = this.time + 0.5; // a double tap on Set Sail shouldn't change the speed
     for (const s of this.ships) s.beginTurn();
+    this.waterMarks = new Map(this.ships.map((s) => [s, s.board.water]));
     this.ui.setPhase('Under sail…');
     this.ui.setGo({ enabled: true, label: this.#speedLabel(), progress: 0, speed: true });
   }
@@ -1473,7 +1480,8 @@ export class Game {
     return this.phase === 'executing'
       || this.input.active || this.rig.settling
       || this.effects.air.length > 0 || this.effects.surface.length > 0
-      || this.views.some((v) => v.shudder > 0.02 || Math.abs(v.roll) > 0.02 || (v.ship.sinking && !v.gone));
+      || this.views.some((v) => v.shudder > 0.02 || Math.abs(v.roll) > 0.02 || (v.ship.sinking && !v.gone))
+      || Math.max(this.ringAt.player, this.ringAt.enemy) > this.time - RING_CLOSE;
   }
 
   frame(dt) {
@@ -1570,7 +1578,7 @@ export class Game {
     this.idle = 0;
     const t0 = performance.now();
     this.#draw(drawDt);
-    if (this.phase !== 'title') this.deck.update({ player: this.#featured('player'), enemy: this.#featured('enemy') }, this.time);
+    if (this.phase !== 'title') this.deck.update({ player: this.#featured('player'), enemy: this.#featured('enemy') }, this.waterMarks);
     this.#adaptResolution(performance.now() - t0);
   }
 
@@ -1635,6 +1643,29 @@ export class Game {
   }
 
   /**
+   * Rings on the water round the ships on show, so the captain can match a
+   * card to a ship on the map: round the ship the condition panel shows,
+   * boldly; in a fleet action, with the panel shut, round each card's ship.
+   * A duel needs none. A ring closes in on a ship just chosen.
+   */
+  #drawRings(ctx, cam) {
+    if (this.phase === 'title' || this.curtain) return;
+    const fleet = this.settings.fleet > 1 || this.fleetOf('player').length > 1 || this.fleetOf('enemy').length > 1;
+    for (const team of ['player', 'enemy']) {
+      const ship = this.#featured(team);
+      const shown = this.deck.isOpen ? this.deck.team === team : fleet;
+      const want = shown && ship && !this.views[this.ships.indexOf(ship)]?.gone ? ship : null;
+      if (want !== this.ringed[team]) {
+        this.ringed[team] = want;
+        this.ringAt[team] = want ? this.time : -Infinity;
+      }
+      if (!want) continue;
+      const fresh = Math.max(0, 1 - (this.time - this.ringAt[team]) / RING_CLOSE);
+      drawShownRing(ctx, cam, want, { bold: this.deck.isOpen, fresh });
+    }
+  }
+
+  /**
    * The battle map, bottom to top: the sea, the ships' shadows, where each ship could sail, the
    * firing arcs, the plotted course and ghost, foam, the ships, then smoke,
    * shot and spray, and the bearing markers over all.
@@ -1656,6 +1687,7 @@ export class Game {
     }
     for (const o of overlays) o.draw(ctx, cam);
     this.effects.drawSurface(ctx, cam);
+    this.#drawRings(ctx, cam);
     for (const r of this.combat.boarding.rafts) {
       const p = cam.toScreen(r.x, r.y);
       // The castaways hail the nearest ship afloat, whoever's she is.

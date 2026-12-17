@@ -105,9 +105,13 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   repelling stay above them if the captain put them there (`#foundering`). Posts held by men fighting (`held`) count
   as filled, so the hands left over go to the next job, not idle. A leak takes
   `HOLD.leakCrew` carpenters, the second only after every leak has one.
-* **The condition panel** (`deckView.js`) is figures only, no picture, and kept simple: four figures, at most one
-  warning, the repairs under way, and behind a button the crew orders (▲/▼ per duty, Reset). `deck.orders.can(ship)`
-  in `game.js` says who may see or change them. Keep it up to date by changing only what changed in the page.
+* **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
+  card turns it) and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
+  her last sailing, `game.waterMarks`, and leaks against pumps; hands with her striking mark; a pip a gun; a bar a
+  mast), at most one warning, the repairs under way, and behind a button the crew orders (▲/▼ per duty, Reset).
+  `deck.orders.can(ship)` in `game.js` says who may see or change them. Keep it up to date by changing only what
+  changed in the page. `game.#drawRings` rings the ship it shows on the map (and in a fleet action each card's
+  ship), with `drawShownRing` from `overlay.js`.
 * **The crew figures** (`crewArt.js`) are upright pixel sprites standing on the top-down deck, always upright on the
   screen whichever way she heads, seen in one of four views (`viewFor`, with some hysteresis). Up close each is a
   puppet (`figureSprite`): a hand-drawn head (8 by 8) and jersey (5 wide, 8 deep), and arms, legs and props drawn
