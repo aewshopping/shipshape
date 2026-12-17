@@ -289,14 +289,16 @@ on the move, but standing they each keep a little room: a crowd at the rail or a
 out rather than piling up in one spot. Hands with nothing to do wait in the waist, looking
 about, tapping a foot, stretching or dancing a hornpipe. The captain is at the wheel. The fallen lie still on their
 backs where they dropped, eyes shut and shirts bloodied, in a pool of blood that spreads over a few seconds. The blood soaks into her bare planking: it runs under
-her guns, pumps and wheel, stops at her bulwarks and hatches, and stains her deck for the rest of the battle; further out, each is a red blot on her deck. Her gun crews train their guns round toward
+her guns, pumps and wheel, stops at her bulwarks and hatches, and stains her deck for the rest of the battle; further out, each is a red blot on her deck. Her guns are seen a little from the side, as the men are
+(though leaning back far less): the barrel stands up on its carriage, and you can see the red cheeks and the wooden
+trucks beneath. Her gun crews train their guns round toward
 the nearest enemy, as far as the gunports allow (30° either side of the beam), and run them back square when she's
 out of reach or abaft them; it's only for show, and never holds up a shot. Each gun leaps back inboard as it fires, with a
 yellow-hot flash, tongues of orange and red flame and sparks, then a cloud of smoke, and her crew run it out again.
 A marker over each gun shows how it's loaded (a white ball for round shot, green grape, chain), a gold ring fills
 round it while it loads, and a red cross marks a smashed pump or a mast shot away. A gun knocked off its carriage
 lies thrown back inboard of its port, slewed round to lie along her deck (each its own way, some pointing aft,
-some forward), its carriage flung on its back with all four wheels in the air and the barrel rolled half under it. Every ball that strikes her leaves its mark: a ragged gap smashed through her rail,
+some forward), its carriage flung on its back with all four wheels in the air (flat wheels on edge, seen in perspective) and the barrel rolled half under it. Every ball that strikes her leaves its mark: a ragged gap smashed through her rail,
 with broken plank ends bent in at its sides and pieces of plank strewn across the deck the way it went (no two quite
 alike), or a black ball buried in her side
 in a ring of crushed planking. Patches show where her carpenters have stopped a leak, and as her hold fills, water comes up over her deck: first a pool in

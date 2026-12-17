@@ -21,7 +21,7 @@
 import { deckHalfWidth } from './shipboard.js';
 import { CREW, GRAPPLE, GUNS, HELM } from './config.js';
 import { RAMPS, word } from './palette.js';
-import { SUN, SUN_UP, SUN_FLAT, artLevel, sunBin, sunOf, snapper, canvasOf, hash } from './pixels.js';
+import { SUN, SUN_UP, SUN_FLAT, artLevel, sunBin, sunOf, BINS, snapper, canvasOf, hash } from './pixels.js';
 import { FIG_K, lookOf, figureSprite, smallSprite, fallenSprite, bloodPool, viewFor, ink, thingSprite, bodyHeight } from './crewArt.js';
 
 const TAU = Math.PI * 2;
@@ -614,7 +614,7 @@ function shipSprite(team, art, bin, b, struck) {
 
 // A gun's own frame: u runs outboard along the barrel, v across it; the
 // trunnions sit at (0, 0), which is the gun's place on her deck.
-const GUN = { u0: -1.9, u1: 2.8, v0: -1.4, v1: 1.4 };
+const GUN = { u0: -2.65, u1: 3.55, v0: -2.15, v1: 2.15 }; // room all round for her to lean up the screen
 const RECOIL = 1.1; // units the gun leaps back inboard when she fires
 const WRECK_INBOARD = 1.2; // units a dismounted gun lies inboard of her port, at least
 const TRAIN_RATE = 1.5;  // how briskly the gun crews train round toward the enemy (fraction a second, eased)
@@ -629,38 +629,103 @@ function barrelHalf(u) {
   return 0;
 }
 
-/** What a gun shows at (u, v), lit by a sun toward (su, sv) in its frame: [ramp, tone, layer] or null. Knocked off her carriage, she's grey. */
-function gunMat(u, v, art, su, sv, wrecked) {
-  const px = 1 / art;
+// A gun on her carriage is modelled in the round (z up from the deck) and
+// seen from a little way off the vertical, from the bottom of the screen,
+// as the men are seen, though leaning back far less: so the side of her
+// carriage and her trucks toward the viewer show. Being painted in her own
+// frame and drawn turned, each picture leans for the heading its sun bin
+// stands for (the sun stays put on the screen, so the bin gives the heading).
+const GUN_TILT = 0.45;            // how far up the screen a unit of height lifts her (the men: all of it)
+const GUN_Z = 0.95;               // height of the barrel's axis, at the trunnions, above the deck
+const GUN_TOP = 1.6;              // nothing of her stands higher
+const TRUCKS = [[0.6, 0.36], [-0.75, 0.3]]; // u of each axletree and the radius of its trucks: the fore pair larger
+const TRUCK_V = [0.92, 1.16];     // the trucks run on the axletrees' ends, between these |v|
+const CHEEK_V = [0.6, 0.9];       // each cheek, a thick red plank on edge, between these |v|
+const CHEEK = { u0: -1.05, u1: 0.95, z0: 0.2 };
+
+/** How high her cheeks stand at u: in steps, highest forward where the trunnions bed into them. */
+function cheekTop(u) {
+  return u > -0.15 ? GUN_Z : u > -0.6 ? 0.76 : 0.58;
+}
+
+/**
+ * What of a gun stands at (u, v, z) in her frame, z up from her deck: null,
+ * or [ramp, part, nu, nv, nz, mark], the outward normal of the surface it's
+ * nearest, and a mark for a darker band or the like (0 none).
+ */
+function gunSolid(u, v, z) {
   const av = Math.abs(v);
   const side = Math.sign(v) || 1;
-  const metal = wrecked ? 'white' : 'iron';
-  // The cascabel: the round knob at the breech, for the breeching rope.
-  if (Math.hypot(u + 1.55, v) < 0.3) return [metal, (u + 1.55) * su + v * sv > 0.05 ? 3 : 1, 3];
-  // The barrel, a cylinder: brightest along the line that faces the sun, with a gleam on it.
+  const dz = z - GUN_Z;
+  // The barrel, a tapering cylinder lying along u, its muzzle a dark bore.
   const hw = barrelHalf(u);
-  if (av < hw) {
-    const nv = v / hw;
-    const lit = nv * sv * SUN_FLAT + Math.sqrt(Math.max(0, 1 - nv * nv)) * SUN_UP;
-    let t = lit > 0.95 ? 4 : lit > 0.8 ? 3 : lit > 0.5 ? 2 : 1;
-    // Reinforcing rings and the lip of the muzzle, a shade darker.
-    for (const r of [-0.75, 0.35, 2.1]) if (Math.abs(u - r) < Math.max(px * 0.5, 0.06)) t = Math.min(t, 2) - 1;
-    if (u > 2.6 - Math.max(px, 0.08)) t = 0;
-    return [metal, t, 3];
+  const rr = Math.hypot(v, dz);
+  if (hw > 0 && rr < hw) {
+    if (2.6 - u < hw - rr) return ['iron', 1, 1, 0, 0, rr < 0.26 ? 2 : 0];
+    let mark = 0;
+    for (const r of [-0.75, 0.35, 2.1]) if (Math.abs(u - r) < 0.06) mark = 1;
+    return ['iron', 1, 0, v / (rr || 1), dz / (rr || 1), mark];
   }
-  // The trucks: four wooden wheels, poking out from under the carriage.
-  if (av > 0.85 && av < 1.25 && (Math.abs(u + 0.75) < 0.32 || Math.abs(u - 0.6) < 0.32)) return ['wood', side * sv > 0.2 ? 3 : 1, 1];
-  // The carriage: two red cheeks and the bed between them, the axletrees across.
-  if (u > -1.05 && u < 0.95 && av < 0.92) {
-    const red = wrecked ? 'wood' : 'red';
-    if (av > 0.55) {
-      const lit = side * sv + (u > 0.6 ? su : u < -0.75 ? -su : 0) * 0.6;
-      return [red, lit > 0.3 ? 3 : lit < -0.3 ? 1 : 2, 2];
+  // The cascabel, the knob at her breech.
+  const cu = u + 1.55;
+  const cr = Math.hypot(cu, v, dz);
+  if (cr < 0.3) return ['iron', 1, cu / cr, v / cr, dz / cr, 0];
+  // Her trunnions and their iron capsquares, over the cheeks.
+  if (av < CHEEK_V[1] && av > hw - 0.05 && Math.hypot(u, dz) < 0.16) {
+    const t = Math.hypot(u, dz) || 1;
+    return ['iron', 2, u / t, 0, dz / t, 0];
+  }
+  // The trucks: solid wooden wheels on the ends of the axletrees, an iron linchpin at each hub.
+  if (av > TRUCK_V[0] && av < TRUCK_V[1]) {
+    for (const [tu, r] of TRUCKS) {
+      const du = u - tu;
+      const dw = z - r;
+      const d = Math.hypot(du, dw);
+      if (d >= r) continue;
+      const tread = r - d;
+      const outer = TRUCK_V[1] - av;
+      const inner = av - TRUCK_V[0];
+      if (tread < Math.min(outer, inner)) return ['wood', 3, du / d, 0, dw / d, 0];
+      const mark = d < 0.08 ? 2 : d > r * 0.72 ? 1 : 0;
+      return ['wood', 3, 0, outer < inner ? side : -side, 0, mark];
     }
-    if (Math.abs(u + 0.75) < 0.16 || Math.abs(u - 0.6) < 0.16) return ['wood', 2, 2];
-    return [red, 1, 2];
+  }
+  // The axletrees, square timbers across under her cheeks.
+  for (const [tu, r] of TRUCKS) {
+    const du = u - tu;
+    if (Math.abs(du) < 0.13 && av < TRUCK_V[0] + 0.02 && z > r - 0.13 && z < r + 0.12) {
+      const f = [[0.13 - du, 1, 0, 0], [0.13 + du, -1, 0, 0], [r + 0.12 - z, 0, 0, 1], [TRUCK_V[0] + 0.02 - av, 0, side, 0]];
+      f.sort((a, b) => a[0] - b[0]);
+      return ['wood', 4, f[0][1], f[0][2], f[0][3], 0];
+    }
+  }
+  // The cheeks: stepped, on edge either side of her bed.
+  if (av > CHEEK_V[0] && av < CHEEK_V[1] && u > CHEEK.u0 && u < CHEEK.u1 && z > CHEEK.z0 && z < cheekTop(u)) {
+    const f = [[cheekTop(u) - z, 0, 0, 1], [CHEEK_V[1] - av, 0, side, 0], [av - CHEEK_V[0], 0, -side, 0],
+      [CHEEK.u1 - u, 1, 0, 0], [u - CHEEK.u0, -1, 0, 0]];
+    if (u > -0.15 && z > cheekTop(-0.2)) f.push([u + 0.15, -1, 0, 0]);
+    if (u > -0.6 && z > cheekTop(-0.7)) f.push([u + 0.6, -1, 0, 0]);
+    f.sort((a, b) => a[0] - b[0]);
+    return ['red', 5, f[0][1], f[0][2], f[0][3], 0];
+  }
+  // The bed between them, planked across.
+  if (av < CHEEK_V[0] && u > CHEEK.u0 + 0.05 && u < 0.8 && z > 0.28 && z < 0.42) {
+    return ['wood', 6, 0, 0, 1, (((u + 2) * 2.2) % 1) < 0.2 ? 1 : 0];
   }
   return null;
+}
+
+/** The tone of a gun's surface: lit by how squarely it faces the sun (`lit`, -1 to 1), darker where marked. */
+function gunTone(ramp, lit, mark) {
+  if (ramp === 'iron') {
+    if (mark === 2) return 0;
+    const t = lit > 0.93 ? 4 : lit > 0.7 ? 3 : lit > 0.3 ? 2 : 1;
+    return mark ? Math.max(1, t - 1) : t;
+  }
+  if (ramp === 'red') return lit > 0.7 ? 3 : lit > 0.3 ? 2 : 1;
+  if (mark === 2) return 1;
+  const t = lit > 0.7 ? 4 : lit > 0.35 ? 3 : lit > 0 ? 2 : 1;
+  return mark ? t - 1 : t;
 }
 
 /**
@@ -715,7 +780,13 @@ function wreckMat(u, v, art, su, sv) {
 
 const guns = new Map(); // `${art}|${bin}|${wrecked}` -> { cv, shadow, w, h }
 
-/** A gun painted at `art` pixels a unit, lit for sun bin `bin` in its own frame, outlined in its own darker colours. */
+/**
+ * A gun painted at `art` pixels a unit, lit for sun bin `bin` in its own
+ * frame, outlined in its own darker colours. A working gun is seen leaning
+ * (`gunSolid`): each pixel looks down its sight line, from above and from the
+ * bottom of the screen, and shows the first thing of her it meets. Her shadow
+ * is what she covers of the deck, seen straight down.
+ */
 function gunSprite(art, bin, wrecked) {
   const key = `${art}|${bin}|${wrecked ? 1 : 0}`;
   let sp = guns.get(key);
@@ -727,30 +798,58 @@ function gunSprite(art, bin, wrecked) {
   const ramp = new Uint8Array(n);
   const tone = new Int8Array(n);
   const layer = new Uint8Array(n);
+  const part = new Uint8Array(n);
+  const near = new Float32Array(n);
+  const foot = new Uint8Array(n);
+  // Up the screen, in her frame, for the heading this bin stands for.
+  const h = SUN.angle - (bin / BINS) * Math.PI * 2;
+  const eu = -Math.sin(h) * GUN_TILT;
+  const ev = -Math.cos(h) * GUN_TILT;
+  const sx = sun.x * SUN_FLAT;
+  const sy = sun.y * SUN_FLAT;
+  const dz = Math.min(0.04, 0.35 / (art * GUN_TILT));
   for (let j = 1; j < gh - 1; j++) {
     for (let i = 1; i < gw - 1; i++) {
       const u = GUN.u0 + (i - 0.5) / art;
       const v = GUN.v0 + (j - 0.5) / art;
-      const q = wrecked ? wreckMat(u, v, art, sun.x, sun.y) : gunMat(u, v, art, sun.x, sun.y, false);
-      if (!q) continue;
       const k = j * gw + i;
-      ramp[k] = RID[q[0]];
-      tone[k] = q[1];
-      layer[k] = q[2];
+      if (wrecked) {
+        const q = wreckMat(u, v, art, sun.x, sun.y);
+        if (!q) continue;
+        ramp[k] = RID[q[0]];
+        tone[k] = q[1];
+        layer[k] = q[2];
+        foot[k] = 1;
+        continue;
+      }
+      for (let z = 0; z < GUN_TOP; z += dz) if (gunSolid(u, v, z)) { foot[k] = 1; break; }
+      for (let z = GUN_TOP; z > 0; z -= dz) {
+        const q = gunSolid(u - z * eu, v - z * ev, z);
+        if (!q) continue;
+        const [r, pt, nu, nv, nz, mark] = q;
+        ramp[k] = RID[r];
+        tone[k] = gunTone(r, nu * sx + nv * sy + nz * SUN_UP, mark);
+        layer[k] = 1;
+        part[k] = pt;
+        near[k] = z * (1 + GUN_TILT * GUN_TILT) - ((u * eu + v * ev));
+        break;
+      }
     }
   }
   const pix = new Uint32Array(n);
   const sh = new Uint32Array(n);
   for (let k = 0; k < n; k++) {
+    if (foot[k]) sh[k] = SHADOW;
     const L = layer[k];
     if (!L) continue;
     let t = tone[k];
     for (const nb of [k - 1, k + 1, k - gw, k + gw]) {
-      if (layer[nb] < L) { t = art >= 1.5 ? Math.min(t - 2, 1) : t - 1; break; }
+      // An edge: beside nothing, or (close enough to see her parts) beside another part lying further off.
+      const edge = wrecked ? layer[nb] < L : !layer[nb] || (art >= 5 && part[nb] !== part[k] && near[nb] < near[k] - 0.2);
+      if (edge) { t = art >= 1.5 ? Math.min(t - 2, 1) : t - 1; break; }
     }
     const W = WORDS[ramp[k]];
     pix[k] = W[Math.max(0, Math.min(W.length - 1, t))];
-    sh[k] = SHADOW;
   }
   sp = { cv: canvasOf(pix, gw, gh), shadow: canvasOf(sh, gw, gh), w: gw, h: gh };
   if (guns.size > 400) guns.clear();
