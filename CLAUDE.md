@@ -95,7 +95,9 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   `boarding.#strength`. `c.falls` counts his deaths (blood pools are keyed by it). The board queues `notices`, which
   `Combat.#fate` turns into `revived` (with `wounds`) and `overboard` events (a splash, in `game.js`). `lookOf`
   keys a man's look by his wounds (`look.wounds`, `look.tag`), so every sprite cache does too; `figureSprite`
-  draws the peg (his right leg, `LIMB.peg`) and the pinned sleeve (his left arm), `WOUNDS_SMALL` the smaller sets.
+  draws the peg (his right leg, `LIMB.peg`, which `finish` keeps a bare pixel clear of his other leg) and the
+  white sleeve pinned across his chest (his right arm, Nelson's), `WOUNDS_SMALL` the smaller sets; `ShipArt#pose`
+  mirrors a one-armed man's `#stance` so he works left-handed.
 * **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default, which
   the AI keeps). `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
   about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order, except that boarding and

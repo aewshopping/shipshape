@@ -1732,6 +1732,22 @@ export class ShipArt {
    * (to the wheel, up to the masthead) into his own.
    */
   #pose(c, ship, ph, art, K) {
+    const p = this.#stance(c, ship, ph, art, K);
+    if ((c.wounds ?? 0) < 2) return p;
+    // His right arm gone: he does it all left-handed, the pose mirrored so that
+    // whatever he'd hold in his right hand is in his left.
+    const m = ([f, s, ...rest]) => [f, -s, ...rest];
+    const arm = ([f, s, u, from]) => (from == null ? [f, -s, u] : [f, -s, u, -from]);
+    p.hands = [arm(p.hands[1]), arm(p.hands[0])];
+    p.feet = [m(p.feet[1]), m(p.feet[0])];
+    p.look = -(p.look ?? 0);
+    p.props = p.props.map((pr) => ({ ...pr, at: m(pr.at), prims: pr.prims.map((q) => (
+      q.line ? { ...q, line: q.line.map(m) } : q.dot ? { ...q, dot: m(q.dot) } : q.box ? { ...q, box: m(q.box) } : q)) }));
+    return p;
+  }
+
+  /** How a man stands this frame, before any wound of his changes it (see `#pose`). */
+  #stance(c, ship, ph, art, K) {
     const p = {
       hands: [[0.04, -0.29, 0.42], [0.04, 0.29, 0.42]],
       feet: [[0.03, -0.11], [0.03, 0.11]],

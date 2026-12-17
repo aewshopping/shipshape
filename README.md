@@ -221,8 +221,8 @@ and what it hits is what gets damaged.
   the surgeon shoves the body across the deck to the nearest rail and over the side, with a splash. The blood
   stays on the deck. A man brought round isn't what he was:
   * the first time he stands up on a **wooden leg**, and does everything at **75%** of what he could do whole;
-  * killed again, he can be brought round once more, now with his **left arm gone** as well, its empty sleeve
-    pinned across his chest like Lord Nelson's, at **50%**;
+  * killed again, he can be brought round once more, now with his **right arm gone** as well, as Lord Nelson's was, its
+    empty white sleeve pinned across his chest; he works left-handed, at **50%**;
   * killed a third time, he stays dead, and the surgeon puts him straight over the side.
 
   "Everything" means everything: he walks slower, and he loads a gun, pumps, plugs a leak, mends canvas and
@@ -297,8 +297,8 @@ Zoom right in on a ship (pinch, the mouse wheel, or 🔭 a few times) and her wh
 a little pixel-art tar, up to 24 pixels tall: slim, with a small round face, a long jersey striped in his ship's colour
 (blue for the Kestrel, red for the Black Gannet, so you can tell the two crews apart when they're mixed together) and
 short legs. Each has his own hat (a bobble cap, a bandana, a straw hat) or his own hair, some of them in a tarred
-pigtail tied with a ribbon. A man the surgeons have brought round stumps about on a dark wooden peg below the knee,
-and one brought round twice has his empty left sleeve pinned across his chest as well. He looks the same whatever
+pigtail tied with a ribbon. A man the surgeons have brought round stumps about on a long dark wooden peg strapped to
+what's left of his thigh, and one brought round twice has his empty white right sleeve pinned across his chest as well. He looks the same whatever
 his job; only what he's doing changes. Seen side on, his
 leading leg is drawn in front and his knees bend as he walks, crouches or runs (kicking up his heels behind him). You'll see men sponging and ramming home a gun, heaving up the next shot, standing by with
 a glowing linstock, clapping their hands to their ears as the gun goes off, throwing their weight up and down on a
