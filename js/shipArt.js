@@ -666,22 +666,40 @@ function gunMat(u, v, art, su, sv, wrecked) {
 /**
  * A gun knocked clean off her carriage, the carriage thrown over on its back:
  * seen from above and a little to one side, its bed's underside and red
- * cheeks, the axletrees across it and all four trucks up in the air, spokes
- * and all (the near pair larger, the far pair beyond the bed), with the barrel
- * rolled half under it. [ramp, tone, layer] or null.
+ * cheeks, the axletrees across it and all four trucks up in the air (the near
+ * pair larger, the far pair beyond the bed), with the barrel rolled half under
+ * it. Each truck is a flat wheel turned on edge and seen in perspective: its
+ * outer face an ellipse (iron tyre, wooden spokes, iron hub), and behind it
+ * the width of its tread, the iron tyre, running back toward the carriage.
+ * [ramp, tone, layer] or null.
  */
+const WRECK_WHEELS = [[-0.75, -1.0, 0.44, -1], [0.6, -1.0, 0.44, -1], [-0.75, 0.92, 0.36, 1], [0.6, 0.92, 0.36, 1]]; // u, v of each outer face, radius, which way it faces
+const WHEEL_SQUASH = 0.55; // how far round the wheel's face is turned toward us
+const WHEEL_TREAD = 0.24;  // units of tread showing behind the face
+
 function wreckMat(u, v, art, su, sv) {
   const px = 1 / art;
-  for (const [wu, wv, r] of [[-0.75, -0.92, 0.44], [0.6, -0.92, 0.44], [-0.75, 0.86, 0.36], [0.6, 0.86, 0.36]]) {
-    const du = u - wu;
-    const dv = v - wv;
-    const d = Math.hypot(du, dv);
-    if (d >= r) continue;
-    const L = wv < 0 ? 5 : 4; // the near pair over the far
-    if (d < Math.max(px * 0.7, 0.1)) return ['iron', 2, L];
-    if (d > r - Math.max(px, 0.09)) return ['iron', 1, L];
-    if (Math.abs(Math.sin(Math.atan2(dv, du) * 2)) < 0.28) return ['wood', 2, L];
-    return ['wood', du * su + dv * sv > 0 ? 5 : 4, L];
+  for (const [wu, wv, r, out] of WRECK_WHEELS) {
+    const L = out < 0 ? 5 : 4; // the near pair over the far
+    const ru = r;
+    const rv = r * WHEEL_SQUASH;
+    const du = (u - wu) / ru;
+    if (Math.abs(du) >= 1) continue;
+    // Its face: tyre round the edge, hub in the middle, spokes between.
+    const fv = (v - wv) / rv;
+    const d = Math.hypot(du, fv);
+    if (d < 1) {
+      const edge = Math.min(Math.abs(1 - Math.abs(du)) * ru, (Math.sqrt(1 - du * du) - Math.abs(fv)) * rv);
+      if (edge < Math.max(px * 0.9, 0.07)) return ['iron', 1, L];
+      if (Math.hypot(du * ru, fv * rv) < Math.max(px * 0.8, 0.09)) return ['iron', 2, L];
+      const a = Math.atan2(fv, du);
+      if (Math.abs(Math.sin(a * 3)) < 0.3) return ['wood', 2, L];
+      return ['wood', 4, L];
+    }
+    // Its tread, the face swept back toward the carriage: the iron tyre, catching the sun on one side.
+    const h = rv * Math.sqrt(1 - du * du);
+    const inner = wv - out * WHEEL_TREAD;
+    if (v > Math.min(wv, inner) - h && v < Math.max(wv, inner) + h) return ['iron', du * su > 0.35 ? 3 : 2, L];
   }
   // The axletrees, right across her upturned bed to the wheels at either end.
   if ((Math.abs(u + 0.75) < 0.14 || Math.abs(u - 0.6) < 0.14) && Math.abs(v + 0.03) < 0.9) return ['wood', 1, 3];
