@@ -376,4 +376,31 @@ export const RAFT = Object.freeze({
   drift: 0.6,           // per second, the share of its way a raft loses
 });
 
+/**
+ * Sending hands between ships: to a consort, or to take possession of a ship
+ * that has struck. Alongside, they swing across on lines; otherwise they pull
+ * across in a ship's boat, which goes straight for her, and can be fired on,
+ * run down or sunk on the way.
+ */
+export const TRANSFER = Object.freeze({
+  minCrew: 5,           // hands each ship must be left with (or the strike limit and one more, if that's more)
+  maxOps: 3,            // parties a ship may have away at once, so she can't fill the sea with boats
+  swingGap: 6,          // hull to hull gap the men swing across rather than take to a boat (as GRAPPLE.cross)
+  muster: 2,            // seconds at most the party takes to gather at the rail before the boat is away
+  boatSpeed: 24,        // units / second: 12 knots, under oars
+  boatAccel: 30,        // units / second each second: they bend to the oars at once
+  boatTurn: 4,          // radians / second the boat can turn: she spins on her own length
+  boatLength: 7,        // her length, bow to stern
+  boatBeam: 2.6,        // and her beam
+  boatHeight: 1.4,      // shot lower than this over the water strikes her
+  arrive: 2,            // a boat this near a ship's hull comes alongside her
+  // What shot does to a boat. A round shot stoves her in; chain shot (made for the rigging) seldom finds
+  // her low hull; grape kills the men as on any deck (AMMO.grape.killChance a ball).
+  roundSink: 0.85,      // chance a round shot striking her sends her down
+  roundKill: 0.3,       // chance each man aboard her is killed by it, or by the splinters
+  chainSink: 0.15,
+  chainKill: 0.08,
+  gunsAt: 2,            // guns of a ship that may fire at one boat each AIM.memory seconds
+});
+
 export const SIDES = ['port', 'starboard'];

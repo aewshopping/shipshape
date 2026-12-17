@@ -51,9 +51,10 @@ export class Ship {
     // until changed. "Fire as she bears" (one order, kept for each battery), grapple the enemy
     // when she's in reach, and board her. Board starts off: grappled, her hands stand to repel
     // boarders on her own deck until her captain gives the order to go over. Surrender (strike her
-    // colours to the enemy alongside) is given for one turn only, and only means anything while she's grappled.
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false };
+    // colours: to the enemy alongside or aboard, else to whoever comes to take her) is given for one
+    // turn only, and so are transfers (`{ to, n }`: send n hands to another ship), set going as she sails.
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [] };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
@@ -73,6 +74,15 @@ export class Ship {
     if (this.sinking) return null;
     if (this.alive) return this.team;
     return this.captured && this.capturedBy ? this.capturedBy.team : null;
+  }
+
+  /**
+   * Struck to nobody, and still afloat: her people are out of the fight, but
+   * keep her pumped, plugged and mended and tend their wounded, until someone
+   * comes to take possession of her.
+   */
+  get surrendered() {
+    return this.struck && !this.captured && !this.sinking;
   }
 
   /** How many hands she sailed with. */
@@ -211,6 +221,7 @@ export class Ship {
     // Only the order to strike her colours is for this turn alone.
     this.activeOrders = { ...this.orders };
     this.orders.surrender = false;
+    this.orders.transfers = [];
     // The plan always starts from the speed the ship actually has now.
     this.active = { ...this.command, v0: this.speed, steer: steerFactor(this) };
   }
@@ -277,6 +288,7 @@ export class Ship {
       else this.contacts.set(id, t - dt);
     }
     if (this.alive) this.board.update(dt, { facing: this.#facing(), active: this.#activeSides(), ...this.melee });
+    else if (this.surrendered) this.board.update(dt, { struck: true });
     else this.board.updateAway(dt);
   }
 
@@ -287,10 +299,11 @@ export class Ship {
     this.sinkTime = 0;
   }
 
-  /** Too few hands left to work her: she strikes her colours. */
+  /** She strikes her colours: too few hands or guns left to fight her, or by her captain's order. */
   strike() {
     this.alive = false;
     this.struck = true;
+    this.board.assignTimer = 0; // the guns and muskets are left at once
   }
 
   /** Carried by boarders: she strikes to `by`, and her people are made prisoner. */
@@ -300,7 +313,7 @@ export class Ship {
     this.capturedBy = by;
   }
 
-  /** Retaken by her own side: she hoists her colours again and fights on. */
+  /** Retaken by her own side (or hands of her side come aboard her after she struck): she hoists her colours again and fights on. */
   retake() {
     this.alive = true;
     this.struck = false;
@@ -322,8 +335,8 @@ export class Ship {
     this.capturedBy = null;
     this.prize = null;
     this.active = null;
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [] };
     this.command = commandFromUV(holdSpeedU(this), 0, this);
   }
 
