@@ -169,10 +169,13 @@ export class Ship {
    * Which batteries could bear on the enemy soon, so their guns are manned
    * first: those whose arc the enemy could come into, and within whose range,
    * inside GUNS.activeHorizon, with her turning as hard as she can and him
-   * going anywhere at the speed he has. It errs on the side of manning a gun.
+   * going anywhere at the speed he has. It errs on the side of manning a gun,
+   * so with him near, both may: `lead` is then the one he bears on now, or
+   * nearest to, which is manned first.
    */
   #activeSides() {
-    const out = { port: false, starboard: false };
+    const out = { port: false, starboard: false, lead: null };
+    let best = Infinity;
     // In a fleet action any enemy ship may come to bear; in a duel there's only the one.
     for (const foe of this.foes ?? [this.foe]) {
       if (!foe || !foe.alive || foe.side === this.side) continue;
@@ -186,7 +189,14 @@ export class Ship {
         const beam = side === 'starboard' ? Math.PI / 2 : -Math.PI / 2;
         const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - GUNS.arcHalf;
         const reach = GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + SHIP.length / 2 + closing;
-        if (d <= reach && off <= swing) out[side] = true;
+        if (d > reach || off > swing) continue;
+        out[side] = true;
+        // Dead ahead or astern he's as near one beam as the other: the side he's on leads.
+        const lean = off - (side === (l.y >= 0 ? 'starboard' : 'port') ? 1e-6 : 0);
+        if (lean < best) {
+          best = lean;
+          out.lead = side;
+        }
       }
     }
     return out;

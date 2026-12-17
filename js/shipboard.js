@@ -925,14 +925,18 @@ export class Shipboard {
     // Guns: the active guns, those that could bear on the enemy soon, are
     // manned (loaded ones first) and loaded; the idle ones are loaded, and
     // once loaded are manned only by spare hands: after all the other gun
-    // work, and before the muskets if those come later.
+    // work, and before the muskets if those come later. With the enemy close
+    // both batteries may be active: the one he bears on now (`lead`, else the
+    // side he's on) is served first, loaded and loading, before the other.
     const spare = Math.max(rank('activeGuns'), rank('idleGuns'), rank('muskets')) + 0.6;
+    const lead = active?.lead ?? facing;
     for (const g of this.guns) {
       if (!g.working) continue;
       const needs = g.loaded !== this.ammo[g.side];
       const live = active ? active[g.side] : !facing || g.side === facing;
       const duty = live ? 'activeGuns' : 'idleGuns';
-      const priority = live ? rank('activeGuns') + (needs ? 0.1 : 0) : needs ? rank('idleGuns') : spare;
+      const after = lead && g.side !== lead ? 0.2 : 0;
+      const priority = live ? rank('activeGuns') + after + (needs ? 0.1 : 0) : needs ? rank('idleGuns') : spare;
       const job = needs ? 'gun' : 'standby';
       const slots = [];
       for (let k = 0; k < CREW.gunCrew; k++) {
