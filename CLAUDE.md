@@ -97,7 +97,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   `Combat.#fate` turns into `revived` (with `wounds`) and `overboard` events (a splash, in `game.js`). `lookOf`
   keys a man's look by his wounds (`look.wounds`, `look.tag`), so every sprite cache does too; `figureSprite`
   draws the peg (his right leg, `LIMB.peg`, under the inner half of his thigh, a pixel of outline from his good leg)
-  and the white sleeve (`SLEEVE`) hanging to the elbow and folded up to a pin on his chest (his right arm, Nelson's), `WOUNDS_SMALL` the smaller sets; `ShipArt#pose`
+  and the white sleeve (`SLEEVE`) hanging to the elbow and folded back up at 45° to a pin on his chest (his right arm, Nelson's), `WOUNDS_SMALL` the smaller sets; `ShipArt#pose`
   mirrors a one-armed man's `#stance` so he works left-handed.
 * **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default, which
   the AI keeps). `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's

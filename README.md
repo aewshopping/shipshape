@@ -222,7 +222,7 @@ and what it hits is what gets damaged.
   stays on the deck. A man brought round isn't what he was:
   * the first time he stands up on a **wooden leg**, and does everything at **75%** of what he could do whole;
   * killed again, he can be brought round once more, now with his **right arm gone** as well, as Lord Nelson's was, its
-    empty white sleeve folded up at the elbow and pinned across his chest; he works left-handed, at **50%**;
+    empty white sleeve folded sharply back up at the elbow and pinned across his chest; he works left-handed, at **50%**;
   * killed a third time, he stays dead, and the surgeon puts him straight over the side.
 
   "Everything" means everything: he walks slower, and he loads a gun, pumps, plugs a leak, mends canvas and
@@ -294,7 +294,7 @@ runs out from her stem, and her two pumps stand on the centreline, each an iron-
 across it and a handle at each end (the forward pump's brake lies across her, the after one's fore and aft).
 
 Zoom right in on a ship (pinch, the mouse wheel, or 🔭 a few times) and her whole crew is there at work. Each man is
-a little pixel-art tar, up to 24 pixels tall: slim, with a small round face, a long jersey striped in his ship's colour
+a little pixel-art tar, up to 24 pixels tall: slim, with a small round face, a long jersey striped all the way round, sleeves and back too, in his ship's colour
 (blue for the Kestrel, red for the Black Gannet, so you can tell the two crews apart when they're mixed together) and
 short legs. Each has his own hat (a bobble cap, a bandana, a straw hat) or his own hair, some of them in a tarred
 pigtail tied with a ribbon. A man the surgeons have brought round stumps about on a long dark wooden peg strapped to
