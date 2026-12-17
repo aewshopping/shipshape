@@ -178,7 +178,8 @@ export const HELM = Object.freeze({
 export const HOLD = Object.freeze({
   capacity: 100,
   waterline: 2.2,       // a ball striking lower than this holes her below the waterline
-  pumps: [[12.6, 0], [-14.4, 0]], // one pump forward, one aft (abaft the wheel): a shot can wreck one
+  pumps: [[12.6, 0, Math.PI / 2], [-14.4, 0, 0]], // x, y and the line of the brake (radians from fore and aft):
+                        // one pump forward, its brake athwartships, one aft (abaft the wheel); a shot can wreck one
   pumpCrew: 2,          // crew per pump
   pumpRate: 0.35,       // water per second pumped by each crew member
   plugRate: 0.0175,     // leak stopped per second by each carpenter (a pair works a leak: alone, he takes twice as long)...

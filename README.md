@@ -269,8 +269,9 @@ in sight beside it. Tap ✕ or press **Escape** to close it.
 ### On the map
 
 Each ship flies a pennant from her mainmast and an ensign that flutters from the staff over her stern, both in
-her side's colours (hauled down when she strikes); a gilded figurehead looks out from under her bowsprit, and her
-two pumps stand on the centreline, each an iron-hooped barrel with a long brake across it and a handle at each end.
+her side's colours (hauled down when she strikes); a gilded figurehead looks out from under her bowsprit, which
+runs out from her stem, and her two pumps stand on the centreline, each an iron-hooped barrel with a long brake
+across it and a handle at each end (the forward pump's brake lies across her, the after one's fore and aft).
 
 Zoom right in on a ship (pinch, the mouse wheel, or 🔭 a few times) and her whole crew is there at work. Each man is
 a little pixel-art tar, up to 24 pixels tall, in a jersey striped in his ship's colour (blue for the Kestrel, red for the Black Gannet, so you can

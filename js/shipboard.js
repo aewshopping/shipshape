@@ -134,7 +134,7 @@ export class Shipboard {
     }
 
     // repair: progress (0-1) rebuilding a wrecked pump.
-    this.pumps = HOLD.pumps.map(([x, y], id) => ({ id, x, y, crew: 0, working: true, repair: 0, isPump: true }));
+    this.pumps = HOLD.pumps.map(([x, y, turn = 0], id) => ({ id, x, y, turn, crew: 0, working: true, repair: 0, isPump: true }));
     this.masts = MASTS.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0, fallAge: 0 }));
     this.holes = [];      // { id, x, y, leak, start, size, below, patched }
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
@@ -871,7 +871,7 @@ export class Shipboard {
     for (let k = 0; k < HOLD.pumpCrew; k++) {
       for (const p of this.pumps) {
         if (!p.working || hands++ >= pumpHands) continue;
-        add(rank('pumps'), slot(`p${p.id}.${k}`, 'pump', p.x + (k ? 0.9 : -0.9), p.y, p, 'pumps'));
+        add(rank('pumps'), slot(`p${p.id}.${k}`, 'pump', p.x + Math.cos(p.turn) * (k ? 0.9 : -0.9), p.y + Math.sin(p.turn) * (k ? 0.9 : -0.9), p, 'pumps'));
       }
     }
 

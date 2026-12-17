@@ -171,8 +171,8 @@ function fallenAt(dx, ly, m, px, sx, sy) {
 /**
  * A chain pump at (dx, dy) from its middle: the round barrel hooped with
  * iron, the brass boss of its sprocket in the middle, and the long brake
- * fore and aft across it with a cross handle at each end, where her hands
- * stand to heave. Smashed, a scatter of broken staves.
+ * across it along the pump's own line (`pm.turn`), with a cross handle at
+ * each end where her hands stand to heave. Smashed, a scatter of broken staves.
  */
 function pumpAt(dx, dy, pm, px, sx, sy) {
   const r = Math.hypot(dx, dy);
@@ -180,13 +180,18 @@ function pumpAt(dx, dy, pm, px, sx, sy) {
     if (r < 0.7 && hash(Math.floor((dx + pm.x) * 4), Math.floor(dy * 4), pm.id) > 0.3) return r < 0.3 ? ['iron', 1, LAYER.fitting, 60 + pm.id] : ['wood', r < 0.5 ? 1 : 2, LAYER.fitting, 60 + pm.id];
     return null;
   }
+  // Along the brake (u) and across it (v), and the sun likewise.
+  const c = Math.cos(pm.turn ?? 0);
+  const s = Math.sin(pm.turn ?? 0);
+  const u = dx * c + dy * s;
+  const v = -dx * s + dy * c;
+  const sv = -sx * s + sy * c;
   const lit = r > 0 ? (dx * sx + dy * sy) / r : 0;
-  const brake = Math.abs(dy) < Math.max(px * 0.55, 0.14) && Math.abs(dx) < 0.86;
   // The boss over everything, then the brake across the barrel.
   if (r < 0.2) return ['gold', lit > 0.2 ? 3 : 2, LAYER.fitting, 64 + pm.id];
-  if (brake) return ['wood', dy * sy > 0 ? 5 : 3, LAYER.fitting, 62 + pm.id];
+  if (Math.abs(v) < Math.max(px * 0.55, 0.14) && Math.abs(u) < 0.86) return ['wood', v * sv > 0 ? 5 : 3, LAYER.fitting, 62 + pm.id];
   // The handles across the ends of the brake.
-  if (Math.abs(dx) > 0.72 && Math.abs(dx) < 0.86 && Math.abs(dy) < 0.4) return ['wood', 4, LAYER.fitting, 62 + pm.id];
+  if (Math.abs(u) > 0.72 && Math.abs(u) < 0.86 && Math.abs(v) < 0.4) return ['wood', 4, LAYER.fitting, 62 + pm.id];
   if (r < 0.6) {
     // The iron rim of the barrel and a hoop inside it; lit staves between.
     if (r > 0.6 - Math.max(px, 0.12)) return ['iron', lit > 0.3 ? 2 : 1, LAYER.fitting, 60 + pm.id];
@@ -264,8 +269,11 @@ function matAt(lx, ly, T, art, sx, sy, b, struck) {
     if (art < 1.6) return [T.sail, lit > 0.6 ? 3 : 2, LAYER.sail, id];
     return [T.sail, lit > 0.86 ? 3 : lit > 0.6 ? 2 : 1, LAYER.sail, id];
   }
-  // Bowsprit and jib-boom.
-  if (lx > 13 && lx < 19.6 && Math.abs(ly) < Math.max(px * 0.55, 0.3)) return ['wood', ly * sy > 0.05 ? 5 : 3, LAYER.fitting, 30];
+  // Bowsprit and jib-boom, run out from her stem over the rail, an iron band where it's seated.
+  if (lx > 16.1 && lx < 19.6 && Math.abs(ly) < Math.max(px * 0.55, 0.3)) {
+    if (lx < 16.1 + Math.max(px, 0.22)) return ['iron', 1, LAYER.fitting, 30];
+    return ['wood', ly * sy > 0.05 ? 5 : 3, LAYER.fitting, 30];
+  }
   if (art >= 1.2) {
     const q = figureheadAt(lx, ly, px, sx, sy);
     if (q) return q;
@@ -1432,7 +1440,8 @@ export class ShipArt {
         // Heaving on the brake: hauled up high as his end rises, then thrown
         // down with his whole weight, knees bent, as it falls; the men at the
         // two ends work against each other.
-        const hv = this.#pumpBeat(g) * (c.x < g.x ? -1 : 1);
+        const end = (c.x - g.x) * Math.cos(g.turn ?? 0) + (c.y - g.y) * Math.sin(g.turn ?? 0);
+        const hv = this.#pumpBeat(g) * (end < 0 ? -1 : 1);
         const up = 0.62 + 0.3 * hv;
         p.hands = [[0.4, -0.16, up], [0.4, 0.16, up]];
         p.feet = [[0.14, -0.14], [-0.1, 0.14]];
