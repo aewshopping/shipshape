@@ -19,20 +19,31 @@ const SHOT_ICONS = {
     .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.4" ${IRON}/><circle cx="${x - 1}" cy="${y - 1.1}" r="0.9" ${SHINE}/>`).join('')}</svg>`,
 };
 
-/** A prize to decide: her prize crew (while lashed alongside), then sail or scuttle. */
-const PRIZE_BOX = `<div class="prize">
-          <p class="prize-q"></p>
-          <div class="prize-crew">
-            <span>Prize crew</span>
-            <button class="step less" type="button" aria-label="Fewer hands">−</button>
-            <b class="prize-n"></b>
-            <button class="step more" type="button" aria-label="More hands">+</button>
-          </div>
-          <div class="btn-row">
-            <button class="btn prize-sail" type="button">⛵ Sail her</button>
-            <button class="btn alt prize-scuttle" type="button">🔥 Scuttle her</button>
-          </div>
-        </div>`;
+/**
+ * The crew orders button's picture: a speaking trumpet in pixels, brass lit
+ * from the upper left, its bell to the right, outlined dark like the map.
+ */
+const TRUMPET = (() => {
+  const W = 16;
+  const H = 12;
+  const mid = 5.5;
+  // Half the width of the horn at each column: the mouthpiece, the long tube, then the flare of the bell.
+  const half = (x) => (x === 0 ? 2.6 : x < 6 ? 1.6 : 1.6 + ((x - 5) / 10) ** 1.6 * 4.1);
+  const inside = (x, y) => x >= 0 && x < W && Math.abs(y + 0.5 - mid - 0.5) <= half(x);
+  const rects = [];
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!inside(x, y)) continue;
+      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+      const top = !inside(x, y - 2);
+      const col = edge ? '#3a2300' : x === W - 1 ? '#7a4a00' : top ? '#fff0a8' : y > mid + 0.5 ? '#c27a0e' : '#f0a21c';
+      rects.push(`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col}"/>`);
+    }
+  }
+  // The lanyard it hangs by.
+  for (const [x, y] of [[3, 8], [4, 9], [5, 10], [6, 10], [7, 10], [8, 9]]) rects.push(`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="#e8e0c8"/>`);
+  return `<svg viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges">${rects.join('')}</svg>`;
+})();
 
 export class UI {
   constructor() {
@@ -53,6 +64,12 @@ export class UI {
     this.grappleBtn = $('#btn-grapple');
     this.boardBtn = $('#btn-board');
     this.surrenderBtn = $('#btn-surrender');
+    this.transferBtn = $('#btn-transfer');
+    this.ordersBtn = $('#btn-orders');
+    this.orderSet = $('#order-set');
+    this.ordersBtn.querySelector('.trumpet-ico').innerHTML = TRUMPET;
+    this.ordersBtn.addEventListener('click', () => this.toggleOrderSet());
+    this.sheet = $('#sheet');
     this.cardShips = {
       player: $('.card.player .card-ship'),
       enemy: $('.card.enemy .card-ship'),
@@ -327,6 +344,17 @@ export class UI {
   onBoard(cb) {
     this.boardBtn.addEventListener('click', cb);
   }
+  onTransfer(cb) {
+    this.transferBtn.addEventListener('click', cb);
+  }
+
+  /** Show or hide the crew orders (the speaking trumpet): `open` true or false, or flip them. */
+  toggleOrderSet(open = this.orderSet.classList.contains('hidden')) {
+    this.orderSet.classList.toggle('hidden', !open);
+    this.ordersBtn.classList.toggle('open', open);
+    this.ordersBtn.setAttribute('aria-expanded', String(open));
+    if (!open && this.surrenderBtn.classList.contains('confirm')) this.disarmSurrender?.();
+  }
 
   /**
    * Strike her colours: giving the order takes two taps (the first arms the
@@ -401,16 +429,25 @@ export class UI {
   }
 
   /**
-   * The grapple, board-or-defend and strike toggles. Board or defend and
-   * strike are only there while she's in a grapple (`grappled`).
+   * The crew orders: grapple, board or defend (only while she's in a grapple,
+   * `grappled`), strike, and transfer (`transfers`: parties ordered across this
+   * turn; `picking`: choosing the ship to send them to). A gold dot on the
+   * trumpet tells of any order given while they're hidden.
    */
-  setBoarding({ grapple, board, surrender = false, enabled, grappled = true }) {
+  setBoarding({ grapple, board, surrender = false, enabled, grappled = true, transfers = 0, picking = false }) {
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled;
     this.surrenderBtn.disabled = !enabled;
+    this.transferBtn.disabled = !enabled;
     this.boardBtn.classList.toggle('hidden', !grappled);
-    this.surrenderBtn.classList.toggle('hidden', !grappled);
-    if ((!grappled || !enabled) && this.surrenderBtn.classList.contains('confirm')) this.disarmSurrender?.();
+    if (!enabled && this.surrenderBtn.classList.contains('confirm')) this.disarmSurrender?.();
+    const on = picking || transfers > 0;
+    this.transferBtn.classList.toggle('on', on);
+    this.transferBtn.setAttribute('aria-pressed', String(on));
+    const tw = this.transferBtn.querySelector('.order-word');
+    const tt = picking ? 'Tap ship' : transfers ? `${transfers} to go` : 'Transfer';
+    if (tw.textContent !== tt) tw.textContent = tt;
+    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || (grappled && board) || surrender || transfers || picking));
     this.surrenderBtn.classList.toggle('on', surrender);
     this.surrenderBtn.setAttribute('aria-pressed', String(surrender));
     this.#surrenderWord();
@@ -532,71 +569,83 @@ export class UI {
   }
 
   /**
-   * Ships taken while the battle goes on: before anyone plans, each captor
-   * chooses to sail his prize as one of his own ships, or scuttle her.
-   * `prizes`: each { name, admiral (named in a two-player game), canSplit,
-   * aboard, min, max, why (what stops her sailing, if anything), goHome
-   * (his men aboard her have a ship to go back to), sail(n), scuttle() }. `onDone` once every prize is decided.
+   * The sheet at the foot of the screen, in place of the buttons, for sending
+   * hands between two ships (or settling a prize). `ships`: the two, each
+   * { name, team, zoom() } (the chip opens and closes her condition panel);
+   * `counts(n)`: the hands each would have with `n` sent; `n`, `min`, `max`
+   * and `step` (whether `n` can be changed) for the stepper; `note(n)`: a line
+   * under it; `buttons`: each { label (text, or `(n) => text`), cls, act(n),
+   * disabled }. With no ships it's only a question and its buttons.
    */
-  showPrizes(prizes, onDone) {
-    this.overlay.innerHTML = `
-      <div class="panel has-prize prizes">
-        <h2>Prize Taken!</h2>
-        ${prizes.map(() => PRIZE_BOX).join('')}
-      </div>`;
-    this.overlay.classList.remove('hidden', 'curtain');
-    const boxes = this.overlay.querySelectorAll('.prize');
-    let left = prizes.length;
-    const decided = () => {
-      if (--left > 0) return;
-      setTimeout(() => {
-        this.hideOverlay();
-        onDone();
-      }, 900);
+  showSheet({ question, ships = null, counts = null, n = 0, min = 0, max = 0, step = true, note = () => '', buttons = [] }) {
+    const el = this.sheet;
+    el.innerHTML = `
+      <p class="sheet-q"></p>
+      ${ships ? `<div class="sheet-crew">
+        <button class="ship-chip a" type="button"><span class="chip-name"></span><span class="chip-n"><b></b><i aria-hidden="true">🔍</i></span></button>
+        <div class="sheet-step">
+          <button class="step less" type="button" aria-label="Fewer hands">−</button>
+          <b class="sheet-n" aria-live="polite"></b>
+          <button class="step more" type="button" aria-label="More hands">+</button>
+        </div>
+        <button class="ship-chip b" type="button"><span class="chip-name"></span><span class="chip-n"><b></b><i aria-hidden="true">🔍</i></span></button>
+      </div>` : ''}
+      <p class="sheet-note"></p>
+      <div class="sheet-btns"></div>`;
+    el.querySelector('.sheet-q').textContent = question;
+    const btns = buttons.map((b) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `sbtn ${b.cls ?? ''}`;
+      btn.disabled = !!b.disabled;
+      btn.addEventListener('click', () => b.act(n));
+      el.querySelector('.sheet-btns').appendChild(btn);
+      return [btn, b];
+    });
+    const show = () => {
+      if (ships) {
+        const [na, nb] = counts(n);
+        ships.forEach((ship, i) => {
+          const chip = el.querySelector(i ? '.ship-chip.b' : '.ship-chip.a');
+          chip.querySelector('.chip-name').textContent = ship.name; // the players' own names: text, never markup
+          chip.querySelector('b').textContent = `👤 ${i ? nb : na}`;
+          chip.dataset.team = ship.team;
+          chip.setAttribute('aria-label', `${ship.name}: ${i ? nb : na} hands. Show her condition`);
+        });
+        el.querySelector('.sheet-n').textContent = step ? `${n} ⇨` : '⇨';
+        el.querySelector('.sheet-step').classList.toggle('fixed', !step);
+        el.querySelector('.less').disabled = !step || n <= min;
+        el.querySelector('.more').disabled = !step || n >= max;
+      }
+      el.querySelector('.sheet-note').textContent = note(n);
+      for (const [btn, b] of btns) btn.textContent = typeof b.label === 'function' ? b.label(n) : b.label;
     };
-    prizes.forEach((prize, i) => {
-      const who = prize.admiral ? `${prize.admiral}: the` : 'The';
-      const why = { hands: 'Too few hands aboard to work her: scuttle her?', guns: 'Her guns are all out of action: scuttle her?' }[prize.why];
-      this.#prizeBox(boxes[i], {
-        ...prize,
-        question: why ? `${who} ${prize.name} is yours. ${why}` : `${who} ${prize.name} is yours. Sail her into the fight, or scuttle her?`,
-        sailed: (n) => (prize.canSplit ? `The ${prize.name} hoists your colours, with ${n} of your hands aboard her.` : `The ${prize.name} hoists your colours.`),
-        scuttled: `The ${prize.name} goes to the bottom. ${prize.goHome ? 'Your men go back to their ship; hers take' : 'Everyone aboard her takes'} to a raft.`,
-      }, decided);
+    if (ships) {
+      el.querySelector('.less').addEventListener('click', () => { n = Math.max(min, n - 1); show(); });
+      el.querySelector('.more').addEventListener('click', () => { n = Math.min(max, n + 1); show(); });
+      ships.forEach((ship, i) => el.querySelector(i ? '.ship-chip.b' : '.ship-chip.a').addEventListener('click', () => ship.zoom()));
+    }
+    show();
+    el.classList.remove('hidden');
+    document.body.classList.add('sheet-open');
+  }
+
+  /** Light up the chip of the ship whose condition panel is open (0 or 1; null for neither). */
+  setSheetZoom(i) {
+    this.sheet.querySelectorAll('.ship-chip').forEach((chip, k) => {
+      chip.classList.toggle('on', k === i);
+      chip.setAttribute('aria-pressed', String(k === i));
     });
   }
 
-  /**
-   * One prize to decide: sail her (with a prize crew from `min` to `max`
-   * while the ships are lashed together) or scuttle her.
-   */
-  #prizeBox(el, prize, onDecided = () => {}) {
-    el.querySelector('.prize-q').textContent = prize.question;
-    el.querySelector('.prize-crew').classList.toggle('hidden', !prize.canSplit || !!prize.why);
-    const lo = prize.min ?? 1;
-    let n = Math.max(lo, Math.min(prize.max, prize.aboard || Math.ceil((lo + prize.max) / 2)));
-    const show = () => {
-      el.querySelector('.prize-n').textContent = `${n}`;
-      el.querySelector('.less').disabled = n <= lo;
-      el.querySelector('.more').disabled = n >= prize.max;
-    };
-    show();
-    el.querySelector('.less').addEventListener('click', () => { n = Math.max(lo, n - 1); show(); });
-    el.querySelector('.more').addEventListener('click', () => { n = Math.min(prize.max, n + 1); show(); });
-    const sail = el.querySelector('.prize-sail');
-    sail.disabled = !!prize.why;
-    const done = (msg) => {
-      el.replaceChildren(Object.assign(document.createElement('p'), { className: 'subtitle prize-done', textContent: msg }));
-      onDecided();
-    };
-    sail.addEventListener('click', () => {
-      prize.sail(n);
-      done(prize.sailed(n));
-    }, { once: true });
-    el.querySelector('.prize-scuttle').addEventListener('click', () => {
-      prize.scuttle();
-      done(prize.scuttled);
-    }, { once: true });
+  get sheetOpen() {
+    return !this.sheet.classList.contains('hidden');
+  }
+
+  hideSheet() {
+    this.sheet.classList.add('hidden');
+    this.sheet.replaceChildren();
+    document.body.classList.remove('sheet-open');
   }
 
   /** The water in her hold, in a small bar floating above a ship. */

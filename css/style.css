@@ -287,8 +287,10 @@ body.deck-open .card-open { transform: rotate(180deg); }
 
 /* The shot for each battery either side of the one Fire button: port on the left, starboard on the right. */
 #gun-row { gap: 8px; align-items: stretch; width: min(392px, 100%); padding: 0 8px; }
-/* Standing orders for boarding, small, at the left over the guns. */
-#order-row { justify-content: flex-start; gap: 8px; width: min(392px, 100%); padding: 0 8px; }
+/* Crew orders, at the left over the guns: the speaking trumpet, which opens the orders themselves beside it. */
+#order-row { justify-content: flex-start; align-items: stretch; gap: 6px; width: min(392px, 100%); padding: 0 8px; }
+#order-set { display: flex; gap: 6px; }
+#order-set.hidden { display: none; }
 
 .fire-btn,
 .ammo-btn,
@@ -386,19 +388,37 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .ammo-count:empty { display: none; }
 .ammo-count.wait { background: rgba(0, 0, 0, 0.6); color: var(--gold); }
 
-/* Grapple, and board or defend: lit up gold when given. */
+/* Grapple, board or defend, strike and transfer: a picture over a word, lit up gold when given. */
 .order-btn {
-  min-height: 44px;
-  padding: 2px 12px 2px 8px;
-  gap: 6px;
+  flex-direction: column;
+  width: 70px;
+  min-height: 52px;
+  padding: 3px 2px 2px;
+  gap: 1px;
   border-radius: 14px;
   color: var(--ink-dim);
   border-color: rgba(255, 255, 255, 0.14);
 }
-.order-ico { width: 24px; height: 24px; flex: 0 0 24px; }
+.order-ico { width: 22px; height: 22px; flex: 0 0 22px; }
 .order-word { font-size: 15px; font-weight: 800; white-space: nowrap; }
+/* The speaking trumpet that shows and hides them: small, with a gold dot while any order is given. */
+.order-btn.trumpet { width: 52px; padding: 0; }
+.trumpet-ico { display: block; width: 32px; height: 24px; }
+.trumpet-ico svg { display: block; width: 100%; height: 100%; }
+.order-btn.trumpet.open { border-color: var(--gold); }
+.order-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5);
+}
+.order-dot.hidden { display: none; }
 .order-btn.on { background: var(--gold); color: #3a2300; border-color: #fff3c4; }
-/* Board or defend, and strike, only while she's in a grapple. */
+/* Board or defend only while she's in a grapple. */
 .order-btn.hidden { display: none; }
 /* Strike her colours: red while armed for the second tap, and once given. */
 #btn-surrender.confirm { background: #8a2a2a; color: #fff; border-color: #ffb3ad; }
@@ -674,30 +694,72 @@ button {
   box-shadow: 0 6px 0 #275a73, 0 10px 22px rgba(0, 0, 0, 0.3);
 }
 
-/* A prize taken: sail her (choosing her prize crew while the ships are still lashed together) or scuttle her. */
-.prize {
-  margin: 4px 0 18px;
-  padding: 12px 10px 14px;
-  border-radius: 16px;
+/*
+ * The sheet at the foot of the screen, in place of the buttons: hands sent
+ * between two ships (or a prize settled), each ship a chip that opens her
+ * condition, the men moved from one to the other with the stepper between them.
+ */
+#sheet {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: calc(14px + var(--safe-bottom));
+  width: min(392px, calc(100% - 16px));
+  margin: 0 auto;
+  padding: 10px 10px 12px;
+  background: var(--panel-solid);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+#sheet.hidden { display: none; }
+body.sheet-open #controls,
+body.sheet-open #speed-tag { visibility: hidden; }
+body.title #sheet,
+body.curtain #sheet { display: none; }
+.sheet-q { margin: 0 0 8px; font-size: 16px; font-weight: 800; text-align: center; }
+.sheet-crew { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; }
+.ship-chip {
+  min-width: 0;
+  min-height: 56px;
+  padding: 4px 6px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
   background: rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
 }
-.prize-q { margin: 0 0 10px; font-size: 17px; }
-.prize-crew { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; font-size: 17px; }
-.prize-crew span { white-space: nowrap; }
-.prize-crew b { min-width: 72px; font-size: 19px; white-space: nowrap; }
-.prize .btn-row .btn { font-size: 18px; min-height: 50px; padding: 0 6px; white-space: nowrap; }
-.prize .prize-done { margin: 0; }
-.prize-crew.hidden { display: none; }
-/* With prizes to settle, the Prize Taken card tightens up to fit a phone. */
-@media (max-height: 760px) {
-  .panel.has-prize { padding: 14px 14px 16px; }
-  .panel.has-prize h2 { font-size: 30px; margin-bottom: 4px; }
-  .panel.has-prize .subtitle { margin: 2px 0 6px; font-size: 16px; }
-  .panel.has-prize .prize { margin: 4px 0 10px; padding: 8px; }
-  .panel.has-prize .prize-q { margin-bottom: 6px; font-size: 16px; }
-  .panel.has-prize .prize-crew { margin-bottom: 8px; font-size: 16px; }
-  .panel.has-prize .btn-row .btn { min-height: 50px; font-size: 18px; }
+.ship-chip[data-team="player"] { border-color: var(--player); }
+.ship-chip[data-team="enemy"] { border-color: var(--enemy); }
+.ship-chip.on { background: rgba(255, 211, 94, 0.25); box-shadow: inset 0 0 0 2px var(--gold); }
+.chip-name { max-width: 100%; font-size: 15px; font-weight: 800; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.chip-n { display: flex; gap: 6px; align-items: center; font-size: 15px; }
+.chip-n b { font-size: 17px; white-space: nowrap; }
+.chip-n i { font-style: normal; }
+.sheet-step { display: flex; align-items: center; gap: 4px; }
+.sheet-n { min-width: 42px; text-align: center; font-size: 18px; white-space: nowrap; }
+.sheet-step.fixed .step { visibility: hidden; width: 4px; flex-basis: 4px; }
+.sheet-note { margin: 8px 0 0; font-size: 15px; color: var(--ink-dim); text-align: center; }
+.sheet-note:empty { display: none; }
+.sheet-btns { display: flex; gap: 10px; margin-top: 10px; }
+.sbtn {
+  flex: 1 1 0;
+  min-height: 48px;
+  padding: 0 8px;
+  border-radius: 24px;
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #ffd35e, #f0a21c);
+  color: #3b2300;
+  box-shadow: 0 4px 0 #b86f00;
 }
+.sbtn.alt { background: linear-gradient(180deg, #6fa9c4, #3f7f9e); color: var(--ink); box-shadow: 0 4px 0 #275a73; }
+.sbtn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
+.sbtn:disabled { opacity: 0.4; cursor: default; }
 
 .result-win h2 { color: var(--gold); }
 .result-lose h2 { color: #ff8a80; }
@@ -1256,7 +1318,7 @@ body.title #deck-panel { display: none; }
 /* Hands aboard: a stepper, and the muster of men it makes, one dot a man. */
 .crew-set { display: flex; align-items: center; gap: 10px; }
 .crew-set .step,
-.prize-crew .step {
+.sheet-step .step {
   flex: 0 0 48px;
   width: 48px;
   height: 48px;
@@ -1269,9 +1331,9 @@ body.title #deck-panel { display: none; }
   box-shadow: 0 4px 0 #b86f00;
 }
 .crew-set .step:active:not(:disabled),
-.prize-crew .step:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
+.sheet-step .step:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
 .crew-set .step:disabled,
-.prize-crew .step:disabled { opacity: 0.35; cursor: default; }
+.sheet-step .step:disabled { opacity: 0.35; cursor: default; }
 .crew-num { flex: 0 0 46px; text-align: center; font-size: 30px; font-weight: 900; }
 .muster {
   flex: 1 1 auto;
@@ -1348,3 +1410,6 @@ body.title #deck-panel { display: none; }
   .admiral input { height: 44px; }
   .settings .btn-row { margin-top: 10px; }
 }
+
+/* The sheet's stepper, a little smaller, to leave the ships' names room. */
+.sheet-step .step { flex: 0 0 44px; width: 44px; height: 44px; }
