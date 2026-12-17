@@ -14,7 +14,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   * Screen space is precious. Prefer reusing an existing panel or button over adding chrome, and check that new
     UI doesn't cover the ships, the course ring or other controls at both sizes. The title card (a picture, painted
     by `titleArt.js`, and the two mode buttons: no instructions) must still fit a 360×640 screen.
-* **Both ships play by the same rules.** Equal speed, turning, guns, crew and range. Any new mechanic applies to
+* **Both sides play by the same rules.** Equal speed, turning, guns, crew and range. Any new mechanic applies to
   both, and the enemy AI (`ai.js`) should know how to use it (or at least not be blind to it).
 * **Fair information.** The enemy plans its move before seeing yours. The player sees what the enemy's captain
   could see, nothing more. In two-player games neither captain may see the other's orders before the ships sail:
@@ -64,7 +64,20 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   (`shipView.js`). `matAt` says what her plan shows at each point ([ramp, tone, layer, part]); `basePlan` paints it
   per level, sun bin and state of masts, pumps and colours (the slow part, cached), and `shipSprite` adds holes and
   flooding (`damageKey`; water pools in her waist first, `floodsAt`) and the outlines, giving her deck (`cv`), rig (`top`) and two shadow silhouettes. Guns are
-  painted on their own (`gunSprite`) and drawn between deck and rig, leaping back as they fire (`recoil`).
+  painted on their own (`gunSprite`): a working gun is modelled in the round (`gunSolid`) and seen leaning up the
+  screen by `GUN_TILT` (far less than the men), for the heading its sun bin stands for, so her carriage's near side
+  and trucks show; they're drawn between deck and rig, trained toward the nearest enemy
+  within `GUNS.arcHalf` (`#trainGuns`, for show only: the rules lay each gun as it fires) and leaping back along the
+  barrel as they fire (`recoil`); so is
+  anything that moves, like the ensign fluttering over her stern and the pennant from her mainmast head
+  (`ensignSprite`, `#ensign`/`#pennant`, a few cached frames each, hidden when she's struck). Fittings that need detail have their own small painters (`pumpAt`, `figureheadAt`, a fallen mast's
+  `fallenAt`) called from `matAt`. Every ball that strikes her hull is kept in `board.holes` (`#addHole` with the
+  ball's way, `dx`/`dy`; one that buries itself below the waterline as `lodged`, with no leak), and `shipSprite` paints
+  those above water as a `scar` (`scarLook`: a gap smashed through her rail, pieces of plank, `plankAt`, strewn
+  inboard, each strike varied by its hole's number; or the buried ball). A
+  dismounted gun is drawn on its back, all four trucks up (`wreckMat`), lying along her deck at an angle of its
+  own (by its `id`, in `#gun`), with no red cross; open leaks throw up a fountain of drops
+  (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state.
   `drawShadow` runs for every ship before any ship is drawn (`game.js` `#draw`). It draws less the smaller she is
   (`DETAIL`): no fittings below 2 pixels of art a unit, men as single pixels below 1.6, the hand-drawn small
   pictures up to 7.8, puppets (and the wheel standing up among them) above; below `DETAIL.marker` a marker. While
@@ -81,14 +94,23 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   in `game.js` says who may see or change them. Keep it up to date by changing only what changed in the page.
 * **The crew figures** (`crewArt.js`) are upright pixel sprites standing on the top-down deck, always upright on the
   screen whichever way she heads, seen in one of four views (`viewFor`, with some hysteresis). Up close each is a
-  puppet (`figureSprite`): a hand-drawn head and body, and arms, legs and props drawn in pixels from the pose that
-  `ShipArt#pose` gives in his own frame (forward, to his right, up; props are pixel shapes, `line`/`dot`/`box`,
-  coloured with `ink()`), parts nearer the viewer over his body; light and shade and the ink outline are worked
-  out after. Sprites are cached by what they show. Further off he's one of the hand-drawn smaller pictures
-  (`smallSprite`). The fallen lie in a `bloodPool` painted in the ship's frame and clipped to her deck. Looks come
+  puppet (`figureSprite`): a hand-drawn head (8 by 8) and jersey (5 wide, 8 deep), and arms, legs and props drawn
+  in pixels from the pose that `ShipArt#pose` gives in his own frame (forward, to his right, up; props are pixel
+  shapes, `line`/`dot`/`box`, coloured with `ink()`), parts nearer the viewer over his body; light and shade and
+  the ink outline are worked out after. Poses give heights for a reference man (hip `POSE_HIP`, shoulders
+  `POSE_SHOULDER`); `bodyHeight` fits them to his build (`HIP`, `TRUNK`), and anything a man reaches for that's
+  drawn apart from him (the wheel) must go through it too. Legs hang straight from the jersey's edges (side on,
+  from its middle), are of fixed length with a knee that bends forward (a foot out of reach is lifted), and side
+  on the leading leg is drawn in front and the other in shade. Shoes have fixed tones. Hair styles are `STYLES`
+  (`queue` adds a pigtail, `QUEUE`); muskets are all drawn by `musket()` in `shipArt.js`. Sprites are cached by what they show. Further off he's one of the hand-drawn smaller pictures
+  (`smallSprite`). The fallen bleed onto her planking: `#stains` keeps one picture on her pixels' grid and lays each pool
+  (`bloodPool`, spreading) only on bare boards of her plan (`#lay`), so guns, pumps and the wheel, drawn after,
+  stand in it; it's repainted from `this.pools` at a new level of detail or when her flooding rises. Looks come
   from his number, never his job; only the pose depends on the job. `raftArt.js` draws the rafts the same way:
   every man aboard (`raft.men`), each given a place and an attitude for that raft (`planOf`: one hails from a cask,
-  drawn over the rest; others sit, slump, lie, `lyingSprite`, or reach toward the nearest ship, `toward`).
+  drawn over the rest; others sit, slump, lie, `lyingSprite`, or reach toward the nearest ship, `toward`). Below
+  the puppets they use `castawaySprite` (sitting, reaching and lying pictures with legs, in `mid`, `small` and
+  `tiny`); the jury mast and its tattered sail stand upright behind them (`sailSprite`).
 * **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, ships' shadows, fans, arcs, course and ghost, foam,
   ships, grapple lines, smoke and shot, markers. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
@@ -97,7 +119,13 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
   fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`. `grapple`
   (starts off) and `board` (starts off, which is "defend": grappled, her hands stay home and repel) stand the
-  same way in `ship.orders`, copied to `activeOrders` when she sails.
+  same way in `ship.orders`, copied to `activeOrders` when she sails. `surrender` (strike to the ship alongside)
+  lasts one turn: `beginTurn` clears it once copied. `board` and `surrender` are cleared in `beginPlanning` unless
+  she's in a grapple (`game.#grappled`), which is also when the UI shows their buttons; the same goes for the AI.
+  In a fleet, `Combat.#sightFoes` sets `ship.foes` (enemies in the fight, nearest first; `ship.foe` the first),
+  `#orders` fires at the first that a gun bears on, and `#fouled` holds fire while a ship that isn't an enemy in
+  the fight lies near the line of fire (or just beyond the target). Aim memory is keyed per target only when
+  needed, so a duel runs as before.
 * **Boarding** (`boarding.js`, run by `Combat.update` after collisions; `combat.boarding`). Each step it works out
   `ship.melee` (where to throw the irons, muster the boarding party or stand to repel), which `Ship.step` passes into
   `board.update`, so `#assign` adds grapple (straight after the helm), `board` and `repel` slots. It throws and
@@ -111,7 +139,28 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   frame), `c.prisoner` (in the hold of the ship he's on), `c.raft`; `c.fight` while he fights. Anything that
   looks at the men on a deck (shot, grape, muskets, ramming, the drawing) must use `board.onDeck()`, never
   `board.crew`, and counts of hands in the fight skip prisoners and rafts (`crewAlive` does). New events:
-  `grapple`, `castOff`, `boarded`, `melee`, `captured`, `yield`, `raft`, `rescued`, `tangle`.
+  `grapple`, `castOff`, `boarded`, `melee`, `captured` (with `freed`), `yield`, `retaken`, `raft`, `rescued` (with
+  `joined`), `tangle`.
+  **Fleets.** `board.others` holds every other ship's board (`onDeck`, `prisoners` look through them all). Who
+  holds a ship is `ship.side` (her team, her captor's once taken, null if sinking or struck to nobody); `hostile`
+  in `boarding.js` compares sides, so a captured consort can be boarded and retaken. A ship may be in several
+  links but throws irons only once (`free`). `#surrender` handles an ordered strike (to the enemy with most men
+  aboard, or lashed to her), a prize crew outnumbered by her own side's boarders (`#retake`: they yield, her people
+  are freed, `#free`, and she fights again with `ship.retake()` if she has hands and guns enough, else lies struck,
+  `release()`), a ship struck to nobody being taken, and cut-off boarders, grouped by home ship. `#capture` also
+  frees the captor's men held in her hold. Consort men on her deck count with her (`friendsAboard`, in `#fate`
+  too). A raft picked up by a ship of the castaways' side is enlisted (`#enlist`: moved into her crew, or her prize
+  crew); anyone else becomes a prisoner. Crew ids run from each ship's `idBase` (100 a ship), so they're unique on
+  a side.
+  **Prizes mid-battle.** A ship captured while the fight goes on heaves to with `prize` null until
+  `game.#decidePrizes` (start of `beginPlanning`, before `#planTurn`; phase `'prizes'` while `ui.showPrizes` is up;
+  the computer uses `ai.planPrize`). `boarding.prizeTerms` says whether she can sail (hands above `strikeAt`, guns
+  above `CREW.strikeGuns`) and the prize crew's bounds; `commission` enlists every standing man of the captor's
+  side on her deck, makes the one nearest the wheel `board.captain`, and calls `ship.commission(team)`, which sets
+  `ship.team` to the captor's: she is then simply one of his ships (`fleetOf`). `ship.origin` keeps the squadron
+  she sailed with: use `squadron(team)` and `origin` for the report, `team`/`side` for everything else, and
+  `admiralOf(team)` rather than `admiral(this.enemy)`. `shipArt` paints her rail, pennant and ensign in her captor's
+  colours over her own canvas (`colours(ship)`). Event: `commissioned`.
   Grapplers stand where `predictMeeting` says the hulls will first come within reach (each ship holding her speed
   and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s for each pair, `meets`). Consorts (ships of
   one team) skip `#pair` unless a link already holds them (a collision can foul them together). A pair far apart,
@@ -131,15 +180,18 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   (`ship.hullCache`; never change what `hullPolygon` returns), and `beyondShot` lets a ball skip a ship it can't
   reach before `insideHull`/`insideRigging`. A shortcut like these must give exactly the same results: check with a
   seeded run (below).
-* **Lashed ships move as one.** `link.vel` is the mean of both ships' own way (`ownSpeed` along each heading);
+* **Lashed ships move as one, once alongside.** A line holds in tension only: until the hulls first meet
+  (`link.alongside`, set by `#collisions` on contact, by a ram lock, or in `#pair` when hauled together slower than
+  `RAM.minClosing`) the rope shortens to the span at once and `haul` pulls only when taut, `grip` stays 0 and there's
+  no brake, so a grappled ship keeps her way and can still ram. Then `link.vel` is the mean of both ships' own way (`ownSpeed` along each heading);
   `Ship.velocity`/`#way` blend her own way toward it by `link.grip` (1 at once for a ram lock), so lashed ships make
-  the same way whichever way each points. While `ship.lash` is set, `Ship.step` caps her speed with `lashWay`,
+  the same way whichever way each points. While `ship.lash` is alongside, `Ship.step` caps her speed with `lashWay`,
   which falls by `GRAPPLE.brake` a second to nothing, so lashed ships come steadily to a stop whatever their orders
   (the planned speed of the next turn starts from it too). `haul` gives a pull mostly fore and aft (`GRAPPLE.sideGive`,
   `swingGive`) and caps the swing (`maxSwing`); irons re-seat (`reseat`) when a line would run round a hull. Ships
   carry no turning momentum: heading changes only by the helm (×`GRAPPLE.helm` while lashed) and these pulls.
-  `push` dies away by `SHIP.pushDrag` along the keel and `SHIP.sideDrag` across it. Lashed ships count as touching
-  (`contacts`), so parting isn't a fresh ram.
+  `push` dies away by `SHIP.pushDrag` along the keel and `SHIP.sideDrag` across it. Ships lashed alongside count as
+  touching (`contacts`), so parting isn't a fresh ram.
 * **Crossing** is a swing (`#swingOver`, `#swings`): `c.swing` (`t`, start and landing in the destination deck's
   frame) while he flies; he's reckoned aboard from the start, but anything that moves, targets or kills men on a deck
   skips `c.swing`, and `shipArt` draws him lifted on a line (`#swingPose`).
@@ -158,12 +210,18 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   stands, at least `MELEE.stand` from the `repel` spot (the irons' anchor while lashed, so it doesn't slide as the
   hulls grind), keyed by the place so a man keeps his while it's wanted; `boarding.#repel` never sets a goal: a
   repeller fights only a boarder who comes within `MELEE.reach` of him.
-  A ship taken (carried, or struck) is offered to her captor on the result screen (`#prize` in `game.js`,
-  `ui.showResult`'s `prize`): sail her (`setPrizeCrew`) or scuttle her (`scuttle`); the computer keeps hers.
-* **One player or two.** `game.mode` is `'one'` (the AI plans the Black Gannet in `beginPlanning`) or `'two'` (hot
-  seat). Everything the planning UI touches goes through `game.planner`, the ship whose orders are being given, never
-  `game.player` directly; each ship has her own `PlanOverlay` (`game.overlays`). In two-player games each captain plans
-  behind a handover screen (`#startCaptain`, `ui.showHandover`). When he hands over, his shot choice and crew orders are stashed and the
+  A ship taken (carried, or struck) when the battle ends is simply kept by the winner (`#keepPrizes` in `game.js`,
+  `setPrizeCrew` with half the captor's hands); the result screen asks nothing.
+* **One player or two.** `game.mode` is `'one'` (the AI plans every enemy ship in `beginPlanning`, each knowing the
+  plans of those before her, `planned`) or `'two'` (hot seat). Everything the planning UI touches goes through
+  `game.planner`, the ship whose orders are being given, never `game.player` directly (that's the flagship, the
+  Kestrel; `fleetOf(team)` lists a side). Each ship has her own `PlanOverlay` (`game.overlays`, a Map); only the
+  planner's is `primary` (fans, arcs, markers, gold ring), the rest of `planTeam` show course and ghost
+  (`#plotFor`). `#take(ship)` puts a ship in hand (a tap on her, `#tapShip`, her card's tab, `#tabShip`, or **N**,
+  `#nextShip`); `selected[team]` and `#featured(team)` say which ship each side's card and deck tab show. With
+  more than one ship a side the cards are rows of tabs (`ui.setFleet`, `.card.fleet`); the card is a `div` with
+  a `.card-head` button for a duel. In two-player games each captain plans
+  behind a handover screen (`#startCaptain(team)`, `ui.showHandover`). When he hands over, the shot choice, crew orders and strike order of each of his ships are stashed and the
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
   The Kestrel always plans first. After each turn a two-player game sits in phase `'review'` (nothing moves) until
@@ -177,11 +235,13 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
-  `computer` for the Black Gannet against the computer; and `crew`) comes from the Muster for Battle
+  `computer` for the Black Gannet against the computer; `crew`; and `fleet`, 1 to 3 ships a side, named in
+  `SHIP_NAMES` and set abreast `FLEET_SPACING` apart) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (`new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.strikeAt` / `board.sailHands`, which scale with it. Names are the players' own
-  text: set them with `textContent`, never as markup. New settings (fleets, terrain, weather are greyed out
+  text: set them with `textContent`, never as markup. The report has duel and fleet forms (`#duelLines`/
+  `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings (terrain and weather are greyed out
   there for now) belong in `game.settings` and that screen.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time.

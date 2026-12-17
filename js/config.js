@@ -23,6 +23,7 @@ export const SHIP = Object.freeze({
   // keel she glides on; across it her whole side bears on the water and she stops in a fraction of a second.
   pushDrag: 1.6,
   sideDrag: 7,
+  heaveTo: 0.5,         // per second, the share of her way a ship struck or taken loses as she lies hove to
   // Momentum: how much the speed can change from one turn to the next
   // (the change is spread smoothly across the turn).
   accel: 6,             // max speed gained per turn (scaled down by sail damage)
@@ -177,7 +178,8 @@ export const HELM = Object.freeze({
 export const HOLD = Object.freeze({
   capacity: 100,
   waterline: 2.2,       // a ball striking lower than this holes her below the waterline
-  pumps: [[12.6, 0], [-14.4, 0]], // one pump forward, one aft (abaft the wheel): a shot can wreck one
+  pumps: [[12.6, 0, Math.PI / 2], [-14.4, 0, 0]], // x, y and the line of the brake (radians from fore and aft):
+                        // one pump forward, its brake athwartships, one aft (abaft the wheel); a shot can wreck one
   pumpCrew: 2,          // crew per pump
   pumpRate: 0.35,       // water per second pumped by each crew member
   plugRate: 0.0175,     // leak stopped per second by each carpenter (a pair works a leak: alone, he takes twice as long)...

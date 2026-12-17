@@ -107,8 +107,11 @@ function dutyOf(c) {
 }
 
 export class Shipboard {
-  /** `ammo` is the ship's {port, starboard} shot choice (shared, not copied). */
-  constructor(ammo, complement = CREW.count) {
+  /**
+   * `ammo` is the ship's {port, starboard} shot choice (shared, not copied);
+   * `idBase` is the first of her men's numbers.
+   */
+  constructor(ammo, complement = CREW.count, idBase = 0) {
     this.ammo = ammo;
     this.water = 0;
 
@@ -131,9 +134,9 @@ export class Shipboard {
     }
 
     // repair: progress (0-1) rebuilding a wrecked pump.
-    this.pumps = HOLD.pumps.map(([x, y], id) => ({ id, x, y, crew: 0, working: true, repair: 0, isPump: true }));
+    this.pumps = HOLD.pumps.map(([x, y, turn = 0], id) => ({ id, x, y, turn, crew: 0, working: true, repair: 0, isPump: true }));
     this.masts = MASTS.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0, fallAge: 0 }));
-    this.holes = [];      // { id, x, y, leak, start, size, below, patched }
+    this.holes = [];      // { id, x, y, leak, start, size, below, patched, dx, dy, lodged }
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
     this.casualties = []; // recent deaths: { x, y, age }
 
@@ -148,7 +151,7 @@ export class Shipboard {
       // frame), `prisoner` if he has yielded (in the hold of the ship he's on), `raft` if he's on one.
       // `fight` is the hand-to-hand fight he's in; `goal`, where a boarder is making for.
       this.crew.push({
-        id: i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
+        id: idBase + i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
         aboard: null, prisoner: false, raft: null, fight: null, goal: null,
       });
     }
@@ -156,7 +159,7 @@ export class Shipboard {
     this.helm = { x: HELM.x, y: 0, hand: null };
     this.captain = Object.assign(this.crew[0], { captain: true, job: 'helm' });
     this.captainMourned = false; // set once his fall has been reported
-    this.other = null;           // the enemy's deck plan, once she's in sight: her boarders may stand on ours
+    this.others = [];            // every other ship's deck plan in the fight: their boarders may stand on ours
     this.duties = [...DUTIES];   // the captain's order of jobs for the hands, most urgent first
     this.assignTimer = 0;
     this.#assign({});
@@ -183,14 +186,14 @@ export class Shipboard {
    */
   onDeck() {
     const here = this.crew.filter((c) => !c.aboard && !c.prisoner && !c.raft);
-    if (this.other) for (const c of this.other.crew) if (c.aboard === this && !c.prisoner && !c.raft) here.push(c);
+    for (const o of this.others) for (const c of o.crew) if (c.aboard === this && !c.prisoner && !c.raft) here.push(c);
     return here;
   }
 
   /** Prisoners in her hold: her own men if she has been taken, and enemies who yielded aboard her. */
   get prisoners() {
     const held = this.crew.filter((c) => c.alive && c.prisoner && !c.aboard);
-    if (this.other) for (const c of this.other.crew) if (c.alive && c.prisoner && c.aboard === this) held.push(c);
+    for (const o of this.others) for (const c of o.crew) if (c.alive && c.prisoner && c.aboard === this) held.push(c);
     return held;
   }
 
@@ -426,6 +429,7 @@ export class Shipboard {
       if (Math.random() >= (kind.breach ?? 1)) {
         // It buries itself in her thick lower planking, and the sea stays out.
         res.lodged = true;
+        this.#addHole(entry.x, entry.y, 0, false, dx, dy, true);
         this.traces.push({ x0: start.x, y0: start.y, x1: entry.x, y1: entry.y, age: 0, below: true });
         return res;
       }
@@ -435,7 +439,7 @@ export class Shipboard {
       return res;
     }
     // Above the waterline: a shot hole, then carnage along its path.
-    this.#addHole(entry.x, entry.y, 0, false);
+    this.#addHole(entry.x, entry.y, 0, false, dx, dy);
     const pen = lerp(kind.pen[0], kind.pen[1], clamp01(rangeFrac)) * rand(0.8, 1.2);
     const a = { x: entry.x, y: entry.y };
     const b = { x: entry.x + dx * pen, y: entry.y + dy * pen };
@@ -868,7 +872,7 @@ export class Shipboard {
     for (let k = 0; k < HOLD.pumpCrew; k++) {
       for (const p of this.pumps) {
         if (!p.working || hands++ >= pumpHands) continue;
-        add(rank('pumps'), slot(`p${p.id}.${k}`, 'pump', p.x + (k ? 0.9 : -0.9), p.y, p, 'pumps'));
+        add(rank('pumps'), slot(`p${p.id}.${k}`, 'pump', p.x + Math.cos(p.turn) * (k ? 0.9 : -0.9), p.y + Math.sin(p.turn) * (k ? 0.9 : -0.9), p, 'pumps'));
       }
     }
 
@@ -1006,8 +1010,13 @@ export class Shipboard {
     return { x: cx, y: Math.max(-hw, Math.min(hw, y)) };
   }
 
-  #addHole(x, y, leak, below) {
-    this.holes.push({ id: holeId++, x, y, leak, start: leak, size: Math.max(0.5, Math.sqrt(Math.max(leak, 0.3)) * 0.8), below, patched: false });
+  /**
+   * A hole in her side, or above the waterline only the scar of a ball's
+   * strike (`lodged`: a ball buried in her planking without holing her).
+   * (dx, dy) is the way the ball was going, for the splinters it threw.
+   */
+  #addHole(x, y, leak, below, dx = 0, dy = 0, lodged = false) {
+    this.holes.push({ id: holeId++, x, y, leak, start: leak, size: Math.max(0.5, Math.sqrt(Math.max(leak, 0.3)) * 0.8), below, patched: false, dx, dy, lodged });
     if (this.holes.length > 60) {
       const i = this.holes.findIndex((h) => h.leak <= 0); // forget old shot holes above the waterline
       if (i >= 0) this.holes.splice(i, 1);

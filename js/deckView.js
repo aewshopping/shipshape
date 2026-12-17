@@ -98,9 +98,10 @@ export class DeckView {
     for (const t of this.tabs) t.textContent = names[t.dataset.team];
   }
 
-  update(ships) {
+  /** Refresh the open panel: `shown` is the ship on show for each side's tab ({ player, enemy }). */
+  update(shown) {
     if (!this.isOpen) return;
-    const ship = ships.find((s) => s.team === this.team);
+    const ship = shown[this.team];
     if (!ship) return;
     this.ship = ship;
     const can = this.orders.can(ship);
@@ -144,7 +145,7 @@ export class DeckView {
 
     let alert = '';
     let cls = 'bad';
-    const boarders = b.other ? b.other.crew.filter((c) => c.alive && !c.prisoner && c.aboard === b).length : 0;
+    const boarders = b.onDeck().filter((c) => c.alive && c.team !== ship.team).length;
     const held = b.prisoners.length;
     if (ship.sinking) alert = 'She’s foundering!';
     else if (ship.captured) alert = 'Carried by boarders: her people are prisoners';

@@ -8,10 +8,15 @@ import { toLocal } from './hitbox.js';
 let nextId = 1;
 
 export class Ship {
-  constructor({ name, team, x, y, heading, stats = SHIP, crew = CREW.count }) {
+  /**
+   * `crew` is the hands she sails with; `idBase` numbers them (each ship of a
+   * fleet her own hundred, so no two men of a side share a number or a face).
+   */
+  constructor({ name, team, x, y, heading, stats = SHIP, crew = CREW.count, idBase = 0 }) {
     this.id = nextId++;
     this.name = name;
-    this.team = team; // 'player' | 'enemy'
+    this.team = team; // 'player' | 'enemy': who commands her now (her captor's, once she sails as his prize)
+    this.origin = team; // the squadron she sailed with, whoever has her now
     this.stats = stats;
     this.x = x;
     this.y = y;
@@ -23,11 +28,12 @@ export class Ship {
     this.capturedBy = null;
     this.prize = null;     // once taken: 'sail' (kept as a prize) or 'scuttle'
     this.sinkTime = 0;     // seconds of simulation since sinking began
-    this.foe = null;       // the enemy ship, so the crew know which guns to load first
+    this.foe = null;       // the nearest enemy ship, so the crew know which guns to load first
+    this.foes = null;      // every enemy ship still fighting, nearest first (set by Combat each step)
     // Which shot the crews load into each battery. Guns, crew, water and
     // masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
-    this.board = new Shipboard(this.ammo, crew);
+    this.board = new Shipboard(this.ammo, crew, idBase);
     // His ship and her colours, wherever he is.
     for (const c of this.board.crew) {
       c.team = team;
@@ -44,9 +50,10 @@ export class Ship {
     // Standing orders, given while her captain plans and acted on when she sails; they stand
     // until changed. "Fire as she bears" (one order, kept for each battery), grapple the enemy
     // when she's in reach, and board her. Board starts off: grappled, her hands stand to repel
-    // boarders on her own deck until her captain gives the order to go over.
-    this.orders = { port: true, starboard: true, grapple: false, board: false };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false };
+    // boarders on her own deck until her captain gives the order to go over. Surrender (strike her
+    // colours to the enemy alongside) is given for one turn only, and only means anything while she's grappled.
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
@@ -55,6 +62,17 @@ export class Ship {
     // What her officers see of a boarding (boarding.js): where to throw the
     // irons, muster the boarding party, or stand to repel boarders.
     this.melee = {};
+  }
+
+  /**
+   * The side she fights for now: her own while she fights, her captor's once
+   * she's carried by boarders, nobody's (null) while she goes down or once
+   * she has struck with no enemy to take her.
+   */
+  get side() {
+    if (this.sinking) return null;
+    if (this.alive) return this.team;
+    return this.captured && this.capturedBy ? this.capturedBy.team : null;
   }
 
   /** How many hands she sailed with. */
@@ -143,7 +161,7 @@ export class Ship {
 
   /** Which side the enemy is on, so the muskets line that rail. */
   #facing() {
-    if (!this.foe || !this.foe.alive) return null;
+    if (!this.foe || !this.foe.alive || this.foe.side === this.side) return null;
     return toLocal(this, this.foe.x, this.foe.y).y >= 0 ? 'starboard' : 'port';
   }
 
@@ -154,20 +172,22 @@ export class Ship {
    * going anywhere at the speed he has. It errs on the side of manning a gun.
    */
   #activeSides() {
-    const foe = this.foe;
-    if (!foe || !foe.alive) return { port: false, starboard: false };
-    const l = toLocal(this, foe.x, foe.y);
-    const d = Math.hypot(l.x, l.y) || 1e-6;
-    const h = GUNS.activeHorizon;
-    const closing = (this.speed + foe.speed) * h;
-    const swing = (this.stats.turnAtMinSpeed / TURN_TIME) * h + Math.min(Math.PI, closing / d) + GUNS.activeMargin;
-    const bearing = Math.atan2(l.y, l.x); // + to starboard
-    const out = {};
-    for (const side of SIDES) {
-      const beam = side === 'starboard' ? Math.PI / 2 : -Math.PI / 2;
-      const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - GUNS.arcHalf;
-      const reach = GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + SHIP.length / 2 + closing;
-      out[side] = d <= reach && off <= swing;
+    const out = { port: false, starboard: false };
+    // In a fleet action any enemy ship may come to bear; in a duel there's only the one.
+    for (const foe of this.foes ?? [this.foe]) {
+      if (!foe || !foe.alive || foe.side === this.side) continue;
+      const l = toLocal(this, foe.x, foe.y);
+      const d = Math.hypot(l.x, l.y) || 1e-6;
+      const h = GUNS.activeHorizon;
+      const closing = (this.speed + foe.speed) * h;
+      const swing = (this.stats.turnAtMinSpeed / TURN_TIME) * h + Math.min(Math.PI, closing / d) + GUNS.activeMargin;
+      const bearing = Math.atan2(l.y, l.x); // + to starboard
+      for (const side of SIDES) {
+        const beam = side === 'starboard' ? Math.PI / 2 : -Math.PI / 2;
+        const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - GUNS.arcHalf;
+        const reach = GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + SHIP.length / 2 + closing;
+        if (d <= reach && off <= swing) out[side] = true;
+      }
     }
     return out;
   }
@@ -178,7 +198,9 @@ export class Ship {
     this.activeOrders = { ...this.activeOrders, port: false, starboard: false };
     if (!this.alive) return;
     // An order stands until it's cancelled: each gun fires as it's loaded, manned and bears.
+    // Only the order to strike her colours is for this turn alone.
     this.activeOrders = { ...this.orders };
+    this.orders.surrender = false;
     // The plan always starts from the speed the ship actually has now.
     this.active = { ...this.command, v0: this.speed, steer: steerFactor(this) };
   }
@@ -190,6 +212,11 @@ export class Ship {
       const k = Math.exp(-1.2 * dt);
       this.speed *= k;
       this.turnRate *= k;
+    } else if (!this.alive) {
+      // Struck, or taken as a prize while the fight goes on: she lets fly her sheets and heaves to.
+      this.speed *= Math.exp(-SHIP.heaveTo * dt);
+      this.ownSpeed = this.speed;
+      this.turnRate = 0;
     } else if (this.active) {
       const cmd = this.active;
       const planned = speedAt(cmd, this.turnTime + dt * 0.5);
@@ -199,9 +226,10 @@ export class Ship {
         // Sails shot away mid-turn: lose way as fast as the ship can.
         v = Math.max(cap, this.speed - (this.stats.decel / TURN_TIME) * dt);
       }
-      // Lashed to the enemy, hulls grinding and lines straining, she loses way
-      // steadily, whatever her sails would give her, until she lies still.
-      if (this.lash) {
+      // Lashed alongside the enemy (or locked by a ram), hulls grinding and lines straining,
+      // she loses way steadily, whatever her sails would give her, until she lies still.
+      // Grappled but not yet alongside, she keeps her way: a line can't push.
+      if (this.lash?.alongside) {
         this.lashWay = Math.max(0, Math.min(this.lashWay ?? this.speed, this.speed) - GRAPPLE.brake * dt);
         v = Math.min(v, this.lashWay);
       } else {
@@ -260,6 +288,40 @@ export class Ship {
     this.strike();
     this.captured = true;
     this.capturedBy = by;
+  }
+
+  /** Retaken by her own side: she hoists her colours again and fights on. */
+  retake() {
+    this.alive = true;
+    this.struck = false;
+    this.captured = false;
+    this.capturedBy = null;
+    this.prize = null;
+    this.active = null; // her captain gives her fresh orders next turn
+  }
+
+  /**
+   * A prize her captor sails and fights: she hoists his colours and is one of
+   * his ships from now on, her standing orders and helm her new captain's to set.
+   */
+  commission(team) {
+    this.team = team;
+    this.alive = true;
+    this.struck = false;
+    this.captured = false;
+    this.capturedBy = null;
+    this.prize = null;
+    this.active = null;
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false };
+    this.command = commandFromUV(holdSpeedU(this), 0, this);
+  }
+
+  /** Her own side has freed her people, but with too few hands or guns left to fight her she lies struck, nobody's prize. */
+  release() {
+    this.captured = false;
+    this.capturedBy = null;
+    this.prize = null;
   }
 }
 

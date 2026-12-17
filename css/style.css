@@ -63,13 +63,9 @@ html, body {
 }
 
 .card {
-  /* The cards are buttons: tap one to see that ship's condition. */
+  /* Tap a card to see that ship's condition. */
   display: block;
-  font: inherit;
-  color: inherit;
   text-align: left;
-  border: 0;
-  cursor: pointer;
   pointer-events: auto;
   flex: 1 1 0;
   max-width: 280px;
@@ -102,7 +98,69 @@ html, body {
 }
 .card.enemy .card-open { margin: 0 8px 0 2px; }
 body.deck-open .card-open { transform: rotate(180deg); }
-.card:active { transform: scale(0.98); }
+.card-head {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.card-head:active { transform: scale(0.98); }
+
+/* A squadron: one tab per ship her side commands, in one row. The ship on
+   show has the wide tab (her name; tap it for her condition); the others a
+   narrow one with her initial (tap to put her on show). Each has her water
+   along its foot: ✕ marks one sunk, ⚑ one struck or taken. */
+.card-fleet { display: none; gap: 4px; }
+.card.fleet { padding: 5px; }
+.card.fleet .card-head { display: none; }
+.card.fleet .card-fleet { display: flex; }
+.card.enemy .card-fleet { flex-direction: row-reverse; }
+.ship-tab {
+  position: relative;
+  flex: 0 0 32px;
+  min-width: 0;
+  min-height: 44px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  border-radius: 10px;
+  padding: 0 2px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ship-tab.on {
+  flex: 1 1 auto;
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+  padding: 0 4px 8px;
+}
+.ship-tab:active { transform: scale(0.96); }
+.ship-tab.out { opacity: 0.55; }
+.ship-tab .tab-bar {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 5px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+.ship-tab .tab-bar .fill { display: block; height: 100%; width: 0; background: #3aa0ff; }
+.ship-tab .tab-bar .fill.rising { animation: pulse 0.8s infinite alternate; }
+.ship-tab .tab-bar .fill.critical { background: #ff2d2d; }
+.card.player .ship-tab.on { color: var(--player); }
+.card.enemy .ship-tab.on { color: var(--enemy); }
 
 .tag {
   font-size: 16px;
@@ -340,6 +398,11 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .order-ico { width: 24px; height: 24px; flex: 0 0 24px; }
 .order-word { font-size: 15px; font-weight: 800; white-space: nowrap; }
 .order-btn.on { background: var(--gold); color: #3a2300; border-color: #fff3c4; }
+/* Board or defend, and strike, only while she's in a grapple. */
+.order-btn.hidden { display: none; }
+/* Strike her colours: red while armed for the second tap, and once given. */
+#btn-surrender.confirm { background: #8a2a2a; color: #fff; border-color: #ffb3ad; }
+#btn-surrender.on { background: #c0392b; color: #fff; border-color: #fff3c4; }
 #btn-board .defend { display: none; }
 #btn-board:not(.on) .attack { display: none; }
 #btn-board:not(.on) .defend { display: block; }
@@ -526,6 +589,8 @@ button {
   inset: 0;
   display: grid;
   place-items: center;
+  /* A report taller than the screen (a squadron's prizes) starts at the top and scrolls, never cut off above. */
+  place-items: safe center;
   padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
   background: radial-gradient(ellipse at center, rgba(4, 40, 62, 0.15), rgba(2, 22, 36, 0.55));
   transition: opacity 0.5s;
@@ -622,7 +687,8 @@ button {
 .prize-crew b { min-width: 72px; font-size: 19px; white-space: nowrap; }
 .prize .btn-row .btn { font-size: 18px; min-height: 50px; padding: 0 6px; white-space: nowrap; }
 .prize .prize-done { margin: 0; }
-/* With the prize to settle as well, the result card tightens up to fit a phone. */
+.prize-crew.hidden { display: none; }
+/* With prizes to settle, the Prize Taken card tightens up to fit a phone. */
 @media (max-height: 760px) {
   .panel.has-prize { padding: 14px 14px 16px; }
   .panel.has-prize h2 { font-size: 30px; margin-bottom: 4px; }
@@ -1092,14 +1158,33 @@ body.title #deck-panel { display: none; }
 .muster i:nth-child(4n) { background: #f2e6c9; }
 .muster i:nth-child(7n) { background: #ff8a80; }
 
-/* Not yet: fleets, terrain and weather, greyed out. */
-.soon-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+/* Ships each side: one, two or three, each a button with that many little hulls. */
+.fleet-set { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fleet-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  font-size: 22px;
+}
+.fleet-btn.on { background: linear-gradient(180deg, #ffd35e, #f0a21c); color: #3b2300; border-color: #fff3c4; }
+.fleet-hulls { display: flex; gap: 3px; }
+.fleet-hulls i { width: 7px; height: 16px; border-radius: 50% 50% 30% 30%; background: currentColor; opacity: 0.8; }
+
+/* Not yet: terrain and weather, greyed out. */
+.soon-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .soon-tile {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 1px;
-  padding: 6px 4px 8px;
+  column-gap: 6px;
+  padding: 4px 4px 6px;
   border-radius: 14px;
   border: 2px dashed rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.04);
@@ -1112,6 +1197,13 @@ body.title #deck-panel { display: none; }
 .soon-icon { font-size: 22px; filter: grayscale(1); opacity: 0.55; }
 .settings .btn-row { margin-top: 14px; }
 
+@media (max-height: 760px) {
+  /* On a phone the greyed-out tiles shrink to a single line each. */
+  .soon-tile span:not(.soon-icon) { display: none; }
+  .soon-icon { font-size: 18px; }
+  .settings .kicker { display: none; }
+  .fleet-btn { min-height: 44px; }
+}
 @media (max-height: 680px) {
   .panel.settings { padding: 14px 14px 16px; }
   .panel.settings h2 { margin-bottom: 8px; }

@@ -25,6 +25,10 @@ const AIM_SPOTS = Array.from({ length: 29 }, (_, i) => -14 + i);
  * swing into his arc, then fires anyway. Chain shot ignores this and goes for the masts.
  */
 const AIM = { memory: 2.5, spacing: 5, patience: 0.9 };
+/** Clear water (units, beyond her half-beam) a gun captain wants between his line of fire and a friendly hull. */
+const LINE_CLEAR = 4;
+/** Points along a hull (from her middle) that a line of fire must clear. */
+const HULL_MARKS = [-15, -7.5, 0, 7.5, 16];
 
 /**
  * The part of the target's hull opposite a gun: where the gun's line of fire,
@@ -184,8 +188,8 @@ export class Combat {
     this.queue = [];   // cannons waiting to fire (ripple broadside)
     this.events = [];
     this.time = 0;
-    this.aims = new Map(); // firing ship -> [{ off, t }]: where her guns have lately aimed on the enemy
-    this.waiting = new Map(); // gun -> when it first bore but held for a fresh spot
+    this.aims = new Map(); // firing ship and her target -> [{ off, t }]: where her guns have lately aimed on her
+    this.waiting = new Map(); // gun -> { target, since }: when it first bore on her but held for a fresh spot
     this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
   }
 
@@ -207,6 +211,7 @@ export class Combat {
 
   update(dt, ships) {
     this.time += dt;
+    this.#sightFoes(ships);
     this.#orders(ships);
     this.#muskets(ships);
     this.#updateQueue(dt);
@@ -217,34 +222,76 @@ export class Combat {
     this.#fate(ships);
   }
 
+  /** Each ship's enemies still fighting, nearest first (`ship.foes`, and the nearest, `ship.foe`). */
+  #sightFoes(ships) {
+    for (const s of ships) {
+      if (!s.alive) continue;
+      const foes = ships.filter((o) => o !== s && o.alive && o.side !== s.side);
+      if (foes.length > 1) foes.sort((p, q) => Math.hypot(p.x - s.x, p.y - s.y) - Math.hypot(q.x - s.x, q.y - s.y));
+      s.foes = foes;
+      if (foes.length) s.foe = foes[0];
+    }
+  }
+
   /**
    * "Fire as she bears": while a side is under orders, each gun on it that
-   * is loaded and manned fires the moment it can be trained on the enemy's
-   * hull within range, including guns whose crews finish loading, or arrive,
-   * later on. Guns that bear at the same moment go off together in a ripple.
+   * is loaded and manned fires the moment it can be trained on an enemy's
+   * hull within range (the nearest that it bears on), including guns whose
+   * crews finish loading, or arrive, later on. Guns that bear at the same
+   * moment go off together in a ripple. No gun captain fires with a ship of
+   * his own side, or a prize full of his shipmates, in his line of fire.
    */
   #orders(ships) {
     for (const ship of ships) {
-      if (!ship.alive) continue;
-      const target = ships.find((s) => s !== ship && s.alive);
-      if (!target) continue;
+      if (!ship.alive || !ship.foes?.length) continue;
+      // Ships not to be fired on: friends, and any ship out of the fight that isn't going down.
+      const blockers = ships.filter((o) => o !== ship && o.sinkTime < 3 && !(o.alive && o.side !== ship.side));
       for (const side of SIDES) {
         if (!ship.activeOrders[side]) continue;
         const manned = ship.board.mannedGuns(side);
         if (!manned.length) continue;
         const range = ammoRange(ship.ammo[side]);
-        if (Math.hypot(target.x - ship.x, target.y - ship.y) > range + SHIP.length) continue;
         const n = ship.sideNormal(side);
         const beam = Math.atan2(n.y, n.x);
-        const guns = [];
-        for (const g of manned) {
-          const o = muzzle(ship, side, g.x);
-          const off = this.#chooseAim(ship, side, g, o, beam, target, range);
-          if (off != null) guns.push({ gun: g, off });
+        for (const target of ship.foes) {
+          if (Math.hypot(target.x - ship.x, target.y - ship.y) > range + SHIP.length) break;
+          const guns = [];
+          for (const g of manned) {
+            const o = muzzle(ship, side, g.x);
+            const off = this.#chooseAim(ship, side, g, o, beam, target, range, blockers);
+            if (off != null) guns.push({ gun: g, off });
+          }
+          if (guns.length) {
+            this.#fire(ship, side, target, guns);
+            break;
+          }
         }
-        if (guns.length) this.#fire(ship, side, target, guns);
       }
     }
+  }
+
+  /**
+   * Would a ball from `o` toward a point `dist` off along `ang` pass close by
+   * any of `blockers` on its way (grape spreading as it goes)?
+   */
+  #fouled(o, ang, dist, ammo, blockers) {
+    if (!blockers.length) return false;
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    const spread = AMMO[ammo].fan ? Math.tan(AMMO[ammo].fan / 2) : 0;
+    for (const b of blockers) {
+      const fx = Math.cos(b.heading);
+      const fy = Math.sin(b.heading);
+      // Along her whole length, and a little beyond the aim, where a shot that misses flies on.
+      for (const k of HULL_MARKS) {
+        const p = { x: b.x + fx * k, y: b.y + fy * k };
+        const along = (p.x - o.x) * dx + (p.y - o.y) * dy;
+        if (along < 0 || along > dist * 1.3 + 6) continue;
+        const across = Math.abs((p.x - o.x) * dy - (p.y - o.y) * dx);
+        if (across < SHIP.beam / 2 + LINE_CLEAR + along * spread) return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -255,15 +302,17 @@ export class Combat {
    * nearest that the other guns haven't just fired at.
    * The choice is recorded at once, so the next gun along picks another spot.
    */
-  #chooseAim(ship, side, gun, o, beam, target, range) {
+  #chooseAim(ship, side, gun, o, beam, target, range, blockers = []) {
     const ammo = ship.ammo[side];
     const natural = naturalAim(o.x, o.y, beam, target);
     const masts = ammo === 'chain' ? target.board.masts.filter((m) => m.up).map((m) => m.x) : null;
-    const recent = (this.aims.get(ship) ?? []).filter((a) => this.time - a.t < AIM.memory);
+    const key = blockers.length || ship.foes?.length > 1 ? `${ship.id}>${target.id}` : ship;
+    const recent = (this.aims.get(key) ?? []).filter((a) => this.time - a.t < AIM.memory);
     let best = null;
     for (const off of AIM_SPOTS) {
       const lay = layAt(o.x, o.y, beam, target, off);
       if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
+      if (this.#fouled(o, beam + lay.rel, lay.dist, ammo, blockers)) continue;
       let score;
       let fresh = true;
       if (masts?.length) {
@@ -277,18 +326,18 @@ export class Combat {
       if (!best || score > best.score) best = { off, score, fresh };
     }
     if (!best) {
-      this.waiting.delete(gun);
+      if (this.waiting.get(gun)?.target === target) this.waiting.delete(gun);
       return null;
     }
     if (!best.fresh) {
       // Every part of her he can reach has just been hit: wait a moment for more of her to bear.
-      const since = this.waiting.get(gun);
-      if (since == null) this.waiting.set(gun, this.time);
-      if (since == null || this.time - since < AIM.patience) return null;
+      const w = this.waiting.get(gun);
+      if (w?.target !== target) this.waiting.set(gun, { target, since: this.time });
+      if (w?.target !== target || this.time - w.since < AIM.patience) return null;
     }
     this.waiting.delete(gun);
     recent.push({ off: best.off, t: this.time });
-    this.aims.set(ship, recent);
+    this.aims.set(key, recent);
     return best.off;
   }
 
@@ -319,13 +368,13 @@ export class Combat {
   #muskets(ships) {
     for (const ship of ships) {
       if (!ship.alive) continue;
-      const foe = ships.find((s) => s !== ship && !s.sinking);
-      if (!foe) continue;
       const shooters = ship.board.marksmen();
       if (!shooters.length) continue;
-      const near = Math.hypot(foe.x - ship.x, foe.y - ship.y) <= MUSKET.range + SHIP.length;
+      // Enemies on any deck within musket shot, her own included (boarders).
+      const decks = ships.filter((s) => s !== ship && !s.sinking && Math.hypot(s.x - ship.x, s.y - ship.y) <= MUSKET.range + SHIP.length);
+      decks.push(ship);
       const targets = [];
-      for (const deck of near ? [foe, ship] : [ship]) {
+      for (const deck of decks) {
         for (const c of deck.board.onDeck()) {
           if (c.alive && c.team !== ship.team && !c.fight && !c.swing) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
         }
@@ -370,10 +419,10 @@ export class Combat {
       if (s.board.water >= HOLD.capacity - 1e-6) {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
-      } else if (s.board.crewAlive <= s.board.strikeAt || s.board.workingGuns <= CREW.strikeGuns) {
+      } else if (s.board.crewAlive + this.boarding.friendsAboard(s) <= s.board.strikeAt || s.board.workingGuns <= CREW.strikeGuns) {
         // With the enemy alongside or aboard, she is carried and her people made prisoner
         // (even by boarders whose own ship has gone down under them).
-        const by = ships.find((o) => o !== s && (o.alive || o.sinking) && this.boarding.boardedBy(s, o));
+        const by = ships.find((o) => o !== s && o.team !== s.team && (o.alive || o.sinking) && this.boarding.boardedBy(s, o));
         if (by) this.boarding.carry(s, by, this.events);
         else {
           s.strike();
@@ -446,7 +495,8 @@ export class Combat {
         throughSails: new Set(), // ships whose rigging this ball already tore through
       });
     }
-    this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: h0, dirX: n.x, dirY: n.y, slot });
+    // The flash and smoke go the way she was laid, not square out of her side.
+    this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: h0, dirX: Math.cos(ang), dirY: Math.sin(ang), slot });
   }
 
   #updateBalls(dt, ships) {
@@ -523,9 +573,11 @@ export class Combat {
         const a = ships[i];
         const b = ships[j];
         if (a.sinkTime > 2 || b.sinkTime > 2) continue;
-        // Lashed or locked together, the hulls are as good as touching: when they part,
-        // the first bump is the same hulls grinding, not a fresh blow.
-        if (this.boarding.linkOf(a, b)) {
+        // Lashed alongside or locked together, the hulls are as good as touching: when they
+        // part, the first bump is the same hulls grinding, not a fresh blow. Grappled but not
+        // yet met, the line holds nothing off: the first meeting can be a ram.
+        const link = this.boarding.linkOf(a, b);
+        if (link?.alongside) {
           a.contacts.set(b.id, 0.8);
           b.contacts.set(a.id, 0.8);
         }
@@ -536,9 +588,11 @@ export class Combat {
 
         // Hulls that touched a moment ago are still grinding together, not a new blow;
         // ships lashed together only grind, and hulls crossed with no corner driven in only scrape past.
-        const grinding = a.contacts.has(b.id) || !!this.boarding.linkOf(a, b);
+        const grinding = a.contacts.has(b.id) || !!link?.alongside;
         a.contacts.set(b.id, 0.8);
         b.contacts.set(a.id, 0.8);
+        // The hulls have met: from now on the grappled ships grind alongside.
+        if (link) link.alongside = true;
         if (grinding || !c) continue;
         const { striker, struck, normal } = c;
 
