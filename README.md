@@ -268,7 +268,7 @@ in sight beside it. Tap ✕ or press **Escape** to close it.
 
 ### On the map
 
-Each ship flies a pennant from her mainmast and an ensign that flutters from the staff over her stern, both in
+Each ship flies a long pennant from her mainmast and an ensign from the staff over her stern, both fluttering in the wind and both in
 her side's colours (hauled down when she strikes); a gilded figurehead looks out from under her bowsprit, which
 runs out from her stem, and her two pumps stand on the centreline, each an iron-hooped barrel with a long brake
 across it and a handle at each end (the forward pump's brake lies across her, the after one's fore and aft).
@@ -288,21 +288,21 @@ fight lasts a turn or so, so you can watch a boarding develop. Others run to a n
 on the move, but standing they each keep a little room: a crowd at the rail or a boarding party standing by spreads
 out rather than piling up in one spot. Hands with nothing to do wait in the waist, looking
 about, tapping a foot, stretching or dancing a hornpipe. The captain is at the wheel. The fallen lie still on their
-backs where they dropped, eyes shut and shirts bloodied, in a pool of blood that spreads over a few seconds and
-stops at her bulwarks; further out, each is a red blot on her deck. Her gun crews train their guns round toward
+backs where they dropped, eyes shut and shirts bloodied, in a pool of blood that spreads over a few seconds. The blood soaks into her bare planking: it runs under
+her guns, pumps and wheel, stops at her bulwarks and hatches, and stains her deck for the rest of the battle; further out, each is a red blot on her deck. Her gun crews train their guns round toward
 the nearest enemy, as far as the gunports allow (30° either side of the beam), and run them back square when she's
 out of reach or abaft them; it's only for show, and never holds up a shot. Each gun leaps back inboard as it fires, with a
 yellow-hot flash, tongues of orange and red flame and sparks, then a cloud of smoke, and her crew run it out again.
 A marker over each gun shows how it's loaded (a white ball for round shot, green grape, chain), a gold ring fills
 round it while it loads, and a red cross marks a smashed pump or a mast shot away. A gun knocked off its carriage
-lies thrown over inboard of its port, the carriage on its side and half upside down, wheels in the air and the
-barrel rolled half under it. Every ball that strikes her leaves its mark: a ragged gap smashed through her rail,
+lies thrown back inboard of its port, slewed round to lie along her deck (each its own way, some pointing aft,
+some forward), its carriage flung on its back with all four wheels in the air and the barrel rolled half under it. Every ball that strikes her leaves its mark: a ragged gap smashed through her rail,
 with broken plank ends bent in at its sides and pieces of plank strewn across the deck the way it went (no two quite
 alike), or a black ball buried in her side
 in a ring of crushed planking. Patches show where her carpenters have stopped a leak, and as her hold fills, water comes up over her deck: first a pool in
 her waist, spreading fore and aft and up to her rails the deeper she floods.
 Each open leak below the waterline is a small round hole in her deck, and the sea bursts up out of it in a
-narrow jet and a big fountain of white, pale and deep blue drops, flung up and out and falling away to either side, bigger for a bigger hole, so you can't miss it in any crowd. The paths of recent
+narrow jet and a fountain of white, pale and deep blue drops, flung up and out and falling away to either side, bigger for a bigger hole, so you can't miss it in any crowd. The paths of recent
 shots and musket balls are streaked across her deck. You can zoom in until each sailor is drawn in all his detail
 (24 pixels tall, each pixel 4 screen pixels); closer than that would only blow the pixels up. As you pull back the
 pixels grow finer, down to 1½ screen pixels with the whole fight in view, so a ship seen whole keeps her sails, guns

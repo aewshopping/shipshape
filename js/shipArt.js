@@ -40,7 +40,7 @@ export const DETAIL = {
 };
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
-const FOUNT = { rise: 4, perLeak: 1.5, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies
+const FOUNT = { rise: 2, perLeak: 0.75, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
 const WHEEL = { r: 0.42, h: 0.64 }; // the wheel's radius and the height of its hub, in figure units
 const WHEEL_TURNS = 6;     // how far the wheel goes over for her rate of turn
@@ -86,9 +86,6 @@ function floodsAt(lx, ly) {
   const raised = lx < -8 || lx > 9.5 ? 0.12 : 0;
   return 0.5 * Math.abs(lx - 1) / 17 + 0.25 * Math.abs(ly) / hw + raised + 0.28 * swell(lx, ly, 9) - 0.05;
 }
-
-/** Whether a point in her frame is on her deck, inside the bulwarks (where blood can lie). */
-const onDeck = (lx, ly) => Math.abs(ly) < deckHalfWidth(lx) - 1.2;
 
 /** Where a sail is at (lx, ly), and how its bellying cloth faces: null if no sail is there. */
 function sailAt(lx, ly, art, masts) {
@@ -232,14 +229,6 @@ function matAt(lx, ly, T, art, sx, sy, b, struck) {
   const sx3 = sx * SUN_FLAT;
   const sy3 = sy * SUN_FLAT;
   const masts = b.masts;
-  // Her pennant, streaming aft from the mainmast head.
-  const main = masts[1];
-  if (main.up && !struck) {
-    const u = (main.x - lx) / 4.2;
-    if (u >= 0 && u <= 1 && Math.abs(ly - Math.sin(u * 4) * 0.3 * u) < Math.max(px * 0.6, 0.4 * (1 - u) + 0.05)) {
-      return [T.flag ?? T.team, u < 0.5 ? 3 : 2, LAYER.flag, 1];
-    }
-  }
   for (const m of masts) {
     const dx = lx - m.x;
     const r = Math.max(0.65, px * 0.8);
@@ -627,7 +616,7 @@ function shipSprite(team, art, bin, b, struck) {
 // trunnions sit at (0, 0), which is the gun's place on her deck.
 const GUN = { u0: -1.9, u1: 2.8, v0: -1.4, v1: 1.4 };
 const RECOIL = 1.1; // units the gun leaps back inboard when she fires
-const WRECK_INBOARD = 0.6; // units a dismounted gun lies inboard of her port
+const WRECK_INBOARD = 1.2; // units a dismounted gun lies inboard of her port, at least
 const TRAIN_RATE = 1.5;  // how briskly the gun crews train round toward the enemy (fraction a second, eased)
 const TRAIN_REACH = 1.3; // they start training on an enemy this many times the guns' longest range off
 
@@ -675,32 +664,34 @@ function gunMat(u, v, art, su, sv, wrecked) {
 }
 
 /**
- * A gun knocked clean off her carriage, the carriage itself thrown over on
- * its side and half upside down: the bed's underside and red cheeks, the
- * axletrees across it, the upper pair of trucks turned up to the sky (seen
- * near face on, spokes and all) and the lower pair peeping out, with the
- * barrel rolled half under it. [ramp, tone, layer] or null.
+ * A gun knocked clean off her carriage, the carriage thrown over on its back:
+ * seen from above and a little to one side, its bed's underside and red
+ * cheeks, the axletrees across it and all four trucks up in the air, spokes
+ * and all (the near pair larger, the far pair beyond the bed), with the barrel
+ * rolled half under it. [ramp, tone, layer] or null.
  */
 function wreckMat(u, v, art, su, sv) {
   const px = 1 / art;
-  for (const [wu, wv, r] of [[-0.75, -0.95, 0.46], [0.6, -0.95, 0.46], [-0.75, 0.92, 0.28], [0.6, 0.92, 0.28]]) {
+  for (const [wu, wv, r] of [[-0.75, -0.92, 0.44], [0.6, -0.92, 0.44], [-0.75, 0.86, 0.36], [0.6, 0.86, 0.36]]) {
     const du = u - wu;
     const dv = v - wv;
     const d = Math.hypot(du, dv);
     if (d >= r) continue;
-    if (d < Math.max(px * 0.7, 0.11)) return ['iron', 2, 4];
-    if (d > r - Math.max(px, 0.1)) return ['iron', 1, 4];
-    if (r > 0.4 && Math.abs(Math.sin(Math.atan2(dv, du) * 2)) < 0.28) return ['wood', 2, 4];
-    return ['wood', du * su + dv * sv > 0 ? 5 : 4, 4];
+    const L = wv < 0 ? 5 : 4; // the near pair over the far
+    if (d < Math.max(px * 0.7, 0.1)) return ['iron', 2, L];
+    if (d > r - Math.max(px, 0.09)) return ['iron', 1, L];
+    if (Math.abs(Math.sin(Math.atan2(dv, du) * 2)) < 0.28) return ['wood', 2, L];
+    return ['wood', du * su + dv * sv > 0 ? 5 : 4, L];
   }
-  if (u > -1.05 && u < 0.95 && Math.abs(v + 0.05) < 0.8) {
-    if (Math.abs(u + 0.75) < 0.16 || Math.abs(u - 0.6) < 0.16) return ['wood', 1, 3];
-    if (Math.abs(v + 0.05) > 0.55) return ['red', v * sv > 0 ? 3 : 2, 3];
-    return ['wood', (((u + 2) * 2.2) % 1) < 0.2 ? 2 : 3, 3];
+  // The axletrees, right across her upturned bed to the wheels at either end.
+  if ((Math.abs(u + 0.75) < 0.14 || Math.abs(u - 0.6) < 0.14) && Math.abs(v + 0.03) < 0.9) return ['wood', 1, 3];
+  if (u > -1.05 && u < 0.95 && Math.abs(v + 0.03) < 0.7) {
+    if (Math.abs(v + 0.03) > 0.45) return ['red', v * sv > 0 ? 3 : 2, 2];
+    return ['wood', (((u + 2) * 2.2) % 1) < 0.2 ? 2 : 3, 2];
   }
   const hw = barrelHalf(u) * 0.85;
-  if (Math.abs(v - 0.35) < hw) return ['iron', u > 2.45 ? 0 : (v - 0.35) * sv > 0 ? 2 : 1, 1];
-  if (Math.hypot(u + 1.55, v - 0.35) < 0.26) return ['iron', 1, 1];
+  if (Math.abs(v - 0.25) < hw) return ['iron', u > 2.45 ? 0 : (v - 0.25) * sv > 0 ? 2 : 1, 1];
+  if (Math.hypot(u + 1.55, v - 0.25) < 0.26) return ['iron', 1, 1];
   return null;
 }
 
@@ -784,17 +775,38 @@ function ensignMat(u, v, art, phase, sx, sy, ramp) {
   return [ramp, lean > 0.4 ? 3 : lean < -0.4 ? 1 : 2, 1];
 }
 
-const ensigns = new Map(); // `${art}|${bin}|${ramp}|${frame}` -> { cv, shadow }
+// Her pennant, the long narrow streamer flying from the mainmast head: it
+// tapers to a point and ripples along its length as the ensign does.
+const PENNANT = { len: 4.2, frames: 8, beat: 0.5 }; // units from the masthead; s for one ripple
+const PEN = { u0: -0.2, u1: 4.5, v0: -1, v1: 1 };
 
-/** Her ensign painted at `art` pixels a unit for sun bin `bin`, in colour `ramp`, at `frame` of its flutter. */
-function ensignSprite(art, bin, ramp, frame) {
-  const key = `${art}|${bin}|${ramp}|${frame}`;
+/** What her pennant shows at (u, v), u aft from the masthead, at `phase` of its flutter: [ramp, tone, layer] or null. */
+function pennantMat(u, v, art, phase, sx, sy, ramp) {
+  const px = 1 / art;
+  if (u < 0 || u > PENNANT.len) return null;
+  const t = u / PENNANT.len;
+  const w = u * 2.6 - phase;
+  const mid = 0.38 * t * Math.sin(w);
+  const half = Math.max(px * 0.6, (0.4 * (1 - t) + 0.05) * (0.75 + 0.25 * Math.abs(Math.cos(w))));
+  if (Math.abs(v - mid) > half) return null;
+  const lean = Math.cos(w) * (sy >= 0 ? 1 : -1) - sx * 0.3;
+  return [ramp, (t < 0.5 ? 3 : 2) + (lean > 0.5 ? 1 : lean < -0.5 ? -1 : 0), 1];
+}
+
+const ENSIGN_FLAG = { mat: ensignMat, box: ENS, frames: ENSIGN.frames };
+const PENNANT_FLAG = { mat: pennantMat, box: PEN, frames: PENNANT.frames };
+const ensigns = new Map(); // `${kind}|${art}|${bin}|${ramp}|${frame}` -> { cv, shadow }
+
+/** Her ensign or pennant (`flag`) painted at `art` pixels a unit for sun bin `bin`, in colour `ramp`, at `frame` of its flutter. */
+function ensignSprite(art, bin, ramp, frame, flag = ENSIGN_FLAG) {
+  const key = `${flag === ENSIGN_FLAG ? 'e' : 'p'}|${art}|${bin}|${ramp}|${frame}`;
   let sp = ensigns.get(key);
   if (sp) return sp;
   const sun = sunOf(bin);
-  const phase = (frame / ENSIGN.frames) * TAU;
-  const gw = Math.ceil((ENS.u1 - ENS.u0) * art) + 2;
-  const gh = Math.ceil((ENS.v1 - ENS.v0) * art) + 2;
+  const phase = (frame / flag.frames) * TAU;
+  const B = flag.box;
+  const gw = Math.ceil((B.u1 - B.u0) * art) + 2;
+  const gh = Math.ceil((B.v1 - B.v0) * art) + 2;
   const n = gw * gh;
   const rid = new Uint8Array(n);
   const tone = new Int8Array(n);
@@ -802,7 +814,7 @@ function ensignSprite(art, bin, ramp, frame) {
   for (let j = 1; j < gh - 1; j++) {
     for (let i = 1; i < gw - 1; i++) {
       // u runs aft, so the picture's x runs the other way to hers.
-      const q = ensignMat(ENS.u1 - (i - 0.5) / art, ENS.v0 + (j - 0.5) / art, art, phase, sun.x, sun.y, ramp);
+      const q = flag.mat(B.u1 - (i - 0.5) / art, B.v0 + (j - 0.5) / art, art, phase, sun.x, sun.y, ramp);
       if (!q) continue;
       const k = j * gw + i;
       rid[k] = RID[q[0]];
@@ -824,7 +836,7 @@ function ensignSprite(art, bin, ramp, frame) {
     sh[k] = SHADOW;
   }
   sp = { cv: canvasOf(pix, gw, gh), shadow: canvasOf(sh, gw, gh) };
-  if (ensigns.size > 300) ensigns.clear();
+  if (ensigns.size > 600) ensigns.clear();
   ensigns.set(key, sp);
   return sp;
 }
@@ -966,7 +978,8 @@ export class ShipArt {
     this.shown = 0;         // the level of detail last drawn, held while the glass is zooming
     this.lastS = 0;
     this.zoomedAt = -1e9;   // when the scale last changed
-    this.pools = new Map(); // each fallen man's pool of blood, as last painted
+    this.pools = new Map(); // each fallen man's pool of blood: where he lies and how far it has spread
+    this.stain = null;      // her bloodstains, painted on her planking at one level of detail
     this.train = new Map(); // each gun's training, radians aft (−) or forward (+) of square to her side
     this.traces = null;     // the shot streaks across her, as last painted
     this.time = 0;
@@ -1009,6 +1022,7 @@ export class ShipArt {
     const sl = Math.hypot(SUN.x, SUN.y);
     this.#put(ctx, sp.rig, x - (SUN.x / sl) * 2.6 * s, y - (SUN.y / sl) * 2.6 * s, rot, p, art);
     this.#ensign(ctx, ship, x - (SUN.x / sl) * 2.2 * s, y - (SUN.y / sl) * 2.2 * s, rot, p, art, true);
+    this.#pennant(ctx, ship, x - (SUN.x / sl) * 2.6 * s, y - (SUN.y / sl) * 2.6 * s, rot, p, art, true);
     const hx = x - (SUN.x / sl) * 0.9 * s;
     const hy = y - (SUN.y / sl) * 0.9 * s;
     this.#put(ctx, sp.hull, hx, hy, rot, p, art);
@@ -1056,12 +1070,14 @@ export class ShipArt {
     if (fade <= 0) return;
     ctx.globalAlpha = fade;
     this.#put(ctx, sp.cv, x, y, rot, p, art);
+    if (sink < 0.5) this.#stains(ctx, ship, x, y, rot, p, art);
     this.#traces(ctx, b, x, y, rot, p, art);
     if (art >= DETAIL.fittings) this.#waterworks(ctx, b, x, y, rot, p, art);
     this.#trainGuns(ship);
     for (const g of b.guns) this.#gun(ctx, g, x, y, rot, p, art, false);
     this.#put(ctx, sp.top, x, y, rot, p, art);
     this.#ensign(ctx, ship, x, y, rot, p, art, false);
+    this.#pennant(ctx, ship, x, y, rot, p, art, false);
     const cs = Math.cos(rot);
     const sn = Math.sin(rot);
     const at = (lx, ly) => [x + (lx * cs - ly * sn) * s, y + (lx * sn + ly * cs) * s];
@@ -1069,6 +1085,69 @@ export class ShipArt {
     if (sink < 0.5 && art >= DETAIL.dot) this.#crew(ctx, ship, at, x, y, rot, art, p, s, dev);
     if (art >= DETAIL.dot) this.#fountains(ctx, b, at, art, p, dev);
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Her bloodstains, painted onto her deck planking itself: each fallen man's
+   * pool laid pixel by pixel on bare boards only, so it runs under her guns,
+   * pumps and wheel (all drawn after it) and never over a hatch, a fitting,
+   * her rail or the water in her waist. Kept as one picture on her own pixels'
+   * grid, added to only as a pool spreads, and painted afresh from every pool
+   * at a new level of detail or when the water in her rises. The stains stay
+   * where they fell. Too far off for pools, the fallen are red blots (`#crew`).
+   */
+  #stains(ctx, ship, x, y, rot, p, art) {
+    const b = ship.board;
+    for (const c of b.onDeck()) {
+      if (c.alive) continue;
+      const id = `${c.team}${c.id}`;
+      const step = Math.min(5, Math.floor(c.deadFor / 0.6));
+      const was = this.pools.get(id);
+      if (was && was.step === step && was.x === c.x && was.y === c.y) continue;
+      this.pools.set(id, { x: c.x, y: c.y, step, seed: c.id * 1.7 + (c.team === 'enemy' ? 0.9 : 0), painted: false });
+    }
+    const size = art >= DETAIL.xl ? 34 : art >= DETAIL.mid ? 22 : art >= DETAIL.small ? 14 : 0;
+    if (!size || !this.pools.size) return;
+    const flood = Math.round(Math.min(1, b.floodFrac) * 16);
+    const base = basePlan(colours(ship), art, sunBin(rot), b, ship.struck);
+    let st = this.stain;
+    if (!st || st.art !== art || st.flood !== flood) {
+      st = this.stain = { art, flood, gw: base.gw, gh: base.gh, pix: new Uint32Array(base.gw * base.gh), cv: null };
+      for (const pool of this.pools.values()) pool.painted = false;
+    }
+    let fresh = !st.cv;
+    for (const pool of this.pools.values()) {
+      if (pool.painted) continue;
+      this.#lay(st, base, pool, size);
+      pool.painted = true;
+      fresh = true;
+    }
+    if (fresh) st.cv = canvasOf(st.pix, st.gw, st.gh);
+    this.#put(ctx, st.cv, x, y, rot, p, art);
+  }
+
+  /** One man's pool, `size` pixels across at its full spread, laid on the bare boards of her plan `base`. */
+  #lay(st, base, pool, size) {
+    const { art, gw, gh } = st;
+    const bp = bloodPool(pool.seed, pool.step / 5, size);
+    const i0 = Math.floor((pool.x - PLAN.x0) * art + 1) - (bp.w >> 1);
+    const j0 = Math.floor((pool.y - PLAN.y0) * art + 1) - (bp.h >> 1);
+    const wood = RID.wood;
+    const lim = (st.flood / 16) * 1.05;
+    for (let v = 0; v < bp.h; v++) {
+      const j = j0 + v;
+      if (j < 1 || j >= gh - 1) continue;
+      for (let u = 0; u < bp.w; u++) {
+        const col = bp.pix[v * bp.w + u];
+        const i = i0 + u;
+        if (!col || i < 1 || i >= gw - 1) continue;
+        const k = j * gw + i;
+        // Bare planking only (as the water in her waist lies), and not where the water is.
+        if (base.layer[k] !== LAYER.hull || (base.part[k] !== 0 && base.part[k] !== 2) || base.ramp[k] !== wood || base.tone[k] < 3) continue;
+        if (st.flood > 0 && lim - floodsAt(PLAN.x0 + (i - 0.5) / art, PLAN.y0 + (j - 0.5) / art) > -0.06) continue;
+        st.pix[k] = col;
+      }
+    }
   }
 
   /** One of her pictures, in her own frame, with her middle at (x, y). */
@@ -1121,8 +1200,14 @@ export class ShipArt {
   #gun(ctx, g, x, y, rot, p, art, shadow) {
     if (art < 0.9) return;
     const out = Math.sign(g.y);
-    const askew = g.working ? 0 : 0.8 * out;
-    const thrown = g.working ? 0 : WRECK_INBOARD * out; // knocked back inboard off her port
+    // Knocked off her carriage, each gun lies her own way (steady for each gun,
+    // by its number): slewed round to lie along her deck, her muzzle anything
+    // from forward to aft or even inboard, and thrown back off her port, so she
+    // lies inside her rail.
+    const r1 = hash(g.id, 3, 11);
+    const r2 = hash(g.id, 5, 13);
+    const askew = g.working ? 0 : (r1 < 0.5 ? -1 : 1) * (0.95 + 1.3 * ((r1 * 2) % 1));
+    const thrown = g.working ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * out;
     const dir = (out * Math.PI) / 2 + askew + (g.working ? this.train.get(g) ?? 0 : 0);
     const back = RECOIL * recoil(g);
     const gs = gunSprite(art, sunBin(rot + dir), !g.working);
@@ -1133,6 +1218,21 @@ export class ShipArt {
     ctx.translate((g.x - Math.cos(dir) * back) * art, (g.y - thrown - Math.sin(dir) * back) * art);
     ctx.rotate(dir);
     ctx.drawImage(shadow ? gs.shadow : gs.cv, GUN.u0 * art - 1, GUN.v0 * art - 1);
+    ctx.restore();
+  }
+
+  /** Her pennant streaming from the mainmast head in her colours (her captor's, for a prize), fluttering; gone with the mast, or when she strikes. */
+  #pennant(ctx, ship, x, y, rot, p, art, shadow) {
+    const main = ship.board.masts[1];
+    if (art < 1 || ship.struck || !main?.up) return;
+    const frame = Math.floor(((this.time ?? 0) / PENNANT.beat) * PENNANT.frames) % PENNANT.frames;
+    const T = TEAMS[ship.team] ?? TEAMS.player;
+    const ps = ensignSprite(art, sunBin(rot), T.team, (frame + PENNANT.frames) % PENNANT.frames, PENNANT_FLAG);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(p, p);
+    ctx.drawImage(shadow ? ps.shadow : ps.cv, (main.x - PEN.u1) * art - 1, PEN.v0 * art - 1);
     ctx.restore();
   }
 
@@ -1330,33 +1430,8 @@ export class ShipArt {
       this.#clashes(ctx, people, at, 'dot', p, dev);
       return;
     }
-    // The fallen: first every pool, flat on her deck and turning with her, then the bodies.
+    // The fallen (their blood is painted on her planking, `#stains`).
     const dead = people.filter((c) => !c.alive);
-    if (set !== 'tiny' && dead.length) {
-      const size = set === 'xl' ? 34 : set === 'mid' ? 22 : 14;
-      const gx = PLAN.x0 * art - 1 - Math.floor(PLAN.x0 * art - 1);
-      const gy = PLAN.y0 * art - 1 - Math.floor(PLAN.y0 * art - 1);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(rot);
-      ctx.scale(p, p);
-      for (const c of dead) {
-        const step = Math.min(5, Math.floor(c.deadFor / 0.6));
-        const id = `${c.team}${c.id}`;
-        const key = `${step}|${size}|${art}|${c.x.toFixed(2)},${c.y.toFixed(2)}`;
-        let pool = this.pools.get(id);
-        if (pool?.key !== key) {
-          const w = Math.ceil(size * 0.8) * 2 + 2;
-          const left = Math.round(c.x * art - w / 2 - gx) + gx;
-          const top = Math.round(c.y * art - w / 2 - gy) + gy;
-          const seed = c.id * 1.7 + (c.team === 'enemy' ? 0.9 : 0);
-          pool = { key, left, top, sp: bloodPool(seed, step / 5, size, art, { x: (left + w / 2) / art, y: (top + w / 2) / art }, onDeck) };
-          this.pools.set(id, pool);
-        }
-        ctx.drawImage(pool.sp.cv, pool.left, pool.top);
-      }
-      ctx.restore();
-    }
     for (const c of dead) {
       const [px, py] = at(c.x, c.y);
       if (set === 'tiny') {

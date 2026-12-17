@@ -691,14 +691,16 @@ export function lyingSprite(look) {
 }
 
 /**
- * The pool of blood round a fallen man, painted flat on her deck in her own
- * frame at `art` pixels a unit (so it turns with her), `t` (0 to 1) of the way
- * to its full size `size` pixels across: an irregular blot outlined in the
- * darkest red, splashes thrown out round it, and a glint, upper left. `onDeck`
- * says whether a point in her frame is on her deck: the blood stops at her
- * bulwarks. { cv, w, h }, the man at the middle.
+ * The pool of blood round a fallen man, as pixels flat on her deck in her own
+ * frame (so it turns with her), `t` (0 to 1) of the way to its full size
+ * `size` pixels across: an irregular blot outlined in the darkest red,
+ * splashes thrown out round it, and a glint, upper left. A bigger pool covers
+ * a smaller one of the same man, so it can be painted over as it spreads.
+ * { pix, w, h } (0 where there's no blood), the man at the middle; the ship's
+ * painter lays it on her planking only, so it runs under her guns and fittings
+ * and stops at her bulwarks.
  */
-export function bloodPool(seed, t, size, art, at, onDeck) {
+export function bloodPool(seed, t, size) {
   const grow = Math.min(1, 0.3 + t * 0.7);
   const rx = Math.max(1.5, size * 0.55 * grow);
   const ry = rx * 0.6;
@@ -708,13 +710,12 @@ export function bloodPool(seed, t, size, art, at, onDeck) {
   const pix = new Uint32Array(w * h);
   const cx = w / 2;
   const cy = h / 2;
-  const deck = (x, y) => onDeck(at.x + (x + 0.5 - cx) / art, at.y + (y + 0.5 - cy) / art);
   const inside = (x, y) => {
     const dx = (x + 0.5 - cx) / rx;
     const dy = (y + 0.5 - cy) / ry;
     const a = Math.atan2(dy, dx);
     const wob = 1 + 0.14 * Math.sin(a * 3 + seed) + 0.09 * Math.sin(a * 5 + seed * 2) + 0.06 * Math.sin(a * 8 + seed * 3);
-    return dx * dx + dy * dy < wob * wob && deck(x, y);
+    return dx * dx + dy * dy < wob * wob;
   };
   const dark = word(RAMPS.blood[0]);
   const mid = word(RAMPS.blood[1]);
@@ -738,7 +739,7 @@ export function bloodPool(seed, t, size, art, at, onDeck) {
     for (const [ox, oy] of big ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0], [1, 0]]) {
       const x = bx + ox;
       const y = by + oy;
-      if (x >= 0 && y >= 0 && x < w && y < h && !pix[y * w + x] && deck(x, y)) pix[y * w + x] = big && ox + oy === 0 ? mid : dark;
+      if (x >= 0 && y >= 0 && x < w && y < h && !pix[y * w + x]) pix[y * w + x] = big && ox + oy === 0 ? mid : dark;
     }
   }
   if (rx >= 4) {
@@ -746,7 +747,7 @@ export function bloodPool(seed, t, size, art, at, onDeck) {
     const gy = Math.round(cy - ry * 0.4);
     for (let i = 0; i < Math.max(1, Math.round(rx / 4)); i++) if (pix[gy * w + gx + i] === mid) pix[gy * w + gx + i] = glint;
   }
-  return { cv: canvasOf(pix, w, h), w, h };
+  return { pix, w, h };
 }
 
 const things = new Map();

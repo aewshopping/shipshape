@@ -67,13 +67,14 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   painted on their own (`gunSprite`) and drawn between deck and rig, trained toward the nearest enemy
   within `GUNS.arcHalf` (`#trainGuns`, for show only: the rules lay each gun as it fires) and leaping back along the
   barrel as they fire (`recoil`); so is
-  anything that moves, like the ensign fluttering over her stern (`ensignSprite`, a few cached frames, hidden when
-  she's struck). Fittings that need detail have their own small painters (`pumpAt`, `figureheadAt`, a fallen mast's
+  anything that moves, like the ensign fluttering over her stern and the pennant from her mainmast head
+  (`ensignSprite`, `#ensign`/`#pennant`, a few cached frames each, hidden when she's struck). Fittings that need detail have their own small painters (`pumpAt`, `figureheadAt`, a fallen mast's
   `fallenAt`) called from `matAt`. Every ball that strikes her hull is kept in `board.holes` (`#addHole` with the
   ball's way, `dx`/`dy`; one that buries itself below the waterline as `lodged`, with no leak), and `shipSprite` paints
   those above water as a `scar` (`scarLook`: a gap smashed through her rail, pieces of plank, `plankAt`, strewn
   inboard, each strike varied by its hole's number; or the buried ball). A
-  dismounted gun is drawn overturned (`wreckMat`), with no red cross; open leaks throw up a big fountain of drops
+  dismounted gun is drawn on its back, all four trucks up (`wreckMat`), lying along her deck at an angle of its
+  own (by its `id`, in `#gun`), with no red cross; open leaks throw up a fountain of drops
   (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state.
   `drawShadow` runs for every ship before any ship is drawn (`game.js` `#draw`). It draws less the smaller she is
   (`DETAIL`): no fittings below 2 pixels of art a unit, men as single pixels below 1.6, the hand-drawn small
@@ -100,7 +101,9 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   from its middle), are of fixed length with a knee that bends forward (a foot out of reach is lifted), and side
   on the leading leg is drawn in front and the other in shade. Shoes have fixed tones. Hair styles are `STYLES`
   (`queue` adds a pigtail, `QUEUE`); muskets are all drawn by `musket()` in `shipArt.js`. Sprites are cached by what they show. Further off he's one of the hand-drawn smaller pictures
-  (`smallSprite`). The fallen lie in a `bloodPool` painted in the ship's frame and clipped to her deck. Looks come
+  (`smallSprite`). The fallen bleed onto her planking: `#stains` keeps one picture on her pixels' grid and lays each pool
+  (`bloodPool`, spreading) only on bare boards of her plan (`#lay`), so guns, pumps and the wheel, drawn after,
+  stand in it; it's repainted from `this.pools` at a new level of detail or when her flooding rises. Looks come
   from his number, never his job; only the pose depends on the job. `raftArt.js` draws the rafts the same way:
   every man aboard (`raft.men`), each given a place and an attitude for that raft (`planOf`: one hails from a cask,
   drawn over the rest; others sit, slump, lie, `lyingSprite`, or reach toward the nearest ship, `toward`). Below
