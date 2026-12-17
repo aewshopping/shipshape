@@ -9,7 +9,7 @@
 // Only draws: who is on the raft and where it drifts are boarding.js's business.
 
 import { RAMPS, word } from './palette.js';
-import { artLevel, snapper, canvasOf, hash } from './pixels.js';
+import { artLevel, snapper, canvasOf, drawPicture, hash } from './pixels.js';
 import { FIG_K, lookOf, figureSprite, smallSprite, lyingSprite, castawaySprite, viewFor, ink } from './crewArt.js';
 import { DETAIL, TEAMS } from './shipArt.js';
 
@@ -330,7 +330,7 @@ export function drawRaft(ctx, raft, { x, y, s, time, toward = null }) {
     }
   }
   // The mast and its sail behind them all, so no man is ever hidden by the canvas.
-  const put = (sp, mx, my) => ctx.drawImage(sp.cv, dev(mx - sp.ax * p), dev(my - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
+  const put = (sp, mx, my) => drawPicture(ctx, sp, dev(mx - sp.ax * p), dev(my - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
   put(sailSprite(raft, art, Math.floor(time * 2 + raft.id) % 2), fx0, fy0);
   // The men, nearer the bottom of the screen in front, and the man on his cask over all.
   const set = art >= DETAIL.xl ? 'xl' : art >= DETAIL.mid ? 'mid' : art >= DETAIL.small ? 'small' : art >= DETAIL.tiny ? 'tiny' : 'dot';

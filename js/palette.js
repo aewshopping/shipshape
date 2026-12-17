@@ -25,10 +25,17 @@ export const RAMPS = Object.freeze({
 /** Every colour in the palette, in ramp order. */
 export const PALETTE = Object.freeze(Object.values(RAMPS).flat());
 
+const words = new Map(); // '#rrggbb' -> its word, worked out once (the painters ask for one a pixel)
+
 /** '#rrggbb' to the little-endian word an ImageData's Uint32Array holds, fully opaque. */
 export function word(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return ((0xff << 24) | ((n & 0xff) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
+  let w = words.get(hex);
+  if (w === undefined) {
+    const n = parseInt(hex.slice(1), 16);
+    w = ((0xff << 24) | ((n & 0xff) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
+    words.set(hex, w);
+  }
+  return w;
 }
 
 /** The palette as ImageData words, to check a sprite against. */
