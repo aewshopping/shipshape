@@ -136,8 +136,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   2. the pumps, when there's water in the hold
   3. the boarding party, when ordered to board (see **Boarding**)
   4. repelling boarders, when grappled or boarded and not ordered to board
-  5. the active guns: those that could bear on an enemy within the next few seconds. With an enemy close, both
-     sides can count; the side she bears on now (or is nearest to) is manned and loaded first
+  5. the active guns
   6. loading the idle guns
   7. plugging leaks
   8. rebuilding wrecked pumps

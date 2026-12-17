@@ -2,7 +2,8 @@
 
 An age-of-sail naval duel for the browser, in the style of *Steambirds*: simultaneous (WEGO) turns, drag to plot
 your course, then both ships play out 3 seconds at once. It's drawn flat and top-down on a 2D canvas, in bright pixel art. Read
-`README.md` first: it is the player-facing rulebook, and the code is expected to match it.
+`README.md` first: it is the player-facing rulebook (the mechanics a player needs, not every detail), and the
+code is expected to match it.
 
 ## Ground rules
 
@@ -19,8 +20,12 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **Fair information.** The enemy plans its move before seeing yours. The player sees what the enemy's captain
   could see, nothing more. In two-player games neither captain may see the other's orders before the ships sail:
   anything a captain changes while planning must be hidden from the other (see below).
-* **Keep the README in step.** Every change a player can notice (a rule, a number, a control, a panel feature)
-  goes into `README.md`. Player-facing wording in `index.html` (labels and button titles) must stay true too.
+* **Keep the README true, and short.** `README.md` explains only the game mechanics that matter to someone playing:
+  the rules, controls and panels a player needs to know. The default is *not* to add a change to it: add or reword
+  something only when players would care (a new rule, control or panel feature, or a change to how one works), and
+  leave out fixes, tuning and the inner workings (how the crew pick their posts, tie-breaks, edge cases). What it
+  does say must stay true, so change it when a change makes it wrong. Player-facing wording in `index.html` (labels
+  and button titles) must stay true too.
 * **Plain, nautical comments.** Comments say *why* and read like the rest of the code, in period terms where they
   help (gun captain, heave to, strike her colours). Use the house style of a doc comment above each function or method.
 
