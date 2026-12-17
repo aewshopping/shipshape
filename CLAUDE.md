@@ -77,7 +77,8 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   inboard, each strike varied by its hole's number; or the buried ball). A
   dismounted gun is drawn on its back, all four trucks up (`wreckMat`), lying along her deck at an angle of its
   own (by its `id`, in `#gun`), with no red cross; open leaks throw up a fountain of drops
-  (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state.
+  (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state. Shot streaks (`#traces`) fade by real
+  time (`TRACE`, `this.seen`), not the battle's clock, which stops while the captains plan.
   `drawShadow` runs for every ship before any ship is drawn (`game.js` `#draw`). It draws less the smaller she is
   (`DETAIL`): no fittings below 2 pixels of art a unit, men as single pixels below 1.6, the hand-drawn small
   pictures up to 7.8, puppets (and the wheel standing up among them) above; below `DETAIL.marker` a marker. While

@@ -40,6 +40,7 @@ export const DETAIL = {
 };
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
+const TRACE = { thin: 2, gone: 3 }; // seconds of real time a shot's streak on her deck stands whole, and in all
 const FOUNT = { rise: 1, perLeak: 0.375, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
 const WHEEL = { r: 0.42, h: 0.64 }; // the wheel's radius and the height of its hub, in figure units
@@ -1100,6 +1101,7 @@ export class ShipArt {
     this.train = new Map(); // each gun's training, radians aft (−) or forward (+) of square to her side
     this.traces = null;     // the shot streaks across her, as last painted
     this.time = 0;
+    this.seen = new WeakMap(); // when each shot streak was first drawn, in seconds of real time
     this.dt = 0;
     this.rot = 0;
     this.foeAng = null;
@@ -1369,20 +1371,31 @@ export class ShipArt {
 
   /**
    * Shot through her: a streak along each ball's path across her deck,
-   * thinning out after a couple of seconds and gone after four. Painted again
-   * only when a streak comes or goes, or thins.
+   * thinning out after a couple of seconds and gone after three, by the
+   * clock on the wall, not the battle's: the battle's clock stops while the
+   * captains plan, and the streaks would otherwise stand on her deck all the
+   * while. Painted again only when a streak comes or goes, or thins.
    */
   #traces(ctx, b, x, y, rot, p, art) {
     if (!b.traces.length) return;
+    const now = performance.now() / 1000;
+    const age = (t) => {
+      if (!this.seen.has(t)) this.seen.set(t, now);
+      return now - this.seen.get(t);
+    };
     let key = `${art}|`;
-    for (const t of b.traces) key += t.age < 2.5 ? '1' : t.age < 4 ? '2' : '0';
+    for (const t of b.traces) {
+      const a = age(t);
+      key += a < TRACE.thin ? '1' : a < TRACE.gone ? '2' : '0';
+    }
     if (this.traces?.key !== key) {
       const gw = Math.ceil((PLAN.x1 - PLAN.x0) * art) + 2;
       const gh = Math.ceil((PLAN.y1 - PLAN.y0) * art) + 2;
       const pix = new Uint32Array(gw * gh);
       const cols = { musket: word(R.white[5]), grape: word(R.fire[2]), below: word(R.sea[4]), above: word(R.fire[1]) };
       for (const t of b.traces) {
-        if (t.age >= 4) continue;
+        const a = age(t);
+        if (a >= TRACE.gone) continue;
         const col = t.musket ? cols.musket : t.grape ? cols.grape : t.below ? cols.below : cols.above;
         const wide = !t.musket && !t.grape && art >= 4;
         const len = Math.hypot(t.x1 - t.x0, t.y1 - t.y0);
@@ -1394,7 +1407,7 @@ export class ShipArt {
           const i = Math.floor((lx - PLAN.x0) * art + 1);
           const j = Math.floor((ly - PLAN.y0) * art + 1);
           if (i < 1 || j < 1 || i >= gw - 2 || j >= gh - 2) continue;
-          if (t.age >= 2.5 && (i + j) & 1) continue;
+          if (a >= TRACE.thin && (i + j) & 1) continue;
           pix[j * gw + i] = col;
           if (wide) pix[(j + 1) * gw + i] = col;
         }

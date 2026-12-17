@@ -305,7 +305,7 @@ in a ring of crushed planking. Patches show where her carpenters have stopped a 
 her waist, spreading fore and aft and up to her rails the deeper she floods.
 Each open leak below the waterline is a small round hole in her deck, and the sea bursts up out of it in a
 narrow jet and a fountain of white, pale and deep blue drops, flung up and out and falling away to either side, bigger for a bigger hole, so you can't miss it in any crowd. The paths of recent
-shots and musket balls are streaked across her deck. You can zoom in until each sailor is drawn in all his detail
+shots and musket balls are streaked across her deck, fading away after about 3 seconds (even while you plan). You can zoom in until each sailor is drawn in all his detail
 (24 pixels tall, each pixel 4 screen pixels); closer than that would only blow the pixels up. As you pull back the
 pixels grow finer, down to 1½ screen pixels with the whole fight in view, so a ship seen whole keeps her sails, guns
 and men. When you stop zooming, the view settles on the nearest size where the pixels are exactly square on your
