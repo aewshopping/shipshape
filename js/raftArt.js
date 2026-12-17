@@ -371,14 +371,15 @@ export function drawRaft(ctx, raft, { x, y, s, time, toward = null }) {
     ctx.fillRect(dev(mx - (bw * p) / 2), dev(my - Math.ceil(bh / 2) * p), dev(bw * p), dev(p));
     const top = my - bh * p;
     put(sp, mx, top);
-    // The rag, sized to the picture: three pixels by two with a red stripe, then two by one, outlined but for the smallest.
+    // The rag, sized to the picture: three pixels by two with a red stripe, then two by one, outlined (a shade
+    // below its white, as the men are) but for the smallest.
     const side = Math.sin(time * 5 + c.id) > 0 ? 1 : -1;
     const rw = set === 'mid' ? 3 : 2;
     const rh = set === 'mid' ? 2 : 1;
     const rx = side > 0 ? mx + (sp.w / 2 - 1) * p : mx - (sp.w / 2 - 1 + rw) * p;
     const ry = top - (sp.ay + rh) * p;
     if (set !== 'tiny') {
-      ctx.fillStyle = R.ink[0];
+      ctx.fillStyle = R.white[2];
       ctx.fillRect(dev(rx - p), dev(ry - p), dev((rw + 2) * p), dev((rh + 2) * p));
     }
     ctx.fillStyle = R.white[5];
