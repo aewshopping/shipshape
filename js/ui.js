@@ -571,7 +571,8 @@ export class UI {
   /**
    * The sheet at the foot of the screen, in place of the buttons, for sending
    * hands between two ships (or settling a prize). `ships`: the two, each
-   * { name, team, zoom() } (the chip opens and closes her condition panel);
+   * { name, team, zoom() } (the chip opens and closes her condition panel;
+   * with no `zoom`, as for a boat, it opens nothing);
    * `counts(n)`: the hands each would have with `n` sent (for an enemy,
    * [ours, hers] aboard her); `n`, `min`, `max`
    * and `step` (whether `n` can be changed) for the stepper; `note(n)`: a line
@@ -624,7 +625,9 @@ export class UI {
           chip.querySelector('b').textContent = Array.isArray(k) ? `⚔ ${k[0]} v ${k[1]}` : `👤 ${k}`;
           chip.dataset.team = ship.team;
           const said = Array.isArray(k) ? `${k[0]} of ours against her ${k[1]}` : `${k} hands`;
-          chip.setAttribute('aria-label', `${ship.name}: ${said}. Show her condition`);
+          chip.setAttribute('aria-label', `${ship.name}: ${said}${ship.zoom ? '. Show her condition' : ''}`);
+          chip.disabled = !ship.zoom;
+          chip.querySelector('i').hidden = !ship.zoom;
         });
         el.querySelector('.sheet-n').textContent = step ? `${n} ⇨` : '⇨';
         el.querySelector('.sheet-step').classList.toggle('fixed', !step);
@@ -642,7 +645,7 @@ export class UI {
     if (ships) {
       el.querySelector('.less').addEventListener('click', () => { n = Math.max(min, n - 1); show(); });
       el.querySelector('.more').addEventListener('click', () => { n = Math.min(max, n + 1); show(); });
-      ships.forEach((ship, i) => el.querySelector(i ? '.ship-chip.b' : '.ship-chip.a').addEventListener('click', () => ship.zoom()));
+      ships.forEach((ship, i) => el.querySelector(i ? '.ship-chip.b' : '.ship-chip.a').addEventListener('click', () => ship.zoom?.()));
     }
     show();
     el.classList.remove('hidden');

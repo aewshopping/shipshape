@@ -148,8 +148,8 @@ code is expected to match it.
   same way in `ship.orders`, copied to `activeOrders` when she sails. `surrender` (strike her colours, at any time)
   and `transfers` (parties of hands to send, `{to, n}`) last one turn: `beginTurn` clears them once copied, and
   `beginPlanning` clears them too; `board` is cleared there unless she's in a grapple (`game.#grappled`), which is
-  also when the UI shows its button; the same goes for the AI. A boat is called back by `boat.orders.recall`,
-  copied to `boat.recall` when the ships sail. All of these sit behind the crew-orders trumpet (`#btn-orders`,
+  also when the UI shows its button; the same goes for the AI. A boat is sent to another ship by `boat.orders.to`,
+  copied to `boat.retarget` when the ships sail. All of these sit behind the crew-orders trumpet (`#btn-orders`,
   `ui.toggleOrderSet`).
   In a fleet, `Combat.#sightFoes` sets `ship.foes` (enemies in the fight, nearest first; `ship.foe` the first),
   `#orders` fires at the first that a gun bears on, and `#fouled` holds fire while a ship that isn't an enemy in
@@ -174,26 +174,28 @@ code is expected to match it.
   `board.update` with `struck`, so her people pump, plug, mend and tend the wounded but man no guns or muskets;
   `Combat` never fires on her (`#orders` aims only at ships in the fight) and `#fate` still sinks her when her hold
   fills. The first enemy who stands on her deck takes her without a fight (`#surrender`).
-  **Transfers** (`TRANSFER` in `config.js`). `transferTerms(from, to)` says whether a ship may send hands to
-  another (any ship afloat, `canReceive`; one the enemy holds, fighting or a prize, `heldAgainst`, is boarded, and
-  the sheet warns and asks twice, a button's `confirm`), how many (each ship keeps `minCrewOf`, counting her side's
-  men in the other's hold or idle on a struck deck, `handsOf`), and how: `swing` within `TRANSFER.swingGap`, else
-  `boat`. `send` tells off the men (`c.transfer = op`, job `transfer`, never the captain, helm or grapple hands)
-  into an op in `boarding.ops`, at most `maxOps` a ship. `#transfers` musters them at the rail, swings them across
-  (`#swingAcross`; into an enemy all together) or launches a `Boat` (`boarding.boats`; men in her have
-  `c.raft = boat`, so everything that skips rafts skips them). `#row` steers her (fast, no player control), turns
-  her back to the sender or the nearest friend if the target sinks or changes hands (`#bound`, by `op.held`, her
-  side when they set out; `#haven`), and gives her men up as prisoners if an enemy ship other than her goal touches
-  her. `#landed` enlists them in a friend (a struck ship of their own rehoists her colours, `retake`, if she then has
-  hands and guns enough), sends them in as boarders on a ship the enemy holds (cut off, so `#surrender` makes them
-  yield if too few), or takes possession of a struck ship (`#capture`) whatever her numbers. Guns fire at a boat
-  only when no ship bears (`Combat.#atBoats`, at most `gunsAt` guns a boat); a ball through her goes to `boatHit`,
-  which kills men and may sink her (survivors to a raft). Events: `transfer`, `boatAway`, `boatHit`, `boatSunk`,
-  `boatTaken`, `boatBack`, `boatHome`, `transferred` (`boarding` if they went in as boarders), `rehoisted`. The AI
-  sends hands in `ai.planTransfers` (boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI,
-  Transfer (`game.startTransfer`) rings the ships she may send to (`picking`, `#drawTransfers`); a tap opens the
-  sheet (`ui.showSheet`: both ships' crews side by side, chips that open each one's condition panel, `#zoom`); a
-  tap on her boat while planning offers Return (`#openBoat`).
+  **Transfers** (`TRANSFER` in `config.js`). `transferTerms(from, to)` says whether a ship may send hands to another
+  (any ship afloat, `canReceive`; one the enemy holds, fighting or a prize, `heldAgainst`, is boarded, and the sheet
+  warns and asks twice, a button's `confirm`), how many (each ship keeps `minCrewOf`, counting her side's men in the
+  other's hold or idle on a struck deck, `handsOf`), and how: `swing` within `TRANSFER.swingGap`, else `boat`. `send`
+  tells off the men (`c.transfer = op`, job `transfer`, never the captain, helm or grapple hands) into an op in
+  `boarding.ops`, at most `maxOps` a ship, and a side's boats (`boatsOf`, parties mustering for one included) no more
+  than its ships still fighting (`boatRoom`; a party that would need a boat when none is free stays, `noBoat`).
+  `#transfers` musters them at the rail, swings them across (`#swingAcross`; into an enemy all together) or launches a
+  `Boat` (`boarding.boats`; men in her have `c.raft = boat`, so everything that skips rafts skips them). `#row` steers
+  her (fast, no player control), takes up a new goal (`retarget`, any ship afloat), turns her back to the sender or
+  the nearest friend if the goal sinks or changes hands (`#bound`, by `op.held`, her side when they set out;
+  `#haven`), and makes any enemy ship that touches her her goal (`boatFouled`): her men board. `#landed` enlists them
+  in a friend (a struck ship of their own rehoists her colours, `retake`, if she then has hands and guns enough),
+  sends them in as boarders on a ship the enemy holds (cut off, so `#surrender` makes them yield if too few), or takes
+  possession of a struck ship (`#capture`) whatever her numbers. Guns fire at a boat only when no ship bears
+  (`Combat.#atBoats`, at most `gunsAt` guns a boat); a ball through her goes to `boatHit`, which kills men and may
+  sink her (survivors to a raft). Events: `transfer`, `boatAway`, `boatHit`, `boatSunk`, `boatFouled`, `boatTurned`,
+  `boatBack`, `boatHome`, `transferred` (`boarding` if they went in as boarders), `rehoisted`. The AI sends hands in
+  `ai.planTransfers` (boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI, Transfer
+  (`game.startTransfer`) rings the ships she may send to (`picking`, `#drawTransfers`); a tap opens the sheet
+  (`ui.showSheet`: both ships' crews side by side, chips that open each one's condition panel, `#zoom`); a tap on her
+  boat while planning offers New target (`#openBoat`, `#pickFor`, then `#openRedirect`: all her men go).
   **Fleets.** `board.others` holds every other ship's board (`onDeck`, `prisoners` look through them all). Who
   holds a ship is `ship.side` (her team, her captor's once taken, null if sinking or struck to nobody); `hostile`
   in `boarding.js` compares sides, so a captured consort can be boarded and retaken. A ship may be in several

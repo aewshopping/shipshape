@@ -377,14 +377,15 @@ export const RAFT = Object.freeze({
 });
 
 /**
- * Sending hands between ships: to a consort, or to take possession of a ship
- * that has struck. Alongside, they swing across on lines; otherwise they pull
- * across in a ship's boat, which goes straight for her, and can be fired on,
- * run down or sunk on the way.
+ * Sending hands between ships: to a consort, to take possession of a ship
+ * that has struck, or to board an enemy. Alongside, they swing across on
+ * lines; otherwise they pull across in a ship's boat, which goes straight for
+ * her, and can be fired on or sunk on the way; an enemy that runs into her is
+ * boarded.
  */
 export const TRANSFER = Object.freeze({
   minCrew: 5,           // hands each ship must be left with (or the strike limit and one more, if that's more)
-  maxOps: 3,            // parties a ship may have away at once, so she can't fill the sea with boats
+  maxOps: 3,            // parties a ship may have away at once (and a side no more boats than ships still fighting)
   swingGap: 6,          // hull to hull gap the men swing across rather than take to a boat (as GRAPPLE.cross)
   muster: 2,            // seconds at most the party takes to gather at the rail before the boat is away
   boatSpeed: 24,        // units / second: 12 knots, under oars

@@ -10,9 +10,9 @@
 //
 // Hands are also sent between ships (`transferTerms`, `send`): to a consort,
 // to take possession of a ship that has struck, or to board an enemy without
-// the irons. Alongside, they swing
-// across; otherwise they pull across in a boat (`boats`), which can be fired
-// on, run down by an enemy, or sunk, its survivors left on a raft.
+// the irons. Alongside, they swing across; otherwise they pull across in a
+// boat (`boats`), which can be fired on or sunk, its survivors left on a raft,
+// or sent on to another ship; an enemy that runs into her they board instead.
 //
 // In a fleet action any number of ships may be in it. Two ships are enemies by
 // the side each fights for now (`ship.side`): a ship carried by the enemy is
@@ -194,8 +194,8 @@ class Boat {
     this.age = 0;
     this.sunk = false;
     this.returning = false; // pulling back to the ship she came from (or the nearest of her side)
-    this.recall = false;    // her captain has called her back
-    this.orders = { recall: false }; // ...or will, as the ships sail (given while he plans)
+    this.retarget = null;   // the ship her captain has sent her to instead, to be taken up at her next stroke
+    this.orders = { to: null }; // ...or will, as the ships sail (given while he plans)
     this.stroke = Math.random(); // where the oars are in their stroke, for the drawing
   }
 
@@ -1109,15 +1109,30 @@ export class Boarding {
     return this.ops.filter((o) => o.from === ship).length;
   }
 
+  /** A side's boats away, or making ready (a party mustering to take one). */
+  boatsOf(team) {
+    return this.ops.filter((o) => o.team === team && o.mode === 'boat').length;
+  }
+
+  /**
+   * How many boats a side may have away at once: one for each ship she still
+   * fights with (`ships`, every ship in the battle). Boats already away when a
+   * ship is lost pull on; no more go until the side is under the number again.
+   */
+  boatRoom(team, ships = this.#ships ?? []) {
+    return ships.filter((s) => s.alive && s.team === team).length;
+  }
+
   /**
    * What `from`'s captain may send to `to`: her hands as they'd stand
    * (`fromCount`, with `planned` already told off for other ships this turn)
    * and `to`'s (`toCount`, every man of her side aboard, prisoners in her hold
    * included), the fewest and most he can send (`min`, `max`), whether they'd
    * swing across or need a boat (`mode`), and what stops him, if anything
-   * (`why`: 'target', 'ops' or 'hands').
+   * (`why`: 'target', 'ops', 'boats' or 'hands'). `plannedOps` are her other
+   * parties ordered this turn, and `plannedBoats` her side's other boats.
    */
-  transferTerms(from, to, planned = 0, plannedOps = 0) {
+  transferTerms(from, to, planned = 0, plannedOps = 0, plannedBoats = 0, ships = this.#ships ?? [from, to]) {
     const team = from.team;
     const fromCount = from.board.crew.filter((c) => standing(c) && !c.transfer).length + this.friendsAboard(from) - planned;
     const free = from.board.crew.filter((c) => standing(c) && !c.aboard && !c.captain && !c.fight && !c.swing && !c.transfer).length - planned;
@@ -1128,11 +1143,14 @@ export class Boarding {
     const hostile = heldAgainst(to, team);
     const min = to.alive || hostile ? 1 : Math.max(1, minCrewOf(to) - toCount);
     const gap = hullGap(from, to).dist;
+    const mode = gap <= TRANSFER.swingGap ? 'swing' : 'boat';
+    const boats = this.boatRoom(team, ships);
     let why = null;
     if (to === from || !from.alive || !canReceive(to, team)) why = 'target';
     else if (this.opsOf(from) + plannedOps >= TRANSFER.maxOps) why = 'ops';
+    else if (mode === 'boat' && this.boatsOf(team) + plannedBoats >= boats) why = 'boats';
     else if (max < min) why = 'hands';
-    return { team, fromCount, toCount, min, max, hostile, mode: gap <= TRANSFER.swingGap ? 'swing' : 'boat', why };
+    return { team, fromCount, toCount, min, max, hostile, mode, boats, why };
   }
 
   /**
@@ -1237,7 +1255,15 @@ export class Boarding {
       const gap = hullGap(from, to);
       const close = gap.dist <= TRANSFER.swingGap;
       if ((op.mode === 'swing') !== close) {
-        // The ships have drawn apart (or together): the boat instead of the lines, or the other way about.
+        // The ships have drawn apart (or together): the boat instead of the lines, or the other way about,
+        // if there's a boat for them (else they go back to work).
+        if (!close && (op.stayed || this.boatsOf(op.team) >= this.boatRoom(op.team))) {
+          for (const c of men) if (!c.swing) this.#standDown(c);
+          if (!this.#party(op).length) this.#drop(op);
+          if (!op.stayed) events.push({ type: 'noBoat', ship: from, x: from.x, y: from.y });
+          op.stayed = true; // those already swinging land; nobody else goes
+          continue;
+        }
         op.mode = close ? 'swing' : 'boat';
         op.t = 0;
         this.#muster(op);
@@ -1296,17 +1322,27 @@ export class Boarding {
 
   /**
    * A boat under oars: she pulls for the ship she's bound to, leading her
-   * by her way, or back to her own if that ship is lost or taken by others
-   * meanwhile, or her captain calls her back. An enemy ship running into her
-   * takes her people prisoner; a friend's passes by.
+   * by her way, or for another her captain sends her to instead (any ship
+   * afloat, her own included), or back to her own if the ship she's bound
+   * for is lost or taken by others meanwhile. An enemy ship that runs into
+   * her has reached her people as surely as they her: they go up her side and
+   * board her. A friend's passes by.
    */
   #row(dt, op, ships, events) {
     const boat = op.boat;
     boat.age += dt;
     boat.stroke = (boat.stroke + dt * 1.2) % 1;
-    if (!boat.returning && (boat.recall || !this.#bound(op))) {
+    const sent = boat.retarget;
+    boat.retarget = null;
+    if (sent && !sent.sinking) {
+      op.to = sent;
+      op.held = sent.side;
+      boat.returning = false;
+      events.push({ type: 'boatTurned', boat, ship: sent, x: boat.x, y: boat.y });
+    }
+    if (!boat.returning && !this.#bound(op)) {
       boat.returning = true;
-      events.push({ type: 'boatBack', boat, x: boat.x, y: boat.y, recalled: boat.recall });
+      events.push({ type: 'boatBack', boat, x: boat.x, y: boat.y });
     }
     const dest = boat.returning ? this.#haven(op) : op.to;
     if (!dest) {
@@ -1329,27 +1365,25 @@ export class Boarding {
     boat.x += Math.cos(boat.heading) * boat.speed * dt;
     boat.y += Math.sin(boat.heading) * boat.speed * dt;
 
-    // Run down by an enemy ship: her people are hauled aboard her as prisoners.
-    // (Not by the enemy they're pulling for: they're at her side, and go up it.)
+    // At her side: the ship she pulls for, or an enemy that has run into her (they board her instead).
+    let at = this.#touching(dest, boat, TRANSFER.arrive) ? dest : null;
     for (const s of ships) {
-      if (s.sinking || !s.alive || s.side === op.team || (s === dest && !boat.returning)) continue;
-      if (!this.#touching(s, boat, 0.5)) continue;
-      const men = boat.men.filter((c) => c.alive);
-      const l = toLocal(s, boat.x, boat.y);
-      const entry = deckSpot(l.x, l.y);
-      for (const c of men) {
-        c.raft = null;
-        c.transfer = null;
-        c.x = entry.x;
-        c.y = entry.y;
-        c.aboard = c.home === s ? null : s.board;
-        this.#takePrisoner(c);
-      }
-      events.push({ type: 'boatTaken', ship: s, boat, count: men.length, x: boat.x, y: boat.y });
-      this.#drop(op);
-      return;
+      if (at || s === dest || s.sinking || !s.alive || !heldAgainst(s, op.team)) continue;
+      if (this.#touching(s, boat, 0.5)) at = s;
     }
-    if (!this.#touching(dest, boat, TRANSFER.arrive)) return;
+    if (!at) return;
+    if (at !== dest) {
+      op.to = at;
+      op.held = at.side;
+      boat.returning = false;
+      events.push({ type: 'boatFouled', ship: at, boat, x: boat.x, y: boat.y });
+    }
+    this.#alongside(op, at, events);
+  }
+
+  /** The boat at `dest`'s side: her people go up it, to join her or to fight for her. */
+  #alongside(op, dest, events) {
+    const boat = op.boat;
     const men = boat.men.filter((c) => c.alive);
     const l = toLocal(dest, boat.x, boat.y);
     men.forEach((c, i) => {
@@ -1378,7 +1412,7 @@ export class Boarding {
     return Math.abs(l.x - 0.5) <= SHIP.length / 2 + margin && Math.abs(l.y) <= SHIP.beam / 2 + margin;
   }
 
-  /** Where a boat called back pulls for: the ship she came from, if she's still her side's, else the nearest of her side afloat. */
+  /** Where a boat pulls back to when the ship she was bound for is lost: the ship she came from, if she's still her side's, else the nearest of her side afloat. */
   #haven(op) {
     const from = op.from;
     if (!from.sinking && ((from.alive && from.side === op.team) || (from.surrendered && from.team === op.team))) return from;

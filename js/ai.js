@@ -399,7 +399,7 @@ const BOAT_BOARD = { hands: 12, near: 70, odds: 2.5 };
  * that struck with guns still to fight, or to a consort short of hands. Only
  * hands she can spare while keeping `KEEP_HANDS` of her complement, only
  * where no enemy ship lies close by her goal, and never a second party where
- * one of hers is already on its way. An enemy still fighting is boarded this
+ * one of hers is already on its way (nor a boat beyond her side's share). An enemy still fighting is boarded this
  * way only when she's close and so short of hands that the party would carry
  * her outright (`BOAT_BOARD`).
  */
@@ -408,6 +408,9 @@ export function planTransfers(me, ships, boarding) {
   if (!me.alive) return;
   const enemies = ships.filter((s) => s.alive && s.side !== me.side);
   const spare = me.board.crewAlive - Math.max(minCrewOf(me), Math.round(me.complement * KEEP_HANDS));
+  // Boats her consorts have already been ordered away in this turn: they count against her side's boats.
+  const boats = ships.reduce((k, s) => k + (s === me || s.team !== me.team ? 0 : s.orders.transfers
+    .filter((t) => boarding.transferTerms(s, t.to, 0, 0, 0, ships).mode === 'boat').length), 0);
   let best = null;
   for (const s of ships) {
     if (s === me || s.sinking) continue;
@@ -415,7 +418,7 @@ export function planTransfers(me, ships, boarding) {
     if (d > GUNS.range * 1.3) continue;
     if (boarding.ops.some((o) => o.to === s && o.team === me.team)) continue;
     if (enemies.some((e) => e !== s && Math.hypot(e.x - s.x, e.y - s.y) < BOAT_DANGER)) continue;
-    const terms = boarding.transferTerms(me, s);
+    const terms = boarding.transferTerms(me, s, 0, 0, boats, ships);
     if (terms.why) continue;
     let n;
     let value;

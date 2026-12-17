@@ -79,7 +79,7 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 **One Player** sails the Kestrel against the computer's Black Gannet. **Two Players** share one screen:
 
 * **Secret orders.** Each captain in turn gives his orders behind a handover screen that hides the sea. Nothing he
-  changes (course, shot, crew orders, strike, hands sent across, a boat called back) is shown to the other before
+  changes (course, shot, crew orders, strike, hands sent across, a boat sent elsewhere) is shown to the other before
   the ships sail. The Kestrel's captain always plans first.
 * **Watch together.** Both squadrons sail at once, each plotted course shown. When the turn has played out the ships
   wait while you look over the damage; **Next Turn** (or Enter) brings up the next handover.
@@ -281,10 +281,12 @@ marker in her colours.
   hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship keeps
   at least 5 hands, or one more than she'd strike at if that's more. A struck ship needs as many aboard to be taken,
   and your men already aboard her, or held in her hold, count. The order is carried out when you set sail; tap the
-  same ship again to change or remove it. A ship can have at most 3 parties away at once.
+  same ship again to change or remove it. A ship can have at most 3 parties away at once, and your side no more
+  boats away than it has ships still fighting (boats already away when you lose a ship carry on).
 * **Getting there.** Within 6 units of her, they swing across. Further off they take a boat, which pulls straight
-  for her at 12 knots. Tap your boat to order her back (**Return**). If the ship she's bound for sinks, or is taken by
-  someone else, she turns back.
+  for her at 12 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
+  bring them back); everyone in her goes. If the ship she's bound for sinks, or is taken by someone else, she turns
+  back.
 * **Arriving.** Hands sent to one of your ships join her crew. A ship of yours that struck hoists her colours again
   if she then has the hands and guns to fight. On an enemy that struck, they take possession of her, and her people go
   below as prisoners however many they are. On an enemy still fighting, or a ship of yours the enemy holds, they
@@ -293,7 +295,7 @@ marker in her colours.
   ship with few hands left, coming up where her guns don't bear (under her stern, say), it can carry her.
 * **Boats under fire.** Enemy guns fire at a boat (a gun or two at a time). A round shot will very likely sink her and
   kill some of the men; chain shot seldom does much; grape kills men in her as on a deck. Men left alive when she
-  sinks go onto a raft. An enemy ship that runs into a boat takes her men prisoner.
+  sinks go onto a raft. An enemy ship that runs into a boat gets her men aboard: they board her and fight.
 * **The computer** sends hands to take a struck enemy, to man a struck ship of its own, or to help a ship short of
   hands, if it can spare them and no enemy ship is close by. It boards an enemy this way only when she's near and
   down to a dozen hands or fewer, and it can send two and a half times as many.
