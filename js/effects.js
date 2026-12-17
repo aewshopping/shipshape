@@ -17,6 +17,11 @@ const R = RAMPS;
 const LIFT = 0.5;
 const CAPACITY = 1600; // particles in each layer, at most
 
+/** Whether a particle at screen point `at`, reaching `reach` pixels from it, lies wholly off the screen. */
+function offScreen(cam, at, reach) {
+  return at.x < -reach || at.y < -reach || at.x > cam.w + reach || at.y > cam.h + reach;
+}
+
 // The colours a particle passes through as it ages, first to last.
 const SMOKE = [R.white[5], R.white[4], R.white[4], R.white[3], R.white[2]];
 const SOOT = [R.white[2], R.white[1], R.white[1], R.white[0], R.dusk[2]];
@@ -211,8 +216,9 @@ export class Effects {
     for (const q of this.surface) {
       const t = q.age / q.life;
       const at = cam.toScreen(q.x, q.y);
-      ctx.fillStyle = q.cols[Math.min(q.cols.length - 1, Math.floor(t * q.cols.length))];
       const size = q.size + (q.endSize - q.size) * t;
+      if (offScreen(cam, at, (Math.max(1, Math.round(size * art)) + 2) * p)) continue;
+      ctx.fillStyle = q.cols[Math.min(q.cols.length - 1, Math.floor(t * q.cols.length))];
       if (q.kind === 'ring') {
         // A ring of foam squares spreading out, broken up as it fades.
         const r = Math.max(1, Math.round((size / 2) * art));
@@ -250,6 +256,7 @@ export class Effects {
         const ci = Math.min(q.cols.length - 1, Math.floor(t * q.cols.length));
         const at = cam.toScreen(q.x, q.y - q.z * LIFT);
         const n = Math.max(1, Math.round(size * art));
+        if (offScreen(cam, at, (n + 2) * p)) continue;
         if (q.kind === 'chip' || q.kind === 'rag') {
           // A splinter (a short stick) or a scrap of canvas, tumbling end over end.
           const turn = Math.floor((q.age * 12 + (q.flutter ?? q.vz)) % 4);

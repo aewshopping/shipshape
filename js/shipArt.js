@@ -539,8 +539,9 @@ function shipSprite(team, art, bin, b, struck) {
   const cell = (lx, ly) => [Math.floor((lx - PLAN.x0) * art + 1), Math.floor((ly - PLAN.y0) * art + 1)];
   // Water in her hold comes up over her deck as she floods: a pool in her waist
   // that spreads the deeper it is, darker where it's deep, with her boards
-  // darkened by the wet just beyond its edge and a glint here and there.
-  const flood = Math.min(1, b.floodFrac);
+  // darkened by the wet just beyond its edge and a glint here and there. Painted
+  // at the sixteenth her picture is kept for (`damageKey`), so it's the same picture whenever it's made.
+  const flood = Math.round(Math.min(1, b.floodFrac) * 16) / 16;
   if (flood > 0.03) {
     const wood = RID.wood;
     const lim = flood * 1.05;
@@ -1179,16 +1180,68 @@ export class ShipArt {
     this.foeAng = null;
   }
 
+  /** Mark the glass's scale `s`: true while it's zooming (the scale changed within the last moment). */
+  #watchGlass(s) {
+    const now = performance.now();
+    if (this.lastS > 0 && Math.abs(s / this.lastS - 1) > 1e-4) this.zoomedAt = now;
+    this.lastS = s;
+    return now - this.zoomedAt < 250;
+  }
+
+  /**
+   * What every frame brings, drawn or not: the clock, her heading on the
+   * screen, where the enemy lies for her captain's eye, and her wheel
+   * following her rudder (with no hand on it, it stays where it was left).
+   */
+  #begin(ship, rot, time, dt) {
+    this.time = time;
+    this.dt = dt;
+    this.rot = rot;
+    const foe = ship.foe;
+    this.foeAng = foe && foe.alive ? Math.atan2(foe.y - ship.y, foe.x - ship.x) - ship.heading : null;
+    if (ship.board.helmed) {
+      const want = Math.max(-2.5, Math.min(2.5, ship.turnRate * WHEEL_TURNS));
+      this.wheel += (want - this.wheel) * Math.min(1, dt * 4);
+    }
+  }
+
+  /**
+   * She's out of sight this frame (`draw` isn't called): keep up what her
+   * picture remembers from frame to frame, as `draw` would, without painting
+   * anything. Each man still turns toward his work, her guns still train, a
+   * man who falls still marks where he fell and the shot streaks still age,
+   * so she comes back into view just as she'd look had she been watched all along.
+   */
+  keep(ship, { rot = 0, s, time, dt = 0, sink = 0 }) {
+    const b = ship.board;
+    this.#begin(ship, rot, time, dt);
+    this.#watchGlass(s);
+    const art = artLevel(s);
+    this.shown = art;
+    // What `draw` does at this distance, and no more.
+    if (art < DETAIL.marker) return;
+    if (sink > 0 && 1 - Math.ceil(sink * 4) / 4 <= 0) return;
+    if (sink < 0.5) this.#layStains(ship, rot, art);
+    const now = performance.now() / 1000;
+    for (const t of b.traces) if (!this.seen.has(t)) this.seen.set(t, now);
+    this.#trainGuns(ship);
+    if (sink >= 0.5 || art < DETAIL.tiny) return;
+    for (const c of b.onDeck()) {
+      if (!c.alive || c.gone) continue;
+      const ang = this.#facing(c, ship, this.dt);
+      const pose = this.poses.get(`${c.team}:${c.id}`);
+      pose.view = viewFor(ang + this.rot, pose.view);
+    }
+    if (art >= DETAIL.xl) this.wheelView = viewFor(this.rot, this.wheelView);
+  }
+
   /**
    * Her level of detail and picture for a scale. While the glass zooms, a
    * fine level not painted yet isn't painted at once: she's drawn from the
    * last level, a little larger or smaller, until the glass settles.
    */
   #prepare(ship, s, rot) {
-    const now = performance.now();
-    if (this.lastS > 0 && Math.abs(s / this.lastS - 1) > 1e-4) this.zoomedAt = now;
-    this.lastS = s;
-    const zooming = now - this.zoomedAt < 250;
+    const zooming = this.#watchGlass(s);
     let art = artLevel(s);
     const bin = sunBin(rot);
     if (zooming && this.shown && art !== this.shown && art > 3 && this.shown >= DETAIL.marker
@@ -1233,16 +1286,7 @@ export class ShipArt {
       return;
     }
     const b = ship.board;
-    this.time = time;
-    this.dt = dt;
-    this.rot = rot;
-    const foe = ship.foe;
-    this.foeAng = foe && foe.alive ? Math.atan2(foe.y - ship.y, foe.x - ship.x) - ship.heading : null;
-    // The wheel follows her rudder; with no hand on it, it stays where it was left.
-    if (b.helmed) {
-      const want = Math.max(-2.5, Math.min(2.5, ship.turnRate * WHEEL_TURNS));
-      this.wheel += (want - this.wheel) * Math.min(1, dt * 4);
-    }
+    this.#begin(ship, rot, time, dt);
     const { art, p, sp } = this.#prepare(ship, s, rot);
     ctx.imageSmoothingEnabled = false;
     const dev = snapper(ctx);
@@ -1290,7 +1334,51 @@ export class ShipArt {
    * Too far off for pools, the fallen are red blots (`#crew`).
    */
   #stains(ctx, ship, x, y, rot, p, art) {
+    const st = this.#layStains(ship, rot, art);
+    if (!st) return;
+    if (!st.shown) {
+      // Onto the canvas: only what's been laid since, unless it's to be painted afresh.
+      st.cv = canvasOf(st.pix, st.gw, st.gh, st.cv, st.fresh ? null : st.dirty);
+      st.fresh = false;
+      st.shown = true;
+      st.dirty = noBox();
+    }
+    this.#put(ctx, st.cv, x, y, rot, p, art);
+  }
+
+  /**
+   * Lay any fresh pools on her planking (`#lay`), on her pixels' grid at
+   * `art`; the canvas waits until she's drawn (`#stains`), so a pool spreads
+   * in the same steps, under the same light, whether she's in sight or not.
+   * Her stains, or null if there are none to show at this distance.
+   */
+  #layStains(ship, rot, art) {
     const b = ship.board;
+    this.#bleed(b);
+    const size = art >= DETAIL.xl ? 34 : art >= DETAIL.mid ? 22 : art >= DETAIL.small ? 14 : 0;
+    if (!size || !this.pools.size) return null;
+    const flood = Math.round(Math.min(1, b.floodFrac) * 16);
+    let st = this.stain;
+    if (!st || st.art !== art || st.flood !== flood) {
+      // Painted afresh into the same canvas, so a rising flood leaves no old ones lying about.
+      const gw = Math.ceil((PLAN.x1 - PLAN.x0) * art) + 2;
+      const gh = Math.ceil((PLAN.y1 - PLAN.y0) * art) + 2;
+      st = this.stain = { art, flood, gw, gh, pix: new Uint32Array(gw * gh), cv: st?.cv ?? null, fresh: true, shown: false, dirty: noBox() };
+      for (const pool of this.pools.values()) pool.painted = false;
+    }
+    let base = null;
+    for (const pool of this.pools.values()) {
+      if (pool.painted) continue;
+      base ??= basePlan(colours(ship), art, sunBin(rot), b, ship.struck);
+      this.#lay(st, base, pool, size, st.dirty);
+      pool.painted = true;
+      st.shown = false;
+    }
+    return st;
+  }
+
+  /** Mark where each of her fallen lies and how far his pool has spread (painted by `#stains`). */
+  #bleed(b) {
     for (const c of b.onDeck()) {
       if (c.alive || c.gone) continue;
       const id = `${c.team}${c.id}.${c.falls}`;
@@ -1299,29 +1387,6 @@ export class ShipArt {
       if (was && was.step === step) continue;
       this.pools.set(id, { x: was?.x ?? c.x, y: was?.y ?? c.y, step, seed: c.id * 1.7 + (c.team === 'enemy' ? 0.9 : 0) + c.falls * 0.37, painted: false });
     }
-    const size = art >= DETAIL.xl ? 34 : art >= DETAIL.mid ? 22 : art >= DETAIL.small ? 14 : 0;
-    if (!size || !this.pools.size) return;
-    const flood = Math.round(Math.min(1, b.floodFrac) * 16);
-    const base = basePlan(colours(ship), art, sunBin(rot), b, ship.struck);
-    let st = this.stain;
-    if (!st || st.art !== art || st.flood !== flood) {
-      // Painted afresh into the same canvas, so a rising flood leaves no old ones lying about.
-      st = this.stain = { art, flood, gw: base.gw, gh: base.gh, pix: new Uint32Array(base.gw * base.gh), cv: st?.cv ?? null, painted: false };
-      for (const pool of this.pools.values()) pool.painted = false;
-    }
-    let fresh = !st.painted;
-    const dirty = noBox(); // only the pools laid since: the rest of her stains are on the canvas already
-    for (const pool of this.pools.values()) {
-      if (pool.painted) continue;
-      this.#lay(st, base, pool, size, dirty);
-      pool.painted = true;
-      fresh = true;
-    }
-    if (fresh) {
-      st.cv = canvasOf(st.pix, st.gw, st.gh, st.cv, st.painted ? dirty : null);
-      st.painted = true;
-    }
-    this.#put(ctx, st.cv, x, y, rot, p, art);
   }
 
   /** One man's pool, `size` pixels across at its full spread, laid on the bare boards of her plan `base`, growing `dirty` over it. */

@@ -191,6 +191,16 @@ export class CameraRig {
     };
   }
 
+  /**
+   * Whether anything within `r` world units of (x, y), or `pad` screen pixels
+   * further, could show on the screen: what can't needn't be drawn.
+   */
+  inSight(x, y, r, pad = 0) {
+    const p = this.toScreen(x, y);
+    const m = r * this.scale + pad;
+    return p.x > -m && p.x < this.w + m && p.y > -m && p.y < this.h + m;
+  }
+
   /** World units per screen pixel. */
   worldPerPixel() {
     return 1 / this.scale;

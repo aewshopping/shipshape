@@ -55,6 +55,11 @@ function loadSpeed() {
 }
 /** Frames a second while nothing on the map is moving (planning, between turns): the sea barely stirs, and it saves the battery. */
 const IDLE_FPS = 30;
+// How far from her middle anything of a raft (her timbers, jury mast and people) or a boat (her oars and pennant) is
+// drawn, in world units, and then screen pixels (her people standing up): one further off the screen isn't drawn.
+const RAFT_SIGHT = 20;
+const BOAT_SIGHT = 12;
+const SIGHT_PAD = 60;
 /** Seconds a ring takes to close in on a ship just put on show. */
 const RING_CLOSE = 0.35;
 
@@ -2099,6 +2104,7 @@ export class Game {
     this.effects.drawSurface(ctx, cam);
     this.#drawRings(ctx, cam);
     for (const r of this.combat.boarding.rafts) {
+      if (!cam.inSight(r.x, r.y, RAFT_SIGHT, SIGHT_PAD)) continue;
       const p = cam.toScreen(r.x, r.y);
       // The castaways hail the nearest ship afloat, whoever's she is.
       let toward = null;
@@ -2111,6 +2117,7 @@ export class Game {
       drawRaft(ctx, r, { x: p.x, y: p.y, s: cam.scale, time: this.time, toward });
     }
     for (const boat of this.combat.boarding.boats) {
+      if (!cam.inSight(boat.x, boat.y, BOAT_SIGHT, SIGHT_PAD)) continue;
       const p = cam.toScreen(boat.x, boat.y);
       drawBoat(ctx, boat, { x: p.x, y: p.y, s: cam.scale, time: this.time });
     }

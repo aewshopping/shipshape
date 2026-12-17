@@ -12,6 +12,13 @@ const GREY = [R.white[3], R.white[2], R.white[2], R.white[1]];
 const SOOT = [R.white[2], R.white[1], R.white[1], R.white[0], R.dusk[2]];
 const EMBER = [R.gold[3], R.fire[2], R.fire[1], R.red[2]];
 
+// How far from her middle anything of her is drawn: her hull and rig (to 23
+// units), her men standing up the screen, her shadow, her lurch and her flags,
+// in world units; then, in screen pixels, what's drawn a fixed size above her
+// men (the sparks of a fight). Further off the screen than that she isn't drawn.
+const SIGHT = 30;
+const SIGHT_PX = 120;
+
 export class ShipView {
   constructor(ship) {
     this.ship = ship;
@@ -66,19 +73,28 @@ export class ShipView {
     return { x: p.x, y: p.y, rot, s: cam.scale, sink };
   }
 
+  /** Whether any of her could show on the screen through `cam`. */
+  #inSight(cam) {
+    return cam.inSight(this.ship.x, this.ship.y, SIGHT, SIGHT_PX);
+  }
+
   /** Her shadow on the water (every ship's is drawn before any ship). */
   drawShadow(ctx, cam) {
     if (this.gone) return;
     this.place = this.#placing(cam);
-    this.art.drawShadow(ctx, this.ship, this.place);
+    if (this.#inSight(cam)) this.art.drawShadow(ctx, this.ship, this.place);
   }
 
-  /** Draw her at `cam`'s scale (a very small scale draws her plainer). */
+  /**
+   * Draw her at `cam`'s scale (a very small scale draws her plainer). Off the
+   * screen she isn't drawn, but her picture still keeps up with her.
+   */
   draw(ctx, cam, time, dt) {
     if (this.gone) return;
     const at = this.place ?? this.#placing(cam);
     this.place = null;
-    this.art.draw(ctx, this.ship, { ...at, time, dt });
+    if (this.#inSight(cam)) this.art.draw(ctx, this.ship, { ...at, time, dt });
+    else this.art.keep(this.ship, { ...at, time, dt });
   }
 
   /** Foam at her bow and stern, smoke when she's hurt, bubbles as she goes down. */
