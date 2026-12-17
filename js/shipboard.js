@@ -136,7 +136,7 @@ export class Shipboard {
     // repair: progress (0-1) rebuilding a wrecked pump.
     this.pumps = HOLD.pumps.map(([x, y, turn = 0], id) => ({ id, x, y, turn, crew: 0, working: true, repair: 0, isPump: true }));
     this.masts = MASTS.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0, fallAge: 0 }));
-    this.holes = [];      // { id, x, y, leak, start, size, below, patched }
+    this.holes = [];      // { id, x, y, leak, start, size, below, patched, dx, dy, lodged }
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
     this.casualties = []; // recent deaths: { x, y, age }
 
@@ -429,6 +429,7 @@ export class Shipboard {
       if (Math.random() >= (kind.breach ?? 1)) {
         // It buries itself in her thick lower planking, and the sea stays out.
         res.lodged = true;
+        this.#addHole(entry.x, entry.y, 0, false, dx, dy, true);
         this.traces.push({ x0: start.x, y0: start.y, x1: entry.x, y1: entry.y, age: 0, below: true });
         return res;
       }
@@ -438,7 +439,7 @@ export class Shipboard {
       return res;
     }
     // Above the waterline: a shot hole, then carnage along its path.
-    this.#addHole(entry.x, entry.y, 0, false);
+    this.#addHole(entry.x, entry.y, 0, false, dx, dy);
     const pen = lerp(kind.pen[0], kind.pen[1], clamp01(rangeFrac)) * rand(0.8, 1.2);
     const a = { x: entry.x, y: entry.y };
     const b = { x: entry.x + dx * pen, y: entry.y + dy * pen };
@@ -1009,8 +1010,13 @@ export class Shipboard {
     return { x: cx, y: Math.max(-hw, Math.min(hw, y)) };
   }
 
-  #addHole(x, y, leak, below) {
-    this.holes.push({ id: holeId++, x, y, leak, start: leak, size: Math.max(0.5, Math.sqrt(Math.max(leak, 0.3)) * 0.8), below, patched: false });
+  /**
+   * A hole in her side, or above the waterline only the scar of a ball's
+   * strike (`lodged`: a ball buried in her planking without holing her).
+   * (dx, dy) is the way the ball was going, for the splinters it threw.
+   */
+  #addHole(x, y, leak, below, dx = 0, dy = 0, lodged = false) {
+    this.holes.push({ id: holeId++, x, y, leak, start: leak, size: Math.max(0.5, Math.sqrt(Math.max(leak, 0.3)) * 0.8), below, patched: false, dx, dy, lodged });
     if (this.holes.length > 60) {
       const i = this.holes.findIndex((h) => h.leak <= 0); // forget old shot holes above the waterline
       if (i >= 0) this.holes.splice(i, 1);

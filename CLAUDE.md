@@ -69,7 +69,11 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   barrel as they fire (`recoil`); so is
   anything that moves, like the ensign fluttering over her stern (`ensignSprite`, a few cached frames, hidden when
   she's struck). Fittings that need detail have their own small painters (`pumpAt`, `figureheadAt`, a fallen mast's
-  `fallenAt`) called from `matAt`.
+  `fallenAt`) called from `matAt`. Every ball that strikes her hull is kept in `board.holes` (`#addHole` with the
+  ball's way, `dx`/`dy`; one that buries itself below the waterline as `lodged`, with no leak), and `shipSprite` paints
+  those above water as a `scar` (a gap smashed through her rail, splinters strewn inboard; or the buried ball). A
+  dismounted gun is drawn overturned (`wreckMat`), with no red cross; open leaks throw up a big fountain of drops
+  (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state.
   `drawShadow` runs for every ship before any ship is drawn (`game.js` `#draw`). It draws less the smaller she is
   (`DETAIL`): no fittings below 2 pixels of art a unit, men as single pixels below 1.6, the hand-drawn small
   pictures up to 7.8, puppets (and the wheel standing up among them) above; below `DETAIL.marker` a marker. While

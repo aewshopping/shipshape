@@ -40,6 +40,7 @@ export const DETAIL = {
 };
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
+const FOUNT = { rise: 4, perLeak: 1.5, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
 const WHEEL = { r: 0.42, h: 0.64 }; // the wheel's radius and the height of its hub, in figure units
 const WHEEL_TURNS = 6;     // how far the wheel goes over for her rate of turn
@@ -409,6 +410,57 @@ function damageKey(b) {
  * darker colour of its own ramp. Her deck (`cv`) and her rig (`top`) are
  * kept apart, so her guns can go between them.
  */
+/**
+ * Where a ball struck her and didn't let the sea in, painted over her plan:
+ * a ragged gap smashed through her rail and bulwark, splintered pale at its
+ * ends, with scorched, dented boards round it and splinters strewn inboard
+ * the way the ball went; or, for a ball buried in her side, the black ball
+ * itself in a ring of crushed planking, cracks running out from it.
+ */
+function scar(h, art, gw, gh, layer, set, cell) {
+  const px = 1 / art;
+  const ux = h.dx || 0;
+  const uy = h.dy || -(Math.sign(h.y) || 1);
+  const ul = Math.hypot(ux, uy) || 1;
+  const [ci, cj] = cell(h.x, h.y);
+  const reach = Math.ceil(3.4 * art) + 1;
+  const big = Math.max(0.75, 2.2 * px) * (0.85 + 0.4 * hash(h.id, 1, 5));
+  for (let j = Math.max(1, cj - reach); j <= Math.min(gh - 2, cj + reach); j++) {
+    for (let i = Math.max(1, ci - reach); i <= Math.min(gw - 2, ci + reach); i++) {
+      const k = j * gw + i;
+      if (layer[k] !== LAYER.hull && layer[k] !== LAYER.fitting) continue;
+      const dx = PLAN.x0 + (i - 0.5) / art - h.x;
+      const dy = PLAN.y0 + (j - 0.5) / art - h.y;
+      const d = Math.hypot(dx, dy);
+      const a = Math.atan2(dy, dx);
+      const n = hash(i, j, h.id);
+      if (h.lodged) {
+        const r = Math.max(0.32, 1.3 * px);
+        if (d < r) {
+          set(k, 'iron', d > r - px * 0.9 ? 0 : dx + dy < -0.35 * r ? 3 : 1);
+          continue;
+        }
+        if (d < r + Math.max(0.35, px * 1.2) && n > 0.25) set(k, 'wood', 1);
+        else if (d < 1.4 && Math.abs(Math.sin(a * 2.5 + h.id)) < 0.1 + 0.6 * px / d) set(k, 'wood', 2);
+        continue;
+      }
+      const edge = big * (0.8 + 0.22 * Math.cos(5 * a + h.id) + 0.12 * (n - 0.5));
+      if (d < edge * 0.68) set(k, 'wood', 0);
+      else if (d < edge) set(k, 'wood', n > 0.45 ? 6 : 2);
+      else if (d < edge + 0.55 && n > 0.5) set(k, 'wood', 1);
+      else {
+        // Splinters strewn across her deck along the ball's path.
+        const t = (dx * ux + dy * uy) / ul;
+        const c = Math.abs(dx * uy - dy * ux) / ul;
+        if (t > 0.5 && t < 3.2 && c < 0.3 + 0.35 * t) {
+          if (n > 0.9) set(k, 'wood', 6);
+          else if (n < 0.05) set(k, 'wood', 1);
+        }
+      }
+    }
+  }
+}
+
 function shipSprite(team, art, bin, b, struck) {
   const base = basePlan(team, art, bin, b, struck);
   const key = `${base.key}#${damageKey(b)}`;
@@ -451,6 +503,10 @@ function shipSprite(team, art, bin, b, struck) {
   }
   // Holes: shot holes above water splintered; below it, open leaks dark, patched ones boarded over.
   for (const h of b.holes) {
+    if (!h.below) {
+      scar(h, art, gw, gh, layer, set, cell);
+      continue;
+    }
     const r = Math.max(1.2 / art, h.size * 0.75 * (h.below ? 1 : 0.7));
     const [ci, cj] = cell(h.x, h.y);
     const reach = Math.ceil(r * art * 1.4) + 1;
@@ -522,6 +578,7 @@ function shipSprite(team, art, bin, b, struck) {
 // trunnions sit at (0, 0), which is the gun's place on her deck.
 const GUN = { u0: -1.9, u1: 2.8, v0: -1.4, v1: 1.4 };
 const RECOIL = 1.1; // units the gun leaps back inboard when she fires
+const WRECK_INBOARD = 0.6; // units a dismounted gun lies inboard of her port
 const TRAIN_RATE = 1.5;  // how briskly the gun crews train round toward the enemy (fraction a second, eased)
 const TRAIN_REACH = 1.3; // they start training on an enemy this many times the guns' longest range off
 
@@ -568,6 +625,36 @@ function gunMat(u, v, art, su, sv, wrecked) {
   return null;
 }
 
+/**
+ * A gun knocked clean off her carriage, the carriage itself thrown over on
+ * its side and half upside down: the bed's underside and red cheeks, the
+ * axletrees across it, the upper pair of trucks turned up to the sky (seen
+ * near face on, spokes and all) and the lower pair peeping out, with the
+ * barrel rolled half under it. [ramp, tone, layer] or null.
+ */
+function wreckMat(u, v, art, su, sv) {
+  const px = 1 / art;
+  for (const [wu, wv, r] of [[-0.75, -0.95, 0.46], [0.6, -0.95, 0.46], [-0.75, 0.92, 0.28], [0.6, 0.92, 0.28]]) {
+    const du = u - wu;
+    const dv = v - wv;
+    const d = Math.hypot(du, dv);
+    if (d >= r) continue;
+    if (d < Math.max(px * 0.7, 0.11)) return ['iron', 2, 4];
+    if (d > r - Math.max(px, 0.1)) return ['iron', 1, 4];
+    if (r > 0.4 && Math.abs(Math.sin(Math.atan2(dv, du) * 2)) < 0.28) return ['wood', 2, 4];
+    return ['wood', du * su + dv * sv > 0 ? 5 : 4, 4];
+  }
+  if (u > -1.05 && u < 0.95 && Math.abs(v + 0.05) < 0.8) {
+    if (Math.abs(u + 0.75) < 0.16 || Math.abs(u - 0.6) < 0.16) return ['wood', 1, 3];
+    if (Math.abs(v + 0.05) > 0.55) return ['red', v * sv > 0 ? 3 : 2, 3];
+    return ['wood', (((u + 2) * 2.2) % 1) < 0.2 ? 2 : 3, 3];
+  }
+  const hw = barrelHalf(u) * 0.85;
+  if (Math.abs(v - 0.35) < hw) return ['iron', u > 2.45 ? 0 : (v - 0.35) * sv > 0 ? 2 : 1, 1];
+  if (Math.hypot(u + 1.55, v - 0.35) < 0.26) return ['iron', 1, 1];
+  return null;
+}
+
 const guns = new Map(); // `${art}|${bin}|${wrecked}` -> { cv, shadow, w, h }
 
 /** A gun painted at `art` pixels a unit, lit for sun bin `bin` in its own frame, outlined in its own darker colours. */
@@ -584,7 +671,9 @@ function gunSprite(art, bin, wrecked) {
   const layer = new Uint8Array(n);
   for (let j = 1; j < gh - 1; j++) {
     for (let i = 1; i < gw - 1; i++) {
-      const q = gunMat(GUN.u0 + (i - 0.5) / art, GUN.v0 + (j - 0.5) / art, art, sun.x, sun.y, wrecked);
+      const u = GUN.u0 + (i - 0.5) / art;
+      const v = GUN.v0 + (j - 0.5) / art;
+      const q = wrecked ? wreckMat(u, v, art, sun.x, sun.y) : gunMat(u, v, art, sun.x, sun.y, false);
       if (!q) continue;
       const k = j * gw + i;
       ramp[k] = RID[q[0]];
@@ -756,7 +845,7 @@ const MARKS = {
   chain: [ballSprite([[-2, 0, 1.2], [2, 0, 1.2]], CHAIN_BALL, [[-2, 0, 2, 0]]), ballSprite([[-3, 0, 1.9], [3, 0, 1.9]], CHAIN_BALL, [[-3, 0, 3, 0]])],
 };
 
-/** A red cross over a gun knocked off her carriage, a smashed pump or a mast shot away. */
+/** A red cross over a smashed pump or a mast shot away. */
 const XMARK = gridSprite([
   'oo...oo',
   'oRo.oRo',
@@ -929,7 +1018,7 @@ export class ShipArt {
     const at = (lx, ly) => [x + (lx * cs - ly * sn) * s, y + (lx * sn + ly * cs) * s];
     this.#marks(ctx, b, at, art, p, dev);
     if (sink < 0.5 && art >= DETAIL.dot) this.#crew(ctx, ship, at, x, y, rot, art, p, s, dev);
-    if (art >= DETAIL.fittings) this.#fountains(ctx, b, at, art, p, dev);
+    if (art >= DETAIL.dot) this.#fountains(ctx, b, at, art, p, dev);
     ctx.globalAlpha = 1;
   }
 
@@ -983,7 +1072,8 @@ export class ShipArt {
   #gun(ctx, g, x, y, rot, p, art, shadow) {
     if (art < 0.9) return;
     const out = Math.sign(g.y);
-    const askew = g.working ? 0 : 0.6 * out;
+    const askew = g.working ? 0 : 0.8 * out;
+    const thrown = g.working ? 0 : WRECK_INBOARD * out; // knocked back inboard off her port
     const dir = (out * Math.PI) / 2 + askew + (g.working ? this.train.get(g) ?? 0 : 0);
     const back = RECOIL * recoil(g);
     const gs = gunSprite(art, sunBin(rot + dir), !g.working);
@@ -991,7 +1081,7 @@ export class ShipArt {
     ctx.translate(x, y);
     ctx.rotate(rot);
     ctx.scale(p, p);
-    ctx.translate((g.x - Math.cos(dir) * back) * art, (g.y - Math.sin(dir) * back) * art);
+    ctx.translate((g.x - Math.cos(dir) * back) * art, (g.y - thrown - Math.sin(dir) * back) * art);
     ctx.rotate(dir);
     ctx.drawImage(shadow ? gs.shadow : gs.cv, GUN.u0 * art - 1, GUN.v0 * art - 1);
     ctx.restore();
@@ -1081,7 +1171,7 @@ export class ShipArt {
     ctx.restore();
   }
 
-  /** Marks over her guns and fittings: how each gun is loaded or how near, and red crosses over what's wrecked. */
+  /** Marks over her guns and fittings: how each gun is loaded or how near, and red crosses over a wrecked pump or mast. */
   #marks(ctx, b, at, art, p, dev) {
     const put = (sp, x, y) => ctx.drawImage(sp.cv, dev(x - Math.floor(sp.w / 2) * p), dev(y - Math.floor(sp.h / 2) * p), dev(sp.w * p), dev(sp.h * p));
     const ring = (x, y, r, frac) => {
@@ -1095,11 +1185,7 @@ export class ShipArt {
     const big = art >= 3 ? 1 : 0;
     for (const g of b.guns) {
       const [x, y] = at(g.x, g.y);
-      if (!g.working) {
-        put(XMARK, x, y);
-        continue;
-      }
-      if (art < DETAIL.marks) continue;
+      if (!g.working || art < DETAIL.marks) continue;
       // Loaded with what's ordered: a mark of it; loading: a gold ring filling up round her.
       if (g.loaded && g.loaded === b.ammo[g.side]) put(MARKS[g.loaded]?.[big] ?? MARKS.round[big], x, y);
       else if (g.progress > 0) ring(x, y, big ? 5 : 3, g.progress);
@@ -1120,38 +1206,51 @@ export class ShipArt {
   }
 
   /**
-   * Open leaks below the waterline: the sea fountains up through each, higher
-   * for a bigger hole, rising and falling in gouts and throwing off drops.
-   * Drawn upright on the screen, like the men, and over them.
+   * Open leaks below the waterline: the sea bursts up through each in a
+   * fountain of drops, white, pale and deep blue, flung high and wide and
+   * falling away to either side, more and higher the bigger the hole: made
+   * big on purpose, so a leak shows through any crowd on her deck. Each drop
+   * flies a fixed arc on its own cycle, so nothing need be remembered between
+   * frames. Drawn upright on the screen, like the men, and over them.
    */
   #fountains(ctx, b, at, art, p, dev) {
+    const unit = art * p; // CSS pixels a world unit
+    const cols = [R.white[5], R.sea[5], R.sea[4], R.sea[3], R.white[4]];
+    const size = Math.max(1, Math.round(art / 3.5)); // pixels of art a drop
+    const sq = (x, y, n, col) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(dev(x - (n * p) / 2), dev(y - (n * p) / 2), dev(n * p), dev(n * p));
+    };
     for (const h of b.holes) {
       if (!h.below || h.patched || h.leak <= 0) continue;
       const [x, y] = at(h.x, h.y);
-      const surge = 0.75 + 0.25 * Math.sin(this.time * 9 + h.id * 2.3);
-      const tall = Math.max(3, Math.round((0.9 + Math.min(3, h.leak) * 0.45) * surge * art * 0.8));
-      const wide = Math.max(1, Math.round(h.size * 0.75 * 0.32 * art));
-      const px = (i, j, col) => {
-        ctx.fillStyle = col;
-        ctx.fillRect(dev(x + i * p), dev(y - j * p), dev(p), dev(p));
-      };
-      let top = 0;
-      for (let j = 0; j < tall; j++) {
-        const w = Math.max(1, Math.round(wide * (1 - (j / tall) * 0.5)));
-        const wob = Math.round(Math.sin(this.time * 13 + h.id + j * 0.4) * wide * 0.4);
-        for (let i = -w; i < w; i++) px(i + wob, j, i === -w ? R.sea[5] : i === w - 1 ? R.sea[3] : R.sea[4]);
-        top = wob;
+      const force = Math.min(3, h.leak);
+      const high = FOUNT.rise + FOUNT.perLeak * force;
+      const drops = Math.round(FOUNT.drops + FOUNT.dropsPerLeak * force);
+      // The jet itself, churning at the hole.
+      const surge = 0.8 + 0.2 * Math.sin(this.time * 11 + h.id * 2.3);
+      const jet = high * 0.35 * surge * unit;
+      for (let z = 0; z < jet; z += p * size) {
+        const wob = Math.sin(this.time * 15 + h.id + z * 0.2) * p * size;
+        const w = Math.max(1, Math.round(size * 2 * (1 - (0.5 * z) / jet)));
+        for (let i = -w; i <= w; i++) sq(x + wob + i * p * size, y - z, size, i === -w ? R.sea[5] : i === w ? R.sea[3] : R.sea[4]);
       }
-      for (let i = -1; i <= 1; i++) for (let j = 0; j < 2; j++) px(top + i, tall + j, R.white[5]);
-      for (let k = 0; k < 6; k++) {
-        const q = (this.time * 1.6 + k / 6 + h.id * 0.17) % 1;
-        const e = k % 2 ? 1 : -1;
-        const dx = Math.round(top + e * (2 + (k % 3) * 1.5) * q * tall * 0.15);
-        const dy = Math.round(tall + 2 - tall * 1.1 * q * q + tall * 0.35 * q);
-        if (dy > 0) px(dx, dy, q < 0.5 ? R.white[5] : R.sea[5]);
+      // The drops, each on its own arc up and out and down to the side.
+      for (let k = 0; k < drops; k++) {
+        const r1 = hash(h.id, k, 1);
+        const r2 = hash(h.id, k, 2);
+        const r3 = hash(h.id, k, 3);
+        const life = FOUNT.life * (0.75 + 0.5 * r1);
+        const q = (this.time / life + r2) % 1;
+        const z = 4 * high * (0.55 + 0.45 * r3) * q * (1 - q);
+        const out = (r2 - 0.5) * 2 * FOUNT.spread * q;
+        const deep = (r1 - 0.5) * FOUNT.spread * 0.5 * q;
+        const col = q > 0.88 ? R.white[5] : cols[(k + (q > 0.5 ? 2 : 0)) % cols.length];
+        sq(x + out * unit, y + deep * unit - z * unit, k % 3 ? size : size + 1, col);
       }
     }
   }
+
 
   /**
    * Her crew. With room enough, each man as a little figure at his work: the
