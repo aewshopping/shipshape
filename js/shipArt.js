@@ -4,8 +4,7 @@
 // high in the upper left of the screen wherever she heads, so each ship is
 // painted lit for one of sixteen headings to it, with the shadows of her hull
 // and rig thrown down and to the right on the water. Every shape is outlined
-// in a darker colour of its own; only the crew have dark ink outlines, so the
-// men stand out on her deck.
+// in a darker colour of its own, the men aboard her too.
 //
 // Her deck, rails, masts, sails, pumps, holes and the water in her hold are one
 // picture, painted again only when something changes (a mast falls, a shot
@@ -40,6 +39,7 @@ export const DETAIL = {
 };
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
+const TRACE = { thin: 2, gone: 3 }; // seconds of real time a shot's streak on her deck stands whole, and in all
 const FOUNT = { rise: 1, perLeak: 0.375, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
 const WHEEL = { r: 0.42, h: 0.64 }; // the wheel's radius and the height of its hub, in figure units
@@ -1100,6 +1100,7 @@ export class ShipArt {
     this.train = new Map(); // each gun's training, radians aft (−) or forward (+) of square to her side
     this.traces = null;     // the shot streaks across her, as last painted
     this.time = 0;
+    this.seen = new WeakMap(); // when each shot streak was first drawn, in seconds of real time
     this.dt = 0;
     this.rot = 0;
     this.foeAng = null;
@@ -1211,17 +1212,19 @@ export class ShipArt {
    * her rail or the water in her waist. Kept as one picture on her own pixels'
    * grid, added to only as a pool spreads, and painted afresh from every pool
    * at a new level of detail or when the water in her rises. The stains stay
-   * where they fell. Too far off for pools, the fallen are red blots (`#crew`).
+   * where they fell, when the surgeons shove the body off to the rail and when
+   * a man brought round falls again somewhere else (a pool each time he falls).
+   * Too far off for pools, the fallen are red blots (`#crew`).
    */
   #stains(ctx, ship, x, y, rot, p, art) {
     const b = ship.board;
     for (const c of b.onDeck()) {
-      if (c.alive) continue;
-      const id = `${c.team}${c.id}`;
+      if (c.alive || c.gone) continue;
+      const id = `${c.team}${c.id}.${c.falls}`;
       const step = Math.min(5, Math.floor(c.deadFor / 0.6));
       const was = this.pools.get(id);
-      if (was && was.step === step && was.x === c.x && was.y === c.y) continue;
-      this.pools.set(id, { x: c.x, y: c.y, step, seed: c.id * 1.7 + (c.team === 'enemy' ? 0.9 : 0), painted: false });
+      if (was && was.step === step) continue;
+      this.pools.set(id, { x: was?.x ?? c.x, y: was?.y ?? c.y, step, seed: c.id * 1.7 + (c.team === 'enemy' ? 0.9 : 0) + c.falls * 0.37, painted: false });
     }
     const size = art >= DETAIL.xl ? 34 : art >= DETAIL.mid ? 22 : art >= DETAIL.small ? 14 : 0;
     if (!size || !this.pools.size) return;
@@ -1369,20 +1372,31 @@ export class ShipArt {
 
   /**
    * Shot through her: a streak along each ball's path across her deck,
-   * thinning out after a couple of seconds and gone after four. Painted again
-   * only when a streak comes or goes, or thins.
+   * thinning out after a couple of seconds and gone after three, by the
+   * clock on the wall, not the battle's: the battle's clock stops while the
+   * captains plan, and the streaks would otherwise stand on her deck all the
+   * while. Painted again only when a streak comes or goes, or thins.
    */
   #traces(ctx, b, x, y, rot, p, art) {
     if (!b.traces.length) return;
+    const now = performance.now() / 1000;
+    const age = (t) => {
+      if (!this.seen.has(t)) this.seen.set(t, now);
+      return now - this.seen.get(t);
+    };
     let key = `${art}|`;
-    for (const t of b.traces) key += t.age < 2.5 ? '1' : t.age < 4 ? '2' : '0';
+    for (const t of b.traces) {
+      const a = age(t);
+      key += a < TRACE.thin ? '1' : a < TRACE.gone ? '2' : '0';
+    }
     if (this.traces?.key !== key) {
       const gw = Math.ceil((PLAN.x1 - PLAN.x0) * art) + 2;
       const gh = Math.ceil((PLAN.y1 - PLAN.y0) * art) + 2;
       const pix = new Uint32Array(gw * gh);
       const cols = { musket: word(R.white[5]), grape: word(R.fire[2]), below: word(R.sea[4]), above: word(R.fire[1]) };
       for (const t of b.traces) {
-        if (t.age >= 4) continue;
+        const a = age(t);
+        if (a >= TRACE.gone) continue;
         const col = t.musket ? cols.musket : t.grape ? cols.grape : t.below ? cols.below : cols.above;
         const wide = !t.musket && !t.grape && art >= 4;
         const len = Math.hypot(t.x1 - t.x0, t.y1 - t.y0);
@@ -1394,7 +1408,7 @@ export class ShipArt {
           const i = Math.floor((lx - PLAN.x0) * art + 1);
           const j = Math.floor((ly - PLAN.y0) * art + 1);
           if (i < 1 || j < 1 || i >= gw - 2 || j >= gh - 2) continue;
-          if (t.age >= 2.5 && (i + j) & 1) continue;
+          if (a >= TRACE.thin && (i + j) & 1) continue;
           pix[j * gw + i] = col;
           if (wide) pix[(j + 1) * gw + i] = col;
         }
@@ -1533,7 +1547,7 @@ export class ShipArt {
    */
   #crew(ctx, ship, at, x, y, rot, art, p, s, dev) {
     const b = ship.board;
-    const people = b.onDeck();
+    const people = b.onDeck().filter((c) => !c.gone); // the dead put over the side are gone
     const set = art >= DETAIL.xl ? 'xl' : art >= DETAIL.mid ? 'mid' : art >= DETAIL.small ? 'small' : art >= DETAIL.tiny ? 'tiny' : 'dot';
     const sq = (px, py, n, col) => {
       ctx.fillStyle = col;
@@ -1641,6 +1655,8 @@ export class ShipArt {
       // A hop in his step as he runs; lifted off the deck as he swings across.
       if (c.swing) y -= Math.sin(Math.PI * Math.min(1, c.swing.t / GRAPPLE.swingTime)) * 1.3 * s;
       else if (!c.atPost && (c.goal || c.task) && Math.sin(ph * 11) > 0) y -= p;
+      else if (c.job === 'surgeon' && c.atPost && Math.sin(ph * 20) > 0) y += p; // pumping at a fallen man's chest
+
     }
     ctx.drawImage(sp.cv, dev(x - sp.ax * p), dev(y - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
   }
@@ -1687,6 +1703,9 @@ export class ShipArt {
     } else if (c.job === 'rigger' && t?.target) {
       tx = t.target.x;
       ty = 0;
+    } else if (c.job === 'surgeon' && t?.target) {
+      tx = t.target.x; // down at the man he's tending (or shoving to the rail)
+      ty = t.target.y;
     } else if (c.job === 'musket') {
       tx = c.x;
       ty = c.y + (Math.sign(c.y) || 1) * 5; // out over the rail
@@ -1712,6 +1731,22 @@ export class ShipArt {
    * (to the wheel, up to the masthead) into his own.
    */
   #pose(c, ship, ph, art, K) {
+    const p = this.#stance(c, ship, ph, art, K);
+    if ((c.wounds ?? 0) < 2) return p;
+    // His right arm gone: he does it all left-handed, the pose mirrored so that
+    // whatever he'd hold in his right hand is in his left.
+    const m = ([f, s, ...rest]) => [f, -s, ...rest];
+    const arm = ([f, s, u, from]) => (from == null ? [f, -s, u] : [f, -s, u, -from]);
+    p.hands = [arm(p.hands[1]), arm(p.hands[0])];
+    p.feet = [m(p.feet[1]), m(p.feet[0])];
+    p.look = -(p.look ?? 0);
+    p.props = p.props.map((pr) => ({ ...pr, at: m(pr.at), prims: pr.prims.map((q) => (
+      q.line ? { ...q, line: q.line.map(m) } : q.dot ? { ...q, dot: m(q.dot) } : q.box ? { ...q, box: m(q.box) } : q)) }));
+    return p;
+  }
+
+  /** How a man stands this frame, before any wound of his changes it (see `#pose`). */
+  #stance(c, ship, ph, art, K) {
     const p = {
       hands: [[0.04, -0.29, 0.42], [0.04, 0.29, 0.42]],
       feet: [[0.03, -0.11], [0.03, 0.11]],
@@ -1872,6 +1907,36 @@ export class ShipArt {
           { dot: [-0.38, 0.22, 0], r: 2.5, col: ink('wood', 4) },
           { dot: [-0.38, 0.22, 0], r: 1, col: ink('wood', 2) },
           { line: [[-0.3, 0.2, 0], [0.05, 0.05, 0.5], [top, 0, 0.88], [Math.min(reach, 2.5), 0, 1.9]], col: ink('wood', 5) },
+        ] });
+        break;
+      }
+      case 'surgeon': {
+        if (g?.care?.drag) {
+          // Shoving him along the deck to the rail, bent low over him, step by step.
+          const st = Math.sin(ph * 7);
+          p.hands = [[0.45, -0.12, 0.22], [0.45, 0.12, 0.22]];
+          p.feet = [[0.06 + 0.1 * st, -0.12, 0.05 * Math.max(0, st)], [-0.14 - 0.1 * st, 0.12, 0.05 * Math.max(0, -st)]];
+          p.crouch = 0.35;
+          p.lean = 0.2;
+          break;
+        }
+        // On his knees at the fallen man's side, his bag by him: hands locked,
+        // pumping hard at his chest, then bending low to breathe for him.
+        p.crouch = 1;
+        p.feet = [[-0.1, -0.12], [-0.1, 0.12]];
+        if ((ph * 0.3) % 1 < 0.72) {
+          const push = pulse((ph * 3.2) % 1);
+          p.hands = [[0.4, -0.03, 0.3 - 0.16 * push], [0.4, 0.03, 0.3 - 0.16 * push]];
+          p.lean = 0.1 + 0.06 * push;
+          p.crouch = 1 + 0.25 * push; // down onto his hands with his weight
+        } else {
+          p.hands = [[0.3, -0.2, 0.1], [0.3, 0.2, 0.1]];
+          p.lean = 0.2;
+          p.crouch = 1.35;
+        }
+        p.props.push({ at: [0.05, 0.42], prims: [
+          { box: [0.05, 0.42, 0.06], w: 4, h: 3, col: ink('ink', 1) },
+          { box: [0.05, 0.42, 0.13], w: 2, h: 1, col: ink('gold', 3) },
         ] });
         break;
       }

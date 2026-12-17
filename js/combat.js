@@ -409,6 +409,11 @@ export class Combat {
   #fate(ships) {
     for (const s of ships) {
       if (!s.alive) continue;
+      // Her surgeons' work: a man brought round, or a body over the side.
+      for (const n of s.board.notices.splice(0)) {
+        const w = toWorld(s, n.x, n.y);
+        this.events.push({ ...n, ship: s, x: w.x, y: w.y });
+      }
       if (!s.board.captain.alive && !s.board.captainMourned) {
         s.board.captainMourned = true;
         this.events.push({ type: 'captain', ship: s });

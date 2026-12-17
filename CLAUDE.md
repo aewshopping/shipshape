@@ -58,7 +58,8 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   pinching (`zoomHeld`). Things drawn upright on the screen (men, marks, particles) snap to device pixels with
   `snapper`. The sun (`SUN`) stands in the upper left of the screen: a ship or gun is lit for one of `BINS` (16)
   headings to it (`sunBin`), and shadows fall away from it on the water. Each shape is outlined in a darker colour
-  of its own ramp; only the crew have the dark ink outline. The UI, the course, ghost and firing arcs stay smooth
+  of its own ramp; the crew too (`rim` in `crewArt.js`: a step down the ramp of what each outline pixel borders, the
+  lightest where it borders several). The UI, the course, ghost and firing arcs stay smooth
   vector lines.
 * **One painter for every ship.** `ShipArt` (`shipArt.js`) paints a ship from above at the map's scale
   (`shipView.js`). `matAt` says what her plan shows at each point ([ramp, tone, layer, part]); `basePlan` paints it
@@ -77,12 +78,27 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   inboard, each strike varied by its hole's number; or the buried ball). A
   dismounted gun is drawn on its back, all four trucks up (`wreckMat`), lying along her deck at an angle of its
   own (by its `id`, in `#gun`), with no red cross; open leaks throw up a fountain of drops
-  (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state.
+  (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state. Shot streaks (`#traces`) fade by real
+  time (`TRACE`, `this.seen`), not the battle's clock, which stops while the captains plan.
   `drawShadow` runs for every ship before any ship is drawn (`game.js` `#draw`). It draws less the smaller she is
   (`DETAIL`): no fittings below 2 pixels of art a unit, men as single pixels below 1.6, the hand-drawn small
   pictures up to 7.8, puppets (and the wheel standing up among them) above; below `DETAIL.marker` a marker. While
   the glass zooms, a level not yet painted isn't painted at once (`#prepare`). Keep one `ShipArt` per ship (it
   remembers which way each man faces and how far her wheel is over, and her blood pools and shot streaks).
+* **Surgeons** (`SURGEON` in `config.js`). The `surgeon` duty gives one slot to each body on her deck
+  (`#assign`; key `sg<team><id>`, kneeling inboard of him, `#surgeonSpot`). `#tend` works on one of her own
+  (`!d.aboard`, fewer than `maxWounds`) for `reviveTime` seconds of work (`d.care.t`), then `#revive` (half the
+  time) or sets `care.drag` and shoves him to the rail; anyone else is shoved over at once. Over the side he's
+  `c.gone` (dead and no longer on deck): anything that draws or counts the dead must skip `gone` men. A man's
+  `wounds` (0, 1 a wooden leg, 2 an arm gone too) and `fitness(c)` (`shipboard.js`, 1 less `woundPenalty` a wound)
+  scale everything he does: `#walk`, gun loading (`g.hands`, the crew's summed fitness: they work at their mean
+  pace), `#gunTimes`, pumps (`p.crew` sums fitness), carpenters, riggers, musket reloads, CPR and
+  `boarding.#strength`. `c.falls` counts his deaths (blood pools are keyed by it). The board queues `notices`, which
+  `Combat.#fate` turns into `revived` (with `wounds`) and `overboard` events (a splash, in `game.js`). `lookOf`
+  keys a man's look by his wounds (`look.wounds`, `look.tag`), so every sprite cache does too; `figureSprite`
+  draws the peg (his right leg, `LIMB.peg`, under the inner half of his thigh, a pixel of outline from his good leg)
+  and the white sleeve (`SLEEVE`) hanging to the elbow and folded back up at 45° to a pin on his chest (his right arm, Nelson's), `WOUNDS_SMALL` the smaller sets; `ShipArt#pose`
+  mirrors a one-armed man's `#stance` so he works left-handed.
 * **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default, which
   the AI keeps). `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
   about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order, except that boarding and
@@ -97,7 +113,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   puppet (`figureSprite`): a hand-drawn head (8 by 8) and jersey (5 wide, 8 deep), and arms, legs and props drawn
   in pixels from the pose that `ShipArt#pose` gives in his own frame (forward, to his right, up; props are pixel
   shapes, `line`/`dot`/`box`, coloured with `ink()`), parts nearer the viewer over his body; light and shade and
-  the ink outline are worked out after. Poses give heights for a reference man (hip `POSE_HIP`, shoulders
+  the outline are worked out after (`finish`). Poses give heights for a reference man (hip `POSE_HIP`, shoulders
   `POSE_SHOULDER`); `bodyHeight` fits them to his build (`HIP`, `TRUNK`), and anything a man reaches for that's
   drawn apart from him (the wheel) must go through it too. Legs hang straight from the jersey's edges (side on,
   from its middle), are of fixed length with a knee that bends forward (a foot out of reach is lifted), and side
@@ -270,7 +286,7 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
 * **A new battle setting:** a field in `game.settings` (with its default and its check in `loadSettings`), a block
   on the Muster for Battle screen in `ui.showSettings` that fits 360×640 without scrolling, then the README.
 * **A new control:** keep it finger-sized, add a keyboard shortcut if it fits, check it at 360 px wide, and add it to
-  the README's controls paragraph. Anything destructive (like restart) needs a second tap to confirm.
+  the README's **Controls** section. Anything destructive (like restart) needs a second tap to confirm.
 
 ## Testing
 
@@ -312,6 +328,9 @@ There is no test suite. Check changes in two ways.
      battles the best single turn of grape kills about 26. (Keep grape's range short: at double range, guns firing as
      she bears spent most of it 80–120 units out, where it killed under one man a gun.);
    * about 0.3 masts are lost per battle;
+   * surgeons (CPR 6 s, half revived): about 11 men a battle are brought round (1 of them twice) and 11 bodies go
+     over the side, out of about 33 falls; about 22 bodies are still on the decks when it ends, and battles last
+     about as long as before (26.5 turns against 28, within the noise; 4 s CPR was the same, 10 s a few fewer revived);
    * the AI heaves to on only about 2% of its turns;
    * the AI grapples only with a big lead in hands (it doesn't steer for it), so few AI battles end in a boarding
      (about 40 grapples in 100 AI battles, with the longer battles and the irons reaching 20 units; about 5 before).

@@ -1,10 +1,10 @@
 // Shipshape's own palette: 64 colours, bright and cheerful, in ramps from dark
 // to light. Every pixel of the pixel art on the map is one of these, with no
 // half-transparent edges. A shape is outlined in a darker colour from its own
-// ramp; only the crew keep a dark ink outline, so they stand out on deck.
+// ramp, the crew too.
 
 export const RAMPS = Object.freeze({
-  ink:   ['#1e1530', '#3a2a52'],                                              // outlines of the crew, the darkest shadow
+  ink:   ['#1e1530', '#3a2a52'],                                              // eyes, shoes, the darkest shadow
   sea:   ['#0e3a85', '#1560bf', '#1d84d6', '#2ba9ec', '#62cdf6', '#aeeeff'],  // deep water to the brightest crest
   white: ['#5a6178', '#7f88a0', '#a7b0c4', '#cbd2e0', '#e9edf5', '#ffffff'],  // smoke, foam, stripes
   wood:  ['#4a2213', '#71351a', '#9c5226', '#c77b38', '#e6a553', '#f8c96e', '#ffe6a3'], // hull, deck, spars
