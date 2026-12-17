@@ -20,7 +20,7 @@
 import { deckHalfWidth } from './shipboard.js';
 import { CREW, GRAPPLE, GUNS, HELM } from './config.js';
 import { RAMPS, word } from './palette.js';
-import { SUN, SUN_UP, SUN_FLAT, artLevel, sunBin, sunOf, BINS, snapper, canvasOf, hash } from './pixels.js';
+import { SUN, SUN_UP, SUN_FLAT, artLevel, sunBin, sunOf, BINS, snapper, canvasOf, drawPicture, hash, retire, onShortage, noBox, growBox } from './pixels.js';
 import { FIG_K, lookOf, figureSprite, smallSprite, fallenSprite, bloodPool, viewFor, ink, thingSprite, bodyHeight } from './crewArt.js';
 
 const TAU = Math.PI * 2;
@@ -378,6 +378,10 @@ function basePlan(team, art, bin, b, struck) {
     if (basePixels <= BASE_BUDGET) break;
     bases.delete(k);
     basePixels -= old.gw * old.gh;
+    // Her pictures made from it share its shadows: they go with it.
+    for (const [sk, sp] of sprites) if (sp.base === old) dropSprite(sk, sp);
+    retire(old.hull);
+    retire(old.rig);
   }
   return base;
 }
@@ -386,6 +390,21 @@ function basePlan(team, art, bin, b, struck) {
 const sprites = new Map();
 let spritePixels = 0;
 const SPRITE_BUDGET = 8e6;
+
+/** Throw out one of her pictures, its deck and rig canvases with it (the shadows are her plan's). */
+function dropSprite(key, sp) {
+  sprites.delete(key);
+  spritePixels -= sp.w * sp.h * 2;
+  retire(sp.cv);
+  retire(sp.top);
+}
+
+onShortage(() => {
+  bases.clear();
+  basePixels = 0;
+  sprites.clear();
+  spritePixels = 0;
+});
 
 /** What has happened to her that her picture shows beyond her plan: holes and the water in her hold. */
 function damageKey(b) {
@@ -446,8 +465,8 @@ function scar(h, art, gw, gh, layer, set, cell) {
  * Gives the tone at (dx, dy), or -1 off it.
  */
 function plankAt(pc, dx, dy, px) {
-  const c = Math.cos(pc.ang);
-  const s = Math.sin(pc.ang);
+  const c = pc.cos ??= Math.cos(pc.ang);
+  const s = pc.sin ??= Math.sin(pc.ang);
   const u = (dx - pc.x) * c + (dy - pc.y) * s;
   const v = -(dx - pc.x) * s + (dy - pc.y) * c;
   const hl = pc.len / 2;
@@ -585,13 +604,12 @@ function shipSprite(team, art, bin, b, struck) {
       if (!L) continue;
       let t = tone[k];
       if (!fix[k]) {
-        for (const nb of [k - 1, k + 1, k - gw, k + gw]) {
+        const pk = part[k];
+        const edge = (nb) => {
           const M = layer[nb];
-          if (M < L || (M === L && part[nb] !== part[k] && part[nb] < part[k])) {
-            t = art >= 1.2 ? t - 2 : t - 1;
-            break;
-          }
-        }
+          return M < L || (M === L && part[nb] !== pk && part[nb] < pk);
+        };
+        if (edge(k - 1) || edge(k + 1) || edge(k - gw) || edge(k + gw)) t = art >= 1.2 ? t - 2 : t - 1;
       }
       const W = WORDS[ramp[k]];
       const col = W[Math.max(0, Math.min(W.length - 1, t))];
@@ -599,13 +617,12 @@ function shipSprite(team, art, bin, b, struck) {
       else top[k] = col;
     }
   }
-  sp = { key, w: gw, h: gh, cv: canvasOf(cv, gw, gh), top: canvasOf(top, gw, gh), hull: base.hull, rig: base.rig };
+  sp = { key, base, w: gw, h: gh, cv: canvasOf(cv, gw, gh), top: canvasOf(top, gw, gh), hull: base.hull, rig: base.rig };
   sprites.set(key, sp);
   spritePixels += n * 2;
   for (const [k, old] of sprites) {
     if (spritePixels <= SPRITE_BUDGET) break;
-    sprites.delete(k);
-    spritePixels -= old.w * old.h * 2;
+    dropSprite(k, old);
   }
   return sp;
 }
@@ -778,7 +795,21 @@ function wreckMat(u, v, art, su, sv) {
   return null;
 }
 
-const guns = new Map(); // `${art}|${bin}|${wrecked}` -> { cv, shadow, w, h }
+const guns = new Map(); // `${art}|${bin}|${wrecked}` -> { cv, shadow, w, h }, the longest unused first
+
+/**
+ * Keep a picture (`cv` and its `shadow`) in a cache of at most `max`, the
+ * longest unused thrown out to make room and its canvases recycled.
+ */
+function keep(cache, key, sp, max) {
+  if (cache.size >= max) {
+    const [oldest, old] = cache.entries().next().value;
+    cache.delete(oldest);
+    retire(old.cv);
+    retire(old.shadow);
+  }
+  cache.set(key, sp);
+}
 
 /**
  * A gun painted at `art` pixels a unit, lit for sun bin `bin` in its own
@@ -790,7 +821,11 @@ const guns = new Map(); // `${art}|${bin}|${wrecked}` -> { cv, shadow, w, h }
 function gunSprite(art, bin, wrecked) {
   const key = `${art}|${bin}|${wrecked ? 1 : 0}`;
   let sp = guns.get(key);
-  if (sp) return sp;
+  if (sp) {
+    guns.delete(key);
+    guns.set(key, sp);
+    return sp;
+  }
   const sun = sunOf(bin);
   const gw = Math.ceil((GUN.u1 - GUN.u0) * art) + 2;
   const gh = Math.ceil((GUN.v1 - GUN.v0) * art) + 2;
@@ -852,8 +887,7 @@ function gunSprite(art, bin, wrecked) {
     pix[k] = W[Math.max(0, Math.min(W.length - 1, t))];
   }
   sp = { cv: canvasOf(pix, gw, gh), shadow: canvasOf(sh, gw, gh), w: gw, h: gh };
-  if (guns.size > 400) guns.clear();
-  guns.set(key, sp);
+  keep(guns, key, sp, 400);
   return sp;
 }
 
@@ -925,13 +959,21 @@ function boatPennantMat(u, v, art, phase, sx, sy, ramp) {
 const ENSIGN_FLAG = { key: 'e', mat: ensignMat, box: ENS, frames: ENSIGN.frames };
 const PENNANT_FLAG = { key: 'p', mat: pennantMat, box: PEN, frames: PENNANT.frames };
 const BOAT_FLAG = { key: 'b', mat: boatPennantMat, box: BOAT_PEN, frames: BOAT_PENNANT.frames };
-const ensigns = new Map(); // `${kind}|${art}|${bin}|${ramp}|${frame}` -> { cv, shadow }
+const ensigns = new Map(); // `${kind}|${art}|${bin}|${ramp}|${frame}` -> { cv, shadow }, the longest unused first
+onShortage(() => {
+  guns.clear();
+  ensigns.clear();
+});
 
 /** Her ensign or pennant (`flag`) painted at `art` pixels a unit for sun bin `bin`, in colour `ramp`, at `frame` of its flutter. */
 function ensignSprite(art, bin, ramp, frame, flag = ENSIGN_FLAG) {
   const key = `${flag.key}|${art}|${bin}|${ramp}|${frame}`;
   let sp = ensigns.get(key);
-  if (sp) return sp;
+  if (sp) {
+    ensigns.delete(key);
+    ensigns.set(key, sp);
+    return sp;
+  }
   const sun = sunOf(bin);
   const phase = (frame / flag.frames) * TAU;
   const B = flag.box;
@@ -966,8 +1008,7 @@ function ensignSprite(art, bin, ramp, frame, flag = ENSIGN_FLAG) {
     sh[k] = SHADOW;
   }
   sp = { cv: canvasOf(pix, gw, gh), shadow: canvasOf(sh, gw, gh) };
-  if (ensigns.size > 600) ensigns.clear();
-  ensigns.set(key, sp);
+  keep(ensigns, key, sp, 600);
   return sp;
 }
 
@@ -1264,26 +1305,32 @@ export class ShipArt {
     const base = basePlan(colours(ship), art, sunBin(rot), b, ship.struck);
     let st = this.stain;
     if (!st || st.art !== art || st.flood !== flood) {
-      st = this.stain = { art, flood, gw: base.gw, gh: base.gh, pix: new Uint32Array(base.gw * base.gh), cv: null };
+      // Painted afresh into the same canvas, so a rising flood leaves no old ones lying about.
+      st = this.stain = { art, flood, gw: base.gw, gh: base.gh, pix: new Uint32Array(base.gw * base.gh), cv: st?.cv ?? null, painted: false };
       for (const pool of this.pools.values()) pool.painted = false;
     }
-    let fresh = !st.cv;
+    let fresh = !st.painted;
+    const dirty = noBox(); // only the pools laid since: the rest of her stains are on the canvas already
     for (const pool of this.pools.values()) {
       if (pool.painted) continue;
-      this.#lay(st, base, pool, size);
+      this.#lay(st, base, pool, size, dirty);
       pool.painted = true;
       fresh = true;
     }
-    if (fresh) st.cv = canvasOf(st.pix, st.gw, st.gh);
+    if (fresh) {
+      st.cv = canvasOf(st.pix, st.gw, st.gh, st.cv, st.painted ? dirty : null);
+      st.painted = true;
+    }
     this.#put(ctx, st.cv, x, y, rot, p, art);
   }
 
-  /** One man's pool, `size` pixels across at its full spread, laid on the bare boards of her plan `base`. */
-  #lay(st, base, pool, size) {
+  /** One man's pool, `size` pixels across at its full spread, laid on the bare boards of her plan `base`, growing `dirty` over it. */
+  #lay(st, base, pool, size, dirty) {
     const { art, gw, gh } = st;
     const bp = bloodPool(pool.seed, pool.step / 5, size);
     const i0 = Math.floor((pool.x - PLAN.x0) * art + 1) - (bp.w >> 1);
     const j0 = Math.floor((pool.y - PLAN.y0) * art + 1) - (bp.h >> 1);
+    growBox(dirty, Math.max(0, i0), Math.max(0, j0), Math.min(gw, i0 + bp.w), Math.min(gh, j0 + bp.h));
     const wood = RID.wood;
     const lim = (st.flood / 16) * 1.05;
     for (let v = 0; v < bp.h; v++) {
@@ -1424,7 +1471,12 @@ export class ShipArt {
     if (this.traces?.key !== key) {
       const gw = Math.ceil((PLAN.x1 - PLAN.x0) * art) + 2;
       const gh = Math.ceil((PLAN.y1 - PLAN.y0) * art) + 2;
-      const pix = new Uint32Array(gw * gh);
+      // Her last streaks' pixels, wiped where they lay, or fresh ones at a new level of detail.
+      const was = this.traces;
+      const again = was?.art === art;
+      const pix = again ? was.pix : new Uint32Array(gw * gh);
+      if (again) for (let j = was.box.j0; j < was.box.j1; j++) pix.fill(0, j * gw + was.box.i0, j * gw + was.box.i1);
+      const box = noBox(); // where streaks lie now; painted again with where they lay before
       const cols = { musket: word(R.white[5]), grape: word(R.fire[2]), below: word(R.sea[4]), above: word(R.fire[1]) };
       for (const t of b.traces) {
         const a = age(t);
@@ -1443,9 +1495,11 @@ export class ShipArt {
           if (a >= TRACE.thin && (i + j) & 1) continue;
           pix[j * gw + i] = col;
           if (wide) pix[(j + 1) * gw + i] = col;
+          growBox(box, i, j, i + 1, j + (wide ? 2 : 1));
         }
       }
-      this.traces = { key, cv: canvasOf(pix, gw, gh) };
+      const dirty = again ? growBox({ ...box }, was.box.i0, was.box.j0, was.box.i1, was.box.j1) : null;
+      this.traces = { key, art, box, pix, cv: canvasOf(pix, gw, gh, was?.cv, dirty) };
     }
     this.#put(ctx, this.traces.cv, x, y, rot, p, art);
   }
@@ -1690,7 +1744,7 @@ export class ShipArt {
       else if (c.job === 'surgeon' && c.atPost && Math.sin(ph * 20) > 0) y += p; // pumping at a fallen man's chest
 
     }
-    ctx.drawImage(sp.cv, dev(x - sp.ax * p), dev(y - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
+    drawPicture(ctx, sp, dev(x - sp.ax * p), dev(y - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
   }
 
   /** Which way a man faces, in her frame: where he's running, toward his work, or (the captain) at the enemy. */
@@ -2145,7 +2199,7 @@ export class ShipArt {
       if (q.dot) q.dot = [q.dot[0], q.dot[1], bodyHeight(q.dot[2])];
     }
     const sp = thingSprite(`wheel${step & 7}`, prims, this.wheelView);
-    ctx.drawImage(sp.cv, dev(x - sp.ax * p), dev(y - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
+    drawPicture(ctx, sp, dev(x - sp.ax * p), dev(y - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
   }
 
   /** The planned end of a move: a pale outline of her hull and sails (smooth lines, like the rest of the plotting). */

@@ -66,6 +66,14 @@ code is expected to match it.
   of its own ramp; the crew too (`rim` in `crewArt.js`: a step down the ramp of what each outline pixel borders, the
   lightest where it borders several). The UI, the course, ghost and firing arcs stay smooth
   vector lines.
+* **Canvases are recycled, never cast off.** A phone frees a canvas's memory only at garbage collection and allows
+  little of it, so the up-close crew (dozens of new attitudes a frame) once ran it out and froze the game. Every
+  picture cache is bounded and least-recently-used; what it throws out goes to `retire` (`pixels.js`), and
+  `canvasOf` paints into a spare before making a canvas (`into` repaints a layer's own canvas, `dirty` only the box
+  that changed, as `#stains` and `#traces` do). Retire only a canvas nothing can still draw (a ship picture's shadows
+  belong to her plan, `sp.base`). Crew pictures (`pictureOf`) sit in a canvas rounded up to a size class: draw them
+  with `drawPicture`, never whole. Out of canvas memory, `canvasOf` clears the caches (`onShortage`) rather than throw,
+  and `main.js` keeps the loop running if a frame does throw.
 * **One painter for every ship.** `ShipArt` (`shipArt.js`) paints a ship from above at the map's scale
   (`shipView.js`). `matAt` says what her plan shows at each point ([ramp, tone, layer, part]); `basePlan` paints it
   per level, sun bin and state of masts, pumps and colours (the slow part, cached), and `shipSprite` adds holes and

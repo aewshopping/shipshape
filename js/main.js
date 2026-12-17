@@ -14,11 +14,26 @@ try {
 }
 
 let last = performance.now();
+let failures = 0;
+/**
+ * One frame, the next asked for first: should a frame ever throw, the game
+ * goes on (the glass still pans and zooms) rather than freezing on a
+ * half-drawn picture. The fault is reported, not swallowed.
+ */
 function loop(now) {
+  requestAnimationFrame(loop);
   const dt = (now - last) / 1000;
   last = now;
-  game.frame(dt);
-  requestAnimationFrame(loop);
+  try {
+    game.frame(dt);
+  } catch (err) {
+    if (failures++ < 5) console.error(err);
+    // A drawing cut short may have left the map's pen turned, faded or saved: start it clean.
+    const ctx = game.ctx;
+    if (ctx.reset) ctx.reset();
+    else ctx.globalAlpha = 1;
+    game.idle = Infinity;
+  }
 }
 requestAnimationFrame(loop);
 

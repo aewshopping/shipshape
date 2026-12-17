@@ -75,11 +75,10 @@ function layGun(ox, oy, beamAngle, target, aimOff = null) {
 /**
  * Lay a gun on the spot `off` along the target's hull, leading her by her
  * present course and speed: the bearing relative to the beam, the distance,
- * and how far (radians) beyond the gun's training limit that is.
+ * and how far (radians) beyond the gun's training limit that is. `tf` and `v`
+ * (her heading and way) may be given, worked out once for many spots.
  */
-function layAt(ox, oy, beamAngle, target, off) {
-  const tf = target.forward;
-  const v = target.velocity;
+function layAt(ox, oy, beamAngle, target, off, tf = target.forward, v = target.velocity) {
   let ax = target.x + tf.x * off;
   let ay = target.y + tf.y * off;
   let dist = Math.hypot(ax - ox, ay - oy);
@@ -345,8 +344,10 @@ export class Combat {
     const key = blockers.length || ship.foes?.length > 1 ? `${ship.id}>${target.id}` : ship;
     const recent = (this.aims.get(key) ?? []).filter((a) => this.time - a.t < AIM.memory);
     let best = null;
+    const tf = target.forward;
+    const v = target.velocity;
     for (const off of AIM_SPOTS) {
-      const lay = layAt(o.x, o.y, beam, target, off);
+      const lay = layAt(o.x, o.y, beam, target, off, tf, v);
       if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
       if (this.#fouled(o, beam + lay.rel, lay.dist, ammo, blockers)) continue;
       let score;

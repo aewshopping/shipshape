@@ -71,14 +71,15 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
 
   let best = null;
   let bestScore = -Infinity;
+  const memo = { tracks: new Map(), guns: new Map() }; // what every move she weighs would work out alike
   for (const u of [0, 0.25, 0.5, 0.75, 1]) {
     for (const v of [-1, -0.7, -0.4, -0.15, 0, 0.15, 0.4, 0.7, 1]) {
       const cmd = commandFromUV(u, v, me);
       let score = 0;
       for (const p of predictions) {
-        score += p.weight * (prize ? alongside(me, cmd, prize) : evaluate(me, cmd, target, p.cmd, aggression, fear, threat));
+        score += p.weight * (prize ? alongside(me, cmd, prize) : evaluate(me, cmd, target, p.cmd, aggression, fear, threat, memo));
       }
-      for (const [o, guess] of guesses) score += OTHERS * evaluate(me, cmd, o, guess, aggression, fear, threat);
+      for (const [o, guess] of guesses) score += OTHERS * evaluate(me, cmd, o, guess, aggression, fear, threat, memo);
       score -= crowding(me, cmd, consorts, planned);
       score += rand(-noise, noise);
       if (score > bestScore) {
@@ -248,24 +249,55 @@ function ramValue(a, b) {
   return ramDamage(closing, face === 'deck' ? 'side' : face, true);
 }
 
-function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat) {
+/**
+ * Where `ship` will be at each of the SAMPLES moments of the turn under
+ * `cmd`, worked out once a plan (`memo`) for each move and each guess at
+ * the enemy's: every move she weighs is set against the same guesses.
+ */
+function track(ship, cmd, memo) {
+  const dt = TURN_TIME / SAMPLES;
+  const make = () => {
+    const out = [];
+    for (let i = 1; i <= SAMPLES; i++) out.push(poseAt(ship.pose, cmd, i * dt));
+    return out;
+  };
+  if (!memo) return make();
+  let t = memo.tracks.get(cmd);
+  if (!t || t.ship !== ship) memo.tracks.set(cmd, (t = { ship, poses: make() }));
+  return t.poses;
+}
+
+/** When each battery of `ship` could fire this turn and how heavy a broadside, as plain to either captain; once a plan (`memo`). */
+function gunsOf(ship, memo) {
+  let g = memo?.guns.get(ship);
+  if (!g) {
+    g = {
+      ready: { port: ship.readyAt('port'), starboard: ship.readyAt('starboard') },
+      // A broadside is only as heavy as the guns that will be loaded for it.
+      power: { port: ship.board.firepower('port'), starboard: ship.board.firepower('starboard') },
+    };
+    memo?.guns.set(ship, g);
+  }
+  return g;
+}
+
+function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
   const dt = TURN_TIME / SAMPLES;
   let score = 0;
   let pm = me.pose;
   let pf = foe.pose;
   const myBest = { port: 0, starboard: 0 };
   const foeBest = { port: 0, starboard: 0 };
-  const myReady = { port: me.readyAt('port'), starboard: me.readyAt('starboard') };
-  const foeReady = { port: foe.readyAt('port'), starboard: foe.readyAt('starboard') };
-  // A broadside is only as heavy as the guns that will be loaded for it.
-  const myPower = { port: me.board.firepower('port'), starboard: me.board.firepower('starboard') };
-  const foePower = { port: foe.board.firepower('port'), starboard: foe.board.firepower('starboard') };
+  const { ready: myReady, power: myPower } = gunsOf(me, memo);
+  const { ready: foeReady, power: foePower } = gunsOf(foe, memo);
+  const mine = track(me, cmd, memo);
+  const theirs = track(foe, foeCmd, memo);
   let rammed = false;
   let gotRammed = false;
   for (let i = 1; i <= SAMPLES; i++) {
     const t = i * dt;
-    pm = poseAt(me.pose, cmd, t);
-    pf = poseAt(foe.pose, foeCmd, t);
+    pm = mine[i - 1];
+    pf = theirs[i - 1];
     // Guns fire as they bear, so a side's shot is the first one it gets.
     for (const side of SIDES) {
       if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo[side], foe);

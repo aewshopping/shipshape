@@ -25,16 +25,22 @@
 import { GUNS, AMMO, CREW, HELM, HOLD, MASTS, RIG, SHOT, MUSKET, HULL, TURN_TIME, SIDES, DUTIES, GRAPPLE, MELEE, SURGEON } from './config.js';
 import { rand, clamp01, lerp } from './util.js';
 
-// Starboard half of the hull outline, stern to bow.
+// Starboard half of the hull outline, stern to bow, as flat lists (it's asked for a pixel at a time).
 const HALF = HULL.outline.filter(([, y]) => y >= 0).sort((a, b) => a[0] - b[0]);
+const HALF_X = HALF.map(([x]) => x);
+const HALF_Y = HALF.map(([, y]) => y);
 
 /** Half-width of the deck at local x (0 beyond the ends). */
 export function deckHalfWidth(x) {
-  if (x < HALF[0][0] || x > HALF[HALF.length - 1][0]) return 0;
-  for (let i = 1; i < HALF.length; i++) {
-    const [x0, y0] = HALF[i - 1];
-    const [x1, y1] = HALF[i];
-    if (x <= x1) return y0 + ((x - x0) / (x1 - x0 || 1)) * (y1 - y0);
+  const n = HALF_X.length;
+  if (x < HALF_X[0] || x > HALF_X[n - 1]) return 0;
+  for (let i = 1; i < n; i++) {
+    const x1 = HALF_X[i];
+    if (x <= x1) {
+      const x0 = HALF_X[i - 1];
+      const y0 = HALF_Y[i - 1];
+      return y0 + ((x - x0) / (x1 - x0 || 1)) * (HALF_Y[i] - y0);
+    }
   }
   return 0;
 }

@@ -78,13 +78,156 @@ export function snapper(ctx) {
   return (v) => Math.round(v * d) / d;
 }
 
-/** ImageData words (one per pixel, little-endian RGBA) as a canvas of their own. */
-export function canvasOf(words, w, h) {
-  const cv = document.createElement('canvas');
-  cv.width = w;
-  cv.height = h;
-  cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(words.buffer, words.byteOffset, w * h * 4), w, h), 0, 0);
+// Canvases a cache has finished with, kept to be painted over rather than
+// thrown away. A phone's browser frees a canvas's memory only when its
+// garbage is next collected, and the crew alone can wear out dozens of
+// pictures a frame up close, so canvases cast off in that number fill the
+// little memory it allows for them and the next one can't be made. Resizing
+// a kept canvas frees its old pixels at once.
+const spare = new Map(); // `${w}x${h}` -> spare canvases of that size ('0x0': emptied)
+let spares = 0;
+const SPARE_MAX = 256;       // canvases kept spare
+const SPARE_PIXELS = 250000; // pixels they may keep between them (a spare past that is kept emptied)
+let sparePixels = 0;
+/** What to clear out when a canvas can't be had. */
+const flushers = [];
+
+/**
+ * Register `fn`, which forgets a cache of pictures, to be called when canvas
+ * memory runs out. It must only drop them, never retire them: one may be in
+ * the middle of being drawn.
+ */
+export function onShortage(fn) {
+  flushers.push(fn);
+}
+
+/**
+ * Hand back a canvas no picture uses any more (nothing may draw it after
+ * this): it's kept to be painted again, or emptied of its pixels at once.
+ */
+export function retire(cv) {
+  if (!cv) return;
+  const n = cv.width * cv.height;
+  if (spares >= SPARE_MAX || sparePixels + n > SPARE_PIXELS) cv.width = cv.height = 0;
+  if (spares >= SPARE_MAX) return;
+  sparePixels += cv.width * cv.height;
+  const key = `${cv.width}x${cv.height}`;
+  const list = spare.get(key);
+  if (list) list.push(cv);
+  else spare.set(key, [cv]);
+  spares++;
+}
+
+/** A spare canvas, one `w` by `h` if there is one, else any; null if none. */
+function takeSpare(w, h) {
+  let key = `${w}x${h}`;
+  let list = spare.get(key);
+  if (!list) {
+    if (!spares) return null;
+    [key, list] = spare.entries().next().value;
+  }
+  const cv = list.pop();
+  if (!list.length) spare.delete(key);
+  spares--;
+  sparePixels -= cv.width * cv.height;
   return cv;
+}
+
+/** Forget every cache of pictures and empty the spares: canvas memory has run out. */
+function shortage() {
+  for (const fn of flushers) fn();
+  for (const list of spare.values()) for (const cv of list) cv.width = cv.height = 0;
+  spare.clear();
+  spares = 0;
+  sparePixels = 0;
+}
+
+/**
+ * A 2D context for a canvas `w` by `h`: a spare one if there is one, else a
+ * new one. Its pixels are left as they were: paint over all it shows. Null if
+ * canvas memory has run out (`retry`: once everything has been cleared out).
+ */
+function contextFor(w, h, retry = false) {
+  if (retry) shortage();
+  const cv = takeSpare(w, h) ?? document.createElement('canvas');
+  // A spare of the right size needs no clearing: every pixel of it is painted over.
+  if (cv.width !== w || cv.height !== h) {
+    cv.width = w;
+    cv.height = h;
+  }
+  return cv.getContext('2d');
+}
+
+/**
+ * ImageData words (one per pixel, little-endian RGBA) as a canvas of their
+ * own, or painted into `into` (a canvas the caller owns) if one is given.
+ * `dirty` ({ i0, j0, i1, j1 }, pixels, the far edges outside it) is all that
+ * has changed in `words` since they were last painted into `into`, if it's
+ * still their size: only that much is painted again (nothing, if it's empty).
+ */
+export function canvasOf(words, w, h, into = null, dirty = null) {
+  const img = new ImageData(new Uint8ClampedArray(words.buffer, words.byteOffset, w * h * 4), w, h);
+  if (into) {
+    const same = into.width === w && into.height === h;
+    if (!same) {
+      into.width = w;
+      into.height = h;
+    }
+    const g = into.getContext('2d');
+    if (g) {
+      if (!same || !dirty) g.putImageData(img, 0, 0);
+      else if (dirty.i1 > dirty.i0 && dirty.j1 > dirty.j0) g.putImageData(img, 0, 0, dirty.i0, dirty.j0, dirty.i1 - dirty.i0, dirty.j1 - dirty.j0);
+      return into;
+    }
+  }
+  // Out of canvas memory: clear out every cache of pictures and try again,
+  // rather than fail the frame (they're painted afresh as they're wanted).
+  const g = contextFor(w, h) ?? contextFor(w, h, true);
+  if (!g) {
+    // Still none: a blank picture this once, and the map goes on being drawn.
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    return cv;
+  }
+  g.putImageData(img, 0, 0);
+  return g.canvas;
+}
+
+/** How much a crew picture's canvas is rounded up to, each way, so a spare one nearly always fits it. */
+const SLOT = 8;
+
+/**
+ * ImageData words as a picture in a canvas rounded up to a whole number of
+ * SLOTs each way, the picture in its upper left: most spares then fit it
+ * without being resized. Draw it with `drawPicture`, never whole.
+ */
+export function pictureOf(words, w, h) {
+  const cw = Math.ceil(w / SLOT) * SLOT;
+  const ch = Math.ceil(h / SLOT) * SLOT;
+  const g = contextFor(cw, ch) ?? contextFor(cw, ch, true);
+  if (!g) return canvasOf(words, w, h);
+  g.putImageData(new ImageData(new Uint8ClampedArray(words.buffer, words.byteOffset, w * h * 4), w, h), 0, 0);
+  return g.canvas;
+}
+
+/** Draw a picture `{ cv, w, h }` (its canvas may be larger: `pictureOf`) into the box at (x, y), `w` by `h`. */
+export function drawPicture(ctx, sp, x, y, w, h) {
+  ctx.drawImage(sp.cv, 0, 0, sp.w, sp.h, x, y, w, h);
+}
+
+/** An empty box of pixels, to be grown over what changes ({ i0, j0, i1, j1 }, the far edges outside it). */
+export function noBox() {
+  return { i0: Infinity, j0: Infinity, i1: -Infinity, j1: -Infinity };
+}
+
+/** Grow box `b` over the pixels from (i0, j0) up to, not including, (i1, j1). */
+export function growBox(b, i0, j0, i1, j1) {
+  if (i0 < b.i0) b.i0 = i0;
+  if (j0 < b.j0) b.j0 = j0;
+  if (i1 > b.i1) b.i1 = i1;
+  if (j1 > b.j1) b.j1 = j1;
+  return b;
 }
 
 /** A steady pseudo-random number in [0, 1) for a cell, so a crest or a splash keeps its place. */

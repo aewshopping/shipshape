@@ -8,7 +8,7 @@
 // Only draws: where she's bound and who is in her are boarding.js's business.
 
 import { RAMPS, word } from './palette.js';
-import { artLevel, snapper, canvasOf } from './pixels.js';
+import { artLevel, snapper, canvasOf, drawPicture } from './pixels.js';
 import { FIG_K, lookOf, figureSprite, castawaySprite, viewFor, ink } from './crewArt.js';
 import { DETAIL, TEAMS, drawBoatPennant } from './shipArt.js';
 import { TRANSFER } from './config.js';
@@ -190,7 +190,7 @@ export function drawBoat(ctx, boat, { x, y, s, time = 0 }) {
     return { c, m, mx, my };
   });
   items.sort((a, b) => a.my - b.my);
-  const put = (sp, mx, my) => ctx.drawImage(sp.cv, dev(mx - sp.ax * p), dev(my - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
+  const put = (sp, mx, my) => drawPicture(ctx, sp, dev(mx - sp.ax * p), dev(my - sp.ay * p), dev(sp.w * p), dev(sp.h * p));
   for (const { c, m, mx, my } of items) {
     const look = lookOf(c);
     const view = m.role === 'cox' ? ahead : aft;

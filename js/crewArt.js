@@ -20,7 +20,7 @@
 //   _  (on a hat) leave what's beneath
 
 import { RAMPS, word } from './palette.js';
-import { canvasOf } from './pixels.js';
+import { canvasOf, pictureOf, onShortage, retire } from './pixels.js';
 
 const TAU = Math.PI * 2;
 
@@ -269,6 +269,9 @@ function torsoGrid(look, view, dead) {
  */
 function finish(cols, parts, fixed, w, h, outline = true) {
   const pix = new Uint32Array(w * h);
+  // The words of the colours last met: a run of pixels mostly shares one triple.
+  let last = null;
+  let lastWords = null;
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       const k = j * w + i;
@@ -285,7 +288,12 @@ function finish(cols, parts, fixed, w, h, outline = true) {
         if (run >= 2 && i === b) tone = 0;
         else if (run >= 3 && i === a) tone = 2;
       }
-      pix[k] = word(cols[k][tone]);
+      const col = cols[k];
+      if (col !== last) {
+        last = col;
+        lastWords = [];
+      }
+      pix[k] = lastWords[tone] ??= word(col[tone]);
     }
   }
   if (!outline) return pix;
@@ -294,14 +302,20 @@ function finish(cols, parts, fixed, w, h, outline = true) {
   // (a wooden leg by his good one) keeps a pixel of the lighter's edge between.
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      if (parts[y * w + x]) continue;
+      const k = y * w + x;
+      if (parts[k]) continue;
+      // Left, right, above, below: the first of the lightest wins.
       let best = null;
-      for (const [i, j] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
-        if (i < 0 || j < 0 || i >= w || j >= h || !parts[j * w + i]) continue;
-        const r = rim(cols[j * w + i][0]);
+      const beside = (n) => {
+        if (!parts[n]) return;
+        const r = rim(cols[n][0]);
         if (!best || r.lum > best.lum) best = r;
-      }
-      if (best) pix[y * w + x] = best.word;
+      };
+      if (x > 0) beside(k - 1);
+      if (x < w - 1) beside(k + 1);
+      if (y > 0) beside(k - w);
+      if (y < h - 1) beside(k + w);
+      if (best) pix[k] = best.word;
     }
   }
   return pix;
@@ -365,7 +379,9 @@ export function viewFor(angle, last) {
   return q === 0 ? 'right' : q === 1 ? 'front' : q === -1 ? 'back' : 'left';
 }
 
-const figures = new Map(); // drawing key -> sprite, oldest first
+const figures = new Map(); // drawing key -> sprite, the longest unused first
+const FIGURES_MAX = 3000;  // pictures of men kept
+onShortage(() => figures.clear());
 
 /**
  * A man in a pose, as a sprite: { cv, w, h, ax, ay } with his feet at (ax, ay).
@@ -528,14 +544,28 @@ export function figureSprite(look, pose, view, { K = FIG_K, blink = false, dead 
   // Kept by what it shows.
   let key = `${look.tag}|${view}|${dead ? 1 : 0}|${blink ? 1 : 0}|${eyes}|${hx},${hy},${tx},${ty}`;
   for (const o of ops) {
-    if (o.kind === 'line') key += `|l${o.w}${o.col[1]}${o.pts.join(';')}@${o.d > 0 ? 1 : 0}`;
+    if (o.kind === 'line') {
+      // As `pts.join(';')` would write them, without the arrays it makes on the way (every man, every frame).
+      key += `|l${o.w}${o.col[1]}`;
+      for (let i = 0; i < o.pts.length; i++) key += `${i ? ';' : ''}${o.pts[i][0]},${o.pts[i][1]}`;
+      key += `@${o.d > 0 ? 1 : 0}`;
+    }
     else if (o.kind === 'box') key += `|b${o.x},${o.y},${o.w},${o.h}${o.col[1]}`;
     else if (o.kind === 'dot') key += `|d${o.x},${o.y},${o.r}${o.col[1]}`;
   }
   let sp = figures.get(key);
-  if (sp) return sp;
+  if (sp) {
+    // Kept as the freshest, so the attitudes struck every frame are the last thrown out.
+    figures.delete(key);
+    figures.set(key, sp);
+    return sp;
+  }
   sp = rasterize(look, ops);
-  if (figures.size > 3000) figures.delete(figures.keys().next().value);
+  if (figures.size >= FIGURES_MAX) {
+    const [oldest, old] = figures.entries().next().value;
+    figures.delete(oldest);
+    retire(old.cv);
+  }
   figures.set(key, sp);
   return sp;
 }
@@ -611,7 +641,7 @@ function rasterize(look, ops) {
     }
   }
   const pix = finish(cols, parts, fixed, w, h);
-  return { cv: canvasOf(pix, w, h), w, h, ax: -x0, ay: -y0, pix };
+  return { cv: pictureOf(pix, w, h), w, h, ax: -x0, ay: -y0, pix };
 }
 
 // ---------- the smaller pictures, for a man seen from further off ----------
@@ -816,6 +846,20 @@ export function lyingSprite(look) {
  * and stops at her bulwarks.
  */
 export function bloodPool(seed, t, size) {
+  const key = `${seed}|${t}|${size}`;
+  let bp = pools.get(key);
+  if (bp) return bp;
+  bp = paintPool(seed, t, size);
+  if (pools.size >= 400) pools.delete(pools.keys().next().value);
+  pools.set(key, bp);
+  return bp;
+}
+
+// Pools already painted: each is laid again whenever her flooding rises or the glass changes its detail.
+const pools = new Map();
+
+/** A pool of blood painted pixel by pixel (`bloodPool` keeps them). */
+function paintPool(seed, t, size) {
   const grow = Math.min(1, 0.3 + t * 0.7);
   const rx = Math.max(1.5, size * 0.55 * grow);
   const ry = rx * 0.6;
