@@ -76,7 +76,8 @@ code is expected to match it.
   within `GUNS.arcHalf` (`#trainGuns`, for show only: the rules lay each gun as it fires) and leaping back along the
   barrel as they fire (`recoil`); so is
   anything that moves, like the ensign fluttering over her stern and the pennant from her mainmast head
-  (`ensignSprite`, `#ensign`/`#pennant`, a few cached frames each, hidden when she's struck). Fittings that need detail have their own small painters (`pumpAt`, `figureheadAt`, a fallen mast's
+  (`ensignSprite`, `#ensign`/`#pennant`, a few cached frames each, hidden when she's struck; a boat's shorter pennant
+  too, `drawBoatPennant`). Fittings that need detail have their own small painters (`pumpAt`, `figureheadAt`, a fallen mast's
   `fallenAt`) called from `matAt`. Every ball that strikes her hull is kept in `board.holes` (`#addHole` with the
   ball's way, `dx`/`dy`; one that buries itself below the waterline as `lodged`, with no leak), and `shipSprite` paints
   those above water as a `scar` (`scarLook`: a gap smashed through her rail, pieces of plank, `plankAt`, strewn

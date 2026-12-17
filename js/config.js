@@ -395,6 +395,7 @@ export const TRANSFER = Object.freeze({
   boatBeam: 2.6,        // and her beam
   boatHeight: 1.4,      // shot lower than this over the water strikes her
   arrive: 2,            // a boat this near a ship's hull comes alongside her
+  strokes: 2.4,         // strokes of her oars a second, pulling hard (for the drawing: her speed is boatSpeed)
   // What shot does to a boat. A round shot stoves her in; chain shot (made for the rigging) seldom finds
   // her low hull; grape kills the men as on any deck (AMMO.grape.killChance a ball).
   roundSink: 0.85,      // chance a round shot striking her sends her down
