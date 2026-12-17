@@ -352,12 +352,12 @@ export const MELEE = Object.freeze({
 });
 
 /**
- * Rafts. When a ship goes down, half her hands on deck reach a raft (anyone in
- * her hold goes down with her); a scuttled prize puts everyone aboard on one.
+ * Rafts. When a ship goes down, every man standing on her deck gets away on a
+ * raft (anyone in her hold goes down with her); a scuttled prize puts everyone
+ * aboard on one, her prisoners too.
  * A raft drifts until a ship comes alongside and picks it up. It can't be shot.
  */
 export const RAFT = Object.freeze({
-  survive: 0.5,         // share of a foundering ship's men on deck who reach the raft
   pickup: 3,            // a ship whose hull comes this close takes the raft aboard
   drift: 0.6,           // per second, the share of its way a raft loses
 });

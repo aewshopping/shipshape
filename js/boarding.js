@@ -989,8 +989,8 @@ export class Boarding {
 
   /**
    * A ship going down: boarders aboard her jump back to their own ship if
-   * it's lashed alongside; of the rest on her deck, half reach a raft and
-   * the others drown. Prisoners in her hold go down with her.
+   * it's lashed alongside; all the rest standing on her deck get away on a
+   * raft. Prisoners in her hold go down with her.
    */
   #abandonShips(ships, events) {
     for (const s of ships) {
@@ -1015,11 +1015,8 @@ export class Boarding {
           const p = deckSpot(rand(-8, 8), rand(-3, 3));
           c.x = p.x;
           c.y = p.y;
-        } else if (Math.random() < RAFT.survive) {
-          swimmers.push(c);
         } else {
-          c.alive = false;
-          c.deadFor = 0;
+          swimmers.push(c);
         }
       }
       for (const c of s.board.prisoners) {

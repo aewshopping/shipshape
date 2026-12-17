@@ -136,7 +136,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   2. the pumps, when there's water in the hold
   3. the boarding party, when ordered to board (see **Boarding**)
   4. repelling boarders, when grappled or boarded and not ordered to board
-  5. the active guns
+  5. the active guns: those that could bear on an enemy within the next few seconds. With an enemy close, both
+     sides can count; the side she bears on now (or is nearest to) is manned and loaded first
   6. loading the idle guns
   7. plugging leaks
   8. rebuilding wrecked pumps
@@ -264,9 +265,9 @@ marker in her colours.
 
   The enemy can take her back by boarding her.
 * **The prize at the end.** A ship taken as the battle ends is the winner's to keep.
-* **Rafts.** When a ship sinks under fire, half her men on deck reach a raft; prisoners in her hold go down with her.
-  The first ship to come within 3 units picks it up: her own side join her crew, the enemy go into her hold. A raft
-  can't be shot. A side with only a raft left has lost.
+* **Rafts.** When a ship sinks under fire, every man still standing on her deck gets away on a raft; prisoners in her
+  hold go down with her. The first ship to come within 3 units picks it up: her own side join her crew, the enemy go
+  into her hold. A raft can't be shot. A side with only a raft left has lost.
 * **The computer** grapples only with half as many hands again as you, boards only with a fifth more, and otherwise
   stands to repel. It strikes when lashed to you and badly outnumbered on its own deck.
 
