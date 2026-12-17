@@ -34,7 +34,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
@@ -145,9 +145,12 @@ code is expected to match it.
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
   fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`. `grapple`
   (starts off) and `board` (starts off, which is "defend": grappled, her hands stay home and repel) stand the
-  same way in `ship.orders`, copied to `activeOrders` when she sails. `surrender` (strike to the ship alongside)
-  lasts one turn: `beginTurn` clears it once copied. `board` and `surrender` are cleared in `beginPlanning` unless
-  she's in a grapple (`game.#grappled`), which is also when the UI shows their buttons; the same goes for the AI.
+  same way in `ship.orders`, copied to `activeOrders` when she sails. `surrender` (strike her colours, at any time)
+  and `transfers` (parties of hands to send, `{to, n}`) last one turn: `beginTurn` clears them once copied, and
+  `beginPlanning` clears them too; `board` is cleared there unless she's in a grapple (`game.#grappled`), which is
+  also when the UI shows its button; the same goes for the AI. A boat is called back by `boat.orders.recall`,
+  copied to `boat.recall` when the ships sail. All of these sit behind the crew-orders trumpet (`#btn-orders`,
+  `ui.toggleOrderSet`).
   In a fleet, `Combat.#sightFoes` sets `ship.foes` (enemies in the fight, nearest first; `ship.foe` the first),
   `#orders` fires at the first that a gun bears on, and `#fouled` holds fire while a ship that isn't an enemy in
   the fight lies near the line of fire (or just beyond the target). Aim memory is keyed per target only when
@@ -165,8 +168,29 @@ code is expected to match it.
   frame), `c.prisoner` (in the hold of the ship he's on), `c.raft`; `c.fight` while he fights. Anything that
   looks at the men on a deck (shot, grape, muskets, ramming, the drawing) must use `board.onDeck()`, never
   `board.crew`, and counts of hands in the fight skip prisoners and rafts (`crewAlive` does). New events:
-  `grapple`, `castOff`, `boarded`, `melee`, `captured` (with `freed`), `yield`, `retaken`, `raft`, `rescued` (with
-  `joined`), `tangle`.
+  `grapple`, `castOff`, `boarded`, `melee`, `captured` (with `freed`, and `possession` when she'd already struck),
+  `yield`, `retaken`, `raft`, `rescued` (with `joined`), `tangle`, `struck` (`ordered`, struck to nobody).
+  **Struck ships.** `ship.surrendered` (struck, not yet taken, not sinking): `Ship.step` still runs her
+  `board.update` with `struck`, so her people pump, plug, mend and tend the wounded but man no guns or muskets;
+  `Combat` never fires on her (`#orders` aims only at ships in the fight) and `#fate` still sinks her when her hold
+  fills. The first enemy who stands on her deck takes her without a fight (`#surrender`).
+  **Transfers** (`TRANSFER` in `config.js`). `transferTerms(from, to)` says whether a ship may send hands to
+  another (one of her own side still fighting, or any struck ship, `canReceive`), how many (each ship keeps
+  `minCrewOf`, counting her side's men in the other's hold or idle on a struck deck, `handsOf`), and how: `swing`
+  within `TRANSFER.swingGap`, else `boat`. `send` tells off the men (`c.transfer = op`, job `transfer`, never the
+  captain, helm or grapple hands) into an op in `boarding.ops`, at most `maxOps` a ship. `#transfers` musters them
+  at the rail, swings them across (`#swingAcross`) or launches a `Boat` (`boarding.boats`; men in her have
+  `c.raft = boat`, so everything that skips rafts skips them). `#row` steers her (fast, no player control), turns
+  her back to the sender or the nearest friend if the target sinks or is taken (`#bound`, `#haven`), and gives her
+  men up as prisoners if an enemy ship touches her. `#landed` enlists them in a friend (a struck ship of their own
+  rehoists her colours, `retake`, if she then has hands and guns enough), sends them in as boarders on a ship of
+  theirs held by the enemy, or takes possession of a struck ship (`#capture`) whatever her numbers. Guns fire at a
+  boat only when no ship bears (`Combat.#atBoats`, at most `gunsAt` guns a boat); a ball through her goes to
+  `boatHit`, which kills men and may sink her (survivors to a raft). Events: `transfer`, `boatAway`, `boatHit`,
+  `boatSunk`, `boatTaken`, `boatBack`, `boatHome`, `transferred`, `rehoisted`. The AI sends hands in
+  `ai.planTransfers`. In the UI, Transfer (`game.startTransfer`) rings the ships she may send to (`picking`,
+  `#drawTransfers`); a tap opens the sheet (`ui.showSheet`: both ships' crews side by side, chips that open each
+  one's condition panel, `#zoom`); a tap on her boat while planning offers Return (`#openBoat`).
   **Fleets.** `board.others` holds every other ship's board (`onDeck`, `prisoners` look through them all). Who
   holds a ship is `ship.side` (her team, her captor's once taken, null if sinking or struck to nobody); `hostile`
   in `boarding.js` compares sides, so a captured consort can be boarded and retaken. A ship may be in several
@@ -179,7 +203,7 @@ code is expected to match it.
   crew); anyone else becomes a prisoner. Crew ids run from each ship's `idBase` (100 a ship), so they're unique on
   a side.
   **Prizes mid-battle.** A ship captured while the fight goes on heaves to with `prize` null until
-  `game.#decidePrizes` (start of `beginPlanning`, before `#planTurn`; phase `'prizes'` while `ui.showPrizes` is up;
+  `game.#decidePrizes` (start of `beginPlanning`, before `#planTurn`; phase `'prizes'` while its sheet is up, `#askPrize` with `ui.showSheet`;
   the computer uses `ai.planPrize`). `boarding.prizeTerms` says whether she can sail (hands above `strikeAt`, guns
   above `CREW.strikeGuns`) and the prize crew's bounds; `commission` enlists every standing man of the captor's
   side on her deck, makes the one nearest the wheel `board.captain`, and calls `ship.commission(team)`, which sets
