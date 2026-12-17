@@ -40,7 +40,7 @@ export const DETAIL = {
 };
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
-const FOUNT = { rise: 2, perLeak: 0.75, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies
+const FOUNT = { rise: 1, perLeak: 0.375, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
 const WHEEL = { r: 0.42, h: 0.64 }; // the wheel's radius and the height of its hub, in figure units
 const WHEEL_TURNS = 6;     // how far the wheel goes over for her rate of turn
