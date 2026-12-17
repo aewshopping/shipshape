@@ -295,11 +295,12 @@ A marker over each gun shows how it's loaded (a white ball for round shot, green
 round it while it loads, and a red cross marks a smashed pump or a mast shot away. A gun knocked off its carriage
 lies thrown over inboard of its port, the carriage on its side and half upside down, wheels in the air and the
 barrel rolled half under it. Every ball that strikes her leaves its mark: a ragged gap smashed through her rail,
-splintered at the ends with splinters strewn across the deck the way it went, or a black ball buried in her side
+with broken plank ends bent in at its sides and pieces of plank strewn across the deck the way it went (no two quite
+alike), or a black ball buried in her side
 in a ring of crushed planking. Patches show where her carpenters have stopped a leak, and as her hold fills, water comes up over her deck: first a pool in
 her waist, spreading fore and aft and up to her rails the deeper she floods.
-The sea bursts up through every open leak below the waterline in a big fountain of white, pale and deep blue
-drops, flung high and falling away to either side, bigger for a bigger hole, so you can't miss it in any crowd. The paths of recent
+Each open leak below the waterline is a small round hole in her deck, and the sea bursts up out of it in a
+narrow jet and a big fountain of white, pale and deep blue drops, flung up and out and falling away to either side, bigger for a bigger hole, so you can't miss it in any crowd. The paths of recent
 shots and musket balls are streaked across her deck. You can zoom in until each sailor is drawn in all his detail
 (24 pixels tall, each pixel 4 screen pixels); closer than that would only blow the pixels up. As you pull back the
 pixels grow finer, down to 1½ screen pixels with the whole fight in view, so a ship seen whole keeps her sails, guns

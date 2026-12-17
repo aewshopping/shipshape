@@ -71,7 +71,8 @@ your course, then both ships play out 3 seconds at once. It's drawn flat and top
   she's struck). Fittings that need detail have their own small painters (`pumpAt`, `figureheadAt`, a fallen mast's
   `fallenAt`) called from `matAt`. Every ball that strikes her hull is kept in `board.holes` (`#addHole` with the
   ball's way, `dx`/`dy`; one that buries itself below the waterline as `lodged`, with no leak), and `shipSprite` paints
-  those above water as a `scar` (a gap smashed through her rail, splinters strewn inboard; or the buried ball). A
+  those above water as a `scar` (`scarLook`: a gap smashed through her rail, pieces of plank, `plankAt`, strewn
+  inboard, each strike varied by its hole's number; or the buried ball). A
   dismounted gun is drawn overturned (`wreckMat`), with no red cross; open leaks throw up a big fountain of drops
   (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state.
   `drawShadow` runs for every ship before any ship is drawn (`game.js` `#draw`). It draws less the smaller she is

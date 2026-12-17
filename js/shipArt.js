@@ -40,9 +40,6 @@ export const DETAIL = {
 };
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
-// Looks under trial, to choose between: the fountain over a leak ('jet', 'gouts' or 'spring') and the
-// scar a ball leaves ('breach', 'stove' or 'timbers').
-export const STYLE = { fountain: 'jet', scar: 'breach' };
 const FOUNT = { rise: 4, perLeak: 1.5, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
 const WHEEL = { r: 0.42, h: 0.64 }; // the wheel's radius and the height of its hub, in figure units
@@ -403,7 +400,7 @@ const SPRITE_BUDGET = 8e6;
 
 /** What has happened to her that her picture shows beyond her plan: holes and the water in her hold. */
 function damageKey(b) {
-  let k = `${STYLE.scar}|${Math.round(Math.min(1, b.floodFrac) * 16)}|`;
+  let k = `${Math.round(Math.min(1, b.floodFrac) * 16)}|`;
   for (const h of b.holes) k += `${h.id}${h.below ? (h.patched ? 'p' : 'b') : ''},`;
   return k;
 }
@@ -415,10 +412,9 @@ function damageKey(b) {
  */
 /**
  * Where a ball struck her and didn't let the sea in, painted over her plan,
- * in one of the looks under trial (`STYLE.scar`), each shaped a little
- * differently for every strike (by the hole's own number): the gap it
- * smashed through her rail, and broken pieces of plank thrown about her deck
- * the way the ball went. A ball buried in her side shows as the black ball
+ * shaped a little differently for every strike (by the hole's own number):
+ * the ragged gap it smashed through her rail, and broken pieces of plank
+ * thrown about her deck the way the ball went. A ball buried in her side shows as the black ball
  * itself in a ring of crushed planking, cracks running out from it.
  */
 function scar(h, art, gw, gh, layer, set, cell) {
@@ -478,11 +474,10 @@ function plankAt(pc, dx, dy, px) {
 }
 
 /**
- * How one strike looks in the style under trial: a function from (dx, dy),
- * the offset from where the ball struck, to [ramp, tone] or null.
+ * How one strike looks: a function from (dx, dy), the offset from where the
+ * ball struck, to [ramp, tone] or null.
  */
 function scarLook(h, rnd, ux, uy, side, px) {
-  const style = STYLE.scar;
   const inb = (t, a) => [ux * t - uy * a, uy * t + ux * a]; // t inboard along the ball's way, a across it
   const pieces = [];
   // Strewn pieces of plank, flung inboard along the ball's way, each lying its own way.
@@ -494,52 +489,6 @@ function scarLook(h, rnd, ux, uy, side, px) {
     }
   };
   const scale = 0.85 + 0.4 * rnd(1);
-  if (style === 'stove') {
-    // Stove in: a short run of her deck planks broken and sprung, the boards
-    // tilted up out of line with dark gaps between, the rail cracked through.
-    const len = (1.6 + 1.2 * rnd(2)) * scale;
-    const rows = 1 + Math.floor(rnd(3) * 2.2);
-    const off = (rnd(4) - 0.5) * 0.8;
-    for (let r = 0; r < rows; r++) {
-      const along = off + (rnd(80 + r) - 0.5) * 0.6;
-      const depth = 0.7 + r * 0.6;
-      const [x, y] = inb(depth, 0);
-      pieces.push({ x: x + along, y, ang: (rnd(90 + r) - 0.5) * 0.7, len: len * (0.55 + 0.3 * rnd(95 + r)), wid: 0.42, tone: 6, seed: rnd(99 + r) });
-    }
-    strew(1 + Math.floor(rnd(5) * 2), 1.8, 3, 0.4, 0.8, 0.14, 0.22, 0.3);
-    return (dx, dy) => {
-      for (const pc of pieces) {
-        const t = plankAt(pc, dx, dy, px);
-        if (t >= 0) return ['wood', t];
-      }
-      // The dark hollow under the sprung boards, and the crack through her rail.
-      const t = dx * ux + dy * uy;
-      const a = dx * -uy + dy * ux;
-      if (t > -0.6 && t < 0.4 + rows * 0.6 && Math.abs(a) < len * 0.55 + Math.sin(t * 5 + h.id) * 0.15) return ['wood', t < 0 ? 0 : 1];
-      return null;
-    };
-  }
-  if (style === 'timbers') {
-    // Her rail shattered along a good stretch, a scorched patch round it,
-    // and a few big timbers thrown across her deck.
-    const run = (1.4 + 1.2 * rnd(2)) * scale;
-    const burn = 1.2 + 0.6 * rnd(3);
-    strew(2 + Math.floor(rnd(5) * 2), 1.2, 3.4, 1.1, 2.1, 0.3, 0.42, 0.25);
-    return (dx, dy) => {
-      for (const pc of pieces) {
-        const t = plankAt(pc, dx, dy, px);
-        if (t >= 0) return ['wood', t];
-      }
-      const t = dx * ux + dy * uy;
-      const a = dx * -uy + dy * ux;
-      const gap = 0.55 + 0.25 * Math.sin(a * 3 + h.id) + 0.1 * Math.sin(a * 7 + h.id * 3);
-      if (Math.abs(a) < run / 2 && t < gap) return ['wood', 0];
-      if (Math.abs(a) < run / 2 + 0.2 && t < gap + 0.25) return ['wood', 6];
-      const r = Math.hypot(t * 1.3, a) / burn;
-      if (r < 1 + 0.2 * Math.sin(Math.atan2(t, a) * 4 + h.id)) return ['wood', r < 0.6 ? 1 : 2];
-      return null;
-    };
-  }
   // Breach: a ragged gap punched through her rail, two broken plank ends left
   // bent in at its sides, and splinters strewn across her deck.
   const big = Math.max(0.7, 2.2 * px) * scale;
@@ -1310,17 +1259,15 @@ export class ShipArt {
    * round hole in a fountain of drops, white, pale and deep blue, flung up
    * and out and falling away to either side, more and higher the bigger the
    * hole: made big on purpose, so a leak shows through any crowd on her
-   * deck. The look is under trial (`STYLE.fountain`): a steady jet, gouts in
-   * bursts, or a bubbling spring throwing its spray wide. Each drop flies a
-   * fixed arc on its own cycle, so nothing need be remembered between
-   * frames. Drawn upright on the screen, like the men, and over them.
+   * deck: a narrow jet straight up, the drops arcing up and out from it.
+   * Each drop flies a fixed arc on its own cycle, so nothing need be
+   * remembered between frames. Drawn upright on the screen, like the men, and over them.
    */
   #fountains(ctx, b, at, art, p, dev) {
     const unit = art * p; // CSS pixels a world unit
     const cols = [R.white[5], R.sea[5], R.sea[4], R.sea[3], R.white[4]];
     const size = Math.max(1, Math.round(art / 3.5)); // pixels of art a drop
     const step = p * size;
-    const style = STYLE.fountain;
     const sq = (x, y, n, col) => {
       ctx.fillStyle = col;
       ctx.fillRect(dev(x - (n * p) / 2), dev(y - (n * p) / 2), dev(n * p), dev(n * p));
@@ -1329,44 +1276,25 @@ export class ShipArt {
       if (!h.below || h.patched || h.leak <= 0) continue;
       const [x, y] = at(h.x, h.y);
       const force = Math.min(3, h.leak);
-      let high = FOUNT.rise + FOUNT.perLeak * force;
-      let spread = FOUNT.spread;
-      let life = FOUNT.life;
+      const high = FOUNT.rise + FOUNT.perLeak * force;
       const drops = Math.round(FOUNT.drops + FOUNT.dropsPerLeak * force);
-      if (style === 'spring') {
-        // Low and wide: a dome of churning water over the hole, its spray thrown far out.
-        high *= 0.45;
-        spread *= 1.6;
-        life *= 0.8;
-        const dome = (0.55 + 0.1 * force) * unit;
-        for (let zy = 0; zy < dome; zy += step) {
-          const w = Math.sqrt(Math.max(0, 1 - (zy / dome) ** 2)) * dome * 1.3;
-          for (let zx = -w; zx <= w; zx += step) {
-            const f = hash(Math.round(zx / step), Math.round(zy / step), Math.floor(this.time * 12) + h.id);
-            sq(x + zx, y - zy, size, f > 0.8 ? R.white[5] : f > 0.45 ? R.sea[4] : R.sea[3]);
-          }
-        }
-      } else if (style === 'jet') {
-        // A narrow jet straight up out of the hole, wavering a little.
-        const jet = high * 0.45 * (0.85 + 0.15 * Math.sin(this.time * 11 + h.id * 2.3)) * unit;
-        for (let z = 0; z < jet; z += step) {
-          const wob = Math.sin(this.time * 15 + h.id + z * 0.2) * step * 0.6;
-          sq(x + wob - step / 2, y - z, size, R.sea[4]);
-          sq(x + wob + step / 2, y - z, size, z > jet - step * 2 ? R.white[5] : R.sea[5]);
-        }
+      // A narrow jet straight up out of the hole, wavering a little.
+      const jet = high * 0.45 * (0.85 + 0.15 * Math.sin(this.time * 11 + h.id * 2.3)) * unit;
+      for (let z = 0; z < jet; z += step) {
+        const wob = Math.sin(this.time * 15 + h.id + z * 0.2) * step * 0.6;
+        sq(x + wob - step / 2, y - z, size, R.sea[4]);
+        sq(x + wob + step / 2, y - z, size, z > jet - step * 2 ? R.white[5] : R.sea[5]);
       }
       // The drops, each up from the hole and out on its own arc and down to the side.
       for (let k = 0; k < drops; k++) {
         const r1 = hash(h.id, k, 1);
         const r2 = hash(h.id, k, 2);
         const r3 = hash(h.id, k, 3);
-        const dl = life * (0.75 + 0.5 * r1);
-        // In gouts, the drops leave in three bursts a cycle, so they climb together.
-        const start = style === 'gouts' ? Math.floor(r2 * 3) / 3 + r1 * 0.06 : r2;
-        const q = (this.time / (style === 'gouts' ? life : dl) + start) % 1;
+        const dl = FOUNT.life * (0.75 + 0.5 * r1);
+        const q = (this.time / dl + r2) % 1;
         const z = 4 * high * (0.55 + 0.45 * r3) * q * (1 - q);
-        const out = (r2 - 0.5) * 2 * spread * q;
-        const deep = (r1 - 0.5) * spread * 0.5 * q;
+        const out = (r2 - 0.5) * 2 * FOUNT.spread * q;
+        const deep = (r1 - 0.5) * FOUNT.spread * 0.5 * q;
         const col = q > 0.88 ? R.white[5] : cols[(k + (q > 0.5 ? 2 : 0)) % cols.length];
         sq(x + out * unit, y + deep * unit - z * unit, k % 3 ? size : size + 1, col);
       }
