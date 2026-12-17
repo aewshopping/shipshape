@@ -217,8 +217,9 @@ export const HOLD = Object.freeze({
  * and, once she's alongside the enemy with grappling ordered, the grapples
  * come before them all and aren't in the list. A captain may reorder them
  * (the crew orders on her condition panel); both ships start with this order,
- * and the computer keeps it. Whatever the order, once she's about to founder
- * the pumps, the leaks and the pump repairs go to the head of it.
+ * and the computer shifts it each turn to what she needs (`planDuties` in
+ * ai.js, `AI_DUTIES`). Whatever the order, once she's about to founder the
+ * pumps, the leaks and the pump repairs go to the head of it.
  * `pumps` man the pumps; `boarding` is the boarding party, who cross to the
  * enemy and fight hand to hand; `repel` stand to repel boarders (when she
  * isn't boarding, while grappled or with enemies aboard); `activeGuns` load
@@ -227,7 +228,20 @@ export const HOLD = Object.freeze({
  * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas;
  * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail.
  */
-export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'surgeon', 'muskets']);
+export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'muskets']);
+
+/**
+ * When the computer's captain changes his crew's order of duties. Holed and
+ * gaining water, he sends the carpenters to the leaks (and to wrecked pumps)
+ * before the surgeons and the idle guns; sinking, before the guns too, so
+ * only the pumps, and boarding or repelling while grappled, come first.
+ */
+export const AI_DUTIES = Object.freeze({
+  leakWater: 0.1,       // share of her hold full that sends the carpenters to the leaks ahead of the surgeons...
+  leakInflow: 0.5,      // ...or the leaks running at this share of what her pumps can shift
+  sinkWater: 0.4,       // share of her hold full that counts as sinking...
+  sinkTurns: 12,        // ...or turns until she founders at the rate the water is gaining on full pumps
+});
 
 /**
  * Masts, front to back. Canvas can be repaired; a fallen mast cannot.

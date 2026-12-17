@@ -137,11 +137,11 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   3. the boarding party, when ordered to board (see **Boarding**)
   4. repelling boarders, when grappled or boarded and not ordered to board
   5. the active guns
-  6. loading the idle guns
-  7. plugging leaks
-  8. rebuilding wrecked pumps
-  9. the rigging
-  10. surgeons (see below)
+  6. surgeons (see below)
+  7. loading the idle guns
+  8. plugging leaks
+  9. rebuilding wrecked pumps
+  10. the rigging
   11. muskets, and standing by the idle guns
 
   While grappling, four hands hold the grapples, straight after the helm. You can change the order of the rest with

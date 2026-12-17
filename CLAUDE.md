@@ -104,8 +104,9 @@ code is expected to match it.
   draws the peg (his right leg, `LIMB.peg`, under the inner half of his thigh, a pixel of outline from his good leg)
   and the white sleeve (`SLEEVE`) hanging to the elbow and folded back up at 45° to a pin on his chest (his right arm, Nelson's), `WOUNDS_SMALL` the smaller sets; `ShipArt#pose`
   mirrors a one-armed man's `#stance` so he works left-handed.
-* **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default, which
-  the AI keeps). `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
+* **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default; the
+  AI re-orders it each turn in `planDuties`, leaks up when holed and above the guns when sinking, `AI_DUTIES`).
+  `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
   about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order, except that boarding and
   repelling stay above them if the captain put them there (`#foundering`). Posts held by men fighting (`held`) count
   as filled, so the hands left over go to the next job, not idle. A leak takes

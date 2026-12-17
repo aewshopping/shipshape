@@ -8,7 +8,9 @@
 //      player has) only when the first moment a battery would bear promises
 //      a worthwhile shot,
 //   4. grapples and boards only with the stronger crew; otherwise stands to
-//      repel boarders, and strikes when boarders have her hopelessly beaten.
+//      repel boarders, and strikes when boarders have her hopelessly beaten,
+//   5. sets her crew's order of duties: holed, the leaks before the surgeons;
+//      sinking, before the guns too.
 //
 // In a fleet action it fights the nearest enemy, keeps an eye on the others'
 // broadsides, keeps clear of its consorts, casts off from a prize it has
@@ -17,7 +19,7 @@
 // the fight goes on it sails as one of its own if she can fight (`planPrize`),
 // otherwise it scuttles her.
 
-import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE } from './config.js';
+import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, DUTIES, HOLD, AI_DUTIES } from './config.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace } from './hitbox.js';
@@ -48,6 +50,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   // A consort carried by the enemy, near and lightly held: go and take her back.
   const prize = rescueTarget(me, fleet, main);
   const target = prize ?? main;
+  planDuties(me);
   if (!target) return commandFromUV(holdSpeedU(me), 0, me);
 
   chooseAmmo(me, main ?? target);
@@ -82,6 +85,32 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const fire = main ? planFire(me, best, main, predictFoe(main), fireThreshold) : { port: false, starboard: false };
   Object.assign(me.orders, fire, planBoarding(me, main, fleet, prize));
   return best;
+}
+
+/**
+ * Her crew's order of duties for the coming turn: the usual order, but with
+ * the sea coming in the carpenters go to the leaks (and to any wrecked pump)
+ * before the surgeons and the idle guns, and once she's sinking before the
+ * guns as well, straight after the pumps (and the boarding or repelling, which
+ * only call for hands while she's grappled). Her own state only: the player's
+ * captain sees as much of his own ship.
+ */
+export function planDuties(me) {
+  const b = me.board;
+  const order = [...DUTIES];
+  const gain = b.inflow - b.pumpCapacity;
+  const turnsLeft = gain > 0 ? (HOLD.capacity - b.water) / gain / TURN_TIME : Infinity;
+  const sinking = b.inflow > 0 && (b.floodFrac >= AI_DUTIES.sinkWater || turnsLeft < AI_DUTIES.sinkTurns || !b.workingPumps);
+  const holed = b.inflow > 0 && (b.floodFrac >= AI_DUTIES.leakWater || b.inflow >= AI_DUTIES.leakInflow * b.pumpCapacity);
+  if (sinking || holed || !b.workingPumps) {
+    const saving = ['leaks', 'pumpRepair'];
+    const rest = order.filter((d) => !saving.includes(d));
+    const at = rest.indexOf(sinking ? 'activeGuns' : 'surgeon');
+    rest.splice(at, 0, ...saving);
+    b.duties = rest;
+  } else {
+    b.duties = order;
+  }
 }
 
 /**
