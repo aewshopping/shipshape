@@ -1143,8 +1143,9 @@ export class Game {
   }
 
   /**
-   * Transfer: tap the ship to send hands to (one of her own side, or any that
-   * has struck), then choose how many on the sheet. Pressed again while
+   * Transfer: tap the ship to send hands to (any afloat: one of her own side
+   * to join her, one that has struck to take her, an enemy to board her), then
+   * choose how many on the sheet. Pressed again while
    * choosing, it's put off.
    */
   startTransfer() {
@@ -1187,7 +1188,7 @@ export class Game {
     if (terms.why) {
       const at = this.#project(to.x, 0, to.y);
       const why = {
-        target: 'Only your own ships, or one that has struck',
+        target: 'Not that ship',
         ops: `${TRANSFER.maxOps} parties away already`,
         hands: terms.max < 1 ? 'No hands to spare' : `She needs ${terms.min}: you can spare ${terms.max}`,
       }[terms.why];
@@ -1197,22 +1198,27 @@ export class Game {
     const n = Math.max(terms.min, Math.min(terms.max, order?.n ?? (to.alive ? Math.min(5, terms.max) : terms.min)));
     const how = terms.mode === 'swing' ? 'Swinging across' : 'By boat';
     let what;
-    if (to.alive) what = 'to join her crew';
+    if (terms.hostile) what = to.alive ? 'to board her and fight for her' : 'to fight her prize crew for her';
+    else if (to.alive) what = 'to join her crew';
     else if (to.team === team) what = to.board.workingGuns > CREW.strikeGuns ? 'she hoists her colours again' : 'her guns are gone: she stays struck';
-    else if (to.captured) what = 'to fight her prize crew for her';
     else what = 'to take her: her people go below';
+    // Against a ship that fights back: her guns and muskets play on them all the way.
+    const warn = terms.hostile ? (terms.mode === 'boat' ? ' Her guns will fire on the boat.' : '') + ' Too few, and they must yield.' : '';
+    // Her own people standing on her deck: what a boarding party will have to beat (as her card shows).
+    const theirs = to.board.onDeck().filter((c) => c.alive && !c.prisoner && c.team === to.side).length;
     const close = () => this.#closeSheet();
     this.#openSheet([from, to], {
       question: `Send hands to the ${to.name}`,
-      counts: (k) => [terms.fromCount - k, terms.toCount + k],
+      counts: (k) => [terms.fromCount - k, terms.hostile ? [terms.toCount + k, theirs] : terms.toCount + k],
       n, min: terms.min, max: terms.max,
-      note: () => `${how}, ${what}.`,
+      note: () => `${how}, ${what}.${warn}`,
+      warn: !!warn,
       buttons: [
         { label: order ? 'Remove' : 'Cancel', cls: 'alt', act: () => {
           if (order) from.orders.transfers = others;
           close();
         } },
-        { label: (k) => `Send ${k}`, act: (k) => {
+        { label: (k) => `Send ${k}`, confirm: warn ? (k) => `⚠ Sure? Send ${k}` : null, act: (k) => {
           from.orders.transfers = [...others, { to, n: k }];
           close();
         } },
@@ -1716,9 +1722,10 @@ export class Game {
         }
         case 'transferred': {
           // Taking a struck ship is told by her capture.
-          if (e.taken) break;
+          if (e.taken || (e.boarding && e.ship.side === e.from.side)) break; // carried before the last of them were over
           const p = this.#project(e.x, 0, e.y);
-          this.ui.popup(`${e.count} hand${e.count === 1 ? '' : 's'} join her`, p.x, p.y - 20, 'sails');
+          if (e.boarding) this.ui.popup(`${e.count} boarder${e.count === 1 ? '' : 's'} aboard!`, p.x, p.y - 20, 'raked');
+          else this.ui.popup(`${e.count} hand${e.count === 1 ? '' : 's'} join her`, p.x, p.y - 20, 'sails');
           break;
         }
         case 'rehoisted': {

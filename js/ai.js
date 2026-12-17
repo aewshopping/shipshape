@@ -13,7 +13,9 @@
 //      sinking, before the guns too,
 //   6. sends hands across (`planTransfers`) to take possession of an enemy that
 //      has struck, to man a struck ship of her own again, or to help a consort
-//      short of hands, when she can spare them and no enemy lies in the way.
+//      short of hands, when she can spare them and no enemy lies in the way;
+//      and boards a near enemy with only a handful of hands left from a boat,
+//      with numbers enough to carry her even with her captain standing.
 //
 // In a fleet action it fights the nearest enemy, keeps an eye on the others'
 // broadsides, keeps clear of its consorts, casts off from a prize it has
@@ -384,6 +386,12 @@ function planFire(me, cmd, foe, predictions, threshold) {
 const KEEP_HANDS = 0.4;
 /** An enemy ship this near the ship she'd send to would take the boat, or the men once there. */
 const BOAT_DANGER = 45;
+/**
+ * Boarding by boat an enemy still fighting: only one this near, with this few
+ * hands or fewer on her own deck, and with `odds` men to each of hers (enough
+ * to carry her about nine times in ten).
+ */
+const BOAT_BOARD = { hands: 12, near: 70, odds: 2.5 };
 
 /**
  * Hands to send across this turn (`me.orders.transfers`): to take possession
@@ -391,7 +399,9 @@ const BOAT_DANGER = 45;
  * that struck with guns still to fight, or to a consort short of hands. Only
  * hands she can spare while keeping `KEEP_HANDS` of her complement, only
  * where no enemy ship lies close by her goal, and never a second party where
- * one of hers is already on its way.
+ * one of hers is already on its way. An enemy still fighting is boarded this
+ * way only when she's close and so short of hands that the party would carry
+ * her outright (`BOAT_BOARD`).
  */
 export function planTransfers(me, ships, boarding) {
   me.orders.transfers = [];
@@ -404,12 +414,19 @@ export function planTransfers(me, ships, boarding) {
     const d = Math.hypot(s.x - me.x, s.y - me.y);
     if (d > GUNS.range * 1.3) continue;
     if (boarding.ops.some((o) => o.to === s && o.team === me.team)) continue;
-    if (enemies.some((e) => Math.hypot(e.x - s.x, e.y - s.y) < BOAT_DANGER)) continue;
+    if (enemies.some((e) => e !== s && Math.hypot(e.x - s.x, e.y - s.y) < BOAT_DANGER)) continue;
     const terms = boarding.transferTerms(me, s);
     if (terms.why) continue;
     let n;
     let value;
-    if (s.surrendered && s.team !== me.team) {
+    if (s.alive && s.side !== me.side) {
+      // Her people left on her own deck: a party this many times theirs carries her.
+      const hands = s.board.crew.filter((c) => up(c) && !c.aboard).length;
+      if (hands > BOAT_BOARD.hands || d > BOAT_BOARD.near) continue;
+      n = Math.max(terms.min, Math.ceil(BOAT_BOARD.odds * hands) + 1);
+      if (n > Math.min(terms.max, spare)) continue; // too few to spare: they'd only be taken
+      value = 2.5;
+    } else if (s.surrendered && s.team !== me.team) {
       n = terms.min + 2;
       value = 3;
     } else if (s.surrendered && s.team === me.team && s.board.workingGuns > CREW.strikeGuns) {

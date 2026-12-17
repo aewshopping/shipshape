@@ -9,7 +9,8 @@
 // ship he's on, or on a raft.
 //
 // Hands are also sent between ships (`transferTerms`, `send`): to a consort,
-// or to take possession of a ship that has struck. Alongside, they swing
+// to take possession of a ship that has struck, or to board an enemy without
+// the irons. Alongside, they swing
 // across; otherwise they pull across in a boat (`boats`), which can be fired
 // on, run down by an enemy, or sunk, its survivors left on a raft.
 //
@@ -157,13 +158,17 @@ export function minCrewOf(ship) {
 }
 
 /**
- * Can hands of `team` be sent to her: one of their own side's ships still
- * fighting, or any ship that has struck her colours (to take possession of
- * her, or to win her back)? Never one going down.
+ * Can hands of `team` be sent to her? Any ship afloat: one of their own side
+ * to join her, one that has struck to take possession of her (or win her
+ * back), an enemy still fighting to board her. Never one going down.
  */
 export function canReceive(to, team) {
-  if (!to || to.sinking) return false;
-  return to.alive ? to.side === team : to.struck;
+  return !!to && !to.sinking;
+}
+
+/** Is she held by the enemy of `team` (fighting, or a prize of theirs), so that hands sent to her must board her? */
+export function heldAgainst(to, team) {
+  return !!to.side && to.side !== team;
 }
 
 let raftId = 1;
@@ -1118,14 +1123,16 @@ export class Boarding {
     const free = from.board.crew.filter((c) => standing(c) && !c.aboard && !c.captain && !c.fight && !c.swing && !c.transfer).length - planned;
     const toCount = canReceive(to, team) ? this.handsOf(to, team) : 0;
     const max = Math.max(0, Math.min(free, fromCount - minCrewOf(from)));
-    // A ship of her own still fighting takes any help; a struck one needs hands enough to work her.
-    const min = to.alive ? 1 : Math.max(1, minCrewOf(to) - toCount);
+    // A ship of her own still fighting takes any help, and a boarding party is what her captain
+    // makes it; a struck one needs hands enough to work her.
+    const hostile = heldAgainst(to, team);
+    const min = to.alive || hostile ? 1 : Math.max(1, minCrewOf(to) - toCount);
     const gap = hullGap(from, to).dist;
     let why = null;
     if (to === from || !from.alive || !canReceive(to, team)) why = 'target';
     else if (this.opsOf(from) + plannedOps >= TRANSFER.maxOps) why = 'ops';
     else if (max < min) why = 'hands';
-    return { team, fromCount, toCount, min, max, mode: gap <= TRANSFER.swingGap ? 'swing' : 'boat', why };
+    return { team, fromCount, toCount, min, max, hostile, mode: gap <= TRANSFER.swingGap ? 'swing' : 'boat', why };
   }
 
   /**
@@ -1151,7 +1158,7 @@ export class Boarding {
       .sort((a, b) => worth(a) - worth(b))
       .slice(0, n);
     if (!men.length) return null;
-    const op = { id: opId++, team: from.team, from, to, men, mode: terms.mode, t: 0, spot: null, boat: null, landed: 0, held: to.captured ? to.capturedBy : null };
+    const op = { id: opId++, team: from.team, from, to, men, mode: terms.mode, t: 0, spot: null, boat: null, landed: 0, held: to.side };
     for (const c of men) {
       c.transfer = op;
       c.job = 'transfer';
@@ -1191,14 +1198,15 @@ export class Boarding {
     });
   }
 
-  /** Is she still the ship they were sent to: afloat, and held by the side she was held by when they set out (or their own)? */
+  /**
+   * Is she still the ship they were sent to: afloat, and held by the side
+   * that held her when they set out, or by their own, or struck to nobody?
+   * Taken by anyone else meanwhile, she's not what their captain sent them to.
+   */
   #bound(op) {
     const to = op.to;
     if (to.sinking) return false;
-    if (to.alive) return to.side === op.team;
-    if (!to.struck) return false;
-    if (to.captured) return to.side === op.team || to.capturedBy === op.held;
-    return true;
+    return to.side === null || to.side === op.team || to.side === op.held;
   }
 
   /** A party's men still with it (alive, and not taken or adrift meanwhile). */
@@ -1238,6 +1246,8 @@ export class Boarding {
       }
       const ready = men.filter((c) => !c.swing && c.task && Math.hypot(c.task.x - c.x, c.task.y - c.y) <= GRAPPLE.rail);
       if (op.mode === 'swing') {
+        // Into an enemy's deck they go over together (or as many as are at the rail in time), not one by one to be taken.
+        if (heldAgainst(to, op.team) && ready.length < men.length && op.t < TRANSFER.muster) continue;
         for (const c of ready) this.#swingAcross(c, op, gap);
       } else if (ready.length === men.length || op.t >= TRANSFER.muster) {
         this.#launchBoat(op, men, events);
@@ -1320,8 +1330,9 @@ export class Boarding {
     boat.y += Math.sin(boat.heading) * boat.speed * dt;
 
     // Run down by an enemy ship: her people are hauled aboard her as prisoners.
+    // (Not by the enemy they're pulling for: they're at her side, and go up it.)
     for (const s of ships) {
-      if (s.sinking || !s.alive || s.side === op.team) continue;
+      if (s.sinking || !s.alive || s.side === op.team || (s === dest && !boat.returning)) continue;
       if (!this.#touching(s, boat, 0.5)) continue;
       const men = boat.men.filter((c) => c.alive);
       const l = toLocal(s, boat.x, boat.y);
@@ -1384,8 +1395,10 @@ export class Boarding {
    * in her frame). On a ship of their own side they join her crew, and a ship
    * of theirs that had struck hoists her colours again if she now has the
    * hands and guns to fight. On an enemy that has struck they take possession
-   * of her, and her people, however many, go below as prisoners. On a ship of
-   * theirs the enemy holds, they go at her prize crew as boarders.
+   * of her, and her people, however many, go below as prisoners. On an enemy
+   * still fighting, or a ship the enemy holds, they board her and fight for her
+   * as any boarders do (and, cut off from their own ship, yield if they're too
+   * few against her people).
    */
   #landed(op, men, events, all = false) {
     const to = op.to;
@@ -1398,7 +1411,8 @@ export class Boarding {
     }
     op.landed += men.length;
     let taken = false;
-    if (to.alive || (to.surrendered && to.team === team)) {
+    const boarding = heldAgainst(to, team);
+    if ((to.alive && !boarding) || (to.surrendered && to.team === team)) {
       for (const c of men) {
         this.#enlist(c, to);
         this.#standDown(c);
@@ -1408,8 +1422,8 @@ export class Boarding {
         const w = toWorld(to, 0, 0);
         events.push({ type: 'rehoisted', ship: to, by: op.from, x: w.x, y: w.y });
       }
-    } else if (to.captured && to.side !== team) {
-      // Held by the enemy's prize crew: they board her and fight for her, as boarders do.
+    } else if (boarding) {
+      // Held by the enemy (her own people, or a prize crew): they board her and fight for her, as boarders do.
       for (const c of men) {
         c.aboard = c.home === to ? null : to.board;
         c.job = 'board';
@@ -1430,7 +1444,7 @@ export class Boarding {
     }
     if (all || !this.#party(op).length) {
       const w = toWorld(to, 0, 0);
-      events.push({ type: 'transferred', ship: to, from: op.from, count: op.landed, taken, x: w.x, y: w.y });
+      events.push({ type: 'transferred', ship: to, from: op.from, count: op.landed, taken, boarding, x: w.x, y: w.y });
       this.#drop(op);
     }
   }

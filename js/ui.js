@@ -572,12 +572,15 @@ export class UI {
    * The sheet at the foot of the screen, in place of the buttons, for sending
    * hands between two ships (or settling a prize). `ships`: the two, each
    * { name, team, zoom() } (the chip opens and closes her condition panel);
-   * `counts(n)`: the hands each would have with `n` sent; `n`, `min`, `max`
+   * `counts(n)`: the hands each would have with `n` sent (for an enemy,
+   * [ours, hers] aboard her); `n`, `min`, `max`
    * and `step` (whether `n` can be changed) for the stepper; `note(n)`: a line
-   * under it; `buttons`: each { label (text, or `(n) => text`), cls, act(n),
-   * disabled }. With no ships it's only a question and its buttons.
+   * under it (in gold if `warn`); `buttons`: each { label (text, or
+   * `(n) => text`), cls, act(n), disabled, and `confirm(n)`, the warning it
+   * shows for a second tap before it acts }. With no ships it's only a question
+   * and its buttons.
    */
-  showSheet({ question, ships = null, counts = null, n = 0, min = 0, max = 0, step = true, note = () => '', buttons = [] }) {
+  showSheet({ question, ships = null, counts = null, n = 0, min = 0, max = 0, step = true, note = () => '', warn = false, buttons = [] }) {
     const el = this.sheet;
     el.innerHTML = `
       <p class="sheet-q"></p>
@@ -598,7 +601,15 @@ export class UI {
       btn.type = 'button';
       btn.className = `sbtn ${b.cls ?? ''}`;
       btn.disabled = !!b.disabled;
-      btn.addEventListener('click', () => b.act(n));
+      // A button with `confirm` asks again (its label turned to the warning) before it acts.
+      btn.addEventListener('click', () => {
+        if (b.confirm && !btn.classList.contains('armed')) {
+          btn.classList.add('armed');
+          btn.textContent = b.confirm(n);
+          return;
+        }
+        b.act(n);
+      });
       el.querySelector('.sheet-btns').appendChild(btn);
       return [btn, b];
     });
@@ -608,17 +619,25 @@ export class UI {
         ships.forEach((ship, i) => {
           const chip = el.querySelector(i ? '.ship-chip.b' : '.ship-chip.a');
           chip.querySelector('.chip-name').textContent = ship.name; // the players' own names: text, never markup
-          chip.querySelector('b').textContent = `👤 ${i ? nb : na}`;
+          const k = i ? nb : na;
+          // A number is her hands; an enemy's is [ours, hers], a fight.
+          chip.querySelector('b').textContent = Array.isArray(k) ? `⚔ ${k[0]} v ${k[1]}` : `👤 ${k}`;
           chip.dataset.team = ship.team;
-          chip.setAttribute('aria-label', `${ship.name}: ${i ? nb : na} hands. Show her condition`);
+          const said = Array.isArray(k) ? `${k[0]} of ours against her ${k[1]}` : `${k} hands`;
+          chip.setAttribute('aria-label', `${ship.name}: ${said}. Show her condition`);
         });
         el.querySelector('.sheet-n').textContent = step ? `${n} ⇨` : '⇨';
         el.querySelector('.sheet-step').classList.toggle('fixed', !step);
         el.querySelector('.less').disabled = !step || n <= min;
         el.querySelector('.more').disabled = !step || n >= max;
       }
-      el.querySelector('.sheet-note').textContent = note(n);
-      for (const [btn, b] of btns) btn.textContent = typeof b.label === 'function' ? b.label(n) : b.label;
+      const said = el.querySelector('.sheet-note');
+      said.textContent = note(n);
+      said.classList.toggle('warn', warn);
+      for (const [btn, b] of btns) {
+        btn.classList.remove('armed'); // the number changed: ask again
+        btn.textContent = typeof b.label === 'function' ? b.label(n) : b.label;
+      }
     };
     if (ships) {
       el.querySelector('.less').addEventListener('click', () => { n = Math.max(min, n - 1); show(); });

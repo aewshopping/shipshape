@@ -744,6 +744,8 @@ body.curtain #sheet { display: none; }
 .sheet-step.fixed .step { visibility: hidden; width: 4px; flex-basis: 4px; }
 .sheet-note { margin: 8px 0 0; font-size: 15px; color: var(--ink-dim); text-align: center; }
 .sheet-note:empty { display: none; }
+.sheet-note.warn { color: var(--gold); }
+.sbtn.armed { background: linear-gradient(180deg, #e0584c, #a9302a); color: #fff; box-shadow: 0 4px 0 #6e1d19; }
 .sheet-btns { display: flex; gap: 10px; margin-top: 10px; }
 .sbtn {
   flex: 1 1 0;

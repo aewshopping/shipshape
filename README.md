@@ -277,7 +277,7 @@ marker in her colours.
 
 ### Sending hands across
 
-* **Transfer** (**X**), then tap a ship: one of your own, or any ship that has struck. The sheet shows both ships'
+* **Transfer** (**X**), then tap any other ship: one of yours, one that has struck, or an enemy. The sheet shows both ships'
   hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship keeps
   at least 5 hands, or one more than she'd strike at if that's more. A struck ship needs as many aboard to be taken,
   and your men already aboard her, or held in her hold, count. The order is carried out when you set sail; tap the
@@ -287,13 +287,16 @@ marker in her colours.
   someone else, she turns back.
 * **Arriving.** Hands sent to one of your ships join her crew. A ship of yours that struck hoists her colours again
   if she then has the hands and guns to fight. On an enemy that struck, they take possession of her, and her people go
-  below as prisoners however many they are. On a ship of yours the enemy holds, they board her and fight her prize
-  crew.
+  below as prisoners however many they are. On an enemy still fighting, or a ship of yours the enemy holds, they
+  board her and fight for her. That's a gamble, so Send asks twice: her guns and muskets play on them all the way,
+  and with no line back to their own ship they yield if they're fewer than half the hands on her deck. Against a
+  ship with few hands left, coming up where her guns don't bear (under her stern, say), it can carry her.
 * **Boats under fire.** Enemy guns fire at a boat (a gun or two at a time). A round shot will very likely sink her and
   kill some of the men; chain shot seldom does much; grape kills men in her as on a deck. Men left alive when she
   sinks go onto a raft. An enemy ship that runs into a boat takes her men prisoner.
 * **The computer** sends hands to take a struck enemy, to man a struck ship of its own, or to help a ship short of
-  hands, if it can spare them and no enemy ship is close by.
+  hands, if it can spare them and no enemy ship is close by. It boards an enemy this way only when she's near and
+  down to a dozen hands or fewer, and it can send two and a half times as many.
 
 ## Code layout
 
