@@ -17,7 +17,7 @@
 // handed to the game (`orders.set`) to give.
 
 import { DUTIES, HOLD, MASTS, SURGEON } from './config.js';
-import { fitness } from './shipboard.js';
+import { fitness, workLeft } from './shipboard.js';
 import { fightStrength } from './boarding.js';
 import { portrait } from './crewArt.js';
 import { LEAK, PUMP, SAIL } from './icons.js';
@@ -57,6 +57,8 @@ const REPAIR = {
 const times = (f) => `×${Number(f.toFixed(2))}`;
 const sameOrder = (a, b) => a.length === b.length && a.every((d, i) => d === b[i]);
 const handsText = (n) => (n === 1 ? '1 hand' : `${n} hands`);
+/** Seconds of work left, short enough for a badge: 1s to 99s, then whole minutes. */
+const clockText = (s) => (s < 99.5 ? `${Math.max(1, Math.ceil(s))}s` : `${Math.round(s / 60)}m`);
 const pct = (f) => `${(Math.max(0, Math.min(1, f)) * 100).toFixed(1)}%`;
 /** Set a style property only when it changes, so an unchanged panel is never touched. */
 const style = (el, prop, value) => {
@@ -324,7 +326,8 @@ export class DeckView {
   /**
    * Every repair under way, a picture each: holes being plugged, pumps rebuilt, canvas mended, and her fallen
    * whom the surgeons may yet bring round. A ring round each fills as the
-   * work goes on; a badge counts the hands at it, and the picture is dim
+   * work goes on; a badge gives the seconds of work left at the pace of the
+   * hands at it, and the picture is dim
    * while nobody is at it or on the way. Fallen masts are on the masts
    * gauge. There's no limit to them: the panel scrolls.
    */
@@ -333,12 +336,15 @@ export class DeckView {
     const handsOn = (target) => {
       let at = 0;
       let coming = 0;
+      let pace = 0;
       for (const c of b.crew) {
         if (!c.alive || c.task?.target !== target) continue;
-        if (c.atPost) at++;
-        else coming++;
+        if (c.atPost) {
+          at++;
+          pace += fitness(c);
+        } else coming++;
       }
-      return { at, coming };
+      return { at, coming, left: workLeft(target, pace) };
     };
     const holes = b.holes.filter((h) => !h.patched && h.leak > 0).sort((p, q) => p.id - q.id);
     for (const h of holes) {
@@ -373,11 +379,11 @@ export class DeckView {
         row.f = f;
         row.el.style.setProperty('--f', f);
       }
-      const n = w.at ? `${w.at}` : '';
+      const n = Number.isFinite(w.left) ? clockText(w.left) : '';
       if (row.n.textContent !== n) row.n.textContent = n;
       const waiting = !w.at && !w.coming;
       row.el.classList.toggle('waiting', waiting);
-      const hands = w.at ? `${handsText(w.at)} at work` : w.coming ? 'hands on their way' : w.kind === 'fallen' ? 'waiting for a surgeon' : 'waiting for hands';
+      const hands = w.at ? `${handsText(w.at)} at work, ${clockText(w.left)} to go` : w.coming ? 'hands on their way' : w.kind === 'fallen' ? 'waiting for a surgeon' : 'waiting for hands';
       const label = `${w.what}: ${Math.round(frac * 100)}% ${w.done}, ${hands}`;
       if (row.label !== label) {
         row.label = label;
@@ -387,7 +393,7 @@ export class DeckView {
     });
   }
 
-  /** A repair's picture in its ring, with a badge for the hands at it. */
+  /** A repair's picture in its ring, with a badge for the seconds of work left. */
   #tile(w) {
     const el = document.createElement('span');
     el.className = `dr-tile ${w.kind}`;

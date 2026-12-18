@@ -120,7 +120,8 @@ code is expected to match it.
   left and each manned pump from the right, `#flow`; hands with her striking mark; a pip a gun; a bar a mast), at
   most one warning, the button to the crew orders (▲/▼ per duty, Reset), and the repairs under way (`#repairs`: a
   tile each, an `icons.js` picture or, for a fallen man the surgeons may still save, his standing `portrait` from
-  `crewArt.js`, in a ring filled by `--f` like a gun's reload; the panel scrolls). Tapping a duty's name unfolds the
+  `crewArt.js`, in a ring filled by `--f` like a gun's reload, its badge the seconds of work left, `workLeft` in `shipboard.js`
+  at the summed fitness of the men at it; the panel scrolls). Tapping a duty's name unfolds the
   men at it (`#unfold`, `#men`, from `board.dutyCrew()`): his `portrait`, `c.name`, legs, `fitness`, `fightStrength`
   (`boarding.js`, as if repelling at home) and `c.kills`. On a wide screen it floats in the middle of the sea between
   the cards and the buttons, and the camera doesn't pad for it. `deck.orders.can(ship)` in `game.js` says who may see

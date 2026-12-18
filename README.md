@@ -206,8 +206,8 @@ winning. A small water bar also floats over each ship. Tap a card (or **S**) to 
   kill, and it counts even if the man is brought round). In a two-player game each captain sees only his own, and
   only while he plans.
 * The repairs under way, a picture each (a leak, a pump, torn canvas, and every fallen man the surgeons can still
-  save) in a ring that fills as the work goes on, with a badge for the hands at it; dim while nobody is. The panel
-  scrolls when there are many.
+  save) in a ring that fills as the work goes on, with a badge for the seconds of work left at the pace of the
+  hands at it; dim, with no badge, while nobody is. The panel scrolls when there are many.
 
 To see another ship, tap her card (on a phone, close the panel first: it covers the cards). The panel stays open
 while the turn plays out; on a big screen it opens in the middle. Tap ✕ or press **Escape** to close it.

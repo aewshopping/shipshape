@@ -163,6 +163,25 @@ export function fitness(c) {
   return 1 - SURGEON.woundPenalty * (c.wounds ?? 0);
 }
 
+/**
+ * Seconds of work left on a repair, with men of summed `pace` (each man's
+ * `fitness`) at it, by the same rates `#work` keeps: a pump to rebuild, a leak
+ * to plug (each carpenter stops a steady amount and a share of what's left, so
+ * a big breach closes fast at first), canvas to mend, or a fallen man the
+ * surgeons work on until they know whether he'll come round.
+ */
+export function workLeft(target, pace) {
+  if (!(pace > 0)) return Infinity;
+  if (target.isPump) return ((1 - target.repair) * HOLD.pumpRepair) / pace;
+  if ('leak' in target) {
+    const a = HOLD.plugRate;
+    const b = HOLD.plugFrac;
+    return (b > 0 ? Math.log((a + b * target.leak) / a) / b : target.leak / a) / pace;
+  }
+  if ('cloth' in target) return (1 - target.cloth) / (RIG.repairRate * pace);
+  return Math.max(0, SURGEON.reviveTime - (target.care?.t ?? 0)) / pace;
+}
+
 /** Which of the captain's duties a man's job comes under. */
 function dutyOf(c) {
   if (c.captain) return 'helm';
