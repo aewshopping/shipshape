@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipshape lab: hull options</title>
+<style>
+  body { margin: 0; background: #0b2540; color: #e9edf5; font: 16px/1.4 system-ui, sans-serif; }
+  main { padding: 16px; display: grid; gap: 18px; }
+  h1 { margin: 0; font-size: 26px; color: #ffd166; }
+  .row { display: grid; gap: 6px; }
+  .row h2 { margin: 0; font-size: 19px; }
+  .row p { margin: 0; color: #a7b0c4; max-width: 70ch; }
+  .pics { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .pics figure { margin: 0; }
+  figcaption { color: #a7b0c4; font-size: 15px; }
+  canvas { display: block; image-rendering: pixelated; border-radius: 6px; }
+</style>
+</head>
+<body>
+<main id="out"><h1>Hull options, at the game's scale</h1></main>
+<script type="module">
+import { RAMPS as R } from '../js/palette.js';
+import { drawMan } from '../js/crewArt.js';
+
+// A world unit is 5.5 pixels of art, as in the game; the masts and guns stand where they do in the game.
+const U = 5.5;
+const W = Math.round(42 * U), H = Math.round(22 * U), OX = Math.round(21 * U), OY = H / 2;
+const MASTS = [{ x: 7.5, yard: 6.75 }, { x: -1, yard: 7.75 }, { x: -9.5, yard: 5.75 }];
+const GUNS = [-10.5, -5.3, -0.1, 5.1, 10.3];
+const BELLY = 2.6;
+
+/** Each option: her half-beam, transom, how her run and bow taper, and where her raised decks break. */
+const OPTIONS = [
+  { name: 'A. Today\'s hull, for comparison', note: 'Beam 12 units on 34: about 2.8 to 1. Shown with the new fittings.',
+    x0: -16.5, tr: 5, run: 4.5, B: 6, xb: 5, bow: 17.5, p: 1.1, qd: -8, fc: null, rig: 1 },
+  { name: 'B. Frigate', note: 'Beam 9.6: about 3.5 to 1. A fuller stern and a long fine bow; quarterdeck and a short forecastle, each with two ladders.',
+    x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -7, fc: 12, rig: 0.9 },
+  { name: 'C. Sloop of war', note: 'Beam 8.8: about 3.9 to 1. Rounded run aft, curving bow; a quarterdeck only.',
+    x0: -16.5, tr: 2.8, run: 9, B: 4.4, xb: -1, bow: 17.8, p: 1.5, qd: -8, fc: null, rig: 0.85 },
+  { name: 'D. Clipper-built', note: 'Beam 8.4: 4 to 1. Narrow stern and a long, sharp entry: the most streamlined, and the most crowded.',
+    x0: -16.5, tr: 2.4, run: 10, B: 4.2, xb: -4, bow: 18.2, p: 1.25, qd: -9, fc: null, rig: 0.82 },
+];
+
+const hash = (i, j, k = 0) => { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const ink = (r, t) => R[r][Math.max(0, Math.min(R[r].length - 1, t))];
+
+/** Her half-breadth at x, or -1 beyond her ends. */
+function half(o, x) {
+  if (x < o.x0 || x > o.bow) return -1;
+  let h = o.B;
+  if (x < o.x0 + o.run) { const t = (x - o.x0) / o.run; h = o.tr + (o.B - o.tr) * (1 - (1 - t) ** 2); }
+  if (x > o.xb) { const t = (x - o.xb) / (o.bow - o.xb); h = o.B * Math.max(0, 1 - t ** o.p) ** 0.6; }
+  return h;
+}
+
+/** Her ladders: two at the break of each raised deck, going down toward the waist. */
+function ladders(o) {
+  const L = [];
+  const y = Math.min(o.B - 1.9, 2.4);
+  if (o.qd != null) for (const s of [-1, 1]) L.push({ x0: o.qd, dir: 1, y: s * y });
+  if (o.fc != null) for (const s of [-1, 1]) L.push({ x0: o.fc, dir: -1, y: s * Math.min(y, half(o, o.fc) - 1.6) });
+  return L;
+}
+
+const HATCH = { x: 2.2, l: 3.4, w: 2.2 };
+
+/** What her deck shows at (lx, ly): [ramp, tone], or null for the sea. */
+function deckAt(o, i, j, lx, ly, team) {
+  const hw = half(o, lx);
+  // Bowsprit and figurehead run on past her stem.
+  if (hw < 0) {
+    if (lx > o.bow - 0.3 && lx < o.bow + 3.6 && Math.abs(ly) < 0.22) return ['wood', ly < 0 ? 4 : 2];
+    if (lx > o.bow - 0.2 && lx < o.bow + 0.9 && Math.abs(ly) < 0.4) return ['gold', ly < 0 ? 3 : 1];
+    return null;
+  }
+  const d = hw - Math.abs(ly);
+  if (d < 0) return null;
+  const top = ly < 0; // the sun's side
+  if (d < 0.2 || lx < o.x0 + 0.2) return [team, top ? 3 : 1];
+  if (d < 0.55 || lx < o.x0 + 0.5) return ['wood', top ? 2 : 3];
+  const raised = lx < o.qd || (o.fc != null && lx > o.fc);
+  // Ladders at the breaks: treads stepping down toward the waist, stringers either side.
+  for (const L of ladders(o)) {
+    const along = (lx - L.x0) * L.dir;
+    if (along >= -0.05 && along < 1.4 && Math.abs(ly - L.y) < 0.75) {
+      if (Math.abs(ly - L.y) > 0.58) return ['wood', 1];
+      const step = Math.floor(along / 0.35);
+      const inStep = along - step * 0.35;
+      if (inStep > 0.24) return ['wood', 1];
+      return ['wood', Math.max(2, 5 - step)];
+    }
+  }
+  // The break itself: a rail along her raised deck's edge, its shadow falling forward on the waist below.
+  for (const [bx, dir] of [[o.qd, 1], [o.fc, -1]]) {
+    if (bx == null) continue;
+    const along = (lx - bx) * dir;
+    if (along > -0.25 && along <= 0) return ['wood', 1];
+    if (along > 0 && along < 0.45 && dir > 0) return ['wood', 2];
+    if (along > 0 && along < 0.2 && dir < 0) return ['wood', 2];
+  }
+  // Her bulwark's shadow along the sunward rail.
+  if (top && d < 0.85) return ['wood', 2];
+  // The main hatch, open, a ladder going down into the dark of her hold.
+  const hx = lx - (HATCH.x - HATCH.l / 2);
+  if (hx > 0 && hx < HATCH.l && Math.abs(ly) < HATCH.w / 2) {
+    const e = Math.min(hx, HATCH.l - hx, HATCH.w / 2 - Math.abs(ly));
+    if (e < 0.22) return ['wood', (ly < 0 && e === HATCH.w / 2 - Math.abs(ly)) || hx < 0.22 ? 1 : 4];
+    if (Math.abs(ly) > 0.6) return ['ink', 0];
+    const deep = (hx - 0.22) / (HATCH.l - 0.44); // the stair runs down toward her bow
+    const step = Math.floor(deep * 6);
+    if ((deep * 6) % 1 > 0.7) return ['ink', step < 3 ? 1 : 0];
+    return step < 2 ? ['wood', 3 - step] : step < 4 ? ['wood', 1] : ['ink', 1];
+  }
+  // A grating aft of the mainmast.
+  if (Math.abs(lx + 4.2) < 0.9 && Math.abs(ly) < 0.9) return (Math.floor(i / 2) + Math.floor(j / 2)) % 2 ? ['wood', 1] : ['wood', 3];
+  // Masts.
+  for (const m of MASTS) {
+    const r2 = (lx - m.x) ** 2 + ly ** 2;
+    if (r2 < 0.42) return ['wood', r2 < 0.1 && lx < m.x ? 5 : 2];
+  }
+  // The wheel, athwartships, on her quarterdeck.
+  if (Math.abs(lx + 12.4) < 0.18 && Math.abs(ly) < 0.9) return Math.abs(ly) < 0.2 ? ['gold', 2] : ['wood', 1];
+  if (Math.abs(lx + 13.4) < 0.3 && Math.abs(ly) < 0.3) return ['gold', 1]; // binnacle
+  // Planking: raised decks lighter, seams every few pixels, butts staggered.
+  const row = Math.floor(j / 3);
+  if (j % 3 === 2) return ['wood', raised ? 3 : 2];
+  if ((i + row * 7) % 23 === 0) return ['wood', raised ? 3 : 2];
+  return ['wood', (raised ? 5 : 4) - (hash(row, Math.floor((i + row * 7) / 23)) < 0.25 ? 1 : 0)];
+}
+
+/** Her square sails from above, solid canvas bellied forward of each yard, and the tops. */
+function rigAt(o, lx, ly, sail) {
+  for (const m of MASTS) {
+    const yh = m.yard * o.rig;
+    const top = Math.abs(lx - m.x) < 0.8 && Math.abs(ly) < 0.7;
+    if (top) return (lx - m.x) ** 2 + ly ** 2 < 0.12 ? ['wood', 4] : Math.abs(ly) > 0.5 || Math.abs(lx - m.x) > 0.62 ? ['wood', 1] : ['wood', 3];
+    if (Math.abs(ly) < yh + 0.35 && lx > m.x - 0.55 && lx < m.x - 0.25) return ['wood', Math.abs(ly) > yh ? 1 : 2];
+    if (Math.abs(ly) >= yh) continue;
+    const u = ly / yh;
+    const front = m.x - 0.3 + BELLY * Math.sqrt(1 - u * u) * 0.9;
+    if (lx < m.x - 0.3 || lx > front) continue;
+    const seam = Math.abs((ly / 0.95) % 1) < 0.12;
+    const edge = front - lx < 0.18;
+    let t = u < -0.35 ? 3 : u < 0.3 ? 2 : 1;
+    if (edge) t = Math.max(0, t - 1);
+    if (seam && t > 0) t--;
+    return [sail, t];
+  }
+  return null;
+}
+
+/** Paint a function of local (x, y) into words for an art canvas W by H. */
+function paint(fn) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); const img = g.createImageData(W, H); const px = new Uint32Array(img.data.buffer);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const m = fn(i, j, (i + 0.5 - OX) / U, (j + 0.5 - OY) / U);
+    if (!m) continue;
+    const c = ink(m[0], m[1]);
+    px[j * W + i] = 0xff000000 | (parseInt(c.slice(5, 7), 16) << 16) | (parseInt(c.slice(3, 5), 16) << 8) | parseInt(c.slice(1, 3), 16);
+  }
+  g.putImageData(img, 0, 0);
+  return cv;
+}
+
+/** A gun on her deck at (x, side), run out: carriage, barrel through the port, trucks; and a pyramid of shot beside her. */
+function gunAndShot(g, o, x, side) {
+  const hw = half(o, x);
+  if (hw < 2.3) return;
+  const cx = Math.round(OX + x * U);
+  const yRail = OY + side * hw * U;
+  const cy = Math.round(yRail - side * 7);
+  const put = (r, t, i, j, w = 1, h = 1) => { g.fillStyle = ink(r, t); g.fillRect(i, j, w, h); };
+  // Carriage, its sunward cheek lit.
+  put('red', 1, cx - 3, cy - 2, 6, 5);
+  put('red', 2, cx - 3, cy - 2, 6, 1);
+  for (const [a, b] of [[-3, -2], [2, -2], [-3, 2], [2, 2]]) put('ink', 0, cx + a, cy + b);
+  // Barrel out through the port.
+  const y0 = side > 0 ? cy : cy - 6;
+  put('iron', 1, cx - 1, y0, 2, 7);
+  put('iron', 3, cx - 1, y0, 1, 7);
+  put('ink', 0, cx - 1, side > 0 ? y0 + 6 : y0, 2, 1);
+  // A pyramid of round shot just forward of her: six balls, two over them.
+  const sx = cx + 6;
+  const sy = Math.round(yRail - side * 6) - 2;
+  for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) {
+    put('iron', 1, sx + a * 2, sy + b * 2, 2, 2);
+    put('iron', 3, sx + a * 2, sy + b * 2);
+    put('ink', 0, sx + a * 2 + 1, sy + b * 2 + 1);
+  }
+  for (let a = 0; a < 2; a++) { put('iron', 2, sx + 1 + a * 2, sy + 1, 2, 2); put('iron', 4, sx + 1 + a * 2, sy + 1); }
+}
+
+/** Her stern lantern, hung out over the taffrail on a bracket. */
+function lantern(g, o) {
+  const x = Math.round(OX + (o.x0 - 0.9) * U);
+  const y = Math.round(OY);
+  g.fillStyle = ink('wood', 1); g.fillRect(x + 3, y - 1, 4, 2);
+  g.fillStyle = ink('gold', 1); g.fillRect(x - 3, y - 3, 6, 6);
+  g.fillStyle = ink('fire', 1); g.fillRect(x - 2, y - 2, 4, 4);
+  g.fillStyle = ink('fire', 2); g.fillRect(x - 1, y - 1, 2, 2);
+  g.fillStyle = ink('gold', 3); g.fillRect(x - 3, y - 3, 2, 1);
+  g.fillStyle = ink('ink', 0); g.fillRect(x - 1, y - 4, 2, 1);
+}
+
+/** The men for a picture: gun crews, the captain on his quarterdeck, one climbing to it, one going below. */
+function crew(o) {
+  const L = ladders(o)[0];
+  const men = [
+    { id: 0, captain: true, x: -11, y: -1.6, view: 'right', frame: 'stand' },
+    { id: 1, x: -12.4, y: 1.0, view: 'back', frame: 'stand' }, // at the wheel
+    { id: 2, x: L.x0 + 0.7, y: L.y, view: 'left', frame: 'walk1', climb: true },
+    { id: 3, x: HATCH.x + 0.4, y: 0, view: 'right', frame: 'walk2', below: 0.45 },
+    { id: 4, x: 1.5, y: 2.2, view: 'front', frame: 'stand' },
+  ];
+  let id = 5;
+  for (const gx of GUNS) {
+    for (const side of [-1, 1]) {
+      const hw = half(o, gx);
+      if (hw < 2.3) continue;
+      men.push({ id: id++, x: gx - 1.1, y: side * (hw - 1.5), view: side < 0 ? 'back' : 'front', frame: 'work1' });
+      men.push({ id: id++, x: gx + 0.1, y: side * (hw - 2.6), view: side < 0 ? 'back' : 'front', frame: 'stand' });
+    }
+  }
+  return men.map((m) => ({ ...m, team: 'player', alive: true, wounds: m.id === 4 ? 1 : 0 }));
+}
+
+/** Draw one option at K screen pixels to a pixel of art, with or without her sails. */
+function picture(o, K, sails) {
+  const deck = paint((i, j, lx, ly) => deckAt(o, i, j, lx, ly, 'blue'));
+  const dg = deck.getContext('2d');
+  for (const x of GUNS) for (const s of [-1, 1]) gunAndShot(dg, o, x, s);
+  lantern(dg, o);
+  const shadow = paint((i, j, lx, ly) => (deckAt(o, i, j, lx, ly, 'blue') ? ['sea', 2] : null));
+  const rig = paint((i, j, lx, ly) => rigAt(o, lx, ly, 'canvas'));
+  const rigShadow = paint((i, j, lx, ly) => (rigAt(o, lx, ly, 'canvas') ? ['sea', 2] : null));
+  const cv = document.createElement('canvas'); cv.width = W * K; cv.height = H * K;
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.fillStyle = R.sea[3]; g.fillRect(0, 0, cv.width, cv.height);
+  g.drawImage(shadow, 5 * K, 5 * K, W * K, H * K);
+  if (sails) g.drawImage(rigShadow, 14 * K, 14 * K, W * K, H * K);
+  g.drawImage(deck, 0, 0, W * K, H * K);
+  const men = crew(o).sort((a, b) => a.y - b.y);
+  for (const m of men) {
+    const x = (OX + m.x * U) * K;
+    const y = (OY + m.y * U) * K + 2 * K;
+    if (m.below) {
+      // Going down the hatch: only his top half shows over the coaming.
+      g.save(); g.beginPath(); g.rect(x - 6 * K, y - 8 * K, 12 * K, 8 * K * (1 - m.below)); g.clip();
+      drawMan(g, m, x, y, K, m.view, m.frame); g.restore();
+    } else drawMan(g, m, x, y, K, m.view, m.frame);
+  }
+  if (sails) g.drawImage(rig, 0, 0, W * K, H * K);
+  return cv;
+}
+
+const out = document.getElementById('out');
+for (const o of OPTIONS) {
+  const row = document.createElement('section'); row.className = 'row';
+  row.innerHTML = `<h2></h2><p></p><div class="pics"></div>`;
+  row.querySelector('h2').textContent = o.name;
+  row.querySelector('p').textContent = o.note;
+  const pics = row.querySelector('.pics');
+  for (const [K, sails, cap] of [[3, false, 'Her deck, sails furled (3×)'], [3, true, 'Under sail: the canvas hides her deck (3×)'], [1, true, 'At 1×']]) {
+    const f = document.createElement('figure'); const c = picture(o, K, sails);
+    f.append(c); const fc = document.createElement('figcaption'); fc.textContent = cap; f.append(fc); pics.append(f);
+  }
+  out.append(row);
+}
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
