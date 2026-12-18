@@ -31,10 +31,11 @@
 </div>
 <script>
 // A test of drawing a big fleet action the cheap way: every picture is baked
-// once at load (ships lit for 16 headings to the sun, every sailor's look,
-// view and step in one small atlas), and a frame only stamps them. The only
-// painting during play is a pool of blood spreading, or a shot hole, laid
-// into a ship's own stain layer when it happens.
+// once at load (ships and their rig lit for 16 headings to the sun, every
+// sailor's look, view and step, guns, colours, smoke and shot holes, each in a
+// small atlas), and a frame only stamps them. The only painting during play is
+// a pool of blood spreading, or a shot hole, laid into a ship's own stain
+// layer when it happens.
 //
 // Scale: one pixel of art is about 22 cm. A frigate is about 40 m on deck
 // (190 pixels with her bowsprit) and 11 m in the beam; a sailor is 5 by 8.
@@ -45,11 +46,12 @@
 
 const WOOD = ['#3a200e', '#5a3517', '#7d4c22', '#a2692f', '#c2853f', '#d49b55', '#e3b574'];
 const TEAM = {
-  blue: { rail: ['#12285a', '#244f98', '#3f74c8', '#78a6ec'], jersey: '#2a58a8', cap: '#24498c' },
-  red: { rail: ['#4c0b12', '#8e1c27', '#c23a35', '#ea7a66'], jersey: '#a4242e', cap: '#8a1c25' },
+  blue: { rail: ['#12285a', '#244f98', '#3f74c8', '#78a6ec'], jersey: '#2a58a8', cap: '#24498c', cross: '#244f98' },
+  red: { rail: ['#4c0b12', '#8e1c27', '#c23a35', '#ea7a66'], jersey: '#a4242e', cap: '#8a1c25', cross: '#a4242e' },
 };
 const SAIL = ['#8f8878', '#c4bda9', '#e6dfcb', '#fbf6ea'];
 const IRON = ['#1d2027', '#353b46', '#59616f', '#868fa0'];
+const SMOKE = ['#f4f4f0', '#dddcd6', '#c4c3bc', '#a9a8a1', '#8f8e88'];
 const SEA = '#2b86cc';
 const SEA_SHADOW = '#1f6aa8';
 const WAVE = '#4a9ad6';
@@ -67,6 +69,14 @@ const TAU = Math.PI * 2;
 const BINS = 16;
 const SUN = Math.atan2(-0.8, -0.6); // the sun stands in the upper left of the screen
 const SHADOW_OFF = { x: 0.6 * 4, y: 0.8 * 4 }; // art pixels of shadow, away from the sun
+const WIND = { x: 9, y: -4 };                  // art pixels a second the smoke drifts
+
+/** A steady pseudo-random number in [0, 1) for a few integers. */
+function hash(a, b, c = 0) {
+  let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 2147483647);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 
 // ------------------------------------------------------------ the ship's shape (her own frame: +x to the bow, +y to starboard)
 
@@ -91,7 +101,7 @@ function onDeck(x, y) {
   return Math.abs(y) < halfWidth(x) - 4;
 }
 
-// ------------------------------------------------------------ baking: a canvas helper
+// ------------------------------------------------------------ baking: helpers
 
 function canvas(w, h) {
   const c = document.createElement('canvas');
@@ -121,30 +131,18 @@ function paint(ctx, ox, oy, w, h, fn) {
 // ------------------------------------------------------------ baking: ships
 
 /**
- * What her plan shows at (x, y), lit by a sun at angle `sa` in her own frame:
- * a colour, or null for open sea. Sails and yards over her deck, the deck
- * planked fore and aft, the rail in her side's colour, lit on the sunny side.
+ * What her deck shows at (x, y), lit by a sun at angle `sa` in her own frame:
+ * a colour, or null for open sea. The masts stand up through it; the sails
+ * are her rig, painted apart (`rigAt`) and drawn over her people.
  */
-function shipAt(x, y, sa, T) {
+function deckAt(x, y, sa, T) {
   const sx = Math.cos(sa);
   const sy = Math.sin(sa);
-  // Masts and their sails, bellied forward.
   for (const m of MASTS) {
     const dx = x - m.x;
     if (dx * dx + y * y < 6.5) return WOOD[(dx * sx + y * sy) > 0.5 ? 5 : 3];
-    if (Math.abs(y) < m.span) {
-      const belly = 2.5 * (1 - (y / m.span) ** 2);
-      const u = dx - belly;
-      if (u > -1 && u < 0.6) return WOOD[2]; // the yard
-      if (u > -6 && u <= -1) {
-        if (Math.abs(y) > m.span - 1.2 || u < -5) return SAIL[0];
-        const lit = 0.55 * sx + 0.35 * (y / m.span) * sy + 0.35;
-        return SAIL[lit > 0.62 ? 3 : lit > 0.28 ? 2 : 1];
-      }
-    }
   }
-  // Bowsprit.
-  if (x > 84 && x < 100 && Math.abs(y) < 1.2) return WOOD[x < 86 ? 1 : 4];
+  if (x > 84 && x < 100 && Math.abs(y) < 1.2) return WOOD[x < 86 ? 1 : 4]; // bowsprit
   const w = halfWidth(x);
   if (w <= 0 || Math.abs(y) >= w) return null;
   const d = w - Math.abs(y);
@@ -158,10 +156,8 @@ function shipAt(x, y, sa, T) {
     return T.rail[lean > 0.35 ? 3 : lean < -0.35 ? 1 : 2];
   }
   if (d < 4) return WOOD[lean < -0.2 ? 5 : 3]; // inside of her bulwark, lit on the far side
-  // The wheel.
   const hd = Math.hypot(x - HELM_X, y);
-  if (hd < 2.6) return hd < 1 ? GOLD : hd > 1.8 ? WOOD[1] : WOOD[3];
-  // Hatches, grated.
+  if (hd < 2.6) return hd < 1 ? GOLD : hd > 1.8 ? WOOD[1] : WOOD[3]; // the wheel
   for (const [x0, x1, hw] of [[-14, 0, 5], [18, 27, 4]]) {
     if (x >= x0 && x < x1 && Math.abs(y) < hw) {
       if (x < x0 + 1 || x >= x1 - 1 || Math.abs(y) > hw - 1) return WOOD[1];
@@ -177,35 +173,127 @@ function shipAt(x, y, sa, T) {
 }
 
 /**
- * Every ship picture, in one atlas: for each side, her plan lit for each of
- * the 16 headings to the sun, and one shadow silhouette.
+ * Her rig at (x, y): each yard straight across her, the sail below it bellied
+ * forward by the wind from astern, lit where it faces the sun, and the
+ * masthead over all. Up close the canvas is painted every other pixel
+ * (`thin`), so her people show through it below; her bolt-ropes and yards are whole.
+ */
+function rigAt(x, y, sa, thin, i, j) {
+  const sx = Math.cos(sa);
+  const sy = Math.sin(sa);
+  for (const m of MASTS) {
+    const dx = x - m.x;
+    if (dx * dx + y * y < 2.6) return WOOD[(dx * sx + y * sy) > 0.4 ? 6 : 4];
+    if (Math.abs(y) > m.span + 0.5) continue;
+    if (Math.abs(dx) < 0.9) return Math.abs(y) > m.span - 1 ? WOOD[1] : WOOD[2]; // the yard
+    if (Math.abs(y) >= m.span) continue;
+    const t = y / m.span;
+    const belly = 0.9 + 9 * Math.sqrt(1 - t * t);
+    if (dx <= 0.9 || dx >= belly) continue;
+    const rope = dx > belly - 1 || Math.abs(y) > m.span - 1;
+    if (!rope && thin && (i + j) % 2) return null;
+    const nx = 1;
+    const ny = 0.9 * t;
+    const lit = ((nx * sx + ny * sy) / Math.hypot(nx, ny)) * 0.55 + 0.45 - (dx / belly) * 0.15;
+    if (rope) return SAIL[lit > 0.5 ? 1 : 0];
+    return SAIL[lit > 0.72 ? 3 : lit > 0.42 ? 2 : 1];
+  }
+  return null;
+}
+
+/**
+ * Every ship picture, in one atlas: for each side, her deck lit for each of
+ * the 16 headings to the sun; her rig for each heading, thinned and whole;
+ * and one shadow of all of her.
  */
 function bakeShips() {
   const teams = Object.keys(TEAM);
-  const atlas = canvas(SHIP_W * BINS, SHIP_H * (teams.length + 1));
+  const rows = teams.length + 3;
+  const atlas = canvas(SHIP_W * BINS, SHIP_H * rows);
   const ctx = atlas.getContext('2d');
+  const at = (i, j) => [i - OX + 0.5, j - OY + 0.5];
   teams.forEach((t, row) => {
     for (let b = 0; b < BINS; b++) {
       const sa = (b / BINS) * TAU;
-      paint(ctx, b * SHIP_W, row * SHIP_H, SHIP_W, SHIP_H, (i, j) => shipAt(i - OX + 0.5, j - OY + 0.5, sa, TEAM[t]));
+      paint(ctx, b * SHIP_W, row * SHIP_H, SHIP_W, SHIP_H, (i, j) => deckAt(...at(i, j), sa, TEAM[t]));
     }
   });
-  // Her shadow: everything of her, as one dark shape on the water.
-  paint(ctx, 0, teams.length * SHIP_H, SHIP_W, SHIP_H, (i, j) => (shipAt(i - OX + 0.5, j - OY + 0.5, 0, TEAM.blue) ? SEA_SHADOW : null));
+  for (let b = 0; b < BINS; b++) {
+    const sa = (b / BINS) * TAU;
+    paint(ctx, b * SHIP_W, teams.length * SHIP_H, SHIP_W, SHIP_H, (i, j) => rigAt(...at(i, j), sa, true, i, j));
+    paint(ctx, b * SHIP_W, (teams.length + 1) * SHIP_H, SHIP_W, SHIP_H, (i, j) => rigAt(...at(i, j), sa, false, i, j));
+  }
+  paint(ctx, 0, (teams.length + 2) * SHIP_H, SHIP_W, SHIP_H, (i, j) => {
+    const [x, y] = at(i, j);
+    return deckAt(x, y, 0, TEAM.blue) || rigAt(x, y, 0, false, i, j) ? SEA_SHADOW : null;
+  });
   const cell = {};
   teams.forEach((t, row) => { cell[t] = row * SHIP_H; });
-  return { atlas, cell, shadowY: teams.length * SHIP_H };
+  return { atlas, cell, thinY: teams.length * SHIP_H, wholeY: (teams.length + 1) * SHIP_H, shadowY: (teams.length + 2) * SHIP_H };
+}
+
+// ------------------------------------------------------------ baking: her colours
+
+const ENSIGN = { w: 14, h: 9, frames: 4 };
+const PENNANT = { w: 30, h: 5, frames: 4 };
+
+/**
+ * Her ensign, streaming aft from the staff over her taffrail, and the long
+ * pennant from her mainmast head, in her side's colours, each in a few
+ * frames of flutter; and a little flag to mark her when the glass is far out.
+ * The hoist is at the right of each picture, so they stream toward her stern.
+ */
+function bakeColours() {
+  const teams = Object.keys(TEAM);
+  const atlas = canvas(ENSIGN.w * ENSIGN.frames + PENNANT.w * PENNANT.frames + 8, teams.length * 10);
+  const ctx = atlas.getContext('2d');
+  teams.forEach((t, ti) => {
+    const R = TEAM[t].rail;
+    for (let f = 0; f < ENSIGN.frames; f++) {
+      const ph = (f / ENSIGN.frames) * TAU;
+      paint(ctx, f * ENSIGN.w, ti * 10, ENSIGN.w, ENSIGN.h, (c, j) => {
+        const i = ENSIGN.w - 1 - c; // from the hoist
+        const wv = Math.round(Math.sin(ph - i * 0.75) * 1.3 * (i / ENSIGN.w));
+        const v = j - 1 - wv;
+        if (v < 0 || v >= 7) return null;
+        const shade = Math.cos(ph - i * 0.75);
+        if (i < 6 && v < 4) return (i === 2 || v === 1) ? TEAM[t].cross : WHITE; // the canton, crossed
+        return R[shade > 0.35 ? 3 : shade < -0.35 ? 1 : 2];
+      });
+    }
+    for (let f = 0; f < PENNANT.frames; f++) {
+      const ph = (f / PENNANT.frames) * TAU;
+      paint(ctx, ENSIGN.w * ENSIGN.frames + f * PENNANT.w, ti * 10, PENNANT.w, PENNANT.h, (c, j) => {
+        const i = PENNANT.w - 1 - c;
+        const wv = Math.round(Math.sin(ph - i * 0.45) * 1.2 * (i / PENNANT.w));
+        const half = i < 10 ? 1 : 0.5;
+        const v = j - 2 - wv;
+        if (Math.abs(v) > half) return null;
+        if (i > PENNANT.w - 5 && Math.abs(v) < 0.5) return null; // the swallowtail
+        return R[Math.cos(ph - i * 0.45) > 0.3 ? 3 : 2];
+      });
+    }
+    // The far-off mark: a flag on a staff, 7 by 8.
+    paint(ctx, ENSIGN.w * ENSIGN.frames + PENNANT.w * PENNANT.frames, ti * 10, 8, 8, (i, j) => {
+      if (i === 0) return '#2a1a10';
+      if (j > 4 || i > 7) return null;
+      if (i < 4 && j < 2) return WHITE;
+      return R[2];
+    });
+  });
+  return { atlas, pennantX: ENSIGN.w * ENSIGN.frames, markX: ENSIGN.w * ENSIGN.frames + PENNANT.w * PENNANT.frames };
 }
 
 // ------------------------------------------------------------ baking: the crew
 
-// Each sailor is 5 by 8 pixels, drawn upright on the screen. h hair or hat,
-// f skin, j jersey, w its white stripe, t trousers, k shoes, n coat, g gold.
+// Each sailor is 5 by 8 pixels (8 by 8 with the rammer), drawn upright on the
+// screen. h hair or hat, f skin, j jersey, w its white stripe, t trousers,
+// k shoes, r the rammer; the captain's g gold and q his powdered hair.
 const FRONT = {
   stand: ['.hhh.', '.fff.', 'jjjjj', 'fwwwf', '.jjj.', '.ttt.', '.t.t.', '.k.k.'],
   walk1: ['.hhh.', '.fff.', 'jjjjj', 'fwww.', '.jjjf', '.ttt.', '.t.t.', '.k...'],
   walk2: ['.hhh.', '.fff.', 'jjjjj', '.wwwf', 'fjjj.', '.ttt.', '.t.t.', '...k.'],
-  work1: ['.hhh.', 'ffffff'.slice(0, 5), 'jjjjj', 'jwwwj', '.jjj.', '.ttt.', '.t.t.', '.k.k.'],
+  work1: ['.hhh.', 'fffff', 'jjjjj', 'jwwwj', '.jjj.', '.ttt.', '.t.t.', '.k.k.'],
   work2: ['.hhh.', '.fff.', 'jjjjj', 'jwwwj', 'fjjjf', '.ttt.', '.t.t.', '.k.k.'],
 };
 const BACK = Object.fromEntries(Object.entries(FRONT).map(([k, rows]) => [k, rows.map((r, i) => (i === 1 ? (k === 'work1' ? 'fhhhf' : '.hhh.') : r))]));
@@ -213,28 +301,50 @@ const SIDE = {
   stand: ['.hhh.', '.hff.', '.jjj.', '.wfw.', '.jjj.', '.tt..', '.tt..', '.kkk.'],
   walk1: ['.hhh.', '.hff.', '.jjj.', '.www.', 'fjjjf', '.tt..', 't..t.', 'k..kk'],
   walk2: ['.hhh.', '.hff.', '.jjj.', '.wfw.', '.jjj.', '.tt..', '.tt..', '.kkk.'],
-  work1: ['.hhh.', '.hff.', '.jjjf', '.wwwf', '.jjj.', '.tt..', 't..t.', 'k..kk'],
-  work2: ['.hhh.', '.hff.', '.jjj.', '.wwwf', '.jjjf', '.tt..', 't..t.', 'k..kk'],
+  // Ramming home: lunging at the gun, the rammer out before him.
+  work1: ['..hhh...', '..hff...', '..jjj...', '..wwwfrr', '..jjj...', '..tt....', '.t..t...', '.k..kk..'],
+  // Hauling on the tackle: leaning back, hands to his chest.
+  work2: ['.hhh....', '.hff....', '..jjj...', '..wwf...', '..jjj...', '..tt....', '.t..t...', '.k..kk..'],
 };
 const FRAMES = ['stand', 'walk1', 'walk2', 'work1', 'work2'];
 const VIEWS = ['front', 'back', 'right', 'left'];
 // The fallen, lying along the deck (8 by 3), head to the right or left.
 const DEAD = ['....h...', 'kttjwjfh', 'k.tjwjff'];
 const LOOKS = 12;
-const OFFICER = LOOKS; // the last look of each side: blue coat, gold, a cocked hat
+const CAPTAIN = LOOKS; // the last look of each side
+
+/** Pad a 5-wide row to the 8-wide cell, the man in its columns 1 to 5. */
+function pad(r) {
+  return r.length === 8 ? r : `.${r}..`;
+}
+
+/** The captain's own figure: his cocked hat, gold epaulettes and powdered hair, on a sailor's frame. */
+function captainRows(view, frame, rows) {
+  const out = rows.map(pad);
+  const set = (j, s) => { out[j] = pad(s); };
+  if (view === 'front') { set(0, 'hhhhh'); if (frame !== 'work1') set(2, 'gjjjg'); }
+  else if (view === 'back') { set(0, 'hhhhh'); set(1, '.qqq.'); set(2, 'gjjjg'); }
+  else {
+    // Side on, his coat buttoned across: no stripe, only his hands showing.
+    for (let j = 2; j < 5; j++) out[j] = out[j].replace(/w/g, 'j');
+    set(0, 'hhhh.'); set(1, '.qff.');
+    if (frame !== 'work1' && frame !== 'work2') set(2, '.gjj.');
+  }
+  return out;
+}
 
 /** One sailor's colours: from his number, never his job. */
 function lookColours(team, look) {
-  if (look === OFFICER) return { h: '#111111', f: SKIN[0], j: NAVY, w: GOLD, t: WHITE, k: SHOES, n: NAVY, g: GOLD };
+  if (look === CAPTAIN) return { h: '#151515', f: SKIN[0], j: NAVY, w: WHITE, t: WHITE, k: SHOES, g: GOLD, q: '#dcd8cf', r: WOOD[4] };
   const skin = SKIN[look % SKIN.length];
   const hat = look % 3 === 0 ? TEAM[team].cap : look % 3 === 1 ? STRAW : HAIR[(look * 5) % HAIR.length];
-  return { h: hat, f: skin, j: TEAM[team].jersey, w: WHITE, t: TROUSERS, k: SHOES };
+  return { h: hat, f: skin, j: TEAM[team].jersey, w: WHITE, t: TROUSERS, k: SHOES, r: WOOD[4] };
 }
 
 /** The crew atlas: every side, look, view and step, 8 pixels a cell, the fallen after. */
 function bakeCrew() {
   const teams = Object.keys(TEAM);
-  const cols = VIEWS.length * FRAMES.length + 2; // + the fallen, both ways
+  const cols = VIEWS.length * FRAMES.length + 2;
   const atlas = canvas(cols * 8, teams.length * (LOOKS + 1) * 8);
   const ctx = atlas.getContext('2d');
   const index = {};
@@ -244,10 +354,11 @@ function bakeCrew() {
       const row = ti * (LOOKS + 1) + look;
       VIEWS.forEach((v, vi) => {
         FRAMES.forEach((f, fi) => {
-          const rows = v === 'front' ? FRONT[f] : v === 'back' ? BACK[f] : SIDE[f];
+          const base = v === 'front' ? FRONT[f] : v === 'back' ? BACK[f] : SIDE[f];
+          const rows = look === CAPTAIN ? captainRows(v, f, base) : base.map(pad);
           const flip = v === 'left';
-          paint(ctx, (vi * FRAMES.length + fi) * 8 + 1, row * 8, 5, 8, (i, j) => {
-            const ch = rows[j][flip ? 4 - i : i];
+          paint(ctx, (vi * FRAMES.length + fi) * 8, row * 8, 8, 8, (i, j) => {
+            const ch = rows[j][flip ? 7 - i : i];
             return ch === '.' ? null : C[ch];
           });
         });
@@ -275,6 +386,85 @@ function bakeGuns() {
   return atlas;
 }
 
+// ------------------------------------------------------------ baking: smoke and shot holes
+
+const PUFF_SIZES = [3, 5, 7, 9, 11, 13, 15];
+const PUFF_STAGES = 4;
+const PUFF_CELL = 16;
+
+/**
+ * Puffs of powder smoke, round and lumpy, lit from the sun in the upper
+ * left, in seven sizes and two shapes; each thinner in four stages, pixels
+ * dropping out (never half-clear) as it disperses.
+ */
+function bakePuffs() {
+  const atlas = canvas(PUFF_CELL * PUFF_SIZES.length * 2, PUFF_CELL * PUFF_STAGES);
+  const ctx = atlas.getContext('2d');
+  PUFF_SIZES.forEach((size, si) => {
+    for (let v = 0; v < 2; v++) {
+      for (let st = 0; st < PUFF_STAGES; st++) {
+        const r = size / 2;
+        paint(ctx, (si * 2 + v) * PUFF_CELL, st * PUFF_CELL, size, size, (i, j) => {
+          const dx = i + 0.5 - r;
+          const dy = j + 0.5 - r;
+          const d = Math.hypot(dx, dy);
+          const a = Math.atan2(dy, dx);
+          const rr = r * (0.82 + 0.12 * Math.sin(a * 3 + v * 2.1) + 0.06 * Math.sin(a * 5 + v));
+          if (d >= rr) return null;
+          if (hash(i, j, size * 7 + v) < st * 0.23) return null;
+          const lit = (-dx - dy) / (r * 1.4);
+          let k = lit > 0.3 ? 0 : lit > -0.05 ? 1 : lit > -0.4 ? 2 : 3;
+          if (d > rr - 1) k++;
+          return SMOKE[Math.min(SMOKE.length - 1, k + (st > 1 ? 1 : 0))];
+        });
+      }
+    }
+  });
+  return atlas;
+}
+
+const SCAR = { w: 16, h: 12, kinds: 6 };
+
+/**
+ * Where a ball smashed through her rail (starboard side down, port flipped):
+ * a ragged gap, the broken plank ends bent in, and pieces of plank and
+ * splinters flung across her deck. Six of them, each its own.
+ */
+function bakeScars() {
+  const atlas = canvas(SCAR.w * SCAR.kinds, SCAR.h * 2);
+  const ctx = atlas.getContext('2d');
+  for (let v = 0; v < SCAR.kinds; v++) {
+    const px = new Map();
+    const put = (i, j, c) => { if (i >= 0 && i < SCAR.w && j >= 0 && j < SCAR.h) px.set(j * SCAR.w + i, c); };
+    const rnd = (n) => hash(v, n, 91);
+    const half = 1.5 + rnd(1) * 1.5;
+    // The gap through the rail and the dark of her side beyond it.
+    for (let j = 8; j < 12; j++) {
+      const jag = (rnd(10 + j) - 0.5) * 2;
+      for (let i = 0; i < SCAR.w; i++) if (Math.abs(i - 7.5) < half + jag + (j - 8) * 0.3) put(i, j, j > 9 ? '#2a1a10' : WOOD[0]);
+    }
+    // The broken ends of her planking either side, bent inboard.
+    for (const e of [-1, 1]) {
+      const i0 = Math.round(7.5 + e * (half + 1.5));
+      put(i0, 8, WOOD[4]); put(i0, 7, WOOD[3]); put(i0 - e, 6, WOOD[4]);
+    }
+    // Planks and splinters strewn inboard.
+    const n = 4 + Math.floor(rnd(2) * 4);
+    for (let q = 0; q < n; q++) {
+      const x = 2 + rnd(20 + q) * 12;
+      const y = 1 + rnd(30 + q) * 6;
+      const len = 2 + Math.floor(rnd(40 + q) * 3);
+      const ang = (rnd(50 + q) - 0.5) * 2.2;
+      for (let s = 0; s < len; s++) put(Math.round(x + Math.cos(ang) * s), Math.round(y + Math.sin(ang) * s), s === 0 ? WOOD[1] : rnd(60 + q) > 0.5 ? WOOD[5] : WOOD[4]);
+    }
+    // The ball's gouge across the boards.
+    for (let s = 0; s < 3; s++) put(7 + Math.round((rnd(70) - 0.5) * 2), 7 - s, WOOD[2]);
+    paint(ctx, v * SCAR.w, 0, SCAR.w, SCAR.h, (i, j) => px.get(j * SCAR.w + i) ?? null);
+    paint(ctx, v * SCAR.w, SCAR.h, SCAR.w, SCAR.h, (i, j) => px.get((SCAR.h - 1 - j) * SCAR.w + i) ?? null);
+  }
+  return atlas;
+}
+
 // ------------------------------------------------------------ the battle
 
 const RANGE = 470;        // art pixels a broadside reaches
@@ -282,7 +472,8 @@ const RELOAD = 7;         // seconds between broadsides from a side
 const SPEED = 26;         // art pixels a second (sped up, for the show)
 const WALK = 7;           // a sailor's walking pace, pixels a second
 const BALL_SPEED = 320;
-const MAX_PARTICLES = 2600;
+const MAX_PARTICLES = 5000;
+const SERVE = { recoil: 0.1, work: 3.2, runOut: 0.6 }; // seconds: she leaps back, her crew sponge, load and ram, then run her out
 
 let SHIPS = [];
 let BALLS = [];
@@ -300,25 +491,27 @@ function trackPoint(s, r, L, dir) {
   else if (s < 4 * L + Math.PI * r) { x = L - (s - 2 * L - Math.PI * r); y = r; h = Math.PI; }
   else { const a = (s - 4 * L - Math.PI * r) / r; x = -L - r * Math.sin(a); y = r * Math.cos(a); h = Math.PI + a; }
   if (dir < 0) { y = -y; h = -h; }
-  return { x, y, h, per };
+  return { x, y, h };
 }
 
-/** A ship and her people: a captain at the wheel, two hands at each gun, the rest about the deck. */
+/** A ship and her people: the captain on his quarterdeck, two hands at each gun, the rest about the deck. */
 function makeShip(team, n, of, id) {
   const lane = team === 'blue' ? { r: 620, dir: 1 } : { r: 330, dir: -1 };
   const L = 1300;
   const per = 4 * L + TAU * lane.r;
   const s = { id, team, s: (n / of) * per + (team === 'red' ? per * 0.13 : 0), lane, L, x: 0, y: 0, h: 0,
-    stain: canvas(SHIP_W, SHIP_H), crew: [], guns: [], reload: { '-1': Math.random() * RELOAD, '1': Math.random() * RELOAD }, foam: 0 };
+    stain: canvas(SHIP_W, SHIP_H), crew: [], guns: [], reload: { '-1': Math.random() * RELOAD, '1': Math.random() * RELOAD }, foam: 0, wake: 0 };
   s.stainCtx = s.stain.getContext('2d');
-  for (const side of [-1, 1]) for (const gx of GUN_XS) s.guns.push({ x: gx, side, recoil: 0, fire: -1 });
+  s.stainCtx.imageSmoothingEnabled = false;
+  for (const side of [-1, 1]) for (const gx of GUN_XS) s.guns.push({ x: gx, side, fired: -99, fire: -1 });
   let look = id * 7;
-  const man = (x, y, role, extra = {}) => s.crew.push({ x, y, role, look: role === 'captain' ? OFFICER : (look++ * 5) % LOOKS, face: 0, walkT: Math.random() * 10,
+  const man = (x, y, role, extra = {}) => s.crew.push({ x, y, role, look: role === 'captain' ? CAPTAIN : (look++ * 5) % LOOKS, face: 0, walkT: Math.random() * 10,
     tx: x, ty: y, dead: false, deadT: 0, pool: 0, seed: Math.random() * 1000, ...extra });
-  man(HELM_X - 4, 0, 'captain');
+  man(-60, -10, 'captain', { tx: -66, ty: -10, rest: 0 });
   for (const g of s.guns) {
-    man(g.x - 3, g.side * 13, 'gun', { gun: g });
-    man(g.x + 3, g.side * 13, 'gun', { gun: g });
+    const y = g.side * (halfWidth(g.x) - 11);
+    man(g.x - 5, y, 'gun', { gun: g, beside: -1 });
+    man(g.x + 5, y, 'gun', { gun: g, beside: 1 });
   }
   while (s.crew.length < 40) {
     const p = deckPoint();
@@ -332,8 +525,8 @@ function makeShip(team, n, of, id) {
 /** A free place on her deck to walk to. */
 function deckPoint() {
   for (;;) {
-    const x = -70 + Math.random() * 140;
-    const y = (Math.random() * 2 - 1) * 20;
+    const x = -50 + Math.random() * 120;
+    const y = (Math.random() * 2 - 1) * 14;
     if (onDeck(x, y)) return { x, y };
   }
 }
@@ -407,40 +600,40 @@ function bleed(s, m) {
   m.pool = want;
 }
 
-/** A ball through her side: a ragged gap in her rail and splinters strewn inboard. */
+/** A ball through her side: one of the baked scars, stamped into her stain layer where it struck. */
 function scar(s, lx, ly) {
-  const ctx = s.stainCtx;
   const side = Math.sign(ly) || 1;
   const w = halfWidth(lx);
-  const cx = Math.floor(lx + OX);
-  const cy = Math.floor(side * (w - 1.5) + OY);
-  for (let k = 0; k < 9; k++) {
-    ctx.fillStyle = k < 4 ? WOOD[0] : WOOD[k % 2 ? 3 : 1];
-    const r = k < 4 ? 1.2 : 2 + Math.random() * 5;
-    ctx.fillRect(cx + Math.round((Math.random() - 0.5) * r * 1.6), cy - side * Math.round(Math.random() * r), k < 4 ? 2 : 1 + (k % 2), 1);
-  }
+  const v = Math.floor(Math.random() * SCAR.kinds);
+  const x = Math.round(lx + OX) - 8;
+  const y = side > 0 ? Math.round(OY + w) - SCAR.h : Math.round(OY - w);
+  s.stainCtx.drawImage(ART.scars, v * SCAR.w, side > 0 ? 0 : SCAR.h, SCAR.w, SCAR.h, x, y, SCAR.w, SCAR.h);
 }
 
-// ------------------------------------------------------------ particles: squares of colour that age through their ramp
+// ------------------------------------------------------------ particles: squares of colour that age through their ramp, or puffs of smoke
 
 const RAMPS = {
-  smoke: ['#ffffff', '#ececec', '#d6d6d6', '#bdbdbd', '#a2a2a2', '#8a8a8a'],
+  smoke: SMOKE,
   flash: ['#fff6c0', '#ffd34a', '#ff9a2a', '#d0501a'],
   wood: [WOOD[6], WOOD[4], WOOD[3], WOOD[2]],
   splash: ['#ffffff', '#e2f3ff', '#b5dcf4', '#8cc5ea'],
   foam: ['#f2fbff', '#d2ecfa', '#a9d5f0'],
+  wake: ['#eef8fe', '#cfe8f8', '#a8d3f0', '#83c0e8', '#62aedf'],
   blood: [BLOOD[3], BLOOD[2], BLOOD[1]],
 };
 const RAMP_LIST = Object.values(RAMPS);
 const RAMP_ID = Object.fromEntries(Object.keys(RAMPS).map((k, i) => [k, i]));
-const P = { n: 0, x: new Float32Array(MAX_PARTICLES), y: new Float32Array(MAX_PARTICLES), vx: new Float32Array(MAX_PARTICLES), vy: new Float32Array(MAX_PARTICLES),
-  age: new Float32Array(MAX_PARTICLES), life: new Float32Array(MAX_PARTICLES), size: new Float32Array(MAX_PARTICLES), grow: new Float32Array(MAX_PARTICLES),
-  ramp: new Uint8Array(MAX_PARTICLES), drag: new Float32Array(MAX_PARTICLES) };
+const PUFF = RAMP_ID.smoke;
+const F32 = () => new Float32Array(MAX_PARTICLES);
+const P = { n: 0, x: F32(), y: F32(), vx: F32(), vy: F32(), age: F32(), life: F32(), size: F32(), grow: F32(), drag: F32(),
+  ramp: new Uint8Array(MAX_PARTICLES), v: new Uint8Array(MAX_PARTICLES) };
+const FIELDS = ['x', 'y', 'vx', 'vy', 'age', 'life', 'size', 'grow', 'drag', 'ramp', 'v'];
 
 function spawn(kind, x, y, vx, vy, life, size, grow = 0, drag = 0) {
   if (P.n >= MAX_PARTICLES) return;
   const i = P.n++;
   P.x[i] = x; P.y[i] = y; P.vx[i] = vx; P.vy[i] = vy; P.age[i] = 0; P.life[i] = life; P.size[i] = size; P.grow[i] = grow; P.ramp[i] = RAMP_ID[kind]; P.drag[i] = drag;
+  P.v[i] = (Math.random() * 2) | 0;
 }
 
 function stepParticles(dt) {
@@ -448,8 +641,7 @@ function stepParticles(dt) {
     P.age[i] += dt;
     if (P.age[i] >= P.life[i]) {
       const j = --P.n;
-      P.x[i] = P.x[j]; P.y[i] = P.y[j]; P.vx[i] = P.vx[j]; P.vy[i] = P.vy[j]; P.age[i] = P.age[j]; P.life[i] = P.life[j]; P.size[i] = P.size[j];
-      P.grow[i] = P.grow[j]; P.ramp[i] = P.ramp[j]; P.drag[i] = P.drag[j];
+      for (const f of FIELDS) P[f][i] = P[f][j];
       i--;
       continue;
     }
@@ -458,6 +650,7 @@ function stepParticles(dt) {
     P.vy[i] *= k;
     P.x[i] += P.vx[i] * dt;
     P.y[i] += P.vy[i] * dt;
+    if (P.ramp[i] === PUFF) { P.x[i] += WIND.x * dt; P.y[i] += WIND.y * dt; }
     P.size[i] += P.grow[i] * dt;
   }
 }
@@ -471,14 +664,18 @@ function broadside(s, side, foe) {
 
 function fireGun(s, g) {
   g.fire = -1;
-  g.recoil = 1;
-  const [mx, my] = toWorld(s, g.x, g.side * 30);
+  g.fired = time;
+  const [mx, my] = toWorld(s, g.x, g.side * (halfWidth(g.x) + 2));
   const out = s.h + g.side * Math.PI / 2;
   const ox = Math.cos(out);
   const oy = Math.sin(out);
   for (let k = 0; k < 7; k++) spawn('flash', mx, my, ox * (40 + Math.random() * 60) + (Math.random() - 0.5) * 30, oy * (40 + Math.random() * 60) + (Math.random() - 0.5) * 30, 0.18 + Math.random() * 0.12, 2 + Math.random() * 2);
-  for (let k = 0; k < 10; k++) spawn('smoke', mx + ox * k * 2, my + oy * k * 2, ox * (25 + Math.random() * 30) + (Math.random() - 0.5) * 12 + 6, oy * (25 + Math.random() * 30) + (Math.random() - 0.5) * 12 - 3,
-    2.5 + Math.random() * 2, 2 + Math.random() * 2, 1.2, 0.5);
+  // A bank of smoke rolling out from her side, then drifting downwind and thinning.
+  for (let k = 0; k < 9; k++) {
+    const sp = 8 + Math.random() * 26;
+    spawn('smoke', mx + ox * k * 2 + (Math.random() - 0.5) * 6, my + oy * k * 2 + (Math.random() - 0.5) * 6, ox * sp + (Math.random() - 0.5) * 10, oy * sp + (Math.random() - 0.5) * 10,
+      4 + Math.random() * 3, 6 + Math.random() * 4, 1.4 + Math.random(), 0.8);
+  }
   const foe = g.foe;
   if (!foe) return;
   // Aim at where she'll be, with a gunner's scatter.
@@ -487,7 +684,15 @@ function fireGun(s, g) {
   const ty = foe.y + Math.sin(foe.h) * SPEED * lead + (Math.random() - 0.5) * 50;
   const d = Math.hypot(tx - mx, ty - my) || 1;
   BALLS.push({ x: mx, y: my, vx: (tx - mx) / d * BALL_SPEED, vy: (ty - my) / d * BALL_SPEED, left: d + 40, from: s });
-  for (const m of s.crew) if (m.gun === g) m.busy = 3.5;
+}
+
+/** How far a gun stands back inboard, 0 to 1: she leaps back as she fires, and her crew run her out once she's loaded. */
+function recoil(g) {
+  const t = time - g.fired;
+  if (t < 0 || t > SERVE.recoil + SERVE.work + SERVE.runOut) return 0;
+  if (t < SERVE.recoil) return t / SERVE.recoil;
+  if (t < SERVE.recoil + SERVE.work) return 1;
+  return 1 - (t - SERVE.recoil - SERVE.work) / SERVE.runOut;
 }
 
 function stepBalls(dt) {
@@ -505,7 +710,7 @@ function stepBalls(dt) {
     if (hit) {
       const [s, lx, ly] = hit;
       scar(s, lx, ly);
-      for (let q = 0; q < 8; q++) spawn('wood', b.x, b.y, (Math.random() - 0.5) * 90 + b.vx * 0.15, (Math.random() - 0.5) * 90 + b.vy * 0.15, 0.6 + Math.random() * 0.5, 1 + Math.random(), 0, 2.5);
+      for (let q = 0; q < 10; q++) spawn('wood', b.x, b.y, (Math.random() - 0.5) * 100 + b.vx * 0.15, (Math.random() - 0.5) * 100 + b.vy * 0.15, 0.6 + Math.random() * 0.5, 1 + Math.random(), 0, 2.5);
       // Whoever stands in its way.
       const alive = s.crew.filter((m) => !m.dead);
       if (alive.length > 26) {
@@ -525,20 +730,40 @@ function stepBalls(dt) {
   }
 }
 
-/** The battle's moment: ships sail, gun crews work, hands walk, the fallen bleed. */
+/** Walk a man toward (tx, ty) at `pace`; true once he's there. */
+function walk(m, pace, dt) {
+  const dx = m.tx - m.x;
+  const dy = m.ty - m.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 0.5) { m.moving = false; return true; }
+  m.x += (dx / d) * Math.min(d, pace * dt);
+  m.y += (dy / d) * Math.min(d, pace * dt);
+  m.face = Math.atan2(dy, dx);
+  m.moving = true;
+  return false;
+}
+
+/** The battle's moment: ships sail, gun crews serve their guns, hands walk, the captain paces, the fallen bleed. */
 function step(dt) {
   time += dt;
   for (const s of SHIPS) {
     place(s, dt);
-    // Foam under her bow.
+    // Foam thrown off her bow, and her wake left lying on the water astern.
     s.foam -= dt;
     if (s.foam <= 0) {
       s.foam = 0.12;
       for (const side of [-1, 1]) {
-        const [fx, fy] = toWorld(s, 70, side * 10);
+        const [fx, fy] = toWorld(s, 72, side * 12);
         const a = s.h + side * 2.2;
         spawn('foam', fx, fy, Math.cos(a) * 8, Math.sin(a) * 8, 1.6, 1.5, 0.8, 0.4);
       }
+    }
+    s.wake -= dt;
+    if (s.wake <= 0) {
+      s.wake = 0.09;
+      const [wx, wy] = toWorld(s, -88, (Math.random() - 0.5) * 12);
+      const a = s.h + Math.PI + (Math.random() - 0.5) * 0.8;
+      spawn('wake', wx, wy, Math.cos(a) * 4, Math.sin(a) * 4, 4.5 + Math.random(), 1.5, 0.9, 0.3);
     }
     // Broadsides at the nearest enemy abeam, in range.
     for (const side of [-1, 1]) {
@@ -560,10 +785,7 @@ function step(dt) {
         s.reload[side] = RELOAD + Math.random() * 2;
       } else s.reload[side] = 0.5;
     }
-    for (const g of s.guns) {
-      if (g.fire >= 0 && time >= g.fire) fireGun(s, g);
-      g.recoil = Math.max(0, g.recoil - dt * 0.8);
-    }
+    for (const g of s.guns) if (g.fire >= 0 && time >= g.fire) fireGun(s, g);
     for (const m of s.crew) {
       if (m.dead) {
         m.deadT += dt;
@@ -571,23 +793,22 @@ function step(dt) {
         continue;
       }
       m.walkT += dt;
-      if (m.busy > 0) m.busy -= dt;
+      m.work = false;
       if (m.role === 'hand') {
-        const dx = m.tx - m.x;
-        const dy = m.ty - m.y;
-        const d = Math.hypot(dx, dy);
-        if (d < 0.5) {
-          if (Math.random() < dt * 0.6) { const p = deckPoint(); m.tx = p.x; m.ty = p.y; }
-          m.moving = false;
-        } else {
-          m.x += (dx / d) * WALK * dt;
-          m.y += (dy / d) * WALK * dt;
-          m.face = Math.atan2(dy, dx);
-          m.moving = true;
+        if (walk(m, WALK, dt) && Math.random() < dt * 0.6) { const p = deckPoint(); m.tx = p.x; m.ty = p.y; }
+      } else if (m.role === 'captain') {
+        // He paces his quarterdeck, a few steps each way, pausing at each turn.
+        if (walk(m, WALK * 0.6, dt)) {
+          m.rest -= dt;
+          if (m.rest <= 0) { m.tx = m.tx < -62 ? -56 : -68; m.rest = 1 + Math.random() * 1.5; }
         }
-      } else if (m.role === 'gun') {
-        m.face = m.gun.side > 0 ? Math.PI / 2 : -Math.PI / 2;
-      } else m.face = 0;
+      } else {
+        // At his gun: facing out through the port while she's run out, turned to her while they serve her.
+        const t = time - m.gun.fired;
+        m.work = t > SERVE.recoil + 0.2 && t < SERVE.recoil + SERVE.work;
+        m.face = m.work ? (m.beside < 0 ? 0 : Math.PI) : m.gun.side * Math.PI / 2;
+        m.moving = false;
+      }
     }
   }
   stepBalls(dt);
@@ -600,7 +821,7 @@ const cv = document.getElementById('sea');
 const ctx = cv.getContext('2d');
 const DPR = Math.min(3, window.devicePixelRatio || 1);
 // Steps of the glass, in CSS pixels to a pixel of art. Below 1 device pixel a
-// pixel of art, ships are drawn smaller and the men are dots.
+// pixel of art, ships are drawn smaller, the men are dots and a flag marks each ship.
 const LEVELS = [0.08, 0.12, 0.18, 0.27, 0.4, 0.6, 1, 1.5, 2, 3, 4];
 const cam = { x: 0, y: -480, level: 5, follow: null };
 let W = 0;
@@ -627,12 +848,13 @@ for (let k = 0; k < 900; k++) waves.push([(Math.random() - 0.5) * 5200, (Math.ra
 let stamps = 0;
 let menDrawn = 0;
 
-function draw(SH, CREW, GUNS) {
+function draw() {
   const s = scale();
   const cx = W / 2 - cam.x * s;
   const cy = H / 2 - cam.y * s;
   const sx = (x) => cx + x * s;
   const sy = (y) => cy + y * s;
+  const near = s >= 1.2;
   stamps = 0;
   menDrawn = 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -650,29 +872,34 @@ function draw(SH, CREW, GUNS) {
       ctx.fillRect(Math.round(X), Math.round(Y), ws * 4, ws);
     }
   }
-  const margin = 110 * s;
+  // Wake and foam lie on the water, under the ships.
+  let fills = particles(s, sx, sy, false);
+  const margin = 120 * s;
   const seen = SHIPS.filter((sh) => { const X = sx(sh.x); const Y = sy(sh.y); return X > -margin && X < W + margin && Y > -margin && Y < H + margin; });
   // Every shadow before any ship, so no shadow falls across a deck.
   for (const sh of seen) {
     ctx.setTransform(1, 0, 0, 1, sx(sh.x) + SHADOW_OFF.x * s, sy(sh.y) + SHADOW_OFF.y * s);
     ctx.rotate(sh.h);
-    ctx.drawImage(SH.atlas, 0, SH.shadowY, SHIP_W, SHIP_H, -OX * s, -OY * s, SHIP_W * s, SHIP_H * s);
+    ctx.drawImage(ART.ships.atlas, 0, ART.ships.shadowY, SHIP_W, SHIP_H, -OX * s, -OY * s, SHIP_W * s, SHIP_H * s);
     stamps++;
   }
+  const flag = Math.floor(time * 6);
   for (const sh of seen) {
     const X = sx(sh.x);
     const Y = sy(sh.y);
     const bin = Math.round((((SUN - sh.h) % TAU + TAU) % TAU) / (TAU / BINS)) % BINS;
+    const ti = sh.team === 'blue' ? 0 : 1;
     ctx.setTransform(1, 0, 0, 1, X, Y);
     ctx.rotate(sh.h);
-    ctx.drawImage(SH.atlas, bin * SHIP_W, SH.cell[sh.team], SHIP_W, SHIP_H, -OX * s, -OY * s, SHIP_W * s, SHIP_H * s);
+    ctx.drawImage(ART.ships.atlas, bin * SHIP_W, ART.ships.cell[sh.team], SHIP_W, SHIP_H, -OX * s, -OY * s, SHIP_W * s, SHIP_H * s);
     ctx.drawImage(sh.stain, -OX * s, -OY * s, SHIP_W * s, SHIP_H * s);
     stamps += 2;
     if (s >= 0.5) {
       for (const g of sh.guns) {
-        const back = g.recoil > 0.6 ? 3 : g.recoil > 0 ? 3 * g.recoil / 0.6 : 0;
-        const y0 = g.side > 0 ? g.side * (halfWidth(g.x) - 9) - back : -(halfWidth(g.x) - 9) - 9 + back;
-        ctx.drawImage(GUNS, g.side > 0 ? 0 : 5, 0, 5, 9, (g.x - 2.5) * s, y0 * s, 5 * s, 9 * s);
+        const back = recoil(g) * 3;
+        const w = halfWidth(g.x);
+        const y0 = g.side > 0 ? w - 9 - back : -w + back;
+        ctx.drawImage(ART.guns, g.side > 0 ? 0 : 5, 0, 5, 9, (g.x - 2.5) * s, y0 * s, 5 * s, 9 * s);
         stamps++;
       }
     }
@@ -681,31 +908,49 @@ function draw(SH, CREW, GUNS) {
     const c = Math.cos(sh.h);
     const n = Math.sin(sh.h);
     const order = sh.crew.map((m) => [X + (m.x * c - m.y * n) * s, Y + (m.x * n + m.y * c) * s, m]).sort((a, b) => a[1] - b[1]);
-    if (s < 1.2) {
+    if (!near) {
       // Too far off for faces: a dot of jersey each, red for the fallen.
       const d = Math.max(1, Math.round(s * 2));
       for (const [mx, my, m] of order) {
-        ctx.fillStyle = m.dead ? BLOOD[2] : TEAM[sh.team].jersey;
+        ctx.fillStyle = m.dead ? BLOOD[2] : m.look === CAPTAIN ? GOLD : TEAM[sh.team].jersey;
         ctx.fillRect(Math.round(mx), Math.round(my - d), d, d);
         menDrawn++;
       }
-      continue;
-    }
-    const row0 = CREW.index;
-    for (const [mx, my, m] of order) {
-      const row = row0[`${sh.team}${m.look}`];
-      if (m.dead) {
-        ctx.drawImage(CREW.atlas, CREW.deadCol + (m.flip ? 8 : 0), row + 5, 8, 3, Math.round(mx - 4 * s), Math.round(my - 2 * s), 8 * s, 3 * s);
-      } else {
-        const a = (m.face + sh.h + TAU * 2) % TAU; // which way he faces on the screen
-        const view = a > Math.PI * 0.25 && a < Math.PI * 0.75 ? 0 : a > Math.PI * 1.25 && a < Math.PI * 1.75 ? 1 : a >= Math.PI * 0.75 && a <= Math.PI * 1.25 ? 3 : 2;
-        let f = 0;
-        if (m.moving) f = 1 + (Math.floor(m.walkT * 5) % 2);
-        else if (m.busy > 0) f = 3 + (Math.floor(m.walkT * 3) % 2);
-        ctx.drawImage(CREW.atlas, (view * FRAMES.length + f) * 8 + 1, row, 5, 8, Math.round(mx - 2.5 * s), Math.round(my - 8 * s), 5 * s, 8 * s);
+    } else {
+      const C = ART.crew;
+      for (const [mx, my, m] of order) {
+        const row = C.index[`${sh.team}${m.look}`];
+        if (m.dead) {
+          ctx.drawImage(C.atlas, C.deadCol + (m.flip ? 8 : 0), row + 5, 8, 3, Math.round(mx - 4 * s), Math.round(my - 2 * s), 8 * s, 3 * s);
+        } else {
+          const a = (m.face + sh.h + TAU * 2) % TAU; // which way he faces on the screen
+          const view = a > Math.PI * 0.25 && a < Math.PI * 0.75 ? 0 : a > Math.PI * 1.25 && a < Math.PI * 1.75 ? 1 : a >= Math.PI * 0.75 && a <= Math.PI * 1.25 ? 3 : 2;
+          let f = 0;
+          if (m.moving) f = 1 + (Math.floor(m.walkT * 5) % 2);
+          else if (m.work) f = 3 + (Math.floor(m.walkT * 2.5) % 2);
+          const anchor = view === 3 ? 4.5 : 3.5;
+          ctx.drawImage(C.atlas, (view * FRAMES.length + f) * 8, row, 8, 8, Math.round(mx - anchor * s), Math.round(my - 8 * s), 8 * s, 8 * s);
+        }
+        stamps++;
+        menDrawn++;
       }
+    }
+    // Her rig over her people, then her colours.
+    ctx.setTransform(1, 0, 0, 1, X, Y);
+    ctx.rotate(sh.h);
+    ctx.drawImage(ART.ships.atlas, bin * SHIP_W, near ? ART.ships.thinY : ART.ships.wholeY, SHIP_W, SHIP_H, -OX * s, -OY * s, SHIP_W * s, SHIP_H * s);
+    const F = ART.colours;
+    const fe = (flag + sh.id) % ENSIGN.frames;
+    ctx.drawImage(F.atlas, fe * ENSIGN.w, ti * 10, ENSIGN.w, ENSIGN.h, (-87 - ENSIGN.w) * s, -4.5 * s, ENSIGN.w * s, ENSIGN.h * s);
+    ctx.drawImage(F.atlas, F.pennantX + ((flag + sh.id * 3) % PENNANT.frames) * PENNANT.w, ti * 10, PENNANT.w, PENNANT.h,
+      (MASTS[1].x - PENNANT.w + 1) * s, -2.5 * s, PENNANT.w * s, PENNANT.h * s);
+    stamps += 3;
+    if (s < 1) {
+      // Far out, a flag in her side's colours over her, the same size whatever the glass.
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const k = Math.max(1, Math.round(DPR * 1.5));
+      ctx.drawImage(F.atlas, F.markX, ti * 10, 8, 8, Math.round(X - k), Math.round(Y - 30 * s - 9 * k), 8 * k, 8 * k);
       stamps++;
-      menDrawn++;
     }
   }
   // Shot in flight, then smoke, flashes and splinters over everything.
@@ -713,13 +958,33 @@ function draw(SH, CREW, GUNS) {
   ctx.fillStyle = IRON[0];
   const bs = Math.max(2, Math.round(s * 2));
   for (const b of BALLS) ctx.fillRect(Math.round(sx(b.x) - bs / 2), Math.round(sy(b.y) - bs / 2), bs, bs);
-  let fills = BALLS.length;
+  fills += BALLS.length;
+  fills += particles(s, sx, sy, true);
+  return fills;
+}
+
+/** The particles on the water (`air` false: wake and foam) or above it (the rest); smoke as baked puffs. */
+function particles(s, sx, sy, air) {
+  let fills = 0;
+  const surface = [RAMP_ID.wake, RAMP_ID.foam];
   for (let i = 0; i < P.n; i++) {
+    const r = P.ramp[i];
+    if (surface.includes(r) === air) continue;
     const X = sx(P.x[i]);
     const Y = sy(P.y[i]);
+    if (r === PUFF) {
+      const si = Math.max(0, Math.min(PUFF_SIZES.length - 1, Math.round((P.size[i] - 3) / 2)));
+      const sz = PUFF_SIZES[si];
+      const half = (sz * s) / 2;
+      if (X < -half || Y < -half || X > W + half || Y > H + half) continue;
+      const st = Math.min(PUFF_STAGES - 1, Math.floor((P.age[i] / P.life[i]) * PUFF_STAGES));
+      ctx.drawImage(ART.puffs, (si * 2 + P.v[i]) * PUFF_CELL, st * PUFF_CELL, sz, sz, Math.round(X - half), Math.round(Y - half), sz * s, sz * s);
+      stamps++;
+      continue;
+    }
     const z = Math.max(1, Math.round(P.size[i] * s));
     if (X < -z || Y < -z || X > W + z || Y > H + z) continue;
-    const ramp = RAMP_LIST[P.ramp[i]];
+    const ramp = RAMP_LIST[r];
     ctx.fillStyle = ramp[Math.min(ramp.length - 1, Math.floor((P.age[i] / P.life[i]) * ramp.length))];
     ctx.fillRect(Math.round(X - z / 2), Math.round(Y - z / 2), z, z);
     fills++;
@@ -771,12 +1036,16 @@ document.getElementById('b-pause').onclick = (e) => { paused = !paused; e.target
 // ------------------------------------------------------------ the loop, and how it's keeping up
 
 const hud = document.getElementById('hud');
-let SH, CREW, GUNS, bakeMs;
+const ART = {};
+let bakeMs = 0;
 {
   const t0 = performance.now();
-  SH = bakeShips();
-  CREW = bakeCrew();
-  GUNS = bakeGuns();
+  ART.ships = bakeShips();
+  ART.colours = bakeColours();
+  ART.crew = bakeCrew();
+  ART.guns = bakeGuns();
+  ART.puffs = bakePuffs();
+  ART.scars = bakeScars();
   bakeMs = performance.now() - t0;
 }
 setup(10);
@@ -796,7 +1065,7 @@ function frame(now) {
   const t0 = performance.now();
   if (!paused) step(Math.min(0.05, gap / 1000));
   if (cam.follow) { cam.x = cam.follow.x; cam.y = cam.follow.y; }
-  fills = draw(SH, CREW, GUNS);
+  fills = draw();
   const work = performance.now() - t0;
   gaps.push([now, gap]);
   works.push(work);
