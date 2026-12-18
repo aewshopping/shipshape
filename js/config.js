@@ -142,7 +142,7 @@ export const AMMO = Object.freeze({
     cloth: 0.405,       // but scythes through rigging and canvas
     mast: 0.3,
     range: 0.75,        // tumbles, so it carries less far
-    spread: 1.5,
+    spread: 1.0,        // laid as true as round shot: the rigging is a broad mark
     aimHeight: [10, 22],
     passesSails: false, // tangles in the rigging: it loses force with each mast
   },
@@ -411,7 +411,7 @@ export const TRANSFER = Object.freeze({
   maxOps: 3,            // parties a ship may have away at once (and a side no more boats than ships still fighting)
   swingGap: 6,          // hull to hull gap the men swing across rather than take to a boat (as GRAPPLE.cross)
   muster: 2,            // seconds at most the party takes to gather at the rail before the boat is away
-  boatSpeed: 24,        // units / second: 12 knots, under oars
+  boatSpeed: 16,        // units / second: 8 knots, under oars
   boatAccel: 30,        // units / second each second: they bend to the oars at once
   boatTurn: 4,          // radians / second the boat can turn: she spins on her own length
   boatLength: 7,        // her length, bow to stern

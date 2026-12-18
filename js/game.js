@@ -592,7 +592,7 @@ export class Game {
       const planned = new Set();
       for (const e of this.fleetOf('enemy')) {
         if (!e.alive) continue;
-        e.command = planEnemyMove(e, null, { ships: this.ships, planned });
+        e.command = planEnemyMove(e, null, { ships: this.ships, planned, boats: this.combat.boarding.boats });
         planTransfers(e, this.ships, this.combat.boarding);
         planned.add(e);
         // The same as the player: no order to board or strike unless she's already in a grapple.

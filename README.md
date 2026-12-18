@@ -119,7 +119,7 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   * **Round shot:** aimed at the hull. A low hit can hole her below the waterline, though about a third of those bury
     themselves in her planking without a leak. Higher hits smash across the deck, killing crew and dismounting guns.
   * **Chain shot:** fired high into the rigging. It shreds sails (nearly six times what round shot does) and can bring
-    down masts, but barely touches the hull. Shorter range and wider spread.
+    down masts, but barely touches the hull. Shorter range.
   * **Grape shot:** forty small balls a gun, fanning out across 90°. It only kills crew, and it's murderous close in:
     a broadside at point blank cuts down about 33 of 40, at 30 units abeam about 28, at 50 units about 13. Half the
     range of round shot.
@@ -298,7 +298,7 @@ a flag in her side's colours over her.
   same ship again to change or remove it. A ship can have at most 3 parties away at once, and your side no more
   boats away than it has ships still fighting (boats already away when you lose a ship carry on).
 * **Getting there.** Within 6 units of her, they swing across. Further off they take a boat, which pulls straight
-  for her at 12 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
+  for her at 8 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
 * **Arriving.** Hands sent to one of your ships join her crew. On an enemy that struck, they take possession of her, and her people go

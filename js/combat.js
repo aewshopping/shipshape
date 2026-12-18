@@ -515,7 +515,7 @@ export class Combat {
       dist = lay.dist;
     }
 
-    // Inaccuracy grows with range, with turning while firing, and for chain shot.
+    // Inaccuracy grows with range, and with turning while firing.
     const rangeFrac = Math.min(1, dist / GUNS.range);
     const spread = (GUNS.spreadBase + GUNS.spreadAtRange * rangeFrac + GUNS.spreadPerTurnRate * steadiness) * kind.spread;
     ang += gauss() * spread;

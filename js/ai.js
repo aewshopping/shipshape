@@ -6,7 +6,7 @@
 //      ramming chances for both sides,
 //   3. orders "fire as she bears" (one order for both batteries, as the
 //      player has) only when the first moment a battery would bear promises
-//      a worthwhile shot,
+//      a worthwhile shot, or while an enemy's boat pulls within reach of her guns,
 //   4. grapples and boards only with the stronger crew; otherwise stands to
 //      repel boarders, and strikes when boarders have her hopelessly beaten,
 //   5. sets her crew's order of duties: holed, the leaks before the surgeons;
@@ -23,7 +23,7 @@
 // the fight goes on it sails as one of its own if she can fight (`planPrize`),
 // otherwise it scuttles her.
 
-import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, DUTIES, HOLD, AI_DUTIES } from './config.js';
+import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, DUTIES, HOLD, AI_DUTIES, TRANSFER } from './config.js';
 import { minCrewOf } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { arcTarget } from './ship.js';
@@ -43,9 +43,10 @@ const up = (c) => c.alive && !c.prisoner && !c.raft;
 /**
  * Plan `me`'s move. `foe` is the enemy in a duel; in a fleet action pass
  * `ships` (every ship in the fight) and `planned` (consorts whose moves are
- * already plotted this turn), and she picks her own.
+ * already plotted this turn), and she picks her own. `boats` are the boats
+ * pulling between ships, which she fires on if the enemy's come near.
  */
-export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5, ships = null, planned = new Set() } = {}) {
+export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5, ships = null, planned = new Set(), boats = [] } = {}) {
   const fleet = ships ?? [me, foe];
   const enemies = fleet.filter((s) => s.alive && s.side !== me.side);
   enemies.sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y));
@@ -89,6 +90,8 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   }
 
   const fire = main ? planFire(me, best, main, predictFoe(main), fireThreshold) : { port: false, starboard: false };
+  // An enemy boat pulling across: let the guns fire as she bears, or she'll come alongside unhurt.
+  if (boatInReach(me, boats)) fire.port = fire.starboard = true;
   Object.assign(me.orders, fire, planBoarding(me, main, fleet, prize));
   return best;
 }
@@ -384,6 +387,17 @@ function planBoarding(me, foe, fleet = [me, foe], prize = null) {
   if (invaders && mine < theirs * 2) board = false;
   if (away && away < defenders * 0.7 && mine < theirs * 2) board = false;
   return { grapple, board, surrender };
+}
+
+/**
+ * Whether a boat of the enemy's is afloat and could come within reach of
+ * either of her batteries this turn, pulling her hardest toward her. The
+ * guns themselves pick their moment (`Combat.#atBoats`): a gun or two at a
+ * time, and only when no ship bears.
+ */
+function boatInReach(me, boats) {
+  const reach = Math.max(...SIDES.map((s) => ammoRange(me.ammo[s]))) + SHIP.length + TRANSFER.boatSpeed * TURN_TIME;
+  return boats.some((b) => b.alive && b.side !== me.side && Math.hypot(b.x - me.x, b.y - me.y) <= reach);
 }
 
 function planFire(me, cmd, foe, predictions, threshold) {
