@@ -1,10 +1,11 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
 import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO, GRAPPLE } from './config.js';
-import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor } from './movement.js';
+import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
+import { wrapAngle } from './util.js';
 
 let nextId = 1;
 
@@ -65,6 +66,11 @@ export class Ship {
     // What her officers see of a boarding (boarding.js): where to throw the
     // irons, muster the boarding party, or stand to repel boarders.
     this.melee = {};
+    // Her captain's standing order to sail and fight her himself (the robot captain): the
+    // computer plans her each turn, as it does the enemy's, once her admiral has given his own orders.
+    this.robot = false;
+    this.inLine = false; // in a fleet: keeping her station in the line, rather than lining up
+    this.along = 0;      // units sailed this turn, along the track she keeps to in a line
   }
 
   /**
@@ -216,6 +222,7 @@ export class Ship {
 
   beginTurn() {
     this.turnTime = 0;
+    this.along = 0;
     this.impact = 1;
     this.activeOrders = { ...this.activeOrders, port: false, starboard: false };
     if (!this.alive) return;
@@ -242,7 +249,15 @@ export class Ship {
       this.turnRate = 0;
     } else if (this.active) {
       const cmd = this.active;
-      const planned = speedAt(cmd, this.turnTime + dt * 0.5);
+      // Lining up in a fleet (`script`): she comes up to her station, stops and swings to the line,
+      // as worked out beforehand; her speed and turn now are the way that course goes.
+      let scripted = null;
+      if (cmd.script) {
+        const a = pathPose(cmd.path, this.turnTime - dt);
+        const b = pathPose(cmd.path, this.turnTime);
+        scripted = { speed: Math.hypot(b.x - a.x, b.y - a.y) / dt, turn: wrapAngle(b.heading - a.heading) / dt };
+      }
+      const planned = scripted ? scripted.speed : speedAt(cmd, this.turnTime + dt * 0.5);
       let v = planned * this.impact;
       const cap = this.topSpeed;
       if (v > cap) {
@@ -263,9 +278,17 @@ export class Ship {
       // Keep to the planned track: turn in proportion to the distance sailed.
       // Sails shot away mid-turn also leave her unable to turn as hard as planned,
       // and with nobody at the wheel she can't turn at all: she runs straight on.
-      const steer = Math.min(1, steerFactor(this) / cmd.steer);
       const helmed = this.board.helmed;
-      this.turnRate = planned > 1e-6 && helmed ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
+      if (cmd.track) {
+        // Keeping station in a line: she steers along the track the ship ahead sailed.
+        this.turnRate = helmed ? followTurn(this.pose, v, cmd.track, this.along, steerFactor(this), this.stats) : 0;
+      } else if (scripted) {
+        this.turnRate = helmed ? scripted.turn : 0;
+      } else {
+        const steer = Math.min(1, steerFactor(this) / cmd.steer);
+        this.turnRate = planned > 1e-6 && helmed ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
+      }
+      this.along += v * dt;
       // Lashed or locked to the other ship, she has her to bring round as well.
       if (this.lash) this.turnRate *= 1 - (1 - GRAPPLE.helm) * (this.lash.ram ? 1 : this.lash.grip);
     }
@@ -331,6 +354,8 @@ export class Ship {
    */
   commission(team) {
     this.team = team;
+    this.robot = false; // her new captain takes her helm himself, until his admiral says otherwise
+    this.inLine = false;
     this.alive = true;
     this.struck = false;
     this.captured = false;

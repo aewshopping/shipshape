@@ -23,6 +23,12 @@
 // enemy has carried, if her prize crew are few enough. A ship it takes while
 // the fight goes on it sails as one of its own if she can fight (`planPrize`),
 // otherwise it scuttles her.
+//
+// Before the battle it deploys its squadron in line ahead in its zone
+// (`planDeployment`). It also captains any of the player's ships he hands
+// over to it (the robot captain), with the same knowledge and once he has
+// given his own orders; in one of his fleets it keeps her to the fleet's
+// course and only fights her guns and crew.
 
 import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, DUTIES, HOLD, AI_DUTIES, TRANSFER } from './config.js';
 import { minCrewOf } from './boarding.js';
@@ -31,6 +37,7 @@ import { arcTarget } from './ship.js';
 import { insideHull, entryFace } from './hitbox.js';
 import { rangeMult, ammoRange, ramDamage } from './combat.js';
 import { rand } from './util.js';
+import { inZone, clearOf, layAstern, layDefault } from './fleet.js';
 
 const SAMPLES = 12;
 /** Ships closer than this (centre to centre) are in danger of running aboard each other. */
@@ -47,7 +54,7 @@ const up = (c) => c.alive && !c.prisoner && !c.raft;
  * already plotted this turn), and she picks her own. `boats` are the boats
  * pulling between ships, which she fires on if the enemy's come near.
  */
-export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5, ships = null, planned = new Set(), boats = [] } = {}) {
+export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5, ships = null, planned = new Set(), boats = [], course = null } = {}) {
   const fleet = ships ?? [me, foe];
   const enemies = fleet.filter((s) => s.alive && s.side !== me.side);
   enemies.sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y));
@@ -58,7 +65,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const prize = rescueTarget(me, fleet, main);
   const target = prize ?? main;
   planDuties(me);
-  if (!target) return commandFromUV(holdSpeedU(me), 0, me);
+  if (!target) return course ?? commandFromUV(holdSpeedU(me), 0, me);
 
   // An enemy boat pulling across within reach of her guns this turn.
   const boatNear = boatInReach(me, boats);
@@ -72,10 +79,11 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   me.aiPatience = apart > GUNS.range * 0.6 ? (me.aiPatience ?? 0) + 1 : 0;
   aggression *= 1 + Math.min(2, 0.25 * me.aiPatience);
 
-  let best = null;
+  // Her course already set (keeping station in a fleet's line): she only chooses when to fire.
+  let best = course;
   let bestScore = -Infinity;
   const memo = { tracks: new Map(), guns: new Map() }; // what every move she weighs would work out alike
-  for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+  if (!course) for (const u of [0, 0.25, 0.5, 0.75, 1]) {
     for (const v of [-1, -0.7, -0.4, -0.15, 0, 0.15, 0.4, 0.7, 1]) {
       const cmd = commandFromUV(u, v, me);
       let score = 0;
@@ -204,7 +212,8 @@ function chooseAmmo(me, foe, boatNear = false) {
 }
 
 function predictFoe(foe) {
-  const last = foe.command;
+  // What she did last turn, never what her captain has just plotted: he may plot before her, unseen.
+  const last = foe.active ?? { u: holdSpeedU(foe), v: 0 };
   const hold = holdSpeedU(foe);
   return [
     { weight: 0.4, cmd: commandFromUV(last.u ?? hold, last.v ?? 0, foe) },
@@ -505,4 +514,27 @@ export function planTransfers(me, ships, boarding) {
 export function planPrize(terms) {
   if (!terms.sail) return { sail: false };
   return { sail: true, n: terms.canSplit ? Math.round((terms.min + terms.max) / 2) : null };
+}
+
+/**
+ * Where her squadron deploys, before the battle, unseen by the enemy: in line
+ * ahead somewhere in its `zone`, most often along it and turned in toward the
+ * enemy to bring her broadsides to bear, now and then standing straight for him.
+ */
+export function planDeployment(ships, zone) {
+  if (!ships.length) return;
+  const [flag, ...rest] = ships;
+  for (let tries = 0; tries < 80; tries++) {
+    const side = Math.random() < 0.5 ? 1 : -1;
+    flag.heading = Math.random() < 0.25 ? zone.facing + rand(-0.4, 0.4) : zone.facing + side * (Math.PI / 2 - rand(0.15, 0.8));
+    const p = zone.world(rand(-zone.depth / 2, zone.depth / 2), rand(-zone.width / 2, zone.width / 2));
+    flag.x = p.x;
+    flag.y = p.y;
+    layAstern(flag, rest);
+    if (ships.every((s) => inZone(s, zone) && clearOf(s, ships))) {
+      for (const s of ships) s.inLine = false;
+      return;
+    }
+  }
+  layDefault(ships, zone);
 }

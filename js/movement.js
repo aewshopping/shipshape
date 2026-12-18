@@ -7,8 +7,8 @@
 // turn at all. Damaged sails lower the top speed and, even more, how
 // sharply she can turn.
 
-import { SHIP, TURN_TIME } from './config.js';
-import { clamp01, lerp } from './util.js';
+import { SHIP, TURN_TIME, SIM_STEP, FLEET } from './config.js';
+import { clamp, clamp01, lerp, wrapAngle } from './util.js';
 
 /** Highest speed the ship's remaining sails can drive it at. */
 export function speedCap(sailFrac, stats = SHIP) {
@@ -93,6 +93,8 @@ const SIMPSON_N = 16;
  * Integrates the linearly changing speed along the turning heading (Simpson's rule).
  */
 export function poseAt(start, cmd, t = TURN_TIME) {
+  // A course worked out beforehand (a ship in a fleet's line, or lining up): read off it.
+  if (cmd.path) return pathPose(cmd.path, t);
   const w = cmd.turn / TURN_TIME;
   const b = (cmd.v1 - cmd.v0) / TURN_TIME;
   const h = t / SIMPSON_N;
@@ -157,4 +159,105 @@ export function commandToward(ship, tx, ty) {
     bv = nv;
   }
   return commandFromUV(bu, bv, ship);
+}
+
+// ------------------------------------------------------------ fleets in line
+//
+// A ship keeping station in a line doesn't sail one steady arc a turn: she
+// follows the track the ship ahead sailed, putting her helm over where the
+// flagship did. Her helmsman steers for a point a little ahead of her on that
+// track (pure pursuit), never harder than her turning allows (FLEET.slack).
+// A track is { pts: [{ x, y, s }], where s is the distance along it.
+
+/** The point `s` along a track, and the heading of the track there (straight on beyond either end). */
+export function trackPose(track, s) {
+  const p = track.pts;
+  const n = p.length;
+  if (n === 1) return { x: p[0].x, y: p[0].y, heading: track.heading ?? 0 };
+  let lo = 0;
+  let hi = n - 1;
+  if (s <= p[0].s) hi = 1;
+  else if (s >= p[n - 1].s) lo = n - 2;
+  else {
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (p[mid].s <= s) lo = mid;
+      else hi = mid;
+    }
+  }
+  const a = p[lo];
+  const b = p[hi];
+  const len = b.s - a.s || 1e-9;
+  const k = (s - a.s) / len;
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, heading: Math.atan2(b.y - a.y, b.x - a.x) };
+}
+
+/**
+ * How hard a follower turns (radians a second) to keep to `track`, sailing at
+ * `speed` with her bow at `pose`, `along` units sailed along it this turn:
+ * she steers for the point a little further on, as hard as her canvas (`steer`)
+ * and her speed let her.
+ */
+export function followTurn(pose, speed, track, along, steer = 1, stats = SHIP) {
+  if (speed <= 1e-6) return 0;
+  const look = Math.max(FLEET.look, speed * FLEET.lookTime);
+  const p = trackPose(track, along + look);
+  const dx = p.x - pose.x;
+  const dy = p.y - pose.y;
+  const d = Math.hypot(dx, dy) || 1e-6;
+  const err = wrapAngle(Math.atan2(dy, dx) - pose.heading);
+  const max = (maxTurnFor(speed, stats) / TURN_TIME) * steer * FLEET.slack;
+  return clamp((speed * 2 * Math.sin(err)) / d, -max, max);
+}
+
+/** Poses sampled this often (seconds) along a course worked out beforehand. */
+const PATH_STEP = SIM_STEP * 3;
+
+/** The pose `t` seconds into a course worked out beforehand ({ dt, poses }). */
+export function pathPose(path, t) {
+  const ps = path.poses;
+  const f = clamp(t / path.dt, 0, ps.length - 1);
+  const i = Math.min(ps.length - 2, Math.floor(f));
+  const k = f - i;
+  const a = ps[i];
+  const b = ps[i + 1] ?? a;
+  return {
+    x: a.x + (b.x - a.x) * k,
+    y: a.y + (b.y - a.y) * k,
+    heading: a.heading + wrapAngle(b.heading - a.heading) * k,
+    speed: a.speed + (b.speed - a.speed) * k,
+  };
+}
+
+/**
+ * Where a follower will sail this turn under `cmd` (her speeds, and the
+ * `track` she keeps to), worked out just as `Ship.step` sails her, with
+ * nothing in her way: for her ghost, her plotted course and anyone guessing.
+ */
+export function followPath(start, cmd, steer = 1, stats = SHIP) {
+  let { x, y, heading } = start;
+  let along = 0;
+  const poses = [{ x, y, heading, speed: cmd.v0 }];
+  const dt = SIM_STEP;
+  const steps = Math.round(TURN_TIME / dt);
+  const every = Math.round(PATH_STEP / dt);
+  for (let i = 1; i <= steps; i++) {
+    const v = speedAt(cmd, (i + 0.5) * dt);
+    const rate = followTurn({ x, y, heading }, v, cmd.track, along, steer, stats);
+    const h = heading + rate * dt * 0.5;
+    x += Math.cos(h) * v * dt;
+    y += Math.sin(h) * v * dt;
+    heading += rate * dt;
+    along += v * dt;
+    if (i % every === 0) poses.push({ x, y, heading, speed: v });
+  }
+  return { dt: PATH_STEP, poses };
+}
+
+/** A course sampled from timed poses: `at(t)` gives the pose `t` seconds in. */
+export function samplePath(at) {
+  const poses = [];
+  const n = Math.round(TURN_TIME / PATH_STEP);
+  for (let i = 0; i <= n; i++) poses.push(at(i * PATH_STEP));
+  return { dt: PATH_STEP, poses };
 }

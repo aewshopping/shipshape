@@ -1,0 +1,540 @@
+// Fleets in line ahead, and where each side deploys before the battle. Rules
+// only: no DOM, no canvas, so it runs in Node too.
+//
+// A fleet (a `Line`) is a flagship and the ships that follow her, one astern
+// of another. The flagship's captain plots her course as any other; each ship
+// astern of her sails the very track the flagship sailed (her wake, `trail`),
+// putting her helm over where the flagship put hers, half her own length of
+// water between her bow and the stern of the ship ahead. A ship that isn't in
+// her station yet (the fleet just formed, or she was pushed out of it) sails
+// for it: for where her station will be at the end of the turn. Once her
+// course passes close enough, she comes up to it, stops there and swings to
+// the line's heading; from the next turn she follows on.
+
+import { FLEET, DEPLOY, HULL, SHIP, TURN_TIME } from './config.js';
+import { commandFromUV, commandToward, followPath, maxTurnFor, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose } from './movement.js';
+import { hullGap, hullsApart } from './hitbox.js';
+import { clamp, clamp01, lerp, wrapAngle } from './util.js';
+
+/**
+ * How far astern of the ship ahead, centre to centre along the line, `ship`
+ * keeps her station: the stern of the one ahead, half `ship`'s own length of
+ * open water, then `ship`'s bow.
+ */
+export function stationGap(ship) {
+  const len = (ship.stats ?? SHIP).length;
+  return -HULL.lines.stern + FLEET.gap * len + HULL.lines.stem;
+}
+
+/** Add a point to the end of a line on the sea, with its distance along it. */
+function addPoint(pts, x, y) {
+  const last = pts[pts.length - 1];
+  pts.push({ x, y, s: last ? last.s + Math.hypot(x - last.x, y - last.y) : 0 });
+}
+
+/**
+ * The nearest point to (x, y) of the line `pts`, looked for only between
+ * `s0` and `s1` along it (a line that crosses itself has many near points):
+ * { s, d (how far off it), heading (of the line there) }, or null.
+ */
+function project(pts, x, y, s0 = -Infinity, s1 = Infinity) {
+  let best = null;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (b.s < s0 || a.s > s1) continue;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    if (len2 < 1e-12) continue;
+    const t = clamp01(((x - a.x) * dx + (y - a.y) * dy) / len2);
+    const d = Math.hypot(x - (a.x + dx * t), y - (a.y + dy * t));
+    if (!best || d < best.d) best = { s: a.s + (b.s - a.s) * t, d, heading: Math.atan2(dy, dx) };
+  }
+  return best;
+}
+
+/** Every order of the items of `list` (few: a fleet's followers). */
+function orders(list) {
+  if (list.length <= 1) return [list.slice()];
+  const out = [];
+  list.forEach((x, i) => {
+    for (const rest of orders([...list.slice(0, i), ...list.slice(i + 1)])) out.push([x, ...rest]);
+  });
+  return out;
+}
+
+/** The turn (net heading change) along a course worked out beforehand. */
+function netTurn(path) {
+  let turn = 0;
+  for (let i = 1; i < path.poses.length; i++) turn += wrapAngle(path.poses[i].heading - path.poses[i - 1].heading);
+  return turn;
+}
+
+/**
+ * Fill in the `u`, `v` and `turn` of a command worked out from a track (a
+ * follower's, or one lining up), so anyone reading it as an ordinary order
+ * (the computer guessing at her next move, say) sees about what she means to do.
+ */
+function likeAnOrder(ship, cmd) {
+  const w = speedWindow(ship);
+  const turn = netTurn(cmd.path);
+  const most = maxTurnFor((cmd.v0 + cmd.v1) / 2, ship.stats ?? SHIP) * steerFactor(ship);
+  cmd.turn = turn;
+  cmd.u = w.hi > w.lo ? clamp01((cmd.v1 - w.lo) / (w.hi - w.lo)) : 0.5;
+  cmd.v = most > 1e-6 ? clamp(turn / most, -1, 1) : 0;
+  return cmd;
+}
+
+export class Line {
+  /** An empty fleet of `team`'s: a place for ships, which forms a line once it has a flagship and one more. */
+  constructor(team) {
+    this.team = team;
+    this.flag = null;  // the flagship, who leads
+    this.ships = [];   // the ships following her, in their order in the line
+    this.trail = [];   // her wake: { x, y, s } where she has sailed, oldest first
+  }
+
+  /** Every ship in her, flagship first. */
+  get members() {
+    return this.flag ? [this.flag, ...this.ships] : [...this.ships];
+  }
+
+  /** A fleet only once it has a flagship and a ship to follow her. */
+  get formed() {
+    return !!this.flag && this.ships.length > 0;
+  }
+
+  has(ship) {
+    return this.flag === ship || this.ships.includes(ship);
+  }
+
+  /** A copy of her as she stands (hidden away while the other captain plans, and put back). */
+  clone() {
+    const l = new Line(this.team);
+    l.flag = this.flag;
+    l.ships = [...this.ships];
+    l.trail = this.trail.map((p) => ({ ...p }));
+    return l;
+  }
+
+  /** How far astern of the flagship, centre to centre along the line, the station of each of `ships` (in that order) lies. */
+  static depths(ships) {
+    let d = 0;
+    return ships.map((s) => (d += stationGap(s)));
+  }
+
+  /**
+   * Make `flag` her flagship and `ships` the others, each taking the place in
+   * the line nearest her. A new flagship starts a fresh wake, straight astern of her.
+   */
+  set(flag, ships) {
+    const fresh = flag !== this.flag || !this.trail.length;
+    this.flag = flag ?? null;
+    this.ships = ships.filter((s) => s && s !== this.flag);
+    if (!this.flag) {
+      this.trail = [];
+      return;
+    }
+    if (fresh) this.reset();
+    this.assign();
+  }
+
+  /** A fresh wake for her flagship: straight astern of her, as if she'd sailed in on her present heading. */
+  reset() {
+    const f = this.flag;
+    if (!f) return;
+    const back = (Line.depths(this.ships).pop() ?? 0) + FLEET.tail;
+    this.trail = [];
+    addPoint(this.trail, f.x - Math.cos(f.heading) * back, f.y - Math.sin(f.heading) * back);
+    addPoint(this.trail, f.x, f.y);
+  }
+
+  /** Her wake up to where the flagship lies now. */
+  #wake() {
+    const pts = this.trail.slice();
+    const f = this.flag;
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(f.x - last.x, f.y - last.y) > 1e-6) addPoint(pts, f.x, f.y);
+    return pts;
+  }
+
+  /** Mark the flagship's wake as she sails (each step of the turn), forgetting what lies far astern of the last station. */
+  record() {
+    const f = this.flag;
+    if (!f || !this.trail.length) return;
+    const last = this.trail[this.trail.length - 1];
+    if (Math.hypot(f.x - last.x, f.y - last.y) < FLEET.trailStep) return;
+    addPoint(this.trail, f.x, f.y);
+    const keep = last.s - ((Line.depths(this.ships).pop() ?? 0) + FLEET.tail);
+    while (this.trail.length > 2 && this.trail[1].s < keep) this.trail.shift();
+  }
+
+  /**
+   * Give each follower the station nearest her: of every order the line could
+   * take, the one with the least water between each ship and her station.
+   */
+  assign(keep = 0) {
+    if (!this.flag || this.ships.length < 2 || this.ships.length > 6) return;
+    const pts = this.#wake();
+    const now = pts[pts.length - 1].s;
+    const cost = (order) => {
+      const depths = Line.depths(order);
+      return order.reduce((sum, s, k) => {
+        const p = trackPose({ pts }, now - depths[k]);
+        return sum + Math.hypot(s.x - p.x, s.y - p.y);
+      }, 0);
+    };
+    let best = this.ships;
+    let bestCost = cost(best) - keep;
+    for (const order of orders(this.ships)) {
+      const c = cost(order);
+      if (c < bestCost) {
+        bestCost = c;
+        best = order;
+      }
+    }
+    this.ships = best;
+  }
+
+  /**
+   * Put her right again after the battle has had its way: ships that can't
+   * keep station any more (sunk, struck, taken) leave her, and if her
+   * flagship is lost the first ship astern that `canLead` takes her place,
+   * on the wake she was following. Returns true if anything changed.
+   */
+  prune(canLead = () => true) {
+    const ok = (s) => s.alive && !s.sinking && s.team === this.team;
+    const ships = this.ships.filter(ok);
+    let flag = this.flag && ok(this.flag) ? this.flag : null;
+    if (ships.length === this.ships.length && flag === this.flag) return false;
+    if (this.flag && !flag) {
+      const i = ships.findIndex(canLead);
+      if (i >= 0) {
+        flag = ships.splice(i, 1)[0];
+        this.#takeOver(flag);
+      }
+    }
+    for (const s of this.ships) if (!ships.includes(s)) s.inLine = false;
+    this.flag = flag;
+    this.ships = ships;
+    if (flag) this.assign();
+    else this.trail = [];
+    return true;
+  }
+
+  /** A follower becomes flagship: the wake she was following ends where she lies. */
+  #takeOver(ship) {
+    const near = project(this.trail, ship.x, ship.y);
+    if (!near || near.d > FLEET.offLine) {
+      this.flag = ship;
+      this.reset();
+      return;
+    }
+    this.trail = this.trail.filter((p) => p.s < near.s);
+    addPoint(this.trail, ship.x, ship.y);
+    if (this.trail.length < 2) {
+      this.flag = ship;
+      this.reset();
+    }
+  }
+
+  /**
+   * The coming turn's course for every ship following the flagship, from the
+   * course plotted for her (`flag.command`): those in their station keep to
+   * her wake, the others line up.
+   */
+  plan() {
+    if (!this.formed) return;
+    // Ships still lining up take whichever places are nearest them now (unless the line as it stands is
+    // nearly as good: they don't swap places for a few units).
+    if (this.ships.some((s) => !s.inLine)) this.assign(FLEET.reorder);
+    const f = this.flag;
+    const pts = this.#wake();
+    const now = pts[pts.length - 1].s;
+    // Her plotted course, on the end of her wake.
+    for (let i = 1; i <= 30; i++) {
+      const p = poseAt(f.pose, f.command, (i / 30) * TURN_TIME);
+      const last = pts[pts.length - 1];
+      if (Math.hypot(p.x - last.x, p.y - last.y) > 0.05) addPoint(pts, p.x, p.y);
+    }
+    const end = pts[pts.length - 1].s;
+    const depths = Line.depths(this.ships);
+    const way = f.command.v1;
+    // Each in turn, keeping clear of the courses of those ahead of her (and of the flagship's).
+    const others = [f];
+    this.ships.forEach((ship, k) => {
+      if (ship.alive) ship.command = this.#station(ship, pts, now - depths[k], end - depths[k], way, others);
+      others.push(ship);
+    });
+  }
+
+  /**
+   * Her course for the turn: along the line if she's in her station (`at`
+   * along it now), else to where her station will be when the turn is done (`to`).
+   */
+  #station(ship, pts, at, to, way, others) {
+    const near = project(pts, ship.x, ship.y, at - FLEET.window, at + FLEET.window);
+    const off = near ? near.d : Infinity;
+    const turned = near ? Math.abs(wrapAngle(ship.heading - near.heading)) : Math.PI;
+    ship.inLine = ship.inLine
+      ? off <= FLEET.offLine && turned <= FLEET.offHeading
+      : off <= FLEET.onLine && turned <= FLEET.onHeading;
+    if (ship.inLine) return follow(ship, pts, near.s, at, way);
+    return lineUp(ship, trackPose({ pts }, to), others);
+  }
+}
+
+/**
+ * In her station: she sails on along the line from where she is on it
+ * (`from`), ending the turn at the flagship's speed (`way`), and a little
+ * faster or slower to close up to her station (`at`, where it lies along the
+ * line now) if she's fallen astern of it or run up on the ship ahead.
+ */
+function follow(ship, pts, from, at, way) {
+  const w = speedWindow(ship);
+  const v0 = w.v0;
+  const v1 = clamp(way + (FLEET.closeUp * (at - from)) / TURN_TIME, w.lo, w.hi);
+  // Her own piece of the line, measured from where she is on it.
+  const ahead = ((v0 + v1) / 2) * TURN_TIME + 60;
+  const track = { pts: [] };
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const next = pts[i + 1];
+    if (next && next.s < from - 2) continue;
+    if (p.s > from + ahead) break;
+    track.pts.push({ x: p.x, y: p.y, s: p.s - from });
+  }
+  if (track.pts.length < 2) {
+    // Nothing of the line ahead of her: straight on.
+    const h = ship.heading;
+    track.pts = [{ x: ship.x, y: ship.y, s: 0 }, { x: ship.x + Math.cos(h) * ahead, y: ship.y + Math.sin(h) * ahead, s: ahead }];
+  }
+  const cmd = { v0, v1, track };
+  cmd.path = followPath(ship.pose, cmd, steerFactor(ship), ship.stats ?? SHIP);
+  return likeAnOrder(ship, cmd);
+}
+
+/**
+ * Lining up: if any course she can sail this turn passes close enough to her
+ * station (`at`, a pose), she sails it, takes the way off her as she comes
+ * up to the station, stops there and swings to the line's heading; of those,
+ * the one that leaves her least to swing, soonest. If none does, she makes
+ * for it as near as she can.
+ */
+function lineUp(ship, at, others = []) {
+  const N = 30;
+  const dt = TURN_TIME / N;
+  let best = null;
+  for (let i = 0; i <= 8; i++) {
+    for (let j = 0; j <= 24; j++) {
+      const cmd = commandFromUV(i / 8, j / 12 - 1, ship);
+      let prev = ship.pose;
+      let dist = 0;
+      for (let k = 0; k <= N; k++) {
+        const p = k ? poseAt(ship.pose, cmd, k * dt) : prev;
+        dist += Math.hypot(p.x - prev.x, p.y - prev.y);
+        prev = p;
+        if (Math.hypot(p.x - at.x, p.y - at.y) > FLEET.joinReach) continue;
+        const plan = stopAt(ship, cmd, k * dt, dist, at);
+        if (plan && (!best || plan.score < best.score)) best = plan;
+        break;
+      }
+    }
+  }
+  if (!best) return approach(ship, at, others);
+  return likeAnOrder(ship, best.cmd);
+}
+
+/**
+ * Making for her station, too far off to come up to it this turn: the course
+ * that ends nearest it, and, as she draws near, nearest the line's heading
+ * too, so she slips into her place rather than across it.
+ */
+function approach(ship, at, others = []) {
+  // Where her consorts will be through the turn, to keep clear of them.
+  const marks = [1, 2, 3, 4].map((k) => (k / 4) * TURN_TIME);
+  const theirs = others.map((o) => marks.map((t) => poseAt(o.pose, o.command, t)));
+  let best = null;
+  let bestCost = Infinity;
+  for (let i = 0; i <= 8; i++) {
+    for (let j = 0; j <= 24; j++) {
+      const cmd = commandFromUV(i / 8, j / 12 - 1, ship);
+      const p = poseAt(ship.pose, cmd);
+      const d = Math.hypot(p.x - at.x, p.y - at.y);
+      // Ending pointed at it, so she can reach it next turn; near it, lying along the line.
+      const bearing = Math.abs(wrapAngle(Math.atan2(at.y - p.y, at.x - p.x) - p.heading));
+      const aim = FLEET.aim * bearing * clamp01(d / FLEET.aimFrom);
+      const square = FLEET.square * Math.abs(wrapAngle(p.heading - at.heading)) * clamp01(1 - d / FLEET.squareFrom);
+      // Far off, she keeps steerage way: lying stopped with her station astern, she'd never come round to it.
+      const steerage = d > FLEET.squareFrom ? Math.max(0, (ship.stats ?? SHIP).minSpeed - cmd.v1) * FLEET.steerage : 0;
+      let crowd = 0;
+      for (const path of theirs) {
+        marks.forEach((t, m) => {
+          const q = m === marks.length - 1 ? p : poseAt(ship.pose, cmd, t);
+          const near = Math.hypot(q.x - path[m].x, q.y - path[m].y);
+          if (near < FLEET.keepClear) crowd = Math.max(crowd, FLEET.crowd * (1 - near / FLEET.keepClear));
+        });
+      }
+      const cost = d + aim + square + steerage + crowd;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = cmd;
+      }
+    }
+  }
+  return best ?? commandToward(ship, at.x, at.y);
+}
+
+/**
+ * Her course if she comes up to her station after sailing `dist` units of
+ * `cmd` (`t` seconds of it): the way taken off her over the last FLEET.brake
+ * units, then swinging to the line's heading where she lies. Null if that
+ * can't all be done this turn.
+ */
+function stopAt(ship, cmd, t, dist, at) {
+  const brake = Math.min(FLEET.brake, dist);
+  // Where along her course she begins to take the way off her.
+  const N = 120;
+  const marks = [{ ...ship.pose, t: 0, d: 0 }];
+  for (let k = 1; k <= N; k++) {
+    const tk = (k / N) * t;
+    const p = poseAt(ship.pose, cmd, tk);
+    const last = marks[marks.length - 1];
+    marks.push({ ...p, t: tk, d: last.d + Math.hypot(p.x - last.x, p.y - last.y) });
+  }
+  const total = marks[marks.length - 1].d;
+  const byDist = (d) => {
+    let i = 1;
+    while (i < marks.length - 1 && marks[i].d < d) i++;
+    const a = marks[i - 1];
+    const b = marks[i];
+    const k = b.d > a.d ? clamp01((d - a.d) / (b.d - a.d)) : 1;
+    return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), heading: a.heading + wrapAngle(b.heading - a.heading) * k, t: lerp(a.t, b.t, k) };
+  };
+  const from = byDist(total - brake);
+  const v = Math.max(2, speedAt(cmd, from.t));
+  const stop = from.t + (brake > 0 ? (2 * brake) / v : 0);
+  const there = byDist(total);
+  const swing = wrapAngle(at.heading - there.heading);
+  const done = stop + Math.abs(swing) / FLEET.pivot;
+  if (done > TURN_TIME) return null;
+  const path = samplePath((tt) => {
+    if (tt <= from.t) return { ...poseAt(ship.pose, cmd, tt), speed: speedAt(cmd, tt) };
+    if (tt <= stop) {
+      const u = (tt - from.t) / (stop - from.t);
+      const p = byDist(total - brake + brake * (1 - (1 - u) * (1 - u)));
+      return { ...p, speed: v * (1 - u) };
+    }
+    const u = Math.abs(swing) > 1e-6 ? clamp01(((tt - stop) * FLEET.pivot) / Math.abs(swing)) : 1;
+    return { x: lerp(there.x, at.x, u), y: lerp(there.y, at.y, u), heading: there.heading + swing * u, speed: 0 };
+  });
+  return {
+    cmd: { v0: ship.speed, v1: 0, script: true, path },
+    score: Math.abs(swing) + 0.15 * done + 0.1 * Math.hypot(there.x - at.x, there.y - at.y),
+  };
+}
+
+// ------------------------------------------------------------- deployment
+
+/**
+ * A side's deployment zone: a box `depth` deep toward the enemy (who lies
+ * along `facing`, radians) and `width` across, its middle at (x, y).
+ */
+export class Zone {
+  constructor(x, y, facing, depth = DEPLOY.depth, width = DEPLOY.width) {
+    this.x = x;
+    this.y = y;
+    this.facing = facing;
+    this.depth = depth;
+    this.width = width;
+  }
+
+  /** A world point as (a toward the enemy, b across), from the zone's middle. */
+  local(x, y) {
+    const c = Math.cos(this.facing);
+    const s = Math.sin(this.facing);
+    const dx = x - this.x;
+    const dy = y - this.y;
+    return { a: dx * c + dy * s, b: -dx * s + dy * c };
+  }
+
+  /** The world point at (a, b) from the zone's middle. */
+  world(a, b) {
+    const c = Math.cos(this.facing);
+    const s = Math.sin(this.facing);
+    return { x: this.x + a * c - b * s, y: this.y + a * s + b * c };
+  }
+
+  /** Whether a world point lies in the zone, `margin` in from its edges. */
+  contains(x, y, margin = 0) {
+    const l = this.local(x, y);
+    return Math.abs(l.a) <= this.depth / 2 - margin && Math.abs(l.b) <= this.width / 2 - margin;
+  }
+
+  /** Its four corners, in order round it. */
+  corners() {
+    const a = this.depth / 2;
+    const b = this.width / 2;
+    return [this.world(-a, -b), this.world(a, -b), this.world(a, b), this.world(-a, b)];
+  }
+
+  /** The point in the zone nearest (x, y), `margin` in from its edges. */
+  clamp(x, y, margin = 0) {
+    const l = this.local(x, y);
+    const a = this.depth / 2 - margin;
+    const b = this.width / 2 - margin;
+    return this.world(clamp(l.a, -a, a), clamp(l.b, -b, b));
+  }
+}
+
+/**
+ * The two sides' zones for a battle, on a line at `angle` (radians) from the
+ * Kestrel's to the Black Gannet's, open water (DEPLOY.gap) between them.
+ */
+export function deployZones(angle) {
+  const off = DEPLOY.gap / 2 + DEPLOY.depth / 2;
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  return { player: new Zone(-ux * off, -uy * off, angle), enemy: new Zone(ux * off, uy * off, angle + Math.PI) };
+}
+
+/** Whether all of a ship's hull lies within `zone`. */
+export function inZone(ship, zone) {
+  const c = Math.cos(ship.heading);
+  const s = Math.sin(ship.heading);
+  return HULL.outline.every(([lx, ly]) => zone.contains(ship.x + lx * c - ly * s, ship.y + lx * s + ly * c));
+}
+
+/** Whether `ship` lies clear of each of `others`, by DEPLOY.clear at least. */
+export function clearOf(ship, others) {
+  return others.every((o) => o === ship || hullsApart(ship, o, DEPLOY.clear) || hullGap(ship, o).dist >= DEPLOY.clear);
+}
+
+/** Lay `ships` in line astern of `flag`, each in her station on the flagship's heading. */
+export function layAstern(flag, ships) {
+  const depths = Line.depths(ships);
+  ships.forEach((s, k) => {
+    s.heading = flag.heading;
+    s.x = flag.x - Math.cos(flag.heading) * depths[k];
+    s.y = flag.y - Math.sin(flag.heading) * depths[k];
+    s.inLine = true;
+  });
+  flag.inLine = false;
+}
+
+/**
+ * A side's ships as they first lie in their zone: in line ahead along it,
+ * the line's middle at the zone's, turned in a little toward the enemy.
+ */
+export function layDefault(ships, zone) {
+  if (!ships.length) return;
+  const heading = zone.facing + Math.PI / 2 - DEPLOY.turnIn;
+  const half = (Line.depths(ships.slice(1)).pop() ?? 0) / 2;
+  const [flag, ...rest] = ships;
+  flag.heading = heading;
+  flag.x = zone.x + Math.cos(heading) * half;
+  flag.y = zone.y + Math.sin(heading) * half;
+  layAstern(flag, rest);
+  for (const s of ships) s.inLine = false;
+}
