@@ -125,8 +125,7 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
     range of round shot.
 
   **Before your first move** you can change shot for free. After that the guns must be drawn and reloaded (4.5
-  seconds) before they fire the new shot, and that side's button gets a gold border. A pop-up tells you when the
-  computer switches.
+  seconds) before they fire the new shot, and that side's button gets a gold border.
 
 ### Damage: water, crew, guns and masts
 

@@ -1201,7 +1201,7 @@ export class Game {
     const targets = this.ships.filter((s) => s !== from && canReceive(s, from.team) && !this.views[this.ships.indexOf(s)]?.gone);
     if (!targets.length) {
       const p = this.#project(from.x, 0, from.y);
-      this.ui.popup('No ship to send hands to', p.x, p.y - 40, 'sails');
+      this.ui.notice('No ship to send hands to', p.x, p.y - 40, 'sails');
       return;
     }
     this.picking = { from, targets };
@@ -1239,7 +1239,7 @@ export class Game {
         boats: `No boat free: ${terms.boats === 1 ? 'one' : terms.boats} away, one a ship`,
         hands: terms.max < 1 ? 'No hands to spare' : `She needs ${terms.min}: you can spare ${terms.max}`,
       }[terms.why];
-      this.ui.popup(why, at.x, at.y - 40, 'sails');
+      this.ui.notice(why, at.x, at.y - 40, 'sails');
       return;
     }
     const n = Math.max(terms.min, Math.min(terms.max, order?.n ?? (to.alive ? Math.min(5, terms.max) : terms.min)));

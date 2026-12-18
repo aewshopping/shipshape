@@ -54,6 +54,10 @@ export class UI {
     this.titleHTML = this.overlay.innerHTML; // the start screen, to bring back from the menu
     this.youTag = $('.card.player .tag');
     this.labels = $('#labels');
+    // The battle's chatter (Holed! Raked! 3 killed, Grappled!, Boat away ...) is still worked out by
+    // game.js and handed to `popup`, but NOT CURRENTLY SHOWN: the writing hid the action. Set this
+    // true to bring it back; it's meant to become a choice in the battle settings one day.
+    this.chatter = false;
     this.shipBars = new Map();
     this.fleets = { player: $('.card.player .card-fleet'), enemy: $('.card.enemy .card-fleet') };
     this.fleetKeys = { player: '', enemy: '' };
@@ -690,7 +694,19 @@ export class UI {
     this.shipBars.clear();
   }
 
+  /**
+   * A line of the battle's chatter, floating up over the map and fading.
+   * Shown only while `chatter` is on (for now it's off: see the constructor).
+   */
   popup(text, x, y, cls = '') {
+    if (this.chatter) this.notice(text, x, y, cls);
+  }
+
+  /**
+   * A word floating up over the map, shown whatever `chatter` says: kept for
+   * telling a captain why a tap of his did nothing.
+   */
+  notice(text, x, y, cls = '') {
     const el = document.createElement('div');
     el.className = `popup ${cls}`;
     el.textContent = text;
