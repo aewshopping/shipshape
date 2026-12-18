@@ -233,10 +233,6 @@ export function drawRaft(ctx, raft, { x, y, s, time, toward = null }) {
     const [fx, fy] = at(u, v);
     ctx.fillRect(Math.round(fx - n / 2), Math.round(fy - n / 2), n, n);
   }
-  // The mast and its sail behind them all, so no man is ever hidden by the canvas.
-  const [fx0, fy0] = at(plan.mast.u, plan.mast.v);
-  const sp = sailSprite(raft, Math.floor(time * 2 + raft.id) % 2);
-  ctx.drawImage(sp.cv, 0, 0, sp.w, sp.h, Math.round(fx0 - sp.ax * d), Math.round(fy0 - sp.ay * d), sp.w * d, sp.h * d);
   // The men, nearer the bottom of the screen in front, and the man on his cask over all.
   const hopeful = toward == null ? null : viewFor(toward);
   const items = raft.men.map((c, i) => {
@@ -273,5 +269,9 @@ export function drawRaft(ctx, raft, { x, y, s, time, toward = null }) {
       ctx.fillRect(rx, ry + n, 3 * n, n);
     }
   }
+  // The mast and its sail last: seen from above, the canvas hangs over the men.
+  const [fx0, fy0] = at(plan.mast.u, plan.mast.v);
+  const sp = sailSprite(raft, Math.floor(time * 2 + raft.id) % 2);
+  ctx.drawImage(sp.cv, 0, 0, sp.w, sp.h, Math.round(fx0 - sp.ax * d), Math.round(fy0 - sp.ay * d), sp.w * d, sp.h * d);
   ctx.setTransform(m0);
 }
