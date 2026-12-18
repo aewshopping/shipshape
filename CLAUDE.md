@@ -73,13 +73,18 @@ code is expected to match it.
   spare before making a canvas. Out of canvas memory, `canvasOf` clears what it can (`onShortage`) rather than throw,
   and `main.js` keeps the loop running if a frame does throw.
 * **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above at the map's scale
-  (`shipView.js`) from the sheets in `ART`: her deck (`deckAt` in `sprites.js`: planking, rail in her side's colour,
-  gunports, hatches, pumps, the wheel, figurehead and lantern) for her sun bin, then the water over her deck as it
-  rises (`FLOODS` steps; it pools in her waist first, `floodsAt`), wreckage (a fallen mast, `fallenAt`, stumps,
+  (`shipView.js`) from the sheets in `ART`. She is a frigate, drawn to her lines (`deckHalfWidth`, `HULL.lines`):
+  her deck (`deckAt` in `sprites.js`: planking, the quarterdeck and forecastle paler, a step up, with ladders at each
+  break, rail in her side's colour, gunports, the open hatch with its stair and the grating, pumps, the foot of the
+  wheel and the binnacle, figurehead, lantern) for her sun bin, then the water over her deck as her hold fills (four
+  looks, `FLOODS`, each shown from a share of her hold, `floodStage`; it pools in her waist first, `floodsAt`, and at
+  the last stands in her hatch and grating too), wreckage (a fallen mast, `fallenAt`, stumps,
   smashed pumps), her damage layer, shot streaks (`#traces`, fading by real time, `TRACE`, not the battle's clock,
-  which stops while the captains plan), water welling through her leaks and flying from her pumps (`#waterworks`), her guns, her men, then her rig a mast at a time
-  (`RIG_PARTS`, `rigAt`; dithered thin while her men are shown, so they show through), her colours, and the marks
-  over her guns. Her rail, pennant and ensign come from `colours(ship)` (a prize wears her captor's; her sails stay her
+  which stops while the captains plan), water welling through her leaks and flying from her pumps (`#waterworks`), her guns, her men with the
+  shot piled by each gun and the wheel (upright sprites, `fittingsOf`; the wheel edge on, half turned or face on by her
+  heading on the screen), then her rig a mast at a time (`RIG_PARTS`, `rigAt`: solid canvas, yard, braces and top,
+  the canvas cut down as it's shot away), her colours (the ensign on her port quarter, its shadow drawn with hers, and
+  the pennant from her main masthead), and the marks over her guns. Her rail, pennant and ensign come from `colours(ship)` (a prize wears her captor's; her sails stay her
   own). The damage layer (`#damage`) is one canvas on her pixels' grid: the blood pools (`#bleed`, spreading in steps,
   only on bare boards of her plan, `ART.bare`; kept for the whole battle, and a dithered stain where water covers them) and each hole in `board.holes` stamped from
   `ART.bits` (a leak, a patch, a buried ball, or above water a `scar`: a gap smashed through her rail and pieces of
@@ -96,7 +101,7 @@ code is expected to match it.
   (`!d.aboard`, fewer than `maxWounds`) for `reviveTime` seconds of work (`d.care.t`), then `#revive` (half the
   time) or sets `care.drag` and shoves him to the rail; anyone else is shoved over at once. Over the side he's
   `c.gone` (dead and no longer on deck): anything that draws or counts the dead must skip `gone` men. A man's
-  `wounds` (0, 1 a wooden leg, 2 an arm gone too) and `fitness(c)` (`shipboard.js`, 1 less `woundPenalty` a wound)
+  `wounds` (0, 1 a wooden leg, 2 two wooden legs) and `fitness(c)` (`shipboard.js`, 1 less `woundPenalty` a wound)
   scale everything he does: `#walk`, gun loading (`g.hands`, the crew's summed fitness: they work at their mean
   pace), `#gunTimes`, pumps (`p.crew` sums fitness), carpenters, riggers, musket reloads, CPR and
   `boarding.#strength`. `c.falls` counts his deaths (blood pools are keyed by it). The board queues `notices`, which
@@ -304,7 +309,10 @@ code is expected to match it.
   `hitbox.js`) gives the narrowest gap between two hulls and the nearest point of each in both frames.
   `toLocal(ship, x, y)` (in `hitbox.js`) and `toWorld` (in `combat.js`) convert between frames. A direction
   converts by subtracting the heading from its angle.
-* Gun positions along the hull are `GUNS.xs`; masts are `MASTS[].x`; pumps are `HOLD.pumps`.
+* Gun positions along the hull are `GUNS.xs`; masts are `MASTS[].x`; pumps are `HOLD.pumps`. The quarterdeck runs aft
+  of `DECK.quarterdeck` and the forecastle forward of `DECK.forecastle`; a man goes between them and the waist only
+  by a ladder (`DECK.ladders`, `viaLadder` in `#walk`). Her breadth is `deckHalfWidth`, along `HULL.lines`;
+  `HULL.outline` is a few corners on those lines, for the hull tests only.
 
 ## Adding things: checklists
 

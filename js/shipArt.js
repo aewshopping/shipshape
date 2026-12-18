@@ -9,19 +9,19 @@
 // Bottom to top: her deck, the water rising over it, her stumps and wrecks,
 // her bloodstains and shot holes (her own picture, painted only when a man
 // falls or a ball strikes), the streaks of shot across her, her guns, her
-// people upright on the screen, her rig over them (thinned up close, so they
-// show through it), her colours. Further out the men are dots, and a little
-// flag marks her.
+// people upright on the screen with the wheel and the shot piled by her guns,
+// her rig over them, solid canvas, her colours. Further out the men are dots,
+// and a little flag marks her.
 //
 // Everything here only draws the rules' state; where her guns, pumps, masts
 // and wheel stand follows the deck plan in shipboard.js.
 
 import { deckHalfWidth } from './shipboard.js';
-import { CREW, GRAPPLE, GUNS } from './config.js';
+import { CREW, GRAPPLE, GUNS, HELM } from './config.js';
 import { RAMPS, word } from './palette.js';
 import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
-  ART, bake, floodsAt, SHIP_CELL, RIG_CELL, GUN_CELL, RIG_PARTS, FLOODS, SCAR, HOLE,
+  ART, bake, floodsAt, floodStage, floodLimit, SHIP_CELL, RIG_CELL, GUN_CELL, RIG_PARTS, SCAR, HOLE,
   ENSIGN, PENNANT, MARK, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
 import { drawMan, drawFallen, dotColour, viewFor } from './crewArt.js';
@@ -41,9 +41,10 @@ const WRECK_INBOARD = 1.2; // units a dismounted gun lies inboard of her port, a
 const TRAIN_RATE = 1.5;    // how briskly the gun crews train round toward the enemy (fraction a second, eased)
 const TRAIN_REACH = 1.3;   // they start training on an enemy this many times the guns' longest range off
 const FLAG_BEAT = 0.16;    // seconds a frame of her colours' flutter
-const ENSIGN_X = -17.35;   // her ensign staff, over the taffrail
 const HULL_SHADOW = 0.9;   // units her hull's shadow falls from her, and her rig's
 const RIG_SHADOW = 2.6;
+const FLAG_SHADOW = 1.6;   // and her ensign's, from the head of its staff
+const PILE_AT = { fwd: 1.55, inboard: 1.1 }; // units forward of each gun and in from her rail the shot is piled
 const POOL = { grow: 0.6, steps: 5 }; // seconds a pool of blood takes to spread a step, and its steps
 
 /** How far back inboard a gun stands, 0 to 1: she leaps back as she fires, and her crew run her out once she's loaded. */
@@ -135,6 +136,53 @@ function marksOf() {
     burst: gridSprite(['....o....', '...oYo...', 'o..oWo..o', '.ooYWYoo.', 'oYWWWWWYo', '.ooYWYoo.', 'o..oWo..o', '...oYo...', '....o....'], STAR),
   };
   return marks;
+}
+
+const PILE = ['...h...', '..hdh..', '.hdhdh.', 'hdhdhdh', '.ssssss'];
+let fittings = null;
+
+/**
+ * The things on her deck drawn upright like the men (made at first need): a
+ * pile of shot, side on, four balls, three on them, then two and one, its
+ * shadow at its foot; and her wheel, its foot on the deck and its hub at a
+ * man's waist, seen edge on, half turned and face on, with its stand.
+ */
+function fittingsOf() {
+  if (fittings) return fittings;
+  const wheel = (squash) => {
+    const rows = [];
+    for (let j = -9; j <= -1; j++) {
+      let row = '';
+      for (let i = -4; i <= 4; i++) {
+        const cj = j + 5; // from the hub
+        const fi = squash ? i / squash : null;
+        let ch = '.';
+        if (squash === 0) {
+          // Edge on: the rim a thin upright bar, a handle above and below, the hub's end showing.
+          if (i === 0 && Math.abs(cj) <= 3) ch = cj < 0 ? 'l' : 'm';
+          else if (i === 0 && Math.abs(cj) === 4) ch = 'd';
+          else if (i === -1 && cj === 0) ch = 'G';
+          else if (i === 0 && j >= -4) ch = 'd';
+        } else {
+          const dd = Math.hypot(fi, cj);
+          const spoke = fi === 0 || cj === 0 || Math.abs(Math.abs(fi) - Math.abs(cj)) < 0.5 / squash;
+          if (dd < 1) ch = 'G';
+          else if (dd > 2.4 && dd < 3.4) ch = fi + cj < 0 ? 'l' : 'm';
+          else if (spoke && dd <= 2.4) ch = 'l';
+          else if (spoke && dd >= 3.4 && dd < 4.6) ch = 'd';
+          else if (j >= -4 && Math.abs(i) <= (squash > 0.75 ? 1 : 0)) ch = i === 0 ? 'd' : 'm';
+        }
+        row += ch;
+      }
+      rows.push(row);
+    }
+    return gridSprite(rows, { l: R.wood[2], m: R.wood[1], d: R.wood[0], G: R.gold[3] });
+  };
+  fittings = {
+    pile: gridSprite(PILE, { h: R.iron[3], d: R.iron[1], s: R.wood[2] }),
+    wheel: [wheel(0), wheel(0.5), wheel(1)], // edge on, half turned, face on
+  };
+  return fittings;
 }
 
 const rings = new Map();
@@ -237,6 +285,12 @@ export class ShipArt {
     ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X + ux * RIG_SHADOW, Y + uy * RIG_SHADOW, rot, d);
     this.#rig(ctx, ship, ART.extras, ART.rigShadow[0], ART.rigShadow[1]);
+    if (!ship.struck && ship.side) {
+      ShipArt.#frame(ctx, X + ux * FLAG_SHADOW, Y + uy * FLAG_SHADOW, rot, d);
+      const F = ART.colours;
+      const [ex, ey] = this.#ensignAt();
+      ctx.drawImage(F.atlas, this.#flagFrame(ship) * ENSIGN.w, F.shadowY, ENSIGN.w, ENSIGN.h, ex, ey, ENSIGN.w, ENSIGN.h);
+    }
     ShipArt.#frame(ctx, X + ux * HULL_SHADOW, Y + uy * HULL_SHADOW, rot, d);
     ctx.drawImage(ART.extras, ART.hullShadow[0], ART.hullShadow[1], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
     ctx.imageSmoothingEnabled = false;
@@ -269,7 +323,7 @@ export class ShipArt {
     ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X, Y, rot, d);
     ctx.drawImage(ART.decks, bin * S.w, ART.deckRow[rail], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
-    const flood = Math.round(Math.min(1, b.floodFrac) * FLOODS);
+    const flood = floodStage(b.floodFrac);
     if (flood > 0) ctx.drawImage(ART.extras, ART.floodX(flood), 0, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
     this.#wrecks(ctx, ship, sail);
     if (sink < 0.5) {
@@ -287,11 +341,10 @@ export class ShipArt {
     const sn = Math.sin(rot);
     const k = s * pr;
     const at = (lx, ly) => [X + (lx * cs - ly * sn) * k, Y + (lx * sn + ly * cs) * k];
-    if (sink < 0.5) this.#crew(ctx, ship, at, d, men);
+    if (sink < 0.5) this.#crew(ctx, ship, at, d, men, rot);
     ShipArt.#frame(ctx, X, Y, rot, d);
     ctx.imageSmoothingEnabled = d < 1;
-    const ri = ART.rigRow[sail];
-    this.#rig(ctx, ship, ART.rigs, bin * RIG_CELL.w, men ? ri[1] : ri[0]);
+    this.#rig(ctx, ship, ART.rigs, bin * RIG_CELL.w, ART.rigRow[sail]);
     this.#colours(ctx, ship, rail);
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(m);
@@ -315,22 +368,21 @@ export class ShipArt {
 
   /**
    * Her rig, mast by mast, from `atlas` with her rig's picture at (sx, sy):
-   * the masthead and yard of each mast standing, and its canvas cut down from
-   * the ends of the yard as it's shot away. A mast gone has none.
+   * the yard and braces and the masthead of each mast standing, and its
+   * canvas cut down from the ends of the yard as it's shot away. A mast gone
+   * has none.
    */
   #rig(ctx, ship, atlas, sx, sy) {
     const C = RIG_CELL;
+    const cut = (x0, x1, y0, y1) => ctx.drawImage(atlas, sx + x0, sy + y0, x1 - x0, y1 - y0, x0 - C.ox, y0 - C.oy, x1 - x0, y1 - y0);
     for (const mast of ship.board.masts) {
       if (!mast.up) continue;
       const part = RIG_PARTS[mast.id];
-      const [h0, h1] = part.head;
-      ctx.drawImage(atlas, sx + h0, sy, h1 - h0, C.h, h0 - C.ox, -C.oy, h1 - h0, C.h);
-      const half = Math.ceil(mast.yard * Math.max(0, Math.min(1, mast.cloth)) * 0.95 * U);
-      if (half < 1) continue;
-      const [s0, s1] = part.sail;
-      const v0 = Math.max(0, C.oy - half);
-      const v1 = Math.min(C.h, C.oy + half);
-      ctx.drawImage(atlas, sx + s0, sy + v0, s1 - s0, v1 - v0, s0 - C.ox, v0 - C.oy, s1 - s0, v1 - v0);
+      cut(part.rope[0], part.rope[1], 0, C.h);
+      const half = Math.ceil(mast.yard * Math.max(0, Math.min(1, mast.cloth)) * U);
+      if (half >= 1) cut(part.sail[0], part.sail[1], Math.max(0, C.oy - half), Math.min(C.h, C.oy + half));
+      const [t0, t1, t2, t3] = part.top;
+      cut(t0, t1, t2, t3);
     }
   }
 
@@ -352,18 +404,28 @@ export class ShipArt {
     }
   }
 
-  /** Her ensign at the stern and pennant at the mainmast head, in her colours (her captor's, for a prize), fluttering; hauled down when she strikes. */
+  /** Which frame of their flutter her colours are in. */
+  #flagFrame(ship, k = 0) {
+    const beat = Math.floor(this.time / FLAG_BEAT) + ship.id * 3 + k;
+    return ((beat % ENSIGN.frames) + ENSIGN.frames) % ENSIGN.frames;
+  }
+
+  /** Where her ensign's picture goes, in pixels of her own frame: the foot of its staff on her port quarter. */
+  #ensignAt() {
+    return [Math.round(ENSIGN.at[0] * U) - ENSIGN.w + 1, Math.round(ENSIGN.at[1] * U) - ENSIGN.h + 1];
+  }
+
+  /** Her ensign at her port quarter and pennant at the mainmast head, in her colours (her captor's, for a prize), fluttering; hauled down when she strikes. */
   #colours(ctx, ship, rail) {
     if (ship.struck || !ship.side) return;
     const F = ART.colours;
     const row = F.row[rail];
-    const beat = Math.floor(this.time / FLAG_BEAT) + ship.id * 3;
-    const fe = ((beat % ENSIGN.frames) + ENSIGN.frames) % ENSIGN.frames;
-    ctx.drawImage(F.atlas, fe * ENSIGN.w, row, ENSIGN.w, ENSIGN.h, Math.round(ENSIGN_X * U) - ENSIGN.w + 1, -4, ENSIGN.w, ENSIGN.h);
+    const [ex, ey] = this.#ensignAt();
+    ctx.drawImage(F.atlas, this.#flagFrame(ship) * ENSIGN.w, row, ENSIGN.w, ENSIGN.h, ex, ey, ENSIGN.w, ENSIGN.h);
     const main = ship.board.masts[1];
     if (!main?.up) return;
-    const fp = (((beat + 1) % PENNANT.frames) + PENNANT.frames) % PENNANT.frames;
-    ctx.drawImage(F.atlas, F.pennantX + fp * PENNANT.w, row, PENNANT.w, PENNANT.h, Math.round(main.x * U) - PENNANT.w + 1, -2, PENNANT.w, PENNANT.h);
+    const fp = this.#flagFrame(ship, 1) % PENNANT.frames;
+    ctx.drawImage(F.atlas, F.pennantX + fp * PENNANT.w, row, PENNANT.w, PENNANT.h, Math.round(main.x * U) - 2 - PENNANT.w + 1, -PENNANT.mid, PENNANT.w, PENNANT.h);
   }
 
   /**
@@ -386,7 +448,7 @@ export class ShipArt {
     this.poolsChanged = false;
     const { w, h, ox, oy } = S;
     const words = new Uint32Array(w * h);
-    const lim = (flood / FLOODS) * 1.05;
+    const lim = floodLimit(flood);
     const mask = ART.bare;
     const cols = [word(R.blood[0]), word(R.red[0]), word(R.blood[1])];
     for (const pool of this.pools.values()) {
@@ -587,11 +649,12 @@ export class ShipArt {
 
   /**
    * Her crew, upright on the screen whichever way she heads: the fallen lying
-   * where they dropped, then the living, drawn from the top of the screen
-   * down so nearer men stand in front, each in the attitude of his work.
-   * Further off, a dot of each man's jersey.
+   * where they dropped, then the living, with her wheel and the shot piled by
+   * her guns, drawn from the top of the screen down so nearer men stand in
+   * front, each in the attitude of his work. Further off, a dot of each man's
+   * jersey.
    */
-  #crew(ctx, ship, at, d, men) {
+  #crew(ctx, ship, at, d, men, rot) {
     const b = ship.board;
     const people = b.onDeck().filter((c) => !c.gone); // the dead put over the side are gone
     if (!men) {
@@ -615,8 +678,24 @@ export class ShipArt {
       const [px, py] = at(c.x, c.y);
       standing.push({ c, px, py });
     }
+    const F = fittingsOf();
+    for (const g of b.guns) {
+      const out = Math.sign(g.y);
+      const x = g.x + PILE_AT.fwd;
+      const [px, py] = at(x, out * (deckHalfWidth(x) - PILE_AT.inboard));
+      standing.push({ sp: F.pile, px, py });
+    }
+    // The wheel turns its face to the screen as her heading comes round toward up or down it.
+    const across = Math.abs(Math.sin(rot));
+    const [wx, wy] = at(HELM.x, 0);
+    standing.push({ sp: F.wheel[across < 0.38 ? 0 : across < 0.85 ? 1 : 2], px: wx, py: wy });
     standing.sort((a, q) => a.py - q.py);
-    for (const { c, px, py } of standing) {
+    for (const { c, sp, px, py } of standing) {
+      if (sp) {
+        // Upright, its foot on the deck at (px, py).
+        ctx.drawImage(sp.cv, Math.round(px - (sp.w / 2) * n), Math.round(py - (sp.h - 1) * n), sp.w * n, sp.h * n);
+        continue;
+      }
       const view = this.#view(c, ship);
       let y = py;
       if (c.swing) {
@@ -890,7 +969,7 @@ export class ShipArt {
     ctx.stroke();
     for (const m of ship.board.masts) {
       if (!m.up) continue;
-      const half = m.yard * Math.max(0.2, m.cloth) * 0.95;
+      const half = m.yard * Math.max(0.2, m.cloth);
       ctx.beginPath();
       ctx.moveTo(...T(m.x - 0.1, -half));
       ctx.quadraticCurveTo(...T(m.x - 0.1 + 2.5, 0), ...T(m.x - 0.1, half));
@@ -917,17 +996,18 @@ function nearest(c, men) {
   return best;
 }
 
-/** The hull as drawn for the planned end of a move, in ship-local units: near enough the outline hits are traced against (hitbox.js). */
+/** Her lines as points round her, stern to stem along her port side and back along her starboard, in ship-local units. */
+const LINE_POINTS = (() => {
+  const xs = [];
+  for (let x = -16.5; x < 17.5; x += 0.5) xs.push(x);
+  xs.push(17.5);
+  return [...xs.map((x) => [x, -deckHalfWidth(x)]), ...xs.reverse().map((x) => [x, deckHalfWidth(x)])];
+})();
+
+/** The hull as drawn for the planned end of a move: her lines, which the outline hulls are tested by (hitbox.js) follows. */
 function hullPath(ctx, T) {
-  const p = (x, y) => T(x, y);
   ctx.beginPath();
-  ctx.moveTo(...p(-16, -4.6));
-  ctx.lineTo(...p(-14.5, -5.4));
-  ctx.bezierCurveTo(...p(-6, -6), ...p(4, -6), ...p(9, -4.6));
-  ctx.quadraticCurveTo(...p(14, -2.6), ...p(17.5, 0));
-  ctx.quadraticCurveTo(...p(14, 2.6), ...p(9, 4.6));
-  ctx.bezierCurveTo(...p(4, 6), ...p(-6, 6), ...p(-14.5, 5.4));
-  ctx.lineTo(...p(-16, 4.6));
+  LINE_POINTS.forEach(([x, y], k) => (k ? ctx.lineTo(...T(x, y)) : ctx.moveTo(...T(x, y))));
   ctx.closePath();
 }
 

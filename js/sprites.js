@@ -1,39 +1,62 @@
 // Every picture of a ship and what she carries, painted once when the game
 // loads and kept, each kind in one atlas: her deck lit for each of the 16
 // headings to the sun, in either side's colours; her rig over it, mast by
-// mast, in her own canvas, whole and (up close) thinned so her people show
-// through; the shadows of hull and rig; the water rising over her deck in
-// steps; her guns, lit for each heading; a stump and a mast gone by the
+// mast, in her own canvas, solid, with its braces; the shadows of hull and
+// rig; the water rising over her deck in four looks; her guns, lit for each heading; a stump and a mast gone by the
 // board; a wrecked pump; shot holes, leaks, patches and the splintered gaps a
 // ball smashes through her rail; her colours in a few frames of flutter; and
 // puffs of powder smoke. A frame only stamps these. The crew have their own
 // atlas (crewArt.js).
 //
+// She is a frigate: long and lean, a quarterdeck and a forecastle a step up
+// from her waist with ladders at each break, an open hatch with a stair down
+// into her hold and a grating over it forward, a lantern over her taffrail.
+//
 // Everything is painted at ART_UNIT pixels of art to a unit, from the ramps of
 // palette.js by name and tone, never fixed colours, so a night's palette can
 // be baked the same way. The shapes follow the deck plan's (shipboard.js and
-// config.js): her hull, masts, guns, pumps and wheel stand where the rules say.
+// config.js): her hull, masts, guns, pumps, ladders and wheel stand where the
+// rules say.
 
 import { RAMPS, word } from './palette.js';
 import { ART_UNIT as U, BINS, SUN_UP, SUN_FLAT, hash } from './pixels.js';
+import { GUNS, MASTS, HELM, HOLD, HULL, DECK } from './config.js';
 import { deckHalfWidth } from './shipboard.js';
-import { GUNS, MASTS, HELM, HOLD } from './config.js';
 
 const TAU = Math.PI * 2;
 let R = RAMPS; // the ramps being painted with
 
 /** Her deck plan's picture: the box round her (bowsprit to lantern, the yards and a fallen spar either side), her middle at (ox, oy). */
 export const SHIP_CELL = Object.freeze({ w: 232, h: 112, ox: 116, oy: 56 });
-/** Her rig's picture: the three masts with their yards and sails. */
-export const RIG_CELL = Object.freeze({ w: 112, h: 90, ox: 56, oy: 45 });
+/** Her rig's picture: the three masts with their yards, sails and braces. */
+export const RIG_CELL = Object.freeze({ w: 132, h: 84, ox: 75, oy: 42 });
 /** A gun, her muzzle toward +x, her trunnions at (ox, oy). */
-export const GUN_CELL = Object.freeze({ w: 14, h: 8, ox: 6, oy: 4 });
-/** How many steps the water rising over her deck is drawn in. */
-export const FLOODS = 8;
+export const GUN_CELL = Object.freeze({ w: 16, h: 8, ox: 7, oy: 4 });
+/**
+ * The water over her deck, in four looks, each shown only once her hold is
+ * that full (`from`, a share of what she holds; she founders when it's full),
+ * so a ship merely holed keeps a dry deck and one about to founder is awash.
+ * `step` is how far up her deck the water has come, in eighths (`floodsAt`).
+ * At the last her hatch and grating stand full of water too.
+ */
+const FLOOD_STAGES = Object.freeze([{ from: 0.4, step: 2 }, { from: 0.65, step: 3 }, { from: 0.82, step: 5 }, { from: 0.93, step: 6 }]);
+export const FLOODS = FLOOD_STAGES.length;
+
+/** Which look of the water over her deck goes with her hold `frac` full: 0 (dry) to FLOODS. */
+export function floodStage(frac) {
+  let k = 0;
+  while (k < FLOODS && frac >= FLOOD_STAGES[k].from) k++;
+  return k;
+}
+
+/** How high the water stands over her deck at look `k`, on the scale of `floodsAt`. */
+export const floodLimit = (k) => (k ? (FLOOD_STAGES[k - 1].step / 8) * 1.05 : -Infinity);
 export const SCAR = Object.freeze({ w: 16, h: 12, kinds: 6 });
 export const HOLE = Object.freeze({ w: 8, h: 8 });
-export const ENSIGN = Object.freeze({ w: 16, h: 9, frames: 4 });
-export const PENNANT = Object.freeze({ w: 26, h: 5, frames: 4 });
+/** Her ensign, streaming aft and to port from its staff, whose foot is the picture's bottom right pixel; the staff stands at `at` (units) on her port quarter, clear of the lantern. */
+export const ENSIGN = Object.freeze({ w: 18, h: 13, frames: 4, at: Object.freeze([-16.1, -1.4]) });
+/** Her pennant, streaming aft from the main masthead, its hoist at the right, its middle row at `mid`. */
+export const PENNANT = Object.freeze({ w: 30, h: 7, frames: 4, mid: 3 });
 export const BOAT_PENNANT = Object.freeze({ w: 12, h: 3, frames: 4 });
 export const MARK = Object.freeze({ w: 8, h: 8 });
 export const PUFF_SIZES = Object.freeze([3, 5, 7, 9, 11, 13, 15, 19, 23, 27, 31]);
@@ -46,7 +69,13 @@ export const SAIL_RAMP = Object.freeze({ player: 'canvas', enemy: 'dusk' });
 const TEAMS = Object.keys(TEAM_RAMP);
 
 /** How far her sails belly forward of the yard at their middle, in units. */
-const BELLY = 2.6;
+const BELLY = 2.6 * 0.9;
+
+/** Her lines (config.js): where her stern and stem are. */
+const LINES = HULL.lines;
+
+/** Whether a point of her deck is on the quarterdeck or forecastle, a step above her waist. */
+const raisedAt = (lx) => lx < DECK.quarterdeck || lx > DECK.forecastle;
 
 /** What was baked, once it has been (`bake`). */
 export const ART = { ready: false };
@@ -111,7 +140,7 @@ function swell(lx, ly, k) {
  */
 export function floodsAt(lx, ly) {
   const hw = Math.max(0.5, deckHalfWidth(lx));
-  const raised = lx < -8 || lx > 9.5 ? 0.12 : 0;
+  const raised = raisedAt(lx) ? 0.12 : 0;
   return 0.5 * Math.abs(lx - 1) / 17 + 0.25 * Math.abs(ly) / hw + raised + 0.28 * swell(lx, ly, 9) - 0.05;
 }
 
@@ -139,67 +168,123 @@ function pumpAt(dx, dy, turn, sx, sy) {
   return null;
 }
 
+/** The ladders at the breaks of her raised decks, each running down toward the waist. */
+const LADDERS = DECK.ladders.map(([x, y, dir]) => ({ x, y, dir }));
+
 /**
  * What her deck shows at pixel (i, j) of her picture, (lx, ly) of her own
  * frame, lit by a sun toward (sx, sy): [ramp, tone, bare] (bare: open
- * planking, where blood may soak in), or null for the sea. `rail` is her
- * side's ramp. Her masts stand up through it; her sails are her rig.
+ * planking, where blood may soak in and the water spreads), or null for the
+ * sea. `rail` is her side's ramp. `awash`: her hold all but full, water stands
+ * in her hatch and under her grating. Her masts stand up through it; her sails
+ * are her rig; the wheel, her guns and the shot by them stand on it upright
+ * (shipArt.js).
  */
-function deckAt(i, j, lx, ly, sx, sy, rail) {
-  for (const m of MASTS) {
-    const dx = lx - m.x;
-    if (dx * dx + ly * ly < 0.42) {
-      const lit = (dx * sx + ly * sy) / 0.65;
-      return ['wood', lit > 0.3 ? 6 : lit < -0.3 ? 3 : 5];
-    }
-  }
-  // The bowsprit run out over her stem, an iron band where it's seated; her
-  // gilded figurehead under it, wider, so the gold shows either side.
-  if (lx > 16.1 && lx < 19.7 && Math.abs(ly) < 0.28) {
-    if (lx < 16.4) return ['iron', 1];
-    return ['wood', ly * sy > 0 ? 5 : 3];
-  }
-  if (lx > 16.6 && lx < 18 && Math.abs(ly) < 0.62 - 0.3 * (lx - 16.6)) return ['gold', ly * sy > 0 ? 3 : 1];
-  // Her stern lantern, over the taffrail.
-  const ld = Math.hypot(lx + 16.75, ly);
-  if (ld < 0.42) return ['gold', ld < 0.2 ? 3 : 2];
+function deckAt(i, j, lx, ly, sx, sy, rail, awash = false) {
   const hw = deckHalfWidth(lx);
-  if (hw <= 0 || Math.abs(ly) > hw || lx < -16.5) return null;
-  // Her side, lit where it faces the sun: across her stern, or down either side.
+  if (lx < LINES.stern || lx > LINES.stem) {
+    // The bowsprit run out over her stem, her gilded figurehead under it.
+    if (lx > LINES.stem - 0.3 && lx < LINES.stem + 3.6 && Math.abs(ly) < 0.22) return ['wood', ly * sy > 0 ? 5 : 3];
+    if (lx > LINES.stem - 0.2 && lx < LINES.stem + 0.9 && Math.abs(ly) < 0.4) return ['gold', ly * sy > 0 ? 3 : 1];
+    return null;
+  }
   let d = hw - Math.abs(ly);
+  if (d < 0) return null;
+  // Her side, lit where it faces the sun: across her stern, or down either side.
   let lean;
-  if (lx + 16.5 < d) {
-    d = lx + 16.5;
+  if (lx - LINES.stern < d) {
+    d = lx - LINES.stern;
     lean = -sx;
   } else {
     const slope = (deckHalfWidth(lx + 0.1) - deckHalfWidth(lx - 0.1)) / 0.2;
     lean = (-slope * sx + Math.sign(ly) * sy) / Math.hypot(slope, 1);
   }
-  const lit = lean > 0.35 ? 1 : lean < -0.35 ? -1 : 0;
-  if (d < 0.5) {
-    // A gunport through her rail where each gun runs out.
-    if (lx + 16.5 > 0.5) for (const gx of GUNS.xs) if (Math.abs(lx - gx) < 0.32) return ['wood', 0];
-    return d < 0.2 ? [rail, 0] : [rail, 2 + lit];
+  if (d < 0.2) return [rail, lean > 0.3 ? 3 : lean < -0.3 ? 1 : 2];
+  if (d < 0.55) {
+    // A gunport through her bulwark where each gun runs out.
+    if (lx - LINES.stern > 0.5) for (const gx of GUNS.xs) if (Math.abs(lx - gx) < 0.32) return ['wood', 0];
+    return ['wood', lean > 0.3 ? 2 : 3]; // the inside of her bulwark, in shade on the sun's side
   }
-  if (d < 0.75) return ['wood', lean < -0.2 ? 5 : 3]; // the inside of her bulwark, lit on the far side
+  const raised = raisedAt(lx);
+  // Ladders at the breaks: treads stepping down toward the waist, stringers either side.
+  for (const L of LADDERS) {
+    const along = (lx - L.x) * L.dir;
+    if (along >= -0.05 && along < DECK.ladderRun && Math.abs(ly - L.y) < 0.75) {
+      if (Math.abs(ly - L.y) > 0.58) return ['wood', 1];
+      const step = Math.floor(along / 0.35);
+      if (along - step * 0.35 > 0.24) return ['wood', 1];
+      return ['wood', Math.max(2, 5 - step)];
+    }
+  }
+  // The break itself: a rail along her raised deck's edge, its shadow falling on the waist below.
+  for (const [bx, dir] of [[DECK.quarterdeck, 1], [DECK.forecastle, -1]]) {
+    const along = (lx - bx) * dir;
+    if (along > -0.25 && along <= 0) return ['wood', 1];
+    if (along > 0 && along < (dir > 0 ? 0.45 : 0.2)) return ['wood', 2];
+  }
+  // Her bulwark's shadow along the sunward rail.
+  if (lean > 0.3 && d < 0.85) return ['wood', 2];
+  // The main hatch, open, a stair going down toward her bow into the dark of her hold.
+  const H = DECK.hatch;
+  const hx = lx - (H.x - H.l / 2);
+  if (hx > 0 && hx < H.l && Math.abs(ly) < H.w / 2) {
+    const e = Math.min(hx, H.l - hx, H.w / 2 - Math.abs(ly));
+    if (e < 0.22) return ['wood', (ly * sy > 0 && e === H.w / 2 - Math.abs(ly)) || hx < 0.22 ? 1 : 4];
+    const deep = (hx - 0.22) / (H.l - 0.44);
+    const step = Math.floor(deep * 6);
+    // Her hold all but full: water up the stair, only its top two treads still dry.
+    if (awash && (Math.abs(ly) > 0.6 || step >= 2)) return ['sea', hash(i, j, 78) < 0.05 ? 5 : step >= 4 ? 1 : 2];
+    if (Math.abs(ly) > 0.6) return ['ink', 0];
+    if ((deep * 6) % 1 > 0.7) return ['ink', step < 3 ? 1 : 0];
+    return step < 2 ? ['wood', 3 - step] : step < 4 ? ['wood', 1] : ['ink', 1];
+  }
+  // The grating: a coaming round a dark hole, bars across it athwartships and four carlings fore and aft.
+  const G = DECK.grating;
+  const gx = lx - (G.x - G.l / 2);
+  if (gx > 0 && gx < G.l && Math.abs(ly) < G.w / 2) {
+    const e = Math.min(gx, G.l - gx, G.w / 2 - Math.abs(ly));
+    if (e < 0.22) return ['wood', ly * sy > 0 && e === G.w / 2 - Math.abs(ly) ? 4 : 1];
+    const row = Math.floor((ly + G.w / 2) * U);
+    if (row === 2 || row === 4 || row === 6 || row === 8) return ['wood', 2];
+    const bar = Math.floor(gx * U) % 3;
+    if (bar === 2) return awash ? ['sea', 2] : ['ink', 0];
+    return ['wood', bar === 0 ? 4 : 2];
+  }
+  for (const m of MASTS) {
+    const dx = lx - m.x;
+    if (dx * dx + ly * ly < 0.42) {
+      const lit = (dx * sx + ly * sy) / 0.65;
+      return ['wood', lit > 0.3 ? 5 : lit < -0.3 ? 2 : 3];
+    }
+  }
+  // The wheel stands upright among the men (shipArt.js); on her deck only the dark foot of its stand, and the binnacle forward of it.
+  if (Math.abs(lx - HELM.x) < 0.2 && Math.abs(ly) < 0.3) return ['wood', 0];
+  if (Math.abs(lx - HELM.x - 0.9) < 0.3 && Math.abs(ly) < 0.3) return ['gold', 1];
   for (const [px, py, turn] of HOLD.pumps) {
     const q = pumpAt(lx - px, ly - py, turn, sx, sy);
     if (q) return q;
   }
-  // The wheel, seen from above: a bar across her with its spokes, a brass hub.
-  if (Math.abs(lx - HELM.x) < 0.2 && Math.abs(ly) < 0.62) return Math.abs(ly) < 0.14 ? ['gold', 2] : ['wood', Math.abs(ly) > 0.48 ? 1 : 3];
-  // The main hatch, its grating.
-  if (lx > 2.4 && lx < 5 && Math.abs(ly) < 1.25) {
-    if (lx < 2.6 || lx > 4.8 || Math.abs(ly) > 1.05) return ['wood', 1];
-    return ['wood', (i + j) % 3 === 0 ? 1 : 2];
-  }
-  // The quarterdeck and forecastle a step up, their boards paler; a seam between each plank, and their butts staggered.
-  if (Math.abs(lx + 8) < 0.1 || Math.abs(lx - 9.5) < 0.1) return ['wood', 3];
-  const raised = lx < -8 || lx > 9.5;
-  const row = Math.floor((j + 1) / 3);
-  if ((j + 1) % 3 === 0 || (i + row * 7) % 19 === 0) return ['wood', raised ? 4 : 3, true];
-  return ['wood', (raised ? 6 : 5) - (row % 2), true];
+  // Planking, the raised decks' paler: a seam between each plank, their butts staggered, a darker board here and there.
+  const row = Math.floor(j / 3);
+  if (j % 3 === 2 || (i + row * 7) % 23 === 0) return ['wood', raised ? 3 : 2, true];
+  return ['wood', (raised ? 5 : 4) - (hash(row, Math.floor((i + row * 7) / 23)) < 0.25 ? 1 : 0), true];
 }
+
+/** Her stern lantern, hung out over the taffrail on a bracket, painted into her deck's picture with its middle at pixel (x, y). */
+function lantern(ctx, x, y) {
+  const put = (ramp, tone, i, j, w, h) => {
+    ctx.fillStyle = ink(ramp, tone);
+    ctx.fillRect(x + i, y + j, w, h);
+  };
+  put('wood', 1, 3, -1, 4, 2);
+  put('gold', 1, -3, -3, 6, 6);
+  put('fire', 1, -2, -2, 4, 4);
+  put('fire', 2, -1, -1, 2, 2);
+  put('gold', 3, -3, -3, 2, 1);
+  put('ink', 0, -1, -4, 2, 1);
+}
+/** Where her lantern hangs, in units: on her centreline, over the taffrail. */
+const LANTERN_X = LINES.stern - 0.9;
 
 /** Whether her plan is bare planking at each pixel of her picture (the same in any light). */
 function bareMask() {
@@ -218,49 +303,68 @@ function bareMask() {
 // ---------------------------------------------------------------- her rig
 
 /**
- * Her rig at (lx, ly) for mast `m`: the yard straight across her, the sail
- * from it bellied forward by the wind from astern, lit where it faces the
- * sun, the bolt-ropes at its edges a shade darker, and the masthead over all.
- * Up close (`thin`) the canvas is painted every other pixel, so her people
- * show through it; the ropes and the yard are whole.
+ * Her rig at (lx, ly) for mast `m`: the top, the yard straight across her,
+ * and the sail from it, solid canvas bellied forward by the wind from astern,
+ * lit where it faces the sun, its seams and foot a shade darker.
  */
-function rigAt(i, j, lx, ly, m, sx, sy, sail, thin) {
+function rigAt(lx, ly, m, sx, sy, sail) {
   const dx = lx - m.x;
-  if (dx * dx + ly * ly < 0.2) return ['wood', dx * sx + ly * sy > 0.15 ? 6 : 4];
-  if (Math.abs(ly) > m.yard + 0.1) return null;
-  if (dx > -0.2 && dx <= 0.16) return ['wood', Math.abs(ly) > m.yard - 0.3 ? 1 : 2];
-  const half = m.yard * 0.95;
-  if (Math.abs(ly) >= half || dx <= 0.16) return null;
-  const t = ly / half;
-  const belly = 0.16 + BELLY * Math.sqrt(1 - t * t);
-  if (dx >= belly) return null;
-  const rope = dx > belly - 0.19 || Math.abs(ly) > half - 0.19;
-  if (!rope && thin && (i + j) % 2) return null;
-  const ny = 0.9 * t;
-  const lit = ((sx + ny * sy) / Math.hypot(1, ny)) * SUN_FLAT * 0.7 + SUN_UP * 0.45 - (dx / belly) * 0.15;
-  if (rope) return [sail, lit > 0.5 ? 1 : 0];
-  return [sail, lit > 0.72 ? 3 : lit > 0.42 ? 2 : 1];
+  const yh = m.yard;
+  if (Math.abs(dx) < 0.8 && Math.abs(ly) < 0.7) {
+    if (dx * dx + ly * ly < 0.12) return ['wood', dx * sx + ly * sy > 0.1 ? 5 : 4];
+    return ['wood', Math.abs(ly) > 0.5 || Math.abs(dx) > 0.62 ? 1 : 3];
+  }
+  if (Math.abs(ly) < yh + 0.35 && dx > -0.55 && dx < -0.25) return ['wood', Math.abs(ly) > yh ? 1 : 2];
+  if (Math.abs(ly) >= yh) return null;
+  const u = ly / yh;
+  const front = -0.3 + BELLY * Math.sqrt(1 - u * u);
+  if (dx < -0.3 || dx > front) return null;
+  const w = -u * sy - 0.3 * sx; // below zero where the canvas faces the sun
+  let t = w < -0.3 ? 3 : w < 0.3 ? 2 : 1;
+  if (front - dx < 0.18) t = Math.max(0, t - 1);
+  if (Math.abs((ly / 0.95) % 1) < 0.12 && t > 0) t--;
+  return [sail, t];
 }
 
 /** Her rig at (lx, ly): the first mast that has anything there. */
-function rigOf(i, j, lx, ly, sx, sy, sail, thin) {
+function rigOf(lx, ly, sx, sy, sail) {
   for (const m of MASTS) {
-    const q = rigAt(i, j, lx, ly, m, sx, sy, sail, thin);
+    const q = rigAt(lx, ly, m, sx, sy, sail);
     if (q) return q;
   }
   return null;
 }
 
+/** Where each mast's braces run, in units: from each yardarm aft at a slant to her rail. */
+const BRACES = MASTS.flatMap((m) => [-1, 1].map((s) => [m.x - 0.4, s * (m.yard + 0.3), m.x - 3.4, s * (deckHalfWidth(m.x - 3.4) - 0.1)]));
+
+/** The braces in her rig's picture at (x, y): a rope a pixel wide, a lighter brown than the spars. */
+function braces(ctx, x, y) {
+  const C = RIG_CELL;
+  ctx.fillStyle = ink('wood', 1);
+  for (const [ax, ay, bx, by] of BRACES) {
+    const [x0, y0] = [C.ox + ax * U, C.oy + ay * U];
+    const [x1, y1] = [C.ox + bx * U, C.oy + by * U];
+    const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
+    for (let k = 0; k <= n; k++) ctx.fillRect(x + Math.round(x0 + ((x1 - x0) * k) / n), y + Math.round(y0 + ((y1 - y0) * k) / n), 1, 1);
+  }
+}
+
 /**
- * Where each mast's part of her rig lies in its picture, in pixels: `head`,
- * the columns of the masthead and yard, always drawn whole; `sail`, the
- * columns of the canvas forward of it, cut down as the canvas is shot away.
+ * Where each mast's part of her rig lies in its picture, in pixels: `rope`,
+ * the columns of her yard and braces, and `top`, the box of her masthead,
+ * always drawn whole; `sail`, the columns of the canvas forward of the yard,
+ * cut down from its ends as the canvas is shot away.
  */
 export const RIG_PARTS = MASTS.map((m) => {
-  const x0 = Math.floor(RIG_CELL.ox + (m.x - 0.5) * U);
-  const x1 = Math.ceil(RIG_CELL.ox + (m.x + 0.5) * U);
-  const x2 = Math.ceil(RIG_CELL.ox + (m.x + 0.2 + BELLY) * U);
-  return { head: [x0, x1], sail: [x1, x2] };
+  const C = RIG_CELL;
+  const s0 = Math.ceil(C.ox + (m.x - 0.25) * U - 0.5);
+  const th = Math.ceil(0.75 * U);
+  return {
+    rope: [Math.floor(C.ox + (m.x - 3.6) * U), s0],
+    top: [Math.floor(C.ox + (m.x - 0.85) * U), Math.ceil(C.ox + (m.x + 0.85) * U), C.oy - th, C.oy + th],
+    sail: [s0, Math.ceil(C.ox + (m.x - 0.3 + BELLY) * U) + 1],
+  };
 });
 
 // ---------------------------------------------------------------- fallen masts, stumps, wrecks
@@ -327,25 +431,21 @@ function wreckedPumpAt(i, j) {
 // ---------------------------------------------------------------- guns
 
 /**
- * A gun on her carriage at (u, v) of her own frame (u toward the muzzle),
- * lit by a sun toward (sx, sy): the red carriage with its four trucks, the
- * barrel over it, lit along its upper side, a pixel of the bore at the muzzle.
+ * A gun on her carriage at pixel (u, v) from her trunnions (u toward the
+ * muzzle), lit by a sun toward (sx, sy): the red carriage, its cheek toward
+ * the sun lit, a truck at each corner; the long barrel over it from the
+ * cascabel inboard to the muzzle, run out through the port and past her side,
+ * lit along the side toward the sun.
  */
 function gunAt(u, v, sx, sy) {
-  const av = Math.abs(v);
-  // The barrel, tapering from the breech to the muzzle swell.
-  if (u > -0.75 && u < 1.36) {
-    const r = u < -0.55 ? 0.17 : u > 1.15 ? 0.27 : 0.3 - 0.08 * ((u + 0.55) / 1.7);
-    if (av < r) {
-      if (u > 1.2 && av < 0.1) return ['ink', 0];
-      return ['iron', v * sy < -0.02 ? 3 : v * sy > 0.08 ? 1 : 2];
-    }
+  if ((v === -1 || v === 0) && u >= -5 && u <= 7) {
+    if (u === 7) return ['ink', 0];
+    if (u === -5) return ['iron', 0];
+    return ['iron', (v === -1) === (sy < 0.1) ? 3 : 1];
   }
-  // The carriage, its trucks at the corners.
-  if (u > -0.9 && u < 0.35 && av < 0.56) {
-    if (av > 0.36 && (u < -0.62 || u > 0.08)) return ['ink', 1];
-    const lit = (v > 0 ? sy : -sy) * 0.8 - sx * 0.2;
-    return ['red', av > 0.36 ? (lit > 0 ? 2 : 0) : 1];
+  if (u >= -4 && u <= 0 && v >= -3 && v <= 2) {
+    if ((u === -4 || u === 0) && (v === -3 || v === 2)) return ['ink', 0];
+    return ['red', (v === -3 && sy < -0.2) || (v === 2 && sy > 0.2) ? 2 : 1];
   }
   return null;
 }
@@ -427,47 +527,60 @@ function holeAt(kind, i, j) {
 
 // ---------------------------------------------------------------- colours
 
+/** Which pixel of her ensign's picture a pixel of the flag is, `k` aft of the staff and `r` down from its head, in frame phase `ph`: it rises away to port as it streams aft. */
+function ensignPixel(k, r, ph) {
+  const dy = Math.round(Math.sin(k / 3 - ph) * Math.min(1, k / 4)) - Math.floor(k / 6);
+  return [ENSIGN.w - 2 - k, ENSIGN.h - 10 + r + dy];
+}
+
 /**
- * Her ensign, streaming aft from the staff over her taffrail, the long
- * pennant from her mainmast head and a boat's short one, in her side's
- * colours, each in a few frames of flutter; and a little flag to mark her
- * when the glass is far out. The hoist is at the right of each picture, so
- * they stream toward her stern.
+ * Her ensign on its staff at her port quarter, streaming aft, the long
+ * pennant from her main masthead and a boat's short one, in her side's
+ * colours, each in a few frames of flutter; the ensign's shadow; and a little
+ * flag to mark her when the glass is far out. The hoist is at the right of
+ * each picture, so they stream toward her stern.
  */
 function bakeColours() {
-  const rowH = 10;
+  const rowH = 14;
   const w = ENSIGN.w * ENSIGN.frames + PENNANT.w * PENNANT.frames + BOAT_PENNANT.w * BOAT_PENNANT.frames + MARK.w;
-  const atlas = canvas(w, TEAMS.length * rowH);
+  const atlas = canvas(w, (TEAMS.length + 1) * rowH);
   const ctx = atlas.getContext('2d');
   const pennantX = ENSIGN.w * ENSIGN.frames;
   const boatX = pennantX + PENNANT.w * PENNANT.frames;
   const markX = boatX + BOAT_PENNANT.w * BOAT_PENNANT.frames;
+  const shadowY = TEAMS.length * rowH;
+  for (let f = 0; f < ENSIGN.frames; f++) {
+    const ph = (f / ENSIGN.frames) * TAU;
+    // Each frame of the ensign as a map of its pixels, for the flag and its shadow alike.
+    const px = new Map();
+    for (let k = 0; k < 16; k++) for (let r = 0; r < 9; r++) {
+      const [i, j] = ensignPixel(k, r, ph);
+      px.set(j * ENSIGN.w + i, [k, r]);
+    }
+    TEAMS.forEach((team, ti) => {
+      const T = TEAM_RAMP[team];
+      paint(ctx, f * ENSIGN.w, ti * rowH, ENSIGN.w, ENSIGN.h, (i, j) => {
+        const q = px.get(j * ENSIGN.w + i);
+        if (!q) return i >= ENSIGN.w - 2 && j >= ENSIGN.h - 2 ? ['wood', 1] : null; // the staff, seen from above
+        const [k, r] = q;
+        if (k < 7 && r < 5) return k === 3 || r === 2 ? ['red', 2] : ['white', 5]; // the canton, crossed
+        return [T, (k + r + f) % 5 ? 1 : 0];
+      });
+    });
+    paint(ctx, f * ENSIGN.w, shadowY, ENSIGN.w, ENSIGN.h, (i, j) => (px.has(j * ENSIGN.w + i) ? ['sea', 2] : null));
+  }
   TEAMS.forEach((team, ti) => {
     const T = TEAM_RAMP[team];
     const y = ti * rowH;
-    for (let f = 0; f < ENSIGN.frames; f++) {
-      const ph = (f / ENSIGN.frames) * TAU;
-      paint(ctx, f * ENSIGN.w, y, ENSIGN.w, ENSIGN.h, (c, j) => {
-        const i = ENSIGN.w - 1 - c; // from the hoist
-        if (i === 0) return j < 8 ? ['wood', 1] : null; // the staff
-        const wv = Math.round(Math.sin(ph - i * 0.75) * 1.3 * (i / ENSIGN.w));
-        const v = j - 1 - wv;
-        if (v < 0 || v >= 7) return null;
-        const shade = Math.cos(ph - i * 0.75);
-        if (i < 7 && v < 4) return i === 3 || v === 1 ? [T, 1] : ['white', 5]; // the canton, crossed
-        return [T, shade > 0.35 ? 3 : shade < -0.35 ? 1 : 2];
-      });
-    }
     for (let f = 0; f < PENNANT.frames; f++) {
       const ph = (f / PENNANT.frames) * TAU;
       paint(ctx, pennantX + f * PENNANT.w, y, PENNANT.w, PENNANT.h, (c, j) => {
-        const i = PENNANT.w - 1 - c;
-        const wv = Math.round(Math.sin(ph - i * 0.45) * 1.2 * (i / PENNANT.w));
-        const half = i < 9 ? 1 : 0.5;
-        const v = j - 2 - wv;
-        if (Math.abs(v) > half) return null;
-        if (i > PENNANT.w - 5 && Math.abs(v) < 0.5) return null; // the swallowtail
-        return [T, Math.cos(ph - i * 0.45) > 0.3 ? 3 : 2];
+        const k = PENNANT.w - 1 - c; // from the hoist
+        const wide = k < 10 ? 3 : k < 22 ? 2 : 1;
+        const dy = Math.round(Math.sin(k / 4.5 - ph) * 1.5 * Math.min(1, k / 5));
+        const v = j - (PENNANT.mid - 1 + dy);
+        if (v < 0 || v >= wide) return null;
+        return [T, v === 0 ? 3 : (k + f * 2) % 9 < 5 ? 1 : 2];
       });
     }
     for (let f = 0; f < BOAT_PENNANT.frames; f++) {
@@ -490,7 +603,7 @@ function bakeColours() {
     });
   });
   const row = Object.fromEntries(TEAMS.map((t, i) => [t, i * rowH]));
-  return { atlas, row, pennantX, boatX, markX };
+  return { atlas, row, shadowY, pennantX, boatX, markX };
 }
 
 // ---------------------------------------------------------------- smoke
@@ -538,15 +651,16 @@ function bakePuffs() {
 
 /**
  * Paint every picture (once; `ramps`, the palette to paint with). Rows of
- * the ship atlas: each side's deck lit for each bin; the rows of the rig
- * atlas: each canvas thinned and whole, lit for each bin.
+ * the ship atlas: each side's deck lit for each bin; of the rig atlas, each
+ * side's canvas lit for each bin.
  */
 export function bake(ramps = RAMPS) {
   if (ART.ready) return ART;
   const t0 = performance.now();
   R = ramps;
   const S = SHIP_CELL;
-  // Her deck, for each side's colours and each bin.
+  const lanternAt = [Math.round(S.ox + LANTERN_X * U), S.oy];
+  // Her deck, for each side's colours and each bin, her lantern over the taffrail.
   const decks = canvas(S.w * BINS, S.h * TEAMS.length);
   const dctx = decks.getContext('2d');
   TEAMS.forEach((team, row) => {
@@ -556,25 +670,25 @@ export function bake(ramps = RAMPS) {
         const [lx, ly] = local(S, i, j);
         return deckAt(i, j, lx, ly, sx, sy, TEAM_RAMP[team]);
       });
+      lantern(dctx, b * S.w + lanternAt[0], row * S.h + lanternAt[1]);
     }
   });
-  // Her rig, for each side's canvas, thinned and whole, and each bin.
+  // Her rig, for each side's canvas and each bin, with its braces.
   const C = RIG_CELL;
-  const rigs = canvas(C.w * BINS, C.h * TEAMS.length * 2);
+  const rigs = canvas(C.w * BINS, C.h * TEAMS.length);
   const rctx = rigs.getContext('2d');
   TEAMS.forEach((team, ti) => {
-    for (let thin = 0; thin < 2; thin++) {
-      for (let b = 0; b < BINS; b++) {
-        const [sx, sy] = sunFor(b);
-        paint(rctx, b * C.w, (ti * 2 + thin) * C.h, C.w, C.h, (i, j) => {
-          const [lx, ly] = local(C, i, j);
-          return rigOf(i, j, lx, ly, sx, sy, SAIL_RAMP[team], !!thin);
-        });
-      }
+    for (let b = 0; b < BINS; b++) {
+      const [sx, sy] = sunFor(b);
+      paint(rctx, b * C.w, ti * C.h, C.w, C.h, (i, j) => {
+        const [lx, ly] = local(C, i, j);
+        return rigOf(lx, ly, sx, sy, SAIL_RAMP[team]);
+      });
+      braces(rctx, b * C.w, ti * C.h);
     }
   });
-  // Shadows: of her hull, and of her rig; the water over her deck in steps;
-  // the masts gone by the board for each side's canvas, to either side.
+  // Shadows: of her hull, and of her rig; the water over her deck in its
+  // looks; the masts gone by the board for each side's canvas, to either side.
   const extras = canvas(S.w * (2 + FLOODS), S.h * (1 + MASTS.length * 2 * TEAMS.length));
   const ectx = extras.getContext('2d');
   paint(ectx, 0, 0, S.w, S.h, (i, j) => {
@@ -583,13 +697,18 @@ export function bake(ramps = RAMPS) {
   });
   paint(ectx, S.w, 0, C.w, C.h, (i, j) => {
     const [lx, ly] = local(C, i, j);
-    return rigOf(i, j, lx, ly, 1, 0, 'canvas', false) ? ['sea', 2] : null;
+    return rigOf(lx, ly, 1, 0, 'canvas') ? ['sea', 2] : null;
   });
   for (let k = 1; k <= FLOODS; k++) {
-    const lim = (k / FLOODS) * 1.05;
+    const lim = floodLimit(k);
+    const awash = k === FLOODS;
     paint(ectx, (1 + k) * S.w, 0, S.w, S.h, (i, j) => {
       const [lx, ly] = local(S, i, j);
       const m = deckAt(i, j, lx, ly, 1, 0, 'blue');
+      if (awash && m && m[0] !== 'sea') {
+        const wet = deckAt(i, j, lx, ly, 1, 0, 'blue', true);
+        if (wet[0] === 'sea') return wet; // the water standing in her hatch and grating
+      }
       if (!m?.[2]) return null;
       const d = lim - floodsAt(lx, ly);
       if (d < -0.06) return null;
@@ -617,7 +736,7 @@ export function bake(ramps = RAMPS) {
   const bctx = bits.getContext('2d');
   for (let b = 0; b < BINS; b++) {
     const [sx, sy] = sunFor(b);
-    paint(bctx, b * G.w, 0, G.w, G.h, (i, j) => gunAt(...local(G, i, j), sx, sy));
+    paint(bctx, b * G.w, 0, G.w, G.h, (i, j) => gunAt(i - G.ox, j - G.oy, sx, sy));
   }
   paint(bctx, 0, G.h, G.w, G.h, (i, j) => wreckAt(...local(G, i, j)));
   const smallY = G.h * 2;
@@ -635,7 +754,7 @@ export function bake(ramps = RAMPS) {
     decks,
     deckRow: Object.fromEntries(TEAMS.map((t, i) => [t, i * S.h])),
     rigs,
-    rigRow: Object.fromEntries(TEAMS.map((t, i) => [t, [i * 2 * C.h, (i * 2 + 1) * C.h]])), // [whole, thin]
+    rigRow: Object.fromEntries(TEAMS.map((t, i) => [t, i * C.h])),
     extras,
     hullShadow: [0, 0],
     rigShadow: [S.w, 0],
