@@ -2632,7 +2632,7 @@ export class Game {
   /**
    * The battle map, bottom to top: the sea, the clouds' shadows on it, the ships' shadows, where
    * each ship could sail, the firing arcs, the plotted course and ghost, foam, the ships, by night
-   * the light of their lanterns and of the guns' flashes, then smoke, shot and spray, the clouds (seen only from high up), and the bearing markers over all.
+   * the light of their lanterns and of the guns' flashes, then smoke, shot and spray, and the clouds (seen only from high up) over all.
    */
   #draw(dt) {
     const ctx = this.ctx;
@@ -2681,6 +2681,5 @@ export class Game {
     this.#drawZones(ctx, cam);
     this.effects.drawAir(ctx, cam);
     drawClouds(ctx, cam, this.time);
-    for (const o of overlays) o.drawMarkers(ctx, cam);
   }
 }

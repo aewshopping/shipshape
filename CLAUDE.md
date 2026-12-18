@@ -147,7 +147,7 @@ code is expected to match it.
   drawn over the rest; others sit, slump, lie or reach toward the nearest ship, `toward`); the jury mast and its
   tattered sail stand upright over them, drawn last (`sailSprite`). `boatArt.js` seats her cox and rowers on the thwarts.
 * **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, ships' shadows, fans, arcs, course and ghost, foam,
-  ships, grapple lines, smoke and shot, markers. Particles (`effects.js`) are squares of the palette; give one
+  ships, grapple lines, smoke and shot, clouds. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
   The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`) or the telescope
@@ -291,7 +291,7 @@ code is expected to match it.
   plans of those before her, `planned`) or `'two'` (hot seat). Everything the planning UI touches goes through
   `game.planner`, the ship whose orders are being given, never `game.player` directly (that's the flagship, the
   Kestrel; `fleetOf(team)` lists a side). Each ship has her own `PlanOverlay` (`game.overlays`, a Map); only the
-  planner's is `primary` (fans, arcs, markers, gold ring), the rest of `planTeam` show course and ghost
+  planner's is `primary` (fans, arcs, bearing arcs, gold ring), the rest of `planTeam` show course and ghost
   (`#plotFor`). `#take(ship)` puts a ship in hand (a tap on her, `#tapShip`, her card's tab, `#tabShip`, or **N**,
   `#nextShip`); `selected[team]` and `#featured(team)` say which ship each side's card and deck tab show. With
   more than one ship a side the cards are rows of tabs (`ui.setFleet`, `.card.fleet`); the card is a `div` with
@@ -393,7 +393,7 @@ code is expected to match it.
   coarse `GRAIN`, its edges dithered, stamped a whole number of device pixels a pixel of cloud (`stamp`) so the
   dither never shimmers, and drawn at most `THICKNESS` opaque, the one picture on the map drawn see-through, so the
   ships show beneath. Their dithered shadows lie on the sea under the ships (`drawCloudShadows`, after the sea), the
-  clouds over everything but the bearing markers (`drawClouds`). They slide by a little faster than the sea as the
+  clouds over everything (`drawClouds`). They slide by a little faster than the sea as the
   glass pans (`PARALLAX`).
 * **Firing arcs** (`ArcDisplay` in `overlay.js`) are drawn lightly, like bearings pencilled on a chart: a wash that
   gathers only toward the edge of her reach, a tick at each end, and the edge a fine line, solid as far as the battery

@@ -57,7 +57,7 @@ Controls work with touch, mouse or pen.
 * **Set Sail.** Both ships play out their moves at the same time over 3 seconds. The computer chose its move (and its
   shots) before seeing yours. While a turn plays out, tap the big button (or **T**) to switch between ½×, 1× and 2×.
 * **Squadrons.** With two or three ships a side, you give every ship her orders each turn, then one **Set Sail** sails
-  them all. The ship in hand has the gold ring, the pale fan, her arcs and markers, and the buttons, card and
+  them all. The ship in hand has the gold ring, the pale fan, her arcs, and the buttons, card and
   condition panel speak for her. Tap another of your ships (or her ghost, or press **N**) to take her in hand. A ship
   you leave alone keeps her plotted course and orders. Each side's card becomes a row of tabs, one a ship: the ship
   on show has the wide tab with her name, the others her initial (✕ sunk, ⚑ struck or carried). Tap a narrow tab to
@@ -127,8 +127,9 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 * **Fire as she bears.** Each ship starts with the order given: every gun fires the moment it is loaded, manned and
   can be trained on the enemy's hull within range of its shot. Tap **Fire as she bears** (**F**) to hold fire, and
   again to give the order once more. **Orders stand from turn to turn until you change them.**
-* **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A marker in
-  the side's colour shows where on your course the guns would bear if the enemy held his course: only a guess.
+* **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
+  the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
+  only a guess.
 * **Mind your friends.** A gun fires at the nearest enemy it bears on, but never with a ship of its own side (or one
   out of the fight) in or near its line of fire.
 * **Gun crews.** Each gun is served by two hands and reloads in 7 seconds, a little over two turns, but only while its
@@ -369,7 +370,7 @@ All code is plain ES modules in `js/`:
 | `boatArt.js` | The boats carrying hands between ships, and their rowers |
 | `palette.js`, `pixels.js` | The 64-colour palette, and the scale of the art, the zoom steps and the sun |
 | `shipView.js` | A ship on the map: recoil, shudder, wake and sinking |
-| `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing markers, firing arcs |
+| `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing arcs, firing arcs |
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | The view: auto-framing, the telescope following a ship, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |

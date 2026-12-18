@@ -286,6 +286,7 @@ body.deck-open .card-open { transform: rotate(180deg); }
 @media (max-width: 560px) {
   #hud { gap: 6px; }
   #turn-indicator { width: 72px; padding: calc(8px + var(--safe-top)) 8px 8px; }
+  .meter-turn { font-size: 14px; line-height: 16px; } /* the dial is smaller here, so its number a touch larger */
   .card { max-width: none; }
 }
 /* A narrow phone: the gauge between the cards leaves them less room, so their padding gives a little. */
