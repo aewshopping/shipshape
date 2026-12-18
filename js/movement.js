@@ -47,8 +47,10 @@ export function speedWindow(ship) {
   const st = ship.stats || SHIP;
   const v0 = ship.speed;
   const sf = ship.sailFrac ?? 1;
-  const cap = ship.topSpeed ?? speedCap(sf, st);
-  const accel = st.accel * Math.max(0.35, sf);
+  // Crowding on sail to take her station in a fleet: more way, and gained faster.
+  const press = ship.pressing ? FLEET.press : 1;
+  const cap = (ship.topSpeed ?? speedCap(sf, st)) * press;
+  const accel = st.accel * Math.max(0.35, sf) * press;
   let hi = Math.min(cap, v0 + accel);
   // She can shorten sail all the way to a stop and lie there as a gun platform.
   let lo = Math.max(0, v0 - st.decel);

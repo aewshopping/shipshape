@@ -465,6 +465,13 @@ export const FLEET = Object.freeze({
   brake: 8,             // ...taking the last of her way off over this many units as she comes up to it...
   pivot: 90 * DEG,      // ...then swinging to the line's heading at this rate (radians a second), warped round where she lies
   tail: 200,            // units of the flagship's wake kept beyond the last station
+  // Keeping a fleet together, after the way of fleets in the age of sail:
+  formPace: 12,         // while any ship is still lining up, the flagship sails no faster than this (speed),
+                        // nor ever faster than the slowest ship in the fleet can (her top speed)
+  press: 1.2,           // a ship lining up crowds on sail: her top speed and the way she can gain in a turn, times this
+  snap: 6,              // a ship lining up that ends a turn within this many units of her station...
+  snapHeading: 30 * DEG, // ...and this near the line's heading is laid in it, at the flagship's speed
+  snapClear: 1,         // units of water she must then have from every other hull
 });
 
 /**

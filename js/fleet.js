@@ -215,7 +215,11 @@ export class Line {
         this.#takeOver(flag);
       }
     }
-    for (const s of this.ships) if (!ships.includes(s)) s.inLine = false;
+    for (const s of this.ships) {
+      if (ships.includes(s)) continue;
+      s.inLine = false;
+      s.pressing = false;
+    }
     this.flag = flag;
     this.ships = ships;
     if (flag) this.assign();
@@ -239,16 +243,49 @@ export class Line {
     }
   }
 
+  /** Whether any of her ships is still making for her station. */
+  get forming() {
+    return this.ships.some((s) => !s.inLine);
+  }
+
+  /**
+   * The fastest the flagship may sail: no faster than the slowest of her
+   * fleet can, so none is left astern, and while ships are still lining up
+   * no faster than FLEET.formPace, so they can come up with her.
+   */
+  pace() {
+    let v = Math.min(...this.ships.map((s) => s.topSpeed ?? (s.stats ?? SHIP).maxSpeed));
+    if (this.forming) v = Math.min(v, FLEET.formPace);
+    return v;
+  }
+
+  /**
+   * Hold the flagship's plotted course to the fleet's pace: the same helm,
+   * no more way than the pace allows (or as little as she can, if she can't
+   * shed it all this turn). Returns true if she was held back.
+   */
+  #holdToPace() {
+    const f = this.flag;
+    const cmd = f.command;
+    const pace = this.pace();
+    if (cmd.path || cmd.v1 <= pace + 1e-6) return false;
+    const w = speedWindow(f);
+    const u = w.hi > w.lo ? clamp01((pace - w.lo) / (w.hi - w.lo)) : 0;
+    f.command = commandFromUV(Math.min(cmd.u ?? 1, u), cmd.v ?? 0, f);
+    return true;
+  }
+
   /**
    * The coming turn's course for every ship following the flagship, from the
-   * course plotted for her (`flag.command`): those in their station keep to
-   * her wake, the others line up.
+   * course plotted for her (`flag.command`, first held to the fleet's pace):
+   * those in their station keep to her wake, the others line up, crowding on sail.
    */
   plan() {
     if (!this.formed) return;
     // Ships still lining up take whichever places are nearest them now (unless the line as it stands is
     // nearly as good: they don't swap places for a few units).
-    if (this.ships.some((s) => !s.inLine)) this.assign(FLEET.reorder);
+    if (this.forming) this.assign(FLEET.reorder);
+    this.paced = this.#holdToPace();
     const f = this.flag;
     const pts = this.#wake();
     const now = pts[pts.length - 1].s;
@@ -280,8 +317,43 @@ export class Line {
     ship.inLine = ship.inLine
       ? off <= FLEET.offLine && turned <= FLEET.offHeading
       : off <= FLEET.onLine && turned <= FLEET.onHeading;
+    ship.pressing = !ship.inLine;
     if (ship.inLine) return follow(ship, pts, near.s, at, way);
     return lineUp(ship, trackPose({ pts }, to), others);
+  }
+
+  /**
+   * The turn sailed: a ship lining up that has come within a few units of her
+   * station, near enough on the line's heading, is laid in it at the
+   * flagship's speed, if there's clear water for her there (`ships`: every
+   * ship on the sea). Returns the ships laid in their stations.
+   */
+  snap(ships) {
+    if (!this.formed || !this.trail.length) return [];
+    const pts = this.#wake();
+    const now = pts[pts.length - 1].s;
+    const depths = Line.depths(this.ships);
+    const laid = [];
+    this.ships.forEach((ship, k) => {
+      if (ship.inLine || !ship.alive || ship.lash || ship.sinking) return;
+      const at = trackPose({ pts }, now - depths[k]);
+      if (Math.hypot(at.x - ship.x, at.y - ship.y) > FLEET.snap) return;
+      if (Math.abs(wrapAngle(at.heading - ship.heading)) > FLEET.snapHeading) return;
+      const was = { x: ship.x, y: ship.y, heading: ship.heading };
+      Object.assign(ship, { x: at.x, y: at.y, heading: at.heading });
+      const clear = ships.every((o) => o === ship || !o.alive || hullsApart(ship, o, FLEET.snapClear) || hullGap(ship, o).dist >= FLEET.snapClear);
+      if (!clear) {
+        Object.assign(ship, was);
+        return;
+      }
+      const v = Math.min(this.flag.speed, ship.topSpeed ?? this.flag.speed);
+      ship.speed = v;
+      ship.ownSpeed = v;
+      ship.inLine = true;
+      ship.pressing = false;
+      laid.push(ship);
+    });
+    return laid;
   }
 }
 

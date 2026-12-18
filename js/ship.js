@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO, GRAPPLE } from './config.js';
+import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
@@ -66,10 +66,11 @@ export class Ship {
     // What her officers see of a boarding (boarding.js): where to throw the
     // irons, muster the boarding party, or stand to repel boarders.
     this.melee = {};
-    // Her captain's standing order to sail and fight her himself (the robot captain): the
+    // Her admiral's standing order leaving her to her captain's discretion (he sails and fights her himself): the
     // computer plans her each turn, as it does the enemy's, once her admiral has given his own orders.
     this.robot = false;
     this.inLine = false; // in a fleet: keeping her station in the line, rather than lining up
+    this.pressing = false; // lining up in a fleet: crowding on sail to take her station (FLEET.press)
     this.along = 0;      // units sailed this turn, along the track she keeps to in a line
   }
 
@@ -259,7 +260,7 @@ export class Ship {
       }
       const planned = scripted ? scripted.speed : speedAt(cmd, this.turnTime + dt * 0.5);
       let v = planned * this.impact;
-      const cap = this.topSpeed;
+      const cap = this.topSpeed * (this.pressing ? FLEET.press : 1);
       if (v > cap) {
         // Sails shot away mid-turn: lose way as fast as the ship can.
         v = Math.max(cap, this.speed - (this.stats.decel / TURN_TIME) * dt);
@@ -356,6 +357,7 @@ export class Ship {
     this.team = team;
     this.robot = false; // her new captain takes her helm himself, until his admiral says otherwise
     this.inLine = false;
+    this.pressing = false;
     this.alive = true;
     this.struck = false;
     this.captured = false;
