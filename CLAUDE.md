@@ -151,6 +151,11 @@ code is expected to match it.
   `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
   The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`); 🔭 hands it back.
+  What lies off the screen isn't drawn (`camera.inSight`, with a margin): ships, their shadows, rafts, boats and
+  particles. A ship out of sight still calls `ShipArt.keep`, which keeps up what her picture remembers from frame to
+  frame (each man's facing, her guns' training, her bloodstains, the shot streaks' age), so she comes back into view
+  just as if she'd been drawn all along: anything new that `draw` remembers must be kept there too. Her cached
+  pictures must depend only on their keys, never on when they were painted.
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
   fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`. `grapple`
   (starts off) and `board` (starts off, which is "defend": grappled, her hands stay home and repel) stand the
