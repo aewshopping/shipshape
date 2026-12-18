@@ -34,7 +34,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `clouds.js`, `camera.js`, `deckView.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
@@ -317,6 +317,14 @@ code is expected to match it.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
   **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
+* **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
+  `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
+  of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a
+  coarse `GRAIN`, its edges dithered, stamped a whole number of device pixels a pixel of cloud (`stamp`) so the
+  dither never shimmers, and drawn at most `THICKNESS` opaque, the one picture on the map drawn see-through, so the
+  ships show beneath. Their dithered shadows lie on the sea under the ships (`drawCloudShadows`, after the sea), the
+  clouds over everything but the bearing markers (`drawClouds`). They slide by a little faster than the sea as the
+  glass pans (`PARALLAX`).
 * **Firing arcs** (`ArcDisplay` in `overlay.js`) are drawn lightly, like bearings pencilled on a chart: a wash that
   gathers only toward the edge of her reach, a tick at each end, and the edge a fine line, solid as far as the battery
   is loaded (`setReload`) and dotted beyond, at full strength while planning and fading to `ARC_SAILING` while the

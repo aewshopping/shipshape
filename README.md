@@ -325,13 +325,14 @@ All code is plain ES modules in `js/`:
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain: scores moves; decides when to fire, grapple, board and send hands across; picks ammo |
 | `sea.js` | The sea and its pixel wave crests |
+| `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
 | `crewArt.js` | The crew's pixel art: a sheet of every look, wound, view and attitude, and the fallen |
 | `raftArt.js` | The rafts and the castaways on them |
 | `boatArt.js` | The boats carrying hands between ships, and their rowers |
 | `palette.js`, `pixels.js` | The 64-colour palette, and the scale of the art, the zoom steps and the sun |
-| `shipView.js` | A ship on the map: recoil, shudder, wake, damage smoke and sinking |
+| `shipView.js` | A ship on the map: recoil, shudder, wake and sinking |
 | `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing markers, firing arcs |
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | The view: auto-framing, the telescope following a ship, pinch-zoom and pan |

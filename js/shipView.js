@@ -1,16 +1,24 @@
 // A ship on the battle map: drawn by ShipArt from above in pixel art, shuddering when hit,
-// lurching from her own broadsides, trailing foam, smoking when badly hurt,
+// lurching from her own broadsides, trailing a wake as broad as her stern,
 // and going down when she founders.
 
 import { ShipArt } from './shipArt.js';
 import { rand } from './util.js';
 import { RAMPS as R } from './palette.js';
+import { SHIP } from './config.js';
+import { deckHalfWidth } from './shipboard.js';
 
 // The colours of what she throws off, as it ages.
 const FOAM = [R.white[5], R.white[5], R.sea[5], R.sea[4]];
-const GREY = [R.white[3], R.white[2], R.white[2], R.white[1]];
-const SOOT = [R.white[2], R.white[1], R.white[1], R.white[0], R.dusk[2]];
-const EMBER = [R.gold[3], R.fire[2], R.fire[1], R.red[2]];
+
+// Her wake: foam thrown off right across her stern, `WAKE_STERN` units aft of her middle, about
+// `WAKE_DENSITY` flecks for each unit she sails, spreading outward at `WAKE_SPREAD` units a second at
+// her quarters. Each lasts from `WAKE_LIFE[0]` seconds when barely moving to `WAKE_LIFE[1]` at full
+// speed, so the faster she goes the longer the wake she leaves astern.
+const WAKE_STERN = -16;
+const WAKE_DENSITY = 1.3;
+const WAKE_SPREAD = 1.2;
+const WAKE_LIFE = [0.8, 3.4];
 
 // How far from her middle anything of her is drawn: her hull and rig (to 23
 // units), her men standing up the screen, her shadow, her lurch and her flags,
@@ -28,7 +36,6 @@ export class ShipView {
     this.shudder = 0;
     this.sinkVisual = 0;    // seconds since she began to founder (real time)
     this.wakeAcc = 0;
-    this.smokeAcc = 0;
     this.gone = false;
     this.place = null;      // where she's drawn this frame, worked out with her shadow
   }
@@ -97,7 +104,10 @@ export class ShipView {
     else this.art.keep(this.ship, { ...at, time, dt });
   }
 
-  /** Foam at her bow and stern, smoke when she's hurt, bubbles as she goes down. */
+  /**
+   * Foam at her bow, a wake from her whole breadth astern, as long as her way
+   * makes it, and bubbles as she goes down.
+   */
   #emit(dt, moving, fx) {
     const s = this.ship;
     const c = Math.cos(s.heading);
@@ -105,42 +115,32 @@ export class ShipView {
     const speed = moving ? s.speed : 0;
 
     if (speed > 0.5 && !s.sinking) {
-      this.wakeAcc += dt * (8 + speed * 0.9);
+      const way = Math.min(1, speed / SHIP.maxSpeed);
+      const half = deckHalfWidth(WAKE_STERN);
+      this.wakeAcc += dt * (2 + speed * WAKE_DENSITY);
       while (this.wakeAcc >= 1) {
         this.wakeAcc -= 1;
+        // Across her stern from quarter to quarter, the flecks off her quarters spreading
+        // outward so the wake broadens as it falls astern.
+        const u = rand(-1, 1);
+        const out = u * WAKE_SPREAD + rand(-0.3, 0.3);
+        const back = rand(0, 1.2);
         fx.emit({
-          kind: 'foam', x: s.x - c * 16 + rand(-1.5, 1.5), y: s.y - sn * 16 + rand(-1.5, 1.5),
-          vx: rand(-1, 1), vy: rand(-1, 1), life: rand(2.2, 3.2), size: rand(0.7, 1.1), endSize: 0.4, cols: FOAM,
+          kind: 'foam',
+          x: s.x + c * (WAKE_STERN - back) - sn * u * half,
+          y: s.y + sn * (WAKE_STERN - back) + c * u * half,
+          vx: -sn * out, vy: c * out,
+          life: (WAKE_LIFE[0] + (WAKE_LIFE[1] - WAKE_LIFE[0]) * way) * rand(0.8, 1.1),
+          size: rand(0.7, 1.1), endSize: 0.4, cols: FOAM,
         });
-        for (const side of [-1, 1]) {
-          const out = 3 + speed * 0.15;
+        // Her bow wave, rolling off each side of her stem now and then.
+        if (Math.random() < 0.5) {
+          const side = Math.random() < 0.5 ? -1 : 1;
+          const off = 3 + speed * 0.15;
           fx.emit({
             kind: 'foam', x: s.x + c * 13 - sn * side * 4, y: s.y + sn * 13 + c * side * 4,
-            vx: -sn * side * out - c * 2, vy: c * side * out - sn * 2,
+            vx: -sn * side * off - c * 2, vy: c * side * off - sn * 2,
             life: rand(1.6, 2.4), size: rand(0.5, 0.8), endSize: 0.3, cols: FOAM, drag: 0.6,
-          });
-        }
-      }
-    }
-
-    // Smoke and fire as she fills and loses her guns.
-    const hurt = Math.max(s.floodFrac, 1 - s.board.workingGuns / s.board.guns.length);
-    if (hurt > 0.4 || s.sinking) {
-      const heavy = hurt > 0.7 || s.sinking;
-      this.smokeAcc += dt * (heavy ? 9 : 3.5);
-      while (this.smokeAcc >= 1) {
-        this.smokeAcc -= 1;
-        const off = rand(-10, 6);
-        const x = s.x + c * off + rand(-2, 2);
-        const y = s.y + sn * off + rand(-2, 2);
-        fx.emit({
-          kind: 'puff', x, y, z: 4, vx: rand(-1.5, 1.5) - c * speed * 0.4, vy: rand(-1.5, 1.5) - sn * speed * 0.4, vz: rand(3, 6),
-          life: rand(2, 3.4), size: rand(1, 1.6), endSize: rand(3.5, 5.5), cols: heavy ? SOOT : GREY, drag: 0.3, wind: 0.8, smoke: true,
-        });
-        if (heavy && Math.random() < 0.5) {
-          fx.emit({
-            kind: 'spark', x, y, z: 4, vx: rand(-1, 1), vy: rand(-1, 1), vz: rand(2, 5),
-            life: rand(0.4, 0.8), size: rand(0.6, 1), endSize: 0.4, cols: EMBER,
           });
         }
       }

@@ -13,6 +13,7 @@ import { drawBoat } from './boatArt.js';
 import { RAMPS } from './palette.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
+import { drawClouds, drawCloudShadows } from './clouds.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
@@ -2103,9 +2104,9 @@ export class Game {
   }
 
   /**
-   * The battle map, bottom to top: the sea, the ships' shadows, where each ship could sail, the
-   * firing arcs, the plotted course and ghost, foam, the ships, then smoke,
-   * shot and spray, and the bearing markers over all.
+   * The battle map, bottom to top: the sea, the clouds' shadows on it, the ships' shadows, where
+   * each ship could sail, the firing arcs, the plotted course and ghost, foam, the ships, then
+   * smoke, shot and spray, the clouds (seen only from high up), and the bearing markers over all.
    */
   #draw(dt) {
     const ctx = this.ctx;
@@ -2114,6 +2115,7 @@ export class Game {
     const cam = this.rig;
     ctx.setTransform(pr, 0, 0, pr, 0, 0);
     this.sea.draw(ctx, cam, w, h, this.time, dt);
+    drawCloudShadows(ctx, cam, this.time);
     const overlays = [...this.overlays.values()].filter((o) => o.visible);
     ctx.imageSmoothingEnabled = false;
     for (const v of this.views) v.drawShadow(ctx, cam);
@@ -2147,6 +2149,7 @@ export class Game {
     this.#drawLines(ctx, cam);
     this.#drawTransfers(ctx, cam);
     this.effects.drawAir(ctx, cam);
+    drawClouds(ctx, cam, this.time);
     for (const o of overlays) o.drawMarkers(ctx, cam);
   }
 }
