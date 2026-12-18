@@ -55,7 +55,7 @@ const OPTIONS = [
     x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -5.6, fc: 12, rig: 0.9, colours: true,
     guns: [-10.5, -3.6, -0.1, 5.1, 10.3], ladderY: 2.1, pumps: [[12.6, 0, Math.PI / 2], [-7.1, 0, Math.PI / 2]],
     standingWheel: true, braces: true, down: true },
-  { name: 'B6. Frigate, sixth try', note: 'The stair to the hold and the grating change places, the stair\'s hatch kept clear of the quarterdeck break; the grating is bars over a dark hole; the braces a lighter brown; the wheel stands square on its foot.',
+  { name: 'B6. Frigate, sixth try', note: 'The stair to the hold and the grating change places, the stair\'s hatch kept clear of the quarterdeck break; the grating is bars over a dark hole, with four carlings fore and aft; the braces a lighter brown; the wheel stands square on its foot.',
     x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -5.6, fc: 12, rig: 0.9, colours: true, latest: true,
     guns: [-10.5, -3.6, -0.1, 5.1, 10.3], ladderY: 2.1, pumps: [[12.6, 0, Math.PI / 2], [-7.1, 0, Math.PI / 2]],
     standingWheel: true, braces: true, down: true, rope: 1,
@@ -164,7 +164,9 @@ function deckAt(o, i, j, lx, ly, team) {
     if (gx > 0 && gx < G.l && Math.abs(ly) < G.w / 2) {
       const e = Math.min(gx, G.l - gx, G.w / 2 - Math.abs(ly));
       if (e < 0.22) return ['wood', ly * SUN_SIDE > 0 && e === G.w / 2 - Math.abs(ly) ? 4 : 1];
-      if (Math.abs(ly) < 0.12) return ['wood', 2];
+      // Four carlings run fore and aft across the bars, a pixel wide, evenly spaced.
+      const row = Math.floor((ly + G.w / 2) * U);
+      if (row === 2 || row === 4 || row === 6 || row === 8) return ['wood', 2];
       const bar = Math.floor(gx * U) % 3;
       return bar === 2 ? ['ink', 0] : ['wood', bar === 0 ? 4 : 2];
     }
