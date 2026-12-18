@@ -173,6 +173,9 @@ function fallenAt(dx, ly, m, px, sx, sy) {
  * each end where her hands stand to heave. Smashed, a scatter of broken staves.
  */
 function pumpAt(dx, dy, pm, px, sx, sy) {
+  // Nothing of her reaches further than the ends of her brake.
+  const reach = Math.max(0.4, px * 0.55);
+  if (dx * dx + dy * dy >= 0.86 * 0.86 + reach * reach) return null;
   const r = Math.hypot(dx, dy);
   if (!pm.working) {
     if (r < 0.7 && hash(Math.floor((dx + pm.x) * 4), Math.floor(dy * 4), pm.id) > 0.3) return r < 0.3 ? ['iron', 1, LAYER.fitting, 60 + pm.id] : ['wood', r < 0.5 ? 1 : 2, LAYER.fitting, 60 + pm.id];
@@ -331,6 +334,37 @@ function baseKey(team, art, bin, b, struck) {
   return key;
 }
 
+/** Her colours to paint with: a prize sailing for her captor keeps her own canvas, with his colours on her rail and pennant ('enemy/player'). */
+function inks(team) {
+  const [own, flying = own] = team.split('/');
+  return { ...(TEAMS[own] ?? TEAMS.player), flag: (TEAMS[flying] ?? TEAMS.player).team };
+}
+
+/**
+ * Whether her plan shows bare planking at pixel `k` of its grid (as
+ * `basePlan` would paint it), where blood may soak in: `bare(k)`. From her
+ * plan if it's painted; else worked out for that pixel alone, so a ship out
+ * of sight needn't paint all of her plan to lay a pool of blood.
+ */
+function planks(team, art, bin, b, struck) {
+  const wood = RID.wood;
+  if (bases.has(baseKey(team, art, bin, b, struck))) {
+    const base = basePlan(team, art, bin, b, struck);
+    return (k) => base.layer[k] === LAYER.hull && (base.part[k] === 0 || base.part[k] === 2) && base.ramp[k] === wood && base.tone[k] >= 3;
+  }
+  const T = inks(team);
+  const sun = sunOf(bin);
+  const gw = Math.ceil((PLAN.x1 - PLAN.x0) * art) + 2;
+  const gh = Math.ceil((PLAN.y1 - PLAN.y0) * art) + 2;
+  return (k) => {
+    const i = k % gw;
+    const j = (k - i) / gw;
+    if (i < 1 || i >= gw - 1 || j < 1 || j >= gh - 1) return false;
+    const q = matAt(PLAN.x0 + (i - 0.5) / art, PLAN.y0 + (j - 0.5) / art, T, art, sun.x, sun.y, b, struck);
+    return !!q && q[2] === LAYER.hull && (q[3] === 0 || q[3] === 2) && RID[q[0]] === wood && q[1] >= 3;
+  };
+}
+
 /** Her plan's materials, pixel by pixel, at `art` pixels a unit, lit for sun bin `bin`. */
 function basePlan(team, art, bin, b, struck) {
   const key = baseKey(team, art, bin, b, struck);
@@ -340,9 +374,7 @@ function basePlan(team, art, bin, b, struck) {
     bases.set(key, base);
     return base;
   }
-  // A prize sailing for her captor keeps her own canvas, with his colours on her rail and pennant ('enemy/player').
-  const [own, flying = own] = team.split('/');
-  const T = { ...(TEAMS[own] ?? TEAMS.player), flag: (TEAMS[flying] ?? TEAMS.player).team };
+  const T = inks(team);
   const sun = sunOf(bin);
   const gw = Math.ceil((PLAN.x1 - PLAN.x0) * art) + 2;
   const gh = Math.ceil((PLAN.y1 - PLAN.y0) * art) + 2;
@@ -660,6 +692,9 @@ const TRUCKS = [[0.6, 0.36], [-0.75, 0.3]]; // u of each axletree and the radius
 const TRUCK_V = [0.92, 1.16];     // the trucks run on the axletrees' ends, between these |v|
 const CHEEK_V = [0.6, 0.9];       // each cheek, a thick red plank on edge, between these |v|
 const CHEEK = { u0: -1.05, u1: 0.95, z0: 0.2 };
+// All of her stands within this box of u and |v| (the cascabel's knob to the muzzle, truck to truck),
+// a hair over, so a sight line that never enters it needs no looking along.
+const GUN_BOX = { u0: -1.9, u1: 2.65, v: 1.2 };
 
 /** How high her cheeks stand at u: in steps, highest forward where the trunnions bed into them. */
 function cheekTop(u) {
@@ -797,6 +832,30 @@ function wreckMat(u, v, art, su, sv) {
 }
 
 const guns = new Map(); // `${art}|${bin}|${wrecked}` -> { cv, shadow, w, h }, the longest unused first
+const feet = new Map(); // art -> where a working gun stands on her deck, seen straight down (the same for every bin)
+
+/**
+ * What a working gun covers of the deck at `art` pixels a unit, seen straight
+ * down: her shadow, whatever the sun bin, so worked out once a level.
+ */
+function gunFoot(art, gw, gh) {
+  let foot = feet.get(art);
+  if (foot) return foot;
+  foot = new Uint8Array(gw * gh);
+  const dz = Math.min(0.04, 0.35 / (art * GUN_TILT));
+  for (let j = 1; j < gh - 1; j++) {
+    const v = GUN.v0 + (j - 0.5) / art;
+    if (Math.abs(v) > GUN_BOX.v) continue;
+    for (let i = 1; i < gw - 1; i++) {
+      const u = GUN.u0 + (i - 0.5) / art;
+      if (u < GUN_BOX.u0 || u > GUN_BOX.u1) continue;
+      for (let z = 0; z < GUN_TOP; z += dz) if (gunSolid(u, v, z)) { foot[j * gw + i] = 1; break; }
+    }
+  }
+  if (feet.size >= 24) feet.delete(feet.keys().next().value);
+  feet.set(art, foot);
+  return foot;
+}
 
 /**
  * Keep a picture (`cv` and its `shadow`) in a cache of at most `max`, the
@@ -836,7 +895,7 @@ function gunSprite(art, bin, wrecked) {
   const layer = new Uint8Array(n);
   const part = new Uint8Array(n);
   const near = new Float32Array(n);
-  const foot = new Uint8Array(n);
+  const foot = wrecked ? new Uint8Array(n) : gunFoot(art, gw, gh);
   // Up the screen, in her frame, for the heading this bin stands for.
   const h = SUN.angle - (bin / BINS) * Math.PI * 2;
   const eu = -Math.sin(h) * GUN_TILT;
@@ -844,6 +903,9 @@ function gunSprite(art, bin, wrecked) {
   const sx = sun.x * SUN_FLAT;
   const sy = sun.y * SUN_FLAT;
   const dz = Math.min(0.04, 0.35 / (art * GUN_TILT));
+  // How far her sight line runs across u and v, from the deck up to her highest point.
+  const ru = GUN_TOP * eu;
+  const rv = GUN_TOP * ev;
   for (let j = 1; j < gh - 1; j++) {
     for (let i = 1; i < gw - 1; i++) {
       const u = GUN.u0 + (i - 0.5) / art;
@@ -858,7 +920,9 @@ function gunSprite(art, bin, wrecked) {
         foot[k] = 1;
         continue;
       }
-      for (let z = 0; z < GUN_TOP; z += dz) if (gunSolid(u, v, z)) { foot[k] = 1; break; }
+      // A sight line that passes wide of her sees nothing of her.
+      if (Math.max(u, u - ru) < GUN_BOX.u0 || Math.min(u, u - ru) > GUN_BOX.u1) continue;
+      if (Math.min(v, v - rv) > GUN_BOX.v || Math.max(v, v - rv) < -GUN_BOX.v) continue;
       for (let z = GUN_TOP; z > 0; z -= dz) {
         const q = gunSolid(u - z * eu, v - z * ev, z);
         if (!q) continue;
@@ -1366,11 +1430,11 @@ export class ShipArt {
       st = this.stain = { art, flood, gw, gh, pix: new Uint32Array(gw * gh), cv: st?.cv ?? null, fresh: true, shown: false, dirty: noBox() };
       for (const pool of this.pools.values()) pool.painted = false;
     }
-    let base = null;
+    let bare = null;
     for (const pool of this.pools.values()) {
       if (pool.painted) continue;
-      base ??= basePlan(colours(ship), art, sunBin(rot), b, ship.struck);
-      this.#lay(st, base, pool, size, st.dirty);
+      bare ??= planks(colours(ship), art, sunBin(rot), b, ship.struck);
+      this.#lay(st, bare, pool, size, st.dirty);
       pool.painted = true;
       st.shown = false;
     }
@@ -1389,14 +1453,13 @@ export class ShipArt {
     }
   }
 
-  /** One man's pool, `size` pixels across at its full spread, laid on the bare boards of her plan `base`, growing `dirty` over it. */
-  #lay(st, base, pool, size, dirty) {
+  /** One man's pool, `size` pixels across at its full spread, laid where her plan shows bare boards (`bare`, from `planks`), growing `dirty` over it. */
+  #lay(st, bare, pool, size, dirty) {
     const { art, gw, gh } = st;
     const bp = bloodPool(pool.seed, pool.step / 5, size);
     const i0 = Math.floor((pool.x - PLAN.x0) * art + 1) - (bp.w >> 1);
     const j0 = Math.floor((pool.y - PLAN.y0) * art + 1) - (bp.h >> 1);
     growBox(dirty, Math.max(0, i0), Math.max(0, j0), Math.min(gw, i0 + bp.w), Math.min(gh, j0 + bp.h));
-    const wood = RID.wood;
     const lim = (st.flood / 16) * 1.05;
     for (let v = 0; v < bp.h; v++) {
       const j = j0 + v;
@@ -1407,7 +1470,7 @@ export class ShipArt {
         if (!col || i < 1 || i >= gw - 1) continue;
         const k = j * gw + i;
         // Bare planking only (as the water in her waist lies), and not where the water is.
-        if (base.layer[k] !== LAYER.hull || (base.part[k] !== 0 && base.part[k] !== 2) || base.ramp[k] !== wood || base.tone[k] < 3) continue;
+        if (!bare(k)) continue;
         if (st.flood > 0 && lim - floodsAt(PLAN.x0 + (i - 0.5) / art, PLAN.y0 + (j - 0.5) / art) > -0.06) continue;
         st.pix[k] = col;
       }
