@@ -33,7 +33,7 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
 | Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `clouds.js`, `camera.js`, `deckView.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
@@ -309,6 +309,38 @@ code is expected to match it.
   stops; only `combat` events, such as a prize scuttled, are still handled), so the captains can look over the carnage, and only **Results** (`#finish`, phase `'over'`) brings up the report. ↻ (`restart`)
   abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
+* **Deployment** (`DEPLOY` in `config.js`, `fleet.js`). `#setupBattle` makes each side's `Zone` (`deployZones`, a
+  random bearing, `DEPLOY.gap` of open water between) and lays its squadron in line ahead in it (`layDefault`, not a
+  fleet). `start` goes to phase `'deploy'` (`#beginDeploy`): the computer places its ships at once
+  (`ai.planDeployment`); each captain playing places his (`#deployCaptain`, behind a handover in a two-player game,
+  `deployQueue`), the other side's ships hidden from him (`ShipView.hidden`: not drawn, nor their shadows, bars,
+  arcs or rings, not tappable, not framed). `#grab` routes to `#deployGrabAt` (the knob, `KNOB`, turns her; her hull
+  moves her, `#deployDrag`, her formed fleet with her), and a ship may lie only wholly in her zone
+  (`inZone`) and `DEPLOY.clear` off her consorts (`clearOf`). **Ready** (`#endDeploy`) shows every ship, resets each
+  fleet's wake and begins turn 1.
+* **Fleets** (`fleet.js`, `FLEET` in `config.js`). `game.lines[team]` holds a side's `Line`s, one for each two
+  ships afloat (`#buckets`): a `flag` and the `ships` astern in order. Formed (`formed`: a flag and one more), the
+  captain plots only the flagship (`#helmFor(ship)` is the ship whose course is plotted when `ship` is in hand: her
+  flagship, herself, or none for a robot alone; `#steerable` says who has a ring of her own; `get overlay` is the
+  helm's). `Line.plan` (`#planLines`, on every `#refreshPlan` and at Set Sail) gives each follower a command from the
+  flagship's: in her station (`inLine`, with hysteresis) she follows the flagship's wake (`trail`, recorded each sim
+  step, `record`, with her plotted course on its end) by a pure-pursuit helm (`cmd.track`, read by `Ship.step` through
+  `followTurn`), a `stationGap` (half her own length of water) astern of the ship ahead; out of it she `lineUp`s:
+  if a course passes within `joinReach` of where her station will be she sails it, brakes and pivots onto the line
+  (`cmd.script`: a `path` worked out beforehand, which `poseAt` replays); else she `approach`es it, keeping clear of
+  consorts. Such commands carry `path` and fill in `u`, `v` and `turn` (`likeAnOrder`) so they read as ordinary
+  orders. `beginPlanning` `prune`s each line (a lost flagship's place goes to the first ship astern that isn't a
+  robot's). The fleet card (`deck.command`, `#moveToFleet`, `#dissolve`) is the condition panel's sub-view; the
+  cards' tabs order a fleet's ships together (`tabShips`, `group`).
+* **Robot captain** (`ship.robot`). The player may hand any of his ships to the computer (`deck.command.robot`, not a
+  flagship). It plans her at Set Sail (`#robotOrders`, in `endPlanning` before the two-player stash) with
+  `planEnemyMove` and `planTransfers`, knowing his other ships' courses (`planned`) and nothing of the enemy's; in a
+  fleet with `course` set to the fleet's, so it only fights her. While planning she shows no course (unless in a
+  fleet) and takes no orders (the toggles return; `setFire`/`setAmmo` with `robot`). `ShipView.auto` puts the
+  robot's head (`AUTO` in `sprites.js`) by her far-off flag; tabs and a duel's card show it too. The AI predicts a
+  foe from what she did last turn (`foe.active`), never her plotted `command`, so it can plan after a captain unseen.
+  Two players: `robot` is in `#snapshot`, and each side's lines are stashed like the other orders (`linesAtStart`,
+  `linePlans`).
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
   `computer` for the Black Gannet against the computer; `crew`; `weather`, `'day'` or `'night'`; and `fleet`, 1 to 3 ships a side, named in
   `SHIP_NAMES` and set abreast `FLEET_SPACING` apart) comes from the Muster for Battle

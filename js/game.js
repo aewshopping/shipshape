@@ -3,7 +3,8 @@
 import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW, HOLD, GRAPPLE, TRANSFER } from './config.js';
 import { Ship } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
-import { planEnemyMove, planPrize, planTransfers } from './ai.js';
+import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
+import { Line, deployZones, layDefault, layAstern, inZone, clearOf } from './fleet.js';
 import { canReceive, heldAgainst } from './boarding.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { Sea } from './sea.js';
@@ -37,8 +38,9 @@ const NAME_MAX = 24;
 const FLEETS = [1, 2, 3];
 /** Each side's ships, flagship first. */
 const SHIP_NAMES = { player: ['Kestrel', 'Osprey', 'Merlin'], enemy: ['Black Gannet', 'Black Skua', 'Black Petrel'] };
-/** Distance between the ships of a squadron at the start, abreast. */
-const FLEET_SPACING = 46;
+/** Deploying: how far ahead of a ship's middle (world units) the knob she's turned by lies, and its grip (CSS pixels). */
+const KNOB = 30;
+const KNOB_GRIP = 26;
 
 /** The battle settings last used, or the defaults. */
 function loadSettings() {
@@ -114,9 +116,16 @@ export class Game {
     this.pendingDamage = new Map();
     this.picking = null; // choosing the ship to send hands to: { from, targets, boat (sending her on, if so) }
     this.sheetOf = null; // the sheet at the foot of the screen: { ships (the two it's about), boat }
+    // Each side's fleets: places for a flagship and the ships in line astern of her (`Line`s, some empty).
+    this.lines = { player: [], enemy: [] };
+    this.tabShips = { player: [], enemy: [] }; // each card's ships, in the order of its tabs
+    this.zones = null;      // each side's deployment zone
+    this.deployQueue = [];  // two players: the captain still to deploy
+    this.deployGrab = null; // deploying: the ship being moved or turned, and how
 
     this.input = new PlanInput(canvas, {
-      enabled: () => this.phase === 'planning' && !this.curtain && !this.picking && !this.sheetOf,
+      enabled: () => !this.curtain && !this.picking && !this.sheetOf
+        && (this.phase === 'deploy' || (this.phase === 'planning' && !!this.#helmFor(this.planner))),
       pick: (x, y) => this.#pick(x, y),
       grab: (x, y, world) => this.#grab(x, y, world),
       tap: (x, y) => this.#tapShip(x, y),
@@ -125,14 +134,28 @@ export class Game {
         return g && g.kind !== 'sea';
       },
       onStart: (kind) => {
+        if (this.phase === 'deploy') {
+          this.deployFrom = this.#deployState(); // to put back if the drag turns into a pinch
+          if (kind === 'sea') this.deployGrab = { ship: this.planner, turn: false, offset: { x: 0, y: 0 } };
+          return;
+        }
         this.overlay.dragging = 'ghost';
-        this.plotFrom = { ...this.planner.command }; // to put back if the plot turns into a pinch
+        this.plotFrom = { ...this.#helmFor(this.planner).command }; // to put back if the plot turns into a pinch
       },
-      onDrag: (kind, p) => this.#dragTo(p),
-      onEnd: () => { this.overlay.dragging = null; },
+      onDrag: (kind, p) => (this.phase === 'deploy' ? this.#deployDrag(p) : this.#dragTo(p)),
+      onEnd: () => {
+        this.deployGrab = null;
+        if (this.overlay) this.overlay.dragging = null;
+        this.idle = Infinity;
+      },
       onCancel: () => {
-        if (!this.plotFrom || this.phase !== 'planning') return;
-        this.planner.command = this.plotFrom;
+        if (this.phase === 'deploy') {
+          if (this.deployFrom) this.#deployState(this.deployFrom);
+          return;
+        }
+        const helm = this.#helmFor(this.planner);
+        if (!this.plotFrom || this.phase !== 'planning' || !helm) return;
+        helm.command = this.plotFrom;
         this.#refreshPlan();
       },
       // Looking about: any time there's a battle on the map and no handover screen up.
@@ -159,7 +182,7 @@ export class Game {
       if (this.phase !== 'title') this.#choose(this.#featured(team));
       this.#refit();
     });
-    this.ui.onShipTab((team, i) => this.#tabShip(this.fleetOf(team)[i]));
+    this.ui.onShipTab((team, i) => this.#tabShip(this.tabShips[team][i]));
     this.deck.onClose = () => {
       this.ui.setSheetZoom(null);
       this.#refit();
@@ -170,13 +193,32 @@ export class Game {
     this.deck.orders = {
       can: (ship) => {
         if (!ship.alive || this.curtain) return null;
-        if (this.phase === 'planning') return ship === this.planner ? 'edit' : null;
+        // Her robot captain gives her crew their orders: hers to see, not to change.
+        if (this.phase === 'planning') return ship === this.planner ? (ship.robot ? 'view' : 'edit') : null;
         return this.mode === 'one' && ship.team === 'player' ? 'view' : null;
       },
       set: (ship, duties) => {
-        if (this.phase !== 'planning' || this.curtain || ship !== this.planner) return;
+        if (this.phase !== 'planning' || this.curtain || ship !== this.planner || ship.robot) return;
         ship.board.duties = [...duties];
       },
+    };
+    // Handing a ship to her robot captain, and forming fleets: the captain's own business, while
+    // he deploys or plans, for his own ships only.
+    this.deck.command = {
+      can: (ship) => {
+        if (!ship.alive || this.curtain || ship.team !== this.planTeam) return null;
+        if (this.phase !== 'planning' && this.phase !== 'deploy') return null;
+        const leads = this.#buckets(ship.team).some((l) => l.flag === ship);
+        return {
+          robot: ship.robot,
+          lock: leads && !ship.robot ? 'A flagship keeps her own captain: take her out of the flagship\'s place first' : null,
+          fleets: this.fleetOf(ship.team).filter((s) => s.alive).length >= 2,
+        };
+      },
+      robot: (ship) => this.#setRobot(ship, !ship.robot),
+      fleets: (team) => this.#fleetData(team),
+      move: (team, id, zone) => this.#moveToFleet(team, id, zone),
+      dissolve: (team, i) => this.#dissolve(team, i),
     };
     this.ui.onFire(() => this.toggleFire());
     this.ui.onGrapple(() => this.toggleOrder('grapple'));
@@ -209,7 +251,7 @@ export class Game {
       } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'planning') {
         e.preventDefault();
         this.endPlanning();
-      } else if ((e.key === 'Enter' || e.key === ' ') && (this.phase === 'review' || this.phase === 'ending')) {
+      } else if ((e.key === 'Enter' || e.key === ' ') && (this.phase === 'review' || this.phase === 'ending' || this.phase === 'deploy')) {
         e.preventDefault();
         this.#onGo();
       } else if (e.key === 't' || e.key === 'T') {
@@ -228,7 +270,7 @@ export class Game {
         this.ui.toggleOrderSet();
       } else if (e.key === 'x' || e.key === 'X') {
         this.startTransfer();
-      } else if ((e.key === 'n' || e.key === 'N') && this.phase === 'planning') {
+      } else if ((e.key === 'n' || e.key === 'N') && (this.phase === 'planning' || this.phase === 'deploy')) {
         this.#nextShip();
       } else if (e.key === 'a' || e.key === 'A') {
         this.toggleAmmo('port');
@@ -308,9 +350,150 @@ export class Game {
     );
   }
 
-  /** The overlay of the ship whose orders are being given. */
+  /** The overlay of the ship whose course is being plotted: the ship in hand, or her fleet's flagship. */
   get overlay() {
-    return this.overlays.get(this.planner ?? this.player);
+    const p = this.planner ?? this.player;
+    return this.overlays.get(this.#helmFor(p) ?? p);
+  }
+
+  // ----------------------------------------------------------------- fleets
+
+  /** The fleet `ship` sails in, if she's in one that has formed (a flagship and a ship astern of her). */
+  #lineOf(ship) {
+    return this.lines[ship.team]?.find((l) => l.formed && l.has(ship)) ?? null;
+  }
+
+  /**
+   * The ship whose course is plotted when `ship` is in hand: her fleet's
+   * flagship, or she herself; none if her robot captain sails her alone.
+   */
+  #helmFor(ship) {
+    if (!ship) return null;
+    const line = this.#lineOf(ship);
+    if (line) return line.flag;
+    return ship.robot ? null : ship;
+  }
+
+  /** Whether her captain plots her course himself: not one following a flagship, nor one her robot captain sails. */
+  #steerable(ship) {
+    return !ship.robot && this.#helmFor(ship) === ship;
+  }
+
+  /**
+   * A side's places for fleets: one for each pair of ships it has afloat (a
+   * fleet needs two), and never fewer than it has in use. None for a lone ship.
+   */
+  #buckets(team) {
+    const lines = this.lines[team];
+    const n = this.fleetOf(team).filter((s) => s.alive).length;
+    const want = n >= 2 ? Math.floor(n / 2) : 0;
+    while (lines.length < want) lines.push(new Line(team));
+    while (lines.length > want && !lines[lines.length - 1].members.length) lines.pop();
+    return lines;
+  }
+
+  /** A side's ships and fleets for the fleet card. */
+  #fleetData(team) {
+    return {
+      ships: this.fleetOf(team).filter((s) => s.alive).map((s) => ({ id: s.id, name: s.name, robot: s.robot })),
+      buckets: this.#buckets(team).map((l) => ({ flag: l.flag?.id ?? null, ships: l.ships.map((s) => s.id), formed: l.formed })),
+    };
+  }
+
+  /**
+   * Put a ship (by `id`) in a fleet's flagship's place (`f<i>`), in its line
+   * (`b<i>`), or out of any (`pool`). Returns a word for the captain if she
+   * can't go there. A ship put into a fleet with no flagship leads it, if she can.
+   */
+  #moveToFleet(team, id, zone) {
+    const ship = this.fleetOf(team).find((s) => s.id === id && s.alive);
+    if (!ship || ship.team !== this.planTeam) return '';
+    const lines = this.#buckets(team);
+    const i = Number(zone.slice(1));
+    const to = zone === 'pool' ? null : lines[i];
+    if (zone !== 'pool' && !to) return '';
+    const flagSpot = zone[0] === 'f';
+    if (flagSpot && ship.robot) return 'A robot captain can\'t lead a fleet';
+    // Out of the fleet she was in.
+    for (const l of lines) {
+      if (!l.has(ship)) continue;
+      if (l === to && !flagSpot && l.flag !== ship) return ''; // already in that line
+      l.set(l.flag === ship ? null : l.flag, l.ships.filter((s) => s !== ship));
+    }
+    ship.inLine = false;
+    if (to && flagSpot) {
+      // The flagship she replaces leads the line astern of her.
+      const old = to.flag;
+      to.set(ship, old ? [old, ...to.ships] : to.ships);
+    } else if (to) {
+      if (!to.flag && !ship.robot) to.set(ship, to.ships);
+      else to.set(to.flag, [...to.ships, ship]);
+    }
+    this.#fleetsChanged(team);
+    return '';
+  }
+
+  /** Break up a fleet (the `i`th of `team`'s): each of her ships sails alone again. */
+  #dissolve(team, i) {
+    const line = this.#buckets(team)[i];
+    if (!line || team !== this.planTeam) return;
+    for (const s of line.members) s.inLine = false;
+    line.set(null, []);
+    this.#fleetsChanged(team);
+  }
+
+  /** The fleets have changed: laid in line astern at once while deploying; the courses plotted again while planning. */
+  #fleetsChanged(team) {
+    if (this.phase === 'deploy') {
+      for (const line of this.lines[team]) if (line.formed) this.#tryAstern(line);
+      for (const line of this.lines[team]) if (line.flag) line.reset();
+    } else if (this.phase === 'planning') {
+      for (const ship of this.fleetOf(team)) {
+        // A ship leaving a fleet keeps on as she is; one joining it is given her course by the flagship's.
+        if (ship.alive && this.#steerable(ship) && ship.command.path) ship.command = commandFromUV(holdSpeedU(ship), 0, ship);
+      }
+      if (this.planner) this.#take(this.planner, false);
+    }
+    this.idle = Infinity;
+  }
+
+  /** Hand `ship` to her robot captain (`on`), or take her back. */
+  #setRobot(ship, on) {
+    if (!this.deck.command.can(ship)) return;
+    if (on && this.#buckets(ship.team).some((l) => l.flag === ship)) return;
+    ship.robot = on;
+    // Taken back, she holds on as she goes until her captain plots her a course.
+    if (!on && this.#steerable(ship)) ship.command = commandFromUV(holdSpeedU(ship), 0, ship);
+    if (this.phase === 'planning' && this.planner) this.#take(this.planner, false);
+    this.idle = Infinity;
+  }
+
+  /** Plot the course of every ship following a flagship of `team`'s from the flagship's. */
+  #planLines(team) {
+    for (const line of this.lines[team]) if (line.formed && line.flag.alive) line.plan();
+  }
+
+  /**
+   * Her robot captain's orders for each of `team`'s ships he has, given once
+   * her own captain has given his (knowing his ships' courses, nothing of the
+   * enemy's): for one in a fleet only her guns, crew and boarding, her course
+   * being the fleet's.
+   */
+  #robotOrders(team) {
+    const fleet = this.fleetOf(team).filter((s) => s.alive);
+    const planned = new Set(fleet.filter((s) => !s.robot));
+    for (const s of fleet) {
+      if (!s.robot) continue;
+      const course = this.#lineOf(s) ? s.command : null;
+      s.command = planEnemyMove(s, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, course });
+      planTransfers(s, this.ships, this.combat.boarding);
+      planned.add(s);
+      if (!this.#grappled(s)) {
+        s.orders.board = false;
+        s.orders.surrender = false;
+      }
+      if (this.turn === 1) for (const side of SIDES) s.board.rearm(side);
+    }
   }
 
   /** The ships a side commands now, flagship first: prizes it sails included, its own ships taken and sailed by the enemy not. */
@@ -370,22 +553,19 @@ export class Game {
     this.picked = null;
     this.#showFollow();
 
-    // Start on opposite tacks, a little out of range, each squadron abreast.
-    const a = Math.random() * Math.PI * 2;
+    // Each side deploys in its own zone, open water between them; until it does, its squadron lies
+    // in line ahead along the zone, turned in toward the enemy.
+    this.zones = deployZones(Math.random() * Math.PI * 2);
     const n = this.settings.fleet ?? 1;
-    const r = 105 + 10 * (n - 1);
     const crew = this.settings.crew;
     this.ships = [];
-    for (const [team, sign, heading] of [['player', -1, a + 0.5], ['enemy', 1, a + Math.PI + 0.5]]) {
-      for (let k = 0; k < n; k++) {
-        const off = (k - (n - 1) / 2) * FLEET_SPACING * sign;
-        this.ships.push(new Ship({
-          name: SHIP_NAMES[team][k], team, crew, heading, idBase: k * 100,
-          x: sign * Math.cos(a) * r - Math.sin(a) * off,
-          y: sign * Math.sin(a) * r + Math.cos(a) * off,
-        }));
-      }
+    for (const team of ['player', 'enemy']) {
+      const squadron = [];
+      for (let k = 0; k < n; k++) squadron.push(new Ship({ name: SHIP_NAMES[team][k], team, crew, heading: 0, idBase: k * 100, x: 0, y: 0 }));
+      layDefault(squadron, this.zones[team]);
+      this.ships.push(...squadron);
     }
+    this.lines = { player: [], enemy: [] };
     this.player = this.ships.find((s) => s.team === 'player');
     this.enemy = this.ships.find((s) => s.team === 'enemy');
     for (const s of this.ships) s.foe = s.team === 'player' ? this.enemy : this.player;
@@ -424,7 +604,7 @@ export class Game {
     this.ui.setMode(mode);
     this.#light(this.settings.weather);
     this.#setupBattle(); // with the crews and in the light the settings call for
-    this.beginPlanning();
+    this.#beginDeploy();
   }
 
   /** Abandon this battle, whatever is happening, and go back to the start screen to choose one player or two. */
@@ -442,8 +622,8 @@ export class Game {
     this.curtain = false;
     this.ui.hideHandover();
     this.#light('day');
-    this.#setupBattle();
     this.phase = 'title';
+    this.#setupBattle();
     this.ui.setActiveCard(null);
     this.ui.setStage(null);
     document.body.classList.remove('watching');
@@ -456,7 +636,8 @@ export class Game {
    * carnage looked over, the battle report.
    */
   #onGo() {
-    if (this.phase === 'planning') this.endPlanning();
+    if (this.phase === 'deploy') this.#endDeploy();
+    else if (this.phase === 'planning') this.endPlanning();
     else if (this.phase === 'review' && this.time > this.goGuard) {
       this.turn++;
       this.beginPlanning();
@@ -470,6 +651,233 @@ export class Game {
     this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length];
     this.ui.setSpeed(this.speed);
     try { localStorage.setItem(SPEED_KEY, String(this.speed)); } catch { /* private browsing: just don't remember it */ }
+  }
+
+  // ------------------------------------------------------------- deployment
+
+  /**
+   * Before the first turn each side places its ships in its own zone, unseen
+   * by the other: the computer at once, a captain playing by dragging them.
+   */
+  #beginDeploy() {
+    this.phase = 'deploy';
+    this.turn = 1;
+    this.ui.setTurn('Deployment');
+    for (const o of this.overlays.values()) o.visible = false;
+    const captains = this.mode === 'two' ? ['player', 'enemy'] : ['player'];
+    if (this.mode === 'one') planDeployment(this.fleetOf('enemy'), this.zones.enemy);
+    this.deployQueue = captains.slice(1);
+    this.#deployCaptain(captains[0]);
+  }
+
+  /** `team`'s captain places his ships, the other side's hidden from him. */
+  #deployCaptain(team) {
+    const two = this.mode === 'two';
+    this.planTeam = team;
+    const keep = this.selected[team];
+    this.planner = keep?.team === team ? keep : this.fleetOf(team)[0];
+    this.selected[team] = this.planner;
+    this.picked = null;
+    this.rig.resetLook(); // framing his own zone
+    this.#showFollow();
+    this.views.forEach((v) => { v.hidden = v.ship.team !== team; });
+    this.#showNames();
+    this.ui.setPhase(this.fleetOf(team).length > 1 ? 'Place your ships: drag, or turn by the knob' : 'Place your ship: drag, or turn by the knob');
+    this.ui.setGo({ enabled: true, label: two && this.deployQueue.length ? 'Hand Over' : 'Ready', progress: 0 });
+    this.ui.setActiveCard(two ? team : null);
+    this.ui.setStage(two ? team : null);
+    this.#frameCamera(true);
+    if (two) {
+      this.curtain = true;
+      this.ui.showHandover(
+        { team, admiral: this.admiralOf(team), ship: this.planner.name, fleet: this.fleetOf(team).length, other: this.admiralOf(team === 'player' ? 'enemy' : 'player'), turn: 0, intro: team === 'player', deploy: true },
+        () => this.#ready(),
+      );
+    }
+    this.idle = Infinity;
+  }
+
+  /** A captain has placed his ships: the next deploys, or the battle begins with every ship in sight. */
+  #endDeploy() {
+    if (this.phase !== 'deploy' || this.curtain) return;
+    this.input.cancel();
+    this.deployGrab = null;
+    if (this.deployQueue.length) {
+      this.#deployCaptain(this.deployQueue.shift());
+      return;
+    }
+    for (const v of this.views) v.hidden = false;
+    for (const team of ['player', 'enemy']) for (const line of this.lines[team]) if (line.flag) line.reset();
+    for (const [ship, o] of this.overlays) o.setStart(ship, this.#foesOf(ship));
+    this.#showNames();
+    this.beginPlanning();
+  }
+
+  /** The ships of `team` a drag on `ship` moves together: her fleet, if she's in one, else she alone. */
+  #deployGroup(ship) {
+    return this.#lineOf(ship)?.members ?? [ship];
+  }
+
+  /** Every ship's place and heading, to put back (`state` given) if a drag is called off. */
+  #deployState(state) {
+    if (state) {
+      for (const [s, p] of state) Object.assign(s, p);
+      this.idle = Infinity;
+      return state;
+    }
+    return new Map(this.ships.map((s) => [s, { x: s.x, y: s.y, heading: s.heading }]));
+  }
+
+  /** Whether every one of `ships` lies wholly in her side's zone, clear of the rest of her side. */
+  #deployedWell(ships) {
+    const zone = this.zones[ships[0].team];
+    const all = this.fleetOf(ships[0].team);
+    return ships.every((s) => inZone(s, zone) && clearOf(s, all));
+  }
+
+  /**
+   * A drag while deploying: the ship (and her fleet with her) carried to
+   * `p`, or swung by the knob ahead of her to point at it. She goes no
+   * further than her zone lets her, and never into a consort.
+   */
+  #deployDrag(p) {
+    const g = this.deployGrab;
+    if (!g?.ship) return;
+    const ship = g.ship;
+    const group = this.#deployGroup(ship);
+    const before = new Map(group.map((s) => [s, { x: s.x, y: s.y, heading: s.heading }]));
+    const putBack = () => { for (const [s, q] of before) Object.assign(s, q); };
+    if (g.turn) {
+      const h = Math.atan2(p.y - ship.y, p.x - ship.x);
+      const line = this.#lineOf(ship);
+      if (line) {
+        // The whole line swings about the ship turned, keeping her in her place.
+        const k = line.ships.indexOf(ship);
+        const back = k < 0 ? 0 : Line.depths(line.ships)[k];
+        line.flag.heading = h;
+        line.flag.x = ship.x + Math.cos(h) * back;
+        line.flag.y = ship.y + Math.sin(h) * back;
+        layAstern(line.flag, line.ships);
+      } else {
+        ship.heading = h;
+      }
+      if (!this.#deployedWell(group)) putBack();
+    } else {
+      const zone = this.zones[ship.team];
+      const want = { x: p.x + g.offset.x, y: p.y + g.offset.y };
+      // As near the point asked as she can lie: there, else the nearest point of her zone, else where she was.
+      for (const to of [want, zone.clamp(want.x, want.y, 12)]) {
+        const dx = to.x - ship.x;
+        const dy = to.y - ship.y;
+        for (const s of group) {
+          s.x = before.get(s).x + dx;
+          s.y = before.get(s).y + dy;
+        }
+        if (this.#deployedWell(group)) break;
+        putBack();
+      }
+    }
+    this.idle = Infinity;
+  }
+
+  /** Lay a fleet formed while deploying in line astern of her flagship, if there's room for it there. */
+  #tryAstern(line) {
+    const before = this.#deployState();
+    layAstern(line.flag, line.ships);
+    if (!this.#deployedWell(line.members)) this.#deployState(before);
+  }
+
+  /** The knob a ship is turned by while deploying, on the screen. */
+  #knob(ship) {
+    return this.rig.toScreen(ship.x + Math.cos(ship.heading) * KNOB, ship.y + Math.sin(ship.heading) * KNOB);
+  }
+
+  /**
+   * Deploying: what a press on the map (`world`, null for the mouse merely
+   * passing over) takes hold of: the ship in hand's knob, or one of the captain's ships.
+   */
+  #deployGrabAt(px, py, world) {
+    const k = this.#knob(this.planner);
+    if (Math.hypot(px - k.x, py - k.y) < KNOB_GRIP) {
+      if (world) this.deployGrab = { ship: this.planner, turn: true };
+      return { kind: 'ghost', offset: { x: 0, y: 0 } };
+    }
+    const press = !!world;
+    world ??= this.rig.toWorld(px, py);
+    if (!world) return null;
+    let hit = null;
+    let best = Math.max(14, 18 * this.rig.worldPerPixel());
+    for (const s of this.fleetOf(this.planTeam)) {
+      const d = Math.hypot(s.x - world.x, s.y - world.y);
+      if (d < best) { best = d; hit = s; }
+    }
+    if (!hit) return null;
+    if (!press) return { kind: 'ghost' };
+    if (hit !== this.planner) {
+      this.planner = hit;
+      this.selected[hit.team] = hit;
+      this.#showNames();
+      if (this.deck.isOpen) this.deck.show(hit.team);
+    }
+    this.deployGrab = { ship: hit, turn: false, offset: { x: hit.x - world.x, y: hit.y - world.y } };
+    return { kind: 'ghost', offset: { x: 0, y: 0 } };
+  }
+
+  /**
+   * The zones, while a captain deploys: his own drawn in his colour, the
+   * enemy's faintly (he knows where the enemy may lie, not where he does),
+   * and round the ship in hand a ring and the knob she's turned by.
+   */
+  #drawZones(ctx, cam) {
+    if (this.phase !== 'deploy' || this.curtain) return;
+    const css = getComputedStyle(document.body);
+    ctx.save();
+    for (const team of ['player', 'enemy']) {
+      const own = team === this.planTeam;
+      const pts = this.zones[team].corners().map((q) => cam.toScreen(q.x, q.y));
+      ctx.beginPath();
+      pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+      ctx.closePath();
+      ctx.globalAlpha = own ? 0.1 : 0.05;
+      ctx.fillStyle = css.getPropertyValue(`--${team}`).trim() || '#fff';
+      ctx.fill();
+      ctx.globalAlpha = own ? 0.9 : 0.35;
+      ctx.setLineDash([10, 8]);
+      for (const [width, colour] of [[5, 'rgba(8, 24, 40, 0.8)'], [2.5, ctx.fillStyle]]) {
+        ctx.lineWidth = width;
+        ctx.strokeStyle = colour;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    const ship = this.planner;
+    if (!ship || ship.team !== this.planTeam) return;
+    drawShownRing(ctx, cam, ship, { bold: true });
+    const c = cam.toScreen(ship.x, ship.y);
+    const k = this.#knob(ship);
+    const gold = css.getPropertyValue('--gold').trim() || '#ffcf5a';
+    ctx.save();
+    for (const [width, colour] of [[5, 'rgba(8, 24, 40, 0.7)'], [2, gold]]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = colour;
+      ctx.beginPath();
+      ctx.moveTo(c.x + (k.x - c.x) * 0.55, c.y + (k.y - c.y) * 0.55);
+      ctx.lineTo(k.x, k.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(k.x, k.y, 11, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // An arrowhead in the knob, pointing the way she heads.
+    const h = Math.atan2(k.y - c.y, k.x - c.x);
+    ctx.fillStyle = gold;
+    ctx.beginPath();
+    ctx.moveTo(k.x + Math.cos(h) * 6, k.y + Math.sin(h) * 6);
+    ctx.lineTo(k.x + Math.cos(h + 2.4) * 6, k.y + Math.sin(h + 2.4) * 6);
+    ctx.lineTo(k.x + Math.cos(h - 2.4) * 6, k.y + Math.sin(h - 2.4) * 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   // ----------------------------------------------------------------- phases
@@ -489,6 +897,8 @@ export class Game {
       s.orders.surrender = false;
       s.orders.transfers = [];
     }
+    // Fleets close up over ships lost, struck or taken; a flagship lost hands the lead to the next astern with a captain of her own.
+    for (const team of ['player', 'enemy']) for (const line of this.lines[team]) line.prune((s) => !s.robot);
     // Ships taken last turn: before anyone plans, each captor sails his prize or scuttles her.
     this.#decidePrizes(() => this.#planTurn());
   }
@@ -614,6 +1024,9 @@ export class Game {
     // A captain whose ships are all lost, with his boarders fighting on aboard the enemy,
     // has no orders to give: only the other plans.
     this.turnStart = new Map(this.ships.map((s) => [s, this.#snapshot(s)]));
+    // The fleets as they stood, so the next captain sees none formed or broken up this turn.
+    this.linesAtStart = { player: this.lines.player.map((l) => l.clone()), enemy: this.lines.enemy.map((l) => l.clone()) };
+    this.linePlans = {};
     this.plans = new Map();
     const captains = ['player', 'enemy'].filter((t) => this.fleetOf(t).some((s) => s.alive));
     this.planQueue = captains.slice(1);
@@ -636,6 +1049,7 @@ export class Game {
       duties: [...ship.board.duties],
       surrender: ship.orders.surrender,
       transfers: [...ship.orders.transfers],
+      robot: ship.robot,
     };
   }
 
@@ -644,6 +1058,7 @@ export class Game {
     ship.board.duties = [...snap.duties];
     ship.orders.surrender = snap.surrender;
     ship.orders.transfers = [...snap.transfers];
+    ship.robot = snap.robot;
     ship.board.guns.forEach((g, i) => {
       g.loaded = snap.guns[i].loaded;
       g.progress = snap.guns[i].progress;
@@ -684,8 +1099,8 @@ export class Game {
       this.ui.setStage(two ? 'watch' : null);
       return;
     }
-    // Default plan: hold the current speed and keep the same rudder. Orders
-    // to fire as she bears stand until her captain cancels them.
+    // Default plan: hold the current speed and keep the same rudder (a fleet following its
+    // flagship). Orders to fire as she bears stand until her captain cancels them.
     for (const ship of fleet) {
       ship.command = commandFromUV(holdSpeedU(ship), ship.command.v ?? 0, ship);
       const o = this.overlays.get(ship);
@@ -694,7 +1109,6 @@ export class Game {
     }
     const keep = this.selected[team];
     this.#take(keep?.alive && keep.team === team ? keep : fleet[0], false);
-    for (const ship of fleet) if (ship !== this.planner) this.#plotFor(ship);
     this.#frameCamera(!two);
     this.ui.setGo({ enabled: true, label: two && this.planQueue.length ? 'Hand Over' : 'Set Sail', progress: 0 });
     this.ui.setActiveCard(two ? team : null);
@@ -703,7 +1117,7 @@ export class Game {
       this.curtain = true;
       const ship = this.planner;
       this.ui.showHandover(
-        { team, admiral: this.admiral(ship), ship: ship.name, fleet: fleet.length, other: this.admiralOf(team === 'player' ? 'enemy' : 'player'), turn: this.turn, intro: this.turn === 1 && team === 'player' },
+        { team, admiral: this.admiral(ship), ship: ship.name, fleet: fleet.length, other: this.admiralOf(team === 'player' ? 'enemy' : 'player'), turn: this.turn, intro: false },
         () => this.#ready(),
       );
     }
@@ -715,13 +1129,16 @@ export class Game {
     const was = this.planner;
     this.planner = ship;
     this.selected[ship.team] = ship;
-    for (const [s, o] of this.overlays) o.primary = s === ship;
     this.#refreshPlan();
     if (was && was !== ship && this.overlays.get(was)?.visible) this.#plotFor(was);
-    const what = ship.dismasted ? (ship.speed > 0.5 ? 'Sails gone: drifting' : 'Dead in the water!') : 'Plot your course';
+    const line = this.#lineOf(ship);
+    let what = ship.dismasted ? (ship.speed > 0.5 ? 'Sails gone: drifting' : 'Dead in the water!') : 'Plot your course';
+    if (ship.robot && !line) what = 'Her robot captain has her';
+    else if (line && line.flag !== ship) what = ship.inLine ? `Astern of the ${line.flag.name}` : 'Making for her station';
     const many = this.fleetOf(ship.team).filter((s) => s.alive).length > 1;
-    if (many) this.ui.setPhase(`${ship.name}: ${what.toLowerCase()}`);
-    else this.ui.setPhase(this.mode === 'two' ? `${this.admiral(ship)}: ${what.toLowerCase()}` : what);
+    const lower = what[0].toLowerCase() + what.slice(1); // a ship's name stays as it is
+    if (many) this.ui.setPhase(`${ship.name}: ${lower}`);
+    else this.ui.setPhase(this.mode === 'two' ? `${this.admiral(ship)}: ${lower}` : what);
     this.#showNames();
     if (refit && this.deck.isOpen) this.deck.show(ship.team);
   }
@@ -734,12 +1151,30 @@ export class Game {
 
   /** The next of her consorts still fighting (N). */
   #nextShip() {
-    if (this.phase !== 'planning' || this.curtain || !this.planner) return;
+    if ((this.phase !== 'planning' && this.phase !== 'deploy') || this.curtain || !this.planner) return;
     const fleet = this.fleetOf(this.planner.team).filter((s) => s.alive);
     if (fleet.length < 2) return;
     const next = fleet[(fleet.indexOf(this.planner) + 1) % fleet.length];
-    this.#take(next);
+    this.#takeOne(next);
     this.#choose(next);
+  }
+
+  /** Take one of the captain's own ships in hand: to plot her course, or while deploying to place her. */
+  #takeOne(ship) {
+    if (this.phase === 'planning') {
+      this.#take(ship);
+      return;
+    }
+    this.planner = ship;
+    this.selected[ship.team] = ship;
+    this.#showNames();
+    if (this.deck.isOpen) this.deck.show(ship.team);
+    this.idle = Infinity;
+  }
+
+  /** Whether a ship is hidden from the captain at the screen (the enemy's, while he deploys). */
+  #unseen(ship) {
+    return !!this.views[this.ships.indexOf(ship)]?.hidden;
   }
 
   /**
@@ -780,7 +1215,7 @@ export class Game {
     let hit = null;
     let best = Infinity;
     for (const s of this.ships) {
-      if (s.sinking && this.views[this.ships.indexOf(s)]?.gone) continue;
+      if ((s.sinking && this.views[this.ships.indexOf(s)]?.gone) || this.#unseen(s)) continue;
       const d = Math.hypot(s.x - w.x, s.y - w.y);
       if (d < 19 && d < best) { best = d; hit = s; }
     }
@@ -793,7 +1228,9 @@ export class Game {
       }
     }
     if (!hit) return false;
-    if (this.phase === 'planning' && hit === this.planner) {
+    if (this.phase === 'deploy' && hit.team === this.planTeam) {
+      this.#takeOne(hit);
+    } else if (this.phase === 'planning' && hit === this.planner) {
       // Her own hull: a tap there plots as on open sea, unless the telescope follows another ship: then it swings to her.
       if (!this.rig.follow || this.rig.follow === hit) return false;
     } else if (this.phase === 'planning' && hit.alive && hit.team === this.planTeam) {
@@ -818,7 +1255,7 @@ export class Game {
     if (ship === this.#featured(team)) {
       this.deck.toggle(team);
     } else {
-      if (this.phase === 'planning' && ship.alive && team === this.planTeam) this.#take(ship);
+      if ((this.phase === 'planning' || this.phase === 'deploy') && ship.alive && team === this.planTeam) this.#takeOne(ship);
       else this.selected[team] = ship;
       this.#showNames();
       if (this.deck.isOpen) this.deck.show(team);
@@ -842,24 +1279,33 @@ export class Game {
     this.input.cancel();
     this.picking = null;
     this.#closeSheet();
+    // His fleets follow their flagships, and his robot captains give their orders, knowing his.
+    if (this.planTeam && this.fleetOf(this.planTeam).some((s) => s.alive)) {
+      this.#planLines(this.planTeam);
+      this.#robotOrders(this.planTeam);
+    }
     if (this.mode === 'two') {
-      // Put his choice of shot, crew orders and any order to strike aside and show his ships
-      // as they were, so the next captain can't read them off them; it's all applied as they sail.
+      // Put his choice of shot, crew orders, robot captains, fleets and any order to strike aside and
+      // show his ships as they were, so the next captain can't read them off them; it's all applied as they sail.
       for (const p of this.fleetOf(this.planTeam)) {
         if (!p.alive) continue;
-        this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties], surrender: p.orders.surrender, transfers: [...p.orders.transfers] });
+        this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties], surrender: p.orders.surrender, transfers: [...p.orders.transfers], robot: p.robot });
         if (this.planQueue.length) this.#restore(p, this.turnStart.get(p));
       }
+      this.linePlans[this.planTeam] = this.lines[this.planTeam];
       if (this.planQueue.length) {
+        this.lines[this.planTeam] = this.linesAtStart[this.planTeam].map((l) => l.clone());
         this.#startCaptain(this.planQueue.shift());
         return;
       }
+      Object.assign(this.lines, this.linePlans);
       for (const [ship, plan] of this.plans) {
         const before = this.turnStart.get(ship);
         Object.assign(ship.ammo, plan.ammo);
         ship.board.duties = plan.duties;
         ship.orders.surrender = plan.surrender;
         ship.orders.transfers = plan.transfers;
+        ship.robot = plan.robot;
         if (this.turn === 1) for (const side of SIDES) if (plan.ammo[side] !== before.ammo[side]) ship.board.rearm(side);
         this.#announceAmmo(ship, before.ammo);
       }
@@ -1142,30 +1588,35 @@ export class Game {
    * another of the admiral's ships (pressing on it takes her in hand), or open sea.
    */
   #grab(px, py, world) {
+    if (this.phase === 'deploy') return this.#deployGrabAt(px, py, world) ?? { kind: 'sea' };
     const wpp = this.rig.worldPerPixel();
-    const ghosts = [...this.overlays].filter(([s, o]) => o.visible && o.endPose && s.alive && s.team === this.planTeam);
-    // The ship in hand first, so her ring wins where two overlap.
-    ghosts.sort(([a], [b]) => (b === this.planner) - (a === this.planner));
+    // Only the ghosts of ships whose course is her captain's to plot: a fleet's flagship, a ship sailing alone.
+    const ghosts = [...this.overlays].filter(([s, o]) => o.visible && o.endPose && s.alive && s.team === this.planTeam && this.#steerable(s));
+    // The ship being plotted first, so her ring wins where two overlap.
+    const helm = this.#helmFor(this.planner);
+    ghosts.sort(([a], [b]) => (b === helm) - (a === helm));
     for (const [ship, o] of ghosts) {
       const e = o.endPose;
       const c = this.#project(e.x, 0, e.y);
-      const r = ship === this.planner ? o.handleRadius / wpp + 16 : o.handleRadius * 0.7 / wpp + 10;
+      const r = ship === helm ? o.handleRadius / wpp + 16 : o.handleRadius * 0.7 / wpp + 10;
       if (Math.hypot(px - c.x, py - c.y) > r) continue;
-      if (world && ship !== this.planner) this.#take(ship);
+      if (world && ship !== helm) this.#take(ship);
       return { kind: 'ghost', offset: world ? { x: e.x - world.x, y: e.y - world.y } : null };
     }
     return { kind: 'sea' };
   }
 
+  /** Plot her course toward `p`: the ship in hand's, or her fleet's flagship's, the fleet following. */
   #dragTo(p) {
-    if (!this.planner?.alive) return;
-    this.planner.command = commandToward(this.planner, p.x, p.y);
+    const helm = this.#helmFor(this.planner);
+    if (!helm?.alive) return;
+    helm.command = commandToward(helm, p.x, p.y);
     this.#refreshPlan();
   }
 
   /** Give or cancel the order to fire as she bears: one order, for both batteries. */
   toggleFire() {
-    if (this.phase !== 'planning' || this.curtain) return;
+    if (this.phase !== 'planning' || this.curtain || this.planner.robot) return;
     const p = this.planner;
     const on = !(p.orders.port || p.orders.starboard);
     if (on && (!p.alive || !p.board.workingGuns)) return;
@@ -1179,7 +1630,7 @@ export class Game {
    * strike her colours. Boarding is only for a ship in a grapple.
    */
   toggleOrder(key) {
-    if (this.phase !== 'planning' || this.curtain || !this.planner.alive) return;
+    if (this.phase !== 'planning' || this.curtain || !this.planner.alive || this.planner.robot) return;
     if (key === 'board' && !this.#grappled(this.planner)) return;
     this.planner.orders[key] = !this.planner.orders[key];
   }
@@ -1191,7 +1642,7 @@ export class Game {
    * choosing, it's put off.
    */
   startTransfer() {
-    if (this.phase !== 'planning' || this.curtain || !this.planner?.alive) return;
+    if (this.phase !== 'planning' || this.curtain || !this.planner?.alive || this.planner.robot) return;
     if (this.picking) {
       this.#stopPicking();
       return;
@@ -1391,7 +1842,7 @@ export class Game {
    * the other battery is not affected. Before the first move it's free.
    */
   toggleAmmo(side) {
-    if (this.phase !== 'planning' || this.curtain || !this.planner.alive) return;
+    if (this.phase !== 'planning' || this.curtain || !this.planner.alive || this.planner.robot) return;
     const p = this.planner;
     const order = ['round', 'chain', 'grape'];
     p.ammo[side] = order[(order.indexOf(p.ammo[side]) + 1) % order.length];
@@ -1404,8 +1855,7 @@ export class Game {
    * course. It's only a guess: the enemy may well do something else, and the
    * guns fire whenever the enemy really does come into the arc.
    */
-  #predictBearing(side) {
-    const p = this.planner;
+  #predictBearing(p, side) {
     const foes = this.#foesOf(p);
     if (!p.orders[side] || !foes.length) return null;
     const ready = p.readyAt(side);
@@ -1419,27 +1869,42 @@ export class Game {
     return null;
   }
 
+  /**
+   * Plot again what the captain has in hand: the course of the ship being
+   * plotted (the ship in hand, or her fleet's flagship), the courses of the
+   * fleets following theirs, and where the guns of the ship in hand would
+   * bear. A ship her robot captain sails alone shows no course: he gives it
+   * when the ships sail.
+   */
   #refreshPlan() {
     const p = this.planner;
-    const reload = {};
-    const bearing = { port: this.#predictBearing('port'), starboard: this.#predictBearing('starboard') };
-    // Show what the guns will look like at the end of the move.
-    for (const side of SIDES) {
-      const t = bearing[side];
-      if (t != null) reload[side] = Math.max(0, (TURN_TIME - t) / GUNS.reload);
-      else {
-        const left = p.readyIn(side) - TURN_TIME;
-        reload[side] = left <= 0 ? 1 : Math.max(0, 1 - left / GUNS.reload);
-      }
+    const helm = this.#helmFor(p);
+    this.#planLines(p.team);
+    for (const [ship, o] of this.overlays) {
+      o.primary = ship === helm;
+      o.marks = ship === p && !p.robot;
+      o.grip = this.#steerable(ship);
+      if (ship.team === this.planTeam && !o.reveal) o.visible = ship.alive && (!ship.robot || !!this.#lineOf(ship));
     }
-    this.overlay.setPlan(p.pose, p.command, {
-      worldPerPx: this.rig.worldPerPixel(),
-      reload,
-      range: this.#ranges(p),
-    });
-    this.overlay.setOrders(bearing);
+    for (const ship of new Set([helm, p])) {
+      const o = ship && this.overlays.get(ship);
+      if (!o?.visible) continue;
+      const reload = {};
+      const bearing = { port: this.#predictBearing(ship, 'port'), starboard: this.#predictBearing(ship, 'starboard') };
+      // Show what the guns will look like at the end of the move.
+      for (const side of SIDES) {
+        const t = bearing[side];
+        if (t != null) reload[side] = Math.max(0, (TURN_TIME - t) / GUNS.reload);
+        else {
+          const left = ship.readyIn(side) - TURN_TIME;
+          reload[side] = left <= 0 ? 1 : Math.max(0, 1 - left / GUNS.reload);
+        }
+      }
+      o.setPlan(ship.pose, ship.command, { worldPerPx: this.rig.worldPerPixel(), reload, range: this.#ranges(ship) });
+      o.setOrders(o.marks ? bearing : { port: null, starboard: null });
+    }
     // The admiral's other ships keep their rings a size a finger can find.
-    for (const [ship, o] of this.overlays) if (ship !== p && o.visible && !o.reveal && ship.alive) this.#plotFor(ship);
+    for (const [ship, o] of this.overlays) if (ship !== p && ship !== helm && o.visible && !o.reveal && ship.alive) this.#plotFor(ship);
   }
 
   /** Keep the Fire, shot and boarding buttons in step with the ship and her guns. */
@@ -1449,7 +1914,10 @@ export class Game {
     const b = p.board;
     const orders = planning ? p.orders : p.activeOrders;
     const armed = !!(orders.port || orders.starboard) && p.alive;
-    this.ui.setFire({ armed, enabled: planning && p.alive && b.workingGuns > 0 });
+    // Her robot captain has her: he gives her orders, and her buttons say so.
+    const robot = p.robot && p.alive && this.phase !== 'ending' && this.phase !== 'over';
+    const can = planning && p.alive && !robot;
+    this.ui.setFire({ armed, enabled: can && b.workingGuns > 0, robot });
     // On each side's shot button: how many of her guns are loaded and manned, or
     // while none are, the seconds until the next is, with a ring that fills to it.
     for (const side of SIDES) {
@@ -1461,7 +1929,8 @@ export class Game {
         name: AMMO[p.ammo[side]].name,
         kind: p.ammo[side],
         warn: b.sideGuns(side).some((g) => g.loaded && g.loaded !== p.ammo[side]),
-        enabled: planning && p.alive,
+        enabled: can,
+        robot,
         reload: ready ? 1 : Number.isFinite(wait) ? 1 - wait / GUNS.reload : 0,
         count,
         ready: ready > 0,
@@ -1469,7 +1938,7 @@ export class Game {
     }
     // Board or defend, and strike, are only shown while she's in a grapple.
     this.ui.setBoarding({
-      grapple: !!orders.grapple, board: !!orders.board, surrender: !!orders.surrender, enabled: planning && p.alive, grappled: this.#grappled(p),
+      grapple: !!orders.grapple, board: !!orders.board, surrender: !!orders.surrender, enabled: can, grappled: this.#grappled(p),
       transfers: planning ? p.orders.transfers.reduce((k, t) => k + t.n, 0) : 0, picking: !!this.picking,
     });
   }
@@ -1497,9 +1966,12 @@ export class Game {
     };
     // Every ship still in sight.
     this.ships.forEach((s, i) => {
-      if (s === p || !this.views[i]?.gone) add(s.x, s.y, s === p ? 34 : 40);
+      if (s === p || (!this.views[i]?.gone && !this.views[i]?.hidden)) add(s.x, s.y, s === p ? 34 : 40);
     });
-    if (this.phase === 'planning' || this.phase === 'title') {
+    if (this.phase === 'deploy') {
+      // Deploying: his own zone, all of it.
+      for (const q of this.zones[this.planTeam].corners()) add(q.x, q.y, 8);
+    } else if (this.phase === 'planning' || this.phase === 'title') {
       // Everywhere the ship in hand could plot a move to, and where the enemy could reach.
       const o = this.overlay;
       for (const fan of [o?.fan, ...(o?.enemyFans ?? [])]) {
@@ -1567,6 +2039,8 @@ export class Game {
       for (const s of this.ships) s.step(SIM_STEP);
       this.combat.update(SIM_STEP, this.ships);
       this.simTime += SIM_STEP;
+      // Each flagship's wake, for her fleet to follow.
+      for (const team of ['player', 'enemy']) for (const line of this.lines[team]) if (line.flag?.alive) line.record();
       this.#handleEvents(this.combat.takeEvents());
       // The din of men fighting hand to hand, steel on steel, for as long as they fight.
       if (this.combat.boarding.fights.length && this.#throttle('fray', 0.5)) {
@@ -1918,7 +2392,7 @@ export class Game {
     this.ships.forEach((s, i) => {
       const own = !viewer || s.team === viewer;
       for (const [arc, on] of [[this.arcs[i].own, own], [this.arcs[i].foe, !own]]) {
-        arc.visible = on && s.alive && this.phase !== 'title' && !this.curtain;
+        arc.visible = on && s.alive && this.phase !== 'title' && !this.curtain && !this.views[i].hidden;
         if (!arc.visible) continue;
         arc.setRange(this.#ranges(s));
         arc.setPose(s.x, s.y, s.heading);
@@ -1932,7 +2406,7 @@ export class Game {
     if (this.phase !== 'title') this.#updateGunUI();
     for (const o of this.overlays.values()) if (o.visible) o.update(this.time);
     if (this.phase === 'planning' && !this.curtain && this.overlay.visible) {
-      const p = this.planner;
+      const p = this.#helmFor(this.planner) ?? this.planner;
       const e = this.overlay.endPose;
       const c = this.#project(e.x, 0, e.y);
       const r = this.overlay.handleRadius * 1.1 * this.rig.scale;
@@ -1950,26 +2424,41 @@ export class Game {
         if (!s) continue;
         const b = s.board;
         this.ui.setWater(team, s.floodFrac, s.alive ? b.inflow - b.pumping : 0, HOLD.fastLeak);
-        // A squadron (or a duel won into a squadron by a prize): a tab for each of the side's ships.
+        // A squadron (or a duel won into a squadron by a prize): a tab for each of the side's ships,
+        // each fleet's side by side (flagship first), ringed round.
         const fleet = this.fleetOf(team);
         const many = this.settings.fleet > 1 || fleet.length > 1;
-        this.ui.setFleet(team, many ? fleet.map((x) => ({
+        const order = [];
+        const group = new Map();
+        this.lines[team].forEach((l, k) => {
+          if (!l.formed) return;
+          for (const x of l.members) if (fleet.includes(x)) { order.push(x); group.set(x, k); }
+        });
+        for (const x of fleet) if (!group.has(x)) order.push(x);
+        this.tabShips[team] = many ? order : [];
+        this.ui.setFleet(team, this.tabShips[team].map((x) => ({
           name: x.name,
           short: x.name.replace(/^Black /, ''),
           on: x === s,
           out: x.sinking ? '✕' : x.alive ? null : '⚑',
           water: x.floodFrac,
           rising: x.alive && x.board.inflow - x.board.pumping > 0.05,
-        })) : []);
+          auto: x.robot && x.alive,
+          group: group.get(x) ?? null,
+        })));
+        this.ui.setCardAuto(team, !many && s.robot && s.alive);
       }
     }
+
+    // The robot captain's mark by each ship he has, seen from afar.
+    for (const v of this.views) v.auto = v.ship.robot && v.ship.alive;
 
     // Water bars over ships.
     this.views.forEach((v) => {
       const s = v.ship;
       const p = this.#project(s.x, 0, s.y);
       const offset = 22 * this.rig.scale + 14;
-      this.ui.placeShipBar(s, p.x, p.y - offset, p.visible && !v.gone && this.phase !== 'title' && s.alive);
+      this.ui.placeShipBar(s, p.x, p.y - offset, p.visible && !v.gone && !v.hidden && this.phase !== 'title' && s.alive);
     });
 
     // Draw the map: every frame while anything moves, otherwise a few times a
@@ -2051,7 +2540,7 @@ export class Game {
    * A duel needs none. A ring closes in on a ship just chosen.
    */
   #drawRings(ctx, cam) {
-    if (this.phase === 'title' || this.curtain) return;
+    if (this.phase === 'title' || this.phase === 'deploy' || this.curtain) return;
     const fleet = this.settings.fleet > 1 || this.fleetOf('player').length > 1 || this.fleetOf('enemy').length > 1;
     for (const team of ['player', 'enemy']) {
       const ship = this.#featured(team);
@@ -2169,6 +2658,7 @@ export class Game {
     }
     this.#drawLines(ctx, cam);
     this.#drawTransfers(ctx, cam);
+    this.#drawZones(ctx, cam);
     this.effects.drawAir(ctx, cam);
     drawClouds(ctx, cam, this.time);
     for (const o of overlays) o.drawMarkers(ctx, cam);

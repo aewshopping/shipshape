@@ -231,3 +231,52 @@ export const UNKNOWN = (() => {
     return !has(x + 1, y) || !has(x, y + 1) ? CANVAS.shade : CANVAS.body;
   });
 })();
+
+/** A picture from rows of letters, each letter a colour of `key` ('.' clear). */
+function rows(lines, key) {
+  return (x, y) => key[lines[y]?.[x]] ?? null;
+}
+
+/** A ship under sail, seen from abeam, heading right; `flag` flies a gold pennant from her masthead. */
+const SHIP_ROWS = (flag) => [
+  flag ? '..mg.' : '..m..',
+  '.cc..',
+  '.ccC.',
+  'cccC.',
+  '..m..',
+  'hhhhh',
+  '.HHH.',
+];
+const SHIP_KEY = { c: CANVAS.body, C: CANVAS.shade, m: WOOD.deep, g: BRASS.body, h: WOOD.body, H: WOOD.deep };
+
+/** One ship, for the fleet card's chips. */
+export const SHIP_ICON = paint(5, 7, rows(SHIP_ROWS(false), SHIP_KEY));
+
+/** A fleet: three ships in line ahead, the flagship leading with her pennant flying. */
+export const FLEET_ICON = (() => {
+  const ships = [0, 6, 12].map((ox, k) => {
+    const at = rows(SHIP_ROWS(k === 2), SHIP_KEY);
+    return (x, y) => (x >= ox && x < ox + 5 ? at(x - ox, y) : null);
+  });
+  return paint(17, 7, ...ships);
+})();
+
+/** The robot captain: an iron head with lamp eyes and a grille for a mouth, under a bicorne hat with gold lace. */
+export const ROBOT = paint(16, 16, rows([
+  '.......g........',
+  '.....bbbbbb.....',
+  '...bbbbbbbbbb...',
+  '..bbbbbbbbbbbb..',
+  '.gggggggggggggg.',
+  '...oooooooooo...',
+  '...olliiiiiio...',
+  '...oleeiieedo...',
+  '...oieeiieedo...',
+  '...oiiiiiiido...',
+  '...oiDDDDDidd...',
+  '...oiiiiiiddo...',
+  '...oooooooooo...',
+  '.....oiddio.....',
+  '...ooooooooooo..',
+  '................',
+], { b: '#1d2240', g: BRASS.body, o: IRON.out, i: '#8893bd', l: IRON.shine, d: '#58628a', e: '#7ff3ff', D: IRON.dark }));

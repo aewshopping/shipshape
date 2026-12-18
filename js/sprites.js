@@ -59,6 +59,8 @@ export const ENSIGN = Object.freeze({ w: 18, h: 13, frames: 4, at: Object.freeze
 export const PENNANT = Object.freeze({ w: 30, h: 7, frames: 4, mid: 3 });
 export const BOAT_PENNANT = Object.freeze({ w: 12, h: 3, frames: 4 });
 export const MARK = Object.freeze({ w: 8, h: 8 });
+/** A ship her robot captain sails: his head in its bicorne, beside her far-off mark. */
+export const AUTO = Object.freeze({ w: 7, h: 8 });
 export const PUFF_SIZES = Object.freeze([3, 5, 7, 9, 11, 13, 15, 19, 23, 27, 31]);
 export const PUFF_STAGES = 4;
 export const PUFF_CELL = 32;
@@ -553,7 +555,7 @@ function ensignPixel(k, r, ph) {
  */
 function bakeColours() {
   const rowH = 14;
-  const w = ENSIGN.w * ENSIGN.frames + PENNANT.w * PENNANT.frames + BOAT_PENNANT.w * BOAT_PENNANT.frames + MARK.w;
+  const w = ENSIGN.w * ENSIGN.frames + PENNANT.w * PENNANT.frames + BOAT_PENNANT.w * BOAT_PENNANT.frames + MARK.w + AUTO.w;
   const atlas = canvas(w, (TEAMS.length + 1) * rowH);
   const ctx = atlas.getContext('2d');
   const pennantX = ENSIGN.w * ENSIGN.frames;
@@ -613,8 +615,13 @@ function bakeColours() {
       return [T, 2];
     });
   });
+  // Beside it, for a ship her robot captain sails, his iron head under a laced hat.
+  const autoX = markX + MARK.w;
+  const ROBOT = ['...g...', '.bbbbb.', 'ggggggg', 'oiiiiio', 'oieieio', 'oiiiiio', 'oiDDDio', 'ooooooo'];
+  const key = { g: ['gold', 2], b: ['ink', 1], o: ['iron', 0], i: ['iron', 3], e: ['sea', 5], D: ['iron', 1] };
+  paint(ctx, autoX, 0, AUTO.w, AUTO.h, (i, j) => key[ROBOT[j][i]] ?? null);
   const row = Object.fromEntries(TEAMS.map((t, i) => [t, i * rowH]));
-  return { atlas, row, shadowY, pennantX, boatX, markX };
+  return { atlas, row, shadowY, pennantX, boatX, markX, autoX };
 }
 
 // ---------------------------------------------------------------- smoke

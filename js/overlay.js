@@ -177,10 +177,12 @@ class ReachFan {
 
 /**
  * Planning overlay for one ship: her reach, the course plotted, the ghost at
- * its end and bearing markers. In a squadron only the ship in hand
- * (`primary`) shows her reach, the enemy's, her arcs and markers and the big
- * ring; the others show their course and ghost with a smaller ring to take
- * them in hand by.
+ * its end and bearing markers. In a squadron only the ship whose course is
+ * being plotted (`primary`: the ship in hand, or the flagship of her fleet)
+ * shows her reach, the enemy's, her arcs and the big ring, and only the ship
+ * in hand (`marks`) where her guns would bear; the others show their course
+ * and ghost, with a smaller ring to take them in hand by if they have a
+ * course of their own (`grip`).
  */
 export class PlanOverlay {
   constructor(team) {
@@ -207,7 +209,9 @@ export class PlanOverlay {
     this.markerRadius = 9;
     this.dragging = null; // 'ghost' | null
     this.visible = true;
-    this.primary = true;
+    this.primary = true;  // the ship whose course is plotted: her reach, the gold ring, her arcs at the ghost
+    this.marks = true;    // the ship in hand: where her guns would bear (a follower in a fleet has these, not the ring)
+    this.grip = true;     // a course of her own to drag: a fleet's follower, or a ship her captain sails, has none
     this.reveal = false;
     this.time = 0;
   }
@@ -280,7 +284,7 @@ export class PlanOverlay {
   #placeMarkers() {
     for (const side of SIDES) {
       const m = this.markers[side];
-      const on = m.time != null && this.samples.length > 0 && !this.reveal && this.primary;
+      const on = m.time != null && this.samples.length > 0 && !this.reveal && this.marks;
       m.arc.visible = on;
       if (!on) { m.pose = null; m.at = null; continue; }
       const p = this.poseAtTime(m.time);
@@ -323,7 +327,7 @@ export class PlanOverlay {
       this.art.draw(ctx, this.ship, { x: g.x, y: g.y, rot: end.heading, s: cam.scale, time, ghost: true });
       ctx.globalAlpha = 1;
     }
-    if (this.reveal) return;
+    if (this.reveal || (!this.primary && !this.grip)) return;
 
     // The ring you drag her by: a fine gold line with four short ticks off her bow, stern and
     // beams, like a compass ring, breathing in its brightness rather than its size; brighter
@@ -357,7 +361,7 @@ export class PlanOverlay {
 
   /** Bearing markers: drawn last, over the ships, so they're never lost under a hull. */
   drawMarkers(ctx, cam) {
-    if (!this.visible || this.reveal || !this.primary) return;
+    if (!this.visible || this.reveal || !this.marks) return;
     for (const side of SIDES) {
       const m = this.markers[side];
       if (!m.at) continue;

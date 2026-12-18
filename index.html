@@ -20,7 +20,7 @@
     <header id="hud">
       <div class="card player" data-team="player">
         <button type="button" class="card-head" aria-label="Kestrel: show ship's condition" title="Ship's condition (S)">
-          <span class="card-name"><span class="card-ship">Kestrel</span> <span class="tag">You</span><span class="card-open" aria-hidden="true">▾</span></span>
+          <span class="card-name"><span class="card-ship">Kestrel</span><span class="card-auto hidden" title="Her robot captain has her"></span> <span class="tag">You</span><span class="card-open" aria-hidden="true">▾</span></span>
           <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
         </button>
         <div class="card-fleet" role="group" aria-label="Your ships"></div>
@@ -31,7 +31,7 @@
       </div>
       <div class="card enemy" data-team="enemy">
         <button type="button" class="card-head" aria-label="Black Gannet: show ship's condition" title="Enemy's condition">
-          <span class="card-name"><span class="card-open" aria-hidden="true">▾</span><span class="card-ship">Black Gannet</span></span>
+          <span class="card-name"><span class="card-open" aria-hidden="true">▾</span><span class="card-auto hidden" title="Her robot captain has her"></span><span class="card-ship">Black Gannet</span></span>
           <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
         </button>
         <div class="card-fleet" role="group" aria-label="Enemy ships"></div>
@@ -41,6 +41,8 @@
     <section id="deck-panel" class="hidden" aria-label="Ship's condition">
       <div class="deck-head">
         <span class="deck-title" data-team="player">Kestrel</span>
+        <button type="button" class="deck-btn deck-robot hidden" aria-pressed="false" aria-label="Give the captain control" title="Give the captain control: the computer sails and fights her for you"><span class="pix" aria-hidden="true"></span></button>
+        <button type="button" class="deck-btn deck-fleets hidden" aria-pressed="false" aria-label="Fleets" title="Fleets: form your ships into a line behind a flagship"><span class="pix" aria-hidden="true"></span></button>
         <button type="button" class="deck-close" aria-label="Close ship's condition">✕</button>
       </div>
       <div class="deck-main">
@@ -70,6 +72,14 @@
           <button type="button" class="do-reset">Reset</button>
         </div>
         <ol class="do-list"></ol>
+      </div>
+      <div class="deck-fleet hidden">
+        <div class="do-head">
+          <button type="button" class="do-back fl-back" aria-label="Back to her condition">‹</button>
+          <span class="do-title">Fleets<small>Drag a ship to place her; two make a fleet</small></span>
+        </div>
+        <div class="fl-body"></div>
+        <p class="fl-note" aria-live="polite"></p>
       </div>
     </section>
 

@@ -48,6 +48,8 @@ export class ShipView {
     this.wakeAcc = 0;
     this.gone = false;
     this.place = null;      // where she's drawn this frame, worked out with her shadow
+    this.auto = false;      // her robot captain has her, as her enemy may know it: a mark beside her far-off flag
+    this.hidden = false;    // not to be seen at all (the enemy deploying, unseen)
   }
 
   /** A broadside kicks her the other way. */
@@ -97,7 +99,7 @@ export class ShipView {
 
   /** Her shadow on the water (every ship's is drawn before any ship). */
   drawShadow(ctx, cam) {
-    if (this.gone) return;
+    if (this.gone || this.hidden) return;
     this.place = this.#placing(cam);
     if (this.#inSight(cam)) this.art.drawShadow(ctx, this.ship, this.place);
   }
@@ -108,9 +110,13 @@ export class ShipView {
    */
   draw(ctx, cam, time, dt) {
     if (this.gone) return;
+    if (this.hidden) {
+      this.place = null;
+      return;
+    }
     const at = this.place ?? this.#placing(cam);
     this.place = null;
-    if (this.#inSight(cam)) this.art.draw(ctx, this.ship, { ...at, time, dt });
+    if (this.#inSight(cam)) this.art.draw(ctx, this.ship, { ...at, time, dt, auto: this.auto });
     else this.art.keep(this.ship, { ...at, time, dt });
   }
 
@@ -120,7 +126,7 @@ export class ShipView {
    * It goes down with her.
    */
   drawLight(ctx, cam, time) {
-    if (this.gone) return;
+    if (this.gone || this.hidden) return;
     const s = this.ship;
     const x = s.x + Math.cos(s.heading) * LANTERN_X;
     const y = s.y + Math.sin(s.heading) * LANTERN_X;
