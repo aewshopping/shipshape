@@ -1,5 +1,5 @@
-// Shipshape's own palette: 64 colours, bright and cheerful, in ramps from dark
-// to light. Every pixel of the pixel art on the map is one of these, with no
+// Shipshape's own palette: bright and cheerful colours in ramps from dark to
+// light. Every pixel of the pixel art on the map is one of these, with no
 // half-transparent edges. A shape is outlined in a darker colour from its own
 // ramp, the crew too.
 
@@ -20,6 +20,8 @@ export const RAMPS = Object.freeze({
   iron:  ['#1b1a27', '#363c58', '#58628a', '#8893bd', '#c3cbe8'],             // guns, shot, buckles
   blood: ['#4f0b17', '#8e1323'],
   pink:  ['#e0656f'],                                                         // cheeks and mouths
+  deep:  ['#1a79cb', '#2293e0'],                                              // patches of deeper water
+  teal:  ['#1a8fb8', '#239fcf'],                                              // and of darker, greener water
 });
 
 /** Every colour in the palette, in ramp order. */

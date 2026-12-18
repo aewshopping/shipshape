@@ -52,8 +52,8 @@ code is expected to match it.
   the nearest hand is pulled off whatever he was doing to take it. `HELM` in `config.js` places the wheel. The
   captain counts in `crewAlive` but not in `dutyCounts` or the hands free for the guns. `Combat` emits `captain` when
   he falls and `helm` whenever the wheel is left unmanned.
-* **Pixel art, baked once.** Everything on the map is pixel art in the 64 colours of `palette.js` (ramps, dark to
-  light; no half-transparent pixels, and no outlines). Every picture is painted once, at start-up, into a few sheets
+* **Pixel art, baked once.** Everything on the map is pixel art in the colours of `palette.js` (ramps, dark to
+  light, added to freely; no half-transparent pixels, and no outlines). Every picture is painted once, at start-up, into a few sheets
   (`bake` in `sprites.js`, `bakeCrew` in `crewArt.js`, about a third of a second on a desktop), and a frame only stamps pieces of
   them with `drawImage`: nothing is painted while the battle runs except each ship's damage layer (below) and her
   shot streaks, and only when they change. Painters return a `[ramp, tone]`, looked up in the ramps `bake` is given,
@@ -318,6 +318,12 @@ code is expected to match it.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
   **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
+* **The sea** (`sea.js`) is three layers under everything: the lie of the sea (patches of deeper blue and darker
+  teal, `deep` and `teal` in `palette.js`, banded like soundings and fixed to the sea, so a ship is seen to make way
+  over it), the swell (faint light bands across the wind, rolling down it at `SWELL_SPEED`) and the pixel crests.
+  The first two are tiles painted once at first need (`paintLie`, `paintSwell`, about 0.1 s on a desktop) and laid
+  over the screen as repeating patterns, stretched and blended (they are the one part of the map drawn smooth
+  rather than as pixel art), so each costs one fill a frame.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
   `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
   of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a

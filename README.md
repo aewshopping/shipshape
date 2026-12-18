@@ -324,7 +324,7 @@ All code is plain ES modules in `js/`:
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions, sinking and striking |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain: scores moves; decides when to fire, grapple, board and send hands across; picks ammo |
-| `sea.js` | The sea and its pixel wave crests |
+| `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
