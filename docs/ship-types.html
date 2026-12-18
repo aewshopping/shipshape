@@ -51,6 +51,14 @@ header p{max-width:72ch;color:var(--dim);margin:12px 0 0}
 .key span::before{content:"";display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle;background:var(--c)}
 .key .tick::before{width:2px;height:14px}
 .dark{background:var(--panel)}
+.pace{margin-top:22px;background:var(--panel);border-radius:10px;padding:18px}
+.pace p{color:var(--dim);max-width:72ch}
+.pace-row{display:grid;grid-template-columns:7.4em minmax(0,1fr) 11em;align-items:center;gap:12px;min-height:44px}
+.pace-row label{color:var(--dim)}
+.pace-row output{font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;accent-color:#ffd23a;margin:0}
+input[type=range]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media(max-width:600px){.pace-row{grid-template-columns:minmax(0,1fr) auto}.pace-row input{grid-column:1/-1;grid-row:2}}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
 pre{background:#06222e;border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:14px;line-height:1.6;margin:0}
 ul{margin:0;padding-left:1.2em}
@@ -71,7 +79,7 @@ td:first-child{color:var(--gold)}
 <header class="band">
   <div class="wrap">
     <h1>The shipyard: six hulls, one set of formulas</h1>
-    <p>Each hull is drawn from above, all to the same scale. Lengthen or shorten her, choose her guns and their weight, and her crew. Her stats are worked out from the result. The frigate as she starts is today's ship, and the formulas are pinned so she keeps her current numbers.</p>
+    <p>Each hull is drawn from above, all to the same scale. Lengthen or shorten her a gun port at a time, choose her guns and their weight, and her crew. Her stats are worked out from the result. The frigate as she starts is today's ship, and the formulas are pinned so she keeps her current numbers.</p>
     <div class="key">
       <span style="--c:var(--player)">her value</span>
       <span class="tick" style="--c:var(--gold)">today's frigate, for comparison</span>
@@ -84,6 +92,14 @@ td:first-child{color:var(--gold)}
 <main class="band" style="padding-top:0">
   <div class="wrap">
     <div class="ships" id="ships"></div>
+    <section class="pace" aria-labelledby="pace-h">
+      <h2 id="pace-h">The pace of the game</h2>
+      <p>Three constants set every ship's top speed, acceleration and turning. The frigate takes them exactly and every other hull scales from her, so raising them livens up the whole fleet without changing who is faster than whom.</p>
+      <div class="pace-row"><label for="pace-speed">Top speed</label><input type="range" id="pace-speed" min="15" max="45" step="1"><output id="pace-speed-n"></output></div>
+      <div class="pace-row"><label for="pace-accel">Acceleration</label><input type="range" id="pace-accel" min="3" max="14" step="0.5"><output id="pace-accel-n"></output></div>
+      <div class="pace-row"><label for="pace-turn">Turning</label><input type="range" id="pace-turn" min="0.6" max="1.8" step="0.05"><output id="pace-turn-n"></output></div>
+      <div class="ctl"><button type="button" id="pace-reset">Today's pace</button></div>
+    </section>
     <p class="note" style="margin-top:14px">Sketch numbers for discussion: none of this is in the game yet. Speeds are in world units a second (20 is about 10 knots), turning in degrees a turn (3 seconds).</p>
   </div>
 </main>
@@ -96,8 +112,8 @@ td:first-child{color:var(--gold)}
       <thead><tr><th>Choice</th><th>Range</th><th>Gains</th><th>Costs</th></tr></thead>
       <tbody>
         <tr><td>Hull</td><td>six prefab hulls</td><td>sets her beam, masts and rig, pumps and what guns she may carry</td><td>chosen once</td></tr>
-        <tr><td>Length</td><td>−15% to +20%</td><td>more gun ports, hold and berths</td><td>mass, so speed and acceleration; a wider turning circle</td></tr>
-        <tr><td>Guns</td><td>pairs, filled from her middle</td><td>firepower</td><td>mass (speed, acceleration, turning), hands; guns far from her middle cost more turning</td></tr>
+        <tr><td>Length</td><td>a gun port a side at a time, from a quarter shorter to 30% longer</td><td>a pair of ports each step, more hold and berths</td><td>mass, so speed and acceleration; a wider turning circle</td></tr>
+        <tr><td>Guns</td><td>pairs, up to her ports, filled from her middle</td><td>firepower</td><td>mass (speed, acceleration, turning), hands; guns far from her middle cost more turning</td></tr>
         <tr><td>Gun weight</td><td>light, medium, heavy (by beam)</td><td>a bigger hole each hit</td><td>mass, hands, wider ports so fewer fit</td></tr>
         <tr><td>Crew</td><td>up to her berths</td><td>hands for guns, sails and pumps; boarders and prize crews</td><td>each man weighs, with his provisions; wages, later</td></tr>
         <tr><td>Pumps</td><td>fixed by hull</td><td colspan="2">not a choice: a hull has the pumps her hold needs</td></tr>
@@ -110,10 +126,10 @@ td:first-child{color:var(--gold)}
 <section class="band">
   <div class="wrap">
     <h2>Three weights of gun, and two special mounts</h2>
-    <p>Guns fill her ports from the middle outward. A heavier gun needs wider ports, so fewer fit along her side, and a broad enough hull to take its recoil. Chasers and the slide gun obey the same "fire as she bears" button as her broadsides, and since they take only round shot they need no shot button.</p>
+    <p>Guns fill her ports from the middle outward. Every gun takes the same port, so any weight fits any port, but a heavier gun needs a broad enough hull to take its recoil. Chasers and the slide gun obey the same "fire as she bears" button as her broadsides, and since they take only round shot they need no shot button.</p>
     <div class="scroll">
     <table class="stack">
-      <thead><tr><th>Gun</th><th>Weighs</th><th>Hands</th><th>Leak a hole</th><th>Ports apart</th><th>Needs</th><th>Fires</th></tr></thead>
+      <thead><tr><th>Gun</th><th>Weighs</th><th>Hands</th><th>Leak a hole</th><th>Needs</th><th>Fires</th></tr></thead>
       <tbody id="guns-table"></tbody>
     </table>
     </div>
@@ -124,8 +140,10 @@ td:first-child{color:var(--gold)}
   <div class="wrap cols">
     <div>
       <h2>The formulas</h2>
-      <p>Every quantity is a ratio to the frigate, so she reproduces today's <code>SHIP</code> values. <em>a</em> is her deck area against the frigate's. Masts, rig and pumps come with the hull.</p>
-<pre>area        = 279 × (L / 34) × (B / 9.6)        a = area / 279
+      <p>Every quantity is a ratio to the frigate, so at today's pace she reproduces today's <code>SHIP</code> values. <em>a</em> is her deck area against the frigate's. Masts, rig and pumps come with the hull.</p>
+<pre>SPEED = 25   ACCEL = 6   TURN = 1    the game's pace
+
+area        = 279 × (L / 34) × (B / 9.6)        a = area / 279
 cloth       = Σ mast sizes × (B / 9.6)
 drive       = cloth × rig (square 1, fore-and-aft 0.85)
 mass        = 0.48 a + 0.06 cloth + 0.004 a man
@@ -133,19 +151,22 @@ mass        = 0.48 a + 0.06 cloth + 0.004 a man
 handy       = 3 / (2 + a)
 oars        = 0.01 × men at the oars
 
-speed, sail = 25 × drive^0.5 × (9.6 / B)^0.8 × mass^−0.3
-speed, oars = 11 × (oars / mass)^⅓ × (L / 12)^0.25
+speed, sail = SPEED × drive^0.5 × (9.6 / B)^0.8
+              × mass^−0.3
+speed, oars = 11 × SPEED/25 × (oars / mass)^⅓
+              × (L / 12)^0.25
 top speed   = ∛(sail speed³ + oar speed³)
-acceleration= 6 × (drive + 1.2 oars) / mass × handy
+acceleration= ACCEL × (drive + 1.2 oars) / mass × handy
 
 load        = mass, each gun × reach
 reach       = 0.5 + 1.5 × (gun's distance from
               her middle ÷ half her length)²
-turning     = 55° / 28° × (34 / L)
+turning     = TURN × 55° / 28° × (34 / L)
               × √(a × frigate's load ÷ her load)
               × 1.15 for a fore-and-aft rig
 
-gun ports   = ⌊0.48 L ÷ port spacing⌋ + 1 a side
+gun ports   = her hull's ports ± steps; a step is
+              3.6 of length (a rowing bench, oared)
 hold        = 100 a
 berths      = 12 + 48 a + a man per oar
 to work her = gun crews (one side) + 2 a pump
@@ -162,11 +183,16 @@ to work her = gun crews (one side) + 2 a pump
 <script>
 {
 // ---- The model: every number a ratio to today's frigate ----
+// The pace of the whole game: the frigate's top speed (units a second) and speed gained a turn, and a multiplier on
+// every ship's turning (the frigate turns 55° a turn at her slowest, 28° at full speed). Every hull scales from these.
+const PACE = { speed: 25, accel: 6, turn: 1 };
+const PACE_DEFAULT = { ...PACE };
 const F = { L: 34, B: 9.6, area: 279 };
+const PORT = 3.6; // fore and aft between gun ports, whatever the gun: a port added or taken away lengthens or shortens her by this
 const CAL = {
-  light:  { name: 'Light', pdr: 6, w: 0.018, crew: 2, leak: 0.5, room: 3.2, beam: 0, len: 2.0, wide: 0.7 },
-  medium: { name: 'Medium', pdr: 12, w: 0.03, crew: 2, leak: 1.0, room: 3.6, beam: 7.5, len: 2.3, wide: 0.9 },
-  heavy:  { name: 'Heavy', pdr: 24, w: 0.05, crew: 3, leak: 1.5, room: 4.0, beam: 9.5, len: 2.7, wide: 1.2 },
+  light:  { name: 'Light', pdr: 6, w: 0.018, crew: 2, leak: 0.5, beam: 0, len: 2.0, wide: 0.7 },
+  medium: { name: 'Medium', pdr: 12, w: 0.03, crew: 2, leak: 1.0, beam: 7.5, len: 2.3, wide: 0.9 },
+  heavy:  { name: 'Heavy', pdr: 24, w: 0.05, crew: 3, leak: 1.5, beam: 9.5, len: 2.7, wide: 1.2 },
 };
 const CHASER = { w: 0.02, crew: 2 };
 const SLIDE = CAL.heavy;
@@ -179,19 +205,23 @@ const RIGS = {
 };
 const K = {
   hull: 0.48, spar: 0.06, man: 0.004,           // mass: hull a deck area, spars a unit of canvas, a man
-  vS: 0.5, vB: 0.8, vM: 0.3, small: 2, ports: 0.48,
+  vS: 0.5, vB: 0.8, vM: 0.3, small: 2,
   berth0: 12, berthArea: 48, row: 0.01, vOar: 11, rowDrive: 1.2, turnCap: 180,
-  stretch: [-0.15, 0.2],                        // how far a hull may be shortened or lengthened
+  range: [0.75, 1.3],                           // shortest and longest a hull may be built, against her own length
 };
 
-/** Her length and beam with the builder's stretch. */
-const dims = (d, s) => ({ L: d.L * (1 + (s.stretch ?? 0)), B: d.B });
+/** Length gained or lost a step: a gun port's room for a sailing hull, a rowing bench's for an oared one. */
+const stepOf = (d) => d.oars ? 0.56 * d.L / (d.oars / 2 - 1) : PORT;
+/** Her length and beam as built. */
+const dims = (d, s) => ({ L: d.L + (s.extra ?? 0) * stepOf(d), B: d.B });
+/** The steps she may be shortened or lengthened by. */
+const extraRange = (d) => [Math.ceil(-(1 - K.range[0]) * d.L / stepOf(d) - 1e-9), Math.floor((K.range[1] - 1) * d.L / stepOf(d) + 1e-9)];
 
-/** Where her gun pairs sit, filled from her middle outward; heavier guns need their ports further apart. */
-function stations(L, cal) {
-  const mid = 0.5 * L / F.L, room = CAL[cal].room;
-  const n = Math.floor(K.ports * L / room) + 1;
-  return Array.from({ length: n }, (_, i) => mid + (i - (n - 1) / 2) * room)
+/** Her gun ports a side, a port's room apart, filled from her middle outward. */
+function stations(d, s) {
+  if (d.oars) return [];
+  const { L } = dims(d, s), mid = 0.5 * L / F.L, n = d.ports + (s.extra ?? 0);
+  return Array.from({ length: n }, (_, i) => mid + (i - (n - 1) / 2) * PORT)
     .sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid) || q - p);
 }
 /** A weight's pull on her turning: half of it amidships, twice it right at her ends. */
@@ -199,7 +229,7 @@ const reach = (x, L) => 0.5 + 1.5 * (x / (L / 2)) ** 2;
 const BOW_X = 0.4, STERN_X = -0.44, SLIDE_X = 0.36;
 
 /** Her canvas: the cloth she spreads, and the drive it gives for her rig. */
-function canvasOf(d, s, B) {
+function canvasOf(d, B) {
   const cloth = d.masts.reduce((a, m) => a + m.s, 0) * (B / F.B);
   return { cloth, drive: cloth * RIGS[d.rig].drive };
 }
@@ -207,49 +237,48 @@ function canvasOf(d, s, B) {
 function weights(d, s) {
   const { L, B } = dims(d, s);
   const a = (L / F.L) * (B / F.B);
-  const { cloth } = canvasOf(d, s, B);
-  const spars = K.spar * cloth;
-  const men = K.man * s.crew;
-  let m = K.hull * a + spars + men, t = m;
-  const xs = d.oars ? [] : stations(L, s.cal).slice(0, s.guns / 2);
+  const { cloth } = canvasOf(d, B);
+  let m = K.hull * a + K.spar * cloth + K.man * s.crew, t = m;
+  const ports = stations(d, s);
+  const xs = ports.slice(0, s.guns / 2);
   const gun = (x, w) => { m += w; t += w * reach(x, L); };
   for (const x of xs) gun(x, 2 * CAL[s.cal].w);
   if (s.bow) gun(BOW_X * L, 2 * CHASER.w);
   if (s.stern) gun(STERN_X * L, 2 * CHASER.w);
   if (d.slide) gun(SLIDE_X * L, SLIDE.w);
   for (let i = 0; i < (d.flank ?? 0); i++) gun(SLIDE_X * L, CAL.light.w);
-  return { L, B, a, m, t, xs };
+  return { L, B, a, m, t, xs, ports: ports.length };
 }
-const FRIGATE = { L: 34, B: 9.6, masts: [{ s: 0.36 }, { s: 0.42 }, { s: 0.22 }], rig: 'square', pumps: 2 };
-const FRIGATE_START = { cal: 'medium', guns: 10, crew: 40, stretch: 0 };
+const FRIGATE = { L: 34, B: 9.6, masts: [{ s: 0.36 }, { s: 0.42 }, { s: 0.22 }], rig: 'square', pumps: 2, ports: 5 };
+const FRIGATE_START = { cal: 'medium', guns: 10, crew: 40, extra: 0 };
 const FRIGATE_LOAD = weights(FRIGATE, FRIGATE_START).t;
 
-/** Oars she pulls: a pair to a bench, the benches as close as men can row. */
-const oarsOf = (d, L) => d.oars ? 2 * Math.round(d.oars / 2 * L / d.L) : 0;
+/** Oars she pulls: a pair to each bench. */
+const oarsOf = (d, s) => d.oars ? d.oars + 2 * (s.extra ?? 0) : 0;
 
-/** Her stats, from her form alone. */
+/** Her stats, from her form alone, at the game's pace. */
 function derive(d, s) {
-  const { L, B, a, m, t, xs } = weights(d, s);
+  const { L, B, a, m, t, xs, ports } = weights(d, s);
   const rig = RIGS[d.rig];
-  const { cloth, drive } = canvasOf(d, s, B);
+  const { cloth, drive } = canvasOf(d, B);
   const handy = (1 + K.small) / (a + K.small);
-  const oars = oarsOf(d, L);
+  const oars = oarsOf(d, s);
   const gunHands = xs.length * CAL[s.cal].crew + (s.bow ? CHASER.crew : 0) + (s.stern ? CHASER.crew : 0) + (d.slide ? SLIDE.crew : 0) + 2 * (d.flank ?? 0);
   const sailHands = d.masts.length ? Math.max(1, Math.round(rig.hands * cloth)) : 0;
   const fixed = gunHands + 2 * d.pumps + sailHands + 1;
-  const rowers = Math.max(0, Math.min(oars, s.crew - (fixed)));
+  const rowers = Math.max(0, Math.min(oars, s.crew - fixed));
   const pull = rowers * K.row;
-  const vSail = drive ? 25 * drive ** K.vS * (F.B / B) ** K.vB * m ** -K.vM : 0;
-  const vOar = pull ? K.vOar * (pull / m) ** (1 / 3) * (L / 12) ** 0.25 : 0;
+  const vSail = drive ? PACE.speed * drive ** K.vS * (F.B / B) ** K.vB * m ** -K.vM : 0;
+  const vOar = pull ? K.vOar * (PACE.speed / PACE_DEFAULT.speed) * (pull / m) ** (1 / 3) * (L / 12) ** 0.25 : 0;
   const speed = Math.cbrt(vSail ** 3 + vOar ** 3);
-  const accel = Math.min(speed, 6 * (drive + K.rowDrive * pull) / m * handy);
-  const k = (F.L / L) * Math.sqrt((a * FRIGATE_LOAD) / t) * (d.masts.length ? rig.turn : 1);
+  const accel = Math.min(speed, PACE.accel * (drive + K.rowDrive * pull) / m * handy);
+  const k = PACE.turn * (F.L / L) * Math.sqrt((a * FRIGATE_LOAD) / t) * (d.masts.length ? rig.turn : 1);
   const slow = Math.min(K.turnCap, 55 * k), fast = Math.min(K.turnCap, 28 * k);
   const circle = speed ? 2 * speed / ((fast * Math.PI / 180) / 3) : 0;
   const berths = Math.floor(K.berth0 + K.berthArea * a + oars);
   const guns = xs.length * 2 + (s.bow ? 2 : 0) + (s.stern ? 2 : 0) + (d.slide ? 1 : 0) + (d.flank ?? 0);
   const hands = fixed + oars;
-  return { L, B, a, area: F.area * a, cloth, drive, mass: m, vSail, vOar, speed, accel, slow, fast, circle, hold: 100 * a, berths, hands, sailHands, guns, xs, oars, rowers };
+  return { L, B, a, area: F.area * a, cloth, drive, mass: m, vSail, vOar, speed, accel, slow, fast, circle, hold: 100 * a, berths, hands, sailHands, guns, xs, ports, oars, rowers };
 }
 
 const C = {
@@ -270,13 +299,13 @@ const FRIGATE_LINES = { stern: -16.5, transom: 3.6, run: 6, beam: 4.8, shoulder:
 const SQUARE = [{ x: 7.5 / 34, s: 0.36 }, { x: -1 / 34, s: 0.42 }, { x: -9.5 / 34, s: 0.22 }];
 const SHIPS = [
   { id: 'cutter', group: 'Under sail', name: 'Cutter', role: 'One great fore-and-aft mast. Quick and handy, with berths to spare for boarders.',
-    L: 17, B: 6.2, masts: [{ x: 0.12, s: 0.55 }], rig: 'fore', pumps: 1, start: { cal: 'light', guns: 4, crew: 20 } },
+    L: 17, B: 6.2, masts: [{ x: 0.12, s: 0.55 }], rig: 'fore', pumps: 1, ports: 3, start: { cal: 'light', guns: 4, crew: 20 } },
   { id: 'brig', name: 'Brig', role: 'Two square-rigged masts. A small, handy cruiser.',
-    L: 26, B: 8.2, masts: [{ x: 0.2, s: 0.36 }, { x: -0.1, s: 0.42 }], rig: 'square', pumps: 2, start: { cal: 'medium', guns: 8, crew: 30 } },
+    L: 26, B: 8.2, masts: [{ x: 0.2, s: 0.36 }, { x: -0.1, s: 0.42 }], rig: 'square', pumps: 2, ports: 4, start: { cal: 'medium', guns: 8, crew: 30 } },
   { id: 'frigate', name: 'Frigate', role: 'Three masts, ten medium guns, forty hands: the ship in the game today.',
-    L: 34, B: 9.6, masts: SQUARE, rig: 'square', pumps: 2, start: { cal: 'medium', guns: 10, crew: 40 } },
+    L: 34, B: 9.6, masts: SQUARE, rig: 'square', pumps: 2, ports: 5, start: { cal: 'medium', guns: 10, crew: 40 } },
   { id: 'line', name: 'Ship of the line', role: 'Long, broad and heavy, with chasers at bow and stern: the only hull with room for them.',
-    L: 44, B: 12.4, masts: SQUARE, rig: 'square', pumps: 3, chasers: true, start: { cal: 'heavy', guns: 12, crew: 70, bow: true, stern: true } },
+    L: 44, B: 12.4, masts: SQUARE, rig: 'square', pumps: 3, ports: 7, chasers: true, start: { cal: 'heavy', guns: 14, crew: 70, bow: true, stern: true } },
   { id: 'gunboat', group: 'Under oars', name: 'Gunboat', role: 'A big open boat with one heavy gun on a slide in her bow. No sail in action.',
     L: 12, B: 4, masts: [], rig: 'none', pumps: 0, oars: 16, slide: true,
     lines: { stern: -5.6, transom: 1.3, run: 3, beam: 2, shoulder: 0.5, stem: 6.4, fine: 1.5 }, start: { crew: 22 } },
@@ -284,7 +313,7 @@ const SHIPS = [
     L: 24, B: 5.6, masts: [{ x: 0.14, s: 0.15 }], rig: 'lateen', pumps: 1, oars: 32, slide: true, flank: 2,
     lines: { stern: -11.4, transom: 1.6, run: 4, beam: 2.8, shoulder: 2, stem: 12.6, fine: 1.6 }, start: { crew: 48 } },
 ];
-const BASE = { cal: 'light', guns: 0, crew: 20, stretch: 0, bow: false, stern: false };
+const BASE = { cal: 'light', guns: 0, crew: 20, extra: 0, bow: false, stern: false };
 for (const d of SHIPS) d.start = { ...BASE, ...d.start };
 
 /** Half her breadth at x along the given lines (the game's deckHalfWidth, for any hull). */
@@ -305,7 +334,7 @@ function linesOf(d, L, B) {
 }
 
 const SCALE = 2.2;     // art pixels a world unit, the same for every ship
-const W = 150, H = 46; // every picture the same size, so they're to scale (room for a ship of the line lengthened)
+const W = 164, H = 46; // every picture the same size, so they're to scale (room for a ship of the line lengthened)
 /** A fixed scatter of numbers, so her crew stand in the same places each time she's drawn. */
 const hash = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -502,18 +531,15 @@ function paint(cv, d, s, st) {
 }
 
 // ---- The page ----
-const ref = derive(FRIGATE, FRIGATE_START);
 const ROWS = [
-  { k: 'speed', label: 'Top speed', max: 32, f: (v) => v.toFixed(1) },
-  { k: 'accel', label: 'Acceleration', max: 12, f: (v) => v.toFixed(1) },
-  { k: 'fast', label: 'Turning', max: 80, f: (v) => `${Math.round(v)}°` },
-  { k: 'hold', label: 'Hold', max: 200, f: (v) => Math.round(v) },
-  { k: 'berths', label: 'Berths', max: 110, f: (v) => Math.round(v) },
+  { k: 'speed', label: 'Top speed', max: () => 32 * PACE.speed / 25, f: (v) => v.toFixed(1) },
+  { k: 'accel', label: 'Acceleration', max: () => 12 * PACE.accel / 6, f: (v) => v.toFixed(1) },
+  { k: 'fast', label: 'Turning', max: () => 80 * PACE.turn, f: (v) => `${Math.round(v)}°` },
+  { k: 'hold', label: 'Hold', max: () => 200, f: (v) => Math.round(v) },
+  { k: 'berths', label: 'Berths', max: () => 120, f: (v) => Math.round(v) },
 ];
 const state = Object.fromEntries(SHIPS.map((d) => [d.id, { ...d.start }]));
-const STRETCH_STEP = 0.05;
 const crewStep = (d) => d.oars || d.L < 20 ? 2 : 5;
-const pct = (v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.round(Math.abs(v) * 100)}%`;
 
 const stepper = (d, key, label, less, more) => `<div class="ctl"><span>${label}</span>
     <button type="button" id="${d.id}-${key}-less" aria-label="${less}">−</button>
@@ -523,7 +549,8 @@ const choice = (d, key, label, opts) => `<div class="ctl"><span>${label}</span>$
     `<button type="button" id="${d.id}-${key}-${k}" aria-pressed="false"${title ? ` title="${title}"` : ''}>${name}</button>`).join('')}</div>`;
 
 function controls(d) {
-  let h = stepper(d, 'stretch', 'Length', 'Shorten her', 'Lengthen her');
+  const unit = d.oars ? 'a rowing bench' : 'a gun port a side';
+  let h = stepper(d, 'len', 'Length', `Shorten her by ${unit}`, `Lengthen her by ${unit}`);
   if (!d.oars) {
     h += stepper(d, 'guns', 'Guns', 'Two fewer guns', 'Two more guns');
     h += choice(d, 'cal', 'Weight', Object.entries(CAL).map(([k, c]) => [k, c.name, `${c.pdr}-pounders`]));
@@ -551,44 +578,44 @@ document.getElementById('ships').innerHTML = SHIPS.map((d) => `
 const $ = (id) => document.getElementById(id);
 const press = (id, on) => $(id)?.setAttribute('aria-pressed', String(on));
 
-/** Keep her guns within the ports she has. */
+/** Keep her within her limits: her length, her guns to her ports, her men to her berths. */
 function fit(d) {
-  const s = state[d.id];
-  if (!d.oars) s.guns = Math.min(s.guns, 2 * stations(dims(d, s).L, s.cal).length);
+  const s = state[d.id], [lo, hi] = extraRange(d);
+  s.extra = Math.max(lo, Math.min(hi, s.extra));
+  if (!d.oars) s.guns = Math.min(s.guns, 2 * stations(d, s).length);
   s.crew = Math.min(s.crew, derive(d, s).berths);
 }
 
 /** Bring one ship's picture and stats up to date. */
 function show(d) {
   fit(d);
-  const el = $(d.id), s = state[d.id], st = derive(d, s);
+  const el = $(d.id), s = state[d.id], st = derive(d, s), ref = derive(FRIGATE, FRIGATE_START);
   paint(el.querySelector('canvas'), d, s, st);
   el.querySelector('.cap').textContent = `${st.L.toFixed(1)} long, ${st.B} in the beam` +
-    (st.oars ? ` · ${st.oars} oars` : '') + (d.masts.length ? ` · ${d.masts.length} ${d.masts.length === 1 ? 'mast' : 'masts'}, ${RIGS[d.rig].name.toLowerCase()}` : '');
+    (st.oars ? ` · ${st.oars} oars` : ` · ${st.ports} ports a side`) + (d.masts.length ? ` · ${d.masts.length} ${d.masts.length === 1 ? 'mast' : 'masts'}, ${RIGS[d.rig].name.toLowerCase()}` : '');
   el.querySelector('.rows').innerHTML = ROWS.map((r) => {
-    const v = st[r.k], f = ref[r.k];
+    const v = st[r.k], f = ref[r.k], max = r.max();
     const cls = Math.abs(v - f) < 0.02 * f ? '' : v > f ? 'up' : 'down';
-    return `<div class="row"><b>${r.label}</b><div class="bar ${cls}"><i style="width:${Math.min(100, v / r.max * 100)}%"></i><u style="left:${f / r.max * 100}%"></u></div><span>${r.f(v)}</span></div>`;
+    return `<div class="row"><b>${r.label}</b><div class="bar ${cls}"><i style="width:${Math.min(100, v / max * 100)}%"></i><u style="left:${Math.min(100, f / max * 100)}%"></u></div><span>${r.f(v)}</span></div>`;
   }).join('');
   const turn = d.oars
     ? `Turns <strong>${Math.round(st.slow)}°</strong> a turn at her slowest and pivots on the spot with the oars; <strong>${Math.round(st.fast)}°</strong> at full speed.`
     : `Turns <strong>${Math.round(st.slow)}°</strong> a turn at her slowest, <strong>${Math.round(st.fast)}°</strong> at full speed: a circle <strong>${Math.round(st.circle)}</strong> across.`;
   const drive = st.oars && d.masts.length ? `<br>Under sail <strong>${st.vSail.toFixed(1)}</strong>, under oars <strong>${st.vOar.toFixed(1)}</strong>, both <strong>${st.speed.toFixed(1)}</strong>.` : '';
-  const ports = d.oars ? '' : ` (broadside ports for ${2 * stations(st.L, s.cal).length})`;
   const short = s.crew < st.hands ? `<br><span class="warn">Short-handed: ${st.hands} needed to work her${st.oars ? `, so only ${st.rowers} at the oars` : ''}.</span>` : '';
-  el.querySelector('.extra').innerHTML = `${turn}${drive}<br><strong>${st.guns}</strong> ${st.guns === 1 ? 'gun' : 'guns'}${ports} · mass <strong>${st.mass.toFixed(2)}</strong> · <strong>${st.hands}</strong> hands to work her${st.sailHands ? `, ${st.sailHands} of them at the sails` : ''}${short}`;
+  el.querySelector('.extra').innerHTML = `${turn}${drive}<br><strong>${st.guns}</strong> ${st.guns === 1 ? 'gun' : 'guns'} · mass <strong>${st.mass.toFixed(2)}</strong> · <strong>${st.hands}</strong> hands to work her${st.sailHands ? `, ${st.sailHands} of them at the sails` : ''}${short}`;
 
-  $(`${d.id}-stretch-n`).textContent = `${st.L.toFixed(1)} (${pct(s.stretch)})`;
-  $(`${d.id}-stretch-less`).disabled = s.stretch <= K.stretch[0] + 1e-9;
-  $(`${d.id}-stretch-more`).disabled = s.stretch >= K.stretch[1] - 1e-9;
+  const [lo, hi] = extraRange(d);
+  $(`${d.id}-len-n`).textContent = d.oars ? `${st.L.toFixed(1)}, ${st.oars} oars` : `${st.L.toFixed(1)}, ${st.ports} ports a side`;
+  $(`${d.id}-len-less`).disabled = s.extra <= lo;
+  $(`${d.id}-len-more`).disabled = s.extra >= hi;
   $(`${d.id}-crew-n`).textContent = `${s.crew} of ${st.berths} berths`;
   $(`${d.id}-crew-less`).disabled = s.crew <= crewStep(d);
   $(`${d.id}-crew-more`).disabled = s.crew >= st.berths;
   if (!d.oars) {
-    const most = 2 * stations(st.L, s.cal).length;
     $(`${d.id}-guns-n`).textContent = `${s.guns}, ${s.guns / 2} a side`;
     $(`${d.id}-guns-less`).disabled = s.guns <= 0;
-    $(`${d.id}-guns-more`).disabled = s.guns >= most;
+    $(`${d.id}-guns-more`).disabled = s.guns >= 2 * st.ports;
     for (const [k, c] of Object.entries(CAL)) {
       const b = $(`${d.id}-cal-${k}`);
       press(b.id, s.cal === k);
@@ -601,8 +628,9 @@ function show(d) {
 
 for (const d of SHIPS) {
   const s = () => state[d.id], on = (id, fn) => $(id)?.addEventListener('click', () => { fn(); show(d); });
-  on(`${d.id}-stretch-less`, () => { s().stretch = Math.round((s().stretch - STRETCH_STEP) * 100) / 100; });
-  on(`${d.id}-stretch-more`, () => { s().stretch = Math.round((s().stretch + STRETCH_STEP) * 100) / 100; });
+  on(`${d.id}-len-less`, () => { s().extra -= 1; });
+  // A new pair of ports is armed if every port she had was.
+  on(`${d.id}-len-more`, () => { const full = !d.oars && s().guns >= 2 * stations(d, s()).length; s().extra += 1; if (full) s().guns += 2; });
   on(`${d.id}-crew-less`, () => { s().crew = Math.max(crewStep(d), s().crew - crewStep(d)); });
   on(`${d.id}-crew-more`, () => { s().crew += crewStep(d); });
   on(`${d.id}-guns-less`, () => { s().guns = Math.max(0, s().guns - 2); });
@@ -612,34 +640,56 @@ for (const d of SHIPS) {
   on(`${d.id}-stern`, () => { s().stern = !s().stern; });
 }
 
+// The pace of the game: three constants every ship scales from.
+const PACE_UI = [
+  { k: 'speed', f: (v) => `${v.toFixed(0)} a second` },
+  { k: 'accel', f: (v) => `${v.toFixed(1)} a turn` },
+  { k: 'turn', f: (v) => `×${v.toFixed(2)}: ${Math.round(55 * v)}° / ${Math.round(28 * v)}°` },
+];
+/** Redraw everything at a new pace. */
+function repace() {
+  for (const p of PACE_UI) { $(`pace-${p.k}`).value = PACE[p.k]; $(`pace-${p.k}-n`).textContent = p.f(PACE[p.k]); }
+  SHIPS.forEach(show);
+  explain();
+}
+for (const p of PACE_UI) $(`pace-${p.k}`).addEventListener('input', (e) => { PACE[p.k] = Number(e.target.value); repace(); });
+$('pace-reset').addEventListener('click', () => { Object.assign(PACE, PACE_DEFAULT); repace(); });
+
 // The gun table.
 document.getElementById('guns-table').innerHTML = [
-  ...Object.values(CAL).map((c) => [`${c.name} (${c.pdr}-pdr)`, c.w, c.crew, `×${c.leak}`, c.room, c.beam ? `beam ${c.beam}` : 'any hull', 'broadside, ±30° off the beam; any shot']),
-  ['Chaser (light long gun)', CHASER.w, CHASER.crew, '×0.5', 'bow or stern pair', 'a ship of the line', '±20° ahead or astern; round shot only'],
-  ['Slide gun (heavy)', SLIDE.w, SLIDE.crew, `×${SLIDE.leak}`, 'her centreline', 'an oared hull', '±20° ahead; round shot only'],
+  ...Object.values(CAL).map((c) => [`${c.name} (${c.pdr}-pdr)`, c.w, c.crew, `×${c.leak}`, c.beam ? `beam ${c.beam}` : 'any hull', 'broadside, ±30° off the beam; any shot']),
+  ['Chaser (light long gun)', CHASER.w, CHASER.crew, '×0.5', 'a ship of the line', '±20° ahead or astern; round shot only'],
+  ['Slide gun (heavy)', SLIDE.w, SLIDE.crew, `×${SLIDE.leak}`, 'an oared hull', '±20° ahead; round shot only'],
 ].map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join('')}</tr>`).join('');
 
-// What it shows, from the model's own numbers.
-const as = (id, s) => { const d = SHIPS.find((x) => x.id === id); return derive(d, { ...d.start, ...s }); };
-const f1 = (v) => v.toFixed(1), r0 = (v) => Math.round(v);
-const c12 = as('cutter', { crew: 12 }), c27 = as('cutter', { crew: 27 });
-const f60 = as('frigate', { crew: 60 });
-const fl = as('frigate', { stretch: 0.2, guns: 12 }), fs = as('frigate', { stretch: -0.15, guns: 8 });
-const gb = as('gunboat', {}), gb12 = as('gunboat', { crew: 12 }), ga = as('galley', {});
-document.getElementById('shows').innerHTML = [
-  `<strong>Men weigh, with their water and provisions,</strong> so filling every berth is a choice. A cutter with 12 men makes ${f1(c12.speed)} and gathers way at ${f1(c12.accel)}; packed with ${27} (a boarding party aboard) ${f1(c27.speed)} and ${f1(c27.accel)}. The frigate with 60 instead of 40: ${f1(f60.speed)} and ${f1(f60.accel)}. Wages, once ships cost money, will make it a sharper choice.`,
-  `<strong>Length buys ports, hold and berths, and costs speed.</strong> A frigate lengthened 20% has ports for 12: with them all filled she makes ${f1(fl.speed)}, gathers way at ${f1(fl.accel)} and turns ${r0(fl.fast)}°, with ${r0(fl.hold)} of hold and ${fl.berths} berths. Shortened 15% she has ports for only 8, but makes ${f1(fs.speed)}, gathers way at ${f1(fs.accel)} and turns ${r0(fs.fast)}°.`,
-  `<strong>Masts and rig stay with the hull.</strong> Her masts move with her length but keep their size, so length never changes her canvas: a longer hull is simply a heavier one with more ports.`,
-  `<strong>Pumps stay with the hull too.</strong> They're sized to her hold, so there's nothing to gain by choosing them.`,
-  `<strong>Oared ships row with whoever is left.</strong> The gunboat's 22 men work her gun and helm and pull all 16 oars: ${f1(gb.speed)}. With 12 men she has only ${gb12.rowers} at the oars and makes ${f1(gb12.speed)}. The galley: ${f1(ga.vSail)} under sail, ${f1(ga.vOar)} under oars, ${f1(ga.speed)} with both.`,
-  `<strong>Every exponent is a first guess.</strong> The headless sim should settle them.`,
-].map((t) => `<li>${t}</li>`).join('');
+/** What it shows, from the model's own numbers at the present pace. */
+function explain() {
+  const as = (id, s) => { const d = SHIPS.find((x) => x.id === id); return derive(d, { ...d.start, ...s }); };
+  const f1 = (v) => v.toFixed(1), r0 = (v) => Math.round(v);
+  const fr = as('frigate', {});
+  const c12 = as('cutter', { crew: 12 }), c27 = as('cutter', { crew: 27 });
+  const f60 = as('frigate', { crew: 60 });
+  const fm2 = as('frigate', { extra: -2, guns: 6 }), fm1 = as('frigate', { extra: -1, guns: 8 });
+  const fp1 = as('frigate', { extra: 1, guns: 12 }), fp2 = as('frigate', { extra: 2, guns: 14 });
+  const fp1e = as('frigate', { extra: 1, guns: 10 });
+  const gb = as('gunboat', {}), gb12 = as('gunboat', { crew: 12 }), ga = as('galley', {});
+  const row = (n, x) => `${n} guns: ${f1(x.speed)}, ${f1(x.accel)}, ${r0(x.fast)}°`;
+  $('shows').innerHTML = [
+    `<strong>Every port is a step of length, so length is firepower.</strong> The frigate (top speed, acceleration, turning at full speed): ${row(6, fm2)}; ${row(8, fm1)}; ${row(10, fr)}; ${row(12, fp1)}; ${row(14, fp2)}. A shorter ship is quicker and handier but carries fewer guns; a longer one carries more and is heavier.`,
+    `<strong>An empty port is dead weight.</strong> Lengthened by a port but left with 10 guns, the frigate makes ${f1(fp1e.speed)} and turns ${r0(fp1e.fast)}°: worse than as built, for nothing but ${r0(fp1e.hold)} of hold and ${fp1e.berths} berths. Lengthening only pays if she fills her ports.`,
+    `<strong>Men weigh, with their water and provisions,</strong> so filling every berth is a choice. A cutter with 12 men makes ${f1(c12.speed)} and gathers way at ${f1(c12.accel)}; packed with 27 (a boarding party aboard), ${f1(c27.speed)} and ${f1(c27.accel)}. The frigate with 60 instead of 40: ${f1(f60.speed)} and ${f1(f60.accel)}.`,
+    `<strong>Masts, rig and pumps stay with the hull.</strong> Her masts move with her length but keep their size, so length never changes her canvas.`,
+    `<strong>Oared ships are lengthened a bench at a time</strong> and row with whoever is left after the guns and helm are manned. The gunboat's 22 men pull all 16 oars: ${f1(gb.speed)}. With 12 men she has only ${gb12.rowers} at the oars and makes ${f1(gb12.speed)}. The galley: ${f1(ga.vSail)} under sail, ${f1(ga.vOar)} under oars, ${f1(ga.speed)} with both.`,
+    `<strong>Every exponent is a first guess.</strong> The headless sim should settle them.`,
+  ].map((t) => `<li>${t}</li>`).join('');
+}
 
 function start(data) {
   for (const d of SHIPS) { const v = data?.state?.[d.id]; if (v && typeof v === 'object') Object.assign(state[d.id], v); }
-  SHIPS.forEach(show);
+  if (data?.pace && typeof data.pace === 'object') for (const k of Object.keys(PACE)) if (Number.isFinite(data.pace[k])) PACE[k] = data.pace[k];
+  repace();
 }
-window.claude?.hot?.snapshot?.(() => ({ state }));
+window.claude?.hot?.snapshot?.(() => ({ state, pace: PACE }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }
 </script>
