@@ -55,11 +55,11 @@ const OPTIONS = [
     x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -5.6, fc: 12, rig: 0.9, colours: true,
     guns: [-10.5, -3.6, -0.1, 5.1, 10.3], ladderY: 2.1, pumps: [[12.6, 0, Math.PI / 2], [-7.1, 0, Math.PI / 2]],
     standingWheel: true, braces: true, down: true },
-  { name: 'B6. Frigate, sixth try', note: 'The stair to the hold and the grating change places, the stair\'s hatch kept clear of the quarterdeck break; the grating is bars over a dark hole, with four carlings fore and aft; the braces a lighter brown; the wheel stands square on its foot.',
+  { name: 'B6. The frigate', note: 'The stair to the hold and the grating change places, the stair\'s hatch kept clear of the quarterdeck break; the grating is bars over a dark hole, with four carlings fore and aft; the braces a lighter brown; the grating clear of the mainsail; the wheel stands square on its foot.',
     x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -5.6, fc: 12, rig: 0.9, colours: true, latest: true,
     guns: [-10.5, -3.6, -0.1, 5.1, 10.3], ladderY: 2.1, pumps: [[12.6, 0, Math.PI / 2], [-7.1, 0, Math.PI / 2]],
     standingWheel: true, braces: true, down: true, rope: 1,
-    hatch: { x: -3.45, l: 3.0, w: 2.2 }, grating: { x: 2.2, l: 2.6, w: 2.0 } },
+    hatch: { x: -3.45, l: 3.0, w: 2.2 }, grating: { x: 3.2, l: 2.6, w: 2.0 }, floods: true },
   { name: 'C. Sloop of war', note: 'Beam 8.8: about 3.9 to 1. Rounded run aft, curving bow; a quarterdeck only.',
     x0: -16.5, tr: 2.8, run: 9, B: 4.4, xb: -1, bow: 17.8, p: 1.5, qd: -8, fc: null, rig: 0.85 },
   { name: 'D. Clipper-built', note: 'Beam 8.4: 4 to 1. Narrow stern and a long, sharp entry: the most streamlined, and the most crowded.',
@@ -198,9 +198,9 @@ function deckAt(o, i, j, lx, ly, team) {
   }
   // Planking: raised decks lighter, seams every few pixels, butts staggered.
   const row = Math.floor(j / 3);
-  if (j % 3 === 2) return ['wood', raised ? 3 : 2];
-  if ((i + row * 7) % 23 === 0) return ['wood', raised ? 3 : 2];
-  return ['wood', (raised ? 5 : 4) - (hash(row, Math.floor((i + row * 7) / 23)) < 0.25 ? 1 : 0)];
+  if (j % 3 === 2) return ['wood', raised ? 3 : 2, true];
+  if ((i + row * 7) % 23 === 0) return ['wood', raised ? 3 : 2, true];
+  return ['wood', (raised ? 5 : 4) - (hash(row, Math.floor((i + row * 7) / 23)) < 0.25 ? 1 : 0), true];
 }
 
 /** Her square sails from above, solid canvas bellied forward of each yard, and the tops. */
@@ -224,6 +224,24 @@ function rigAt(o, lx, ly, sail) {
   }
   return null;
 }
+
+/** Smooth noise over her deck, about a unit and a half to a swell: the ragged edge of the water in her waist (as the game's). */
+function swell(lx, ly, k) {
+  const u = lx / 1.6, v = ly / 1.6, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+  const su = fu * fu * (3 - 2 * fu), sv = fv * fv * (3 - 2 * fv);
+  const a = hash(i, j, k) + (hash(i + 1, j, k) - hash(i, j, k)) * su;
+  const b = hash(i, j + 1, k) + (hash(i + 1, j + 1, k) - hash(i, j + 1, k)) * su;
+  return a + (b - a) * sv;
+}
+
+/** How high water must stand in her hold to come over her deck at (lx, ly): the game's rule, on her own lines and raised decks. */
+function floodsAt(o, lx, ly) {
+  const hw = Math.max(0.5, half(o, lx));
+  const raised = lx < o.qd || (o.fc != null && lx > o.fc) ? 0.12 : 0;
+  return 0.5 * Math.abs(lx - 1) / 17 + 0.25 * Math.abs(ly) / hw + raised + 0.28 * swell(lx, ly, 9) - 0.05;
+}
+
+const FLOODS = 8; // the game's steps of water over her deck
 
 /** Paint a function of local (x, y) into words for an art canvas W by H. */
 function paint(fn) {
@@ -402,11 +420,21 @@ function drawWheel(g, x, y, K, face) {
 }
 
 /** Draw one option at K screen pixels to a pixel of art, with or without her sails, heading right or (`down`) down the screen. */
-function picture(o, K, sails, down = false) {
+function picture(o, K, sails, down = false, flood = 0) {
   SUN_SIDE = down ? 1 : -1;
   SUN_LOCAL = down ? [-0.8, 0.6] : [-0.6, -0.8];
   PILES = [];
-  const deck = paint((i, j, lx, ly) => deckAt(o, i, j, lx, ly, 'blue'));
+  // Water over her open planking (not her fittings), as the game lays it: k eighths of the way up.
+  const lim = (flood / FLOODS) * 1.05;
+  const deck = paint((i, j, lx, ly) => {
+    const m = deckAt(o, i, j, lx, ly, 'blue');
+    if (!flood || !m?.[2]) return m;
+    const d = lim - floodsAt(o, lx, ly);
+    if (d < -0.06) return m;
+    if (d < 0) return ['wood', m[1] - 1]; // her boards dark with the wet beyond its edge
+    if (hash(i, j, 77) < 0.015) return ['sea', 5];
+    return ['sea', d > 0.16 ? 2 : 3];
+  });
   const dg = deck.getContext('2d');
   for (const x of o.guns ?? GUNS) for (const s of [-1, 1]) gunAndShot(dg, o, x, s);
   lantern(dg, o);
@@ -463,6 +491,17 @@ for (const o of OPTIONS.filter((o) => location.hash !== '#frigate' || o.latest))
     f.append(c); const fc = document.createElement('figcaption'); fc.textContent = cap; f.append(fc); pics.append(f);
   }
   out.append(row);
+  if (o.floods) {
+    // Her deck as her hold fills, a picture a step.
+    const fr = document.createElement('section'); fr.className = 'row';
+    fr.innerHTML = `<h2>Flooding</h2><p>Her deck dry, then at each of the game's eight steps of water in her hold. Water spreads from her waist outward, and onto the quarterdeck and forecastle last.</p><div class="pics"></div>`;
+    for (let k = 0; k <= FLOODS; k++) {
+      const f = document.createElement('figure'); f.append(picture(o, 2, false, false, k));
+      const fc = document.createElement('figcaption'); fc.textContent = k ? `${k} of ${FLOODS}` : 'Dry'; f.append(fc);
+      fr.querySelector('.pics').append(f);
+    }
+    out.append(fr);
+  }
 }
 document.body.dataset.ready = '1';
 </script>
