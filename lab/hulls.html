@@ -36,6 +36,8 @@ const OPTIONS = [
     x0: -16.5, tr: 5, run: 4.5, B: 6, xb: 5, bow: 17.5, p: 1.1, qd: -8, fc: null, rig: 1 },
   { name: 'B. Frigate', note: 'Beam 9.6: about 3.5 to 1. A fuller stern and a long fine bow; quarterdeck and a short forecastle, each with two ladders.',
     x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -7, fc: 12, rig: 0.9 },
+  { name: 'B2. Frigate, second try', note: 'The quarterdeck now breaks forward of the mizzen sail, so its edge and ladders show under sail. Pennant at the main masthead, ensign at the stern beside the lantern, shot in pyramids, longer guns.',
+    x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -4.2, fc: 12, rig: 0.9, colours: true },
   { name: 'C. Sloop of war', note: 'Beam 8.8: about 3.9 to 1. Rounded run aft, curving bow; a quarterdeck only.',
     x0: -16.5, tr: 2.8, run: 9, B: 4.4, xb: -1, bow: 17.8, p: 1.5, qd: -8, fc: null, rig: 0.85 },
   { name: 'D. Clipper-built', note: 'Beam 8.4: 4 to 1. Narrow stern and a long, sharp entry: the most streamlined, and the most crowded.',
@@ -169,27 +171,36 @@ function gunAndShot(g, o, x, side) {
   const hw = half(o, x);
   if (hw < 2.3) return;
   const cx = Math.round(OX + x * U);
-  const yRail = OY + side * hw * U;
-  const cy = Math.round(yRail - side * 7);
+  const yRail = Math.round(OY + side * hw * U);
+  const cy = yRail - side * 7;
   const put = (r, t, i, j, w = 1, h = 1) => { g.fillStyle = ink(r, t); g.fillRect(i, j, w, h); };
-  // Carriage, its sunward cheek lit.
+  // Carriage, its sunward cheek lit, a truck at each corner.
   put('red', 1, cx - 3, cy - 2, 6, 5);
   put('red', 2, cx - 3, cy - 2, 6, 1);
   for (const [a, b] of [[-3, -2], [2, -2], [-3, 2], [2, 2]]) put('ink', 0, cx + a, cy + b);
-  // Barrel out through the port.
-  const y0 = side > 0 ? cy : cy - 6;
-  put('iron', 1, cx - 1, y0, 2, 7);
-  put('iron', 3, cx - 1, y0, 1, 7);
-  put('ink', 0, cx - 1, side > 0 ? y0 + 6 : y0, 2, 1);
-  // A pyramid of round shot just forward of her: six balls, two over them.
-  const sx = cx + 6;
-  const sy = Math.round(yRail - side * 6) - 2;
-  for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) {
-    put('iron', 1, sx + a * 2, sy + b * 2, 2, 2);
-    put('iron', 3, sx + a * 2, sy + b * 2);
-    put('ink', 0, sx + a * 2 + 1, sy + b * 2 + 1);
+  // The barrel: from her breech at the carriage's inboard end, out through the port and three pixels past her side.
+  const inb = cy - side * 3;
+  const out = yRail + side * 2;
+  const y0 = Math.min(inb, out);
+  const len = Math.abs(out - inb) + 1;
+  put('iron', 1, cx - 1, y0, 2, len);
+  put('iron', 3, cx - 1, y0, 1, len);
+  put('iron', 0, cx - 1, inb, 2, 1); // the cascabel
+  put('ink', 0, cx - 1, out, 2, 1);  // the muzzle
+  // Shot stacked in a pyramid just forward of her, seen from above: four faces, lit to the sun's side, the
+  // hollows between the balls darker, the top ball brightest, and its shadow falling away from the sun.
+  const sx = cx + 5;
+  const sy = yRail - side * 6 - 3;
+  for (let b = 0; b < 7; b++) for (let a = 0; a < 7; a++) {
+    if ((a === 0 || a === 6) && (b === 0 || b === 6)) continue;
+    const e = Math.min(a, b, 6 - a, 6 - b);
+    let t = a === 3 && b === 3 ? 4 : e === b || e === a ? 3 : 1;
+    if (e === 0 && (a + b) % 2) t--; // the bottom tier's balls, each round against the deck
+    else if (e === 1 && t === 1) t = 2;
+    put('iron', t, sx + a, sy + b);
   }
-  for (let a = 0; a < 2; a++) { put('iron', 2, sx + 1 + a * 2, sy + 1, 2, 2); put('iron', 4, sx + 1 + a * 2, sy + 1); }
+  put('wood', 1, sx + 7, sy + 1, 1, 6);
+  put('wood', 1, sx + 1, sy + 7, 7, 1);
 }
 
 /** Her stern lantern, hung out over the taffrail on a bracket. */
@@ -202,6 +213,45 @@ function lantern(g, o) {
   g.fillStyle = ink('fire', 2); g.fillRect(x - 1, y - 1, 2, 2);
   g.fillStyle = ink('gold', 3); g.fillRect(x - 3, y - 3, 2, 1);
   g.fillStyle = ink('ink', 0); g.fillRect(x - 1, y - 4, 2, 1);
+}
+
+/** Her colours: a long pennant streaming aft from the main masthead, and the ensign on its staff at her port quarter. */
+function colours(g, o) {
+  const put = (r, t, i, j, w = 1, h = 1) => { g.fillStyle = ink(r, t); g.fillRect(i, j, w, h); };
+  // The pennant: 30 pixels long, tapering, rippling as it streams downwind; its shadow far below on her deck.
+  const mx = Math.round(OX - 1 * U) - 2;
+  const my = Math.round(OY);
+  for (const shadow of [true, false]) {
+    for (let k = 0; k < 30; k++) {
+      const wide = k < 10 ? 3 : k < 22 ? 2 : 1;
+      const dy = Math.round(Math.sin(k / 4.5) * 1.5);
+      if (shadow) { put('wood', 2, mx - k + 4, my - 1 + dy + 5, 1, wide); continue; }
+      put('blue', k % 9 < 5 ? 1 : 2, mx - k, my - 1 + dy, 1, wide);
+      put('blue', 3, mx - k, my - 1 + dy, 1, 1);
+    }
+  }
+  // The ensign staff on the port quarter, clear of the lantern on the centreline.
+  const ex = Math.round(OX + (o.x0 + 0.4) * U);
+  const ey = Math.round(OY - 1.4 * U);
+  put('wood', 1, ex - 1, ey - 1, 2, 2);
+  // Its shadow on the water below and to starboard.
+  for (let k = 0; k < 16; k++) {
+    for (let r = 0; r < 9; r++) {
+      const i = ex + 1 - k;
+      const j = ey - 6 + r + Math.round(Math.sin(k / 3)) - Math.floor(k / 6);
+      const inboard = half(o, (i + 0.5 - OX) / U) > Math.abs((j + 0.5 - OY) / U);
+      put(inboard ? 'wood' : 'sea', inboard ? 2 : 2, i, j);
+    }
+  }
+  // The ensign: blue, a white canton with a red cross by the staff, its fly rippling aft and away to port.
+  for (let k = 0; k < 16; k++) {
+    const dy = Math.round(Math.sin(k / 3) * 1) - Math.floor(k / 6);
+    for (let r = 0; r < 9; r++) {
+      let c = ['blue', (k + r) % 5 ? 1 : 0];
+      if (k < 7 && r < 5) c = (k === 3 || r === 2) ? ['red', 2] : ['white', 5];
+      put(c[0], c[1], ex - 1 - k, ey - 9 + r + dy);
+    }
+  }
 }
 
 /** The men for a picture: gun crews, the captain on his quarterdeck, one climbing to it, one going below. */
@@ -252,11 +302,16 @@ function picture(o, K, sails) {
     } else drawMan(g, m, x, y, K, m.view, m.frame);
   }
   if (sails) g.drawImage(rig, 0, 0, W * K, H * K);
+  if (o.colours) {
+    const fl = document.createElement('canvas'); fl.width = W; fl.height = H;
+    colours(fl.getContext('2d'), o);
+    g.drawImage(fl, 0, 0, W * K, H * K);
+  }
   return cv;
 }
 
 const out = document.getElementById('out');
-for (const o of OPTIONS) {
+for (const o of OPTIONS.filter((o) => location.hash !== '#frigate' || o.colours)) {
   const row = document.createElement('section'); row.className = 'row';
   row.innerHTML = `<h2></h2><p></p><div class="pics"></div>`;
   row.querySelector('h2').textContent = o.name;
