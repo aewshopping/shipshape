@@ -499,18 +499,21 @@ for (const o of OPTIONS.filter((o) => location.hash !== '#frigate' || o.latest))
   }
   out.append(row);
   if (o.floods) {
-    // Her deck as her hold fills, a picture a step.
-    const fr = document.createElement('section'); fr.className = 'row';
-    fr.innerHTML = `<h2>Flooding</h2><p>Her deck dry, then the four stages of water, each shown once her hold is that full (she founders when it's full). Water spreads from her waist outward, and onto the quarterdeck and forecastle last.</p><div class="pics"></div>`;
-    const steps = [{ from: 0, step: 0 }, ...STAGES];
-    steps.forEach(({ from, step }, k) => {
-      const to = steps[k + 1]?.from ?? 1;
-      const f = document.createElement('figure'); f.append(picture(o, 2, false, false, step));
-      const fc = document.createElement('figcaption');
-      fc.textContent = `${k ? `Stage ${k}` : 'Dry'}: hold ${Math.round(from * 100)}–${Math.round(to * 100)}% full`;
-      f.append(fc); fr.querySelector('.pics').append(f);
-    });
-    out.append(fr);
+    // Her deck as her hold fills, a picture a stage: sails furled, then under sail.
+    for (const sails of [false, true]) {
+      const fr = document.createElement('section'); fr.className = 'row';
+      fr.innerHTML = `<h2></h2><p>Her deck dry, then the four stages of water, each shown once her hold is that full (she founders when it's full). Water spreads from her waist outward, and onto the quarterdeck and forecastle last.</p><div class="pics"></div>`;
+      fr.querySelector('h2').textContent = sails ? 'Flooding, under sail' : 'Flooding';
+      const steps = [{ from: 0, step: 0 }, ...STAGES];
+      steps.forEach(({ from, step }, k) => {
+        const to = steps[k + 1]?.from ?? 1;
+        const f = document.createElement('figure'); f.append(picture(o, 2, sails, false, step));
+        const fc = document.createElement('figcaption');
+        fc.textContent = `${k ? `Stage ${k}` : 'Dry'}: hold ${Math.round(from * 100)}–${Math.round(to * 100)}% full`;
+        f.append(fc); fr.querySelector('.pics').append(f);
+      });
+      out.append(fr);
+    }
   }
 }
 document.body.dataset.ready = '1';
