@@ -59,7 +59,7 @@ export const ENSIGN = Object.freeze({ w: 18, h: 13, frames: 4, at: Object.freeze
 export const PENNANT = Object.freeze({ w: 30, h: 7, frames: 4, mid: 3 });
 export const BOAT_PENNANT = Object.freeze({ w: 12, h: 3, frames: 4 });
 export const MARK = Object.freeze({ w: 8, h: 8 });
-/** A ship her robot captain sails: his head in its bicorne, beside her far-off mark. */
+/** A ship left to her captain: a ship's wheel beside her far-off mark. */
 export const AUTO = Object.freeze({ w: 7, h: 8 });
 export const PUFF_SIZES = Object.freeze([3, 5, 7, 9, 11, 13, 15, 19, 23, 27, 31]);
 export const PUFF_STAGES = 4;
@@ -615,11 +615,12 @@ function bakeColours() {
       return [T, 2];
     });
   });
-  // Beside it, for a ship her robot captain sails, his iron head under a laced hat.
+  // Beside it, for a ship left to her captain's discretion, a ship's wheel.
   const autoX = markX + MARK.w;
-  const ROBOT = ['...g...', '.bbbbb.', 'ggggggg', 'oiiiiio', 'oieieio', 'oiiiiio', 'oiDDDio', 'ooooooo'];
-  const key = { g: ['gold', 2], b: ['ink', 1], o: ['iron', 0], i: ['iron', 3], e: ['sea', 5], D: ['iron', 1] };
-  paint(ctx, autoX, 0, AUTO.w, AUTO.h, (i, j) => key[ROBOT[j][i]] ?? null);
+  // Left to her captain's discretion: a ship's wheel, spokes and handles, a brass boss.
+  const WHEEL = ['...h...', '.wwwwW.', '.wsssW.', 'hwsGsWh', '.wsssW.', '.WWWWW.', '...h...', '.......'];
+  const key = { w: ['wood', 5], W: ['wood', 3], s: ['wood', 2], h: ['wood', 5], G: ['gold', 3] };
+  paint(ctx, autoX, 0, AUTO.w, AUTO.h, (i, j) => key[WHEEL[j][i]] ?? null);
   const row = Object.fromEntries(TEAMS.map((t, i) => [t, i * rowH]));
   return { atlas, row, shadowY, pennantX, boatX, markX, autoX };
 }

@@ -261,22 +261,25 @@ export const FLEET_ICON = (() => {
   return paint(17, 7, ...ships);
 })();
 
-/** The robot captain: an iron head with lamp eyes and a grille for a mouth, under a bicorne hat with gold lace. */
-export const ROBOT = paint(16, 16, rows([
-  '.......g........',
-  '.....bbbbbb.....',
-  '...bbbbbbbbbb...',
-  '..bbbbbbbbbbbb..',
-  '.gggggggggggggg.',
-  '...oooooooooo...',
-  '...olliiiiiio...',
-  '...oleeiieedo...',
-  '...oieeiieedo...',
-  '...oiiiiiiido...',
-  '...oiDDDDDidd...',
-  '...oiiiiiiddo...',
-  '...oooooooooo...',
-  '.....oiddio.....',
-  '...ooooooooooo..',
-  '................',
-], { b: '#1d2240', g: BRASS.body, o: IRON.out, i: '#8893bd', l: IRON.shine, d: '#58628a', e: '#7ff3ff', D: IRON.dark }));
+/**
+ * Left to her captain's discretion: a ship's wheel, its rim and spokes of
+ * timber, the handles standing out beyond the rim, a brass boss in the middle.
+ */
+export const WHEEL = paint(16, 16, rows([
+  '.......hh.......',
+  '.......hh.......',
+  '..h...wwww...h..',
+  '...hwwwsswwwh...',
+  '...ww..ss..WW...',
+  '...w.s.ss.s.W...',
+  '..ww..ssss..WW..',
+  'hhwssssgGssssWhh',
+  'hhwssssGGssssWhh',
+  '..ww..ssss..WW..',
+  '...w.s.ss.s.W...',
+  '...wW..ss..WW...',
+  '...hWWWssWWWh...',
+  '..h...WWWW...h..',
+  '.......hh.......',
+  '.......hh.......',
+], { w: WOOD.lit, W: WOOD.body, s: WOOD.shade, h: WOOD.lit, g: BRASS.lit, G: BRASS.body }));

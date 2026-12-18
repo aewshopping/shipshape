@@ -26,7 +26,7 @@
 //
 // Before the battle it deploys its squadron in line ahead in its zone
 // (`planDeployment`). It also captains any of the player's ships he hands
-// over to it (the robot captain), with the same knowledge and once he has
+// over to it (her own captain), with the same knowledge and once he has
 // given his own orders; in one of his fleets it keeps her to the fleet's
 // course and only fights her guns and crew.
 

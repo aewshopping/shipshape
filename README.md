@@ -65,18 +65,22 @@ Controls work with touch, mouse or pen.
   the enemy's) ring each card's ship on show, so you can see which ship is which.
 * **Fleets.** With two ships or more, the fleets button beside a ship's name on her condition panel (a picture of three ships) opens the fleet
   card: drag a ship (or tap her, then her place) into a fleet's **Flagship** place or the line **Following her**.
-  A flagship and one more make a fleet (one fleet for each two ships you have). Tap any ship of a fleet and you plot
+  A flagship and one more make a fleet; **+ Add a fleet** makes room for another, if you have two more ships. Tap any ship of a fleet and you plot
   the flagship's course with the gold ring; the others follow in line astern of her, half a ship's length apart,
   putting their helms over where she put hers. A ship not yet in her station sails for it, stops there and swings to
-  the line's heading, then follows on; meanwhile you still sail the fleet by the flagship. Each ship keeps her own
+  the line's heading, then follows on; meanwhile you still sail the fleet by the flagship. While any ship is still
+  lining up, the flagship holds to the fleet's pace (no faster than 12, the ghost shows it) and the ships making
+  for their stations crowd on sail (a fifth more speed, gained a fifth faster). A ship that ends a turn within a few
+  units of her station, near its heading, is laid in it at the flagship's speed. The flagship never sails faster
+  than the slowest of her fleet can. Each ship keeps her own
   guns, shot and crew orders. **Dissolve the fleet** sends them sailing alone again. If the flagship is lost, the
   next ship astern leads. A fleet's tabs on the card stand side by side, flagship first, outlined in gold.
-* **Robot captain.** The robot button beside a ship's name on her condition panel hands her to the computer: he sails and fights her
-  for you, deciding as you set sail, once you've given your other ships their orders, and knowing only what you
-  know. She has no gold ring and no orders to give ("Captain has the wheel"), and her shot buttons lose their red and
-  green. Tap the button again to take her back at any time. In a fleet he keeps her in the line and fights her
-  guns and crew; he can't be the flagship. A robot's head beside her flag on the map (from far off) and on her tab
-  or card marks her.
+* **Left to her captain.** The ship's-wheel button beside a ship's name on her condition panel leaves her to her
+  captain's discretion: the computer sails and fights her for you, deciding as you set sail, once you've given your
+  other ships their orders, and knowing only what you know. She has no gold ring and no orders to give ("Captain has
+  the wheel"), and her shot buttons lose their red and green. Tap the button again to take her back at any time. In
+  a fleet he keeps her in the line and fights her guns and crew; she can't be the flagship. A ship's wheel beside
+  her flag on the map (from far off) and on her tab or card marks her.
 * **It's not over until it's over.** The battle goes on while both sides are still in the fight: holding a ship
   afloat, or with boarders still fighting on an enemy's deck. If your ship is lost while your boarders fight on, tap
   **Fight On** to watch each turn; if they carry her, you win and she is your prize.
@@ -105,7 +109,7 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 **One Player** sails the Kestrel against the computer's Black Gannet. **Two Players** share one screen:
 
 * **Secret orders.** Each captain in turn gives his orders behind a handover screen that hides the sea. Nothing he
-  changes (course, shot, crew orders, strike, hands sent across, a boat sent elsewhere, fleets, robot captains) is
+  changes (course, shot, crew orders, strike, hands sent across, a boat sent elsewhere, fleets, ships left to their captains) is
   shown to the other before the ships sail, nor where he deploys. The Kestrel's captain always plans first.
 * **Watch together.** Both squadrons sail at once, each plotted course shown. When the turn has played out the ships
   wait while you look over the damage; **Next Turn** (or Enter) brings up the next handover.
@@ -224,7 +228,7 @@ winning. A small water bar also floats over each ship. Tap a card (or **S**) to 
 * The figures turn gold when they're getting bad and red when they're dangerous.
 * One warning when something is wrong: boarders on her deck, nobody at the helm, both pumps wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
 * **Crew orders** (your own ship): the order your hands take up their duties, with how many are at each. Move a duty
-  with ▲ and ▼; **Reset** restores the usual order (her robot captain gives them while he has her). They stand until you change them. Tap a duty's name to list the
+  with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
   men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
   a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
   kill, and it counts even if the man is brought round). In a two-player game each captain sees only his own, and
@@ -347,7 +351,7 @@ All code is plain ES modules in `js/`:
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions, sinking and striking |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
-| `ai.js` | Enemy captain (and the robot captain): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
+| `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |

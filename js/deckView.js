@@ -18,14 +18,14 @@
 // where he drags his ships into a fleet, behind a flagship.
 //
 // Everything here only reads the rules' state; a new order of duties is
-// handed to the game (`orders.set`) to give, and so are the robot captain and
+// handed to the game (`orders.set`) to give, and so are her own captain and
 // the fleets (`command`).
 
 import { DUTIES, HOLD, MASTS, SURGEON } from './config.js';
 import { fitness, workLeft } from './shipboard.js';
 import { fightStrength } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, ROBOT, FLEET_ICON, SHIP_ICON } from './icons.js';
+import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x). */
 function partOf(x) {
@@ -104,15 +104,16 @@ export class DeckView {
     // and change them ('edit'), only see them ('view'), or neither (null); and give new ones.
     this.orders = { can: () => null, set: () => {} };
     // Set by the game too: what the captain at the screen may command of `ship` beside her name (null:
-    // nothing; else { robot (her robot captain has her), lock (why he may not hand her over, if so),
-    // fleets (whether he may form fleets) }); hand her to the robot captain or take her back; a side's
-    // ships and fleets ({ ships: [{ id, name, robot }], buckets: [{ flag, ships, formed }] }); move a ship
-    // (by id) into a fleet's flagship's place (`f<i>`), its line (`b<i>`) or out of any (`pool`), which
-    // answers a word for the captain if it can't be done; and dissolve a fleet.
-    this.command = { can: () => null, robot: () => {}, fleets: () => null, move: () => '', dissolve: () => {} };
+    // nothing; else { robot (her own captain has her), lock (why he may not hand her over, if so),
+    // fleets (whether he may form fleets) }); hand her to her own captain or take her back; a side's
+    // ships and fleets ({ ships: [{ id, name, robot }], buckets: [{ flag, ships, formed }], more (room for
+    // another) }); move a ship (by id) into a fleet's flagship's place (`f<i>`), its line (`b<i>`) or out of
+    // any (`pool`), which answers a word for the captain if it can't be done; dissolve a fleet; and add a
+    // place for another (`add`, answering a word if there's no room).
+    this.command = { can: () => null, robot: () => {}, fleets: () => null, move: () => '', dissolve: () => {}, add: () => '' };
     this.robotBtn = this.panel.querySelector('.deck-robot');
     this.fleetBtn = this.panel.querySelector('.deck-fleets');
-    this.robotBtn.querySelector('.pix').innerHTML = ROBOT;
+    this.robotBtn.querySelector('.pix').innerHTML = WHEEL;
     this.fleetBtn.querySelector('.pix').innerHTML = FLEET_ICON;
     this.fleetBox = this.panel.querySelector('.deck-fleet');
     this.fleetBody = this.panel.querySelector('.fl-body');
@@ -681,7 +682,7 @@ export class DeckView {
 
   // ------------------------------------------------------------------ fleets
 
-  /** The robot captain and fleets buttons beside her name: only for the captain giving her orders. */
+  /** The buttons beside her name, to leave her to her captain and for the fleets: only for the captain giving her orders. */
   #head(cmd) {
     const r = this.robotBtn;
     r.classList.toggle('hidden', !cmd);
@@ -691,7 +692,7 @@ export class DeckView {
     if (r.getAttribute('aria-pressed') !== String(on)) r.setAttribute('aria-pressed', String(on));
     r.classList.toggle('on', on);
     r.disabled = !!cmd.lock;
-    const title = cmd.lock ?? (on ? 'Her robot captain has her: tap to take her back' : 'Give the captain control: the computer sails and fights her for you');
+    const title = cmd.lock ?? (on ? 'Left to her captain: tap to take her back' : 'Leave her to her captain: he sails and fights her as he sees fit');
     if (r.title !== title) {
       r.title = title;
       r.setAttribute('aria-label', title);
@@ -732,9 +733,9 @@ export class DeckView {
       b.className = `fl-ship${this.picked === id ? ' picked' : ''}`;
       b.dataset.id = id;
       b.dataset.team = this.team;
-      b.innerHTML = `<span class="fl-pic" aria-hidden="true">${SHIP_ICON}</span><span class="fl-name"></span>${s.robot ? `<span class="fl-auto" title="Her robot captain has her">${ROBOT}</span>` : ''}`;
+      b.innerHTML = `<span class="fl-pic" aria-hidden="true">${SHIP_ICON}</span><span class="fl-name"></span>${s.robot ? `<span class="fl-auto" title="Left to her captain">${WHEEL}</span>` : ''}`;
       b.querySelector('.fl-name').textContent = s.name; // the ships' names: text, never markup
-      b.setAttribute('aria-label', `${s.name}${s.robot ? ' (robot captain)' : ''}: drag her, or tap her and then her place`);
+      b.setAttribute('aria-label', `${s.name}${s.robot ? ' (left to her captain)' : ''}: drag her, or tap her and then her place`);
       return b;
     };
     const empty = (text) => {
@@ -762,16 +763,23 @@ export class DeckView {
       box.append(this.#label(`${name}: ${state}`));
       box.append(zone('fl-flag', `f${i}`, [this.#label('⚑ Flagship', 'fl-k'), b.flag != null ? chip(b.flag) : empty('Drop her here')]));
       box.append(zone('fl-line', `b${i}`, [this.#label('Following her', 'fl-k'), ...(b.ships.length ? b.ships.map(chip) : [empty('Drop ships here')])]));
-      if (b.flag != null || b.ships.length) {
+      if (b.flag != null || b.ships.length || i > 0) {
         const d = document.createElement('button');
         d.type = 'button';
         d.className = 'fl-dissolve';
         d.dataset.i = i;
-        d.textContent = b.formed ? 'Dissolve the fleet' : 'Clear';
+        d.textContent = b.formed ? 'Dissolve the fleet' : b.flag != null || b.ships.length ? 'Clear' : 'Remove';
         box.append(d);
       }
       parts.push(box);
     });
+    // Another fleet: a place for one more, below the last.
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = `fl-add${data.more ? '' : ' full'}`;
+    add.textContent = '+ Add a fleet';
+    add.title = data.more ? 'A place for another fleet' : 'Each fleet needs two ships';
+    parts.push(add);
     this.fleetBody.replaceChildren(...parts);
   }
 
@@ -846,6 +854,15 @@ export class DeckView {
     body.addEventListener('click', (e) => {
       if (this.dragged) {
         this.dragged = false;
+        return;
+      }
+      if (e.target.closest('.fl-add')) {
+        const note = this.command.add(this.team);
+        this.picked = null;
+        this.fleetNote.textContent = note || '';
+        this.fleetNote.classList.toggle('warn', !!note);
+        this.fleetKey = '';
+        this.#fleet();
         return;
       }
       const dissolve = e.target.closest('.fl-dissolve');

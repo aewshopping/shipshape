@@ -1696,3 +1696,17 @@ body.title #deck-panel { display: none; }
 .ammo-btn.robot.starboard,
 .ammo-btn.robot.warn { --side: rgba(255, 255, 255, 0.55); border-color: rgba(255, 255, 255, 0.3); }
 .fire-btn.robot:disabled { opacity: 0.85; }
+
+/* Another fleet: a place for one more, below the last. Dim when every pair of ships is spoken for. */
+.fl-add {
+  min-height: 44px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gold);
+  background: rgba(255, 207, 90, 0.08);
+  border: 2px dashed rgba(255, 207, 90, 0.5);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.fl-add.full { color: var(--ink-dim); border-color: rgba(255, 255, 255, 0.2); background: none; opacity: 0.7; }

@@ -48,7 +48,7 @@ export class ShipView {
     this.wakeAcc = 0;
     this.gone = false;
     this.place = null;      // where she's drawn this frame, worked out with her shadow
-    this.auto = false;      // her robot captain has her, as her enemy may know it: a mark beside her far-off flag
+    this.auto = false;      // left to her captain, as her enemy may know it: a mark beside her far-off flag
     this.hidden = false;    // not to be seen at all (the enemy deploying, unseen)
   }
 

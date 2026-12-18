@@ -255,7 +255,7 @@ export class ShipArt {
    * Draw `ship` with her middle at (x, y) on the canvas, turned `rot` radians
    * (0: bow to the right, port at the top), at `s` CSS pixels to a world unit.
    * `ghost` draws only her outline and sails, pale (the planned end of a
-   * move). `sink` (0 to 1) shows her going down. `auto`: her robot captain
+   * move). `sink` (0 to 1) shows her going down. `auto`: her own captain
    * has her, marked beside her far-off flag.
    */
   draw(ctx, ship, { x, y, rot = 0, s, time, dt = 0, ghost = false, sink = 0, auto = false }) {
@@ -315,7 +315,7 @@ export class ShipArt {
       const n = Math.max(1, Math.round(pr * 1.5));
       const F = ART.colours;
       ctx.drawImage(F.atlas, F.markX, F.row[rail], MARK.w, MARK.h, Math.round(X - n), Math.round(Y - 9 * k - 9 * n), MARK.w * n, MARK.h * n);
-      // Her robot captain has her: his head beside her flag.
+      // Left to her captain: a wheel beside her flag.
       if (auto) ctx.drawImage(F.atlas, F.autoX, 0, AUTO.w, AUTO.h, Math.round(X + (MARK.w + 1) * n), Math.round(Y - 9 * k - 9 * n), AUTO.w * n, AUTO.h * n);
       ctx.setTransform(m);
     }

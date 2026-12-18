@@ -1,7 +1,7 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
-import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, ROBOT } from './icons.js';
+import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL } from './icons.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -62,10 +62,10 @@ export class UI {
     this.fleets = { player: $('.card.player .card-fleet'), enemy: $('.card.enemy .card-fleet') };
     this.fleetKeys = { player: '', enemy: '' };
     this.cardAuto = { player: $('.card.player .card-auto'), enemy: $('.card.enemy .card-auto') };
-    for (const el of Object.values(this.cardAuto)) el.innerHTML = ROBOT;
+    for (const el of Object.values(this.cardAuto)) el.innerHTML = WHEEL;
   }
 
-  /** A duel's card: the robot captain's head by her name while he has her. */
+  /** A duel's card: a ship's wheel by her name while she's left to her captain. */
   setCardAuto(team, on) {
     this.cardAuto[team].classList.toggle('hidden', !on);
   }
@@ -73,7 +73,7 @@ export class UI {
   /**
    * A squadron's tabs on her side's card (a fleet action): one per ship, each
    * { name, short, on (the ship on show), out ('✕' sunk, '⚑' struck or taken,
-   * or null), water (0 to 1), rising, auto (her robot captain has her), group
+   * or null), water (0 to 1), rising, auto (her own captain has her), group
    * (her fleet, if she's in one) }. The ships of a fleet stand side by side,
    * flagship first, outlined together. Built afresh only when the ships or
    * their state change; the water is kept up to date every call. With no
@@ -102,10 +102,10 @@ export class UI {
           const a = document.createElement('span');
           a.className = 'tab-auto';
           a.setAttribute('aria-hidden', 'true');
-          a.innerHTML = ROBOT;
+          a.innerHTML = WHEEL;
           b.appendChild(a);
         }
-        const auto = t.auto ? ' (robot captain)' : '';
+        const auto = t.auto ? ' (left to her captain)' : '';
         b.title = t.on ? `${t.name}${auto}: show her condition` : `${t.name}${auto}: put her on show`;
         b.setAttribute('aria-label', b.title);
         b.setAttribute('aria-pressed', t.on ? 'true' : 'false');
@@ -442,7 +442,7 @@ export class UI {
   setAmmo(side, { name, kind, warn, enabled, reload = 1, count = '', ready = false, robot = false }) {
     const el = this.ammoBtns[side];
     el.disabled = !enabled;
-    el.classList.toggle('robot', robot); // her robot captain has her guns: no port red or starboard green
+    el.classList.toggle('robot', robot); // her own captain has her guns: no port red or starboard green
     if (el.dataset.kind !== kind) {
       el.dataset.kind = kind;
       el.querySelector('.ammo-ico').innerHTML = SHOT_ICONS[kind] ?? SHOT_ICONS.round;

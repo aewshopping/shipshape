@@ -193,7 +193,7 @@ export class Game {
     this.deck.orders = {
       can: (ship) => {
         if (!ship.alive || this.curtain) return null;
-        // Her robot captain gives her crew their orders: hers to see, not to change.
+        // Her own captain gives her crew their orders: hers to see, not to change.
         if (this.phase === 'planning') return ship === this.planner ? (ship.robot ? 'view' : 'edit') : null;
         return this.mode === 'one' && ship.team === 'player' ? 'view' : null;
       },
@@ -202,7 +202,7 @@ export class Game {
         ship.board.duties = [...duties];
       },
     };
-    // Handing a ship to her robot captain, and forming fleets: the captain's own business, while
+    // Handing a ship to her own captain, and forming fleets: the captain's own business, while
     // he deploys or plans, for his own ships only.
     this.deck.command = {
       can: (ship) => {
@@ -211,12 +211,13 @@ export class Game {
         const leads = this.#buckets(ship.team).some((l) => l.flag === ship);
         return {
           robot: ship.robot,
-          lock: leads && !ship.robot ? 'A flagship keeps her own captain: take her out of the flagship\'s place first' : null,
+          lock: leads && !ship.robot ? 'A fleet\'s flagship can\'t be left to her captain: take her out of the flagship\'s place first' : null,
           fleets: this.fleetOf(ship.team).filter((s) => s.alive).length >= 2,
         };
       },
       robot: (ship) => this.#setRobot(ship, !ship.robot),
       fleets: (team) => this.#fleetData(team),
+      add: (team) => this.#addFleet(team),
       move: (team, id, zone) => this.#moveToFleet(team, id, zone),
       dissolve: (team, i) => this.#dissolve(team, i),
     };
@@ -365,7 +366,7 @@ export class Game {
 
   /**
    * The ship whose course is plotted when `ship` is in hand: her fleet's
-   * flagship, or she herself; none if her robot captain sails her alone.
+   * flagship, or she herself; none if her own captain sails her alone.
    */
   #helmFor(ship) {
     if (!ship) return null;
@@ -374,22 +375,36 @@ export class Game {
     return ship.robot ? null : ship;
   }
 
-  /** Whether her captain plots her course himself: not one following a flagship, nor one her robot captain sails. */
+  /** Whether her captain plots her course himself: not one following a flagship, nor one her own captain sails. */
   #steerable(ship) {
     return !ship.robot && this.#helmFor(ship) === ship;
   }
 
+  /** How many fleets a side could form: one for each two ships it has afloat. */
+  #mostFleets(team) {
+    return Math.floor(this.fleetOf(team).filter((s) => s.alive).length / 2);
+  }
+
   /**
-   * A side's places for fleets: one for each pair of ships it has afloat (a
-   * fleet needs two), and never fewer than it has in use. None for a lone ship.
+   * A side's places for fleets: one to begin with (none for a lone ship),
+   * more as the captain adds them (`#addFleet`), never more than it has
+   * ships for, unless some are in use.
    */
   #buckets(team) {
     const lines = this.lines[team];
-    const n = this.fleetOf(team).filter((s) => s.alive).length;
-    const want = n >= 2 ? Math.floor(n / 2) : 0;
-    while (lines.length < want) lines.push(new Line(team));
-    while (lines.length > want && !lines[lines.length - 1].members.length) lines.pop();
+    const most = this.#mostFleets(team);
+    if (!lines.length && most) lines.push(new Line(team));
+    while (lines.length > most && !lines[lines.length - 1].members.length) lines.pop();
     return lines;
+  }
+
+  /** A place for another fleet on the fleet card, if she has ships enough; else a word saying why not. */
+  #addFleet(team) {
+    if (team !== this.planTeam) return '';
+    const lines = this.#buckets(team);
+    if (lines.length >= this.#mostFleets(team)) return 'Each fleet needs two ships: none to spare';
+    lines.push(new Line(team));
+    return '';
   }
 
   /** A side's ships and fleets for the fleet card. */
@@ -397,6 +412,7 @@ export class Game {
     return {
       ships: this.fleetOf(team).filter((s) => s.alive).map((s) => ({ id: s.id, name: s.name, robot: s.robot })),
       buckets: this.#buckets(team).map((l) => ({ flag: l.flag?.id ?? null, ships: l.ships.map((s) => s.id), formed: l.formed })),
+      more: this.#buckets(team).length < this.#mostFleets(team),
     };
   }
 
@@ -413,7 +429,7 @@ export class Game {
     const to = zone === 'pool' ? null : lines[i];
     if (zone !== 'pool' && !to) return '';
     const flagSpot = zone[0] === 'f';
-    if (flagSpot && ship.robot) return 'A robot captain can\'t lead a fleet';
+    if (flagSpot && ship.robot) return 'A ship left to her captain can\'t lead a fleet';
     // Out of the fleet she was in.
     for (const l of lines) {
       if (!l.has(ship)) continue;
@@ -433,12 +449,14 @@ export class Game {
     return '';
   }
 
-  /** Break up a fleet (the `i`th of `team`'s): each of her ships sails alone again. */
+  /** Break up a fleet (the `i`th of `team`'s): each of her ships sails alone again, and her place goes unless it's the last. */
   #dissolve(team, i) {
-    const line = this.#buckets(team)[i];
+    const lines = this.#buckets(team);
+    const line = lines[i];
     if (!line || team !== this.planTeam) return;
     for (const s of line.members) s.inLine = false;
     line.set(null, []);
+    if (lines.length > 1) lines.splice(i, 1);
     this.#fleetsChanged(team);
   }
 
@@ -457,7 +475,7 @@ export class Game {
     this.idle = Infinity;
   }
 
-  /** Hand `ship` to her robot captain (`on`), or take her back. */
+  /** Hand `ship` to her own captain (`on`), or take her back. */
   #setRobot(ship, on) {
     if (!this.deck.command.can(ship)) return;
     if (on && this.#buckets(ship.team).some((l) => l.flag === ship)) return;
@@ -468,14 +486,18 @@ export class Game {
     this.idle = Infinity;
   }
 
-  /** Plot the course of every ship following a flagship of `team`'s from the flagship's. */
+  /**
+   * Plot the course of every ship following a flagship of `team`'s from the
+   * flagship's (held to the fleet's pace); those lining up crowd on sail.
+   */
   #planLines(team) {
+    for (const s of this.fleetOf(team)) s.pressing = false;
     for (const line of this.lines[team]) if (line.formed && line.flag.alive) line.plan();
   }
 
   /**
-   * Her robot captain's orders for each of `team`'s ships he has, given once
-   * her own captain has given his (knowing his ships' courses, nothing of the
+   * Her own captain's orders for each of `team`'s ships he has, given once
+   * her admiral has given his (knowing his ships' courses, nothing of the
    * enemy's): for one in a fleet only her guns, crew and boarding, her course
    * being the fleet's.
    */
@@ -896,6 +918,7 @@ export class Game {
       if (!this.#grappled(s)) s.orders.board = false;
       s.orders.surrender = false;
       s.orders.transfers = [];
+      s.pressing = false; // set afresh as her fleet's course is plotted
     }
     // Fleets close up over ships lost, struck or taken; a flagship lost hands the lead to the next astern with a captain of her own.
     for (const team of ['player', 'enemy']) for (const line of this.lines[team]) line.prune((s) => !s.robot);
@@ -1133,8 +1156,9 @@ export class Game {
     if (was && was !== ship && this.overlays.get(was)?.visible) this.#plotFor(was);
     const line = this.#lineOf(ship);
     let what = ship.dismasted ? (ship.speed > 0.5 ? 'Sails gone: drifting' : 'Dead in the water!') : 'Plot your course';
-    if (ship.robot && !line) what = 'Her robot captain has her';
-    else if (line && line.flag !== ship) what = ship.inLine ? `Astern of the ${line.flag.name}` : 'Making for her station';
+    if (ship.robot && !line) what = 'Left to her captain';
+    else if (line && line.flag !== ship) what = ship.inLine ? `Astern of the ${line.flag.name}` : 'Crowding sail for her station';
+    else if (line?.forming) what = 'Fleet forming, at its pace';
     const many = this.fleetOf(ship.team).filter((s) => s.alive).length > 1;
     const lower = what[0].toLowerCase() + what.slice(1); // a ship's name stays as it is
     if (many) this.ui.setPhase(`${ship.name}: ${lower}`);
@@ -1279,18 +1303,21 @@ export class Game {
     this.input.cancel();
     this.picking = null;
     this.#closeSheet();
-    // His fleets follow their flagships, and his robot captains give their orders, knowing his.
+    // His fleets follow their flagships, and the captains of ships left to them give theirs, knowing his.
     if (this.planTeam && this.fleetOf(this.planTeam).some((s) => s.alive)) {
       this.#planLines(this.planTeam);
       this.#robotOrders(this.planTeam);
     }
     if (this.mode === 'two') {
-      // Put his choice of shot, crew orders, robot captains, fleets and any order to strike aside and
+      // Put his choice of shot, crew orders, ships left to their captains, fleets and any order to strike aside and
       // show his ships as they were, so the next captain can't read them off them; it's all applied as they sail.
       for (const p of this.fleetOf(this.planTeam)) {
         if (!p.alive) continue;
-        this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties], surrender: p.orders.surrender, transfers: [...p.orders.transfers], robot: p.robot });
-        if (this.planQueue.length) this.#restore(p, this.turnStart.get(p));
+        this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties], surrender: p.orders.surrender, transfers: [...p.orders.transfers], robot: p.robot, pressing: p.pressing });
+        if (this.planQueue.length) {
+          this.#restore(p, this.turnStart.get(p));
+          p.pressing = false; // nor which ships crowd on sail to take their stations
+        }
       }
       this.linePlans[this.planTeam] = this.lines[this.planTeam];
       if (this.planQueue.length) {
@@ -1306,6 +1333,7 @@ export class Game {
         ship.orders.surrender = plan.surrender;
         ship.orders.transfers = plan.transfers;
         ship.robot = plan.robot;
+        ship.pressing = plan.pressing;
         if (this.turn === 1) for (const side of SIDES) if (plan.ammo[side] !== before.ammo[side]) ship.board.rearm(side);
         this.#announceAmmo(ship, before.ammo);
       }
@@ -1374,6 +1402,8 @@ export class Game {
   }
 
   #endTurn() {
+    // Ships come up close to their stations in a fleet are laid in them.
+    for (const team of ['player', 'enemy']) for (const line of this.lines[team]) line.snap(this.ships);
     if (this.#inTheFight().size < 2) {
       // The battle is decided, but the report waits: the ships heave to as at
       // the end of any turn, the loser goes down or hauls down her flag, and the
@@ -1873,7 +1903,7 @@ export class Game {
    * Plot again what the captain has in hand: the course of the ship being
    * plotted (the ship in hand, or her fleet's flagship), the courses of the
    * fleets following theirs, and where the guns of the ship in hand would
-   * bear. A ship her robot captain sails alone shows no course: he gives it
+   * bear. A ship her own captain sails alone shows no course: he gives it
    * when the ships sail.
    */
   #refreshPlan() {
@@ -1914,7 +1944,7 @@ export class Game {
     const b = p.board;
     const orders = planning ? p.orders : p.activeOrders;
     const armed = !!(orders.port || orders.starboard) && p.alive;
-    // Her robot captain has her: he gives her orders, and her buttons say so.
+    // Her own captain has her: he gives her orders, and her buttons say so.
     const robot = p.robot && p.alive && this.phase !== 'ending' && this.phase !== 'over';
     const can = planning && p.alive && !robot;
     this.ui.setFire({ armed, enabled: can && b.workingGuns > 0, robot });
@@ -2450,7 +2480,7 @@ export class Game {
       }
     }
 
-    // The robot captain's mark by each ship he has, seen from afar.
+    // Her own captain's mark by each ship he has, seen from afar.
     for (const v of this.views) v.auto = v.ship.robot && v.ship.alive;
 
     // Water bars over ships.
