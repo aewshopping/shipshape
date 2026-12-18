@@ -204,3 +204,12 @@ export const SAIL = (() => {
   const cloth = brass(inside, { shade: (x) => x >= 10 }, CANVAS);
   return paint(16, 16, mast, cloth, yard);
 })();
+
+/** A gun dismounted: a red cross, its bars two cells thick, shaded on their lower side, with a dark line round it. */
+export const DISMOUNTED = (() => {
+  const c = 7.5;
+  // Each bar: cells within a cell of one of the diagonals, short of the corners.
+  const bar = (x, y, s) => Math.abs((x - c) - s * (y - c)) <= 1.1 && Math.abs(x - c) <= 5.6 && Math.abs(y - c) <= 5.6;
+  const inside = (x, y) => bar(x, y, 1) || bar(x, y, -1);
+  return paint(16, 16, brass(inside, { shade: (x, y) => y > c + 0.5 }, { out: '#3a0e0e', deep: RED.dark, shade: '#b02e26', body: RED.body, lit: '#ff8a7a' }));
+})();

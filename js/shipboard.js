@@ -413,23 +413,40 @@ export class Shipboard {
    * slower if only one man is serving it.
    */
   #gunTimes(side) {
-    const times = [];
-    for (const g of this.sideGuns(side)) {
-      let n = 0;
-      let fit = 0;
-      let walk = 0;
-      for (const c of this.crew) {
-        if (!c.alive || c.task?.target !== g) continue;
-        n++;
-        fit += fitness(c);
-        walk = Math.max(walk, Math.hypot(c.task.x - c.x, c.task.y - c.y) / (CREW.runSpeed * fitness(c)));
-      }
-      if (n === 0) walk = CROSS_DECK;
-      const rate = n === 0 ? 1 : this.#loadRate(n) * (fit / n);
-      const loading = g.loaded === this.ammo[side] ? 0 : ((1 - g.progress) * this.#loadTime(g)) / rate;
-      times.push(walk + loading);
+    return this.sideGuns(side).map((g) => this.#gunTime(g).t).sort((p, q) => p - q);
+  }
+
+  /**
+   * Seconds until `g` could fire (`t`), and how many hands are told off to it
+   * (`n`): their walk to it, or a run across the deck if nobody is, then the
+   * loading left at their pace.
+   */
+  #gunTime(g) {
+    let n = 0;
+    let fit = 0;
+    let walk = 0;
+    for (const c of this.crew) {
+      if (!c.alive || c.task?.target !== g) continue;
+      n++;
+      fit += fitness(c);
+      walk = Math.max(walk, Math.hypot(c.task.x - c.x, c.task.y - c.y) / (CREW.runSpeed * fitness(c)));
     }
-    return times.sort((p, q) => p - q);
+    if (n === 0) walk = CROSS_DECK;
+    const rate = n === 0 ? 1 : this.#loadRate(n) * (fit / n);
+    const loading = g.loaded === this.ammo[g.side] ? 0 : ((1 - g.progress) * this.#loadTime(g)) / rate;
+    return { t: walk + loading, n };
+  }
+
+  /**
+   * Seconds until gun `g` is loaded with her side's shot and could fire, at the
+   * pace of the hands told off to it now: 0 once it is, Infinity while nobody
+   * is told off to it (or it's dismounted).
+   */
+  loadLeft(g) {
+    if (!g.working) return Infinity;
+    if (g.loaded === this.ammo[g.side]) return 0;
+    const { t, n } = this.#gunTime(g);
+    return n ? t : Infinity;
   }
 
   /** How many guns the crew can serve at once (an odd man serves one alone). */

@@ -20,7 +20,7 @@ import { DUTIES, HOLD, MASTS, SURGEON } from './config.js';
 import { fitness, workLeft } from './shipboard.js';
 import { fightStrength } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { LEAK, PUMP, SAIL } from './icons.js';
+import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x). */
 function partOf(x) {
@@ -77,7 +77,7 @@ export class DeckView {
       segs: [],    // a bar for each leak and each pump drawing water, by key
     };
     this.gauge = { fill: this.panel.querySelector('.gauge-fill'), mark: this.panel.querySelector('.gauge-mark') };
-    this.pipKey = '';        // the guns last drawn, so the pips are rebuilt only when one is lost
+    this.gunTiles = [];      // a tile for each gun, port then starboard, aft to bow
     this.mastKey = '';       // likewise the masts
     this.main = this.panel.querySelector('.deck-main');
     this.ordersBox = this.panel.querySelector('.deck-orders');
@@ -190,7 +190,7 @@ export class DeckView {
     style(this.gauge.fill, 'width', pct(crew / b.complement));
     style(this.gauge.mark, 'left', pct(b.strikeAt / b.complement));
     this.#cls(this.gauge.fill, crewCls);
-    this.#guns(b);
+    this.#guns(ship);
     this.#masts(b);
 
     let alert = '';
@@ -279,21 +279,67 @@ export class DeckView {
     }
   }
 
-  /** A pip for each gun, port in a row above starboard, bow to the right: lit while she can fire it. */
-  #guns(b) {
-    const box = this.values['gun-pips'];
-    const guns = [...b.guns].sort((p, q) => (p.side === q.side ? p.x - q.x : p.side === 'port' ? -1 : 1));
-    const key = guns.map((g) => (g.working ? 1 : 0)).join('');
-    if (key === this.pipKey && box.children.length) return;
-    this.pipKey = key;
-    box.replaceChildren(...guns.map((g) => {
-      const pip = document.createElement('i');
-      pip.className = `pip ${g.side}${g.working ? '' : ' lost'}`;
-      return pip;
-    }));
-    box.style.gridTemplateColumns = `repeat(${guns.length / 2}, 1fr)`;
+  /**
+   * A tile for each gun, port in a row above starboard, bow to the right. A gun
+   * loaded with her side's shot shows it in a full ring; one loading, the shot
+   * going in (dim) in a ring that fills as it goes, with the seconds left; one
+   * drawing the other shot to load hers, that shot in a gold ring; a dismounted
+   * gun a red cross. On a ship whose orders the viewer can't see, a gun shows
+   * only what's in it, never the shot her captain has chosen.
+   */
+  #guns(ship) {
+    const b = ship.board;
+    const box = this.values.guns;
+    if (this.gunTiles.length !== b.guns.length) {
+      const order = [...b.guns].sort((p, q) => (p.side === q.side ? p.x - q.x : p.side === 'port' ? -1 : 1));
+      this.gunTiles = order.map((g) => {
+        const el = document.createElement('span');
+        el.className = `gun ${g.side}`;
+        el.innerHTML = '<span class="gun-ring"><span class="gun-ico"></span></span><b class="gun-t"></b>';
+        return { at: g.side + g.index, el, ico: el.querySelector('.gun-ico'), t: el.querySelector('.gun-t'), pic: null, state: '' };
+      });
+      box.replaceChildren(...this.gunTiles.map((tile) => tile.el));
+    }
+    const mine = !!this.orders.can(ship);
+    const bySpot = new Map(b.guns.map((g) => [g.side + g.index, g]));
+    for (const tile of this.gunTiles) {
+      const g = bySpot.get(tile.at);
+      const want = b.ammo[g.side];
+      let state = 'ready';
+      let kind = g.loaded;
+      let f = 1;
+      let secs = '';
+      if (!g.working) {
+        state = 'lost';
+        kind = '';
+        f = 0;
+      } else if (!g.loaded || (mine && g.loaded !== want)) {
+        state = g.loaded ? 'swap' : 'empty';
+        kind = g.loaded || (mine ? want : '');
+        f = g.progress;
+        const left = b.loadLeft(g);
+        secs = Number.isFinite(left) && left > 0 ? clockText(left) : '';
+      }
+      if (tile.state !== state) {
+        if (tile.state) tile.el.classList.remove(tile.state);
+        tile.el.classList.add(state);
+        tile.state = state;
+      }
+      const pic = state === 'lost' ? 'lost' : kind;
+      if (tile.pic !== pic) {
+        tile.pic = pic;
+        tile.ico.innerHTML = pic === 'lost' ? DISMOUNTED : SHOT_ICONS[pic] ?? '';
+        if (kind) tile.el.dataset.kind = kind;
+        else delete tile.el.dataset.kind;
+      }
+      const fill = f.toFixed(3);
+      if (tile.f !== fill) tile.el.style.setProperty('--f', (tile.f = fill));
+      if (tile.t.textContent !== secs) tile.t.textContent = secs;
+    }
     const working = b.workingGuns;
-    box.setAttribute('aria-label', `${working} of ${guns.length} guns working`);
+    const ready = mine ? b.readyGuns('port').length + b.readyGuns('starboard').length : b.guns.filter((g) => g.working && g.loaded).length;
+    const label = `${working} of ${b.guns.length} guns working, ${ready} loaded`;
+    if (box.getAttribute('aria-label') !== label) box.setAttribute('aria-label', label);
   }
 
   /** Her masts, fore to mizzen: each as tall as her share of canvas, filled by the cloth left on it; a fallen one a stump. */
