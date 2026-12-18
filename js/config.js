@@ -411,7 +411,7 @@ export const TRANSFER = Object.freeze({
   maxOps: 3,            // parties a ship may have away at once (and a side no more boats than ships still fighting)
   swingGap: 6,          // hull to hull gap the men swing across rather than take to a boat (as GRAPPLE.cross)
   muster: 2,            // seconds at most the party takes to gather at the rail before the boat is away
-  boatSpeed: 16,        // units / second: 8 knots, under oars
+  boatSpeed: 20,        // units / second: 10 knots, under oars
   boatAccel: 30,        // units / second each second: they bend to the oars at once
   boatTurn: 4,          // radians / second the boat can turn: she spins on her own length
   boatLength: 7,        // her length, bow to stern

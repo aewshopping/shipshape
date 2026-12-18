@@ -1,6 +1,7 @@
 // Computer captain. It plays by exactly the same rules and stats as the
 // player. At the start of each planning phase it:
-//   1. decides which shot to load,
+//   1. decides which shot to load (never chain with an enemy's boat near:
+//      round shot stoves her in, grape cuts down the men at her oars),
 //   2. tries a fan of candidate manoeuvres against a few guesses of what the
 //      player will do, scoring the best firing moments, raking angles and
 //      ramming chances for both sides,
@@ -59,7 +60,9 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   planDuties(me);
   if (!target) return commandFromUV(holdSpeedU(me), 0, me);
 
-  chooseAmmo(me, main ?? target);
+  // An enemy boat pulling across within reach of her guns this turn.
+  const boatNear = boatInReach(me, boats);
+  chooseAmmo(me, main ?? target, boatNear);
   const predictions = predictFoe(target);
   const guesses = new Map(others.map((o) => [o, predictFoe(o)[0].cmd]));
   // Warier when taking on water or short of hands.
@@ -91,7 +94,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
 
   const fire = main ? planFire(me, best, main, predictFoe(main), fireThreshold) : { port: false, starboard: false };
   // An enemy boat pulling across: let the guns fire as she bears, or she'll come alongside unhurt.
-  if (boatInReach(me, boats)) fire.port = fire.starboard = true;
+  if (boatNear) fire.port = fire.starboard = true;
   Object.assign(me.orders, fire, planBoarding(me, main, fleet, prize));
   return best;
 }
@@ -179,15 +182,17 @@ function crowding(me, cmd, consorts, planned) {
  * Load round shot by default. To cripple a healthy, faster enemy, load chain
  * on one battery; to sweep the decks of a well-manned enemy at close range,
  * load grape on one battery. Keep round shot in the other, and prefer a
- * battery that is empty anyway, so nothing has to be drawn.
+ * battery that is empty anyway, so nothing has to be drawn. With an enemy's
+ * boat near, no chain: it's made for the rigging and seldom harms a boat.
  */
-function chooseAmmo(me, foe) {
+function chooseAmmo(me, foe, boatNear = false) {
   const has = (kind) => SIDES.some((s) => me.ammo[s] === kind);
   const d = Math.hypot(foe.x - me.x, foe.y - me.y);
   let want = null;
-  if (has('chain')
+  const chain = has('chain')
     ? !(foe.sailFrac < 0.6 || foe.floodFrac > 0.6 || foe.speed < me.speed - 1) // one good chain broadside, then back to round
-    : foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.floodFrac <= foe.floodFrac) {
+    : foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.floodFrac <= foe.floodFrac;
+  if (chain && !boatNear) {
     want = 'chain';
   } else if (foe.crewFrac > 0.3 && d < ammoRange('grape') * (has('grape') ? 1.4 : 0.9)) {
     want = 'grape';
@@ -396,7 +401,7 @@ function planBoarding(me, foe, fleet = [me, foe], prize = null) {
  * time, and only when no ship bears.
  */
 function boatInReach(me, boats) {
-  const reach = Math.max(...SIDES.map((s) => ammoRange(me.ammo[s]))) + SHIP.length + TRANSFER.boatSpeed * TURN_TIME;
+  const reach = GUNS.range + SHIP.length + TRANSFER.boatSpeed * TURN_TIME;
   return boats.some((b) => b.alive && b.side !== me.side && Math.hypot(b.x - me.x, b.y - me.y) <= reach);
 }
 
