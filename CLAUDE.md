@@ -33,8 +33,8 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `clouds.js`, `camera.js`, `deckView.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
@@ -52,67 +52,61 @@ code is expected to match it.
   the nearest hand is pulled off whatever he was doing to take it. `HELM` in `config.js` places the wheel. The
   captain counts in `crewAlive` but not in `dutyCounts` or the hands free for the guns. `Combat` emits `captain` when
   he falls and `helm` whenever the wheel is left unmanned.
-* **Pixel art.** Everything on the map is pixel art in the 64 colours of `palette.js` (ramps, dark to
-  light; no half-transparent pixels), painted a pixel at a time into small canvases and drawn turned and placed at
-  the screen's own resolution with `imageSmoothingEnabled = false`. `pixels.js` holds the rules: a pixel of art
-  is `PIXEL` (4) CSS pixels up close (from `FULL_AT` pixels of art a unit), growing finer as the view pulls back,
-  with the square root of the zoom, down to `PIXEL_FAR` (1.5), so far views keep their detail (`pixelSize`). The
-  level of detail (`artLevel`, pixels of art a world unit) goes in eight steps to each doubling of art, up to
-  `ART_CAP`, where a sailor is `DETAIL_PX` (24) pixels tall; `scaleFor(art)` is the zoom that draws a level exactly
-  (never `art * PIXEL`). `camera.js` caps the zoom there and settles onto an exact level (`#settled`) a moment after the player stops
-  pinching (`zoomHeld`). Things drawn upright on the screen (men, marks, particles) snap to device pixels with
-  `snapper`. The sun (`SUN`) stands in the upper left of the screen: a ship or gun is lit for one of `BINS` (16)
-  headings to it (`sunBin`), and shadows fall away from it on the water. Each shape is outlined in a darker colour
-  of its own ramp; the crew too (`rim` in `crewArt.js`: a step down the ramp of what each outline pixel borders, the
-  lightest where it borders several). The UI, the course, ghost and firing arcs stay smooth
-  vector lines.
+* **Pixel art, baked once.** Everything on the map is pixel art in the colours of `palette.js` (ramps, dark to
+  light, added to freely; no half-transparent pixels, and no outlines). Every picture is painted once, at start-up, into a few sheets
+  (`bake` in `sprites.js`, `bakeCrew` in `crewArt.js`, about a third of a second on a desktop), and a frame only stamps pieces of
+  them with `drawImage`: nothing is painted while the battle runs except each ship's damage layer (below) and her
+  shot streaks, and only when they change. Painters return a `[ramp, tone]`, looked up in the ramps `bake` is given,
+  so a different palette (night, say) is a second bake, not new art. `pixels.js` holds the scale: a world unit is
+  `ART_UNIT` (5.5) pixels of art, so a ship is about 190 pixels long and a sailor 5 by 8. The zoom settles (`#settled`
+  in `camera.js`, a moment after the player stops pinching, `zoomHeld`) on a whole number of screen pixels to a pixel
+  of art (`settleScale`; up to `ART_MAX` CSS pixels), or, far out, on a simple fraction (`FAR`), where ship stamps
+  are drawn smoothed so her planking doesn't shimmer. Below `MEN_AT` (2 screen pixels a pixel of art) each man is a
+  dot of his colours, and below one each ship has a flag over her (`MARK`). The sun (`SUN`) stands in the upper left
+  of the screen: a ship or gun is baked lit for each of `BINS` (16) headings to it (`sunBin`), and shadows fall away
+  from it on the water. Things drawn upright on the screen (men, marks, particles) snap to device pixels with
+  `snapper`. The UI, the course, ghost and firing arcs stay smooth vector lines.
 * **Canvases are recycled, never cast off.** A phone frees a canvas's memory only at garbage collection and allows
-  little of it, so the up-close crew (dozens of new attitudes a frame) once ran it out and froze the game. Every
-  picture cache is bounded and least-recently-used; what it throws out goes to `retire` (`pixels.js`), and
-  `canvasOf` paints into a spare before making a canvas (`into` repaints a layer's own canvas, `dirty` only the box
-  that changed, as `#stains` and `#traces` do). Retire only a canvas nothing can still draw (a ship picture's shadows
-  belong to her plan, `sp.base`). Crew pictures (`pictureOf`) sit in a canvas rounded up to a size class: draw them
-  with `drawPicture`, never whole. Out of canvas memory, `canvasOf` clears the caches (`onShortage`) rather than throw,
+  little of it, so painting pictures as they were needed once ran it out and froze the game. The sheets are made once;
+  the few canvases still painted (a ship's damage layer and streaks, `into`; a raft's sail, kept in a small
+  least-recently-used cache) are repainted in place or handed to `retire` (`pixels.js`), and `canvasOf` paints into a
+  spare before making a canvas. Out of canvas memory, `canvasOf` clears what it can (`onShortage`) rather than throw,
   and `main.js` keeps the loop running if a frame does throw.
-* **One painter for every ship.** `ShipArt` (`shipArt.js`) paints a ship from above at the map's scale
-  (`shipView.js`). `matAt` says what her plan shows at each point ([ramp, tone, layer, part]); `basePlan` paints it
-  per level, sun bin and state of masts, pumps and colours (the slow part, cached), and `shipSprite` adds holes and
-  flooding (`damageKey`; water pools in her waist first, `floodsAt`) and the outlines, giving her deck (`cv`), rig (`top`) and two shadow silhouettes. Guns are
-  painted on their own (`gunSprite`): a working gun is modelled in the round (`gunSolid`) and seen leaning up the
-  screen by `GUN_TILT` (far less than the men), for the heading its sun bin stands for, so her carriage's near side
-  and trucks show; they're drawn between deck and rig, trained toward the nearest enemy
-  within `GUNS.arcHalf` (`#trainGuns`, for show only: the rules lay each gun as it fires) and leaping back along the
-  barrel as they fire (`recoil`); so is
-  anything that moves, like the ensign fluttering over her stern and the pennant from her mainmast head
-  (`ensignSprite`, `#ensign`/`#pennant`, a few cached frames each, hidden when she's struck; a boat's shorter pennant
-  too, `drawBoatPennant`). Fittings that need detail have their own small painters (`pumpAt`, `figureheadAt`, a fallen mast's
-  `fallenAt`) called from `matAt`. Every ball that strikes her hull is kept in `board.holes` (`#addHole` with the
-  ball's way, `dx`/`dy`; one that buries itself below the waterline as `lodged`, with no leak), and `shipSprite` paints
-  those above water as a `scar` (`scarLook`: a gap smashed through her rail, pieces of plank, `plankAt`, strewn
-  inboard, each strike varied by its hole's number; or the buried ball). A
-  dismounted gun is drawn on its back, all four trucks up (`wreckMat`), lying along her deck at an angle of its
-  own (by its `id`, in `#gun`), with no red cross; open leaks throw up a fountain of drops
-  (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state. Shot streaks (`#traces`) fade by real
-  time (`TRACE`, `this.seen`), not the battle's clock, which stops while the captains plan.
-  `drawShadow` runs for every ship before any ship is drawn (`game.js` `#draw`). It draws less the smaller she is
-  (`DETAIL`): no fittings below 2 pixels of art a unit, men as single pixels below 1.6, the hand-drawn small
-  pictures up to 7.8, puppets (and the wheel standing up among them) above; below `DETAIL.marker` a marker. While
-  the glass zooms, a level not yet painted isn't painted at once (`#prepare`). Keep one `ShipArt` per ship (it
-  remembers which way each man faces and how far her wheel is over, and her blood pools and shot streaks).
+* **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above at the map's scale
+  (`shipView.js`) from the sheets in `ART`. She is a frigate, drawn to her lines (`deckHalfWidth`, `HULL.lines`):
+  her deck (`deckAt` in `sprites.js`: planking, the quarterdeck and forecastle paler, a step up, with ladders at each
+  break, rail in her side's colour, gunports, the open hatch with its stair and the grating, pumps, the foot of the
+  wheel and the binnacle, figurehead, lantern) for her sun bin, then the water over her deck as her hold fills (four
+  looks, `FLOODS`, each shown from a share of her hold, `floodStage`; it pools in her waist first, `floodsAt`, and at
+  the last stands in her hatch and grating too), wreckage (a fallen mast, `fallenAt`, stumps,
+  smashed pumps), her damage layer, shot streaks (`#traces`, fading by real time, `TRACE`, not the battle's clock,
+  which stops while the captains plan), water welling through her leaks and flying from her pumps (`#waterworks`), her guns, her men with the
+  shot piled by each gun and the wheel (upright sprites, `fittingsOf`; the wheel edge on, half turned or face on by her
+  heading on the screen), then her rig a mast at a time (`RIG_PARTS`, `rigAt`: solid canvas, yard, braces and top,
+  the canvas cut down as it's shot away), her colours (the ensign on her port quarter, its shadow drawn with hers, and
+  the pennant from her main masthead), and the red crosses over a wrecked pump or a mast shot away (`#marks`; her guns carry no marks). Her rail, pennant and ensign come from `colours(ship)` (a prize wears her captor's; her sails stay her
+  own). The damage layer (`#damage`) is one canvas on her pixels' grid: the blood pools (`#bleed`, spreading in steps,
+  only on bare boards of her plan, `ART.bare`; kept for the whole battle, and a dithered stain where water covers them) and each hole in `board.holes` stamped from
+  `ART.bits` (a leak, a patch, a buried ball, or above water a `scar`: a gap smashed through her rail and pieces of
+  plank strewn inboard by the ball's way, `dx`/`dy`, varied by its number); it's repainted only when its key changes.
+  Guns are stamped on their own (`#gun`) for their own sun bin, trained toward the nearest enemy within
+  `GUNS.arcHalf` (`#trainGuns`, for show only: the rules lay each gun as it fires) and leaping back as they fire
+  (`recoil`); a dismounted gun lies on its back at an angle of its own (by its `id`). Open leaks throw up a fountain
+  of drops (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state. The ensign and pennant
+  flutter through a few baked frames, hidden when she's struck; a boat's shorter pennant too. `drawShadow` runs for
+  every ship before any ship is drawn (`game.js` `#draw`). Keep one `ShipArt` per ship (it
+  remembers which way each man faces, her guns' training, and her blood pools and shot streaks).
 * **Surgeons** (`SURGEON` in `config.js`). The `surgeon` duty gives one slot to each body on her deck
   (`#assign`; key `sg<team><id>`, kneeling inboard of him, `#surgeonSpot`). `#tend` works on one of her own
   (`!d.aboard`, fewer than `maxWounds`) for `reviveTime` seconds of work (`d.care.t`), then `#revive` (half the
   time) or sets `care.drag` and shoves him to the rail; anyone else is shoved over at once. Over the side he's
   `c.gone` (dead and no longer on deck): anything that draws or counts the dead must skip `gone` men. A man's
-  `wounds` (0, 1 a wooden leg, 2 an arm gone too) and `fitness(c)` (`shipboard.js`, 1 less `woundPenalty` a wound)
+  `wounds` (0, 1 a wooden leg, 2 two wooden legs) and `fitness(c)` (`shipboard.js`, 1 less `woundPenalty` a wound)
   scale everything he does: `#walk`, gun loading (`g.hands`, the crew's summed fitness: they work at their mean
   pace), `#gunTimes`, pumps (`p.crew` sums fitness), carpenters, riggers, musket reloads, CPR and
   `boarding.#strength`. `c.falls` counts his deaths (blood pools are keyed by it). The board queues `notices`, which
-  `Combat.#fate` turns into `revived` (with `wounds`) and `overboard` events (a splash, in `game.js`). `lookOf`
-  keys a man's look by his wounds (`look.wounds`, `look.tag`), so every sprite cache does too; `figureSprite`
-  draws the peg (his right leg, `LIMB.peg`, under the inner half of his thigh, a pixel of outline from his good leg)
-  and the white sleeve (`SLEEVE`) hanging to the elbow and folded back up at 45° to a pin on his chest (his right arm, Nelson's), `WOUNDS_SMALL` the smaller sets; `ShipArt#pose`
-  mirrors a one-armed man's `#stance` so he works left-handed.
+  `Combat.#fate` turns into `revived` (with `wounds`) and `overboard` events (a splash, in `game.js`). The crew
+  sheet has a row for each look and number of wounds: one wooden leg, then two (`pegRows`).
 * **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default; the
   AI re-orders it each turn in `planDuties`, leaks up when holed and above the guns when sinking, `AI_DUTIES`).
   `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
@@ -122,35 +116,43 @@ code is expected to match it.
   `HOLD.leakCrew` carpenters, the second only after every leak has one.
 * **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
   card turns it) and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
-  her last sailing, `game.waterMarks`, and leaks against pumps; hands with her striking mark; a pip a gun; a bar a
-  mast), at most one warning, the repairs under way, and behind a button the crew orders (▲/▼ per duty, Reset).
-  `deck.orders.can(ship)` in `game.js` says who may see or change them. Keep it up to date by changing only what
-  changed in the page. `game.#drawRings` rings the ship it shows on the map (and in a fleet action each card's
-  ship), with `drawShownRing` from `overlay.js`.
+  her last sailing, `game.waterMarks`, and a single bar of leaks against pumps, a block for each open leak from the
+  left and each manned pump from the right, `#flow`; hands with her striking mark; a pip a gun; a bar a mast), at
+  most one warning, the button to the crew orders (▲/▼ per duty, Reset), and the repairs under way (`#repairs`: a
+  tile each, an `icons.js` picture or, for a fallen man the surgeons may still save, his standing `portrait` from
+  `crewArt.js`, in a ring filled by `--f` like a gun's reload, its badge the seconds of work left, `workLeft` in `shipboard.js`
+  at the summed fitness of the men at it; the panel scrolls). Tapping a duty's name unfolds the
+  men at it (`#unfold`, `#men`, from `board.dutyCrew()`): his `portrait`, `c.name`, legs, `fitness`, `fightStrength`
+  (`boarding.js`, as if repelling at home) and `c.kills`. On a wide screen it floats in the middle of the sea between
+  the cards and the buttons, and the camera doesn't pad for it. `deck.orders.can(ship)` in `game.js` says who may see
+  or change them. Keep it up to date by changing only what changed in the page. `game.#drawRings` rings the ship it
+  shows on the map (and in a fleet action each card's ship), with `drawShownRing` from `overlay.js`.
+* **Names and kills.** `names.js` (`nameCrew`, called by `Ship`) gives every man a short name for the voyage,
+  British for the player's side and French for the enemy's, from shuffled pools so few repeat. A kill is credited in
+  `Shipboard.#kill` to the men in `board.blame`, set around a hit (`#blamed`) from the shot's `by`: a ball carries
+  its gun's crew (`gunCrew`, queued with the broadside in `combat.js`), a musket ball its marksman, a melee its winner.
+  Each enemy among them gets `kills++`, whether or not the fallen man is later brought round.
 * **The crew figures** (`crewArt.js`) are upright pixel sprites standing on the top-down deck, always upright on the
-  screen whichever way she heads, seen in one of four views (`viewFor`, with some hysteresis). Up close each is a
-  puppet (`figureSprite`): a hand-drawn head (8 by 8) and jersey (5 wide, 8 deep), and arms, legs and props drawn
-  in pixels from the pose that `ShipArt#pose` gives in his own frame (forward, to his right, up; props are pixel
-  shapes, `line`/`dot`/`box`, coloured with `ink()`), parts nearer the viewer over his body; light and shade and
-  the outline are worked out after (`finish`). Poses give heights for a reference man (hip `POSE_HIP`, shoulders
-  `POSE_SHOULDER`); `bodyHeight` fits them to his build (`HIP`, `TRUNK`), and anything a man reaches for that's
-  drawn apart from him (the wheel) must go through it too. Legs hang straight from the jersey's edges (side on,
-  from its middle), are of fixed length with a knee that bends forward (a foot out of reach is lifted), and side
-  on the leading leg is drawn in front and the other in shade. Shoes have fixed tones. Hair styles are `STYLES`
-  (`queue` adds a pigtail, `QUEUE`); muskets are all drawn by `musket()` in `shipArt.js`. Sprites are cached by what they show. Further off he's one of the hand-drawn smaller pictures
-  (`smallSprite`). The fallen bleed onto her planking: `#stains` keeps one picture on her pixels' grid and lays each pool
-  (`bloodPool`, spreading) only on bare boards of her plan (`#lay`), so guns, pumps and the wheel, drawn after,
-  stand in it; it's repainted from `this.pools` at a new level of detail or when her flooding rises. Looks come
-  from his number, never his job; only the pose depends on the job. `raftArt.js` draws the rafts the same way:
+  screen whichever way she heads, drawn whole screen pixels to a pixel of art, the nearer (lower on the screen) over the further.
+  Each is a cell of the crew sheet: his side, his look (`lookOf`, from his number, never his job; the captain has
+  his own, hat, coat and white breeches), his wounds, one of four views (`viewFor`, with some hysteresis; the left
+  is the right mirrored) and one of the `FRAMES` (stand, walk, work, ram, kneel, reach, fight, aim, load, sit,
+  row), drawn by hand as rows of letters in `FRONT` and `SIDE`. `ShipArt#frameOf` picks the frame from his job and
+  the clock (`CREW.animRate`; the walk is two frames at `STEP_RATE`, jerky on purpose); only the frame depends on
+  the job. The fallen are `DEAD`, lying across the deck in their pool. `raftArt.js` draws the rafts the same way:
   every man aboard (`raft.men`), each given a place and an attitude for that raft (`planOf`: one hails from a cask,
-  drawn over the rest; others sit, slump, lie, `lyingSprite`, or reach toward the nearest ship, `toward`). Below
-  the puppets they use `castawaySprite` (sitting, reaching and lying pictures with legs, in `mid`, `small` and
-  `tiny`); the jury mast and its tattered sail stand upright behind them (`sailSprite`).
+  drawn over the rest; others sit, slump, lie or reach toward the nearest ship, `toward`); the jury mast and its
+  tattered sail stand upright over them, drawn last (`sailSprite`). `boatArt.js` seats her cox and rowers on the thwarts.
 * **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, ships' shadows, fans, arcs, course and ghost, foam,
   ships, grapple lines, smoke and shot, markers. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
-  The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`); 🔭 hands it back.
+  The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`) or the telescope
+  follows a ship (`rig.follow`: `watch`/`unwatch`, `track` from `#frameCamera`; `update` carries the view along with
+  her and eases her to the middle of the clear sea, `pad`). It trains on `game.#lookout()` (the ship last chosen,
+  `game.picked`, set by `#choose` from a tap, a tab, a card or **N**, which also swings a following glass to her);
+  first at a close `DETAIL_SPAN`, then at whatever the player pinches (`followScale`). A pinch's drift (`panBy` with
+  `pinch`) keeps it on her; a drag or a second tap on the telescope lets her go, leaving the view manual where it is.
   What lies off the screen isn't drawn (`camera.inSight`, with a margin): ships, their shadows, rafts, boats and
   particles. A ship out of sight still calls `ShipArt.keep`, which keeps up what her picture remembers from frame to
   frame (each man's facing, her guns' training, her bloodstains, the shot streaks' age), so she comes back into view
@@ -200,12 +202,13 @@ code is expected to match it.
   her (fast, no player control), takes up a new goal (`retarget`, any ship afloat), turns her back to the sender or
   the nearest friend if the goal sinks or changes hands (`#bound`, by `op.held`, her side when they set out;
   `#haven`), and makes any enemy ship that touches her her goal (`boatFouled`): her men board. `#landed` enlists them
-  in a friend (a struck ship of their own rehoists her colours, `retake`, if she then has hands and guns enough),
+  in a friend (never one of their own side struck to nobody: `canReceive` refuses her, `#bound` turns a party back
+  if she strikes meanwhile, and her colours stay down; only once the enemy has taken her may her side win her back),
   sends them in as boarders on a ship the enemy holds (cut off, so `#surrender` makes them yield if too few), or takes
   possession of a struck ship (`#capture`) whatever her numbers. Guns fire at a boat only when no ship bears
   (`Combat.#atBoats`, at most `gunsAt` guns a boat); a ball through her goes to `boatHit`, which kills men and may
   sink her (survivors to a raft). Events: `transfer`, `boatAway`, `boatHit`, `boatSunk`, `boatFouled`, `boatTurned`,
-  `boatBack`, `boatHome`, `transferred` (`boarding` if they went in as boarders), `rehoisted`. The AI sends hands in
+  `boatBack`, `boatHome`, `transferred` (`boarding` if they went in as boarders). The AI sends hands in
   `ai.planTransfers` (boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI, Transfer
   (`game.startTransfer`) rings the ships she may send to (`picking`, `#drawTransfers`); a tap opens the sheet
   (`ui.showSheet`: both ships' crews side by side, chips that open each one's condition panel, `#zoom`); a tap on her
@@ -313,7 +316,34 @@ code is expected to match it.
   `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings (terrain and weather are greyed out
   there for now) belong in `game.settings` and that screen.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
-  Planning always runs in real time.
+  Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
+  **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
+* **The sea** (`sea.js`) is three layers under everything: the lie of the sea (faint patches of deeper blue and
+  darker teal, `deep` and `teal` in `palette.js`, banded like soundings; two layers of the same tile, the second
+  mirrored at half strength, drifting slowly across each other on the real clock, `LIE_DRIFT`, so the patches
+  change shape yet a ship is still seen to make way over them), the swell (faint light bands across the wind, rolling down it at `SWELL_SPEED`) and the pixel crests.
+  The first two are tiles painted once at first need (`paintLie`, `paintSwell`, about 0.1 s on a desktop) and laid
+  over the screen as repeating patterns, stretched and blended (they are the one part of the map drawn smooth
+  rather than as pixel art), so they cost three fills a frame.
+* **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
+  `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
+  of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a
+  coarse `GRAIN`, its edges dithered, stamped a whole number of device pixels a pixel of cloud (`stamp`) so the
+  dither never shimmers, and drawn at most `THICKNESS` opaque, the one picture on the map drawn see-through, so the
+  ships show beneath. Their dithered shadows lie on the sea under the ships (`drawCloudShadows`, after the sea), the
+  clouds over everything but the bearing markers (`drawClouds`). They slide by a little faster than the sea as the
+  glass pans (`PARALLAX`).
+* **Firing arcs** (`ArcDisplay` in `overlay.js`) are drawn lightly, like bearings pencilled on a chart: a wash that
+  gathers only toward the edge of her reach, a tick at each end, and the edge a fine line, solid as far as the battery
+  is loaded (`setReload`) and dotted beyond, at full strength while planning and fading to `ARC_SAILING` while the
+  ships sail (`game.arcFade`). The plotting is drawn the same quiet way: the ghost a dashed outline of her hull and
+  sails (`ShipArt#ghost`), the ring you drag her by a fine gold line with four ticks off her bow, stern and beams,
+  breathing in brightness, not size (its drawn size is its grip, `handleRadius`), and the sights round a ship on show
+  (`drawShownRing`) fine lines of her side's colour, a shade lighter, over a dark hairline. Keep them quiet: they lie over the
+  ships' sea.
+* **Button pictures** (`icons.js`) are pixel art painted once into SVG cells (`paint`, `brass`, `ball`), brass lit
+  from the upper left for the ship's gear and iron for the shot, drawn at a whole number of CSS pixels a cell (16
+  cells in 32 px). The bottom row's buttons are squared off like the trumpet (`.icon-btn`).
 
 ### Coordinates (the usual source of bugs)
 
@@ -323,13 +353,16 @@ code is expected to match it.
   `hitbox.js`) gives the narrowest gap between two hulls and the nearest point of each in both frames.
   `toLocal(ship, x, y)` (in `hitbox.js`) and `toWorld` (in `combat.js`) convert between frames. A direction
   converts by subtracting the heading from its angle.
-* Gun positions along the hull are `GUNS.xs`; masts are `MASTS[].x`; pumps are `HOLD.pumps`.
+* Gun positions along the hull are `GUNS.xs`; masts are `MASTS[].x`; pumps are `HOLD.pumps`. The quarterdeck runs aft
+  of `DECK.quarterdeck` and the forecastle forward of `DECK.forecastle`; a man goes between them and the waist only
+  by a ladder (`DECK.ladders`, `viaLadder` in `#walk`). Her breadth is `deckHalfWidth`, along `HULL.lines`;
+  `HULL.outline` is a few corners on those lines, for the hull tests only.
 
 ## Adding things: checklists
 
 * **A new kind of shot:** `AMMO` in `config.js`, how it hits in `shipboard.js` (`shotHit`, rigging), how it flies in
   `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
-  (`.ammo-btn.<kind>`), the loaded-gun marker and the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
+  (`.ammo-btn.<kind>`), the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
   and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
 * **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES`, `dutyOf` and
   `DUTY_INFO` in `deckView.js`), the work in `#work`, its pose in `shipArt.js` `#pose`, then the README.

@@ -53,11 +53,18 @@ export class ArcDisplay {
     }
   }
 
-  /** Each wedge: a wash of colour, a thin inked rim, and a bold band at the edge that fills as the guns load. */
+  /**
+   * Each wedge drawn lightly, like a bearing pencilled on a chart, so it marks
+   * where her guns bear without covering the sea: a faint wash that gathers
+   * only toward the edge of her reach, a short tick at each end of it, and the
+   * edge itself a fine line, drawn solid as far as the guns are loaded (from the
+   * beam outward) and dotted beyond.
+   */
   draw(ctx, cam) {
     if (!this.visible) return;
     const c = cam.toScreen(this.pose.x, this.pose.y);
     const s = cam.scale;
+    ctx.lineCap = 'round';
     for (const side of Object.keys(this.sides)) {
       const d = this.sides[side];
       const mid = sideAngle(side, this.pose.heading);
@@ -65,33 +72,47 @@ export class ArcDisplay {
       const a1 = mid + GUNS.arcHalf;
       const r0 = 4 * s;
       const r1 = d.range * s;
+      if (r1 <= r0) continue;
+      // The wash: clear near her, gathering toward the edge of her reach.
+      const wash = ctx.createRadialGradient(c.x, c.y, r0, c.x, c.y, r1);
+      wash.addColorStop(0, 'rgba(0,0,0,0)');
+      wash.addColorStop(0.55, 'rgba(0,0,0,0)');
+      wash.addColorStop(1, d.color);
       ctx.beginPath();
       ctx.arc(c.x, c.y, r1, a0, a1);
       ctx.arc(c.x, c.y, r0, a1, a0, true);
       ctx.closePath();
       ctx.globalAlpha = d.fill;
-      ctx.fillStyle = d.color;
+      ctx.fillStyle = wash;
       ctx.fill();
-      if (this.outline) {
-        ctx.globalAlpha = Math.min(1, d.fill * 3);
-        ctx.strokeStyle = d.color;
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([5, 5]);
+      if (!this.outline) continue;
+      ctx.strokeStyle = d.color;
+      // A tick in from each end of the edge, where the bearing lines would run.
+      const tick = Math.min(r1 - r0, Math.max(8, r1 * 0.08));
+      ctx.globalAlpha = d.edge * 0.7;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (const a of [a0, a1]) {
+        ctx.moveTo(c.x + Math.cos(a) * r1, c.y + Math.sin(a) * r1);
+        ctx.lineTo(c.x + Math.cos(a) * (r1 - tick), c.y + Math.sin(a) * (r1 - tick));
+      }
+      ctx.stroke();
+      // The edge: solid as far as she's loaded, dotted where she isn't yet.
+      const half = GUNS.arcHalf * d.frac;
+      if (half < GUNS.arcHalf - 0.001) {
+        ctx.globalAlpha = d.edge * 0.55;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([1, 5]);
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r1, a0, a1);
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      if (d.frac > 0.001) {
-        const half = GUNS.arcHalf * d.frac;
-        const band = Math.max(3, Math.min(6, 3 * s));
-        ctx.globalAlpha = d.edge;
-        ctx.lineCap = 'round';
-        ctx.lineWidth = band + 2.5;
-        ctx.strokeStyle = INK;
+      if (half > 0.001) {
+        ctx.globalAlpha = d.edge * 0.85;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(c.x, c.y, r1 - band / 2, mid - half, mid + half);
-        ctx.stroke();
-        ctx.lineWidth = band;
-        ctx.strokeStyle = d.color;
+        ctx.arc(c.x, c.y, r1, mid - half, mid + half);
         ctx.stroke();
       }
     }
@@ -295,39 +316,43 @@ export class PlanOverlay {
     for (const side of SIDES) this.markers[side].arc.draw(ctx, cam);
     this.#course(ctx, cam);
 
-    // The ghost: where she'll be when the turn is done.
+    // The ghost: where she'll be when the turn is done, pencilled in lightly and held still.
     const g = cam.toScreen(end.x, end.y);
     if (this.ship) {
-      ctx.globalAlpha = 0.75 + Math.sin(time * 3) * 0.1;
+      ctx.globalAlpha = 0.7;
       this.art.draw(ctx, this.ship, { x: g.x, y: g.y, rot: end.heading, s: cam.scale, time, ghost: true });
       ctx.globalAlpha = 1;
     }
+    if (this.reveal) return;
 
-    // The gold ring you drag her by, breathing gently; a smaller, still white one round a ship not in hand.
-    if (!this.reveal && !this.primary) {
-      const r = this.handleRadius * 0.7 * cam.scale;
+    // The ring you drag her by: a fine gold line with four short ticks off her bow, stern and
+    // beams, like a compass ring, breathing in its brightness rather than its size; brighter
+    // while held. A ship not in hand has a fainter white one. A dark hairline under each
+    // keeps it clear of a bright sea.
+    const held = this.dragging === 'ghost';
+    const r = this.handleRadius * cam.scale * (this.primary ? (held ? 1.06 : 1) : 0.7);
+    const ticks = this.primary ? Math.max(5, r * 0.18) : 0;
+    const path = () => {
       ctx.beginPath();
       ctx.arc(g.x, g.y, r, 0, TAU);
-      ctx.lineWidth = 5.5;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.stroke();
-    } else if (!this.reveal) {
-      const pulse = this.dragging === 'ghost' ? 1.12 : 1 + Math.sin(time * 4) * 0.06;
-      const r = this.handleRadius * pulse * cam.scale;
-      ctx.beginPath();
-      ctx.arc(g.x, g.y, r, 0, TAU);
-      ctx.fillStyle = 'rgba(255, 207, 90, 0.16)';
-      ctx.fill();
-      ctx.lineWidth = Math.max(4, r * 0.14) + 2.5;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.lineWidth = Math.max(4, r * 0.14);
-      ctx.strokeStyle = this.dragging === 'ghost' ? '#ffd76a' : '#ffcf5a';
-      ctx.stroke();
-    }
+      for (let k = 0; k < 4; k++) {
+        const a = end.heading + (k * Math.PI) / 2;
+        if (!ticks) break;
+        ctx.moveTo(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r);
+        ctx.lineTo(g.x + Math.cos(a) * (r + ticks), g.y + Math.sin(a) * (r + ticks));
+      }
+    };
+    ctx.lineCap = 'round';
+    path();
+    ctx.globalAlpha = this.primary ? 0.35 : 0.25;
+    ctx.lineWidth = this.primary ? 4.5 : 3.5;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.globalAlpha = !this.primary ? 0.6 : held ? 1 : 0.8 + Math.sin(time * 3) * 0.12;
+    ctx.lineWidth = this.primary ? 2.5 : 1.8;
+    ctx.strokeStyle = !this.primary ? '#ffffff' : held ? '#ffd76a' : '#ffcf5a';
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   /** Bearing markers: drawn last, over the ships, so they're never lost under a hull. */
@@ -382,32 +407,35 @@ export class PlanOverlay {
   }
 }
 
-/** The colours of each side's ring, as on the cards. */
-const SHOWN_COLORS = { player: '#3fb6ff', enemy: '#ff5a4e' };
+/** The colours of each side's ring: the cards' blue and red, a shade lighter so they read on a blue sea. */
+const SHOWN_COLORS = { player: '#8fd6ff', enemy: '#ff7a6e' };
 
 /**
  * A ring on the water round a ship on show on her side's card, in four arcs
  * like a gunner's sights, so the captain can find on the map the ship whose
- * figures he's reading. `bold` for the ship the condition panel shows; `fresh`
- * runs from 1 down to 0 as the ring closes in on a ship just chosen.
+ * figures he's reading. Drawn as finely as the ring you drag a ship by: a thin
+ * line of her side's colour over a dark hairline. `bold` for the ship the
+ * condition panel shows; `fresh` runs from 1 down to 0 as the ring closes in
+ * on a ship just chosen.
  */
 export function drawShownRing(ctx, cam, ship, { bold = false, fresh = 0 } = {}) {
   const p = cam.toScreen(ship.x, ship.y);
   const ease = fresh * fresh;
   const r = Math.max(18, 23 * cam.scale) * (1 + 0.7 * ease) + (bold ? 2 : 0);
-  const w = bold ? 4.5 : 3;
-  ctx.globalAlpha = 1 - ease * 0.6;
+  const w = bold ? 3 : 2.5;
+  const fade = 1 - ease * 0.6;
   ctx.lineCap = 'round';
-  // Inked dark, edged white and cored in her side's colour, so the Kestrel's blue shows on a blue sea.
-  for (const [width, colour] of [[w + 5, 'rgba(8, 24, 40, 0.8)'], [w + 2, '#ffffff'], [w - 1, SHOWN_COLORS[ship.team] ?? '#ffffff']]) {
+  for (const [width, colour, alpha] of [[w + 2, INK, 0.35], [w, SHOWN_COLORS[ship.team] ?? '#ffffff', bold ? 1 : 0.85]]) {
+    ctx.globalAlpha = alpha * fade;
     ctx.lineWidth = width;
     ctx.strokeStyle = colour;
+    ctx.beginPath();
     for (let k = 0; k < 4; k++) {
       const a = (k * TAU) / 4 + Math.PI / 4 + ease;
-      ctx.beginPath();
+      ctx.moveTo(p.x + Math.cos(a - 0.5) * r, p.y + Math.sin(a - 0.5) * r);
       ctx.arc(p.x, p.y, r, a - 0.5, a + 0.5);
-      ctx.stroke();
     }
+    ctx.stroke();
   }
   ctx.globalAlpha = 1;
   ctx.lineCap = 'butt';

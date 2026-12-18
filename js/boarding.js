@@ -140,6 +140,20 @@ function hostile(s, o) {
   return theirs !== mine;
 }
 
+/**
+ * How hard a man fights hand to hand on `deck` (a ship, or null for none of
+ * his own): the worse for each wound, twice as hard for a captain, the
+ * better on his own deck while his captain lives, and (`busy`) half as hard
+ * caught at another job than boarding or repelling.
+ */
+export function fightStrength(c, deck, busy = true) {
+  let s = fitness(c); // a man on a wooden leg, or with an arm gone, fights the worse for it
+  if (c.captain) s *= MELEE.captain;
+  else if (busy && c.job !== 'board' && c.job !== 'repel') s *= MELEE.busy; // taken at his gun, his pump, his grapple...
+  if (deck && c.home === deck && deck.board.captain.alive) s *= MELEE.home;
+  return s;
+}
+
 /** The ship whose men are most numerous among `men`. */
 function mostOf(men) {
   const n = new Map();
@@ -159,11 +173,14 @@ export function minCrewOf(ship) {
 
 /**
  * Can hands of `team` be sent to her? Any ship afloat: one of their own side
- * to join her, one that has struck to take possession of her (or win her
- * back), an enemy still fighting to board her. Never one going down.
+ * to join her, an enemy's that has struck to take possession of her, one held
+ * by the enemy to board her (or win her back). Never one going down, and never
+ * one of their own side that has struck to nobody: a ship that has hauled down
+ * her colours has given her word, and her friends may not man her again until
+ * the enemy has taken possession of her (then they may try to retake her).
  */
 export function canReceive(to, team) {
-  return !!to && !to.sinking;
+  return !!to && !to.sinking && !(to.surrendered && to.team === team);
 }
 
 /** Is she held by the enemy of `team` (fighting, or a prize of theirs), so that hands sent to her must board her? */
@@ -714,11 +731,7 @@ export class Boarding {
 
   /** How hard a man fights, on the deck of `deck`. */
   #strength(c, deck) {
-    let s = fitness(c); // a man on a wooden leg, or with an arm gone, fights the worse for it
-    if (c.captain) s *= MELEE.captain;
-    else if (c.job !== 'board' && c.job !== 'repel') s *= MELEE.busy; // taken at his gun, his pump, his grapple...
-    if (c.home === deck && deck.board.captain.alive) s *= MELEE.home;
-    return s;
+    return fightStrength(c, deck);
   }
 
   /**
@@ -762,7 +775,7 @@ export class Boarding {
         const losers = f.sides[1 - won];
         const loser = losers[Math.floor(Math.random() * losers.length)];
         const winner = f.sides[won][0];
-        f.deck.board.kill(loser);
+        f.deck.board.kill(loser, [winner]);
         const w = toWorld(f.deck, loser.x, loser.y);
         events.push({ type: 'melee', ship: f.deck, winner, loser, lost: loser.home, x: w.x, y: w.y, captain: !!loser.captain });
       }
@@ -1139,7 +1152,7 @@ export class Boarding {
     const toCount = canReceive(to, team) ? this.handsOf(to, team) : 0;
     const max = Math.max(0, Math.min(free, fromCount - minCrewOf(from)));
     // A ship of her own still fighting takes any help, and a boarding party is what her captain
-    // makes it; a struck one needs hands enough to work her.
+    // makes it; an enemy's that has struck needs hands enough to work her.
     const hostile = heldAgainst(to, team);
     const min = to.alive || hostile ? 1 : Math.max(1, minCrewOf(to) - toCount);
     const gap = hullGap(from, to).dist;
@@ -1218,12 +1231,13 @@ export class Boarding {
 
   /**
    * Is she still the ship they were sent to: afloat, and held by the side
-   * that held her when they set out, or by their own, or struck to nobody?
-   * Taken by anyone else meanwhile, she's not what their captain sent them to.
+   * that held her when they set out, or by their own, or an enemy's struck to
+   * nobody? Taken by anyone else meanwhile, she's not what their captain sent
+   * them to; and one of their own that has struck meanwhile they may not man.
    */
   #bound(op) {
     const to = op.to;
-    if (to.sinking) return false;
+    if (to.sinking || !canReceive(to, op.team)) return false;
     return to.side === null || to.side === op.team || to.side === op.held;
   }
 
@@ -1412,10 +1426,14 @@ export class Boarding {
     return Math.abs(l.x - 0.5) <= SHIP.length / 2 + margin && Math.abs(l.y) <= SHIP.beam / 2 + margin;
   }
 
-  /** Where a boat pulls back to when the ship she was bound for is lost: the ship she came from, if she's still her side's, else the nearest of her side afloat. */
+  /**
+   * Where a boat pulls back to when the ship she was bound for is lost: the
+   * ship she came from, if she's still her side's and fighting, else the
+   * nearest of her side afloat and fighting (never one that has struck).
+   */
   #haven(op) {
     const from = op.from;
-    if (!from.sinking && ((from.alive && from.side === op.team) || (from.surrendered && from.team === op.team))) return from;
+    if (!from.sinking && from.alive && from.side === op.team) return from;
     let best = null;
     for (const s of this.#ships ?? []) {
       if (!s.alive || s.side !== op.team) continue;
@@ -1426,9 +1444,9 @@ export class Boarding {
 
   /**
    * Men of a party set foot on the deck they were sent to (their x, y already
-   * in her frame). On a ship of their own side they join her crew, and a ship
-   * of theirs that had struck hoists her colours again if she now has the
-   * hands and guns to fight. On an enemy that has struck they take possession
+   * in her frame). On a ship of their own side they join her crew (one of
+   * theirs that struck while they swung across stays struck: her colours,
+   * once down, stay down). On an enemy that has struck they take possession
    * of her, and her people, however many, go below as prisoners. On an enemy
    * still fighting, or a ship the enemy holds, they board her and fight for her
    * as any boarders do (and, cut off from their own ship, yield if they're too
@@ -1450,11 +1468,6 @@ export class Boarding {
       for (const c of men) {
         this.#enlist(c, to);
         this.#standDown(c);
-      }
-      if (to.surrendered && to.board.crewAlive + this.friendsAboard(to) > to.board.strikeAt && to.board.workingGuns > CREW.strikeGuns) {
-        to.retake();
-        const w = toWorld(to, 0, 0);
-        events.push({ type: 'rehoisted', ship: to, by: op.from, x: w.x, y: w.y });
       }
     } else if (boarding) {
       // Held by the enemy (her own people, or a prize crew): they board her and fight for her, as boarders do.
@@ -1506,12 +1519,14 @@ export class Boarding {
    * A ball strikes a boat (`ammo`, having flown `rangeFrac` of the guns'
    * range). Round shot stoves her in as often as not and kills men aboard;
    * chain shot seldom finds her; grape kills the men as on any deck. Sunk,
-   * her survivors are left on a raft. Returns { killed, sunk }.
+   * her survivors are left on a raft. `by`, the crew of the gun that fired,
+   * are credited with the men it kills. Returns { killed, sunk }.
    */
-  boatHit(boat, ammo, rangeFrac, events) {
+  boatHit(boat, ammo, rangeFrac, events, by = null) {
     const men = boat.men.filter((c) => c.alive);
     let killed = 0;
     const kill = (c) => {
+      if (by) for (const k of by) if (k.team !== c.team) k.kills++;
       c.alive = false;
       c.deadFor = 0;
       c.gone = true; // lost with the boat, not lying on any deck

@@ -4,6 +4,7 @@ import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO, GRAPPLE } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
+import { nameCrew } from './names.js';
 
 let nextId = 1;
 
@@ -39,6 +40,7 @@ export class Ship {
       c.team = team;
       c.home = this;
     }
+    nameCrew(this.board.crew, team);
 
     this.speed = stats.startSpeed; // actual current speed
     this.turnRate = 0;

@@ -22,27 +22,23 @@
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, AMMO, CREW, HELM, HOLD, MASTS, RIG, SHOT, MUSKET, HULL, TURN_TIME, SIDES, DUTIES, GRAPPLE, MELEE, SURGEON } from './config.js';
+import { GUNS, AMMO, CREW, HELM, HOLD, MASTS, RIG, SHOT, MUSKET, HULL, DECK, TURN_TIME, SIDES, DUTIES, GRAPPLE, MELEE, SURGEON } from './config.js';
 import { rand, clamp01, lerp } from './util.js';
 
-// Starboard half of the hull outline, stern to bow, as flat lists (it's asked for a pixel at a time).
-const HALF = HULL.outline.filter(([, y]) => y >= 0).sort((a, b) => a[0] - b[0]);
-const HALF_X = HALF.map(([x]) => x);
-const HALF_Y = HALF.map(([, y]) => y);
-
-/** Half-width of the deck at local x (0 beyond the ends). */
+/** Half-width of the deck at local x (0 beyond the ends), along her lines (HULL.lines). */
 export function deckHalfWidth(x) {
-  const n = HALF_X.length;
-  if (x < HALF_X[0] || x > HALF_X[n - 1]) return 0;
-  for (let i = 1; i < n; i++) {
-    const x1 = HALF_X[i];
-    if (x <= x1) {
-      const x0 = HALF_X[i - 1];
-      const y0 = HALF_Y[i - 1];
-      return y0 + ((x - x0) / (x1 - x0 || 1)) * (HALF_Y[i] - y0);
-    }
+  const L = HULL.lines;
+  if (x < L.stern || x > L.stem) return 0;
+  let h = L.beam;
+  if (x < L.stern + L.run) {
+    const t = (x - L.stern) / L.run;
+    h = L.transom + (L.beam - L.transom) * (1 - (1 - t) ** 2);
   }
-  return 0;
+  if (x > L.shoulder) {
+    const t = (x - L.shoulder) / (L.stem - L.shoulder);
+    h = L.beam * Math.max(0, 1 - t ** L.fine) ** 0.6;
+  }
+  return h;
 }
 
 /**
@@ -50,7 +46,8 @@ export function deckHalfWidth(x) {
  * point on her side is brought in over the deck.
  */
 export function deckSpot(x, y, inset = 0.7) {
-  const cx = Math.max(HALF[0][0] + inset, Math.min(HALF[HALF.length - 1][0] - inset - 1, x));
+  const L = HULL.lines;
+  const cx = Math.max(L.stern + inset, Math.min(L.stem - inset - 1, x));
   const hw = Math.max(0, deckHalfWidth(cx) - inset);
   return { x: cx, y: Math.max(-hw, Math.min(hw, y)) };
 }
@@ -86,9 +83,56 @@ function railSpots(side) {
 }
 const RAIL = { port: railSpots('port'), starboard: railSpots('starboard') };
 
+/** Which of her decks a point is on: the quarterdeck (-1), the waist (0) or the forecastle (1). */
+const levelOf = (x) => (x < DECK.quarterdeck ? -1 : x > DECK.forecastle ? 1 : 0);
+
+/** Her ladders, each with where a man stands to go down it (`top`) and where he steps off it into the waist (`foot`). */
+const LADDERS = DECK.ladders.map(([x, y, dir]) => ({
+  x, y, dir, level: levelOf(x - dir), top: { x: x - dir * 0.3, y }, foot: { x: x + dir * (DECK.ladderRun + 0.2), y },
+}));
+
+/**
+ * Where a man at (x, y) making for (tx, ty) must go first: a hand can't step
+ * down off the quarterdeck or the forecastle, nor up onto them, but by one of
+ * the ladders at its break. Null if he can go straight there. Off a raised
+ * deck he goes to the head of its ladder, then down it; up to one, to the
+ * ladder's foot, then up. Of the pair, the one that's less out of his way.
+ */
+function viaLadder(x, y, tx, ty) {
+  const from = levelOf(x);
+  const to = levelOf(tx);
+  if (from === to) return null;
+  const deck = from !== 0 ? from : to;
+  let best = null;
+  let bd = Infinity;
+  for (const L of LADDERS) {
+    if (L.level !== deck) continue;
+    const d = Math.abs(y - L.y) + Math.abs(ty - L.y);
+    if (d < bd) {
+      bd = d;
+      best = L;
+    }
+  }
+  const along = (x - best.x) * best.dir;
+  const onIt = Math.abs(y - best.y) < 0.3 && along > -0.5 && along < DECK.ladderRun + 0.3;
+  if (from === deck) return onIt ? best.foot : best.top; // going down
+  return onIt ? best.top : best.foot; // going up
+}
+
+/** Whether a point lies over one of her deck's openings or ladders, where nobody stands to fight. */
+function overOpening(x, y) {
+  for (const o of [DECK.hatch, DECK.grating]) if (Math.abs(x - o.x) < o.l / 2 + 0.3 && Math.abs(y) < o.w / 2 + 0.3) return true;
+  for (const L of LADDERS) {
+    const along = (x - L.x) * L.dir;
+    if (along > -0.3 && along < DECK.ladderRun + 0.3 && Math.abs(y - L.y) < 0.9) return true;
+  }
+  return false;
+}
+
 /**
  * Places across her deck, a man's width apart, where hands can form up to
- * repel boarders: clear of the guns, the pumps, the wheel and the masts.
+ * repel boarders: clear of the guns, the pumps, the wheel, the masts, the
+ * hatches and the ladders.
  */
 function deckGrid() {
   const spots = [];
@@ -97,6 +141,7 @@ function deckGrid() {
     const hw = deckHalfWidth(x) - 0.9;
     for (let y = -hw; y <= hw + 1e-6; y += 1.1) {
       if (busy.some(([bx, by]) => Math.abs(bx - x) < 1 && (by === null ? Math.abs(y) > hw - 1.8 : Math.abs(by - y) < 1.4))) continue;
+      if (overOpening(x, y)) continue;
       spots.push({ id: spots.length, x, y });
     }
   }
@@ -116,6 +161,25 @@ let holeId = 1;
  */
 export function fitness(c) {
   return 1 - SURGEON.woundPenalty * (c.wounds ?? 0);
+}
+
+/**
+ * Seconds of work left on a repair, with men of summed `pace` (each man's
+ * `fitness`) at it, by the same rates `#work` keeps: a pump to rebuild, a leak
+ * to plug (each carpenter stops a steady amount and a share of what's left, so
+ * a big breach closes fast at first), canvas to mend, or a fallen man the
+ * surgeons work on until they know whether he'll come round.
+ */
+export function workLeft(target, pace) {
+  if (!(pace > 0)) return Infinity;
+  if (target.isPump) return ((1 - target.repair) * HOLD.pumpRepair) / pace;
+  if ('leak' in target) {
+    const a = HOLD.plugRate;
+    const b = HOLD.plugFrac;
+    return (b > 0 ? Math.log((a + b * target.leak) / a) / b : target.leak / a) / pace;
+  }
+  if ('cloth' in target) return (1 - target.cloth) / (RIG.repairRate * pace);
+  return Math.max(0, SURGEON.reviveTime - (target.care?.t ?? 0)) / pace;
 }
 
 /** Which of the captain's duties a man's job comes under. */
@@ -159,6 +223,7 @@ export class Shipboard {
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
     this.casualties = []; // recent deaths: { x, y, age }
     this.notices = [];    // what her surgeons did, for Combat to tell: { type: 'revived' | 'overboard', man, x, y }
+    this.blame = null;    // while a shot or blow is worked out: the men to credit with anyone it kills
 
     this.complement = complement; // hands she sailed with
     this.strikeAt = Math.round(CREW.strikeFrac * complement);
@@ -173,9 +238,11 @@ export class Shipboard {
       // wounds: how often he has been brought round (0 whole, 1 a wooden leg, 2 an arm gone too);
       // falls: how often he has fallen; care: a surgeon's work on him while he lies dead
       // ({ t: seconds of it, drag: on his way over the side }); gone: over the side.
+      // name: given by his ship (names.js), once she knows her side.
       this.crew.push({
         id: idBase + i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
         aboard: null, prisoner: false, raft: null, fight: null, goal: null, wounds: 0, falls: 0, care: null, gone: false,
+        kills: 0, // enemies he has brought down: shared by every man of a gun's crew, and counted even if they're brought round
       });
     }
     // The wheel; `hand` is whoever is standing at it this moment (null: nobody, and she can't steer).
@@ -290,6 +357,22 @@ export class Shipboard {
       n[dutyOf(c)]++;
     }
     return n;
+  }
+
+  /** The hands on each of the captain's duties now, as `dutyCounts` counts them: { duty: [men] }. */
+  dutyCrew() {
+    const n = {};
+    for (const d of DUTIES) n[d] = [];
+    for (const c of this.crew) {
+      if (!c.alive || c.captain || c.prisoner || c.raft) continue;
+      n[dutyOf(c)]?.push(c);
+    }
+    return n;
+  }
+
+  /** The crew of `gun` standing at it now, who share the credit for what its ball does. */
+  gunCrew(gun) {
+    return this.crew.filter((c) => c.alive && c.atPost && (c.job === 'gun' || c.job === 'standby') && c.task?.target === gun);
   }
 
   sideGuns(side) {
@@ -417,7 +500,12 @@ export class Shipboard {
    * fraction of full gun range: close shots hole deeper and smash further.
    * `from` is where the gun that fired it stands, in this ship's frame.
    */
-  shotHit({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null }) {
+  shotHit({ by = null, ...shot }) {
+    return this.#blamed(by, () => this.#shot(shot));
+  }
+
+  /** The ball's work on her (`shotHit`). */
+  #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null }) {
     const kind = AMMO[ammo];
     const mult = rangeMult(rangeFrac);
     const res = { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, mastsDown: [] };
@@ -488,7 +576,12 @@ export class Shipboard {
    * travelling along (dx, dy). It tears the canvas of each mast whose sails
    * it crosses (all three on a raking shot) and may strike a mast.
    */
-  riggingHit({ lx, ly, dx, dy, ammo, rangeFrac }) {
+  riggingHit({ by = null, ...shot }) {
+    return this.#blamed(by, () => this.#rigging(shot));
+  }
+
+  /** The ball's work in her rigging (`riggingHit`). */
+  #rigging({ lx, ly, dx, dy, ammo, rangeFrac }) {
     const kind = AMMO[ammo];
     const mult = rangeMult(rangeFrac);
     const res = { torn: 0, mastsDown: [], killed: 0, gunsLost: 0 };
@@ -563,7 +656,7 @@ export class Shipboard {
     if (t0 < t1) this.traces.push({ x0: ox + dx * t0, y0: oy + dy * t0, x1: ox + dx * t1, y1: oy + dy * t1, age: 0, musket: true });
     let killed = 0;
     if (hit && Math.random() < MUSKET.killChance) {
-      this.#kill(hit);
+      this.#blamed(by ? [by] : null, () => this.#kill(hit));
       killed = 1;
     }
     return { killed, hit: !!hit };
@@ -575,9 +668,23 @@ export class Shipboard {
       && !c.aboard && !c.prisoner && !c.raft && !c.fight);
   }
 
-  /** A man on her deck falls (in a fight hand to hand). */
-  kill(c) {
-    this.#kill(c);
+  /** A man on her deck falls (in a fight hand to hand), to `by`, the men who brought him down. */
+  kill(c, by = null) {
+    this.#blamed(by, () => this.#kill(c));
+  }
+
+  /**
+   * Do `fn` with `by` (men, or null) to credit with anyone it kills: each of
+   * them counts every enemy who falls, a gun's crew all sharing the one kill.
+   */
+  #blamed(by, fn) {
+    const was = this.blame;
+    this.blame = by;
+    try {
+      return fn();
+    } finally {
+      this.blame = was;
+    }
   }
 
   /** Damage to the rammer's own bow, or to either ship in a scrape. */
@@ -601,10 +708,26 @@ export class Shipboard {
     if (c.nudge && (c.goal || c.nudge.key !== c.task.key)) c.nudge = null;
     const tx = t.x + (c.nudge?.x ?? 0);
     const ty = t.y + (c.nudge?.y ?? 0);
+    const step = CREW.runSpeed * fitness(c) * dt; // a man on a wooden leg stumps along behind
+    // Up or down between her decks, by a ladder.
+    const via = c.swing ? null : viaLadder(c.x, c.y, tx, ty);
+    if (via) {
+      c.atPost = false;
+      const vx = via.x - c.x;
+      const vy = via.y - c.y;
+      const vd = Math.hypot(vx, vy);
+      if (vd <= step) {
+        c.x = via.x;
+        c.y = via.y;
+      } else {
+        c.x += (vx / vd) * step;
+        c.y += (vy / vd) * step;
+      }
+      return null;
+    }
     const dx = tx - c.x;
     const dy = ty - c.y;
     const d = Math.hypot(dx, dy);
-    const step = CREW.runSpeed * fitness(c) * dt; // a man on a wooden leg stumps along behind
     c.atPost = d <= step;
     if (!c.atPost) {
       c.x += (dx / d) * step;
@@ -968,7 +1091,7 @@ export class Shipboard {
     let k = 0;
     for (const d of this.onDeck()) {
       if (d.alive || d.gone || d.swing || d.prisoner || d.raft) continue;
-      const drag = d.care?.drag ?? (!!d.aboard || d.wounds >= SURGEON.maxWounds);
+      const drag = d.care?.drag ?? this.pastSaving(d);
       const p = this.#surgeonSpot(d);
       add(rank('surgeon') + (drag ? 0.3 : 0) + (k++) * 1e-4, slot(`sg${d.team}${d.id}`, 'surgeon', p.x, p.y, d, 'surgeon'));
     }
@@ -1057,8 +1180,9 @@ export class Shipboard {
     return [...fight, ...saving, ...this.duties.filter((d) => !fight.includes(d) && !saving.includes(d))];
   }
 
+  /** The nearest point to (x, y) on her deck, a little in from her rail. */
   #clampToHull(x, y) {
-    const cx = Math.max(HALF[0][0] + 0.3, Math.min(HALF[HALF.length - 1][0] - 1, x));
+    const cx = Math.max(HULL.lines.stern + 0.3, Math.min(HULL.lines.stem - 1, x));
     const hw = Math.max(0.5, deckHalfWidth(cx) - 0.4);
     return { x: cx, y: Math.max(-hw, Math.min(hw, y)) };
   }
@@ -1097,6 +1221,15 @@ export class Shipboard {
   }
 
   /**
+   * Is fallen man `d` one her surgeons won't work on: a boarder, one of the
+   * people she had before she was taken and sailed as a prize (her captain's
+   * side is not theirs), or one already brought round as often as he can be?
+   */
+  pastSaving(d) {
+    return !!d.aboard || d.team !== this.captain.team || d.wounds >= SURGEON.maxWounds;
+  }
+
+  /**
    * A surgeon at the side of fallen man `d`, doing `work` seconds of his
    * work (fewer, if he's wounded himself). One of hers who can still be saved
    * he works on for `SURGEON.reviveTime`, and then either he comes round or
@@ -1105,7 +1238,7 @@ export class Shipboard {
    */
   #tend(c, d, work) {
     if (!d || d.alive || d.gone) return;
-    const care = d.care ?? (d.care = { t: 0, drag: !!d.aboard || d.wounds >= SURGEON.maxWounds });
+    const care = d.care ?? (d.care = { t: 0, drag: this.pastSaving(d) });
     if (!care.drag) {
       care.t += work;
       if (care.t < SURGEON.reviveTime) return;
@@ -1147,6 +1280,7 @@ export class Shipboard {
   }
 
   #kill(c) {
+    if (this.blame) for (const k of this.blame) if (k.team !== c.team) k.kills++;
     c.alive = false;
     c.falls++;
     c.care = null;

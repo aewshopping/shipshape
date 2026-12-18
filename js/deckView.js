@@ -3,17 +3,24 @@
 // quicker. The water in her hold (with where it stood when she last set sail)
 // and her leaks against her pumps; hands left against where she strikes; each
 // gun, port and starboard; each mast and the canvas on it. Then one line of
-// warning when something is badly wrong, and the repairs under way, with how
-// far each has got. Hidden until the player opens it. (To see the men
-// themselves at work, zoom in on the map.)
+// warning when something is badly wrong, and the repairs under way, a picture
+// each (a leak, a pump, a sail, a fallen man the surgeons may yet save) in a
+// ring that fills as the work goes on. Hidden until the player opens it. (To
+// see the men themselves at work, zoom in on the map.)
 //
 // Behind a button, for the captain of the ship on show, the crew orders: the
-// order in which her hands take up their duties, which he can rearrange.
+// order in which her hands take up their duties, which he can rearrange, and
+// under each duty, at a tap, the men at it: each by name, his legs, how he
+// moves and fights now, and the enemies he has brought down.
 //
 // Everything here only reads the rules' state; a new order of duties is
 // handed to the game (`orders.set`) to give.
 
-import { DUTIES, HOLD, MASTS } from './config.js';
+import { DUTIES, HOLD, MASTS, SURGEON } from './config.js';
+import { fitness, workLeft } from './shipboard.js';
+import { fightStrength } from './boarding.js';
+import { portrait } from './crewArt.js';
+import { LEAK, PUMP, SAIL } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x). */
 function partOf(x) {
@@ -39,10 +46,19 @@ const DUTY_INFO = {
   surgeon: { icon: '🩺', name: 'Surgeons' },
   muskets: { icon: '🎯', name: 'Muskets' },
 };
-/** Most repair rows at once (fewer on a phone, to leave the sea in view). */
-const maxRepairs = () => (window.innerHeight < 720 ? 3 : 4);
+/** Each kind of repair: its picture and the colour its ring fills in. */
+const REPAIR = {
+  hole: { icon: LEAK, ring: '#5ab4ff' },
+  pump: { icon: PUMP, ring: '#e0a020' },
+  sail: { icon: SAIL, ring: '#f2ead4' },
+  fallen: { ring: '#ff6b5f' },
+};
+/** A modifier as the crew list shows it: ×1, ×0.75, ×1.1. */
+const times = (f) => `×${Number(f.toFixed(2))}`;
 const sameOrder = (a, b) => a.length === b.length && a.every((d, i) => d === b[i]);
 const handsText = (n) => (n === 1 ? '1 hand' : `${n} hands`);
+/** Seconds of work left, short enough for a badge: 1s to 99s, then whole minutes. */
+const clockText = (s) => (s < 99.5 ? `${Math.max(1, Math.ceil(s))}s` : `${Math.round(s / 60)}m`);
 const pct = (f) => `${(Math.max(0, Math.min(1, f)) * 100).toFixed(1)}%`;
 /** Set a style property only when it changes, so an unchanged panel is never touched. */
 const style = (el, prop, value) => {
@@ -57,8 +73,8 @@ export class DeckView {
     this.tank = {
       fill: this.panel.querySelector('.tank-fill'),
       mark: this.panel.querySelector('.tank-mark'),
-      in: this.panel.querySelector('.flow-in'),
-      out: this.panel.querySelector('.flow-out'),
+      flow: this.panel.querySelector('.flow'),
+      segs: [],    // a bar for each leak and each pump drawing water, by key
     };
     this.gauge = { fill: this.panel.querySelector('.gauge-fill'), mark: this.panel.querySelector('.gauge-mark') };
     this.pipKey = '';        // the guns last drawn, so the pips are rebuilt only when one is lost
@@ -70,8 +86,9 @@ export class DeckView {
     this.list = this.panel.querySelector('.do-list');
     this.values = {};
     for (const el of this.panel.querySelectorAll('[data-k]')) this.values[el.dataset.k] = el;
-    this.rows = new Map();   // repair rows on show, by what's being repaired
+    this.rows = new Map();   // repair pictures on show, by what's being repaired
     this.duties = new Map(); // crew-order rows, by duty
+    this.opened = new Set(); // duties whose men are listed under them
     this.orderKey = '';      // the order and lock last shown, to touch the page only on a change
     this.team = 'player';
     this.isOpen = false;
@@ -186,7 +203,6 @@ export class DeckView {
     else if (boarders) alert = `⚔️ ${boarders} boarder${boarders === 1 ? '' : 's'} on deck!`;
     else if (!b.helm.hand) alert = '☸ Nobody at the helm!';
     else if (!b.workingPumps && (b.inflow > 0.05 || b.water > 0.5)) alert = '💧 Both pumps wrecked!';
-    else if (rising) alert = '💧 Leaks beating the pumps';
     else if (ship.lash) {
       alert = ship.lash.ram ? '💥 Locked by the ram' : '⚓ Grappled';
       cls = 'warn';
@@ -216,11 +232,51 @@ export class DeckView {
     const marked = mark != null && Math.abs(mark - b.water) > 0.2;
     this.tank.mark.classList.toggle('hidden', !marked);
     if (marked) style(this.tank.mark, 'left', pct(mark / HOLD.capacity));
-    const inflow = b.inflow;
-    const out = b.pumping;
-    const both = inflow + out;
-    style(this.tank.in, 'width', pct(both > 0.01 ? inflow / both : 0));
-    style(this.tank.out, 'width', pct(both > 0.01 ? out / both : 0));
+    this.#flow(b);
+  }
+
+  /**
+   * Her leaks against her pumps, as one bar: a blue length for each leak,
+   * stacked from the left, and a green one for each pump drawing water,
+   * stacked from the right, together making up the whole. Whichever side
+   * reaches past the middle mark is winning.
+   */
+  #flow(b) {
+    const leaks = b.holes.filter((h) => !h.patched && h.leak > 0.001).map((h) => ({ key: `h${h.id}`, cls: 'in', v: h.leak, what: `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x)} leak` }));
+    const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate, what: PUMP_NAMES[p.id] ?? 'Pump' }));
+    const all = [...leaks, ...pumps];
+    const total = all.reduce((n, x) => n + x.v, 0);
+    const box = this.tank.flow;
+    const segs = this.tank.segs;
+    // Keep each bar's element while its leak or pump is there, so it slides rather than jumps.
+    const want = new Set(all.map((x) => x.key));
+    for (let i = segs.length - 1; i >= 0; i--) {
+      if (want.has(segs[i].key)) continue;
+      segs[i].el.remove();
+      segs.splice(i, 1);
+    }
+    let fromLeft = 0;
+    let fromRight = 0;
+    for (const x of all) {
+      let seg = segs.find((g) => g.key === x.key);
+      if (!seg) {
+        const el = document.createElement('i');
+        el.className = `seg ${x.cls}`;
+        el.title = x.what;
+        box.append(el);
+        seg = { key: x.key, el };
+        segs.push(seg);
+      }
+      const share = total > 0.01 ? x.v / total : 0;
+      if (x.cls === 'in') {
+        style(seg.el, 'left', pct(fromLeft));
+        fromLeft += share;
+      } else {
+        style(seg.el, 'right', pct(fromRight));
+        fromRight += share;
+      }
+      style(seg.el, 'width', pct(share));
+    }
   }
 
   /** A pip for each gun, port in a row above starboard, bow to the right: lit while she can fire it. */
@@ -268,95 +324,103 @@ export class DeckView {
   }
 
   /**
-   * Every repair under way: holes being plugged (the side in its own colour),
-   * pumps rebuilt, canvas mended; each a bar filling as the work goes on, with
-   * a figure for each hand at it (a runner while they're on their way, a
-   * gold hourglass while nobody is). Fallen masts are on the masts gauge.
+   * Every repair under way, a picture each: holes being plugged, pumps rebuilt, canvas mended, and her fallen
+   * whom the surgeons may yet bring round. A ring round each fills as the
+   * work goes on; a badge gives the seconds of work left at the pace of the
+   * hands at it, and the picture is dim
+   * while nobody is at it or on the way. Fallen masts are on the masts
+   * gauge. There's no limit to them: the panel scrolls.
    */
   #repairs(b) {
     const work = [];
     const handsOn = (target) => {
       let at = 0;
       let coming = 0;
+      let pace = 0;
       for (const c of b.crew) {
         if (!c.alive || c.task?.target !== target) continue;
-        if (c.atPost) at++;
-        else coming++;
+        if (c.atPost) {
+          at++;
+          pace += fitness(c);
+        } else coming++;
       }
-      return { at, coming };
+      return { at, coming, left: workLeft(target, pace) };
     };
-    const holes = b.holes.filter((h) => !h.patched && h.leak > 0).sort((p, q) => q.leak - p.leak);
+    const holes = b.holes.filter((h) => !h.patched && h.leak > 0).sort((p, q) => p.id - q.id);
     for (const h of holes) {
-      const side = h.y >= 0 ? 'starboard' : 'port';
-      work.push({ key: `h${h.id}`, kind: 'hole', icon: '🔨', side, what: `${partOf(h.x)} leak`, frac: 1 - h.leak / Math.max(h.start, 1e-6), ...handsOn(h) });
+      const what = `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x)} leak`;
+      work.push({ key: `h${h.id}`, kind: 'hole', what, done: 'plugged', frac: 1 - h.leak / Math.max(h.start, 1e-6), ...handsOn(h) });
     }
     for (const p of b.pumps) {
-      if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', icon: '🛠️', what: PUMP_NAMES[p.id] ?? 'Pump', frac: p.repair, ...handsOn(p) });
+      if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: PUMP_NAMES[p.id] ?? 'Pump', done: 'rebuilt', frac: p.repair, ...handsOn(p) });
     }
     for (const m of b.masts) {
-      if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', icon: '⛵', what: SAIL_NAMES[m.id] ?? 'Canvas', frac: m.cloth, ...handsOn(m) });
+      if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: SAIL_NAMES[m.id] ?? 'Canvas', done: 'mended', frac: m.cloth, ...handsOn(m) });
+    }
+    for (const d of b.onDeck()) {
+      if (d.alive || d.gone || d.swing || d.prisoner || d.raft || (d.care?.drag ?? b.pastSaving(d))) continue;
+      work.push({ key: `d${d.team}${d.id}.${d.falls}`, kind: 'fallen', man: d, what: `${d.name ?? 'A hand'}, fallen`, done: 'brought round', frac: (d.care?.t ?? 0) / SURGEON.reviveTime, ...handsOn(d) });
     }
 
     const list = this.values.repairs;
-    const most = maxRepairs();
-    const shown = work.length > most ? work.slice(0, most - 1) : work;
-    if (work.length > most) {
-      const n = work.length - shown.length;
-      shown.push({ key: `more${n}`, kind: 'lost', what: `+ ${n} more`, frac: null });
-    }
-
-    const keep = new Set(shown.map((w) => w.key));
+    const keep = new Set(work.map((w) => w.key));
     for (const [key, row] of this.rows) {
       if (keep.has(key)) continue;
       row.el.remove();
       this.rows.delete(key);
     }
-    shown.forEach((w, i) => {
+    work.forEach((w, i) => {
       let row = this.rows.get(w.key);
-      if (!row) {
-        const el = document.createElement('div');
-        el.className = `dr ${w.kind}`;
-        const what = document.createElement('span');
-        what.className = 'dr-what';
-        if (w.icon) {
-          const icon = document.createElement('span');
-          icon.className = 'dr-ico';
-          icon.setAttribute('aria-hidden', 'true');
-          icon.textContent = w.icon;
-          what.append(icon);
-        }
-        if (w.side) {
-          const side = document.createElement('span');
-          side.className = `dr-side ${w.side}`;
-          side.textContent = w.side === 'port' ? 'Port' : 'Starboard';
-          what.append(side, ` ${w.what}`);
-        } else {
-          what.append(w.what);
-        }
-        el.append(what);
-        row = { el };
-        if (w.frac != null) {
-          const bar = document.createElement('span');
-          bar.className = 'dr-bar';
-          row.fill = document.createElement('i');
-          bar.append(row.fill);
-          row.hands = document.createElement('span');
-          row.hands.className = 'dr-hands';
-          el.prepend(bar);
-          el.append(row.hands);
-        }
-        this.rows.set(w.key, row);
-      }
+      if (!row) row = this.#tile(w);
       if (list.children[i] !== row.el) list.insertBefore(row.el, list.children[i] ?? null);
-      if (w.frac == null) return;
-      style(row.fill, 'width', pct(w.frac));
-      const hands = w.at ? (w.at <= 3 ? '👤'.repeat(w.at) : `👤×${w.at}`) : w.coming ? '🏃' : '⏳';
-      if (row.hands.textContent !== hands) {
-        row.hands.textContent = hands;
-        row.hands.title = w.at ? `${handsText(w.at)} at work` : w.coming ? 'Hands on their way' : 'Waiting for hands';
+      const frac = Math.max(0, Math.min(1, w.frac));
+      const f = frac.toFixed(3);
+      if (row.f !== f) {
+        row.f = f;
+        row.el.style.setProperty('--f', f);
       }
-      this.#cls(row.hands, w.at || w.coming ? '' : 'warn');
+      const n = Number.isFinite(w.left) ? clockText(w.left) : '';
+      if (row.n.textContent !== n) row.n.textContent = n;
+      const waiting = !w.at && !w.coming;
+      row.el.classList.toggle('waiting', waiting);
+      const hands = w.at ? `${handsText(w.at)} at work, ${clockText(w.left)} to go` : w.coming ? 'hands on their way' : w.kind === 'fallen' ? 'waiting for a surgeon' : 'waiting for hands';
+      const label = `${w.what}: ${Math.round(frac * 100)}% ${w.done}, ${hands}`;
+      if (row.label !== label) {
+        row.label = label;
+        row.el.title = label;
+        row.el.setAttribute('aria-label', label);
+      }
     });
+  }
+
+  /** A repair's picture in its ring, with a badge for the seconds of work left. */
+  #tile(w) {
+    const el = document.createElement('span');
+    el.className = `dr-tile ${w.kind}`;
+    el.setAttribute('role', 'listitem');
+    el.style.setProperty('--ring', REPAIR[w.kind].ring);
+    const ring = document.createElement('span');
+    ring.className = 'dr-ring';
+    ring.setAttribute('aria-hidden', 'true');
+    if (w.man) {
+      const img = document.createElement('img');
+      img.className = 'dr-man';
+      img.alt = '';
+      img.src = portrait(w.man);
+      ring.append(img);
+    } else {
+      const ico = document.createElement('span');
+      ico.className = 'dr-ico';
+      ico.innerHTML = REPAIR[w.kind].icon;
+      ring.append(ico);
+    }
+    const n = document.createElement('b');
+    n.className = 'dr-n';
+    n.setAttribute('aria-hidden', 'true');
+    el.append(ring, n);
+    const row = { el, n, f: null, label: '' };
+    this.rows.set(w.key, row);
+    return row;
   }
 
   // ------------------------------------------------------------ crew orders
@@ -370,7 +434,11 @@ export class DeckView {
     if (on && this.ship) this.#duties(this.ship.board, this.orders.can(this.ship) === 'edit', true);
   }
 
-  /** A row for each duty: its place, icon and name, the hands at it now, and buttons to move it up or down. */
+  /**
+   * A row for each duty: its place, icon and name, the hands at it now, and
+   * buttons to move it up or down. A tap on its name lists the men at it
+   * under it (and another tap folds the list away).
+   */
   #buildDuties() {
     const button = (label, text, fn) => {
       const el = document.createElement('button');
@@ -391,8 +459,11 @@ export class DeckView {
       ico.className = 'do-ico';
       ico.textContent = info.icon;
       ico.setAttribute('aria-hidden', 'true');
-      const text = document.createElement('span');
+      const text = document.createElement('button');
+      text.type = 'button';
       text.className = 'do-text';
+      text.setAttribute('aria-expanded', 'false');
+      text.title = 'Show the hands at it';
       const name = document.createElement('span');
       name.className = 'do-name';
       name.textContent = info.name;
@@ -401,10 +472,69 @@ export class DeckView {
       text.append(name, hands);
       const up = button(`Move ${info.name.toLowerCase()} up`, '▲', () => this.#move(duty, -1));
       const down = button(`Move ${info.name.toLowerCase()} down`, '▼', () => this.#move(duty, 1));
-      li.append(num, ico, text, up, down);
+      const men = document.createElement('ul');
+      men.className = 'do-men hidden';
+      li.append(num, ico, text, up, down, men);
       this.list.append(li);
-      this.duties.set(duty, { li, num, hands, up, down, count: null });
+      const row = { li, num, hands, up, down, text, men, count: null, menKey: null };
+      text.addEventListener('click', () => this.#unfold(duty, row));
+      this.duties.set(duty, row);
     }
+  }
+
+  /** Show the men at a duty under its row, or fold them away. */
+  #unfold(duty, row) {
+    const open = !this.opened.has(duty);
+    if (open) this.opened.add(duty);
+    else this.opened.delete(duty);
+    row.text.setAttribute('aria-expanded', String(open));
+    row.text.title = open ? 'Hide the hands at it' : 'Show the hands at it';
+    row.li.classList.toggle('open', open);
+    row.men.classList.toggle('hidden', !open);
+    row.menKey = null;
+    if (open && this.ship) this.#men(row, this.ship.board.dutyCrew()[duty] ?? []);
+  }
+
+  /**
+   * The men at a duty, a line each: his picture, his name, how many legs he
+   * still stands on, how fast he moves and works and how hard he'd fight
+   * hand to hand now (his wounds, and on his own deck his captain's
+   * presence), and the enemies he has brought down.
+   */
+  #men(row, men) {
+    const facts = men.map((c) => {
+      const deck = c.aboard ? null : c.home;
+      return { c, legs: Math.max(0, 2 - (c.wounds ?? 0)), speed: times(fitness(c)), fight: times(fightStrength(c, deck, false)), kills: c.kills ?? 0 };
+    });
+    const key = facts.map((f) => `${f.c.team}${f.c.id}:${f.legs}:${f.speed}:${f.fight}:${f.kills}`).join();
+    if (key === row.menKey) return;
+    row.menKey = key;
+    if (!facts.length) {
+      const li = document.createElement('li');
+      li.className = 'do-man none';
+      li.textContent = 'Nobody at it now';
+      row.men.replaceChildren(li);
+      return;
+    }
+    row.men.replaceChildren(...facts.map(({ c, legs, speed, fight, kills }) => {
+      const li = document.createElement('li');
+      li.className = 'do-man';
+      const img = document.createElement('img');
+      img.className = 'do-face';
+      img.alt = '';
+      img.src = portrait(c);
+      const who = document.createElement('span');
+      who.className = 'do-who';
+      const name = document.createElement('span');
+      name.className = 'do-man-name';
+      name.textContent = c.name ?? `Hand ${c.id}`;
+      const stats = document.createElement('span');
+      stats.className = 'do-stats';
+      stats.textContent = `${legs === 1 ? '1 leg' : `${legs} legs`} · speed ${speed} · fight ${fight} · ${kills === 1 ? '1 kill' : `${kills} kills`}`;
+      who.append(name, stats);
+      li.append(img, who);
+      return li;
+    }));
   }
 
   /** Move a duty one place up (-1) or down (+1) the order. */
@@ -449,9 +579,10 @@ export class DeckView {
       this.resetBtn.disabled = !editable || sameOrder(order, DUTIES);
       this.#set('order-note', editable ? 'Top jobs get hands first' : 'Change them while you plot her course');
     }
-    const counts = b.dutyCounts();
+    const crew = b.dutyCrew();
     for (const [d, r] of this.duties) {
-      const n = counts[d] ?? 0;
+      const n = crew[d]?.length ?? 0;
+      if (this.opened.has(d)) this.#men(r, crew[d] ?? []);
       if (r.count === n) continue;
       r.count = n;
       r.hands.textContent = handsText(n);

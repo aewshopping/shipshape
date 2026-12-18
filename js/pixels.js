@@ -1,25 +1,47 @@
-// The rules of the pixel art, shared by everything drawn on the map. Art is
-// drawn a pixel at a time at a few levels of detail, eight to each doubling of
-// zoom, and placed and turned at the screen's own resolution, so ships slide
-// and swing smoothly while their pixels stay crisp squares. Up close a pixel
-// of art is PIXEL CSS pixels across; as the glass pulls back the pixels grow
-// finer, down to PIXEL_FAR, so a ship seen whole keeps her men, guns and
-// fittings. Once the glass is still it settles on an exact level of detail.
+// The rules of the pixel art, shared by everything drawn on the map. Every
+// picture is painted once, at ART_UNIT pixels of art to a world unit (a sailor
+// is 8 pixels tall, a frigate about 190 long), and kept; a frame only stamps
+// them. The glass draws a pixel of art a whole number of the screen's own
+// pixels across, so they stay crisp squares, and further out than one, a
+// fraction of one: the ships drawn smaller, the men as dots.
 
-/** CSS pixels to a pixel of art up close (from FULL_AT pixels of art a unit, about a ship and a half across a phone). */
-export const PIXEL = 4;
-/** CSS pixels to a pixel of art with the glass pulled right back. */
-export const PIXEL_FAR = 1.5;
-/** The level of detail (pixels of art a unit) from which a pixel of art is a full PIXEL across. */
-export const FULL_AT = 4;
-/** Levels of detail to each doubling of zoom: a pixel never strays more than 4% from its size. */
-export const LEVELS = 8;
-/** The tallest a sailor is drawn, in pixels of art: it caps the detail, and so the closest the glass can come. */
-export const DETAIL_PX = 24;
-/** The finest level of detail, in pixels of art a world unit: where a sailor (2.5 units) stands DETAIL_PX tall. */
-export const ART_CAP = 2 ** (Math.floor(Math.log2(DETAIL_PX / 2.5) * LEVELS + 1e-9) / LEVELS);
-/** The coarsest level painted at all (a ship is then a marker). */
-export const ART_MIN = 1 / 8;
+/** Pixels of art to a world unit: a frigate's 34 units are 187 pixels from stern to stem. */
+export const ART_UNIT = 5.5;
+/** The most CSS pixels a pixel of art is drawn across, the glass right in. */
+export const ART_MAX = 4;
+/** Below this many of the screen's own pixels to a pixel of art, the men are drawn as dots. */
+export const MEN_AT = 2;
+/** Fractions of a screen pixel a pixel of art may be drawn, further out than one. */
+const FAR = [1 / 1.5, 1 / 2, 1 / 3, 1 / 4, 1 / 6, 1 / 8, 1 / 12, 1 / 16];
+
+/** Screen (device) pixels to a pixel of art, at `s` CSS pixels a unit and `dpr` device pixels a CSS pixel. */
+export function artPixel(s, dpr) {
+  return (s * dpr) / ART_UNIT;
+}
+
+/**
+ * The nearest scale to `s` (CSS pixels a unit) that draws a pixel of art a
+ * whole number of screen pixels across, or a whole fraction of one, so the
+ * art is crisp and even when the glass is still.
+ */
+export function settleScale(s, dpr) {
+  const d = artPixel(s, dpr);
+  let best = d;
+  let err = Infinity;
+  const top = Math.max(1, Math.floor(ART_MAX * dpr + 1e-9));
+  const fit = (q) => {
+    const e = Math.abs(Math.log(q / d));
+    if (e < err) { err = e; best = q; }
+  };
+  for (let k = 1; k <= top; k++) fit(k);
+  for (const q of FAR) fit(q);
+  return (best * ART_UNIT) / dpr;
+}
+
+/** The closest the glass comes, in CSS pixels a unit: a pixel of art the most whole screen pixels it may be. */
+export function nearestScale(dpr) {
+  return (Math.max(1, Math.floor(ART_MAX * dpr + 1e-9)) * ART_UNIT) / dpr;
+}
 
 /**
  * The sun stands high in the upper left of the screen, wherever the ships go:
@@ -35,28 +57,6 @@ export const SUN_FLAT = Math.cos((52 * Math.PI) / 180);
 export const BINS = 16;
 
 const TAU = Math.PI * 2;
-
-// The scales (CSS pixels a world unit) where the pixels stop growing finer: between them
-// a pixel of art grows with the square root of the zoom, so detail still rises steadily.
-const FULL_SCALE = FULL_AT * PIXEL;
-const FAR_SCALE = FULL_SCALE * (PIXEL_FAR / PIXEL) ** 2;
-
-/** How many CSS pixels across a pixel of art is, at `s` CSS pixels a world unit. */
-export function pixelSize(s) {
-  return Math.min(PIXEL, Math.max(PIXEL_FAR, PIXEL * Math.sqrt(s / FULL_SCALE)));
-}
-
-/** The level of detail (pixels of art a world unit) for a view at `s` CSS pixels a unit. */
-export function artLevel(s) {
-  return Math.min(ART_CAP, Math.max(ART_MIN, 2 ** (Math.round(Math.log2(s / pixelSize(s)) * LEVELS) / LEVELS)));
-}
-
-/** The scale (CSS pixels a world unit) at which `art` is drawn exactly: where the glass settles. */
-export function scaleFor(art) {
-  if (art * PIXEL >= FULL_SCALE) return art * PIXEL;
-  if (art * PIXEL_FAR <= FAR_SCALE) return art * PIXEL_FAR;
-  return (art * PIXEL) ** 2 / FULL_SCALE;
-}
 
 /** Which of the BINS sun angles lights a thing turned `heading` radians on the map. */
 export function sunBin(heading) {
@@ -192,42 +192,6 @@ export function canvasOf(words, w, h, into = null, dirty = null) {
   }
   g.putImageData(img, 0, 0);
   return g.canvas;
-}
-
-/** How much a crew picture's canvas is rounded up to, each way, so a spare one nearly always fits it. */
-const SLOT = 8;
-
-/**
- * ImageData words as a picture in a canvas rounded up to a whole number of
- * SLOTs each way, the picture in its upper left: most spares then fit it
- * without being resized. Draw it with `drawPicture`, never whole.
- */
-export function pictureOf(words, w, h) {
-  const cw = Math.ceil(w / SLOT) * SLOT;
-  const ch = Math.ceil(h / SLOT) * SLOT;
-  const g = contextFor(cw, ch) ?? contextFor(cw, ch, true);
-  if (!g) return canvasOf(words, w, h);
-  g.putImageData(new ImageData(new Uint8ClampedArray(words.buffer, words.byteOffset, w * h * 4), w, h), 0, 0);
-  return g.canvas;
-}
-
-/** Draw a picture `{ cv, w, h }` (its canvas may be larger: `pictureOf`) into the box at (x, y), `w` by `h`. */
-export function drawPicture(ctx, sp, x, y, w, h) {
-  ctx.drawImage(sp.cv, 0, 0, sp.w, sp.h, x, y, w, h);
-}
-
-/** An empty box of pixels, to be grown over what changes ({ i0, j0, i1, j1 }, the far edges outside it). */
-export function noBox() {
-  return { i0: Infinity, j0: Infinity, i1: -Infinity, j1: -Infinity };
-}
-
-/** Grow box `b` over the pixels from (i0, j0) up to, not including, (i1, j1). */
-export function growBox(b, i0, j0, i1, j1) {
-  if (i0 < b.i0) b.i0 = i0;
-  if (j0 < b.j0) b.j0 = j0;
-  if (i1 > b.i1) b.i1 = i1;
-  if (j1 > b.j1) b.j1 = j1;
-  return b;
 }
 
 /** A steady pseudo-random number in [0, 1) for a cell, so a crest or a splash keeps its place. */

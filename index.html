@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Shipshape — Broadsides at Sea</title>
-  <meta name="claude:search" content="A turn-based age-of-sail naval duel played in the browser. Drag a ghost ship to plot your course, then both ships move at once. Order your broadsides to fire as she bears and choose round, chain or grape shot. Every ball is traced across a top-down deck plan: shot below the waterline lets the sea in, crew are killed, guns dismounted and masts brought down, while the survivors man the pumps, plug holes and serve the guns. Sink the enemy or make her strike her colours. Drawn flat and top-down as a bright, inky children's-cartoon sea, with every sailor at work on deck; a WEGO tactics game similar to Steambirds, with sailing ships.">
+  <meta name="claude:search" content="A turn-based age-of-sail naval battle for the browser, alone against the computer or two players on one screen. Drag a ghost ship to plot each move, then both sides sail at once while broadsides of round, chain or grape shot tear through a top-down deck plan, killing crew, holing the hull and bringing down masts. Drawn in bright pixel art, with every sailor at work on deck; a WEGO tactics game in the style of Steambirds, with sailing ships.">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="title">
@@ -50,9 +50,7 @@
             <i class="tank-fill"></i><i class="tank-mark hidden"></i><b class="tank-v" data-k="water">0%</b>
           </span>
           <span class="flow-k">Leaks</span>
-          <span class="flow" title="Water coming in through her leaks against what her pumps throw out">
-            <i class="flow-in"></i><i class="flow-out"></i>
-          </span>
+          <span class="flow" title="Water coming in through each of her leaks (blue, from the left) against what each pump throws out (green, from the right)"></span>
           <span class="flow-k">Pumps</span>
         </div>
         <div class="deck-stats">
@@ -62,8 +60,8 @@
           <div class="ds"><span class="ds-k">⛵ Masts</span><span class="masts" data-k="masts" title="Her masts, fore to mizzen: each filled by the canvas left on it"></span></div>
         </div>
         <div class="deck-alert hidden" data-k="alert"></div>
-        <div class="dr-list" data-k="repairs"></div>
         <button type="button" class="deck-more hidden">👥 Crew orders<span aria-hidden="true">›</span></button>
+        <div class="dr-list" data-k="repairs" role="list" aria-label="Repairs under way"></div>
       </div>
       <div class="deck-orders hidden">
         <div class="do-head">
@@ -119,18 +117,21 @@
         </button>
       </div>
       <div id="main-row">
-      <button id="btn-view" class="icon-btn" type="button" aria-label="Telescope: look closer" title="Telescope: look closer (V)">
-        <span class="icon">🔭</span>
+      <button id="btn-view" class="icon-btn" type="button" aria-pressed="false" aria-label="Telescope: follow a ship" title="Telescope: close in on a ship and follow her (V)">
+        <span class="pix" aria-hidden="true"></span>
+      </button>
+      <button id="btn-speed" class="icon-btn" type="button" aria-label="Watch speed" title="Watch speed: tap to change (T)">
+        <span class="speed-word">1×</span>
       </button>
       <button id="btn-go" type="button">
         <span class="go-label">Set Sail</span>
         <span class="go-progress"></span>
       </button>
       <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle sound">
-        <span class="icon">🔊</span>
+        <span class="pix" aria-hidden="true"></span>
       </button>
       <button id="btn-restart" class="icon-btn" type="button" aria-label="Abandon the battle: back to the start screen" title="Abandon the battle: back to the start screen (R)">
-        <span class="icon">↻</span>
+        <span class="pix" aria-hidden="true"></span>
       </button>
       </div>
     </footer>
