@@ -7,7 +7,7 @@
 // first need, at a coarse grain (a pixel of cloud is `GRAIN` world units:
 // they are only ever seen from far off), so they cost almost nothing.
 
-import { RAMPS as R, word } from './palette.js';
+import { RAMPS as R, word, onRelight, lightNow } from './palette.js';
 import { SUN, canvasOf, hash } from './pixels.js';
 
 // How high the glass must be before any cloud shows: the clouds come in as the screen's height spans from
@@ -26,11 +26,17 @@ const DRIFT = 2.6;
 const PARALLAX = 1.15;
 const SHADOW = 70;
 const SHADE = 0.6;
+// By the moon their shadows are fainter: this share of the day's.
+const MOON_SHADE = 0.45;
 // World units to a pixel of cloud, and the shapes painted.
 const GRAIN = 1.5;
 const SHAPES = 5;
 
 let sheet = null;
+// A change of light: the clouds are painted afresh, moonlit or sunlit, at their next showing.
+onRelight(() => {
+  sheet = null;
+});
 
 /**
  * A cloud seen from above: puffs heaped on one another, a dome each, lit on
@@ -160,7 +166,7 @@ function stamp(ctx, cam, time, lift, pick) {
 export function drawCloudShadows(ctx, cam, time) {
   const cover = cloudCover(cam);
   if (cover <= 0.01) return;
-  ctx.globalAlpha = (cover / THICKNESS) * SHADE;
+  ctx.globalAlpha = (cover / THICKNESS) * SHADE * (lightNow() === 'night' ? MOON_SHADE : 1);
   stamp(ctx, cam, time, 0, (shape) => shape.shadow);
   ctx.globalAlpha = 1;
 }

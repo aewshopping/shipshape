@@ -8,7 +8,7 @@
 // (drawn a little up the screen, so a splash leaps and falls back).
 
 import { rand } from './util.js';
-import { RAMPS } from './palette.js';
+import { RAMPS, DAY, onRelight } from './palette.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ART, bake, PUFF_SIZES, PUFF_STAGES, PUFF_CELL } from './sprites.js';
 
@@ -41,15 +41,26 @@ function offScreen(cam, at, reach) {
   return at.x < -reach || at.y < -reach || at.x > cam.w + reach || at.y > cam.h + reach;
 }
 
-// The colours a particle passes through as it ages, first to last.
-const SMOKE = [R.white[5], R.white[4], R.white[4], R.white[3], R.white[2]];
-const SOOT = [R.white[2], R.white[1], R.white[1], R.white[0], R.dusk[2]];
-const FIRE = [R.gold[3], R.gold[2], R.fire[2], R.fire[1], R.red[2], R.red[1]];
-const EMBER = [R.fire[2], R.fire[1], R.red[2], R.red[1]];
-const FOAM = [R.white[5], R.white[5], R.sea[5], R.sea[4]];
-const SPRAY = [R.white[5], R.white[5], R.sea[5]];
-const CHIPS = [[R.wood[6], R.wood[4]], [R.wood[4], R.wood[2]], [R.wood[2], R.wood[1]]];
-const CLOTH = { player: [R.canvas[3], R.canvas[2], R.canvas[1]], enemy: [R.dusk[3], R.dusk[2], R.dusk[1]] };
+// The colours a particle passes through as it ages, first to last, in the light of the moment. Flame and
+// sparks give their own light, so they burn in the day's colours by night too.
+let SMOKE, SOOT, FOAM, SPRAY, CHIPS, CLOTH;
+const FIRE = [DAY.gold[3], DAY.gold[2], DAY.fire[2], DAY.fire[1], DAY.red[2], DAY.red[1]];
+const EMBER = [DAY.fire[2], DAY.fire[1], DAY.red[2], DAY.red[1]];
+/** Take the particles' colours from the palette now in use. */
+function tint() {
+  SMOKE = [R.white[5], R.white[4], R.white[4], R.white[3], R.white[2]];
+  SOOT = [R.white[2], R.white[1], R.white[1], R.white[0], R.dusk[2]];
+  FOAM = [R.white[5], R.white[5], R.sea[5], R.sea[4]];
+  SPRAY = [R.white[5], R.white[5], R.sea[5]];
+  CHIPS = [[R.wood[6], R.wood[4]], [R.wood[4], R.wood[2]], [R.wood[2], R.wood[1]]];
+  CLOTH = { player: [R.canvas[3], R.canvas[2], R.canvas[1]], enemy: [R.dusk[3], R.dusk[2], R.dusk[1]] };
+}
+tint();
+onRelight(tint);
+// The light of a great flash by night: from each flash particle `from` or more across, reaching `reach`
+// times its size in world units, at first `strength` strong.
+const GLOW = { from: 1.8, reach: 2.8, strength: 0.32 };
+const GLOW_RGB = [1, 3, 5].map((i) => parseInt(DAY.gold[2].slice(i, i + 2), 16)).join(', ');
 
 export class Effects {
   constructor() {
@@ -254,6 +265,33 @@ export class Effects {
     }
   }
 
+  /**
+   * By night, the light each great flash throws for a moment on the water
+   * and the ships about it (a gun going off, a ball striking home): added to
+   * what's beneath, under the smoke and flame themselves.
+   */
+  drawGlow(ctx, cam) {
+    let lit = false;
+    for (const q of this.air) {
+      if (q.kind !== 'flash' || q.size < GLOW.from) continue;
+      const t = q.age / q.life;
+      const r = GLOW.reach * q.size * (1 - t * 0.5) * cam.scale;
+      const at = cam.toScreen(q.x, q.y - q.z * LIFT);
+      if (offScreen(cam, at, r)) continue;
+      if (!lit) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        lit = true;
+      }
+      const g = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, r);
+      g.addColorStop(0, `rgba(${GLOW_RGB}, ${GLOW.strength * (1 - t)})`);
+      g.addColorStop(1, `rgba(${GLOW_RGB}, 0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(at.x - r, at.y - r, r * 2, r * 2);
+    }
+    if (lit) ctx.restore();
+  }
+
   /** Balls, smoke, flame, spray and splinters, over the ships. */
   drawAir(ctx, cam) {
     const { art, p } = grain(ctx, cam.scale);
@@ -293,7 +331,7 @@ export class Effects {
           const sz = PUFF_SIZES[si];
           const k = Math.max(1, Math.round(n / sz));
           const st = Math.min(PUFF_STAGES - 1, Math.floor(t * PUFF_STAGES));
-          const soot = q.cols[0] === R.white[2] ? PUFF_STAGES : 0; // the black smoke of a ship afire
+          const soot = q.cols === SOOT ? PUFF_STAGES : 0; // the black smoke of a ship afire
           ctx.drawImage(ART.puffs, (si * 2 + q.v) * PUFF_CELL, (soot + st) * PUFF_CELL, sz, sz, dev(at.x - (sz * k * p) / 2), dev(at.y - (sz * k * p) / 2), dev(sz * k * p), dev(sz * k * p));
           continue;
         }

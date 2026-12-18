@@ -76,7 +76,9 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   join the Kestrel, the Black Skua and the Black Petrel the Black Gannet.
 * **Hands aboard each ship.** From 20 to 60, in fives (40 to begin with), the same for every ship. A ship needs half
   her complement to set full sail, and strikes with 15% of it left (6 of 40).
-* Terrain and weather are greyed out, for later.
+* **Weather.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
+  throws a warm light about her quarterdeck, and the guns' flashes light up the smoke. The rules are the same by
+  night. Terrain is greyed out, for later.
 
 ### One player or two
 
@@ -194,7 +196,10 @@ winning. A small water bar also floats over each ship. Tap a card (or **S**) to 
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right), so you can
   see what each leak lets in and each pump clears: whichever is past the middle mark is winning.
 * **Crew**: the hands fit to fight, and a bar of what's left of her complement; the gold mark is where she strikes.
-* **Guns**: a pip a gun, port (red) above starboard (green), bow to the right; a dark pip is dismounted.
+* **Guns**: one for each gun, port (red) above starboard (green), bow to the right: the shot it's loaded with in a full
+  ring, or, while it loads, the shot going in (dim) with the seconds left, its ring filling as it goes (gold while
+  the crew draw one shot to load another). A red cross is a dismounted gun. On an enemy ship you see only what's in
+  her guns: one she's loading shows a question mark.
 * **Masts**: fore, main and mizzen, each filled by the canvas still on it (gold once it's in rags); a fallen mast is a
   red stump.
 * The figures turn gold when they're getting bad and red when they're dangerous.

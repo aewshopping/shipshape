@@ -1019,10 +1019,10 @@ body.two[data-stage="review"] #btn-go {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
-/* Then three side by side: hands, guns, masts. */
+/* Then two side by side, hands and masts, under her guns across the panel. */
 .deck-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 6px;
 }
 
@@ -1048,22 +1048,67 @@ body.two[data-stage="review"] #btn-go {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
 
-/* Guns: a pip each, port row above starboard, in their sides' colours; a dismounted gun is a dark hollow. */
-.pips {
+/* Guns: a tile each, port row above starboard, bow to the right, across the panel. Each is the shot in
+   her (or, dim, the shot she's loading) in a ring that fills in her side's colour as she loads, with a
+   badge of the seconds left; gold while she draws one shot to load the other; a red cross once dismounted. */
+.guns {
   display: grid;
-  gap: 3px 4px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px 6px;
   align-self: stretch;
-  padding: 2px 2px 0;
+  /* Room for the badges, which stand proud of each ring's corner. */
+  padding-top: 3px;
 }
-.pip {
-  display: block;
-  height: 10px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+.gun {
+  --side: var(--port);
+  --f: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
 }
-.pip.port { background: var(--port); }
-.pip.starboard { background: var(--starboard); }
-.pip.lost { background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.25); }
+.gun.starboard { --side: var(--starboard); }
+.gun-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.3);
+}
+.gun[data-kind="chain"] .gun-ring { background: #4b3a6e; }
+.gun[data-kind="grape"] .gun-ring { background: #2f5a3a; }
+.gun-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--side) calc(var(--f) * 1turn), rgba(255, 255, 255, 0.16) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+}
+.gun.swap .gun-ring::before { background: conic-gradient(var(--gold) calc(var(--f) * 1turn), rgba(255, 255, 255, 0.16) 0); }
+.gun.lost .gun-ring { background: rgba(0, 0, 0, 0.45); }
+.gun.lost .gun-ring::before { display: none; }
+.gun-ico { display: block; width: 32px; height: 32px; }
+.gun-ico svg { display: block; width: 100%; height: 100%; }
+.gun.empty .gun-ico { opacity: 0.35; }
+.gun.empty.unknown .gun-ico { opacity: 0.6; }
+.gun-t {
+  position: absolute;
+  top: -4px;
+  right: calc(50% - 30px);
+  min-width: 20px;
+  padding: 0 3px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 19px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--gold);
+}
+.gun-t:empty { display: none; }
 
 /* Masts, fore to mizzen, standing on her deck: each as tall as her share of the canvas, filled
    by the cloth still on it (gold once it's in rags); a fallen mast is a red stump. */
@@ -1482,8 +1527,14 @@ body.title #deck-panel { display: none; }
 .fleet-hulls { display: flex; gap: 3px; }
 .fleet-hulls i { width: 7px; height: 16px; border-radius: 50% 50% 30% 30%; background: currentColor; opacity: 0.8; }
 
-/* Not yet: terrain and weather, greyed out. */
-.soon-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+/* The weather, by day or by night, then the terrain, greyed out: not yet. */
+.soon-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.light-btn { font-size: 17px; font-weight: 800; gap: 6px; }
+.light-icon { width: 16px; height: 16px; border-radius: 50%; flex: 0 0 auto; }
+.light-icon.day { background: #ffd23a; box-shadow: 0 0 0 3px rgba(255, 210, 58, 0.35); }
+/* A crescent: a pale disc with the night's own dark taken out of it. */
+.light-icon.night { background: #dfe6ff; box-shadow: inset -5px -2px 0 0 #2b3a66; }
+.light-btn.on .light-icon.night { box-shadow: inset -5px -2px 0 0 #f0a21c; }
 .soon-tile {
   display: flex;
   flex-wrap: wrap;

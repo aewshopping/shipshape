@@ -7,7 +7,7 @@
 //
 // Only draws: where she's bound and who is in her are boarding.js's business.
 
-import { RAMPS, word } from './palette.js';
+import { RAMPS, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, canvasOf } from './pixels.js';
 import { ART, bake, BOAT_PENNANT, TEAM_RAMP } from './sprites.js';
 import { drawMan, dotColour, viewFor } from './crewArt.js';
@@ -23,7 +23,11 @@ const STAFF = -3.4; // the pennant's staff, at her transom
 const OAR = { reach: 2.2, sweep: 0.55 }; // how far an oar reaches out from the gunwale, and its swing (radians either way)
 const FLAG_BEAT = 0.12; // seconds a frame of her pennant's flutter
 
-let hull = null; // the boat painted from above, once
+let hull = null; // the boat painted from above, once in each light
+onRelight(() => {
+  if (hull) hull.cv.width = hull.cv.height = 0;
+  hull = null;
+});
 
 /** Half her breadth at `u` along her (from her middle, + toward the bow), or -1 off her ends. */
 function halfBeam(u) {

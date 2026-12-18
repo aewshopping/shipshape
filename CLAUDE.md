@@ -117,7 +117,9 @@ code is expected to match it.
 * **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
   card turns it) and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
   her last sailing, `game.waterMarks`, and a single bar of leaks against pumps, a block for each open leak from the
-  left and each manned pump from the right, `#flow`; hands with her striking mark; a pip a gun; a bar a mast), at
+  left and each manned pump from the right, `#flow`; hands with her striking mark; a bar a mast; across the panel above them a tile a gun, `#guns`: its shot from
+  `SHOT_ICONS`, a reload ring and the seconds from `board.loadLeft`, a red cross, `DISMOUNTED`, once dismounted, and
+  on a ship whose orders the viewer can't see only what's in it, never her chosen shot: `UNKNOWN`, a question mark, while it loads), at
   most one warning, the button to the crew orders (▲/▼ per duty, Reset), and the repairs under way (`#repairs`: a
   tile each, an `icons.js` picture or, for a fallen man the surgeons may still save, his standing `portrait` from
   `crewArt.js`, in a ring filled by `--f` like a gun's reload, its badge the seconds of work left, `workLeft` in `shipboard.js`
@@ -307,14 +309,26 @@ code is expected to match it.
   abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
-  `computer` for the Black Gannet against the computer; `crew`; and `fleet`, 1 to 3 ships a side, named in
+  `computer` for the Black Gannet against the computer; `crew`; `weather`, `'day'` or `'night'`; and `fleet`, 1 to 3 ships a side, named in
   `SHIP_NAMES` and set abreast `FLEET_SPACING` apart) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (`new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.strikeAt` / `board.sailHands`, which scale with it. Names are the players' own
   text: set them with `textContent`, never as markup. The report has duel and fleet forms (`#duelLines`/
-  `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings (terrain and weather are greyed out
+  `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings (terrain is greyed out
   there for now) belong in `game.settings` and that screen.
+* **Night** (`settings.weather`). Night is the day's art under a moonlit palette, not new art: `NIGHT` in
+  `palette.js` is every ramp of `DAY` put through `moonlit` (greyed toward its brightness, tinted by `MOON`, the sea
+  ramps darker by `DIM`), and `RAMPS` is the live set that every painter reads. `game.#light` calls `relight` at the
+  start of a battle (and day again at the title and menu, `body[data-light]` for the CSS); `relight` bumps
+  `paletteEpoch()` and runs each module's `onRelight` hook, which drops its baked sheets and caches so they're
+  painted again in the new light at first need. Anything new that bakes colours from `RAMPS` must register a hook (or
+  check the epoch). Things that give light take their colours from `DAY` so they stay full bright at night: the
+  muzzle flash and embers, sparks, the musket flash, the lantern. At night `#draw` adds the lights after the ships:
+  each stern lantern's warm pool (`ShipView.drawLight`, `LAMP`, flickering, dying as she founders) and a glow round
+  each big flash (`Effects.drawGlow`, `GLOW`), both additive (`'lighter'`). Clouds' shadows and the swell are fainter
+  (`MOON_SHADE`, `SWELL_MOON`). The panels' crew portraits stay in daylight colours (`portrait` paints a day sheet
+  once for them all).
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
   **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).

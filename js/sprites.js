@@ -18,7 +18,7 @@
 // config.js): her hull, masts, guns, pumps, ladders and wheel stand where the
 // rules say.
 
-import { RAMPS, word } from './palette.js';
+import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, BINS, SUN_UP, SUN_FLAT, hash } from './pixels.js';
 import { GUNS, MASTS, HELM, HOLD, HULL, DECK } from './config.js';
 import { deckHalfWidth } from './shipboard.js';
@@ -79,6 +79,16 @@ const raisedAt = (lx) => lx < DECK.quarterdeck || lx > DECK.forecastle;
 
 /** What was baked, once it has been (`bake`). */
 export const ART = { ready: false };
+
+// A change of light: what was baked in the old one is painted afresh at its next use. The old sheets are let
+// go whole (they're painted only at the start of a battle, so there are never more than two lots).
+onRelight(() => {
+  for (const key of ['decks', 'rigs', 'extras', 'bits', 'colours', 'puffs']) {
+    if (ART[key]) ART[key].width = ART[key].height = 0;
+    delete ART[key];
+  }
+  ART.ready = false;
+});
 
 // ---------------------------------------------------------------- helpers
 
@@ -272,8 +282,9 @@ function deckAt(i, j, lx, ly, sx, sy, rail, awash = false) {
 
 /** Her stern lantern, hung out over the taffrail on a bracket, painted into her deck's picture with its middle at pixel (x, y). */
 function lantern(ctx, x, y) {
+  // Her lantern is its own light: by night as bright as by day, but for the iron of its cap and the wood of its bracket.
   const put = (ramp, tone, i, j, w, h) => {
-    ctx.fillStyle = ink(ramp, tone);
+    ctx.fillStyle = ramp === 'wood' || ramp === 'ink' ? ink(ramp, tone) : DAY[ramp][tone];
     ctx.fillRect(x + i, y + j, w, h);
   };
   put('wood', 1, 3, -1, 4, 2);
@@ -284,7 +295,7 @@ function lantern(ctx, x, y) {
   put('ink', 0, -1, -4, 2, 1);
 }
 /** Where her lantern hangs, in units: on her centreline, over the taffrail. */
-const LANTERN_X = LINES.stern - 0.9;
+export const LANTERN_X = LINES.stern - 0.9;
 
 /** Whether her plan is bare planking at each pixel of her picture (the same in any light). */
 function bareMask() {

@@ -4,12 +4,22 @@
 
 import { ShipArt } from './shipArt.js';
 import { rand } from './util.js';
-import { RAMPS as R } from './palette.js';
+import { RAMPS as R, DAY, onRelight } from './palette.js';
+import { LANTERN_X } from './sprites.js';
 import { SHIP } from './config.js';
 import { deckHalfWidth } from './shipboard.js';
 
-// The colours of what she throws off, as it ages.
-const FOAM = [R.white[5], R.white[5], R.sea[5], R.sea[4]];
+// The colours of what she throws off, as it ages, in the light of the moment.
+let FOAM;
+const tint = () => (FOAM = [R.white[5], R.white[5], R.sea[5], R.sea[4]]);
+tint();
+onRelight(tint);
+
+// By night her stern lantern throws a warm light over her quarterdeck and the water astern: `LAMP.reach`
+// world units out, at most `LAMP.glow` strong, with a bright heart `LAMP.heart` units across, flickering
+// by `LAMP.flicker` of itself.
+const LAMP = { reach: 16, glow: 0.42, heart: 2.2, flicker: 0.08, colour: DAY.fire[1] };
+const LAMP_RGB = [1, 3, 5].map((i) => parseInt(LAMP.colour.slice(i, i + 2), 16)).join(', ');
 
 // Her wake: foam thrown off right across her stern, `WAKE_STERN` units aft of her middle, about
 // `WAKE_DENSITY` flecks for each unit she sails, spreading outward at `WAKE_SPREAD` units a second at
@@ -102,6 +112,36 @@ export class ShipView {
     this.place = null;
     if (this.#inSight(cam)) this.art.draw(ctx, this.ship, { ...at, time, dt });
     else this.art.keep(this.ship, { ...at, time, dt });
+  }
+
+  /**
+   * The light of her stern lantern, by night: added to what's drawn beneath
+   * (her deck, the sea), so the boards and water near it are warmed and lit.
+   * It goes down with her.
+   */
+  drawLight(ctx, cam, time) {
+    if (this.gone) return;
+    const s = this.ship;
+    const x = s.x + Math.cos(s.heading) * LANTERN_X;
+    const y = s.y + Math.sin(s.heading) * LANTERN_X;
+    if (!cam.inSight(x, y, LAMP.reach, 0)) return;
+    const sink = s.sinking ? Math.min(1, this.sinkVisual / 5.5) : 0;
+    this.lampSeed ??= Math.random() * 100; // each lantern flickers to its own time
+    const flicker = 1 + LAMP.flicker * (Math.sin(time * 11 + this.lampSeed) * 0.6 + Math.sin(time * 23.7 + this.lampSeed * 3) * 0.4);
+    const strength = LAMP.glow * (1 - sink) * flicker;
+    if (strength <= 0.01) return;
+    const p = cam.toScreen(x, y);
+    const r = LAMP.reach * cam.scale;
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    g.addColorStop(0, `rgba(${LAMP_RGB}, ${strength})`);
+    g.addColorStop(LAMP.heart / LAMP.reach, `rgba(${LAMP_RGB}, ${strength * 0.75})`);
+    g.addColorStop(0.45, `rgba(${LAMP_RGB}, ${strength * 0.25})`);
+    g.addColorStop(1, `rgba(${LAMP_RGB}, 0)`);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = g;
+    ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+    ctx.restore();
   }
 
   /**

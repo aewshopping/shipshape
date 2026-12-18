@@ -2,8 +2,16 @@
 // light. Every pixel of the pixel art on the map is one of these, with no
 // half-transparent edges. A shape is outlined in a darker colour from its own
 // ramp, the crew too.
+//
+// By night every colour is the day's seen by the moon (`moonlit`): darker,
+// greyer and bluer, worked out from it rather than chosen afresh, so no art
+// is drawn twice. Only what gives its own light (flame, sparks, the lantern, a
+// gun's flash) is painted from `DAY`, and so burns as bright by night. `RAMPS` is the palette in use:
+// `relight` swaps it, and tells everything that painted with the old one to
+// paint afresh (`onRelight`).
 
-export const RAMPS = Object.freeze({
+/** The palette by daylight. */
+export const DAY = Object.freeze({
   ink:   ['#1e1530', '#3a2a52'],                                              // eyes, shoes, the darkest shadow
   sea:   ['#0e3a85', '#1560bf', '#1d84d6', '#2ba9ec', '#62cdf6', '#aeeeff'],  // deep water to the brightest crest
   white: ['#5a6178', '#7f88a0', '#a7b0c4', '#cbd2e0', '#e9edf5', '#ffffff'],  // smoke, foam, stripes
@@ -23,9 +31,65 @@ export const RAMPS = Object.freeze({
   deep:  ['#2193df', '#269ee6'],                                              // patches of deeper water
   teal:  ['#2199cf', '#26a1dc'],                                              // and of darker, greener water
 });
+for (const ramp of Object.values(DAY)) Object.freeze(ramp);
 
-/** Every colour in the palette, in ramp order. */
-export const PALETTE = Object.freeze(Object.values(RAMPS).flat());
+/** Every colour of the day's palette, in ramp order. */
+export const PALETTE = Object.freeze(Object.values(DAY).flat());
+
+// Moonlight: how much of each colour's own hue is left (the rest goes to grey), the moon's tint, how bright
+// the darkest and the brightest come out, and the blue of the night that even black takes on.
+const MOON = { colour: 0.5, tint: [0.66, 0.76, 1], dark: 0.34, bright: 0.74, sky: [9, 13, 30] };
+// The ramps that keep more of their colour by night, so the two sides and port and starboard still tell apart.
+const KEEP = { blue: 0.85, red: 0.85, green: 0.8 };
+// The water darker still, so the ships stand out on it by the moon.
+const DIM = { sea: 0.82, deep: 0.82, teal: 0.82 };
+
+/** A colour as the moon shows it. */
+function moonlit(hex, colour, dim = 1) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [n >> 16, (n >> 8) & 0xff, n & 0xff];
+  const lum = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+  const k = (MOON.dark + (MOON.bright - MOON.dark) * (lum / 255)) * dim;
+  const out = c.map((v, i) => Math.round(Math.min(255, (lum + (v - lum) * colour) * MOON.tint[i] * k + MOON.sky[i])));
+  return `#${out.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** The palette by moonlight. */
+export const NIGHT = Object.freeze(Object.fromEntries(Object.entries(DAY).map(([name, ramp]) => [
+  name,
+  Object.freeze(ramp.map((hex) => moonlit(hex, KEEP[name] ?? MOON.colour, DIM[name]))),
+])));
+
+/** The palette in use: the day's, or the night's. Its ramps are swapped whole, never changed. */
+export const RAMPS = { ...DAY };
+
+let light = 'day';
+let epoch = 0;
+const relights = [];
+
+/** 'day' or 'night': which palette is in use. */
+export function lightNow() {
+  return light;
+}
+
+/** A number that changes whenever the palette does, for a cache to check its pictures against. */
+export function paletteEpoch() {
+  return epoch;
+}
+
+/** Call `fn` whenever the palette changes, to forget the pictures painted with the old one. */
+export function onRelight(fn) {
+  relights.push(fn);
+}
+
+/** Paint by day or by night (`which`, 'day' or 'night') from now on. */
+export function relight(which) {
+  if (which === light) return;
+  light = which;
+  epoch++;
+  Object.assign(RAMPS, which === 'night' ? NIGHT : DAY);
+  for (const fn of relights) fn();
+}
 
 const words = new Map(); // '#rrggbb' -> its word, worked out once (the painters ask for one a pixel)
 
@@ -40,7 +104,7 @@ export function word(hex) {
   return w;
 }
 
-/** The palette as ImageData words, to check a sprite against. */
+/** The day's palette as ImageData words, to check a sprite against. */
 export const PALETTE_WORDS = new Set(PALETTE.map(word));
 
 /** A colour of a ramp by index, held to the ramp's ends. */
