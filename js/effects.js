@@ -9,13 +9,32 @@
 
 import { rand } from './util.js';
 import { RAMPS } from './palette.js';
-import { artLevel, snapper } from './pixels.js';
+import { ART_UNIT, snapper } from './pixels.js';
+import { ART, bake, PUFF_SIZES, PUFF_STAGES, PUFF_CELL } from './sprites.js';
 
 const TAU = Math.PI * 2;
 const R = RAMPS;
 /** How far up the screen a particle is drawn for each unit of height (a gentle cheat on top-down). */
 const LIFT = 0.5;
 const CAPACITY = 1600; // particles in each layer, at most
+
+/**
+ * Pixels of art a unit, and CSS pixels a pixel of art, for the glass's scale
+ * `s`: a pixel of art never drawn finer than one of the screen's own pixels,
+ * so a speck of spray far out still shows.
+ */
+function grain(ctx, s) {
+  const pr = Math.abs(ctx.getTransform().a) || 1;
+  const p = Math.max(s / ART_UNIT, 1 / pr);
+  return { art: s / p, p };
+}
+
+/**
+ * Flame, spray, foam and splinters are drawn at this share of their size in
+ * units: at the ships' own scale a unit is several pixels of art, and a speck
+ * of foam as broad as a man looks like a brick.
+ */
+const SPECK = 0.4;
 
 /** Whether a particle at screen point `at`, reaching `reach` pixels from it, lies wholly off the screen. */
 function offScreen(cam, at, reach) {
@@ -52,6 +71,7 @@ export class Effects {
       x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 1, age: 0, size: 1, endSize: p.size ?? 1,
       cols: SMOKE, drag: 0, gravity: 0, wind: 0, ...p,
     };
+    if (q.smoke) q.v ??= Math.random() < 0.5 ? 0 : 1; // which of the two shapes of puff
     const layer = q.kind === 'foam' || q.kind === 'ring' ? this.surface : this.air;
     if (layer.length >= CAPACITY) layer.shift();
     layer.push(q);
@@ -210,8 +230,7 @@ export class Effects {
 
   /** Foam and ripples, under the ships. */
   drawSurface(ctx, cam) {
-    const art = artLevel(cam.scale);
-    const p = cam.scale / art;
+    const { art, p } = grain(ctx, cam.scale);
     const dev = snapper(ctx);
     for (const q of this.surface) {
       const t = q.age / q.life;
@@ -230,15 +249,15 @@ export class Effects {
         }
         continue;
       }
-      const n = Math.max(1, Math.round(size * art));
+      const n = Math.max(1, Math.round(size * art * SPECK));
       ctx.fillRect(dev(at.x - (n * p) / 2), dev(at.y - (n * p) / 2), dev(n * p), dev(n * p));
     }
   }
 
   /** Balls, smoke, flame, spray and splinters, over the ships. */
   drawAir(ctx, cam) {
-    const art = artLevel(cam.scale);
-    const p = cam.scale / art;
+    const { art, p } = grain(ctx, cam.scale);
+    bake();
     const dev = snapper(ctx);
     this.#drawBalls(ctx, cam, art, p, dev);
     // Smoke under the flame and spray, so a fresh flash shows through its own smoke.
@@ -255,7 +274,7 @@ export class Effects {
         }
         const ci = Math.min(q.cols.length - 1, Math.floor(t * q.cols.length));
         const at = cam.toScreen(q.x, q.y - q.z * LIFT);
-        const n = Math.max(1, Math.round(size * art));
+        const n = Math.max(1, Math.round(size * art * (q.smoke ? 1 : SPECK)));
         if (offScreen(cam, at, (n + 2) * p)) continue;
         if (q.kind === 'chip' || q.kind === 'rag') {
           // A splinter (a short stick) or a scrap of canvas, tumbling end over end.
@@ -267,16 +286,19 @@ export class Effects {
           ctx.fillRect(dev(at.x - (w * p) / 2), dev(at.y - (h * p) / 2), dev(w * p), dev(h * p));
           continue;
         }
-        const x = dev(at.x - (n * p) / 2);
-        const y = dev(at.y - (n * p) / 2);
-        ctx.fillStyle = q.cols[ci];
-        ctx.fillRect(x, y, dev(n * p), dev(n * p));
-        if (q.smoke && n >= 3) {
-          // A puff in the sun: its lower right edge a shade darker.
-          ctx.fillStyle = q.cols[Math.min(q.cols.length - 1, ci + 1)];
-          ctx.fillRect(x, dev(y + (n - 1) * p), dev(n * p), dev(p));
-          ctx.fillRect(dev(x + (n - 1) * p), y, dev(p), dev(n * p));
+        if (q.smoke) {
+          // A baked puff, the nearest size, thinning in stages as it ages.
+          let si = 0;
+          while (si < PUFF_SIZES.length - 1 && PUFF_SIZES[si + 1] <= n) si++;
+          const sz = PUFF_SIZES[si];
+          const k = Math.max(1, Math.round(n / sz));
+          const st = Math.min(PUFF_STAGES - 1, Math.floor(t * PUFF_STAGES));
+          const soot = q.cols[0] === R.white[2] ? PUFF_STAGES : 0; // the black smoke of a ship afire
+          ctx.drawImage(ART.puffs, (si * 2 + q.v) * PUFF_CELL, (soot + st) * PUFF_CELL, sz, sz, dev(at.x - (sz * k * p) / 2), dev(at.y - (sz * k * p) / 2), dev(sz * k * p), dev(sz * k * p));
+          continue;
         }
+        ctx.fillStyle = q.cols[ci];
+        ctx.fillRect(dev(at.x - (n * p) / 2), dev(at.y - (n * p) / 2), dev(n * p), dev(n * p));
       }
     }
   }

@@ -9,7 +9,7 @@ import { ShipArt } from './shipArt.js';
 import { Sea } from './sea.js';
 import { Effects } from './effects.js';
 import { SIDES } from './config.js';
-import { artLevel, scaleFor } from './pixels.js';
+import { settleScale } from './pixels.js';
 
 /** The picture's width over its height, and how many world units fit across it. */
 const ASPECT = 1.7;
@@ -45,7 +45,7 @@ export function paintTitle(canvas) {
   ctx.setTransform(pr, 0, 0, pr, 0, 0);
 
   // A view the painters understand: world units to the picture's pixels.
-  const scale = scaleFor(artLevel(w / SPAN)); // an exact level of detail, so the pixel art is crisp
+  const scale = settleScale(w / SPAN, pr); // a pixel of art a whole number of screen pixels, so the art is crisp
   const cam = {
     scale,
     toScreen: (x, y) => ({ x: w / 2 + x * scale, y: h / 2 + y * scale }),

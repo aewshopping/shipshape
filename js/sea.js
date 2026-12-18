@@ -5,7 +5,7 @@
 // at any zoom, however fine the pixels of art are drawn.
 
 import { RAMPS } from './palette.js';
-import { PIXEL, artLevel, snapper, hash } from './pixels.js';
+import { ART_UNIT, snapper, hash } from './pixels.js';
 
 const R = RAMPS;
 const LENGTHS = [1, 3, 5, 3]; // a crest's length in pixels as it rises and falls
@@ -21,11 +21,11 @@ export class Sea {
     ctx.fillRect(0, 0, w, h);
     this.drift += dt * 1.2;
     const s = cam.scale;
-    const art = artLevel(s);
-    const p = s / art;
+    const pr = Math.abs(ctx.getTransform().a) || 1;
+    const p = Math.max(s / ART_UNIT, 1 / pr); // CSS pixels a pixel of art, never finer than the screen's own
     const dev = snapper(ctx);
     // Crests about 72 to 144 screen pixels apart, however fine the pixels: a power of two in world units.
-    const step = 2 ** Math.ceil(Math.log2((18 * PIXEL) / s));
+    const step = 2 ** Math.ceil(Math.log2(72 / s));
     const tl = cam.toWorld(-40, -40);
     const br = cam.toWorld(w + 40, h + 40);
     const drift = this.drift;

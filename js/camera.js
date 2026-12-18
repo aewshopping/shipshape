@@ -5,9 +5,9 @@
 // World x runs to the right and world y down the screen.
 
 import { damp } from './util.js';
-import { ART_CAP, artLevel, scaleFor } from './pixels.js';
+import { settleScale, nearestScale } from './pixels.js';
 
-/** Seconds after the last pinch or wheel before the glass settles to a whole pixel size. */
+/** Seconds after the last pinch or wheel before the glass settles to a whole number of screen pixels a pixel of art. */
 const SETTLE_AFTER = 0.25;
 
 /** How close the glass is drawn: 1 frames both ships, more pulls in on one of them. */
@@ -32,6 +32,7 @@ export class CameraRig {
     this.manual = false;     // the player has panned or zoomed: stop framing for him
     this.bounds = null;      // the box last framed: looking about stays near it
     this.zoomHeld = 0;       // seconds before a pinched zoom settles
+    this.dpr = 1;            // the screen's own pixels to a CSS pixel
   }
 
   get view() {
@@ -58,23 +59,23 @@ export class CameraRig {
 
   /**
    * Farthest and closest the glass can be drawn, in pixels per world unit:
-   * from the whole fight down to a sailor drawn in all his detail, each pixel
-   * of him PIXEL screen pixels across (closer than that would only blow the
-   * pixels up).
+   * from the whole fight down to a sailor a few dozen pixels tall (closer
+   * than that would only blow the pixels up).
    */
   get #limits() {
-    return { min: this.h / 960, max: scaleFor(ART_CAP) };
+    return { min: this.h / 960, max: nearestScale(this.dpr) };
   }
 
   /**
-   * The nearest scale to `s` where a level of detail is drawn exactly, so
-   * the pixel art is crisp and even when the glass is still.
+   * The nearest scale to `s` that draws a pixel of art a whole number of
+   * screen pixels across (or a whole fraction of one), so the pixel art is
+   * crisp and even when the glass is still.
    */
   #settled(s) {
     const { min, max } = this.#limits;
-    let want = scaleFor(artLevel(s));
-    if (want > max * 1.0001) want = scaleFor(artLevel(s) / 2 ** (1 / 8));
-    return want < min ? s : want;
+    let want = settleScale(Math.min(max, s), this.dpr);
+    if (want > max * 1.0001) want = max;
+    return want < min * 0.999 ? settleScale(min * 1.5, this.dpr) : want;
   }
 
   /** Zoom by `factor` keeping the sea under the screen point (px, py) still. */
@@ -128,7 +129,7 @@ export class CameraRig {
     // Never so close that a ship fills the screen, nor so far that she's a speck.
     let scale = Math.min(usableW / (2 * halfW), usableH / (2 * halfH));
     scale = Math.min(this.h / 150, Math.max(this.h / 960, scale));
-    const near = scaleFor(ART_CAP);
+    const near = nearestScale(this.dpr);
     let cx = (box.minX + box.maxX) / 2;
     let cy = (box.minY + box.maxY) / 2;
     const zoom = this.view.zoom;

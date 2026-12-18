@@ -158,7 +158,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   what he was:
   * the first time he has a **wooden leg**, and does everything (walking, loading, pumping, repairs, muskets,
     fighting) at **75%**;
-  * the second time he has lost his **right arm** too, like Nelson, and works left-handed at **50%**;
+  * the second time he stumps about on **two wooden legs**, at **50%**;
   * a third time, he stays dead.
 
   Two men at a gun or pump work at their average pace. Enemy dead on her deck are put straight over the side.
@@ -207,8 +207,8 @@ while the turn plays out. Tap ✕ or press **Escape** to close it.
 
 Zoom right in and you can watch every man at his work: serving the guns, pumping, plugging holes, tending the fallen,
 firing muskets, grappling and fighting hand to hand. Each crew wears jerseys striped in its ship's colour (blue for
-the Kestrel, red for the Black Gannet). Further out the men are drawn smaller, and from very far off each ship is a
-marker in her colours.
+the Kestrel, red for the Black Gannet). Further out each man is a dot of his colours, and from far off each ship flies
+a flag in her side's colours over her.
 
 * A marker over each gun shows how it's loaded (white round shot, green grape, chain), with a gold ring filling as
   it loads. A red cross marks a smashed pump or a mast shot away.
@@ -318,10 +318,11 @@ All code is plain ES modules in `js/`:
 | `ai.js` | Enemy captain: scores moves; decides when to fire, grapple, board and send hands across; picks ammo |
 | `sea.js` | The sea and its pixel wave crests |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
-| `crewArt.js` | The crew's pixel art: each man's look and figure in four views, the smaller pictures, the fallen |
+| `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
+| `crewArt.js` | The crew's pixel art: a sheet of every look, wound, view and attitude, and the fallen |
 | `raftArt.js` | The rafts and the castaways on them |
 | `boatArt.js` | The boats carrying hands between ships, and their rowers |
-| `palette.js`, `pixels.js` | The 64-colour palette, and the pixel size, levels of detail and the sun |
+| `palette.js`, `pixels.js` | The 64-colour palette, and the scale of the art, the zoom steps and the sun |
 | `shipView.js` | A ship on the map: recoil, shudder, wake, damage smoke and sinking |
 | `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing markers, firing arcs |
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |

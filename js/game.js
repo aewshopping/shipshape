@@ -11,7 +11,7 @@ import { ShipView } from './shipView.js';
 import { drawRaft } from './raftArt.js';
 import { drawBoat } from './boatArt.js';
 import { RAMPS } from './palette.js';
-import { artLevel, snapper } from './pixels.js';
+import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
@@ -321,6 +321,7 @@ export class Game {
     this.canvas.width = Math.round(w * this.pixelRatio);
     this.canvas.height = Math.round(h * this.pixelRatio);
     this.rig.setViewport(w, h);
+    this.rig.dpr = this.pixelRatio;
     this.viewport = { w, h };
     this.idle = Infinity; // draw at once
     if (this.phase === 'planning') this.#frameCamera(false);
@@ -1667,7 +1668,7 @@ export class Game {
           // A man brought round by her surgeons, a wound the worse for it.
           if (!this.#throttle(`revived${e.ship.id}`, 0.8)) break;
           const p = this.#project(e.x, 4, e.y);
-          const text = e.man.captain ? 'The captain lives!' : e.wounds >= 2 ? 'Up again, one arm short!' : 'Back from the dead: peg leg!';
+          const text = e.man.captain ? 'The captain lives!' : e.wounds >= 2 ? 'Up again, on two pegs!' : 'Back from the dead: peg leg!';
           this.ui.popup(text, p.x, p.y - 30, 'sails');
           break;
         }
@@ -1950,9 +1951,9 @@ export class Game {
    * like the ships. A ram's lock is a snarl of fouled rigging and timber.
    */
   #drawLines(ctx, cam) {
-    const art = artLevel(cam.scale);
-    if (art < 0.75) return;
-    const p = cam.scale / art;
+    const p = cam.scale / ART_UNIT; // CSS pixels a pixel of art
+    if (p * this.pixelRatio < 0.5) return;
+    const art = ART_UNIT;
     const dev = snapper(ctx);
     const world = (ship, lx, ly) => {
       const c = Math.cos(ship.heading);
