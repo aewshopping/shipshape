@@ -176,7 +176,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
   and answers no helm. Her people keep pumping, plugging leaks, mending and tending the wounded, but nothing else.
   Nobody fires on her, but the enemy can still take her: the first enemy on her deck takes her without a fight, and
-  her people go below as prisoners.
+  her people go below as prisoners. Once struck, her colours stay down, even if her surgeons bring men round, and her
+  own side may not send hands to her: only after the enemy has taken her can they try to win her back.
 
 ### The ship's condition panel
 
@@ -258,7 +259,7 @@ a flag in her side's colours over her.
 * **Cut off.** Boarders who can't get home (the ships parted, or their own ship sunk) fight on while they number at
   least half of her men on that deck, then surrender.
 * **Retaking a prize.** A ship of yours the enemy has taken can be boarded and taken back. If she has hands and guns
-  enough she fights again under her own colours; otherwise she lies struck. A ship struck to nobody is taken by
+  enough she fights again under her own colours; otherwise she lies struck. An enemy struck to nobody is taken by
   boarding her, or by sending hands to her (see **Sending hands across**).
 * **A prize while the fight goes on.** Take a ship mid-battle and, before the next turn, you're asked what to do with
   her. The two ships are shown side by side with their hands; tap either to see her condition.
@@ -277,7 +278,8 @@ a flag in her side's colours over her.
 
 ### Sending hands across
 
-* **Transfer** (**X**), then tap any other ship: one of yours, one that has struck, or an enemy. The sheet shows both ships'
+* **Transfer** (**X**), then tap any other ship: one of yours, an enemy that has struck, or an enemy. Not one of yours
+  that has struck: she has given her word, and can't be manned again until the enemy takes her. The sheet shows both ships'
   hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship keeps
   at least 5 hands, or one more than she'd strike at if that's more. A struck ship needs as many aboard to be taken,
   and your men already aboard her, or held in her hold, count. The order is carried out when you set sail; tap the
@@ -285,10 +287,9 @@ a flag in her side's colours over her.
   boats away than it has ships still fighting (boats already away when you lose a ship carry on).
 * **Getting there.** Within 6 units of her, they swing across. Further off they take a boat, which pulls straight
   for her at 12 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
-  bring them back); everyone in her goes. If the ship she's bound for sinks, or is taken by someone else, she turns
-  back.
-* **Arriving.** Hands sent to one of your ships join her crew. A ship of yours that struck hoists her colours again
-  if she then has the hands and guns to fight. On an enemy that struck, they take possession of her, and her people go
+  bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
+  yours that strikes, she turns back.
+* **Arriving.** Hands sent to one of your ships join her crew. On an enemy that struck, they take possession of her, and her people go
   below as prisoners however many they are. On an enemy still fighting, or a ship of yours the enemy holds, they
   board her and fight for her. That's a gamble, so Send asks twice: her guns and muskets play on them all the way,
   and with no line back to their own ship they yield if they're fewer than half the hands on her deck. Against a
@@ -296,7 +297,7 @@ a flag in her side's colours over her.
 * **Boats under fire.** Enemy guns fire at a boat (a gun or two at a time). A round shot will very likely sink her and
   kill some of the men; chain shot seldom does much; grape kills men in her as on a deck. Men left alive when she
   sinks go onto a raft. An enemy ship that runs into a boat gets her men aboard: they board her and fight.
-* **The computer** sends hands to take a struck enemy, to man a struck ship of its own, or to help a ship short of
+* **The computer** sends hands to take a struck enemy, or to help a ship short of
   hands, if it can spare them and no enemy ship is close by. It boards an enemy this way only when she's near and
   down to a dozen hands or fewer, and it can send two and a half times as many.
 

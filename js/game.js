@@ -1241,7 +1241,6 @@ export class Game {
     let what;
     if (hostile) what = to.alive ? 'to board her and fight for her' : 'to fight her prize crew for her';
     else if (to.alive) what = 'to join her crew';
-    else if (to.team === team) what = to.board.workingGuns > CREW.strikeGuns ? 'she hoists her colours again' : 'her guns are gone: she stays struck';
     else what = 'to take her: her people go below';
     // Against a ship that fights back: her guns and muskets play on them all the way.
     const warn = hostile ? (mode === 'boat' ? ' Her guns will fire on the boat.' : '') + ' Too few, and they must yield.' : '';
@@ -1799,12 +1798,6 @@ export class Game {
           const p = this.#project(e.x, 0, e.y);
           if (e.boarding) this.ui.popup(`${e.count} boarder${e.count === 1 ? '' : 's'} aboard!`, p.x, p.y - 20, 'raked');
           else this.ui.popup(`${e.count} hand${e.count === 1 ? '' : 's'} join her`, p.x, p.y - 20, 'sails');
-          break;
-        }
-        case 'rehoisted': {
-          this.audio.bell();
-          const p = this.#project(e.ship.x, 30, e.ship.y);
-          this.ui.popup('Colours hoisted again!', p.x, p.y - 40, 'big');
           break;
         }
         case 'rescued': {

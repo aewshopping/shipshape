@@ -1029,7 +1029,7 @@ export class Shipboard {
     let k = 0;
     for (const d of this.onDeck()) {
       if (d.alive || d.gone || d.swing || d.prisoner || d.raft) continue;
-      const drag = d.care?.drag ?? (!!d.aboard || d.wounds >= SURGEON.maxWounds);
+      const drag = d.care?.drag ?? this.#pastSaving(d);
       const p = this.#surgeonSpot(d);
       add(rank('surgeon') + (drag ? 0.3 : 0) + (k++) * 1e-4, slot(`sg${d.team}${d.id}`, 'surgeon', p.x, p.y, d, 'surgeon'));
     }
@@ -1159,6 +1159,15 @@ export class Shipboard {
   }
 
   /**
+   * Is fallen man `d` one her surgeons won't work on: a boarder, one of the
+   * people she had before she was taken and sailed as a prize (her captain's
+   * side is not theirs), or one already brought round as often as he can be?
+   */
+  #pastSaving(d) {
+    return !!d.aboard || d.team !== this.captain.team || d.wounds >= SURGEON.maxWounds;
+  }
+
+  /**
    * A surgeon at the side of fallen man `d`, doing `work` seconds of his
    * work (fewer, if he's wounded himself). One of hers who can still be saved
    * he works on for `SURGEON.reviveTime`, and then either he comes round or
@@ -1167,7 +1176,7 @@ export class Shipboard {
    */
   #tend(c, d, work) {
     if (!d || d.alive || d.gone) return;
-    const care = d.care ?? (d.care = { t: 0, drag: !!d.aboard || d.wounds >= SURGEON.maxWounds });
+    const care = d.care ?? (d.care = { t: 0, drag: this.#pastSaving(d) });
     if (!care.drag) {
       care.t += work;
       if (care.t < SURGEON.reviveTime) return;

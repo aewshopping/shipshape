@@ -12,8 +12,7 @@
 //   5. sets her crew's order of duties: holed, the leaks before the surgeons;
 //      sinking, before the guns too,
 //   6. sends hands across (`planTransfers`) to take possession of an enemy that
-//      has struck, to man a struck ship of her own again, or to help a consort
-//      short of hands, when she can spare them and no enemy lies in the way;
+//      has struck, or to help a consort short of hands, when she can spare them and no enemy lies in the way;
 //      and boards a near enemy with only a handful of hands left from a boat,
 //      with numbers enough to carry her even with her captain standing.
 //
@@ -24,7 +23,7 @@
 // the fight goes on it sails as one of its own if she can fight (`planPrize`),
 // otherwise it scuttles her.
 
-import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, DUTIES, HOLD, AI_DUTIES, CREW } from './config.js';
+import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, DUTIES, HOLD, AI_DUTIES } from './config.js';
 import { minCrewOf } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { arcTarget } from './ship.js';
@@ -427,8 +426,8 @@ const BOAT_BOARD = { hands: 12, near: 70, odds: 2.5 };
 
 /**
  * Hands to send across this turn (`me.orders.transfers`): to take possession
- * of an enemy that has struck (the best prize), to man again one of her own
- * that struck with guns still to fight, or to a consort short of hands. Only
+ * of an enemy that has struck (the best prize), or to a consort short of
+ * hands (never to one of her own that has struck: her colours stay down). Only
  * hands she can spare while keeping `KEEP_HANDS` of her complement, only
  * where no enemy ship lies close by her goal, and never a second party where
  * one of hers is already on its way (nor a boat beyond her side's share). An enemy still fighting is boarded this
@@ -464,9 +463,6 @@ export function planTransfers(me, ships, boarding) {
     } else if (s.surrendered && s.team !== me.team) {
       n = terms.min + 2;
       value = 3;
-    } else if (s.surrendered && s.team === me.team && s.board.workingGuns > CREW.strikeGuns) {
-      n = Math.max(terms.min, minCrewOf(s) + 4 - terms.toCount);
-      value = 2;
     } else if (s.alive && s.team === me.team && s.board.crewAlive < minCrewOf(s) + 6 && me.board.crewAlive > s.board.crewAlive + 12) {
       n = Math.floor((me.board.crewAlive - s.board.crewAlive) / 3);
       value = 1;

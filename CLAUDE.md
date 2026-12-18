@@ -186,12 +186,13 @@ code is expected to match it.
   her (fast, no player control), takes up a new goal (`retarget`, any ship afloat), turns her back to the sender or
   the nearest friend if the goal sinks or changes hands (`#bound`, by `op.held`, her side when they set out;
   `#haven`), and makes any enemy ship that touches her her goal (`boatFouled`): her men board. `#landed` enlists them
-  in a friend (a struck ship of their own rehoists her colours, `retake`, if she then has hands and guns enough),
+  in a friend (never one of their own side struck to nobody: `canReceive` refuses her, `#bound` turns a party back
+  if she strikes meanwhile, and her colours stay down; only once the enemy has taken her may her side win her back),
   sends them in as boarders on a ship the enemy holds (cut off, so `#surrender` makes them yield if too few), or takes
   possession of a struck ship (`#capture`) whatever her numbers. Guns fire at a boat only when no ship bears
   (`Combat.#atBoats`, at most `gunsAt` guns a boat); a ball through her goes to `boatHit`, which kills men and may
   sink her (survivors to a raft). Events: `transfer`, `boatAway`, `boatHit`, `boatSunk`, `boatFouled`, `boatTurned`,
-  `boatBack`, `boatHome`, `transferred` (`boarding` if they went in as boarders), `rehoisted`. The AI sends hands in
+  `boatBack`, `boatHome`, `transferred` (`boarding` if they went in as boarders). The AI sends hands in
   `ai.planTransfers` (boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI, Transfer
   (`game.startTransfer`) rings the ships she may send to (`picking`, `#drawTransfers`); a tap opens the sheet
   (`ui.showSheet`: both ships' crews side by side, chips that open each one's condition panel, `#zoom`); a tap on her
