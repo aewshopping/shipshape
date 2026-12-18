@@ -81,9 +81,9 @@ Controls work with touch, mouse or pen.
   the wheel"), and her shot buttons lose their red and green. Tap the button again to take her back at any time. In
   a fleet he keeps her in the line and fights her guns and crew; she can't be the flagship. A ship's wheel beside
   her flag on the map (from far off) and on her tab or card marks her.
-* **The weather gauge.** The dial in the turn box shows how the battle stands: the needle leans to blue as the
-  Kestrel's side gets the better of it, to red for the Black Gannet's, and stands upright in an even fight; beside it
-  is the leader's share. Whatever a side has counts, however it came by it, prizes included: 1 for each man standing,
+* **The weather gauge.** The dial between the two cards at the top shows how the battle stands: the needle leans to
+  blue as the Kestrel's side gets the better of it, to red for the Black Gannet's, and stands upright in an even
+  fight. Whatever a side has counts, however it came by it, prizes included: 1 for each man standing,
   2½ for each gun still mounted, and for each ship up to 20 for her hull (less as her hold fills) and 15 for her
   canvas. Prisoners count for nobody, nor does a ship going down or struck with nobody yet to take her.
 * **It's not over until it's over.** The battle goes on while both sides are still in the fight: holding a ship
@@ -118,7 +118,7 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   shown to the other before the ships sail, nor where he deploys. The Kestrel's captain always plans first.
 * **Watch together.** Both squadrons sail at once, each plotted course shown. When the turn has played out the ships
   wait while you look over the damage; **Next Turn** (or Enter) brings up the next handover.
-* **Whose turn it is.** The screen border, turn box and big button are blue while the Kestrel's captain plans, red
+* **Whose turn it is.** The screen border and big button are blue while the Kestrel's captain plans, red
   while the Black Gannet's does, and grey while the ships sail.
 * **Rematches.** The result screen keeps a running score while you play on with the same admirals.
 

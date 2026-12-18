@@ -292,7 +292,6 @@ export class Game {
     this.resize();
     this.#setupBattle();
     this.ui.setGo({ enabled: false, label: 'Set Sail' });
-    this.ui.setPhase(null);
     this.#title();
   }
 
@@ -704,7 +703,6 @@ export class Game {
     this.#showFollow();
     this.views.forEach((v) => { v.hidden = v.ship.team !== team; });
     this.#showNames();
-    this.ui.setPhase(this.fleetOf(team).length > 1 ? 'Place your ships: drag, or turn by the knob' : 'Place your ship: drag, or turn by the knob');
     this.ui.setGo({ enabled: true, label: two && this.deployQueue.length ? 'Hand Over' : 'Ready', progress: 0 });
     this.ui.setActiveCard(two ? team : null);
     this.ui.setStage(two ? team : null);
@@ -964,7 +962,6 @@ export class Game {
       return;
     }
     this.phase = 'prizes';
-    this.ui.setPhase(null);
     this.ui.setGo({ enabled: false, label: 'Prizes', progress: 0 });
     this.#askPrize(asked, then);
   }
@@ -1116,7 +1113,6 @@ export class Game {
       // plot, only the turn to watch.
       this.planner = this.fleetOf(team)[0] ?? this.squadron(team)[0];
       this.#frameCamera(true);
-      this.ui.setPhase(null);
       this.ui.setGo({ enabled: true, label: 'Fight On', progress: 0 });
       this.ui.setActiveCard(null);
       this.ui.setStage(two ? 'watch' : null);
@@ -1166,7 +1162,6 @@ export class Game {
     this.selected[ship.team] = ship;
     this.#refreshPlan();
     if (was && was !== ship && this.overlays.get(was)?.visible) this.#plotFor(was);
-    this.ui.setPhase(null); // the turn box shows the weather gauge
     this.#showNames();
     if (refit && this.deck.isOpen) this.deck.show(ship.team);
   }
@@ -1367,7 +1362,6 @@ export class Game {
     this.acc = 0;
     for (const s of this.ships) s.beginTurn();
     this.waterMarks = new Map(this.ships.map((s) => [s, s.board.water]));
-    this.ui.setPhase(null);
     this.ui.setGo({ enabled: false, label: 'Sailing', progress: 0, sailing: true });
   }
 
@@ -1416,15 +1410,6 @@ export class Game {
       // brings up the battle report.
       this.phase = 'ending';
       this.goGuard = this.time + 1; // a stray tap as the button changes shouldn't skip it
-      const fate = (s) => (this.#taken(s) ? `Boarders carry the ${s.name}!` : s.struck ? `${s.name} strikes her colours!` : `${s.name} is sinking!`);
-      const won = this.#victor();
-      const lostSide = won === 'player' ? 'enemy' : 'player';
-      let text = 'All ships are lost!';
-      if (won && this.settings.fleet === 1) text = fate(this.squadron(lostSide)[0]);
-      else if (won && this.mode === 'one') text = won === 'player' ? 'The enemy squadron is beaten!' : 'Your squadron is beaten!';
-      else if (won) text = `${this.admiralOf(won)} wins the day!`;
-      else if (this.settings.fleet === 1) text = 'Both ships are lost!';
-      this.ui.setPhase(text);
       this.ui.setGo({ enabled: true, label: 'Results', progress: 0 });
       this.ui.setActiveCard(null);
       this.ui.setStage(this.mode === 'two' ? 'review' : null);
@@ -1436,7 +1421,6 @@ export class Game {
       this.phase = 'review';
       this.goGuard = this.time + 0.6; // a stray tap as the button changes shouldn't skip it
       this.ui.setStage('review');
-      this.ui.setPhase(null);
       this.ui.setGo({ enabled: true, label: 'Next Turn', progress: 0 });
       return;
     }
@@ -1690,7 +1674,8 @@ export class Game {
       return;
     }
     this.picking = { from, targets };
-    this.ui.setPhase('Tap the ship to send hands to');
+    const at = this.#project(from.x, 0, from.y);
+    this.ui.notice('Tap the ship to send hands to', at.x, at.y - 40, 'sails');
     this.idle = Infinity;
   }
 
@@ -1794,7 +1779,8 @@ export class Game {
       && !this.views[this.ships.indexOf(s)]?.gone);
     if (!targets.length) return;
     this.picking = { from: op.from, targets, boat };
-    this.ui.setPhase('Tap her new ship');
+    const at = this.#project(boat.x, 0, boat.y);
+    this.ui.notice('Tap her new ship', at.x, at.y - 40, 'sails');
     this.idle = Infinity;
   }
 

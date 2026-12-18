@@ -240,41 +240,37 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .card .fill.low { background: var(--gold); }
 .card .fill.critical { background: #ff2d2d; animation: pulse 0.8s infinite alternate; }
 
+/* The turn box is only the weather gauge: the balance of the battle, the player's side to port (blue), the
+   enemy's to starboard (red). No panel behind it and no words: it stands on the sea between the cards. */
 #turn-indicator {
   flex: 0 0 auto;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  text-align: center;
-  background: var(--panel);
-  border-radius: 14px;
-  padding: 8px 14px;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  align-self: center;
+  width: 72px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
 }
-
-#turn-label { font-size: 18px; font-weight: 800; white-space: nowrap; flex: none; }
-#phase-label { font-size: 16px; color: var(--ink-dim); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-
-/* The weather gauge: the balance of the battle, the player's side to port (blue), the enemy's to starboard (red). */
-#meter { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
-#meter.hidden, #phase-label.hidden { display: none; }
-#meter svg { display: block; flex: none; }
+#turn-indicator svg { display: block; width: 100%; height: auto; }
 .meter-port { fill: var(--player); }
 .meter-stbd { fill: var(--enemy); }
 .meter-face { fill: #082a40; }
 .meter-tick { fill: var(--ink); }
 .meter-needle { stroke: var(--gold); stroke-width: 3; stroke-linecap: round; transform-box: view-box; transform-origin: 30px 26px; transition: transform 0.8s ease-out; }
 .meter-hub { fill: var(--gold); }
-.meter-num { font-size: 16px; font-weight: 800; min-width: 3.2em; text-align: left; white-space: nowrap; }
-.meter-num.player { color: var(--player); }
-.meter-num.enemy { color: var(--enemy); }
 @media (prefers-reduced-motion: reduce) { .meter-needle { transition: none; } }
 
 @media (max-width: 560px) {
-  #hud { flex-wrap: wrap; }
-  #turn-indicator { order: -1; flex-basis: 100%; display: flex; justify-content: center; gap: 12px; align-items: center; padding: 6px 12px; }
+  #hud { gap: 6px; }
+  #turn-indicator { width: 56px; }
   .card { max-width: none; }
+}
+/* A narrow phone: the gauge between the cards leaves them less room, so their padding gives a little. */
+@media (max-width: 400px) {
+  #turn-indicator { width: 48px; }
+  .card { padding: 7px 8px 9px; }
+  .card.fleet { padding: 4px; }
+  .card-name { font-size: 16px; }
+  .ship-tab { flex-basis: 28px; }
+  .card-open { margin-left: 4px; }
+  .card.enemy .card-open { margin: 0 4px 0 2px; }
 }
 
 /* ---------- Controls ---------- */
@@ -830,7 +826,6 @@ body.two[data-stage] #stage-frame {
   pointer-events: none;
   border: 5px solid var(--stage);
 }
-body.two[data-stage] #turn-indicator { box-shadow: inset 0 0 0 3px var(--stage); }
 
 body.two[data-stage="player"] #btn-go,
 .handover.player .btn {

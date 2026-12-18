@@ -308,7 +308,7 @@ code is expected to match it.
   mode goes to phase `'ending'`: like `'review'`, nothing moves (the sim
   stops; only `combat` events, such as a prize scuttled, are still handled), so the captains can look over the carnage, and only **Results** (`#finish`, phase `'over'`) brings up the report. ↻ (`restart`)
   abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
-  colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
+  colours the screen border and big button from it, so the players can always tell whose turn it is.
 * **Deployment** (`DEPLOY` in `config.js`, `fleet.js`). `#setupBattle` makes each side's `Zone` (`deployZones`, a
   random bearing, `DEPLOY.gap` of open water between) and lays its squadron in line ahead in it (`layDefault`, not a
   fleet). `start` goes to phase `'deploy'` (`#beginDeploy`): the computer places its ships at once
@@ -368,14 +368,14 @@ code is expected to match it.
   each big flash (`Effects.drawGlow`, `GLOW`), both additive (`'lighter'`). Clouds' shadows and the swell are fainter
   (`MOON_SHADE`, `SWELL_MOON`). The panels' crew portraits stay in daylight colours (`portrait` paints a day sheet
   once for them all).
-* **The weather gauge** (`#meter` in the turn box, `ui.setMeter`, kept up each frame by `game.#gauge`) shows the
+* **The weather gauge** (`#turn-indicator`, the turn box: only the dial, on the sea between the cards, no panel and no
+  words, not even the turn; `ui.setMeter`, kept up each frame by `game.#gauge`) shows the
   player's side's share of the battle's strength, `balance` in `ship.js`: `strength(ships, team)` counts `SCORE.hand`
   for each of the side's men alive and free wherever he is (not a prisoner, nor idling on a ship struck to nobody),
   and each ship the side holds (`ship.side`) at her `worth` (`SCORE.gun` a gun mounted, and by her `size`, from
   `SHIP.size`, `SCORE.hull` as dry and `SCORE.sails` as whole as she is). Whatever a side holds counts in full,
-  prizes too. A new kind of ship needs only her `size` (her men and guns count themselves). The turn box shows words
-  (`ui.setPhase(text)`) only where a step wants them (placing ships, picking a ship, the battle's verdict);
-  `setPhase(null)` brings the gauge back.
+  prizes too. A new kind of ship needs only her `size` (her men and guns count themselves). The turn and the balance
+  in words are only its `aria-label` and title (`setTurn`); a prompt for a tap (picking a ship) is a `ui.notice`.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
   **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
