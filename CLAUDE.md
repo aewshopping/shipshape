@@ -319,7 +319,11 @@ code is expected to match it.
   **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
 * **Firing arcs** (`ArcDisplay` in `overlay.js`) are drawn lightly, like bearings pencilled on a chart: a wash that
   gathers only toward the edge of her reach, a tick at each end, and the edge a fine line, solid as far as the battery
-  is loaded (`setReload`) and dotted beyond. Keep them quiet: they lie over the ships' sea.
+  is loaded (`setReload`) and dotted beyond, at full strength while planning and fading to `ARC_SAILING` while the
+  ships sail (`game.arcFade`). The plotting is drawn the same quiet way: the ghost a dashed outline of her hull and
+  sails (`ShipArt#ghost`), the ring you drag her by a fine gold line with four ticks off her bow, stern and beams,
+  breathing in brightness, not size (its drawn size is its grip, `handleRadius`). Keep them quiet: they lie over the
+  ships' sea.
 * **Button pictures** (`icons.js`) are pixel art painted once into SVG cells (`paint`, `brass`, `ball`), brass lit
   from the upper left for the ship's gear and iron for the shot, drawn at a whole number of CSS pixels a cell (16
   cells in 32 px). The bottom row's buttons are squared off like the trumpet (`.icon-btn`).

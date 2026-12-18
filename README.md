@@ -38,7 +38,7 @@ Controls work with touch, mouse or pen.
 
 ## How it plays
 
-* **Plan.** Drag the glowing ring (the ghost ship) to where your ship will be at the end of the turn. It snaps to
+* **Plan.** Drag the gold ring (round the ghost ship) to where your ship will be at the end of the turn. It snaps to
   the nearest position she can reach. The pale fan shows everywhere you can reach this turn, the faint amber fan
   everywhere the **enemy** can.
 * **Speed vs. turning.** A short move is slow and turns more sharply; a long move is fast but turns gently. At

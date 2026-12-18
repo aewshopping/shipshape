@@ -316,39 +316,43 @@ export class PlanOverlay {
     for (const side of SIDES) this.markers[side].arc.draw(ctx, cam);
     this.#course(ctx, cam);
 
-    // The ghost: where she'll be when the turn is done.
+    // The ghost: where she'll be when the turn is done, pencilled in lightly and held still.
     const g = cam.toScreen(end.x, end.y);
     if (this.ship) {
-      ctx.globalAlpha = 0.75 + Math.sin(time * 3) * 0.1;
+      ctx.globalAlpha = 0.7;
       this.art.draw(ctx, this.ship, { x: g.x, y: g.y, rot: end.heading, s: cam.scale, time, ghost: true });
       ctx.globalAlpha = 1;
     }
+    if (this.reveal) return;
 
-    // The gold ring you drag her by, breathing gently; a smaller, still white one round a ship not in hand.
-    if (!this.reveal && !this.primary) {
-      const r = this.handleRadius * 0.7 * cam.scale;
+    // The ring you drag her by: a fine gold line with four short ticks off her bow, stern and
+    // beams, like a compass ring, breathing in its brightness rather than its size; brighter
+    // while held. A ship not in hand has a fainter white one. A dark hairline under each
+    // keeps it clear of a bright sea.
+    const held = this.dragging === 'ghost';
+    const r = this.handleRadius * cam.scale * (this.primary ? (held ? 1.06 : 1) : 0.7);
+    const ticks = this.primary ? Math.max(5, r * 0.18) : 0;
+    const path = () => {
       ctx.beginPath();
       ctx.arc(g.x, g.y, r, 0, TAU);
-      ctx.lineWidth = 5.5;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.stroke();
-    } else if (!this.reveal) {
-      const pulse = this.dragging === 'ghost' ? 1.12 : 1 + Math.sin(time * 4) * 0.06;
-      const r = this.handleRadius * pulse * cam.scale;
-      ctx.beginPath();
-      ctx.arc(g.x, g.y, r, 0, TAU);
-      ctx.fillStyle = 'rgba(255, 207, 90, 0.16)';
-      ctx.fill();
-      ctx.lineWidth = Math.max(4, r * 0.14) + 2.5;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.lineWidth = Math.max(4, r * 0.14);
-      ctx.strokeStyle = this.dragging === 'ghost' ? '#ffd76a' : '#ffcf5a';
-      ctx.stroke();
-    }
+      for (let k = 0; k < 4; k++) {
+        const a = end.heading + (k * Math.PI) / 2;
+        if (!ticks) break;
+        ctx.moveTo(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r);
+        ctx.lineTo(g.x + Math.cos(a) * (r + ticks), g.y + Math.sin(a) * (r + ticks));
+      }
+    };
+    ctx.lineCap = 'round';
+    path();
+    ctx.globalAlpha = this.primary ? 0.35 : 0.25;
+    ctx.lineWidth = this.primary ? 4.5 : 3.5;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.globalAlpha = !this.primary ? 0.6 : held ? 1 : 0.8 + Math.sin(time * 3) * 0.12;
+    ctx.lineWidth = this.primary ? 2.5 : 1.8;
+    ctx.strokeStyle = !this.primary ? '#ffffff' : held ? '#ffd76a' : '#ffcf5a';
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   /** Bearing markers: drawn last, over the ships, so they're never lost under a hull. */

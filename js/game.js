@@ -55,6 +55,10 @@ function loadSpeed() {
 }
 /** Frames a second while nothing on the map is moving (planning, between turns): the sea barely stirs, and it saves the battery. */
 const IDLE_FPS = 30;
+// The firing arcs at full strength while the captains plan, fading back to this share of it while the ships sail
+// (so the action shows through), over about `ARC_FADE` seconds either way.
+const ARC_SAILING = 0.3;
+const ARC_FADE = 0.6;
 // How far from her middle anything of a raft (her timbers, jury mast and people) or a boat (her oars and pennant) is
 // drawn, in world units, and then screen pixels (her people standing up): one further off the screen isn't drawn.
 const RAFT_SIGHT = 20;
@@ -85,6 +89,7 @@ export class Game {
     this.ships = [];
     this.views = [];
     this.arcs = [];
+    this.arcFade = 1; // how strongly the firing arcs are drawn, easing between planning and sailing
     this.phase = 'title';
     this.mode = 'one';        // 'one': you against the computer; 'two': two captains taking turns on one screen
     this.planner = null;      // the ship whose orders are being given
@@ -1890,6 +1895,8 @@ export class Game {
     // colours for the captain giving orders (you, against the computer), amber for
     // his opponent. Two captains watching a turn together both see their colours.
     const viewer = this.mode === 'one' ? 'player' : this.phase === 'planning' ? this.planTeam : null;
+    const fadeTo = this.phase === 'planning' ? 1 : ARC_SAILING;
+    this.arcFade += Math.sign(fadeTo - this.arcFade) * Math.min(Math.abs(fadeTo - this.arcFade), ((1 - ARC_SAILING) * dt) / ARC_FADE);
     this.ships.forEach((s, i) => {
       const own = !viewer || s.team === viewer;
       for (const [arc, on] of [[this.arcs[i].own, own], [this.arcs[i].foe, !own]]) {
@@ -1899,7 +1906,7 @@ export class Game {
         arc.setPose(s.x, s.y, s.heading);
         arc.setReload(
           { port: s.reloadFraction('port'), starboard: s.reloadFraction('starboard') },
-          this.phase === 'planning' ? 1 : 0.6,
+          this.arcFade,
         );
       }
     });

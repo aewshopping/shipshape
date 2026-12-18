@@ -896,27 +896,27 @@ export class ShipArt {
     }
   }
 
-  /** The planned end of a move: a pale outline of her hull and sails (smooth lines, like the rest of the plotting). */
+  /** The planned end of a move: a faint dashed outline of her hull and her sails (smooth lines, like the rest of the plotting). */
   #ghost(ctx, ship, x, y, rot, s) {
     const T = (u, v) => [u * s, v * s];
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
     hullPath(ctx, T);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-    ctx.lineWidth = Math.max(1.5, s * 0.16);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = Math.max(1.2, s * 0.12);
+    ctx.setLineDash([Math.max(3, s * 0.5), Math.max(3, s * 0.4)]);
     ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
     for (const m of ship.board.masts) {
       if (!m.up) continue;
       const half = m.yard * Math.max(0.2, m.cloth);
       ctx.beginPath();
       ctx.moveTo(...T(m.x - 0.1, -half));
       ctx.quadraticCurveTo(...T(m.x - 0.1 + 2.5, 0), ...T(m.x - 0.1, half));
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-      ctx.fill();
       ctx.stroke();
     }
     ctx.restore();
