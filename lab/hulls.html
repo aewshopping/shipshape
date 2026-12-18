@@ -22,6 +22,7 @@
 <script type="module">
 import { RAMPS as R } from '../js/palette.js';
 import { drawMan } from '../js/crewArt.js';
+import { HELM, HOLD } from '../js/config.js';
 
 // A world unit is 5.5 pixels of art, as in the game; the masts and guns stand where they do in the game.
 const U = 5.5;
@@ -38,6 +39,9 @@ const OPTIONS = [
     x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -7, fc: 12, rig: 0.9 },
   { name: 'B2. Frigate, second try', note: 'The quarterdeck now breaks forward of the mizzen sail, so its edge and ladders show under sail. Pennant at the main masthead, ensign at the stern beside the lantern, shot in pyramids, longer guns.',
     x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -4.2, fc: 12, rig: 0.9, colours: true },
+  { name: 'B3. Frigate, third try', note: 'The quarterdeck breaks where the second gun pair stood, and that pair moves forward of it: one gun a side on the quarterdeck. The wheel and both chain pumps where the game puts them.',
+    x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -5.6, fc: 12, rig: 0.9, colours: true, latest: true,
+    guns: [-10.5, -3.6, -0.1, 5.1, 10.3], ladderY: 2.1 },
   { name: 'C. Sloop of war', note: 'Beam 8.8: about 3.9 to 1. Rounded run aft, curving bow; a quarterdeck only.',
     x0: -16.5, tr: 2.8, run: 9, B: 4.4, xb: -1, bow: 17.8, p: 1.5, qd: -8, fc: null, rig: 0.85 },
   { name: 'D. Clipper-built', note: 'Beam 8.4: 4 to 1. Narrow stern and a long, sharp entry: the most streamlined, and the most crowded.',
@@ -59,13 +63,33 @@ function half(o, x) {
 /** Her ladders: two at the break of each raised deck, going down toward the waist. */
 function ladders(o) {
   const L = [];
-  const y = Math.min(o.B - 1.9, 2.4);
+  const y = o.ladderY ?? Math.min(o.B - 1.9, 2.4);
   if (o.qd != null) for (const s of [-1, 1]) L.push({ x0: o.qd, dir: 1, y: s * y });
   if (o.fc != null) for (const s of [-1, 1]) L.push({ x0: o.fc, dir: -1, y: s * Math.min(y, half(o, o.fc) - 1.6) });
   return L;
 }
 
 const HATCH = { x: 2.2, l: 3.4, w: 2.2 };
+
+/** A chain pump at (dx, dy) from its middle, its brake along `turn`, as the game paints it. */
+function pumpAt(dx, dy, turn, sx, sy) {
+  const r = Math.hypot(dx, dy);
+  if (r > 0.9) return null;
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  const u = dx * c + dy * s;
+  const v = -dx * s + dy * c;
+  const sv = -sx * s + sy * c;
+  const lit = r > 0 ? (dx * sx + dy * sy) / r : 0;
+  if (r < 0.2) return ['gold', lit > 0.2 ? 3 : 2];
+  if (Math.abs(v) < 0.12 && Math.abs(u) < 0.86) return ['wood', v * sv > 0 ? 5 : 3];
+  if (Math.abs(u) > 0.68 && Math.abs(u) < 0.86 && Math.abs(v) < 0.36) return ['wood', 4];
+  if (r < 0.58) {
+    if (r > 0.44) return ['iron', lit > 0.3 ? 2 : 1];
+    return ['wood', lit > 0.3 ? 5 : lit < -0.3 ? 3 : 4];
+  }
+  return null;
+}
 
 /** What her deck shows at (lx, ly): [ramp, tone], or null for the sea. */
 function deckAt(o, i, j, lx, ly, team) {
@@ -121,9 +145,14 @@ function deckAt(o, i, j, lx, ly, team) {
     const r2 = (lx - m.x) ** 2 + ly ** 2;
     if (r2 < 0.42) return ['wood', r2 < 0.1 && lx < m.x ? 5 : 2];
   }
-  // The wheel, athwartships, on her quarterdeck.
-  if (Math.abs(lx + 12.4) < 0.18 && Math.abs(ly) < 0.9) return Math.abs(ly) < 0.2 ? ['gold', 2] : ['wood', 1];
-  if (Math.abs(lx + 13.4) < 0.3 && Math.abs(ly) < 0.3) return ['gold', 1]; // binnacle
+  // The wheel, athwartships on her quarterdeck where the game has it, the binnacle just forward of it.
+  if (Math.abs(lx - HELM.x) < 0.2 && Math.abs(ly) < 0.62) return Math.abs(ly) < 0.14 ? ['gold', 2] : ['wood', Math.abs(ly) > 0.48 ? 1 : 3];
+  if (Math.abs(lx - HELM.x - 0.9) < 0.3 && Math.abs(ly) < 0.3) return ['gold', 1];
+  // The two chain pumps, where the game has them.
+  for (const [px, py, turn] of HOLD.pumps) {
+    const q = pumpAt(lx - px, ly - py, turn, -0.6, -0.8);
+    if (q) return q;
+  }
   // Planking: raised decks lighter, seams every few pixels, butts staggered.
   const row = Math.floor(j / 3);
   if (j % 3 === 2) return ['wood', raised ? 3 : 2];
@@ -187,20 +216,15 @@ function gunAndShot(g, o, x, side) {
   put('iron', 3, cx - 1, y0, 1, len);
   put('iron', 0, cx - 1, inb, 2, 1); // the cascabel
   put('ink', 0, cx - 1, out, 2, 1);  // the muzzle
-  // Shot stacked in a pyramid just forward of her, seen from above: four faces, lit to the sun's side, the
-  // hollows between the balls darker, the top ball brightest, and its shadow falling away from the sun.
+  // Shot piled in a small pyramid just forward of her, seen side on like the men: four balls, three on them,
+  // two, then one, each ball's top lit and the hollows between them dark.
   const sx = cx + 5;
-  const sy = yRail - side * 6 - 3;
-  for (let b = 0; b < 7; b++) for (let a = 0; a < 7; a++) {
-    if ((a === 0 || a === 6) && (b === 0 || b === 6)) continue;
-    const e = Math.min(a, b, 6 - a, 6 - b);
-    let t = a === 3 && b === 3 ? 4 : e === b || e === a ? 3 : 1;
-    if (e === 0 && (a + b) % 2) t--; // the bottom tier's balls, each round against the deck
-    else if (e === 1 && t === 1) t = 2;
-    put('iron', t, sx + a, sy + b);
-  }
-  put('wood', 1, sx + 7, sy + 1, 1, 6);
-  put('wood', 1, sx + 1, sy + 7, 7, 1);
+  const sy = yRail - side * 6 + 1; // the foot of the pile
+  const PILE = ['...h...', '..hdh..', '.hdhdh.', 'hdhdhdh'];
+  PILE.forEach((row, r) => [...row].forEach((ch, k) => {
+    if (ch !== '.') put('iron', ch === 'h' ? 3 : 1, sx + k, sy - PILE.length + r);
+  }));
+  put('wood', 2, sx + 1, sy, 7, 1); // its shadow on the deck
 }
 
 /** Her stern lantern, hung out over the taffrail on a bracket. */
@@ -258,14 +282,19 @@ function colours(g, o) {
 function crew(o) {
   const L = ladders(o)[0];
   const men = [
-    { id: 0, captain: true, x: -11, y: -1.6, view: 'right', frame: 'stand' },
-    { id: 1, x: -12.4, y: 1.0, view: 'back', frame: 'stand' }, // at the wheel
+    { id: 0, captain: true, x: -9, y: -1.4, view: 'right', frame: 'stand' },
+    { id: 1, x: HELM.stand, y: 0.3, view: 'right', frame: 'stand' }, // at the wheel, facing forward
+    // Two hands at the brake of each pump.
+    { id: 30, x: HOLD.pumps[1][0] - 1.05, y: 1.0, view: 'back', frame: 'work1' },
+    { id: 31, x: HOLD.pumps[1][0] + 0.95, y: 1.0, view: 'back', frame: 'work2' },
+    { id: 32, x: HOLD.pumps[0][0], y: -1.1, view: 'front', frame: 'work1' },
+    { id: 33, x: HOLD.pumps[0][0], y: 1.6, view: 'back', frame: 'work2' },
     { id: 2, x: L.x0 + 0.7, y: L.y, view: 'left', frame: 'walk1', climb: true },
-    { id: 3, x: HATCH.x + 0.4, y: 0, view: 'right', frame: 'walk2', below: 0.45 },
+    { id: 3, x: HATCH.x + 0.4, y: 0, view: 'right', frame: 'walk2' }, // on the stair down: whole until he's gone below
     { id: 4, x: 1.5, y: 2.2, view: 'front', frame: 'stand' },
   ];
   let id = 5;
-  for (const gx of GUNS) {
+  for (const gx of o.guns ?? GUNS) {
     for (const side of [-1, 1]) {
       const hw = half(o, gx);
       if (hw < 2.3) continue;
@@ -280,7 +309,7 @@ function crew(o) {
 function picture(o, K, sails) {
   const deck = paint((i, j, lx, ly) => deckAt(o, i, j, lx, ly, 'blue'));
   const dg = deck.getContext('2d');
-  for (const x of GUNS) for (const s of [-1, 1]) gunAndShot(dg, o, x, s);
+  for (const x of o.guns ?? GUNS) for (const s of [-1, 1]) gunAndShot(dg, o, x, s);
   lantern(dg, o);
   const shadow = paint((i, j, lx, ly) => (deckAt(o, i, j, lx, ly, 'blue') ? ['sea', 2] : null));
   const rig = paint((i, j, lx, ly) => rigAt(o, lx, ly, 'canvas'));
@@ -295,11 +324,7 @@ function picture(o, K, sails) {
   for (const m of men) {
     const x = (OX + m.x * U) * K;
     const y = (OY + m.y * U) * K + 2 * K;
-    if (m.below) {
-      // Going down the hatch: only his top half shows over the coaming.
-      g.save(); g.beginPath(); g.rect(x - 6 * K, y - 8 * K, 12 * K, 8 * K * (1 - m.below)); g.clip();
-      drawMan(g, m, x, y, K, m.view, m.frame); g.restore();
-    } else drawMan(g, m, x, y, K, m.view, m.frame);
+    drawMan(g, m, x, y, K, m.view, m.frame);
   }
   if (sails) g.drawImage(rig, 0, 0, W * K, H * K);
   if (o.colours) {
@@ -311,7 +336,7 @@ function picture(o, K, sails) {
 }
 
 const out = document.getElementById('out');
-for (const o of OPTIONS.filter((o) => location.hash !== '#frigate' || o.colours)) {
+for (const o of OPTIONS.filter((o) => location.hash !== '#frigate' || o.latest)) {
   const row = document.createElement('section'); row.className = 'row';
   row.innerHTML = `<h2></h2><p></p><div class="pics"></div>`;
   row.querySelector('h2').textContent = o.name;
