@@ -11,7 +11,7 @@ export const SIM_STEP = 1 / 60;
 
 export const SHIP = Object.freeze({
   length: 34,
-  beam: 11,
+  beam: 9.6,            // a frigate's lines: long and lean, about three and a half beams to her length
   minSpeed: 8,          // units / second: the slowest she keeps full steerage (she can still stop)
   maxSpeed: 25,
   // Max heading change in one turn. A square-rigger can't pivot on the spot:
@@ -42,17 +42,39 @@ export const SHIP = Object.freeze({
 export const HULL = {
   top: 6,               // balls below this height can strike the hull
   bowStart: 0.5,        // fraction of half-length where the bow section begins
-  // Convex outline used for ship-to-ship collisions (x forward, y starboard).
+  // Her lines: the half-breadth of her deck along her length (`deckHalfWidth` in shipboard.js, which the
+  // painter uses too): her transom `transom` across at `stern`, her quarters filling out to her full `beam`
+  // over `run`, parallel sides to her `shoulder`, then a long fine entry to her `stem` (`fine`: the higher,
+  // the fuller her bow).
+  lines: Object.freeze({ stern: -16.5, transom: 3.6, run: 6, beam: 4.8, shoulder: 1, stem: 17.5, fine: 1.7 }),
+  // Convex outline used for ship-to-ship collisions (x forward, y starboard): a few corners on her lines,
+  // within a quarter unit of them; every corner costs in the hull tests each pair of ships runs each step.
+  // Keep it convex.
   outline: [
-    [-16.5, -5], [-12, -6], [5, -6], [11, -4.2], [17.5, 0],
-    [11, 4.2], [5, 6], [-12, 6], [-16.5, 5],
+    [-16.5, -3.6], [-13, -4.59], [3.5, -4.68], [12, -3.16], [16.5, -1.21], [17.5, 0],
+    [16.5, 1.21], [12, 3.16], [3.5, 4.68], [-13, 4.59], [-16.5, 3.6],
   ],
 };
+
+/**
+ * Her decks' fittings, in her own frame (units). The quarterdeck runs from her stern forward to `quarterdeck`
+ * and the forecastle from `forecastle` to her bow, each a step above the waist: hands go up and down by the
+ * ladders at each break, `ladders` [x of the break, y, which way it runs down toward the waist], `ladderRun`
+ * long. The main hatch, open, a stair going down into the hold; a grating over the hold forward of it.
+ */
+export const DECK = Object.freeze({
+  quarterdeck: -5.6,
+  forecastle: 12,
+  ladders: Object.freeze([[-5.6, -2.1, 1], [-5.6, 2.1, 1], [12, -1.56, -1], [12, 1.56, -1]]),
+  ladderRun: 1.4,
+  hatch: Object.freeze({ x: -3.45, l: 3, w: 2.2 }),   // middle, length fore and aft, breadth
+  grating: Object.freeze({ x: 3.2, l: 2.6, w: 2 }),
+});
 
 export const RIGGING = {
   xMin: -14,
   xMax: 12,
-  halfWidth: 8.5,       // square sails are wider than the hull
+  halfWidth: 7.7,       // square sails are wider than the hull
   hMin: 6.5,
   hMax: 33,
 };
@@ -76,7 +98,7 @@ export const GUNS = Object.freeze({
   reload: 7.0,          // seconds for a gun crew at its gun to reload it
   switchTime: 4.5,      // seconds to draw a loaded gun and reload it with the other shot
   perSide: 5,           // cannons per side
-  xs: [-10.5, -5.3, -0.1, 5.1, 10.3], // where the guns sit along the hull (local x)
+  xs: [-10.5, -3.6, -0.1, 5.1, 10.3], // where the guns sit along the hull (local x): one pair on the quarterdeck, four in the waist
   ballSpeed: 140,       // horizontal speed of a cannonball
   gravity: 80,          // purely visual arc height
   muzzleHeight: 3,
@@ -196,8 +218,9 @@ export const HELM = Object.freeze({
 export const HOLD = Object.freeze({
   capacity: 100,
   waterline: 2.2,       // a ball striking lower than this holes her below the waterline
-  pumps: [[12.6, 0, Math.PI / 2], [-14.4, 0, 0]], // x, y and the line of the brake (radians from fore and aft):
-                        // one pump forward, its brake athwartships, one aft (abaft the wheel); a shot can wreck one
+  pumps: [[12.6, 0, Math.PI / 2], [-7.1, 0, Math.PI / 2]], // x, y and the line of the brake (radians from fore and aft):
+                        // one on the forecastle, one on the quarterdeck just abaft its break, both brakes athwartships;
+                        // a shot can wreck one
   pumpCrew: 2,          // crew per pump
   pumpRate: 0.35,       // water per second pumped by each crew member
   plugRate: 0.0175,     // leak stopped per second by each carpenter (a pair works a leak: alone, he takes twice as long)...
@@ -249,9 +272,9 @@ export const AI_DUTIES = Object.freeze({
  * the turning power: the sails at either end do most of the steering.
  */
 export const MASTS = Object.freeze([
-  { name: 'Foremast', x: 7.5, area: 0.36, steer: 0.45, yard: 6.75 },
-  { name: 'Mainmast', x: -1, area: 0.42, steer: 0.2, yard: 7.75 },
-  { name: 'Mizzen', x: -9.5, area: 0.22, steer: 0.35, yard: 5.75 },
+  { name: 'Foremast', x: 7.5, area: 0.36, steer: 0.45, yard: 6.1 },
+  { name: 'Mainmast', x: -1, area: 0.42, steer: 0.2, yard: 7 },
+  { name: 'Mizzen', x: -9.5, area: 0.22, steer: 0.35, yard: 5.2 },
 ]);
 
 export const RIG = Object.freeze({
