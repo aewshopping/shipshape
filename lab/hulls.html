@@ -49,8 +49,12 @@ const OPTIONS = [
     x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -5.6, fc: 12, rig: 0.9, colours: true,
     guns: [-10.5, -3.6, -0.1, 5.1, 10.3], ladderY: 2.1 },
   { name: 'B4. Frigate, fourth try', note: 'The aft pump moves forward to just abaft the quarterdeck break, leaving the wheel room; the wheel is larger and darker. Shown heading right and heading down the screen.',
-    x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -5.6, fc: 12, rig: 0.9, colours: true, latest: true,
+    x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -5.6, fc: 12, rig: 0.9, colours: true,
     guns: [-10.5, -3.6, -0.1, 5.1, 10.3], ladderY: 2.1, pumps: [[12.6, 0, Math.PI / 2], [-7.1, 0, 0]], bigWheel: true, down: true },
+  { name: 'B5. Frigate, fifth try', note: 'The aft pump turned athwartships like the forward one; braces from each yardarm back to her rail; the wheel thinner, standing upright like the men: edge on when she heads across the screen, its round face and spokes when she heads up or down.',
+    x0: -16.5, tr: 3.6, run: 6, B: 4.8, xb: 1, bow: 17.5, p: 1.7, qd: -5.6, fc: 12, rig: 0.9, colours: true, latest: true,
+    guns: [-10.5, -3.6, -0.1, 5.1, 10.3], ladderY: 2.1, pumps: [[12.6, 0, Math.PI / 2], [-7.1, 0, Math.PI / 2]],
+    standingWheel: true, braces: true, down: true },
   { name: 'C. Sloop of war', note: 'Beam 8.8: about 3.9 to 1. Rounded run aft, curving bow; a quarterdeck only.',
     x0: -16.5, tr: 2.8, run: 9, B: 4.4, xb: -1, bow: 17.8, p: 1.5, qd: -8, fc: null, rig: 0.85 },
   { name: 'D. Clipper-built', note: 'Beam 8.4: 4 to 1. Narrow stern and a long, sharp entry: the most streamlined, and the most crowded.',
@@ -155,7 +159,10 @@ function deckAt(o, i, j, lx, ly, team) {
     if (r2 < 0.42) return ['wood', r2 < 0.1 && lx < m.x ? 5 : 2];
   }
   // The wheel, athwartships on her quarterdeck where the game has it, the binnacle just forward of it.
-  if (o.bigWheel) {
+  if (o.standingWheel) {
+    // The wheel stands upright among the men (drawWheel); on the deck only the dark foot of its stand.
+    if (Math.abs(lx - HELM.x) < 0.2 && Math.abs(ly) < 0.45) return ['wood', 0];
+  } else if (o.bigWheel) {
     // A larger wheel in dark wood, its spokes' handles standing out fore and aft of the rim, a brass hub.
     const dx = lx - HELM.x;
     if (Math.abs(ly) < 0.95 && Math.abs(dx) < 0.28) {
@@ -311,12 +318,11 @@ function crew(o) {
   const L = ladders(o)[0];
   const men = [
     { id: 0, captain: true, x: -9, y: -1.4, view: 'right', frame: 'stand' },
-    { id: 1, x: HELM.stand, y: 0.3, view: 'right', frame: 'stand' }, // at the wheel, facing forward
-    // Two hands at the brake of each pump.
-    { id: 30, x: (o.pumps ?? HOLD.pumps)[1][0] - 1.05, y: 1.0, view: 'back', frame: 'work1' },
-    { id: 31, x: (o.pumps ?? HOLD.pumps)[1][0] + 0.95, y: 1.0, view: 'back', frame: 'work2' },
-    { id: 32, x: (o.pumps ?? HOLD.pumps)[0][0], y: -1.1, view: 'front', frame: 'work1' },
-    { id: 33, x: (o.pumps ?? HOLD.pumps)[0][0], y: 1.6, view: 'back', frame: 'work2' },
+    { id: 1, x: HELM.stand, y: o.standingWheel ? 0 : 0.3, view: 'right', frame: 'stand' }, // at the wheel, facing forward
+    // Two hands at the brake of each pump, one at each end of it.
+    ...(o.pumps ?? HOLD.pumps).flatMap(([px, py, turn], k) => (Math.abs(turn) > 1
+      ? [{ id: 30 + 2 * k, x: px, y: py - 1.1, view: 'front', frame: 'work1' }, { id: 31 + 2 * k, x: px, y: py + 1.6, view: 'back', frame: 'work2' }]
+      : [{ id: 30 + 2 * k, x: px - 1.05, y: py + 1.0, view: 'back', frame: 'work1' }, { id: 31 + 2 * k, x: px + 0.95, y: py + 1.0, view: 'back', frame: 'work2' }])),
     { id: 2, x: L.x0 + 0.7, y: L.y, view: 'left', frame: 'walk1', climb: true },
     { id: 3, x: HATCH.x + 0.4, y: 0, view: 'right', frame: 'walk2' }, // on the stair down: whole until he's gone below
     { id: 4, x: 1.5, y: 2.2, view: 'front', frame: 'stand' },
@@ -333,6 +339,48 @@ function crew(o) {
   return men.map((m) => ({ ...m, team: 'player', alive: true, wounds: m.id === 4 ? 1 : 0 }));
 }
 
+/** The braces: a line from each yardarm running aft at a slant to her rail, a dark rope a pixel wide. */
+function braces(g, o) {
+  g.fillStyle = ink('wood', 0);
+  for (const m of MASTS) {
+    const yh = m.yard * o.rig + 0.3;
+    const rx = m.x - 3.4;
+    for (const s of [-1, 1]) {
+      const [x0, y0] = [OX + (m.x - 0.4) * U, OY + s * yh * U];
+      const [x1, y1] = [OX + rx * U, OY + s * (half(o, rx) - 0.1) * U];
+      const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
+      for (let k = 0; k <= n; k++) g.fillRect(Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n), 1, 1);
+    }
+  }
+}
+
+/**
+ * The wheel standing upright on the screen like the men, its foot at (x, y), K screen pixels a pixel of art:
+ * `face` when she heads up or down the screen (its round face, eight spokes, their handles past the rim and a
+ * brass hub), else edge on (a thin upright bar, a handle above and below, the hub's end showing).
+ */
+function drawWheel(g, x, y, K, face) {
+  const put = (r, t, i, j) => { g.fillStyle = ink(r, t); g.fillRect(Math.round(x + i * K), Math.round(y + j * K), K, K); };
+  // Its stand, from the deck up to the hub.
+  for (let j = -1; j >= -4; j--) { put('wood', 0, -1, j); put('wood', 1, 0, j); }
+  const cy = -5; // the hub, five pixels up: about a man's waist
+  if (face) {
+    for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) {
+      const d = Math.hypot(i, j);
+      const spoke = i === 0 || j === 0 || Math.abs(i) === Math.abs(j);
+      if (d < 1) put('gold', 3, i - 0.5 + 0.5, cy + j);
+      else if (d > 2.4 && d < 3.4) put('wood', i + j < 0 ? 2 : 1, i, cy + j);
+      else if (spoke && d <= 2.4) put('wood', 2, i, cy + j);
+      else if (spoke && d >= 3.4 && d < 4.6) put('wood', 0, i, cy + j);
+    }
+  } else {
+    for (let j = -3; j <= 3; j++) put('wood', j < 0 ? 2 : 1, 0, cy + j);
+    put('wood', 0, 0, cy - 4);
+    put('wood', 0, 0, cy + 4);
+    put('gold', 3, -1, cy);
+  }
+}
+
 /** Draw one option at K screen pixels to a pixel of art, with or without her sails, heading right or (`down`) down the screen. */
 function picture(o, K, sails, down = false) {
   SUN_SIDE = down ? 1 : -1;
@@ -344,6 +392,7 @@ function picture(o, K, sails, down = false) {
   lantern(dg, o);
   const shadow = paint((i, j, lx, ly) => (deckAt(o, i, j, lx, ly, 'blue') ? ['sea', 2] : null));
   const rig = paint((i, j, lx, ly) => rigAt(o, lx, ly, 'canvas'));
+  if (o.braces) braces(rig.getContext('2d'), o);
   const rigShadow = paint((i, j, lx, ly) => (rigAt(o, lx, ly, 'canvas') ? ['sea', 2] : null));
   const fl = document.createElement('canvas'); fl.width = W; fl.height = H;
   if (o.colours) colours(fl.getContext('2d'), o);
@@ -367,10 +416,12 @@ function picture(o, K, sails, down = false) {
   const things = [
     ...PILES.map(([ax, ay]) => ({ pile: true, at: screen(ax, ay) })),
     ...crew(o).map((m) => ({ m, at: screen(OX + m.x * U, OY + m.y * U) })),
+    ...(o.standingWheel ? [{ wheel: true, at: screen(OX + HELM.x * U, OY + 0.5 * U) }] : []),
   ].sort((a, b) => a.at[1] - b.at[1]);
   for (const t of things) {
     const [x, y] = t.at;
     if (t.pile) drawPile(g, x, Math.round(y), K);
+    else if (t.wheel) drawWheel(g, x, Math.round(y), K, down);
     else drawMan(g, t.m, x, y + 2 * K, K, down ? TURN[t.m.view] : t.m.view, t.m.frame);
   }
   if (sails) stamp(rig);
