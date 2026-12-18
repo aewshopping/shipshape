@@ -29,8 +29,8 @@ const LIE_EDGE = 0.014;
 // The two layers of patches (the second the first mirrored, at half strength over it), each drifting at
 // `LIE_DRIFT` world units a second, x and y, on the real clock.
 const LIE_DRIFT = [
-  [0.5, 0.25],
-  [-0.3, 0.45],
+  [2, 1],
+  [-1.2, 1.8],
 ];
 const LIE_SPAN = LIE * LIE_CELL; // world units before the patches come round again
 // The swell: crests `SWELL_LENGTH` cells apart (cells of `SWELL_CELL` world units), on a tile
