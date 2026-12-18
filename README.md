@@ -199,7 +199,7 @@ winning. A small water bar also floats over each ship. Tap a card (or **S**) to 
 * **Guns**: one for each gun, port (red) above starboard (green), bow to the right: the shot it's loaded with in a full
   ring, or, while it loads, the shot going in (dim) with the seconds left, its ring filling as it goes (gold while
   the crew draw one shot to load another). A red cross is a dismounted gun. On an enemy ship you see only what's in
-  her guns.
+  her guns: one she's loading shows a question mark.
 * **Masts**: fore, main and mizzen, each filled by the canvas still on it (gold once it's in rags); a fallen mast is a
   red stump.
 * The figures turn gold when they're getting bad and red when they're dangerous.

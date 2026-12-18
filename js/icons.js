@@ -213,3 +213,21 @@ export const DISMOUNTED = (() => {
   const inside = (x, y) => bar(x, y, 1) || bar(x, y, -1);
   return paint(16, 16, brass(inside, { shade: (x, y) => y > c + 0.5 }, { out: '#3a0e0e', deep: RED.dark, shade: '#b02e26', body: RED.body, lit: '#ff8a7a' }));
 })();
+
+/** A gun loading with a shot her captain keeps to himself (an enemy's): a pale question mark, lit along its top. */
+export const UNKNOWN = (() => {
+  const rows = {
+    2: [6, 9], 3: [5, 10], 4: [[4, 6], [9, 11]], 5: [[4, 5], [10, 11]], 6: [10, 11], 7: [9, 11],
+    8: [8, 10], 9: [7, 9], 10: [7, 8], 11: [7, 8], 13: [7, 8], 14: [7, 8],
+  };
+  const set = new Set();
+  for (const [y, spans] of Object.entries(rows)) {
+    for (const [a, b] of Array.isArray(spans[0]) ? spans : [spans]) for (let x = a; x <= b; x++) set.add(`${x},${y}`);
+  }
+  const has = (x, y) => set.has(`${x},${y}`);
+  return paint(16, 16, (x, y) => {
+    if (!has(x, y)) return null;
+    if (!has(x, y - 1)) return CANVAS.lit;
+    return !has(x + 1, y) || !has(x, y + 1) ? CANVAS.shade : CANVAS.body;
+  });
+})();

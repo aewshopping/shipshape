@@ -1093,6 +1093,7 @@ body.two[data-stage="review"] #btn-go {
 .gun-ico { display: block; width: 32px; height: 32px; }
 .gun-ico svg { display: block; width: 100%; height: 100%; }
 .gun.empty .gun-ico { opacity: 0.35; }
+.gun.empty.unknown .gun-ico { opacity: 0.6; }
 .gun-t {
   position: absolute;
   top: -4px;

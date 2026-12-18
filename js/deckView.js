@@ -20,7 +20,7 @@ import { DUTIES, HOLD, MASTS, SURGEON } from './config.js';
 import { fitness, workLeft } from './shipboard.js';
 import { fightStrength } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS } from './icons.js';
+import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x). */
 function partOf(x) {
@@ -285,7 +285,8 @@ export class DeckView {
    * going in (dim) in a ring that fills as it goes, with the seconds left; one
    * drawing the other shot to load hers, that shot in a gold ring; a dismounted
    * gun a red cross. On a ship whose orders the viewer can't see, a gun shows
-   * only what's in it, never the shot her captain has chosen.
+   * only what's in it, never the shot her captain has chosen: one loading shows a
+   * question mark.
    */
   #guns(ship) {
     const b = ship.board;
@@ -325,10 +326,11 @@ export class DeckView {
         tile.el.classList.add(state);
         tile.state = state;
       }
-      const pic = state === 'lost' ? 'lost' : kind;
+      const pic = state === 'lost' ? 'lost' : kind || 'unknown';
       if (tile.pic !== pic) {
         tile.pic = pic;
-        tile.ico.innerHTML = pic === 'lost' ? DISMOUNTED : SHOT_ICONS[pic] ?? '';
+        tile.ico.innerHTML = pic === 'lost' ? DISMOUNTED : pic === 'unknown' ? UNKNOWN : SHOT_ICONS[pic];
+        tile.el.classList.toggle('unknown', pic === 'unknown');
         if (kind) tile.el.dataset.kind = kind;
         else delete tile.el.dataset.kind;
       }
