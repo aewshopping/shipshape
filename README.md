@@ -197,8 +197,7 @@ winning. A small water bar also floats over each ship. Tap a card (or **S**) to 
 * **Masts**: fore, main and mizzen, each filled by the canvas still on it (gold once it's in rags); a fallen mast is a
   red stump.
 * The figures turn gold when they're getting bad and red when they're dangerous.
-* One warning when something is wrong: boarders on her deck, nobody at the helm, both pumps wrecked, leaks beating
-  the pumps, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
+* One warning when something is wrong: boarders on her deck, nobody at the helm, both pumps wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
 * **Crew orders** (your own ship): the order your hands take up their duties, with how many are at each. Move a duty
   with ▲ and ▼; **Reset** restores the usual order. They stand until you change them. Tap a duty's name to list the
   men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
@@ -206,8 +205,8 @@ winning. A small water bar also floats over each ship. Tap a card (or **S**) to 
   kill, and it counts even if the man is brought round). In a two-player game each captain sees only his own, and
   only while he plans.
 * The repairs under way, a picture each (a leak, a pump, torn canvas, and every fallen man the surgeons can still
-  save) in a ring that fills as the work goes on, with a badge for the hands at it; dim while nobody is. A leak's
-  side is in its border: port red, starboard green. The panel scrolls when there are many.
+  save) in a ring that fills as the work goes on, with a badge for the hands at it; dim while nobody is. The panel
+  scrolls when there are many.
 
 To see another ship, tap her card (on a phone, close the panel first: it covers the cards). The panel stays open
 while the turn plays out; on a big screen it opens in the middle. Tap ✕ or press **Escape** to close it.

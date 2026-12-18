@@ -201,7 +201,6 @@ export class DeckView {
     else if (boarders) alert = `⚔️ ${boarders} boarder${boarders === 1 ? '' : 's'} on deck!`;
     else if (!b.helm.hand) alert = '☸ Nobody at the helm!';
     else if (!b.workingPumps && (b.inflow > 0.05 || b.water > 0.5)) alert = '💧 Both pumps wrecked!';
-    else if (rising) alert = '💧 Leaks beating the pumps';
     else if (ship.lash) {
       alert = ship.lash.ram ? '💥 Locked by the ram' : '⚓ Grappled';
       cls = 'warn';
@@ -323,8 +322,7 @@ export class DeckView {
   }
 
   /**
-   * Every repair under way, a picture each: holes being plugged (in a frame
-   * of their side's colour), pumps rebuilt, canvas mended, and her fallen
+   * Every repair under way, a picture each: holes being plugged, pumps rebuilt, canvas mended, and her fallen
    * whom the surgeons may yet bring round. A ring round each fills as the
    * work goes on; a badge counts the hands at it, and the picture is dim
    * while nobody is at it or on the way. Fallen masts are on the masts
@@ -344,9 +342,8 @@ export class DeckView {
     };
     const holes = b.holes.filter((h) => !h.patched && h.leak > 0).sort((p, q) => p.id - q.id);
     for (const h of holes) {
-      const side = h.y >= 0 ? 'starboard' : 'port';
-      const what = `${side === 'port' ? 'Port' : 'Starboard'} ${partOf(h.x)} leak`;
-      work.push({ key: `h${h.id}`, kind: 'hole', side, what, done: 'plugged', frac: 1 - h.leak / Math.max(h.start, 1e-6), ...handsOn(h) });
+      const what = `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x)} leak`;
+      work.push({ key: `h${h.id}`, kind: 'hole', what, done: 'plugged', frac: 1 - h.leak / Math.max(h.start, 1e-6), ...handsOn(h) });
     }
     for (const p of b.pumps) {
       if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: PUMP_NAMES[p.id] ?? 'Pump', done: 'rebuilt', frac: p.repair, ...handsOn(p) });
@@ -393,7 +390,7 @@ export class DeckView {
   /** A repair's picture in its ring, with a badge for the hands at it. */
   #tile(w) {
     const el = document.createElement('span');
-    el.className = `dr-tile ${w.kind}${w.side ? ` ${w.side}` : ''}`;
+    el.className = `dr-tile ${w.kind}`;
     el.setAttribute('role', 'listitem');
     el.style.setProperty('--ring', REPAIR[w.kind].ring);
     const ring = document.createElement('span');
@@ -403,7 +400,7 @@ export class DeckView {
       const img = document.createElement('img');
       img.className = 'dr-man';
       img.alt = '';
-      img.src = portrait(w.man, true);
+      img.src = portrait(w.man);
       ring.append(img);
     } else {
       const ico = document.createElement('span');

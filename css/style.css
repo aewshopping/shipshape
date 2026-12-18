@@ -1129,8 +1129,6 @@ body.two[data-stage="review"] #btn-go {
   background: rgba(0, 0, 0, 0.3);
   border: 2px solid transparent;
 }
-.dr-tile.port { border-color: var(--port); }
-.dr-tile.starboard { border-color: var(--starboard); }
 .dr-ring {
   position: relative;
   display: grid;

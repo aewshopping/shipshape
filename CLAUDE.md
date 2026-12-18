@@ -119,18 +119,18 @@ code is expected to match it.
   her last sailing, `game.waterMarks`, and a single bar of leaks against pumps, a block for each open leak from the
   left and each manned pump from the right, `#flow`; hands with her striking mark; a pip a gun; a bar a mast), at
   most one warning, the button to the crew orders (▲/▼ per duty, Reset), and the repairs under way (`#repairs`: a
-  tile each, an `icons.js` picture or, for a fallen man the surgeons may still save, his `portrait` from
+  tile each, an `icons.js` picture or, for a fallen man the surgeons may still save, his standing `portrait` from
   `crewArt.js`, in a ring filled by `--f` like a gun's reload; the panel scrolls). Tapping a duty's name unfolds the
   men at it (`#unfold`, `#men`, from `board.dutyCrew()`): his `portrait`, `c.name`, legs, `fitness`, `fightStrength`
   (`boarding.js`, as if repelling at home) and `c.kills`. On a wide screen it floats in the middle of the sea between
   the cards and the buttons, and the camera doesn't pad for it. `deck.orders.can(ship)` in `game.js` says who may see
-  or change them. Keep it up to date by changing only what changed in the page.
+  or change them. Keep it up to date by changing only what changed in the page. `game.#drawRings` rings the ship it
+  shows on the map (and in a fleet action each card's ship), with `drawShownRing` from `overlay.js`.
 * **Names and kills.** `names.js` (`nameCrew`, called by `Ship`) gives every man a short name for the voyage,
   British for the player's side and French for the enemy's, from shuffled pools so few repeat. A kill is credited in
   `Shipboard.#kill` to the men in `board.blame`, set around a hit (`#blamed`) from the shot's `by`: a ball carries
   its gun's crew (`gunCrew`, queued with the broadside in `combat.js`), a musket ball its marksman, a melee its winner.
-  Each enemy among them gets `kills++`, whether or not the fallen man is later brought round. `game.#drawRings` rings the ship it shows on the map (and in a fleet action each card's
-  ship), with `drawShownRing` from `overlay.js`.
+  Each enemy among them gets `kills++`, whether or not the fallen man is later brought round.
 * **The crew figures** (`crewArt.js`) are upright pixel sprites standing on the top-down deck, always upright on the
   screen whichever way she heads, drawn whole screen pixels to a pixel of art, the nearer (lower on the screen) over the further.
   Each is a cell of the crew sheet: his side, his look (`lookOf`, from his number, never his job; the captain has
