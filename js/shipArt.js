@@ -404,7 +404,11 @@ export class ShipArt {
           if (pi < 0 || pj < 0 || pi >= w || pj >= h) continue;
           const k = pj * w + pi;
           if (!mask[k]) continue;
-          if (flood && lim - floodsAt((pi + 0.5 - ox) / U, (pj + 0.5 - oy) / U) >= -0.06) continue;
+          if (flood && lim - floodsAt((pi + 0.5 - ox) / U, (pj + 0.5 - oy) / U) >= -0.06) {
+            // Awash: the blood still stains the water over her boards, every other pixel.
+            if ((pi + pj) % 2 === 0) words[k] = cols[2];
+            continue;
+          }
           words[k] = cols[dd > edge - 1 ? 2 : dd < edge * 0.45 ? 0 : 1];
         }
       }
@@ -444,7 +448,7 @@ export class ShipArt {
       const seed = c.id * 1.7 + (c.team === 'enemy' ? 0.9 : 0) + c.falls * 0.37;
       this.pools.set(id, {
         x: was?.x ?? c.x, y: was?.y ?? c.y, step, seed,
-        most: 2 + Math.floor(hash(c.id, c.falls, 5) * 3), dx: was?.dx ?? (c.id % 2 ? -1 : 1),
+        most: 3 + Math.floor(hash(c.id, c.falls, 5) * 3), dx: was?.dx ?? (c.id % 2 ? -1 : 1),
       });
       this.poolsChanged = true;
     }

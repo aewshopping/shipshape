@@ -81,7 +81,7 @@ code is expected to match it.
   (`RIG_PARTS`, `rigAt`; dithered thin while her men are shown, so they show through), her colours, and the marks
   over her guns. Her rail, pennant and ensign come from `colours(ship)` (a prize wears her captor's; her sails stay her
   own). The damage layer (`#damage`) is one canvas on her pixels' grid: the blood pools (`#bleed`, spreading in steps,
-  only on bare boards of her plan, `ART.bare`, and above the water) and each hole in `board.holes` stamped from
+  only on bare boards of her plan, `ART.bare`; kept for the whole battle, and a dithered stain where water covers them) and each hole in `board.holes` stamped from
   `ART.bits` (a leak, a patch, a buried ball, or above water a `scar`: a gap smashed through her rail and pieces of
   plank strewn inboard by the ball's way, `dx`/`dy`, varied by its number); it's repainted only when its key changes.
   Guns are stamped on their own (`#gun`) for their own sun bin, trained toward the nearest enemy within
@@ -126,7 +126,7 @@ code is expected to match it.
   the job. The fallen are `DEAD`, lying across the deck in their pool. `raftArt.js` draws the rafts the same way:
   every man aboard (`raft.men`), each given a place and an attitude for that raft (`planOf`: one hails from a cask,
   drawn over the rest; others sit, slump, lie or reach toward the nearest ship, `toward`); the jury mast and its
-  tattered sail stand upright behind them (`sailSprite`). `boatArt.js` seats her cox and rowers on the thwarts.
+  tattered sail stand upright over them, drawn last (`sailSprite`). `boatArt.js` seats her cox and rowers on the thwarts.
 * **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, ships' shadows, fans, arcs, course and ghost, foam,
   ships, grapple lines, smoke and shot, markers. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
