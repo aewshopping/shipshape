@@ -27,7 +27,7 @@ export class PlanInput {
    * @param {(kind:string) => void} h.onStart
    * @param {() => void} h.onEnd
    * @param {() => void} h.onCancel a plot abandoned (a second finger came down): put the course back
-   * @param {(dx:number, dy:number) => void} h.onPan the view dragged by (dx, dy) pixels
+   * @param {(dx:number, dy:number, pinch:boolean) => void} h.onPan the view dragged by (dx, dy) pixels (`pinch`: the drift of two fingers pinching)
    * @param {(factor:number, cx:number, cy:number) => void} h.onZoom zoom by `factor` about a screen point
    * @param {() => void} h.onLookEnd a pan or zoom is finished
    */
@@ -133,7 +133,7 @@ export class PlanInput {
         break;
       case 'pinch': {
         const s = this.#spread();
-        this.h.onPan(s.mx - this.pinch.mx, s.my - this.pinch.my);
+        this.h.onPan(s.mx - this.pinch.mx, s.my - this.pinch.my, true);
         this.h.onZoom(s.d / this.pinch.d, s.mx, s.my);
         this.pinch = s;
         break;

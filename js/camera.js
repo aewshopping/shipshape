@@ -1,7 +1,8 @@
 // The lookout's glass: a flat top-down view of the sea. It keeps both ships
-// (and where they can sail) in frame, easing as they move, and can be pulled
-// in closer on one ship. A player can also pinch and drag to look about for
-// himself; then the glass stays where he put it until he asks for it back.
+// (and where they can sail) in frame, easing as they move, or is trained on
+// one ship, close in, and follows her wherever she sails. A player can also
+// pinch and drag to look about for himself; then the glass stays where he put
+// it. Pinching doesn't take it off a ship it follows; dragging the sea does.
 // World x runs to the right and world y down the screen.
 
 import { damp } from './util.js';
@@ -10,12 +11,8 @@ import { settleScale, nearestScale } from './pixels.js';
 /** Seconds after the last pinch or wheel before the glass settles to a whole number of screen pixels a pixel of art. */
 const SETTLE_AFTER = 0.25;
 
-/** How close the glass is drawn: 1 frames both ships, more pulls in on one of them. */
-export const VIEWS = [
-  { name: 'Both ships', zoom: 1 },
-  { name: 'Close in', zoom: 2.4 },
-  { name: 'On deck', zoom: 5.5 },
-];
+/** World units across the view when the glass is first trained on a ship: her length and a little sea either side. */
+const DETAIL_SPAN = 46;
 
 export class CameraRig {
   constructor() {
@@ -23,7 +20,10 @@ export class CameraRig {
     this.y = 0;
     this.scale = 1;          // pixels per world unit
     this.goal = { x: 0, y: 0, scale: 1 };
-    this.viewIndex = 0;
+    this.follow = null;      // the ship the glass is trained on, if any
+    this.followScale = null; // how close it's drawn on her (the player may pinch it nearer or further)
+    this.followAt = null;    // where she was at the last look, to carry the view along with her
+    this.pad = { dx: 0, dy: 0 }; // pixels the clear sea's middle lies off the screen's (the panels at top and bottom)
     this.shakeAmount = 0;    // pixels
     this.shakeX = 0;
     this.shakeY = 0;
@@ -35,26 +35,37 @@ export class CameraRig {
     this.dpr = 1;            // the screen's own pixels to a CSS pixel
   }
 
-  get view() {
-    return VIEWS[this.viewIndex];
-  }
-
   /** The world point under the middle of the screen (for the sound of the guns). */
   get target() {
     return { x: this.x, y: this.y };
   }
 
-  /** The telescope: back to framing the action if he's been looking about, else the next view. */
-  cycleView() {
-    if (this.manual) this.manual = false;
-    else this.viewIndex = (this.viewIndex + 1) % VIEWS.length;
-    return this.view;
+  /**
+   * Train the glass on `ship` and follow her. Moving from one ship to another
+   * keeps the zoom the player chose; trained afresh, it closes in to show her
+   * in detail (`track` works out how close for the screen).
+   */
+  watch(ship) {
+    if (!this.follow) this.followScale = null;
+    this.follow = ship;
+    this.followAt = { x: ship.x, y: ship.y };
+    this.manual = false;
+  }
+
+  /** Take the glass off the ship it follows, and leave it where it is for the player to look about. */
+  unwatch() {
+    this.follow = null;
+    this.followAt = null;
+    this.manual = true;
+    this.goal = { x: this.goal.x, y: this.goal.y, scale: this.goal.scale };
   }
 
   /** Back to framing the action from far off (a new battle). */
   resetLook() {
     this.manual = false;
-    this.viewIndex = 0;
+    this.follow = null;
+    this.followAt = null;
+    this.followScale = null;
   }
 
   /**
@@ -78,8 +89,16 @@ export class CameraRig {
     return want < min * 0.999 ? settleScale(min * 1.5, this.dpr) : want;
   }
 
-  /** Zoom by `factor` keeping the sea under the screen point (px, py) still. */
+  /**
+   * Zoom by `factor` keeping the sea under the screen point (px, py) still;
+   * or, following a ship, keeping her still, and still following her.
+   */
   zoomAt(factor, px, py) {
+    if (this.follow) {
+      const p = this.toScreen(this.follow.x, this.follow.y);
+      px = p.x;
+      py = p.y;
+    }
     const before = this.toWorld(px, py);
     const { min, max } = this.#limits;
     this.scale = Math.min(max, Math.max(min, this.scale * factor));
@@ -87,11 +106,24 @@ export class CameraRig {
     const after = this.toWorld(px, py);
     this.x += before.x - after.x;
     this.y += before.y - after.y;
-    this.#hold();
+    if (this.follow) {
+      this.followScale = this.scale;
+      this.goal.scale = this.scale;
+    } else {
+      this.#hold();
+    }
   }
 
-  /** Slide the view by (dx, dy) pixels, as if dragging the sea. */
-  panBy(dx, dy) {
+  /**
+   * Slide the view by (dx, dy) pixels, as if dragging the sea. Dragging takes
+   * the glass off a ship it follows; the drift of two fingers' middle as they
+   * pinch (`pinch`) doesn't.
+   */
+  panBy(dx, dy, pinch = false) {
+    if (this.follow) {
+      if (pinch) return;
+      this.unwatch();
+    }
     this.x -= dx / this.scale;
     this.y -= dy / this.scale;
     this.#hold();
@@ -109,6 +141,23 @@ export class CameraRig {
     this.goal = { x: this.x, y: this.y, scale: this.zoomHeld > 0 ? this.scale : this.goal.scale };
   }
 
+  /**
+   * Following a ship: keep her in the middle of the clear sea between the
+   * panels (the padding, in pixels, as for `frame`), the first time at a
+   * scale that shows her whole with a little sea either side. `box` is the
+   * action, which looking about afterwards stays near.
+   */
+  track(box, { padTop = 90, padBottom = 110, padSide = 20, padLeft = padSide, padRight = padSide } = {}) {
+    this.bounds = box;
+    this.pad = { dx: (padLeft - padRight) / 2, dy: (padTop - padBottom) / 2 };
+    if (this.followScale == null) {
+      // Mostly by the width: she lies more often across the screen than up it.
+      const clear = Math.min(this.w - padLeft - padRight, (this.h - padTop - padBottom) * 1.25);
+      this.followScale = this.#settled(Math.max(this.w * 0.45, clear) / DETAIL_SPAN);
+    }
+    if (this.zoomHeld <= 0) this.goal.scale = this.followScale;
+  }
+
   setViewport(w, h) {
     this.w = w;
     this.h = h;
@@ -116,12 +165,11 @@ export class CameraRig {
 
   /**
    * Choose a centre and scale so the given world box ({minX,maxX,minY,maxY})
-   * fits the screen inside the padding (in pixels). With the glass pulled in,
-   * `focus` ({x, y}) is put in the middle instead, at a closer scale.
+   * fits the screen inside the padding (in pixels).
    */
-  frame(box, { immediate = false, padTop = 90, padBottom = 110, padSide = 20, padLeft = padSide, padRight = padSide, focus = null } = {}) {
+  frame(box, { immediate = false, padTop = 90, padBottom = 110, padSide = 20, padLeft = padSide, padRight = padSide } = {}) {
     this.bounds = box;
-    if (this.manual) return;
+    if (this.manual || this.follow) return;
     const usableW = Math.max(this.w * 0.45, this.w - padLeft - padRight);
     const usableH = Math.max(this.h * 0.4, this.h - padTop - padBottom);
     const halfW = Math.max(1, (box.maxX - box.minX) / 2);
@@ -129,15 +177,8 @@ export class CameraRig {
     // Never so close that a ship fills the screen, nor so far that she's a speck.
     let scale = Math.min(usableW / (2 * halfW), usableH / (2 * halfH));
     scale = Math.min(this.h / 150, Math.max(this.h / 960, scale));
-    const near = nearestScale(this.dpr);
-    let cx = (box.minX + box.maxX) / 2;
-    let cy = (box.minY + box.maxY) / 2;
-    const zoom = this.view.zoom;
-    if (zoom > 1 && focus) {
-      scale = Math.min(scale * zoom, Math.min(this.w, this.h) / 40, near);
-      cx = focus.x;
-      cy = focus.y;
-    }
+    const cx = (box.minX + box.maxX) / 2;
+    const cy = (box.minY + box.maxY) / 2;
     // Shift so the box sits in the middle of the unpadded area.
     this.goal.x = cx - (padLeft - padRight) / 2 / scale;
     this.goal.y = cy - (padTop - padBottom) / 2 / scale;
@@ -158,7 +199,19 @@ export class CameraRig {
     // Once the player stops pinching, ease onto the nearest whole pixel size.
     if (this.zoomHeld > 0) {
       this.zoomHeld -= dt;
-      if (this.zoomHeld <= 0) this.goal.scale = this.#settled(this.scale);
+      if (this.zoomHeld <= 0) {
+        this.goal.scale = this.#settled(this.scale);
+        if (this.follow) this.followScale = this.goal.scale;
+      }
+    }
+    if (this.follow) {
+      // Carried along with her as she sails, so she never lags behind; the easing only brings her to the middle.
+      const s = this.follow;
+      this.x += s.x - this.followAt.x;
+      this.y += s.y - this.followAt.y;
+      this.followAt = { x: s.x, y: s.y };
+      this.goal.x = s.x - this.pad.dx / this.goal.scale;
+      this.goal.y = s.y - this.pad.dy / this.goal.scale;
     }
     const k = damp(3.2, dt);
     this.x += (this.goal.x - this.x) * k;

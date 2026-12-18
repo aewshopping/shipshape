@@ -88,6 +88,7 @@ export class Game {
     this.phase = 'title';
     this.mode = 'one';        // 'one': you against the computer; 'two': two captains taking turns on one screen
     this.planner = null;      // the ship whose orders are being given
+    this.picked = null;       // the ship the player last chose (tapped, or by her tab), for the telescope
     this.selected = { player: null, enemy: null }; // each side's ship on show (its card and condition panel)
     this.ringed = { player: null, enemy: null };    // the ship ringed on the map for each side, and when she was
     this.ringAt = { player: -Infinity, enemy: -Infinity }; // chosen, so the ring can close in on her
@@ -127,10 +128,13 @@ export class Game {
       },
       // Looking about: any time there's a battle on the map and no handover screen up.
       canLook: () => this.phase !== 'title' && !this.curtain,
-      onPan: (dx, dy) => this.rig.panBy(dx, dy),
+      onPan: (dx, dy, pinch) => {
+        const following = !!this.rig.follow;
+        this.rig.panBy(dx, dy, pinch);
+        if (following && !this.rig.follow) this.#showFollow(); // dragged off the ship she followed
+      },
       onZoom: (f, x, y) => this.rig.zoomAt(f, x, y),
       onLookEnd: () => {
-        this.ui.setViewName('Look about');
         this.idle = Infinity;
         // The drag ring keeps a size a finger can find at the new scale.
         if (this.phase === 'planning' && !this.curtain) this.#refreshPlan();
@@ -138,9 +142,12 @@ export class Game {
     });
 
     this.ui.onGo(() => this.#onGo());
+    this.ui.onSpeed(() => this.#cycleSpeed());
+    this.ui.setSpeed(this.speed);
     this.ui.onRestart(() => this.restart());
     this.ui.onCard((team) => {
       this.deck.toggle(team);
+      if (this.phase !== 'title') this.#choose(this.#featured(team));
       this.#refit();
     });
     this.ui.onShipTab((team, i) => this.#tabShip(this.fleetOf(team)[i]));
@@ -168,11 +175,14 @@ export class Game {
     this.ui.onSurrender(() => this.toggleOrder('surrender'));
     this.ui.onTransfer(() => this.startTransfer());
     this.ui.onAmmo((side) => this.toggleAmmo(side));
+    // The telescope: train the glass on the ship on show and follow her, or take it off her and look about freely.
     this.ui.onView(() => {
-      const v = this.rig.cycleView();
-      this.ui.setViewName(v.name);
+      if (this.phase === 'title') return;
+      if (this.rig.follow) this.rig.unwatch();
+      else this.rig.watch(this.#lookout());
+      this.#showFollow();
       this.idle = Infinity;
-      if (this.phase !== 'title') this.#frameCamera(false);
+      this.#frameCamera(false);
       if (this.phase === 'planning') this.#refreshPlan();
     });
     this.ui.onSound(() => {
@@ -336,7 +346,8 @@ export class Game {
     this.combat.reset();
     this.pendingDamage.clear();
     this.rig.resetLook();
-    this.ui.setViewName(this.rig.view.name);
+    this.picked = null;
+    this.#showFollow();
 
     // Start on opposite tacks, a little out of range, each squadron abreast.
     const a = Math.random() * Math.PI * 2;
@@ -417,13 +428,12 @@ export class Game {
   }
 
   /**
-   * The big button: Set Sail while planning; while a turn plays out, the watch
-   * speed; once two captains have looked over the damage, on to the next turn;
-   * with the battle decided and the carnage looked over, the battle report.
+   * The big button: Set Sail while planning; once two captains have looked
+   * over the damage, on to the next turn; with the battle decided and the
+   * carnage looked over, the battle report.
    */
   #onGo() {
     if (this.phase === 'planning') this.endPlanning();
-    else if (this.phase === 'executing' && this.time > this.goGuard) this.#cycleSpeed();
     else if (this.phase === 'review' && this.time > this.goGuard) {
       this.turn++;
       this.beginPlanning();
@@ -432,14 +442,11 @@ export class Game {
     }
   }
 
-  /** Half, normal or double speed for watching the turns play out. */
+  /** Half, normal or double speed for watching the turns play out (the speed button, or T). */
   #cycleSpeed() {
     this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length];
+    this.ui.setSpeed(this.speed);
     try { localStorage.setItem(SPEED_KEY, String(this.speed)); } catch { /* private browsing: just don't remember it */ }
-  }
-
-  #speedLabel() {
-    return `Speed ${this.speed === 0.5 ? '½' : this.speed}×`;
   }
 
   // ----------------------------------------------------------------- phases
@@ -707,7 +714,9 @@ export class Game {
     if (this.phase !== 'planning' || this.curtain || !this.planner) return;
     const fleet = this.fleetOf(this.planner.team).filter((s) => s.alive);
     if (fleet.length < 2) return;
-    this.#take(fleet[(fleet.indexOf(this.planner) + 1) % fleet.length]);
+    const next = fleet[(fleet.indexOf(this.planner) + 1) % fleet.length];
+    this.#take(next);
+    this.#choose(next);
   }
 
   /**
@@ -761,13 +770,16 @@ export class Game {
       }
     }
     if (!hit) return false;
-    if (this.phase === 'planning' && hit.alive && hit.team === this.planTeam) {
-      if (hit === this.planner) return false; // her own hull: a tap there plots as on open sea
+    if (this.phase === 'planning' && hit === this.planner) {
+      // Her own hull: a tap there plots as on open sea, unless the telescope follows another ship: then it swings to her.
+      if (!this.rig.follow || this.rig.follow === hit) return false;
+    } else if (this.phase === 'planning' && hit.alive && hit.team === this.planTeam) {
       this.#take(hit);
     } else {
       this.selected[hit.team] = hit;
       this.#showNames();
     }
+    this.#choose(hit);
     this.idle = Infinity;
     return true;
   }
@@ -787,6 +799,7 @@ export class Game {
       else this.selected[team] = ship;
       this.#showNames();
       if (this.deck.isOpen) this.deck.show(team);
+      this.#choose(ship);
     }
     this.#refit();
     this.idle = Infinity;
@@ -851,11 +864,10 @@ export class Game {
     this.phase = 'executing';
     this.simTime = 0;
     this.acc = 0;
-    this.goGuard = this.time + 0.5; // a double tap on Set Sail shouldn't change the speed
     for (const s of this.ships) s.beginTurn();
     this.waterMarks = new Map(this.ships.map((s) => [s, s.board.water]));
     this.ui.setPhase('Under sail…');
-    this.ui.setGo({ enabled: true, label: this.#speedLabel(), progress: 0, speed: true });
+    this.ui.setGo({ enabled: false, label: 'Sailing', progress: 0, sailing: true });
   }
 
   /**
@@ -900,7 +912,7 @@ export class Game {
       // in on her deck, for as long as they like. The big button (Results)
       // brings up the battle report.
       this.phase = 'ending';
-      this.goGuard = this.time + 1; // a late tap on the speed button shouldn't skip it
+      this.goGuard = this.time + 1; // a stray tap as the button changes shouldn't skip it
       const fate = (s) => (this.#taken(s) ? `Boarders carry the ${s.name}!` : s.struck ? `${s.name} strikes her colours!` : `${s.name} is sinking!`);
       const won = this.#victor();
       const lostSide = won === 'player' ? 'enemy' : 'player';
@@ -919,7 +931,7 @@ export class Game {
       // Heave to between turns so both captains can look over the damage, open
       // either ship's deck plan and change the view, before the next orders.
       this.phase = 'review';
-      this.goGuard = this.time + 0.6; // a late tap on the speed button shouldn't skip it
+      this.goGuard = this.time + 0.6; // a stray tap as the button changes shouldn't skip it
       this.ui.setStage('review');
       this.ui.setPhase('Look over the damage');
       this.ui.setGo({ enabled: true, label: 'Next Turn', progress: 0 });
@@ -1482,33 +1494,43 @@ export class Game {
     // Keep the ships clear of the ship's-condition panel when it's open:
     // beside it on a wide screen, below it on a phone.
     const panel = this.deck.isOpen ? this.deck.panel.getBoundingClientRect() : null;
-    // Pulled in with the glass: on the ship being given orders (and where she's
-    // bound, unless right in on her deck), or the viewer's ship as the turn plays out.
-    // Two captains watching together share the middle of the fight.
-    let focus = null;
-    if (this.phase === 'planning' && p.alive && this.overlay.endPose) {
-      const end = this.overlay.endPose;
-      const k = this.rig.view.zoom > 3 ? 0.15 : 0.5;
-      focus = { x: p.x + (end.x - p.x) * k, y: p.y + (end.y - p.y) * k };
-    } else if (this.mode === 'one') {
-      // The viewer's ship on show; once she's lost, another of his, else a ship still fighting.
-      const chosen = this.#featured('player');
-      const mine = chosen?.alive ? chosen : this.fleetOf('player').find((s) => s.alive) ?? this.ships.find((s) => s.alive) ?? this.player;
-      focus = { x: mine.x, y: mine.y };
-    } else {
-      // Two captains watching together share the middle of the fight.
-      const afloat = this.ships.filter((s) => s.alive);
-      const all = afloat.length ? afloat : this.ships;
-      focus = { x: all.reduce((n, s) => n + s.x, 0) / all.length, y: all.reduce((n, s) => n + s.y, 0) / all.length };
-    }
-    this.rig.frame(box, {
-      immediate,
-      focus,
+    const pads = {
       padTop: panel && small ? panel.bottom + 10 : small ? 130 : 90,
       padBottom: 240,
       padSide: 10,
       padLeft: panel && !small ? panel.right + 10 : 10,
-    });
+    };
+    // The telescope trained on a ship: she stays in the middle, wherever she sails.
+    if (this.rig.follow) this.rig.track(box, pads);
+    else this.rig.frame(box, { immediate, ...pads });
+  }
+
+  /**
+   * The ship the telescope is trained on: the one the player last chose, if
+   * she's still on the map; else, while planning, the ship in hand; else the
+   * first of his squadron still afloat.
+   */
+  #lookout() {
+    const p = this.picked;
+    if (p && !(p.sinking && this.views[this.ships.indexOf(p)]?.gone)) return p;
+    if (this.phase === 'planning' && this.planner) return this.planner;
+    const team = this.planTeam ?? 'player';
+    return this.fleetOf(team).find((s) => s.alive) ?? this.fleetOf(team)[0] ?? this.player;
+  }
+
+  /** The player chose a ship (a tap on her, her tab, or N): with the telescope following a ship, it swings to her. */
+  #choose(ship) {
+    this.picked = ship;
+    if (this.rig.follow && this.rig.follow !== ship) {
+      this.rig.watch(ship);
+      this.#showFollow();
+      if (this.phase !== 'title') this.#frameCamera(false);
+    }
+  }
+
+  /** The telescope button lit while it follows a ship. */
+  #showFollow() {
+    this.ui.setFollow(this.rig.follow?.name ?? null);
   }
 
   // ------------------------------------------------------------- simulation
@@ -1850,7 +1872,7 @@ export class Game {
 
     if (this.phase === 'executing') {
       this.#simulate(sdt);
-      this.ui.setGo({ enabled: true, label: this.#speedLabel(), progress: Math.min(1, this.simTime / TURN_TIME), speed: true });
+      this.ui.setGo({ enabled: false, label: 'Sailing', progress: Math.min(1, this.simTime / TURN_TIME), sailing: true });
       this.#frameCamera(false);
       if (this.simTime >= TURN_TIME - 1e-6) this.#endTurn();
     } else if (this.phase === 'ending' || this.phase === 'over') {

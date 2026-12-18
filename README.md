@@ -22,14 +22,18 @@ Controls work with touch, mouse or pen.
 
 * **Plot your course:** drag the ghost ship, or tap the sea to send it toward that point. You can plot at any zoom.
 * **Look about:** pinch (or turn the mouse wheel) to zoom and drag the sea to pan; the view then stays where you put
-  it. 🔭 (**V**) brings back a view that follows the action, and each further tap pulls it closer: both ships, close
-  in on yours, and right down on her deck.
+  it.
+* **Telescope** (**V**): closes in on the ship you last chose (tapped, or by her card), or your first ship, and follows
+  her as she sails. Zooming keeps it on her; tap another ship to swing it to her. Dragging the sea, or the telescope
+  again, lets her go and leaves the view where it is.
+* **Watch speed** (**T**): the button beside **Set Sail** shows how fast the turns play out (½×, 1× or 2×); tap to
+  change it.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Board**/**Defend** (only
   while grappled), **Strike** and **Transfer**. A gold dot on the trumpet means an order is given.
 * **Keys:** **Enter**/**Space** set sail, **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
   port/starboard shot, **O** crew orders, **G** grapple, **B** board or defend (only while grappled), **X** transfer,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
-* 🔊 turns the sound on or off. ↻ (**R**) abandons the battle for the start screen: tap it twice, since the first
+* The speaker turns the sound on or off. The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
 
 ## How it plays
@@ -327,9 +331,10 @@ All code is plain ES modules in `js/`:
 | `shipView.js` | A ship on the map: recoil, shudder, wake, damage smoke and sinking |
 | `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing markers, firing arcs |
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
-| `camera.js` | The view: auto-framing, the telescope's zoom levels, pinch-zoom and pan |
+| `camera.js` | The view: auto-framing, the telescope following a ship, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
 | `titleArt.js` | The start screen's picture |
+| `icons.js` | The buttons' pixel-art pictures: the speaking trumpet, telescope, speaker, restart and the shot |
 | `ui.js` | DOM HUD, crew orders, the transfer and prize sheet, floating water bars, pop-ups, battle settings, handover and result screens |
 | `deckView.js` | The ship's condition panel |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |

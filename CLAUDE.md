@@ -34,7 +34,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
@@ -136,7 +136,12 @@ code is expected to match it.
   ships, grapple lines, smoke and shot, markers. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
-  The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`); 🔭 hands it back.
+  The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`) or the telescope
+  follows a ship (`rig.follow`: `watch`/`unwatch`, `track` from `#frameCamera`; `update` carries the view along with
+  her and eases her to the middle of the clear sea, `pad`). It trains on `game.#lookout()` (the ship last chosen,
+  `game.picked`, set by `#choose` from a tap, a tab, a card or **N**, which also swings a following glass to her);
+  first at a close `DETAIL_SPAN`, then at whatever the player pinches (`followScale`). A pinch's drift (`panBy` with
+  `pinch`) keeps it on her; a drag or a second tap on the telescope lets her go, leaving the view manual where it is.
   What lies off the screen isn't drawn (`camera.inSight`, with a margin): ships, their shadows, rafts, boats and
   particles. A ship out of sight still calls `ShipArt.keep`, which keeps up what her picture remembers from frame to
   frame (each man's facing, her guns' training, her bloodstains, the shot streaks' age), so she comes back into view
@@ -300,7 +305,11 @@ code is expected to match it.
   `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings (terrain and weather are greyed out
   there for now) belong in `game.settings` and that screen.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
-  Planning always runs in real time.
+  Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
+  **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
+* **Button pictures** (`icons.js`) are pixel art painted once into SVG cells (`paint`, `brass`, `ball`), brass lit
+  from the upper left for the ship's gear and iron for the shot, drawn at a whole number of CSS pixels a cell (16
+  cells in 32 px). The bottom row's buttons are squared off like the trumpet (`.icon-btn`).
 
 ### Coordinates (the usual source of bugs)
 

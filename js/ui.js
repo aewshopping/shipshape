@@ -1,49 +1,9 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
+import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS } from './icons.js';
+
 const $ = (sel) => document.querySelector(sel);
-
-/**
- * Little pictures of each kind of shot for the shot buttons, inked like the
- * map: a round ball; two half-balls joined by a bar (chain or bar shot, for
- * the rigging); a cluster of small balls (grape).
- */
-const IRON = 'fill="#3a4148" stroke="#0c0f12" stroke-width="1.6"';
-const SHINE = 'fill="#c9d3db"';
-const SHOT_ICONS = {
-  round: `<svg viewBox="-12 -12 24 24"><circle r="8.5" ${IRON}/><circle cx="-3" cy="-3.2" r="2.4" ${SHINE}/></svg>`,
-  chain: `<svg viewBox="-14 -12 28 24"><path d="M-7 0H7" stroke="#0c0f12" stroke-width="4.4"/><path d="M-7 0H7" stroke="#8b949c" stroke-width="2"/>`
-    + `<path d="M-7.5-7A7 7 0 0 0-7.5 7Z" ${IRON}/><path d="M7.5-7A7 7 0 0 1 7.5 7Z" ${IRON}/>`
-    + `<circle cx="-10" cy="-2.5" r="1.4" ${SHINE}/><circle cx="9" cy="-3" r="1.4" ${SHINE}/></svg>`,
-  grape: `<svg viewBox="-12 -12 24 24">${[[0, 0], [-5.5, -2], [5.5, -2], [-3, 4.8], [3, 4.8], [-2.6, -6.4], [2.8, -6.2]]
-    .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.4" ${IRON}/><circle cx="${x - 1}" cy="${y - 1.1}" r="0.9" ${SHINE}/>`).join('')}</svg>`,
-};
-
-/**
- * The crew orders button's picture: a speaking trumpet in pixels, brass lit
- * from the upper left, its bell to the right, outlined dark like the map.
- */
-const TRUMPET = (() => {
-  const W = 16;
-  const H = 12;
-  const mid = 5.5;
-  // Half the width of the horn at each column: the mouthpiece, the long tube, then the flare of the bell.
-  const half = (x) => (x === 0 ? 2.6 : x < 6 ? 1.6 : 1.6 + ((x - 5) / 10) ** 1.6 * 4.1);
-  const inside = (x, y) => x >= 0 && x < W && Math.abs(y + 0.5 - mid - 0.5) <= half(x);
-  const rects = [];
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      if (!inside(x, y)) continue;
-      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
-      const top = !inside(x, y - 2);
-      const col = edge ? '#3a2300' : x === W - 1 ? '#7a4a00' : top ? '#fff0a8' : y > mid + 0.5 ? '#c27a0e' : '#f0a21c';
-      rects.push(`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col}"/>`);
-    }
-  }
-  // The lanyard it hangs by.
-  for (const [x, y] of [[3, 8], [4, 9], [5, 10], [6, 10], [7, 10], [8, 9]]) rects.push(`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="#e8e0c8"/>`);
-  return `<svg viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges">${rects.join('')}</svg>`;
-})();
 
 export class UI {
   constructor() {
@@ -84,8 +44,12 @@ export class UI {
     this.goLabel = $('#btn-go .go-label');
     this.goProgress = $('#btn-go .go-progress');
     this.viewBtn = $('#btn-view');
+    this.speedBtn = $('#btn-speed');
     this.soundBtn = $('#btn-sound');
     this.restartBtn = $('#btn-restart');
+    this.viewBtn.querySelector('.pix').innerHTML = TELESCOPE;
+    this.soundBtn.querySelector('.pix').innerHTML = SOUND_ON;
+    this.restartBtn.querySelector('.pix').innerHTML = RESTART;
     this.overlay = $('#overlay');
     this.titleHTML = this.overlay.innerHTML; // the start screen, to bring back from the menu
     this.youTag = $('.card.player .tag');
@@ -461,15 +425,30 @@ export class UI {
   }
 
   onView(cb) { this.viewBtn.addEventListener('click', cb); }
+  onSpeed(cb) { this.speedBtn.addEventListener('click', cb); }
   onSound(cb) { this.soundBtn.addEventListener('click', cb); }
 
   setSound(on) {
-    this.soundBtn.querySelector('.icon').textContent = on ? '🔊' : '🔇';
+    this.soundBtn.querySelector('.pix').innerHTML = on ? SOUND_ON : SOUND_OFF;
     this.soundBtn.classList.toggle('off', !on);
   }
 
-  setViewName(name) {
-    this.viewBtn.title = `Telescope: ${name} (V)`;
+  /** The telescope: lit while the glass follows a ship (`name`), or offering to. */
+  setFollow(name) {
+    const on = !!name;
+    this.viewBtn.classList.toggle('on', on);
+    this.viewBtn.setAttribute('aria-pressed', String(on));
+    const text = on ? `Telescope: following the ${name}; tap to look about freely` : 'Telescope: close in on a ship and follow her';
+    this.viewBtn.setAttribute('aria-label', text);
+    this.viewBtn.title = `${text} (V)`;
+  }
+
+  /** The watch speed on its button: ½×, 1× or 2×. */
+  setSpeed(speed) {
+    const text = `${speed === 0.5 ? '½' : speed}×`;
+    const word = this.speedBtn.querySelector('.speed-word');
+    if (word.textContent !== text) word.textContent = text;
+    this.speedBtn.setAttribute('aria-label', `Watch speed ${text}: tap to change`);
   }
 
   /** Tap a ship's card to see her condition. */
@@ -535,10 +514,10 @@ export class UI {
   setTurn(n) { this.turnLabel.textContent = `Turn ${n}`; }
   setPhase(text) { this.phaseLabel.textContent = text; }
 
-  /** The big button: Set Sail when planning; while a turn plays out, `speed` makes it the watch-speed control. */
-  setGo({ enabled, label, progress = 0, speed = false }) {
+  /** The big button: Set Sail when planning; while a turn plays out, `sailing`, it shows how far through the turn they are. */
+  setGo({ enabled, label, progress = 0, sailing = false }) {
     this.go.disabled = !enabled;
-    this.go.classList.toggle('speed', speed);
+    this.go.classList.toggle('sailing', sailing);
     if (label) this.goLabel.textContent = label;
     this.goProgress.style.width = `${progress * 100}%`;
   }
