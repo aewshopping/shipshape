@@ -1019,7 +1019,7 @@ body.two[data-stage="review"] #btn-go {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
-/* Then two side by side, hands and masts, with her guns across the panel under them. */
+/* Then two side by side, hands and masts, under her guns across the panel. */
 .deck-stats {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
