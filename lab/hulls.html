@@ -243,6 +243,13 @@ function floodsAt(o, lx, ly) {
 
 const FLOODS = 8; // the game's steps of water over her deck
 
+/**
+ * Fewer, later steps of water on her deck: four looks (what were steps 2, 3, 5 and 6 of eight), each shown
+ * only once her hold is that full, so a ship merely holed keeps a dry deck and one about to founder is awash.
+ * `from` is the share of her hold's capacity (she founders at all of it), `step` the water's height in eighths.
+ */
+const STAGES = [{ from: 0.4, step: 2 }, { from: 0.65, step: 3 }, { from: 0.82, step: 5 }, { from: 0.93, step: 6 }];
+
 /** Paint a function of local (x, y) into words for an art canvas W by H. */
 function paint(fn) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -494,12 +501,15 @@ for (const o of OPTIONS.filter((o) => location.hash !== '#frigate' || o.latest))
   if (o.floods) {
     // Her deck as her hold fills, a picture a step.
     const fr = document.createElement('section'); fr.className = 'row';
-    fr.innerHTML = `<h2>Flooding</h2><p>Her deck dry, then at each of the game's eight steps of water in her hold. Water spreads from her waist outward, and onto the quarterdeck and forecastle last.</p><div class="pics"></div>`;
-    for (let k = 0; k <= FLOODS; k++) {
-      const f = document.createElement('figure'); f.append(picture(o, 2, false, false, k));
-      const fc = document.createElement('figcaption'); fc.textContent = k ? `${k} of ${FLOODS}` : 'Dry'; f.append(fc);
-      fr.querySelector('.pics').append(f);
-    }
+    fr.innerHTML = `<h2>Flooding</h2><p>Her deck dry, then the four stages of water, each shown once her hold is that full (she founders when it's full). Water spreads from her waist outward, and onto the quarterdeck and forecastle last.</p><div class="pics"></div>`;
+    const steps = [{ from: 0, step: 0 }, ...STAGES];
+    steps.forEach(({ from, step }, k) => {
+      const to = steps[k + 1]?.from ?? 1;
+      const f = document.createElement('figure'); f.append(picture(o, 2, false, false, step));
+      const fc = document.createElement('figcaption');
+      fc.textContent = `${k ? `Stage ${k}` : 'Dry'}: hold ${Math.round(from * 100)}–${Math.round(to * 100)}% full`;
+      f.append(fc); fr.querySelector('.pics').append(f);
+    });
     out.append(fr);
   }
 }
