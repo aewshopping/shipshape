@@ -1,7 +1,7 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
 import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW, HOLD, GRAPPLE, TRANSFER } from './config.js';
-import { Ship } from './ship.js';
+import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
 import { Line, deployZones, layDefault, layAstern, inZone, clearOf } from './fleet.js';
@@ -292,7 +292,7 @@ export class Game {
     this.resize();
     this.#setupBattle();
     this.ui.setGo({ enabled: false, label: 'Set Sail' });
-    this.ui.setPhase('Ready');
+    this.ui.setPhase(null);
     this.#title();
   }
 
@@ -964,7 +964,7 @@ export class Game {
       return;
     }
     this.phase = 'prizes';
-    this.ui.setPhase('Prize taken!');
+    this.ui.setPhase(null);
     this.ui.setGo({ enabled: false, label: 'Prizes', progress: 0 });
     this.#askPrize(asked, then);
   }
@@ -1116,7 +1116,7 @@ export class Game {
       // plot, only the turn to watch.
       this.planner = this.fleetOf(team)[0] ?? this.squadron(team)[0];
       this.#frameCamera(true);
-      this.ui.setPhase(this.settings.fleet > 1 ? 'Ships lost: boarders fight on' : `${this.planner.name} lost: boarders fight on`);
+      this.ui.setPhase(null);
       this.ui.setGo({ enabled: true, label: 'Fight On', progress: 0 });
       this.ui.setActiveCard(null);
       this.ui.setStage(two ? 'watch' : null);
@@ -1146,6 +1146,18 @@ export class Game {
     }
   }
 
+  /**
+   * The weather gauge in the turn box: the player's side's share of the
+   * battle's strength (`balance`), and the same in words for its label.
+   */
+  #gauge() {
+    const share = balance(this.ships);
+    const pct = Math.round(share * 100);
+    const lead = pct > 50 ? 'player' : 'enemy';
+    const holds = this.mode === 'two' ? `${this.admiralOf(lead)} holds` : lead === 'player' ? 'You hold' : 'The enemy holds';
+    this.ui.setMeter(share, pct === 50 ? 'The battle hangs even' : `${holds} ${Math.max(pct, 100 - pct)}% of the battle's strength`);
+  }
+
   /** Take `ship` in hand: the plot, the buttons and her condition are hers until another is chosen. */
   #take(ship, refit = true) {
     this.picking = null;
@@ -1154,15 +1166,7 @@ export class Game {
     this.selected[ship.team] = ship;
     this.#refreshPlan();
     if (was && was !== ship && this.overlays.get(was)?.visible) this.#plotFor(was);
-    const line = this.#lineOf(ship);
-    let what = ship.dismasted ? (ship.speed > 0.5 ? 'Sails gone: drifting' : 'Dead in the water!') : 'Plot your course';
-    if (ship.robot && !line) what = 'Left to her captain';
-    else if (line && line.flag !== ship) what = ship.inLine ? `Astern of the ${line.flag.name}` : 'Crowding sail for her station';
-    else if (line?.forming) what = 'Fleet forming, at its pace';
-    const many = this.fleetOf(ship.team).filter((s) => s.alive).length > 1;
-    const lower = what[0].toLowerCase() + what.slice(1); // a ship's name stays as it is
-    if (many) this.ui.setPhase(`${ship.name}: ${lower}`);
-    else this.ui.setPhase(this.mode === 'two' ? `${this.admiral(ship)}: ${lower}` : what);
+    this.ui.setPhase(null); // the turn box shows the weather gauge
     this.#showNames();
     if (refit && this.deck.isOpen) this.deck.show(ship.team);
   }
@@ -1363,7 +1367,7 @@ export class Game {
     this.acc = 0;
     for (const s of this.ships) s.beginTurn();
     this.waterMarks = new Map(this.ships.map((s) => [s, s.board.water]));
-    this.ui.setPhase('Under sail…');
+    this.ui.setPhase(null);
     this.ui.setGo({ enabled: false, label: 'Sailing', progress: 0, sailing: true });
   }
 
@@ -1432,7 +1436,7 @@ export class Game {
       this.phase = 'review';
       this.goGuard = this.time + 0.6; // a stray tap as the button changes shouldn't skip it
       this.ui.setStage('review');
-      this.ui.setPhase('Look over the damage');
+      this.ui.setPhase(null);
       this.ui.setGo({ enabled: true, label: 'Next Turn', progress: 0 });
       return;
     }
@@ -1834,7 +1838,6 @@ export class Game {
       name: ship.isBoat ? 'Boat' : ship.name, team: ship.team, zoom: ship.isBoat ? null : () => this.#zoom(ship, i),
     }));
     this.ui.showSheet({ ...opts, ships: chips ?? null });
-    if (this.phase === 'planning' && this.planner) this.ui.setPhase(boat ? 'Your boat' : 'Hands to send');
     this.idle = Infinity;
   }
 
@@ -2449,6 +2452,7 @@ export class Game {
     // Water on the cards (sails and hands are in the condition panel), and the deck plan if it's open:
     // each side's ship on show.
     if (this.phase !== 'title') {
+      this.#gauge();
       for (const team of ['player', 'enemy']) {
         const s = this.#featured(team);
         if (!s) continue;

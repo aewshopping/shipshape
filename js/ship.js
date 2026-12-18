@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET } from './config.js';
+import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
@@ -17,6 +17,7 @@ export class Ship {
   constructor({ name, team, x, y, heading, stats = SHIP, crew = CREW.count, idBase = 0 }) {
     this.id = nextId++;
     this.name = name;
+    this.size = stats.size ?? 1; // her bulk against a frigate's (SHIP.size)
     this.team = team; // 'player' | 'enemy': who commands her now (her captor's, once she sails as his prize)
     this.origin = team; // the squadron she sailed with, whoever has her now
     this.stats = stats;
@@ -92,6 +93,16 @@ export class Ship {
    */
   get surrendered() {
     return this.struck && !this.captured && !this.sinking;
+  }
+
+  /**
+   * What she is worth to the side that holds her, her men apart: each gun
+   * still mounted, her hull as dry as she is and the canvas she has left,
+   * those two by her size. Nothing while she goes down or lies struck to nobody.
+   */
+  get worth() {
+    if (!this.side) return 0;
+    return SCORE.gun * this.board.workingGuns + this.size * (SCORE.hull * (1 - Math.min(1, this.floodFrac)) + SCORE.sails * this.sailFrac);
   }
 
   /** How many hands she sailed with. */
@@ -413,4 +424,33 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range) {
     if (d >= 0) return { ...p, dist: d };
   }
   return null;
+}
+
+/**
+ * A side's strength (SCORE): every ship it holds, by her worth, and every one
+ * of its men standing wherever he is, on a deck, swinging across, in a boat or
+ * adrift on a raft. A prisoner counts for nobody, nor does a man idling on his
+ * own deck once she has struck to nobody.
+ */
+export function strength(ships, team) {
+  let s = 0;
+  for (const ship of ships) {
+    if (ship.side === team) s += ship.worth;
+    for (const c of ship.board.crew) {
+      if (c.team !== team || !c.alive || c.prisoner) continue;
+      if (ship.surrendered && !c.aboard && !c.raft) continue;
+      s += SCORE.hand;
+    }
+  }
+  return s;
+}
+
+/**
+ * The player's share of the battle, 0 to 1: his strength against both
+ * sides' together. Half is an even fight, whatever size the squadrons are.
+ */
+export function balance(ships) {
+  const mine = strength(ships, 'player');
+  const all = mine + strength(ships, 'enemy');
+  return all > 0 ? mine / all : 0.5;
 }

@@ -256,9 +256,24 @@ body.deck-open .card-open { transform: rotate(180deg); }
 #turn-label { font-size: 18px; font-weight: 800; white-space: nowrap; flex: none; }
 #phase-label { font-size: 16px; color: var(--ink-dim); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
+/* The weather gauge: the balance of the battle, the player's side to port (blue), the enemy's to starboard (red). */
+#meter { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+#meter.hidden, #phase-label.hidden { display: none; }
+#meter svg { display: block; flex: none; }
+.meter-port { fill: var(--player); }
+.meter-stbd { fill: var(--enemy); }
+.meter-face { fill: #082a40; }
+.meter-tick { fill: var(--ink); }
+.meter-needle { stroke: var(--gold); stroke-width: 3; stroke-linecap: round; transform-box: view-box; transform-origin: 30px 26px; transition: transform 0.8s ease-out; }
+.meter-hub { fill: var(--gold); }
+.meter-num { font-size: 16px; font-weight: 800; min-width: 3.2em; text-align: left; white-space: nowrap; }
+.meter-num.player { color: var(--player); }
+.meter-num.enemy { color: var(--enemy); }
+@media (prefers-reduced-motion: reduce) { .meter-needle { transition: none; } }
+
 @media (max-width: 560px) {
   #hud { flex-wrap: wrap; }
-  #turn-indicator { order: -1; flex-basis: 100%; display: flex; justify-content: center; gap: 12px; align-items: baseline; padding: 6px 12px; }
+  #turn-indicator { order: -1; flex-basis: 100%; display: flex; justify-content: center; gap: 12px; align-items: center; padding: 6px 12px; }
   .card { max-width: none; }
 }
 

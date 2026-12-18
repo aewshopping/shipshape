@@ -10,6 +10,7 @@ export const TURN_TIME = 3;
 export const SIM_STEP = 1 / 60;
 
 export const SHIP = Object.freeze({
+  size: 1,              // her bulk against a frigate's: what her hull and canvas are worth in the battle's reckoning (SCORE)
   length: 34,
   beam: 9.6,            // a frigate's lines: long and lean, about three and a half beams to her length
   minSpeed: 8,          // units / second: the slowest she keeps full steerage (she can still stop)
@@ -164,6 +165,19 @@ export const AMMO = Object.freeze({
     aimHeight: [3.6, 5.4], // swept across the deck, over the bulwarks
     passesSails: true,
   },
+});
+
+/**
+ * The battle's reckoning, for the gauge in the turn box: what a side holds,
+ * in points. Whatever a side has, it counts in full, however it came by it.
+ * Men and guns count one by one, so a bigger ship with more of them is worth
+ * more; her hull and canvas are scaled by her size (SHIP.size).
+ */
+export const SCORE = Object.freeze({
+  hand: 1,              // each man standing: on any deck, in a boat or adrift, but not a prisoner
+  gun: 2.5,             // each gun still mounted
+  hull: 20,             // a frigate's hull with her hold dry; less as it fills
+  sails: 15,            // a frigate's whole canvas; less as it's shot away
 });
 
 /** The crew. Each figure on the deck plan stands for a handful of men. */

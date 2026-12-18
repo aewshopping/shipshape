@@ -27,7 +27,18 @@
       </div>
       <div id="turn-indicator">
         <div id="turn-label">Turn 1</div>
-        <div id="phase-label">Plot your course</div>
+        <div id="phase-label" class="hidden"></div>
+        <div id="meter" role="img" aria-label="The balance of the battle: even">
+          <svg viewBox="0 0 60 30" width="72" height="36" aria-hidden="true">
+            <path class="meter-port" d="M8 26 A22 22 0 0 1 30 4 L30 26 Z"></path>
+            <path class="meter-stbd" d="M30 4 A22 22 0 0 1 52 26 L30 26 Z"></path>
+            <path class="meter-face" d="M13 26 A17 17 0 0 1 47 26 Z"></path>
+            <rect class="meter-tick" x="29" y="2" width="2" height="5"></rect>
+            <line class="meter-needle" x1="30" y1="26" x2="30" y2="7"></line>
+            <circle class="meter-hub" cx="30" cy="26" r="3"></circle>
+          </svg>
+          <b class="meter-num">Even</b>
+        </div>
       </div>
       <div class="card enemy" data-team="enemy">
         <button type="button" class="card-head" aria-label="Black Gannet: show ship's condition" title="Enemy's condition">

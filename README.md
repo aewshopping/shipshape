@@ -81,6 +81,11 @@ Controls work with touch, mouse or pen.
   the wheel"), and her shot buttons lose their red and green. Tap the button again to take her back at any time. In
   a fleet he keeps her in the line and fights her guns and crew; she can't be the flagship. A ship's wheel beside
   her flag on the map (from far off) and on her tab or card marks her.
+* **The weather gauge.** The dial in the turn box shows how the battle stands: the needle leans to blue as the
+  Kestrel's side gets the better of it, to red for the Black Gannet's, and stands upright in an even fight; beside it
+  is the leader's share. Whatever a side has counts, however it came by it, prizes included: 1 for each man standing,
+  2½ for each gun still mounted, and for each ship up to 20 for her hull (less as her hold fills) and 15 for her
+  canvas. Prisoners count for nobody, nor does a ship going down or struck with nobody yet to take her.
 * **It's not over until it's over.** The battle goes on while both sides are still in the fight: holding a ship
   afloat, or with boarders still fighting on an enemy's deck. If your ship is lost while your boarders fight on, tap
   **Fight On** to watch each turn; if they carry her, you win and she is your prize.

@@ -40,6 +40,10 @@ export class UI {
     };
     this.turnLabel = $('#turn-label');
     this.phaseLabel = $('#phase-label');
+    this.meter = $('#meter');
+    this.meterNeedle = this.meter.querySelector('.meter-needle');
+    this.meterNum = this.meter.querySelector('.meter-num');
+    this.meterKey = '';
     this.go = $('#btn-go');
     this.goLabel = $('#btn-go .go-label');
     this.goProgress = $('#btn-go .go-progress');
@@ -576,7 +580,32 @@ export class UI {
   }
 
   setTurn(n) { this.turnLabel.textContent = typeof n === 'number' ? `Turn ${n}` : n; }
-  setPhase(text) { this.phaseLabel.textContent = text; }
+  /** A word in the turn box in place of the gauge, for a step that wants one (placing ships, picking a ship); null brings the gauge back. */
+  setPhase(text) {
+    const word = text != null;
+    if (word) this.phaseLabel.textContent = text;
+    this.phaseLabel.classList.toggle('hidden', !word);
+    this.meter.classList.toggle('hidden', word);
+  }
+
+  /**
+   * The weather gauge: `share` is the player's side's part of the battle's
+   * strength, 0 to 1. The needle leans to port (blue) for him, to starboard
+   * (red) for the enemy, upright for an even fight; the figure is the leader's
+   * share. `label` says the same in words.
+   */
+  setMeter(share, label) {
+    const pct = Math.round(share * 100);
+    const key = `${pct}|${label}`;
+    if (key === this.meterKey) return;
+    this.meterKey = key;
+    this.meterNeedle.style.transform = `rotate(${((0.5 - share) * 180).toFixed(1)}deg)`;
+    const lead = pct > 50 ? 'player' : pct < 50 ? 'enemy' : '';
+    this.meterNum.textContent = lead ? `${Math.max(pct, 100 - pct)}%` : 'Even';
+    this.meterNum.className = `meter-num ${lead}`;
+    this.meter.setAttribute('aria-label', label);
+    this.meter.title = label;
+  }
 
   /** The big button: Set Sail when planning; while a turn plays out, `sailing`, it shows how far through the turn they are. */
   setGo({ enabled, label, progress = 0, sailing = false }) {
