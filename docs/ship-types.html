@@ -153,9 +153,10 @@ const F = { L: 34, B: 9.6, area: 279 };
 const CAL = {
   light:  { name: 'Light', pdr: 6, w: 0.018, crew: 2, leak: 0.5, room: 3.2, beam: 0, len: 2.0, wide: 0.7 },
   medium: { name: 'Medium', pdr: 12, w: 0.03, crew: 2, leak: 1.0, room: 3.6, beam: 7.5, len: 2.3, wide: 0.9 },
-  heavy:  { name: 'Heavy', pdr: 24, w: 0.05, crew: 3, leak: 1.5, room: 4.0, beam: 11, len: 2.7, wide: 1.2 },
+  heavy:  { name: 'Heavy', pdr: 24, w: 0.05, crew: 3, leak: 1.5, room: 4.0, beam: 9.5, len: 2.7, wide: 1.2 },
 };
 const CHASER = { w: 0.02, crew: 2 };
+const CHASE_LEN = 40; // chase ports need a bow and stern big enough to work guns beside the bowsprit and under the poop: a ship of the line's
 const SLIDE = CAL.heavy;
 const K = { hull: 0.7, vS: 0.5, vB: 0.8, vM: 0.3, small: 2, vSmall: 0.15, berth0: 12, berthArea: 48, row: 0.01, vOar: 10, rowDrive: 1.2, turnCap: 180 };
 
@@ -216,7 +217,7 @@ const SHIPS = [
     L: 17, B: 6.2, masts: [{ x: 0.12, s: 0.42 }], rig: 'fore', pumps: 1, start: { cal: 'light', guns: 4, bow: false, stern: false } },
   { id: 'brig', name: 'Brig', role: 'Two square-rigged masts. A small, handy cruiser.',
     L: 26, B: 8.2, masts: [{ x: 0.2, s: 0.36 }, { x: -0.1, s: 0.42 }], rig: 'square', pumps: 2, start: { cal: 'medium', guns: 8, bow: false, stern: false } },
-  { id: 'frigate', name: 'Frigate', role: 'Three masts, ten medium guns: the ship in the game today.',
+  { id: 'frigate', name: 'Frigate', role: 'Three masts, ten medium guns: the ship in the game today. Give her heavy guns and she becomes a heavy frigate.',
     L: 34, B: 9.6, masts: SQUARE, rig: 'square', pumps: 2, start: { cal: 'medium', guns: 10, bow: false, stern: false } },
   { id: 'line', name: 'Ship of the line', role: 'Long, broad and heavy: fourteen heavy guns, with chasers at bow and stern.',
     L: 44, B: 12.4, masts: SQUARE, rig: 'square', pumps: 3, start: { cal: 'heavy', guns: 14, bow: true, stern: true } },
@@ -422,9 +423,9 @@ const sail = (d) => `
     <output id="${d.id}-n"></output></div>
   <div class="ctl"><span>Weight</span>${Object.entries(CAL).map(([k, c]) =>
     `<button type="button" id="${d.id}-${k}" aria-pressed="false" title="${c.pdr}-pounders">${c.name}</button>`).join('')}</div>
-  <div class="ctl"><span>Chasers</span>
+  ${d.L >= CHASE_LEN ? `<div class="ctl"><span>Chasers</span>
     <button type="button" id="${d.id}-bow" aria-pressed="false">Bow pair</button>
-    <button type="button" id="${d.id}-stern" aria-pressed="false">Stern pair</button></div>`;
+    <button type="button" id="${d.id}-stern" aria-pressed="false">Stern pair</button></div>` : ''}`;
 const oars = (d) => `
   <div class="ctl"><span>At the oars</span>
     <button type="button" id="${d.id}-less" aria-label="Four men fewer at the oars">−4</button>
@@ -474,7 +475,7 @@ function show(d) {
       b.disabled = d.B < c.beam;
       b.title = d.B < c.beam ? `${c.pdr}-pounders need a beam of ${c.beam}` : `${c.pdr}-pounders`;
     }
-    for (const k of ['bow', 'stern']) document.getElementById(`${d.id}-${k}`).setAttribute('aria-pressed', String(s[k]));
+    if (d.L >= CHASE_LEN) for (const k of ['bow', 'stern']) document.getElementById(`${d.id}-${k}`).setAttribute('aria-pressed', String(s[k]));
   }
 }
 
@@ -487,13 +488,13 @@ for (const d of SHIPS) {
   for (const k of Object.keys(CAL)) document.getElementById(`${d.id}-${k}`).addEventListener('click', () => {
     s().cal = k; s().guns = Math.min(s().guns, 2 * maxPairs(d, k)); show(d);
   });
-  for (const k of ['bow', 'stern']) document.getElementById(`${d.id}-${k}`).addEventListener('click', () => { s()[k] = !s()[k]; show(d); });
+  if (d.L >= CHASE_LEN) for (const k of ['bow', 'stern']) document.getElementById(`${d.id}-${k}`).addEventListener('click', () => { s()[k] = !s()[k]; show(d); });
 }
 
 // The gun table.
 const rows = [
   ...Object.values(CAL).map((c) => [`${c.name} (${c.pdr}-pdr)`, c.w, c.crew, `×${c.leak}`, c.room, c.beam ? `beam ${c.beam}` : 'any hull', 'broadside, ±30° off the beam; any shot']),
-  ['Chaser (light long gun)', CHASER.w, CHASER.crew, '×0.5', 'bow or stern pair', 'any hull', '±20° ahead or astern; round shot only'],
+  ['Chaser (light long gun)', CHASER.w, CHASER.crew, '×0.5', 'bow or stern pair', `length ${CHASE_LEN}: a ship of the line`, '±20° ahead or astern; round shot only'],
   ['Slide gun (heavy)', SLIDE.w, SLIDE.crew, `×${SLIDE.leak}`, 'her centreline', 'an oared hull', '±20° ahead; round shot only'],
 ];
 document.getElementById('guns-table').innerHTML = rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join('')}</tr>`).join('');
@@ -501,17 +502,18 @@ document.getElementById('guns-table').innerHTML = rows.map((r) => `<tr>${r.map((
 // What it shows, from the model's own numbers.
 const at = (id, s) => derive(SHIPS.find((d) => d.id === id), { ...SHIPS.find((d) => d.id === id).start, ...s });
 const c2 = at('cutter', { guns: 2 }), c4 = at('cutter', {}), c6 = at('cutter', { guns: 6 });
-const cb = at('cutter', { bow: true, stern: true });
-const l = at('line', {}), lm = at('line', { cal: 'medium' });
+const l = at('line', {}), lm = at('line', { cal: 'medium' }), l0 = at('line', { bow: false, stern: false });
+const hf = at('frigate', { cal: 'heavy' }), hf6 = at('frigate', { cal: 'heavy', guns: 6 });
 const gb = at('gunboat', {}), gb8 = at('gunboat', { rowers: 8 }), ga = at('galley', {});
 const brig = at('brig', {});
 const f1 = (v) => v.toFixed(1), r0 = (v) => Math.round(v);
 document.getElementById('shows').innerHTML = [
   `<strong>The cutter</strong> is the fastest under sail (${f1(c4.speed)}), the quickest of the sailers off the mark (${f1(c4.accel)}) and turns tightest of the sailing ships (${r0(c4.fast)}° at speed). Her ${r0(c4.berths)} berths against ${c4.hands} hands to work her leave room for a boarding party or a prize crew.`,
-  `<strong>Guns cost her speed, acceleration and turning.</strong> Two light guns: ${f1(c2.speed)}, ${f1(c2.accel)}, ${r0(c2.fast)}°. Six: ${f1(c6.speed)}, ${f1(c6.accel)}, ${r0(c6.fast)}°. Chasers at both ends take her turning from ${r0(c4.fast)}° to ${r0(cb.fast)}°, because weight at her ends counts double.`,
+  `<strong>Guns cost her speed, acceleration and turning.</strong> Two light guns: ${f1(c2.speed)}, ${f1(c2.accel)}, ${r0(c2.fast)}°. Six: ${f1(c6.speed)}, ${f1(c6.accel)}, ${r0(c6.fast)}°.`,
+  `<strong>A heavy frigate</strong> (ten heavy guns) makes ${f1(hf.speed)}, gathers way at ${f1(hf.accel)} and turns ${r0(hf.fast)}° at speed: a little slower and less handy than with medium guns, but each of her balls now hits as hard as the ship of the line's, and she is still quicker and handier than her (${f1(l.speed)}, ${r0(l.fast)}°), so she can choose her range and rake her. Six heavy guns weigh what ten medium do, so she can also trade numbers for weight (${f1(hf6.speed)}, ${r0(hf6.fast)}°).`,
   `<strong>The brig</strong> is a slightly quicker, handier frigate with fewer guns (${f1(brig.speed)}, ${r0(brig.fast)}°).`,
-  `<strong>The ship of the line</strong> makes ${f1(l.speed)} and gathers way slowly (${f1(l.accel)} a turn), but carries ${l.guns} guns, ${r0(l.hold)} of hold and ${r0(l.berths)} berths. With medium guns instead she makes ${f1(lm.speed)}: her size, not her battery, is what slows her.`,
-  `<strong>The gunboat</strong> rows at ${f1(gb.speed)}, reaches it within a turn and pivots on the spot. With only 8 men at the oars she makes ${f1(gb8.speed)}. Her hold is ${r0(gb.hold)}, so a heavy hole or two is the end of her, but she lies so low that shot aimed at a ship's hull flies over.`,
+  `<strong>The ship of the line</strong> makes ${f1(l.speed)} and gathers way slowly (${f1(l.accel)} a turn), but carries ${l.guns} guns, ${r0(l.hold)} of hold and ${r0(l.berths)} berths. With medium guns instead she makes ${f1(lm.speed)}: her size, not her battery, is what slows her. Only she has the bow and stern to work chasers; with all four her turning barely changes (${r0(l0.slow)}° a turn at her slowest without them, ${r0(l.slow)}° with), since her own weight is so great.`,
+  `<strong>The gunboat</strong> rows at ${f1(gb.speed)}, about 5 knots, which is what real gunboats managed; she reaches it within a turn and pivots on the spot. Every rower lost slows her: with only 8 men at the oars she makes ${f1(gb8.speed)}. Her hold is ${r0(gb.hold)}, so a heavy hole or two is the end of her, but she lies so low that shot aimed at a ship's hull flies over.`,
   `<strong>The galley</strong> is the gunboat's bigger cousin: ${f1(ga.vSail)} under her lateen sail, ${f1(ga.vOar)} under oars, ${f1(ga.speed)} with both, since their power adds. Her three bow guns all fire ahead, so she fights by pointing at her enemy.`,
   `<strong>The turning sum is simple for the player:</strong> a gun amidships counts half its weight, one at her very ends twice. The builder's turning bar shows it at once; the player never sees the formula.`,
   `<strong>Every exponent is a first guess.</strong> The headless sim should settle them, and the sluggish ship of the line is the first number to check.`,
