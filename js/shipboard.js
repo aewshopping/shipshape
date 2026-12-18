@@ -204,6 +204,7 @@ export class Shipboard {
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
     this.casualties = []; // recent deaths: { x, y, age }
     this.notices = [];    // what her surgeons did, for Combat to tell: { type: 'revived' | 'overboard', man, x, y }
+    this.blame = null;    // while a shot or blow is worked out: the men to credit with anyone it kills
 
     this.complement = complement; // hands she sailed with
     this.strikeAt = Math.round(CREW.strikeFrac * complement);
@@ -218,9 +219,11 @@ export class Shipboard {
       // wounds: how often he has been brought round (0 whole, 1 a wooden leg, 2 an arm gone too);
       // falls: how often he has fallen; care: a surgeon's work on him while he lies dead
       // ({ t: seconds of it, drag: on his way over the side }); gone: over the side.
+      // name: given by his ship (names.js), once she knows her side.
       this.crew.push({
         id: idBase + i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
         aboard: null, prisoner: false, raft: null, fight: null, goal: null, wounds: 0, falls: 0, care: null, gone: false,
+        kills: 0, // enemies he has brought down: shared by every man of a gun's crew, and counted even if they're brought round
       });
     }
     // The wheel; `hand` is whoever is standing at it this moment (null: nobody, and she can't steer).
@@ -335,6 +338,22 @@ export class Shipboard {
       n[dutyOf(c)]++;
     }
     return n;
+  }
+
+  /** The hands on each of the captain's duties now, as `dutyCounts` counts them: { duty: [men] }. */
+  dutyCrew() {
+    const n = {};
+    for (const d of DUTIES) n[d] = [];
+    for (const c of this.crew) {
+      if (!c.alive || c.captain || c.prisoner || c.raft) continue;
+      n[dutyOf(c)]?.push(c);
+    }
+    return n;
+  }
+
+  /** The crew of `gun` standing at it now, who share the credit for what its ball does. */
+  gunCrew(gun) {
+    return this.crew.filter((c) => c.alive && c.atPost && (c.job === 'gun' || c.job === 'standby') && c.task?.target === gun);
   }
 
   sideGuns(side) {
@@ -462,7 +481,12 @@ export class Shipboard {
    * fraction of full gun range: close shots hole deeper and smash further.
    * `from` is where the gun that fired it stands, in this ship's frame.
    */
-  shotHit({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null }) {
+  shotHit({ by = null, ...shot }) {
+    return this.#blamed(by, () => this.#shot(shot));
+  }
+
+  /** The ball's work on her (`shotHit`). */
+  #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null }) {
     const kind = AMMO[ammo];
     const mult = rangeMult(rangeFrac);
     const res = { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, mastsDown: [] };
@@ -533,7 +557,12 @@ export class Shipboard {
    * travelling along (dx, dy). It tears the canvas of each mast whose sails
    * it crosses (all three on a raking shot) and may strike a mast.
    */
-  riggingHit({ lx, ly, dx, dy, ammo, rangeFrac }) {
+  riggingHit({ by = null, ...shot }) {
+    return this.#blamed(by, () => this.#rigging(shot));
+  }
+
+  /** The ball's work in her rigging (`riggingHit`). */
+  #rigging({ lx, ly, dx, dy, ammo, rangeFrac }) {
     const kind = AMMO[ammo];
     const mult = rangeMult(rangeFrac);
     const res = { torn: 0, mastsDown: [], killed: 0, gunsLost: 0 };
@@ -608,7 +637,7 @@ export class Shipboard {
     if (t0 < t1) this.traces.push({ x0: ox + dx * t0, y0: oy + dy * t0, x1: ox + dx * t1, y1: oy + dy * t1, age: 0, musket: true });
     let killed = 0;
     if (hit && Math.random() < MUSKET.killChance) {
-      this.#kill(hit);
+      this.#blamed(by ? [by] : null, () => this.#kill(hit));
       killed = 1;
     }
     return { killed, hit: !!hit };
@@ -620,9 +649,23 @@ export class Shipboard {
       && !c.aboard && !c.prisoner && !c.raft && !c.fight);
   }
 
-  /** A man on her deck falls (in a fight hand to hand). */
-  kill(c) {
-    this.#kill(c);
+  /** A man on her deck falls (in a fight hand to hand), to `by`, the men who brought him down. */
+  kill(c, by = null) {
+    this.#blamed(by, () => this.#kill(c));
+  }
+
+  /**
+   * Do `fn` with `by` (men, or null) to credit with anyone it kills: each of
+   * them counts every enemy who falls, a gun's crew all sharing the one kill.
+   */
+  #blamed(by, fn) {
+    const was = this.blame;
+    this.blame = by;
+    try {
+      return fn();
+    } finally {
+      this.blame = was;
+    }
   }
 
   /** Damage to the rammer's own bow, or to either ship in a scrape. */
@@ -1029,7 +1072,7 @@ export class Shipboard {
     let k = 0;
     for (const d of this.onDeck()) {
       if (d.alive || d.gone || d.swing || d.prisoner || d.raft) continue;
-      const drag = d.care?.drag ?? this.#pastSaving(d);
+      const drag = d.care?.drag ?? this.pastSaving(d);
       const p = this.#surgeonSpot(d);
       add(rank('surgeon') + (drag ? 0.3 : 0) + (k++) * 1e-4, slot(`sg${d.team}${d.id}`, 'surgeon', p.x, p.y, d, 'surgeon'));
     }
@@ -1163,7 +1206,7 @@ export class Shipboard {
    * people she had before she was taken and sailed as a prize (her captain's
    * side is not theirs), or one already brought round as often as he can be?
    */
-  #pastSaving(d) {
+  pastSaving(d) {
     return !!d.aboard || d.team !== this.captain.team || d.wounds >= SURGEON.maxWounds;
   }
 
@@ -1176,7 +1219,7 @@ export class Shipboard {
    */
   #tend(c, d, work) {
     if (!d || d.alive || d.gone) return;
-    const care = d.care ?? (d.care = { t: 0, drag: this.#pastSaving(d) });
+    const care = d.care ?? (d.care = { t: 0, drag: this.pastSaving(d) });
     if (!care.drag) {
       care.t += work;
       if (care.t < SURGEON.reviveTime) return;
@@ -1218,6 +1261,7 @@ export class Shipboard {
   }
 
   #kill(c) {
+    if (this.blame) for (const k of this.blame) if (k.team !== c.team) k.kills++;
     c.alive = false;
     c.falls++;
     c.care = null;

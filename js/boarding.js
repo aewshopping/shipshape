@@ -140,6 +140,20 @@ function hostile(s, o) {
   return theirs !== mine;
 }
 
+/**
+ * How hard a man fights hand to hand on `deck` (a ship, or null for none of
+ * his own): the worse for each wound, twice as hard for a captain, the
+ * better on his own deck while his captain lives, and (`busy`) half as hard
+ * caught at another job than boarding or repelling.
+ */
+export function fightStrength(c, deck, busy = true) {
+  let s = fitness(c); // a man on a wooden leg, or with an arm gone, fights the worse for it
+  if (c.captain) s *= MELEE.captain;
+  else if (busy && c.job !== 'board' && c.job !== 'repel') s *= MELEE.busy; // taken at his gun, his pump, his grapple...
+  if (deck && c.home === deck && deck.board.captain.alive) s *= MELEE.home;
+  return s;
+}
+
 /** The ship whose men are most numerous among `men`. */
 function mostOf(men) {
   const n = new Map();
@@ -717,11 +731,7 @@ export class Boarding {
 
   /** How hard a man fights, on the deck of `deck`. */
   #strength(c, deck) {
-    let s = fitness(c); // a man on a wooden leg, or with an arm gone, fights the worse for it
-    if (c.captain) s *= MELEE.captain;
-    else if (c.job !== 'board' && c.job !== 'repel') s *= MELEE.busy; // taken at his gun, his pump, his grapple...
-    if (c.home === deck && deck.board.captain.alive) s *= MELEE.home;
-    return s;
+    return fightStrength(c, deck);
   }
 
   /**
@@ -765,7 +775,7 @@ export class Boarding {
         const losers = f.sides[1 - won];
         const loser = losers[Math.floor(Math.random() * losers.length)];
         const winner = f.sides[won][0];
-        f.deck.board.kill(loser);
+        f.deck.board.kill(loser, [winner]);
         const w = toWorld(f.deck, loser.x, loser.y);
         events.push({ type: 'melee', ship: f.deck, winner, loser, lost: loser.home, x: w.x, y: w.y, captain: !!loser.captain });
       }
@@ -1509,12 +1519,14 @@ export class Boarding {
    * A ball strikes a boat (`ammo`, having flown `rangeFrac` of the guns'
    * range). Round shot stoves her in as often as not and kills men aboard;
    * chain shot seldom finds her; grape kills the men as on any deck. Sunk,
-   * her survivors are left on a raft. Returns { killed, sunk }.
+   * her survivors are left on a raft. `by`, the crew of the gun that fired,
+   * are credited with the men it kills. Returns { killed, sunk }.
    */
-  boatHit(boat, ammo, rangeFrac, events) {
+  boatHit(boat, ammo, rangeFrac, events, by = null) {
     const men = boat.men.filter((c) => c.alive);
     let killed = 0;
     const kill = (c) => {
+      if (by) for (const k of by) if (k.team !== c.team) k.kills++;
       c.alive = false;
       c.deadFor = 0;
       c.gone = true; // lost with the boat, not lying on any deck

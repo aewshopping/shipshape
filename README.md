@@ -190,8 +190,8 @@ winning. A small water bar also floats over each ship. Tap a card (or **S**) to 
 
 * Her name heads the panel, and bold sights ring her on the map.
 * **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
-  (blue, from the left) push against her **Pumps** (green, from the right): whichever is past the middle mark is
-  winning.
+  (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right), so you can
+  see what each leak lets in and each pump clears: whichever is past the middle mark is winning.
 * **Crew**: the hands fit to fight, and a bar of what's left of her complement; the gold mark is where she strikes.
 * **Guns**: a pip a gun, port (red) above starboard (green), bow to the right; a dark pip is dismounted.
 * **Masts**: fore, main and mizzen, each filled by the canvas still on it (gold once it's in rags); a fallen mast is a
@@ -199,14 +199,18 @@ winning. A small water bar also floats over each ship. Tap a card (or **S**) to 
 * The figures turn gold when they're getting bad and red when they're dangerous.
 * One warning when something is wrong: boarders on her deck, nobody at the helm, both pumps wrecked, leaks beating
   the pumps, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
-* The repairs under way, each a bar filling as the work goes on, with a 👤 for each hand at it (🏃 while they're on
-  their way, ⏳ while nobody is). A leak's side is in its colour: port red, starboard green.
 * **Crew orders** (your own ship): the order your hands take up their duties, with how many are at each. Move a duty
-  with ▲ and ▼; **Reset** restores the usual order. They stand until you change them. In a two-player game each
-  captain sees only his own, and only while he plans.
+  with ▲ and ▼; **Reset** restores the usual order. They stand until you change them. Tap a duty's name to list the
+  men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
+  a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
+  kill, and it counts even if the man is brought round). In a two-player game each captain sees only his own, and
+  only while he plans.
+* The repairs under way, a picture each (a leak, a pump, torn canvas, and every fallen man the surgeons can still
+  save) in a ring that fills as the work goes on, with a badge for the hands at it; dim while nobody is. A leak's
+  side is in its border: port red, starboard green. The panel scrolls when there are many.
 
 To see another ship, tap her card (on a phone, close the panel first: it covers the cards). The panel stays open
-while the turn plays out. Tap ✕ or press **Escape** to close it.
+while the turn plays out; on a big screen it opens in the middle. Tap ✕ or press **Escape** to close it.
 
 ### On the map
 

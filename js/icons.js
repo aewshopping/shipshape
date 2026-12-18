@@ -1,12 +1,17 @@
 // The buttons' pictures, in pixels like the map: brass lit from the upper
 // left for the ship's gear (the speaking trumpet, the telescope, the sound and
-// restart buttons), dark iron for the shot. Each is painted once into an SVG
-// of square cells, drawn crisp at a whole number of screen pixels a cell.
+// restart buttons), dark iron for the shot, and for the repairs on the
+// condition panel the sea coming in, a pump and a sail. Each is painted once
+// into an SVG of square cells, drawn crisp at a whole number of screen pixels a cell.
 
 /** Brass, dark to light, and the dark line round it, as on the speaking trumpet. */
 const BRASS = { out: '#3a2300', deep: '#7a4a00', shade: '#c27a0e', body: '#f0a21c', lit: '#fff0a8' };
 /** Iron shot, its dark line, its shaded side and the gleam on it. */
 const IRON = { out: '#0c0f12', dark: '#262b30', body: '#3a4148', lit: '#5a636b', shine: '#c9d3db' };
+/** Sea water, timber and canvas, in the same five tones. */
+const WATER = { out: '#0b3a66', deep: '#1f6fc0', shade: '#2f86e0', body: '#5ab4ff', lit: '#cdeeff' };
+const WOOD = { out: '#2a1608', deep: '#5a3414', shade: '#8a5426', body: '#b0743a', lit: '#e0a868' };
+const CANVAS = { out: '#5a4a32', deep: '#b8a888', shade: '#d8ccae', body: '#f2ead4', lit: '#ffffff' };
 const CREAM = '#e8e0c8';
 const RED = { body: '#e0453a', dark: '#8a2a2a' };
 
@@ -27,17 +32,18 @@ function paint(W, H, ...layers) {
 }
 
 /**
- * A solid shape in brass: `inside(x, y)` says which cells it covers. Its rim
- * is drawn dark; within, the cells along its top catch the light, those below
- * `mid` lie in shade, and `deep(x, y)` marks any darker band or mouth.
+ * A solid shape in brass (or the tones of `pal`): `inside(x, y)` says which
+ * cells it covers. Its rim is drawn dark; within, the cells along its top
+ * catch the light, those below `mid` (or `shade(x, y)`) lie in shade, and
+ * `deep(x, y)` marks any darker band or mouth.
  */
-function brass(inside, { mid = Infinity, deep = () => false } = {}) {
+function brass(inside, { mid = Infinity, deep = () => false, shade = (x, y) => y > mid } = {}, pal = BRASS) {
   return (x, y) => {
     if (!inside(x, y)) return null;
-    if (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) return BRASS.out;
-    if (deep(x, y)) return BRASS.deep;
-    if (!inside(x, y - 2)) return BRASS.lit;
-    return y > mid ? BRASS.shade : BRASS.body;
+    if (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) return pal.out;
+    if (deep(x, y)) return pal.deep;
+    if (!inside(x, y - 2)) return pal.lit;
+    return shade(x, y) ? pal.shade : pal.body;
   };
 }
 
@@ -161,3 +167,40 @@ export const SHOT_ICONS = {
   })(),
   grape: paint(16, 16, ...[[5, 4.5], [11, 4.5], [3.5, 9], [12.5, 9], [8, 8], [5.5, 12.5], [10.5, 12.5]].map(([x, y]) => ball(x, y, 3.1))),
 };
+
+/** A leak: a drop of the sea coming in, lit at its shoulder. */
+export const LEAK = (() => {
+  const inside = (x, y) => {
+    const px = x + 0.5;
+    const py = y + 0.5;
+    if (Math.hypot(px - 8, py - 10) <= 4.9) return true;
+    // The drop narrows to a point above its round belly.
+    return py >= 1.5 && py < 10 && Math.abs(px - 8) <= (py - 1.5) * 0.52;
+  };
+  const gleam = cells([[6, 9], [6, 10], [7, 8]], WATER.lit);
+  return paint(16, 16, brass(inside, { shade: (x, y) => x + y > 18 }, WATER), gleam);
+})();
+
+/** A pump: the timber case, its brake (the handle the hands heave on) across the top, and water running from the spout. */
+export const PUMP = (() => {
+  const body = (x, y) => x >= 5 && x <= 10 && y >= 5 && y <= 14;
+  const cap = (x, y) => x >= 4 && x <= 11 && y >= 4 && y <= 5;
+  const spout = (x, y) => x >= 11 && x <= 13 && y >= 7 && y <= 8;
+  const wood = brass((x, y) => body(x, y) || cap(x, y) || spout(x, y), { shade: (x) => x >= 9 }, WOOD);
+  // The brake, a bar across the head of the pump, pivoting on a pin.
+  const brake = cells([[1, 1], [2, 1], [3, 2], [4, 2], [5, 2], [6, 3], [7, 3], [8, 3], [9, 3], [10, 3], [11, 3], [12, 3], [13, 3], [14, 3]], IRON.out);
+  const pin = cells([[8, 2]], BRASS.body);
+  const hoops = (x, y) => (body(x, y) && (y === 8 || y === 12) && x > 5 && x < 10 ? BRASS.shade : null);
+  const water = cells([[13, 9], [13, 10], [14, 11], [13, 12], [14, 13], [13, 14]], WATER.body);
+  return paint(16, 16, wood, hoops, brake, pin, water);
+})();
+
+/** A sail: square canvas bellying from its yard, the mast behind it. */
+export const SAIL = (() => {
+  const mast = (x, y) => ((x === 7 || x === 8) && y >= 0 && y <= 15 ? WOOD.shade : null);
+  const yard = (x, y) => (y === 2 && x >= 1 && x <= 14 ? WOOD.deep : null);
+  // The canvas, its foot curving down in the middle where the wind fills it.
+  const inside = (x, y) => x >= 2 && x <= 13 && y >= 3 && y <= 11 + Math.round(1.6 * Math.sin(((x - 1.5) / 13) * Math.PI));
+  const cloth = brass(inside, { shade: (x) => x >= 10 }, CANVAS);
+  return paint(16, 16, mast, cloth, yard);
+})();

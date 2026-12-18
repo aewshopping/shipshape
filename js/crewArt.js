@@ -260,3 +260,31 @@ export function dotColour(c) {
   if (c.captain) return RAMPS.gold[2];
   return RAMPS[TEAM_RAMP[c.team] ?? 'blue'][2];
 }
+
+/** Portraits already made, by side, look, wounds and whether he's fallen. */
+const PORTRAITS = new Map();
+let portraitCanvas = null;
+
+/**
+ * A man's picture for the page (the crew lists, the surgeons' work): his
+ * cell of the atlas, face on and standing, or lying as he fell (`fallen`),
+ * as an image URL of 8 by 8 pixels to be drawn pixelated. Made once for each
+ * look in one scratch canvas, never a canvas each.
+ */
+export function portrait(c, fallen = false) {
+  const look = lookOf(c);
+  const wounds = c.wounds ?? 0;
+  const key = `${c.team}|${look}|${wounds}|${fallen ? 1 : 0}`;
+  let url = PORTRAITS.get(key);
+  if (url) return url;
+  const cv = ATLAS.cv ?? bakeCrew().cv;
+  portraitCanvas ??= Object.assign(document.createElement('canvas'), { width: CELL, height: CELL });
+  const ctx = portraitCanvas.getContext('2d');
+  ctx.clearRect(0, 0, CELL, CELL);
+  const row = rowOf(c.team, look, wounds) * CELL;
+  if (fallen) ctx.drawImage(cv, VIEWS.length * FRAMES.length * CELL, row + 5, CELL, 3, 0, 3, CELL, 3);
+  else ctx.drawImage(cv, (VIEW.front * FRAMES.length + FRAME.stand) * CELL, row, CELL, CELL, 0, 0, CELL, CELL);
+  url = portraitCanvas.toDataURL();
+  PORTRAITS.set(key, url);
+  return url;
+}

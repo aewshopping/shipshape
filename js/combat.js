@@ -388,6 +388,7 @@ export class Combat {
     guns.slice().sort(() => Math.random() - 0.5).forEach(({ gun, off }, i) => {
       this.queue.push({
         ship, side, ammo, gun, slot: gun.index, gx: gun.x, steadiness,
+        crew: ship.board.gunCrew(gun), // her gun's crew as she fires: they share whatever the ball does
         aimOff: off + gauss() * 0.8,
         target: aim ? target : null,
         delay: i * GUNS.stagger + rand(0, 0.03),
@@ -494,7 +495,7 @@ export class Combat {
     }
   }
 
-  #spawnBall({ ship, side, ammo, slot, gx, steadiness, target, aimOff }) {
+  #spawnBall({ ship, side, ammo, slot, gx, steadiness, target, aimOff, crew = null }) {
     const kind = AMMO[ammo];
     const range = ammoRange(ammo);
     const n = ship.sideNormal(side);
@@ -538,6 +539,7 @@ export class Combat {
       this.balls.push({
         id: ballId++,
         owner: ship,
+        crew,
         ammo,
         x: ox,
         y: oy,
@@ -577,7 +579,7 @@ export class Combat {
           const face = entryFace(s, p0, b);
           // The gun it came from, in her frame, so the deck plan draws each ball's path from its own gun.
           const from = toLocal(s, b.x0, b.y0);
-          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range, from }) : null;
+          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range, from, by: b.crew }) : null;
           this.events.push({ type: 'hit', ship: s, by: b.owner, ammo: b.ammo, face, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? {}) });
           consumed = true;
           break;
@@ -585,7 +587,7 @@ export class Combat {
 
         if (!b.throughSails.has(s.id) && insideRigging(s, b.x, b.y, b.h)) {
           b.throughSails.add(s.id);
-          const res = s.alive ? s.board.riggingHit({ ...this.#local(s, b), ammo: b.ammo, rangeFrac: travel / GUNS.range }) : null;
+          const res = s.alive ? s.board.riggingHit({ ...this.#local(s, b), ammo: b.ammo, rangeFrac: travel / GUNS.range, by: b.crew }) : null;
           this.events.push({ type: 'sailHit', ship: s, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? { torn: 0, mastsDown: [] }) });
           if (!kind.passesSails) { consumed = true; break; } // chain shot tangles in the rigging
         }
@@ -596,7 +598,7 @@ export class Combat {
           if (boat.sunk || boat.side === b.owner.team) continue;
           const l = toLocal(boat, b.x, b.y);
           if (Math.abs(l.x) > TRANSFER.boatLength / 2 || Math.abs(l.y) > TRANSFER.boatBeam / 2) continue;
-          const res = this.boarding.boatHit(boat, b.ammo, travel / GUNS.range, this.events);
+          const res = this.boarding.boatHit(boat, b.ammo, travel / GUNS.range, this.events, b.crew);
           this.events.push({ type: 'boatHit', boat, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...res });
           consumed = true;
           break;

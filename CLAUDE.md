@@ -33,7 +33,7 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
 | Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `camera.js`, `deckView.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
@@ -116,10 +116,20 @@ code is expected to match it.
   `HOLD.leakCrew` carpenters, the second only after every leak has one.
 * **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
   card turns it) and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
-  her last sailing, `game.waterMarks`, and leaks against pumps; hands with her striking mark; a pip a gun; a bar a
-  mast), at most one warning, the repairs under way, and behind a button the crew orders (▲/▼ per duty, Reset).
-  `deck.orders.can(ship)` in `game.js` says who may see or change them. Keep it up to date by changing only what
-  changed in the page. `game.#drawRings` rings the ship it shows on the map (and in a fleet action each card's
+  her last sailing, `game.waterMarks`, and a single bar of leaks against pumps, a block for each open leak from the
+  left and each manned pump from the right, `#flow`; hands with her striking mark; a pip a gun; a bar a mast), at
+  most one warning, the button to the crew orders (▲/▼ per duty, Reset), and the repairs under way (`#repairs`: a
+  tile each, an `icons.js` picture or, for a fallen man the surgeons may still save, his `portrait` from
+  `crewArt.js`, in a ring filled by `--f` like a gun's reload; the panel scrolls). Tapping a duty's name unfolds the
+  men at it (`#unfold`, `#men`, from `board.dutyCrew()`): his `portrait`, `c.name`, legs, `fitness`, `fightStrength`
+  (`boarding.js`, as if repelling at home) and `c.kills`. On a wide screen it floats in the middle of the sea between
+  the cards and the buttons, and the camera doesn't pad for it. `deck.orders.can(ship)` in `game.js` says who may see
+  or change them. Keep it up to date by changing only what changed in the page.
+* **Names and kills.** `names.js` (`nameCrew`, called by `Ship`) gives every man a short name for the voyage,
+  British for the player's side and French for the enemy's, from shuffled pools so few repeat. A kill is credited in
+  `Shipboard.#kill` to the men in `board.blame`, set around a hit (`#blamed`) from the shot's `by`: a ball carries
+  its gun's crew (`gunCrew`, queued with the broadside in `combat.js`), a musket ball its marksman, a melee its winner.
+  Each enemy among them gets `kills++`, whether or not the fallen man is later brought round. `game.#drawRings` rings the ship it shows on the map (and in a fleet action each card's
   ship), with `drawShownRing` from `overlay.js`.
 * **The crew figures** (`crewArt.js`) are upright pixel sprites standing on the top-down deck, always upright on the
   screen whichever way she heads, drawn whole screen pixels to a pixel of art, the nearer (lower on the screen) over the further.

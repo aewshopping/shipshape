@@ -1491,14 +1491,13 @@ export class Game {
       }
     }
     const small = this.viewport.w < 560;
-    // Keep the ships clear of the ship's-condition panel when it's open:
-    // beside it on a wide screen, below it on a phone.
-    const panel = this.deck.isOpen ? this.deck.panel.getBoundingClientRect() : null;
+    // Keep the ships clear of the ship's-condition panel when it's open on a
+    // phone, below it; on a wide screen it floats in the middle, over the sea.
+    const panel = this.deck.isOpen && small ? this.deck.panel.getBoundingClientRect() : null;
     const pads = {
-      padTop: panel && small ? panel.bottom + 10 : small ? 130 : 90,
+      padTop: panel ? panel.bottom + 10 : small ? 130 : 90,
       padBottom: 240,
       padSide: 10,
-      padLeft: panel && !small ? panel.right + 10 : 10,
     };
     // The telescope trained on a ship: she stays in the middle, wherever she sails.
     if (this.rig.follow) this.rig.track(box, pads);
