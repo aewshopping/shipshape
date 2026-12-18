@@ -81,7 +81,7 @@ Controls work with touch, mouse or pen.
   the wheel"), and her shot buttons lose their red and green. Tap the button again to take her back at any time. In
   a fleet he keeps her in the line and fights her guns and crew; she can't be the flagship. A ship's wheel beside
   her flag on the map (from far off) and on her tab or card marks her.
-* **The weather gauge.** The dial between the two cards at the top shows how the battle stands: the needle leans to
+* **The weather gauge.** The dial between the two cards at the top, the turn number at its middle, shows how the battle stands: the needle leans to
   blue as the Kestrel's side gets the better of it, to red for the Black Gannet's, and stands upright in an even
   fight. Whatever a side has counts, however it came by it, prizes included: 1 for each man standing,
   2½ for each gun still mounted, and for each ship up to 20 for her hull (less as her hold fills) and 15 for her

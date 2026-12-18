@@ -40,6 +40,7 @@ export class UI {
     };
     this.meter = $('#turn-indicator');
     this.meterNeedle = this.meter.querySelector('.meter-needle');
+    this.meterNumber = this.meter.querySelector('.meter-turn');
     this.meterTurn = 'Turn 1';
     this.meterSays = 'The battle hangs even';
     this.go = $('#btn-go');
@@ -577,9 +578,14 @@ export class UI {
     this.speedTag.classList.add('hidden');
   }
 
-  /** The turn, for the gauge's spoken label only: the turn box shows no words. */
+  /**
+   * The turn: its number alone over the gauge's pivot (none while the ships
+   * deploy), and in words in the gauge's spoken label.
+   */
   setTurn(n) {
     this.meterTurn = typeof n === 'number' ? `Turn ${n}` : n;
+    const shown = typeof n === 'number' ? String(n) : '';
+    if (this.meterNumber.textContent !== shown) this.meterNumber.textContent = shown;
     this.#sayMeter();
   }
 

@@ -256,6 +256,26 @@ body.deck-open .card-open { transform: rotate(180deg); }
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
 #turn-indicator svg { display: block; width: 100%; height: auto; }
+/* The turn, the number alone, on a little panel of its own over the needle's pivot (26 of the dial's 30 down). */
+.meter-dial { position: relative; display: block; }
+.meter-turn {
+  position: absolute;
+  left: 50%;
+  top: 86.7%;
+  transform: translate(-50%, -50%);
+  min-width: 22px;
+  padding: 1px 5px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  color: var(--ink);
+  background: var(--panel);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.meter-turn:empty { display: none; }
 .meter-port { fill: var(--player); }
 .meter-stbd { fill: var(--enemy); }
 .meter-face { fill: #082a40; }
