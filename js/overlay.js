@@ -177,10 +177,12 @@ class ReachFan {
 
 /**
  * Planning overlay for one ship: her reach, the course plotted, the ghost at
- * its end and bearing markers. In a squadron only the ship in hand
- * (`primary`) shows her reach, the enemy's, her arcs and markers and the big
- * ring; the others show their course and ghost with a smaller ring to take
- * them in hand by.
+ * its end and bearing markers. In a squadron only the ship whose course is
+ * being plotted (`primary`: the ship in hand, or the flagship of her fleet)
+ * shows her reach, the enemy's, her arcs and the big ring, and only the ship
+ * in hand (`marks`) where her guns would bear; the others show their course
+ * and ghost, with a smaller ring to take them in hand by if they have a
+ * course of their own (`grip`).
  */
 export class PlanOverlay {
   constructor(team) {
@@ -194,20 +196,21 @@ export class PlanOverlay {
     this.ghostArcs = new ArcDisplay('#ffffff', { baseOpacity: 0.06, outline: false });
 
     // Bearing markers: where a side ordered to fire as she bears would first
-    // bear if the enemy held its course. A disc on the course plus that arc.
+    // bear if the enemy held its course: that side's arc, drawn from the point on her course.
     this.markers = {};
     for (const side of SIDES) {
       const arc = new ArcDisplay(SIDE_COLORS[side], { baseOpacity: 0.24, sides: [side] });
-      this.markers[side] = { arc, time: null, pose: null, at: null };
+      this.markers[side] = { arc, time: null, pose: null };
     }
 
     this.samples = [];
     this.endPose = null;
     this.handleRadius = 24;
-    this.markerRadius = 9;
     this.dragging = null; // 'ghost' | null
     this.visible = true;
-    this.primary = true;
+    this.primary = true;  // the ship whose course is plotted: her reach, the gold ring, her arcs at the ghost
+    this.marks = true;    // the ship in hand: where her guns would bear (a follower in a fleet has these, not the ring)
+    this.grip = true;     // a course of her own to drag: a fleet's follower, or a ship her captain sails, has none
     this.reveal = false;
     this.time = 0;
   }
@@ -254,7 +257,6 @@ export class PlanOverlay {
     if (reload) this.ghostArcs.setReload(reload, 1);
 
     this.handleRadius = Math.max(22, worldPerPx * 38);
-    this.markerRadius = Math.max(5, worldPerPx * 14);
     this.range = range;
     this.#placeMarkers();
   }
@@ -280,16 +282,11 @@ export class PlanOverlay {
   #placeMarkers() {
     for (const side of SIDES) {
       const m = this.markers[side];
-      const on = m.time != null && this.samples.length > 0 && !this.reveal && this.primary;
+      const on = m.time != null && this.samples.length > 0 && !this.reveal && this.marks;
       m.arc.visible = on;
-      if (!on) { m.pose = null; m.at = null; continue; }
+      if (!on) { m.pose = null; continue; }
       const p = this.poseAtTime(m.time);
       m.pose = p;
-      // Nudge the disc out toward its own side so port and starboard markers
-      // at the same moment don't sit on top of each other.
-      const s = side === 'starboard' ? 1 : -1;
-      const off = this.markerRadius * 1.5;
-      m.at = { x: p.x - Math.sin(p.heading) * off * s, y: p.y + Math.cos(p.heading) * off * s };
       m.arc.setRange(this.range[side] ?? this.range);
       m.arc.setPose(p.x, p.y, p.heading);
       m.arc.setReload({ [side]: 1 }, 1);
@@ -323,7 +320,7 @@ export class PlanOverlay {
       this.art.draw(ctx, this.ship, { x: g.x, y: g.y, rot: end.heading, s: cam.scale, time, ghost: true });
       ctx.globalAlpha = 1;
     }
-    if (this.reveal) return;
+    if (this.reveal || (!this.primary && !this.grip)) return;
 
     // The ring you drag her by: a fine gold line with four short ticks off her bow, stern and
     // beams, like a compass ring, breathing in its brightness rather than its size; brighter
@@ -353,29 +350,6 @@ export class PlanOverlay {
     ctx.strokeStyle = !this.primary ? '#ffffff' : held ? '#ffd76a' : '#ffcf5a';
     ctx.stroke();
     ctx.globalAlpha = 1;
-  }
-
-  /** Bearing markers: drawn last, over the ships, so they're never lost under a hull. */
-  drawMarkers(ctx, cam) {
-    if (!this.visible || this.reveal || !this.primary) return;
-    for (const side of SIDES) {
-      const m = this.markers[side];
-      if (!m.at) continue;
-      const p = cam.toScreen(m.at.x, m.at.y);
-      const r = this.markerRadius * cam.scale * (1 + Math.sin(this.time * 5) * 0.08);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, r, 0, TAU);
-      ctx.globalAlpha = 0.85;
-      ctx.fillStyle = SIDE_COLORS[side];
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = Math.max(2, r * 0.2) + 2;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.lineWidth = Math.max(2, r * 0.2);
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-    }
   }
 
   /** The course plotted: a bold dashed line, inked like the ships, stopping short of the ghost. */

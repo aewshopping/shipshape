@@ -10,6 +10,7 @@ export const TURN_TIME = 3;
 export const SIM_STEP = 1 / 60;
 
 export const SHIP = Object.freeze({
+  size: 1,              // her bulk against a frigate's: what her hull and canvas are worth in the battle's reckoning (SCORE)
   length: 34,
   beam: 9.6,            // a frigate's lines: long and lean, about three and a half beams to her length
   minSpeed: 8,          // units / second: the slowest she keeps full steerage (she can still stop)
@@ -140,9 +141,10 @@ export const AMMO = Object.freeze({
     leak: 0.5,          // two half-balls on a chain: poor against oak
     pen: [4, 2],
     cloth: 0.405,       // but scythes through rigging and canvas
-    mast: 0.3,
+    mast: 0.3,          // its blow to a mast it strikes at the end of its range...
+    mastClose: 1.6,       // ...and this many times that at point blank: close aboard it wraps a mast and tears it down
     range: 0.75,        // tumbles, so it carries less far
-    spread: 1.5,
+    spread: 1.0,        // laid as true as round shot: the rigging is a broad mark
     aimHeight: [10, 22],
     passesSails: false, // tangles in the rigging: it loses force with each mast
   },
@@ -163,6 +165,19 @@ export const AMMO = Object.freeze({
     aimHeight: [3.6, 5.4], // swept across the deck, over the bulwarks
     passesSails: true,
   },
+});
+
+/**
+ * The battle's reckoning, for the gauge in the turn box: what a side holds,
+ * in points. Whatever a side has, it counts in full, however it came by it.
+ * Men and guns count one by one, so a bigger ship with more of them is worth
+ * more; her hull and canvas are scaled by her size (SHIP.size).
+ */
+export const SCORE = Object.freeze({
+  hand: 1,              // each man standing: on any deck, in a boat or adrift, but not a prisoner
+  gun: 2.5,             // each gun still mounted
+  hull: 20,             // a frigate's hull with her hold dry; less as it fills
+  sails: 15,            // a frigate's whole canvas; less as it's shot away
 });
 
 /** The crew. Each figure on the deck plan stands for a handful of men. */
@@ -280,6 +295,7 @@ export const MASTS = Object.freeze([
 export const RIG = Object.freeze({
   band: 3.2,            // a ball within this distance (along the hull) of a mast passes through its sails
   mastRadius: 1.2,      // ...and within this distance strikes the mast (or its shrouds and stays)
+  mastBlow: [0.5, 1.5], // a strike does this range of its shot's `mast` blow: a glance off the shrouds, or square on the mast
   repairRate: 0.015,    // canvas repaired per second by each rigger
   riggersPerMast: 2,
 });
@@ -411,7 +427,7 @@ export const TRANSFER = Object.freeze({
   maxOps: 3,            // parties a ship may have away at once (and a side no more boats than ships still fighting)
   swingGap: 6,          // hull to hull gap the men swing across rather than take to a boat (as GRAPPLE.cross)
   muster: 2,            // seconds at most the party takes to gather at the rail before the boat is away
-  boatSpeed: 24,        // units / second: 12 knots, under oars
+  boatSpeed: 20,        // units / second: 10 knots, under oars
   boatAccel: 30,        // units / second each second: they bend to the oars at once
   boatTurn: 4,          // radians / second the boat can turn: she spins on her own length
   boatLength: 7,        // her length, bow to stern
@@ -429,3 +445,60 @@ export const TRANSFER = Object.freeze({
 });
 
 export const SIDES = ['port', 'starboard'];
+
+/**
+ * Fleets in line ahead. A captain may form two or more of his ships into a
+ * fleet under one of them, her flagship: each of the others keeps station in
+ * a line astern of her, sailing the very track she sailed and putting her helm
+ * over where the flagship put hers. Each keeps half her own length of water
+ * between her bow and the stern of the ship ahead. A ship not yet in the line
+ * sails for her place in it (her station, at the end of the turn), comes up to
+ * it, stops there and swings round to the line's heading, then follows on.
+ */
+export const FLEET = Object.freeze({
+  gap: 0.5,             // water between a ship's bow and the stern of the ship ahead, in lengths of her own
+  trailStep: 1,         // units: how often the flagship's wake is marked, for the line to follow
+  look: 6,              // units ahead along the track a follower's helmsman steers for, at least...
+  lookTime: 0.5,        // ...or this many seconds of her way, if that's further
+  slack: 1.15,          // a follower may put her helm over this much harder, for a moment, than a whole turn allows:
+                        // enough to hold the line where the flagship turned at her hardest
+  onLine: 4,            // a ship lining up this close to the line (units)...
+  onHeading: 20 * DEG,  // ...and this near its heading has taken her station
+  offLine: 10,          // a ship in the line pushed or held this far off it (units)...
+  offHeading: 40 * DEG, // ...or turned this far off its heading falls out, and lines up again
+  window: 40,           // units either side of her station along the line a ship in it is looked for
+  closeUp: 0.5,         // a ship astern of her station (or ahead of it) ends the turn faster (or slower) than the
+                        // flagship by enough to close this share of the distance in one turn
+  keepClear: 40,        // making for her station, she keeps this far (centre to centre) from the courses of the ships ahead...
+  crowd: 60,            // ...coming nearer costs up to as much as this many units further from her station
+  reorder: 20,          // units: ships lining up change places in the line only if it saves them this much sailing between them
+  aim: 25,              // making for her station: ending a radian off pointing at it costs as much as this many units further off
+  aimFrom: 30,          // (in full once she's this far off it);
+  square: 12,           // and a radian off the line's heading costs as much as this many units off it...
+  squareFrom: 60,       // ...once she's within this many units of it; further off, each unit of speed short of
+  steerage: 4,          // steerage way (SHIP.minSpeed) costs as much as this many units, so she gets under way
+  joinReach: 5,         // a ship lining up whose course passes this close to her station can stop there...
+  brake: 8,             // ...taking the last of her way off over this many units as she comes up to it...
+  pivot: 90 * DEG,      // ...then swinging to the line's heading at this rate (radians a second), warped round where she lies
+  tail: 200,            // units of the flagship's wake kept beyond the last station
+  // Keeping a fleet together, after the way of fleets in the age of sail:
+  formPace: 12,         // while any ship is still lining up, the flagship sails no faster than this (speed),
+                        // nor ever faster than the slowest ship in the fleet can (her top speed)
+  press: 1.2,           // a ship lining up crowds on sail: her top speed and the way she can gain in a turn, times this
+  snap: 6,              // a ship lining up that ends a turn within this many units of her station...
+  snapHeading: 30 * DEG, // ...and this near the line's heading is laid in it, at the flagship's speed
+  snapClear: 1,         // units of water she must then have from every other hull
+});
+
+/**
+ * Deployment, before the first turn. Each side places its ships anywhere in
+ * its own zone, at any heading, unseen by the other; open water lies between
+ * the zones so neither can deploy alongside the enemy.
+ */
+export const DEPLOY = Object.freeze({
+  width: 240,           // each zone's length, across the line between the two zones
+  depth: 110,           // and its depth, toward the enemy
+  gap: 150,             // open water between the zones: more than a broadside's reach
+  clear: 3,             // units of water a ship deployed must keep from each of her consorts
+  turnIn: 0.35,         // radians: ships start in line along their zone, turned this far in toward the enemy
+});

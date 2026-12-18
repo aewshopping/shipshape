@@ -1,10 +1,11 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO, GRAPPLE } from './config.js';
-import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor } from './movement.js';
+import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE } from './config.js';
+import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
+import { wrapAngle } from './util.js';
 
 let nextId = 1;
 
@@ -16,6 +17,7 @@ export class Ship {
   constructor({ name, team, x, y, heading, stats = SHIP, crew = CREW.count, idBase = 0 }) {
     this.id = nextId++;
     this.name = name;
+    this.size = stats.size ?? 1; // her bulk against a frigate's (SHIP.size)
     this.team = team; // 'player' | 'enemy': who commands her now (her captor's, once she sails as his prize)
     this.origin = team; // the squadron she sailed with, whoever has her now
     this.stats = stats;
@@ -65,6 +67,12 @@ export class Ship {
     // What her officers see of a boarding (boarding.js): where to throw the
     // irons, muster the boarding party, or stand to repel boarders.
     this.melee = {};
+    // Her admiral's standing order leaving her to her captain's discretion (he sails and fights her himself): the
+    // computer plans her each turn, as it does the enemy's, once her admiral has given his own orders.
+    this.robot = false;
+    this.inLine = false; // in a fleet: keeping her station in the line, rather than lining up
+    this.pressing = false; // lining up in a fleet: crowding on sail to take her station (FLEET.press)
+    this.along = 0;      // units sailed this turn, along the track she keeps to in a line
   }
 
   /**
@@ -85,6 +93,16 @@ export class Ship {
    */
   get surrendered() {
     return this.struck && !this.captured && !this.sinking;
+  }
+
+  /**
+   * What she is worth to the side that holds her, her men apart: each gun
+   * still mounted, her hull as dry as she is and the canvas she has left,
+   * those two by her size. Nothing while she goes down or lies struck to nobody.
+   */
+  get worth() {
+    if (!this.side) return 0;
+    return SCORE.gun * this.board.workingGuns + this.size * (SCORE.hull * (1 - Math.min(1, this.floodFrac)) + SCORE.sails * this.sailFrac);
   }
 
   /** How many hands she sailed with. */
@@ -216,6 +234,7 @@ export class Ship {
 
   beginTurn() {
     this.turnTime = 0;
+    this.along = 0;
     this.impact = 1;
     this.activeOrders = { ...this.activeOrders, port: false, starboard: false };
     if (!this.alive) return;
@@ -242,9 +261,17 @@ export class Ship {
       this.turnRate = 0;
     } else if (this.active) {
       const cmd = this.active;
-      const planned = speedAt(cmd, this.turnTime + dt * 0.5);
+      // Lining up in a fleet (`script`): she comes up to her station, stops and swings to the line,
+      // as worked out beforehand; her speed and turn now are the way that course goes.
+      let scripted = null;
+      if (cmd.script) {
+        const a = pathPose(cmd.path, this.turnTime - dt);
+        const b = pathPose(cmd.path, this.turnTime);
+        scripted = { speed: Math.hypot(b.x - a.x, b.y - a.y) / dt, turn: wrapAngle(b.heading - a.heading) / dt };
+      }
+      const planned = scripted ? scripted.speed : speedAt(cmd, this.turnTime + dt * 0.5);
       let v = planned * this.impact;
-      const cap = this.topSpeed;
+      const cap = this.topSpeed * (this.pressing ? FLEET.press : 1);
       if (v > cap) {
         // Sails shot away mid-turn: lose way as fast as the ship can.
         v = Math.max(cap, this.speed - (this.stats.decel / TURN_TIME) * dt);
@@ -263,9 +290,17 @@ export class Ship {
       // Keep to the planned track: turn in proportion to the distance sailed.
       // Sails shot away mid-turn also leave her unable to turn as hard as planned,
       // and with nobody at the wheel she can't turn at all: she runs straight on.
-      const steer = Math.min(1, steerFactor(this) / cmd.steer);
       const helmed = this.board.helmed;
-      this.turnRate = planned > 1e-6 && helmed ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
+      if (cmd.track) {
+        // Keeping station in a line: she steers along the track the ship ahead sailed.
+        this.turnRate = helmed ? followTurn(this.pose, v, cmd.track, this.along, steerFactor(this), this.stats) : 0;
+      } else if (scripted) {
+        this.turnRate = helmed ? scripted.turn : 0;
+      } else {
+        const steer = Math.min(1, steerFactor(this) / cmd.steer);
+        this.turnRate = planned > 1e-6 && helmed ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
+      }
+      this.along += v * dt;
       // Lashed or locked to the other ship, she has her to bring round as well.
       if (this.lash) this.turnRate *= 1 - (1 - GRAPPLE.helm) * (this.lash.ram ? 1 : this.lash.grip);
     }
@@ -331,6 +366,9 @@ export class Ship {
    */
   commission(team) {
     this.team = team;
+    this.robot = false; // her new captain takes her helm himself, until his admiral says otherwise
+    this.inLine = false;
+    this.pressing = false;
     this.alive = true;
     this.struck = false;
     this.captured = false;
@@ -386,4 +424,33 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range) {
     if (d >= 0) return { ...p, dist: d };
   }
   return null;
+}
+
+/**
+ * A side's strength (SCORE): every ship it holds, by her worth, and every one
+ * of its men standing wherever he is, on a deck, swinging across, in a boat or
+ * adrift on a raft. A prisoner counts for nobody, nor does a man idling on his
+ * own deck once she has struck to nobody.
+ */
+export function strength(ships, team) {
+  let s = 0;
+  for (const ship of ships) {
+    if (ship.side === team) s += ship.worth;
+    for (const c of ship.board.crew) {
+      if (c.team !== team || !c.alive || c.prisoner) continue;
+      if (ship.surrendered && !c.aboard && !c.raft) continue;
+      s += SCORE.hand;
+    }
+  }
+  return s;
+}
+
+/**
+ * The player's share of the battle, 0 to 1: his strength against both
+ * sides' together. Half is an even fight, whatever size the squadrons are.
+ */
+export function balance(ships) {
+  const mine = strength(ships, 'player');
+  const all = mine + strength(ships, 'enemy');
+  return all > 0 ? mine / all : 0.5;
 }

@@ -20,18 +20,27 @@
     <header id="hud">
       <div class="card player" data-team="player">
         <button type="button" class="card-head" aria-label="Kestrel: show ship's condition" title="Ship's condition (S)">
-          <span class="card-name"><span class="card-ship">Kestrel</span> <span class="tag">You</span><span class="card-open" aria-hidden="true">▾</span></span>
+          <span class="card-name"><span class="card-ship">Kestrel</span><span class="card-auto hidden" title="Left to her captain"></span> <span class="tag">You</span><span class="card-open" aria-hidden="true">▾</span></span>
           <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
         </button>
         <div class="card-fleet" role="group" aria-label="Your ships"></div>
       </div>
-      <div id="turn-indicator">
-        <div id="turn-label">Turn 1</div>
-        <div id="phase-label">Plot your course</div>
+      <div id="turn-indicator" role="img" aria-label="Turn 1. The battle hangs even" title="Turn 1. The battle hangs even">
+        <span class="meter-dial">
+        <svg viewBox="0 0 60 30" aria-hidden="true">
+          <path class="meter-port" d="M8 26 A22 22 0 0 1 30 4 L30 26 Z"></path>
+          <path class="meter-stbd" d="M30 4 A22 22 0 0 1 52 26 L30 26 Z"></path>
+          <path class="meter-face" d="M13 26 A17 17 0 0 1 47 26 Z"></path>
+          <rect class="meter-tick" x="29" y="2" width="2" height="5"></rect>
+          <line class="meter-needle" x1="30" y1="26" x2="30" y2="7"></line>
+          <circle class="meter-hub" cx="30" cy="26" r="3"></circle>
+        </svg>
+        <b class="meter-turn" aria-hidden="true">1</b>
+        </span>
       </div>
       <div class="card enemy" data-team="enemy">
         <button type="button" class="card-head" aria-label="Black Gannet: show ship's condition" title="Enemy's condition">
-          <span class="card-name"><span class="card-open" aria-hidden="true">▾</span><span class="card-ship">Black Gannet</span></span>
+          <span class="card-name"><span class="card-open" aria-hidden="true">▾</span><span class="card-auto hidden" title="Left to her captain"></span><span class="card-ship">Black Gannet</span></span>
           <span class="stat"><span class="stat-label">Water</span><span class="bar"><span class="fill water"></span><span class="trend"></span></span></span>
         </button>
         <div class="card-fleet" role="group" aria-label="Enemy ships"></div>
@@ -41,6 +50,8 @@
     <section id="deck-panel" class="hidden" aria-label="Ship's condition">
       <div class="deck-head">
         <span class="deck-title" data-team="player">Kestrel</span>
+        <button type="button" class="deck-btn deck-robot hidden" aria-pressed="false" aria-label="Leave her to her captain" title="Leave her to her captain: he sails and fights her as he sees fit"><span class="pix" aria-hidden="true"></span></button>
+        <button type="button" class="deck-btn deck-fleets hidden" aria-pressed="false" aria-label="Fleets" title="Fleets: form your ships into a line behind a flagship"><span class="pix" aria-hidden="true"></span></button>
         <button type="button" class="deck-close" aria-label="Close ship's condition">✕</button>
       </div>
       <div class="deck-main">
@@ -70,6 +81,14 @@
           <button type="button" class="do-reset">Reset</button>
         </div>
         <ol class="do-list"></ol>
+      </div>
+      <div class="deck-fleet hidden">
+        <div class="do-head">
+          <button type="button" class="do-back fl-back" aria-label="Back to her condition">‹</button>
+          <span class="do-title">Fleets<small>Drag a ship to place her; two make a fleet</small></span>
+        </div>
+        <div class="fl-body"></div>
+        <p class="fl-note" aria-live="polite"></p>
       </div>
     </section>
 

@@ -1,7 +1,7 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
-import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS } from './icons.js';
+import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL } from './icons.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -38,8 +38,11 @@ export class UI {
       port: $('#btn-ammo-port'),
       starboard: $('#btn-ammo-starboard'),
     };
-    this.turnLabel = $('#turn-label');
-    this.phaseLabel = $('#phase-label');
+    this.meter = $('#turn-indicator');
+    this.meterNeedle = this.meter.querySelector('.meter-needle');
+    this.meterNumber = this.meter.querySelector('.meter-turn');
+    this.meterTurn = 'Turn 1';
+    this.meterSays = 'The battle hangs even';
     this.go = $('#btn-go');
     this.goLabel = $('#btn-go .go-label');
     this.goProgress = $('#btn-go .go-progress');
@@ -54,15 +57,28 @@ export class UI {
     this.titleHTML = this.overlay.innerHTML; // the start screen, to bring back from the menu
     this.youTag = $('.card.player .tag');
     this.labels = $('#labels');
+    // The battle's chatter (Holed! Raked! 3 killed, Grappled!, Boat away ...) is still worked out by
+    // game.js and handed to `popup`, but NOT CURRENTLY SHOWN: the writing hid the action. Set this
+    // true to bring it back; it's meant to become a choice in the battle settings one day.
+    this.chatter = false;
     this.shipBars = new Map();
     this.fleets = { player: $('.card.player .card-fleet'), enemy: $('.card.enemy .card-fleet') };
     this.fleetKeys = { player: '', enemy: '' };
+    this.cardAuto = { player: $('.card.player .card-auto'), enemy: $('.card.enemy .card-auto') };
+    for (const el of Object.values(this.cardAuto)) el.innerHTML = WHEEL;
+  }
+
+  /** A duel's card: a ship's wheel by her name while she's left to her captain. */
+  setCardAuto(team, on) {
+    this.cardAuto[team].classList.toggle('hidden', !on);
   }
 
   /**
    * A squadron's tabs on her side's card (a fleet action): one per ship, each
    * { name, short, on (the ship on show), out ('✕' sunk, '⚑' struck or taken,
-   * or null), water (0 to 1), rising }. Built afresh only when the ships or
+   * or null), water (0 to 1), rising, auto (her own captain has her), group
+   * (her fleet, if she's in one) }. The ships of a fleet stand side by side,
+   * flagship first, outlined together. Built afresh only when the ships or
    * their state change; the water is kept up to date every call. With no
    * tabs the card shows its single ship, as in a duel.
    */
@@ -70,27 +86,59 @@ export class UI {
     const card = this.cardEls[team];
     const box = this.fleets[team];
     card.classList.toggle('fleet', tabs.length > 0);
-    const key = tabs.map((t) => `${t.name}|${t.on ? 1 : 0}|${t.out ?? ''}`).join(',');
+    const key = tabs.map((t) => `${t.name}|${t.on ? 1 : 0}|${t.out ?? ''}|${t.auto ? 1 : 0}|${t.group ?? ''}`).join(',');
+    const buttons = [];
     if (key !== this.fleetKeys[team]) {
       this.fleetKeys[team] = key;
-      box.replaceChildren(...tabs.map((t, i) => {
+      const items = [];
+      let group = null;
+      tabs.forEach((t, i) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `ship-tab${t.on ? ' on' : ''}${t.out ? ' out' : ''}`;
+        b.className = `ship-tab${t.on ? ' on' : ''}${t.out ? ' out' : ''}${t.auto ? ' auto' : ''}`;
         b.dataset.i = i;
-        b.textContent = t.on ? `${t.short}${t.out ? ` ${t.out}` : ''}` : (t.out ?? t.short[0]);
-        b.title = t.on ? `${t.name}: show her condition` : `${t.name}: put her on show`;
+        const word = document.createElement('span');
+        word.className = 'tab-word';
+        word.textContent = t.on ? `${t.short}${t.out ? ` ${t.out}` : ''}` : (t.out ?? t.short[0]);
+        b.appendChild(word);
+        if (t.auto) {
+          const a = document.createElement('span');
+          a.className = 'tab-auto';
+          a.setAttribute('aria-hidden', 'true');
+          a.innerHTML = WHEEL;
+          b.appendChild(a);
+        }
+        const auto = t.auto ? ' (left to her captain)' : '';
+        b.title = t.on ? `${t.name}${auto}: show her condition` : `${t.name}${auto}: put her on show`;
         b.setAttribute('aria-label', b.title);
         b.setAttribute('aria-pressed', t.on ? 'true' : 'false');
         const bar = document.createElement('span');
         bar.className = 'tab-bar';
         bar.innerHTML = '<span class="fill"></span>';
         b.appendChild(bar);
-        return b;
-      }));
+        // A fleet's ships, side by side within one outline.
+        if (t.group == null) {
+          group = null;
+          items.push(b);
+        } else {
+          if (!group || group.dataset.group !== String(t.group)) {
+            group = document.createElement('span');
+            group.className = 'tab-group';
+            group.dataset.group = String(t.group);
+            group.setAttribute('role', 'group');
+            group.setAttribute('aria-label', 'A fleet');
+            items.push(group);
+          }
+          group.appendChild(b);
+        }
+        buttons.push(b);
+      });
+      box.replaceChildren(...items);
+    } else {
+      buttons.push(...box.querySelectorAll('.ship-tab'));
     }
     tabs.forEach((t, i) => {
-      const fill = box.children[i]?.querySelector('.fill');
+      const fill = buttons[i]?.querySelector('.fill');
       if (!fill) return;
       const w = `${(Math.max(0, Math.min(1, t.water)) * 100).toFixed(1)}%`;
       if (fill.style.width !== w) fill.style.width = w;
@@ -155,12 +203,13 @@ export class UI {
 
   /**
    * Two players: an opaque screen between captains, so neither sees the
-   * other's orders. `onReady` when the captain whose turn it is takes the helm.
+   * other's orders (or, `deploy`, where the other placed his ships). `onReady`
+   * when the captain whose turn it is takes the helm.
    */
-  showHandover({ team, admiral, ship, fleet = 1, other, turn, intro }, onReady) {
+  showHandover({ team, admiral, ship, fleet = 1, other, turn, intro, deploy = false }, onReady) {
     this.overlay.innerHTML = `
       <div class="panel handover ${team}">
-        <p class="subtitle">Turn ${turn}</p>
+        <p class="subtitle">${deploy ? 'Deployment' : `Turn ${turn}`}</p>
         <h2 class="team-${team}"></h2>
         <p class="subtitle"><span class="ship-line"></span><br><b class="look-away"></b></p>
         ${intro ? '<p class="subtitle small">You each plot your move and give your orders in secret. Then both ships sail at once and you watch together.</p>' : ''}
@@ -168,7 +217,9 @@ export class UI {
       </div>`;
     // Names are the players' own: set them as text, never as markup.
     this.overlay.querySelector('h2').textContent = admiral;
-    this.overlay.querySelector('.ship-line').textContent = fleet > 1 ? `Your ${fleet} ships await your orders.` : `The ${ship} awaits your orders.`;
+    this.overlay.querySelector('.ship-line').textContent = deploy
+      ? (fleet > 1 ? 'Place your ships in your zone, unseen.' : `Place the ${ship} in your zone, unseen.`)
+      : fleet > 1 ? `Your ${fleet} ships await your orders.` : `The ${ship} awaits your orders.`;
     this.overlay.querySelector('.look-away').textContent = `${other}: look away!`;
     this.overlay.classList.remove('hidden');
     this.overlay.classList.add('curtain');
@@ -371,14 +422,16 @@ export class UI {
   /**
    * The Fire button: whether she fires as she bears (one order for both
    * batteries), and under it each battery's count (port on the left,
-   * starboard on the right) and what the count means.
+   * starboard on the right) and what the count means. With her robot
+   * captain at the wheel (`robot`), it says so and gives no orders.
    */
-  setFire({ armed, enabled }) {
+  setFire({ armed, enabled, robot = false }) {
     const el = this.fireBtn;
     el.disabled = !enabled;
-    el.classList.toggle('armed', armed);
+    el.classList.toggle('armed', armed && !robot);
+    el.classList.toggle('robot', robot);
     const title = el.querySelector('.fire-title');
-    const text = armed ? 'Fire as she bears' : 'Hold fire';
+    const text = robot ? 'Captain has the wheel' : armed ? 'Fire as she bears' : 'Hold fire';
     if (title.textContent !== text) title.textContent = text;
   }
 
@@ -389,9 +442,10 @@ export class UI {
    * the next. It glows when a gun on that side is ready, and gets a gold
    * border when guns must be drawn and reloaded with the new shot.
    */
-  setAmmo(side, { name, kind, warn, enabled, reload = 1, count = '', ready = false }) {
+  setAmmo(side, { name, kind, warn, enabled, reload = 1, count = '', ready = false, robot = false }) {
     const el = this.ammoBtns[side];
     el.disabled = !enabled;
+    el.classList.toggle('robot', robot); // her own captain has her guns: no port red or starboard green
     if (el.dataset.kind !== kind) {
       el.dataset.kind = kind;
       el.querySelector('.ammo-ico').innerHTML = SHOT_ICONS[kind] ?? SHOT_ICONS.round;
@@ -524,8 +578,37 @@ export class UI {
     this.speedTag.classList.add('hidden');
   }
 
-  setTurn(n) { this.turnLabel.textContent = `Turn ${n}`; }
-  setPhase(text) { this.phaseLabel.textContent = text; }
+  /**
+   * The turn: its number alone over the gauge's pivot (none while the ships
+   * deploy), and in words in the gauge's spoken label.
+   */
+  setTurn(n) {
+    this.meterTurn = typeof n === 'number' ? `Turn ${n}` : n;
+    const shown = typeof n === 'number' ? String(n) : '';
+    if (this.meterNumber.textContent !== shown) this.meterNumber.textContent = shown;
+    this.#sayMeter();
+  }
+
+  /**
+   * The weather gauge: `share` is the player's side's part of the battle's
+   * strength, 0 to 1. The needle leans to port (blue) for him, to starboard
+   * (red) for the enemy, upright for an even fight. `label` says it in words,
+   * for a screen reader and a hover only.
+   */
+  setMeter(share, label) {
+    const turn = `rotate(${((0.5 - share) * 180).toFixed(1)}deg)`;
+    if (this.meterNeedle.style.transform !== turn) this.meterNeedle.style.transform = turn;
+    if (label === this.meterSays) return;
+    this.meterSays = label;
+    this.#sayMeter();
+  }
+
+  /** The gauge's label: the turn, then how the battle stands. */
+  #sayMeter() {
+    const said = `${this.meterTurn}. ${this.meterSays}`; // a name keeps its capital
+    this.meter.setAttribute('aria-label', said);
+    this.meter.title = said;
+  }
 
   /** The big button: Set Sail when planning; while a turn plays out, `sailing`, it shows how far through the turn they are. */
   setGo({ enabled, label, progress = 0, sailing = false }) {
@@ -690,7 +773,19 @@ export class UI {
     this.shipBars.clear();
   }
 
+  /**
+   * A line of the battle's chatter, floating up over the map and fading.
+   * Shown only while `chatter` is on (for now it's off: see the constructor).
+   */
   popup(text, x, y, cls = '') {
+    if (this.chatter) this.notice(text, x, y, cls);
+  }
+
+  /**
+   * A word floating up over the map, shown whatever `chatter` says: kept for
+   * telling a captain why a tap of his did nothing.
+   */
+  notice(text, x, y, cls = '') {
     const el = document.createElement('div');
     el.className = `popup ${cls}`;
     el.textContent = text;

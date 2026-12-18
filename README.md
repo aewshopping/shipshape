@@ -30,7 +30,9 @@ Controls work with touch, mouse or pen.
   change it.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Board**/**Defend** (only
   while grappled), **Strike** and **Transfer**. A gold dot on the trumpet means an order is given.
-* **Keys:** **Enter**/**Space** set sail, **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
+* **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
+  ahead of her bow (a tap on the sea moves her there).
+* **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
   port/starboard shot, **O** crew orders, **G** grapple, **B** board or defend (only while grappled), **X** transfer,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * The speaker turns the sound on or off. The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
@@ -38,6 +40,10 @@ Controls work with touch, mouse or pen.
 
 ## How it plays
 
+* **Deploy.** Before the first turn each side places its ships anywhere in its own zone (the dashed box in its
+  colour), at any heading, with open water between the zones. Neither side sees where the other has placed his until
+  the battle begins: against the computer, it deploys before you do; two players each deploy behind the handover
+  screen. With more than one ship a side, they start in line ahead.
 * **Plan.** Drag the gold ring (round the ghost ship) to where your ship will be at the end of the turn. It snaps to
   the nearest position she can reach. The pale fan shows everywhere you can reach this turn, the faint amber fan
   everywhere the **enemy** can.
@@ -51,12 +57,35 @@ Controls work with touch, mouse or pen.
 * **Set Sail.** Both ships play out their moves at the same time over 3 seconds. The computer chose its move (and its
   shots) before seeing yours. While a turn plays out, tap the big button (or **T**) to switch between ½×, 1× and 2×.
 * **Squadrons.** With two or three ships a side, you give every ship her orders each turn, then one **Set Sail** sails
-  them all. The ship in hand has the gold ring, the pale fan, her arcs and markers, and the buttons, card and
+  them all. The ship in hand has the gold ring, the pale fan, her arcs, and the buttons, card and
   condition panel speak for her. Tap another of your ships (or her ghost, or press **N**) to take her in hand. A ship
   you leave alone keeps her plotted course and orders. Each side's card becomes a row of tabs, one a ship: the ship
   on show has the wide tab with her name, the others her initial (✕ sunk, ⚑ struck or carried). Tap a narrow tab to
   show that ship, the wide one to open her condition panel. On the map, sights in her side's colour (blue yours, red
   the enemy's) ring each card's ship on show, so you can see which ship is which.
+* **Fleets.** With two ships or more, the fleets button beside a ship's name on her condition panel (a picture of three ships) opens the fleet
+  card: drag a ship (or tap her, then her place) into a fleet's **Flagship** place or the line **Following her**.
+  A flagship and one more make a fleet; **+ Add a fleet** makes room for another, if you have two more ships. Tap any ship of a fleet and you plot
+  the flagship's course with the gold ring; the others follow in line astern of her, half a ship's length apart,
+  putting their helms over where she put hers. A ship not yet in her station sails for it, stops there and swings to
+  the line's heading, then follows on; meanwhile you still sail the fleet by the flagship. While any ship is still
+  lining up, the flagship holds to the fleet's pace (no faster than 12, the ghost shows it) and the ships making
+  for their stations crowd on sail (a fifth more speed, gained a fifth faster). A ship that ends a turn within a few
+  units of her station, near its heading, is laid in it at the flagship's speed. The flagship never sails faster
+  than the slowest of her fleet can. Each ship keeps her own
+  guns, shot and crew orders. **Dissolve the fleet** sends them sailing alone again. If the flagship is lost, the
+  next ship astern leads. A fleet's tabs on the card stand side by side, flagship first, outlined in gold.
+* **Left to her captain.** The ship's-wheel button beside a ship's name on her condition panel leaves her to her
+  captain's discretion: the computer sails and fights her for you, deciding as you set sail, once you've given your
+  other ships their orders, and knowing only what you know. She has no gold ring and no orders to give ("Captain has
+  the wheel"), and her shot buttons lose their red and green. Tap the button again to take her back at any time. In
+  a fleet he keeps her in the line and fights her guns and crew; she can't be the flagship. A ship's wheel beside
+  her flag on the map (from far off) and on her tab or card marks her.
+* **The weather gauge.** The dial between the two cards at the top, the turn number at its middle, shows how the battle stands: the needle leans to
+  blue as the Kestrel's side gets the better of it, to red for the Black Gannet's, and stands upright in an even
+  fight. Whatever a side has counts, however it came by it, prizes included: 1 for each man standing,
+  2½ for each gun still mounted, and for each ship up to 20 for her hull (less as her hold fills) and 15 for her
+  canvas. Prisoners count for nobody, nor does a ship going down or struck with nobody yet to take her.
 * **It's not over until it's over.** The battle goes on while both sides are still in the fight: holding a ship
   afloat, or with boarders still fighting on an enemy's deck. If your ship is lost while your boarders fight on, tap
   **Fight On** to watch each turn; if they carry her, you win and she is your prize.
@@ -85,11 +114,11 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 **One Player** sails the Kestrel against the computer's Black Gannet. **Two Players** share one screen:
 
 * **Secret orders.** Each captain in turn gives his orders behind a handover screen that hides the sea. Nothing he
-  changes (course, shot, crew orders, strike, hands sent across, a boat sent elsewhere) is shown to the other before
-  the ships sail. The Kestrel's captain always plans first.
+  changes (course, shot, crew orders, strike, hands sent across, a boat sent elsewhere, fleets, ships left to their captains) is
+  shown to the other before the ships sail, nor where he deploys. The Kestrel's captain always plans first.
 * **Watch together.** Both squadrons sail at once, each plotted course shown. When the turn has played out the ships
   wait while you look over the damage; **Next Turn** (or Enter) brings up the next handover.
-* **Whose turn it is.** The screen border, turn box and big button are blue while the Kestrel's captain plans, red
+* **Whose turn it is.** The screen border and big button are blue while the Kestrel's captain plans, red
   while the Black Gannet's does, and grey while the ships sail.
 * **Rematches.** The result screen keeps a running score while you play on with the same admirals.
 
@@ -98,8 +127,9 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 * **Fire as she bears.** Each ship starts with the order given: every gun fires the moment it is loaded, manned and
   can be trained on the enemy's hull within range of its shot. Tap **Fire as she bears** (**F**) to hold fire, and
   again to give the order once more. **Orders stand from turn to turn until you change them.**
-* **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A marker in
-  the side's colour shows where on your course the guns would bear if the enemy held his course: only a guess.
+* **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
+  the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
+  only a guess.
 * **Mind your friends.** A gun fires at the nearest enemy it bears on, but never with a ship of its own side (or one
   out of the fight) in or near its line of fire.
 * **Gun crews.** Each gun is served by two hands and reloads in 7 seconds, a little over two turns, but only while its
@@ -118,15 +148,16 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   steps through:
   * **Round shot:** aimed at the hull. A low hit can hole her below the waterline, though about a third of those bury
     themselves in her planking without a leak. Higher hits smash across the deck, killing crew and dismounting guns.
-  * **Chain shot:** fired high into the rigging. It shreds sails (nearly six times what round shot does) and can bring
-    down masts, but barely touches the hull. Shorter range and wider spread.
+  * **Chain shot:** fired high into the rigging. It shreds sails (nearly six times what round shot does) and brings
+    down masts, the more surely the closer you are: a broadside at about a ship's length of open water fells a mast
+    about one time in three, closer still most times, at twice that seldom. It barely touches the hull and neither it
+    nor grape can dismount a gun (though grape can kill every man who serves one). Shorter range.
   * **Grape shot:** forty small balls a gun, fanning out across 90°. It only kills crew, and it's murderous close in:
     a broadside at point blank cuts down about 33 of 40, at 30 units abeam about 28, at 50 units about 13. Half the
     range of round shot.
 
   **Before your first move** you can change shot for free. After that the guns must be drawn and reloaded (4.5
-  seconds) before they fire the new shot, and that side's button gets a gold border. A pop-up tells you when the
-  computer switches.
+  seconds) before they fire the new shot, and that side's button gets a gold border.
 
 ### Damage: water, crew, guns and masts
 
@@ -205,7 +236,7 @@ winning. A small water bar also floats over each ship. Tap a card (or **S**) to 
 * The figures turn gold when they're getting bad and red when they're dangerous.
 * One warning when something is wrong: boarders on her deck, nobody at the helm, both pumps wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
 * **Crew orders** (your own ship): the order your hands take up their duties, with how many are at each. Move a duty
-  with ▲ and ▼; **Reset** restores the usual order. They stand until you change them. Tap a duty's name to list the
+  with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
   men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
   a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
   kill, and it counts even if the man is brought round). In a two-player game each captain sees only his own, and
@@ -298,7 +329,7 @@ a flag in her side's colours over her.
   same ship again to change or remove it. A ship can have at most 3 parties away at once, and your side no more
   boats away than it has ships still fighting (boats already away when you lose a ship carry on).
 * **Getting there.** Within 6 units of her, they swing across. Further off they take a boat, which pulls straight
-  for her at 12 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
+  for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
 * **Arriving.** Hands sent to one of your ships join her crew. On an enemy that struck, they take possession of her, and her people go
@@ -328,7 +359,8 @@ All code is plain ES modules in `js/`:
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions, sinking and striking |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
-| `ai.js` | Enemy captain: scores moves; decides when to fire, grapple, board and send hands across; picks ammo |
+| `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
+| `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
@@ -338,7 +370,7 @@ All code is plain ES modules in `js/`:
 | `boatArt.js` | The boats carrying hands between ships, and their rowers |
 | `palette.js`, `pixels.js` | The 64-colour palette, and the scale of the art, the zoom steps and the sun |
 | `shipView.js` | A ship on the map: recoil, shudder, wake and sinking |
-| `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing markers, firing arcs |
+| `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing arcs, firing arcs |
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | The view: auto-framing, the telescope following a ship, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
@@ -348,7 +380,7 @@ All code is plain ES modules in `js/`:
 | `deckView.js` | The ship's condition panel |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
-Game logic (`movement`, `ship`, `shipboard`, `combat`, `boarding`, `ai`) has no rendering dependencies, so it can run headless in Node.
+Game logic (`movement`, `ship`, `shipboard`, `combat`, `boarding`, `fleet`, `ai`) has no rendering dependencies, so it can run headless in Node.
 
 ## Version 1 scope
 

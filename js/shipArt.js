@@ -22,7 +22,7 @@ import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
   ART, bake, floodsAt, floodStage, floodLimit, SHIP_CELL, RIG_CELL, GUN_CELL, RIG_PARTS, SCAR, HOLE,
-  ENSIGN, PENNANT, MARK, TEAM_RAMP, SAIL_RAMP,
+  ENSIGN, PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
 import { drawMan, drawFallen, dotColour, viewFor } from './crewArt.js';
 
@@ -255,9 +255,10 @@ export class ShipArt {
    * Draw `ship` with her middle at (x, y) on the canvas, turned `rot` radians
    * (0: bow to the right, port at the top), at `s` CSS pixels to a world unit.
    * `ghost` draws only her outline and sails, pale (the planned end of a
-   * move). `sink` (0 to 1) shows her going down.
+   * move). `sink` (0 to 1) shows her going down. `auto`: her own captain
+   * has her, marked beside her far-off flag.
    */
-  draw(ctx, ship, { x, y, rot = 0, s, time, dt = 0, ghost = false, sink = 0 }) {
+  draw(ctx, ship, { x, y, rot = 0, s, time, dt = 0, ghost = false, sink = 0, auto = false }) {
     if (ghost) {
       this.#ghost(ctx, ship, x, y, rot, s);
       return;
@@ -314,6 +315,8 @@ export class ShipArt {
       const n = Math.max(1, Math.round(pr * 1.5));
       const F = ART.colours;
       ctx.drawImage(F.atlas, F.markX, F.row[rail], MARK.w, MARK.h, Math.round(X - n), Math.round(Y - 9 * k - 9 * n), MARK.w * n, MARK.h * n);
+      // Left to her captain: a wheel beside her flag.
+      if (auto) ctx.drawImage(F.atlas, F.autoX, 0, AUTO.w, AUTO.h, Math.round(X + (MARK.w + 1) * n), Math.round(Y - 9 * k - 9 * n), AUTO.w * n, AUTO.h * n);
       ctx.setTransform(m);
     }
     ctx.globalAlpha = 1;

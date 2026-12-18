@@ -33,13 +33,14 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
 | Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `clouds.js`, `camera.js`, `deckView.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
 * **Events.** `Combat.update()` pushes events (`broadside`, `hit`, `musket`, `sunk`, `struck`, …), and `game.js`
-  drains them with `takeEvents()` and turns them into effects, sounds and pop-ups. New consequences should be events,
+  drains them with `takeEvents()` and turns them into effects, sounds and pop-ups (the pop-ups' chatter is
+  worked out but not shown for now: `ui.chatter` is off; `ui.notice` still shows a word answering a tap). New consequences should be events,
   not direct calls from the rules into the view.
 * **Fixed time step.** The sim steps at `SIM_STEP` (1/60 s); a turn is `TURN_TIME` (3 s). Randomness uses `Math.random`
   through `util.js` helpers (`gauss`, `rand`).
@@ -146,7 +147,7 @@ code is expected to match it.
   drawn over the rest; others sit, slump, lie or reach toward the nearest ship, `toward`); the jury mast and its
   tattered sail stand upright over them, drawn last (`sailSprite`). `boatArt.js` seats her cox and rowers on the thwarts.
 * **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, ships' shadows, fans, arcs, course and ghost, foam,
-  ships, grapple lines, smoke and shot, markers. Particles (`effects.js`) are squares of the palette; give one
+  ships, grapple lines, smoke and shot, clouds. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
   The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`) or the telescope
@@ -290,7 +291,7 @@ code is expected to match it.
   plans of those before her, `planned`) or `'two'` (hot seat). Everything the planning UI touches goes through
   `game.planner`, the ship whose orders are being given, never `game.player` directly (that's the flagship, the
   Kestrel; `fleetOf(team)` lists a side). Each ship has her own `PlanOverlay` (`game.overlays`, a Map); only the
-  planner's is `primary` (fans, arcs, markers, gold ring), the rest of `planTeam` show course and ghost
+  planner's is `primary` (fans, arcs, bearing arcs, gold ring), the rest of `planTeam` show course and ghost
   (`#plotFor`). `#take(ship)` puts a ship in hand (a tap on her, `#tapShip`, her card's tab, `#tabShip`, or **N**,
   `#nextShip`); `selected[team]` and `#featured(team)` say which ship each side's card and deck tab show. With
   more than one ship a side the cards are rows of tabs (`ui.setFleet`, `.card.fleet`); the card is a `div` with
@@ -307,10 +308,48 @@ code is expected to match it.
   mode goes to phase `'ending'`: like `'review'`, nothing moves (the sim
   stops; only `combat` events, such as a prize scuttled, are still handled), so the captains can look over the carnage, and only **Results** (`#finish`, phase `'over'`) brings up the report. ↻ (`restart`)
   abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
-  colours the screen border, turn box and big button from it, so the players can always tell whose turn it is.
+  colours the screen border and big button from it, so the players can always tell whose turn it is.
+* **Deployment** (`DEPLOY` in `config.js`, `fleet.js`). `#setupBattle` makes each side's `Zone` (`deployZones`, a
+  random bearing, `DEPLOY.gap` of open water between) and lays its squadron in line ahead in it (`layDefault`, not a
+  fleet). `start` goes to phase `'deploy'` (`#beginDeploy`): the computer places its ships at once
+  (`ai.planDeployment`); each captain playing places his (`#deployCaptain`, behind a handover in a two-player game,
+  `deployQueue`), the other side's ships hidden from him (`ShipView.hidden`: not drawn, nor their shadows, bars,
+  arcs or rings, not tappable, not framed). `#grab` routes to `#deployGrabAt` (the knob, `KNOB`, turns her; her hull
+  moves her, `#deployDrag`, her formed fleet with her), and a ship may lie only wholly in her zone
+  (`inZone`) and `DEPLOY.clear` off her consorts (`clearOf`). **Ready** (`#endDeploy`) shows every ship, resets each
+  fleet's wake and begins turn 1.
+* **Fleets** (`fleet.js`, `FLEET` in `config.js`). `game.lines[team]` holds a side's `Line`s: one to begin with,
+  more by the card's **+ Add a fleet** (`#addFleet`), at most one for each two ships afloat (`#mostFleets`,
+  `#buckets`): a `flag` and the `ships` astern in order. Formed (`formed`: a flag and one more), the
+  captain plots only the flagship (`#helmFor(ship)` is the ship whose course is plotted when `ship` is in hand: her
+  flagship, herself, or none for one left to her captain and alone; `#steerable` says who has a ring of her own; `get overlay` is the
+  helm's). `Line.plan` (`#planLines`, on every `#refreshPlan` and at Set Sail) gives each follower a command from the
+  flagship's: in her station (`inLine`, with hysteresis) she follows the flagship's wake (`trail`, recorded each sim
+  step, `record`, with her plotted course on its end) by a pure-pursuit helm (`cmd.track`, read by `Ship.step` through
+  `followTurn`), a `stationGap` (half her own length of water) astern of the ship ahead; out of it she `lineUp`s:
+  if a course passes within `joinReach` of where her station will be she sails it, brakes and pivots onto the line
+  (`cmd.script`: a `path` worked out beforehand, which `poseAt` replays); else she `approach`es it, keeping clear of
+  consorts. Three aids keep a fleet together, as in Total War: Empire: `Line.plan` first holds the flagship's
+  command to the fleet's `pace()` (the slowest member's top speed; `FLEET.formPace` while any ship is `forming`;
+  `paced`); a ship lining up is `pressing` (crowding on sail: `speedWindow` and `Ship.step` give her
+  `FLEET.press` times the top speed and gain, cleared at `beginPlanning` and before each `#planLines`, stashed with
+  the two-player orders); and `#endTurn` calls `Line.snap`, laying a ship within `FLEET.snap` of her station (and
+  `snapHeading` of its heading, with `snapClear` water round her) in it at the flagship's speed. Such commands carry `path` and fill in `u`, `v` and `turn` (`likeAnOrder`) so they read as ordinary
+  orders. `beginPlanning` `prune`s each line (a lost flagship's place goes to the first ship astern that isn't a
+  ship left to her captain). The fleet card (`deck.command`, `#moveToFleet`, `#dissolve`) is the condition panel's sub-view; the
+  cards' tabs order a fleet's ships together (`tabShips`, `group`).
+* **Left to her captain** (`ship.robot`; once called the robot captain, still so in the code). The player may hand any of his ships to the computer (`deck.command.robot`, not a
+  flagship). It plans her at Set Sail (`#robotOrders`, in `endPlanning` before the two-player stash) with
+  `planEnemyMove` and `planTransfers`, knowing his other ships' courses (`planned`) and nothing of the enemy's; in a
+  fleet with `course` set to the fleet's, so it only fights her. While planning she shows no course (unless in a
+  fleet) and takes no orders (the toggles return; `setFire`/`setAmmo` with `robot`). `ShipView.auto` puts a
+  ship's wheel (`AUTO` in `sprites.js`, `WHEEL` in `icons.js` for the page) by her far-off flag; tabs and a duel's card show it too. The AI predicts a
+  foe from what she did last turn (`foe.active`), never her plotted `command`, so it can plan after a captain unseen.
+  Two players: `robot` is in `#snapshot`, and each side's lines are stashed like the other orders (`linesAtStart`,
+  `linePlans`).
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
   `computer` for the Black Gannet against the computer; `crew`; `weather`, `'day'` or `'night'`; and `fleet`, 1 to 3 ships a side, named in
-  `SHIP_NAMES` and set abreast `FLEET_SPACING` apart) comes from the Muster for Battle
+  `SHIP_NAMES` and first laid in line ahead in its deployment zone) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (`new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.strikeAt` / `board.sailHands`, which scale with it. Names are the players' own
@@ -329,6 +368,15 @@ code is expected to match it.
   each big flash (`Effects.drawGlow`, `GLOW`), both additive (`'lighter'`). Clouds' shadows and the swell are fainter
   (`MOON_SHADE`, `SWELL_MOON`). The panels' crew portraits stay in daylight colours (`portrait` paints a day sheet
   once for them all).
+* **The weather gauge** (`#turn-indicator`, the turn box: only the dial, with the turn's number alone over its pivot (`.meter-turn`, 12 px, the one exception to the text floor, on a faint unblurred panel of its own that the needle shows through,
+  empty while the ships deploy), on a panel hanging
+  from the top of the screen between the cards, flush with the top edge and rounded below; `ui.setMeter`, kept up each frame by `game.#gauge`) shows the
+  player's side's share of the battle's strength, `balance` in `ship.js`: `strength(ships, team)` counts `SCORE.hand`
+  for each of the side's men alive and free wherever he is (not a prisoner, nor idling on a ship struck to nobody),
+  and each ship the side holds (`ship.side`) at her `worth` (`SCORE.gun` a gun mounted, and by her `size`, from
+  `SHIP.size`, `SCORE.hull` as dry and `SCORE.sails` as whole as she is). Whatever a side holds counts in full,
+  prizes too. A new kind of ship needs only her `size` (her men and guns count themselves). The balance in words is
+  only its `aria-label` and title (with the turn, `setTurn`); a prompt for a tap (picking a ship) is a `ui.notice`.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
   **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
@@ -345,7 +393,7 @@ code is expected to match it.
   coarse `GRAIN`, its edges dithered, stamped a whole number of device pixels a pixel of cloud (`stamp`) so the
   dither never shimmers, and drawn at most `THICKNESS` opaque, the one picture on the map drawn see-through, so the
   ships show beneath. Their dithered shadows lie on the sea under the ships (`drawCloudShadows`, after the sea), the
-  clouds over everything but the bearing markers (`drawClouds`). They slide by a little faster than the sea as the
+  clouds over everything (`drawClouds`). They slide by a little faster than the sea as the
   glass pans (`PARALLAX`).
 * **Firing arcs** (`ArcDisplay` in `overlay.js`) are drawn lightly, like bearings pencilled on a chart: a wash that
   gathers only toward the edge of her reach, a tick at each end, and the edge a fine line, solid as far as the battery
@@ -427,7 +475,10 @@ There is no test suite. Check changes in two ways.
      28 raking her stern from 10 units, about 26 passing head to head 20 units off, and about 13 at 50 units. In AI
      battles the best single turn of grape kills about 26. (Keep grape's range short: at double range, guns firing as
      she bears spent most of it 80–120 units out, where it killed under one man a gun.);
-   * about 0.3 masts are lost per battle;
+   * about 0.9 masts are lost per AI battle (about 0.65 before chain shot struck harder close aboard,
+     `AMMO.chain.mastClose`). One chain broadside abeam (5 guns) fells a mast about 8 times in 10 at 20 units between
+     their middles, about 1 in 3 at 44 (a ship's length of open water), 1 in 5 at 50 and almost never past 60. Grape
+     never dismounts a gun;
    * surgeons (CPR 6 s, half revived): about 11 men a battle are brought round (1 of them twice) and 11 bodies go
      over the side, out of about 33 falls; about 22 bodies are still on the decks when it ends, and battles last
      about as long as before (26.5 turns against 28, within the noise; 4 s CPR was the same, 10 s a few fewer revived);

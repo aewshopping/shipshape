@@ -155,6 +155,18 @@ const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'helm', 
 let holeId = 1;
 
 /**
+ * How hard a ball strikes a mast, before the range's own falling off: chain
+ * shot whirls at its widest close aboard and wraps a mast as it tumbles, so
+ * it does `mastClose` times its far blow at point blank, easing to its plain
+ * `mast` at the end of its range. Round shot strikes alike near or far.
+ * Some blows glance off the shrouds, some take her square (`RIG.mastBlow`).
+ */
+function mastBlow(kind, rangeFrac) {
+  const close = kind.mastClose ?? 1;
+  return kind.mast * lerp(close, 1, clamp01(rangeFrac / kind.range)) * rand(RIG.mastBlow[0], RIG.mastBlow[1]);
+}
+
+/**
  * What a man can do, as a fraction of what he could do whole: each wound
  * (a wooden leg, then an arm gone) takes `SURGEON.woundPenalty` off his pace
  * at everything, walking and fighting included.
@@ -581,7 +593,7 @@ export class Shipboard {
     // A ball down the centreline can strike the foot of a mast.
     for (const m of this.masts) {
       if (m.up && segDist(m, a, b) < RIG.mastRadius) {
-        m.hp -= kind.mast * mult;
+        m.hp -= mastBlow(kind, rangeFrac) * mult;
         if (m.hp <= 0) res.mastsDown.push(this.#fell(m, dy >= 0 ? 1 : -1, res));
       }
     }
@@ -627,7 +639,7 @@ export class Shipboard {
       m.cloth = Math.max(0, m.cloth - tear);
       res.torn += (before - m.cloth) * m.area;
       if (h.dist < RIG.mastRadius) {
-        m.hp -= kind.mast * mult * force;
+        m.hp -= mastBlow(kind, rangeFrac) * mult * force;
         if (m.hp <= 0) res.mastsDown.push(this.#fell(m, dy >= 0 ? 1 : -1, res));
       }
       force *= kind.passesSails ? 0.9 : 0.55; // chain shot tangles and loses force

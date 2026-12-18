@@ -240,26 +240,64 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .card .fill.low { background: var(--gold); }
 .card .fill.critical { background: #ff2d2d; animation: pulse 0.8s infinite alternate; }
 
+/* The turn box is only the weather gauge: the balance of the battle, the player's side to port (blue), the
+   enemy's to starboard (red), and no words. Its panel hangs from the top of the screen between the cards, like a
+   tab: flush with the top edge, square above and rounded below. */
 #turn-indicator {
   flex: 0 0 auto;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  text-align: center;
+  align-self: flex-start;
+  width: 96px;
+  margin-top: calc(-8px - var(--safe-top));
+  padding: calc(8px + var(--safe-top)) 12px 9px;
   background: var(--panel);
-  border-radius: 14px;
-  padding: 8px 14px;
+  border-radius: 0 0 14px 14px;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
-
-#turn-label { font-size: 18px; font-weight: 800; white-space: nowrap; flex: none; }
-#phase-label { font-size: 16px; color: var(--ink-dim); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#turn-indicator svg { display: block; width: 100%; height: auto; }
+/* The turn, the number alone, on a little panel of its own over the needle's pivot (26 of the dial's 30 down). */
+.meter-dial { position: relative; display: block; }
+.meter-turn {
+  position: absolute;
+  left: 50%;
+  top: 86.7%;
+  transform: translate(-50%, -50%);
+  min-width: 18px;
+  padding: 0 4px;
+  font-size: 12px;      /* under the 15 px floor on purpose: a quiet mark, read at a glance */
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  color: var(--ink);
+  background: rgba(8, 42, 64, 0.22); /* faint and unblurred, so the needle and dial show through */
+  border-radius: 7px;
+  text-shadow: 0 0 2px #04243a, 0 1px 1px #04243a; /* the figure stays clear over the needle */
+}
+.meter-turn:empty { display: none; }
+.meter-port { fill: var(--player); }
+.meter-stbd { fill: var(--enemy); }
+.meter-face { fill: #082a40; }
+.meter-tick { fill: var(--ink); }
+.meter-needle { stroke: var(--gold); stroke-width: 3; stroke-linecap: round; transform-box: view-box; transform-origin: 30px 26px; transition: transform 0.8s ease-out; }
+.meter-hub { fill: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .meter-needle { transition: none; } }
 
 @media (max-width: 560px) {
-  #hud { flex-wrap: wrap; }
-  #turn-indicator { order: -1; flex-basis: 100%; display: flex; justify-content: center; gap: 12px; align-items: baseline; padding: 6px 12px; }
+  #hud { gap: 6px; }
+  #turn-indicator { width: 72px; padding: calc(8px + var(--safe-top)) 8px 8px; }
+  .meter-turn { font-size: 14px; line-height: 16px; } /* the dial is smaller here, so its number a touch larger */
   .card { max-width: none; }
+}
+/* A narrow phone: the gauge between the cards leaves them less room, so their padding gives a little. */
+@media (max-width: 400px) {
+  #turn-indicator { width: 58px; padding: calc(8px + var(--safe-top)) 6px 7px; }
+  .card { padding: 7px 8px 9px; }
+  .card.fleet { padding: 4px; }
+  .card-name { font-size: 16px; }
+  .ship-tab { flex-basis: 28px; }
+  .card-open { margin-left: 4px; }
+  .card.enemy .card-open { margin: 0 4px 0 2px; }
 }
 
 /* ---------- Controls ---------- */
@@ -815,7 +853,6 @@ body.two[data-stage] #stage-frame {
   pointer-events: none;
   border: 5px solid var(--stage);
 }
-body.two[data-stage] #turn-indicator { box-shadow: inset 0 0 0 3px var(--stage); }
 
 body.two[data-stage="player"] #btn-go,
 .handover.player .btn {
@@ -1572,3 +1609,141 @@ body.title #deck-panel { display: none; }
 
 /* The sheet's stepper, a little smaller, to leave the ships' names room. */
 .sheet-step .step { flex: 0 0 44px; width: 44px; height: 44px; }
+
+/* ---- Fleets and the robot captain ---- */
+
+/* Beside her name on the condition panel: hand her to the robot captain, and the fleets. */
+.deck-btn {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+.deck-btn.hidden { display: none; }
+.deck-btn .pix { display: block; width: 32px; height: 32px; }
+.deck-btn .pix svg { display: block; width: 100%; height: 100%; }
+.deck-btn.on { border-color: var(--gold); background: #3a2c08; }
+.deck-btn:disabled { opacity: 0.4; cursor: default; }
+.deck-btn:not(:disabled):active { transform: scale(0.94); }
+
+/* The fleet card: ships sailing alone at the top, then each fleet's flagship's place and her line. */
+.deck-fleet { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
+.deck-fleet.hidden { display: none; }
+.fl-body { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; touch-action: pan-y; }
+.fl-h { display: block; width: 100%; font-size: 15px; font-weight: 700; color: var(--ink-dim); }
+.fl-k { font-size: 15px; font-weight: 700; color: var(--ink-dim); margin-right: 2px; }
+.fl-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 4px 6px;
+  border: 2px dashed rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+}
+.fl-pool { border-style: solid; border-color: rgba(255, 255, 255, 0.12); }
+.fl-pool .fl-h { width: auto; }
+.fl-flag { border-color: rgba(255, 207, 90, 0.55); }
+.fl-zone.over { border-color: var(--gold); background: rgba(255, 207, 90, 0.12); }
+.fl-bucket { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); }
+.fl-bucket.formed { box-shadow: inset 0 0 0 2px rgba(255, 207, 90, 0.6); }
+.fl-empty { font-size: 15px; color: rgba(255, 253, 246, 0.5); }
+.fl-ship {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px 0 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fl-ship[data-team="player"] { color: var(--player); }
+.fl-ship[data-team="enemy"] { color: var(--enemy); }
+.fl-ship.picked { border-color: var(--gold); background: #3a2c08; }
+.fl-ship.lifted { opacity: 0.35; }
+.fl-pic { display: block; width: 28px; height: 12px; }
+.fl-pic svg, .fl-auto svg { display: block; width: 100%; height: 100%; }
+.fl-auto { display: block; width: 20px; height: 20px; }
+.fl-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  background: var(--panel-solid);
+  border-color: var(--gold);
+}
+.fl-dissolve {
+  align-self: flex-end;
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.1);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.fl-note { margin: 0; min-height: 1.2em; font-size: 15px; color: var(--ink-dim); }
+.fl-note.warn { color: var(--gold); font-weight: 700; }
+
+/* A fleet's tabs on her side's card: side by side, flagship first, outlined together. */
+.tab-group {
+  display: flex;
+  gap: 4px;
+  padding: 2px;
+  border: 2px solid rgba(255, 207, 90, 0.7);
+  border-radius: 12px;
+  min-width: 0;
+}
+.tab-group:has(.ship-tab.on) { flex: 1 1 auto; }
+.card.enemy .tab-group { flex-direction: row-reverse; }
+.tab-group .ship-tab { border-radius: 8px; }
+.ship-tab .tab-word { vertical-align: middle; }
+.ship-tab.auto:not(.on) { flex-basis: 44px; }
+.tab-auto { display: inline-block; width: 16px; height: 16px; margin-left: 2px; vertical-align: middle; }
+.tab-auto svg, .card-auto svg { display: block; width: 100%; height: 100%; }
+.card-auto { display: inline-block; width: 18px; height: 18px; margin: 0 4px; vertical-align: -2px; }
+.card-auto.hidden { display: none; }
+
+/* Her robot captain has her: the Fire button says so, and her shot buttons lose their sides' colours. */
+.fire-btn.robot { border-color: rgba(255, 255, 255, 0.3); }
+.fire-btn.robot .fire-title { color: var(--ink-dim); }
+.ammo-btn.robot,
+.ammo-btn.robot.port,
+.ammo-btn.robot.starboard,
+.ammo-btn.robot.warn { --side: rgba(255, 255, 255, 0.55); border-color: rgba(255, 255, 255, 0.3); }
+.fire-btn.robot:disabled { opacity: 0.85; }
+
+/* Another fleet: a place for one more, below the last. Dim when every pair of ships is spoken for. */
+.fl-add {
+  min-height: 44px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gold);
+  background: rgba(255, 207, 90, 0.08);
+  border: 2px dashed rgba(255, 207, 90, 0.5);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.fl-add.full { color: var(--ink-dim); border-color: rgba(255, 255, 255, 0.2); background: none; opacity: 0.7; }

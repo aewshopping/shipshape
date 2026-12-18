@@ -231,3 +231,55 @@ export const UNKNOWN = (() => {
     return !has(x + 1, y) || !has(x, y + 1) ? CANVAS.shade : CANVAS.body;
   });
 })();
+
+/** A picture from rows of letters, each letter a colour of `key` ('.' clear). */
+function rows(lines, key) {
+  return (x, y) => key[lines[y]?.[x]] ?? null;
+}
+
+/** A ship under sail, seen from abeam, heading right; `flag` flies a gold pennant from her masthead. */
+const SHIP_ROWS = (flag) => [
+  flag ? '..mg.' : '..m..',
+  '.cc..',
+  '.ccC.',
+  'cccC.',
+  '..m..',
+  'hhhhh',
+  '.HHH.',
+];
+const SHIP_KEY = { c: CANVAS.body, C: CANVAS.shade, m: WOOD.deep, g: BRASS.body, h: WOOD.body, H: WOOD.deep };
+
+/** One ship, for the fleet card's chips. */
+export const SHIP_ICON = paint(5, 7, rows(SHIP_ROWS(false), SHIP_KEY));
+
+/** A fleet: three ships in line ahead, the flagship leading with her pennant flying. */
+export const FLEET_ICON = (() => {
+  const ships = [0, 6, 12].map((ox, k) => {
+    const at = rows(SHIP_ROWS(k === 2), SHIP_KEY);
+    return (x, y) => (x >= ox && x < ox + 5 ? at(x - ox, y) : null);
+  });
+  return paint(17, 7, ...ships);
+})();
+
+/**
+ * Left to her captain's discretion: a ship's wheel, its rim and spokes of
+ * timber, the handles standing out beyond the rim, a brass boss in the middle.
+ */
+export const WHEEL = paint(16, 16, rows([
+  '.......hh.......',
+  '.......hh.......',
+  '..h...wwww...h..',
+  '...hwwwsswwwh...',
+  '...ww..ss..WW...',
+  '...w.s.ss.s.W...',
+  '..ww..ssss..WW..',
+  'hhwssssgGssssWhh',
+  'hhwssssGGssssWhh',
+  '..ww..ssss..WW..',
+  '...w.s.ss.s.W...',
+  '...wW..ss..WW...',
+  '...hWWWssWWWh...',
+  '..h...WWWW...h..',
+  '.......hh.......',
+  '.......hh.......',
+], { w: WOOD.lit, W: WOOD.body, s: WOOD.shade, h: WOOD.lit, g: BRASS.lit, G: BRASS.body }));
