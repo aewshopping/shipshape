@@ -263,15 +263,15 @@ body.deck-open .card-open { transform: rotate(180deg); }
   left: 50%;
   top: 86.7%;
   transform: translate(-50%, -50%);
-  min-width: 22px;
-  padding: 1px 5px;
-  font-size: 15px;
+  min-width: 18px;
+  padding: 0 4px;
+  font-size: 12px;      /* under the 15 px floor on purpose: a quiet mark, read at a glance */
   font-weight: 800;
-  line-height: 18px;
+  line-height: 15px;
   text-align: center;
   color: var(--ink);
-  background: var(--panel);
-  border-radius: 8px;
+  background: rgba(8, 42, 64, 0.4);
+  border-radius: 7px;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }

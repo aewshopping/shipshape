@@ -368,7 +368,7 @@ code is expected to match it.
   each big flash (`Effects.drawGlow`, `GLOW`), both additive (`'lighter'`). Clouds' shadows and the swell are fainter
   (`MOON_SHADE`, `SWELL_MOON`). The panels' crew portraits stay in daylight colours (`portrait` paints a day sheet
   once for them all).
-* **The weather gauge** (`#turn-indicator`, the turn box: only the dial, with the turn's number alone over its pivot (`.meter-turn`, on a little panel of its own,
+* **The weather gauge** (`#turn-indicator`, the turn box: only the dial, with the turn's number alone over its pivot (`.meter-turn`, 12 px, the one exception to the text floor, on a little see-through panel of its own,
   empty while the ships deploy), on a panel hanging
   from the top of the screen between the cards, flush with the top edge and rounded below; `ui.setMeter`, kept up each frame by `game.#gauge`) shows the
   player's side's share of the battle's strength, `balance` in `ship.js`: `strength(ships, team)` counts `SCORE.hand`
