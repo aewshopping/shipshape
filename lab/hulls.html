@@ -311,14 +311,13 @@ function lantern(g, o) {
 /** Her colours: a long pennant streaming aft from the main masthead, and the ensign on its staff at her port quarter. */
 function colours(g, o) {
   const put = (r, t, i, j, w = 1, h = 1) => { g.fillStyle = ink(r, t); g.fillRect(i, j, w, h); };
-  // The pennant: 30 pixels long, tapering, rippling as it streams downwind; its shadow far below on her deck.
+  // The pennant: 30 pixels long, tapering, rippling as it streams downwind.
   const mx = Math.round(OX - 1 * U) - 2;
   const my = Math.round(OY);
-  for (const shadow of [true, false]) {
+  {
     for (let k = 0; k < 30; k++) {
       const wide = k < 10 ? 3 : k < 22 ? 2 : 1;
       const dy = Math.round(Math.sin(k / 4.5) * 1.5);
-      if (shadow) { put('wood', 2, mx - k + 4, my - 1 + dy + 5, 1, wide); continue; }
       put('blue', k % 9 < 5 ? 1 : 2, mx - k, my - 1 + dy, 1, wide);
       put('blue', 3, mx - k, my - 1 + dy, 1, 1);
     }
