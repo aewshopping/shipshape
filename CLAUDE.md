@@ -466,7 +466,10 @@ There is no test suite. Check changes in two ways.
      28 raking her stern from 10 units, about 26 passing head to head 20 units off, and about 13 at 50 units. In AI
      battles the best single turn of grape kills about 26. (Keep grape's range short: at double range, guns firing as
      she bears spent most of it 80–120 units out, where it killed under one man a gun.);
-   * about 0.3 masts are lost per battle;
+   * about 0.9 masts are lost per AI battle (about 0.65 before chain shot struck harder close aboard,
+     `AMMO.chain.mastClose`). One chain broadside abeam (5 guns) fells a mast about 8 times in 10 at 20 units between
+     their middles, about 1 in 3 at 44 (a ship's length of open water), 1 in 5 at 50 and almost never past 60. Grape
+     never dismounts a gun;
    * surgeons (CPR 6 s, half revived): about 11 men a battle are brought round (1 of them twice) and 11 bodies go
      over the side, out of about 33 falls; about 22 bodies are still on the decks when it ends, and battles last
      about as long as before (26.5 turns against 28, within the noise; 4 s CPR was the same, 10 s a few fewer revived);

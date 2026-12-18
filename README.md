@@ -142,8 +142,10 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   steps through:
   * **Round shot:** aimed at the hull. A low hit can hole her below the waterline, though about a third of those bury
     themselves in her planking without a leak. Higher hits smash across the deck, killing crew and dismounting guns.
-  * **Chain shot:** fired high into the rigging. It shreds sails (nearly six times what round shot does) and can bring
-    down masts, but barely touches the hull. Shorter range.
+  * **Chain shot:** fired high into the rigging. It shreds sails (nearly six times what round shot does) and brings
+    down masts, the more surely the closer you are: a broadside at about a ship's length of open water fells a mast
+    about one time in three, closer still most times, at twice that seldom. It barely touches the hull and neither it
+    nor grape can dismount a gun (though grape can kill every man who serves one). Shorter range.
   * **Grape shot:** forty small balls a gun, fanning out across 90°. It only kills crew, and it's murderous close in:
     a broadside at point blank cuts down about 33 of 40, at 30 units abeam about 28, at 50 units about 13. Half the
     range of round shot.

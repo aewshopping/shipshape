@@ -140,7 +140,8 @@ export const AMMO = Object.freeze({
     leak: 0.5,          // two half-balls on a chain: poor against oak
     pen: [4, 2],
     cloth: 0.405,       // but scythes through rigging and canvas
-    mast: 0.3,
+    mast: 0.3,          // its blow to a mast it strikes at the end of its range...
+    mastClose: 1.6,       // ...and this many times that at point blank: close aboard it wraps a mast and tears it down
     range: 0.75,        // tumbles, so it carries less far
     spread: 1.0,        // laid as true as round shot: the rigging is a broad mark
     aimHeight: [10, 22],
@@ -280,6 +281,7 @@ export const MASTS = Object.freeze([
 export const RIG = Object.freeze({
   band: 3.2,            // a ball within this distance (along the hull) of a mast passes through its sails
   mastRadius: 1.2,      // ...and within this distance strikes the mast (or its shrouds and stays)
+  mastBlow: [0.5, 1.5], // a strike does this range of its shot's `mast` blow: a glance off the shrouds, or square on the mast
   repairRate: 0.015,    // canvas repaired per second by each rigger
   riggersPerMast: 2,
 });
