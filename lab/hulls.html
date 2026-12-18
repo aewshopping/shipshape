@@ -36,6 +36,8 @@ let SUN_SIDE = -1;
 let SUN_LOCAL = [-0.6, -0.8];
 // The shot piles of the picture being painted, drawn upright afterward like the men.
 let PILES = [];
+// Whether her hold is all but full (the last stage of flooding): water then stands in the hatch and under the grating.
+let AWASH = false;
 
 /** Each option: her half-beam, transom, how her run and bow taper, and where her raised decks break. */
 const OPTIONS = [
@@ -151,9 +153,11 @@ function deckAt(o, i, j, lx, ly, team) {
   if (hx > 0 && hx < HATCH.l && Math.abs(ly) < HATCH.w / 2) {
     const e = Math.min(hx, HATCH.l - hx, HATCH.w / 2 - Math.abs(ly));
     if (e < 0.22) return ['wood', (ly < 0 && e === HATCH.w / 2 - Math.abs(ly)) || hx < 0.22 ? 1 : 4];
-    if (Math.abs(ly) > 0.6) return ['ink', 0];
     const deep = (hx - 0.22) / (HATCH.l - 0.44); // the stair runs down toward her bow
     const step = Math.floor(deep * 6);
+    // Her hold all but full: water up the stair, only its top two treads still dry.
+    if (AWASH && (Math.abs(ly) > 0.6 || step >= 2)) return ['sea', hash(i, j, 78) < 0.05 ? 5 : step >= 4 ? 1 : 2];
+    if (Math.abs(ly) > 0.6) return ['ink', 0];
     if ((deep * 6) % 1 > 0.7) return ['ink', step < 3 ? 1 : 0];
     return step < 2 ? ['wood', 3 - step] : step < 4 ? ['wood', 1] : ['ink', 1];
   }
@@ -168,7 +172,7 @@ function deckAt(o, i, j, lx, ly, team) {
       const row = Math.floor((ly + G.w / 2) * U);
       if (row === 2 || row === 4 || row === 6 || row === 8) return ['wood', 2];
       const bar = Math.floor(gx * U) % 3;
-      return bar === 2 ? ['ink', 0] : ['wood', bar === 0 ? 4 : 2];
+      return bar === 2 ? (AWASH ? ['sea', 2] : ['ink', 0]) : ['wood', bar === 0 ? 4 : 2];
     }
   } else if (Math.abs(lx + 4.2) < 0.9 && Math.abs(ly) < 0.9) return (Math.floor(i / 2) + Math.floor(j / 2)) % 2 ? ['wood', 1] : ['wood', 3];
   // Masts.
@@ -431,6 +435,7 @@ function picture(o, K, sails, down = false, flood = 0) {
   SUN_SIDE = down ? 1 : -1;
   SUN_LOCAL = down ? [-0.8, 0.6] : [-0.6, -0.8];
   PILES = [];
+  AWASH = flood >= STAGES[STAGES.length - 1].step;
   // Water over her open planking (not her fittings), as the game lays it: k eighths of the way up.
   const lim = (flood / FLOODS) * 1.05;
   const deck = paint((i, j, lx, ly) => {
