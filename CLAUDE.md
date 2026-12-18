@@ -84,7 +84,7 @@ code is expected to match it.
   shot piled by each gun and the wheel (upright sprites, `fittingsOf`; the wheel edge on, half turned or face on by her
   heading on the screen), then her rig a mast at a time (`RIG_PARTS`, `rigAt`: solid canvas, yard, braces and top,
   the canvas cut down as it's shot away), her colours (the ensign on her port quarter, its shadow drawn with hers, and
-  the pennant from her main masthead), and the marks over her guns. Her rail, pennant and ensign come from `colours(ship)` (a prize wears her captor's; her sails stay her
+  the pennant from her main masthead), and the red crosses over a wrecked pump or a mast shot away (`#marks`; her guns carry no marks). Her rail, pennant and ensign come from `colours(ship)` (a prize wears her captor's; her sails stay her
   own). The damage layer (`#damage`) is one canvas on her pixels' grid: the blood pools (`#bleed`, spreading in steps,
   only on bare boards of her plan, `ART.bare`; kept for the whole battle, and a dithered stain where water covers them) and each hole in `board.holes` stamped from
   `ART.bits` (a leak, a patch, a buried ball, or above water a `scar`: a gap smashed through her rail and pieces of
@@ -317,6 +317,9 @@ code is expected to match it.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
   **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
+* **Firing arcs** (`ArcDisplay` in `overlay.js`) are drawn lightly, like bearings pencilled on a chart: a wash that
+  gathers only toward the edge of her reach, a tick at each end, and the edge a fine line, solid as far as the battery
+  is loaded (`setReload`) and dotted beyond. Keep them quiet: they lie over the ships' sea.
 * **Button pictures** (`icons.js`) are pixel art painted once into SVG cells (`paint`, `brass`, `ball`), brass lit
   from the upper left for the ship's gear and iron for the shot, drawn at a whole number of CSS pixels a cell (16
   cells in 32 px). The bottom row's buttons are squared off like the trumpet (`.icon-btn`).
@@ -338,7 +341,7 @@ code is expected to match it.
 
 * **A new kind of shot:** `AMMO` in `config.js`, how it hits in `shipboard.js` (`shotHit`, rigging), how it flies in
   `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
-  (`.ammo-btn.<kind>`), the loaded-gun marker and the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
+  (`.ammo-btn.<kind>`), the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
   and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
 * **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES`, `dutyOf` and
   `DUTY_INFO` in `deckView.js`), the work in `#work`, its pose in `shipArt.js` `#pose`, then the README.

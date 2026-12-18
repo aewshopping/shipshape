@@ -105,7 +105,8 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   the enemy could reach within a turn and a half is **active** and manned first; the other is loaded next and then
   manned only by spare hands, so with a thin crew fewer guns are served. Each side's shot button shows its battery:
   a ring sweeps round as the next gun loads, and the badge counts the guns loaded and manned (or the seconds until
-  the next; ✕ when all are lost). The enemy's loaded guns show in his amber arcs.
+  the next; ✕ when all are lost). The edge of each firing arc is drawn solid as its battery loads and dotted
+  beyond, the enemy's in amber.
 * **Aim.** Each gun captain picks a spot along the enemy's hull the other guns haven't just hit, so a broadside is
   spread along her length (chain shot goes for a standing mast instead). He leads a moving target by her present
   course and speed, so a turn or change of speed can still make him miss.
@@ -218,8 +219,7 @@ firing muskets, grappling and fighting hand to hand. Each crew wears jerseys str
 the Kestrel, red for the Black Gannet). Further out each man is a dot of his colours, and from far off each ship flies
 a flag in her side's colours over her.
 
-* A marker over each gun shows how it's loaded (white round shot, green grape, chain), with a gold ring filling as
-  it loads. A red cross marks a smashed pump or a mast shot away.
+* A red cross marks a smashed pump or a mast shot away.
 * A dismounted gun lies on its back. Each strike on the hull leaves a gap in her rail or a ball buried in her side.
 * Each open leak throws up a fountain of water. As her hold fills, water spreads over her deck from the waist.
 * The paths of recent shots and musket balls streak across her deck for about 3 seconds.

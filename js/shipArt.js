@@ -68,65 +68,13 @@ function gridSprite(rows, cols) {
   return { cv: canvasOf(pix, w, h), w, h };
 }
 
-/** Little round balls with an ink rim, lit upper left: `balls` are [x, y, r] in pixels from the middle, `links` lines between. */
-function ballSprite(balls, ramp, links = []) {
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  for (const [x, y, r] of balls) {
-    x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r);
-    x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r);
-  }
-  x0 = Math.floor(x0) - 2;
-  y0 = Math.floor(y0) - 2;
-  const w = Math.ceil(x1) - x0 + 2;
-  const h = Math.ceil(y1) - y0 + 2;
-  const fill = new Int8Array(w * h).fill(-1);
-  for (const [ax, ay, bx, by] of links) {
-    const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay), 1);
-    for (let t = 0; t <= n; t++) fill[Math.floor(ay + ((by - ay) * t) / n - y0) * w + Math.floor(ax + ((bx - ax) * t) / n - x0)] = 1;
-  }
-  for (const [bx, by, r] of balls) {
-    for (let j = 0; j < h; j++) {
-      for (let i = 0; i < w; i++) {
-        const dx = i + x0 + 0.5 - bx;
-        const dy = j + y0 + 0.5 - by;
-        if (dx * dx + dy * dy > r * r) continue;
-        const lit = (-dx - dy) / (r * 1.41);
-        fill[j * w + i] = lit > 0.35 ? 3 : lit > -0.3 ? 2 : 1;
-      }
-    }
-  }
-  const pix = new Uint32Array(w * h);
-  const rim = word(R.ink[0]);
-  for (let j = 0; j < h; j++) {
-    for (let i = 0; i < w; i++) {
-      const k = j * w + i;
-      if (fill[k] >= 0) { pix[k] = word(ramp[Math.min(ramp.length - 1, fill[k])]); continue; }
-      const near = (i > 0 && fill[k - 1] >= 0) || (i < w - 1 && fill[k + 1] >= 0) || (j > 0 && fill[k - w] >= 0) || (j < h - 1 && fill[k + w] >= 0);
-      if (near) pix[k] = rim;
-    }
-  }
-  return { cv: canvasOf(pix, w, h), w, h };
-}
-
-const WHITE_BALL = [R.white[2], R.white[4], R.white[5], R.white[5]];
-const GREEN_BALL = [R.green[0], R.green[1], R.green[2], R.green[2]];
-const CHAIN_BALL = [R.dusk[1], R.dusk[2], R.dusk[3], R.white[3]];
 let marks = null;
 
-/** The marks over her (made at first need): what a loaded gun has in her, a red cross, sparks where blades meet, the burst where a man falls. */
+/** The marks over her (made at first need): a red cross, sparks where blades meet, the burst where a man falls. */
 function marksOf() {
   if (marks) return marks;
   const STAR = { o: R.fire[1], Y: R.gold[2], W: R.gold[3] };
   marks = {
-    loaded: {
-      round: [ballSprite([[0, 0, 1.6]], WHITE_BALL), ballSprite([[0, 0, 2.6]], WHITE_BALL)],
-      grape: [ballSprite([[-1.3, -0.8, 1.1], [1.3, -0.8, 1.1], [0, 1.4, 1.1]], GREEN_BALL),
-        ballSprite([[-2, -1.2, 1.7], [2, -1.2, 1.7], [0, 2, 1.7]], GREEN_BALL)],
-      chain: [ballSprite([[-2, 0, 1.2], [2, 0, 1.2]], CHAIN_BALL, [[-2, 0, 2, 0]]), ballSprite([[-3, 0, 1.9], [3, 0, 1.9]], CHAIN_BALL, [[-3, 0, 3, 0]])],
-    },
     cross: gridSprite(['oo...oo', 'oRo.oRo', '.oRoRo.', '..oRo..', '.oRoRo.', 'oRo.oRo', 'oo...oo'], { o: R.ink[0], R: R.red[2] }),
     sparks: [
       gridSprite(['..o..', '.oYo.', 'oYWYo', '.oYo.', '..o..'], STAR),
@@ -351,7 +299,7 @@ export class ShipArt {
     const p = s / U; // CSS pixels a pixel of art
     const dev = snapper(ctx);
     const atCss = (lx, ly) => [x + (lx * cs - ly * sn) * s, y + (lx * sn + ly * cs) * s];
-    // The gunners' marks are signals to the captain, not part of the picture: they stop growing past two pixels a pixel.
+    // The marks are signals to the captain, not part of the picture: they stop growing past two pixels a pixel.
     this.#marks(ctx, b, atCss, d, Math.min(p, 2), dev);
     if (sink < 0.5) this.#bursts(ctx, ship, atCss, d, p, dev);
     if (d >= 1) this.#fountains(ctx, b, atCss, s, p, dev);
@@ -833,7 +781,7 @@ export class ShipArt {
     return pose.ang;
   }
 
-  /** Marks over her guns and fittings: how each gun is loaded or how near, and red crosses over a wrecked pump or mast. */
+  /** Marks over her fittings: red crosses over a wrecked pump (with a ring as it's rebuilt) or a mast shot away. */
   #marks(ctx, b, at, d, p, dev) {
     const M = marksOf();
     const put = (sp, x, y) => ctx.drawImage(sp.cv, dev(x - Math.floor(sp.w / 2) * p), dev(y - Math.floor(sp.h / 2) * p), dev(sp.w * p), dev(sp.h * p));
@@ -846,13 +794,6 @@ export class ShipArt {
       for (let k = 0; k < n; k++) ctx.fillRect(dev(x + list[k][0] * p), dev(y + list[k][1] * p), dev(p), dev(p));
     };
     if (d >= 1) {
-      for (const g of b.guns) {
-        if (!g.working) continue;
-        const [x, y] = at(g.x, g.y);
-        // Loaded with what's ordered: a mark of it; loading: a gold ring filling up round her.
-        if (g.loaded && g.loaded === b.ammo[g.side]) put(M.loaded[g.loaded]?.[0] ?? M.loaded.round[0], x, y);
-        else if (g.progress > 0) ring(x, y, 3, g.progress);
-      }
       for (const pm of b.pumps) {
         if (pm.working) continue;
         const [x, y] = at(pm.x, pm.y);

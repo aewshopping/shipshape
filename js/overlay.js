@@ -53,11 +53,18 @@ export class ArcDisplay {
     }
   }
 
-  /** Each wedge: a wash of colour, a thin inked rim, and a bold band at the edge that fills as the guns load. */
+  /**
+   * Each wedge drawn lightly, like a bearing pencilled on a chart, so it marks
+   * where her guns bear without covering the sea: a faint wash that gathers
+   * only toward the edge of her reach, a short tick at each end of it, and the
+   * edge itself a fine line, drawn solid as far as the guns are loaded (from the
+   * beam outward) and dotted beyond.
+   */
   draw(ctx, cam) {
     if (!this.visible) return;
     const c = cam.toScreen(this.pose.x, this.pose.y);
     const s = cam.scale;
+    ctx.lineCap = 'round';
     for (const side of Object.keys(this.sides)) {
       const d = this.sides[side];
       const mid = sideAngle(side, this.pose.heading);
@@ -65,33 +72,47 @@ export class ArcDisplay {
       const a1 = mid + GUNS.arcHalf;
       const r0 = 4 * s;
       const r1 = d.range * s;
+      if (r1 <= r0) continue;
+      // The wash: clear near her, gathering toward the edge of her reach.
+      const wash = ctx.createRadialGradient(c.x, c.y, r0, c.x, c.y, r1);
+      wash.addColorStop(0, 'rgba(0,0,0,0)');
+      wash.addColorStop(0.55, 'rgba(0,0,0,0)');
+      wash.addColorStop(1, d.color);
       ctx.beginPath();
       ctx.arc(c.x, c.y, r1, a0, a1);
       ctx.arc(c.x, c.y, r0, a1, a0, true);
       ctx.closePath();
       ctx.globalAlpha = d.fill;
-      ctx.fillStyle = d.color;
+      ctx.fillStyle = wash;
       ctx.fill();
-      if (this.outline) {
-        ctx.globalAlpha = Math.min(1, d.fill * 3);
-        ctx.strokeStyle = d.color;
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([5, 5]);
+      if (!this.outline) continue;
+      ctx.strokeStyle = d.color;
+      // A tick in from each end of the edge, where the bearing lines would run.
+      const tick = Math.min(r1 - r0, Math.max(8, r1 * 0.08));
+      ctx.globalAlpha = d.edge * 0.7;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (const a of [a0, a1]) {
+        ctx.moveTo(c.x + Math.cos(a) * r1, c.y + Math.sin(a) * r1);
+        ctx.lineTo(c.x + Math.cos(a) * (r1 - tick), c.y + Math.sin(a) * (r1 - tick));
+      }
+      ctx.stroke();
+      // The edge: solid as far as she's loaded, dotted where she isn't yet.
+      const half = GUNS.arcHalf * d.frac;
+      if (half < GUNS.arcHalf - 0.001) {
+        ctx.globalAlpha = d.edge * 0.55;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([1, 5]);
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r1, a0, a1);
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      if (d.frac > 0.001) {
-        const half = GUNS.arcHalf * d.frac;
-        const band = Math.max(3, Math.min(6, 3 * s));
-        ctx.globalAlpha = d.edge;
-        ctx.lineCap = 'round';
-        ctx.lineWidth = band + 2.5;
-        ctx.strokeStyle = INK;
+      if (half > 0.001) {
+        ctx.globalAlpha = d.edge * 0.85;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(c.x, c.y, r1 - band / 2, mid - half, mid + half);
-        ctx.stroke();
-        ctx.lineWidth = band;
-        ctx.strokeStyle = d.color;
+        ctx.arc(c.x, c.y, r1, mid - half, mid + half);
         ctx.stroke();
       }
     }
