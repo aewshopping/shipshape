@@ -318,12 +318,13 @@ code is expected to match it.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
   **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
-* **The sea** (`sea.js`) is three layers under everything: the lie of the sea (patches of deeper blue and darker
-  teal, `deep` and `teal` in `palette.js`, banded like soundings and fixed to the sea, so a ship is seen to make way
-  over it), the swell (faint light bands across the wind, rolling down it at `SWELL_SPEED`) and the pixel crests.
+* **The sea** (`sea.js`) is three layers under everything: the lie of the sea (faint patches of deeper blue and
+  darker teal, `deep` and `teal` in `palette.js`, banded like soundings; two layers of the same tile, the second
+  mirrored at half strength, drifting slowly across each other on the real clock, `LIE_DRIFT`, so the patches
+  change shape yet a ship is still seen to make way over them), the swell (faint light bands across the wind, rolling down it at `SWELL_SPEED`) and the pixel crests.
   The first two are tiles painted once at first need (`paintLie`, `paintSwell`, about 0.1 s on a desktop) and laid
   over the screen as repeating patterns, stretched and blended (they are the one part of the map drawn smooth
-  rather than as pixel art), so each costs one fill a frame.
+  rather than as pixel art), so they cost three fills a frame.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
   `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
   of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a

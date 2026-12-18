@@ -1,8 +1,9 @@
 // The open sea, in the same bright colours as the ships. The water itself is
 // three layers, the first two painted once and only stamped thereafter:
-//  * the lie of the sea: patches of deeper blue and darker teal through the
-//    bright blue, fixed to the sea so a ship can be seen to make way
-//    over it;
+//  * the lie of the sea: faint patches of deeper blue and darker teal
+//    through the bright blue, two layers of them drifting very slowly
+//    across each other, so the patches swell, part and fade as you watch
+//    (yet slowly enough that a ship can be seen to make way over them);
 //  * the swell: long, faint bands of lighter water across the wind, rolling
 //    slowly down it;
 //  * little crests that grow, glint and fade in steps, drifting with the water.
@@ -25,6 +26,13 @@ const LIE_CELL = 2;
 const DEEPS = [0.41, 0.33];
 const TEALS = [0.61, 0.69];
 const LIE_EDGE = 0.014;
+// The two layers of patches (the second the first mirrored, at half strength over it), each drifting at
+// `LIE_DRIFT` world units a second, x and y, on the real clock.
+const LIE_DRIFT = [
+  [0.5, 0.25],
+  [-0.3, 0.45],
+];
+const LIE_SPAN = LIE * LIE_CELL; // world units before the patches come round again
 // The swell: crests `SWELL_LENGTH` cells apart (cells of `SWELL_CELL` world units), on a tile
 // `SWELL_WAVES` crests wide and `SWELL_ROWS` cells long, rolling down the wind at `SWELL_SPEED` units a
 // second. Its light is at most `SWELL_LIGHT` opaque, so it lightens whatever water lies beneath.
@@ -138,11 +146,14 @@ export class Sea {
     }
   }
 
-  /** Fill the screen with `pattern`, a cell `cell` world units, its corner at world `x0`, `y0`. */
-  #lay(ctx, cam, w, h, pattern, cell, x0, y0) {
+  /**
+   * Fill the screen with `pattern`, a cell `cell` world units, its corner at
+   * world `x0`, `y0`; `flip` mirrors it left for right.
+   */
+  #lay(ctx, cam, w, h, pattern, cell, x0, y0, flip = false) {
     const at = cam.toScreen(x0, y0);
     const k = cam.scale * cell;
-    pattern.setTransform(new DOMMatrix([k, 0, 0, k, at.x, at.y]));
+    pattern.setTransform(new DOMMatrix([flip ? -k : k, 0, 0, k, at.x, at.y]));
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, w, h);
   }
@@ -154,9 +165,13 @@ export class Sea {
     this.swell = (this.swell + dt * SWELL_SPEED) % (SWELL_CELL * SWELL_LENGTH * SWELL_WAVES);
     const s = cam.scale;
     const pr = Math.abs(ctx.getTransform().a) || 1;
-    // Blended as they're stretched, so the bands meet in a soft edge rather than steps.
+    // Blended as they're stretched, so the bands meet in a soft edge rather than steps. The second layer
+    // is the first mirrored, so where the two cross the patches seem to change their shape.
     ctx.imageSmoothingEnabled = true;
-    this.#lay(ctx, cam, w, h, this.lie, LIE_CELL, 0, 0);
+    const [a, b] = LIE_DRIFT.map(([vx, vy]) => [(vx * time) % LIE_SPAN, (vy * time) % LIE_SPAN]);
+    this.#lay(ctx, cam, w, h, this.lie, LIE_CELL, a[0], a[1]);
+    ctx.globalAlpha = 0.5;
+    this.#lay(ctx, cam, w, h, this.lie, LIE_CELL, b[0], b[1], true);
     ctx.globalAlpha = SWELL_LIGHT;
     this.#lay(ctx, cam, w, h, this.rolls, SWELL_CELL, this.swell, 0);
     ctx.globalAlpha = 1;

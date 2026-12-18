@@ -20,8 +20,8 @@ export const RAMPS = Object.freeze({
   iron:  ['#1b1a27', '#363c58', '#58628a', '#8893bd', '#c3cbe8'],             // guns, shot, buckles
   blood: ['#4f0b17', '#8e1323'],
   pink:  ['#e0656f'],                                                         // cheeks and mouths
-  deep:  ['#1a79cb', '#2293e0'],                                              // patches of deeper water
-  teal:  ['#1a8fb8', '#239fcf'],                                              // and of darker, greener water
+  deep:  ['#2193df', '#269ee6'],                                              // patches of deeper water
+  teal:  ['#2199cf', '#26a1dc'],                                              // and of darker, greener water
 });
 
 /** Every colour in the palette, in ramp order. */
