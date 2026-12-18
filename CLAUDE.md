@@ -377,6 +377,8 @@ code is expected to match it.
   `SHIP.size`, `SCORE.hull` as dry and `SCORE.sails` as whole as she is). Whatever a side holds counts in full,
   prizes too. A new kind of ship needs only her `size` (her men and guns count themselves). The balance in words is
   only its `aria-label` and title (with the turn, `setTurn`); a prompt for a tap (picking a ship) is a `ui.notice`.
+  Once the battle is decided, `game.#sayVerdict` writes Victory!, Defeat or the winner's name under the row of cards
+  (`ui.setVerdict`, `.meter-verdict`, no panel: outlined so it reads over the day's sea and the night's).
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
   **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).

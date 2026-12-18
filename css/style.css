@@ -275,6 +275,32 @@ body.deck-open .card-open { transform: rotate(180deg); }
   text-shadow: 0 0 2px #04243a, 0 1px 1px #04243a; /* the figure stays clear over the needle */
 }
 .meter-turn:empty { display: none; }
+/* The verdict, once the battle's decided: big words on the open sea under the gauge, below the cards so they never
+   cover them, with no panel behind them, so a dark outline and shadow keep them clear over a bright day's sea and a
+   dark night's alike. */
+.meter-verdict {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--gold);
+  text-shadow:
+    -2px 0 #04243a, 2px 0 #04243a, 0 -2px #04243a, 0 2px #04243a,
+    -1.5px -1.5px #04243a, 1.5px -1.5px #04243a, -1.5px 1.5px #04243a, 1.5px 1.5px #04243a,
+    0 3px 6px rgba(0, 0, 0, 0.6);
+  animation: verdict 0.5s ease-out;
+}
+.meter-verdict:empty { display: none; }
+.meter-verdict[data-kind="loss"] { color: #ff6b5e; }
+.meter-verdict[data-kind="draw"] { color: var(--ink); }
+@keyframes verdict { from { opacity: 0; transform: translateX(-50%) scale(0.6); } }
+@media (prefers-reduced-motion: reduce) { .meter-verdict { animation: none; } }
 .meter-port { fill: var(--player); }
 .meter-stbd { fill: var(--enemy); }
 .meter-face { fill: #082a40; }
@@ -287,6 +313,7 @@ body.deck-open .card-open { transform: rotate(180deg); }
   #hud { gap: 6px; }
   #turn-indicator { width: 72px; padding: calc(8px + var(--safe-top)) 8px 8px; }
   .meter-turn { font-size: 14px; line-height: 16px; } /* the dial is smaller here, so its number a touch larger */
+  .meter-verdict { font-size: 22px; }
   .card { max-width: none; }
 }
 /* A narrow phone: the gauge between the cards leaves them less room, so their padding gives a little. */

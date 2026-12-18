@@ -89,7 +89,8 @@ Controls work with touch, mouse or pen.
 * **It's not over until it's over.** The battle goes on while both sides are still in the fight: holding a ship
   afloat, or with boarders still fighting on an enemy's deck. If your ship is lost while your boarders fight on, tap
   **Fight On** to watch each turn; if they carry her, you win and she is your prize.
-* **After the battle.** Once it's decided, the ships heave to and you can look over the carnage as long as you like.
+* **After the battle.** Once it's decided, **Victory!** or **Defeat** is written under the gauge (in a two-player
+  game, who won), the ships heave to and you can look over the carnage as long as you like.
   Then tap **Results** (or Enter) for the battle report.
 
 Every ship has exactly the same speed, turning, guns, crew and range.

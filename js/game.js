@@ -567,6 +567,7 @@ export class Game {
 
   #setupBattle() {
     this.ui.clearShipBars();
+    this.ui.setVerdict(null);
     this.effects.clear();
     this.combat.reset();
     this.pendingDamage.clear();
@@ -1411,6 +1412,7 @@ export class Game {
       this.phase = 'ending';
       this.goGuard = this.time + 1; // a stray tap as the button changes shouldn't skip it
       this.ui.setGo({ enabled: true, label: 'Results', progress: 0 });
+      this.#sayVerdict();
       this.ui.setActiveCard(null);
       this.ui.setStage(this.mode === 'two' ? 'review' : null);
       return;
@@ -1426,6 +1428,19 @@ export class Game {
     }
     this.turn++;
     this.beginPlanning();
+  }
+
+  /**
+   * The verdict under the gauge once the fight is over: Victory! or Defeat
+   * against the computer; in a two-player game, who won, since both captains
+   * are reading the one screen.
+   */
+  #sayVerdict() {
+    const victor = this.#victor();
+    if (!victor) this.ui.setVerdict('No victor', 'draw');
+    else if (this.mode === 'two') this.ui.setVerdict(`${this.admiralOf(victor)} wins!`, 'win');
+    else if (victor === 'player') this.ui.setVerdict('Victory!', 'win');
+    else this.ui.setVerdict('Defeat', 'loss');
   }
 
   /**

@@ -41,6 +41,7 @@ export class UI {
     this.meter = $('#turn-indicator');
     this.meterNeedle = this.meter.querySelector('.meter-needle');
     this.meterNumber = this.meter.querySelector('.meter-turn');
+    this.meterVerdict = $('.meter-verdict');
     this.meterTurn = 'Turn 1';
     this.meterSays = 'The battle hangs even';
     this.go = $('#btn-go');
@@ -603,9 +604,21 @@ export class UI {
     this.#sayMeter();
   }
 
-  /** The gauge's label: the turn, then how the battle stands. */
+  /**
+   * The battle's verdict, written under the gauge once it's decided ('Victory!',
+   * 'Defeat', a winner's name): `kind` is win, loss or draw, for its colour.
+   * Null clears it for the next battle.
+   */
+  setVerdict(text, kind = 'win') {
+    this.meterVerdict.textContent = text ?? '';
+    this.meterVerdict.dataset.kind = kind;
+    this.#sayMeter();
+  }
+
+  /** The gauge's label: the verdict if the battle's decided, the turn, then how the battle stands. */
   #sayMeter() {
-    const said = `${this.meterTurn}. ${this.meterSays}`; // a name keeps its capital
+    const verdict = this.meterVerdict?.textContent;
+    const said = `${verdict ? `${verdict}${/[.!]$/.test(verdict) ? '' : '.'} ` : ''}${this.meterTurn}. ${this.meterSays}`; // a name keeps its capital
     this.meter.setAttribute('aria-label', said);
     this.meter.title = said;
   }
