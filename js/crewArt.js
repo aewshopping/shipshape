@@ -16,7 +16,7 @@
 // (the captain's coat), w its stripe, t trousers, k shoes, g gold, p a wooden
 // leg, c a blade, i iron, m a musket's stock, r the rammer.
 
-import { RAMPS, word } from './palette.js';
+import { RAMPS, DAY, word, lightNow, onRelight } from './palette.js';
 
 const TAU = Math.PI * 2;
 
@@ -161,6 +161,19 @@ const ATLAS = { cv: null, ms: 0 };
 export function bakeCrew(ramps = RAMPS) {
   if (ATLAS.cv) return ATLAS;
   const t0 = performance.now();
+  ATLAS.cv = paintCrew(ramps);
+  ATLAS.ms = performance.now() - t0;
+  return ATLAS;
+}
+
+// A change of light: the crew are painted afresh at their next muster.
+onRelight(() => {
+  if (ATLAS.cv) ATLAS.cv.width = ATLAS.cv.height = 0;
+  ATLAS.cv = null;
+});
+
+/** The crew atlas painted with `ramps`, as a canvas of its own. */
+function paintCrew(ramps) {
   const cols = VIEWS.length * FRAMES.length + 2;
   const rows = TEAMS.length * (LOOKS + 1) * WOUNDS;
   const w = cols * CELL;
@@ -205,9 +218,7 @@ export function bakeCrew(ramps = RAMPS) {
   cv.width = w;
   cv.height = h;
   cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(words.buffer), w, h), 0, 0);
-  ATLAS.cv = cv;
-  ATLAS.ms = performance.now() - t0;
-  return ATLAS;
+  return cv;
 }
 
 /** His row of the atlas. */
@@ -269,21 +280,37 @@ let portraitCanvas = null;
  * A man's picture for the page (the crew lists, the surgeons' work): his
  * cell of the atlas, face on and standing (the fallen too, as the surgeons
  * hope to see him again), as an image URL of 8 by 8 pixels to be drawn pixelated. Made once for each
- * look in one scratch canvas, never a canvas each.
+ * look in one scratch canvas, never a canvas each. The page is read by
+ * daylight whatever the hour on the map, so the portraits are always the
+ * day's: by night, every one is made at once from a day's atlas painted for
+ * the purpose and let go straight after.
  */
 export function portrait(c) {
   const look = lookOf(c);
   const wounds = c.wounds ?? 0;
   const key = `${c.team}|${look}|${wounds}`;
-  let url = PORTRAITS.get(key);
+  const url = PORTRAITS.get(key);
   if (url) return url;
-  const cv = ATLAS.cv ?? bakeCrew().cv;
+  if (lightNow() === 'day') sitFor(ATLAS.cv ?? bakeCrew().cv, [[c.team, look, wounds]]);
+  else {
+    const cv = paintCrew(DAY);
+    const all = [];
+    for (const team of TEAMS) for (let l = 0; l <= LOOKS; l++) for (let w = 0; w < WOUNDS; w++) all.push([team, l, w]);
+    sitFor(cv, all);
+    cv.width = cv.height = 0;
+  }
+  return PORTRAITS.get(key);
+}
+
+/** Make the portraits of each [side, look, wounds] in `who` from the atlas `cv`. */
+function sitFor(cv, who) {
   portraitCanvas ??= Object.assign(document.createElement('canvas'), { width: CELL, height: CELL });
   const ctx = portraitCanvas.getContext('2d');
-  ctx.clearRect(0, 0, CELL, CELL);
-  const row = rowOf(c.team, look, wounds) * CELL;
-  ctx.drawImage(cv, (VIEW.front * FRAMES.length + FRAME.stand) * CELL, row, CELL, CELL, 0, 0, CELL, CELL);
-  url = portraitCanvas.toDataURL();
-  PORTRAITS.set(key, url);
-  return url;
+  for (const [team, look, wounds] of who) {
+    const key = `${team}|${look}|${wounds}`;
+    if (PORTRAITS.has(key)) continue;
+    ctx.clearRect(0, 0, CELL, CELL);
+    ctx.drawImage(cv, (VIEW.front * FRAMES.length + FRAME.stand) * CELL, rowOf(team, look, wounds) * CELL, CELL, CELL, 0, 0, CELL, CELL);
+    PORTRAITS.set(key, portraitCanvas.toDataURL());
+  }
 }

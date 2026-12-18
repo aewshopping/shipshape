@@ -8,7 +8,7 @@
 //
 // Only draws: who is on the raft and where it drifts are boarding.js's business.
 
-import { RAMPS, word } from './palette.js';
+import { RAMPS, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, canvasOf, retire, hash } from './pixels.js';
 import { bake } from './sprites.js';
 import { drawMan, drawFallen, dotColour, viewFor } from './crewArt.js';
@@ -24,6 +24,12 @@ const CASK = { w: 4, h: 3 }; // the cask he stands on, in pixels of art
 const plans = new Map();    // raft id -> where everything is, for the men aboard
 const pictures = new Map(); // raft id -> the platform painted from above
 const sails = new Map();    // raft id and flutter -> the mast and sail standing up
+
+// A change of light: every raft is painted afresh at its next showing.
+onRelight(() => {
+  trim(pictures, 0);
+  trim(sails, 0);
+});
 
 /** Keep at most `max` of a map of pictures, handing back the canvases of the oldest. */
 function trim(map, max) {

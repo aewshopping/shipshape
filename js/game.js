@@ -10,7 +10,7 @@ import { Sea } from './sea.js';
 import { ShipView } from './shipView.js';
 import { drawRaft } from './raftArt.js';
 import { drawBoat } from './boatArt.js';
-import { RAMPS } from './palette.js';
+import { RAMPS, lightNow, relight } from './palette.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { drawClouds, drawCloudShadows } from './clouds.js';
@@ -28,8 +28,10 @@ const SPEED_KEY = 'shipshape.speed';
 /** Battle settings chosen before the battle, and where they're kept between visits. */
 const SETTINGS_KEY = 'shipshape.settings';
 // `computer` names the admiral the computer plays in one-player games; `enemy`, the Black Gannet's second player.
-// `fleet` is how many ships each side brings.
-const DEFAULT_SETTINGS = { names: { player: 'Admiral Ashby', enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms' }, crew: CREW.count, fleet: 1 };
+// `fleet` is how many ships each side brings; `weather` whether they fight by day or by night.
+const DEFAULT_SETTINGS = { names: { player: 'Admiral Ashby', enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms' }, crew: CREW.count, fleet: 1, weather: 'day' };
+/** The weather the battle settings offer. */
+const WEATHERS = ['day', 'night'];
 const NAME_MAX = 24;
 /** Ships a side the battle settings offer. */
 const FLEETS = [1, 2, 3];
@@ -46,7 +48,8 @@ function loadSettings() {
   const crew = Number(saved.crew);
   const ok = Number.isFinite(crew) && crew >= CREW.countMin && crew <= CREW.countMax;
   const fleet = FLEETS.includes(Number(saved.fleet)) ? Number(saved.fleet) : DEFAULT_SETTINGS.fleet;
-  return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, crew: ok ? Math.round(crew) : DEFAULT_SETTINGS.crew, fleet };
+  const weather = WEATHERS.includes(saved.weather) ? saved.weather : DEFAULT_SETTINGS.weather;
+  return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, crew: ok ? Math.round(crew) : DEFAULT_SETTINGS.crew, fleet, weather };
 }
 /** The watch speed last chosen, or normal speed (where the browser keeps nothing, as in a sandboxed frame). */
 function loadSpeed() {
@@ -250,10 +253,21 @@ export class Game {
     this.#title();
   }
 
-  /** The start screen: a picture of a fight at sea, and a choice of one player or two. */
+  /** The start screen: a picture of a fight at sea, by day, and a choice of one player or two. */
   #title() {
+    this.#light('day');
     this.ui.showTitle((mode) => this.#muster(mode));
     paintTitle(this.ui.titleCanvas());
+  }
+
+  /**
+   * Paint the map by day or by night (`weather`) from now on: the palette
+   * is swapped and every picture painted afresh at its next showing.
+   */
+  #light(weather) {
+    relight(weather);
+    document.body.dataset.light = weather;
+    this.idle = Infinity; // draw at once
   }
 
   /** What a ship's captain is called: the name of the admiral she sails for, from the battle settings. */
@@ -276,13 +290,14 @@ export class Game {
         crewRange: { min: CREW.countMin, max: CREW.countMax, step: CREW.countStep },
         fleet: this.settings.fleet,
         fleets: FLEETS,
+        weather: this.settings.weather,
         nameMax: NAME_MAX,
       },
-      ({ names, crew, fleet }) => {
+      ({ names, crew, fleet, weather }) => {
         // The Black Gannet's admiral is the second player's, or the computer's in a one-player game.
         const gannet = mode === 'two' ? 'enemy' : 'computer';
         const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
-        const next = { names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, crew, fleet };
+        const next = { names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, crew, fleet, weather };
         // A fresh pair of admirals starts a fresh score.
         if (next.names.player !== this.settings.names.player || next.names.enemy !== this.settings.names.enemy) this.score = { player: 0, enemy: 0 };
         this.settings = next;
@@ -407,7 +422,8 @@ export class Game {
     if (mode !== this.mode) this.score = { player: 0, enemy: 0 };
     this.mode = mode;
     this.ui.setMode(mode);
-    this.#setupBattle(); // with the crews the settings call for
+    this.#light(this.settings.weather);
+    this.#setupBattle(); // with the crews and in the light the settings call for
     this.beginPlanning();
   }
 
@@ -425,6 +441,7 @@ export class Game {
   #menu() {
     this.curtain = false;
     this.ui.hideHandover();
+    this.#light('day');
     this.#setupBattle();
     this.phase = 'title';
     this.ui.setActiveCard(null);
@@ -2105,8 +2122,8 @@ export class Game {
 
   /**
    * The battle map, bottom to top: the sea, the clouds' shadows on it, the ships' shadows, where
-   * each ship could sail, the firing arcs, the plotted course and ghost, foam, the ships, then
-   * smoke, shot and spray, the clouds (seen only from high up), and the bearing markers over all.
+   * each ship could sail, the firing arcs, the plotted course and ghost, foam, the ships, by night
+   * the light of their lanterns and of the guns' flashes, then smoke, shot and spray, the clouds (seen only from high up), and the bearing markers over all.
    */
   #draw(dt) {
     const ctx = this.ctx;
@@ -2146,6 +2163,10 @@ export class Game {
       drawBoat(ctx, boat, { x: p.x, y: p.y, s: cam.scale, time: this.time });
     }
     for (const v of this.views) v.draw(ctx, cam, this.time, dt);
+    if (lightNow() === 'night') {
+      for (const v of this.views) v.drawLight(ctx, cam, this.time);
+      this.effects.drawGlow(ctx, cam);
+    }
     this.#drawLines(ctx, cam);
     this.#drawTransfers(ctx, cam);
     this.effects.drawAir(ctx, cam);

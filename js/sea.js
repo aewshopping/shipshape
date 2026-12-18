@@ -10,7 +10,7 @@
 // The crests are spaced by screen pixels, so the sea never looks empty or
 // crowded at any zoom, however fine the pixels of art are drawn.
 
-import { RAMPS, word } from './palette.js';
+import { RAMPS, word, paletteEpoch, lightNow } from './palette.js';
 import { ART_UNIT, snapper, hash, canvasOf } from './pixels.js';
 
 const R = RAMPS;
@@ -42,6 +42,7 @@ const SWELL_WAVES = 5;
 const SWELL_ROWS = 512;
 const SWELL_SPEED = 3.5;
 const SWELL_LIGHT = 0.13;
+const SWELL_MOON = 0.5; // and by night this share of it: the moon lights the swell more faintly than the sun
 
 /**
  * Smooth noise that comes round every `pw` cells across and `ph` down (each
@@ -138,12 +139,12 @@ export class Sea {
     this.swell = 0; // and the swell
   }
 
-  /** The tiles, painted at first need, and the patterns that repeat them. */
+  /** The tiles, painted at first need in the light of the moment, and the patterns that repeat them. */
   #tiles(ctx) {
-    if (!this.lie) {
-      this.lie = ctx.createPattern(paintLie(), 'repeat');
-      this.rolls = ctx.createPattern(paintSwell(), 'repeat');
-    }
+    if (this.lie && this.epoch === paletteEpoch()) return;
+    this.epoch = paletteEpoch();
+    this.lie = ctx.createPattern(paintLie(), 'repeat');
+    this.rolls = ctx.createPattern(paintSwell(), 'repeat');
   }
 
   /**
@@ -172,7 +173,7 @@ export class Sea {
     this.#lay(ctx, cam, w, h, this.lie, LIE_CELL, a[0], a[1]);
     ctx.globalAlpha = 0.5;
     this.#lay(ctx, cam, w, h, this.lie, LIE_CELL, b[0], b[1], true);
-    ctx.globalAlpha = SWELL_LIGHT;
+    ctx.globalAlpha = SWELL_LIGHT * (lightNow() === 'night' ? SWELL_MOON : 1);
     this.#lay(ctx, cam, w, h, this.rolls, SWELL_CELL, this.swell, 0);
     ctx.globalAlpha = 1;
     ctx.imageSmoothingEnabled = false;

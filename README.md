@@ -76,7 +76,9 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   join the Kestrel, the Black Skua and the Black Petrel the Black Gannet.
 * **Hands aboard each ship.** From 20 to 60, in fives (40 to begin with), the same for every ship. A ship needs half
   her complement to set full sail, and strikes with 15% of it left (6 of 40).
-* Terrain and weather are greyed out, for later.
+* **Weather.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
+  throws a warm light about her quarterdeck, and the guns' flashes light up the smoke. The rules are the same by
+  night. Terrain is greyed out, for later.
 
 ### One player or two
 

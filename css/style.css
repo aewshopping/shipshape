@@ -1482,8 +1482,14 @@ body.title #deck-panel { display: none; }
 .fleet-hulls { display: flex; gap: 3px; }
 .fleet-hulls i { width: 7px; height: 16px; border-radius: 50% 50% 30% 30%; background: currentColor; opacity: 0.8; }
 
-/* Not yet: terrain and weather, greyed out. */
-.soon-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+/* The weather, by day or by night, then the terrain, greyed out: not yet. */
+.soon-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.light-btn { font-size: 17px; font-weight: 800; gap: 6px; }
+.light-icon { width: 16px; height: 16px; border-radius: 50%; flex: 0 0 auto; }
+.light-icon.day { background: #ffd23a; box-shadow: 0 0 0 3px rgba(255, 210, 58, 0.35); }
+/* A crescent: a pale disc with the night's own dark taken out of it. */
+.light-icon.night { background: #dfe6ff; box-shadow: inset -5px -2px 0 0 #2b3a66; }
+.light-btn.on .light-icon.night { box-shadow: inset -5px -2px 0 0 #f0a21c; }
 .soon-tile {
   display: flex;
   flex-wrap: wrap;

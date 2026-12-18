@@ -18,7 +18,7 @@
 
 import { deckHalfWidth } from './shipboard.js';
 import { CREW, GRAPPLE, GUNS, HELM } from './config.js';
-import { RAMPS, word } from './palette.js';
+import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
   ART, bake, floodsAt, floodStage, floodLimit, SHIP_CELL, RIG_CELL, GUN_CELL, RIG_PARTS, SCAR, HOLE,
@@ -69,11 +69,17 @@ function gridSprite(rows, cols) {
 }
 
 let marks = null;
+let fittings = null;
+// A change of light: the little pictures are painted afresh at their next use.
+onRelight(() => {
+  marks = null;
+  fittings = null;
+});
 
 /** The marks over her (made at first need): a red cross, sparks where blades meet, the burst where a man falls. */
 function marksOf() {
   if (marks) return marks;
-  const STAR = { o: R.fire[1], Y: R.gold[2], W: R.gold[3] };
+  const STAR = { o: DAY.fire[1], Y: DAY.gold[2], W: DAY.gold[3] }; // sparks give their own light, by night too
   marks = {
     cross: gridSprite(['oo...oo', 'oRo.oRo', '.oRoRo.', '..oRo..', '.oRoRo.', 'oRo.oRo', 'oo...oo'], { o: R.ink[0], R: R.red[2] }),
     sparks: [
@@ -87,7 +93,6 @@ function marksOf() {
 }
 
 const PILE = ['...h...', '..hdh..', '.hdhdh.', 'hdhdhdh', '.ssssss'];
-let fittings = null;
 
 /**
  * The things on her deck drawn upright like the men (made at first need): a
@@ -663,9 +668,9 @@ export class ShipArt {
       if ((frame === 'aim') && c.firedAge < 0.12 && (view === 'right' || view === 'left')) {
         // The flash of his musket.
         const e = view === 'right' ? 1 : -1;
-        ctx.fillStyle = R.fire[1];
+        ctx.fillStyle = DAY.fire[1];
         ctx.fillRect(Math.round(px + e * 5 * n - n), Math.round(y - 7 * n), 2 * n, 2 * n);
-        ctx.fillStyle = R.gold[3];
+        ctx.fillStyle = DAY.gold[3];
         ctx.fillRect(Math.round(px + e * 5 * n - (e > 0 ? n : 0)), Math.round(y - 7 * n), n, n);
       }
     }
