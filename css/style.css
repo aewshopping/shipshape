@@ -241,12 +241,19 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .card .fill.critical { background: #ff2d2d; animation: pulse 0.8s infinite alternate; }
 
 /* The turn box is only the weather gauge: the balance of the battle, the player's side to port (blue), the
-   enemy's to starboard (red). No panel behind it and no words: it stands on the sea between the cards. */
+   enemy's to starboard (red), and no words. Its panel hangs from the top of the screen between the cards, like a
+   tab: flush with the top edge, square above and rounded below. */
 #turn-indicator {
   flex: 0 0 auto;
-  align-self: center;
-  width: 72px;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+  align-self: flex-start;
+  width: 96px;
+  margin-top: calc(-8px - var(--safe-top));
+  padding: calc(8px + var(--safe-top)) 12px 9px;
+  background: var(--panel);
+  border-radius: 0 0 14px 14px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
 #turn-indicator svg { display: block; width: 100%; height: auto; }
 .meter-port { fill: var(--player); }
@@ -259,12 +266,12 @@ body.deck-open .card-open { transform: rotate(180deg); }
 
 @media (max-width: 560px) {
   #hud { gap: 6px; }
-  #turn-indicator { width: 56px; }
+  #turn-indicator { width: 72px; padding: calc(8px + var(--safe-top)) 8px 8px; }
   .card { max-width: none; }
 }
 /* A narrow phone: the gauge between the cards leaves them less room, so their padding gives a little. */
 @media (max-width: 400px) {
-  #turn-indicator { width: 48px; }
+  #turn-indicator { width: 58px; padding: calc(8px + var(--safe-top)) 6px 7px; }
   .card { padding: 7px 8px 9px; }
   .card.fleet { padding: 4px; }
   .card-name { font-size: 16px; }
