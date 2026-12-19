@@ -23,7 +23,7 @@
 
 import { DUTIES, HOLD, SURGEON, knotsOf } from './config.js';
 import { fitness, workLeft } from './shipboard.js';
-import { fightStrength } from './boarding.js';
+import { fightStrength, handsAtHome } from './boarding.js';
 import { portrait } from './crewArt.js';
 import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON } from './icons.js';
 
@@ -248,7 +248,7 @@ export class DeckView {
     const b = ship.board;
     const rising = b.inflow - b.pumping > 0.05;
     this.#hold(b, rising, mark);
-    const crew = b.crewAlive;
+    const crew = handsAtHome(ship); // the hands her striking point counts: those on her own deck
     const crewCls = crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '';
     this.#set('crew', `${crew}`, crewCls);
     style(this.gauge.fill, 'width', pct(crew / b.complement));

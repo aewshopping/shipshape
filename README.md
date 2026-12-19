@@ -258,8 +258,10 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   stop.
 * **Lost canvas costs turning most of all.** Half her canvas gone leaves about 57% of her top speed but only about
   36% of her turning; losing a frigate's foremast alone more than halves it. Oars steer as well as canvas does. The pale fan shows what she can still reach.
-* **Striking her colours.** A ship surrenders when she's down to 15% of her complement, which counts as a win. With
-  every gun dismounted she fights on: she can still run, ram or board. Her captain can also strike at any time: **Strike** (tap twice) in the crew orders. If the enemy is lashed
+* **Striking her colours.** A ship surrenders when the hands standing on her own deck fall to 15% of her type's usual
+  crew (as the shipyard first offers her: 6 for a frigate, 11 for a ship of the line, however many she sails with).
+  Hands away in a boat or on another deck don't count, except her own men on a ship she's lashed alongside. That counts
+  as a win. With every gun dismounted she fights on: she can still run, ram or board. Her captain can also strike at any time: **Strike** (tap twice) in the crew orders. If the enemy is lashed
   alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
   and answers no helm. Her people keep pumping, plugging leaks, mending and tending the wounded, but nothing else.
   Nobody fires on her, but the enemy can still take her: the first enemy on her deck takes her without a fight, and
@@ -282,7 +284,8 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
 * **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right), so you can
   see what each leak lets in and each pump clears: whichever is past the middle mark is winning.
-* **Crew**: the hands fit to fight, and a bar of what's left of her complement; the gold mark is where she strikes.
+* **Crew**: the hands fit to fight on her deck, and a bar of them against her complement; the gold mark is where she
+  strikes.
 * **Guns**: one for each gun, port (red) above starboard (green), bow to the right, and any guns in her bow in a
   column of their own at the right: the shot it's loaded with in a full
   ring, or, while it loads, the shot going in (dim) with the seconds left, its ring filling as it goes (gold while
@@ -365,7 +368,7 @@ a flag in her side's colours over her.
   her. The two ships are shown side by side with their hands; tap either to see her condition.
   * **Sail her:** she joins your squadron with your boarders as her crew and your colours on her rail and ensign. If
     she's still lashed or close alongside, choose how many of your hands go with − and +. She can sail only if she has
-    more than 15% of her complement.
+    more hands than she'd strike at.
   * **Scuttle her:** your men go home and her people take to a raft.
 
   The enemy can take her back by boarding her.

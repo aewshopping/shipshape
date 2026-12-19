@@ -7,7 +7,7 @@ import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER } from 
 import { arcTarget } from './ship.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
-import { Boarding } from './boarding.js';
+import { Boarding, handsAtHome } from './boarding.js';
 
 let ballId = 1;
 
@@ -479,7 +479,7 @@ export class Combat {
       if (s.board.water >= s.plan.hold - 1e-6) {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
-      } else if (s.board.crewAlive + this.boarding.friendsAboard(s) <= s.board.strikeAt) {
+      } else if (handsAtHome(s) <= s.board.strikeAt) {
         // With the enemy alongside or aboard, she is carried and her people made prisoner
         // (even by boarders whose own ship has gone down under them).
         const by = ships.find((o) => o !== s && o.team !== s.team && (o.alive || o.sinking) && this.boarding.boardedBy(s, o));

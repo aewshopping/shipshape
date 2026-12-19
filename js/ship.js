@@ -40,7 +40,7 @@ export class Ship {
     if (stats.plan?.bowGuns?.length) this.ammo[BOW] = 'round';
     /** Her guns are all in her bow (a galley or gunboat): both shot buttons choose theirs, as one. */
     this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
-    this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight);
+    this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);
     // His ship and her colours, wherever he is.
     for (const c of this.board.crew) {
       c.team = team;

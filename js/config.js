@@ -329,8 +329,9 @@ export const CREW = Object.freeze({
 
   loneHand: 0.25,       // a gun with only one man at it loads at this fraction of full speed (he can still fire it);
                         // the hands to load one at full speed are its weight's (`GUN_WEIGHTS`)
-  strikeFrac: 0.15,     // a ship with this share of her complement left strikes her colours (6 of 40); with her guns
-                        // all gone she fights on, to run, ram or board
+  strikeFrac: 0.15,     // a ship with this share of her type's crew as built left on her deck strikes her colours (6 of a
+                        // frigate's 40, however many she sails with); with her guns all gone she fights on, to run,
+                        // ram or board
   sailHandsFrac: 0.5,   // with fewer than this share of her complement she can't set full sail
   shortHandedSpeed: 0.5, // top speed with no hands to spare, as a fraction
   runSpeed: 2.5,        // deck units per second: slow enough to watch the men at work and fighting

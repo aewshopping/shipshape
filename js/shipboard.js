@@ -99,9 +99,10 @@ function dutyOf(c) {
 export class Shipboard {
   /**
    * `ammo` is the ship's {port, starboard} shot choice (shared, not copied);
-   * `idBase` is the first of her men's numbers; `plan` her deck plan (deckPlan.js).
+   * `idBase` is the first of her men's numbers; `plan` her deck plan (deckPlan.js); `standard` her type's crew as
+   * built, from which her striking point is reckoned.
    */
-  constructor(ammo, complement = CREW.count, idBase = 0, plan = FRIGATE_PLAN, gunWeight = 'medium') {
+  constructor(ammo, complement = CREW.count, idBase = 0, plan = FRIGATE_PLAN, gunWeight = 'medium', standard = CREW.count) {
     this.ammo = ammo;
     this.plan = plan;
     /** The weight of her guns (`GUN_WEIGHTS`): the hands at each, how long it loads and the hole its ball opens. */
@@ -148,7 +149,9 @@ export class Shipboard {
     this.blame = null;    // while a shot or blow is worked out: the men to credit with anyone it kills
 
     this.complement = complement; // hands she sailed with
-    this.strikeAt = Math.round(CREW.strikeFrac * complement);
+    // She strikes at a share of her type's crew as built: crowding more men into her doesn't make her give up
+    // any sooner. One sailing with fewer still fights until she's lost a man.
+    this.strikeAt = Math.min(Math.round(CREW.strikeFrac * standard), Math.max(0, complement - 1));
     this.sailHands = Math.round(CREW.sailHandsFrac * complement);
     this.crew = [];
     for (let i = 0; i < complement; i++) {

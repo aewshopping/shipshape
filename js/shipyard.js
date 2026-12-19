@@ -120,7 +120,8 @@ const YARDSTICK = measure(designOf('frigate'));
 /**
  * Her stats, for `Ship`: `SHIP`'s, with her speed, acceleration and turning worked out from her form against the
  * frigate's, and what the rest of the rules need to know of her (`length`, `beam`, `size`, `hold`, her guns'
- * `stations`, `berths`, `hands` to work her, her `rowers`, and her speeds under sail and oars apart).
+ * `stations`, `berths`, `hands` to work her, her `rowers`, her type's `standardCrew`, and her speeds under sail and
+ * oars apart).
  */
 export function deriveStats(design) {
   const m = measure(design);
@@ -153,6 +154,7 @@ export function deriveStats(design) {
     berths: m.berths,
     hands: m.hands,
     sailHands: m.sailHands,
+    standardCrew: m.h.start.crew, // her type's crew as built: where she strikes is reckoned from it, however many sail in her
     plan: planOf(design),
   };
 }

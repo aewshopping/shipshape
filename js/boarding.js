@@ -167,6 +167,19 @@ function mostOf(men) {
 }
 
 /**
+ * The hands she has to fight her, as her striking point counts them: her side's men standing on her own deck (her
+ * consorts' too) and, while she's lashed alongside, her own men on the deck of the ship she's lashed to, who can
+ * come straight back. Never those away in a boat or on any other deck.
+ */
+export function handsAtHome(s) {
+  let n = 0;
+  for (const c of s.board.onDeck()) if (standing(c) && c.team === s.team) n++;
+  const other = s.lash ? (s.lash.a === s ? s.lash.b : s.lash.a) : null;
+  if (other) for (const c of other.board.onDeck()) if (standing(c) && c.home === s) n++;
+  return n;
+}
+
+/**
  * The fewest hands a ship can be left with, or must have aboard to be taken
  * possession of: `TRANSFER.minCrew`, or one more than she'd strike at, if that's more.
  */
@@ -944,7 +957,7 @@ export class Boarding {
     let fights = false;
     if (by.team === s.team) {
       s.retake();
-      fights = s.board.crewAlive + this.friendsAboard(s) > s.board.strikeAt;
+      fights = handsAtHome(s) > s.board.strikeAt;
       if (!fights) {
         s.strike();
         s.release();
