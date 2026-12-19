@@ -75,7 +75,7 @@ export const SHIPYARD = Object.freeze({
   berths: 12,           // berths every hull has, so even a small one can carry a boarding party...
   berthArea: 48,        // ...and so many more for each frigate's deck of area (and one a man an oar on an oared hull)
   rowPull: 0.01,        // pull of a man at an oar
-  oarSpeed: 0.44,       // speed under oars, as a share of the frigate's top speed, at a pull of 1 a unit of mass...
+  oarSpeed: 0.56,       // speed under oars, as a share of the frigate's top speed, at a pull of 1 a unit of mass...
   oarLength: 12,        // ...for a hull this long; longer hulls run a little better under oars (by the fourth root)
   rowDrive: 1.2,        // what the oars' pull counts for against canvas in gathering way
   turnCap: Math.PI,     // most a ship may turn in a turn, however small and handy
@@ -117,24 +117,30 @@ export const WIND = Object.freeze({
 
 /**
  * The weights of gun. `mass` a gun (in frigates), `crew` the hands at it, `leak` what a hole from its ball lets in
- * against a medium gun's, `reload` its loading time against a medium gun's (`GUNS.reload`), `beam` the narrowest
- * hull that can take its recoil. A ball of any weight kills men and dismounts guns alike: only the hole differs.
+ * against a medium gun's, `hit` how likely its ball is to hole her below the waterline (`AMMO[].breach`) or dismount
+ * a gun it strikes (`SHOT.gunChance`) against a medium gun's, `reload` its loading time against a medium gun's
+ * (`GUNS.reload`), `beam` the narrowest hull that can take its recoil. A ball of any weight kills men alike.
+ * The extra heavy gun is only ever an oared hull's slide gun (`slideOnly`), fired along her keel, never a broadside.
  */
 export const GUN_WEIGHTS = Object.freeze({
-  light: Object.freeze({ name: 'Light', pounds: 6, mass: 0.018, crew: 2, leak: 0.5, reload: 0.85, beam: 0 }),
-  medium: Object.freeze({ name: 'Medium', pounds: 12, mass: 0.03, crew: 2, leak: 1, reload: 1, beam: 7.5 }),
-  heavy: Object.freeze({ name: 'Heavy', pounds: 24, mass: 0.05, crew: 3, leak: 1.5, reload: 1.2, beam: 9.5 }),
+  light: Object.freeze({ name: 'Light', pounds: 6, mass: 0.018, crew: 2, leak: 0.5, hit: 0.9, reload: 0.85, beam: 0 }),
+  medium: Object.freeze({ name: 'Medium', pounds: 12, mass: 0.03, crew: 2, leak: 1, hit: 1, reload: 1, beam: 7.5 }),
+  heavy: Object.freeze({ name: 'Heavy', pounds: 24, mass: 0.05, crew: 3, leak: 1.5, hit: 1.1, reload: 1.2, beam: 9.5 }),
+  extraHeavy: Object.freeze({ name: 'Extra heavy', pounds: 36, mass: 0.075, crew: 4, leak: 2.2, hit: 1.2, reload: 1.4, beam: Infinity, slideOnly: true }),
 });
 
-/** Guns that fire ahead: a pair of light long guns as bow chasers, or a heavy gun on a slide on her centreline. */
+/**
+ * Guns that fire ahead: a pair of light long guns as bow chasers (round shot only), or on an oared hull an extra
+ * heavy gun on a slide on her centreline (`weight`) and heavy guns beside it (`flank`), which take any shot.
+ */
 export const CHASER = Object.freeze({ mass: 0.02, crew: 2, leak: 0.5, arcHalf: 20 * DEG });
-export const SLIDE = Object.freeze({ weight: 'heavy', arcHalf: 20 * DEG });
+export const SLIDE = Object.freeze({ weight: 'extraHeavy', flank: 'heavy', arcHalf: 20 * DEG });
 
 /**
  * The hulls a ship is built on. `length` and `beam` as built; `masts` each at `x` (a share of her length from her
  * middle, forward positive) with `area` its share of a frigate's canvas, `steer` its share of her steering and
  * `yard` how far its canvas spreads either side (as `MASTS`); her `rig`; `pumps`; gun `ports` a side (or `oars`, a
- * pair to a bench, on an oared hull, with `slide` her bow gun and `flank` light guns beside it); `chasers` if she
+ * pair to a bench, on an oared hull, with `slide` her bow gun and `flank` guns beside it, as `SLIDE`); `chasers` if she
  * may mount bow chasers; `flush` if she has no raised quarterdeck or forecastle; `top` how high her hull stands out of
  * the water if not `HULL.top` (a ball passing higher misses her); `lines` her own lines where they
  * aren't the frigate's stretched to her length and beam; and the design she's offered as (`start`).
@@ -323,8 +329,9 @@ export const CREW = Object.freeze({
 
   loneHand: 0.25,       // a gun with only one man at it loads at this fraction of full speed (he can still fire it);
                         // the hands to load one at full speed are its weight's (`GUN_WEIGHTS`)
-  strikeFrac: 0.15,     // a ship with this share of her complement left strikes her colours (6 of 40)...
-  strikeGuns: 1,        // ...as does one with this few guns still working (or none, if she only ever had one)
+  strikeFrac: 0.15,     // a ship with this share of her type's crew as built left on her deck strikes her colours (6 of a
+                        // frigate's 40, however many she sails with); with her guns all gone she fights on, to run,
+                        // ram or board
   sailHandsFrac: 0.5,   // with fewer than this share of her complement she can't set full sail
   shortHandedSpeed: 0.5, // top speed with no hands to spare, as a fraction
   runSpeed: 2.5,        // deck units per second: slow enough to watch the men at work and fighting
@@ -363,6 +370,51 @@ export const HELM = Object.freeze({
   stand: -12.75,        // where the man at the helm stands, just abaft the wheel, facing forward
 });
 
+/**
+ * Heaving guns over the side. Her captain may order any gun on her deck,
+ * mounted or dismounted, cast loose and shoved overboard: two swabbers leave
+ * whatever else they were at (only the helm comes first), put their shoulders
+ * to it from inboard and run it out through her side. A gun gone lightens her
+ * (shipyard.js, `lightened`): she gathers way and turns quicker, though her
+ * top speed is as it was. For running for it, or to keep a gun from boarders.
+ */
+export const HEAVE = Object.freeze({
+  crew: 2,              // swabbers to a gun
+  time: 5,              // seconds for two whole men to shove a medium gun over; a gun of other weight by her mass
+  behind: 1.3,          // deck units inboard of the gun the swabbers stand to push
+  wreck: 1.5,           // deck units inboard of her port a dismounted gun lies, where they start to shove it from
+  clear: 0.6,           // deck units outboard of her rail the gun is run to before she drops
+});
+
+/**
+ * Cutting away a fallen mast. Brought down by the board, a mast hangs over
+ * her side by its shrouds; her swabbers (up to `crew`, fewer taking longer)
+ * go to the rail where it hangs with axes and cut it loose, and it goes over
+ * with a splash, its weight off her (shipyard.js, `lightened`).
+ */
+export const CUT_AWAY = Object.freeze({
+  crew: 4,              // most swabbers at one fallen mast, along her rail where it hangs
+  work: 24,             // man-seconds to cut away a mast of the average size for her rig (four whole men, 6 s);
+                        // a bigger one of hers takes longer, by its share of her canvas
+});
+
+/**
+ * Bailing. Once her hold is more than `from` full, her swabbers bail with
+ * buckets, every spare man of them, each throwing out a fixed little amount
+ * of water whatever her size: set so a hundred whole men bailing would keep
+ * a ship of the line afloat against a leak twice what her pumps can clear
+ * (more men than she carries). So a big hold gains little by it; a small
+ * one, whose leaks are smaller, more. They stop once she's back below the mark.
+ */
+export const BAIL = Object.freeze({
+  from: 0.85,           // share of her hold full above which her swabbers start bailing...
+  slack: 0.02,          // ...and how far below it the water must fall before they stop (so they don't keep downing buckets)
+  rate: 0.028,          // water per second each whole man bails: a ship of the line's four pumps (2.8) over a hundred men
+                        // (a man at a pump throws 0.35, twelve times as much)
+  spacing: 1.2,         // deck units between bailers, along her rails and in rows inboard of them
+  inboard: 0.8,         // deck units inboard of her rail the first row of bailers stands
+});
+
 /** Water in the hold. The ship founders when it reaches capacity. */
 export const HOLD = Object.freeze({
   capacity: 100,
@@ -385,9 +437,10 @@ export const HOLD = Object.freeze({
 
 /**
  * The crew's duties in the order her captain wants them filled, most urgent
- * first: hands go to the first that needs them, and on down the list. The helm
- * and, once she's alongside the enemy with grappling ordered, the grapples
- * come before them all and aren't in the list. A captain may reorder them
+ * first: hands go to the first that needs them, and on down the list. Once
+ * she's alongside the enemy with grappling ordered, the grapples come before
+ * them all and aren't in the list. `helm` is the man at the wheel, the captain
+ * himself while he can be. A captain may reorder them
  * (the crew orders on her condition panel); both ships start with this order,
  * and the computer shifts it each turn to what she needs (`planDuties` in
  * ai.js, `AI_DUTIES`). Whatever the order, once she's about to founder the
@@ -398,9 +451,12 @@ export const HOLD = Object.freeze({
  * and man the guns that could bear on the enemy soon; `idleGuns` load the
  * others (and spare hands stand by them once loaded); `leaks` plug shot
  * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas;
+ * `swabbers` cut away fallen masts (`CUT_AWAY`) and bail once she's nearly
+ * full (`BAIL`), and heave over any gun she's ordered over the side, which
+ * comes straight after the helm wherever the duty stands (`HEAVE`);
  * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail.
  */
-export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets']);
+export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'swabbers', 'oars', 'muskets']);
 
 /**
  * The oars of a galley or gunboat. A bench to each pair, along her waist; a man at each oar pulls by his
@@ -425,7 +481,7 @@ export const OARS = Object.freeze({
  * The range the computer's captain likes to lie at, as a share of `GUNS.range`, by the weight of her guns: light
  * guns, whose holes are small, close in to hurt her people; heavy ones can stand off and hole her.
  */
-export const AI_RANGE = Object.freeze({ light: 0.36, medium: 0.45, heavy: 0.52 });
+export const AI_RANGE = Object.freeze({ light: 0.36, medium: 0.45, heavy: 0.52, extraHeavy: 0.55 });
 
 export const AI_DUTIES = Object.freeze({
   leakWater: 0.1,       // share of her hold full that sends the carpenters to the leaks ahead of the surgeons...
@@ -606,6 +662,10 @@ export const BATTERIES = [...SIDES, BOW];
 export const facingOf = (side) => (side === 'starboard' ? Math.PI / 2 : side === 'port' ? -Math.PI / 2 : 0);
 /** How far either way of its facing a battery's guns can be trained. */
 export const arcOf = (side) => (side === BOW ? CHASER.arcHalf : GUNS.arcHalf);
+/** World units a second in a knot: a frigate's top speed of 15 is about 7 knots. */
+export const KNOT = 2;
+/** A speed in whole knots, as a captain would give it: under way is never less than one. */
+export const knotsOf = (v) => (v < 0.05 ? 0 : Math.max(1, Math.round(v / KNOT)));
 
 /**
  * Fleets in line ahead. A captain may form two or more of his ships into a
@@ -662,4 +722,18 @@ export const DEPLOY = Object.freeze({
   gap: 150,             // open water between the zones: more than a broadside's reach
   clear: 3,             // units of water a ship deployed must keep from each of her consorts
   turnIn: 0.35,         // radians: ships start in line along their zone, turned this far in toward the enemy
+  margin: 4,            // units kept between a squadron too big for one line, laid in rows, and the zone's edges
+  squat: 0.8,           // a zone is made wider rather than deeper than this share of its width
+  fitStep: 3,           // units: the steps in which a fleet formed while deploying is moved to find room for it
+  way: Object.freeze([0.4, 0.9]), // the share of her best speed the computer's ships start with: between these
+});
+
+/**
+ * Running for it: behind each side's deployment zone lies its escape zone, as wide as the deployment zone. A ship of
+ * that side whose middle reaches it (or any water beyond it), free of the enemy and with all her people aboard, gets
+ * clear away and is out of the battle.
+ */
+export const ESCAPE = Object.freeze({
+  gap: 150,             // units of open water between the back of her side's deployment zone and its escape zone
+  depth: 60,            // units: how deep the escape zone is drawn (the water beyond it counts as well)
 });

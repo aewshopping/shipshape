@@ -171,6 +171,8 @@ export class ShipArt {
     this.seen = new WeakMap(); // when each shot streak was first drawn, in seconds of real time
     this.time = 0;
     this.dt = 0;
+    this.oarClock = 0;      // the oars' clock: it runs only while she's under way on the map, not while her captain plans
+    this.was = null;        // where she lay last frame, to tell whether she's moving
     this.rot = 0;
     this.foeAng = null;
   }
@@ -179,6 +181,10 @@ export class ShipArt {
   #begin(ship, rot, time, dt) {
     this.time = time;
     this.dt = dt;
+    const w = this.was;
+    if (w && (w.x !== ship.x || w.y !== ship.y || w.h !== ship.heading)) this.oarClock += dt;
+    if (w) Object.assign(w, { x: ship.x, y: ship.y, h: ship.heading });
+    else this.was = { x: ship.x, y: ship.y, h: ship.heading };
     this.rot = rot;
     const foe = ship.foe;
     this.foeAng = foe && foe.alive ? Math.atan2(foe.y - ship.y, foe.x - ship.x) - ship.heading : null;
@@ -290,7 +296,7 @@ export class ShipArt {
     if (tr) ctx.drawImage(tr, -S.ox, -S.oy);
     if (d >= 1) this.#waterworks(ctx, b);
     this.#trainGuns(ship);
-    if (d >= 0.5) for (const g of b.guns) this.#gun(ctx, g, rot, X, Y, d);
+    if (d >= 0.5) for (const g of b.guns) if (!g.over) this.#gun(ctx, g, rot, X, Y, d, b);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     const cs = Math.cos(rot);
@@ -346,14 +352,14 @@ export class ShipArt {
     }
   }
 
-  /** The stumps of masts shot away (and, for a few seconds, the mast lying over the side), and her smashed pumps. */
+  /** The stumps of masts shot away (and the mast hanging over the side by its shrouds, until her swabbers cut it away), and her smashed pumps. */
   #wrecks(ctx, ship, sail, K) {
     const b = ship.board;
     const bits = ART.bits;
     const S = K.cell;
     for (const mast of b.masts) {
       if (mast.up) continue;
-      if (mast.fallAge < 8) {
+      if (!mast.cut) {
         const [fx, fy] = K.fallen(sail, mast.id, mast.fallSide || 1);
         ctx.drawImage(K.extras, fx, fy, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
       }
@@ -536,6 +542,15 @@ export class ShipArt {
       const hy = Math.round(h.y * U);
       for (const [i, j] of ringPixels(r)) if ((i + j) % 2 === 0) ctx.fillRect(hx + i, hy + j, 1, 1);
     }
+    // A bucket of water flung over her rail by each man bailing.
+    for (const c of b.crew) {
+      if (!c.alive || c.job !== 'swabber' || !c.task?.target?.bail || !c.atPost || c.aboard || c.prisoner || c.raft) continue;
+      const q = (this.#phase(c) * 0.8) % 1; // in time with his throw (`#frameOf`)
+      if (q < 0.5) continue;
+      const out = Math.sign(c.y) || 1;
+      const reach = 0.4 + (q - 0.5) * 4.4;
+      for (let j = 0; j < 3; j++) ctx.fillRect(Math.round((c.x + (j - 1) * 0.25) * U), Math.round((c.y + out * (reach - j * 0.2)) * U), 1, 1);
+    }
     for (const pm of b.pumps) {
       if (!pm.crew || !pm.working) continue;
       for (let j = 0; j < 4; j++) {
@@ -588,26 +603,31 @@ export class ShipArt {
    * One gun on her deck: turned outboard and trained, lit for where the sun
    * stands to it, leaping back along her barrel as she fires. Knocked off her
    * carriage, each gun lies her own way (steady for each gun, by its number),
-   * slewed round along her deck and thrown back inside her rail.
+   * slewed round along her deck and thrown back inside her rail. Cast loose
+   * to go over the side, she's shoved out through her rail by her swabbers
+   * (`heaveAt`), muzzle first if she was still on her carriage.
    */
-  #gun(ctx, g, rot, X, Y, d) {
+  #gun(ctx, g, rot, X, Y, d, b) {
     const bow = g.side === BOW;
-    const out = Math.sign(g.y);
+    const out = Math.sign(g.y) || 1;
     const r1 = hash(g.id, 3, 11);
     const r2 = hash(g.id, 5, 13);
-    const askew = g.working ? 0 : (r1 < 0.5 ? -1 : 1) * (0.95 + 1.3 * ((r1 * 2) % 1));
+    const whole = g.working || (g.heave && !g.heave.wreck);
+    const askew = whole ? 0 : (r1 < 0.5 ? -1 : 1) * (0.95 + 1.3 * ((r1 * 2) % 1));
     // Knocked over, a broadside gun is thrown back inboard of her port, a bow gun aft along her deck.
-    const thrown = g.working ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * (bow ? 1 : out);
-    const dir = (bow ? 0 : (out * Math.PI) / 2) + askew + (g.working ? this.train.get(g) ?? 0 : 0);
+    const thrown = whole ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * (bow ? 1 : out);
+    const face = bow && !g.heave ? 0 : (out * Math.PI) / 2;
+    const dir = face + askew + (g.working ? this.train.get(g) ?? 0 : 0);
     const back = RECOIL * recoil(g);
-    const gx = (g.x - (bow ? thrown : 0) - Math.cos(dir) * back) * U;
-    const gy = (g.y - (bow ? 0 : thrown) - Math.sin(dir) * back) * U;
+    const at = g.heave ? b.heaveAt(g) : { x: g.x - (bow ? thrown : 0), y: g.y - (bow ? 0 : thrown) };
+    const gx = (at.x - Math.cos(dir) * back) * U;
+    const gy = (at.y - Math.sin(dir) * back) * U;
     const a = rot + dir;
     const c = Math.cos(rot) * d;
     const s = Math.sin(rot) * d;
     ctx.setTransform(Math.cos(a) * d, Math.sin(a) * d, -Math.sin(a) * d, Math.cos(a) * d, X + gx * c - gy * s, Y + gx * s + gy * c);
     const G = GUN_CELL;
-    if (g.working) ctx.drawImage(ART.bits, sunBin(a) * G.w, ART.gunY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
+    if (whole) ctx.drawImage(ART.bits, sunBin(a) * G.w, ART.gunY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
     else ctx.drawImage(ART.bits, 0, ART.wreckY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
     ShipArt.#frame(ctx, X, Y, rot, d);
   }
@@ -713,7 +733,7 @@ export class ShipArt {
    */
   #stroke(ship) {
     if (ship.speed < 0.5 && Math.abs(ship.turnRate) < 0.01) return null;
-    return (this.time * CREW.animRate * OARS.stroke) % 1;
+    return (this.oarClock * CREW.animRate * OARS.stroke) % 1;
   }
 
   /**
@@ -771,6 +791,10 @@ export class ShipArt {
         return hv > 0 ? 'work1' : 'work2';
       }
       case 'carpenter': return beat(1.6) ? 'kneel2' : 'kneel1';
+      case 'swabber':
+        if (g?.bail) return beat(0.8) ? 'reach' : 'kneel1'; // scooping a bucket and flinging it over the side
+        if (g?.cutWork) return beat(1.4) ? 'ram' : 'work2'; // an axe at the shrouds
+        return beat(1.2) ? 'work2' : 'work1'; // heaving at a gun
       case 'rigger': return beat(0.55) ? 'work1' : 'work2';
       case 'rower': {
         const st = this.#stroke(ship);
@@ -831,6 +855,9 @@ export class ShipArt {
     } else if (c.job === 'surgeon' && t?.target) {
       tx = t.target.x;
       ty = t.target.y;
+    } else if (c.job === 'swabber' && t?.target) {
+      tx = c.x; // facing outboard: shoulder to her gun, axe at the wreck, or bucket over the side
+      ty = c.y + (t.target.cutWork ? t.target.fallSide || 1 : Math.sign(t.target.y) || 1) * 5;
     } else if (c.job === 'musket') {
       tx = c.x;
       ty = c.y + (Math.sign(c.y) || 1) * 5;

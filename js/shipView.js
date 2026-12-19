@@ -71,6 +71,7 @@ export class ShipView {
       this.sinkVisual += dt;
       if (this.sinkVisual > 6 && !this.gone) this.gone = true;
     }
+    if (s.escaped) this.gone = true; // over the horizon
     if (fx && !this.gone) this.#emit(dt, moving, fx);
   }
 

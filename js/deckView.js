@@ -21,11 +21,11 @@
 // handed to the game (`orders.set`) to give, and so are her own captain and
 // the fleets (`command`).
 
-import { DUTIES, HOLD, SURGEON } from './config.js';
+import { DUTIES, HOLD, SURGEON, knotsOf } from './config.js';
 import { fitness, workLeft } from './shipboard.js';
-import { fightStrength } from './boarding.js';
+import { fightStrength, handsAtHome } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON } from './icons.js';
+import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -49,6 +49,7 @@ function pumpName(b, p) {
 }
 /** Each duty in the crew orders: its icon and name. */
 const DUTY_INFO = {
+  helm: { icon: '☸️', name: 'Helm' },
   pumps: { icon: '💧', name: 'Pumps' },
   boarding: { icon: '⚔️', name: 'Boarding party' },
   repel: { icon: '🛡️', name: 'Repel boarders' },
@@ -57,6 +58,7 @@ const DUTY_INFO = {
   leaks: { icon: '🔨', name: 'Plug leaks' },
   pumpRepair: { icon: '🛠️', name: 'Mend pumps' },
   rigging: { icon: '⛵', name: 'Mend sails' },
+  swabbers: { icon: '🪣', name: 'Swabbers' },
   oars: { icon: '🚣', name: 'Oars' },
   surgeon: { icon: '🩺', name: 'Surgeons' },
   muskets: { icon: '🎯', name: 'Muskets' },
@@ -66,6 +68,7 @@ const REPAIR = {
   hole: { icon: LEAK, ring: '#5ab4ff' },
   pump: { icon: PUMP, ring: '#e0a020' },
   sail: { icon: SAIL, ring: '#f2ead4' },
+  wreck: { icon: AXE, ring: '#c9d3db' },
   fallen: { ring: '#ff6b5f' },
 };
 /** A modifier as the crew list shows it: ×1, ×0.75, ×1.1. */
@@ -86,6 +89,9 @@ export class DeckView {
   constructor() {
     this.panel = document.querySelector('#deck-panel');
     this.title = this.panel.querySelector('.deck-title');
+    this.titleName = this.title.querySelector('.deck-name');
+    this.titleKind = this.title.querySelector('.deck-kind');
+    this.speed = this.panel.querySelector('.deck-speed');
     this.names = { player: '', enemy: '' };
     this.tank = {
       fill: this.panel.querySelector('.tank-fill'),
@@ -114,7 +120,8 @@ export class DeckView {
     this.onClose = null;
     // Set by the game: may the captain at the screen see `ship`'s crew orders
     // and change them ('edit'), only see them ('view'), or neither (null); and give new ones.
-    this.orders = { can: () => null, set: () => {} };
+    // `heave(ship, gun, on)` orders a gun over the side as she sails, or takes the order back.
+    this.orders = { can: () => null, set: () => {}, heave: () => {} };
     // Set by the game too: what the captain at the screen may command of `ship` beside her name (null:
     // nothing; else { robot (her own captain has her), lock (why he may not hand her over, if so),
     // fleets (whether he may form fleets) }); hand her to her own captain or take her back; a side's
@@ -142,6 +149,15 @@ export class DeckView {
     this.panel.querySelector('.fl-back').addEventListener('click', () => this.#openFleet(false));
     this.#fleetInput();
 
+    // Asking before a gun goes over the side: a tap on her tile, then Yes.
+    const ask = this.panel.querySelector('.heave-ask');
+    this.ask = { box: ask, q: ask.querySelector('.heave-q'), gun: null, ship: null };
+    ask.querySelector('.heave-yes').addEventListener('click', () => {
+      if (this.ask.gun) this.orders.heave(this.ask.ship, this.ask.gun, true);
+      this.#asking(null);
+    });
+    ask.querySelector('.heave-no').addEventListener('click', () => this.#asking(null));
+
     this.panel.querySelector('.deck-close').addEventListener('click', () => this.close());
     this.moreBtn.addEventListener('click', () => this.#openOrders(true));
     this.panel.querySelector('.do-back').addEventListener('click', () => this.#openOrders(false));
@@ -162,10 +178,12 @@ export class DeckView {
     this.#title();
   }
 
-  /** Her name over the panel, in her side's colour. */
+  /** Her name over the panel, in her side's colour, and after it what sort of ship she is. */
   #title() {
     const name = this.names[this.team] ?? '';
-    if (this.title.textContent !== name) this.title.textContent = name;
+    const kind = this.kinds?.[this.team] ?? '';
+    if (this.titleName.textContent !== name) this.titleName.textContent = name;
+    if (this.titleKind.textContent !== kind) this.titleKind.textContent = kind;
     if (this.title.dataset.team !== this.team) this.title.dataset.team = this.team;
   }
 
@@ -185,9 +203,10 @@ export class DeckView {
     else this.show(team);
   }
 
-  /** The names of the ships on show on each side's card ({ player, enemy }). */
-  setNames(names) {
+  /** The names of the ships on show on each side's card ({ player, enemy }), and their kinds of ship. */
+  setNames(names, kinds = {}) {
     this.names = { ...names };
+    this.kinds = { ...kinds };
     this.#title();
   }
 
@@ -202,6 +221,9 @@ export class DeckView {
     this.ship = ship;
     const cmd = this.command.can(ship);
     this.#head(cmd);
+    // Her speed through the water, in knots, whichever part of the panel is open.
+    const knots = `${knotsOf(ship.alive ? ship.speed : 0)}`;
+    if (this.speed.firstChild.textContent !== knots) this.speed.firstChild.textContent = knots;
     if (this.fleetOpen && !cmd?.fleets) this.#openFleet(false);
     if (this.fleetOpen) {
       this.#fleet();
@@ -238,7 +260,7 @@ export class DeckView {
     const b = ship.board;
     const rising = b.inflow - b.pumping > 0.05;
     this.#hold(b, rising, mark);
-    const crew = b.crewAlive;
+    const crew = handsAtHome(ship); // the hands her striking point counts: those on her own deck
     const crewCls = crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '';
     this.#set('crew', `${crew}`, crewCls);
     style(this.gauge.fill, 'width', pct(crew / b.complement));
@@ -252,6 +274,10 @@ export class DeckView {
     const boarders = b.onDeck().filter((c) => c.alive && c.team !== ship.team).length;
     const held = b.prisoners.length;
     if (ship.sinking) alert = '🌊 Foundering!';
+    else if (ship.escaped) {
+      alert = '⛵ Got clear away';
+      cls = 'warn';
+    }
     else if (ship.captured) alert = '⚑ Carried by boarders';
     else if (ship.struck) alert = '⚑ Struck her colours';
     else if (boarders) alert = `⚔️ ${boarders} boarder${boarders === 1 ? '' : 's'} on deck!`;
@@ -291,14 +317,16 @@ export class DeckView {
 
   /**
    * Her leaks against her pumps, as one bar: a blue length for each leak,
-   * stacked from the left, and a green one for each pump drawing water,
+   * stacked from the left, and a green one for each pump drawing water (and one for her bailers),
    * stacked from the right, together making up the whole. Whichever side
    * reaches past the middle mark is winning.
    */
   #flow(b) {
     const leaks = b.holes.filter((h) => !h.patched && h.leak > 0.001).map((h) => ({ key: `h${h.id}`, cls: 'in', v: h.leak, what: `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x, b.plan)} leak` }));
     const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate, what: pumpName(b, p) }));
-    const all = [...leaks, ...pumps];
+    // Her swabbers bailing with buckets, once she's nearly full: one block for them all.
+    const bail = b.bailing > 0 ? [{ key: 'bail', cls: 'out', v: b.bailing, what: `Bailing (${b.crew.filter((c) => c.alive && c.atPost && c.job === 'swabber' && c.task?.target?.bail).length} hands)` }] : [];
+    const all = [...leaks, ...pumps, ...bail];
     const total = all.reduce((n, x) => n + x.v, 0);
     const box = this.tank.flow;
     const segs = this.tank.segs;
@@ -321,6 +349,7 @@ export class DeckView {
         seg = { key: x.key, el };
         segs.push(seg);
       }
+      if (seg.el.title !== x.what) seg.el.title = x.what;
       const share = total > 0.01 ? x.v / total : 0;
       if (x.cls === 'in') {
         style(seg.el, 'left', pct(fromLeft));
@@ -353,8 +382,10 @@ export class DeckView {
       box.style.setProperty('--cols', Math.max(1, per + bows.length));
       const order = [...b.guns].sort((p, q) => (p.side === q.side ? p.x - q.x : p.side === 'port' ? -1 : 1));
       this.gunTiles = order.map((g) => {
-        const el = document.createElement('span');
+        const el = document.createElement('button');
+        el.type = 'button';
         el.className = `gun ${g.side}`;
+        el.addEventListener('click', () => this.#tapGun(g));
         if (g.side === 'bow') {
           el.style.gridColumn = String(per + bows.indexOf(g) + 1);
           el.style.gridRow = '1 / span 2';
@@ -368,9 +399,14 @@ export class DeckView {
       box.replaceChildren(...this.gunTiles.map((tile) => tile.el));
     }
     const W = b.weight;
-    const title = `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right: the shot in each, or the seconds until it's loaded; a red cross is dismounted`;
+    const what = ship.bowOnly ? 'Her bow guns, port to starboard' : `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right`;
+    const edit = this.orders.can(ship) === 'edit';
+    const title = `${what}: the shot in each, or the seconds until it's loaded; a red cross is dismounted${edit ? '; tap one to heave her over the side' : ''}`;
     if (box.title !== title) box.title = title;
+    box.classList.toggle('can', edit);
+    if (this.ask.gun && (!edit || this.ask.ship !== ship || !this.#heavable(ship, this.ask.gun))) this.#asking(null);
     const mine = !!this.orders.can(ship);
+    const marked = mine ? new Set(ship.orders.heave) : new Set();
     const bySpot = new Map(b.guns.map((g) => [g.side + g.index, g]));
     for (const tile of this.gunTiles) {
       const g = bySpot.get(tile.at);
@@ -379,7 +415,20 @@ export class DeckView {
       let kind = g.loaded;
       let f = 1;
       let secs = '';
-      if (!g.working) {
+      if (g.over) {
+        state = 'over';
+        kind = '';
+        f = 0;
+      } else if (g.heave) {
+        // Going over the side: the ring fills as her swabbers run her out.
+        state = 'heave';
+        kind = '';
+        f = g.heave.f;
+      } else if (marked.has(g.id)) {
+        state = 'marked';
+        kind = '';
+        f = 0;
+      } else if (!g.working) {
         state = 'lost';
         kind = '';
         f = 0;
@@ -395,10 +444,10 @@ export class DeckView {
         tile.el.classList.add(state);
         tile.state = state;
       }
-      const pic = state === 'lost' ? 'lost' : kind || 'unknown';
+      const pic = state === 'lost' || state === 'over' ? state : state === 'heave' || state === 'marked' ? 'heave' : kind || 'unknown';
       if (tile.pic !== pic) {
         tile.pic = pic;
-        tile.ico.innerHTML = pic === 'lost' ? DISMOUNTED : pic === 'unknown' ? UNKNOWN : SHOT_ICONS[pic];
+        tile.ico.innerHTML = { lost: DISMOUNTED, over: OVERBOARD, heave: HEAVE, unknown: UNKNOWN }[pic] ?? SHOT_ICONS[pic];
         tile.el.classList.toggle('unknown', pic === 'unknown');
         if (kind) tile.el.dataset.kind = kind;
         else delete tile.el.dataset.kind;
@@ -408,9 +457,42 @@ export class DeckView {
       if (tile.t.textContent !== secs) tile.t.textContent = secs;
     }
     const working = b.workingGuns;
-    const ready = mine ? b.readyGuns('port').length + b.readyGuns('starboard').length : b.guns.filter((g) => g.working && g.loaded).length;
-    const label = `${working} of ${b.guns.length} ${b.weight.pounds}-pounders working, ${ready} loaded`;
+    const ready = mine ? b.batteries.reduce((n, side) => n + b.readyGuns(side).length, 0) : b.guns.filter((g) => g.working && g.loaded).length;
+    const over = b.guns.filter((g) => g.over).length;
+    const label = `${working} of ${b.guns.length} ${ship.bowOnly ? 'guns' : `${b.weight.pounds}-pounders`} working, ${ready} loaded${over ? `, ${over} over the side` : ''}`;
     if (box.getAttribute('aria-label') !== label) box.setAttribute('aria-label', label);
+  }
+
+  /** May her captain still order `g` over the side: not gone, nor going already? */
+  #heavable(ship, g) {
+    return ship.board.guns.includes(g) && !g.over && !g.heave;
+  }
+
+  /**
+   * A gun's tile tapped. Her own captain, planning, is asked whether to push
+   * her into the sea (`#asking`); one already ordered over he may keep after
+   * all, until she sails. Nothing for anyone else.
+   */
+  #tapGun(g) {
+    const ship = this.ship;
+    if (!ship || this.orders.can(ship) !== 'edit' || !this.#heavable(ship, g)) return;
+    if (ship.orders.heave.includes(g.id)) {
+      this.orders.heave(ship, g, false);
+      this.#asking(null);
+      return;
+    }
+    this.#asking(this.ask.gun === g ? null : g, ship);
+  }
+
+  /** Ask her captain, under her guns, whether gun `g` goes over the side (null: ask nothing). */
+  #asking(g, ship = this.ship) {
+    this.ask.gun = g;
+    this.ask.ship = g ? ship : null;
+    this.ask.box.classList.toggle('hidden', !g);
+    for (const tile of this.gunTiles) tile.el.classList.toggle('asked', !!g && tile.at === g.side + g.index);
+    if (!g) return;
+    const where = g.side === 'bow' ? 'bow' : g.side;
+    this.ask.q.textContent = `Push this ${where} gun into the sea?`;
   }
 
   /** Her masts, fore to mizzen: each as tall as her share of canvas, filled by the cloth left on it; a fallen one a stump. */
@@ -441,12 +523,11 @@ export class DeckView {
   }
 
   /**
-   * Every repair under way, a picture each: holes being plugged, pumps rebuilt, canvas mended, and her fallen
-   * whom the surgeons may yet bring round. A ring round each fills as the
+   * Every repair under way, a picture each: holes being plugged, pumps rebuilt, fallen masts cut away (an axe),
+   * canvas mended, and her fallen whom the surgeons may yet bring round. A ring round each fills as the
    * work goes on; a badge gives the seconds of work left at the pace of the
    * hands at it, and the picture is dim
-   * while nobody is at it or on the way. Fallen masts are on the masts
-   * gauge. There's no limit to them: the panel scrolls.
+   * while nobody is at it or on the way. There's no limit to them: the panel scrolls.
    */
   #repairs(b) {
     const work = [];
@@ -472,6 +553,7 @@ export class DeckView {
       if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: pumpName(b, p), done: 'rebuilt', frac: p.repair, ...handsOn(p) });
     }
     for (const m of b.masts) {
+      if (!m.up && !m.cut) work.push({ key: `w${m.id}`, kind: 'wreck', what: `${m.name ?? 'Mast'} over the side`, done: 'cut away', frac: m.cutting, ...handsOn(m) });
       if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: sailName(m), done: 'mended', frac: m.cloth, ...handsOn(m) });
     }
     for (const d of b.onDeck()) {

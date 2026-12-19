@@ -11,7 +11,7 @@
 // course passes close enough, she comes up to it, stops there and swings to
 // the line's heading; from the next turn she follows on.
 
-import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
+import { FLEET, DEPLOY, ESCAPE, SHIP, TURN_TIME } from './config.js';
 import { commandFromUV, commandToward, followPath, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
 import { clamp, clamp01, lerp, wrapAngle } from './util.js';
@@ -551,6 +551,18 @@ export class Zone {
     return Math.abs(l.a) <= this.depth / 2 - margin && Math.abs(l.b) <= this.width / 2 - margin;
   }
 
+  /** Whether a world point lies in the zone or anywhere behind it (away from the enemy), within its width. */
+  reached(x, y) {
+    const l = this.local(x, y);
+    return l.a <= this.depth / 2 && Math.abs(l.b) <= this.width / 2;
+  }
+
+  /** How far a world point lies from the zone or the water behind it (0 once it's reached). */
+  distance(x, y) {
+    const l = this.local(x, y);
+    return Math.hypot(Math.max(0, l.a - this.depth / 2), Math.max(0, Math.abs(l.b) - this.width / 2));
+  }
+
   /** Its four corners, in order round it. */
   corners() {
     const a = this.depth / 2;
@@ -571,12 +583,57 @@ export class Zone {
  * The two sides' zones for a battle, on a line at `angle` (radians) from the
  * Kestrel's to the Black Gannet's, open water (DEPLOY.gap) between them.
  */
-export function deployZones(angle) {
-  const off = DEPLOY.gap / 2 + DEPLOY.depth / 2;
+export function deployZones(angle, squadrons = []) {
+  // Room enough for the larger squadron laid in rows (`rowsOf`); both zones alike, so neither side has more sea.
+  let width = DEPLOY.width;
+  let depth = DEPLOY.depth;
+  for (;;) {
+    const need = Math.max(0, ...squadrons.map((ships) => rowsDepth(ships, rowsOf(ships, width))));
+    depth = Math.max(DEPLOY.depth, need);
+    if (depth <= width * DEPLOY.squat) break;
+    width *= 1.15;
+  }
+  const off = DEPLOY.gap / 2 + depth / 2;
   const ux = Math.cos(angle);
   const uy = Math.sin(angle);
-  return { player: new Zone(-ux * off, -uy * off, angle), enemy: new Zone(ux * off, uy * off, angle + Math.PI) };
+  return { player: new Zone(-ux * off, -uy * off, angle, depth, width), enemy: new Zone(ux * off, uy * off, angle + Math.PI, depth, width) };
 }
+
+/**
+ * The escape zone behind a side's deployment `zone` (`ESCAPE`): as wide as it, `ESCAPE.gap` of open water
+ * beyond its back edge, facing the enemy as it does.
+ */
+export function escapeZone(zone) {
+  const c = zone.world(-(zone.depth / 2 + ESCAPE.gap + ESCAPE.depth / 2), 0);
+  return new Zone(c.x, c.y, zone.facing, ESCAPE.depth, zone.width);
+}
+
+/** A row's length, bow of the first to stern of the last, its ships in line ahead at their stations. */
+function rowLength(row) {
+  if (!row.length) return 0;
+  const first = row[0].plan.lines;
+  const last = row[row.length - 1].plan.lines;
+  return first.stem + (Line.depths(row.slice(1)).pop() ?? 0) - last.stern;
+}
+
+/** `ships` shared out into rows in line ahead, as many to a row as `width` holds (keeping clear of its ends). */
+function rowsOf(ships, width) {
+  const rows = [[]];
+  for (const s of ships) {
+    const row = rows[rows.length - 1];
+    if (row.length && rowLength([...row, s]) > width - 2 * DEPLOY.margin) rows.push([s]);
+    else row.push(s);
+  }
+  return rows;
+}
+
+/** The depth of water `rows` take, one behind another, with the zone's margin either side. */
+function rowsDepth(ships, rows) {
+  return rows.length * rowGap(ships) + 2 * DEPLOY.margin;
+}
+
+/** Keel to keel between rows: the broadest ship's beam and clear water either side. */
+const rowGap = (ships) => Math.max(...ships.map((s) => s.plan.beam)) + 2 * DEPLOY.clear + DEPLOY.margin;
 
 /** Whether all of a ship's hull lies within `zone`. */
 export function inZone(ship, zone) {
@@ -603,6 +660,59 @@ export function layAstern(flag, ships) {
 }
 
 /**
+ * Form a fleet in line astern of `flag` while deploying, inside `zone` and clear of the rest of her side (`side`):
+ * where the flagship lies if it fits there, else the whole line moved as little as will bring it in, on her heading
+ * or, failing that, along the zone or across its corners. Returns false, leaving the ships wherever the last try put them, if
+ * there's no room for it anywhere: the caller puts them back.
+ */
+export function fitLine(flag, ships, zone, side) {
+  const members = [flag, ...ships];
+  const start = { x: flag.x, y: flag.y, heading: flag.heading };
+  const fits = () => members.every((s) => inZone(s, zone) && clearOf(s, side));
+  // Along the zone either way, then corner to corner (a little longer), the nearest her own heading first.
+  const diagonal = Math.atan2(zone.depth, zone.width);
+  const along = [1, -1].flatMap((k) => [zone.facing + k * Math.PI / 2, zone.facing + k * (Math.PI / 2 - diagonal), zone.facing + k * (Math.PI / 2 + diagonal)])
+    .sort((p, q) => Math.abs(wrapAngle(p - start.heading)) - Math.abs(wrapAngle(q - start.heading)));
+  for (const heading of [start.heading, ...along]) {
+    Object.assign(flag, start, { heading });
+    layAstern(flag, ships);
+    if (fits()) return true;
+    // How far the line may move along each of the zone's axes and keep every hull in it.
+    let lo = { a: -Infinity, b: -Infinity };
+    let hi = { a: Infinity, b: Infinity };
+    for (const s of members) {
+      const c = Math.cos(s.heading);
+      const n = Math.sin(s.heading);
+      for (const [lx, ly] of s.plan.outline) {
+        const q = zone.local(s.x + lx * c - ly * n, s.y + lx * n + ly * c);
+        lo = { a: Math.max(lo.a, -zone.depth / 2 - q.a), b: Math.max(lo.b, -zone.width / 2 - q.b) };
+        hi = { a: Math.min(hi.a, zone.depth / 2 - q.a), b: Math.min(hi.b, zone.width / 2 - q.b) };
+      }
+    }
+    if (lo.a > hi.a || lo.b > hi.b) continue; // too long for the zone this way
+    // Every move in reach that keeps her in the zone, the shortest first, until one leaves her clear of the rest.
+    const moves = [];
+    const step = DEPLOY.fitStep;
+    for (let a = Math.ceil(lo.a / step) * step; a <= hi.a; a += step) {
+      for (let b = Math.ceil(lo.b / step) * step; b <= hi.b; b += step) moves.push({ a, b, d: a * a + b * b });
+    }
+    moves.push({ a: clamp(0, lo.a, hi.a), b: clamp(0, lo.b, hi.b), d: -1 }); // the least move of all, first
+    moves.sort((p, q) => p.d - q.d);
+    const placed = members.map((s) => ({ s, x: s.x, y: s.y }));
+    const across = { x: -Math.sin(zone.facing), y: Math.cos(zone.facing) };
+    const ahead = { x: Math.cos(zone.facing), y: Math.sin(zone.facing) };
+    for (const m of moves) {
+      for (const { s, x, y } of placed) {
+        s.x = x + ahead.x * m.a + across.x * m.b;
+        s.y = y + ahead.y * m.a + across.y * m.b;
+      }
+      if (fits()) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * A side's ships as they first lie in their zone: in line ahead along it,
  * the line's middle at the zone's, turned in a little toward the enemy.
  */
@@ -615,5 +725,20 @@ export function layDefault(ships, zone) {
   flag.x = zone.x + Math.cos(heading) * half;
   flag.y = zone.y + Math.sin(heading) * half;
   layAstern(flag, rest);
+  for (const s of ships) s.inLine = false;
+  if (ships.every((s) => inZone(s, zone))) return;
+  // Too many for one line: rows of them in line ahead across the zone, the flagship's row nearest the enemy.
+  const rows = rowsOf(ships, zone.width);
+  const gap = rowGap(ships);
+  rows.forEach((row, i) => {
+    const a = ((rows.length - 1) / 2 - i) * gap;
+    const across = zone.facing + Math.PI / 2;
+    const lead = rowLength(row) / 2 - row[0].plan.lines.stem;
+    const p = zone.world(a, lead);
+    row[0].heading = across;
+    row[0].x = p.x;
+    row[0].y = p.y;
+    layAstern(row[0], row.slice(1));
+  });
   for (const s of ships) s.inLine = false;
 }

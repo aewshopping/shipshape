@@ -7,6 +7,23 @@ import { showShips } from './picker.js';
 
 const $ = (sel) => document.querySelector(sel);
 
+/** The most ships a side's card shows as tabs; a bigger squadron's card shows the ship on show and a list. */
+const TABS_SHOWN = 4;
+
+/**
+ * A squadron in a few words, by its kinds of ship, the commonest first: "a frigate", "2 frigates, a sloop".
+ */
+export function squadronWords(designs) {
+  const count = new Map();
+  for (const d of designs) count.set(d.hull, (count.get(d.hull) ?? 0) + 1);
+  const kinds = [...count].sort((a, b) => b[1] - a[1]).map(([hull, n]) => {
+    const name = (HULLS[hull]?.name ?? hull).toLowerCase();
+    if (n === 1) return `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+    return `${n} ${name.startsWith('ship ') ? name.replace('ship', 'ships') : `${name}s`}`;
+  });
+  return kinds.join(', ');
+}
+
 export class UI {
   constructor() {
     this.cardEls = {
@@ -44,7 +61,9 @@ export class UI {
     this.meterNeedle = this.meter.querySelector('.meter-needle');
     this.meterNumber = this.meter.querySelector('.meter-turn');
     this.meterVerdict = $('.meter-verdict');
-    this.windMark = $('.wind-mark');
+    // The wind's arrow under the enemy's card, and its twin in the condition panel's head for when the panel
+    // takes the cards' place on a phone.
+    this.windMarks = [$('.wind-mark'), $('.deck-wind')];
     this.meterTurn = 'Turn 1';
     this.meterSays = 'The battle hangs even';
     this.go = $('#btn-go');
@@ -66,8 +85,16 @@ export class UI {
     // true to bring it back; it's meant to become a choice in the battle settings one day.
     this.chatter = false;
     this.shipBars = new Map();
+    this.tallies = new Map(); // each ship's tally of the turn, by her id, carried along over her
     this.fleets = { player: $('.card.player .card-fleet'), enemy: $('.card.enemy .card-fleet') };
     this.fleetKeys = { player: '', enemy: '' };
+    // A big squadron's card shows only the ship on show and a button that opens the list of them all.
+    this.fleetOpen = { player: false, enemy: false };
+    document.addEventListener('pointerdown', (e) => {
+      for (const team of Object.keys(this.fleetOpen)) {
+        if (this.fleetOpen[team] && !this.cardEls[team].contains(e.target)) this.#openFleet(team, false);
+      }
+    });
     this.cardAuto = { player: $('.card.player .card-auto'), enemy: $('.card.enemy .card-auto') };
     for (const el of Object.values(this.cardAuto)) el.innerHTML = WHEEL;
   }
@@ -90,65 +117,130 @@ export class UI {
     const card = this.cardEls[team];
     const box = this.fleets[team];
     card.classList.toggle('fleet', tabs.length > 0);
-    const key = tabs.map((t) => `${t.name}|${t.on ? 1 : 0}|${t.out ?? ''}|${t.auto ? 1 : 0}|${t.group ?? ''}`).join(',');
-    const buttons = [];
+    // More than a card holds: only the ship on show, and the list of them all behind a button.
+    const compact = tabs.length > TABS_SHOWN;
+    card.classList.toggle('compact', compact);
+    if (!compact) this.fleetOpen[team] = false;
+    const open = this.fleetOpen[team];
+    const key = `${compact ? (open ? 'O' : 'C') : 'T'}:${tabs.map((t) => `${t.name}|${t.on ? 1 : 0}|${t.out ?? ''}|${t.auto ? 1 : 0}|${t.group ?? ''}`).join(',')}`;
+    let buttons = [];
     if (key !== this.fleetKeys[team]) {
       this.fleetKeys[team] = key;
-      const items = [];
-      let group = null;
-      tabs.forEach((t, i) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = `ship-tab${t.on ? ' on' : ''}${t.out ? ' out' : ''}${t.auto ? ' auto' : ''}`;
-        b.dataset.i = i;
-        const word = document.createElement('span');
-        word.className = 'tab-word';
-        word.textContent = t.on ? `${t.short}${t.out ? ` ${t.out}` : ''}` : (t.out ?? t.short[0]);
-        b.appendChild(word);
-        if (t.auto) {
-          const a = document.createElement('span');
-          a.className = 'tab-auto';
-          a.setAttribute('aria-hidden', 'true');
-          a.innerHTML = WHEEL;
-          b.appendChild(a);
-        }
-        const auto = t.auto ? ' (left to her captain)' : '';
-        b.title = t.on ? `${t.name}${auto}: show her condition` : `${t.name}${auto}: put her on show`;
-        b.setAttribute('aria-label', b.title);
-        b.setAttribute('aria-pressed', t.on ? 'true' : 'false');
-        const bar = document.createElement('span');
-        bar.className = 'tab-bar';
-        bar.innerHTML = '<span class="fill"></span>';
-        b.appendChild(bar);
-        // A fleet's ships, side by side within one outline.
-        if (t.group == null) {
-          group = null;
-          items.push(b);
-        } else {
-          if (!group || group.dataset.group !== String(t.group)) {
-            group = document.createElement('span');
-            group.className = 'tab-group';
-            group.dataset.group = String(t.group);
-            group.setAttribute('role', 'group');
-            group.setAttribute('aria-label', 'A fleet');
-            items.push(group);
-          }
-          group.appendChild(b);
-        }
-        buttons.push(b);
-      });
-      box.replaceChildren(...items);
+      if (compact) buttons = this.#compactFleet(box, tabs, open, team);
+      else buttons = this.#tabbedFleet(box, tabs);
     } else {
-      buttons.push(...box.querySelectorAll('.ship-tab'));
+      buttons = [...box.querySelectorAll('.ship-tab')];
     }
-    tabs.forEach((t, i) => {
-      const fill = buttons[i]?.querySelector('.fill');
-      if (!fill) return;
+    // Each ship's water, on her tab (or row), and on the ship on show in a compact card.
+    const byIndex = new Map(buttons.map((b) => [Number(b.dataset.i), b]));
+    for (const b of buttons) {
+      const t = tabs[Number(b.dataset.i)];
+      const fill = b.querySelector('.fill');
+      if (!t || !fill) continue;
       const w = `${(Math.max(0, Math.min(1, t.water)) * 100).toFixed(1)}%`;
       if (fill.style.width !== w) fill.style.width = w;
       fill.classList.toggle('rising', !!t.rising);
       fill.classList.toggle('critical', t.water > 0.6);
+    }
+    return byIndex;
+  }
+
+  /** A tab for each ship, a fleet's side by side within one outline. */
+  #tabbedFleet(box, tabs) {
+    const items = [];
+    const buttons = [];
+    let group = null;
+    tabs.forEach((t, i) => {
+      const b = this.#shipTab(t, i, t.on ? `${t.short}${t.out ? ` ${t.out}` : ''}` : (t.out ?? t.short[0]));
+      if (t.group == null) {
+        group = null;
+        items.push(b);
+      } else {
+        if (!group || group.dataset.group !== String(t.group)) {
+          group = document.createElement('span');
+          group.className = 'tab-group';
+          group.dataset.group = String(t.group);
+          group.setAttribute('role', 'group');
+          group.setAttribute('aria-label', 'A fleet');
+          items.push(group);
+        }
+        group.appendChild(b);
+      }
+      buttons.push(b);
     });
+    box.replaceChildren(...items);
+    return buttons;
+  }
+
+  /**
+   * A big squadron: the ship on show as one wide tab, a button giving how many ships the side has that opens
+   * (`open`) a list of them all, a row a ship, each fleet's rows marked together.
+   */
+  #compactFleet(box, tabs, open, team) {
+    const buttons = [];
+    const i = Math.max(0, tabs.findIndex((t) => t.on));
+    const t = tabs[i];
+    const shown = this.#shipTab(t, i, `${t.short}${t.out ? ` ${t.out}` : ''}`);
+    buttons.push(shown);
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = `fleet-more${open ? ' open' : ''}`;
+    more.textContent = `${tabs.length} ▾`;
+    more.title = `All ${tabs.length} ships`;
+    more.setAttribute('aria-label', more.title);
+    more.setAttribute('aria-expanded', String(open));
+    more.addEventListener('click', () => this.#openFleet(team, !this.fleetOpen[team]));
+    const items = [shown, more];
+    if (open) {
+      const list = document.createElement('div');
+      list.className = 'fleet-list';
+      list.setAttribute('role', 'list');
+      tabs.forEach((x, k) => {
+        const row = this.#shipTab(x, k, `${x.name}${x.out ? ` ${x.out}` : ''}`);
+        row.classList.add('row');
+        if (x.group != null) row.dataset.group = String(x.group % 4);
+        buttons.push(row);
+        list.appendChild(row);
+      });
+      items.push(list);
+    }
+    box.replaceChildren(...items);
+    return buttons;
+  }
+
+  /** One ship's tab: `word` its label, her wheel if she's left to her captain, her water beneath. */
+  #shipTab(t, i, word) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `ship-tab${t.on ? ' on' : ''}${t.out ? ' out' : ''}${t.auto ? ' auto' : ''}`;
+    b.dataset.i = i;
+    const w = document.createElement('span');
+    w.className = 'tab-word';
+    w.textContent = word;
+    b.appendChild(w);
+    if (t.auto) {
+      const a = document.createElement('span');
+      a.className = 'tab-auto';
+      a.setAttribute('aria-hidden', 'true');
+      a.innerHTML = WHEEL;
+      b.appendChild(a);
+    }
+    const auto = t.auto ? ' (left to her captain)' : '';
+    b.title = t.on ? `${t.name}${auto}: show her condition` : `${t.name}${auto}: put her on show`;
+    b.setAttribute('aria-label', b.title);
+    b.setAttribute('aria-pressed', t.on ? 'true' : 'false');
+    const bar = document.createElement('span');
+    bar.className = 'tab-bar';
+    bar.innerHTML = '<span class="fill"></span>';
+    b.appendChild(bar);
+    return b;
+  }
+
+  /** Open or close a big squadron's list of ships (it's drawn afresh at the next frame). */
+  #openFleet(team, open) {
+    if (this.fleetOpen[team] === open) return;
+    this.fleetOpen[team] = open;
+    this.fleetKeys[team] = '';
   }
 
   /** A squadron tab tapped: `cb(team, index)`. */
@@ -156,7 +248,10 @@ export class UI {
     for (const team of Object.keys(this.fleets)) {
       this.fleets[team].addEventListener('click', (e) => {
         const b = e.target.closest('.ship-tab');
-        if (b) cb(team, Number(b.dataset.i));
+        if (!b) return;
+        // A row of the list chooses her and closes it.
+        if (b.classList.contains('row')) this.#openFleet(team, false);
+        cb(team, Number(b.dataset.i));
       });
     }
   }
@@ -235,8 +330,8 @@ export class UI {
    * The shipyard, from the battle settings: a design for each of `fleet` ships a side (`ships`, changed in place;
    * `names`, each side's ships), and `wind` whether the battle has one. `onDone(ships)` goes back.
    */
-  showShips({ fleet, ships, names, wind }, onDone) {
-    showShips(this.overlay, { fleet, ships, names, wind }, onDone);
+  showShips({ ships, names, most, wind }, onDone) {
+    showShips(this.overlay, { ships, names, most, wind }, onDone);
   }
 
   /**
@@ -247,7 +342,7 @@ export class UI {
    * `onStart({ names, fleet, weather, wind })` sets sail; `onBack()` returns to
    * the start screen; `onShips` (with the same) opens the shipyard.
    */
-  showSettings({ mode, names, fleet = 1, fleets = [1, 2, 3], weather = 'day', wind = false, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
+  showSettings({ mode, names, weather = 'day', wind = false, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
     const two = mode === 'two';
     const admiral = (team, ship) => `
         <label class="admiral ${team}">
@@ -265,11 +360,8 @@ export class UI {
           ${admiral('enemy', two ? 'Black Gannet' : 'Black Gannet (the computer)')}
         </section>
         <section class="set-block">
-          <h3>Ships each side</h3>
-          <div class="fleet-set" role="radiogroup" aria-label="Ships each side">
-            ${fleets.map((n) => `<button class="fleet-btn" type="button" role="radio" data-n="${n}" aria-label="${n} ship${n === 1 ? '' : 's'} each"><b>${n}</b><span class="fleet-hulls" aria-hidden="true">${'<i></i>'.repeat(n)}</span></button>`).join('')}
-          </div>
-          <button class="ships-btn" type="button"><span class="ships-what"></span><span class="ships-go">Choose ›</span></button>
+          <h3>Ships</h3>
+          <button class="ships-btn" type="button"><span class="ships-what"><span class="ships-side player"></span><span class="ships-side enemy"></span></span><span class="ships-go">Choose ›</span></button>
         </section>
         <section class="set-block">
           <h3>Weather and terrain</h3>
@@ -295,27 +387,15 @@ export class UI {
       inputs[key] = root.querySelector(`.admiral.${team} input`);
       inputs[key].value = names[key];
     }
-    // Ships each side: one of the choices, lit up.
-    let ships = fleet;
-    const fleetSet = shipsChosen;
-    const fleetBtns = [...root.querySelectorAll('.fleet-btn[data-n]')];
-    const pick = () => {
-      for (const b of fleetBtns) {
-        const on = Number(b.dataset.n) === ships;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-checked', String(on));
+    // What each side brings, on the button to the shipyard: how many ships, and of what kinds.
+    if (shipsChosen) {
+      for (const team of ['player', 'enemy']) {
+        const name = document.createElement('b');
+        const n = shipsChosen[team].length;
+        name.textContent = `${team === 'player' ? 'Kestrel' : 'Black Gannet'}${n > 1 ? ` (${n})` : ''}`;
+        root.querySelector(`.ships-side.${team}`).replaceChildren(name, `: ${squadronWords(shipsChosen[team])}`);
       }
-    };
-    // What each side brings, on the button to the shipyard: the first `n` of its places.
-    const what = root.querySelector('.ships-what');
-    const showShips = () => {
-      if (!fleetSet) return;
-      const side = (team) => fleetSet[team].slice(0, ships).map((d) => HULLS[d.hull]?.name ?? d.hull).join(', ');
-      what.textContent = `${side('player')} v ${side('enemy')}`;
-    };
-    for (const b of fleetBtns) b.addEventListener('click', () => { ships = Number(b.dataset.n); pick(); showShips(); });
-    pick();
-    showShips();
+    }
     // The weather: by day or by night, one lit up.
     let light = weather;
     const lightBtns = [...root.querySelectorAll('.light-btn')];
@@ -337,7 +417,7 @@ export class UI {
     };
     windBtn.addEventListener('click', () => { blowing = !blowing; showWind(); });
     showWind();
-    const chosen = () => ({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), fleet: ships, weather: light, wind: blowing });
+    const chosen = () => ({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), weather: light, wind: blowing });
     root.querySelector('.sail').addEventListener('click', () => onStart(chosen()), { once: true });
     const yard = root.querySelector('.ships-btn');
     if (onShips) yard.addEventListener('click', () => onShips(chosen()), { once: true });
@@ -450,21 +530,23 @@ export class UI {
   }
 
   /**
-   * A side's shot button: a picture of the shot inside a ring that sweeps
-   * round in the side's colour as her next gun loads (`reload`, 0-1), and a
+   * A side's shot button (on a ship whose guns are all in her bow, `bow`, either
+   * is theirs): a picture of the shot inside a ring that sweeps round in the side's colour as her next gun loads (`reload`, 0-1), and a
    * badge (`count`): guns ready to fire, or while none are, the seconds until
    * the next. It glows when a gun on that side is ready, and gets a gold
    * border when guns must be drawn and reloaded with the new shot.
    */
-  setAmmo(side, { name, kind, warn, enabled, reload = 1, count = '', ready = false, robot = false }) {
+  setAmmo(side, { name, kind, warn, enabled, reload = 1, count = '', ready = false, robot = false, bow = false }) {
     const el = this.ammoBtns[side];
     el.disabled = !enabled;
     el.classList.toggle('robot', robot); // her own captain has her guns: no port red or starboard green
+    el.classList.toggle('bow', bow);     // her guns are all in her bow: both buttons are theirs, in their own colour
+    const label = `${bow ? 'Bow guns' : side === 'port' ? 'Port' : 'Starboard'}: ${name}. Tap to change.`;
     if (el.dataset.kind !== kind) {
       el.dataset.kind = kind;
       el.querySelector('.ammo-ico').innerHTML = SHOT_ICONS[kind] ?? SHOT_ICONS.round;
-      el.setAttribute('aria-label', `${side === 'port' ? 'Port' : 'Starboard'}: ${name}. Tap to change.`);
     }
+    if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
     el.classList.toggle('warn', warn);
     el.classList.toggle('ready', ready);
     el.style.setProperty('--reload', Math.max(0, Math.min(1, reload)).toFixed(3));
@@ -633,12 +715,13 @@ export class UI {
    * arrow flies the other way. Null, with no wind, hides it.
    */
   setWind(from) {
-    this.windMark.hidden = from == null;
-    if (from == null) return;
-    this.windMark.innerHTML = windArrow(from + Math.PI);
-    const quarter = ['the right', 'the lower right', 'below', 'the lower left', 'the left', 'the upper left', 'above', 'the upper right'];
-    const said = `The wind blows from ${quarter[((Math.round(from / (Math.PI / 4)) % 8) + 8) % 8]}`;
-    this.windMark.setAttribute('aria-label', said);
+    for (const mark of this.windMarks) {
+      mark.hidden = from == null;
+      if (from == null) continue;
+      mark.innerHTML = windArrow(from + Math.PI);
+      const quarter = ['the right', 'the lower right', 'below', 'the lower left', 'the left', 'the upper left', 'above', 'the upper right'];
+      mark.setAttribute('aria-label', `The wind blows from ${quarter[((Math.round(from / (Math.PI / 4)) % 8) + 8) % 8]}`);
+    }
   }
 
   /** The gauge's label: the verdict if the battle's decided, the turn, then how the battle stands. */
@@ -810,6 +893,71 @@ export class UI {
   clearShipBars() {
     for (const el of this.shipBars.values()) el.remove();
     this.shipBars.clear();
+    for (const el of this.tallies.values()) el.remove();
+    this.tallies.clear();
+  }
+
+  /**
+   * The turn's tally over a ship (a line each for what she suffered), rising
+   * and fading over a few seconds; `placeTally` keeps it over her as the glass moves.
+   */
+  tally(id, lines, cls = '') {
+    this.tallies.get(id)?.remove();
+    const box = document.createElement('div');
+    box.className = 'tally-box';
+    for (const text of lines) {
+      const line = document.createElement('div');
+      line.className = `popup tally ${cls}`;
+      line.textContent = text;
+      box.appendChild(line);
+    }
+    const gone = () => {
+      box.remove();
+      if (this.tallies.get(id) === box) this.tallies.delete(id);
+    };
+    box.lastChild.addEventListener('animationend', gone);
+    setTimeout(gone, 5000); // in case the animation never runs
+    this.labels.appendChild(box);
+    // Its size, measured once, so the tallies can be kept apart without asking the page each frame.
+    box.size = { w: Math.max(...[...box.children].map((l) => l.offsetWidth)), h: lines.length * 25 }; // a line is 25px high (.popup.tally)
+    box.at = null;
+    this.tallies.set(id, box);
+  }
+
+  /** Where a ship's tally wants to stand this frame: over her, at (x, y), its foot there. */
+  placeTally(id, x, y, visible) {
+    const box = this.tallies.get(id);
+    if (box) box.at = visible ? { x, y } : null;
+  }
+
+  /**
+   * Stands the tallies where `placeTally` put them, each lifted clear of any
+   * below it (ships close aboard would otherwise write over each other) and
+   * kept on the screen.
+   */
+  layoutTallies() {
+    if (!this.tallies.size) return;
+    const W = this.labels.clientWidth;
+    const placed = [];
+    const boxes = [...this.tallies.values()].sort((a, b) => (b.at?.y ?? 0) - (a.at?.y ?? 0));
+    for (const box of boxes) {
+      if (!box.at) { box.style.display = 'none'; continue; }
+      const { w, h } = box.size;
+      const x = Math.min(Math.max(box.at.x, w / 2 + 4), W - w / 2 - 4);
+      let foot = Math.max(box.at.y, h + 4);
+      for (let moved = true; moved;) {
+        moved = false;
+        for (const o of placed) {
+          if (Math.abs(o.x - x) < (o.w + w) / 2 + 6 && foot > o.foot - o.h - 4 && foot - h < o.foot + 4) {
+            foot = o.foot - o.h - 4; // stand on top of it
+            moved = true;
+          }
+        }
+      }
+      placed.push({ x, foot, w, h });
+      box.style.display = 'flex';
+      box.style.transform = `translate(${x.toFixed(1)}px, ${foot.toFixed(1)}px)`;
+    }
   }
 
   /**
@@ -822,7 +970,7 @@ export class UI {
 
   /**
    * A word floating up over the map, shown whatever `chatter` says: kept for
-   * telling a captain why a tap of his did nothing.
+   * telling a captain why a tap of his did nothing, and for each turn's tally.
    */
   notice(text, x, y, cls = '') {
     const el = document.createElement('div');
@@ -831,6 +979,7 @@ export class UI {
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
     this.labels.appendChild(el);
-    setTimeout(() => el.remove(), 1300);
+    el.addEventListener('animationend', () => el.remove());
+    setTimeout(() => el.remove(), 5000); // in case the animation never runs
   }
 }

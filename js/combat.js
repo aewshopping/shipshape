@@ -7,7 +7,7 @@ import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER } from 
 import { arcTarget } from './ship.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
-import { Boarding } from './boarding.js';
+import { Boarding, handsAtHome } from './boarding.js';
 
 let ballId = 1;
 
@@ -192,6 +192,7 @@ export class Combat {
     this.aims = new Map(); // firing ship and her target -> [{ off, t }]: where her guns have lately aimed on her
     this.waiting = new Map(); // gun -> { target, since }: when it first bore on her but held for a fresh spot
     this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
+    this.escapes = null; // each side's escape zone (`escapeZone` in fleet.js), once the battle's zones are drawn
   }
 
   reset() {
@@ -212,6 +213,8 @@ export class Combat {
 
   update(dt, ships) {
     this.time += dt;
+    // A ship that has got clear away is out of it: nothing hits her, and she touches nobody.
+    if (ships.some((s) => s.escaped)) ships = ships.filter((s) => !s.escaped);
     this.#sightFoes(ships);
     this.#orders(ships);
     this.#muskets(ships);
@@ -447,8 +450,8 @@ export class Combat {
   }
 
   /**
-   * Has a ship's hold filled, or her crew fallen too low to fight? (And has
-   * her captain fallen, or the man at her helm?)
+   * Has a ship's hold filled, or her crew fallen too low to fight, or has she
+   * got clear away? (And has her captain fallen, or the man at her helm?)
    */
   #fate(ships) {
     for (const s of ships) {
@@ -476,7 +479,7 @@ export class Combat {
       if (s.board.water >= s.plan.hold - 1e-6) {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
-      } else if (s.board.crewAlive + this.boarding.friendsAboard(s) <= s.board.strikeAt || s.board.workingGuns <= s.board.strikeGuns) {
+      } else if (handsAtHome(s) <= s.board.strikeAt) {
         // With the enemy alongside or aboard, she is carried and her people made prisoner
         // (even by boarders whose own ship has gone down under them).
         const by = ships.find((o) => o !== s && o.team !== s.team && (o.alive || o.sinking) && this.boarding.boardedBy(s, o));
@@ -485,8 +488,22 @@ export class Combat {
           s.strike();
           this.events.push({ type: 'struck', ship: s });
         }
+      } else if (this.#clearAway(s)) {
+        s.escape();
+        this.events.push({ type: 'escaped', ship: s });
       }
     }
+  }
+
+  /**
+   * Whether she gets clear away this step: her middle in her side's escape zone (or beyond it), no line holding her,
+   * no enemy standing on her deck, and none of her people off on another deck or in a boat (she waits for them).
+   */
+  #clearAway(s) {
+    const zone = this.escapes?.[s.team];
+    if (!zone || s.lash || !zone.reached(s.x, s.y)) return false;
+    for (const c of s.board.onDeck()) if (c.alive && !c.prisoner && c.team !== s.team) return false;
+    return !s.board.crew.some((c) => c.alive && !c.prisoner && (c.transfer || c.swing || (c.aboard && c.aboard !== s.board)));
   }
 
   #updateQueue(dt) {
@@ -502,6 +519,7 @@ export class Combat {
 
   #spawnBall({ ship, side, ammo, gun, slot, gx, gy, steadiness, target, aimOff, crew = null }) {
     const bore = gun.w.leak; // a heavier ball opens a bigger hole
+    const hit = gun.w.hit; // ...more often, and dismounts a gun more surely
     const kind = AMMO[ammo];
     const range = ammoRange(ammo);
     const n = ship.sideNormal(side);
@@ -549,6 +567,7 @@ export class Combat {
         crew,
         ammo,
         bore,
+        hit,
         x: ox,
         y: oy,
         x0: ox,
@@ -587,7 +606,7 @@ export class Combat {
           const face = entryFace(s, p0, b);
           // The gun it came from, in her frame, so the deck plan draws each ball's path from its own gun.
           const from = toLocal(s, b.x0, b.y0);
-          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range, from, by: b.crew, bore: b.bore }) : null;
+          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range, from, by: b.crew, bore: b.bore, hit: b.hit }) : null;
           this.events.push({ type: 'hit', ship: s, by: b.owner, ammo: b.ammo, face, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? {}) });
           consumed = true;
           break;

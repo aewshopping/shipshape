@@ -67,8 +67,8 @@ Dimensions in world units. "Ports" is gun ports a side as built; oared hulls hav
 | Brig | 26 × 8.2 | square | 2 (0.36, 0.42) | 2 | 4 ports | 8 medium, 30 men |
 | Frigate | 34 × 9.6 | square | 3 (0.36, 0.42, 0.22) | 2 | 5 ports | 10 medium, 40 men (today's ship) |
 | Ship of the line | 44 × 12.4 | square | 3, as the frigate's | 4 | 7 ports | 14 heavy + 2 bow chasers, 70 men |
-| Gunboat | 12 × 4 | none | 0 | 1 | 16 oars | 1 heavy slide gun, 22 men |
-| Galley | 24 × 5.6 | lateen | 1 (0.15) | 1 | 32 oars | 1 heavy slide gun + 2 light, 48 men |
+| Gunboat | 12 × 4 | none | 0 | 1 | 16 oars | 1 extra heavy slide gun, 22 men |
+| Galley | 24 × 5.6 | lateen | 1 (0.15) | 1 | 32 oars | 1 extra heavy slide gun + 2 heavy, 48 men |
 
 Mast size is a share of driving canvas; the frigate's three add up to 1. The gunboat and galley have their own
 hull lines (`lines` in the page, in the same shape as `HULL.lines`). The four sailing hulls use the frigate's lines
@@ -88,8 +88,8 @@ her. Each pump takes 2 hands, which on an oared hull come off the oars.
 | Brig | 25.6 | 6.3 | 69° / 35° | 65 | 43 | 20 | 0.71 |
 | Frigate | 25.0 | 6.0 | 55° / 28° | 100 | 60 | 25 | 1.00 |
 | Ship of the line | 19.1 | 3.3 | 40° / 20° | 167 | 92 | 45 | 1.90 |
-| Gunboat | 10.1 | 7.7 | 120° / 61°, pivots | 15 | 35 | 22 | 0.21 |
-| Galley | 15.5 (sail 13.1, oars 11.4) | 7.1 | 76° / 39°, pivots | 41 | 63 | 43 | 0.48 |
+| Gunboat | 12.1 | 7.7 | 120° / 61°, pivots | 15 | 35 | 22 | 0.21 |
+| Galley | 16.5 (sail 12.4, oars 13.7) | 7.1 | 76° / 39°, pivots | 41 | 63 | 43 | 0.48 |
 
 ---
 
@@ -219,7 +219,7 @@ beam, which takes their recoil.
 | Medium (12-pdr) | 0.03 | 2 | ×1 | beam 7.5 | broadside; any shot |
 | Heavy (24-pdr) | 0.05 | 3 | ×1.5 | beam 9.5 | broadside; any shot |
 | Chaser (light long gun) | 0.02 | 2 | ×0.5 | ship of the line, at her bow | ±20° ahead; round shot only |
-| Slide gun (heavy) | 0.05 | 3 | ×1.5 | an oared hull, on her centreline | ±20° ahead; round shot only |
+| Slide gun (extra heavy, 36 lb) | 0.075 | 4 | ×2.2 | an oared hull, on her centreline | ±20° ahead; any shot (later change: was heavy, round only) |
 
 - **Why gun weights:** a hole lets in the same water whatever the ship, but a small hull's hold is small. In a rough
   model of one leak, a single hole from today's gun put the sloop's hold at about 88% at worst against the
@@ -296,6 +296,9 @@ speed   = ∛((sail speed × (1 − penalty))³ + oar speed³)                th
 | Ship of the line | 5.7 | 11.7 | 14.7 | 17.7 | 19.1 |
 | Gunboat | 10.1 | 10.1 | 10.1 | 10.1 | 10.1 |
 | Galley | 11.8 | 13.3 | 14.5 | 15.5 | 15.5 |
+
+(Since quickened: `SHIPYARD.oarSpeed` 0.56 for 0.44, once the slide gun's weight had slowed them, so the galley
+makes 16.5 and the gunboat 12.1 in a calm, each a little more into the wind than above.)
 
 *Outcome:* upwind, the sloop and the oared ships can catch a ship of the line or run from her, which gives the small
 craft a role. A galley that loses her rowers feels the wind badly. The fore-and-aft rig's edge is counted
@@ -400,8 +403,7 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
 - *Built:* a `bow` battery (`BOW`, `BATTERIES`, `facingOf`, `arcOf` in `config.js`; `plan.bowGuns`, each run out
   over her bow by `runOut` in `deckPlan.js`); a gun's own weight `g.w`; `ship.ordered`; the arcs, panel tiles and
   pictures; the AI scores and orders bow fire with her broadsides. `firepower` is now reckoned against a frigate's
-  broadside (`GUNS.perSide`), and the strike rule for few guns is `board.strikeGuns` (a one-gun ship fights until
-  it's gone). Not yet taught: pursuit, or lying off a big ship's bow or stern (step 10).
+  broadside (`GUNS.perSide`), and (since) a ship no longer strikes for want of guns. Not yet taught: pursuit, or lying off a big ship's bow or stern (step 10).
 
 ### Step 7. Oars
 

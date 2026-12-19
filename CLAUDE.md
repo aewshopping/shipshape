@@ -53,24 +53,29 @@ code is expected to match it.
   (`ship.pose`, `poseAt`), so a guess at where she'll be knows her length. Her guns' weight (`board.gunWeight`, its
   `GUN_WEIGHTS` entry `board.weight`) sets the hands at each gun, how long they take to load (`board.reloadTime`;
   use it, never `GUNS.reload`, for a ship's reload) and the hole her ball opens below the waterline (`ball.bore`);
-  a ball of any weight kills men and dismounts guns alike.
+  a ball of any weight kills men alike, but a heavier one holes her and dismounts guns a little more often (`hit`).
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
 * **Events.** `Combat.update()` pushes events (`broadside`, `hit`, `musket`, `sunk`, `struck`, …), and `game.js`
   drains them with `takeEvents()` and turns them into effects, sounds and pop-ups (the pop-ups' chatter is
-  worked out but not shown for now: `ui.chatter` is off; `ui.notice` still shows a word answering a tap). New consequences should be events,
+  worked out but not shown for now: `ui.chatter` is off; `ui.notice` still shows a word answering a tap). Instead
+  `game.tallies` counts each ship's men killed, guns dismounted and holes (`#note`, muskets, melee) and her sails at
+  the start of the turn, and `#tellTurn` (at `#endTurn`) shows them over her in one `ui.tally`, carried along with
+  her and kept clear of the others (`placeTally`, `layoutTallies`). New consequences should be events,
   not direct calls from the rules into the view.
 * **Fixed time step.** The sim steps at `SIM_STEP` (1/60 s); a turn is `TURN_TIME` (3 s). Randomness uses `Math.random`
   through `util.js` helpers (`gauss`, `rand`).
 * **The deck plan is the damage model.** `shipboard.js` holds each ship's guns, crew (her complement, each with a job), pumps, holes,
   masts and water. A ball that hits is traced across the plan in the ship's own frame: who it kills, which gun it
   dismounts, which hole it opens. `shipArt.js` only draws that state.
-* **The helm comes first.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`):
-  `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `#assign` puts the captain (`board.captain`,
-  crew id 0, `c.captain`) at the helm while he lives; after that the helm is the most urgent job, and
-  the nearest hand is pulled off whatever he was doing to take it. `HELM` in `config.js` places the wheel. The
-  captain counts in `crewAlive` but not in `dutyCounts` or the hands free for the guns. `Combat` emits `captain` when
-  he falls and `helm` whenever the wheel is left unmanned.
+* **The helm is a duty.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`):
+  `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `helm` heads `DUTIES` and the captain may move
+  it like any duty; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
+  her crew, `c.captain`) takes it whenever he's free; else whoever had it keeps it, else the nearest hand is pulled
+  off whatever he was doing. The captain is one of the hands `#assign` shares out (in `dutyCounts`/`dutyCrew` at
+  whatever he's doing), but never takes a boarding party's slot, and never goes in a transfer. Kept above the pumps
+  by the captain, the helm stays there when she founders (`#foundering`). `HELM` in `config.js` places the wheel.
+  `Combat` emits `captain` when he falls and `helm` whenever the wheel is left unmanned.
 * **Pixel art, baked once.** Everything on the map is pixel art in the colours of `palette.js` (ramps, dark to
   light, added to freely; no half-transparent pixels, and no outlines). Every picture is painted once, at start-up, into a few sheets
   (`bake` in `sprites.js`, `bakeCrew` in `crewArt.js`, about a third of a second on a desktop; each other form of ship's
@@ -138,7 +143,8 @@ code is expected to match it.
   as filled, so the hands left over go to the next job, not idle. A leak takes
   `HOLD.leakCrew` carpenters, the second only after every leak has one.
 * **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
-  card turns it) and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
+  card turns it), headed by her name, her kind (`classOf`, `setNames`), her speed in knots (`knotsOf`, `KNOT`) and,
+  on a phone where the panel hides the cards, the wind's arrow (`.deck-wind`), and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
   her last sailing, `game.waterMarks`, and a single bar of leaks against pumps, a block for each open leak from the
   left and each manned pump from the right, `#flow`; hands with her striking mark; a bar a mast; across the panel above them a tile a gun, `#guns`: its shot from
   `SHOT_ICONS`, a reload ring and the seconds from `board.loadLeft`, a red cross, `DISMOUNTED`, once dismounted, and
@@ -197,13 +203,36 @@ code is expected to match it.
   the fight lies near the line of fire (or just beyond the target). Aim memory is keyed per target only when
   needed, so a duel runs as before.
 * **Batteries.** A ship's `board.batteries` are her broadsides (`SIDES`) and, if her plan has bow guns
-  (`plan.bowGuns`: a ship of the line's pair of chasers, an oared hull's slide gun and the light guns beside it),
+  (`plan.bowGuns`: a ship of the line's pair of chasers, an oared hull's slide gun and the guns beside it, `SLIDE`),
   `BOW`. Anything that fires, bears, trains or mans guns loops over her batteries, not `SIDES`, and goes by
   `facingOf(side)` and `arcOf(side)` (`config.js`; the bow guns ±`CHASER.arcHalf` about the keel), `sideNormal`
-  and `inArc` (`ship.js`). Her bow guns fire round shot only (`ship.ammo.bow`) whenever either broadside is ordered
-  to fire (`ship.ordered`), have no shot button, an arc of their own ahead and a column of tiles at the right of the
-  condition panel. Each gun has its own weight (`g.w`): the chasers are light whatever her broadsides are. A ship
-  strikes with `board.strikeGuns` working guns (one, or none if she only ever had one).
+  and `inArc` (`ship.js`). Her bow guns fire whenever either broadside is ordered to fire (`ship.ordered`), have an
+  arc of their own ahead and a column of tiles at the right of the condition panel. A ship of the line's chasers fire
+  round shot only (`ship.ammo.bow`) and have no shot button; a ship whose guns are all in her bow (`ship.bowOnly`, a
+  galley or gunboat) loads them with any shot, chosen by either shot button (`shotBattery(side)`, both showing them
+  in `--bow` white; `board.reloadOf(side)` for their ring), and the AI never gives her chain. Each gun has its own
+  weight (`g.w`): the chasers are light whatever her broadsides are; the slide gun is `extraHeavy` (`slideOnly`,
+  never offered for a broadside), the galley's guns beside it heavy. Her weight's `hit` scales
+  the chance its ball holes her below the waterline (`breach`) and dismounts a gun it strikes. Losing every gun
+  never makes a ship strike: only her hands (`strikeAt`) or her captain's order do; the AI then runs, rams or boards.
+* **Guns over the side** (`HEAVE` in `config.js`). `ship.orders.heave` (gun ids, for one turn, stashed with the
+  two-player orders) is applied in `beginTurn` by `board.heaveOver`: each gun is cast loose (`g.heave = { f, wreck }`,
+  `working` false, so nothing fires, loads or mans it) and `#assign` gives it `HEAVE.crew` `swabber`s (duty `swabbers`)
+  just after the helm, standing inboard of it (`#swabberSpot`), who shove it out (`#shove`, `heaveAt`: from her port,
+  or where a dismounted one lies, to beyond her rail) in `HEAVE.time` by its mass. Then `g.over`, `board.overboard`++
+  and a `heaved` notice (a splash). `Ship.step` then sets `ship.stats` to `lightened(ship.built, gone)`
+  (`shipyard.js`): her acceleration by mass, her turning by load, her top speed unchanged. The condition panel's gun
+  tiles are buttons (`#tapGun`, `#asking`: the `.heave-ask` row, Yes or No; `deck.orders.heave`); `belayHeave` drops
+  the order when she's commissioned as a prize. The AI heaves dismounted guns when it runs or closes to board unarmed.
+* **Swabbers' other work** (duty `swabbers`, after `rigging`; the gun heavers above are swabbers too, but rank just
+  after the helm wherever the duty stands). A fallen mast hangs over her side (drawn by `#wrecks` until `m.cut`)
+  until up to `CUT_AWAY.crew` swabbers (a partial group, `addSome`, at `#cutterSpot` along the rail it fell to) give
+  it `m.cutWork` man-seconds (`#cutAway`, `m.cutting`); then `m.cut`, `board.overboard`++ (so `lightened` takes its
+  spars' weight, `stats.spars` by its `area`) and a `cutAway` notice (splashes). Bailing (`BAIL`): `board.bailOn` from
+  over `BAIL.from` full until below it by `slack`; `#assign` then offers a place for every man (`#bailSpots`, along
+  both rails from her middle, then rows further in, each its own target with `bail` set); each man there adds his fitness to `board.bailers`
+  (reset every step), and `board.pumping` includes `bailing` (`bailers × BAIL.rate`), so the water, the panel's flow
+  bar (one `bail` block) and the AI all count it. The AI puts the swabbers among its saving duties when sinking.
 * **Oars** (`OARS` in `config.js`). A galley or gunboat has `plan.benches` (an oar each, the middle pair first) and
   `stats.rowers`, the men she was built to row with. The `oars` duty puts a `rower` at each bench a pair at a time;
   `board.rowing` sums the fitness of those at them, and `ship.rowFrac` is that against her rowers. Her speed is
@@ -265,12 +294,12 @@ code is expected to match it.
   `release()`), a ship struck to nobody being taken, and cut-off boarders, grouped by home ship. `#capture` also
   frees the captor's men held in her hold. Consort men on her deck count with her (`friendsAboard`, in `#fate`
   too). A raft picked up by a ship of the castaways' side is enlisted (`#enlist`: moved into her crew, or her prize
-  crew); anyone else becomes a prisoner. Crew ids run from each ship's `idBase` (100 a ship), so they're unique on
-  a side.
+  crew); anyone else becomes a prisoner. Crew ids run from each ship's `idBase` (200 a ship, more than any
+  ship's berths), so they're unique on a side.
   **Prizes mid-battle.** A ship captured while the fight goes on heaves to with `prize` null until
   `game.#decidePrizes` (start of `beginPlanning`, before `#planTurn`; phase `'prizes'` while its sheet is up, `#askPrize` with `ui.showSheet`;
-  the computer uses `ai.planPrize`). `boarding.prizeTerms` says whether she can sail (hands above `strikeAt`, guns
-  above `CREW.strikeGuns`) and the prize crew's bounds; `commission` enlists every standing man of the captor's
+  the computer uses `ai.planPrize`). `boarding.prizeTerms` says whether she can sail (hands above `strikeAt`; she
+  may sail with no guns) and the prize crew's bounds; `commission` enlists every standing man of the captor's
   side on her deck, makes the one nearest the wheel `board.captain`, and calls `ship.commission(team)`, which sets
   `ship.team` to the captor's: she is then simply one of his ships (`fleetOf`). `ship.origin` keeps the squadron
   she sailed with: use `squadron(team)` and `origin` for the report, `team`/`side` for everything else, and
@@ -334,8 +363,10 @@ code is expected to match it.
   planner's is `primary` (fans, arcs, bearing arcs, gold ring), the rest of `planTeam` show course and ghost
   (`#plotFor`). `#take(ship)` puts a ship in hand (a tap on her, `#tapShip`, her card's tab, `#tabShip`, or **N**,
   `#nextShip`); `selected[team]` and `#featured(team)` say which ship each side's card and deck tab show. With
-  more than one ship a side the cards are rows of tabs (`ui.setFleet`, `.card.fleet`); the card is a `div` with
-  a `.card-head` button for a duel. In two-player games each captain plans
+  more than one ship a side the cards are rows of tabs (`ui.setFleet`, `.card.fleet`); with more than `TABS_SHOWN`
+  the card is `compact`: the ship on show and a button with their number that opens a list of them all
+  (`.fleet-list`, `#openFleet`). A duel's card is a `div` with a `.card-head` button. `game.#duel` (one ship a side
+  mustered, `#mustered`) picks the duel's report and rings. In two-player games each captain plans
   behind a handover screen (`#startCaptain(team)`, `ui.showHandover`). When he hands over, the shot choice, crew orders and strike order of each of his ships are stashed and the
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
@@ -350,14 +381,28 @@ code is expected to match it.
   abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border and big button from it, so the players can always tell whose turn it is.
 * **Deployment** (`DEPLOY` in `config.js`, `fleet.js`). `#setupBattle` makes each side's `Zone` (`deployZones`, a
-  random bearing, `DEPLOY.gap` of open water between) and lays its squadron in line ahead in it (`layDefault`, not a
-  fleet). `start` goes to phase `'deploy'` (`#beginDeploy`): the computer places its ships at once
+  random bearing, `DEPLOY.gap` of open water between, deeper or wider to hold the bigger squadron in rows, `rowsOf`)
+  and lays its squadron in line ahead in it (`layDefault`, not a fleet; rows in line ahead across the zone when one
+  line won't fit). `start` goes to phase `'deploy'` (`#beginDeploy`): the computer places its ships at once
   (`ai.planDeployment`); each captain playing places his (`#deployCaptain`, behind a handover in a two-player game,
   `deployQueue`), the other side's ships hidden from him (`ShipView.hidden`: not drawn, nor their shadows, bars,
-  arcs or rings, not tappable, not framed). `#grab` routes to `#deployGrabAt` (the knob, `KNOB`, turns her; her hull
-  moves her, `#deployDrag`, her formed fleet with her), and a ship may lie only wholly in her zone
-  (`inZone`) and `DEPLOY.clear` off her consorts (`clearOf`). **Ready** (`#endDeploy`) shows every ship, resets each
-  fleet's wake and begins turn 1.
+  arcs or rings, not tappable, not framed). `#grab` routes to `#deployGrabAt` (the knob turns her, and its distance
+  ahead of her stem on the screen, `#knobReach`: `KNOB_IN` stopped to `KNOB_RUN` more at full, sets her starting
+  speed, `#startWay`, a fleet all at its slowest's share; her hull moves her, `#deployDrag`, her formed fleet with
+  her), and a ship may lie only wholly in her zone (`inZone`) and `DEPLOY.clear` off her consorts (`clearOf`). A
+  fleet formed (`#formLine`) is laid astern of her flagship by `fitLine`, moved the least it must (in `fitStep`
+  steps, on her heading, else along the zone or across its corners) to lie in the zone clear of the rest, or left as
+  it was with a notice. The computer starts its ships at `DEPLOY.way` of their best. **Ready** (`#endDeploy`) shows
+  every ship, resets each fleet's wake and begins turn 1.
+* **Escape** (`ESCAPE` in `config.js`). Behind each deployment zone lies its side's escape zone (`escapeZone` in
+  `fleet.js`, a `Zone` `ESCAPE.gap` beyond its back edge; `game.escapes`, handed to `combat.escapes` and to
+  `planEnemyMove` as `escapes`). `Combat.#fate` lets a ship fighting for her own team go (`#clearAway`: her middle
+  `reached` her team's zone, no line on her, no enemy standing on her deck, none of her people away) by
+  `ship.escape()`: `escaped`, `alive` false, `side` null. `Combat.update` drops her from every ship it works on, she
+  no longer steps, her men count for nothing (`strength`), her view is `gone` and she's out of `#inTheFight`, so a
+  side with nothing else left has lost. Event `escaped`; the report's fate `escaped`. The AI runs for its zone only
+  when it has no guns and too few hands to board (`RUN`), and otherwise keeps well clear of it (`KEEP_OUT`, `STAY`,
+  and `ENTER` for a move that would carry her in). `#drawEscapes` draws both zones the whole battle.
 * **Fleets** (`fleet.js`, `FLEET` in `config.js`). `game.lines[team]` holds a side's `Line`s: one to begin with,
   more by the card's **+ Add a fleet** (`#addFleet`), at most one for each two ships afloat (`#mostFleets`,
   `#buckets`): a `flag` and the `ships` astern in order. Formed (`formed`: a flag and one more), the
@@ -388,13 +433,16 @@ code is expected to match it.
   Two players: `robot` is in `#snapshot`, and each side's lines are stashed like the other orders (`linesAtStart`,
   `linePlans`).
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
-  `computer` for the Black Gannet against the computer; `ships`, each side's designs, a place for each of the most
-  ships a side, checked by `savedDesign` and chosen in the shipyard screen, `picker.js` via `ui.showShips` and
-  `game.#pickShips`, opened from the Muster screen; `weather`, `'day'` or `'night'`; `wind`, on or off; and `fleet`, 1 to 3 ships a side, named in
-  `SHIP_NAMES` and first laid in line ahead in its deployment zone) comes from the Muster for Battle
+  `computer` for the Black Gannet against the computer; `ships`, each side's squadron, a design a ship, 1 to
+  `SQUADRON_MAX` (16) a side and each side its own number, checked by `savedDesign`, named in `SHIP_NAMES` and chosen
+  in the shipyard screen, `picker.js` via `ui.showShips` and `game.#pickShips`, opened from the Muster screen: a
+  squadron's list, a row a ship, with − and + and **Make every ship**, and a ship's card; `weather`, `'day'` or
+  `'night'`; and `wind`, on or off) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (her design's, `new Ship({ crew })`), so never use `CREW.count` for a ship: use
-  `ship.complement`, and `board.strikeAt` / `board.sailHands`, which scale with it. Names are the players' own
+  `ship.complement`, and `board.sailHands`, which scales with it. `board.strikeAt` doesn't: it's `CREW.strikeFrac` of her
+  type's crew as built (`stats.standardCrew`), and it's set against `handsAtHome` (`boarding.js`: her side's men
+  standing on her deck, and her own on a ship she's lashed to; never those in a boat or on another deck). Names are the players' own
   text: set them with `textContent`, never as markup. The report has duel and fleet forms (`#duelLines`/
   `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings (terrain is greyed out
   there for now) belong in `game.settings` and that screen.
@@ -541,9 +589,12 @@ There is no test suite. Check changes in two ways.
    * the AI heaves to on only about 2% of its turns;
    * between hulls as built (AI duels, 20 a pair, no wind): the bigger ship nearly always wins, as there is no cost
      yet to set against her size: the ship of the line beats the frigate 18 in 20 (though the frigate, at 25 to her
-     19, can run), the frigate the brig about 2 in 3 and every smaller hull nearly always, the brig the galley 3 in 4
-     and the gunboat nearly always, the galley the sloop about 4 in 5 (often by boarding) and the gunboat 9 in 10, and
-     the sloop the gunboat 4 in 5. Mirror duels come out even and last 13 (galleys, boarding) to 30 turns (ships of
+     19, can run), the frigate the brig about 2 in 3 and every smaller hull nearly always, the brig the galley 4 in 5
+     and the gunboat nearly always, the galley the sloop about 5 in 6 (often by boarding) and the gunboat 9 in 10, and
+     the sloop the gunboat 4 in 10 to the gunboat's 3 (a quarter undecided). Since a ship no longer strikes for want of
+     guns, an unarmed gunboat runs from an armed one for her escape zone: about 1 gunboat duel in 3 ends with one
+     getting clear away. The AI never escapes by mistake (no armed ship got away in 30 three-a-side frigate battles).
+     Mirror duels come out even and last 13 (galleys, boarding) to 30 turns (ships of
      the line); sloops last about 24. A wind (from one quarter) changes little in AI duels, as neither captain seeks
      the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's
      smaller hole decides it (`GUN_WEIGHTS.light.leak` 0.5); at 0.8, with a 0.8 reload, it's 15 to 22, but sloop

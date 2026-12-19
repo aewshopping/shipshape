@@ -4,7 +4,7 @@
 // Everything is reckoned against the frigate as built, and every stat comes out as the frigate's (`SHIP`) times a
 // ratio of hers to the frigate's, so the frigate gets exactly `SHIP`'s figures and the rest scale from her.
 
-import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS } from './config.js';
+import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW } from './config.js';
 import { FRIGATE_PLAN, shapedPlan } from './deckPlan.js';
 
 const F = HULLS.frigate;
@@ -62,7 +62,8 @@ export function fit(design) {
   const d = { ...design };
   const [lo, hi] = lengthRange(h);
   d.extra = Math.max(lo, Math.min(hi, Math.round(d.extra ?? 0)));
-  if (!GUN_WEIGHTS[d.gunWeight] || h.beam < GUN_WEIGHTS[d.gunWeight].beam) d.gunWeight = 'light';
+  const w = GUN_WEIGHTS[d.gunWeight];
+  if (!w || w.slideOnly || h.beam < w.beam) d.gunWeight = 'light';
   d.guns = h.oars ? 0 : Math.max(0, Math.min(2 * portsOf(d).length, 2 * Math.floor((d.guns ?? 0) / 2)));
   d.bow = !!h.chasers && !!d.bow;
   d.crew = Math.max(1, Math.min(measure(d).berths, Math.round(d.crew ?? 1)));
@@ -93,10 +94,11 @@ function measure(design) {
   if (design.bow) weigh(Y.chaserX * L, 2 * CHASER.mass);
   const slide = GUN_WEIGHTS[SLIDE.weight];
   if (h.slide) weigh(Y.slideX * L, slide.mass);
-  for (let i = 0; i < (h.flank ?? 0); i++) weigh(Y.slideX * L, GUN_WEIGHTS.light.mass);
+  const flank = GUN_WEIGHTS[SLIDE.flank];
+  for (let i = 0; i < (h.flank ?? 0); i++) weigh(Y.slideX * L, flank.mass);
   // Hands to work her, and the men left over for the oars.
   const gunHands = stations.length * gun.crew + (design.bow ? CHASER.crew : 0) + (h.slide ? slide.crew : 0)
-    + (h.flank ?? 0) * GUN_WEIGHTS.light.crew;
+    + (h.flank ?? 0) * flank.crew;
   const sailHands = h.masts.length ? Math.max(1, Math.round(rig.hands * cloth)) : 0;
   const working = gunHands + HOLD.pumpCrew * h.pumps + sailHands + Y.helm;
   const oars = oarsOf(design);
@@ -118,7 +120,8 @@ const YARDSTICK = measure(designOf('frigate'));
 /**
  * Her stats, for `Ship`: `SHIP`'s, with her speed, acceleration and turning worked out from her form against the
  * frigate's, and what the rest of the rules need to know of her (`length`, `beam`, `size`, `hold`, her guns'
- * `stations`, `berths`, `hands` to work her, her `rowers`, and her speeds under sail and oars apart).
+ * `stations`, `berths`, `hands` to work her, her `rowers`, her type's `standardCrew`, and her speeds under sail and
+ * oars apart).
  */
 export function deriveStats(design) {
   const m = measure(design);
@@ -142,8 +145,12 @@ export function deriveStats(design) {
     accel: Math.min(maxSpeed, SHIP.accel * (m.gather / YARDSTICK.gather)),
     turnAtMinSpeed: Math.min(Y.turnCap, SHIP.turnAtMinSpeed * turn),
     turnAtMaxSpeed: Math.min(Y.turnCap, SHIP.turnAtMaxSpeed * turn),
+    gather: SHIP.accel * (m.gather / YARDSTICK.gather), // her acceleration before any cap: lightening her raises it
+    handy: turn, // her turning against the frigate's, before any cap
     hold: HOLD.capacity * m.area,
     mass: m.mass,
+    load: m.load,
+    spars: Y.sparMass * m.cloth, // the weight of her masts and spars, each mast's by its share of her canvas
     stations: m.stations,
     ports: m.ports,
     oars: m.oars,
@@ -151,7 +158,46 @@ export function deriveStats(design) {
     berths: m.berths,
     hands: m.hands,
     sailHands: m.sailHands,
+    standardCrew: m.h.start.crew, // her type's crew as built: where she strikes is reckoned from it, however many sail in her
     plan: planOf(design),
+  };
+}
+
+/**
+ * Her stats with the guns `gone` heaved over the side (each a gun of her deck plan, `Shipboard`'s) and the fallen
+ * `masts` cut away: every one lightens her, so she gathers way quicker (her acceleration goes as one over her mass)
+ * and turns quicker (as the square root of her load before over after, a gun at her ends counting most), both as
+ * capped as she was built. Her top speed is as it was: her canvas and her lines set that. `base` is her stats as built.
+ */
+export function lightened(base, gone, masts = []) {
+  const L = base.length ?? F.length;
+  const mass0 = base.mass ?? YARDSTICK.mass;
+  const load0 = base.load ?? YARDSTICK.load;
+  let mass = mass0;
+  let load = load0;
+  for (const g of gone) {
+    // Weighed as the shipyard weighed her: a broadside gun where it stands, a bow gun where her chasers or slide gun are reckoned.
+    const chaser = g.side === BOW && g.w === GUN_WEIGHTS.light;
+    const x = g.side !== BOW ? g.x : (chaser ? Y.chaserX : Y.slideX) * L;
+    const m = chaser ? CHASER.mass : g.w.mass;
+    mass -= m;
+    load -= m * reach(x, L);
+  }
+  // A mast's spars weigh by its share of her canvas, reckoned along her middle as the shipyard does.
+  const spars = base.spars ?? Y.sparMass * YARDSTICK.cloth;
+  for (const m of masts) {
+    mass -= spars * m.area;
+    load -= spars * m.area;
+  }
+  if (mass >= mass0) return base;
+  const turn = (base.handy ?? 1) * Math.sqrt(load0 / load);
+  return {
+    ...base,
+    mass,
+    load,
+    accel: Math.min(base.maxSpeed, (base.gather ?? base.accel) * (mass0 / mass)),
+    turnAtMinSpeed: Math.min(Y.turnCap, SHIP.turnAtMinSpeed * turn),
+    turnAtMaxSpeed: Math.min(Y.turnCap, SHIP.turnAtMaxSpeed * turn),
   };
 }
 
@@ -197,13 +243,13 @@ export function planOf(design) {
   return plan;
 }
 
-/** Her bow guns, each `{ y, weight }`: a pair of light chasers, or an oared hull's slide gun and the light guns beside it. */
+/** Her bow guns, each `{ y, weight }`: a pair of light chasers, or an oared hull's slide gun and the guns beside it. */
 function bowGunsOf(design) {
   const h = HULLS[design.hull];
   const out = [];
   if (design.bow && h.chasers) out.push(...[-1, 1].map((s) => ({ y: s * Y.chaserY, weight: 'light' })));
   if (h.slide) out.push({ y: 0, weight: SLIDE.weight });
-  for (let i = 0; i < (h.flank ?? 0); i++) out.push({ y: (i % 2 ? 1 : -1) * Y.flankY * (1 + Math.floor(i / 2)), weight: 'light' });
+  for (let i = 0; i < (h.flank ?? 0); i++) out.push({ y: (i % 2 ? 1 : -1) * Y.flankY * (1 + Math.floor(i / 2)), weight: SLIDE.flank });
   return out;
 }
 

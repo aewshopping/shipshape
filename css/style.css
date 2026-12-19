@@ -9,6 +9,7 @@
   --sail: #fff4dc;
   --port: #ff5d5d;
   --starboard: #3fe08a;
+  --bow: #f2ecd8;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -120,8 +121,49 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .card.fleet .card-head { display: none; }
 .card.fleet .card-fleet { display: flex; }
 .card.enemy .card-fleet { flex-direction: row-reverse; }
+/* A squadron too big for a tab each: the ship on show, and a button with their number that opens a list of them
+   all, a row a ship (each fleet's rows marked down their side in gold), scrolling if it's long. */
+.card { position: relative; }
+.fleet-more {
+  flex: 0 0 auto;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.fleet-more.open { background: rgba(255, 207, 90, 0.25); color: var(--gold); }
+.fleet-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: calc(100dvh - 200px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--panel-solid, rgba(10, 40, 62, 0.96));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.fleet-list .ship-tab.row { flex: 0 0 auto; width: 100%; padding: 0 10px 8px; text-align: left; }
+.card.player .fleet-list .ship-tab.row { color: var(--player); }
+.card.enemy .fleet-list .ship-tab.row { color: var(--enemy); text-align: right; }
+.fleet-list .ship-tab.row[data-group] { box-shadow: inset 4px 0 0 rgba(255, 207, 90, 0.8); }
+.fleet-list .ship-tab.row[data-group="1"] { box-shadow: inset 4px 0 0 rgba(255, 160, 60, 0.85); }
+.fleet-list .ship-tab.row[data-group="2"] { box-shadow: inset 4px 0 0 rgba(255, 240, 180, 0.85); }
+.fleet-list .ship-tab.row[data-group="3"] { box-shadow: inset 4px 0 0 rgba(200, 140, 40, 0.85); }
+.card.compact .card-fleet > .ship-tab.on { flex: 1 1 auto; }
 /* The wind's arrow hangs just under the enemy's card at the top right, on the open sea with no panel behind it. */
-.card.enemy { position: relative; }
 .wind-mark {
   position: absolute;
   top: calc(100% + 6px);
@@ -423,6 +465,7 @@ body.deck-open .card-open { transform: rotate(180deg); }
 }
 .ammo-btn.port { border-color: var(--port); }
 .ammo-btn.starboard { --side: var(--starboard); border-color: var(--starboard); }
+.ammo-btn.bow { --side: var(--bow); border-color: var(--bow); } /* a galley's or gunboat's bow guns: a masthead light's white, as their arc */
 .ammo-btn[data-kind="chain"] { background: #4b3a6e; }
 .ammo-btn[data-kind="grape"] { background: #2f5a3a; }
 .ammo-btn.warn { border-color: var(--gold); }
@@ -669,6 +712,39 @@ button {
 .popup.big { font-size: 30px; }
 .popup.sails { color: #fff4dc; font-size: 20px; -webkit-text-stroke: 1px rgba(40, 40, 60, 0.6); }
 .popup.raked { color: #ffb347; font-size: 30px; }
+/* The turn's tally over a ship: steadier and longer-lived than a cry, so it can be read while planning.
+   The box sits over her (moved each frame); its lines stack upward from there. */
+.tally-box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.tally-box > .popup.tally {
+  position: relative;
+  font-size: 19px;
+  line-height: 25px;
+  transform: none;
+  -webkit-text-stroke: 0;
+  text-shadow:
+    -2px 0 #04243a, 2px 0 #04243a, 0 -2px #04243a, 0 2px #04243a,
+    -1.5px -1.5px #04243a, 1.5px -1.5px #04243a, -1.5px 1.5px #04243a, 1.5px 1.5px #04243a;
+  animation: tally 3.4s ease-out forwards;
+}
+
+@keyframes tally {
+  0% { opacity: 0; transform: translateY(10px) scale(0.7); }
+  8% { opacity: 1; transform: translateY(0) scale(1.05); }
+  15% { transform: translateY(0) scale(1); }
+  80% { opacity: 1; transform: translateY(-8px); }
+  100% { opacity: 0; transform: translateY(-24px); }
+}
 
 @keyframes popup {
   0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
@@ -970,6 +1046,14 @@ body.two[data-stage="review"] #btn-go {
 }
 .deck-title[data-team="player"] { color: var(--player); }
 .deck-title[data-team="enemy"] { color: var(--enemy); }
+/* After her name, what sort of ship she is, plain; a long pair wraps rather than hiding it. */
+.deck-title { white-space: normal; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.deck-kind { color: var(--ink); font-weight: 400; white-space: nowrap; }
+/* Her speed: the knots over the word, so her name and kind keep the room. */
+.deck-speed { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; color: var(--ink); line-height: 1.05; }
+.deck-speed b { font-size: 18px; font-weight: 800; }
+.deck-speed small { font-size: 15px; font-weight: 600; color: var(--ink-dim); }
+.deck-kind { font-size: 16px; }
 
 .deck-close {
   flex: 0 0 44px;
@@ -1142,7 +1226,15 @@ body.two[data-stage="review"] #btn-go {
   position: relative;
   display: grid;
   place-items: center;
+  /* A button, so her captain can tap one to heave her over the side; plain to look at. */
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
 }
+.guns.can .gun:not(.over):not(.heave) { cursor: pointer; }
 .gun.starboard { --side: var(--starboard); }
 .gun.bow { --side: #f2ecd8; }
 .gun-ring {
@@ -1168,6 +1260,42 @@ body.two[data-stage="review"] #btn-go {
 .gun.swap .gun-ring::before { background: conic-gradient(var(--gold) calc(var(--f) * 1turn), rgba(255, 255, 255, 0.16) 0); }
 .gun.lost .gun-ring { background: rgba(0, 0, 0, 0.45); }
 .gun.lost .gun-ring::before { display: none; }
+/* Ordered over the side (her own captain sees it until she sails), going over as her swabbers shove, gone. */
+.gun.marked .gun-ring { box-shadow: 0 0 0 2px var(--gold); }
+.gun.marked .gun-ring::before { display: none; }
+.gun.heave .gun-ring::before { background: conic-gradient(var(--gold) calc(var(--f) * 1turn), rgba(255, 255, 255, 0.16) 0); }
+.gun.over .gun-ring { background: rgba(0, 0, 0, 0.2); }
+.gun.over .gun-ring::before { display: none; }
+.gun.over .gun-ico { opacity: 0.6; }
+.gun.asked .gun-ring { box-shadow: 0 0 0 2px var(--gold), 0 0 8px var(--gold); }
+
+/* Asking her captain before a gun goes over the side, under her guns. */
+.heave-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  align-self: stretch;
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--gold);
+}
+.heave-ask.hidden { display: none; }
+.heave-btns { display: flex; gap: 6px; }
+.heave-btns button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  cursor: pointer;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.1);
+}
+.heave-btns .heave-yes { flex-grow: 2; background: rgba(255, 207, 90, 0.22); color: var(--gold); }
 .gun-ico { display: block; width: 80%; aspect-ratio: 1; }
 .gun-ico svg { display: block; width: 100%; height: 100%; }
 .gun.empty .gun-ico { opacity: 0.35; }
@@ -1445,7 +1573,11 @@ body.two[data-stage="review"] #btn-go {
 @media (max-width: 560px) {
   #deck-panel { --panel-top: 50px; }
   body.deck-open .card { visibility: hidden; }
+  /* ...so the wind's arrow, which hangs under the enemy's card, comes up into the panel's head. */
+  .deck-wind:not([hidden]) { display: block; }
 }
+.deck-wind { display: none; flex: 0 0 34px; width: 34px; height: 34px; }
+.deck-wind svg { display: block; width: 100%; height: 100%; }
 /* On a bigger screen it opens in the middle of it: centred across, and up and down in the sea
    between the cards and the buttons, which it never covers. */
 @media (min-width: 561px) {
@@ -1567,7 +1699,6 @@ body.title #deck-panel { display: none; }
 .sheet-step .step:disabled { opacity: 0.35; cursor: default; }
 
 /* Ships each side: one, two or three, each a button with that many little hulls. */
-.fleet-set { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .fleet-btn {
   display: flex;
   align-items: center;
@@ -1581,8 +1712,6 @@ body.title #deck-panel { display: none; }
   font-size: 22px;
 }
 .fleet-btn.on { background: linear-gradient(180deg, #ffd35e, #f0a21c); color: #3b2300; border-color: #fff3c4; }
-.fleet-hulls { display: flex; gap: 3px; }
-.fleet-hulls i { width: 7px; height: 16px; border-radius: 50% 50% 30% 30%; background: currentColor; opacity: 0.8; }
 
 /* The weather, by day or by night, the wind, then the terrain, greyed out: not yet. */
 .soon-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -1648,7 +1777,10 @@ body.title #deck-panel { display: none; }
   font-weight: 700;
   text-align: left;
 }
-.ships-what { flex: 1 1 auto; min-width: 0; }
+.ships-what { flex: 1 1 auto; min-width: 0; padding: 4px 0; }
+.ships-side { display: block; line-height: 1.3; }
+.ships-side.player b { color: var(--player); }
+.ships-side.enemy b { color: var(--enemy); }
 .ships-go {
   flex: 0 0 auto;
   padding: 6px 10px;
@@ -1659,26 +1791,70 @@ body.title #deck-panel { display: none; }
 }
 
 /* The shipyard: a place for each ship of both sides, and one ship's card. */
-.picker .pick-places { display: grid; grid-template-columns: repeat(var(--n, 1), 1fr); gap: 6px; margin-bottom: 8px; }
-.pick-place {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+.picker .hidden { display: none; }
+/* A squadron: a tab for each side, its number and a quick way to make every ship one kind, then a row a ship. */
+.pick-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.pick-side {
   min-height: 44px;
-  padding: 2px 4px;
+  padding: 4px 6px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.06);
   border: 2px solid rgba(255, 255, 255, 0.14);
   color: var(--ink);
   font-size: 15px;
-  line-height: 1.15;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.pick-place b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.pick-place span { font-size: 15px; color: var(--ink-dim); }
-.pick-place.player b { color: var(--player); }
-.pick-place.enemy b { color: var(--enemy); }
-.pick-place.on { background: rgba(255, 207, 90, 0.16); border-color: var(--gold); }
+.pick-side.player { color: var(--player); }
+.pick-side.enemy { color: var(--enemy); }
+.pick-side span { color: var(--ink-dim); font-weight: 700; }
+.pick-side.on { background: rgba(255, 207, 90, 0.16); border-color: var(--gold); }
+.pick-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-bottom: 8px; }
+.pick-all {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+.pick-all option { color: #10202c; }
+.pick-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pick-row {
+  display: grid;
+  grid-template-columns: 1fr auto 18px;
+  grid-template-areas: "name kind go" "brief brief go";
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 8px 4px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-left: 5px solid var(--player);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: left;
+}
+.pick-row.enemy { border-left-color: var(--enemy); }
+.pick-row b { grid-area: name; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-row .pick-kind { grid-area: kind; font-weight: 700; }
+.pick-row .pick-brief { grid-area: brief; color: var(--ink-dim); }
+.pick-row i { grid-area: go; font-style: normal; font-size: 24px; font-weight: 900; color: var(--gold); }
+/* One ship: her name between the ships before and after her in the squadron. */
+.pick-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.pick-who { flex: 1 1 auto; margin: 0; text-align: center; font-size: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-who.player { color: var(--player); }
+.pick-who.enemy { color: var(--enemy); }
+.pick-arrow:disabled { opacity: 0.3; }
 .pick-card {
   background: rgba(255, 255, 255, 0.06);
   border-radius: 16px;
@@ -1700,9 +1876,8 @@ body.title #deck-panel { display: none; }
 }
 .pick-pic { display: block; width: 100%; height: 110px; margin: 4px 0; border-radius: 10px; image-rendering: pixelated; }
 .pick-cap { margin: 0 0 4px; font-size: 15px; color: var(--ink-dim); text-align: center; }
-.pick-bar { display: grid; grid-template-columns: 7.2em 1fr 2.6em; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; }
+.pick-bar { display: grid; grid-template-columns: 7.2em 1fr; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; }
 .pick-bar b { font-weight: 700; }
-.pick-bar span { text-align: right; font-weight: 800; }
 .pick-bar .bar { position: relative; height: 10px; overflow: visible; }
 .pick-bar .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--player); }
 .pick-bar .bar.up i { background: #31cf7c; }
@@ -1858,6 +2033,7 @@ body.title #deck-panel { display: none; }
 .ammo-btn.robot,
 .ammo-btn.robot.port,
 .ammo-btn.robot.starboard,
+.ammo-btn.robot.bow,
 .ammo-btn.robot.warn { --side: rgba(255, 255, 255, 0.55); border-color: rgba(255, 255, 255, 0.3); }
 .fire-btn.robot:disabled { opacity: 0.85; }
 

@@ -3,6 +3,7 @@
 import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
 import { Shipboard } from './shipboard.js';
+import { lightened } from './shipyard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
 import { wrapAngle } from './util.js';
@@ -21,6 +22,8 @@ export class Ship {
     this.team = team; // 'player' | 'enemy': who commands her now (her captor's, once she sails as his prize)
     this.origin = team; // the squadron she sailed with, whoever has her now
     this.stats = stats;
+    this.built = stats; // her stats as she was built, before any of her guns went over the side (`lighten`)
+    this.lightenedBy = 0; // guns over the side her stats allow for
     this.x = x;
     this.y = y;
     this.heading = heading;
@@ -28,16 +31,19 @@ export class Ship {
     this.sinking = false;
     this.struck = false;   // surrendered: too few crew left to fight her, or taken by boarders
     this.captured = false; // taken by boarders: her people are prisoners
+    this.escaped = false;  // got clear away into her side's escape zone: out of the battle, and off the map
     this.capturedBy = null;
     this.prize = null;     // once taken: 'sail' (kept as a prize) or 'scuttle'
     this.sinkTime = 0;     // seconds of simulation since sinking began
     this.foe = null;       // the nearest enemy ship, so the crew know which guns to load first
     this.foes = null;      // every enemy ship still fighting, nearest first (set by Combat each step)
-    // Which shot the crews load into each battery (her bow guns fire round
-    // shot only). Guns, crew, water and masts live on the deck plan.
+    // Which shot the crews load into each battery (a ship of the line's bow chasers fire round shot only; a hull
+    // whose guns are all in her bow loads them with any). Guns, crew, water and masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
     if (stats.plan?.bowGuns?.length) this.ammo[BOW] = 'round';
-    this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight);
+    /** Her guns are all in her bow (a galley or gunboat): both shot buttons choose theirs, as one. */
+    this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
+    this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);
     // His ship and her colours, wherever he is.
     for (const c of this.board.crew) {
       c.team = team;
@@ -57,9 +63,10 @@ export class Ship {
     // when she's in reach, and board her. Board starts off: grappled, her hands stand to repel
     // boarders on her own deck until her captain gives the order to go over. Surrender (strike her
     // colours: to the enemy alongside or aboard, else to whoever comes to take her) is given for one
-    // turn only, and so are transfers (`{ to, n }`: send n hands to another ship), set going as she sails.
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [] };
+    // turn only, and so are transfers (`{ to, n }`: send n hands to another ship) and guns to heave over the side
+    // (`heave`, their numbers), set going as she sails.
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
@@ -80,10 +87,10 @@ export class Ship {
   /**
    * The side she fights for now: her own while she fights, her captor's once
    * she's carried by boarders, nobody's (null) while she goes down or once
-   * she has struck with no enemy to take her.
+   * she has struck with no enemy to take her, or once she has got clear away.
    */
   get side() {
-    if (this.sinking) return null;
+    if (this.sinking || this.escaped) return null;
     if (this.alive) return this.team;
     return this.captured && this.capturedBy ? this.capturedBy.team : null;
   }
@@ -107,6 +114,16 @@ export class Ship {
     return SCORE.gun * this.board.workingGuns + this.size * (SCORE.hull * (1 - Math.min(1, this.floodFrac)) + SCORE.sails * this.sailFrac);
   }
 
+  /**
+   * With guns heaved over the side or fallen masts cut away she's lighter:
+   * her stats are her build's, less their weight (shipyard.js, `lightened`). From her next turn's plan
+   * she gathers way and comes round the quicker.
+   */
+  #lighten() {
+    this.lightenedBy = this.board.overboard;
+    this.stats = lightened(this.built, this.board.guns.filter((g) => g.over), this.board.masts.filter((m) => m.cut));
+  }
+
   /** How many hands she sailed with. */
   get complement() {
     return this.board.complement;
@@ -125,13 +142,17 @@ export class Ship {
     return { x: Math.cos(this.heading), y: Math.sin(this.heading) };
   }
 
-  /** Unit vector pointing out of the given side. Starboard is to the right of the bow. */
   /** Which way a battery's guns point, in the world: out of her side, or for her bow guns along her keel. */
   sideNormal(side) {
     const s = Math.sin(this.heading);
     const c = Math.cos(this.heading);
     if (side === BOW) return { x: c, y: s };
     return side === 'starboard' ? { x: -s, y: c } : { x: s, y: -c };
+  }
+
+  /** The battery whose shot a side's shot button chooses: that broadside's, or on a ship whose guns are all in her bow, theirs. */
+  shotBattery(side) {
+    return this.bowOnly ? BOW : side;
   }
 
   /** Whether a battery is ordered to fire as she bears (`orders`, by default those she sails under): her bow guns fire whenever either broadside may. */
@@ -277,12 +298,16 @@ export class Ship {
     this.activeOrders = { ...this.orders };
     this.orders.surrender = false;
     this.orders.transfers = [];
+    // Guns ordered over the side are cast loose as she sails, and her swabbers go to them.
+    if (this.orders.heave.length) this.board.heaveOver(this.orders.heave);
+    this.orders.heave = [];
     // The plan always starts from the speed the ship actually has now.
     this.active = { ...this.command, v0: this.speed, steer: steerFactor(this) };
   }
 
   step(dt) {
     this.turnTime += dt;
+    if (this.escaped) return; // she's gone from the fight
     if (this.sinking) {
       this.sinkTime += dt;
       const k = Math.exp(-1.2 * dt);
@@ -365,6 +390,7 @@ export class Ship {
     }
     if (this.alive) this.board.update(dt, { facing: this.#facing(), active: this.#activeSides(), ...this.melee });
     else if (this.surrendered) this.board.update(dt, { struck: true });
+    if (this.board.overboard !== this.lightenedBy) this.#lighten();
     else this.board.updateAway(dt);
   }
 
@@ -375,7 +401,14 @@ export class Ship {
     this.sinkTime = 0;
   }
 
-  /** She strikes her colours: too few hands or guns left to fight her, or by her captain's order. */
+  /** She gets clear away, into her side's escape zone: out of the battle, with every soul aboard her. */
+  escape() {
+    this.alive = false;
+    this.escaped = true;
+    this.lash = null;
+  }
+
+  /** She strikes her colours: too few hands left to fight her, or by her captain's order. */
   strike() {
     this.alive = false;
     this.struck = true;
@@ -405,6 +438,7 @@ export class Ship {
    */
   commission(team) {
     this.team = team;
+    this.board.belayHeave();
     this.robot = false; // her new captain takes her helm himself, until his admiral says otherwise
     this.inLine = false;
     this.pressing = false;
@@ -414,12 +448,12 @@ export class Ship {
     this.capturedBy = null;
     this.prize = null;
     this.active = null;
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
     this.command = commandFromUV(holdSpeedU(this), 0, this);
   }
 
-  /** Her own side has freed her people, but with too few hands or guns left to fight her she lies struck, nobody's prize. */
+  /** Her own side has freed her people, but with too few hands left to fight her she lies struck, nobody's prize. */
   release() {
     this.captured = false;
     this.capturedBy = null;
@@ -475,6 +509,7 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range) {
 export function strength(ships, team) {
   let s = 0;
   for (const ship of ships) {
+    if (ship.escaped) continue; // she and all aboard her are out of it
     if (ship.side === team) s += ship.worth;
     for (const c of ship.board.crew) {
       if (c.team !== team || !c.alive || c.prisoner) continue;
