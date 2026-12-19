@@ -1,5 +1,5 @@
-// Tunable game constants. World units: a ship is ~34 units long.
-// Both ships use exactly these values: there are no per-side stats.
+// Tunable game constants. World units: a frigate is 34 units long.
+// Both sides build their ships to exactly these rules: a ship's own stats come from her design (shipyard.js).
 
 export const DEG = Math.PI / 180;
 
@@ -9,17 +9,34 @@ export const TURN_TIME = 3;
 /** Fixed simulation step (seconds). */
 export const SIM_STEP = 1 / 60;
 
+/**
+ * The pace of the whole game: the frigate's top speed (units a second), the speed she gains in a turn, and a
+ * multiplier on every ship's turning (she turns 55° a turn at her slowest, 28° at full speed). Every hull scales
+ * from the frigate, so changing these livens up or slows down the whole fleet without changing who is faster than
+ * whom. The speed she sheds in a turn follows the speed she gains, and the slowest she keeps steerage way follows
+ * her top speed, as do the other speeds set against a ship's (`atPace`). The turn itself (`TURN_TIME`) stays: it is
+ * the pace of planning, not of sailing.
+ */
+export const PACE = Object.freeze({
+  speed: 25,
+  accel: 6,
+  turn: 1,
+});
+
+/** A speed set for today's pace (the frigate making 25 a second), at the game's pace. */
+export const atPace = (v) => v * PACE.speed / 25;
+
 export const SHIP = Object.freeze({
   size: 1,              // her bulk against a frigate's: what her hull and canvas are worth in the battle's reckoning (SCORE)
   length: 34,
   beam: 9.6,            // a frigate's lines: long and lean, about three and a half beams to her length
-  minSpeed: 8,          // units / second: the slowest she keeps full steerage (she can still stop)
-  maxSpeed: 25,
+  minSpeed: atPace(8),  // units / second: the slowest she keeps full steerage (she can still stop)
+  maxSpeed: PACE.speed,
   // Max heading change in one turn. A square-rigger can't pivot on the spot:
   // even at its slowest it needs several turns to come about.
-  turnAtMinSpeed: 55 * DEG,
-  turnAtMaxSpeed: 28 * DEG,
-  startSpeed: 14,
+  turnAtMinSpeed: 55 * DEG * PACE.turn,
+  turnAtMaxSpeed: 28 * DEG * PACE.turn,
+  startSpeed: atPace(14),
   // The water's grip on a shove (from a ram, or hulls grinding): per second, how fast it dies away. Along her
   // keel she glides on; across it her whole side bears on the water and she stops in a fraction of a second.
   pushDrag: 1.6,
@@ -27,8 +44,8 @@ export const SHIP = Object.freeze({
   heaveTo: 0.5,         // per second, the share of her way a ship struck or taken loses as she lies hove to
   // Momentum: how much the speed can change from one turn to the next
   // (the change is spread smoothly across the turn).
-  accel: 6,             // max speed gained per turn (scaled down by sail damage)
-  decel: 7,             // max speed lost per turn
+  accel: PACE.accel,    // max speed gained per turn (scaled down by sail damage)
+  decel: 7 * PACE.accel / 6, // max speed lost per turn
   sailSpeedExponent: 0.8, // top speed = maxSpeed * sailFraction ^ this
   // Turning needs canvas even more than speed does: a ship is steered as much
   // by her head-sails and spanker as by the rudder. The turn limit is scaled by
@@ -439,7 +456,7 @@ export const RAM = {
   // A full-speed blow square into the side is close to fatal; a glancing brush is not.
   maxDamage: 90,
   exponent: 1.6,
-  minClosing: 2,        // slower than this is just a bump
+  minClosing: atPace(2), // slower than this is just a bump
   face: { side: 1.0, stern: 1.1, bow: 0.35 },
   strikerBow: 8,        // a striking point further forward than this (local x) counts as the prow
   scrapeMult: 0.12,     // a hull side or stern striking something is only a scrape
@@ -466,7 +483,7 @@ export const GRAPPLE = Object.freeze({
   crew: 4,              // hands who throw and hold the irons
   ready: 28,            // hull to hull gap at which they run to the rail, ready to throw
   reach: 20,            // furthest gap the irons can be thrown across: nearly two beams, on long lines
-  maxRelSpeed: 20,      // units / second: passing faster than this, the irons won't hold (two ships at sailing speed
+  maxRelSpeed: atPace(20), // units / second: passing faster than this, the irons won't hold (two ships at sailing speed
                         // passing head to head, or crossing at a right angle at 14, still can)
   throwTime: 0.5,       // seconds a grappler must have stood ready at the rail before he can throw
   toss: 4,              // a grappler this far along the deck from where the ships are nearest can still throw
@@ -589,7 +606,7 @@ export const FLEET = Object.freeze({
   pivot: 90 * DEG,      // ...then swinging to the line's heading at this rate (radians a second), warped round where she lies
   tail: 200,            // units of the flagship's wake kept beyond the last station
   // Keeping a fleet together, after the way of fleets in the age of sail:
-  formPace: 12,         // while any ship is still lining up, the flagship sails no faster than this (speed),
+  formPace: atPace(12),  // while any ship is still lining up, the flagship sails no faster than this (speed),
                         // nor ever faster than the slowest ship in the fleet can (her top speed)
   press: 1.2,           // a ship lining up crowds on sail: her top speed and the way she can gain in a turn, times this
   snap: 6,              // a ship lining up that ends a turn within this many units of her station...
