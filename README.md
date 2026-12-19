@@ -56,12 +56,13 @@ Controls work with touch, mouse or pen.
   steerage fast; stopped, she can't turn at all and turns only a little until she picks up speed again.
 * **Set Sail.** Both ships play out their moves at the same time over 3 seconds. The computer chose its move (and its
   shots) before seeing yours. While a turn plays out, tap the big button (or **T**) to switch between ½×, 1× and 2×.
-* **Squadrons.** With two or three ships a side, you give every ship her orders each turn, then one **Set Sail** sails
+* **Squadrons.** With two ships or more a side, you give every ship her orders each turn, then one **Set Sail** sails
   them all. The ship in hand has the gold ring, the pale fan, her arcs, and the buttons, card and
   condition panel speak for her. Tap another of your ships (or her ghost, or press **N**) to take her in hand. A ship
   you leave alone keeps her plotted course and orders. Each side's card becomes a row of tabs, one a ship: the ship
   on show has the wide tab with her name, the others her initial (✕ sunk, ⚑ struck or carried). Tap a narrow tab to
-  show that ship, the wide one to open her condition panel. On the map, sights in her side's colour (blue yours, red
+  show that ship, the wide one to open her condition panel. With more than four ships, the card shows only the ship
+  on show and a button with their number: tap it for a list of them all, and tap one to show her. On the map, sights in her side's colour (blue yours, red
   the enemy's) ring each card's ship on show, so you can see which ship is which.
 * **Fleets.** With two ships or more, the fleets button beside a ship's name on her condition panel (a picture of three ships) opens the fleet
   card: drag a ship (or tap her, then her place) into a fleet's **Flagship** place or the line **Following her**.
@@ -102,10 +103,8 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 * **Admirals.** Each player names his admiral (up to 24 letters; Admiral Ashby for the Kestrel and Admiral Thorne for
   the Black Gannet unless you change them). Against the computer, the Black Gannet is commanded by Admiral Barnacle
   Bottoms.
-* **Ships each side.** One (a duel between the Kestrel and the Black Gannet), two or three: the Osprey and the Merlin
-  join the Kestrel, the Black Skua and the Black Petrel the Black Gannet.
-* **The ships.** The button under the number of ships shows what each side brings; **Choose** opens the shipyard
-  (see **Ships**). Every ship is a frigate with 40 hands until you choose otherwise.
+* **Ships.** The Ships button shows what each side brings; **Choose** opens the shipyard (see **Ships**). Each side
+  starts with one frigate of 40 hands (a duel between the Kestrel and the Black Gannet) until you choose otherwise.
 * **Weather.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
   throws a warm light about her quarterdeck, and the guns' flashes light up the smoke. The rules are the same by
   night. Terrain is greyed out, for later.
@@ -119,8 +118,12 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 ### Ships
 
 **Choose** on the Muster for Battle screen opens the shipyard, where you choose every ship of both sides (in a
-two-player game, whoever sets up the battle chooses both). Tap a ship's name at the top, then step through the hulls
-with ‹ and ›. Her picture, her bars against a frigate's (the gold mark), the Guns bar the weight of one broadside and her bow guns, and what she carries change as you go.
+two-player game, whoever sets up the battle chooses both). Tap a side's name at the top for its squadron: from one
+ship to sixteen with − and +, each side its own number (the Osprey, Merlin and more join the Kestrel; the Black Skua,
+Black Petrel and more the Black Gannet). **Make every ship** turns the whole squadron into one kind at once. Tap a
+ship for her card, then step through the hulls with ‹ and › (the arrows by her name step to the ship before or after
+her). Her picture, her bars against a frigate's (the gold mark; the Guns bar is the weight of one broadside and her
+bow guns) and what she carries change as you go. A bigger squadron gets a bigger deployment zone.
 
 | Hull | As built | Her part |
 | --- | --- | --- |
@@ -427,4 +430,4 @@ Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `combat`, `
 
 ## Version 1 scope
 
-One, two or three ships a side (against the computer, or a second player on the same screen) on open sea, in six kinds of ship, with or without a wind. There are no islands or rocks.
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in six kinds of ship, with or without a wind. There are no islands or rocks.

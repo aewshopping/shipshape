@@ -662,4 +662,6 @@ export const DEPLOY = Object.freeze({
   gap: 150,             // open water between the zones: more than a broadside's reach
   clear: 3,             // units of water a ship deployed must keep from each of her consorts
   turnIn: 0.35,         // radians: ships start in line along their zone, turned this far in toward the enemy
+  margin: 4,            // units kept between a squadron too big for one line, laid in rows, and the zone's edges
+  squat: 0.8,           // a zone is made wider rather than deeper than this share of its width
 });

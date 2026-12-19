@@ -265,8 +265,8 @@ code is expected to match it.
   `release()`), a ship struck to nobody being taken, and cut-off boarders, grouped by home ship. `#capture` also
   frees the captor's men held in her hold. Consort men on her deck count with her (`friendsAboard`, in `#fate`
   too). A raft picked up by a ship of the castaways' side is enlisted (`#enlist`: moved into her crew, or her prize
-  crew); anyone else becomes a prisoner. Crew ids run from each ship's `idBase` (100 a ship), so they're unique on
-  a side.
+  crew); anyone else becomes a prisoner. Crew ids run from each ship's `idBase` (200 a ship, more than any
+  ship's berths), so they're unique on a side.
   **Prizes mid-battle.** A ship captured while the fight goes on heaves to with `prize` null until
   `game.#decidePrizes` (start of `beginPlanning`, before `#planTurn`; phase `'prizes'` while its sheet is up, `#askPrize` with `ui.showSheet`;
   the computer uses `ai.planPrize`). `boarding.prizeTerms` says whether she can sail (hands above `strikeAt`, guns
@@ -334,8 +334,10 @@ code is expected to match it.
   planner's is `primary` (fans, arcs, bearing arcs, gold ring), the rest of `planTeam` show course and ghost
   (`#plotFor`). `#take(ship)` puts a ship in hand (a tap on her, `#tapShip`, her card's tab, `#tabShip`, or **N**,
   `#nextShip`); `selected[team]` and `#featured(team)` say which ship each side's card and deck tab show. With
-  more than one ship a side the cards are rows of tabs (`ui.setFleet`, `.card.fleet`); the card is a `div` with
-  a `.card-head` button for a duel. In two-player games each captain plans
+  more than one ship a side the cards are rows of tabs (`ui.setFleet`, `.card.fleet`); with more than `TABS_SHOWN`
+  the card is `compact`: the ship on show and a button with their number that opens a list of them all
+  (`.fleet-list`, `#openFleet`). A duel's card is a `div` with a `.card-head` button. `game.#duel` (one ship a side
+  mustered, `#mustered`) picks the duel's report and rings. In two-player games each captain plans
   behind a handover screen (`#startCaptain(team)`, `ui.showHandover`). When he hands over, the shot choice, crew orders and strike order of each of his ships are stashed and the
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
@@ -350,8 +352,9 @@ code is expected to match it.
   abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border and big button from it, so the players can always tell whose turn it is.
 * **Deployment** (`DEPLOY` in `config.js`, `fleet.js`). `#setupBattle` makes each side's `Zone` (`deployZones`, a
-  random bearing, `DEPLOY.gap` of open water between) and lays its squadron in line ahead in it (`layDefault`, not a
-  fleet). `start` goes to phase `'deploy'` (`#beginDeploy`): the computer places its ships at once
+  random bearing, `DEPLOY.gap` of open water between, deeper or wider to hold the bigger squadron in rows, `rowsOf`)
+  and lays its squadron in line ahead in it (`layDefault`, not a fleet; rows in line ahead across the zone when one
+  line won't fit). `start` goes to phase `'deploy'` (`#beginDeploy`): the computer places its ships at once
   (`ai.planDeployment`); each captain playing places his (`#deployCaptain`, behind a handover in a two-player game,
   `deployQueue`), the other side's ships hidden from him (`ShipView.hidden`: not drawn, nor their shadows, bars,
   arcs or rings, not tappable, not framed). `#grab` routes to `#deployGrabAt` (the knob, `KNOB`, turns her; her hull
@@ -388,10 +391,11 @@ code is expected to match it.
   Two players: `robot` is in `#snapshot`, and each side's lines are stashed like the other orders (`linesAtStart`,
   `linePlans`).
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
-  `computer` for the Black Gannet against the computer; `ships`, each side's designs, a place for each of the most
-  ships a side, checked by `savedDesign` and chosen in the shipyard screen, `picker.js` via `ui.showShips` and
-  `game.#pickShips`, opened from the Muster screen; `weather`, `'day'` or `'night'`; `wind`, on or off; and `fleet`, 1 to 3 ships a side, named in
-  `SHIP_NAMES` and first laid in line ahead in its deployment zone) comes from the Muster for Battle
+  `computer` for the Black Gannet against the computer; `ships`, each side's squadron, a design a ship, 1 to
+  `SQUADRON_MAX` (16) a side and each side its own number, checked by `savedDesign`, named in `SHIP_NAMES` and chosen
+  in the shipyard screen, `picker.js` via `ui.showShips` and `game.#pickShips`, opened from the Muster screen: a
+  squadron's list, a row a ship, with − and + and **Make every ship**, and a ship's card; `weather`, `'day'` or
+  `'night'`; and `wind`, on or off) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (her design's, `new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.strikeAt` / `board.sailHands`, which scale with it. Names are the players' own

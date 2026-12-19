@@ -34,16 +34,22 @@ const SETTINGS_KEY = 'shipshape.settings';
 // wind blows, from a quarter of its own each battle, slowing ships under sail that head into it; `ships` each
 // side's designs (`designOf`), a place for every ship it could bring, frigates as built until the player chooses.
 const DEFAULT_SETTINGS = {
-  names: { player: 'Admiral Ashby', enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms' }, fleet: 1, weather: 'day', wind: false,
+  names: { player: 'Admiral Ashby', enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms' }, weather: 'day', wind: false,
   get ships() { return frigates(); },
 };
 /** The weather the battle settings offer. */
 const WEATHERS = ['day', 'night'];
 const NAME_MAX = 24;
-/** Ships a side the battle settings offer. */
-const FLEETS = [1, 2, 3];
-/** Each side's ships, flagship first. */
-const SHIP_NAMES = { player: ['Kestrel', 'Osprey', 'Merlin'], enemy: ['Black Gannet', 'Black Skua', 'Black Petrel'] };
+/** The most ships a side may bring. */
+const SQUADRON_MAX = 16;
+/** Each side's ships, flagship first: a name for each place in the squadron. */
+const SHIP_NAMES = {
+  player: ['Kestrel', 'Osprey', 'Merlin', 'Falcon', 'Harrier', 'Peregrine', 'Hobby', 'Goshawk',
+    'Sparrowhawk', 'Buzzard', 'Kite', 'Eagle', 'Lanner', 'Saker', 'Shrike', 'Gyrfalcon'],
+  enemy: ['Black Gannet', 'Black Skua', 'Black Petrel', 'Black Cormorant', 'Black Shag', 'Black Tern', 'Black Fulmar',
+    'Black Puffin', 'Black Guillemot', 'Black Razorbill', 'Black Shearwater', 'Black Albatross', 'Black Kittiwake',
+    'Black Booby', 'Black Auk', 'Black Noddy'],
+};
 /** Deploying: how far ahead of a ship's middle (world units) the knob she's turned by lies, and its grip (CSS pixels). */
 const KNOB = 30;
 const KNOB_GRIP = 26;
@@ -51,10 +57,10 @@ const KNOB_GRIP = 26;
 /** What sort of ship she is: her hull's name (a frigate, if she was built with none of her own). */
 const classOf = (ship) => ship.stats.hull?.name ?? HULLS.frigate.name;
 
-/** Each side's places, every one a frigate as built (with `crew` men, if given). */
-function frigates(crew) {
+/** Each side's squadron: `n` frigates as built (with `crew` men, if given). */
+function frigates(crew, n = 1) {
   const one = () => fit(designOf('frigate', Number.isFinite(crew) ? { crew } : {}));
-  return { player: FLEETS.map(one), enemy: FLEETS.map(one) };
+  return { player: Array.from({ length: n }, one), enemy: Array.from({ length: n }, one) };
 }
 
 /** A design kept between visits, checked: a hull the shipyard builds and her choices within its bounds, else a frigate as built. */
@@ -72,14 +78,20 @@ function loadSettings() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}; } catch { /* nothing saved, or spoilt: use the defaults */ }
   const name = (team) => (typeof saved.names?.[team] === 'string' && saved.names[team].trim() ? saved.names[team].trim().slice(0, NAME_MAX) : DEFAULT_SETTINGS.names[team]);
-  const fleet = FLEETS.includes(Number(saved.fleet)) ? Number(saved.fleet) : DEFAULT_SETTINGS.fleet;
+  // Before each side chose its own number of ships, both brought `fleet` (1 to 3), and kept three places each.
+  const fleet = [1, 2, 3].includes(Number(saved.fleet)) ? Number(saved.fleet) : null;
   const weather = WEATHERS.includes(saved.weather) ? saved.weather : DEFAULT_SETTINGS.weather;
   const wind = typeof saved.wind === 'boolean' ? saved.wind : DEFAULT_SETTINGS.wind;
-  // Designs chosen before; else frigates, with the hands the old crew setting gave every ship, if there was one.
+  // Designs chosen before, a squadron of 1 to SQUADRON_MAX a side; else frigates, with the hands the old crew
+  // setting gave every ship, if there was one.
+  const squadron = (list) => {
+    const kept = Array.isArray(list) ? list.slice(0, fleet ?? SQUADRON_MAX).map(savedDesign) : [];
+    return kept.length ? kept : [fit(designOf('frigate'))];
+  };
   const ships = saved.ships && typeof saved.ships === 'object'
-    ? Object.fromEntries(['player', 'enemy'].map((team) => [team, FLEETS.map((_, k) => savedDesign(saved.ships[team]?.[k]))]))
-    : frigates(Number(saved.crew));
-  return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, fleet, weather, wind, ships };
+    ? { player: squadron(saved.ships.player), enemy: squadron(saved.ships.enemy) }
+    : frigates(Number(saved.crew), fleet ?? 1);
+  return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, ships };
 }
 /** The watch speed last chosen, or normal speed (where the browser keeps nothing, as in a sandboxed frame). */
 function loadSpeed() {
@@ -356,8 +368,6 @@ export class Game {
       {
         mode,
         names: this.settings.names,
-        fleet: this.settings.fleet,
-        fleets: FLEETS,
         weather: this.settings.weather,
         wind: this.settings.wind,
         ships: this.settings.ships,
@@ -375,12 +385,22 @@ export class Game {
     );
   }
 
+  /** How many ships `team` brought to the battle. */
+  #mustered(team) {
+    return this.ships.filter((s) => s.origin === team).length;
+  }
+
+  /** Whether the battle began as a duel: one ship a side. */
+  get #duel() {
+    return this.#mustered('player') === 1 && this.#mustered('enemy') === 1;
+  }
+
   /** Keep what was chosen on the battle settings screen, and remember it for next time. */
-  #keepMuster(mode, { names, fleet, weather, wind }) {
+  #keepMuster(mode, { names, weather, wind }) {
     // The Black Gannet's admiral is the second player's, or the computer's in a one-player game.
     const gannet = mode === 'two' ? 'enemy' : 'computer';
     const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
-    const next = { ...this.settings, names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, fleet, weather, wind };
+    const next = { ...this.settings, names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, weather, wind };
     // A fresh pair of admirals starts a fresh score.
     if (next.names.player !== this.settings.names.player || next.names.enemy !== this.settings.names.enemy) this.score = { player: 0, enemy: 0 };
     this.#saveSettings(next);
@@ -398,7 +418,7 @@ export class Game {
    */
   #pickShips(mode) {
     this.ui.showShips(
-      { fleet: this.settings.fleet, ships: structuredClone(this.settings.ships), names: SHIP_NAMES, wind: this.settings.wind },
+      { ships: structuredClone(this.settings.ships), names: SHIP_NAMES, most: SQUADRON_MAX, wind: this.settings.wind },
       (ships) => {
         this.#saveSettings({ ...this.settings, ships });
         this.#muster(mode);
@@ -633,19 +653,20 @@ export class Game {
 
     // Each side deploys in its own zone, open water between them; until it does, its squadron lies
     // in line ahead along the zone, turned in toward the enemy.
-    this.zones = deployZones(Math.random() * Math.PI * 2);
-    const n = this.settings.fleet ?? 1;
+    // Every ship is built in the shipyard to her design (a frigate as built, if none was chosen); the zones are
+    // made big enough for the larger squadron.
+    const squadrons = {};
+    for (const team of ['player', 'enemy']) {
+      const designs = this.settings.ships?.[team]?.length ? this.settings.ships[team] : [designOf('frigate')];
+      squadrons[team] = designs.slice(0, SQUADRON_MAX).map((chosen, k) => new Ship({
+        name: SHIP_NAMES[team][k], team, ...shipOptions(fit(designOf(chosen.hull, chosen))), heading: 0, idBase: k * 200, x: 0, y: 0,
+      }));
+    }
+    this.zones = deployZones(Math.random() * Math.PI * 2, Object.values(squadrons));
     this.ships = [];
     for (const team of ['player', 'enemy']) {
-      const squadron = [];
-      for (let k = 0; k < n; k++) {
-        // Every ship is built in the shipyard to her design: the one chosen for her, else a frigate as built.
-        const chosen = this.settings.ships?.[team]?.[k];
-        const build = shipOptions(fit(chosen ? designOf(chosen.hull, chosen) : designOf('frigate')));
-        squadron.push(new Ship({ name: SHIP_NAMES[team][k], team, ...build, heading: 0, idBase: k * 100, x: 0, y: 0 }));
-      }
-      layDefault(squadron, this.zones[team]);
-      this.ships.push(...squadron);
+      layDefault(squadrons[team], this.zones[team]);
+      this.ships.push(...squadrons[team]);
     }
     // The wind, if the settings call for one: from a quarter of its own, the whole battle through. The swell,
     // the smoke and the clouds go with it (toward +x when there's none to slow the ships).
@@ -1536,8 +1557,8 @@ export class Game {
     this.ui.setGo({ enabled: false, label: 'Battle over', progress: 1 });
     // The winner is whoever still holds a ship, even if her own went down under her boarders.
     const victor = this.#victor();
-    const lines = this.settings.fleet === 1 ? this.#duelLines() : this.#fleetLines();
-    const result = this.settings.fleet === 1 ? this.#duelResult(victor, lines) : this.#fleetResult(victor, lines);
+    const lines = this.#duel ? this.#duelLines() : this.#fleetLines();
+    const result = this.#duel ? this.#duelResult(victor, lines) : this.#fleetResult(victor, lines);
     this.#keepPrizes(lines, victor);
     this.ui.showResult({ ...result, lines }, () => this.start(), () => this.#menu());
   }
@@ -1664,7 +1685,7 @@ export class Game {
       b.setPrizeCrew(lost, won, Math.ceil(hands / 2));
       kept.push(lost.name);
     }
-    if (!kept.length || this.settings.fleet === 1) return;
+    if (!kept.length || this.#duel) return;
     const names = kept.map((n) => `the ${n}`);
     const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
     const who = this.mode === 'one' && victor === 'player' ? 'You keep' : `${this.admiralOf(victor)} keeps`;
@@ -2530,7 +2551,7 @@ export class Game {
         // A squadron (or a duel won into a squadron by a prize): a tab for each of the side's ships,
         // each fleet's side by side (flagship first), ringed round.
         const fleet = this.fleetOf(team);
-        const many = this.settings.fleet > 1 || fleet.length > 1;
+        const many = this.#mustered(team) > 1 || fleet.length > 1;
         const order = [];
         const group = new Map();
         this.lines[team].forEach((l, k) => {
@@ -2644,7 +2665,7 @@ export class Game {
    */
   #drawRings(ctx, cam) {
     if (this.phase === 'title' || this.phase === 'deploy' || this.curtain) return;
-    const fleet = this.settings.fleet > 1 || this.fleetOf('player').length > 1 || this.fleetOf('enemy').length > 1;
+    const fleet = !this.#duel || this.fleetOf('player').length > 1 || this.fleetOf('enemy').length > 1;
     for (const team of ['player', 'enemy']) {
       const ship = this.#featured(team);
       const shown = this.deck.isOpen ? this.deck.team === team : fleet;

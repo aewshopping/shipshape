@@ -1,8 +1,9 @@
-// The shipyard's screen, opened from the battle settings: a design for every
-// ship of both squadrons. One ship's card at a time: her hull, her picture from
-// above as the map draws her, her figures against a frigate's, and the choices
-// her hull allows (her length, guns and their weight, chasers, crew). It only
-// shows and gathers the choices: what they make of her is shipyard.js's business.
+// The shipyard's screen, opened from the battle settings: each side's squadron,
+// as many ships as it brings, and a design for every one. A squadron is a list,
+// a row a ship; her card shows her hull, her picture from above as the map
+// draws her, her figures against a frigate's, and the choices her hull allows
+// (her length, guns and their weight, chasers, crew). It only shows and gathers
+// the choices: what they make of her is shipyard.js's business.
 
 import { HULLS, GUN_WEIGHTS, SHIP, HOLD, WIND } from './config.js';
 import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from './shipyard.js';
@@ -38,50 +39,63 @@ const crewStep = (d) => (HULLS[d.hull].oars || HULLS[d.hull].length < 20 ? 2 : 5
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Show the shipyard in `root` (the overlay): `fleet` ships a side, `ships` each side's designs (changed in place),
- * `names` each side's ships' names, `wind` whether the battle has one. `onDone(ships)` when the player goes back.
+ * Show the shipyard in `root` (the overlay): `ships` each side's designs, one a ship (changed in place, and as
+ * many as the side brings, 1 to `most`), `names` the names of each side's places, `wind` whether the battle has one.
+ * It opens on a side's squadron, a row a ship; a row opens her card. `onDone(ships)` when the player goes back.
  */
-export function showShips(root, { fleet, ships, names, wind }, onDone) {
+export function showShips(root, { ships, names, most, wind }, onDone) {
+  let side = 'player';
   let at = { team: 'player', k: 0 };
+  const sideName = (team) => (team === 'player' ? 'Kestrel' : 'Black Gannet');
   root.innerHTML = `
     <div class="panel settings picker">
       <h2>Choose the Ships</h2>
-      <div class="pick-places" style="--n:${fleet}"></div>
-      <article class="pick-card">
-        <div class="pick-hull">
-          <button class="pick-arrow" type="button" data-act="hull" data-by="-1" aria-label="The hull before">‹</button>
-          <h3 class="pick-name"></h3>
-          <button class="pick-arrow" type="button" data-act="hull" data-by="1" aria-label="The next hull">›</button>
+      <section class="pick-list">
+        <div class="pick-sides" role="tablist" aria-label="Squadrons">
+          ${TEAMS.map((team) => `<button class="pick-side ${team}" type="button" role="tab" data-act="side" data-team="${team}">${sideName(team)}<span></span></button>`).join('')}
         </div>
-        <canvas class="pick-pic"></canvas>
-        <p class="pick-cap"></p>
-        <div class="pick-bars"></div>
-        <div class="pick-ctls"></div>
-        <p class="pick-note"></p>
-      </article>
-      <div class="btn-row"><button class="btn sail done" type="button">Back</button></div>
+        <div class="pick-tools">
+          <div class="pick-ctl"><span class="pick-lab">Ships</span><div class="pick-step">
+            <button class="step" type="button" data-act="count" data-by="-1" aria-label="One ship fewer">−</button>
+            <output data-out="count"></output>
+            <button class="step" type="button" data-act="count" data-by="1" aria-label="One ship more">+</button>
+          </div></div>
+          <label class="pick-ctl"><span class="pick-lab">Make every ship</span>
+            <select class="pick-all" aria-label="Make every ship of this squadron one kind">
+              <option value="">Choose…</option>
+              ${HULL_ORDER.map((h) => `<option value="${h}">${HULLS[h].name}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <ol class="pick-rows"></ol>
+        <div class="btn-row"><button class="btn sail done" type="button">Back</button></div>
+      </section>
+      <section class="pick-one hidden">
+        <div class="pick-head">
+          <button class="pick-arrow" type="button" data-act="ship" data-by="-1" aria-label="The ship before">‹</button>
+          <h3 class="pick-who"></h3>
+          <button class="pick-arrow" type="button" data-act="ship" data-by="1" aria-label="The next ship">›</button>
+        </div>
+        <article class="pick-card">
+          <div class="pick-hull">
+            <button class="pick-arrow" type="button" data-act="hull" data-by="-1" aria-label="The hull before">‹</button>
+            <h3 class="pick-name"></h3>
+            <button class="pick-arrow" type="button" data-act="hull" data-by="1" aria-label="The next hull">›</button>
+          </div>
+          <canvas class="pick-pic"></canvas>
+          <p class="pick-cap"></p>
+          <div class="pick-bars"></div>
+          <div class="pick-ctls"></div>
+          <p class="pick-note"></p>
+        </article>
+        <div class="btn-row"><button class="btn sail listed" type="button" data-act="list">Done</button></div>
+      </section>
     </div>`;
   root.classList.remove('hidden', 'curtain');
   const $ = (sel) => root.querySelector(sel);
-  const places = $('.pick-places');
   const pic = $('.pick-pic');
   const design = () => ships[at.team][at.k];
   const set = (d) => { ships[at.team][at.k] = fit(d); };
-
-  // A place for each ship of both squadrons, in her side's colour: her name, and her hull.
-  const placeBtns = [];
-  for (const team of TEAMS) {
-    for (let k = 0; k < fleet; k++) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `pick-place ${team}`;
-      b.innerHTML = '<b></b><span></span>';
-      b.querySelector('b').textContent = names[team][k];
-      b.addEventListener('click', () => { at = { team, k }; show(true); });
-      placeBtns.push({ b, team, k });
-      places.append(b);
-    }
-  }
 
   // Her picture, drawn as the map draws her, a moment after the choices settle (a new form is painted afresh).
   let painting = 0;
@@ -90,12 +104,72 @@ export function showShips(root, { fleet, ships, names, wind }, onDone) {
     painting = setTimeout(() => paintShip(pic, design(), at.team, names[at.team][at.k]), 80);
   };
 
+  /** The squadron's list: the side's tabs, its number, a row a ship. */
+  function showList() {
+    $('.pick-list').classList.remove('hidden');
+    $('.pick-one').classList.add('hidden');
+    for (const b of root.querySelectorAll('.pick-side')) {
+      const on = b.dataset.team === side;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+      b.querySelector('span').textContent = ` · ${ships[b.dataset.team].length}`;
+    }
+    const list = ships[side];
+    $('[data-out="count"]').textContent = `${list.length}`;
+    $('[data-act="count"][data-by="-1"]').disabled = list.length <= 1;
+    $('[data-act="count"][data-by="1"]').disabled = list.length >= most;
+    $('.pick-all').value = '';
+    $('.pick-rows').replaceChildren(...list.map((d, k) => {
+      const st = deriveStats(d);
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `pick-row ${side}`;
+      b.dataset.act = 'open';
+      b.dataset.k = String(k);
+      b.innerHTML = '<b></b><span class="pick-kind"></span><span class="pick-brief"></span><i aria-hidden="true">›</i>';
+      b.querySelector('b').textContent = names[side][k];
+      b.querySelector('.pick-kind').textContent = HULLS[d.hull].name;
+      b.querySelector('.pick-brief').textContent = `${plural((d.guns ?? 0) + st.plan.bowGuns.length, 'gun')} · ${d.crew} hands`;
+      li.append(b);
+      return li;
+    }));
+  }
+
+  /** One ship's card. */
+  function showOne() {
+    $('.pick-list').classList.add('hidden');
+    $('.pick-one').classList.remove('hidden');
+    const who = $('.pick-who');
+    who.className = `pick-who ${at.team}`;
+    who.textContent = names[at.team][at.k];
+    $('[data-act="ship"][data-by="-1"]').disabled = at.k <= 0;
+    $('[data-act="ship"][data-by="1"]').disabled = at.k >= ships[at.team].length - 1;
+    show(true);
+    root.scrollTop = 0;
+  }
+
   // On the panel, not the overlay it lies in: the overlay outlives it, and serves the other screens.
   $('.picker').addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
-    const d = { ...design() };
     const by = Number(el.dataset.by ?? 0);
+    switch (el.dataset.act) {
+      case 'side': side = el.dataset.team; showList(); return;
+      case 'count': {
+        // A new ship is built like the last; one fewer drops the last.
+        const list = ships[side];
+        if (by > 0 && list.length < most) list.push({ ...list[list.length - 1] });
+        if (by < 0 && list.length > 1) list.pop();
+        showList();
+        return;
+      }
+      case 'open': at = { team: side, k: Number(el.dataset.k) }; showOne(); return;
+      case 'ship': at = { ...at, k: at.k + by }; showOne(); return;
+      case 'list': clearTimeout(painting); showList(); $(`[data-act="open"][data-k="${at.k}"]`)?.focus(); return;
+      default: break;
+    }
+    const d = { ...design() };
     switch (el.dataset.act) {
       case 'hull': {
         const i = (HULL_ORDER.indexOf(d.hull) + by + HULL_ORDER.length) % HULL_ORDER.length;
@@ -121,19 +195,21 @@ export function showShips(root, { fleet, ships, names, wind }, onDone) {
     // A new hull lays her controls out afresh: keep the keyboard's place on the button pressed.
     if (document.activeElement === document.body) root.querySelector(again)?.focus();
   });
+  // Every ship of the squadron made one kind, as built.
+  $('.pick-all').addEventListener('change', (e) => {
+    const hull = e.target.value;
+    if (!HULLS[hull]) return;
+    ships[side] = ships[side].map(() => fit(designOf(hull)));
+    showList();
+  });
   $('.done').addEventListener('click', () => { clearTimeout(painting); onDone(ships); }, { once: true });
+  showList();
 
   /** Bring the card up to date with her design (`rebuilt`: a new hull or ship, so her controls change too). */
   function show(rebuilt = false) {
     const d = design();
     const h = HULLS[d.hull];
     const st = deriveStats(d);
-    for (const { b, team, k } of placeBtns) {
-      const on = team === at.team && k === at.k;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', String(on));
-      b.querySelector('span').textContent = HULLS[ships[team][k].hull].name;
-    }
     const card = $('.pick-card');
     card.className = `pick-card ${at.team}`;
     $('.pick-name').textContent = h.name;
@@ -206,8 +282,6 @@ export function showShips(root, { fleet, ships, names, wind }, onDone) {
     const bow = root.querySelector('[data-act="bow"]');
     if (bow) bow.setAttribute('aria-pressed', String(!!d.bow));
   }
-
-  show(true);
 }
 
 /** What else to know of her: how she turns, sail against oars, the wind, and whether she has hands enough. */
