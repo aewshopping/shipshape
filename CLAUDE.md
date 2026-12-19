@@ -68,7 +68,8 @@ code is expected to match it.
   he falls and `helm` whenever the wheel is left unmanned.
 * **Pixel art, baked once.** Everything on the map is pixel art in the colours of `palette.js` (ramps, dark to
   light, added to freely; no half-transparent pixels, and no outlines). Every picture is painted once, at start-up, into a few sheets
-  (`bake` in `sprites.js`, `bakeCrew` in `crewArt.js`, about a third of a second on a desktop), and a frame only stamps pieces of
+  (`bake` in `sprites.js`, `bakeCrew` in `crewArt.js`, about a third of a second on a desktop; each other form of ship's
+  own sheets, `lookOf`, when she's first drawn), and a frame only stamps pieces of
   them with `drawImage`: nothing is painted while the battle runs except each ship's damage layer (below) and her
   shot streaks, and only when they change. Painters return a `[ramp, tone]`, looked up in the ramps `bake` is given,
   so a different palette (night, say) is a second bake, not new art. `pixels.js` holds the scale: a world unit is
@@ -87,8 +88,10 @@ code is expected to match it.
   spare before making a canvas. Out of canvas memory, `canvasOf` clears what it can (`onShortage`) rather than throw,
   and `main.js` keeps the loop running if a frame does throw.
 * **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above at the map's scale
-  (`shipView.js`) from the sheets in `ART`. She is a frigate, drawn to her lines (`deckHalfWidth`, `HULL.lines`):
-  her deck (`deckAt` in `sprites.js`: planking, the quarterdeck and forecastle paler, a step up, with ladders at each
+  (`shipView.js`) from the sheets in `ART` (what every ship shares: guns, holes, colours, smoke) and her form's own,
+  `lookOf(ship.plan)` (a look: her deck, rig, shadows, floods and fallen masts, painted to her plan at first need,
+  kept by `plan.key`, at most `LOOKS_KEPT`, the frigate's with the rest at start-up). Each is drawn to her plan's
+  lines (`plan.halfWidth`), and the painters take the plan (`P`): her deck (`deckAt` in `sprites.js`: planking, the quarterdeck and forecastle paler, a step up, with ladders at each
   break, rail in her side's colour, gunports, the open hatch with its stair and the grating, pumps, the foot of the
   wheel and the binnacle, figurehead, lantern) for her sun bin, then the water over her deck as her hold fills (four
   looks, `FLOODS`, each shown from a share of her hold, `floodStage`; it pools in her waist first, `floodsAt`, and at
@@ -96,8 +99,9 @@ code is expected to match it.
   smashed pumps), her damage layer, shot streaks (`#traces`, fading by real time, `TRACE`, not the battle's clock,
   which stops while the captains plan), water welling through her leaks and flying from her pumps (`#waterworks`), her guns, her men with the
   shot piled by each gun and the wheel (upright sprites, `fittingsOf`; the wheel edge on, half turned or face on by her
-  heading on the screen), then her rig a mast at a time (`RIG_PARTS`, `rigAt`: solid canvas, yard, braces and top,
-  the canvas cut down as it's shot away), her colours (the ensign on her port quarter, its shadow drawn with hers, and
+  heading on the screen), then her rig a mast at a time (`look.rigParts`, `rigAt`: solid canvas, yard, braces and top,
+  the canvas cut down as it's shot away; a ship rigged fore and aft, `plan.rig`, carries her boom swung out to port
+  and a sloop a jib), her colours (the ensign on her port quarter, its shadow drawn with hers, and
   the pennant from her main masthead), and the red crosses over a wrecked pump or a mast shot away (`#marks`; her guns carry no marks). Her rail, pennant and ensign come from `colours(ship)` (a prize wears her captor's; her sails stay her
   own). The damage layer (`#damage`) is one canvas on her pixels' grid: the blood pools (`#bleed`, spreading in steps,
   only on bare boards of her plan, `ART.bare`; kept for the whole battle, and a dithered stain where water covers them) and each hole in `board.holes` stamped from
@@ -430,10 +434,11 @@ code is expected to match it.
   `hitbox.js`) gives the narrowest gap between two hulls and the nearest point of each in both frames.
   `toLocal(ship, x, y)` (in `hitbox.js`) and `toWorld` (in `combat.js`) convert between frames. A direction
   converts by subtracting the heading from its angle.
-* Gun positions along the hull are `GUNS.xs`; masts are `MASTS[].x`; pumps are `HOLD.pumps`. The quarterdeck runs aft
-  of `DECK.quarterdeck` and the forecastle forward of `DECK.forecastle`; a man goes between them and the waist only
-  by a ladder (`DECK.ladders`, `viaLadder` in `#walk`). Her breadth is `deckHalfWidth`, along `HULL.lines`;
-  `HULL.outline` is a few corners on those lines, for the hull tests only.
+* Her gun positions along the hull are `plan.guns`; masts are `plan.masts[].x`; pumps are `plan.pumps` (the
+  frigate's: `GUNS.xs`, `MASTS`, `HOLD.pumps`). The quarterdeck runs aft of `plan.deck.quarterdeck` and the forecastle
+  forward of `plan.deck.forecastle` (a flush-decked hull has neither); a man goes between them and the waist only by a
+  ladder (`plan.ladders`, `viaLadder` in `#walk`). Her breadth is `plan.halfWidth`, along `plan.lines`;
+  `plan.outline` is a few corners on those lines, for the hull tests only.
 
 ## Adding things: checklists
 

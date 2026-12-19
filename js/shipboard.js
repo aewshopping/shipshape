@@ -1086,7 +1086,7 @@ export class Shipboard {
     // Everyone else waits in the waist between the main and foremasts, ready to be called.
     free.forEach((c) => {
       const spot = c.id % 60;
-      c.task = { key: `idle${spot}`, job: 'idle', x: -1.2 + (spot % 10) * 0.85, y: -3.25 + Math.floor(spot / 10) * 1.3, target: null };
+      c.task = { key: `idle${spot}`, job: 'idle', ...this.plan.idleSpot(spot), target: null };
       c.job = 'idle';
     });
     for (const c of alive) if (c.job !== 'board') c.goal = null;
@@ -1254,7 +1254,7 @@ export class Shipboard {
     m.hp = 0;
     m.fallSide = side;
     m.fallAge = 0;
-    const tip = { x: m.x + 2, y: side * 14 };
+    const tip = { x: m.x + 2, y: side * this.plan.fallReach };
     res.killed += this.#killAlong(m, tip, 1.0, 0.7, 1.0, 0);
     return m.name;
   }

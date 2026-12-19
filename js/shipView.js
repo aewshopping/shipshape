@@ -5,7 +5,7 @@
 import { ShipArt } from './shipArt.js';
 import { rand } from './util.js';
 import { RAMPS as R, DAY, onRelight } from './palette.js';
-import { LANTERN_X } from './sprites.js';
+import { lanternX } from './sprites.js';
 import { SHIP } from './config.js';
 
 // The colours of what she throws off, as it ages, in the light of the moment.
@@ -127,8 +127,9 @@ export class ShipView {
   drawLight(ctx, cam, time) {
     if (this.gone || this.hidden) return;
     const s = this.ship;
-    const x = s.x + Math.cos(s.heading) * LANTERN_X;
-    const y = s.y + Math.sin(s.heading) * LANTERN_X;
+    const lx = lanternX(s.plan);
+    const x = s.x + Math.cos(s.heading) * lx;
+    const y = s.y + Math.sin(s.heading) * lx;
     if (!cam.inSight(x, y, LAMP.reach, 0)) return;
     const sink = s.sinking ? Math.min(1, this.sinkVisual / 5.5) : 0;
     this.lampSeed ??= Math.random() * 100; // each lantern flickers to its own time

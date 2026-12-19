@@ -7,6 +7,8 @@
 
 import { SHIP, GUNS, HELM, HOLD, MASTS, HULL, DECK, RIGGING } from './config.js';
 
+/** The frigate's lines, which every other form's fittings are laid out after. */
+const FRIGATE_LINES = HULL.lines;
 /** Corner of the outline forward of which a struck edge counts as her bow, on the frigate. */
 const BOW_EDGE = 6;
 
@@ -15,7 +17,8 @@ export class DeckPlan {
    * `form`: `key` (one per distinct form, for the painters), `length`, `beam`, `lines` (as `HULL.lines`),
    * `outline` (convex corners, for the hull tests), `top` and `bowStart` (as `HULL`), `guns` (x of each pair),
    * `masts` (as `MASTS`, `area` and `steer` shares of her own), `pumps` (as `HOLD.pumps`), `helm` (as `HELM`),
-   * `deck` (as `DECK`), `rigging` (as `RIGGING`), `hold` (her capacity), `bowEdge`, and where marksmen line the
+   * `rig` (a key of `RIGS`: how her masts are rigged, for the painters), `deck` (as `DECK`; a hull may have no
+   * `hatch` or `grating`), `rigging` (as `RIGGING`), `hold` (her capacity), `bowEdge`, and where marksmen line the
    * rail (`railFrom`, `railTo`).
    */
   constructor(form) {
@@ -136,6 +139,23 @@ export class DeckPlan {
     return spots;
   }
 
+  /**
+   * Where idle hand `n` (0 to 59) waits to be called: in the waist between the
+   * main and foremasts, ten to a row, the rows across her, closer together
+   * on a smaller ship than the frigate's.
+   */
+  idleSpot(n) {
+    const L = this.lines;
+    const ox = (L.stem - L.stern) / (FRIGATE_LINES.stem - FRIGATE_LINES.stern);
+    const oy = L.beam / FRIGATE_LINES.beam;
+    return { x: (-1.2 + (n % 10) * 0.85) * ox, y: (-3.25 + Math.floor(n / 10) * 1.3) * oy };
+  }
+
+  /** How far from her side a mast gone by the board reaches, in units: further from a broader ship, whose masts stand taller. */
+  get fallReach() {
+    return 14 * this.lines.beam / FRIGATE_LINES.beam;
+  }
+
   /** Which face of her hull an edge of her outline is: stern, side or bow. */
   edgeFace(edgeIndex) {
     const o = this.outline;
@@ -159,6 +179,7 @@ export const FRIGATE_PLAN = new DeckPlan({
   bowStart: HULL.bowStart,
   guns: GUNS.xs,
   masts: MASTS,
+  rig: 'square',
   pumps: HOLD.pumps,
   helm: HELM,
   deck: DECK,
@@ -174,7 +195,7 @@ export const FRIGATE_PLAN = new DeckPlan({
  * length and beam), her deck's fittings moved with them, and her guns, masts and pumps where her design puts them.
  * `flush` for a hull with no raised quarterdeck or forecastle.
  */
-export function shapedPlan({ key, length, beam, lines, guns, masts, pumps, hold, flush }) {
+export function shapedPlan({ key, length, beam, lines, guns, masts, rig, pumps, hold, flush }) {
   const sx = length / SHIP.length;
   const sy = beam / SHIP.beam;
   const F = HULL.lines;
@@ -185,7 +206,9 @@ export function shapedPlan({ key, length, beam, lines, guns, masts, pumps, hold,
   const ox = own.stern / F.stern; // how her lines stretch fore and aft against the frigate's
   const oy = own.beam / F.beam;
   const outline = lines ? outlineOf(own) : HULL.outline.map(([x, y]) => [x * sx, y * sy]);
-  const scaleBox = (o) => ({ x: o.x * ox, l: o.l * ox, w: o.w * oy });
+  const helm = { x: HELM.x * ox, stand: HELM.stand * ox };
+  const hatch = clearOf({ x: DECK.hatch.x * ox, l: DECK.hatch.l * ox, w: DECK.hatch.w * oy }, masts, pumps, helm);
+  const grating = clearOf({ x: DECK.grating.x * ox, l: DECK.grating.l * ox, w: DECK.grating.w * oy }, masts, pumps, helm, hatch);
   const xs = masts.map((m) => m.x);
   const yard = Math.max(0, ...masts.map((m) => m.yard));
   return new DeckPlan({
@@ -196,17 +219,18 @@ export function shapedPlan({ key, length, beam, lines, guns, masts, pumps, hold,
     bowStart: HULL.bowStart,
     guns,
     masts,
+    rig,
     pumps,
-    helm: { x: HELM.x * ox, stand: HELM.stand * ox },
+    helm,
     deck: flush
-      ? { quarterdeck: -Infinity, forecastle: Infinity, ladders: [], ladderRun: DECK.ladderRun, hatch: scaleBox(DECK.hatch), grating: scaleBox(DECK.grating) }
+      ? { quarterdeck: -Infinity, forecastle: Infinity, ladders: [], ladderRun: DECK.ladderRun, hatch, grating }
       : {
         quarterdeck: DECK.quarterdeck * ox,
         forecastle: DECK.forecastle * ox,
         ladders: DECK.ladders.map(([x, y, dir]) => [x * ox, y * oy, dir]),
         ladderRun: DECK.ladderRun,
-        hatch: scaleBox(DECK.hatch),
-        grating: scaleBox(DECK.grating),
+        hatch,
+        grating,
       },
     rigging: masts.length
       ? {
@@ -219,6 +243,21 @@ export function shapedPlan({ key, length, beam, lines, guns, masts, pumps, hold,
     railFrom: own.stern + 2,
     railTo: own.stem - 2.9,
   });
+}
+
+/**
+ * An opening in her deck (a hatch or grating, `x` its middle, `l` long) where it falls clear of her masts, pumps,
+ * wheel and any other opening: where it was laid out after the frigate's if that's clear, else moved just abaft or
+ * just forward of the mast in its way. Null if there's no room for it.
+ */
+function clearOf(o, masts, pumps, helm, other = null) {
+  const clash = (x) => masts.some((m) => Math.abs(m.x - x) < o.l / 2 + 0.7)
+    || pumps.some(([px, py]) => Math.abs(px - x) < o.l / 2 + 0.9 && Math.abs(py) < o.w / 2 + 0.9)
+    || Math.abs(helm.x - x) < o.l / 2 + 1.2
+    || (other && Math.abs(other.x - x) < (o.l + other.l) / 2 + 0.5);
+  const tries = [o.x, ...masts.flatMap((m) => [m.x - 0.7 - o.l / 2, m.x + 0.7 + o.l / 2])];
+  const x = tries.find((t) => !clash(t));
+  return x === undefined ? null : { ...o, x };
 }
 
 /** A convex outline round her lines, a few corners a side, for the hull tests. */

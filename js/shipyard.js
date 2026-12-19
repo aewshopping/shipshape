@@ -184,6 +184,7 @@ export function planOf(design) {
       shoulder: h.lines.shoulder * L / h.length, stem: h.lines.stem * L / h.length },
     guns: portsOf(design).slice(0, design.guns / 2).sort((a, b) => a - b),
     masts: h.masts.map((m) => ({ name: m.name, x: m.x * L, area: m.area / canvas, steer: m.steer / steer, yard: m.yard })),
+    rig: h.masts.length ? h.rig : 'none',
     pumps: spots.map(([x, y, turn]) => [x * ox, y * (h.beam / F.beam), turn]),
     hold: HOLD.capacity * (L / F.length) * (h.beam / F.beam),
     flush: !!h.flush,
