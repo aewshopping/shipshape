@@ -234,11 +234,15 @@ function faceMult(to, from) {
   return 1;
 }
 
-/** How worthwhile a broadside of `ammo` from `side` would be right now (0 = no shot). */
-function shotValue(shooter, side, target, ammo, targetShip) {
+/**
+ * How worthwhile a broadside of `ammo` from `side` would be right now (0 = no
+ * shot). `bore`: the hole her guns' balls open against a medium gun's, which
+ * counts for half of what round shot is good for (the men it kills, the rest).
+ */
+function shotValue(shooter, side, target, ammo, targetShip, bore = 1) {
   const a = arcTarget(shooter, side, target, ammoRange(ammo));
   if (!a) return 0;
-  const useful = ammo === 'round' ? 1
+  const useful = ammo === 'round' ? (1 + bore) / 2
     : ammo === 'grape' ? (targetShip.crewFrac > 0.3 ? 0.9 : 0.4)
     : targetShip.sailFrac > 0.6 ? 0.6 : 0.2;
   return rangeMult(a.dist) * faceMult(target, shooter) * useful;
@@ -316,8 +320,8 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
     pf = theirs[i - 1];
     // Guns fire as they bear, so a side's shot is the first one it gets.
     for (const side of SIDES) {
-      if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo[side], foe);
-      if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo[side], me);
+      if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo[side], foe, me.board.weight.leak);
+      if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo[side], me, foe.board.weight.leak);
     }
     if (!rammed) {
       const r = ramValue(pm, pf);
@@ -426,7 +430,7 @@ function planFire(me, cmd, foe, predictions, threshold) {
       for (let i = 0; i <= steps; i++) {
         const t = (i / steps) * TURN_TIME;
         if (t < ready) continue;
-        const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo[side], foe);
+        const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo[side], foe, me.board.weight.leak);
         if (v > 0) {
           // Chain shot is judged by what it does to the rigging, not the hull.
           gain += p.weight * (v - threshold * (me.ammo[side] === 'chain' ? 0.5 : 1));

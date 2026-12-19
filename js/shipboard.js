@@ -5,7 +5,7 @@
 // rigging tears the canvas of each mast it passes and can bring a mast down.
 //
 // The crew are given jobs automatically: pumping, loading and firing the
-// guns (two hands to a gun), plugging leaks (two carpenters to a leak) and
+// guns (two hands to a gun, three to a heavy one), plugging leaks (two carpenters to a leak) and
 // repairing canvas, running across the deck to wherever they're needed.
 // Anyone left over lines the rail facing the enemy with a musket. Alongside
 // the enemy, hands throw and hold the grappling irons, and the boarding party
@@ -22,7 +22,7 @@
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, DUTIES, GRAPPLE, MELEE, SURGEON } from './config.js';
+import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, DUTIES, GRAPPLE, MELEE, SURGEON } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
 import { rand, clamp01, lerp } from './util.js';
 
@@ -100,9 +100,12 @@ export class Shipboard {
    * `ammo` is the ship's {port, starboard} shot choice (shared, not copied);
    * `idBase` is the first of her men's numbers; `plan` her deck plan (deckPlan.js).
    */
-  constructor(ammo, complement = CREW.count, idBase = 0, plan = FRIGATE_PLAN) {
+  constructor(ammo, complement = CREW.count, idBase = 0, plan = FRIGATE_PLAN, gunWeight = 'medium') {
     this.ammo = ammo;
     this.plan = plan;
+    /** The weight of her guns (`GUN_WEIGHTS`): the hands at each, how long it loads and the hole its ball opens. */
+    this.gunWeight = GUN_WEIGHTS[gunWeight] ? gunWeight : 'medium';
+    this.weight = GUN_WEIGHTS[this.gunWeight];
     this.water = 0;
 
     this.guns = [];
@@ -297,13 +300,23 @@ export class Shipboard {
     return this.readyGuns(side).filter((g) => g.crewHere >= 1);
   }
 
-  #loadTime(g) {
-    return g.loaded ? GUNS.switchTime : GUNS.reload;
+  /** Seconds for a full crew to load one of her guns: heavier guns load more slowly. */
+  get reloadTime() {
+    return GUNS.reload * this.weight.reload;
   }
 
-  /** How fast a gun loads with `n` men at it, as a fraction of a full crew's speed. */
+  #loadTime(g) {
+    return g.loaded ? GUNS.switchTime * this.weight.reload : this.reloadTime;
+  }
+
+  /**
+   * How fast a gun loads with `n` men at it, as a fraction of a full crew's
+   * speed: a man alone at it loads at `CREW.loneHand`, and a heavy gun short
+   * of one hand of her three somewhere between.
+   */
   #loadRate(n) {
-    return n >= CREW.gunCrew ? 1 : n >= 1 ? CREW.loneHand : 0;
+    const full = this.weight.crew;
+    return n >= full ? 1 : n >= 1 ? CREW.loneHand ** ((full - n) / (full - 1)) : 0;
   }
 
   /** Hands free to serve the guns: everyone not pumping or plugging leaks. */
@@ -359,7 +372,7 @@ export class Shipboard {
 
   /** How many guns the crew can serve at once (an odd man serves one alone). */
   #gunCrews() {
-    return Math.ceil(this.#gunHands() / CREW.gunCrew);
+    return Math.ceil(this.#gunHands() / this.weight.crew);
   }
 
   /** Seconds until `side` could fire a gun (Infinity if it can't: no guns or no hands). */
@@ -431,7 +444,7 @@ export class Shipboard {
   }
 
   /** The ball's work on her (`shotHit`). */
-  #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null }) {
+  #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null, bore = 1 }) {
     const kind = AMMO[ammo];
     const mult = rangeMult(rangeFrac);
     const res = { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, mastsDown: [] };
@@ -472,7 +485,7 @@ export class Shipboard {
         this.traces.push({ x0: start.x, y0: start.y, x1: entry.x, y1: entry.y, age: 0, below: true });
         return res;
       }
-      res.leak = kind.leak * mult * rand(0.8, 1.2);
+      res.leak = kind.leak * bore * mult * rand(0.8, 1.2);
       this.#addHole(entry.x, entry.y, res.leak, true);
       this.traces.push({ x0: start.x, y0: start.y, x1: entry.x, y1: entry.y, age: 0, below: true });
       return res;
@@ -996,8 +1009,9 @@ export class Shipboard {
       const priority = live ? rank('activeGuns') + after + (needs ? 0.1 : 0) : needs ? rank('idleGuns') : spare;
       const job = needs ? 'gun' : 'standby';
       const slots = [];
-      for (let k = 0; k < CREW.gunCrew; k++) {
-        slots.push(slot(`g${g.id}.${k}`, job, g.x + (k - (CREW.gunCrew - 1) / 2) * 1.1, g.stationY, g, duty));
+      const hands = this.weight.crew;
+      for (let k = 0; k < hands; k++) {
+        slots.push(slot(`g${g.id}.${k}`, job, g.x + (k - (hands - 1) / 2) * 1.1, g.stationY, g, duty));
       }
       addGun(priority, ...slots);
     }

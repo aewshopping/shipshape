@@ -36,7 +36,7 @@ export class Ship {
     // Which shot the crews load into each battery. Guns, crew, water and
     // masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
-    this.board = new Shipboard(this.ammo, crew, idBase, stats.plan);
+    this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight);
     // His ship and her colours, wherever he is.
     for (const c of this.board.crew) {
       c.team = team;

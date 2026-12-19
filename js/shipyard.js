@@ -130,6 +130,7 @@ export function deriveStats(design) {
     ...SHIP,
     design: { ...design },
     hull: m.h,
+    gunWeight: design.gunWeight,
     rig: m.rig,
     length: m.L,
     beam: m.B,

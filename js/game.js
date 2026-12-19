@@ -1,6 +1,6 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW, HOLD, GRAPPLE, TRANSFER } from './config.js';
+import { TURN_TIME, SIM_STEP, AMMO, SIDES, CREW, HOLD, GRAPPLE, TRANSFER } from './config.js';
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
@@ -1933,10 +1933,11 @@ export class Game {
       // Show what the guns will look like at the end of the move.
       for (const side of SIDES) {
         const t = bearing[side];
-        if (t != null) reload[side] = Math.max(0, (TURN_TIME - t) / GUNS.reload);
+        const full = ship.board.reloadTime;
+        if (t != null) reload[side] = Math.max(0, (TURN_TIME - t) / full);
         else {
           const left = ship.readyIn(side) - TURN_TIME;
-          reload[side] = left <= 0 ? 1 : Math.max(0, 1 - left / GUNS.reload);
+          reload[side] = left <= 0 ? 1 : Math.max(0, 1 - left / full);
         }
       }
       o.setPlan(ship.pose, ship.command, { worldPerPx: this.rig.worldPerPixel(), reload, range: this.#ranges(ship) });
@@ -1970,7 +1971,7 @@ export class Game {
         warn: b.sideGuns(side).some((g) => g.loaded && g.loaded !== p.ammo[side]),
         enabled: can,
         robot,
-        reload: ready ? 1 : Number.isFinite(wait) ? 1 - wait / GUNS.reload : 0,
+        reload: ready ? 1 : Number.isFinite(wait) ? 1 - wait / b.reloadTime : 0,
         count,
         ready: ready > 0,
       });

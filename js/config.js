@@ -115,12 +115,13 @@ export const WIND = Object.freeze({
 
 /**
  * The weights of gun. `mass` a gun (in frigates), `crew` the hands at it, `leak` what a hole from its ball lets in
- * against a medium gun's, `beam` the narrowest hull that can take its recoil.
+ * against a medium gun's, `reload` its loading time against a medium gun's (`GUNS.reload`), `beam` the narrowest
+ * hull that can take its recoil. A ball of any weight kills men and dismounts guns alike: only the hole differs.
  */
 export const GUN_WEIGHTS = Object.freeze({
-  light: Object.freeze({ name: 'Light', pounds: 6, mass: 0.018, crew: 2, leak: 0.5, beam: 0 }),
-  medium: Object.freeze({ name: 'Medium', pounds: 12, mass: 0.03, crew: 2, leak: 1, beam: 7.5 }),
-  heavy: Object.freeze({ name: 'Heavy', pounds: 24, mass: 0.05, crew: 3, leak: 1.5, beam: 9.5 }),
+  light: Object.freeze({ name: 'Light', pounds: 6, mass: 0.018, crew: 2, leak: 0.5, reload: 0.85, beam: 0 }),
+  medium: Object.freeze({ name: 'Medium', pounds: 12, mass: 0.03, crew: 2, leak: 1, reload: 1, beam: 7.5 }),
+  heavy: Object.freeze({ name: 'Heavy', pounds: 24, mass: 0.05, crew: 3, leak: 1.5, reload: 1.2, beam: 9.5 }),
 });
 
 /** Guns that fire ahead: a pair of light long guns as bow chasers, or a heavy gun on a slide on her centreline. */
@@ -320,8 +321,8 @@ export const CREW = Object.freeze({
   countMax: 60,         // ...to this many...
   countStep: 5,         // ...in steps of this many
 
-  gunCrew: 2,           // hands at a gun to load it at full speed
-  loneHand: 0.25,       // a gun with only one man at it loads at this fraction of full speed (he can still fire it)
+  loneHand: 0.25,       // a gun with only one man at it loads at this fraction of full speed (he can still fire it);
+                        // the hands to load one at full speed are its weight's (`GUN_WEIGHTS`)
   strikeFrac: 0.15,     // a ship with this share of her complement left strikes her colours (6 of 40)...
   strikeGuns: 1,        // ...as does one with this few guns still working
   sailHandsFrac: 0.5,   // with fewer than this share of her complement she can't set full sail

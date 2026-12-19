@@ -48,7 +48,10 @@ code is expected to match it.
   frigate's (`FRIGATE_PLAN`) is made from the old frigate constants (`HULL`, `GUNS.xs`, `MASTS`, `HOLD.pumps`, `HELM`,
   `DECK`, `RIGGING`), which nothing else should read for a ship's shape: go through her plan. A man's x, y are in the
   frame of the deck he stands on, so use that deck's plan (`(c.aboard ?? home).plan`). A pose carries her `plan`
-  (`ship.pose`, `poseAt`), so a guess at where she'll be knows her length.
+  (`ship.pose`, `poseAt`), so a guess at where she'll be knows her length. Her guns' weight (`board.gunWeight`, its
+  `GUN_WEIGHTS` entry `board.weight`) sets the hands at each gun, how long they take to load (`board.reloadTime`;
+  use it, never `GUNS.reload`, for a ship's reload) and the hole her ball opens below the waterline (`ball.bore`);
+  a ball of any weight kills men and dismounts guns alike.
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
 * **Events.** `Combat.update()` pushes events (`broadside`, `hit`, `musket`, `sunk`, `struck`, …), and `game.js`

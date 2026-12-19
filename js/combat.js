@@ -498,6 +498,7 @@ export class Combat {
   }
 
   #spawnBall({ ship, side, ammo, slot, gx, steadiness, target, aimOff, crew = null }) {
+    const bore = ship.board.weight.leak; // a heavier ball opens a bigger hole
     const kind = AMMO[ammo];
     const range = ammoRange(ammo);
     const n = ship.sideNormal(side);
@@ -543,6 +544,7 @@ export class Combat {
         owner: ship,
         crew,
         ammo,
+        bore,
         x: ox,
         y: oy,
         x0: ox,
@@ -581,7 +583,7 @@ export class Combat {
           const face = entryFace(s, p0, b);
           // The gun it came from, in her frame, so the deck plan draws each ball's path from its own gun.
           const from = toLocal(s, b.x0, b.y0);
-          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range, from, by: b.crew }) : null;
+          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range, from, by: b.crew, bore: b.bore }) : null;
           this.events.push({ type: 'hit', ship: s, by: b.owner, ammo: b.ammo, face, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? {}) });
           consumed = true;
           break;

@@ -379,6 +379,10 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
   guns stays as today's for every weight; only the leak differs.
 - The condition panel's gun tiles (`deckView.js` `#guns`) and the HUD should show the weight; the AI's `shotValue`
   should know it.
+- *Built:* `GUN_WEIGHTS` carries `reload` (light 0.85, medium 1, heavy 1.2 of `GUNS.reload`) and `crew`; each board
+  has her `gunWeight` and `weight`, a ball its `bore` (the weight's `leak`). First runs, 60 AI duels of frigates
+  against a medium-gunned frigate: light guns win 13 and lose 42, medium 30–27, heavy 31–25. A light gun's reload
+  at 0.7 or 0.6 moves that by a battle or two: the hole decides it. Left for step 12.
 
 ### Step 6. Chasers and slide guns: guns with their own facing
 
