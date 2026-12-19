@@ -537,6 +537,15 @@ There is no test suite. Check changes in two ways.
      over the side, out of about 33 falls; about 22 bodies are still on the decks when it ends, and battles last
      about as long as before (26.5 turns against 28, within the noise; 4 s CPR was the same, 10 s a few fewer revived);
    * the AI heaves to on only about 2% of its turns;
+   * between hulls as built (AI duels, 20 a pair, no wind): the bigger ship nearly always wins, as there is no cost
+     yet to set against her size: the ship of the line beats the frigate 18 in 20 (though the frigate, at 25 to her
+     19, can run), the frigate the brig about 2 in 3 and every smaller hull nearly always, the brig the galley 3 in 4
+     and the gunboat nearly always, the galley the sloop about 4 in 5 (often by boarding) and the gunboat 9 in 10, and
+     the sloop the gunboat 4 in 5. Mirror duels come out even and last 13 (galleys, boarding) to 30 turns (ships of
+     the line); sloops last about 24. A wind (from one quarter) changes little in AI duels, as neither captain seeks
+     the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's
+     smaller hole decides it (`GUN_WEIGHTS.light.leak` 0.5); at 0.8, with a 0.8 reload, it's 15 to 22, but sloop
+     duels shorten to 21 turns;
    * the AI grapples only with a big lead in hands (it doesn't steer for it), so few AI battles end in a boarding
      (about 40 grapples in 100 AI battles, with the longer battles and the irons reaching 20 units; about 5 before).
      A boarding of a full crew defending against an equal one fails: repellers stand where they are, on their own

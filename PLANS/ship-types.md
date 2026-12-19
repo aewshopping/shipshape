@@ -509,6 +509,16 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
   `CLAUDE.md`.
 - Step-time cost: a ship of the line has 70 men, each simulated. Check per-step times on a phone with two of them.
 
+- *Done:* a round robin of the six hulls as built (20 AI duels a pair, calm and with a wind; `CLAUDE.md` has the
+  figures). No design dominates its equals (mirror duels come out even), sloops survive each other for about 24
+  turns, the frigate can't beat a ship of the line but outruns her, and the oared hulls beat the smaller sailing
+  ships (the galley the sloop, often by boarding). The bigger ship wins nearly every mismatch: that waits on cost
+  and budgets (parked). A ship of the line's 70 men cost no more a step than a frigate's 40.
+- *Open, for the user:* light guns on a frigate lose to medium about 3 in 4, because their holes are half as big.
+  Raising `GUN_WEIGHTS.light.leak` to 0.8 (and its reload to 0.8) makes it 15 to 22, but sloop duels drop from 27 to
+  21 turns, against this plan's reason for light guns. Left at 0.5 until decided. Also open: an AI that seeks the
+  weather gauge, and a wind mark while deploying.
+
 ### Suggested order
 
 Steps 1–3 (no visible change, proved by the seeded check), then one second hull end to end (the brig: same layout,
