@@ -15,9 +15,11 @@
 // Her surgeons see to the fallen: a man brought round stands up on a wooden
 // leg (then with an arm gone too), and does everything slower; the rest go
 // over the side.
-// Someone must always be at the helm, or she can't alter course: the
-// captain (the first man of her complement) steers her himself, and if he
-// falls the nearest hand runs to the wheel before any other job is filled.
+// Someone must be at the helm, or she can't alter course. The helm is one of
+// the captain's duties like any other, at the head of the order unless he
+// moves it: the captain (the first man of her complement) steers her himself
+// while he can, and if he can't the nearest hand runs to the wheel, before any
+// job below the helm in the order is filled.
 //
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
@@ -91,7 +93,6 @@ export function workLeft(target, pace) {
 
 /** Which of the captain's duties a man's job comes under. */
 function dutyOf(c) {
-  if (c.captain) return 'helm';
   return c.task?.duty ?? 'idle';
 }
 
@@ -277,15 +278,15 @@ export class Shipboard {
   }
 
   /**
-   * Hands on each of the captain's duties now (the helm and the grapples
-   * included, the captain not; boarders away on the enemy's deck count as the
-   * boarding party), and those with nothing to do.
+   * Hands on each of the captain's duties now (the grapples included, and the
+   * captain himself at whatever he's doing; boarders away on the enemy's deck
+   * count as the boarding party), and those with nothing to do.
    */
   dutyCounts() {
-    const n = { helm: 0, grapple: 0, idle: 0, transfer: 0 };
+    const n = { grapple: 0, idle: 0, transfer: 0 };
     for (const d of DUTIES) n[d] = 0;
     for (const c of this.crew) {
-      if (!c.alive || c.captain || c.prisoner || c.raft) continue;
+      if (!c.alive || c.prisoner || c.raft) continue;
       n[dutyOf(c)]++;
     }
     return n;
@@ -296,7 +297,7 @@ export class Shipboard {
     const n = {};
     for (const d of DUTIES) n[d] = [];
     for (const c of this.crew) {
-      if (!c.alive || c.captain || c.prisoner || c.raft) continue;
+      if (!c.alive || c.prisoner || c.raft) continue;
       n[dutyOf(c)]?.push(c);
     }
     return n;
@@ -344,7 +345,7 @@ export class Shipboard {
   #gunHands() {
     let n = 0;
     for (const c of this.crew) {
-      if (c.alive && !c.captain && !c.aboard && !c.prisoner && !c.raft && c.job !== 'pump' && c.job !== 'carpenter' && c.job !== 'helm' && c.job !== 'grapple') n++;
+      if (c.alive && !c.aboard && !c.prisoner && !c.raft && c.job !== 'pump' && c.job !== 'carpenter' && c.job !== 'helm' && c.job !== 'grapple') n++;
     }
     return n;
   }
@@ -909,10 +910,10 @@ export class Shipboard {
     const add = (priority, ...slots) => groups.push({ priority, slots });
     const addGun = (priority, ...slots) => groups.push({ priority, slots, partial: true });
     const inflow = this.inflow;
-    // The hands to share out: the captain stays at the wheel, and men who have
-    // boarded the enemy, been taken or are fighting hand to hand aren't to be had.
-    // Men told off to cross to another ship are hers no longer, to be had for anything else.
-    const alive = this.crew.filter((c) => c.alive && !c.captain && !c.aboard && !c.prisoner && !c.raft && !c.fight && !c.swing && !c.transfer);
+    // The hands to share out, the captain among them: men who have boarded the
+    // enemy, been taken or are fighting hand to hand aren't to be had. Men told
+    // off to cross to another ship are hers no longer, to be had for anything else.
+    const alive = this.crew.filter((c) => c.alive && !c.aboard && !c.prisoner && !c.raft && !c.fight && !c.swing && !c.transfer);
     // Posts held by men fighting hand to hand on her deck: they keep them, and
     // nobody else is sent to them.
     const held = new Set();
@@ -931,18 +932,12 @@ export class Shipboard {
       return i < 0 ? DUTIES.length : i;
     };
 
-    // The helm before all else. The captain keeps it himself while he lives.
-    const helm = slot('helm', 'helm', this.plan.helm.stand, 0, this.helm, 'helm');
-    const cap = this.captain;
-    if (cap.alive) {
-      cap.task = helm;
-      cap.job = 'helm';
-    } else {
-      add(-DUTIES.length - 1, helm);
-    }
+    // The helm, in its place in the captain's order (the head of it, unless he
+    // moves it). He takes it himself whenever he can (below).
+    add(rank('helm'), slot('helm', 'helm', this.plan.helm.stand, 0, this.helm, 'helm'));
 
     // Alongside the enemy with grappling ordered: hands to the rail nearest her
-    // with the irons, next after the helm, to throw them and hold on.
+    // with the irons, before any duty, to throw them and hold on.
     if (grapple) {
       const at = this.plan.spot(grapple.x, grapple.y);
       const along = Math.abs(at.y) >= this.plan.halfWidth(at.x) - 1.6; // on her side, not her stern or bow
@@ -1105,17 +1100,22 @@ export class Shipboard {
     // keeps his post: nobody takes it from him while he fights.
     const filled = new Set(held);
     const free = [];
-    // An empty helm can't wait for whoever is left over: the nearest hand drops
-    // what he's doing and runs to the wheel, and his own job goes to another.
+    // The helm, if it's wanted, is the captain's while he's free to take it;
+    // else whoever has it keeps it. An empty helm can't wait for whoever is left
+    // over: the nearest hand drops what he's doing and runs to the wheel, and his
+    // own job goes to another.
     const wheel = byKey.get('helm');
-    if (wheel && !alive.some((c) => c.task?.key === 'helm')) {
-      let near = null;
-      let nd = Infinity;
-      for (const c of alive) {
-        const d = (c.x - wheel.x) ** 2 + (c.y - wheel.y) ** 2;
-        if (d < nd) { nd = d; near = c; }
+    if (wheel) {
+      let man = alive.includes(this.captain) ? this.captain : alive.find((c) => c.task?.key === 'helm');
+      if (!man) {
+        let nd = Infinity;
+        for (const c of alive) {
+          const d = (c.x - wheel.x) ** 2 + (c.y - wheel.y) ** 2;
+          if (d < nd) { nd = d; man = c; }
+        }
       }
-      if (near) near.task = wheel;
+      for (const c of alive) if (c !== man && c.task?.key === 'helm') c.task = null;
+      if (man) man.task = wheel;
     }
     for (const c of alive) {
       const t = c.task && byKey.get(c.task.key);
@@ -1127,15 +1127,18 @@ export class Shipboard {
         free.push(c);
       }
     }
-    // The nearest free hand takes each unfilled job.
+    // The nearest free hand takes each unfilled job; the captain stays aboard his
+    // own ship, so he never joins a boarding party.
     for (const t of chosen) {
       if (filled.has(t.key) || !free.length) continue;
-      let best = 0;
+      let best = -1;
       let bd = Infinity;
       free.forEach((c, i) => {
+        if (c.captain && t.job === 'board') return;
         const d = (c.x - t.x) ** 2 + (c.y - t.y) ** 2;
         if (d < bd) { bd = d; best = i; }
       });
+      if (best < 0) continue;
       const c = free.splice(best, 1)[0];
       c.task = t;
       c.job = t.job;
@@ -1154,12 +1157,12 @@ export class Shipboard {
 
   /**
    * The captain's order of duties as it stands while she's about to founder:
-   * boarding and repelling boarders where he put them if that's above the
-   * pumps, then the pumps, leaks and pump repairs, then everything else.
+   * the helm, boarding and repelling boarders where he put them if that's above
+   * the pumps, then the pumps, leaks and pump repairs, then everything else.
    */
   #foundering(save) {
     const pumps = this.duties.indexOf(save[0]);
-    const fight = this.duties.filter((d, i) => (d === 'boarding' || d === 'repel') && i < pumps);
+    const fight = this.duties.filter((d, i) => (d === 'helm' || d === 'boarding' || d === 'repel') && i < pumps);
     const saving = this.duties.filter((d) => save.includes(d));
     return [...fight, ...saving, ...this.duties.filter((d) => !fight.includes(d) && !saving.includes(d))];
   }

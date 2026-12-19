@@ -226,13 +226,15 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   11. the oars (on a galley or gunboat)
   12. muskets, and standing by the idle guns
 
-  While grappling, four hands hold the grapples, straight after the helm. You can change the order of the rest with
-  the **crew orders** on the condition panel. A ship about to founder puts her pumps and repairs first, unless you've
-  put boarding or repelling above the pumps. Below half her complement there aren't enough hands to work the sails,
+  While grappling, four hands hold the grapples before all of these. You can change the order, the helm's place
+  too, with the **crew orders** on the condition panel. A ship about to founder puts her pumps and repairs first,
+  unless you've put the helm, boarding or repelling above the pumps. Below half her complement there aren't enough hands to work the sails,
   and she slows.
 * **The helm.** A ship answers her helm only while a man stands at the wheel. With nobody there she runs straight on,
-  whatever was plotted. The captain steers her himself; when he falls ("Captain killed!", "Helm unmanned!") the
-  nearest hand runs to the wheel, which takes a second or two.
+  whatever was plotted. The captain steers her himself, and shows under the helm in the crew orders with his name
+  and fighting strength; when he falls ("Captain killed!", "Helm unmanned!") the nearest hand runs to the wheel,
+  which takes a second or two. Put the helm low in the crew orders and, when hands run short, nobody steers her: the
+  captain works wherever he's needed, like any hand (but never joins a boarding party).
 * **Surgeons.** A spare hand kneels by each of the fallen on her deck and works on him for 6 seconds (two turns).
   Half the time the man comes round; otherwise the surgeon shoves the body over the side. A man brought round isn't
   what he was:

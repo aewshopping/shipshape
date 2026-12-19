@@ -49,6 +49,7 @@ function pumpName(b, p) {
 }
 /** Each duty in the crew orders: its icon and name. */
 const DUTY_INFO = {
+  helm: { icon: '☸️', name: 'Helm' },
   pumps: { icon: '💧', name: 'Pumps' },
   boarding: { icon: '⚔️', name: 'Boarding party' },
   repel: { icon: '🛡️', name: 'Repel boarders' },

@@ -65,12 +65,14 @@ code is expected to match it.
 * **The deck plan is the damage model.** `shipboard.js` holds each ship's guns, crew (her complement, each with a job), pumps, holes,
   masts and water. A ball that hits is traced across the plan in the ship's own frame: who it kills, which gun it
   dismounts, which hole it opens. `shipArt.js` only draws that state.
-* **The helm comes first.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`):
-  `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `#assign` puts the captain (`board.captain`,
-  crew id 0, `c.captain`) at the helm while he lives; after that the helm is the most urgent job, and
-  the nearest hand is pulled off whatever he was doing to take it. `HELM` in `config.js` places the wheel. The
-  captain counts in `crewAlive` but not in `dutyCounts` or the hands free for the guns. `Combat` emits `captain` when
-  he falls and `helm` whenever the wheel is left unmanned.
+* **The helm is a duty.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`):
+  `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `helm` heads `DUTIES` and the captain may move
+  it like any duty; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
+  her crew, `c.captain`) takes it whenever he's free; else whoever had it keeps it, else the nearest hand is pulled
+  off whatever he was doing. The captain is one of the hands `#assign` shares out (in `dutyCounts`/`dutyCrew` at
+  whatever he's doing), but never takes a boarding party's slot, and never goes in a transfer. Kept above the pumps
+  by the captain, the helm stays there when she founders (`#foundering`). `HELM` in `config.js` places the wheel.
+  `Combat` emits `captain` when he falls and `helm` whenever the wheel is left unmanned.
 * **Pixel art, baked once.** Everything on the map is pixel art in the colours of `palette.js` (ramps, dark to
   light, added to freely; no half-transparent pixels, and no outlines). Every picture is painted once, at start-up, into a few sheets
   (`bake` in `sprites.js`, `bakeCrew` in `crewArt.js`, about a third of a second on a desktop; each other form of ship's

@@ -385,9 +385,10 @@ export const HOLD = Object.freeze({
 
 /**
  * The crew's duties in the order her captain wants them filled, most urgent
- * first: hands go to the first that needs them, and on down the list. The helm
- * and, once she's alongside the enemy with grappling ordered, the grapples
- * come before them all and aren't in the list. A captain may reorder them
+ * first: hands go to the first that needs them, and on down the list. Once
+ * she's alongside the enemy with grappling ordered, the grapples come before
+ * them all and aren't in the list. `helm` is the man at the wheel, the captain
+ * himself while he can be. A captain may reorder them
  * (the crew orders on her condition panel); both ships start with this order,
  * and the computer shifts it each turn to what she needs (`planDuties` in
  * ai.js, `AI_DUTIES`). Whatever the order, once she's about to founder the
@@ -400,7 +401,7 @@ export const HOLD = Object.freeze({
  * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas;
  * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail.
  */
-export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets']);
+export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets']);
 
 /**
  * The oars of a galley or gunboat. A bench to each pair, along her waist; a man at each oar pulls by his
