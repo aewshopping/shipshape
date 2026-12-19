@@ -103,7 +103,8 @@ function yields(s, nx, ny, t) {
  * middles, so a ship held by her stern or bow swings about it as well as
  * being drawn along. Each gives way as a ship does in the water: freely along
  * her keel, hardly at all sideways, and slowly round, so two ships straining
- * against each other stand still rather than spin.
+ * against each other stand still rather than spin; and the lighter the more,
+ * so a ship of the line draws a gunboat to her and hardly stirs herself.
  */
 function haul(a, pa, b, pb, rope, dt) {
   const wa = toWorld(a, pa.x, pa.y);
@@ -117,15 +118,17 @@ function haul(a, pa, b, pb, rope, dt) {
   // How far round each iron sits from its ship's middle, across the line: what turns her.
   const ya = yields(a, nx, ny, (wa.x - a.x) * ny - (wa.y - a.y) * nx);
   const yb = yields(b, nx, ny, (wb.x - b.x) * ny - (wb.y - b.y) * nx);
-  const k = (d - rope) / (ya.give + yb.give);
+  const ga = a.giveTo(b);
+  const gb = b.giveTo(a);
+  const k = (d - rope) / (ga * ya.give + gb * yb.give);
   const most = GRAPPLE.maxSwing * dt;
   const clamp = (x) => Math.max(-most, Math.min(most, x));
-  a.x += ya.move.x * k;
-  a.y += ya.move.y * k;
-  a.heading += clamp(ya.turn * k);
-  b.x -= yb.move.x * k;
-  b.y -= yb.move.y * k;
-  b.heading -= clamp(yb.turn * k);
+  a.x += ya.move.x * ga * k;
+  a.y += ya.move.y * ga * k;
+  a.heading += clamp(ya.turn * ga * k);
+  b.x -= yb.move.x * gb * k;
+  b.y -= yb.move.y * gb * k;
+  b.heading -= clamp(yb.turn * gb * k);
 }
 
 /** Is he still in the fight: alive, not taken, not adrift? */
@@ -520,11 +523,20 @@ export class Boarding {
       haul(la, link.la, lb, link.lb, link.rope, dt);
       // Hauled gently together, too slowly for a blow: alongside, as if they'd touched.
       if (!link.alongside && gap.dist <= GRAPPLE.rest + 0.5 && rel < RAM.minClosing) link.alongside = true;
-      // The way the two ships make together, as one: half the sum of each one's own way.
+      // The way the two ships make together, as one: each one's own way weighed by her mass
+      // (half each between equals; a ship of the line carries a gunboat along at nearly her own).
+      const total = la.mass + lb.mass;
+      const wa = la.mass / total;
+      const wb = lb.mass / total;
       link.vel = {
-        x: (la.ownSpeed * Math.cos(la.heading) + lb.ownSpeed * Math.cos(lb.heading)) / 2,
-        y: (la.ownSpeed * Math.sin(la.heading) + lb.ownSpeed * Math.sin(lb.heading)) / 2,
+        x: la.ownSpeed * Math.cos(la.heading) * wa + lb.ownSpeed * Math.cos(lb.heading) * wb,
+        y: la.ownSpeed * Math.sin(la.heading) * wa + lb.ownSpeed * Math.sin(lb.heading) * wb,
       };
+      // How fast that way carries each hull sideways through the water, weighed by her mass: what
+      // drags locked ships to a stop (`RAM.sideDrag`). A gunboat on a ship of the line's bows,
+      // shoved broadside, drags at her only a little; an equal hull hanging across her, hard.
+      const across = (s) => Math.abs(-link.vel.x * Math.sin(s.heading) + link.vel.y * Math.cos(s.heading));
+      link.across = across(la) * wa + across(lb) * wb;
       // Locked by a ram they're one at once; grappled, from when the hulls meet.
       link.grip = link.ram ? 1 : link.alongside ? Math.min(1, link.grip + GRAPPLE.match * dt) : 0;
       link.crossable = gap.dist <= GRAPPLE.cross;

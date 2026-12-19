@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE } from './config.js';
+import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { lightened } from './shipyard.js';
@@ -178,6 +178,20 @@ export class Ship {
     return this.board.floodFrac;
   }
 
+  /** Her weight in the water against a frigate's as built (`SHIPYARD`): lighter for every gun or mast gone over the side. */
+  get mass() {
+    return this.stats.mass ?? 1;
+  }
+
+  /**
+   * How readily she gives to another hull bearing on her (a blow, a line, a ram's lock), against how two equal
+   * ships give: exactly 1 between equals, nearly 2 for a gunboat against a ship of the line, a fraction for the
+   * ship of the line. Twice the other's share of their weight together.
+   */
+  giveTo(other) {
+    return (2 * other.mass) / (this.mass + other.mass);
+  }
+
   get crewFrac() {
     return this.board.crewAlive / this.complement;
   }
@@ -337,9 +351,17 @@ export class Ship {
       }
       // Lashed alongside the enemy (or locked by a ram), hulls grinding and lines straining,
       // she loses way steadily, whatever her sails would give her, until she lies still.
-      // Grappled but not yet alongside, she keeps her way: a line can't push.
+      // Grappled but not yet alongside, she keeps her way: a line can't push. Locked by a ram, the
+      // hull fouling her checks her by its weight against hers (a ship of the line carries a gunboat
+      // on her bows, while the gunboat is brought up all standing), and the water bearing on
+      // whichever hull is carried sideways drags them both (`link.across`, weighed by mass).
       if (this.lash?.alongside) {
-        this.lashWay = Math.max(0, Math.min(this.lashWay ?? this.speed, this.speed) - GRAPPLE.brake * dt);
+        const link = this.lash;
+        const other = link.a === this ? link.b : link.a;
+        const brake = link.ram
+          ? GRAPPLE.brake * this.giveTo(other) + RAM.sideDrag * (link.across ?? 0)
+          : GRAPPLE.brake;
+        this.lashWay = Math.max(0, Math.min(this.lashWay ?? this.speed, this.speed) - brake * dt);
         v = Math.min(v, this.lashWay);
       } else {
         this.lashWay = null;

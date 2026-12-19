@@ -546,11 +546,18 @@ export const RAM = {
   strikerBow: 8,        // a striking point further forward than this (local x) counts as the prow
   scrapeMult: 0.12,     // a hull side or stern striking something is only a scrape
   rammerShare: 0.12,    // fraction of the damage the rammer's own bow takes
-  // Momentum: along the line of the blow both hulls come to one speed, as two equal ships meeting
-  // dead (head to head both stop; into her side, the rammer keeps half her way and shoves her aside
-  // with the rest). Then the rammer's bow crushes in, costing her this share of the way she has
-  // left for each unit of severity (a full-power ram into a side stops her dead).
+  // Momentum: along the line of the blow both hulls come to one speed, weighed by their mass (two equal
+  // ships head to head both stop; into an equal's side, the rammer keeps half her way and shoves her
+  // aside with the rest; a ship of the line into a gunboat's side hardly checks). Then the rammer's bow
+  // crushes in, costing her this share of the way she has left for each unit of severity, against an
+  // equal hull (a full-power ram into an equal's side stops her dead); a lighter hull costs her less,
+  // a heavier more (`giveTo`).
   crush: 1.0,
+  // Locked by a ram, the water bearing on a hull carried sideways drags both ships: per second, the way
+  // they lose for each unit / second of their shared way across each keel, weighed by mass (two equal
+  // ships, one hanging square across the other's bows and carried at 6, lose 6 a second on top of
+  // GRAPPLE.brake; a ship of the line carrying a gunboat broadside at 12, under 3).
+  sideDrag: 2,
   tangleAt: 0.1,        // a ram this hard (the share of maxDamage it would do square into a side: about 6 units / s
                         // closing) locks the hulls together, whatever face it strikes, for
   tangleTurns: 1,       // the rest of that turn and this many more: they drift as one, and men can cross

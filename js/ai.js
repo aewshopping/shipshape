@@ -321,7 +321,7 @@ function shotValue(shooter, side, target, ammo, targetShip, bore = 1) {
   return rangeMult(a.dist) * faceMult(target, shooter) * useful;
 }
 
-/** Estimated ram damage if `a`'s prow is inside `b` at these poses. */
+/** Estimated ram damage if `a`'s prow is inside `b` at these poses, as between equal ships. */
 function ramValue(a, b) {
   const fx = Math.cos(a.heading);
   const fy = Math.sin(a.heading);
@@ -397,12 +397,13 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
       if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo[side], foe, me.board.bore(side));
       if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo[side], me, foe.board.bore(side));
     }
+    // A ram tells as the hulls weigh against each other: a heavy bow does the more, a light the less.
     if (!rammed) {
-      const r = ramValue(pm, pf);
+      const r = ramValue(pm, pf) * foe.giveTo(me);
       if (r > 0) { score += r * 0.6 * aggression; rammed = true; }
     }
     if (!gotRammed) {
-      const r = ramValue(pf, pm);
+      const r = ramValue(pf, pm) * me.giveTo(foe);
       if (r > 0) { score -= r * 0.8 * fear; gotRammed = true; }
     }
   }

@@ -327,10 +327,10 @@ code is expected to match it.
 * **Lashed ships move as one, once alongside.** A line holds in tension only: until the hulls first meet
   (`link.alongside`, set by `#collisions` on contact, by a ram lock, or in `#pair` when hauled together slower than
   `RAM.minClosing`) the rope shortens to the span at once and `haul` pulls only when taut, `grip` stays 0 and there's
-  no brake, so a grappled ship keeps her way and can still ram. Then `link.vel` is the mean of both ships' own way (`ownSpeed` along each heading);
+  no brake, so a grappled ship keeps her way and can still ram. Then `link.vel` is the mean of both ships' own way (`ownSpeed` along each heading), weighed by mass;
   `Ship.velocity`/`#way` blend her own way toward it by `link.grip` (1 at once for a ram lock), so lashed ships make
   the same way whichever way each points. While `ship.lash` is alongside, `Ship.step` caps her speed with `lashWay`,
-  which falls by `GRAPPLE.brake` a second to nothing, so lashed ships come steadily to a stop whatever their orders
+  which falls by `GRAPPLE.brake` a second to nothing (and, locked by a ram, by `RAM.sideDrag` × `link.across`), so lashed ships come steadily to a stop whatever their orders
   (the planned speed of the next turn starts from it too). `haul` gives a pull mostly fore and aft (`GRAPPLE.sideGive`,
   `swingGive`) and caps the swing (`maxSwing`); irons re-seat (`reseat`) when a line would run round a hull. Ships
   carry no turning momentum: heading changes only by the helm (×`GRAPPLE.helm` while lashed) and these pulls.
@@ -339,9 +339,16 @@ code is expected to match it.
 * **Crossing** is a swing (`#swingOver`, `#swings`): `c.swing` (`t`, start and landing in the destination deck's
   frame) while he flies; he's reckoned aboard from the start, but anything that moves, targets or kills men on a deck
   skips `c.swing`, and `shipArt` draws him lifted on a line (`#swingPose`).
-* **Ram momentum** (`combat.js` `shareMomentum`): along the rammer's heading both ships come to the mean speed
-  (what changes along a ship's heading goes into `impact`, what changes across it into `push`), then the rammer's
-  `impact` is cut by `RAM.crush` × the damage done.
+* **Ram momentum** (`combat.js` `shareMomentum`): along the rammer's heading both ships come to their mean speed
+  weighed by mass (`ship.mass`, `stats.mass`, a frigate as built 1, lighter as guns and spars go over the side), so
+  momentum is kept (what changes along a ship's heading goes into `impact`, what changes across it into `push`);
+  then the rammer's `impact` is cut by `RAM.crush` × the blow × `giveTo(struck)`. `ship.giveTo(other)` (twice
+  the other's share of their mass, exactly 1 between equals) is how readily she gives to another hull: `ramDamage`
+  is the blow between equals, and each hull takes it times her `giveTo` the other (the struck hull's `severity`, the
+  rammer's `recoil` for her own bow's leak and a scrape's); the AI's `evaluate` weighs rams the same way.
+  It also shares out `parted`'s push, `haul`'s pull and, in a ram lock, `GRAPPLE.brake`; `link.vel` is weighed by
+  mass too. In a ram lock `link.across` (the shared way across each keel, weighed by mass) drags both ships by
+  `RAM.sideDrag` on top of the brake. Between equal ships all but that drag is bit for bit the old even split.
 * **Crew pace.** `CREW.runSpeed` is how fast men move on deck and `CREW.animRate` the pace of their drawn movements
   (gait, swings, heaves, pump beat); both are slowed so a boarding can be watched. The work itself (loading,
   pumping, plugging) has its own rates: don't tie those to either.
@@ -591,7 +598,8 @@ There is no test suite. Check changes in two ways.
      yet to set against her size: the ship of the line beats the frigate 18 in 20 (though the frigate, at 25 to her
      19, can run), the frigate the brig about 2 in 3 and every smaller hull nearly always, the brig the galley 4 in 5
      and the gunboat nearly always, the galley the sloop about 5 in 6 (often by boarding) and the gunboat 9 in 10, and
-     the sloop the gunboat 4 in 10 to the gunboat's 3 (a quarter undecided). Since a ship no longer strikes for want of
+     the sloop the gunboat about 5 in 10 to the gunboat's 3.5 (since rams weigh the ships, the lighter gunboat's
+     ram tells less; before, the gunboat had it about 5 to 3.5). Since a ship no longer strikes for want of
      guns, an unarmed gunboat runs from an armed one for her escape zone: about 1 gunboat duel in 3 ends with one
      getting clear away. The AI never escapes by mistake (no armed ship got away in 30 three-a-side frigate battles).
      Mirror duels come out even and last 13 (galleys, boarding) to 30 turns (ships of
