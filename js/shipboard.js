@@ -1135,8 +1135,8 @@ export class Shipboard {
       addSome(priority, ...slots);
     }
 
-    // Swabbers: bailing with buckets while she's nearly full, the waist first, as many
-    // as her hatches allow; then up to four at the rail where each
+    // Swabbers: bailing with buckets while she's nearly full, every man that's
+    // left, the waist first; then up to four at the rail where each
     // fallen mast hangs, to cut it away (fewer take longer).
     if (this.bailOn) {
       this.#bailSpots().forEach((p, i) => add(rank('swabbers') + i * 1e-4, slot(`bl${i}`, 'swabber', p.x, p.y, p, 'swabbers')));
@@ -1353,9 +1353,10 @@ export class Shipboard {
   }
 
   /**
-   * Where her bailers stand, the first nearest her middle: along both rails,
-   * just inboard, `BAIL.spacing` apart, `BAIL.most` places in all. Each place is the target of the man
-   * bailing at it (`bail`).
+   * Where her bailers stand, as many as she has men: along both rails, just
+   * inboard, `BAIL.spacing` apart, then in rows further in toward her middle
+   * line, the places nearest her waist and her rails first. Each place is the
+   * target of the man bailing at it (`bail`).
    */
   #bailSpots() {
     if (this.bailAt) return this.bailAt;
@@ -1363,10 +1364,13 @@ export class Shipboard {
     const mid = (L.stern + L.stem) / 2;
     const out = [];
     for (let x = L.stern + 2; x <= L.stem - 3; x += BAIL.spacing) {
-      for (const side of [-1, 1]) out.push({ bail: true, x, y: side * Math.max(0.5, this.plan.halfWidth(x) - BAIL.inboard), d: Math.abs(x - mid) });
+      const hw = this.plan.halfWidth(x);
+      for (let row = 0, inboard = BAIL.inboard; hw - inboard >= 0.4 || row === 0; row++, inboard += BAIL.spacing) {
+        for (const side of [-1, 1]) out.push({ bail: true, x, y: side * Math.max(0.4, hw - inboard), d: Math.abs(x - mid) + row * 4 });
+      }
     }
     out.sort((p, q) => p.d - q.d);
-    return (this.bailAt = out.slice(0, BAIL.most));
+    return (this.bailAt = out);
   }
 
   /** Where swabber `k` stands to cut away fallen mast `m`: along her rail on the side it fell, about its stump. */

@@ -267,9 +267,11 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   stop.
 * **Swabbers** cut away a fallen mast, which hangs over her side until they do: four men take about 6 seconds,
   fewer men longer. It goes over with a splash, and the weight of its spars comes off her (a little quicker to gather
-  way and turn, as with guns over the side). And once her hold is more than **85%** full, up to ten swabbers bail
-  with buckets, each man throwing out about a quarter of what a man at a pump does, until she's back below 85%. On a
-  small ship with hands to spare that can keep her afloat; on a ship of the line it hardly tells. They come where
+  way and turn, as with guns over the side). And once her hold is more than **85%** full, every spare swabber bails
+  with buckets, each man throwing out a twelfth of what a man at a pump does, until she's back below 85%. It takes
+  about 100 men bailing to save a ship of the line from a leak twice what her pumps can clear (more than she
+  carries); a frigate needs 50 and a sloop 25, so bailing buys time more often than it saves her. Hands at the oars
+  make a galley the best bailer. They come where
   the swabbers stand in the crew orders, so put them higher to bail before the guns.
 * **Lost canvas costs turning most of all.** Half her canvas gone leaves about 57% of her top speed but only about
   36% of her turning; losing a frigate's foremast alone more than halves it. Oars steer as well as canvas does. The pale fan shows what she can still reach.

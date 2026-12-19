@@ -400,19 +400,19 @@ export const CUT_AWAY = Object.freeze({
 
 /**
  * Bailing. Once her hold is more than `from` full, her swabbers bail with
- * buckets, each man throwing out a fixed amount of water whatever her size,
- * and no more of them than her hatches allow:
- * on a small ship with hands to spare it can keep her afloat; on a ship of
- * the line it hardly tells. They stop once she's back below the mark.
+ * buckets, every spare man of them, each throwing out a fixed little amount
+ * of water whatever her size: set so a hundred whole men bailing would keep
+ * a ship of the line afloat against a leak twice what her pumps can clear
+ * (more men than she carries). So a big hold gains little by it; a small
+ * one, whose leaks are smaller, more. They stop once she's back below the mark.
  */
 export const BAIL = Object.freeze({
   from: 0.85,           // share of her hold full above which her swabbers start bailing...
   slack: 0.02,          // ...and how far below it the water must fall before they stop (so they don't keep downing buckets)
-  rate: 0.08,           // water per second each whole man bails (a man at a pump throws 0.35)
-  most: 10,             // most men bailing at once, whatever her size: the water comes up through her hatches by
-                        // the bucket, so a big hold gains little by it, a small one much
-  spacing: 1.2,         // deck units between bailers, along both her rails
-  inboard: 0.8,         // deck units inboard of her rail a bailer stands
+  rate: 0.028,          // water per second each whole man bails: a ship of the line's four pumps (2.8) over a hundred men
+                        // (a man at a pump throws 0.35, twelve times as much)
+  spacing: 1.2,         // deck units between bailers, along her rails and in rows inboard of them
+  inboard: 0.8,         // deck units inboard of her rail the first row of bailers stands
 });
 
 /** Water in the hold. The ship founders when it reaches capacity. */
