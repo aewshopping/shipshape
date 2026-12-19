@@ -171,6 +171,8 @@ export class ShipArt {
     this.seen = new WeakMap(); // when each shot streak was first drawn, in seconds of real time
     this.time = 0;
     this.dt = 0;
+    this.oarClock = 0;      // the oars' clock: it runs only while she's under way on the map, not while her captain plans
+    this.was = null;        // where she lay last frame, to tell whether she's moving
     this.rot = 0;
     this.foeAng = null;
   }
@@ -179,6 +181,10 @@ export class ShipArt {
   #begin(ship, rot, time, dt) {
     this.time = time;
     this.dt = dt;
+    const w = this.was;
+    if (w && (w.x !== ship.x || w.y !== ship.y || w.h !== ship.heading)) this.oarClock += dt;
+    if (w) Object.assign(w, { x: ship.x, y: ship.y, h: ship.heading });
+    else this.was = { x: ship.x, y: ship.y, h: ship.heading };
     this.rot = rot;
     const foe = ship.foe;
     this.foeAng = foe && foe.alive ? Math.atan2(foe.y - ship.y, foe.x - ship.x) - ship.heading : null;
@@ -713,7 +719,7 @@ export class ShipArt {
    */
   #stroke(ship) {
     if (ship.speed < 0.5 && Math.abs(ship.turnRate) < 0.01) return null;
-    return (this.time * CREW.animRate * OARS.stroke) % 1;
+    return (this.oarClock * CREW.animRate * OARS.stroke) % 1;
   }
 
   /**
