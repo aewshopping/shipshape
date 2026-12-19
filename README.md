@@ -131,8 +131,8 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 | Brig | 26 long, two square masts, 8 medium guns, 30 hands | a small frigate |
 | Frigate | 34 long, three masts, 10 medium guns, 40 hands | the yardstick |
 | Ship of the line | 44 long, 14 heavy guns and two bow chasers, 70 hands, four pumps | slow and ponderous, but she hits hardest and takes the most |
-| Gunboat | 12 long, 16 oars, a heavy gun in her bow, 22 hands | slow, but ignores the wind and turns on the spot |
-| Galley | 24 long, a lateen mast and 32 oars, a heavy gun and two light ones in her bow, 48 hands | a crowd of boarders under oars and sail |
+| Gunboat | 12 long, 16 oars, an extra heavy gun in her bow, 22 hands | slow, but ignores the wind and turns on the spot |
+| Galley | 24 long, a lateen mast and 32 oars, an extra heavy gun and two heavy ones in her bow, 48 hands | a crowd of boarders under oars and sail |
 
 * **Length.** Build her a gun port a side longer or shorter (a rowing bench, on a galley or gunboat): longer carries
   more guns, hold and berths, but she's slower, gathers way slower and turns wider.
@@ -140,8 +140,10 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   and weigh least; heavy ones (24-pounders) open the worst holes but need a broad hull (a frigate's or a ship of the
   line's) and three hands each. Every gun in her broadsides is one weight. Each gun's weight slows her and widens her
   turn, the more the further from her middle it stands.
-* **Bow guns.** The ship of the line's two chasers and the oared hulls' slide gun fire straight ahead (20° either
-  way), round shot only, when you order her to fire as she bears.
+* **Bow guns.** The ship of the line's two chasers and the oared hulls' bow guns fire straight ahead (20° either
+  way) when you order her to fire as she bears. The chasers take round shot only. A galley's or gunboat's bow guns
+  are all she has, led by an extra heavy slide gun (a 36-pounder, opening the worst hole of any), and take any shot:
+  both her shot buttons choose it, in the bow guns' white.
 * **Crew.** Up to her berths. Too few for her guns, sails, pumps and helm and some guns go unmanned; on a galley or
   gunboat the oars get whoever is left.
 * **Oars.** A galley or gunboat is rowed by her hands at the oars: the fewer rowers, the slower she goes. With a
@@ -184,8 +186,8 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   course and speed, so a turn or change of speed can still make him miss.
 * **Hold steady.** Firing in a hard turn scatters the shot, and shot spreads more at long range. Close shot hits
   lower, smashes further across the deck and kills more men. Balls fall into the sea just past maximum range.
-* **Ammunition.** Each side has its own shot button, port on the left (**A**), starboard on the right (**D**). Each
-  steps through:
+* **Ammunition.** Each side has its own shot button, port on the left (**A**), starboard on the right (**D**) (on a
+  galley or gunboat, either changes her bow guns' shot). Each steps through:
   * **Round shot:** aimed at the hull. A low hit can hole her below the waterline, though about a third of those bury
     themselves in her planking without a leak. Higher hits smash across the deck, killing crew and dismounting guns.
   * **Chain shot:** fired high into the rigging. It shreds sails (nearly six times what round shot does) and brings

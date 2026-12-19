@@ -9,6 +9,7 @@
   --sail: #fff4dc;
   --port: #ff5d5d;
   --starboard: #3fe08a;
+  --bow: #f2ecd8;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -464,6 +465,7 @@ body.deck-open .card-open { transform: rotate(180deg); }
 }
 .ammo-btn.port { border-color: var(--port); }
 .ammo-btn.starboard { --side: var(--starboard); border-color: var(--starboard); }
+.ammo-btn.bow { --side: var(--bow); border-color: var(--bow); } /* a galley's or gunboat's bow guns: a masthead light's white, as their arc */
 .ammo-btn[data-kind="chain"] { background: #4b3a6e; }
 .ammo-btn[data-kind="grape"] { background: #2f5a3a; }
 .ammo-btn.warn { border-color: var(--gold); }
@@ -1987,6 +1989,7 @@ body.title #deck-panel { display: none; }
 .ammo-btn.robot,
 .ammo-btn.robot.port,
 .ammo-btn.robot.starboard,
+.ammo-btn.robot.bow,
 .ammo-btn.robot.warn { --side: rgba(255, 255, 255, 0.55); border-color: rgba(255, 255, 255, 0.3); }
 .fire-btn.robot:disabled { opacity: 0.85; }
 

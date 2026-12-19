@@ -62,7 +62,8 @@ export function fit(design) {
   const d = { ...design };
   const [lo, hi] = lengthRange(h);
   d.extra = Math.max(lo, Math.min(hi, Math.round(d.extra ?? 0)));
-  if (!GUN_WEIGHTS[d.gunWeight] || h.beam < GUN_WEIGHTS[d.gunWeight].beam) d.gunWeight = 'light';
+  const w = GUN_WEIGHTS[d.gunWeight];
+  if (!w || w.slideOnly || h.beam < w.beam) d.gunWeight = 'light';
   d.guns = h.oars ? 0 : Math.max(0, Math.min(2 * portsOf(d).length, 2 * Math.floor((d.guns ?? 0) / 2)));
   d.bow = !!h.chasers && !!d.bow;
   d.crew = Math.max(1, Math.min(measure(d).berths, Math.round(d.crew ?? 1)));
@@ -93,10 +94,11 @@ function measure(design) {
   if (design.bow) weigh(Y.chaserX * L, 2 * CHASER.mass);
   const slide = GUN_WEIGHTS[SLIDE.weight];
   if (h.slide) weigh(Y.slideX * L, slide.mass);
-  for (let i = 0; i < (h.flank ?? 0); i++) weigh(Y.slideX * L, GUN_WEIGHTS.light.mass);
+  const flank = GUN_WEIGHTS[SLIDE.flank];
+  for (let i = 0; i < (h.flank ?? 0); i++) weigh(Y.slideX * L, flank.mass);
   // Hands to work her, and the men left over for the oars.
   const gunHands = stations.length * gun.crew + (design.bow ? CHASER.crew : 0) + (h.slide ? slide.crew : 0)
-    + (h.flank ?? 0) * GUN_WEIGHTS.light.crew;
+    + (h.flank ?? 0) * flank.crew;
   const sailHands = h.masts.length ? Math.max(1, Math.round(rig.hands * cloth)) : 0;
   const working = gunHands + HOLD.pumpCrew * h.pumps + sailHands + Y.helm;
   const oars = oarsOf(design);
@@ -197,13 +199,13 @@ export function planOf(design) {
   return plan;
 }
 
-/** Her bow guns, each `{ y, weight }`: a pair of light chasers, or an oared hull's slide gun and the light guns beside it. */
+/** Her bow guns, each `{ y, weight }`: a pair of light chasers, or an oared hull's slide gun and the guns beside it. */
 function bowGunsOf(design) {
   const h = HULLS[design.hull];
   const out = [];
   if (design.bow && h.chasers) out.push(...[-1, 1].map((s) => ({ y: s * Y.chaserY, weight: 'light' })));
   if (h.slide) out.push({ y: 0, weight: SLIDE.weight });
-  for (let i = 0; i < (h.flank ?? 0); i++) out.push({ y: (i % 2 ? 1 : -1) * Y.flankY * (1 + Math.floor(i / 2)), weight: 'light' });
+  for (let i = 0; i < (h.flank ?? 0); i++) out.push({ y: (i % 2 ? 1 : -1) * Y.flankY * (1 + Math.floor(i / 2)), weight: SLIDE.flank });
   return out;
 }
 

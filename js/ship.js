@@ -33,10 +33,12 @@ export class Ship {
     this.sinkTime = 0;     // seconds of simulation since sinking began
     this.foe = null;       // the nearest enemy ship, so the crew know which guns to load first
     this.foes = null;      // every enemy ship still fighting, nearest first (set by Combat each step)
-    // Which shot the crews load into each battery (her bow guns fire round
-    // shot only). Guns, crew, water and masts live on the deck plan.
+    // Which shot the crews load into each battery (a ship of the line's bow chasers fire round shot only; a hull
+    // whose guns are all in her bow loads them with any). Guns, crew, water and masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
     if (stats.plan?.bowGuns?.length) this.ammo[BOW] = 'round';
+    /** Her guns are all in her bow (a galley or gunboat): both shot buttons choose theirs, as one. */
+    this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight);
     // His ship and her colours, wherever he is.
     for (const c of this.board.crew) {
@@ -125,13 +127,17 @@ export class Ship {
     return { x: Math.cos(this.heading), y: Math.sin(this.heading) };
   }
 
-  /** Unit vector pointing out of the given side. Starboard is to the right of the bow. */
   /** Which way a battery's guns point, in the world: out of her side, or for her bow guns along her keel. */
   sideNormal(side) {
     const s = Math.sin(this.heading);
     const c = Math.cos(this.heading);
     if (side === BOW) return { x: c, y: s };
     return side === 'starboard' ? { x: -s, y: c } : { x: s, y: -c };
+  }
+
+  /** The battery whose shot a side's shot button chooses: that broadside's, or on a ship whose guns are all in her bow, theirs. */
+  shotBattery(side) {
+    return this.bowOnly ? BOW : side;
   }
 
   /** Whether a battery is ordered to fire as she bears (`orders`, by default those she sails under): her bow guns fire whenever either broadside may. */

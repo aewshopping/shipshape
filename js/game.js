@@ -1,6 +1,6 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, AMMO, SIDES, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, knotsOf } from './config.js';
+import { TURN_TIME, SIM_STEP, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, knotsOf } from './config.js';
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
@@ -68,7 +68,7 @@ function savedDesign(d) {
   if (!d || typeof d !== 'object' || !HULLS[d.hull]) return fit(designOf('frigate'));
   const pick = {};
   for (const k of ['extra', 'guns', 'crew']) if (Number.isFinite(d[k])) pick[k] = d[k];
-  if (GUN_WEIGHTS[d.gunWeight]) pick.gunWeight = d.gunWeight;
+  if (GUN_WEIGHTS[d.gunWeight] && !GUN_WEIGHTS[d.gunWeight].slideOnly) pick.gunWeight = d.gunWeight;
   if (typeof d.bow === 'boolean') pick.bow = d.bow;
   return fit(designOf(d.hull, pick));
 }
@@ -1185,9 +1185,9 @@ export class Game {
   #announceAmmo(ship, before) {
     const at = this.#project(ship.x, 0, ship.y);
     let line = 0;
-    for (const side of SIDES) {
+    for (const side of ship.board.batteries) {
       if (ship.ammo[side] === before[side]) continue;
-      const name = side === 'port' ? 'Port' : 'Starboard';
+      const name = { port: 'Port', starboard: 'Starboard', bow: 'Bow guns' }[side];
       this.ui.popup(`${name}: ${AMMO[ship.ammo[side]].name.toLowerCase()}!`, at.x, at.y - 50 - 30 * line++, 'sails');
     }
   }
@@ -1429,7 +1429,7 @@ export class Game {
         ship.orders.transfers = plan.transfers;
         ship.robot = plan.robot;
         ship.pressing = plan.pressing;
-        if (this.turn === 1) for (const side of SIDES) if (plan.ammo[side] !== before.ammo[side]) ship.board.rearm(side);
+        if (this.turn === 1) for (const side of ship.board.batteries) if (plan.ammo[side] !== before.ammo[side]) ship.board.rearm(side);
         this.#announceAmmo(ship, before.ammo);
       }
       // Reveal both captains' courses as the ships sail.
@@ -1972,10 +1972,12 @@ export class Game {
    * Switch one battery to the next kind of shot: round, chain, grape. If those guns are
    * already loaded with the other shot they must be drawn and reloaded;
    * the other battery is not affected. Before the first move it's free.
+   * On a ship whose guns are all in her bow, either button turns theirs.
    */
-  toggleAmmo(side) {
+  toggleAmmo(button) {
     if (this.phase !== 'planning' || this.curtain || !this.planner.alive || this.planner.robot) return;
     const p = this.planner;
+    const side = p.shotBattery(button);
     const order = ['round', 'chain', 'grape'];
     p.ammo[side] = order[(order.indexOf(p.ammo[side]) + 1) % order.length];
     if (this.turn === 1) p.board.rearm(side);
@@ -2026,7 +2028,7 @@ export class Game {
       // Show what the guns will look like at the end of the move.
       for (const side of ship.board.batteries) {
         const t = bearing[side];
-        const full = ship.board.reloadTime;
+        const full = ship.board.reloadOf(side);
         if (t != null) reload[side] = Math.max(0, (TURN_TIME - t) / full);
         else {
           const left = ship.readyIn(side) - TURN_TIME;
@@ -2053,18 +2055,21 @@ export class Game {
     this.ui.setFire({ armed, enabled: can && b.workingGuns > 0, robot });
     // On each side's shot button: how many of her guns are loaded and manned, or
     // while none are, the seconds until the next is, with a ring that fills to it.
-    for (const side of SIDES) {
+    // A galley's or gunboat's two buttons both show her bow guns.
+    for (const button of SIDES) {
+      const side = p.shotBattery(button);
       const fighting = p.alive && this.phase !== 'ending' && this.phase !== 'over';
       const ready = fighting ? b.readyCount(side) : 0;
       const wait = fighting ? b.readyIn(side) : Infinity;
       const count = !b.sideGuns(side).length ? '✕' : ready ? String(ready) : Number.isFinite(wait) ? `${Math.ceil(wait)}s` : '–';
-      this.ui.setAmmo(side, {
+      this.ui.setAmmo(button, {
+        bow: side === BOW,
         name: AMMO[p.ammo[side]].name,
         kind: p.ammo[side],
         warn: b.sideGuns(side).some((g) => g.loaded && g.loaded !== p.ammo[side]),
         enabled: can,
         robot,
-        reload: ready ? 1 : Number.isFinite(wait) ? 1 - wait / b.reloadTime : 0,
+        reload: ready ? 1 : Number.isFinite(wait) ? 1 - wait / b.reloadOf(side) : 0,
         count,
         ready: ready > 0,
       });
@@ -2076,9 +2081,9 @@ export class Game {
     });
   }
 
-  /** Drawn range of each battery, which depends on the shot chosen for it (her bow guns' is always round shot's). */
+  /** Drawn range of each battery, which depends on the shot chosen for it (a ship of the line's chasers' is always round shot's). */
   #ranges(ship) {
-    return { port: ammoRange(ship.ammo.port), starboard: ammoRange(ship.ammo.starboard), bow: ammoRange('round') };
+    return { port: ammoRange(ship.ammo.port), starboard: ammoRange(ship.ammo.starboard), bow: ammoRange(ship.ammo.bow ?? 'round') };
   }
 
   /** Re-frame the battle after the panel opens or closes (and rescale the plan's handles). */

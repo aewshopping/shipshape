@@ -67,8 +67,8 @@ Dimensions in world units. "Ports" is gun ports a side as built; oared hulls hav
 | Brig | 26 × 8.2 | square | 2 (0.36, 0.42) | 2 | 4 ports | 8 medium, 30 men |
 | Frigate | 34 × 9.6 | square | 3 (0.36, 0.42, 0.22) | 2 | 5 ports | 10 medium, 40 men (today's ship) |
 | Ship of the line | 44 × 12.4 | square | 3, as the frigate's | 4 | 7 ports | 14 heavy + 2 bow chasers, 70 men |
-| Gunboat | 12 × 4 | none | 0 | 1 | 16 oars | 1 heavy slide gun, 22 men |
-| Galley | 24 × 5.6 | lateen | 1 (0.15) | 1 | 32 oars | 1 heavy slide gun + 2 light, 48 men |
+| Gunboat | 12 × 4 | none | 0 | 1 | 16 oars | 1 extra heavy slide gun, 22 men |
+| Galley | 24 × 5.6 | lateen | 1 (0.15) | 1 | 32 oars | 1 extra heavy slide gun + 2 heavy, 48 men |
 
 Mast size is a share of driving canvas; the frigate's three add up to 1. The gunboat and galley have their own
 hull lines (`lines` in the page, in the same shape as `HULL.lines`). The four sailing hulls use the frigate's lines
@@ -219,7 +219,7 @@ beam, which takes their recoil.
 | Medium (12-pdr) | 0.03 | 2 | ×1 | beam 7.5 | broadside; any shot |
 | Heavy (24-pdr) | 0.05 | 3 | ×1.5 | beam 9.5 | broadside; any shot |
 | Chaser (light long gun) | 0.02 | 2 | ×0.5 | ship of the line, at her bow | ±20° ahead; round shot only |
-| Slide gun (heavy) | 0.05 | 3 | ×1.5 | an oared hull, on her centreline | ±20° ahead; round shot only |
+| Slide gun (extra heavy, 36 lb) | 0.075 | 4 | ×2.2 | an oared hull, on her centreline | ±20° ahead; any shot (later change: was heavy, round only) |
 
 - **Why gun weights:** a hole lets in the same water whatever the ship, but a small hull's hold is small. In a rough
   model of one leak, a single hole from today's gun put the sloop's hold at about 88% at worst against the

@@ -197,21 +197,26 @@ function crowding(me, cmd, consorts, planned) {
  * boat near, no chain: it's made for the rigging and seldom harms a boat.
  */
 function chooseAmmo(me, foe, boatNear = false) {
-  const has = (kind) => SIDES.some((s) => me.ammo[s] === kind);
+  // A galley or gunboat has one battery, her bow guns: what she'd want is what she loads.
+  const batteries = me.bowOnly ? [BOW] : SIDES;
+  const has = (kind) => batteries.some((s) => me.ammo[s] === kind);
   const d = Math.hypot(foe.x - me.x, foe.y - me.y);
   let want = null;
   // Chain shot finds nothing aloft on a ship that never stepped a mast.
-  const chain = !foe.board.masts.length ? false : has('chain')
+  let chain = !foe.board.masts.length ? false : has('chain')
     ? !(foe.sailFrac < 0.6 || foe.floodFrac > 0.6 || foe.speed < me.speed - 1) // one good chain broadside, then back to round
     : foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.floodFrac <= foe.floodFrac;
+  // With one battery, every chain ball is a round shot not fired into her hull, and a galley or gunboat
+  // can't hope to catch a sailing ship by her rigging: she leaves chain to the ships with two.
+  if (me.bowOnly) chain = false;
   if (chain && !boatNear) {
     want = 'chain';
   } else if (foe.crewFrac > 0.3 && d < ammoRange('grape') * (has('grape') ? 1.4 : 0.9)) {
     want = 'grape';
   }
-  for (const s of SIDES) if (me.ammo[s] !== want) me.ammo[s] = 'round';
+  for (const s of batteries) if (me.ammo[s] !== want) me.ammo[s] = 'round';
   if (!want || has(want)) return;
-  const side = SIDES.reduce((a, b) => (me.readyIn(b) > me.readyIn(a) ? b : a));
+  const side = batteries.reduce((a, b) => (me.readyIn(b) > me.readyIn(a) ? b : a));
   me.ammo[side] = want;
 }
 

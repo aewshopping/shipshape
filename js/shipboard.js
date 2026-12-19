@@ -327,6 +327,12 @@ export class Shipboard {
     return GUNS.reload * this.weight.reload;
   }
 
+  /** As `reloadTime`, for one battery: her bow guns load at the pace of the heaviest of them. */
+  reloadOf(side) {
+    if (side !== BOW) return this.reloadTime;
+    return GUNS.reload * Math.max(...this.guns.filter((g) => g.side === BOW).map((g) => g.w.reload), this.weight.reload);
+  }
+
   #loadTime(g) {
     return (g.loaded ? GUNS.switchTime : GUNS.reload) * g.w.reload;
   }

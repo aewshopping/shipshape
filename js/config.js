@@ -119,22 +119,27 @@ export const WIND = Object.freeze({
  * The weights of gun. `mass` a gun (in frigates), `crew` the hands at it, `leak` what a hole from its ball lets in
  * against a medium gun's, `reload` its loading time against a medium gun's (`GUNS.reload`), `beam` the narrowest
  * hull that can take its recoil. A ball of any weight kills men and dismounts guns alike: only the hole differs.
+ * The extra heavy gun is only ever an oared hull's slide gun (`slideOnly`), fired along her keel, never a broadside.
  */
 export const GUN_WEIGHTS = Object.freeze({
   light: Object.freeze({ name: 'Light', pounds: 6, mass: 0.018, crew: 2, leak: 0.5, reload: 0.85, beam: 0 }),
   medium: Object.freeze({ name: 'Medium', pounds: 12, mass: 0.03, crew: 2, leak: 1, reload: 1, beam: 7.5 }),
   heavy: Object.freeze({ name: 'Heavy', pounds: 24, mass: 0.05, crew: 3, leak: 1.5, reload: 1.2, beam: 9.5 }),
+  extraHeavy: Object.freeze({ name: 'Extra heavy', pounds: 36, mass: 0.075, crew: 4, leak: 2.2, reload: 1.4, beam: Infinity, slideOnly: true }),
 });
 
-/** Guns that fire ahead: a pair of light long guns as bow chasers, or a heavy gun on a slide on her centreline. */
+/**
+ * Guns that fire ahead: a pair of light long guns as bow chasers (round shot only), or on an oared hull an extra
+ * heavy gun on a slide on her centreline (`weight`) and heavy guns beside it (`flank`), which take any shot.
+ */
 export const CHASER = Object.freeze({ mass: 0.02, crew: 2, leak: 0.5, arcHalf: 20 * DEG });
-export const SLIDE = Object.freeze({ weight: 'heavy', arcHalf: 20 * DEG });
+export const SLIDE = Object.freeze({ weight: 'extraHeavy', flank: 'heavy', arcHalf: 20 * DEG });
 
 /**
  * The hulls a ship is built on. `length` and `beam` as built; `masts` each at `x` (a share of her length from her
  * middle, forward positive) with `area` its share of a frigate's canvas, `steer` its share of her steering and
  * `yard` how far its canvas spreads either side (as `MASTS`); her `rig`; `pumps`; gun `ports` a side (or `oars`, a
- * pair to a bench, on an oared hull, with `slide` her bow gun and `flank` light guns beside it); `chasers` if she
+ * pair to a bench, on an oared hull, with `slide` her bow gun and `flank` guns beside it, as `SLIDE`); `chasers` if she
  * may mount bow chasers; `flush` if she has no raised quarterdeck or forecastle; `top` how high her hull stands out of
  * the water if not `HULL.top` (a ball passing higher misses her); `lines` her own lines where they
  * aren't the frigate's stretched to her length and beam; and the design she's offered as (`start`).
@@ -426,7 +431,7 @@ export const OARS = Object.freeze({
  * The range the computer's captain likes to lie at, as a share of `GUNS.range`, by the weight of her guns: light
  * guns, whose holes are small, close in to hurt her people; heavy ones can stand off and hole her.
  */
-export const AI_RANGE = Object.freeze({ light: 0.36, medium: 0.45, heavy: 0.52 });
+export const AI_RANGE = Object.freeze({ light: 0.36, medium: 0.45, heavy: 0.52, extraHeavy: 0.55 });
 
 export const AI_DUTIES = Object.freeze({
   leakWater: 0.1,       // share of her hold full that sends the carpenters to the leaks ahead of the surgeons...

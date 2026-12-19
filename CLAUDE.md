@@ -203,12 +203,16 @@ code is expected to match it.
   the fight lies near the line of fire (or just beyond the target). Aim memory is keyed per target only when
   needed, so a duel runs as before.
 * **Batteries.** A ship's `board.batteries` are her broadsides (`SIDES`) and, if her plan has bow guns
-  (`plan.bowGuns`: a ship of the line's pair of chasers, an oared hull's slide gun and the light guns beside it),
+  (`plan.bowGuns`: a ship of the line's pair of chasers, an oared hull's slide gun and the guns beside it, `SLIDE`),
   `BOW`. Anything that fires, bears, trains or mans guns loops over her batteries, not `SIDES`, and goes by
   `facingOf(side)` and `arcOf(side)` (`config.js`; the bow guns ±`CHASER.arcHalf` about the keel), `sideNormal`
-  and `inArc` (`ship.js`). Her bow guns fire round shot only (`ship.ammo.bow`) whenever either broadside is ordered
-  to fire (`ship.ordered`), have no shot button, an arc of their own ahead and a column of tiles at the right of the
-  condition panel. Each gun has its own weight (`g.w`): the chasers are light whatever her broadsides are. A ship
+  and `inArc` (`ship.js`). Her bow guns fire whenever either broadside is ordered to fire (`ship.ordered`), have an
+  arc of their own ahead and a column of tiles at the right of the condition panel. A ship of the line's chasers fire
+  round shot only (`ship.ammo.bow`) and have no shot button; a ship whose guns are all in her bow (`ship.bowOnly`, a
+  galley or gunboat) loads them with any shot, chosen by either shot button (`shotBattery(side)`, both showing them
+  in `--bow` white; `board.reloadOf(side)` for their ring), and the AI never gives her chain. Each gun has its own
+  weight (`g.w`): the chasers are light whatever her broadsides are; the slide gun is `extraHeavy` (`slideOnly`,
+  never offered for a broadside), the galley's guns beside it heavy. A ship
   strikes with `board.strikeGuns` working guns (one, or none if she only ever had one).
 * **Oars** (`OARS` in `config.js`). A galley or gunboat has `plan.benches` (an oar each, the middle pair first) and
   `stats.rowers`, the men she was built to row with. The `oars` duty puts a `rower` at each bench a pair at a time;

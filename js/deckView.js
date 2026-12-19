@@ -378,7 +378,8 @@ export class DeckView {
       box.replaceChildren(...this.gunTiles.map((tile) => tile.el));
     }
     const W = b.weight;
-    const title = `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right: the shot in each, or the seconds until it's loaded; a red cross is dismounted`;
+    const what = ship.bowOnly ? 'Her bow guns, port to starboard' : `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right`;
+    const title = `${what}: the shot in each, or the seconds until it's loaded; a red cross is dismounted`;
     if (box.title !== title) box.title = title;
     const mine = !!this.orders.can(ship);
     const bySpot = new Map(b.guns.map((g) => [g.side + g.index, g]));
@@ -418,8 +419,8 @@ export class DeckView {
       if (tile.t.textContent !== secs) tile.t.textContent = secs;
     }
     const working = b.workingGuns;
-    const ready = mine ? b.readyGuns('port').length + b.readyGuns('starboard').length : b.guns.filter((g) => g.working && g.loaded).length;
-    const label = `${working} of ${b.guns.length} ${b.weight.pounds}-pounders working, ${ready} loaded`;
+    const ready = mine ? b.batteries.reduce((n, side) => n + b.readyGuns(side).length, 0) : b.guns.filter((g) => g.working && g.loaded).length;
+    const label = `${working} of ${b.guns.length} ${ship.bowOnly ? 'guns' : `${b.weight.pounds}-pounders`} working, ${ready} loaded`;
     if (box.getAttribute('aria-label') !== label) box.setAttribute('aria-label', label);
   }
 

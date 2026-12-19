@@ -530,21 +530,23 @@ export class UI {
   }
 
   /**
-   * A side's shot button: a picture of the shot inside a ring that sweeps
-   * round in the side's colour as her next gun loads (`reload`, 0-1), and a
+   * A side's shot button (on a ship whose guns are all in her bow, `bow`, either
+   * is theirs): a picture of the shot inside a ring that sweeps round in the side's colour as her next gun loads (`reload`, 0-1), and a
    * badge (`count`): guns ready to fire, or while none are, the seconds until
    * the next. It glows when a gun on that side is ready, and gets a gold
    * border when guns must be drawn and reloaded with the new shot.
    */
-  setAmmo(side, { name, kind, warn, enabled, reload = 1, count = '', ready = false, robot = false }) {
+  setAmmo(side, { name, kind, warn, enabled, reload = 1, count = '', ready = false, robot = false, bow = false }) {
     const el = this.ammoBtns[side];
     el.disabled = !enabled;
     el.classList.toggle('robot', robot); // her own captain has her guns: no port red or starboard green
+    el.classList.toggle('bow', bow);     // her guns are all in her bow: both buttons are theirs, in their own colour
+    const label = `${bow ? 'Bow guns' : side === 'port' ? 'Port' : 'Starboard'}: ${name}. Tap to change.`;
     if (el.dataset.kind !== kind) {
       el.dataset.kind = kind;
       el.querySelector('.ammo-ico').innerHTML = SHOT_ICONS[kind] ?? SHOT_ICONS.round;
-      el.setAttribute('aria-label', `${side === 'port' ? 'Port' : 'Starboard'}: ${name}. Tap to change.`);
     }
+    if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
     el.classList.toggle('warn', warn);
     el.classList.toggle('ready', ready);
     el.style.setProperty('--reload', Math.max(0, Math.min(1, reload)).toFixed(3));

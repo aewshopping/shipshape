@@ -244,10 +244,10 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
     // Her length goes by her ports (or her oars), so that's what the stepper counts.
     let out = stepper('len', 'Ship length', `Shorten her by ${unit}`, `Lengthen her by ${unit}`);
     if (h.oars) {
-      out += `<div class="pick-ctl"><span class="pick-lab">Guns</span><p class="pick-fixed">A heavy slide gun ahead${h.flank ? `, ${h.flank} light guns beside it` : ''}</p></div>`;
+      out += `<div class="pick-ctl"><span class="pick-lab">Guns</span><p class="pick-fixed">An extra heavy slide gun ahead${h.flank ? `, ${h.flank} heavy guns beside it` : ''}</p></div>`;
     } else {
       out += stepper('guns', 'Guns', 'Two fewer guns', 'Two more guns');
-      out += `<div class="pick-ctl wide"><span class="pick-lab">Gun weight</span><div class="pick-choice">${Object.entries(GUN_WEIGHTS).map(([k, w]) =>
+      out += `<div class="pick-ctl wide"><span class="pick-lab">Gun weight</span><div class="pick-choice">${Object.entries(GUN_WEIGHTS).filter(([, w]) => !w.slideOnly).map(([k, w]) =>
         `<button type="button" data-act="weight" data-w="${k}" aria-pressed="false">${w.name}</button>`).join('')}</div></div>`;
     }
     out += stepper('crew', '<span data-out="berths">Crew</span>', 'Fewer men', 'More men');
