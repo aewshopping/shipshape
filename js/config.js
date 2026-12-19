@@ -39,6 +39,113 @@ export const SHIP = Object.freeze({
   floodSpeedLoss: 0.35, // fraction of top speed lost with a full hold
 });
 
+/**
+ * The shipyard: the numbers that turn a design (her hull, built longer or shorter, her guns and their weight, her
+ * crew) into her stats (`deriveStats` in shipyard.js). Everything is reckoned against the frigate as built, so she
+ * comes out with exactly `SHIP`'s figures, and every other hull scales from her. Mass is in frigates (hers is about
+ * 1), deck area in frigates' decks.
+ */
+export const SHIPYARD = Object.freeze({
+  hullMass: 0.48,       // mass of her hull, for each frigate's deck of area
+  sparMass: 0.06,       // mass of her masts and spars, for each frigate's canvas
+  manMass: 0.004,       // mass of a man, with his water and provisions: men weigh, so filling every berth is a choice
+  // Top speed under sail goes with her drive to this power, (frigate's beam / hers) to this (thin hulls are
+  // faster), and her mass to minus this.
+  speedDrive: 0.5,
+  speedBeam: 0.8,
+  speedMass: 0.3,
+  small: 2,             // the small ship's quickness off the mark: acceleration × (1 + small) / (area + small)
+  berths: 12,           // berths every hull has, so even a small one can carry a boarding party...
+  berthArea: 48,        // ...and so many more for each frigate's deck of area (and one a man an oar on an oared hull)
+  rowPull: 0.01,        // pull of a man at an oar
+  oarSpeed: 0.44,       // speed under oars, as a share of the frigate's top speed, at a pull of 1 a unit of mass...
+  oarLength: 12,        // ...for a hull this long; longer hulls run a little better under oars (by the fourth root)
+  rowDrive: 1.2,        // what the oars' pull counts for against canvas in gathering way
+  turnCap: Math.PI,     // most a ship may turn in a turn, however small and handy
+  shortest: 0.75,       // shortest a hull may be built, against her own length...
+  longest: 1.3,         // ...and longest
+  port: 3.6,            // length of hull to a gun port: a sailing hull is built longer or shorter a port at a time
+  reach: Object.freeze([0.5, 1.5]), // a gun's weight on her turning: a + b × (its distance from her middle ÷ half her length)²
+  chaserX: 0.4,         // bow chasers stand this share of her length forward of her middle...
+  slideX: 0.36,         // ...and a slide gun and its flanking guns this share
+  helm: 1,              // hands at the helm, in the count of hands to work her
+});
+
+/**
+ * Rigs. `drive` is the push of a unit of her canvas, `hands` the hands needed to work it, `turn` how much handier it
+ * makes her. Into the wind (when wind is on): she sails at full speed until she lies within `close` of it, and dead
+ * into it loses `foul` of `WIND.cap` of her sail speed. Square yards fetch up against the shrouds and backed square
+ * sails drive her astern; a fore-and-aft sail is sheeted close in and draws like a wing.
+ */
+export const RIGS = Object.freeze({
+  square: Object.freeze({ name: 'square', drive: 1, hands: 10, turn: 1, close: 67 * DEG, foul: 1 }),
+  fore: Object.freeze({ name: 'fore-and-aft', drive: 0.85, hands: 5, turn: 1.15, close: 45 * DEG, foul: 0.75 }),
+  lateen: Object.freeze({ name: 'lateen', drive: 0.85, hands: 5, turn: 1.15, close: 55 * DEG, foul: 0.85 }),
+  none: Object.freeze({ name: 'none', drive: 0, hands: 0, turn: 1, close: 0, foul: 0 }),
+});
+
+/** The wind, when the battle settings turn it on. */
+export const WIND = Object.freeze({
+  cap: 0.7,             // the most it may take off any ship's sail speed, dead into it; the oars never feel it
+});
+
+/**
+ * The weights of gun. `mass` a gun (in frigates), `crew` the hands at it, `leak` what a hole from its ball lets in
+ * against a medium gun's, `beam` the narrowest hull that can take its recoil.
+ */
+export const GUN_WEIGHTS = Object.freeze({
+  light: Object.freeze({ name: 'Light', pounds: 6, mass: 0.018, crew: 2, leak: 0.5, beam: 0 }),
+  medium: Object.freeze({ name: 'Medium', pounds: 12, mass: 0.03, crew: 2, leak: 1, beam: 7.5 }),
+  heavy: Object.freeze({ name: 'Heavy', pounds: 24, mass: 0.05, crew: 3, leak: 1.5, beam: 9.5 }),
+});
+
+/** Guns that fire ahead: a pair of light long guns as bow chasers, or a heavy gun on a slide on her centreline. */
+export const CHASER = Object.freeze({ mass: 0.02, crew: 2, leak: 0.5, arcHalf: 20 * DEG });
+export const SLIDE = Object.freeze({ weight: 'heavy', arcHalf: 20 * DEG });
+
+/**
+ * The hulls a ship is built on. `length` and `beam` as built; `masts` each at `x` (a share of her length from her
+ * middle, forward positive) with `area` its share of a frigate's canvas; her `rig`; `pumps`; gun `ports` a side (or
+ * `oars`, a pair to a bench, on an oared hull, with `slide` her bow gun and `flank` light guns beside it);
+ * `chasers` if she may mount bow chasers; `lines` her own lines where they aren't the frigate's scaled; and the
+ * design she's offered as (`start`).
+ */
+const SQUARE_RIG = Object.freeze([
+  Object.freeze({ x: 7.5 / 34, area: 0.36 }),
+  Object.freeze({ x: -1 / 34, area: 0.42 }),
+  Object.freeze({ x: -9.5 / 34, area: 0.22 }),
+]);
+export const HULLS = Object.freeze({
+  sloop: Object.freeze({
+    name: 'Sloop', length: 17, beam: 6.2, masts: Object.freeze([Object.freeze({ x: 0.12, area: 0.55 })]), rig: 'fore',
+    pumps: 1, ports: 3, start: Object.freeze({ gunWeight: 'light', guns: 4, crew: 20 }),
+  }),
+  brig: Object.freeze({
+    name: 'Brig', length: 26, beam: 8.2,
+    masts: Object.freeze([Object.freeze({ x: 0.2, area: 0.36 }), Object.freeze({ x: -0.1, area: 0.42 })]), rig: 'square',
+    pumps: 2, ports: 4, start: Object.freeze({ gunWeight: 'medium', guns: 8, crew: 30 }),
+  }),
+  frigate: Object.freeze({
+    name: 'Frigate', length: 34, beam: 9.6, masts: SQUARE_RIG, rig: 'square',
+    pumps: 2, ports: 5, start: Object.freeze({ gunWeight: 'medium', guns: 10, crew: 40 }),
+  }),
+  line: Object.freeze({
+    name: 'Ship of the line', length: 44, beam: 12.4, masts: SQUARE_RIG, rig: 'square',
+    pumps: 4, ports: 7, chasers: true, start: Object.freeze({ gunWeight: 'heavy', guns: 14, crew: 70, bow: true }),
+  }),
+  gunboat: Object.freeze({
+    name: 'Gunboat', length: 12, beam: 4, masts: Object.freeze([]), rig: 'none', pumps: 1, oars: 16, slide: true,
+    lines: Object.freeze({ stern: -5.6, transom: 1.3, run: 3, beam: 2, shoulder: 0.5, stem: 6.4, fine: 1.5 }),
+    start: Object.freeze({ crew: 22 }),
+  }),
+  galley: Object.freeze({
+    name: 'Galley', length: 24, beam: 5.6, masts: Object.freeze([Object.freeze({ x: 0.14, area: 0.15 })]), rig: 'lateen',
+    pumps: 1, oars: 32, slide: true, flank: 2,
+    lines: Object.freeze({ stern: -11.4, transom: 1.6, run: 4, beam: 2.8, shoulder: 2, stem: 12.6, fine: 1.6 }),
+    start: Object.freeze({ crew: 48 }),
+  }),
+});
+
 /** Hull and rigging volumes, in ship-local coordinates (x forward, y starboard, h up). */
 export const HULL = {
   top: 6,               // balls below this height can strike the hull

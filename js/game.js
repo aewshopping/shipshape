@@ -4,6 +4,7 @@ import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW, HOLD, GRAPPLE, TRANSFER }
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
+import { designOf, shipOptions } from './shipyard.js';
 import { Line, deployZones, layDefault, layAstern, inZone, clearOf } from './fleet.js';
 import { canReceive, heldAgainst } from './boarding.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -583,7 +584,11 @@ export class Game {
     this.ships = [];
     for (const team of ['player', 'enemy']) {
       const squadron = [];
-      for (let k = 0; k < n; k++) squadron.push(new Ship({ name: SHIP_NAMES[team][k], team, crew, heading: 0, idBase: k * 100, x: 0, y: 0 }));
+      for (let k = 0; k < n; k++) {
+        // Every ship is built in the shipyard to her design: for now, the frigate.
+        const build = shipOptions(designOf('frigate', { crew }));
+        squadron.push(new Ship({ name: SHIP_NAMES[team][k], team, ...build, heading: 0, idBase: k * 100, x: 0, y: 0 }));
+      }
       layDefault(squadron, this.zones[team]);
       this.ships.push(...squadron);
     }

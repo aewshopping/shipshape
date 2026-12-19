@@ -1,0 +1,158 @@
+// The shipyard: a ship's design (her hull, built longer or shorter, her guns and their weight, her crew) and the
+// stats it gives her. Headless: no DOM, no canvas.
+//
+// Everything is reckoned against the frigate as built, and every stat comes out as the frigate's (`SHIP`) times a
+// ratio of hers to the frigate's, so the frigate gets exactly `SHIP`'s figures and the rest scale from her.
+
+import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, CHASER, SLIDE, HULLS, HOLD } from './config.js';
+
+const F = HULLS.frigate;
+
+/**
+ * A design on `hull`, as the shipyard first offers her, with `changes` made: `extra` gun ports (or rowing benches)
+ * longer (negative, shorter), `gunWeight`, `guns` (broadside guns, in pairs), `crew` and `bow` (chasers).
+ */
+export function designOf(hull = 'frigate', changes = {}) {
+  const h = HULLS[hull] ?? F;
+  return { hull: HULLS[hull] ? hull : 'frigate', extra: 0, gunWeight: 'light', guns: 0, bow: false, ...h.start, ...changes };
+}
+
+/** Length gained or lost a step: a gun port's room on a sailing hull, a rowing bench's on an oared one. */
+export function lengthStep(h) {
+  return h.oars ? 0.56 * h.length / (h.oars / 2 - 1) : Y.port;
+}
+
+/** The steps a hull may be shortened (negative) or lengthened by. */
+export function lengthRange(h) {
+  const step = lengthStep(h);
+  return [
+    Math.ceil(-(1 - Y.shortest) * h.length / step - 1e-9),
+    Math.floor((Y.longest - 1) * h.length / step + 1e-9),
+  ];
+}
+
+/** Her length as built. */
+export function lengthOf(design) {
+  const h = HULLS[design.hull];
+  return h.length + (design.extra ?? 0) * lengthStep(h);
+}
+
+/** Oars she pulls, a pair to each bench. */
+export function oarsOf(design) {
+  const h = HULLS[design.hull];
+  return h.oars ? h.oars + 2 * (design.extra ?? 0) : 0;
+}
+
+/**
+ * Her gun ports a side, a port's room apart about her middle, nearest the middle first: guns fill them from the
+ * middle outward. None on an oared hull, whose guns are in her bow.
+ */
+export function portsOf(design) {
+  const h = HULLS[design.hull];
+  if (h.oars) return [];
+  const L = lengthOf(design), mid = 0.5 * L / F.length, n = h.ports + (design.extra ?? 0);
+  return Array.from({ length: n }, (_, i) => mid + (i - (n - 1) / 2) * Y.port)
+    .sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid) || q - p);
+}
+
+/** A design brought within her hull's bounds: her length, a gun to each port at most, guns her beam can take, crew to her berths. */
+export function fit(design) {
+  const h = HULLS[design.hull];
+  const d = { ...design };
+  const [lo, hi] = lengthRange(h);
+  d.extra = Math.max(lo, Math.min(hi, Math.round(d.extra ?? 0)));
+  if (!GUN_WEIGHTS[d.gunWeight] || h.beam < GUN_WEIGHTS[d.gunWeight].beam) d.gunWeight = 'light';
+  d.guns = h.oars ? 0 : Math.max(0, Math.min(2 * portsOf(d).length, 2 * Math.floor((d.guns ?? 0) / 2)));
+  d.bow = !!h.chasers && !!d.bow;
+  d.crew = Math.max(1, Math.min(measure(d).berths, Math.round(d.crew ?? 1)));
+  return d;
+}
+
+/** A weight's pull on her turning: less amidships, most at her very ends. */
+function reach(x, L) {
+  return Y.reach[0] + Y.reach[1] * (x / (L / 2)) ** 2;
+}
+
+/** Her form, measured: what every stat is worked out from, before it's set against the frigate's. */
+function measure(design) {
+  const h = HULLS[design.hull];
+  const rig = RIGS[h.masts.length ? h.rig : 'none'];
+  const L = lengthOf(design), B = h.beam;
+  const area = (L / F.length) * (B / F.beam);
+  const cloth = h.masts.reduce((sum, m) => sum + m.area, 0) * (B / F.beam);
+  const drive = cloth * rig.drive;
+  const gun = GUN_WEIGHTS[design.gunWeight] ?? GUN_WEIGHTS.light;
+  // Her mass, and her load: the same with each gun weighed by how far it stands from her middle.
+  let mass = Y.hullMass * area + Y.sparMass * cloth + Y.manMass * design.crew;
+  let load = mass;
+  const weigh = (x, m) => { mass += m; load += m * reach(x, L); };
+  const ports = portsOf(design);
+  const stations = ports.slice(0, (design.guns ?? 0) / 2);
+  for (const x of stations) weigh(x, 2 * gun.mass);
+  if (design.bow) weigh(Y.chaserX * L, 2 * CHASER.mass);
+  const slide = GUN_WEIGHTS[SLIDE.weight];
+  if (h.slide) weigh(Y.slideX * L, slide.mass);
+  for (let i = 0; i < (h.flank ?? 0); i++) weigh(Y.slideX * L, GUN_WEIGHTS.light.mass);
+  // Hands to work her, and the men left over for the oars.
+  const gunHands = stations.length * gun.crew + (design.bow ? CHASER.crew : 0) + (h.slide ? slide.crew : 0)
+    + (h.flank ?? 0) * GUN_WEIGHTS.light.crew;
+  const sailHands = h.masts.length ? Math.max(1, Math.round(rig.hands * cloth)) : 0;
+  const working = gunHands + HOLD.pumpCrew * h.pumps + sailHands + Y.helm;
+  const oars = oarsOf(design);
+  const rowers = Math.max(0, Math.min(oars, design.crew - working));
+  const pull = rowers * Y.rowPull;
+  return {
+    h, rig, L, B, area, cloth, drive, mass, load, stations, ports: ports.length, oars, rowers, pull,
+    gunHands, sailHands, hands: working + oars,
+    berths: Math.floor(Y.berths + Y.berthArea * area + oars),
+    sail: drive ? drive ** Y.speedDrive * (F.beam / B) ** Y.speedBeam * mass ** -Y.speedMass : 0,
+    oar: pull ? Y.oarSpeed * (pull / mass) ** (1 / 3) * (L / Y.oarLength) ** 0.25 : 0,
+    gather: (drive + Y.rowDrive * pull) / mass * (1 + Y.small) / (area + Y.small),
+    handy: (F.length / L) * Math.sqrt(area / load) * rig.turn,
+  };
+}
+
+const YARDSTICK = measure(designOf('frigate'));
+
+/**
+ * Her stats, for `Ship`: `SHIP`'s, with her speed, acceleration and turning worked out from her form against the
+ * frigate's, and what the rest of the rules need to know of her (`length`, `beam`, `size`, `hold`, her guns'
+ * `stations`, `berths`, `hands` to work her, her `rowers`, and her speeds under sail and oars apart).
+ */
+export function deriveStats(design) {
+  const m = measure(design);
+  const sailSpeed = m.sail ? SHIP.maxSpeed * (m.sail / YARDSTICK.sail) : 0;
+  const oarSpeed = m.oar ? SHIP.maxSpeed * m.oar : 0;
+  const maxSpeed = oarSpeed ? Math.cbrt(sailSpeed ** 3 + oarSpeed ** 3) : sailSpeed;
+  const turn = m.handy / YARDSTICK.handy;
+  return {
+    ...SHIP,
+    design: { ...design },
+    hull: m.h,
+    rig: m.rig,
+    length: m.L,
+    beam: m.B,
+    size: m.area,
+    maxSpeed,
+    sailSpeed,
+    oarSpeed,
+    startSpeed: SHIP.startSpeed * (maxSpeed / SHIP.maxSpeed),
+    accel: Math.min(maxSpeed, SHIP.accel * (m.gather / YARDSTICK.gather)),
+    turnAtMinSpeed: Math.min(Y.turnCap, SHIP.turnAtMinSpeed * turn),
+    turnAtMaxSpeed: Math.min(Y.turnCap, SHIP.turnAtMaxSpeed * turn),
+    hold: HOLD.capacity * m.area,
+    mass: m.mass,
+    stations: m.stations,
+    ports: m.ports,
+    oars: m.oars,
+    rowers: m.rowers,
+    berths: m.berths,
+    hands: m.hands,
+    sailHands: m.sailHands,
+  };
+}
+
+/** What `new Ship` needs to build her to `design`: her stats and her crew. */
+export function shipOptions(design) {
+  return { stats: deriveStats(design), crew: design.crew };
+}
