@@ -1226,7 +1226,15 @@ body.two[data-stage="review"] #btn-go {
   position: relative;
   display: grid;
   place-items: center;
+  /* A button, so her captain can tap one to heave her over the side; plain to look at. */
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
 }
+.guns.can .gun:not(.over):not(.heave) { cursor: pointer; }
 .gun.starboard { --side: var(--starboard); }
 .gun.bow { --side: #f2ecd8; }
 .gun-ring {
@@ -1252,6 +1260,42 @@ body.two[data-stage="review"] #btn-go {
 .gun.swap .gun-ring::before { background: conic-gradient(var(--gold) calc(var(--f) * 1turn), rgba(255, 255, 255, 0.16) 0); }
 .gun.lost .gun-ring { background: rgba(0, 0, 0, 0.45); }
 .gun.lost .gun-ring::before { display: none; }
+/* Ordered over the side (her own captain sees it until she sails), going over as her swabbers shove, gone. */
+.gun.marked .gun-ring { box-shadow: 0 0 0 2px var(--gold); }
+.gun.marked .gun-ring::before { display: none; }
+.gun.heave .gun-ring::before { background: conic-gradient(var(--gold) calc(var(--f) * 1turn), rgba(255, 255, 255, 0.16) 0); }
+.gun.over .gun-ring { background: rgba(0, 0, 0, 0.2); }
+.gun.over .gun-ring::before { display: none; }
+.gun.over .gun-ico { opacity: 0.6; }
+.gun.asked .gun-ring { box-shadow: 0 0 0 2px var(--gold), 0 0 8px var(--gold); }
+
+/* Asking her captain before a gun goes over the side, under her guns. */
+.heave-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  align-self: stretch;
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--gold);
+}
+.heave-ask.hidden { display: none; }
+.heave-btns { display: flex; gap: 6px; }
+.heave-btns button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  cursor: pointer;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.1);
+}
+.heave-btns .heave-yes { flex-grow: 2; background: rgba(255, 207, 90, 0.22); color: var(--gold); }
 .gun-ico { display: block; width: 80%; aspect-ratio: 1; }
 .gun-ico svg { display: block; width: 100%; height: 100%; }
 .gun.empty .gun-ico { opacity: 0.35; }

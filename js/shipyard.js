@@ -4,7 +4,7 @@
 // Everything is reckoned against the frigate as built, and every stat comes out as the frigate's (`SHIP`) times a
 // ratio of hers to the frigate's, so the frigate gets exactly `SHIP`'s figures and the rest scale from her.
 
-import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS } from './config.js';
+import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW } from './config.js';
 import { FRIGATE_PLAN, shapedPlan } from './deckPlan.js';
 
 const F = HULLS.frigate;
@@ -145,8 +145,11 @@ export function deriveStats(design) {
     accel: Math.min(maxSpeed, SHIP.accel * (m.gather / YARDSTICK.gather)),
     turnAtMinSpeed: Math.min(Y.turnCap, SHIP.turnAtMinSpeed * turn),
     turnAtMaxSpeed: Math.min(Y.turnCap, SHIP.turnAtMaxSpeed * turn),
+    gather: SHIP.accel * (m.gather / YARDSTICK.gather), // her acceleration before any cap: lightening her raises it
+    handy: turn, // her turning against the frigate's, before any cap
     hold: HOLD.capacity * m.area,
     mass: m.mass,
+    load: m.load,
     stations: m.stations,
     ports: m.ports,
     oars: m.oars,
@@ -156,6 +159,38 @@ export function deriveStats(design) {
     sailHands: m.sailHands,
     standardCrew: m.h.start.crew, // her type's crew as built: where she strikes is reckoned from it, however many sail in her
     plan: planOf(design),
+  };
+}
+
+/**
+ * Her stats with the guns `gone` heaved over the side (each a gun of her deck plan, `Shipboard`'s): every one
+ * lightens her, so she gathers way quicker (her acceleration goes as one over her mass) and turns quicker (as the
+ * square root of her load before over after, a gun at her ends counting most), both as capped as she was built.
+ * Her top speed is as it was: her canvas and her lines set that. `base` is her stats as built.
+ */
+export function lightened(base, gone) {
+  const L = base.length ?? F.length;
+  const mass0 = base.mass ?? YARDSTICK.mass;
+  const load0 = base.load ?? YARDSTICK.load;
+  let mass = mass0;
+  let load = load0;
+  for (const g of gone) {
+    // Weighed as the shipyard weighed her: a broadside gun where it stands, a bow gun where her chasers or slide gun are reckoned.
+    const chaser = g.side === BOW && g.w === GUN_WEIGHTS.light;
+    const x = g.side !== BOW ? g.x : (chaser ? Y.chaserX : Y.slideX) * L;
+    const m = chaser ? CHASER.mass : g.w.mass;
+    mass -= m;
+    load -= m * reach(x, L);
+  }
+  if (mass >= mass0) return base;
+  const turn = (base.handy ?? 1) * Math.sqrt(load0 / load);
+  return {
+    ...base,
+    mass,
+    load,
+    accel: Math.min(base.maxSpeed, (base.gather ?? base.accel) * (mass0 / mass)),
+    turnAtMinSpeed: Math.min(Y.turnCap, SHIP.turnAtMinSpeed * turn),
+    turnAtMaxSpeed: Math.min(Y.turnCap, SHIP.turnAtMaxSpeed * turn),
   };
 }
 

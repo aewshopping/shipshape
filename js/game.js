@@ -249,6 +249,12 @@ export class Game {
         if (this.phase !== 'planning' || this.curtain || ship !== this.planner || ship.robot) return;
         ship.board.duties = [...duties];
       },
+      // Order a gun over the side as she sails (`on`), or think better of it before she does.
+      heave: (ship, gun, on) => {
+        if (this.phase !== 'planning' || this.curtain || ship !== this.planner || ship.robot) return;
+        const rest = ship.orders.heave.filter((id) => id !== gun.id);
+        ship.orders.heave = on && !gun.over && !gun.heave ? [...rest, gun.id] : rest;
+      },
     };
     // Handing a ship to her own captain, and forming fleets: the captain's own business, while
     // he deploys or plans, for his own ships only.
@@ -1127,6 +1133,7 @@ export class Game {
       if (!this.#grappled(s)) s.orders.board = false;
       s.orders.surrender = false;
       s.orders.transfers = [];
+      s.orders.heave = [];
       s.pressing = false; // set afresh as her fleet's course is plotted
     }
     // Fleets close up over ships lost, struck or taken; a flagship lost hands the lead to the next astern with a captain of her own.
@@ -1280,6 +1287,7 @@ export class Game {
       duties: [...ship.board.duties],
       surrender: ship.orders.surrender,
       transfers: [...ship.orders.transfers],
+      heave: [...ship.orders.heave],
       robot: ship.robot,
     };
   }
@@ -1289,6 +1297,7 @@ export class Game {
     ship.board.duties = [...snap.duties];
     ship.orders.surrender = snap.surrender;
     ship.orders.transfers = [...snap.transfers];
+    ship.orders.heave = [...snap.heave];
     ship.robot = snap.robot;
     ship.board.guns.forEach((g, i) => {
       g.loaded = snap.guns[i].loaded;
@@ -1523,7 +1532,7 @@ export class Game {
       // show his ships as they were, so the next captain can't read them off them; it's all applied as they sail.
       for (const p of this.fleetOf(this.planTeam)) {
         if (!p.alive) continue;
-        this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties], surrender: p.orders.surrender, transfers: [...p.orders.transfers], robot: p.robot, pressing: p.pressing });
+        this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties], surrender: p.orders.surrender, transfers: [...p.orders.transfers], heave: [...p.orders.heave], robot: p.robot, pressing: p.pressing });
         if (this.planQueue.length) {
           this.#restore(p, this.turnStart.get(p));
           p.pressing = false; // nor which ships crowd on sail to take their stations
@@ -1542,6 +1551,7 @@ export class Game {
         ship.board.duties = plan.duties;
         ship.orders.surrender = plan.surrender;
         ship.orders.transfers = plan.transfers;
+        ship.orders.heave = plan.heave;
         ship.robot = plan.robot;
         ship.pressing = plan.pressing;
         if (this.turn === 1) for (const side of ship.board.batteries) if (plan.ammo[side] !== before.ammo[side]) ship.board.rearm(side);
@@ -2488,6 +2498,16 @@ export class Game {
           this.effects.splash(e.x, e.y);
           if (this.#throttle('overboard', 0.15)) this.audio.splash(0.3);
           break;
+        case 'heaved': {
+          // A gun run out through her side by her swabbers: a great splash alongside.
+          this.effects.splash(e.x, e.y);
+          this.effects.splash(e.x, e.y);
+          if (this.#throttle('heaved', 0.2)) this.audio.splash(0.7);
+          if (!this.#throttle(`heaved${e.ship.id}`, 1.2)) break;
+          const p = this.#project(e.x, 4, e.y);
+          this.ui.popup('Gun over the side!', p.x, p.y - 30, 'sails');
+          break;
+        }
         case 'helm':
           this.#pending(e.ship).helm = true;
           break;

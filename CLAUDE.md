@@ -215,6 +215,15 @@ code is expected to match it.
   never offered for a broadside), the galley's guns beside it heavy. Her weight's `hit` scales
   the chance its ball holes her below the waterline (`breach`) and dismounts a gun it strikes. Losing every gun
   never makes a ship strike: only her hands (`strikeAt`) or her captain's order do; the AI then runs, rams or boards.
+* **Guns over the side** (`HEAVE` in `config.js`). `ship.orders.heave` (gun ids, for one turn, stashed with the
+  two-player orders) is applied in `beginTurn` by `board.heaveOver`: each gun is cast loose (`g.heave = { f, wreck }`,
+  `working` false, so nothing fires, loads or mans it) and `#assign` gives it `HEAVE.crew` `swabber`s (duty `heave`)
+  just after the helm, standing inboard of it (`#swabberSpot`), who shove it out (`#shove`, `heaveAt`: from her port,
+  or where a dismounted one lies, to beyond her rail) in `HEAVE.time` by its mass. Then `g.over`, `board.overboard`++
+  and a `heaved` notice (a splash). `Ship.step` then sets `ship.stats` to `lightened(ship.built, gone)`
+  (`shipyard.js`): her acceleration by mass, her turning by load, her top speed unchanged. The condition panel's gun
+  tiles are buttons (`#tapGun`, `#asking`: the `.heave-ask` row, Yes or No; `deck.orders.heave`); `belayHeave` drops
+  the order when she's commissioned as a prize. The AI heaves dismounted guns when it runs or closes to board unarmed.
 * **Oars** (`OARS` in `config.js`). A galley or gunboat has `plan.benches` (an oar each, the middle pair first) and
   `stats.rowers`, the men she was built to row with. The `oars` duty puts a `rower` at each bench a pair at a time;
   `board.rowing` sums the fitness of those at them, and `ship.rowFrac` is that against her rowers. Her speed is

@@ -370,6 +370,22 @@ export const HELM = Object.freeze({
   stand: -12.75,        // where the man at the helm stands, just abaft the wheel, facing forward
 });
 
+/**
+ * Heaving guns over the side. Her captain may order any gun on her deck,
+ * mounted or dismounted, cast loose and shoved overboard: two swabbers leave
+ * whatever else they were at (only the helm comes first), put their shoulders
+ * to it from inboard and run it out through her side. A gun gone lightens her
+ * (shipyard.js, `lightened`): she gathers way and turns quicker, though her
+ * top speed is as it was. For running for it, or to keep a gun from boarders.
+ */
+export const HEAVE = Object.freeze({
+  crew: 2,              // swabbers to a gun
+  time: 5,              // seconds for two whole men to shove a medium gun over; a gun of other weight by her mass
+  behind: 1.3,          // deck units inboard of the gun the swabbers stand to push
+  wreck: 1.5,           // deck units inboard of her port a dismounted gun lies, where they start to shove it from
+  clear: 0.6,           // deck units outboard of her rail the gun is run to before she drops
+});
+
 /** Water in the hold. The ship founders when it reaches capacity. */
 export const HOLD = Object.freeze({
   capacity: 100,

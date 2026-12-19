@@ -214,6 +214,32 @@ export const DISMOUNTED = (() => {
   return paint(16, 16, brass(inside, { shade: (x, y) => y > c + 0.5 }, { out: '#3a0e0e', deep: RED.dark, shade: '#b02e26', body: RED.body, lit: '#ff8a7a' }));
 })();
 
+/** The rolling sea a gun goes into: two crests across the foot of a picture, lit on top. */
+function seaBand(top) {
+  return (x, y) => {
+    const crest = top + ((x + 1) % 6 < 3 ? 0 : 1);
+    if (y < crest || y > 15) return null;
+    if (y === crest) return WATER.lit;
+    return y === crest + 1 ? WATER.body : y < 14 ? WATER.shade : WATER.deep;
+  };
+}
+
+/** A gun ordered over the side: a brass arrow plunging into the sea. */
+export const HEAVE = (() => {
+  const inside = (x, y) => {
+    const dx = Math.abs(x - 7.5);
+    if (y >= 1 && y <= 6) return dx <= 1.5;
+    return y >= 6 && y <= 11 && dx <= 11.5 - y - 0.5;
+  };
+  return paint(16, 16, brass(inside, { shade: (x) => x > 8 }), seaBand(12));
+})();
+
+/** A gun gone over the side: only the sea where she went in, and the bubbles rising. */
+export const OVERBOARD = (() => {
+  const bubbles = new Set(['7,4', '9,7', '6,9', '8,10']);
+  return paint(16, 16, (x, y) => (bubbles.has(`${x},${y}`) ? WATER.lit : null), seaBand(11));
+})();
+
 /** A gun loading with a shot her captain keeps to himself (an enemy's): a pale question mark, lit along its top. */
 export const UNKNOWN = (() => {
   const rows = {

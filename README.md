@@ -30,6 +30,7 @@ Controls work with touch, mouse or pen.
   change it.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Board**/**Defend** (only
   while grappled), **Strike** and **Transfer**. A gold dot on the trumpet means an order is given.
+* **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
   ahead of her bow (a tap on the sea moves her there). Draw the knob in toward her to start her slower, out along its
   dotted track to start her faster: all the way in she lies stopped, all the way out she's at full speed.
@@ -252,6 +253,13 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 * **Muskets.** Hands with nothing else to do (and those repelling boarders) line the rail and shoot at the enemy's
   crew within about 50 units, missing more as the range grows. Expect them to kill a few men in a close fight.
 * **Guns.** A ball that strikes a gun can dismount it for the rest of the battle.
+* **Guns over the side.** While you plan, tap one of your ship's guns on her condition panel and answer **Yes** to
+  push it into the sea (tap it again before she sails to keep it after all). As she sails it's cast loose, firing no
+  more, and two swabbers leave their posts (only the helm comes first) to shove it out through her side: about 5
+  seconds for a medium gun, longer for a heavy one. Mounted or dismounted, every gun gone makes her lighter: she
+  gathers way and turns quicker from her next turn, though her top speed stays the same (a frigate with all her guns
+  over: about 40% quicker to gather way and 15% quicker on the helm). Use it to run for it, or to keep a gun from
+  boarders. The computer does it too, once it has no guns left to fight with.
 * **Sails and masts.** Each mast has its own canvas. A ball through the rigging tears the sails of every
   mast it crosses, so a shot down her length does most harm; enough damage brings a mast down over the side, crushing
   anyone under it. Riggers slowly mend torn canvas but can't raise a fallen mast. With no masts left she drifts to a
@@ -289,8 +297,10 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
 * **Guns**: one for each gun, port (red) above starboard (green), bow to the right, and any guns in her bow in a
   column of their own at the right: the shot it's loaded with in a full
   ring, or, while it loads, the shot going in (dim) with the seconds left, its ring filling as it goes (gold while
-  the crew draw one shot to load another). A red cross is a dismounted gun. On an enemy ship you see only what's in
-  her guns: one she's loading shows a question mark.
+  the crew draw one shot to load another). A red cross is a dismounted gun; a gold arrow into the sea, one ordered
+  over the side (its ring filling as the swabbers shove it); just the sea, one gone. Tap one of yours while you plan
+  to push it overboard (see **Guns over the side**). On an enemy ship you see only what's in her guns: one she's
+  loading shows a question mark.
 * **Masts**: one for each mast, each filled by the canvas still on it (gold once it's in rags); a fallen mast is a
   red stump.
 * The figures turn gold when they're getting bad and red when they're dangerous.

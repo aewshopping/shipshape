@@ -3,6 +3,7 @@
 import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
 import { Shipboard } from './shipboard.js';
+import { lightened } from './shipyard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
 import { wrapAngle } from './util.js';
@@ -21,6 +22,8 @@ export class Ship {
     this.team = team; // 'player' | 'enemy': who commands her now (her captor's, once she sails as his prize)
     this.origin = team; // the squadron she sailed with, whoever has her now
     this.stats = stats;
+    this.built = stats; // her stats as she was built, before any of her guns went over the side (`lighten`)
+    this.lightenedBy = 0; // guns over the side her stats allow for
     this.x = x;
     this.y = y;
     this.heading = heading;
@@ -60,9 +63,10 @@ export class Ship {
     // when she's in reach, and board her. Board starts off: grappled, her hands stand to repel
     // boarders on her own deck until her captain gives the order to go over. Surrender (strike her
     // colours: to the enemy alongside or aboard, else to whoever comes to take her) is given for one
-    // turn only, and so are transfers (`{ to, n }`: send n hands to another ship), set going as she sails.
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [] };
+    // turn only, and so are transfers (`{ to, n }`: send n hands to another ship) and guns to heave over the side
+    // (`heave`, their numbers), set going as she sails.
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
@@ -108,6 +112,16 @@ export class Ship {
   get worth() {
     if (!this.side) return 0;
     return SCORE.gun * this.board.workingGuns + this.size * (SCORE.hull * (1 - Math.min(1, this.floodFrac)) + SCORE.sails * this.sailFrac);
+  }
+
+  /**
+   * With guns gone over the side she's lighter: her stats are her build's,
+   * less their weight (shipyard.js, `lightened`). From her next turn's plan
+   * she gathers way and comes round the quicker.
+   */
+  #lighten() {
+    this.lightenedBy = this.board.overboard;
+    this.stats = lightened(this.built, this.board.guns.filter((g) => g.over));
   }
 
   /** How many hands she sailed with. */
@@ -284,6 +298,9 @@ export class Ship {
     this.activeOrders = { ...this.orders };
     this.orders.surrender = false;
     this.orders.transfers = [];
+    // Guns ordered over the side are cast loose as she sails, and her swabbers go to them.
+    if (this.orders.heave.length) this.board.heaveOver(this.orders.heave);
+    this.orders.heave = [];
     // The plan always starts from the speed the ship actually has now.
     this.active = { ...this.command, v0: this.speed, steer: steerFactor(this) };
   }
@@ -373,6 +390,7 @@ export class Ship {
     }
     if (this.alive) this.board.update(dt, { facing: this.#facing(), active: this.#activeSides(), ...this.melee });
     else if (this.surrendered) this.board.update(dt, { struck: true });
+    if (this.board.overboard !== this.lightenedBy) this.#lighten();
     else this.board.updateAway(dt);
   }
 
@@ -420,6 +438,7 @@ export class Ship {
    */
   commission(team) {
     this.team = team;
+    this.board.belayHeave();
     this.robot = false; // her new captain takes her helm himself, until his admiral says otherwise
     this.inLine = false;
     this.pressing = false;
@@ -429,8 +448,8 @@ export class Ship {
     this.capturedBy = null;
     this.prize = null;
     this.active = null;
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
     this.command = commandFromUV(holdSpeedU(this), 0, this);
   }
 

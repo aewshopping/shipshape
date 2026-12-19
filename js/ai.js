@@ -98,6 +98,8 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const haven = !prize && !boardIt && main && !me.board.workingGuns ? home : null;
   const target = prize ?? main;
   planDuties(me);
+  // With no gun left to fight, she's better without their weight: running or closing to board, she heaves them over.
+  me.orders.heave = (haven || boardIt) && !me.lash ? me.board.guns.filter((g) => !g.working && !g.over && !g.heave).map((g) => g.id) : [];
   if (!target) return course ?? commandFromUV(holdSpeedU(me), 0, me);
 
   // An enemy boat pulling across within reach of her guns this turn.
