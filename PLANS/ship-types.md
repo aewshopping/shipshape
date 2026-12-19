@@ -66,11 +66,17 @@ Dimensions in world units. "Ports" is gun ports a side as built; oared hulls hav
 | Sloop | 17 × 6.2 | fore-and-aft | 1 (size 0.55) | 1 | 3 ports | 4 light guns, 20 men |
 | Brig | 26 × 8.2 | square | 2 (0.36, 0.42) | 2 | 4 ports | 8 medium, 30 men |
 | Frigate | 34 × 9.6 | square | 3 (0.36, 0.42, 0.22) | 2 | 5 ports | 10 medium, 40 men (today's ship) |
-| Ship of the line | 44 × 12.4 | square | 3, as the frigate's | 3 | 7 ports | 14 heavy + 2 bow chasers, 70 men |
-| Gunboat | 12 × 4 | none | 0 | 0 | 16 oars | 1 heavy slide gun, 22 men |
+| Ship of the line | 44 × 12.4 | square | 3, as the frigate's | 2 | 7 ports | 14 heavy + 2 bow chasers, 70 men |
+| Gunboat | 12 × 4 | none | 0 | 1 | 16 oars | 1 heavy slide gun, 22 men |
 | Galley | 24 × 5.6 | lateen | 1 (0.15) | 1 | 32 oars | 1 heavy slide gun + 2 light, 48 men |
 
-Mast size is a share of driving canvas; the frigate's three add up to 1. The gunboat and galley have their own
+Mast size is a share of driving canvas; the frigate's three add up to 1.
+
+**Pumps (decided):** every hull has at least one, because pumping out a holed ship is one of the game's central
+mechanics and no ship should be without it. The sloop, gunboat and galley have one; the brig, frigate and ship of the
+line two. The ship of the line's hold is two-thirds bigger than the frigate's, so the same hole fills her more slowly
+in proportion, but with the same two pumps she is no quicker to pump out. Each pump takes 2 hands, which on an oared
+hull come off the oars. The gunboat and galley have their own
 hull lines (`lines` in the page, in the same shape as `HULL.lines`). The four sailing hulls use the frigate's lines
 scaled.
 
@@ -81,8 +87,8 @@ scaled.
 | Sloop | 27.2 | 7.1 | 123° / 63° | 32 | 27 | 9 | 0.33 |
 | Brig | 25.6 | 6.3 | 69° / 35° | 65 | 43 | 20 | 0.71 |
 | Frigate | 25.0 | 6.0 | 55° / 28° | 100 | 60 | 25 | 1.00 |
-| Ship of the line | 19.1 | 3.3 | 40° / 20° | 167 | 92 | 43 | 1.90 |
-| Gunboat | 10.1 | 7.7 | 120° / 61°, pivots | 15 | 35 | 20 | 0.21 |
+| Ship of the line | 19.1 | 3.3 | 40° / 20° | 167 | 92 | 41 | 1.90 |
+| Gunboat | 10.1 | 7.7 | 120° / 61°, pivots | 15 | 35 | 22 | 0.21 |
 | Galley | 15.5 (sail 13.1, oars 11.4) | 7.1 | 76° / 39°, pivots | 41 | 63 | 43 | 0.48 |
 
 ---
@@ -145,7 +151,7 @@ rowers  = the men left after the guns, pumps, sails and helm, up to her oars
   frigate with 60 men: 24.4 and 5.6.
 - **Oars are a second engine,** mixed with sail as the cube root of the sum of cubes (power adds; drag goes with
   speed cubed). Oar speed rises with the men actually rowing, so casualties slow her as shot-away canvas slows a
-  sailing ship: the gunboat with 12 men has only 8 at the oars and makes 8.6. The sail formula's beam term was
+  sailing ship: the gunboat with 12 men has only 6 at the oars (after her gun, pump and helm) and makes 7.8. The sail formula's beam term was
   fitted for beams of 6 to 12 and would double a 4-wide gunboat's speed, so rowing has its own rule. About 10 a
   second (5 knots) is historically right for gunboats under oars.
 - **Hands to work her is a constraint, not a stat.** Below it, the page warns that she is short-handed (and an oared
@@ -185,7 +191,7 @@ rowers  = the men left after the guns, pumps, sails and helm, up to her oars
 | Crew | up to her berths | hands for guns, sails, pumps, oars; boarders and prize crews | each man weighs; wages later |
 | Bow chasers | ship of the line only, on or off | a pair of light guns firing ahead | weight at her bow (costs turning), 2 hands |
 
-**Fixed by the hull:** beam, masts and their sizes, rig, pumps (a hull has the pumps her hold needs), and the slide
+**Fixed by the hull:** beam, masts and their sizes, rig, pumps (at least one on every hull; two on the brig, frigate and ship of the line), and the slide
 gun and flanking guns of the oared hulls.
 
 **Length.** Sailing hulls change by `PORT` (3.6) a step, which adds or removes a pair of broadside ports. Lengthening
@@ -251,6 +257,10 @@ Kept as a record, so they aren't proposed again without new reason.
 | Length in 5% steps | Changed to one port a step | A frigate shortened 5–10% kept all her ports: shorter was always better |
 | Leeway in the wind model | Left out | Kept simple: the rig alone sets the angle |
 | The cutter | Renamed the sloop | |
+| Pumps by hull | At least one on every hull; two on the brig, frigate and ship of the line | Pumping is central to the game; the ship of the line came down from three |
+| The Muster screen's crew slider | Removed: crew is set per ship on a new ship picker screen | Crew is part of each design, capped by her berths |
+| Cost and battle budgets | Parked | Not needed while the player picks both sides |
+| How the computer chooses its ships | Parked: the player picks them for now | |
 
 ---
 
@@ -338,8 +348,8 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
   `HULL.outline` (`hitbox.js` hull tests, `fleet.js` `inZone`). `HULL_RADIUS` in `hitbox.js` is one shared radius:
   `hullsApart` must use each pair's own radii. `hullShape`'s cache stays per ship.
 - **Deck plan:** `GUNS.xs` and `GUNS.perSide` (`shipboard.js`, `sprites.js`), `MASTS` (`shipboard.js`, `sprites.js`
-  rig parts and fallen masts, `deckView.js` mast gauges), `HOLD.pumps`, `HOLD.capacity` (`combat.js` foundering,
-  `ai.js`, `deckView.js` tank), `HELM`, `DECK` (quarterdeck and forecastle breaks, ladders, `DECK_GRID`),
+  rig parts and fallen masts, `deckView.js` mast gauges), `HOLD.pumps` (one or two a hull, placed on her plan),
+  `HOLD.capacity` (`combat.js` foundering, `ai.js`, `deckView.js` tank), `HELM`, `DECK` (quarterdeck and forecastle breaks, ladders, `DECK_GRID`),
   `RIGGING`, the hatch and grating. Scale the frigate's plan by her length and beam for the sailing hulls; the
   oared hulls need plans of their own (thwarts, bow platform, the galley's poop).
 - **Gun stations:** from `stations()` in the page: `PORT` apart, centred, filled from the middle outward.
@@ -403,21 +413,28 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
 - The AI's course scoring (`planEnemyMove`) and fleet pacing (`Line.plan`, `pace()`) must use the speed she can
   make on each heading. `fleet.js` lining-up scripts too.
 
-### Step 9. Choosing and changing ships
+### Step 9. Choosing and changing ships (decided)
 
-- **Muster for Battle** (`ui.showSettings`): each ship of a squadron (`settings.fleet`, 1–3) picks a design: a preset
-  (the six hulls as built) or one of the player's saved designs. It must fit 360×640 without scrolling, so likely a
-  row of small hull pictures per ship. The crew slider (20–60 for every ship) goes: crew becomes part of the design,
-  capped by her berths (or becomes "how fully manned"; open decision). `SHIP_NAMES` stay.
-- **A shipyard screen:** the page's card made into the game's UI: the hull picture redrawn as you change it, the five
-  stat bars against the frigate's mark, the length, guns, weight, crew and chaser controls (finger-sized, 44 px),
-  the short-handed warning and the wind line. Save designs to localStorage beside the settings. Check at 390×664 and
-  360×640.
-- **The computer** picks presets (it doesn't design), sized to match the player's side (open decision: by cost, by
-  score, or the same hulls).
-- **Two players:** both build from the same shipyard. A design is seen from her hull and ports, so each captain sees
-  the other's hulls and gun counts; whether gun weight is hidden is an open decision. Nothing about a design is a
-  secret order, so the handover stash needs no change for it.
+- **Remove the crew slider from Muster for Battle** (`ui.showSettings`; `settings.crew`, its default and its check
+  in `loadSettings`, and its use in `game.js` `#setupBattle`). Crew becomes part of each ship's design.
+- **Add a ship picker screen, opened from Muster for Battle** (a button there, for example "Ships…"; Muster keeps
+  the names, weather and number of ships a side). It lists every ship of both squadrons (`settings.fleet`, 1–3 a
+  side, `SHIP_NAMES`). For each, the player picks a hull (one of the six, as built) and may change her length,
+  guns, gun weight, chasers and crew: the sketch page's card made into the game's UI, with the hull picture redrawn
+  as it changes, the five stat bars against the frigate's mark, the short-handed warning and the wind line.
+  Finger-sized controls (44 px), text 15 px or more, checked at 390×664 and 360×640; it may scroll, but each ship's
+  card must fit the screen. **Back** returns to Muster.
+- **The player picks the enemy's ships too, for now** (one player and two). The computer's own choice is parked.
+- **Store the designs in `game.settings`** (for example `settings.ships = { player: [design, …], enemy: […] }`,
+  kept in localStorage with the rest, each checked in `loadSettings` against the hulls and limits, falling back to
+  the frigate as built). Changing the number of ships a side keeps the designs already chosen and fills new places
+  with frigates. `#setupBattle` builds each `Ship` from her design (`stats` from `deriveStats`, `crew` from the
+  design).
+- The default for every place is today's frigate with 40 men, so a player who never opens the picker plays
+  today's game.
+- **Two players:** both sides come from the same picker. A design is seen from her hull and ports, so each captain
+  sees the other's hulls and gun counts once the ships are deployed; whether gun weight is hidden is an open
+  decision. Nothing about a design is a secret order, so the handover stash needs no change for it.
 - **The weather gauge and report** use `size` and the derived stats; the report names each ship's class.
 
 ### Step 10. The AI
@@ -446,33 +463,44 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
 ### Suggested order
 
 Steps 1–3 (no visible change, proved by the seeded check), then one second hull end to end (the brig: same layout,
-smaller, simplest), then the ship of the line (chasers), then the sloop (new rig), then the shipyard and Muster
-screens, then the oared hulls (the biggest new mechanics), then wind.
+smaller, simplest), then the ship of the line (chasers), then the sloop (new rig), then the ship picker, then
+the oared hulls (the biggest new mechanics), then wind.
 
 ---
 
 ## 8. Open decisions
 
-1. **Cost.** Ships should cost something so a big one is a commitment: an itemised price (timber by area, guns by
-   weight, wages by crew) that is also the battle's points budget. Should battles have a budget? What is a ship of
-   the line worth: roughly two frigates in a straight fight, four if she were a two-decker. Let the sim say.
-2. **Crew on the Muster screen.** Does the crew slider go (crew is part of each design) or become "how fully manned"?
-3. **How the computer chooses its ships:** the same hulls as the player, the same total cost, or the same score?
-4. **Fog over designs:** may a captain see the enemy's gun weight, or only her hull and number of guns?
-5. **Reload time and damage by gun weight.** Heavier guns should load more slowly; by how much, and do they kill
+**Decided:** pumps (section 2), the crew slider and the ship picker (step 9).
+
+**Parked, to come back to later:**
+
+- **Cost and battle budgets.** Ships should one day cost something so a big one is a commitment: an itemised price
+  (timber by area, guns by weight, wages by crew) that doubles as a battle's points budget. Roughly, a ship of the
+  line should cost about two frigates; the sim should say.
+- **How the computer chooses its ships.** For now the player picks both sides. Later: the same hulls as the
+  player's, the same total cost, or the same score.
+
+**Still open:**
+
+1. **Two players and the picker.** For now whoever sets up the battle picks both sides, so neither captain's
+   choice is secret. Later, should each captain pick their own ships behind the handover screen?
+2. **Saved designs.** Is picking and changing ships for each battle enough to begin with, or should the player be
+   able to name and save designs to reuse?
+3. **Fog over designs:** may a captain see the enemy's gun weight, or only her hull and number of guns?
+4. **Reload time and damage by gun weight.** Heavier guns should load more slowly; by how much, and do they kill
    more men or dismount guns more often?
-6. **More ways to keep small hulls afloat.** Two further ideas were proposed and not yet adopted: a shallower hole
+5. **More ways to keep small hulls afloat.** Two further ideas were proposed and not yet adopted: a shallower hole
    leaks less (leak × √(her beam ÷ 9.6)), and whether a ball breaches or lodges (`AMMO.round.breach`) goes by its
    weight against her planking. Adopt either once the sim shows whether light guns alone are enough.
-7. **Where oared ships win.** On open water a frigate can outrun them. Wind helps (they ignore it). Other levers
+6. **Where oared ships win.** On open water a frigate can outrun them. Wind helps (they ignore it). Other levers
    discussed: a calm or light-airs weather setting (cuts sail speed, oars unchanged), shallows once terrain comes in,
    cheapness so a player brings several, and a sprint order ("give way together"). Which?
-8. **The wind's direction and whether it shifts:** fixed per battle, random, or veering during it? Should a battle
+7. **The wind's direction and whether it shifts:** fixed per battle, random, or veering during it? Should a battle
    with wind also have wind strength (which would make a canvas choice meaningful again)?
-9. **Does the fore-and-aft rig's double edge upwind stay** (narrower angle and smaller penalty), or does every rig
+8. **Does the fore-and-aft rig's double edge upwind stay** (narrower angle and smaller penalty), or does every rig
    take the full 70%?
-10. **Pace on the Muster screen:** should the three pace constants be a player setting ("brisk", "stately"), or
-    only a developer's tuning knob?
-11. **More hulls later:** a schooner (the brig's hull, fore-and-aft), a bomb ketch, a two-decker. The model takes a
+9. **Pace on the Muster screen:** should the three pace constants be a player setting ("brisk", "stately"), or
+   only a developer's tuning knob?
+10. **More hulls later:** a schooner (the brig's hull, fore-and-aft), a bomb ketch, a two-decker. The model takes a
     new hull as data; each needs only its lines, masts, rig, pumps and ports, and its art.
-12. **Exponents and weights.** All of `K` and the gun weights are first guesses until the sim has run.
+11. **Exponents and weights.** All of `K` and the gun weights are first guesses until the sim has run.

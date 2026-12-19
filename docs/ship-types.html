@@ -119,7 +119,7 @@ td:first-child{color:var(--gold)}
         <tr><td>Guns</td><td>pairs, up to her ports, filled from her middle</td><td>firepower</td><td>mass (speed, acceleration, turning), hands; guns far from her middle cost more turning</td></tr>
         <tr><td>Gun weight</td><td>light, medium, heavy (by beam)</td><td>a bigger hole each hit</td><td>mass, hands, wider ports so fewer fit</td></tr>
         <tr><td>Crew</td><td>up to her berths</td><td>hands for guns, sails and pumps; boarders and prize crews</td><td>each man weighs, with his provisions; wages, later</td></tr>
-        <tr><td>Pumps</td><td>fixed by hull</td><td colspan="2">not a choice: a hull has the pumps her hold needs</td></tr>
+        <tr><td>Pumps</td><td>fixed by hull</td><td colspan="2">not a choice: every hull has at least one, as pumping is how a ship survives her holes; the brig, frigate and ship of the line have two</td></tr>
       </tbody>
     </table>
     </div>
@@ -333,9 +333,9 @@ const SHIPS = [
   { id: 'frigate', name: 'Frigate', role: 'Three masts, ten medium guns, forty hands: the ship in the game today.',
     L: 34, B: 9.6, masts: SQUARE, rig: 'square', pumps: 2, ports: 5, start: { cal: 'medium', guns: 10, crew: 40 } },
   { id: 'line', name: 'Ship of the line', role: 'Long, broad and heavy, with a pair of bow chasers: the only hull with room for them. Nothing fires astern, so her stern is her weak point.',
-    L: 44, B: 12.4, masts: SQUARE, rig: 'square', pumps: 3, ports: 7, chasers: true, start: { cal: 'heavy', guns: 14, crew: 70, bow: true } },
+    L: 44, B: 12.4, masts: SQUARE, rig: 'square', pumps: 2, ports: 7, chasers: true, start: { cal: 'heavy', guns: 14, crew: 70, bow: true } },
   { id: 'gunboat', group: 'Under oars', name: 'Gunboat', role: 'A big open boat with one heavy gun on a slide in her bow. No sail in action.',
-    L: 12, B: 4, masts: [], rig: 'none', pumps: 0, oars: 16, slide: true,
+    L: 12, B: 4, masts: [], rig: 'none', pumps: 1, oars: 16, slide: true,
     lines: { stern: -5.6, transom: 1.3, run: 3, beam: 2, shoulder: 0.5, stem: 6.4, fine: 1.5 }, start: { crew: 22 } },
   { id: 'galley', name: 'Galley', role: 'Long and narrow, oars and a lateen sail. A heavy slide gun flanked by two light guns on her bow platform; a raised poop aft.',
     L: 24, B: 5.6, masts: [{ x: 0.14, s: 0.15 }], rig: 'lateen', pumps: 1, oars: 32, slide: true, flank: 2,
@@ -710,7 +710,7 @@ function explain() {
     `<strong>An empty port is dead weight.</strong> Lengthened by a port but left with 10 guns, the frigate makes ${f1(fp1e.speed)} and turns ${r0(fp1e.fast)}°: worse than as built, for nothing but ${r0(fp1e.hold)} of hold and ${fp1e.berths} berths. Lengthening only pays if she fills her ports.`,
     `<strong>Men weigh, with their water and provisions,</strong> so filling every berth is a choice. A sloop with 12 men makes ${f1(c12.speed)} and gathers way at ${f1(c12.accel)}; packed with 27 (a boarding party aboard), ${f1(c27.speed)} and ${f1(c27.accel)}. The frigate with 60 instead of 40: ${f1(f60.speed)} and ${f1(f60.accel)}.`,
     `<strong>Masts, rig and pumps stay with the hull.</strong> Her masts move with her length but keep their size, so length never changes her canvas.`,
-    `<strong>Oared ships are lengthened a bench at a time</strong> and row with whoever is left after the guns and helm are manned. The gunboat's 22 men pull all 16 oars: ${f1(gb.speed)}. With 12 men she has only ${gb12.rowers} at the oars and makes ${f1(gb12.speed)}. The galley: ${f1(ga.vSail)} under sail, ${f1(ga.vOar)} under oars, ${f1(ga.speed)} with both.`,
+    `<strong>Oared ships are lengthened a bench at a time</strong> and row with whoever is left after the guns, pump and helm are manned. The gunboat's 22 men pull all 16 oars: ${f1(gb.speed)}. With 12 men she has only ${gb12.rowers} at the oars and makes ${f1(gb12.speed)}. The galley: ${f1(ga.vSail)} under sail, ${f1(ga.vOar)} under oars, ${f1(ga.speed)} with both.`,
     `<strong>The wind favours the small and the oared.</strong> Dead into it the frigate makes ${f1(windSpeed(SHIPS.find((x) => x.id === 'frigate'), fr, 0))} and the ship of the line ${f1(windSpeed(SHIPS.find((x) => x.id === 'line'), sl, 0))}, but the sloop ${f1(windSpeed(SHIPS.find((x) => x.id === 'sloop'), sp, 0))}, the galley ${f1(windSpeed(SHIPS.find((x) => x.id === 'galley'), ga, 0))} and the gunboat ${f1(gb.speed)}: upwind, they can catch a ship of the line or run from her. At 45° off the wind the frigate makes ${f1(windSpeed(SHIPS.find((x) => x.id === 'frigate'), fr, 45))}; the sloop loses nothing.`,
     `<strong>Every exponent is a first guess.</strong> The headless sim should settle them.`,
   ].map((t) => `<li>${t}</li>`).join('');
