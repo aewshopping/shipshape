@@ -352,14 +352,14 @@ export class ShipArt {
     }
   }
 
-  /** The stumps of masts shot away (and, for a few seconds, the mast lying over the side), and her smashed pumps. */
+  /** The stumps of masts shot away (and the mast hanging over the side by its shrouds, until her swabbers cut it away), and her smashed pumps. */
   #wrecks(ctx, ship, sail, K) {
     const b = ship.board;
     const bits = ART.bits;
     const S = K.cell;
     for (const mast of b.masts) {
       if (mast.up) continue;
-      if (mast.fallAge < 8) {
+      if (!mast.cut) {
         const [fx, fy] = K.fallen(sail, mast.id, mast.fallSide || 1);
         ctx.drawImage(K.extras, fx, fy, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
       }
@@ -541,6 +541,15 @@ export class ShipArt {
       const hx = Math.round(h.x * U);
       const hy = Math.round(h.y * U);
       for (const [i, j] of ringPixels(r)) if ((i + j) % 2 === 0) ctx.fillRect(hx + i, hy + j, 1, 1);
+    }
+    // A bucket of water flung over her rail by each man bailing.
+    for (const c of b.crew) {
+      if (!c.alive || c.job !== 'swabber' || !c.task?.target?.bail || !c.atPost || c.aboard || c.prisoner || c.raft) continue;
+      const q = (this.#phase(c) * 0.8) % 1; // in time with his throw (`#frameOf`)
+      if (q < 0.5) continue;
+      const out = Math.sign(c.y) || 1;
+      const reach = 0.4 + (q - 0.5) * 4.4;
+      for (let j = 0; j < 3; j++) ctx.fillRect(Math.round((c.x + (j - 1) * 0.25) * U), Math.round((c.y + out * (reach - j * 0.2)) * U), 1, 1);
     }
     for (const pm of b.pumps) {
       if (!pm.crew || !pm.working) continue;
@@ -782,7 +791,10 @@ export class ShipArt {
         return hv > 0 ? 'work1' : 'work2';
       }
       case 'carpenter': return beat(1.6) ? 'kneel2' : 'kneel1';
-      case 'swabber': return beat(1.2) ? 'work2' : 'work1'; // heaving at a gun
+      case 'swabber':
+        if (g?.bail) return beat(0.8) ? 'reach' : 'kneel1'; // scooping a bucket and flinging it over the side
+        if (g?.cutWork) return beat(1.4) ? 'ram' : 'work2'; // an axe at the shrouds
+        return beat(1.2) ? 'work2' : 'work1'; // heaving at a gun
       case 'rigger': return beat(0.55) ? 'work1' : 'work2';
       case 'rower': {
         const st = this.#stroke(ship);
@@ -844,8 +856,8 @@ export class ShipArt {
       tx = t.target.x;
       ty = t.target.y;
     } else if (c.job === 'swabber' && t?.target) {
-      tx = c.x; // shoulder to her gun, shoving outboard
-      ty = c.y + (Math.sign(t.target.y) || 1) * 5;
+      tx = c.x; // facing outboard: shoulder to her gun, axe at the wreck, or bucket over the side
+      ty = c.y + (t.target.cutWork ? t.target.fallSide || 1 : Math.sign(t.target.y) || 1) * 5;
     } else if (c.job === 'musket') {
       tx = c.x;
       ty = c.y + (Math.sign(c.y) || 1) * 5;

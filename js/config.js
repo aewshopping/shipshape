@@ -386,6 +386,35 @@ export const HEAVE = Object.freeze({
   clear: 0.6,           // deck units outboard of her rail the gun is run to before she drops
 });
 
+/**
+ * Cutting away a fallen mast. Brought down by the board, a mast hangs over
+ * her side by its shrouds; her swabbers (up to `crew`, fewer taking longer)
+ * go to the rail where it hangs with axes and cut it loose, and it goes over
+ * with a splash, its weight off her (shipyard.js, `lightened`).
+ */
+export const CUT_AWAY = Object.freeze({
+  crew: 4,              // most swabbers at one fallen mast, along her rail where it hangs
+  work: 24,             // man-seconds to cut away a mast of the average size for her rig (four whole men, 6 s);
+                        // a bigger one of hers takes longer, by its share of her canvas
+});
+
+/**
+ * Bailing. Once her hold is more than `from` full, her swabbers bail with
+ * buckets, each man throwing out a fixed amount of water whatever her size,
+ * and no more of them than her hatches allow:
+ * on a small ship with hands to spare it can keep her afloat; on a ship of
+ * the line it hardly tells. They stop once she's back below the mark.
+ */
+export const BAIL = Object.freeze({
+  from: 0.85,           // share of her hold full above which her swabbers start bailing...
+  slack: 0.02,          // ...and how far below it the water must fall before they stop (so they don't keep downing buckets)
+  rate: 0.08,           // water per second each whole man bails (a man at a pump throws 0.35)
+  most: 10,             // most men bailing at once, whatever her size: the water comes up through her hatches by
+                        // the bucket, so a big hold gains little by it, a small one much
+  spacing: 1.2,         // deck units between bailers, along both her rails
+  inboard: 0.8,         // deck units inboard of her rail a bailer stands
+});
+
 /** Water in the hold. The ship founders when it reaches capacity. */
 export const HOLD = Object.freeze({
   capacity: 100,
@@ -422,9 +451,12 @@ export const HOLD = Object.freeze({
  * and man the guns that could bear on the enemy soon; `idleGuns` load the
  * others (and spare hands stand by them once loaded); `leaks` plug shot
  * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas;
+ * `swabbers` cut away fallen masts (`CUT_AWAY`) and bail once she's nearly
+ * full (`BAIL`), and heave over any gun she's ordered over the side, which
+ * comes straight after the helm wherever the duty stands (`HEAVE`);
  * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail.
  */
-export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets']);
+export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'swabbers', 'oars', 'muskets']);
 
 /**
  * The oars of a galley or gunboat. A bench to each pair, along her waist; a man at each oar pulls by his

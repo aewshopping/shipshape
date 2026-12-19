@@ -25,7 +25,7 @@ import { DUTIES, HOLD, SURGEON, knotsOf } from './config.js';
 import { fitness, workLeft } from './shipboard.js';
 import { fightStrength, handsAtHome } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD } from './icons.js';
+import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -58,6 +58,7 @@ const DUTY_INFO = {
   leaks: { icon: '🔨', name: 'Plug leaks' },
   pumpRepair: { icon: '🛠️', name: 'Mend pumps' },
   rigging: { icon: '⛵', name: 'Mend sails' },
+  swabbers: { icon: '🪣', name: 'Swabbers' },
   oars: { icon: '🚣', name: 'Oars' },
   surgeon: { icon: '🩺', name: 'Surgeons' },
   muskets: { icon: '🎯', name: 'Muskets' },
@@ -67,6 +68,7 @@ const REPAIR = {
   hole: { icon: LEAK, ring: '#5ab4ff' },
   pump: { icon: PUMP, ring: '#e0a020' },
   sail: { icon: SAIL, ring: '#f2ead4' },
+  wreck: { icon: AXE, ring: '#c9d3db' },
   fallen: { ring: '#ff6b5f' },
 };
 /** A modifier as the crew list shows it: ×1, ×0.75, ×1.1. */
@@ -315,14 +317,16 @@ export class DeckView {
 
   /**
    * Her leaks against her pumps, as one bar: a blue length for each leak,
-   * stacked from the left, and a green one for each pump drawing water,
+   * stacked from the left, and a green one for each pump drawing water (and one for her bailers),
    * stacked from the right, together making up the whole. Whichever side
    * reaches past the middle mark is winning.
    */
   #flow(b) {
     const leaks = b.holes.filter((h) => !h.patched && h.leak > 0.001).map((h) => ({ key: `h${h.id}`, cls: 'in', v: h.leak, what: `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x, b.plan)} leak` }));
     const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate, what: pumpName(b, p) }));
-    const all = [...leaks, ...pumps];
+    // Her swabbers bailing with buckets, once she's nearly full: one block for them all.
+    const bail = b.bailing > 0 ? [{ key: 'bail', cls: 'out', v: b.bailing, what: `Bailing (${b.crew.filter((c) => c.alive && c.atPost && c.job === 'swabber' && c.task?.target?.bail).length} hands)` }] : [];
+    const all = [...leaks, ...pumps, ...bail];
     const total = all.reduce((n, x) => n + x.v, 0);
     const box = this.tank.flow;
     const segs = this.tank.segs;
@@ -345,6 +349,7 @@ export class DeckView {
         seg = { key: x.key, el };
         segs.push(seg);
       }
+      if (seg.el.title !== x.what) seg.el.title = x.what;
       const share = total > 0.01 ? x.v / total : 0;
       if (x.cls === 'in') {
         style(seg.el, 'left', pct(fromLeft));
@@ -518,12 +523,11 @@ export class DeckView {
   }
 
   /**
-   * Every repair under way, a picture each: holes being plugged, pumps rebuilt, canvas mended, and her fallen
-   * whom the surgeons may yet bring round. A ring round each fills as the
+   * Every repair under way, a picture each: holes being plugged, pumps rebuilt, fallen masts cut away (an axe),
+   * canvas mended, and her fallen whom the surgeons may yet bring round. A ring round each fills as the
    * work goes on; a badge gives the seconds of work left at the pace of the
    * hands at it, and the picture is dim
-   * while nobody is at it or on the way. Fallen masts are on the masts
-   * gauge. There's no limit to them: the panel scrolls.
+   * while nobody is at it or on the way. There's no limit to them: the panel scrolls.
    */
   #repairs(b) {
     const work = [];
@@ -549,6 +553,7 @@ export class DeckView {
       if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: pumpName(b, p), done: 'rebuilt', frac: p.repair, ...handsOn(p) });
     }
     for (const m of b.masts) {
+      if (!m.up && !m.cut) work.push({ key: `w${m.id}`, kind: 'wreck', what: `${m.name ?? 'Mast'} over the side`, done: 'cut away', frac: m.cutting, ...handsOn(m) });
       if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: sailName(m), done: 'mended', frac: m.cloth, ...handsOn(m) });
     }
     for (const d of b.onDeck()) {

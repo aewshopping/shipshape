@@ -2498,6 +2498,14 @@ export class Game {
           this.effects.splash(e.x, e.y);
           if (this.#throttle('overboard', 0.15)) this.audio.splash(0.3);
           break;
+        case 'cutAway': {
+          // A fallen mast cut loose from her side: its wreck goes over with a great splash.
+          for (let i = 0; i < 3; i++) this.effects.splash(e.x + (i - 1) * 3, e.y);
+          if (this.#throttle('cutAway', 0.2)) this.audio.splash(0.8);
+          const p = this.#project(e.x, 4, e.y);
+          this.ui.popup('Wreckage cut away!', p.x, p.y - 30, 'sails');
+          break;
+        }
         case 'heaved': {
           // A gun run out through her side by her swabbers: a great splash alongside.
           this.effects.splash(e.x, e.y);

@@ -229,8 +229,9 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   8. plugging leaks
   9. rebuilding wrecked pumps
   10. the rigging
-  11. the oars (on a galley or gunboat)
-  12. muskets, and standing by the idle guns
+  11. swabbers (see below)
+  12. the oars (on a galley or gunboat)
+  13. muskets, and standing by the idle guns
 
   While grappling, four hands hold the grapples before all of these. You can change the order, the helm's place
   too, with the **crew orders** on the condition panel. A ship about to founder puts her pumps and repairs first,
@@ -264,6 +265,12 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   mast it crosses, so a shot down her length does most harm; enough damage brings a mast down over the side, crushing
   anyone under it. Riggers slowly mend torn canvas but can't raise a fallen mast. With no masts left she drifts to a
   stop.
+* **Swabbers** cut away a fallen mast, which hangs over her side until they do: four men take about 6 seconds,
+  fewer men longer. It goes over with a splash, and the weight of its spars comes off her (a little quicker to gather
+  way and turn, as with guns over the side). And once her hold is more than **85%** full, up to ten swabbers bail
+  with buckets, each man throwing out about a quarter of what a man at a pump does, until she's back below 85%. On a
+  small ship with hands to spare that can keep her afloat; on a ship of the line it hardly tells. They come where
+  the swabbers stand in the crew orders, so put them higher to bail before the guns.
 * **Lost canvas costs turning most of all.** Half her canvas gone leaves about 57% of her top speed but only about
   36% of her turning; losing a frigate's foremast alone more than halves it. Oars steer as well as canvas does. The pale fan shows what she can still reach.
 * **Striking her colours.** A ship surrenders when the hands standing on her own deck fall to 15% of her type's usual
@@ -290,8 +297,8 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
 * Her name and what sort of ship she is head the panel, with her speed in knots (and, on a phone, where the cards
   give way to the panel, the wind's arrow); bold sights ring her on the map.
 * **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
-  (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right), so you can
-  see what each leak lets in and each pump clears: whichever is past the middle mark is winning.
+  (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right, and one for
+  her bailers), so you can see what each leak lets in and each pump clears: whichever is past the middle mark is winning.
 * **Crew**: the hands fit to fight on her deck, and a bar of them against her complement; the gold mark is where she
   strikes.
 * **Guns**: one for each gun, port (red) above starboard (green), bow to the right, and any guns in her bow in a
@@ -311,8 +318,8 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
   kill, and it counts even if the man is brought round). In a two-player game each captain sees only his own, and
   only while he plans.
-* The repairs under way, a picture each (a leak, a pump, torn canvas, and every fallen man the surgeons can still
-  save) in a ring that fills as the work goes on, with a badge for the seconds of work left at the pace of the
+* The repairs under way, a picture each (a leak, a pump, a fallen mast to cut away, torn canvas, and every fallen man
+  the surgeons can still save) in a ring that fills as the work goes on, with a badge for the seconds of work left at the pace of the
   hands at it; dim, with no badge, while nobody is. The panel scrolls when there are many.
 
 To see another ship, tap her card (on a phone, close the panel first: it covers the cards). The panel stays open

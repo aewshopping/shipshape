@@ -150,6 +150,7 @@ export function deriveStats(design) {
     hold: HOLD.capacity * m.area,
     mass: m.mass,
     load: m.load,
+    spars: Y.sparMass * m.cloth, // the weight of her masts and spars, each mast's by its share of her canvas
     stations: m.stations,
     ports: m.ports,
     oars: m.oars,
@@ -163,12 +164,12 @@ export function deriveStats(design) {
 }
 
 /**
- * Her stats with the guns `gone` heaved over the side (each a gun of her deck plan, `Shipboard`'s): every one
- * lightens her, so she gathers way quicker (her acceleration goes as one over her mass) and turns quicker (as the
- * square root of her load before over after, a gun at her ends counting most), both as capped as she was built.
- * Her top speed is as it was: her canvas and her lines set that. `base` is her stats as built.
+ * Her stats with the guns `gone` heaved over the side (each a gun of her deck plan, `Shipboard`'s) and the fallen
+ * `masts` cut away: every one lightens her, so she gathers way quicker (her acceleration goes as one over her mass)
+ * and turns quicker (as the square root of her load before over after, a gun at her ends counting most), both as
+ * capped as she was built. Her top speed is as it was: her canvas and her lines set that. `base` is her stats as built.
  */
-export function lightened(base, gone) {
+export function lightened(base, gone, masts = []) {
   const L = base.length ?? F.length;
   const mass0 = base.mass ?? YARDSTICK.mass;
   const load0 = base.load ?? YARDSTICK.load;
@@ -181,6 +182,12 @@ export function lightened(base, gone) {
     const m = chaser ? CHASER.mass : g.w.mass;
     mass -= m;
     load -= m * reach(x, L);
+  }
+  // A mast's spars weigh by its share of her canvas, reckoned along her middle as the shipyard does.
+  const spars = base.spars ?? Y.sparMass * YARDSTICK.cloth;
+  for (const m of masts) {
+    mass -= spars * m.area;
+    load -= spars * m.area;
   }
   if (mass >= mass0) return base;
   const turn = (base.handy ?? 1) * Math.sqrt(load0 / load);

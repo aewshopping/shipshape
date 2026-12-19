@@ -240,6 +240,26 @@ export const OVERBOARD = (() => {
   return paint(16, 16, (x, y) => (bubbles.has(`${x},${y}`) ? WATER.lit : null), seaBand(11));
 })();
 
+/** A fallen mast being cut away: a felling axe, its iron head bright on the edge, its handle timber. */
+export const AXE = paint(16, 16, rows([
+  '................',
+  '.......oo.......',
+  '......oddoo.....',
+  '.....oddbbbo....',
+  '.....odbbbbso...',
+  '......odbbbso...',
+  '.......owwbo....',
+  '......owwoo.....',
+  '.....owwo.......',
+  '....owwo........',
+  '...owwo.........',
+  '..owwo..........',
+  '.owwo...........',
+  '.owo............',
+  '..o.............',
+  '................',
+], { o: IRON.out, d: IRON.dark, b: IRON.body, s: IRON.shine, w: WOOD.body }));
+
 /** A gun loading with a shot her captain keeps to himself (an enemy's): a pale question mark, lit along its top. */
 export const UNKNOWN = (() => {
   const rows = {

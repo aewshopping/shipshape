@@ -168,7 +168,8 @@ export function planDuties(me) {
   const sinking = b.inflow > 0 && (b.floodFrac >= AI_DUTIES.sinkWater || turnsLeft < AI_DUTIES.sinkTurns || !b.workingPumps);
   const holed = b.inflow > 0 && (b.floodFrac >= AI_DUTIES.leakWater || b.inflow >= AI_DUTIES.leakInflow * b.pumpCapacity);
   if (sinking || holed || !b.workingPumps) {
-    const saving = ['leaks', 'pumpRepair'];
+    // Sinking, the swabbers bail (once she's nearly full) and cut away wreckage before the guns as well.
+    const saving = sinking ? ['leaks', 'pumpRepair', 'swabbers'] : ['leaks', 'pumpRepair'];
     const rest = order.filter((d) => !saving.includes(d));
     const at = rest.indexOf(sinking ? 'activeGuns' : 'surgeon');
     rest.splice(at, 0, ...saving);

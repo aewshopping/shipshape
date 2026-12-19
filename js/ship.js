@@ -115,13 +115,13 @@ export class Ship {
   }
 
   /**
-   * With guns gone over the side she's lighter: her stats are her build's,
-   * less their weight (shipyard.js, `lightened`). From her next turn's plan
+   * With guns heaved over the side or fallen masts cut away she's lighter:
+   * her stats are her build's, less their weight (shipyard.js, `lightened`). From her next turn's plan
    * she gathers way and comes round the quicker.
    */
   #lighten() {
     this.lightenedBy = this.board.overboard;
-    this.stats = lightened(this.built, this.board.guns.filter((g) => g.over));
+    this.stats = lightened(this.built, this.board.guns.filter((g) => g.over), this.board.masts.filter((m) => m.cut));
   }
 
   /** How many hands she sailed with. */

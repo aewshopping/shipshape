@@ -217,13 +217,22 @@ code is expected to match it.
   never makes a ship strike: only her hands (`strikeAt`) or her captain's order do; the AI then runs, rams or boards.
 * **Guns over the side** (`HEAVE` in `config.js`). `ship.orders.heave` (gun ids, for one turn, stashed with the
   two-player orders) is applied in `beginTurn` by `board.heaveOver`: each gun is cast loose (`g.heave = { f, wreck }`,
-  `working` false, so nothing fires, loads or mans it) and `#assign` gives it `HEAVE.crew` `swabber`s (duty `heave`)
+  `working` false, so nothing fires, loads or mans it) and `#assign` gives it `HEAVE.crew` `swabber`s (duty `swabbers`)
   just after the helm, standing inboard of it (`#swabberSpot`), who shove it out (`#shove`, `heaveAt`: from her port,
   or where a dismounted one lies, to beyond her rail) in `HEAVE.time` by its mass. Then `g.over`, `board.overboard`++
   and a `heaved` notice (a splash). `Ship.step` then sets `ship.stats` to `lightened(ship.built, gone)`
   (`shipyard.js`): her acceleration by mass, her turning by load, her top speed unchanged. The condition panel's gun
   tiles are buttons (`#tapGun`, `#asking`: the `.heave-ask` row, Yes or No; `deck.orders.heave`); `belayHeave` drops
   the order when she's commissioned as a prize. The AI heaves dismounted guns when it runs or closes to board unarmed.
+* **Swabbers' other work** (duty `swabbers`, after `rigging`; the gun heavers above are swabbers too, but rank just
+  after the helm wherever the duty stands). A fallen mast hangs over her side (drawn by `#wrecks` until `m.cut`)
+  until up to `CUT_AWAY.crew` swabbers (a partial group, `addSome`, at `#cutterSpot` along the rail it fell to) give
+  it `m.cutWork` man-seconds (`#cutAway`, `m.cutting`); then `m.cut`, `board.overboard`++ (so `lightened` takes its
+  spars' weight, `stats.spars` by its `area`) and a `cutAway` notice (splashes). Bailing (`BAIL`): `board.bailOn` from
+  over `BAIL.from` full until below it by `slack`; `#assign` then offers `BAIL.most` places (`#bailSpots`, along both
+  rails from her middle, each its own target with `bail` set); each man there adds his fitness to `board.bailers`
+  (reset every step), and `board.pumping` includes `bailing` (`bailers × BAIL.rate`), so the water, the panel's flow
+  bar (one `bail` block) and the AI all count it. The AI puts the swabbers among its saving duties when sinking.
 * **Oars** (`OARS` in `config.js`). A galley or gunboat has `plan.benches` (an oar each, the middle pair first) and
   `stats.rowers`, the men she was built to row with. The `oars` duty puts a `rower` at each bench a pair at a time;
   `board.rowing` sums the fitness of those at them, and `ship.rowFrac` is that against her rowers. Her speed is
