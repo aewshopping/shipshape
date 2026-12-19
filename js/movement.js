@@ -7,7 +7,7 @@
 // turn at all. Damaged sails lower the top speed and, even more, how
 // sharply she can turn.
 
-import { SHIP, TURN_TIME, SIM_STEP, FLEET, OARS } from './config.js';
+import { SHIP, TURN_TIME, SIM_STEP, FLEET, OARS, WIND, RIGS } from './config.js';
 import { clamp, clamp01, lerp, wrapAngle } from './util.js';
 
 /**
@@ -23,6 +23,19 @@ export function speedCap(sailFrac, stats = SHIP, rowFrac = 1, hands = 1) {
   }
   if (sailFrac <= 0) return 0;
   return stats.maxSpeed * Math.pow(sailFrac, stats.sailSpeedExponent);
+}
+
+/**
+ * The share of her sail speed she keeps heading `heading` with the wind blowing from `from` (radians; null, no
+ * wind): all of it outside her rig's `close` of the wind, less as she points higher, down to `1 − WIND.cap × foul`
+ * dead into it.
+ */
+export function windKept(stats, from, heading) {
+  const rig = stats.rig ?? RIGS.square; // `SHIP`'s own figures are a frigate's
+  if (from == null || !rig.close) return 1;
+  const off = Math.abs(wrapAngle(heading - from));
+  if (off >= rig.close) return 1;
+  return 1 - WIND.cap * rig.foul * (rig.close - off) / rig.close;
 }
 
 /**
@@ -97,9 +110,21 @@ export function commandFromUV(u, v, ship) {
   const w = speedWindow(ship);
   u = clamp01(u);
   v = Math.max(-1, Math.min(1, v));
-  const v1 = lerp(w.lo, w.hi, u);
+  let v1 = lerp(w.lo, w.hi, u);
   const pivot = pivots(ship);
-  const turn = v * maxTurnFor((w.v0 + v1) / 2, st, pivot) * steerFactor(ship);
+  const most = (v1) => maxTurnFor((w.v0 + v1) / 2, st, pivot) * steerFactor(ship);
+  let turn = v * most(v1);
+  if (ship.wind != null && ship.topSpeedAt) {
+    // Into the wind she can't make the way she would on another heading: her speed at the end of the turn is
+    // held to what she can make on the heading she ends on (carrying her way through the eye of the wind as she
+    // goes about). Her turning then follows from the slower speed.
+    const press = ship.pressing ? FLEET.press : 1;
+    const hi = Math.min(w.hi, Math.max(w.lo, ship.topSpeedAt(ship.heading + turn) * press));
+    if (hi < w.hi) {
+      v1 = lerp(w.lo, hi, u);
+      turn = v * most(v1);
+    }
+  }
   return pivot ? { v0: w.v0, v1, turn, u, v, pivot } : { v0: w.v0, v1, turn, u, v };
 }
 

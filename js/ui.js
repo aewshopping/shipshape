@@ -1,7 +1,7 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
-import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL } from './icons.js';
+import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND } from './icons.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -231,11 +231,12 @@ export class UI {
   /**
    * Battle settings, before the battle: the admirals' names (the Black Gannet's
    * is the computer's in a one-player game), the ships each side brings and
-   * the hands aboard each ship, and the weather: by day or by night. Terrain
-   * is shown greyed out, for later. `onStart({ names, crew, fleet, weather })`
+   * the hands aboard each ship, and the weather: by day or by night, and
+   * whether a wind blows. Terrain is shown greyed out, for later.
+   * `onStart({ names, crew, fleet, weather, wind })`
    * sets sail; `onBack()` returns to the start screen.
    */
-  showSettings({ mode, names, crew, crewRange, fleet = 1, fleets = [1, 2, 3], weather = 'day', nameMax }, onStart, onBack) {
+  showSettings({ mode, names, crew, crewRange, fleet = 1, fleets = [1, 2, 3], weather = 'day', wind = false, nameMax }, onStart, onBack) {
     const two = mode === 'two';
     const admiral = (team, ship) => `
         <label class="admiral ${team}">
@@ -269,9 +270,12 @@ export class UI {
         </section>
         <section class="set-block">
           <h3>Weather and terrain</h3>
-          <div class="soon-row" role="radiogroup" aria-label="Weather">
+          <div class="soon-row">
+            <div class="light-set" role="radiogroup" aria-label="Day or night">
             <button class="fleet-btn light-btn" type="button" role="radio" data-light="day"><span class="light-icon day" aria-hidden="true"></span>Day</button>
             <button class="fleet-btn light-btn" type="button" role="radio" data-light="night"><span class="light-icon night" aria-hidden="true"></span>Night</button>
+            </div>
+            <button class="fleet-btn wind-btn" type="button" aria-pressed="false" title="Wind: ships under sail are slowed heading into it"><span class="wind-icon" aria-hidden="true">${WIND}</span>Wind</button>
             <div class="soon-tile" aria-disabled="true" title="Terrain: coming soon"><span class="soon-icon">🏝️</span><b>Terrain</b><span>Soon</span></div>
           </div>
         </section>
@@ -327,7 +331,16 @@ export class UI {
     };
     for (const b of lightBtns) b.addEventListener('click', () => { light = b.dataset.light; pickLight(); });
     pickLight();
-    const sail = () => onStart({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), crew: hands, fleet: ships, weather: light });
+    // The wind: on or off.
+    let blowing = wind;
+    const windBtn = root.querySelector('.wind-btn');
+    const showWind = () => {
+      windBtn.classList.toggle('on', blowing);
+      windBtn.setAttribute('aria-pressed', String(blowing));
+    };
+    windBtn.addEventListener('click', () => { blowing = !blowing; showWind(); });
+    showWind();
+    const sail = () => onStart({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), crew: hands, fleet: ships, weather: light, wind: blowing });
     root.querySelector('.sail').addEventListener('click', sail, { once: true });
     root.querySelector('.back').addEventListener('click', onBack, { once: true });
     for (const el of Object.values(inputs)) {

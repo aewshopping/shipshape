@@ -386,7 +386,7 @@ code is expected to match it.
   Two players: `robot` is in `#snapshot`, and each side's lines are stashed like the other orders (`linesAtStart`,
   `linePlans`).
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
-  `computer` for the Black Gannet against the computer; `crew`; `weather`, `'day'` or `'night'`; and `fleet`, 1 to 3 ships a side, named in
+  `computer` for the Black Gannet against the computer; `crew`; `weather`, `'day'` or `'night'`; `wind`, on or off; and `fleet`, 1 to 3 ships a side, named in
   `SHIP_NAMES` and first laid in line ahead in its deployment zone) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (`new Ship({ crew })`), so never use `CREW.count` for a ship: use
@@ -406,6 +406,15 @@ code is expected to match it.
   each big flash (`Effects.drawGlow`, `GLOW`), both additive (`'lighter'`). Clouds' shadows and the swell are fainter
   (`MOON_SHADE`, `SWELL_MOON`). The panels' crew portraits stay in daylight colours (`portrait` paints a day sheet
   once for them all).
+* **Wind** (`settings.wind`, `WIND` in `config.js`). `#setupBattle` gives the battle a random `game.wind` (where it
+  blows from, radians; null when off) and every ship `ship.wind`. `windKept(stats, from, heading)` (`movement.js`)
+  is the share of her sail speed she keeps, by her rig's `close` and `foul` (`RIGS`); `ship.topSpeedAt(heading)`
+  applies it to the sail only, never her oars (`topSpeed` is `topSpeedAt(null)`, no wind). `commandFromUV` holds
+  her end-of-turn speed to what she can make on the heading she ends on, so the fan, the ghost, the AI and the fleet
+  (`Line.pace(heading)`, `follow`, `snap`) all know it; `Ship.step` doesn't check the wind mid-turn, so she carries
+  her way through the eye of the wind as she goes about. The swell, crests, smoke and clouds blow down it
+  (`sea.blow`, `effects.blow`, `cloudsBlow`; toward +x when there's no wind). The planner's ring shows it
+  (`PlanOverlay#wind`: a pale band over the slow headings and a vane).
 * **The weather gauge** (`#turn-indicator`, the turn box: only the dial, with the turn's number alone over its pivot (`.meter-turn`, 12 px, the one exception to the text floor, on a faint unblurred panel of its own that the needle shows through,
   empty while the ships deploy), on a panel hanging
   from the top of the screen between the cards, flush with the top edge and rounded below; `ui.setMeter`, kept up each frame by `game.#gauge`) shows the

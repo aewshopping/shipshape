@@ -3,7 +3,7 @@
 // markers showing where ordered broadsides would bear. Drawn in screen pixels
 // on the battle map's canvas, in the same inked cartoon style as the ships.
 
-import { GUNS, SIDES, BOW, facingOf, arcOf, TURN_TIME } from './config.js';
+import { GUNS, SIDES, BOW, facingOf, arcOf, TURN_TIME, RIGS } from './config.js';
 import { commandFromUV, poseAt } from './movement.js';
 import { ShipArt } from './shipArt.js';
 
@@ -352,6 +352,7 @@ export class PlanOverlay {
       }
     };
     ctx.lineCap = 'round';
+    if (this.primary && this.ship?.wind != null) this.#wind(ctx, g, r + ticks * 0.5, ticks);
     path();
     ctx.globalAlpha = this.primary ? 0.35 : 0.25;
     ctx.lineWidth = this.primary ? 4.5 : 3.5;
@@ -360,6 +361,51 @@ export class PlanOverlay {
     ctx.globalAlpha = !this.primary ? 0.6 : held ? 1 : 0.8 + Math.sin(time * 3) * 0.12;
     ctx.lineWidth = this.primary ? 2.5 : 1.8;
     ctx.strokeStyle = !this.primary ? '#ffffff' : held ? '#ffd76a' : '#ffcf5a';
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * The wind on her ring (`g` its middle on the screen, `r` its radius): a pale band over the arc of headings
+   * that would slow her, deeper toward the eye of the wind, and a vane outside it on the windward side, pointing
+   * the way the wind blows. A ship under oars alone has the vane only.
+   */
+  #wind(ctx, g, r, ticks) {
+    const from = this.ship.wind;
+    const close = (this.ship.stats?.rig ?? RIGS.square).close ?? 0;
+    if (close > 0) {
+      for (const [span, alpha] of [[close, 0.3], [close * 0.5, 0.3]]) {
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, r, from - span, from + span);
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = Math.max(5, ticks);
+        ctx.strokeStyle = '#dceaf2';
+        ctx.stroke();
+      }
+    }
+    // The vane: a shaft from beyond the ring toward her, with its head at the ring.
+    const cx = Math.cos(from);
+    const cy = Math.sin(from);
+    const out = r + ticks + 22;
+    const tip = r + ticks + 3;
+    const head = 6;
+    const vane = () => {
+      ctx.beginPath();
+      ctx.moveTo(g.x + cx * out, g.y + cy * out);
+      ctx.lineTo(g.x + cx * tip, g.y + cy * tip);
+      for (const k of [-1, 1]) {
+        ctx.moveTo(g.x + cx * tip, g.y + cy * tip);
+        ctx.lineTo(g.x + cx * (tip + head) - cy * k * head * 0.8, g.y + cy * (tip + head) + cx * k * head * 0.8);
+      }
+    };
+    vane();
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#eef6fa';
     ctx.stroke();
     ctx.globalAlpha = 1;
   }

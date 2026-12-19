@@ -137,6 +137,7 @@ export class Sea {
   constructor() {
     this.drift = 0; // how far the crests have run before the wind
     this.swell = 0; // and the swell
+    this.blow = 0;  // which way the wind blows (radians: toward +x unless the battle has a wind of its own)
   }
 
   /** The tiles, painted at first need in the light of the moment, and the patterns that repeat them. */
@@ -149,12 +150,14 @@ export class Sea {
 
   /**
    * Fill the screen with `pattern`, a cell `cell` world units, its corner at
-   * world `x0`, `y0`; `flip` mirrors it left for right.
+   * world `x0`, `y0`; `flip` mirrors it left for right, and `turn` (radians) turns it about that corner.
    */
-  #lay(ctx, cam, w, h, pattern, cell, x0, y0, flip = false) {
+  #lay(ctx, cam, w, h, pattern, cell, x0, y0, flip = false, turn = 0) {
     const at = cam.toScreen(x0, y0);
     const k = cam.scale * cell;
-    pattern.setTransform(new DOMMatrix([flip ? -k : k, 0, 0, k, at.x, at.y]));
+    const c = Math.cos(turn) * k;
+    const s = Math.sin(turn) * k;
+    pattern.setTransform(new DOMMatrix([flip ? -c : c, flip ? -s : s, -s, c, at.x, at.y]));
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, w, h);
   }
@@ -174,7 +177,10 @@ export class Sea {
     ctx.globalAlpha = 0.5;
     this.#lay(ctx, cam, w, h, this.lie, LIE_CELL, b[0], b[1], true);
     ctx.globalAlpha = SWELL_LIGHT * (lightNow() === 'night' ? SWELL_MOON : 1);
-    this.#lay(ctx, cam, w, h, this.rolls, SWELL_CELL, this.swell, 0);
+    // The swell's bands lie across the wind, rolling down it.
+    const bx = Math.cos(this.blow);
+    const by = Math.sin(this.blow);
+    this.#lay(ctx, cam, w, h, this.rolls, SWELL_CELL, this.swell * bx, this.swell * by, false, this.blow);
     ctx.globalAlpha = 1;
     ctx.imageSmoothingEnabled = false;
 
@@ -184,15 +190,17 @@ export class Sea {
     const step = 2 ** Math.ceil(Math.log2(72 / s));
     const tl = cam.toWorld(-40, -40);
     const br = cam.toWorld(w + 40, h + 40);
-    const drift = this.drift;
-    for (let i = Math.floor((tl.x - drift) / step); i <= Math.ceil((br.x - drift) / step); i++) {
-      for (let j = Math.floor(tl.y / step); j <= Math.ceil(br.y / step); j++) {
+    // The crests drift down the wind.
+    const dx = this.drift * bx;
+    const dy = this.drift * by;
+    for (let i = Math.floor((tl.x - dx) / step); i <= Math.ceil((br.x - dx) / step); i++) {
+      for (let j = Math.floor((tl.y - dy) / step); j <= Math.ceil((br.y - dy) / step); j++) {
         const r = hash(i, j, step);
         if (r < 0.3) continue;
         const f = Math.floor(time * 4 + r * 40) % 6;
         if (f >= 4) continue; // a moment of flat water between crests
         const L = LENGTHS[f] + (r > 0.8 ? 2 : 0);
-        const at = cam.toScreen((i + hash(j, i, 7)) * step + drift, (j + hash(i + 3, j, 5)) * step);
+        const at = cam.toScreen((i + hash(j, i, 7)) * step + dx, (j + hash(i + 3, j, 5)) * step + dy);
         ctx.fillStyle = f === 2 ? R.sea[5] : R.sea[4];
         ctx.fillRect(dev(at.x - (L * p) / 2), dev(at.y), dev(L * p), dev(p));
         if (f === 2 && L >= 5) ctx.fillRect(dev(at.x - p), dev(at.y - p), dev(3 * p), dev(p));

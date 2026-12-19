@@ -109,6 +109,10 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 * **Weather.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
   throws a warm light about her quarterdeck, and the guns' flashes light up the smoke. The rules are the same by
   night. Terrain is greyed out, for later.
+* **Wind** (off to begin with). A wind blows from a quarter of its own each battle, the same all battle; the swell,
+  the smoke and the clouds go with it. A ship under sail heading within six points (67°) of it loses speed, up to
+  70% heading straight into it. While you plot her course, an arrow outside her ring points the way it blows, and a
+  pale band on the ring marks the headings that would slow her.
 
 ### One player or two
 

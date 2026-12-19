@@ -15,7 +15,7 @@ import { drawBoat } from './boatArt.js';
 import { RAMPS, lightNow, relight } from './palette.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
-import { drawClouds, drawCloudShadows } from './clouds.js';
+import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
@@ -30,8 +30,9 @@ const SPEED_KEY = 'shipshape.speed';
 /** Battle settings chosen before the battle, and where they're kept between visits. */
 const SETTINGS_KEY = 'shipshape.settings';
 // `computer` names the admiral the computer plays in one-player games; `enemy`, the Black Gannet's second player.
-// `fleet` is how many ships each side brings; `weather` whether they fight by day or by night.
-const DEFAULT_SETTINGS = { names: { player: 'Admiral Ashby', enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms' }, crew: CREW.count, fleet: 1, weather: 'day' };
+// `fleet` is how many ships each side brings; `weather` whether they fight by day or by night; `wind` whether a
+// wind blows, from a quarter of its own each battle, slowing ships under sail that head into it.
+const DEFAULT_SETTINGS = { names: { player: 'Admiral Ashby', enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms' }, crew: CREW.count, fleet: 1, weather: 'day', wind: false };
 /** The weather the battle settings offer. */
 const WEATHERS = ['day', 'night'];
 const NAME_MAX = 24;
@@ -52,7 +53,8 @@ function loadSettings() {
   const ok = Number.isFinite(crew) && crew >= CREW.countMin && crew <= CREW.countMax;
   const fleet = FLEETS.includes(Number(saved.fleet)) ? Number(saved.fleet) : DEFAULT_SETTINGS.fleet;
   const weather = WEATHERS.includes(saved.weather) ? saved.weather : DEFAULT_SETTINGS.weather;
-  return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, crew: ok ? Math.round(crew) : DEFAULT_SETTINGS.crew, fleet, weather };
+  const wind = typeof saved.wind === 'boolean' ? saved.wind : DEFAULT_SETTINGS.wind;
+  return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, crew: ok ? Math.round(crew) : DEFAULT_SETTINGS.crew, fleet, weather, wind };
 }
 /** The watch speed last chosen, or normal speed (where the browser keeps nothing, as in a sandboxed frame). */
 function loadSpeed() {
@@ -334,13 +336,14 @@ export class Game {
         fleet: this.settings.fleet,
         fleets: FLEETS,
         weather: this.settings.weather,
+        wind: this.settings.wind,
         nameMax: NAME_MAX,
       },
-      ({ names, crew, fleet, weather }) => {
+      ({ names, crew, fleet, weather, wind }) => {
         // The Black Gannet's admiral is the second player's, or the computer's in a one-player game.
         const gannet = mode === 'two' ? 'enemy' : 'computer';
         const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
-        const next = { names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, crew, fleet, weather };
+        const next = { ...this.settings, names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, crew, fleet, weather, wind };
         // A fresh pair of admirals starts a fresh score.
         if (next.names.player !== this.settings.names.player || next.names.enemy !== this.settings.names.enemy) this.score = { player: 0, enemy: 0 };
         this.settings = next;
@@ -593,6 +596,14 @@ export class Game {
       layDefault(squadron, this.zones[team]);
       this.ships.push(...squadron);
     }
+    // The wind, if the settings call for one: from a quarter of its own, the whole battle through. The swell,
+    // the smoke and the clouds go with it (toward +x when there's none to slow the ships).
+    this.wind = this.settings.wind ? Math.random() * Math.PI * 2 : null;
+    for (const s of this.ships) s.wind = this.wind;
+    const blow = (this.wind ?? Math.PI) + Math.PI;
+    this.sea.blow = blow;
+    this.effects.blow(blow);
+    cloudsBlow(blow);
     this.lines = { player: [], enemy: [] };
     this.player = this.ships.find((s) => s.team === 'player');
     this.enemy = this.ships.find((s) => s.team === 'enemy');

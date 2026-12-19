@@ -1,7 +1,7 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
 import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE } from './config.js';
-import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots } from './movement.js';
+import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
@@ -71,6 +71,7 @@ export class Ship {
     // Her admiral's standing order leaving her to her captain's discretion (he sails and fights her himself): the
     // computer plans her each turn, as it does the enemy's, once her admiral has given his own orders.
     this.robot = false;
+    this.wind = null; // where the battle's wind blows from (radians), or null in a calm: it slows her into it
     this.inLine = false; // in a fleet: keeping her station in the line, rather than lining up
     this.pressing = false; // lining up in a fleet: crowding on sail to take her station (FLEET.press)
     this.along = 0;      // units sailed this turn, along the track she keeps to in a line
@@ -171,11 +172,21 @@ export class Ship {
    * her oars answer for themselves (`rowFrac` counts the men at them).
    */
   get topSpeed() {
+    return this.topSpeedAt(null);
+  }
+
+  /**
+   * Her top speed heading `heading` against the battle's wind (`this.wind`, where it blows from, or null for
+   * none): the wind takes its share off her sail only (`windKept`), never her oars. Null, as on any heading in a calm.
+   */
+  topSpeedAt(heading) {
     const hands = Math.min(1, this.board.crewAlive / this.board.sailHands);
     const short = CREW.shortHandedSpeed + (1 - CREW.shortHandedSpeed) * hands;
     const flood = 1 - this.stats.floodSpeedLoss * this.floodFrac;
-    if (this.stats.oarSpeed) return speedCap(this.sailFrac, this.stats, this.rowFrac, short) * flood;
-    return speedCap(this.sailFrac, this.stats) * flood * short;
+    const kept = heading == null ? 1 : windKept(this.stats, this.wind, heading);
+    if (this.stats.oarSpeed) return speedCap(this.sailFrac, this.stats, this.rowFrac, short * kept) * flood;
+    const top = speedCap(this.sailFrac, this.stats) * flood * short;
+    return kept === 1 ? top : top * kept;
   }
 
   /**

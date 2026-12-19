@@ -433,6 +433,12 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
 - The AI's course scoring (`planEnemyMove`) and fleet pacing (`Line.plan`, `pace()`) must use the speed she can
   make on each heading. `fleet.js` lining-up scripts too.
 
+- *Built:* `settings.wind` (a Wind button in the Weather row), `game.wind` and `ship.wind`; `windKept`,
+  `ship.topSpeedAt`; `commandFromUV` caps her end speed by the heading she ends on (so the AI and the ghost know it);
+  fleets pace and follow by it; the swell, crests, smoke and clouds turned to it; the band and vane on the ring.
+  The speeds at each angle match the table above exactly. Not yet: a wind mark while deploying, and teaching the
+  AI to seek the weather gauge (it already scores each move by the speed the wind allows).
+
 ### Step 9. Choosing and changing ships (decided)
 
 - **Remove the crew slider from Muster for Battle** (`ui.showSettings`; `settings.crew`, its default and its check

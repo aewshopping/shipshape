@@ -283,3 +283,19 @@ export const WHEEL = paint(16, 16, rows([
   '.......hh.......',
   '.......hh.......',
 ], { w: WOOD.lit, W: WOOD.body, s: WOOD.shade, h: WOOD.lit, g: BRASS.lit, G: BRASS.body }));
+
+/** The wind: three streaks of air, the outer two curling away at their ends. */
+export const WIND = paint(16, 12, rows([
+  '.........ccc....',
+  '........c...c...',
+  '............c...',
+  'cccccccccccc....',
+  '................',
+  '..dddddddddddddd',
+  '................',
+  'ccccccccc.......',
+  '.........c......',
+  '.....c...c......',
+  '......ccc.......',
+  '................',
+], { c: CANVAS.lit, d: CANVAS.shade }));
