@@ -482,6 +482,13 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
   weak stern, and use oared ships' pivoting.
 - Value grape and boarding with a roomy sloop.
 
+- *Built:* foes were already predicted by their own stats (`commandFromUV` on the foe); the ram's reach is her own
+  length's. A preferred range by gun weight (`AI_RANGE`, medium unchanged); a ship with bow guns scores the enemy
+  ahead as well as abeam, by the share of her firepower in her bow; a ship that pivots isn't afraid to lie still;
+  no chain shot at a mastless ship. Gunboat against sloop went from 10 wins in 30 to 17. Found and fixed: a man
+  fighting with no post (the gunboat's deck has no room to repel on) crashed `#stepAside`. Left for step 12: the
+  mismatches are lopsided (a frigate beats a gunboat or sloop nearly every time), and no AI seeks the weather gauge.
+
 ### Step 11. Rules text
 
 - `CLAUDE.md`'s ground rule "Both sides play by the same rules. Equal speed, turning, guns, crew and range" becomes

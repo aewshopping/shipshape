@@ -847,7 +847,9 @@ export class Shipboard {
     const my = p.y - c.y;
     c.x = p.x;
     c.y = p.y;
-    if (!c.nudge || c.nudge.key !== c.task.key) c.nudge = { key: c.task.key, x: 0, y: 0 };
+    // A man fighting where he has no post (on a deck too small to stand and repel on) keeps his step against none.
+    const key = c.task?.key ?? null;
+    if (!c.nudge || c.nudge.key !== key) c.nudge = { key, x: 0, y: 0 };
     c.nudge.x += mx;
     c.nudge.y += my;
   }

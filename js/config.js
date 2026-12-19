@@ -421,6 +421,12 @@ export const OARS = Object.freeze({
  * before the surgeons and the idle guns; sinking, before the guns too, so
  * only the pumps, and boarding or repelling while grappled, come first.
  */
+/**
+ * The range the computer's captain likes to lie at, as a share of `GUNS.range`, by the weight of her guns: light
+ * guns, whose holes are small, close in to hurt her people; heavy ones can stand off and hole her.
+ */
+export const AI_RANGE = Object.freeze({ light: 0.36, medium: 0.45, heavy: 0.52 });
+
 export const AI_DUTIES = Object.freeze({
   leakWater: 0.1,       // share of her hold full that sends the carpenters to the leaks ahead of the surgeons...
   leakInflow: 0.5,      // ...or the leaks running at this share of what her pumps can shift
