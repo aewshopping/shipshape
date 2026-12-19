@@ -2,6 +2,8 @@
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
 import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND } from './icons.js';
+import { HULLS } from './config.js';
+import { showShips } from './picker.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -229,14 +231,22 @@ export class UI {
   }
 
   /**
-   * Battle settings, before the battle: the admirals' names (the Black Gannet's
-   * is the computer's in a one-player game), the ships each side brings and
-   * the hands aboard each ship, and the weather: by day or by night, and
-   * whether a wind blows. Terrain is shown greyed out, for later.
-   * `onStart({ names, crew, fleet, weather, wind })`
-   * sets sail; `onBack()` returns to the start screen.
+   * The shipyard, from the battle settings: a design for each of `fleet` ships a side (`ships`, changed in place;
+   * `names`, each side's ships), and `wind` whether the battle has one. `onDone(ships)` goes back.
    */
-  showSettings({ mode, names, crew, crewRange, fleet = 1, fleets = [1, 2, 3], weather = 'day', wind = false, nameMax }, onStart, onBack) {
+  showShips({ fleet, ships, names, wind }, onDone) {
+    showShips(this.overlay, { fleet, ships, names, wind }, onDone);
+  }
+
+  /**
+   * Battle settings, before the battle: the admirals' names (the Black Gannet's
+   * is the computer's in a one-player game), the ships each side brings (and a
+   * way to the shipyard to choose them), and the weather: by day or by night,
+   * and whether a wind blows. Terrain is shown greyed out, for later.
+   * `onStart({ names, fleet, weather, wind })` sets sail; `onBack()` returns to
+   * the start screen; `onShips` (with the same) opens the shipyard.
+   */
+  showSettings({ mode, names, fleet = 1, fleets = [1, 2, 3], weather = 'day', wind = false, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
     const two = mode === 'two';
     const admiral = (team, ship) => `
         <label class="admiral ${team}">
@@ -258,15 +268,7 @@ export class UI {
           <div class="fleet-set" role="radiogroup" aria-label="Ships each side">
             ${fleets.map((n) => `<button class="fleet-btn" type="button" role="radio" data-n="${n}" aria-label="${n} ship${n === 1 ? '' : 's'} each"><b>${n}</b><span class="fleet-hulls" aria-hidden="true">${'<i></i>'.repeat(n)}</span></button>`).join('')}
           </div>
-        </section>
-        <section class="set-block">
-          <h3>Hands aboard each ship</h3>
-          <div class="crew-set">
-            <button class="step down" type="button" aria-label="Fewer hands">−</button>
-            <output class="crew-num" aria-live="polite"></output>
-            <button class="step up" type="button" aria-label="More hands">+</button>
-            <div class="muster" aria-hidden="true"></div>
-          </div>
+          <button class="ships-btn" type="button"><span class="ships-what"></span><span class="ships-go">Choose ›</span></button>
         </section>
         <section class="set-block">
           <h3>Weather and terrain</h3>
@@ -292,23 +294,9 @@ export class UI {
       inputs[key] = root.querySelector(`.admiral.${team} input`);
       inputs[key].value = names[key];
     }
-    // The hands aboard, shown as a muster of men on deck: one dot a man.
-    let hands = crew;
-    const num = root.querySelector('.crew-num');
-    const muster = root.querySelector('.muster');
-    const down = root.querySelector('.step.down');
-    const up = root.querySelector('.step.up');
-    const show = () => {
-      num.textContent = hands;
-      muster.replaceChildren(...Array.from({ length: hands }, () => document.createElement('i')));
-      down.disabled = hands <= crewRange.min;
-      up.disabled = hands >= crewRange.max;
-    };
-    down.addEventListener('click', () => { hands = Math.max(crewRange.min, hands - crewRange.step); show(); });
-    up.addEventListener('click', () => { hands = Math.min(crewRange.max, hands + crewRange.step); show(); });
-    show();
     // Ships each side: one of the choices, lit up.
     let ships = fleet;
+    const fleetSet = shipsChosen;
     const fleetBtns = [...root.querySelectorAll('.fleet-btn[data-n]')];
     const pick = () => {
       for (const b of fleetBtns) {
@@ -317,8 +305,16 @@ export class UI {
         b.setAttribute('aria-checked', String(on));
       }
     };
-    for (const b of fleetBtns) b.addEventListener('click', () => { ships = Number(b.dataset.n); pick(); });
+    // What each side brings, on the button to the shipyard: the first `n` of its places.
+    const what = root.querySelector('.ships-what');
+    const showShips = () => {
+      if (!fleetSet) return;
+      const side = (team) => fleetSet[team].slice(0, ships).map((d) => HULLS[d.hull]?.name ?? d.hull).join(', ');
+      what.textContent = `${side('player')} v ${side('enemy')}`;
+    };
+    for (const b of fleetBtns) b.addEventListener('click', () => { ships = Number(b.dataset.n); pick(); showShips(); });
     pick();
+    showShips();
     // The weather: by day or by night, one lit up.
     let light = weather;
     const lightBtns = [...root.querySelectorAll('.light-btn')];
@@ -340,8 +336,11 @@ export class UI {
     };
     windBtn.addEventListener('click', () => { blowing = !blowing; showWind(); });
     showWind();
-    const sail = () => onStart({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), crew: hands, fleet: ships, weather: light, wind: blowing });
-    root.querySelector('.sail').addEventListener('click', sail, { once: true });
+    const chosen = () => ({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), fleet: ships, weather: light, wind: blowing });
+    root.querySelector('.sail').addEventListener('click', () => onStart(chosen()), { once: true });
+    const yard = root.querySelector('.ships-btn');
+    if (onShips) yard.addEventListener('click', () => onShips(chosen()), { once: true });
+    else yard.remove();
     root.querySelector('.back').addEventListener('click', onBack, { once: true });
     for (const el of Object.values(inputs)) {
       el.addEventListener('keydown', (e) => {

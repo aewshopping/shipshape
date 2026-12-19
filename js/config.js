@@ -319,10 +319,7 @@ export const SCORE = Object.freeze({
 
 /** The crew. Each figure on the deck plan stands for a handful of men. */
 export const CREW = Object.freeze({
-  count: 40,            // hands aboard each ship, unless the battle settings say otherwise...
-  countMin: 20,         // ...which offer anything from this many...
-  countMax: 60,         // ...to this many...
-  countStep: 5,         // ...in steps of this many
+  count: 40,            // hands aboard a ship built with no crew of her own chosen (a frigate as built)
 
   loneHand: 0.25,       // a gun with only one man at it loads at this fraction of full speed (he can still fire it);
                         // the hands to load one at full speed are its weight's (`GUN_WEIGHTS`)

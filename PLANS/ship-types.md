@@ -466,6 +466,14 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
   hidden: her gun weight shows too (on her card and condition panel). Nothing about a design is a secret order, so the handover stash needs no change for it.
 - **The weather gauge and report** use `size` and the derived stats; the report names each ship's class.
 
+- *Built:* the crew slider is gone (`CREW.countMin`/`countMax`/`countStep` too); `settings.ships` holds three
+  places a side, checked by `savedDesign` in `loadSettings` (an old saved `crew` carries over to the frigates);
+  Muster's **Choose** button (with what each side brings) opens the shipyard (`picker.js`, `ui.showShips`,
+  `game.#pickShips`): a place per ship, a card per ship with her hull stepped through by ‹ ›, her picture painted by
+  `ShipArt` at a whole number of pixels, five bars against a frigate's mark, steppers for ports or oars, guns and
+  crew, the gun weight, the chasers, and notes (turning, sail and oars, the wind when it's on, short-handed). The
+  tallest card is 561 px at 360×640. The report names each ship's class. The README has a **Ships** section.
+
 ### Step 10. The AI
 
 - Predict a foe from her own stats, never its own (`ai.js` assumes the foe handles like itself in places: check
