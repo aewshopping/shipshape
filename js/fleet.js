@@ -12,7 +12,7 @@
 // the line's heading; from the next turn she follows on.
 
 import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
-import { commandFromUV, commandToward, followPath, maxTurnFor, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose } from './movement.js';
+import { commandFromUV, commandToward, followPath, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
 import { clamp, clamp01, lerp, wrapAngle } from './util.js';
 
@@ -79,7 +79,7 @@ function netTurn(path) {
 function likeAnOrder(ship, cmd) {
   const w = speedWindow(ship);
   const turn = netTurn(cmd.path);
-  const most = maxTurnFor((cmd.v0 + cmd.v1) / 2, ship.stats ?? SHIP) * steerFactor(ship);
+  const most = maxTurnFor((cmd.v0 + cmd.v1) / 2, ship.stats ?? SHIP, pivots(ship)) * steerFactor(ship);
   cmd.turn = turn;
   cmd.u = w.hi > w.lo ? clamp01((cmd.v1 - w.lo) / (w.hi - w.lo)) : 0.5;
   cmd.v = most > 1e-6 ? clamp(turn / most, -1, 1) : 0;

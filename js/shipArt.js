@@ -16,7 +16,7 @@
 // Everything here only draws the rules' state; where her guns, pumps, masts
 // and wheel stand follows the deck plan in shipboard.js.
 
-import { CREW, GRAPPLE, GUNS, BOW, arcOf } from './config.js';
+import { CREW, GRAPPLE, GUNS, BOW, OARS, arcOf } from './config.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
@@ -297,6 +297,7 @@ export class ShipArt {
     const sn = Math.sin(rot);
     const k = s * pr;
     const at = (lx, ly) => [X + (lx * cs - ly * sn) * k, Y + (lx * sn + ly * cs) * k];
+    if (sink < 0.5 && d >= 1) this.#oars(ctx, ship, at, d);
     if (sink < 0.5) this.#crew(ctx, ship, at, d, men, rot);
     ShipArt.#frame(ctx, X, Y, rot, d);
     ctx.imageSmoothingEnabled = d < 1;
@@ -706,6 +707,40 @@ export class ShipArt {
     return pose.view;
   }
 
+  /**
+   * Where her oars are in their stroke (0-1 a stroke), or null while she lies still and they're held level.
+   * Every oar pulls together, to the beat of the men's own pace.
+   */
+  #stroke(ship) {
+    if (ship.speed < 0.5 && Math.abs(ship.turnRate) < 0.01) return null;
+    return (this.time * CREW.animRate * OARS.stroke) % 1;
+  }
+
+  /**
+   * An oar from each bench with a man at it, from her rail out over the water, swinging fore and aft through
+   * the stroke: pixel squares on the screen's grid, `at` her frame to device pixels, `d` device pixels to one of art.
+   */
+  #oars(ctx, ship, at, d) {
+    const b = ship.board;
+    if (!b.plan.benches.length) return;
+    const phase = this.#stroke(ship);
+    const a = phase == null ? 0 : OARS.sweep * Math.cos(phase * Math.PI * 2);
+    const n = Math.max(1, Math.round(d));
+    for (const c of b.crew) {
+      if (!c.alive || c.job !== 'rower' || !c.atPost || c.aboard) continue;
+      const bench = c.task.target;
+      const side = Math.sign(bench.y);
+      const rail = b.plan.halfWidth(bench.x);
+      const [x0, y0] = at(bench.x, side * rail);
+      const [x1, y1] = at(bench.x - Math.sin(a) * OARS.reach, side * (rail + Math.cos(a) * OARS.reach));
+      const q = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / n));
+      ctx.fillStyle = RAMPS.wood[2];
+      for (let i = 0; i <= q; i++) ctx.fillRect(Math.round(x0 + ((x1 - x0) * i) / q - n / 2), Math.round(y0 + ((y1 - y0) * i) / q - n / 2), n, n);
+      ctx.fillStyle = RAMPS.wood[4];
+      ctx.fillRect(Math.round(x1 - n), Math.round(y1 - n), 2 * n, 2 * n);
+    }
+  }
+
   /** His attitude this frame, from what he's doing: one of the crew atlas's frames. */
   #frameOf(c, ship) {
     const ph = this.#phase(c);
@@ -737,6 +772,10 @@ export class ShipArt {
       }
       case 'carpenter': return beat(1.6) ? 'kneel2' : 'kneel1';
       case 'rigger': return beat(0.55) ? 'work1' : 'work2';
+      case 'rower': {
+        const st = this.#stroke(ship);
+        return st != null && Math.sin(st * Math.PI * 2) > 0 ? 'row' : 'sit';
+      }
       case 'surgeon': return g?.care?.drag ? (step ? 'walk2' : 'walk1') : 'kneelBob';
       case 'repel':
       case 'musket': return c.musket > 0 && c.firedAge > 0.45 ? 'load' : 'aim';
@@ -783,6 +822,9 @@ export class ShipArt {
     } else if (t?.target && (c.job === 'gun' || c.job === 'standby' || c.job === 'pump' || c.job === 'carpenter')) {
       tx = t.target.x;
       ty = t.target.y;
+    } else if (c.job === 'rower') {
+      tx = c.x - 1; // at his oar, facing aft
+      ty = c.y;
     } else if (c.job === 'rigger' && t?.target) {
       tx = t.target.x;
       ty = 0;

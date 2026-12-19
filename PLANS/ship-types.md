@@ -416,6 +416,13 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
   (the game already does this for boats: shot higher than 1.4 misses them); give each hull her own `HULL.top`.
 - `boatArt.js` already seats a cox and rowers and is a good starting point for the gunboat.
 
+- *Built:* the `oars` duty and `rower` job (`OARS` in `config.js`, `plan.benches`, `board.rowing`,
+  `ship.rowFrac`); speed from sail and oars together (`speedCap`); pivoting (`pivots`, `maxTurnFor`'s `pivot`,
+  `cmd.pivot`, and `commandToward` facing her toward the drag so a ship lying still can be plotted round); oars
+  drawn from manned benches; the duty shown only on oared ships. The README gains the oars with the ship picker
+  (step 9), when players can first choose an oared ship. Not yet tuned: the gunboat pivots 120° a turn at rest
+  (`SHIPYARD.turnCap`), and in a quick trial a full galley (48) carried a frigate (40) by boarding (step 12).
+
 ### Step 8. Wind (behind a toggle)
 
 - A setting on the Muster screen (`game.settings.wind`, on or off; follow the "new battle setting" checklist).

@@ -4,7 +4,7 @@
 // Everything is reckoned against the frigate as built, and every stat comes out as the frigate's (`SHIP`) times a
 // ratio of hers to the frigate's, so the frigate gets exactly `SHIP`'s figures and the rest scale from her.
 
-import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, CHASER, SLIDE, HULLS, HOLD } from './config.js';
+import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS } from './config.js';
 import { FRIGATE_PLAN, shapedPlan } from './deckPlan.js';
 
 const F = HULLS.frigate;
@@ -20,7 +20,7 @@ export function designOf(hull = 'frigate', changes = {}) {
 
 /** Length gained or lost a step: a gun port's room on a sailing hull, a rowing bench's on an oared one. */
 export function lengthStep(h) {
-  return h.oars ? 0.56 * h.length / (h.oars / 2 - 1) : Y.port;
+  return h.oars ? OARS.waist * h.length / (h.oars / 2 - 1) : Y.port;
 }
 
 /** The steps a hull may be shortened (negative) or lengthened by. */
@@ -185,6 +185,8 @@ export function planOf(design) {
       shoulder: h.lines.shoulder * L / h.length, stem: h.lines.stem * L / h.length },
     guns: portsOf(design).slice(0, design.guns / 2).sort((a, b) => a - b),
     bow: bowGunsOf(design),
+    oars: oarsOf(design),
+    top: h.top ?? HULL.top,
     masts: h.masts.map((m) => ({ name: m.name, x: m.x * L, area: m.area / canvas, steer: m.steer / steer, yard: m.yard })),
     rig: h.masts.length ? h.rig : 'none',
     pumps: spots.map(([x, y, turn]) => [x * ox, y * (h.beam / F.beam), turn]),

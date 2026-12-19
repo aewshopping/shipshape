@@ -45,7 +45,7 @@ const rangeMult = (frac) => lerp(GUNS.closeMult, GUNS.farMult, clamp01(frac));
 const CROSS_DECK = 5;
 
 /** Jobs that keep a man at one exact place (a gun, a pump, the wheel...): others step aside for him. */
-const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'helm', 'grapple', 'surgeon']);
+const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'rower', 'helm', 'grapple', 'surgeon']);
 
 let holeId = 1;
 
@@ -214,8 +214,9 @@ export class Shipboard {
     return this.water / this.plan.hold;
   }
 
-  /** Fraction of full sail area still drawing. */
+  /** Fraction of full sail area still drawing (all of it, on a hull that never stepped a mast: she has nothing to lose). */
   get sailFrac() {
+    if (!this.masts.length) return 1;
     let f = 0;
     for (const m of this.masts) if (m.up) f += m.area * m.cloth;
     return f;
@@ -253,8 +254,16 @@ export class Shipboard {
    * help to steer her (her masts' `steer`).
    */
   get steerFrac() {
+    if (!this.masts.length) return 1;
     let f = 0;
     for (const m of this.masts) if (m.up) f += m.steer * m.cloth;
+    return f;
+  }
+
+  /** What her men at the oars pull together now: each at his bench, by his `fitness`. */
+  get rowing() {
+    let f = 0;
+    for (const c of this.crew) if (c.alive && c.job === 'rower' && c.atPost && !c.aboard && !c.swing) f += fitness(c);
     return f;
   }
 
@@ -1047,6 +1056,14 @@ export class Shipboard {
       for (let k = 0; k < RIG.riggersPerMast; k++) {
         add(rank('rigging'), slot(`r${m.id}.${k}`, 'rigger', m.x + (k ? 1 : -1), k ? 1.2 : -1.2, m, 'rigging'));
       }
+    }
+
+    // Rowers to the benches, the middle pair first (where an oar pulls best), a pair at a time so she pulls even.
+    // Struck, she lies still: nobody pulls an oar.
+    const benches = struck ? [] : this.plan.benches;
+    for (let i = 0; i + 1 < benches.length; i += 2) {
+      add(rank('oars') + i / (2 * benches.length),
+        ...[benches[i], benches[i + 1]].map((b) => slot(`o${b.id}`, 'rower', b.x, b.y, b, 'oars')));
     }
 
     // Surgeons: one to each of the fallen on her deck, kneeling on the inboard

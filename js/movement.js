@@ -7,13 +7,31 @@
 // turn at all. Damaged sails lower the top speed and, even more, how
 // sharply she can turn.
 
-import { SHIP, TURN_TIME, SIM_STEP, FLEET } from './config.js';
+import { SHIP, TURN_TIME, SIM_STEP, FLEET, OARS } from './config.js';
 import { clamp, clamp01, lerp, wrapAngle } from './util.js';
 
-/** Highest speed the ship's remaining sails can drive it at. */
-export function speedCap(sailFrac, stats = SHIP) {
+/**
+ * Highest speed the ship's remaining sails can drive it at. A ship with oars adds what her rowers give
+ * (`rowFrac` of the pull she was built for) to what her canvas does (`hands`, how much of it she has men to set),
+ * as the power of each adds, not their speeds.
+ */
+export function speedCap(sailFrac, stats = SHIP, rowFrac = 1, hands = 1) {
+  if (stats.oarSpeed) {
+    const sail = sailFrac > 0 ? stats.sailSpeed * Math.pow(sailFrac, stats.sailSpeedExponent) * hands : 0;
+    const oar = stats.oarSpeed * Math.cbrt(clamp01(rowFrac));
+    return Math.cbrt(sail ** 3 + oar ** 3);
+  }
   if (sailFrac <= 0) return 0;
   return stats.maxSpeed * Math.pow(sailFrac, stats.sailSpeedExponent);
+}
+
+/**
+ * Can she turn on the spot? A ship under oars with enough of her rowers at them can: they back water on one
+ * side and pull on the other (`OARS.pivot`). No ship under sail alone can.
+ */
+export function pivots(ship) {
+  const st = ship.stats || SHIP;
+  return !!st.oarSpeed && (ship.rowFrac ?? 0) >= OARS.pivot;
 }
 
 /**
@@ -22,13 +40,18 @@ export function speedCap(sailFrac, stats = SHIP) {
  */
 export function steerFactor(ship) {
   const st = ship.stats || SHIP;
-  const f = ship.steerFrac ?? 1;
+  // Oars steer her as well as canvas does.
+  const f = Math.max(ship.steerFrac ?? 1, ship.rowFrac ?? 0);
   return st.steerMin + (1 - st.steerMin) * Math.pow(Math.max(0, f), st.steerExponent);
 }
 
-/** Max heading change achievable over a whole turn at the given average speed. */
-export function maxTurnFor(speed, stats = SHIP) {
+/**
+ * Max heading change achievable over a whole turn at the given average speed. A ship that `pivot`s (her oars
+ * manned) turns as sharply below normal sailing speed as at it, even lying still.
+ */
+export function maxTurnFor(speed, stats = SHIP, pivot = false) {
   if (speed < stats.minSpeed) {
+    if (pivot) return stats.turnAtMinSpeed;
     // Below normal sailing speed there is less and less water flowing over
     // the rudder: a ship that's stopped can't turn at all, and one getting
     // under way again turns only a little until she has steerage way.
@@ -49,8 +72,10 @@ export function speedWindow(ship) {
   const sf = ship.sailFrac ?? 1;
   // Crowding on sail to take her station in a fleet: more way, and gained faster.
   const press = ship.pressing ? FLEET.press : 1;
-  const cap = (ship.topSpeed ?? speedCap(sf, st)) * press;
-  const accel = st.accel * Math.max(0.35, sf) * press;
+  const cap = (ship.topSpeed ?? speedCap(sf, st, ship.rowFrac ?? 1)) * press;
+  // What drives her gathers way: her canvas, or her oars if they pull harder.
+  const drive = st.oarSpeed ? Math.max(st.sailSpeed ? sf : 0, ship.rowFrac ?? 1) : sf;
+  const accel = st.accel * Math.max(0.35, drive) * press;
   let hi = Math.min(cap, v0 + accel);
   // She can shorten sail all the way to a stop and lie there as a gun platform.
   let lo = Math.max(0, v0 - st.decel);
@@ -73,8 +98,9 @@ export function commandFromUV(u, v, ship) {
   u = clamp01(u);
   v = Math.max(-1, Math.min(1, v));
   const v1 = lerp(w.lo, w.hi, u);
-  const turn = v * maxTurnFor((w.v0 + v1) / 2, st) * steerFactor(ship);
-  return { v0: w.v0, v1, turn, u, v };
+  const pivot = pivots(ship);
+  const turn = v * maxTurnFor((w.v0 + v1) / 2, st, pivot) * steerFactor(ship);
+  return pivot ? { v0: w.v0, v1, turn, u, v, pivot } : { v0: w.v0, v1, turn, u, v };
 }
 
 /** u value that keeps the current speed (or as close as allowed). */
@@ -125,9 +151,17 @@ export function poseAt(start, cmd, t = TURN_TIME) {
  */
 export function commandToward(ship, tx, ty) {
   const start = ship.pose;
+  // A ship that turns on her oars can be plotted round where she lies, where every turn ends at one point:
+  // she also tries to end facing the point, the harder the further it is from her (up to half her length).
+  // Where nothing else chooses, she turns no more than she must.
+  const pivot = pivots(ship);
+  const half = (ship.stats ?? SHIP).length / 2;
+  const lean = pivot ? Math.min(1, Math.hypot(tx - start.x, ty - start.y) / half) * half * half : 0;
+  const face = Math.atan2(ty - start.y, tx - start.x);
   const err = (u, v) => {
     const p = poseAt(start, commandFromUV(u, v, ship));
-    return (p.x - tx) ** 2 + (p.y - ty) ** 2;
+    const miss = (p.x - tx) ** 2 + (p.y - ty) ** 2;
+    return pivot ? miss + lean * wrapAngle(p.heading - face) ** 2 + 0.01 * v * v : miss;
   };
 
   let bu = 0.5;

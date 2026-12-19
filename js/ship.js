@@ -1,7 +1,7 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
 import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE } from './config.js';
-import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose } from './movement.js';
+import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
@@ -160,12 +160,22 @@ export class Ship {
     return this.board.crewAlive / this.complement;
   }
 
-  /** Top speed with the sails, water and hands she has now. */
+  /** Her oars' pull now against the rowers she was built for, 0-1 (none, for a ship without oars). */
+  get rowFrac() {
+    const n = this.stats.rowers ?? 0;
+    return n ? Math.min(1, this.board.rowing / n) : 0;
+  }
+
+  /**
+   * Top speed with the sails, oars, water and hands she has now. Short of hands she can't set all her canvas;
+   * her oars answer for themselves (`rowFrac` counts the men at them).
+   */
   get topSpeed() {
     const hands = Math.min(1, this.board.crewAlive / this.board.sailHands);
-    return speedCap(this.sailFrac, this.stats)
-      * (1 - this.stats.floodSpeedLoss * this.floodFrac)
-      * (CREW.shortHandedSpeed + (1 - CREW.shortHandedSpeed) * hands);
+    const short = CREW.shortHandedSpeed + (1 - CREW.shortHandedSpeed) * hands;
+    const flood = 1 - this.stats.floodSpeedLoss * this.floodFrac;
+    if (this.stats.oarSpeed) return speedCap(this.sailFrac, this.stats, this.rowFrac, short) * flood;
+    return speedCap(this.sailFrac, this.stats) * flood * short;
   }
 
   /**
@@ -311,7 +321,12 @@ export class Ship {
         this.turnRate = helmed ? scripted.turn : 0;
       } else {
         const steer = Math.min(1, steerFactor(this) / cmd.steer);
-        this.turnRate = planned > 1e-6 && helmed ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
+        if (cmd.pivot && pivots(this)) {
+          // Turning on her oars, she comes round at her own pace whatever way she makes.
+          this.turnRate = helmed ? (cmd.turn / TURN_TIME) * steer : 0;
+        } else {
+          this.turnRate = planned > 1e-6 && helmed ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
+        }
       }
       this.along += v * dt;
       // Lashed or locked to the other ship, she has her to bring round as well.

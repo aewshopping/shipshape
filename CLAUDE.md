@@ -202,6 +202,16 @@ code is expected to match it.
   to fire (`ship.ordered`), have no shot button, an arc of their own ahead and a column of tiles at the right of the
   condition panel. Each gun has its own weight (`g.w`): the chasers are light whatever her broadsides are. A ship
   strikes with `board.strikeGuns` working guns (one, or none if she only ever had one).
+* **Oars** (`OARS` in `config.js`). A galley or gunboat has `plan.benches` (an oar each, the middle pair first) and
+  `stats.rowers`, the men she was built to row with. The `oars` duty puts a `rower` at each bench a pair at a time;
+  `board.rowing` sums the fitness of those at them, and `ship.rowFrac` is that against her rowers. Her speed is
+  `speedCap(sailFrac, stats, rowFrac, hands)`: the cube root of her sail's and oars' speeds cubed (`stats.sailSpeed`,
+  `stats.oarSpeed`; shot-away canvas and short hands cut only the sail). With `OARS.pivot` of her pull at the oars
+  she `pivots` (`movement.js`): full turning down to a standstill (`maxTurnFor`'s `pivot`), her command marked
+  `pivot` so `Ship.step` turns her whatever her way, and `commandToward` also faces her toward the point dragged
+  to. Oars steer her as canvas does (`steerFactor`). A hull with no masts counts her `sailFrac` and `steerFrac` as
+  whole. `shipArt` draws an oar from each manned bench (`#oars`), all pulling to one stroke while she moves, and the
+  condition panel lists the duty only on a ship with oars, and mending sails only on one with masts (`shownDuties`).
 * **Boarding** (`boarding.js`, run by `Combat.update` after collisions; `combat.boarding`). Each step it works out
   `ship.melee` (where to throw the irons, muster the boarding party or stand to repel), which `Ship.step` passes into
   `board.update`, so `#assign` adds grapple (straight after the helm), `board` and `repel` slots. It throws and

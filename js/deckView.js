@@ -57,6 +57,7 @@ const DUTY_INFO = {
   leaks: { icon: '🔨', name: 'Plug leaks' },
   pumpRepair: { icon: '🛠️', name: 'Mend pumps' },
   rigging: { icon: '⛵', name: 'Mend sails' },
+  oars: { icon: '🚣', name: 'Oars' },
   surgeon: { icon: '🩺', name: 'Surgeons' },
   muskets: { icon: '🎯', name: 'Muskets' },
 };
@@ -70,6 +71,8 @@ const REPAIR = {
 /** A modifier as the crew list shows it: ×1, ×0.75, ×1.1. */
 const times = (f) => `×${Number(f.toFixed(2))}`;
 const sameOrder = (a, b) => a.length === b.length && a.every((d, i) => d === b[i]);
+/** The duties her captain can order: the oars only on a ship that has them, the sails on one with masts. */
+const shownDuties = (b) => b.duties.filter((d) => (d !== 'oars' || b.plan.benches.length) && (d !== 'rigging' || b.masts.length));
 const handsText = (n) => (n === 1 ? '1 hand' : `${n} hands`);
 /** Seconds of work left, short enough for a badge: 1s to 99s, then whole minutes. */
 const clockText = (s) => (s < 99.5 ? `${Math.max(1, Math.ceil(s))}s` : `${Math.round(s / 60)}m`);
@@ -654,10 +657,15 @@ export class DeckView {
 
   /** Move a duty one place up (-1) or down (+1) the order. */
   #move(duty, by) {
-    const order = [...(this.ship?.board.duties ?? [])];
+    const b = this.ship?.board;
+    if (!b) return;
+    const order = [...b.duties];
+    const shown = shownDuties(b);
+    const k = shown.indexOf(duty);
+    if (k < 0 || k + by < 0 || k + by >= shown.length) return;
+    // Past the next duty she has: one she can't do (oars on a ship without them) is stepped over.
     const i = order.indexOf(duty);
-    const j = i + by;
-    if (i < 0 || j < 0 || j >= order.length) return;
+    const j = order.indexOf(shown[k + by]);
     [order[i], order[j]] = [order[j], order[i]];
     this.#give(order, duty);
   }
@@ -679,10 +687,11 @@ export class DeckView {
 
   /** Put the rows in the ship's order, with the hands at each duty now. */
   #duties(b, editable, force = false) {
-    const order = b.duties;
+    const order = shownDuties(b);
     const key = `${order.join()}|${editable}`;
     if (force || key !== this.orderKey) {
       this.orderKey = key;
+      for (const [d, r] of this.duties) r.li.classList.toggle('hidden', !order.includes(d));
       order.forEach((d, i) => {
         const r = this.duties.get(d);
         if (this.list.children[i] !== r.li) this.list.insertBefore(r.li, this.list.children[i] ?? null);
@@ -691,7 +700,7 @@ export class DeckView {
         r.down.disabled = !editable || i === order.length - 1;
       });
       this.ordersBox.classList.toggle('locked', !editable);
-      this.resetBtn.disabled = !editable || sameOrder(order, DUTIES);
+      this.resetBtn.disabled = !editable || sameOrder(b.duties, DUTIES);
       this.#set('order-note', editable ? 'Top jobs get hands first' : 'Change them while you plot her course');
     }
     const crew = b.dutyCrew();

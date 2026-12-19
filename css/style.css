@@ -1356,6 +1356,7 @@ body.two[data-stage="review"] #btn-go {
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.07);
 }
+.do-row.hidden { display: none; }
 .do-num {
   flex: 0 0 24px;
   height: 24px;

@@ -135,7 +135,8 @@ export const SLIDE = Object.freeze({ weight: 'heavy', arcHalf: 20 * DEG });
  * middle, forward positive) with `area` its share of a frigate's canvas, `steer` its share of her steering and
  * `yard` how far its canvas spreads either side (as `MASTS`); her `rig`; `pumps`; gun `ports` a side (or `oars`, a
  * pair to a bench, on an oared hull, with `slide` her bow gun and `flank` light guns beside it); `chasers` if she
- * may mount bow chasers; `flush` if she has no raised quarterdeck or forecastle; `lines` her own lines where they
+ * may mount bow chasers; `flush` if she has no raised quarterdeck or forecastle; `top` how high her hull stands out of
+ * the water if not `HULL.top` (a ball passing higher misses her); `lines` her own lines where they
  * aren't the frigate's stretched to her length and beam; and the design she's offered as (`start`).
  */
 const mast = (name, x, area, steer, yard) => Object.freeze({ name, x, area, steer, yard });
@@ -163,13 +164,13 @@ export const HULLS = Object.freeze({
     pumps: 4, ports: 7, chasers: true, start: Object.freeze({ gunWeight: 'heavy', guns: 14, crew: 70, bow: true }),
   }),
   gunboat: Object.freeze({
-    name: 'Gunboat', length: 12, beam: 4, masts: Object.freeze([]), rig: 'none', pumps: 1, oars: 16, slide: true, flush: true,
+    name: 'Gunboat', length: 12, beam: 4, masts: Object.freeze([]), rig: 'none', pumps: 1, oars: 16, slide: true, flush: true, top: 2.5,
     lines: Object.freeze({ stern: -5.6, transom: 1.3, run: 3, beam: 2, shoulder: 0.5, stem: 6.4, fine: 1.5 }),
     start: Object.freeze({ crew: 22 }),
   }),
   galley: Object.freeze({
     name: 'Galley', length: 24, beam: 5.6, masts: Object.freeze([mast('Mast', 0.14, 0.15, 1, 3.4)]), rig: 'lateen',
-    pumps: 1, oars: 32, slide: true, flank: 2, flush: true,
+    pumps: 1, oars: 32, slide: true, flank: 2, flush: true, top: 3.5,
     lines: Object.freeze({ stern: -11.4, transom: 1.6, run: 4, beam: 2.8, shoulder: 2, stem: 12.6, fine: 1.6 }),
     start: Object.freeze({ crew: 48 }),
   }),
@@ -402,7 +403,20 @@ export const HOLD = Object.freeze({
  * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas;
  * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail.
  */
-export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'muskets']);
+export const DUTIES = Object.freeze(['pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets']);
+
+/**
+ * The oars of a galley or gunboat. A bench to each pair, along her waist; a man at each oar pulls by his
+ * `fitness`, and what they pull together against the rowers she was built for drives her (`speedCap`).
+ */
+export const OARS = Object.freeze({
+  waist: 0.56,          // share of her length the benches run along, about her middle
+  inboard: 0.9,         // units in from her rail a rower sits
+  pivot: 0.25,          // share of her rowers' pull that lets her turn on the spot, backing one side and pulling the other
+  stroke: 0.9,          // strokes a second, as the men's own pace (`CREW.animRate`) has it
+  reach: 3.2,           // units an oar reaches out from her rail, as drawn
+  sweep: 0.42,          // radians it swings fore and aft of square over a stroke
+});
 
 /**
  * When the computer's captain changes his crew's order of duties. Holed and
