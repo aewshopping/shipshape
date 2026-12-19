@@ -194,6 +194,14 @@ code is expected to match it.
   `#orders` fires at the first that a gun bears on, and `#fouled` holds fire while a ship that isn't an enemy in
   the fight lies near the line of fire (or just beyond the target). Aim memory is keyed per target only when
   needed, so a duel runs as before.
+* **Batteries.** A ship's `board.batteries` are her broadsides (`SIDES`) and, if her plan has bow guns
+  (`plan.bowGuns`: a ship of the line's pair of chasers, an oared hull's slide gun and the light guns beside it),
+  `BOW`. Anything that fires, bears, trains or mans guns loops over her batteries, not `SIDES`, and goes by
+  `facingOf(side)` and `arcOf(side)` (`config.js`; the bow guns ±`CHASER.arcHalf` about the keel), `sideNormal`
+  and `inArc` (`ship.js`). Her bow guns fire round shot only (`ship.ammo.bow`) whenever either broadside is ordered
+  to fire (`ship.ordered`), have no shot button, an arc of their own ahead and a column of tiles at the right of the
+  condition panel. Each gun has its own weight (`g.w`): the chasers are light whatever her broadsides are. A ship
+  strikes with `board.strikeGuns` working guns (one, or none if she only ever had one).
 * **Boarding** (`boarding.js`, run by `Combat.update` after collisions; `combat.boarding`). Each step it works out
   `ship.melee` (where to throw the irons, muster the boarding party or stand to repel), which `Ship.step` passes into
   `board.update`, so `#assign` adds grapple (straight after the helm), `board` and `repel` slots. It throws and

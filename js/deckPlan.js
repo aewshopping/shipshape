@@ -16,6 +16,7 @@ export class DeckPlan {
   /**
    * `form`: `key` (one per distinct form, for the painters), `length`, `beam`, `lines` (as `HULL.lines`),
    * `outline` (convex corners, for the hull tests), `top` and `bowStart` (as `HULL`), `guns` (x of each pair),
+   * `bowGuns` (her bow guns, each `{ x, y, weight }`, firing ahead; none on the frigate),
    * `masts` (as `MASTS`, `area` and `steer` shares of her own), `pumps` (as `HOLD.pumps`), `helm` (as `HELM`),
    * `rig` (a key of `RIGS`: how her masts are rigged, for the painters), `deck` (as `DECK`; a hull may have no
    * `hatch` or `grating`), `rigging` (as `RIGGING`), `hold` (her capacity), `bowEdge`, and where marksmen line the
@@ -23,6 +24,7 @@ export class DeckPlan {
    */
   constructor(form) {
     Object.assign(this, form);
+    this.bowGuns ??= [];
     /** How far her furthest corner lies from her middle: hulls whose middles are further apart than the two of theirs can't touch. */
     this.radius = Math.max(...this.outline.map(([lx, ly]) => Math.hypot(lx, ly)));
     /** How far from her middle any part of her that shot can strike reaches: her hull or her rigging. */
@@ -112,7 +114,7 @@ export class DeckPlan {
   #railSpots(s) {
     const xs = [];
     for (let x = this.railFrom; x <= this.railTo; x += 1.1) {
-      if (this.halfWidth(x) < 2.2 || this.guns.some((gx) => Math.abs(gx - x) < 1.3)) continue;
+      if (this.halfWidth(x) < 2.2 || this.guns.some((gx) => Math.abs(gx - x) < 1.3) || this.bowGuns.some((g) => x > g.x - 2.4)) continue;
       xs.push(x);
     }
     xs.sort((a, b) => Math.abs(a) - Math.abs(b));
@@ -126,7 +128,10 @@ export class DeckPlan {
    */
   #deckGrid() {
     const spots = [];
-    const busy = [...this.guns.map((x) => [x, null]), ...this.pumps, [this.helm.stand, 0], ...this.masts.map((m) => [m.x, 0])];
+    const busy = [
+      ...this.guns.map((x) => [x, null]), ...this.pumps, [this.helm.stand, 0], ...this.masts.map((m) => [m.x, 0]),
+      ...this.bowGuns.flatMap((g) => [[g.x, g.y], [g.x - 1.7, g.y]]),
+    ];
     const L = this.lines;
     for (let x = L.stern + 1.5; x <= L.stem - 1.5; x += 1.1) {
       const hw = this.halfWidth(x) - 0.9;
@@ -195,7 +200,7 @@ export const FRIGATE_PLAN = new DeckPlan({
  * length and beam), her deck's fittings moved with them, and her guns, masts and pumps where her design puts them.
  * `flush` for a hull with no raised quarterdeck or forecastle.
  */
-export function shapedPlan({ key, length, beam, lines, guns, masts, rig, pumps, hold, flush }) {
+export function shapedPlan({ key, length, beam, lines, guns, bow = [], masts, rig, pumps, hold, flush }) {
   const sx = length / SHIP.length;
   const sy = beam / SHIP.beam;
   const F = HULL.lines;
@@ -218,6 +223,7 @@ export function shapedPlan({ key, length, beam, lines, guns, masts, rig, pumps, 
     top: HULL.top,
     bowStart: HULL.bowStart,
     guns,
+    bowGuns: bow.map(({ y, weight }) => ({ x: runOut(own, y), y, weight })),
     masts,
     rig,
     pumps,
@@ -258,6 +264,17 @@ function clearOf(o, masts, pumps, helm, other = null) {
   const tries = [o.x, ...masts.flatMap((m) => [m.x - 0.7 - o.l / 2, m.x + 0.7 + o.l / 2])];
   const x = tries.find((t) => !clash(t));
   return x === undefined ? null : { ...o, x };
+}
+
+/**
+ * Where a bow gun `y` off her centreline stands, on her lines `L`: as far
+ * forward as her bow leaves room for it, its muzzle run out over her rail.
+ */
+function runOut(L, y) {
+  const plan = { lines: L, halfWidth: DeckPlan.prototype.halfWidth };
+  let x = L.stem;
+  while (x > L.shoulder && plan.halfWidth(x) < Math.abs(y) + 0.6) x -= 0.05;
+  return x - 1.1;
 }
 
 /** A convex outline round her lines, a few corners a side, for the hull tests. */

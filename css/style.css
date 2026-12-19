@@ -1112,12 +1112,13 @@ body.two[data-stage="review"] #btn-go {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
 
-/* Guns: a tile each, port row above starboard, bow to the right, across the panel. Each is the shot in
-   her (or, dim, the shot she's loading) in a ring that fills in her side's colour as she loads, with a
-   badge of the seconds left; gold while she draws one shot to load the other; a red cross once dismounted. */
+/* Guns: a tile each, port row above starboard, bow to the right, across the panel, and her bow guns
+   (if any) a column each at the right. Each is the shot in her (or, dim, the shot she's loading) in a ring
+   that fills in her side's colour as she loads, with a badge of the seconds left; gold while she draws one
+   shot to load the other; a red cross once dismounted. A ship with many guns has smaller rings. */
 .guns {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
   gap: 4px 6px;
   align-self: stretch;
   /* Room for the badges, which stand proud of each ring's corner. */
@@ -1131,12 +1132,13 @@ body.two[data-stage="review"] #btn-go {
   place-items: center;
 }
 .gun.starboard { --side: var(--starboard); }
+.gun.bow { --side: #f2ecd8; }
 .gun-ring {
   position: relative;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: min(40px, 100%);
+  aspect-ratio: 1;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.3);
 }
@@ -1154,14 +1156,14 @@ body.two[data-stage="review"] #btn-go {
 .gun.swap .gun-ring::before { background: conic-gradient(var(--gold) calc(var(--f) * 1turn), rgba(255, 255, 255, 0.16) 0); }
 .gun.lost .gun-ring { background: rgba(0, 0, 0, 0.45); }
 .gun.lost .gun-ring::before { display: none; }
-.gun-ico { display: block; width: 32px; height: 32px; }
+.gun-ico { display: block; width: 80%; aspect-ratio: 1; }
 .gun-ico svg { display: block; width: 100%; height: 100%; }
 .gun.empty .gun-ico { opacity: 0.35; }
 .gun.empty.unknown .gun-ico { opacity: 0.6; }
 .gun-t {
   position: absolute;
   top: -4px;
-  right: calc(50% - 30px);
+  right: max(-8px, calc(50% - 30px)); /* off the ring's corner, and no further out than the gaps allow when the rings are small */
   min-width: 20px;
   padding: 0 3px;
   border-radius: 9px;

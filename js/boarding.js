@@ -944,7 +944,7 @@ export class Boarding {
     let fights = false;
     if (by.team === s.team) {
       s.retake();
-      fights = s.board.crewAlive + this.friendsAboard(s) > s.board.strikeAt && s.board.workingGuns > CREW.strikeGuns;
+      fights = s.board.crewAlive + this.friendsAboard(s) > s.board.strikeAt && s.board.workingGuns > s.board.strikeGuns;
       if (!fights) {
         s.strike();
         s.release();
@@ -1031,7 +1031,7 @@ export class Boarding {
       max = Math.max(0, Math.min(hands, captor.board.crewAlive - minCrewOf(captor)));
       min = Math.min(max, Math.max(1, need - others));
     }
-    const guns = prize.board.workingGuns > CREW.strikeGuns;
+    const guns = prize.board.workingGuns > prize.board.strikeGuns;
     const hands = max + others >= need;
     // The hands on each, as the captor would leave them sending all but `mine` of his own across:
     // `home` on his ship, besides the prize crew he chooses.

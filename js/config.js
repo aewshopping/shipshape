@@ -83,8 +83,10 @@ export const SHIPYARD = Object.freeze({
   longest: 1.3,         // ...and longest
   port: 3.6,            // length of hull to a gun port: a sailing hull is built longer or shorter a port at a time
   reach: Object.freeze([0.5, 1.5]), // a gun's weight on her turning: a + b × (its distance from her middle ÷ half her length)²
-  chaserX: 0.4,         // bow chasers stand this share of her length forward of her middle...
-  slideX: 0.36,         // ...and a slide gun and its flanking guns this share
+  chaserX: 0.4,         // bow chasers' weight is reckoned this share of her length forward of her middle...
+  slideX: 0.36,         // ...and a slide gun and its flanking guns this share; each is drawn run out over her bow
+  chaserY: 1.2,         // units either side of her centreline her two chasers stand
+  flankY: 1.1,          // and the light guns beside a slide gun
   helm: 1,              // hands at the helm, in the count of hands to work her
   // Where her pumps stand, in the frigate's frame (stretched to her lines): x, y, and the line of the brake. The
   // frigate's two are `HOLD.pumps`; a hull with one has it just abaft the main hatch, and the ship of the line's
@@ -232,7 +234,7 @@ export const GUNS = Object.freeze({
   arcHalf: 30 * DEG,    // guns can be trained this far either side of the beam
   reload: 7.0,          // seconds for a gun crew at its gun to reload it
   switchTime: 4.5,      // seconds to draw a loaded gun and reload it with the other shot
-  perSide: 5,           // cannons per side
+  perSide: 5,           // guns a side on a frigate: a battery's weight of fire is reckoned against it
   xs: [-10.5, -3.6, -0.1, 5.1, 10.3], // where the guns sit along the hull (local x): one pair on the quarterdeck, four in the waist
   ballSpeed: 140,       // horizontal speed of a cannonball
   gravity: 80,          // purely visual arc height
@@ -324,7 +326,7 @@ export const CREW = Object.freeze({
   loneHand: 0.25,       // a gun with only one man at it loads at this fraction of full speed (he can still fire it);
                         // the hands to load one at full speed are its weight's (`GUN_WEIGHTS`)
   strikeFrac: 0.15,     // a ship with this share of her complement left strikes her colours (6 of 40)...
-  strikeGuns: 1,        // ...as does one with this few guns still working
+  strikeGuns: 1,        // ...as does one with this few guns still working (or none, if she only ever had one)
   sailHandsFrac: 0.5,   // with fewer than this share of her complement she can't set full sail
   shortHandedSpeed: 0.5, // top speed with no hands to spare, as a fraction
   runSpeed: 2.5,        // deck units per second: slow enough to watch the men at work and fighting
@@ -579,6 +581,14 @@ export const TRANSFER = Object.freeze({
 });
 
 export const SIDES = ['port', 'starboard'];
+/** Her bow guns' battery: chasers, or an oared hull's slide gun and the light guns beside it, firing ahead. */
+export const BOW = 'bow';
+/** Every battery a ship may have: her broadsides, then her bow guns. */
+export const BATTERIES = [...SIDES, BOW];
+/** Which way a battery's guns point, in radians from her heading: the broadsides square out of her sides, the bow guns along her keel. */
+export const facingOf = (side) => (side === 'starboard' ? Math.PI / 2 : side === 'port' ? -Math.PI / 2 : 0);
+/** How far either way of its facing a battery's guns can be trained. */
+export const arcOf = (side) => (side === BOW ? CHASER.arcHalf : GUNS.arcHalf);
 
 /**
  * Fleets in line ahead. A captain may form two or more of his ships into a

@@ -1,10 +1,10 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, AMMO, SIDES, CREW, HOLD, GRAPPLE, TRANSFER } from './config.js';
+import { TURN_TIME, SIM_STEP, AMMO, SIDES, BATTERIES, CREW, HOLD, GRAPPLE, TRANSFER } from './config.js';
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
-import { designOf, shipOptions } from './shipyard.js';
+import { designOf, fit, shipOptions } from './shipyard.js';
 import { Line, deployZones, layDefault, layAstern, inZone, clearOf } from './fleet.js';
 import { canReceive, heldAgainst } from './boarding.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -585,8 +585,9 @@ export class Game {
     for (const team of ['player', 'enemy']) {
       const squadron = [];
       for (let k = 0; k < n; k++) {
-        // Every ship is built in the shipyard to her design: for now, the frigate.
-        const build = shipOptions(designOf('frigate', { crew }));
+        // Every ship is built in the shipyard to her design: the one chosen for her, else a frigate.
+        const chosen = this.settings.ships?.[team]?.[k];
+        const build = shipOptions(chosen ? fit(designOf(chosen.hull, chosen)) : designOf('frigate', { crew }));
         squadron.push(new Ship({ name: SHIP_NAMES[team][k], team, ...build, heading: 0, idBase: k * 100, x: 0, y: 0 }));
       }
       layDefault(squadron, this.zones[team]);
@@ -602,9 +603,9 @@ export class Game {
     this.overlays = new Map(this.ships.map((s) => [s, new PlanOverlay(s.team)]));
     // Each ship's arcs come in two colourings: port and starboard for the captain
     // giving orders, amber for the ship he's up against.
-    this.arcs = this.ships.map(() => ({
-      own: new ArcDisplay(SIDE_COLORS, { baseOpacity: 0.13 }),
-      foe: new ArcDisplay(ENEMY_ARC_COLOR, { baseOpacity: 0.13 }),
+    this.arcs = this.ships.map((s) => ({
+      own: new ArcDisplay(SIDE_COLORS, { baseOpacity: 0.13, sides: s.board.batteries }),
+      foe: new ArcDisplay(ENEMY_ARC_COLOR, { baseOpacity: 0.13, sides: s.board.batteries }),
     }));
     this.planner = this.player;
     this.enemyAmmo = new Map(this.ships.map((s) => [s, { ...s.ammo }]));
@@ -1896,7 +1897,7 @@ export class Game {
    */
   #predictBearing(p, side) {
     const foes = this.#foesOf(p);
-    if (!p.orders[side] || !foes.length) return null;
+    if (!p.ordered(side, p.orders) || !p.board.batteries.includes(side) || !foes.length) return null;
     const ready = p.readyAt(side);
     const guesses = foes.map((e) => [e, commandFromUV(holdSpeedU(e), 0, e)]);
     for (let i = 0; i <= 60; i++) {
@@ -1929,9 +1930,9 @@ export class Game {
       const o = ship && this.overlays.get(ship);
       if (!o?.visible) continue;
       const reload = {};
-      const bearing = { port: this.#predictBearing(ship, 'port'), starboard: this.#predictBearing(ship, 'starboard') };
+      const bearing = Object.fromEntries(BATTERIES.map((side) => [side, this.#predictBearing(ship, side)]));
       // Show what the guns will look like at the end of the move.
-      for (const side of SIDES) {
+      for (const side of ship.board.batteries) {
         const t = bearing[side];
         const full = ship.board.reloadTime;
         if (t != null) reload[side] = Math.max(0, (TURN_TIME - t) / full);
@@ -1983,9 +1984,9 @@ export class Game {
     });
   }
 
-  /** Drawn range of each battery, which depends on the shot chosen for it. */
+  /** Drawn range of each battery, which depends on the shot chosen for it (her bow guns' is always round shot's). */
   #ranges(ship) {
-    return { port: ammoRange(ship.ammo.port), starboard: ammoRange(ship.ammo.starboard) };
+    return { port: ammoRange(ship.ammo.port), starboard: ammoRange(ship.ammo.starboard), bow: ammoRange('round') };
   }
 
   /** Re-frame the battle after the panel opens or closes (and rescale the plan's handles). */
@@ -2436,10 +2437,7 @@ export class Game {
         if (!arc.visible) continue;
         arc.setRange(this.#ranges(s));
         arc.setPose(s.x, s.y, s.heading);
-        arc.setReload(
-          { port: s.reloadFraction('port'), starboard: s.reloadFraction('starboard') },
-          this.arcFade,
-        );
+        arc.setReload(Object.fromEntries(s.board.batteries.map((side) => [side, s.reloadFraction(side)])), this.arcFade);
       }
     });
 

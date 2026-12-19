@@ -3,18 +3,18 @@
 // markers showing where ordered broadsides would bear. Drawn in screen pixels
 // on the battle map's canvas, in the same inked cartoon style as the ships.
 
-import { GUNS, SIDES, TURN_TIME } from './config.js';
+import { GUNS, SIDES, BOW, facingOf, arcOf, TURN_TIME } from './config.js';
 import { commandFromUV, poseAt } from './movement.js';
 import { ShipArt } from './shipArt.js';
 
 const TAU = Math.PI * 2;
 const INK = 'rgba(20, 14, 9, 0.55)';
 
-export const SIDE_COLORS = { port: '#ff5d5d', starboard: '#3fe08a' }; // navigation-light colours
+export const SIDE_COLORS = { port: '#ff5d5d', starboard: '#3fe08a', bow: '#f2ecd8' }; // navigation-light colours, the bow guns' a masthead light's white
 export const ENEMY_ARC_COLOR = '#ffbe3d';
 
-/** Which way a side's guns point, as a world angle, for a ship heading `h` (starboard is to her right). */
-const sideAngle = (side, h) => h + (side === 'starboard' ? Math.PI / 2 : -Math.PI / 2);
+/** Which way a battery's guns point, as a world angle, for a ship heading `h` (starboard is to her right, her bow guns ahead). */
+const sideAngle = (side, h) => h + facingOf(side);
 
 /** Broadside wedges that follow a ship and show reload state. */
 export class ArcDisplay {
@@ -24,13 +24,23 @@ export class ArcDisplay {
     this.outline = outline;
     this.visible = true;
     this.pose = { x: 0, y: 0, heading: 0 };
+    this.colors = typeof color === 'object' ? color : null;
     this.sides = {};
     for (const side of sides) {
       this.sides[side] = { color: typeof color === 'object' ? color[side] : color, range, frac: 1, fill: baseOpacity, edge: 0.9 };
     }
   }
 
-  /** Change the drawn range (e.g. shorter for grape): a number, or {port, starboard}. */
+  /** The batteries drawn: a ship's own (`board.batteries`), her bow guns' arc only if she has bow guns. Each keeps its colour, range and reload. */
+  setSides(sides) {
+    if (sides.length === Object.keys(this.sides).length && sides.every((s) => this.sides[s])) return;
+    const any = Object.values(this.sides)[0];
+    const next = {};
+    for (const side of sides) next[side] = this.sides[side] ?? { ...any, color: this.colors?.[side] ?? any.color };
+    this.sides = next;
+  }
+
+  /** Change the drawn range (e.g. shorter for grape): a number, or {port, starboard, bow}. */
   setRange(range) {
     for (const side of Object.keys(this.sides)) {
       this.sides[side].range = typeof range === 'number' ? range : range[side] ?? GUNS.range;
@@ -68,8 +78,9 @@ export class ArcDisplay {
     for (const side of Object.keys(this.sides)) {
       const d = this.sides[side];
       const mid = sideAngle(side, this.pose.heading);
-      const a0 = mid - GUNS.arcHalf;
-      const a1 = mid + GUNS.arcHalf;
+      const arc = arcOf(side);
+      const a0 = mid - arc;
+      const a1 = mid + arc;
       const r0 = 4 * s;
       const r1 = d.range * s;
       if (r1 <= r0) continue;
@@ -98,8 +109,8 @@ export class ArcDisplay {
       }
       ctx.stroke();
       // The edge: solid as far as she's loaded, dotted where she isn't yet.
-      const half = GUNS.arcHalf * d.frac;
-      if (half < GUNS.arcHalf - 0.001) {
+      const half = arc * d.frac;
+      if (half < arc - 0.001) {
         ctx.globalAlpha = d.edge * 0.55;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([1, 5]);
@@ -198,7 +209,7 @@ export class PlanOverlay {
     // Bearing markers: where a side ordered to fire as she bears would first
     // bear if the enemy held its course: that side's arc, drawn from the point on her course.
     this.markers = {};
-    for (const side of SIDES) {
+    for (const side of [...SIDES, BOW]) {
       const arc = new ArcDisplay(SIDE_COLORS[side], { baseOpacity: 0.24, sides: [side] });
       this.markers[side] = { arc, time: null, pose: null };
     }
@@ -227,6 +238,7 @@ export class PlanOverlay {
   /** Work out where the ship and her enemies (a list) could reach this turn. */
   setStart(ship, enemies = []) {
     this.ship = ship;
+    this.ghostArcs.setSides(ship.board.batteries);
     this.fan.setShip(ship);
     this.enemyFans = enemies.filter((e) => e?.alive).map((e) => {
       const f = new ReachFan(ENEMY_ARC_COLOR, enemies.length > 1 ? 0.07 : 0.1);
@@ -273,14 +285,14 @@ export class PlanOverlay {
     return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, heading: a.heading + (b.heading - a.heading) * k };
   }
 
-  /** Predicted bearing times: {port: t|null, starboard: t|null} */
+  /** Predicted bearing times: {port: t|null, starboard: t|null, bow: t|null} */
   setOrders(orders) {
-    for (const side of SIDES) this.markers[side].time = orders[side];
+    for (const side of [...SIDES, BOW]) this.markers[side].time = orders[side] ?? null;
     this.#placeMarkers();
   }
 
   #placeMarkers() {
-    for (const side of SIDES) {
+    for (const side of [...SIDES, BOW]) {
       const m = this.markers[side];
       const on = m.time != null && this.samples.length > 0 && !this.reveal && this.marks;
       m.arc.visible = on;
@@ -310,7 +322,7 @@ export class PlanOverlay {
     const time = this.time;
     const end = this.endPose;
     if (!this.reveal && this.primary) this.ghostArcs.draw(ctx, cam);
-    for (const side of SIDES) this.markers[side].arc.draw(ctx, cam);
+    for (const side of [...SIDES, BOW]) this.markers[side].arc.draw(ctx, cam);
     this.#course(ctx, cam);
 
     // The ghost: where she'll be when the turn is done, pencilled in lightly and held still.

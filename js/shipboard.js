@@ -22,7 +22,7 @@
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, DUTIES, GRAPPLE, MELEE, SURGEON } from './config.js';
+import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, GRAPPLE, MELEE, SURGEON } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
 import { rand, clamp01, lerp } from './util.js';
 
@@ -117,6 +117,7 @@ export class Shipboard {
           id: this.guns.length, side, index, x,
           y: s * (hw - 1.0),
           stationY: s * Math.max(0.8, hw - 2.4), // where its crew stands to work it
+          w: this.weight, // its weight (`GUN_WEIGHTS`): its crew, how long it loads, the hole its ball opens
           working: true,
           loaded: ammo[side],
           progress: 0,
@@ -126,6 +127,15 @@ export class Shipboard {
         });
       });
     }
+    // Her bow guns, firing ahead, each its own weight, worked from just abaft it.
+    plan.bowGuns.forEach(({ x, y, weight }, index) => {
+      this.guns.push({
+        id: this.guns.length, side: BOW, index, x, y, stationY: y, w: GUN_WEIGHTS[weight],
+        working: true, loaded: ammo[BOW], progress: 0, crewHere: 0, hands: 0, firedAge: Infinity,
+      });
+    });
+    /** Her batteries: her broadsides, and her bow guns if she has any. */
+    this.batteries = plan.bowGuns.length ? BATTERIES : SIDES;
 
     // repair: progress (0-1) rebuilding a wrecked pump.
     this.pumps = plan.pumps.map(([x, y, turn = 0], id) => ({ id, x, y, turn, crew: 0, working: true, repair: 0, isPump: true }));
@@ -138,6 +148,8 @@ export class Shipboard {
 
     this.complement = complement; // hands she sailed with
     this.strikeAt = Math.round(CREW.strikeFrac * complement);
+    // ...or once she's down to this few guns: a ship that only ever had one fights until it's gone.
+    this.strikeGuns = Math.min(CREW.strikeGuns, this.guns.length - 1);
     this.sailHands = Math.round(CREW.sailHandsFrac * complement);
     this.crew = [];
     for (let i = 0; i < complement; i++) {
@@ -306,16 +318,16 @@ export class Shipboard {
   }
 
   #loadTime(g) {
-    return g.loaded ? GUNS.switchTime * this.weight.reload : this.reloadTime;
+    return (g.loaded ? GUNS.switchTime : GUNS.reload) * g.w.reload;
   }
 
   /**
-   * How fast a gun loads with `n` men at it, as a fraction of a full crew's
+   * How fast gun `g` loads with `n` men at it, as a fraction of a full crew's
    * speed: a man alone at it loads at `CREW.loneHand`, and a heavy gun short
    * of one hand of her three somewhere between.
    */
-  #loadRate(n) {
-    const full = this.weight.crew;
+  #loadRate(n, g) {
+    const full = g.w.crew;
     return n >= full ? 1 : n >= 1 ? CREW.loneHand ** ((full - n) / (full - 1)) : 0;
   }
 
@@ -353,7 +365,7 @@ export class Shipboard {
       walk = Math.max(walk, Math.hypot(c.task.x - c.x, c.task.y - c.y) / (CREW.runSpeed * fitness(c)));
     }
     if (n === 0) walk = CROSS_DECK;
-    const rate = n === 0 ? 1 : this.#loadRate(n) * (fit / n);
+    const rate = n === 0 ? 1 : this.#loadRate(n, g) * (fit / n);
     const loading = g.loaded === this.ammo[g.side] ? 0 : ((1 - g.progress) * this.#loadTime(g)) / rate;
     return { t: walk + loading, n };
   }
@@ -399,11 +411,21 @@ export class Shipboard {
     return Math.min(n, this.#gunCrews());
   }
 
-  /** Fraction of a full broadside `side` can fire this turn. */
+  /**
+   * How heavy a blow `side` can strike this turn: the guns it can fire, as a
+   * share of a frigate's broadside (`GUNS.perSide`), so a long ship's
+   * broadside counts for more and a gunboat's one gun for little.
+   */
   firepower(side) {
-    const n = this.plan.guns.length;
-    return n ? this.gunsThisTurn(side) / n : 0;
+    return this.gunsThisTurn(side) / GUNS.perSide;
   }
+
+  /** The hole a ball from `side`'s guns opens, against a medium gun's: her broadsides', or her bow guns'. */
+  bore(side) {
+    const g = side === BOW ? this.guns.find((q) => q.side === BOW) : null;
+    return (g?.w ?? this.weight).leak;
+  }
+
 
   /** Loaded share of the side's working guns, for the reload displays. */
   reloadFraction(side) {
@@ -738,7 +760,7 @@ export class Shipboard {
     // her at seven eighths of the speed of two whole men.
     for (const g of this.guns) {
       if (!g.working || g.loaded === this.ammo[g.side] || g.crewHere < 1) continue;
-      g.progress += (dt * this.#loadRate(g.crewHere) * (g.hands / g.crewHere)) / this.#loadTime(g);
+      g.progress += (dt * this.#loadRate(g.crewHere, g) * (g.hands / g.crewHere)) / this.#loadTime(g);
       if (g.progress >= 1) {
         g.loaded = this.ammo[g.side];
         g.progress = 0;
@@ -1009,9 +1031,12 @@ export class Shipboard {
       const priority = live ? rank('activeGuns') + after + (needs ? 0.1 : 0) : needs ? rank('idleGuns') : spare;
       const job = needs ? 'gun' : 'standby';
       const slots = [];
-      const hands = this.weight.crew;
+      const hands = g.w.crew;
       for (let k = 0; k < hands; k++) {
-        slots.push(slot(`g${g.id}.${k}`, job, g.x + (k - (hands - 1) / 2) * 1.1, g.stationY, g, duty));
+        const spread = k - (hands - 1) / 2;
+        // A broadside gun's crew stand in a row inboard of her; a bow gun's just abaft her, across the deck.
+        if (g.side === BOW) slots.push(slot(`g${g.id}.${k}`, job, g.x - 1.7, g.stationY + spread * 0.9, g, duty));
+        else slots.push(slot(`g${g.id}.${k}`, job, g.x + spread * 1.1, g.stationY, g, duty));
       }
       addGun(priority, ...slots);
     }

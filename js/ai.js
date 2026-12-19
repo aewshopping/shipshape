@@ -30,7 +30,7 @@
 // given his own orders; in one of his fleets it keeps her to the fleet's
 // course and only fights her guns and crew.
 
-import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, DUTIES, AI_DUTIES, TRANSFER } from './config.js';
+import { GUNS, SHIP, SIDES, BATTERIES, TURN_TIME, HIT_FACE, DUTIES, AI_DUTIES, TRANSFER } from './config.js';
 import { minCrewOf } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { arcTarget } from './ship.js';
@@ -292,9 +292,9 @@ function gunsOf(ship, memo) {
   let g = memo?.guns.get(ship);
   if (!g) {
     g = {
-      ready: { port: ship.readyAt('port'), starboard: ship.readyAt('starboard') },
+      ready: { port: ship.readyAt('port'), starboard: ship.readyAt('starboard'), bow: ship.readyAt('bow') },
       // A broadside is only as heavy as the guns that will be loaded for it.
-      power: { port: ship.board.firepower('port'), starboard: ship.board.firepower('starboard') },
+      power: { port: ship.board.firepower('port'), starboard: ship.board.firepower('starboard'), bow: ship.board.firepower('bow') },
     };
     memo?.guns.set(ship, g);
   }
@@ -306,8 +306,8 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
   let score = 0;
   let pm = me.pose;
   let pf = foe.pose;
-  const myBest = { port: 0, starboard: 0 };
-  const foeBest = { port: 0, starboard: 0 };
+  const myBest = { port: 0, starboard: 0, bow: 0 };
+  const foeBest = { port: 0, starboard: 0, bow: 0 };
   const { ready: myReady, power: myPower } = gunsOf(me, memo);
   const { ready: foeReady, power: foePower } = gunsOf(foe, memo);
   const mine = track(me, cmd, memo);
@@ -318,10 +318,10 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
     const t = i * dt;
     pm = mine[i - 1];
     pf = theirs[i - 1];
-    // Guns fire as they bear, so a side's shot is the first one it gets.
-    for (const side of SIDES) {
-      if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo[side], foe, me.board.weight.leak);
-      if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo[side], me, foe.board.weight.leak);
+    // Guns fire as they bear, so a battery's shot is the first one it gets.
+    for (const side of BATTERIES) {
+      if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo[side], foe, me.board.bore(side));
+      if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo[side], me, foe.board.bore(side));
     }
     if (!rammed) {
       const r = ramValue(pm, pf);
@@ -332,8 +332,8 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
       if (r > 0) { score -= r * 0.8 * fear; gotRammed = true; }
     }
   }
-  // Assume both captains order every loaded broadside to fire as she bears.
-  for (const side of SIDES) {
+  // Assume both captains order every loaded battery to fire as she bears.
+  for (const side of BATTERIES) {
     score += 12 * aggression * myBest[side] * myPower[side];
     score -= threat * fear * foeBest[side] * foePower[side];
   }
@@ -419,9 +419,9 @@ function boatInReach(me, boats) {
 }
 
 function planFire(me, cmd, foe, predictions, threshold) {
-  const orders = { port: false, starboard: false };
+  const orders = { port: false, starboard: false, bow: false };
   const steps = 30;
-  for (const side of SIDES) {
+  for (const side of me.board.batteries) {
     const ready = me.readyAt(side);
     if (!Number.isFinite(ready)) continue;
     let gain = 0;
@@ -430,7 +430,7 @@ function planFire(me, cmd, foe, predictions, threshold) {
       for (let i = 0; i <= steps; i++) {
         const t = (i / steps) * TURN_TIME;
         if (t < ready) continue;
-        const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo[side], foe, me.board.weight.leak);
+        const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo[side], foe, me.board.bore(side));
         if (v > 0) {
           // Chain shot is judged by what it does to the rigging, not the hull.
           gain += p.weight * (v - threshold * (me.ammo[side] === 'chain' ? 0.5 : 1));
@@ -441,7 +441,8 @@ function planFire(me, cmd, foe, predictions, threshold) {
     }
     orders[side] = chance > 0 && gain > 0;
   }
-  const fire = orders.port || orders.starboard;
+  // One order fires every battery as she bears: her bow guns with her broadsides.
+  const fire = orders.port || orders.starboard || orders.bow;
   return { port: fire, starboard: fire };
 }
 

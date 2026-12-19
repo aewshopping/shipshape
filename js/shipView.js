@@ -51,8 +51,9 @@ export class ShipView {
     this.hidden = false;    // not to be seen at all (the enemy deploying, unseen)
   }
 
-  /** A broadside kicks her the other way. */
+  /** A broadside kicks her the other way (her bow guns, firing along her keel, don't roll her). */
   recoil(side) {
+    if (side !== 'port' && side !== 'starboard') return;
     this.rollVel += (side === 'starboard' ? -1 : 1) * 3.2;
   }
 

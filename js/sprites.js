@@ -231,8 +231,9 @@ function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
   }
   if (d < 0.2) return [rail, lean > 0.3 ? 3 : lean < -0.3 ? 1 : 2];
   if (d < 0.55) {
-    // A gunport through her bulwark where each gun runs out.
+    // A gunport through her bulwark where each gun runs out, a bow gun's through her bow.
     if (lx - LINES.stern > 0.5) for (const gx of P.guns) if (Math.abs(lx - gx) < 0.32) return ['wood', 0];
+    for (const g of P.bowGuns) if (lx > g.x && Math.abs(ly - g.y) < 0.32) return ['wood', 0];
     return ['wood', lean > 0.3 ? 2 : 3]; // the inside of her bulwark, in shade on the sun's side
   }
   const raised = raisedAt(P, lx);

@@ -342,11 +342,23 @@ export class DeckView {
   #guns(ship) {
     const b = ship.board;
     const box = this.values.guns;
-    if (this.gunTiles.length !== b.guns.length) {
+    if (this.gunTiles.length !== b.guns.length || this.gunPlan !== b.plan) {
+      // Her broadsides in two rows, aft to the left, and her bow guns at the right, each a column, port to starboard.
+      this.gunPlan = b.plan;
+      const per = b.plan.guns.length;
+      const bows = b.guns.filter((g) => g.side === 'bow').sort((p, q) => p.y - q.y);
+      box.style.setProperty('--cols', Math.max(1, per + bows.length));
       const order = [...b.guns].sort((p, q) => (p.side === q.side ? p.x - q.x : p.side === 'port' ? -1 : 1));
       this.gunTiles = order.map((g) => {
         const el = document.createElement('span');
         el.className = `gun ${g.side}`;
+        if (g.side === 'bow') {
+          el.style.gridColumn = String(per + bows.indexOf(g) + 1);
+          el.style.gridRow = '1 / span 2';
+        } else {
+          el.style.gridColumn = String(g.index + 1);
+          el.style.gridRow = g.side === 'port' ? '1' : '2';
+        }
         el.innerHTML = '<span class="gun-ring"><span class="gun-ico"></span></span><b class="gun-t"></b>';
         return { at: g.side + g.index, el, ico: el.querySelector('.gun-ico'), t: el.querySelector('.gun-t'), pic: null, state: '' };
       });

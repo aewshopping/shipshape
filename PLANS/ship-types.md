@@ -397,6 +397,12 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
 - The AI scores only broadside chances today: teach it bow fire (pursuit, and for oared ships, lying off a big
   ship's bow or stern where no broadside bears).
 
+- *Built:* a `bow` battery (`BOW`, `BATTERIES`, `facingOf`, `arcOf` in `config.js`; `plan.bowGuns`, each run out
+  over her bow by `runOut` in `deckPlan.js`); a gun's own weight `g.w`; `ship.ordered`; the arcs, panel tiles and
+  pictures; the AI scores and orders bow fire with her broadsides. `firepower` is now reckoned against a frigate's
+  broadside (`GUNS.perSide`), and the strike rule for few guns is `board.strikeGuns` (a one-gun ship fights until
+  it's gone). Not yet taught: pursuit, or lying off a big ship's bow or stern (step 10).
+
 ### Step 7. Oars
 
 - A new crew job, **rowing**, under a duty (follow `CLAUDE.md`'s "new crew job" checklist: `#assign`, `DUTIES`,

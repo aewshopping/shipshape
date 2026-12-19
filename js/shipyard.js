@@ -184,6 +184,7 @@ export function planOf(design) {
     lines: h.lines && { ...h.lines, stern: h.lines.stern * L / h.length, run: h.lines.run * L / h.length,
       shoulder: h.lines.shoulder * L / h.length, stem: h.lines.stem * L / h.length },
     guns: portsOf(design).slice(0, design.guns / 2).sort((a, b) => a - b),
+    bow: bowGunsOf(design),
     masts: h.masts.map((m) => ({ name: m.name, x: m.x * L, area: m.area / canvas, steer: m.steer / steer, yard: m.yard })),
     rig: h.masts.length ? h.rig : 'none',
     pumps: spots.map(([x, y, turn]) => [x * ox, y * (h.beam / F.beam), turn]),
@@ -192,6 +193,16 @@ export function planOf(design) {
   });
   PLANS.set(key, plan);
   return plan;
+}
+
+/** Her bow guns, each `{ y, weight }`: a pair of light chasers, or an oared hull's slide gun and the light guns beside it. */
+function bowGunsOf(design) {
+  const h = HULLS[design.hull];
+  const out = [];
+  if (design.bow && h.chasers) out.push(...[-1, 1].map((s) => ({ y: s * Y.chaserY, weight: 'light' })));
+  if (h.slide) out.push({ y: 0, weight: SLIDE.weight });
+  for (let i = 0; i < (h.flank ?? 0); i++) out.push({ y: (i % 2 ? 1 : -1) * Y.flankY * (1 + Math.floor(i / 2)), weight: 'light' });
+  return out;
 }
 
 /** What `new Ship` needs to build her to `design`: her stats (her plan among them) and her crew. */

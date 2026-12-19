@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE } from './config.js';
+import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { toLocal } from './hitbox.js';
@@ -33,9 +33,10 @@ export class Ship {
     this.sinkTime = 0;     // seconds of simulation since sinking began
     this.foe = null;       // the nearest enemy ship, so the crew know which guns to load first
     this.foes = null;      // every enemy ship still fighting, nearest first (set by Combat each step)
-    // Which shot the crews load into each battery. Guns, crew, water and
-    // masts live on the deck plan.
+    // Which shot the crews load into each battery (her bow guns fire round
+    // shot only). Guns, crew, water and masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
+    if (stats.plan?.bowGuns?.length) this.ammo[BOW] = 'round';
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight);
     // His ship and her colours, wherever he is.
     for (const c of this.board.crew) {
@@ -124,10 +125,17 @@ export class Ship {
   }
 
   /** Unit vector pointing out of the given side. Starboard is to the right of the bow. */
+  /** Which way a battery's guns point, in the world: out of her side, or for her bow guns along her keel. */
   sideNormal(side) {
     const s = Math.sin(this.heading);
     const c = Math.cos(this.heading);
+    if (side === BOW) return { x: c, y: s };
     return side === 'starboard' ? { x: -s, y: c } : { x: s, y: -c };
+  }
+
+  /** Whether a battery is ordered to fire as she bears (`orders`, by default those she sails under): her bow guns fire whenever either broadside may. */
+  ordered(side, orders = this.activeOrders) {
+    return side === BOW ? !!(orders.port || orders.starboard) : !!orders[side];
   }
 
   get sailFrac() {
@@ -209,7 +217,7 @@ export class Ship {
    * nearest to, which is manned first.
    */
   #activeSides() {
-    const out = { port: false, starboard: false, lead: null };
+    const out = { port: false, starboard: false, bow: false, lead: null };
     let best = Infinity;
     // In a fleet action any enemy ship may come to bear; in a duel there's only the one.
     for (const foe of this.foes ?? [this.foe]) {
@@ -220,9 +228,9 @@ export class Ship {
       const closing = (this.speed + foe.speed) * h;
       const swing = (this.stats.turnAtMinSpeed / TURN_TIME) * h + Math.min(Math.PI, closing / d) + GUNS.activeMargin;
       const bearing = Math.atan2(l.y, l.x); // + to starboard
-      for (const side of SIDES) {
-        const beam = side === 'starboard' ? Math.PI / 2 : -Math.PI / 2;
-        const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - GUNS.arcHalf;
+      for (const side of this.board.batteries) {
+        const beam = facingOf(side);
+        const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - arcOf(side);
         const reach = GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + this.plan.length / 2 + closing;
         if (d > reach || off > swing) continue;
         out[side] = true;
@@ -406,7 +414,7 @@ export function hullPoints(pose, length = pose.plan?.length ?? SHIP.length) {
 }
 
 /**
- * Is the point (tx,ty) inside the broadside arc on `side` of a ship at `pose`?
+ * Is the point (tx,ty) inside the arc of her battery `side` (a broadside, or her bow guns) at `pose`?
  * Returns the distance if so, otherwise -1.
  */
 export function inArc(pose, side, tx, ty, range = GUNS.range) {
@@ -416,10 +424,11 @@ export function inArc(pose, side, tx, ty, range = GUNS.range) {
   if (d < GUNS.minRange || d > range) return -1;
   const s = Math.sin(pose.heading);
   const c = Math.cos(pose.heading);
-  const nx = side === 'starboard' ? -s : s;
-  const ny = side === 'starboard' ? c : -c;
+  const bow = side === BOW;
+  const nx = bow ? c : side === 'starboard' ? -s : s;
+  const ny = bow ? s : side === 'starboard' ? c : -c;
   const cos = (dx * nx + dy * ny) / d;
-  return cos >= Math.cos(GUNS.arcHalf) ? d : -1;
+  return cos >= Math.cos(arcOf(side)) ? d : -1;
 }
 
 /** First hull point of `target` that lies in the arc, or null. */
