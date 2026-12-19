@@ -58,7 +58,10 @@ code is expected to match it.
   through the rules.
 * **Events.** `Combat.update()` pushes events (`broadside`, `hit`, `musket`, `sunk`, `struck`, …), and `game.js`
   drains them with `takeEvents()` and turns them into effects, sounds and pop-ups (the pop-ups' chatter is
-  worked out but not shown for now: `ui.chatter` is off; `ui.notice` still shows a word answering a tap). New consequences should be events,
+  worked out but not shown for now: `ui.chatter` is off; `ui.notice` still shows a word answering a tap). Instead
+  `game.tallies` counts each ship's men killed, guns dismounted and holes (`#note`, muskets, melee) and her sails at
+  the start of the turn, and `#tellTurn` (at `#endTurn`) shows them over her in one `ui.tally`, carried along with
+  her and kept clear of the others (`placeTally`, `layoutTallies`). New consequences should be events,
   not direct calls from the rules into the view.
 * **Fixed time step.** The sim steps at `SIM_STEP` (1/60 s); a turn is `TURN_TIME` (3 s). Randomness uses `Math.random`
   through `util.js` helpers (`gauss`, `rand`).

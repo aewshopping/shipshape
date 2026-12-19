@@ -710,6 +710,39 @@ button {
 .popup.big { font-size: 30px; }
 .popup.sails { color: #fff4dc; font-size: 20px; -webkit-text-stroke: 1px rgba(40, 40, 60, 0.6); }
 .popup.raked { color: #ffb347; font-size: 30px; }
+/* The turn's tally over a ship: steadier and longer-lived than a cry, so it can be read while planning.
+   The box sits over her (moved each frame); its lines stack upward from there. */
+.tally-box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.tally-box > .popup.tally {
+  position: relative;
+  font-size: 19px;
+  line-height: 25px;
+  transform: none;
+  -webkit-text-stroke: 0;
+  text-shadow:
+    -2px 0 #04243a, 2px 0 #04243a, 0 -2px #04243a, 0 2px #04243a,
+    -1.5px -1.5px #04243a, 1.5px -1.5px #04243a, -1.5px 1.5px #04243a, 1.5px 1.5px #04243a;
+  animation: tally 3.4s ease-out forwards;
+}
+
+@keyframes tally {
+  0% { opacity: 0; transform: translateY(10px) scale(0.7); }
+  8% { opacity: 1; transform: translateY(0) scale(1.05); }
+  15% { transform: translateY(0) scale(1); }
+  80% { opacity: 1; transform: translateY(-8px); }
+  100% { opacity: 0; transform: translateY(-24px); }
+}
 
 @keyframes popup {
   0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }

@@ -154,6 +154,8 @@ export class Game {
     this.time = 0;
     this.goGuard = 0;
     this.pendingDamage = new Map();
+    // What each ship suffered this turn (men killed, guns dismounted, holes opened), told over her once the turn is done.
+    this.tallies = new Map();
     this.picking = null; // choosing the ship to send hands to: { from, targets, boat (sending her on, if so) }
     this.sheetOf = null; // the sheet at the foot of the screen: { ships (the two it's about), boat }
     // Each side's fleets: places for a flagship and the ships in line astern of her (`Line`s, some empty).
@@ -649,6 +651,7 @@ export class Game {
     this.effects.clear();
     this.combat.reset();
     this.pendingDamage.clear();
+    this.tallies = new Map();
     this.rig.resetLook();
     this.picked = null;
     this.#showFollow();
@@ -1455,6 +1458,7 @@ export class Game {
     this.acc = 0;
     for (const s of this.ships) s.beginTurn();
     this.waterMarks = new Map(this.ships.map((s) => [s, s.board.water]));
+    this.tallies = new Map(this.ships.map((s) => [s, { killed: 0, guns: 0, holes: 0, sails: s.board.sailFrac }]));
     this.ui.setGo({ enabled: false, label: 'Sailing', progress: 0, sailing: true });
   }
 
@@ -1493,6 +1497,7 @@ export class Game {
   }
 
   #endTurn() {
+    this.#tellTurn();
     // Ships come up close to their stations in a fleet are laid in them.
     for (const team of ['player', 'enemy']) for (const line of this.lines[team]) line.snap(this.ships);
     if (this.#inTheFight().size < 2) {
@@ -2186,6 +2191,31 @@ export class Game {
     return true;
   }
 
+  /** This turn's tally for `ship`, or null before the first sailing (and for a ship that joined since). */
+  #tally(ship) {
+    return this.tallies.get(ship) ?? null;
+  }
+
+  /**
+   * The turn's butcher's bill, over each ship that suffered: a line for each of
+   * men killed, guns dismounted, holes opened and canvas lost, and nothing for
+   * what didn't happen. Told once, as the ships heave to, so the chatter of
+   * every ball doesn't hide the action.
+   */
+  #tellTurn() {
+    for (const [ship, t] of this.tallies) {
+      if (ship.sinking) continue; // she's going down: that says it all
+      const lost = Math.round((t.sails - ship.board.sailFrac) * 100);
+      const lines = [];
+      if (t.killed) lines.push(`${t.killed} killed`);
+      if (t.guns) lines.push(t.guns === 1 ? '1 gun dismounted' : `${t.guns} guns dismounted`);
+      if (t.holes) lines.push(t.holes === 1 ? '1 hole' : `${t.holes} holes`);
+      if (lost >= 1) lines.push(`${lost}% of her sails lost`);
+      if (lines.length) this.ui.tally(ship.id, lines, ship.team === 'player' ? 'on-player' : 'on-enemy');
+    }
+    this.tallies = new Map();
+  }
+
   /** Damage is gathered for a moment so a whole broadside shows as one set of pop-ups. */
   #pending(ship) {
     let pd = this.pendingDamage.get(ship.id);
@@ -2197,6 +2227,12 @@ export class Game {
   }
 
   #note(e) {
+    const t = this.#tally(e.ship);
+    if (t) {
+      t.killed += e.killed ?? 0;
+      t.guns += e.gunsLost ?? 0;
+      if (e.leak > 0) t.holes++;
+    }
     const pd = this.#pending(e.ship);
     pd.hits++;
     if (e.leak > 0.3) pd.holes++;
@@ -2303,7 +2339,11 @@ export class Game {
         case 'musket': {
           this.effects.musket(e);
           this.audio.musket(Math.hypot(e.x - listener.x, e.y - listener.y));
-          if (e.killed) this.#pending(e.ship).shot += e.killed;
+          if (e.killed) {
+            this.#pending(e.ship).shot += e.killed;
+            const t = this.#tally(e.ship);
+            if (t) t.killed += e.killed;
+          }
           break;
         }
         case 'captain':
@@ -2357,6 +2397,7 @@ export class Game {
         case 'melee':
           if (this.#throttle('clash', 0.09)) this.audio.clash(0.5);
           this.#pending(e.lost).cut++;
+          if (this.#tally(e.lost)) this.#tally(e.lost).killed++;
           if (e.captain) this.#pending(e.lost).captain = true;
           break;
         case 'captured': {
@@ -2583,8 +2624,11 @@ export class Game {
       const s = v.ship;
       const p = this.#project(s.x, 0, s.y);
       const offset = 22 * this.rig.scale + 14;
-      this.ui.placeShipBar(s, p.x, p.y - offset, p.visible && !v.gone && !v.hidden && this.phase !== 'title' && s.alive);
+      const shown = p.visible && !v.gone && !v.hidden && this.phase !== 'title';
+      this.ui.placeShipBar(s, p.x, p.y - offset, shown && s.alive);
+      this.ui.placeTally(s.id, p.x, p.y - offset - 8, shown);
     });
+    this.ui.layoutTallies();
 
     // Draw the map: every frame while anything moves, otherwise a few times a
     // second, which is plenty for the swell and spares the battery.

@@ -85,6 +85,7 @@ export class UI {
     // true to bring it back; it's meant to become a choice in the battle settings one day.
     this.chatter = false;
     this.shipBars = new Map();
+    this.tallies = new Map(); // each ship's tally of the turn, by her id, carried along over her
     this.fleets = { player: $('.card.player .card-fleet'), enemy: $('.card.enemy .card-fleet') };
     this.fleetKeys = { player: '', enemy: '' };
     // A big squadron's card shows only the ship on show and a button that opens the list of them all.
@@ -890,6 +891,71 @@ export class UI {
   clearShipBars() {
     for (const el of this.shipBars.values()) el.remove();
     this.shipBars.clear();
+    for (const el of this.tallies.values()) el.remove();
+    this.tallies.clear();
+  }
+
+  /**
+   * The turn's tally over a ship (a line each for what she suffered), rising
+   * and fading over a few seconds; `placeTally` keeps it over her as the glass moves.
+   */
+  tally(id, lines, cls = '') {
+    this.tallies.get(id)?.remove();
+    const box = document.createElement('div');
+    box.className = 'tally-box';
+    for (const text of lines) {
+      const line = document.createElement('div');
+      line.className = `popup tally ${cls}`;
+      line.textContent = text;
+      box.appendChild(line);
+    }
+    const gone = () => {
+      box.remove();
+      if (this.tallies.get(id) === box) this.tallies.delete(id);
+    };
+    box.lastChild.addEventListener('animationend', gone);
+    setTimeout(gone, 5000); // in case the animation never runs
+    this.labels.appendChild(box);
+    // Its size, measured once, so the tallies can be kept apart without asking the page each frame.
+    box.size = { w: Math.max(...[...box.children].map((l) => l.offsetWidth)), h: lines.length * 25 }; // a line is 25px high (.popup.tally)
+    box.at = null;
+    this.tallies.set(id, box);
+  }
+
+  /** Where a ship's tally wants to stand this frame: over her, at (x, y), its foot there. */
+  placeTally(id, x, y, visible) {
+    const box = this.tallies.get(id);
+    if (box) box.at = visible ? { x, y } : null;
+  }
+
+  /**
+   * Stands the tallies where `placeTally` put them, each lifted clear of any
+   * below it (ships close aboard would otherwise write over each other) and
+   * kept on the screen.
+   */
+  layoutTallies() {
+    if (!this.tallies.size) return;
+    const W = this.labels.clientWidth;
+    const placed = [];
+    const boxes = [...this.tallies.values()].sort((a, b) => (b.at?.y ?? 0) - (a.at?.y ?? 0));
+    for (const box of boxes) {
+      if (!box.at) { box.style.display = 'none'; continue; }
+      const { w, h } = box.size;
+      const x = Math.min(Math.max(box.at.x, w / 2 + 4), W - w / 2 - 4);
+      let foot = Math.max(box.at.y, h + 4);
+      for (let moved = true; moved;) {
+        moved = false;
+        for (const o of placed) {
+          if (Math.abs(o.x - x) < (o.w + w) / 2 + 6 && foot > o.foot - o.h - 4 && foot - h < o.foot + 4) {
+            foot = o.foot - o.h - 4; // stand on top of it
+            moved = true;
+          }
+        }
+      }
+      placed.push({ x, foot, w, h });
+      box.style.display = 'flex';
+      box.style.transform = `translate(${x.toFixed(1)}px, ${foot.toFixed(1)}px)`;
+    }
   }
 
   /**
@@ -902,7 +968,7 @@ export class UI {
 
   /**
    * A word floating up over the map, shown whatever `chatter` says: kept for
-   * telling a captain why a tap of his did nothing.
+   * telling a captain why a tap of his did nothing, and for each turn's tally.
    */
   notice(text, x, y, cls = '') {
     const el = document.createElement('div');
@@ -911,6 +977,7 @@ export class UI {
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
     this.labels.appendChild(el);
-    setTimeout(() => el.remove(), 1300);
+    el.addEventListener('animationend', () => el.remove());
+    setTimeout(() => el.remove(), 5000); // in case the animation never runs
   }
 }

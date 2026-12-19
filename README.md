@@ -264,7 +264,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 ### The ship's condition panel
 
 Each ship's card shows her name and the **Water** in her hold: **+** rising, **++** rising fast, **−** the pumps are
-winning. A small water bar also floats over each ship. Tap a card (or **S**) to open her condition panel:
+winning. A small water bar also floats over each ship. As each turn ends, what a ship suffered in it rises over her
+for a few seconds: men killed, guns dismounted, holes opened and the share of her sails lost (only what happened). Tap a card (or **S**) to open her condition panel:
 
 * Her name and what sort of ship she is head the panel, with her speed in knots (and, on a phone, where the cards
   give way to the panel, the wind's arrow); bold sights ring her on the map.
