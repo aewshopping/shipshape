@@ -12,7 +12,7 @@ This file records:
 3. what a player may change, what is fixed, and what was tried and dropped;
 4. how wind will work;
 5. what an agent must do to build it into the game;
-6. the decisions still open.
+6. the decisions made, parked and still open.
 
 ---
 
@@ -298,12 +298,13 @@ speed   = ∛((sail speed × (1 − penalty))³ + oar speed³)                th
 | Galley | 11.8 | 13.3 | 14.5 | 15.5 | 15.5 |
 
 *Outcome:* upwind, the sloop and the oared ships can catch a ship of the line or run from her, which gives the small
-craft a role. A galley that loses her rowers feels the wind badly. Note that the fore-and-aft rig's edge is counted
-twice (a narrower angle *and* a smaller penalty); if that proves too strong, keep the angles and give every rig the
-full 70%.
+craft a role. A galley that loses her rowers feels the wind badly. The fore-and-aft rig's edge is counted
+twice, a narrower angle *and* a smaller penalty. **Decided:** keep it, unless the balance simulation shows it is too
+strong; then keep the angles and give every rig the full 70%.
 
-The scenery already has a wind: the swell, the smoke and the clouds all blow toward +x (`sea.js`, `effects.js`,
-`clouds.js`). The mechanic should use the same direction, or move them all together.
+**Decided: the wind blows from a random direction each battle and holds there all battle.** No wind strength for
+now. The scenery already has a wind: the swell, the smoke and the clouds all blow toward +x (`sea.js`, `effects.js`,
+`clouds.js`). Turn them all to the battle's wind, so what the player sees is the wind that slows them.
 
 ---
 
@@ -333,7 +334,7 @@ with a seeded generator, run a few AI battles, and compare every event and the s
 - Also scale things that are pace in disguise: ram damage is measured against `SHIP.maxSpeed`
   (`combat.js`, `closing / SHIP.maxSpeed`); `RAM.minClosing`, `GRAPPLE.maxRelSpeed` and the transfer boats'
   speeds may want to follow SPEED. Decide case by case and say so in the comments.
-- Possibly a setting on the Muster screen later (open decision).
+- **Decided:** a developer's tuning knob only, not a player setting, for now.
 
 ### Step 3. Make every ship carry her own geometry
 
@@ -373,8 +374,9 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
 ### Step 5. Gun weights
 
 - Per gun: weight (mass), hands (`crew`), leak a hole (×0.5, ×1, ×1.5 of today's round-shot leak), and their effect
-  in `shipboard.js` `shotHit`. Decide reload time and damage to men and guns by weight (open decision; heavier guns
-  should load more slowly).
+  in `shipboard.js` `shotHit`. **Decided:** heavier guns load more slowly (light quicker than
+  today's `GUNS.reload`, medium as today, heavy slower; the amounts set by the simulation). Their damage to men and
+  guns stays as today's for every weight; only the leak differs.
 - The condition panel's gun tiles (`deckView.js` `#guns`) and the HUD should show the weight; the AI's `shotValue`
   should know it.
 
@@ -407,7 +409,8 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
 ### Step 8. Wind (behind a toggle)
 
 - A setting on the Muster screen (`game.settings.wind`, on or off; follow the "new battle setting" checklist).
-- A wind direction for the battle (the scenery's +x, or random with the scenery turned to match).
+- A wind direction for the battle: random, fixed for the whole battle, with the swell, smoke and clouds turned to
+  match. No wind strength.
 - `speedWindow` / `Ship.step` cap her speed by her heading against the wind as in section 6, sail part only.
 - Show it while planning: shade the arc of the course ring that would slow her, and a wind mark on the map.
 - The AI's course scoring (`planEnemyMove`) and fleet pacing (`Line.plan`, `pace()`) must use the speed she can
@@ -425,6 +428,9 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
   Finger-sized controls (44 px), text 15 px or more, checked at 390×664 and 360×640; it may scroll, but each ship's
   card must fit the screen. **Back** returns to Muster.
 - **The player picks the enemy's ships too, for now** (one player and two). The computer's own choice is parked.
+  In a two-player game whoever sets up the battle picks both sides; neither captain picks behind the handover.
+- **Designs are chosen per battle, not saved by name.** The picker remembers the last battle's ships (they are
+  settings), but there is no library of named designs yet.
 - **Store the designs in `game.settings`** (for example `settings.ships = { player: [design, …], enemy: […] }`,
   kept in localStorage with the rest, each checked in `loadSettings` against the hulls and limits, falling back to
   the frigate as built). Changing the number of ships a side keeps the designs already chosen and fills new places
@@ -433,8 +439,8 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
 - The default for every place is today's frigate with 40 men, so a player who never opens the picker plays
   today's game.
 - **Two players:** both sides come from the same picker. A design is seen from her hull and ports, so each captain
-  sees the other's hulls and gun counts once the ships are deployed; whether gun weight is hidden is an open
-  decision. Nothing about a design is a secret order, so the handover stash needs no change for it.
+  sees the other's hulls and gun counts once the ships are deployed. **Decided:** nothing about an enemy's design is
+  hidden: her gun weight shows too (on her card and condition panel). Nothing about a design is a secret order, so the handover stash needs no change for it.
 - **The weather gauge and report** use `size` and the derived stats; the report names each ship's class.
 
 ### Step 10. The AI
@@ -468,9 +474,28 @@ the oared hulls (the biggest new mechanics), then wind.
 
 ---
 
-## 8. Open decisions
+## 8. Decisions
 
-**Decided:** pumps (section 2), the crew slider and the ship picker (step 9).
+**Decided:**
+
+- **Pumps:** at least one on every hull; two on the brig, frigate and ship of the line (section 2).
+- **Crew:** the Muster screen's crew slider goes; crew is set per ship on a new ship picker screen (step 9).
+- **Two players and the picker:** whoever sets up the battle picks both sides. Neither captain picks behind the
+  handover for now (step 9).
+- **Saved designs:** none for now. Ships are chosen and changed for each battle; the picker remembers the last
+  battle's (step 9).
+- **Fog over designs:** none. Each captain may see everything about the enemy's ships, gun weight included, once
+  they are deployed (step 9).
+- **Gun weight:** heavier guns load more slowly; damage to men and guns is the same for every weight, and only the
+  leak a hole differs (step 5).
+- **Small hulls afloat:** light guns alone for now. A shallower hole leaking less (leak × √(her beam ÷ 9.6)) and
+  breaching by ball weight against planking (`AMMO.round.breach`) are adopted only if the balance simulation shows
+  small hulls still sink too easily.
+- **Oared ships:** their edge is the wind, which they ignore, and turning on the spot. No calm weather setting.
+- **Wind:** a random direction each battle, fixed all battle, the scenery turned to match; no wind strength
+  (section 6).
+- **The fore-and-aft rig's double edge upwind** stays unless the simulation shows it is too strong (section 6).
+- **Pace:** the three pace constants are a developer's tuning knob, not a player setting (step 2).
 
 **Parked, to come back to later:**
 
@@ -479,28 +504,15 @@ the oared hulls (the biggest new mechanics), then wind.
   line should cost about two frigates; the sim should say.
 - **How the computer chooses its ships.** For now the player picks both sides. Later: the same hulls as the
   player's, the same total cost, or the same score.
+- **Each captain picking their own ships** behind the handover in a two-player game, and **a library of saved
+  designs**.
+- **Other ground for oared ships:** shallows once terrain comes in, a sprint order ("give way together"), and
+  cheapness once ships have a cost.
+- **Wind strength**, which would make a canvas choice meaningful again.
+- **More hulls:** a schooner (the brig's hull, fore-and-aft), a bomb ketch, a two-decker. The model takes a new
+  hull as data; each needs only its lines, masts, rig, pumps and ports, and its art.
 
-**Still open:**
+**Still to settle, by simulation rather than by choice:**
 
-1. **Two players and the picker.** For now whoever sets up the battle picks both sides, so neither captain's
-   choice is secret. Later, should each captain pick their own ships behind the handover screen?
-2. **Saved designs.** Is picking and changing ships for each battle enough to begin with, or should the player be
-   able to name and save designs to reuse?
-3. **Fog over designs:** may a captain see the enemy's gun weight, or only her hull and number of guns?
-4. **Reload time and damage by gun weight.** Heavier guns should load more slowly; by how much, and do they kill
-   more men or dismount guns more often?
-5. **More ways to keep small hulls afloat.** Two further ideas were proposed and not yet adopted: a shallower hole
-   leaks less (leak × √(her beam ÷ 9.6)), and whether a ball breaches or lodges (`AMMO.round.breach`) goes by its
-   weight against her planking. Adopt either once the sim shows whether light guns alone are enough.
-6. **Where oared ships win.** On open water a frigate can outrun them. Wind helps (they ignore it). Other levers
-   discussed: a calm or light-airs weather setting (cuts sail speed, oars unchanged), shallows once terrain comes in,
-   cheapness so a player brings several, and a sprint order ("give way together"). Which?
-7. **The wind's direction and whether it shifts:** fixed per battle, random, or veering during it? Should a battle
-   with wind also have wind strength (which would make a canvas choice meaningful again)?
-8. **Does the fore-and-aft rig's double edge upwind stay** (narrower angle and smaller penalty), or does every rig
-   take the full 70%?
-9. **Pace on the Muster screen:** should the three pace constants be a player setting ("brisk", "stately"), or
-   only a developer's tuning knob?
-10. **More hulls later:** a schooner (the brig's hull, fore-and-aft), a bomb ketch, a two-decker. The model takes a
-    new hull as data; each needs only its lines, masts, rig, pumps and ports, and its art.
-11. **Exponents and weights.** All of `K` and the gun weights are first guesses until the sim has run.
+- **The exponents and weights.** All of `K`, the gun weights and the reload times by gun weight are first guesses
+  until the balance simulation has run (step 12).
