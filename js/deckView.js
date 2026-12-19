@@ -8,10 +8,11 @@
 // ring that fills as the work goes on. Hidden until the player opens it. (To
 // see the men themselves at work, zoom in on the map.)
 //
-// Behind a button, for the captain of the ship on show, the crew orders: the
-// order in which her hands take up their duties, which he can rearrange, and
-// under each duty, at a tap, the men at it: each by name, his legs, how he
-// moves and fights now, and the enemies he has brought down.
+// Behind a button, for any ship on show, the enemy's too, the crew orders: the
+// order in which her hands take up their duties, which her own captain can
+// rearrange while he plans, and under each duty, at a tap, the men at it: each
+// by name, his legs, how he moves and fights now, and the enemies he has
+// brought down.
 //
 // Beside her name, for the captain giving orders to his own ship: the robot
 // captain (the computer sails and fights her for him) and the fleets, a card
@@ -770,7 +771,8 @@ export class DeckView {
   /** Put the rows in the ship's order, with the hands at each duty now. */
   #duties(b, editable, force = false) {
     const order = shownDuties(b);
-    const key = `${order.join()}|${editable}`;
+    const own = this.ship ? this.orders.own(this.ship) : true;
+    const key = `${order.join()}|${editable}|${own}`;
     if (force || key !== this.orderKey) {
       this.orderKey = key;
       for (const [d, r] of this.duties) r.li.classList.toggle('hidden', !order.includes(d));
@@ -783,7 +785,7 @@ export class DeckView {
       });
       this.ordersBox.classList.toggle('locked', !editable);
       this.resetBtn.disabled = !editable || sameOrder(b.duties, DUTIES);
-      this.#set('order-note', editable ? 'Top jobs get hands first' : 'Change them while you plot her course');
+      this.#set('order-note', editable ? 'Top jobs get hands first' : own ? 'Change them while you plot her course' : 'Her captain\'s orders, to see only');
     }
     const crew = b.dutyCrew();
     for (const [d, r] of this.duties) {

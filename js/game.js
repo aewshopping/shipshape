@@ -34,10 +34,13 @@ const SETTINGS_KEY = 'shipshape.settings';
 // `fleet` is how many ships each side brings; `weather` whether they fight by day or by night; `wind` whether a
 // wind blows, from a quarter of its own each battle, slowing ships under sail that head into it; `ships` each
 // side's designs (`designOf`), a place for every ship it could bring, frigates as built until the player chooses.
+// The admirals' names: a British one for the Kestrel's side, French ones for the Black Gannet's.
 const DEFAULT_SETTINGS = {
-  names: { player: 'Admiral Ashby', enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms' }, weather: 'day', wind: false,
+  names: { player: 'Admiral Ashby', enemy: 'Amiral Duchesne', computer: 'Amiral Bouillabaisse' }, weather: 'day', wind: false,
   get ships() { return frigates(); },
 };
+/** The Black Gannet's admirals' names before they were French: kept by a visitor who never changed them, they give way to the new ones. */
+const OLD_NAMES = { enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms' };
 /** The weather the battle settings offer. */
 const WEATHERS = ['day', 'night'];
 const NAME_MAX = 24;
@@ -74,7 +77,6 @@ function savedDesign(d) {
   const pick = {};
   for (const k of ['extra', 'guns', 'crew']) if (Number.isFinite(d[k])) pick[k] = d[k];
   if (GUN_WEIGHTS[d.gunWeight] && !GUN_WEIGHTS[d.gunWeight].slideOnly) pick.gunWeight = d.gunWeight;
-  if (typeof d.bow === 'boolean') pick.bow = d.bow;
   return fit(designOf(d.hull, pick));
 }
 
@@ -82,7 +84,10 @@ function savedDesign(d) {
 function loadSettings() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}; } catch { /* nothing saved, or spoilt: use the defaults */ }
-  const name = (team) => (typeof saved.names?.[team] === 'string' && saved.names[team].trim() ? saved.names[team].trim().slice(0, NAME_MAX) : DEFAULT_SETTINGS.names[team]);
+  const name = (team) => {
+    const was = typeof saved.names?.[team] === 'string' ? saved.names[team].trim().slice(0, NAME_MAX) : '';
+    return was && was !== OLD_NAMES[team] ? was : DEFAULT_SETTINGS.names[team];
+  };
   // Before each side chose its own number of ships, both brought `fleet` (1 to 3), and kept three places each.
   const fleet = [1, 2, 3].includes(Number(saved.fleet)) ? Number(saved.fleet) : null;
   const weather = WEATHERS.includes(saved.weather) ? saved.weather : DEFAULT_SETTINGS.weather;
@@ -236,15 +241,19 @@ export class Game {
       this.#refit();
     };
     // Crew orders are the captain's to give for his own ship while he plans
-    // her move. Against the computer he may look at them at any time; in a
-    // two-player game only while he plans, so neither captain sees the other's.
+    // her move. Every ship's company, the enemy's too, may be looked over at any
+    // time: her crew orders, the men at each duty by name, and what's in her guns.
+    // (In a two-player game a ship's orders stand as she began the turn while the
+    // other captain plans: his own are stashed till she sails.)
     this.deck.orders = {
       can: (ship) => {
         if (!ship.alive || this.curtain) return null;
-        // Her own captain gives her crew their orders: hers to see, not to change.
-        if (this.phase === 'planning') return ship === this.planner ? (ship.robot ? 'view' : 'edit') : null;
-        return this.mode === 'one' && ship.team === 'player' ? 'view' : null;
+        // Her own captain gives her crew their orders, unless he's left her to her captain: then they're his to see only.
+        return this.phase === 'planning' && ship === this.planner && !ship.robot ? 'edit' : 'view';
       },
+      // Whether she's one of the onlooker's own ships (against the computer, the Kestrel's side; in a two-player
+      // game, the side planning, or either while the ships sail), for the panel's word on whose orders they are.
+      own: (ship) => (this.mode === 'one' ? ship.team === 'player' : this.phase !== 'planning' || ship.team === this.planTeam),
       set: (ship, duties) => {
         if (this.phase !== 'planning' || this.curtain || ship !== this.planner || ship.robot) return;
         ship.board.duties = [...duties];
@@ -678,6 +687,9 @@ export class Game {
       squadrons[team] = designs.slice(0, SQUADRON_MAX).map((chosen, k) => new Ship({
         name: SHIP_NAMES[team][k], team, ...shipOptions(fit(designOf(chosen.hull, chosen))), heading: 0, idBase: k * 200, x: 0, y: 0,
       }));
+      // The admiral sails in the first ship his side chose, and commands her himself.
+      const flag = squadrons[team][0].board.captain;
+      if (flag) flag.name = this.admiralOf(team);
     }
     this.zones = deployZones(Math.random() * Math.PI * 2, Object.values(squadrons));
     this.escapes = { player: escapeZone(this.zones.player), enemy: escapeZone(this.zones.enemy) };

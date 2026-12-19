@@ -2,7 +2,7 @@
 // as many ships as it brings, and a design for every one. A squadron is a list,
 // a row a ship; her card shows her hull, her picture from above as the map
 // draws her, her figures against a frigate's, and the choices her hull allows
-// (her length, guns and their weight, chasers, crew). It only shows and gathers
+// (her length, guns and their weight, crew; a ship of the line always carries chasers). It only shows and gathers
 // the choices: what they make of her is shipyard.js's business.
 
 import { HULLS, GUN_WEIGHTS, SHIP, HOLD, WIND } from './config.js';
@@ -186,7 +186,6 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
       }
       case 'guns': d.guns += 2 * by; set(d); break;
       case 'weight': d.gunWeight = el.dataset.w; set(d); break;
-      case 'bow': d.bow = !d.bow; set(d); break;
       case 'crew': d.crew += by * crewStep(d); set(d); break;
       default: return;
     }
@@ -251,7 +250,7 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
         `<button type="button" data-act="weight" data-w="${k}" aria-pressed="false">${w.name}</button>`).join('')}</div></div>`;
     }
     out += stepper('crew', '<span data-out="berths">Crew</span>', 'Fewer men', 'More men');
-    if (h.chasers) out += `<div class="pick-ctl wide"><button class="pick-toggle" type="button" data-act="bow" aria-pressed="false">Bow chasers: a pair of light guns firing ahead</button></div>`;
+    if (h.chasers) out += `<div class="pick-ctl wide"><p class="pick-fixed">Bow chasers: a pair of light guns firing ahead</p></div>`;
     return out;
   }
 
@@ -279,8 +278,6 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
     out('berths').textContent = `Crew, of ${st.berths}`;
     btn('crew', -1).disabled = d.crew <= crewStep(d);
     btn('crew', 1).disabled = d.crew >= st.berths;
-    const bow = root.querySelector('[data-act="bow"]');
-    if (bow) bow.setAttribute('aria-pressed', String(!!d.bow));
   }
 }
 

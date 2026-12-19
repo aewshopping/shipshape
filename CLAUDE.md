@@ -20,8 +20,10 @@ code is expected to match it.
   constants. Any new mechanic applies to both, and the enemy AI (`ai.js`) should know how to use it (or at least
   not be blind to it), for every kind of ship.
 * **Fair information.** The enemy plans its move before seeing yours. The player sees what the enemy's captain
-  could see, nothing more. In two-player games neither captain may see the other's orders before the ships sail:
-  anything a captain changes while planning must be hidden from the other (see below).
+  could see, nothing more, except that for now (the owner's choice) the condition panel opens every ship's company
+  to both sides: her crew, their names, her guns' shot and her crew orders. In two-player games neither captain may
+  see the other's orders before the ships sail: anything a captain changes while planning must be hidden from the
+  other (see below), so he sees them as they stood at turn start.
 * **Keep the README true, and short.** `README.md` explains only the game mechanics that matter to someone playing:
   the rules, controls and panels a player needs to know. The default is *not* to add a change to it: add or reword
   something only when players would care (a new rule, control or panel feature, or a change to how one works), and
@@ -40,7 +42,7 @@ code is expected to match it.
 
 * **Ships are built in the shipyard** (`shipyard.js`; the plan and its reasons are in `PLANS/ship-types.md`). A
   design (`designOf(hull, changes)`: `hull`, one of `HULLS`; `extra` gun ports or rowing benches longer; `gunWeight`;
-  `guns`; `crew`; `bow` chasers) gives her stats (`deriveStats`, `shipOptions` for `new Ship`): `SHIP`'s, with her
+  `guns`; `crew`; `bow` chasers, always fitted where her hull takes them, by `fit`) gives her stats (`deriveStats`, `shipOptions` for `new Ship`): `SHIP`'s, with her
   speed, acceleration and turning worked out from her form against the frigate's (`SHIPYARD`, `RIGS`,
   `GUN_WEIGHTS`), so the frigate as built gets exactly `SHIP`'s figures. `PACE` (the frigate's top speed, her
   acceleration and a turning multiplier) sets the pace of every ship; `atPace` scales the other speeds set against a
@@ -151,7 +153,7 @@ code is expected to match it.
   her last sailing, `game.waterMarks`, and a single bar of leaks against pumps, a block for each open leak from the
   left and each manned pump from the right, `#flow`; hands with her striking mark; a bar a mast; across the panel above them a tile a gun, `#guns`: its shot from
   `SHOT_ICONS`, a reload ring and the seconds from `board.loadLeft`, a red cross, `DISMOUNTED`, once dismounted, and
-  on a ship whose orders the viewer can't see only what's in it, never her chosen shot: `UNKNOWN`, a question mark, while it loads), at
+  on a ship whose orders the viewer can't see, `can` null, only what's in it, never her chosen shot: `UNKNOWN`, a question mark, while it loads), at
   most one warning, the button to the crew orders (▲/▼ per duty, Reset), and the repairs under way (`#repairs`: a
   tile each, an `icons.js` picture or, for a fallen man the surgeons may still save, his standing `portrait` from
   `crewArt.js`, in a ring filled by `--f` like a gun's reload, its badge the seconds of work left, `workLeft` in `shipboard.js`
@@ -159,10 +161,13 @@ code is expected to match it.
   men at it (`#unfold`, `#men`, from `board.dutyCrew()`): his `portrait`, `c.name`, legs, `fitness`, `fightStrength`
   (`boarding.js`, as if repelling at home) and `c.kills`. On a wide screen it floats in the middle of the sea between
   the cards and the buttons, and the camera doesn't pad for it. `deck.orders.can(ship)` in `game.js` says who may see
-  or change them. Keep it up to date by changing only what changed in the page. `game.#drawRings` rings the ship it
+  or change them (`'edit'` only for the planner, `'view'` for any other ship afloat, the enemy's too) and
+  `deck.orders.own(ship)` whether they're the viewer's own side's, for the note under them. Keep it up to date by changing only what changed in the page. `game.#drawRings` rings the ship it
   shows on the map (and in a fleet action each card's ship), with `drawShownRing` from `overlay.js`.
-* **Names and kills.** `names.js` (`nameCrew`, called by `Ship`) gives every man a short name for the voyage,
-  British for the player's side and French for the enemy's, from shuffled pools so few repeat. A kill is credited in
+* **Names and kills.** `names.js` (`nameCrew`, called by `Ship`) gives every man a name for the voyage, of the
+  age of sail and of any length (a few of them jokes), British for the player's side and French for the enemy's,
+  from shuffled pools so few repeat. `#setupBattle` names the captain of each side's first ship for its admiral
+  (`admiralOf`). A kill is credited in
   `Shipboard.#kill` to the men in `board.blame`, set around a hit (`#blamed`) from the shot's `by`: a ball carries
   its gun's crew (`gunCrew`, queued with the broadside in `combat.js`), a musket ball its marksman, a melee its winner.
   Each enemy among them gets `kills++`, whether or not the fallen man is later brought round.
@@ -443,7 +448,8 @@ code is expected to match it.
   Two players: `robot` is in `#snapshot`, and each side's lines are stashed like the other orders (`linesAtStart`,
   `linePlans`).
 * **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
-  `computer` for the Black Gannet against the computer; `ships`, each side's squadron, a design a ship, 1 to
+  `computer` for the French against the computer, by default Admiral Ashby, Amiral Duchesne and Amiral
+  Bouillabaisse, `loadSettings` replacing the old defaults, `OLD_NAMES`; `ships`, each side's squadron, a design a ship, 1 to
   `SQUADRON_MAX` (16) a side and each side its own number, checked by `savedDesign`, named in `SHIP_NAMES` and chosen
   in the shipyard screen, `picker.js` via `ui.showShips` and `game.#pickShips`, opened from the Muster screen: a
   squadron's list, a row a ship, with − and + and **Make every ship**, and a ship's card; `weather`, `'day'` or
