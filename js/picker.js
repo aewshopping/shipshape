@@ -82,7 +82,8 @@ export function showShips(root, { fleet, ships, names, wind }, onDone) {
     painting = setTimeout(() => paintShip(pic, design(), at.team, names[at.team][at.k]), 80);
   };
 
-  root.addEventListener('click', (e) => {
+  // On the panel, not the overlay it lies in: the overlay outlives it, and serves the other screens.
+  $('.picker').addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
     const d = { ...design() };
