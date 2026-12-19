@@ -418,7 +418,8 @@ export const BAIL = Object.freeze({
 /** Water in the hold. The ship founders when it reaches capacity. */
 export const HOLD = Object.freeze({
   capacity: 100,
-  waterline: 2.2,       // a ball striking lower than this holes her below the waterline
+  waterline: 2.2,       // a ball striking lower than this holes her below the waterline (a frigate's: a hull's own
+                        // is in proportion to how high her side stands, `plan.freeboard`)
   pumps: [[12.6, 0, Math.PI / 2], [-7.1, 0, Math.PI / 2]], // x, y and the line of the brake (radians from fore and aft):
                         // one on the forecastle, one on the quarterdeck just abaft its break, both brakes athwartships;
                         // a shot can wreck one

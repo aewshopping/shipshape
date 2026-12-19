@@ -67,7 +67,10 @@ code is expected to match it.
   through `util.js` helpers (`gauss`, `rand`).
 * **The deck plan is the damage model.** `shipboard.js` holds each ship's guns, crew (her complement, each with a job), pumps, holes,
   masts and water. A ball that hits is traced across the plan in the ship's own frame: who it kills, which gun it
-  dismounts, which hole it opens. `shipArt.js` only draws that state.
+  dismounts, which hole it opens. `shipArt.js` only draws that state. A ball strikes her hull only below her
+  `plan.top` (6 for the masted hulls, 3.5 a galley, 2.5 a gunboat), so anything measured in height against a hull
+  goes by her `plan.freeboard` (`top` over a frigate's): the gun captains' `aimHeight` (`#spawnBall`) and her
+  `HOLD.waterline` (`#shot`). Laid for a frigate's side, grape flew clean over a gunboat and half the round shot did.
 * **The helm is a duty.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`):
   `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `helm` heads `DUTIES` and the captain may move
   it like any duty; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
@@ -597,13 +600,14 @@ There is no test suite. Check changes in two ways.
    * between hulls as built (AI duels, 20 a pair, no wind): the bigger ship nearly always wins, as there is no cost
      yet to set against her size: the ship of the line beats the frigate 18 in 20 (though the frigate, at 25 to her
      19, can run), the frigate the brig about 2 in 3 and every smaller hull nearly always, the brig the galley 4 in 5
-     and the gunboat nearly always, the galley the sloop about 5 in 6 (often by boarding) and the gunboat 9 in 10, and
+     and the gunboat nearly always, the galley the sloop about 7 in 10 (often by boarding; 9 in 10 while
+     shot laid for a frigate's side flew over the galley's low one) and the gunboat 9 in 10, and
      the sloop the gunboat about 5 in 10 to the gunboat's 3.5 (since rams weigh the ships, the lighter gunboat's
      ram tells less; before, the gunboat had it about 5 to 3.5). Since a ship no longer strikes for want of
      guns, an unarmed gunboat runs from an armed one for her escape zone: about 1 gunboat duel in 3 ends with one
      getting clear away. The AI never escapes by mistake (no armed ship got away in 30 three-a-side frigate battles).
-     Mirror duels come out even and last 13 (galleys, boarding) to 30 turns (ships of
-     the line); sloops last about 24. A wind (from one quarter) changes little in AI duels, as neither captain seeks
+     Mirror duels come out even and last about 21 (galleys) or 24 (gunboats, 34 before their low sides
+     could be hit) to 30 turns (ships of the line); sloops last about 24. A wind (from one quarter) changes little in AI duels, as neither captain seeks
      the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's
      smaller hole decides it (`GUN_WEIGHTS.light.leak` 0.5); at 0.8, with a 0.8 reload, it's 15 to 22, but sloop
      duels shorten to 21 turns;

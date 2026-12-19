@@ -553,8 +553,11 @@ export class Combat {
     const spread = (GUNS.spreadBase + GUNS.spreadAtRange * rangeFrac + GUNS.spreadPerTurnRate * steadiness) * kind.spread;
     ang += gauss() * spread;
     const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError * kind.spread));
-    // A boat sits low in the water: the guns are depressed to skim it.
-    let hAim = target?.isBoat ? rand(0.2, TRANSFER.boatHeight) : rand(kind.aimHeight[0], kind.aimHeight[1]);
+    // A boat sits low in the water: the guns are depressed to skim it. A ship's side is laid for as it
+    // stands out of the water: her own freeboard, not a frigate's, or grape laid over a frigate's
+    // bulwarks would fly clean over a gunboat. The scatter is the same, so a low hull is a smaller mark.
+    const freeboard = target?.plan?.freeboard ?? 1;
+    let hAim = target?.isBoat ? rand(0.2, TRANSFER.boatHeight) : rand(kind.aimHeight[0], kind.aimHeight[1]) * freeboard;
     hAim += gauss() * 1.5 * rangeFrac;
 
     const h0 = GUNS.muzzleHeight;

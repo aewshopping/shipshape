@@ -27,6 +27,12 @@ export class DeckPlan {
     Object.assign(this, form);
     this.bowGuns ??= [];
     this.benches ??= [];
+    /**
+     * How high her side stands out of the water against a frigate's (`top` over `HULL.top`): the gun captains lay
+     * their shot at her and her waterline lies in proportion to it, so a low gunboat is struck and holed as a
+     * frigate is, only a smaller mark.
+     */
+    this.freeboard = this.top / HULL.top;
     /** How far her furthest corner lies from her middle: hulls whose middles are further apart than the two of theirs can't touch. */
     this.radius = Math.max(...this.outline.map(([lx, ly]) => Math.hypot(lx, ly)));
     /** How far from her middle any part of her that shot can strike reaches: her hull or her rigging. */
