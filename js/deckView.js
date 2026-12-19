@@ -21,7 +21,7 @@
 // handed to the game (`orders.set`) to give, and so are her own captain and
 // the fleets (`command`).
 
-import { DUTIES, HOLD, SURGEON } from './config.js';
+import { DUTIES, HOLD, SURGEON, knotsOf } from './config.js';
 import { fitness, workLeft } from './shipboard.js';
 import { fightStrength } from './boarding.js';
 import { portrait } from './crewArt.js';
@@ -86,6 +86,9 @@ export class DeckView {
   constructor() {
     this.panel = document.querySelector('#deck-panel');
     this.title = this.panel.querySelector('.deck-title');
+    this.titleName = this.title.querySelector('.deck-name');
+    this.titleKind = this.title.querySelector('.deck-kind');
+    this.speed = this.panel.querySelector('.deck-speed');
     this.names = { player: '', enemy: '' };
     this.tank = {
       fill: this.panel.querySelector('.tank-fill'),
@@ -162,10 +165,12 @@ export class DeckView {
     this.#title();
   }
 
-  /** Her name over the panel, in her side's colour. */
+  /** Her name over the panel, in her side's colour, and after it what sort of ship she is. */
   #title() {
     const name = this.names[this.team] ?? '';
-    if (this.title.textContent !== name) this.title.textContent = name;
+    const kind = this.kinds?.[this.team] ?? '';
+    if (this.titleName.textContent !== name) this.titleName.textContent = name;
+    if (this.titleKind.textContent !== kind) this.titleKind.textContent = kind;
     if (this.title.dataset.team !== this.team) this.title.dataset.team = this.team;
   }
 
@@ -185,9 +190,10 @@ export class DeckView {
     else this.show(team);
   }
 
-  /** The names of the ships on show on each side's card ({ player, enemy }). */
-  setNames(names) {
+  /** The names of the ships on show on each side's card ({ player, enemy }), and their kinds of ship. */
+  setNames(names, kinds = {}) {
     this.names = { ...names };
+    this.kinds = { ...kinds };
     this.#title();
   }
 
@@ -202,6 +208,9 @@ export class DeckView {
     this.ship = ship;
     const cmd = this.command.can(ship);
     this.#head(cmd);
+    // Her speed through the water, in knots, whichever part of the panel is open.
+    const knots = `${knotsOf(ship.alive ? ship.speed : 0)}`;
+    if (this.speed.firstChild.textContent !== knots) this.speed.firstChild.textContent = knots;
     if (this.fleetOpen && !cmd?.fleets) this.#openFleet(false);
     if (this.fleetOpen) {
       this.#fleet();

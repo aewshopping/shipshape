@@ -138,7 +138,8 @@ code is expected to match it.
   as filled, so the hands left over go to the next job, not idle. A leak takes
   `HOLD.leakCrew` carpenters, the second only after every leak has one.
 * **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
-  card turns it) and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
+  card turns it), headed by her name, her kind (`classOf`, `setNames`), her speed in knots (`knotsOf`, `KNOT`) and,
+  on a phone where the panel hides the cards, the wind's arrow (`.deck-wind`), and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
   her last sailing, `game.waterMarks`, and a single bar of leaks against pumps, a block for each open leak from the
   left and each manned pump from the right, `#flow`; hands with her striking mark; a bar a mast; across the panel above them a tile a gun, `#guns`: its shot from
   `SHOT_ICONS`, a reload ring and the seconds from `board.loadLeft`, a red cross, `DISMOUNTED`, once dismounted, and

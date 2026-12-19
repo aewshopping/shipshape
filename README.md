@@ -264,7 +264,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 Each ship's card shows her name and the **Water** in her hold: **+** rising, **++** rising fast, **−** the pumps are
 winning. A small water bar also floats over each ship. Tap a card (or **S**) to open her condition panel:
 
-* Her name heads the panel, and bold sights ring her on the map.
+* Her name and what sort of ship she is head the panel, with her speed in knots (and, on a phone, where the cards
+  give way to the panel, the wind's arrow); bold sights ring her on the map.
 * **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right), so you can
   see what each leak lets in and each pump clears: whichever is past the middle mark is winning.

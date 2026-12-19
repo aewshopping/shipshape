@@ -606,6 +606,10 @@ export const BATTERIES = [...SIDES, BOW];
 export const facingOf = (side) => (side === 'starboard' ? Math.PI / 2 : side === 'port' ? -Math.PI / 2 : 0);
 /** How far either way of its facing a battery's guns can be trained. */
 export const arcOf = (side) => (side === BOW ? CHASER.arcHalf : GUNS.arcHalf);
+/** World units a second in a knot: a frigate's top speed of 15 is about 7 knots. */
+export const KNOT = 2;
+/** A speed in whole knots, as a captain would give it: under way is never less than one. */
+export const knotsOf = (v) => (v < 0.05 ? 0 : Math.max(1, Math.round(v / KNOT)));
 
 /**
  * Fleets in line ahead. A captain may form two or more of his ships into a

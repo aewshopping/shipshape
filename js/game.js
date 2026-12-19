@@ -1,6 +1,6 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, AMMO, SIDES, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS } from './config.js';
+import { TURN_TIME, SIM_STEP, AMMO, SIDES, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, knotsOf } from './config.js';
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
@@ -618,12 +618,14 @@ export class Game {
   /** Put the ships on show on the cards and the condition panel's tabs. */
   #showNames() {
     const names = {};
+    const kinds = {};
     for (const team of ['player', 'enemy']) {
       const ship = this.#featured(team);
       names[team] = ship?.name ?? '';
+      kinds[team] = ship ? classOf(ship) : '';
       this.ui.setCardName(team, names[team]);
     }
-    this.deck.setNames(names);
+    this.deck.setNames(names, kinds);
   }
 
   resize() {
@@ -2533,8 +2535,7 @@ export class Game {
       const e = this.overlay.endPose;
       const c = this.#project(e.x, 0, e.y);
       const r = this.overlay.handleRadius * 1.1 * this.rig.scale;
-      const knots = (v) => (v < 0.05 ? 0 : Math.max(1, Math.round(v * 0.5)));
-      this.ui.showSpeedTag(c.x, c.y + r + 6, knots(p.speed), knots(p.command.v1), !p.dismasted);
+      this.ui.showSpeedTag(c.x, c.y + r + 6, knotsOf(p.speed), knotsOf(p.command.v1), !p.dismasted);
     } else {
       this.ui.hideSpeedTag();
     }
