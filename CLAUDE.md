@@ -15,8 +15,10 @@ code is expected to match it.
   * Screen space is precious. Prefer reusing an existing panel or button over adding chrome, and check that new
     UI doesn't cover the ships, the course ring or other controls at both sizes. The title card (a picture, painted
     by `titleArt.js`, and the two mode buttons: no instructions) must still fit a 360×640 screen.
-* **Both sides play by the same rules.** Equal speed, turning, guns, crew and range. Any new mechanic applies to
-  both, and the enemy AI (`ai.js`) should know how to use it (or at least not be blind to it).
+* **Both sides play by the same rules, from the same shipyard.** Any ship either side brings is built by the same
+  `shipyard.js` from the same hulls and choices, and every rule reads her stats and deck plan, never a frigate's
+  constants. Any new mechanic applies to both, and the enemy AI (`ai.js`) should know how to use it (or at least
+  not be blind to it), for every kind of ship.
 * **Fair information.** The enemy plans its move before seeing yours. The player sees what the enemy's captain
   could see, nothing more. In two-player games neither captain may see the other's orders before the ships sail:
   anything a captain changes while planning must be hidden from the other (see below).
@@ -60,7 +62,7 @@ code is expected to match it.
   not direct calls from the rules into the view.
 * **Fixed time step.** The sim steps at `SIM_STEP` (1/60 s); a turn is `TURN_TIME` (3 s). Randomness uses `Math.random`
   through `util.js` helpers (`gauss`, `rand`).
-* **The deck plan is the damage model.** `shipboard.js` holds each ship's guns, crew (40, each with a job), pumps, holes,
+* **The deck plan is the damage model.** `shipboard.js` holds each ship's guns, crew (her complement, each with a job), pumps, holes,
   masts and water. A ball that hits is traced across the plan in the ship's own frame: who it kills, which gun it
   dismounts, which hole it opens. `shipArt.js` only draws that state.
 * **The helm comes first.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`):
@@ -391,7 +393,7 @@ code is expected to match it.
   `game.#pickShips`, opened from the Muster screen; `weather`, `'day'` or `'night'`; `wind`, on or off; and `fleet`, 1 to 3 ships a side, named in
   `SHIP_NAMES` and first laid in line ahead in its deployment zone) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
-  ships by their names. The crew is per ship (`new Ship({ crew })`), so never use `CREW.count` for a ship: use
+  ships by their names. The crew is per ship (her design's, `new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.strikeAt` / `board.sailHands`, which scale with it. Names are the players' own
   text: set them with `textContent`, never as markup. The report has duel and fleet forms (`#duelLines`/
   `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings (terrain is greyed out
@@ -515,7 +517,7 @@ There is no test suite. Check changes in two ways.
    compare a fingerprint of every event and the ships' final state before and after (2 ships: about 70 µs a sim
    step on a desktop; 16 ships, 8 a side: about 0.9 ms). For whole battles, have
    `planEnemyMove` from `ai.js` steer both ships. Rough balance, as of the last tuning:
-   * a battle lasts about 26 turns on average at 40 hands (median about 23), since about a third of the round shot
+   * (all between frigates as built) a battle lasts about 26 turns on average at 40 hands (median about 23), since about a third of the round shot
      striking below the waterline lodges without holing her (`AMMO.round.breach` 0.65). About 1 AI battle in 20 is
      still undecided after 60 turns: two battered computer captains drifting apart out of range; about 1 in 10 ends
      with a ship carried by boarders. Before that change and

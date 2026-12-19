@@ -241,12 +241,12 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 * **Muskets.** Hands with nothing else to do (and those repelling boarders) line the rail and shoot at the enemy's
   crew within about 50 units, missing more as the range grows. Expect them to kill a few men in a close fight.
 * **Guns.** A ball that strikes a gun can dismount it for the rest of the battle.
-* **Sails and masts.** Each of the three masts has its own canvas. A ball through the rigging tears the sails of every
+* **Sails and masts.** Each mast has its own canvas. A ball through the rigging tears the sails of every
   mast it crosses, so a shot down her length does most harm; enough damage brings a mast down over the side, crushing
   anyone under it. Riggers slowly mend torn canvas but can't raise a fallen mast. With no masts left she drifts to a
   stop.
 * **Lost canvas costs turning most of all.** Half her canvas gone leaves about 57% of her top speed but only about
-  36% of her turning; losing the foremast alone more than halves it. The pale fan shows what she can still reach.
+  36% of her turning; losing a frigate's foremast alone more than halves it. Oars steer as well as canvas does. The pale fan shows what she can still reach.
 * **Striking her colours.** A ship surrenders when she's down to 15% of her complement or 1 working gun (a gunboat,
   with only one, fights on until it's gone), which counts as a win. Her captain can also strike at any time: **Strike** (tap twice) in the crew orders. If the enemy is lashed
   alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
@@ -391,8 +391,10 @@ All code is plain ES modules in `js/`:
 | --- | --- |
 | `main.js` | Entry point and animation loop |
 | `game.js` | The battle map and what's drawn on it, one- and two-player modes, turn phases, battle settings, handover, watch speed |
-| `config.js` | Tunable constants shared by both ships (speeds, turn limits, guns, ammo, ram damage) |
-| `movement.js` | Turning movement with momentum, sail speed cap and steering loss, drag-to-command search |
+| `config.js` | Tunable constants (the pace, the hulls, gun weights, oars, wind, guns, ammo, ram damage) |
+| `shipyard.js` | A ship's design and the stats it gives her, all reckoned against the frigate as built |
+| `deckPlan.js` | Each form of ship's deck plan: her lines, guns, masts, pumps, benches, decks and ladders |
+| `movement.js` | Turning movement with momentum, the speed of sail and oars, the wind, steering loss, pivoting, drag-to-command search |
 | `ship.js` | Ship state (speed, top speed from canvas, flooding and crew), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
@@ -417,10 +419,11 @@ All code is plain ES modules in `js/`:
 | `icons.js` | The buttons' pixel-art pictures: the speaking trumpet, telescope, speaker, restart and the shot |
 | `ui.js` | DOM HUD, crew orders, the transfer and prize sheet, floating water bars, pop-ups, battle settings, handover and result screens |
 | `deckView.js` | The ship's condition panel |
+| `picker.js` | The shipyard screen: choosing each ship's design before the battle |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
-Game logic (`movement`, `ship`, `shipboard`, `combat`, `boarding`, `fleet`, `ai`) has no rendering dependencies, so it can run headless in Node.
+Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `combat`, `boarding`, `fleet`, `ai`) has no rendering dependencies, so it can run headless in Node.
 
 ## Version 1 scope
 
-One, two or three ships a side (against the computer, or a second player on the same screen) on open sea. Wind has no effect, and there are no islands or rocks.
+One, two or three ships a side (against the computer, or a second player on the same screen) on open sea, in six kinds of ship, with or without a wind. There are no islands or rocks.

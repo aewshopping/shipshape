@@ -495,6 +495,11 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
   "same rules, same shipyard". Update the architecture notes for every global that became per ship.
 - `README.md`: the classes, the builder's controls, gun weights, chasers, oars and wind, in a player's terms only.
 
+- *Built:* `CLAUDE.md`'s ground rule now reads "the same rules, from the same shipyard", and its notes cover the
+  shipyard, deck plans, batteries, oars, wind and the picker (added step by step). The README gained the **Ships**
+  section (step 9), the wind by rig, gun weights in **Gunnery**, the oars duty, bow guns on the condition panel, and
+  lost the frigate-only figures it stated as everyone's; its code layout lists the new modules.
+
 ### Step 12. Balance by simulation
 
 - A headless harness that plays designs against each other round robin with `planEnemyMove` steering both, as
