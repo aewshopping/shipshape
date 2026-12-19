@@ -346,10 +346,13 @@ a flag in her side's colours over her.
   can manage, so she founders in about ten turns. At three-quarter speed or less her pumps and carpenters nearly
   always save her. The impact also kills men and can dismount guns. Stern rams do a little more, bow to bow far less,
   and glancing blows and scrapes open only small leaks.
-* **Momentum.** Along the rammer's line, the two come to one speed: head to head both stop; square into her side the
-  victim is shoved aside. The more damage the rammer does, the more of her own way she loses.
+* **Momentum.** Along the rammer's line, the two come to one speed, set by their weights: between equal ships, head to
+  head both stop, and square into her side the rammer keeps half her way and the victim is shoved aside. A heavy ship
+  driving into a light one hardly slows and flings her aside; a light one ramming a heavy one is brought up short. The
+  more damage the rammer does, and the heavier the hull she strikes, the more of her own way she loses.
 * **Locked together.** A hard ram (closing at about 6 units a second or more) fouls the ships together ("Fouled!")
-  for the rest of that turn and the next: they drift as one and men can cross as if grappled. Then they work free,
+  for the rest of that turn and the next: they drift as one (a heavy ship carrying a light one along on her bows) and
+  men can cross as if grappled. Then they work free,
   unless either ship's grapplers have made fast meanwhile.
 
 ### Boarding
@@ -360,7 +363,7 @@ a flag in her side's colours over her.
 * **Grappling.** Four hands take the irons and wait at the rail where the ships will meet. When the gap is down to 20
   units and the ships aren't passing faster than 20 units a second, they throw. The lines haul in at 4 units a second
   and pull only when taut, so a grappled ship can still ram. Once the hulls meet, the two ships make one way between
-  them and lose 2.5 speed a second until they lie still (about two turns from sailing speed). Lashed, a ship answers
+  them (the heavier having the more say) and lose 2.5 speed a second until they lie still (about two turns from sailing speed). Lashed, a ship answers
   her helm at 40% of her usual rate.
 * **Holding on.** The ships stay lashed while any grappler of either ship holds a line with his captain's order to.
   Turn **Grapple** off to cast off; if the enemy's grapplers are still holding, you stay lashed until they cast off or

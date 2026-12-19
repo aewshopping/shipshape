@@ -113,13 +113,15 @@ function toWorld(ship, lx, ly) {
 }
 
 /**
- * Two equal ships meeting dead: along the line of the blow (`normal`, a unit
- * vector either way along it) both hulls come to the same speed, the mean of the two. Head to head, both are
- * stopped; driven into her side, the rammer keeps half her way and her victim
- * is shoved bodily aside with the other half. A ship's speed is only ever
- * along her heading, so what the blow does across her heading becomes a shove
- * (`push`, which dies away), and what it does along it checks her way
- * (`impact`, for the rest of the turn) or, from astern, shoves her on.
+ * Two ships meeting dead: along the line of the blow (`normal`, a unit vector
+ * either way along it) both hulls come to the same speed, the mean of the two
+ * weighed by each one's mass, as momentum is kept. Two equal ships head to head
+ * both stop; driven into an equal's side, the rammer keeps half her way and
+ * shoves her victim bodily aside with the other half; a ship of the line driven
+ * into a gunboat hardly feels it, and the gunboat is flung aside. A ship's speed
+ * is only ever along her heading, so what the blow does across her heading
+ * becomes a shove (`push`, which dies away), and what it does along it checks
+ * her way (`impact`, for the rest of the turn) or, from astern, shoves her on.
  */
 function shareMomentum(a, b, normal) {
   const vel = (s) => ({ x: s.velocity.x + s.push.x, y: s.velocity.y + s.push.y });
@@ -127,7 +129,8 @@ function shareMomentum(a, b, normal) {
   const vb = vel(b);
   const an = va.x * normal.x + va.y * normal.y;
   const bn = vb.x * normal.x + vb.y * normal.y;
-  const mean = (an + bn) / 2;
+  const total = a.mass + b.mass;
+  const mean = an * (a.mass / total) + bn * (b.mass / total);
   for (const [s, vn] of [[a, an], [b, bn]]) {
     const dv = mean - vn; // change of speed along the normal
     const f = s.forward;
@@ -144,17 +147,21 @@ function shareMomentum(a, b, normal) {
 }
 
 /**
- * Part two hulls that overlap, by the shortest push that does it, half to
- * each. Returns whether they had to be.
+ * Part two hulls that overlap, by the shortest push that does it, shared
+ * between them as they weigh: half to each between equals, nearly all to a
+ * boat against a ship of the line. Returns whether they had to be.
  */
 function parted(a, b) {
   const o = hullOverlap(a, b);
   if (!o) return false;
-  const sep = (o.depth + 0.05) * 0.5;
-  a.x += o.normal.x * sep;
-  a.y += o.normal.y * sep;
-  b.x -= o.normal.x * sep;
-  b.y -= o.normal.y * sep;
+  const depth = o.depth + 0.05;
+  const total = a.mass + b.mass;
+  const sa = depth * (b.mass / total);
+  const sb = depth * (a.mass / total);
+  a.x += o.normal.x * sa;
+  a.y += o.normal.y * sa;
+  b.x -= o.normal.x * sb;
+  b.y -= o.normal.y * sb;
   return true;
 }
 
@@ -708,11 +715,12 @@ export class Combat {
         const y = c.point.y;
 
         // Momentum: along the line of the blow (the way her bow was driving, for a ram;
-        // square to the hulls, for a scrape) the hulls come to one speed. Then the
-        // rammer's bow crushes in, costing her way in proportion to the damage she does.
+        // square to the hulls, for a scrape) the hulls come to one speed, as they weigh. Then the
+        // rammer's bow crushes in, costing her way in proportion to the damage she does and to
+        // the weight of the hull she stoves in: a light hull gives way before a heavy bow.
         shareMomentum(striker, struck, prow ? striker.forward : normal);
         const severity = ramDamage(closing, face, prow) / RAM.maxDamage;
-        if (prow) striker.impact *= Math.max(0, 1 - RAM.crush * severity);
+        if (prow) striker.impact *= Math.max(0, 1 - RAM.crush * severity * striker.giveTo(struck));
         // A hard blow locks the hulls together for a turn, bow to bow as surely as bow to side
         // (however strong her bows, the headrigging fouls); a glancing one doesn't.
         const force = ramDamage(closing, 'side', true) / RAM.maxDamage;

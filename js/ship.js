@@ -178,6 +178,20 @@ export class Ship {
     return this.board.floodFrac;
   }
 
+  /** Her weight in the water against a frigate's as built (`SHIPYARD`): lighter for every gun or mast gone over the side. */
+  get mass() {
+    return this.stats.mass ?? 1;
+  }
+
+  /**
+   * How readily she gives to another hull bearing on her (a blow, a line, a ram's lock), against how two equal
+   * ships give: exactly 1 between equals, nearly 2 for a gunboat against a ship of the line, a fraction for the
+   * ship of the line. Twice the other's share of their weight together.
+   */
+  giveTo(other) {
+    return (2 * other.mass) / (this.mass + other.mass);
+  }
+
   get crewFrac() {
     return this.board.crewAlive / this.complement;
   }
@@ -337,9 +351,13 @@ export class Ship {
       }
       // Lashed alongside the enemy (or locked by a ram), hulls grinding and lines straining,
       // she loses way steadily, whatever her sails would give her, until she lies still.
-      // Grappled but not yet alongside, she keeps her way: a line can't push.
+      // Grappled but not yet alongside, she keeps her way: a line can't push. Locked by a ram, the
+      // hull fouling her checks her by its weight against hers: a ship of the line carries a gunboat
+      // on her bows, while the gunboat is brought up all standing.
       if (this.lash?.alongside) {
-        this.lashWay = Math.max(0, Math.min(this.lashWay ?? this.speed, this.speed) - GRAPPLE.brake * dt);
+        const other = this.lash.a === this ? this.lash.b : this.lash.a;
+        const brake = GRAPPLE.brake * (this.lash.ram ? this.giveTo(other) : 1);
+        this.lashWay = Math.max(0, Math.min(this.lashWay ?? this.speed, this.speed) - brake * dt);
         v = Math.min(v, this.lashWay);
       } else {
         this.lashWay = null;
