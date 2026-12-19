@@ -53,7 +53,7 @@ code is expected to match it.
   (`ship.pose`, `poseAt`), so a guess at where she'll be knows her length. Her guns' weight (`board.gunWeight`, its
   `GUN_WEIGHTS` entry `board.weight`) sets the hands at each gun, how long they take to load (`board.reloadTime`;
   use it, never `GUNS.reload`, for a ship's reload) and the hole her ball opens below the waterline (`ball.bore`);
-  a ball of any weight kills men and dismounts guns alike.
+  a ball of any weight kills men alike, but a heavier one holes her and dismounts guns a little more often (`hit`).
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
 * **Events.** `Combat.update()` pushes events (`broadside`, `hit`, `musket`, `sunk`, `struck`, …), and `game.js`
@@ -212,8 +212,9 @@ code is expected to match it.
   galley or gunboat) loads them with any shot, chosen by either shot button (`shotBattery(side)`, both showing them
   in `--bow` white; `board.reloadOf(side)` for their ring), and the AI never gives her chain. Each gun has its own
   weight (`g.w`): the chasers are light whatever her broadsides are; the slide gun is `extraHeavy` (`slideOnly`,
-  never offered for a broadside), the galley's guns beside it heavy. A ship
-  strikes with `board.strikeGuns` working guns (one, or none if she only ever had one).
+  never offered for a broadside), the galley's guns beside it heavy. Her weight's `hit` scales
+  the chance its ball holes her below the waterline (`breach`) and dismounts a gun it strikes. Losing every gun
+  never makes a ship strike: only her hands (`strikeAt`) or her captain's order do; the AI then runs, rams or boards.
 * **Oars** (`OARS` in `config.js`). A galley or gunboat has `plan.benches` (an oar each, the middle pair first) and
   `stats.rowers`, the men she was built to row with. The `oars` duty puts a `rower` at each bench a pair at a time;
   `board.rowing` sums the fitness of those at them, and `ship.rowFrac` is that against her rowers. Her speed is
@@ -279,8 +280,8 @@ code is expected to match it.
   ship's berths), so they're unique on a side.
   **Prizes mid-battle.** A ship captured while the fight goes on heaves to with `prize` null until
   `game.#decidePrizes` (start of `beginPlanning`, before `#planTurn`; phase `'prizes'` while its sheet is up, `#askPrize` with `ui.showSheet`;
-  the computer uses `ai.planPrize`). `boarding.prizeTerms` says whether she can sail (hands above `strikeAt`, guns
-  above `CREW.strikeGuns`) and the prize crew's bounds; `commission` enlists every standing man of the captor's
+  the computer uses `ai.planPrize`). `boarding.prizeTerms` says whether she can sail (hands above `strikeAt`; she
+  may sail with no guns) and the prize crew's bounds; `commission` enlists every standing man of the captor's
   side on her deck, makes the one nearest the wheel `board.captain`, and calls `ship.commission(team)`, which sets
   `ship.team` to the captor's: she is then simply one of his ships (`fleetOf`). `ship.origin` keeps the squadron
   she sailed with: use `squadron(team)` and `origin` for the report, `team`/`side` for everything else, and
@@ -559,9 +560,11 @@ There is no test suite. Check changes in two ways.
    * the AI heaves to on only about 2% of its turns;
    * between hulls as built (AI duels, 20 a pair, no wind): the bigger ship nearly always wins, as there is no cost
      yet to set against her size: the ship of the line beats the frigate 18 in 20 (though the frigate, at 25 to her
-     19, can run), the frigate the brig about 2 in 3 and every smaller hull nearly always, the brig the galley 3 in 4
-     and the gunboat nearly always, the galley the sloop about 4 in 5 (often by boarding) and the gunboat 9 in 10, and
-     the sloop the gunboat 4 in 5. Mirror duels come out even and last 13 (galleys, boarding) to 30 turns (ships of
+     19, can run), the frigate the brig about 2 in 3 and every smaller hull nearly always, the brig the galley 4 in 5
+     and the gunboat nearly always, the galley the sloop about 5 in 6 (often by boarding) and the gunboat 9 in 10, and
+     the sloop the gunboat 4 in 10 to the gunboat's 3 (a quarter undecided). Since a ship no longer strikes for want of
+     guns, about 1 gunboat duel in 5 ends undecided: an unarmed gunboat runs from an armed one as fast as she is.
+     Mirror duels come out even and last 13 (galleys, boarding) to 30 turns (ships of
      the line); sloops last about 24. A wind (from one quarter) changes little in AI duels, as neither captain seeks
      the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's
      smaller hole decides it (`GUN_WEIGHTS.light.leak` 0.5); at 0.8, with a 0.8 reload, it's 15 to 22, but sloop

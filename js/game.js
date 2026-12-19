@@ -1146,7 +1146,7 @@ export class Game {
     }
     const { prize, captor } = q;
     const who = q.admiral ? `${q.admiral}: the` : 'The';
-    const why = { hands: 'Too few hands to work her: scuttle her?', guns: 'Her guns are all out of action: scuttle her?' }[q.why];
+    const why = { hands: 'Too few hands to work her: scuttle her?' }[q.why];
     const step = q.canSplit && !q.why;
     const n = step ? Math.max(q.min, Math.min(q.max, q.aboard || Math.ceil((q.min + q.max) / 2))) : q.aboard;
     const next = () => {

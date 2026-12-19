@@ -11,8 +11,10 @@
 //   3. orders "fire as she bears" (one order for both batteries, as the
 //      player has) only when the first moment a battery would bear promises
 //      a worthwhile shot, or while an enemy's boat pulls within reach of her guns,
-//   4. grapples and boards only with the stronger crew; otherwise stands to
-//      repel boarders, and strikes when boarders have her hopelessly beaten,
+//   4. grapples and boards only with the stronger crew (with her guns all
+//      dismounted, runs the enemy aboard if she has a few more hands than he
+//      has, else keeps out of his arcs); otherwise stands to repel boarders,
+//      and strikes when boarders have her hopelessly beaten,
 //   5. sets her crew's order of duties: holed, the leaks before the surgeons;
 //      sinking, before the guns too,
 //   6. sends hands across (`planTransfers`) to take possession of an enemy that
@@ -47,6 +49,11 @@ const SAMPLES = 12;
 const KEEP_CLEAR = 46;
 /** How much the other enemies' guns and positions count, beside the one she's fighting. */
 const OTHERS = 0.4;
+// With every gun gone, she runs the enemy aboard if she has this many hands to each of his (as many, if he has no
+// guns either); else she keeps clear.
+const UNARMED_BOARD = 1.1;
+// How hard she presses after an enemy with no guns left: score lost a unit she'd end the turn beyond her range.
+const HUNT = 0.3;
 
 /** Men standing (alive, not taken, not adrift). */
 const up = (c) => c.alive && !c.prisoner && !c.raft;
@@ -66,6 +73,18 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const consorts = fleet.filter((s) => s !== me && !s.sinking && !enemies.includes(s));
   // A consort carried by the enemy, near and lightly held: go and take her back.
   const prize = rescueTarget(me, fleet, main);
+  // Her guns all dismounted: she can't fight him with them. With the hands she runs him aboard, else she
+  // keeps out of his arcs (the guns she weighs are none, so the moves are scored only by his).
+  const boardIt = !prize && main && unarmed(me, main);
+  // His guns all dismounted and hers not: he can only run or try to board her, so she hunts him down to her range.
+  const hunt = !prize && !boardIt && main && me.board.workingGuns && !main.board.workingGuns ? {
+    range: GUNS.range * standOff(me),
+    dist: (cmd, foeCmd) => {
+      const a = poseAt(me.pose, cmd);
+      const b = poseAt(main.pose, foeCmd);
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    },
+  } : null;
   const target = prize ?? main;
   planDuties(me);
   if (!target) return course ?? commandFromUV(holdSpeedU(me), 0, me);
@@ -91,7 +110,8 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
       const cmd = commandFromUV(u, v, me);
       let score = 0;
       for (const p of predictions) {
-        score += p.weight * (prize ? alongside(me, cmd, prize) : evaluate(me, cmd, target, p.cmd, aggression, fear, threat, memo));
+        if (hunt) score -= p.weight * HUNT * Math.max(0, hunt.dist(cmd, p.cmd) - hunt.range);
+        score += p.weight * (prize ? alongside(me, cmd, prize) : boardIt ? closeWith(me, cmd, main, p.cmd, memo) : evaluate(me, cmd, target, p.cmd, aggression, fear, threat, memo));
       }
       for (const [o, guess] of guesses) score += OTHERS * evaluate(me, cmd, o, guess, aggression, fear, threat, memo);
       score -= crowding(me, cmd, consorts, planned);
@@ -153,6 +173,27 @@ function rescueTarget(me, fleet, main) {
     if (!best || d < Math.hypot(best.x - me.x, best.y - me.y)) best = s;
   }
   return best;
+}
+
+/** Whether `me` has no gun left to fight `foe` with, but the hands to carry him by boarding. */
+function unarmed(me, foe) {
+  const odds = foe.board.workingGuns ? UNARMED_BOARD : 1;
+  return !me.board.workingGuns && me.board.crewAlive >= odds * Math.max(1, foe.board.crewAlive);
+}
+
+/**
+ * How well a move lays her aboard an enemy under way, to throw the irons: how near she comes to him as he's
+ * guessed to sail (`foeCmd`) and how near she ends, within the grapnels' reach counting as near enough. A ram
+ * is no harm: it locks them together.
+ */
+function closeWith(me, cmd, foe, foeCmd, memo) {
+  const mine = track(me, cmd, memo);
+  const his = track(foe, foeCmd, memo);
+  let near = Infinity;
+  for (let i = 0; i < SAMPLES; i++) near = Math.min(near, Math.hypot(his[i].x - mine[i].x, his[i].y - mine[i].y));
+  const end = Math.hypot(his[SAMPLES - 1].x - mine[SAMPLES - 1].x, his[SAMPLES - 1].y - mine[SAMPLES - 1].y);
+  const reach = ((me.plan?.beam ?? 9.6) + (foe.plan?.beam ?? 9.6)) / 2 + 10;
+  return -0.4 * Math.max(0, near - reach) - 0.3 * Math.max(0, end - reach);
 }
 
 /** How well a move brings her alongside a prize lying hove to, to grapple and board her (never to ram her). */
@@ -426,8 +467,10 @@ function planBoarding(me, foe, fleet = [me, foe], prize = null) {
   const away = me.board.crew.filter((c) => up(c) && c.aboard === foe.board).length;
   const defenders = foe.board.onDeck().filter((c) => up(c) && c.team === foe.side).length;
   // Locked together by a ram with the hands to win: make fast before she works free.
-  const grapple = (mine >= theirs * 1.5 && mine >= 10) || (!!me.lash?.ram && mine >= theirs * 1.2);
-  let board = mine >= theirs * 1.2;
+  // With no guns left and the hands for it, boarding is the only way to fight him.
+  const bare = unarmed(me, foe);
+  const grapple = (mine >= theirs * 1.5 && mine >= 10) || (!!me.lash?.ram && mine >= theirs * 1.2) || bare;
+  let board = mine >= theirs * 1.2 || bare;
   // Boarders on her own deck: unless she has them well beaten, keep her people home to
   // repel them, where they fight hardest. A boarding party losing on the enemy's deck comes home.
   if (invaders && mine < theirs * 2) board = false;

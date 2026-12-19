@@ -476,7 +476,7 @@ export class Combat {
       if (s.board.water >= s.plan.hold - 1e-6) {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
-      } else if (s.board.crewAlive + this.boarding.friendsAboard(s) <= s.board.strikeAt || s.board.workingGuns <= s.board.strikeGuns) {
+      } else if (s.board.crewAlive + this.boarding.friendsAboard(s) <= s.board.strikeAt) {
         // With the enemy alongside or aboard, she is carried and her people made prisoner
         // (even by boarders whose own ship has gone down under them).
         const by = ships.find((o) => o !== s && o.team !== s.team && (o.alive || o.sinking) && this.boarding.boardedBy(s, o));
@@ -502,6 +502,7 @@ export class Combat {
 
   #spawnBall({ ship, side, ammo, gun, slot, gx, gy, steadiness, target, aimOff, crew = null }) {
     const bore = gun.w.leak; // a heavier ball opens a bigger hole
+    const hit = gun.w.hit; // ...more often, and dismounts a gun more surely
     const kind = AMMO[ammo];
     const range = ammoRange(ammo);
     const n = ship.sideNormal(side);
@@ -549,6 +550,7 @@ export class Combat {
         crew,
         ammo,
         bore,
+        hit,
         x: ox,
         y: oy,
         x0: ox,
@@ -587,7 +589,7 @@ export class Combat {
           const face = entryFace(s, p0, b);
           // The gun it came from, in her frame, so the deck plan draws each ball's path from its own gun.
           const from = toLocal(s, b.x0, b.y0);
-          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range, from, by: b.crew, bore: b.bore }) : null;
+          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range, from, by: b.crew, bore: b.bore, hit: b.hit }) : null;
           this.events.push({ type: 'hit', ship: s, by: b.owner, ammo: b.ammo, face, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? {}) });
           consumed = true;
           break;

@@ -75,7 +75,7 @@ export const SHIPYARD = Object.freeze({
   berths: 12,           // berths every hull has, so even a small one can carry a boarding party...
   berthArea: 48,        // ...and so many more for each frigate's deck of area (and one a man an oar on an oared hull)
   rowPull: 0.01,        // pull of a man at an oar
-  oarSpeed: 0.44,       // speed under oars, as a share of the frigate's top speed, at a pull of 1 a unit of mass...
+  oarSpeed: 0.56,       // speed under oars, as a share of the frigate's top speed, at a pull of 1 a unit of mass...
   oarLength: 12,        // ...for a hull this long; longer hulls run a little better under oars (by the fourth root)
   rowDrive: 1.2,        // what the oars' pull counts for against canvas in gathering way
   turnCap: Math.PI,     // most a ship may turn in a turn, however small and handy
@@ -117,15 +117,16 @@ export const WIND = Object.freeze({
 
 /**
  * The weights of gun. `mass` a gun (in frigates), `crew` the hands at it, `leak` what a hole from its ball lets in
- * against a medium gun's, `reload` its loading time against a medium gun's (`GUNS.reload`), `beam` the narrowest
- * hull that can take its recoil. A ball of any weight kills men and dismounts guns alike: only the hole differs.
+ * against a medium gun's, `hit` how likely its ball is to hole her below the waterline (`AMMO[].breach`) or dismount
+ * a gun it strikes (`SHOT.gunChance`) against a medium gun's, `reload` its loading time against a medium gun's
+ * (`GUNS.reload`), `beam` the narrowest hull that can take its recoil. A ball of any weight kills men alike.
  * The extra heavy gun is only ever an oared hull's slide gun (`slideOnly`), fired along her keel, never a broadside.
  */
 export const GUN_WEIGHTS = Object.freeze({
-  light: Object.freeze({ name: 'Light', pounds: 6, mass: 0.018, crew: 2, leak: 0.5, reload: 0.85, beam: 0 }),
-  medium: Object.freeze({ name: 'Medium', pounds: 12, mass: 0.03, crew: 2, leak: 1, reload: 1, beam: 7.5 }),
-  heavy: Object.freeze({ name: 'Heavy', pounds: 24, mass: 0.05, crew: 3, leak: 1.5, reload: 1.2, beam: 9.5 }),
-  extraHeavy: Object.freeze({ name: 'Extra heavy', pounds: 36, mass: 0.075, crew: 4, leak: 2.2, reload: 1.4, beam: Infinity, slideOnly: true }),
+  light: Object.freeze({ name: 'Light', pounds: 6, mass: 0.018, crew: 2, leak: 0.5, hit: 0.9, reload: 0.85, beam: 0 }),
+  medium: Object.freeze({ name: 'Medium', pounds: 12, mass: 0.03, crew: 2, leak: 1, hit: 1, reload: 1, beam: 7.5 }),
+  heavy: Object.freeze({ name: 'Heavy', pounds: 24, mass: 0.05, crew: 3, leak: 1.5, hit: 1.1, reload: 1.2, beam: 9.5 }),
+  extraHeavy: Object.freeze({ name: 'Extra heavy', pounds: 36, mass: 0.075, crew: 4, leak: 2.2, hit: 1.2, reload: 1.4, beam: Infinity, slideOnly: true }),
 });
 
 /**
@@ -328,8 +329,8 @@ export const CREW = Object.freeze({
 
   loneHand: 0.25,       // a gun with only one man at it loads at this fraction of full speed (he can still fire it);
                         // the hands to load one at full speed are its weight's (`GUN_WEIGHTS`)
-  strikeFrac: 0.15,     // a ship with this share of her complement left strikes her colours (6 of 40)...
-  strikeGuns: 1,        // ...as does one with this few guns still working (or none, if she only ever had one)
+  strikeFrac: 0.15,     // a ship with this share of her complement left strikes her colours (6 of 40); with her guns
+                        // all gone she fights on, to run, ram or board
   sailHandsFrac: 0.5,   // with fewer than this share of her complement she can't set full sail
   shortHandedSpeed: 0.5, // top speed with no hands to spare, as a fraction
   runSpeed: 2.5,        // deck units per second: slow enough to watch the men at work and fighting

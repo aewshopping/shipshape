@@ -88,8 +88,8 @@ her. Each pump takes 2 hands, which on an oared hull come off the oars.
 | Brig | 25.6 | 6.3 | 69° / 35° | 65 | 43 | 20 | 0.71 |
 | Frigate | 25.0 | 6.0 | 55° / 28° | 100 | 60 | 25 | 1.00 |
 | Ship of the line | 19.1 | 3.3 | 40° / 20° | 167 | 92 | 45 | 1.90 |
-| Gunboat | 10.1 | 7.7 | 120° / 61°, pivots | 15 | 35 | 22 | 0.21 |
-| Galley | 15.5 (sail 13.1, oars 11.4) | 7.1 | 76° / 39°, pivots | 41 | 63 | 43 | 0.48 |
+| Gunboat | 12.1 | 7.7 | 120° / 61°, pivots | 15 | 35 | 22 | 0.21 |
+| Galley | 16.5 (sail 12.4, oars 13.7) | 7.1 | 76° / 39°, pivots | 41 | 63 | 43 | 0.48 |
 
 ---
 
@@ -297,6 +297,9 @@ speed   = ∛((sail speed × (1 − penalty))³ + oar speed³)                th
 | Gunboat | 10.1 | 10.1 | 10.1 | 10.1 | 10.1 |
 | Galley | 11.8 | 13.3 | 14.5 | 15.5 | 15.5 |
 
+(Since quickened: `SHIPYARD.oarSpeed` 0.56 for 0.44, once the slide gun's weight had slowed them, so the galley
+makes 16.5 and the gunboat 12.1 in a calm, each a little more into the wind than above.)
+
 *Outcome:* upwind, the sloop and the oared ships can catch a ship of the line or run from her, which gives the small
 craft a role. A galley that loses her rowers feels the wind badly. The fore-and-aft rig's edge is counted
 twice, a narrower angle *and* a smaller penalty. **Decided:** keep it, unless the balance simulation shows it is too
@@ -400,8 +403,7 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
 - *Built:* a `bow` battery (`BOW`, `BATTERIES`, `facingOf`, `arcOf` in `config.js`; `plan.bowGuns`, each run out
   over her bow by `runOut` in `deckPlan.js`); a gun's own weight `g.w`; `ship.ordered`; the arcs, panel tiles and
   pictures; the AI scores and orders bow fire with her broadsides. `firepower` is now reckoned against a frigate's
-  broadside (`GUNS.perSide`), and the strike rule for few guns is `board.strikeGuns` (a one-gun ship fights until
-  it's gone). Not yet taught: pursuit, or lying off a big ship's bow or stern (step 10).
+  broadside (`GUNS.perSide`), and (since) a ship no longer strikes for want of guns. Not yet taught: pursuit, or lying off a big ship's bow or stern (step 10).
 
 ### Step 7. Oars
 

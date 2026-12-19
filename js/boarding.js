@@ -935,7 +935,7 @@ export class Boarding {
   /**
    * A prize won back by her own side: her prize crew yield, her people are let
    * out of the hold, and she hoists her colours and fights on, if she has the
-   * hands and guns left to (otherwise she lies struck, nobody's prize).
+   * hands left to (otherwise she lies struck, nobody's prize).
    */
   #retake(s, by, events) {
     const holder = s.side;
@@ -944,7 +944,7 @@ export class Boarding {
     let fights = false;
     if (by.team === s.team) {
       s.retake();
-      fights = s.board.crewAlive + this.friendsAboard(s) > s.board.strikeAt && s.board.workingGuns > s.board.strikeGuns;
+      fights = s.board.crewAlive + this.friendsAboard(s) > s.board.strikeAt;
       if (!fights) {
         s.strike();
         s.release();
@@ -1015,7 +1015,7 @@ export class Boarding {
    * own hands go aboard her (`min` to `max`), keeping enough to fight his own
    * ship; otherwise whoever is aboard her stays. `others` are his consorts'
    * men aboard her, who join her crew too. `why` says what stops her sailing:
-   * 'hands' or 'guns'.
+   * 'hands' (a prize with no guns left can still sail).
    */
   prizeTerms(prize, captor) {
     const team = captor.team;
@@ -1031,12 +1031,11 @@ export class Boarding {
       max = Math.max(0, Math.min(hands, captor.board.crewAlive - minCrewOf(captor)));
       min = Math.min(max, Math.max(1, need - others));
     }
-    const guns = prize.board.workingGuns > prize.board.strikeGuns;
     const hands = max + others >= need;
     // The hands on each, as the captor would leave them sending all but `mine` of his own across:
     // `home` on his ship, besides the prize crew he chooses.
     const home = captor.board.crewAlive - mine;
-    return { canSplit, aboard: mine, others, home, min, max, need, sail: guns && hands, why: !guns ? 'guns' : !hands ? 'hands' : null };
+    return { canSplit, aboard: mine, others, home, min, max, need, sail: hands, why: !hands ? 'hands' : null };
   }
 
   /**

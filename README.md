@@ -140,7 +140,8 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   more guns, hold and berths, but she's slower, gathers way slower and turns wider.
 * **Guns and their weight.** Guns go in pairs, filling her ports from the middle. Light guns (6-pounders) load fastest
   and weigh least; heavy ones (24-pounders) open the worst holes but need a broad hull (a frigate's or a ship of the
-  line's) and three hands each. Every gun in her broadsides is one weight. Each gun's weight slows her and widens her
+  line's) and three hands each. Each step up in weight also holes her below the waterline, or dismounts a gun it
+  strikes, 10% more often. Every gun in her broadsides is one weight. Each gun's weight slows her and widens her
   turn, the more the further from her middle it stands.
 * **Bow guns.** The ship of the line's two chasers and the oared hulls' bow guns fire straight ahead (20° either
   way) when you order her to fire as she bears. The chasers take round shot only. A galley's or gunboat's bow guns
@@ -257,8 +258,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   stop.
 * **Lost canvas costs turning most of all.** Half her canvas gone leaves about 57% of her top speed but only about
   36% of her turning; losing a frigate's foremast alone more than halves it. Oars steer as well as canvas does. The pale fan shows what she can still reach.
-* **Striking her colours.** A ship surrenders when she's down to 15% of her complement or 1 working gun (a gunboat,
-  with only one, fights on until it's gone), which counts as a win. Her captain can also strike at any time: **Strike** (tap twice) in the crew orders. If the enemy is lashed
+* **Striking her colours.** A ship surrenders when she's down to 15% of her complement, which counts as a win. With
+  every gun dismounted she fights on: she can still run, ram or board. Her captain can also strike at any time: **Strike** (tap twice) in the crew orders. If the enemy is lashed
   alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
   and answers no helm. Her people keep pumping, plugging leaks, mending and tending the wounded, but nothing else.
   Nobody fires on her, but the enemy can still take her: the first enemy on her deck takes her without a fight, and
@@ -359,7 +360,7 @@ a flag in her side's colours over her.
   her. The two ships are shown side by side with their hands; tap either to see her condition.
   * **Sail her:** she joins your squadron with your boarders as her crew and your colours on her rail and ensign. If
     she's still lashed or close alongside, choose how many of your hands go with − and +. She can sail only if she has
-    more than 15% of her complement and more than one working gun.
+    more than 15% of her complement.
   * **Scuttle her:** your men go home and her people take to a raft.
 
   The enemy can take her back by boarding her.

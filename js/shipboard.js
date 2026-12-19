@@ -149,8 +149,6 @@ export class Shipboard {
 
     this.complement = complement; // hands she sailed with
     this.strikeAt = Math.round(CREW.strikeFrac * complement);
-    // ...or once she's down to this few guns: a ship that only ever had one fights until it's gone.
-    this.strikeGuns = Math.min(CREW.strikeGuns, this.guns.length - 1);
     this.sailHands = Math.round(CREW.sailHandsFrac * complement);
     this.crew = [];
     for (let i = 0; i < complement; i++) {
@@ -482,7 +480,7 @@ export class Shipboard {
   }
 
   /** The ball's work on her (`shotHit`). */
-  #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null, bore = 1 }) {
+  #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null, bore = 1, hit = 1 }) {
     const kind = AMMO[ammo];
     const mult = rangeMult(rangeFrac);
     const res = { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, mastsDown: [] };
@@ -516,7 +514,7 @@ export class Shipboard {
       return res;
     }
     if (h < HOLD.waterline) {
-      if (Math.random() >= (kind.breach ?? 1)) {
+      if (Math.random() >= (kind.breach ?? 1) * hit) {
         // It buries itself in her thick lower planking, and the sea stays out.
         res.lodged = true;
         this.#addHole(entry.x, entry.y, 0, false, dx, dy, true);
@@ -536,7 +534,7 @@ export class Shipboard {
     this.traces.push({ x0: start.x, y0: start.y, x1: b.x, y1: b.y, age: 0, below: false });
     const lethal = mult / GUNS.closeMult; // a spent ball does less harm
     res.killed = this.#killAlong(a, b, SHOT.killRadius, SHOT.killChance * lethal, SHOT.splinterRadius, SHOT.splinterChance * lethal);
-    res.gunsLost = this.#dismountAlong(a, b, SHOT.gunRadius, SHOT.gunChance);
+    res.gunsLost = this.#dismountAlong(a, b, SHOT.gunRadius, SHOT.gunChance * hit);
     res.pumpsLost = this.#wreckPumpsAlong(a, b, SHOT.pumpRadius, SHOT.pumpChance);
     // A ball down the centreline can strike the foot of a mast.
     for (const m of this.masts) {
