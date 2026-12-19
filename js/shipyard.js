@@ -5,6 +5,7 @@
 // ratio of hers to the frigate's, so the frigate gets exactly `SHIP`'s figures and the rest scale from her.
 
 import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, CHASER, SLIDE, HULLS, HOLD } from './config.js';
+import { FRIGATE_PLAN, shapedPlan } from './deckPlan.js';
 
 const F = HULLS.frigate;
 
@@ -149,10 +150,49 @@ export function deriveStats(design) {
     berths: m.berths,
     hands: m.hands,
     sailHands: m.sailHands,
+    plan: planOf(design),
   };
 }
 
-/** What `new Ship` needs to build her to `design`: her stats and her crew. */
+/** A name for her form: ships with the same one share a deck plan and her pictures. */
+function formKey(d) {
+  return `${d.hull}${d.extra ? (d.extra > 0 ? '+' : '') + d.extra : ''}${d.guns ? '/' + d.guns : ''}${d.bow ? '/bow' : ''}`;
+}
+
+const PLANS = new Map();
+
+/**
+ * Her deck plan: the frigate's as built, else laid out after it to her hull's lines (stretched to her length),
+ * with a gun to each port she has armed, her masts at their places along her and her pumps where her hull has them.
+ */
+export function planOf(design) {
+  const h = HULLS[design.hull];
+  if (design.hull === 'frigate' && !design.extra && design.guns === 2 * F.ports) return FRIGATE_PLAN;
+  const key = formKey(design);
+  let plan = PLANS.get(key);
+  if (plan) return plan;
+  const L = lengthOf(design);
+  const ox = L / F.length;
+  const canvas = h.masts.reduce((sum, m) => sum + m.area, 0) || 1;
+  const steer = h.masts.reduce((sum, m) => sum + m.steer, 0) || 1;
+  const spots = h.pumps === 2 ? HOLD.pumps : Y.pumpSpots[h.pumps] ?? HOLD.pumps.slice(0, h.pumps);
+  plan = shapedPlan({
+    key,
+    length: L,
+    beam: h.beam,
+    lines: h.lines && { ...h.lines, stern: h.lines.stern * L / h.length, run: h.lines.run * L / h.length,
+      shoulder: h.lines.shoulder * L / h.length, stem: h.lines.stem * L / h.length },
+    guns: portsOf(design).slice(0, design.guns / 2).sort((a, b) => a - b),
+    masts: h.masts.map((m) => ({ name: m.name, x: m.x * L, area: m.area / canvas, steer: m.steer / steer, yard: m.yard })),
+    pumps: spots.map(([x, y, turn]) => [x * ox, y * (h.beam / F.beam), turn]),
+    hold: HOLD.capacity * (L / F.length) * (h.beam / F.beam),
+    flush: !!h.flush,
+  });
+  PLANS.set(key, plan);
+  return plan;
+}
+
+/** What `new Ship` needs to build her to `design`: her stats (her plan among them) and her crew. */
 export function shipOptions(design) {
   return { stats: deriveStats(design), crew: design.crew };
 }

@@ -16,8 +16,7 @@
 // Everything here only draws the rules' state; where her guns, pumps, masts
 // and wheel stand follows the deck plan in shipboard.js.
 
-import { deckHalfWidth } from './shipboard.js';
-import { CREW, GRAPPLE, GUNS, HELM } from './config.js';
+import { CREW, GRAPPLE, GUNS } from './config.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
@@ -441,7 +440,7 @@ export class ShipArt {
         if (!hole.below) {
           // A gap smashed through her rail, splinters strewn inboard.
           const side = Math.sign(hole.y) || 1;
-          const hw = deckHalfWidth(hole.x);
+          const hw = b.plan.halfWidth(hole.x);
           const kind = hole.id % SCAR.kinds;
           const i0 = Math.round(ox + hole.x * U) - 8;
           const j0 = side > 0 ? Math.round(oy + hw * U) - SCAR.h : Math.round(oy - hw * U);
@@ -505,7 +504,7 @@ export class ShipArt {
         for (let q = 0; q <= n; q++) {
           const lx = t.x0 + ((t.x1 - t.x0) * q) / n;
           const ly = t.y0 + ((t.y1 - t.y0) * q) / n;
-          if (Math.abs(ly) > deckHalfWidth(lx)) continue;
+          if (Math.abs(ly) > b.plan.halfWidth(lx)) continue;
           const i = Math.floor(lx * U + ox);
           const j = Math.floor(ly * U + oy);
           if (i < 0 || j < 0 || i >= w || j >= h) continue;
@@ -638,12 +637,12 @@ export class ShipArt {
     for (const g of b.guns) {
       const out = Math.sign(g.y);
       const x = g.x + PILE_AT.fwd;
-      const [px, py] = at(x, out * (deckHalfWidth(x) - PILE_AT.inboard));
+      const [px, py] = at(x, out * (ship.plan.halfWidth(x) - PILE_AT.inboard));
       standing.push({ sp: F.pile, px, py });
     }
     // The wheel turns its face to the screen as her heading comes round toward up or down it.
     const across = Math.abs(Math.sin(rot));
-    const [wx, wy] = at(HELM.x, 0);
+    const [wx, wy] = at(ship.plan.helm.x, 0);
     standing.push({ sp: F.wheel[across < 0.38 ? 0 : across < 0.85 ? 1 : 2], px: wx, py: wy });
     standing.sort((a, q) => a.py - q.py);
     for (const { c, sp, px, py } of standing) {
@@ -910,7 +909,7 @@ export class ShipArt {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
-    hullPath(ctx, T);
+    hullPath(ctx, T, ship.plan);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
@@ -945,18 +944,24 @@ function nearest(c, men) {
   return best;
 }
 
-/** Her lines as points round her, stern to stem along her port side and back along her starboard, in ship-local units. */
-const LINE_POINTS = (() => {
+/** Each plan's lines as points round her, stern to stem along her port side and back along her starboard, in ship-local units. */
+const LINE_POINTS = new WeakMap();
+function linePoints(plan) {
+  let pts = LINE_POINTS.get(plan);
+  if (pts) return pts;
+  const { stern, stem } = plan.lines;
   const xs = [];
-  for (let x = -16.5; x < 17.5; x += 0.5) xs.push(x);
-  xs.push(17.5);
-  return [...xs.map((x) => [x, -deckHalfWidth(x)]), ...xs.reverse().map((x) => [x, deckHalfWidth(x)])];
-})();
+  for (let x = stern; x < stem; x += 0.5) xs.push(x);
+  xs.push(stem);
+  pts = [...xs.map((x) => [x, -plan.halfWidth(x)]), ...xs.reverse().map((x) => [x, plan.halfWidth(x)])];
+  LINE_POINTS.set(plan, pts);
+  return pts;
+}
 
 /** The hull as drawn for the planned end of a move: her lines, which the outline hulls are tested by (hitbox.js) follows. */
-function hullPath(ctx, T) {
+function hullPath(ctx, T, plan) {
   ctx.beginPath();
-  LINE_POINTS.forEach(([x, y], k) => (k ? ctx.lineTo(...T(x, y)) : ctx.moveTo(...T(x, y))));
+  linePoints(plan).forEach(([x, y], k) => (k ? ctx.lineTo(...T(x, y)) : ctx.moveTo(...T(x, y))));
   ctx.closePath();
 }
 

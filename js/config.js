@@ -86,6 +86,13 @@ export const SHIPYARD = Object.freeze({
   chaserX: 0.4,         // bow chasers stand this share of her length forward of her middle...
   slideX: 0.36,         // ...and a slide gun and its flanking guns this share
   helm: 1,              // hands at the helm, in the count of hands to work her
+  // Where her pumps stand, in the frigate's frame (stretched to her lines): x, y, and the line of the brake. The
+  // frigate's two are `HOLD.pumps`; a hull with one has it just abaft the main hatch, and the ship of the line's
+  // four stand in pairs on the forecastle and the quarterdeck, their brakes fore and aft.
+  pumpSpots: Object.freeze({
+    1: Object.freeze([Object.freeze([-7.1, 0, Math.PI / 2])]),
+    4: Object.freeze([[12.6, -1.4, 0], [12.6, 1.4, 0], [-7.1, -1.4, 0], [-7.1, 1.4, 0]].map(Object.freeze)),
+  }),
 });
 
 /**
@@ -122,25 +129,27 @@ export const SLIDE = Object.freeze({ weight: 'heavy', arcHalf: 20 * DEG });
 
 /**
  * The hulls a ship is built on. `length` and `beam` as built; `masts` each at `x` (a share of her length from her
- * middle, forward positive) with `area` its share of a frigate's canvas; her `rig`; `pumps`; gun `ports` a side (or
- * `oars`, a pair to a bench, on an oared hull, with `slide` her bow gun and `flank` light guns beside it);
- * `chasers` if she may mount bow chasers; `lines` her own lines where they aren't the frigate's scaled; and the
- * design she's offered as (`start`).
+ * middle, forward positive) with `area` its share of a frigate's canvas, `steer` its share of her steering and
+ * `yard` how far its canvas spreads either side (as `MASTS`); her `rig`; `pumps`; gun `ports` a side (or `oars`, a
+ * pair to a bench, on an oared hull, with `slide` her bow gun and `flank` light guns beside it); `chasers` if she
+ * may mount bow chasers; `flush` if she has no raised quarterdeck or forecastle; `lines` her own lines where they
+ * aren't the frigate's stretched to her length and beam; and the design she's offered as (`start`).
  */
+const mast = (name, x, area, steer, yard) => Object.freeze({ name, x, area, steer, yard });
 const SQUARE_RIG = Object.freeze([
-  Object.freeze({ x: 7.5 / 34, area: 0.36 }),
-  Object.freeze({ x: -1 / 34, area: 0.42 }),
-  Object.freeze({ x: -9.5 / 34, area: 0.22 }),
+  mast('Foremast', 7.5 / 34, 0.36, 0.45, 6.1),
+  mast('Mainmast', -1 / 34, 0.42, 0.2, 7),
+  mast('Mizzen', -9.5 / 34, 0.22, 0.35, 5.2),
 ]);
 export const HULLS = Object.freeze({
   sloop: Object.freeze({
-    name: 'Sloop', length: 17, beam: 6.2, masts: Object.freeze([Object.freeze({ x: 0.12, area: 0.55 })]), rig: 'fore',
-    pumps: 1, ports: 3, start: Object.freeze({ gunWeight: 'light', guns: 4, crew: 20 }),
+    name: 'Sloop', length: 17, beam: 6.2, masts: Object.freeze([mast('Mast', 0.12, 0.55, 1, 3.6)]), rig: 'fore',
+    pumps: 1, ports: 3, flush: true, start: Object.freeze({ gunWeight: 'light', guns: 4, crew: 20 }),
   }),
   brig: Object.freeze({
     name: 'Brig', length: 26, beam: 8.2,
-    masts: Object.freeze([Object.freeze({ x: 0.2, area: 0.36 }), Object.freeze({ x: -0.1, area: 0.42 })]), rig: 'square',
-    pumps: 2, ports: 4, start: Object.freeze({ gunWeight: 'medium', guns: 8, crew: 30 }),
+    masts: Object.freeze([mast('Foremast', 0.2, 0.36, 0.55, 5.2), mast('Mainmast', -0.1, 0.42, 0.45, 6)]), rig: 'square',
+    pumps: 2, ports: 4, flush: true, start: Object.freeze({ gunWeight: 'medium', guns: 8, crew: 30 }),
   }),
   frigate: Object.freeze({
     name: 'Frigate', length: 34, beam: 9.6, masts: SQUARE_RIG, rig: 'square',
@@ -151,13 +160,13 @@ export const HULLS = Object.freeze({
     pumps: 4, ports: 7, chasers: true, start: Object.freeze({ gunWeight: 'heavy', guns: 14, crew: 70, bow: true }),
   }),
   gunboat: Object.freeze({
-    name: 'Gunboat', length: 12, beam: 4, masts: Object.freeze([]), rig: 'none', pumps: 1, oars: 16, slide: true,
+    name: 'Gunboat', length: 12, beam: 4, masts: Object.freeze([]), rig: 'none', pumps: 1, oars: 16, slide: true, flush: true,
     lines: Object.freeze({ stern: -5.6, transom: 1.3, run: 3, beam: 2, shoulder: 0.5, stem: 6.4, fine: 1.5 }),
     start: Object.freeze({ crew: 22 }),
   }),
   galley: Object.freeze({
-    name: 'Galley', length: 24, beam: 5.6, masts: Object.freeze([Object.freeze({ x: 0.14, area: 0.15 })]), rig: 'lateen',
-    pumps: 1, oars: 32, slide: true, flank: 2,
+    name: 'Galley', length: 24, beam: 5.6, masts: Object.freeze([mast('Mast', 0.14, 0.15, 1, 3.4)]), rig: 'lateen',
+    pumps: 1, oars: 32, slide: true, flank: 2, flush: true,
     lines: Object.freeze({ stern: -11.4, transom: 1.6, run: 4, beam: 2.8, shoulder: 2, stem: 12.6, fine: 1.6 }),
     start: Object.freeze({ crew: 48 }),
   }),
@@ -167,7 +176,7 @@ export const HULLS = Object.freeze({
 export const HULL = {
   top: 6,               // balls below this height can strike the hull
   bowStart: 0.5,        // fraction of half-length where the bow section begins
-  // Her lines: the half-breadth of her deck along her length (`deckHalfWidth` in shipboard.js, which the
+  // Her lines: the half-breadth of her deck along her length (`halfWidth` in deckPlan.js, which the
   // painter uses too): her transom `transom` across at `stern`, her quarters filling out to her full `beam`
   // over `run`, parallel sides to her `shoulder`, then a long fine entry to her `stem` (`fine`: the higher,
   // the fuller her bow).

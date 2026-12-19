@@ -33,9 +33,22 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
 | Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `clouds.js`, `camera.js`, `deckView.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
+* **Ships are built in the shipyard** (`shipyard.js`; the plan and its reasons are in `PLANS/ship-types.md`). A
+  design (`designOf(hull, changes)`: `hull`, one of `HULLS`; `extra` gun ports or rowing benches longer; `gunWeight`;
+  `guns`; `crew`; `bow` chasers) gives her stats (`deriveStats`, `shipOptions` for `new Ship`): `SHIP`'s, with her
+  speed, acceleration and turning worked out from her form against the frigate's (`SHIPYARD`, `RIGS`,
+  `GUN_WEIGHTS`), so the frigate as built gets exactly `SHIP`'s figures. `PACE` (the frigate's top speed, her
+  acceleration and a turning multiplier) sets the pace of every ship; `atPace` scales the other speeds set against a
+  ship's. Each ship carries her own form and deck plan (`ship.plan`, her board's: a `DeckPlan`, `deckPlan.js`): her
+  `length`, `beam`, `lines` (`halfWidth`, `spot`), hull `outline` and `radius`, `guns`, `masts`, `pumps`, `helm`,
+  raised decks and ladders (`viaLadder`), `rigging`, `hold`, the repel `grid` and the marksmen's `rail`. The
+  frigate's (`FRIGATE_PLAN`) is made from the old frigate constants (`HULL`, `GUNS.xs`, `MASTS`, `HOLD.pumps`, `HELM`,
+  `DECK`, `RIGGING`), which nothing else should read for a ship's shape: go through her plan. A man's x, y are in the
+  frame of the deck he stands on, so use that deck's plan (`(c.aboard ?? home).plan`). A pose carries her `plan`
+  (`ship.pose`, `poseAt`), so a guess at where she'll be knows her length.
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
 * **Events.** `Combat.update()` pushes events (`broadside`, `hit`, `musket`, `sunk`, `struck`, …), and `game.js`

@@ -11,7 +11,7 @@
 // course passes close enough, she comes up to it, stops there and swings to
 // the line's heading; from the next turn she follows on.
 
-import { FLEET, DEPLOY, HULL, SHIP, TURN_TIME } from './config.js';
+import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
 import { commandFromUV, commandToward, followPath, maxTurnFor, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
 import { clamp, clamp01, lerp, wrapAngle } from './util.js';
@@ -22,8 +22,8 @@ import { clamp, clamp01, lerp, wrapAngle } from './util.js';
  * open water, then `ship`'s bow.
  */
 export function stationGap(ship) {
-  const len = (ship.stats ?? SHIP).length;
-  return -HULL.lines.stern + FLEET.gap * len + HULL.lines.stem;
+  const { length, lines } = ship.plan;
+  return -lines.stern + FLEET.gap * length + lines.stem;
 }
 
 /** Add a point to the end of a line on the sea, with its distance along it. */
@@ -575,7 +575,7 @@ export function deployZones(angle) {
 export function inZone(ship, zone) {
   const c = Math.cos(ship.heading);
   const s = Math.sin(ship.heading);
-  return HULL.outline.every(([lx, ly]) => zone.contains(ship.x + lx * c - ly * s, ship.y + lx * s + ly * c));
+  return ship.plan.outline.every(([lx, ly]) => zone.contains(ship.x + lx * c - ly * s, ship.y + lx * s + ly * c));
 }
 
 /** Whether `ship` lies clear of each of `others`, by DEPLOY.clear at least. */

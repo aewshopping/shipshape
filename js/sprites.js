@@ -21,7 +21,10 @@
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, BINS, SUN_UP, SUN_FLAT, hash } from './pixels.js';
 import { GUNS, MASTS, HELM, HOLD, HULL, DECK } from './config.js';
-import { deckHalfWidth } from './shipboard.js';
+import { FRIGATE_PLAN } from './deckPlan.js';
+
+/** Half-width of the frigate's deck at local x: the sheets are baked to her lines. */
+const deckHalfWidth = (x) => FRIGATE_PLAN.halfWidth(x);
 
 const TAU = Math.PI * 2;
 let R = RAMPS; // the ramps being painted with

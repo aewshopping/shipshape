@@ -36,7 +36,7 @@ export class Ship {
     // Which shot the crews load into each battery. Guns, crew, water and
     // masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
-    this.board = new Shipboard(this.ammo, crew, idBase);
+    this.board = new Shipboard(this.ammo, crew, idBase, stats.plan);
     // His ship and her colours, wherever he is.
     for (const c of this.board.crew) {
       c.team = team;
@@ -110,8 +110,13 @@ export class Ship {
     return this.board.complement;
   }
 
+  /** Her form and deck plan (deckPlan.js): her length, beam, lines, and where everything aboard her stands. */
+  get plan() {
+    return this.board.plan;
+  }
+
   get pose() {
-    return { x: this.x, y: this.y, heading: this.heading };
+    return { x: this.x, y: this.y, heading: this.heading, plan: this.board.plan };
   }
 
   get forward() {
@@ -218,7 +223,7 @@ export class Ship {
       for (const side of SIDES) {
         const beam = side === 'starboard' ? Math.PI / 2 : -Math.PI / 2;
         const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - GUNS.arcHalf;
-        const reach = GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + SHIP.length / 2 + closing;
+        const reach = GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + this.plan.length / 2 + closing;
         if (d > reach || off > swing) continue;
         out[side] = true;
         // Dead ahead or astern he's as near one beam as the other: the side he's on leads.
@@ -389,7 +394,7 @@ export class Ship {
 }
 
 /** World-space points along a hull used for arc checks and aiming (bow, centre, stern). */
-export function hullPoints(pose, length = SHIP.length) {
+export function hullPoints(pose, length = pose.plan?.length ?? SHIP.length) {
   const c = Math.cos(pose.heading);
   const s = Math.sin(pose.heading);
   const o = length * 0.33;

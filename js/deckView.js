@@ -21,23 +21,32 @@
 // handed to the game (`orders.set`) to give, and so are her own captain and
 // the fleets (`command`).
 
-import { DUTIES, HOLD, MASTS, SURGEON } from './config.js';
+import { DUTIES, HOLD, SURGEON } from './config.js';
 import { fitness, workLeft } from './shipboard.js';
 import { fightStrength } from './boarding.js';
 import { portrait } from './crewArt.js';
 import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON } from './icons.js';
 
-/** Which part of her a spot on deck is, by its distance along her (local x). */
-function partOf(x) {
-  if (x > 9) return 'bow';
-  if (x < -9) return 'quarter';
+/** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
+function partOf(x, plan) {
+  const reach = (9 / 34) * plan.length;
+  if (x > reach) return 'bow';
+  if (x < -reach) return 'quarter';
   return 'waist';
 }
 
-const SAIL_NAMES = ['Foresail', 'Mainsail', 'Mizzen sail'];
-/** How tall each mast stands on the panel, against the tallest: by her share of the canvas. */
-const MAST_HEIGHT = MASTS.map((m) => m.area / Math.max(...MASTS.map((n) => n.area)));
-const PUMP_NAMES = ['Fore pump', 'After pump'];
+/** The canvas a mast carries, by its name. */
+const SAIL_NAMES = { Foremast: 'Foresail', Mainmast: 'Mainsail', Mizzen: 'Mizzen sail' };
+const sailName = (m) => SAIL_NAMES[m.name] ?? 'Canvas';
+/** How tall each of her masts stands on the panel, against her tallest: by its share of her canvas. */
+const mastHeight = (b, i) => b.masts[i].area / Math.max(...b.masts.map((n) => n.area));
+/** Her pumps by name: fore and after on a frigate; with more, larboard and starboard of each. */
+function pumpName(b, p) {
+  const fore = p.x > 0;
+  const pair = b.pumps.filter((q) => (q.x > 0) === fore).length > 1;
+  if (b.pumps.length === 1) return 'Pump';
+  return `${pair ? (p.y < 0 ? 'Port ' : 'Starboard ') : ''}${fore ? 'fore' : 'after'} pump`.replace(/^./, (ch) => ch.toUpperCase());
+}
 /** Each duty in the crew orders: its icon and name. */
 const DUTY_INFO = {
   pumps: { icon: '💧', name: 'Pumps' },
@@ -273,7 +282,7 @@ export class DeckView {
     this.#cls(this.tank.fill, cls);
     const marked = mark != null && Math.abs(mark - b.water) > 0.2;
     this.tank.mark.classList.toggle('hidden', !marked);
-    if (marked) style(this.tank.mark, 'left', pct(mark / HOLD.capacity));
+    if (marked) style(this.tank.mark, 'left', pct(mark / b.plan.hold));
     this.#flow(b);
   }
 
@@ -284,8 +293,8 @@ export class DeckView {
    * reaches past the middle mark is winning.
    */
   #flow(b) {
-    const leaks = b.holes.filter((h) => !h.patched && h.leak > 0.001).map((h) => ({ key: `h${h.id}`, cls: 'in', v: h.leak, what: `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x)} leak` }));
-    const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate, what: PUMP_NAMES[p.id] ?? 'Pump' }));
+    const leaks = b.holes.filter((h) => !h.patched && h.leak > 0.001).map((h) => ({ key: `h${h.id}`, cls: 'in', v: h.leak, what: `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x, b.plan)} leak` }));
+    const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate, what: pumpName(b, p) }));
     const all = [...leaks, ...pumps];
     const total = all.reduce((n, x) => n + x.v, 0);
     const box = this.tank.flow;
@@ -402,7 +411,7 @@ export class DeckView {
     }
     b.masts.forEach((m, i) => {
       const el = box.children[i];
-      const tall = MAST_HEIGHT[i] ?? 1;
+      const tall = mastHeight(b, i);
       const cloth = m.up ? m.cloth : 0;
       el.classList.toggle('down', !m.up);
       el.classList.toggle('torn', m.up && cloth < 0.5);
@@ -438,14 +447,14 @@ export class DeckView {
     };
     const holes = b.holes.filter((h) => !h.patched && h.leak > 0).sort((p, q) => p.id - q.id);
     for (const h of holes) {
-      const what = `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x)} leak`;
+      const what = `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x, b.plan)} leak`;
       work.push({ key: `h${h.id}`, kind: 'hole', what, done: 'plugged', frac: 1 - h.leak / Math.max(h.start, 1e-6), ...handsOn(h) });
     }
     for (const p of b.pumps) {
-      if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: PUMP_NAMES[p.id] ?? 'Pump', done: 'rebuilt', frac: p.repair, ...handsOn(p) });
+      if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: pumpName(b, p), done: 'rebuilt', frac: p.repair, ...handsOn(p) });
     }
     for (const m of b.masts) {
-      if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: SAIL_NAMES[m.id] ?? 'Canvas', done: 'mended', frac: m.cloth, ...handsOn(m) });
+      if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: sailName(m), done: 'mended', frac: m.cloth, ...handsOn(m) });
     }
     for (const d of b.onDeck()) {
       if (d.alive || d.gone || d.swing || d.prisoner || d.raft || (d.care?.drag ?? b.pastSaving(d))) continue;

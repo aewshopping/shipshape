@@ -96,7 +96,7 @@ const SIMPSON_N = 16;
  */
 export function poseAt(start, cmd, t = TURN_TIME) {
   // A course worked out beforehand (a ship in a fleet's line, or lining up): read off it.
-  if (cmd.path) return pathPose(cmd.path, t);
+  if (cmd.path) return { ...pathPose(cmd.path, t), plan: start.plan };
   const w = cmd.turn / TURN_TIME;
   const b = (cmd.v1 - cmd.v0) / TURN_TIME;
   const h = t / SIMPSON_N;
@@ -115,6 +115,7 @@ export function poseAt(start, cmd, t = TURN_TIME) {
     y: start.y + (sy * h) / 3,
     heading: start.heading + w * t,
     speed: cmd.v0 + b * t,
+    plan: start.plan, // her form, so a guess at where she'll be knows how long she is
   };
 }
 

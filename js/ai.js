@@ -30,7 +30,7 @@
 // given his own orders; in one of his fleets it keeps her to the fleet's
 // course and only fights her guns and crew.
 
-import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, DUTIES, HOLD, AI_DUTIES, TRANSFER } from './config.js';
+import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, DUTIES, AI_DUTIES, TRANSFER } from './config.js';
 import { minCrewOf } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { arcTarget } from './ship.js';
@@ -119,7 +119,7 @@ export function planDuties(me) {
   const b = me.board;
   const order = [...DUTIES];
   const gain = b.inflow - b.pumpCapacity;
-  const turnsLeft = gain > 0 ? (HOLD.capacity - b.water) / gain / TURN_TIME : Infinity;
+  const turnsLeft = gain > 0 ? (b.plan.hold - b.water) / gain / TURN_TIME : Infinity;
   const sinking = b.inflow > 0 && (b.floodFrac >= AI_DUTIES.sinkWater || turnsLeft < AI_DUTIES.sinkTurns || !b.workingPumps);
   const holed = b.inflow > 0 && (b.floodFrac >= AI_DUTIES.leakWater || b.inflow >= AI_DUTIES.leakInflow * b.pumpCapacity);
   if (sinking || holed || !b.workingPumps) {
@@ -410,7 +410,7 @@ function planBoarding(me, foe, fleet = [me, foe], prize = null) {
  * time, and only when no ship bears.
  */
 function boatInReach(me, boats) {
-  const reach = GUNS.range + SHIP.length + TRANSFER.boatSpeed * TURN_TIME;
+  const reach = GUNS.range + me.plan.length + TRANSFER.boatSpeed * TURN_TIME;
   return boats.some((b) => b.alive && b.side !== me.side && Math.hypot(b.x - me.x, b.y - me.y) <= reach);
 }
 

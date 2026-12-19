@@ -1,0 +1,230 @@
+// A ship's form and the plan of her deck: her length and beam, her lines and hull outline, where her guns, masts,
+// pumps and wheel stand, her raised decks and their ladders, the volume her rigging fills and how much water her
+// hold takes. Every ship carries her own (`ship.plan`, her board's), built in the shipyard (`planOf` in
+// shipyard.js); the frigate's is made straight from the constants in config.js. Headless: no DOM, no canvas.
+//
+// Coordinates are the ship's own frame: x forward, y to starboard.
+
+import { SHIP, GUNS, HELM, HOLD, MASTS, HULL, DECK, RIGGING } from './config.js';
+
+/** Corner of the outline forward of which a struck edge counts as her bow, on the frigate. */
+const BOW_EDGE = 6;
+
+export class DeckPlan {
+  /**
+   * `form`: `key` (one per distinct form, for the painters), `length`, `beam`, `lines` (as `HULL.lines`),
+   * `outline` (convex corners, for the hull tests), `top` and `bowStart` (as `HULL`), `guns` (x of each pair),
+   * `masts` (as `MASTS`, `area` and `steer` shares of her own), `pumps` (as `HOLD.pumps`), `helm` (as `HELM`),
+   * `deck` (as `DECK`), `rigging` (as `RIGGING`), `hold` (her capacity), `bowEdge`, and where marksmen line the
+   * rail (`railFrom`, `railTo`).
+   */
+  constructor(form) {
+    Object.assign(this, form);
+    /** How far her furthest corner lies from her middle: hulls whose middles are further apart than the two of theirs can't touch. */
+    this.radius = Math.max(...this.outline.map(([lx, ly]) => Math.hypot(lx, ly)));
+    /** How far from her middle any part of her that shot can strike reaches: her hull or her rigging. */
+    this.shotReach = Math.max(
+      Math.hypot(this.length / 2, this.beam / 2 + 0.5),
+      Math.hypot(Math.max(-this.rigging.xMin, this.rigging.xMax), this.rigging.halfWidth),
+    ) + 0.5;
+    /** Her ladders, each with where a man stands to go down it (`top`) and where he steps off it into the waist (`foot`). */
+    this.ladders = this.deck.ladders.map(([x, y, dir]) => ({
+      x, y, dir, level: this.levelOf(x - dir), top: { x: x - dir * 0.3, y }, foot: { x: x + dir * (this.deck.ladderRun + 0.2), y },
+    }));
+    this.rail = { port: this.#railSpots(-1), starboard: this.#railSpots(1) };
+    this.grid = this.#deckGrid();
+  }
+
+  /** Half-width of the deck at local x (0 beyond the ends), along her lines. */
+  halfWidth(x) {
+    const L = this.lines;
+    if (x < L.stern || x > L.stem) return 0;
+    let h = L.beam;
+    if (x < L.stern + L.run) {
+      const t = (x - L.stern) / L.run;
+      h = L.transom + (L.beam - L.transom) * (1 - (1 - t) ** 2);
+    }
+    if (x > L.shoulder) {
+      const t = (x - L.shoulder) / (L.stem - L.shoulder);
+      h = L.beam * Math.max(0, 1 - t ** L.fine) ** 0.6;
+    }
+    return h;
+  }
+
+  /** A spot on her deck near local (x, y), at least `inset` in from her rail: a point on her side is brought in over the deck. */
+  spot(x, y, inset = 0.7) {
+    const L = this.lines;
+    const cx = Math.max(L.stern + inset, Math.min(L.stem - inset - 1, x));
+    const hw = Math.max(0, this.halfWidth(cx) - inset);
+    return { x: cx, y: Math.max(-hw, Math.min(hw, y)) };
+  }
+
+  /** Which of her decks a point is on: the quarterdeck (-1), the waist (0) or the forecastle (1). */
+  levelOf(x) {
+    return x < this.deck.quarterdeck ? -1 : x > this.deck.forecastle ? 1 : 0;
+  }
+
+  /**
+   * Where a man at (x, y) making for (tx, ty) must go first: a hand can't step
+   * down off the quarterdeck or the forecastle, nor up onto them, but by one of
+   * the ladders at its break. Null if he can go straight there. Off a raised
+   * deck he goes to the head of its ladder, then down it; up to one, to the
+   * ladder's foot, then up. Of the pair, the one that's less out of his way.
+   */
+  viaLadder(x, y, tx, ty) {
+    const from = this.levelOf(x);
+    const to = this.levelOf(tx);
+    if (from === to) return null;
+    const deck = from !== 0 ? from : to;
+    let best = null;
+    let bd = Infinity;
+    for (const L of this.ladders) {
+      if (L.level !== deck) continue;
+      const d = Math.abs(y - L.y) + Math.abs(ty - L.y);
+      if (d < bd) {
+        bd = d;
+        best = L;
+      }
+    }
+    if (!best) return null;
+    const along = (x - best.x) * best.dir;
+    const onIt = Math.abs(y - best.y) < 0.3 && along > -0.5 && along < this.deck.ladderRun + 0.3;
+    if (from === deck) return onIt ? best.foot : best.top; // going down
+    return onIt ? best.top : best.foot; // going up
+  }
+
+  /** Whether a point lies over one of her deck's openings or ladders, where nobody stands to fight. */
+  overOpening(x, y) {
+    for (const o of [this.deck.hatch, this.deck.grating]) {
+      if (o && Math.abs(x - o.x) < o.l / 2 + 0.3 && Math.abs(y) < o.w / 2 + 0.3) return true;
+    }
+    for (const L of this.ladders) {
+      const along = (x - L.x) * L.dir;
+      if (along > -0.3 && along < this.deck.ladderRun + 0.3 && Math.abs(y - L.y) < 0.9) return true;
+    }
+    return false;
+  }
+
+  /** Places along the rail where marksmen stand: between the guns, waist first, then a second rank. */
+  #railSpots(s) {
+    const xs = [];
+    for (let x = this.railFrom; x <= this.railTo; x += 1.1) {
+      if (this.halfWidth(x) < 2.2 || this.guns.some((gx) => Math.abs(gx - x) < 1.3)) continue;
+      xs.push(x);
+    }
+    xs.sort((a, b) => Math.abs(a) - Math.abs(b));
+    return [0.6, 1.6].flatMap((inset) => xs.map((x) => ({ x, y: s * (this.halfWidth(x) - inset) })));
+  }
+
+  /**
+   * Places across her deck, a man's width apart, where hands can form up to
+   * repel boarders: clear of the guns, the pumps, the wheel, the masts, the
+   * hatches and the ladders.
+   */
+  #deckGrid() {
+    const spots = [];
+    const busy = [...this.guns.map((x) => [x, null]), ...this.pumps, [this.helm.stand, 0], ...this.masts.map((m) => [m.x, 0])];
+    const L = this.lines;
+    for (let x = L.stern + 1.5; x <= L.stem - 1.5; x += 1.1) {
+      const hw = this.halfWidth(x) - 0.9;
+      for (let y = -hw; y <= hw + 1e-6; y += 1.1) {
+        if (busy.some(([bx, by]) => Math.abs(bx - x) < 1 && (by === null ? Math.abs(y) > hw - 1.8 : Math.abs(by - y) < 1.4))) continue;
+        if (this.overOpening(x, y)) continue;
+        spots.push({ id: spots.length, x, y });
+      }
+    }
+    return spots;
+  }
+
+  /** Which face of her hull an edge of her outline is: stern, side or bow. */
+  edgeFace(edgeIndex) {
+    const o = this.outline;
+    const a = o[edgeIndex];
+    const b = o[(edgeIndex + 1) % o.length];
+    const mx = (a[0] + b[0]) / 2;
+    if (mx < this.lines.stern + 0.5) return 'stern';
+    if (mx > this.bowEdge) return 'bow';
+    return 'side';
+  }
+}
+
+/** The frigate's plan, from the constants in config.js. */
+export const FRIGATE_PLAN = new DeckPlan({
+  key: 'frigate',
+  length: SHIP.length,
+  beam: SHIP.beam,
+  lines: HULL.lines,
+  outline: HULL.outline,
+  top: HULL.top,
+  bowStart: HULL.bowStart,
+  guns: GUNS.xs,
+  masts: MASTS,
+  pumps: HOLD.pumps,
+  helm: HELM,
+  deck: DECK,
+  rigging: RIGGING,
+  hold: HOLD.capacity,
+  bowEdge: BOW_EDGE,
+  railFrom: -14.5,
+  railTo: 14.6,
+});
+
+/**
+ * The plan of another form, laid out after the frigate's: her lines (her own, or the frigate's stretched to her
+ * length and beam), her deck's fittings moved with them, and her guns, masts and pumps where her design puts them.
+ * `flush` for a hull with no raised quarterdeck or forecastle.
+ */
+export function shapedPlan({ key, length, beam, lines, guns, masts, pumps, hold, flush }) {
+  const sx = length / SHIP.length;
+  const sy = beam / SHIP.beam;
+  const F = HULL.lines;
+  const own = lines ?? {
+    stern: F.stern * sx, transom: F.transom * sy, run: F.run * sx, beam: F.beam * sy,
+    shoulder: F.shoulder * sx, stem: F.stem * sx, fine: F.fine,
+  };
+  const ox = own.stern / F.stern; // how her lines stretch fore and aft against the frigate's
+  const oy = own.beam / F.beam;
+  const outline = lines ? outlineOf(own) : HULL.outline.map(([x, y]) => [x * sx, y * sy]);
+  const scaleBox = (o) => ({ x: o.x * ox, l: o.l * ox, w: o.w * oy });
+  const xs = masts.map((m) => m.x);
+  const yard = Math.max(0, ...masts.map((m) => m.yard));
+  return new DeckPlan({
+    key, length, beam,
+    lines: own,
+    outline,
+    top: HULL.top,
+    bowStart: HULL.bowStart,
+    guns,
+    masts,
+    pumps,
+    helm: { x: HELM.x * ox, stand: HELM.stand * ox },
+    deck: flush
+      ? { quarterdeck: -Infinity, forecastle: Infinity, ladders: [], ladderRun: DECK.ladderRun, hatch: scaleBox(DECK.hatch), grating: scaleBox(DECK.grating) }
+      : {
+        quarterdeck: DECK.quarterdeck * ox,
+        forecastle: DECK.forecastle * ox,
+        ladders: DECK.ladders.map(([x, y, dir]) => [x * ox, y * oy, dir]),
+        ladderRun: DECK.ladderRun,
+        hatch: scaleBox(DECK.hatch),
+        grating: scaleBox(DECK.grating),
+      },
+    rigging: masts.length
+      ? {
+        xMin: Math.min(...xs) - 4.5 * ox, xMax: Math.max(...xs) + 4.5 * ox,
+        halfWidth: yard + 0.7, hMin: RIGGING.hMin, hMax: RIGGING.hMax,
+      }
+      : { xMin: 0, xMax: 0, halfWidth: 0, hMin: Infinity, hMax: -Infinity },
+    hold,
+    bowEdge: BOW_EDGE * ox,
+    railFrom: own.stern + 2,
+    railTo: own.stem - 2.9,
+  });
+}
+
+/** A convex outline round her lines, a few corners a side, for the hull tests. */
+function outlineOf(L) {
+  const plan = { lines: L, halfWidth: DeckPlan.prototype.halfWidth };
+  const xs = [L.stern, L.stern + L.run * 0.6, L.shoulder, L.shoulder + (L.stem - L.shoulder) * 0.5, L.shoulder + (L.stem - L.shoulder) * 0.85];
+  const side = xs.map((x) => [x, plan.halfWidth(x)]);
+  return [...side.map(([x, y]) => [x, -y]), [L.stem, 0], ...side.reverse().map(([x, y]) => [x, y])];
+}

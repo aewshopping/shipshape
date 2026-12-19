@@ -21,9 +21,9 @@
 // her (`commission`: she hoists his colours and fights as one of his ships)
 // or scuttle her (`scuttle`).
 
-import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, SHIP, TRANSFER, TURN_TIME, AMMO } from './config.js';
+import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO } from './config.js';
 import { hullGap, hullsApart, toLocal } from './hitbox.js';
-import { deckSpot, fitness } from './shipboard.js';
+import { fitness } from './shipboard.js';
 import { rand, lerp, clamp01 } from './util.js';
 
 /** World position of a point in a ship's frame. */
@@ -45,10 +45,10 @@ function flip(g) {
  */
 function predictMeeting(a, b) {
   const step = 0.25;
-  const near = SHIP.length + GRAPPLE.reach + 1; // centres further apart than this, the hulls can't be in reach
+  const near = (a.plan.length + b.plan.length) / 2 + GRAPPLE.reach + 1; // centres further apart than this, the hulls can't be in reach
   const reachable = near + GRAPPLE.lookahead * (Math.abs(a.speed) + Math.abs(b.speed) + 2);
   if (Math.hypot(a.x - b.x, a.y - b.y) > reachable) return null;
-  const pose = (s) => ({ x: s.x, y: s.y, heading: s.heading, v: s.speed, w: s.turnRate, px: s.push.x, py: s.push.y });
+  const pose = (s) => ({ x: s.x, y: s.y, heading: s.heading, v: s.speed, w: s.turnRate, px: s.push.x, py: s.push.y, plan: s.plan });
   const pa = pose(a);
   const pb = pose(b);
   const fade = Math.exp(-1.6 * step); // as a shove dies away (Ship.step)
@@ -71,8 +71,11 @@ function predictMeeting(a, b) {
 /** The gap between ships too far apart to be worth measuring: no reach, no place on either hull. */
 const FAR = Object.freeze({ dist: Infinity, pa: null, pb: null, la: Object.freeze({ x: 0, y: 0 }), lb: Object.freeze({ x: 0, y: 0 }) });
 
+/** The middle of her hull, fore and aft, in her own frame: half way from her stern to her stem. */
+const midOf = (s) => (s.plan.lines.stern + s.plan.lines.stem) / 2;
+
 /** How hard a ship is to swing, for her mass: a plank of her length and beam turning about its middle. */
-const SWING = (SHIP.length ** 2 + SHIP.beam ** 2) / 12;
+const swingOf = (s) => (s.plan.length ** 2 + s.plan.beam ** 2) / 12;
 
 /**
  * How a ship gives to a pull along (nx, ny) at a point `t` round from her
@@ -86,7 +89,7 @@ function yields(s, nx, ny, t) {
   const along = nx * fx + ny * fy;
   const across = -nx * fy + ny * fx;
   const side = GRAPPLE.sideGive;
-  const turn = (GRAPPLE.swingGive * t) / SWING;
+  const turn = (GRAPPLE.swingGive * t) / swingOf(s);
   return {
     move: { x: fx * along - fy * across * side, y: fy * along + fx * across * side },
     turn,
@@ -541,7 +544,7 @@ export class Boarding {
         else if (gap.dist <= GRAPPLE.reach) spot = mine;
         else if (ahead) spot = ahead;
         else if (gap.dist <= GRAPPLE.ready) spot = mine;
-        else if (gap.dist <= GRAPPLE.standBy) spot = { x: 0, y: (toLocal(s, o.x, o.y).y >= 0 ? 1 : -1) * SHIP.beam / 2 };
+        else if (gap.dist <= GRAPPLE.standBy) spot = { x: 0, y: (toLocal(s, o.x, o.y).y >= 0 ? 1 : -1) * s.plan.beam / 2 };
         if (spot) {
           m.grapple = spot;
           m.grappleGap = held ? -1 : gap.dist;
@@ -555,8 +558,8 @@ export class Boarding {
       // grind and swing); else where the ships are nearest, or (if they're no longer
       // lashed) where the boarders already aboard her stand.
       const bit = link && (s === link.a ? link.la : link.lb);
-      const spot = bit ? deckSpot(bit.x, bit.y, 0.6)
-        : link?.crossable || !invaders.length ? deckSpot(mine.x, mine.y, 0.6) : centroid(invaders);
+      const spot = bit ? s.plan.spot(bit.x, bit.y, 0.6)
+        : link?.crossable || !invaders.length ? s.plan.spot(mine.x, mine.y, 0.6) : centroid(invaders);
       if (s.activeOrders.board) {
         if ((link || invaders.length) && (theirs || invaders.length)) m.muster ??= spot;
       } else if ((link && hostile(o, s)) || invaders.length) {
@@ -635,7 +638,7 @@ export class Boarding {
         if (link?.crossable) {
           // To the rail where the ships are nearest, and over on a line from the rigging.
           const gap = link.gap;
-          const here = deckSpot(...(deck === link.a ? [gap.la.x, gap.la.y] : [gap.lb.x, gap.lb.y]), 0.6);
+          const here = deck.plan.spot(...(deck === link.a ? [gap.la.x, gap.la.y] : [gap.lb.x, gap.lb.y]), 0.6);
           c.goal = here;
           if (Math.hypot(here.x - c.x, here.y - c.y) > GRAPPLE.rail) continue;
           this.#swingOver(c, deck, across, across === link.a ? gap.la : gap.lb);
@@ -668,7 +671,7 @@ export class Boarding {
     const start = toLocal(across, from.x, from.y);
     // Inboard of her rail, toward her middle, and spread a little so they don't land in a heap.
     const len = Math.hypot(at.x, at.y) || 1;
-    const land = deckSpot(at.x - (at.x / len) * GRAPPLE.landing + rand(-1, 1), at.y - (at.y / len) * GRAPPLE.landing + rand(-0.6, 0.6));
+    const land = across.plan.spot(at.x - (at.x / len) * GRAPPLE.landing + rand(-1, 1), at.y - (at.y / len) * GRAPPLE.landing + rand(-0.6, 0.6));
     c.swing = { t: 0, x0: start.x, y0: start.y, x1: land.x, y1: land.y, home: across === c.home };
     c.x = start.x;
     c.y = start.y;
@@ -977,14 +980,14 @@ export class Boarding {
       if (!captor.alive || g.dist > TRANSFER.swingGap) return;
       near = (ship) => (ship === prize ? g.la : g.lb);
     }
-    const spot = (ship) => deckSpot(near(ship).x, near(ship).y, 0.6);
+    const spot = (ship) => ship.plan.spot(near(ship).x, near(ship).y, 0.6);
     const aboard = captor.board.crew.filter((c) => standing(c) && c.aboard === prize.board);
     const home = captor.board.crew.filter((c) => standing(c) && !c.aboard && !c.captain);
     const move = (c, ship, i) => {
       const p = spot(ship);
       const a = i * 2.4;
       const r = 0.9 * Math.sqrt(i + 1);
-      const q = deckSpot(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r);
+      const q = ship.plan.spot(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r);
       c.x = q.x;
       c.y = q.y;
       c.fight = null;
@@ -1092,7 +1095,7 @@ export class Boarding {
         c.job = 'idle';
         c.goal = null;
         c.nudge = null;
-        const p = deckSpot(home.board.helm.x + rand(2, 10), rand(-3, 3));
+        const p = home.plan.spot(home.board.helm.x + rand(2, 10), rand(-3, 3));
         c.x = p.x;
         c.y = p.y;
       } else {
@@ -1210,20 +1213,20 @@ export class Boarding {
     let spot;
     if (op.mode === 'swing') {
       const g = hullGap(from, to);
-      spot = deckSpot(g.la.x, g.la.y, 0.6);
+      spot = from.plan.spot(g.la.x, g.la.y, 0.6);
       op.across = g.lb;
     } else {
       const l = toLocal(from, to.x, to.y);
       const side = l.y >= 0 ? 1 : -1;
       const x = Math.max(-6, Math.min(4, l.x * 0.2));
-      spot = deckSpot(x, side * SHIP.beam, 0.6);
+      spot = from.plan.spot(x, side * from.plan.beam, 0.6);
       op.side = side;
     }
     op.spot = spot;
     op.men.forEach((c, i) => {
       if (c.raft || !c.task || c.swing) return;
       const along = (i - (op.men.length - 1) / 2) * 0.9;
-      const p = deckSpot(spot.x + along, spot.y - Math.sign(spot.y || 1) * (i % 2) * 0.9, 0.6);
+      const p = from.plan.spot(spot.x + along, spot.y - Math.sign(spot.y || 1) * (i % 2) * 0.9, 0.6);
       c.task.x = p.x;
       c.task.y = p.y;
     });
@@ -1302,7 +1305,7 @@ export class Boarding {
     const start = toLocal(to, w.x, w.y);
     const at = gap.lb;
     const len = Math.hypot(at.x, at.y) || 1;
-    const land = deckSpot(at.x - (at.x / len) * GRAPPLE.landing + rand(-1, 1), at.y - (at.y / len) * GRAPPLE.landing + rand(-0.6, 0.6));
+    const land = to.plan.spot(at.x - (at.x / len) * GRAPPLE.landing + rand(-1, 1), at.y - (at.y / len) * GRAPPLE.landing + rand(-0.6, 0.6));
     c.swing = { t: 0, x0: start.x, y0: start.y, x1: land.x, y1: land.y, home: false, transfer: op };
     c.x = start.x;
     c.y = start.y;
@@ -1315,7 +1318,7 @@ export class Boarding {
   /** The party gathered at her rail (or as many as made it in time) go down into the boat, and she shoves off. */
   #launchBoat(op, men, events) {
     const { from, to } = op;
-    const at = toWorld(from, op.spot.x, op.side * (SHIP.beam / 2 + TRANSFER.boatBeam));
+    const at = toWorld(from, op.spot.x, op.side * (from.plan.beam / 2 + TRANSFER.boatBeam));
     const toward = Math.atan2(to.y - at.y, to.x - at.x);
     const boat = new Boat(op, at.x, at.y, from.heading, Math.max(0, from.speed * 0.8));
     // Already pointing more toward her than away: she sets off on that heading.
@@ -1401,7 +1404,7 @@ export class Boarding {
     const men = boat.men.filter((c) => c.alive);
     const l = toLocal(dest, boat.x, boat.y);
     men.forEach((c, i) => {
-      const p = deckSpot(l.x + (i % 4) * 0.8 * -Math.sign(l.x || 1), l.y - Math.sign(l.y || 1) * (1.5 + Math.floor(i / 4) * 0.9));
+      const p = dest.plan.spot(l.x + (i % 4) * 0.8 * -Math.sign(l.x || 1), l.y - Math.sign(l.y || 1) * (1.5 + Math.floor(i / 4) * 0.9));
       c.raft = null;
       c.x = p.x;
       c.y = p.y;
@@ -1423,7 +1426,7 @@ export class Boarding {
   /** Is the boat at her side: within `margin` of her hull (as a raft is picked up)? */
   #touching(s, boat, margin) {
     const l = toLocal(s, boat.x, boat.y);
-    return Math.abs(l.x - 0.5) <= SHIP.length / 2 + margin && Math.abs(l.y) <= SHIP.beam / 2 + margin;
+    return Math.abs(l.x - midOf(s)) <= s.plan.length / 2 + margin && Math.abs(l.y) <= s.plan.beam / 2 + margin;
   }
 
   /**
@@ -1578,7 +1581,7 @@ export class Boarding {
           c.goal = null;
           c.fight = null;
           c.swing = null;
-          const p = deckSpot(rand(-8, 8), rand(-3, 3));
+          const p = c.home.plan.spot(rand(-8, 8), rand(-3, 3));
           c.x = p.x;
           c.y = p.y;
         } else {
@@ -1597,7 +1600,7 @@ export class Boarding {
   #launch(ship, men, away, events) {
     if (!men.length) return;
     const side = away ? (toLocal(ship, away.x, away.y).y >= 0 ? -1 : 1) : 1;
-    const at = toWorld(ship, -SHIP.length * 0.35, side * (SHIP.beam / 2 + 4));
+    const at = toWorld(ship, -ship.plan.length * 0.35, side * (ship.plan.beam / 2 + 4));
     const v = ship.velocity;
     this.#raftAt(at.x, at.y, v.x * 0.3, v.y * 0.3, men, events, ship);
   }
@@ -1641,9 +1644,9 @@ export class Boarding {
       for (const s of ships) {
         if (s.sinking || (!s.alive && s.prize !== 'sail')) continue;
         const l = toLocal(s, r.x, r.y);
-        if (Math.abs(l.x - 0.5) > SHIP.length / 2 + RAFT.pickup || Math.abs(l.y) > SHIP.beam / 2 + RAFT.pickup) continue;
+        if (Math.abs(l.x - midOf(s)) > s.plan.length / 2 + RAFT.pickup || Math.abs(l.y) > s.plan.beam / 2 + RAFT.pickup) continue;
         if (r.age < 1) continue; // not the ship she was launched from, in the same breath
-        const entry = deckSpot(l.x, l.y);
+        const entry = s.plan.spot(l.x, l.y);
         let own = 0;
         let joined = 0;
         for (const c of r.men) {

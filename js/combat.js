@@ -27,7 +27,7 @@ const AIM_SPOTS = Array.from({ length: 29 }, (_, i) => -14 + i);
 const AIM = { memory: 2.5, spacing: 5, patience: 0.9 };
 /** Clear water (units, beyond her half-beam) a gun captain wants between his line of fire and a friendly hull. */
 const LINE_CLEAR = 4;
-/** Points along a hull (from her middle) that a line of fire must clear. */
+/** Points along a frigate's hull (from her middle), stretched to each ship's length, that a line of fire must clear. */
 const HULL_MARKS = [-15, -7.5, 0, 7.5, 16];
 
 /**
@@ -98,8 +98,8 @@ function muzzle(ship, side, gx) {
   const f = ship.forward;
   const n = ship.sideNormal(side);
   return {
-    x: ship.x + f.x * gx + n.x * (SHIP.beam / 2 + 0.8),
-    y: ship.y + f.y * gx + n.y * (SHIP.beam / 2 + 0.8),
+    x: ship.x + f.x * gx + n.x * (ship.plan.beam / 2 + 0.8),
+    y: ship.y + f.y * gx + n.y * (ship.plan.beam / 2 + 0.8),
   };
 }
 
@@ -259,7 +259,7 @@ export class Combat {
         const beam = Math.atan2(n.y, n.x);
         let fired = false;
         for (const target of ship.foes ?? []) {
-          if (Math.hypot(target.x - ship.x, target.y - ship.y) > range + SHIP.length) break;
+          if (Math.hypot(target.x - ship.x, target.y - ship.y) > range + (ship.plan.length + target.plan.length) / 2) continue;
           const guns = [];
           for (const g of manned) {
             const o = muzzle(ship, side, g.x);
@@ -284,7 +284,7 @@ export class Combat {
    */
   #atBoats(ship, side, manned, boats, range, beam, blockers) {
     for (const boat of boats) {
-      if (Math.hypot(boat.x - ship.x, boat.y - ship.y) > range + SHIP.length) continue;
+      if (Math.hypot(boat.x - ship.x, boat.y - ship.y) > range + ship.plan.length) continue;
       const key = `${ship.id}>b${boat.id}`;
       const recent = (this.aims.get(key) ?? []).filter((a) => this.time - a.t < AIM.memory);
       const guns = [];
@@ -318,12 +318,14 @@ export class Combat {
       const fx = Math.cos(b.heading);
       const fy = Math.sin(b.heading);
       // Along her whole length, and a little beyond the aim, where a shot that misses flies on.
-      for (const k of HULL_MARKS) {
+      const stretch = b.plan.length / SHIP.length;
+      for (const mark of HULL_MARKS) {
+        const k = mark * stretch;
         const p = { x: b.x + fx * k, y: b.y + fy * k };
         const along = (p.x - o.x) * dx + (p.y - o.y) * dy;
         if (along < 0 || along > dist * 1.3 + 6) continue;
         const across = Math.abs((p.x - o.x) * dy - (p.y - o.y) * dx);
-        if (across < SHIP.beam / 2 + LINE_CLEAR + along * spread) return true;
+        if (across < b.plan.beam / 2 + LINE_CLEAR + along * spread) return true;
       }
     }
     return false;
@@ -409,7 +411,7 @@ export class Combat {
       const shooters = ship.board.marksmen();
       if (!shooters.length) continue;
       // Enemies on any deck within musket shot, her own included (boarders).
-      const decks = ships.filter((s) => s !== ship && !s.sinking && Math.hypot(s.x - ship.x, s.y - ship.y) <= MUSKET.range + SHIP.length);
+      const decks = ships.filter((s) => s !== ship && !s.sinking && Math.hypot(s.x - ship.x, s.y - ship.y) <= MUSKET.range + (ship.plan.length + s.plan.length) / 2);
       decks.push(ship);
       const targets = [];
       for (const deck of decks) {
@@ -455,7 +457,7 @@ export class Combat {
       }
       // Struck, her people still pump and plug; but if the sea beats them she goes down all the same.
       if (!s.alive) {
-        if (s.board.water >= HOLD.capacity - 1e-6) {
+        if (s.board.water >= s.plan.hold - 1e-6) {
           s.sink();
           this.events.push({ type: 'sunk', ship: s });
         }
@@ -468,7 +470,7 @@ export class Combat {
       const helmed = s.board.helmed;
       if (s.board.helmWas && !helmed) this.events.push({ type: 'helm', ship: s });
       s.board.helmWas = helmed;
-      if (s.board.water >= HOLD.capacity - 1e-6) {
+      if (s.board.water >= s.plan.hold - 1e-6) {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
       } else if (s.board.crewAlive + this.boarding.friendsAboard(s) <= s.board.strikeAt || s.board.workingGuns <= CREW.strikeGuns) {
@@ -675,8 +677,8 @@ export class Combat {
           + (vs.y + striker.push.y - vt.y - struck.push.y) * normal.y);
         if (closing < RAM.minClosing) continue;
 
-        const face = edgeFace(c.edge);
-        const prow = c.point.lx > RAM.strikerBow;
+        const face = edgeFace(c.struck, c.edge);
+        const prow = c.point.lx > RAM.strikerBow * c.striker.plan.length / SHIP.length;
         const x = c.point.x;
         const y = c.point.y;
 
