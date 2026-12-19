@@ -66,19 +66,19 @@ Dimensions in world units. "Ports" is gun ports a side as built; oared hulls hav
 | Sloop | 17 × 6.2 | fore-and-aft | 1 (size 0.55) | 1 | 3 ports | 4 light guns, 20 men |
 | Brig | 26 × 8.2 | square | 2 (0.36, 0.42) | 2 | 4 ports | 8 medium, 30 men |
 | Frigate | 34 × 9.6 | square | 3 (0.36, 0.42, 0.22) | 2 | 5 ports | 10 medium, 40 men (today's ship) |
-| Ship of the line | 44 × 12.4 | square | 3, as the frigate's | 2 | 7 ports | 14 heavy + 2 bow chasers, 70 men |
+| Ship of the line | 44 × 12.4 | square | 3, as the frigate's | 4 | 7 ports | 14 heavy + 2 bow chasers, 70 men |
 | Gunboat | 12 × 4 | none | 0 | 1 | 16 oars | 1 heavy slide gun, 22 men |
 | Galley | 24 × 5.6 | lateen | 1 (0.15) | 1 | 32 oars | 1 heavy slide gun + 2 light, 48 men |
 
-Mast size is a share of driving canvas; the frigate's three add up to 1.
-
-**Pumps (decided):** every hull has at least one, because pumping out a holed ship is one of the game's central
-mechanics and no ship should be without it. The sloop, gunboat and galley have one; the brig, frigate and ship of the
-line two. The ship of the line's hold is two-thirds bigger than the frigate's, so the same hole fills her more slowly
-in proportion, but with the same two pumps she is no quicker to pump out. Each pump takes 2 hands, which on an oared
-hull come off the oars. The gunboat and galley have their own
+Mast size is a share of driving canvas; the frigate's three add up to 1. The gunboat and galley have their own
 hull lines (`lines` in the page, in the same shape as `HULL.lines`). The four sailing hulls use the frigate's lines
 scaled.
+
+**Pumps (decided):** every hull has at least one, because pumping out a holed ship is one of the game's central
+mechanics and no ship should be without it. The sloop, gunboat and galley have one; the brig and frigate two; the
+ship of the line four. Her hold is two-thirds bigger than the frigate's, so the same hole fills her more slowly in
+proportion, and with twice the frigate's pumps she also clears it faster: she is the hardest ship to sink, which suits
+her. Each pump takes 2 hands, which on an oared hull come off the oars.
 
 **Their stats as built, at today's pace:**
 
@@ -87,7 +87,7 @@ scaled.
 | Sloop | 27.2 | 7.1 | 123° / 63° | 32 | 27 | 9 | 0.33 |
 | Brig | 25.6 | 6.3 | 69° / 35° | 65 | 43 | 20 | 0.71 |
 | Frigate | 25.0 | 6.0 | 55° / 28° | 100 | 60 | 25 | 1.00 |
-| Ship of the line | 19.1 | 3.3 | 40° / 20° | 167 | 92 | 41 | 1.90 |
+| Ship of the line | 19.1 | 3.3 | 40° / 20° | 167 | 92 | 45 | 1.90 |
 | Gunboat | 10.1 | 7.7 | 120° / 61°, pivots | 15 | 35 | 22 | 0.21 |
 | Galley | 15.5 (sail 13.1, oars 11.4) | 7.1 | 76° / 39°, pivots | 41 | 63 | 43 | 0.48 |
 
@@ -191,7 +191,7 @@ rowers  = the men left after the guns, pumps, sails and helm, up to her oars
 | Crew | up to her berths | hands for guns, sails, pumps, oars; boarders and prize crews | each man weighs; wages later |
 | Bow chasers | ship of the line only, on or off | a pair of light guns firing ahead | weight at her bow (costs turning), 2 hands |
 
-**Fixed by the hull:** beam, masts and their sizes, rig, pumps (at least one on every hull; two on the brig, frigate and ship of the line), and the slide
+**Fixed by the hull:** beam, masts and their sizes, rig, pumps (at least one on every hull; two on the brig and frigate, four on the ship of the line), and the slide
 gun and flanking guns of the oared hulls.
 
 **Length.** Sailing hulls change by `PORT` (3.6) a step, which adds or removes a pair of broadside ports. Lengthening
@@ -257,7 +257,7 @@ Kept as a record, so they aren't proposed again without new reason.
 | Length in 5% steps | Changed to one port a step | A frigate shortened 5–10% kept all her ports: shorter was always better |
 | Leeway in the wind model | Left out | Kept simple: the rig alone sets the angle |
 | The cutter | Renamed the sloop | |
-| Pumps by hull | At least one on every hull; two on the brig, frigate and ship of the line | Pumping is central to the game; the ship of the line came down from three |
+| Pumps by hull | At least one on every hull; two on the brig and frigate, four on the ship of the line | Pumping is central to the game; the gunboat gained one |
 | The Muster screen's crew slider | Removed: crew is set per ship on a new ship picker screen | Crew is part of each design, capped by her berths |
 | Cost and battle budgets | Parked | Not needed while the player picks both sides |
 | How the computer chooses its ships | Parked: the player picks them for now | |
@@ -349,7 +349,7 @@ come from `ship.design` (or `ship.stats`) instead. `Ship` already takes `stats` 
   `HULL.outline` (`hitbox.js` hull tests, `fleet.js` `inZone`). `HULL_RADIUS` in `hitbox.js` is one shared radius:
   `hullsApart` must use each pair's own radii. `hullShape`'s cache stays per ship.
 - **Deck plan:** `GUNS.xs` and `GUNS.perSide` (`shipboard.js`, `sprites.js`), `MASTS` (`shipboard.js`, `sprites.js`
-  rig parts and fallen masts, `deckView.js` mast gauges), `HOLD.pumps` (one or two a hull, placed on her plan),
+  rig parts and fallen masts, `deckView.js` mast gauges), `HOLD.pumps` (one to four a hull, placed on her plan),
   `HOLD.capacity` (`combat.js` foundering, `ai.js`, `deckView.js` tank), `HELM`, `DECK` (quarterdeck and forecastle breaks, ladders, `DECK_GRID`),
   `RIGGING`, the hatch and grating. Scale the frigate's plan by her length and beam for the sailing hulls; the
   oared hulls need plans of their own (thwarts, bow platform, the galley's poop).
@@ -478,7 +478,7 @@ the oared hulls (the biggest new mechanics), then wind.
 
 **Decided:**
 
-- **Pumps:** at least one on every hull; two on the brig, frigate and ship of the line (section 2).
+- **Pumps:** at least one on every hull; two on the brig and frigate, four on the ship of the line (section 2).
 - **Crew:** the Muster screen's crew slider goes; crew is set per ship on a new ship picker screen (step 9).
 - **Two players and the picker:** whoever sets up the battle picks both sides. Neither captain picks behind the
   handover for now (step 9).

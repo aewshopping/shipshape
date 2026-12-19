@@ -119,7 +119,7 @@ td:first-child{color:var(--gold)}
         <tr><td>Guns</td><td>pairs, up to her ports, filled from her middle</td><td>firepower</td><td>mass (speed, acceleration, turning), hands; guns far from her middle cost more turning</td></tr>
         <tr><td>Gun weight</td><td>light, medium, heavy (by beam)</td><td>a bigger hole each hit</td><td>mass, hands, wider ports so fewer fit</td></tr>
         <tr><td>Crew</td><td>up to her berths</td><td>hands for guns, sails and pumps; boarders and prize crews</td><td>each man weighs, with his provisions; wages, later</td></tr>
-        <tr><td>Pumps</td><td>fixed by hull</td><td colspan="2">not a choice: every hull has at least one, as pumping is how a ship survives her holes; the brig, frigate and ship of the line have two</td></tr>
+        <tr><td>Pumps</td><td>fixed by hull</td><td colspan="2">not a choice: every hull has at least one, as pumping is how a ship survives her holes; the brig and frigate have two, the ship of the line four</td></tr>
       </tbody>
     </table>
     </div>
@@ -333,7 +333,7 @@ const SHIPS = [
   { id: 'frigate', name: 'Frigate', role: 'Three masts, ten medium guns, forty hands: the ship in the game today.',
     L: 34, B: 9.6, masts: SQUARE, rig: 'square', pumps: 2, ports: 5, start: { cal: 'medium', guns: 10, crew: 40 } },
   { id: 'line', name: 'Ship of the line', role: 'Long, broad and heavy, with a pair of bow chasers: the only hull with room for them. Nothing fires astern, so her stern is her weak point.',
-    L: 44, B: 12.4, masts: SQUARE, rig: 'square', pumps: 2, ports: 7, chasers: true, start: { cal: 'heavy', guns: 14, crew: 70, bow: true } },
+    L: 44, B: 12.4, masts: SQUARE, rig: 'square', pumps: 4, ports: 7, chasers: true, start: { cal: 'heavy', guns: 14, crew: 70, bow: true } },
   { id: 'gunboat', group: 'Under oars', name: 'Gunboat', role: 'A big open boat with one heavy gun on a slide in her bow. No sail in action.',
     L: 12, B: 4, masts: [], rig: 'none', pumps: 1, oars: 16, slide: true,
     lines: { stern: -5.6, transom: 1.3, run: 3, beam: 2, shoulder: 0.5, stem: 6.4, fine: 1.5 }, start: { crew: 22 } },
@@ -462,7 +462,7 @@ function paint(cv, d, s, st) {
     // The main hatch, the wheel and the pumps.
     each((p, q, x, y) => { if (Math.abs(x - -3.45 * sx) < 1.5 * sx && Math.abs(y) < 1.1 * sy) px(C.wood[0], p, q); });
     for (const y of [-0.5, 0, 0.5]) at(-12.1 * sx, y, C.wood[1]);
-    for (const x of [12.6, -7.1, 4.5].slice(0, d.pumps)) { at(x * sx, 0, C.wood[1]); at(x * sx + 0.45, 0, C.wood[2]); }
+    for (const x of [12.6, -7.1, 4.5, -9.6].slice(0, d.pumps)) { at(x * sx, 0, C.wood[1]); at(x * sx + 0.45, 0, C.wood[2]); }
   } else {
     // The tiller, and a galley's awning over her poop.
     line(stern + 0.2, 0, stern + 1.8, 0, C.wood[0]);
