@@ -175,7 +175,15 @@ hold        = 100 a
 berths      = 12 + 48 a + a man per oar
 to work her = gun crews (one side) + 2 a pump
               + sail hands (square 10, fore-and-aft 5
-              a unit of cloth) + rowers + the helm</pre>
+              a unit of cloth) + rowers + the helm
+
+close       = square 67°, lateen 55°, fore-and-aft 45°
+worst       = 70% × (square 1, lateen 0.85,
+              fore-and-aft 0.75), dead into the wind
+penalty     = worst × (close − angle off the wind)
+              ÷ close, when nearer the wind than close
+speed       = ∛((sail speed × (1 − penalty))³
+              + oar speed³)</pre>
     </div>
     <div>
       <h2>What it shows</h2>
@@ -204,12 +212,26 @@ const CAL = {
 const CHASER = { w: 0.02, crew: 2 };
 const SLIDE = CAL.heavy;
 // A square rig drives hardest; a fore-and-aft rig gives less drive but is handier and needs fewer hands.
+// Close is how near the wind she can lie (degrees off it) before she slows; foul is her share of the worst
+// penalty, dead into the wind: square yards fetch up against the shrouds and her backed sails drive her astern,
+// while a fore-and-aft sail is sheeted close in and draws like a wing.
 const RIGS = {
-  square: { name: 'Square', drive: 1, hands: 10, turn: 1 },
-  fore:   { name: 'Fore-and-aft', drive: 0.85, hands: 5, turn: 1.15 },
-  lateen: { name: 'Lateen', drive: 0.85, hands: 5, turn: 1.15 },
-  none:   { name: 'None', drive: 0, hands: 0, turn: 1 },
+  square: { name: 'Square', drive: 1, hands: 10, turn: 1, close: 67, foul: 1 },
+  fore:   { name: 'Fore-and-aft', drive: 0.85, hands: 5, turn: 1.15, close: 45, foul: 0.75 },
+  lateen: { name: 'Lateen', drive: 0.85, hands: 5, turn: 1.15, close: 55, foul: 0.85 },
+  none:   { name: 'None', drive: 0, hands: 0, turn: 1, close: 0, foul: 0 },
 };
+// The most the wind may take off any ship's sail speed, dead into it. The oars never feel it.
+const WIND = { cap: 0.7 };
+
+/** Her speed this many degrees off the wind: the penalty grows from nothing at her close-hauled angle to the
+ *  worst dead into it, and cuts only her sail; the oars pull as hard whatever the wind. */
+function windSpeed(d, st, off) {
+  const rig = RIGS[d.masts.length ? d.rig : 'none'];
+  const ramp = off >= rig.close ? 0 : (rig.close - off) / rig.close;
+  const sail = st.vSail * (1 - WIND.cap * rig.foul * ramp);
+  return Math.cbrt(sail ** 3 + st.vOar ** 3);
+}
 const K = {
   hull: 0.48, spar: 0.06, man: 0.004,           // mass: hull a deck area, spars a unit of canvas, a man
   vS: 0.5, vB: 0.8, vM: 0.3, small: 2,
@@ -606,8 +628,12 @@ function show(d) {
     ? `Turns <strong>${Math.round(st.slow)}°</strong> a turn at her slowest and pivots on the spot with the oars; <strong>${Math.round(st.fast)}°</strong> at full speed.`
     : `Turns <strong>${Math.round(st.slow)}°</strong> a turn at her slowest, <strong>${Math.round(st.fast)}°</strong> at full speed: a circle <strong>${Math.round(st.circle)}</strong> across.`;
   const drive = st.oars && d.masts.length ? `<br>Under sail <strong>${st.vSail.toFixed(1)}</strong>, under oars <strong>${st.vOar.toFixed(1)}</strong>, both <strong>${st.speed.toFixed(1)}</strong>.` : '';
+  const rig = RIGS[d.masts.length ? d.rig : 'none'], up = windSpeed(d, st, 0);
+  const wind = !d.masts.length
+    ? `<br>Wind: none of her concern. She rows straight into it at <strong>${st.speed.toFixed(1)}</strong>.`
+    : `<br>Wind: no loss until she lies within <strong>${rig.close}°</strong> of it; dead into it her sail loses <strong>${Math.round(100 * WIND.cap * rig.foul)}%</strong>, and she makes <strong>${up.toFixed(1)}</strong>${st.vOar ? ' with the oars' : ''}.`;
   const short = s.crew < st.hands ? `<br><span class="warn">Short-handed: ${st.hands} needed to work her${st.oars ? `, so only ${st.rowers} at the oars` : ''}.</span>` : '';
-  el.querySelector('.extra').innerHTML = `${turn}${drive}<br><strong>${st.guns}</strong> ${st.guns === 1 ? 'gun' : 'guns'} · mass <strong>${st.mass.toFixed(2)}</strong> · <strong>${st.hands}</strong> hands to work her${st.sailHands ? `, ${st.sailHands} of them at the sails` : ''}${short}`;
+  el.querySelector('.extra').innerHTML = `${turn}${drive}${wind}<br><strong>${st.guns}</strong> ${st.guns === 1 ? 'gun' : 'guns'} · mass <strong>${st.mass.toFixed(2)}</strong> · <strong>${st.hands}</strong> hands to work her${st.sailHands ? `, ${st.sailHands} of them at the sails` : ''}${short}`;
 
   const [lo, hi] = extraRange(d);
   $(`${d.id}-len-n`).textContent = d.oars ? `${st.L.toFixed(1)}, ${st.oars} oars` : `${st.L.toFixed(1)}, ${st.ports} ports a side`;
@@ -676,6 +702,7 @@ function explain() {
   const fm2 = as('frigate', { extra: -2, guns: 6 }), fm1 = as('frigate', { extra: -1, guns: 8 });
   const fp1 = as('frigate', { extra: 1, guns: 12 }), fp2 = as('frigate', { extra: 2, guns: 14 });
   const fp1e = as('frigate', { extra: 1, guns: 10 });
+  const sl = as('line', {}), sp = as('sloop', {});
   const gb = as('gunboat', {}), gb12 = as('gunboat', { crew: 12 }), ga = as('galley', {});
   const row = (n, x) => `${n} guns: ${f1(x.speed)}, ${f1(x.accel)}, ${r0(x.fast)}°`;
   $('shows').innerHTML = [
@@ -684,6 +711,7 @@ function explain() {
     `<strong>Men weigh, with their water and provisions,</strong> so filling every berth is a choice. A sloop with 12 men makes ${f1(c12.speed)} and gathers way at ${f1(c12.accel)}; packed with 27 (a boarding party aboard), ${f1(c27.speed)} and ${f1(c27.accel)}. The frigate with 60 instead of 40: ${f1(f60.speed)} and ${f1(f60.accel)}.`,
     `<strong>Masts, rig and pumps stay with the hull.</strong> Her masts move with her length but keep their size, so length never changes her canvas.`,
     `<strong>Oared ships are lengthened a bench at a time</strong> and row with whoever is left after the guns and helm are manned. The gunboat's 22 men pull all 16 oars: ${f1(gb.speed)}. With 12 men she has only ${gb12.rowers} at the oars and makes ${f1(gb12.speed)}. The galley: ${f1(ga.vSail)} under sail, ${f1(ga.vOar)} under oars, ${f1(ga.speed)} with both.`,
+    `<strong>The wind favours the small and the oared.</strong> Dead into it the frigate makes ${f1(windSpeed(SHIPS.find((x) => x.id === 'frigate'), fr, 0))} and the ship of the line ${f1(windSpeed(SHIPS.find((x) => x.id === 'line'), sl, 0))}, but the sloop ${f1(windSpeed(SHIPS.find((x) => x.id === 'sloop'), sp, 0))}, the galley ${f1(windSpeed(SHIPS.find((x) => x.id === 'galley'), ga, 0))} and the gunboat ${f1(gb.speed)}: upwind, they can catch a ship of the line or run from her. At 45° off the wind the frigate makes ${f1(windSpeed(SHIPS.find((x) => x.id === 'frigate'), fr, 45))}; the sloop loses nothing.`,
     `<strong>Every exponent is a first guess.</strong> The headless sim should settle them.`,
   ].map((t) => `<li>${t}</li>`).join('');
 }
