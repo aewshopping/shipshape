@@ -2,7 +2,6 @@
 // and the rigging above it. Coordinates are converted into the ship's local
 // frame: x forward, y to starboard, h up.
 
-import { SHIP, HULL, RIGGING } from './config.js';
 
 export function toLocal(ship, x, y) {
   const c = Math.cos(ship.heading);
@@ -12,43 +11,38 @@ export function toLocal(ship, x, y) {
   return { x: dx * c + dy * s, y: -dx * s + dy * c };
 }
 
-/** Half-width of the hull at local x (tapers to a point at the bow). */
-function halfWidthAt(lx) {
-  const half = SHIP.length / 2;
-  let w = SHIP.beam / 2 + 0.5;
+/** Half-width of her hull (`plan`) at local x (tapers to a point at the bow). */
+function halfWidthAt(plan, lx) {
+  const half = plan.length / 2;
+  let w = plan.beam / 2 + 0.5;
   const taper = half * 0.45;
   if (lx > taper) w *= 1 - ((lx - taper) / (half - taper)) * 0.85;
   return w;
 }
 
-/** Is a local point inside the hull footprint? */
-function insideFootprint(lx, ly) {
-  const half = SHIP.length / 2;
-  return lx >= -half && lx <= half && Math.abs(ly) <= halfWidthAt(lx);
+/** Is a local point inside her hull's footprint? */
+function insideFootprint(plan, lx, ly) {
+  const half = plan.length / 2;
+  return lx >= -half && lx <= half && Math.abs(ly) <= halfWidthAt(plan, lx);
 }
 
 /**
- * How far from her middle any part of her that shot can strike reaches: the
- * hull's footprint (as `insideFootprint` judges it) or the rigging, whichever
- * is further. A ball further off than this can't touch her.
+ * Whether a ball at (x, y) is too far from her to strike hull or rigging: a cheap test, before the exact ones.
+ * Her plan's `shotReach` is how far her footprint (as `insideFootprint` judges it) or her rigging reaches.
  */
-const SHOT_REACH = Math.max(
-  Math.hypot(SHIP.length / 2, SHIP.beam / 2 + 0.5),
-  Math.hypot(Math.max(-RIGGING.xMin, RIGGING.xMax), RIGGING.halfWidth),
-) + 0.5;
-
-/** Whether a ball at (x, y) is too far from her to strike hull or rigging: a cheap test, before the exact ones. */
 export function beyondShot(ship, x, y) {
   const dx = x - ship.x;
   const dy = y - ship.y;
-  return dx * dx + dy * dy > SHOT_REACH * SHOT_REACH;
+  const r = ship.plan.shotReach;
+  return dx * dx + dy * dy > r * r;
 }
 
 /** Is a world point (x, y, height h) inside the hull? */
 export function insideHull(ship, x, y, h = 0) {
-  if (h > HULL.top) return false;
+  const plan = ship.plan;
+  if (h > plan.top) return false;
   const l = toLocal(ship, x, y);
-  return insideFootprint(l.x, l.y);
+  return insideFootprint(plan, l.x, l.y);
 }
 
 /**
@@ -59,8 +53,9 @@ export function insideHull(ship, x, y, h = 0) {
 export function entryFace(ship, p0, p1) {
   const a = toLocal(ship, p0.x, p0.y);
   const b = toLocal(ship, p1.x, p1.y);
-  const half = SHIP.length / 2;
-  const w = SHIP.beam / 2 + 0.5;
+  const plan = ship.plan;
+  const half = plan.length / 2;
+  const w = plan.beam / 2 + 0.5;
 
   let best = -Infinity;
   let face = 'side';
@@ -76,13 +71,13 @@ export function entryFace(ship, p0, p1) {
     consider((Math.abs(a.y) - w) / (Math.abs(a.y) - Math.abs(b.y)), 'side');
   }
   // Deck, from above.
-  if (p0.h > HULL.top && p1.h < p0.h) consider((p0.h - HULL.top) / (p0.h - p1.h), 'deck');
+  if (p0.h > plan.top && p1.h < p0.h) consider((p0.h - plan.top) / (p0.h - p1.h), 'deck');
 
   if (face === 'side') {
     // Where along the hull did it cross the side?
     const t = Math.max(0, Math.min(1, best));
     const lx = a.x + (b.x - a.x) * t;
-    if (lx > half * HULL.bowStart) face = 'bow';
+    if (lx > half * plan.bowStart) face = 'bow';
     else if (lx < -half * 0.85) face = 'stern'; // the stern quarter galleries
   }
   return face;
@@ -90,24 +85,23 @@ export function entryFace(ship, p0, p1) {
 
 /** Is a world point inside the rigging volume? */
 export function insideRigging(ship, x, y, h) {
-  if (h < RIGGING.hMin || h > RIGGING.hMax) return false;
+  const rig = ship.plan.rigging;
+  if (h < rig.hMin || h > rig.hMax) return false;
   const l = toLocal(ship, x, y);
-  return l.x >= RIGGING.xMin && l.x <= RIGGING.xMax && Math.abs(l.y) <= RIGGING.halfWidth;
+  return l.x >= rig.xMin && l.x <= rig.xMax && Math.abs(l.y) <= rig.halfWidth;
 }
 
 // ---------------------------------------------------------------- collisions
 
-/** How far the hull's furthest corner lies from her middle: hulls whose middles are further apart than twice this can't touch. */
-const HULL_RADIUS = Math.max(...HULL.outline.map(([lx, ly]) => Math.hypot(lx, ly)));
-
 /**
  * Whether two hulls are further apart than `gap` at their nearest, judged
- * cheaply by their middles alone: true only when they certainly are.
+ * cheaply by their middles alone (each plan's `radius` is how far her furthest
+ * corner lies from her middle): true only when they certainly are.
  */
 export function hullsApart(a, b, gap = 0) {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
-  const far = 2 * HULL_RADIUS + gap;
+  const far = a.plan.radius + b.plan.radius + gap;
   return dx * dx + dy * dy > far * far;
 }
 
@@ -121,7 +115,7 @@ function hullShape(ship) {
   if (k && k.x === ship.x && k.y === ship.y && k.h === ship.heading) return k;
   const c = Math.cos(ship.heading);
   const s = Math.sin(ship.heading);
-  const poly = HULL.outline.map(([lx, ly]) => ({
+  const poly = ship.plan.outline.map(([lx, ly]) => ({
     x: ship.x + lx * c - ly * s,
     y: ship.y + lx * s + ly * c,
     lx,
@@ -236,15 +230,9 @@ export function hullOverlap(a, b) {
   return { depth, normal };
 }
 
-/** Classify an edge of the hull outline as stern, side or bow from its local normal. */
-export function edgeFace(edgeIndex) {
-  const o = HULL.outline;
-  const a = o[edgeIndex];
-  const b = o[(edgeIndex + 1) % o.length];
-  const mx = (a[0] + b[0]) / 2;
-  if (mx < -16) return 'stern';
-  if (mx > 6) return 'bow';
-  return 'side';
+/** Classify an edge of `ship`'s hull outline as stern, side or bow. */
+export function edgeFace(ship, edgeIndex) {
+  return ship.plan.edgeFace(edgeIndex);
 }
 
 /**

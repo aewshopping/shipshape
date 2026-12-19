@@ -1,9 +1,10 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, GUNS, AMMO, SIDES, CREW, HOLD, GRAPPLE, TRANSFER } from './config.js';
+import { TURN_TIME, SIM_STEP, AMMO, SIDES, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS } from './config.js';
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
+import { designOf, fit, shipOptions } from './shipyard.js';
 import { Line, deployZones, layDefault, layAstern, inZone, clearOf } from './fleet.js';
 import { canReceive, heldAgainst } from './boarding.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -14,7 +15,7 @@ import { drawBoat } from './boatArt.js';
 import { RAMPS, lightNow, relight } from './palette.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
-import { drawClouds, drawCloudShadows } from './clouds.js';
+import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
@@ -29,8 +30,13 @@ const SPEED_KEY = 'shipshape.speed';
 /** Battle settings chosen before the battle, and where they're kept between visits. */
 const SETTINGS_KEY = 'shipshape.settings';
 // `computer` names the admiral the computer plays in one-player games; `enemy`, the Black Gannet's second player.
-// `fleet` is how many ships each side brings; `weather` whether they fight by day or by night.
-const DEFAULT_SETTINGS = { names: { player: 'Admiral Ashby', enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms' }, crew: CREW.count, fleet: 1, weather: 'day' };
+// `fleet` is how many ships each side brings; `weather` whether they fight by day or by night; `wind` whether a
+// wind blows, from a quarter of its own each battle, slowing ships under sail that head into it; `ships` each
+// side's designs (`designOf`), a place for every ship it could bring, frigates as built until the player chooses.
+const DEFAULT_SETTINGS = {
+  names: { player: 'Admiral Ashby', enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms' }, fleet: 1, weather: 'day', wind: false,
+  get ships() { return frigates(); },
+};
 /** The weather the battle settings offer. */
 const WEATHERS = ['day', 'night'];
 const NAME_MAX = 24;
@@ -42,16 +48,38 @@ const SHIP_NAMES = { player: ['Kestrel', 'Osprey', 'Merlin'], enemy: ['Black Gan
 const KNOB = 30;
 const KNOB_GRIP = 26;
 
+/** What sort of ship she is: her hull's name (a frigate, if she was built with none of her own). */
+const classOf = (ship) => ship.stats.hull?.name ?? HULLS.frigate.name;
+
+/** Each side's places, every one a frigate as built (with `crew` men, if given). */
+function frigates(crew) {
+  const one = () => fit(designOf('frigate', Number.isFinite(crew) ? { crew } : {}));
+  return { player: FLEETS.map(one), enemy: FLEETS.map(one) };
+}
+
+/** A design kept between visits, checked: a hull the shipyard builds and her choices within its bounds, else a frigate as built. */
+function savedDesign(d) {
+  if (!d || typeof d !== 'object' || !HULLS[d.hull]) return fit(designOf('frigate'));
+  const pick = {};
+  for (const k of ['extra', 'guns', 'crew']) if (Number.isFinite(d[k])) pick[k] = d[k];
+  if (GUN_WEIGHTS[d.gunWeight]) pick.gunWeight = d.gunWeight;
+  if (typeof d.bow === 'boolean') pick.bow = d.bow;
+  return fit(designOf(d.hull, pick));
+}
+
 /** The battle settings last used, or the defaults. */
 function loadSettings() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}; } catch { /* nothing saved, or spoilt: use the defaults */ }
   const name = (team) => (typeof saved.names?.[team] === 'string' && saved.names[team].trim() ? saved.names[team].trim().slice(0, NAME_MAX) : DEFAULT_SETTINGS.names[team]);
-  const crew = Number(saved.crew);
-  const ok = Number.isFinite(crew) && crew >= CREW.countMin && crew <= CREW.countMax;
   const fleet = FLEETS.includes(Number(saved.fleet)) ? Number(saved.fleet) : DEFAULT_SETTINGS.fleet;
   const weather = WEATHERS.includes(saved.weather) ? saved.weather : DEFAULT_SETTINGS.weather;
-  return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, crew: ok ? Math.round(crew) : DEFAULT_SETTINGS.crew, fleet, weather };
+  const wind = typeof saved.wind === 'boolean' ? saved.wind : DEFAULT_SETTINGS.wind;
+  // Designs chosen before; else frigates, with the hands the old crew setting gave every ship, if there was one.
+  const ships = saved.ships && typeof saved.ships === 'object'
+    ? Object.fromEntries(['player', 'enemy'].map((team) => [team, FLEETS.map((_, k) => savedDesign(saved.ships[team]?.[k]))]))
+    : frigates(Number(saved.crew));
+  return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, fleet, weather, wind, ships };
 }
 /** The watch speed last chosen, or normal speed (where the browser keeps nothing, as in a sandboxed frame). */
 function loadSpeed() {
@@ -328,25 +356,53 @@ export class Game {
       {
         mode,
         names: this.settings.names,
-        crew: this.settings.crew,
-        crewRange: { min: CREW.countMin, max: CREW.countMax, step: CREW.countStep },
         fleet: this.settings.fleet,
         fleets: FLEETS,
         weather: this.settings.weather,
+        wind: this.settings.wind,
+        ships: this.settings.ships,
         nameMax: NAME_MAX,
       },
-      ({ names, crew, fleet, weather }) => {
-        // The Black Gannet's admiral is the second player's, or the computer's in a one-player game.
-        const gannet = mode === 'two' ? 'enemy' : 'computer';
-        const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
-        const next = { names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, crew, fleet, weather };
-        // A fresh pair of admirals starts a fresh score.
-        if (next.names.player !== this.settings.names.player || next.names.enemy !== this.settings.names.enemy) this.score = { player: 0, enemy: 0 };
-        this.settings = next;
-        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* private browsing: just don't remember them */ }
+      (chosen) => {
+        this.#keepMuster(mode, chosen);
         this.start(mode);
       },
       () => this.#title(),
+      (chosen) => {
+        this.#keepMuster(mode, chosen);
+        this.#pickShips(mode);
+      },
+    );
+  }
+
+  /** Keep what was chosen on the battle settings screen, and remember it for next time. */
+  #keepMuster(mode, { names, fleet, weather, wind }) {
+    // The Black Gannet's admiral is the second player's, or the computer's in a one-player game.
+    const gannet = mode === 'two' ? 'enemy' : 'computer';
+    const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
+    const next = { ...this.settings, names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, fleet, weather, wind };
+    // A fresh pair of admirals starts a fresh score.
+    if (next.names.player !== this.settings.names.player || next.names.enemy !== this.settings.names.enemy) this.score = { player: 0, enemy: 0 };
+    this.#saveSettings(next);
+  }
+
+  /** Take `next` as the battle settings, and keep them for the next visit. */
+  #saveSettings(next) {
+    this.settings = next;
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* private browsing: just don't remember them */ }
+  }
+
+  /**
+   * The shipyard, opened from the battle settings: a design for each ship of both squadrons (whoever sets up a
+   * two-player battle chooses both), then back to the settings.
+   */
+  #pickShips(mode) {
+    this.ui.showShips(
+      { fleet: this.settings.fleet, ships: structuredClone(this.settings.ships), names: SHIP_NAMES, wind: this.settings.wind },
+      (ships) => {
+        this.#saveSettings({ ...this.settings, ships });
+        this.#muster(mode);
+      },
     );
   }
 
@@ -567,6 +623,7 @@ export class Game {
 
   #setupBattle() {
     this.ui.clearShipBars();
+    this.ui.setVerdict(null);
     this.effects.clear();
     this.combat.reset();
     this.pendingDamage.clear();
@@ -578,14 +635,27 @@ export class Game {
     // in line ahead along the zone, turned in toward the enemy.
     this.zones = deployZones(Math.random() * Math.PI * 2);
     const n = this.settings.fleet ?? 1;
-    const crew = this.settings.crew;
     this.ships = [];
     for (const team of ['player', 'enemy']) {
       const squadron = [];
-      for (let k = 0; k < n; k++) squadron.push(new Ship({ name: SHIP_NAMES[team][k], team, crew, heading: 0, idBase: k * 100, x: 0, y: 0 }));
+      for (let k = 0; k < n; k++) {
+        // Every ship is built in the shipyard to her design: the one chosen for her, else a frigate as built.
+        const chosen = this.settings.ships?.[team]?.[k];
+        const build = shipOptions(fit(chosen ? designOf(chosen.hull, chosen) : designOf('frigate')));
+        squadron.push(new Ship({ name: SHIP_NAMES[team][k], team, ...build, heading: 0, idBase: k * 100, x: 0, y: 0 }));
+      }
       layDefault(squadron, this.zones[team]);
       this.ships.push(...squadron);
     }
+    // The wind, if the settings call for one: from a quarter of its own, the whole battle through. The swell,
+    // the smoke and the clouds go with it (toward +x when there's none to slow the ships).
+    this.wind = this.settings.wind ? Math.random() * Math.PI * 2 : null;
+    for (const s of this.ships) s.wind = this.wind;
+    const blow = (this.wind ?? Math.PI) + Math.PI;
+    this.sea.blow = blow;
+    this.effects.blow(blow);
+    cloudsBlow(blow);
+    this.ui.setWind(this.wind);
     this.lines = { player: [], enemy: [] };
     this.player = this.ships.find((s) => s.team === 'player');
     this.enemy = this.ships.find((s) => s.team === 'enemy');
@@ -596,9 +666,9 @@ export class Game {
     this.overlays = new Map(this.ships.map((s) => [s, new PlanOverlay(s.team)]));
     // Each ship's arcs come in two colourings: port and starboard for the captain
     // giving orders, amber for the ship he's up against.
-    this.arcs = this.ships.map(() => ({
-      own: new ArcDisplay(SIDE_COLORS, { baseOpacity: 0.13 }),
-      foe: new ArcDisplay(ENEMY_ARC_COLOR, { baseOpacity: 0.13 }),
+    this.arcs = this.ships.map((s) => ({
+      own: new ArcDisplay(SIDE_COLORS, { baseOpacity: 0.13, sides: s.board.batteries }),
+      foe: new ArcDisplay(ENEMY_ARC_COLOR, { baseOpacity: 0.13, sides: s.board.batteries }),
     }));
     this.planner = this.player;
     this.enemyAmmo = new Map(this.ships.map((s) => [s, { ...s.ammo }]));
@@ -1411,6 +1481,7 @@ export class Game {
       this.phase = 'ending';
       this.goGuard = this.time + 1; // a stray tap as the button changes shouldn't skip it
       this.ui.setGo({ enabled: true, label: 'Results', progress: 0 });
+      this.#sayVerdict();
       this.ui.setActiveCard(null);
       this.ui.setStage(this.mode === 'two' ? 'review' : null);
       return;
@@ -1426,6 +1497,19 @@ export class Game {
     }
     this.turn++;
     this.beginPlanning();
+  }
+
+  /**
+   * The verdict under the gauge once the fight is over: Victory! or Defeat
+   * against the computer; in a two-player game, who won, since both captains
+   * are reading the one screen.
+   */
+  #sayVerdict() {
+    const victor = this.#victor();
+    if (!victor) this.ui.setVerdict('No victor', 'draw');
+    else if (this.mode === 'two') this.ui.setVerdict(`${this.admiralOf(victor)} wins!`, 'win');
+    else if (victor === 'player') this.ui.setVerdict('Victory!', 'win');
+    else this.ui.setVerdict('Defeat', 'loss');
   }
 
   /**
@@ -1466,7 +1550,7 @@ export class Game {
     const men = this.ships.flatMap((s) => s.board.crew);
     const left = (team) => men.filter((c) => c.team === team && c.alive && !c.prisoner && !c.raft).length;
     const lines = [
-      `${p.name}: ${left(p.origin)} of ${p.complement} crew left. ${e.name}: ${left(e.origin)}.`,
+      `${p.name} (${classOf(p)}): ${left(p.origin)} of ${p.complement} crew left. ${e.name} (${classOf(e)}): ${left(e.origin)} of ${e.complement}.`,
       `The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.`,
     ];
     for (const s of [p, e]) {
@@ -1490,7 +1574,8 @@ export class Game {
       const who = this.mode === 'one' ? (team === 'player' ? 'Your squadron' : 'The enemy') : this.admiralOf(team);
       const prizes = this.ships.filter((s) => s.alive && s.team === team && s.origin !== team).map((s) => `the ${s.name}`);
       const sailing = prizes.length ? `, sailing ${prizes.join(' and ')} as ${prizes.length > 1 ? 'prizes' : 'a prize'}` : '';
-      lines.push(`${who}: ${afloat} of ${fleet.length} ships fighting${sailing}, ${hands} of ${of} hands left${prisoners ? `, ${prisoners} of them prisoners` : ''}.`);
+      const classes = fleet.map(classOf).join(', ').toLowerCase();
+      lines.push(`${who} (${classes}): ${afloat} of ${fleet.length} ships fighting${sailing}, ${hands} of ${of} hands left${prisoners ? `, ${prisoners} of them prisoners` : ''}.`);
     }
     lines.push(`The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.`);
     return lines;
@@ -1876,7 +1961,7 @@ export class Game {
    */
   #predictBearing(p, side) {
     const foes = this.#foesOf(p);
-    if (!p.orders[side] || !foes.length) return null;
+    if (!p.ordered(side, p.orders) || !p.board.batteries.includes(side) || !foes.length) return null;
     const ready = p.readyAt(side);
     const guesses = foes.map((e) => [e, commandFromUV(holdSpeedU(e), 0, e)]);
     for (let i = 0; i <= 60; i++) {
@@ -1909,14 +1994,15 @@ export class Game {
       const o = ship && this.overlays.get(ship);
       if (!o?.visible) continue;
       const reload = {};
-      const bearing = { port: this.#predictBearing(ship, 'port'), starboard: this.#predictBearing(ship, 'starboard') };
+      const bearing = Object.fromEntries(BATTERIES.map((side) => [side, this.#predictBearing(ship, side)]));
       // Show what the guns will look like at the end of the move.
-      for (const side of SIDES) {
+      for (const side of ship.board.batteries) {
         const t = bearing[side];
-        if (t != null) reload[side] = Math.max(0, (TURN_TIME - t) / GUNS.reload);
+        const full = ship.board.reloadTime;
+        if (t != null) reload[side] = Math.max(0, (TURN_TIME - t) / full);
         else {
           const left = ship.readyIn(side) - TURN_TIME;
-          reload[side] = left <= 0 ? 1 : Math.max(0, 1 - left / GUNS.reload);
+          reload[side] = left <= 0 ? 1 : Math.max(0, 1 - left / full);
         }
       }
       o.setPlan(ship.pose, ship.command, { worldPerPx: this.rig.worldPerPixel(), reload, range: this.#ranges(ship) });
@@ -1950,7 +2036,7 @@ export class Game {
         warn: b.sideGuns(side).some((g) => g.loaded && g.loaded !== p.ammo[side]),
         enabled: can,
         robot,
-        reload: ready ? 1 : Number.isFinite(wait) ? 1 - wait / GUNS.reload : 0,
+        reload: ready ? 1 : Number.isFinite(wait) ? 1 - wait / b.reloadTime : 0,
         count,
         ready: ready > 0,
       });
@@ -1962,9 +2048,9 @@ export class Game {
     });
   }
 
-  /** Drawn range of each battery, which depends on the shot chosen for it. */
+  /** Drawn range of each battery, which depends on the shot chosen for it (her bow guns' is always round shot's). */
   #ranges(ship) {
-    return { port: ammoRange(ship.ammo.port), starboard: ammoRange(ship.ammo.starboard) };
+    return { port: ammoRange(ship.ammo.port), starboard: ammoRange(ship.ammo.starboard), bow: ammoRange('round') };
   }
 
   /** Re-frame the battle after the panel opens or closes (and rescale the plan's handles). */
@@ -2415,10 +2501,7 @@ export class Game {
         if (!arc.visible) continue;
         arc.setRange(this.#ranges(s));
         arc.setPose(s.x, s.y, s.heading);
-        arc.setReload(
-          { port: s.reloadFraction('port'), starboard: s.reloadFraction('starboard') },
-          this.arcFade,
-        );
+        arc.setReload(Object.fromEntries(s.board.batteries.map((side) => [side, s.reloadFraction(side)])), this.arcFade);
       }
     });
 

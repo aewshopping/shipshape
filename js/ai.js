@@ -3,8 +3,11 @@
 //   1. decides which shot to load (never chain with an enemy's boat near:
 //      round shot stoves her in, grape cuts down the men at her oars),
 //   2. tries a fan of candidate manoeuvres against a few guesses of what the
-//      player will do, scoring the best firing moments, raking angles and
-//      ramming chances for both sides,
+//      player will do (each ship sailing by her own stats), scoring the best
+//      firing moments, raking angles and ramming chances for both sides; she
+//      lies at a range suited to her guns' weight (`AI_RANGE`), brings guns in
+//      her bow to bear by pointing at the enemy, and under oars lies still and
+//      pivots as readily as she sails,
 //   3. orders "fire as she bears" (one order for both batteries, as the
 //      player has) only when the first moment a battery would bear promises
 //      a worthwhile shot, or while an enemy's boat pulls within reach of her guns,
@@ -30,9 +33,9 @@
 // given his own orders; in one of his fleets it keeps her to the fleet's
 // course and only fights her guns and crew.
 
-import { GUNS, SHIP, SIDES, TURN_TIME, HIT_FACE, DUTIES, HOLD, AI_DUTIES, TRANSFER } from './config.js';
+import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER } from './config.js';
 import { minCrewOf } from './boarding.js';
-import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
+import { commandFromUV, holdSpeedU, poseAt, pivots } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace } from './hitbox.js';
 import { rangeMult, ammoRange, ramDamage } from './combat.js';
@@ -119,7 +122,7 @@ export function planDuties(me) {
   const b = me.board;
   const order = [...DUTIES];
   const gain = b.inflow - b.pumpCapacity;
-  const turnsLeft = gain > 0 ? (HOLD.capacity - b.water) / gain / TURN_TIME : Infinity;
+  const turnsLeft = gain > 0 ? (b.plan.hold - b.water) / gain / TURN_TIME : Infinity;
   const sinking = b.inflow > 0 && (b.floodFrac >= AI_DUTIES.sinkWater || turnsLeft < AI_DUTIES.sinkTurns || !b.workingPumps);
   const holed = b.inflow > 0 && (b.floodFrac >= AI_DUTIES.leakWater || b.inflow >= AI_DUTIES.leakInflow * b.pumpCapacity);
   if (sinking || holed || !b.workingPumps) {
@@ -197,7 +200,8 @@ function chooseAmmo(me, foe, boatNear = false) {
   const has = (kind) => SIDES.some((s) => me.ammo[s] === kind);
   const d = Math.hypot(foe.x - me.x, foe.y - me.y);
   let want = null;
-  const chain = has('chain')
+  // Chain shot finds nothing aloft on a ship that never stepped a mast.
+  const chain = !foe.board.masts.length ? false : has('chain')
     ? !(foe.sailFrac < 0.6 || foe.floodFrac > 0.6 || foe.speed < me.speed - 1) // one good chain broadside, then back to round
     : foe.sailFrac > 0.75 && foe.speed > me.speed + 2 && me.floodFrac <= foe.floodFrac;
   if (chain && !boatNear) {
@@ -234,13 +238,17 @@ function faceMult(to, from) {
   return 1;
 }
 
-/** How worthwhile a broadside of `ammo` from `side` would be right now (0 = no shot). */
-function shotValue(shooter, side, target, ammo, targetShip) {
+/**
+ * How worthwhile a broadside of `ammo` from `side` would be right now (0 = no
+ * shot). `bore`: the hole her guns' balls open against a medium gun's, which
+ * counts for half of what round shot is good for (the men it kills, the rest).
+ */
+function shotValue(shooter, side, target, ammo, targetShip, bore = 1) {
   const a = arcTarget(shooter, side, target, ammoRange(ammo));
   if (!a) return 0;
-  const useful = ammo === 'round' ? 1
+  const useful = ammo === 'round' ? (1 + bore) / 2
     : ammo === 'grape' ? (targetShip.crewFrac > 0.3 ? 0.9 : 0.4)
-    : targetShip.sailFrac > 0.6 ? 0.6 : 0.2;
+    : !targetShip.board.masts.length ? 0 : targetShip.sailFrac > 0.6 ? 0.6 : 0.2;
   return rangeMult(a.dist) * faceMult(target, shooter) * useful;
 }
 
@@ -248,7 +256,8 @@ function shotValue(shooter, side, target, ammo, targetShip) {
 function ramValue(a, b) {
   const fx = Math.cos(a.heading);
   const fy = Math.sin(a.heading);
-  const tip = { x: a.x + fx * 17, y: a.y + fy * 17, h: 2 };
+  const reach = (17 * (a.plan?.length ?? 34)) / 34; // her stem, from her middle
+  const tip = { x: a.x + fx * reach, y: a.y + fy * reach, h: 2 };
   if (!insideHull(b, tip.x, tip.y, 2)) return 0;
   const back = { x: tip.x - fx * 6, y: tip.y - fy * 6, h: 2 };
   const face = entryFace(b, back, tip);
@@ -288,9 +297,9 @@ function gunsOf(ship, memo) {
   let g = memo?.guns.get(ship);
   if (!g) {
     g = {
-      ready: { port: ship.readyAt('port'), starboard: ship.readyAt('starboard') },
+      ready: { port: ship.readyAt('port'), starboard: ship.readyAt('starboard'), bow: ship.readyAt('bow') },
       // A broadside is only as heavy as the guns that will be loaded for it.
-      power: { port: ship.board.firepower('port'), starboard: ship.board.firepower('starboard') },
+      power: { port: ship.board.firepower('port'), starboard: ship.board.firepower('starboard'), bow: ship.board.firepower('bow') },
     };
     memo?.guns.set(ship, g);
   }
@@ -302,8 +311,8 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
   let score = 0;
   let pm = me.pose;
   let pf = foe.pose;
-  const myBest = { port: 0, starboard: 0 };
-  const foeBest = { port: 0, starboard: 0 };
+  const myBest = { port: 0, starboard: 0, bow: 0 };
+  const foeBest = { port: 0, starboard: 0, bow: 0 };
   const { ready: myReady, power: myPower } = gunsOf(me, memo);
   const { ready: foeReady, power: foePower } = gunsOf(foe, memo);
   const mine = track(me, cmd, memo);
@@ -314,10 +323,10 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
     const t = i * dt;
     pm = mine[i - 1];
     pf = theirs[i - 1];
-    // Guns fire as they bear, so a side's shot is the first one it gets.
-    for (const side of SIDES) {
-      if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo[side], foe);
-      if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo[side], me);
+    // Guns fire as they bear, so a battery's shot is the first one it gets.
+    for (const side of BATTERIES) {
+      if (t >= myReady[side] && myBest[side] === 0) myBest[side] = shotValue(pm, side, pf, me.ammo[side], foe, me.board.bore(side));
+      if (t >= foeReady[side] && foeBest[side] === 0) foeBest[side] = shotValue(pf, side, pm, foe.ammo[side], me, foe.board.bore(side));
     }
     if (!rammed) {
       const r = ramValue(pm, pf);
@@ -328,8 +337,8 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
       if (r > 0) { score -= r * 0.8 * fear; gotRammed = true; }
     }
   }
-  // Assume both captains order every loaded broadside to fire as she bears.
-  for (const side of SIDES) {
+  // Assume both captains order every loaded battery to fire as she bears.
+  for (const side of BATTERIES) {
     score += 12 * aggression * myBest[side] * myPower[side];
     score -= threat * fear * foeBest[side] * foePower[side];
   }
@@ -339,21 +348,39 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
   const dx = pf.x - pm.x;
   const dy = pf.y - pm.y;
   const d = Math.hypot(dx, dy) || 1;
-  const ideal = GUNS.range * 0.45;
+  const ideal = GUNS.range * standOff(me);
   score -= Math.abs(d - ideal) * 0.05;
   // Hanging about out of range wins nothing: close the distance.
   if (d > GUNS.range * 0.9) score -= (d - GUNS.range * 0.9) * 0.2 * aggression;
   const rel = Math.atan2(dy, dx) - pm.heading;
   const abeam = Math.abs(Math.sin(rel));
-  if (d < GUNS.range) score += 3 * aggression * abeam * abeam;
+  // Her guns bear on the beam, or, the more of them are in her bow, dead ahead.
+  const bow = myPower.bow;
+  if (d < GUNS.range && !bow) score += 3 * aggression * abeam * abeam;
+  else if (d < GUNS.range) {
+    const broad = Math.max(myPower.port, myPower.starboard);
+    const ahead = Math.max(0, Math.cos(rel));
+    score += (3 * aggression * (abeam * abeam * broad + ahead * ahead * bow)) / (broad + bow);
+  }
   const relFoe = Math.atan2(-dy, -dx) - pf.heading;
   const exposed = Math.abs(Math.sin(relFoe));
   score -= 3 * fear * exposed * exposed;
   if (Math.cos(relFoe) < -0.8) score += 4 * aggression; // astern of them
   if (Math.cos(relFoe) > 0.85 && d < 60) score -= 3 * fear; // across their bows: ram danger
-  // Lying stopped makes a steady gun platform, but she can't turn to answer a threat.
-  score -= Math.max(0, SHIP.minSpeed - cmd.v1) * 0.4 * fear;
+  // Lying stopped makes a steady gun platform, but she can't turn to answer a threat (unless she turns on her oars).
+  if (!pivots(me)) score -= Math.max(0, (me.stats ?? SHIP).minSpeed - cmd.v1) * 0.4 * fear;
   return score;
+}
+
+/**
+ * The range she likes to lie at, as a share of `GUNS.range`, by her broadside guns' weight (`AI_RANGE`); a ship
+ * whose guns are all in her bow, by the heaviest of those.
+ */
+function standOff(me) {
+  const b = me.board;
+  if (b.guns.some((g) => g.side !== BOW)) return AI_RANGE[b.gunWeight];
+  const heaviest = Object.keys(GUN_WEIGHTS).filter((k) => b.guns.some((g) => g.w === GUN_WEIGHTS[k])).pop();
+  return AI_RANGE[heaviest ?? b.gunWeight];
 }
 
 /**
@@ -410,14 +437,14 @@ function planBoarding(me, foe, fleet = [me, foe], prize = null) {
  * time, and only when no ship bears.
  */
 function boatInReach(me, boats) {
-  const reach = GUNS.range + SHIP.length + TRANSFER.boatSpeed * TURN_TIME;
+  const reach = GUNS.range + me.plan.length + TRANSFER.boatSpeed * TURN_TIME;
   return boats.some((b) => b.alive && b.side !== me.side && Math.hypot(b.x - me.x, b.y - me.y) <= reach);
 }
 
 function planFire(me, cmd, foe, predictions, threshold) {
-  const orders = { port: false, starboard: false };
+  const orders = { port: false, starboard: false, bow: false };
   const steps = 30;
-  for (const side of SIDES) {
+  for (const side of me.board.batteries) {
     const ready = me.readyAt(side);
     if (!Number.isFinite(ready)) continue;
     let gain = 0;
@@ -426,7 +453,7 @@ function planFire(me, cmd, foe, predictions, threshold) {
       for (let i = 0; i <= steps; i++) {
         const t = (i / steps) * TURN_TIME;
         if (t < ready) continue;
-        const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo[side], foe);
+        const v = shotValue(poseAt(me.pose, cmd, t), side, poseAt(foe.pose, p.cmd, t), me.ammo[side], foe, me.board.bore(side));
         if (v > 0) {
           // Chain shot is judged by what it does to the rigging, not the hull.
           gain += p.weight * (v - threshold * (me.ammo[side] === 'chain' ? 0.5 : 1));
@@ -437,7 +464,8 @@ function planFire(me, cmd, foe, predictions, threshold) {
     }
     orders[side] = chance > 0 && gain > 0;
   }
-  const fire = orders.port || orders.starboard;
+  // One order fires every battery as she bears: her bow guns with her broadsides.
+  const fire = orders.port || orders.starboard || orders.bow;
   return { port: fire, starboard: fire };
 }
 

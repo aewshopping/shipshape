@@ -11,8 +11,8 @@
 // course passes close enough, she comes up to it, stops there and swings to
 // the line's heading; from the next turn she follows on.
 
-import { FLEET, DEPLOY, HULL, SHIP, TURN_TIME } from './config.js';
-import { commandFromUV, commandToward, followPath, maxTurnFor, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose } from './movement.js';
+import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
+import { commandFromUV, commandToward, followPath, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
 import { clamp, clamp01, lerp, wrapAngle } from './util.js';
 
@@ -22,8 +22,8 @@ import { clamp, clamp01, lerp, wrapAngle } from './util.js';
  * open water, then `ship`'s bow.
  */
 export function stationGap(ship) {
-  const len = (ship.stats ?? SHIP).length;
-  return -HULL.lines.stern + FLEET.gap * len + HULL.lines.stem;
+  const { length, lines } = ship.plan;
+  return -lines.stern + FLEET.gap * length + lines.stem;
 }
 
 /** Add a point to the end of a line on the sea, with its distance along it. */
@@ -79,7 +79,7 @@ function netTurn(path) {
 function likeAnOrder(ship, cmd) {
   const w = speedWindow(ship);
   const turn = netTurn(cmd.path);
-  const most = maxTurnFor((cmd.v0 + cmd.v1) / 2, ship.stats ?? SHIP) * steerFactor(ship);
+  const most = maxTurnFor((cmd.v0 + cmd.v1) / 2, ship.stats ?? SHIP, pivots(ship)) * steerFactor(ship);
   cmd.turn = turn;
   cmd.u = w.hi > w.lo ? clamp01((cmd.v1 - w.lo) / (w.hi - w.lo)) : 0.5;
   cmd.v = most > 1e-6 ? clamp(turn / most, -1, 1) : 0;
@@ -253,8 +253,9 @@ export class Line {
    * fleet can, so none is left astern, and while ships are still lining up
    * no faster than FLEET.formPace, so they can come up with her.
    */
-  pace() {
-    let v = Math.min(...this.ships.map((s) => s.topSpeed ?? (s.stats ?? SHIP).maxSpeed));
+  pace(heading = null) {
+    // Against the wind, on the heading she'll end on: the slowest on it sets the pace.
+    let v = Math.min(...this.ships.map((s) => (s.topSpeedAt ? s.topSpeedAt(heading) : (s.stats ?? SHIP).maxSpeed)));
     if (this.forming) v = Math.min(v, FLEET.formPace);
     return v;
   }
@@ -267,8 +268,9 @@ export class Line {
   #holdToPace() {
     const f = this.flag;
     const cmd = f.command;
-    const pace = this.pace();
-    if (cmd.path || cmd.v1 <= pace + 1e-6) return false;
+    if (cmd.path) return false;
+    const pace = this.pace(f.wind == null ? null : f.heading + cmd.turn);
+    if (cmd.v1 <= pace + 1e-6) return false;
     const w = speedWindow(f);
     const u = w.hi > w.lo ? clamp01((pace - w.lo) / (w.hi - w.lo)) : 0;
     f.command = commandFromUV(Math.min(cmd.u ?? 1, u), cmd.v ?? 0, f);
@@ -346,7 +348,7 @@ export class Line {
         Object.assign(ship, was);
         return;
       }
-      const v = Math.min(this.flag.speed, ship.topSpeed ?? this.flag.speed);
+      const v = Math.min(this.flag.speed, ship.topSpeedAt ? ship.topSpeedAt(ship.wind == null ? null : at.heading) : this.flag.speed);
       ship.speed = v;
       ship.ownSpeed = v;
       ship.inLine = true;
@@ -366,7 +368,7 @@ export class Line {
 function follow(ship, pts, from, at, way) {
   const w = speedWindow(ship);
   const v0 = w.v0;
-  const v1 = clamp(way + (FLEET.closeUp * (at - from)) / TURN_TIME, w.lo, w.hi);
+  let v1 = clamp(way + (FLEET.closeUp * (at - from)) / TURN_TIME, w.lo, w.hi);
   // Her own piece of the line, measured from where she is on it.
   const ahead = ((v0 + v1) / 2) * TURN_TIME + 60;
   const track = { pts: [] };
@@ -381,6 +383,11 @@ function follow(ship, pts, from, at, way) {
     // Nothing of the line ahead of her: straight on.
     const h = ship.heading;
     track.pts = [{ x: ship.x, y: ship.y, s: 0 }, { x: ship.x + Math.cos(h) * ahead, y: ship.y + Math.sin(h) * ahead, s: ahead }];
+  }
+  if (ship.wind != null && ship.topSpeedAt) {
+    // No more way than she can make on the heading the line leads her to.
+    const end = trackPose(track, ((v0 + v1) / 2) * TURN_TIME).heading;
+    v1 = Math.min(v1, Math.max(w.lo, ship.topSpeedAt(end) * (ship.pressing ? FLEET.press : 1)));
   }
   const cmd = { v0, v1, track };
   cmd.path = followPath(ship.pose, cmd, steerFactor(ship), ship.stats ?? SHIP);
@@ -575,7 +582,7 @@ export function deployZones(angle) {
 export function inZone(ship, zone) {
   const c = Math.cos(ship.heading);
   const s = Math.sin(ship.heading);
-  return HULL.outline.every(([lx, ly]) => zone.contains(ship.x + lx * c - ly * s, ship.y + lx * s + ly * c));
+  return ship.plan.outline.every(([lx, ly]) => zone.contains(ship.x + lx * c - ly * s, ship.y + lx * s + ly * c));
 }
 
 /** Whether `ship` lies clear of each of `others`, by DEPLOY.clear at least. */

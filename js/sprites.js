@@ -1,5 +1,5 @@
-// Every picture of a ship and what she carries, painted once when the game
-// loads and kept, each kind in one atlas: her deck lit for each of the 16
+// Every picture of a ship and what she carries, painted once, at first need,
+// and kept, each kind in one atlas: her deck lit for each of the 16
 // headings to the sun, in either side's colours; her rig over it, mast by
 // mast, in her own canvas, solid, with its braces; the shadows of hull and
 // rig; the water rising over her deck in four looks; her guns, lit for each heading; a stump and a mast gone by the
@@ -8,28 +8,38 @@
 // puffs of powder smoke. A frame only stamps these. The crew have their own
 // atlas (crewArt.js).
 //
-// She is a frigate: long and lean, a quarterdeck and a forecastle a step up
-// from her waist with ladders at each break, an open hatch with a stair down
-// into her hold and a grating over it forward, a lantern over her taffrail.
+// Each form of ship has her own pictures (`lookOf`, by her plan's key), drawn
+// to her deck plan: the frigate long and lean, a quarterdeck and a forecastle
+// a step up from her waist with ladders at each break, an open hatch with a
+// stair down into her hold and a grating over it forward, a lantern over her
+// taffrail; a flush-decked brig or sloop with none of the steps; a sloop's
+// one mast rigged fore and aft, her boom swung out over her side and a jib
+// forward. The frigate's are baked with the rest when the game loads; any
+// other's when she's first drawn. What every ship shares (her guns, holes,
+// colours and smoke) is in `ART`.
 //
 // Everything is painted at ART_UNIT pixels of art to a unit, from the ramps of
 // palette.js by name and tone, never fixed colours, so a night's palette can
 // be baked the same way. The shapes follow the deck plan's (shipboard.js and
 // config.js): her hull, masts, guns, pumps, ladders and wheel stand where the
 // rules say.
+//
+// A form's pictures are painted with `P`, her plan (deckPlan.js), as the
+// palette's ramps are with `R`.
 
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, BINS, SUN_UP, SUN_FLAT, hash } from './pixels.js';
-import { GUNS, MASTS, HELM, HOLD, HULL, DECK } from './config.js';
-import { deckHalfWidth } from './shipboard.js';
+import { FRIGATE_PLAN } from './deckPlan.js';
 
 const TAU = Math.PI * 2;
 let R = RAMPS; // the ramps being painted with
 
-/** Her deck plan's picture: the box round her (bowsprit to lantern, the yards and a fallen spar either side), her middle at (ox, oy). */
-export const SHIP_CELL = Object.freeze({ w: 232, h: 112, ox: 116, oy: 56 });
-/** Her rig's picture: the three masts with their yards, sails and braces. */
-export const RIG_CELL = Object.freeze({ w: 132, h: 84, ox: 75, oy: 42 });
+/** The frigate's deck plan's picture: the box round her (bowsprit to lantern, the yards and a fallen spar either side), her middle at (ox, oy). */
+const SHIP_CELL = Object.freeze({ w: 232, h: 112, ox: 116, oy: 56 });
+/** The frigate's rig's picture: the three masts with their yards, sails and braces. */
+const RIG_CELL = Object.freeze({ w: 132, h: 84, ox: 75, oy: 42 });
+/** How many forms' pictures are kept at once; the one longest undrawn is let go to make room (a battle has at most six). */
+const LOOKS_KEPT = 8;
 /** A gun, her muzzle toward +x, her trunnions at (ox, oy). */
 export const GUN_CELL = Object.freeze({ w: 16, h: 8, ox: 7, oy: 4 });
 /**
@@ -54,7 +64,7 @@ export const floodLimit = (k) => (k ? (FLOOD_STAGES[k - 1].step / 8) * 1.05 : -I
 export const SCAR = Object.freeze({ w: 16, h: 12, kinds: 6 });
 export const HOLE = Object.freeze({ w: 8, h: 8 });
 /** Her ensign, streaming aft and to port from its staff, whose foot is the picture's bottom right pixel; the staff stands at `at` (units) on her port quarter, clear of the lantern. */
-export const ENSIGN = Object.freeze({ w: 18, h: 13, frames: 4, at: Object.freeze([-16.1, -1.4]) });
+export const ENSIGN = Object.freeze({ w: 18, h: 13, frames: 4, at: Object.freeze([0.4, -1.4]) }); // `at` forward of her stern, and to port
 /** Her pennant, streaming aft from the main masthead, its hoist at the right, its middle row at `mid`. */
 export const PENNANT = Object.freeze({ w: 30, h: 7, frames: 4, mid: 3 });
 export const BOAT_PENNANT = Object.freeze({ w: 12, h: 3, frames: 4 });
@@ -72,23 +82,31 @@ const TEAMS = Object.keys(TEAM_RAMP);
 
 /** How far her sails belly forward of the yard at their middle, in units. */
 const BELLY = 2.6 * 0.9;
-
-/** Her lines (config.js): where her stern and stem are. */
-const LINES = HULL.lines;
+/** A sail rigged fore and aft, running: its boom swung out over her port side this many times its mast's `yard`, the sail bellied forward of it by `belly` of a square sail's; the jib forward of her mast spreads `jib` units to starboard. */
+const FORE_AFT = Object.freeze({ spread: 1.6, belly: 0.7, jib: 1.5 });
 
 /** Whether a point of her deck is on the quarterdeck or forecastle, a step above her waist. */
-const raisedAt = (lx) => lx < DECK.quarterdeck || lx > DECK.forecastle;
+const raisedAt = (P, lx) => P.levelOf(lx) !== 0;
 
-/** What was baked, once it has been (`bake`). */
+/** What was baked, once it has been (`bake`): the pictures every ship shares. */
 export const ART = { ready: false };
+/** Each form's pictures, by her plan's key, the last drawn last (`lookOf`). */
+const LOOKS = new Map();
+
+/** Let go of a form's pictures: its canvases are emptied at once, so a phone needn't wait for them to be collected. */
+function drop(look) {
+  for (const key of ['decks', 'rigs', 'extras']) look[key].width = look[key].height = 0;
+}
 
 // A change of light: what was baked in the old one is painted afresh at its next use. The old sheets are let
 // go whole (they're painted only at the start of a battle, so there are never more than two lots).
 onRelight(() => {
-  for (const key of ['decks', 'rigs', 'extras', 'bits', 'colours', 'puffs']) {
+  for (const key of ['bits', 'colours', 'puffs']) {
     if (ART[key]) ART[key].width = ART[key].height = 0;
     delete ART[key];
   }
+  for (const look of LOOKS.values()) drop(look);
+  LOOKS.clear();
   ART.ready = false;
 });
 
@@ -150,10 +168,11 @@ function swell(lx, ly, k) {
  * from 0 to about 1: it shows first in the waist, low amidships, and creeps
  * out toward her rails and up onto the quarterdeck and forecastle last.
  */
-export function floodsAt(lx, ly) {
-  const hw = Math.max(0.5, deckHalfWidth(lx));
-  const raised = raisedAt(lx) ? 0.12 : 0;
-  return 0.5 * Math.abs(lx - 1) / 17 + 0.25 * Math.abs(ly) / hw + raised + 0.28 * swell(lx, ly, 9) - 0.05;
+export function floodsAt(P, lx, ly) {
+  const hw = Math.max(0.5, P.halfWidth(lx));
+  const raised = raisedAt(P, lx) ? 0.12 : 0;
+  const ox = P.length / FRIGATE_PLAN.length; // the frigate's waist is low about a unit forward of her middle
+  return 0.5 * Math.abs(lx - ox) / (17 * ox) + 0.25 * Math.abs(ly) / hw + raised + 0.28 * swell(lx, ly, 9) - 0.05;
 }
 
 /**
@@ -180,9 +199,6 @@ function pumpAt(dx, dy, turn, sx, sy) {
   return null;
 }
 
-/** The ladders at the breaks of her raised decks, each running down toward the waist. */
-const LADDERS = DECK.ladders.map(([x, y, dir]) => ({ x, y, dir }));
-
 /**
  * What her deck shows at pixel (i, j) of her picture, (lx, ly) of her own
  * frame, lit by a sun toward (sx, sy): [ramp, tone, bare] (bare: open
@@ -190,10 +206,12 @@ const LADDERS = DECK.ladders.map(([x, y, dir]) => ({ x, y, dir }));
  * sea. `rail` is her side's ramp. `awash`: her hold all but full, water stands
  * in her hatch and under her grating. Her masts stand up through it; her sails
  * are her rig; the wheel, her guns and the shot by them stand on it upright
- * (shipArt.js).
+ * (shipArt.js). `P`: her plan.
  */
-function deckAt(i, j, lx, ly, sx, sy, rail, awash = false) {
-  const hw = deckHalfWidth(lx);
+function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
+  const hw = P.halfWidth(lx);
+  const LINES = P.lines;
+  const DECK = P.deck;
   if (lx < LINES.stern || lx > LINES.stem) {
     // The bowsprit run out over her stem, her gilded figurehead under it.
     if (lx > LINES.stem - 0.3 && lx < LINES.stem + 3.6 && Math.abs(ly) < 0.22) return ['wood', ly * sy > 0 ? 5 : 3];
@@ -208,18 +226,19 @@ function deckAt(i, j, lx, ly, sx, sy, rail, awash = false) {
     d = lx - LINES.stern;
     lean = -sx;
   } else {
-    const slope = (deckHalfWidth(lx + 0.1) - deckHalfWidth(lx - 0.1)) / 0.2;
+    const slope = (P.halfWidth(lx + 0.1) - P.halfWidth(lx - 0.1)) / 0.2;
     lean = (-slope * sx + Math.sign(ly) * sy) / Math.hypot(slope, 1);
   }
   if (d < 0.2) return [rail, lean > 0.3 ? 3 : lean < -0.3 ? 1 : 2];
   if (d < 0.55) {
-    // A gunport through her bulwark where each gun runs out.
-    if (lx - LINES.stern > 0.5) for (const gx of GUNS.xs) if (Math.abs(lx - gx) < 0.32) return ['wood', 0];
+    // A gunport through her bulwark where each gun runs out, a bow gun's through her bow.
+    if (lx - LINES.stern > 0.5) for (const gx of P.guns) if (Math.abs(lx - gx) < 0.32) return ['wood', 0];
+    for (const g of P.bowGuns) if (lx > g.x && Math.abs(ly - g.y) < 0.32) return ['wood', 0];
     return ['wood', lean > 0.3 ? 2 : 3]; // the inside of her bulwark, in shade on the sun's side
   }
-  const raised = raisedAt(lx);
+  const raised = raisedAt(P, lx);
   // Ladders at the breaks: treads stepping down toward the waist, stringers either side.
-  for (const L of LADDERS) {
+  for (const L of P.ladders) {
     const along = (lx - L.x) * L.dir;
     if (along >= -0.05 && along < DECK.ladderRun && Math.abs(ly - L.y) < 0.75) {
       if (Math.abs(ly - L.y) > 0.58) return ['wood', 1];
@@ -238,7 +257,7 @@ function deckAt(i, j, lx, ly, sx, sy, rail, awash = false) {
   if (lean > 0.3 && d < 0.85) return ['wood', 2];
   // The main hatch, open, a stair going down toward her bow into the dark of her hold.
   const H = DECK.hatch;
-  const hx = lx - (H.x - H.l / 2);
+  const hx = H ? lx - (H.x - H.l / 2) : -1;
   if (hx > 0 && hx < H.l && Math.abs(ly) < H.w / 2) {
     const e = Math.min(hx, H.l - hx, H.w / 2 - Math.abs(ly));
     if (e < 0.22) return ['wood', (ly * sy > 0 && e === H.w / 2 - Math.abs(ly)) || hx < 0.22 ? 1 : 4];
@@ -252,7 +271,7 @@ function deckAt(i, j, lx, ly, sx, sy, rail, awash = false) {
   }
   // The grating: a coaming round a dark hole, bars across it athwartships and four carlings fore and aft.
   const G = DECK.grating;
-  const gx = lx - (G.x - G.l / 2);
+  const gx = G ? lx - (G.x - G.l / 2) : -1;
   if (gx > 0 && gx < G.l && Math.abs(ly) < G.w / 2) {
     const e = Math.min(gx, G.l - gx, G.w / 2 - Math.abs(ly));
     if (e < 0.22) return ['wood', ly * sy > 0 && e === G.w / 2 - Math.abs(ly) ? 4 : 1];
@@ -262,7 +281,7 @@ function deckAt(i, j, lx, ly, sx, sy, rail, awash = false) {
     if (bar === 2) return awash ? ['sea', 2] : ['ink', 0];
     return ['wood', bar === 0 ? 4 : 2];
   }
-  for (const m of MASTS) {
+  for (const m of P.masts) {
     const dx = lx - m.x;
     if (dx * dx + ly * ly < 0.42) {
       const lit = (dx * sx + ly * sy) / 0.65;
@@ -270,9 +289,9 @@ function deckAt(i, j, lx, ly, sx, sy, rail, awash = false) {
     }
   }
   // The wheel stands upright among the men (shipArt.js); on her deck only the dark foot of its stand, and the binnacle forward of it.
-  if (Math.abs(lx - HELM.x) < 0.2 && Math.abs(ly) < 0.3) return ['wood', 0];
-  if (Math.abs(lx - HELM.x - 0.9) < 0.3 && Math.abs(ly) < 0.3) return ['gold', 1];
-  for (const [px, py, turn] of HOLD.pumps) {
+  if (Math.abs(lx - P.helm.x) < 0.2 && Math.abs(ly) < 0.3) return ['wood', 0];
+  if (Math.abs(lx - P.helm.x - 0.9) < 0.3 && Math.abs(ly) < 0.3) return ['gold', 1];
+  for (const [px, py, turn] of P.pumps) {
     const q = pumpAt(lx - px, ly - py, turn, sx, sy);
     if (q) return q;
   }
@@ -296,17 +315,17 @@ function lantern(ctx, x, y) {
   put('gold', 3, -3, -3, 2, 1);
   put('ink', 0, -1, -4, 2, 1);
 }
-/** Where her lantern hangs, in units: on her centreline, over the taffrail. */
-export const LANTERN_X = LINES.stern - 0.9;
+/** Where her lantern hangs, in units of her own frame (`plan`'s): on her centreline, over the taffrail. */
+export const lanternX = (plan) => plan.lines.stern - 0.9;
 
 /** Whether her plan is bare planking at each pixel of her picture (the same in any light). */
-function bareMask() {
-  const { w, h } = SHIP_CELL;
+function bareMask(P, S) {
+  const { w, h } = S;
   const mask = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
-      const [lx, ly] = local(SHIP_CELL, i, j);
-      const m = deckAt(i, j, lx, ly, 1, 0, 'blue');
+      const [lx, ly] = local(S, i, j);
+      const m = deckAt(P, i, j, lx, ly, 1, 0, 'blue');
       if (m?.[2]) mask[j * w + i] = 1;
     }
   }
@@ -315,22 +334,40 @@ function bareMask() {
 
 // ---------------------------------------------------------------- her rig
 
+/** Whether her masts are square rigged, their yards across her; else each carries a sail fore and aft, swung out to port. */
+const squareRigged = (P) => P.rig === 'square';
+
+/** How far a fore-and-aft sail's boom reaches out over her port side, in units. */
+const spreadOf = (m) => m.yard * FORE_AFT.spread;
+
 /**
  * Her rig at (lx, ly) for mast `m`: the top, the yard straight across her,
  * and the sail from it, solid canvas bellied forward by the wind from astern,
- * lit where it faces the sun, its seams and foot a shade darker.
+ * lit where it faces the sun, its seams and foot a shade darker. Rigged fore
+ * and aft, the boom and its sail are swung out square over her port side
+ * before the wind, and a sloop's jib runs from her mast to the end of her
+ * bowsprit, bellied out to starboard.
  */
-function rigAt(lx, ly, m, sx, sy, sail) {
+function rigAt(P, lx, ly, m, sx, sy, sail) {
   const dx = lx - m.x;
-  const yh = m.yard;
   if (Math.abs(dx) < 0.8 && Math.abs(ly) < 0.7) {
     if (dx * dx + ly * ly < 0.12) return ['wood', dx * sx + ly * sy > 0.1 ? 5 : 4];
     return ['wood', Math.abs(ly) > 0.5 || Math.abs(dx) > 0.62 ? 1 : 3];
   }
-  if (Math.abs(ly) < yh + 0.35 && dx > -0.55 && dx < -0.25) return ['wood', Math.abs(ly) > yh ? 1 : 2];
-  if (Math.abs(ly) >= yh) return null;
-  const u = ly / yh;
-  const front = -0.3 + BELLY * Math.sqrt(1 - u * u);
+  let yh = m.yard;
+  let v = ly; // across the canvas, from its middle
+  let belly = BELLY;
+  if (!squareRigged(P)) {
+    const span = spreadOf(m);
+    if (ly < 0.35 && ly > -span - 0.35 && dx > -0.55 && dx < -0.25) return ['wood', ly < -span || ly > 0 ? 1 : 2];
+    if (P.rig === 'fore' && ly >= 0) return jibAt(P, lx, ly, m, sx, sy, sail);
+    yh = span / 2;
+    v = ly + yh;
+    belly = BELLY * FORE_AFT.belly;
+  } else if (Math.abs(ly) < yh + 0.35 && dx > -0.55 && dx < -0.25) return ['wood', Math.abs(ly) > yh ? 1 : 2];
+  if (Math.abs(v) >= yh) return null;
+  const u = v / yh;
+  const front = -0.3 + belly * Math.sqrt(1 - u * u);
   if (dx < -0.3 || dx > front) return null;
   const w = -u * sy - 0.3 * sx; // below zero where the canvas faces the sun
   let t = w < -0.3 ? 3 : w < 0.3 ? 2 : 1;
@@ -339,23 +376,52 @@ function rigAt(lx, ly, m, sx, sy, sail) {
   return [sail, t];
 }
 
+/** Where mast `m`'s canvas spreads across her at full sail, in units [port, starboard], and how far forward its belly comes, for the planned end of a move (shipArt.js). */
+export function sailSpan(plan, m) {
+  if (squareRigged(plan)) return { from: -m.yard, to: m.yard, belly: 1 };
+  return { from: -spreadOf(m), to: 0, belly: FORE_AFT.belly };
+}
+
+/** Where her jib runs, in units fore and aft: from just forward of her mast to the end of her bowsprit. */
+const jibSpan = (P, m) => [m.x + 0.9, P.lines.stem + 3.3];
+
+/** Her jib at (lx, ly), ly to starboard of her centreline: a long narrow sail, fullest a third of the way out, lit where it faces the sun. */
+function jibAt(P, lx, ly, m, sx, sy, sail) {
+  const [x0, x1] = jibSpan(P, m);
+  const t = (lx - x0) / (x1 - x0);
+  if (t <= 0 || t >= 1) return null;
+  const w = FORE_AFT.jib * Math.sin(Math.PI * t ** 0.75);
+  if (ly >= w) return null;
+  if (ly < 0.15) return ['wood', 1]; // the stay it's hanked to
+  const lit = ly / w * sy + 0.3 * sx;
+  let tone = lit > 0.3 ? 1 : lit > -0.3 ? 2 : 3;
+  if (w - ly < 0.18) tone = Math.max(0, tone - 1);
+  return [sail, tone];
+}
+
 /** Her rig at (lx, ly): the first mast that has anything there. */
-function rigOf(lx, ly, sx, sy, sail) {
-  for (const m of MASTS) {
-    const q = rigAt(lx, ly, m, sx, sy, sail);
+function rigOf(P, lx, ly, sx, sy, sail) {
+  for (const m of P.masts) {
+    const q = rigAt(P, lx, ly, m, sx, sy, sail);
     if (q) return q;
   }
   return null;
 }
 
-/** Where each mast's braces run, in units: from each yardarm aft at a slant to her rail. */
-const BRACES = MASTS.flatMap((m) => [-1, 1].map((s) => [m.x - 0.4, s * (m.yard + 0.3), m.x - 3.4, s * (deckHalfWidth(m.x - 3.4) - 0.1)]));
+/**
+ * Where each mast's braces run, in units: from each yardarm aft at a slant to
+ * her rail; rigged fore and aft, the sheet from the end of the boom to her
+ * port quarter.
+ */
+function bracesOf(P) {
+  if (!squareRigged(P)) return P.masts.map((m) => [m.x - 0.4, -(spreadOf(m) + 0.3), m.x - 3.4, -(P.halfWidth(m.x - 3.4) - 0.1)]);
+  return P.masts.flatMap((m) => [-1, 1].map((s) => [m.x - 0.4, s * (m.yard + 0.3), m.x - 3.4, s * (P.halfWidth(m.x - 3.4) - 0.1)]));
+}
 
-/** The braces in her rig's picture at (x, y): a rope a pixel wide, a lighter brown than the spars. */
-function braces(ctx, x, y) {
-  const C = RIG_CELL;
+/** The braces in her rig's picture (cell `C`) at (x, y): a rope a pixel wide, a lighter brown than the spars. */
+function braces(P, C, ctx, x, y) {
   ctx.fillStyle = ink('wood', 1);
-  for (const [ax, ay, bx, by] of BRACES) {
+  for (const [ax, ay, bx, by] of bracesOf(P)) {
     const [x0, y0] = [C.ox + ax * U, C.oy + ay * U];
     const [x1, y1] = [C.ox + bx * U, C.oy + by * U];
     const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
@@ -364,21 +430,31 @@ function braces(ctx, x, y) {
 }
 
 /**
- * Where each mast's part of her rig lies in its picture, in pixels: `rope`,
- * the columns of her yard and braces, and `top`, the box of her masthead,
- * always drawn whole; `sail`, the columns of the canvas forward of the yard,
- * cut down from its ends as the canvas is shot away.
+ * Where each mast's part of her rig lies in its picture (cell `C`), in
+ * pixels: `rope`, the columns of her yard and braces, and `top`, the box of
+ * her masthead, always drawn whole; `sail`, the columns of the canvas forward
+ * of the yard, cut down from its ends as the canvas is shot away (`rows`:
+ * the rows of it left at `cloth`, a share of it whole, or null for none); and `jib`, the box of
+ * a sloop's jib, drawn whole while her mast stands.
  */
-export const RIG_PARTS = MASTS.map((m) => {
-  const C = RIG_CELL;
-  const s0 = Math.ceil(C.ox + (m.x - 0.25) * U - 0.5);
-  const th = Math.ceil(0.75 * U);
-  return {
-    rope: [Math.floor(C.ox + (m.x - 3.6) * U), s0],
-    top: [Math.floor(C.ox + (m.x - 0.85) * U), Math.ceil(C.ox + (m.x + 0.85) * U), C.oy - th, C.oy + th],
-    sail: [s0, Math.ceil(C.ox + (m.x - 0.3 + BELLY) * U) + 1],
-  };
-});
+function rigParts(P, C) {
+  const square = squareRigged(P);
+  return P.masts.map((m) => {
+    const s0 = Math.ceil(C.ox + (m.x - 0.25) * U - 0.5);
+    const th = Math.ceil(0.75 * U);
+    const belly = square ? BELLY : BELLY * FORE_AFT.belly;
+    const [j0, j1] = jibSpan(P, m);
+    return {
+      rope: [Math.floor(C.ox + (m.x - 3.6) * U), s0],
+      top: [Math.floor(C.ox + (m.x - 0.85) * U), Math.ceil(C.ox + (m.x + 0.85) * U), C.oy - th, C.oy + th],
+      sail: [s0, Math.ceil(C.ox + (m.x - 0.3 + belly) * U) + 1],
+      rows: square
+        ? (cloth) => { const half = Math.ceil(m.yard * cloth * U); return half >= 1 ? [Math.max(0, C.oy - half), Math.min(C.h, C.oy + half)] : null; }
+        : (cloth) => { const out = Math.ceil(spreadOf(m) * cloth * U); return out >= 1 ? [Math.max(0, C.oy - out), C.oy + 1] : null; },
+      jib: P.rig === 'fore' ? [Math.floor(C.ox + j0 * U), Math.min(C.w, Math.ceil(C.ox + j1 * U)), C.oy, Math.min(C.h, C.oy + Math.ceil(FORE_AFT.jib * U) + 1)] : null,
+    };
+  });
+}
 
 // ---------------------------------------------------------------- fallen masts, stumps, wrecks
 
@@ -388,9 +464,8 @@ export const RIG_PARTS = MASTS.map((m) => {
  * the rail, the yard across it and the sail crumpled in folds beyond, the
  * shrouds trailing back to her chains.
  */
-function fallenAt(dx, ly, m, side, sail) {
-  const ex = 2.4;
-  const ey = side * 9.2;
+function fallenAt(P, dx, ly, m, side, sail) {
+  const [ex, ey] = fallReach(P, side);
   const len = Math.hypot(ex, ey);
   const ux = ex / len;
   const uy = ey / len;
@@ -419,6 +494,12 @@ function fallenAt(dx, ly, m, side, sail) {
     }
   }
   return null;
+}
+
+/** How far a mast gone by the board lies out from where she stood, in units forward and to `side`: further out from a broader ship, whose masts stand taller. */
+function fallReach(P, side) {
+  const k = P.lines.beam / FRIGATE_PLAN.lines.beam;
+  return [2.4 * k, side * 9.2 * k];
 }
 
 /** The stump of a mast shot away: splintered, dark (9 by 9, its middle at 4, 4). */
@@ -669,16 +750,37 @@ function bakePuffs() {
 // ---------------------------------------------------------------- the bake
 
 /**
- * Paint every picture (once; `ramps`, the palette to paint with). Rows of
- * the ship atlas: each side's deck lit for each bin; of the rig atlas, each
- * side's canvas lit for each bin.
+ * The boxes of a form's pictures, in pixels: her deck's (`ship`), with room
+ * for her bowsprit, her lantern and a mast gone by the board either side, and
+ * her rig's (`rig`), her yards, booms, braces and a jib. The frigate's are
+ * the sizes they've always been.
  */
-export function bake(ramps = RAMPS) {
-  if (ART.ready) return ART;
-  const t0 = performance.now();
-  R = ramps;
-  const S = SHIP_CELL;
-  const lanternAt = [Math.round(S.ox + LANTERN_X * U), S.oy];
+function cellsOf(P) {
+  if (P === FRIGATE_PLAN) return { ship: SHIP_CELL, rig: RIG_CELL };
+  const L = P.lines;
+  const fall = fallReach(P, 1);
+  const yards = P.masts.map((m) => (squareRigged(P) ? m.yard : spreadOf(m)));
+  const ox = Math.ceil((-L.stern + 2) * U);
+  const oy = Math.ceil((Math.max(L.beam, fall[1]) + 1) * U);
+  const ship = { w: ox + Math.ceil((L.stem + 4.2) * U), h: 2 * oy, ox, oy };
+  const xs = P.masts.map((m) => m.x);
+  const rx = Math.ceil((3.6 + 0.6 - Math.min(0, ...xs)) * U);
+  const fore = Math.max(0, ...xs) + BELLY + 1;
+  const ry = Math.ceil((Math.max(1, ...yards) + 0.8) * U);
+  const rig = { w: rx + Math.ceil((P.rig === 'fore' ? Math.max(fore, L.stem + 3.6) : fore) * U), h: 2 * ry, ox: rx, oy: ry };
+  return { ship, rig };
+}
+
+/**
+ * Paint a form's pictures (`P`, her plan) in the ramps being painted with.
+ * Rows of the deck atlas: each side's deck lit for each bin; of the rig atlas,
+ * each side's canvas lit for each bin. The extras: her hull's shadow and her
+ * rig's, the water over her deck in its looks, then her masts gone by the
+ * board for each side's canvas, to either side, a row of them for each side.
+ */
+function paintLook(P) {
+  const { ship: S, rig: C } = cellsOf(P);
+  const lanternAt = [Math.round(S.ox + lanternX(P) * U), S.oy];
   // Her deck, for each side's colours and each bin, her lantern over the taffrail.
   const decks = canvas(S.w * BINS, S.h * TEAMS.length);
   const dctx = decks.getContext('2d');
@@ -687,13 +789,12 @@ export function bake(ramps = RAMPS) {
       const [sx, sy] = sunFor(b);
       paint(dctx, b * S.w, row * S.h, S.w, S.h, (i, j) => {
         const [lx, ly] = local(S, i, j);
-        return deckAt(i, j, lx, ly, sx, sy, TEAM_RAMP[team]);
+        return deckAt(P, i, j, lx, ly, sx, sy, TEAM_RAMP[team]);
       });
       lantern(dctx, b * S.w + lanternAt[0], row * S.h + lanternAt[1]);
     }
   });
   // Her rig, for each side's canvas and each bin, with its braces.
-  const C = RIG_CELL;
   const rigs = canvas(C.w * BINS, C.h * TEAMS.length);
   const rctx = rigs.getContext('2d');
   TEAMS.forEach((team, ti) => {
@@ -701,55 +802,114 @@ export function bake(ramps = RAMPS) {
       const [sx, sy] = sunFor(b);
       paint(rctx, b * C.w, ti * C.h, C.w, C.h, (i, j) => {
         const [lx, ly] = local(C, i, j);
-        return rigOf(lx, ly, sx, sy, SAIL_RAMP[team]);
+        return rigOf(P, lx, ly, sx, sy, SAIL_RAMP[team]);
       });
-      braces(rctx, b * C.w, ti * C.h);
+      braces(P, C, rctx, b * C.w, ti * C.h);
     }
   });
-  // Shadows: of her hull, and of her rig; the water over her deck in its
-  // looks; the masts gone by the board for each side's canvas, to either side.
-  const extras = canvas(S.w * (2 + FLOODS), S.h * (1 + MASTS.length * 2 * TEAMS.length));
+  const across = 2 + FLOODS; // cells a row of the extras
+  const fallen = P.masts.length * 2; // fallen masts a side's colours
+  const extras = canvas(Math.max(S.w * across, S.w + C.w), S.h * (1 + TEAMS.length * Math.ceil(fallen / across)));
   const ectx = extras.getContext('2d');
   paint(ectx, 0, 0, S.w, S.h, (i, j) => {
     const [lx, ly] = local(S, i, j);
-    return deckAt(i, j, lx, ly, 1, 0, 'blue') ? ['sea', 2] : null;
+    return deckAt(P, i, j, lx, ly, 1, 0, 'blue') ? ['sea', 2] : null;
   });
   paint(ectx, S.w, 0, C.w, C.h, (i, j) => {
     const [lx, ly] = local(C, i, j);
-    return rigOf(lx, ly, 1, 0, 'canvas') ? ['sea', 2] : null;
+    return rigOf(P, lx, ly, 1, 0, 'canvas') ? ['sea', 2] : null;
   });
   for (let k = 1; k <= FLOODS; k++) {
     const lim = floodLimit(k);
     const awash = k === FLOODS;
     paint(ectx, (1 + k) * S.w, 0, S.w, S.h, (i, j) => {
       const [lx, ly] = local(S, i, j);
-      const m = deckAt(i, j, lx, ly, 1, 0, 'blue');
+      const m = deckAt(P, i, j, lx, ly, 1, 0, 'blue');
       if (awash && m && m[0] !== 'sea') {
-        const wet = deckAt(i, j, lx, ly, 1, 0, 'blue', true);
+        const wet = deckAt(P, i, j, lx, ly, 1, 0, 'blue', true);
         if (wet[0] === 'sea') return wet; // the water standing in her hatch and grating
       }
       if (!m?.[2]) return null;
-      const d = lim - floodsAt(lx, ly);
+      const d = lim - floodsAt(P, lx, ly);
       if (d < -0.06) return null;
       if (d < 0) return ['wood', m[1] - 1]; // her boards dark with the wet beyond its edge
       if (hash(i, j, 77) < 0.015) return ['sea', 5];
       return ['sea', d > 0.16 ? 2 : 3];
     });
   }
+  const fallenAtCell = (ti, mi, side) => {
+    const n = mi * 2 + (side > 0 ? 1 : 0);
+    return [(n % across) * S.w, (1 + ti * Math.ceil(fallen / across) + Math.floor(n / across)) * S.h];
+  };
   TEAMS.forEach((team, ti) => {
-    MASTS.forEach((mast, mi) => {
+    P.masts.forEach((mast, mi) => {
       const m = { ...mast, id: mi };
-      [-1, 1].forEach((side, si) => {
-        const row = 1 + (ti * MASTS.length + mi) * 2 + si;
-        paint(ectx, 0, row * S.h, S.w, S.h, (i, j) => {
+      [-1, 1].forEach((side) => {
+        const [x, y] = fallenAtCell(ti, mi, side);
+        paint(ectx, x, y, S.w, S.h, (i, j) => {
           const [lx, ly] = local(S, i, j);
-          return fallenAt(lx - m.x, ly, m, side, SAIL_RAMP[team]);
+          return fallenAt(P, lx - m.x, ly, m, side, SAIL_RAMP[team]);
         });
       });
     });
   });
-  // Small things: guns lit for each bin, a wrecked gun, a stump, a wrecked
-  // pump, the holes, and the scars of shot through her rail (port flipped).
+  const main = P.masts.findIndex((m) => m.name === 'Mainmast');
+  return {
+    key: P.key,
+    cell: S,
+    rigCell: C,
+    rigParts: rigParts(P, C),
+    decks,
+    deckRow: Object.fromEntries(TEAMS.map((t, i) => [t, i * S.h])),
+    rigs,
+    rigRow: Object.fromEntries(TEAMS.map((t, i) => [t, i * C.h])),
+    extras,
+    hullShadow: [0, 0],
+    rigShadow: [S.w, 0],
+    floodX: (k) => (1 + k) * S.w,
+    fallen: (team, mast, side) => fallenAtCell(TEAMS.indexOf(team), mast, side),
+    bare: bareMask(P, S),
+    /** Where her ensign's staff stands, in units of her own frame. */
+    ensign: [P.lines.stern + ENSIGN.at[0], ENSIGN.at[1]],
+    /** The mast her pennant flies from: her mainmast, or her only one. */
+    pennant: main >= 0 ? main : 0,
+  };
+}
+
+/** A form's pictures (`plan`, her deck plan), painted at first need and kept, the longest undrawn let go when too many are kept. */
+export function lookOf(plan, ramps = RAMPS) {
+  let look = LOOKS.get(plan.key);
+  if (look) {
+    LOOKS.delete(plan.key);
+    LOOKS.set(plan.key, look); // the last drawn last
+    return look;
+  }
+  const t0 = performance.now();
+  const was = R;
+  R = ramps;
+  look = paintLook(plan);
+  R = was;
+  look.ms = performance.now() - t0;
+  LOOKS.set(plan.key, look);
+  while (LOOKS.size > LOOKS_KEPT) {
+    const [key, old] = LOOKS.entries().next().value;
+    drop(old);
+    LOOKS.delete(key);
+  }
+  return look;
+}
+
+/**
+ * Paint every picture every ship shares (once; `ramps`, the palette to paint
+ * with), and the frigate's own: her guns lit for each bin, a wrecked gun, a
+ * stump, a wrecked pump, the holes, the scars of shot through her rail (port
+ * flipped), her colours and the smoke.
+ */
+export function bake(ramps = RAMPS) {
+  if (ART.ready) return ART;
+  const t0 = performance.now();
+  R = ramps;
+  lookOf(FRIGATE_PLAN, ramps);
   const G = GUN_CELL;
   const bits = canvas(Math.max(G.w * BINS, SCAR.w * SCAR.kinds), G.h * 2 + 10 + HOLE.h + SCAR.h * 2);
   const bctx = bits.getContext('2d');
@@ -770,15 +930,6 @@ export function bake(ramps = RAMPS) {
     paint(bctx, v * SCAR.w, scarY + SCAR.h, SCAR.w, SCAR.h, (i, j) => px.get((SCAR.h - 1 - j) * SCAR.w + i) ?? null);
   }
   Object.assign(ART, {
-    decks,
-    deckRow: Object.fromEntries(TEAMS.map((t, i) => [t, i * S.h])),
-    rigs,
-    rigRow: Object.fromEntries(TEAMS.map((t, i) => [t, i * C.h])),
-    extras,
-    hullShadow: [0, 0],
-    rigShadow: [S.w, 0],
-    floodX: (k) => (1 + k) * S.w,
-    fallen: (team, mast, side) => [0, (1 + (TEAMS.indexOf(team) * MASTS.length + mast) * 2 + (side > 0 ? 1 : 0)) * S.h],
     bits,
     gunY: 0,
     wreckY: G.h,
@@ -786,7 +937,6 @@ export function bake(ramps = RAMPS) {
     wreckedPump: [10, smallY],
     hole: { leak: [0, holeY], patch: [HOLE.w, holeY], lodged: [HOLE.w * 2, holeY] },
     scarY,
-    bare: bareMask(),
     colours: bakeColours(),
     puffs: bakePuffs(),
   });

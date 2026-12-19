@@ -5,9 +5,8 @@
 import { ShipArt } from './shipArt.js';
 import { rand } from './util.js';
 import { RAMPS as R, DAY, onRelight } from './palette.js';
-import { LANTERN_X } from './sprites.js';
+import { lanternX } from './sprites.js';
 import { SHIP } from './config.js';
-import { deckHalfWidth } from './shipboard.js';
 
 // The colours of what she throws off, as it ages, in the light of the moment.
 let FOAM;
@@ -21,11 +20,11 @@ onRelight(tint);
 const LAMP = { reach: 16, glow: 0.42, heart: 2.2, flicker: 0.08, colour: DAY.fire[1] };
 const LAMP_RGB = [1, 3, 5].map((i) => parseInt(LAMP.colour.slice(i, i + 2), 16)).join(', ');
 
-// Her wake: foam thrown off right across her stern, `WAKE_STERN` units aft of her middle, about
+// Her wake: foam thrown off right across her stern, `WAKE_STERN` units forward of her transom, about
 // `WAKE_DENSITY` flecks for each unit she sails, spreading outward at `WAKE_SPREAD` units a second at
 // her quarters. Each lasts from `WAKE_LIFE[0]` seconds when barely moving to `WAKE_LIFE[1]` at full
 // speed, so the faster she goes the longer the wake she leaves astern.
-const WAKE_STERN = -16;
+const WAKE_STERN = 0.5;
 const WAKE_DENSITY = 1.3;
 const WAKE_SPREAD = 1.2;
 const WAKE_LIFE = [0.8, 3.4];
@@ -52,8 +51,9 @@ export class ShipView {
     this.hidden = false;    // not to be seen at all (the enemy deploying, unseen)
   }
 
-  /** A broadside kicks her the other way. */
+  /** A broadside kicks her the other way (her bow guns, firing along her keel, don't roll her). */
   recoil(side) {
+    if (side !== 'port' && side !== 'starboard') return;
     this.rollVel += (side === 'starboard' ? -1 : 1) * 3.2;
   }
 
@@ -128,8 +128,9 @@ export class ShipView {
   drawLight(ctx, cam, time) {
     if (this.gone || this.hidden) return;
     const s = this.ship;
-    const x = s.x + Math.cos(s.heading) * LANTERN_X;
-    const y = s.y + Math.sin(s.heading) * LANTERN_X;
+    const lx = lanternX(s.plan);
+    const x = s.x + Math.cos(s.heading) * lx;
+    const y = s.y + Math.sin(s.heading) * lx;
     if (!cam.inSight(x, y, LAMP.reach, 0)) return;
     const sink = s.sinking ? Math.min(1, this.sinkVisual / 5.5) : 0;
     this.lampSeed ??= Math.random() * 100; // each lantern flickers to its own time
@@ -162,7 +163,8 @@ export class ShipView {
 
     if (speed > 0.5 && !s.sinking) {
       const way = Math.min(1, speed / SHIP.maxSpeed);
-      const half = deckHalfWidth(WAKE_STERN);
+      const aft = s.plan.lines.stern + WAKE_STERN; // just inside her transom
+      const half = s.plan.halfWidth(aft);
       this.wakeAcc += dt * (2 + speed * WAKE_DENSITY);
       while (this.wakeAcc >= 1) {
         this.wakeAcc -= 1;
@@ -173,8 +175,8 @@ export class ShipView {
         const back = rand(0, 1.2);
         fx.emit({
           kind: 'foam',
-          x: s.x + c * (WAKE_STERN - back) - sn * u * half,
-          y: s.y + sn * (WAKE_STERN - back) + c * u * half,
+          x: s.x + c * (aft - back) - sn * u * half,
+          y: s.y + sn * (aft - back) + c * u * half,
           vx: -sn * out, vy: c * out,
           life: (WAKE_LIFE[0] + (WAKE_LIFE[1] - WAKE_LIFE[0]) * way) * rand(0.8, 1.1),
           size: rand(0.7, 1.1), endSize: 0.4, cols: FOAM,

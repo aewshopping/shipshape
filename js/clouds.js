@@ -109,6 +109,14 @@ function sky() {
   return sheet;
 }
 
+/** Which way the wind carries them (radians): toward +x unless the battle has a wind of its own. */
+let blow = [1, 0];
+
+/** Set the clouds drifting toward `angle` (radians, on the sea plane). */
+export function cloudsBlow(angle) {
+  blow = [Math.cos(angle), Math.sin(angle)];
+}
+
 /** How thick the clouds are drawn through `cam`, from 0 (the glass too low to see any) to `THICKNESS`. */
 export function cloudCover(cam) {
   const span = cam.h / cam.scale;
@@ -132,8 +140,8 @@ function eachInSight(cam, time, lift, fn) {
     const pw = (c.shape.w * GRAIN * c.size) / 2;
     const ph = (c.shape.h * GRAIN * c.size) / 2;
     // Where it lies in the field now, then the nearest copy of the field to the middle of the view.
-    const fx = c.x + c.drift * time + ox;
-    const fy = c.y + oy;
+    const fx = c.x + c.drift * time * blow[0] + ox;
+    const fy = c.y + c.drift * time * blow[1] + oy;
     const kx = Math.round((cam.x - fx) / FIELD);
     const ky = Math.round((cam.y - fy) / FIELD);
     for (let dx = -1; dx <= 1; dx++) {

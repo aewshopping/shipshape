@@ -21,23 +21,32 @@
 // handed to the game (`orders.set`) to give, and so are her own captain and
 // the fleets (`command`).
 
-import { DUTIES, HOLD, MASTS, SURGEON } from './config.js';
+import { DUTIES, HOLD, SURGEON } from './config.js';
 import { fitness, workLeft } from './shipboard.js';
 import { fightStrength } from './boarding.js';
 import { portrait } from './crewArt.js';
 import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON } from './icons.js';
 
-/** Which part of her a spot on deck is, by its distance along her (local x). */
-function partOf(x) {
-  if (x > 9) return 'bow';
-  if (x < -9) return 'quarter';
+/** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
+function partOf(x, plan) {
+  const reach = (9 / 34) * plan.length;
+  if (x > reach) return 'bow';
+  if (x < -reach) return 'quarter';
   return 'waist';
 }
 
-const SAIL_NAMES = ['Foresail', 'Mainsail', 'Mizzen sail'];
-/** How tall each mast stands on the panel, against the tallest: by her share of the canvas. */
-const MAST_HEIGHT = MASTS.map((m) => m.area / Math.max(...MASTS.map((n) => n.area)));
-const PUMP_NAMES = ['Fore pump', 'After pump'];
+/** The canvas a mast carries, by its name. */
+const SAIL_NAMES = { Foremast: 'Foresail', Mainmast: 'Mainsail', Mizzen: 'Mizzen sail' };
+const sailName = (m) => SAIL_NAMES[m.name] ?? 'Canvas';
+/** How tall each of her masts stands on the panel, against her tallest: by its share of her canvas. */
+const mastHeight = (b, i) => b.masts[i].area / Math.max(...b.masts.map((n) => n.area));
+/** Her pumps by name: fore and after on a frigate; with more, larboard and starboard of each. */
+function pumpName(b, p) {
+  const fore = p.x > 0;
+  const pair = b.pumps.filter((q) => (q.x > 0) === fore).length > 1;
+  if (b.pumps.length === 1) return 'Pump';
+  return `${pair ? (p.y < 0 ? 'Port ' : 'Starboard ') : ''}${fore ? 'fore' : 'after'} pump`.replace(/^./, (ch) => ch.toUpperCase());
+}
 /** Each duty in the crew orders: its icon and name. */
 const DUTY_INFO = {
   pumps: { icon: '💧', name: 'Pumps' },
@@ -48,6 +57,7 @@ const DUTY_INFO = {
   leaks: { icon: '🔨', name: 'Plug leaks' },
   pumpRepair: { icon: '🛠️', name: 'Mend pumps' },
   rigging: { icon: '⛵', name: 'Mend sails' },
+  oars: { icon: '🚣', name: 'Oars' },
   surgeon: { icon: '🩺', name: 'Surgeons' },
   muskets: { icon: '🎯', name: 'Muskets' },
 };
@@ -61,6 +71,8 @@ const REPAIR = {
 /** A modifier as the crew list shows it: ×1, ×0.75, ×1.1. */
 const times = (f) => `×${Number(f.toFixed(2))}`;
 const sameOrder = (a, b) => a.length === b.length && a.every((d, i) => d === b[i]);
+/** The duties her captain can order: the oars only on a ship that has them, the sails on one with masts. */
+const shownDuties = (b) => b.duties.filter((d) => (d !== 'oars' || b.plan.benches.length) && (d !== 'rigging' || b.masts.length));
 const handsText = (n) => (n === 1 ? '1 hand' : `${n} hands`);
 /** Seconds of work left, short enough for a badge: 1s to 99s, then whole minutes. */
 const clockText = (s) => (s < 99.5 ? `${Math.max(1, Math.ceil(s))}s` : `${Math.round(s / 60)}m`);
@@ -273,7 +285,7 @@ export class DeckView {
     this.#cls(this.tank.fill, cls);
     const marked = mark != null && Math.abs(mark - b.water) > 0.2;
     this.tank.mark.classList.toggle('hidden', !marked);
-    if (marked) style(this.tank.mark, 'left', pct(mark / HOLD.capacity));
+    if (marked) style(this.tank.mark, 'left', pct(mark / b.plan.hold));
     this.#flow(b);
   }
 
@@ -284,8 +296,8 @@ export class DeckView {
    * reaches past the middle mark is winning.
    */
   #flow(b) {
-    const leaks = b.holes.filter((h) => !h.patched && h.leak > 0.001).map((h) => ({ key: `h${h.id}`, cls: 'in', v: h.leak, what: `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x)} leak` }));
-    const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate, what: PUMP_NAMES[p.id] ?? 'Pump' }));
+    const leaks = b.holes.filter((h) => !h.patched && h.leak > 0.001).map((h) => ({ key: `h${h.id}`, cls: 'in', v: h.leak, what: `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x, b.plan)} leak` }));
+    const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate, what: pumpName(b, p) }));
     const all = [...leaks, ...pumps];
     const total = all.reduce((n, x) => n + x.v, 0);
     const box = this.tank.flow;
@@ -333,16 +345,31 @@ export class DeckView {
   #guns(ship) {
     const b = ship.board;
     const box = this.values.guns;
-    if (this.gunTiles.length !== b.guns.length) {
+    if (this.gunTiles.length !== b.guns.length || this.gunPlan !== b.plan) {
+      // Her broadsides in two rows, aft to the left, and her bow guns at the right, each a column, port to starboard.
+      this.gunPlan = b.plan;
+      const per = b.plan.guns.length;
+      const bows = b.guns.filter((g) => g.side === 'bow').sort((p, q) => p.y - q.y);
+      box.style.setProperty('--cols', Math.max(1, per + bows.length));
       const order = [...b.guns].sort((p, q) => (p.side === q.side ? p.x - q.x : p.side === 'port' ? -1 : 1));
       this.gunTiles = order.map((g) => {
         const el = document.createElement('span');
         el.className = `gun ${g.side}`;
+        if (g.side === 'bow') {
+          el.style.gridColumn = String(per + bows.indexOf(g) + 1);
+          el.style.gridRow = '1 / span 2';
+        } else {
+          el.style.gridColumn = String(g.index + 1);
+          el.style.gridRow = g.side === 'port' ? '1' : '2';
+        }
         el.innerHTML = '<span class="gun-ring"><span class="gun-ico"></span></span><b class="gun-t"></b>';
         return { at: g.side + g.index, el, ico: el.querySelector('.gun-ico'), t: el.querySelector('.gun-t'), pic: null, state: '' };
       });
       box.replaceChildren(...this.gunTiles.map((tile) => tile.el));
     }
+    const W = b.weight;
+    const title = `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right: the shot in each, or the seconds until it's loaded; a red cross is dismounted`;
+    if (box.title !== title) box.title = title;
     const mine = !!this.orders.can(ship);
     const bySpot = new Map(b.guns.map((g) => [g.side + g.index, g]));
     for (const tile of this.gunTiles) {
@@ -382,7 +409,7 @@ export class DeckView {
     }
     const working = b.workingGuns;
     const ready = mine ? b.readyGuns('port').length + b.readyGuns('starboard').length : b.guns.filter((g) => g.working && g.loaded).length;
-    const label = `${working} of ${b.guns.length} guns working, ${ready} loaded`;
+    const label = `${working} of ${b.guns.length} ${b.weight.pounds}-pounders working, ${ready} loaded`;
     if (box.getAttribute('aria-label') !== label) box.setAttribute('aria-label', label);
   }
 
@@ -402,7 +429,7 @@ export class DeckView {
     }
     b.masts.forEach((m, i) => {
       const el = box.children[i];
-      const tall = MAST_HEIGHT[i] ?? 1;
+      const tall = mastHeight(b, i);
       const cloth = m.up ? m.cloth : 0;
       el.classList.toggle('down', !m.up);
       el.classList.toggle('torn', m.up && cloth < 0.5);
@@ -438,14 +465,14 @@ export class DeckView {
     };
     const holes = b.holes.filter((h) => !h.patched && h.leak > 0).sort((p, q) => p.id - q.id);
     for (const h of holes) {
-      const what = `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x)} leak`;
+      const what = `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x, b.plan)} leak`;
       work.push({ key: `h${h.id}`, kind: 'hole', what, done: 'plugged', frac: 1 - h.leak / Math.max(h.start, 1e-6), ...handsOn(h) });
     }
     for (const p of b.pumps) {
-      if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: PUMP_NAMES[p.id] ?? 'Pump', done: 'rebuilt', frac: p.repair, ...handsOn(p) });
+      if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: pumpName(b, p), done: 'rebuilt', frac: p.repair, ...handsOn(p) });
     }
     for (const m of b.masts) {
-      if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: SAIL_NAMES[m.id] ?? 'Canvas', done: 'mended', frac: m.cloth, ...handsOn(m) });
+      if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: sailName(m), done: 'mended', frac: m.cloth, ...handsOn(m) });
     }
     for (const d of b.onDeck()) {
       if (d.alive || d.gone || d.swing || d.prisoner || d.raft || (d.care?.drag ?? b.pastSaving(d))) continue;
@@ -630,10 +657,15 @@ export class DeckView {
 
   /** Move a duty one place up (-1) or down (+1) the order. */
   #move(duty, by) {
-    const order = [...(this.ship?.board.duties ?? [])];
+    const b = this.ship?.board;
+    if (!b) return;
+    const order = [...b.duties];
+    const shown = shownDuties(b);
+    const k = shown.indexOf(duty);
+    if (k < 0 || k + by < 0 || k + by >= shown.length) return;
+    // Past the next duty she has: one she can't do (oars on a ship without them) is stepped over.
     const i = order.indexOf(duty);
-    const j = i + by;
-    if (i < 0 || j < 0 || j >= order.length) return;
+    const j = order.indexOf(shown[k + by]);
     [order[i], order[j]] = [order[j], order[i]];
     this.#give(order, duty);
   }
@@ -655,10 +687,11 @@ export class DeckView {
 
   /** Put the rows in the ship's order, with the hands at each duty now. */
   #duties(b, editable, force = false) {
-    const order = b.duties;
+    const order = shownDuties(b);
     const key = `${order.join()}|${editable}`;
     if (force || key !== this.orderKey) {
       this.orderKey = key;
+      for (const [d, r] of this.duties) r.li.classList.toggle('hidden', !order.includes(d));
       order.forEach((d, i) => {
         const r = this.duties.get(d);
         if (this.list.children[i] !== r.li) this.list.insertBefore(r.li, this.list.children[i] ?? null);
@@ -667,7 +700,7 @@ export class DeckView {
         r.down.disabled = !editable || i === order.length - 1;
       });
       this.ordersBox.classList.toggle('locked', !editable);
-      this.resetBtn.disabled = !editable || sameOrder(order, DUTIES);
+      this.resetBtn.disabled = !editable || sameOrder(b.duties, DUTIES);
       this.#set('order-note', editable ? 'Top jobs get hands first' : 'Change them while you plot her course');
     }
     const crew = b.dutyCrew();

@@ -283,3 +283,90 @@ export const WHEEL = paint(16, 16, rows([
   '.......hh.......',
   '.......hh.......',
 ], { w: WOOD.lit, W: WOOD.body, s: WOOD.shade, h: WOOD.lit, g: BRASS.lit, G: BRASS.body }));
+
+/** The wind: three streaks of air, the outer two curling away at their ends. */
+export const WIND = paint(16, 12, rows([
+  '.........ccc....',
+  '........c...c...',
+  '............c...',
+  'cccccccccccc....',
+  '................',
+  '..dddddddddddddd',
+  '................',
+  'ccccccccc.......',
+  '.........c......',
+  '.....c...c......',
+  '......ccc.......',
+  '................',
+], { c: CANVAS.lit, d: CANVAS.shade }));
+
+/**
+ * The wind's arrow, flying the way the wind blows, a feathered tail upwind: drawn by hand flying east, east by
+ * south and south-east, and turned or flipped about the diagonal for the other thirteen of sixteen points, so every
+ * one stays crisp. It's canvas pale with a dark rim round it, to read over the day's sea and the night's alike.
+ */
+const ARROWS = (() => {
+  const east = [
+    '.........#.....',
+    '.#.......##....',
+    '..#......###...',
+    '..###########..',
+    '..#......###...',
+    '.#.......##....',
+    '.........#.....',
+  ];
+  const eastBySouth = [
+    '..#............',
+    '...#...........',
+    '...##......#...',
+    '.##..###...##..',
+    '........######.',
+    '..........#####',
+    '.........####..',
+    '.........#.....',
+  ];
+  const southEast = [
+    '....#..........',
+    '....#..........',
+    '..###..........',
+    '.....#.........',
+    '......#........',
+    '.......#.......',
+    '........#...#..',
+    '.........#.##..',
+    '..........###..',
+    '.........####..',
+    '........#####..',
+  ];
+  // Each on a square of 15, its middle at the middle.
+  const N = 15;
+  const square = (g) => {
+    const top = Math.floor((N - g.length) / 2);
+    return Array.from({ length: N }, (_, y) => g[y - top] ?? '.'.repeat(N));
+  };
+  const flip = (g) => g.map((_, y) => g.map((r) => r[y]).join(''));                // across the diagonal: a to 90° - a
+  const turn = (g) => g.map((_, y) => g.map((r) => r[y]).reverse().join(''));      // a quarter clockwise
+  const quarter = [east, eastBySouth, southEast].map(square);
+  quarter.push(flip(quarter[1]));
+  const all = [];
+  for (let k = 0; k < 4; k++) {
+    for (let g of quarter) {
+      for (let i = 0; i < k; i++) g = turn(g);
+      all.push(g);
+    }
+  }
+  return all.map((g) => {
+    const at = (x, y) => g[y - 1]?.[x - 1] === '#';
+    const near = (x, y) => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => at(x + a, y + b)));
+    return paint(N + 2, N + 2, (x, y) => {
+      if (at(x, y)) return at(x, y - 1) ? CANVAS.body : CANVAS.lit;
+      return near(x, y) ? '#04243a' : null;
+    });
+  });
+})();
+
+/** The arrow for a wind blowing toward `angle` (radians on the screen, 0 to the right, a quarter turn down). */
+export function windArrow(angle) {
+  const point = Math.round(angle / (Math.PI / 8));
+  return ARROWS[((point % 16) + 16) % 16];
+}

@@ -69,6 +69,13 @@ export class Effects {
     this.surface = [];
     this.air = [];
     this.balls = [];
+    this.blow(0);
+  }
+
+  /** Smoke drifts toward `angle` (radians, on the sea plane): the battle's wind, or toward +x in a calm. */
+  blow(angle) {
+    this.bx = Math.cos(angle);
+    this.by = Math.sin(angle);
   }
 
   /**
@@ -226,8 +233,8 @@ export class Effects {
         p.age += dt;
         if (p.age >= p.life) continue;
         const k = Math.exp(-p.drag * dt);
-        p.vx = p.vx * k + p.wind * dt;
-        p.vy *= k;
+        p.vx = p.vx * k + p.wind * this.bx * dt;
+        p.vy = p.vy * k + p.wind * this.by * dt;
         p.vz = p.vz * k - p.gravity * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;

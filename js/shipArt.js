@@ -16,19 +16,17 @@
 // Everything here only draws the rules' state; where her guns, pumps, masts
 // and wheel stand follows the deck plan in shipboard.js.
 
-import { deckHalfWidth } from './shipboard.js';
-import { CREW, GRAPPLE, GUNS, HELM } from './config.js';
+import { CREW, GRAPPLE, GUNS, BOW, OARS, arcOf } from './config.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
-  ART, bake, floodsAt, floodStage, floodLimit, SHIP_CELL, RIG_CELL, GUN_CELL, RIG_PARTS, SCAR, HOLE,
+  ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, SCAR, HOLE,
   ENSIGN, PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
 import { drawMan, drawFallen, dotColour, viewFor } from './crewArt.js';
 
 const TAU = Math.PI * 2;
 const R = RAMPS;
-const S = SHIP_CELL;
 
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
@@ -229,6 +227,8 @@ export class ShipArt {
     const fade = sink > 0 ? Math.max(0, 1 - Math.ceil(sink * 4) / 4) : 1;
     if (fade <= 0) return;
     bake();
+    const K = lookOf(ship.plan);
+    const S = K.cell;
     const { m, X, Y, pr } = ShipArt.#device(ctx, x, y);
     const d = (s * pr) / U;
     const sl = Math.hypot(SUN.x, SUN.y);
@@ -237,15 +237,15 @@ export class ShipArt {
     ctx.imageSmoothingEnabled = d < 1; // finer than the screen's pixels, her pixels are blended rather than dropped
     ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X + ux * RIG_SHADOW, Y + uy * RIG_SHADOW, rot, d);
-    this.#rig(ctx, ship, ART.extras, ART.rigShadow[0], ART.rigShadow[1]);
+    this.#rig(ctx, ship, K, K.extras, K.rigShadow[0], K.rigShadow[1]);
     if (!ship.struck && ship.side) {
       ShipArt.#frame(ctx, X + ux * FLAG_SHADOW, Y + uy * FLAG_SHADOW, rot, d);
       const F = ART.colours;
-      const [ex, ey] = this.#ensignAt();
+      const [ex, ey] = this.#ensignAt(K);
       ctx.drawImage(F.atlas, this.#flagFrame(ship) * ENSIGN.w, F.shadowY, ENSIGN.w, ENSIGN.h, ex, ey, ENSIGN.w, ENSIGN.h);
     }
     ShipArt.#frame(ctx, X + ux * HULL_SHADOW, Y + uy * HULL_SHADOW, rot, d);
-    ctx.drawImage(ART.extras, ART.hullShadow[0], ART.hullShadow[1], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+    ctx.drawImage(K.extras, K.hullShadow[0], K.hullShadow[1], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(m);
     ctx.globalAlpha = 1;
@@ -264,6 +264,8 @@ export class ShipArt {
       return;
     }
     bake();
+    const K = lookOf(ship.plan);
+    const S = K.cell;
     const b = ship.board;
     this.#begin(ship, rot, time, dt);
     const fade = sink > 0 ? Math.max(0, 1 - Math.ceil(sink * 4) / 4) : 1;
@@ -276,15 +278,15 @@ export class ShipArt {
     ctx.imageSmoothingEnabled = d < 1; // finer than the screen's pixels, her pixels are blended rather than dropped
     ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X, Y, rot, d);
-    ctx.drawImage(ART.decks, bin * S.w, ART.deckRow[rail], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+    ctx.drawImage(K.decks, bin * S.w, K.deckRow[rail], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
     const flood = floodStage(b.floodFrac);
-    if (flood > 0) ctx.drawImage(ART.extras, ART.floodX(flood), 0, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
-    this.#wrecks(ctx, ship, sail);
+    if (flood > 0) ctx.drawImage(K.extras, K.floodX(flood), 0, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+    this.#wrecks(ctx, ship, sail, K);
     if (sink < 0.5) {
-      const dmg = this.#damage(ship, flood);
+      const dmg = this.#damage(ship, flood, K);
       if (dmg) ctx.drawImage(dmg, -S.ox, -S.oy);
     }
-    const tr = this.#traces(b);
+    const tr = this.#traces(b, S);
     if (tr) ctx.drawImage(tr, -S.ox, -S.oy);
     if (d >= 1) this.#waterworks(ctx, b);
     this.#trainGuns(ship);
@@ -295,11 +297,12 @@ export class ShipArt {
     const sn = Math.sin(rot);
     const k = s * pr;
     const at = (lx, ly) => [X + (lx * cs - ly * sn) * k, Y + (lx * sn + ly * cs) * k];
+    if (sink < 0.5 && d >= 1) this.#oars(ctx, ship, at, d);
     if (sink < 0.5) this.#crew(ctx, ship, at, d, men, rot);
     ShipArt.#frame(ctx, X, Y, rot, d);
     ctx.imageSmoothingEnabled = d < 1;
-    this.#rig(ctx, ship, ART.rigs, bin * RIG_CELL.w, ART.rigRow[sail]);
-    this.#colours(ctx, ship, rail);
+    this.#rig(ctx, ship, K, K.rigs, bin * K.rigCell.w, K.rigRow[sail]);
+    this.#colours(ctx, ship, rail, K);
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(m);
     const p = s / U; // CSS pixels a pixel of art
@@ -323,34 +326,36 @@ export class ShipArt {
   }
 
   /**
-   * Her rig, mast by mast, from `atlas` with her rig's picture at (sx, sy):
-   * the yard and braces and the masthead of each mast standing, and its
-   * canvas cut down from the ends of the yard as it's shot away. A mast gone
-   * has none.
+   * Her rig, mast by mast, from `atlas` with her rig's picture (her look
+   * `K`'s) at (sx, sy): the yard and braces and the masthead of each mast
+   * standing, and its canvas cut down from the ends of the yard as it's shot
+   * away (a sloop's jib stands whole while her mast does). A mast gone has none.
    */
-  #rig(ctx, ship, atlas, sx, sy) {
-    const C = RIG_CELL;
+  #rig(ctx, ship, K, atlas, sx, sy) {
+    const C = K.rigCell;
     const cut = (x0, x1, y0, y1) => ctx.drawImage(atlas, sx + x0, sy + y0, x1 - x0, y1 - y0, x0 - C.ox, y0 - C.oy, x1 - x0, y1 - y0);
     for (const mast of ship.board.masts) {
       if (!mast.up) continue;
-      const part = RIG_PARTS[mast.id];
+      const part = K.rigParts[mast.id];
       cut(part.rope[0], part.rope[1], 0, C.h);
-      const half = Math.ceil(mast.yard * Math.max(0, Math.min(1, mast.cloth)) * U);
-      if (half >= 1) cut(part.sail[0], part.sail[1], Math.max(0, C.oy - half), Math.min(C.h, C.oy + half));
+      const rows = part.rows(Math.max(0, Math.min(1, mast.cloth)));
+      if (rows) cut(part.sail[0], part.sail[1], rows[0], rows[1]);
       const [t0, t1, t2, t3] = part.top;
       cut(t0, t1, t2, t3);
+      if (part.jib) cut(...part.jib);
     }
   }
 
   /** The stumps of masts shot away (and, for a few seconds, the mast lying over the side), and her smashed pumps. */
-  #wrecks(ctx, ship, sail) {
+  #wrecks(ctx, ship, sail, K) {
     const b = ship.board;
     const bits = ART.bits;
+    const S = K.cell;
     for (const mast of b.masts) {
       if (mast.up) continue;
       if (mast.fallAge < 8) {
-        const [fx, fy] = ART.fallen(sail, mast.id, mast.fallSide || 1);
-        ctx.drawImage(ART.extras, fx, fy, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+        const [fx, fy] = K.fallen(sail, mast.id, mast.fallSide || 1);
+        ctx.drawImage(K.extras, fx, fy, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
       }
       ctx.drawImage(bits, ART.stump[0], ART.stump[1], 9, 9, Math.round(mast.x * U) - 4, -4, 9, 9);
     }
@@ -366,19 +371,19 @@ export class ShipArt {
     return ((beat % ENSIGN.frames) + ENSIGN.frames) % ENSIGN.frames;
   }
 
-  /** Where her ensign's picture goes, in pixels of her own frame: the foot of its staff on her port quarter. */
-  #ensignAt() {
-    return [Math.round(ENSIGN.at[0] * U) - ENSIGN.w + 1, Math.round(ENSIGN.at[1] * U) - ENSIGN.h + 1];
+  /** Where her ensign's picture goes, in pixels of her own frame: the foot of its staff on her port quarter (her look `K`'s). */
+  #ensignAt(K) {
+    return [Math.round(K.ensign[0] * U) - ENSIGN.w + 1, Math.round(K.ensign[1] * U) - ENSIGN.h + 1];
   }
 
-  /** Her ensign at her port quarter and pennant at the mainmast head, in her colours (her captor's, for a prize), fluttering; hauled down when she strikes. */
-  #colours(ctx, ship, rail) {
+  /** Her ensign at her port quarter and pennant at the mainmast head (or her only mast's), in her colours (her captor's, for a prize), fluttering; hauled down when she strikes. */
+  #colours(ctx, ship, rail, K) {
     if (ship.struck || !ship.side) return;
     const F = ART.colours;
     const row = F.row[rail];
-    const [ex, ey] = this.#ensignAt();
+    const [ex, ey] = this.#ensignAt(K);
     ctx.drawImage(F.atlas, this.#flagFrame(ship) * ENSIGN.w, row, ENSIGN.w, ENSIGN.h, ex, ey, ENSIGN.w, ENSIGN.h);
-    const main = ship.board.masts[1];
+    const main = ship.board.masts[K.pennant];
     if (!main?.up) return;
     const fp = this.#flagFrame(ship, 1) % PENNANT.frames;
     ctx.drawImage(F.atlas, F.pennantX + fp * PENNANT.w, row, PENNANT.w, PENNANT.h, Math.round(main.x * U) - 2 - PENNANT.w + 1, -PENNANT.mid, PENNANT.w, PENNANT.h);
@@ -392,7 +397,7 @@ export class ShipArt {
    * gaps smashed through her rail. Painted again only when a pool spreads, a
    * ball strikes, a leak is patched or the water rises a step.
    */
-  #damage(ship, flood) {
+  #damage(ship, flood, K) {
     const b = ship.board;
     this.#bleed(b);
     let patched = 0;
@@ -402,10 +407,10 @@ export class ShipArt {
     let dm = this.damage;
     if (dm && dm.key === key && !this.poolsChanged) return dm.cv;
     this.poolsChanged = false;
-    const { w, h, ox, oy } = S;
+    const { w, h, ox, oy } = K.cell;
     const words = new Uint32Array(w * h);
     const lim = floodLimit(flood);
-    const mask = ART.bare;
+    const mask = K.bare;
     const cols = [word(R.blood[0]), word(R.red[0]), word(R.blood[1])];
     for (const pool of this.pools.values()) {
       const want = Math.min(pool.most, 1 + pool.step * 0.6);
@@ -422,7 +427,7 @@ export class ShipArt {
           if (pi < 0 || pj < 0 || pi >= w || pj >= h) continue;
           const k = pj * w + pi;
           if (!mask[k]) continue;
-          if (flood && lim - floodsAt((pi + 0.5 - ox) / U, (pj + 0.5 - oy) / U) >= -0.06) {
+          if (flood && lim - floodsAt(b.plan, (pi + 0.5 - ox) / U, (pj + 0.5 - oy) / U) >= -0.06) {
             // Awash: the blood still stains the water over her boards, every other pixel.
             if ((pi + pj) % 2 === 0) words[k] = cols[2];
             continue;
@@ -441,7 +446,7 @@ export class ShipArt {
         if (!hole.below) {
           // A gap smashed through her rail, splinters strewn inboard.
           const side = Math.sign(hole.y) || 1;
-          const hw = deckHalfWidth(hole.x);
+          const hw = b.plan.halfWidth(hole.x);
           const kind = hole.id % SCAR.kinds;
           const i0 = Math.round(ox + hole.x * U) - 8;
           const j0 = side > 0 ? Math.round(oy + hw * U) - SCAR.h : Math.round(oy - hw * U);
@@ -479,7 +484,7 @@ export class ShipArt {
    * captains plan, and the streaks would otherwise stand on her deck all the
    * while. Painted again only when a streak comes or goes, or thins.
    */
-  #traces(b) {
+  #traces(b, S) {
     if (!b.traces.length) return null;
     const now = performance.now() / 1000;
     const age = (t) => {
@@ -505,7 +510,7 @@ export class ShipArt {
         for (let q = 0; q <= n; q++) {
           const lx = t.x0 + ((t.x1 - t.x0) * q) / n;
           const ly = t.y0 + ((t.y1 - t.y0) * q) / n;
-          if (Math.abs(ly) > deckHalfWidth(lx)) continue;
+          if (Math.abs(ly) > b.plan.halfWidth(lx)) continue;
           const i = Math.floor(lx * U + ox);
           const j = Math.floor(ly * U + oy);
           if (i < 0 || j < 0 || i >= w || j >= h) continue;
@@ -544,7 +549,8 @@ export class ShipArt {
 
   /**
    * Her gun crews train their guns round toward the nearest enemy, as far as
-   * the ports allow (the guns' own arc either side of the beam), and run them
+   * the ports allow (the guns' own arc either side of the beam, or of her keel
+   * for her bow guns), and run them
    * back square when she's astern of them or out of reach. Only for the look
    * of it: the gun captains lay their guns in the rules as they fire, whatever
    * the picture shows. A gun leaping back from her shot holds where she was.
@@ -559,7 +565,8 @@ export class ShipArt {
     for (const m of ship.board.onDeck()) if (m.alive && !m.aboard && (m.job === 'gun' || m.job === 'standby') && m.task?.target) crewed.add(m.task.target);
     for (const g of ship.board.guns) {
       if (!g.working || !(g.crewHere >= 1 || crewed.has(g)) || recoil(g) > 0) continue;
-      const out = Math.sign(g.y);
+      const face = g.side === BOW ? 0 : (Math.sign(g.y) * Math.PI) / 2;
+      const arc = arcOf(g.side);
       let want = 0;
       if (foe) {
         const wx = foe.x - ship.x;
@@ -567,9 +574,9 @@ export class ShipArt {
         const tx = wx * c + wy * s - g.x;
         const ty = -wx * s + wy * c - g.y;
         if (Math.hypot(tx, ty) < GUNS.range * TRAIN_REACH) {
-          let rel = Math.atan2(ty, tx) - (out * Math.PI) / 2;
+          let rel = Math.atan2(ty, tx) - face;
           rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-          if (Math.abs(rel) < Math.PI / 2) want = Math.max(-GUNS.arcHalf, Math.min(GUNS.arcHalf, rel));
+          if (Math.abs(rel) < Math.PI / 2) want = Math.max(-arc, Math.min(arc, rel));
         }
       }
       const now = this.train.get(g) ?? 0;
@@ -584,15 +591,17 @@ export class ShipArt {
    * slewed round along her deck and thrown back inside her rail.
    */
   #gun(ctx, g, rot, X, Y, d) {
+    const bow = g.side === BOW;
     const out = Math.sign(g.y);
     const r1 = hash(g.id, 3, 11);
     const r2 = hash(g.id, 5, 13);
     const askew = g.working ? 0 : (r1 < 0.5 ? -1 : 1) * (0.95 + 1.3 * ((r1 * 2) % 1));
-    const thrown = g.working ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * out;
-    const dir = (out * Math.PI) / 2 + askew + (g.working ? this.train.get(g) ?? 0 : 0);
+    // Knocked over, a broadside gun is thrown back inboard of her port, a bow gun aft along her deck.
+    const thrown = g.working ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * (bow ? 1 : out);
+    const dir = (bow ? 0 : (out * Math.PI) / 2) + askew + (g.working ? this.train.get(g) ?? 0 : 0);
     const back = RECOIL * recoil(g);
-    const gx = (g.x - Math.cos(dir) * back) * U;
-    const gy = (g.y - thrown - Math.sin(dir) * back) * U;
+    const gx = (g.x - (bow ? thrown : 0) - Math.cos(dir) * back) * U;
+    const gy = (g.y - (bow ? 0 : thrown) - Math.sin(dir) * back) * U;
     const a = rot + dir;
     const c = Math.cos(rot) * d;
     const s = Math.sin(rot) * d;
@@ -636,14 +645,20 @@ export class ShipArt {
     }
     const F = fittingsOf();
     for (const g of b.guns) {
+      if (g.side === BOW) {
+        // A bow gun's shot is piled beside her, on her inboard side (to starboard of one on her centreline).
+        const [px, py] = at(g.x - PILE_AT.inboard, g.y - (Math.sign(g.y) || -1) * PILE_AT.inboard);
+        standing.push({ sp: F.pile, px, py });
+        continue;
+      }
       const out = Math.sign(g.y);
       const x = g.x + PILE_AT.fwd;
-      const [px, py] = at(x, out * (deckHalfWidth(x) - PILE_AT.inboard));
+      const [px, py] = at(x, out * (ship.plan.halfWidth(x) - PILE_AT.inboard));
       standing.push({ sp: F.pile, px, py });
     }
     // The wheel turns its face to the screen as her heading comes round toward up or down it.
     const across = Math.abs(Math.sin(rot));
-    const [wx, wy] = at(HELM.x, 0);
+    const [wx, wy] = at(ship.plan.helm.x, 0);
     standing.push({ sp: F.wheel[across < 0.38 ? 0 : across < 0.85 ? 1 : 2], px: wx, py: wy });
     standing.sort((a, q) => a.py - q.py);
     for (const { c, sp, px, py } of standing) {
@@ -692,6 +707,40 @@ export class ShipArt {
     return pose.view;
   }
 
+  /**
+   * Where her oars are in their stroke (0-1 a stroke), or null while she lies still and they're held level.
+   * Every oar pulls together, to the beat of the men's own pace.
+   */
+  #stroke(ship) {
+    if (ship.speed < 0.5 && Math.abs(ship.turnRate) < 0.01) return null;
+    return (this.time * CREW.animRate * OARS.stroke) % 1;
+  }
+
+  /**
+   * An oar from each bench with a man at it, from her rail out over the water, swinging fore and aft through
+   * the stroke: pixel squares on the screen's grid, `at` her frame to device pixels, `d` device pixels to one of art.
+   */
+  #oars(ctx, ship, at, d) {
+    const b = ship.board;
+    if (!b.plan.benches.length) return;
+    const phase = this.#stroke(ship);
+    const a = phase == null ? 0 : OARS.sweep * Math.cos(phase * Math.PI * 2);
+    const n = Math.max(1, Math.round(d));
+    for (const c of b.crew) {
+      if (!c.alive || c.job !== 'rower' || !c.atPost || c.aboard) continue;
+      const bench = c.task.target;
+      const side = Math.sign(bench.y);
+      const rail = b.plan.halfWidth(bench.x);
+      const [x0, y0] = at(bench.x, side * rail);
+      const [x1, y1] = at(bench.x - Math.sin(a) * OARS.reach, side * (rail + Math.cos(a) * OARS.reach));
+      const q = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / n));
+      ctx.fillStyle = RAMPS.wood[2];
+      for (let i = 0; i <= q; i++) ctx.fillRect(Math.round(x0 + ((x1 - x0) * i) / q - n / 2), Math.round(y0 + ((y1 - y0) * i) / q - n / 2), n, n);
+      ctx.fillStyle = RAMPS.wood[4];
+      ctx.fillRect(Math.round(x1 - n), Math.round(y1 - n), 2 * n, 2 * n);
+    }
+  }
+
   /** His attitude this frame, from what he's doing: one of the crew atlas's frames. */
   #frameOf(c, ship) {
     const ph = this.#phase(c);
@@ -723,6 +772,10 @@ export class ShipArt {
       }
       case 'carpenter': return beat(1.6) ? 'kneel2' : 'kneel1';
       case 'rigger': return beat(0.55) ? 'work1' : 'work2';
+      case 'rower': {
+        const st = this.#stroke(ship);
+        return st != null && Math.sin(st * Math.PI * 2) > 0 ? 'row' : 'sit';
+      }
       case 'surgeon': return g?.care?.drag ? (step ? 'walk2' : 'walk1') : 'kneelBob';
       case 'repel':
       case 'musket': return c.musket > 0 && c.firedAge > 0.45 ? 'load' : 'aim';
@@ -769,6 +822,9 @@ export class ShipArt {
     } else if (t?.target && (c.job === 'gun' || c.job === 'standby' || c.job === 'pump' || c.job === 'carpenter')) {
       tx = t.target.x;
       ty = t.target.y;
+    } else if (c.job === 'rower') {
+      tx = c.x - 1; // at his oar, facing aft
+      ty = c.y;
     } else if (c.job === 'rigger' && t?.target) {
       tx = t.target.x;
       ty = 0;
@@ -910,7 +966,7 @@ export class ShipArt {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
-    hullPath(ctx, T);
+    hullPath(ctx, T, ship.plan);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
@@ -921,10 +977,11 @@ export class ShipArt {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
     for (const m of ship.board.masts) {
       if (!m.up) continue;
-      const half = m.yard * Math.max(0.2, m.cloth);
+      const { from, to, belly } = sailSpan(ship.plan, m);
+      const k = Math.max(0.2, m.cloth);
       ctx.beginPath();
-      ctx.moveTo(...T(m.x - 0.1, -half));
-      ctx.quadraticCurveTo(...T(m.x - 0.1 + 2.5, 0), ...T(m.x - 0.1, half));
+      ctx.moveTo(...T(m.x - 0.1, from * k));
+      ctx.quadraticCurveTo(...T(m.x - 0.1 + 2.5 * belly, ((from + to) / 2) * k), ...T(m.x - 0.1, to * k));
       ctx.stroke();
     }
     ctx.restore();
@@ -945,18 +1002,24 @@ function nearest(c, men) {
   return best;
 }
 
-/** Her lines as points round her, stern to stem along her port side and back along her starboard, in ship-local units. */
-const LINE_POINTS = (() => {
+/** Each plan's lines as points round her, stern to stem along her port side and back along her starboard, in ship-local units. */
+const LINE_POINTS = new WeakMap();
+function linePoints(plan) {
+  let pts = LINE_POINTS.get(plan);
+  if (pts) return pts;
+  const { stern, stem } = plan.lines;
   const xs = [];
-  for (let x = -16.5; x < 17.5; x += 0.5) xs.push(x);
-  xs.push(17.5);
-  return [...xs.map((x) => [x, -deckHalfWidth(x)]), ...xs.reverse().map((x) => [x, deckHalfWidth(x)])];
-})();
+  for (let x = stern; x < stem; x += 0.5) xs.push(x);
+  xs.push(stem);
+  pts = [...xs.map((x) => [x, -plan.halfWidth(x)]), ...xs.reverse().map((x) => [x, plan.halfWidth(x)])];
+  LINE_POINTS.set(plan, pts);
+  return pts;
+}
 
 /** The hull as drawn for the planned end of a move: her lines, which the outline hulls are tested by (hitbox.js) follows. */
-function hullPath(ctx, T) {
+function hullPath(ctx, T, plan) {
   ctx.beginPath();
-  LINE_POINTS.forEach(([x, y], k) => (k ? ctx.lineTo(...T(x, y)) : ctx.moveTo(...T(x, y))));
+  linePoints(plan).forEach(([x, y], k) => (k ? ctx.lineTo(...T(x, y)) : ctx.moveTo(...T(x, y))));
   ctx.closePath();
 }
 
