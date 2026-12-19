@@ -367,10 +367,14 @@ code is expected to match it.
   line won't fit). `start` goes to phase `'deploy'` (`#beginDeploy`): the computer places its ships at once
   (`ai.planDeployment`); each captain playing places his (`#deployCaptain`, behind a handover in a two-player game,
   `deployQueue`), the other side's ships hidden from him (`ShipView.hidden`: not drawn, nor their shadows, bars,
-  arcs or rings, not tappable, not framed). `#grab` routes to `#deployGrabAt` (the knob, `KNOB`, turns her; her hull
-  moves her, `#deployDrag`, her formed fleet with her), and a ship may lie only wholly in her zone
-  (`inZone`) and `DEPLOY.clear` off her consorts (`clearOf`). **Ready** (`#endDeploy`) shows every ship, resets each
-  fleet's wake and begins turn 1.
+  arcs or rings, not tappable, not framed). `#grab` routes to `#deployGrabAt` (the knob turns her, and its distance
+  ahead of her stem on the screen, `#knobReach`: `KNOB_IN` stopped to `KNOB_RUN` more at full, sets her starting
+  speed, `#startWay`, a fleet all at its slowest's share; her hull moves her, `#deployDrag`, her formed fleet with
+  her), and a ship may lie only wholly in her zone (`inZone`) and `DEPLOY.clear` off her consorts (`clearOf`). A
+  fleet formed (`#formLine`) is laid astern of her flagship by `fitLine`, moved the least it must (in `fitStep`
+  steps, on her heading, else along the zone or across its corners) to lie in the zone clear of the rest, or left as
+  it was with a notice. The computer starts its ships at `DEPLOY.way` of their best. **Ready** (`#endDeploy`) shows
+  every ship, resets each fleet's wake and begins turn 1.
 * **Fleets** (`fleet.js`, `FLEET` in `config.js`). `game.lines[team]` holds a side's `Line`s: one to begin with,
   more by the card's **+ Add a fleet** (`#addFleet`), at most one for each two ships afloat (`#mostFleets`,
   `#buckets`): a `flag` and the `ships` astern in order. Formed (`formed`: a flag and one more), the

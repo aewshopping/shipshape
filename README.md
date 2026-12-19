@@ -31,7 +31,8 @@ Controls work with touch, mouse or pen.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Board**/**Defend** (only
   while grappled), **Strike** and **Transfer**. A gold dot on the trumpet means an order is given.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
-  ahead of her bow (a tap on the sea moves her there).
+  ahead of her bow (a tap on the sea moves her there). Draw the knob in toward her to start her slower, out along its
+  dotted track to start her faster: all the way in she lies stopped, all the way out she's at full speed.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
   port/starboard shot, **O** crew orders, **G** grapple, **B** board or defend (only while grappled), **X** transfer,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
@@ -43,7 +44,8 @@ Controls work with touch, mouse or pen.
 * **Deploy.** Before the first turn each side places its ships anywhere in its own zone (the dashed box in its
   colour), at any heading, with open water between the zones. Neither side sees where the other has placed his until
   the battle begins: against the computer, it deploys before you do; two players each deploy behind the handover
-  screen. With more than one ship a side, they start in line ahead.
+  screen. With more than one ship a side, they start in line ahead. A fleet formed while deploying falls into line
+  astern of its flagship at once, the whole line moved to fit in your zone if it must, all at one speed.
 * **Plan.** Drag the gold ring (round the ghost ship) to where your ship will be at the end of the turn. It snaps to
   the nearest position she can reach. The pale fan shows everywhere you can reach this turn, the faint amber fan
   everywhere the **enemy** can.

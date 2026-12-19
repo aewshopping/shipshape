@@ -33,7 +33,7 @@
 // given his own orders; in one of his fleets it keeps her to the fleet's
 // course and only fights her guns and crew.
 
-import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER } from './config.js';
+import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER } from './config.js';
 import { minCrewOf } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots } from './movement.js';
 import { arcTarget } from './ship.js';
@@ -552,7 +552,8 @@ export function planPrize(terms) {
 /**
  * Where her squadron deploys, before the battle, unseen by the enemy: in line
  * ahead somewhere in its `zone`, most often along it and turned in toward the
- * enemy to bring her broadsides to bear, now and then standing straight for him.
+ * enemy to bring her broadsides to bear, now and then standing straight for him;
+ * under way at a speed of her own choosing.
  */
 export function planDeployment(ships, zone) {
   if (!ships.length) return;
@@ -564,10 +565,13 @@ export function planDeployment(ships, zone) {
     flag.x = p.x;
     flag.y = p.y;
     layAstern(flag, rest);
-    if (ships.every((s) => inZone(s, zone) && clearOf(s, ships))) {
-      for (const s of ships) s.inLine = false;
-      return;
-    }
+    if (ships.every((s) => inZone(s, zone) && clearOf(s, ships))) break;
+    if (tries === 79) layDefault(ships, zone);
   }
-  layDefault(ships, zone);
+  for (const s of ships) s.inLine = false;
+  // Under way at a speed of her captain's choosing, as a player sets it with the knob.
+  for (const s of ships) {
+    s.speed = s.ownSpeed = rand(DEPLOY.way[0], DEPLOY.way[1]) * s.topSpeedAt(s.heading);
+    s.command = commandFromUV(holdSpeedU(s), 0, s);
+  }
 }

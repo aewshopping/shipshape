@@ -5,7 +5,7 @@ import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
-import { Line, deployZones, layDefault, layAstern, inZone, clearOf } from './fleet.js';
+import { Line, deployZones, layDefault, layAstern, inZone, clearOf, fitLine } from './fleet.js';
 import { canReceive, heldAgainst } from './boarding.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { Sea } from './sea.js';
@@ -23,6 +23,7 @@ import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
 import { paintTitle } from './titleArt.js';
+import { clamp01 } from './util.js';
 
 /** Watch speeds a turn can play out at, and where the choice is kept between visits. */
 const SPEEDS = [0.5, 1, 2];
@@ -50,8 +51,12 @@ const SHIP_NAMES = {
     'Black Puffin', 'Black Guillemot', 'Black Razorbill', 'Black Shearwater', 'Black Albatross', 'Black Kittiwake',
     'Black Booby', 'Black Auk', 'Black Noddy'],
 };
-/** Deploying: how far ahead of a ship's middle (world units) the knob she's turned by lies, and its grip (CSS pixels). */
-const KNOB = 30;
+/**
+ * Deploying: the knob ahead of a ship that turns her, and whose distance from her sets the way she starts with
+ * (CSS pixels): `KNOB_IN` beyond her stem lying stopped, `KNOB_RUN` further out at her full speed; and its grip.
+ */
+const KNOB_IN = 22;
+const KNOB_RUN = 72;
 const KNOB_GRIP = 26;
 
 /** What sort of ship she is: her hull's name (a frigate, if she was built with none of her own). */
@@ -540,7 +545,7 @@ export class Game {
   /** The fleets have changed: laid in line astern at once while deploying; the courses plotted again while planning. */
   #fleetsChanged(team) {
     if (this.phase === 'deploy') {
-      for (const line of this.lines[team]) if (line.formed) this.#tryAstern(line);
+      for (const line of this.lines[team]) if (line.formed) this.#formLine(line);
       for (const line of this.lines[team]) if (line.flag) line.reset();
     } else if (this.phase === 'planning') {
       for (const ship of this.fleetOf(team)) {
@@ -865,6 +870,11 @@ export class Game {
     const putBack = () => { for (const [s, q] of before) Object.assign(s, q); };
     if (g.turn) {
       const h = Math.atan2(p.y - ship.y, p.x - ship.x);
+      // Drawn in toward her she starts slower, out from her faster.
+      const c = this.rig.toScreen(ship.x, ship.y);
+      const at = this.rig.toScreen(p.x, p.y);
+      const { lo, hi } = this.#knobReach(ship);
+      const frac = clamp01((Math.hypot(at.x - c.x, at.y - c.y) - lo) / (hi - lo));
       const line = this.#lineOf(ship);
       if (line) {
         // The whole line swings about the ship turned, keeping her in her place.
@@ -878,6 +888,7 @@ export class Game {
         ship.heading = h;
       }
       if (!this.#deployedWell(group)) putBack();
+      this.#startWay(group, frac);
     } else {
       const zone = this.zones[ship.team];
       const want = { x: p.x + g.offset.x, y: p.y + g.offset.y };
@@ -896,16 +907,54 @@ export class Game {
     this.idle = Infinity;
   }
 
-  /** Lay a fleet formed while deploying in line astern of her flagship, if there's room for it there. */
-  #tryAstern(line) {
+  /**
+   * Lay a fleet formed while deploying in line astern of her flagship, the whole line moved to fit in the zone if
+   * it must (`fitLine`), all at one speed: the slowest's share of her best. If there's no room, it stays as it lay.
+   */
+  #formLine(line) {
     const before = this.#deployState();
-    layAstern(line.flag, line.ships);
-    if (!this.#deployedWell(line.members)) this.#deployState(before);
+    const team = line.flag.team;
+    if (!fitLine(line.flag, line.ships, this.zones[team], this.fleetOf(team))) {
+      this.#deployState(before);
+      const at = this.#project(line.flag.x, 0, line.flag.y);
+      this.ui.notice('No room in your zone for that line', at.x, at.y - 40, 'sails');
+      return;
+    }
+    this.#startWay(line.members, this.#wayOf(line.flag));
   }
 
-  /** The knob a ship is turned by while deploying, on the screen. */
+  /** How much of her best speed a ship starts with, 0 to 1. */
+  #wayOf(ship) {
+    const top = ship.topSpeedAt(ship.heading);
+    return top > 0 ? clamp01(ship.speed / top) : 0;
+  }
+
+  /**
+   * Start `ships` with `frac` (0 to 1) of their best speed on their headings; a fleet all at its slowest
+   * ship's, so it keeps its line. Each is then ordered to hold on as she goes.
+   */
+  #startWay(ships, frac) {
+    const v = frac * Math.min(...ships.map((s) => s.topSpeedAt(s.heading)));
+    for (const s of ships) {
+      s.speed = s.ownSpeed = v;
+      s.command = commandFromUV(holdSpeedU(s), 0, s);
+    }
+  }
+
+  /** Where the knob of a ship deploying lies from her middle, on the screen: how far ahead for lying stopped, and for her full speed. */
+  #knobReach(ship) {
+    const stem = ship.plan.lines.stem * this.rig.scale;
+    return { lo: stem + KNOB_IN, hi: stem + KNOB_IN + KNOB_RUN };
+  }
+
+  /** The knob a ship is turned by while deploying, on the screen: further out the more way she starts with. */
   #knob(ship) {
-    return this.rig.toScreen(ship.x + Math.cos(ship.heading) * KNOB, ship.y + Math.sin(ship.heading) * KNOB);
+    const c = this.rig.toScreen(ship.x, ship.y);
+    const end = this.rig.toScreen(ship.x + Math.cos(ship.heading), ship.y + Math.sin(ship.heading));
+    const len = Math.hypot(end.x - c.x, end.y - c.y) || 1;
+    const { lo, hi } = this.#knobReach(ship);
+    const r = lo + (hi - lo) * this.#wayOf(ship);
+    return { x: c.x + ((end.x - c.x) / len) * r, y: c.y + ((end.y - c.y) / len) * r };
   }
 
   /**
@@ -973,6 +1022,25 @@ export class Game {
     const k = this.#knob(ship);
     const gold = css.getPropertyValue('--gold').trim() || '#ffcf5a';
     ctx.save();
+    // The knob's run, from lying stopped to her full speed, faint, with a tick at either end.
+    const { lo, hi } = this.#knobReach(ship);
+    const kd = Math.hypot(k.x - c.x, k.y - c.y) || 1;
+    const ux = (k.x - c.x) / kd;
+    const uy = (k.y - c.y) / kd;
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(255, 244, 220, 0.45)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(c.x + ux * lo, c.y + uy * lo);
+    ctx.lineTo(c.x + ux * hi, c.y + uy * hi);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    for (const r of [lo, hi]) {
+      ctx.moveTo(c.x + ux * r - uy * 6, c.y + uy * r + ux * 6);
+      ctx.lineTo(c.x + ux * r + uy * 6, c.y + uy * r - ux * 6);
+    }
+    ctx.stroke();
     for (const [width, colour] of [[5, 'rgba(8, 24, 40, 0.7)'], [2, gold]]) {
       ctx.lineWidth = width;
       ctx.strokeStyle = colour;
@@ -2582,6 +2650,12 @@ export class Game {
       const c = this.#project(e.x, 0, e.y);
       const r = this.overlay.handleRadius * 1.1 * this.rig.scale;
       this.ui.showSpeedTag(c.x, c.y + r + 6, knotsOf(p.speed), knotsOf(p.command.v1), !p.dismasted);
+    } else if (this.phase === 'deploy' && !this.curtain && this.planner?.team === this.planTeam) {
+      // The way she'll start with, as her knob sets it.
+      const p = this.planner;
+      const c = this.#project(p.x, 0, p.y);
+      const k = knotsOf(p.speed);
+      this.ui.showSpeedTag(c.x, c.y + (p.plan.length / 2) * this.rig.scale + 18, k, k);
     } else {
       this.ui.hideSpeedTag();
     }

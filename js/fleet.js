@@ -639,6 +639,59 @@ export function layAstern(flag, ships) {
 }
 
 /**
+ * Form a fleet in line astern of `flag` while deploying, inside `zone` and clear of the rest of her side (`side`):
+ * where the flagship lies if it fits there, else the whole line moved as little as will bring it in, on her heading
+ * or, failing that, along the zone or across its corners. Returns false, leaving the ships wherever the last try put them, if
+ * there's no room for it anywhere: the caller puts them back.
+ */
+export function fitLine(flag, ships, zone, side) {
+  const members = [flag, ...ships];
+  const start = { x: flag.x, y: flag.y, heading: flag.heading };
+  const fits = () => members.every((s) => inZone(s, zone) && clearOf(s, side));
+  // Along the zone either way, then corner to corner (a little longer), the nearest her own heading first.
+  const diagonal = Math.atan2(zone.depth, zone.width);
+  const along = [1, -1].flatMap((k) => [zone.facing + k * Math.PI / 2, zone.facing + k * (Math.PI / 2 - diagonal), zone.facing + k * (Math.PI / 2 + diagonal)])
+    .sort((p, q) => Math.abs(wrapAngle(p - start.heading)) - Math.abs(wrapAngle(q - start.heading)));
+  for (const heading of [start.heading, ...along]) {
+    Object.assign(flag, start, { heading });
+    layAstern(flag, ships);
+    if (fits()) return true;
+    // How far the line may move along each of the zone's axes and keep every hull in it.
+    let lo = { a: -Infinity, b: -Infinity };
+    let hi = { a: Infinity, b: Infinity };
+    for (const s of members) {
+      const c = Math.cos(s.heading);
+      const n = Math.sin(s.heading);
+      for (const [lx, ly] of s.plan.outline) {
+        const q = zone.local(s.x + lx * c - ly * n, s.y + lx * n + ly * c);
+        lo = { a: Math.max(lo.a, -zone.depth / 2 - q.a), b: Math.max(lo.b, -zone.width / 2 - q.b) };
+        hi = { a: Math.min(hi.a, zone.depth / 2 - q.a), b: Math.min(hi.b, zone.width / 2 - q.b) };
+      }
+    }
+    if (lo.a > hi.a || lo.b > hi.b) continue; // too long for the zone this way
+    // Every move in reach that keeps her in the zone, the shortest first, until one leaves her clear of the rest.
+    const moves = [];
+    const step = DEPLOY.fitStep;
+    for (let a = Math.ceil(lo.a / step) * step; a <= hi.a; a += step) {
+      for (let b = Math.ceil(lo.b / step) * step; b <= hi.b; b += step) moves.push({ a, b, d: a * a + b * b });
+    }
+    moves.push({ a: clamp(0, lo.a, hi.a), b: clamp(0, lo.b, hi.b), d: -1 }); // the least move of all, first
+    moves.sort((p, q) => p.d - q.d);
+    const placed = members.map((s) => ({ s, x: s.x, y: s.y }));
+    const across = { x: -Math.sin(zone.facing), y: Math.cos(zone.facing) };
+    const ahead = { x: Math.cos(zone.facing), y: Math.sin(zone.facing) };
+    for (const m of moves) {
+      for (const { s, x, y } of placed) {
+        s.x = x + ahead.x * m.a + across.x * m.b;
+        s.y = y + ahead.y * m.a + across.y * m.b;
+      }
+      if (fits()) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * A side's ships as they first lie in their zone: in line ahead along it,
  * the line's middle at the zone's, turned in a little toward the enemy.
  */

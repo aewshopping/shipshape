@@ -674,4 +674,6 @@ export const DEPLOY = Object.freeze({
   turnIn: 0.35,         // radians: ships start in line along their zone, turned this far in toward the enemy
   margin: 4,            // units kept between a squadron too big for one line, laid in rows, and the zone's edges
   squat: 0.8,           // a zone is made wider rather than deeper than this share of its width
+  fitStep: 3,           // units: the steps in which a fleet formed while deploying is moved to find room for it
+  way: Object.freeze([0.4, 0.9]), // the share of her best speed the computer's ships start with: between these
 });
