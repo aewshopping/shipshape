@@ -183,7 +183,7 @@ export function minCrewOf(ship) {
  * the enemy has taken possession of her (then they may try to retake her).
  */
 export function canReceive(to, team) {
-  return !!to && !to.sinking && !(to.surrendered && to.team === team);
+  return !!to && !to.sinking && !to.escaped && !(to.surrendered && to.team === team);
 }
 
 /** Is she held by the enemy of `team` (fighting, or a prize of theirs), so that hands sent to her must board her? */

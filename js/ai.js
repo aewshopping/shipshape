@@ -13,7 +13,7 @@
 //      a worthwhile shot, or while an enemy's boat pulls within reach of her guns,
 //   4. grapples and boards only with the stronger crew (with her guns all
 //      dismounted, runs the enemy aboard if she has a few more hands than he
-//      has, else keeps out of his arcs); otherwise stands to repel boarders,
+//      has, else runs for her side's escape zone); otherwise stands to repel boarders,
 //      and strikes when boarders have her hopelessly beaten,
 //   5. sets her crew's order of duties: holed, the leaks before the surgeons;
 //      sinking, before the guns too,
@@ -54,6 +54,13 @@ const OTHERS = 0.4;
 const UNARMED_BOARD = 1.1;
 // How hard she presses after an enemy with no guns left: score lost a unit she'd end the turn beyond her range.
 const HUNT = 0.3;
+// How hard she runs for her escape zone when she can neither fight nor board: score lost a unit she'd end short of it.
+const RUN = 0.3;
+// A ship still fighting keeps this many units clear of her escape zone, losing up to `STAY` of score as she nears it,
+// and `ENTER` if she'd sail into it and so leave the battle.
+const KEEP_OUT = 100;
+const STAY = 1000;
+const ENTER = 100000;
 
 /** Men standing (alive, not taken, not adrift). */
 const up = (c) => c.alive && !c.prisoner && !c.raft;
@@ -63,14 +70,15 @@ const up = (c) => c.alive && !c.prisoner && !c.raft;
  * `ships` (every ship in the fight) and `planned` (consorts whose moves are
  * already plotted this turn), and she picks her own. `boats` are the boats
  * pulling between ships, which she fires on if the enemy's come near.
+ * `escapes` are the sides' escape zones, where she runs if she can neither fight nor board.
  */
-export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5, ships = null, planned = new Set(), boats = [], course = null } = {}) {
+export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5, ships = null, planned = new Set(), boats = [], course = null, escapes = null } = {}) {
   const fleet = ships ?? [me, foe];
   const enemies = fleet.filter((s) => s.alive && s.side !== me.side);
   enemies.sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y));
   const main = foe && enemies.includes(foe) ? foe : enemies[0] ?? foe;
   const others = enemies.filter((s) => s !== main && Math.hypot(s.x - me.x, s.y - me.y) < GUNS.range * 1.6);
-  const consorts = fleet.filter((s) => s !== me && !s.sinking && !enemies.includes(s));
+  const consorts = fleet.filter((s) => s !== me && !s.sinking && !s.escaped && !enemies.includes(s));
   // A consort carried by the enemy, near and lightly held: go and take her back.
   const prize = rescueTarget(me, fleet, main);
   // Her guns all dismounted: she can't fight him with them. With the hands she runs him aboard, else she
@@ -85,6 +93,9 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
       return Math.hypot(a.x - b.x, a.y - b.y);
     },
   } : null;
+  // No guns, and too few hands to board: she runs for her side's escape zone, keeping out of his arcs as she goes.
+  const home = escapes?.[me.team];
+  const haven = !prize && !boardIt && main && !me.board.workingGuns ? home : null;
   const target = prize ?? main;
   planDuties(me);
   if (!target) return course ?? commandFromUV(holdSpeedU(me), 0, me);
@@ -112,6 +123,15 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
       for (const p of predictions) {
         if (hunt) score -= p.weight * HUNT * Math.max(0, hunt.dist(cmd, p.cmd) - hunt.range);
         score += p.weight * (prize ? alongside(me, cmd, prize) : boardIt ? closeWith(me, cmd, main, p.cmd, memo) : evaluate(me, cmd, target, p.cmd, aggression, fear, threat, memo));
+      }
+      if (haven) {
+        const end = poseAt(me.pose, cmd);
+        score -= RUN * haven.distance(end.x, end.y);
+      } else if (home) {
+        // Still fighting: she keeps well clear of it, or she'd leave the battle by mistake.
+        const near = Math.min(...track(me, cmd, memo).map((q) => home.distance(q.x, q.y)));
+        if (near <= 0) score -= ENTER;
+        else if (near < KEEP_OUT) score -= STAY * (1 - near / KEEP_OUT);
       }
       for (const [o, guess] of guesses) score += OTHERS * evaluate(me, cmd, o, guess, aggression, fear, threat, memo);
       score -= crowding(me, cmd, consorts, planned);

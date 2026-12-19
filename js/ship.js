@@ -28,6 +28,7 @@ export class Ship {
     this.sinking = false;
     this.struck = false;   // surrendered: too few crew left to fight her, or taken by boarders
     this.captured = false; // taken by boarders: her people are prisoners
+    this.escaped = false;  // got clear away into her side's escape zone: out of the battle, and off the map
     this.capturedBy = null;
     this.prize = null;     // once taken: 'sail' (kept as a prize) or 'scuttle'
     this.sinkTime = 0;     // seconds of simulation since sinking began
@@ -82,10 +83,10 @@ export class Ship {
   /**
    * The side she fights for now: her own while she fights, her captor's once
    * she's carried by boarders, nobody's (null) while she goes down or once
-   * she has struck with no enemy to take her.
+   * she has struck with no enemy to take her, or once she has got clear away.
    */
   get side() {
-    if (this.sinking) return null;
+    if (this.sinking || this.escaped) return null;
     if (this.alive) return this.team;
     return this.captured && this.capturedBy ? this.capturedBy.team : null;
   }
@@ -289,6 +290,7 @@ export class Ship {
 
   step(dt) {
     this.turnTime += dt;
+    if (this.escaped) return; // she's gone from the fight
     if (this.sinking) {
       this.sinkTime += dt;
       const k = Math.exp(-1.2 * dt);
@@ -381,7 +383,14 @@ export class Ship {
     this.sinkTime = 0;
   }
 
-  /** She strikes her colours: too few hands or guns left to fight her, or by her captain's order. */
+  /** She gets clear away, into her side's escape zone: out of the battle, with every soul aboard her. */
+  escape() {
+    this.alive = false;
+    this.escaped = true;
+    this.lash = null;
+  }
+
+  /** She strikes her colours: too few hands left to fight her, or by her captain's order. */
   strike() {
     this.alive = false;
     this.struck = true;
@@ -425,7 +434,7 @@ export class Ship {
     this.command = commandFromUV(holdSpeedU(this), 0, this);
   }
 
-  /** Her own side has freed her people, but with too few hands or guns left to fight her she lies struck, nobody's prize. */
+  /** Her own side has freed her people, but with too few hands left to fight her she lies struck, nobody's prize. */
   release() {
     this.captured = false;
     this.capturedBy = null;
@@ -481,6 +490,7 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range) {
 export function strength(ships, team) {
   let s = 0;
   for (const ship of ships) {
+    if (ship.escaped) continue; // she and all aboard her are out of it
     if (ship.side === team) s += ship.worth;
     for (const c of ship.board.crew) {
       if (c.team !== team || !c.alive || c.prisoner) continue;

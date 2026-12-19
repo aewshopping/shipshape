@@ -678,3 +678,13 @@ export const DEPLOY = Object.freeze({
   fitStep: 3,           // units: the steps in which a fleet formed while deploying is moved to find room for it
   way: Object.freeze([0.4, 0.9]), // the share of her best speed the computer's ships start with: between these
 });
+
+/**
+ * Running for it: behind each side's deployment zone lies its escape zone, as wide as the deployment zone. A ship of
+ * that side whose middle reaches it (or any water beyond it), free of the enemy and with all her people aboard, gets
+ * clear away and is out of the battle.
+ */
+export const ESCAPE = Object.freeze({
+  gap: 150,             // units of open water between the back of her side's deployment zone and its escape zone
+  depth: 60,            // units: how deep the escape zone is drawn (the water beyond it counts as well)
+});

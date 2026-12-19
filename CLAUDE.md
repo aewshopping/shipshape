@@ -376,6 +376,15 @@ code is expected to match it.
   steps, on her heading, else along the zone or across its corners) to lie in the zone clear of the rest, or left as
   it was with a notice. The computer starts its ships at `DEPLOY.way` of their best. **Ready** (`#endDeploy`) shows
   every ship, resets each fleet's wake and begins turn 1.
+* **Escape** (`ESCAPE` in `config.js`). Behind each deployment zone lies its side's escape zone (`escapeZone` in
+  `fleet.js`, a `Zone` `ESCAPE.gap` beyond its back edge; `game.escapes`, handed to `combat.escapes` and to
+  `planEnemyMove` as `escapes`). `Combat.#fate` lets a ship fighting for her own team go (`#clearAway`: her middle
+  `reached` her team's zone, no line on her, no enemy standing on her deck, none of her people away) by
+  `ship.escape()`: `escaped`, `alive` false, `side` null. `Combat.update` drops her from every ship it works on, she
+  no longer steps, her men count for nothing (`strength`), her view is `gone` and she's out of `#inTheFight`, so a
+  side with nothing else left has lost. Event `escaped`; the report's fate `escaped`. The AI runs for its zone only
+  when it has no guns and too few hands to board (`RUN`), and otherwise keeps well clear of it (`KEEP_OUT`, `STAY`,
+  and `ENTER` for a move that would carry her in). `#drawEscapes` draws both zones the whole battle.
 * **Fleets** (`fleet.js`, `FLEET` in `config.js`). `game.lines[team]` holds a side's `Line`s: one to begin with,
   more by the card's **+ Add a fleet** (`#addFleet`), at most one for each two ships afloat (`#mostFleets`,
   `#buckets`): a `flag` and the `ships` astern in order. Formed (`formed`: a flag and one more), the
@@ -563,7 +572,8 @@ There is no test suite. Check changes in two ways.
      19, can run), the frigate the brig about 2 in 3 and every smaller hull nearly always, the brig the galley 4 in 5
      and the gunboat nearly always, the galley the sloop about 5 in 6 (often by boarding) and the gunboat 9 in 10, and
      the sloop the gunboat 4 in 10 to the gunboat's 3 (a quarter undecided). Since a ship no longer strikes for want of
-     guns, about 1 gunboat duel in 5 ends undecided: an unarmed gunboat runs from an armed one as fast as she is.
+     guns, an unarmed gunboat runs from an armed one for her escape zone: about 1 gunboat duel in 3 ends with one
+     getting clear away. The AI never escapes by mistake (no armed ship got away in 30 three-a-side frigate battles).
      Mirror duels come out even and last 13 (galleys, boarding) to 30 turns (ships of
      the line); sloops last about 24. A wind (from one quarter) changes little in AI duels, as neither captain seeks
      the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's

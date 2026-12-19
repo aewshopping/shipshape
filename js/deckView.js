@@ -262,6 +262,10 @@ export class DeckView {
     const boarders = b.onDeck().filter((c) => c.alive && c.team !== ship.team).length;
     const held = b.prisoners.length;
     if (ship.sinking) alert = '🌊 Foundering!';
+    else if (ship.escaped) {
+      alert = '⛵ Got clear away';
+      cls = 'warn';
+    }
     else if (ship.captured) alert = '⚑ Carried by boarders';
     else if (ship.struck) alert = '⚑ Struck her colours';
     else if (boarders) alert = `⚔️ ${boarders} boarder${boarders === 1 ? '' : 's'} on deck!`;

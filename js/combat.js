@@ -192,6 +192,7 @@ export class Combat {
     this.aims = new Map(); // firing ship and her target -> [{ off, t }]: where her guns have lately aimed on her
     this.waiting = new Map(); // gun -> { target, since }: when it first bore on her but held for a fresh spot
     this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
+    this.escapes = null; // each side's escape zone (`escapeZone` in fleet.js), once the battle's zones are drawn
   }
 
   reset() {
@@ -212,6 +213,8 @@ export class Combat {
 
   update(dt, ships) {
     this.time += dt;
+    // A ship that has got clear away is out of it: nothing hits her, and she touches nobody.
+    if (ships.some((s) => s.escaped)) ships = ships.filter((s) => !s.escaped);
     this.#sightFoes(ships);
     this.#orders(ships);
     this.#muskets(ships);
@@ -447,8 +450,8 @@ export class Combat {
   }
 
   /**
-   * Has a ship's hold filled, or her crew fallen too low to fight? (And has
-   * her captain fallen, or the man at her helm?)
+   * Has a ship's hold filled, or her crew fallen too low to fight, or has she
+   * got clear away? (And has her captain fallen, or the man at her helm?)
    */
   #fate(ships) {
     for (const s of ships) {
@@ -485,8 +488,22 @@ export class Combat {
           s.strike();
           this.events.push({ type: 'struck', ship: s });
         }
+      } else if (this.#clearAway(s)) {
+        s.escape();
+        this.events.push({ type: 'escaped', ship: s });
       }
     }
+  }
+
+  /**
+   * Whether she gets clear away this step: her middle in her side's escape zone (or beyond it), no line holding her,
+   * no enemy standing on her deck, and none of her people off on another deck or in a boat (she waits for them).
+   */
+  #clearAway(s) {
+    const zone = this.escapes?.[s.team];
+    if (!zone || s.lash || !zone.reached(s.x, s.y)) return false;
+    for (const c of s.board.onDeck()) if (c.alive && !c.prisoner && c.team !== s.team) return false;
+    return !s.board.crew.some((c) => c.alive && !c.prisoner && (c.transfer || c.swing || (c.aboard && c.aboard !== s.board)));
   }
 
   #updateQueue(dt) {

@@ -265,6 +265,11 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   Nobody fires on her, but the enemy can still take her: the first enemy on her deck takes her without a fight, and
   her people go below as prisoners. Once struck, her colours stay down, even if her surgeons bring men round, and her
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
+* **Running for it.** Behind each side's deployment zone, 150 units further back, lies its escape zone (the dashed box
+  marked **Escape**; draw the glass back to see it). A ship of that side that reaches it, or anywhere beyond it across
+  its width, gets clear away with everyone aboard and leaves the battle. She can't go while grappled, with boarders on
+  her deck, or with any of her people away on another deck or in a boat. A side whose ships have all sunk, struck,
+  been taken or got away has lost: the side left holding the sea wins.
 
 ### The ship's condition panel
 
@@ -369,7 +374,8 @@ a flag in her side's colours over her.
   hold go down with her. The first ship to come within 3 units picks it up: her own side join her crew, the enemy go
   into her hold. A raft can't be shot. A side with only a raft left has lost.
 * **The computer** grapples only with half as many hands again as you, boards only with a fifth more, and otherwise
-  stands to repel. It strikes when lashed to you and badly outnumbered on its own deck.
+  stands to repel. It strikes when lashed to you and badly outnumbered on its own deck. With every gun gone it runs you
+  aboard if it has a tenth more hands, and otherwise runs for its escape zone.
 
 ### Sending hands across
 

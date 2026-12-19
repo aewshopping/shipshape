@@ -5,7 +5,7 @@ import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
-import { Line, deployZones, layDefault, layAstern, inZone, clearOf, fitLine } from './fleet.js';
+import { Line, deployZones, escapeZone, layDefault, layAstern, inZone, clearOf, fitLine } from './fleet.js';
 import { canReceive, heldAgainst } from './boarding.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { Sea } from './sea.js';
@@ -167,6 +167,7 @@ export class Game {
     this.lines = { player: [], enemy: [] };
     this.tabShips = { player: [], enemy: [] }; // each card's ships, in the order of its tabs
     this.zones = null;      // each side's deployment zone
+    this.escapes = null;    // ...and the escape zone behind it, where its ships get clear away
     this.deployQueue = [];  // two players: the captain still to deploy
     this.deployGrab = null; // deploying: the ship being moved or turned, and how
 
@@ -589,7 +590,7 @@ export class Game {
     for (const s of fleet) {
       if (!s.robot) continue;
       const course = this.#lineOf(s) ? s.command : null;
-      s.command = planEnemyMove(s, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, course });
+      s.command = planEnemyMove(s, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, course, escapes: this.escapes });
       planTransfers(s, this.ships, this.combat.boarding);
       planned.add(s);
       if (!this.#grappled(s)) {
@@ -618,7 +619,7 @@ export class Game {
   /** The ship on show for a side: the one chosen, else her flagship, else the first still afloat. */
   #featured(team) {
     const s = this.selected[team];
-    if (s && s.team === team && !(s.sinking && this.views[this.ships.indexOf(s)]?.gone)) return s;
+    if (s && s.team === team && !this.views[this.ships.indexOf(s)]?.gone) return s;
     return this.fleetOf(team).find((x) => x.alive) ?? this.fleetOf(team)[0] ?? this.squadron(team)[0];
   }
 
@@ -673,6 +674,8 @@ export class Game {
       }));
     }
     this.zones = deployZones(Math.random() * Math.PI * 2, Object.values(squadrons));
+    this.escapes = { player: escapeZone(this.zones.player), enemy: escapeZone(this.zones.enemy) };
+    this.combat.escapes = this.escapes;
     this.ships = [];
     for (const team of ['player', 'enemy']) {
       layDefault(squadrons[team], this.zones[team]);
@@ -993,8 +996,52 @@ export class Game {
    * enemy's faintly (he knows where the enemy may lie, not where he does),
    * and round the ship in hand a ring and the knob she's turned by.
    */
+  /**
+   * Each side's escape zone, behind its deployment zone, the whole battle through: a faint wash in its colour, a
+   * dashed edge and its name, quieter than the deployment zones, as it lies off where the fighting is.
+   */
+  #drawEscapes(ctx, cam) {
+    if (!this.escapes || this.phase === 'title' || this.phase === 'over') return;
+    const css = getComputedStyle(document.body);
+    ctx.save();
+    for (const team of ['player', 'enemy']) {
+      const zone = this.escapes[team];
+      const pts = zone.corners().map((q) => cam.toScreen(q.x, q.y));
+      ctx.beginPath();
+      pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+      ctx.closePath();
+      const colour = css.getPropertyValue(`--${team}`).trim() || '#fff';
+      ctx.globalAlpha = 0.05;
+      ctx.fillStyle = colour;
+      ctx.fill();
+      ctx.globalAlpha = 0.45;
+      ctx.setLineDash([4, 10]);
+      for (const [width, stroke] of [[4, 'rgba(8, 24, 40, 0.8)'], [2, colour]]) {
+        ctx.lineWidth = width;
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      }
+      // Named just inside its near edge, the side the fighting lies on.
+      const at = zone.world(zone.depth / 2 - 12, 0);
+      const c = cam.toScreen(at.x, at.y);
+      ctx.globalAlpha = 0.75;
+      ctx.setLineDash([]);
+      ctx.font = '600 15px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(8, 24, 40, 0.8)';
+      ctx.strokeText('Escape', c.x, c.y);
+      ctx.fillStyle = colour;
+      ctx.fillText('Escape', c.x, c.y);
+    }
+    ctx.restore();
+  }
+
   #drawZones(ctx, cam) {
-    if (this.phase !== 'deploy' || this.curtain) return;
+    if (this.curtain) return;
+    this.#drawEscapes(ctx, cam);
+    if (this.phase !== 'deploy') return;
     const css = getComputedStyle(document.body);
     ctx.save();
     for (const team of ['player', 'enemy']) {
@@ -1186,7 +1233,7 @@ export class Game {
       const planned = new Set();
       for (const e of this.fleetOf('enemy')) {
         if (!e.alive) continue;
-        e.command = planEnemyMove(e, null, { ships: this.ships, planned, boats: this.combat.boarding.boats });
+        e.command = planEnemyMove(e, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, escapes: this.escapes });
         planTransfers(e, this.ships, this.combat.boarding);
         planned.add(e);
         // The same as the player: no order to board or strike unless she's already in a grapple.
@@ -1402,7 +1449,7 @@ export class Game {
     let hit = null;
     let best = Infinity;
     for (const s of this.ships) {
-      if ((s.sinking && this.views[this.ships.indexOf(s)]?.gone) || this.#unseen(s)) continue;
+      if (this.views[this.ships.indexOf(s)]?.gone || this.#unseen(s)) continue;
       const d = Math.hypot(s.x - w.x, s.y - w.y);
       if (d < 19 && d < best) { best = d; hit = s; }
     }
@@ -1549,7 +1596,7 @@ export class Game {
     for (const ship of this.ships) {
       const held = this.#holder(ship);
       if (held) sides.add(held);
-      if (ship.sinking) continue;
+      if (ship.sinking || ship.escaped) continue;
       for (const o of this.ships) {
         for (const c of o.board.crew) {
           if (c.alive && !c.prisoner && !c.raft && c.aboard === ship.board && c.team !== held) sides.add(c.team);
@@ -1610,11 +1657,12 @@ export class Game {
 
   /**
    * What became of a ship, in a few words: 'sunk', 'carried', 'struck',
-   * 'sailed' (taken, and sailing for her captor), or null if she's still
-   * fighting for her own side.
+   * 'sailed' (taken, and sailing for her captor), 'escaped', or null if she's
+   * still fighting for her own side.
    */
   #fateOf(s) {
     if (s.sinking) return 'sunk';
+    if (s.escaped) return 'escaped';
     if (s.captured) return 'carried';
     if (s.struck) return 'struck';
     if (s.team !== s.origin) return 'sailed';
@@ -1664,6 +1712,7 @@ export class Game {
     for (const team of ['player', 'enemy']) {
       const fleet = this.squadron(team);
       const afloat = fleet.filter((s) => s.alive && s.team === team).length;
+      const fled = fleet.filter((s) => s.escaped && s.team === team).length;
       const hands = men.filter((c) => c.team === team && c.alive && !c.prisoner && !c.raft).length;
       const of = fleet.reduce((n, s) => n + s.complement, 0);
       const prisoners = men.filter((c) => c.team === team && c.alive && c.prisoner).length;
@@ -1671,7 +1720,7 @@ export class Game {
       const prizes = this.ships.filter((s) => s.alive && s.team === team && s.origin !== team).map((s) => `the ${s.name}`);
       const sailing = prizes.length ? `, sailing ${prizes.join(' and ')} as ${prizes.length > 1 ? 'prizes' : 'a prize'}` : '';
       const classes = fleet.map(classOf).join(', ').toLowerCase();
-      lines.push(`${who} (${classes}): ${afloat} of ${fleet.length} ships fighting${sailing}, ${hands} of ${of} hands left${prisoners ? `, ${prisoners} of them prisoners` : ''}.`);
+      lines.push(`${who} (${classes}): ${afloat} of ${fleet.length} ships fighting${fled ? `, ${fled} got clear away` : ''}${sailing}, ${hands} of ${of} hands left${prisoners ? `, ${prisoners} of them prisoners` : ''}.`);
     }
     lines.push(`The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.`);
     return lines;
@@ -1692,6 +1741,7 @@ export class Game {
         text: this.#taken(lost)
           ? (won.alive ? `Boarders carry the ${lost.name}: she is ${this.admiralOf(won.origin)}’s prize.`
             : `The ${won.name} went down, but her boarders carried the ${lost.name}: she is ${this.admiralOf(won.origin)}’s prize.`)
+          : lost.escaped ? `The ${lost.name} runs for it and gets clear away, leaving ${this.admiralOf(won.origin)} the sea.`
           : lost.struck ? `Too few hands left to fight her: the ${lost.name} strikes her colours.` : `The ${lost.name} goes to the bottom.`,
         cls: won.origin === 'player' ? 'p1' : 'p2',
       };
@@ -1703,6 +1753,7 @@ export class Game {
         text: this.#taken(e)
           ? (p.alive ? `Your boarders carry the Black Gannet. She is your prize, and ${foe} your prisoner.`
             : `The Kestrel went down under you, but your boarders carried the Black Gannet. She is your prize, and ${foe} your prisoner.`)
+          : e.escaped ? `The Black Gannet runs for it and gets clear away. The sea is yours.`
           : e.struck ? `The Black Gannet strikes her colours. She is your prize, and ${foe} your prisoner.` : `The Black Gannet slips beneath the waves, and ${foe} with her.`,
         cls: 'win',
       };
@@ -1710,6 +1761,8 @@ export class Game {
     return this.#taken(p)
       ? { title: 'Taken!', text: e.alive ? `Boarders carry the Kestrel. ${foe} takes her as a prize, and you are a prisoner.`
         : `The Black Gannet went down, but her boarders carried the Kestrel. ${foe} takes her as a prize, and you are a prisoner.`, cls: 'lose' }
+      : p.escaped
+        ? { title: 'Escaped', text: `The Kestrel gets clear away, and ${foe} holds the sea.`, cls: 'lose' }
       : p.struck
         ? { title: 'Defeat', text: `Too few hands left to fight her: the Kestrel strikes her colours to ${foe}.`, cls: 'lose' }
         : { title: 'Sunk!', text: `The Kestrel is lost, and ${foe} sails home in triumph. Try a sharper course.`, cls: 'lose' };
@@ -1718,7 +1771,7 @@ export class Game {
   /** The verdict on a fleet action: who won, and what became of the beaten squadron. */
   #fleetResult(victor, lines) {
     const lostTeam = victor === 'player' ? 'enemy' : 'player';
-    const words = { sunk: 'sunk', carried: 'carried by boarders', struck: 'struck', sailed: 'taken and sailing as a prize' };
+    const words = { sunk: 'sunk', carried: 'carried by boarders', struck: 'struck', sailed: 'taken and sailing as a prize', escaped: 'got clear away' };
     const fates = (team) => this.squadron(team).map((s) => `the ${s.name} ${words[this.#fateOf(s)] ?? 'escaped'}`);
     const sentence = (parts) => {
       const t = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
@@ -2212,7 +2265,7 @@ export class Game {
    */
   #lookout() {
     const p = this.picked;
-    if (p && !(p.sinking && this.views[this.ships.indexOf(p)]?.gone)) return p;
+    if (p && !this.views[this.ships.indexOf(p)]?.gone) return p;
     if (this.phase === 'planning' && this.planner) return this.planner;
     const team = this.planTeam ?? 'player';
     return this.fleetOf(team).find((s) => s.alive) ?? this.fleetOf(team)[0] ?? this.player;
@@ -2277,7 +2330,7 @@ export class Game {
    */
   #tellTurn() {
     for (const [ship, t] of this.tallies) {
-      if (ship.sinking) continue; // she's going down: that says it all
+      if (ship.sinking || ship.escaped) continue; // she's going down, or gone: that says it all
       const lost = Math.round((t.sails - ship.board.sailFrac) * 100);
       const lines = [];
       if (t.killed) lines.push(`${t.killed} killed`);
@@ -2438,6 +2491,11 @@ export class Game {
         case 'helm':
           this.#pending(e.ship).helm = true;
           break;
+        case 'escaped': {
+          const p = this.#project(e.ship.x, 30, e.ship.y);
+          this.ui.popup('Got clear away!', p.x, p.y - 40, 'big');
+          break;
+        }
         case 'struck': {
           this.audio.bell();
           const p = this.#project(e.ship.x, 30, e.ship.y);
@@ -2685,7 +2743,7 @@ export class Game {
           name: x.name,
           short: x.name.replace(/^Black /, ''),
           on: x === s,
-          out: x.sinking ? '✕' : x.alive ? null : '⚑',
+          out: x.sinking ? '✕' : x.escaped ? '»' : x.alive ? null : '⚑',
           water: x.floodFrac,
           rising: x.alive && x.board.inflow - x.board.pumping > 0.05,
           auto: x.robot && x.alive,
