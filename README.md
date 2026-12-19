@@ -120,7 +120,7 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 
 **Choose** on the Muster for Battle screen opens the shipyard, where you choose every ship of both sides (in a
 two-player game, whoever sets up the battle chooses both). Tap a ship's name at the top, then step through the hulls
-with ‹ and ›. Her picture, her figures against a frigate's (the gold mark) and what she carries change as you go.
+with ‹ and ›. Her picture, her bars against a frigate's (the gold mark), the Guns bar the weight of one broadside and her bow guns, and what she carries change as you go.
 
 | Hull | As built | Her part |
 | --- | --- | --- |

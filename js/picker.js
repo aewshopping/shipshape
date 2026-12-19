@@ -5,7 +5,7 @@
 // shows and gathers the choices: what they make of her is shipyard.js's business.
 
 import { HULLS, GUN_WEIGHTS, SHIP, HOLD, WIND } from './config.js';
-import { designOf, fit, deriveStats, shipOptions, lengthRange, oarsOf, portsOf } from './shipyard.js';
+import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from './shipyard.js';
 import { Ship } from './ship.js';
 import { ShipArt } from './shipArt.js';
 import { RAMPS } from './palette.js';
@@ -14,14 +14,22 @@ import { ART_UNIT } from './pixels.js';
 const HULL_ORDER = Object.keys(HULLS);
 const DEG = 180 / Math.PI;
 /** A frigate as built: the mark on every bar. */
-const FRIGATE = deriveStats(designOf('frigate'));
-/** The bars: what each reads, its full length, and how its figure is written. */
+const FRIGATE_DESIGN = designOf('frigate');
+const FRIGATE = deriveStats(FRIGATE_DESIGN);
+/**
+ * The weight of metal she throws: one broadside's guns and her bow guns, in pounds of shot. It's only ever shown
+ * as a bar against a frigate's, so a captain sees what more guns, or heavier, are worth without counting pounds.
+ */
+const metal = (st, d) => ((d.guns ?? 0) / 2) * GUN_WEIGHTS[d.gunWeight].pounds
+  + st.plan.bowGuns.reduce((sum, g) => sum + GUN_WEIGHTS[g.weight].pounds, 0);
+/** The bars: what each reads and its full length; each is marked where a frigate as built would stand. */
 const BARS = [
-  { label: 'Top speed', of: (st) => st.maxSpeed, max: SHIP.maxSpeed * 1.28, f: (v) => v.toFixed(1) },
-  { label: 'Acceleration', of: (st) => st.accel, max: SHIP.accel * 1.67, f: (v) => v.toFixed(1) },
-  { label: 'Turning', of: (st) => st.turnAtMaxSpeed * DEG, max: SHIP.turnAtMaxSpeed * DEG * 2.5, f: (v) => `${Math.round(v)}°` },
-  { label: 'Hold', of: (st) => st.hold, max: HOLD.capacity * 2.2, f: (v) => `${Math.round(v)}` },
-  { label: 'Berths', of: (st) => st.berths, max: FRIGATE.berths * 2, f: (v) => `${Math.round(v)}` },
+  { label: 'Guns', of: (st, d) => metal(st, d), max: metal(FRIGATE, FRIGATE_DESIGN) * 4 },
+  { label: 'Top speed', of: (st) => st.maxSpeed, max: SHIP.maxSpeed * 1.28 },
+  { label: 'Acceleration', of: (st) => st.accel, max: SHIP.accel * 1.67 },
+  { label: 'Turning', of: (st) => st.turnAtMaxSpeed, max: SHIP.turnAtMaxSpeed * 2.5 },
+  { label: 'Hold', of: (st) => st.hold, max: HOLD.capacity * 2.2 },
+  { label: 'Berths', of: (st) => st.berths, max: FRIGATE.berths * 2 },
 ];
 const TEAMS = ['player', 'enemy'];
 
@@ -131,14 +139,16 @@ export function showShips(root, { fleet, ships, names, wind }, onDone) {
     $('.pick-name').textContent = h.name;
     const rig = h.masts.length ? `${plural(h.masts.length, 'mast')}, ${st.rig.name}${h.oars ? ', and oars' : ''}` : 'oars only';
     $('.pick-cap').textContent = `${st.length.toFixed(1)} long, ${st.beam} in the beam · ${rig}`;
+    const said = [];
     $('.pick-bars').innerHTML = BARS.map((r) => {
-      const v = r.of(st);
-      const f = r.of(FRIGATE);
+      const v = r.of(st, d);
+      const f = r.of(FRIGATE, FRIGATE_DESIGN);
       const cls = Math.abs(v - f) < 0.02 * f ? '' : v > f ? 'up' : 'down';
+      said.push(`${r.label} ${cls === 'up' ? 'more than' : cls === 'down' ? 'less than' : 'as'} a frigate's`);
       const pct = (x) => `${Math.min(100, (x / r.max) * 100).toFixed(1)}%`;
-      return `<div class="pick-bar"><b>${r.label}</b><div class="bar ${cls}"><i style="width:${pct(v)}"></i><u style="left:${pct(f)}"></u></div><span>${r.f(v)}</span></div>`;
+      return `<div class="pick-bar"><b>${r.label}</b><div class="bar ${cls}"><i style="width:${pct(v)}"></i><u style="left:${pct(f)}"></u></div></div>`;
     }).join('');
-    $('.pick-bars').setAttribute('aria-label', BARS.map((r) => `${r.label} ${r.f(r.of(st))}`).join(', '));
+    $('.pick-bars').setAttribute('aria-label', said.join(', '));
     if (rebuilt) $('.pick-ctls').innerHTML = controls(d);
     fill(d, st);
     $('.pick-note').innerHTML = notes(d, st, wind);
@@ -156,13 +166,13 @@ export function showShips(root, { fleet, ships, names, wind }, onDone) {
         <button class="step" type="button" data-act="${act}" data-by="1" aria-label="${more}">+</button>
       </div></div>`;
     // Her length goes by her ports (or her oars), so that's what the stepper counts.
-    let out = stepper('len', h.oars ? 'Oars' : 'Ports a side', `Shorten her by ${unit}`, `Lengthen her by ${unit}`);
+    let out = stepper('len', 'Ship length', `Shorten her by ${unit}`, `Lengthen her by ${unit}`);
     if (h.oars) {
       out += `<div class="pick-ctl"><span class="pick-lab">Guns</span><p class="pick-fixed">A heavy slide gun ahead${h.flank ? `, ${h.flank} light guns beside it` : ''}</p></div>`;
     } else {
       out += stepper('guns', 'Guns', 'Two fewer guns', 'Two more guns');
-      out += `<div class="pick-ctl"><span class="pick-lab">Gun weight, lb</span><div class="pick-choice">${Object.entries(GUN_WEIGHTS).map(([k, w]) =>
-        `<button type="button" data-act="weight" data-w="${k}" aria-pressed="false" aria-label="${w.name}: ${w.pounds}-pounders">${w.pounds}</button>`).join('')}</div></div>`;
+      out += `<div class="pick-ctl wide"><span class="pick-lab">Gun weight</span><div class="pick-choice">${Object.entries(GUN_WEIGHTS).map(([k, w]) =>
+        `<button type="button" data-act="weight" data-w="${k}" aria-pressed="false">${w.name}</button>`).join('')}</div></div>`;
     }
     out += stepper('crew', '<span data-out="berths">Crew</span>', 'Fewer men', 'More men');
     if (h.chasers) out += `<div class="pick-ctl wide"><button class="pick-toggle" type="button" data-act="bow" aria-pressed="false">Bow chasers: a pair of light guns firing ahead</button></div>`;
@@ -175,7 +185,7 @@ export function showShips(root, { fleet, ships, names, wind }, onDone) {
     const out = (k) => root.querySelector(`[data-out="${k}"]`);
     const btn = (act, by) => root.querySelector(`[data-act="${act}"][data-by="${by}"]`);
     const [lo, hi] = lengthRange(h);
-    out('len').textContent = h.oars ? `${oarsOf(d)}` : `${st.ports}`;
+    out('len').textContent = `${Math.round(st.length)}`;
     btn('len', -1).disabled = d.extra <= lo;
     btn('len', 1).disabled = d.extra >= hi;
     if (!h.oars) {
@@ -186,7 +196,7 @@ export function showShips(root, { fleet, ships, names, wind }, onDone) {
         const w = GUN_WEIGHTS[b.dataset.w];
         b.setAttribute('aria-pressed', String(d.gunWeight === b.dataset.w));
         b.disabled = st.beam < w.beam;
-        b.title = b.disabled ? `${w.pounds}-pounders need a beam of ${w.beam}` : `${w.name}: ${w.pounds}-pounders`;
+        b.title = b.disabled ? `${w.name} guns need a beam of ${w.beam}` : `${w.name} guns`;
       }
     }
     out('crew').textContent = `${d.crew}`;

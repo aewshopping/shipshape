@@ -1700,9 +1700,8 @@ body.title #deck-panel { display: none; }
 }
 .pick-pic { display: block; width: 100%; height: 110px; margin: 4px 0; border-radius: 10px; image-rendering: pixelated; }
 .pick-cap { margin: 0 0 4px; font-size: 15px; color: var(--ink-dim); text-align: center; }
-.pick-bar { display: grid; grid-template-columns: 7.2em 1fr 2.6em; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; }
+.pick-bar { display: grid; grid-template-columns: 7.2em 1fr; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; }
 .pick-bar b { font-weight: 700; }
-.pick-bar span { text-align: right; font-weight: 800; }
 .pick-bar .bar { position: relative; height: 10px; overflow: visible; }
 .pick-bar .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--player); }
 .pick-bar .bar.up i { background: #31cf7c; }
