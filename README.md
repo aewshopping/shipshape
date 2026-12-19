@@ -345,15 +345,18 @@ a flag in her side's colours over her.
 * Your bow square into her side at full speed stoves in planks below the waterline: about four times what her pumps
   can manage, so she founders in about ten turns. At three-quarter speed or less her pumps and carpenters nearly
   always save her. The impact also kills men and can dismount guns. Stern rams do a little more, bow to bow far less,
-  and glancing blows and scrapes open only small leaks.
+  and glancing blows and scrapes open only small leaks. That's between ships of the same weight: a heavier rammer
+  does more (a ship of the line nearly twice as much to a gunboat) and her bow suffers less, a lighter one does less
+  and suffers more.
 * **Momentum.** Along the rammer's line, the two come to one speed, set by their weights: between equal ships, head to
   head both stop, and square into her side the rammer keeps half her way and the victim is shoved aside. A heavy ship
   driving into a light one hardly slows and flings her aside; a light one ramming a heavy one is brought up short. The
   more damage the rammer does, and the heavier the hull she strikes, the more of her own way she loses.
 * **Locked together.** A hard ram (closing at about 6 units a second or more) fouls the ships together ("Fouled!")
-  for the rest of that turn and the next: they drift as one (a heavy ship carrying a light one along on her bows) and
-  men can cross as if grappled. Then they work free,
-  unless either ship's grapplers have made fast meanwhile.
+  for the rest of that turn and the next: they drift as one and men can cross as if grappled. A hull carried sideways
+  drags them both to a stop, the harder the more she weighs: a ship of the line carries a gunboat on her bows into
+  the next turn, while two frigates come to a stop within the turn. Then they work free, unless either ship's
+  grapplers have made fast meanwhile.
 
 ### Boarding
 

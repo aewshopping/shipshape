@@ -532,6 +532,11 @@ export class Boarding {
         x: la.ownSpeed * Math.cos(la.heading) * wa + lb.ownSpeed * Math.cos(lb.heading) * wb,
         y: la.ownSpeed * Math.sin(la.heading) * wa + lb.ownSpeed * Math.sin(lb.heading) * wb,
       };
+      // How fast that way carries each hull sideways through the water, weighed by her mass: what
+      // drags locked ships to a stop (`RAM.sideDrag`). A gunboat on a ship of the line's bows,
+      // shoved broadside, drags at her only a little; an equal hull hanging across her, hard.
+      const across = (s) => Math.abs(-link.vel.x * Math.sin(s.heading) + link.vel.y * Math.cos(s.heading));
+      link.across = across(la) * wa + across(lb) * wb;
       // Locked by a ram they're one at once; grappled, from when the hulls meet.
       link.grip = link.ram ? 1 : link.alongside ? Math.min(1, link.grip + GRAPPLE.match * dt) : 0;
       link.crossable = gap.dist <= GRAPPLE.cross;

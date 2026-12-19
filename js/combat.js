@@ -181,7 +181,8 @@ export function bears(pose, side, targetPose, ammo) {
 }
 
 /**
- * Damage of a ram given the closing speed into the struck face.
+ * Damage of a ram given the closing speed into the struck face, as between
+ * two equal ships: the struck hull takes it times `struck.giveTo(striker)`.
  * Squarer, faster blows do disproportionately more.
  */
 export function ramDamage(closing, face, prow = true) {
@@ -718,9 +719,14 @@ export class Combat {
         // square to the hulls, for a scrape) the hulls come to one speed, as they weigh. Then the
         // rammer's bow crushes in, costing her way in proportion to the damage she does and to
         // the weight of the hull she stoves in: a light hull gives way before a heavy bow.
+        // The blow as it would be between equal ships; each hull then takes it as the other
+        // weighs against her (`giveTo`): a heavy bow stoves in a light hull the worse, and a
+        // light one crumples on a heavy side. Between equals both are the blow itself.
         shareMomentum(striker, struck, prow ? striker.forward : normal);
-        const severity = ramDamage(closing, face, prow) / RAM.maxDamage;
-        if (prow) striker.impact *= Math.max(0, 1 - RAM.crush * severity * striker.giveTo(struck));
+        const blow = ramDamage(closing, face, prow) / RAM.maxDamage;
+        const severity = blow * struck.giveTo(striker);
+        const recoil = blow * striker.giveTo(struck);
+        if (prow) striker.impact *= Math.max(0, 1 - RAM.crush * recoil);
         // A hard blow locks the hulls together for a turn, bow to bow as surely as bow to side
         // (however strong her bows, the headrigging fouls); a glancing one doesn't.
         const force = ramDamage(closing, 'side', true) / RAM.maxDamage;
@@ -730,7 +736,7 @@ export class Combat {
           // The prow stoves in the struck hull below the waterline.
           const at = toLocal(struck, x, y);
           const res = struck.alive ? struck.board.rammed(at.x, at.y, severity) : { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0 };
-          const selfLeak = HOLD.ramLeak * severity * RAM.rammerShare;
+          const selfLeak = HOLD.ramLeak * recoil * RAM.rammerShare;
           if (striker.alive) striker.board.stove(c.point.lx, c.point.ly, selfLeak);
           this.events.push({ type: 'ram', ship: struck, by: striker, face, severity, closing, x, y, h: 3, selfLeak, ...res });
         } else {
@@ -738,7 +744,7 @@ export class Combat {
           for (const s of [struck, striker]) {
             if (!s.alive) continue;
             const at = toLocal(s, x, y);
-            const res = s.board.stove(at.x, at.y, HOLD.ramLeak * severity * 0.3);
+            const res = s.board.stove(at.x, at.y, HOLD.ramLeak * (s === struck ? severity : recoil) * 0.3);
             this.events.push({ type: 'hit', ship: s, by: s === struck ? striker : struck, face: 'side', x, y, h: 3, scrape: true, vx: 0, vy: 0, ...res });
           }
         }
