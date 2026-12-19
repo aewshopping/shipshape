@@ -1,7 +1,7 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
-import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND } from './icons.js';
+import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND, windArrow } from './icons.js';
 import { HULLS } from './config.js';
 import { showShips } from './picker.js';
 
@@ -44,6 +44,7 @@ export class UI {
     this.meterNeedle = this.meter.querySelector('.meter-needle');
     this.meterNumber = this.meter.querySelector('.meter-turn');
     this.meterVerdict = $('.meter-verdict');
+    this.windMark = $('.wind-mark');
     this.meterTurn = 'Turn 1';
     this.meterSays = 'The battle hangs even';
     this.go = $('#btn-go');
@@ -625,6 +626,19 @@ export class UI {
     this.meterVerdict.textContent = text ?? '';
     this.meterVerdict.dataset.kind = kind;
     this.#sayMeter();
+  }
+
+  /**
+   * The wind's arrow under the enemy's card: `from` is where the wind blows from (radians on the screen), and the
+   * arrow flies the other way. Null, with no wind, hides it.
+   */
+  setWind(from) {
+    this.windMark.hidden = from == null;
+    if (from == null) return;
+    this.windMark.innerHTML = windArrow(from + Math.PI);
+    const quarter = ['the right', 'the lower right', 'below', 'the lower left', 'the left', 'the upper left', 'above', 'the upper right'];
+    const said = `The wind blows from ${quarter[((Math.round(from / (Math.PI / 4)) % 8) + 8) % 8]}`;
+    this.windMark.setAttribute('aria-label', said);
   }
 
   /** The gauge's label: the verdict if the battle's decided, the turn, then how the battle stands. */

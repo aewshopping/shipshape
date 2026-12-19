@@ -655,6 +655,7 @@ export class Game {
     this.sea.blow = blow;
     this.effects.blow(blow);
     cloudsBlow(blow);
+    this.ui.setWind(this.wind);
     this.lines = { player: [], enemy: [] };
     this.player = this.ships.find((s) => s.team === 'player');
     this.enemy = this.ships.find((s) => s.team === 'enemy');

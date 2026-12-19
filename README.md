@@ -112,8 +112,9 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 * **Wind** (off to begin with). A wind blows from a quarter of its own each battle, the same all battle; the swell,
   the smoke and the clouds go with it. A square-rigger heading within six points (67°) of it loses speed, up to
   70% heading straight into it; a lateen rig is slowed only within 55° (60% at worst), a fore-and-aft rig within 45°
-  (53%). Oars never feel it. While you plot her course, an arrow outside her ring points the way it blows, and a
-  pale band on the ring marks the headings that would slow her.
+  (53%). Oars never feel it. An arrow under the enemy's card, at the top right, always points the way it blows. While
+  you plot her course, another arrow outside her ring points the same way, and a pale band on the ring marks the
+  headings that would slow her.
 
 ### Ships
 

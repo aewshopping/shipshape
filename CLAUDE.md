@@ -418,7 +418,9 @@ code is expected to match it.
   (`Line.pace(heading)`, `follow`, `snap`) all know it; `Ship.step` doesn't check the wind mid-turn, so she carries
   her way through the eye of the wind as she goes about. The swell, crests, smoke and clouds blow down it
   (`sea.blow`, `effects.blow`, `cloudsBlow`; toward +x when there's no wind). The planner's ring shows it
-  (`PlanOverlay#wind`: a pale band over the slow headings and a vane).
+  (`PlanOverlay#wind`: a pale band over the slow headings and a vane), and so, all battle, does a pixel arrow under
+  the enemy's card (`ui.setWind`, `.wind-mark`; `windArrow` in `icons.js`, drawn by hand for three of the sixteen
+  points and turned or flipped for the rest).
 * **The weather gauge** (`#turn-indicator`, the turn box: only the dial, with the turn's number alone over its pivot (`.meter-turn`, 12 px, the one exception to the text floor, on a faint unblurred panel of its own that the needle shows through,
   empty while the ships deploy), on a panel hanging
   from the top of the screen between the cards, flush with the top edge and rounded below; `ui.setMeter`, kept up each frame by `game.#gauge`) shows the
