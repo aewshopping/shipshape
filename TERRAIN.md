@@ -111,7 +111,28 @@ and noise warped by noise for anything that flows.
 **Blur reads as fog.** A soft grey disc on the ground picture under a rock area made it look misty. Paint the area
 crisp, at the art's pixels, or not at all.
 
-## 7. Performance
+## 7. Less detail further out
+
+Drawn back, the land must lose its detail as the ships do, or it turns to mush (a pixel of crystal smaller than a
+screen pixel), shimmers as the glass moves, and costs time for nothing. The zoom settles on whole steps
+(`settleScale`): a pixel of art one, two or three screen pixels close in, a half, a third and so on further out, the
+same steps the ships are drawn at. Each kind of detail has a step below which it gives way to a plainer form, and
+**every part of the land gives way at the same steps, in the same order**, so no part is crisp while its
+neighbour is soft:
+
+| Screen pixels to a pixel of art | What's drawn |
+| --- | --- |
+| 2 and more | everything: tufts and flowers in the grass, shells on the sand, the surf, breakers and ripples live, the granite crisp with its crystals, lichen and joints, the trees and rocks |
+| 1 to 2 | the same without the tufts, flowers and shells |
+| a quarter to 1 | the ripples left off; the surf and breakers painted still into the tiles (and below about a third, none); the granite as a plainer picture at half the art's pixels (its whalebacks and bands only), smoothed as the trees are |
+| below a quarter (`FAR_SPRITES`) | the trees, rocks and granite left off: the soft ground alone, its forests in the canopy's colour and its granite in the granite's |
+
+So **every crisp thing needs a plain form for further out**, and the soft ground must carry each material's own
+colour, so that what's left when the detail goes still reads as the same island: a forest dark green, the heights
+pink-grey, the reef pale. Don't fall back from a crisp picture straight to a blur while the things around it are
+still crisp: blur beside crisp reads as fog.
+
+## 8. Performance
 
 * **Made once, when the battle is set up**: the chart, the ground picture, the sprite sheets, the list of every tree
   and rock (bucketed by where it stands, nearest last in each bucket), the points along the coast. Nothing is made
@@ -122,12 +143,12 @@ crisp, at the art's pixels, or not at all.
   in sight: the whole island costs about 1 ms a frame, against 5.5 ms drawn live. Paint at most a few ms of tiles a
   frame; a tile still missing has its ground drawn live in its place, so nothing is ever blank. Open sea gets no
   tile. Canvases are recycled, never cast off.
-* **Far out, less.** Below a screen pixel a pixel of art, the surf is painted still into the tiles; far out the
-  tufts, then the sprites, are dropped and the soft ground says it all.
+* **Far out, less** (section 7): plainer forms are also cheaper, and below a quarter the tiles hold only the soft
+  ground.
 * **The surf is the dearest thing close in** (1.5–2 ms with a long shore in sight). If a phone needs the time, thin
   it or drop it first.
 
-## 8. How to make a new kind of terrain
+## 9. How to make a new kind of terrain
 
 1. **In the lab first.** Copy `lab/live/` (the real game sea, camera, palette and pixels, a dozen dummy ships firing
    with 46 men each, a HUD of the time each layer takes). Build there; check the frame time with the whole map in
@@ -135,7 +156,7 @@ crisp, at the art's pixels, or not at all.
 2. **Show pictures, three at a time.** When the look isn't settled, make three different approaches and show them
    side by side at the usual framing and close in, so the owner can choose. Expect to throw most of them away.
 3. **Start from the chart**, then the soft ground, then the water's marks, then the things with height, then any
-   areas of material, checking each against sections 2 to 6.
+   areas of material, checking each against sections 2 to 7, at every zoom step.
 4. **Give it its own ramps** in `palette.js` (`DAY`, named in `land.js`'s `NAMES`), and keep its materials apart.
 5. **Write down what was learned** here, in the right section, and what the owner turned down, so the next agent
    doesn't try it again.

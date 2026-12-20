@@ -16,6 +16,7 @@ const TEX = 1;              // world units to a texel of the ground
 const EDGE = 0.3;           // share of a tone band blended into the next
 const BUCKET = 24;          // world units a side of the squares the sprites are kept in
 const CELL = 1;             // world units between the chart's heights
+const FAR_SPRITES = 0.25;   // screen pixels a pixel of art below which the trees, rocks and granite are left off
 
 /** The world the map covers, in world units. */
 export const BOUNDS = { minX: -460, minY: -330, maxX: 520, maxY: 480 };
@@ -305,12 +306,21 @@ function bands(x, y, seed, scale, lo = 0.42, hi = 0.58) {
 /** A pixel now and then a tone darker or lighter: the rock's grain. */
 const grit = (i, j, seed, lo = 0.06, hi = 0.95) => { const g = hash(i, j, seed); return g < lo ? -1 : g > hi ? 1 : 0; };
 
-/** The granite's pixel at (x, y), (i, j) on the art grid: [ramp, tone]. */
-function granite(x, y, i, j) {
-  // Low whalebacks, lit on the sunward side of each swell of the rock as the sea's swell is.
+/** How far the granite's whaleback at (x, y) faces the sun (about −1 to 1): the slope of a slow swell toward it. */
+function granSlope(x, y) {
   const D = (p, q) => fbm(p / 11, q / 11, 190, 3);
-  const slope = (D(x + SX * 0.8, y + SY * 0.8) - D(x - SX * 0.8, y - SY * 0.8)) * 20;
-  let t = 2 + (slope > 0.3 ? 1 : slope < -0.3 ? -1 : 0) + bands(x, y, 191, 9, 0.4, 0.62) * 0.5;
+  return (D(x + SX * 0.8, y + SY * 0.8) - D(x - SX * 0.8, y - SY * 0.8)) * 20;
+}
+
+/** The granite's tone at (x, y) without its crystals, lichen or joints: its whalebacks and soft bands only. */
+function graniteTone(x, y) {
+  const slope = granSlope(x, y);
+  return 2 + (slope > 0.3 ? 1 : slope < -0.3 ? -1 : 0) + bands(x, y, 191, 9, 0.4, 0.62) * 0.5;
+}
+
+/** The granite's pixel at (x, y), (i, j) on the art grid: [ramp, tone]. Its whalebacks are lit on their sunward side. */
+function granite(x, y, i, j) {
+  const t = graniteTone(x, y);
   const c = hash(i, j, 192);
   if (c < 0.05) return ['granite', Math.max(0, t - 2)]; // mica
   if (c < 0.1) return ['felds', t > 2.5 ? 1 : 0];        // feldspar
@@ -357,19 +367,30 @@ function paintMountain(site) {
     const t = T[j * w + i];
     if (!Number.isNaN(t)) sp.set(i, j, R[j * w + i], dither(Math.max(0, Math.min(LAND[R[j * w + i]].length - 1, t)), i, j));
   }
-  return { cv: sp.done().cv, x0, y0, w, h, edge: site.edge, cx: site.x, cy: site.y, r: site.R * 1.2 + 10 };
+  // A plainer picture for further out, at half the art's pixels: the whalebacks and their bands, nothing smaller.
+  const pw = Math.ceil(w / 2), ph = Math.ceil(h / 2), plain = new Sprite(pw, ph, 0, 0);
+  for (let j = 0; j < ph; j++) for (let i = 0; i < pw; i++) {
+    const x = x0 + (2 * i + 1) / U, y = y0 + (2 * j + 1) / U;
+    if (site.edge(x, y) > 0) plain.set(i, j, 'granite', dither(graniteTone(x, y), i, j));
+  }
+  return { cv: sp.done().cv, plain: plain.done().cv, x0, y0, w, h, edge: site.edge, cx: site.x, cy: site.y, r: site.R * 1.2 + 10 };
 }
 
-/** The rock, if in sight. */
+/**
+ * The granite, if in sight, losing detail as the trees do: crisp with its crystals, lichen and joints while a pixel
+ * of art is at least a screen pixel; further out its plainer picture, smoothed, as the trees are; and once the trees
+ * are left off, nothing, the soft ground's granite saying it all.
+ */
 export function drawMountain(ctx, cam, map, dpr) {
   const m = map.mountain;
   if (!m) return;
   const p = cam.scale / U;
+  if (p * dpr < FAR_SPRITES) return;
   const a = cam.toScreen(m.x0, m.y0);
   if (a.x > cam.w || a.y > cam.h || a.x + m.w * p < 0 || a.y + m.h * p < 0) return;
   const dev = (v) => Math.round(v * dpr) / dpr;
   ctx.imageSmoothingEnabled = p * dpr < 1;
-  ctx.drawImage(m.cv, dev(a.x), dev(a.y), m.w * p, m.h * p);
+  ctx.drawImage(p * dpr < 1 ? m.plain : m.cv, dev(a.x), dev(a.y), m.w * p, m.h * p);
   ctx.imageSmoothingEnabled = false;
 }
 
@@ -527,8 +548,10 @@ function groundAt(ch, wet, coral, mountain, x, y) {
   if (h < 0.09) return { c: sand, a: 1 };
   const forest = m > 0.48 && h > 0.14;
   const green = forest ? band('wood', 1.6 + l * 0.8) : band('grass', 2.6 + l * 1.3 + (m - 0.5) * 2.2 + (fbm(x / 10, y / 10, 63, 2) - 0.5) * 1.2);
-  // The rocky ground: grey stone in soft patches, its edge ragged into the green.
-  const g = green;
+  // The granite heights, soft: the colour the crisp picture of them averages to, its whalebacks lit on their sunward
+  // sides, kept a unit inside its edge so the blur stays under the crisp picture. Far out this is all that's drawn.
+  const rock = mountain && mountain.edge(x, y) > 1;
+  const g = rock ? band('granite', 2.3 + Math.max(-1, Math.min(1, granSlope(x, y))) * 0.7 + (fbm(x / 9, y / 9, 191, 2) - 0.5) * 1.2) : green;
   return { c: mix(sand, g, smooth(0.1, 0.16, h + (fbm(x / 4, y / 4, 65, 2) - 0.5) * 0.06)), a: 1 };
 }
 
@@ -871,7 +894,7 @@ export class TileCache {
     if (opts.ground) drawGround(c, look, map);
     if (opts.ground) drawMountain(c, look, map, dpr);
     const list = opts.sprites ? standing(look, map) : [];
-    if (opts.sprites && opts.shadows && (L * dpr) / U >= 0.25) {
+    if (opts.sprites && opts.shadows && (L * dpr) / U >= FAR_SPRITES) {
       // The shadows, laid only where there's ground to fall on (the tile's own pixels mask them), then darkening it.
       const sc = this.scratch.getContext('2d');
       sc.setTransform(1, 0, 0, 1, 0, 0);
@@ -890,7 +913,7 @@ export class TileCache {
     }
     if (opts.tufts) drawTufts(c, look, map, dpr);
     if (opts.water && (L * dpr) / U < 0.999) drawWater(c, look, map, 0, dpr);
-    if (opts.sprites && (L * dpr) / U >= 0.25) stampAll(c, look, list, dpr, false);
+    if (opts.sprites && (L * dpr) / U >= FAR_SPRITES) stampAll(c, look, list, dpr, false);
     const t = { cv, used: this.clock };
     this.tiles.set(key, t);
     return t;
