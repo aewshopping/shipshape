@@ -238,7 +238,7 @@ Two more things the AI must learn:
 
 ## Lessons from the live test (`lab/live/`)
 
-* **Tiles a zoom.** What doesn't move (ground, shadows, trees, rocks, tufts, the mountain) is painted into tiles of
+* **Tiles a zoom.** What doesn't move (ground, shadows, trees, rocks, tufts, the rocky ground) is painted into tiles of
   screen pixels at the zoom the glass settles on: the same whole steps the ships are drawn at, so each step has one
   set of tiles, crisp at whole steps and smoothed below one. A frame then stamps a few dozen tiles however much land
   is in sight (the whole island: about 1 ms a frame, against 5.5 ms drawing it all live). Below one screen pixel a
@@ -246,8 +246,12 @@ Two more things the AI must learn:
 * **The surf lines may go.** The live surf, breakers and ripples are now the dearest thing on the screen close in
   (about 1.5 to 2 ms with a long shore in sight). Kept for now; if a phone needs the time, thin them or drop them
   first, before anything else.
-* **The mountain** is a few flat facets of grey round a summit block, lit by the way each faces the sun, rather than
-  any texture of rock: textures read as noise or as contour lines.
+* **No mountains.** A raised mountain (heightfields, facets, terraces, crags, cliffs) never looked right from above
+  and was dropped. The heights are flat ground instead: either grass and trees, or a flat stretch of rocky ground in
+  warm greys that sit with the sand and grass (three ways tried in `lab/live`, `rocky-choice.png`: loose gravel,
+  bedrock sheets with grass in some joints, grass worn through to earth and stones). If none is chosen, grass and
+  trees it is.
+* **Wave lines stop at rocks.** The surf, breakers and ripples skip any point within a rock's reach.
 
 ---
 

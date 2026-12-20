@@ -64,6 +64,7 @@
   <button id="b-out" title="Draw the glass back">−</button>
   <button id="b-in" title="Close in">+</button>
   <button id="b-pause" title="Pause the action">Pause</button>
+  <button id="b-mount" title="Choose how the rocky ground is drawn">Gravel</button>
   <button id="b-layers" title="Turn layers off to see what each costs">Layers</button>
   <button id="b-hud" title="Show more or less of the readout">Stats</button>
 </div>
@@ -142,6 +143,17 @@ $('b-follow').onclick = () => {
   $('b-follow').classList.add('on');
   $('b-follow').textContent = `Follow ${following + 1}`;
 };
+// The three kinds of rocky ground to choose between: (?mountain=pavement) picks one at the start.
+const STYLES = ['Gravel', 'Pavement', 'Turf'];
+const pickMountain = (k) => {
+  if (!map.mountains) return;
+  map.mountain = map.mountains[k];
+  $('b-mount').textContent = STYLES[k];
+  tiles.clear();
+};
+let mountainNo = Math.max(0, STYLES.map((n) => n.toLowerCase()).indexOf(new URLSearchParams(location.search).get('mountain')));
+pickMountain(mountainNo);
+$('b-mount').onclick = () => pickMountain((mountainNo = (mountainNo + 1) % STYLES.length));
 $('b-in').onclick = () => cam.zoomAt(1.5, W / 2, H / 2);
 $('b-out').onclick = () => cam.zoomAt(1 / 1.5, W / 2, H / 2);
 let paused = false;
