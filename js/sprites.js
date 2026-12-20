@@ -79,6 +79,8 @@ export const PUFF_CELL = 32;
 export const TEAM_RAMP = Object.freeze({ player: 'blue', enemy: 'red' });
 export const SAIL_RAMP = Object.freeze({ player: 'canvas', enemy: 'dusk' });
 const TEAMS = Object.keys(TEAM_RAMP);
+/** The ramp of her sails for a side: her own (`P.canvas`, a fisherman's tanned) whoever sails her, else her side's. */
+const sailOf = (P, team) => P.canvas ?? SAIL_RAMP[team];
 
 /** How far her sails belly forward of the yard at their middle, in units. */
 const BELLY = 2.6 * 0.9;
@@ -219,6 +221,10 @@ function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
     if (lx > LINES.stem - 0.2 && lx < LINES.stem + 0.9 && Math.abs(ly) < 0.4) return ['gold', ly * sy > 0 ? 3 : 1];
     return null;
   }
+  if (P.nets) {
+    const g = gearAt(P, i, j, lx, ly, sx, sy, hw);
+    if (g) return g;
+  }
   let d = hw - Math.abs(ly);
   if (d < 0) return null;
   // Her side, lit where it faces the sun: across her stern, or down either side.
@@ -304,6 +310,83 @@ function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
   const row = Math.floor(j / 3);
   if (j % 3 === 2 || (i + row * 7) % 23 === 0) return ['wood', raised ? 3 : 2, true];
   return ['wood', (raised ? 5 : 4) - (hash(row, Math.floor((i + row * 7) / 23)) < 0.25 ? 1 : 0), true];
+}
+
+/**
+ * Where a fisherman's gear lies about her (`P.nets`), in units of her own frame: her beam trawl lashed along her
+ * starboard rail between `from` and `to`, an iron trawl head at either end standing out over the side, and its net
+ * hung from it over her side in loops (`drape`, out beyond the rail, a loop every `loop` units) with its floats
+ * along the hem every `cork`; the cod end heaped on her port quarter (`heap`: middle and half-lengths); baskets of
+ * the catch in her waist (`baskets`, each `r` across).
+ */
+const GEAR = Object.freeze({
+  from: -0.14, to: 0.28, beam: 0.3, inboard: 0.75, head: 0.5, drape: 0.8, loop: 1.6, cork: 0.8,
+  heap: Object.freeze({ x: -0.18, y: -0.6, rx: 1.3, ry: 0.9 }),
+  baskets: Object.freeze([[-0.035, -0.62], [0.025, -0.68], [-0.005, -0.4]]), r: 0.65,
+});
+
+/**
+ * Her fisherman's gear at (lx, ly) (`GEAR`, along her length as shares of it, across as shares of her half-beam),
+ * or null: tanned net in a mesh of single pixels, the sea or her deck showing through, lit where it faces the sun.
+ */
+function gearAt(P, i, j, lx, ly, sx, sy, hw) {
+  const L = P.lines;
+  const len = L.stem - L.stern;
+  const mid = (L.stem + L.stern) / 2;
+  const x0 = mid + GEAR.from * len;
+  const x1 = mid + GEAR.to * len;
+  const mesh = (i + j) % 3 === 0 || (i - j + 3000) % 3 === 0;
+  // The trawl heads, iron frames at the ends of the beam, standing out across her rail.
+  const inner = hw - GEAR.inboard - GEAR.beam;
+  for (const hx of [x0 - GEAR.head / 2, x1 + GEAR.head / 2]) {
+    if (Math.abs(lx - hx) < GEAR.head / 2 && ly > inner - 0.35 && ly < hw + 0.6) {
+      const edge = Math.abs(lx - hx) > GEAR.head / 2 - 0.2 || ly < inner - 0.15 || ly > hw + 0.4;
+      if (!edge) return ['iron', 0];
+      return ['iron', (lx - hx) * sx + 0.3 * sy > 0 ? 3 : 1];
+    }
+  }
+  if (lx > x0 && lx < x1) {
+    // The beam itself, a long round spar inboard of her rail, lit along its sunward side.
+    if (ly > inner && ly < inner + GEAR.beam) {
+      const u = (ly - inner) / GEAR.beam - 0.5;
+      return ['wood', u * sy > 0.15 ? 5 : u * sy < -0.15 ? 1 : 3];
+    }
+    // Its net, hung from the beam over her rail in loops, the floats along its hem.
+    const t = (lx - x0) / GEAR.loop;
+    const out = hw + GEAR.drape * (0.3 + 0.7 * Math.abs(Math.sin(Math.PI * t)));
+    if (ly >= inner + GEAR.beam && ly < out) {
+      if (out - ly < 0.22) return (lx - x0) % GEAR.cork < 0.3 ? ['wood', 6] : ['tan', 1];
+      return mesh ? ['tan', ly > hw ? 2 : sy > 0 ? 4 : 3] : null; // the sea, her rail and her deck through the mesh
+    }
+  }
+  // The cod end, heaped on her port quarter, in folds, a float caught here and there among them.
+  const H = GEAR.heap;
+  const hxm = mid + H.x * len;
+  const hym = H.y * L.beam;
+  const ex = (lx - hxm) / H.rx;
+  const ey = (ly - hym) / H.ry;
+  const a = Math.atan2(ey, ex);
+  const rim = 1 + 0.16 * Math.sin(3 * a + 0.7) + 0.1 * Math.sin(5 * a + 2); // thrown down anyhow, not coiled
+  const r = (ex * ex + ey * ey) / (rim * rim);
+  if (r < 1) {
+    if (hash(i, j, 91) < 0.06) return ['wood', 6];
+    // Its folds lit on their sunward sides, the heap's as a whole too, dark in the creases.
+    const fold = Math.sin(lx * 4.2 + ly * 2.6 + 1.5 * Math.sin(ly * 3));
+    const lit = (ex * sx + ey * sy) * 0.8 * Math.sqrt(1 - r) + 0.45 * fold;
+    if (r > 0.82) return ['tan', mesh ? 1 : 0];
+    if (!mesh) return ['tan', fold < -0.6 ? 0 : 1];
+    return ['tan', lit > 0.3 ? 4 : lit > -0.15 ? 3 : 2];
+  }
+  // Baskets of the catch: a wicker rim, the fish silver within, catching the light.
+  for (const [bx, by] of GEAR.baskets) {
+    const dx = lx - (mid + bx * len);
+    const dy = ly - by * L.beam;
+    const q = Math.hypot(dx, dy);
+    if (q > GEAR.r) continue;
+    if (q > GEAR.r - 0.2) return ['wood', (dx * sx + dy * sy) > 0 ? 2 : 1];
+    return ['white', hash(i, j, 93) < 0.3 ? 5 : (i + j) % 2 ? 3 : 2];
+  }
+  return null;
 }
 
 /** Her stern lantern, hung out over the taffrail on a bracket, painted into her deck's picture with its middle at pixel (x, y). */
@@ -810,7 +893,7 @@ function paintLook(P) {
       const [sx, sy] = sunFor(b);
       paint(rctx, b * C.w, ti * C.h, C.w, C.h, (i, j) => {
         const [lx, ly] = local(C, i, j);
-        return rigOf(P, lx, ly, sx, sy, SAIL_RAMP[team]);
+        return rigOf(P, lx, ly, sx, sy, sailOf(P, team));
       });
       braces(P, C, rctx, b * C.w, ti * C.h);
     }
@@ -856,7 +939,7 @@ function paintLook(P) {
         const [x, y] = fallenAtCell(ti, mi, side);
         paint(ectx, x, y, S.w, S.h, (i, j) => {
           const [lx, ly] = local(S, i, j);
-          return fallenAt(P, lx - m.x, ly, m, side, SAIL_RAMP[team]);
+          return fallenAt(P, lx - m.x, ly, m, side, sailOf(P, team));
         });
       });
     });

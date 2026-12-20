@@ -111,18 +111,16 @@ export const RIGS = Object.freeze({
 });
 
 /**
- * A trawler's net, towed astern from her quarters on two warps. Shooting it takes `shoot` seconds and hauling it in
- * `haul` (her men at the capstan, the catch coming aboard); while it's out, her way is held to `speed` (units a
- * second), as it drags behind her. `length` is how far astern of her taffrail its mouth tows, `mouth` how wide the
- * beam that holds it open, both in units. `near` is how close (units) an enemy comes before the computer's
- * fishermen haul in and run.
+ * How the computer works a fishing boat (`role: 'fishing'`). She works a ground `ground` units about where she
+ * started, making for one spot in it after another at `pace` (units a second, a trawler's crawl), a new spot once
+ * she's within `reach` of it or has tried for `turns` turns, until an enemy ship or boat comes within `near` units;
+ * then she runs.
  */
-export const NETS = Object.freeze({
-  shoot: 2,
-  haul: 4.5,
-  speed: atPace(7),
-  length: 16,
-  mouth: 5,
+export const FISH = Object.freeze({
+  ground: 100,
+  reach: 30,
+  turns: 8,
+  pace: atPace(7),
   near: 160,
 });
 
@@ -177,7 +175,8 @@ export const SLIDE = Object.freeze({ weight: 'extraHeavy', flank: 'heavy', arcHa
  * `open`, an open boat with no deck (no hatch, grating or bowsprit); `helm: false`, steered by her oars with no wheel
  * or helmsman; `berths`, her fixed berths if not `SHIPYARD.berths`; `hold`, her hold against her deck's area (a
  * merchantman's is deep); `ballast`, the weight (in frigates) of what she carries low amidships besides her guns,
- * crew and spars (cargo, fish, ballast); `nets`, a trawl she can tow astern (`NETS`); and `role`, what the computer
+ * crew and spars (cargo, fish, ballast); `nets`, a fishing boat's nets, carried heaped and draped about her; `canvas`, the
+ * ramp of her sails if not her side's (`SAIL_RAMP`, sprites.js), as a fisherman's tanned; and `role`, what the computer
  * captain makes of her when she's no man-of-war: a `boat` lies quiet and pulls away from trouble, a `fishing` boat
  * trawls her ground until an enemy comes near, a `merchant` holds her course on passage (ai.js).
  */
@@ -217,7 +216,8 @@ export const HULLS = Object.freeze({
     start: Object.freeze({ crew: 48 }),
   }),
   // Less martial craft. A ship's boat, pulled by oars alone: an open boat with no deck, wheel, pump or gun, steered
-  // by her oars and bailed by hand. A sailing trawler, a ketch that tows her net astern. A Dutch fluyt, a merchantman
+  // by her oars and bailed by hand. A sailing trawler, a bluff, beamy ketch
+  // with her nets heaped on deck and her sails tanned against the salt. A Dutch fluyt, a merchantman
   // built to carry: a broad, deep hold under a narrow stern, a short rig and few hands, a gun or two against pirates.
   rowboat: Object.freeze({
     name: 'Rowing boat', length: 7.5, beam: 2.6, masts: Object.freeze([]), rig: 'none', pumps: 0, oars: 4, bench: 1.5, longest: 1.6,
@@ -226,9 +226,11 @@ export const HULLS = Object.freeze({
     start: Object.freeze({ crew: 6 }),
   }),
   trawler: Object.freeze({
-    name: 'Trawler', length: 21, beam: 6.4,
-    masts: Object.freeze([mast('Mainmast', 0.14, 0.28, 0.6, 3.6), mast('Mizzen', -0.28, 0.12, 0.4, 2.2)]), rig: 'fore',
-    pumps: 1, ports: 0, flush: true, top: 4, nets: true, ballast: 0.12, role: 'fishing', start: Object.freeze({ crew: 8 }),
+    name: 'Trawler', length: 19, beam: 7.8,
+    masts: Object.freeze([mast('Mainmast', 0.1, 0.28, 0.6, 3.6), mast('Mizzen', -0.3, 0.12, 0.4, 2.2)]), rig: 'fore',
+    pumps: 1, ports: 0, flush: true, top: 4, nets: true, canvas: 'tan', ballast: 0.2, role: 'fishing',
+    lines: Object.freeze({ stern: -8.9, transom: 2.9, run: 3.2, beam: 3.9, shoulder: 2.4, stem: 9.8, fine: 4.2 }),
+    start: Object.freeze({ crew: 8 }),
   }),
   fluyt: Object.freeze({
     name: 'Fluyt', length: 30, beam: 8.4,

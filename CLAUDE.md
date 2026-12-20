@@ -445,15 +445,15 @@ code is expected to match it.
   `#colours`, `drawLight`), `helm: false` (`plan.wheel` false), `pumps: 0`, `ports: 0` (no guns, however long she's
   built: `portsOf`), with her own `bench` length, `longest`, fixed `berths`, a deep `hold` (× her deck's area) and
   `ballast` (mass carried low amidships, cargo or fish). The condition panel lists only the duties she has the gear for
-  (`shownDuties`). **Nets** (`NETS`): a hull with `nets` makes `ship.trawler`; `orders.nets` is a standing order (the
-  **Nets** button, `#btn-nets`, shown only on a trawler not in a grapple; **L**; stashed with the two-player orders),
-  and `Ship.#tendNet` pays her net out or hauls it in (`ship.netOut`, 0–1) and tows its mouth astern (`ship.net`,
-  world x, y, swinging round behind her). While it's out `topSpeedAt` holds her to `NETS.speed` (`#trawling`), so the
-  plan, the fan and the AI all know it. `game.#drawNets` draws warps, corks and the bag under the ships. **Roles**
+  (`shownDuties`). A hull with `nets` (`plan.nets`, the trawler: bluff lines of her own, broad for her length) is
+  painted with a fisherman's gear in her deck picture (`gearAt`, `GEAR` in `sprites.js`: a beam trawl along her
+  starboard rail, its net hung over her side with floats on its hem, the cod end heaped on her port quarter, baskets of
+  fish); it's only for the look of her, with no order to use it. A hull's `canvas` (`plan.canvas`, the trawler's
+  `tan`) is the ramp of her sails whoever sails her (`sailOf`), not her side's `SAIL_RAMP`. **Roles**
   (`role` on the hull, `roleOf` in `ai.js`): `planEnemyMove` hands a `boat`, `fishing` or `merchant` ship that isn't
-  keeping station in a line to `goAbout` (`SHY`): a boat lies quiet (`SHY.idle`), a trawler trawls a ground about
-  where she started (`fishingSpot`, `FISH`), a merchantman holds her course on passage (`SHY.passage`); with an enemy
-  ship or boat within her range (`SHY.near`, `NETS.near`, a merchant's `GUNS.range`) she hauls in and runs, scoring
+  keeping station in a line to `goAbout` (`SHY`): a boat lies quiet (`SHY.idle`), a trawler works a ground about
+  where she started at a crawl (`fishingSpot`, `FISH`), a merchantman holds her course on passage (`SHY.passage`); with an enemy
+  ship or boat within her range (`SHY.near`, `FISH.near`, a merchant's `GUNS.range`) she runs, scoring
   sea room, her `exposure` to his guns and stem, and a lean toward her escape zone (`SHY.home`). She never grapples
   or boards unless lashed (`peaceable`), and `planTransfers` sends no parties to an enemy from her.
 * **Left to her captain** (`ship.robot`; once called the robot captain, still so in the code). The player may hand any of his ships to the computer (`deck.command.robot`, not a
@@ -643,8 +643,8 @@ There is no test suite. Check changes in two ways.
      defender's edge. 40 against 25 carries her about half the time, in about 8 turns; 40 against 20 about 8 times
      in 10 (before repellers held their places, about 7 in 10 and nearly always); a fight lasts 3–4.5 s;
    * the less martial ships (AI against AI): a rowing boat, trawler or fluyt never wins against a man-of-war, but a
-     rowing boat or trawler usually gets clear away from a gunboat or sloop, a fluyt from a sloop, and a gunboat
-     can't catch a fluyt; a frigate runs a fluyt down and sinks or takes her in 20 to 35 turns. Two peaceable ships
+     rowing boat or trawler usually gets clear away from a gunboat or sloop (a trawler 8 times in 10), and a trawler
+     from a frigate 6 in 10 (taken the rest), a fluyt from a sloop, and a gunboat can't catch a fluyt; a frigate runs a fluyt down and sinks or takes her in 20 to 35 turns. Two peaceable ships
      never fight, so such a battle is never decided;
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
      (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a

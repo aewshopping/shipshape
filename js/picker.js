@@ -5,7 +5,7 @@
 // (her length, guns and their weight, crew; a ship of the line always carries chasers). It only shows and gathers
 // the choices: what they make of her is shipyard.js's business.
 
-import { HULLS, GUN_WEIGHTS, SHIP, HOLD, WIND, NETS, knotsOf } from './config.js';
+import { HULLS, GUN_WEIGHTS, SHIP, HOLD, WIND } from './config.js';
 import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from './shipyard.js';
 import { Ship } from './ship.js';
 import { ShipArt } from './shipArt.js';
@@ -295,7 +295,7 @@ function notes(d, st, wind) {
     : `${armed}. Turns ${Math.round(st.turnAtMinSpeed * DEG)}° a turn at her slowest, ${fast}° at full speed.`);
   if (st.sailSpeed && st.oarSpeed) out.push(`Under sail ${st.sailSpeed.toFixed(1)}, under oars ${st.oarSpeed.toFixed(1)}.`);
   if (h.open) out.push('An open boat: no pump, so her hands bail, and no helm: she steers by her oars.');
-  if (h.nets) out.push(`Tows a net astern: while it’s out she makes no more than ${knotsOf(NETS.speed)} knots.`);
+  if (h.nets) out.push('A fishing boat: broad and bluff, built to carry her nets and catch, not to sail fast.');
   if (h.role === 'merchant') out.push('A merchantman: a deep hold and few hands.');
   if (wind) {
     const rig = st.rig;

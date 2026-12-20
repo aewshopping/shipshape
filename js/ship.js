@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, NETS } from './config.js';
+import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { lightened } from './shipyard.js';
@@ -64,15 +64,9 @@ export class Ship {
     // boarders on her own deck until her captain gives the order to go over. Surrender (strike her
     // colours: to the enemy alongside or aboard, else to whoever comes to take her) is given for one
     // turn only, and so are transfers (`{ to, n }`: send n hands to another ship) and guns to heave over the side
-    // (`heave`, their numbers), set going as she sails. A trawler's `nets` stand too: out, she tows her trawl.
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [], heave: [], nets: false };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [], heave: [], nets: false };
-    /** She carries a trawl (`NETS`): a fishing boat. */
-    this.trawler = !!stats.hull?.nets;
-    // How far her net is out, 0 aboard to 1 towing (it drags her down to trawling pace), and where its mouth
-    // tows astern of her in the world: swung round behind her as she turns, as a towed thing is.
-    this.netOut = 0;
-    this.net = null;
+    // (`heave`, their numbers), set going as she sails.
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
@@ -225,43 +219,9 @@ export class Ship {
     const short = CREW.shortHandedSpeed + (1 - CREW.shortHandedSpeed) * hands;
     const flood = 1 - this.stats.floodSpeedLoss * this.floodFrac;
     const kept = heading == null ? 1 : windKept(this.stats, this.wind, heading);
-    if (this.stats.oarSpeed) return this.#trawling(speedCap(this.sailFrac, this.stats, this.rowFrac, short * kept) * flood);
+    if (this.stats.oarSpeed) return speedCap(this.sailFrac, this.stats, this.rowFrac, short * kept) * flood;
     const top = speedCap(this.sailFrac, this.stats) * flood * short;
-    return this.#trawling(kept === 1 ? top : top * kept);
-  }
-
-  /** Her top speed `top` as her net lets her make it: towing it, no more than trawling pace (`NETS.speed`). */
-  #trawling(top) {
-    if (!this.netOut) return top;
-    return top + (Math.min(top, NETS.speed) - top) * this.netOut;
-  }
-
-  /**
-   * Shoot or haul her net as she's ordered (`activeOrders.nets`): it pays out quickly and comes in slowly, the
-   * catch with it. Struck or sinking, nobody tends it and it stays as it is. Its mouth tows `NETS.length` astern of
-   * her taffrail, drawn after her on its warps.
-   */
-  #tendNet(dt) {
-    if (!this.trawler) return;
-    if (this.alive) {
-      const want = this.activeOrders.nets ? 1 : 0;
-      if (this.netOut < want) this.netOut = Math.min(1, this.netOut + dt / NETS.shoot);
-      else if (this.netOut > want) this.netOut = Math.max(0, this.netOut - dt / NETS.haul);
-    }
-    if (!this.netOut) {
-      this.net = null;
-      return;
-    }
-    const f = this.forward;
-    const sx = this.x + f.x * this.plan.lines.stern;
-    const sy = this.y + f.y * this.plan.lines.stern;
-    const reach = NETS.length * this.netOut;
-    if (!this.net) this.net = { x: sx - f.x * reach, y: sy - f.y * reach };
-    const dx = this.net.x - sx;
-    const dy = this.net.y - sy;
-    const d = Math.hypot(dx, dy) || 1;
-    this.net.x = sx + (dx / d) * reach;
-    this.net.y = sy + (dy / d) * reach;
+    return kept === 1 ? top : top * kept;
   }
 
   /**
@@ -450,7 +410,6 @@ export class Ship {
       if (t <= dt) this.contacts.delete(id);
       else this.contacts.set(id, t - dt);
     }
-    this.#tendNet(dt);
     if (this.alive) this.board.update(dt, { facing: this.#facing(), active: this.#activeSides(), ...this.melee });
     else if (this.surrendered) this.board.update(dt, { struck: true });
     if (this.board.overboard !== this.lightenedBy) this.#lighten();

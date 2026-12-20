@@ -18,6 +18,7 @@ export const DAY = Object.freeze({
   wood:  ['#4a2213', '#71351a', '#9c5226', '#c77b38', '#e6a553', '#f8c96e', '#ffe6a3'], // hull, deck, spars
   canvas:['#a58c68', '#d2ba8f', '#efdfbd', '#fffaee'],                        // the Kestrel's sails, trousers
   dusk:  ['#2b283b', '#424058', '#5f5c78', '#827f9c'],                        // the Black Gannet's tarred sails
+  tan:   ['#4c1912', '#7a281b', '#a33e29', '#c75b3a', '#e5845a'],             // a fisherman's tanned sails and nets
   blue:  ['#13287a', '#1d45bd', '#2f6dff', '#62a0ff', '#a6ccff'],             // the Kestrel, and the player
   red:   ['#651325', '#a91f2c', '#ea3a2e', '#ff7050', '#ffab8f'],             // the Black Gannet, and port
   green: ['#15724a', '#31cf7c', '#a2f5c3'],                                   // starboard

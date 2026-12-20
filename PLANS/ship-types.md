@@ -568,8 +568,8 @@ the oared hulls (the biggest new mechanics), then wind.
   hull as data; each needs only its lines, masts, rig, pumps and ports, and its art.
   - *Built (less martial, for later missions as much as for battle):* a **rowing boat** (an open boat of 4 oars,
     a bench a step, 6 to 16 berths: an open boat has 2 fixed berths, not 12; no pump, so the rule "at least one pump
-    on every hull" no longer holds for her, and no helm), a **trawler** (a ketch rigged fore and aft, no guns, a net
-    she tows at a crawl, `NETS`) and a **fluyt** (a merchantman: pear-shaped, a hold 1.7 times her deck's, cargo
+    on every hull" no longer holds for her, and no helm), a **trawler** (a bluff, beamy ketch rigged fore and aft with
+    tanned sails, no guns, her nets about her deck for the look of her) and a **fluyt** (a merchantman: pear-shaped, a hold 1.7 times her deck's, cargo
     weighing her down, a short square rig and 16 hands). The computer gives each its own business (`role`, `SHY`)
     rather than a fight.
 

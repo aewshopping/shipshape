@@ -244,6 +244,8 @@ export function planOf(design) {
     flush: !!h.flush,
     open: !!h.open,
     wheel: h.helm !== false,
+    nets: !!h.nets,
+    canvas: h.canvas ?? null,
   });
   PLANS.set(key, plan);
   return plan;

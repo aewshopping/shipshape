@@ -29,13 +29,13 @@ Controls work with touch, mouse or pen.
 * **Watch speed** (**T**): the button beside **Set Sail** shows how fast the turns play out (½×, 1× or 2×); tap to
   change it.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Board**/**Defend** (only
-  while grappled), **Strike**, **Transfer** and, on a trawler, **Nets**. A gold dot on the trumpet means an order is given.
+  while grappled), **Strike** and **Transfer**. A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
   ahead of her bow (a tap on the sea moves her there). Draw the knob in toward her to start her slower, out along its
   dotted track to start her faster: all the way in she lies stopped, all the way out she's at full speed.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
-  port/starboard shot, **O** crew orders, **G** grapple, **B** board or defend (only while grappled), **X** transfer, **L** nets,
+  port/starboard shot, **O** crew orders, **G** grapple, **B** board or defend (only while grappled), **X** transfer,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * The speaker turns the sound on or off. The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
@@ -137,7 +137,7 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 | Gunboat | 12 long, 16 oars, an extra heavy gun in her bow, 22 hands | slow, but ignores the wind and turns on the spot |
 | Galley | 24 long, a lateen mast and 32 oars, an extra heavy gun and two heavy ones in her bow, 48 hands | a crowd of boarders under oars and sail |
 | Rowing boat | 7½ long, 4 oars, no guns, 6 hands (8 berths; 6 at her shortest) | an open boat: no pump, no helm, and sunk by a single ball |
-| Trawler | 21 long, a fore-and-aft ketch, no guns, 8 hands | a fishing boat that tows her net astern |
+| Trawler | 19 long, a fore-and-aft ketch, no guns, 8 hands | a fishing boat: bluff and beamy, slow, and slow to gather way |
 | Fluyt | 30 long, three short square masts, 4 light guns, 16 hands | a merchantman: the deepest hold for her size, but slow and few to defend her |
 
 * **Length.** Build her a gun port a side longer or shorter (a rowing bench, on a galley or gunboat): longer carries
@@ -158,9 +158,6 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   face it.
 * **The rowing boat** is steered by her oars, so she needs nobody at a helm, and has no pump: as soon as she ships
   water her hands bail with buckets (the swabbers), which keeps down a small leak but not a shot hole.
-* **The trawler's net.** **Nets** (**L**, in the crew orders) shoots her net as she sails, and turning it off hauls it
-  in: it pays out in under a turn and takes a turn and a half to come aboard. While it's out it drags astern of her
-  and holds her to about 4 knots. The order stands from turn to turn.
 
 ### One player or two
 
@@ -413,8 +410,8 @@ a flag in her side's colours over her.
   stands to repel. It strikes when lashed to you and badly outnumbered on its own deck. With every gun gone it runs you
   aboard if it has a tenth more hands, and otherwise runs for its escape zone.
 * **The computer's peaceable ships** never seek a fight. Its rowing boats lie quiet, barely making way, and pull
-  away from any of your ships or boats that comes near. Its trawlers work their fishing ground with their nets out, and
-  haul in and run when you come near. Its fluyts hold their course on passage until you
+  away from any of your ships or boats that comes near. Its trawlers work their fishing ground at a crawl, and
+  run when you come near. Its fluyts hold their course on passage until you
   come within gunshot, then run. Running, each keeps out of your arcs and leans toward its escape zone; each still
   fires as she bears if she has guns, stands to repel boarders, and strikes like any other.
 

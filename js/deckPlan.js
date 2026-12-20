@@ -21,6 +21,7 @@ export class DeckPlan {
    * `masts` (as `MASTS`, `area` and `steer` shares of her own), `pumps` (as `HOLD.pumps`), `helm` (as `HELM`),
    * `rig` (a key of `RIGS`: how her masts are rigged, for the painters), `open` (an open boat: no deck, bowsprit
    * or figurehead, thwarts at her benches), `wheel` (false for a boat steered by her oars, with no helm to man),
+   * `nets` (a fishing boat's gear about her deck, for the painters), `canvas` (her sails' ramp, if not her side's),
    * `deck` (as `DECK`; a hull may have no
    * `hatch` or `grating`), `rigging` (as `RIGGING`), `hold` (her capacity), `bowEdge`, and where marksmen line the
    * rail (`railFrom`, `railTo`).
@@ -31,6 +32,8 @@ export class DeckPlan {
     this.benches ??= [];
     this.open ??= false;
     this.wheel ??= true;
+    this.nets ??= false;
+    this.canvas ??= null;
     /**
      * How high her side stands out of the water against a frigate's (`top` over `HULL.top`): the gun captains lay
      * their shot at her and her waterline lies in proportion to it, so a low gunboat is struck and holed as a
@@ -213,7 +216,7 @@ export const FRIGATE_PLAN = new DeckPlan({
  * length and beam), her deck's fittings moved with them, and her guns, masts and pumps where her design puts them.
  * `flush` for a hull with no raised quarterdeck or forecastle.
  */
-export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow = [], oars = 0, masts, rig, pumps, hold, flush, open = false, wheel = true }) {
+export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow = [], oars = 0, masts, rig, pumps, hold, flush, open = false, wheel = true, nets = false, canvas = null }) {
   const sx = length / SHIP.length;
   const sy = beam / SHIP.beam;
   const F = HULL.lines;
@@ -245,6 +248,8 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
     helm,
     open,
     wheel,
+    nets,
+    canvas,
     deck: flush
       ? { quarterdeck: -Infinity, forecastle: Infinity, ladders: [], ladderRun: DECK.ladderRun, hatch, grating }
       : {
