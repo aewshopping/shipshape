@@ -37,7 +37,7 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
 | Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; the plan and its reasons are in `PLANS/ship-types.md`). A
@@ -530,12 +530,26 @@ code is expected to match it.
   rather than as pixel art), so they cost three fills a frame.
 * **Terrain.** How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
   water over the land, rock, performance, and what the owner turned down) is in `TERRAIN.md`: read it before drawing
-  any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`. In the game the
-  island is `land.js` (`settings.terrain`): made once a light at first need (`buildMap`, about a second, a step at a
-  time between frames; `onRelight` drops it), in its own frame (`BOUNDS`), laid beside the battle clear of every
-  deployment and escape zone by an offset (`placeIsland`, `game.land`, set in `start`), and drawn over the sea through
-  a camera shifted into its frame (`Shifted`): tiles, then the surf live. It's scenery for now: nothing in the rules
-  reads it, so ships and shot pass over it. `lab/live/` is the playground it came from.
+  any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`. The island
+  (`settings.terrain`) is two things. **The rules' island** (`chart.js`, `TERRAIN` in `config.js`): its heights
+  (`islandChart`, a grid every unit, about a quarter of a second, made once and kept), its rocks (`islandRocks`:
+  awash and skerries, each an ellipse with a height) and a coarse distance-to-land field (`clearance`), in its own
+  frame (`BOUNDS`); `placeIsland` lays it clear of every deployment and escape zone, and an `Island` (`game.island`,
+  `combat.land`, `boarding.land`) answers in world units: `height`, `top` (how high what stands there rises, for
+  shot: the beach, the jungle from `woodFrom`, a rock), `ground`, `screened` (land higher than a muzzle between two
+  points), `touches`/`touch` (where a hull lies on the land or a rock, and the way off). `Combat.#ashore` (after
+  `#collisions`, and again after `#keepApart` with no blows) puts a ship back in the water, takes off her way into
+  the land (`bringTo`, `shareMomentum`'s half for one ship) and, on a fresh blow (`contacts` key `'shore'`), stoves
+  her in as a ram from a hull of endless weight (`TERRAIN.give`, by `rock` or `sand`): event `ashore`. While
+  `contacts` has `'shore'` she can warp her head round at `turnAtMinSpeed` (`Ship.step`). A ball lower than
+  `top` strikes it (`landHit`, with `ground`); `#chooseAim` and `#atBoats` skip a line `screened`, and `arcTarget`/
+  `bears` take the island too. The AI (`island` in `planEnemyMove`, `memo.island`) scores sea room (`seaRoom`:
+  ashore, near, and a second look for a move that leaves no way off) and passes it to `shotValue`. Boats pull round
+  it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch (`setPlan`'s `land`).
+  **The painted island** is `land.js`: made once a light at first need from the same chart and rocks (`buildMap`, a
+  step at a time between frames; `onRelight` drops it), and drawn over the sea through a camera shifted into its
+  frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. Shoals, draught and
+  grounding (stage 2 of the plan) aren't built: the hard edge is the waterline and the rocks.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
   `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
   of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a

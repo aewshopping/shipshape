@@ -22,3 +22,10 @@ export function gauss() {
 
 /** Exponential smoothing factor that is frame-rate independent. */
 export const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
+
+/** A steady pseudo-random number in [0, 1) for a cell, so a crest or a splash keeps its place. */
+export function hash(i, j, k = 0) {
+  let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}

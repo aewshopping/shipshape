@@ -1,9 +1,10 @@
 // Broadside fire (only when ordered), cannonball flight, hull and rigging
-// hits, and ship-to-ship collisions including rams. What a hit actually does
+// hits, ship-to-ship collisions including rams, and ships and shot meeting the
+// island's shore and rocks (`chart.js`). What a hit actually does
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER } from './config.js';
+import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN } from './config.js';
 import { arcTarget } from './ship.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
@@ -131,18 +132,26 @@ function shareMomentum(a, b, normal) {
   const bn = vb.x * normal.x + vb.y * normal.y;
   const total = a.mass + b.mass;
   const mean = an * (a.mass / total) + bn * (b.mass / total);
-  for (const [s, vn] of [[a, an], [b, bn]]) {
-    const dv = mean - vn; // change of speed along the normal
-    const f = s.forward;
-    const along = dv * (normal.x * f.x + normal.y * f.y);
-    s.push.x += normal.x * dv - f.x * along;
-    s.push.y += normal.y * dv - f.y * along;
-    if (along >= 0) {
-      s.push.x += f.x * along;
-      s.push.y += f.y * along;
-    } else if (s.speed > 0.01) {
-      s.impact *= clamp01((s.speed + along) / s.speed);
-    }
+  for (const [s, vn] of [[a, an], [b, bn]]) bringTo(s, normal, mean - vn);
+}
+
+/**
+ * Change a ship's way along `normal` by `dv`: what's across her heading becomes a shove (`push`), what's along it
+ * checks her way (`impact`) or, from astern, shoves her on. `adrift`: a ship nobody sails (struck, or going down)
+ * loses that way outright, since nothing plans it.
+ */
+function bringTo(s, normal, dv, adrift = false) {
+  const f = s.forward;
+  const along = dv * (normal.x * f.x + normal.y * f.y);
+  s.push.x += normal.x * dv - f.x * along;
+  s.push.y += normal.y * dv - f.y * along;
+  if (along >= 0) {
+    s.push.x += f.x * along;
+    s.push.y += f.y * along;
+  } else if (s.speed > 0.01) {
+    const k = clamp01((s.speed + along) / s.speed);
+    s.impact *= k;
+    if (adrift) s.speed *= k;
   }
 }
 
@@ -175,9 +184,12 @@ export function ammoRange(key) {
   return GUNS.range * AMMO[key].range;
 }
 
-/** True when `side`'s guns bear on the target: some of its hull is inside the arc and in range. */
-export function bears(pose, side, targetPose, ammo) {
-  return arcTarget(pose, side, targetPose, ammoRange(ammo)) != null;
+/**
+ * True when `side`'s guns bear on the target: some of its hull is inside the arc and in range, and (with an
+ * island, `land`) no land stands between.
+ */
+export function bears(pose, side, targetPose, ammo, land = null) {
+  return arcTarget(pose, side, targetPose, ammoRange(ammo), land) != null;
 }
 
 /**
@@ -201,6 +213,7 @@ export class Combat {
     this.waiting = new Map(); // gun -> { target, since }: when it first bore on her but held for a fresh spot
     this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
     this.escapes = null; // each side's escape zone (`escapeZone` in fleet.js), once the battle's zones are drawn
+    this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
   }
 
   reset() {
@@ -229,8 +242,11 @@ export class Combat {
     this.#updateQueue(dt);
     this.#updateBalls(dt, ships);
     this.#collisions(ships);
+    this.#ashore(ships, true);
+    this.boarding.land = this.land;
     this.boarding.update(dt, ships, this.events);
     this.#keepApart(ships);
+    this.#ashore(ships, false);
     this.#fate(ships);
   }
 
@@ -307,6 +323,7 @@ export class Combat {
         const lay = layAt(o.x, o.y, beam, boat, 0, boat.forward, boat.velocity, arcOf(side));
         if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
         if (this.#fouled(o, beam + lay.rel, lay.dist, ship.ammo[side], blockers)) continue;
+        if (this.#screened(o, beam + lay.rel, lay.dist)) continue;
         guns.push({ gun: g, off: 0 });
       }
       if (!guns.length) continue;
@@ -344,6 +361,11 @@ export class Combat {
     return false;
   }
 
+  /** Would the island stand in the way of a ball from `o` toward a point `dist` off along `ang`? */
+  #screened(o, ang, dist) {
+    return !!this.land?.screened(o.x, o.y, o.x + Math.cos(ang) * dist, o.y + Math.sin(ang) * dist);
+  }
+
   /**
    * Where along the target's hull this gun's captain will aim, if he fires
    * now, or null if his gun doesn't bear (or he's holding for a fresh spot).
@@ -366,6 +388,7 @@ export class Combat {
       const lay = layAt(o.x, o.y, beam, target, off, tf, v, arc);
       if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
       if (this.#fouled(o, beam + lay.rel, lay.dist, ammo, blockers)) continue;
+      if (this.#screened(o, beam + lay.rel, lay.dist)) continue;
       let score;
       let fresh = true;
       if (masts?.length) {
@@ -642,6 +665,11 @@ export class Combat {
           break;
         }
       }
+      // The island: a ball lower than whatever stands there (the beach, the jungle, a rock) strikes it.
+      if (!consumed && this.land && this.land.top(b.x, b.y) > b.h) {
+        this.events.push({ type: 'landHit', ground: this.land.ground(b.x, b.y), ammo: b.ammo, x: b.x, y: b.y, h: Math.max(0, b.h), vx: b.vx, vy: b.vy });
+        consumed = true;
+      }
       if (consumed) {
         this.balls.splice(i, 1);
         continue;
@@ -660,6 +688,48 @@ export class Combat {
     const sn = Math.sin(ship.heading);
     const sp = Math.hypot(b.vx, b.vy) || 1;
     return { lx: l.x, ly: l.y, dx: (b.vx * c + b.vy * sn) / sp, dy: (-b.vx * sn + b.vy * c) / sp };
+  }
+
+  /**
+   * The island's shore and its rocks are hulls that never give. A ship whose hull lies on either is put back
+   * in the water by the shortest way out, and her way into the land is taken off, all of it whatever she weighs.
+   * Driven onto it (`strike`, the first touch after a while clear, closing faster than a bump) she strikes as if she
+   * had rammed, or been rammed by, a hull of endless weight with that face of hers: on a rock she's holed below the
+   * waterline, on the beach she runs up the sand and only strains her seams. Grinding along it after, she's only
+   * held off it, losing way (and her people may warp her head round: `Ship.step`, while `contacts` has 'shore').
+   * Run again once the ships have been parted and hauled, with no blows (`strike` false).
+   */
+  #ashore(ships, strike) {
+    const land = this.land;
+    if (!land) return;
+    for (const s of ships) {
+      if (s.sinkTime > 2) continue;
+      let on = land.touches(s);
+      if (!on.length) continue;
+      const first = on.reduce((p, q) => (q.depth > p.depth ? q : p));
+      // Off them all together: on rocks to either side of her, each push is shared with the rest (she may hang
+      // wedged between them).
+      for (let k = 0; on.length && k < 4; k++, on = land.touches(s)) {
+        const w = on.length > 1 ? 0.5 : 1;
+        for (const c of on) {
+          s.x += c.nx * c.depth * w;
+          s.y += c.ny * c.depth * w;
+        }
+      }
+      const n = { x: first.nx, y: first.ny };
+      const closing = -((s.velocity.x + s.push.x) * n.x + (s.velocity.y + s.push.y) * n.y);
+      if (closing > 0) bringTo(s, n, closing, !s.alive || !s.active);
+      if (!strike) continue;
+      const grinding = s.contacts.has('shore');
+      s.contacts.set('shore', 0.8);
+      if (grinding || closing < RAM.minClosing) continue;
+      const half = s.plan.length / 2;
+      const face = first.lx > RAM.strikerBow * s.plan.length / SHIP.length ? 'bow' : first.lx < -half * 0.75 ? 'stern' : 'side';
+      const ground = first.rock ? 'rock' : land.ground(first.x, first.y);
+      const severity = (ramDamage(closing, face, true) / RAM.maxDamage) * TERRAIN.give * (ground === 'rock' ? TERRAIN.rock : TERRAIN.sand);
+      const res = s.alive ? s.board.stove(first.lx, first.ly, HOLD.ramLeak * severity) : { leak: 0 };
+      this.events.push({ type: 'ashore', ship: s, ground, face, severity, closing, x: first.x, y: first.y, h: 2, ...res });
+    }
   }
 
   /**

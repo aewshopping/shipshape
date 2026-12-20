@@ -16,7 +16,8 @@ import { RAMPS, lightNow, relight } from './palette.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
-import { Land, placeIsland } from './land.js';
+import { Land } from './land.js';
+import { Island, placeIsland } from './chart.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
@@ -609,7 +610,7 @@ export class Game {
     for (const s of fleet) {
       if (!s.robot) continue;
       const course = this.#lineOf(s) ? s.command : null;
-      s.command = planEnemyMove(s, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, course, escapes: this.escapes });
+      s.command = planEnemyMove(s, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, course, escapes: this.escapes, island: this.island });
       planTransfers(s, this.ships, this.combat.boarding);
       planned.add(s);
       if (!this.#grappled(s)) {
@@ -677,7 +678,9 @@ export class Game {
     this.combat.reset();
     this.pendingDamage.clear();
     this.tallies = new Map();
-    this.land = null;
+    this.land = null;   // the island as it's drawn...
+    this.island = null; // ...and as the rules know it, shore, rocks and all (`chart.js`)
+    this.combat.land = null;
     this.rig.resetLook();
     this.picked = null;
     this.#showFollow();
@@ -753,7 +756,11 @@ export class Game {
     this.#light(this.settings.weather);
     this.#setupBattle(); // with the crews and in the light the settings call for
     // An island, if the settings call for one, lying beside the battle clear of every zone.
-    if (this.settings.terrain) this.land = new Land(placeIsland([this.zones.player, this.zones.enemy, this.escapes.player, this.escapes.enemy]));
+    if (this.settings.terrain) {
+      this.island = new Island(placeIsland([this.zones.player, this.zones.enemy, this.escapes.player, this.escapes.enemy]));
+      this.combat.land = this.island;
+      this.land = new Land(this.island);
+    }
     this.#beginDeploy();
   }
 
@@ -1259,7 +1266,7 @@ export class Game {
       const planned = new Set();
       for (const e of this.fleetOf('enemy')) {
         if (!e.alive) continue;
-        e.command = planEnemyMove(e, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, escapes: this.escapes });
+        e.command = planEnemyMove(e, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, escapes: this.escapes, island: this.island });
         planTransfers(e, this.ships, this.combat.boarding);
         planned.add(e);
         // The same as the player: no order to board or strike unless she's already in a grapple.
@@ -1407,7 +1414,7 @@ export class Game {
 
   /** Draw a ship's plotted course and ghost while another is in hand. */
   #plotFor(ship) {
-    this.overlays.get(ship).setPlan(ship.pose, ship.command, { worldPerPx: this.rig.worldPerPixel(), range: this.#ranges(ship) });
+    this.overlays.get(ship).setPlan(ship.pose, ship.command, { worldPerPx: this.rig.worldPerPixel(), range: this.#ranges(ship), land: this.island });
     this.overlays.get(ship).setOrders({ port: null, starboard: null });
   }
 
@@ -2148,7 +2155,7 @@ export class Game {
       const t = (i / 60) * TURN_TIME;
       if (t < ready) continue;
       const me = poseAt(p.pose, p.command, t);
-      for (const [e, guess] of guesses) if (bears(me, side, poseAt(e.pose, guess, t), p.ammo[side])) return t;
+      for (const [e, guess] of guesses) if (bears(me, side, poseAt(e.pose, guess, t), p.ammo[side], this.island)) return t;
     }
     return null;
   }
@@ -2185,7 +2192,7 @@ export class Game {
           reload[side] = left <= 0 ? 1 : Math.max(0, 1 - left / full);
         }
       }
-      o.setPlan(ship.pose, ship.command, { worldPerPx: this.rig.worldPerPixel(), reload, range: this.#ranges(ship) });
+      o.setPlan(ship.pose, ship.command, { worldPerPx: this.rig.worldPerPixel(), reload, range: this.#ranges(ship), land: this.island });
       o.setOrders(o.marks ? bearing : { port: null, starboard: null });
     }
     // The admiral's other ships keep their rings a size a finger can find.
@@ -2375,7 +2382,7 @@ export class Game {
   #pending(ship) {
     let pd = this.pendingDamage.get(ship.id);
     if (!pd) {
-      pd = { ship, hits: 0, holes: 0, killed: 0, shot: 0, cut: 0, guns: 0, pumps: 0, torn: 0, masts: [], raked: false, rammed: false, captain: false, helm: false, timer: 0.35 };
+      pd = { ship, hits: 0, holes: 0, killed: 0, shot: 0, cut: 0, guns: 0, pumps: 0, torn: 0, masts: [], raked: false, rammed: false, rocks: false, beached: false, captain: false, helm: false, timer: 0.35 };
       this.pendingDamage.set(ship.id, pd);
     }
     return pd;
@@ -2407,7 +2414,7 @@ export class Game {
       const p = this.#project(pd.ship.x, 0, pd.ship.y);
       const who = pd.ship.team === 'player' ? 'on-player' : 'on-enemy';
       const lines = [];
-      const head = pd.rammed ? 'Rammed!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : pd.grape ? 'Grapeshot!' : '';
+      const head = pd.rammed ? 'Rammed!' : pd.rocks ? 'On the rocks!' : pd.beached ? 'Run ashore!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : pd.grape ? 'Grapeshot!' : '';
       const dead = pd.killed ? `${pd.killed} killed` : '';
       if (head || dead) lines.push([[head, dead].filter(Boolean).join(' '), pd.rammed || pd.raked ? 'raked' : who]);
       if (pd.captain) lines.push(['Captain killed!', 'raked']);
@@ -2440,6 +2447,22 @@ export class Game {
           const d = Math.hypot(e.x - listener.x, e.y - listener.y);
           this.audio.boom(0.8, d);
           this.rig.shake(e.ship.team === 'player' ? 0.5 : 0.3);
+          break;
+        }
+        case 'landHit':
+          // A ball into the island: the beach, the jungle or a rock throws up its clods and its dust.
+          this.effects.landHit(e);
+          if (e.ammo !== 'grape' || this.#throttle('landHit', 0.08)) this.audio.thud(e.ammo === 'grape' ? 0.3 : 0.7);
+          break;
+        case 'ashore': {
+          this.effects.ashore(e);
+          view?.hit();
+          if (e.ground === 'rock') this.audio.crunch();
+          else this.audio.thud(1);
+          this.rig.shake(e.ground === 'rock' ? 4 : 2);
+          const pd = this.#note(e);
+          if (e.ground === 'rock') pd.rocks = true;
+          else pd.beached = true;
           break;
         }
         case 'splash':

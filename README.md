@@ -118,8 +118,7 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   you plot her course, another arrow outside her ring points the same way, and a pale band on the ring marks the
   headings that would slow her.
 * **Island** (off to begin with). A tropic island lies off the battle, beside the two fleets and clear of where they
-  deploy: a reef and shallows, a beach, palms, jungle and granite heights. For now it's only scenery: ships and shot
-  pass over it.
+  deploy: a reef and shallows, a beach, palms, jungle and granite heights. See **The island** below.
 
 ### Ships
 
@@ -366,6 +365,23 @@ a flag in her side's colours over her.
   the next turn, while two frigates come to a stop within the turn. Then they work free, unless either ship's
   grapplers have made fast meanwhile.
 
+### The island
+
+* **The shore and the rocks are solid.** No ship sails over the beach or through a rock, whether a skerry standing
+  off the reef or one of the small rocks awash in the shallows over the coral. While you plot her course, it turns
+  gold from where she'd touch, with a cross where her hull would strike.
+* **Running onto it** is like ramming something that never gives: she takes the whole blow herself, and stops. On a
+  rock she's holed below the waterline about as badly as if a ship of her own weight had rammed her with that part of
+  her; driven up the beach at full speed she only strains her seams (a small leak). Brushing along it after, she just
+  loses way.
+* **Getting off.** Brought up against the shore, with no way on her to steer by, she can still swing her head round
+  as fast as she would at steerage way: order her hard over, away from the land, then sail off.
+* **Shot.** A ball that comes lower than whatever stands there strikes it: the beach (just over a unit high), a
+  rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
+  the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
+  the enemy.
+* The computer's captains keep off the island and know it stops shot.
+
 ### Boarding
 
 * **Orders.** **Grapple** (**G**) means "grapple her when she's in reach"; it starts off. Once grappled (or locked by a
@@ -458,11 +474,13 @@ All code is plain ES modules in `js/`:
 | `ship.js` | Ship state (speed, top speed from canvas, flooding and crew), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
-| `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions, sinking and striking |
+| `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), sinking and striking |
+| `chart.js` | The island as the rules know it: its heights, rocks and sea room, where it lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
+| `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
@@ -486,4 +504,4 @@ Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `combat`, `
 
 ## Version 1 scope
 
-One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind. There are no islands or rocks.
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle (no shoals to ground on yet, nor tides).

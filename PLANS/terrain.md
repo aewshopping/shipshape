@@ -1,6 +1,11 @@
 # Terrain: islands, coasts and shoals
 
-A plan, not yet built. The pictures come from `lab/terrain.html` (serve the folder and open it): the game's own sea,
+A plan, partly built: the tropic island is in the game (`land.js` paints it, `chart.js` is the rules' chart), with a
+hard shore and solid rocks, striking it like a ram, shot stopped by what stands higher than the ball, line of fire,
+the AI's step 1 (sea room and the second look), boats pulling round it and the plotted course turning gold where
+she'd touch. Not yet: draught, shoals and grounding, the bottom's kinds, kedging, the navigation field.
+
+The pictures come from `lab/terrain.html` (serve the folder and open it): the game's own sea,
 palette, frigates and men, with land drawn the way this plan proposes.
 
 ## The one idea underneath: a chart

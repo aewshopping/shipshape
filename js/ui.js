@@ -372,7 +372,7 @@ export class UI {
             <button class="fleet-btn light-btn" type="button" role="radio" data-light="night"><span class="light-icon night" aria-hidden="true"></span>Night</button>
             </div>
             <button class="fleet-btn wind-btn" type="button" aria-pressed="false" title="Wind: ships under sail are slowed heading into it"><span class="wind-icon" aria-hidden="true">${WIND}</span>Wind</button>
-            <button class="fleet-btn wind-btn land-btn" type="button" aria-pressed="false" title="Island: a tropic island lies off the battle (scenery for now: ships sail over it)"><span class="wind-icon" aria-hidden="true">${ISLAND}</span>Island</button>
+            <button class="fleet-btn wind-btn land-btn" type="button" aria-pressed="false" title="Island: a tropic island lies off the battle, its shore and rocks solid to ships and shot"><span class="wind-icon" aria-hidden="true">${ISLAND}</span>Island</button>
           </div>
         </section>
         <div class="btn-row">

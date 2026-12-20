@@ -8,8 +8,9 @@ without starting again.
 
 Read `CLAUDE.md`'s **Pixel art, baked once** first: the land follows the same rules as the ships.
 
-In the game the land is `js/land.js` (the tropic island, shown when the Muster screen's **Island** is on); its
-colours are ramps in `palette.js`, so night is moonlit for free. `lab/live/` is the playground it was made in: a
+In the game the land is painted by `js/land.js` (the tropic island, shown when the Muster screen's **Island** is on)
+from the chart and rocks in `js/chart.js`, which the rules sail and shoot by; its colours are ramps in `palette.js`, so
+night is moonlit for free. `lab/live/` is the playground it was made in: a
 copy of the painter with the rock styles that were tried, dummy ships and a HUD of timings.
 
 ---
@@ -18,8 +19,11 @@ copy of the painter with the rock styles that were tried, dummy ships and a HUD 
 
 Everything comes from one headless grid of **height** (above the water, negative below it), a cell a world unit,
 read anywhere by blending the four nearest cells (`Chart.at`). It's made from noise and a few blobs, warped so the
-coast isn't round. The painter reads the chart to draw; the rules will read the same chart to sail. **What a
-captain sees is where his keel will touch.** Never draw a coast, a shoal or a rock that the chart doesn't have.
+coast isn't round. It lives in the rules (`chart.js`, `islandChart`), with the rocks standing in the sea
+(`islandRocks`: where they stand, how big and how high); the painter draws from the same chart and the same rocks, and
+the rules sail and shoot by them. **What a captain sees is where his keel will touch.** Never draw a coast, a shoal or
+a rock that the chart doesn't have: anything solid goes in `chart.js` first, and the painter only gives it a
+picture. What stands up from the land (the beach, the trees, a rock) has a height for shot there too (`top`).
 
 Other fields beside it are coarser and only for the look: how wet the ground is (where the jungle grows), where the
 coral lies. Everything is placed by `hash` on a world grid, so the same map comes out the same every time, with
@@ -155,7 +159,7 @@ still crisp: blur beside crisp reads as fog.
    sight and close in, on a desktop and a phone-sized window.
 2. **Show pictures, three at a time.** When the look isn't settled, make three different approaches and show them
    side by side at the usual framing and close in, so the owner can choose. Expect to throw most of them away.
-3. **Start from the chart**, then the soft ground, then the water's marks, then the things with height, then any
+3. **Start from the chart** (in `chart.js`, with whatever is solid), then the soft ground, then the water's marks, then the things with height, then any
    areas of material, checking each against sections 2 to 7, at every zoom step.
 4. **Give it its own ramps** in `palette.js` (`DAY`, named in `land.js`'s `NAMES`), and keep its materials apart.
 5. **Write down what was learned** here, in the right section, and what the owner turned down, so the next agent

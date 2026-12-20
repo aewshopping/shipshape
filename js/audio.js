@@ -176,6 +176,36 @@ export class Audio {
     src.stop(now + 0.1);
   }
 
+  /** A ball burying itself in the ground, or a hull driving up a beach: a dull, low blow. */
+  thud(volume = 0.7) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const src = this.#noiseSource();
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(500, now);
+    lp.frequency.exponentialRampToValueAtTime(120, now + 0.25);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.4 * volume, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+    src.connect(lp).connect(g).connect(this.master);
+    src.start(now);
+    src.stop(now + 0.4);
+
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(75, now);
+    osc.frequency.exponentialRampToValueAtTime(35, now + 0.2);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.0001, now);
+    og.gain.exponentialRampToValueAtTime(0.35 * volume, now + 0.01);
+    og.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    osc.connect(og).connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.3);
+  }
+
   /** Timber crunching under a ram. */
   crunch() {
     if (!this.ctx || !this.enabled) return;

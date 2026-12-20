@@ -1,11 +1,13 @@
-// The land: a tropic island lying off the battle, for the look of it (ships and shot pass over it for now). Made
+// The land: a tropic island lying off the battle, as it's drawn (its heights and rocks are the rules', `chart.js`). Made
 // once, when a battle with terrain is set up, by the principles in TERRAIN.md: the chart of heights, one soft picture
 // of the ground (a texel a world unit), the list of every tree, palm, bush and rock, bucketed by where it stands, the
 // points along the coast where the surf runs, and the island's granite heights. A frame stamps tiles of what doesn't
 // move (`TileCache`), then draws the surf, breakers and ripples over them as the sea's crests are drawn.
-// The island is made in its own frame (`BOUNDS`) and laid beside the deployment zones by an offset (`placeIsland`).
+// The island is made in its own frame (`BOUNDS`) and laid beside the deployment zones by an offset (`placeIsland`,
+// in `chart.js`).
 
 import { hash, ART_UNIT as U, canvasOf } from './pixels.js';
+import { BOUNDS, OPEN, fbm, Chart, islandChart, islandRocks, coralAt, scatter, AWASH, SKERRIES } from './chart.js';
 import { RAMPS, word, onRelight } from './palette.js';
 
 const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
@@ -15,11 +17,9 @@ const CAST = 0.45;          // a shadow's length on the ground for each unit of 
 const TEX = 1;              // world units to a texel of the ground
 const EDGE = 0.3;           // share of a tone band blended into the next
 const BUCKET = 24;          // world units a side of the squares the sprites are kept in
-const CELL = 1;             // world units between the chart's heights
 const FAR_SPRITES = 0.25;   // screen pixels a pixel of art below which the trees, rocks and granite are left off
 
 /** The world the map covers, in world units. */
-export const BOUNDS = { minX: -460, minY: -330, maxX: 520, maxY: 480 };
 
 /** The land's ramps, by the names the painters use, read from the palette in use, so night is moonlit. */
 const NAMES = {
@@ -30,48 +30,13 @@ const LAND = Object.defineProperties({}, Object.fromEntries(Object.entries(NAMES
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 0xff, n & 0xff]; };
 
 // ---------------------------------------------------------------- noise, the chart, soft bands
-function vnoise(x, y, seed) {
-  const xi = Math.floor(x), yi = Math.floor(y);
-  const fx = x - xi, fy = y - yi;
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  const a = hash(xi, yi, seed), b = hash(xi + 1, yi, seed), c = hash(xi, yi + 1, seed), d = hash(xi + 1, yi + 1, seed);
-  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
-}
-function fbm(x, y, seed, oct = 4) {
-  let s = 0, amp = 0.5, f = 1, tot = 0;
-  for (let o = 0; o < oct; o++) { s += amp * vnoise(x * f, y * f, seed + o * 17); tot += amp; amp *= 0.5; f *= 2.03; }
-  return s / tot;
-}
-const blob = (x, y, cx, cy, rx, ry) => Math.exp(-(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2));
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-/** The island, its cays and the bank about them: height above the water, negative below it. */
-export function heightAt(x, y) {
-  const wx = x + 30 * (fbm(x / 70, y / 70, 3, 3) - 0.5), wy = y + 30 * (fbm(x / 70, y / 70, 4, 3) - 0.5);
-  let h = blob(wx, wy, 150, -80, 170, 120) * 1.05 + blob(wx, wy, 40, -150, 90, 60) * 0.8
-    + blob(wx, wy, -150, 95, 42, 26) * 0.75 + blob(wx, wy, -60, 120, 26, 14) * 0.45;
-  h += 0.28 * (fbm(x / 45, y / 45, 7, 3) - 0.5) + 0.08 * (fbm(x / 12, y / 12, 8, 2) - 0.5);
-  return h - 0.6;
-}
-
-/** The chart: heights on a grid, read anywhere by blending the four nearest. What the rules would keep. */
-export class Chart {
-  constructor(x0, y0, w, h, cell) {
-    Object.assign(this, { x0, y0, cell, nx: Math.ceil(w / cell) + 2, ny: Math.ceil(h / cell) + 2 });
-    this.v = new Float32Array(this.nx * this.ny);
-  }
-  at(x, y) {
-    const fx = (x - this.x0) / this.cell, fy = (y - this.y0) / this.cell;
-    const i = Math.max(0, Math.min(this.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(this.ny - 2, Math.floor(fy)));
-    const u = clamp01(fx - i), v = clamp01(fy - j);
-    const k = j * this.nx + i, V = this.v;
-    return (V[k] * (1 - u) + V[k + 1] * u) * (1 - v) + (V[k + this.nx] * (1 - u) + V[k + this.nx + 1] * u) * v;
-  }
-  lit(x, y, d = 1.5) {
-    return -((this.at(x + d, y) - this.at(x - d, y)) * SX + (this.at(x, y + d) - this.at(x, y - d)) * SY) / (2 * d);
-  }
+/** How the ground is lit at a point: its slope against the way to the sun. */
+function lit(ch, x, y, d = 1.5) {
+  return -((ch.at(x + d, y) - ch.at(x - d, y)) * SX + (ch.at(x, y + d) - ch.at(x, y - d)) * SY) / (2 * d);
 }
 
 /** A colour `t` of the way up a ramp, in flat bands blended only at their edges, as the sea's soundings are. */
@@ -405,12 +370,10 @@ export async function buildMap(progress = () => {}) {
   const t0 = performance.now();
   const times = {};
   const B = BOUNDS, W = B.maxX - B.minX, H = B.maxY - B.minY;
-  // The chart.
-  const ch = new Chart(B.minX, B.minY, W, H, CELL);
-  for (let j = 0; j < ch.ny; j++) {
-    for (let i = 0; i < ch.nx; i++) ch.v[j * ch.nx + i] = heightAt(B.minX + i * CELL, B.minY + j * CELL);
-    if (j % 60 === 0) { progress(0.3 * j / ch.ny, 'Charting the soundings'); await tick(); }
-  }
+  // The chart: the rules' own (`chart.js`), so what's drawn is what a keel will find.
+  progress(0, 'Charting the soundings');
+  await tick();
+  const ch = islandChart();
   const wet = new Chart(B.minX, B.minY, W, H, 2);
   for (let j = 0; j < wet.ny; j++) for (let i = 0; i < wet.nx; i++) wet.v[j * wet.nx + i] = fbm((B.minX + i * 2) / 35, (B.minY + j * 2) / 35, 5, 3);
   times.chart = performance.now() - t0;
@@ -422,8 +385,8 @@ export async function buildMap(progress = () => {}) {
   const palms = Array.from({ length: 8 }, (_, k) => bakePalm(k * 7 + 3));
   const trees = Array.from({ length: 10 }, (_, k) => bakeTree({ r: 3.2 + (k % 4) * 0.6, hc: 8 + (k % 3), seed: k * 13 + 1 }));
   const bushes = Array.from({ length: 4 }, (_, k) => bakeTree({ r: 1.3 + k * 0.25, hc: 1.3, seed: k * 5 + 77, trunk: false, ramp: 'grass' }));
-  const awash = Array.from({ length: 6 }, (_, k) => bakeRock(0.7 + k * 0.25, k * 7 + 9, 0.5 + k * 0.15, 'reef'));
-  const skerries = Array.from({ length: 4 }, (_, k) => bakeRock(3 + k * 0.9, k * 5 + 2, 2.6 + k * 0.6, 'reef'));
+  const awash = AWASH.map((a, k) => bakeRock(a.r, k * 7 + 9, a.hgt, 'reef'));
+  const skerries = SKERRIES.map((a, k) => bakeRock(a.r, k * 5 + 2, a.hgt, 'reef'));
   const sheets = [...palms, ...trees, ...bushes, ...awash, ...skerries];
   times.sprites = performance.now() - t1;
 
@@ -433,11 +396,8 @@ export async function buildMap(progress = () => {}) {
   progress(0.4, 'Planting the jungle');
   await tick();
   const items = [];
-  const coral = (x, y) => fbm(x / 6, y / 6, 51, 3);
-  const grid = (step, seed, fn) => {
-    for (let gy = Math.floor(B.minY / step); gy <= B.maxY / step; gy++) for (let gx = Math.floor(B.minX / step); gx <= B.maxX / step; gx++)
-      fn((gx + hash(gx, gy, seed)) * step, (gy + hash(gx, gy, seed + 1)) * step, hash(gx, gy, seed + 2), Math.abs(gx * 31 + gy * 17));
-  };
+  const coral = coralAt;
+  const grid = scatter;
   const site = mountainSite(ch);
   const mountain = site ? paintMountain(site) : null;
   const onMountain = (x, y) => mountain && Math.hypot(x - mountain.cx, y - mountain.cy) < mountain.r + 6 && mountain.edge(x, y) > -3;
@@ -449,22 +409,9 @@ export async function buildMap(progress = () => {}) {
     else if (m <= 0.48 && r < 0.25) items.push({ x, y, sp: bushes[n % bushes.length] });
   });
   grid(6.5, 111, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6) items.push({ x, y, sp: palms[n % palms.length] }); });
-  const rocks = [];
-  grid(3, 131, (x, y, r, n) => {
-    const h = ch.at(x, y);
-    if (h > -0.02 || h < -0.14 || r > 0.45 || coral(x, y) < 0.66) return;
-    const sp = awash[n % awash.length];
-    items.push({ x, y, sp });
-    rocks.push({ x, y, r: sp.radius, sp });
-  });
-  // The skerries: the first few places off the reef deep enough to stand clear of the coral, and well apart.
-  const spots = [];
-  grid(9, 141, (x, y, r) => {
-    const h = ch.at(x, y);
-    if (h < -0.3 || h > -0.2 || r > 0.5 || coral(x, y) < 0.55) return;
-    if (spots.length < 7 && spots.every((s) => Math.hypot(s.x - x, s.y - y) > 60)) spots.push({ x, y });
-  });
-  spots.forEach((s, k) => { const sp = skerries[k % skerries.length]; items.push({ ...s, sp }); rocks.push({ ...s, r: sp.radius, sp }); });
+  // The rocks awash over the coral and the skerries off the reef, where the chart has them (they're solid to a hull).
+  const rocks = islandRocks().map((rk) => ({ ...rk, sp: (rk.kind === 'awash' ? awash : skerries)[rk.n] }));
+  for (const rk of rocks) items.push({ x: rk.x, y: rk.y, sp: rk.sp });
   // Kept in squares by where they stand, each square's nearest last.
   const bx = Math.ceil(W / BUCKET), by = Math.ceil(H / BUCKET);
   const buckets = Array.from({ length: bx * by }, () => []);
@@ -536,13 +483,13 @@ export async function buildMap(progress = () => {}) {
 /** The ground at a point: { c: [r, g, b], a }, or null for the open sea (the game's own sea shows there). */
 function groundAt(ch, wet, coral, mountain, x, y) {
   const h = ch.at(x, y);
-  if (h < -0.38) return null;
+  if (h < OPEN) return null;
   if (h < 0) {
     const c = coral(x, y);
     const bottom = mix(band('sand', 3.6 + (fbm(x / 9, y / 9, 52, 2) - 0.5) * 1.4), band('weed', 1.2), smooth(0.58, 0.7, c) * (h > -0.3 ? 1 : 0));
     return water(-h, 0.36, bottom);
   }
-  const l = ch.lit(x, y) * 9;
+  const l = lit(ch, x, y) * 9;
   const m = wet.at(x, y);
   const sand = band('sand', h < 0.035 ? 2.6 : 3.8 + l * 0.5 + (fbm(x / 14, y / 14, 53, 2) - 0.5) * 0.9);
   if (h < 0.09) return { c: sand, a: 1 };
@@ -946,8 +893,6 @@ export class TileCache {
 }
 
 // ---------------------------------------------------------------- the island in a battle
-const OPEN = -0.38;  // the chart's height below which the sea is open water, nothing of the land showing
-const CLEAR = 40;    // units of open water kept between the island (its shallows too) and every zone
 const LAYERS = { ground: true, sprites: true, shadows: true, tufts: true, water: true };
 
 /** The camera seen from the island's own frame: the island lies `dx`, `dy` off it in the world. */
@@ -976,24 +921,6 @@ function make() {
   if (built || building) return;
   const job = buildMap().then((map) => { if (building === job) { built = { map, tiles: new TileCache(map) }; building = null; } });
   building = job;
-}
-
-let shore = null; // points of the island and its shallows, in its own frame, to keep clear of the zones
-/** Where the island lies off the battle: beside it, clear of every zone (`zones`), on one side or the other. */
-export function placeIsland(zones) {
-  if (!shore) {
-    shore = [];
-    for (let y = BOUNDS.minY; y <= BOUNDS.maxY; y += 8) for (let x = BOUNDS.minX; x <= BOUNDS.maxX; x += 8) if (heightAt(x, y) > OPEN) shore.push([x, y]);
-  }
-  const cx = shore.reduce((t, p) => t + p[0], 0) / shore.length, cy = shore.reduce((t, p) => t + p[1], 0) / shore.length;
-  // Abeam of the line between the two fleets, somewhere along it.
-  const f = zones[0].facing, nx = -Math.sin(f), ny = Math.cos(f), along = (Math.random() - 0.5) * 160;
-  const sides = Math.random() < 0.5 ? [1, -1] : [-1, 1];
-  for (let d = 100; d < 1500; d += 10) for (const side of sides) {
-    const dx = nx * d * side + Math.cos(f) * along - cx, dy = ny * d * side + Math.sin(f) * along - cy;
-    if (shore.every(([x, y]) => zones.every((z) => !z.contains(x + dx, y + dy, -CLEAR)))) return { dx, dy };
-  }
-  return { dx: 0, dy: 0 };
 }
 
 /** The island in one battle: where it lies, and drawing it. */

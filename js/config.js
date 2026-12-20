@@ -808,3 +808,30 @@ export const ESCAPE = Object.freeze({
   gap: 150,             // units of open water between the back of her side's deployment zone and its escape zone
   depth: 60,            // units: how deep the escape zone is drawn (the water beyond it counts as well)
 });
+
+/**
+ * The island (`chart.js`, `settings.terrain`). Its shore is a hard edge: no hull goes over the waterline drawn on
+ * the chart, nor through a rock standing in the sea, and a ship driven onto either strikes as if she had rammed a hull
+ * that never gives. Shot strikes whatever stands higher than the ball: the beach, the jungle or a rock.
+ */
+export const TERRAIN = Object.freeze({
+  give: 2,              // how readily a hull gives to the land: twice what she gives to an equal ship (`giveTo`), as
+                        // to a hull of endless weight, so she takes the whole blow herself
+  rock: 1,              // share of that blow that holes her on a rock or a skerry...
+  sand: 0.2,            // ...and on the beach, where she drives up onto the sand and only strains her seams
+  beach: 1.2,           // units: how high the beach stands over the water, for shot (a ball skims over it)...
+  wood: 9,              // ...and the jungle and the high ground behind it, the trees' height (it stops a ball)
+  woodFrom: 0.15,       // the chart's height where the jungle begins behind the beach
+  grassFrom: 0.1,       // ...and where the sand gives way to grass (a ball there throws up earth, not sand)
+  lineStep: 3,          // units between the points a gun captain looks along his line of fire for land in the way
+  field: 4,             // units a side of the cells of the chart's distance-to-land field (the AI's sea room)
+  // The AI's seamanship: score lost for a move that runs her ashore, for each unit she comes within `near` units
+  // of the land (`margin`), and for one that leaves no turn next time that keeps her off (`trap`: hard over either
+  // way or straight on, every one runs her ashore).
+  ashore: 3000,
+  margin: 14,
+  near: 30,
+  trap: 1500,
+  boatLook: 12,         // units ahead a boat's cox looks for the shore, to pull round it...
+  boatRoom: 2.5,        // ...keeping this much water between her and it
+});
