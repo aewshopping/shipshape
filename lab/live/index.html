@@ -73,7 +73,7 @@
 import { Sea } from 'game/sea.js';
 import { CameraRig } from 'game/camera.js';
 import { settleScale, ART_UNIT as U } from 'game/pixels.js';
-import { buildMap, drawGround, drawWater, drawTufts, drawSprites, TileCache, BOUNDS } from './terrain.js';
+import { buildMap, drawGround, drawMountain, drawWater, drawTufts, drawSprites, TileCache, BOUNDS } from './terrain.js';
 import { Fleet, Effects, bakeShips } from './ships.js';
 
 const $ = (id) => document.getElementById(id);
@@ -232,7 +232,7 @@ function frame(now) {
   timed('terrain', () => {
     if (layers.tiles) { counts.tiles = tiles.draw(ctx, cam, dpr, layers); return; }
     counts.tiles = null;
-    if (layers.ground) drawGround(ctx, cam, map);
+    if (layers.ground) { drawGround(ctx, cam, map); drawMountain(ctx, cam, map, dpr); }
     counts.tufts = layers.tufts ? drawTufts(ctx, cam, map, dpr) : 0;
   });
   timed('water', () => {
