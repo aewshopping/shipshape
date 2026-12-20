@@ -448,7 +448,9 @@ code is expected to match it.
   (`shownDuties`). A hull with `nets` (`plan.nets`, the trawler: bluff lines of her own, broad for her length) is
   painted with a fisherman's gear in her deck picture (`gearAt`, `GEAR` in `sprites.js`: a beam trawl along her
   starboard rail, its net hung over her side with floats on its hem, the cod end heaped on her port quarter, baskets of
-  fish); it's only for the look of her, with no order to use it. A hull's `canvas` (`plan.canvas`, the trawler's
+  fish, lobster pots stacked on her port bow and their buoy); it's only for the look of her, with no order to use it.
+  A hull's `helmAt` (a share of her length, as a mast's `x`) sets her wheel where her masts leave room for it (the
+  trawler's, aft of her mizzen): no mast may stand over her wheel, binnacle or helmsman, at any length she's built. A hull's `canvas` (`plan.canvas`, the trawler's
   `tan`) is the ramp of her sails whoever sails her (`sailOf`), not her side's `SAIL_RAMP`. **Roles**
   (`role` on the hull, `roleOf` in `ai.js`): `planEnemyMove` hands a `boat`, `fishing` or `merchant` ship that isn't
   keeping station in a line to `goAbout` (`SHY`): a boat lies quiet (`SHY.idle`), a trawler works a ground about

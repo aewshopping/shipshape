@@ -317,12 +317,16 @@ function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
  * starboard rail between `from` and `to`, an iron trawl head at either end standing out over the side, and its net
  * hung from it over her side in loops (`drape`, out beyond the rail, a loop every `loop` units) with its floats
  * along the hem every `cork`; the cod end heaped on her port quarter (`heap`: middle and half-lengths); baskets of
- * the catch in her waist (`baskets`, each `r` across).
+ * the catch in her waist (`baskets`, each `r` across); and lobster pots stacked on her port bow (`pots`: the forward
+ * inboard corner of the stack, `cols` fore and aft by `rows` across, each `w` long and `h` wide, `gap` between),
+ * with a marker buoy (`buoy`) beside them.
  */
 const GEAR = Object.freeze({
   from: -0.14, to: 0.28, beam: 0.3, inboard: 0.75, head: 0.5, drape: 0.8, loop: 1.6, cork: 0.8,
   heap: Object.freeze({ x: -0.18, y: -0.6, rx: 1.3, ry: 0.9 }),
   baskets: Object.freeze([[-0.035, -0.62], [0.025, -0.68], [-0.005, -0.4]]), r: 0.65,
+  pots: Object.freeze({ x: 0.39, y: -0.05, cols: 2, rows: 2, w: 1.65, h: 1.2, gap: 0.15 }),
+  buoy: Object.freeze({ x: 0.17, y: -0.6, r: 0.42 }),
 });
 
 /**
@@ -376,6 +380,38 @@ function gearAt(P, i, j, lx, ly, sx, sy, hw) {
     if (r > 0.82) return ['tan', mesh ? 1 : 0];
     if (!mesh) return ['tan', fold < -0.6 ? 0 : 1];
     return ['tan', lit > 0.3 ? 4 : lit > -0.15 ? 3 : 2];
+  }
+  // Lobster pots, stacked: rounded creels on wooden bases, their hoops pale across them, the net between, and the eye
+  // they're baited through.
+  const K = GEAR.pots;
+  const px = mid + K.x * len - lx; // aft of the stack's forward end
+  const py = K.y * L.beam - ly; // out to port of its inboard side
+  if (px >= 0 && py >= 0) {
+    const col = Math.floor(px / (K.w + K.gap));
+    const row = Math.floor(py / (K.h + K.gap));
+    const u = px - col * (K.w + K.gap);
+    const v = py - row * (K.h + K.gap);
+    if (col < K.cols && row < K.rows && u < K.w && v < K.h) {
+      const pi = Math.floor(u * U);
+      const pj = Math.floor(v * U);
+      const ni = Math.floor(K.w * U) - 1;
+      const nj = Math.floor(K.h * U) - 1;
+      const endI = pi === 0 || pi >= ni;
+      const endJ = pj === 0 || pj >= nj;
+      if (endI && endJ) return null; // its corners rounded off
+      if (endJ) return ['wood', (pj === 0 ? -sy : sy) > 0.3 ? 3 : 1]; // the base boards, either side
+      if (endI) return ['wood', 2]; // its ends, boarded
+      if (pi === ni / 2 && (pj === Math.floor(nj / 2) || pj === Math.ceil(nj / 2))) return ['ink', 0];
+      if (pi % 2) return ['wood', (pj < nj / 2) === (sy < 0) ? 6 : 4];
+      return ['tan', pj === 1 || pj === nj - 1 ? 1 : 3];
+    }
+  }
+  // Their buoy, red with a white band, to mark the string when it's shot.
+  const bq = Math.hypot(lx - (mid + GEAR.buoy.x * len), ly - GEAR.buoy.y * L.beam);
+  if (bq < GEAR.buoy.r) {
+    const band = Math.abs(lx - (mid + GEAR.buoy.x * len)) < 0.12;
+    const lit = ((lx - (mid + GEAR.buoy.x * len)) * sx + (ly - GEAR.buoy.y * L.beam) * sy) / GEAR.buoy.r;
+    return band ? ['white', lit > 0 ? 5 : 3] : ['red', lit > 0.3 ? 3 : lit < -0.3 ? 1 : 2];
   }
   // Baskets of the catch: a wicker rim, the fish silver within, catching the light.
   for (const [bx, by] of GEAR.baskets) {

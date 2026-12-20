@@ -244,6 +244,7 @@ export function planOf(design) {
     flush: !!h.flush,
     open: !!h.open,
     wheel: h.helm !== false,
+    helmAt: h.helmAt == null ? null : h.helmAt * L,
     nets: !!h.nets,
     canvas: h.canvas ?? null,
   });

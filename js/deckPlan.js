@@ -216,7 +216,7 @@ export const FRIGATE_PLAN = new DeckPlan({
  * length and beam), her deck's fittings moved with them, and her guns, masts and pumps where her design puts them.
  * `flush` for a hull with no raised quarterdeck or forecastle.
  */
-export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow = [], oars = 0, masts, rig, pumps, hold, flush, open = false, wheel = true, nets = false, canvas = null }) {
+export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow = [], oars = 0, masts, rig, pumps, hold, flush, open = false, wheel = true, helmAt = null, nets = false, canvas = null }) {
   const sx = length / SHIP.length;
   const sy = beam / SHIP.beam;
   const F = HULL.lines;
@@ -227,7 +227,8 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
   const ox = own.stern / F.stern; // how her lines stretch fore and aft against the frigate's
   const oy = own.beam / F.beam;
   const outline = lines ? outlineOf(own) : HULL.outline.map(([x, y]) => [x * sx, y * sy]);
-  const helm = { x: HELM.x * ox, stand: HELM.stand * ox };
+  // Her wheel where the frigate's would be, stretched to her, unless her hull sets it elsewhere (`helmAt`).
+  const helm = helmAt == null ? { x: HELM.x * ox, stand: HELM.stand * ox } : { x: helmAt, stand: helmAt + (HELM.stand - HELM.x) * ox };
   // An open boat has no deck over her: no hatch, no grating, only her bottom boards and thwarts.
   const hatch = open ? null : clearOf({ x: DECK.hatch.x * ox, l: DECK.hatch.l * ox, w: DECK.hatch.w * oy }, masts, pumps, helm);
   const grating = open ? null : clearOf({ x: DECK.grating.x * ox, l: DECK.grating.l * ox, w: DECK.grating.w * oy }, masts, pumps, helm, hatch);

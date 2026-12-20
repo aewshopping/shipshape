@@ -173,7 +173,8 @@ export const SLIDE = Object.freeze({ weight: 'extraHeavy', flank: 'heavy', arcHa
  * aren't the frigate's stretched to her length and beam; and the design she's offered as (`start`).
  * Rarer: `bench`, the length a rowing bench takes if not her waist shared out; `longest` against `SHIPYARD.longest`;
  * `open`, an open boat with no deck (no hatch, grating or bowsprit); `helm: false`, steered by her oars with no wheel
- * or helmsman; `berths`, her fixed berths if not `SHIPYARD.berths`; `hold`, her hold against her deck's area (a
+ * or helmsman; `helmAt`, where her wheel stands (a share of her length from her middle, as a mast's `x`) if
+ * not where the frigate's would be, to keep it clear of her masts; `berths`, her fixed berths if not `SHIPYARD.berths`; `hold`, her hold against her deck's area (a
  * merchantman's is deep); `ballast`, the weight (in frigates) of what she carries low amidships besides her guns,
  * crew and spars (cargo, fish, ballast); `nets`, a fishing boat's nets, carried heaped and draped about her; `canvas`, the
  * ramp of her sails if not her side's (`SAIL_RAMP`, sprites.js), as a fisherman's tanned; and `role`, what the computer
@@ -227,14 +228,14 @@ export const HULLS = Object.freeze({
   }),
   trawler: Object.freeze({
     name: 'Trawler', length: 19, beam: 7.8,
-    masts: Object.freeze([mast('Mainmast', 0.1, 0.28, 0.6, 3.6), mast('Mizzen', -0.3, 0.12, 0.4, 2.2)]), rig: 'fore',
-    pumps: 1, ports: 0, flush: true, top: 4, nets: true, canvas: 'tan', ballast: 0.2, role: 'fishing',
+    masts: Object.freeze([mast('Mainmast', 0.1, 0.28, 0.6, 3.6), mast('Mizzen', -0.29, 0.12, 0.4, 2.2)]), rig: 'fore',
+    pumps: 1, ports: 0, flush: true, top: 4, helmAt: -0.42, nets: true, canvas: 'tan', ballast: 0.2, role: 'fishing',
     lines: Object.freeze({ stern: -8.9, transom: 2.9, run: 3.2, beam: 3.9, shoulder: 2.4, stem: 9.8, fine: 4.2 }),
     start: Object.freeze({ crew: 8 }),
   }),
   fluyt: Object.freeze({
     name: 'Fluyt', length: 30, beam: 8.4,
-    masts: Object.freeze([mast('Foremast', 0.2, 0.22, 0.45, 4.6), mast('Mainmast', -0.04, 0.28, 0.25, 5.4), mast('Mizzen', -0.3, 0.1, 0.3, 3.2)]),
+    masts: Object.freeze([mast('Foremast', 0.2, 0.22, 0.45, 4.6), mast('Mainmast', -0.04, 0.28, 0.25, 5.4), mast('Mizzen', -0.28, 0.1, 0.3, 3.2)]),
     rig: 'square', pumps: 2, ports: 2, hold: 1.7, ballast: 0.3, role: 'merchant',
     lines: Object.freeze({ stern: -14.6, transom: 1.6, run: 13, beam: 4.2, shoulder: 4, stem: 15.4, fine: 2.6 }),
     start: Object.freeze({ gunWeight: 'light', guns: 4, crew: 16 }),
