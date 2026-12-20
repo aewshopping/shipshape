@@ -249,9 +249,9 @@ Two more things the AI must learn:
 * **No mountains.** A raised mountain (heightfields, facets, terraces, crags, cliffs) never looked right from above
   and was dropped. The heights are flat: grass and trees, or a flat stretch of bare rock in its own colours, not
   blended with the grass, drawn by the sea's principles (broad bands of tone dithered where they meet, pixel accents
-  over them) and the nature of the rock. Granite chosen (`lab/live/granite.png`), its edge a clean change to the grass; also tried: black ropy lava with
-  clinker and rust, and beds of sandstone in their own
-  colours, stepped, jointed and faulted.
+  over them) and the nature of the rock. Granite was chosen (`lab/live/granite.png`): pink-grey whalebacks speckled
+  with crystals, jointed, with a little lichen, changing cleanly to grass at its edge. Also tried: black ropy lava
+  with clinker and rust, and stepped beds of sandstone.
 * **Wave lines stop at rocks.** The surf, breakers and ripples skip any point within a rock's reach.
 
 ---
