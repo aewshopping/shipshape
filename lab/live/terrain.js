@@ -529,7 +529,7 @@ export async function buildMap(progress = () => {}) {
     if (h > -0.02 || h < -0.14 || r > 0.45 || coral(x, y) < 0.66) return;
     const sp = awash[n % awash.length];
     items.push({ x, y, sp });
-    rocks.push({ x, y, r: sp.radius });
+    rocks.push({ x, y, r: sp.radius, sp });
   });
   // The skerries: the first few places off the reef deep enough to stand clear of the coral, and well apart.
   const spots = [];
@@ -538,7 +538,7 @@ export async function buildMap(progress = () => {}) {
     if (h < -0.3 || h > -0.2 || r > 0.5 || coral(x, y) < 0.55) return;
     if (spots.length < 7 && spots.every((s) => Math.hypot(s.x - x, s.y - y) > 60)) spots.push({ x, y });
   });
-  spots.forEach((s, k) => { const sp = skerries[k % skerries.length]; items.push({ ...s, sp }); rocks.push({ ...s, r: sp.radius }); });
+  spots.forEach((s, k) => { const sp = skerries[k % skerries.length]; items.push({ ...s, sp }); rocks.push({ ...s, r: sp.radius, sp }); });
   // Kept in squares by where they stand, each square's nearest last.
   const bx = Math.ceil(W / BUCKET), by = Math.ceil(H / BUCKET);
   const buckets = Array.from({ length: bx * by }, () => []);
@@ -574,8 +574,16 @@ export async function buildMap(progress = () => {}) {
   t1 = performance.now();
   progress(0.92, 'Marking the surf');
   await tick();
-  // No line of surf or ripple runs over a rock: the water breaks round it instead (its white water, below).
-  const clear = (p) => !rocks.some((rk) => ((p.x - rk.x) / (rk.r + 0.9)) ** 2 + ((p.y - rk.y) / (rk.r * 0.75 + 0.9)) ** 2 < 1);
+  // No line of surf, ripple or white water runs over a rock: not round its foot, nor where its picture, standing up
+  // the screen, covers the water behind it, nor over a rock beside it. The lines break a pixel short of it.
+  const reach = rocks.map((rk) => Math.hypot(rk.sp.w, rk.sp.h) / U + 1);
+  const covered = (p) => rocks.some((rk, k) => {
+    if (Math.abs(p.x - rk.x) > reach[k] || Math.abs(p.y - rk.y) > reach[k]) return false;
+    const i = Math.round((p.x - rk.x) * U + rk.sp.ox), j = Math.round((p.y - rk.y) * U + rk.sp.oy);
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 2; a++) if (rk.sp.has(i + a, j + b)) return true;
+    return false;
+  });
+  const clear = (p) => !covered(p) && !rocks.some((rk) => ((p.x - rk.x) / (rk.r + 0.9)) ** 2 + ((p.y - rk.y) / (rk.r * 0.75 + 0.9)) ** 2 < 1);
   const coast = trace(ch, 0).filter(clear);
   const breakers = trace(ch, -0.11).filter(clear);
   const ripples = [];
@@ -583,7 +591,8 @@ export async function buildMap(progress = () => {}) {
   const foamRings = [];
   for (const rk of rocks) for (let k = 0, n = Math.ceil(rk.r * 6 * U); k < n; k++) {
     const a = (k / n) * Math.PI * 2;
-    foamRings.push({ x: rk.x + Math.cos(a) * (rk.r * 0.95 + 0.5), y: rk.y + Math.sin(a) * (rk.r * 0.75 + 0.5), n: hash(k, Math.round(rk.x), 9) });
+    const pt = { x: rk.x + Math.cos(a) * (rk.r * 0.95 + 0.5), y: rk.y + Math.sin(a) * (rk.r * 0.75 + 0.5), n: hash(k, Math.round(rk.x), 9) };
+    if (!covered(pt)) foamRings.push(pt);
   }
   times.surf = performance.now() - t1;
   times.total = performance.now() - t0;
