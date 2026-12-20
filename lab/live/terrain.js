@@ -197,20 +197,26 @@ function bakePalm(seed) {
   }
   for (const [i, j] of [[0, 0], [1, 1], [-1, 1], [0, 2]]) sp.set(top[0] + i, top[1] + j, 'plank', 1 + (i < 0 ? 1 : 0));
   sp.done();
+  // Its shadow: the trunk a thin line from its foot, the crown each frond laid flat on the ground, narrow and
+  // tapering, its leaflets jagged along its edges, with the ground showing between the fronds. A frond's drooping tip
+  // stands lower, so its shadow falls a little nearer the trunk's.
   const off = [-SX * hc * CAST * U, -SY * hc * CAST * U];
   const R2 = L + Math.hypot(...off) + Math.abs(lean) + 6;
-  sp.shadow = shadowOf(2 * R2, 2 * R2, R2, R2, (i, j) => {
-    const dx = i - off[0] - lean * 0.3, dy = j - off[1];
-    const d = Math.hypot(dx, dy);
-    if (d < L) {
-      const a = Math.atan2(dy, dx);
-      let reach = L * 0.35;
-      for (const f of fronds) { let da = Math.abs(a - f.a) % (2 * Math.PI); da = Math.min(da, 2 * Math.PI - da); reach = Math.max(reach, f.len * 0.8 * Math.max(0, Math.cos(da * 2.2))); }
-      return d < reach;
+  const sh = new Sprite(2 * R2, 2 * R2, R2, R2), dark = word('#a9b0d2');
+  const mark = (x, y) => { const i = Math.round(x + sh.ox), j = Math.round(y + sh.oy); if (i >= 0 && j >= 0 && i < sh.w && j < sh.h) sh.words[j * sh.w + i] = dark; };
+  const crown = [lean + off[0], off[1]];
+  for (let t = 0; t <= 1; t += 0.5 / Math.hypot(...crown)) { mark(crown[0] * t, crown[1] * t); mark(crown[0] * t + 1, crown[1] * t); }
+  for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) mark(crown[0] + q, crown[1] + r);
+  for (const { a: fa, len } of fronds) {
+    const ux = Math.cos(fa), uy = Math.sin(fa);
+    for (let st = 0; st <= len * 0.92; st += 0.5) {
+      const f = st / len, back = f * f * 0.3;
+      const x = crown[0] + ux * st - off[0] * back, y = crown[1] + uy * st - off[1] * back;
+      const hw = 1.1 * Math.sin(Math.PI * Math.min(1, f * 1.1)) + (Math.floor(st) % 3 === 0 && f > 0.15 && f < 0.85 ? 1.1 : 0);
+      for (let q = -hw; q <= hw; q += 0.5) mark(x - uy * q, y + ux * q);
     }
-    const t = (i * off[0] + j * off[1]) / (off[0] ** 2 + off[1] ** 2);
-    return t > 0 && t < 1 && Math.abs(i - t * off[0]) + Math.abs(j - t * off[1]) < 1.2;
-  });
+  }
+  sp.shadow = sh.done();
   return sp;
 }
 
