@@ -48,9 +48,10 @@
   </div>
 </div>
 <div id="layers">
+  <button data-layer="tiles" class="on">Tile cache (off: all live)</button>
   <button data-layer="ground" class="on">Ground and shallows</button>
   <button data-layer="water" class="on">Surf and ripples</button>
-  <button data-layer="tufts" class="on">Tufts, cracks and ledges</button>
+  <button data-layer="tufts" class="on">Tufts and cracks</button>
   <button data-layer="sprites" class="on">Trees and rocks</button>
   <button data-layer="shadows" class="on">Their shadows</button>
   <button data-layer="ships" class="on">Ships</button>
@@ -72,7 +73,7 @@
 import { Sea } from 'game/sea.js';
 import { CameraRig } from 'game/camera.js';
 import { settleScale, ART_UNIT as U } from 'game/pixels.js';
-import { buildMap, drawGround, drawWater, drawTufts, drawLedges, drawSprites, BOUNDS } from './terrain.js';
+import { buildMap, drawGround, drawWater, drawTufts, drawSprites, TileCache, BOUNDS } from './terrain.js';
 import { Fleet, Effects, bakeShips } from './ships.js';
 
 const $ = (id) => document.getElementById(id);
@@ -113,11 +114,16 @@ cam.bounds = { minX: BOUNDS.minX + M, minY: BOUNDS.minY + M, maxX: BOUNDS.maxX -
 const st = map.stats, tm = st.times;
 $('build').textContent = `map built in ${Math.round(tm.total + shipMs)} ms (chart ${Math.round(tm.chart)}, ground ${Math.round(tm.ground)}, `
   + `trees ${Math.round(tm.sprites)}, planting ${Math.round(tm.scatter)}, surf ${Math.round(tm.surf)}, ships ${Math.round(shipMs)}) · `
-  + `${st.mb.toFixed(1)} MB of pictures · ground ${st.ground} texels · ${st.items} trees and rocks · ${st.coast} surf points · ${st.ledges} ledge points`;
+  + `${st.mb.toFixed(1)} MB of pictures · ground ${st.ground} texels · ${st.items} trees and rocks · ${st.coast} surf points`;
 
 // ---------------------------------------------------------------- the controls
-const layers = { ground: true, water: true, tufts: true, sprites: true, shadows: true, ships: true, men: true, fx: true };
-for (const b of document.querySelectorAll('#layers button')) b.onclick = () => { layers[b.dataset.layer] = !layers[b.dataset.layer]; b.classList.toggle('on', layers[b.dataset.layer]); };
+const layers = { tiles: true, ground: true, water: true, tufts: true, sprites: true, shadows: true, ships: true, men: true, fx: true };
+const tiles = new TileCache(map);
+for (const b of document.querySelectorAll('#layers button')) b.onclick = () => {
+  layers[b.dataset.layer] = !layers[b.dataset.layer];
+  b.classList.toggle('on', layers[b.dataset.layer]);
+  tiles.clear();
+};
 $('b-layers').onclick = () => { $('layers').classList.toggle('open'); $('b-layers').classList.toggle('on'); };
 $('b-hud').onclick = () => $('hud').classList.toggle('small');
 if (W < 500) $('hud').classList.add('small');
@@ -166,7 +172,7 @@ scene.addEventListener('pointermove', (e) => {
 scene.addEventListener('wheel', (e) => { e.preventDefault(); cam.zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
 
 // ---------------------------------------------------------------- the readout
-const NAMES = ['sea', 'ground', 'water', 'trees', 'ships', 'men', 'fx', 'sim'];
+const NAMES = ['sea', 'terrain', 'water', 'trees', 'ships', 'men', 'fx', 'sim'];
 const avg = Object.fromEntries(NAMES.map((n) => [n, 0]));
 const hist = [];       // the last few seconds' frame times, ms
 let frames = 0, fpsT = 0, fps = 0, worst = 0, worstShown = 0, msShown = 0, counts = {};
@@ -191,7 +197,8 @@ function readout(dt) {
     $('counts').textContent = `in sight: ${counts.sprites ?? 0} tree and rock stamps · ${counts.marks ?? 0} surf and ripple marks · `
       + `${counts.tufts ?? 0} tufts · ${counts.ships ?? 0} ships · ${fleet.menDrawn} sailors · ${fx.list.length} particles · ${fleet.balls.length} shot · ${fleet.shots} fired, ${fleet.hits} hit`;
     const ap = (cam.scale * dpr) / U;
-    $('zoom').textContent = `${(W / cam.scale).toFixed(0)} units across · ${ap >= 1 ? ap.toFixed(ap % 1 ? 2 : 0) : `1/${(1 / ap).toFixed(ap < 0.5 ? 0 : 1)}`} screen pixels a pixel of art · ${W}×${H} at ×${dpr}`;
+    $('zoom').textContent = `${(W / cam.scale).toFixed(0)} units across · ${ap >= 1 ? ap.toFixed(ap % 1 ? 2 : 0) : `1/${(1 / ap).toFixed(ap < 0.5 ? 0 : 1)}`} screen pixels a pixel of art · ${W}×${H} at ×${dpr}`
+      + (counts.tiles ? ` · tiles: ${counts.tiles.drawn} drawn, ${counts.tiles.missing} still to paint, ${tiles.count} kept, ${tiles.painted} painted in all${tiles.frozen(dpr) ? ' · surf painted still into them' : ''}` : ' · tiles off');
   }
   // The graph: a bar a frame, the line at 16.7 ms (60 a second).
   const gw = graph.width, gh = graph.height;
@@ -221,16 +228,19 @@ function frame(now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.imageSmoothingEnabled = false;
   timed('sea', () => sea.draw(ctx, cam, W, H, clock, dt));
-  timed('ground', () => {
+  // With the tile cache, the ground, shadows, trees and tufts come from tiles; without it, all drawn live, to compare.
+  timed('terrain', () => {
+    if (layers.tiles) { counts.tiles = tiles.draw(ctx, cam, dpr, layers); return; }
+    counts.tiles = null;
     if (layers.ground) drawGround(ctx, cam, map);
-    if (layers.tufts) drawLedges(ctx, cam, map, dpr);
     counts.tufts = layers.tufts ? drawTufts(ctx, cam, map, dpr) : 0;
   });
   timed('water', () => {
-    counts.marks = layers.water ? drawWater(ctx, cam, map, clock, dpr) : 0;
+    const still = layers.tiles && tiles.frozen(dpr);
+    counts.marks = layers.water && !still ? drawWater(ctx, cam, map, clock, dpr) : 0;
     if (layers.ships) fleet.drawWakes(ctx, cam, dpr, simClock);
   });
-  timed('trees', () => { counts.sprites = layers.sprites ? drawSprites(ctx, cam, map, dpr, layers.shadows) : 0; });
+  timed('trees', () => { counts.sprites = layers.sprites && !layers.tiles ? drawSprites(ctx, cam, map, dpr, layers.shadows) : 0; });
   timed('ships', () => {
     fleet.showMen = layers.men;
     if (!layers.ships) { counts.ships = 0; fleet.menMs = 0; fleet.menDrawn = 0; return; }

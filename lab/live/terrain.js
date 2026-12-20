@@ -23,8 +23,8 @@ export const LAND = {
   sand:  ['#8a5c34', '#b9854a', '#d7ab69', '#ebca8c', '#f7e2b0', '#fff3d6'],
   grass: ['#174a33', '#226b3c', '#338f43', '#4ea648', '#79bf55', '#b0db68'],
   wood:  ['#0c2d22', '#134330', '#1c5e3c', '#287a46', '#3d9950', '#68b85c'],
-  rock:  ['#2e2a2c', '#4a4245', '#6b6061', '#8f8380', '#b3a79f', '#d8cec3'], // warm weathered stone
-  moss:  ['#2f4a2c', '#46663a', '#64844a'],
+  rock:  ['#2b2d33', '#45484f', '#64676e', '#85888e', '#a8aaae', '#cdced1'], // the grey stone of the heights
+  reef:  ['#2c2838', '#47405a', '#665e78', '#8a829a', '#b0a9bc', '#d6d1de'], // the rocks in the sea
   shoal: ['#1f9fdc', '#2bb5e6', '#4ccbe8', '#78dde6', '#a9ece2'],
   weed:  ['#1f4a3c', '#2f6248', '#4a7a4e'],
   foam:  ['#aeeeff', '#e2f6ff', '#ffffff'],
@@ -225,11 +225,11 @@ function bakeSolid(w, h, hgt, inside, top, face) {
 }
 
 /** A boulder or a rock awash: a lump, its top broken into lit and shaded facets, its face banded. */
-function bakeRock(r, seed, hgt = r * 0.9) {
+function bakeRock(r, seed, hgt = r * 0.9, ramp = 'rock', long = 1) {
   const R = r * U;
   const verts = [];
   const n = 7;
-  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + hash(seed, k, 21) * 0.5; verts.push([Math.cos(a) * R * (0.75 + hash(seed, k, 22) * 0.35), Math.sin(a) * R * 0.75 * (0.75 + hash(seed, k, 23) * 0.35)]); }
+  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + hash(seed, k, 21) * 0.5; verts.push([Math.cos(a) * R * long * (0.75 + hash(seed, k, 22) * 0.35), Math.sin(a) * R * 0.75 * (0.75 + hash(seed, k, 23) * 0.35)]); }
   const inside = (x, y) => {
     let c = false;
     for (let a = 0, b = n - 1; a < n; b = a++) {
@@ -238,13 +238,13 @@ function bakeRock(r, seed, hgt = r * 0.9) {
     }
     return c;
   };
-  const sp = bakeSolid(2 * R + 2, 2 * R + 2, hgt, inside,
+  const sp = bakeSolid(2 * R * long + 2, 2 * R + 2, hgt, inside,
     (sp, i, j, dx, dy) => {
       const a = Math.atan2(dy, dx), d = Math.hypot(dx, dy) / R;
       const k = Math.floor(((a + Math.PI) / (2 * Math.PI)) * 5 + seed) % 5;
-      sp.set(i, j, 'rock', 3 - (Math.cos(a) * SX + Math.sin(a) * SY) * d * 1.4 + (k % 2) * 0.5);
+      sp.set(i, j, ramp, 3 - (Math.cos(a) * SX + Math.sin(a) * SY) * d * 1.4 + (k % 2) * 0.5);
     },
-    (sp, i, j, dx, dy, f) => sp.set(i, j, 'rock', 1 + f * 1.2 + ((i + seed) % 5 === 0 ? -0.6 : 0)));
+    (sp, i, j, dx, dy, f) => sp.set(i, j, ramp, 1 + f * 1.2 + ((i + seed) % 5 === 0 ? -0.6 : 0)));
   sp.radius = r;
   return sp;
 }
@@ -278,9 +278,11 @@ export async function buildMap(progress = () => {}) {
   const trees = Array.from({ length: 10 }, (_, k) => bakeTree({ r: 3.2 + (k % 4) * 0.6, hc: 8 + (k % 3), seed: k * 13 + 1 }));
   const bushes = Array.from({ length: 4 }, (_, k) => bakeTree({ r: 1.3 + k * 0.25, hc: 1.3, seed: k * 5 + 77, trunk: false, ramp: 'grass' }));
   const boulders = Array.from({ length: 5 }, (_, k) => bakeRock(1 + k * 0.4, k * 3 + 1));
-  const awash = Array.from({ length: 6 }, (_, k) => bakeRock(0.7 + k * 0.25, k * 7 + 9, 0.5 + k * 0.15));
-  const skerries = Array.from({ length: 4 }, (_, k) => bakeRock(3 + k * 0.9, k * 5 + 2, 2.6 + k * 0.6));
-  const sheets = [...palms, ...trees, ...bushes, ...boulders, ...awash, ...skerries];
+  const awash = Array.from({ length: 6 }, (_, k) => bakeRock(0.7 + k * 0.25, k * 7 + 9, 0.5 + k * 0.15, 'reef'));
+  const skerries = Array.from({ length: 4 }, (_, k) => bakeRock(3 + k * 0.9, k * 5 + 2, 2.6 + k * 0.6, 'reef'));
+  // Outcrops: low slabs of the hill's own stone breaking through, longer than they're broad.
+  const slabs = Array.from({ length: 7 }, (_, k) => bakeRock(1.4 + k * 0.35, k * 11 + 5, 0.45 + (k % 3) * 0.3, 'rock', 1.3 + (k % 2) * 0.4));
+  const sheets = [...palms, ...trees, ...bushes, ...boulders, ...awash, ...skerries, ...slabs];
   times.sprites = performance.now() - t1;
 
   // Where they stand: palms along the top of the beach, the jungle where the ground is wet, boulders on the hill,
@@ -301,6 +303,11 @@ export async function buildMap(progress = () => {}) {
     else if (r < 0.25) items.push({ x, y, sp: bushes[n % bushes.length] });
   });
   grid(6.5, 111, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6) items.push({ x, y, sp: palms[n % palms.length] }); });
+  // The outcrops gather in clusters on the bare rock, as the stone breaks through the scree.
+  grid(3.2, 151, (x, y, r, n) => {
+    const h = ch.at(x, y);
+    if (h > 0.4 && cragAt(h, x, y) > 0.03 && fbm(x / 14, y / 14, 71, 2) > 0.56 && r < 0.38) items.push({ x, y, sp: slabs[n % slabs.length] });
+  });
   grid(4, 121, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.4 && cragAt(h, x, y) > 0.02 && r < 0.22) items.push({ x, y, sp: boulders[n % boulders.length] }); });
   const rocks = [];
   grid(3, 131, (x, y, r, n) => {
@@ -355,11 +362,6 @@ export async function buildMap(progress = () => {}) {
   await tick();
   const coast = trace(ch, 0);
   const breakers = trace(ch, -0.11);
-  // The ledges of the terraces: their edges traced, kept only on the bare rock.
-  const ledges = [];
-  for (let k = 1; k < 14; k++) {
-    for (const pt of trace(ch, 0.5 + k * LEDGE, (x, y) => cragAt(ch.at(x, y), x, y) > 0.015)) ledges.push(pt);
-  }
   const ripples = [];
   grid(2.2, 31, (x, y, r) => { const h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4) ripples.push({ x, y, r }); });
   const foamRings = [];
@@ -376,8 +378,8 @@ export async function buildMap(progress = () => {}) {
     ground: { cv, x: B.minX, y: B.minY, w: gw, h: gh },
     buckets, bx, by, items,
     coast: pointGrid(coast), breakers: pointGrid(breakers), ripples: pointGrid(ripples), foam: pointGrid(foamRings),
-    ledges: pointGrid(ledges), crag: (x, y) => cragAt(ch.at(x, y), x, y),
-    stats: { times, items: items.length, coast: coast.length, ledges: ledges.length, ripples: ripples.length, mb: bytes / 1048576, ground: `${gw}×${gh}` },
+    crag: (x, y) => cragAt(ch.at(x, y), x, y),
+    stats: { times, items: items.length, coast: coast.length, ripples: ripples.length, mb: bytes / 1048576, ground: `${gw}×${gh}` },
   };
 }
 
@@ -406,23 +408,17 @@ function cragAt(h, x, y) {
   return h - 0.57 + (fbm(x / 7, y / 7, 61, 3) - 0.5) * 0.3;
 }
 
-/** Terraces of rock up the hill, a height `LEDGE` apart, their edges wandering. */
-const LEDGE = 0.022;
-const terrace = (h, x, y) => (h - 0.5) / LEDGE + (fbm(x / 11, y / 11, 66, 2) - 0.5) * 0.9;
-
 /**
- * Bare rock, painted as the sea is: broad patches of tone banded with soft edges (`band`), not speckle. Each terrace
- * up the hill a shade paler, lit by the slope; over that, two fields of patches drifting across each other as the
- * sea's lie does: darker scree in the hollows and moss on the shaded side, and a fringe of pale talus where the
- * rock gives way to the green.
+ * Bare rock in shades of grey, painted as the sea is: broad patches of tone banded with soft edges (`band`), not
+ * speckle or lines. Paler up the hill and on the slopes facing the sun; two fields of patches over that, as the sea's
+ * lie lays two, one of them darker scree gathered in the hollows; and a fringe of pale talus where it meets the green.
+ * The outcrops standing out of it are sprites, with height and shadows of their own.
  */
 function rockAt(h, l, x, y, crag) {
-  const step = Math.floor(terrace(h, x, y));
   const a = fbm(x / 16, y / 16, 67, 3), b = fbm(-y / 9, x / 9, 68, 2);
-  let c = band('rock', 1.9 + step * 0.12 + l * 1.5 + (a - 0.5) * 1.8 + (b - 0.5) * 0.9);
-  c = mix(c, band('rock', 1), smooth(0.36, 0.3, a) * 0.8);
-  c = mix(c, band('moss', 1 + (b - 0.5) * 2), smooth(0.6, 0.68, b) * (l < 0.1 ? 0.85 : 0.35));
-  return mix(band('rock', 4.2), c, smooth(0, 0.035, crag));
+  let c = band('rock', 2.3 + l * 1.6 + (h - 0.6) * 3 + (a - 0.5) * 1.8 + (b - 0.5) * 0.8);
+  c = mix(c, band('rock', 1.2 + l), smooth(0.38, 0.3, a) * 0.85);
+  return mix(band('rock', 3.6), c, smooth(0, 0.035, crag));
 }
 
 /** The bottom seen through the water: banded by depth like the soundings, more opaque the shallower. */
@@ -470,7 +466,7 @@ function trace(ch, level, keep = null) {
     if (keep && !keep(px, py)) return;
     const gx = ch.at(px + 0.5, py) - ch.at(px - 0.5, py), gy = ch.at(px, py + 0.5) - ch.at(px, py - 0.5);
     const g = Math.hypot(gx, gy) || 1;
-    pts.push({ x: px, y: py, nx: -gx / g, ny: -gy / g, sl: g, f: fbm(px / 9, py / 9, 41, 2), g: fbm(px / 3, py / 3, 44, 2) });
+    pts.push({ x: px, y: py, nx: -gx / g, ny: -gy / g, sl: g, n: hash(Math.round(px * 2), Math.round(py * 2), 77), f: fbm(px / 9, py / 9, 41, 2), g: fbm(px / 3, py / 3, 44, 2) });
   };
   const cross = [];
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -547,11 +543,9 @@ function pen(cam, dpr) {
 }
 
 /**
- * The water's crisp marks, as the lab painted them pixel by pixel and the sea's crests are drawn: the surf, an
- * unbroken white line a few pixels thick running up the beach and drawing back, with a broken pale line inshore of
- * it; the breakers over the outer bank coming and going in broken lengths; the ripples in the shallows; and the white
- * water round the rocks. The surf is laid by depth (the lab's `surf`), so it stands off a shelving beach further than
- * a steep one. Each colour is one path, filled once. Returns how many marks were drawn.
+ * The water's crisp marks, as the sea's crests are drawn: the surf, a thin white line running up the beach and
+ * drawing back, with a broken pale line lagging it; the breakers over the outer bank coming and going in broken lengths; the ripples in the shallows; and the white
+ * water round the rocks. Each colour is one path, filled once. Returns how many marks were drawn.
  */
 export function drawWater(ctx, cam, map, time, dpr) {
   const p = cam.scale / U;                       // CSS pixels a pixel of art
@@ -562,18 +556,19 @@ export function drawWater(ctx, cam, map, time, dpr) {
   const paths = { white: new Path2D(), pale: new Path2D(), ripple: new Path2D(), glint: new Path2D() };
   const px = 1 / U;
   let n = 0, c = 0;
-  // The surf.
+  // The surf on the beach: a thin white line running up the beach and drawing back, a short dash every half unit,
+  // and a broken pale one lagging it further out.
   n += eachIn(map.coast, box, (pt) => {
-    if (stride > 1 && c++ % stride) return;
-    const sl = Math.max(pt.sl, 0.004);
-    const run = 0.022 + 0.012 * Math.sin(time * 0.9 + pt.f * 9);
-    const d0 = Math.min(5, (run - 0.011) / sl), d1 = Math.min(5.5, run / sl);
-    const thick = Math.max(1, Math.min(3, Math.round((d1 - d0) * U)));
-    for (let k = 0; k < thick; k++) dot(paths.white, pt.x + pt.nx * (d1 - k * px), pt.y + pt.ny * (d1 - k * px));
-    dot(paths.pale, pt.x + pt.nx * (d1 - thick * px), pt.y + pt.ny * (d1 - thick * px));
-    if (pt.g > 0.5) {
-      const d2 = Math.max(0.15, (run - 0.025) / sl);
-      if (d2 < d1 - 2 * px) dot(paths.pale, pt.x + pt.nx * d2, pt.y + pt.ny * d2);
+    if (c++ % (3 * stride)) return;
+    const swing = Math.sin(time * 0.9 + pt.f * 9);
+    const run = 0.55 + 0.4 * swing;
+    const path = swing > -0.2 ? paths.white : paths.pale;
+    dot(path, pt.x + pt.nx * run, pt.y + pt.ny * run);
+    dot(path, pt.x + pt.nx * run + px, pt.y + pt.ny * run);
+    if (pt.n > 0.35) {
+      const lag = 1.7 + 0.5 * Math.sin(time * 0.9 + pt.f * 9 - 1.4);
+      dot(paths.pale, pt.x + pt.nx * lag, pt.y + pt.ny * lag);
+      dot(paths.pale, pt.x + pt.nx * lag + px, pt.y + pt.ny * lag);
     }
   });
   // The breakers over the outer bank, rising and falling in broken lengths that run along it.
@@ -600,33 +595,6 @@ export function drawWater(ctx, cam, map, time, dpr) {
   ctx.fillStyle = LAND.foam[0]; ctx.fill(paths.glint);
   ctx.fillStyle = LAND.foam[1]; ctx.fill(paths.pale);
   ctx.fillStyle = LAND.foam[2]; ctx.fill(paths.white);
-  return n;
-}
-
-/**
- * The ledges of the rock: along each terrace's edge a pale lip, and below it the step's face, lit or in shadow as it
- * faces the sun, a pixel deeper where it faces down the screen (seen a little from the south). Broken here and there.
- */
-export function drawLedges(ctx, cam, map, dpr) {
-  const p = cam.scale / U;
-  if (p * dpr < 1) return 0;
-  const dot = pen(cam, dpr);
-  const box = viewBox(cam, 2);
-  const lip = new Path2D(), lit = new Path2D(), dark = new Path2D(), deep = new Path2D();
-  const px = 1 / U;
-  const n = eachIn(map.ledges, box, (pt) => {
-    // Only the steps whose faces turn down the screen show, as a cliff seen a little from the south would; and
-    // those broken into short lengths, a ledge here and open slope there.
-    if (pt.ny < 0.25 || Math.sin(pt.f * 40 + pt.g * 9) < 0.2) return;
-    const sun = pt.nx * SX + pt.ny * SY;
-    dot(lip, pt.x, pt.y);
-    dot(sun > -0.2 ? lit : dark, pt.x, pt.y + px);
-    dot(pt.ny > 0.6 ? deep : dark, pt.x, pt.y + 2 * px);
-  });
-  ctx.fillStyle = LAND.rock[4]; ctx.fill(lip);
-  ctx.fillStyle = LAND.rock[3]; ctx.fill(lit);
-  ctx.fillStyle = LAND.rock[1]; ctx.fill(dark);
-  ctx.fillStyle = LAND.rock[0]; ctx.fill(deep);
   return n;
 }
 
@@ -664,13 +632,8 @@ export function drawTufts(ctx, cam, map, dpr) {
   return n;
 }
 
-/**
- * The things with height on the screen: their shadows first (`crisp`: left off, to see what they cost), then the
- * things themselves, nearest last. Far out they're left off. Returns how many stamps.
- */
-export function drawSprites(ctx, cam, map, dpr, crisp = true) {
-  const p = cam.scale / U;
-  if (p * dpr < 0.5) return 0;
+/** The things with height near enough to show, nearest last. */
+function standing(cam, map) {
   const box = viewBox(cam, 12);
   box.maxY += 8;
   const B = BOUNDS;
@@ -678,21 +641,189 @@ export function drawSprites(ctx, cam, map, dpr, crisp = true) {
   const j0 = Math.max(0, Math.floor((box.minY - B.minY) / BUCKET)), j1 = Math.min(map.by - 1, Math.floor((box.maxY - B.minY) / BUCKET));
   const list = [];
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const it of map.buckets[j * map.bx + i]) list.push(it);
-  list.sort((a, b) => a.y - b.y);
+  return list.sort((a, b) => a.y - b.y);
+}
+
+/** Stamp each of `list` (its picture, or with `shadow` its shadow's) at the art grid's scale. */
+function stampAll(ctx, cam, list, dpr, shadow) {
+  const p = cam.scale / U;
   const dev = (v) => Math.round(v * dpr) / dpr;
   ctx.imageSmoothingEnabled = p * dpr < 1;
-  const stamp = (sp, x, y) => {
-    const s = cam.toScreen(x, y);
+  for (const it of list) {
+    const sp = shadow ? it.sp.shadow : it.sp;
+    if (!sp) continue;
+    const s = cam.toScreen(it.x, it.y);
     ctx.drawImage(sp.cv, dev(s.x - sp.ox * p), dev(s.y - sp.oy * p), sp.w * p, sp.h * p);
-  };
+  }
+  ctx.imageSmoothingEnabled = false;
+}
+
+/**
+ * The things with height on the screen: their shadows first (`crisp`: left off, to see what they cost), then the
+ * things themselves, nearest last. Far out they're left off. Returns how many stamps.
+ */
+export function drawSprites(ctx, cam, map, dpr, crisp = true) {
+  if ((cam.scale / U) * dpr < 0.25) return 0;
+  const list = standing(cam, map);
   if (crisp) {
     ctx.globalCompositeOperation = 'multiply';
-    for (const it of list) if (it.sp.shadow) stamp(it.sp.shadow, it.x, it.y);
+    stampAll(ctx, cam, list, dpr, true);
     ctx.globalCompositeOperation = 'source-over';
   }
-  for (const it of list) stamp(it.sp, it.x, it.y);
-  ctx.imageSmoothingEnabled = false;
+  stampAll(ctx, cam, list, dpr, false);
   return list.length * (crisp ? 2 : 1);
+}
+
+// ---------------------------------------------------------------- tiles: the still parts, painted once a zoom
+// What doesn't move (the ground, the shadows, the trees and rocks, the tufts) is painted into tiles of the screen's
+// own pixels at the scale the glass settles on, and a frame stamps a few dozen of them, however much of the island
+// is in sight. The zoom settles on whole steps (a pixel of art one, two, three screen pixels, or far out a half,
+// a third...), the same steps the ships are drawn at, so a zoom has one set of tiles, and the tiles go as the ships
+// go: crisp at whole steps, smoothed below one. Below one screen pixel a pixel of art the surf would move less than
+// a pixel, so it's painted into the tiles too, still; closer in it's drawn live over them. While the player pinches,
+// the tiles he had are drawn stretched, and new ones are painted once the glass settles.
+const TILE = 256;       // screen pixels a side
+const TILES_KEPT = 96;  // tiles kept, the oldest painted over first (24 MB)
+
+/** The camera's sums, for one tile of the map at one scale: what the painters above need of a camera. */
+class TileLook {
+  constructor(x0, y0, scale, dpr) {
+    const w = TILE / dpr;
+    Object.assign(this, { scale, w, h: w, shakeX: 0, shakeY: 0, x: x0 + w / (2 * scale), y: y0 + w / (2 * scale) });
+  }
+  toScreen(x, y) { return { x: (x - this.x) * this.scale + this.w / 2, y: (y - this.y) * this.scale + this.h / 2 }; }
+  toWorld(px, py) { return { x: (px - this.w / 2) / this.scale + this.x, y: (py - this.h / 2) / this.scale + this.y }; }
+}
+
+export class TileCache {
+  constructor(map) {
+    Object.assign(this, { map, tiles: new Map(), spare: [], level: 0, dpr: 0, clock: 0, painted: 0 });
+    this.scratch = document.createElement('canvas');
+    this.scratch.width = this.scratch.height = TILE;
+  }
+
+  /** Forget every tile (a layer turned on or off), keeping their canvases to paint again. */
+  clear() {
+    for (const t of this.tiles.values()) if (t.cv) this.spare.push(t.cv);
+    this.tiles.clear();
+  }
+
+  /** Whether the surf is painted into the tiles at this scale, rather than drawn live. */
+  frozen(dpr) { return (this.level * dpr) / U < 0.999; }
+
+  get count() { return [...this.tiles.values()].filter((t) => t.cv).length; }
+
+  /**
+   * Draw the tiles over the screen, painting those missing for up to `budget` ms; any still missing has its ground
+   * drawn live, so nothing is ever blank. `opts` says which layers to paint. Returns { drawn, missing, painted }.
+   */
+  draw(ctx, cam, dpr, opts, budget = 5) {
+    if (dpr !== this.dpr) { this.clear(); this.dpr = dpr; }
+    this.clock++;
+    // The scale they're painted at: where the glass will settle, held while the player pinches.
+    if (!(cam.zoomHeld > 0 && this.level)) this.level = cam.goal.scale;
+    const L = this.level, S = TILE / (L * dpr);
+    const box = viewBox(cam, 0);
+    const tx0 = Math.floor(box.minX / S), tx1 = Math.floor(box.maxX / S);
+    const ty0 = Math.floor(box.minY / S), ty1 = Math.floor(box.maxY / S);
+    const k = cam.scale / L, exact = Math.abs(k - 1) < 1e-3, side = TILE * k;
+    const o = cam.toScreen(0, 0), ox = o.x * dpr, oy = o.y * dpr;
+    const t0 = performance.now();
+    let drawn = 0, missing = 0, painted = 0;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = !exact || (L * dpr) / U < 1;
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const key = `${L}:${tx}:${ty}`;
+      let t = this.tiles.get(key);
+      if (!t && performance.now() - t0 < budget) { t = this.#paint(key, tx * S, ty * S, L, dpr, opts); painted++; }
+      const x = Math.round(ox + tx * side), y = Math.round(oy + ty * side);
+      const w = Math.round(ox + (tx + 1) * side) - x, h = Math.round(oy + (ty + 1) * side) - y;
+      if (t) {
+        t.used = this.clock;
+        if (t.cv) { ctx.drawImage(t.cv, x, y, w, h); drawn++; }
+        continue;
+      }
+      missing++;
+      if (opts.ground) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawGround(ctx, cam, this.map);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+    ctx.imageSmoothingEnabled = false;
+    this.painted += painted;
+    this.#trim();
+    return { drawn, missing, painted };
+  }
+
+  /** Paint the tile whose corner is world (x0, y0) at scale L; open sea gets no canvas. */
+  #paint(key, x0, y0, L, dpr, opts) {
+    const S = TILE / (L * dpr);
+    if (this.#open(x0, y0, S)) { const t = { cv: null, used: this.clock }; this.tiles.set(key, t); return t; }
+    const cv = this.spare.pop() || Object.assign(document.createElement('canvas'), { width: TILE, height: TILE });
+    const c = cv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.clearRect(0, 0, TILE, TILE);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.imageSmoothingEnabled = false;
+    const look = new TileLook(x0, y0, L, dpr);
+    const map = this.map;
+    if (opts.ground) drawGround(c, look, map);
+    const list = opts.sprites ? standing(look, map) : [];
+    if (opts.sprites && opts.shadows && (L * dpr) / U >= 0.25) {
+      // The shadows, laid only where there's ground to fall on (the tile's own pixels mask them), then darkening it.
+      const sc = this.scratch.getContext('2d');
+      sc.setTransform(1, 0, 0, 1, 0, 0);
+      sc.globalCompositeOperation = 'source-over';
+      sc.clearRect(0, 0, TILE, TILE);
+      sc.setTransform(dpr, 0, 0, dpr, 0, 0);
+      stampAll(sc, look, list, dpr, true);
+      sc.setTransform(1, 0, 0, 1, 0, 0);
+      sc.globalCompositeOperation = 'destination-in';
+      sc.drawImage(cv, 0, 0);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'multiply';
+      c.drawImage(this.scratch, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    if (opts.tufts) drawTufts(c, look, map, dpr);
+    if (opts.water && (L * dpr) / U < 0.999) drawWater(c, look, map, 0, dpr);
+    if (opts.sprites && (L * dpr) / U >= 0.25) stampAll(c, look, list, dpr, false);
+    const t = { cv, used: this.clock };
+    this.tiles.set(key, t);
+    return t;
+  }
+
+  /** Whether a tile is all open sea: no ground under it and nothing standing in it. */
+  #open(x0, y0, S) {
+    const B = BOUNDS;
+    if (x0 + S < B.minX || y0 + S < B.minY || x0 > B.maxX || y0 > B.maxY) return true;
+    const m = 14; // the reach of a sprite's crown or shadow into the next tile
+    for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) {
+      if (this.map.chart.at(x0 - m + ((S + 2 * m) * i) / 8, y0 - m + ((S + 2 * m) * j) / 8) > -0.45) return false;
+    }
+    return true;
+  }
+
+  /** Paint over the tiles longest unseen, past `TILES_KEPT`. */
+  #trim() {
+    const live = [...this.tiles.entries()].filter(([, t]) => t.cv);
+    if (live.length <= TILES_KEPT) return;
+    live.sort((a, b) => a[1].used - b[1].used);
+    for (const [key, t] of live.slice(0, live.length - TILES_KEPT)) {
+      if (t.used === this.clock) break;
+      this.tiles.delete(key);
+      if (this.spare.length < 16) this.spare.push(t.cv); else t.cv.width = 0;
+    }
+    // Open-sea markers cost nothing but a key; drop them now and then.
+    if (this.tiles.size > 4000) for (const [key, t] of this.tiles) if (!t.cv && t.used < this.clock - 600) this.tiles.delete(key);
+  }
 }
 
 /** Whether a ball flying low at (x, y) strikes the land there. */
