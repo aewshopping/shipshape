@@ -50,10 +50,11 @@
 <div id="layers">
   <button data-layer="ground" class="on">Ground and shallows</button>
   <button data-layer="water" class="on">Surf and ripples</button>
-  <button data-layer="tufts" class="on">Grass tufts</button>
+  <button data-layer="tufts" class="on">Tufts, cracks and ledges</button>
   <button data-layer="sprites" class="on">Trees and rocks</button>
   <button data-layer="shadows" class="on">Their shadows</button>
   <button data-layer="ships" class="on">Ships</button>
+  <button data-layer="men" class="on">Sailors</button>
   <button data-layer="fx" class="on">Smoke and shot</button>
 </div>
 <div id="bar">
@@ -71,7 +72,7 @@
 import { Sea } from 'game/sea.js';
 import { CameraRig } from 'game/camera.js';
 import { settleScale, ART_UNIT as U } from 'game/pixels.js';
-import { buildMap, drawGround, drawWater, drawTufts, drawSprites, BOUNDS } from './terrain.js';
+import { buildMap, drawGround, drawWater, drawTufts, drawLedges, drawSprites, BOUNDS } from './terrain.js';
 import { Fleet, Effects, bakeShips } from './ships.js';
 
 const $ = (id) => document.getElementById(id);
@@ -112,10 +113,10 @@ cam.bounds = { minX: BOUNDS.minX + M, minY: BOUNDS.minY + M, maxX: BOUNDS.maxX -
 const st = map.stats, tm = st.times;
 $('build').textContent = `map built in ${Math.round(tm.total + shipMs)} ms (chart ${Math.round(tm.chart)}, ground ${Math.round(tm.ground)}, `
   + `trees ${Math.round(tm.sprites)}, planting ${Math.round(tm.scatter)}, surf ${Math.round(tm.surf)}, ships ${Math.round(shipMs)}) · `
-  + `${st.mb.toFixed(1)} MB of pictures · ground ${st.ground} texels · ${st.items} trees and rocks · ${st.coast} surf points`;
+  + `${st.mb.toFixed(1)} MB of pictures · ground ${st.ground} texels · ${st.items} trees and rocks · ${st.coast} surf points · ${st.ledges} ledge points`;
 
 // ---------------------------------------------------------------- the controls
-const layers = { ground: true, water: true, tufts: true, sprites: true, shadows: true, ships: true, fx: true };
+const layers = { ground: true, water: true, tufts: true, sprites: true, shadows: true, ships: true, men: true, fx: true };
 for (const b of document.querySelectorAll('#layers button')) b.onclick = () => { layers[b.dataset.layer] = !layers[b.dataset.layer]; b.classList.toggle('on', layers[b.dataset.layer]); };
 $('b-layers').onclick = () => { $('layers').classList.toggle('open'); $('b-layers').classList.toggle('on'); };
 $('b-hud').onclick = () => $('hud').classList.toggle('small');
@@ -165,7 +166,7 @@ scene.addEventListener('pointermove', (e) => {
 scene.addEventListener('wheel', (e) => { e.preventDefault(); cam.zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
 
 // ---------------------------------------------------------------- the readout
-const NAMES = ['sea', 'ground', 'water', 'trees', 'ships', 'fx', 'sim'];
+const NAMES = ['sea', 'ground', 'water', 'trees', 'ships', 'men', 'fx', 'sim'];
 const avg = Object.fromEntries(NAMES.map((n) => [n, 0]));
 const hist = [];       // the last few seconds' frame times, ms
 let frames = 0, fpsT = 0, fps = 0, worst = 0, worstShown = 0, msShown = 0, counts = {};
@@ -188,7 +189,7 @@ function readout(dt) {
     $('ms').textContent = `${msShown.toFixed(1)} (worst ${worstShown.toFixed(1)})`;
     $('layersline').textContent = NAMES.map((n) => `${n} ${avg[n].toFixed(2)}`).join(' · ');
     $('counts').textContent = `in sight: ${counts.sprites ?? 0} tree and rock stamps · ${counts.marks ?? 0} surf and ripple marks · `
-      + `${counts.tufts ?? 0} tufts · ${counts.ships ?? 0} ships · ${fx.list.length} particles · ${fleet.balls.length} shot · ${fleet.shots} fired, ${fleet.hits} hit`;
+      + `${counts.tufts ?? 0} tufts · ${counts.ships ?? 0} ships · ${fleet.menDrawn} sailors · ${fx.list.length} particles · ${fleet.balls.length} shot · ${fleet.shots} fired, ${fleet.hits} hit`;
     const ap = (cam.scale * dpr) / U;
     $('zoom').textContent = `${(W / cam.scale).toFixed(0)} units across · ${ap >= 1 ? ap.toFixed(ap % 1 ? 2 : 0) : `1/${(1 / ap).toFixed(ap < 0.5 ? 0 : 1)}`} screen pixels a pixel of art · ${W}×${H} at ×${dpr}`;
   }
@@ -222,6 +223,7 @@ function frame(now) {
   timed('sea', () => sea.draw(ctx, cam, W, H, clock, dt));
   timed('ground', () => {
     if (layers.ground) drawGround(ctx, cam, map);
+    if (layers.tufts) drawLedges(ctx, cam, map, dpr);
     counts.tufts = layers.tufts ? drawTufts(ctx, cam, map, dpr) : 0;
   });
   timed('water', () => {
@@ -230,10 +232,14 @@ function frame(now) {
   });
   timed('trees', () => { counts.sprites = layers.sprites ? drawSprites(ctx, cam, map, dpr, layers.shadows) : 0; });
   timed('ships', () => {
-    if (!layers.ships) { counts.ships = 0; return; }
+    fleet.showMen = layers.men;
+    if (!layers.ships) { counts.ships = 0; fleet.menMs = 0; fleet.menDrawn = 0; return; }
     fleet.drawShadows(ctx, cam);
-    counts.ships = fleet.draw(ctx, cam);
+    counts.ships = fleet.draw(ctx, cam, dpr);
   });
+  // The men are drawn between each ship's hull and rig, so their time is taken out of the ships'.
+  avg.men += (fleet.menMs - avg.men) * 0.05;
+  avg.ships -= (fleet.menMs) * 0.05;
   timed('fx', () => {
     if (!layers.fx) return;
     fleet.drawBalls(ctx, cam, dpr);

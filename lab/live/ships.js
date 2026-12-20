@@ -112,9 +112,8 @@ function paintFrigate(team, bin) {
     for (let di = -2; di <= 2; di++) for (let dj = -2; dj <= 2; dj++) if (di * di + dj * dj <= 4)
       put(rig, Math.round(ox + mx * U) + di, oy + dj, 'wood', 2 - (di * lx + dj * ly > 0 ? -1 : 0));
   }
-  const all = new Uint32Array(W * H);
-  for (let k = 0; k < all.length; k++) all[k] = rig[k] || hull[k];
-  return { cv: canvasOf(all, W, H), w: W, h: H, ox, oy };
+  // Her hull and her rig apart, so her men can be drawn between them: on her deck, under her canvas.
+  return { cv: canvasOf(hull, W, H), rig: canvasOf(rig, W, H), w: W, h: H, ox, oy };
 }
 
 /** The shape of her hull and of her rig, each a flat shadow colour, for her shadows on the water. */
@@ -138,7 +137,7 @@ let LOOKS = null;
 /** Every picture of a frigate, painted once: both sides at every sun bin, and the shadows. */
 export function bakeShips() {
   const t0 = performance.now();
-  LOOKS = { player: [], enemy: [], ...silhouettes() };
+  LOOKS = { player: [], enemy: [], ...silhouettes(), men: bakeMen() };
   for (let b = 0; b < BINS; b++) { LOOKS.player.push(paintFrigate('player', b)); LOOKS.enemy.push(paintFrigate('enemy', b)); }
   return performance.now() - t0;
 }
@@ -146,6 +145,7 @@ export function bakeShips() {
 class Frigate {
   constructor(team, ring, radius, phase) {
     Object.assign(this, { team, ring, radius, a: phase, x: 0, y: 0, heading: 0, load: { port: Math.random() * RELOAD, starboard: Math.random() * RELOAD }, wake: [], wakeT: 0 });
+    this.men = muster();
     this.place();
   }
   place() {
@@ -175,6 +175,9 @@ export class Fleet {
     this.balls = [];
     this.hits = 0;
     this.shots = 0;
+    this.showMen = true;
+    this.menMs = 0;
+    this.menDrawn = 0;
   }
 
   /** Muster `n` ships (an even number), a pair to each ring in turn. */
@@ -194,6 +197,7 @@ export class Fleet {
       const v = SPEED * (s.team === 'player' ? 1 : 1.18 + 0.1 * Math.sin(time * 0.07 + s.ring.x));
       s.a += (v / s.radius) * dt;
       s.place();
+      this.#work(s, dt, time);
       s.wakeT -= dt;
       if (s.wakeT <= 0) {
         s.wakeT = 0.2;
@@ -222,6 +226,26 @@ export class Fleet {
       if (f >= 1) { this.#fall(b); b.done = true; }
     }
     this.balls = this.balls.filter((b) => !b.done);
+  }
+
+  /** Her men about their work: the gun crews heaving while their side loads, the rest walking the deck. */
+  #work(s, dt, time) {
+    for (const m of s.men) {
+      if (m.job === 'gun') {
+        const left = s.load[m.side > 0 ? 'starboard' : 'port'];
+        m.frame = left > 0.4 && left < RELOAD - 0.6 ? (Math.floor(time * 2.5 + m.seed * 4) % 2 ? WORK : STAND) : STAND;
+        m.face = m.side;
+        continue;
+      }
+      if (m.job !== 'walk') { m.frame = STAND; continue; }
+      if (m.wait > 0) { m.wait -= dt; m.frame = STAND; continue; }
+      const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
+      if (d < 0.2) { m.wait = 0.8 + Math.random() * 2.5; deckSpot(m); continue; }
+      const v = Math.min(d, 2.4 * dt);
+      m.x += (dx / d) * v; m.y += (dy / d) * v;
+      m.frame = Math.floor(time * 4 + m.seed * 2) % 2 ? WALK1 : WALK2;
+      m.dir = Math.atan2(dy, dx);
+    }
   }
 
   /** The enemy her `side` battery bears on, nearest first, if any. */
@@ -287,15 +311,22 @@ export class Fleet {
   }
 
   /** Every ship in sight, turned to her heading and lit for it. */
-  draw(ctx, cam) {
+  draw(ctx, cam, dpr) {
     const p = cam.scale / U;
+    this.menMs = 0;
+    this.menDrawn = 0;
     ctx.imageSmoothingEnabled = p < 1;
     let n = 0;
     const order = this.ships.filter((s) => cam.inSight(s.x, s.y, 30)).sort((a, b) => a.y - b.y);
     for (const s of order) {
       const bin = ((Math.round((s.heading / (Math.PI * 2)) * BINS) % BINS) + BINS) % BINS;
       const look = LOOKS[s.team][bin];
-      stampTurned(ctx, look.cv, look, cam.toScreen(s.x, s.y), s.heading, p);
+      const at = cam.toScreen(s.x, s.y);
+      stampTurned(ctx, look.cv, look, at, s.heading, p);
+      const t0 = performance.now();
+      if (this.showMen) this.menDrawn += drawMen(ctx, cam, s, p, dpr);
+      this.menMs += performance.now() - t0;
+      stampTurned(ctx, look.rig, look, at, s.heading, p);
       n++;
     }
     ctx.imageSmoothingEnabled = false;
@@ -453,4 +484,101 @@ export class Effects {
     for (const [col, path] of paths) { ctx.fillStyle = col; ctx.fill(path); }
     return n;
   }
+}
+
+// ---------------------------------------------------------------- her people
+// Upright pixel sailors, 5 by 8 pixels of art as the game's are, stood on her top-down deck: a striped shirt in her
+// side's colours, white trousers, a tarred hat (a red cap for the enemy). Drawn as the game draws hers: a stamp from
+// one sheet a man, upright on the screen whichever way she heads, the nearer over the further.
+const STAND = 0, WALK1 = 1, WALK2 = 2, WORK = 3;
+const FIGURES = {
+  front: [
+    ['.hhh.', '.sss.', 'aSSSa', 'aWWWa', 'sSSSs', '.TTT.', '.T.T.', '.k.k.'],
+    ['.hhh.', '.sss.', 'aSSSa', 'aWWWa', 'sSSSs', '.TTT.', 'T...T', 'k...k'],
+    ['.hhh.', '.sss.', 'aSSSa', 'aWWWa', 'sSSSs', '.TTT.', '.TT..', '.kk..'],
+    ['shhhs', 'asssa', 'aSSSa', '.WWW.', '.SSS.', '.TTT.', '.T.T.', 'kk.kk'],
+  ],
+  back: [
+    ['.hhh.', '.rrr.', 'aSSSa', 'aWWWa', 'sSSSs', '.TTT.', '.T.T.', '.k.k.'],
+    ['.hhh.', '.rrr.', 'aSSSa', 'aWWWa', 'sSSSs', '.TTT.', 'T...T', 'k...k'],
+    ['.hhh.', '.rrr.', 'aSSSa', 'aWWWa', 'sSSSs', '.TTT.', '..TT.', '..kk.'],
+    ['shhhs', 'arrra', 'aSSSa', '.WWW.', '.SSS.', '.TTT.', '.T.T.', 'kk.kk'],
+  ],
+};
+const LOOKS_A_SIDE = 3;
+const cell = (team, look, view, frame) => (((team * LOOKS_A_SIDE + look) * 2 + view) * 4 + frame);
+
+/** Paint every sailor once into one sheet: each side, each look, front and back, each frame. */
+function bakeMen() {
+  const n = 2 * LOOKS_A_SIDE * 2 * 4;
+  const W = n * 5, H = 8;
+  const words = new Uint32Array(W * H);
+  const skins = [DAY.skin[3], DAY.skin[2], DAY.skin[1]];
+  const hairs = [DAY.hair[0], DAY.hair[1], DAY.hair[0]];
+  for (let team = 0; team < 2; team++) for (let look = 0; look < LOOKS_A_SIDE; look++) {
+    const side = team === 0 ? DAY.blue : DAY.red;
+    const col = {
+      h: team === 0 ? DAY.ink[1] : DAY.red[1 + (look % 2)], s: skins[look], r: hairs[look],
+      a: side[2], S: side[2], W: DAY.white[5], T: DAY.canvas[2 - (look === 2 ? 1 : 0)], k: DAY.ink[0],
+    };
+    ['front', 'back'].forEach((view, v) => FIGURES[view].forEach((rows, f) => {
+      const x0 = cell(team, look, v, f) * 5;
+      rows.forEach((row, j) => [...row].forEach((ch, i) => { if (col[ch]) words[j * W + x0 + i] = word(col[ch]); }));
+    }));
+  }
+  return canvasOf(words, W, H);
+}
+
+/** Her company: three hands at each gun, a helmsman and an officer aft, and the rest about the deck. */
+function muster() {
+  const men = [];
+  let seed = 0;
+  const man = (o) => men.push({ frame: STAND, face: 1, wait: 0, dir: 0, look: men.length % LOOKS_A_SIDE, seed: hash(seed++, 5, 11), ...o });
+  for (const gx of GUN_XS) for (const sg of [-1, 1]) {
+    const hw = halfW(gx);
+    man({ job: 'gun', side: sg, x: gx - 0.9, y: sg * (hw - 2.1) });
+    man({ job: 'gun', side: sg, x: gx + 0.9, y: sg * (hw - 2.1) });
+    man({ job: 'gun', side: sg, x: gx, y: sg * (hw - 3.1) });
+  }
+  man({ job: 'helm', x: -13, y: 0 });
+  man({ job: 'helm', x: -11.5, y: -2 });
+  for (let k = 0; k < 14; k++) { const m = { job: 'walk' }; deckSpot(m); m.x = m.tx; m.y = m.ty; m.wait = Math.random() * 3; man(m); }
+  return men;
+}
+
+/** Somewhere on her deck to walk to, clear of her rail. */
+function deckSpot(m) {
+  const x = -13 + Math.random() * 27;
+  const w = Math.max(0, halfW(x) - 1.8);
+  m.tx = x; m.ty = (Math.random() * 2 - 1) * w;
+}
+
+/**
+ * Her men in sight, upright, nearest last. Far out (under a screen pixel a pixel of art) each is a dot of his shirt's
+ * colour, as the game draws them. Returns how many.
+ */
+function drawMen(ctx, cam, s, p, dpr) {
+  const c = Math.cos(s.heading), sn = Math.sin(s.heading);
+  const dev = (v) => Math.round(v * dpr) / dpr;
+  const team = s.team === 'player' ? 0 : 1;
+  const list = s.men.map((m) => {
+    const at = cam.toScreen(s.x + m.x * c - m.y * sn, s.y + m.x * sn + m.y * c);
+    return { m, x: at.x, y: at.y };
+  }).sort((a, b) => a.y - b.y);
+  if (p * dpr < 1) {
+    ctx.fillStyle = team === 0 ? DAY.blue[3] : DAY.red[2];
+    const d = 1 / dpr;
+    for (const { x, y } of list) ctx.fillRect(dev(x), dev(y), d, d);
+    return list.length;
+  }
+  ctx.imageSmoothingEnabled = false;
+  const sheet = LOOKS.men;
+  for (const { m, x, y } of list) {
+    // Which way he faces on the screen: toward the bottom of it shows his face.
+    const ang = m.job === 'gun' ? s.heading + (m.face > 0 ? Math.PI / 2 : -Math.PI / 2) : m.job === 'walk' ? s.heading + m.dir : s.heading;
+    const view = Math.sin(ang) >= -0.2 ? 0 : 1;
+    const k = cell(team, m.look, view, m.frame);
+    ctx.drawImage(sheet, k * 5, 0, 5, 8, dev(x - 2.5 * p), dev(y - 7.5 * p), dev(5 * p), dev(8 * p));
+  }
+  return list.length;
 }

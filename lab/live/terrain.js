@@ -23,7 +23,8 @@ export const LAND = {
   sand:  ['#8a5c34', '#b9854a', '#d7ab69', '#ebca8c', '#f7e2b0', '#fff3d6'],
   grass: ['#174a33', '#226b3c', '#338f43', '#4ea648', '#79bf55', '#b0db68'],
   wood:  ['#0c2d22', '#134330', '#1c5e3c', '#287a46', '#3d9950', '#68b85c'],
-  rock:  ['#2c2838', '#47405a', '#665e78', '#8a829a', '#b0a9bc', '#d6d1de'],
+  rock:  ['#2e2a2c', '#4a4245', '#6b6061', '#8f8380', '#b3a79f', '#d8cec3'], // warm weathered stone
+  moss:  ['#2f4a2c', '#46663a', '#64844a'],
   shoal: ['#1f9fdc', '#2bb5e6', '#4ccbe8', '#78dde6', '#a9ece2'],
   weed:  ['#1f4a3c', '#2f6248', '#4a7a4e'],
   foam:  ['#aeeeff', '#e2f6ff', '#ffffff'],
@@ -295,12 +296,12 @@ export async function buildMap(progress = () => {}) {
   };
   grid(5, 101, (x, y, r, n) => {
     const h = ch.at(x, y), m = wet.at(x, y);
-    if (h < 0.15 || h > 0.7) return;
+    if (h < 0.15 || cragAt(h, x, y) > -0.025) return;
     if (m > 0.48 || r < 0.06) items.push({ x, y, sp: trees[n % trees.length] });
     else if (r < 0.25) items.push({ x, y, sp: bushes[n % bushes.length] });
   });
   grid(6.5, 111, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6) items.push({ x, y, sp: palms[n % palms.length] }); });
-  grid(4, 121, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.62 && r < 0.3) items.push({ x, y, sp: boulders[n % boulders.length] }); });
+  grid(4, 121, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.4 && cragAt(h, x, y) > 0.02 && r < 0.22) items.push({ x, y, sp: boulders[n % boulders.length] }); });
   const rocks = [];
   grid(3, 131, (x, y, r, n) => {
     const h = ch.at(x, y);
@@ -352,13 +353,18 @@ export async function buildMap(progress = () => {}) {
   t1 = performance.now();
   progress(0.92, 'Marking the surf');
   await tick();
-  const coast = contour(ch, 0, 0.5);
-  const breakers = contour(ch, -0.12, 1).filter((p) => p.n > 0.4);
+  const coast = trace(ch, 0);
+  const breakers = trace(ch, -0.11);
+  // The ledges of the terraces: their edges traced, kept only on the bare rock.
+  const ledges = [];
+  for (let k = 1; k < 14; k++) {
+    for (const pt of trace(ch, 0.5 + k * LEDGE, (x, y) => cragAt(ch.at(x, y), x, y) > 0.015)) ledges.push(pt);
+  }
   const ripples = [];
   grid(2.2, 31, (x, y, r) => { const h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4) ripples.push({ x, y, r }); });
   const foamRings = [];
-  for (const rk of rocks) for (let k = 0; k < 14 + rk.r * 6; k++) {
-    const a = (k / (14 + rk.r * 6)) * Math.PI * 2;
+  for (const rk of rocks) for (let k = 0, n = Math.ceil(rk.r * 6 * U); k < n; k++) {
+    const a = (k / n) * Math.PI * 2;
     foamRings.push({ x: rk.x + Math.cos(a) * (rk.r * 0.95 + 0.5), y: rk.y + Math.sin(a) * (rk.r * 0.75 + 0.5), n: hash(k, Math.round(rk.x), 9) });
   }
   times.surf = performance.now() - t1;
@@ -370,7 +376,8 @@ export async function buildMap(progress = () => {}) {
     ground: { cv, x: B.minX, y: B.minY, w: gw, h: gh },
     buckets, bx, by, items,
     coast: pointGrid(coast), breakers: pointGrid(breakers), ripples: pointGrid(ripples), foam: pointGrid(foamRings),
-    stats: { times, items: items.length, coast: coast.length, ripples: ripples.length, mb: bytes / 1048576, ground: `${gw}×${gh}` },
+    ledges: pointGrid(ledges), crag: (x, y) => cragAt(ch.at(x, y), x, y),
+    stats: { times, items: items.length, coast: coast.length, ledges: ledges.length, ripples: ripples.length, mb: bytes / 1048576, ground: `${gw}×${gh}` },
   };
 }
 
@@ -389,9 +396,33 @@ function groundAt(ch, wet, coral, x, y) {
   if (h < 0.09) return { c: sand, a: 1 };
   const forest = m > 0.48 && h > 0.14;
   const green = forest ? band('wood', 1.6 + l * 0.8) : band('grass', 2.6 + l * 1.3 + (m - 0.5) * 2.2 + (fbm(x / 10, y / 10, 63, 2) - 0.5) * 1.2);
-  const crag = h - 0.64 + (fbm(x / 7, y / 7, 61, 3) - 0.5) * 0.3;
-  const g = crag > 0 ? band('rock', 2.4 + l * 1.6 + (fbm(x / 5, y / 5, 62, 2) - 0.5) * 1.4) : green;
+  const crag = cragAt(h, x, y);
+  const g = crag > 0 ? rockAt(h, l, x, y, crag) : green;
   return { c: mix(sand, g, smooth(0.1, 0.16, h + (fbm(x / 4, y / 4, 65, 2) - 0.5) * 0.06)), a: 1 };
+}
+
+/** How far into the bare rock of the heights a point lies (above 0 is rock). */
+function cragAt(h, x, y) {
+  return h - 0.57 + (fbm(x / 7, y / 7, 61, 3) - 0.5) * 0.3;
+}
+
+/** Terraces of rock up the hill, a height `LEDGE` apart, their edges wandering. */
+const LEDGE = 0.022;
+const terrace = (h, x, y) => (h - 0.5) / LEDGE + (fbm(x / 11, y / 11, 66, 2) - 0.5) * 0.9;
+
+/**
+ * Bare rock, painted as the sea is: broad patches of tone banded with soft edges (`band`), not speckle. Each terrace
+ * up the hill a shade paler, lit by the slope; over that, two fields of patches drifting across each other as the
+ * sea's lie does: darker scree in the hollows and moss on the shaded side, and a fringe of pale talus where the
+ * rock gives way to the green.
+ */
+function rockAt(h, l, x, y, crag) {
+  const step = Math.floor(terrace(h, x, y));
+  const a = fbm(x / 16, y / 16, 67, 3), b = fbm(-y / 9, x / 9, 68, 2);
+  let c = band('rock', 1.9 + step * 0.12 + l * 1.5 + (a - 0.5) * 1.8 + (b - 0.5) * 0.9);
+  c = mix(c, band('rock', 1), smooth(0.36, 0.3, a) * 0.8);
+  c = mix(c, band('moss', 1 + (b - 0.5) * 2), smooth(0.6, 0.68, b) * (l < 0.1 ? 0.85 : 0.35));
+  return mix(band('rock', 4.2), c, smooth(0, 0.035, crag));
 }
 
 /** The bottom seen through the water: banded by depth like the soundings, more opaque the shallower. */
@@ -427,19 +458,36 @@ function soften(data, w, h) {
   }
 }
 
-/** Points where the chart crosses `level`, `step` units apart, each with the way to deeper water and along the coast. */
-function contour(ch, level, step) {
+/**
+ * The line where the chart crosses `level`, as a point for every pixel of art along it (marching squares over the
+ * chart's cells), each with the way downhill (`nx`, `ny`) and two numbers of its own for where the surf breaks.
+ * Drawn a square a point, the line is unbroken, as the lab's surf painted pixel by pixel was.
+ */
+function trace(ch, level, keep = null) {
   const pts = [];
-  const B = BOUNDS;
-  for (let y = B.minY; y < B.maxY; y += step) for (let x = B.minX; x < B.maxX; x += step) {
-    const a = ch.at(x, y) - level, b = ch.at(x + step, y) - level, c = ch.at(x, y + step) - level;
-    const add = (px, py) => {
-      const gx = ch.at(px + 0.5, py) - ch.at(px - 0.5, py), gy = ch.at(px, py + 0.5) - ch.at(px, py - 0.5);
-      const g = Math.hypot(gx, gy) || 1;
-      pts.push({ x: px, y: py, nx: -gx / g, ny: -gy / g, n: hash(Math.round(px * 2), Math.round(py * 2), 77), f: fbm(px / 9, py / 9, 41, 2) });
-    };
-    if ((a < 0) !== (b < 0)) add(x + step * a / (a - b), y);
-    if ((a < 0) !== (c < 0)) add(x, y + step * a / (a - c));
+  const { nx, ny, x0, y0, cell, v } = ch;
+  const add = (px, py) => {
+    if (keep && !keep(px, py)) return;
+    const gx = ch.at(px + 0.5, py) - ch.at(px - 0.5, py), gy = ch.at(px, py + 0.5) - ch.at(px, py - 0.5);
+    const g = Math.hypot(gx, gy) || 1;
+    pts.push({ x: px, y: py, nx: -gx / g, ny: -gy / g, sl: g, f: fbm(px / 9, py / 9, 41, 2), g: fbm(px / 3, py / 3, 44, 2) });
+  };
+  const cross = [];
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const k = j * nx + i;
+    const a = v[k] - level, b = v[k + 1] - level, c = v[k + nx] - level, d = v[k + nx + 1] - level;
+    if ((a < 0) === (b < 0) && (a < 0) === (c < 0) && (a < 0) === (d < 0)) continue;
+    const X = x0 + i * cell, Y = y0 + j * cell;
+    cross.length = 0;
+    if ((a < 0) !== (b < 0)) cross.push([X + cell * a / (a - b), Y]);
+    if ((b < 0) !== (d < 0)) cross.push([X + cell, Y + cell * b / (b - d)]);
+    if ((c < 0) !== (d < 0)) cross.push([X + cell * c / (c - d), Y + cell]);
+    if ((a < 0) !== (c < 0)) cross.push([X, Y + cell * a / (a - c)]);
+    for (let q = 0; q + 1 < cross.length; q += 2) {
+      const [xa, ya] = cross[q], [xb, yb] = cross[q + 1];
+      const n = Math.max(1, Math.round(Math.hypot(xb - xa, yb - ya) * U));
+      for (let s = 0; s < n; s++) { const t = (s + 0.5) / n; add(xa + (xb - xa) * t, ya + (yb - ya) * t); }
+    }
   }
   return pts;
 }
@@ -485,34 +533,59 @@ export function drawGround(ctx, cam, map) {
 }
 
 /**
- * The water's crisp marks, as the sea's crests are drawn: the surf running up the beach and back with a second line
- * lagging it, the breakers coming and going over the outer bank, the ripples in the shallows, the white water round
- * the rocks. Each colour is one path of little squares, filled once. Returns how many marks were drawn.
+ * A pen for crisp marks on the art grid: `dot(path, x, y)` adds the pixel of art under world point (x, y) to `path`,
+ * snapped to the screen's own pixels. The camera's sums done inline: this runs tens of thousands of times a frame.
+ */
+function pen(cam, dpr) {
+  const p = cam.scale / U, q = Math.max(p, 1 / dpr), k = cam.scale / U;
+  const ox = cam.w / 2 + cam.shakeX - cam.x * cam.scale, oy = cam.h / 2 + cam.shakeY - cam.y * cam.scale;
+  const side = Math.max(1, Math.round(q * dpr)) / dpr;
+  return (path, x, y) => {
+    const i = Math.round(x * U), j = Math.round(y * U);
+    path.rect(Math.round((i * k + ox) * dpr) / dpr, Math.round((j * k + oy) * dpr) / dpr, side, side);
+  };
+}
+
+/**
+ * The water's crisp marks, as the lab painted them pixel by pixel and the sea's crests are drawn: the surf, an
+ * unbroken white line a few pixels thick running up the beach and drawing back, with a broken pale line inshore of
+ * it; the breakers over the outer bank coming and going in broken lengths; the ripples in the shallows; and the white
+ * water round the rocks. The surf is laid by depth (the lab's `surf`), so it stands off a shelving beach further than
+ * a steep one. Each colour is one path, filled once. Returns how many marks were drawn.
  */
 export function drawWater(ctx, cam, map, time, dpr) {
   const p = cam.scale / U;                       // CSS pixels a pixel of art
-  if (p * dpr < 0.5) return 0;                   // far out the marks would be dust: the soft ground says it all
-  const q = Math.max(p, 1 / dpr);
-  const dev = (v) => Math.round(v * dpr) / dpr;
+  if (p * dpr < 0.35) return 0;                  // far out the marks would be dust: the soft ground says it all
+  const stride = p * dpr < 1 ? Math.ceil(1 / (p * dpr)) : 1; // far out, one point in so many: they'd overlap
+  const dot = pen(cam, dpr);
   const box = viewBox(cam, 4);
   const paths = { white: new Path2D(), pale: new Path2D(), ripple: new Path2D(), glint: new Path2D() };
-  const sq = (path, x, y, w = 1, h = 1) => { const s = cam.toScreen(x, y); path.rect(dev(s.x), dev(s.y), dev(w * q) || q, dev(h * q) || q); };
-  let n = 0;
-  // The surf: a white line running up the beach and drawing back, and a broken one lagging it further out.
+  const px = 1 / U;
+  let n = 0, c = 0;
+  // The surf.
   n += eachIn(map.coast, box, (pt) => {
-    const swing = Math.sin(time * 0.9 + pt.f * 9);
-    const run = 0.55 + 0.4 * swing;
-    sq(swing > -0.2 ? paths.white : paths.pale, pt.x + pt.nx * run, pt.y + pt.ny * run, 2, 1);
-    const lag = 1.7 + 0.5 * Math.sin(time * 0.9 + pt.f * 9 - 1.4);
-    if (pt.n > 0.35) sq(paths.pale, pt.x + pt.nx * lag, pt.y + pt.ny * lag, 2, 1);
+    if (stride > 1 && c++ % stride) return;
+    const sl = Math.max(pt.sl, 0.004);
+    const run = 0.022 + 0.012 * Math.sin(time * 0.9 + pt.f * 9);
+    const d0 = Math.min(5, (run - 0.011) / sl), d1 = Math.min(5.5, run / sl);
+    const thick = Math.max(1, Math.min(3, Math.round((d1 - d0) * U)));
+    for (let k = 0; k < thick; k++) dot(paths.white, pt.x + pt.nx * (d1 - k * px), pt.y + pt.ny * (d1 - k * px));
+    dot(paths.pale, pt.x + pt.nx * (d1 - thick * px), pt.y + pt.ny * (d1 - thick * px));
+    if (pt.g > 0.5) {
+      const d2 = Math.max(0.15, (run - 0.025) / sl);
+      if (d2 < d1 - 2 * px) dot(paths.pale, pt.x + pt.nx * d2, pt.y + pt.ny * d2);
+    }
   });
-  // The breakers over the outer bank, rising and falling in broken lengths.
+  // The breakers over the outer bank, rising and falling in broken lengths that run along it.
   n += eachIn(map.breakers, box, (pt) => {
-    const s = Math.sin(time * 0.55 + pt.f * 11 + pt.n * 2);
-    if (s > 0.15) sq(s > 0.6 ? paths.white : paths.pale, pt.x, pt.y, 2 + (s > 0.6 ? 1 : 0), 1);
+    if (stride > 1 && c++ % stride) return;
+    const v = 0.5 + 0.5 * Math.sin(pt.f * 26 + pt.g * 3 - time * 0.6);
+    if (v < 0.55) return;
+    dot(v > 0.72 ? paths.white : paths.pale, pt.x, pt.y);
+    if (v > 0.82) dot(paths.pale, pt.x - pt.nx * px, pt.y - pt.ny * px);
   });
   // The white water round the rocks.
-  n += eachIn(map.foam, box, (pt) => { if (Math.sin(time * 2.1 + pt.n * 20) > -0.3) sq(pt.n > 0.5 ? paths.white : paths.pale, pt.x, pt.y, 1, 1); });
+  n += eachIn(map.foam, box, (pt) => { if (Math.sin(time * 2.1 + pt.n * 20) > -0.4) dot(pt.n > 0.45 ? paths.white : paths.pale, pt.x, pt.y); });
   // The ripples, growing, glinting and fading in steps as the sea's crests do.
   if (p * dpr >= 1) {
     const LEN = [1, 3, 5, 3];
@@ -520,7 +593,7 @@ export function drawWater(ctx, cam, map, time, dpr) {
       const f = Math.floor(time * 4 + pt.r * 40) % 6;
       if (f >= 4) return;
       const L = LEN[f] + (pt.r > 0.85 ? 2 : 0);
-      sq(f === 2 ? paths.glint : paths.ripple, pt.x - (L / 2) / U, pt.y, L, 1);
+      for (let k = 0; k < L; k++) dot(f === 2 ? paths.glint : paths.ripple, pt.x + (k - (L >> 1)) * px, pt.y);
     });
   }
   ctx.fillStyle = LAND.shoal[4]; ctx.fill(paths.ripple);
@@ -530,13 +603,40 @@ export function drawWater(ctx, cam, map, time, dpr) {
   return n;
 }
 
+/**
+ * The ledges of the rock: along each terrace's edge a pale lip, and below it the step's face, lit or in shadow as it
+ * faces the sun, a pixel deeper where it faces down the screen (seen a little from the south). Broken here and there.
+ */
+export function drawLedges(ctx, cam, map, dpr) {
+  const p = cam.scale / U;
+  if (p * dpr < 1) return 0;
+  const dot = pen(cam, dpr);
+  const box = viewBox(cam, 2);
+  const lip = new Path2D(), lit = new Path2D(), dark = new Path2D(), deep = new Path2D();
+  const px = 1 / U;
+  const n = eachIn(map.ledges, box, (pt) => {
+    // Only the steps whose faces turn down the screen show, as a cliff seen a little from the south would; and
+    // those broken into short lengths, a ledge here and open slope there.
+    if (pt.ny < 0.25 || Math.sin(pt.f * 40 + pt.g * 9) < 0.2) return;
+    const sun = pt.nx * SX + pt.ny * SY;
+    dot(lip, pt.x, pt.y);
+    dot(sun > -0.2 ? lit : dark, pt.x, pt.y + px);
+    dot(pt.ny > 0.6 ? deep : dark, pt.x, pt.y + 2 * px);
+  });
+  ctx.fillStyle = LAND.rock[4]; ctx.fill(lip);
+  ctx.fillStyle = LAND.rock[3]; ctx.fill(lit);
+  ctx.fillStyle = LAND.rock[1]; ctx.fill(dark);
+  ctx.fillStyle = LAND.rock[0]; ctx.fill(deep);
+  return n;
+}
+
 /** Tufts and flowers on the grass, shells on the sand: only close in, where they're more than specks. */
 export function drawTufts(ctx, cam, map, dpr) {
   const p = cam.scale / U;
   if (p * dpr < 2) return 0;
   const dev = (v) => Math.round(v * dpr) / dpr;
   const box = viewBox(cam, 2), ch = map.chart;
-  const light = new Path2D(), dark = new Path2D(), shell = new Path2D(), flower = new Path2D();
+  const light = new Path2D(), dark = new Path2D(), shell = new Path2D(), flower = new Path2D(), crack = new Path2D(), chip = new Path2D();
   const sq = (path, x, y, di, dj) => { const s = cam.toScreen(x, y); path.rect(dev(s.x + di * p), dev(s.y + dj * p), dev(p), dev(p)); };
   let n = 0;
   const step = 1.1;
@@ -545,7 +645,12 @@ export function drawTufts(ctx, cam, map, dpr) {
     if (r < 0.55) continue;
     const x = (gx + hash(gx, gy, 51)) * step, y = (gy + hash(gx, gy, 52)) * step;
     const h = ch.at(x, y);
-    if (h > 0.17 && h < 0.62) {
+    if (h > 0.38 && map.crag(x, y) > 0.01) {
+      // On the rock: a crack (two dark pixels and a lit one beside them), or a pebble.
+      if (r > 0.9) { sq(crack, x, y, 0, 0); sq(crack, x, y, 1, 1); sq(chip, x, y, 1, 0); }
+      else if (r > 0.86) sq(chip, x, y, 0, 0);
+      n++;
+    } else if (h > 0.17) {
       sq(light, x, y, 0, 0); sq(dark, x, y, -1, 1); sq(dark, x, y, 1, 1);
       if (r > 0.97) sq(flower, x, y, 0, -1);
       n++;
@@ -554,6 +659,8 @@ export function drawTufts(ctx, cam, map, dpr) {
   ctx.fillStyle = LAND.grass[4]; ctx.fill(light);
   ctx.fillStyle = LAND.grass[3]; ctx.fill(dark);
   ctx.fillStyle = LAND.white[4]; ctx.fill(shell); ctx.fill(flower);
+  ctx.fillStyle = LAND.rock[1]; ctx.fill(crack);
+  ctx.fillStyle = LAND.rock[4]; ctx.fill(chip);
   return n;
 }
 
