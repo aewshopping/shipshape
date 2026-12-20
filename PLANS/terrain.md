@@ -247,10 +247,11 @@ Two more things the AI must learn:
   (about 1.5 to 2 ms with a long shore in sight). Kept for now; if a phone needs the time, thin them or drop them
   first, before anything else.
 * **No mountains.** A raised mountain (heightfields, facets, terraces, crags, cliffs) never looked right from above
-  and was dropped. The heights are flat ground instead: either grass and trees, or a flat stretch of rocky ground in
-  warm greys that sit with the sand and grass (three ways tried in `lab/live`, `rocky-choice.png`: loose gravel,
-  bedrock sheets with grass in some joints, grass worn through to earth and stones). If none is chosen, grass and
-  trees it is.
+  and was dropped. The heights are flat: grass and trees, or a flat stretch of bare rock in its own colours, not
+  blended with the grass, drawn by the sea's principles (broad bands of tone dithered where they meet, pixel accents
+  over them) and the nature of the rock. Three tried in `lab/live` (`rocky-choice.png`): black ropy lava with
+  clinker and rust, speckled pink granite in whalebacks with joints and lichen, and beds of sandstone in their own
+  colours, stepped, jointed and faulted. If none is chosen, grass and trees it is.
 * **Wave lines stop at rocks.** The surf, breakers and ripples skip any point within a rock's reach.
 
 ---

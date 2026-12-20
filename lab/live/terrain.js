@@ -25,7 +25,14 @@ export const LAND = {
   wood:  ['#0c2d22', '#134330', '#1c5e3c', '#287a46', '#3d9950', '#68b85c'],
   rock:  ['#2b2d33', '#45484f', '#64676e', '#85888e', '#a8aaae', '#cdced1'], // the grey stone of the heights
   stone: ['#4d4b45', '#6a675f', '#87837a', '#a29e92', '#bcb7aa', '#d6d1c4'], // weathered stone, warm grey
-  dirt:  ['#584d3f', '#746853', '#8f8366', '#a89d7e', '#c0b697'],             // bare earth between the stones
+  basalt: ['#16161c', '#24242c', '#34343e', '#474753', '#5e5d6a', '#7a7884'],  // black lava
+  rust:   ['#3e231d', '#5c3326', '#7d4733', '#9c5f42'],                        // lava weathered red
+  granite: ['#4f4446', '#75686a', '#978a88', '#b4a8a2', '#cec3bb', '#ece6df'], // pink-grey granite
+  felds:  ['#a8766a', '#c99484', '#e0b2a0'],                                  // its pink feldspar
+  lichen: ['#8f7a4a', '#ad9658', '#c6b06c'],                                  // orange lichen on it
+  ochre:  ['#6b4b30', '#8c6640', '#a8814f', '#c19c66', '#d8b883'],             // sandstone beds
+  cream:  ['#7d725e', '#9d927a', '#bbb196', '#d5ccb2', '#ebe4cd'],
+  redbed: ['#553028', '#714234', '#8c5742', '#a66f55', '#bd896c'],
   reef:  ['#2c2838', '#47405a', '#665e78', '#8a829a', '#b0a9bc', '#d6d1de'], // the rocks in the sea
   shoal: ['#1f9fdc', '#2bb5e6', '#4ccbe8', '#78dde6', '#a9ece2'],
   weed:  ['#1f4a3c', '#2f6248', '#4a7a4e'],
@@ -252,15 +259,21 @@ function bakeRock(r, seed, hgt = r * 0.9, ramp = 'rock', long = 1) {
 }
 
 // ---------------------------------------------------------------- rocky ground
-// Three ways of drawing a flat stretch of rocky ground on the heights, to choose between. All share its place and
-// its ragged edge, and each is painted once into one picture at the art's own pixels, in warm greys that sit with
-// the sand and the grass rather than against them, its edge breaking up into the green a pixel at a time. Each pebble
-// or stone is lit on its sunward side (the sun stands to the north-west) and throws a pixel of shadow beyond.
-//   gravel:   loose stones and grit over the whole of it, in soft patches as the sea's lie is;
-//   pavement: bare bedrock in broad sheets, banded in soft tones, with grass growing in the joints between;
-//   turf:     the grass worn through in patches to earth and stone, stones strewn on the grass and the bare ground.
-export const MOUNTAIN_STYLES = ['gravel', 'pavement', 'turf'];
+// Three ways of drawing a flat stretch of bare rock on the heights, to choose between, each a kind of rock in its own
+// colours, nothing of the grass in it. All share its place and its edge, broken in straight runs as rock breaks, and
+// each is painted once into one picture at the art's own pixels by the sea's principles: broad soft bands of tone,
+// dithered a pixel at a time where they meet, and over them pixel accents (the sea's crests; here the rock's grain,
+// crystals, ropes and joints). The rock stands a little proud of the turf: its rim lit where it faces the sun (to the
+// north-west), darker on the far side, throwing a pixel or two of shadow on the grass.
+//   lava:    black basalt, flowed: ropes across the smooth flows lit on their crests, rough clinker between, rusty
+//            where it has weathered, pitted with gas holes;
+//   granite: pale pink-grey, weathered into low whalebacks lit on their sunward sides, speckled with its crystals
+//            (dark mica, pink feldspar, white quartz), split by two sets of straight joints, spotted with lichen;
+//   strata:  beds of sandstone laid across it, each its own colour (ochre, cream, red), stepped where one wears back
+//            from the next, cut by joints across each bed and shifted along a few faults.
+export const MOUNTAIN_STYLES = ['lava', 'granite', 'strata'];
 const MAX_REACH = 55;    // the furthest the rocky ground reaches, world units
+
 
 /** Noise with straight runs: random heights at the corners of `cell`-unit squares, blended straight across each. */
 function coarse(x, y, cell, seed) {
@@ -289,7 +302,7 @@ function mountainSite(ch) {
   const rOut = (a) => R * (0.78 + 0.4 * fbm(2 + Math.cos(a) * 1.6, 2 + Math.sin(a) * 1.6, 93, 2));
   const edge = (x, y) => {
     const dx = x - S.x, dy = y - S.y;
-    return rOut(Math.atan2(dy, dx)) + 2 + (fbm(x / 9, y / 9, 122, 3) - 0.5) * 22 + (coarse(dx, dy, 4, 120) - 0.5) * 4 + (fbm(x / 2, y / 2, 121, 2) - 0.5) * 2 - Math.hypot(dx, dy);
+    return rOut(Math.atan2(dy, dx)) + 2 + (fbm(x / 9, y / 9, 122, 3) - 0.5) * 18 + (coarse(dx, dy, 3.5, 120) - 0.5) * 7 + (coarse(dx, dy, 1.2, 121) - 0.5) * 1.5 - Math.hypot(dx, dy);
   };
   return { x: S.x, y: S.y, R, rOut, edge };
 }
@@ -326,91 +339,118 @@ function dither(t, i, j) {
   return Math.abs(f - 0.5) < 0.12 ? Math.floor(t) + ((i + j) % 2) : Math.round(t);
 }
 
-/** The jittered grid's two nearest points to (x, y): how far each is, and which square the nearest stands in. */
-function cellsAt(x, y, cell, seed) {
-  const gi = Math.floor(x / cell), gj = Math.floor(y / cell);
-  let f1 = Infinity, f2 = Infinity, ci = 0, cj = 0;
-  for (let j = gj - 1; j <= gj + 1; j++) for (let i = gi - 1; i <= gi + 1; i++) {
-    const e = Math.hypot(x - (i + 0.15 + hash(i, j, seed) * 0.7) * cell, y - (j + 0.15 + hash(i, j, seed + 1) * 0.7) * cell);
-    if (e < f1) { f2 = f1; f1 = e; ci = i; cj = j; } else if (e < f2) f2 = e;
-  }
-  return { f1, f2, ci, cj };
+
+/** Soft bands of tone, as the sea's lie is: 0, 1 or 2 steps, and a half between, dithered, where they meet. */
+function bands(x, y, seed, scale, lo = 0.42, hi = 0.58) {
+  const p = fbm(x / scale, y / scale, seed, 2), w = 0.005;
+  return p > hi + w ? 2 : p > hi - w ? 1.5 : p > lo + w ? 1 : p > lo - w ? 0.5 : 0;
 }
 
-/**
- * A pixel of the stones strewn on a grid of `cell` units: its tone (from `base`, lit on the sunward rim, dark on the
- * far one), 'shadow' just beyond a stone's far side, or null off them.
- */
-function stonePixel(x, y, cell, seed, share, base) {
-  const s = stoneAt(x, y, cell, seed, share);
-  if (s && s.d < 1) return s.d > 0.6 ? base + (s.lx > 0.25 ? 2 : s.lx < -0.25 ? 0 : 1) : base + 1;
-  const b = stoneAt(x + SX * 0.4, y + SY * 0.4, cell, seed, share);
-  return b && b.d < 1 ? 'shadow' : null;
-}
+/** A pixel now and then a tone darker or lighter: the rock's grain. */
+const grit = (i, j, seed, lo = 0.06, hi = 0.95) => { const g = hash(i, j, seed); return g < lo ? -1 : g > hi ? 1 : 0; };
 
-/** Soft patches of tone, banded as the sea's lie is: −1, 0 or +1, and a half between, dithered, at their edges. */
-function patchOf(x, y, seed, scale = 10) {
-  const p = fbm(x / scale, y / scale, seed, 2);
-  const at = (v, lo, hi) => (v > hi + 0.004 ? 1 : v > hi - 0.004 ? 0.5 : v < lo - 0.004 ? -1 : v < lo + 0.004 ? -0.5 : 0);
-  return at(p, 0.42, 0.58);
-}
-
-/** Grit: now and then a pixel a tone darker or lighter. */
-const grit = (i, j, seed, lo = 0.07, hi = 0.94) => { const g = hash(i, j, seed); return g < lo ? -1 : g > hi ? 1 : 0; };
-
-/** Each style's pixel at (x, y), `e` units inside the edge: [ramp, tone], or null where the grass below shows. */
-const FLAT = {
-  gravel(x, y, i, j) {
-    const t = 2 + Math.max(0, patchOf(x, y, 110)) + grit(i, j, 125, 0.05, 0.96);
-    for (const [cell, seed, share] of [[3.4, 130, 0.22], [1.4, 140, 0.3]]) {
-      const s = stonePixel(x, y, cell, seed, share, 2);
-      if (s === 'shadow') return ['stone', Math.min(t, 2) - 1];
-      if (s !== null) return ['stone', s];
+/** Each style's pixel at (x, y), (i, j) on the art grid: [ramp, tone]. */
+const ROCK = {
+  lava(x, y, i, j) {
+    // Down the flow and across it, the flow's line wandering.
+    const a = 0.5, u = x * Math.cos(a) + y * Math.sin(a), v = -x * Math.sin(a) + y * Math.cos(a) + (fbm(x / 14, y / 14, 180, 2) - 0.5) * 16;
+    if (fbm(x / 5, y / 5, 181, 3) > 0.69) return ['rust', 0.5 + (bands(x, y, 182, 3) > 1 ? 1 : 0) + grit(i, j, 183)];
+    let t = 1.5 + bands(x, y, 184, 12) * 0.5;
+    const lobe = fbm(x / 9, y / 9, 185, 2);
+    if (lobe > 0.5) {
+      // A smooth flow, wrinkled into ropes across it, bowed downstream, lit along their crests.
+      const bow = ((v / 7) % 1 + 1) % 1 - 0.5;
+      const rope = Math.sin(u * 1.5 + bow * bow * 10 + (fbm(x / 6, y / 6, 186, 2) - 0.5) * 4);
+      t += rope > 0.8 ? 1.5 : rope < -0.85 ? -1 : 0;
+    } else {
+      // Clinker: broken lumps, each lit on its sunward side.
+      const s2 = stoneAt(x, y, 1.1, 187, 0.7);
+      if (s2 && s2.d < 1) t += s2.d > 0.55 && s2.lx > 0.2 ? 1 : 0.5;
+      else t -= 0.5;
     }
-    return ['stone', t];
+    if (hash(i, j, 188) < 0.012) t = 0; // a gas hole
+    return ['basalt', Math.round(t * 2) / 2];
   },
-  pavement(x, y, i, j) {
-    const c = cellsAt(x + (fbm(x / 6, y / 6, 167, 2) - 0.5) * 6, y + (fbm(x / 6, y / 6, 168, 2) - 0.5) * 6, 13, 160);
-    // Each sheet its own tone; some of the joints between them open, with moss and grass in them, the sheet's edge
-    // beside them a shade darker.
-    const joint = c.f2 - c.f1, open = coarse(x, y, 7, 161) > 0.55;
-    if (open && joint < 0.3) return hash(i, j, 162) > 0.3 ? ['grass', 1 + (hash(i, j, 166) > 0.7 ? 1 : 0)] : ['stone', 0];
-    const sheet = hash(c.ci, c.cj, 163);
-    let t = (sheet < 0.5 ? 2 : 3) + grit(i, j, 165, 0.04, 0.97);
-    if (open && joint < 0.55) t -= 1;
-    const s = stonePixel(x, y, 1.5, 140, 0.08, 2);
-    if (s === 'shadow') return ['stone', t - 1];
-    if (s !== null) return ['stone', s];
-    return ['stone', t];
+  granite(x, y, i, j) {
+    // Low whalebacks, lit on the sunward side of each swell of the rock as the sea's swell is.
+    const D = (p, q) => fbm(p / 11, q / 11, 190, 3);
+    const slope = (D(x + SX * 0.8, y + SY * 0.8) - D(x - SX * 0.8, y - SY * 0.8)) * 20;
+    let t = 2 + (slope > 0.3 ? 1 : slope < -0.3 ? -1 : 0) + bands(x, y, 191, 9, 0.4, 0.62) * 0.5;
+    const c = hash(i, j, 192);
+    if (c < 0.05) return ['granite', Math.max(0, t - 2)];      // mica
+    if (c < 0.1) return ['felds', t > 2.5 ? 1 : 0];       // feldspar
+    if (c > 0.98) return ['granite', Math.min(5, t + 2)];                        // quartz
+    if (fbm(x / 2, y / 2, 193, 2) > 0.76 && hash(i >> 1, j >> 1, 194) > 0.45) return ['lichen', hash(i, j, 195) > 0.6 ? 1 : 0];
+    return ['granite', Math.round(t * 2) / 2];
   },
-  turf(x, y, i, j, e) {
-    // Worn bare in small patches where the noise runs high, more of them further in from the edge.
-    const bare = fbm(x / 4, y / 4, 170, 3) + smooth(0, 14, e) * 0.22 - 0.6;
-    const onBare = bare > 0.015 || (bare > -0.015 && (i + j) % 2 === 0);
-    const share = onBare ? 0.35 : 0.06 + smooth(-2, 10, e) * 0.2;
-    const s = stonePixel(x, y, onBare ? 1.6 : 2.6, onBare ? 140 : 150, share, 2);
-    if (!onBare) return s === null ? null : s === 'shadow' ? ['grass', 1] : ['stone', s];
-    if (s !== null && s !== 'shadow') return ['stone', s];
-    return ['dirt', 2 + Math.max(0, patchOf(x, y, 172, 7)) + grit(i, j, 173) - (s === 'shadow' ? 1 : 0)];
+  strata(x, y, i, j) {
+    // Across the beds, bent gently and shifted along the faults; along them.
+    const a = 0.35, fa = a + 1.25;
+    const f = x * Math.cos(fa) + y * Math.sin(fa) + (fbm(x / 16, y / 16, 200, 2) - 0.5) * 6;
+    const block = Math.floor(f / 17);
+    const w = -x * Math.sin(a) + y * Math.cos(a) + (fbm(x / 20, y / 20, 201, 2) - 0.5) * 10 + hash(block, 0, 202) * 9;
+    const along = x * Math.cos(a) + y * Math.sin(a);
+    // Beds of varied thickness: a bed every 1.6 to 4 units, each its own rock.
+    const k = Math.floor(w / 2.6 + (coarse(w, 0, 2.6, 203) - 0.5) * 0.8), fr = w / 2.6 + (coarse(w, 0, 2.6, 203) - 0.5) * 0.8 - k;
+    const kind = hash(k, 0, 204), ramp = kind < 0.5 ? 'ochre' : kind < 0.85 ? 'cream' : 'redbed';
+    let t = 1.5 + Math.round(hash(k, 0, 205) * 2) * 0.5 + bands(x, y, 206, 6) * 0.5 - 0.5 + grit(i, j, 207, 0.05, 0.96);
+    if (fr < 0.05) t += 1;          // the lip of the bed, catching the sun
+    else if (fr > 0.93) t -= 1;      // the step down to the next, in shade
+    // Joints across each bed, spaced its own way; a dark line along each fault.
+    // Only some beds are jointed, and only here and there along them.
+    const sp = 5 + hash(k, 0, 208) * 7, jf = (((along + hash(k, 1, 209) * 11) % sp) + sp) % sp;
+    if (hash(k, 2, 215) < 0.55 && hash(k, Math.floor((along + hash(k, 1, 209) * 11) / sp), 216) < 0.6) { if (jf < 0.2) t -= 1.5; else if (jf < 0.38) t += 0.5; }
+    if (((f % 17) + 17) % 17 < 0.25) t = 0;
+    return [ramp, Math.round(t * 2) / 2];
   },
 };
 
-/** Paint one style's rocky ground into its picture. */
+/** Two sets of joints across the granite: long straight splits, kinking a little, lit on their far walls. */
+function joints(site, put) {
+  for (let n = 0; n < 26; n++) {
+    const set = n % 2, a = 0.35 + set * (Math.PI / 2) + (hash(n, 0, 210) - 0.5) * 0.25;
+    let x = site.x + (hash(n, 1, 211) - 0.5) * site.R * 2.2, y = site.y + (hash(n, 2, 212) - 0.5) * site.R * 2.2;
+    let dir = a, len = 6 + hash(n, 3, 213) * 18;
+    for (let s = 0; s < len; s += 1 / U) {
+      if (s % 3 < 1 / U) dir = a + (hash(n, Math.floor(s), 214) - 0.5) * 0.35;
+      x += Math.cos(dir) / U; y += Math.sin(dir) / U;
+      put(x, y, -2);
+      put(x - SX / U, y - SY / U, 1);
+    }
+  }
+}
+
+/** Paint one style's rock into its picture, and its shadow on the grass round it. */
 function paintMountain(site, name) {
-  const style = FLAT[name];
-  const M = site.R * 1.2 + 9;
+  const style = ROCK[name];
+  const M = site.R * 1.2 + 12;
   const x0 = site.x - M, y0 = site.y - M;
   const w = Math.ceil(2 * M * U), h = w;
-  const sp = new Sprite(w, h, 0, 0);
-  // The ragged edge breaks up into the green over a unit and a half (but the turf is mostly green already).
-  const fringe = name === 'turf' ? 0 : 3;
+  const R = new Array(w * h), T = new Float32Array(w * h).fill(NaN);
+  const wx = (i) => x0 + (i + 0.5) / U, wy = (j) => y0 + (j + 0.5) / U;
+  const sh = new Sprite(w, h, 0, 0), shadeWord = word('#a9b0d2');
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const x = x0 + (i + 0.5) / U, y = y0 + (j + 0.5) / U, e = site.edge(x, y);
-    if (e <= 0 || (e < fringe && hash(i, j, 124) > e / fringe)) continue;
-    const px = style(x, y, i, j, e);
-    if (px) sp.set(i, j, px[0], dither(Math.max(0, Math.min(5, px[1])), i, j));
+    const x = wx(i), y = wy(j), e = site.edge(x, y);
+    if (e <= 0) {
+      if (site.edge(x + SX * 0.7, y + SY * 0.7) > 0) sh.words[j * w + i] = shadeWord;
+      continue;
+    }
+    const [r, t] = style(x, y, i, j);
+    // The rock's rim: lit where it faces the sun, darker on the far side.
+    const rim = site.edge(x + SX * 0.45, y + SY * 0.45) <= 0 ? 1 : site.edge(x - SX * 0.45, y - SY * 0.45) <= 0 ? -1 : 0;
+    R[j * w + i] = r; T[j * w + i] = t + rim;
   }
-  return { cv: sp.done().cv, x0, y0, w, h, edge: site.edge, cx: site.x, cy: site.y, r: site.R * 1.2 + 8, style: name };
+  if (name === 'granite') joints(site, (x, y, d) => {
+    const i = Math.floor((x - x0) * U), j = Math.floor((y - y0) * U), k = j * w + i;
+    if (i < 0 || j < 0 || i >= w || j >= h || Number.isNaN(T[k])) return;
+    R[k] = 'granite'; T[k] = d < 0 ? 0 : Math.max(T[k], 3);
+  });
+  const sp = new Sprite(w, h, 0, 0);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const t = T[j * w + i];
+    if (!Number.isNaN(t)) sp.set(i, j, R[j * w + i], dither(Math.max(0, Math.min(LAND[R[j * w + i]].length - 1, t)), i, j));
+  }
+  return { cv: sp.done().cv, shadow: sh.done().cv, x0, y0, w, h, edge: site.edge, cx: site.x, cy: site.y, r: site.R * 1.2 + 10, style: name };
 }
 
 /** All three styles, to choose between in the test; the first is shown. */
@@ -420,7 +460,7 @@ function buildMountains(ch) {
   return MOUNTAIN_STYLES.map((name) => paintMountain(site, name));
 }
 
-/** The rocky ground, if in sight. */
+/** The rock, if in sight: its shadow on the grass, then the rock. */
 export function drawMountain(ctx, cam, map, dpr) {
   const m = map.mountain;
   if (!m) return;
@@ -429,6 +469,9 @@ export function drawMountain(ctx, cam, map, dpr) {
   if (a.x > cam.w || a.y > cam.h || a.x + m.w * p < 0 || a.y + m.h * p < 0) return;
   const dev = (v) => Math.round(v * dpr) / dpr;
   ctx.imageSmoothingEnabled = p * dpr < 1;
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(m.shadow, dev(a.x), dev(a.y), m.w * p, m.h * p);
+  ctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(m.cv, dev(a.x), dev(a.y), m.w * p, m.h * p);
   ctx.imageSmoothingEnabled = false;
 }
@@ -489,8 +532,6 @@ export async function buildMap(progress = () => {}) {
     else if (m <= 0.48 && r < 0.25) items.push({ x, y, sp: bushes[n % bushes.length] });
   });
   grid(6.5, 111, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6) items.push({ x, y, sp: palms[n % palms.length] }); });
-  // A few boulders fallen about the foot of the mountain.
-  grid(4, 121, (x, y, r, n) => { if (onMountain(x, y) && mountain.edge(x, y) < 0.5 && r < 0.12) items.push({ x, y, sp: boulders[n % boulders.length] }); });
   const rocks = [];
   grid(3, 131, (x, y, r, n) => {
     const h = ch.at(x, y);
