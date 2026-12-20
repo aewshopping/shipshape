@@ -1,6 +1,6 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, knotsOf } from './config.js';
+import { TURN_TIME, SIM_STEP, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, NETS, knotsOf } from './config.js';
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
@@ -120,6 +120,20 @@ const ARC_FADE = 0.6;
 const RAFT_SIGHT = 20;
 const BOAT_SIGHT = 12;
 const SIGHT_PAD = 60;
+
+/** A line of pixels along the screen points `pts` in colour `col`, each pixel a pixel of art (`p` CSS pixels), snapped to the device by `dev`. */
+function pixelLine(ctx, dev, p, pts, col) {
+  ctx.fillStyle = col;
+  for (let k = 0; k < pts.length - 1; k++) {
+    const [a, b] = [pts[k], pts[k + 1]];
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / p));
+    for (let i = 0; i <= n; i++) {
+      const x = a.x + ((b.x - a.x) * i) / n;
+      const y = a.y + ((b.y - a.y) * i) / n;
+      ctx.fillRect(dev(Math.round(x / p) * p), dev(Math.round(y / p) * p), dev(p), dev(p));
+    }
+  }
+}
 /** Seconds a ring takes to close in on a ship just put on show. */
 const RING_CLOSE = 0.35;
 
@@ -286,6 +300,7 @@ export class Game {
     };
     this.ui.onFire(() => this.toggleFire());
     this.ui.onGrapple(() => this.toggleOrder('grapple'));
+    this.ui.onNets(() => this.toggleOrder('nets'));
     this.ui.onBoard(() => this.toggleOrder('board'));
     this.ui.onSurrender(() => this.toggleOrder('surrender'));
     this.ui.onTransfer(() => this.startTransfer());
@@ -330,6 +345,8 @@ export class Game {
         this.toggleOrder('grapple');
       } else if (e.key === 'b' || e.key === 'B') {
         this.toggleOrder('board');
+      } else if (e.key === 'l' || e.key === 'L') {
+        this.toggleOrder('nets');
       } else if ((e.key === 'o' || e.key === 'O') && this.phase !== 'title') {
         this.ui.toggleOrderSet();
       } else if (e.key === 'x' || e.key === 'X') {
@@ -1300,6 +1317,7 @@ export class Game {
       surrender: ship.orders.surrender,
       transfers: [...ship.orders.transfers],
       heave: [...ship.orders.heave],
+      nets: ship.orders.nets,
       robot: ship.robot,
     };
   }
@@ -1310,6 +1328,7 @@ export class Game {
     ship.orders.surrender = snap.surrender;
     ship.orders.transfers = [...snap.transfers];
     ship.orders.heave = [...snap.heave];
+    ship.orders.nets = snap.nets;
     ship.robot = snap.robot;
     ship.board.guns.forEach((g, i) => {
       g.loaded = snap.guns[i].loaded;
@@ -1544,7 +1563,7 @@ export class Game {
       // show his ships as they were, so the next captain can't read them off them; it's all applied as they sail.
       for (const p of this.fleetOf(this.planTeam)) {
         if (!p.alive) continue;
-        this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties], surrender: p.orders.surrender, transfers: [...p.orders.transfers], heave: [...p.orders.heave], robot: p.robot, pressing: p.pressing });
+        this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties], surrender: p.orders.surrender, transfers: [...p.orders.transfers], heave: [...p.orders.heave], nets: p.orders.nets, robot: p.robot, pressing: p.pressing });
         if (this.planQueue.length) {
           this.#restore(p, this.turnStart.get(p));
           p.pressing = false; // nor which ships crowd on sail to take their stations
@@ -1564,6 +1583,7 @@ export class Game {
         ship.orders.surrender = plan.surrender;
         ship.orders.transfers = plan.transfers;
         ship.orders.heave = plan.heave;
+        ship.orders.nets = plan.nets;
         ship.robot = plan.robot;
         ship.pressing = plan.pressing;
         if (this.turn === 1) for (const side of ship.board.batteries) if (plan.ammo[side] !== before.ammo[side]) ship.board.rearm(side);
@@ -1900,12 +1920,14 @@ export class Game {
   }
 
   /**
-   * Turn a standing order on or off: grapple, board rather than defend, or
-   * strike her colours. Boarding is only for a ship in a grapple.
+   * Turn a standing order on or off: grapple, board rather than defend,
+   * strike her colours, or a trawler's net out or in. Boarding is only for a
+   * ship in a grapple.
    */
   toggleOrder(key) {
     if (this.phase !== 'planning' || this.curtain || !this.planner.alive || this.planner.robot) return;
     if (key === 'board' && !this.#grappled(this.planner)) return;
+    if (key === 'nets' && !this.planner.trawler) return;
     this.planner.orders[key] = !this.planner.orders[key];
   }
 
@@ -2221,6 +2243,7 @@ export class Game {
     this.ui.setBoarding({
       grapple: !!orders.grapple, board: !!orders.board, surrender: !!orders.surrender, enabled: can, grappled: this.#grappled(p),
       transfers: planning ? p.orders.transfers.reduce((k, t) => k + t.n, 0) : 0, picking: !!this.picking,
+      nets: p.trawler && !this.#grappled(p) ? !!orders.nets : null,
     });
   }
 
@@ -2834,19 +2857,7 @@ export class Game {
       const sn = Math.sin(ship.heading);
       return cam.toScreen(ship.x + lx * c - ly * sn, ship.y + lx * sn + ly * c);
     };
-    /** A line of pixels along the screen points `pts`, each pixel a pixel of art. */
-    const line = (pts, col) => {
-      ctx.fillStyle = col;
-      for (let k = 0; k < pts.length - 1; k++) {
-        const [a, b] = [pts[k], pts[k + 1]];
-        const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / p));
-        for (let i = 0; i <= n; i++) {
-          const x = a.x + ((b.x - a.x) * i) / n;
-          const y = a.y + ((b.y - a.y) * i) / n;
-          ctx.fillRect(dev(Math.round(x / p) * p), dev(Math.round(y / p) * p), dev(p), dev(p));
-        }
-      }
-    };
+    const line = (pts, col) => pixelLine(ctx, dev, p, pts, col);
     for (const l of this.combat.boarding.links) {
       if (l.tangled > 0) {
         const at = world(l.b, l.lb.x, l.lb.y);
@@ -2877,6 +2888,57 @@ export class Game {
         }
       }
     }
+  }
+
+  /**
+   * Each trawler's net as she tows it, in the water under the ships: her two
+   * warps from her quarters to the ends of the beam that holds its mouth open,
+   * the corks along the beam, and the bag of mesh trailing behind it, drawn in
+   * pixels like the ships. It swings round behind her as she turns (`Ship.net`).
+   */
+  #drawNets(ctx, cam) {
+    const p = cam.scale / ART_UNIT;
+    if (p * this.pixelRatio < 0.5) return;
+    const dev = snapper(ctx);
+    this.ships.forEach((s, i) => {
+      const v = this.views[i];
+      if (!s.net || !v || v.gone || v.hidden || !cam.inSight(s.net.x, s.net.y, NETS.length, SIGHT_PAD)) return;
+      const f = s.forward;
+      const L = s.plan.lines;
+      const tx = s.x + f.x * L.stern;
+      const ty = s.y + f.y * L.stern;
+      const reach = Math.hypot(s.net.x - tx, s.net.y - ty) || 1;
+      const ax = (s.net.x - tx) / reach; // astern along the warps
+      const ay = (s.net.y - ty) / reach;
+      const half = (NETS.mouth / 2) * s.netOut;
+      const at = (along, across) => cam.toScreen(s.net.x + ax * along - ay * across, s.net.y + ay * along + ax * across);
+      // The bag: a funnel of dark mesh narrowing astern of the beam, every other pixel of it, the sea between.
+      const bag = NETS.length * 0.45 * s.netOut;
+      const step = 1 / ART_UNIT;
+      ctx.fillStyle = RAMPS.sea[1];
+      for (let a = 0, j = 0; a < bag; a += step, j++) {
+        const w = half * (1 - 0.8 * (a / bag));
+        for (let c = -w, k = 0; c <= w; c += step, k++) {
+          if ((j + k) % 2) continue;
+          const q = at(a + 0.3, c);
+          ctx.fillRect(dev(Math.round(q.x / p) * p), dev(Math.round(q.y / p) * p), dev(p), dev(p));
+        }
+      }
+      // The warps, from her quarters to the beam's ends.
+      const qx = L.stern + 0.8;
+      const qy = s.plan.halfWidth(qx) - 0.3;
+      for (const k of [-1, 1]) {
+        const from = cam.toScreen(s.x + f.x * qx - f.y * k * qy, s.y + f.y * qx + f.x * k * qy);
+        pixelLine(ctx, dev, p, [from, at(0, k * half)], RAMPS.wood[1]);
+      }
+      // The beam, and its corks.
+      pixelLine(ctx, dev, p, [at(0, -half), at(0, half)], RAMPS.wood[2]);
+      for (let c = -half, k = 0; c <= half + 1e-6; c += 0.9, k++) {
+        const q = at(0, c);
+        ctx.fillStyle = k % 2 ? RAMPS.wood[5] : RAMPS.gold[2];
+        ctx.fillRect(dev(Math.round(q.x / p) * p - p), dev(Math.round(q.y / p) * p - p), dev(2 * p), dev(2 * p));
+      }
+    });
   }
 
   /**
@@ -2979,6 +3041,7 @@ export class Game {
     for (const o of overlays) o.draw(ctx, cam);
     this.effects.drawSurface(ctx, cam);
     this.#drawRings(ctx, cam);
+    this.#drawNets(ctx, cam);
     for (const r of this.combat.boarding.rafts) {
       if (!cam.inSight(r.x, r.y, RAFT_SIGHT, SIGHT_PAD)) continue;
       const p = cam.toScreen(r.x, r.y);

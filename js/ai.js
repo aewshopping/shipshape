@@ -29,13 +29,21 @@
 // the fight goes on it sails as one of its own if she can fight (`planPrize`),
 // otherwise it scuttles her.
 //
+// A ship that is no man-of-war (her hull's `role`) goes about her own business instead (`SHY`): a boat lies quiet,
+// barely making way, and pulls away from any enemy ship or boat that comes near; a trawler works her fishing ground
+// with her net out, and hauls it in and runs when an enemy comes near (`NETS.near`); a merchantman holds her
+// course on passage until an enemy comes within gunshot. Running, each keeps out of the enemy's arcs and leans
+// toward her side's escape zone. None of
+// them seeks a fight: no grappling, no boarding, no parties sent to board; she fires as she bears if she has guns,
+// stands to repel, and strikes like any other.
+//
 // Before the battle it deploys its squadron in line ahead in its zone
 // (`planDeployment`). It also captains any of the player's ships he hands
 // over to it (her own captain), with the same knowledge and once he has
 // given his own orders; in one of his fleets it keeps her to the fleet's
 // course and only fights her guns and crew.
 
-import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER } from './config.js';
+import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, NETS, SHY } from './config.js';
 import { minCrewOf } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots } from './movement.js';
 import { arcTarget } from './ship.js';
@@ -61,6 +69,12 @@ const RUN = 0.3;
 const KEEP_OUT = 100;
 const STAY = 1000;
 const ENTER = 100000;
+// A trawler works a ground this many units about where she first shot her net, making for one spot in it after
+// another, a new one once she's within `FISH.reach` of it or has tried for `FISH.turns` turns.
+const FISH = { ground: 100, reach: 30, turns: 8 };
+
+/** What she is, if no man-of-war: `boat`, `fishing` or `merchant` (her hull's `role`), else null. */
+const roleOf = (ship) => ship.stats.hull?.role ?? null;
 
 /** Men standing (alive, not taken, not adrift). */
 const up = (c) => c.alive && !c.prisoner && !c.raft;
@@ -79,13 +93,15 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const main = foe && enemies.includes(foe) ? foe : enemies[0] ?? foe;
   const others = enemies.filter((s) => s !== main && Math.hypot(s.x - me.x, s.y - me.y) < GUNS.range * 1.6);
   const consorts = fleet.filter((s) => s !== me && !s.sinking && !s.escaped && !enemies.includes(s));
+  // No man-of-war: she seeks no fight, only her own business, and keeps clear of trouble.
+  const role = roleOf(me);
   // A consort carried by the enemy, near and lightly held: go and take her back.
-  const prize = rescueTarget(me, fleet, main);
+  const prize = role ? null : rescueTarget(me, fleet, main);
   // Her guns all dismounted: she can't fight him with them. With the hands she runs him aboard, else she
   // keeps out of his arcs (the guns she weighs are none, so the moves are scored only by his).
-  const boardIt = !prize && main && unarmed(me, main);
+  const boardIt = !role && !prize && main && unarmed(me, main);
   // His guns all dismounted and hers not: he can only run or try to board her, so she hunts him down to her range.
-  const hunt = !prize && !boardIt && main && me.board.workingGuns && !main.board.workingGuns ? {
+  const hunt = !role && !prize && !boardIt && main && me.board.workingGuns && !main.board.workingGuns ? {
     range: GUNS.range * standOff(me),
     dist: (cmd, foeCmd) => {
       const a = poseAt(me.pose, cmd);
@@ -95,9 +111,11 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   } : null;
   // No guns, and too few hands to board: she runs for her side's escape zone, keeping out of his arcs as she goes.
   const home = escapes?.[me.team];
-  const haven = !prize && !boardIt && main && !me.board.workingGuns ? home : null;
+  const haven = !role && !prize && !boardIt && main && !me.board.workingGuns ? home : null;
   const target = prize ?? main;
   planDuties(me);
+  if (role && !course) return goAbout(me, role, { enemies, main, boats, consorts, planned, home, noise, fireThreshold });
+  if (me.trawler) me.orders.nets = false; // a man-of-war's business, or a fleet's, is not fishing
   // With no gun left to fight, she's better without their weight: running or closing to board, she heaves them over.
   me.orders.heave = (haven || boardIt) && !me.lash ? me.board.guns.filter((g) => !g.working && !g.over && !g.heave).map((g) => g.id) : [];
   if (!target) return course ?? commandFromUV(holdSpeedU(me), 0, me);
@@ -149,7 +167,125 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   // An enemy boat pulling across: let the guns fire as she bears, or she'll come alongside unhurt.
   if (boatNear) fire.port = fire.starboard = true;
   Object.assign(me.orders, fire, planBoarding(me, main, fleet, prize));
+  if (role) Object.assign(me.orders, peaceable(me));
   return best;
+}
+
+/**
+ * A ship that is no man-of-war goes about her business (`role`): a boat lies quiet, a trawler works her ground with
+ * her net out, a merchantman holds her course on passage; any of them, with an enemy ship or boat near, hauls in and runs, out
+ * of his arcs and toward home. She fires as she bears if she has guns, stands to repel, and strikes like any other.
+ */
+function goAbout(me, role, { enemies, main, boats, consorts, planned, home, noise, fireThreshold }) {
+  const near = role === 'fishing' ? NETS.near : role === 'merchant' ? GUNS.range : SHY.near;
+  const within = (o) => Math.hypot(o.x - me.x, o.y - me.y) < near;
+  const ships = enemies.filter((e) => !e.struck && within(e));
+  const foeBoats = boats.filter((b) => b.alive && b.side !== me.side && within(b));
+  const running = ships.length > 0 || foeBoats.length > 0;
+  if (me.trawler) me.orders.nets = role === 'fishing' && !running;
+  const memo = { tracks: new Map(), guns: new Map() };
+  const guesses = ships.map((e) => ({ e, cmd: predictFoe(e)[0].cmd }));
+  const top = me.topSpeedAt(me.heading);
+  const spot = role === 'fishing' && !running ? fishingSpot(me, enemies, home) : null;
+  let best = null;
+  let bestScore = -Infinity;
+  for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+    for (const v of [-1, -0.7, -0.4, -0.15, 0, 0.15, 0.4, 0.7, 1]) {
+      const cmd = commandFromUV(u, v, me);
+      const end = poseAt(me.pose, cmd);
+      let score = 0;
+      if (running) {
+        // More sea between her and every enemy near, out of the arc of his guns and clear of his stem.
+        for (const { e, cmd: ec } of guesses) {
+          const at = poseAt(e.pose, ec);
+          score += 0.1 * Math.min(Math.hypot(at.x - end.x, at.y - end.y), 2 * GUNS.range);
+          score -= exposure(me, cmd, e, ec, memo);
+        }
+        for (const b of foeBoats) score += 0.2 * Math.min(Math.hypot(b.x - end.x, b.y - end.y), near * 1.5);
+        if (home) score -= SHY.home * home.distance(end.x, end.y);
+      } else {
+        if (role === 'boat') {
+          // Lying quiet: barely making way, and holding her heading.
+          score -= Math.abs(cmd.v1 - SHY.idle * top) + 2 * Math.abs(cmd.turn);
+        } else if (role === 'merchant') {
+          // On passage: holding her course under easy sail.
+          score -= 0.5 * Math.abs(cmd.v1 - SHY.passage * top) + 2 * Math.abs(cmd.turn);
+        } else if (spot) {
+          // Trawling: toward the next spot of her ground, at the pace her net allows.
+          score -= 0.3 * Math.hypot(spot.x - end.x, spot.y - end.y) + 0.5 * Math.abs(cmd.v1 - Math.min(top, NETS.speed));
+        }
+        // Not running, she stays well clear of her escape zone: she'd leave the battle by mistake.
+        if (home) {
+          const close = Math.min(...track(me, cmd, memo).map((q) => home.distance(q.x, q.y)));
+          if (close <= 0) score -= ENTER;
+          else if (close < KEEP_OUT) score -= STAY * (1 - close / KEEP_OUT);
+        }
+      }
+      score -= crowding(me, cmd, consorts, planned);
+      score += rand(-noise, noise) * 0.25;
+      if (score > bestScore) {
+        bestScore = score;
+        best = cmd;
+      }
+    }
+  }
+  // Guns, if she has any, answer an enemy who comes within reach; her people stand to repel.
+  if (main) {
+    chooseAmmo(me, main, boatInReach(me, boats));
+    Object.assign(me.orders, planFire(me, best, main, predictFoe(main), fireThreshold));
+  }
+  Object.assign(me.orders, planBoarding(me, main, [me, ...enemies, ...consorts]), peaceable(me));
+  return best ?? commandFromUV(holdSpeedU(me), 0, me);
+}
+
+/**
+ * How much an enemy may hurt her on a move (`cmd`) while he sails as guessed (`foeCmd`): the first shot each of his
+ * batteries gets as she passes, and his stem if it finds her side.
+ */
+function exposure(me, cmd, foe, foeCmd, memo) {
+  const dt = TURN_TIME / SAMPLES;
+  const { ready, power } = gunsOf(foe, memo);
+  const mine = track(me, cmd, memo);
+  const his = track(foe, foeCmd, memo);
+  const shot = { port: 0, starboard: 0, bow: 0 };
+  let rammed = 0;
+  for (let i = 1; i <= SAMPLES; i++) {
+    for (const side of BATTERIES) {
+      if (i * dt >= ready[side] && !shot[side]) shot[side] = shotValue(his[i - 1], side, mine[i - 1], foe.ammo[side], me, foe.board.bore(side));
+    }
+    if (!rammed) rammed = ramValue(his[i - 1], mine[i - 1]) * me.giveTo(foe);
+  }
+  let hurt = 0.8 * rammed;
+  for (const side of BATTERIES) hurt += 7 * shot[side] * power[side];
+  return hurt;
+}
+
+/**
+ * The spot of her fishing ground a trawler makes for next: about where she first shot her net, a new one once
+ * she's near it or has been trying long enough, the furthest from the enemy of a few, never near her escape zone.
+ */
+function fishingSpot(me, enemies, home) {
+  const g = (me.aiGround ??= { x: me.x, y: me.y, spot: null, turns: 0 });
+  g.turns++;
+  if (g.spot && Math.hypot(g.spot.x - me.x, g.spot.y - me.y) > FISH.reach && g.turns <= FISH.turns) return g.spot;
+  let best = null;
+  let far = -Infinity;
+  for (let k = 0; k < 6; k++) {
+    const a = rand(0, Math.PI * 2);
+    const r = FISH.ground * Math.sqrt(Math.random());
+    const p = { x: g.x + Math.cos(a) * r, y: g.y + Math.sin(a) * r };
+    if (home && home.distance(p.x, p.y) < KEEP_OUT * 1.3) continue;
+    const d = Math.min(Infinity, ...enemies.map((e) => Math.hypot(e.x - p.x, e.y - p.y)));
+    if (d > far) { far = d; best = p; }
+  }
+  g.spot = best ?? { x: g.x, y: g.y };
+  g.turns = 0;
+  return g.spot;
+}
+
+/** No man-of-war seeks a fight: she never throws the irons or sends her people over unless she's lashed already. */
+function peaceable(me) {
+  return me.lash ? {} : { grapple: false, board: false };
 }
 
 /**
@@ -565,6 +701,7 @@ const BOAT_BOARD = { hands: 12, near: 70, odds: 2.5 };
 export function planTransfers(me, ships, boarding) {
   me.orders.transfers = [];
   if (!me.alive) return;
+  const role = roleOf(me);
   const enemies = ships.filter((s) => s.alive && s.side !== me.side);
   const spare = me.board.crewAlive - Math.max(minCrewOf(me), Math.round(me.complement * KEEP_HANDS));
   // Boats her consorts have already been ordered away in this turn: they count against her side's boats.
@@ -581,6 +718,7 @@ export function planTransfers(me, ships, boarding) {
     if (terms.why) continue;
     let n;
     let value;
+    if (role && s.team !== me.team) continue; // no man-of-war sends hands to board or take a prize
     if (s.alive && s.side !== me.side) {
       // Her people left on her own deck: a party this many times theirs carries her.
       const hands = s.board.crew.filter((c) => up(c) && !c.aboard).length;

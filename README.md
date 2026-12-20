@@ -29,13 +29,13 @@ Controls work with touch, mouse or pen.
 * **Watch speed** (**T**): the button beside **Set Sail** shows how fast the turns play out (½×, 1× or 2×); tap to
   change it.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Board**/**Defend** (only
-  while grappled), **Strike** and **Transfer**. A gold dot on the trumpet means an order is given.
+  while grappled), **Strike**, **Transfer** and, on a trawler, **Nets**. A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
   ahead of her bow (a tap on the sea moves her there). Draw the knob in toward her to start her slower, out along its
   dotted track to start her faster: all the way in she lies stopped, all the way out she's at full speed.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
-  port/starboard shot, **O** crew orders, **G** grapple, **B** board or defend (only while grappled), **X** transfer,
+  port/starboard shot, **O** crew orders, **G** grapple, **B** board or defend (only while grappled), **X** transfer, **L** nets,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * The speaker turns the sound on or off. The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
@@ -136,6 +136,9 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 | Ship of the line | 44 long, 14 heavy guns and two bow chasers, 70 hands, four pumps | slow and ponderous, but she hits hardest and takes the most |
 | Gunboat | 12 long, 16 oars, an extra heavy gun in her bow, 22 hands | slow, but ignores the wind and turns on the spot |
 | Galley | 24 long, a lateen mast and 32 oars, an extra heavy gun and two heavy ones in her bow, 48 hands | a crowd of boarders under oars and sail |
+| Rowing boat | 7½ long, 4 oars, no guns, 6 hands (8 berths; 6 at her shortest) | an open boat: no pump, no helm, and sunk by a single ball |
+| Trawler | 21 long, a fore-and-aft ketch, no guns, 8 hands | a fishing boat that tows her net astern |
+| Fluyt | 30 long, three short square masts, 4 light guns, 16 hands | a merchantman: the deepest hold for her size, but slow and few to defend her |
 
 * **Length.** Build her a gun port a side longer or shorter (a rowing bench, on a galley or gunboat): longer carries
   more guns, hold and berths, but she's slower, gathers way slower and turns wider.
@@ -150,9 +153,14 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   both her shot buttons choose it, in the bow guns' white.
 * **Crew.** Up to her berths. Too few for her guns, sails, pumps and helm and some guns go unmanned; on a galley or
   gunboat the oars get whoever is left.
-* **Oars.** A galley or gunboat is rowed by her hands at the oars: the fewer rowers, the slower she goes. With a
+* **Oars.** A galley, gunboat or rowing boat is rowed by her hands at the oars: the fewer rowers, the slower she goes. With a
   quarter of them pulling she can turn on the spot, even lying still: drag her ring to one side and she swings to
   face it.
+* **The rowing boat** is steered by her oars, so she needs nobody at a helm, and has no pump: as soon as she ships
+  water her hands bail with buckets (the swabbers), which keeps down a small leak but not a shot hole.
+* **The trawler's net.** **Nets** (**L**, in the crew orders) shoots her net as she sails, and turning it off hauls it
+  in: it pays out in under a turn and takes a turn and a half to come aboard. While it's out it drags astern of her
+  and holds her to about 4 knots. The order stands from turn to turn.
 
 ### One player or two
 
@@ -230,7 +238,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   9. rebuilding wrecked pumps
   10. the rigging
   11. swabbers (see below)
-  12. the oars (on a galley or gunboat)
+  12. the oars (on a ship with oars)
   13. muskets, and standing by the idle guns
 
   While grappling, four hands hold the grapples before all of these. You can change the order, the helm's place
@@ -313,7 +321,8 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   red stump.
 * The figures turn gold when they're getting bad and red when they're dangerous.
 * One warning when something is wrong: boarders on her deck, nobody at the helm, her pumps all wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
-* **Crew orders**: the order her hands take up their duties, with how many are at each. You may look over any
+* **Crew orders**: the order her hands take up their duties, with how many are at each (only the duties she has the
+  gear for: a rowing boat has no helm, pumps or guns to list). You may look over any
   ship's, the enemy's too, but change only your own's while you plan: move a duty with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
   men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
   a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
@@ -403,6 +412,11 @@ a flag in her side's colours over her.
 * **The computer** grapples only with half as many hands again as you, boards only with a fifth more, and otherwise
   stands to repel. It strikes when lashed to you and badly outnumbered on its own deck. With every gun gone it runs you
   aboard if it has a tenth more hands, and otherwise runs for its escape zone.
+* **The computer's peaceable ships** never seek a fight. Its rowing boats lie quiet, barely making way, and pull
+  away from any of your ships or boats that comes near. Its trawlers work their fishing ground with their nets out, and
+  haul in and run when you come near. Its fluyts hold their course on passage until you
+  come within gunshot, then run. Running, each keeps out of your arcs and leans toward its escape zone; each still
+  fires as she bears if she has guns, stands to repel boarders, and strikes like any other.
 
 ### Sending hands across
 
@@ -472,4 +486,4 @@ Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `combat`, `
 
 ## Version 1 scope
 
-One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in six kinds of ship, with or without a wind. There are no islands or rocks.
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind. There are no islands or rocks.

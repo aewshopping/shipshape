@@ -213,7 +213,8 @@ function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
   const LINES = P.lines;
   const DECK = P.deck;
   if (lx < LINES.stern || lx > LINES.stem) {
-    // The bowsprit run out over her stem, her gilded figurehead under it.
+    // The bowsprit run out over her stem, her gilded figurehead under it: none on an open boat.
+    if (P.open) return null;
     if (lx > LINES.stem - 0.3 && lx < LINES.stem + 3.6 && Math.abs(ly) < 0.22) return ['wood', ly * sy > 0 ? 5 : 3];
     if (lx > LINES.stem - 0.2 && lx < LINES.stem + 0.9 && Math.abs(ly) < 0.4) return ['gold', ly * sy > 0 ? 3 : 1];
     return null;
@@ -289,8 +290,12 @@ function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
     }
   }
   // The wheel stands upright among the men (shipArt.js); on her deck only the dark foot of its stand, and the binnacle forward of it.
-  if (Math.abs(lx - P.helm.x) < 0.2 && Math.abs(ly) < 0.3) return ['wood', 0];
-  if (Math.abs(lx - P.helm.x - 0.9) < 0.3 && Math.abs(ly) < 0.3) return ['gold', 1];
+  if (P.wheel && Math.abs(lx - P.helm.x) < 0.2 && Math.abs(ly) < 0.3) return ['wood', 0];
+  if (P.wheel && Math.abs(lx - P.helm.x - 0.9) < 0.3 && Math.abs(ly) < 0.3) return ['gold', 1];
+  // An open boat's thwarts, a plank across her at each pair of benches, her rowers sitting on them.
+  if (P.open) {
+    for (const b of P.benches) if (b.y > 0 && Math.abs(lx - (b.x - 0.35)) < 0.3) return ['wood', Math.abs(lx - (b.x - 0.35)) > 0.18 ? 2 : 5];
+  }
   for (const [px, py, turn] of P.pumps) {
     const q = pumpAt(lx - px, ly - py, turn, sx, sy);
     if (q) return q;
@@ -337,6 +342,9 @@ function bareMask(P, S) {
 /** Whether her masts are square rigged, their yards across her; else each carries a sail fore and aft, swung out to port. */
 const squareRigged = (P) => P.rig === 'square';
 
+/** Her foremost mast: rigged fore and aft, only it sets a jib (a ketch's mizzen has none). */
+const foremost = (P) => P.masts.reduce((a, m) => (m.x > a.x ? m : a), P.masts[0]);
+
 /** How far a fore-and-aft sail's boom reaches out over her port side, in units. */
 const spreadOf = (m) => m.yard * FORE_AFT.spread;
 
@@ -360,7 +368,7 @@ function rigAt(P, lx, ly, m, sx, sy, sail) {
   if (!squareRigged(P)) {
     const span = spreadOf(m);
     if (ly < 0.35 && ly > -span - 0.35 && dx > -0.55 && dx < -0.25) return ['wood', ly < -span || ly > 0 ? 1 : 2];
-    if (P.rig === 'fore' && ly >= 0) return jibAt(P, lx, ly, m, sx, sy, sail);
+    if (P.rig === 'fore' && ly >= 0) return m === foremost(P) ? jibAt(P, lx, ly, m, sx, sy, sail) : null;
     yh = span / 2;
     v = ly + yh;
     belly = BELLY * FORE_AFT.belly;
@@ -451,7 +459,7 @@ function rigParts(P, C) {
       rows: square
         ? (cloth) => { const half = Math.ceil(m.yard * cloth * U); return half >= 1 ? [Math.max(0, C.oy - half), Math.min(C.h, C.oy + half)] : null; }
         : (cloth) => { const out = Math.ceil(spreadOf(m) * cloth * U); return out >= 1 ? [Math.max(0, C.oy - out), C.oy + 1] : null; },
-      jib: P.rig === 'fore' ? [Math.floor(C.ox + j0 * U), Math.min(C.w, Math.ceil(C.ox + j1 * U)), C.oy, Math.min(C.h, C.oy + Math.ceil(FORE_AFT.jib * U) + 1)] : null,
+      jib: P.rig === 'fore' && m === foremost(P) ? [Math.floor(C.ox + j0 * U), Math.min(C.w, Math.ceil(C.ox + j1 * U)), C.oy, Math.min(C.h, C.oy + Math.ceil(FORE_AFT.jib * U) + 1)] : null,
     };
   });
 }
@@ -791,7 +799,7 @@ function paintLook(P) {
         const [lx, ly] = local(S, i, j);
         return deckAt(P, i, j, lx, ly, sx, sy, TEAM_RAMP[team]);
       });
-      lantern(dctx, b * S.w + lanternAt[0], row * S.h + lanternAt[1]);
+      if (!P.open) lantern(dctx, b * S.w + lanternAt[0], row * S.h + lanternAt[1]); // an open boat shows no light
     }
   });
   // Her rig, for each side's canvas and each bin, with its braces.

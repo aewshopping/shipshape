@@ -73,7 +73,8 @@ code is expected to match it.
   `plan.top` (6 for the masted hulls, 3.5 a galley, 2.5 a gunboat), so anything measured in height against a hull
   goes by her `plan.freeboard` (`top` over a frigate's): the gun captains' `aimHeight` (`#spawnBall`) and her
   `HOLD.waterline` (`#shot`). Laid for a frigate's side, grape flew clean over a gunboat and half the round shot did.
-* **The helm is a duty.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`):
+* **The helm is a duty.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`, or
+  she has none, `plan.wheel` false: an open boat steered by her oars has no helm slot, and her captain starts idle):
   `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `helm` heads `DUTIES` and the captain may move
   it like any duty; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
   her crew, `c.captain`) takes it whenever he's free; else whoever had it keeps it, else the nearest hand is pulled
@@ -240,7 +241,8 @@ code is expected to match it.
   over `BAIL.from` full until below it by `slack`; `#assign` then offers a place for every man (`#bailSpots`, along
   both rails from her middle, then rows further in, each its own target with `bail` set); each man there adds his fitness to `board.bailers`
   (reset every step), and `board.pumping` includes `bailing` (`bailers × BAIL.rate`), so the water, the panel's flow
-  bar (one `bail` block) and the AI all count it. The AI puts the swabbers among its saving duties when sinking.
+  bar (one `bail` block) and the AI all count it. The AI puts the swabbers among its saving duties when sinking. A
+  hull with no pump (the rowing boat) starts bailing from `BAIL.open` instead.
 * **Oars** (`OARS` in `config.js`). A galley or gunboat has `plan.benches` (an oar each, the middle pair first) and
   `stats.rowers`, the men she was built to row with. The `oars` duty puts a `rower` at each bench a pair at a time;
   `board.rowing` sums the fitness of those at them, and `ship.rowFrac` is that against her rowers. Her speed is
@@ -438,6 +440,22 @@ code is expected to match it.
   orders. `beginPlanning` `prune`s each line (a lost flagship's place goes to the first ship astern that isn't a
   ship left to her captain). The fleet card (`deck.command`, `#moveToFleet`, `#dissolve`) is the condition panel's sub-view; the
   cards' tabs order a fleet's ships together (`tabShips`, `group`).
+* **Less martial ships** (the last three `HULLS`). A hull may be `open` (an open boat: `plan.open`, no hatch,
+  grating, bowsprit, lantern or ensign, only a boat's pennant at her transom, thwarts drawn at her benches; `deckAt`,
+  `#colours`, `drawLight`), `helm: false` (`plan.wheel` false), `pumps: 0`, `ports: 0` (no guns, however long she's
+  built: `portsOf`), with her own `bench` length, `longest`, fixed `berths`, a deep `hold` (× her deck's area) and
+  `ballast` (mass carried low amidships, cargo or fish). The condition panel lists only the duties she has the gear for
+  (`shownDuties`). **Nets** (`NETS`): a hull with `nets` makes `ship.trawler`; `orders.nets` is a standing order (the
+  **Nets** button, `#btn-nets`, shown only on a trawler not in a grapple; **L**; stashed with the two-player orders),
+  and `Ship.#tendNet` pays her net out or hauls it in (`ship.netOut`, 0–1) and tows its mouth astern (`ship.net`,
+  world x, y, swinging round behind her). While it's out `topSpeedAt` holds her to `NETS.speed` (`#trawling`), so the
+  plan, the fan and the AI all know it. `game.#drawNets` draws warps, corks and the bag under the ships. **Roles**
+  (`role` on the hull, `roleOf` in `ai.js`): `planEnemyMove` hands a `boat`, `fishing` or `merchant` ship that isn't
+  keeping station in a line to `goAbout` (`SHY`): a boat lies quiet (`SHY.idle`), a trawler trawls a ground about
+  where she started (`fishingSpot`, `FISH`), a merchantman holds her course on passage (`SHY.passage`); with an enemy
+  ship or boat within her range (`SHY.near`, `NETS.near`, a merchant's `GUNS.range`) she hauls in and runs, scoring
+  sea room, her `exposure` to his guns and stem, and a lean toward her escape zone (`SHY.home`). She never grapples
+  or boards unless lashed (`peaceable`), and `planTransfers` sends no parties to an enemy from her.
 * **Left to her captain** (`ship.robot`; once called the robot captain, still so in the code). The player may hand any of his ships to the computer (`deck.command.robot`, not a
   flagship). It plans her at Set Sail (`#robotOrders`, in `endPlanning` before the two-player stash) with
   `planEnemyMove` and `planTransfers`, knowing his other ships' courses (`planned`) and nothing of the enemy's; in a
@@ -624,6 +642,10 @@ There is no test suite. Check changes in two ways.
      in 40 tries, the boarders losing about 31 men to 12). Every fight is one on one, so numbers don't swamp the
      defender's edge. 40 against 25 carries her about half the time, in about 8 turns; 40 against 20 about 8 times
      in 10 (before repellers held their places, about 7 in 10 and nearly always); a fight lasts 3–4.5 s;
+   * the less martial ships (AI against AI): a rowing boat, trawler or fluyt never wins against a man-of-war, but a
+     rowing boat or trawler usually gets clear away from a gunboat or sloop, a fluyt from a sloop, and a gunboat
+     can't catch a fluyt; a frigate runs a fluyt down and sinks or takes her in 20 to 35 turns. Two peaceable ships
+     never fight, so such a battle is never decided;
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
      (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a
      unit inside it); passing head to head at 8 each (16 a second), every time, at about 20; at 12 each (24 a

@@ -44,6 +44,7 @@ export class UI {
     this.boardBtn = $('#btn-board');
     this.surrenderBtn = $('#btn-surrender');
     this.transferBtn = $('#btn-transfer');
+    this.netsBtn = $('#btn-nets');
     this.ordersBtn = $('#btn-orders');
     this.orderSet = $('#order-set');
     this.ordersBtn.querySelector('.trumpet-ico').innerHTML = TRUMPET;
@@ -470,6 +471,9 @@ export class UI {
   onTransfer(cb) {
     this.transferBtn.addEventListener('click', cb);
   }
+  onNets(cb) {
+    this.netsBtn.addEventListener('click', cb);
+  }
 
   /** Show or hide the crew orders (the speaking trumpet): `open` true or false, or flip them. */
   toggleOrderSet(open = this.orderSet.classList.contains('hidden')) {
@@ -559,10 +563,15 @@ export class UI {
   /**
    * The crew orders: grapple, board or defend (only while she's in a grapple,
    * `grappled`), strike, and transfer (`transfers`: parties ordered across this
-   * turn; `picking`: choosing the ship to send them to). A gold dot on the
-   * trumpet tells of any order given while they're hidden.
+   * turn; `picking`: choosing the ship to send them to), and on a trawler her
+   * net (`nets`: out or in, null on a ship without one, or while she's in a
+   * grapple). A gold dot on the trumpet tells of any order given while they're hidden.
    */
-  setBoarding({ grapple, board, surrender = false, enabled, grappled = true, transfers = 0, picking = false }) {
+  setBoarding({ grapple, board, surrender = false, enabled, grappled = true, transfers = 0, picking = false, nets = null }) {
+    this.netsBtn.classList.toggle('hidden', nets === null);
+    this.netsBtn.disabled = !enabled;
+    this.netsBtn.classList.toggle('on', !!nets);
+    this.netsBtn.setAttribute('aria-pressed', String(!!nets));
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled;
     this.surrenderBtn.disabled = !enabled;
@@ -575,7 +584,7 @@ export class UI {
     const tw = this.transferBtn.querySelector('.order-word');
     const tt = picking ? 'Tap ship' : transfers ? `${transfers} to go` : 'Transfer';
     if (tw.textContent !== tt) tw.textContent = tt;
-    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || (grappled && board) || surrender || transfers || picking));
+    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || (grappled && board) || surrender || transfers || picking || nets));
     this.surrenderBtn.classList.toggle('on', surrender);
     this.surrenderBtn.setAttribute('aria-pressed', String(surrender));
     this.#surrenderWord();

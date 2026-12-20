@@ -181,7 +181,8 @@ export class Shipboard {
     }
     // The wheel; `hand` is whoever is standing at it this moment (null: nobody, and she can't steer).
     this.helm = { x: plan.helm.x, y: 0, hand: null };
-    this.captain = Object.assign(this.crew[0], { captain: true, job: 'helm' });
+    // An open boat has no wheel: she's steered by her oars, and her captain takes a hand wherever he's wanted.
+    this.captain = Object.assign(this.crew[0], { captain: true, job: plan.wheel ? 'helm' : 'idle' });
     this.captainMourned = false; // set once his fall has been reported
     this.others = [];            // every other ship's deck plan in the fight: their boarders may stand on ours
     this.duties = [...DUTIES];   // the captain's order of jobs for the hands, most urgent first
@@ -191,7 +192,7 @@ export class Shipboard {
       c.x = c.task.x;
       c.y = c.task.y;
     }
-    this.helm.hand = this.captain; // he's at the wheel from the start
+    if (plan.wheel) this.helm.hand = this.captain; // he's at the wheel from the start
     this.helmWas = true;           // was she steering at the last look (for the alarm when she isn't)
   }
 
@@ -283,9 +284,9 @@ export class Shipboard {
     return f;
   }
 
-  /** Is a man at the wheel? Without one she can't alter course. */
+  /** Is a man at the wheel? Without one she can't alter course. A boat steered by her oars needs none. */
   get helmed() {
-    return !!this.helm.hand;
+    return !this.plan.wheel || !!this.helm.hand;
   }
 
   get workingGuns() {
@@ -801,9 +802,11 @@ export class Shipboard {
    */
   update(dt, sit = {}) {
     this.sit = sit;
-    // Nearly full, her swabbers turn to with buckets; back below the mark, they stop.
-    if (this.floodFrac > BAIL.from) this.bailOn = true;
-    else if (this.floodFrac < BAIL.from - BAIL.slack) this.bailOn = false;
+    // Nearly full, her swabbers turn to with buckets; back below the mark, they stop. A boat with no pump bails
+    // as soon as she ships water.
+    const bailFrom = this.pumps.length ? BAIL.from : BAIL.open;
+    if (this.floodFrac > bailFrom) this.bailOn = true;
+    else if (this.floodFrac < bailFrom - BAIL.slack) this.bailOn = false;
     this.bailers = 0;
     this.assignTimer -= dt;
     if (this.assignTimer <= 0) {
@@ -1009,7 +1012,7 @@ export class Shipboard {
 
     // The helm, in its place in the captain's order (the head of it, unless he
     // moves it). He takes it himself whenever he can (below).
-    add(rank('helm'), slot('helm', 'helm', this.plan.helm.stand, 0, this.helm, 'helm'));
+    if (this.plan.wheel) add(rank('helm'), slot('helm', 'helm', this.plan.helm.stand, 0, this.helm, 'helm'));
 
     // Guns ordered over the side: two swabbers to each, straight after the
     // helm, their shoulders to it from inboard. Struck, nobody touches a gun.
