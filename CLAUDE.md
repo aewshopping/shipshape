@@ -528,6 +528,9 @@ code is expected to match it.
   The first two are tiles painted once at first need (`paintLie`, `paintSwell`, about 0.1 s on a desktop) and laid
   over the screen as repeating patterns, stretched and blended (they are the one part of the map drawn smooth
   rather than as pixel art), so they cost three fills a frame.
+* **Terrain.** How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
+  water over the land, rock, performance, and what the owner turned down) is in `TERRAIN.md`: read it before drawing
+  any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
   `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
   of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a
