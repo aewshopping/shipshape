@@ -263,15 +263,15 @@ function bakeRock(r, seed, hgt = r * 0.9, ramp = 'rock', long = 1) {
 // colours, nothing of the grass in it. All share its place and its edge, broken in straight runs as rock breaks, and
 // each is painted once into one picture at the art's own pixels by the sea's principles: broad soft bands of tone,
 // dithered a pixel at a time where they meet, and over them pixel accents (the sea's crests; here the rock's grain,
-// crystals, ropes and joints). The rock stands a little proud of the turf: its rim lit where it faces the sun (to the
-// north-west), darker on the far side, throwing a pixel or two of shadow on the grass.
+// crystals, ropes and joints). Where it meets the grass it changes cleanly from one to the other, with no rim and no
+// shadow.
 //   lava:    black basalt, flowed: ropes across the smooth flows lit on their crests, rough clinker between, rusty
 //            where it has weathered, pitted with gas holes;
 //   granite: pale pink-grey, weathered into low whalebacks lit on their sunward sides, speckled with its crystals
 //            (dark mica, pink feldspar, white quartz), split by two sets of straight joints, spotted with lichen;
 //   strata:  beds of sandstone laid across it, each its own colour (ochre, cream, red), stepped where one wears back
 //            from the next, cut by joints across each bed and shifted along a few faults.
-export const MOUNTAIN_STYLES = ['lava', 'granite', 'strata'];
+export const MOUNTAIN_STYLES = ['granite', 'lava', 'strata'];
 const MAX_REACH = 55;    // the furthest the rocky ground reaches, world units
 
 
@@ -302,7 +302,7 @@ function mountainSite(ch) {
   const rOut = (a) => R * (0.78 + 0.4 * fbm(2 + Math.cos(a) * 1.6, 2 + Math.sin(a) * 1.6, 93, 2));
   const edge = (x, y) => {
     const dx = x - S.x, dy = y - S.y;
-    return rOut(Math.atan2(dy, dx)) + 2 + (fbm(x / 9, y / 9, 122, 3) - 0.5) * 18 + (coarse(dx, dy, 3.5, 120) - 0.5) * 7 + (coarse(dx, dy, 1.2, 121) - 0.5) * 1.5 - Math.hypot(dx, dy);
+    return rOut(Math.atan2(dy, dx)) * 0.8 - 1 + (fbm(x / 9, y / 9, 122, 3) - 0.5) * 14 + (coarse(dx, dy, 3.5, 120) - 0.5) * 6 + (coarse(dx, dy, 1.2, 121) - 0.5) * 1.5 - Math.hypot(dx, dy);
   };
   return { x: S.x, y: S.y, R, rOut, edge };
 }
@@ -420,7 +420,7 @@ function joints(site, put) {
   }
 }
 
-/** Paint one style's rock into its picture, and its shadow on the grass round it. */
+/** Paint one style's rock into its picture. */
 function paintMountain(site, name) {
   const style = ROCK[name];
   const M = site.R * 1.2 + 12;
@@ -428,17 +428,11 @@ function paintMountain(site, name) {
   const w = Math.ceil(2 * M * U), h = w;
   const R = new Array(w * h), T = new Float32Array(w * h).fill(NaN);
   const wx = (i) => x0 + (i + 0.5) / U, wy = (j) => y0 + (j + 0.5) / U;
-  const sh = new Sprite(w, h, 0, 0), shadeWord = word('#a9b0d2');
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = wx(i), y = wy(j), e = site.edge(x, y);
-    if (e <= 0) {
-      if (site.edge(x + SX * 0.7, y + SY * 0.7) > 0) sh.words[j * w + i] = shadeWord;
-      continue;
-    }
+    if (e <= 0) continue;
     const [r, t] = style(x, y, i, j);
-    // The rock's rim: lit where it faces the sun, darker on the far side.
-    const rim = site.edge(x + SX * 0.45, y + SY * 0.45) <= 0 ? 1 : site.edge(x - SX * 0.45, y - SY * 0.45) <= 0 ? -1 : 0;
-    R[j * w + i] = r; T[j * w + i] = t + rim;
+    R[j * w + i] = r; T[j * w + i] = t;
   }
   if (name === 'granite') joints(site, (x, y, d) => {
     const i = Math.floor((x - x0) * U), j = Math.floor((y - y0) * U), k = j * w + i;
@@ -450,7 +444,7 @@ function paintMountain(site, name) {
     const t = T[j * w + i];
     if (!Number.isNaN(t)) sp.set(i, j, R[j * w + i], dither(Math.max(0, Math.min(LAND[R[j * w + i]].length - 1, t)), i, j));
   }
-  return { cv: sp.done().cv, shadow: sh.done().cv, x0, y0, w, h, edge: site.edge, cx: site.x, cy: site.y, r: site.R * 1.2 + 10, style: name };
+  return { cv: sp.done().cv, x0, y0, w, h, edge: site.edge, cx: site.x, cy: site.y, r: site.R * 1.2 + 10, style: name };
 }
 
 /** All three styles, to choose between in the test; the first is shown. */
@@ -460,7 +454,7 @@ function buildMountains(ch) {
   return MOUNTAIN_STYLES.map((name) => paintMountain(site, name));
 }
 
-/** The rock, if in sight: its shadow on the grass, then the rock. */
+/** The rock, if in sight. */
 export function drawMountain(ctx, cam, map, dpr) {
   const m = map.mountain;
   if (!m) return;
@@ -469,9 +463,6 @@ export function drawMountain(ctx, cam, map, dpr) {
   if (a.x > cam.w || a.y > cam.h || a.x + m.w * p < 0 || a.y + m.h * p < 0) return;
   const dev = (v) => Math.round(v * dpr) / dpr;
   ctx.imageSmoothingEnabled = p * dpr < 1;
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.drawImage(m.shadow, dev(a.x), dev(a.y), m.w * p, m.h * p);
-  ctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(m.cv, dev(a.x), dev(a.y), m.w * p, m.h * p);
   ctx.imageSmoothingEnabled = false;
 }
