@@ -259,6 +259,24 @@ Two more things the AI must learn:
   with clinker and rust, and stepped beds of sandstone.
 * **Wave lines stop at rocks.** The surf, breakers and ripples skip any point within a rock's reach.
 
+## Lessons from the hard edge in the game (`chart.js`)
+
+* **Rocks can wedge a ship.** Between two awash rocks each pushes her a different way; summing the pushes at half
+  weight lets her hang there, held, rather than shake. The reef plays as a rock garden, not a shoal, until stage 2
+  gives it a bottom she can ground on.
+* **Warping off is a stand-in.** A ship touching the shore may turn her head round at her slowest turning
+  (`Ship.step`), so one stopped bow-on isn't stuck for good. Kedging (stage 2) should replace it, slower and costing
+  hands.
+* **The AI needs a graded penalty.** A flat penalty for touching made every move near the shore equally bad, and the
+  computer froze against it. It now scores by the share of her keel that would touch, plus the least and the final
+  sea room, and a second look for a move that leaves no way off. The navigation field (step 4) is still wanted for
+  getting round the island rather than just away from it.
+* **The beach gives little cover.** The sand is wide and lower than a muzzle, and the jungle stands far inland, so
+  shot crosses most of the shore. For cover worth sailing for, the island wants high ground nearer the water (a
+  wooded point, a rocky headland), or the wood's height reaching closer to the beach.
+* **The chart takes a quarter of a second.** `islandChart` is built once, at the start of the battle; spread it
+  over frames, or build it while the Muster screen is up, if the pause shows on a phone.
+
 ---
 
 ## 3. Suggested order of work
@@ -269,7 +287,7 @@ Two more things the AI must learn:
    out), and the AI does step 1. A playable "islands" battle.
 2. **Shoals and grounding.** Draught per hull, grounding by bottom, aground, getting off (lightening first, then
    kedging), the lead-line warning on the plotted course.
-3. **Land blocks shot.** Ball against land, `bears` and the AI's `shotValue` with line of sight.
+3. **Land blocks shot** (built). Ball against land, `bears` and the AI's `shotValue` with line of sight.
 4. **The navigation field.** Fields per draught class; wind-aware cost.
 5. **Extras, as wanted.** Batteries ashore that fire (they're ships that don't move, with the same rules), the wind
    shadow under high land, castaways washing ashore, tides.
