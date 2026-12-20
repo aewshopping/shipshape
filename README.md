@@ -110,13 +110,16 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   starts with one frigate of 40 hands (a duel between the Kestrel and the Black Gannet) until you choose otherwise.
 * **Weather.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
   throws a warm light about her quarterdeck, and the guns' flashes light up the smoke. The rules are the same by
-  night. Terrain is greyed out, for later.
+  night.
 * **Wind** (off to begin with). A wind blows from a quarter of its own each battle, the same all battle; the swell,
   the smoke and the clouds go with it. A square-rigger heading within six points (67°) of it loses speed, up to
   70% heading straight into it; a lateen rig is slowed only within 55° (60% at worst), a fore-and-aft rig within 45°
   (53%). Oars never feel it. An arrow under the enemy's card, at the top right, always points the way it blows. While
   you plot her course, another arrow outside her ring points the same way, and a pale band on the ring marks the
   headings that would slow her.
+* **Island** (off to begin with). A tropic island lies off the battle, beside the two fleets and clear of where they
+  deploy: a reef and shallows, a beach, palms, jungle and granite heights. For now it's only scenery: ships and shot
+  pass over it.
 
 ### Ships
 

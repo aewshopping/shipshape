@@ -1,7 +1,7 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
-import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND, windArrow } from './icons.js';
+import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND, ISLAND, windArrow } from './icons.js';
 import { HULLS } from './config.js';
 import { showShips } from './picker.js';
 
@@ -339,11 +339,11 @@ export class UI {
    * (the French one the computer's in a one-player game; each commands his side's
    * first ship, and her captain goes by his name), the ships each side brings (and a
    * way to the shipyard to choose them), and the weather: by day or by night,
-   * and whether a wind blows. Terrain is shown greyed out, for later.
-   * `onStart({ names, fleet, weather, wind })` sets sail; `onBack()` returns to
+   * whether a wind blows, and whether an island lies off the battle.
+   * `onStart({ names, fleet, weather, wind, terrain })` sets sail; `onBack()` returns to
    * the start screen; `onShips` (with the same) opens the shipyard.
    */
-  showSettings({ mode, names, weather = 'day', wind = false, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
+  showSettings({ mode, names, weather = 'day', wind = false, terrain = false, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
     const two = mode === 'two';
     const admiral = (team, side) => `
         <label class="admiral ${team}">
@@ -372,7 +372,7 @@ export class UI {
             <button class="fleet-btn light-btn" type="button" role="radio" data-light="night"><span class="light-icon night" aria-hidden="true"></span>Night</button>
             </div>
             <button class="fleet-btn wind-btn" type="button" aria-pressed="false" title="Wind: ships under sail are slowed heading into it"><span class="wind-icon" aria-hidden="true">${WIND}</span>Wind</button>
-            <div class="soon-tile" aria-disabled="true" title="Terrain: coming soon"><span class="soon-icon">🏝️</span><b>Terrain</b><span>Soon</span></div>
+            <button class="fleet-btn wind-btn land-btn" type="button" aria-pressed="false" title="Island: a tropic island lies off the battle (scenery for now: ships sail over it)"><span class="wind-icon" aria-hidden="true">${ISLAND}</span>Island</button>
           </div>
         </section>
         <div class="btn-row">
@@ -411,14 +411,23 @@ export class UI {
     pickLight();
     // The wind: on or off.
     let blowing = wind;
-    const windBtn = root.querySelector('.wind-btn');
+    const windBtn = root.querySelector('.wind-btn:not(.land-btn)');
     const showWind = () => {
       windBtn.classList.toggle('on', blowing);
       windBtn.setAttribute('aria-pressed', String(blowing));
     };
     windBtn.addEventListener('click', () => { blowing = !blowing; showWind(); });
     showWind();
-    const chosen = () => ({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), weather: light, wind: blowing });
+    // The terrain: an island off the battle, or open sea.
+    let island = terrain;
+    const landBtn = root.querySelector('.land-btn');
+    const showLand = () => {
+      landBtn.classList.toggle('on', island);
+      landBtn.setAttribute('aria-pressed', String(island));
+    };
+    landBtn.addEventListener('click', () => { island = !island; showLand(); });
+    showLand();
+    const chosen = () => ({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), weather: light, wind: blowing, terrain: island });
     root.querySelector('.sail').addEventListener('click', () => onStart(chosen()), { once: true });
     const yard = root.querySelector('.ships-btn');
     if (onShips) yard.addEventListener('click', () => onShips(chosen()), { once: true });

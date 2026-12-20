@@ -8,6 +8,10 @@ without starting again.
 
 Read `CLAUDE.md`'s **Pixel art, baked once** first: the land follows the same rules as the ships.
 
+In the game the land is `js/land.js` (the tropic island, shown when the Muster screen's **Island** is on); its
+colours are ramps in `palette.js`, so night is moonlit for free. `lab/live/` is the playground it was made in: a
+copy of the painter with the rock styles that were tried, dummy ships and a HUD of timings.
+
 ---
 
 ## 1. The one idea: a chart underneath
@@ -42,8 +46,8 @@ pixels (5.5 a world unit), crisp, and stamped over the ground. They aren't stret
 
 ## 3. Colour
 
-* Every material has **its own ramp** in `LAND`, dark to light, 3 to 6 steps, in the bright, slightly warm style of
-  the game's palette. No half-transparent pixels and no outlines.
+* Every material has **its own ramp** (in `palette.js`, read through `LAND` in `land.js`), dark to light, 3 to 6
+  steps, in the bright, slightly warm style of the game's palette. No half-transparent pixels and no outlines.
 * **Don't blend one material into another.** Rock is rock and grass is grass: where they meet, the picture changes
   from one to the other cleanly, a pixel at a time along a ragged edge. Rock faded into grass, or grass growing in
   the rock's joints, looked muddy. The one blend that works is water over the bottom (below).
@@ -132,6 +136,6 @@ crisp, at the art's pixels, or not at all.
    side by side at the usual framing and close in, so the owner can choose. Expect to throw most of them away.
 3. **Start from the chart**, then the soft ground, then the water's marks, then the things with height, then any
    areas of material, checking each against sections 2 to 6.
-4. **Give it its own ramps** in `LAND`, and keep its materials apart.
+4. **Give it its own ramps** in `palette.js` (`DAY`, named in `land.js`'s `NAMES`), and keep its materials apart.
 5. **Write down what was learned** here, in the right section, and what the owner turned down, so the next agent
    doesn't try it again.

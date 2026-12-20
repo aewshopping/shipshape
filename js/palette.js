@@ -31,6 +31,17 @@ export const DAY = Object.freeze({
   pink:  ['#e0656f'],                                                         // cheeks and mouths
   deep:  ['#2193df', '#269ee6'],                                              // patches of deeper water
   teal:  ['#2199cf', '#26a1dc'],                                              // and of darker, greener water
+  // The land (land.js, TERRAIN.md): each material its own ramp.
+  beach: ['#8a5c34', '#b9854a', '#d7ab69', '#ebca8c', '#f7e2b0', '#fff3d6'],  // sand, wet to sun-bleached
+  turf:  ['#174a33', '#226b3c', '#338f43', '#4ea648', '#79bf55', '#b0db68'],  // grass
+  jungle:['#0c2d22', '#134330', '#1c5e3c', '#287a46', '#3d9950', '#68b85c'],  // the jungle's crowns
+  granite:['#4f4446', '#75686a', '#978a88', '#b4a8a2', '#cec3bb', '#ece6df'], // pink-grey granite of the heights
+  felds: ['#a8766a', '#c99484', '#e0b2a0'],                                   // its pink feldspar
+  lichen:['#8f7a4a', '#ad9658', '#c6b06c'],                                   // lichen on it
+  reef:  ['#2c2838', '#47405a', '#665e78', '#8a829a', '#b0a9bc', '#d6d1de'],  // the rocks in the sea
+  shoal: ['#1f9fdc', '#2bb5e6', '#4ccbe8', '#78dde6', '#a9ece2'],             // shallow water over the bottom
+  weed:  ['#1f4a3c', '#2f6248', '#4a7a4e'],                                   // weed and coral seen through it
+  foam:  ['#aeeeff', '#e2f6ff', '#ffffff'],                                   // surf and white water
 });
 for (const ramp of Object.values(DAY)) Object.freeze(ramp);
 
@@ -43,7 +54,7 @@ const MOON = { colour: 0.5, tint: [0.66, 0.76, 1], dark: 0.34, bright: 0.74, sky
 // The ramps that keep more of their colour by night, so the two sides and port and starboard still tell apart.
 const KEEP = { blue: 0.85, red: 0.85, green: 0.8 };
 // The water darker still, so the ships stand out on it by the moon.
-const DIM = { sea: 0.82, deep: 0.82, teal: 0.82 };
+const DIM = { sea: 0.82, deep: 0.82, teal: 0.82, shoal: 0.82 };
 
 /** A colour as the moon shows it. */
 function moonlit(hex, colour, dim = 1) {

@@ -1713,7 +1713,7 @@ body.title #deck-panel { display: none; }
 }
 .fleet-btn.on { background: linear-gradient(180deg, #ffd35e, #f0a21c); color: #3b2300; border-color: #fff3c4; }
 
-/* The weather, by day or by night, the wind, then the terrain, greyed out: not yet. */
+/* The weather, by day or by night, the wind, then the terrain: an island off the battle or open sea. */
 .soon-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .light-set { display: contents; }
 .light-btn, .wind-btn { font-size: 16px; font-weight: 800; gap: 5px; padding-left: 2px; padding-right: 2px; }
@@ -1725,29 +1725,10 @@ body.title #deck-panel { display: none; }
 /* A crescent: a pale disc with the night's own dark taken out of it. */
 .light-icon.night { background: #dfe6ff; box-shadow: inset -5px -2px 0 0 #2b3a66; }
 .light-btn.on .light-icon.night { box-shadow: inset -5px -2px 0 0 #f0a21c; }
-.soon-tile {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  column-gap: 6px;
-  padding: 4px 4px 6px;
-  border-radius: 14px;
-  border: 2px dashed rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 253, 246, 0.5);
-  font-size: 15px;
-  text-align: center;
-  cursor: not-allowed;
-}
-.soon-tile b { font-size: 16px; color: rgba(255, 253, 246, 0.6); }
-.soon-icon { font-size: 22px; filter: grayscale(1); opacity: 0.55; }
+.land-btn.on .wind-icon { filter: none; }
 .settings .btn-row { margin-top: 14px; }
 
 @media (max-height: 760px) {
-  /* On a phone the greyed-out tiles shrink to a single line each. */
-  .soon-tile span:not(.soon-icon) { display: none; }
-  .soon-icon { font-size: 18px; }
   .settings .kicker { display: none; }
   .fleet-btn { min-height: 44px; }
 }
