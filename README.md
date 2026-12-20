@@ -103,9 +103,9 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 After choosing one player or two, the **Muster for Battle** screen sets up the battle. The game remembers it.
 
-* **Admirals.** Each player names his admiral (up to 24 letters; Admiral Ashby for the Kestrel and Admiral Thorne for
-  the Black Gannet unless you change them). Against the computer, the Black Gannet is commanded by Admiral Barnacle
-  Bottoms.
+* **Admirals.** Each player names his admiral (up to 24 letters; Admiral Ashby for the British and Amiral Duchesne
+  for the French unless you change them). Against the computer, the French are commanded by Amiral Bouillabaisse.
+  The admiral sails in the first ship his side chose and commands her himself: her captain goes by his name.
 * **Ships.** The Ships button shows what each side brings; **Choose** opens the shipyard (see **Ships**). Each side
   starts with one frigate of 40 hands (a duel between the Kestrel and the Black Gannet) until you choose otherwise.
 * **Weather.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
@@ -308,18 +308,17 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   ring, or, while it loads, the shot going in (dim) with the seconds left, its ring filling as it goes (gold while
   the crew draw one shot to load another). A red cross is a dismounted gun; a gold arrow into the sea, one ordered
   over the side (its ring filling as the swabbers shove it); just the sea, one gone. Tap one of yours while you plan
-  to push it overboard (see **Guns over the side**). On an enemy ship you see only what's in her guns: one she's
-  loading shows a question mark.
+  to push it overboard (see **Guns over the side**).
 * **Masts**: one for each mast, each filled by the canvas still on it (gold once it's in rags); a fallen mast is a
   red stump.
 * The figures turn gold when they're getting bad and red when they're dangerous.
 * One warning when something is wrong: boarders on her deck, nobody at the helm, her pumps all wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
-* **Crew orders** (your own ship): the order your hands take up their duties, with how many are at each. Move a duty
-  with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
+* **Crew orders**: the order her hands take up their duties, with how many are at each. You may look over any
+  ship's, the enemy's too, but change only your own's while you plan: move a duty with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
   men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
   a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
-  kill, and it counts even if the man is brought round). In a two-player game each captain sees only his own, and
-  only while he plans.
+  kill, and it counts even if the man is brought round). In a two-player game, while one captain plans, the other
+  side's orders show as they stood when the turn began.
 * The repairs under way, a picture each (a leak, a pump, a fallen mast to cut away, torn canvas, and every fallen man
   the surgeons can still save) in a ring that fills as the work goes on, with a badge for the seconds of work left at the pace of the
   hands at it; dim, with no badge, while nobody is. The panel scrolls when there are many.

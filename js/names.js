@@ -1,42 +1,84 @@
 // Every man aboard has a name, for the crew lists: the Kestrel's people are
-// British tars, the Black Gannet's French matelots. Some go by their names,
-// some by what their messmates call them, and some by the ship's own gear.
-// Names are drawn from a shuffled pool for each side, so no two men in a
-// battle share one until the pool runs dry; only then do they come round again.
-// Pure rules, like ship.js: no DOM.
+// British tars, the Black Gannet's French matelots, named as men were in the
+// age of sail. Some go by the names they were christened with, long or short,
+// some by what their messmates call them, and a few by names that raise a laugh
+// on the lower deck. Names are drawn from a shuffled pool for each side, so no
+// two men in a battle share one until the pool runs dry; only then do they come
+// round again. Pure rules, like ship.js: no DOM.
 
-/** Whole names for the British side: plain names, sailors' nicknames, and names out of the bosun's locker. */
+/** Whole names for the British side: English, Welsh, Scots and Irish tars, sailors' nicknames, and a few jokers. */
 const BRITISH = [
-  'John Smith', 'Will Cooper', 'George Bell', 'Harry Ward', 'Ned Fisher', 'Alf Turner', 'Bert Cole', 'Jack Hale',
-  'Tom Price', 'Fred Mason', 'Ike Webb', 'Seth Barlow', 'Abel Crisp', 'Noah Pratt', 'Josh Hood', 'Jem Platt',
-  'Dan Ruddock', 'Eli Harker', 'Hal Pruitt', 'Toby Fench', 'Walt Moss', 'Ralph Dunn', 'Owen Pugh', 'Dai Evans',
-  'Rhys Lloyd', 'Paddy Doyle', 'Mick Flynn', 'Jock Reid', 'Angus Bain', 'Rab Muir', 'Hamish Gow', 'Silas Kemp',
+  // Christened names, as the muster book has them.
+  'John Smith', 'William Cooper', 'George Bell', 'Harry Ward', 'Edward Fisher', 'Thomas Price', 'James Hale',
+  'Horatio Bramble', 'Jeremiah Thackeray', 'Obadiah Pound', 'Ebenezer Gull', 'Bartholomew Swift', 'Josiah Fairweather',
+  'Ezekiel Trelawny', 'Septimus Hart', 'Thaddeus Crump', 'Amos Kettle', 'Hezekiah Rook', 'Silas Marchbank',
+  'Tobias Grimshaw', 'Jedediah Locke', 'Nathaniel Quarles', 'Phineas Cobb', 'Elijah Penhaligon', 'Cuthbert Dunn',
+  'Erasmus Pike', 'Zachariah Thrum', 'Barnaby Wick', 'Ambrose Tallow', 'Gideon Blackwood', 'Lemuel Stubbs',
+  'Mordecai Briggs', 'Enoch Mudge', 'Reuben Clay', 'Benjamin Starling', 'Abel Crisp', 'Noah Pratt', 'Seth Barlow',
+  'Jem Platt', 'Ned Ruddock', 'Kit Harker', 'Owen Pugh', 'Dai Evans', 'Rhys Llewellyn', 'Morgan ap Howell',
+  'Paddy Doyle', 'Michael Flynn', 'Cormac O\'Shea', 'Jock Reid', 'Angus MacBain', 'Hamish Gow', 'Fergus Muir',
+  'Silas Kemp', 'Absalom Trigg', 'Jethro Penny', 'Nehemiah Coombe', 'Matthias Gunn', 'Caleb Fathom',
+  // What their messmates call them.
   'Salty Pete', 'Barnacle Bill', 'Lucky Jim', 'Mad Jack', 'Long Tom', 'Old Ned', 'Smiler', 'Gobbo', 'Nobby Clark',
-  'Dusty Miller', 'Knocker White', 'Chalky Black', 'Spud Murphy', 'Tiny Tubbs', 'Happy Hal', 'Sunny Jim', 'Lofty',
-  'Davy Jones', 'Jack Tar', 'Ned Bowline', 'Tom Hawser', 'Sam Scupper', 'Kit Halyard', 'Jim Capstan', 'Bob Keel',
-  'Jem Spar', 'Tom Bilge', 'Nat Anchor', 'Will Lanyard', 'Ben Bosun', 'Dick Davit', 'Joe Grog', 'Hob Hardtack',
-  'Sam Rudd', 'Ben Marlin', 'Joe Pike', 'Will Starling', 'Harry Gunn', 'Nick Fathom', 'Ollie Oakum', 'Matt Mizzen',
+  'Dusty Miller', 'Knocker White', 'Chalky Black', 'Spud Murphy', 'Tiny Tubbs', 'Happy Hal', 'Lofty',
+  'One-Eyed Jethro', 'Peg-Leg Percival', 'Toothless Tobias', 'Ginger Bob', 'Black Dick', 'Gentleman Joe',
+  // And the jokers of the mess.
+  'Seasick Sidney', 'Bilgewater Bob', 'Wobbly Wilfred', 'Horace Hornswoggle', 'Ebenezer Scuttlebutt',
+  'Percy Pickles', 'Dandy Dick Daintree', 'Mungo Grogblossom', 'Sir Reginald Soggybottom', 'Lubber Larkin',
+  'Admiral Nobody', 'Bartholomew Bumfrey', 'Cuthbert Cutlass-Smythe', 'Ned Noggin', 'Davy Jones', 'Jack Tar',
+  'Tom Bowline', 'Sam Scupper', 'Kit Halyard', 'Jim Capstan', 'Joe Grog', 'Hob Hardtack', 'Ollie Oakum',
 ];
-const BRITISH_FIRST = ['Tom', 'Jack', 'Will', 'Ned', 'Sam', 'Joe', 'Ben', 'Dan', 'Jem', 'Kit', 'Hal', 'Bob', 'Alf', 'Bert', 'Wat', 'Abe', 'Zeb', 'Jos', 'Nat', 'Ike'];
-const BRITISH_LAST = ['Brown', 'Green', 'Hill', 'Wood', 'Lane', 'Shaw', 'Gale', 'Frost', 'Holt', 'Marsh', 'Cribb', 'Tate', 'Bligh', 'Rook', 'Hobbs', 'Penn', 'Crane', 'Dyer', 'Finch', 'Bunce'];
-const BRITISH_CAPTAINS = ['Harding', 'Crowe', 'Fanshawe', 'Marlowe', 'Thursby', 'Pym', 'Ashcombe', 'Penrose', 'Kettering'];
+const BRITISH_FIRST = [
+  'Tom', 'Jack', 'Will', 'Ned', 'Sam', 'Joe', 'Ben', 'Dan', 'Jem', 'Kit', 'Hal', 'Bob', 'Alf', 'Abe', 'Zeb', 'Nat',
+  'Horatio', 'Jeremiah', 'Obadiah', 'Ebenezer', 'Josiah', 'Ezekiel', 'Silas', 'Amos', 'Elijah', 'Thaddeus', 'Barnaby',
+  'Septimus', 'Bartholomew', 'Cuthbert', 'Erasmus', 'Jethro', 'Gideon', 'Ambrose', 'Lemuel', 'Tobias',
+];
+const BRITISH_LAST = [
+  'Brown', 'Green', 'Hill', 'Wood', 'Lane', 'Shaw', 'Gale', 'Frost', 'Holt', 'Marsh', 'Cribb', 'Tate', 'Rook', 'Hobbs',
+  'Penn', 'Crane', 'Dyer', 'Finch', 'Bunce', 'Thackeray', 'Fairweather', 'Grimshaw', 'Trelawny', 'Quarles',
+  'Penhaligon', 'Blackwood', 'Stubbs', 'Tallow', 'Mudge', 'Coombe', 'Wickham', 'Pennyfeather', 'Ashdown', 'Kettlewell',
+];
+const BRITISH_CAPTAINS = [
+  'Harding', 'Crowe', 'Fanshawe', 'Marlowe', 'Thursby', 'Pym', 'Ashcombe', 'Penrose', 'Kettering', 'Blandford',
+  'Carrington', 'Hawksworth', 'Montague', 'Rutherford', 'Wolstenholme', 'Pettigrew',
+];
 
-/** And for the French: plain names (a good many Bretons), nicknames, and names from the rigging. */
+/** And for the French: plain names (a good many Bretons and Provençaux), nicknames, and a few jokers. */
 const FRENCH = [
+  // Christened names, as the rôle d'équipage has them.
   'Jean Martin', 'Pierre Roux', 'Louis Blanc', 'Henri Leroy', 'Jacques Morel', 'Paul Girard', 'Marcel Faure',
-  'Luc Bonnet', 'René Dumas', 'Émile Picard', 'Gaston Brun', 'Félix Caron', 'Hugo Marchand', 'Yves Le Goff',
-  'Loïc Kerbrat', 'Erwan Tanguy', 'Gilles Perrin', 'Denis Huet', 'Rémi Vidal', 'Max Aubert', 'Théo Collin',
-  'Basile Roy', 'Anatole Fort', 'Bastien Gros', 'Fabien Noël', 'Lucien Michaud', 'Armand Pons', 'Achille Bazin',
-  'Gustave Lenoir', 'Yann Le Floch', 'Goulven Riou', 'Mathurin Le Bris',
+  'Jean-Baptiste Lemaire', 'Pierre-Joseph Kervella', 'Honoré Daubenton', 'Anselme Larrieu', 'Barthélemy Cosson',
+  'Hyacinthe Le Bihan', 'Fulgence Toullec', 'Sylvestre Guéguen', 'Aristide Boucher', 'Évariste Morvan',
+  'Onésime Le Roux', 'Célestin Quéré', 'Narcisse Fournier', 'Isidore Lebrun', 'Toussaint Garnier', 'Prosper Malet',
+  'Florentin Abgrall', 'Corentin Le Meur', 'Jean-Marie Le Pape', 'Hippolyte Vasseur', 'Théophile Roussel',
+  'Mathurin Le Bris', 'Goulven Riou', 'Yann Le Floch', 'Loïc Kerbrat', 'Erwan Tanguy', 'Marius Olivier',
+  'Fortuné Bonifay', 'Césaire Audibert', 'Baptistin Roux', 'Achille Bazin', 'Gustave Lenoir', 'Armand Pons',
+  'Lucien Michaud', 'Basile Roy', 'Anatole Fort', 'Félix Caron', 'Émile Picard', 'René Dumas',
+  // What their messmates call them.
   'Gros Louis', 'Petit Jean', "P'tit Loup", 'Le Borgne', 'Bouboule', 'Moustache', 'Coco', 'Fifi', 'Le Rat',
-  'Croquemort', 'Tonneau', 'Bigorneau', 'La Sardine', 'Le Homard', 'Biscotte', 'Grand Paul', 'Pépère', 'Ti-Jean', 'Lulu',
-  'Jean Bart', 'Pierre Ancre', 'Paul Mât', 'Louis Voile', 'Marin Lamer', 'Yann Écume', 'Jo Hauban', 'Jules Cabestan',
-  'Hervé Bâbord', 'Tanguy Tribord', 'Gaspard Vergue', 'Loïc Hune', 'Malo Brise', 'Noé Galion', 'Félix Corsaire',
-  'Ange Misaine', 'Jojo Grappin', 'Didier Drisse',
+  'Croquemort', 'Tonneau', 'Bigorneau', 'La Sardine', 'Le Homard', 'Grand Paul', 'Pépère', 'Ti-Jean', 'Lulu',
+  'Le Chauve', 'Jambe-de-Bois', 'La Balafre', 'Sans-Souci', 'Brise-Fer', 'La Tulipe',
+  // And the jokers of the gamelle.
+  'Gaston Fromage', 'Hercule Cornichon', 'Marius Bouillabaisse', 'Baptiste Baguette', 'Napoléon Petitpois',
+  'Philibert Saucisson', 'Gustave Grosventre', 'Désiré Mal-de-Mer', 'Anatole Tirebouchon', 'Jean-Pierre Crêpe',
+  'Barnabé Bouchon', 'Maxime Pétoche', 'Théodule Ratatouille', 'Eugène Escargot', 'Valentin Vinaigre',
+  'Jean Bart', 'Marin Lamer', 'Yann Écume', 'Jo Hauban', 'Jules Cabestan', 'Hervé Bâbord', 'Tanguy Tribord',
+  'Gaspard Vergue', 'Malo Brise', 'Ange Misaine', 'Jojo Grappin',
 ];
-const FRENCH_FIRST = ['Jean', 'Paul', 'Luc', 'Marc', 'Yann', 'René', 'Guy', 'Noël', 'Jules', 'Loïc', 'Malo', 'Gilles', 'Rémi', 'Félix', 'Léon', 'Hervé', 'Alain', 'Denis', 'Yves', 'Max'];
-const FRENCH_LAST = ['Durand', 'Petit', 'Moreau', 'Simon', 'Laurent', 'Garnier', 'Faure', 'Mercier', 'Blanc', 'Guérin', 'Boyer', 'Lucas', 'Joly', 'Gautier', 'Perrot', 'Riou', 'Le Gall', 'Tanguy', 'Caradec', 'Nédélec'];
-const FRENCH_CAPTAINS = ['Duval', 'Lacroix', 'Rochefort', 'Kergariou', 'Villiers', 'Daubigny', 'Lemaître', 'Saint-Aubin', 'Kervéguen'];
+const FRENCH_FIRST = [
+  'Jean', 'Paul', 'Luc', 'Marc', 'Yann', 'René', 'Guy', 'Noël', 'Jules', 'Loïc', 'Malo', 'Gilles', 'Rémi', 'Félix',
+  'Léon', 'Hervé', 'Yves', 'Honoré', 'Anselme', 'Barthélemy', 'Hyacinthe', 'Sylvestre', 'Aristide', 'Évariste',
+  'Célestin', 'Isidore', 'Toussaint', 'Prosper', 'Corentin', 'Hippolyte', 'Théophile', 'Fortuné', 'Jean-Baptiste',
+];
+const FRENCH_LAST = [
+  'Durand', 'Petit', 'Moreau', 'Simon', 'Laurent', 'Garnier', 'Faure', 'Mercier', 'Blanc', 'Guérin', 'Boyer', 'Lucas',
+  'Joly', 'Gautier', 'Perrot', 'Riou', 'Le Gall', 'Tanguy', 'Caradec', 'Nédélec', 'Le Bihan', 'Kervella', 'Abgrall',
+  'Larrieu', 'Daubenton', 'Toullec', 'Quéré', 'Vasseur', 'Bonifay', 'Audibert', 'Le Goff', 'Kerjean',
+];
+const FRENCH_CAPTAINS = [
+  'Duval', 'Lacroix', 'Rochefort', 'Kergariou', 'Villiers', 'Daubigny', 'Lemaître', 'Saint-Aubin', 'Kervéguen',
+  'Montbazon', 'Beaurivage', 'Desrochers', 'La Ferronnière', 'Kerlérec', 'Valmonde', 'Castagnac',
+];
 
 const SIDES = {
   player: { names: BRITISH, first: BRITISH_FIRST, last: BRITISH_LAST, captains: BRITISH_CAPTAINS, rank: 'Capt.' },

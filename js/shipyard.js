@@ -56,7 +56,7 @@ export function portsOf(design) {
     .sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid) || q - p);
 }
 
-/** A design brought within her hull's bounds: her length, a gun to each port at most, guns her beam can take, crew to her berths. */
+/** A design brought within her hull's bounds: her length, a gun to each port at most, guns her beam can take, crew to her berths, chasers if she mounts them. */
 export function fit(design) {
   const h = HULLS[design.hull];
   const d = { ...design };
@@ -65,7 +65,7 @@ export function fit(design) {
   const w = GUN_WEIGHTS[d.gunWeight];
   if (!w || w.slideOnly || h.beam < w.beam) d.gunWeight = 'light';
   d.guns = h.oars ? 0 : Math.max(0, Math.min(2 * portsOf(d).length, 2 * Math.floor((d.guns ?? 0) / 2)));
-  d.bow = !!h.chasers && !!d.bow;
+  d.bow = !!h.chasers; // a hull that can mount bow chasers always does: they're no longer a choice
   d.crew = Math.max(1, Math.min(measure(d).berths, Math.round(d.crew ?? 1)));
   return d;
 }

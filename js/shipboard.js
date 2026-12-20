@@ -574,7 +574,7 @@ export class Shipboard {
       this.traces.push({ x0: start.x, y0: start.y, x1: ox + dx * end, y1: oy + dy * end, age: 0, grape: true });
       return res;
     }
-    if (h < HOLD.waterline) {
+    if (h < HOLD.waterline * this.plan.freeboard) { // her waterline lies as low as her side does
       if (Math.random() >= (kind.breach ?? 1) * hit) {
         // It buries itself in her thick lower planking, and the sea stays out.
         res.lodged = true;

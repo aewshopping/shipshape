@@ -335,8 +335,9 @@ export class UI {
   }
 
   /**
-   * Battle settings, before the battle: the admirals' names (the Black Gannet's
-   * is the computer's in a one-player game), the ships each side brings (and a
+   * Battle settings, before the battle: the admirals' names, British and French
+   * (the French one the computer's in a one-player game; each commands his side's
+   * first ship, and her captain goes by his name), the ships each side brings (and a
    * way to the shipyard to choose them), and the weather: by day or by night,
    * and whether a wind blows. Terrain is shown greyed out, for later.
    * `onStart({ names, fleet, weather, wind })` sets sail; `onBack()` returns to
@@ -344,11 +345,11 @@ export class UI {
    */
   showSettings({ mode, names, weather = 'day', wind = false, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
     const two = mode === 'two';
-    const admiral = (team, ship) => `
+    const admiral = (team, side) => `
         <label class="admiral ${team}">
           <span class="pennant" aria-hidden="true"></span>
-          <span class="admiral-ship">${ship}</span>
-          <input type="text" maxlength="${nameMax}" autocomplete="off" spellcheck="false" aria-label="Admiral of the ${ship}">
+          <span class="admiral-ship">${side}</span>
+          <input type="text" maxlength="${nameMax}" autocomplete="off" spellcheck="false" aria-label="The ${side.split(' ')[0]} admiral">
         </label>`;
     this.overlay.innerHTML = `
       <div class="panel settings">
@@ -356,8 +357,8 @@ export class UI {
         <h2>Muster for Battle</h2>
         <section class="set-block">
           <h3>Admirals</h3>
-          ${admiral('player', 'Kestrel')}
-          ${admiral('enemy', two ? 'Black Gannet' : 'Black Gannet (the computer)')}
+          ${admiral('player', 'British')}
+          ${admiral('enemy', two ? 'French' : 'French (the computer)')}
         </section>
         <section class="set-block">
           <h3>Ships</h3>
@@ -382,7 +383,7 @@ export class UI {
     this.overlay.classList.remove('hidden', 'curtain');
     const root = this.overlay;
     const inputs = {};
-    // The Black Gannet's admiral is the second player, or the computer in a one-player game.
+    // The French admiral is the second player, or the computer in a one-player game.
     for (const [team, key] of [['player', 'player'], ['enemy', two ? 'enemy' : 'computer']]) {
       inputs[key] = root.querySelector(`.admiral.${team} input`);
       inputs[key].value = names[key];
@@ -392,7 +393,7 @@ export class UI {
       for (const team of ['player', 'enemy']) {
         const name = document.createElement('b');
         const n = shipsChosen[team].length;
-        name.textContent = `${team === 'player' ? 'Kestrel' : 'Black Gannet'}${n > 1 ? ` (${n})` : ''}`;
+        name.textContent = `${team === 'player' ? 'British' : 'French'}${n > 1 ? ` (${n})` : ''}`;
         root.querySelector(`.ships-side.${team}`).replaceChildren(name, `: ${squadronWords(shipsChosen[team])}`);
       }
     }
