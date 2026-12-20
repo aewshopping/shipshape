@@ -1,7 +1,7 @@
 # Terrain: islands, coasts and shoals
 
 A plan, not yet built. The pictures come from `lab/terrain.html` (serve the folder and open it): the game's own sea,
-palette and frigates, with land painted the way this plan proposes.
+palette, frigates and men, with land drawn the way this plan proposes.
 
 ## The one idea underneath: a chart
 
@@ -19,97 +19,118 @@ sees is what his keel will find.
 
 ## 1. How it looks
 
-### The options (pictures A, B, C)
+### Three layers, as the sea is drawn
 
-* **A. A tropic cay.** Broad turquoise shallows, a line of breakers over the outer bank, coral heads, white surf on a
-  pale beach, palms, grass, jungle, a rocky hilltop.
-* **B. A cliffed Channel coast.** Steep-to: deep water right up to the cliffs, and only a narrow shoal off the coves.
-  The cliffs show their face below their top, the one thing drawn from the side, as the men are. Inland there are
-  hedged fields of pasture, corn and ploughland, woods, moor, a village and a battery on the headland.
-* **C. Shoals and rocks in open water.** Hazards rather than land: a sandbank awash with a wreck on it, skerries, a
-  reef.
-* **A by night.** The same chart and painters in the moonlit palette, with no new art (`relight` and an `onRelight`
-  hook, as every other sheet does).
+The sea works because it's calm in the large, with soft bands of colour blended at their edges ("like the soundings
+on a chart"), and crisp only in the small, with a few pixel crests. The land is drawn the same way:
 
-They aren't exclusive. My recommendation is **one painter with two climates**: *tropic* (A) and *temperate* (B).
-Each battle picks one, and C's sandbanks, reefs and skerries can turn up in either. A and B share the whole shore
-treatment (below); only the colours and the props inland differ.
+1. **The ground.** A soft picture, a texel a world unit, laid smooth under everything like the sea's lie: sand, grass,
+   fields, rock, and the sea bottom seen through shallow water. Its colours are flat bands of a ramp, blended only at
+   their edges (`band`, `EDGE`), then blurred a texel or so (`soften`) so it shows no steps when stretched. There's
+   no per-pixel speckle or dither in it, which is what made the first try's sand look wrong.
+2. **Crisp accents on it.** A few pixels each, on the art grid: the surf and breakers, ripples in the shallows, tufts
+   and flowers in the grass, shells on the sand, furrows in the ploughland, the white water round rocks, and the
+   cliffs' faces. They're placed by hash on a world grid, as the crests are, so they need no storage.
+3. **Things with height, seen a little from the south** (`ISO` 0.35: a unit of height is drawn a third of a unit up
+   the screen). Trees, palms, firs, bushes and hedges, boulders and skerries, houses, the church, the battery, the
+   jetty and the wreck. Each is a sprite standing on its foot, its top raised by its height, its south faces showing,
+   its shadow cast short, down and to the right, multiplied over whatever it falls on. They're drawn nearest-last
+   (by foot), with the men, before the ships.
 
-### The shoreline
+Ground substrate (sand, grass, fields, the sea bed) stays strictly top-down. Only what stands up is tilted.
 
-* **The shallows are sounding bands.** The open sea already shows its deeps as flat bands of colour, "like the
-  soundings on a chart". The shallows carry that on: each band brighter and greener as the water shoals. The outer
-  two bands are **dithered** (a quarter, then half, of their pixels set), so the game's live sea, with its drifting
-  patches and crests, shows through between them and the edge never looks pasted on. No half-transparent pixels.
-* **Each band means a depth.** If the bands are, say, 5, 4, 3, 2 and 1 fathoms, a player can read where his ship
-  will ground: a frigate touches in the third band and a gunboat only in the surf. The condition panel could tell her
-  draught by band ("draws 3"). This is the main reason I prefer banded shallows to a smooth gradient.
-* **What the bottom is shows on the surface.** Over sand the water is a sandy green and the bank is pale. Over rock
-  the bottom shows dark, and the sea breaks white wherever a head comes near the top. A captain can tell at a glance
-  which bottom will hold her softly and which will hole her (picture C).
-* **Breakers and surf move.** These should be the only animated parts of the land. Rather than baking several
-  frames, they'd be drawn the way `sea.js` draws its crests: short white dashes at shoreline points worked out once
-  per chunk (each with its normal), coming and going on the clock. They cost a few `fillRect`s each, and only near
-  the coast on the screen. Everything else is still, so land adds nothing to `#busy`.
-* **Cliffs.** These are a choice to make. B draws a cliff's face hanging below its top (Zelda-style), which reads
-  well and matches the upright men. The pure top-down alternative is a dark lip and the land's shadow on the water.
-  The face only works on coasts facing down the screen, which is fine since the glass never turns.
+**Shallow water is the bottom seen through the sea.** Where it's deep the ground is clear and the game's own sea
+shows, patches, swell and all. As it shoals, the bottom comes up through it: pale sand, dark weed and coral heads,
+dark rock. It's mixed into the shoal water's colour, banded by depth like the soundings and more opaque the shallower,
+until at the beach it's sand under a skin of water. Clear tropic water shows the bottom from deeper (`clear` 0.36)
+than the murky Channel (0.22). Each band still means a depth, so a captain can read where he'll ground.
 
-### Keeping the land interesting
+**Cliffs** are faces of banded stone standing up from the water, drawn on the land's side of the coast. The water
+then ends exactly where the chart says it does, so what you see is where you hit. The turf at the lip is lit and the
+toe is in white water.
 
-A solid block of green is what you get from one noise field and one colour. The pictures use five tricks, all cheap
-because they're baked once:
+**Sizes** go by the men: a sailor is 8 pixels of art, about 1.5 world units, so a unit is about 1.2 m.
 
-1. **Two fields, not one.** Height decides beach, lowland, hill or crag. A separate *wetness* field decides grass,
-   scrub or forest, so forest comes in patches with clearings between, never as a slab.
-2. **Hillshade.** The slope toward the sun (upper left, as for the ships) is a tone lighter and the far side a tone
-   darker, with ordered dither between the tones. The land shows its shape even where it's all grass.
-3. **Trees are separate crowns, each with its own shadow** falling down to the right, like the ships' shadows. Jungle
-   is a heap of overlapping crowns, each lit as a few clumps of leaves. It reads as jungle with texture, not as a
-   green block.
-4. **Ragged edges between zones.** Grass gives way to sand in tufts (a fine noise threshold), not along a line or a
-   regular dither.
-5. **Props.** Palms along the top of the beach, boulders on hills, huts and a village, a battery, a wreck. They're
-   stamped where the fields allow (jittered grid, `hash`), so no two islands are alike. People notice these first.
+| Thing | World units | Pixels of art | Against a sailor |
+| --- | --- | --- | --- |
+| Sailor | 1.5 tall | 5 × 8 | 1 |
+| Jungle tree or oak crown | 6–10 across, 8–11 high | 33–55 across | 4–7 sailors across |
+| Palm | crown 6–7 across, 9–12 high | 33–40 | |
+| Fir | 4–5 across | 22–28 | |
+| Hedge bush | 2–2.5 | 11–14 | |
+| Cottage | 7–8 × 5 | 40 × 28 | |
+| Church | 15 × 7, tower 10 high | 80 × 40 | |
+| Battery | 24 square | 130 | about two-thirds of a frigate's length |
+| Jetty | 14 × 2.4 | 77 × 13 | |
+| Frigate | 34 × 9.6 | 187 × 53 | |
 
-The temperate climate adds a patchwork of hedged fields (corn, pasture, ploughland in furrows). These are what make
-B instantly read as *England* or *Brittany* from the air.
+**Far out**, below `MEN_AT`, where the men become dots, only the ground is drawn. Its forests are painted the
+canopy's colour and its rocks grey, so a whole island still reads, and the trees, surf and tufts are dropped.
 
-### Performance
+**By night** it's the same art in the moonlit palette: the ground is repainted and the sheets rebaked through
+`onRelight`.
 
-Painting a pixel of art at a time, as the lab does, cost about a microsecond a pixel in headless Chromium. That's
-fine for chunks but far too slow and too big for a whole map up front (a 1,400 × 1,000-unit map is 7,700 × 5,500 art
-pixels: 170 MB as one canvas). So:
+### The pictures
 
-* **Chunks, painted at first need.** The land is cut into squares (say 64 units, 352 art pixels, half a MB each),
-  each painted when it first comes near the screen and kept in a least-recently-used cache, recycled through
-  `canvasOf`/`retire` as the canvas rules require. **A chunk that is all open sea is never painted.** The chart knows
-  its deepest and shallowest point, and on most maps most chunks are open sea.
-* **Coarser levels for the far view.** When the glass draws back past one screen pixel per art pixel (the `FAR`
-  fractions, where ships are already drawn smoothed), it draws a coarser level of the same chunks, 2, 4 or 8 art
-  pixels to one. The far view of a whole map is then one small picture (the overview pictures are that level). A
-  coarse chunk stands in, stretched, until its sharp one is painted.
-* **Painted ahead, off the main thread if needed.** Chunks are queued nearest-first and painted a few milliseconds a
-  frame, and mostly while the captains plan and the game draws at `IDLE_FPS`. If that janks a phone, the painter is a
-  pure function of the chart, so it moves to a module Worker with an `OffscreenCanvas`. That's still no build step.
-* **A frame stamps chunks.** It's a handful of `drawImage`s between the sea and the ships' shadows, plus the surf
-  dashes. Night is a repaint through the existing `onRelight` hook.
+* **A. A tropic cay**: coral and weed under clear water, surf and breakers, palms, jungle, a crag.
+* **B. A cliffed Channel coast**: stone cliffs, a sandy cove with shingle, fields in hedges, woods, and fixed
+  structures (a village with its church, a jetty, a battery on the headland).
+* **C. Shoals in open water**: a sandbank awash with a wreck on it, and skerries with white water round them.
+* **Far out**, and **A by night**.
 
-A budget to hold to: about 16–24 MB of land canvases on a phone, and no frame painting more than ~4 ms of chunks.
+These could be two climates of one painter, tropic and temperate, chosen per battle, with C's hazards in either.
 
-### How far the glass may look (the overview pictures)
+### When each part is made
+
+A map is **a seed and a few fixed structures**: say a village, a church, a battery and a jetty, each a kind,
+position and heading in the map's definition. Everything else is generated from the seed when the battle is set up.
+Nothing is generated in response to scrolling.
+
+**When the battle is set up** (during the deploy screen, a fraction of a second; or in a Worker if a phone needs it):
+
+1. **The chart.** Heights and the bottom for the whole map, from the seed. The fixed structures are stamped into it:
+   a battery is land, a jetty is a thin hard obstacle, a harbour can be dredged. The rules need all of it at once:
+   grounding, line of fire, the AI's navigation fields and the deployment zones' checks can't wait for the player
+   to scroll somewhere. A 1,400 × 1,000-unit map at a cell every half unit is 5.6 million numbers, about 22 MB as
+   floats, or less as 16-bit (`Int16Array`, a tenth of a fathom a step).
+2. **The ground.** One soft picture of the whole map, a texel a world unit: 1.4 million texels, about 6 MB, painted
+   once. It's what makes the "soft like the sea" approach cheap. A picture this coarse covers a whole map, which the
+   first try's crisp chunks could never do.
+3. **The scatter.** A list of every tree, bush, rock and building: where it stands and which sprite it uses. They're
+   placed by hash from the seed and kept clear of the fixed structures and of each other. Tens of thousands of small
+   records, a few MB at most, bucketed into a coarse grid so a frame finds those on the screen quickly.
+4. **The shoreline points** for the surf, each with its normal, worked out once along the coast.
+
+**Painted once, for every map:** the sprite sheets. There are a few variants each of tree, palm, fir, bush, rock and
+building, painted at first need like the ships' looks, each in one light, since the land never turns to the sun.
+That's a fraction of a second and a few MB, like the crew sheet.
+
+**Each frame** draws:
+
+* the ground picture, with one or two stretched `drawImage`s, like the sea's patterns;
+* the surf and the accents on the screen, as the crests are: a few hundred small `fillRect`s;
+* the sprites on the screen: shadows first (multiplied), then the sprites by foot. A wooded coast at the usual
+  framing is a few hundred to a thousand stamps.
+
+While the captains plan, the game draws at `IDLE_FPS`, so this costs little. If stamping a dense forest proves too
+slow on a phone while the ships sail, the frame can composite the sprites under each screen-sized patch of land into
+a cached canvas (kept in a small least-recently-used cache through `canvasOf`/`retire`) and stamp that. That cache
+would be built as the view needs it, but it's an optimisation, not where the land comes from.
+
+So: **the coastline, shallows, ground and scatter are made in full at the start of a battle; the crisp detail isn't
+a stored picture at all, but positions stamped from shared sheets as they come into view.** Budget: about 30–40 MB
+for a big map (chart, ground, scatter, sheets), well under what the first plan needed. Nothing is painted while the
+battle runs except by choice (the forest cache), and nothing waits on scrolling.
+
+### How far the glass may look
 
 * The map is the **sea the ships can reach**, plus a margin of land. Today the glass may look 150 units past the
-  action (`camera.#hold`). With terrain it would also be held to the chart's bounds: the navigable water and about a
-  third of a screen of land beyond it. You can always see a coast you might be driven onto, but you can never scroll
-  into a screen of solid jungle.
-* A big island in mid-sea can be panned over freely, since there's water beyond it.
-* The deployment and escape zones must lie in open water. The generator places the zones first and keeps land out of
-  them, or picks a fresh seed. It also checks by flood fill that there's a passage from each zone to the other and to
-  its escape zone, for every hull's draught.
-* The three map kinds in the overview: **a lee shore** (a mainland down one side), **an archipelago** (islands
-  between the fleets) and **a strait** (land on both hands). Add **open sea with shoals** (picture C) and you have
-  the Terrain tile's four choices on the Muster screen, plus *none*.
+  action (`camera.#hold`); it would also be held to the chart's bounds: the navigable water and about a third of a
+  screen of land beyond it. You can always see a shore you might be driven onto, never a screen of solid jungle.
+* The deployment and escape zones lie in open water, with a passage between them for every hull's draught, checked
+  by flood fill when the map is made.
+* Map kinds for the Terrain tile on the Muster screen: **none**, **shoals** (C), **islands**, **a lee shore**,
+  **a strait**.
 
 ---
 
@@ -217,8 +238,9 @@ Two more things the AI must learn:
 
 ## 3. Suggested order of work
 
-1. **The chart and the look.** `chart.js` (generation, sampling, bottom), the chunk painter with its levels, surf
-   dashes, the camera's new bounds, the Terrain tile live on the Muster screen. Land is a hard edge only (the push
+1. **The chart and the look.** `chart.js` (generation, sampling, bottom), the map definitions with their fixed
+   structures, the ground picture, the sprite sheets and scatter, the surf and accents, the camera's new bounds, the
+   Terrain tile live on the Muster screen. Land is a hard edge only (the push
    out), and the AI does step 1. A playable "islands" battle.
 2. **Shoals and grounding.** Draught per hull, grounding by bottom, aground, getting off (lightening first, then
    kedging), the lead-line warning on the plotted course.
@@ -230,7 +252,6 @@ Two more things the AI must learn:
 ## Questions for you
 
 * Which look: tropic, temperate, or both as climates?
-* Cliff faces drawn from the side (B), or strictly top-down?
 * Should islands hide ships behind them (a high island hides hulls, but masts show over a low cay)? That touches
   *fair information*. My suggestion is no, not at first: everything stays visible and land only blocks shot.
 * Is grounding recoverable within the battle (kedging, lightening), or near enough fatal? I'd make it recoverable:
