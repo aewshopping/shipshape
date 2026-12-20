@@ -1,0 +1,166 @@
+# Terrain: how land is drawn
+
+The principles for drawing land in Shipshape: islands, coasts, shoals and whatever kinds come later (a temperate
+coast, an Arctic one, a volcanic island). They were learned building the tropic island in `lab/live/` with the
+owner, picture by picture. The plan for how land *sails* (grounding, line of fire, the AI's way round a coast) is in
+`PLANS/terrain.md`. This file is about how it looks and how it's made, so that a new kind of terrain fits the game
+without starting again.
+
+Read `CLAUDE.md`'s **Pixel art, baked once** first: the land follows the same rules as the ships.
+
+In the game the land is painted by `js/land.js` (the tropic island, shown when the Muster screen's **Island** is on)
+from the chart and rocks in `js/chart.js`, which the rules sail and shoot by; its colours are ramps in `palette.js`, so
+night is moonlit for free. `lab/live/` is the playground it was made in: a
+copy of the painter with the rock styles that were tried, dummy ships and a HUD of timings.
+
+---
+
+## 1. The one idea: a chart underneath
+
+Everything comes from one headless grid of **height** (above the water, negative below it), a cell a world unit,
+read anywhere by blending the four nearest cells (`Chart.at`). It's made from noise and a few blobs, warped so the
+coast isn't round. It lives in the rules (`chart.js`, `islandChart`), with the rocks standing in the sea
+(`islandRocks`: where they stand, how big and how high); the painter draws from the same chart and the same rocks, and
+the rules sail and shoot by them. **What a captain sees is where his keel will touch.** Never draw a coast, a shoal or
+a rock that the chart doesn't have: anything solid goes in `chart.js` first, and the painter only gives it a
+picture. What stands up from the land (the beach, the trees, a rock) has a height for shot there too (`top`).
+
+Other fields beside it are coarser and only for the look: how wet the ground is (where the jungle grows), where the
+coral lies. Everything is placed by `hash` on a world grid, so the same map comes out the same every time, with
+nothing stored but the chart.
+
+## 2. Three layers, as the sea is drawn
+
+The game's sea works because it is **calm in the large and crisp only in the small**: soft bands of colour blended at
+their edges, like the soundings on a chart, with a few pixel crests over them. Land is drawn the same way.
+
+1. **The ground: soft.** One picture of the whole map, a texel a world unit, laid smooth under everything. Colours
+   are flat bands of a ramp, blended only at their edges (`band`, `EDGE` 0.3), then blurred a texel (`soften`) so it
+   shows no steps when stretched. No speckle, no dither, no noise in it: per-pixel noise in a stretched picture
+   reads as dirt.
+2. **Accents: crisp.** A few pixels each, on the art grid, snapped to the screen's pixels (`pen`): the surf, the
+   breakers, ripples, tufts of grass, shells, white water round rocks. Each is placed by hash on a world grid, as
+   the sea's crests are, and drawn one path a colour, filled once.
+3. **Things with height: a little from the south.** Trees, palms, bushes, rocks. Each is a sprite standing on its
+   foot, its top raised `ISO` (0.35) of its height up the screen, its south face showing, drawn nearest last (by
+   foot). **Only things that stand up are tilted.** The ground (sand, grass, rock, the sea bed) is strictly top-down.
+
+**Areas of a material** that need detail of their own (bare rock) are painted once into one picture at the art's own
+pixels (5.5 a world unit), crisp, and stamped over the ground. They aren't stretched up from a texel picture.
+
+## 3. Colour
+
+* Every material has **its own ramp** (in `palette.js`, read through `LAND` in `land.js`), dark to light, 3 to 6
+  steps, in the bright, slightly warm style of the game's palette. No half-transparent pixels and no outlines.
+* **Don't blend one material into another.** Rock is rock and grass is grass: where they meet, the picture changes
+  from one to the other cleanly, a pixel at a time along a ragged edge. Rock faded into grass, or grass growing in
+  the rock's joints, looked muddy. The one blend that works is water over the bottom (below).
+* **Grey isn't neutral.** Flat cold grey looked stark and lifeless against the tropic greens; a warm grey looked
+  dull. What worked was a rock with colour of its own (the granite's pink-grey) and the colours of what it's made of
+  in its accents.
+* Tones come in **whole steps of a ramp**. Dither (a checkerboard of two tones) only along the narrow edge where
+  two bands meet, as the sea's patches blend. A tone that falls halfway everywhere turns a whole area into a
+  checkerboard and looks grey and noisy.
+* Night is the same art under the moonlit palette: anything baked from `LAND`/`RAMPS` is rebaked on `relight`.
+
+## 4. Water over the land
+
+* **Shallow water is the bottom seen through the sea** (`water`): the shoal water's colour mixed with the bottom's
+  (sand, weed, coral), banded by depth like the soundings, more opaque the shallower. Deep water is left clear, so
+  the game's own sea, with its patches and swell, shows through. Each band still means a depth.
+* **The surf** is a thin broken line of white dashes running up the beach and drawing back, with a paler line
+  lagging it. A thick band of surf looked heavy: keep it thin.
+* **Breakers** come and go in broken lengths along the outer bank; **ripples** grow, glint and fade in the shallows,
+  only close in, where a pixel of art is at least a screen pixel.
+* **White water rings** each rock in the sea.
+* **No line of water runs over a rock.** Surf, breakers, ripples and rings all stop a pixel short of any rock's foot
+  *and of its picture*: a tall rock stands up the screen over the water behind it, and over its neighbours. Test
+  each point against the rocks' sprites (`covered`), not just their footprint.
+
+## 5. Things with height
+
+* **Sizes go by the men**: a sailor is 1.5 units, 5 × 8 pixels of art. A jungle crown is 6–10 units across, a palm
+  crown 6–7, a bush 2–2.5; a frigate is 34 units long. The table is in `PLANS/terrain.md`.
+* **The sun stands to the north-west** (`SX`, `SY` = −0.6, −0.8, as the game's `SUN`). Things are lit on that side,
+  dark on the far side.
+* **A shadow is the shape of what throws it**, laid flat on the ground away from the sun, `CAST` (0.45) of the
+  thing's height long, multiplied over whatever it falls on (`#a9b0d2`), only where there's ground. A round tree
+  throws a round shadow; a palm throws its fronds, narrow, tapering and jagged with the ground between them, on the
+  thin line of its trunk. A blob under a palm reads as the wrong tree.
+* **Less is more.** Every first density was too thick: the jungle was halved so its floor shows between the crowns;
+  tufts of grass are sparse; only a few rocks. Cracks in the grass read as scratches: there are none.
+
+## 6. Rock, and what didn't work
+
+**Don't raise mountains.** A heightfield seen from above, however it was shaded, read wrongly: contour rings,
+terraces like wedding cakes, faceted stars radiating from a summit, cliffs as picket fences, a crag field of
+blocks. The owner turned all of them down. High ground is drawn flat, as a stretch of rock, and only small things
+(boulders, skerries) stand up.
+
+**Draw the rock by its nature**, with the sea's principles:
+
+* **Granite** (the chosen look): pale pink-grey, worn into low whalebacks, each swell lit on its sunward side as the
+  sea's swell is (the slope of a slow noise toward the sun, in whole tones); soft bands of tone over it; speckled
+  with its crystals, a pixel each (dark mica, pink feldspar, white quartz); split by two sets of long straight joints
+  at right angles, a dark pixel with a lit one on the far wall; a little dull lichen. A clean edge to the grass, no
+  rim light and no shadow.
+* Also made, and liked less: **lava** (black basalt, ropes across smooth flows lit on their crests, rough clinker
+  between, rust where weathered); **strata** (beds of sandstone in ochre, cream and red, stepped and jointed).
+
+**Shapes that read as man-made, not as rock**, and must be avoided: regular cells (Voronoi plates read as crazy
+paving, a grid of joints as bathroom tiles), zigzags, concentric rings, contour lines, a round blob of a region. Use
+**straight runs that kink** (`coarse`: noise blended straight across squares) for an edge that breaks as rock breaks,
+and noise warped by noise for anything that flows.
+
+**Blur reads as fog.** A soft grey disc on the ground picture under a rock area made it look misty. Paint the area
+crisp, at the art's pixels, or not at all.
+
+## 7. Less detail further out
+
+Drawn back, the land must lose its detail as the ships do, or it turns to mush (a pixel of crystal smaller than a
+screen pixel), shimmers as the glass moves, and costs time for nothing. The zoom settles on whole steps
+(`settleScale`): a pixel of art one, two or three screen pixels close in, a half, a third and so on further out, the
+same steps the ships are drawn at. Each kind of detail has a step below which it gives way to a plainer form, and
+**every part of the land gives way at the same steps, in the same order**, so no part is crisp while its
+neighbour is soft:
+
+| Screen pixels to a pixel of art | What's drawn |
+| --- | --- |
+| 2 and more | everything: tufts and flowers in the grass, shells on the sand, the surf, breakers and ripples live, the granite crisp with its crystals, lichen and joints, the trees and rocks |
+| 1 to 2 | the same without the tufts, flowers and shells |
+| a quarter to 1 | the ripples left off; the surf and breakers painted still into the tiles (and below about a third, none); the granite as a plainer picture at half the art's pixels (its whalebacks and bands only), smoothed as the trees are |
+| below a quarter (`FAR_SPRITES`) | the trees, rocks and granite left off: the soft ground alone, its forests in the canopy's colour and its granite in the granite's |
+
+So **every crisp thing needs a plain form for further out**, and the soft ground must carry each material's own
+colour, so that what's left when the detail goes still reads as the same island: a forest dark green, the heights
+pink-grey, the reef pale. Don't fall back from a crisp picture straight to a blur while the things around it are
+still crisp: blur beside crisp reads as fog.
+
+## 8. Performance
+
+* **Made once, when the battle is set up**: the chart, the ground picture, the sprite sheets, the list of every tree
+  and rock (bucketed by where it stands, nearest last in each bucket), the points along the coast. Nothing is made
+  in response to scrolling. The tropic island takes about 1.5 s on a desktop.
+* **Tiles a zoom.** What doesn't move (ground, rock, shadows, trees, tufts) is painted into 256-pixel tiles of the
+  screen at the scale the glass settles on: the same whole steps the ships are drawn at, so each step has one set,
+  crisp at whole steps and smoothed below one (`TileCache`). A frame stamps a few dozen tiles however much land is
+  in sight: the whole island costs about 1 ms a frame, against 5.5 ms drawn live. Paint at most a few ms of tiles a
+  frame; a tile still missing has its ground drawn live in its place, so nothing is ever blank. Open sea gets no
+  tile. Canvases are recycled, never cast off.
+* **Far out, less** (section 7): plainer forms are also cheaper, and below a quarter the tiles hold only the soft
+  ground.
+* **The surf is the dearest thing close in** (1.5–2 ms with a long shore in sight). If a phone needs the time, thin
+  it or drop it first.
+
+## 9. How to make a new kind of terrain
+
+1. **In the lab first.** Copy `lab/live/` (the real game sea, camera, palette and pixels, a dozen dummy ships firing
+   with 46 men each, a HUD of the time each layer takes). Build there; check the frame time with the whole map in
+   sight and close in, on a desktop and a phone-sized window.
+2. **Show pictures, three at a time.** When the look isn't settled, make three different approaches and show them
+   side by side at the usual framing and close in, so the owner can choose. Expect to throw most of them away.
+3. **Start from the chart** (in `chart.js`, with whatever is solid), then the soft ground, then the water's marks, then the things with height, then any
+   areas of material, checking each against sections 2 to 7, at every zoom step.
+4. **Give it its own ramps** in `palette.js` (`DAY`, named in `land.js`'s `NAMES`), and keep its materials apart.
+5. **Write down what was learned** here, in the right section, and what the owner turned down, so the next agent
+   doesn't try it again.

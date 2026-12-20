@@ -43,7 +43,7 @@ function offScreen(cam, at, reach) {
 
 // The colours a particle passes through as it ages, first to last, in the light of the moment. Flame and
 // sparks give their own light, so they burn in the day's colours by night too.
-let SMOKE, SOOT, FOAM, SPRAY, CHIPS, CLOTH;
+let SMOKE, SOOT, FOAM, SPRAY, CHIPS, CLOTH, CLODS, DUST;
 const FIRE = [DAY.gold[3], DAY.gold[2], DAY.fire[2], DAY.fire[1], DAY.red[2], DAY.red[1]];
 const EMBER = [DAY.fire[2], DAY.fire[1], DAY.red[2], DAY.red[1]];
 /** Take the particles' colours from the palette now in use. */
@@ -54,6 +54,17 @@ function tint() {
   SPRAY = [R.white[5], R.white[5], R.sea[5]];
   CHIPS = [[R.wood[6], R.wood[4]], [R.wood[4], R.wood[2]], [R.wood[2], R.wood[1]]];
   CLOTH = { player: [R.canvas[3], R.canvas[2], R.canvas[1]], enemy: [R.dusk[3], R.dusk[2], R.dusk[1]] };
+  // What a ball throws up from the island: sand off the beach, earth and leaves from the jungle, chips of rock.
+  CLODS = {
+    sand: [[R.beach[2], R.beach[1]], [R.beach[1], R.beach[0]], [R.beach[4], R.beach[3]]],
+    wood: [[R.jungle[4], R.jungle[3]], [R.beach[1], R.beach[0]], [R.turf[3], R.turf[2]]],
+    rock: [[R.reef[4], R.reef[3]], [R.reef[3], R.reef[2]], [R.reef[2], R.reef[1]]],
+  };
+  DUST = {
+    sand: [R.beach[4], R.beach[3], R.beach[2], R.beach[2], R.beach[1]],
+    wood: [R.beach[2], R.beach[1], R.beach[1], R.beach[0], R.jungle[1]],
+    rock: [R.reef[5], R.reef[4], R.reef[4], R.reef[3], R.reef[2]],
+  };
 }
 tint();
 onRelight(tint);
@@ -214,6 +225,44 @@ export class Effects {
     const hitLike = { x: e.x, y: e.y, h: 3, vx: 0, vy: 0 };
     this.hit(hitLike);
     this.hit(hitLike);
+    this.splash(e.x, e.y);
+  }
+
+  /** A ball striking the island (`e.ground`: 'sand', 'wood' or 'rock'): clods and a cloud of dust, less for grape. */
+  landHit(e) {
+    const clods = CLODS[e.ground] ?? CLODS.sand;
+    const dust = DUST[e.ground] ?? DUST.sand;
+    const small = e.ammo === 'grape';
+    const sp = Math.hypot(e.vx, e.vy) || 1;
+    const dx = e.vx / sp;
+    const dy = e.vy / sp;
+    const z = Math.max(0.3, e.h);
+    for (let i = 0, n = small ? 3 : 14; i < n; i++) {
+      this.emit({
+        kind: 'chip', x: e.x, y: e.y, z, vx: dx * rand(0, 8) + rand(-8, 8), vy: dy * rand(0, 8) + rand(-8, 8), vz: rand(10, 24),
+        life: rand(0.7, 1.2), size: rand(0.6, small ? 0.7 : 1.2), cols: clods[i % clods.length], gravity: 45,
+      });
+    }
+    // The dust hangs a moment in a little cloud of motes and drifts off down the wind.
+    for (let i = 0, n = small ? 3 : 12; i < n; i++) {
+      const a = Math.random() * TAU;
+      const r = rand(0.5, 3);
+      this.emit({
+        kind: 'dust', x: e.x + Math.cos(a) * r * 0.5, y: e.y + Math.sin(a) * r * 0.5, z: z + rand(0, 1.5), vx: Math.cos(a) * r + dx * 2, vy: Math.sin(a) * r + dy * 2, vz: rand(2, 6),
+        life: rand(0.9, 1.6), size: rand(2, 3.2), endSize: rand(1, 1.6), cols: dust, drag: 1.6, wind: 0.5, gravity: 3,
+      });
+    }
+  }
+
+  /** A hull driven onto the shore (`e.ground`): spray and splinters off a rock, sand flung up off the beach. */
+  ashore(e) {
+    const hitLike = { x: e.x, y: e.y, h: 2, vx: 0, vy: 0 };
+    if (e.ground === 'rock') {
+      this.hit(hitLike);
+      this.landHit({ ...hitLike, ground: 'rock', h: 1 });
+    } else {
+      this.landHit({ ...hitLike, ground: e.ground, h: 0.5 });
+    }
     this.splash(e.x, e.y);
   }
 

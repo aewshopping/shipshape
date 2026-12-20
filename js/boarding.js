@@ -21,7 +21,7 @@
 // her (`commission`: she hoists his colours and fights as one of his ships)
 // or scuttle her (`scuttle`).
 
-import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO } from './config.js';
+import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN } from './config.js';
 import { hullGap, hullsApart, toLocal } from './hitbox.js';
 import { fitness } from './shipboard.js';
 import { rand, lerp, clamp01 } from './util.js';
@@ -266,6 +266,7 @@ export class Boarding {
     this.links = [];
     this.fights = [];     // men fighting hand to hand, one against one: { sides: [[a], [b]], deck, t }
     this.rafts = [];      // { id, x, y, vx, vy, men, age }
+    this.land = null;     // the island lying off the battle (`Island`, chart.js), if any: boats pull round it, rafts fetch up on it
     this.throwing = new Map(); // ship and target -> seconds her grapplers have stood ready at the rail
     this.meets = new Map(); // each pair's meeting place, as last judged (#meeting)
     // Parties of hands crossing between ships: { id, team, from, to, men, mode ('swing' or 'boat'),
@@ -1396,7 +1397,7 @@ export class Boarding {
     const d = Math.hypot(dest.x - boat.x, dest.y - boat.y);
     const lead = Math.min(2, d / TRANSFER.boatSpeed);
     const v = dest.velocity;
-    const want = Math.atan2(dest.y + v.y * lead - boat.y, dest.x + v.x * lead - boat.x);
+    const want = this.#skirt(boat, Math.atan2(dest.y + v.y * lead - boat.y, dest.x + v.x * lead - boat.x));
     const off = Math.atan2(Math.sin(want - boat.heading), Math.cos(want - boat.heading));
     const most = TRANSFER.boatTurn * dt;
     boat.heading += Math.max(-most, Math.min(most, off));
@@ -1420,6 +1421,36 @@ export class Boarding {
       events.push({ type: 'boatFouled', ship: at, boat, x: boat.x, y: boat.y });
     }
     this.#alongside(op, at, events);
+  }
+
+  /**
+   * The heading her cox steers for `want`, the way to her goal, with the island in the way: the nearest to it that
+   * keeps open water ahead (`TERRAIN.boatLook`), turning the same way round the shore as she began (`boat.skirt`)
+   * until the way to her goal is open again.
+   */
+  #skirt(boat, want) {
+    const land = this.land;
+    if (!land || land.far(boat.x, boat.y, TERRAIN.boatLook + TERRAIN.boatRoom)) {
+      boat.skirt = 0;
+      return want;
+    }
+    const open = (a) => [0.5, 1].every((f) => land.clearance(boat.x + Math.cos(a) * TERRAIN.boatLook * f, boat.y + Math.sin(a) * TERRAIN.boatLook * f) > TERRAIN.boatRoom);
+    if (open(want)) {
+      boat.skirt = 0;
+      return want;
+    }
+    // The side she turns to: the one she's already rounding the shore by, else the nearer to her heading.
+    const side = boat.skirt || (Math.sin(want - boat.heading) < 0 ? -1 : 1);
+    for (let k = 1; k <= 11; k++) {
+      for (const sign of [side, -side]) {
+        const a = want + sign * k * (Math.PI / 12);
+        if (open(a)) {
+          boat.skirt = sign;
+          return a;
+        }
+      }
+    }
+    return want;
   }
 
   /** The boat at `dest`'s side: her people go up it, to join her or to fight for her. */
@@ -1657,6 +1688,12 @@ export class Boarding {
       r.age += dt;
       r.x += r.vx * dt;
       r.y += r.vy * dt;
+      // Fetched up on the shore or a rock, she lies there.
+      if (this.land && !this.land.far(r.x, r.y) && this.land.clearance(r.x, r.y) < 1) {
+        r.x -= r.vx * dt;
+        r.y -= r.vy * dt;
+        r.vx = r.vy = 0;
+      }
       const k = Math.exp(-RAFT.drift * dt);
       r.vx *= k;
       r.vy *= k;

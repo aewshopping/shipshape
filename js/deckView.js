@@ -76,7 +76,10 @@ const REPAIR = {
 const times = (f) => `×${Number(f.toFixed(2))}`;
 const sameOrder = (a, b) => a.length === b.length && a.every((d, i) => d === b[i]);
 /** The duties her captain can order: the oars only on a ship that has them, the sails on one with masts. */
-const shownDuties = (b) => b.duties.filter((d) => (d !== 'oars' || b.plan.benches.length) && (d !== 'rigging' || b.masts.length));
+/** The duties her crew orders list: only those she has the gear for (oars, masts, a wheel, pumps, guns). */
+const shownDuties = (b) => b.duties.filter((d) => (d !== 'oars' || b.plan.benches.length) && (d !== 'rigging' || b.masts.length)
+  && (d !== 'helm' || b.plan.wheel) && ((d !== 'pumps' && d !== 'pumpRepair') || b.pumps.length)
+  && ((d !== 'activeGuns' && d !== 'idleGuns') || b.guns.length));
 const handsText = (n) => (n === 1 ? '1 hand' : `${n} hands`);
 /** Seconds of work left, short enough for a badge: 1s to 99s, then whole minutes. */
 const clockText = (s) => (s < 99.5 ? `${Math.max(1, Math.ceil(s))}s` : `${Math.round(s / 60)}m`);
@@ -282,8 +285,10 @@ export class DeckView {
     else if (ship.captured) alert = '⚑ Carried by boarders';
     else if (ship.struck) alert = '⚑ Struck her colours';
     else if (boarders) alert = `⚔️ ${boarders} boarder${boarders === 1 ? '' : 's'} on deck!`;
-    else if (!b.helm.hand) alert = '☸ Nobody at the helm!';
-    else if (!b.workingPumps && (b.inflow > 0.05 || b.water > 0.5)) alert = '💧 Both pumps wrecked!';
+    else if (!b.helmed) alert = '☸ Nobody at the helm!';
+    else if (b.pumps.length && !b.workingPumps && (b.inflow > 0.05 || b.water > 0.5)) {
+      alert = `💧 ${b.pumps.length === 1 ? 'Pump' : b.pumps.length === 2 ? 'Both pumps' : 'All pumps'} wrecked!`;
+    }
     else if (ship.lash) {
       alert = ship.lash.ram ? '💥 Locked by the ram' : '⚓ Grappled';
       cls = 'warn';

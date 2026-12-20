@@ -19,7 +19,10 @@ export class DeckPlan {
    * `bowGuns` (her bow guns, each `{ x, y, weight }`, firing ahead; none on the frigate), `benches` (where her
    * rowers sit, each `{ id, x, y }`, the middle ones first; none on a sailing ship),
    * `masts` (as `MASTS`, `area` and `steer` shares of her own), `pumps` (as `HOLD.pumps`), `helm` (as `HELM`),
-   * `rig` (a key of `RIGS`: how her masts are rigged, for the painters), `deck` (as `DECK`; a hull may have no
+   * `rig` (a key of `RIGS`: how her masts are rigged, for the painters), `open` (an open boat: no deck, bowsprit
+   * or figurehead, thwarts at her benches), `wheel` (false for a boat steered by her oars, with no helm to man),
+   * `nets` (a fishing boat's gear about her deck, for the painters), `canvas` (her sails' ramp, if not her side's),
+   * `deck` (as `DECK`; a hull may have no
    * `hatch` or `grating`), `rigging` (as `RIGGING`), `hold` (her capacity), `bowEdge`, and where marksmen line the
    * rail (`railFrom`, `railTo`).
    */
@@ -27,6 +30,10 @@ export class DeckPlan {
     Object.assign(this, form);
     this.bowGuns ??= [];
     this.benches ??= [];
+    this.open ??= false;
+    this.wheel ??= true;
+    this.nets ??= false;
+    this.canvas ??= null;
     /**
      * How high her side stands out of the water against a frigate's (`top` over `HULL.top`): the gun captains lay
      * their shot at her and her waterline lies in proportion to it, so a low gunboat is struck and holed as a
@@ -209,7 +216,7 @@ export const FRIGATE_PLAN = new DeckPlan({
  * length and beam), her deck's fittings moved with them, and her guns, masts and pumps where her design puts them.
  * `flush` for a hull with no raised quarterdeck or forecastle.
  */
-export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow = [], oars = 0, masts, rig, pumps, hold, flush }) {
+export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow = [], oars = 0, masts, rig, pumps, hold, flush, open = false, wheel = true, helmAt = null, nets = false, canvas = null }) {
   const sx = length / SHIP.length;
   const sy = beam / SHIP.beam;
   const F = HULL.lines;
@@ -220,9 +227,11 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
   const ox = own.stern / F.stern; // how her lines stretch fore and aft against the frigate's
   const oy = own.beam / F.beam;
   const outline = lines ? outlineOf(own) : HULL.outline.map(([x, y]) => [x * sx, y * sy]);
-  const helm = { x: HELM.x * ox, stand: HELM.stand * ox };
-  const hatch = clearOf({ x: DECK.hatch.x * ox, l: DECK.hatch.l * ox, w: DECK.hatch.w * oy }, masts, pumps, helm);
-  const grating = clearOf({ x: DECK.grating.x * ox, l: DECK.grating.l * ox, w: DECK.grating.w * oy }, masts, pumps, helm, hatch);
+  // Her wheel where the frigate's would be, stretched to her, unless her hull sets it elsewhere (`helmAt`).
+  const helm = helmAt == null ? { x: HELM.x * ox, stand: HELM.stand * ox } : { x: helmAt, stand: helmAt + (HELM.stand - HELM.x) * ox };
+  // An open boat has no deck over her: no hatch, no grating, only her bottom boards and thwarts.
+  const hatch = open ? null : clearOf({ x: DECK.hatch.x * ox, l: DECK.hatch.l * ox, w: DECK.hatch.w * oy }, masts, pumps, helm);
+  const grating = open ? null : clearOf({ x: DECK.grating.x * ox, l: DECK.grating.l * ox, w: DECK.grating.w * oy }, masts, pumps, helm, hatch);
   const xs = masts.map((m) => m.x);
   const yard = Math.max(0, ...masts.map((m) => m.yard));
   return new DeckPlan({
@@ -238,6 +247,10 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
     rig,
     pumps,
     helm,
+    open,
+    wheel,
+    nets,
+    canvas,
     deck: flush
       ? { quarterdeck: -Infinity, forecastle: Infinity, ladders: [], ladderRun: DECK.ladderRun, hatch, grating }
       : {

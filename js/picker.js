@@ -34,8 +34,8 @@ const BARS = [
 ];
 const TEAMS = ['player', 'enemy'];
 
-/** Men a tap of the crew stepper adds or takes away: fewer on a small or oared hull. */
-const crewStep = (d) => (HULLS[d.hull].oars || HULLS[d.hull].length < 20 ? 2 : 5);
+/** Men a tap of the crew stepper adds or takes away: fewer on a small or oared hull, one at a time in an open boat. */
+const crewStep = (d) => (HULLS[d.hull].open ? 1 : HULLS[d.hull].oars || HULLS[d.hull].length < 20 ? 2 : 5);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
@@ -242,8 +242,10 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
       </div></div>`;
     // Her length goes by her ports (or her oars), so that's what the stepper counts.
     let out = stepper('len', 'Ship length', `Shorten her by ${unit}`, `Lengthen her by ${unit}`);
-    if (h.oars) {
+    if (h.slide) {
       out += `<div class="pick-ctl"><span class="pick-lab">Guns</span><p class="pick-fixed">An extra heavy slide gun ahead${h.flank ? `, ${h.flank} heavy guns beside it` : ''}</p></div>`;
+    } else if (h.oars || !h.ports) {
+      out += '<div class="pick-ctl"><span class="pick-lab">Guns</span><p class="pick-fixed">None</p></div>';
     } else {
       out += stepper('guns', 'Guns', 'Two fewer guns', 'Two more guns');
       out += `<div class="pick-ctl wide"><span class="pick-lab">Gun weight</span><div class="pick-choice">${Object.entries(GUN_WEIGHTS).filter(([, w]) => !w.slideOnly).map(([k, w]) =>
@@ -263,7 +265,7 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
     out('len').textContent = `${Math.round(st.length)}`;
     btn('len', -1).disabled = d.extra <= lo;
     btn('len', 1).disabled = d.extra >= hi;
-    if (!h.oars) {
+    if (!h.oars && h.ports) {
       out('guns').textContent = `${d.guns}`;
       btn('guns', -1).disabled = d.guns <= 0;
       btn('guns', 1).disabled = d.guns >= 2 * st.ports;
@@ -287,10 +289,14 @@ function notes(d, st, wind) {
   const out = [];
   const guns = (d.guns ?? 0) + st.plan.bowGuns.length;
   const fast = Math.round(st.turnAtMaxSpeed * DEG);
+  const armed = guns ? plural(guns, 'gun') : 'No guns';
   out.push(h.oars
-    ? `${plural(guns, 'gun')}. Pivots on the spot under oars; turns ${fast}° a turn at full speed.`
-    : `${plural(guns, 'gun')}. Turns ${Math.round(st.turnAtMinSpeed * DEG)}° a turn at her slowest, ${fast}° at full speed.`);
+    ? `${armed}. Pivots on the spot under oars; turns ${fast}° a turn at full speed.`
+    : `${armed}. Turns ${Math.round(st.turnAtMinSpeed * DEG)}° a turn at her slowest, ${fast}° at full speed.`);
   if (st.sailSpeed && st.oarSpeed) out.push(`Under sail ${st.sailSpeed.toFixed(1)}, under oars ${st.oarSpeed.toFixed(1)}.`);
+  if (h.open) out.push('An open boat: no pump, so her hands bail, and no helm: she steers by her oars.');
+  if (h.nets) out.push('A fishing boat: broad and bluff, built to carry her nets and catch, not to sail fast.');
+  if (h.role === 'merchant') out.push('A merchantman: a deep hold and few hands.');
   if (wind) {
     const rig = st.rig;
     if (!rig.close) out.push('The wind doesn’t slow her: she rows straight into it.');

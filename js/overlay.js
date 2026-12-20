@@ -248,7 +248,7 @@ export class PlanOverlay {
   }
 
   /** Update the course, ghost and arcs for a command. */
-  setPlan(pose, cmd, { worldPerPx = 1, reload, range = GUNS.range } = {}) {
+  setPlan(pose, cmd, { worldPerPx = 1, reload, range = GUNS.range, land = null } = {}) {
     const end = poseAt(pose, cmd);
     this.endPose = end;
 
@@ -263,6 +263,19 @@ export class PlanOverlay {
     }
     this.samples = samples;
     this.cum = cum;
+    // Where she'd first touch the island's shore or a rock on it (`land`): the course is inked gold from there.
+    this.strike = -1;
+    this.strikeAt = null;
+    if (land && this.ship) {
+      for (let i = 0; i < samples.length; i += 3) {
+        const t = land.touch({ x: samples[i].x, y: samples[i].y, heading: samples[i].heading, plan: this.ship.plan });
+        if (t) {
+          this.strike = i;
+          this.strikeAt = t;
+          break;
+        }
+      }
+    }
 
     this.ghostArcs.setRange(range);
     this.ghostArcs.setPose(end.x, end.y, end.heading);
@@ -410,7 +423,10 @@ export class PlanOverlay {
     ctx.globalAlpha = 1;
   }
 
-  /** The course plotted: a bold dashed line, inked like the ships, stopping short of the ghost. */
+  /**
+   * The course plotted: a bold dashed line, inked like the ships, stopping short of the ghost; gold from where
+   * she'd run onto the island, with a cross on the shore where her hull would strike it.
+   */
   #course(ctx, cam) {
     const s = this.samples;
     if (s.length < 2) return;
@@ -418,24 +434,45 @@ export class PlanOverlay {
     const total = cum[cum.length - 1];
     const start = 16;
     const stop = total - 17;
-    if (stop <= start) return;
-    ctx.beginPath();
-    let first = true;
-    for (let i = 0; i < s.length; i++) {
-      if (cum[i] < start || cum[i] > stop) continue;
-      const p = cam.toScreen(s[i].x, s[i].y);
-      if (first) { ctx.moveTo(p.x, p.y); first = false; } else ctx.lineTo(p.x, p.y);
-    }
+    const strike = this.strike >= 0 ? cum[this.strike] : Infinity;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.setLineDash([14, 9]);
-    ctx.lineWidth = 7.5;
+    const line = (from, to, colour) => {
+      if (to <= from) return;
+      ctx.beginPath();
+      let first = true;
+      for (let i = 0; i < s.length; i++) {
+        if (cum[i] < from || cum[i] > to) continue;
+        const p = cam.toScreen(s[i].x, s[i].y);
+        if (first) { ctx.moveTo(p.x, p.y); first = false; } else ctx.lineTo(p.x, p.y);
+      }
+      ctx.setLineDash([14, 9]);
+      ctx.lineWidth = 7.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = colour;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+    if (stop > start) {
+      line(start, Math.min(stop, strike), '#ffffff');
+      line(Math.max(start, strike), stop, '#ffcf5a');
+    }
+    if (this.strike < 0) return;
+    const p = cam.toScreen(this.strikeAt.x, this.strikeAt.y);
+    const k = 7;
+    ctx.beginPath();
+    ctx.moveTo(p.x - k, p.y - k);
+    ctx.lineTo(p.x + k, p.y + k);
+    ctx.moveTo(p.x + k, p.y - k);
+    ctx.lineTo(p.x - k, p.y + k);
+    ctx.lineWidth = 7;
     ctx.strokeStyle = INK;
     ctx.stroke();
-    ctx.lineWidth = 4.5;
-    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = '#ffcf5a';
     ctx.stroke();
-    ctx.setLineDash([]);
   }
 }
 

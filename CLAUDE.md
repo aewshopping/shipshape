@@ -37,8 +37,8 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; the plan and its reasons are in `PLANS/ship-types.md`). A
   design (`designOf(hull, changes)`: `hull`, one of `HULLS`; `extra` gun ports or rowing benches longer; `gunWeight`;
@@ -73,7 +73,8 @@ code is expected to match it.
   `plan.top` (6 for the masted hulls, 3.5 a galley, 2.5 a gunboat), so anything measured in height against a hull
   goes by her `plan.freeboard` (`top` over a frigate's): the gun captains' `aimHeight` (`#spawnBall`) and her
   `HOLD.waterline` (`#shot`). Laid for a frigate's side, grape flew clean over a gunboat and half the round shot did.
-* **The helm is a duty.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`):
+* **The helm is a duty.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`, or
+  she has none, `plan.wheel` false: an open boat steered by her oars has no helm slot, and her captain starts idle):
   `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `helm` heads `DUTIES` and the captain may move
   it like any duty; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
   her crew, `c.captain`) takes it whenever he's free; else whoever had it keeps it, else the nearest hand is pulled
@@ -182,7 +183,7 @@ code is expected to match it.
   every man aboard (`raft.men`), each given a place and an attitude for that raft (`planOf`: one hails from a cask,
   drawn over the rest; others sit, slump, lie or reach toward the nearest ship, `toward`); the jury mast and its
   tattered sail stand upright over them, drawn last (`sailSprite`). `boatArt.js` seats her cox and rowers on the thwarts.
-* **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, ships' shadows, fans, arcs, course and ghost, foam,
+* **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, land (`game.land`, `land.js`), ships' shadows, fans, arcs, course and ghost, foam,
   ships, grapple lines, smoke and shot, clouds. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
@@ -240,7 +241,8 @@ code is expected to match it.
   over `BAIL.from` full until below it by `slack`; `#assign` then offers a place for every man (`#bailSpots`, along
   both rails from her middle, then rows further in, each its own target with `bail` set); each man there adds his fitness to `board.bailers`
   (reset every step), and `board.pumping` includes `bailing` (`bailers × BAIL.rate`), so the water, the panel's flow
-  bar (one `bail` block) and the AI all count it. The AI puts the swabbers among its saving duties when sinking.
+  bar (one `bail` block) and the AI all count it. The AI puts the swabbers among its saving duties when sinking. A
+  hull with no pump (the rowing boat) starts bailing from `BAIL.open` instead.
 * **Oars** (`OARS` in `config.js`). A galley or gunboat has `plan.benches` (an oar each, the middle pair first) and
   `stats.rowers`, the men she was built to row with. The `oars` duty puts a `rower` at each bench a pair at a time;
   `board.rowing` sums the fitness of those at them, and `ship.rowFrac` is that against her rowers. Her speed is
@@ -438,6 +440,26 @@ code is expected to match it.
   orders. `beginPlanning` `prune`s each line (a lost flagship's place goes to the first ship astern that isn't a
   ship left to her captain). The fleet card (`deck.command`, `#moveToFleet`, `#dissolve`) is the condition panel's sub-view; the
   cards' tabs order a fleet's ships together (`tabShips`, `group`).
+* **Less martial ships** (the last three `HULLS`). A hull may be `open` (an open boat: `plan.open`, no hatch,
+  grating, bowsprit, lantern or ensign, only a boat's pennant at her transom, thwarts drawn at her benches; `deckAt`,
+  `#colours`, `drawLight`), `helm: false` (`plan.wheel` false), `pumps: 0`, `ports: 0` (no guns, however long she's
+  built: `portsOf`), with her own `bench` length, `longest`, fixed `berths`, a deep `hold` (× her deck's area) and
+  `ballast` (mass carried low amidships, cargo or fish). The condition panel lists only the duties she has the gear for
+  (`shownDuties`). A hull with `nets` (`plan.nets`, the trawler: bluff lines of her own, broad for her length) is
+  painted with a fisherman's gear in her deck picture (`gearAt`, `GEAR` in `sprites.js`: a beam trawl along her
+  starboard rail, its net hung over her side with floats on its hem, the cod end heaped on her port quarter, baskets of
+  fish, lobster pots stacked on her port bow and their buoy; to starboard, inboard of the beam, boxes of fish, the
+  warp coiled down and the capstan); it's only for the look of her, with no order to use it. A hull's `helmAt` (a
+  share of her length, as a mast's `x`) and `pumpsAt` set her wheel and pumps where her masts leave room for them (the
+  trawler's mizzen stands just forward of her binnacle, her pump to starboard beside it): no mast may stand over a
+  wheel, binnacle, helmsman or pump, nor the helmsman right at her taffrail, at any length she's built. A hull's `canvas` (`plan.canvas`, the trawler's
+  `tan`) is the ramp of her sails whoever sails her (`sailOf`), not her side's `SAIL_RAMP`. **Roles**
+  (`role` on the hull, `roleOf` in `ai.js`): `planEnemyMove` hands a `boat`, `fishing` or `merchant` ship that isn't
+  keeping station in a line to `goAbout` (`SHY`): a boat lies quiet (`SHY.idle`), a trawler works a ground about
+  where she started at a crawl (`fishingSpot`, `FISH`), a merchantman holds her course on passage (`SHY.passage`); with an enemy
+  ship or boat within her range (`SHY.near`, `FISH.near`, a merchant's `GUNS.range`) she runs, scoring
+  sea room, her `exposure` to his guns and stem, and a lean toward her escape zone (`SHY.home`). She never grapples
+  or boards unless lashed (`peaceable`), and `planTransfers` sends no parties to an enemy from her.
 * **Left to her captain** (`ship.robot`; once called the robot captain, still so in the code). The player may hand any of his ships to the computer (`deck.command.robot`, not a
   flagship). It plans her at Set Sail (`#robotOrders`, in `endPlanning` before the two-player stash) with
   `planEnemyMove` and `planTransfers`, knowing his other ships' courses (`planned`) and nothing of the enemy's; in a
@@ -453,15 +475,15 @@ code is expected to match it.
   `SQUADRON_MAX` (16) a side and each side its own number, checked by `savedDesign`, named in `SHIP_NAMES` and chosen
   in the shipyard screen, `picker.js` via `ui.showShips` and `game.#pickShips`, opened from the Muster screen: a
   squadron's list, a row a ship, with − and + and **Make every ship**, and a ship's card; `weather`, `'day'` or
-  `'night'`; and `wind`, on or off) comes from the Muster for Battle
+  `'night'`; `wind`, on or off; and `terrain`, whether an island lies off the battle) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (her design's, `new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.sailHands`, which scales with it. `board.strikeAt` doesn't: it's `CREW.strikeFrac` of her
   type's crew as built (`stats.standardCrew`), and it's set against `handsAtHome` (`boarding.js`: her side's men
   standing on her deck, and her own on a ship she's lashed to; never those in a boat or on another deck). Names are the players' own
   text: set them with `textContent`, never as markup. The report has duel and fleet forms (`#duelLines`/
-  `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings (terrain is greyed out
-  there for now) belong in `game.settings` and that screen.
+  `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings belong in
+  `game.settings` and that screen.
 * **Night** (`settings.weather`). Night is the day's art under a moonlit palette, not new art: `NIGHT` in
   `palette.js` is every ramp of `DAY` put through `moonlit` (greyed toward its brightness, tinted by `MOON`, the sea
   ramps darker by `DIM`), and `RAMPS` is the live set that every painter reads. `game.#light` calls `relight` at the
@@ -506,6 +528,28 @@ code is expected to match it.
   The first two are tiles painted once at first need (`paintLie`, `paintSwell`, about 0.1 s on a desktop) and laid
   over the screen as repeating patterns, stretched and blended (they are the one part of the map drawn smooth
   rather than as pixel art), so they cost three fills a frame.
+* **Terrain.** How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
+  water over the land, rock, performance, and what the owner turned down) is in `TERRAIN.md`: read it before drawing
+  any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`. The island
+  (`settings.terrain`) is two things. **The rules' island** (`chart.js`, `TERRAIN` in `config.js`): its heights
+  (`islandChart`, a grid every unit, about a quarter of a second, made once and kept), its rocks (`islandRocks`:
+  awash and skerries, each an ellipse with a height) and a coarse distance-to-land field (`clearance`), in its own
+  frame (`BOUNDS`); `placeIsland` lays it clear of every deployment and escape zone, and an `Island` (`game.island`,
+  `combat.land`, `boarding.land`) answers in world units: `height`, `top` (how high what stands there rises, for
+  shot: the beach, the jungle from `woodFrom`, a rock), `ground`, `screened` (land higher than a muzzle between two
+  points), `touches`/`touch` (where a hull lies on the land or a rock, and the way off). `Combat.#ashore` (after
+  `#collisions`, and again after `#keepApart` with no blows) puts a ship back in the water, takes off her way into
+  the land (`bringTo`, `shareMomentum`'s half for one ship) and, on a fresh blow (`contacts` key `'shore'`), stoves
+  her in as a ram from a hull of endless weight (`TERRAIN.give`, by `rock` or `sand`): event `ashore`. While
+  `contacts` has `'shore'` she can warp her head round at `turnAtMinSpeed` (`Ship.step`). A ball lower than
+  `top` strikes it (`landHit`, with `ground`); `#chooseAim` and `#atBoats` skip a line `screened`, and `arcTarget`/
+  `bears` take the island too. The AI (`island` in `planEnemyMove`, `memo.island`) scores sea room (`seaRoom`:
+  ashore, near, and a second look for a move that leaves no way off) and passes it to `shotValue`. Boats pull round
+  it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch (`setPlan`'s `land`).
+  **The painted island** is `land.js`: made once a light at first need from the same chart and rocks (`buildMap`, a
+  step at a time between frames; `onRelight` drops it), and drawn over the sea through a camera shifted into its
+  frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. Shoals, draught and
+  grounding (stage 2 of the plan) aren't built: the hard edge is the waterline and the rocks.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
   `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
   of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a
@@ -624,6 +668,10 @@ There is no test suite. Check changes in two ways.
      in 40 tries, the boarders losing about 31 men to 12). Every fight is one on one, so numbers don't swamp the
      defender's edge. 40 against 25 carries her about half the time, in about 8 turns; 40 against 20 about 8 times
      in 10 (before repellers held their places, about 7 in 10 and nearly always); a fight lasts 3–4.5 s;
+   * the less martial ships (AI against AI): a rowing boat, trawler or fluyt never wins against a man-of-war, but a
+     rowing boat or trawler usually gets clear away from a gunboat or sloop (a trawler from a gunboat about 8 times in
+     10, a frigate 7 in 10 and the handier sloop half the time; 30 duels each), a fluyt from a sloop, and a gunboat can't catch a fluyt; a frigate runs a fluyt down and sinks or takes her in 20 to 35 turns. Two peaceable ships
+     never fight, so such a battle is never decided;
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
      (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a
      unit inside it); passing head to head at 8 each (16 a second), every time, at about 20; at 12 each (24 a

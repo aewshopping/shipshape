@@ -127,7 +127,7 @@ export class ShipView {
    * It goes down with her.
    */
   drawLight(ctx, cam, time) {
-    if (this.gone || this.hidden) return;
+    if (this.gone || this.hidden || this.ship.plan.open) return; // an open boat carries no lantern
     const s = this.ship;
     const lx = lanternX(s.plan);
     const x = s.x + Math.cos(s.heading) * lx;

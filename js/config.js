@@ -110,6 +110,33 @@ export const RIGS = Object.freeze({
   none: Object.freeze({ name: 'none', drive: 0, hands: 0, turn: 1, close: 0, foul: 0 }),
 });
 
+/**
+ * How the computer works a fishing boat (`role: 'fishing'`). She works a ground `ground` units about where she
+ * started, making for one spot in it after another at `pace` (units a second, a trawler's crawl), a new spot once
+ * she's within `reach` of it or has tried for `turns` turns, until an enemy ship or boat comes within `near` units;
+ * then she runs.
+ */
+export const FISH = Object.freeze({
+  ground: 100,
+  reach: 30,
+  turns: 8,
+  pace: atPace(7),
+  near: 160,
+});
+
+/**
+ * What the computer captain of a ship that is no man-of-war (`role` on her hull) does. A boat lies quiet, barely
+ * making way (`idle`, a share of her best speed), until an enemy ship or boat comes within `near` units; then she
+ * pulls away from it. A merchantman holds her course on passage at `passage` of her best speed until an enemy comes
+ * within gunshot. Running from an enemy, any of them leans toward her own escape zone by `home` of score a unit.
+ */
+export const SHY = Object.freeze({
+  near: 110,
+  idle: 0.15,
+  passage: 0.8,
+  home: 0.1,
+});
+
 /** The wind, when the battle settings turn it on. */
 export const WIND = Object.freeze({
   cap: 0.7,             // the most it may take off any ship's sail speed, dead into it; the oars never feel it
@@ -144,6 +171,17 @@ export const SLIDE = Object.freeze({ weight: 'extraHeavy', flank: 'heavy', arcHa
  * may mount bow chasers; `flush` if she has no raised quarterdeck or forecastle; `top` how high her hull stands out of
  * the water if not `HULL.top` (a ball passing higher misses her); `lines` her own lines where they
  * aren't the frigate's stretched to her length and beam; and the design she's offered as (`start`).
+ * Rarer: `bench`, the length a rowing bench takes if not her waist shared out; `longest` against `SHIPYARD.longest`;
+ * `open`, an open boat with no deck (no hatch, grating or bowsprit); `helm: false`, steered by her oars with no wheel
+ * or helmsman; `helmAt`, where her wheel stands (a share of her length from her middle, as a mast's `x`) if
+ * not where the frigate's would be, and `pumpsAt`, her pumps (each a share of her length, a share of her half-beam
+ * to starboard, and its turn, as `HOLD.pumps`) if not where `SHIPYARD.pumpSpots` puts them, to keep both clear of
+ * her masts; `berths`, her fixed berths if not `SHIPYARD.berths`; `hold`, her hold against her deck's area (a
+ * merchantman's is deep); `ballast`, the weight (in frigates) of what she carries low amidships besides her guns,
+ * crew and spars (cargo, fish, ballast); `nets`, a fishing boat's nets, carried heaped and draped about her; `canvas`, the
+ * ramp of her sails if not her side's (`SAIL_RAMP`, sprites.js), as a fisherman's tanned; and `role`, what the computer
+ * captain makes of her when she's no man-of-war: a `boat` lies quiet and pulls away from trouble, a `fishing` boat
+ * trawls her ground until an enemy comes near, a `merchant` holds her course on passage (ai.js).
  */
 const mast = (name, x, area, steer, yard) => Object.freeze({ name, x, area, steer, yard });
 const SQUARE_RIG = Object.freeze([
@@ -179,6 +217,30 @@ export const HULLS = Object.freeze({
     pumps: 1, oars: 32, slide: true, flank: 2, flush: true, top: 3.5,
     lines: Object.freeze({ stern: -11.4, transom: 1.6, run: 4, beam: 2.8, shoulder: 2, stem: 12.6, fine: 1.6 }),
     start: Object.freeze({ crew: 48 }),
+  }),
+  // Less martial craft. A ship's boat, pulled by oars alone: an open boat with no deck, wheel, pump or gun, steered
+  // by her oars and bailed by hand. A sailing trawler, a bluff, beamy ketch
+  // with her nets heaped on deck and her sails tanned against the salt. A Dutch fluyt, a merchantman
+  // built to carry: a broad, deep hold under a narrow stern, a short rig and few hands, a gun or two against pirates.
+  rowboat: Object.freeze({
+    name: 'Rowing boat', length: 7.5, beam: 2.6, masts: Object.freeze([]), rig: 'none', pumps: 0, oars: 4, bench: 1.5, longest: 1.6,
+    open: true, helm: false, berths: 2, flush: true, top: 1.5, role: 'boat',
+    lines: Object.freeze({ stern: -3.5, transom: 0.7, run: 2, beam: 1.3, shoulder: 0, stem: 4, fine: 1.4 }),
+    start: Object.freeze({ crew: 6 }),
+  }),
+  trawler: Object.freeze({
+    name: 'Trawler', length: 19, beam: 7.8,
+    masts: Object.freeze([mast('Mainmast', 0.1, 0.28, 0.6, 3.6), mast('Mizzen', -0.24, 0.12, 0.4, 2.2)]), rig: 'fore',
+    pumps: 1, ports: 0, flush: true, top: 4, helmAt: -0.365, pumpsAt: Object.freeze([Object.freeze([-0.225, 0.44, 0])]), nets: true, canvas: 'tan', ballast: 0.2, role: 'fishing',
+    lines: Object.freeze({ stern: -8.9, transom: 2.9, run: 3.2, beam: 3.9, shoulder: 2.4, stem: 9.8, fine: 4.2 }),
+    start: Object.freeze({ crew: 8 }),
+  }),
+  fluyt: Object.freeze({
+    name: 'Fluyt', length: 30, beam: 8.4,
+    masts: Object.freeze([mast('Foremast', 0.2, 0.22, 0.45, 4.6), mast('Mainmast', -0.04, 0.28, 0.25, 5.4), mast('Mizzen', -0.27, 0.1, 0.3, 3.2)]),
+    rig: 'square', pumps: 2, ports: 2, hold: 1.7, ballast: 0.3, role: 'merchant',
+    lines: Object.freeze({ stern: -14.6, transom: 1.6, run: 13, beam: 4.2, shoulder: 4, stem: 15.4, fine: 2.6 }),
+    start: Object.freeze({ gunWeight: 'light', guns: 4, crew: 16 }),
   }),
 });
 
@@ -408,6 +470,7 @@ export const CUT_AWAY = Object.freeze({
  */
 export const BAIL = Object.freeze({
   from: 0.85,           // share of her hold full above which her swabbers start bailing...
+  open: 0.05,           // ...or, in a boat with no pump, as soon as she has shipped this much: buckets are all she has
   slack: 0.02,          // ...and how far below it the water must fall before they stop (so they don't keep downing buckets)
   rate: 0.028,          // water per second each whole man bails: a ship of the line's four pumps (2.8) over a hundred men
                         // (a man at a pump throws 0.35, twelve times as much)
@@ -744,4 +807,31 @@ export const DEPLOY = Object.freeze({
 export const ESCAPE = Object.freeze({
   gap: 150,             // units of open water between the back of her side's deployment zone and its escape zone
   depth: 60,            // units: how deep the escape zone is drawn (the water beyond it counts as well)
+});
+
+/**
+ * The island (`chart.js`, `settings.terrain`). Its shore is a hard edge: no hull goes over the waterline drawn on
+ * the chart, nor through a rock standing in the sea, and a ship driven onto either strikes as if she had rammed a hull
+ * that never gives. Shot strikes whatever stands higher than the ball: the beach, the jungle or a rock.
+ */
+export const TERRAIN = Object.freeze({
+  give: 2,              // how readily a hull gives to the land: twice what she gives to an equal ship (`giveTo`), as
+                        // to a hull of endless weight, so she takes the whole blow herself
+  rock: 1,              // share of that blow that holes her on a rock or a skerry...
+  sand: 0.2,            // ...and on the beach, where she drives up onto the sand and only strains her seams
+  beach: 1.2,           // units: how high the beach stands over the water, for shot (a ball skims over it)...
+  wood: 9,              // ...and the jungle and the high ground behind it, the trees' height (it stops a ball)
+  woodFrom: 0.15,       // the chart's height where the jungle begins behind the beach
+  grassFrom: 0.1,       // ...and where the sand gives way to grass (a ball there throws up earth, not sand)
+  lineStep: 3,          // units between the points a gun captain looks along his line of fire for land in the way
+  field: 4,             // units a side of the cells of the chart's distance-to-land field (the AI's sea room)
+  // The AI's seamanship: score lost for a move that runs her ashore, for each unit she comes within `near` units
+  // of the land (`margin`), and for one that leaves no turn next time that keeps her off (`trap`: hard over either
+  // way or straight on, every one runs her ashore).
+  ashore: 3000,
+  margin: 14,
+  near: 30,
+  trap: 1500,
+  boatLook: 12,         // units ahead a boat's cox looks for the shore, to pull round it...
+  boatRoom: 2.5,        // ...keeping this much water between her and it
 });

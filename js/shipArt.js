@@ -21,7 +21,7 @@ import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
   ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, SCAR, HOLE,
-  ENSIGN, PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
+  ENSIGN, PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
 import { drawMan, drawFallen, dotColour, viewFor } from './crewArt.js';
 
@@ -244,7 +244,7 @@ export class ShipArt {
     ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X + ux * RIG_SHADOW, Y + uy * RIG_SHADOW, rot, d);
     this.#rig(ctx, ship, K, K.extras, K.rigShadow[0], K.rigShadow[1]);
-    if (!ship.struck && ship.side) {
+    if (!ship.struck && ship.side && !ship.plan.open) {
       ShipArt.#frame(ctx, X + ux * FLAG_SHADOW, Y + uy * FLAG_SHADOW, rot, d);
       const F = ART.colours;
       const [ex, ey] = this.#ensignAt(K);
@@ -382,11 +382,20 @@ export class ShipArt {
     return [Math.round(K.ensign[0] * U) - ENSIGN.w + 1, Math.round(K.ensign[1] * U) - ENSIGN.h + 1];
   }
 
-  /** Her ensign at her port quarter and pennant at the mainmast head (or her only mast's), in her colours (her captor's, for a prize), fluttering; hauled down when she strikes. */
+  /**
+   * Her ensign at her port quarter and pennant at the mainmast head (or her only mast's), in her colours (her
+   * captor's, for a prize), fluttering; hauled down when she strikes. An open boat flies only a boat's pennant from
+   * her transom, as the boats that carry hands between ships do.
+   */
   #colours(ctx, ship, rail, K) {
     if (ship.struck || !ship.side) return;
     const F = ART.colours;
     const row = F.row[rail];
+    if (ship.plan.open) {
+      const f = this.#flagFrame(ship) % BOAT_PENNANT.frames;
+      ctx.drawImage(F.atlas, F.boatX + f * BOAT_PENNANT.w, row, BOAT_PENNANT.w, BOAT_PENNANT.h, Math.round(ship.plan.lines.stern * U) - BOAT_PENNANT.w + 1, -1, BOAT_PENNANT.w, BOAT_PENNANT.h);
+      return;
+    }
     const [ex, ey] = this.#ensignAt(K);
     ctx.drawImage(F.atlas, this.#flagFrame(ship) * ENSIGN.w, row, ENSIGN.w, ENSIGN.h, ex, ey, ENSIGN.w, ENSIGN.h);
     const main = ship.board.masts[K.pennant];
@@ -676,10 +685,12 @@ export class ShipArt {
       const [px, py] = at(x, out * (ship.plan.halfWidth(x) - PILE_AT.inboard));
       standing.push({ sp: F.pile, px, py });
     }
-    // The wheel turns its face to the screen as her heading comes round toward up or down it.
-    const across = Math.abs(Math.sin(rot));
-    const [wx, wy] = at(ship.plan.helm.x, 0);
-    standing.push({ sp: F.wheel[across < 0.38 ? 0 : across < 0.85 ? 1 : 2], px: wx, py: wy });
+    // The wheel turns its face to the screen as her heading comes round toward up or down it. A boat has none.
+    if (ship.plan.wheel) {
+      const across = Math.abs(Math.sin(rot));
+      const [wx, wy] = at(ship.plan.helm.x, 0);
+      standing.push({ sp: F.wheel[across < 0.38 ? 0 : across < 0.85 ? 1 : 2], px: wx, py: wy });
+    }
     standing.sort((a, q) => a.py - q.py);
     for (const { c, sp, px, py } of standing) {
       if (sp) {

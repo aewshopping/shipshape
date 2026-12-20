@@ -20,7 +20,7 @@ export function designOf(hull = 'frigate', changes = {}) {
 
 /** Length gained or lost a step: a gun port's room on a sailing hull, a rowing bench's on an oared one. */
 export function lengthStep(h) {
-  return h.oars ? OARS.waist * h.length / (h.oars / 2 - 1) : Y.port;
+  return h.bench ?? (h.oars ? OARS.waist * h.length / (h.oars / 2 - 1) : Y.port);
 }
 
 /** The steps a hull may be shortened (negative) or lengthened by. */
@@ -28,7 +28,7 @@ export function lengthRange(h) {
   const step = lengthStep(h);
   return [
     Math.ceil(-(1 - Y.shortest) * h.length / step - 1e-9),
-    Math.floor((Y.longest - 1) * h.length / step + 1e-9),
+    Math.floor(((h.longest ?? Y.longest) - 1) * h.length / step + 1e-9),
   ];
 }
 
@@ -46,11 +46,12 @@ export function oarsOf(design) {
 
 /**
  * Her gun ports a side, a port's room apart about her middle, nearest the middle first: guns fill them from the
- * middle outward. None on an oared hull, whose guns are in her bow.
+ * middle outward. None on an oared hull, whose guns are in her bow, nor on one built with none (a fishing boat
+ * lengthened is only a longer fishing boat).
  */
 export function portsOf(design) {
   const h = HULLS[design.hull];
-  if (h.oars) return [];
+  if (h.oars || !h.ports) return [];
   const L = lengthOf(design), mid = 0.5 * L / F.length, n = h.ports + (design.extra ?? 0);
   return Array.from({ length: n }, (_, i) => mid + (i - (n - 1) / 2) * Y.port)
     .sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid) || q - p);
@@ -84,8 +85,9 @@ function measure(design) {
   const cloth = h.masts.reduce((sum, m) => sum + m.area, 0) * (B / F.beam);
   const drive = cloth * rig.drive;
   const gun = GUN_WEIGHTS[design.gunWeight] ?? GUN_WEIGHTS.light;
-  // Her mass, and her load: the same with each gun weighed by how far it stands from her middle.
-  let mass = Y.hullMass * area + Y.sparMass * cloth + Y.manMass * design.crew;
+  // Her mass, and her load: the same with each gun weighed by how far it stands from her middle. What she carries
+  // low amidships (cargo, fish, ballast) weighs as her hull does.
+  let mass = Y.hullMass * area + Y.sparMass * cloth + Y.manMass * design.crew + (h.ballast ?? 0);
   let load = mass;
   const weigh = (x, m) => { mass += m; load += m * reach(x, L); };
   const ports = portsOf(design);
@@ -100,14 +102,16 @@ function measure(design) {
   const gunHands = stations.length * gun.crew + (design.bow ? CHASER.crew : 0) + (h.slide ? slide.crew : 0)
     + (h.flank ?? 0) * flank.crew;
   const sailHands = h.masts.length ? Math.max(1, Math.round(rig.hands * cloth)) : 0;
-  const working = gunHands + HOLD.pumpCrew * h.pumps + sailHands + Y.helm;
+  // An open boat is steered by her oars: nobody stands at a helm.
+  const working = gunHands + HOLD.pumpCrew * h.pumps + sailHands + (h.helm === false ? 0 : Y.helm);
   const oars = oarsOf(design);
   const rowers = Math.max(0, Math.min(oars, design.crew - working));
   const pull = rowers * Y.rowPull;
   return {
     h, rig, L, B, area, cloth, drive, mass, load, stations, ports: ports.length, oars, rowers, pull,
     gunHands, sailHands, hands: working + oars,
-    berths: Math.floor(Y.berths + Y.berthArea * area + oars),
+    // An open boat has no berths below, only her thwarts and stern sheets: fewer fixed than a decked hull.
+    berths: Math.floor((h.berths ?? Y.berths) + Y.berthArea * area + oars),
     sail: drive ? drive ** Y.speedDrive * (F.beam / B) ** Y.speedBeam * mass ** -Y.speedMass : 0,
     oar: pull ? Y.oarSpeed * (pull / mass) ** (1 / 3) * (L / Y.oarLength) ** 0.25 : 0,
     gather: (drive + Y.rowDrive * pull) / mass * (1 + Y.small) / (area + Y.small),
@@ -147,7 +151,7 @@ export function deriveStats(design) {
     turnAtMaxSpeed: Math.min(Y.turnCap, SHIP.turnAtMaxSpeed * turn),
     gather: SHIP.accel * (m.gather / YARDSTICK.gather), // her acceleration before any cap: lightening her raises it
     handy: turn, // her turning against the frigate's, before any cap
-    hold: HOLD.capacity * m.area,
+    hold: HOLD.capacity * m.area * (m.h.hold ?? 1),
     mass: m.mass,
     load: m.load,
     spars: Y.sparMass * m.cloth, // the weight of her masts and spars, each mast's by its share of her canvas
@@ -222,7 +226,9 @@ export function planOf(design) {
   const ox = L / F.length;
   const canvas = h.masts.reduce((sum, m) => sum + m.area, 0) || 1;
   const steer = h.masts.reduce((sum, m) => sum + m.steer, 0) || 1;
-  const spots = h.pumps === 2 ? HOLD.pumps : Y.pumpSpots[h.pumps] ?? HOLD.pumps.slice(0, h.pumps);
+  const spots = h.pumpsAt
+    ? h.pumpsAt.map(([x, y, turn]) => [x * F.length, y * F.beam / 2, turn]) // her own, set against the frigate's frame
+    : h.pumps === 2 ? HOLD.pumps : Y.pumpSpots[h.pumps] ?? HOLD.pumps.slice(0, h.pumps);
   plan = shapedPlan({
     key,
     length: L,
@@ -236,8 +242,13 @@ export function planOf(design) {
     masts: h.masts.map((m) => ({ name: m.name, x: m.x * L, area: m.area / canvas, steer: m.steer / steer, yard: m.yard })),
     rig: h.masts.length ? h.rig : 'none',
     pumps: spots.map(([x, y, turn]) => [x * ox, y * (h.beam / F.beam), turn]),
-    hold: HOLD.capacity * (L / F.length) * (h.beam / F.beam),
+    hold: HOLD.capacity * (L / F.length) * (h.beam / F.beam) * (h.hold ?? 1),
     flush: !!h.flush,
+    open: !!h.open,
+    wheel: h.helm !== false,
+    helmAt: h.helmAt == null ? null : h.helmAt * L,
+    nets: !!h.nets,
+    canvas: h.canvas ?? null,
   });
   PLANS.set(key, plan);
   return plan;

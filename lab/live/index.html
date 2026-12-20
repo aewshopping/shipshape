@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shipshape: tropic terrain, live</title>
+<meta name="claude:search" content="Shipshape terrain test: a tropical island with beaches, surf, shallows, reefs, jungle and palms, drawn live in pixel art with frigates firing broadsides, and a performance readout.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script type="importmap">{ "imports": { "game/": "./js/" } }</script>
+<style>
+  :root { --gold: #ffd23a; --ink: #0b1a33; --panel: rgba(8, 20, 44, 0.78); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0e3a85; color: #e9edf5;
+    font: 15px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-user-select: none; user-select: none; }
+  canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  #hud { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; max-width: min(430px, calc(100% - 16px));
+    background: var(--panel); border-radius: 10px; padding: 8px 10px; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace;
+    pointer-events: none; }
+  #hud .big { font: 600 18px/1.2 ui-monospace, Menlo, Consolas, monospace; color: #fff; }
+  #hud .big b { color: var(--gold); }
+  #hud .dim { color: #a7b0c4; }
+  #hud canvas { display: block; width: 100%; height: 34px; margin: 4px 0; }
+  #hud.small .more { display: none; }
+  #bar { position: fixed; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; gap: 6px;
+    justify-content: center; flex-wrap: wrap; padding: 0 8px; }
+  #bar button, #layers button { min-width: 44px; height: 44px; padding: 0 12px; border-radius: 10px; border: 0;
+    background: var(--panel); color: #e9edf5; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+  #bar button:active, #layers button:active { transform: translateY(1px); }
+  #bar button.on, #layers button.on { background: #8c5a12; color: #fff38a; }
+  #layers { position: fixed; right: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 52px); display: none;
+    flex-direction: column; gap: 6px; background: var(--panel); padding: 8px; border-radius: 12px; }
+  #layers.open { display: flex; }
+  #layers button { text-align: left; background: rgba(255, 255, 255, 0.06); }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center; background: #0e3a85; }
+  #loading .track { width: 240px; height: 10px; border-radius: 5px; background: rgba(255,255,255,0.15); overflow: hidden; }
+  #loading .fill { height: 100%; width: 0; background: var(--gold); }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">
+  <div class="big"><b id="fps">–</b> fps · <span id="ms">–</span> ms</div>
+  <canvas id="graph"></canvas>
+  <div id="layersline"></div>
+  <div class="more">
+    <div id="counts" class="dim"></div>
+    <div id="zoom" class="dim"></div>
+    <div id="build" class="dim"></div>
+  </div>
+</div>
+<div id="layers">
+  <button data-layer="tiles" class="on">Tile cache (off: all live)</button>
+  <button data-layer="ground" class="on">Ground and shallows</button>
+  <button data-layer="water" class="on">Surf and ripples</button>
+  <button data-layer="tufts" class="on">Tufts and cracks</button>
+  <button data-layer="sprites" class="on">Trees and rocks</button>
+  <button data-layer="shadows" class="on">Their shadows</button>
+  <button data-layer="ships" class="on">Ships</button>
+  <button data-layer="men" class="on">Sailors</button>
+  <button data-layer="fx" class="on">Smoke and shot</button>
+</div>
+<div id="bar">
+  <button id="b-ships" title="How many ships are fighting">Ships 4</button>
+  <button id="b-follow" title="Follow a ship (tap again for the next)">Follow</button>
+  <button id="b-out" title="Draw the glass back">−</button>
+  <button id="b-in" title="Close in">+</button>
+  <button id="b-pause" title="Pause the action">Pause</button>
+  <button id="b-mount" title="Choose how the rocky ground is drawn">Granite</button>
+  <button id="b-layers" title="Turn layers off to see what each costs">Layers</button>
+  <button id="b-hud" title="Show more or less of the readout">Stats</button>
+</div>
+<div id="loading"><div id="what">Charting the soundings</div><div class="track"><div class="fill" id="fill"></div></div></div>
+
+<script type="module">
+import { Sea } from 'game/sea.js';
+import { CameraRig } from 'game/camera.js';
+import { settleScale, ART_UNIT as U } from 'game/pixels.js';
+import { buildMap, drawGround, drawMountain, drawWater, drawTufts, drawSprites, TileCache, BOUNDS } from './terrain.js';
+import { Fleet, Effects, bakeShips } from './ships.js';
+
+const $ = (id) => document.getElementById(id);
+const scene = $('scene'), ctx = scene.getContext('2d');
+const graph = $('graph'), gctx = graph.getContext('2d');
+let W = 1, H = 1, dpr = 1;
+const cam = new CameraRig();
+
+/** Size the canvas to the window at the screen's own pixels. */
+function resize() {
+  dpr = Math.min(3, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  scene.width = Math.round(W * dpr); scene.height = Math.round(H * dpr);
+  graph.width = Math.round(graph.clientWidth * dpr) || 300; graph.height = Math.round(34 * dpr);
+  cam.dpr = dpr;
+  cam.setViewport(W, H);
+}
+window.addEventListener('resize', resize);
+resize();
+
+const map = await buildMap((f, what) => { $('fill').style.width = `${Math.round(f * 100)}%`; $('what').textContent = what; });
+const shipMs = bakeShips();
+$('loading').remove();
+const sea = new Sea();
+sea.blow = 0.55;
+const fx = new Effects();
+const fleet = new Fleet(map, fx);
+let count = 4;
+fleet.muster(count);
+
+// Start trained on the southern fight, along the island's south shore: a pixel of art at least a screen pixel.
+const start = settleScale(Math.max(H / 200, U / dpr), dpr);
+Object.assign(cam, { x: 120, y: 55, scale: start });
+cam.goal = { x: 120, y: 55, scale: start };
+const M = 150;
+cam.bounds = { minX: BOUNDS.minX + M, minY: BOUNDS.minY + M, maxX: BOUNDS.maxX - M, maxY: BOUNDS.maxY - M };
+
+const st = map.stats, tm = st.times;
+$('build').textContent = `map built in ${Math.round(tm.total + shipMs)} ms (chart ${Math.round(tm.chart)}, ground ${Math.round(tm.ground)}, `
+  + `trees ${Math.round(tm.sprites)}, planting ${Math.round(tm.scatter)}, surf ${Math.round(tm.surf)}, ships ${Math.round(shipMs)}) · `
+  + `${st.mb.toFixed(1)} MB of pictures · ground ${st.ground} texels · ${st.items} trees and rocks · ${st.coast} surf points`;
+
+// ---------------------------------------------------------------- the controls
+const layers = { tiles: true, ground: true, water: true, tufts: true, sprites: true, shadows: true, ships: true, men: true, fx: true };
+const tiles = new TileCache(map);
+for (const b of document.querySelectorAll('#layers button')) b.onclick = () => {
+  layers[b.dataset.layer] = !layers[b.dataset.layer];
+  b.classList.toggle('on', layers[b.dataset.layer]);
+  tiles.clear();
+};
+$('b-layers').onclick = () => { $('layers').classList.toggle('open'); $('b-layers').classList.toggle('on'); };
+$('b-hud').onclick = () => $('hud').classList.toggle('small');
+if (W < 500) $('hud').classList.add('small');
+const COUNTS = [2, 4, 6, 8, 12];
+$('b-ships').onclick = () => {
+  count = COUNTS[(COUNTS.indexOf(count) + 1) % COUNTS.length];
+  fleet.muster(count); fleet.balls = [];
+  $('b-ships').textContent = `Ships ${count}`;
+  following = -1; cam.follow && cam.unwatch(); $('b-follow').classList.remove('on');
+};
+let following = -1;
+$('b-follow').onclick = () => {
+  following = (following + 1) % (fleet.ships.length + 1);
+  if (following === fleet.ships.length) { following = -1; cam.unwatch(); $('b-follow').classList.remove('on'); $('b-follow').textContent = 'Follow'; return; }
+  cam.watch(fleet.ships[following]);
+  $('b-follow').classList.add('on');
+  $('b-follow').textContent = `Follow ${following + 1}`;
+};
+// The three kinds of rocky ground to choose between: (?mountain=lava) picks one at the start.
+const STYLES = ['Granite', 'Lava', 'Strata'];
+const pickMountain = (k) => {
+  if (!map.mountains) return;
+  map.mountain = map.mountains[k];
+  $('b-mount').textContent = STYLES[k];
+  tiles.clear();
+};
+let mountainNo = Math.max(0, STYLES.map((n) => n.toLowerCase()).indexOf(new URLSearchParams(location.search).get('mountain')));
+pickMountain(mountainNo);
+$('b-mount').onclick = () => pickMountain((mountainNo = (mountainNo + 1) % STYLES.length));
+$('b-in').onclick = () => cam.zoomAt(1.5, W / 2, H / 2);
+$('b-out').onclick = () => cam.zoomAt(1 / 1.5, W / 2, H / 2);
+let paused = false;
+$('b-pause').onclick = () => { paused = !paused; $('b-pause').classList.toggle('on', paused); $('b-pause').textContent = paused ? 'Resume' : 'Pause'; };
+
+// Drag to look about, pinch or wheel to zoom: the game's own glass.
+const touches = new Map();
+scene.addEventListener('pointerdown', (e) => { scene.setPointerCapture(e.pointerId); touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+const lift = (e) => touches.delete(e.pointerId);
+scene.addEventListener('pointerup', lift);
+scene.addEventListener('pointercancel', lift);
+scene.addEventListener('pointermove', (e) => {
+  const t = touches.get(e.pointerId);
+  if (!t) return;
+  if (touches.size === 1) {
+    cam.panBy(e.clientX - t.x, e.clientY - t.y);
+    if (following >= 0) { following = -1; $('b-follow').classList.remove('on'); $('b-follow').textContent = 'Follow'; }
+  } else if (touches.size === 2) {
+    const [a, b] = [...touches.values()];
+    const o = a === t ? b : a;
+    const d0 = Math.hypot(t.x - o.x, t.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y);
+    const mx = (e.clientX + o.x) / 2, my = (e.clientY + o.y) / 2;
+    if (d0 > 0) cam.zoomAt(d1 / d0, mx, my);
+    cam.panBy((e.clientX - t.x) / 2, (e.clientY - t.y) / 2, true);
+  }
+  t.x = e.clientX; t.y = e.clientY;
+});
+scene.addEventListener('wheel', (e) => { e.preventDefault(); cam.zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+
+// ---------------------------------------------------------------- the readout
+const NAMES = ['sea', 'terrain', 'water', 'trees', 'ships', 'men', 'fx', 'sim'];
+const avg = Object.fromEntries(NAMES.map((n) => [n, 0]));
+const hist = [];       // the last few seconds' frame times, ms
+let frames = 0, fpsT = 0, fps = 0, worst = 0, worstShown = 0, msShown = 0, counts = {};
+
+/** How long `fn` takes, in ms, kept as a running mean under `name`. */
+function timed(name, fn) {
+  const t0 = performance.now();
+  const r = fn();
+  avg[name] += (performance.now() - t0 - avg[name]) * 0.05;
+  return r;
+}
+
+function readout(dt) {
+  frames++; fpsT += dt;
+  if (fpsT >= 0.5) {
+    fps = frames / fpsT; frames = 0; fpsT = 0;
+    worstShown = worst; worst = 0;
+    msShown = hist.slice(-30).reduce((s, v) => s + v, 0) / Math.min(30, hist.length || 1);
+    $('fps').textContent = Math.round(fps);
+    $('ms').textContent = `${msShown.toFixed(1)} (worst ${worstShown.toFixed(1)})`;
+    $('layersline').textContent = NAMES.map((n) => `${n} ${avg[n].toFixed(2)}`).join(' · ');
+    $('counts').textContent = `in sight: ${counts.sprites ?? 0} tree and rock stamps · ${counts.marks ?? 0} surf and ripple marks · `
+      + `${counts.tufts ?? 0} tufts · ${counts.ships ?? 0} ships · ${fleet.menDrawn} sailors · ${fx.list.length} particles · ${fleet.balls.length} shot · ${fleet.shots} fired, ${fleet.hits} hit`;
+    const ap = (cam.scale * dpr) / U;
+    $('zoom').textContent = `${(W / cam.scale).toFixed(0)} units across · ${ap >= 1 ? ap.toFixed(ap % 1 ? 2 : 0) : `1/${(1 / ap).toFixed(ap < 0.5 ? 0 : 1)}`} screen pixels a pixel of art · ${W}×${H} at ×${dpr}`
+      + (counts.tiles ? ` · tiles: ${counts.tiles.drawn} drawn, ${counts.tiles.missing} still to paint, ${tiles.count} kept, ${tiles.painted} painted in all${tiles.frozen(dpr) ? ' · surf painted still into them' : ''}` : ' · tiles off');
+  }
+  // The graph: a bar a frame, the line at 16.7 ms (60 a second).
+  const gw = graph.width, gh = graph.height;
+  gctx.clearRect(0, 0, gw, gh);
+  const n = Math.min(hist.length, Math.floor(gw / dpr / 2));
+  for (let k = 0; k < n; k++) {
+    const v = hist[hist.length - n + k];
+    const h = Math.min(gh, (v / 33.3) * gh);
+    gctx.fillStyle = v > 16.7 ? '#ea3a2e' : v > 8 ? '#ffd23a' : '#31cf7c';
+    gctx.fillRect(k * 2 * dpr, gh - h, dpr * 1.5, h);
+  }
+  gctx.fillStyle = 'rgba(255,255,255,0.35)';
+  gctx.fillRect(0, gh / 2, gw, Math.max(1, dpr / 2));
+}
+
+// ---------------------------------------------------------------- the frame
+let last = performance.now(), clock = 0, simClock = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  const t0 = performance.now();
+  clock += dt;
+  timed('sim', () => {
+    if (!paused) { simClock += dt; fleet.update(dt, simClock); fx.update(dt); }
+    cam.update(dt);
+  });
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  timed('sea', () => sea.draw(ctx, cam, W, H, clock, dt));
+  // With the tile cache, the ground, shadows, trees and tufts come from tiles; without it, all drawn live, to compare.
+  timed('terrain', () => {
+    if (layers.tiles) { counts.tiles = tiles.draw(ctx, cam, dpr, layers); return; }
+    counts.tiles = null;
+    if (layers.ground) { drawGround(ctx, cam, map); drawMountain(ctx, cam, map, dpr); }
+    counts.tufts = layers.tufts ? drawTufts(ctx, cam, map, dpr) : 0;
+  });
+  timed('water', () => {
+    const still = layers.tiles && tiles.frozen(dpr);
+    counts.marks = layers.water && !still ? drawWater(ctx, cam, map, clock, dpr) : 0;
+    if (layers.ships) fleet.drawWakes(ctx, cam, dpr, simClock);
+  });
+  timed('trees', () => { counts.sprites = layers.sprites && !layers.tiles ? drawSprites(ctx, cam, map, dpr, layers.shadows) : 0; });
+  timed('ships', () => {
+    fleet.showMen = layers.men;
+    if (!layers.ships) { counts.ships = 0; fleet.menMs = 0; fleet.menDrawn = 0; return; }
+    fleet.drawShadows(ctx, cam);
+    counts.ships = fleet.draw(ctx, cam, dpr);
+  });
+  // The men are drawn between each ship's hull and rig, so their time is taken out of the ships'.
+  avg.men += (fleet.menMs - avg.men) * 0.05;
+  avg.ships -= (fleet.menMs) * 0.05;
+  timed('fx', () => {
+    if (!layers.fx) return;
+    fleet.drawBalls(ctx, cam, dpr);
+    fx.draw(ctx, cam, dpr);
+  });
+  const ms = performance.now() - t0;
+  hist.push(ms); if (hist.length > 400) hist.shift();
+  worst = Math.max(worst, ms);
+  readout(dt);
+  requestAnimationFrame(frame);
+}
+document.body.dataset.ready = '1';
+window.__live = { cam, fleet, fx, map, layers };
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

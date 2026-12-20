@@ -194,9 +194,5 @@ export function canvasOf(words, w, h, into = null, dirty = null) {
   return g.canvas;
 }
 
-/** A steady pseudo-random number in [0, 1) for a cell, so a crest or a splash keeps its place. */
-export function hash(i, j, k = 0) {
-  let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
+// A steady pseudo-random number for a cell: kept in util.js, where the rules (the island's chart) can reach it too.
+export { hash } from './util.js';

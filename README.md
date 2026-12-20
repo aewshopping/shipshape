@@ -110,13 +110,15 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   starts with one frigate of 40 hands (a duel between the Kestrel and the Black Gannet) until you choose otherwise.
 * **Weather.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
   throws a warm light about her quarterdeck, and the guns' flashes light up the smoke. The rules are the same by
-  night. Terrain is greyed out, for later.
+  night.
 * **Wind** (off to begin with). A wind blows from a quarter of its own each battle, the same all battle; the swell,
   the smoke and the clouds go with it. A square-rigger heading within six points (67°) of it loses speed, up to
   70% heading straight into it; a lateen rig is slowed only within 55° (60% at worst), a fore-and-aft rig within 45°
   (53%). Oars never feel it. An arrow under the enemy's card, at the top right, always points the way it blows. While
   you plot her course, another arrow outside her ring points the same way, and a pale band on the ring marks the
   headings that would slow her.
+* **Island** (off to begin with). A tropic island lies off the battle, beside the two fleets and clear of where they
+  deploy: a reef and shallows, a beach, palms, jungle and granite heights. See **The island** below.
 
 ### Ships
 
@@ -136,6 +138,9 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 | Ship of the line | 44 long, 14 heavy guns and two bow chasers, 70 hands, four pumps | slow and ponderous, but she hits hardest and takes the most |
 | Gunboat | 12 long, 16 oars, an extra heavy gun in her bow, 22 hands | slow, but ignores the wind and turns on the spot |
 | Galley | 24 long, a lateen mast and 32 oars, an extra heavy gun and two heavy ones in her bow, 48 hands | a crowd of boarders under oars and sail |
+| Rowing boat | 7½ long, 4 oars, no guns, 6 hands (8 berths; 6 at her shortest) | an open boat: no pump, no helm, and sunk by a single ball |
+| Trawler | 19 long, a fore-and-aft ketch, no guns, 8 hands | a fishing boat: bluff and beamy, slow, and slow to gather way |
+| Fluyt | 30 long, three short square masts, 4 light guns, 16 hands | a merchantman: the deepest hold for her size, but slow and few to defend her |
 
 * **Length.** Build her a gun port a side longer or shorter (a rowing bench, on a galley or gunboat): longer carries
   more guns, hold and berths, but she's slower, gathers way slower and turns wider.
@@ -150,9 +155,11 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   both her shot buttons choose it, in the bow guns' white.
 * **Crew.** Up to her berths. Too few for her guns, sails, pumps and helm and some guns go unmanned; on a galley or
   gunboat the oars get whoever is left.
-* **Oars.** A galley or gunboat is rowed by her hands at the oars: the fewer rowers, the slower she goes. With a
+* **Oars.** A galley, gunboat or rowing boat is rowed by her hands at the oars: the fewer rowers, the slower she goes. With a
   quarter of them pulling she can turn on the spot, even lying still: drag her ring to one side and she swings to
   face it.
+* **The rowing boat** is steered by her oars, so she needs nobody at a helm, and has no pump: as soon as she ships
+  water her hands bail with buckets (the swabbers), which keeps down a small leak but not a shot hole.
 
 ### One player or two
 
@@ -230,7 +237,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   9. rebuilding wrecked pumps
   10. the rigging
   11. swabbers (see below)
-  12. the oars (on a galley or gunboat)
+  12. the oars (on a ship with oars)
   13. muskets, and standing by the idle guns
 
   While grappling, four hands hold the grapples before all of these. You can change the order, the helm's place
@@ -313,7 +320,8 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   red stump.
 * The figures turn gold when they're getting bad and red when they're dangerous.
 * One warning when something is wrong: boarders on her deck, nobody at the helm, her pumps all wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
-* **Crew orders**: the order her hands take up their duties, with how many are at each. You may look over any
+* **Crew orders**: the order her hands take up their duties, with how many are at each (only the duties she has the
+  gear for: a rowing boat has no helm, pumps or guns to list). You may look over any
   ship's, the enemy's too, but change only your own's while you plan: move a duty with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
   men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
   a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
@@ -356,6 +364,23 @@ a flag in her side's colours over her.
   drags them both to a stop, the harder the more she weighs: a ship of the line carries a gunboat on her bows into
   the next turn, while two frigates come to a stop within the turn. Then they work free, unless either ship's
   grapplers have made fast meanwhile.
+
+### The island
+
+* **The shore and the rocks are solid.** No ship sails over the beach or through a rock, whether a skerry standing
+  off the reef or one of the small rocks awash in the shallows over the coral. While you plot her course, it turns
+  gold from where she'd touch, with a cross where her hull would strike.
+* **Running onto it** is like ramming something that never gives: she takes the whole blow herself, and stops. On a
+  rock she's holed below the waterline about as badly as if a ship of her own weight had rammed her with that part of
+  her; driven up the beach at full speed she only strains her seams (a small leak). Brushing along it after, she just
+  loses way.
+* **Getting off.** Brought up against the shore, with no way on her to steer by, she can still swing her head round
+  as fast as she would at steerage way: order her hard over, away from the land, then sail off.
+* **Shot.** A ball that comes lower than whatever stands there strikes it: the beach (just over a unit high), a
+  rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
+  the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
+  the enemy.
+* The computer's captains keep off the island and know it stops shot.
 
 ### Boarding
 
@@ -403,6 +428,11 @@ a flag in her side's colours over her.
 * **The computer** grapples only with half as many hands again as you, boards only with a fifth more, and otherwise
   stands to repel. It strikes when lashed to you and badly outnumbered on its own deck. With every gun gone it runs you
   aboard if it has a tenth more hands, and otherwise runs for its escape zone.
+* **The computer's peaceable ships** never seek a fight. Its rowing boats lie quiet, barely making way, and pull
+  away from any of your ships or boats that comes near. Its trawlers work their fishing ground at a crawl, and
+  run when you come near. Its fluyts hold their course on passage until you
+  come within gunshot, then run. Running, each keeps out of your arcs and leans toward its escape zone; each still
+  fires as she bears if she has guns, stands to repel boarders, and strikes like any other.
 
 ### Sending hands across
 
@@ -444,11 +474,13 @@ All code is plain ES modules in `js/`:
 | `ship.js` | Ship state (speed, top speed from canvas, flooding and crew), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
-| `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions, sinking and striking |
+| `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), sinking and striking |
+| `chart.js` | The island as the rules know it: its heights, rocks and sea room, where it lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
+| `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
@@ -472,4 +504,4 @@ Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `combat`, `
 
 ## Version 1 scope
 
-One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in six kinds of ship, with or without a wind. There are no islands or rocks.
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle (no shoals to ground on yet, nor tides).

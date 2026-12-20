@@ -346,6 +346,22 @@ export const WIND = paint(16, 12, rows([
   '................',
 ], { c: CANVAS.lit, d: CANVAS.shade }));
 
+/** An island: a palm on a low cay of sand, the sea round it. */
+export const ISLAND = paint(16, 12, rows([
+  '........gg......',
+  '.....ggGGGGgg...',
+  '....g...t...gg..',
+  '........t.......',
+  '.......t........',
+  '.......t........',
+  '...sssssssss....',
+  '.sSSSSSSSSSSSs..',
+  'wwwwwwwwwwwwwwww',
+  '..WWWW....WWWW..',
+  '................',
+  '................',
+], { g: '#9be07a', G: '#4ea648', t: WOOD.body, s: '#ffe6a3', S: '#e6a553', w: WATER.body, W: WATER.lit }));
+
 /**
  * The wind's arrow, flying the way the wind blows, a feathered tail upwind: drawn by hand flying east, east by
  * south and south-east, and turned or flipped about the diagonal for the other thirteen of sixteen points, so every

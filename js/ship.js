@@ -385,6 +385,13 @@ export class Ship {
         } else {
           this.turnRate = planned > 1e-6 && helmed ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
         }
+        // Brought up on the island's shore or a rock, with no way on her to steer by, her people back the sails
+        // and warp her head round on a line, as fast as she'd come round with steerage way: the way she's ordered
+        // to turn, so she can come off it.
+        if (helmed && this.contacts.has('shore')) {
+          const warp = (cmd.v ?? Math.sign(cmd.turn)) * (this.stats.turnAtMinSpeed / TURN_TIME) * steer;
+          if (Math.abs(warp) > Math.abs(this.turnRate)) this.turnRate = warp;
+        }
       }
       this.along += v * dt;
       // Lashed or locked to the other ship, she has her to bring round as well.
@@ -513,11 +520,11 @@ export function inArc(pose, side, tx, ty, range = GUNS.range) {
   return cos >= Math.cos(arcOf(side)) ? d : -1;
 }
 
-/** First hull point of `target` that lies in the arc, or null. */
-export function arcTarget(pose, side, targetPose, range = GUNS.range) {
+/** First hull point of `target` that lies in the arc (and, with an island, `land`, isn't hidden behind it), or null. */
+export function arcTarget(pose, side, targetPose, range = GUNS.range, land = null) {
   for (const p of hullPoints(targetPose)) {
     const d = inArc(pose, side, p.x, p.y, range);
-    if (d >= 0) return { ...p, dist: d };
+    if (d >= 0 && !land?.screened(pose.x, pose.y, p.x, p.y)) return { ...p, dist: d };
   }
   return null;
 }
