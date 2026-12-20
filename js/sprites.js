@@ -319,7 +319,9 @@ function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
  * along the hem every `cork`; the cod end heaped on her port quarter (`heap`: middle and half-lengths); baskets of
  * the catch in her waist (`baskets`, each `r` across); and lobster pots stacked on her port bow (`pots`: the forward
  * inboard corner of the stack, `cols` fore and aft by `rows` across, each `w` long and `h` wide, `gap` between),
- * with a marker buoy (`buoy`) beside them.
+ * with a marker buoy (`buoy`) beside them; and on her starboard side, inboard of the beam, the trawl's warp coiled
+ * down (`coil`) by the capstan that hauls it (`capstan`, each middle and radius), and boxes of the catch (`boxes`, each
+ * middle, `box` its length and breadth).
  */
 const GEAR = Object.freeze({
   from: -0.14, to: 0.28, beam: 0.3, inboard: 0.75, head: 0.5, drape: 0.8, loop: 1.6, cork: 0.8,
@@ -327,6 +329,9 @@ const GEAR = Object.freeze({
   baskets: Object.freeze([[-0.035, -0.62], [0.025, -0.68], [-0.005, -0.4]]), r: 0.65,
   pots: Object.freeze({ x: 0.39, y: -0.05, cols: 2, rows: 2, w: 1.65, h: 1.2, gap: 0.15 }),
   buoy: Object.freeze({ x: 0.17, y: -0.6, r: 0.42 }),
+  coil: Object.freeze({ x: 0.131, y: 0.49, r: 0.7 }),
+  capstan: Object.freeze({ x: 0.215, y: 0.47, r: 0.65 }),
+  boxes: Object.freeze([[-0.132, 0.47], [-0.07, 0.47]]), box: Object.freeze([1.05, 0.95]),
 });
 
 /**
@@ -412,6 +417,36 @@ function gearAt(P, i, j, lx, ly, sx, sy, hw) {
     const band = Math.abs(lx - (mid + GEAR.buoy.x * len)) < 0.12;
     const lit = ((lx - (mid + GEAR.buoy.x * len)) * sx + (ly - GEAR.buoy.y * L.beam) * sy) / GEAR.buoy.r;
     return band ? ['white', lit > 0 ? 5 : 3] : ['red', lit > 0.3 ? 3 : lit < -0.3 ? 1 : 2];
+  }
+  // The warp, coiled down flat: rings of hemp, lit on the sunward side, the dark of the deck at its heart.
+  const W = GEAR.coil;
+  const wx = lx - (mid + W.x * len);
+  const wy = ly - W.y * L.beam;
+  const wr = Math.hypot(wx, wy);
+  if (wr < W.r) {
+    if (wr < 0.15) return ['wood', 1];
+    const ring = Math.floor(wr * U) % 2;
+    const lit = (wx * sx + wy * sy) / wr;
+    return ['canvas', ring ? (lit > 0.3 ? 2 : 1) : 0];
+  }
+  // The capstan: its drum, an iron cap, and four bars across it to heave round on.
+  const Q = GEAR.capstan;
+  const qx = lx - (mid + Q.x * len);
+  const qy = ly - Q.y * L.beam;
+  const qr = Math.hypot(qx, qy);
+  if (qr < Q.r) {
+    if (qr < 0.17) return ['iron', qx * sx + qy * sy > 0 ? 4 : 2];
+    if (qr < 0.4) return qr > 0.28 ? ['wood', 0] : ['wood', qx * sx + qy * sy > 0 ? 3 : 1];
+    if (Math.min(Math.abs(qx - qy), Math.abs(qx + qy)) < 0.13) return ['wood', (qx + qy) * sx > 0 ? 5 : 1];
+  }
+  // Boxes of the catch: a box of boards, the fish silver in it.
+  const [bw, bh] = GEAR.box;
+  for (const [bx, by] of GEAR.boxes) {
+    const dx = lx - (mid + bx * len);
+    const dy = ly - by * L.beam;
+    if (Math.abs(dx) > bw / 2 || Math.abs(dy) > bh / 2) continue;
+    if (Math.abs(dx) > bw / 2 - 0.18 || Math.abs(dy) > bh / 2 - 0.18) return ['wood', dx * sx + dy * sy > 0 ? 5 : 0];
+    return ['white', hash(i, j, 95) < 0.3 ? 5 : (i + j) % 2 ? 3 : 2];
   }
   // Baskets of the catch: a wicker rim, the fish silver within, catching the light.
   for (const [bx, by] of GEAR.baskets) {

@@ -448,9 +448,11 @@ code is expected to match it.
   (`shownDuties`). A hull with `nets` (`plan.nets`, the trawler: bluff lines of her own, broad for her length) is
   painted with a fisherman's gear in her deck picture (`gearAt`, `GEAR` in `sprites.js`: a beam trawl along her
   starboard rail, its net hung over her side with floats on its hem, the cod end heaped on her port quarter, baskets of
-  fish, lobster pots stacked on her port bow and their buoy); it's only for the look of her, with no order to use it.
-  A hull's `helmAt` (a share of her length, as a mast's `x`) sets her wheel where her masts leave room for it (the
-  trawler's, aft of her mizzen): no mast may stand over her wheel, binnacle or helmsman, at any length she's built. A hull's `canvas` (`plan.canvas`, the trawler's
+  fish, lobster pots stacked on her port bow and their buoy; to starboard, inboard of the beam, boxes of fish, the
+  warp coiled down and the capstan); it's only for the look of her, with no order to use it. A hull's `helmAt` (a
+  share of her length, as a mast's `x`) and `pumpsAt` set her wheel and pumps where her masts leave room for them (the
+  trawler's mizzen stands just forward of her binnacle, her pump to starboard beside it): no mast may stand over a
+  wheel, binnacle, helmsman or pump, nor the helmsman right at her taffrail, at any length she's built. A hull's `canvas` (`plan.canvas`, the trawler's
   `tan`) is the ramp of her sails whoever sails her (`sailOf`), not her side's `SAIL_RAMP`. **Roles**
   (`role` on the hull, `roleOf` in `ai.js`): `planEnemyMove` hands a `boat`, `fishing` or `merchant` ship that isn't
   keeping station in a line to `goAbout` (`SHY`): a boat lies quiet (`SHY.idle`), a trawler works a ground about
@@ -645,8 +647,8 @@ There is no test suite. Check changes in two ways.
      defender's edge. 40 against 25 carries her about half the time, in about 8 turns; 40 against 20 about 8 times
      in 10 (before repellers held their places, about 7 in 10 and nearly always); a fight lasts 3–4.5 s;
    * the less martial ships (AI against AI): a rowing boat, trawler or fluyt never wins against a man-of-war, but a
-     rowing boat or trawler usually gets clear away from a gunboat or sloop (a trawler 8 times in 10), and a trawler
-     from a frigate 6 in 10 (taken the rest), a fluyt from a sloop, and a gunboat can't catch a fluyt; a frigate runs a fluyt down and sinks or takes her in 20 to 35 turns. Two peaceable ships
+     rowing boat or trawler usually gets clear away from a gunboat or sloop (a trawler from a gunboat about 8 times in
+     10, a frigate 7 in 10 and the handier sloop half the time; 30 duels each), a fluyt from a sloop, and a gunboat can't catch a fluyt; a frigate runs a fluyt down and sinks or takes her in 20 to 35 turns. Two peaceable ships
      never fight, so such a battle is never decided;
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
      (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a

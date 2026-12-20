@@ -226,7 +226,9 @@ export function planOf(design) {
   const ox = L / F.length;
   const canvas = h.masts.reduce((sum, m) => sum + m.area, 0) || 1;
   const steer = h.masts.reduce((sum, m) => sum + m.steer, 0) || 1;
-  const spots = h.pumps === 2 ? HOLD.pumps : Y.pumpSpots[h.pumps] ?? HOLD.pumps.slice(0, h.pumps);
+  const spots = h.pumpsAt
+    ? h.pumpsAt.map(([x, y, turn]) => [x * F.length, y * F.beam / 2, turn]) // her own, set against the frigate's frame
+    : h.pumps === 2 ? HOLD.pumps : Y.pumpSpots[h.pumps] ?? HOLD.pumps.slice(0, h.pumps);
   plan = shapedPlan({
     key,
     length: L,
