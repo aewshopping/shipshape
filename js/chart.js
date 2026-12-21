@@ -4,24 +4,23 @@
 // rules ask it only a few things: is this land, how high does it stand, which way is
 // open water, and is there land between two points. The painter (`land.js`) draws the
 // same heights and the same rocks, so what a captain sees is what his keel will find.
-// No DOM here: it runs in Node with the rest of the rules.
+// Every island is made from a recipe, and every recipe from a chart code (`recipeOf`): the same code, the same
+// island, in any browser, so a battle can be refought. No DOM here: it runs in Node with the rest of the rules.
 
-import { hash, clamp01, rand } from './util.js';
-import { TERRAIN, GUNS } from './config.js';
+import { hash, clamp01, streamOf } from './util.js';
+import { TERRAIN, GUNS, WIND } from './config.js';
 import { hullPolygon } from './hitbox.js';
 
-/** The island's own frame: where it's charted, before it's laid off a battle. */
-export const BOUNDS = { minX: -460, minY: -330, maxX: 520, maxY: 480 };
-/** World units between the chart's heights. */
-const CELL = 1;
-/** The chart's height below which the sea is open water, nothing of the land showing. */
-export const OPEN = -0.38;
 /** Units of open water kept between the island (its shallows too) and every deployment and escape zone. */
 const CLEAR = 40;
 /** Units a side of the squares the rocks are kept in, to find those near a point. */
 const ROCK_CELL = 12;
+/** World units between the chart's heights. */
+const CELL = 1;
+/** The chart's height below which the sea is open water, nothing of the land showing. */
+export const OPEN = -0.38;
 
-// ---------------------------------------------------------------- noise and heights
+// ---------------------------------------------------------------- noise
 /** Smooth noise in [0, 1): a hash at each whole point, blended between them. */
 export function vnoise(x, y, seed) {
   const xi = Math.floor(x), yi = Math.floor(y);
@@ -38,20 +37,163 @@ export function fbm(x, y, seed, oct = 4) {
   return s / tot;
 }
 
-const blob = (x, y, cx, cy, rx, ry) => Math.exp(-(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2));
+// ---------------------------------------------------------------- recipes
+/** The island generator's version: a change that would make old chart codes give other islands bumps it. */
+export const CHART_VERSION = 1;
+/** The highest chart code: five figures, easy to read out and type. */
+export const CODE_MAX = 99999;
 
-/** The island, its cays and the bank about them: height above the water, negative below it. */
-export function heightAt(x, y) {
-  const wx = x + 30 * (fbm(x / 70, y / 70, 3, 3) - 0.5), wy = y + 30 * (fbm(x / 70, y / 70, 4, 3) - 0.5);
-  let h = blob(wx, wy, 150, -80, 170, 120) * 1.05 + blob(wx, wy, 40, -150, 90, 60) * 0.8
-    + blob(wx, wy, -150, 95, 42, 26) * 0.75 + blob(wx, wy, -60, 120, 26, 14) * 0.45;
-  h += 0.28 * (fbm(x / 45, y / 45, 7, 3) - 0.5) + 0.08 * (fbm(x / 12, y / 12, 8, 2) - 0.5);
-  return h - 0.6;
+/**
+ * The first island, as it lay before islands came from a code: kept as a recipe to prove the recipes draw it
+ * unchanged. `lobes` are the swells of the bank the land stands on (middle, reach along and across its axis `c`,
+ * `s`, and height), `warp` bends the whole coast, `rough` and `fine` ruffle it, `sea` is the water's height
+ * over the bank, `falloff` how a lobe dies away (`exp`, as the first island did, or `poly`, exact in any browser),
+ * and the rest seed the coral, the rocks over it (`awash`: the coral thick enough for them, `skerries`: how many)
+ * and the painter's scatter (`paint`). `bounds` is the frame it's charted in.
+ */
+export const CLASSIC = {
+  version: 1,
+  lobes: [
+    { x: 150, y: -80, rx: 170, ry: 120, h: 1.05, c: 1, s: 0 }, { x: 40, y: -150, rx: 90, ry: 60, h: 0.8, c: 1, s: 0 },
+    { x: -150, y: 95, rx: 42, ry: 26, h: 0.75, c: 1, s: 0 }, { x: -60, y: 120, rx: 26, ry: 14, h: 0.45, c: 1, s: 0 },
+  ],
+  warp: { amp: 30, scale: 70, seeds: [3, 4] },
+  rough: { amp: 0.28, scale: 45, seed: 7 },
+  fine: { amp: 0.08, scale: 12, seed: 8 },
+  sea: 0.6,
+  falloff: 'exp',
+  coral: 51,
+  awash: { seed: 131, coral: 0.66 },
+  skerries: { seed: 141, coral: 0.55, count: 7 },
+  paint: { wet: 5, jungle: 101, palms: 111, ripples: 31 },
+  bounds: { minX: -460, minY: -330, maxX: 520, maxY: 480 },
+};
+
+/** The most a chart may span, units each way: charting costs time by its area (a quarter second for the first island). */
+const SPAN_MAX = { x: 1100, y: 1000 };
+/** The land an island may have, square units: not a sandbank, nor a continent. */
+const LAND = { min: 14000, max: 80000 };
+
+/** How a lobe dies away from its middle, `q` its distance squared in its own reaches. */
+function falloff(kind, q) {
+  if (kind === 'exp') return Math.exp(-q);
+  // (1 - q/8)^8: near enough exp(-q) where it matters, and only sums and products, so exact in any browser.
+  const t = 1 - q / 8;
+  if (t <= 0) return 0;
+  const t2 = t * t, t4 = t2 * t2;
+  return t4 * t4;
 }
 
-/** Where the coral grows thick on the bank (over about 0.55), and the rocks stand out of it. */
-export const coralAt = (x, y) => fbm(x / 6, y / 6, 51, 3);
+/** The height of a recipe's island at a point of its own frame: above the water, negative below it. */
+export function heightOf(r, x, y) {
+  const W = r.warp;
+  const wx = x + W.amp * (fbm(x / W.scale, y / W.scale, W.seeds[0], 3) - 0.5), wy = y + W.amp * (fbm(x / W.scale, y / W.scale, W.seeds[1], 3) - 0.5);
+  let h = 0;
+  for (const L of r.lobes) {
+    let dx = wx - L.x, dy = wy - L.y;
+    if (L.s !== 0) { const u = dx * L.c + dy * L.s; dy = dy * L.c - dx * L.s; dx = u; }
+    h += falloff(r.falloff, (dx / L.rx) ** 2 + (dy / L.ry) ** 2) * L.h;
+  }
+  h += r.rough.amp * (fbm(x / r.rough.scale, y / r.rough.scale, r.rough.seed, 3) - 0.5) + r.fine.amp * (fbm(x / r.fine.scale, y / r.fine.scale, r.fine.seed, 2) - 0.5);
+  return h - r.sea;
+}
 
+/** A number between `lo` and `hi` from a run of them. */
+const span = (run, lo, hi) => lo + run() * (hi - lo);
+/** A seed for a noise or a scatter, from a run of them. */
+const seedOf = (run) => 1 + Math.floor(run() * 90000);
+/** A direction (`c`, `s`), any way round, made without trigonometry so it's exact in any browser. */
+function bearing(run) {
+  const t = span(run, -1, 1), d = 1 + t * t, c = (1 - t * t) / d, s = (2 * t) / d;
+  return run() < 0.5 ? { c, s } : { c: -c, s: -s };
+}
+
+/**
+ * Where a recipe's island lies and how much land it has: sampled every 4 units over a box generous enough for any
+ * of its swells, the frame (`bounds`) round everything above the open sea with room for the surf and the trees, on
+ * whole multiples of 8 units, and the land (square units).
+ */
+function survey(r) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const L of r.lobes) {
+    if (L.h <= 0) continue;
+    const R = 3 * Math.max(L.rx, L.ry) + r.warp.amp;
+    x0 = Math.min(x0, L.x - R); x1 = Math.max(x1, L.x + R); y0 = Math.min(y0, L.y - R); y1 = Math.max(y1, L.y + R);
+  }
+  x0 = Math.floor(x0 / 4) * 4; y0 = Math.floor(y0 / 4) * 4;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, land = 0;
+  for (let y = y0; y <= y1; y += 4) for (let x = x0; x <= x1; x += 4) {
+    const h = heightOf(r, x, y);
+    if (h <= OPEN) continue;
+    if (h > 0) land += 16;
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  }
+  const pad = 28;
+  return { land, bounds: { minX: Math.floor((minX - pad) / 8) * 8, minY: Math.floor((minY - pad) / 8) * 8, maxX: Math.ceil((maxX + pad) / 8) * 8, maxY: Math.ceil((maxY + pad) / 8) * 8 } };
+}
+
+/**
+ * The recipe a chart code makes: the island's swells (a main one, one to three arms joined to it, and up to three
+ * cays off it), how ragged its coast, how thick its rocks. Each feature draws from a run of its own (`streamOf`), so
+ * a feature added later changes none of these; a recipe that makes too little land, too much, or a chart too wide
+ * to make quickly is drawn again from the same runs, so a code still always ends at the same island.
+ */
+export function recipeOf(code) {
+  const shape = streamOf(code, 'shape'), coast = streamOf(code, 'coast'), rocks = streamOf(code, 'rocks'), paint = streamOf(code, 'paint');
+  const r = {
+    version: CHART_VERSION,
+    code,
+    falloff: 'poly',
+    sea: 0.6,
+    warp: { amp: span(coast, 18, 48), scale: span(coast, 50, 90), seeds: [seedOf(coast), seedOf(coast)] },
+    rough: { amp: span(coast, 0.2, 0.34), scale: span(coast, 35, 55), seed: seedOf(coast) },
+    fine: { amp: span(coast, 0.05, 0.1), scale: 12, seed: seedOf(coast) },
+    coral: seedOf(rocks),
+    awash: { seed: seedOf(rocks), coral: span(rocks, 0.58, 0.72) },
+    skerries: { seed: seedOf(rocks), coral: 0.55, count: Math.floor(span(rocks, 2, 10)) },
+    paint: { wet: seedOf(paint), jungle: seedOf(paint), palms: seedOf(paint), ripples: seedOf(paint) },
+  };
+  for (let tries = 0; ; tries++) {
+    const size = span(shape, 0.65, 1.2), main = bearing(shape);
+    const rx = 165 * size, ry = rx * span(shape, 0.4, 0.85);
+    // A point of the main swell's own frame (its reaches), in the island's.
+    const at = (lx, ly) => ({ x: lx * rx * main.c - ly * ry * main.s, y: lx * rx * main.s + ly * ry * main.c });
+    const lobes = [{ x: 0, y: 0, rx, ry, h: span(shape, 0.95, 1.1), ...main }];
+    // Headlands and arms running out from it...
+    for (let k = 0, n = 1 + Math.floor(shape() * 3); k < n; k++) {
+      const way = bearing(shape), out = span(shape, 0.6, 1.25), arm = rx * span(shape, 0.25, 0.55);
+      lobes.push({ ...at(way.c * out, way.s * out), rx: arm, ry: arm * span(shape, 0.35, 0.9), h: span(shape, 0.75, 1), ...bearing(shape) });
+    }
+    // ...bays bitten into its coast...
+    for (let k = 0, n = Math.floor(shape() * 3); k < n; k++) {
+      const way = bearing(shape), out = span(shape, 0.75, 1.1), bay = rx * span(shape, 0.2, 0.45);
+      lobes.push({ ...at(way.c * out, way.s * out), rx: bay, ry: bay * span(shape, 0.5, 0.9), h: -span(shape, 0.35, 0.7), ...bearing(shape) });
+    }
+    // ...and cays lying off it.
+    for (let k = 0, n = Math.floor(shape() * 4); k < n; k++) {
+      const way = bearing(shape), out = span(shape, 1.3, 2.3), cay = span(shape, 18, 45);
+      lobes.push({ ...at(way.c * out, way.s * out), rx: cay, ry: cay * span(shape, 0.5, 0.8), h: span(shape, 0.45, 0.85), ...bearing(shape) });
+    }
+    r.lobes = lobes;
+    const { land, bounds: B } = survey(r);
+    r.bounds = B;
+    if (tries >= 40) return r;
+    if (B.maxX - B.minX > SPAN_MAX.x || B.maxY - B.minY > SPAN_MAX.y) continue;
+    if (land >= LAND.min && land <= LAND.max) return r;
+  }
+}
+
+/**
+ * The wind a chart code brings, when the battle has one: where it blows from (`from`, radians) and how hard
+ * (`speed`, `WIND.speed`: always 1 for now). Drawn from a run of its own, the quarter first, so a strength drawn
+ * from the code later, after it, leaves every code's quarter where it was.
+ */
+export function windOf(code) {
+  const run = streamOf(code, 'wind');
+  return { from: run() * Math.PI * 2, speed: WIND.speed };
+}
+
+// ---------------------------------------------------------------- the chart
 /** The chart: heights on a grid, read anywhere by blending the four nearest. */
 export class Chart {
   constructor(x0, y0, w, h, cell) {
@@ -69,128 +211,172 @@ export class Chart {
   }
 }
 
-// The same island every battle, charted once (about a quarter of a second on a desktop) and kept.
-let chart = null;
-/** The island's chart, in its own frame, at a height every world unit. */
-export function islandChart() {
-  if (chart) return chart;
-  const B = BOUNDS;
-  chart = new Chart(B.minX, B.minY, B.maxX - B.minX, B.maxY - B.minY, CELL);
-  for (let j = 0; j < chart.ny; j++) for (let i = 0; i < chart.nx; i++) chart.v[j * chart.nx + i] = heightAt(B.minX + i * CELL, B.minY + j * CELL);
-  return chart;
-}
-
-// ---------------------------------------------------------------- the rocks
 /** The rocks awash in the shallows over the coral, a few sizes (radius and height above the water, units)... */
 export const AWASH = Array.from({ length: 6 }, (_, k) => ({ r: 0.7 + k * 0.25, hgt: 0.5 + k * 0.15 }));
 /** ...and the skerries standing off the reef. */
 export const SKERRIES = Array.from({ length: 4 }, (_, k) => ({ r: 3 + k * 0.9, hgt: 2.6 + k * 0.6 }));
-
-/** Call `fn(x, y, r, n)` at a point jittered in each square `step` a side over the chart: a steady scatter. */
-export function scatter(step, seed, fn) {
-  const B = BOUNDS;
-  for (let gy = Math.floor(B.minY / step); gy <= B.maxY / step; gy++) for (let gx = Math.floor(B.minX / step); gx <= B.maxX / step; gx++)
-    fn((gx + hash(gx, gy, seed)) * step, (gy + hash(gx, gy, seed + 1)) * step, hash(gx, gy, seed + 2), Math.abs(gx * 31 + gy * 17));
-}
-
-let rocks = null;
-/**
- * Every rock standing in the sea, in the island's frame: `{ x, y, r, hgt, kind, n }`, `kind` 'awash' or 'skerry'
- * and `n` which of its sizes. Each is an ellipse on the water, `r` along x and three-quarters of it along y.
- */
-export function islandRocks() {
-  if (rocks) return rocks;
-  const ch = islandChart();
-  rocks = [];
-  scatter(3, 131, (x, y, r, n) => {
-    const h = ch.at(x, y);
-    if (h > -0.02 || h < -0.14 || r > 0.45 || coralAt(x, y) < 0.66) return;
-    const k = n % AWASH.length;
-    rocks.push({ x, y, ...AWASH[k], kind: 'awash', n: k });
-  });
-  // The skerries: the first few places off the reef deep enough to stand clear of the coral, and well apart.
-  const spots = [];
-  scatter(9, 141, (x, y, r) => {
-    const h = ch.at(x, y);
-    if (h < -0.3 || h > -0.2 || r > 0.5 || coralAt(x, y) < 0.55) return;
-    if (spots.length < 7 && spots.every((s) => Math.hypot(s.x - x, s.y - y) > 60)) spots.push({ x, y });
-  });
-  spots.forEach((s, k) => rocks.push({ ...s, ...SKERRIES[k % SKERRIES.length], kind: 'skerry', n: k % SKERRIES.length }));
-  return rocks;
-}
 
 /** How far inside a rock's ellipse a point lies (0 at its edge, 1 at its middle), or a negative number outside it. */
 function inRock(rk, x, y) {
   return 1 - Math.hypot((x - rk.x) / rk.r, (y - rk.y) / (rk.r * 0.75));
 }
 
-// ---------------------------------------------------------------- sea room
-let field = null;
 /**
- * How far each square of the chart (`TERRAIN.field` a side) lies from the nearest land or rock, in units, worked
- * out once by sweeping the grid both ways: 0 on the land, and only a cell or so out at the shore.
+ * One island, charted from its recipe in its own frame (`bounds`): its heights, its rocks, its sea room and its
+ * shore, each worked out at first need and kept. The rules' `Island` and the painter (`land.js`) both read it.
  */
-function islandField() {
-  if (field) return field;
-  const ch = islandChart();
-  const B = BOUNDS, c = TERRAIN.field;
-  const nx = Math.ceil((B.maxX - B.minX) / c) + 1, ny = Math.ceil((B.maxY - B.minY) / c) + 1;
-  const d = new Float32Array(nx * ny).fill(1e6);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (ch.at(B.minX + i * c, B.minY + j * c) > 0) d[j * nx + i] = 0;
-  for (const rk of islandRocks()) {
-    const i0 = Math.round((rk.x - B.minX) / c), j0 = Math.round((rk.y - B.minY) / c);
-    const reach = Math.ceil(rk.r / c) + 1;
-    for (let j = j0 - reach; j <= j0 + reach; j++) for (let i = i0 - reach; i <= i0 + reach; i++) {
-      if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
-      // Counted solid if any of the square could be the rock.
-      if (Math.hypot(B.minX + i * c - rk.x, B.minY + j * c - rk.y) < rk.r + c * 0.71) d[j * nx + i] = 0;
+export class Survey {
+  #chart = null;
+  #rocks = null;
+  #field = null;
+  #shore = null;
+
+  constructor(recipe, key) {
+    Object.assign(this, { recipe, key, bounds: recipe.bounds });
+  }
+
+  /** The height at a point of the island's frame, worked out afresh (the chart keeps it every unit). */
+  height(x, y) {
+    return heightOf(this.recipe, x, y);
+  }
+
+  /** Where the coral grows thick on the bank (over about 0.55), and the rocks stand out of it. */
+  coral(x, y) {
+    return fbm(x / 6, y / 6, this.recipe.coral, 3);
+  }
+
+  /** Call `fn(x, y, r, n)` at a point jittered in each square `step` a side over the chart: a steady scatter. */
+  scatter(step, seed, fn) {
+    const B = this.bounds;
+    for (let gy = Math.floor(B.minY / step); gy <= B.maxY / step; gy++) for (let gx = Math.floor(B.minX / step); gx <= B.maxX / step; gx++)
+      fn((gx + hash(gx, gy, seed)) * step, (gy + hash(gx, gy, seed + 1)) * step, hash(gx, gy, seed + 2), Math.abs(gx * 31 + gy * 17));
+  }
+
+  /** The heights on a grid every unit (about a quarter of a second for the first island). */
+  get chart() {
+    if (this.#chart) return this.#chart;
+    const B = this.bounds;
+    const ch = new Chart(B.minX, B.minY, B.maxX - B.minX, B.maxY - B.minY, CELL);
+    for (let j = 0; j < ch.ny; j++) for (let i = 0; i < ch.nx; i++) ch.v[j * ch.nx + i] = this.height(B.minX + i * CELL, B.minY + j * CELL);
+    this.#chart = ch;
+    return ch;
+  }
+
+  /**
+   * Every rock standing in the sea: `{ x, y, r, hgt, kind, n }`, `kind` 'awash' or 'skerry' and `n` which of its
+   * sizes. Each is an ellipse on the water, `r` along x and three-quarters of it along y.
+   */
+  get rocks() {
+    if (this.#rocks) return this.#rocks;
+    const ch = this.chart, R = this.recipe;
+    const rocks = [];
+    this.scatter(3, R.awash.seed, (x, y, r, n) => {
+      const h = ch.at(x, y);
+      if (h > -0.02 || h < -0.14 || r > 0.45 || this.coral(x, y) < R.awash.coral) return;
+      const k = n % AWASH.length;
+      rocks.push({ x, y, ...AWASH[k], kind: 'awash', n: k });
+    });
+    // The skerries: the first few places off the reef deep enough to stand clear of the coral, and well apart.
+    const spots = [];
+    this.scatter(9, R.skerries.seed, (x, y, r) => {
+      const h = ch.at(x, y);
+      if (h < -0.3 || h > -0.2 || r > 0.5 || this.coral(x, y) < R.skerries.coral) return;
+      if (spots.length < R.skerries.count && spots.every((s) => (s.x - x) ** 2 + (s.y - y) ** 2 > 3600)) spots.push({ x, y });
+    });
+    spots.forEach((s, k) => rocks.push({ ...s, ...SKERRIES[k % SKERRIES.length], kind: 'skerry', n: k % SKERRIES.length }));
+    this.#rocks = rocks;
+    return rocks;
+  }
+
+  /**
+   * How far each square of the chart (`TERRAIN.field` a side) lies from the nearest land or rock, in units, worked
+   * out once by sweeping the grid both ways: 0 on the land, and only a cell or so out at the shore.
+   */
+  get field() {
+    if (this.#field) return this.#field;
+    const ch = this.chart;
+    const B = this.bounds, c = TERRAIN.field;
+    const nx = Math.ceil((B.maxX - B.minX) / c) + 1, ny = Math.ceil((B.maxY - B.minY) / c) + 1;
+    const d = new Float32Array(nx * ny).fill(1e6);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (ch.at(B.minX + i * c, B.minY + j * c) > 0) d[j * nx + i] = 0;
+    for (const rk of this.rocks) {
+      const i0 = Math.round((rk.x - B.minX) / c), j0 = Math.round((rk.y - B.minY) / c);
+      const reach = Math.ceil(rk.r / c) + 1;
+      for (let j = j0 - reach; j <= j0 + reach; j++) for (let i = i0 - reach; i <= i0 + reach; i++) {
+        if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
+        // Counted solid if any of the square could be the rock.
+        if (Math.hypot(B.minX + i * c - rk.x, B.minY + j * c - rk.y) < rk.r + c * 0.71) d[j * nx + i] = 0;
+      }
     }
-  }
-  const D = c * Math.SQRT2;
-  const relax = (k, k2, w) => { if (d[k2] + w < d[k]) d[k] = d[k2] + w; };
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i;
-    if (i > 0) relax(k, k - 1, c);
-    if (j > 0) {
-      relax(k, k - nx, c);
-      if (i > 0) relax(k, k - nx - 1, D);
-      if (i < nx - 1) relax(k, k - nx + 1, D);
+    const D = c * Math.SQRT2;
+    const relax = (k, k2, w) => { if (d[k2] + w < d[k]) d[k] = d[k2] + w; };
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const k = j * nx + i;
+      if (i > 0) relax(k, k - 1, c);
+      if (j > 0) {
+        relax(k, k - nx, c);
+        if (i > 0) relax(k, k - nx - 1, D);
+        if (i < nx - 1) relax(k, k - nx + 1, D);
+      }
     }
-  }
-  for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) {
-    const k = j * nx + i;
-    if (i < nx - 1) relax(k, k + 1, c);
-    if (j < ny - 1) {
-      relax(k, k + nx, c);
-      if (i < nx - 1) relax(k, k + nx + 1, D);
-      if (i > 0) relax(k, k + nx - 1, D);
+    for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) {
+      const k = j * nx + i;
+      if (i < nx - 1) relax(k, k + 1, c);
+      if (j < ny - 1) {
+        relax(k, k + nx, c);
+        if (i < nx - 1) relax(k, k + nx + 1, D);
+        if (i > 0) relax(k, k + nx - 1, D);
+      }
     }
+    // The land's edge lies anywhere within a cell of a solid square's middle: count it as near as it could be.
+    for (let k = 0; k < d.length; k++) d[k] = Math.max(0, d[k] - c * 0.71);
+    // The box the solid squares fill, for a quick look whether anything comes near the land at all.
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      if (d[j * nx + i] > 0) continue;
+      x0 = Math.min(x0, B.minX + (i - 1) * c); x1 = Math.max(x1, B.minX + (i + 1) * c);
+      y0 = Math.min(y0, B.minY + (j - 1) * c); y1 = Math.max(y1, B.minY + (j + 1) * c);
+    }
+    this.#field = { d, nx, ny, c, box: { x0, y0, x1, y1 } };
+    return this.#field;
   }
-  // The land's edge lies anywhere within a cell of a solid square's middle: count it as near as it could be.
-  for (let k = 0; k < d.length; k++) d[k] = Math.max(0, d[k] - c * 0.71);
-  // The box the solid squares fill, for a quick look whether anything comes near the land at all.
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    if (d[j * nx + i] > 0) continue;
-    x0 = Math.min(x0, B.minX + (i - 1) * c); x1 = Math.max(x1, B.minX + (i + 1) * c);
-    y0 = Math.min(y0, B.minY + (j - 1) * c); y1 = Math.max(y1, B.minY + (j + 1) * c);
+
+  /** Points of the island and its shallows every 8 units, to keep clear of the zones. */
+  get shore() {
+    if (this.#shore) return this.#shore;
+    const B = this.bounds, shore = [];
+    for (let y = B.minY; y <= B.maxY; y += 8) for (let x = B.minX; x <= B.maxX; x += 8) if (this.height(x, y) > OPEN) shore.push([x, y]);
+    this.#shore = shore;
+    return shore;
   }
-  field = { d, nx, ny, c, box: { x0, y0, x1, y1 } };
-  return field;
+}
+
+// The islands charted, by key: the last few kept, since charting one takes a moment.
+const surveys = new Map();
+const SURVEYS_KEPT = 2;
+
+/** The island a chart code makes (`recipeOf`), charted at first need; with no code, the first island (`CLASSIC`). */
+export function surveyOf(code = null) {
+  const key = code == null ? 'classic' : `${CHART_VERSION}-${code}`;
+  let s = surveys.get(key);
+  if (s) { surveys.delete(key); surveys.set(key, s); return s; }
+  s = new Survey(code == null ? CLASSIC : recipeOf(code), key);
+  surveys.set(key, s);
+  for (const k of surveys.keys()) { if (surveys.size <= SURVEYS_KEPT) break; surveys.delete(k); }
+  return s;
 }
 
 // ---------------------------------------------------------------- laying it off the battle
-let shore = null; // points of the island and its shallows, in its own frame, to keep clear of the zones
-/** Where the island lies off the battle (`{ dx, dy }`): beside it, clear of every zone (`zones`), on one side or the other. */
-export function placeIsland(zones) {
-  if (!shore) {
-    shore = [];
-    for (let y = BOUNDS.minY; y <= BOUNDS.maxY; y += 8) for (let x = BOUNDS.minX; x <= BOUNDS.maxX; x += 8) if (heightAt(x, y) > OPEN) shore.push([x, y]);
-  }
+/**
+ * Where the island (`survey`) lies off the battle (`{ dx, dy }`): beside it, clear of every zone (`zones`), on one
+ * side or the other, chosen by `run` (a chart code's own, so the same code lays it the same way).
+ */
+export function placeIsland(zones, survey = surveyOf(), run = Math.random) {
+  const shore = survey.shore;
   const cx = shore.reduce((t, p) => t + p[0], 0) / shore.length, cy = shore.reduce((t, p) => t + p[1], 0) / shore.length;
   // Abeam of the line between the two fleets, somewhere along it.
-  const f = zones[0].facing, nx = -Math.sin(f), ny = Math.cos(f), along = rand(-80, 80);
-  const sides = rand(0, 1) < 0.5 ? [1, -1] : [-1, 1];
+  const f = zones[0].facing, nx = -Math.sin(f), ny = Math.cos(f), along = -80 + run() * 160;
+  const sides = run() < 0.5 ? [1, -1] : [-1, 1];
   for (let d = 100; d < 1500; d += 10) for (const side of sides) {
     const dx = nx * d * side + Math.cos(f) * along - cx, dy = ny * d * side + Math.sin(f) * along - cy;
     if (shore.every(([x, y]) => zones.every((z) => !z.contains(x + dx, y + dy, -CLEAR)))) return { dx, dy };
@@ -204,15 +390,16 @@ export function placeIsland(zones) {
  * is asked in the world's units.
  */
 export class Island {
-  constructor({ dx, dy }) {
-    Object.assign(this, { dx, dy });
-    this.chart = islandChart();
-    this.field = islandField();
+  constructor({ dx, dy, survey = surveyOf() }) {
+    Object.assign(this, { dx, dy, survey });
+    this.chart = survey.chart;
+    this.field = survey.field;
+    this.bounds = survey.bounds;
     const b = this.field.box;
     this.box = { x0: b.x0 + dx, y0: b.y0 + dy, x1: b.x1 + dx, y1: b.y1 + dy };
     // The rocks, kept in squares of the island's frame.
     this.rockCells = new Map();
-    for (const rk of islandRocks()) {
+    for (const rk of survey.rocks) {
       const key = this.#cell(rk.x, rk.y);
       if (!this.rockCells.has(key)) this.rockCells.set(key, []);
       this.rockCells.get(key).push(rk);
@@ -251,7 +438,7 @@ export class Island {
   /** Units of open water from a world point to the nearest land or rock, near enough (a few units' error). */
   clearance(x, y) {
     const F = this.field, c = F.c;
-    const fx = (x - this.dx - BOUNDS.minX) / c, fy = (y - this.dy - BOUNDS.minY) / c;
+    const fx = (x - this.dx - this.bounds.minX) / c, fy = (y - this.dy - this.bounds.minY) / c;
     const i = Math.max(0, Math.min(F.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(F.ny - 2, Math.floor(fy)));
     const u = clamp01(fx - i), v = clamp01(fy - j);
     const k = j * F.nx + i, D = F.d;

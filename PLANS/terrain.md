@@ -3,7 +3,8 @@
 A plan, partly built: the tropic island is in the game (`land.js` paints it, `chart.js` is the rules' chart), with a
 hard shore and solid rocks, striking it like a ram, shot stopped by what stands higher than the ball, line of fire,
 the AI's step 1 (sea room and the second look), boats pulling round it and the plotted course turning gold where
-she'd touch. Not yet: draught, shoals and grounding, the bottom's kinds, kedging, the navigation field.
+she'd touch, and every island made from a chart code (its shape, cays and rocks random, the same code the same
+island and field). Not yet: draught, shoals and grounding, the bottom's kinds, kedging, the navigation field.
 
 The pictures come from `lab/terrain.html` (serve the folder and open it): the game's own sea,
 palette, frigates and men, with land drawn the way this plan proposes.
@@ -12,9 +13,11 @@ palette, frigates and men, with land drawn the way this plan proposes.
 
 Everything rests on one headless object, a **chart** (`chart.js`, in the rules layer): a grid of **depth** (height
 above the water, negative below it) at a cell every half to one world unit, read anywhere by blending the four
-nearest cells. Beside it is a coarser grid of **what the bottom is**: sand, mud, rock or coral. It's made from a
-seed (`settings.terrain` plus a seed, so both captains, a replay and a Node simulation all get the same sea), by the
-same kind of layered noise `sea.js` already uses for the lie of the sea.
+nearest cells. Beside it is a coarser grid of **what the bottom is**: sand, mud, rock or coral. It's made from the
+battle's **chart code** (built: see *Charts from a seed* below), so both captains, a battle fought again and a Node
+simulation all get the same sea: the code becomes a recipe, and the recipe is drawn with the same kind of layered
+noise `sea.js` already uses for the lie of the sea. Every new grid or feature in this plan is another part of the
+recipe, drawn from a stream of its own, never from `Math.random`.
 
 The rules ask the chart only a few questions: how deep is it here, what's the bottom, is there land between these
 two points, and which way is deeper water (its gradient). The painter reads the same grid to draw. So what a captain
@@ -37,8 +40,9 @@ on a chart"), and crisp only in the small, with a few pixel crests. The land is 
    and flowers in the grass, shells on the sand, furrows in the ploughland, the white water round rocks, and the
    cliffs' faces. They're placed by hash on a world grid, as the crests are, so they need no storage.
 3. **Things with height, seen a little from the south** (`ISO` 0.35: a unit of height is drawn a third of a unit up
-   the screen). Trees, palms, firs, bushes and hedges, boulders and skerries, houses, the church, the battery, the
-   jetty and the wreck. Each is a sprite standing on its foot, its top raised by its height, its south faces showing,
+   the screen). Trees, palms, firs, bushes and hedges, boulders and skerries, houses, the church, the
+   jetty and the wreck. (A battery ashore would be drawn the same way, but it isn't terrain: see *Batteries are
+   forces, not terrain* below.) Each is a sprite standing on its foot, its top raised by its height, its south faces showing,
    its shadow cast short, down and to the right, multiplied over whatever it falls on. They're drawn nearest-last
    (by foot), with the men, before the ships.
 
@@ -65,7 +69,7 @@ toe is in white water.
 | Hedge bush | 2–2.5 | 11–14 | |
 | Cottage | 7–8 × 5 | 40 × 28 | |
 | Church | 15 × 7, tower 10 high | 80 × 40 | |
-| Battery | 24 square | 130 | about two-thirds of a frigate's length |
+| Battery (a force, not terrain) | 24 square | 130 | about two-thirds of a frigate's length |
 | Jetty | 14 × 2.4 | 77 × 13 | |
 | Frigate | 34 × 9.6 | 187 × 53 | |
 
@@ -84,17 +88,23 @@ canopy's colour and its rocks grey, so a whole island still reads, and the trees
 * **Far out**, and **A by night**.
 
 These could be two climates of one painter, tropic and temperate, chosen per battle, with C's hazards in either.
+The climate would be a field of the recipe (drawn from the code, or chosen on the Muster screen and joining it), read
+by the painter and by the bottom layer (coral only in the tropics).
 
 ### When each part is made
 
-A map is **a seed and a few fixed structures**: say a village, a church, a battery and a jetty, each a kind,
-position and heading in the map's definition. Everything else is generated from the seed when the battle is set up.
-Nothing is generated in response to scrolling.
+A map is **a chart code**, which makes a recipe (`recipeOf`): a list of features, among them a few fixed structures
+(say a village, a church and a jetty, each a kind, position and heading). The structures are features like any
+other: placed by a stream of their own (`streamOf(code, 'works')`) where the recipe's land suits them (a church on
+rising ground, a jetty in a bay), and checked with the rest of the recipe, so a poor place redraws from the
+same stream. A hand-made map is simply a recipe written out, as `CLASSIC` is. Everything else is generated from the
+recipe when the battle is set up. Nothing is generated in response to scrolling.
 
-**When the battle is set up** (during the deploy screen, a fraction of a second; or in a Worker if a phone needs it):
+**When the battle is set up** (the island's chart takes 20 to 90 ms today; since the Muster screen already shows the
+next battle's code, the chart could be made there, or in a Worker if a phone needs it):
 
-1. **The chart.** Heights and the bottom for the whole map, from the seed. The fixed structures are stamped into it:
-   a battery is land, a jetty is a thin hard obstacle, a harbour can be dredged. The rules need all of it at once:
+1. **The chart.** Heights and the bottom for the whole map, from the recipe. The fixed structures are stamped into it:
+   a church is land, a jetty is a thin hard obstacle, a harbour can be dredged. The rules need all of it at once:
    grounding, line of fire, the AI's navigation fields and the deployment zones' checks can't wait for the player
    to scroll somewhere. A 1,400 × 1,000-unit map at a cell every half unit is 5.6 million numbers, about 22 MB as
    floats, or less as 16-bit (`Int16Array`, a tenth of a fathom a step).
@@ -102,13 +112,15 @@ Nothing is generated in response to scrolling.
    once. It's what makes the "soft like the sea" approach cheap. A picture this coarse covers a whole map, which the
    first try's crisp chunks could never do.
 3. **The scatter.** A list of every tree, bush, rock and building: where it stands and which sprite it uses. They're
-   placed by hash from the seed and kept clear of the fixed structures and of each other. Tens of thousands of small
+   placed by hash from the recipe's painting seeds (`recipe.paint`), or, for anything solid, by the rules' own
+   stream, and kept clear of the fixed structures and of each other. Tens of thousands of small
    records, a few MB at most, bucketed into a coarse grid so a frame finds those on the screen quickly.
 4. **The shoreline points** for the surf, each with its normal, worked out once along the coast.
 
 **Painted once, for every map:** the sprite sheets. There are a few variants each of tree, palm, fir, bush, rock and
 building, painted at first need like the ships' looks, each in one light, since the land never turns to the sun.
-That's a fraction of a second and a few MB, like the crew sheet.
+That's a fraction of a second and a few MB, like the crew sheet. (Built for the island's: `spritesOf` in `land.js`
+keeps them from one island to the next; only the ground, scatter and tiles are made again for a new code.)
 
 **Each frame** draws:
 
@@ -133,9 +145,12 @@ battle runs except by choice (the forest cache), and nothing waits on scrolling.
   action (`camera.#hold`); it would also be held to the chart's bounds: the navigable water and about a third of a
   screen of land beyond it. You can always see a shore you might be driven onto, never a screen of solid jungle.
 * The deployment and escape zones lie in open water, with a passage between them for every hull's draught, checked
-  by flood fill when the map is made.
+  by flood fill when the map is made. The code lays out the zones too (`game.placing`), so this check belongs to the
+  code: a layout that fails tries the next draw of the placing stream, never `Math.random`, and the same code still
+  always ends at the same field. As the squadrons set the zones' size, the check runs with them, after the recipe.
 * Map kinds for the Terrain tile on the Muster screen: **none**, **shoals** (C), **islands**, **a lee shore**,
-  **a strait**.
+  **a strait**. Each kind is a recipe-maker (its own list of features), and the kind is part of the code
+  (`S-48213`, a strait), as any player choice is.
 
 ---
 
@@ -165,6 +180,14 @@ rejects her at once, like `hullsApart` does for pairs, so a fleet in open water 
 | **Sand** | Her way dies over a length or so, by how hard she struck. Once stopped she's **aground**: no way, no turning, but a steady gun platform. | A little, and only if she struck hard (a strained seam: a small leak). | Lighten her (guns, pumping), kedge her off, or tow her with a boat. |
 | **Rock / coral** | A ram from the land: `ramDamage` at her closing speed against the rock's face. The rock never gives (its `giveTo` is 2, as if infinitely massive), so she takes the whole blow and stops along its normal. She may **hang on it**: aground and holed at once. | Holes below the waterline at the struck point (`HOLD.ramLeak`-style), maybe a gun dismounted. | As sand, but she's sinking while she does it. |
 | **Land / cliff** | As rock, square on. A glancing touch only scrapes (`RAM.scrapeMult`). | As rock. | Nothing to get off: the push puts her back in the water. |
+
+**Where the bottom comes from.** The bottom's kind is a layer of the recipe, drawn from a stream of its own
+(`streamOf(code, 'bottom')`): coral and sand under a tropic island's shallows, mud in a bay, rock round the
+skerries. Shoals out in open water (a sandbank awash, a bar across a bay) are features drawn from their own stream
+too, so they never move a code's coast. Both are a new version of the chart (`CHART_VERSION` 2): a code made before
+keeps its island, and a typed code with no version reads as the first. A code promises the same chart, not the same
+rules: once ships draw water, an old island's shallows ground them too, as a frigate's new rule would change any
+battle.
 
 Aground is a state (`ship.aground = { depth, bottom }`: how far her draught exceeds the water there). She gets off
 when the water under her keel is deeper than her draught again. That can happen in three ways:
@@ -225,8 +248,10 @@ Then:
   between, and straight-line distance when the line is clear, which keeps duels in open water exactly as today;
 * running for her escape zone (`haven`), a trawler's fishing ground and a boat's `#row` each read a field computed
   once per battle;
-* fields are cached per **draught class** (three or four) and per target per turn, so a 16-ship battle computes a
-  handful, not dozens.
+* fields are cached on the island's survey (`Survey`, by its code, as the sea-room field already is) per **draught
+  class** (three or four), and per target per turn, so a 16-ship battle computes a handful, not dozens. The
+  land-only parts depend on the code alone and could be made with the chart; so, since the code now sets the wind
+  too, could the wind's cost (below), whenever the battle has a wind.
 
 Later the cost of a cell can include the **wind**: beating to windward takes longer, so the cost is 1 / `windKept`
 on that heading. That makes the AI seek sea room and fear a lee shore, which is the age of sail in one rule.
@@ -274,23 +299,104 @@ Two more things the AI must learn:
 * **The beach gives little cover.** The sand is wide and lower than a muzzle, and the jungle stands far inland, so
   shot crosses most of the shore. For cover worth sailing for, the island wants high ground nearer the water (a
   wooded point, a rocky headland), or the wood's height reaching closer to the beach.
-* **The chart takes a quarter of a second.** `islandChart` is built once, at the start of the battle; spread it
-  over frames, or build it while the Muster screen is up, if the pause shows on a phone.
+* **The chart took a quarter of a second.** The first island's frame was fixed and far bigger than it. Fitted to each
+  island (*Charts from a seed*), a chart now takes 20 to 90 ms, made at the start of the battle; spread it over
+  frames, or make it while the Muster screen shows the code, if the pause shows on a phone.
+* **A code makes a trouble replayable.** Any battle that goes wrong on an island (a ship wedged, the AI pressed
+  into a bay) can be fought again by its code in the game, and headless in Node (`surveyOf(code)`), and balance can be
+  measured over many codes rather than the one island. Check each rule against a spread of codes, not one.
 
 ---
 
+## Charts from a seed: random islands that can be refought
+
+Every island is made from one number, its **chart code**, so the same code always gives the same island, and a
+battle can be refought or a code passed to a friend.
+
+* **One number, one recipe.** The code seeds a small generator of its own (`seeded` in `util.js`), never
+  `Math.random`, so the gunnery's dice and the chart never disturb each other. The generator doesn't draw the map; it
+  writes a **recipe** (`recipeOf(code)` in `chart.js`), a short list of plain choices: the island's lobes (where,
+  how big, how high, at what angle), its cays, how ragged its coast, how thick the rocks over the coral and how many
+  skerries, and the seeds of its noise. `heightOf`, the rocks and the painter read the recipe, not constants. A
+  recipe is easy to print, check and tweak; the first island is one recipe (`CLASSIC`), kept to prove the rest
+  unchanged. (Built: a main swell, one to three headlands, up to two bays and up to three cays.)
+* **A stream for each feature.** The shape, the rocks, the placing and (later) the shoals each draw from their own
+  stream, seeded from the code and the feature's name (`streamOf(code, 'rocks')`). Adding a feature, or a choice
+  within one, never changes what the others drew: code 48213 keeps its coast when shoals arrive.
+* **A version.** The recipe carries the generator's `version`. A change that would alter old charts bumps it; the
+  old recipe-maker is kept (or an old code is turned away plainly), never silently drawn as a different island.
+  Should the code ever need to say so, it's written `2-48213`.
+* **Player choices are part of the chart.** Size and rocks may later be chosen on the Muster screen instead of left
+  to the seed; then they join the code (`48213-LM`), and the seed fills in whatever they left to chance.
+* **Check every chart.** Not every seed makes a good island: each is checked (land not too small or too large,
+  fitting the chart's bounds), and a poor one tries the next draw of its own stream, so a code still always ends
+  at the same island.
+* **Bounds follow the recipe.** The chart's frame is fitted to the island by sampling it every 4 units, with a
+  margin for the shallows, the surf and the trees, and capped, since charting costs time by its area (built: 20 to
+  90 ms, against a quarter of a second for the first island's fixed frame).
+* **Caches by chart.** The chart, the rocks, the sea-room field and the painted map are kept by code (`surveyOf`,
+  a `Survey` each), not as "the" island; the painted one's canvases are handed on to the next island, not cast off.
+  Every grid this plan adds (the bottom, the navigation fields) is kept on the survey the same way.
+* **The code fixes the battlefield.** The island, where it lies off the battle, and the bearing the fleets meet on
+  all come from the code, so the same code is the same battle to refight. The gunnery and the crews stay truly
+  random.
+* **The code fixes the weather.** With a wind blowing (the Wind button), where it blows from and how hard come from
+  the code's own `wind` stream (`windOf(code)`, built): the same code meets the same wind. Its **speed** is always 1
+  for now (`WIND.speed`; the rigs' slowing, `RIGS`, is rated in that one wind, and `game.windSpeed` holds it, read by
+  nothing yet). In future it could vary: a strength drawn from the same stream after the quarter, so no code's quarter
+  moves (a new chart version, since it changes how the code's battles sail), or a Muster choice joining the code
+  (`48213-W2`). A stronger wind would scale how much a ship's sail speed falls off into it and, with a lee shore, how
+  hard it drives her onto it; a light one would favour the oared hulls. Whether a wind blows at all stays a setting,
+  not part of the code. On the open sea, with no island and no code, the wind is still a roll.
+* **Exact everywhere.** The noise hashes whole numbers, so it's exact in any browser. The lobes' falloff should
+  avoid `Math.exp` and the like (which may differ in the last digit between browsers, and so, very rarely, flip a
+  cell of the shore on another device): a polynomial is exact.
+* **On the Muster screen**, with Island on: a row with the chart's code and a die. A new code is rolled for each
+  battle unless the player types one; the die rolls a new one. The result screen names the battle's chart, so it
+  can be refought.
+
+### Room for more terrain
+
+The rules ask the island only a few questions (`height`, `top`, `ground`, `screened`, `touches`), so new kinds of
+terrain are new **layers**, each made from the recipe and its own stream: the height (today), the bottom's kind
+(sand, mud, rock, coral: stage 2), the depth against each hull's draught, cover (wood, cliffs), and later a wind
+shadow, a current or a climate (tropic or temperate, read by the painter). The recipe can then hold a list of
+**features** instead of one island (`island`, `cay`, `shoal`, `coast` on one edge, a channel), the chart's height
+the highest of them: several islands or a coastline are then a recipe, not new code.
+
+### Order of work
+
+1. The seeded generator, the recipe, and the island and rocks read from it; `CLASSIC` checked unchanged. (Built.)
+2. The code on the Muster screen and the result screen, checked at 360×640. (Built.)
+3. Size and rocks as Muster choices, joining the code.
+4. A list of features in the recipe, and layers beside the height, with the shoals of stage 2 (below).
+
 ## 3. Suggested order of work
 
-1. **The chart and the look.** `chart.js` (generation, sampling, bottom), the map definitions with their fixed
-   structures, the ground picture, the sprite sheets and scatter, the surf and accents, the camera's new bounds, the
-   Terrain tile live on the Muster screen. Land is a hard edge only (the push
-   out), and the AI does step 1. A playable "islands" battle.
-2. **Shoals and grounding.** Draught per hull, grounding by bottom, aground, getting off (lightening first, then
-   kedging), the lead-line warning on the plotted course.
+1. **The chart and the look** (mostly built). `chart.js` (built: generation from a chart code, sampling; not yet:
+   the bottom), the ground picture, the sprite sheets and scatter, the surf and accents (built), the Island button
+   and the chart's code on the Muster screen (built). Still to do: fixed structures as features of the recipe, the
+   camera's bounds, and the Terrain tile's map kinds, each a recipe-maker. Land is a hard edge only (the push out),
+   and the AI does step 1 (built).
+2. **Shoals and grounding.** The recipe's list of features and its bottom layer (`CHART_VERSION` 2), with shoals
+   drawn from their own stream; the deployment check that every draught has a passage, part of the code's layout;
+   draught per hull, grounding by bottom, aground, getting off (lightening first, then kedging), the lead-line
+   warning on the plotted course. Measure it over a spread of codes.
 3. **Land blocks shot** (built). Ball against land, `bears` and the AI's `shotValue` with line of sight.
-4. **The navigation field.** Fields per draught class; wind-aware cost.
-5. **Extras, as wanted.** Batteries ashore that fire (they're ships that don't move, with the same rules), the wind
-   shadow under high land, castaways washing ashore, tides.
+4. **The navigation field.** Fields per draught class, kept on each code's survey; wind-aware cost.
+5. **Extras, as wanted.** The wind shadow under high land (from the chart and the code's wind), a wind of more than
+   one strength (above), castaways washing ashore, tides (the state of the tide drawn from the code's own stream,
+   like the wind).
+
+### Batteries are forces, not terrain
+
+A battery ashore fires, is fired on, has a crew, belongs to a side and can be stormed: it's an active force, like a
+ship that doesn't move, not a kind of terrain. So it isn't a terrain type, a feature of the recipe or part of the
+chart code, and it's planned separately, with the ships and the sides: how it's mustered and placed (as a side's
+force, chosen on the Muster screen or in the shipyard, not rolled with the island), how it's built, fought and taken
+(the same rules as a ship wherever they fit: guns, crew, damage, striking, the AI). The terrain plan only gives it a
+place to stand: the chart can say where ground suits one (a headland over the water, a flat point), and a battery
+placed there is land to a hull and stops shot as the island does.
 
 ## Questions for you
 
@@ -299,3 +405,4 @@ Two more things the AI must learn:
   *fair information*. My suggestion is no, not at first: everything stays visible and land only blocks shot.
 * Is grounding recoverable within the battle (kedging, lightening), or near enough fatal? I'd make it recoverable:
   it's more interesting and it suits the period.
+* Should a wind's strength (always 1 today) come from the code, or be chosen on the Muster screen?

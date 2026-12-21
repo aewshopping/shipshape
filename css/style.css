@@ -1726,6 +1726,32 @@ body.title #deck-panel { display: none; }
 .light-icon.night { background: #dfe6ff; box-shadow: inset -5px -2px 0 0 #2b3a66; }
 .light-btn.on .light-icon.night { box-shadow: inset -5px -2px 0 0 #f0a21c; }
 .land-btn.on .wind-icon { filter: none; }
+/* The island's chart: its code, to fight on it again, and a die for another. */
+.chart-row { display: grid; grid-template-columns: 1fr 52px; gap: 6px; margin-top: 6px; }
+.chart-row[hidden] { display: none; }
+.chart-code { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chart-code span { font-size: 16px; font-weight: 800; color: var(--ink-dim); white-space: nowrap; }
+.chart-code input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 207, 90, 0.5);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.chart-code input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255, 207, 90, 0.25); }
+.die-btn { min-height: 44px; padding: 0; }
+.die-btn svg { width: 26px; height: 26px; display: block; }
 .settings .btn-row { margin-top: 14px; }
 
 @media (max-height: 760px) {

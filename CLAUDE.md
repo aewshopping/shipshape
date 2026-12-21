@@ -475,7 +475,8 @@ code is expected to match it.
   `SQUADRON_MAX` (16) a side and each side its own number, checked by `savedDesign`, named in `SHIP_NAMES` and chosen
   in the shipyard screen, `picker.js` via `ui.showShips` and `game.#pickShips`, opened from the Muster screen: a
   squadron's list, a row a ship, with − and + and **Make every ship**, and a ship's card; `weather`, `'day'` or
-  `'night'`; `wind`, on or off; and `terrain`, whether an island lies off the battle) comes from the Muster for Battle
+  `'night'`; `wind`, on or off; `terrain`, whether an island lies off the battle; and `chart`, the next battle's
+  island, `{ code, kept }`, rolled afresh after each battle unless the player typed it) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (her design's, `new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.sailHands`, which scales with it. `board.strikeAt` doesn't: it's `CREW.strikeFrac` of her
@@ -496,8 +497,10 @@ code is expected to match it.
   each big flash (`Effects.drawGlow`, `GLOW`), both additive (`'lighter'`). Clouds' shadows and the swell are fainter
   (`MOON_SHADE`, `SWELL_MOON`). The panels' crew portraits stay in daylight colours (`portrait` paints a day sheet
   once for them all).
-* **Wind** (`settings.wind`, `WIND` in `config.js`). `#setupBattle` gives the battle a random `game.wind` (where it
-  blows from, radians; null when off) and every ship `ship.wind`. `windKept(stats, from, heading)` (`movement.js`)
+* **Wind** (`settings.wind`, `WIND` in `config.js`). `#setupBattle` gives the battle a `game.wind` (where it
+  blows from, radians; null when off; with an island, the chart code's, `windOf(code)`, else a roll) and every ship
+  `ship.wind`. How hard it blows (`game.windSpeed`, `WIND.speed`) is always 1 for now and nothing reads it yet: the
+  rigs' slowing is rated in that one wind. `windKept(stats, from, heading)` (`movement.js`)
   is the share of her sail speed she keeps, by her rig's `close` and `foul` (`RIGS`); `ship.topSpeedAt(heading)`
   applies it to the sail only, never her oars (`topSpeed` is `topSpeedAt(null)`, no wind). `commandFromUV` holds
   her end-of-turn speed to what she can make on the heading she ends on, so the fan, the ghost, the AI and the fleet
@@ -531,10 +534,21 @@ code is expected to match it.
 * **Terrain.** How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
   water over the land, rock, performance, and what the owner turned down) is in `TERRAIN.md`: read it before drawing
   any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`. The island
-  (`settings.terrain`) is two things. **The rules' island** (`chart.js`, `TERRAIN` in `config.js`): its heights
-  (`islandChart`, a grid every unit, about a quarter of a second, made once and kept), its rocks (`islandRocks`:
-  awash and skerries, each an ellipse with a height) and a coarse distance-to-land field (`clearance`), in its own
-  frame (`BOUNDS`); `placeIsland` lays it clear of every deployment and escape zone, and an `Island` (`game.island`,
+  (`settings.terrain`) comes from its **chart code** (`game.chartCode`, `settings.chart`): `recipeOf(code)` turns it,
+  through runs of numbers of its own (`seeded`, `streamOf(code, feature)` in `util.js`, never `Math.random`), into a
+  recipe (the bank's `lobes`: a main swell, arms, bays and cays; how ragged the coast; how thick the rocks; the
+  painter's seeds), checked and redrawn until it makes a fair island, so a code is the same island in any browser:
+  keep it so (no `Math.exp`, trigonometry or `Math.hypot` deciding anything in a new recipe; a new feature draws from
+  a stream of its own, and a change that alters old codes' islands bumps `CHART_VERSION`). The code also lays out the
+  field (`game.placing`: the bearing the zones lie on, then `placeIsland`) and the wind (`windOf`, its own stream),
+  so it's the same battle to fight again. Batteries ashore, when they come, are forces, not terrain: never part of the
+  recipe or the code (`PLANS/terrain.md`).
+  `CLASSIC` is the first island as a recipe (`surveyOf()` with no code), kept to prove changes leave it bit for bit
+  the same. The island is two things. **The rules' island** (`chart.js`, `TERRAIN` in `config.js`): a `Survey`
+  (`surveyOf(code)`, the last two kept) holds its heights (`chart`, a grid every unit, 20 to 90 ms), its rocks
+  (`rocks`: awash and skerries, each an ellipse with a height) and a coarse distance-to-land field (`field`), in its
+  own frame (`bounds`, fitted to it); `placeIsland` lays it clear of every deployment and escape zone, and an
+  `Island` (`game.island`,
   `combat.land`, `boarding.land`) answers in world units: `height`, `top` (how high what stands there rises, for
   shot: the beach, the jungle from `woodFrom`, a rock), `ground`, `screened` (land higher than a muzzle between two
   points), `touches`/`touch` (where a hull lies on the land or a rock, and the way off). `Combat.#ashore` (after
@@ -546,8 +560,9 @@ code is expected to match it.
   `bears` take the island too. The AI (`island` in `planEnemyMove`, `memo.island`) scores sea room (`seaRoom`:
   ashore, near, and a second look for a move that leaves no way off) and passes it to `shotValue`. Boats pull round
   it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch (`setPlan`'s `land`).
-  **The painted island** is `land.js`: made once a light at first need from the same chart and rocks (`buildMap`, a
-  step at a time between frames; `onRelight` drops it), and drawn over the sea through a camera shifted into its
+  **The painted island** is `land.js`: made from the same survey at first need (`buildMap`, a step at a time
+  between frames; kept by the survey's `key`, handing its tile canvases on to the next island; `onRelight` drops it;
+  the trees and rocks, `spritesOf`, are painted once a light for every island), and drawn over the sea through a camera shifted into its
   frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. Shoals, draught and
   grounding (stage 2 of the plan) aren't built: the hard edge is the waterline and the rocks.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
