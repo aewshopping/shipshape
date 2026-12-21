@@ -154,21 +154,27 @@ battle runs except by choice (the forest cache), and nothing waits on scrolling.
 
 ### Where the map ends
 
+**Built**, as below: `MAP` and `edgeGap` in `config.js`, `Combat.#clearAway` and `#atEdge`, `game.#drawEdge`, the AI's
+`keepOff` and its run for the edge, `placeIsland` inside it. The escape zones behind each deployment zone are gone:
+the edge is the only way out.
+
 * **Every map has the same edge: a square of open water and land, the same size whatever the map** (`MAP` in
-  `config.js`), centred on the battle and big enough for the largest squadrons' deployment and escape zones. An open
-  sea, a sea dotted with islands and a coast all get the same one, so there's one rule to play, draw and teach the AI.
-  The chart never runs past it: an island is laid inside it, and a coast runs off it at both ends, so the land never
-  has to stop in mid-coast. (A coast made as the ships sail along it, a stretch at a time, was turned down: making
-  land mid-battle stutters a phone and eats its canvas memory.)
-* **Sailing off it is escape, whichever edge.** A ship whose middle crosses the edge at sea gets clear away and leaves
-  the battle, as if she'd reached her own escape zone, on the same terms: no line holding her, no enemy on her deck,
+  `config.js`, 1600 units a side), centred on the battle and big enough for the largest squadrons' deployment zones
+  with sea room behind them. An open sea, a sea dotted with islands and a coast all get the same one, so there's one
+  rule to play, draw and teach the AI. The chart never runs past it: an island is laid inside it, and a coast runs off
+  it at both ends, so the land never has to stop in mid-coast. (A coast made as the ships sail along it, a stretch at
+  a time, was turned down: making land mid-battle stutters a phone and eats its canvas memory.)
+* **Sailing off it is escape, whichever edge, and the only escape.** A ship whose middle crosses the edge at sea gets
+  clear away and leaves the battle, on the terms the escape zones had: no line holding her, no enemy on her deck,
   none of her people away. Until she may go, she's held at the edge. Either side may go off any edge, the enemy's end
-  of the map too. The escape zones stay where they are, inside it. Shot that flies past it is simply lost.
+  of the map too. Boats and rafts stop at it. Shot that flies past it is simply lost.
 * **It's drawn, on sea and land alike.** Nothing that decides a battle may be invisible: the edge is a clear line
-  (dark beneath, pale over it, dashed like the escape zones), named **Escape** along each side, and everything beyond
-  it lies under a dark wash, so it can't be mistaken for sea to fight in.
-* **The AI knows it.** A computer ship still fighting keeps well off it, as she keeps off her escape zone; running,
-  she makes for whichever is nearer, her zone or the edge.
+  (dark beneath, pale over it, dashed), named **Escape** just inside each edge in sight, and everything beyond it lies
+  under a dark wash, so it can't be mistaken for sea to fight in.
+* **The AI knows it.** A computer ship still fighting keeps well off it; one that can neither fight nor board, or a
+  peaceable ship fleeing, makes for the nearest edge. The edge lies about three times as far off as the old escape
+  zones did, so fewer peaceable ships get away from a gunboat or sloop; but a fluyt now nearly always gets away from a
+  frigate, which used to run her down. Not yet retuned.
 * **Distance costs nothing.** Within the edge, as on the open sea before it, the rules answer "deep water" anywhere
   off the chart without looking anything up, and whatever's off the screen isn't drawn. A map with many islands costs
   what lies inside it (the land's pictures, about 30–40 MB on a big map, handed back as islands go out of sight; the
@@ -397,8 +403,8 @@ the highest of them: several islands or a coastline are then a recipe, not new c
 
 1. **The chart and the look** (mostly built). `chart.js` (built: generation from a chart code, sampling; not yet:
    the bottom), the ground picture, the sprite sheets and scatter, the surf and accents (built), the Island button
-   and the chart's code on the Muster screen (built). Still to do: fixed structures as features of the recipe, the
-   camera's bounds, the map's edge (**Where the map ends**), and the Terrain tile's map kinds, each a
+   and the chart's code on the Muster screen, the map's edge (**Where the map ends**) (built). Still to do: fixed structures as features of the recipe, the
+   camera's bounds, and the Terrain tile's map kinds, each a
    recipe-maker. Land is a hard edge only (the push out),
    and the AI does step 1 (built).
 2. **Shoals and grounding.** The recipe's list of features and its bottom layer (`CHART_VERSION` 2), with shoals
