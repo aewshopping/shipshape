@@ -243,6 +243,10 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   11. swabbers (see below)
   12. the oars (on a ship with oars)
   13. muskets, and standing by the idle guns
+  14. idlers: every hand still left stands idle in the waist
+
+  Idlers take everyone left when their turn comes, so moving them up the order idles the duties below them: put
+  them above the muskets and your spare hands stop firing (at the very top, nobody does anything at all).
 
   While grappling, four hands hold the grapples before all of these. You can change the order, the helm's place
   too, with the **crew orders** on the condition panel. A ship about to founder puts her pumps and repairs first,

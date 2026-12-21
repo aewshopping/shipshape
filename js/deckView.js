@@ -63,6 +63,7 @@ const DUTY_INFO = {
   oars: { icon: '🚣', name: 'Oars' },
   surgeon: { icon: '🩺', name: 'Surgeons' },
   muskets: { icon: '🎯', name: 'Muskets' },
+  idlers: { icon: '💤', name: 'Idlers' },
 };
 /** Each kind of repair: its picture and the colour its ring fills in. */
 const REPAIR = {

@@ -1206,8 +1206,8 @@ export class Boarding {
     n = Math.max(terms.min, Math.min(terms.max, Math.round(n)));
     const order = from.board.duties;
     const worth = (c) => {
-      const d = c.task?.duty ?? 'idle';
-      if (d === 'idle') return -1;
+      const d = c.task?.duty ?? 'idlers';
+      if (d === 'idlers') return -1;
       if (d === 'helm' || d === 'grapple') return 99;
       const i = order.indexOf(d);
       return i < 0 ? -1 : DUTIES.length - i;

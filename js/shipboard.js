@@ -94,7 +94,7 @@ export function workLeft(target, pace) {
 
 /** Which of the captain's duties a man's job comes under. */
 function dutyOf(c) {
-  return c.task?.duty ?? 'idle';
+  return c.task?.duty ?? 'idlers';
 }
 
 export class Shipboard {
@@ -299,7 +299,7 @@ export class Shipboard {
    * count as the boarding party), and those with nothing to do.
    */
   dutyCounts() {
-    const n = { grapple: 0, idle: 0, transfer: 0 };
+    const n = { grapple: 0, transfer: 0 };
     for (const d of DUTIES) n[d] = 0;
     for (const c of this.crew) {
       if (!c.alive || c.prisoner || c.raft) continue;
@@ -1189,6 +1189,13 @@ export class Shipboard {
       this.plan.rail[facing].forEach((p, i) => add(rank('muskets') + 0.7, slot(`m${facing}${i}`, 'musket', p.x, p.y, null, 'muskets')));
     }
 
+    // Idlers: a place in the waist for every hand, so whatever duties come
+    // after them in her captain's order get nobody.
+    for (let i = 0; i < alive.length; i++) {
+      const spot = i % 60;
+      add(rank('idlers') + 0.7 + i * 1e-4, { key: `idle${i}`, job: 'idle', ...this.plan.idleSpot(spot), target: null, duty: 'idlers' });
+    }
+
     groups.sort((a, b) => a.priority - b.priority);
     // The captain is already at the wheel; the hands share out the rest.
     const chosen = [];
@@ -1253,10 +1260,10 @@ export class Shipboard {
       c.job = t.job;
       filled.add(t.key);
     }
-    // Everyone else waits in the waist between the main and foremasts, ready to be called.
+    // Anyone still left over (only when idlers aren't wanted at all) waits in the waist too.
     free.forEach((c) => {
       const spot = c.id % 60;
-      c.task = { key: `idle${spot}`, job: 'idle', ...this.plan.idleSpot(spot), target: null };
+      c.task = { key: `spare${spot}`, job: 'idle', ...this.plan.idleSpot(spot), target: null, duty: 'idlers' };
       c.job = 'idle';
     });
     for (const c of alive) if (c.job !== 'board') c.goal = null;

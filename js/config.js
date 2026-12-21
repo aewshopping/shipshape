@@ -523,9 +523,13 @@ export const HOLD = Object.freeze({
  * `swabbers` cut away fallen masts (`CUT_AWAY`) and bail once she's nearly
  * full (`BAIL`), and heave over any gun she's ordered over the side, which
  * comes straight after the helm wherever the duty stands (`HEAVE`);
- * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail.
+ * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail;
+ * `idlers` stand by in the waist doing nothing, every hand left when their
+ * turn comes: last, they're only the men with nothing else to do, but moved
+ * up the list they take all the hands that would have gone to the duties
+ * below them (above the muskets, nobody fires a musket).
  */
-export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'swabbers', 'oars', 'muskets']);
+export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'swabbers', 'oars', 'muskets', 'idlers']);
 
 /**
  * The oars of a galley or gunboat. A bench to each pair, along her waist; a man at each oar pulls by his

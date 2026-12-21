@@ -147,7 +147,10 @@ code is expected to match it.
   about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order, except that boarding and
   repelling stay above them if the captain put them there (`#foundering`). Posts held by men fighting (`held`) count
   as filled, so the hands left over go to the next job, not idle. A leak takes
-  `HOLD.leakCrew` carpenters, the second only after every leak has one.
+  `HOLD.leakCrew` carpenters, the second only after every leak has one. The last duty, `idlers`, offers a place in
+  the waist (`idleSpot`, job `idle`) to every hand, so it soaks up all that are left when its turn comes: moved up,
+  it starves every duty below it (above the muskets, nobody fires one). A man with no task counts as an idler
+  (`dutyOf`), and a transfer takes idlers first.
 * **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
   card turns it), headed by her name, her kind (`classOf`, `setNames`), her speed in knots (`knotsOf`, `KNOT`) and,
   on a phone where the panel hides the cards, the wind's arrow (`.deck-wind`), and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
