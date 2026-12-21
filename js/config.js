@@ -128,7 +128,7 @@ export const FISH = Object.freeze({
  * What the computer captain of a ship that is no man-of-war (`role` on her hull) does. A boat lies quiet, barely
  * making way (`idle`, a share of her best speed), until an enemy ship or boat comes within `near` units; then she
  * pulls away from it. A merchantman holds her course on passage at `passage` of her best speed until an enemy comes
- * within gunshot. Running from an enemy, any of them leans toward her own escape zone by `home` of score a unit.
+ * within gunshot. Running from an enemy, any of them leans toward the nearest edge of the map by `home` of score a unit.
  */
 export const SHY = Object.freeze({
   near: 110,
@@ -830,14 +830,19 @@ export const DEPLOY = Object.freeze({
 });
 
 /**
- * Running for it: behind each side's deployment zone lies its escape zone, as wide as the deployment zone. A ship of
- * that side whose middle reaches it (or any water beyond it), free of the enemy and with all her people aboard, gets
- * clear away and is out of the battle.
+ * Where the map ends: every battle is fought inside the same square of sea, centred on the middle of the field
+ * and big enough for the largest squadrons' deployment zones with sea room behind them. A ship whose middle
+ * sails off any edge of it, free of the enemy and with all her people aboard, gets clear away and is out of the
+ * battle; until she may go, she's held at the edge.
  */
-export const ESCAPE = Object.freeze({
-  gap: 150,             // units of open water between the back of her side's deployment zone and its escape zone
-  depth: 60,            // units: how deep the escape zone is; only a ship whose middle lies inside it gets away
+export const MAP = Object.freeze({
+  half: 800,            // units from the middle of the field to each edge: the square is twice this a side
 });
+
+/** How far a world point lies inside the map's edge: negative once it's off the map. */
+export function edgeGap(x, y) {
+  return MAP.half - Math.max(Math.abs(x), Math.abs(y));
+}
 
 /**
  * The island (`chart.js`, `settings.terrain`). Its shore is a hard edge: no hull goes over the waterline drawn on

@@ -436,15 +436,18 @@ code is expected to match it.
   steps, on her heading, else along the zone or across its corners) to lie in the zone clear of the rest, or left as
   it was with a notice. The computer starts its ships at `DEPLOY.way` of their best. **Ready** (`#endDeploy`) shows
   every ship, resets each fleet's wake and begins turn 1.
-* **Escape** (`ESCAPE` in `config.js`). Behind each deployment zone lies its side's escape zone (`escapeZone` in
-  `fleet.js`, a `Zone` `ESCAPE.gap` beyond its back edge; `game.escapes`, handed to `combat.escapes` and to
-  `planEnemyMove` as `escapes`). `Combat.#fate` lets a ship fighting for her own team go (`#clearAway`: her middle
-  `reached` her team's zone, inside the box as drawn and nowhere behind it, no line on her, no enemy standing on her deck, none of her people away) by
-  `ship.escape()`: `escaped`, `alive` false, `side` null. `Combat.update` drops her from every ship it works on, she
+* **Escape** (`MAP` in `config.js`). Every battle is fought inside the same square, `MAP.half` each way from the
+  middle of the field (the zones are laid about it), big enough for the largest squadrons' zones with sea room
+  behind; `edgeGap(x, y)` is how far a point lies inside its edge (negative off it). `Combat.#fate` lets a ship
+  fighting for her own team go (`#clearAway`: her middle off any edge, no line on her, no enemy standing on her
+  deck, none of her people away) by `ship.escape()`: `escaped`, `alive` false, `side` null. `Combat.update` drops her from every ship it works on, she
   no longer steps, her men count for nothing (`strength`), her view is `gone` and she's out of `#inTheFight`, so a
-  side with nothing else left has lost. Event `escaped`; the report's fate `escaped`. The AI runs for its zone only
-  when it has no guns and too few hands to board (`RUN`), and otherwise keeps well clear of it (`KEEP_OUT`, `STAY`,
-  and `ENTER` for a move that would carry her in). `#drawEscapes` draws both zones the whole battle.
+  side with nothing else left has lost. Event `escaped`; the report's fate `escaped`. A ship off the edge that may
+  not go yet is held on it, her way off it taken away (`#atEdge`); boats and rafts stop at it too, and `placeIsland`
+  keeps the island inside it. The AI runs for the edge only when it has no guns and too few hands to board (`RUN`),
+  and otherwise keeps well clear of it (`keepOff`: `KEEP_OUT`, `STAY`, and `ENTER` for a move that would carry her
+  off). `#drawEdge` draws it the whole battle, over sea and land: a dark wash beyond, a dashed line, and **Escape**
+  just inside each edge in sight.
 * **Fleets** (`fleet.js`, `FLEET` in `config.js`). `game.lines[team]` holds a side's `Line`s: one to begin with,
   more by the card's **+ Add a fleet** (`#addFleet`), at most one for each two ships afloat (`#mostFleets`,
   `#buckets`): a `flag` and the `ships` astern in order. Formed (`formed`: a flag and one more), the
@@ -483,7 +486,7 @@ code is expected to match it.
   keeping station in a line to `goAbout` (`SHY`): a boat lies quiet (`SHY.idle`), a trawler works a ground about
   where she started at a crawl (`fishingSpot`, `FISH`), a merchantman holds her course on passage (`SHY.passage`); with an enemy
   ship or boat within her range (`SHY.near`, `FISH.near`, a merchant's `GUNS.range`) she runs, scoring
-  sea room, her `exposure` to his guns and stem, and a lean toward her escape zone (`SHY.home`). She never grapples
+  sea room, her `exposure` to his guns and stem, and a lean toward the nearest edge of the map (`SHY.home`). She never grapples
   or boards unless lashed (`peaceable`), and `planTransfers` sends no parties to an enemy from her.
 * **Left to her captain** (`ship.robot`; once called the robot captain, still so in the code). The player may hand any of his ships to the computer (`deck.command.robot`, not a
   flagship). It plans her at Set Sail (`#robotOrders`, in `endPlanning` before the two-player stash) with
@@ -572,7 +575,7 @@ code is expected to match it.
   the same. The island is two things. **The rules' island** (`chart.js`, `TERRAIN` in `config.js`): a `Survey`
   (`surveyOf(code)`, the last two kept) holds its heights (`chart`, a grid every unit, 20 to 90 ms), its rocks
   (`rocks`: awash and skerries, each an ellipse with a height) and a coarse distance-to-land field (`field`), in its
-  own frame (`bounds`, fitted to it); `placeIsland` lays it clear of every deployment and escape zone, and an
+  own frame (`bounds`, fitted to it); `placeIsland` lays it clear of every deployment zone and inside the map's edge, and an
   `Island` (`game.island`,
   `combat.land`, `boarding.land`) answers in world units: `height`, `top` (how high what stands there rises, for
   shot: the beach, the jungle from `woodFrom`, a rock), `ground`, `screened` (land higher than a muzzle between two
@@ -694,8 +697,9 @@ There is no test suite. Check changes in two ways.
      shot laid for a frigate's side flew over the galley's low one) and the gunboat 9 in 10, and
      the sloop the gunboat about 5 in 10 to the gunboat's 3.5 (since rams weigh the ships, the lighter gunboat's
      ram tells less; before, the gunboat had it about 5 to 3.5). Since a ship no longer strikes for want of
-     guns, an unarmed gunboat runs from an armed one for her escape zone: about 1 gunboat duel in 3 ends with one
-     getting clear away. The AI never escapes by mistake (no armed ship got away in 30 three-a-side frigate battles).
+     guns, an unarmed gunboat runs from an armed one for the edge of the map: about 1 gunboat duel in 7 ends with one
+     getting clear away. The AI never escapes by mistake (no man-of-war got away in 30 frigate and 40 gunboat
+     duels with guns still mounted).
      Mirror duels come out even and last about 21 (galleys) or 24 (gunboats, 34 before their low sides
      could be hit) to 30 turns (ships of the line); sloops last about 24. A wind (from one quarter) changes little in AI duels, as neither captain seeks
      the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's
@@ -708,10 +712,12 @@ There is no test suite. Check changes in two ways.
      in 40 tries, the boarders losing about 31 men to 12). Every fight is one on one, so numbers don't swamp the
      defender's edge. 40 against 25 carries her about half the time, in about 8 turns; 40 against 20 about 8 times
      in 10 (before repellers held their places, about 7 in 10 and nearly always); a fight lasts 3–4.5 s;
-   * the less martial ships (AI against AI): a rowing boat, trawler or fluyt never wins against a man-of-war, but a
-     rowing boat or trawler usually gets clear away from a gunboat or sloop (a trawler from a gunboat about 8 times in
-     10, a frigate 7 in 10 and the handier sloop half the time; 30 duels each), a fluyt from a sloop, and a gunboat can't catch a fluyt; a frigate runs a fluyt down and sinks or takes her in 20 to 35 turns. Two peaceable ships
-     never fight, so such a battle is never decided;
+   * the less martial ships (AI against AI, running for the map's edge, about three times as far off as the old
+     escape zones lay): a rowing boat, trawler or fluyt never wins against a man-of-war, but a rowing boat gets clear
+     away from a gunboat 9 times in 10 (a sloop always catches her, in about 10 turns), a trawler from a gunboat about
+     half the time, a sloop 1 in 3 and a frigate 1 in 4 (30 duels each), and a fluyt from a sloop always and from a
+     frigate 9 times in 10 (with the old escape zones the frigate ran her down, in about 40 turns); a gunboat can't
+     catch a fluyt. Two peaceable ships never fight, so such a battle is never decided;
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
      (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a
      unit inside it); passing head to head at 8 each (16 a second), every time, at about 20; at 12 each (24 a

@@ -21,7 +21,7 @@
 // her (`commission`: she hoists his colours and fights as one of his ships)
 // or scuttle her (`scuttle`).
 
-import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN } from './config.js';
+import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, edgeGap } from './config.js';
 import { hullGap, hullsApart, toLocal } from './hitbox.js';
 import { fitness } from './shipboard.js';
 import { rand, lerp, clamp01 } from './util.js';
@@ -1446,6 +1446,9 @@ export class Boarding {
     }
     boat.x += Math.cos(boat.heading) * boat.speed * dt;
     boat.y += Math.sin(boat.heading) * boat.speed * dt;
+    // She pulls between ships still in the battle: the map's edge holds her as it does them.
+    boat.x = Math.max(-MAP.half, Math.min(MAP.half, boat.x));
+    boat.y = Math.max(-MAP.half, Math.min(MAP.half, boat.y));
 
     // At her side: the ship she pulls for, or an enemy that has run into her (they board her instead).
     let at = dest && this.#touching(dest, boat, TRANSFER.arrive) ? dest : null;
@@ -1778,8 +1781,8 @@ export class Boarding {
       r.age += dt;
       r.x += r.vx * dt;
       r.y += r.vy * dt;
-      // Fetched up on the shore or a rock, she lies there.
-      if (this.land && !this.land.far(r.x, r.y) && this.land.clearance(r.x, r.y) < 1) {
+      // Fetched up on the shore or a rock, or come to the map's edge, she lies there.
+      if (edgeGap(r.x, r.y) < 0 || (this.land && !this.land.far(r.x, r.y) && this.land.clearance(r.x, r.y) < 1)) {
         r.x -= r.vx * dt;
         r.y -= r.vy * dt;
         r.vx = r.vy = 0;

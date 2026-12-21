@@ -31,7 +31,7 @@ export class Ship {
     this.sinking = false;
     this.struck = false;   // surrendered: too few crew left to fight her, or taken by boarders
     this.captured = false; // taken by boarders: her people are prisoners
-    this.escaped = false;  // got clear away into her side's escape zone: out of the battle, and off the map
+    this.escaped = false;  // got clear away off the edge of the map: out of the battle
     this.capturedBy = null;
     this.prize = null;     // once taken: 'sail' (kept as a prize) or 'scuttle'
     this.sinkTime = 0;     // seconds of simulation since sinking began
@@ -430,7 +430,7 @@ export class Ship {
     this.sinkTime = 0;
   }
 
-  /** She gets clear away, into her side's escape zone: out of the battle, with every soul aboard her. */
+  /** She gets clear away, off the edge of the map: out of the battle, with every soul aboard her. */
   escape() {
     this.alive = false;
     this.escaped = true;

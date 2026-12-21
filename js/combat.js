@@ -4,7 +4,7 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN } from './config.js';
+import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
@@ -212,7 +212,6 @@ export class Combat {
     this.aims = new Map(); // firing ship and her target -> [{ off, t }]: where her guns have lately aimed on her
     this.waiting = new Map(); // gun -> { target, since }: when it first bore on her but held for a fresh spot
     this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
-    this.escapes = null; // each side's escape zone (`escapeZone` in fleet.js), once the battle's zones are drawn
     this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
   }
 
@@ -248,6 +247,7 @@ export class Combat {
     this.#keepApart(ships);
     this.#ashore(ships, false);
     this.#fate(ships);
+    this.#atEdge(ships);
   }
 
   /** Each ship's enemies still fighting, nearest first (`ship.foes`, and the nearest, `ship.foe`). */
@@ -529,12 +529,11 @@ export class Combat {
   }
 
   /**
-   * Whether she gets clear away this step: her middle in her side's escape zone (as drawn), no line holding her,
+   * Whether she gets clear away this step: her middle off the edge of the map (any edge), no line holding her,
    * no enemy standing on her deck, and none of her people off on another deck or in a boat (she waits for them).
    */
   #clearAway(s) {
-    const zone = this.escapes?.[s.team];
-    if (!zone || s.lash || !zone.reached(s.x, s.y)) return false;
+    if (s.lash || edgeGap(s.x, s.y) >= 0) return false;
     for (const c of s.board.onDeck()) if (c.alive && !c.prisoner && c.team !== s.team) return false;
     return !s.board.crew.some((c) => c.alive && !c.prisoner && (c.transfer || c.swing || (c.aboard && c.aboard !== s.board)));
   }
@@ -731,6 +730,26 @@ export class Combat {
       const severity = (ramDamage(closing, face, true) / RAM.maxDamage) * TERRAIN.give * (ground === 'rock' ? TERRAIN.rock : TERRAIN.sand);
       const res = s.alive ? s.board.stove(first.lx, first.ly, HOLD.ramLeak * severity) : { leak: 0 };
       this.events.push({ type: 'ashore', ship: s, ground, face, severity, closing, x: first.x, y: first.y, h: 2, ...res });
+    }
+  }
+
+  /**
+   * A ship at the edge of the map that may not leave it yet (held by a line, an enemy on her deck, her people
+   * away, or struck) is held there: her middle put back on the edge and her way off it taken away.
+   */
+  #atEdge(ships) {
+    for (const s of ships) {
+      if (s.escaped || edgeGap(s.x, s.y) >= 0) continue;
+      const adrift = !s.alive || !s.active;
+      for (const axis of ['x', 'y']) {
+        const off = Math.abs(s[axis]) - MAP.half;
+        if (off <= 0) continue;
+        const out = Math.sign(s[axis]);
+        s[axis] -= out * off;
+        const n = axis === 'x' ? { x: -out, y: 0 } : { x: 0, y: -out };
+        const closing = -((s.velocity.x + s.push.x) * n.x + (s.velocity.y + s.push.y) * n.y);
+        if (closing > 0) bringTo(s, n, closing, adrift);
+      }
     }
   }
 
