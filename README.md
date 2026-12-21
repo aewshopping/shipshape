@@ -279,7 +279,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   seconds for a medium gun, longer for a heavy one. Mounted or dismounted, every gun gone makes her lighter: she
   gathers way and turns quicker from her next turn, though her top speed stays the same (a frigate with all her guns
   over: about 40% quicker to gather way and 15% quicker on the helm). Use it to run for it, or to keep a gun from
-  boarders. The computer does it too, once it has no guns left to fight with.
+  boarders. The computer does it too, once it has no guns left to fight with, or to float off the bottom.
 * **Sails and masts.** Each mast has its own canvas. A ball through the rigging tears the sails of every
   mast it crosses, so a shot down her length does most harm; enough damage brings a mast down over the side, crushing
   anyone under it. Riggers slowly mend torn canvas. With no masts left she drifts to a stop.
@@ -387,10 +387,21 @@ a flag in her side's colours over her.
 Everything here holds for each of a sea of islands alike. Land never hides a ship: you always see every ship
 afloat, wherever she lies.
 
-* **The shore and the rocks are solid.** No ship sails over the beach or through a rock, whether a skerry standing
-  off the reef or one of the small rocks awash in the shallows over the coral. While you plot her course, it turns
-  gold from where she'd touch, with a cross where her hull would strike.
-* **Running onto it** is like ramming something that never gives: she takes the whole blow herself, and stops. On a
+* **The shore and the skerries are solid.** No ship sails over the beach or through a skerry standing off the reef.
+  While you plot her course, it turns gold from where she'd touch, or take the ground (below), with a cross there.
+* **The shallows.** The water over the bank is painted in bands that step at three depths, each where a kind of ship
+  takes the ground: the outermost line for ships of the line, frigates and fluyts, the next for sloops, brigs and
+  trawlers, the last, by the beach, for galleys, gunboats and rowing boats. A ship draws more water as her hold
+  fills, and less with guns over the side.
+* **Aground.** Over sand, she slides to a stop, the sooner the further she runs onto it, strained only if she ran on
+  hard. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
+  skerry's foot) she stops short and is holed. Lightly aground ("Touching bottom" on her condition panel) she can
+  swing her head round and creep off into deeper water. Driven well on ("Aground: lighten her to float off") she
+  can't move until she's lighter: heave guns over the side, pump her out. Oars can back a galley off from further on.
+* **Settled on the bottom.** A ship whose hold fills in water too shallow to take her doesn't sink: she settles on
+  the bottom, her hold full. She can't move, but she fights on, every gun firing, and can be boarded or strike like
+  any ship. Pumped out, she floats again. Lying there she's as immovable as the land to any ship that runs into her.
+* **Running onto the shore** is like ramming something that never gives: she takes the whole blow herself, and stops. On a
   rock she's holed below the waterline about as badly as if a ship of her own weight had rammed her with that part of
   her; driven up the beach at full speed she only strains her seams (a small leak). Brushing along it after, she just
   loses way.
@@ -400,7 +411,8 @@ afloat, wherever she lies.
   rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
   the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
   the enemy.
-* The computer's captains keep off the island, know it stops shot, and find their way round it to reach you.
+* The computer's captains keep off the island and out of water too shallow for them, know it stops shot, find their
+  way round it to reach you, and heave guns over when that would float them off.
 
 ### Boarding
 
@@ -501,8 +513,8 @@ All code is plain ES modules in `js/`:
 | `ship.js` | Ship state (speed, top speed from canvas, flooding and crew), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
-| `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), sinking and striking |
-| `chart.js` | The island, or a sea of islands, as the rules know it: heights, rocks and sea room, where each lies, what it stops |
+| `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
+| `chart.js` | The island, or a sea of islands, as the rules know it: heights and depths, rocks and sea room, where each lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
@@ -531,4 +543,4 @@ Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `combat`, `
 
 ## Version 1 scope
 
-One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle or a sea of islands about it (no shoals to ground on yet, nor tides).
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle or a sea of islands about it (no shoals in the open sea yet, nor tides).

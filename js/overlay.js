@@ -6,6 +6,7 @@
 import { GUNS, SIDES, BOW, facingOf, arcOf, TURN_TIME, RIGS } from './config.js';
 import { commandFromUV, poseAt } from './movement.js';
 import { ShipArt } from './shipArt.js';
+import { sounding } from './chart.js';
 
 const TAU = Math.PI * 2;
 const INK = 'rgba(20, 14, 9, 0.55)';
@@ -263,12 +264,15 @@ export class PlanOverlay {
     }
     this.samples = samples;
     this.cum = cum;
-    // Where she'd first touch the island's shore or a rock on it (`land`): the course is inked gold from there.
+    // Where she'd first touch the island's shore or a rock on it (`land`), or take the ground in water shallower than
+    // she draws (`sounding`): the course is inked gold from there.
     this.strike = -1;
     this.strikeAt = null;
     if (land && this.ship) {
+      const draught = this.ship.draught;
       for (let i = 0; i < samples.length; i += 3) {
-        const t = land.touch({ x: samples[i].x, y: samples[i].y, heading: samples[i].heading, plan: this.ship.plan });
+        const at = { x: samples[i].x, y: samples[i].y, heading: samples[i].heading, plan: this.ship.plan };
+        const t = land.touch(at) ?? (land.far(at.x, at.y, at.plan.radius + 1, draught) ? null : sounding(land, at, draught));
         if (t) {
           this.strike = i;
           this.strikeAt = t;

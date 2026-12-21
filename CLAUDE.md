@@ -594,7 +594,25 @@ code is expected to match it.
   `#collisions`, and again after `#keepApart` with no blows) puts a ship back in the water, takes off her way into
   the land (`bringTo`, `shareMomentum`'s half for one ship) and, on a fresh blow (`contacts` key `'shore'`), stoves
   her in as a ram from a hull of endless weight (`TERRAIN.give`, by `rock` or `sand`): event `ashore`. While
-  `contacts` has `'shore'` she can warp her head round at `turnAtMinSpeed` (`Ship.step`). A ball lower than
+  `contacts` has `'shore'` she can warp her head round at `turnAtMinSpeed` (`Ship.step`). **The shallows**
+  (`DRAUGHT`, `GROUND`): below the waterline the chart's height is the depth (`depth`: Infinity off the chart;
+  `bottom`, 'rock' where the coral grows thick or about a skerry's foot, `TERRAIN.skerryFoot`, else 'sand'). Every
+  hull draws one of three classes (`draught` on the hull, `stats.draught`); `ship.draught` (`draughtAt(mass)`) goes
+  with her weight against as built to the power `DRAUGHT.lift` and grows to twice as she floods. `Combat.#ground`
+  (after the first `#ashore`; skipped where `far` for her draught) sets `ship.ground` from `sounding` (`chart.js`:
+  the depth under five points of her keel and the rocks awash under her hull, `awashUnder`; rocks awash are under a
+  keel, not walls, so `touches` skips them): the worst point, `share` (how far onto it along her keel, what holds
+  her), `grip` (with the rocks, what stops her) and `ahead` (deeper water ahead of her stem). A fresh touch is an
+  `aground` event, holing her on rock as `#ashore` does and straining her seams on sand only above `GROUND.hurt`.
+  `Ship.#onBottom` caps her way (`groundWay`, falling by `GROUND.brake` × `grip`; `GROUND.creep` toward deeper water
+  while `share` is under `holdOn(bottom)`, more on oars, `GROUND.oars`); `fast` (at or past it, or `settled`) stops
+  her turning, else she warps round at `GROUND.warp`. A full hold with `ground` set is `settled` (`#founders` in
+  `#fate`: no sinking, event `settled`; her `mass` is then past giving, `SETTLED_MASS`, so every ram and line moves
+  only the other ship); pumped out, she floats. The AI keeps off water too shallow for her by fields of its own
+  (`Survey.fieldFor(draught)`, `clearance(x, y, draught)`, `far`/`boxFor` by draught, rounded up to
+  `TERRAIN.sounding`, `soundingOf`), each pilot too (`pilotOf(land, draught)`, by her class), and heaves the fewest
+  guns that would float her when `fast` (`lighten`). The plotted course turns gold where `sounding` finds bottom.
+  `land.js` paints the bank's bands stepping at the three draughts (`water`). A ball lower than
   `top` strikes it (`landHit`, with `ground`); `#chooseAim` and `#atBoats` skip a line `screened`, and `arcTarget`/
   `bears` take the island too. The AI (`island` in `planEnemyMove`, `memo.island`) scores sea room (`seaRoom`:
   ashore, near, a second look for a move that leaves no way off, and `embay`, lying without steerage way with the
@@ -608,13 +626,13 @@ code is expected to match it.
   steerage way, as a ship lining up does: lying stopped with the way astern, she'd never come round. The hunt,
   `closeWith` and `alongside` read `sailingDistance` too, and the run for the edge (and a peaceable ship's lean)
   `sailToEdge`. Boats pull round
-  it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch (`setPlan`'s `land`).
+  it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch or ground (`setPlan`'s `land`).
   **The painted island** is `land.js`: each island made from its survey at first need (`buildMap`, a step at a
   time between frames; kept by the survey's `key` while in play, `keepOnly`; `onRelight` drops them; a `Land` draws
   one island or a sea of them, its `isles`, and their tiles share one `pool`, `TILES_KEPT` for all of them together;
   the trees and rocks, `spritesOf`, are painted once a light for every island), and drawn over the sea through a camera shifted into its
-  frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. Shoals, draught and
-  grounding (step 5 of the plan's order of work) aren't built: the hard edge is the waterline and the rocks.
+  frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. Shoals in open water (the
+  last of step 5 of the plan's order of work) and kedging and towing (deferred) aren't built.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
   `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
   of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a
@@ -746,7 +764,10 @@ There is no test suite. Check changes in two ways.
      turns and 1 in 6, both ships whole with an island between them, or one lying stopped with her head to the
      land. Eight a side, about 40–50 turns (60, all undecided, before). Planning a turn for 16 ships among islands
      costs no more than before (a field is about 4 ms on a desktop). No ship stays wedged, a ship strikes the shore
-     only now and then, and a sim step costs no more;
+     only now and then, and a sim step costs no more. With the shallows, which keep a deep ship further off (her own
+     fields by draught), about the same (25–28 turns, 1 in 15 to 20 undecided); the AI takes the ground in about 1
+     duel in 30 and never settles, and a sim step costs about 5% more among islands (nothing on open sea, where a
+     seeded run is unchanged);
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
      (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a
      unit inside it); passing head to head at 8 each (16 a second), every time, at about 20; at 12 each (24 a

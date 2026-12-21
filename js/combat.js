@@ -4,8 +4,9 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, edgeGap } from './config.js';
+import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
+import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 import { Boarding, handsAtHome } from './boarding.js';
@@ -242,6 +243,7 @@ export class Combat {
     this.#updateBalls(dt, ships);
     this.#collisions(ships);
     this.#ashore(ships, true);
+    this.#ground(ships);
     this.boarding.land = this.land;
     this.boarding.update(dt, ships, this.events);
     this.#keepApart(ships);
@@ -483,6 +485,23 @@ export class Combat {
   }
 
   /**
+   * Whether her hold is full and she goes down: unless she's on the bottom, where she settles (`ship.settled`,
+   * an event the first time) and lies there, still fighting, until she's pumped out.
+   */
+  #founders(s) {
+    if (s.board.water < s.plan.hold - 1e-6) {
+      s.settledWas = false;
+      return false;
+    }
+    if (!s.ground) return true;
+    if (!s.settledWas) {
+      s.settledWas = true;
+      this.events.push({ type: 'settled', ship: s, x: s.x, y: s.y });
+    }
+    return false;
+  }
+
+  /**
    * Has a ship's hold filled, or her crew fallen too low to fight, or has she
    * got clear away? (And has her captain fallen, or the man at her helm?)
    */
@@ -496,7 +515,7 @@ export class Combat {
       }
       // Struck, her people still pump and plug; but if the sea beats them she goes down all the same.
       if (!s.alive) {
-        if (s.board.water >= s.plan.hold - 1e-6) {
+        if (this.#founders(s)) {
           s.sink();
           this.events.push({ type: 'sunk', ship: s });
         }
@@ -509,7 +528,7 @@ export class Combat {
       const helmed = s.board.helmed;
       if (s.board.helmWas && !helmed) this.events.push({ type: 'helm', ship: s });
       s.board.helmWas = helmed;
-      if (s.board.water >= s.plan.hold - 1e-6) {
+      if (this.#founders(s)) {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
       } else if (handsAtHome(s) <= s.board.strikeAt) {
@@ -732,6 +751,46 @@ export class Combat {
       const severity = (ramDamage(closing, face, true) / RAM.maxDamage) * TERRAIN.give * (ground === 'rock' ? TERRAIN.rock : TERRAIN.sand);
       const res = s.alive ? s.board.stove(first.lx, first.ly, HOLD.ramLeak * severity) : { leak: 0 };
       this.events.push({ type: 'ashore', ship: s, ground, face, severity, closing, x: first.x, y: first.y, h: 2, ...res });
+    }
+  }
+
+  /**
+   * Whether each ship's keel touches the bottom (`ship.ground`, `sounding`): the depth under her against her draught
+   * (`DRAUGHT`). `Ship.step` then
+   * takes her way off and holds her (`GROUND`). Running onto it hard strains her seams; any fresh touch is an
+   * `aground` event.
+   */
+  #ground(ships) {
+    const land = this.land;
+    for (const s of ships) {
+      if (!land || s.sinking || s.escaped) {
+        s.ground = null;
+        continue;
+      }
+      const draught = s.draught;
+      // No bank as shallow as she draws anywhere near: nothing to sound.
+      if (land.far(s.x, s.y, s.plan.radius + 1, draught)) {
+        s.ground = null;
+        continue;
+      }
+      const worst = sounding(land, s, draught);
+      if (!worst) {
+        s.ground = null;
+        continue;
+      }
+      const fresh = !s.ground && !s.contacts.has('ground');
+      s.ground = worst;
+      s.contacts.set('ground', 0.8);
+      if (!fresh) continue;
+      // Rock strikes as the shore does (`#ashore`): a ram from a hull of endless weight, at her speed. Sand only
+      // strains her seams, and only if she ran onto it hard.
+      let severity;
+      if (worst.bottom === 'rock') {
+        const face = worst.lx > RAM.strikerBow * s.plan.length / SHIP.length ? 'bow' : worst.lx < -s.plan.length * 0.375 ? 'stern' : 'side';
+        severity = (ramDamage(s.speed, face, true) / RAM.maxDamage) * TERRAIN.give * TERRAIN.rock;
+      } else severity = Math.max(0, (s.speed - GROUND.hurt) / (SHIP.maxSpeed - GROUND.hurt)) * GROUND.sand;
+      const res = s.alive && severity > 0 ? s.board.stove(worst.lx, worst.ly, HOLD.ramLeak * severity) : { leak: 0 };
+      this.events.push({ type: 'aground', ship: s, ground: worst.bottom, severity, speed: s.speed, x: worst.x, y: worst.y, h: 1, ...res });
     }
   }
 

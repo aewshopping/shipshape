@@ -9,6 +9,7 @@
 import { hash, ART_UNIT as U, canvasOf, retire } from './pixels.js';
 import { OPEN, fbm, Chart, AWASH, SKERRIES } from './chart.js';
 import { RAMPS, word, onRelight } from './palette.js';
+import { DRAUGHT } from './config.js';
 
 const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
 const SUN3 = (() => { const c = Math.cos(52 * Math.PI / 180), s = Math.sin(52 * Math.PI / 180); return [SX * c, SY * c, s]; })();
@@ -518,14 +519,22 @@ function cragAt(h, x, y) {
   return h - 0.57 + (fbm(x / 7, y / 7, 61, 3) - 0.5) * 0.3;
 }
 
-/** The bottom seen through the water: banded by depth like the soundings, more opaque the shallower. */
+/**
+ * The bottom seen through the water: banded by depth like the soundings, more opaque the shallower. The bands break
+ * at the draughts (`DRAUGHT`), so each line on the bank is where a class of ship takes the ground: the ships of the
+ * line, frigates and fluyts inside the first, the sloops, brigs and trawlers the second, the gunboats, galleys and
+ * boats the last.
+ */
 function water(depth, clear, bottom) {
-  const seen = clamp01(1 - depth / clear);
-  if (seen <= 0) return null;
-  const bands = 4;
-  const b = seen * bands;
-  const i = Math.floor(b), f = clamp01((b - i - 0.5) / (EDGE * 2) + 0.5);
-  const s = Math.min(1, (i + (b - i >= 1 ? 1 : f)) / bands);
+  if (depth >= clear) return null;
+  const marks = [clear, DRAUGHT.deep, DRAUGHT.middling, DRAUGHT.shallow, 0];
+  // A step of tone at each draught, blended only over a little of the bands either side.
+  let steps = 0;
+  for (let k = 1; k < marks.length - 1; k++) {
+    const w = EDGE * Math.min(marks[k - 1] - marks[k], marks[k] - marks[k + 1]);
+    steps += clamp01((marks[k] - depth) / w + 0.5);
+  }
+  const s = steps / (marks.length - 2);
   return { c: mix(band('shoal', 0.5 + s * 3.4), bottom, s * s * 0.55), a: Math.min(1, 0.18 + s * 0.95) };
 }
 

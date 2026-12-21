@@ -517,7 +517,13 @@ charting in tiles.
 5. **Shoals and grounding** (next), in this order (as settled, above): draught classes and grounding on sand (the
    beach slide, getting off by lightening); rock bottom (hanging) and walls above water; settling on the bottom in
    shallow water; the computer's fields by draught and the lead-line warning on the plotted course; then shoals in
-   open water from the chart code. Kedging and towing are deferred. The shoals are the recipe's bottom layer
+   open water from the chart code. Kedging and towing are deferred. **Built**, all but the open-water shoals:
+   `DRAUGHT`, `GROUND`, `sounding` and `Combat.#ground`, `Ship.#onBottom`, `settled`, the AI's `fieldFor(draught)`,
+   `pilotOf(land, draught)` and `lighten`, and the banks painted in bands stepping at the draughts (see `CLAUDE.md`).
+   As built: the rocks awash are under a keel, not walls (only the land's edge and the skerries are); what holds her
+   is how far onto the bottom she's driven along her whole keel (so a ship touching at her forefoot lies lightly);
+   heaving her guns stands for lightening her of all she can spare (`DRAUGHT.lift`: a frigate's guns all over halve
+   her draught), and a ship that turns on her oars backs off from further on. The shoals are the recipe's bottom layer
    (`CHART_VERSION` 2), drawn from their own stream, with the deployment check that every draught has a passage.
    Recoverable in principle, as settled: how readily by the bottom, the way she's got off, and the kind of ship (her
    draught, her weight to lighten). Measure it over a spread of codes.

@@ -1,12 +1,15 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM } from './config.js';
+import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, DRAUGHT, GROUND } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { lightened } from './shipyard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
 import { wrapAngle } from './util.js';
+
+// Settled on the bottom, she weighs as the land does against any hull: past giving (`giveTo`, `shareMomentum`).
+const SETTLED_MASS = 1e6;
 
 let nextId = 1;
 
@@ -71,6 +74,11 @@ export class Ship {
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
     this.lashWay = null; // lashed: the most way she can still make, falling steadily to nothing (GRAPPLE.brake)
+    // On the bottom (`Combat.#ground`): `{ over, share, grip, bottom, ahead, x, y, lx, ly }`: how far she's driven
+    // below it at the worst place and where, how far along her keel (`share`, what holds her) and with any rocks
+    // awash under her (`grip`, what stops her), and whether the water deepens ahead; null afloat. And the most way she can still make, falling as she's held (`GROUND.brake`).
+    this.ground = null;
+    this.groundWay = null;
     this.ownSpeed = this.speed; // the speed her own sails and helm would give her
     // What her officers see of a boarding (boarding.js): where to throw the
     // irons, muster the boarding party, or stand to repel boarders.
@@ -178,9 +186,66 @@ export class Ship {
     return this.board.floodFrac;
   }
 
-  /** Her weight in the water against a frigate's as built (`SHIPYARD`): lighter for every gun or mast gone over the side. */
+  /**
+   * Her weight in the water against a frigate's as built (`SHIPYARD`): lighter for every gun or mast gone over the
+   * side. Settled on the bottom she never gives to another hull, as the land doesn't.
+   */
   get mass() {
-    return this.stats.mass ?? 1;
+    return this.settled ? SETTLED_MASS : this.stats.mass ?? 1;
+  }
+
+  /**
+   * Her hold full where the water is too shallow to take her: she lies on the bottom instead of sinking (`ground`,
+   * from `Combat.#ground`), and floats again once she's pumped out.
+   */
+  get settled() {
+    return !!this.ground && this.board.water >= this.plan.hold - 1e-6;
+  }
+
+  /**
+   * How deep she lies, in the chart's depth (`DRAUGHT`): her class's, brought up as guns and spars go over the side
+   * and pressed down as she floods, to her hull's whole depth when the hold is full.
+   */
+  get draught() {
+    return this.draughtAt(this.stats.mass ?? 1);
+  }
+
+  /** What she would draw at a weight (`stats.mass`), flooded as she is: to see whether lightening her would float her. */
+  draughtAt(mass) {
+    const base = this.stats.draught ?? SHIP.draught;
+    return base * Math.pow(mass / (this.built.mass ?? 1), DRAUGHT.lift) * (1 + DRAUGHT.flood * Math.min(1, this.floodFrac));
+  }
+
+  /**
+   * Lying on the bottom and driven on too far to work off (`GROUND.hold`; further, `GROUND.oars`, for a ship that
+   * can back water on her oars), or settled on it: she can't sail or turn until she's lightened or pumped out.
+   */
+  get fast() {
+    const g = this.ground;
+    return !!g && (this.settled || g.share >= this.holdOn(g.bottom));
+  }
+
+  /** The share of her draught she may lie on a bottom (`'sand'` or `'rock'`) and still work off it. */
+  holdOn(bottom) {
+    return Math.min(1, GROUND.hold[bottom] * (pivots(this) ? GROUND.oars : 1));
+  }
+
+  /**
+   * On the bottom (`ground`, from `Combat.#ground`): her way dies the faster the further onto it she's driven
+   * (`GROUND.brake`), and lightly on it, headed for deeper water, she can still work off at a crawl (`GROUND.creep`).
+   * The speed she can make.
+   */
+  #onBottom(v, dt) {
+    const g = this.ground;
+    if (!g) {
+      this.groundWay = null;
+      return v;
+    }
+    if (this.settled) return (this.groundWay = 0);
+    this.groundWay = Math.max(0, Math.min(this.groundWay ?? this.speed, this.speed) - GROUND.brake[g.bottom] * g.grip * dt);
+    // Working off: only with deeper water ahead of her stem, so she never creeps further on.
+    const creep = g.ahead ? GROUND.creep * Math.max(0, 1 - g.share / this.holdOn(g.bottom)) : 0;
+    return Math.min(v, Math.max(this.groundWay, creep));
   }
 
   /**
@@ -329,7 +394,7 @@ export class Ship {
       this.turnRate *= k;
     } else if (!this.alive) {
       // Struck, or taken as a prize while the fight goes on: she lets fly her sheets and heaves to.
-      this.speed *= Math.exp(-SHIP.heaveTo * dt);
+      this.speed = this.#onBottom(this.speed * Math.exp(-SHIP.heaveTo * dt), dt);
       this.ownSpeed = this.speed;
       this.turnRate = 0;
     } else if (this.active) {
@@ -366,6 +431,7 @@ export class Ship {
       } else {
         this.lashWay = null;
       }
+      v = this.#onBottom(v, dt);
       this.ownSpeed = v;
       this.speed = v;
       // Keep to the planned track: turn in proportion to the distance sailed.
@@ -388,10 +454,13 @@ export class Ship {
         // Brought up on the island's shore or a rock, with no way on her to steer by, her people back the sails
         // and warp her head round on a line, as fast as she'd come round with steerage way: the way she's ordered
         // to turn, so she can come off it.
-        if (helmed && this.contacts.has('shore')) {
-          const warp = (cmd.v ?? Math.sign(cmd.turn)) * (this.stats.turnAtMinSpeed / TURN_TIME) * steer;
+        // Lightly on the bottom, they warp her round more slowly; driven fast onto it, she can't turn at all.
+        const touching = this.contacts.has('shore');
+        if (helmed && (touching || (this.ground && !this.fast))) {
+          const warp = (cmd.v ?? Math.sign(cmd.turn)) * (this.stats.turnAtMinSpeed / TURN_TIME) * steer * (touching ? 1 : GROUND.warp);
           if (Math.abs(warp) > Math.abs(this.turnRate)) this.turnRate = warp;
         }
+        if (this.fast && !touching) this.turnRate = 0;
       }
       this.along += v * dt;
       // Lashed or locked to the other ship, she has her to bring round as well.
@@ -411,8 +480,10 @@ export class Ship {
     const across = -this.push.x * f.y + this.push.y * f.x;
     const ka = along * Math.exp(-SHIP.pushDrag * dt);
     const kc = across * Math.exp(-SHIP.sideDrag * dt);
-    this.push.x = f.x * ka - f.y * kc;
-    this.push.y = f.y * ka + f.x * kc;
+    // On the bottom, it dies faster still.
+    const held = this.ground ? Math.exp(-GROUND.pushDrag * dt) : 1;
+    this.push.x = (f.x * ka - f.y * kc) * held;
+    this.push.y = (f.y * ka + f.x * kc) * held;
     for (const [id, t] of this.contacts) {
       if (t <= dt) this.contacts.delete(id);
       else this.contacts.set(id, t - dt);

@@ -2466,7 +2466,7 @@ export class Game {
       const p = this.#project(pd.ship.x, 0, pd.ship.y);
       const who = pd.ship.team === 'player' ? 'on-player' : 'on-enemy';
       const lines = [];
-      const head = pd.rammed ? 'Rammed!' : pd.rocks ? 'On the rocks!' : pd.beached ? 'Run ashore!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : pd.grape ? 'Grapeshot!' : '';
+      const head = pd.rammed ? 'Rammed!' : pd.settled ? 'Settled on the bottom!' : pd.rocks ? 'On the rocks!' : pd.beached ? 'Run ashore!' : pd.aground ? 'Aground!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : pd.grape ? 'Grapeshot!' : '';
       const dead = pd.killed ? `${pd.killed} killed` : '';
       if (head || dead) lines.push([[head, dead].filter(Boolean).join(' '), pd.rammed || pd.raked ? 'raked' : who]);
       if (pd.captain) lines.push(['Captain killed!', 'raked']);
@@ -2517,6 +2517,28 @@ export class Game {
           else pd.beached = true;
           break;
         }
+        case 'aground': {
+          // Her keel on the bottom: a rock awash strikes as the shore does; sand only stirs up the water.
+          if (e.ground === 'rock') {
+            this.effects.ashore(e);
+            this.audio.crunch();
+            this.rig.shake(3);
+          } else {
+            this.effects.splash(e.x, e.y, true);
+            if (e.severity > 0) this.audio.thud(0.5);
+          }
+          if (e.ground === 'rock' || e.severity > 0) view?.hit();
+          const pd = this.#note(e);
+          if (e.ground === 'rock') pd.rocks = true;
+          else pd.aground = true;
+          break;
+        }
+        case 'settled':
+          // Her hold full in shoal water: she settles on the bottom instead of going down.
+          this.effects.sunk(e.x, e.y);
+          this.audio.splash(0.6);
+          this.#note(e).settled = true;
+          break;
         case 'splash':
           this.effects.splash(e.x, e.y, e.small);
           if (!e.small || this.#throttle('splash', 0.08)) this.audio.splash(e.small ? 0.25 : 0.5);

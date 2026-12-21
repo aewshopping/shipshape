@@ -7,6 +7,7 @@
 // line is clear, they reckon exactly as they always did. No DOM: the rules use it.
 
 import { MAP, NAV } from './config.js';
+import { soundingOf } from './chart.js';
 
 // The sixteen ways out of a square: along the grid, across it, and the knight's moves between, each with its
 // length in tenths of a square and the squares it passes over, which must be open water too.
@@ -21,14 +22,20 @@ for (const [i, j] of [[2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 
 const LONGEST = 44;
 const UNREACHED = 0xffff;
 
-/** The navigator of each battle's land, made at first need. */
+/** The navigators of each battle's land, one a sounding of draught (`soundingOf`), made at first need. */
 const pilots = new WeakMap();
 
-/** The navigator for the land of a battle (an `Island` or an `Archipelago`), or null on open sea. */
-export function pilotOf(land) {
+/**
+ * The navigator for the land of a battle (an `Island` or an `Archipelago`) for a ship drawing `draught`, who
+ * counts the bank shallower than that as land; or null on open sea.
+ */
+export function pilotOf(land, draught = 0) {
   if (!land) return null;
-  let p = pilots.get(land);
-  if (!p) pilots.set(land, (p = new Pilot(land)));
+  let byDraught = pilots.get(land);
+  if (!byDraught) pilots.set(land, (byDraught = new Map()));
+  const key = soundingOf(draught);
+  let p = byDraught.get(key);
+  if (!p) byDraught.set(key, (p = new Pilot(land, key)));
   return p;
 }
 
@@ -40,8 +47,9 @@ export class Pilot {
   #edge = null;
   #fields = new Map();
 
-  constructor(land) {
+  constructor(land, draught = 0) {
     this.land = land;
+    this.draught = draught;
     const c = NAV.cell;
     this.c = c;
     this.n = Math.ceil((2 * MAP.half) / c);
@@ -54,8 +62,8 @@ export class Pilot {
     this.dear = new Uint8Array(n * n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = this.x0 + (i + 0.5) * c, y = this.x0 + (j + 0.5) * c;
-      if (land.far(x, y, NAV.room + NAV.berth + c)) continue;
-      const room = land.clearance(x, y);
+      if (land.far(x, y, NAV.room + NAV.berth + c, draught)) continue;
+      const room = land.clearance(x, y, draught);
       if (room < NAV.room) this.foul[j * n + i] = 1;
       else if (room < NAV.room + NAV.berth) this.dear[j * n + i] = Math.round(8 * (1 - (room - NAV.room) / NAV.berth));
     }
@@ -86,11 +94,11 @@ export class Pilot {
     const land = this.land;
     const len = Math.hypot(x1 - x0, y1 - y0);
     if (len < 1e-6) return true;
-    const b = land.box, pad = NAV.line;
+    const b = land.boxFor(this.draught), pad = NAV.line;
     if (Math.max(x0, x1) < b.x0 - pad || Math.min(x0, x1) > b.x1 + pad || Math.max(y0, y1) < b.y0 - pad || Math.min(y0, y1) > b.y1 + pad) return true;
     const ux = (x1 - x0) / len, uy = (y1 - y0) / len;
     for (let t = 0; t <= len;) {
-      const room = land.clearance(x0 + ux * t, y0 + uy * t);
+      const room = land.clearance(x0 + ux * t, y0 + uy * t, this.draught);
       if (room < pad) return false;
       t += Math.max(1.5, room - pad);
     }

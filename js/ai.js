@@ -44,6 +44,8 @@
 // course and only fights her guns and crew.
 
 import { pilotOf, sailingDistance, sailToEdge } from './navigate.js';
+import { sounding } from './chart.js';
+import { lightened } from './shipyard.js';
 import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN, MUSKET, edgeGap } from './config.js';
 import { minCrewOf, canReceive } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
@@ -115,7 +117,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
     },
   } : null;
   // What every move she weighs would work out alike, and her chart of the way round the land.
-  const memo = { tracks: new Map(), guns: new Map(), island, pilot: pilotOf(island) };
+  const memo = { tracks: new Map(), guns: new Map(), island, pilot: pilotOf(island, me.stats.draught), draught: me.draught };
   // No guns, and too few hands to board: she runs for the edge of the map, keeping out of his arcs as she goes.
   const haven = !role && !prize && !boardIt && main && !me.board.workingGuns;
   const target = prize ?? main;
@@ -123,6 +125,8 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   if (role && !course) return goAbout(me, role, { enemies, main, boats, consorts, planned, noise, fireThreshold, island });
   // With no gun left to fight, she's better without their weight: running or closing to board, she heaves them over.
   me.orders.heave = (haven || boardIt) && !me.lash ? me.board.guns.filter((g) => !g.working && !g.over && !g.heave).map((g) => g.id) : [];
+  // Stuck fast on the bottom: she lightens to float off, the guns dismounted and those on her side away from him first.
+  if (me.fast && !me.settled && island) me.orders.heave = lighten(me, main, island);
   if (!target) return course ?? commandFromUV(holdSpeedU(me), 0, me);
 
   // An enemy boat pulling across within reach of her guns this turn.
@@ -184,7 +188,7 @@ function goAbout(me, role, { enemies, main, boats, consorts, planned, noise, fir
   const ships = enemies.filter((e) => !e.struck && within(e));
   const foeBoats = boats.filter((b) => b.alive && b.side !== me.side && within(b));
   const running = ships.length > 0 || foeBoats.length > 0;
-  const memo = { tracks: new Map(), guns: new Map(), island, pilot: pilotOf(island) };
+  const memo = { tracks: new Map(), guns: new Map(), island, pilot: pilotOf(island, me.stats.draught), draught: me.draught };
   const guesses = ships.map((e) => ({ e, cmd: predictFoe(e)[0].cmd }));
   const top = me.topSpeedAt(me.heading);
   const spot = role === 'fishing' && !running ? fishingSpot(me, enemies) : null;
@@ -488,12 +492,38 @@ function ramValue(a, b) {
 }
 
 /** Units of open water about her hull at a pose: the least along her keel, stem to stern, less half her beam. */
-function hullRoom(island, pose, plan) {
+function hullRoom(island, pose, plan, draught = 0) {
   const fx = Math.cos(pose.heading) * plan.length * 0.25;
   const fy = Math.sin(pose.heading) * plan.length * 0.25;
   let room = Infinity;
-  for (let k = -2; k <= 2; k++) room = Math.min(room, island.clearance(pose.x + fx * k, pose.y + fy * k));
+  for (let k = -2; k <= 2; k++) room = Math.min(room, island.clearance(pose.x + fx * k, pose.y + fy * k, draught));
   return room - plan.beam / 2;
+}
+
+/**
+ * The guns she heaves over to float off the bottom, the fewest that would: those dismounted, then with them those on
+ * her side away from `foe` (or her port side, with no foe), then all. None if even that wouldn't (`sounding` at the
+ * draught she'd have, `lightened`): she keeps them to fight where she lies, and pumps.
+ */
+function lighten(me, foe, land) {
+  const b = me.board;
+  const left = b.guns.filter((g) => !g.over && !g.heave);
+  let away = 'port';
+  if (foe) {
+    const side = (foe.y - me.y) * Math.cos(me.heading) - (foe.x - me.x) * Math.sin(me.heading);
+    away = side > 0 ? 'port' : 'starboard';
+  }
+  const gone = b.guns.filter((g) => g.over || g.heave);
+  const masts = b.masts.filter((m) => m.cut);
+  const floats = (more) => {
+    const d = me.draughtAt(lightened(me.built, [...gone, ...more], masts).mass ?? 1);
+    const s = sounding(land, me, d);
+    return !s || s.share < me.holdOn(s.bottom);
+  };
+  for (const set of [left.filter((g) => !g.working), left.filter((g) => !g.working || g.side === away), left]) {
+    if (set.length && floats(set)) return set.map((g) => g.id);
+  }
+  return [];
 }
 
 /**
@@ -508,19 +538,20 @@ function seaRoom(me, cmd, memo) {
   if (!island) return 0;
   const st = me.stats ?? SHIP;
   // Further off than two turns' sailing from anything solid: there's nothing to weigh.
-  if (island.far(me.x, me.y, me.plan.radius + TERRAIN.near + 2 * st.maxSpeed * TURN_TIME)) return 0;
+  const draught = memo.draught ?? 0;
+  if (island.far(me.x, me.y, me.plan.radius + TERRAIN.near + 2 * st.maxSpeed * TURN_TIME, draught)) return 0;
   const poses = track(me, cmd, memo);
   let least = Infinity;
   let aground = 0;
   for (const q of poses) {
-    const room = hullRoom(island, q, me.plan);
+    const room = hullRoom(island, q, me.plan, draught);
     least = Math.min(least, room);
     if (room <= 0) aground++;
   }
   // Ashore, the longer the worse: brought up against the land already, she takes the move that gets her off soonest.
   let lost = 0;
   if (aground) lost += TERRAIN.ashore * (0.5 + 0.5 * aground / poses.length);
-  const endRoom = hullRoom(island, poses[poses.length - 1], me.plan);
+  const endRoom = hullRoom(island, poses[poses.length - 1], me.plan, draught);
   if (least < TERRAIN.near) lost += TERRAIN.margin * (TERRAIN.near - Math.max(least, -TERRAIN.near)) * 0.5;
   if (endRoom < TERRAIN.near) lost += TERRAIN.margin * (TERRAIN.near - Math.max(endRoom, -TERRAIN.near)) * 0.5;
   const end = poses[poses.length - 1];
@@ -529,7 +560,7 @@ function seaRoom(me, cmd, memo) {
   const most = maxTurnFor((v1 + slow) / 2, st, pivots(me)) * steerFactor(me);
   const clear = (turn) => {
     const next = { v0: v1, v1: slow, turn };
-    for (let i = 1; i <= 4; i++) if (hullRoom(island, poseAt(end, next, (i / 4) * TURN_TIME), me.plan) <= 0) return false;
+    for (let i = 1; i <= 4; i++) if (hullRoom(island, poseAt(end, next, (i / 4) * TURN_TIME), me.plan, draught) <= 0) return false;
     return true;
   };
   if (least > 0 && !clear(-most) && !clear(0) && !clear(most)) lost += TERRAIN.trap;
@@ -538,7 +569,7 @@ function seaRoom(me, cmd, memo) {
   // sailing at steerage way ahead.
   if (v1 < st.minSpeed && !pivots(me)) {
     const reach = me.plan.length / 2 + st.minSpeed * TURN_TIME;
-    const room = island.clearance(end.x + Math.cos(end.heading) * reach, end.y + Math.sin(end.heading) * reach);
+    const room = island.clearance(end.x + Math.cos(end.heading) * reach, end.y + Math.sin(end.heading) * reach, draught);
     if (room < TERRAIN.near) lost += TERRAIN.embay * (1 - v1 / st.minSpeed) * (1 - Math.max(0, room) / TERRAIN.near);
   }
   return lost;
