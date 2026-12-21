@@ -23,10 +23,10 @@
 // the fleets (`command`).
 
 import { DUTIES, HOLD, SURGEON, knotsOf } from './config.js';
-import { fitness, workLeft } from './shipboard.js';
+import { fitness, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE } from './icons.js';
+import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -71,6 +71,7 @@ const REPAIR = {
   pump: { icon: PUMP, ring: '#e0a020' },
   sail: { icon: SAIL, ring: '#f2ead4' },
   wreck: { icon: AXE, ring: '#c9d3db' },
+  jury: { icon: JURY_MAST, ring: '#e0a868' },
   fallen: { ring: '#ff6b5f' },
 };
 /** A modifier as the crew list shows it: ×1, ×0.75, ×1.1. */
@@ -502,10 +503,13 @@ export class DeckView {
     this.ask.q.textContent = `Push this ${where} gun into the sea?`;
   }
 
-  /** Her masts, fore to mizzen: each as tall as her share of canvas, filled by the cloth left on it; a fallen one a stump. */
+  /**
+   * Her masts, fore to mizzen: each as tall as her share of canvas, filled by the cloth left on it; a jury mast as
+   * tall as the canvas it carries; a fallen one a stump.
+   */
   #masts(b) {
     const box = this.values.masts;
-    const key = b.masts.map((m) => (m.up ? Math.round(m.cloth * 50) : 'x')).join();
+    const key = b.masts.map((m) => (m.up ? `${m.jury ? 'j' : ''}${Math.round(m.cloth * 50)}` : 'x')).join();
     if (key === this.mastKey && box.children.length) return;
     this.mastKey = key;
     if (box.children.length !== b.masts.length) {
@@ -518,7 +522,7 @@ export class DeckView {
     }
     b.masts.forEach((m, i) => {
       const el = box.children[i];
-      const tall = mastHeight(b, i);
+      const tall = mastHeight(b, i) * driveOf(m);
       const cloth = m.up ? m.cloth : 0;
       el.classList.toggle('down', !m.up);
       el.classList.toggle('torn', m.up && cloth < 0.5);
@@ -530,7 +534,7 @@ export class DeckView {
   }
 
   /**
-   * Every repair under way, a picture each: holes being plugged, pumps rebuilt, fallen masts cut away (an axe),
+   * Every repair under way, a picture each: holes being plugged, pumps rebuilt, jury masts stepped, fallen ones cut away (an axe),
    * canvas mended, and her fallen whom the surgeons may yet bring round. A ring round each fills as the
    * work goes on; a badge gives the seconds of work left at the pace of the
    * hands at it, and the picture is dim
@@ -560,7 +564,8 @@ export class DeckView {
       if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: pumpName(b, p), done: 'rebuilt', frac: p.repair, ...handsOn(p) });
     }
     for (const m of b.masts) {
-      if (!m.up && !m.cut) work.push({ key: `w${m.id}`, kind: 'wreck', what: `${m.name ?? 'Mast'} over the side`, done: 'cut away', frac: m.cutting, ...handsOn(m) });
+      if (!m.up && !m.jury) work.push({ key: `j${m.id}`, kind: 'jury', what: `Jury ${(m.name ?? 'mast').toLowerCase()}`, done: 'stepped', frac: m.raising, ...handsOn(m) });
+      else if (!m.up && !m.cut) work.push({ key: `w${m.id}`, kind: 'wreck', what: `${m.name ?? 'Mast'} over the side`, done: 'cut away', frac: m.cutting, ...handsOn(m) });
       if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: sailName(m), done: 'mended', frac: m.cloth, ...handsOn(m) });
     }
     for (const d of b.onDeck()) {

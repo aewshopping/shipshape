@@ -2582,6 +2582,13 @@ export class Game {
           this.ui.popup('Wreckage cut away!', p.x, p.y - 30, 'sails');
           break;
         }
+        case 'jury': {
+          // A jury mast stepped on the stump of one shot away: she can make sail again.
+          if (this.#throttle('jury', 0.2)) this.audio.thud(0.5);
+          const p = this.#project(e.x, 8, e.y);
+          this.ui.popup('Jury mast stepped!', p.x, p.y - 30, 'sails');
+          break;
+        }
         case 'heaved': {
           // A gun run out through her side by her swabbers: a great splash alongside.
           this.effects.splash(e.x, e.y);

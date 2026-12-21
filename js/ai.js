@@ -291,7 +291,8 @@ function peaceable(me) {
  * the sea coming in the carpenters go to the leaks (and to any wrecked pump)
  * before the surgeons and the idle guns, and once she's sinking before the
  * guns as well, straight after the pumps (and the boarding or repelling, which
- * only call for hands while she's grappled). Her own state only: the player's
+ * only call for hands while she's grappled); and with too little canvas left to
+ * make way, the riggers step a jury mast before the idle guns are seen to. Her own state only: the player's
  * captain sees as much of his own ship.
  */
 export function planDuties(me) {
@@ -310,6 +311,14 @@ export function planDuties(me) {
     b.duties = rest;
   } else {
     b.duties = order;
+  }
+  // Lying crippled with a mast down that could be jury rigged, her riggers go to it before the idle guns.
+  const jury = b.masts.some((m) => !m.up && !m.jury) && b.sailFrac < AI_DUTIES.juryBelow;
+  const rig = b.duties.indexOf('rigging');
+  const idle = b.duties.indexOf('idleGuns');
+  if (jury && rig > idle) {
+    b.duties.splice(rig, 1);
+    b.duties.splice(idle, 0, 'rigging');
   }
 }
 

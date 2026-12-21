@@ -24,7 +24,7 @@
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, BAIL } from './config.js';
+import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
 import { rand, clamp01, lerp } from './util.js';
 
@@ -76,12 +76,13 @@ export function fitness(c) {
  * Seconds of work left on a repair, with men of summed `pace` (each man's
  * `fitness`) at it, by the same rates `#work` keeps: a pump to rebuild, a leak
  * to plug (each carpenter stops a steady amount and a share of what's left, so
- * a big breach closes fast at first), a fallen mast to cut away, canvas to mend, or a fallen man the
+ * a big breach closes fast at first), a jury mast to step, a fallen one to cut away, canvas to mend, or a fallen man the
  * surgeons work on until they know whether he'll come round.
  */
 export function workLeft(target, pace) {
   if (!(pace > 0)) return Infinity;
   if (target.isPump) return ((1 - target.repair) * HOLD.pumpRepair) / pace;
+  if (target.raiseWork && !target.up && !target.jury) return ((1 - target.raising) * target.raiseWork) / pace;
   if (target.cutWork && !target.up) return ((1 - target.cutting) * target.cutWork) / pace;
   if ('leak' in target) {
     const a = HOLD.plugRate;
@@ -91,6 +92,15 @@ export function workLeft(target, pace) {
   if ('cloth' in target) return (1 - target.cloth) / (RIG.repairRate * pace);
   return Math.max(0, SURGEON.reviveTime - (target.care?.t ?? 0)) / pace;
 }
+
+/** What mast `m` drives her with, as a share of its canvas whole: less on a jury mast (`JURY`). */
+export const driveOf = (m) => (m.jury ? JURY.height * JURY.spread : 1);
+
+/** What mast `m` steers her with, as a share of its sails' turning power whole: less on a jury mast. */
+const steerOf = (m) => (m.jury ? JURY.steer : 1);
+
+/** How far mast `m`'s yards spread either side of her, in units: a jury mast's shorter, as she stands lower. */
+export const yardOf = (m) => m.yard * (m.jury ? JURY.height : 1);
 
 /** Which of the captain's duties a man's job comes under. */
 function dutyOf(c) {
@@ -144,9 +154,12 @@ export class Shipboard {
 
     // repair: progress (0-1) rebuilding a wrecked pump.
     this.pumps = plan.pumps.map(([x, y, turn = 0], id) => ({ id, x, y, turn, crew: 0, working: true, repair: 0, isPump: true }));
-    // A mast brought down hangs over her side until her swabbers cut it away (`cut`): `cutting` is how far
-    // they've got, and `cutWork` the man-seconds it takes, more for a bigger mast of hers.
+    // A mast brought down the first time hangs over her side until her riggers step a jury mast from its spars
+    // (`jury`): `raising` is how far they've got, and `raiseWork` the man-seconds it takes. Brought down again, it
+    // hangs there until her swabbers cut it away (`cut`): `cutting` is how far they've got, and `cutWork` the
+    // man-seconds it takes. Both are more for a bigger mast of hers.
     this.masts = plan.masts.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0,
+      jury: false, raising: 0, raiseWork: JURY.work * m.area * plan.masts.length,
       cut: false, cutting: 0, cutWork: CUT_AWAY.work * m.area * plan.masts.length }));
     this.holes = [];      // { id, x, y, leak, start, size, below, patched, dx, dy, lodged }
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
@@ -230,7 +243,7 @@ export class Shipboard {
   get sailFrac() {
     if (!this.masts.length) return 1;
     let f = 0;
-    for (const m of this.masts) if (m.up) f += m.area * m.cloth;
+    for (const m of this.masts) if (m.up) f += m.area * m.cloth * driveOf(m);
     return f;
   }
 
@@ -273,7 +286,7 @@ export class Shipboard {
   get steerFrac() {
     if (!this.masts.length) return 1;
     let f = 0;
-    for (const m of this.masts) if (m.up) f += m.steer * m.cloth;
+    for (const m of this.masts) if (m.up) f += m.steer * m.cloth * steerOf(m);
     return f;
   }
 
@@ -634,7 +647,7 @@ export class Shipboard {
       const y = ly + dy * t;
       for (const m of this.masts) {
         if (!m.up) continue;
-        const inSail = Math.abs(x - m.x) <= RIG.band && Math.abs(y) <= m.yard;
+        const inSail = Math.abs(x - m.x) <= RIG.band && Math.abs(y) <= yardOf(m);
         const d = Math.hypot(x - m.x, y);
         let h = hits.get(m);
         if (!inSail && !h) continue;
@@ -955,6 +968,7 @@ export class Shipboard {
       case 'rigger': {
         const m = t.target;
         if (m.up) m.cloth = Math.min(1, m.cloth + RIG.repairRate * dt * pace);
+        else this.#raise(m, dt * pace);
         break;
       }
       case 'musket':
@@ -1143,24 +1157,33 @@ export class Shipboard {
     }
 
     // Swabbers: bailing with buckets while she's nearly full, every man that's
-    // left, the waist first; then up to four at the rail where each
-    // fallen mast hangs, to cut it away (fewer take longer).
+    // left, the waist first; then up to four at the rail where each fallen
+    // jury mast hangs, to cut it away (fewer take longer).
     if (this.bailOn) {
       this.#bailSpots().forEach((p, i) => add(rank('swabbers') + i * 1e-4, slot(`bl${i}`, 'swabber', p.x, p.y, p, 'swabbers')));
     }
     for (const m of this.masts) {
-      if (m.up || m.cut) continue;
+      if (m.up || m.cut || !m.jury) continue;
       addSome(rank('swabbers') + 0.3 + m.id * 1e-3, ...Array.from({ length: CUT_AWAY.crew }, (_, k) => {
         const at = this.#cutterSpot(m, k);
         return slot(`ct${m.id}.${k}`, 'swabber', at.x, at.y, m, 'swabbers');
       }));
     }
 
-    // Riggers repair canvas on masts that are still standing.
+    // Riggers step a jury mast on the stump of each mast down for the first
+    // time, up to six about it (fewer take longer); then repair the canvas on
+    // masts that are still standing.
+    for (const m of this.masts) {
+      if (m.up || m.jury) continue;
+      addSome(rank('rigging') + m.id * 1e-3, ...Array.from({ length: JURY.crew }, (_, k) => {
+        const at = this.#juryRiggerSpot(m, k);
+        return slot(`j${m.id}.${k}`, 'rigger', at.x, at.y, m, 'rigging');
+      }));
+    }
     for (const m of this.masts) {
       if (!m.up || m.cloth >= 0.999) continue;
       for (let k = 0; k < RIG.riggersPerMast; k++) {
-        add(rank('rigging'), slot(`r${m.id}.${k}`, 'rigger', m.x + (k ? 1 : -1), k ? 1.2 : -1.2, m, 'rigging'));
+        add(rank('rigging') + 0.3, slot(`r${m.id}.${k}`, 'rigger', m.x + (k ? 1 : -1), k ? 1.2 : -1.2, m, 'rigging'));
       }
     }
 
@@ -1406,6 +1429,27 @@ export class Shipboard {
     this.overboard++;
     const side = m.fallSide || 1;
     this.notices.push({ type: 'cutAway', mast: m, x: m.x + 2, y: side * (this.plan.halfWidth(m.x) + 2.5) });
+  }
+
+  /** Where rigger `k` stands to step a jury mast in place of mast `m`: about her stump, three either side of it. */
+  #juryRiggerSpot(m, k) {
+    const half = Math.ceil(JURY.crew / 2);
+    const side = k < half ? -1 : 1;
+    const x = m.x + ((k % half) - (half - 1) / 2) * 1.1;
+    return this.#clampToHull(x, side * 1.3);
+  }
+
+  /**
+   * A rigger's work at the stump of fallen mast `m`, `work` seconds of a whole
+   * man's; done, the jury mast stands, fresh canvas bent to her shorter yards,
+   * and the wreck alongside has gone into her.
+   */
+  #raise(m, work) {
+    if (m.up || m.jury) return;
+    m.raising = Math.min(1, m.raising + work / m.raiseWork);
+    if (m.raising < 1) return;
+    Object.assign(m, { up: true, jury: true, hp: 1, cloth: 1 });
+    this.notices.push({ type: 'jury', mast: m, x: m.x, y: 0 });
   }
 
   /**

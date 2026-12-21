@@ -452,7 +452,29 @@ export const HEAVE = Object.freeze({
 });
 
 /**
- * Cutting away a fallen mast. Brought down by the board, a mast hangs over
+ * A jury mast. The first time a mast comes down, it hangs over her side by
+ * its shrouds until her riggers (up to `crew`, fewer taking longer) haul in
+ * its spars and step a jury mast on the stump from them: half the height, so
+ * carrying less canvas. The second time it comes down there's no more to be
+ * done: it hangs over the side until her swabbers cut it away (`CUT_AWAY`).
+ * Set so a one-masted ship under her jury mast makes about half her speed and
+ * half her turning (`SHIP.sailSpeedExponent` 0.8, `steerExponent` 2,
+ * `steerMin` 0.15).
+ */
+export const JURY = Object.freeze({
+  crew: 6,              // most riggers at one jury mast, about her stump
+  work: 72,             // man-seconds to step a jury mast in place of a mast of the average size for her rig (six whole
+                        // men, 12 s, four turns); a bigger one of hers takes longer, by its share of her canvas
+  height: 0.5,          // share of the mast's height she stands to (and of its yard's spread, as drawn)...
+  spread: 0.84,         // ...and of each yard's canvas she can carry at that height: in all, 0.42 of what the mast drove
+                        // her with, which drives her at about half her speed
+  steer: 0.64,          // share of the mast's turning power she gives: about half her turning (her canvas set low and
+                        // trimmed to the helm steers her better than its area drives her)
+});
+
+/**
+ * Cutting away a fallen mast. A jury mast brought down by the board (a mast
+ * coming down the first time is jury rigged instead, `JURY`) hangs over
  * her side by its shrouds; her swabbers (up to `crew`, fewer taking longer)
  * go to the rail where it hangs with axes and cut it loose, and it goes over
  * with a splash, its weight off her (shipyard.js, `lightened`).
@@ -519,9 +541,9 @@ export const HOLD = Object.freeze({
  * isn't boarding, while grappled or with enemies aboard); `activeGuns` load
  * and man the guns that could bear on the enemy soon; `idleGuns` load the
  * others (and spare hands stand by them once loaded); `leaks` plug shot
- * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas;
- * `swabbers` cut away fallen masts (`CUT_AWAY`) and bail once she's nearly
- * full (`BAIL`), and heave over any gun she's ordered over the side, which
+ * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas and
+ * steps jury masts (`JURY`); `swabbers` cut away fallen jury masts
+ * (`CUT_AWAY`) and bail once she's three parts full (`BAIL`), and heave over any gun she's ordered over the side, which
  * comes straight after the helm wherever the duty stands (`HEAVE`);
  * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail;
  * `idlers` stand by in the waist doing nothing, every hand left when their
@@ -561,6 +583,7 @@ export const AI_DUTIES = Object.freeze({
   leakInflow: 0.5,      // ...or the leaks running at this share of what her pumps can shift
   sinkWater: 0.4,       // share of her hold full that counts as sinking...
   sinkTurns: 12,        // ...or turns until she founders at the rate the water is gaining on full pumps
+  juryBelow: 0.5,       // share of her canvas drawing below which, with a mast down to jury rig, the riggers come before the idle guns
 });
 
 /**

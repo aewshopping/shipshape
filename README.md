@@ -278,9 +278,12 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   boarders. The computer does it too, once it has no guns left to fight with.
 * **Sails and masts.** Each mast has its own canvas. A ball through the rigging tears the sails of every
   mast it crosses, so a shot down her length does most harm; enough damage brings a mast down over the side, crushing
-  anyone under it. Riggers slowly mend torn canvas but can't raise a fallen mast. With no masts left she drifts to a
-  stop.
-* **Swabbers** cut away a fallen mast, which hangs over her side until they do: four men take about 6 seconds,
+  anyone under it. Riggers slowly mend torn canvas. With no masts left she drifts to a stop.
+* **Jury masts.** The first time a mast comes down, her riggers can step a **jury mast** on its stump from the wreck:
+  six men take about 12 seconds for a mast of the usual size for her rig (four turns), a big one longer, fewer men longer still. It stands half the height
+  and carries less canvas: a sloop under a jury mast makes about half her speed and half her turning. Riggers can
+  mend its canvas, but if the jury mast comes down too, she has lost that mast for good.
+* **Swabbers** cut away a fallen jury mast, which hangs over her side until they do: four men take about 6 seconds,
   fewer men longer. It goes over with a splash, and the weight of its spars comes off her (a little quicker to gather
   way and turn, as with guns over the side). And once her hold is more than **75%** full, every spare swabber bails
   with buckets, each man throwing out a twelfth of what a man at a pump does, until she's down to 50%. It takes

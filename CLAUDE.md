@@ -111,7 +111,7 @@ code is expected to match it.
   break, rail in her side's colour, gunports, the open hatch with its stair and the grating, pumps, the foot of the
   wheel and the binnacle, figurehead, lantern) for her sun bin, then the water over her deck as her hold fills (four
   looks, `FLOODS`, each shown from a share of her hold, `floodStage`; it pools in her waist first, `floodsAt`, and at
-  the last stands in her hatch and grating too), wreckage (a fallen mast, `fallenAt`, stumps,
+  the last stands in her hatch and grating too), wreckage (a fallen mast, `fallenAt`, a jury mast's drawn in shorter, stumps,
   smashed pumps), her damage layer, shot streaks (`#traces`, fading by real time, `TRACE`, not the battle's clock,
   which stops while the captains plan), water welling through her leaks and flying from her pumps (`#waterworks`), her guns, her men with the
   shot piled by each gun and the wheel (upright sprites, `fittingsOf`; the wheel edge on, half turned or face on by her
@@ -236,8 +236,16 @@ code is expected to match it.
   (`shipyard.js`): her acceleration by mass, her turning by load, her top speed unchanged. The condition panel's gun
   tiles are buttons (`#tapGun`, `#asking`: the `.heave-ask` row, Yes or No; `deck.orders.heave`); `belayHeave` drops
   the order when she's commissioned as a prize. The AI heaves dismounted guns when it runs or closes to board unarmed.
+* **Jury masts** (`JURY` in `config.js`). A mast down for the first time (`!m.up && !m.jury`) hangs over her side
+  (`#wrecks`) until up to `JURY.crew` riggers (duty `rigging`, a partial group about her stump, `#juryRiggerSpot`,
+  ranked before mending canvas) give it `m.raiseWork` man-seconds (`#raise`, `m.raising`); then she's `up` again with
+  `m.jury` set and fresh canvas, and a `jury` notice. A jury mast drives her by `driveOf(m)` (`JURY.height` ×
+  `spread`) and steers her by `JURY.steer` of the mast whole (`sailFrac`, `steerFrac`), so a one-masted hull makes
+  about half her speed and turning; her yards spread `yardOf(m)`, for shot through the rigging, and `shipArt` draws
+  her yard and canvas that much shorter, without braces or jib (`part.short`), and her wreck shorter if she falls.
+  The AI moves `rigging` above the idle guns while one waits and she has under `AI_DUTIES.juryBelow` of her canvas.
 * **Swabbers' other work** (duty `swabbers`, after `rigging`; the gun heavers above are swabbers too, but rank just
-  after the helm wherever the duty stands). A fallen mast hangs over her side (drawn by `#wrecks` until `m.cut`)
+  after the helm wherever the duty stands). A fallen jury mast hangs over her side (drawn by `#wrecks` until `m.cut`)
   until up to `CUT_AWAY.crew` swabbers (a partial group, `addSome`, at `#cutterSpot` along the rail it fell to) give
   it `m.cutWork` man-seconds (`#cutAway`, `m.cutting`); then `m.cut`, `board.overboard`++ (so `lightened` takes its
   spars' weight, `stats.spars` by its `area`) and a `cutAway` notice (splashes). Bailing (`BAIL`): `board.bailOn` from

@@ -16,7 +16,7 @@
 // Everything here only draws the rules' state; where her guns, pumps, masts
 // and wheel stand follows the deck plan in shipboard.js.
 
-import { CREW, GRAPPLE, GUNS, BOW, OARS, arcOf } from './config.js';
+import { CREW, GRAPPLE, GUNS, BOW, OARS, JURY, arcOf } from './config.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
@@ -335,7 +335,9 @@ export class ShipArt {
    * Her rig, mast by mast, from `atlas` with her rig's picture (her look
    * `K`'s) at (sx, sy): the yard and braces and the masthead of each mast
    * standing, and its canvas cut down from the ends of the yard as it's shot
-   * away (a sloop's jib stands whole while her mast does). A mast gone has none.
+   * away (a sloop's jib stands whole while her mast does). A jury mast stands
+   * lower, so her yard is shorter, with the canvas on it, and she has no jib
+   * or braces. A mast gone has none.
    */
   #rig(ctx, ship, K, atlas, sx, sy) {
     const C = K.rigCell;
@@ -343,16 +345,22 @@ export class ShipArt {
     for (const mast of ship.board.masts) {
       if (!mast.up) continue;
       const part = K.rigParts[mast.id];
-      cut(part.rope[0], part.rope[1], 0, C.h);
-      const rows = part.rows(Math.max(0, Math.min(1, mast.cloth)));
+      const h = mast.jury ? JURY.height : 1;
+      const [r0, r1] = mast.jury ? part.short(h) : [0, C.h];
+      cut(part.rope[0], part.rope[1], r0, r1);
+      const rows = part.rows(Math.max(0, Math.min(1, mast.cloth)) * h);
       if (rows) cut(part.sail[0], part.sail[1], rows[0], rows[1]);
       const [t0, t1, t2, t3] = part.top;
       cut(t0, t1, t2, t3);
-      if (part.jib) cut(...part.jib);
+      if (part.jib && !mast.jury) cut(...part.jib);
     }
   }
 
-  /** The stumps of masts shot away (and the mast hanging over the side by its shrouds, until her swabbers cut it away), and her smashed pumps. */
+  /**
+   * The stumps of masts shot away (and the mast hanging over the side by its shrouds, until her riggers step a jury
+   * mast from it or, a jury mast, her swabbers cut it away), and her smashed pumps. A jury mast, standing lower, lies
+   * shorter: the outer part of a fallen mast's picture, its yard and canvas, drawn in toward her.
+   */
   #wrecks(ctx, ship, sail, K) {
     const b = ship.board;
     const bits = ART.bits;
@@ -360,8 +368,19 @@ export class ShipArt {
     for (const mast of b.masts) {
       if (mast.up) continue;
       if (!mast.cut) {
-        const [fx, fy] = K.fallen(sail, mast.id, mast.fallSide || 1);
-        ctx.drawImage(K.extras, fx, fy, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+        const side = mast.fallSide || 1;
+        const [fx, fy] = K.fallen(sail, mast.id, side);
+        if (mast.jury) {
+          // Drawn in by its shorter reach beyond her rail, so it still hangs over her side.
+          const [ex, ey] = K.fallReach(side);
+          const over = Math.max(0, Math.abs(ey) - ship.plan.halfWidth(mast.x)) * (1 - JURY.height);
+          const dx = Math.round((ex * over / Math.abs(ey)) * U);
+          const dy = Math.round(over * U);
+          const [y0, h] = side > 0 ? [S.oy + dy, S.h - S.oy - dy] : [0, S.oy - dy];
+          ctx.drawImage(K.extras, fx, fy + y0, S.w, h, -S.ox - dx, y0 - S.oy - side * dy, S.w, h);
+        } else {
+          ctx.drawImage(K.extras, fx, fy, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+        }
       }
       ctx.drawImage(bits, ART.stump[0], ART.stump[1], 9, 9, Math.round(mast.x * U) - 4, -4, 9, 9);
     }
@@ -1016,7 +1035,7 @@ export class ShipArt {
     for (const m of ship.board.masts) {
       if (!m.up) continue;
       const { from, to, belly } = sailSpan(ship.plan, m);
-      const k = Math.max(0.2, m.cloth);
+      const k = Math.max(0.2, m.cloth) * (m.jury ? JURY.height : 1);
       ctx.beginPath();
       ctx.moveTo(...T(m.x - 0.1, from * k));
       ctx.quadraticCurveTo(...T(m.x - 0.1 + 2.5 * belly, ((from + to) / 2) * k), ...T(m.x - 0.1, to * k));
