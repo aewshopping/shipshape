@@ -154,31 +154,25 @@ battle runs except by choice (the forest cache), and nothing waits on scrolling.
 
 ### Where the map ends
 
-* **Open sea needs no edge.** Today a ship may sail as far as she likes: the chart covers only the island and the
-  water round it, and anywhere off it the rules answer "deep water" without looking anything up, so distance costs
-  nothing (the glass frames at most about 960 units, and whatever's off the screen isn't drawn). A sea dotted with
-  islands keeps this: the chart is fitted round all of them, and beyond the outermost lies open sea again. Its cost is
-  what lies inside (the land's pictures, about 30–40 MB on a big map, handed back as islands go out of sight; the
+* **Every map has the same edge: a square of open water and land, the same size whatever the map** (`MAP` in
+  `config.js`), centred on the battle and big enough for the largest squadrons' deployment and escape zones. An open
+  sea, a sea dotted with islands and a coast all get the same one, so there's one rule to play, draw and teach the AI.
+  The chart never runs past it: an island is laid inside it, and a coast runs off it at both ends, so the land never
+  has to stop in mid-coast. (A coast made as the ships sail along it, a stretch at a time, was turned down: making
+  land mid-battle stutters a phone and eats its canvas memory.)
+* **Sailing off it is escape, whichever edge.** A ship whose middle crosses the edge at sea gets clear away and leaves
+  the battle, as if she'd reached her own escape zone, on the same terms: no line holding her, no enemy on her deck,
+  none of her people away. Until she may go, she's held at the edge. Either side may go off any edge, the enemy's end
+  of the map too. The escape zones stay where they are, inside it. Shot that flies past it is simply lost.
+* **It's drawn, on sea and land alike.** Nothing that decides a battle may be invisible: the edge is a clear line
+  (dark beneath, pale over it, dashed like the escape zones), named **Escape** along each side, and everything beyond
+  it lies under a dark wash, so it can't be mistaken for sea to fight in.
+* **The AI knows it.** A computer ship still fighting keeps well off it, as she keeps off her escape zone; running,
+  she makes for whichever is nearer, her zone or the edge.
+* **Distance costs nothing.** Within the edge, as on the open sea before it, the rules answer "deep water" anywhere
+  off the chart without looking anything up, and whatever's off the screen isn't drawn. A map with many islands costs
+  what lies inside it (the land's pictures, about 30–40 MB on a big map, handed back as islands go out of sight; the
   time to make the chart; a coarse index of which island is near a point), never how far a ship sails.
-* **A coast needs one.** A coastline (a lee shore, a strait) runs off the chart at both ends, and the land can't
-  simply stop in mid-coast. A coast made as the ships sail along it, a stretch at a time from the code's own stream,
-  is possible but turned down: making land mid-battle stutters a phone, eats its canvas memory, and gives the
-  computer's captains a coast they can't see the end of. So such a map is a rectangle, **the map's edge**, fitted by
-  the recipe (with the coast, the zones and the open water a battle needs) and part of the code, so a code is the
-  same field to fight again.
-* **The edge is all the way round.** Seaward it isn't strictly needed, but one rule on all four sides is simpler to
-  play, draw and teach the AI than an edge here and open sea there. Open-sea and island maps have none.
-* **What the edge does.** It's a hard boundary, not a way out of the fight: only a side's escape zone lets a ship get
-  clear away (the zones and a passage between them must lie inside the edge, checked with the deployment's flood
-  fill). A ship that reaches it is brought up, her way into it taken off like a hull's against the land, but without
-  a blow: it's the chart's edge, not a rock. Boats and rafts are held at it too; shot that flies past it is simply
-  lost. The plotted course turns gold where it would touch, as it does at the land.
-* **It's drawn, on sea and land alike.** Nothing that limits a ship may be invisible. The edge is a line clear over
-  both (dark beneath, a pale line over it, like the zones' dashes but unbroken), and everything beyond it is laid
-  under a wash, the "uncharted" water and land, so it can't be mistaken for sea she may sail. The glass is held to
-  the edge, with the margin above.
-* **The AI treats it as a shore.** It goes into the sea-room field as land does (`seaRoom`), so a computer ship keeps
-  off it and never pins herself against it, and the pathfinding (step 2, below) routes round it.
 
 ---
 
@@ -404,7 +398,7 @@ the highest of them: several islands or a coastline are then a recipe, not new c
 1. **The chart and the look** (mostly built). `chart.js` (built: generation from a chart code, sampling; not yet:
    the bottom), the ground picture, the sprite sheets and scatter, the surf and accents (built), the Island button
    and the chart's code on the Muster screen (built). Still to do: fixed structures as features of the recipe, the
-   camera's bounds, the map's edge for coast maps (**Where the map ends**), and the Terrain tile's map kinds, each a
+   camera's bounds, the map's edge (**Where the map ends**), and the Terrain tile's map kinds, each a
    recipe-maker. Land is a hard edge only (the push out),
    and the AI does step 1 (built).
 2. **Shoals and grounding.** The recipe's list of features and its bottom layer (`CHART_VERSION` 2), with shoals
