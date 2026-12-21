@@ -1,11 +1,11 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, knotsOf } from './config.js';
+import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, knotsOf, MAP } from './config.js';
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
-import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
+import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
-import { Line, deployZones, escapeZone, layDefault, layAstern, inZone, clearOf, fitLine } from './fleet.js';
+import { Line, deployZones, layDefault, layAstern, inZone, clearOf, fitLine } from './fleet.js';
 import { canReceive, heldAgainst } from './boarding.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { Sea } from './sea.js';
@@ -184,7 +184,6 @@ export class Game {
     this.lines = { player: [], enemy: [] };
     this.tabShips = { player: [], enemy: [] }; // each card's ships, in the order of its tabs
     this.zones = null;      // each side's deployment zone
-    this.escapes = null;    // ...and the escape zone behind it, where its ships get clear away
     this.deployQueue = [];  // two players: the captain still to deploy
     this.deployGrab = null; // deploying: the ship being moved or turned, and how
 
@@ -622,7 +621,7 @@ export class Game {
     for (const s of fleet) {
       if (!s.robot) continue;
       const course = this.#lineOf(s) ? s.command : null;
-      s.command = planEnemyMove(s, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, course, escapes: this.escapes, island: this.island });
+      s.command = planEnemyMove(s, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, course, island: this.island });
       planTransfers(s, this.ships, this.combat.boarding);
       planned.add(s);
       if (!this.#grappled(s)) {
@@ -715,8 +714,6 @@ export class Game {
     // the same code is the same battle to fight again; the open sea takes any bearing.
     this.placing = this.chartCode != null ? streamOf(this.chartCode, 'place') : Math.random;
     this.zones = deployZones(this.placing() * Math.PI * 2, Object.values(squadrons));
-    this.escapes = { player: escapeZone(this.zones.player), enemy: escapeZone(this.zones.enemy) };
-    this.combat.escapes = this.escapes;
     this.ships = [];
     for (const team of ['player', 'enemy']) {
       layDefault(squadrons[team], this.zones[team]);
@@ -785,7 +782,7 @@ export class Game {
     // An island, if the settings call for one, lying beside the battle clear of every zone.
     if (this.chartCode != null) {
       const survey = surveyOf(this.chartCode);
-      this.island = new Island({ ...placeIsland([this.zones.player, this.zones.enemy, this.escapes.player, this.escapes.enemy], survey, this.placing), survey });
+      this.island = new Island({ ...placeIsland([this.zones.player, this.zones.enemy], survey, this.placing), survey });
       this.combat.land = this.island;
       this.land = new Land(this.island);
     }
@@ -1053,55 +1050,59 @@ export class Game {
   }
 
   /**
-   * The zones, while a captain deploys: his own drawn in his colour, the
-   * enemy's faintly (he knows where the enemy may lie, not where he does),
-   * and round the ship in hand a ring and the knob she's turned by.
+   * The edge of the map, the whole battle through, over sea and land alike: beyond it a dark wash, along it a
+   * dashed line, dark under pale so it shows on either, and on each edge in sight its name, Escape, since any
+   * ship that sails off it gets clear away.
    */
-  /**
-   * Each side's escape zone, behind its deployment zone, the whole battle through: a faint wash in its colour, a
-   * dashed edge and its name, quieter than the deployment zones, as it lies off where the fighting is.
-   */
-  #drawEscapes(ctx, cam) {
-    if (!this.escapes || this.phase === 'title' || this.phase === 'over') return;
-    const css = getComputedStyle(document.body);
+  #drawEdge(ctx, cam, w, h) {
+    if (!this.zones || this.phase === 'title' || this.phase === 'over') return;
+    const a = cam.toScreen(-MAP.half, -MAP.half);
+    const b = cam.toScreen(MAP.half, MAP.half);
+    const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    if (x0 <= 0 && y0 <= 0 && x1 >= w && y1 >= h) return; // the whole screen lies inside it
     ctx.save();
-    for (const team of ['player', 'enemy']) {
-      const zone = this.escapes[team];
-      const pts = zone.corners().map((q) => cam.toScreen(q.x, q.y));
-      ctx.beginPath();
-      pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
-      ctx.closePath();
-      const colour = css.getPropertyValue(`--${team}`).trim() || '#fff';
-      ctx.globalAlpha = 0.05;
-      ctx.fillStyle = colour;
-      ctx.fill();
-      ctx.globalAlpha = 0.45;
-      ctx.setLineDash([4, 10]);
-      for (const [width, stroke] of [[4, 'rgba(8, 24, 40, 0.8)'], [2, colour]]) {
-        ctx.lineWidth = width;
-        ctx.strokeStyle = stroke;
-        ctx.stroke();
-      }
-      // Named just inside its near edge, the side the fighting lies on.
-      const at = zone.world(zone.depth / 2 - 12, 0);
-      const c = cam.toScreen(at.x, at.y);
-      ctx.globalAlpha = 0.75;
-      ctx.setLineDash([]);
-      ctx.font = '600 15px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(8, 24, 40, 0.8)';
-      ctx.strokeText('Escape', c.x, c.y);
-      ctx.fillStyle = colour;
-      ctx.fillText('Escape', c.x, c.y);
+    ctx.beginPath();
+    ctx.rect(-10, -10, w + 20, h + 20);
+    ctx.rect(x0, y0, x1 - x0, y1 - y0);
+    ctx.fillStyle = 'rgba(8, 24, 40, 0.35)';
+    ctx.fill('evenodd');
+    ctx.beginPath();
+    ctx.rect(x0, y0, x1 - x0, y1 - y0);
+    ctx.setLineDash([8, 8]);
+    for (const [width, stroke] of [[4, 'rgba(8, 24, 40, 0.85)'], [2, 'rgba(236, 244, 250, 0.85)']]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+    // Named just inside each edge in sight, as near the middle of the screen as the edge runs.
+    ctx.setLineDash([]);
+    ctx.font = '600 15px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    const midX = Math.min(Math.max(w / 2, x0 + 40), x1 - 40);
+    const midY = Math.min(Math.max(h / 2, y0 + 40), y1 - 40);
+    const labels = [];
+    if (y0 > 0 && y0 < h) labels.push([midX, y0 + 14]);
+    if (y1 > 0 && y1 < h) labels.push([midX, y1 - 14]);
+    if (x0 > 0 && x0 < w) labels.push([x0 + 34, midY]);
+    if (x1 > 0 && x1 < w) labels.push([x1 - 34, midY]);
+    for (const [x, y] of labels) {
+      ctx.strokeStyle = 'rgba(8, 24, 40, 0.85)';
+      ctx.strokeText('Escape', x, y);
+      ctx.fillStyle = 'rgba(236, 244, 250, 0.95)';
+      ctx.fillText('Escape', x, y);
     }
     ctx.restore();
   }
 
+  /**
+   * The zones, while a captain deploys: his own drawn in his colour, the
+   * enemy's faintly (he knows where the enemy may lie, not where he does),
+   * and round the ship in hand a ring and the knob she's turned by.
+   */
   #drawZones(ctx, cam) {
     if (this.curtain) return;
-    this.#drawEscapes(ctx, cam);
     if (this.phase !== 'deploy') return;
     const css = getComputedStyle(document.body);
     ctx.save();
@@ -1295,7 +1296,7 @@ export class Game {
       const planned = new Set();
       for (const e of this.fleetOf('enemy')) {
         if (!e.alive) continue;
-        e.command = planEnemyMove(e, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, escapes: this.escapes, island: this.island });
+        e.command = planEnemyMove(e, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, island: this.island });
         planTransfers(e, this.ships, this.combat.boarding);
         planned.add(e);
         // The same as the player: no order to board or strike unless she's already in a grapple.
@@ -1309,6 +1310,7 @@ export class Game {
         this.#announceAmmo(e, this.enemyAmmo.get(e));
         this.enemyAmmo.set(e, { ...e.ammo });
       }
+      planBoats('enemy', this.ships, this.combat.boarding);
       this.#startCaptain('player');
       return;
     }
@@ -1936,12 +1938,12 @@ export class Game {
     this.#refreshPlan();
   }
 
-  /** Give or cancel the order to fire as she bears: one order, for both batteries. */
+  /** Give or cancel the order to fire as she bears: one order, for both batteries and her marksmen. */
   toggleFire() {
     if (this.phase !== 'planning' || this.curtain || this.planner.robot) return;
     const p = this.planner;
     const on = !(p.orders.port || p.orders.starboard);
-    if (on && (!p.alive || !p.board.workingGuns)) return;
+    if (on && !p.alive) return;
     p.orders.port = on;
     p.orders.starboard = on;
     this.#refreshPlan();
@@ -2011,6 +2013,7 @@ export class Game {
         target: 'Not that ship',
         ops: `${TRANSFER.maxOps} parties away already`,
         boats: `No boat free: ${terms.boats === 1 ? 'one' : terms.boats} away, one a ship`,
+        berths: 'No berths free aboard her',
         hands: terms.max < 1 ? 'No hands to spare' : `She needs ${terms.min}: you can spare ${terms.max}`,
       }[terms.why];
       this.ui.notice(why, at.x, at.y - 40, 'sails');
@@ -2057,18 +2060,21 @@ export class Game {
     return { note: `${how}, ${what}.${warn}`, warn: !!warn, theirs };
   }
 
-  /** A boat of the planning captain's, tapped: where she's bound, and the order to send her to another ship (or keep on). */
+  /**
+   * A boat of the planning captain's, tapped: where she's bound, and the order to send her to another ship (or keep
+   * on). One lying to, bound nowhere, stays where she is until he sends her.
+   */
   #openBoat(boat) {
     const op = boat.op;
     const k = boat.men.filter((c) => c.alive).length;
     const close = () => this.#closeSheet();
-    const bound = boat.returning ? 'pulling back' : `bound for the ${op.to.name}`;
+    const bound = boat.returning ? 'pulling back' : op.to ? `bound for the ${op.to.name}` : 'lying to';
     const next = boat.orders.to;
     this.#openSheet(null, {
       question: `Boat ${bound} · ${k} hands`,
-      note: () => (next ? `As the ships sail she makes for the ${next.name} instead.` : ''),
+      note: () => (next ? `As the ships sail she makes for the ${next.name} instead.` : op.to ? '' : 'She waits here until you send her to a ship.'),
       buttons: [
-        next ? { label: 'Keep course', cls: 'alt', act: () => { boat.orders.to = null; close(); } }
+        next ? { label: op.to ? 'Keep course' : 'Stay here', cls: 'alt', act: () => { boat.orders.to = null; close(); } }
           : { label: 'Close', cls: 'alt', act: close },
         { label: '🧭 New target', act: () => this.#pickFor(boat) },
       ],
@@ -2098,12 +2104,15 @@ export class Game {
     const hostile = heldAgainst(to, team);
     const ours = this.combat.boarding.handsOf(to, team);
     const { note, warn, theirs } = this.#errand(to, team, 'boat');
+    // A consort takes only those she has berths for (her own people have theirs): the rest stay in the boat.
+    const men = boat.men.filter((c) => c.alive);
+    const stay = hostile || !to.alive ? 0 : Math.max(0, men.filter((c) => c.home !== to).length - this.combat.boarding.berthsFree(to));
     const close = () => this.#closeSheet();
     this.#openSheet([boat, to], {
       question: `Send the boat to the ${to.name}`,
-      counts: () => [0, hostile ? [ours + k, theirs] : ours + k],
+      counts: () => [0, hostile ? [ours + k, theirs] : ours + k - stay],
       n: k, min: k, max: k, step: false,
-      note: () => `${note} All ${k} go.`,
+      note: () => (stay ? `${note} She has berths for ${k - stay}: ${stay} stay in the boat.` : `${note} All ${k} go.`),
       warn,
       buttons: [
         { label: 'Cancel', cls: 'alt', act: close },
@@ -2243,7 +2252,7 @@ export class Game {
     // Her own captain has her: he gives her orders, and her buttons say so.
     const robot = p.robot && p.alive && this.phase !== 'ending' && this.phase !== 'over';
     const can = planning && p.alive && !robot;
-    this.ui.setFire({ armed, enabled: can && b.workingGuns > 0, robot });
+    this.ui.setFire({ armed, enabled: can, robot });
     // On each side's shot button: how many of her guns are loaded and manned, or
     // while none are, the seconds until the next is, with a ring that fills to it.
     // A galley's or gunboat's two buttons both show her bow guns.
@@ -2582,6 +2591,13 @@ export class Game {
           this.ui.popup('Wreckage cut away!', p.x, p.y - 30, 'sails');
           break;
         }
+        case 'jury': {
+          // A jury mast stepped on the stump of one shot away: she can make sail again.
+          if (this.#throttle('jury', 0.2)) this.audio.thud(0.5);
+          const p = this.#project(e.x, 8, e.y);
+          this.ui.popup('Jury mast stepped!', p.x, p.y - 30, 'sails');
+          break;
+        }
         case 'heaved': {
           // A gun run out through her side by her swabbers: a great splash alongside.
           this.effects.splash(e.x, e.y);
@@ -2725,8 +2741,14 @@ export class Game {
         case 'rescued': {
           const p = this.#project(e.x, 0, e.y);
           const saved = e.own + (e.joined ?? 0);
-          const text = e.prisoners ? `${e.prisoners} taken prisoner` : e.joined && !e.own ? `${e.joined} join her crew` : `${saved} picked up`;
+          let text = e.prisoners ? `${e.prisoners} taken prisoner` : e.joined && !e.own ? `${e.joined} join her crew` : `${saved} picked up`;
+          if (e.boat) text = saved ? `${saved} picked up, ${e.boat} to a boat` : `No berths: ${e.boat} to a boat`;
           this.ui.popup(text, p.x, p.y - 20, 'sails');
+          break;
+        }
+        case 'noBerths': {
+          const p = this.#project(e.x, 0, e.y);
+          this.ui.popup(`No berths: ${e.count} stay in the boat`, p.x, p.y - 20, 'sails');
           break;
         }
         default:
@@ -3033,6 +3055,7 @@ export class Game {
     ctx.setTransform(pr, 0, 0, pr, 0, 0);
     this.sea.draw(ctx, cam, w, h, this.time, dt);
     this.land?.draw(ctx, cam, pr, this.time);
+    this.#drawEdge(ctx, cam, w, h);
     drawCloudShadows(ctx, cam, this.time);
     const overlays = [...this.overlays.values()].filter((o) => o.visible);
     ctx.imageSmoothingEnabled = false;

@@ -23,10 +23,10 @@
 // the fleets (`command`).
 
 import { DUTIES, HOLD, SURGEON, knotsOf } from './config.js';
-import { fitness, workLeft } from './shipboard.js';
-import { fightStrength, handsAtHome } from './boarding.js';
+import { fitness, workLeft, driveOf } from './shipboard.js';
+import { fightStrength, handsAtHome, crewByDuty } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE } from './icons.js';
+import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -63,13 +63,20 @@ const DUTY_INFO = {
   oars: { icon: '🚣', name: 'Oars' },
   surgeon: { icon: '🩺', name: 'Surgeons' },
   muskets: { icon: '🎯', name: 'Muskets' },
+  idlers: { icon: '💤', name: 'Idlers' },
+  // Outside the captain's order: listed, without a place or arrows, only while anyone is at them.
+  grapple: { icon: '🪝', name: 'Grapples' },
+  transfer: { icon: '🛶', name: 'Going across' },
 };
+/** The hands' work that stands outside the captain's order of duties, listed above it. */
+const EXTRA = ['grapple', 'transfer'];
 /** Each kind of repair: its picture and the colour its ring fills in. */
 const REPAIR = {
   hole: { icon: LEAK, ring: '#5ab4ff' },
   pump: { icon: PUMP, ring: '#e0a020' },
   sail: { icon: SAIL, ring: '#f2ead4' },
   wreck: { icon: AXE, ring: '#c9d3db' },
+  jury: { icon: JURY_MAST, ring: '#e0a868' },
   fallen: { ring: '#ff6b5f' },
 };
 /** A modifier as the crew list shows it: ×1, ×0.75, ×1.1. */
@@ -501,10 +508,13 @@ export class DeckView {
     this.ask.q.textContent = `Push this ${where} gun into the sea?`;
   }
 
-  /** Her masts, fore to mizzen: each as tall as her share of canvas, filled by the cloth left on it; a fallen one a stump. */
+  /**
+   * Her masts, fore to mizzen: each as tall as her share of canvas, filled by the cloth left on it; a jury mast as
+   * tall as the canvas it carries; a fallen one a stump.
+   */
   #masts(b) {
     const box = this.values.masts;
-    const key = b.masts.map((m) => (m.up ? Math.round(m.cloth * 50) : 'x')).join();
+    const key = b.masts.map((m) => (m.up ? `${m.jury ? 'j' : ''}${Math.round(m.cloth * 50)}` : 'x')).join();
     if (key === this.mastKey && box.children.length) return;
     this.mastKey = key;
     if (box.children.length !== b.masts.length) {
@@ -517,7 +527,7 @@ export class DeckView {
     }
     b.masts.forEach((m, i) => {
       const el = box.children[i];
-      const tall = mastHeight(b, i);
+      const tall = mastHeight(b, i) * driveOf(m);
       const cloth = m.up ? m.cloth : 0;
       el.classList.toggle('down', !m.up);
       el.classList.toggle('torn', m.up && cloth < 0.5);
@@ -529,7 +539,7 @@ export class DeckView {
   }
 
   /**
-   * Every repair under way, a picture each: holes being plugged, pumps rebuilt, fallen masts cut away (an axe),
+   * Every repair under way, a picture each: holes being plugged, pumps rebuilt, jury masts stepped, fallen ones cut away (an axe),
    * canvas mended, and her fallen whom the surgeons may yet bring round. A ring round each fills as the
    * work goes on; a badge gives the seconds of work left at the pace of the
    * hands at it, and the picture is dim
@@ -559,7 +569,8 @@ export class DeckView {
       if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: pumpName(b, p), done: 'rebuilt', frac: p.repair, ...handsOn(p) });
     }
     for (const m of b.masts) {
-      if (!m.up && !m.cut) work.push({ key: `w${m.id}`, kind: 'wreck', what: `${m.name ?? 'Mast'} over the side`, done: 'cut away', frac: m.cutting, ...handsOn(m) });
+      if (!m.up && !m.jury) work.push({ key: `j${m.id}`, kind: 'jury', what: `Jury ${(m.name ?? 'mast').toLowerCase()}`, done: 'stepped', frac: m.raising, ...handsOn(m) });
+      else if (!m.up && !m.cut) work.push({ key: `w${m.id}`, kind: 'wreck', what: `${m.name ?? 'Mast'} over the side`, done: 'cut away', frac: m.cutting, ...handsOn(m) });
       if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: sailName(m), done: 'mended', frac: m.cloth, ...handsOn(m) });
     }
     for (const d of b.onDeck()) {
@@ -643,7 +654,8 @@ export class DeckView {
   /**
    * A row for each duty: its place, icon and name, the hands at it now, and
    * buttons to move it up or down. A tap on its name lists the men at it
-   * under it (and another tap folds the list away).
+   * under it (and another tap folds the list away). Above them, rows for the
+   * hands at the grapples and going across, which stand outside the order.
    */
   #buildDuties() {
     const button = (label, text, fn) => {
@@ -655,8 +667,9 @@ export class DeckView {
       el.addEventListener('click', fn);
       return el;
     };
-    for (const duty of DUTIES) {
+    for (const duty of [...EXTRA, ...DUTIES]) {
       const info = DUTY_INFO[duty];
+      const extra = EXTRA.includes(duty);
       const li = document.createElement('li');
       li.className = 'do-row';
       const num = document.createElement('span');
@@ -680,6 +693,10 @@ export class DeckView {
       const down = button(`Move ${info.name.toLowerCase()} down`, '▼', () => this.#move(duty, 1));
       const men = document.createElement('ul');
       men.className = 'do-men hidden';
+      if (extra) {
+        li.classList.add('extra', 'hidden');
+        up.hidden = down.hidden = true;
+      }
       li.append(num, ico, text, up, down, men);
       this.list.append(li);
       const row = { li, num, hands, up, down, text, men, count: null, menKey: null };
@@ -698,7 +715,7 @@ export class DeckView {
     row.li.classList.toggle('open', open);
     row.men.classList.toggle('hidden', !open);
     row.menKey = null;
-    if (open && this.ship) this.#men(row, this.ship.board.dutyCrew()[duty] ?? []);
+    if (open && this.ship) this.#men(row, crewByDuty(this.ship)[duty] ?? []);
   }
 
   /**
@@ -780,10 +797,11 @@ export class DeckView {
     const key = `${order.join()}|${editable}|${own}`;
     if (force || key !== this.orderKey) {
       this.orderKey = key;
-      for (const [d, r] of this.duties) r.li.classList.toggle('hidden', !order.includes(d));
+      for (const [d, r] of this.duties) if (!EXTRA.includes(d)) r.li.classList.toggle('hidden', !order.includes(d));
       order.forEach((d, i) => {
         const r = this.duties.get(d);
-        if (this.list.children[i] !== r.li) this.list.insertBefore(r.li, this.list.children[i] ?? null);
+        const at = EXTRA.length + i;
+        if (this.list.children[at] !== r.li) this.list.insertBefore(r.li, this.list.children[at] ?? null);
         r.num.textContent = `${i + 1}`;
         r.up.disabled = !editable || i === 0;
         r.down.disabled = !editable || i === order.length - 1;
@@ -792,10 +810,12 @@ export class DeckView {
       this.resetBtn.disabled = !editable || sameOrder(b.duties, DUTIES);
       this.#set('order-note', editable ? 'Top jobs get hands first' : own ? 'Change them while you plot her course' : 'Her captain\'s orders, to see only');
     }
-    const crew = b.dutyCrew();
+    // The same men as the hands gauge, so the rows add up to it: each at the duty he's at or on his way to.
+    const crew = crewByDuty(this.ship);
     for (const [d, r] of this.duties) {
       const n = crew[d]?.length ?? 0;
       if (this.opened.has(d)) this.#men(r, crew[d] ?? []);
+      if (EXTRA.includes(d)) r.li.classList.toggle('hidden', !n);
       if (r.count === n) continue;
       r.count = n;
       r.hands.textContent = handsText(n);

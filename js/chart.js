@@ -8,10 +8,10 @@
 // island, in any browser, so a battle can be refought. No DOM here: it runs in Node with the rest of the rules.
 
 import { hash, clamp01, streamOf } from './util.js';
-import { TERRAIN, GUNS, WIND } from './config.js';
+import { TERRAIN, GUNS, WIND, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
 
-/** Units of open water kept between the island (its shallows too) and every deployment and escape zone. */
+/** Units of open water kept between the island (its shallows too) and every deployment zone, and the map's edge. */
 const CLEAR = 40;
 /** Units a side of the squares the rocks are kept in, to find those near a point. */
 const ROCK_CELL = 12;
@@ -368,8 +368,9 @@ export function surveyOf(code = null) {
 
 // ---------------------------------------------------------------- laying it off the battle
 /**
- * Where the island (`survey`) lies off the battle (`{ dx, dy }`): beside it, clear of every zone (`zones`), on one
- * side or the other, chosen by `run` (a chart code's own, so the same code lays it the same way).
+ * Where the island (`survey`) lies off the battle (`{ dx, dy }`): beside it, clear of every zone (`zones`) and
+ * inside the map, on one side or the other, chosen by `run` (a chart code's own, so the same code lays it the same
+ * way).
  */
 export function placeIsland(zones, survey = surveyOf(), run = Math.random) {
   const shore = survey.shore;
@@ -377,9 +378,12 @@ export function placeIsland(zones, survey = surveyOf(), run = Math.random) {
   // Abeam of the line between the two fleets, somewhere along it.
   const f = zones[0].facing, nx = -Math.sin(f), ny = Math.cos(f), along = -80 + run() * 160;
   const sides = run() < 0.5 ? [1, -1] : [-1, 1];
-  for (let d = 100; d < 1500; d += 10) for (const side of sides) {
-    const dx = nx * d * side + Math.cos(f) * along - cx, dy = ny * d * side + Math.sin(f) * along - cy;
-    if (shore.every(([x, y]) => zones.every((z) => !z.contains(x + dx, y + dy, -CLEAR)))) return { dx, dy };
+  // Inside the map's edge if it will go, else (an island too big for the room left) wherever it's clear.
+  for (const inside of [true, false]) {
+    for (let d = 100; d < 1500; d += 10) for (const side of sides) {
+      const dx = nx * d * side + Math.cos(f) * along - cx, dy = ny * d * side + Math.sin(f) * along - cy;
+      if (shore.every(([x, y]) => (!inside || edgeGap(x + dx, y + dy) >= CLEAR) && zones.every((z) => !z.contains(x + dx, y + dy, -CLEAR)))) return { dx, dy };
+    }
   }
   return { dx: 0, dy: 0 };
 }

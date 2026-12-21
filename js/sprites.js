@@ -596,8 +596,10 @@ function braces(P, C, ctx, x, y) {
  * pixels: `rope`, the columns of her yard and braces, and `top`, the box of
  * her masthead, always drawn whole; `sail`, the columns of the canvas forward
  * of the yard, cut down from its ends as the canvas is shot away (`rows`:
- * the rows of it left at `cloth`, a share of it whole, or null for none); and `jib`, the box of
- * a sloop's jib, drawn whole while her mast stands.
+ * the rows of it left at `cloth`, a share of it whole, or null for none); `jib`, the box of
+ * a sloop's jib, drawn whole while her mast stands; and `short(h)`, the rows of her yard
+ * a jury mast standing `h` of her height keeps (her canvas then `rows(cloth * h)`:
+ * a shorter yard, its braces gone, and no jib).
  */
 function rigParts(P, C) {
   const square = squareRigged(P);
@@ -606,7 +608,9 @@ function rigParts(P, C) {
     const th = Math.ceil(0.75 * U);
     const belly = square ? BELLY : BELLY * FORE_AFT.belly;
     const [j0, j1] = jibSpan(P, m);
+    const reach = square ? m.yard : spreadOf(m);
     return {
+      short: (h) => [Math.max(0, C.oy - Math.ceil((reach * h + 0.35) * U)), Math.min(C.h, C.oy + Math.ceil(((square ? reach * h : 0) + 0.35) * U))],
       rope: [Math.floor(C.ox + (m.x - 3.6) * U), s0],
       top: [Math.floor(C.ox + (m.x - 0.85) * U), Math.ceil(C.ox + (m.x + 0.85) * U), C.oy - th, C.oy + th],
       sail: [s0, Math.ceil(C.ox + (m.x - 0.3 + belly) * U) + 1],
@@ -1030,6 +1034,8 @@ function paintLook(P) {
     rigShadow: [S.w, 0],
     floodX: (k) => (1 + k) * S.w,
     fallen: (team, mast, side) => fallenAtCell(TEAMS.indexOf(team), mast, side),
+    /** How far a mast gone by the board lies out from where she stood, in units forward and to `side`. */
+    fallReach: (side) => fallReach(P, side),
     bare: bareMask(P, S),
     /** Where her ensign's staff stands, in units of her own frame. */
     ensign: [P.lines.stern + ENSIGN.at[0], ENSIGN.at[1]],

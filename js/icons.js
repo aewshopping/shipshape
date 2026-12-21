@@ -260,6 +260,26 @@ export const AXE = paint(16, 16, rows([
   '................',
 ], { o: IRON.out, d: IRON.dark, b: IRON.body, s: IRON.shine, w: WOOD.body }));
 
+/** A jury mast being stepped: a short spar fished to the splintered stump with lashings, a small sail on its yard. */
+export const JURY_MAST = paint(16, 16, rows([
+  '................',
+  '.......oo.......',
+  '...owwwwwwwwo...',
+  '...occcccccCo...',
+  '...occcccccCo...',
+  '...occcccccCo...',
+  '....occcccCo....',
+  '.....oowwoo.....',
+  '.......ww.......',
+  '......rwwr......',
+  '.......ww.......',
+  '......rwwr......',
+  '.....oddddo.....',
+  '....odddddo.....',
+  '....oooooooo....',
+  '................',
+], { o: WOOD.out, w: WOOD.body, d: WOOD.deep, c: CANVAS.body, C: CANVAS.shade, r: CANVAS.deep }));
+
 /** A gun loading with a shot her captain keeps to himself (an enemy's): a pale question mark, lit along its top. */
 export const UNKNOWN = (() => {
   const rows = {

@@ -181,8 +181,8 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 ### Gunnery
 
 * **Fire as she bears.** Each ship starts with the order given: every gun fires the moment it is loaded, manned and
-  can be trained on the enemy's hull within range of its shot. Tap **Fire as she bears** (**F**) to hold fire, and
-  again to give the order once more. **Orders stand from turn to turn until you change them.**
+  can be trained on the enemy's hull within range of its shot, and her marksmen shoot. Tap **Fire as she bears**
+  (**F**) to hold fire, guns and muskets alike, and again to give the order once more. **Orders stand from turn to turn until you change them.**
 * **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
   the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
   only a guess.
@@ -243,6 +243,11 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   11. swabbers (see below)
   12. the oars (on a ship with oars)
   13. muskets, and standing by the idle guns
+  14. idlers: every hand still left stands idle in the waist
+
+  Muskets and idlers each take every hand left when their turn comes, so moving either up the order starves the
+  duties below it: muskets above the oars leave nobody rowing, and idlers above the muskets stop your spare hands
+  firing (at the very top, nobody does anything at all).
 
   While grappling, four hands hold the grapples before all of these. You can change the order, the helm's place
   too, with the **crew orders** on the condition panel. A ship about to founder puts her pumps and repairs first,
@@ -262,8 +267,9 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   * a third time, he stays dead.
 
   Two men at a gun or pump work at their average pace. Enemy dead on her deck are put straight over the side.
-* **Muskets.** Hands with nothing else to do (and those repelling boarders) line the rail and shoot at the enemy's
-  crew within about 50 units, missing more as the range grows. Expect them to kill a few men in a close fight.
+* **Muskets.** The marksmen (and those repelling boarders) line the rail facing the enemy, rank behind rank, and
+  shoot at his crew within about 50 units, missing more as the range grows. Expect them to kill a few men in a close
+  fight. Holding fire, they hold theirs too, but always shoot boarders on their own deck.
 * **Guns.** A ball that strikes a gun can dismount it for the rest of the battle.
 * **Guns over the side.** While you plan, tap one of your ship's guns on her condition panel and answer **Yes** to
   push it into the sea (tap it again before she sails to keep it after all). As she sails it's cast loose, firing no
@@ -274,12 +280,15 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   boarders. The computer does it too, once it has no guns left to fight with.
 * **Sails and masts.** Each mast has its own canvas. A ball through the rigging tears the sails of every
   mast it crosses, so a shot down her length does most harm; enough damage brings a mast down over the side, crushing
-  anyone under it. Riggers slowly mend torn canvas but can't raise a fallen mast. With no masts left she drifts to a
-  stop.
-* **Swabbers** cut away a fallen mast, which hangs over her side until they do: four men take about 6 seconds,
+  anyone under it. Riggers slowly mend torn canvas. With no masts left she drifts to a stop.
+* **Jury masts.** The first time a mast comes down, her riggers can step a **jury mast** on its stump from the wreck:
+  six men take about 12 seconds for a mast of the usual size for her rig (four turns), a big one longer, fewer men longer still. It stands half the height
+  and carries less canvas: a sloop under a jury mast makes about half her speed and half her turning. Riggers can
+  mend its canvas, but if the jury mast comes down too, she has lost that mast for good.
+* **Swabbers** cut away a fallen jury mast, which hangs over her side until they do: four men take about 6 seconds,
   fewer men longer. It goes over with a splash, and the weight of its spars comes off her (a little quicker to gather
-  way and turn, as with guns over the side). And once her hold is more than **85%** full, every spare swabber bails
-  with buckets, each man throwing out a twelfth of what a man at a pump does, until she's back below 85%. It takes
+  way and turn, as with guns over the side). And once her hold is more than **75%** full, every spare swabber bails
+  with buckets, each man throwing out a twelfth of what a man at a pump does, until she's down to 50%. It takes
   about 100 men bailing to save a ship of the line from a leak twice what her pumps can clear (more than she
   carries); a frigate needs 50 and a sloop 25, so bailing buys time more often than it saves her. Hands at the oars
   make a galley the best bailer. They come where
@@ -295,11 +304,12 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   Nobody fires on her, but the enemy can still take her: the first enemy on her deck takes her without a fight, and
   her people go below as prisoners. Once struck, her colours stay down, even if her surgeons bring men round, and her
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
-* **Running for it.** Behind each side's deployment zone, 150 units further back, lies its escape zone (the dashed box
-  marked **Escape**; draw the glass back to see it). A ship of that side that reaches it, or anywhere beyond it across
-  its width, gets clear away with everyone aboard and leaves the battle. She can't go while grappled, with boarders on
-  her deck, or with any of her people away on another deck or in a boat. A side whose ships have all sunk, struck,
-  been taken or got away has lost: the side left holding the sea wins.
+* **Running for it.** Every battle is fought inside the same square of sea, its edge a dashed line marked **Escape**
+  with darker water beyond (draw the glass back to see it). A ship of either side whose middle sails off any edge
+  gets clear away with everyone aboard and leaves the battle; until she may go, she's held at the edge. She can't go
+  while grappled, with boarders on her deck, or with any of her people swinging across or on another deck. A boat of
+  hers already away doesn't hold her: it pulls on where it was sent, and a boat making for her turns back. A side
+  whose ships have all sunk, struck, been taken or got away has lost: the side left holding the sea wins.
 
 ### The ship's condition panel
 
@@ -324,8 +334,9 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   red stump.
 * The figures turn gold when they're getting bad and red when they're dangerous.
 * One warning when something is wrong: boarders on her deck, nobody at the helm, her pumps all wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
-* **Crew orders**: the order her hands take up their duties, with how many are at each (only the duties she has the
-  gear for: a rowing boat has no helm, pumps or guns to list). You may look over any
+* **Crew orders**: the order her hands take up their duties, with how many are at each, or on their way to it (only
+  the duties she has the gear for: a rowing boat has no helm, pumps or guns to list). Hands at the grapples or going
+  across to another ship are listed above the order while any are, so the list always adds up to her crew. You may look over any
   ship's, the enemy's too, but change only your own's while you plan: move a duty with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
   men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
   a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
@@ -429,13 +440,17 @@ a flag in her side's colours over her.
 * **Rafts.** When a ship sinks under fire, every man still standing on her deck gets away on a raft; prisoners in her
   hold go down with her. The first ship to come within 3 units picks it up: her own side join her crew, the enemy go
   into her hold. A raft can't be shot. A side with only a raft left has lost.
+* **Berths.** A ship takes aboard men of her side from rafts, boats and other ships only while she has berths free
+  (shown in the shipyard; her own people always have theirs, and prisoners are crammed into the hold). Castaways
+  beyond her berths go into a boat that lies to where she picked them up. Tap the boat and **New target** to send
+  her to a ship (as below), or leave her lying there for a later turn.
 * **The computer** grapples only with half as many hands again as you, boards only with a fifth more, and otherwise
   stands to repel. It strikes when lashed to you and badly outnumbered on its own deck. With every gun gone it runs you
-  aboard if it has a tenth more hands, and otherwise runs for its escape zone.
+  aboard if it has a tenth more hands, and otherwise runs for the edge of the map.
 * **The computer's peaceable ships** never seek a fight. Its rowing boats lie quiet, barely making way, and pull
   away from any of your ships or boats that comes near. Its trawlers work their fishing ground at a crawl, and
   run when you come near. Its fluyts hold their course on passage until you
-  come within gunshot, then run. Running, each keeps out of your arcs and leans toward its escape zone; each still
+  come within gunshot, then run. Running, each keeps out of your arcs and leans toward the nearest edge of the map; each still
   fires as she bears if she has guns, stands to repel boarders, and strikes like any other.
 
 ### Sending hands across
@@ -451,6 +466,8 @@ a flag in her side's colours over her.
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
+* **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free; a boat reaching
+  her with more keeps the rest, lying to beside her until you send it on.
 * **Arriving.** Hands sent to one of your ships join her crew. On an enemy that struck, they take possession of her, and her people go
   below as prisoners however many they are. On an enemy still fighting, or a ship of yours the enemy holds, they
   board her and fight for her. That's a gamble, so Send asks twice: her guns and muskets play on them all the way,
@@ -460,7 +477,8 @@ a flag in her side's colours over her.
   kill some of the men; chain shot seldom does much; grape kills men in her as on a deck. Men left alive when she
   sinks go onto a raft. An enemy ship that runs into a boat gets her men aboard: they board her and fight.
 * **The computer** sends hands to take a struck enemy, or to help a ship short of
-  hands, if it can spare them and no enemy ship is close by. It boards an enemy this way only when she's near and
+  hands, if it can spare them and no enemy ship is close by, and sends a boat lying to to the nearest of its ships with
+  berths free (or to take a struck enemy). It boards an enemy this way only when she's near and
   down to a dozen hands or fewer, and it can send two and a half times as many.
 
 ## Code layout

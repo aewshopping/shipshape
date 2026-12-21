@@ -128,7 +128,7 @@ export const FISH = Object.freeze({
  * What the computer captain of a ship that is no man-of-war (`role` on her hull) does. A boat lies quiet, barely
  * making way (`idle`, a share of her best speed), until an enemy ship or boat comes within `near` units; then she
  * pulls away from it. A merchantman holds her course on passage at `passage` of her best speed until an enemy comes
- * within gunshot. Running from an enemy, any of them leans toward her own escape zone by `home` of score a unit.
+ * within gunshot. Running from an enemy, any of them leans toward the nearest edge of the map by `home` of score a unit.
  */
 export const SHY = Object.freeze({
   near: 110,
@@ -446,11 +446,33 @@ export const HEAVE = Object.freeze({
   time: 5,              // seconds for two whole men to shove a medium gun over; a gun of other weight by her mass
   behind: 1.3,          // deck units inboard of the gun the swabbers stand to push
   wreck: 1.5,           // deck units inboard of her port a dismounted gun lies, where they start to shove it from
-  clear: 0.6,           // deck units outboard of her rail the gun is run to before she drops
+  clear: 1.5,           // deck units outboard of her rail the gun is run to before she drops: her breech just over it
+  knee: 0.6,            // share of the work (a turn's, for two men and a medium gun) that brings her only halfway to her
+                        // rail, the heavy part, slewing her round on her trucks; the rest runs her out and over
 });
 
 /**
- * Cutting away a fallen mast. Brought down by the board, a mast hangs over
+ * A jury mast. The first time a mast comes down, it hangs over her side by
+ * its shrouds until her riggers (up to `crew`, fewer taking longer) haul in
+ * its spars and step a jury mast on the stump from them: half the height, so
+ * carrying less canvas. The second time it comes down there's no more to be
+ * done: it hangs over the side until her swabbers cut it away (`CUT_AWAY`).
+ * It drives and steers her by the canvas it carries, as any mast does: set so
+ * a one-masted ship under her jury mast makes about half her speed and can
+ * turn about half as far in a turn at it (her steering is worse, but she's
+ * slower, and a slower ship turns more sharply).
+ */
+export const JURY = Object.freeze({
+  crew: 6,              // most riggers at one jury mast, about her stump
+  work: 72,             // man-seconds to step a jury mast in place of a mast of the average size for her rig (six whole
+                        // men, 12 s, four turns); a bigger one of hers takes longer, by its share of her canvas
+  height: 0.5,          // share of the mast's height she stands to (and of its yard's spread, as drawn)...
+  spread: 0.84,         // ...and of each yard's canvas she can carry at that height: in all, 0.42 of the mast's canvas
+});
+
+/**
+ * Cutting away a fallen mast. A jury mast brought down by the board (a mast
+ * coming down the first time is jury rigged instead, `JURY`) hangs over
  * her side by its shrouds; her swabbers (up to `crew`, fewer taking longer)
  * go to the rail where it hangs with axes and cut it loose, and it goes over
  * with a splash, its weight off her (shipyard.js, `lightened`).
@@ -467,12 +489,14 @@ export const CUT_AWAY = Object.freeze({
  * of water whatever her size: set so a hundred whole men bailing would keep
  * a ship of the line afloat against a leak twice what her pumps can clear
  * (more men than she carries). So a big hold gains little by it; a small
- * one, whose leaks are smaller, more. They stop once she's back below the mark.
+ * one, whose leaks are smaller, more. They keep at it until she's down to
+ * `until`, well below where they began.
  */
 export const BAIL = Object.freeze({
-  from: 0.85,           // share of her hold full above which her swabbers start bailing...
-  open: 0.05,           // ...or, in a boat with no pump, as soon as she has shipped this much: buckets are all she has
-  slack: 0.02,          // ...and how far below it the water must fall before they stop (so they don't keep downing buckets)
+  from: 0.75,           // share of her hold full above which her swabbers start bailing...
+  until: 0.5,           // ...and below which they stop, once begun
+  open: 0.05,           // in a boat with no pump, they start as soon as she has shipped this much: buckets are all she has...
+  slack: 0.02,          // ...and stop once it's this far below that (so they don't keep downing buckets)
   rate: 0.028,          // water per second each whole man bails: a ship of the line's four pumps (2.8) over a hundred men
                         // (a man at a pump throws 0.35, twelve times as much)
   spacing: 1.2,         // deck units between bailers, along her rails and in rows inboard of them
@@ -515,13 +539,17 @@ export const HOLD = Object.freeze({
  * isn't boarding, while grappled or with enemies aboard); `activeGuns` load
  * and man the guns that could bear on the enemy soon; `idleGuns` load the
  * others (and spare hands stand by them once loaded); `leaks` plug shot
- * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas;
- * `swabbers` cut away fallen masts (`CUT_AWAY`) and bail once she's nearly
- * full (`BAIL`), and heave over any gun she's ordered over the side, which
+ * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas and
+ * steps jury masts (`JURY`); `swabbers` cut away fallen jury masts
+ * (`CUT_AWAY`) and bail once she's three parts full (`BAIL`), and heave over any gun she's ordered over the side, which
  * comes straight after the helm wherever the duty stands (`HEAVE`);
- * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail.
+ * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail;
+ * `idlers` stand by in the waist doing nothing, every hand left when their
+ * turn comes: last, they're only the men with nothing else to do, but moved
+ * up the list they take all the hands that would have gone to the duties
+ * below them (above the muskets, nobody fires a musket).
  */
-export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'swabbers', 'oars', 'muskets']);
+export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'swabbers', 'oars', 'muskets', 'idlers']);
 
 /**
  * The oars of a galley or gunboat. A bench to each pair, along her waist; a man at each oar pulls by his
@@ -553,6 +581,7 @@ export const AI_DUTIES = Object.freeze({
   leakInflow: 0.5,      // ...or the leaks running at this share of what her pumps can shift
   sinkWater: 0.4,       // share of her hold full that counts as sinking...
   sinkTurns: 12,        // ...or turns until she founders at the rate the water is gaining on full pumps
+  juryBelow: 0.5,       // share of her canvas drawing below which, with a mast down to jury rig, the riggers come before the idle guns
 });
 
 /**
@@ -801,14 +830,19 @@ export const DEPLOY = Object.freeze({
 });
 
 /**
- * Running for it: behind each side's deployment zone lies its escape zone, as wide as the deployment zone. A ship of
- * that side whose middle reaches it (or any water beyond it), free of the enemy and with all her people aboard, gets
- * clear away and is out of the battle.
+ * Where the map ends: every battle is fought inside the same square of sea, centred on the middle of the field
+ * and big enough for the largest squadrons' deployment zones with sea room behind them. A ship whose middle
+ * sails off any edge of it, free of the enemy and with all her people aboard, gets clear away and is out of the
+ * battle; until she may go, she's held at the edge.
  */
-export const ESCAPE = Object.freeze({
-  gap: 150,             // units of open water between the back of her side's deployment zone and its escape zone
-  depth: 60,            // units: how deep the escape zone is drawn (the water beyond it counts as well)
+export const MAP = Object.freeze({
+  half: 800,            // units from the middle of the field to each edge: the square is twice this a side
 });
+
+/** How far a world point lies inside the map's edge: negative once it's off the map. */
+export function edgeGap(x, y) {
+  return MAP.half - Math.max(Math.abs(x), Math.abs(y));
+}
 
 /**
  * The island (`chart.js`, `settings.terrain`). Its shore is a hard edge: no hull goes over the waterline drawn on

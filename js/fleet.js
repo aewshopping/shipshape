@@ -11,7 +11,7 @@
 // course passes close enough, she comes up to it, stops there and swings to
 // the line's heading; from the next turn she follows on.
 
-import { FLEET, DEPLOY, ESCAPE, SHIP, TURN_TIME } from './config.js';
+import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
 import { commandFromUV, commandToward, followPath, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
 import { clamp, clamp01, lerp, wrapAngle } from './util.js';
@@ -551,18 +551,6 @@ export class Zone {
     return Math.abs(l.a) <= this.depth / 2 - margin && Math.abs(l.b) <= this.width / 2 - margin;
   }
 
-  /** Whether a world point lies in the zone or anywhere behind it (away from the enemy), within its width. */
-  reached(x, y) {
-    const l = this.local(x, y);
-    return l.a <= this.depth / 2 && Math.abs(l.b) <= this.width / 2;
-  }
-
-  /** How far a world point lies from the zone or the water behind it (0 once it's reached). */
-  distance(x, y) {
-    const l = this.local(x, y);
-    return Math.hypot(Math.max(0, l.a - this.depth / 2), Math.max(0, Math.abs(l.b) - this.width / 2));
-  }
-
   /** Its four corners, in order round it. */
   corners() {
     const a = this.depth / 2;
@@ -597,15 +585,6 @@ export function deployZones(angle, squadrons = []) {
   const ux = Math.cos(angle);
   const uy = Math.sin(angle);
   return { player: new Zone(-ux * off, -uy * off, angle, depth, width), enemy: new Zone(ux * off, uy * off, angle + Math.PI, depth, width) };
-}
-
-/**
- * The escape zone behind a side's deployment `zone` (`ESCAPE`): as wide as it, `ESCAPE.gap` of open water
- * beyond its back edge, facing the enemy as it does.
- */
-export function escapeZone(zone) {
-  const c = zone.world(-(zone.depth / 2 + ESCAPE.gap + ESCAPE.depth / 2), 0);
-  return new Zone(c.x, c.y, zone.facing, ESCAPE.depth, zone.width);
 }
 
 /** A row's length, bow of the first to stern of the last, its ships in line ahead at their stations. */

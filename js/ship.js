@@ -31,7 +31,7 @@ export class Ship {
     this.sinking = false;
     this.struck = false;   // surrendered: too few crew left to fight her, or taken by boarders
     this.captured = false; // taken by boarders: her people are prisoners
-    this.escaped = false;  // got clear away into her side's escape zone: out of the battle, and off the map
+    this.escaped = false;  // got clear away off the edge of the map: out of the battle
     this.capturedBy = null;
     this.prize = null;     // once taken: 'sail' (kept as a prize) or 'scuttle'
     this.sinkTime = 0;     // seconds of simulation since sinking began
@@ -430,7 +430,7 @@ export class Ship {
     this.sinkTime = 0;
   }
 
-  /** She gets clear away, into her side's escape zone: out of the battle, with every soul aboard her. */
+  /** She gets clear away, off the edge of the map: out of the battle, with every soul aboard her. */
   escape() {
     this.alive = false;
     this.escaped = true;
@@ -538,10 +538,10 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range, land = nul
 export function strength(ships, team) {
   let s = 0;
   for (const ship of ships) {
-    if (ship.escaped) continue; // she and all aboard her are out of it
-    if (ship.side === team) s += ship.worth;
+    // Got clear away, she and all aboard her are out of it; her people still in a boat are not.
+    if (ship.side === team && !ship.escaped) s += ship.worth;
     for (const c of ship.board.crew) {
-      if (c.team !== team || !c.alive || c.prisoner) continue;
+      if (c.team !== team || !c.alive || c.prisoner || (ship.escaped && !c.raft)) continue;
       if (ship.surrendered && !c.aboard && !c.raft) continue;
       s += SCORE.hand;
     }
