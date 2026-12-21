@@ -106,9 +106,10 @@ next battle's code, the chart could be made there, or in a Worker if a phone nee
 1. **The chart.** Heights and the bottom for the whole map, from the recipe. The fixed structures are stamped into it:
    a church is land, a jetty is a thin hard obstacle, a harbour can be dredged. The rules need all of it at once:
    grounding, line of fire, the AI's navigation fields and the deployment zones' checks can't wait for the player
-   to scroll somewhere. A 1,400 × 1,000-unit map at a cell every half unit is 5.6 million numbers, about 22 MB as
-   floats, or less as 16-bit (`Int16Array`, a tenth of a fathom a step).
-2. **The ground.** One soft picture of the whole map, a texel a world unit: 1.4 million texels, about 6 MB, painted
+   to scroll somewhere. The map's square (1,600 units a side, **Where the map ends**) at a cell every half unit is
+   10.2 million numbers, about 41 MB as floats, or 20 MB as 16-bit (`Int16Array`, a tenth of a fathom a step); a
+   sea with land only in parts could keep it in tiles, as today's survey keeps only the island's own box.
+2. **The ground.** One soft picture of the whole map, a texel a world unit: 2.6 million texels, about 10 MB, painted
    once. It's what makes the "soft like the sea" approach cheap. A picture this coarse covers a whole map, which the
    first try's crisp chunks could never do.
 3. **The scatter.** A list of every tree, bush, rock and building: where it stands and which sprite it uses. They're
@@ -135,17 +136,17 @@ a cached canvas (kept in a small least-recently-used cache through `canvasOf`/`r
 would be built as the view needs it, but it's an optimisation, not where the land comes from.
 
 So: **the coastline, shallows, ground and scatter are made in full at the start of a battle; the crisp detail isn't
-a stored picture at all, but positions stamped from shared sheets as they come into view.** Budget: about 30–40 MB
-for a big map (chart, ground, scatter, sheets), well under what the first plan needed. Nothing is painted while the
+a stored picture at all, but positions stamped from shared sheets as they come into view.** Budget: about 35–45 MB
+for a map covered edge to edge (chart, ground, scatter, sheets), well under what the first plan needed. Nothing is painted while the
 battle runs except by choice (the forest cache), and nothing waits on scrolling.
 
 ### How far the glass may look
 
-* The map is the **sea the ships can reach**, plus a margin of land. Today the glass may look 150 units past the
-  action (`camera.#hold`); it would also be held to the chart's bounds: the navigable water and about a third of a
-  screen of land beyond it. You can always see a shore you might be driven onto, never a screen of solid jungle.
-* The deployment and escape zones lie in open water, with a passage between them for every hull's draught, checked
-  by flood fill when the map is made. The code lays out the zones too (`game.placing`), so this check belongs to the
+* The map is the **sea the ships can reach**, inside the map's edge, plus a margin of land. Today the glass may look
+  150 units past the action (`camera.#hold`); it would also be held to the chart's bounds: the navigable water and
+  about a third of a screen of land beyond it, and never far past the edge. You can always see a shore you might be driven onto, never a screen of solid jungle.
+* The deployment zones lie in open water, with a passage between them, and from each to the map's edge, for every
+  hull's draught, checked by flood fill when the map is made. The code lays out the zones too (`game.placing`), so this check belongs to the
   code: a layout that fails tries the next draw of the placing stream, never `Math.random`, and the same code still
   always ends at the same field. As the squadrons set the zones' size, the check runs with them, after the recipe.
 * Map kinds for the Terrain tile on the Muster screen: **none**, **shoals** (C), **islands**, **a lee shore**,
@@ -173,9 +174,8 @@ the edge is the only way out.
   (dark beneath, pale over it, dashed), named **Escape** just inside each edge in sight, and everything beyond it lies
   under a dark wash, so it can't be mistaken for sea to fight in.
 * **The AI knows it.** A computer ship still fighting keeps well off it; one that can neither fight nor board, or a
-  peaceable ship fleeing, makes for the nearest edge. The edge lies about three times as far off as the old escape
-  zones did, so fewer peaceable ships get away from a gunboat or sloop; but a fluyt now nearly always gets away from a
-  frigate, which used to run her down. Not yet retuned.
+  peaceable ship fleeing, makes for the nearest edge. Who gets away is then mostly a matter of who is faster, so the
+  chases aren't tuned.
 * **Distance costs nothing.** Within the edge, as on the open sea before it, the rules answer "deep water" anywhere
   off the chart without looking anything up, and whatever's off the screen isn't drawn. A map with many islands costs
   what lies inside it (the land's pictures, about 30–40 MB on a big map, handed back as islands go out of sight; the
@@ -254,7 +254,7 @@ Today `planEnemyMove` looks one turn ahead: it scores 45 candidate commands over
 Terrain fits that in two steps.
 
 **Step 1: don't hit anything (enough for shoals and small islands).** Add a hazard term to the score, as is already
-done for her escape zone (`ENTER`/`STAY`):
+done for the map's edge (`keepOff`: `ENTER`/`STAY`):
 
 * a huge penalty if any sample of `track(me, cmd)` grounds or touches land, and a smaller one for coming within a
   margin of it, scaled by her draught and speed;
@@ -275,8 +275,8 @@ Then:
 
 * `evaluate`'s range terms (`d - ideal`, the "close the distance" pull) use the field's distance when land lies
   between, and straight-line distance when the line is clear, which keeps duels in open water exactly as today;
-* running for her escape zone (`haven`), a trawler's fishing ground and a boat's `#row` each read a field computed
-  once per battle;
+* running for the map's edge (`haven`: one field, from every point of the edge at once), a trawler's fishing ground
+  and a boat's `#row` each read a field computed once per battle;
 * fields are cached on the island's survey (`Survey`, by its code, as the sea-room field already is) per **draught
   class** (three or four), and per target per turn, so a 16-ship battle computes a handful, not dozens. The
   land-only parts depend on the code alone and could be made with the chart; so, since the code now sets the wind
@@ -404,10 +404,9 @@ the highest of them: several islands or a coastline are then a recipe, not new c
 
 1. **The chart and the look** (mostly built). `chart.js` (built: generation from a chart code, sampling; not yet:
    the bottom), the ground picture, the sprite sheets and scatter, the surf and accents (built), the Island button
-   and the chart's code on the Muster screen, the map's edge (**Where the map ends**) (built). Still to do: fixed structures as features of the recipe, the
-   camera's bounds, and the Terrain tile's map kinds, each a
-   recipe-maker. Land is a hard edge only (the push out),
-   and the AI does step 1 (built).
+   and the chart's code on the Muster screen, and the map's edge (**Where the map ends**) (built). Still to do: fixed
+   structures as features of the recipe, the camera's bounds, and the Terrain tile's map kinds, each a recipe-maker.
+   Land is a hard edge only (the push out), and the AI does step 1 (built).
 2. **Shoals and grounding.** The recipe's list of features and its bottom layer (`CHART_VERSION` 2), with shoals
    drawn from their own stream; the deployment check that every draught has a passage, part of the code's layout;
    draught per hull, grounding by bottom, aground, getting off (lightening first, then kedging), the lead-line
