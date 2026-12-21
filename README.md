@@ -278,8 +278,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   stop.
 * **Swabbers** cut away a fallen mast, which hangs over her side until they do: four men take about 6 seconds,
   fewer men longer. It goes over with a splash, and the weight of its spars comes off her (a little quicker to gather
-  way and turn, as with guns over the side). And once her hold is more than **85%** full, every spare swabber bails
-  with buckets, each man throwing out a twelfth of what a man at a pump does, until she's back below 85%. It takes
+  way and turn, as with guns over the side). And once her hold is more than **75%** full, every spare swabber bails
+  with buckets, each man throwing out a twelfth of what a man at a pump does, until she's down to 50%. It takes
   about 100 men bailing to save a ship of the line from a leak twice what her pumps can clear (more than she
   carries); a frigate needs 50 and a sloop 25, so bailing buys time more often than it saves her. Hands at the oars
   make a galley the best bailer. They come where

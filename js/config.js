@@ -467,12 +467,14 @@ export const CUT_AWAY = Object.freeze({
  * of water whatever her size: set so a hundred whole men bailing would keep
  * a ship of the line afloat against a leak twice what her pumps can clear
  * (more men than she carries). So a big hold gains little by it; a small
- * one, whose leaks are smaller, more. They stop once she's back below the mark.
+ * one, whose leaks are smaller, more. They keep at it until she's down to
+ * `until`, well below where they began.
  */
 export const BAIL = Object.freeze({
-  from: 0.85,           // share of her hold full above which her swabbers start bailing...
-  open: 0.05,           // ...or, in a boat with no pump, as soon as she has shipped this much: buckets are all she has
-  slack: 0.02,          // ...and how far below it the water must fall before they stop (so they don't keep downing buckets)
+  from: 0.75,           // share of her hold full above which her swabbers start bailing...
+  until: 0.5,           // ...and below which they stop, once begun
+  open: 0.05,           // in a boat with no pump, they start as soon as she has shipped this much: buckets are all she has...
+  slack: 0.02,          // ...and stop once it's this far below that (so they don't keep downing buckets)
   rate: 0.028,          // water per second each whole man bails: a ship of the line's four pumps (2.8) over a hundred men
                         // (a man at a pump throws 0.35, twelve times as much)
   spacing: 1.2,         // deck units between bailers, along her rails and in rows inboard of them

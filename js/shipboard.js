@@ -154,7 +154,7 @@ export class Shipboard {
     this.notices = [];    // what her surgeons and swabbers did, for Combat to tell: { type: 'revived' | 'overboard' | 'heaved', man | gun, x, y }
     this.overboard = 0;   // guns heaved over the side and masts cut away: each lightens her (Ship.step)
     this.bailers = 0;     // what her men bailing this moment are good for (each by his `fitness`)
-    this.bailOn = false;  // her hold is past `BAIL.from` and her swabbers are bailing, until it's back below
+    this.bailOn = false;  // her hold is past `BAIL.from` and her swabbers are bailing, until it's down to `BAIL.until`
     this.blame = null;    // while a shot or blow is worked out: the men to credit with anyone it kills
 
     this.complement = complement; // hands she sailed with
@@ -802,11 +802,11 @@ export class Shipboard {
    */
   update(dt, sit = {}) {
     this.sit = sit;
-    // Nearly full, her swabbers turn to with buckets; back below the mark, they stop. A boat with no pump bails
-    // as soon as she ships water.
-    const bailFrom = this.pumps.length ? BAIL.from : BAIL.open;
+    // Three parts full, her swabbers turn to with buckets, and keep at it until she's down to half. A boat with no
+    // pump bails as soon as she ships water.
+    const [bailFrom, bailTo] = this.pumps.length ? [BAIL.from, BAIL.until] : [BAIL.open, BAIL.open - BAIL.slack];
     if (this.floodFrac > bailFrom) this.bailOn = true;
-    else if (this.floodFrac < bailFrom - BAIL.slack) this.bailOn = false;
+    else if (this.floodFrac < bailTo) this.bailOn = false;
     this.bailers = 0;
     this.assignTimer -= dt;
     if (this.assignTimer <= 0) {

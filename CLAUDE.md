@@ -238,7 +238,7 @@ code is expected to match it.
   until up to `CUT_AWAY.crew` swabbers (a partial group, `addSome`, at `#cutterSpot` along the rail it fell to) give
   it `m.cutWork` man-seconds (`#cutAway`, `m.cutting`); then `m.cut`, `board.overboard`++ (so `lightened` takes its
   spars' weight, `stats.spars` by its `area`) and a `cutAway` notice (splashes). Bailing (`BAIL`): `board.bailOn` from
-  over `BAIL.from` full until below it by `slack`; `#assign` then offers a place for every man (`#bailSpots`, along
+  over `BAIL.from` full until below `BAIL.until` (a boat with no pump: from `open`, until below it by `slack`); `#assign` then offers a place for every man (`#bailSpots`, along
   both rails from her middle, then rows further in, each its own target with `bail` set); each man there adds his fitness to `board.bailers`
   (reset every step), and `board.pumping` includes `bailing` (`bailers × BAIL.rate`), so the water, the panel's flow
   bar (one `bail` block) and the AI all count it. The AI puts the swabbers among its saving duties when sinking. A
