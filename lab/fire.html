@@ -62,7 +62,7 @@ import { ShipArt } from '../js/shipArt.js';
 import { ART, bake, lookOf, GUN_CELL, TEAM_RAMP, SAIL_RAMP } from '../js/sprites.js';
 import { bakeCrew } from '../js/crewArt.js';
 import { RAMPS as R, DAY, word, relight, lightNow, onRelight } from '../js/palette.js';
-import { ART_UNIT as U, SUN, canvasOf, hash, sunBin } from '../js/pixels.js';
+import { ART_UNIT as U, SUN, canvasOf, retire, hash, sunBin } from '../js/pixels.js';
 import { Effects } from '../js/effects.js';
 import { Sea } from '../js/sea.js';
 import { clamp, clamp01, lerp, rand } from '../js/util.js';
@@ -210,6 +210,27 @@ function withShadow(sp) {
   return sp;
 }
 
+const TIMBERS = [7, 9, 11, 13, 15, 17, 19, 21];  // lengths of her broken planks, in pixels
+const SPARS = [12, 18, 26, 36, 48, 62];          // and of her yards and topmasts
+const RAGS = [8, 9, 11, 12, 14, 16];             // and how broad the scraps of canvas are
+/** What she's blown into: one set of pictures painted beforehand and shared by every piece, so none is painted as she goes up. */
+function wreckOf(ramp) {
+  PIC.timbers ??= TIMBERS.map((w, i) => paintTimber(w, i % 3 ? 2 : 3, i));
+  PIC.spars ??= SPARS.map((w, i) => paintTimber(w, 3, 70 + i));
+  if (!PIC.rags.has(ramp)) PIC.rags.set(ramp, RAGS.map((w, i) => paintRag(ramp, w, i)));
+  return { timbers: PIC.timbers, spars: PIC.spars, rags: PIC.rags.get(ramp) };
+}
+const anyOf = (list) => list[Math.floor(Math.random() * list.length)];
+/** The spar nearest `len` pixels long. */
+const sparOf = (spars, len) => spars.reduce((a, b) => (Math.abs(b.w - len) < Math.abs(a.w - len) ? b : a));
+
+const EMBER = 6;        // pixels across a square of embers, as a square of the fire is
+const EMBER_FRAMES = 8;
+const EMBER_LEVELS = 3; // from a dying square to a fierce one
+/** Embers glowing in the charred planking of a burning square. */
+const paintEmbers = () => sheet(EMBER_FRAMES, EMBER_LEVELS, EMBER, EMBER, (f, l, i, j) => (
+  hash(i + f * 7, j + l * 11, 82) < 0.055 * (l + 1) ? DAY.fire[hash(i, j, 84) < 0.5 ? 0 : 1] : null));
+
 /** A soft round light, to be added to what's beneath. */
 function paintGlow() {
   const cv = document.createElement('canvas');
@@ -226,9 +247,10 @@ function paintGlow() {
   return cv;
 }
 
-const PIC = { balls: new Map() };
+const PIC = { balls: new Map(), rags: new Map() };
 function paintAll() {
   PIC.flames ??= paintFlames();
+  PIC.embers ??= paintEmbers();
   PIC.glow ??= paintGlow();
   PIC.smoke ??= paintSmoke();
 }
@@ -243,7 +265,8 @@ function readyBalls() {
 }
 onRelight(() => {
   readyBalls();
-  PIC.smoke = PIC.gunShade = null;
+  PIC.smoke = PIC.gunShade = PIC.timbers = PIC.spars = null;
+  PIC.rags.clear();
   PIC.balls.clear();
 });
 
@@ -271,7 +294,9 @@ class Blaze {
     for (let j = 0; j < this.ny; j++) for (let i = 0; i < this.nx; i++) {
       const x = L.stern + (i + 0.5) * FIRE.cell, y = (j + 0.5 - this.ny / 2) * FIRE.cell;
       const on = Math.abs(y) < P.halfWidth(x);
-      this.cells.push({ i, j, x, y, on, heat: 0, age: -1, fuel: 1, char: 0, v: 0 });
+      // `shown`: how charred the picture of it is (`charOf`); `inner`: wholly inside her rail, so its embers lie on her deck.
+      const inner = Math.abs(y) + FIRE.cell / 2 < Math.min(P.halfWidth(x - FIRE.cell / 2), P.halfWidth(x + FIRE.cell / 2));
+      this.cells.push({ i, j, x, y, on, inner, heat: 0, age: -1, fuel: 1, char: 0, v: 0, shown: 0 });
     }
     this.count = this.cells.filter((c) => c.on).length;
     /** Her magazine lies deep in her, abaft her middle; `heat` 1 sets it off. Null in a ship with no guns. */
@@ -378,11 +403,11 @@ class Blaze {
     }
   }
 
-  /** How charred her deck is at a point of it, blended between the squares. */
+  /** How charred her deck is shown at a point of it, blended between the squares. */
   charAt(x, y) {
     const u = (x - this.P.lines.stern) / FIRE.cell - 0.5, v = y / FIRE.cell + this.ny / 2 - 0.5;
     const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
-    const g = (a, b) => this.at(clamp(a, 0, this.nx - 1), clamp(b, 0, this.ny - 1)).char;
+    const g = (a, b) => this.at(clamp(a, 0, this.nx - 1), clamp(b, 0, this.ny - 1)).shown;
     return (g(i, j) * (1 - fu) + g(i + 1, j) * fu) * (1 - fv) + (g(i, j + 1) * (1 - fu) + g(i + 1, j + 1) * fu) * fv;
   }
 }
@@ -410,9 +435,12 @@ function newShip() {
   for (const c of ship.board.crew) c.atPost = true;
   art = new ShipArt();
   blaze = new Blaze(ship);
+  for (const h of blast?.halves ?? []) retire(h.cv);
   blast = null;
   smoke = [];
-  scorch = { cv: null, at: null, solid: null };
+  retire(scorch?.cv);
+  scorch = { cv: null, at: null, solid: null, words: null, grain: null };
+  wreckOf(ship.plan.canvas ?? SAIL_RAMP[ship.team]);
   fx.air.length = fx.surface.length = 0;
   Object.assign(state, { turn: 0, left: 0 });
   // She starts with a fire amidships, by her main hatch.
@@ -453,33 +481,71 @@ function solidOf(K) {
   return out;
 }
 
-/** Her charred planking, laid over her deck: scorched, then black, embers glowing where it burns. Painted eight times a second. */
+const CHAR_STEPS = 10; // steps a square's charring is shown in
+/**
+ * Her charred planking, laid over her deck: scorched, then black. Looked over eight times a second, and then only the
+ * squares charred a step further, and those they blend into, are painted again. The embers are stamped on their own.
+ */
 function charOf(K) {
   const beat = Math.floor(state.time * 8);
   if (scorch.at === beat) return scorch.cv;
+  const all = scorch.at === null;
   scorch.at = beat;
-  scorch.solid ??= solidOf(K);
   const { w, h, ox, oy } = K.cell;
-  const words = scorch.words ??= new Uint32Array(w * h);
-  words.fill(0);
-  const C = { scorch: word(R.wood[1]), dark: word(R.wood[0]), black: word(R.ink[0]), ash: word(R.dusk[0]), e0: word(DAY.fire[0]), e1: word(DAY.fire[1]) };
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const k = j * w + i;
-    if (!scorch.solid[k]) continue;
-    const lx = (i + 0.5 - ox) / U, ly = (j + 0.5 - oy) / U;
-    const c = blaze.charAt(lx, ly);
-    if (c <= 0.02) continue;
-    const l = c + (vnoise(i / 4, j / 4, 81) - 0.5) * 0.4;
-    if (l < 0.08) continue;
-    const q = blaze.at(clamp(Math.floor((lx - ship.plan.lines.stern) / FIRE.cell), 0, blaze.nx - 1), clamp(Math.floor(ly / FIRE.cell + blaze.ny / 2), 0, blaze.ny - 1));
-    if (q.v > 0 && hash(i, j, 82 + ((beat >> 1) + Math.floor(hash(i, j, 83) * 8)) % 5) < 0.16 * q.v) words[k] = hash(i, j, 84) < 0.5 ? C.e0 : C.e1;
-    else if (l < 0.2) { if ((i + j) & 1) words[k] = C.scorch; }
-    else if (l < 0.5) words[k] = j % 3 === 2 ? C.dark : C.scorch;
-    else if (l < 0.75) words[k] = j % 3 === 2 ? C.black : C.dark;
-    else words[k] = j % 3 === 2 || hash(i, j, 85) < 0.5 ? C.black : C.ash;
+  scorch.solid ??= solidOf(K);
+  scorch.words ??= new Uint32Array(w * h);
+  scorch.grain ??= new Float32Array(w * h).fill(NaN); // the noise at each pixel, worked out once
+  const { solid, words, grain } = scorch;
+  const due = new Set();
+  for (const c of blaze.cells) {
+    const to = Math.floor(c.char * CHAR_STEPS) / CHAR_STEPS;
+    if (to === c.shown && !(all && c.shown > 0)) continue;
+    c.shown = to;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const n = blaze.at(c.i + di, c.j + dj);
+      if (n) due.add(n);
+    }
   }
-  scorch.cv = canvasOf(words, w, h, scorch.cv);
+  if (!due.size && scorch.cv) return scorch.cv;
+  const C = { scorch: word(R.wood[1]), dark: word(R.wood[0]), black: word(R.ink[0]), ash: word(R.dusk[0]) };
+  const dirty = { i0: w, j0: h, i1: 0, j1: 0 };
+  // The pixels whose middles lie in a square; the outermost squares have those beyond them too (her rail and stem).
+  const from = (v, o) => Math.ceil(v * U + o - 0.5);
+  for (const c of due) {
+    const half = FIRE.cell / 2;
+    const i0 = c.i === 0 ? 0 : from(c.x - half, ox), i1 = c.i === blaze.nx - 1 ? w : from(c.x + half, ox);
+    const j0 = c.j === 0 ? 0 : from(c.y - half, oy), j1 = c.j === blaze.ny - 1 ? h : from(c.y + half, oy);
+    dirty.i0 = Math.min(dirty.i0, i0);
+    dirty.j0 = Math.min(dirty.j0, j0);
+    dirty.i1 = Math.max(dirty.i1, i1);
+    dirty.j1 = Math.max(dirty.j1, j1);
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+      const k = j * w + i;
+      if (!solid[k]) continue;
+      const v = blaze.charAt((i + 0.5 - ox) / U, (j + 0.5 - oy) / U);
+      if (v <= 0.02) continue;
+      if (Number.isNaN(grain[k])) grain[k] = (vnoise(i / 4, j / 4, 81) - 0.5) * 0.4;
+      const l = v + grain[k];
+      if (l < 0.08) continue;
+      if (l < 0.2) { if ((i + j) & 1) words[k] = C.scorch; }
+      else if (l < 0.5) words[k] = j % 3 === 2 ? C.dark : C.scorch;
+      else if (l < 0.75) words[k] = j % 3 === 2 ? C.black : C.dark;
+      else words[k] = j % 3 === 2 || hash(i, j, 85) < 0.5 ? C.black : C.ash;
+    }
+  }
+  scorch.cv = canvasOf(words, w, h, scorch.cv, dirty);
   return scorch.cv;
+}
+
+/** Embers in each burning square, stamped in her own frame, each square flickering to its own time. */
+function drawEmbers() {
+  for (const c of blaze.cells) {
+    if (c.v < 0.1 || !c.inner) continue;
+    const id = c.j * blaze.nx + c.i;
+    const f = Math.floor(state.time * 4 + hash(id, 6, 90) * EMBER_FRAMES) % EMBER_FRAMES;
+    const l = Math.min(EMBER_LEVELS - 1, Math.floor(c.v * EMBER_LEVELS));
+    raw(PIC.embers.cv, f * EMBER, l * EMBER, EMBER, EMBER, Math.round(c.x * U) - EMBER / 2, Math.round(c.y * U) - EMBER / 2, EMBER, EMBER);
+  }
 }
 
 /** Stamp a tongue of flame with its foot at device pixels (x, y): `size` 0 to 1, `id` its own number. */
@@ -529,7 +595,10 @@ function drawAfire(dt) {
     if (img === K.rigs) upTo(Infinity);
     else if (img === men) upTo(a[5] + a[7]);
     raw(img, ...a);
-    if (img === K.decks) raw(charOf(K), -S.ox, -S.oy);
+    if (img === K.decks) {
+      raw(charOf(K), -S.ox, -S.oy);
+      drawEmbers();
+    }
   };
   try {
     art.draw(ctx, ship, { ...place, time: state.time, dt });
@@ -644,6 +713,11 @@ function drawSmoke() {
 
 // ---------------------------------------------------------------- the magazine
 
+const SINK_STEPS = 30;  // steps her halves go down in
+const DROWNED = 0.13;   // how far under (a share of the whole way down) nothing more of her is seen
+const BANDS = 48;       // bands her pixels are sorted into by when the sea takes them
+const bandOf = (at) => clamp(Math.floor((at / 1.2) * BANDS), 0, BANDS - 1);
+
 /**
  * Her magazine going up. Everything is measured off the ship: `long`, how her length stretches the time it all takes
  * (a big ship's explosion is a slow one), and `power`, the powder she carries for her size, by her guns.
@@ -661,6 +735,8 @@ class Blast {
     this.balls = [];
     this.bits = [];
     this.halves = null;
+    this.bin = sunBin(ship.heading); // how her wreck is lit: as she lay, for she turns too little after to show
+    this.#lay();
     this.jet = 0;
     // Its fireballs' size, by her beam, and how many, by her length: more of them for a bigger ship, never stretched.
     this.radius = (P.lines.beam * 1.5 + P.length * 0.06) * this.power * U;
@@ -682,6 +758,8 @@ class Blast {
     }
     const before = this.t;
     this.t += dt;
+    if (this.light0 !== lightNow()) this.#lay();
+    this.todo.shift()?.();
     if (this.t < 0) this.#jets(dt);
     if (before < 0 && this.t >= 0) this.#blow();
     for (const b of this.balls) {
@@ -737,7 +815,7 @@ class Blast {
     this.#foam();
     this.#wreckage();
     // Broken in two at the magazine, each half going its own way.
-    this.halves = [-1, 1].map((side) => ({ side, x: ship.x, y: ship.y, heading: ship.heading, way: side * rand(1.4, 2) / k, spin: side * rand(0.05, 0.13), cv: null, key: '' }));
+    this.halves = [-1, 1].map((side) => ({ side, x: ship.x, y: ship.y, heading: ship.heading, way: side * rand(1.4, 2) / k, spin: side * rand(0.05, 0.13), cv: null, step: -1 }));
     for (const c of ship.board.crew) c.gone = true;
   }
 
@@ -781,18 +859,18 @@ class Blast {
       const v = rand(4, 15) * this.power * k;
       this.bits.push({ x: q.x, y: q.y, z: 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(13, 27) * k * this.power, turn: rand(0, TAU), spin: rand(-5, 5), sp, age: -rand(0, 0.25), afloat: 0, drag: 0.2, ...o });
     };
+    const { timbers, spars, rags } = wreckOf(P.canvas ?? SAIL_RAMP[ship.team]);
     const n = Math.round(P.length * 1.1);
     for (let i = 0; i < n; i++) {
       const lx = rand(L.stern, L.stem);
-      add(lx, rand(-1, 1) * P.halfWidth(lx), paintTimber(Math.round(rand(7, 20)), Math.random() < 0.6 ? 2 : 3, i), { afire: Math.random() < 0.3 });
+      add(lx, rand(-1, 1) * P.halfWidth(lx), anyOf(timbers), { afire: Math.random() < 0.3 });
     }
     for (const g of b.guns) if (!g.over) add(g.x, g.y, { gun: true }, { sinks: true });
-    const sail = P.canvas ?? SAIL_RAMP[ship.team];
     for (const m of b.masts) {
-      const yard = Math.max(12, Math.round(m.yard * 1.5 * U));
-      add(m.x, rand(-1, 1), paintTimber(yard, 3, 70 + m.id), { afire: true, spin: rand(-2.5, 2.5) });
-      add(m.x + 1, rand(-1, 1), paintTimber(Math.round(yard * 0.7), 3, 80 + m.id), { spin: rand(-2.5, 2.5) });
-      for (let i = 0; i < 2 + Math.round(m.yard * m.cloth); i++) add(m.x, rand(-1, 1) * m.yard, paintRag(sail, Math.round(rand(8, 16)), i + m.id * 9), { drag: 1.3, light: true });
+      const yard = m.yard * 1.5 * U;
+      add(m.x, rand(-1, 1), sparOf(spars, yard), { afire: true, spin: rand(-2.5, 2.5) });
+      add(m.x + 1, rand(-1, 1), sparOf(spars, yard * 0.7), { spin: rand(-2.5, 2.5) });
+      for (let i = 0; i < 2 + Math.round(m.yard * m.cloth); i++) add(m.x, rand(-1, 1) * m.yard, anyOf(rags), { drag: 1.3, light: true });
     }
     for (let i = 0; i < 60 * k; i++) {
       const a = rand(0, TAU), v = rand(6, 32) * k, o = toSea(rand(L.stern, L.stem) * 0.7, 0);
@@ -858,40 +936,80 @@ class Blast {
   get sunk() { return clamp01((this.t - 0.8 * this.long) / (6 * this.long)); }
 
   /**
-   * Half of her: her own deck, lit for how it lies, black about the break, the sea closing over it from the break to
-   * her end. Painted again only as she goes down a step or the sun comes round.
+   * Get ready, one thing a frame while the flames jet, what the blast will want at once: her deck's pixels, read back
+   * from their sheet this once, each half of her broken off it, and her shape in white.
    */
-  #half(h, K) {
-    const step = Math.floor(this.sunk * 30);
-    const bin = sunBin(h.heading);
-    const key = `${bin}|${step}|${lightNow()}`;
-    if (h.key === key) return h.cv;
-    h.key = key;
-    const { w, h: H, ox, oy } = K.cell;
-    const src = new Uint32Array(K.decks.getContext('2d').getImageData(bin * w, K.deckRow[TEAM_RAMP[ship.team] ? ship.team : 'player'], w, H).data.buffer);
+  #lay() {
+    this.light0 = lightNow();
+    this.src = null;
+    this.parts = {};
+    this.white = null;
+    for (const h of this.halves ?? []) h.step = -1;
+    this.todo = [() => this.#deck(), () => this.#part(-1), () => this.#part(1), () => this.#shape()];
+  }
+
+  #deck() {
+    const K = lookOf(this.P);
+    const { w, h } = K.cell;
+    return this.src ??= new Uint32Array(K.decks.getContext('2d').getImageData(this.bin * w, K.deckRow[TEAM_RAMP[ship.team] ? ship.team : 'player'], w, h).data.buffer);
+  }
+
+  #shape() {
+    const K = lookOf(this.P), S = K.cell, C = K.rigCell;
+    return this.white ??= [flat(K.extras, DAY.gold[3], ...K.hullShadow, S.w, S.h), flat(K.extras, DAY.white[5], ...K.rigShadow, C.w, C.h)];
+  }
+
+  /**
+   * One half of her deck (`side`) while it's dry, black about the break, with the order the sea will take its pixels
+   * in: `at`, how far down she must be, and `bands`, the pixels sorted into bands of it.
+   */
+  #part(side) {
+    if (this.parts[side]) return this.parts[side];
+    const src = this.#deck();
+    const { w, h: H, ox, oy } = lookOf(this.P).cell;
     const burnt = scorch.words;
-    const out = new Uint32Array(w * H);
-    const L = this.P.lines, q = step / 30;
-    const C = { black: word(R.ink[0]), dark: word(R.wood[0]), foam: word(R.white[5]), under: word(R.sea[1]), pale: word(R.sea[5]) };
+    const words = new Uint32Array(w * H), at = new Float32Array(w * H);
+    const L = this.P.lines;
+    const black = word(R.ink[0]), dark = word(R.wood[0]);
+    const bands = Array.from({ length: BANDS }, () => []);
     for (let j = 0; j < H; j++) {
       const jag = (hash(j >> 1, 7, 101) - 0.5) * 2 + (vnoise(j / 7, 3, 102) - 0.5) * 4; // the break, splintered along her planks
       for (let i = 0; i < w; i++) {
         const k = j * w + i;
         if (!src[k]) continue;
-        const off = ((i + 0.5 - ox) / U - this.x - jag) * h.side; // units from the break toward her end
+        const off = ((i + 0.5 - ox) / U - this.x - jag) * side; // units from the break toward her end
         if (off < 0) continue;
-        const u = off / Math.abs((h.side < 0 ? L.stern : L.stem) - this.x);
-        const deep = q * 1.1 - (0.3 + u * 0.6 + (vnoise(i / 6, j / 6, 103) - 0.5) * 0.18);
-        if (deep > 0.13) continue;
-        if (deep > 0.035) { if ((i + j) & 1) out[k] = C.under; }
-        else if (deep > 0) out[k] = hash(i, j, 104 + step) < 0.6 ? C.foam : C.pale;
-        else {
-          const sooty = off / 5 + (vnoise(i / 3, j / 3, 105) - 0.5) * 0.8;
-          out[k] = sooty < 0.35 ? C.black : sooty < 0.75 ? C.dark : burnt?.[k] || (vnoise(i / 5, j / 5, 106) + hash(i, j, 107) * 0.25 > 0.86 ? C.dark : src[k]);
-        }
+        const sooty = off / 5 + (vnoise(i / 3, j / 3, 105) - 0.5) * 0.8;
+        words[k] = sooty < 0.35 ? black : sooty < 0.75 ? dark : burnt?.[k] || (vnoise(i / 5, j / 5, 106) + hash(i, j, 107) * 0.25 > 0.86 ? dark : src[k]);
+        at[k] = 0.3 + (off / Math.abs((side < 0 ? L.stern : L.stem) - this.x)) * 0.6 + (vnoise(i / 6, j / 6, 103) - 0.5) * 0.18;
+        bands[bandOf(at[k])].push(k);
       }
     }
-    h.cv = canvasOf(out, w, H, h.cv);
+    return this.parts[side] = { words, at, bands };
+  }
+
+  /** A half of her as she goes down: only the pixels about the water's edge are painted again, as it comes up a step. */
+  #half(h, K) {
+    const step = Math.floor(this.sunk * SINK_STEPS);
+    if (h.step === step) return h.cv;
+    const { words, at, bands } = this.#part(h.side);
+    const { w, h: H } = K.cell;
+    const foam = word(R.white[5]), pale = word(R.sea[5]), under = word(R.sea[1]);
+    const level = (step / SINK_STEPS) * 1.1;
+    const was = (Math.max(0, h.step) / SINK_STEPS) * 1.1;
+    const dirty = { i0: w, j0: H, i1: 0, j1: 0 };
+    for (let b = bandOf(was - DROWNED); b <= bandOf(level); b++) for (const k of bands[b]) {
+      const deep = level - at[k];
+      if (deep <= 0) continue;
+      const i = k % w, j = (k - i) / w;
+      words[k] = deep > DROWNED ? 0 : deep > 0.035 ? ((i + j) & 1 ? under : 0) : hash(i, j, 104 + step) < 0.6 ? foam : pale;
+      if (i < dirty.i0) dirty.i0 = i;
+      if (i >= dirty.i1) dirty.i1 = i + 1;
+      if (j < dirty.j0) dirty.j0 = j;
+      if (j >= dirty.j1) dirty.j1 = j + 1;
+    }
+    h.cv = canvasOf(words, w, H, h.cv, h.step < 0 ? null : dirty);
+    h.step = step;
     return h.cv;
   }
 
@@ -966,8 +1084,9 @@ class Blast {
     const [x, y] = dev(ship.x, ship.y);
     const c = Math.cos(ship.heading) * d, s = Math.sin(ship.heading) * d;
     ctx.setTransform(c, s, -s, c, x, y);
-    ctx.drawImage(flat(K.extras, DAY.gold[3], ...K.hullShadow, S.w, S.h), -S.ox, -S.oy);
-    ctx.drawImage(flat(K.extras, DAY.white[5], ...K.rigShadow, C.w, C.h), -C.ox, -C.oy);
+    const [hull, rig] = this.#shape();
+    ctx.drawImage(hull, -S.ox, -S.oy);
+    ctx.drawImage(rig, -C.ox, -C.oy);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
