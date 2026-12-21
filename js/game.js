@@ -17,7 +17,7 @@ import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
-import { Island, Archipelago, placeIsland, placeIsles, surveysOf, windOf, CODE_MAX, KINDS } from './chart.js';
+import { layLand, windOf, CODE_MAX, KINDS } from './chart.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
@@ -784,13 +784,9 @@ export class Game {
     }
     this.#setupBattle(); // with the crews and in the light the settings call for
     // The land, if the settings call for it, clear of every zone: an island lying beside the battle, or a sea of
-    // islands about it.
+    // islands about it, and the shoals among them.
     if (this.chartCode != null) {
-      const zones = [this.zones.player, this.zones.enemy];
-      const surveys = surveysOf(this.chartCode, this.chartKind);
-      this.island = this.chartKind === 'islands'
-        ? new Archipelago(placeIsles(zones, surveys, this.placing))
-        : new Island({ ...placeIsland(zones, surveys[0], this.placing), survey: surveys[0] });
+      this.island = layLand(this.chartCode, this.chartKind, [this.zones.player, this.zones.enemy], this.placing);
       this.combat.land = this.island;
       this.land = new Land(this.island);
     }

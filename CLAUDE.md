@@ -578,7 +578,8 @@ code is expected to match it.
   a stream of its own, and a change that alters old codes' islands bumps `CHART_VERSION`). The code also lays out the
   field (`game.placing`: the bearing the zones lie on, then `placeIsland`, or `placeIsles` for a sea of them: the
   first beside the battle as one island is, the rest scattered near the fighting, then further out, each clear of
-  the zones, inside the map's edge and `PASSAGE` from the others, or left out with no room) and the wind (`windOf`, its own stream),
+  the zones, inside the map's edge and `PASSAGE` from the others, or left out with no room; then the shoals,
+  `placeShoals`) and the wind (`windOf`, its own stream),
   so it's the same battle to fight again. Batteries ashore, when they come, are forces, not terrain: never part of the
   recipe or the code (`PLANS/terrain.md`).
   `CLASSIC` is the first island as a recipe (`surveyOf()` with no code), kept to prove changes leave it bit for bit
@@ -632,8 +633,15 @@ code is expected to match it.
   time between frames; kept by the survey's `key` while in play, `keepOnly`; `onRelight` drops them; a `Land` draws
   one island or a sea of them, its `isles`, and their tiles share one `pool`, `TILES_KEPT` for all of them together;
   the trees and rocks, `spritesOf`, are painted once a light for every island), and drawn over the sea through a camera shifted into its
-  frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. Shoals in open water (the
-  last of step 5 of the plan's order of work) and kedging and towing (deferred) aren't built.
+  frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. **Shoals**
+  (`CHART_VERSION` 2): every chart code also lays one to three banks with no land (`shoalsOf`, `SHOALS`; each an
+  island's recipe with a low `swell`, sunk so its crest lies `crest` deep, `under` capping it below the surface, from
+  runs of their own, `shoal1:shape`...; `surveysOf(code, 'shoals')`), placed by `placeShoals` (stream
+  `shoals:place`, so the islands lie where they did) clear of the zones and `SHOAL_PASSAGE` of water deeper than any
+  draught from every other bank, so every ship has a way through. `layLand` lays the land and shoals for `game.js`
+  (an `Archipelago` whenever there's more than one); a shoal is simply an island with no land (no coast, trees or
+  granite, its box for draught 0 empty), so everything else takes it as it is. Kedging and towing (deferred) aren't
+  built.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
   `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
   of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a

@@ -96,7 +96,7 @@ export function fbm(x, y, seed, oct = 4) {
 
 // ---------------------------------------------------------------- recipes
 /** The island generator's version: a change that would make old chart codes give other islands bumps it. */
-export const CHART_VERSION = 1;
+export const CHART_VERSION = 2;
 /** The highest chart code: five figures, easy to read out and type. */
 export const CODE_MAX = 99999;
 
@@ -152,7 +152,8 @@ export function heightOf(r, x, y) {
     h += falloff(r.falloff, (dx / L.rx) ** 2 + (dy / L.ry) ** 2) * L.h;
   }
   h += r.rough.amp * (fbm(x / r.rough.scale, y / r.rough.scale, r.rough.seed, 3) - 0.5) + r.fine.amp * (fbm(x / r.fine.scale, y / r.fine.scale, r.fine.seed, 2) - 0.5);
-  return h - r.sea;
+  // A shoal never breaks the surface, however the noise falls between the points its crest was found at.
+  return r.under != null ? Math.min(h - r.sea, -r.under) : h - r.sea;
 }
 
 /** A number between `lo` and `hi` from a run of them. */
@@ -198,6 +199,15 @@ const FORMS = {
   island: { size: [0.65, 1.2], land: LAND, cays: 4 },
   isle: { size: [0.32, 0.58], land: { min: 3000, max: 24000 }, cays: 3 },
 };
+
+/**
+ * The shoals a chart code lays in open water: banks of sand with no land above them. How many (`count`, at fewest
+ * and most), their main swell's reach against the first island's (`size`), how many arms off it (up to one fewer
+ * than `arms`), how deep the water over the crest (`crest`, chart depth: anything from the shallowest draught's
+ * trouble to only the deep ships'), and the least water anywhere over one (`under`).
+ */
+// `swell` is how high its main swell stands against an island's: lower, so the bank shelves gently and wide.
+const SHOALS = { count: [1, 3], size: [0.3, 0.6], swell: 0.3, arms: 3, crest: [0.015, 0.12], under: 0.012 };
 
 /**
  * The recipe a chart code makes: the island's swells (a main one, one to three arms joined to it, and up to three
@@ -276,10 +286,69 @@ const ISLES = { min: 3, max: 5 };
  * island, or the islands of a sea of them, their number from a run of its own.
  */
 export function recipesOf(code, kind = 'island') {
+  if (kind === 'shoals') return shoalsOf(code);
   if (kind !== 'islands') return [recipeOf(code)];
   const count = streamOf(code, 'isles');
   const n = ISLES.min + Math.floor(count() * (ISLES.max - ISLES.min + 1));
   return Array.from({ length: n }, (_, k) => islandRecipe(code, `isle${k + 1}`, FORMS.isle));
+}
+
+/**
+ * The shoals of a chart code (`SHOALS`), the same whichever kind of map it's read as, from runs of their own, so the
+ * islands are as they were. Each is an island's recipe whose swells are found, then sunk until the crest lies as
+ * deep as its own run says.
+ */
+export function shoalsOf(code) {
+  const count = streamOf(code, 'shoals');
+  const n = SHOALS.count[0] + Math.floor(count() * (SHOALS.count[1] - SHOALS.count[0] + 1));
+  return Array.from({ length: n }, (_, k) => shoalRecipe(code, `shoal${k + 1}`));
+}
+
+/** One shoal's recipe, its runs named after `tag`. */
+function shoalRecipe(code, tag) {
+  const run = (name) => streamOf(code, `${tag}:${name}`);
+  const shape = run('shape'), coast = run('coast'), rocks = run('rocks'), paint = run('paint');
+  const r = {
+    version: CHART_VERSION,
+    code,
+    tag,
+    shoal: true,
+    falloff: 'poly',
+    sea: 0,
+    warp: { amp: span(coast, 14, 36), scale: span(coast, 40, 80), seeds: [seedOf(coast), seedOf(coast)] },
+    rough: { amp: span(coast, 0.05, 0.1), scale: span(coast, 30, 50), seed: seedOf(coast) },
+    fine: { amp: 0.03, scale: 12, seed: seedOf(coast) },
+    coral: seedOf(rocks),
+    // The rocks awash grow where the coral's thick and the crest shoal enough; no skerries stand on a bank.
+    awash: { seed: seedOf(rocks), coral: span(rocks, 0.64, 0.76) },
+    skerries: { seed: seedOf(rocks), coral: 2, count: 0 },
+    paint: { wet: seedOf(paint), jungle: seedOf(paint), palms: seedOf(paint), ripples: seedOf(paint) },
+  };
+  for (let tries = 0; ; tries++) {
+    const size = span(shape, SHOALS.size[0], SHOALS.size[1]), main = bearing(shape);
+    const rx = 165 * size, ry = rx * span(shape, 0.3, 0.7);
+    const at = (lx, ly) => ({ x: lx * rx * main.c - ly * ry * main.s, y: lx * rx * main.s + ly * ry * main.c });
+    const lobes = [{ x: 0, y: 0, rx, ry, h: SHOALS.swell, ...main }];
+    for (let k = 0, n = Math.floor(shape() * SHOALS.arms); k < n; k++) {
+      const way = bearing(shape), out = span(shape, 0.5, 1.1), arm = rx * span(shape, 0.3, 0.6);
+      lobes.push({ ...at(way.c * out, way.s * out), rx: arm, ry: arm * span(shape, 0.35, 0.9), h: SHOALS.swell * span(shape, 0.7, 0.95), ...bearing(shape) });
+    }
+    r.lobes = lobes;
+    r.sea = 0;
+    delete r.under;
+    // Its crest, found on a grid of 2 units, then the whole sunk to lie that deep.
+    const crest = span(shape, SHOALS.crest[0], SHOALS.crest[1]);
+    let top = -Infinity;
+    for (const L of lobes) {
+      const R = Math.max(L.rx, L.ry);
+      for (let y = L.y - R; y <= L.y + R; y += 2) for (let x = L.x - R; x <= L.x + R; x += 2) top = Math.max(top, heightOf(r, x, y));
+    }
+    r.sea = top + crest;
+    r.under = SHOALS.under;
+    const { bounds: B } = survey(r);
+    r.bounds = B;
+    if (tries >= 40 || (B.maxX - B.minX <= SPAN_MAX.x && B.maxY - B.minY <= SPAN_MAX.y)) return r;
+  }
 }
 
 /**
@@ -468,7 +537,7 @@ export class Survey {
 // The charts made, by code and kind, each a list of its islands' surveys: the last two kept, since charting takes a
 // moment.
 const surveys = new Map();
-const CHARTS_KEPT = 2;
+const CHARTS_KEPT = 4; // two charts, each its land and its shoals
 
 /** The island a chart code makes (`recipeOf`), charted at first need; with no code, the first island (`CLASSIC`). */
 export function surveyOf(code = null) {
@@ -477,10 +546,11 @@ export function surveyOf(code = null) {
 
 /**
  * The islands of a chart code read as a map of `kind` (`recipesOf`), each charted at first need: one for an island,
- * several for a sea of them. With no code, the first island (`CLASSIC`).
+ * several for a sea of them, or (`'shoals'`) the shoals it lays whichever it's read as. With no code, the first
+ * island (`CLASSIC`).
  */
 export function surveysOf(code = null, kind = 'island') {
-  const key = code == null ? 'classic' : kind === 'islands' ? `${CHART_VERSION}-${code}-isles` : `${CHART_VERSION}-${code}`;
+  const key = code == null ? 'classic' : kind === 'islands' || kind === 'shoals' ? `${CHART_VERSION}-${code}-${kind}` : `${CHART_VERSION}-${code}`;
   let list = surveys.get(key);
   if (list) { surveys.delete(key); surveys.set(key, list); return list; }
   list = code == null ? [new Survey(CLASSIC, key)] : recipesOf(code, kind).map((r) => new Survey(r, r.tag ? `${key}-${r.tag}` : key));
@@ -546,6 +616,54 @@ export function placeIsles(zones, surveys, run = Math.random) {
     if (at) placed.push({ ...at, survey, island: new Island({ ...at, survey }) });
   });
   return placed.map(({ dx, dy, survey }) => ({ dx, dy, survey }));
+}
+
+/** Units of water deeper than any ship draws kept between a shoal's bank and any other's, so every ship has a way through. */
+const SHOAL_PASSAGE = 60;
+/** How far from the middle of the field the shoals are first looked for a place, then at most: among the fighting. */
+const SHOAL_SCATTER = { near: 350, far: 650, nearTries: 160, tries: 400 };
+
+/**
+ * Where each shoal of a chart code (`surveys`) lies: wherever `run` (the code's own, for shoals) finds a place, near
+ * the middle of the field first, each clear of every zone, inside the map's edge, and with water deeper than any ship
+ * draws (`SHOAL_PASSAGE`) between its bank and the bank of the land already laid (`land`, or null) and of each shoal
+ * before it. A shoal with no room is left out. Returns those placed, `{ dx, dy, survey }` each.
+ */
+export function placeShoals(zones, land, surveys, run = Math.random) {
+  const placed = [];
+  const deepest = -OPEN;
+  const clearOf = (o, x, y) => o.clearance(x, y, deepest) >= SHOAL_PASSAGE;
+  const fits = (survey, dx, dy) => survey.shore.every(([x, y]) => {
+    const wx = x + dx, wy = y + dy;
+    return edgeGap(wx, wy) >= CLEAR && zones.every((z) => !z.contains(wx, wy, -CLEAR)) && (!land || clearOf(land, wx, wy)) && placed.every((o) => clearOf(o.island, wx, wy));
+  });
+  for (const survey of surveys) {
+    const shore = survey.shore;
+    if (!shore.length) continue;
+    const cx = shore.reduce((t, p) => t + p[0], 0) / shore.length, cy = shore.reduce((t, p) => t + p[1], 0) / shore.length;
+    let at = null;
+    for (let t = 0; t < SHOAL_SCATTER.tries && !at; t++) {
+      const reach = t < SHOAL_SCATTER.nearTries ? SHOAL_SCATTER.near : SHOAL_SCATTER.far;
+      const dx = (run() * 2 - 1) * reach - cx, dy = (run() * 2 - 1) * reach - cy;
+      if (fits(survey, dx, dy)) at = { dx, dy };
+    }
+    if (at) placed.push({ ...at, survey, island: new Island({ ...at, survey }) });
+  }
+  return placed.map(({ dx, dy, survey }) => ({ dx, dy, survey }));
+}
+
+/**
+ * The land of a battle from its chart code read as `kind` (`KINDS`), laid about the zones: the island beside the
+ * battle or the sea of islands about it, placed by `run` (the code's own stream for placing), then the code's shoals
+ * among them, by a stream of their own so the islands lie where they always did. An `Island`, or an `Archipelago`
+ * when there's more than one.
+ */
+export function layLand(code, kind, zones, run = Math.random) {
+  const surveys = surveysOf(code, kind);
+  const isles = kind === 'islands' ? placeIsles(zones, surveys, run) : [{ ...placeIsland(zones, surveys[0], run), survey: surveys[0] }];
+  const land = isles.length === 1 ? new Island(isles[0]) : new Archipelago(isles);
+  const shoals = placeShoals(zones, land, surveysOf(code, 'shoals'), streamOf(code, 'shoals:place'));
+  return shoals.length ? new Archipelago([...isles, ...shoals]) : land;
 }
 
 // ---------------------------------------------------------------- the island in a battle

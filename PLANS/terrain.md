@@ -518,7 +518,8 @@ charting in tiles.
 5. **Shoals and grounding** (next), in this order (as settled, above): draught classes and grounding on sand (the
    beach slide, getting off by lightening); rock bottom (hanging) and walls above water; settling on the bottom in
    shallow water; the computer's fields by draught and the lead-line warning on the plotted course; then shoals in
-   open water from the chart code. Kedging and towing are deferred. **Built**, all but the open-water shoals:
+   open water from the chart code. Kedging and towing are deferred. **Built**, the open-water shoals too
+   (`shoalsOf`, `placeShoals`, `layLand`, `CHART_VERSION` 2; see `CLAUDE.md`):
    `DRAUGHT`, `GROUND`, `sounding` and `Combat.#ground`, `Ship.#onBottom` and `freedom`, `settled`, the AI's
    `fieldFor(draught)`, `pilotOf(land, draught)` and `workOff`, and the banks painted in bands stepping at the
    draughts (see `CLAUDE.md`). As built: the rocks awash are under a keel, not walls (only the land's edge and the
@@ -530,7 +531,7 @@ charting in tiles.
    (`CHART_VERSION` 2), drawn from their own stream, with the deployment check that every draught has a passage.
    Recoverable in principle, as settled: how readily by the bottom, the way she's got off, and the kind of ship (her
    draught, her weight to lighten). Measure it over a spread of codes.
-6. **More map kinds**: shoals, a lee shore, a strait, each a recipe-maker of features.
+6. **More map kinds**: a sea of shoals alone, a lee shore, a strait, each a recipe-maker of features.
 7. **Extras, as wanted.** The wind shadow under high land (from the chart and the code's wind), a wind of more than
    one strength (above), castaways washing ashore, tides (the state of the tide drawn from the code's own stream,
    like the wind).

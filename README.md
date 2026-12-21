@@ -121,8 +121,10 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 * **Island** (off to begin with). Tap to turn it from open sea to **Island**, a tropic island lying off the battle,
   beside the two fleets and clear of where they deploy (a reef and shallows, a beach, palms, jungle and granite
   heights), then to **Islands**, a sea of three to five smaller ones about the battle with open water between them,
-  then back to open sea. The land is made from its **chart**, a number shown beside it: the same chart always gives
-  the same land, rocks and field (where it lies and the bearing the fleets meet on), and, with **Wind** on, the same
+  then back to open sea. Either way the chart also lays one to three **shoals** among the fighting: banks of sand,
+  some with rocks awash, with no land above water, and always deep water between them and the land for any ship to
+  pass. The land is made from its **chart**, a number shown beside it: the same chart always gives
+  the same land, shoals, rocks and field (where they lie and the bearing the fleets meet on), and, with **Wind** on, the same
   wind. A number is a different map as an island and as islands. A new chart is drawn for each battle; type one (the
   report names each battle's) to fight on it again, or tap the die for another. See **The island** below.
 
@@ -544,4 +546,4 @@ Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `combat`, `
 
 ## Version 1 scope
 
-One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle or a sea of islands about it (no shoals in the open sea yet, nor tides).
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle or a sea of islands about it (no tides yet).
