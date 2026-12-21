@@ -400,7 +400,7 @@ afloat, wherever she lies.
   rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
   the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
   the enemy.
-* The computer's captains keep off the island and know it stops shot.
+* The computer's captains keep off the island, know it stops shot, and find their way round it to reach you.
 
 ### Boarding
 

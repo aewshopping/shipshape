@@ -43,6 +43,7 @@
 // given his own orders; in one of his fleets it keeps her to the fleet's
 // course and only fights her guns and crew.
 
+import { pilotOf, sailingDistance, sailToEdge } from './navigate.js';
 import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN, MUSKET, edgeGap } from './config.js';
 import { minCrewOf, canReceive } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
@@ -64,6 +65,13 @@ const UNARMED_BOARD = 1.1;
 const HUNT = 0.3;
 // How hard she runs for the edge of the map when she can neither fight nor board: score lost a unit she'd end short of it.
 const RUN = 0.3;
+// Making her way to the enemy, out of range or round the land (`apartAsSailed`): a radian off the way to him costs
+// as much as this many units further to sail, and each unit of speed short of steerage way as much as this many.
+const WAY_AIM = 25;
+const WAY_STEERAGE = 4;
+// On open water these count from this share of her range, in full this share further out.
+const WAY_FROM = 0.9;
+const WAY_FULL = 0.3;
 // A ship still fighting keeps this many units clear of the edge of the map, losing up to `STAY` of score as she nears
 // it, and `ENTER` if she'd sail off it and so leave the battle.
 const KEEP_OUT = 100;
@@ -82,7 +90,8 @@ const up = (c) => c.alive && !c.prisoner && !c.raft;
  * already plotted this turn), and she picks her own. `boats` are the boats
  * pulling between ships, which she fires on if the enemy's come near.
  * She runs for the edge of the map (`MAP`) if she can neither fight nor board. `island` is the
- * land lying off the battle (`Island`, chart.js), if any: she keeps off it, and knows it stops shot.
+ * land lying off the battle (`Island` or `Archipelago`, chart.js), if any: she keeps off it, knows it stops shot,
+ * and reckons how far a ship lies beyond it as she'd have to sail round it (`navigate.js`).
  */
 export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5, ships = null, planned = new Set(), boats = [], course = null, island = null } = {}) {
   const fleet = ships ?? [me, foe];
@@ -102,11 +111,11 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const hunt = !role && !prize && !boardIt && main && me.board.workingGuns && !main.board.workingGuns ? {
     range: GUNS.range * standOff(me),
     dist: (cmd, foeCmd) => {
-      const a = poseAt(me.pose, cmd);
-      const b = poseAt(main.pose, foeCmd);
-      return Math.hypot(a.x - b.x, a.y - b.y);
+      return sailingDistance(memo.pilot, poseAt(me.pose, cmd), poseAt(main.pose, foeCmd));
     },
   } : null;
+  // What every move she weighs would work out alike, and her chart of the way round the land.
+  const memo = { tracks: new Map(), guns: new Map(), island, pilot: pilotOf(island) };
   // No guns, and too few hands to board: she runs for the edge of the map, keeping out of his arcs as she goes.
   const haven = !role && !prize && !boardIt && main && !me.board.workingGuns;
   const target = prize ?? main;
@@ -131,18 +140,18 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   // Her course already set (keeping station in a fleet's line): she only chooses when to fire.
   let best = course;
   let bestScore = -Infinity;
-  const memo = { tracks: new Map(), guns: new Map(), island }; // what every move she weighs would work out alike
   if (!course) for (const u of [0, 0.25, 0.5, 0.75, 1]) {
     for (const v of [-1, -0.7, -0.4, -0.15, 0, 0.15, 0.4, 0.7, 1]) {
       const cmd = commandFromUV(u, v, me);
       let score = 0;
       for (const p of predictions) {
         if (hunt) score -= p.weight * HUNT * Math.max(0, hunt.dist(cmd, p.cmd) - hunt.range);
-        score += p.weight * (prize ? alongside(me, cmd, prize) : boardIt ? closeWith(me, cmd, main, p.cmd, memo) : evaluate(me, cmd, target, p.cmd, aggression, fear, threat, memo));
+        score += p.weight * (prize ? alongside(me, cmd, prize, memo) : boardIt ? closeWith(me, cmd, main, p.cmd, memo) : evaluate(me, cmd, target, p.cmd, aggression, fear, threat, memo));
       }
       if (haven) {
+        // As far as she'd still have to sail to it: round the land, if it lies between.
         const end = poseAt(me.pose, cmd);
-        score -= RUN * Math.max(0, edgeGap(end.x, end.y));
+        score -= RUN * Math.max(0, sailToEdge(memo.pilot, end.x, end.y, edgeGap(end.x, end.y)));
       } else score -= keepOff(me, cmd, memo); // still fighting: she keeps well clear of the edge, or she'd leave by mistake
       for (const [o, guess] of guesses) score += OTHERS * evaluate(me, cmd, o, guess, aggression, fear, threat, memo);
       score -= crowding(me, cmd, consorts, planned);
@@ -175,7 +184,7 @@ function goAbout(me, role, { enemies, main, boats, consorts, planned, noise, fir
   const ships = enemies.filter((e) => !e.struck && within(e));
   const foeBoats = boats.filter((b) => b.alive && b.side !== me.side && within(b));
   const running = ships.length > 0 || foeBoats.length > 0;
-  const memo = { tracks: new Map(), guns: new Map(), island };
+  const memo = { tracks: new Map(), guns: new Map(), island, pilot: pilotOf(island) };
   const guesses = ships.map((e) => ({ e, cmd: predictFoe(e)[0].cmd }));
   const top = me.topSpeedAt(me.heading);
   const spot = role === 'fishing' && !running ? fishingSpot(me, enemies) : null;
@@ -194,7 +203,7 @@ function goAbout(me, role, { enemies, main, boats, consorts, planned, noise, fir
           score -= exposure(me, cmd, e, ec, memo);
         }
         for (const b of foeBoats) score += 0.2 * Math.min(Math.hypot(b.x - end.x, b.y - end.y), near * 1.5);
-        score -= SHY.home * Math.max(0, edgeGap(end.x, end.y));
+        score -= SHY.home * Math.max(0, sailToEdge(memo.pilot, end.x, end.y, edgeGap(end.x, end.y)));
       } else {
         if (role === 'boat') {
           // Lying quiet: barely making way, and holding her heading.
@@ -348,15 +357,16 @@ function closeWith(me, cmd, foe, foeCmd, memo) {
   const his = track(foe, foeCmd, memo);
   let near = Infinity;
   for (let i = 0; i < SAMPLES; i++) near = Math.min(near, Math.hypot(his[i].x - mine[i].x, his[i].y - mine[i].y));
-  const end = Math.hypot(his[SAMPLES - 1].x - mine[SAMPLES - 1].x, his[SAMPLES - 1].y - mine[SAMPLES - 1].y);
+  // Where she ends, as far from him as she'd have to sail: round the land, if it lies between.
+  const end = sailingDistance(memo.pilot, mine[SAMPLES - 1], his[SAMPLES - 1]);
   const reach = ((me.plan?.beam ?? 9.6) + (foe.plan?.beam ?? 9.6)) / 2 + 10;
   return -0.4 * Math.max(0, near - reach) - 0.3 * Math.max(0, end - reach);
 }
 
 /** How well a move brings her alongside a prize lying hove to, to grapple and board her (never to ram her). */
-function alongside(me, cmd, prize) {
+function alongside(me, cmd, prize, memo) {
   const end = poseAt(me.pose, cmd);
-  const d = Math.hypot(prize.x - end.x, prize.y - end.y);
+  const d = sailingDistance(memo.pilot, end, prize);
   let score = -Math.abs(d - 14) * 0.4;
   // Slow enough to throw the irons as she comes up.
   if (d < 40) score -= Math.max(0, cmd.v1 - 8) * 0.5;
@@ -490,7 +500,8 @@ function hullRoom(island, pose, plan) {
  * Score lost for what a move does to her sea room by the island (`memo.island`; `TERRAIN`): a great deal if it runs
  * her ashore, a little for each unit she comes within `TERRAIN.near` of the shore, and, the second look, a good
  * deal if it leaves her where next turn's every course (hard over either way, or straight on, shortening sail as
- * she may) would run her ashore: embayed, with the land under her lee.
+ * she may) would run her ashore: embayed, with the land under her lee; and some if it leaves her without steerage
+ * way and her head toward the land.
  */
 function seaRoom(me, cmd, memo) {
   const island = memo.island;
@@ -522,7 +533,46 @@ function seaRoom(me, cmd, memo) {
     return true;
   };
   if (least > 0 && !clear(-most) && !clear(0) && !clear(most)) lost += TERRAIN.trap;
+  // Ending with less than steerage way and the land close ahead of her stem: to come round she must first gather
+  // way toward it, so she'd lie there embayed. The more so the less way she has, and the nearer the land a turn's
+  // sailing at steerage way ahead.
+  if (v1 < st.minSpeed && !pivots(me)) {
+    const reach = me.plan.length / 2 + st.minSpeed * TURN_TIME;
+    const room = island.clearance(end.x + Math.cos(end.heading) * reach, end.y + Math.sin(end.heading) * reach);
+    if (room < TERRAIN.near) lost += TERRAIN.embay * (1 - v1 / st.minSpeed) * (1 - Math.max(0, room) / TERRAIN.near);
+  }
   return lost;
+}
+
+/**
+ * How far apart she and `foe` end a move (at `pm` and `pf`) as she'd have to sail it: round the land where it lies
+ * between (`navigate.js`). Where she has to make her way to him (out of range, or land between them now), she
+ * counts it further, as a ship making for her station in a line does (`FLEET.aim`, `FLEET.steerage`), for each
+ * radian she ends off the way to him (down the field, round the land) and each unit of speed short of steerage way:
+ * lying stopped with the way to him astern, she'd never come round to it.
+ */
+function apartAsSailed(me, cmd, pm, foe, pf, memo) {
+  const pilot = memo?.pilot ?? null;
+  let round = memo?.round?.get(foe);
+  if (round === undefined) {
+    round = !!pilot && !pilot.clear(me.x, me.y, foe.x, foe.y);
+    if (memo) (memo.round ??= new Map()).set(foe, round);
+  }
+  const d = sailingDistance(pilot, pm, pf);
+  // In full beyond her range, and from nothing just inside it, so no move gains by ending at its edge.
+  const f = round ? 1 : Math.min(1, Math.max(0, (d - WAY_FROM * GUNS.range) / (WAY_FULL * GUNS.range)));
+  if (!f) return d;
+  let way = Math.atan2(pf.y - pm.y, pf.x - pm.x);
+  if (round) {
+    // Down the field: the way round the land.
+    const at = (x, y) => pilot.toward(pf, x, y);
+    const e = 4;
+    const gx0 = at(pm.x - e, pm.y), gx1 = at(pm.x + e, pm.y), gy0 = at(pm.x, pm.y - e), gy1 = at(pm.x, pm.y + e);
+    if (gx0 !== null && gx1 !== null && gy0 !== null && gy1 !== null && (gx0 !== gx1 || gy0 !== gy1)) way = Math.atan2(gy0 - gy1, gx0 - gx1);
+  }
+  const off = way - pm.heading;
+  const aim = WAY_AIM * Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+  return d + f * (aim + WAY_STEERAGE * Math.max(0, (me.stats ?? SHIP).minSpeed - cmd.v1));
 }
 
 /**
@@ -607,9 +657,10 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
 
   // Set up the next turn: good range, enemy roughly abeam, not in their arcs,
   // and ideally sitting off their stern.
+  // How far apart, as she'd have to sail it: round the land when it lies between, so she makes for the way round.
   const dx = pf.x - pm.x;
   const dy = pf.y - pm.y;
-  const d = Math.hypot(dx, dy) || 1;
+  const d = apartAsSailed(me, cmd, pm, foe, pf, memo) || 1;
   const ideal = GUNS.range * standOff(me);
   score -= Math.abs(d - ideal) * 0.05;
   // Hanging about out of range wins nothing: close the distance.

@@ -867,6 +867,18 @@ export const TERRAIN = Object.freeze({
   margin: 14,
   near: 30,
   trap: 1500,
+  embay: 400,           // ...and up to this for one that leaves her without steerage way, the land close ahead
   boatLook: 12,         // units ahead a boat's cox looks for the shore, to pull round it...
   boatRoom: 2.5,        // ...keeping this much water between her and it
+});
+
+// The computer's captains' chart of the way round the land (`navigate.js`): how far a place lies as she sails.
+export const NAV = Object.freeze({
+  cell: 8,              // units a side of its squares, over the whole map
+  room: 36,             // units of water a square must have off any land or rock to be sailed through: the sea
+                        // room the captains keep (`TERRAIN.near`) and a hull's half beam beyond it
+  berth: 24,            // units beyond that over which the way round costs more the nearer the land, up to twice
+  line: 24,             // units off the land a straight course must keep for the way to count as clear
+  reach: 6,             // squares about a place close under the land looked over for open water to reckon from
+  kept: 32,             // fields kept, from the places last asked about (each 80 KB)
 });

@@ -37,7 +37,7 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
 | Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; the plan and its reasons are in `PLANS/ship-types.md`). A
@@ -597,7 +597,17 @@ code is expected to match it.
   `contacts` has `'shore'` she can warp her head round at `turnAtMinSpeed` (`Ship.step`). A ball lower than
   `top` strikes it (`landHit`, with `ground`); `#chooseAim` and `#atBoats` skip a line `screened`, and `arcTarget`/
   `bears` take the island too. The AI (`island` in `planEnemyMove`, `memo.island`) scores sea room (`seaRoom`:
-  ashore, near, and a second look for a move that leaves no way off) and passes it to `shotValue`. Boats pull round
+  ashore, near, a second look for a move that leaves no way off, and `embay`, lying without steerage way with the
+  land close ahead) and passes it to `shotValue`. **The way round** (`navigate.js`, `NAV`): `pilotOf(land)`, made
+  at first need for each battle's land (`memo.pilot`), marks the map's squares within `NAV.room` of land foul (the
+  sea room the captains keep, so the way round is one they'll sail; dearer within `berth` beyond, so it gives the
+  land a wide berth) and spreads fields over the rest (`toward(place)`, the last `kept` by square; `toEdge`, once).
+  `sailingDistance` is the straight line wherever `clear` (on open water always, so duels there reckon as before),
+  else the field's. `evaluate` reads it through `apartAsSailed`, which, with land between them or out of range,
+  adds `WAY_AIM` a radian off the way to him (down the field, or at him) and `WAY_STEERAGE` a unit short of
+  steerage way, as a ship lining up does: lying stopped with the way astern, she'd never come round. The hunt,
+  `closeWith` and `alongside` read `sailingDistance` too, and the run for the edge (and a peaceable ship's lean)
+  `sailToEdge`. Boats pull round
   it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch (`setPlan`'s `land`).
   **The painted island** is `land.js`: each island made from its survey at first need (`buildMap`, a step at a
   time between frames; kept by the survey's `key` while in play, `keepOnly`; `onRelight` drops them; a `Land` draws
@@ -730,11 +740,13 @@ There is no test suite. Check changes in two ways.
      half the time, a sloop 1 in 3 and a frigate 1 in 4 (30 duels each), and a fluyt from a sloop always and from a
      frigate 9 times in 10 (with the old escape zones the frigate ran her down, in about 40 turns); a gunboat can't
      catch a fluyt. Two peaceable ships never fight, so such a battle is never decided;
-   * among a sea of islands (frigates, AI against AI, a chart a battle): a duel lasts about 31 turns, against 22 on
-     open sea and 24 by one island, and about 1 in 7 is still undecided after 60 turns, both ships whole with an
-     island between them, since the computer looks one turn ahead and can't find its way round (the navigation
-     field, `PLANS/terrain.md`, is wanted for it); three a side, 48 turns and 4 in 10 undecided (34 and 1 in 10 on
-     open sea). No ship stays wedged, a ship strikes the shore only now and then, and a sim step costs no more;
+   * among a sea of islands (frigates, AI against AI, a chart a battle): a duel lasts about 25 turns, against
+     about 26 on open sea (in that harness) and 26 by one island, and about 1 in 18 is still undecided after 60 turns,
+     as on open sea (1 in 14 there: two battered ships out of range). Before the way round (`navigate.js`) it was 29
+     turns and 1 in 6, both ships whole with an island between them, or one lying stopped with her head to the
+     land. Eight a side, about 40–50 turns (60, all undecided, before). Planning a turn for 16 ships among islands
+     costs no more than before (a field is about 4 ms on a desktop). No ship stays wedged, a ship strikes the shore
+     only now and then, and a sim step costs no more;
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
      (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a
      unit inside it); passing head to head at 8 each (16 a second), every time, at about 20; at 12 each (24 a

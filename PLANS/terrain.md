@@ -5,8 +5,9 @@ hard shore and solid rocks, striking it like a ram, shot stopped by what stands 
 the AI's step 1 (sea room and the second look), boats pulling round it and the plotted course turning gold where
 she'd touch, and every island made from a chart code (its shape, cays and rocks random, the same code the same
 island and field). A chart may be read as one island or as a sea of three to five smaller ones (**A sea of
-islands**), and every map has the same edge, off which a ship escapes (**Where the map ends**). Not yet: draught,
-shoals and grounding, the bottom's kinds, kedging, the navigation field, coasts and the other map kinds.
+islands**), every map has the same edge, off which a ship escapes (**Where the map ends**), and the computer's
+captains find their way round the land (the navigation field, **Step 2** below). Not yet: draught, shoals and
+grounding, the bottom's kinds, kedging, the wind in the way round, coasts and the other map kinds.
 
 **Settled by the owner:** land never hides a ship (everything afloat stays in sight; land stops only shot and hulls),
 and grounding should be recoverable in principle, how readily depending on the way she's got off and the kind of
@@ -218,7 +219,8 @@ names both.
   play; their tiles share one pool, so the canvas memory a phone allows (`TILES_KEPT`) holds for the whole sea.
 * **What it showed.** Battles among islands run longer, and about 1 duel in 7 between computer captains is still
   undecided after 60 turns, both ships whole with an island between them: a captain that looks one turn ahead can't
-  find its way round. That's the navigation field's work, so it now comes next (**Order of work**).
+  find its way round. That was the navigation field's work, now built (**Step 2**): about 1 duel in 18 now, as on
+  open sea.
 
 ---
 
@@ -321,6 +323,36 @@ Then:
   land-only parts depend on the code alone and could be made with the chart; so, since the code now sets the wind
   too, could the wind's cost (below), whenever the battle has a wind.
 
+**Built** (`navigate.js`, `NAV` in `config.js`), and how it differs from the sketch above:
+
+* **One field over the map, by battle.** `pilotOf(land)` makes a `Pilot` for each battle's land at first need: the
+  whole square of the map (`MAP`) in squares of 8 units (200 by 200). As the code places the islands too, its land
+  in the world's frame is the code's alone, but it's kept with the battle's land rather than the survey, being cheap:
+  marking the foul squares takes a few ms, and each field about 4 ms on a desktop (Dijkstra with whole-number costs
+  in a bucket queue, sixteen ways out of a square, so straight runs are overstated by about 2%). Fields from the
+  last 32 places asked about are kept (80 KB each); one from the map's edge is made once.
+* **Foul ground is the captains' sea room.** A square is foul within 36 units of land or rock: the 30 her seamanship
+  keeps (`TERRAIN.near`) and a half beam. At first the way round ran 14 off the land, and a ship following it
+  would stop where her seamanship forbade going nearer. Within 24 units beyond, a square costs up to twice its
+  length, so the way round gives the land a wide berth rather than hugging the foul ground's edge. One class for
+  now; per draught once there are draughts.
+* **Used only where land lies across the line.** `sailingDistance` is the straight line wherever it's clear of land
+  by 24 units (so open-sea duels reckon exactly as before), else the field's, never less than the straight line.
+  `evaluate`'s range terms, the hunt for an unarmed enemy, closing to board and coming alongside a prize read it;
+  the run for the edge, and a peaceable ship's lean toward it, read the edge's field (`sailToEdge`).
+* **Coming round to the way.** The distance alone left a ship stopped with the way round astern of her: any way she
+  gathered took her further off this turn, so she never got under way. With land between them (or out of range,
+  phased in from 0.9 of it), she now counts each radian she ends off the way (down the field) and each unit of speed
+  short of steerage way, as a ship lining up in a fleet does (`apartAsSailed`). And her seamanship counts it a
+  trap (`TERRAIN.embay`) to lie without steerage way with the land close ahead of her stem, where she could only
+  gather way toward it.
+* **What it showed.** Among a sea of islands, undecided duels fell from about 1 in 6 to 1 in 18 (open sea: about
+  1 in 14 in the same harness, two battered ships drifting out of range), and duels from 29 turns to 25; eight a
+  side, from 60 turns (all undecided) to 40–50. Open-sea duels are unchanged within the noise. Planning a turn for
+  16 ships costs no more than before.
+* **Not yet.** The wind's cost (below), draught classes, and the boats' `#row` and a trawler's ground, which still
+  only skirt the shore close to.
+
 Later the cost of a cell can include the **wind**: beating to windward takes longer, so the cost is 1 / `windKept`
 on that heading. That makes the AI seek sea room and fear a lee shore, which is the age of sail in one rule.
 
@@ -362,8 +394,8 @@ Two more things the AI must learn:
   costing hands.
 * **The AI needs a graded penalty.** A flat penalty for touching made every move near the shore equally bad, and the
   computer froze against it. It now scores by the share of her keel that would touch, plus the least and the final
-  sea room, and a second look for a move that leaves no way off. The navigation field (step 4 of the order of work)
-  is still wanted for getting round the island rather than just away from it.
+  sea room, and a second look for a move that leaves no way off. The navigation field (step 4 of the order of work,
+  built) gets her round the island rather than just away from it.
 * **The beach gives little cover.** The sand is wide and lower than a muzzle, and the jungle stands far inland, so
   shot crosses most of the shore. For cover worth sailing for, the island wants high ground nearer the water (a
   wooded point, a rocky headland), or the wood's height reaching closer to the beach.
@@ -404,7 +436,8 @@ battle can be refought or a code passed to a friend.
   90 ms, against a quarter of a second for the first island's fixed frame).
 * **Caches by chart.** The chart, the rocks, the sea-room field and the painted map are kept by code (`surveyOf`,
   a `Survey` each), not as "the" island; the painted one's canvases are handed on to the next island, not cast off.
-  Every grid this plan adds (the bottom, the navigation fields) is kept on the survey the same way.
+  Every grid this plan adds (the bottom) is kept on the survey the same way; the navigation fields, over the whole
+  map in the world's frame and cheap, are kept with each battle's land (`pilotOf`).
 * **The code fixes the battlefield.** The island, where it lies off the battle, and the bearing the fleets meet on
   all come from the code, so the same code is the same battle to refight. The gunnery and the crews stay truly
   random.
@@ -451,10 +484,10 @@ charting in tiles.
    does step 1 (built).
 2. **Land blocks shot** (built). Ball against land, `bears` and the AI's `shotValue` with line of sight.
 3. **A sea of islands** (built). The recipe's list of features, as the Islands map kind.
-4. **The navigation field** (next). Fields per draught class (one class until there are draughts), kept on each
-   code's survey; `evaluate`'s range terms going round land, and the run for the map's edge; wind-aware cost later.
-   Measure it by the undecided battles among islands (about 1 duel in 7 today).
-5. **Shoals and grounding.** The recipe's bottom layer (`CHART_VERSION` 2), with shoals drawn from their own
+4. **The navigation field** (built). One field over the map a place, kept with the battle's land; `evaluate`'s
+   range terms going round land, and the run for the map's edge. Undecided duels among islands fell from about
+   1 in 6 to 1 in 18. Still to do: per draught class once there are draughts, and the wind's cost.
+5. **Shoals and grounding** (next). The recipe's bottom layer (`CHART_VERSION` 2), with shoals drawn from their own
    stream; the deployment check that every draught has a passage, part of the code's layout; draught per hull,
    grounding by bottom, aground, getting off (lightening first, then kedging and towing), the lead-line warning on
    the plotted course. Recoverable in principle, as settled: how readily by the bottom, the way she's got off, and
