@@ -239,9 +239,9 @@ code is expected to match it.
 * **Jury masts** (`JURY` in `config.js`). A mast down for the first time (`!m.up && !m.jury`) hangs over her side
   (`#wrecks`) until up to `JURY.crew` riggers (duty `rigging`, a partial group about her stump, `#juryRiggerSpot`,
   ranked before mending canvas) give it `m.raiseWork` man-seconds (`#raise`, `m.raising`); then she's `up` again with
-  `m.jury` set and fresh canvas, and a `jury` notice. A jury mast drives her by `driveOf(m)` (`JURY.height` ×
-  `spread`) and steers her by `JURY.steer` of the mast whole (`sailFrac`, `steerFrac`), so a one-masted hull makes
-  about half her speed and turning; her yards spread `yardOf(m)`, for shot through the rigging, and `shipArt` draws
+  `m.jury` set and fresh canvas, and a `jury` notice. A jury mast drives and steers her by `driveOf(m)`
+  (`JURY.height` × `spread`, in `sailFrac` and `steerFrac`), so a one-masted hull makes about half her speed and
+  turns about half as far in a turn at it (slower, she turns sharper, which offsets the worse steering); her yards spread `yardOf(m)`, for shot through the rigging, and `shipArt` draws
   her yard and canvas that much shorter, without braces or jib (`part.short`), and her wreck shorter if she falls.
   The AI moves `rigging` above the idle guns while one waits and she has under `AI_DUTIES.juryBelow` of her canvas.
 * **Swabbers' other work** (duty `swabbers`, after `rigging`; the gun heavers above are swabbers too, but rank just

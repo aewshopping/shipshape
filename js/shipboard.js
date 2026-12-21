@@ -93,11 +93,8 @@ export function workLeft(target, pace) {
   return Math.max(0, SURGEON.reviveTime - (target.care?.t ?? 0)) / pace;
 }
 
-/** What mast `m` drives her with, as a share of its canvas whole: less on a jury mast (`JURY`). */
+/** The canvas mast `m` carries, as a share of hers whole, to drive and steer her: less on a jury mast (`JURY`). */
 export const driveOf = (m) => (m.jury ? JURY.height * JURY.spread : 1);
-
-/** What mast `m` steers her with, as a share of its sails' turning power whole: less on a jury mast. */
-const steerOf = (m) => (m.jury ? JURY.steer : 1);
 
 /** How far mast `m`'s yards spread either side of her, in units: a jury mast's shorter, as she stands lower. */
 export const yardOf = (m) => m.yard * (m.jury ? JURY.height : 1);
@@ -286,7 +283,7 @@ export class Shipboard {
   get steerFrac() {
     if (!this.masts.length) return 1;
     let f = 0;
-    for (const m of this.masts) if (m.up) f += m.steer * m.cloth * steerOf(m);
+    for (const m of this.masts) if (m.up) f += m.steer * m.cloth * driveOf(m);
     return f;
   }
 

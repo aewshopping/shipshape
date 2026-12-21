@@ -457,19 +457,17 @@ export const HEAVE = Object.freeze({
  * its spars and step a jury mast on the stump from them: half the height, so
  * carrying less canvas. The second time it comes down there's no more to be
  * done: it hangs over the side until her swabbers cut it away (`CUT_AWAY`).
- * Set so a one-masted ship under her jury mast makes about half her speed and
- * half her turning (`SHIP.sailSpeedExponent` 0.8, `steerExponent` 2,
- * `steerMin` 0.15).
+ * It drives and steers her by the canvas it carries, as any mast does: set so
+ * a one-masted ship under her jury mast makes about half her speed and can
+ * turn about half as far in a turn at it (her steering is worse, but she's
+ * slower, and a slower ship turns more sharply).
  */
 export const JURY = Object.freeze({
   crew: 6,              // most riggers at one jury mast, about her stump
   work: 72,             // man-seconds to step a jury mast in place of a mast of the average size for her rig (six whole
                         // men, 12 s, four turns); a bigger one of hers takes longer, by its share of her canvas
   height: 0.5,          // share of the mast's height she stands to (and of its yard's spread, as drawn)...
-  spread: 0.84,         // ...and of each yard's canvas she can carry at that height: in all, 0.42 of what the mast drove
-                        // her with, which drives her at about half her speed
-  steer: 0.64,          // share of the mast's turning power she gives: about half her turning (her canvas set low and
-                        // trimmed to the helm steers her better than its area drives her)
+  spread: 0.84,         // ...and of each yard's canvas she can carry at that height: in all, 0.42 of the mast's canvas
 });
 
 /**
