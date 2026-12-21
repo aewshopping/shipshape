@@ -836,7 +836,7 @@ export const DEPLOY = Object.freeze({
  */
 export const ESCAPE = Object.freeze({
   gap: 150,             // units of open water between the back of her side's deployment zone and its escape zone
-  depth: 60,            // units: how deep the escape zone is drawn (the water beyond it counts as well)
+  depth: 60,            // units: how deep the escape zone is; only a ship whose middle lies inside it gets away
 });
 
 /**

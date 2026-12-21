@@ -305,8 +305,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   her people go below as prisoners. Once struck, her colours stay down, even if her surgeons bring men round, and her
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
 * **Running for it.** Behind each side's deployment zone, 150 units further back, lies its escape zone (the dashed box
-  marked **Escape**; draw the glass back to see it). A ship of that side that reaches it, or anywhere beyond it across
-  its width, gets clear away with everyone aboard and leaves the battle. She can't go while grappled, with boarders on
+  marked **Escape**; draw the glass back to see it). A ship of that side whose middle sails into the box, and
+  only there, gets clear away with everyone aboard and leaves the battle. She can't go while grappled, with boarders on
   her deck, or with any of her people away on another deck or in a boat. A side whose ships have all sunk, struck,
   been taken or got away has lost: the side left holding the sea wins.
 

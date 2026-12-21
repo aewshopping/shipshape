@@ -551,16 +551,15 @@ export class Zone {
     return Math.abs(l.a) <= this.depth / 2 - margin && Math.abs(l.b) <= this.width / 2 - margin;
   }
 
-  /** Whether a world point lies in the zone or anywhere behind it (away from the enemy), within its width. */
+  /** Whether a world point has reached the zone: inside it, as drawn, and nowhere else (not the water behind it). */
   reached(x, y) {
-    const l = this.local(x, y);
-    return l.a <= this.depth / 2 && Math.abs(l.b) <= this.width / 2;
+    return this.contains(x, y);
   }
 
-  /** How far a world point lies from the zone or the water behind it (0 once it's reached). */
+  /** How far a world point lies from the zone (0 once it's reached). */
   distance(x, y) {
     const l = this.local(x, y);
-    return Math.hypot(Math.max(0, l.a - this.depth / 2), Math.max(0, Math.abs(l.b) - this.width / 2));
+    return Math.hypot(Math.max(0, Math.abs(l.a) - this.depth / 2), Math.max(0, Math.abs(l.b) - this.width / 2));
   }
 
   /** Its four corners, in order round it. */

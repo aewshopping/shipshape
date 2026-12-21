@@ -529,7 +529,7 @@ export class Combat {
   }
 
   /**
-   * Whether she gets clear away this step: her middle in her side's escape zone (or beyond it), no line holding her,
+   * Whether she gets clear away this step: her middle in her side's escape zone (as drawn), no line holding her,
    * no enemy standing on her deck, and none of her people off on another deck or in a boat (she waits for them).
    */
   #clearAway(s) {

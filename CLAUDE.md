@@ -439,7 +439,7 @@ code is expected to match it.
 * **Escape** (`ESCAPE` in `config.js`). Behind each deployment zone lies its side's escape zone (`escapeZone` in
   `fleet.js`, a `Zone` `ESCAPE.gap` beyond its back edge; `game.escapes`, handed to `combat.escapes` and to
   `planEnemyMove` as `escapes`). `Combat.#fate` lets a ship fighting for her own team go (`#clearAway`: her middle
-  `reached` her team's zone, no line on her, no enemy standing on her deck, none of her people away) by
+  `reached` her team's zone, inside the box as drawn and nowhere behind it, no line on her, no enemy standing on her deck, none of her people away) by
   `ship.escape()`: `escaped`, `alive` false, `side` null. `Combat.update` drops her from every ship it works on, she
   no longer steps, her men count for nothing (`strength`), her view is `gone` and she's out of `#inTheFight`, so a
   side with nothing else left has lost. Event `escaped`; the report's fate `escaped`. The AI runs for its zone only
