@@ -118,7 +118,10 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   you plot her course, another arrow outside her ring points the same way, and a pale band on the ring marks the
   headings that would slow her.
 * **Island** (off to begin with). A tropic island lies off the battle, beside the two fleets and clear of where they
-  deploy: a reef and shallows, a beach, palms, jungle and granite heights. See **The island** below.
+  deploy: a reef and shallows, a beach, palms, jungle and granite heights. Each is made from its **chart**, a number
+  shown beside it: the same chart always gives the same island, rocks and field (where it lies and the bearing the
+  fleets meet on). A new chart is drawn for each battle; type one (the report names each battle's) to fight on it
+  again, or tap the die for another. See **The island** below.
 
 ### Ships
 

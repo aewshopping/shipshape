@@ -362,6 +362,23 @@ export const ISLAND = paint(16, 12, rows([
   '................',
 ], { g: '#9be07a', G: '#4ea648', t: WOOD.body, s: '#ffe6a3', S: '#e6a553', w: WATER.body, W: WATER.lit }));
 
+/** A die, five pips up: roll a new chart, another island. */
+export const DIE = paint(13, 13, rows([
+  '.FFFFFFFFFF..',
+  'FLLLLLLLLLLF.',
+  'FLppLLLLppFFs',
+  'FLppFFFFppFFs',
+  'FLFFFFFFFFFFs',
+  'FLFFFppFFFFFs',
+  'FLFFFppFFFFFs',
+  'FLFFFFFFFFFFs',
+  'FLppFFFFppFFs',
+  'FLppFFFFppFFs',
+  'FFFFFFFFFFFFs',
+  '.FFFFFFFFFFss',
+  '..ssssssssss.',
+], { F: '#efe4c8', L: '#fffaf0', p: '#2b2b33', s: '#a8946a' }));
+
 /**
  * The wind's arrow, flying the way the wind blows, a feathered tail upwind: drawn by hand flying east, east by
  * south and south-east, and turned or flipped about the diagonal for the other thirteen of sixteen points, so every

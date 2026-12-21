@@ -1,7 +1,7 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
-import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND, ISLAND, windArrow } from './icons.js';
+import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND, ISLAND, DIE, windArrow } from './icons.js';
 import { HULLS } from './config.js';
 import { showShips } from './picker.js';
 
@@ -339,11 +339,13 @@ export class UI {
    * (the French one the computer's in a one-player game; each commands his side's
    * first ship, and her captain goes by his name), the ships each side brings (and a
    * way to the shipyard to choose them), and the weather: by day or by night,
-   * whether a wind blows, and whether an island lies off the battle.
-   * `onStart({ names, fleet, weather, wind, terrain })` sets sail; `onBack()` returns to
+   * whether a wind blows, and whether an island lies off the battle, and which: its chart
+   * code (`chart`: `code`, and `kept` once the player types one; the die rolls another
+   * with `roll()`, up to `codeMax`).
+   * `onStart({ names, fleet, weather, wind, terrain, chart })` sets sail; `onBack()` returns to
    * the start screen; `onShips` (with the same) opens the shipyard.
    */
-  showSettings({ mode, names, weather = 'day', wind = false, terrain = false, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
+  showSettings({ mode, names, weather = 'day', wind = false, terrain = false, chart = { code: null, kept: false }, codeMax = 99999, roll = () => 1, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
     const two = mode === 'two';
     const admiral = (team, side) => `
         <label class="admiral ${team}">
@@ -373,6 +375,10 @@ export class UI {
             </div>
             <button class="fleet-btn wind-btn" type="button" aria-pressed="false" title="Wind: ships under sail are slowed heading into it"><span class="wind-icon" aria-hidden="true">${WIND}</span>Wind</button>
             <button class="fleet-btn wind-btn land-btn" type="button" aria-pressed="false" title="Island: a tropic island lies off the battle, its shore and rocks solid to ships and shot"><span class="wind-icon" aria-hidden="true">${ISLAND}</span>Island</button>
+          </div>
+          <div class="chart-row">
+            <label class="chart-code"><span>Island chart</span><input type="text" inputmode="numeric" maxlength="${String(codeMax).length}" autocomplete="off" spellcheck="false" placeholder="new" title="The same chart, the same island and field: fight a battle again, or give a friend the code"></label>
+            <button class="fleet-btn die-btn" type="button" title="A new chart: another island" aria-label="A new chart">${DIE}</button>
           </div>
         </section>
         <div class="btn-row">
@@ -421,19 +427,35 @@ export class UI {
     // The terrain: an island off the battle, or open sea.
     let island = terrain;
     const landBtn = root.querySelector('.land-btn');
+    const chartRow = root.querySelector('.chart-row');
     const showLand = () => {
       landBtn.classList.toggle('on', island);
       landBtn.setAttribute('aria-pressed', String(island));
+      chartRow.hidden = !island;
     };
     landBtn.addEventListener('click', () => { island = !island; showLand(); });
     showLand();
-    const chosen = () => ({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), weather: light, wind: blowing, terrain: island });
+    // The island's chart: the code shown is the next battle's, a new one each battle unless the player types one.
+    let charted = { ...chart };
+    const codeIn = chartRow.querySelector('input');
+    codeIn.value = charted.code ? String(charted.code) : '';
+    codeIn.addEventListener('input', () => {
+      const digits = codeIn.value.replace(/\D/g, '').slice(0, String(codeMax).length);
+      if (digits !== codeIn.value) codeIn.value = digits;
+      const n = Number(digits);
+      charted = n >= 1 && n <= codeMax ? { code: n, kept: true } : { code: null, kept: false };
+    });
+    chartRow.querySelector('.die-btn').addEventListener('click', () => {
+      charted = { code: roll(), kept: false };
+      codeIn.value = String(charted.code);
+    });
+    const chosen = () => ({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), weather: light, wind: blowing, terrain: island, chart: charted });
     root.querySelector('.sail').addEventListener('click', () => onStart(chosen()), { once: true });
     const yard = root.querySelector('.ships-btn');
     if (onShips) yard.addEventListener('click', () => onShips(chosen()), { once: true });
     else yard.remove();
     root.querySelector('.back').addEventListener('click', onBack, { once: true });
-    for (const el of Object.values(inputs)) {
+    for (const el of [...Object.values(inputs), codeIn]) {
       el.addEventListener('keydown', (e) => {
         e.stopPropagation(); // typing a name mustn't work the guns
         if (e.key === 'Enter') el.blur();

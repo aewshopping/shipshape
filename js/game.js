@@ -17,7 +17,7 @@ import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
-import { Island, placeIsland } from './chart.js';
+import { Island, placeIsland, surveyOf, CODE_MAX } from './chart.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
@@ -25,7 +25,7 @@ import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
 import { paintTitle } from './titleArt.js';
-import { clamp01 } from './util.js';
+import { clamp01, streamOf } from './util.js';
 
 /** Watch speeds a turn can play out at, and where the choice is kept between visits. */
 const SPEEDS = [0.5, 1, 2];
@@ -35,11 +35,13 @@ const SETTINGS_KEY = 'shipshape.settings';
 // `computer` names the admiral the computer plays in one-player games; `enemy`, the Black Gannet's second player.
 // `fleet` is how many ships each side brings; `weather` whether they fight by day or by night; `wind` whether a
 // wind blows, from a quarter of its own each battle, slowing ships under sail that head into it; `terrain` whether
-// an island lies off the battle (for the look of it, for now: ships and shot pass over it); `ships` each
+// an island lies off the battle, solid to ships and shot; `chart` the code of the island the next battle is fought
+// by (`code`, rolled afresh after each battle unless the player chose it, `kept`); `ships` each
 // side's designs (`designOf`), a place for every ship it could bring, frigates as built until the player chooses.
 // The admirals' names: a British one for the Kestrel's side, French ones for the Black Gannet's.
 const DEFAULT_SETTINGS = {
   names: { player: 'Admiral Ashby', enemy: 'Amiral Duchesne', computer: 'Amiral Bouillabaisse' }, weather: 'day', wind: false, terrain: false,
+  chart: { code: null, kept: false },
   get ships() { return frigates(); },
 };
 /** The Black Gannet's admirals' names before they were French: kept by a visitor who never changed them, they give way to the new ones. */
@@ -96,6 +98,7 @@ function loadSettings() {
   const weather = WEATHERS.includes(saved.weather) ? saved.weather : DEFAULT_SETTINGS.weather;
   const wind = typeof saved.wind === 'boolean' ? saved.wind : DEFAULT_SETTINGS.wind;
   const terrain = typeof saved.terrain === 'boolean' ? saved.terrain : DEFAULT_SETTINGS.terrain;
+  const chart = chartCode(saved.chart?.code) ? { code: saved.chart.code, kept: saved.chart.kept === true } : { code: rollChart(), kept: false };
   // Designs chosen before, a squadron of 1 to SQUADRON_MAX a side; else frigates, with the hands the old crew
   // setting gave every ship, if there was one.
   const squadron = (list) => {
@@ -105,8 +108,13 @@ function loadSettings() {
   const ships = saved.ships && typeof saved.ships === 'object'
     ? { player: squadron(saved.ships.player), enemy: squadron(saved.ships.enemy) }
     : frigates(Number(saved.crew), fleet ?? 1);
-  return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, ships };
+  return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, chart, ships };
 }
+
+/** Whether `code` is a chart code: a whole number from 1 to `CODE_MAX`. */
+const chartCode = (code) => Number.isInteger(code) && code >= 1 && code <= CODE_MAX;
+/** A new chart code, for an island nobody has sailed yet. */
+const rollChart = () => 1 + Math.floor(Math.random() * CODE_MAX);
 /** The watch speed last chosen, or normal speed (where the browser keeps nothing, as in a sandboxed frame). */
 function loadSpeed() {
   let saved = NaN;
@@ -398,6 +406,9 @@ export class Game {
         weather: this.settings.weather,
         wind: this.settings.wind,
         terrain: this.settings.terrain,
+        chart: this.settings.chart,
+        codeMax: CODE_MAX,
+        roll: rollChart,
         ships: this.settings.ships,
         nameMax: NAME_MAX,
       },
@@ -424,11 +435,12 @@ export class Game {
   }
 
   /** Keep what was chosen on the battle settings screen, and remember it for next time. */
-  #keepMuster(mode, { names, weather, wind, terrain }) {
+  #keepMuster(mode, { names, weather, wind, terrain, chart }) {
     // The Black Gannet's admiral is the second player's, or the computer's in a one-player game.
     const gannet = mode === 'two' ? 'enemy' : 'computer';
     const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
-    const next = { ...this.settings, names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, weather, wind, terrain };
+    const next = { ...this.settings, names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, weather, wind, terrain,
+      chart: chartCode(chart?.code) ? { code: chart.code, kept: !!chart.kept } : { code: rollChart(), kept: false } };
     // A fresh pair of admirals starts a fresh score.
     if (next.names.player !== this.settings.names.player || next.names.enemy !== this.settings.names.enemy) this.score = { player: 0, enemy: 0 };
     this.#saveSettings(next);
@@ -699,7 +711,10 @@ export class Game {
       const flag = squadrons[team][0].board.captain;
       if (flag) flag.name = this.admiralOf(team);
     }
-    this.zones = deployZones(Math.random() * Math.PI * 2, Object.values(squadrons));
+    // With an island, its chart code lays out the field (the bearing the fleets meet on, where the island lies), so
+    // the same code is the same battle to fight again; the open sea takes any bearing.
+    this.placing = this.chartCode != null ? streamOf(this.chartCode, 'place') : Math.random;
+    this.zones = deployZones(this.placing() * Math.PI * 2, Object.values(squadrons));
     this.escapes = { player: escapeZone(this.zones.player), enemy: escapeZone(this.zones.enemy) };
     this.combat.escapes = this.escapes;
     this.ships = [];
@@ -754,10 +769,19 @@ export class Game {
     this.mode = mode;
     this.ui.setMode(mode);
     this.#light(this.settings.weather);
+    // The island's chart, if the settings call for one: the code chosen, then a fresh one ready for the next battle
+    // unless the player keeps this.
+    this.chartCode = null;
+    if (this.settings.terrain) {
+      const { code, kept } = this.settings.chart;
+      this.chartCode = chartCode(code) ? code : rollChart();
+      if (!kept) this.#saveSettings({ ...this.settings, chart: { code: rollChart(), kept: false } });
+    }
     this.#setupBattle(); // with the crews and in the light the settings call for
     // An island, if the settings call for one, lying beside the battle clear of every zone.
-    if (this.settings.terrain) {
-      this.island = new Island(placeIsland([this.zones.player, this.zones.enemy, this.escapes.player, this.escapes.enemy]));
+    if (this.chartCode != null) {
+      const survey = surveyOf(this.chartCode);
+      this.island = new Island({ ...placeIsland([this.zones.player, this.zones.enemy, this.escapes.player, this.escapes.enemy], survey, this.placing), survey });
       this.combat.land = this.island;
       this.land = new Land(this.island);
     }
@@ -780,6 +804,7 @@ export class Game {
     this.ui.hideHandover();
     this.#light('day');
     this.phase = 'title';
+    this.chartCode = null;
     this.#setupBattle();
     this.ui.setActiveCard(null);
     this.ui.setStage(null);
@@ -1731,7 +1756,7 @@ export class Game {
     const left = (team) => men.filter((c) => c.team === team && c.alive && !c.prisoner && !c.raft).length;
     const lines = [
       `${p.name} (${classOf(p)}): ${left(p.origin)} of ${p.complement} crew left. ${e.name} (${classOf(e)}): ${left(e.origin)} of ${e.complement}.`,
-      `The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.`,
+      `The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.${this.#chartLine()}`,
     ];
     for (const s of [p, e]) {
       const n = men.filter((c) => c.team === s.origin && c.alive && c.prisoner).length;
@@ -1758,8 +1783,13 @@ export class Game {
       const classes = fleet.map(classOf).join(', ').toLowerCase();
       lines.push(`${who} (${classes}): ${afloat} of ${fleet.length} ships fighting${fled ? `, ${fled} got clear away` : ''}${sailing}, ${hands} of ${of} hands left${prisoners ? `, ${prisoners} of them prisoners` : ''}.`);
     }
-    lines.push(`The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.`);
+    lines.push(`The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.${this.#chartLine()}`);
     return lines;
+  }
+
+  /** The island's chart code for the report, to fight the battle again by it (nothing on the open sea). */
+  #chartLine() {
+    return this.chartCode != null ? ` Island chart ${this.chartCode}.` : '';
   }
 
   /** The verdict on a duel. */

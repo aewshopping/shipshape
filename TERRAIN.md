@@ -18,10 +18,12 @@ copy of the painter with the rock styles that were tried, dummy ships and a HUD 
 ## 1. The one idea: a chart underneath
 
 Everything comes from one headless grid of **height** (above the water, negative below it), a cell a world unit,
-read anywhere by blending the four nearest cells (`Chart.at`). It's made from noise and a few blobs, warped so the
-coast isn't round. It lives in the rules (`chart.js`, `islandChart`), with the rocks standing in the sea
-(`islandRocks`: where they stand, how big and how high); the painter draws from the same chart and the same rocks, and
-the rules sail and shoot by them. **What a captain sees is where his keel will touch.** Never draw a coast, a shoal or
+read anywhere by blending the four nearest cells (`Chart.at`). It's made from noise and a few swells of the bank,
+warped so the coast isn't round, as a recipe from the island's chart code says (`recipeOf`): every island is a code, so
+the painter reads the recipe's seeds (`recipe.paint`), never a fixed one, for anything that differs island to island.
+It lives in the rules (`chart.js`, a `Survey`'s `chart`), with the rocks standing in the sea (`rocks`: where they
+stand, how big and how high); the painter draws from the same chart and the same rocks, and the rules sail and shoot
+by them. **What a captain sees is where his keel will touch.** Never draw a coast, a shoal or
 a rock that the chart doesn't have: anything solid goes in `chart.js` first, and the painter only gives it a
 picture. What stands up from the land (the beach, the trees, a rock) has a height for shot there too (`top`).
 

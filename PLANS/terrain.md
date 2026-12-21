@@ -3,7 +3,8 @@
 A plan, partly built: the tropic island is in the game (`land.js` paints it, `chart.js` is the rules' chart), with a
 hard shore and solid rocks, striking it like a ram, shot stopped by what stands higher than the ball, line of fire,
 the AI's step 1 (sea room and the second look), boats pulling round it and the plotted course turning gold where
-she'd touch. Not yet: draught, shoals and grounding, the bottom's kinds, kedging, the navigation field.
+she'd touch, and every island made from a chart code (its shape, cays and rocks random, the same code the same
+island and field). Not yet: draught, shoals and grounding, the bottom's kinds, kedging, the navigation field.
 
 The pictures come from `lab/terrain.html` (serve the folder and open it): the game's own sea,
 palette, frigates and men, with land drawn the way this plan proposes.
@@ -327,8 +328,8 @@ the highest of them: several islands or a coastline are then a recipe, not new c
 
 ### Order of work
 
-1. The seeded generator, the recipe, and the island and rocks read from it; `CLASSIC` checked unchanged.
-2. The code on the Muster screen and the result screen, checked at 360×640.
+1. The seeded generator, the recipe, and the island and rocks read from it; `CLASSIC` checked unchanged. (Built.)
+2. The code on the Muster screen and the result screen, checked at 360×640. (Built.)
 3. Size and rocks as Muster choices.
 4. Layers and a list of features, with the shoals of stage 2.
 
