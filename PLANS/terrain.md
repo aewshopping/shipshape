@@ -279,6 +279,59 @@ Two more things the AI must learn:
 
 ---
 
+## Charts from a seed: random islands that can be refought
+
+Every island is made from one number, its **chart code**, so the same code always gives the same island, and a
+battle can be refought or a code passed to a friend.
+
+* **One number, one recipe.** The code seeds a small generator of its own (`seeded` in `util.js`), never
+  `Math.random`, so the gunnery's dice and the chart never disturb each other. The generator doesn't draw the map; it
+  writes a **recipe** (`recipeOf(code)` in `chart.js`), a short list of plain choices: the island's lobes (where,
+  how big, how high, at what angle), its cays, how ragged its coast, how thick the rocks over the coral and how many
+  skerries, and the seeds of its noise. `heightAt`, the rocks and the painter read the recipe, not constants. A
+  recipe is easy to print, check and tweak; today's island is one recipe (`CLASSIC`), kept to prove the rest
+  unchanged.
+* **A stream for each feature.** The shape, the rocks, the placing and (later) the shoals each draw from their own
+  stream, seeded from the code and the feature's name (`streamOf(code, 'rocks')`). Adding a feature, or a choice
+  within one, never changes what the others drew: code 48213 keeps its coast when shoals arrive.
+* **A version.** The recipe carries the generator's `version`. A change that would alter old charts bumps it; the
+  old recipe-maker is kept (or an old code is turned away plainly), never silently drawn as a different island.
+  Should the code ever need to say so, it's written `2-48213`.
+* **Player choices are part of the chart.** Size and rocks may later be chosen on the Muster screen instead of left
+  to the seed; then they join the code (`48213-LM`), and the seed fills in whatever they left to chance.
+* **Check every chart.** Not every seed makes a good island: each is checked (land not too small or too large,
+  fitting the chart's bounds), and a poor one tries the next draw of its own stream, so a code still always ends
+  at the same island.
+* **Bounds follow the recipe.** The chart's frame is worked out from its lobes, with a margin for the shallows,
+  and capped, since charting costs time by its area (about a quarter of a second for today's island).
+* **Caches by chart.** The chart, the rocks, the sea-room field and the painted map are kept by code, not as "the"
+  island; the painted one's canvases are handed on to the next island, not cast off.
+* **The code fixes the battlefield.** The island, where it lies off the battle, and the bearing the fleets meet on
+  all come from the code, so the same code is the same battle to refight. The wind stays its own roll, and the
+  gunnery and the crews stay truly random.
+* **Exact everywhere.** The noise hashes whole numbers, so it's exact in any browser. The lobes' falloff should
+  avoid `Math.exp` and the like (which may differ in the last digit between browsers, and so, very rarely, flip a
+  cell of the shore on another device): a polynomial is exact.
+* **On the Muster screen**, with Island on: a row with the chart's code and a die. A new code is rolled for each
+  battle unless the player types one; the die rolls a new one. The result screen names the battle's chart, so it
+  can be refought.
+
+### Room for more terrain
+
+The rules ask the island only a few questions (`height`, `top`, `ground`, `screened`, `touches`), so new kinds of
+terrain are new **layers**, each made from the recipe and its own stream: the height (today), the bottom's kind
+(sand, mud, rock, coral: stage 2), the depth against each hull's draught, cover (wood, cliffs), and later a wind
+shadow, a current or a climate (tropic or temperate, read by the painter). The recipe can then hold a list of
+**features** instead of one island (`island`, `cay`, `shoal`, `coast` on one edge, a channel), the chart's height
+the highest of them: several islands or a coastline are then a recipe, not new code.
+
+### Order of work
+
+1. The seeded generator, the recipe, and the island and rocks read from it; `CLASSIC` checked unchanged.
+2. The code on the Muster screen and the result screen, checked at 360×640.
+3. Size and rocks as Muster choices.
+4. Layers and a list of features, with the shoals of stage 2.
+
 ## 3. Suggested order of work
 
 1. **The chart and the look.** `chart.js` (generation, sampling, bottom), the map definitions with their fixed
