@@ -24,7 +24,7 @@
 
 import { DUTIES, HOLD, SURGEON, knotsOf } from './config.js';
 import { fitness, workLeft, driveOf } from './shipboard.js';
-import { fightStrength, handsAtHome } from './boarding.js';
+import { fightStrength, handsAtHome, crewByDuty } from './boarding.js';
 import { portrait } from './crewArt.js';
 import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST } from './icons.js';
 
@@ -64,7 +64,12 @@ const DUTY_INFO = {
   surgeon: { icon: '🩺', name: 'Surgeons' },
   muskets: { icon: '🎯', name: 'Muskets' },
   idlers: { icon: '💤', name: 'Idlers' },
+  // Outside the captain's order: listed, without a place or arrows, only while anyone is at them.
+  grapple: { icon: '🪝', name: 'Grapples' },
+  transfer: { icon: '🛶', name: 'Going across' },
 };
+/** The hands' work that stands outside the captain's order of duties, listed above it. */
+const EXTRA = ['grapple', 'transfer'];
 /** Each kind of repair: its picture and the colour its ring fills in. */
 const REPAIR = {
   hole: { icon: LEAK, ring: '#5ab4ff' },
@@ -649,7 +654,8 @@ export class DeckView {
   /**
    * A row for each duty: its place, icon and name, the hands at it now, and
    * buttons to move it up or down. A tap on its name lists the men at it
-   * under it (and another tap folds the list away).
+   * under it (and another tap folds the list away). Above them, rows for the
+   * hands at the grapples and going across, which stand outside the order.
    */
   #buildDuties() {
     const button = (label, text, fn) => {
@@ -661,8 +667,9 @@ export class DeckView {
       el.addEventListener('click', fn);
       return el;
     };
-    for (const duty of DUTIES) {
+    for (const duty of [...EXTRA, ...DUTIES]) {
       const info = DUTY_INFO[duty];
+      const extra = EXTRA.includes(duty);
       const li = document.createElement('li');
       li.className = 'do-row';
       const num = document.createElement('span');
@@ -686,6 +693,10 @@ export class DeckView {
       const down = button(`Move ${info.name.toLowerCase()} down`, '▼', () => this.#move(duty, 1));
       const men = document.createElement('ul');
       men.className = 'do-men hidden';
+      if (extra) {
+        li.classList.add('extra', 'hidden');
+        up.hidden = down.hidden = true;
+      }
       li.append(num, ico, text, up, down, men);
       this.list.append(li);
       const row = { li, num, hands, up, down, text, men, count: null, menKey: null };
@@ -704,7 +715,7 @@ export class DeckView {
     row.li.classList.toggle('open', open);
     row.men.classList.toggle('hidden', !open);
     row.menKey = null;
-    if (open && this.ship) this.#men(row, this.ship.board.dutyCrew()[duty] ?? []);
+    if (open && this.ship) this.#men(row, crewByDuty(this.ship)[duty] ?? []);
   }
 
   /**
@@ -786,10 +797,11 @@ export class DeckView {
     const key = `${order.join()}|${editable}|${own}`;
     if (force || key !== this.orderKey) {
       this.orderKey = key;
-      for (const [d, r] of this.duties) r.li.classList.toggle('hidden', !order.includes(d));
+      for (const [d, r] of this.duties) if (!EXTRA.includes(d)) r.li.classList.toggle('hidden', !order.includes(d));
       order.forEach((d, i) => {
         const r = this.duties.get(d);
-        if (this.list.children[i] !== r.li) this.list.insertBefore(r.li, this.list.children[i] ?? null);
+        const at = EXTRA.length + i;
+        if (this.list.children[at] !== r.li) this.list.insertBefore(r.li, this.list.children[at] ?? null);
         r.num.textContent = `${i + 1}`;
         r.up.disabled = !editable || i === 0;
         r.down.disabled = !editable || i === order.length - 1;
@@ -798,10 +810,12 @@ export class DeckView {
       this.resetBtn.disabled = !editable || sameOrder(b.duties, DUTIES);
       this.#set('order-note', editable ? 'Top jobs get hands first' : own ? 'Change them while you plot her course' : 'Her captain\'s orders, to see only');
     }
-    const crew = b.dutyCrew();
+    // The same men as the hands gauge, so the rows add up to it: each at the duty he's at or on his way to.
+    const crew = crewByDuty(this.ship);
     for (const [d, r] of this.duties) {
       const n = crew[d]?.length ?? 0;
       if (this.opened.has(d)) this.#men(r, crew[d] ?? []);
+      if (EXTRA.includes(d)) r.li.classList.toggle('hidden', !n);
       if (r.count === n) continue;
       r.count = n;
       r.hands.textContent = handsText(n);

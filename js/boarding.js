@@ -175,11 +175,29 @@ function mostOf(men) {
  * come straight back. Never those away in a boat or on any other deck.
  */
 export function handsAtHome(s) {
-  let n = 0;
-  for (const c of s.board.onDeck()) if (standing(c) && c.team === s.team) n++;
+  return homeHands(s).length;
+}
+
+/** The men `handsAtHome` counts. */
+export function homeHands(s) {
+  const men = [];
+  for (const c of s.board.onDeck()) if (standing(c) && c.team === s.team) men.push(c);
   const other = s.lash ? (s.lash.a === s ? s.lash.b : s.lash.a) : null;
-  if (other) for (const c of other.board.onDeck()) if (standing(c) && c.home === s) n++;
-  return n;
+  if (other) for (const c of other.board.onDeck()) if (standing(c) && c.home === s) men.push(c);
+  return men;
+}
+
+/**
+ * The hands she has, as `handsAtHome` counts them, by the duty each is at or on
+ * his way to ({ duty: [men] }), so the crew orders add up to her hands: the
+ * captain's duties, and the grapples and parties going across, which stand
+ * outside his order. A man with no task yet counts as an idler.
+ */
+export function crewByDuty(s) {
+  const by = { grapple: [], transfer: [] };
+  for (const d of DUTIES) by[d] = [];
+  for (const c of homeHands(s)) (by[c.task?.duty] ?? by.idlers).push(c);
+  return by;
 }
 
 /**

@@ -78,7 +78,7 @@ code is expected to match it.
   `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `helm` heads `DUTIES` and the captain may move
   it like any duty; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
   her crew, `c.captain`) takes it whenever he's free; else whoever had it keeps it, else the nearest hand is pulled
-  off whatever he was doing. The captain is one of the hands `#assign` shares out (in `dutyCounts`/`dutyCrew` at
+  off whatever he was doing. The captain is one of the hands `#assign` shares out (in `crewByDuty` at
   whatever he's doing), but never takes a boarding party's slot, and never goes in a transfer. Kept above the pumps
   by the captain, the helm stays there when she founders (`#foundering`). `HELM` in `config.js` places the wheel.
   `Combat` emits `captain` when he falls and `helm` whenever the wheel is left unmanned.
@@ -150,7 +150,7 @@ code is expected to match it.
   `HOLD.leakCrew` carpenters, the second only after every leak has one. The last duty, `idlers`, offers a place in
   the waist (`idleSpot`, job `idle`) to every hand, so it soaks up all that are left when its turn comes: moved up,
   it starves every duty below it (above the muskets, nobody fires one). A man with no task counts as an idler
-  (`dutyOf`), and a transfer takes idlers first. `muskets` likewise has a post for every hand (`plan.rail`, rank
+  (`crewByDuty`), and a transfer takes idlers first. `muskets` likewise has a post for every hand (`plan.rail`, rank
   behind rank from the rail facing the enemy across her deck, `#railSpots`; packed closer on a deck too small), so
   moved up it starves the duties below it too. Hands are dealt out once, from the head of the list down, and never
   go back up it: whichever of these two stands higher takes everyone left there, and a duty below both gets nobody
@@ -166,7 +166,9 @@ code is expected to match it.
   tile each, an `icons.js` picture or, for a fallen man the surgeons may still save, his standing `portrait` from
   `crewArt.js`, in a ring filled by `--f` like a gun's reload, its badge the seconds of work left, `workLeft` in `shipboard.js`
   at the summed fitness of the men at it; the panel scrolls). Tapping a duty's name unfolds the
-  men at it (`#unfold`, `#men`, from `board.dutyCrew()`): his `portrait`, `c.name`, legs, `fitness`, `fightStrength`
+  men at it (`#unfold`, `#men`, from `crewByDuty(ship)` in `boarding.js`: the very men the hands gauge counts,
+  `homeHands`, each under the duty of his task, whether or not he has reached it, so the rows always add up to it;
+  the grapples and a party going across, `EXTRA`, get unnumbered rows above the order while anyone is at them): his `portrait`, `c.name`, legs, `fitness`, `fightStrength`
   (`boarding.js`, as if repelling at home) and `c.kills`. On a wide screen it floats in the middle of the sea between
   the cards and the buttons, and the camera doesn't pad for it. `deck.orders.can(ship)` in `game.js` says who may see
   or change them (`'edit'` only for the planner, `'view'` for any other ship afloat, the enemy's too) and
@@ -628,7 +630,7 @@ code is expected to match it.
   `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
   (`.ammo-btn.<kind>`), the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
   and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
-* **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES`, `dutyOf` and
+* **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES` and
   `DUTY_INFO` in `deckView.js`), the work in `#work`, its pose in `shipArt.js` `#pose`, then the README.
 * **A new boarding rule:** numbers in `GRAPPLE`/`MELEE`/`RAFT` (`config.js`), the logic in `boarding.js`, any new
   slots in `#assign`, the pose in `shipArt.js`, the pop-up in `game.js` `#handleEvents`, the AI's `planBoarding`,

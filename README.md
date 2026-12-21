@@ -333,8 +333,9 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   red stump.
 * The figures turn gold when they're getting bad and red when they're dangerous.
 * One warning when something is wrong: boarders on her deck, nobody at the helm, her pumps all wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
-* **Crew orders**: the order her hands take up their duties, with how many are at each (only the duties she has the
-  gear for: a rowing boat has no helm, pumps or guns to list). You may look over any
+* **Crew orders**: the order her hands take up their duties, with how many are at each, or on their way to it (only
+  the duties she has the gear for: a rowing boat has no helm, pumps or guns to list). Hands at the grapples or going
+  across to another ship are listed above the order while any are, so the list always adds up to her crew. You may look over any
   ship's, the enemy's too, but change only your own's while you plan: move a duty with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
   men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
   a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a

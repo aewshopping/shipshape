@@ -99,10 +99,6 @@ export const driveOf = (m) => (m.jury ? JURY.height * JURY.spread : 1);
 /** How far mast `m`'s yards spread either side of her, in units: a jury mast's shorter, as she stands lower. */
 export const yardOf = (m) => m.yard * (m.jury ? JURY.height : 1);
 
-/** Which of the captain's duties a man's job comes under. */
-function dutyOf(c) {
-  return c.task?.duty ?? 'idlers';
-}
 
 export class Shipboard {
   /**
@@ -301,32 +297,6 @@ export class Shipboard {
 
   get workingGuns() {
     return this.guns.filter((g) => g.working).length;
-  }
-
-  /**
-   * Hands on each of the captain's duties now (the grapples included, and the
-   * captain himself at whatever he's doing; boarders away on the enemy's deck
-   * count as the boarding party), and those with nothing to do.
-   */
-  dutyCounts() {
-    const n = { grapple: 0, transfer: 0 };
-    for (const d of DUTIES) n[d] = 0;
-    for (const c of this.crew) {
-      if (!c.alive || c.prisoner || c.raft) continue;
-      n[dutyOf(c)]++;
-    }
-    return n;
-  }
-
-  /** The hands on each of the captain's duties now, as `dutyCounts` counts them: { duty: [men] }. */
-  dutyCrew() {
-    const n = {};
-    for (const d of DUTIES) n[d] = [];
-    for (const c of this.crew) {
-      if (!c.alive || c.prisoner || c.raft) continue;
-      n[dutyOf(c)]?.push(c);
-    }
-    return n;
   }
 
   /** The crew of `gun` standing at it now, who share the credit for what its ball does. */
