@@ -4,7 +4,13 @@ A plan, partly built: the tropic island is in the game (`land.js` paints it, `ch
 hard shore and solid rocks, striking it like a ram, shot stopped by what stands higher than the ball, line of fire,
 the AI's step 1 (sea room and the second look), boats pulling round it and the plotted course turning gold where
 she'd touch, and every island made from a chart code (its shape, cays and rocks random, the same code the same
-island and field). Not yet: draught, shoals and grounding, the bottom's kinds, kedging, the navigation field.
+island and field). A chart may be read as one island or as a sea of three to five smaller ones (**A sea of
+islands**), and every map has the same edge, off which a ship escapes (**Where the map ends**). Not yet: draught,
+shoals and grounding, the bottom's kinds, kedging, the navigation field, coasts and the other map kinds.
+
+**Settled by the owner:** land never hides a ship (everything afloat stays in sight; land stops only shot and hulls),
+and grounding should be recoverable in principle, how readily depending on the way she's got off and the kind of
+ship she is.
 
 The pictures come from `lab/terrain.html` (serve the folder and open it): the game's own sea,
 palette, frigates and men, with land drawn the way this plan proposes.
@@ -40,11 +46,11 @@ on a chart"), and crisp only in the small, with a few pixel crests. The land is 
    and flowers in the grass, shells on the sand, furrows in the ploughland, the white water round rocks, and the
    cliffs' faces. They're placed by hash on a world grid, as the crests are, so they need no storage.
 3. **Things with height, seen a little from the south** (`ISO` 0.35: a unit of height is drawn a third of a unit up
-   the screen). Trees, palms, firs, bushes and hedges, boulders and skerries, houses, the church, the
-   jetty and the wreck. (A battery ashore would be drawn the same way, but it isn't terrain: see *Batteries are
-   forces, not terrain* below.) Each is a sprite standing on its foot, its top raised by its height, its south faces showing,
-   its shadow cast short, down and to the right, multiplied over whatever it falls on. They're drawn nearest-last
-   (by foot), with the men, before the ships.
+   the screen). Trees, palms, firs, bushes and hedges, boulders and skerries, houses, the church, the jetty and the
+   wreck. (A battery ashore would be drawn the same way, but it isn't terrain: see *Batteries are forces, not
+   terrain* below.) Each is a sprite standing on its foot, its top raised by its height, its south faces showing, its
+   shadow cast short, down and to the right, multiplied over whatever it falls on. They're drawn nearest-last (by
+   foot), with the men, before the ships.
 
 Ground substrate (sand, grass, fields, the sea bed) stays strictly top-down. Only what stands up is tilted.
 
@@ -137,21 +143,25 @@ would be built as the view needs it, but it's an optimisation, not where the lan
 
 So: **the coastline, shallows, ground and scatter are made in full at the start of a battle; the crisp detail isn't
 a stored picture at all, but positions stamped from shared sheets as they come into view.** Budget: about 35–45 MB
-for a map covered edge to edge (chart, ground, scatter, sheets), well under what the first plan needed. Nothing is painted while the
-battle runs except by choice (the forest cache), and nothing waits on scrolling.
+for a map covered edge to edge (chart, ground, scatter, sheets), well under what the first plan needed. Nothing is
+painted while the battle runs except by choice (the forest cache), and nothing waits on scrolling.
 
 ### How far the glass may look
 
 * The map is the **sea the ships can reach**, inside the map's edge, plus a margin of land. Today the glass may look
   150 units past the action (`camera.#hold`); it would also be held to the chart's bounds: the navigable water and
-  about a third of a screen of land beyond it, and never far past the edge. You can always see a shore you might be driven onto, never a screen of solid jungle.
+  about a third of a screen of land beyond it, and never far past the edge. You can always see a shore you might be
+  driven onto, never a screen of solid jungle.
 * The deployment zones lie in open water, with a passage between them, and from each to the map's edge, for every
-  hull's draught, checked by flood fill when the map is made. The code lays out the zones too (`game.placing`), so this check belongs to the
-  code: a layout that fails tries the next draw of the placing stream, never `Math.random`, and the same code still
-  always ends at the same field. As the squadrons set the zones' size, the check runs with them, after the recipe.
-* Map kinds for the Terrain tile on the Muster screen: **none**, **shoals** (C), **islands**, **a lee shore**,
-  **a strait**. Each kind is a recipe-maker (its own list of features), and the kind is part of the code
-  (`S-48213`, a strait), as any player choice is.
+  hull's draught, checked by flood fill when the map is made. The code lays out the zones too (`game.placing`), so
+  this check belongs to the code: a layout that fails tries the next draw of the placing stream, never `Math.random`,
+  and the same code still always ends at the same field. As the squadrons set the zones' size, the check runs with
+  them, after the recipe.
+* Map kinds on the Muster screen: **none**, **an island** and **islands** (built: the Island button turns through
+  them, **A sea of islands**), then **shoals** (C), **a lee shore**, **a strait**. Each kind is a recipe-maker (its
+  own list of features), and the kind goes with the code, as any player choice does: the same number is a different
+  map as each kind, and the report names both (it could be written `S-48213`, a strait, should the code need to say
+  so).
 
 ### Where the map ends
 
@@ -168,8 +178,8 @@ the edge is the only way out.
 * **Sailing off it is escape, whichever edge, and the only escape.** A ship whose middle crosses the edge at sea gets
   clear away and leaves the battle, on the terms the escape zones had: no line holding her, no enemy on her deck,
   none of her people swinging across or on another deck (a boat of hers already away pulls on where it was sent, and
-  a boat making for her turns back). Until she may go, she's held at the edge. Either side may go off any edge, the enemy's end
-  of the map too. Boats and rafts stop at it. Shot that flies past it is simply lost.
+  a boat making for her turns back). Until she may go, she's held at the edge. Either side may go off any edge, the
+  enemy's end of the map too. Boats and rafts stop at it. Shot that flies past it is simply lost.
 * **It's drawn, on sea and land alike.** Nothing that decides a battle may be invisible: the edge is a clear line
   (dark beneath, pale over it, dashed), named **Escape** just inside each edge in sight, and everything beyond it lies
   under a dark wash, so it can't be mistaken for sea to fight in.
@@ -178,8 +188,37 @@ the edge is the only way out.
   chases aren't tuned.
 * **Distance costs nothing.** Within the edge, as on the open sea before it, the rules answer "deep water" anywhere
   off the chart without looking anything up, and whatever's off the screen isn't drawn. A map with many islands costs
-  what lies inside it (the land's pictures, about 30–40 MB on a big map, handed back as islands go out of sight; the
+  what lies inside it (the land's pictures, within the budget above, handed back as islands go out of sight; the
   time to make the chart; a coarse index of which island is near a point), never how far a ship sails.
+
+### A sea of islands
+
+**Built.** The first map kind besides one island: the Muster screen's Island button turns from open sea to
+**Island** to **Islands** (`settings.terrain`: false, `island`, `islands`; `KINDS` in `chart.js`), and the chart
+code is read as that kind (`recipesOf(code, kind)`). The same number is a different map as each kind, and the report
+names both.
+
+* **Each island its own recipe.** A sea has three to five islands (`ISLES`, from the code's `isles` stream), each made
+  by the one island-maker (`islandRecipe`) in a smaller form (`FORMS.isle`: about a third to half the reach of a lone
+  island, fewer cays) from runs of its own (`isle1:shape`...). The lone island draws from the runs it always did, so
+  every code made before keeps its island bit for bit (checked against 300 codes and `CLASSIC`), and no
+  `CHART_VERSION` was needed.
+* **Each charted on its own.** An island is charted in its own fitted frame (19 ms on median, 69 at most), so a sea
+  costs what its land does, never the sea between: the map's square is never charted whole. `surveysOf(code, kind)`
+  keeps the last two charts made.
+* **Laid by the code.** `placeIsles` lays the first beside the battle as a lone island is, and scatters the rest from
+  the code's `place` stream: near the fighting first, then further out, each clear of every deployment zone, inside the
+  map's edge and with `PASSAGE` (70 units) of open water to the next. One with no room is left out, the same way every
+  time. With hard shores only, open water round every island means there's always a way through; the flood-fill
+  passage check is still wanted once shoals and draught come.
+* **The rules see one land.** An `Archipelago` holds an `Island` for each and answers every question an `Island` does
+  (`height`, `top`, `ground`, `screened`, `touches`, `clearance`, `far`), asking only those near, so combat, boarding,
+  boats, rafts, the plotted course and the AI work unchanged. A sim step costs no more than on open sea.
+* **Painted island by island.** `Land` draws each island in its own frame, made at first need and kept while in
+  play; their tiles share one pool, so the canvas memory a phone allows (`TILES_KEPT`) holds for the whole sea.
+* **What it showed.** Battles among islands run longer, and about 1 duel in 7 between computer captains is still
+  undecided after 60 turns, both ships whole with an island between them: a captain that looks one turn ahead can't
+  find its way round. That's the navigation field's work, so it now comes next (**Order of work**).
 
 ---
 
@@ -316,15 +355,15 @@ Two more things the AI must learn:
 ## Lessons from the hard edge in the game (`chart.js`)
 
 * **Rocks can wedge a ship.** Between two awash rocks each pushes her a different way; summing the pushes at half
-  weight lets her hang there, held, rather than shake. The reef plays as a rock garden, not a shoal, until stage 2
-  gives it a bottom she can ground on.
+  weight lets her hang there, held, rather than shake. The reef plays as a rock garden, not a shoal, until shoals and
+  grounding give it a bottom she can ground on.
 * **Warping off is a stand-in.** A ship touching the shore may turn her head round at her slowest turning
-  (`Ship.step`), so one stopped bow-on isn't stuck for good. Kedging (stage 2) should replace it, slower and costing
-  hands.
+  (`Ship.step`), so one stopped bow-on isn't stuck for good. Kedging (with grounding) should replace it, slower and
+  costing hands.
 * **The AI needs a graded penalty.** A flat penalty for touching made every move near the shore equally bad, and the
   computer froze against it. It now scores by the share of her keel that would touch, plus the least and the final
-  sea room, and a second look for a move that leaves no way off. The navigation field (step 4) is still wanted for
-  getting round the island rather than just away from it.
+  sea room, and a second look for a move that leaves no way off. The navigation field (step 4 of the order of work)
+  is still wanted for getting round the island rather than just away from it.
 * **The beach gives little cover.** The sand is wide and lower than a muzzle, and the jungle stands far inland, so
   shot crosses most of the shore. For cover worth sailing for, the island wants high ground nearer the water (a
   wooded point, a rocky headland), or the wood's height reaching closer to the beach.
@@ -388,32 +427,40 @@ battle can be refought or a code passed to a friend.
 
 The rules ask the island only a few questions (`height`, `top`, `ground`, `screened`, `touches`), so new kinds of
 terrain are new **layers**, each made from the recipe and its own stream: the height (today), the bottom's kind
-(sand, mud, rock, coral: stage 2), the depth against each hull's draught, cover (wood, cliffs), and later a wind
-shadow, a current or a climate (tropic or temperate, read by the painter). The recipe can then hold a list of
-**features** instead of one island (`island`, `cay`, `shoal`, `coast` on one edge, a channel), the chart's height
-the highest of them: several islands or a coastline are then a recipe, not new code.
+(sand, mud, rock, coral: with shoals and grounding), the depth against each hull's draught, cover (wood, cliffs), and
+later a wind shadow, a current or a climate (tropic or temperate, read by the painter). The recipe can then hold a
+list of **features** instead of one island (`island`, `cay`, `shoal`, `coast` on one edge, a channel), the chart's
+height the highest of them: several islands or a coastline are then a recipe, not new code. Several islands are
+built that way (**A sea of islands**), each charted apart; a coast, running off the map at both ends, will want
+charting in tiles.
 
-### Order of work
+### The charts' own steps
 
 1. The seeded generator, the recipe, and the island and rocks read from it; `CLASSIC` checked unchanged. (Built.)
 2. The code on the Muster screen and the result screen, checked at 360×640. (Built.)
-3. Size and rocks as Muster choices, joining the code.
-4. A list of features in the recipe, and layers beside the height, with the shoals of stage 2 (below).
+3. A list of features: several islands, each from its own runs, as a map kind (**A sea of islands**). (Built.)
+4. Size and rocks as Muster choices, joining the code.
+5. Layers beside the height (the bottom's kinds) and more features (shoals, a coast), with shoals and grounding.
 
-## 3. Suggested order of work
+## 3. Order of work
 
 1. **The chart and the look** (mostly built). `chart.js` (built: generation from a chart code, sampling; not yet:
-   the bottom), the ground picture, the sprite sheets and scatter, the surf and accents (built), the Island button
-   and the chart's code on the Muster screen, and the map's edge (**Where the map ends**) (built). Still to do: fixed
-   structures as features of the recipe, the camera's bounds, and the Terrain tile's map kinds, each a recipe-maker.
-   Land is a hard edge only (the push out), and the AI does step 1 (built).
-2. **Shoals and grounding.** The recipe's list of features and its bottom layer (`CHART_VERSION` 2), with shoals
-   drawn from their own stream; the deployment check that every draught has a passage, part of the code's layout;
-   draught per hull, grounding by bottom, aground, getting off (lightening first, then kedging), the lead-line
-   warning on the plotted course. Measure it over a spread of codes.
-3. **Land blocks shot** (built). Ball against land, `bears` and the AI's `shotValue` with line of sight.
-4. **The navigation field.** Fields per draught class, kept on each code's survey; wind-aware cost.
-5. **Extras, as wanted.** The wind shadow under high land (from the chart and the code's wind), a wind of more than
+   the bottom), the ground picture, the sprite sheets and scatter, the surf and accents, the Island button and the
+   chart's code on the Muster screen, and the map's edge (**Where the map ends**) (built). Still to do: fixed
+   structures as features of the recipe, the camera's bounds. Land is a hard edge only (the push out), and the AI
+   does step 1 (built).
+2. **Land blocks shot** (built). Ball against land, `bears` and the AI's `shotValue` with line of sight.
+3. **A sea of islands** (built). The recipe's list of features, as the Islands map kind.
+4. **The navigation field** (next). Fields per draught class (one class until there are draughts), kept on each
+   code's survey; `evaluate`'s range terms going round land, and the run for the map's edge; wind-aware cost later.
+   Measure it by the undecided battles among islands (about 1 duel in 7 today).
+5. **Shoals and grounding.** The recipe's bottom layer (`CHART_VERSION` 2), with shoals drawn from their own
+   stream; the deployment check that every draught has a passage, part of the code's layout; draught per hull,
+   grounding by bottom, aground, getting off (lightening first, then kedging and towing), the lead-line warning on
+   the plotted course. Recoverable in principle, as settled: how readily by the bottom, the way she's got off, and
+   the kind of ship (her draught, her weight to lighten, her hands for the capstan). Measure it over a spread of codes.
+6. **More map kinds**: shoals, a lee shore, a strait, each a recipe-maker of features.
+7. **Extras, as wanted.** The wind shadow under high land (from the chart and the code's wind), a wind of more than
    one strength (above), castaways washing ashore, tides (the state of the tide drawn from the code's own stream,
    like the wind).
 
@@ -430,8 +477,7 @@ placed there is land to a hull and stops shot as the island does.
 ## Questions for you
 
 * Which look: tropic, temperate, or both as climates?
-* Should islands hide ships behind them (a high island hides hulls, but masts show over a low cay)? That touches
-  *fair information*. My suggestion is no, not at first: everything stays visible and land only blocks shot.
-* Is grounding recoverable within the battle (kedging, lightening), or near enough fatal? I'd make it recoverable:
-  it's more interesting and it suits the period.
 * Should a wind's strength (always 1 today) come from the code, or be chosen on the Muster screen?
+
+Answered: islands don't hide ships (land only stops shot and hulls), and grounding is recoverable in principle,
+depending on the way she's got off and the kind of ship.
