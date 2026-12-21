@@ -118,11 +118,13 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   (53%). Oars never feel it. An arrow under the enemy's card, at the top right, always points the way it blows. While
   you plot her course, another arrow outside her ring points the same way, and a pale band on the ring marks the
   headings that would slow her.
-* **Island** (off to begin with). A tropic island lies off the battle, beside the two fleets and clear of where they
-  deploy: a reef and shallows, a beach, palms, jungle and granite heights. Each is made from its **chart**, a number
-  shown beside it: the same chart always gives the same island, rocks and field (where it lies and the bearing the
-  fleets meet on), and, with **Wind** on, the same wind. A new chart is drawn for each battle; type one (the report names each battle's) to fight on it
-  again, or tap the die for another. See **The island** below.
+* **Island** (off to begin with). Tap to turn it from open sea to **Island**, a tropic island lying off the battle,
+  beside the two fleets and clear of where they deploy (a reef and shallows, a beach, palms, jungle and granite
+  heights), then to **Islands**, a sea of three to five smaller ones about the battle with open water between them,
+  then back to open sea. The land is made from its **chart**, a number shown beside it: the same chart always gives
+  the same land, rocks and field (where it lies and the bearing the fleets meet on), and, with **Wind** on, the same
+  wind. A number is a different map as an island and as islands. A new chart is drawn for each battle; type one (the
+  report names each battle's) to fight on it again, or tap the die for another. See **The island** below.
 
 ### Ships
 
@@ -382,6 +384,9 @@ a flag in her side's colours over her.
 
 ### The island
 
+Everything here holds for each of a sea of islands alike. Land never hides a ship: you always see every ship
+afloat, wherever she lies.
+
 * **The shore and the rocks are solid.** No ship sails over the beach or through a rock, whether a skerry standing
   off the reef or one of the small rocks awash in the shallows over the coral. While you plot her course, it turns
   gold from where she'd touch, with a cross where her hull would strike.
@@ -497,7 +502,7 @@ All code is plain ES modules in `js/`:
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), sinking and striking |
-| `chart.js` | The island as the rules know it: its heights, rocks and sea room, where it lies, what it stops |
+| `chart.js` | The island, or a sea of islands, as the rules know it: heights, rocks and sea room, where each lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
@@ -526,4 +531,4 @@ Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `combat`, `
 
 ## Version 1 scope
 
-One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle (no shoals to ground on yet, nor tides).
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle or a sea of islands about it (no shoals to ground on yet, nor tides).

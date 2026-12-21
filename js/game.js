@@ -17,7 +17,7 @@ import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
-import { Island, placeIsland, surveyOf, windOf, CODE_MAX } from './chart.js';
+import { Island, Archipelago, placeIsland, placeIsles, surveysOf, windOf, CODE_MAX, KINDS } from './chart.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
@@ -34,8 +34,9 @@ const SPEED_KEY = 'shipshape.speed';
 const SETTINGS_KEY = 'shipshape.settings';
 // `computer` names the admiral the computer plays in one-player games; `enemy`, the Black Gannet's second player.
 // `fleet` is how many ships each side brings; `weather` whether they fight by day or by night; `wind` whether a
-// wind blows, from a quarter of its own each battle, slowing ships under sail that head into it; `terrain` whether
-// an island lies off the battle, solid to ships and shot; `chart` the code of the island the next battle is fought
+// wind blows, from a quarter of its own each battle, slowing ships under sail that head into it; `terrain` what
+// land lies about the battle, solid to ships and shot: none (false), an island (`island`) or a sea of islands
+// (`islands`, `KINDS` in chart.js); `chart` the code of the land the next battle is fought
 // by (`code`, rolled afresh after each battle unless the player chose it, `kept`); `ships` each
 // side's designs (`designOf`), a place for every ship it could bring, frigates as built until the player chooses.
 // The admirals' names: a British one for the Kestrel's side, French ones for the Black Gannet's.
@@ -97,7 +98,8 @@ function loadSettings() {
   const fleet = [1, 2, 3].includes(Number(saved.fleet)) ? Number(saved.fleet) : null;
   const weather = WEATHERS.includes(saved.weather) ? saved.weather : DEFAULT_SETTINGS.weather;
   const wind = typeof saved.wind === 'boolean' ? saved.wind : DEFAULT_SETTINGS.wind;
-  const terrain = typeof saved.terrain === 'boolean' ? saved.terrain : DEFAULT_SETTINGS.terrain;
+  // Before a sea of islands, the terrain was on (an island) or off.
+  const terrain = saved.terrain === true ? 'island' : KINDS.includes(saved.terrain) ? saved.terrain : DEFAULT_SETTINGS.terrain;
   const chart = chartCode(saved.chart?.code) ? { code: saved.chart.code, kept: saved.chart.kept === true } : { code: rollChart(), kept: false };
   // Designs chosen before, a squadron of 1 to SQUADRON_MAX a side; else frigates, with the hands the old crew
   // setting gave every ship, if there was one.
@@ -438,7 +440,8 @@ export class Game {
     // The Black Gannet's admiral is the second player's, or the computer's in a one-player game.
     const gannet = mode === 'two' ? 'enemy' : 'computer';
     const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
-    const next = { ...this.settings, names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, weather, wind, terrain,
+    const next = { ...this.settings, names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, weather, wind,
+      terrain: KINDS.includes(terrain) ? terrain : false,
       chart: chartCode(chart?.code) ? { code: chart.code, kept: !!chart.kept } : { code: rollChart(), kept: false } };
     // A fresh pair of admirals starts a fresh score.
     if (next.names.player !== this.settings.names.player || next.names.enemy !== this.settings.names.enemy) this.score = { player: 0, enemy: 0 };
@@ -770,19 +773,24 @@ export class Game {
     this.mode = mode;
     this.ui.setMode(mode);
     this.#light(this.settings.weather);
-    // The island's chart, if the settings call for one: the code chosen, then a fresh one ready for the next battle
-    // unless the player keeps this.
+    // The land's chart, if the settings call for one: the code chosen, then a fresh one ready for the next battle
+    // unless the player keeps this; the kind of land it's read as goes with it.
     this.chartCode = null;
+    this.chartKind = this.settings.terrain || null;
     if (this.settings.terrain) {
       const { code, kept } = this.settings.chart;
       this.chartCode = chartCode(code) ? code : rollChart();
       if (!kept) this.#saveSettings({ ...this.settings, chart: { code: rollChart(), kept: false } });
     }
     this.#setupBattle(); // with the crews and in the light the settings call for
-    // An island, if the settings call for one, lying beside the battle clear of every zone.
+    // The land, if the settings call for it, clear of every zone: an island lying beside the battle, or a sea of
+    // islands about it.
     if (this.chartCode != null) {
-      const survey = surveyOf(this.chartCode);
-      this.island = new Island({ ...placeIsland([this.zones.player, this.zones.enemy], survey, this.placing), survey });
+      const zones = [this.zones.player, this.zones.enemy];
+      const surveys = surveysOf(this.chartCode, this.chartKind);
+      this.island = this.chartKind === 'islands'
+        ? new Archipelago(placeIsles(zones, surveys, this.placing))
+        : new Island({ ...placeIsland(zones, surveys[0], this.placing), survey: surveys[0] });
       this.combat.land = this.island;
       this.land = new Land(this.island);
     }
@@ -1793,9 +1801,10 @@ export class Game {
     return lines;
   }
 
-  /** The island's chart code for the report, to fight the battle again by it (nothing on the open sea). */
+  /** The land's chart code for the report, to fight the battle again by it (nothing on the open sea). */
   #chartLine() {
-    return this.chartCode != null ? ` Island chart ${this.chartCode}.` : '';
+    if (this.chartCode == null) return '';
+    return ` ${this.chartKind === 'islands' ? 'Islands' : 'Island'} chart ${this.chartCode}.`;
   }
 
   /** The verdict on a duel. */

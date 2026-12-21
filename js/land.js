@@ -759,7 +759,11 @@ function stampAll(ctx, cam, list, dpr, shadow) {
 // a pixel, so it's painted into the tiles too, still; closer in it's drawn live over them. While the player pinches,
 // the tiles he had are drawn stretched, and new ones are painted once the glass settles.
 const TILE = 256;       // screen pixels a side
-const TILES_KEPT = 96;  // tiles kept, the oldest painted over first (24 MB)
+const TILES_KEPT = 96;  // tiles kept, of every island together, the oldest painted over first (24 MB)
+
+// What every island's tiles share: the clock they're seen by (a tick a frame), the canvases put by to paint again,
+// a scratch canvas for the shadows, and the caches themselves, so `TILES_KEPT` holds for a sea of islands as for one.
+const pool = { clock: 0, spare: [], scratch: null, caches: new Set() };
 
 /** The camera's sums, for one tile of the map at one scale: what the painters above need of a camera. */
 class TileLook {
@@ -772,24 +776,27 @@ class TileLook {
 }
 
 export class TileCache {
-  /** Tiles of `map`, painting over the canvases of `from` (another island's tiles, given up) if given. */
-  constructor(map, from = null) {
-    Object.assign(this, { map, tiles: new Map(), spare: [], level: 0, dpr: 0, clock: 0, painted: 0 });
-    if (from) {
-      from.clear();
-      this.spare = from.spare.splice(0, 16);
-      for (const cv of from.spare.splice(0)) cv.width = 0;
-      this.scratch = from.scratch;
-    } else {
-      this.scratch = document.createElement('canvas');
-      this.scratch.width = this.scratch.height = TILE;
+  /** Tiles of `map`, painted on canvases from the pool every island's tiles share. */
+  constructor(map) {
+    Object.assign(this, { map, tiles: new Map(), level: 0, dpr: 0, painted: 0 });
+    if (!pool.scratch) {
+      pool.scratch = document.createElement('canvas');
+      pool.scratch.width = pool.scratch.height = TILE;
     }
+    pool.caches.add(this);
   }
 
   /** Forget every tile (a layer turned on or off), keeping their canvases to paint again. */
   clear() {
-    for (const t of this.tiles.values()) if (t.cv) this.spare.push(t.cv);
+    for (const t of this.tiles.values()) if (t.cv) pool.spare.push(t.cv);
     this.tiles.clear();
+  }
+
+  /** Give up its tiles for good (its island no longer in play): a few canvases kept to paint again, the rest freed. */
+  dispose() {
+    this.clear();
+    pool.caches.delete(this);
+    for (const cv of pool.spare.splice(16)) cv.width = 0;
   }
 
   /** Whether the surf is painted into the tiles at this scale, rather than drawn live. */
@@ -803,7 +810,6 @@ export class TileCache {
    */
   draw(ctx, cam, dpr, opts, budget = 5) {
     if (dpr !== this.dpr) { this.clear(); this.dpr = dpr; }
-    this.clock++;
     // The scale they're painted at: where the glass will settle, held while the player pinches.
     if (!(cam.zoomHeld > 0 && this.level)) this.level = cam.goal.scale;
     const L = this.level, S = TILE / (L * dpr);
@@ -824,7 +830,7 @@ export class TileCache {
       const x = Math.round(ox + tx * side), y = Math.round(oy + ty * side);
       const w = Math.round(ox + (tx + 1) * side) - x, h = Math.round(oy + (ty + 1) * side) - y;
       if (t) {
-        t.used = this.clock;
+        t.used = pool.clock;
         if (t.cv) { ctx.drawImage(t.cv, x, y, w, h); drawn++; }
         continue;
       }
@@ -847,8 +853,8 @@ export class TileCache {
   /** Paint the tile whose corner is world (x0, y0) at scale L; open sea gets no canvas. */
   #paint(key, x0, y0, L, dpr, opts) {
     const S = TILE / (L * dpr);
-    if (this.#open(x0, y0, S)) { const t = { cv: null, used: this.clock }; this.tiles.set(key, t); return t; }
-    const cv = this.spare.pop() || Object.assign(document.createElement('canvas'), { width: TILE, height: TILE });
+    if (this.#open(x0, y0, S)) { const t = { cv: null, used: pool.clock }; this.tiles.set(key, t); return t; }
+    const cv = pool.spare.pop() || Object.assign(document.createElement('canvas'), { width: TILE, height: TILE });
     const c = cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-over';
@@ -862,7 +868,7 @@ export class TileCache {
     const list = opts.sprites ? standing(look, map) : [];
     if (opts.sprites && opts.shadows && (L * dpr) / U >= FAR_SPRITES) {
       // The shadows, laid only where there's ground to fall on (the tile's own pixels mask them), then darkening it.
-      const sc = this.scratch.getContext('2d');
+      const sc = pool.scratch.getContext('2d');
       sc.setTransform(1, 0, 0, 1, 0, 0);
       sc.globalCompositeOperation = 'source-over';
       sc.clearRect(0, 0, TILE, TILE);
@@ -873,14 +879,14 @@ export class TileCache {
       sc.drawImage(cv, 0, 0);
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = 'multiply';
-      c.drawImage(this.scratch, 0, 0);
+      c.drawImage(pool.scratch, 0, 0);
       c.globalCompositeOperation = 'source-over';
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     if (opts.tufts) drawTufts(c, look, map, dpr);
     if (opts.water && (L * dpr) / U < 0.999) drawWater(c, look, map, 0, dpr);
     if (opts.sprites && (L * dpr) / U >= FAR_SPRITES) stampAll(c, look, list, dpr, false);
-    const t = { cv, used: this.clock };
+    const t = { cv, used: pool.clock };
     this.tiles.set(key, t);
     return t;
   }
@@ -896,18 +902,23 @@ export class TileCache {
     return true;
   }
 
-  /** Paint over the tiles longest unseen, past `TILES_KEPT`. */
+  /**
+   * Paint over the tiles longest unseen, of every island's caches together, past `TILES_KEPT`; never one seen this
+   * frame.
+   */
   #trim() {
-    const live = [...this.tiles.entries()].filter(([, t]) => t.cv);
-    if (live.length <= TILES_KEPT) return;
-    live.sort((a, b) => a[1].used - b[1].used);
-    for (const [key, t] of live.slice(0, live.length - TILES_KEPT)) {
-      if (t.used === this.clock) break;
-      this.tiles.delete(key);
-      if (this.spare.length < 16) this.spare.push(t.cv); else t.cv.width = 0;
+    const live = [];
+    for (const cache of pool.caches) for (const [key, t] of cache.tiles) if (t.cv) live.push([cache, key, t]);
+    if (live.length > TILES_KEPT) {
+      live.sort((a, b) => a[2].used - b[2].used);
+      for (const [cache, key, t] of live.slice(0, live.length - TILES_KEPT)) {
+        if (t.used === pool.clock) break;
+        cache.tiles.delete(key);
+        if (pool.spare.length < 16) pool.spare.push(t.cv); else t.cv.width = 0;
+      }
     }
     // Open-sea markers cost nothing but a key; drop them now and then.
-    if (this.tiles.size > 4000) for (const [key, t] of this.tiles) if (!t.cv && t.used < this.clock - 600) this.tiles.delete(key);
+    if (this.tiles.size > 4000) for (const [key, t] of this.tiles) if (!t.cv && t.used < pool.clock - 600) this.tiles.delete(key);
   }
 }
 
@@ -930,42 +941,70 @@ class Shifted {
   toWorld(px, py) { const p = this.cam.toWorld(px, py); return { x: p.x - this.dx, y: p.y - this.dy }; }
 }
 
-// The island is made once a light, at first need, and kept while it's the island in play (by its survey's `key`).
-let built = null;     // { map, tiles } once made
-let building = null;  // the promise of it while it's being made, and which island
-onRelight(() => { built = null; building = null; });
+// Each island is made once a light, at first need, and kept while it's in play (by its survey's `key`).
+const built = new Map();     // key -> { map, tiles } once made
+const building = new Map();  // key -> the promise of it while it's being made
+onRelight(() => {
+  for (const b of built.values()) { b.tiles.dispose(); retireMap(b.map); }
+  built.clear();
+  building.clear();
+});
 
-/**
- * Make an island (`survey`) in the light in use, if it isn't made (a second or so, a step at a time between frames),
- * handing the last island's canvases on to it rather than casting them off.
- */
-function make(survey) {
-  if (built?.map.key === survey.key || building?.key === survey.key) return;
-  const job = buildMap(survey).then((map) => {
-    if (building?.job !== job) return;
-    const old = built;
-    built = { map, tiles: new TileCache(map, old?.tiles) };
-    building = null;
-    if (old) { retire(old.map.ground.cv); if (old.map.mountain) { retire(old.map.mountain.cv); retire(old.map.mountain.plain); } }
-  });
-  building = { job, key: survey.key };
+/** Hand a made island's own canvases back (`retire`), its ground and any mountain. */
+function retireMap(map) {
+  retire(map.ground.cv);
+  if (map.mountain) { retire(map.mountain.cv); retire(map.mountain.plain); }
 }
 
-/** The island in one battle: where it lies, and drawing it. */
+/** Give up every island made but those of `keys` (the islands now in play), their canvases freed or put by. */
+function keepOnly(keys) {
+  for (const [key, b] of built) {
+    if (keys.has(key)) continue;
+    b.tiles.dispose();
+    retireMap(b.map);
+    built.delete(key);
+  }
+  for (const key of building.keys()) if (!keys.has(key)) building.delete(key);
+}
+
+/** Make an island (`survey`) in the light in use, if it isn't made or being made (a second or so, a step at a time between frames). */
+function make(survey) {
+  const key = survey.key;
+  if (built.has(key) || building.has(key)) return;
+  const job = buildMap(survey).then((map) => {
+    if (building.get(key) !== job) { retireMap(map); return; }
+    building.delete(key);
+    built.set(key, { map, tiles: new TileCache(map) });
+  });
+  building.set(key, job);
+}
+
+/**
+ * The land in one battle, as it's drawn: one island (`Island`, chart.js) or a sea of them (`Archipelago`), each
+ * lying where the rules have it.
+ */
 export class Land {
-  constructor({ dx, dy, survey }) {
-    Object.assign(this, { dx, dy, survey, missing: 0 });
-    make(survey);
+  constructor(island) {
+    this.isles = (island.isles ?? [island]).map(({ dx, dy, survey }) => ({ dx, dy, survey }));
+    this.missing = 0;
+    keepOnly(new Set(this.isles.map((i) => i.survey.key)));
+    for (const i of this.isles) make(i.survey);
   }
 
-  /** Whether tiles of it are still to be painted, so the map should be drawn again soon. */
+  /** Whether any island, or tiles of one, are still to be painted, so the map should be drawn again soon. */
   get busy() { return this.missing > 0; }
 
-  /** Draw it, over the sea and under everything else: its tiles, then the surf live over them, close in. */
+  /** Draw it, over the sea and under everything else: each island's tiles, then its surf live over them, close in. */
   draw(ctx, cam, dpr, time) {
-    if (built?.map.key !== this.survey.key) { make(this.survey); return; }
-    const view = new Shifted(cam, this.dx, this.dy);
-    this.missing = built.tiles.draw(ctx, view, dpr, LAYERS).missing;
-    if (!built.tiles.frozen(dpr)) drawWater(ctx, view, built.map, time, dpr);
+    pool.clock++;
+    let missing = 0;
+    for (const { dx, dy, survey } of this.isles) {
+      const b = built.get(survey.key);
+      if (!b) { make(survey); missing++; continue; }
+      const view = new Shifted(cam, dx, dy);
+      missing += b.tiles.draw(ctx, view, dpr, LAYERS).missing;
+      if (!b.tiles.frozen(dpr)) drawWater(ctx, view, b.map, time, dpr);
+    }
+    this.missing = missing;
   }
 }

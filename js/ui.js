@@ -339,7 +339,8 @@ export class UI {
    * (the French one the computer's in a one-player game; each commands his side's
    * first ship, and her captain goes by his name), the ships each side brings (and a
    * way to the shipyard to choose them), and the weather: by day or by night,
-   * whether a wind blows, and whether an island lies off the battle, and which: its chart
+   * whether a wind blows, and what land lies about the battle (`terrain`: none, an island, or a sea of islands,
+   * the button turning through them), and which: its chart
    * code (`chart`: `code`, and `kept` once the player types one; the die rolls another
    * with `roll()`, up to `codeMax`).
    * `onStart({ names, fleet, weather, wind, terrain, chart })` sets sail; `onBack()` returns to
@@ -374,11 +375,11 @@ export class UI {
             <button class="fleet-btn light-btn" type="button" role="radio" data-light="night"><span class="light-icon night" aria-hidden="true"></span>Night</button>
             </div>
             <button class="fleet-btn wind-btn" type="button" aria-pressed="false" title="Wind: ships under sail are slowed heading into it"><span class="wind-icon" aria-hidden="true">${WIND}</span>Wind</button>
-            <button class="fleet-btn wind-btn land-btn" type="button" aria-pressed="false" title="Island: a tropic island lies off the battle, its shore and rocks solid to ships and shot"><span class="wind-icon" aria-hidden="true">${ISLAND}</span>Island</button>
+            <button class="fleet-btn wind-btn land-btn" type="button" aria-pressed="false"><span class="wind-icon" aria-hidden="true">${ISLAND}</span><span class="land-word">Island</span></button>
           </div>
           <div class="chart-row">
-            <label class="chart-code"><span>Island chart</span><input type="text" inputmode="numeric" maxlength="${String(codeMax).length}" autocomplete="off" spellcheck="false" placeholder="new" title="The same chart, the same island and field: fight a battle again, or give a friend the code"></label>
-            <button class="fleet-btn die-btn" type="button" title="A new chart: another island" aria-label="A new chart">${DIE}</button>
+            <label class="chart-code"><span class="chart-word">Island chart</span><input type="text" inputmode="numeric" maxlength="${String(codeMax).length}" autocomplete="off" spellcheck="false" placeholder="new" title="The same chart, the same land and field: fight a battle again, or give a friend the code"></label>
+            <button class="fleet-btn die-btn" type="button" title="A new chart: other land" aria-label="A new chart">${DIE}</button>
           </div>
         </section>
         <div class="btn-row">
@@ -424,16 +425,26 @@ export class UI {
     };
     windBtn.addEventListener('click', () => { blowing = !blowing; showWind(); });
     showWind();
-    // The terrain: an island off the battle, or open sea.
-    let island = terrain;
+    // The terrain: open sea, an island off the battle, or a sea of islands about it; each tap turns to the next.
+    const LANDS = [false, 'island', 'islands'];
+    const SAYS = {
+      false: ['Island', 'Open sea: tap for an island off the battle'],
+      island: ['Island', 'Island: a tropic island lies off the battle, its shore and rocks solid to ships and shot. Tap for a sea of islands'],
+      islands: ['Islands', 'Islands: a sea of small islands about the battle, solid to ships and shot. Tap for open sea'],
+    };
+    let land = LANDS.includes(terrain) ? terrain : false;
     const landBtn = root.querySelector('.land-btn');
     const chartRow = root.querySelector('.chart-row');
     const showLand = () => {
-      landBtn.classList.toggle('on', island);
-      landBtn.setAttribute('aria-pressed', String(island));
-      chartRow.hidden = !island;
+      const [word, title] = SAYS[land];
+      landBtn.classList.toggle('on', !!land);
+      landBtn.setAttribute('aria-pressed', String(!!land));
+      landBtn.querySelector('.land-word').textContent = word;
+      landBtn.title = title;
+      chartRow.querySelector('.chart-word').textContent = `${word} chart`;
+      chartRow.hidden = !land;
     };
-    landBtn.addEventListener('click', () => { island = !island; showLand(); });
+    landBtn.addEventListener('click', () => { land = LANDS[(LANDS.indexOf(land) + 1) % LANDS.length]; showLand(); });
     showLand();
     // The island's chart: the code shown is the next battle's, a new one each battle unless the player types one.
     let charted = { ...chart };
@@ -449,7 +460,7 @@ export class UI {
       charted = { code: roll(), kept: false };
       codeIn.value = String(charted.code);
     });
-    const chosen = () => ({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), weather: light, wind: blowing, terrain: island, chart: charted });
+    const chosen = () => ({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), weather: light, wind: blowing, terrain: land, chart: charted });
     root.querySelector('.sail').addEventListener('click', () => onStart(chosen()), { once: true });
     const yard = root.querySelector('.ships-btn');
     if (onShips) yard.addEventListener('click', () => onShips(chosen()), { once: true });
