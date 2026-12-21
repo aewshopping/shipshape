@@ -440,9 +440,11 @@ code is expected to match it.
   middle of the field (the zones are laid about it), big enough for the largest squadrons' zones with sea room
   behind; `edgeGap(x, y)` is how far a point lies inside its edge (negative off it). `Combat.#fate` lets a ship
   fighting for her own team go (`#clearAway`: her middle off any edge, no line on her, no enemy standing on her
-  deck, none of her people away) by `ship.escape()`: `escaped`, `alive` false, `side` null. `Combat.update` drops her from every ship it works on, she
-  no longer steps, her men count for nothing (`strength`), her view is `gone` and she's out of `#inTheFight`, so a
-  side with nothing else left has lost. Event `escaped`; the report's fate `escaped`. A ship off the edge that may
+  deck, none of her people swinging across or on another deck; a boat of hers away doesn't hold her, and a boat
+  making for her turns back, `#bound`/`#haven`) by `ship.escape()`: `escaped`, `alive` false, `side` null.
+  `Combat.update` drops her from every ship it works on, she no longer steps, her men count for nothing (`strength`)
+  but those still in a boat or on a raft, her view is `gone` and she's out of `#inTheFight`, so a side with nothing
+  else left has lost. Event `escaped`; the report's fate `escaped`. A ship off the edge that may
   not go yet is held on it, her way off it taken away (`#atEdge`); boats and rafts stop at it too, and `placeIsland`
   keeps the island inside it. The AI runs for the edge only when it has no guns and too few hands to board (`RUN`),
   and otherwise keeps well clear of it (`keepOff`: `KEEP_OUT`, `STAY`, and `ENTER` for a move that would carry her

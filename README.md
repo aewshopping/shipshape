@@ -306,9 +306,10 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
 * **Running for it.** Every battle is fought inside the same square of sea, its edge a dashed line marked **Escape**
   with darker water beyond (draw the glass back to see it). A ship of either side whose middle sails off any edge
-  gets clear away with everyone aboard and leaves the battle; until she may go, she's held at the edge. She can't go while grappled, with boarders on
-  her deck, or with any of her people away on another deck or in a boat. A side whose ships have all sunk, struck,
-  been taken or got away has lost: the side left holding the sea wins.
+  gets clear away with everyone aboard and leaves the battle; until she may go, she's held at the edge. She can't go
+  while grappled, with boarders on her deck, or with any of her people swinging across or on another deck. A boat of
+  hers already away doesn't hold her: it pulls on where it was sent, and a boat making for her turns back. A side
+  whose ships have all sunk, struck, been taken or got away has lost: the side left holding the sea wins.
 
 ### The ship's condition panel
 

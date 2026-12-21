@@ -538,10 +538,10 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range, land = nul
 export function strength(ships, team) {
   let s = 0;
   for (const ship of ships) {
-    if (ship.escaped) continue; // she and all aboard her are out of it
-    if (ship.side === team) s += ship.worth;
+    // Got clear away, she and all aboard her are out of it; her people still in a boat are not.
+    if (ship.side === team && !ship.escaped) s += ship.worth;
     for (const c of ship.board.crew) {
-      if (c.team !== team || !c.alive || c.prisoner) continue;
+      if (c.team !== team || !c.alive || c.prisoner || (ship.escaped && !c.raft)) continue;
       if (ship.surrendered && !c.aboard && !c.raft) continue;
       s += SCORE.hand;
     }

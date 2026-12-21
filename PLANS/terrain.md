@@ -166,7 +166,8 @@ the edge is the only way out.
   a time, was turned down: making land mid-battle stutters a phone and eats its canvas memory.)
 * **Sailing off it is escape, whichever edge, and the only escape.** A ship whose middle crosses the edge at sea gets
   clear away and leaves the battle, on the terms the escape zones had: no line holding her, no enemy on her deck,
-  none of her people away. Until she may go, she's held at the edge. Either side may go off any edge, the enemy's end
+  none of her people swinging across or on another deck (a boat of hers already away pulls on where it was sent, and
+  a boat making for her turns back). Until she may go, she's held at the edge. Either side may go off any edge, the enemy's end
   of the map too. Boats and rafts stop at it. Shot that flies past it is simply lost.
 * **It's drawn, on sea and land alike.** Nothing that decides a battle may be invisible: the edge is a clear line
   (dark beneath, pale over it, dashed), named **Escape** just inside each edge in sight, and everything beyond it lies
