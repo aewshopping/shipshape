@@ -1937,12 +1937,12 @@ export class Game {
     this.#refreshPlan();
   }
 
-  /** Give or cancel the order to fire as she bears: one order, for both batteries. */
+  /** Give or cancel the order to fire as she bears: one order, for both batteries and her marksmen. */
   toggleFire() {
     if (this.phase !== 'planning' || this.curtain || this.planner.robot) return;
     const p = this.planner;
     const on = !(p.orders.port || p.orders.starboard);
-    if (on && (!p.alive || !p.board.workingGuns)) return;
+    if (on && !p.alive) return;
     p.orders.port = on;
     p.orders.starboard = on;
     this.#refreshPlan();
@@ -2251,7 +2251,7 @@ export class Game {
     // Her own captain has her: he gives her orders, and her buttons say so.
     const robot = p.robot && p.alive && this.phase !== 'ending' && this.phase !== 'over';
     const can = planning && p.alive && !robot;
-    this.ui.setFire({ armed, enabled: can && b.workingGuns > 0, robot });
+    this.ui.setFire({ armed, enabled: can, robot });
     // On each side's shot button: how many of her guns are loaded and manned, or
     // while none are, the seconds until the next is, with a ring that fills to it.
     // A galley's or gunboat's two buttons both show her bow guns.

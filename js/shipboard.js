@@ -1204,9 +1204,16 @@ export class Shipboard {
       add(rank('surgeon') + (drag ? 0.3 : 0) + (k++) * 1e-4, slot(`sg${d.team}${d.id}`, 'surgeon', p.x, p.y, d, 'surgeon'));
     }
 
-    // The rest line the rail facing the enemy with a musket.
+    // Marksmen line the rail facing the enemy, rank behind rank: a place for
+    // every hand, so with the muskets put first nobody is left to the duties
+    // after them. A small deck that runs out of places packs them closer.
     if (facing && !struck) {
-      this.plan.rail[facing].forEach((p, i) => add(rank('muskets') + 0.7, slot(`m${facing}${i}`, 'musket', p.x, p.y, null, 'muskets')));
+      const rail = this.plan.rail[facing];
+      const posts = rail.length ? Math.max(rail.length, alive.length) : 0;
+      for (let i = 0; i < posts; i++) {
+        const p = rail[i % rail.length], lap = Math.floor(i / rail.length);
+        add(rank('muskets') + 0.7 + i * 1e-5, slot(`m${facing}${i}`, 'musket', p.x - 0.5 * lap, p.y, null, 'muskets'));
+      }
     }
 
     // Idlers: a place in the waist for every hand, so whatever duties come

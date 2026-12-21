@@ -150,7 +150,9 @@ code is expected to match it.
   `HOLD.leakCrew` carpenters, the second only after every leak has one. The last duty, `idlers`, offers a place in
   the waist (`idleSpot`, job `idle`) to every hand, so it soaks up all that are left when its turn comes: moved up,
   it starves every duty below it (above the muskets, nobody fires one). A man with no task counts as an idler
-  (`dutyOf`), and a transfer takes idlers first.
+  (`dutyOf`), and a transfer takes idlers first. `muskets` likewise has a post for every hand (`plan.rail`, rank
+  behind rank from the rail facing the enemy across her deck, `#railSpots`; packed closer on a deck too small), so
+  moved up it starves the duties below it too: no duty is a catch-all but the one the captain puts last.
 * **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
   card turns it), headed by her name, her kind (`classOf`, `setNames`), her speed in knots (`knotsOf`, `KNOT`) and,
   on a phone where the panel hides the cards, the wind's arrow (`.deck-wind`), and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
@@ -202,7 +204,9 @@ code is expected to match it.
   just as if she'd been drawn all along: anything new that `draw` remembers must be kept there too. Her cached
   pictures must depend only on their keys, never on when they were painted.
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
-  fires each manned, loaded gun the moment it bears. Gun captains pick where to aim in `#chooseAim`. `grapple`
+  fires each manned, loaded gun the moment it bears. It's her marksmen's order too: holding fire, `#muskets` shoots
+  only at boarders on her own deck, so the Fire button works on a ship with no guns, and the AI's `planFire` gives
+  the order for the muskets alone when no gun of hers is loaded or will be this turn (so it costs her no broadside). Gun captains pick where to aim in `#chooseAim`. `grapple`
   (starts off) and `board` (starts off, which is "defend": grappled, her hands stay home and repel) stand the
   same way in `ship.orders`, copied to `activeOrders` when she sails. `surrender` (strike her colours, at any time)
   and `transfers` (parties of hands to send, `{to, n}`) last one turn: `beginTurn` clears them once copied, and

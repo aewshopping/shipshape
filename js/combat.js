@@ -440,15 +440,17 @@ export class Combat {
    * a loaded musket picks an enemy within range, on the enemy's deck or a
    * boarder on his own, and fires; never into a fight hand to hand. The ball
    * is traced across the deck the man he aimed at stands on, and strikes the
-   * first man in its path, friend or foe.
+   * first man in its path, friend or foe. A ship holding her fire holds her
+   * muskets too, but her people still shoot boarders on her own deck.
    */
   #muskets(ships) {
     for (const ship of ships) {
       if (!ship.alive) continue;
       const shooters = ship.board.marksmen();
       if (!shooters.length) continue;
-      // Enemies on any deck within musket shot, her own included (boarders).
-      const decks = ships.filter((s) => s !== ship && !s.sinking && Math.hypot(s.x - ship.x, s.y - ship.y) <= MUSKET.range + (ship.plan.length + s.plan.length) / 2);
+      // Enemies on any deck within musket shot, while she fires, and always her own (boarders).
+      const firing = ship.ordered(BOW);
+      const decks = !firing ? [] : ships.filter((s) => s !== ship && !s.sinking && Math.hypot(s.x - ship.x, s.y - ship.y) <= MUSKET.range + (ship.plan.length + s.plan.length) / 2);
       decks.push(ship);
       const targets = [];
       for (const deck of decks) {

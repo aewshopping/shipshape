@@ -43,7 +43,7 @@
 // given his own orders; in one of his fleets it keeps her to the fleet's
 // course and only fights her guns and crew.
 
-import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN } from './config.js';
+import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN, MUSKET } from './config.js';
 import { minCrewOf, canReceive } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
@@ -645,12 +645,6 @@ function standOff(me) {
 }
 
 /**
- * Decide whether to order her to fire as she bears. The guns will go off at
- * the first moment the enemy comes into an arc, so only give the order when
- * that first shot, from either battery, is on average worth taking. It's one
- * order for both batteries, as the player has.
- */
-/**
  * Boarding orders, from the hands each side has left (as plain to the other
  * captain as the guns): with clearly more, grapple her when alongside; with
  * more, board; otherwise stand to repel boarders, where her men fight on
@@ -704,12 +698,24 @@ function boatInReach(me, boats) {
   return boats.some((b) => b.alive && b.side !== me.side && Math.hypot(b.x - me.x, b.y - me.y) <= reach);
 }
 
+/**
+ * Decide whether to order her to fire as she bears: one order for every
+ * battery and her marksmen, as the player has. The guns will go off at the
+ * first moment the enemy comes into an arc, so only give the order when that
+ * first shot, from any battery, is on average worth taking (`threshold`). With
+ * no gun of hers loaded and none done loading this turn, she gives it anyway
+ * if the foe is likely to come within musket shot: then it costs her no
+ * broadside, and her marksmen keep up the fire.
+ */
 function planFire(me, cmd, foe, predictions, threshold, island = null) {
   const orders = { port: false, starboard: false, bow: false };
   const steps = 30;
+  // Silent: no gun of hers loaded, nor any loading that will be done this turn.
+  let silent = me.board.guns.every((g) => !g.working || g.loaded !== me.ammo[g.side]);
   for (const side of me.board.batteries) {
     const ready = me.readyAt(side);
     if (!Number.isFinite(ready)) continue;
+    if (ready < TURN_TIME) silent = false;
     let gain = 0;
     let chance = 0;
     for (const p of predictions) {
@@ -728,8 +734,22 @@ function planFire(me, cmd, foe, predictions, threshold, island = null) {
     orders[side] = chance > 0 && gain > 0;
   }
   // One order fires every battery as she bears: her bow guns with her broadsides.
-  const fire = orders.port || orders.starboard || orders.bow;
+  const fire = orders.port || orders.starboard || orders.bow || (silent && musketsReach(me, cmd, foe, predictions));
   return { port: fire, starboard: fire };
+}
+
+/** Whether her foe is likely (half her guesses or more) to come within musket shot of her at some moment this turn. */
+function musketsReach(me, cmd, foe, predictions) {
+  const reach = MUSKET.range + (me.plan.length + foe.plan.length) / 2;
+  let chance = 0;
+  for (const p of predictions) {
+    for (let i = 0; i <= 10; i++) {
+      const t = (i / 10) * TURN_TIME;
+      const a = poseAt(me.pose, cmd, t), b = poseAt(foe.pose, p.cmd, t);
+      if (Math.hypot(a.x - b.x, a.y - b.y) <= reach) { chance += p.weight; break; }
+    }
+  }
+  return chance >= 0.5;
 }
 
 /** Share of her complement she keeps aboard, whatever else she sends hands to do. */

@@ -181,8 +181,8 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 ### Gunnery
 
 * **Fire as she bears.** Each ship starts with the order given: every gun fires the moment it is loaded, manned and
-  can be trained on the enemy's hull within range of its shot. Tap **Fire as she bears** (**F**) to hold fire, and
-  again to give the order once more. **Orders stand from turn to turn until you change them.**
+  can be trained on the enemy's hull within range of its shot, and her marksmen shoot. Tap **Fire as she bears**
+  (**F**) to hold fire, guns and muskets alike, and again to give the order once more. **Orders stand from turn to turn until you change them.**
 * **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
   the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
   only a guess.
@@ -245,8 +245,9 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   13. muskets, and standing by the idle guns
   14. idlers: every hand still left stands idle in the waist
 
-  Idlers take everyone left when their turn comes, so moving them up the order idles the duties below them: put
-  them above the muskets and your spare hands stop firing (at the very top, nobody does anything at all).
+  Muskets and idlers each take every hand left when their turn comes, so moving either up the order starves the
+  duties below it: muskets above the oars leave nobody rowing, and idlers above the muskets stop your spare hands
+  firing (at the very top, nobody does anything at all).
 
   While grappling, four hands hold the grapples before all of these. You can change the order, the helm's place
   too, with the **crew orders** on the condition panel. A ship about to founder puts her pumps and repairs first,
@@ -266,8 +267,9 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   * a third time, he stays dead.
 
   Two men at a gun or pump work at their average pace. Enemy dead on her deck are put straight over the side.
-* **Muskets.** Hands with nothing else to do (and those repelling boarders) line the rail and shoot at the enemy's
-  crew within about 50 units, missing more as the range grows. Expect them to kill a few men in a close fight.
+* **Muskets.** The marksmen (and those repelling boarders) line the rail facing the enemy, rank behind rank, and
+  shoot at his crew within about 50 units, missing more as the range grows. Expect them to kill a few men in a close
+  fight. Holding fire, they hold theirs too, but always shoot boarders on their own deck.
 * **Guns.** A ball that strikes a gun can dismount it for the rest of the battle.
 * **Guns over the side.** While you plan, tap one of your ship's guns on her condition panel and answer **Yes** to
   push it into the sea (tap it again before she sails to keep it after all). As she sails it's cast loose, firing no

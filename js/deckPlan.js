@@ -125,15 +125,23 @@ export class DeckPlan {
     return false;
   }
 
-  /** Places along the rail where marksmen stand: between the guns, waist first, then a second rank. */
+  /**
+   * Places where marksmen stand to fire over her rail on side `s`: between the guns, waist first, then rank after
+   * rank further inboard, on across her deck to the far rail, so there's a place for every hand she could put to it,
+   * on an open boat as on a frigate.
+   */
   #railSpots(s) {
     const xs = [];
     for (let x = this.railFrom; x <= this.railTo; x += 1.1) {
-      if (this.halfWidth(x) < 2.2 || this.guns.some((gx) => Math.abs(gx - x) < 1.3) || this.bowGuns.some((g) => x > g.x - 2.4)) continue;
+      if (this.halfWidth(x) < 1 || this.guns.some((gx) => Math.abs(gx - x) < 1.3) || this.bowGuns.some((g) => x > g.x - 2.4)) continue;
       xs.push(x);
     }
     xs.sort((a, b) => Math.abs(a) - Math.abs(b));
-    return [0.6, 1.6].flatMap((inset) => xs.map((x) => ({ x, y: s * (this.halfWidth(x) - inset) })));
+    const spots = [];
+    for (let inset = 0.6; xs.some((x) => inset <= 2 * this.halfWidth(x) - 0.4); inset += 1) {
+      for (const x of xs) if (inset <= 2 * this.halfWidth(x) - 0.4) spots.push({ x, y: s * (this.halfWidth(x) - inset) });
+    }
+    return spots;
   }
 
   /**
