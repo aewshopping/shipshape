@@ -436,6 +436,10 @@ a flag in her side's colours over her.
 * **Rafts.** When a ship sinks under fire, every man still standing on her deck gets away on a raft; prisoners in her
   hold go down with her. The first ship to come within 3 units picks it up: her own side join her crew, the enemy go
   into her hold. A raft can't be shot. A side with only a raft left has lost.
+* **Berths.** A ship takes aboard men of her side from rafts, boats and other ships only while she has berths free
+  (shown in the shipyard; her own people always have theirs, and prisoners are crammed into the hold). Castaways
+  beyond her berths go into a boat that lies to where she picked them up. Tap the boat and **New target** to send
+  her to a ship (as below), or leave her lying there for a later turn.
 * **The computer** grapples only with half as many hands again as you, boards only with a fifth more, and otherwise
   stands to repel. It strikes when lashed to you and badly outnumbered on its own deck. With every gun gone it runs you
   aboard if it has a tenth more hands, and otherwise runs for its escape zone.
@@ -458,6 +462,8 @@ a flag in her side's colours over her.
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
+* **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free; a boat reaching
+  her with more keeps the rest, lying to beside her until you send it on.
 * **Arriving.** Hands sent to one of your ships join her crew. On an enemy that struck, they take possession of her, and her people go
   below as prisoners however many they are. On an enemy still fighting, or a ship of yours the enemy holds, they
   board her and fight for her. That's a gamble, so Send asks twice: her guns and muskets play on them all the way,
@@ -467,7 +473,8 @@ a flag in her side's colours over her.
   kill some of the men; chain shot seldom does much; grape kills men in her as on a deck. Men left alive when she
   sinks go onto a raft. An enemy ship that runs into a boat gets her men aboard: they board her and fight.
 * **The computer** sends hands to take a struck enemy, or to help a ship short of
-  hands, if it can spare them and no enemy ship is close by. It boards an enemy this way only when she's near and
+  hands, if it can spare them and no enemy ship is close by, and sends a boat lying to to the nearest of its ships with
+  berths free (or to take a struck enemy). It boards an enemy this way only when she's near and
   down to a dozen hands or fewer, and it can send two and a half times as many.
 
 ## Code layout

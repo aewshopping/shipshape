@@ -3,7 +3,7 @@
 import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, knotsOf } from './config.js';
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
-import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
+import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
 import { Line, deployZones, escapeZone, layDefault, layAstern, inZone, clearOf, fitLine } from './fleet.js';
 import { canReceive, heldAgainst } from './boarding.js';
@@ -1309,6 +1309,7 @@ export class Game {
         this.#announceAmmo(e, this.enemyAmmo.get(e));
         this.enemyAmmo.set(e, { ...e.ammo });
       }
+      planBoats('enemy', this.ships, this.combat.boarding);
       this.#startCaptain('player');
       return;
     }
@@ -2011,6 +2012,7 @@ export class Game {
         target: 'Not that ship',
         ops: `${TRANSFER.maxOps} parties away already`,
         boats: `No boat free: ${terms.boats === 1 ? 'one' : terms.boats} away, one a ship`,
+        berths: 'No berths free aboard her',
         hands: terms.max < 1 ? 'No hands to spare' : `She needs ${terms.min}: you can spare ${terms.max}`,
       }[terms.why];
       this.ui.notice(why, at.x, at.y - 40, 'sails');
@@ -2057,18 +2059,21 @@ export class Game {
     return { note: `${how}, ${what}.${warn}`, warn: !!warn, theirs };
   }
 
-  /** A boat of the planning captain's, tapped: where she's bound, and the order to send her to another ship (or keep on). */
+  /**
+   * A boat of the planning captain's, tapped: where she's bound, and the order to send her to another ship (or keep
+   * on). One lying to, bound nowhere, stays where she is until he sends her.
+   */
   #openBoat(boat) {
     const op = boat.op;
     const k = boat.men.filter((c) => c.alive).length;
     const close = () => this.#closeSheet();
-    const bound = boat.returning ? 'pulling back' : `bound for the ${op.to.name}`;
+    const bound = boat.returning ? 'pulling back' : op.to ? `bound for the ${op.to.name}` : 'lying to';
     const next = boat.orders.to;
     this.#openSheet(null, {
       question: `Boat ${bound} · ${k} hands`,
-      note: () => (next ? `As the ships sail she makes for the ${next.name} instead.` : ''),
+      note: () => (next ? `As the ships sail she makes for the ${next.name} instead.` : op.to ? '' : 'She waits here until you send her to a ship.'),
       buttons: [
-        next ? { label: 'Keep course', cls: 'alt', act: () => { boat.orders.to = null; close(); } }
+        next ? { label: op.to ? 'Keep course' : 'Stay here', cls: 'alt', act: () => { boat.orders.to = null; close(); } }
           : { label: 'Close', cls: 'alt', act: close },
         { label: '🧭 New target', act: () => this.#pickFor(boat) },
       ],
@@ -2098,12 +2103,15 @@ export class Game {
     const hostile = heldAgainst(to, team);
     const ours = this.combat.boarding.handsOf(to, team);
     const { note, warn, theirs } = this.#errand(to, team, 'boat');
+    // A consort takes only those she has berths for (her own people have theirs): the rest stay in the boat.
+    const men = boat.men.filter((c) => c.alive);
+    const stay = hostile || !to.alive ? 0 : Math.max(0, men.filter((c) => c.home !== to).length - this.combat.boarding.berthsFree(to));
     const close = () => this.#closeSheet();
     this.#openSheet([boat, to], {
       question: `Send the boat to the ${to.name}`,
-      counts: () => [0, hostile ? [ours + k, theirs] : ours + k],
+      counts: () => [0, hostile ? [ours + k, theirs] : ours + k - stay],
       n: k, min: k, max: k, step: false,
-      note: () => `${note} All ${k} go.`,
+      note: () => (stay ? `${note} She has berths for ${k - stay}: ${stay} stay in the boat.` : `${note} All ${k} go.`),
       warn,
       buttons: [
         { label: 'Cancel', cls: 'alt', act: close },
@@ -2732,8 +2740,14 @@ export class Game {
         case 'rescued': {
           const p = this.#project(e.x, 0, e.y);
           const saved = e.own + (e.joined ?? 0);
-          const text = e.prisoners ? `${e.prisoners} taken prisoner` : e.joined && !e.own ? `${e.joined} join her crew` : `${saved} picked up`;
+          let text = e.prisoners ? `${e.prisoners} taken prisoner` : e.joined && !e.own ? `${e.joined} join her crew` : `${saved} picked up`;
+          if (e.boat) text = saved ? `${saved} picked up, ${e.boat} to a boat` : `No berths: ${e.boat} to a boat`;
           this.ui.popup(text, p.x, p.y - 20, 'sails');
+          break;
+        }
+        case 'noBerths': {
+          const p = this.#project(e.x, 0, e.y);
+          this.ui.popup(`No berths: ${e.count} stay in the boat`, p.x, p.y - 20, 'sails');
           break;
         }
         default:

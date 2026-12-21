@@ -44,7 +44,7 @@
 // course and only fights her guns and crew.
 
 import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN } from './config.js';
-import { minCrewOf } from './boarding.js';
+import { minCrewOf, canReceive } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace } from './hitbox.js';
@@ -797,6 +797,36 @@ export function planTransfers(me, ships, boarding) {
     if (!best || score > best.score) best = { to: s, n, score };
   }
   if (best) me.orders.transfers = [{ to: best.to, n: best.n }];
+}
+
+/**
+ * Where her side's boats lying to (castaways a ship had no berths for) go: to
+ * the nearest ship of `team` still fighting with berths for them (or for most
+ * of them), else to an enemy's that has struck, to take her; never where an
+ * enemy lies close. With nowhere worth it, she stays where she is.
+ */
+export function planBoats(team, ships, boarding) {
+  const enemies = ships.filter((s) => s.alive && s.side !== team);
+  for (const boat of boarding.boats) {
+    if (boat.team !== team || !boat.alive || boat.op.to || boat.returning) continue;
+    const men = boat.men.filter((c) => c.alive).length;
+    let best = null;
+    let top = -Infinity;
+    for (const s of ships) {
+      if (!canReceive(s, team)) continue;
+      if (enemies.some((e) => e !== s && Math.hypot(e.x - s.x, e.y - s.y) < BOAT_DANGER)) continue;
+      let value;
+      if (s.alive && s.side === team) value = Math.min(boarding.berthsFree(s), men) / men;
+      else if (s.surrendered && s.team !== team) value = 1;
+      else continue;
+      const score = value - Math.hypot(s.x - boat.x, s.y - boat.y) / 400;
+      if (value > 0 && score > top) {
+        top = score;
+        best = s;
+      }
+    }
+    boat.orders.to = best;
+  }
 }
 
 /**

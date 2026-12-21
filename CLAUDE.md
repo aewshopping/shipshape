@@ -300,8 +300,14 @@ code is expected to match it.
   sends them in as boarders on a ship the enemy holds (cut off, so `#surrender` makes them yield if too few), or takes
   possession of a struck ship (`#capture`) whatever her numbers. Guns fire at a boat only when no ship bears
   (`Combat.#atBoats`, at most `gunsAt` guns a boat); a ball through her goes to `boatHit`, which kills men and may
-  sink her (survivors to a raft). Events: `transfer`, `boatAway`, `boatHit`, `boatSunk`, `boatFouled`, `boatTurned`,
-  `boatBack`, `boatHome`, `transferred` (`boarding` if they went in as boarders). The AI sends hands in
+  sink her (survivors to a raft). **Berths** (`berthsFree`: `stats.berths` less her own people alive and
+  not held, and anyone else on her deck; none on a ship built without them, such as `SHIP`'s headless defaults) cap
+  what a friend still fighting takes: `transferTerms` (`room`, `why` 'berths'), a raft's castaways of her side
+  (`#drift`; the rest go in a boat `#lieTo` puts over beside her) and a boat alongside (`#alongside`; the rest stay in
+  her, `noBerths`). A boat lying to is an op with `to` null: `#row` lets her way die and only `retarget` (the player's
+  New target, `ai.planBoats` for the computer's side) or an enemy touching her moves her on. Events: `transfer`,
+  `boatAway`, `boatHit`, `boatSunk`, `boatFouled`, `boatTurned`, `boatBack`, `boatHome`, `noBerths`, `transferred`
+  (`boarding` if they went in as boarders), `rescued` (`boat`: how many went in one). The AI sends hands in
   `ai.planTransfers` (boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI, Transfer
   (`game.startTransfer`) rings the ships she may send to (`picking`, `#drawTransfers`); a tap opens the sheet
   (`ui.showSheet`: both ships' crews side by side, chips that open each one's condition panel, `#zoom`); a tap on her
