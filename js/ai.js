@@ -44,15 +44,13 @@
 // course and only fights her guns and crew.
 
 import { pilotOf, sailingDistance, sailToEdge } from './navigate.js';
-import { sounding } from './chart.js';
-import { lightened } from './shipyard.js';
 import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN, MUSKET, edgeGap } from './config.js';
 import { minCrewOf, canReceive } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace } from './hitbox.js';
 import { rangeMult, ammoRange, ramDamage } from './combat.js';
-import { rand } from './util.js';
+import { rand, wrapAngle } from './util.js';
 import { inZone, clearOf, layAstern, layDefault } from './fleet.js';
 
 const SAMPLES = 12;
@@ -71,6 +69,8 @@ const RUN = 0.3;
 // as much as this many units further to sail, and each unit of speed short of steerage way as much as this many.
 const WAY_AIM = 25;
 const WAY_STEERAGE = 4;
+// Aground: radians off the way to deeper water she turns hard over before working off ahead (`workOff`).
+const WORK_OFF = 0.5;
 // On open water these count from this share of her range, in full this share further out.
 const WAY_FROM = 0.9;
 const WAY_FULL = 0.3;
@@ -125,8 +125,6 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   if (role && !course) return goAbout(me, role, { enemies, main, boats, consorts, planned, noise, fireThreshold, island });
   // With no gun left to fight, she's better without their weight: running or closing to board, she heaves them over.
   me.orders.heave = (haven || boardIt) && !me.lash ? me.board.guns.filter((g) => !g.working && !g.over && !g.heave).map((g) => g.id) : [];
-  // Stuck fast on the bottom: she lightens to float off, the guns dismounted and those on her side away from him first.
-  if (me.fast && !me.settled && island) me.orders.heave = lighten(me, main, island);
   if (!target) return course ?? commandFromUV(holdSpeedU(me), 0, me);
 
   // An enemy boat pulling across within reach of her guns this turn.
@@ -168,6 +166,8 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
     }
   }
 
+  // On the bottom her moves don't go as plotted: she swings her head toward deeper water and works off.
+  if (!course && me.ground && !me.settled && island) best = workOff(me, island);
   const fire = main ? planFire(me, best, main, predictFoe(main), fireThreshold, island) : { port: false, starboard: false };
   // An enemy boat pulling across: let the guns fire as she bears, or she'll come alongside unhurt.
   if (boatNear) fire.port = fire.starboard = true;
@@ -231,6 +231,7 @@ function goAbout(me, role, { enemies, main, boats, consorts, planned, noise, fir
       }
     }
   }
+  if (me.ground && !me.settled && island) best = workOff(me, island);
   // Guns, if she has any, answer an enemy who comes within reach; her people stand to repel.
   if (main) {
     chooseAmmo(me, main, boatInReach(me, boats));
@@ -501,29 +502,21 @@ function hullRoom(island, pose, plan, draught = 0) {
 }
 
 /**
- * The guns she heaves over to float off the bottom, the fewest that would: those dismounted, then with them those on
- * her side away from `foe` (or her port side, with no foe), then all. None if even that wouldn't (`sounding` at the
- * draught she'd have, `lightened`): she keeps them to fight where she lies, and pumps.
+ * Her order to work off the bottom: her head swung toward the deepest water a length off her middle (of sixteen
+ * bearings, the nearest her heading among the deepest), then on toward it under all the sail she has, as she warps
+ * and creeps (`Ship.freedom`).
  */
-function lighten(me, foe, land) {
-  const b = me.board;
-  const left = b.guns.filter((g) => !g.over && !g.heave);
-  let away = 'port';
-  if (foe) {
-    const side = (foe.y - me.y) * Math.cos(me.heading) - (foe.x - me.x) * Math.sin(me.heading);
-    away = side > 0 ? 'port' : 'starboard';
+function workOff(me, land) {
+  const reach = me.plan.length;
+  let best = null;
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * 2 * Math.PI;
+    const d = Math.min(land.depth(me.x + Math.cos(a) * reach, me.y + Math.sin(a) * reach), 1);
+    const off = wrapAngle(a - me.heading);
+    if (!best || d > best.d + 1e-3 || (d > best.d - 1e-3 && Math.abs(off) < Math.abs(best.off))) best = { d, off };
   }
-  const gone = b.guns.filter((g) => g.over || g.heave);
-  const masts = b.masts.filter((m) => m.cut);
-  const floats = (more) => {
-    const d = me.draughtAt(lightened(me.built, [...gone, ...more], masts).mass ?? 1);
-    const s = sounding(land, me, d);
-    return !s || s.share < me.holdOn(s.bottom);
-  };
-  for (const set of [left.filter((g) => !g.working), left.filter((g) => !g.working || g.side === away), left]) {
-    if (set.length && floats(set)) return set.map((g) => g.id);
-  }
-  return [];
+  const v = Math.sign(best.off) * Math.min(1, Math.abs(best.off) / WORK_OFF);
+  return commandFromUV(Math.abs(best.off) < WORK_OFF ? 1 : 0, v, me);
 }
 
 /**

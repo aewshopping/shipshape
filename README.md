@@ -279,7 +279,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   seconds for a medium gun, longer for a heavy one. Mounted or dismounted, every gun gone makes her lighter: she
   gathers way and turns quicker from her next turn, though her top speed stays the same (a frigate with all her guns
   over: about 40% quicker to gather way and 15% quicker on the helm). Use it to run for it, or to keep a gun from
-  boarders. The computer does it too, once it has no guns left to fight with, or to float off the bottom.
+  boarders. The computer does it too, once it has no guns left to fight with.
 * **Sails and masts.** Each mast has its own canvas. A ball through the rigging tears the sails of every
   mast it crosses, so a shot down her length does most harm; enough damage brings a mast down over the side, crushing
   anyone under it. Riggers slowly mend torn canvas. With no masts left she drifts to a stop.
@@ -395,12 +395,13 @@ afloat, wherever she lies.
   fills, and less with guns over the side.
 * **Aground.** Over sand, she slides to a stop, the sooner the further she runs onto it, strained only if she ran on
   hard. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
-  skerry's foot) she stops short and is holed. Lightly aground ("Touching bottom" on her condition panel) she can
-  swing her head round and creep off into deeper water. Driven well on ("Aground: lighten her to float off") she
-  can't move until she's lighter: heave guns over the side, pump her out. Oars can back a galley off from further on.
+  skerry's foot) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
+  order her round toward deeper water: she swings her head round and creeps off, the more slowly the further she ran
+  on, and slower on rock. A ship under oars backs off quicker. Heaving guns over or pumping her out brings her up and
+  frees her sooner, but she always gets off in the end.
 * **Settled on the bottom.** A ship whose hold fills in water too shallow to take her doesn't sink: she settles on
-  the bottom, her hold full. She can't move, but she fights on, every gun firing, and can be boarded or strike like
-  any ship. Pumped out, she floats again. Lying there she's as immovable as the land to any ship that runs into her.
+  the bottom, her hold full ("Settled: pump her out"). She can't move, but she fights on, every gun firing, and can be
+  boarded or strike like any ship. Pumped out, she floats again. Lying there she's as immovable as the land to any ship that runs into her.
 * **Running onto the shore** is like ramming something that never gives: she takes the whole blow herself, and stops. On a
   rock she's holed below the waterline about as badly as if a ship of her own weight had rammed her with that part of
   her; driven up the beach at full speed she only strains her seams (a small leak). Brushing along it after, she just
@@ -412,7 +413,7 @@ afloat, wherever she lies.
   the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
   the enemy.
 * The computer's captains keep off the island and out of water too shallow for them, know it stops shot, find their
-  way round it to reach you, and heave guns over when that would float them off.
+  way round it to reach you, and work off the bottom when they touch it.
 
 ### Boarding
 

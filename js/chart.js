@@ -29,7 +29,7 @@ const KEEL = [-0.45, -0.22, 0, 0.22, 0.45];
  * Null afloat; else the place she's driven deepest onto it, `{ over, x, y, lx, ly, bottom }` (`bottom` 'sand' or
  * 'rock'), with `share`, how far onto it she's driven along her whole keel against her draught (what holds her),
  * `grip`, the same with the rocks (what stops her), and `ahead`, whether the water deepens ahead of her stem so she
- * may work off that way (never over a rock under her bow).
+ * may work off that way.
  */
 export function sounding(land, ship, draught) {
   const fx = Math.cos(ship.heading), fy = Math.sin(ship.heading), L = ship.plan.length;
@@ -45,12 +45,11 @@ export function sounding(land, ship, draught) {
   }
   // A rock awash, which her keel line may pass beside. It stands at the waterline, so however light she is she's on
   // it while she's over it: it stops her short and holes her, but she can work off it.
-  let rocks = 0, rockAhead = false;
+  let rocks = 0;
   for (const r of land.awashUnder(ship)) {
     const over = draught - r.depth;
     if (over <= 0) continue;
     rocks += over;
-    if (r.lx > 0) rockAhead = true;
     if (!worst || over > worst.over) worst = { over, lx: r.lx, ly: r.ly, x: r.x, y: r.y, bottom: 'rock' };
   }
   if (!worst) return null;
@@ -58,8 +57,15 @@ export function sounding(land, ship, draught) {
   worst.grip = Math.min(1, (on + rocks) / (KEEL.length * draught));
   worst.bottom ??= land.bottom(worst.x, worst.y);
   const stem = L / 2, look = stem + GROUND.look;
-  worst.ahead = !rockAhead && land.depth(ship.x + fx * look, ship.y + fy * look) > land.depth(ship.x + fx * stem, ship.y + fy * stem);
+  worst.ahead = floorAt(land, ship.x + fx * look, ship.y + fy * look) > floorAt(land, ship.x + fx * stem, ship.y + fy * stem);
   return worst;
+}
+
+/** How deep the water is at a world point, a rock standing there counted: shoaling to nothing toward its middle. */
+function floorAt(land, x, y) {
+  const d = land.depth(x, y);
+  const r = land.rockAt(x, y);
+  return r ? d * (1 - r.inside) : d;
 }
 
 /**

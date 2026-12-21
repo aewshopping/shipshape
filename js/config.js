@@ -29,30 +29,28 @@ export const atPace = (v) => v * PACE.speed / 25;
 /**
  * How deep a ship lies in the water, in the chart's depth (0 at the waterline; an island's bank shelves to about 0.38
  * where the open sea begins). Every hull draws one of three classes, so the shallows can be read in bands; her
- * draught then goes with her weight against her weight as built, to the power `lift` (guns and spars over the side
- * stand for lightening her of all she can spare, shot, casks and stores too, so a frigate's guns all over bring her
- * up by half), and grows as she floods, by `flood` of itself when her hold is full: her hull's whole depth.
+ * draught then goes with her weight against her weight as built (guns and spars over the side bring her up), and
+ * grows as she floods, by `flood` of itself when her hold is full: her hull's whole depth.
  */
 export const DRAUGHT = Object.freeze({
   shallow: 0.04,        // a rowing boat, gunboat or galley
   middling: 0.1,        // a sloop, brig or trawler
   deep: 0.18,           // a frigate, fluyt or ship of the line
-  lift: 2,
   flood: 1,
 });
 
 /**
- * Touching bottom (`Combat.#ground`): what holds her is the share of her draught by which she's driven onto it (her
- * keel's deepest point below the bottom, against her draught).
+ * Touching bottom (`Combat.#ground`): what holds her is the share of her draught by which she's driven onto it along
+ * her keel. However far on, she can always work off, the more slowly the further on she is (her freedom, 1 less that
+ * share, never below `least`): lightening her (guns over, the hold pumped) brings her up, and so frees her sooner.
  */
 export const GROUND = Object.freeze({
   brake: Object.freeze({ sand: 20, rock: 400 }), // speed lost a second for each share of her draught she's on it
-  hold: Object.freeze({ sand: 0.5, rock: 0.25 }), // driven on by more than this share, she lies fast until lightened...
-  creep: 3,             // ...lighter on it, she can still work off toward deeper water at up to this speed (none
-                        // at `hold`)...
-  warp: 1,              // ...and warp her head round at this share of her slowest turning
+  least: Object.freeze({ sand: 0.25, rock: 0.1 }), // her freedom, however far on she's driven
+  creep: 3,             // units a second she works off toward deeper water at, free...
+  warp: 1,              // ...and the share of her slowest turning she warps her head round at, free
   look: 4,              // units ahead of her stem she's sounded, to know whether the water deepens that way
-  oars: 2,              // a ship that turns on her oars backs water and pushes off: she lies fast only this much further on
+  oars: 2,              // a ship that turns on her oars backs water and pushes off: this much freer
   hurt: 10,             // units a second: running onto sand faster than this strains her seams...
   sand: 0.1,            // ...opening this share of a ram's leak at full speed
   pushDrag: 4,          // a shove dies away this fast a second while she's on the bottom

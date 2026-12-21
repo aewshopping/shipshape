@@ -286,9 +286,10 @@ Without tides, that's enough to make running aground a real and recoverable disa
   round a skerry) stop her short and hole her, and she hangs there until she's got off: no bouncing between rocks.
   What stands above the water (the land's edge, a skerry's face, later a cliff) is a wall: struck as a hull of
   endless weight, as today, she's stove in and loses her way into it, but with no bottom to hold her she's left free.
-* **Getting off.** Lightening (guns over, the hold pumped out) brings her draught up off the bottom. Driven only a
-  little way onto it, she can warp her head round and work off; driven far on, she lies fast until she's lightened.
-  Kedging and towing are deferred (the owner: optional).
+* **Getting off.** She can always warp her head round and work off toward deeper water, the more slowly the
+  further on she's driven (and on rock). Lightening (guns over, the hold pumped out) brings her draught up and so
+  frees her sooner, but is never required: a player can't tell how many guns would do it. Kedging and towing are
+  deferred (the owner: optional).
 * **Settling on the bottom.** A ship whose hold fills where the water is shallower than her hull is deep settles on
   the bottom instead of sinking: her flooded draught exceeds the depth, so she's aground, and the water stops at full
   (full, so the player sees plainly what has happened). She can't move or turn. She isn't sunk or struck: every gun
@@ -518,12 +519,14 @@ charting in tiles.
    beach slide, getting off by lightening); rock bottom (hanging) and walls above water; settling on the bottom in
    shallow water; the computer's fields by draught and the lead-line warning on the plotted course; then shoals in
    open water from the chart code. Kedging and towing are deferred. **Built**, all but the open-water shoals:
-   `DRAUGHT`, `GROUND`, `sounding` and `Combat.#ground`, `Ship.#onBottom`, `settled`, the AI's `fieldFor(draught)`,
-   `pilotOf(land, draught)` and `lighten`, and the banks painted in bands stepping at the draughts (see `CLAUDE.md`).
-   As built: the rocks awash are under a keel, not walls (only the land's edge and the skerries are); what holds her
-   is how far onto the bottom she's driven along her whole keel (so a ship touching at her forefoot lies lightly);
-   heaving her guns stands for lightening her of all she can spare (`DRAUGHT.lift`: a frigate's guns all over halve
-   her draught), and a ship that turns on her oars backs off from further on. The shoals are the recipe's bottom layer
+   `DRAUGHT`, `GROUND`, `sounding` and `Combat.#ground`, `Ship.#onBottom` and `freedom`, `settled`, the AI's
+   `fieldFor(draught)`, `pilotOf(land, draught)` and `workOff`, and the banks painted in bands stepping at the
+   draughts (see `CLAUDE.md`). As built: the rocks awash are under a keel, not walls (only the land's edge and the
+   skerries are); what holds her is how far onto the bottom she's driven along her whole keel (so a ship touching at
+   her forefoot lies lightly). **No ship lies fast** (the owner's call, after a first cut where one driven well on
+   couldn't move until lightened: a player couldn't know how many guns to heave, and swinging round already gave a
+   way off): she always warps round and creeps off toward deeper water, the more slowly the further on (and on rock),
+   quicker on oars; lightening her only frees her sooner. Only a settled ship can't move until pumped out. The shoals are the recipe's bottom layer
    (`CHART_VERSION` 2), drawn from their own stream, with the deployment check that every draught has a passage.
    Recoverable in principle, as settled: how readily by the bottom, the way she's got off, and the kind of ship (her
    draught, her weight to lighten). Measure it over a spread of codes.

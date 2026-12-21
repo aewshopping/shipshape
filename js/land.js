@@ -528,13 +528,14 @@ function cragAt(h, x, y) {
 function water(depth, clear, bottom) {
   if (depth >= clear) return null;
   const marks = [clear, DRAUGHT.deep, DRAUGHT.middling, DRAUGHT.shallow, 0];
-  // A step of tone at each draught, blended only over a little of the bands either side.
+  // A step of tone where the bank rises out of the open sea and at each draught, blended only over a little of the
+  // bands either side.
   let steps = 0;
-  for (let k = 1; k < marks.length - 1; k++) {
-    const w = EDGE * Math.min(marks[k - 1] - marks[k], marks[k] - marks[k + 1]);
+  for (let k = 0; k < marks.length - 1; k++) {
+    const w = EDGE * Math.min(k ? marks[k - 1] - marks[k] : Infinity, marks[k] - marks[k + 1]);
     steps += clamp01((marks[k] - depth) / w + 0.5);
   }
-  const s = steps / (marks.length - 2);
+  const s = steps / (marks.length - 1);
   return { c: mix(band('shoal', 0.5 + s * 3.4), bottom, s * s * 0.55), a: Math.min(1, 0.18 + s * 0.95) };
 }
 
