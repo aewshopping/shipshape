@@ -1,6 +1,6 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, knotsOf } from './config.js';
+import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, knotsOf } from './config.js';
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planDeployment } from './ai.js';
@@ -17,7 +17,7 @@ import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
-import { Island, placeIsland, surveyOf, CODE_MAX } from './chart.js';
+import { Island, placeIsland, surveyOf, windOf, CODE_MAX } from './chart.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
@@ -722,9 +722,13 @@ export class Game {
       layDefault(squadrons[team], this.zones[team]);
       this.ships.push(...squadrons[team]);
     }
-    // The wind, if the settings call for one: from a quarter of its own, the whole battle through. The swell,
-    // the smoke and the clouds go with it (toward +x when there's none to slow the ships).
-    this.wind = this.settings.wind ? Math.random() * Math.PI * 2 : null;
+    // The wind, if the settings call for one: from a quarter of its own, the whole battle through, the island's
+    // chart code's if there is one, so the same code meets the same weather. How hard it blows (`windSpeed`) is
+    // always `WIND.speed` (1) for now, and nothing reads it yet. The swell, the smoke and the clouds go with it
+    // (toward +x when there's none to slow the ships).
+    const weather = !this.settings.wind ? null : this.chartCode != null ? windOf(this.chartCode) : { from: Math.random() * Math.PI * 2, speed: WIND.speed };
+    this.wind = weather?.from ?? null;
+    this.windSpeed = weather?.speed ?? 0;
     for (const s of this.ships) s.wind = this.wind;
     const blow = (this.wind ?? Math.PI) + Math.PI;
     this.sea.blow = blow;

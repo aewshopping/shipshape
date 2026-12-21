@@ -140,6 +140,7 @@ export const SHY = Object.freeze({
 /** The wind, when the battle settings turn it on. */
 export const WIND = Object.freeze({
   cap: 0.7,             // the most it may take off any ship's sail speed, dead into it; the oars never feel it
+  speed: 1,             // how hard it blows, a share of the wind the rigs are rated in (`RIGS`): always 1 for now
 });
 
 /**

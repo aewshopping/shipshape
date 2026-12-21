@@ -8,7 +8,7 @@
 // island, in any browser, so a battle can be refought. No DOM here: it runs in Node with the rest of the rules.
 
 import { hash, clamp01, streamOf } from './util.js';
-import { TERRAIN, GUNS } from './config.js';
+import { TERRAIN, GUNS, WIND } from './config.js';
 import { hullPolygon } from './hitbox.js';
 
 /** Units of open water kept between the island (its shallows too) and every deployment and escape zone. */
@@ -181,6 +181,16 @@ export function recipeOf(code) {
     if (B.maxX - B.minX > SPAN_MAX.x || B.maxY - B.minY > SPAN_MAX.y) continue;
     if (land >= LAND.min && land <= LAND.max) return r;
   }
+}
+
+/**
+ * The wind a chart code brings, when the battle has one: where it blows from (`from`, radians) and how hard
+ * (`speed`, `WIND.speed`: always 1 for now). Drawn from a run of its own, the quarter first, so a strength drawn
+ * from the code later, after it, leaves every code's quarter where it was.
+ */
+export function windOf(code) {
+  const run = streamOf(code, 'wind');
+  return { from: run() * Math.PI * 2, speed: WIND.speed };
 }
 
 // ---------------------------------------------------------------- the chart

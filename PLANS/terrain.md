@@ -40,8 +40,9 @@ on a chart"), and crisp only in the small, with a few pixel crests. The land is 
    and flowers in the grass, shells on the sand, furrows in the ploughland, the white water round rocks, and the
    cliffs' faces. They're placed by hash on a world grid, as the crests are, so they need no storage.
 3. **Things with height, seen a little from the south** (`ISO` 0.35: a unit of height is drawn a third of a unit up
-   the screen). Trees, palms, firs, bushes and hedges, boulders and skerries, houses, the church, the battery, the
-   jetty and the wreck. Each is a sprite standing on its foot, its top raised by its height, its south faces showing,
+   the screen). Trees, palms, firs, bushes and hedges, boulders and skerries, houses, the church, the
+   jetty and the wreck. (A battery ashore would be drawn the same way, but it isn't terrain: see *Batteries are
+   forces, not terrain* below.) Each is a sprite standing on its foot, its top raised by its height, its south faces showing,
    its shadow cast short, down and to the right, multiplied over whatever it falls on. They're drawn nearest-last
    (by foot), with the men, before the ships.
 
@@ -68,7 +69,7 @@ toe is in white water.
 | Hedge bush | 2–2.5 | 11–14 | |
 | Cottage | 7–8 × 5 | 40 × 28 | |
 | Church | 15 × 7, tower 10 high | 80 × 40 | |
-| Battery | 24 square | 130 | about two-thirds of a frigate's length |
+| Battery (a force, not terrain) | 24 square | 130 | about two-thirds of a frigate's length |
 | Jetty | 14 × 2.4 | 77 × 13 | |
 | Frigate | 34 × 9.6 | 187 × 53 | |
 
@@ -93,9 +94,9 @@ by the painter and by the bottom layer (coral only in the tropics).
 ### When each part is made
 
 A map is **a chart code**, which makes a recipe (`recipeOf`): a list of features, among them a few fixed structures
-(say a village, a church, a battery and a jetty, each a kind, position and heading). The structures are features
-like any other: placed by a stream of their own (`streamOf(code, 'works')`) where the recipe's land suits them (a
-battery on a headland, a jetty in a bay), and checked with the rest of the recipe, so a poor place redraws from the
+(say a village, a church and a jetty, each a kind, position and heading). The structures are features like any
+other: placed by a stream of their own (`streamOf(code, 'works')`) where the recipe's land suits them (a church on
+rising ground, a jetty in a bay), and checked with the rest of the recipe, so a poor place redraws from the
 same stream. A hand-made map is simply a recipe written out, as `CLASSIC` is. Everything else is generated from the
 recipe when the battle is set up. Nothing is generated in response to scrolling.
 
@@ -103,7 +104,7 @@ recipe when the battle is set up. Nothing is generated in response to scrolling.
 next battle's code, the chart could be made there, or in a Worker if a phone needs it):
 
 1. **The chart.** Heights and the bottom for the whole map, from the recipe. The fixed structures are stamped into it:
-   a battery is land, a jetty is a thin hard obstacle, a harbour can be dredged. The rules need all of it at once:
+   a church is land, a jetty is a thin hard obstacle, a harbour can be dredged. The rules need all of it at once:
    grounding, line of fire, the AI's navigation fields and the deployment zones' checks can't wait for the player
    to scroll somewhere. A 1,400 × 1,000-unit map at a cell every half unit is 5.6 million numbers, about 22 MB as
    floats, or less as 16-bit (`Int16Array`, a tenth of a fathom a step).
@@ -249,8 +250,8 @@ Then:
   once per battle;
 * fields are cached on the island's survey (`Survey`, by its code, as the sea-room field already is) per **draught
   class** (three or four), and per target per turn, so a 16-ship battle computes a handful, not dozens. The
-  land-only parts depend on the code alone and could be made with the chart; the wind's cost (below) waits for the
-  battle's wind.
+  land-only parts depend on the code alone and could be made with the chart; so, since the code now sets the wind
+  too, could the wind's cost (below), whenever the battle has a wind.
 
 Later the cost of a cell can include the **wind**: beating to windward takes longer, so the cost is 1 / `windKept`
 on that heading. That makes the AI seek sea room and fear a lee shore, which is the age of sail in one rule.
@@ -337,8 +338,16 @@ battle can be refought or a code passed to a friend.
   a `Survey` each), not as "the" island; the painted one's canvases are handed on to the next island, not cast off.
   Every grid this plan adds (the bottom, the navigation fields) is kept on the survey the same way.
 * **The code fixes the battlefield.** The island, where it lies off the battle, and the bearing the fleets meet on
-  all come from the code, so the same code is the same battle to refight. The wind stays its own roll, and the
-  gunnery and the crews stay truly random.
+  all come from the code, so the same code is the same battle to refight. The gunnery and the crews stay truly
+  random.
+* **The code fixes the weather.** With a wind blowing (the Wind button), where it blows from and how hard come from
+  the code's own `wind` stream (`windOf(code)`, built): the same code meets the same wind. Its **speed** is always 1
+  for now (`WIND.speed`; the rigs' slowing, `RIGS`, is rated in that one wind, and `game.windSpeed` holds it, read by
+  nothing yet). In future it could vary: a strength drawn from the same stream after the quarter, so no code's quarter
+  moves (a new chart version, since it changes how the code's battles sail), or a Muster choice joining the code
+  (`48213-W2`). A stronger wind would scale how much a ship's sail speed falls off into it and, with a lee shore, how
+  hard it drives her onto it; a light one would favour the oared hulls. Whether a wind blows at all stays a setting,
+  not part of the code. On the open sea, with no island and no code, the wind is still a roll.
 * **Exact everywhere.** The noise hashes whole numbers, so it's exact in any browser. The lobes' falloff should
   avoid `Math.exp` and the like (which may differ in the last digit between browsers, and so, very rarely, flip a
   cell of the shore on another device): a polynomial is exact.
@@ -375,10 +384,19 @@ the highest of them: several islands or a coastline are then a recipe, not new c
    warning on the plotted course. Measure it over a spread of codes.
 3. **Land blocks shot** (built). Ball against land, `bears` and the AI's `shotValue` with line of sight.
 4. **The navigation field.** Fields per draught class, kept on each code's survey; wind-aware cost.
-5. **Extras, as wanted.** Batteries ashore that fire (they're ships that don't move, with the same rules; where
-   they stand is a feature of the recipe), the wind shadow under high land (from the chart and the battle's wind),
-   castaways washing ashore, tides (the state of the tide could be drawn from the code's own stream, or stay a roll
+5. **Extras, as wanted.** The wind shadow under high land (from the chart and the code's wind), a wind of more than
+   one strength (above), castaways washing ashore, tides (the state of the tide drawn from the code's own stream,
    like the wind).
+
+### Batteries are forces, not terrain
+
+A battery ashore fires, is fired on, has a crew, belongs to a side and can be stormed: it's an active force, like a
+ship that doesn't move, not a kind of terrain. So it isn't a terrain type, a feature of the recipe or part of the
+chart code, and it's planned separately, with the ships and the sides: how it's mustered and placed (as a side's
+force, chosen on the Muster screen or in the shipyard, not rolled with the island), how it's built, fought and taken
+(the same rules as a ship wherever they fit: guns, crew, damage, striking, the AI). The terrain plan only gives it a
+place to stand: the chart can say where ground suits one (a headland over the water, a flat point), and a battery
+placed there is land to a hull and stops shot as the island does.
 
 ## Questions for you
 
@@ -387,5 +405,4 @@ the highest of them: several islands or a coastline are then a recipe, not new c
   *fair information*. My suggestion is no, not at first: everything stays visible and land only blocks shot.
 * Is grounding recoverable within the battle (kedging, lightening), or near enough fatal? I'd make it recoverable:
   it's more interesting and it suits the period.
-* Should the chart code fix the wind as well (where it blows from), so a battle fought again by its code meets the
-  same weather? Today the wind is its own roll; with a lee shore and wind-aware navigation it would matter more.
+* Should a wind's strength (always 1 today) come from the code, or be chosen on the Muster screen?

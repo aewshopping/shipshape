@@ -497,8 +497,10 @@ code is expected to match it.
   each big flash (`Effects.drawGlow`, `GLOW`), both additive (`'lighter'`). Clouds' shadows and the swell are fainter
   (`MOON_SHADE`, `SWELL_MOON`). The panels' crew portraits stay in daylight colours (`portrait` paints a day sheet
   once for them all).
-* **Wind** (`settings.wind`, `WIND` in `config.js`). `#setupBattle` gives the battle a random `game.wind` (where it
-  blows from, radians; null when off) and every ship `ship.wind`. `windKept(stats, from, heading)` (`movement.js`)
+* **Wind** (`settings.wind`, `WIND` in `config.js`). `#setupBattle` gives the battle a `game.wind` (where it
+  blows from, radians; null when off; with an island, the chart code's, `windOf(code)`, else a roll) and every ship
+  `ship.wind`. How hard it blows (`game.windSpeed`, `WIND.speed`) is always 1 for now and nothing reads it yet: the
+  rigs' slowing is rated in that one wind. `windKept(stats, from, heading)` (`movement.js`)
   is the share of her sail speed she keeps, by her rig's `close` and `foul` (`RIGS`); `ship.topSpeedAt(heading)`
   applies it to the sail only, never her oars (`topSpeed` is `topSpeedAt(null)`, no wind). `commandFromUV` holds
   her end-of-turn speed to what she can make on the heading she ends on, so the fan, the ghost, the AI and the fleet
@@ -538,7 +540,9 @@ code is expected to match it.
   painter's seeds), checked and redrawn until it makes a fair island, so a code is the same island in any browser:
   keep it so (no `Math.exp`, trigonometry or `Math.hypot` deciding anything in a new recipe; a new feature draws from
   a stream of its own, and a change that alters old codes' islands bumps `CHART_VERSION`). The code also lays out the
-  field (`game.placing`: the bearing the zones lie on, then `placeIsland`), so it's the same battle to fight again.
+  field (`game.placing`: the bearing the zones lie on, then `placeIsland`) and the wind (`windOf`, its own stream),
+  so it's the same battle to fight again. Batteries ashore, when they come, are forces, not terrain: never part of the
+  recipe or the code (`PLANS/terrain.md`).
   `CLASSIC` is the first island as a recipe (`surveyOf()` with no code), kept to prove changes leave it bit for bit
   the same. The island is two things. **The rules' island** (`chart.js`, `TERRAIN` in `config.js`): a `Survey`
   (`surveyOf(code)`, the last two kept) holds its heights (`chart`, a grid every unit, 20 to 90 ms), its rocks

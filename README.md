@@ -111,7 +111,8 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 * **Weather.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
   throws a warm light about her quarterdeck, and the guns' flashes light up the smoke. The rules are the same by
   night.
-* **Wind** (off to begin with). A wind blows from a quarter of its own each battle, the same all battle; the swell,
+* **Wind** (off to begin with). A wind blows from a quarter of its own each battle (with an island, the island's
+  chart chooses it), the same all battle; the swell,
   the smoke and the clouds go with it. A square-rigger heading within six points (67°) of it loses speed, up to
   70% heading straight into it; a lateen rig is slowed only within 55° (60% at worst), a fore-and-aft rig within 45°
   (53%). Oars never feel it. An arrow under the enemy's card, at the top right, always points the way it blows. While
@@ -120,7 +121,7 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
 * **Island** (off to begin with). A tropic island lies off the battle, beside the two fleets and clear of where they
   deploy: a reef and shallows, a beach, palms, jungle and granite heights. Each is made from its **chart**, a number
   shown beside it: the same chart always gives the same island, rocks and field (where it lies and the bearing the
-  fleets meet on). A new chart is drawn for each battle; type one (the report names each battle's) to fight on it
+  fleets meet on), and, with **Wind** on, the same wind. A new chart is drawn for each battle; type one (the report names each battle's) to fight on it
   again, or tap the die for another. See **The island** below.
 
 ### Ships
