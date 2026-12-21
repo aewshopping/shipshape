@@ -269,6 +269,33 @@ when the water under her keel is deeper than her draught again. That can happen 
 
 Without tides, that's enough to make running aground a real and recoverable disaster.
 
+### The shallows, as settled with the owner
+
+* **Depth is smooth; draughts come in three classes.** The chart is already a smooth height, and below the waterline
+  that height is the depth: every island has a sloping bank, 30 to 120 units from the beach to open water. Grounding
+  compares the depth under a few points of her keel with her draught each step: the same lookup whether the depths
+  are smooth or stepped, skipped in open water by the island's box. What a smooth gradient would cost is
+  legibility, so the hulls draw water in three classes: **shallow** (rowing boat, gunboat, galley), **middling**
+  (sloop, brig, trawler) and **deep** (frigate, fluyt, ship of the line), and the shallows are painted in bands at
+  those depths, so a band means "a ship of this class grounds here". Her draught still grows as she floods and
+  shrinks as guns and spars go over the side, on top of her class, so heaving the guns over can float her off.
+* **You stick on what's under your keel, and strike what stands above the water.** Sand and mud under her keel
+  ground her: her way dies over a length or so, the faster the further onto it she's run, and she comes to a stop,
+  aground, hurt only if she struck hard. So she slides up onto a beach rather than crashing into it; the hard push
+  at the waterline stays only as a backstop. Rock and coral under her keel (a reef, rocks awash, the rock shelving
+  round a skerry) stop her short and hole her, and she hangs there until she's got off: no bouncing between rocks.
+  What stands above the water (the land's edge, a skerry's face, later a cliff) is a wall: struck as a hull of
+  endless weight, as today, she's stove in and loses her way into it, but with no bottom to hold her she's left free.
+* **Getting off.** Lightening (guns over, the hold pumped out) brings her draught up off the bottom. Driven only a
+  little way onto it, she can warp her head round and work off; driven far on, she lies fast until she's lightened.
+  Kedging and towing are deferred (the owner: optional).
+* **Settling on the bottom.** A ship whose hold fills where the water is shallower than her hull is deep settles on
+  the bottom instead of sinking: her flooded draught exceeds the depth, so she's aground, and the water stops at full
+  (full, so the player sees plainly what has happened). She can't move or turn. She isn't sunk or struck: every gun
+  still fires (her deck is taken as flat and dry), she still counts for her side and fights on, and she can be
+  boarded, taken or strike like any ship. Her people plug and pump, and once her draught comes up off the bottom
+  she floats again. Lying there she is a hull that never gives, in the way of every other ship.
+
 ### A new movement system? No: an extension
 
 The ship model doesn't change. A plotted course is still `poseAt` (a speed and a turn over three seconds). The chart
@@ -487,11 +514,13 @@ charting in tiles.
 4. **The navigation field** (built). One field over the map a place, kept with the battle's land; `evaluate`'s
    range terms going round land, and the run for the map's edge. Undecided duels among islands fell from about
    1 in 6 to 1 in 18. Still to do: per draught class once there are draughts, and the wind's cost.
-5. **Shoals and grounding** (next). The recipe's bottom layer (`CHART_VERSION` 2), with shoals drawn from their own
-   stream; the deployment check that every draught has a passage, part of the code's layout; draught per hull,
-   grounding by bottom, aground, getting off (lightening first, then kedging and towing), the lead-line warning on
-   the plotted course. Recoverable in principle, as settled: how readily by the bottom, the way she's got off, and
-   the kind of ship (her draught, her weight to lighten, her hands for the capstan). Measure it over a spread of codes.
+5. **Shoals and grounding** (next), in this order (as settled, above): draught classes and grounding on sand (the
+   beach slide, getting off by lightening); rock bottom (hanging) and walls above water; settling on the bottom in
+   shallow water; the computer's fields by draught and the lead-line warning on the plotted course; then shoals in
+   open water from the chart code. Kedging and towing are deferred. The shoals are the recipe's bottom layer
+   (`CHART_VERSION` 2), drawn from their own stream, with the deployment check that every draught has a passage.
+   Recoverable in principle, as settled: how readily by the bottom, the way she's got off, and the kind of ship (her
+   draught, her weight to lighten). Measure it over a spread of codes.
 6. **More map kinds**: shoals, a lee shore, a strait, each a recipe-maker of features.
 7. **Extras, as wanted.** The wind shadow under high land (from the chart and the code's wind), a wind of more than
    one strength (above), castaways washing ashore, tides (the state of the tide drawn from the code's own stream,
