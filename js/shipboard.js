@@ -519,16 +519,20 @@ export class Shipboard {
   /**
    * Where gun `g` is as her swabbers shove it over the side, in her frame, and
    * which way they shove (`out`, ±1 across her): from her port (or, dismounted,
-   * where she lies inboard of it) to just beyond her rail, a bow gun run out
-   * over whichever side it stands nearer.
+   * where she lies inboard of it) to beyond her rail, a bow gun run out over
+   * whichever side it stands nearer. The first of the work (`HEAVE.knee`) only
+   * gets her halfway to the rail; then she's run out and tips over.
    */
   heaveAt(g) {
     const out = Math.sign(g.y) || 1;
     const wreck = g.heave?.wreck ?? !g.working;
     const x = g.side === BOW && wreck ? g.x - HEAVE.wreck : g.x;
     const y0 = g.side !== BOW && wreck ? g.y - out * HEAVE.wreck : g.y;
-    const y1 = out * (this.plan.halfWidth(x) + HEAVE.clear);
-    return { x, y: lerp(y0, y1, g.heave?.f ?? 0), out };
+    const rail = out * this.plan.halfWidth(x);
+    const half = lerp(y0, rail, 0.5);
+    const f = g.heave?.f ?? 0;
+    const y = f < HEAVE.knee ? lerp(y0, half, f / HEAVE.knee) : lerp(half, rail + out * HEAVE.clear, (f - HEAVE.knee) / (1 - HEAVE.knee));
+    return { x, y, out };
   }
 
   /**

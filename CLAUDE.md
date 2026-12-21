@@ -228,7 +228,7 @@ code is expected to match it.
   two-player orders) is applied in `beginTurn` by `board.heaveOver`: each gun is cast loose (`g.heave = { f, wreck }`,
   `working` false, so nothing fires, loads or mans it) and `#assign` gives it `HEAVE.crew` `swabber`s (duty `swabbers`)
   just after the helm, standing inboard of it (`#swabberSpot`), who shove it out (`#shove`, `heaveAt`: from her port,
-  or where a dismounted one lies, to beyond her rail) in `HEAVE.time` by its mass. Then `g.over`, `board.overboard`++
+  or where a dismounted one lies, halfway to her rail over the first `HEAVE.knee` of the work, then beyond it) in `HEAVE.time` by its mass. Then `g.over`, `board.overboard`++
   and a `heaved` notice (a splash). `Ship.step` then sets `ship.stats` to `lightened(ship.built, gone)`
   (`shipyard.js`): her acceleration by mass, her turning by load, her top speed unchanged. The condition panel's gun
   tiles are buttons (`#tapGun`, `#asking`: the `.heave-ask` row, Yes or No; `deck.orders.heave`); `belayHeave` drops

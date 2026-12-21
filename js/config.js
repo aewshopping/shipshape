@@ -446,7 +446,9 @@ export const HEAVE = Object.freeze({
   time: 5,              // seconds for two whole men to shove a medium gun over; a gun of other weight by her mass
   behind: 1.3,          // deck units inboard of the gun the swabbers stand to push
   wreck: 1.5,           // deck units inboard of her port a dismounted gun lies, where they start to shove it from
-  clear: 0.6,           // deck units outboard of her rail the gun is run to before she drops
+  clear: 1.5,           // deck units outboard of her rail the gun is run to before she drops: her breech just over it
+  knee: 0.6,            // share of the work (a turn's, for two men and a medium gun) that brings her only halfway to her
+                        // rail, the heavy part, slewing her round on her trucks; the rest runs her out and over
 });
 
 /**
