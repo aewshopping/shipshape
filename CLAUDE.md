@@ -152,7 +152,9 @@ code is expected to match it.
   it starves every duty below it (above the muskets, nobody fires one). A man with no task counts as an idler
   (`dutyOf`), and a transfer takes idlers first. `muskets` likewise has a post for every hand (`plan.rail`, rank
   behind rank from the rail facing the enemy across her deck, `#railSpots`; packed closer on a deck too small), so
-  moved up it starves the duties below it too: no duty is a catch-all but the one the captain puts last.
+  moved up it starves the duties below it too. Hands are dealt out once, from the head of the list down, and never
+  go back up it: whichever of these two stands higher takes everyone left there, and a duty below both gets nobody
+  (with no enemy to face, the muskets offer no posts and the hands pass on down).
 * **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
   card turns it), headed by her name, her kind (`classOf`, `setNames`), her speed in knots (`knotsOf`, `KNOT`) and,
   on a phone where the panel hides the cards, the wind's arrow (`.deck-wind`), and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
