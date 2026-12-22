@@ -5,7 +5,8 @@
 //
 // A man's look comes from his number, never his job: his hat (a cap, a straw
 // hat or his own hair), his hair and his skin; his side's jersey with its white
-// stripe; the captain's cocked hat, gold epaulettes and coat. The surgeons'
+// stripe; the captain's cocked hat, gold epaulettes and coat, and an admiral's
+// broader ones, on a coat with no stripe and gold buttons. The surgeons'
 // work shows too: a wooden leg, or two. His job only says how he stands
 // (ShipArt picks the attitude): walking with a jerky two-step gait, heaving on
 // a tackle or a pump brake, ramming home, kneeling at a leak or a fallen man,
@@ -40,6 +41,12 @@ const FRONT = {
   load: ['..hhh.i.', '..fff.m.', '.jjjjfm.', '.fwwwjm.', '..jjj.m.', '..ttt...', '..t.t...', '..k.k...'],
   sit: ['.....', '.....', '.hhh.', '.fff.', 'jjjjj', 'fwwwf', 'ttttt', 'k...k'],
   row: ['.....', '.....', '.hhh.', '.fff.', 'jfjfj', 'jwwwj', 'ttttt', 'k...k'],
+  // Leaping a gap, arms flung up and legs wide.
+  leap: ['.f...f..', '.jhhhj..', '.jfffj..', '..jjj...', '..www...', '.ttttt..', '.t...t..', 'k.....k.'],
+  // Shimmying along a rope that runs up or down the screen, hanging beneath it (`HANG`): head foremost toward us,
+  // face up, hands and heels to it by turns.
+  shimmy1: ['...k....', '..tk....', '..tt....', '..www...', '.jjjjj..', '.fjjjf..', '..fff...', '..hhh...'],
+  shimmy2: ['........', '...k....', '..ttt...', '..www...', '..jjj...', '.jfffj..', '.fhhhj..', '...f....'],
 };
 // Side on, facing to the right; the left is the same, flipped.
 const SIDE = {
@@ -60,7 +67,14 @@ const SIDE = {
   load: ['..hhh.i.', '..aff.m.', '..jjjfm.', '..www.m.', '..jjj...', '..tt....', '..tt....', '..kkk...'],
   sit: ['........', '........', '..hhh...', '..aff...', '..jjj...', '..wwf...', '..tttt..', '.....kk.'],
   row: ['........', '........', '.hhh....', '.aff....', '..jjj...', '..wwf...', '..tttt..', '.....kk.'],
+  leap: ['.....f..', '..hhhj..', '..aff...', '.fjjj...', '..www...', '.tttt...', 'kt...t..', '......k.'],
+  // Hanging beneath a rope that runs across the screen, head foremost: heels hooked over it behind him, hands ahead,
+  // now stretched out along it, now drawn up.
+  shimmy1: ['k.....f.', '.t...j..', '.tt.jj..', '..ttwjff', '...jwjff', '......hh', '........', '........'],
+  shimmy2: ['..k.f...', '..t.j...', '.tt.jj..', '.tttwjff', '...jwjff', '......hh', '........', '........'],
 };
+/** The attitudes of a man on a rope, and the row of his picture the rope runs along when it lies across the screen. */
+const HANG = { shimmy1: 1, shimmy2: 1 };
 /** Every attitude, in the atlas's order. */
 export const FRAMES = Object.keys(FRONT);
 const FRAME = Object.fromEntries(FRAMES.map((f, i) => [f, i]));
@@ -70,7 +84,9 @@ const VIEW = Object.fromEntries(VIEWS.map((v, i) => [v, i]));
 // The fallen, lying along the deck (8 by 3), head to the right, or flipped.
 const DEAD = ['....h...', 'kttjwjfh', 'k.tjwjff'];
 const LOOKS = 12;
-const CAPTAIN = LOOKS; // the last look of each side
+const CAPTAIN = LOOKS; // the last looks of each side: a captain's
+const ADMIRAL = LOOKS + 1; // and her admiral's
+const ALL_LOOKS = LOOKS + 2;
 const WOUNDS = 3;      // none, a wooden leg, two
 const TEAMS = ['player', 'enemy'];
 const TEAM_RAMP = { player: 'blue', enemy: 'red' };
@@ -119,6 +135,30 @@ function captainRows(view, rows) {
   return out.map((r) => r.join(''));
 }
 
+/**
+ * An admiral's figure on his captain's: his epaulettes twice as broad, out
+ * beyond his shoulders, and gold buttons down the front of a coat all of one
+ * colour, his side's, with none of the white of a sailor's jersey. His hat is plain black.
+ */
+function admiralRows(view, rows) {
+  const out = captainRows(view, rows).map((r) => [...r.replace(/w/g, 'j')]);
+  const head = out.findIndex((r) => r.includes('h'));
+  const sh = out.findIndex((r, j) => j > head + 1 && r.includes('g'));
+  if (sh < 0) return out.map((r) => r.join(''));
+  const row = out[sh];
+  const l = row.indexOf('g');
+  if (view === 'right') {
+    row[l + 1] = 'g'; // over the near shoulder
+    if (out[sh + 1][l + 2] === 'j') out[sh + 1][l + 2] = 'g'; // his lapel
+  } else {
+    const r = row.lastIndexOf('g');
+    if (l > 0 && row[l - 1] === '.') row[l - 1] = 'g';
+    if (r > l && r < CELL - 1 && row[r + 1] === '.') row[r + 1] = 'g';
+    if (view === 'front') for (const j of [sh + 1, sh + 2]) if (out[j]?.[3] === 'j') out[j][3] = 'g';
+  }
+  return out.map((r) => r.join(''));
+}
+
 /** Which columns of the cell his wooden leg stands in, for a view: his right leg (the leading one side on). */
 const PEG = { front: (i) => i <= 2, back: (i) => i >= 4, right: (i) => i >= 3 };
 
@@ -126,6 +166,7 @@ const PEG = { front: (i) => i <= 2, back: (i) => i >= 4, right: (i) => i >= 3 };
 function pegRows(view, rows, wounds) {
   if (!wounds) return rows;
   const out = rows.map((r) => [...r]);
+  if (rows.hanging) return rows.map((r) => r.replace(/k/g, 'p')); // his heels are over the rope, wherever in the picture they are
   const leg = wounds >= 2 ? () => true : PEG[view];
   for (let j = 6; j < CELL; j++) {
     for (let i = 0; i < CELL; i++) {
@@ -142,7 +183,7 @@ function pegRows(view, rows, wounds) {
 function lookColours(team, look) {
   const T = TEAM_RAMP[team];
   const base = { w: ['white', 4], k: ['ink', 0], g: ['gold', 2], p: ['wood', 3], c: ['white', 5], i: ['iron', 2], m: ['wood', 2], r: ['wood', 4] };
-  if (look === CAPTAIN) return { ...base, h: ['ink', 0], a: ['white', 3], f: ['skin', 3], j: [T, 0], t: ['white', 4] };
+  if (look >= CAPTAIN) return { ...base, h: ['ink', 0], a: ['white', 3], f: ['skin', 3], j: [T, 0], t: ['white', 4] };
   const skins = [3, 2, 1, 4];
   const hairs = [['ink', 0], ['hair', 0], ['wood', 3], ['hair', 1], ['white', 2], ['wood', 1]];
   const caps = [['blue', 1], ['red', 1], ['gold', 2], ['green', 0], ['white', 4], ['fire', 1]];
@@ -175,7 +216,7 @@ onRelight(() => {
 /** The crew atlas painted with `ramps`, as a canvas of its own. */
 function paintCrew(ramps) {
   const cols = VIEWS.length * FRAMES.length + 2;
-  const rows = TEAMS.length * (LOOKS + 1) * WOUNDS;
+  const rows = TEAMS.length * ALL_LOOKS * WOUNDS;
   const w = cols * CELL;
   const h = rows * CELL;
   const words = new Uint32Array(w * h);
@@ -186,15 +227,20 @@ function paintCrew(ramps) {
     words[y * w + x] = word(ramp[Math.max(0, Math.min(ramp.length - 1, t))]);
   };
   TEAMS.forEach((team, ti) => {
-    for (let look = 0; look <= LOOKS; look++) {
+    for (let look = 0; look < ALL_LOOKS; look++) {
       const C = lookColours(team, look);
       for (let wounds = 0; wounds < WOUNDS; wounds++) {
         const y0 = rowOf(team, look, wounds) * CELL;
         VIEWS.forEach((view, vi) => {
           const base = view === 'left' ? 'right' : view;
           FRAMES.forEach((f, fi) => {
-            let r = base === 'front' ? FRONT[f].map(pad) : base === 'back' ? backOf(FRONT[f]) : SIDE[f].map(pad);
+            let r = base === 'right' ? SIDE[f].map(pad)
+              : base === 'front' ? FRONT[f].map(pad)
+              : f in HANG ? [...FRONT[f]].reverse() // on a rope running up the screen he's the other way up, his face to the sky still
+              : backOf(FRONT[f]);
+            if (f in HANG) r = Object.assign(r, { hanging: true });
             if (look === CAPTAIN) r = captainRows(base, r);
+            else if (look === ADMIRAL) r = admiralRows(base, r);
             r = pegRows(base, r, wounds);
             const x0 = (vi * FRAMES.length + fi) * CELL;
             for (let j = 0; j < CELL; j++) {
@@ -224,12 +270,12 @@ function paintCrew(ramps) {
 /** His row of the atlas. */
 function rowOf(team, look, wounds) {
   const ti = Math.max(0, TEAMS.indexOf(team));
-  return (ti * (LOOKS + 1) + look) * WOUNDS + Math.min(WOUNDS - 1, wounds);
+  return (ti * ALL_LOOKS + look) * WOUNDS + Math.min(WOUNDS - 1, wounds);
 }
 
-/** His look's number: the captain's own, or a sailor's from his number. */
+/** His look's number: an admiral's, the captain's own, or a sailor's from his number. */
 export function lookOf(c) {
-  return c.captain ? CAPTAIN : (c.id * 7 + 3) % LOOKS;
+  return c.admiral ? ADMIRAL : c.captain ? CAPTAIN : (c.id * 7 + 3) % LOOKS;
 }
 
 /** The view nearest to an angle on the screen (0 facing right, π/2 facing down at us), holding `last` until he's turned well past it. */
@@ -255,6 +301,15 @@ export function drawMan(ctx, c, x, y, d, view, frame) {
   const col = (VIEW[view] * FRAMES.length + FRAME[frame]) * CELL;
   const ax = view === 'left' ? 4.5 : 3.5;
   ctx.drawImage(cv, col, row, CELL, CELL, Math.round(x - ax * d), Math.round(y - CELL * d), CELL * d, CELL * d);
+}
+
+/**
+ * Stamp a man hanging beneath a rope, the place on it he's at (x, y): `view`
+ * is the way he's going, head foremost (the rope itself is drawn over him).
+ */
+export function drawHanging(ctx, c, x, y, d, view, frame) {
+  const upright = view === 'front' || view === 'back';
+  drawMan(ctx, c, x, y + (upright ? CELL / 2 : CELL - HANG[frame] - 0.5) * d, d, view, frame);
 }
 
 /** Stamp a man lying along the deck, his middle at (x, y), head to the right or (`flip`) the left. */
@@ -295,7 +350,7 @@ export function portrait(c) {
   else {
     const cv = paintCrew(DAY);
     const all = [];
-    for (const team of TEAMS) for (let l = 0; l <= LOOKS; l++) for (let w = 0; w < WOUNDS; w++) all.push([team, l, w]);
+    for (const team of TEAMS) for (let l = 0; l < ALL_LOOKS; l++) for (let w = 0; w < WOUNDS; w++) all.push([team, l, w]);
     sitFor(cv, all);
     cv.width = cv.height = 0;
   }

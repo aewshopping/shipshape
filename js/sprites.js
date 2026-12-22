@@ -38,8 +38,15 @@ let R = RAMPS; // the ramps being painted with
 const SHIP_CELL = Object.freeze({ w: 232, h: 112, ox: 116, oy: 56 });
 /** The frigate's rig's picture: the three masts with their yards, sails and braces. */
 const RIG_CELL = Object.freeze({ w: 132, h: 84, ox: 75, oy: 42 });
-/** How many forms' pictures are kept at once; the one longest undrawn is let go to make room (a battle has at most six). */
+/**
+ * How many forms' pictures are kept at once: past that, any not drawn for
+ * `LOOKS_IDLE` milliseconds are let go. A battle may have more forms than
+ * that about (every hull at every length), and one still being drawn is never
+ * let go, or a big mixed fleet would have its pictures painted afresh every
+ * frame.
+ */
 const LOOKS_KEPT = 8;
+const LOOKS_IDLE = 5000;
 /** A gun, her muzzle toward +x, her trunnions at (ox, oy). */
 export const GUN_CELL = Object.freeze({ w: 16, h: 8, ox: 7, oy: 4 });
 /**
@@ -61,12 +68,34 @@ export function floodStage(frac) {
 
 /** How high the water stands over her deck at look `k`, on the scale of `floodsAt`. */
 export const floodLimit = (k) => (k ? (FLOOD_STAGES[k - 1].step / 8) * 1.05 : -Infinity);
-export const SCAR = Object.freeze({ w: 16, h: 12, kinds: 6 });
-export const HOLE = Object.freeze({ w: 8, h: 8 });
+/**
+ * What shot does to her side, painted in three sizes to suit the ship: a
+ * frigate or near it, a middling hull (a sloop, a galley, a trawler) and a
+ * boat, where a frigate's scar would cover half her deck. For each, `from`,
+ * the least beam it's for; `scar`, the picture of a gap smashed through her
+ * rail (`rail` rows of it the gap itself, `half` its least half-width, `bits`
+ * the fewest pieces of plank strewn from it, up to `long` pixels long); and
+ * `hole`, how many pixels across a leak, a patch or a buried ball is.
+ */
+export const DAMAGE = Object.freeze([
+  { from: 8, scar: { w: 16, h: 12, rail: 4, half: 1.5, bits: 4, long: 4 }, hole: 8 },
+  { from: 5, scar: { w: 12, h: 9, rail: 3, half: 1.1, bits: 3, long: 3 }, hole: 6 },
+  { from: 0, scar: { w: 8, h: 6, rail: 2, half: 0.7, bits: 1, long: 2 }, hole: 4 },
+]);
+/** How many different scars there are of each size. */
+export const SCARS = 6;
+/** Which of the sizes of damage (`DAMAGE`) suits a ship's plan. */
+export const damageSize = (P) => DAMAGE.findIndex((d) => P.beam >= d.from);
 /** Her ensign, streaming aft and to port from its staff, whose foot is the picture's bottom right pixel; the staff stands at `at` (units) on her port quarter, clear of the lantern. */
 export const ENSIGN = Object.freeze({ w: 18, h: 13, frames: 4, at: Object.freeze([0.4, -1.4]) }); // `at` forward of her stern, and to port
 /** Her pennant, streaming aft from the main masthead, its hoist at the right, its middle row at `mid`. */
 export const PENNANT = Object.freeze({ w: 30, h: 7, frames: 4, mid: 3 });
+/**
+ * An admiral's own colours, flown beside hers by the ship he sails in: his
+ * broad pennant from the main masthead, twice as long as hers, and his flag
+ * on a staff at her starboard quarter, the ensign's fellow.
+ */
+export const BROAD_PENNANT = Object.freeze({ w: 60, h: 13, frames: 4, mid: 6 });
 export const BOAT_PENNANT = Object.freeze({ w: 12, h: 3, frames: 4 });
 export const MARK = Object.freeze({ w: 8, h: 8 });
 /** A ship left to her captain: a ship's wheel beside her far-off mark. */
@@ -75,7 +104,7 @@ export const PUFF_SIZES = Object.freeze([3, 5, 7, 9, 11, 13, 15, 19, 23, 27, 31]
 export const PUFF_STAGES = 4;
 export const PUFF_CELL = 32;
 
-/** Each side's colours: her rail, ensign and pennant, and the canvas of her sails. */
+/** Each side's colours: her ensign and pennant, and the canvas of her sails. */
 export const TEAM_RAMP = Object.freeze({ player: 'blue', enemy: 'red' });
 export const SAIL_RAMP = Object.freeze({ player: 'canvas', enemy: 'dusk' });
 const TEAMS = Object.keys(TEAM_RAMP);
@@ -205,12 +234,12 @@ function pumpAt(dx, dy, turn, sx, sy) {
  * What her deck shows at pixel (i, j) of her picture, (lx, ly) of her own
  * frame, lit by a sun toward (sx, sy): [ramp, tone, bare] (bare: open
  * planking, where blood may soak in and the water spreads), or null for the
- * sea. `rail` is her side's ramp. `awash`: her hold all but full, water stands
+ * sea. `awash`: her hold all but full, water stands
  * in her hatch and under her grating. Her masts stand up through it; her sails
  * are her rig; the wheel, her guns and the shot by them stand on it upright
  * (shipArt.js). `P`: her plan.
  */
-function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
+function deckAt(P, i, j, lx, ly, sx, sy, awash = false) {
   const hw = P.halfWidth(lx);
   const LINES = P.lines;
   const DECK = P.deck;
@@ -236,7 +265,7 @@ function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
     const slope = (P.halfWidth(lx + 0.1) - P.halfWidth(lx - 0.1)) / 0.2;
     lean = (-slope * sx + Math.sign(ly) * sy) / Math.hypot(slope, 1);
   }
-  if (d < 0.2) return [rail, lean > 0.3 ? 3 : lean < -0.3 ? 1 : 2];
+  if (d < 0.2) return ['wood', lean > 0.3 ? 4 : lean < -0.3 ? 0 : 1]; // the cap of her rail: bare wood, her side told by her flags and her men
   if (d < 0.55) {
     // A gunport through her bulwark where each gun runs out, a bow gun's through her bow.
     if (lx - LINES.stern > 0.5) for (const gx of P.guns) if (Math.abs(lx - gx) < 0.32) return ['wood', 0];
@@ -484,11 +513,35 @@ function bareMask(P, S) {
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       const [lx, ly] = local(S, i, j);
-      const m = deckAt(P, i, j, lx, ly, 1, 0, 'blue');
+      const m = deckAt(P, i, j, lx, ly, 1, 0);
       if (m?.[2]) mask[j * w + i] = 1;
     }
   }
   return mask;
+}
+
+/** Where in her grating (or her hatch) the prisoners' white flags are put up through it, as shares of its length and breadth from its middle. */
+const FLAG_GAPS = [[-0.1, 0.16], [0.14, -0.3], [0.36, 0.12]];
+
+/**
+ * Where prisoners in her hold hold up their white flags, in units of her own frame: each at the middle of a dark
+ * pixel between the bars of her grating, so its stick comes up through a gap and never through the wood; by the
+ * open hatch on a ship with no grating, and amidships in an open boat.
+ */
+function gapsIn(P, S) {
+  const o = P.deck.grating ?? P.deck.hatch;
+  if (!o) return FLAG_GAPS.map(([u, v]) => [u * 3, v]);
+  const gaps = [];
+  for (let j = 0; j < S.h; j++) {
+    for (let i = 0; i < S.w; i++) {
+      const [lx, ly] = local(S, i, j);
+      if (Math.abs(lx - o.x) < o.l / 2 && Math.abs(ly) < o.w / 2 && deckAt(P, i, j, lx, ly, 1, 0)?.[0] === 'ink') gaps.push([lx, ly]);
+    }
+  }
+  return FLAG_GAPS.map(([u, v]) => {
+    const far = ([x, y]) => Math.hypot(x - o.x - u * o.l, y - v * o.w);
+    return gaps.reduce((a, g) => (far(g) < far(a) ? g : a), gaps[0] ?? [o.x + u * o.l, v * o.w]);
+  });
 }
 
 // ---------------------------------------------------------------- her rig
@@ -642,13 +695,14 @@ function fallenAt(P, dx, ly, m, side, sail) {
   const half = Math.max(0.12, 0.36 - 0.16 * t);
   if (Math.abs(across) < half && along < len) {
     if (along < 1.1 && hash(Math.floor(along * 5), Math.floor(across * 5), m.id) > 0.6) return ['wood', 1];
+    if (!sail) return hash(Math.floor(along * 3), Math.floor(across * 6), m.id + 3) > 0.8 ? ['dusk', 1] : across * side < 0 ? ['wood', 0] : ['ink', 0];
     return ['wood', across * side < 0 ? 4 : 2];
   }
   const ya = len * 0.62;
   const yh = m.yard * 0.8;
-  if (Math.abs(along - ya) < 0.2 && Math.abs(across) < yh) return ['wood', 3];
+  if (Math.abs(along - ya) < 0.2 && Math.abs(across) < yh) return sail ? ['wood', 3] : ['ink', 0];
   const u = (along - ya) / (len - ya);
-  if (u > 0 && u < 1 && Math.abs(across) < yh * (1 - 0.55 * u) + 0.3 * Math.sin(along * 3 + m.id)) {
+  if (sail && u > 0 && u < 1 && Math.abs(across) < yh * (1 - 0.55 * u) + 0.3 * Math.sin(along * 3 + m.id)) {
     if (hash(Math.floor(along * 1.6), Math.floor(across * 1.6), m.id + 7) > 0.93) return null;
     const fold = Math.sin(across * 2.1 + along * 0.8);
     return [sail, fold > 0.35 ? 3 : fold < -0.35 ? 1 : 2];
@@ -666,6 +720,12 @@ function fallenAt(P, dx, ly, m, side, sail) {
 function fallReach(P, side) {
   const k = P.lines.beam / FRIGATE_PLAN.lines.beam;
   return [2.4 * k, side * 9.2 * k];
+}
+
+/** The stump of a mast burnt through: the same, black. */
+function charredStumpAt(i, j) {
+  const m = stumpAt(i, j);
+  return m && (m[1] === 1 ? ['wood', 0] : ['ink', m[1] === 3 ? 1 : 0]);
 }
 
 /** The stump of a mast shot away: splintered, dark (9 by 9, its middle at 4, 4). */
@@ -726,49 +786,65 @@ function wreckAt(u, v) {
 /**
  * Where a ball smashed through her rail (starboard side down, port flipped):
  * a ragged gap, the broken plank ends bent in, and pieces of plank and
- * splinters flung across her deck. Each kind its own.
+ * splinters flung across her deck. Each kind its own, in a picture of size
+ * `Z` (`DAMAGE`).
  */
-function scarPixels(v) {
+function scarPixels(v, Z) {
   const px = new Map();
-  const put = (i, j, m) => { if (i >= 0 && i < SCAR.w && j >= 0 && j < SCAR.h) px.set(j * SCAR.w + i, m); };
+  const put = (i, j, m) => { if (i >= 0 && i < Z.w && j >= 0 && j < Z.h) px.set(j * Z.w + i, m); };
   const rnd = (n) => hash(v, n, 91);
-  const half = 1.5 + rnd(1) * 1.5;
+  const small = Z.w / 16; // how it compares with a frigate's
+  const mid = Z.w / 2 - 0.5;
+  const top = Z.h - Z.rail; // the first row of the rail
+  const half = Z.half + rnd(1) * 1.5 * small;
   // The gap through the rail and the dark of her side beyond it.
-  for (let j = 8; j < 12; j++) {
-    const jag = (rnd(10 + j) - 0.5) * 2;
-    for (let i = 0; i < SCAR.w; i++) if (Math.abs(i - 7.5) < half + jag + (j - 8) * 0.3) put(i, j, j > 9 ? ['ink', 0] : ['wood', 0]);
+  for (let j = top; j < Z.h; j++) {
+    const jag = (rnd(18 + j - top) - 0.5) * 2 * small;
+    for (let i = 0; i < Z.w; i++) if (Math.abs(i - mid) < half + jag + (j - top) * 0.3) put(i, j, j >= top + Z.rail / 2 ? ['ink', 0] : ['wood', 0]);
   }
   // The broken ends of her planking either side, bent inboard.
   for (const e of [-1, 1]) {
-    const i0 = Math.round(7.5 + e * (half + 1.5));
-    put(i0, 8, ['wood', 4]);
-    put(i0, 7, ['wood', 3]);
-    put(i0 - e, 6, ['wood', 4]);
+    const i0 = Math.round(mid + e * (half + 1.5 * small));
+    put(i0, top, ['wood', 4]);
+    put(i0, top - 1, ['wood', 3]);
+    if (Z.rail > 2) put(i0 - e, top - 2, ['wood', 4]);
   }
   // Planks and splinters strewn inboard.
-  const n = 4 + Math.floor(rnd(2) * 4);
+  const n = Z.bits + Math.floor(rnd(2) * 4 * small);
   for (let q = 0; q < n; q++) {
-    const x = 2 + rnd(20 + q) * 12;
-    const y = 1 + rnd(30 + q) * 6;
-    const len = 2 + Math.floor(rnd(40 + q) * 3);
+    const x = (2 + rnd(20 + q) * 12) * small;
+    const y = (1 + rnd(30 + q) * 6) * small;
+    const len = Math.min(Z.long, 2 + Math.floor(rnd(40 + q) * 3));
     const ang = (rnd(50 + q) - 0.5) * 2.2;
     for (let s = 0; s < len; s++) put(Math.round(x + Math.cos(ang) * s), Math.round(y + Math.sin(ang) * s), s === 0 ? ['wood', 1] : rnd(60 + q) > 0.5 ? ['wood', 5] : ['wood', 4]);
   }
   // The ball's gouge across the boards.
-  for (let s = 0; s < 3; s++) put(7 + Math.round((rnd(70) - 0.5) * 2), 7 - s, ['wood', 2]);
+  for (let s = 0; s < Z.rail - 1; s++) put(Math.floor(mid) + Math.round((rnd(70) - 0.5) * 2 * small), top - 1 - s, ['wood', 2]);
   return px;
 }
 
 /**
- * Holes in her deck plan below the waterline (8 by 8, the middle at 4, 4):
+ * Holes in her deck plan below the waterline (`size` pixels across, 8 on a frigate):
  * `leak`, a small round hole with the sea welling in it and a dark lip of
  * broken planking; `patch`, a square of plank nailed over one; `lodged`, a
  * ball buried in her planking.
  */
-function holeAt(kind, i, j) {
-  const dx = i - 3.5;
-  const dy = j - 3.5;
+function holeAt(kind, i, j, size) {
+  const dx = i - size / 2 + 0.5;
+  const dy = j - size / 2 + 0.5;
   const d = Math.hypot(dx, dy);
+  if (size < 8) {
+    // A smaller hull's: the same, with fewer pixels to draw it in.
+    const r = size / 2;
+    if (kind === 'patch') {
+      if (Math.abs(dy) > r - 1) return null;
+      if (Math.abs(dx) > r - 1 && Math.abs(dy) > r - 1.6) return ['wood', 1];
+      return ['wood', Math.abs(dx) > r - 1 ? 3 : 5];
+    }
+    if (d < 0.8) return kind === 'leak' ? ['sea', size > 4 ? 0 : 1] : ['iron', dx < 0 && dy < 0 ? 3 : 1];
+    if (d < r - 0.3) return kind === 'lodged' ? (d < 1.7 && size > 4 ? ['wood', 1] : null) : size > 4 && d < 1.7 ? ['sea', 2] : ['wood', 0];
+    return null;
+  }
   if (kind === 'leak') {
     if (d < 1.3) return ['sea', 0];
     if (d < 2.2) return ['sea', 2];
@@ -802,12 +878,15 @@ function ensignPixel(k, r, ph) {
  */
 function bakeColours() {
   const rowH = 14;
-  const w = ENSIGN.w * ENSIGN.frames + PENNANT.w * PENNANT.frames + BOAT_PENNANT.w * BOAT_PENNANT.frames + MARK.w + AUTO.w;
+  const w = ENSIGN.w * ENSIGN.frames * 2 + PENNANT.w * PENNANT.frames + BOAT_PENNANT.w * BOAT_PENNANT.frames + MARK.w * 2 + AUTO.w + BROAD_PENNANT.w * BROAD_PENNANT.frames;
   const atlas = canvas(w, (TEAMS.length + 1) * rowH);
   const ctx = atlas.getContext('2d');
   const pennantX = ENSIGN.w * ENSIGN.frames;
   const boatX = pennantX + PENNANT.w * PENNANT.frames;
   const markX = boatX + BOAT_PENNANT.w * BOAT_PENNANT.frames;
+  const autoX = markX + MARK.w * 2; // an admiral's mark is the second of the two
+  const flagX = autoX + AUTO.w;
+  const broadX = flagX + ENSIGN.w * ENSIGN.frames;
   const shadowY = TEAMS.length * rowH;
   for (let f = 0; f < ENSIGN.frames; f++) {
     const ph = (f / ENSIGN.frames) * TAU;
@@ -827,7 +906,22 @@ function bakeColours() {
         return [T, (k + r + f) % 5 ? 1 : 0];
       });
     });
-    paint(ctx, f * ENSIGN.w, shadowY, ENSIGN.w, ENSIGN.h, (i, j) => (px.has(j * ENSIGN.w + i) ? ['sea', 2] : null));
+    paint(ctx, f * ENSIGN.w, shadowY, ENSIGN.w, ENSIGN.h, (i, j) => (px.has(j * ENSIGN.w + i) ? ['shade', 0] : null));
+    // The admiral's flag, its fellow to starboard (so painted the other way up): gold all round its edge, and on it
+    // a gold anchor.
+    const anchor = ['...g...', '..ggg..', '...g...', 'g..g..g', '.ggggg.'];
+    const over = (j) => ENSIGN.h - 1 - j;
+    TEAMS.forEach((team, ti) => {
+      paint(ctx, flagX + f * ENSIGN.w, ti * rowH, ENSIGN.w, ENSIGN.h, (i, j) => {
+        const q = px.get(over(j) * ENSIGN.w + i);
+        if (!q) return i >= ENSIGN.w - 2 && j <= 1 ? ['gold', 2] : null; // its gilded staff
+        const [k, r] = q;
+        if (k === 0 || k === 15 || r === 0 || r === 8) return ['gold', (k + r + f) % 4 ? 2 : 3];
+        if (anchor[6 - r]?.[k - 4] === 'g') return ['gold', 3];
+        return [TEAM_RAMP[team], (k + r + f) % 5 ? 2 : 1];
+      });
+    });
+    paint(ctx, flagX + f * ENSIGN.w, shadowY, ENSIGN.w, ENSIGN.h, (i, j) => (px.has(over(j) * ENSIGN.w + i) ? ['shade', 0] : null));
   }
   TEAMS.forEach((team, ti) => {
     const T = TEAM_RAMP[team];
@@ -841,6 +935,25 @@ function bakeColours() {
         const v = j - (PENNANT.mid - 1 + dy);
         if (v < 0 || v >= wide) return null;
         return [T, v === 0 ? 3 : (k + f * 2) % 9 < 5 ? 1 : 2];
+      });
+    }
+    // The admiral's: broad at the hoist and swallow-tailed, his side's colour between borders of gold, a white
+    // field at the hoist with a gold star on it, and gold stars down the fly.
+    for (let f = 0; f < BROAD_PENNANT.frames; f++) {
+      const ph = (f / BROAD_PENNANT.frames) * TAU;
+      paint(ctx, broadX + f * BROAD_PENNANT.w, y, BROAD_PENNANT.w, BROAD_PENNANT.h, (c, j) => {
+        const k = BROAD_PENNANT.w - 1 - c; // from the hoist
+        const half = 3 - Math.floor(k / 26); // rows either side of its middle
+        const dy = Math.round(Math.sin(k / 6 - ph) * 3 * Math.min(1, k / 14));
+        const v = j - BROAD_PENNANT.mid - dy;
+        if (Math.abs(v) > half) return null;
+        const fork = k - (BROAD_PENNANT.w - 14);
+        if (fork > 0 && Math.abs(v) < Math.min(half, 1 + fork / 8)) return null; // the swallow's tail
+        if (k === 0 || Math.abs(v) === half) return ['gold', (k + f * 2) % 7 < 2 ? 3 : 2];
+        const star = (at) => Math.abs(k - at) + Math.abs(v) <= 1;
+        if (k < 9) return star(4) ? ['gold', 2] : ['white', 5];
+        if (star(15) || star(24) || (v === 0 && k === 32)) return ['gold', 3];
+        return [T, Math.cos(k / 6 - ph) > 0.2 ? 2 : 1];
       });
     }
     for (let f = 0; f < BOAT_PENNANT.frames; f++) {
@@ -861,15 +974,21 @@ function bakeColours() {
       if (i < 4 && j < 2) return ['white', 5];
       return [T, 2];
     });
+    // An admiral's, bordered with gold.
+    paint(ctx, markX + MARK.w, y, MARK.w, MARK.h, (i, j) => {
+      if (i === 0) return ['ink', 0];
+      if (j > 5) return null;
+      if (j === 0 || j === 5 || i === MARK.w - 1) return ['gold', 3];
+      return i < 4 && j < 3 ? ['white', 5] : [T, 2];
+    });
   });
   // Beside it, for a ship left to her captain's discretion, a ship's wheel.
-  const autoX = markX + MARK.w;
   // Left to her captain's discretion: a ship's wheel, spokes and handles, a brass boss.
   const WHEEL = ['...h...', '.wwwwW.', '.wsssW.', 'hwsGsWh', '.wsssW.', '.WWWWW.', '...h...', '.......'];
   const key = { w: ['wood', 5], W: ['wood', 3], s: ['wood', 2], h: ['wood', 5], G: ['gold', 3] };
   paint(ctx, autoX, 0, AUTO.w, AUTO.h, (i, j) => key[WHEEL[j][i]] ?? null);
   const row = Object.fromEntries(TEAMS.map((t, i) => [t, i * rowH]));
-  return { atlas, row, shadowY, pennantX, boatX, markX, autoX };
+  return { atlas, row, shadowY, pennantX, boatX, markX, autoX, flagX, broadX };
 }
 
 // ---------------------------------------------------------------- smoke
@@ -939,27 +1058,25 @@ function cellsOf(P) {
 
 /**
  * Paint a form's pictures (`P`, her plan) in the ramps being painted with.
- * Rows of the deck atlas: each side's deck lit for each bin; of the rig atlas,
- * each side's canvas lit for each bin. The extras: her hull's shadow and her
+ * The deck atlas: her deck lit for each bin; rows of the rig atlas: each side's
+ * canvas lit for each bin. The extras: her hull's shadow and her
  * rig's, the water over her deck in its looks, then her masts gone by the
  * board for each side's canvas, to either side, a row of them for each side.
  */
 function paintLook(P) {
   const { ship: S, rig: C } = cellsOf(P);
   const lanternAt = [Math.round(S.ox + lanternX(P) * U), S.oy];
-  // Her deck, for each side's colours and each bin, her lantern over the taffrail.
-  const decks = canvas(S.w * BINS, S.h * TEAMS.length);
+  // Her deck, for each bin, her lantern over the taffrail.
+  const decks = canvas(S.w * BINS, S.h);
   const dctx = decks.getContext('2d');
-  TEAMS.forEach((team, row) => {
-    for (let b = 0; b < BINS; b++) {
-      const [sx, sy] = sunFor(b);
-      paint(dctx, b * S.w, row * S.h, S.w, S.h, (i, j) => {
-        const [lx, ly] = local(S, i, j);
-        return deckAt(P, i, j, lx, ly, sx, sy, TEAM_RAMP[team]);
-      });
-      if (!P.open) lantern(dctx, b * S.w + lanternAt[0], row * S.h + lanternAt[1]); // an open boat shows no light
-    }
-  });
+  for (let b = 0; b < BINS; b++) {
+    const [sx, sy] = sunFor(b);
+    paint(dctx, b * S.w, 0, S.w, S.h, (i, j) => {
+      const [lx, ly] = local(S, i, j);
+      return deckAt(P, i, j, lx, ly, sx, sy);
+    });
+    if (!P.open) lantern(dctx, b * S.w + lanternAt[0], lanternAt[1]); // an open boat shows no light
+  }
   // Her rig, for each side's canvas and each bin, with its braces.
   const rigs = canvas(C.w * BINS, C.h * TEAMS.length);
   const rctx = rigs.getContext('2d');
@@ -975,24 +1092,25 @@ function paintLook(P) {
   });
   const across = 2 + FLOODS; // cells a row of the extras
   const fallen = P.masts.length * 2; // fallen masts a side's colours
-  const extras = canvas(Math.max(S.w * across, S.w + C.w), S.h * (1 + TEAMS.length * Math.ceil(fallen / across)));
+  const wrecks = [...TEAMS, 'charred']; // those in each side's canvas, then those burnt, with none
+  const extras = canvas(Math.max(S.w * across, S.w + C.w), S.h * (1 + wrecks.length * Math.ceil(fallen / across)));
   const ectx = extras.getContext('2d');
   paint(ectx, 0, 0, S.w, S.h, (i, j) => {
     const [lx, ly] = local(S, i, j);
-    return deckAt(P, i, j, lx, ly, 1, 0, 'blue') ? ['sea', 2] : null;
+    return deckAt(P, i, j, lx, ly, 1, 0) ? ['shade', 0] : null;
   });
   paint(ectx, S.w, 0, C.w, C.h, (i, j) => {
     const [lx, ly] = local(C, i, j);
-    return rigOf(P, lx, ly, 1, 0, 'canvas') ? ['sea', 2] : null;
+    return rigOf(P, lx, ly, 1, 0, 'canvas') ? ['shade', 0] : null;
   });
   for (let k = 1; k <= FLOODS; k++) {
     const lim = floodLimit(k);
     const awash = k === FLOODS;
     paint(ectx, (1 + k) * S.w, 0, S.w, S.h, (i, j) => {
       const [lx, ly] = local(S, i, j);
-      const m = deckAt(P, i, j, lx, ly, 1, 0, 'blue');
+      const m = deckAt(P, i, j, lx, ly, 1, 0);
       if (awash && m && m[0] !== 'sea') {
-        const wet = deckAt(P, i, j, lx, ly, 1, 0, 'blue', true);
+        const wet = deckAt(P, i, j, lx, ly, 1, 0, true);
         if (wet[0] === 'sea') return wet; // the water standing in her hatch and grating
       }
       if (!m?.[2]) return null;
@@ -1007,14 +1125,14 @@ function paintLook(P) {
     const n = mi * 2 + (side > 0 ? 1 : 0);
     return [(n % across) * S.w, (1 + ti * Math.ceil(fallen / across) + Math.floor(n / across)) * S.h];
   };
-  TEAMS.forEach((team, ti) => {
+  wrecks.forEach((team, ti) => {
     P.masts.forEach((mast, mi) => {
       const m = { ...mast, id: mi };
       [-1, 1].forEach((side) => {
         const [x, y] = fallenAtCell(ti, mi, side);
         paint(ectx, x, y, S.w, S.h, (i, j) => {
           const [lx, ly] = local(S, i, j);
-          return fallenAt(P, lx - m.x, ly, m, side, sailOf(P, team));
+          return fallenAt(P, lx - m.x, ly, m, side, team === 'charred' ? null : sailOf(P, team));
         });
       });
     });
@@ -1026,17 +1144,19 @@ function paintLook(P) {
     rigCell: C,
     rigParts: rigParts(P, C),
     decks,
-    deckRow: Object.fromEntries(TEAMS.map((t, i) => [t, i * S.h])),
     rigs,
     rigRow: Object.fromEntries(TEAMS.map((t, i) => [t, i * C.h])),
     extras,
     hullShadow: [0, 0],
     rigShadow: [S.w, 0],
     floodX: (k) => (1 + k) * S.w,
-    fallen: (team, mast, side) => fallenAtCell(TEAMS.indexOf(team), mast, side),
+    /** The picture of a mast gone by the board: in `team`'s canvas, or `'charred'`. */
+    fallen: (team, mast, side) => fallenAtCell(wrecks.indexOf(team), mast, side),
     /** How far a mast gone by the board lies out from where she stood, in units forward and to `side`. */
     fallReach: (side) => fallReach(P, side),
     bare: bareMask(P, S),
+    /** Where the prisoners' white flags come up through her deck (`gapsIn`). */
+    gaps: gapsIn(P, S),
     /** Where her ensign's staff stands, in units of her own frame. */
     ensign: [P.lines.stern + ENSIGN.at[0], ENSIGN.at[1]],
     /** The mast her pennant flies from: her mainmast, or her only one. */
@@ -1050,6 +1170,7 @@ export function lookOf(plan, ramps = RAMPS) {
   if (look) {
     LOOKS.delete(plan.key);
     LOOKS.set(plan.key, look); // the last drawn last
+    look.drawn = performance.now();
     return look;
   }
   const t0 = performance.now();
@@ -1057,10 +1178,12 @@ export function lookOf(plan, ramps = RAMPS) {
   R = ramps;
   look = paintLook(plan);
   R = was;
-  look.ms = performance.now() - t0;
+  look.drawn = performance.now();
+  look.ms = look.drawn - t0;
   LOOKS.set(plan.key, look);
   while (LOOKS.size > LOOKS_KEPT) {
     const [key, old] = LOOKS.entries().next().value;
+    if (look.drawn - old.drawn < LOOKS_IDLE) break;
     drop(old);
     LOOKS.delete(key);
   }
@@ -1079,7 +1202,7 @@ export function bake(ramps = RAMPS) {
   R = ramps;
   lookOf(FRIGATE_PLAN, ramps);
   const G = GUN_CELL;
-  const bits = canvas(Math.max(G.w * BINS, SCAR.w * SCAR.kinds), G.h * 2 + 10 + HOLE.h + SCAR.h * 2);
+  const bits = canvas(Math.max(G.w * BINS, DAMAGE[0].scar.w * SCARS), G.h * 2 + 10 + DAMAGE.reduce((h, Z) => h + Z.hole + Z.scar.h * 2, 0));
   const bctx = bits.getContext('2d');
   for (let b = 0; b < BINS; b++) {
     const [sx, sy] = sunFor(b);
@@ -1089,22 +1212,30 @@ export function bake(ramps = RAMPS) {
   const smallY = G.h * 2;
   paint(bctx, 0, smallY, 9, 9, stumpAt);
   paint(bctx, 10, smallY, 10, 10, wreckedPumpAt);
-  const holeY = smallY + 10;
-  ['leak', 'patch', 'lodged'].forEach((kind, k) => paint(bctx, k * HOLE.w, holeY, HOLE.w, HOLE.h, (i, j) => holeAt(kind, i, j)));
-  const scarY = holeY + HOLE.h;
-  for (let v = 0; v < SCAR.kinds; v++) {
-    const px = scarPixels(v);
-    paint(bctx, v * SCAR.w, scarY, SCAR.w, SCAR.h, (i, j) => px.get(j * SCAR.w + i) ?? null);
-    paint(bctx, v * SCAR.w, scarY + SCAR.h, SCAR.w, SCAR.h, (i, j) => px.get((SCAR.h - 1 - j) * SCAR.w + i) ?? null);
-  }
+  paint(bctx, 21, smallY, 9, 9, charredStumpAt);
+  let y = smallY + 10;
+  const damage = DAMAGE.map(({ scar: Z, hole: n }) => {
+    const holes = Object.fromEntries(['leak', 'patch', 'lodged'].map((kind, k) => {
+      paint(bctx, k * n, y, n, n, (i, j) => holeAt(kind, i, j, n));
+      return [kind, [k * n, y]];
+    }));
+    const scarY = y + n;
+    for (let v = 0; v < SCARS; v++) {
+      const px = scarPixels(v, Z);
+      paint(bctx, v * Z.w, scarY, Z.w, Z.h, (i, j) => px.get(j * Z.w + i) ?? null);
+      paint(bctx, v * Z.w, scarY + Z.h, Z.w, Z.h, (i, j) => px.get((Z.h - 1 - j) * Z.w + i) ?? null);
+    }
+    y = scarY + Z.h * 2;
+    return { holes, scarY };
+  });
   Object.assign(ART, {
     bits,
     gunY: 0,
     wreckY: G.h,
     stump: [0, smallY],
     wreckedPump: [10, smallY],
-    hole: { leak: [0, holeY], patch: [HOLE.w, holeY], lodged: [HOLE.w * 2, holeY] },
-    scarY,
+    charredStump: [21, smallY],
+    damage, // for each size of `DAMAGE`: where its holes are, and its row of scars (starboard's, then port's)
     colours: bakeColours(),
     puffs: bakePuffs(),
   });

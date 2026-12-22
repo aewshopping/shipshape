@@ -10,7 +10,7 @@
 //
 // Hands are also sent between ships (`transferTerms`, `send`): to a consort,
 // to take possession of a ship that has struck, or to board an enemy without
-// the irons. Alongside, they swing across; otherwise they pull across in a
+// the irons. Alongside, they leap across or go over by lines; otherwise they pull across in a
 // boat (`boats`), which can be fired on or sunk, its survivors left on a raft,
 // or sent on to another ship; an enemy that runs into her they board instead.
 //
@@ -21,7 +21,7 @@
 // her (`commission`: she hoists his colours and fights as one of his ships)
 // or scuttle her (`scuttle`).
 
-import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, edgeGap } from './config.js';
+import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, edgeGap } from './config.js';
 import { hullGap, hullsApart, toLocal } from './hitbox.js';
 import { fitness } from './shipboard.js';
 import { rand, lerp, clamp01 } from './util.js';
@@ -225,6 +225,16 @@ export function heldAgainst(to, team) {
   return !!to.side && to.side !== team;
 }
 
+/** The ship afloat nearest to `s`, if there is one. */
+function nearestTo(s, ships) {
+  let o = null;
+  for (const x of ships) {
+    if (x === s || x.sinking) continue;
+    if (!o || Math.hypot(x.x - s.x, x.y - s.y) < Math.hypot(o.x - s.x, o.y - s.y)) o = x;
+  }
+  return o;
+}
+
 let raftId = 1;
 let boatId = 1;
 let opId = 1;
@@ -287,7 +297,7 @@ export class Boarding {
     this.land = null;     // the island lying off the battle (`Island`, chart.js), if any: boats pull round it, rafts fetch up on it
     this.throwing = new Map(); // ship and target -> seconds her grapplers have stood ready at the rail
     this.meets = new Map(); // each pair's meeting place, as last judged (#meeting)
-    // Parties of hands crossing between ships: { id, team, from, to, men, mode ('swing' or 'boat'),
+    // Parties of hands crossing between ships: { id, team, from, to, men, mode ('over', leaping or by lines, or 'boat'),
     // t (seconds mustering), spot (where they gather, in her frame), boat, held (who held her when sent) }.
     this.ops = [];
     this.boats = [];      // the boats carrying them
@@ -344,6 +354,27 @@ export class Boarding {
     return n;
   }
 
+  /**
+   * The ropes between two lashed ships, one for each hand holding an iron's
+   * line: from where he stands (`x`, `y`, on `ship`) to where the irons bit
+   * on the `other` (`ox`, `oy`), each in its own ship's frame. `key` tells
+   * one from another. Locked by a ram with nobody at the lines, there's the
+   * tangle of her head gear to climb by, where the hulls are fouled.
+   */
+  ropes(link) {
+    const list = [];
+    for (const [ship, other, bit] of [[link.a, link.b, link.lb], [link.b, link.a, link.la]]) {
+      let i = 0;
+      for (const c of ship.board.crew) {
+        if (!c.alive || c.aboard || c.prisoner || c.raft || c.job !== 'grapple') continue;
+        list.push({ key: `${ship.id}:${c.id}`, ship, other, x: c.x, y: c.y, ox: bit.x + (i - 1.5) * 0.9, oy: bit.y });
+        i++;
+      }
+    }
+    if (!list.length) list.push({ key: 'foul', ship: link.a, other: link.b, x: link.la.x, y: link.la.y, ox: link.lb.x, oy: link.lb.y, foul: true });
+    return list;
+  }
+
   update(dt, ships, events) {
     // Each deck plan knows the others, so boarders show on, and can be hit on, the deck they stand on.
     this.#ships = ships;
@@ -352,7 +383,7 @@ export class Boarding {
       s.melee = {};
     }
     this.#abandonShips(ships, events);
-    this.#swings(dt, events);
+    this.#crossings(dt, events);
     for (const s of ships) {
       for (const t of s.activeOrders.transfers ?? []) this.send(s, t.to, t.n, events);
       if (s.activeOrders.transfers?.length) s.activeOrders.transfers = [];
@@ -405,6 +436,7 @@ export class Boarding {
         grip: 0,
         crossable: false,
         boarded: false,
+        last: new Map(),
         by: striker,
         ram: true,
         alongside: true,
@@ -507,6 +539,7 @@ export class Boarding {
           grip: 0,
           crossable: false,
           boarded: false,
+          last: new Map(), // the last man to take to each rope (`ropes`), by its key: the next leaves him room
           by: s,
           ram: false,
           alongside: false, // the hulls have yet to meet: until they do, the line only pulls when taut
@@ -627,19 +660,20 @@ export class Boarding {
    * captain as much as any man, and no more), and takes him on when he reaches
    * him. Fights are man to man: if every enemy there is already engaged, he
    * stands by where he is until one is free. With none left there, he crosses to
-   * an enemy's deck where the ships are lashed and near enough to jump. Boarders
+   * an enemy's deck where the ships are lashed: leaping where they're nearest,
+   * if that's near enough, else along the grappling ropes. Boarders
    * recalled (their captain has ordered Defend) make for their own ship, cross
    * back and are given places repelling boarders; cut off from her, with the
    * ships apart, they have no choice but to fight on.
    */
   #boarders(ships, events) {
     // The men still fighting on each deck.
-    // (Not men in mid-air, swinging across: nobody can reach them till they land.)
+    // (Not men leaping across or on the ropes: nobody can reach them till they're over.)
     // (Nor the people of a ship that has struck: they have given up the fight, and are only taken.)
-    const decks = new Map(ships.map((s) => [s, s.board.onDeck().filter((c) => standing(c) && !c.swing && !(s.surrendered && c.team === s.team))]));
+    const decks = new Map(ships.map((s) => [s, s.board.onDeck().filter((c) => standing(c) && !c.crossing && !(s.surrendered && c.team === s.team))]));
     for (const home of ships) {
       for (const c of home.board.crew) {
-        if (!standing(c) || c.fight || c.swing) continue;
+        if (!standing(c) || c.fight || c.crossing) continue;
         if (c.job === 'repel' && !c.aboard) {
           this.#repel(c, home, decks.get(home));
           continue;
@@ -680,12 +714,26 @@ export class Boarding {
         }
         const link = across && this.linkOf(deck, across);
         if (link?.crossable) {
-          // To the rail where the ships are nearest, and over on a line from the rigging.
           const gap = link.gap;
-          const here = deck.plan.spot(...(deck === link.a ? [gap.la.x, gap.la.y] : [gap.lb.x, gap.lb.y]), 0.6);
+          if (gap.dist <= GRAPPLE.jump) {
+            // To the rail where the ships are nearest, and over it at a leap.
+            const here = deck.plan.spot(...(deck === link.a ? [gap.la.x, gap.la.y] : [gap.lb.x, gap.lb.y]), 0.6);
+            c.goal = here;
+            if (Math.hypot(here.x - c.x, here.y - c.y) > GRAPPLE.rail) continue;
+            this.#goOver(c, across, this.#leap(c, deck, across, across === link.a ? gap.la : gap.lb));
+            continue;
+          }
+          // Too far to leap: to the end of one of the grappling ropes, and along it, once the man ahead is well out on it.
+          const ropes = this.ropes(link);
+          const r = ropes[c.id % ropes.length];
+          const [near, far] = this.#endsOf(r, deck);
+          const here = deck.plan.spot(near.x, near.y, 0.6);
           c.goal = here;
           if (Math.hypot(here.x - c.x, here.y - c.y) > GRAPPLE.rail) continue;
-          this.#swingOver(c, deck, across, across === link.a ? gap.la : gap.lb);
+          const ahead = link.last.get(r.key)?.crossing;
+          if (ahead?.rope && ahead.gone < GRAPPLE.space) continue;
+          link.last.set(r.key, c);
+          this.#goOver(c, across, Object.assign(this.#climb(deck, across, near, far), { link, key: r.key }));
           continue;
         }
         // Nobody to fight and nowhere to go: stand fast where he is.
@@ -704,44 +752,111 @@ export class Boarding {
     }
   }
 
-  /**
-   * He takes a line and swings across: from where he stands to a spot a
-   * little inboard of the other ship's rail (`at`, where she's nearest, in
-   * her frame). From the moment he lets go of his own ship he's reckoned
-   * aboard the other, his place in her frame, flying until he lands.
-   */
-  #swingOver(c, deck, across, at) {
-    const from = toWorld(deck, c.x, c.y);
-    const start = toLocal(across, from.x, from.y);
-    // Inboard of her rail, toward her middle, and spread a little so they don't land in a heap.
+  /** Where a man crossing to `to` makes for once he's over her rail at `at` (in her frame): inboard, toward her middle, and spread a little so they don't stand in a heap. */
+  #inboard(to, at) {
     const len = Math.hypot(at.x, at.y) || 1;
-    const land = across.plan.spot(at.x - (at.x / len) * GRAPPLE.landing + rand(-1, 1), at.y - (at.y / len) * GRAPPLE.landing + rand(-0.6, 0.6));
-    c.swing = { t: 0, x0: start.x, y0: start.y, x1: land.x, y1: land.y, home: across === c.home };
-    c.x = start.x;
-    c.y = start.y;
+    return to.plan.spot(at.x - (at.x / len) * GRAPPLE.landing + rand(-1, 1), at.y - (at.y / len) * GRAPPLE.landing + rand(-0.6, 0.6));
+  }
+
+  /** A leap from where he stands on `from` to `to`'s deck, inboard of her rail at `at`: his start and landing both in her frame. */
+  #leap(c, from, to, at) {
+    const w = toWorld(from, c.x, c.y);
+    const p = toLocal(to, w.x, w.y);
+    const land = this.#inboard(to, at);
+    return { rope: false, t: 0, from, to, x0: p.x, y0: p.y, x1: land.x, y1: land.y, land };
+  }
+
+  /**
+   * A crossing by a rope, hanging beneath it by hands and heels: from its end
+   * `near` on `from` to `far` on `to`, each in its own ship's frame, so he's
+   * carried along with it as the ships close or draw apart. `own`: a line
+   * thrown over for him alone, not one of the grapplers'.
+   */
+  #climb(from, to, near, far, own = false) {
+    return { rope: true, own, f: 0, gone: 0, from, to, x0: near.x, y0: near.y, x1: far.x, y1: far.y, length: 0, land: this.#inboard(to, far) };
+  }
+
+  /** The ends of a rope (`ropes`), the one on `deck` first, each in its own ship's frame. */
+  #endsOf(r, deck) {
+    const held = { x: r.x, y: r.y };
+    const bit = { x: r.ox, y: r.oy };
+    return r.ship === deck ? [held, bit] : [bit, held];
+  }
+
+  /**
+   * Keep a man's rope where it is now: its holder shifts along the rail, and
+   * the irons with the hulls. Let go or cast off, it stays fast where it was
+   * (`own`) till he's over: his shipmates have a turn round a cleat.
+   */
+  #tend(w) {
+    if (w.own) return;
+    const r = this.links.includes(w.link) && this.ropes(w.link).find((q) => q.key === w.key);
+    if (!r) {
+      w.own = true;
+      return;
+    }
+    const [near, far] = this.#endsOf(r, w.from);
+    Object.assign(w, { x0: near.x, y0: near.y, x1: far.x, y1: far.y });
+  }
+
+  /** Where a man on a rope hangs, in the frame of the ship he's bound for, and how long the rope is. */
+  #onRope(w) {
+    const a = toWorld(w.from, w.x0, w.y0);
+    const b = toWorld(w.to, w.x1, w.y1);
+    const p = toLocal(w.to, lerp(a.x, b.x, w.f), lerp(a.y, b.y, w.f));
+    return { x: p.x, y: p.y, length: Math.hypot(b.x - a.x, b.y - a.y) };
+  }
+
+  /**
+   * Over he goes, by `crossing` (`#leap`, `#climb`). From the moment he lets
+   * go of his own ship he's reckoned aboard the other, his place in her frame,
+   * though nobody can reach him till he's over her rail.
+   */
+  #goOver(c, across, crossing) {
+    c.crossing = Object.assign(crossing, { home: across === c.home });
+    const p = crossing.rope ? this.#onRope(crossing) : { x: crossing.x0, y: crossing.y0 };
+    c.x = p.x;
+    c.y = p.y;
+    if (crossing.rope) crossing.length = p.length;
     c.goal = null;
     c.nudge = null;
     c.aboard = across === c.home ? null : across.board;
+    const { land } = crossing;
     c.task = c.aboard ? { key: 'aboard', job: 'board', x: land.x, y: land.y, target: null, duty: 'boarding' } : null;
     if (!c.aboard) c.job = 'idle';
   }
 
-  /** Men swinging across fly on, and land; the first of a boarding party to land is the news. */
-  #swings(dt, events) {
+  /** Men crossing leap on, or work along their ropes, and land; the first of a boarding party to land is the news. */
+  #crossings(dt, events) {
     for (const s of this.#ships ?? []) {
       for (const c of s.board.crew) {
-        const w = c.swing;
+        const w = c.crossing;
         if (!w) continue;
         if (!standing(c)) {
-          c.swing = null;
+          c.crossing = null;
           continue;
         }
-        w.t += dt;
-        const u = Math.min(1, w.t / GRAPPLE.swingTime);
-        c.x = w.x0 + (w.x1 - w.x0) * u;
-        c.y = w.y0 + (w.y1 - w.y0) * u;
-        if (u < 1) continue;
-        c.swing = null;
+        let over;
+        if (w.rope) {
+          this.#tend(w);
+          const step = GRAPPLE.climb * fitness(c) * dt;
+          w.gone += step;
+          w.f = Math.min(1, w.f + step / Math.max(0.5, this.#onRope(w).length));
+          const p = this.#onRope(w);
+          w.length = p.length;
+          over = w.f >= 1;
+          const at = over ? w.to.plan.spot(p.x, p.y, 0.6) : p; // hauled in over her rail
+          c.x = at.x;
+          c.y = at.y;
+        } else {
+          w.t += dt;
+          const u = Math.min(1, w.t / GRAPPLE.jumpTime);
+          c.x = lerp(w.x0, w.x1, u);
+          c.y = lerp(w.y0, w.y1, u);
+          over = u >= 1;
+        }
+        if (!over) continue;
+        c.crossing = null;
         if (w.transfer) {
           this.#landed(w.transfer, [c], events);
           continue;
@@ -769,7 +884,7 @@ export class Boarding {
     let target = null;
     let best = MELEE.reach ** 2;
     for (const e of onDeck) {
-      if (e.team === c.team || e.swing || e.fight) continue;
+      if (e.team === c.team || e.crossing || e.fight) continue;
       const d = (e.x - c.x) ** 2 + (e.y - c.y) ** 2;
       if (d <= best) { best = d; target = e; }
     }
@@ -847,6 +962,7 @@ export class Boarding {
     for (const s of ships) {
       if (s.sinking) continue;
       const deck = s.board.onDeck().filter(standing);
+      if (s.alive && (s.activeOrders.burn || s.activeOrders.scuttle)) this.#destroy(s, events);
       if (s.alive) {
         const invaders = deck.filter((c) => c.team !== s.team);
         // Ordered to strike: to the enemy whose men are on her deck, or who is lashed to her.
@@ -872,7 +988,7 @@ export class Boarding {
       } else {
         // Struck to nobody: the first enemy to set foot on her deck takes her. Her people,
         // having struck, don't lift a hand: they're made prisoner however many they are.
-        const invaders = deck.filter((c) => c.team !== s.team && !c.swing);
+        const invaders = deck.filter((c) => c.team !== s.team && !c.crossing);
         if (invaders.length) this.#capture(s, mostOf(invaders), events);
       }
     }
@@ -910,7 +1026,7 @@ export class Boarding {
   #takePrisoner(c) {
     c.prisoner = true;
     c.transfer = null;
-    c.swing = null;
+    c.crossing = null;
     c.fight = null;
     c.goal = null;
     c.task = null;
@@ -1010,7 +1126,7 @@ export class Boarding {
   /**
    * Put `n` of the captor's men aboard her prize, sending the rest back
    * across (only while the ships are lashed together, or lie close enough
-   * alongside to swing across; otherwise the men aboard her stay).
+   * alongside to cross by lines; otherwise the men aboard her stay).
    */
   setPrizeCrew(prize, captor, n) {
     prize.prize = 'sail';
@@ -1019,9 +1135,9 @@ export class Boarding {
     if (link?.crossable) {
       near = (ship) => (ship === link.a ? link.gap.la : link.gap.lb);
     } else {
-      // Not lashed, but lying close enough alongside for men to swing across.
+      // Not lashed, but lying close enough alongside for men to cross by lines.
       const g = hullGap(prize, captor);
-      if (!captor.alive || g.dist > TRANSFER.swingGap) return;
+      if (!captor.alive || g.dist > TRANSFER.lineGap) return;
       near = (ship) => (ship === prize ? g.la : g.lb);
     }
     const spot = (ship) => ship.plan.spot(near(ship).x, near(ship).y, 0.6);
@@ -1035,7 +1151,7 @@ export class Boarding {
       c.x = q.x;
       c.y = q.y;
       c.fight = null;
-      c.swing = null;
+      c.crossing = null;
       c.goal = null;
       c.nudge = null;
       if (ship === captor) {
@@ -1067,7 +1183,7 @@ export class Boarding {
     const mine = this.prizeCrew(prize, captor);
     const others = aboard - mine;
     const need = minCrewOf(prize);
-    const canSplit = captor.alive && (this.crossable(prize, captor) || hullGap(prize, captor).dist <= TRANSFER.swingGap);
+    const canSplit = captor.alive && (this.crossable(prize, captor) || hullGap(prize, captor).dist <= TRANSFER.lineGap);
     let min = mine;
     let max = mine;
     if (canSplit) {
@@ -1129,7 +1245,7 @@ export class Boarding {
     for (const c of prize.board.prisoners) men.push(c);
     const off = [];
     for (const c of men) {
-      c.swing = null;
+      c.crossing = null;
       c.fight = null;
       const home = c.home;
       if (!c.prisoner && c.team === captor.team && home !== prize && home.alive && home.side === c.team) {
@@ -1199,7 +1315,7 @@ export class Boarding {
    * (`fromCount`, with `planned` already told off for other ships this turn)
    * and `to`'s (`toCount`, every man of her side aboard, prisoners in her hold
    * included), the fewest and most he can send (`min`, `max`), whether they'd
-   * swing across or need a boat (`mode`), and what stops him, if anything
+   * cross by lines or need a boat (`mode`), and what stops him, if anything
    * (`why`: 'target', 'ops', 'boats', 'berths' or 'hands'). `plannedOps` are her other
    * parties ordered this turn, and `plannedBoats` her side's other boats. A
    * consort still fighting takes no more than she has berths free (`room`).
@@ -1207,7 +1323,7 @@ export class Boarding {
   transferTerms(from, to, planned = 0, plannedOps = 0, plannedBoats = 0, ships = this.#ships ?? [from, to]) {
     const team = from.team;
     const fromCount = from.board.crew.filter((c) => standing(c) && !c.transfer).length + this.friendsAboard(from) - planned;
-    const free = from.board.crew.filter((c) => standing(c) && !c.aboard && !c.captain && !c.fight && !c.swing && !c.transfer).length - planned;
+    const free = from.board.crew.filter((c) => standing(c) && !c.aboard && !c.captain && !c.fight && !c.crossing && !c.transfer).length - planned;
     const toCount = canReceive(to, team) ? this.handsOf(to, team) : 0;
     // A ship of her own still fighting takes any help she has berths for, and a boarding party is what her
     // captain makes it; an enemy's that has struck needs hands enough to work her.
@@ -1216,7 +1332,7 @@ export class Boarding {
     const max = Math.max(0, Math.min(free, fromCount - minCrewOf(from), room));
     const min = to.alive || hostile ? 1 : Math.max(1, minCrewOf(to) - toCount);
     const gap = hullGap(from, to).dist;
-    const mode = gap <= TRANSFER.swingGap ? 'swing' : 'boat';
+    const mode = gap <= TRANSFER.lineGap ? 'over' : 'boat';
     const boats = this.boatRoom(team, ships);
     let why = null;
     if (to === from || !from.alive || !canReceive(to, team)) why = 'target';
@@ -1230,7 +1346,7 @@ export class Boarding {
   /**
    * Send `n` of `from`'s hands to `to`: those whose work matters least go
    * (idle hands first, then from the bottom of the captain's order of duties),
-   * never her captain. They gather at the rail nearest her, and swing across if
+   * never her captain. They gather at the rail nearest her, and leap or climb across if
    * she's close enough, else take to a boat.
    */
   send(from, to, n, events) {
@@ -1246,7 +1362,7 @@ export class Boarding {
       return i < 0 ? -1 : DUTIES.length - i;
     };
     const men = from.board.crew
-      .filter((c) => standing(c) && !c.aboard && !c.captain && !c.fight && !c.swing && !c.transfer)
+      .filter((c) => standing(c) && !c.aboard && !c.captain && !c.fight && !c.crossing && !c.transfer)
       .sort((a, b) => worth(a) - worth(b))
       .slice(0, n);
     if (!men.length) return null;
@@ -1265,11 +1381,11 @@ export class Boarding {
     return op;
   }
 
-  /** Where the party gathers: the rail where the ships are nearest, to swing; else the waist on her side, to take to the boat. */
+  /** Where the party gathers: the rail where the ships are nearest, to cross by lines; else the waist on her side, to take to the boat. */
   #muster(op) {
     const { from, to } = op;
     let spot;
-    if (op.mode === 'swing') {
+    if (op.mode === 'over') {
       const g = hullGap(from, to);
       spot = from.plan.spot(g.la.x, g.la.y, 0.6);
       op.across = g.lb;
@@ -1282,7 +1398,7 @@ export class Boarding {
     }
     op.spot = spot;
     op.men.forEach((c, i) => {
-      if (c.raft || !c.task || c.swing) return;
+      if (c.raft || !c.task || c.crossing) return;
       const along = (i - (op.men.length - 1) / 2) * 0.9;
       const p = from.plan.spot(spot.x + along, spot.y - Math.sign(spot.y || 1) * (i % 2) * 0.9, 0.6);
       c.task.x = p.x;
@@ -1307,7 +1423,7 @@ export class Boarding {
     return op.men.filter((c) => c.alive && c.transfer === op);
   }
 
-  /** Parties gathering at the rail, swinging across, and boats under way. */
+  /** Parties gathering at the rail, crossing, and boats under way. */
   #transfers(dt, ships, events) {
     for (const op of [...this.ops]) {
       const men = this.#party(op);
@@ -1322,55 +1438,50 @@ export class Boarding {
       // Still aboard her: the order stands while she fights and her goal is still worth going to.
       const { from, to } = op;
       if (!from.alive || !this.#bound(op)) {
-        for (const c of men) if (!c.swing) this.#standDown(c);
+        for (const c of men) if (!c.crossing) this.#standDown(c);
         if (!this.#party(op).length) this.#drop(op);
         continue;
       }
       op.t += dt;
       const gap = hullGap(from, to);
-      const close = gap.dist <= TRANSFER.swingGap;
-      if ((op.mode === 'swing') !== close) {
+      const close = gap.dist <= TRANSFER.lineGap;
+      if ((op.mode === 'over') !== close) {
         // The ships have drawn apart (or together): the boat instead of the lines, or the other way about,
         // if there's a boat for them (else they go back to work).
         if (!close && (op.stayed || this.boatsOf(op.team) >= this.boatRoom(op.team))) {
-          for (const c of men) if (!c.swing) this.#standDown(c);
+          for (const c of men) if (!c.crossing) this.#standDown(c);
           if (!this.#party(op).length) this.#drop(op);
           if (!op.stayed) events.push({ type: 'noBoat', ship: from, x: from.x, y: from.y });
-          op.stayed = true; // those already swinging land; nobody else goes
+          op.stayed = true; // those already crossing get over; nobody else goes
           continue;
         }
-        op.mode = close ? 'swing' : 'boat';
+        op.mode = close ? 'over' : 'boat';
         op.t = 0;
         this.#muster(op);
       } else if ((op.t % 0.5) < dt) {
         this.#muster(op); // she moves: keep to the nearest rail
       }
-      const ready = men.filter((c) => !c.swing && c.task && Math.hypot(c.task.x - c.x, c.task.y - c.y) <= GRAPPLE.rail);
-      if (op.mode === 'swing') {
+      const ready = men.filter((c) => !c.crossing && c.task && Math.hypot(c.task.x - c.x, c.task.y - c.y) <= GRAPPLE.rail);
+      if (op.mode === 'over') {
         // Into an enemy's deck they go over together (or as many as are at the rail in time), not one by one to be taken.
         if (heldAgainst(to, op.team) && ready.length < men.length && op.t < TRANSFER.muster) continue;
-        for (const c of ready) this.#swingAcross(c, op, gap);
+        for (const c of ready) this.#sendOver(c, op, gap);
       } else if (ready.length === men.length || op.t >= TRANSFER.muster) {
         this.#launchBoat(op, men, events);
       }
     }
   }
 
-  /** One of a party takes a line and swings across to her (as a boarder does), there to land and join her. */
-  #swingAcross(c, op, gap) {
+  /** One of a party goes over to her (as a boarder does), there to land and join her: at a leap if she's near enough, else along a line of his own. */
+  #sendOver(c, op, gap) {
     const { from, to } = op;
-    const w = toWorld(from, c.x, c.y);
-    const start = toLocal(to, w.x, w.y);
-    const at = gap.lb;
-    const len = Math.hypot(at.x, at.y) || 1;
-    const land = to.plan.spot(at.x - (at.x / len) * GRAPPLE.landing + rand(-1, 1), at.y - (at.y / len) * GRAPPLE.landing + rand(-0.6, 0.6));
-    c.swing = { t: 0, x0: start.x, y0: start.y, x1: land.x, y1: land.y, home: false, transfer: op };
-    c.x = start.x;
-    c.y = start.y;
-    c.goal = null;
-    c.nudge = null;
+    const far = { x: gap.lb.x + (c.x - gap.la.x) * Math.sign(Math.cos(to.heading - from.heading) || 1), y: gap.lb.y };
+    const crossing = gap.dist <= GRAPPLE.jump ? this.#leap(c, from, to, gap.lb) : this.#climb(from, to, { x: c.x, y: c.y }, to.plan.spot(far.x, far.y, 0.1), true);
+    this.#goOver(c, to, Object.assign(crossing, { transfer: op }));
     c.aboard = to.board;
-    c.task = { key: `tr${op.id}`, job: 'transfer', x: land.x, y: land.y, target: null, duty: 'transfer' };
+    c.crossing.home = false;
+    c.task = { key: `tr${op.id}`, job: 'transfer', x: crossing.land.x, y: crossing.land.y, target: null, duty: 'transfer' };
+    c.job = 'transfer';
   }
 
   /** The party gathered at her rail (or as many as made it in time) go down into the boat, and she shoves off. */
@@ -1382,7 +1493,7 @@ export class Boarding {
     // Already pointing more toward her than away: she sets off on that heading.
     if (Math.cos(toward - from.heading) < 0) boat.heading = from.heading + Math.PI * 0.9 * op.side;
     for (const c of men) {
-      if (c.swing) continue;
+      if (c.crossing) continue;
       c.raft = boat;
       c.aboard = null;
       c.goal = null;
@@ -1559,7 +1670,7 @@ export class Boarding {
       c.aboard = null;
       c.prisoner = false;
       c.fight = null;
-      c.swing = null;
+      c.crossing = null;
       c.goal = null;
       c.nudge = null;
       c.task = null;
@@ -1606,7 +1717,7 @@ export class Boarding {
     const team = op.team;
     for (const c of men) {
       c.transfer = null;
-      c.swing = null;
+      c.crossing = null;
       c.goal = null;
       c.nudge = null;
     }
@@ -1711,35 +1822,78 @@ export class Boarding {
     for (const s of ships) {
       if (!s.sinking || s.rafted) continue;
       s.rafted = true;
-      // The raft is put over on the side away from the nearest ship afloat.
-      let o = null;
-      for (const x of ships) {
-        if (x === s || x.sinking) continue;
-        if (!o || Math.hypot(x.x - s.x, x.y - s.y) < Math.hypot(o.x - s.x, o.y - s.y)) o = x;
-      }
-      const swimmers = [];
-      for (const c of s.board.onDeck()) {
-        if (!standing(c)) continue;
-        if (c.home !== s && this.crossable(s, c.home)) {
-          c.aboard = null;
-          c.task = null;
-          c.job = 'idle';
-          c.goal = null;
-          c.fight = null;
-          c.swing = null;
-          const p = c.home.plan.spot(rand(-8, 8), rand(-3, 3));
-          c.x = p.x;
-          c.y = p.y;
-        } else {
-          swimmers.push(c);
-        }
-      }
-      for (const c of s.board.prisoners) {
-        c.alive = false;
-        c.deadFor = 0;
-      }
-      this.#launch(s, swimmers, o, events);
+      this.abandon(s, ships, events, s.scuttled);
     }
+  }
+
+  /**
+   * Everyone standing on her deck leaves her: boarders with a way back to their own ship go home, and the rest get away
+   * on a raft. The prisoners in her hold go down with her, unless they're `freed`: scuttling her, her captain sees to it.
+   */
+  abandon(s, ships, events, freed = false) {
+    const o = nearestTo(s, ships); // the raft is put over on the side away from the nearest ship afloat
+    const swimmers = [];
+    for (const c of s.board.onDeck()) {
+      if (!standing(c)) continue;
+      if (c.home !== s && this.crossable(s, c.home)) {
+        c.aboard = null;
+        c.task = null;
+        c.job = 'idle';
+        c.goal = null;
+        c.fight = null;
+        c.crossing = null;
+        const p = c.home.plan.spot(rand(-8, 8), rand(-3, 3));
+        c.x = p.x;
+        c.y = p.y;
+      } else {
+        swimmers.push(c);
+      }
+    }
+    for (const c of s.board.prisoners) {
+      if (freed) {
+        swimmers.push(c);
+        continue;
+      }
+      c.alive = false;
+      c.deadFor = 0;
+    }
+    if (freed) this.fights = this.fights.filter((f) => f.deck !== s); // nobody fights on over a wreck
+    this.#launch(s, swimmers, o, events);
+  }
+
+  /** Her captain's order to scuttle her (her sea cocks opened: she fills in moments) or to burn her. */
+  #destroy(s, events) {
+    const how = s.activeOrders.burn ? 'burn' : 'scuttle';
+    s.activeOrders.burn = s.activeOrders.scuttle = false;
+    if (how === 'burn' && s.settled) return; // she lies awash: there's no burning her
+    if (how === 'burn') s.board.setAlight();
+    else {
+      s.scuttled = true;
+      s.board.opened = true;
+    }
+    events.push({ type: how === 'burn' ? 'setAlight' : 'scuttling', ship: s, x: s.x, y: s.y });
+  }
+
+  /**
+   * She blows up: every line on her parts, everyone in her hold is lost, and of the people on her deck (whoever they
+   * are) only `BLAST.survivors` of them live, on a raft. Returns how many were killed and how many saved.
+   */
+  blowUp(s, ships, events) {
+    for (const link of this.linksOf(s)) this.#castOff(link, events);
+    const aboard = [...s.board.onDeck().filter(standing), ...s.board.prisoners];
+    const deck = aboard.filter((c) => !c.prisoner);
+    for (const f of this.fights) if (f.deck === s) for (const c of f.sides.flat()) c.fight = null;
+    this.fights = this.fights.filter((f) => f.deck !== s);
+    const n = Math.floor(deck.length * BLAST.survivors + Math.random());
+    const saved = new Set([...deck].sort(() => Math.random() - 0.5).slice(0, n));
+    for (const c of aboard) {
+      if (saved.has(c)) continue;
+      Object.assign(c, { alive: false, gone: true, deadFor: 0, task: null, goal: null, crossing: null, fight: null, transfer: null, job: 'dead' });
+    }
+    for (const c of s.board.onDeck()) if (!saved.has(c)) c.gone = true;
+    this.#launch(s, [...saved], nearestTo(s, ships), events);
+    for (const op of [...this.ops]) if (!this.#party(op).length) this.#drop(op);
+    return { killed: aboard.length - saved.size, saved: saved.size };
   }
 
   /** Put men on a raft off the quarter of `ship`, on the side away from `away`. */
@@ -1760,7 +1914,7 @@ export class Boarding {
       c.prisoner = false;
       c.transfer = null;
       c.fight = null;
-      c.swing = null;
+      c.crossing = null;
       c.goal = null;
       c.task = null;
     }

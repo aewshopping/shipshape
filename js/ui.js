@@ -1,6 +1,7 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
+import { paintPlank } from './titleArt.js';
 import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND, ISLAND, DIE, windArrow } from './icons.js';
 import { HULLS } from './config.js';
 import { showShips } from './picker.js';
@@ -61,9 +62,7 @@ export class UI {
     this.meterNeedle = this.meter.querySelector('.meter-needle');
     this.meterNumber = this.meter.querySelector('.meter-turn');
     this.meterVerdict = $('.meter-verdict');
-    // The wind's arrow under the enemy's card, and its twin in the condition panel's head for when the panel
-    // takes the cards' place on a phone.
-    this.windMarks = [$('.wind-mark'), $('.deck-wind')];
+    this.windMark = $('.wind-mark'); // the wind's arrow under the enemy's card
     this.meterTurn = 'Turn 1';
     this.meterSays = 'The battle hangs even';
     this.go = $('#btn-go');
@@ -286,18 +285,15 @@ export class UI {
     for (const [t, el] of Object.entries(this.cardEls)) el.classList.toggle('active', t === team);
   }
 
-  /** The start screen (a picture and the choice of mode); `onPick('one' | 'two')` when a mode is chosen. */
-  showTitle(onPick) {
+  /** The start screen, over its picture (`titleArt.js`): `onStart()` when Start is tapped. */
+  showTitle(onStart) {
     this.overlay.innerHTML = this.titleHTML;
     this.overlay.classList.remove('hidden', 'curtain');
+    this.overlay.classList.add('start');
     document.body.classList.add('title');
-    this.overlay.querySelector('#btn-play1').addEventListener('click', () => onPick('one'), { once: true });
-    this.overlay.querySelector('#btn-play2').addEventListener('click', () => onPick('two'), { once: true });
-  }
-
-  /** The canvas the start screen's picture is painted on, while it's shown. */
-  titleCanvas() {
-    return this.overlay.querySelector('.title-art');
+    const start = this.overlay.querySelector('#btn-start');
+    paintPlank(start.firstElementChild, 'START', 84);
+    start.addEventListener('click', onStart, { once: true });
   }
 
   /**
@@ -320,7 +316,7 @@ export class UI {
       ? (fleet > 1 ? 'Place your ships in your zone, unseen.' : `Place the ${ship} in your zone, unseen.`)
       : fleet > 1 ? `Your ${fleet} ships await your orders.` : `The ${ship} awaits your orders.`;
     this.overlay.querySelector('.look-away').textContent = `${other}: look away!`;
-    this.overlay.classList.remove('hidden');
+    this.overlay.classList.remove('hidden', 'start');
     this.overlay.classList.add('curtain');
     document.body.classList.add('curtain');
     this.overlay.querySelector('button').addEventListener('click', onReady, { once: true });
@@ -335,7 +331,7 @@ export class UI {
   }
 
   /**
-   * Battle settings, before the battle: the admirals' names, British and French
+   * Battle settings, before the battle: one player or two (`mode`), the admirals' names, British and French
    * (the French one the computer's in a one-player game; each commands his side's
    * first ship, and her captain goes by his name), the ships each side brings (and a
    * way to the shipyard to choose them), and the weather: by day or by night,
@@ -343,25 +339,27 @@ export class UI {
    * the button turning through them), and which: its chart
    * code (`chart`: `code`, and `kept` once the player types one; the die rolls another
    * with `roll()`, up to `codeMax`).
-   * `onStart({ names, fleet, weather, wind, terrain, chart })` sets sail; `onBack()` returns to
+   * `onStart({ mode, names, weather, wind, terrain, chart })` sets sail; `onBack()` returns to
    * the start screen; `onShips` (with the same) opens the shipyard.
    */
   showSettings({ mode, names, weather = 'day', wind = false, terrain = 'shoals', chart = { code: null, kept: false }, codeMax = 99999, roll = () => 1, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
-    const two = mode === 'two';
     const admiral = (team, side) => `
         <label class="admiral ${team}">
           <span class="pennant" aria-hidden="true"></span>
           <span class="admiral-ship">${side}</span>
-          <input type="text" maxlength="${nameMax}" autocomplete="off" spellcheck="false" aria-label="The ${side.split(' ')[0]} admiral">
+          <input type="text" maxlength="${nameMax}" autocomplete="off" spellcheck="false" aria-label="The ${side} admiral">
         </label>`;
     this.overlay.innerHTML = `
       <div class="panel settings">
-        <p class="kicker">${two ? 'Two Players' : 'One Player'}</p>
         <h2>Muster for Battle</h2>
+        <div class="mode-row" role="radiogroup" aria-label="One player or two">
+          <button id="btn-play1" class="fleet-btn mode-btn" type="button" role="radio" data-mode="one">One Player</button>
+          <button id="btn-play2" class="fleet-btn mode-btn" type="button" role="radio" data-mode="two">Two Players</button>
+        </div>
         <section class="set-block">
           <h3>Admirals</h3>
           ${admiral('player', 'British')}
-          ${admiral('enemy', two ? 'French' : 'French (the computer)')}
+          ${admiral('enemy', 'French')}
         </section>
         <section class="set-block">
           <h3>Ships</h3>
@@ -387,14 +385,29 @@ export class UI {
           <button class="btn sail" type="button">To Battle!</button>
         </div>
       </div>`;
-    this.overlay.classList.remove('hidden', 'curtain');
+    this.overlay.classList.remove('hidden', 'curtain', 'start');
+    this.overlay.scrollTop = 0;
     const root = this.overlay;
-    const inputs = {};
-    // The French admiral is the second player, or the computer in a one-player game.
-    for (const [team, key] of [['player', 'player'], ['enemy', two ? 'enemy' : 'computer']]) {
-      inputs[key] = root.querySelector(`.admiral.${team} input`);
-      inputs[key].value = names[key];
-    }
+    // One player or two. The French admiral is the second player, or the computer in a one-player game: each keeps
+    // his own name, so what's typed for one is put by when the other takes his place.
+    const called = { ...names };
+    let playing = mode;
+    const french = () => (playing === 'two' ? 'enemy' : 'computer');
+    const british = root.querySelector('.admiral.player input');
+    const foe = root.querySelector('.admiral.enemy input');
+    const modeBtns = [...root.querySelectorAll('.mode-btn')];
+    const showMode = () => {
+      for (const b of modeBtns) {
+        const on = b.dataset.mode === playing;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', String(on));
+      }
+      root.querySelector('.admiral.enemy .admiral-ship').textContent = playing === 'two' ? 'French' : 'French (the computer)';
+      foe.value = called[french()];
+    };
+    for (const b of modeBtns) b.addEventListener('click', () => { called[french()] = foe.value; playing = b.dataset.mode; showMode(); });
+    british.value = called.player;
+    showMode();
     // What each side brings, on the button to the shipyard: how many ships, and of what kinds.
     if (shipsChosen) {
       for (const team of ['player', 'enemy']) {
@@ -462,13 +475,13 @@ export class UI {
       charted = { code: roll(), kept: false };
       codeIn.value = String(charted.code);
     });
-    const chosen = () => ({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), weather: light, wind: blowing, terrain: land, chart: charted });
+    const chosen = () => ({ mode: playing, names: { ...called, player: british.value, [french()]: foe.value }, weather: light, wind: blowing, terrain: land, chart: charted });
     root.querySelector('.sail').addEventListener('click', () => onStart(chosen()), { once: true });
     const yard = root.querySelector('.ships-btn');
     if (onShips) yard.addEventListener('click', () => onShips(chosen()), { once: true });
     else yard.remove();
     root.querySelector('.back').addEventListener('click', onBack, { once: true });
-    for (const el of [...Object.values(inputs), codeIn]) {
+    for (const el of [british, foe, codeIn]) {
       el.addEventListener('keydown', (e) => {
         e.stopPropagation(); // typing a name mustn't work the guns
         if (e.key === 'Enter') el.blur();
@@ -520,41 +533,13 @@ export class UI {
     this.orderSet.classList.toggle('hidden', !open);
     this.ordersBtn.classList.toggle('open', open);
     this.ordersBtn.setAttribute('aria-expanded', String(open));
-    if (!open && this.surrenderBtn.classList.contains('confirm')) this.disarmSurrender?.();
   }
 
-  /**
-   * Strike her colours: giving the order takes two taps (the first arms the
-   * button for a few seconds); taking it back, one.
-   */
+  /** The strike button opens the ways to give her up (a sheet: strike, scuttle or burn her). */
   onSurrender(cb) {
-    const btn = this.surrenderBtn;
-    let timer = null;
-    const disarm = () => {
-      clearTimeout(timer);
-      btn.classList.remove('confirm');
-      this.#surrenderWord();
-    };
-    btn.addEventListener('click', () => {
-      if (btn.classList.contains('on') || btn.classList.contains('confirm')) {
-        disarm();
-        cb();
-      } else {
-        btn.classList.add('confirm');
-        this.#surrenderWord();
-        timer = setTimeout(disarm, 3000);
-      }
-    });
-    this.disarmSurrender = disarm;
+    this.surrenderBtn.addEventListener('click', cb);
   }
 
-  /** The strike button's word: Strike, Sure? while armed, Striking once given. */
-  #surrenderWord() {
-    const btn = this.surrenderBtn;
-    const word = btn.querySelector('.order-word');
-    const text = btn.classList.contains('on') ? 'Striking' : btn.classList.contains('confirm') ? 'Sure?' : 'Strike';
-    if (word.textContent !== text) word.textContent = text;
-  }
   onAmmo(cb) {
     for (const side of Object.keys(this.ammoBtns)) this.ammoBtns[side].addEventListener('click', () => cb(side));
   }
@@ -602,27 +587,28 @@ export class UI {
 
   /**
    * The crew orders: grapple, board or defend (only while she's in a grapple,
-   * `grappled`), strike, and transfer (`transfers`: parties ordered across this
+   * `grappled`), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
    * turn; `picking`: choosing the ship to send them to). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
-  setBoarding({ grapple, board, surrender = false, enabled, grappled = true, transfers = 0, picking = false }) {
+  setBoarding({ grapple, board, ending = null, enabled, grappled = true, transfers = 0, picking = false }) {
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled;
     this.surrenderBtn.disabled = !enabled;
     this.transferBtn.disabled = !enabled;
     this.boardBtn.classList.toggle('hidden', !grappled);
-    if (!enabled && this.surrenderBtn.classList.contains('confirm')) this.disarmSurrender?.();
     const on = picking || transfers > 0;
     this.transferBtn.classList.toggle('on', on);
     this.transferBtn.setAttribute('aria-pressed', String(on));
     const tw = this.transferBtn.querySelector('.order-word');
     const tt = picking ? 'Tap ship' : transfers ? `${transfers} to go` : 'Transfer';
     if (tw.textContent !== tt) tw.textContent = tt;
-    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || (grappled && board) || surrender || transfers || picking));
-    this.surrenderBtn.classList.toggle('on', surrender);
-    this.surrenderBtn.setAttribute('aria-pressed', String(surrender));
-    this.#surrenderWord();
+    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || (grappled && board) || ending || transfers || picking));
+    this.surrenderBtn.classList.toggle('on', !!ending);
+    this.surrenderBtn.setAttribute('aria-pressed', String(!!ending));
+    const sw = this.surrenderBtn.querySelector('.order-word');
+    const st = { surrender: 'Striking', scuttle: 'Scuttle', burn: 'Burn' }[ending] ?? 'Strike';
+    if (sw.textContent !== st) sw.textContent = st;
     this.grappleBtn.classList.toggle('on', grapple);
     this.grappleBtn.setAttribute('aria-pressed', String(grapple));
     this.boardBtn.classList.toggle('on', board);
@@ -760,13 +746,11 @@ export class UI {
    * arrow flies the other way. Null, with no wind, hides it.
    */
   setWind(from) {
-    for (const mark of this.windMarks) {
-      mark.hidden = from == null;
-      if (from == null) continue;
-      mark.innerHTML = windArrow(from + Math.PI);
-      const quarter = ['the right', 'the lower right', 'below', 'the lower left', 'the left', 'the upper left', 'above', 'the upper right'];
-      mark.setAttribute('aria-label', `The wind blows from ${quarter[((Math.round(from / (Math.PI / 4)) % 8) + 8) % 8]}`);
-    }
+    this.windMark.hidden = from == null;
+    if (from == null) return;
+    this.windMark.innerHTML = windArrow(from + Math.PI);
+    const quarter = ['the right', 'the lower right', 'below', 'the lower left', 'the left', 'the upper left', 'above', 'the upper right'];
+    this.windMark.setAttribute('aria-label', `The wind blows from ${quarter[((Math.round(from / (Math.PI / 4)) % 8) + 8) % 8]}`);
   }
 
   /** The gauge's label: the verdict if the battle's decided, the turn, then how the battle stands. */
@@ -805,7 +789,7 @@ export class UI {
           <button class="btn alt menu" type="button">Menu</button>
         </div>
       </div>`;
-    this.overlay.classList.remove('hidden', 'curtain');
+    this.overlay.classList.remove('hidden', 'curtain', 'start');
     this.overlay.querySelector('.again').addEventListener('click', onAgain, { once: true });
     this.overlay.querySelector('.menu').addEventListener('click', onMenu, { once: true });
   }
@@ -823,7 +807,7 @@ export class UI {
    * shows for a second tap before it acts }. With no ships it's only a question
    * and its buttons.
    */
-  showSheet({ question, ships = null, counts = null, n = 0, min = 0, max = 0, step = true, note = () => '', warn = false, buttons = [] }) {
+  showSheet({ question, ships = null, counts = null, n = 0, min = 0, max = 0, step = true, note = () => '', warn = false, buttons = [], stack = false }) {
     const el = this.sheet;
     el.innerHTML = `
       <p class="sheet-q"></p>
@@ -837,7 +821,7 @@ export class UI {
         <button class="ship-chip b" type="button"><span class="chip-name"></span><span class="chip-n"><b></b><i aria-hidden="true">🔍</i></span></button>
       </div>` : ''}
       <p class="sheet-note"></p>
-      <div class="sheet-btns"></div>`;
+      <div class="sheet-btns${stack ? ' stack' : ''}"></div>`;
     el.querySelector('.sheet-q').textContent = question;
     const btns = buttons.map((b) => {
       const btn = document.createElement('button');

@@ -8,7 +8,7 @@
 // (drawn a little up the screen, so a splash leaps and falls back).
 
 import { rand } from './util.js';
-import { RAMPS, DAY, onRelight } from './palette.js';
+import { RAMPS, DAY, SHADE, onRelight } from './palette.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ART, bake, PUFF_SIZES, PUFF_STAGES, PUFF_CELL } from './sprites.js';
 
@@ -408,7 +408,9 @@ export class Effects {
         ctx.fillStyle = col;
         ctx.fillRect(dev(x - (n * p) / 2), dev(y - (n * p) / 2), dev(n * p), dev(n * p));
       };
-      sq(g.x, g.y, R.sea[2]);
+      ctx.globalCompositeOperation = 'multiply'; // whatever it flies over, darker
+      sq(g.x, g.y, SHADE);
+      ctx.globalCompositeOperation = 'source-over';
       if (b.ammo === 'chain') {
         // Two balls and a length of chain, tumbling end over end.
         const a = Math.round(((b.spin + b.t * 18) / TAU) * 8) * (TAU / 8);

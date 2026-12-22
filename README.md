@@ -67,7 +67,7 @@ Controls work with touch, mouse or pen.
   show that ship, the wide one to open her condition panel. With more than four ships, the card shows only the ship
   on show and a button with their number: tap it for a list of them all, and tap one to show her. On the map, sights in her side's colour (blue yours, red
   the enemy's) ring each card's ship on show, so you can see which ship is which.
-* **Fleets.** With two ships or more, the fleets button beside a ship's name on her condition panel (a picture of three ships) opens the fleet
+* **Fleets.** With two ships or more, the fleets button beside **Crew orders** on a ship's condition panel (a picture of three ships) opens the fleet
   card: drag a ship (or tap her, then her place) into a fleet's **Flagship** place or the line **Following her**.
   A flagship and one more make a fleet; **+ Add a fleet** makes room for another, if you have two more ships. Tap any ship of a fleet and you plot
   the flagship's course with the gold ring; the others follow in line astern of her, half a ship's length apart,
@@ -79,7 +79,7 @@ Controls work with touch, mouse or pen.
   than the slowest of her fleet can. Each ship keeps her own
   guns, shot and crew orders. **Dissolve the fleet** sends them sailing alone again. If the flagship is lost, the
   next ship astern leads. A fleet's tabs on the card stand side by side, flagship first, outlined in gold.
-* **Left to her captain.** The ship's-wheel button beside a ship's name on her condition panel leaves her to her
+* **Left to her captain.** The ship's-wheel button beside **Crew orders** on a ship's condition panel leaves her to her
   captain's discretion: the computer sails and fights her for you, deciding as you set sail, once you've given your
   other ships their orders, and knowing only what you know. She has no gold ring and no orders to give ("Captain has
   the wheel"), and her shot buttons lose their red and green. Tap the button again to take her back at any time. In
@@ -101,7 +101,8 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 ### Battle settings
 
-After choosing one player or two, the **Muster for Battle** screen sets up the battle. The game remembers it.
+**Start** brings up the **Muster for Battle** screen, which sets up the battle: one player or two, then what follows.
+The game remembers it.
 
 * **Admirals.** Each player names his admiral (up to 24 letters; Admiral Ashby for the British and Amiral Duchesne
   for the French unless you change them). Against the computer, the French are commanded by Amiral Bouillabaisse.
@@ -168,7 +169,8 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   quarter of them pulling she can turn on the spot, even lying still: drag her ring to one side and she swings to
   face it.
 * **The rowing boat** is steered by her oars, so she needs nobody at a helm, and has no pump: as soon as she ships
-  water her hands bail with buckets (the swabbers), which keeps down a small leak but not a shot hole.
+  water her bailers can bail with buckets, which keeps down a small leak but not a shot hole. The oars come first
+  in her crew orders, so put the bailers above them if she's filling.
 
 ### One player or two
 
@@ -235,24 +237,27 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   carpenter before any gets a second.
 * **Crew.** A ball crossing the deck kills the men in its path, and splinters those beside it; a shot through the
   **stern** runs the whole length of the deck, so raking is deadly. Jobs are assigned automatically, in this order:
-  1. the helm (see below)
+  1. the helm (see below), and any fire aboard (see **Fire**)
   2. the pumps, when there's water in the hold
   3. the boarding party, when ordered to board (see **Boarding**)
   4. repelling boarders, when grappled or boarded and not ordered to board
   5. the active guns
-  6. surgeons (see below)
-  7. loading the idle guns
-  8. plugging leaks
-  9. rebuilding wrecked pumps
-  10. the rigging
-  11. swabbers (see below)
+  6. mending charred deck (see **Fire**)
+  7. surgeons (see below)
+  8. loading the idle guns
+  9. plugging leaks
+  10. rebuilding wrecked pumps
+  11. the rigging
   12. the oars (on a ship with oars)
-  13. muskets, and standing by the idle guns
-  14. idlers: every hand still left stands idle in the waist
+  13. muskets, with an enemy within musket shot or nearly (about 65 units off), and standing by the idle guns
+  14. swabbers (see below)
+  15. bailers, while there's water in the hold (see below)
+  16. idlers: every hand still left stands idle in the waist
 
-  Muskets and idlers each take every hand left when their turn comes, so moving either up the order starves the
+  Muskets, bailers and idlers each take every hand left when their turn comes, so moving one up the order starves the
   duties below it: muskets above the oars leave nobody rowing, and idlers above the muskets stop your spare hands
-  firing (at the very top, nobody does anything at all).
+  firing (at the very top, nobody does anything at all). Close to the enemy the muskets leave nobody to bail: put the
+  bailers above them (or above the guns) when she's filling.
 
   While grappling, four hands hold the grapples before all of these. You can change the order, the helm's place
   too, with the **crew orders** on the condition panel. A ship about to founder puts her pumps and repairs first,
@@ -262,7 +267,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   whatever was plotted. The captain steers her himself, and shows under the helm in the crew orders with his name
   and fighting strength; when he falls ("Captain killed!", "Helm unmanned!") the nearest hand runs to the wheel,
   which takes a second or two. Put the helm low in the crew orders and, when hands run short, nobody steers her: the
-  captain works wherever he's needed, like any hand (but never joins a boarding party).
+  captain works wherever he's needed, like any hand (but never joins a boarding party). A ball or a ram can smash the
+  wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn.
 * **Surgeons.** A spare hand kneels by each of the fallen on her deck and works on him for 6 seconds (two turns).
   Half the time the man comes round; otherwise the surgeon shoves the body over the side. A man brought round isn't
   what he was:
@@ -292,29 +298,59 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   mend its canvas, but if the jury mast comes down too, she has lost that mast for good.
 * **Swabbers** cut away a fallen jury mast, which hangs over her side until they do: four men take about 6 seconds,
   fewer men longer. It goes over with a splash, and the weight of its spars comes off her (a little quicker to gather
-  way and turn, as with guns over the side). And once her hold is more than **75%** full, every spare swabber bails
-  with buckets, each man throwing out a twelfth of what a man at a pump does, until she's down to 50%. It takes
+  way and turn, as with guns over the side).
+* **Bailers** bail with buckets while there's water in her, each man throwing out a twelfth of what a man at a pump does. It takes
   about 100 men bailing to save a ship of the line from a leak twice what her pumps can clear (more than she
   carries); a frigate needs 50 and a sloop 25, so bailing buys time more often than it saves her. Hands at the oars
-  make a galley the best bailer. They come where
-  the swabbers stand in the crew orders, so put them higher to bail before the guns.
+  make a galley the best bailer. They come near the foot of the crew orders, so put them higher to bail before
+  the muskets, the oars or the guns.
 * **Lost canvas costs turning most of all.** Half her canvas gone leaves about 57% of her top speed but only about
   36% of her turning; losing a frigate's foremast alone more than halves it. Oars steer as well as canvas does. The pale fan shows what she can still reach.
 * **Striking her colours.** A ship surrenders when the hands standing on her own deck fall to 15% of her type's usual
   crew (as the shipyard first offers her: 6 for a frigate, 11 for a ship of the line, however many she sails with).
   Hands away in a boat or on another deck don't count, except her own men on a ship she's lashed alongside. That counts
-  as a win. With every gun dismounted she fights on: she can still run, ram or board. Her captain can also strike at any time: **Strike** (tap twice) in the crew orders. If the enemy is lashed
+  as a win. With every gun dismounted she fights on: she can still run, ram or board. Her captain can also strike at any time (see **Giving her up**). If the enemy is lashed
   alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
   and answers no helm. Her people keep pumping, plugging leaks, mending and tending the wounded, but nothing else.
   Nobody fires on her, but the enemy can still take her: the first enemy on her deck takes her without a fight, and
   her people go below as prisoners. Once struck, her colours stay down, even if her surgeons bring men round, and her
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
+* **Giving her up.** **Strike** in the crew orders offers three ways to do it, each needing a second tap, and none
+  takes effect until the ships sail. **Strike colours** surrenders her. **Scuttle ship** sinks her (or settles her, in
+  the shallows) with everyone on a raft, prisoners too. **Burn ship** sets fires amidships that nobody will fight. Her crew stay at their posts and you
+  sail and fight her as usual, or send her hands across to another ship, until she blows up or sinks. To save her after all, move
+  **Fight fires** up in her crew orders.
 * **Running for it.** Every battle is fought inside the same square of sea, its edge a dashed line marked **Escape**
   with darker water beyond (draw the glass back to see it). A ship of either side whose middle sails off any edge
   gets clear away with everyone aboard and leaves the battle; until she may go, she's held at the edge. She can't go
-  while grappled, with boarders on her deck, or with any of her people swinging across or on another deck. A boat of
+  while grappled, with boarders on her deck, or with any of her people crossing between ships or on another deck. A boat of
   hers already away doesn't hold her: it pulls on where it was sent, and a boat making for her turns back. A side
   whose ships have all sunk, struck, been taken or got away has lost: the side left holding the sea wins.
+
+### Fire
+
+Two things set a ship's deck alight: her own captain's order to burn her, and the burning wreckage of a ship blown up
+near her.
+
+* **How it spreads.** Her deck is so many squares. A burning square may set light to those beside it, a little more
+  readily down the wind than up it, until in about 8 seconds it has burnt through and is charred. Water in her hold
+  slows it: at 70% full it spreads far less, and at 90% or more hardly at all, so it may burn itself out.
+* **What it burns.** A gun, pump or wheel on a burning square is destroyed (pumps and wheel can be mended as usual).
+  Canvas catches from the deck below it and goes very quickly, and the mast after it: a mast burnt down is a mast
+  lost, with one jury mast to replace it, as if it had been shot away.
+* **Firefighters** drop everything but the helm to fight it: each runs to the side for a bucket of water and flings
+  it on the flames, four to a square. They pick their way slowly over charred deck to get at it. Every hand turns to, however small the fire, unless she's about to founder: then
+  the pumps and leaks come first. A full crew soon has a few fires out; a small one with several is in trouble,
+  and a broad ship has further to run for water.
+* **The hands** keep a clear square between them and the flames. Only the firefighters cross charred deck, so a
+  man who can't reach his post finds other work until carpenters relay it, a couple of seconds' work a square. They mend
+  what's only scorched too, till her deck is whole. One cut off by the fire beats at it where
+  he stands, and when his own square catches he leaps into the sea, or burns; either way he's lost for good.
+* **The magazine.** With 85% of her deck burning or burnt, a ship with guns blows up. Nothing is left of her, even in
+  the shallows, and only about one in eight of those aboard reach a raft. Ships near by may be set alight, the nearer the
+  likelier, and any close alongside are damaged as if she had rammed them. A ship with no powder burns out instead,
+  and sinks (or settles) once 90% of her deck has gone.
+* **Settled** on the bottom, her deck is awash: every fire on it goes out at once, though sails already alight burn on.
 
 ### The ship's condition panel
 
@@ -322,15 +358,15 @@ Each ship's card shows her name and the **Water** in her hold: **+** rising, **+
 winning. A small water bar also floats over each ship. As each turn ends, what a ship suffered in it rises over her
 for a few seconds: men killed, guns dismounted, holes opened and the share of her sails lost (only what happened). Tap a card (or **S**) to open her condition panel:
 
-* Her name and what sort of ship she is head the panel, with her speed in knots (and, on a phone, where the cards
-  give way to the panel, the wind's arrow); bold sights ring her on the map.
+* Her name and what sort of ship she is head the panel, with her speed in knots; bold sights ring her on the map.
+  **‹** and **›** turn to the next ship and take her in hand, leaving the view where it is.
 * **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right, and one for
   her bailers), so you can see what each leak lets in and each pump clears: whichever is past the middle mark is winning.
 * **Crew**: the hands fit to fight on her deck, and a bar of them against her complement; the gold mark is where she
   strikes.
-* **Guns**: one for each gun, port (red) above starboard (green), bow to the right, and any guns in her bow in a
-  column of their own at the right: the shot it's loaded with in a full
+* **Guns**: one for each gun on a plan of a ship, port (red) above starboard (green), bow to the right, and any guns
+  in her bow (white) in the bow of it: the shot it's loaded with in a full
   ring, or, while it loads, the shot going in (dim) with the seconds left, its ring filling as it goes (gold while
   the crew draw one shot to load another). A red cross is a dismounted gun; a gold arrow into the sea, one ordered
   over the side (its ring filling as the swabbers shove it); just the sea, one gone. Tap one of yours while you plan
@@ -338,7 +374,7 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
 * **Masts**: one for each mast, each filled by the canvas still on it (gold once it's in rags); a fallen mast is a
   red stump.
 * The figures turn gold when they're getting bad and red when they're dangerous.
-* One warning when something is wrong: boarders on her deck, nobody at the helm, her pumps all wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
+* One warning when something is wrong: fire aboard, boarders on her deck, nobody at the helm, her pumps all wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
 * **Crew orders**: the order her hands take up their duties, with how many are at each, or on their way to it (only
   the duties she has the gear for: a rowing boat has no helm, pumps or guns to list). Hands at the grapples or going
   across to another ship are listed above the order while any are, so the list always adds up to her crew. You may look over any
@@ -347,12 +383,12 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
   kill, and it counts even if the man is brought round). In a two-player game, while one captain plans, the other
   side's orders show as they stood when the turn began.
-* The repairs under way, a picture each (a leak, a pump, a fallen mast to cut away, torn canvas, and every fallen man
+* The repairs under way, a picture each (a leak, a pump, a fallen mast to cut away, torn canvas, burnt deck, and every fallen man
   the surgeons can still save) in a ring that fills as the work goes on, with a badge for the seconds of work left at the pace of the
   hands at it; dim, with no badge, while nobody is. The panel scrolls when there are many.
 
-To see another ship, tap her card (on a phone, close the panel first: it covers the cards). The panel stays open
-while the turn plays out; on a big screen it opens in the middle. Tap ✕ or press **Escape** to close it.
+To see another ship, tap **‹** or **›**, or her card. On a big screen the panel opens in the middle. Tap ✕ or press
+**Escape** to close it; it closes by itself when a turn ends, but you may open it again while the ships sail.
 
 ### On the map
 
@@ -361,7 +397,10 @@ firing muskets, grappling and fighting hand to hand. Each crew wears jerseys str
 the Kestrel, red for the Black Gannet). Further out each man is a dot of his colours, and from far off each ship flies
 a flag in her side's colours over her.
 
+* The ship each admiral commands (the first of his squadron) flies his long gold-edged pennant from her mainmast and a
+  gold-edged flag at her stern, until she strikes or is taken.
 * A red cross marks a smashed pump or a mast shot away.
+* A ship with prisoners in her hold shows it: two or three white flags wave up through her grating.
 * A dismounted gun lies on its back. Each strike on the hull leaves a gap in her rail or a ball buried in her side.
 * Each open leak throws up a fountain of water. As her hold fills, water spreads over her deck from the waist.
 * The paths of recent shots and musket balls streak across her deck for about 3 seconds.
@@ -432,7 +471,8 @@ afloat, wherever she lies.
 * **Holding on.** The ships stay lashed while any grappler of either ship holds a line with his captain's order to.
   Turn **Grapple** off to cast off; if the enemy's grapplers are still holding, you stay lashed until they cast off or
   are cut down.
-* **Crossing.** Once the ships are within 6 units, the boarding party swings across where the hulls are nearest. How
+* **Crossing.** Within 2½ units, the boarding party leaps across where the hulls are nearest. Further off, up to 10 units,
+  they go to the grappling ropes and climb across, hanging beneath by hands and heels, one behind another. How
   many go is set by where **Boarding party** stands in the crew orders: every hand not needed above it. Each boarder
   takes on the nearest enemy not already fighting. Switch back to **Defend** to call them home. A ship with enemies
   on her deck sends her boarding party at them, lashed or not.
@@ -452,7 +492,7 @@ afloat, wherever she lies.
   boarding her, or by sending hands to her (see **Sending hands across**).
 * **A prize while the fight goes on.** Take a ship mid-battle and, before the next turn, you're asked what to do with
   her. The two ships are shown side by side with their hands; tap either to see her condition.
-  * **Sail her:** she joins your squadron with your boarders as her crew and your colours on her rail and ensign. If
+  * **Sail her:** she joins your squadron with your boarders as her crew and your colours flying from her. If
     she's still lashed or close alongside, choose how many of your hands go with − and +. She can sail only if she has
     more hands than she'd strike at.
   * **Scuttle her:** your men go home and her people take to a raft.
@@ -460,7 +500,7 @@ afloat, wherever she lies.
   The enemy can take her back by boarding her.
 * **The prize at the end.** A ship taken as the battle ends is the winner's to keep.
 * **Rafts.** When a ship sinks under fire, every man still standing on her deck gets away on a raft; prisoners in her
-  hold go down with her. The first ship to come within 3 units picks it up: her own side join her crew, the enemy go
+  hold go down with her (unless she's scuttled). The first ship to come within 3 units picks it up: her own side join her crew, the enemy go
   into her hold. A raft can't be shot. A side with only a raft left has lost.
 * **Berths.** A ship takes aboard men of her side from rafts, boats and other ships only while she has berths free
   (shown in the shipyard; her own people always have theirs, and prisoners are crammed into the hold). Castaways
@@ -484,7 +524,7 @@ afloat, wherever she lies.
   and your men already aboard her, or held in her hold, count. The order is carried out when you set sail; tap the
   same ship again to change or remove it. A ship can have at most 3 parties away at once, and your side no more
   boats away than it has ships still fighting (boats already away when you lose a ship carry on).
-* **Getting there.** Within 6 units of her, they swing across. Further off they take a boat, which pulls straight
+* **Getting there.** Within 6 units of her, they leap or climb across by ropes. Further off they take a boat, which pulls straight
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
@@ -519,6 +559,7 @@ All code is plain ES modules in `js/`:
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
+| `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |
 | `chart.js` | The island, or a sea of islands, as the rules know it: heights and depths, rocks and sea room, where each lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
@@ -530,21 +571,24 @@ All code is plain ES modules in `js/`:
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
 | `crewArt.js` | The crew's pixel art: a sheet of every look, wound, view and attitude, and the fallen |
 | `raftArt.js` | The rafts and the castaways on them |
+| `shadows.js` | The shadows of everything afloat, laid over sea and land |
 | `boatArt.js` | The boats carrying hands between ships, and their rowers |
 | `palette.js`, `pixels.js` | The 64-colour palette, and the scale of the art, the zoom steps and the sun |
+| `fireArt.js` | Flames, smoke, charring and a magazine blowing up |
+| `overboard.js` | Men leaping from a sinking ship and swimming for the raft |
 | `shipView.js` | A ship on the map: recoil, shudder, wake and sinking |
 | `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing arcs, firing arcs |
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | The view: auto-framing, the telescope following a ship, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
-| `titleArt.js` | The start screen's picture |
+| `titleArt.js`, `pixelFont.js` | The start screen: the ships at anchor, the sea's moving reflections, and its lettering |
 | `icons.js` | The buttons' pixel-art pictures: the speaking trumpet, telescope, speaker, restart and the shot |
 | `ui.js` | DOM HUD, crew orders, the transfer and prize sheet, floating water bars, pop-ups, battle settings, handover and result screens |
 | `deckView.js` | The ship's condition panel |
 | `picker.js` | The shipyard screen: choosing each ship's design before the battle |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
-Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `combat`, `boarding`, `fleet`, `ai`) has no rendering dependencies, so it can run headless in Node.
+Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`) has no rendering dependencies, so it can run headless in Node.
 
 ## Version 1 scope
 

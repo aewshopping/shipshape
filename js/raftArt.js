@@ -8,9 +8,10 @@
 //
 // Only draws: who is on the raft and where it drifts are boarding.js's business.
 
-import { RAMPS, word, onRelight } from './palette.js';
+import { RAMPS, SHADE, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, canvasOf, retire, hash } from './pixels.js';
 import { bake } from './sprites.js';
+import { fallOf, shaded } from './shadows.js';
 import { drawMan, drawFallen, dotColour, viewFor } from './crewArt.js';
 
 const R = RAMPS;
@@ -19,6 +20,7 @@ const SWAY = 0.06; // how far the raft rocks on the swell, in radians
 // The jury mast and its sail, standing up from the raft, in world units: a spar
 // leaning as it was lashed, a yard across it and a square of canvas hanging in rags.
 const RIG = { height: 5.2, lean: 0.1, yard: 4.5, span: 1.8, drop: 2.6 };
+const SHADOW = 0.35; // units its shadow falls from it: it's all but awash
 const CASK = { w: 4, h: 3 }; // the cask he stands on, in pixels of art
 
 const plans = new Map();    // raft id -> where everything is, for the men aboard
@@ -101,7 +103,7 @@ function platform(raft, plan) {
   const { L, W, beams, mast, cask } = plan;
   const gw = Math.ceil((L + 3) * U) + 2;
   const gh = Math.ceil((W + 2) * U) + 2;
-  const words = new Uint32Array(gw * gh);
+  const words = new Uint32Array(gw * gh * 2); // the platform, and below it its shadow
   const px = 1 / U;
   const nb = beams.length;
   const bw = W / nb;
@@ -134,10 +136,12 @@ function platform(raft, plan) {
       if (dc < 0.42) { r = dc > 0.3 ? 'iron' : 'wood'; t = dc > 0.3 ? 2 : 4; }
       const dm = Math.hypot(u - mast.u, v - mast.v);
       if (dm < 0.3) { r = 'wood'; t = dm < 0.16 ? 0 : 2; }
-      if (r) words[j * gw + i] = word(R[r][Math.min(R[r].length - 1, t)]);
+      if (!r) continue;
+      words[j * gw + i] = word(R[r][Math.min(R[r].length - 1, t)]);
+      words[(j + gh) * gw + i] = word(SHADE);
     }
   }
-  pic = { n: plan.n, cv: canvasOf(words, gw, gh), w: gw, h: gh };
+  pic = { n: plan.n, cv: canvasOf(words, gw, gh * 2), w: gw, h: gh };
   pictures.set(raft.id, pic);
   trim(pictures, 24);
   return pic;
@@ -201,13 +205,39 @@ function sailSprite(raft, flap) {
   return sp;
 }
 
+/** How a raft lies on the screen at `time`, rocking on the swell. */
+const turnOf = (raft, time) => raft.id * 1.3 + Math.sin(time * 0.7 + raft.id) * SWAY;
+
+/**
+ * A raft's shadow, on the shadows' layer (`layShadows`), for one at (x, y) at
+ * `s` pixels a unit: the platform's, close under it (the sail's would fall on the raft itself).
+ */
+export function shadeRaft(ctx, raft, { x, y, s, time }) {
+  const m = ctx.getTransform();
+  const pr = Math.abs(m.a) || 1;
+  const k = s * pr;
+  const d = k / U;
+  const X = m.a * x + m.e;
+  const Y = m.d * y + m.f;
+  const pic = platform(raft, planOf(raft));
+  const rot = turnOf(raft, time);
+  const c = Math.cos(rot);
+  const n = Math.sin(rot);
+  const off = fallOf(SHADOW, k);
+  shaded(X + off.x, Y + off.y, (Math.hypot(pic.w, pic.h) / 2) * d + 1);
+  ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(c * d, n * d, -n * d, c * d, X + off.x, Y + off.y);
+  ctx.drawImage(pic.cv, 0, pic.h, pic.w, pic.h, -pic.w / 2, -pic.h / 2, pic.w, pic.h);
+  ctx.setTransform(m);
+}
+
 /**
  * A raft of men off a ship that went down, at (x, y) on the canvas, `s` CSS
  * pixels to a unit, rocking on the swell. `toward` is the angle on the map to
  * the nearest ship, which the man on the cask hails and the kneeling men
- * reach for (null if there is none).
+ * reach for (null if there is none). `coming(c)`: a man still swimming for it, who isn't drawn yet.
  */
-export function drawRaft(ctx, raft, { x, y, s, time, toward = null }) {
+export function drawRaft(ctx, raft, { x, y, s, time, toward = null, coming = () => false }) {
   bake();
   const m0 = ctx.getTransform();
   const pr = Math.abs(m0.a) || 1;
@@ -218,13 +248,13 @@ export function drawRaft(ctx, raft, { x, y, s, time, toward = null }) {
   const n = Math.max(1, Math.round(d));
   const plan = planOf(raft);
   const pic = platform(raft, plan);
-  const rot = raft.id * 1.3 + Math.sin(time * 0.7 + raft.id) * SWAY;
+  const rot = turnOf(raft, time);
   const cs = Math.cos(rot);
   const sn = Math.sin(rot);
   const at = (u, v) => [X + (u * cs - v * sn) * k, Y + (u * sn + v * cs) * k];
   ctx.imageSmoothingEnabled = false;
   ctx.setTransform(cs * d, sn * d, -sn * d, cs * d, X, Y);
-  ctx.drawImage(pic.cv, -pic.w / 2, -pic.h / 2);
+  ctx.drawImage(pic.cv, 0, 0, pic.w, pic.h, -pic.w / 2, -pic.h / 2, pic.w, pic.h);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // The sea washing over her edges, a fleck of foam here and there coming and going.
   const edge = 2 * (plan.L + plan.W);
@@ -245,7 +275,7 @@ export function drawRaft(ctx, raft, { x, y, s, time, toward = null }) {
     const m = plan.men[i];
     const [mx, my] = at(m.u, m.v);
     return { c, m, mx, my };
-  });
+  }).filter((q) => !coming(q.c));
   items.sort((a, b) => (a.m.role === 'hail') - (b.m.role === 'hail') || a.my - b.my);
   for (const { c, m, mx, my } of items) {
     if (d < MEN_AT) {

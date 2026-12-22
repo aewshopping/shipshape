@@ -1,6 +1,16 @@
 # Shadows that suit what they fall on
 
-A plan for the ships' shadows, so that one falling on a beach is a darker beach, not a patch of blue. **Not built yet.**
+A plan for the ships' shadows, so that one falling on a beach is a darker beach, not a patch of blue. **Built** (`layShadows` in `shadows.js`, `SHADE` in `palette.js`), the clouds' shadows with it. Since then:
+
+* **Cost.** Only the boxes about the shadows are cleared and laid, one for each ship or group of ships touching, not one
+  about them all. Without a graphics chip, at 390×664 and 3 screen pixels to one of CSS: two frigates at opposite ends of
+  the screen 2.7 ms before, 1.1 after; twelve 3.0 before, 2.0 after; two filling the screen 2.9 before, 2.4 after. A
+  frigate's shadow is pixel for pixel as it was. Still not timed on a real phone.
+* **Boats and rafts** have shadows, close under them, and a low hull's falls closer to her than a frigate's.
+* **A sinking ship's** draws in to her and pales in one piece, with no joins.
+
+What follows is the plan as it was first written.
+
 Steps 1 to 3 were followed to the letter in a scratch copy of the game, and looked right on the title card, in the
 shipyard and in a battle beside the island by night; the same method was tried there by day. There were no page errors.
 Nothing of the trial is in the repository. Step 5 hasn't been tried, nor a sinking ship, a prize or a real phone.

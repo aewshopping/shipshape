@@ -18,12 +18,14 @@
 
 import { CREW, GRAPPLE, GUNS, BOW, OARS, JURY, arcOf } from './config.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
-import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
+import { ART_UNIT as U, MEN_AT, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
-  ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, SCAR, HOLE,
-  ENSIGN, PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
+  ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, DAMAGE, SCARS, damageSize,
+  ENSIGN, PENNANT, BROAD_PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
-import { drawMan, drawFallen, dotColour, viewFor } from './crewArt.js';
+import { drawMan, drawHanging, drawFallen, dotColour, viewFor } from './crewArt.js';
+import { fallOf, shaded } from './shadows.js';
+import { Scorch } from './fireArt.js';
 
 const TAU = Math.PI * 2;
 const R = RAMPS;
@@ -31,7 +33,7 @@ const R = RAMPS;
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
 const TRACE = { thin: 2, gone: 3 }; // seconds of real time a shot's streak on her deck stands whole, and in all
-const FOUNT = { rise: 1, perLeak: 0.375, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies
+const FOUNT = { rise: 1, perLeak: 0.375, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2, beam: 9.6, least: 0.35 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies; all of it for a hull of `beam`, smaller in proportion on a narrower one, but never under `least` of it
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
 const STEP_RATE = 5;       // steps a second of the men's jerky gait
 const RECOIL = 1.1;        // units the gun leaps back inboard when she fires
@@ -41,6 +43,8 @@ const TRAIN_REACH = 1.3;   // they start training on an enemy this many times th
 const FLAG_BEAT = 0.16;    // seconds a frame of her colours' flutter
 const HULL_SHADOW = 0.9;   // units her hull's shadow falls from her, and her rig's
 const RIG_SHADOW = 2.6;
+const LEAP = 1;            // units a man rises leaping between ships
+const STRETCH = 0.55;      // units a man on a rope gains each time he shifts his hold
 const FLAG_SHADOW = 1.6;   // and her ensign's, from the head of its staff
 const PILE_AT = { fwd: 1.55, inboard: 1.1 }; // units forward of each gun and in from her rail the shot is piled
 const POOL = { grow: 0.6, steps: 5 }; // seconds a pool of blood takes to spread a step, and its steps
@@ -131,9 +135,50 @@ function fittingsOf() {
   };
   fittings = {
     pile: gridSprite(PILE, { h: R.iron[3], d: R.iron[1], s: R.wood[2] }),
+    // The wheel smashed: half its rim fallen against the splintered stand, spokes and splinters about it.
+    wheelWreck: gridSprite([
+      '..........',
+      '...d......',
+      '..ld..l...',
+      '..lm.lm...',
+      'd.lGld..d.',
+      '.lmdm.ll..',
+      '.mldmlm.d.',
+      'dd.ddd.dml',
+    ], { l: R.wood[3], m: R.wood[1], d: R.wood[0], G: R.gold[2] }),
     wheel: [wheel(0), wheel(0.5), wheel(1)], // edge on, half turned, face on
+    truce: truceOf(),
   };
   return fittings;
+}
+
+// The white flags prisoners wave from her hold: `rate` swings a second, the stick `tall` pixels, leaning up to `lean` either way.
+const TRUCE = { rate: 1.1, tall: 8, lean: 3, steps: [-1, -0.6, 0, 0.6, 1, 0.6, 0, -0.6], many: 5 };
+
+/**
+ * A white flag on a stick, one picture for each step of its swing: the stick's foot always in the same pixel (`fx`,
+ * `fy`), its head going from side to side, the rag trailing behind it.
+ */
+function truceOf() {
+  const T = TRUCE;
+  const cols = { s: R.wood[6], w: R.white[5], g: R.white[3] };
+  return T.steps.map((a, k) => {
+    const w = T.lean * 2 + 11;
+    const mid = (w - 1) / 2;
+    const g = Array.from({ length: T.tall + 3 }, () => Array(w).fill('.'));
+    const foot = T.tall + 2;
+    const next = T.steps[(k + 1) % T.steps.length];
+    const trail = next > a ? -1 : 1; // the rag streams out behind the way she's swung
+    for (let h = 0; h <= T.tall; h++) g[foot - h][mid + Math.round((a * T.lean * h) / T.tall)] = 's';
+    for (let u = 1; u <= 5; u++) {
+      const sag = Math.round((u / 5) * (k % 2 ? 1.6 : 0.6));
+      for (let v = 0; v < 4; v++) {
+        const x = mid + Math.round(a * T.lean) + trail * u;
+        g[foot - T.tall + v + sag][x] = v === 3 || (u === 3 && v > 0) ? 'g' : 'w';
+      }
+    }
+    return { ...gridSprite(g.map((row) => row.join('')), cols), fx: mid, fy: foot };
+  });
 }
 
 const rings = new Map();
@@ -153,15 +198,35 @@ function ringPixels(r) {
   return list;
 }
 
-/** Her side's colours on her rail and flags (her captor's, for a prize), and her own canvas. */
+/** Her side's colours on her flags (`flag`: her captor's, for a prize), and her own canvas. */
 function colours(ship) {
-  return { rail: TEAM_RAMP[ship.team] ? ship.team : 'player', sail: SAIL_RAMP[ship.origin ?? ship.team] ? ship.origin ?? ship.team : 'player' };
+  return { flag: TEAM_RAMP[ship.team] ? ship.team : 'player', sail: SAIL_RAMP[ship.origin ?? ship.team] ? ship.origin ?? ship.team : 'player' };
+}
+
+/** Whether she flies an admiral's colours: his own ship, still his side's (hauled down when she's struck or taken). */
+function admiralIn(ship) {
+  return !!ship.admiral && !ship.struck && !!ship.side && ship.team === (ship.origin ?? ship.team);
+}
+
+/** How far a rope `length` units long between two ships hangs below the straight at `f` (0 to 1) of the way along it, in units down the screen: slack until it's hauled in. */
+export const ropeSag = (length, f) => Math.max(0, length - GRAPPLE.rest) * 0.3 * 4 * f * (1 - f);
+
+/** How big what bursts through a hole in her looks beside a frigate's (1): a boat's small, so it doesn't hide her. */
+const holeScale = (P) => Math.max(FOUNT.least, Math.min(1, P.beam / FOUNT.beam));
+
+/** Where a hole below her waterline is drawn, in her own frame: where the ball struck, or just far enough inboard for the whole of it to lie on her boards. */
+function holeSpot(P, h) {
+  const r = DAMAGE[damageSize(P)].hole / 2 / U;
+  const x = Math.max(P.lines.stern + r, Math.min(P.lines.stem - r * 2, h.x));
+  const most = Math.max(0, P.halfWidth(x) - r);
+  return [x, Math.max(-most, Math.min(most, h.y))];
 }
 
 // ---------------------------------------------------------------- the painter
 
 export class ShipArt {
   constructor() {
+    this.over = null;       // who's crossing to her this frame, and where she was drawn (`drawCrossing`)
     this.poses = new Map(); // which way each man is facing and how he's seen, eased from frame to frame
     this.pools = new Map(); // each fallen man's pool of blood: where he fell and how far it has spread
     this.poolsChanged = false;
@@ -181,6 +246,7 @@ export class ShipArt {
   #begin(ship, rot, time, dt) {
     this.time = time;
     this.dt = dt;
+    if (ship.board.blaze) (this.scorch ??= new Scorch()).mind(ship, time);
     const w = this.was;
     if (w && (w.x !== ship.x || w.y !== ship.y || w.h !== ship.heading)) this.oarClock += dt;
     if (w) Object.assign(w, { x: ship.x, y: ship.y, h: ship.heading });
@@ -198,6 +264,7 @@ export class ShipArt {
    * so she comes back into view just as she'd look had she been watched all along.
    */
   keep(ship, { rot = 0, time, dt = 0, sink = 0 }) {
+    this.over = null;
     this.#begin(ship, rot, time, dt);
     if (sink > 0 && 1 - Math.ceil(sink * 4) / 4 <= 0) return;
     this.#bleed(ship.board);
@@ -225,9 +292,9 @@ export class ShipArt {
   }
 
   /**
-   * Her shadows on the water, at (x, y) on the canvas turned `rot`, at `s`
-   * pixels a unit: drawn for every ship before any ship, so no ship's shadow
-   * falls across another's deck.
+   * Her shadows, at (x, y) on the shadows' layer (`layShadows`) turned
+   * `rot`, at `s` pixels a unit: laid for every ship before any ship, so no
+   * ship's shadow falls across another's deck.
    */
   drawShadow(ctx, ship, { x, y, rot = 0, s, sink = 0 }) {
     const fade = sink > 0 ? Math.max(0, 1 - Math.ceil(sink * 4) / 4) : 1;
@@ -237,24 +304,42 @@ export class ShipArt {
     const S = K.cell;
     const { m, X, Y, pr } = ShipArt.#device(ctx, x, y);
     const d = (s * pr) / U;
-    const sl = Math.hypot(SUN.x, SUN.y);
-    const ux = (-SUN.x / sl) * s * pr;
-    const uy = (-SUN.y / sl) * s * pr;
+    // The lower she lies as she goes down, the closer her shadow draws in to her.
+    const { x: ux, y: uy } = fallOf(1 - sink, s * pr);
+    // The box about them all, as she's turned: her picture's, and room at her stern for her flags.
+    const long = (Math.max(S.ox, S.w - S.ox) + ENSIGN.w) * d;
+    const broad = (Math.max(S.oy, S.h - S.oy) + ENSIGN.h) * d;
+    const c = Math.abs(Math.cos(rot));
+    const n = Math.abs(Math.sin(rot));
+    const rx = c * long + n * broad + RIG_SHADOW * Math.abs(ux) + 2;
+    const ry = n * long + c * broad + RIG_SHADOW * Math.abs(uy) + 2;
+    shaded(X, Y, rx, ry);
     ctx.imageSmoothingEnabled = d < 1; // finer than the screen's pixels, her pixels are blended rather than dropped
-    ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X + ux * RIG_SHADOW, Y + uy * RIG_SHADOW, rot, d);
     this.#rig(ctx, ship, K, K.extras, K.rigShadow[0], K.rigShadow[1]);
-    if (!ship.struck && ship.side && !ship.plan.open) {
+    if (!ship.struck && ship.side) {
       ShipArt.#frame(ctx, X + ux * FLAG_SHADOW, Y + uy * FLAG_SHADOW, rot, d);
       const F = ART.colours;
       const [ex, ey] = this.#ensignAt(K);
-      ctx.drawImage(F.atlas, this.#flagFrame(ship) * ENSIGN.w, F.shadowY, ENSIGN.w, ENSIGN.h, ex, ey, ENSIGN.w, ENSIGN.h);
+      if (!ship.plan.open) ctx.drawImage(F.atlas, this.#flagFrame(ship) * ENSIGN.w, F.shadowY, ENSIGN.w, ENSIGN.h, ex, ey, ENSIGN.w, ENSIGN.h);
+      if (admiralIn(ship)) this.#admiralsFlag(ctx, ship, K, F.shadowY);
     }
-    ShipArt.#frame(ctx, X + ux * HULL_SHADOW, Y + uy * HULL_SHADOW, rot, d);
+    const side = HULL_SHADOW * Math.min(1, ship.plan.freeboard); // a low hull's falls closer to her
+    ShipArt.#frame(ctx, X + ux * side, Y + uy * side, rot, d);
     ctx.drawImage(K.extras, K.hullShadow[0], K.hullShadow[1], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
     ctx.imageSmoothingEnabled = false;
+    if (fade < 1) {
+      // Going down, her whole shadow pales together (each piece thinned by itself would show the others through it).
+      // White on the layer is no shadow at all. It would pale a neighbour's too, so she must be stamped before them.
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.globalAlpha = 1 - fade;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(X - rx, Y - ry, 2 * rx, 2 * ry);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
     ctx.setTransform(m);
-    ctx.globalAlpha = 1;
   }
 
   /**
@@ -273,18 +358,20 @@ export class ShipArt {
     const K = lookOf(ship.plan);
     const S = K.cell;
     const b = ship.board;
+    this.over = null;
     this.#begin(ship, rot, time, dt);
     const fade = sink > 0 ? Math.max(0, 1 - Math.ceil(sink * 4) / 4) : 1;
     if (fade <= 0) return;
     const { m, X, Y, pr } = ShipArt.#device(ctx, x, y);
     const d = (s * pr) / U;
     const men = d >= MEN_AT;
-    const { rail, sail } = colours(ship);
+    const { flag, sail } = colours(ship);
     const bin = sunBin(rot);
     ctx.imageSmoothingEnabled = d < 1; // finer than the screen's pixels, her pixels are blended rather than dropped
     ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X, Y, rot, d);
-    ctx.drawImage(K.decks, bin * S.w, K.deckRow[rail], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+    ctx.drawImage(K.decks, bin * S.w, 0, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+    if (b.blaze) (this.scorch ??= new Scorch()).drawDeck(ctx, b.blaze, K, sink ? 0 : d, time);
     const flood = floodStage(b.floodFrac);
     if (flood > 0) ctx.drawImage(K.extras, K.floodX(flood), 0, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
     this.#wrecks(ctx, ship, sail, K);
@@ -308,8 +395,13 @@ export class ShipArt {
     ShipArt.#frame(ctx, X, Y, rot, d);
     ctx.imageSmoothingEnabled = d < 1;
     this.#rig(ctx, ship, K, K.rigs, bin * K.rigCell.w, K.rigRow[sail]);
-    this.#colours(ctx, ship, rail, K);
+    this.#colours(ctx, ship, flag, K);
     ctx.imageSmoothingEnabled = false;
+    if (this.scorch && !sink) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.scorch.drawSails(ctx, ship, at, d, time);
+      this.scorch.drawWater(ctx, b.blaze, at, d);
+    }
     ctx.setTransform(m);
     const p = s / U; // CSS pixels a pixel of art
     const dev = snapper(ctx);
@@ -323,7 +415,7 @@ export class ShipArt {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const n = Math.max(1, Math.round(pr * 1.5));
       const F = ART.colours;
-      ctx.drawImage(F.atlas, F.markX, F.row[rail], MARK.w, MARK.h, Math.round(X - n), Math.round(Y - 9 * k - 9 * n), MARK.w * n, MARK.h * n);
+      ctx.drawImage(F.atlas, F.markX + (admiralIn(ship) ? MARK.w : 0), F.row[flag], MARK.w, MARK.h, Math.round(X - n), Math.round(Y - 9 * k - 9 * n), MARK.w * n, MARK.h * n);
       // Left to her captain: a wheel beside her flag.
       if (auto) ctx.drawImage(F.atlas, F.autoX, 0, AUTO.w, AUTO.h, Math.round(X + (MARK.w + 1) * n), Math.round(Y - 9 * k - 9 * n), AUTO.w * n, AUTO.h * n);
       ctx.setTransform(m);
@@ -369,7 +461,7 @@ export class ShipArt {
       if (mast.up) continue;
       if (!mast.cut) {
         const side = mast.fallSide || 1;
-        const [fx, fy] = K.fallen(sail, mast.id, side);
+        const [fx, fy] = K.fallen(mast.charred ? 'charred' : sail, mast.id, side);
         if (mast.jury) {
           // Drawn in by its shorter reach beyond her rail, so it still hangs over her side.
           const [ex, ey] = K.fallReach(side);
@@ -382,7 +474,8 @@ export class ShipArt {
           ctx.drawImage(K.extras, fx, fy, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
         }
       }
-      ctx.drawImage(bits, ART.stump[0], ART.stump[1], 9, 9, Math.round(mast.x * U) - 4, -4, 9, 9);
+      const stump = mast.charred ? ART.charredStump : ART.stump;
+      ctx.drawImage(bits, stump[0], stump[1], 9, 9, Math.round(mast.x * U) - 4, -4, 9, 9);
     }
     for (const pm of b.pumps) {
       if (pm.working) continue;
@@ -401,15 +494,25 @@ export class ShipArt {
     return [Math.round(K.ensign[0] * U) - ENSIGN.w + 1, Math.round(K.ensign[1] * U) - ENSIGN.h + 1];
   }
 
+  /** An admiral's flag on its staff at her starboard quarter, its picture in row `row` of the colours' sheet (his side's, or its shadow). */
+  #admiralsFlag(ctx, ship, K, row) {
+    const F = ART.colours;
+    const f = this.#flagFrame(ship, 2);
+    ctx.drawImage(F.atlas, F.flagX + f * ENSIGN.w, row, ENSIGN.w, ENSIGN.h, Math.round(K.ensign[0] * U) - ENSIGN.w + 1, Math.round(-K.ensign[1] * U), ENSIGN.w, ENSIGN.h);
+  }
+
   /**
    * Her ensign at her port quarter and pennant at the mainmast head (or her only mast's), in her colours (her
    * captor's, for a prize), fluttering; hauled down when she strikes. An open boat flies only a boat's pennant from
-   * her transom, as the boats that carry hands between ships do.
+   * her transom, as the boats that carry hands between ships do. A ship with her admiral aboard flies his flag at
+   * her other quarter as well (an open boat too), and his broad pennant beside her own, down with the mast.
    */
-  #colours(ctx, ship, rail, K) {
+  #colours(ctx, ship, flag, K) {
     if (ship.struck || !ship.side) return;
     const F = ART.colours;
-    const row = F.row[rail];
+    const row = F.row[flag];
+    const admiral = admiralIn(ship);
+    if (admiral) this.#admiralsFlag(ctx, ship, K, row);
     if (ship.plan.open) {
       const f = this.#flagFrame(ship) % BOAT_PENNANT.frames;
       ctx.drawImage(F.atlas, F.boatX + f * BOAT_PENNANT.w, row, BOAT_PENNANT.w, BOAT_PENNANT.h, Math.round(ship.plan.lines.stern * U) - BOAT_PENNANT.w + 1, -1, BOAT_PENNANT.w, BOAT_PENNANT.h);
@@ -420,6 +523,10 @@ export class ShipArt {
     const main = ship.board.masts[K.pennant];
     if (!main?.up) return;
     const fp = this.#flagFrame(ship, 1) % PENNANT.frames;
+    if (admiral) {
+      const B = BROAD_PENNANT;
+      ctx.drawImage(F.atlas, F.broadX + (this.#flagFrame(ship, 3) % B.frames) * B.w, row, B.w, B.h, Math.round(main.x * U) - 2 - B.w + 1, 7 - B.mid, B.w, B.h);
+    }
     ctx.drawImage(F.atlas, F.pennantX + fp * PENNANT.w, row, PENNANT.w, PENNANT.h, Math.round(main.x * U) - 2 - PENNANT.w + 1, -PENNANT.mid, PENNANT.w, PENNANT.h);
   }
 
@@ -476,19 +583,24 @@ export class ShipArt {
     const g = dm.cv.getContext('2d');
     if (g) {
       g.imageSmoothingEnabled = false;
+      const size = damageSize(b.plan);
+      const Z = DAMAGE[size].scar;
+      const n = DAMAGE[size].hole;
+      const art = ART.damage[size];
       for (const hole of b.holes) {
         if (!hole.below) {
           // A gap smashed through her rail, splinters strewn inboard.
           const side = Math.sign(hole.y) || 1;
           const hw = b.plan.halfWidth(hole.x);
-          const kind = hole.id % SCAR.kinds;
-          const i0 = Math.round(ox + hole.x * U) - 8;
-          const j0 = side > 0 ? Math.round(oy + hw * U) - SCAR.h : Math.round(oy - hw * U);
-          g.drawImage(ART.bits, kind * SCAR.w, ART.scarY + (side > 0 ? 0 : SCAR.h), SCAR.w, SCAR.h, i0, j0, SCAR.w, SCAR.h);
+          const kind = hole.id % SCARS;
+          const i0 = Math.round(ox + hole.x * U) - Z.w / 2;
+          const j0 = side > 0 ? Math.round(oy + hw * U) - Z.h : Math.round(oy - hw * U);
+          g.drawImage(ART.bits, kind * Z.w, art.scarY + (side > 0 ? 0 : Z.h), Z.w, Z.h, i0, j0, Z.w, Z.h);
           continue;
         }
-        const [hx, hy] = ART.hole[hole.lodged ? 'lodged' : hole.patched ? 'patch' : 'leak'];
-        g.drawImage(ART.bits, hx, hy, HOLE.w, HOLE.h, Math.round(ox + hole.x * U) - 4, Math.round(oy + hole.y * U) - 4, HOLE.w, HOLE.h);
+        const [hx, hy] = art.holes[hole.lodged ? 'lodged' : hole.patched ? 'patch' : 'leak'];
+        const [lx, ly] = holeSpot(b.plan, hole);
+        g.drawImage(ART.bits, hx, hy, n, n, Math.round(ox + lx * U) - n / 2, Math.round(oy + ly * U) - n / 2, n, n);
       }
     }
     return dm.cv;
@@ -561,18 +673,20 @@ export class ShipArt {
   /** Water at work about her deck, in her own frame: ripples welling up through each open leak, and drops flying from each manned pump. */
   #waterworks(ctx, b) {
     ctx.fillStyle = R.sea[5];
+    const small = holeScale(b.plan);
     for (const h of b.holes) {
       if (!h.below || h.patched || h.leak <= 0) continue;
       const ph = (this.time * 1.4 + h.id * 0.37) % 1;
       if (ph > 0.75) continue;
-      const r = 3 + ph * 1.6 * U;
-      const hx = Math.round(h.x * U);
-      const hy = Math.round(h.y * U);
+      const r = (3 + ph * 1.6 * U) * small;
+      const [lx, ly] = holeSpot(b.plan, h);
+      const hx = Math.round(lx * U);
+      const hy = Math.round(ly * U);
       for (const [i, j] of ringPixels(r)) if ((i + j) % 2 === 0) ctx.fillRect(hx + i, hy + j, 1, 1);
     }
     // A bucket of water flung over her rail by each man bailing.
     for (const c of b.crew) {
-      if (!c.alive || c.job !== 'swabber' || !c.task?.target?.bail || !c.atPost || c.aboard || c.prisoner || c.raft) continue;
+      if (!c.alive || c.job !== 'bailer' || !c.atPost || c.aboard || c.prisoner || c.raft) continue;
       const q = (this.#phase(c) * 0.8) % 1; // in time with his throw (`#frameOf`)
       if (q < 0.5) continue;
       const out = Math.sign(c.y) || 1;
@@ -669,7 +783,11 @@ export class ShipArt {
    */
   #crew(ctx, ship, at, d, men, rot) {
     const b = ship.board;
-    const people = b.onDeck().filter((c) => !c.gone); // the dead put over the side are gone
+    // The dead put over the side are gone; those crossing to her are drawn over every ship (`drawCrossing`).
+    const people = b.onDeck().filter((c) => !c.gone && !c.crossing);
+    this.over = b.onDeck().some((c) => c.crossing) ? { ship, at, d, men } : null;
+    // The flames on her deck, the nearer over the further, her people among them; none once she's going down.
+    const tongues = b.blaze?.alight && !ship.sinking ? this.scorch.tongues(b.blaze, at, d) : [];
     if (!men) {
       const n = Math.max(1, Math.round(d * 2));
       for (const c of people) {
@@ -677,6 +795,7 @@ export class ShipArt {
         ctx.fillStyle = dotColour(c);
         ctx.fillRect(Math.round(px - n / 2), Math.round(py - n), n, n);
       }
+      for (const t of tongues.sort((a, q) => a.py - q.py)) this.scorch.drawTongue(ctx, t, d, this.time);
       return;
     }
     const n = Math.round(d);
@@ -685,7 +804,7 @@ export class ShipArt {
       const [px, py] = at(c.x, c.y);
       drawFallen(ctx, c, px, py, n, c.id % 2 === 1);
     }
-    const standing = [];
+    const standing = [...tongues];
     for (const c of people) {
       if (!c.alive) continue;
       const [px, py] = at(c.x, c.y);
@@ -708,40 +827,88 @@ export class ShipArt {
     if (ship.plan.wheel) {
       const across = Math.abs(Math.sin(rot));
       const [wx, wy] = at(ship.plan.helm.x, 0);
-      standing.push({ sp: F.wheel[across < 0.38 ? 0 : across < 0.85 ? 1 : 2], px: wx, py: wy });
+      standing.push({ sp: !b.helm.working ? F.wheelWreck : F.wheel[across < 0.38 ? 0 : across < 0.85 ? 1 : 2], px: wx, py: wy });
+    }
+    // Prisoners below wave white flags on sticks up through the gaps in her grating: two, or three if there are many.
+    const held = b.prisoners.length;
+    if (held) {
+      lookOf(ship.plan).gaps.slice(0, held < TRUCE.many ? 2 : 3).forEach(([gx, gy], k) => {
+        const [px, py] = at(gx, gy);
+        const t = this.time * CREW.animRate * TRUCE.rate * TRUCE.steps.length * (1 + k * 0.13) + k * 3.4 + ship.id;
+        standing.push({ sp: F.truce[Math.floor(t) % F.truce.length], px, py });
+      });
     }
     standing.sort((a, q) => a.py - q.py);
-    for (const { c, sp, px, py } of standing) {
+    for (const item of standing) {
+      const { c, sp, px, py } = item;
+      if (item.flame) {
+        this.scorch.drawTongue(ctx, item, d, this.time);
+        continue;
+      }
       if (sp) {
-        // Upright, its foot on the deck at (px, py).
+        // Upright, its foot on the deck at (px, py): the middle of its lowest row, or a pixel of its own (`fx`, `fy`).
+        if (sp.fx != null) {
+          ctx.drawImage(sp.cv, Math.round(px - (sp.fx + 0.5) * n), Math.round(py - (sp.fy + 0.5) * n), sp.w * n, sp.h * n);
+          continue;
+        }
         ctx.drawImage(sp.cv, Math.round(px - (sp.w / 2) * n), Math.round(py - (sp.h - 1) * n), sp.w * n, sp.h * n);
         continue;
       }
       const view = this.#view(c, ship);
-      let y = py;
-      if (c.swing) {
-        // Swinging across on a line from the rigging, lifted off the deck mid-swing.
-        const u = Math.min(1, c.swing.t / GRAPPLE.swingTime);
-        y -= Math.sin(Math.PI * u) * 1.3 * U * d;
-        ctx.fillStyle = R.wood[5];
-        const top = 4 * U * d;
-        for (let k = 8 * n; k < top; k += n) ctx.fillRect(Math.round(px + (0.5 - u) * k * 0.4), Math.round(y - k), n, n);
-      }
       const frame = this.#frameOf(c, ship);
       if (frame === 'kneelBob') {
-        drawMan(ctx, c, px, y + (Math.sin(this.#phase(c) * 20) > 0 ? n : 0), n, view, 'kneel1');
+        drawMan(ctx, c, px, py + (Math.sin(this.#phase(c) * 20) > 0 ? n : 0), n, view, 'kneel1');
         continue;
       }
-      drawMan(ctx, c, px, y, n, view, frame);
+      drawMan(ctx, c, px, py, n, view, frame);
+      if (c.job === 'firefighter' && c.pail) {
+        // His bucket, in the hand nearer us, brimming or empty.
+        const e = view === 'left' ? -4 : 2;
+        ctx.fillStyle = RAMPS.wood[3];
+        ctx.fillRect(Math.round(px + e * n), Math.round(py - 4 * n), 2 * n, 2 * n);
+        ctx.fillStyle = c.pail.full ? RAMPS.sea[5] : RAMPS.wood[1];
+        ctx.fillRect(Math.round(px + e * n), Math.round(py - 4 * n), 2 * n, n);
+      }
       if ((frame === 'aim') && c.firedAge < 0.12 && (view === 'right' || view === 'left')) {
         // The flash of his musket.
         const e = view === 'right' ? 1 : -1;
         ctx.fillStyle = DAY.fire[1];
-        ctx.fillRect(Math.round(px + e * 5 * n - n), Math.round(y - 7 * n), 2 * n, 2 * n);
+        ctx.fillRect(Math.round(px + e * 5 * n - n), Math.round(py - 7 * n), 2 * n, 2 * n);
         ctx.fillStyle = DAY.gold[3];
-        ctx.fillRect(Math.round(px + e * 5 * n - (e > 0 ? n : 0)), Math.round(y - 7 * n), n, n);
+        ctx.fillRect(Math.round(px + e * 5 * n - (e > 0 ? n : 0)), Math.round(py - 7 * n), n, n);
       }
     }
+  }
+
+  /**
+   * The men crossing to her from another ship, drawn once every ship has been,
+   * so no hull hides them: leaping the gap, or hanging beneath a rope and
+   * working along it by hands and heels, where it sags on the screen
+   * (`ropeSag`). The ropes themselves are drawn over them (`game.js`).
+   */
+  drawCrossing(ctx) {
+    if (!this.over) return;
+    const { ship, at, d, men } = this.over;
+    const m = ctx.getTransform();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    const n = Math.max(1, Math.round(men ? d : d * 2));
+    for (const c of ship.board.onDeck()) {
+      const w = c.crossing;
+      if (!w || !c.alive) continue;
+      const [x, y] = at(c.x, c.y);
+      const lift = w.rope ? -ropeSag(w.length, w.f) : LEAP * Math.sin(Math.PI * Math.min(1, w.t / GRAPPLE.jumpTime));
+      const top = y - lift * U * d;
+      if (!men) {
+        ctx.fillStyle = dotColour(c);
+        ctx.fillRect(Math.round(x - n / 2), Math.round(top - n / 2), n, n);
+        continue;
+      }
+      const view = this.#view(c, ship);
+      if (!w.rope) drawMan(ctx, c, x, top, n, view, 'leap');
+      else drawHanging(ctx, c, x, top, n, view, Math.floor(w.gone / STRETCH) % 2 ? 'shimmy2' : 'shimmy1');
+    }
+    ctx.setTransform(m);
   }
 
   /** Each man keeps his own rhythm, at an easy pace to watch. */
@@ -794,9 +961,8 @@ export class ShipArt {
   /** His attitude this frame, from what he's doing: one of the crew atlas's frames. */
   #frameOf(c, ship) {
     const ph = this.#phase(c);
-    const step = Math.floor(this.time * STEP_RATE * 2 * CREW.animRate + c.id * 0.37) % 2;
+    const step = Math.floor(this.time * STEP_RATE * (c.careful ? 1 : 2) * CREW.animRate + c.id * 0.37) % 2; // half the pace, picking his way over charred deck
     const beat = (k) => ((ph * k) % 1 < 0.5 ? 0 : 1);
-    if (c.swing) return 'work1';
     if (c.fight) return beat(1.6) ? 'fight2' : 'fight1';
     const moving = (c.goal || c.task) && !c.atPost;
     if (c.captain) {
@@ -822,9 +988,11 @@ export class ShipArt {
       }
       case 'carpenter': return beat(1.6) ? 'kneel2' : 'kneel1';
       case 'swabber':
-        if (g?.bail) return beat(0.8) ? 'reach' : 'kneel1'; // scooping a bucket and flinging it over the side
         if (g?.cutWork) return beat(1.4) ? 'ram' : 'work2'; // an axe at the shrouds
         return beat(1.2) ? 'work2' : 'work1'; // heaving at a gun
+      case 'firefighter': // hauling a bucket up her side, flinging it, or, cut off from the water, beating at the flames
+        return c.pail?.full ? 'reach' : c.pail?.well ? (beat(1.6) ? 'kneel2' : 'reach') : (beat(1.8) ? 'work2' : 'work1');
+      case 'bailer': return beat(0.8) ? 'reach' : 'kneel1'; // scooping a bucket and flinging it over the side
       case 'rigger': return beat(0.55) ? 'work1' : 'work2';
       case 'rower': {
         const st = this.#stroke(ship);
@@ -846,9 +1014,9 @@ export class ShipArt {
     const foe = c.fight ? nearest(c, c.fight.sides[c.fight.sides[0].includes(c) ? 1 : 0]) : null;
     let tx = null;
     let ty = null;
-    if (c.swing) {
-      tx = c.swing.x1;
-      ty = c.swing.y1;
+    if (c.crossing) {
+      tx = c.crossing.x1;
+      ty = c.crossing.y1;
     } else if (foe) {
       tx = foe.x;
       ty = foe.y;
@@ -885,9 +1053,13 @@ export class ShipArt {
     } else if (c.job === 'surgeon' && t?.target) {
       tx = t.target.x;
       ty = t.target.y;
-    } else if (c.job === 'swabber' && t?.target) {
+    } else if ((c.job === 'swabber' || c.job === 'bailer') && t?.target) {
       tx = c.x; // facing outboard: shoulder to her gun, axe at the wreck, or bucket over the side
       ty = c.y + (t.target.cutWork ? t.target.fallSide || 1 : Math.sign(t.target.y) || 1) * 5;
+    } else if (c.job === 'firefighter' && c.pail) {
+      // Toward the fire with his bucket full, outboard filling it.
+      tx = c.pail.full && c.pail.cell ? c.pail.cell.x : c.x;
+      ty = c.pail.full && c.pail.cell ? c.pail.cell.y : c.y + (Math.sign(c.y) || 1) * 5;
     } else if (c.job === 'musket') {
       tx = c.x;
       ty = c.y + (Math.sign(c.y) || 1) * 5;
@@ -902,7 +1074,7 @@ export class ShipArt {
     return pose.ang;
   }
 
-  /** Marks over her fittings: red crosses over a wrecked pump (with a ring as it's rebuilt) or a mast shot away. */
+  /** Marks over her fittings: red crosses over a wrecked pump or a smashed wheel (with a ring as it's rebuilt) or a mast shot away. */
   #marks(ctx, b, at, d, p, dev) {
     const M = marksOf();
     const put = (sp, x, y) => ctx.drawImage(sp.cv, dev(x - Math.floor(sp.w / 2) * p), dev(y - Math.floor(sp.h / 2) * p), dev(sp.w * p), dev(sp.h * p));
@@ -920,6 +1092,11 @@ export class ShipArt {
         const [x, y] = at(pm.x, pm.y);
         put(M.cross, x, y);
         if (pm.repair > 0) ring(x, y, 6, pm.repair);
+      }
+      if (b.plan.wheel && !b.helm.working) {
+        const [x, y] = at(b.helm.x, 0);
+        put(M.cross, x, y);
+        if (b.helm.repair > 0) ring(x, y, 6, b.helm.repair);
       }
     }
     for (const m of b.masts) {
@@ -980,10 +1157,13 @@ export class ShipArt {
    * and out and falling away to either side, more and higher the bigger the
    * hole, so a leak shows through any crowd on her deck. Each drop flies a
    * fixed arc on its own cycle, so nothing need be remembered between frames.
+   * A smaller hull's is smaller, or it would hide a boat altogether.
    * Drawn upright on the screen, like the men, and over them.
    */
   #fountains(ctx, b, at, unit, p, dev) {
     const cols = [R.white[5], R.sea[5], R.sea[4], R.sea[3], R.white[4]];
+    const small = holeScale(b.plan);
+    const spread = FOUNT.spread * small;
     const size = 1;
     const step = p * size;
     const sq = (x, y, n, col) => {
@@ -992,10 +1172,10 @@ export class ShipArt {
     };
     for (const h of b.holes) {
       if (!h.below || h.patched || h.leak <= 0) continue;
-      const [x, y] = at(h.x, h.y);
+      const [x, y] = at(...holeSpot(b.plan, h));
       const force = Math.min(3, h.leak);
-      const high = FOUNT.rise + FOUNT.perLeak * force;
-      const drops = Math.round(FOUNT.drops + FOUNT.dropsPerLeak * force);
+      const high = (FOUNT.rise + FOUNT.perLeak * force) * small;
+      const drops = Math.round((FOUNT.drops + FOUNT.dropsPerLeak * force) * small);
       const jet = high * 0.45 * (0.85 + 0.15 * Math.sin(this.time * 11 + h.id * 2.3)) * unit;
       for (let z = 0; z < jet; z += step) {
         const wob = Math.sin(this.time * 15 + h.id + z * 0.2) * step * 0.6;
@@ -1009,8 +1189,8 @@ export class ShipArt {
         const dl = FOUNT.life * (0.75 + 0.5 * r1);
         const q = (this.time / dl + r2) % 1;
         const z = 4 * high * (0.55 + 0.45 * r3) * q * (1 - q);
-        const out = (r2 - 0.5) * 2 * FOUNT.spread * q;
-        const deep = (r1 - 0.5) * FOUNT.spread * 0.5 * q;
+        const out = (r2 - 0.5) * 2 * spread * q;
+        const deep = (r1 - 0.5) * spread * 0.5 * q;
         const col = q > 0.88 ? R.white[5] : cols[(k + (q > 0.5 ? 2 : 0)) % cols.length];
         sq(x + out * unit, y + deep * unit - z * unit, k % 3 ? size : size + 1, col);
       }

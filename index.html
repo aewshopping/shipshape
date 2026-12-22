@@ -51,16 +51,15 @@
 
     <section id="deck-panel" class="hidden" aria-label="Ship's condition">
       <div class="deck-head">
+        <button type="button" class="deck-step" data-by="-1" aria-label="The ship before her" title="The ship before her">‹</button>
         <span class="deck-title" data-team="player"><span class="deck-name">Kestrel</span> <span class="deck-kind">Frigate</span></span>
         <span class="deck-speed" title="Her speed through the water"><b>0</b><small>knots</small></span>
-        <span class="deck-wind" role="img" aria-label="The wind" hidden></span>
-        <button type="button" class="deck-btn deck-robot hidden" aria-pressed="false" aria-label="Leave her to her captain" title="Leave her to her captain: he sails and fights her as he sees fit"><span class="pix" aria-hidden="true"></span></button>
-        <button type="button" class="deck-btn deck-fleets hidden" aria-pressed="false" aria-label="Fleets" title="Fleets: form your ships into a line behind a flagship"><span class="pix" aria-hidden="true"></span></button>
+        <button type="button" class="deck-step" data-by="1" aria-label="The next ship" title="The next ship">›</button>
         <button type="button" class="deck-close" aria-label="Close ship's condition">✕</button>
       </div>
       <div class="deck-main">
         <div class="ds ds-hold">
-          <span class="ds-k">💧 Hold</span>
+          <span class="ds-k"><i class="pix" data-pix="LEAK"></i>Hold</span>
           <span class="tank" title="Water in her hold; the white mark is where it stood when she last set sail">
             <i class="tank-fill"></i><i class="tank-mark hidden"></i><b class="tank-v" data-k="water">0%</b>
           </span>
@@ -72,12 +71,16 @@
           <div class="heave-ask hidden" role="group" aria-label="Heave a gun over the side"><span class="heave-q"></span>
             <span class="heave-btns"><button type="button" class="heave-yes" title="Her swabbers shove the gun overboard as she sails: she'll be lighter, quicker to gather way and to turn">Yes, over she goes</button><button type="button" class="heave-no">No</button></span></div></div>
         <div class="deck-stats">
-          <div class="ds"><span class="ds-k">👤 Crew</span><span class="ds-v" data-k="crew">40</span>
+          <div class="ds"><span class="ds-k"><i class="pix" data-pix="HAND"></i>Crew</span><span class="ds-v" data-k="crew">40</span>
             <span class="gauge" title="Hands fit to fight on her deck; she strikes at the gold mark"><i class="gauge-fill"></i><i class="gauge-mark"></i></span></div>
-          <div class="ds"><span class="ds-k">⛵ Masts</span><span class="masts" data-k="masts" title="Her masts, fore to mizzen: each filled by the canvas left on it"></span></div>
+          <div class="ds"><span class="ds-k"><i class="pix" data-pix="SAIL"></i>Masts</span><span class="masts" data-k="masts" title="Her masts, fore to mizzen: each filled by the canvas left on it"></span></div>
         </div>
         <div class="deck-alert hidden" data-k="alert"></div>
-        <button type="button" class="deck-more hidden">👥 Crew orders<span aria-hidden="true">›</span></button>
+        <div class="deck-acts">
+          <button type="button" class="deck-more hidden"><i class="pix" data-pix="TRUMPET"></i>Crew orders<span aria-hidden="true">›</span></button>
+          <button type="button" class="deck-btn deck-robot hidden" aria-pressed="false" aria-label="Leave her to her captain" title="Leave her to her captain: he sails and fights her as he sees fit"><span class="pix" aria-hidden="true"></span></button>
+          <button type="button" class="deck-btn deck-fleets hidden" aria-pressed="false" aria-label="Fleets" title="Fleets: form your ships into a line behind a flagship"><span class="pix" aria-hidden="true"></span></button>
+        </div>
         <div class="dr-list" data-k="repairs" role="list" aria-label="Repairs under way"></div>
       </div>
       <div class="deck-orders hidden">
@@ -118,7 +121,7 @@
             <svg class="order-ico defend" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-10 8.5-7V0C8.5 5 4.5 8.5 0 10.5-4.5 8.5-8.5 5-8.5 0V-7Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
             <span class="order-word">Defend</span>
           </button>
-          <button id="btn-surrender" class="order-btn" type="button" aria-pressed="false" title="Strike her colours: tap twice">
+          <button id="btn-surrender" class="order-btn" type="button" aria-pressed="false" title="Strike her colours, scuttle her or burn her">
             <svg class="order-ico" viewBox="-12 -12 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 11V-11"/><path d="M-7-10C-3-12 0-8 4-10S9-9 9-9V1C9 1 7-1 4 1S-3 2-7 0"/></g></svg>
             <span class="order-word">Strike</span>
           </button>
@@ -161,15 +164,13 @@
       </div>
     </footer>
 
-    <div id="overlay" class="screen">
-      <div class="panel">
-        <h1>Shipshape</h1>
-        <p class="subtitle">Broadsides on the open sea</p>
-        <canvas class="title-art" aria-label="The Kestrel and the Black Gannet trading broadsides"></canvas>
-        <div class="btn-row">
-          <button id="btn-play1" class="btn" type="button">One Player</button>
-          <button id="btn-play2" class="btn" type="button">Two Players</button>
-        </div>
+    <!-- The start screen's picture (titleArt.js), behind it and the screens before a battle. -->
+    <canvas id="title-scene" aria-hidden="true"></canvas>
+
+    <div id="overlay" class="screen start">
+      <h1>Shipshape: “always go at them”</h1>
+      <div class="planks">
+        <button id="btn-start" class="plank" type="button" aria-label="Start"><canvas></canvas></button>
       </div>
     </div>
 

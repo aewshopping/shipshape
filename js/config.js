@@ -464,6 +464,11 @@ export const SURGEON = Object.freeze({
 export const HELM = Object.freeze({
   x: -12.1,             // local x of the wheel, on the quarterdeck, on her centreline
   stand: -12.75,        // where the man at the helm stands, just abaft the wheel, facing forward
+  // A shot, or a ram, can smash the wheel as it can a pump: nobody can steer her until a carpenter has mended it,
+  // which is far quicker than rebuilding a pump.
+  radius: 1.1,          // a ball passing this close to it...
+  chance: 0.6,          // ...smashes it this often
+  repair: 2.5,          // seconds for one whole carpenter to mend it: about a turn, with his run to it
 });
 
 /**
@@ -517,23 +522,76 @@ export const CUT_AWAY = Object.freeze({
 });
 
 /**
- * Bailing. Once her hold is more than `from` full, her swabbers bail with
- * buckets, every spare man of them, each throwing out a fixed little amount
- * of water whatever her size: set so a hundred whole men bailing would keep
- * a ship of the line afloat against a leak twice what her pumps can clear
- * (more men than she carries). So a big hold gains little by it; a small
- * one, whose leaks are smaller, more. They keep at it until she's down to
- * `until`, well below where they began.
+ * Bailing. While there's water in her hold, her bailers bail it with
+ * buckets, every man left when their turn comes in the captain's order, each
+ * throwing out a fixed little amount of water whatever her size: set so a
+ * hundred whole men bailing would keep a ship of the line afloat against a
+ * leak twice what her pumps can clear (more men than she carries). So a big
+ * hold gains little by it; a small one, whose leaks are smaller, more.
  */
 export const BAIL = Object.freeze({
-  from: 0.75,           // share of her hold full above which her swabbers start bailing...
-  until: 0.5,           // ...and below which they stop, once begun
-  open: 0.05,           // in a boat with no pump, they start as soon as she has shipped this much: buckets are all she has...
-  slack: 0.02,          // ...and stop once it's this far below that (so they don't keep downing buckets)
+  from: 0.02,           // share of her hold full from which there's water enough to dip a bucket in...
+  until: 0.005,         // ...and below which they stop, once begun (so they don't keep downing buckets)
   rate: 0.028,          // water per second each whole man bails: a ship of the line's four pumps (2.8) over a hundred men
                         // (a man at a pump throws 0.35, twelve times as much)
   spacing: 1.2,         // deck units between bailers, along her rails and in rows inboard of them
   inboard: 0.8,         // deck units inboard of her rail the first row of bailers stands
+});
+
+/**
+ * Fire aboard (fire.js). Her deck is reckoned in squares: one alight burns until its fuel is gone, and then it's
+ * charred through, too weak to stand on until her carpenters relay it. While it burns it may set light to any of the
+ * eight about it, the likelier down the wind, the canvas over it, and in the end whatever stands on it.
+ */
+export const FIRE = Object.freeze({
+  cell: 1.1,            // units a side of the squares
+  burn: 8,             // seconds a square burns before it's charred through
+  grow: 2,            // seconds a fresh fire takes to burn at its fiercest: until then it spreads, and shows, the less
+  spread: 0.3,        // chance a second that a square burning its fiercest sets light to one beside it...
+  corner: 0.6,          // ...and, as a share of that, to one at its corner
+  wind: 0.4,            // how much likelier that is straight down the wind, and less likely straight up it, as a share
+  flood: Object.freeze([[0.9, 0.04], [0.7, 0.3]]), // her hold this full (a share) and more, the fire spreads at this share of its rate
+  beat: 0.25,           // seconds between the rolls of the dice
+  throws: 4,            // buckets of water that put a burning square out
+  damp: 8,              // seconds a square put out is too wet to catch again
+  run: 1.6,             // how much faster than at any other work a firefighter runs
+  careful: 0.55,        // ...and, as a share of his pace, how slowly a man picks his way over charred deck
+  fill: 0.2,            // seconds to dip a bucket in the sea and haul it up her side (it's thrown as he comes up to the fire, in no time)
+  reach: 2.3,           // units a bucketful is thrown
+  smother: 3,           // seconds a man cut off from the water takes to beat a fire as much as a bucketful would
+  scorch: 2.5,          // seconds a man stands on a burning square before it's the end of him, if he hasn't got off it
+  gear: 4,              // seconds a square must burn before a gun, pump or wheel on it is destroyed
+  sail: 0.3,            // chance a second that a burning square beneath her canvas, at its fiercest, sets light to it
+  canvas: 5,            // seconds a mast's canvas burns, whole
+  mastBySail: 0.09,     // share of a mast's life (as shot takes it, `hp`) its burning canvas takes a second...
+  mastByDeck: 0.12,     // ...and a fire at its foot
+  mend: 2,              // man-seconds for a carpenter to relay a square charred through; one only scorched, by how black it is
+  menders: 10,          // squares relayed at a time, a man to each
+  wrights: 2,           // of them, how many leave the fire to relay the deck about a burnt wheel, as urgent as mending it
+  magazine: 0.85,       // share of her deck charred or alight at which her magazine goes up, if she carries powder
+  fuse: 0.9,            // seconds from the fire reaching it to the explosion
+  gutted: 0.9,          // share of her deck charred through at which, with no powder aboard, she burns to the waterline...
+  settle: 4,            // ...and the seconds her hold then takes to fill
+  set: 32,              // her captain ordering her burnt, fires are set in a block of 2 by 2 squares for each so many of her deck,
+  least: 2,             // never fewer blocks than this,
+  amidships: 0.15,      // and mostly amidships: how widely they're scattered about her middle, as a share of her length
+});
+
+/** Her magazine going up, reckoned for a frigate as built and scaled for any other ship by her weight (`burst` in fire.js). */
+export const BLAST = Object.freeze({
+  size: 0.35,           // the power of her weight against a frigate's that the explosion's size goes by
+  survivors: 0.12,      // share of the men on her deck who live through it, to be picked up on a raft
+  debris: 62,           // units from her middle that burning wreckage falls
+  light: 0.075,         // chance that a square of deck near its middle is set alight by it, falling away...
+  fade: 1.6,            // ...to nothing at the edge, by this power of the share of the way there left
+  ram: 16,              // units from her side within which the blast stoves in another ship as a ram from her would...
+  blow: 0.7,            // ...as hard, close alongside, as this share of a full-speed ram square into her side
+  shove: 7,             // units a second a ship of her own weight alongside is flung away
+});
+
+/** A captain's order to scuttle his own ship: her sea cocks opened. */
+export const SCUTTLE = Object.freeze({
+  fill: 2.2,            // seconds an empty hold takes to fill
 });
 
 /** Water in the hold. The ship founders when it reaches capacity. */
@@ -567,22 +625,26 @@ export const HOLD = Object.freeze({
  * and the computer shifts it each turn to what she needs (`planDuties` in
  * ai.js, `AI_DUTIES`). Whatever the order, once she's about to founder the
  * pumps, the leaks and the pump repairs go to the head of it.
- * `pumps` man the pumps; `boarding` is the boarding party, who cross to the
+ * `firefighters` fetch water from her side and throw it on a fire (`FIRE`),
+ * only while there is one; `pumps` man the pumps; `boarding` is the boarding party, who cross to the
  * enemy and fight hand to hand; `repel` stand to repel boarders (when she
  * isn't boarding, while grappled or with enemies aboard); `activeGuns` load
  * and man the guns that could bear on the enemy soon; `idleGuns` load the
  * others (and spare hands stand by them once loaded); `leaks` plug shot
- * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas and
+ * holes; `deck` relays charred deck; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas and
  * steps jury masts (`JURY`); `swabbers` cut away fallen jury masts
- * (`CUT_AWAY`) and bail once she's three parts full (`BAIL`), and heave over any gun she's ordered over the side, which
+ * (`CUT_AWAY`), and heave over any gun she's ordered over the side, which
  * comes straight after the helm wherever the duty stands (`HEAVE`);
- * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail;
+ * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail once the
+ * enemy is within musket shot, or nearly (`MUSKET.standTo`), and until then
+ * leave their hands to the duties below; `bailers` bail with buckets while
+ * there's water in her (`BAIL`);
  * `idlers` stand by in the waist doing nothing, every hand left when their
  * turn comes: last, they're only the men with nothing else to do, but moved
  * up the list they take all the hands that would have gone to the duties
  * below them (above the muskets, nobody fires a musket).
  */
-export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'swabbers', 'oars', 'muskets', 'idlers']);
+export const DUTIES = Object.freeze(['helm', 'firefighters', 'pumps', 'boarding', 'repel', 'activeGuns', 'deck', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets', 'swabbers', 'bailers', 'idlers']);
 
 /**
  * The oars of a galley or gunboat. A bench to each pair, along her waist; a man at each oar pulls by his
@@ -614,6 +676,8 @@ export const AI_DUTIES = Object.freeze({
   leakInflow: 0.5,      // ...or the leaks running at this share of what her pumps can shift
   sinkWater: 0.4,       // share of her hold full that counts as sinking...
   sinkTurns: 12,        // ...or turns until she founders at the rate the water is gaining on full pumps
+  bailWater: 0.75,      // share of her hold full at which, sinking, every hand bails ahead of the guns as well (a boat with
+                        // no pump bails at once)
   juryBelow: 0.5,       // share of her canvas drawing below which, with a mast down to jury rig, the riggers come before the idle guns
 });
 
@@ -655,6 +719,7 @@ export const SHOT = Object.freeze({
  */
 export const MUSKET = Object.freeze({
   range: 50,            // furthest a marksman will fire at a man
+  standTo: 1.3,         // hands line the rail with their muskets once an enemy hull is within this many times that
   reload: 10,           // seconds to reload (+-20%)
   spread: 2 * DEG,      // aiming error (sd), across and up and down, from a rolling deck
   turnSpread: 4 * DEG,  // extra error per rad/s the firer's ship is turning
@@ -718,10 +783,13 @@ export const GRAPPLE = Object.freeze({
   maxSwing: 0.2,        // radians / second: the fastest a line can swing a ship round, against the water
   reseat: 1.5,          // hulls touching but the line this much longer than its length (it runs round a hull):
                         // the irons shift to where the hulls meet
-  cross: 6,             // a gap men can cross, swinging over on lines from the rigging...
-  swingTime: 1.4,       // ...in this many seconds...
-  landing: 3,           // ...landing this far inboard of her rail, not in a heap at it
-  rail: 1.5,            // a boarder this near the place to cross takes a line and swings
+  jump: 2.5,            // a gap a man can leap, rail to rail...
+  jumpTime: 0.9,        // ...in this many seconds
+  cross: 10,            // a wider one, up to this, he crosses by the grappling ropes, hanging beneath one by hands and heels...
+  climb: 2.2,           // ...and working along it at this many units a second (a wounded man slower)...
+  space: 1.5,           // ...this far at least behind the man ahead of him
+  landing: 3,           // over her rail, he makes for a spot this far inboard, not to stand in a heap at it
+  rail: 1.5,            // a boarder this near the place to cross (or the rope's end) goes over
   match: 2,             // per second: how fast the lashed ships' speeds come together
   brake: 2.5,           // units / second lost each second while lashed (or locked by a ram), whatever her orders:
                         // hulls grinding and lines straining, she comes steadily to a stop (from 14 in about two turns)
@@ -760,15 +828,15 @@ export const RAFT = Object.freeze({
 
 /**
  * Sending hands between ships: to a consort, to take possession of a ship
- * that has struck, or to board an enemy. Alongside, they swing across on
- * lines; otherwise they pull across in a ship's boat, which goes straight for
+ * that has struck, or to board an enemy. Alongside, they leap across, or go
+ * over by lines passed between the ships; otherwise they pull across in a ship's boat, which goes straight for
  * her, and can be fired on or sunk on the way; an enemy that runs into her is
  * boarded.
  */
 export const TRANSFER = Object.freeze({
   minCrew: 5,           // hands each ship must be left with (or the strike limit and one more, if that's more)
   maxOps: 3,            // parties a ship may have away at once (and a side no more boats than ships still fighting)
-  swingGap: 6,          // hull to hull gap the men swing across rather than take to a boat (as GRAPPLE.cross)
+  lineGap: 6,           // hull to hull gap the men cross by lines (at GRAPPLE.jump or less, leap) rather than take to a boat
   muster: 2,            // seconds at most the party takes to gather at the rail before the boat is away
   boatSpeed: 20,        // units / second: 10 knots, under oars
   boatAccel: 30,        // units / second each second: they bend to the oars at once

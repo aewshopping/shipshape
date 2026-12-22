@@ -8,7 +8,7 @@
 
 import { hash, ART_UNIT as U, canvasOf, retire } from './pixels.js';
 import { OPEN, fbm, Chart, AWASH, SKERRIES } from './chart.js';
-import { RAMPS, word, onRelight } from './palette.js';
+import { RAMPS, SHADE, word, onRelight } from './palette.js';
 import { DRAUGHT } from './config.js';
 
 const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
@@ -69,7 +69,7 @@ class Sprite {
 }
 function shadowOf(w, h, ox, oy, inside) {
   const s = new Sprite(w, h, ox, oy);
-  const c = word('#a9b0d2');
+  const c = word(SHADE);
   for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (inside(i - s.ox, j - s.oy)) s.words[j * s.w + i] = c;
   return s.done();
 }
@@ -156,7 +156,7 @@ function bakePalm(seed) {
   // stands lower, so its shadow falls a little nearer the trunk's.
   const off = [-SX * hc * CAST * U, -SY * hc * CAST * U];
   const R2 = L + Math.hypot(...off) + Math.abs(lean) + 6;
-  const sh = new Sprite(2 * R2, 2 * R2, R2, R2), dark = word('#a9b0d2');
+  const sh = new Sprite(2 * R2, 2 * R2, R2, R2), dark = word(SHADE);
   const mark = (x, y) => { const i = Math.round(x + sh.ox), j = Math.round(y + sh.oy); if (i >= 0 && j >= 0 && i < sh.w && j < sh.h) sh.words[j * sh.w + i] = dark; };
   const crown = [lean + off[0], off[1]];
   for (let t = 0; t <= 1; t += 0.5 / Math.hypot(...crown)) { mark(crown[0] * t, crown[1] * t); mark(crown[0] * t + 1, crown[1] * t); }

@@ -10,6 +10,9 @@
 // `relight` swaps it, and tells everything that painted with the old one to
 // paint afresh (`onRelight`).
 
+/** What a shadow does to the colour it falls on: multiplied over it (`layShadows`), by day and by night alike. */
+export const SHADE = '#a9b0d2';
+
 /** The palette by daylight. */
 export const DAY = Object.freeze({
   ink:   ['#1e1530', '#3a2a52'],                                              // eyes, shoes, the darkest shadow
@@ -42,6 +45,7 @@ export const DAY = Object.freeze({
   shoal: ['#1f9fdc', '#2bb5e6', '#4ccbe8', '#78dde6', '#a9ece2'],             // shallow water over the bottom
   weed:  ['#1f4a3c', '#2f6248', '#4a7a4e'],                                   // weed and coral seen through it
   foam:  ['#aeeeff', '#e2f6ff', '#ffffff'],                                   // surf and white water
+  shade: [SHADE],                                                             // never seen itself: a shadow's silhouette, to be multiplied
 });
 for (const ramp of Object.values(DAY)) Object.freeze(ramp);
 
@@ -69,7 +73,7 @@ function moonlit(hex, colour, dim = 1) {
 /** The palette by moonlight. */
 export const NIGHT = Object.freeze(Object.fromEntries(Object.entries(DAY).map(([name, ramp]) => [
   name,
-  Object.freeze(ramp.map((hex) => moonlit(hex, KEEP[name] ?? MOON.colour, DIM[name]))),
+  name === 'shade' ? ramp : Object.freeze(ramp.map((hex) => moonlit(hex, KEEP[name] ?? MOON.colour, DIM[name]))),
 ])));
 
 /** The palette in use: the day's, or the night's. Its ramps are swapped whole, never changed. */

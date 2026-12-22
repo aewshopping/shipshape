@@ -71,7 +71,7 @@ export class ShipView {
       this.sinkVisual += dt;
       if (this.sinkVisual > 6 && !this.gone) this.gone = true;
     }
-    if (s.escaped) this.gone = true; // over the horizon
+    if (s.escaped || s.exploded) this.gone = true; // over the horizon, or blown to pieces (`Blast`, fireArt.js)
     if (fx && !this.gone) this.#emit(dt, moving, fx);
   }
 
@@ -119,6 +119,11 @@ export class ShipView {
     this.place = null;
     if (this.#inSight(cam)) this.art.draw(ctx, this.ship, { ...at, time, dt, auto: this.auto });
     else this.art.keep(this.ship, { ...at, time, dt });
+  }
+
+  /** The men crossing to her from another ship, over every hull (after every ship is drawn). */
+  drawCrossing(ctx) {
+    if (!this.gone && !this.hidden) this.art.drawCrossing(ctx);
   }
 
   /**
