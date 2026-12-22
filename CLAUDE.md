@@ -788,7 +788,7 @@ code is expected to match it.
 ## Adding things: checklists
 
 * **A new kind of ship, or a change to one:** follow `PLANS/ship-types.md` (its steps, its traps, and its 20 visual and
-  20 behavioural checks). Once her hull is approved, show the owner her deck furniture, aboard her and piece by piece, for a yes or no to each (its step 7). First ask the owner for anything missing about how she looks or the part she plays, with a
+  20 behavioural checks). Once her hull is approved, show the owner her deck furniture, one or two pieces with a purpose and no more (its step 7), and agree what the player may change about her in the shipyard (step 8). First ask the owner for anything missing about how she looks or the part she plays, with a
   suggestion for each. Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, weigh her with
   `node lab/ship-duels.mjs <hull>`, put right what fails, and tell the owner only of the checks you couldn't put right or couldn't make. With `--seeded` before and after, the script shows the other hulls unchanged.
 * **New deck furniture, or any drawing on a ship:** follow `SHIP-ART.md`. Draw a piece in `PIECES` (`deckGear.js`), see it with

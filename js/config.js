@@ -271,11 +271,6 @@ const TRAWLER_GEAR = Object.freeze([
   ['coil', 0.131, 0.49], ['capstan', 0.215, 0.47], ['fishbox', -0.132, 0.47], ['fishbox', -0.07, 0.47],
   ['basket', -0.035, -0.62], ['basket', 0.025, -0.68], ['basket', -0.005, -0.4],
 ]);
-/** The bomb ship's: her shells to port of the mortar and a wet hide abaft them, tubs of water to starboard, her powder well away aft, and on her forecastle the cable and capstan she lies steady by. */
-const BOMB_GEAR = Object.freeze([
-  ['shells', 0.13, -0.66], ['hide', -0.055, -0.53], ['powder', -0.205, 0.7],
-  ['cask', 0.152, 0.7], ['cask', 0.1, 0.72], ['cask', 0.05, 0.75], ['cable', 0.335, -0.29], ['capstan', 0.38, 0.2],
-]);
 export const HULLS = Object.freeze({
   sloop: Object.freeze({
     draught: 'middling', name: 'Sloop', length: 17, beam: 6.2, masts: Object.freeze([mast('Mast', 0.12, 0.55, 1, 3.6)]), rig: 'fore',
@@ -292,7 +287,7 @@ export const HULLS = Object.freeze({
   bomb: Object.freeze({
     draught: 'middling', name: 'Bomb ship', length: 25, beam: 8.4,
     masts: Object.freeze([mast('Mainmast', -0.1, 0.31, 0.6, 6), mast('Mizzen', -0.33, 0.1, 0.4, 3.4)]), rig: 'square',
-    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.03, 0.55, 0])]), ports: 0, mortar: 0.11, decks: Object.freeze([-0.305, 0.29]), helmAt: -0.41, gear: BOMB_GEAR, ballast: 0.42,
+    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.03, 0.55, 0])]), ports: 0, mortar: 0.11, decks: Object.freeze([-0.305, 0.29]), helmAt: -0.41, ballast: 0.42,
     lines: Object.freeze({ stern: -12, transom: 3.2, run: 3.4, beam: 4.2, shoulder: 5, stem: 13, fine: 2.4 }),
     start: Object.freeze({ crew: 24 }),
   }),

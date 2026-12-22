@@ -24,7 +24,8 @@ her sails, one or two spots of colour, and only then what's on her deck. So work
    Two hulls with the same rig in the same places will be taken for each other.
 3. **One bold feature** no other hull has, big enough to show at two screen pixels to one of art: the trawler's net
    hung over her side. If you need three, none of them is bold enough.
-4. **Small things**, last and few, to reward a player who looks closer.
+4. **Small things**: only what has a purpose. One or two pieces of furniture that belong to her alone are enough
+   (`PLANS/ship-types.md`, section 3, step 7).
 
 **Laying out a deck**
 
@@ -44,7 +45,7 @@ her sails, one or two spots of colour, and only then what's on her deck. So work
 ## 2. The kit
 
 `js/deckGear.js` holds every piece of furniture, for any ship to use. **See them all, with a sailor for size:**
-`node lab/snap.cjs gear.html gear.png`. Look here before drawing anything: a new ship should mostly be furnished from it.
+`node lab/snap.cjs gear.html gear.png`. Look here before drawing anything, but a piece being in the kit is no reason to put it aboard.
 
 A hull lists what she carries, in `HULLS`:
 
@@ -139,7 +140,7 @@ there for the next ship too. It begins `trial: true`, and the owner decides:
 * **Not answered:** leave it `trial`, and mention it when you next show the owner anything.
 
 For a new ship the owner is asked about her furniture as a step of its own, after her hull and before she's finished, with
-pictures of the pieces both aboard her and by themselves (`PLANS/ship-types.md`, section 3, step 7).
+pictures of the one or two pieces both aboard her and by themselves (`PLANS/ship-types.md`, section 3, step 7).
 
 The same goes for anything else the owner accepts that another ship could use: a sail's shape goes with the rigs
 (`RIGS` and `rigAt`), a colour in `palette.js`, a rule of taste here.
@@ -159,5 +160,7 @@ The same goes for anything else the owner accepts that another ship could use: a
 | Blue shadows on sand | A shadow is a darker shade of whatever it falls on |
 | A packing crate, and a ship's boat stowed on deck | The owner turned both down when the kit was first shown. Don't offer them again unless asked |
 | A cask, and spars, in the deck's own tones | They vanished into it, so both are darker, with bright edges |
-| A soaked hide in dark brown, as its real colour would be | On deck it read as a pool of blood. It's a white cowhide with dark patches |
+| Dressing the bomb ship: a wet cowhide, a powder tub, a big anchor cable, casks and a capstan | The owner kept only her shells: the rest had no purpose. Don't offer them again unless asked |
+| A pyramid of shells seen from straight above | It read as a solar panel. A pile only reads side on, so it stands upright like the men (`SHELLS`, with the shot piles in `fittingsOf`, `shipArt.js`), not in the kit |
+| A large thing in dark brown or red on deck | It reads as a pool of blood |
 | A bright iron hoop as a cask's rim | It read as a broken ring. The rim is wood, with the hoop inside it |

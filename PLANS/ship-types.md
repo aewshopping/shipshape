@@ -66,7 +66,7 @@ and send it all in one go, as the brief below.
 | | Her size beside a hull we have ("longer than the brig, narrower than the frigate") |
 | | Her shape: bluff or fine, high or low in the water, raised decks, flush, or an open boat |
 | | Her masts and rig, the colour of her sails if not the usual, and any oars |
-| | What marks her out at a glance: gear on her deck, cargo, anything no other ship has |
+| | What marks her out at a glance: one thing no other ship has |
 | **Her part** | What she's for: a fighting ship, or one that runs, trades, fishes or carries |
 | | What she does better than the ship nearest her, and what she pays for it |
 | | Her guns: how many, about how heavy, and where they point; or none |
@@ -74,6 +74,7 @@ and send it all in one go, as the brief below.
 | | How she sails: fast or slow, handy or not, how she takes the wind, how shoal a water she can cross |
 | | How the computer should sail her |
 | | Anything she can do that no ship does now |
+| | What a player may change about her in the shipyard (settled in section 3, step 8) |
 
 * **Fill in the brief yourself, and let the owner correct it.** One line from the owner ("add a xebec") is enough to begin. Look
   up what such ships were, fill in the whole brief below as you'd build her, and mark the few points you're least sure of.
@@ -118,39 +119,47 @@ Start once the owner has answered what you had to ask (section 2).
 3. **Give her `lines`** if she isn't frigate-shaped: `stern` and `stem` (which should span her `length`), `transom`,
    `run`, `beam` (half her breadth), `shoulder` and `fine` (higher is fuller in the bow). Keep her convex.
 4. **Show the owner two or three rough versions**, before any fine work. Enter each as a hull of its own for now (`xebecA`,
-   `xebecB`), really different in shape, sails or bold feature, and furnished only from the kit. Go once round section 4
+   `xebecB`), really different in shape, sails or bold feature, and with no furniture unless it's the bold feature. Go once round section 4
    of `SHIP-ART.md` with them, then send `node lab/snap.cjs "beside.html?hulls=xebecA,xebecB,<nearest hull>" pick.png` and ask which, and
    what to change. Then take the others out of `HULLS`. Skip this only if the owner has said just how she's to look.
 5. **Run `node lab/ship-check.mjs <hull>`** and put right what fails. Look at her printed stats beside the others'.
 6. **Look at her**: `node lab/snap.cjs "ships.html?hull=<hull>" her.png` takes the whole page's picture. Then again with `&night=1` and at her
    shortest and longest (`&extra=-2`, `&extra=2`). Go down the visual checks. Fix the plan before the painter: most
    things that look wrong are in the wrong place.
-7. **Furnish her, and show the owner the furniture.** Once the owner has approved her hull, and before the rest of the
-   work, settle what stands on her deck: it's largely a matter of the owner's taste, so never choose it alone, nor leave
-   it to be found in the finished ship. By `SHIP-ART.md`:
-   * Suggest a short list to suit her trade: each piece, where it goes and why, from the kit first, and at least one or
-     two new pieces that belong to her part. Say too what you'd leave bare.
-   * Draw the new ones in the kit (`trial: true`), put them all aboard her, and go at least twice round its looking and
-     improving (section 4 there).
-   * **Send pictures of both**: the furniture on her deck, her masts out of her and with her people at their posts
-     (`ships.html`, its first two pictures), and each piece by itself, with a sailor for size
-     (`node lab/snap.cjs "gear.html?only=<piece>,<piece>" gear.png`), those from the kit as well as the new.
-   * **Ask for a yes or no to each piece**, and to where it stands. Wait for the answer. Change what's asked and show it
-     again; then let in or delete each new piece (section 5 there).
-8. **Teach the rest of the game about her**, where it needs telling:
+7. **Furnish her, sparingly, and show the owner.** Once the owner has approved her hull, settle what stands on her deck.
+   **One or two things that belong to this ship alone are enough**, and none will do if her hull and sails already mark her
+   out. Everything drawn must have a purpose: it does something in the game (the bomb ship's shells show what she
+   fires), or it helps tell her from other ships at a glance. Never add a thing to fill the deck, or because the kit has it.
+   * Suggest the one or two, with the purpose of each. Draw them by `SHIP-ART.md`, at least twice round its looking and improving
+     (section 4 there).
+   * Send pictures of both: aboard her, empty and with her people at their posts (`ships.html`, its first two pictures),
+     and each piece by itself (`gear.html?only=<piece>`).
+   * Ask for a yes or no to each, and wait for it: this is a matter of the owner's taste. Then let each in or delete it
+     (section 5 there).
+8. **Settle what the player may change in the shipyard**, and agree it with the owner. Go through every choice the
+   shipyard has (length, guns, gun weight, crew) and anything special to her, and for each ask:
+   * **Is it a real choice?** It should give something and cost something, so that two players might choose differently.
+     Look at her figures at both ends of it (`deriveStats`). If one end is always better, fix it.
+   * **Will a player understand it?** Plain things only: longer, heavier, more men. Never rig or canvas.
+   * **Is she still herself at both ends**: her part, her weakness, and her size beside the other hulls? If not, narrow it or fix it.
+
+   Two or three choices are plenty. Send the owner a short table: each choice, its range, what it gives and costs, and
+   what you'd fix and why. Then build it: the bounds in her `HULLS` entry and `fit` (`shipyard.js`), the controls and
+   words in `picker.js`, and `savedDesign` (`game.js`) for anything new to be kept. Every check must pass at every setting.
+9. **Teach the rest of the game about her**, where it needs telling:
    * `picker.js` lists her by itself, in `HULLS`' order; add a line to its `notes` if she breaks a usual rule.
    * `ui.js` makes her plural by adding an s, unless you give it another.
    * `ai.js`: a `role` if she shouldn't seek a fight, and any new gear.
    * `README.md`: her row in **Ships**, and the classes named by draught in **The island**.
    * `CLAUDE.md`: only new fields or behaviour, and her place in the rough balance.
-9. **Sail her in the real game**, for the checks marked *game*, on a phone's screen (390×664 and 360×640) too.
-10. **Weigh her**: `node lab/ship-duels.mjs <hull>` has the computer fight her against every armed hull and her own kind, 20
+10. **Sail her in the real game**, for the checks marked *game*, on a phone's screen (390×664 and 360×640) too.
+11. **Weigh her**: `node lab/ship-duels.mjs <hull>` has the computer fight her against every armed hull and her own kind, 20
    duels each, and marks what's worth a look (a rout by a ship of her own size, too many undecided). Run it again with `--wind`. Set
    her right by her form and her guns, not the rules. A bigger ship nearly always wins, and may. Record what you find with the rest in `CLAUDE.md`.
-11. **Compare the fingerprints.** Every hull you didn't mean to change must be the same as before.
-12. **Put right whatever fails**, then run the checks again: a fix often upsets another check. Mend the ship, not the
+12. **Compare the fingerprints.** Every hull you didn't mean to change must be the same as before.
+13. **Put right whatever fails**, then run the checks again: a fix often upsets another check. Mend the ship, not the
     check; change a check only if it's wrong, and say that you did.
-13. **Tell the owner she's ready**: one picture of her beside her nearest rivals (`beside.html`), a line on how she fights and
+14. **Tell the owner she's ready**: one picture of her beside her nearest rivals (`beside.html`), a line on how she fights and
     whom she beats, any piece of furniture changed since the owner passed it (step 7), what you chose for yourself, and *only* the checks you
     couldn't put right or couldn't make: what's wrong, what you tried, and what you'd suggest. Don't go through the ones
     that passed.
@@ -307,7 +316,7 @@ Why it is this way:
 
 **Standing**
 
-* Prefab hulls in a constrained builder: the player changes length, guns, gun weight and crew; the hull fixes the rest.
+* Prefab hulls in a constrained builder: the player changes length, guns, gun weight and crew, where each is a real choice on that hull; the hull fixes the rest.
 * Only choices a player can understand: rig and canvas are never offered.
 * Every hull with a deck has a pump; only an open boat has none.
 * Bow chasers for the ship of the line only, always fitted. Nothing fires astern, so her stern is her weak point.

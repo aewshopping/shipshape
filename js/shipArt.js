@@ -47,6 +47,7 @@ const RIG_SHADOW = 2.6;
 const LEAP = 1;            // units a man rises leaping between ships
 const STRETCH = 0.55;      // units a man on a rope gains each time he shifts his hold
 const FLAG_SHADOW = 1.6;   // and her ensign's, from the head of its staff
+const SHELLS_AT = { x: 1.1, y: -2.35 }; // where a mortar's shells are piled: units forward of it, and to starboard of her keel
 const PILE_AT = { fwd: 1.55, inboard: 1.1 }; // units forward of each gun and in from her rail the shot is piled
 const POOL = { grow: 0.6, steps: 5 }; // seconds a pool of blood takes to spread a step, and its steps
 
@@ -95,12 +96,28 @@ function marksOf() {
   return marks;
 }
 
+/** A mortar's shells, each far bigger than a ball: three, two and one, on a stout timber tray. */
+const SHELLS = [
+  '......bb......',
+  '.....bWhb.....',
+  '.....bhbd.....',
+  '....bbddbb....',
+  '...bWhbbWhb...',
+  '...bhbdbhbd...',
+  '..bbddbbddbb..',
+  '.bWhbbWhbbWhb.',
+  '.bhbdbhbdbhbd.',
+  'l.ddooddoodd.l',
+  'llllllllllllll',
+  'mmmmmmmmmmmmmm',
+];
+
 const PILE = ['...h...', '..hdh..', '.hdhdh.', 'hdhdhdh', '.ssssss'];
 
 /**
  * The things on her deck drawn upright like the men (made at first need): a
  * pile of shot, side on, four balls, three on them, then two and one, its
- * shadow at its foot; and her wheel, its foot on the deck and its hub at a
+ * shadow at its foot; a mortar's shells; and her wheel, its foot on the deck and its hub at a
  * man's waist, seen edge on, half turned and face on, with its stand.
  */
 function fittingsOf() {
@@ -136,6 +153,7 @@ function fittingsOf() {
   };
   fittings = {
     pile: gridSprite(PILE, { h: R.iron[3], d: R.iron[1], s: R.wood[2] }),
+    shells: gridSprite(SHELLS, { o: R.ink[0], d: R.iron[0], b: R.iron[1], h: R.iron[2], W: R.iron[4], l: R.wood[5], m: R.wood[1] }),
     // The wheel smashed: half its rim fallen against the splintered stand, spokes and splinters about it.
     wheelWreck: gridSprite([
       '..........',
@@ -816,10 +834,10 @@ export class ShipArt {
     for (const g of b.guns) {
       if (g.side === BOW) {
         // A bow gun's shot is piled beside her, on her inboard side (to starboard of one on her centreline).
-        // A mortar's shells lie in their rack (`shells`, deckGear.js).
-        if (g.w === GUN_WEIGHTS.mortar) continue;
-        const [px, py] = at(g.x - PILE_AT.inboard, g.y - (Math.sign(g.y) || -1) * PILE_AT.inboard);
-        standing.push({ sp: F.pile, px, py });
+        // A mortar's shells are to port of its pit.
+        const pot = g.w === GUN_WEIGHTS.mortar;
+        const [px, py] = pot ? at(g.x + SHELLS_AT.x, SHELLS_AT.y) : at(g.x - PILE_AT.inboard, g.y - (Math.sign(g.y) || -1) * PILE_AT.inboard);
+        standing.push({ sp: pot ? F.shells : F.pile, px, py });
         continue;
       }
       const out = Math.sign(g.y);
