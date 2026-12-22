@@ -121,7 +121,7 @@ export function commandFromUV(u, v, ship) {
   const st = ship.stats || SHIP;
   const w = speedWindow(ship);
   u = clamp01(u);
-  v = Math.max(-1, Math.min(1, v));
+  v = ship.steers === false ? 0 : Math.max(-1, Math.min(1, v)); // her wheel smashed, she only runs straight on
   let v1 = lerp(w.lo, w.hi, u);
   const pivot = pivots(ship);
   const most = (v1) => maxTurnFor((w.v0 + v1) / 2, st, pivot) * steerFactor(ship);

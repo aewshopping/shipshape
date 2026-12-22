@@ -10,8 +10,6 @@ import { wrapAngle } from './util.js';
 import { carried, easeTow } from './tow.js';
 
 // Settled on the bottom, she weighs as the land does against any hull: past giving (`giveTo`, `shareMomentum`).
-/** The lines painted on a bank, shoalest first: each class's draught, then the bank's edge. */
-const LINES = [DRAUGHT.shallow, DRAUGHT.middling, DRAUGHT.deep, DRAUGHT.bank];
 const SETTLED_MASS = 1e6;
 
 let nextId = 1;
@@ -221,14 +219,19 @@ export class Ship {
   }
 
   /**
-   * How deep she lies, in the chart's depth (`DRAUGHT`): her class's, whatever she carries, so she grounds on her
-   * class's line of the bank. Her hold full, she's going down: she reaches the bottom (and settles, `Combat.#founders`)
-   * wherever it lies inside the next line out.
+   * How deep she lies, in the chart's depth (`DRAUGHT`): her class's, whatever she carries and however full her hold,
+   * so her class's line of the bank is where she grounds, and where she settles instead of sinking (`Combat.#founders`).
    */
   get draught() {
-    const base = this.stats.draught ?? SHIP.draught;
-    if (!this.#sunken) return base;
-    return LINES.find((d) => d > base + 1e-9) ?? DRAUGHT.bank;
+    return this.stats.draught ?? SHIP.draught;
+  }
+
+  /**
+   * Whether she'll answer her helm in the turn being planned: not with her wheel smashed as she plans it. Even if her
+   * carpenter mends it before the turn is out, she runs straight on till the next, as her plotted course shows.
+   */
+  get steers() {
+    return !this.board.plan.wheel || this.board.helm.working;
   }
 
   /**

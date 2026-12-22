@@ -286,7 +286,7 @@ Without tides, that's enough to make running aground a real and recoverable disa
   (sloop, brig, trawler, fluyt: built flat for shoal waters) and **deep** (frigate, ship of the line), and the shallows are painted in bands at
   those depths, so a band means "a ship of this class grounds here". **Built:** her draught is her class's, always
   (the owner's call: a lightened or flooding ship that grounded between the lines broke what the bands promise), so
-  heaving guns never floats her off; her hold full, she settles inside the next line out instead of sinking.
+  heaving guns never floats her off; her hold full, she settles inside that same line instead of sinking.
 * **You stick on what's under your keel, and strike what stands above the water.** Sand and mud under her keel
   ground her: her way dies over a length or so, the faster the further onto it she's run, and she comes to a stop,
   aground, hurt only if she struck hard. So she slides up onto a beach rather than crashing into it; the hard push
@@ -298,8 +298,8 @@ Without tides, that's enough to make running aground a real and recoverable disa
   further on she's driven (and on rock). Lightening has nothing to do with it: her draught is her class's whatever
   she carries (a player couldn't tell how many guns would do it, nor read the bands if it moved her line). Kedging
   and towing are deferred (the owner: optional).
-* **Settling on the bottom.** A ship whose hold fills inside the next line out from her own (the next class's
-  draught; for the deepest, anywhere on the bank) settles on the bottom instead of sinking, and the water stops at
+* **Settling on the bottom.** A ship whose hold fills inside her own line (at first the next line out, which let a ship of
+  the line settle in what looked like open sea) settles on the bottom instead of sinking, and the water stops at
   full (full, so the player sees plainly what has happened). She can't move or turn. She isn't sunk or struck: every
   gun still fires (her deck is taken as flat and dry), she still counts for her side and fights on, and she can be
   boarded, taken or strike like any ship. Her people plug and pump, and pumped down to nine tenths (`GROUND.refloat`)
@@ -541,7 +541,7 @@ charting in tiles.
      (and on rock), quicker on oars (a first cut where one driven well on couldn't move until lightened was turned
      down: a player couldn't know how many guns to heave, and swinging round already gave a way off);
    * **her draught is her class's, always**: heaving guns never lifts her and flooding never sinks her deeper, so
-     each painted line means one thing; her hold full, she settles inside the next line out, and pumped down to
+     each painted line means one thing; her hold full, she settles inside it, and pumped down to
      `GROUND.refloat` she floats; the fluyt draws as a brig does (built flat for shoal waters);
    * every chart code lays shoals, banks or bars, all near one set (one to three among the fighting at first; now
      about forty all over the map, half as many among islands: see 7); a bar runs at most about 150 units unbroken,

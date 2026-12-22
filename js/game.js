@@ -2028,13 +2028,13 @@ export class Game {
     const held = p.board.prisoners.length;
     const words = {
       surrender: 'Striking: she gives up the fight as she sails.',
-      scuttle: 'Scuttling: her people take to a raft as she sails.',
+      scuttle: p.ground ? 'Scuttling: aground here she only settles, her people still aboard.' : 'Scuttling: her people take to a raft as she sails.',
       burn: 'Burning: her crew set her alight as she sails.',
     };
     this.#openSheet(null, {
       question: `Give up the ${p.name}?`,
       note: () => (given ? words[given]
-        : `Strike: the enemy may take her. Scuttle: she goes down, her crew${held ? ' and prisoners' : ''} saved on a raft. `
+        : `Strike: the enemy may take her. Scuttle: ${p.ground ? 'aground here, she only settles, her people still aboard' : `she goes down, her crew${held ? ' and prisoners' : ''} saved on a raft`}. `
           + `Burn: her crew fight on aboard while she burns${p.board.powder ? ', until her magazine blows, most likely in the third turn' : ' and sinks'}.`),
       stack: true,
       buttons: [

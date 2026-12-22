@@ -284,7 +284,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   and fighting strength; when he falls ("Captain killed!", "Helm unmanned!") the nearest hand runs to the wheel,
   which takes a second or two. Put the helm low in the crew orders and, when hands run short, nobody steers her: the
   captain works wherever he's needed, like any hand (but never joins a boarding party). A ball or a ram can smash the
-  wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn.
+  wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn. While it's down as you plan, you
+  can choose only her speed.
 * **Surgeons.** A spare hand kneels by each of the fallen on her deck and works on him for 6 seconds (two turns).
   Half the time the man comes round; otherwise the surgeon shoves the body over the side. A man brought round isn't
   what he was:
@@ -332,8 +333,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   her people go below as prisoners. Once struck, her colours stay down, even if her surgeons bring men round, and her
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
 * **Giving her up.** **Strike** in the crew orders offers three ways to do it, each needing a second tap, and none
-  takes effect until the ships sail. **Strike colours** surrenders her. **Scuttle ship** sinks her (or settles her, in
-  the shallows) with everyone on a raft, prisoners too. **Burn ship** sets a fifth of her deck alight, and nobody will
+  takes effect until the ships sail. **Strike colours** surrenders her. **Scuttle ship** sinks her with everyone on a
+  raft, prisoners too (aground, she only settles, her people still aboard). **Burn ship** sets a fifth of her deck alight, and nobody will
   fight the fires: a ship with guns blows up in the third turn, or soon after. Until then her crew stay at their posts
   and you sail and fight her as usual, or send her hands off to another ship: all but her captain may go, and she
   won't strike for want of them. If she's grappled to an enemy, the irons hold with nobody at them, and neither ship
@@ -468,8 +469,8 @@ afloat, wherever she lies.
   skerry's foot) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
   order her round toward deeper water: she swings her head round and creeps off, the more slowly the further she ran
   on, and slower on rock. A ship under oars backs off quicker. She always gets off in the end.
-* **Settled on the bottom.** A ship whose hold fills inside the next line out from her own (for a frigate or ship of
-  the line, anywhere on the bank) doesn't sink: she settles on the bottom, her hold full ("Settled: pump her out").
+* **Settled on the bottom.** A ship whose hold fills while she's aground (any of her keel inside her own dashed gold
+  line) doesn't sink: she settles on the bottom, her hold full ("Settled: pump her out").
   She can't move, but she fights on, every gun firing, and can be boarded or strike like any ship. Pumped out to nine
   tenths full, she floats again. Lying there she's as immovable as the land to any ship that runs into her.
 * **Running onto a skerry** is like ramming something that never gives: she takes the whole blow herself, and stops.

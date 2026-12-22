@@ -12,7 +12,7 @@
 // the line's heading; from the next turn she follows on.
 
 import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
-import { commandFromUV, commandToward, followPath, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose, windowOn } from './movement.js';
+import { commandFromUV, commandToward, followPath, holdSpeedU, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose, windowOn } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
 import { sounding } from './chart.js';
 import { clamp, clamp01, lerp, wrapAngle } from './util.js';
@@ -307,6 +307,11 @@ export class Line {
     const others = [f];
     this.ships.forEach((ship, k) => {
       if (ship.alive) ship.command = this.#station(ship, pts, now - depths[k], end - depths[k], way, others);
+      // Her wheel smashed, she can't follow: she runs straight on, out of the line.
+      if (ship.alive && !ship.steers) {
+        ship.pressing = false;
+        ship.command = commandFromUV(holdSpeedU(ship), 0, ship);
+      }
       others.push(ship);
     });
   }

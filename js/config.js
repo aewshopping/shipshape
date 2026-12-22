@@ -29,15 +29,14 @@ export const atPace = (v) => v * PACE.speed / 25;
 /**
  * How deep a ship lies in the water, in the chart's depth (0 at the waterline; an island's bank shelves to about 0.38
  * where the open sea begins). Every hull draws one of three classes, always, whatever she carries or has heaved over,
- * so each line painted on a bank means one thing: a ship of this class grounds here. Her hold full, she settles
- * instead of sinking inside the next line out: the next class's draught, or for the deepest, anywhere on the bank
- * (`bank`, where its bands begin).
+ * so each line painted on a bank means one thing: a ship of this class grounds here, and with her hold full settles
+ * here instead of sinking. `bank` is only where the painted bands begin.
  */
 export const DRAUGHT = Object.freeze({
   shallow: 0.04,        // a rowing boat, gunboat or galley
   middling: 0.1,        // a sloop, brig, trawler or fluyt (built flat for shoal waters)
   deep: 0.18,           // a frigate or ship of the line
-  bank: 0.36,           // where the bank's painted bands begin: the outermost line
+  bank: 0.36,           // where the bank's painted bands begin: only for the look of it
 });
 
 /**

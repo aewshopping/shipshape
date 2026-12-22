@@ -253,7 +253,7 @@ function draw(dt) {
 
 const said = [];
 function tell() {
-  const CLASS = [[DRAUGHT.shallow, 'shallow'], [DRAUGHT.middling, 'middling'], [DRAUGHT.deep, 'deep'], [DRAUGHT.bank, 'waterlogged']];
+  const CLASS = [[DRAUGHT.shallow, 'shallow'], [DRAUGHT.middling, 'middling'], [DRAUGHT.deep, 'deep']];
   ships.forEach((s, k) => {
     const g = s.ground, L = logs[k];
     const depth = Math.max(0, island.depth(s.x, s.y));

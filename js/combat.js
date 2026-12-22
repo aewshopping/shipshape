@@ -749,14 +749,8 @@ export class Combat {
    */
   #fate(ships) {
     for (const s of ships) {
-      // Scuttled where she can't go down, she sits on the bottom with nobody aboard her.
-      if (s.scuttled && s.settled && !s.sinking) {
-        s.scuttled = false;
-        s.board.opened = false;
-        if (s.alive) s.strike();
-        this.boarding.abandon(s, ships, this.events, true);
-        this.events.push({ type: 'abandoned', ship: s, x: s.x, y: s.y });
-      }
+      // Scuttled where she can't go down, she only settles: her people shut the sea cocks and stay aboard her.
+      if (s.scuttled && s.settled && !s.sinking) s.scuttled = s.board.opened = false;
       if (!s.alive && !s.surrendered && !(s.board.blaze && !s.sinking && !s.escaped)) continue; // (taken and afire, her fire is still told of)
       // Her surgeons' work: a man brought round, or a body over the side.
       for (const n of s.board.notices.splice(0)) {

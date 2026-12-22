@@ -77,7 +77,8 @@ code is expected to match it.
 * **The helm is a duty.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`, or
   she has none, `plan.wheel` false: an open boat steered by her oars has no helm slot, and her captain starts idle):
   `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `helm` heads `DUTIES` and the captain may move
-  it like any duty; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
+  it like any duty; with her wheel smashed as a turn is planned (`ship.steers` false) `commandFromUV` gives only
+  courses straight ahead, so the fan, ghost, fleet and AI all show and sail that; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
   her crew, `c.captain`) takes it whenever he's free; else whoever had it keeps it, else the nearest hand is pulled
   off whatever he was doing. The captain is one of the hands `#assign` shares out (in `crewByDuty` at
   whatever he's doing), but never takes a boarding party's slot, and never goes in a transfer. Kept above the pumps
@@ -323,7 +324,7 @@ code is expected to match it.
   side holds by itself (`link.fast`, refreshed to `GRAPPLE.fast`; nobody is told off to it, and `ropes` draws it with nobody there); moving the duty up, or a new captor, calls it off. The AI (`ai.js`) keeps clear of a ship afire
   (`peril`, `heat`) and out of reach of its flames, casts off from one well alight and throws no irons at one. By the owner's choice it knows nothing of fireships: it never burns a ship, and with
   her deck alight neither runs an enemy aboard nor throws her irons.
-  Events: `setAlight`, `caught`, `scuttling`, `burnt`, `leapt`, `burned`, `magazine`, `exploded`, `debris`, `blasted`, `abandoned`.
+  Events: `setAlight`, `caught`, `scuttling`, `burnt`, `leapt`, `burned`, `magazine`, `exploded`, `debris`, `blasted`.
   A ship's `Scorch` (in her `ShipArt`; `mind` keeps it up out of sight too) stamps the charring, flames (among her men,
   nearer over further) and burning canvas; the battle's `Fireworks` holds the smoke (`SMOKE_MAX` for all of them) and each
   `Blast`, whose pieces are the ship's own picture broken in two. `lab/fire.html` is a bench on the same rules and
@@ -717,9 +718,8 @@ code is expected to match it.
   (`DRAUGHT`, `GROUND`): below the waterline the chart's height is the depth (`depth`: Infinity off the chart;
   `bottom`, 'rock' where the coral grows thick or about a skerry's foot, `TERRAIN.skerryFoot`, else 'sand'). Every
   hull draws one of three classes (`draught` on the hull, `stats.draught`), always (`ship.draught`: nothing she
-  carries or heaves over changes it, so each painted line means one class), except that sunk as far as she'll go
-  (her hold full, or `resting` above `GROUND.refloat` of it) she reaches down to the next line out (`LINES`, the
-  last `DRAUGHT.bank`). `Combat.#ground`
+  carries, heaves over or ships in her hold changes it, so each painted line means one class, where she grounds and
+  where she settles; `DRAUGHT.bank` is only for the painting). `Combat.#ground`
   (after the first `#ashore`; skipped where `far` for her draught) sets `ship.ground` from `sounding` (`chart.js`:
   the depth under five points of her keel and the rocks awash under her hull, `awashUnder`; rocks awash are under a
   keel, not walls, so `touches` skips them): the worst point, `share` (how far onto it along her keel, what holds
@@ -728,7 +728,7 @@ code is expected to match it.
   `Ship.#onBottom` caps her way (`groundWay`, falling by `GROUND.touch`, `GROUND.brake` × `grip`, `GROUND.shoal` × `bite`² and, on dry sand, `GROUND.dry`,
   so any touch stops her within about a turn; afloat again she gathers way afresh) but lets her creep toward deeper
   water, and `Ship.step` lets her warp round, by her `freedom` (1 less `share`, or `GROUND.stuck` on dry sand, never below `GROUND.least` for the bottom, × `GROUND.oars` on oars, whose pivot it slows too; none `settled`): she always gets off in the end, and heaving guns has nothing to
-  do with it. A full hold with `ground` set (at that deeper draught) is `settled` (`#founders` in `#fate`: no
+  do with it. A full hold with `ground` set is `settled` (scuttled there too, her people stay aboard) (`#founders` in `#fate`: no
   sinking, `ship.resting` and event `settled`; her `mass` is then past giving, `SETTLED_MASS`, so every ram and line
   moves only the other ship); pumped down to `GROUND.refloat`, she floats at her own draught. Whatever would shift her bodily (`parted`, `shareMomentum`, `haul`, `link.vel`) goes by `ship.footing`/`yieldTo`, her mass × `GROUND.hold` aground, so nothing shoves or tows her along; the harm of a blow still goes by `mass`/`giveTo`. The AI keeps off water too shallow for her by fields of its own
   (`Survey.fieldFor(draught)`, `clearance(x, y, draught)`, `far`/`boxFor` by draught, rounded up to
