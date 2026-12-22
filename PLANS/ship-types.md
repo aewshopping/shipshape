@@ -268,7 +268,7 @@ the checks it doesn't make. If a new hull has a feature nothing here tests, add 
 | B15 | She can be grappled, boarded and carried | script |
 | B16 | She sends hands across and takes them in up to her berths, and sails as a prize for the other side | game |
 | B17 | Ordered burnt, she's always lost; a small fire is put out | script |
-| B18 | Terrain stops her. She floats over water deeper than she draws and takes the ground at her own line; barely touching, at half her draught or nearly dry, on sand or on rock, she's stopped within a turn at any speed; rock holes her, sand taken gently doesn't; she never climbs an island's shore. Aground, no ship ramming her or lashed to her slides her along, and she can work off again | script; game for the painted line |
+| B18 | Terrain stops her. She floats over water deeper than she draws and takes the ground at her own line; barely touching, at half her draught or nearly dry, on sand or on rock, she's stopped within a turn at any speed; rock holes her, sand taken gently doesn't; the shallower the water, the shorter she runs on; dry sand holds her fast, never throwing her back, and she never climbs past an island's beach. Aground, no ship ramming her or lashed to her slides her along, and she can work off again | script; game for the painted line |
 | B19 | The computer handles her: she gets under way, plays her part, and a duel with her own kind is even | script for the first; `lab/ship-duels.mjs` |
 | B20 | Her card in the shipyard and her condition panel fit a 360×640 screen, her guns inside the outline | game |
 

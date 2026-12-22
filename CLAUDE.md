@@ -689,8 +689,9 @@ code is expected to match it.
   `combat.land`, `boarding.land`; for a sea of them an `Archipelago` of `Island`s, `isles`, answering the same
   questions from those near, so nothing that asks the land knows how many there are) answers in world units: `height`, `top` (how high what stands there rises, for
   shot: the beach, the jungle from `woodFrom`, a rock), `ground`, `screened` (land higher than a muzzle between two
-  points), `touches`/`touch` (where a hull lies on the land or a rock, and the way off). `Combat.#ashore` (after
-  `#collisions`, and again after `#keepApart` with no blows) puts a ship back in the water, takes off her way into
+  points), `touches`/`touch` (where a hull lies on the solid land behind the beach, above `grassFrom`, or a rock, and the way off; the
+  dry sand is only ground that holds her, below). `Combat.#ashore` (after
+  `#collisions`, and again after `#keepApart` with no blows) puts a ship back off it, takes off her way into
   the land (`bringTo`, `shareMomentum`'s half for one ship) and, on a fresh blow (`contacts` key `'shore'`), stoves
   her in as a ram from a hull of endless weight (`TERRAIN.give`, by `rock` or `sand`): event `ashore`. While
   `contacts` has `'shore'` she can warp her head round at `turnAtMinSpeed` (`Ship.step`). **The shallows**
@@ -703,12 +704,11 @@ code is expected to match it.
   (after the first `#ashore`; skipped where `far` for her draught) sets `ship.ground` from `sounding` (`chart.js`:
   the depth under five points of her keel and the rocks awash under her hull, `awashUnder`; rocks awash are under a
   keel, not walls, so `touches` skips them): the worst point, `share` (how far onto it along her keel, what holds
-  her), `grip` (with the rocks, what stops her) and `ahead` (deeper water ahead of her stem). A fresh touch is an
+  her), `grip` (with the rocks, what drags on her), `bite` (how shoal where she's worst on it, 1 at the water's edge), `dry` (any of her hull up on dry sand) and `ahead` (deeper water ahead of her stem). A fresh touch is an
   `aground` event, holing her on rock as `#ashore` does and straining her seams on sand only above `GROUND.hurt`.
-  `Ship.#onBottom` caps her way (`groundWay`, falling by `GROUND.touch` and `GROUND.brake` × `grip`,
+  `Ship.#onBottom` caps her way (`groundWay`, falling by `GROUND.touch`, `GROUND.brake` × `grip`, `GROUND.shoal` × `bite`² and, on dry sand, `GROUND.dry`,
   so any touch stops her within about a turn; afloat again she gathers way afresh) but lets her creep toward deeper
-  water, and `Ship.step` lets her warp round, by her `freedom` (1 less `share`, never below `GROUND.least` for the
-  bottom, × `GROUND.oars` on oars; none `settled`): she always gets off in the end, and heaving guns has nothing to
+  water, and `Ship.step` lets her warp round, by her `freedom` (1 less `share`, or `GROUND.stuck` on dry sand, never below `GROUND.least` for the bottom, × `GROUND.oars` on oars, whose pivot it slows too; none `settled`): she always gets off in the end, and heaving guns has nothing to
   do with it. A full hold with `ground` set (at that deeper draught) is `settled` (`#founders` in `#fate`: no
   sinking, `ship.resting` and event `settled`; her `mass` is then past giving, `SETTLED_MASS`, so every ram and line
   moves only the other ship); pumped down to `GROUND.refloat`, she floats at her own draught. Whatever would shift her bodily (`parted`, `shareMomentum`, `haul`, `link.vel`) goes by `ship.footing`/`yieldTo`, her mass × `GROUND.hold` aground, so nothing shoves or tows her along; the harm of a blow still goes by `mass`/`giveTo`. The AI keeps off water too shallow for her by fields of its own

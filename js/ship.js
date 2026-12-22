@@ -228,19 +228,20 @@ export class Ship {
   }
 
   /**
-   * How freely she works off the bottom she's on (`GROUND`): 1 less how far onto it she's driven, never below
-   * `GROUND.least`, freer on oars, which back water and push off; none settled on it.
+   * How freely she works off the bottom she's on (`GROUND`): 1 less how far onto it she's driven (`GROUND.stuck`
+   * at the least with any of her on dry sand), never below `GROUND.least`, freer on oars, which back water and push off; none settled on it.
    */
   get freedom() {
     const g = this.ground;
     if (!g) return 1;
     if (this.settled) return 0;
-    return Math.min(1, Math.max(GROUND.least[g.bottom], 1 - g.share) * (pivots(this) ? GROUND.oars : 1));
+    return Math.min(1, Math.max(GROUND.least[g.bottom], 1 - Math.max(g.share, g.dry ? GROUND.stuck : 0)) * (pivots(this) ? GROUND.oars : 1));
   }
 
   /**
    * On the bottom (`ground`, from `Combat.#ground`): any touch of it soon brings her up (`GROUND.touch`), the sooner
-   * the further onto it she's driven (`GROUND.brake`), and headed for deeper water she can work off at a crawl (`GROUND.creep`, by her `freedom`).
+   * the further onto it she's driven (`GROUND.brake`) and the shoaler it is (`GROUND.shoal`), and at once on dry sand
+   * (`GROUND.dry`); headed for deeper water she can work off at a crawl (`GROUND.creep`, by her `freedom`).
    * The speed she can make.
    */
   #onBottom(v, dt) {
@@ -254,7 +255,8 @@ export class Ship {
       return v;
     }
     if (this.settled) return (this.groundWay = 0);
-    this.groundWay = Math.max(0, Math.min(this.groundWay ?? this.speed, this.speed) - (GROUND.touch[g.bottom] + GROUND.brake[g.bottom] * g.grip) * dt);
+    const drag = GROUND.touch[g.bottom] + GROUND.brake[g.bottom] * g.grip + GROUND.shoal[g.bottom] * g.bite ** 2 + (g.dry ? GROUND.dry : 0);
+    this.groundWay = Math.max(0, Math.min(this.groundWay ?? this.speed, this.speed) - drag * dt);
     // Working off: only with deeper water ahead of her stem, so she never creeps further on.
     const creep = g.ahead ? GROUND.creep * this.freedom : 0;
     this.groundWay = Math.max(this.groundWay, Math.min(v, creep));
@@ -492,8 +494,8 @@ export class Ship {
       } else {
         const steer = Math.min(1, steerFactor(this) / cmd.steer);
         if (cmd.pivot && pivots(this)) {
-          // Turning on her oars, she comes round at her own pace whatever way she makes.
-          this.turnRate = helmed ? (cmd.turn / TURN_TIME) * steer : 0;
+          // Turning on her oars, she comes round at her own pace whatever way she makes, but for the bottom holding her.
+          this.turnRate = helmed ? (cmd.turn / TURN_TIME) * steer * this.freedom : 0;
         } else {
           this.turnRate = planned > 1e-6 && helmed ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
         }

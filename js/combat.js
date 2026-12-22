@@ -966,11 +966,11 @@ export class Combat {
   }
 
   /**
-   * The island's shore and its rocks are hulls that never give. A ship whose hull lies on either is put back
-   * in the water by the shortest way out, and her way into the land is taken off, all of it whatever she weighs.
+   * The solid ground behind an island's beach, and its skerries, are hulls that never give (the sand itself only
+   * drags on her: `#ground`). A ship whose hull lies on either is put back by the shortest way out, and her way into the land is taken off, all of it whatever she weighs.
    * Driven onto it (`strike`, the first touch after a while clear, closing faster than a bump) she strikes as if she
    * had rammed, or been rammed by, a hull of endless weight with that face of hers: on a rock she's holed below the
-   * waterline, on the beach she runs up the sand and only strains her seams. Grinding along it after, she's only
+   * waterline, on the land she only strains her seams. Grinding along it after, she's only
    * held off it, losing way (and her people may warp her head round: `Ship.step`, while `contacts` has 'shore').
    * Run again once the ships have been parted and hauled, with no blows (`strike` false).
    */
@@ -1000,7 +1000,7 @@ export class Combat {
       if (grinding || closing < RAM.minClosing) continue;
       const half = s.plan.length / 2;
       const face = first.lx > RAM.strikerBow * s.plan.length / SHIP.length ? 'bow' : first.lx < -half * 0.75 ? 'stern' : 'side';
-      const ground = first.rock ? 'rock' : land.ground(first.x, first.y);
+      const ground = first.rock ? 'rock' : 'sand';
       const severity = (ramDamage(closing, face, true) / RAM.maxDamage) * TERRAIN.give * (ground === 'rock' ? TERRAIN.rock : TERRAIN.sand);
       const res = s.alive ? s.board.stove(first.lx, first.ly, HOLD.ramLeak * severity) : { leak: 0 };
       this.events.push({ type: 'ashore', ship: s, ground, face, severity, closing, x: first.x, y: first.y, h: 2, ...res });

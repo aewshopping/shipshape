@@ -18,7 +18,7 @@ import { Ship } from '../js/ship.js';
 import { Combat } from '../js/combat.js';
 import { commandFromUV, poseAt } from '../js/movement.js';
 import { surveyOf, Island } from '../js/chart.js';
-import { hullOverlap } from '../js/hitbox.js';
+import { hullOverlap, hullPolygon } from '../js/hitbox.js';
 import { planEnemyMove } from '../js/ai.js';
 import { gearBoxes, PIECES } from '../js/deckGear.js';
 import { wrapAngle } from '../js/util.js';
@@ -487,16 +487,20 @@ const CHECKS = {
       s.speed = share * maxSpeed;
       const combat = new Combat();
       combat.land = bank({ crest, bottom });
-      const saw = { at: null, over: 0, stop: null, leak: 0, x: 0 };
+      const saw = { at: null, over: 0, stop: null, leak: 0, x: 0, ran: 0 };
       let t = 0;
       sail([s], 6, () => [share === 1 ? 1 : 0.5, 0], combat, (events) => {
         t += SIM_STEP;
         for (const e of events) if (e.type === 'aground') saw.leak += e.leak;
-        if (saw.at === null && s.ground) Object.assign(saw, { at: t, over: s.ground.over });
-        if (saw.at !== null && saw.stop === null && s.speed < 0.5) saw.stop = t - saw.at;
+        if (saw.at === null && s.ground) Object.assign(saw, { at: t, over: s.ground.over, x: s.x });
+        if (saw.at !== null && saw.stop === null && s.speed < 0.5) Object.assign(saw, { stop: t - saw.at, ran: s.x - saw.x });
       });
       return saw;
     };
+    // The shoaler the bank, the shorter she runs on over it.
+    const ran = [0.75, 0.5, 0.25, 0.02].map((k) => onto(k * draught, 'sand', 1).ran);
+    // (The least may be alike, within a step or so: she stops on the slope before she comes to the crest.)
+    if (ran.some((r, k) => k && r > ran[k - 1] + 0.3) || !(ran[3] < 0.7 * ran[0])) bad.push(`ran on ${ran.map(f1).join(', ')} over a bank three quarters, half, a quarter and hardly any of her draught deep`);
     for (const bottom of ['sand', 'rock']) {
       if (onto(draught + 0.01, bottom, 1).at !== null) bad.push(`took the ground on ${bottom} in water deeper than she draws`);
       for (const [depth, crest] of [['barely touching', 0.9 * draught], ['half her draught', 0.5 * draught], ['nearly dry', 0.005]]) {
@@ -527,6 +531,36 @@ const CHECKS = {
         if (!s.sinking) deep = Math.max(deep, ...isle.touches(s).map((c) => c.depth), 0);
       });
       if (touched && deep > 0.5) bad.push(`at an island: ${deep.toFixed(2)} up on the land`);
+    }
+    return bad;
+  },
+
+  /** Steered at a dry beach at every angle, she drives up the sand and sticks: never thrown back, nor far up it, and she can come off. */
+  'B18 sticks on dry sand': (hull, d) => {
+    const bad = [];
+    // Steep sand rising out of deep water, so she comes to it with all her way on; solid behind.
+    const height = (x) => Math.max(-0.4, (x - 60) * 0.03);
+    const beach = { ...bank({ crest: 0 }), depth: (x) => -height(x), clearance: () => 0 };
+    for (const angle of [0, 0.5, 1.1]) {
+      const s = build(d, { heading: angle });
+      s.speed = s.stats.maxSpeed;
+      const combat = new Combat();
+      combat.land = beach;
+      let back = 0, was = null, dry = false, up = 0;
+      sail([s], 5, () => [1, 0], combat, () => {
+        if (was) back = Math.max(back, (was.x - s.x) * Math.cos(s.heading) + (was.y - s.y) * Math.sin(s.heading));
+        was = { x: s.x, y: s.y };
+        dry ||= !!s.ground?.dry;
+        for (const p of hullPolygon(s)) up = Math.max(up, p.x - 60);
+      });
+      const say = `at ${f1(angle)} to the beach`;
+      if (back > 0.01) bad.push(`${say}: thrown back ${back.toFixed(2)}`);
+      if (up > 2.5) bad.push(`${say}: ${f1(up)} up the sand`);
+      if (s.speed > 0.5 && s.ground) bad.push(`${say}: still making ${f1(s.speed)}`);
+      if (angle === 0 && !dry && deriveStats(d).draught < 0.1) bad.push(`${say}: never reached the sand`);
+      let off = false;
+      sail([s], 16, () => [0.5, 1], combat, () => { off ||= !s.ground; });
+      if (!off && !s.sinking && s.alive) bad.push(`${say}: never came off`);
     }
     return bad;
   },

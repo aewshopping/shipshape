@@ -450,15 +450,17 @@ a flag in her side's colours over her.
 Everything here holds for each of a sea of islands alike. Land never hides a ship: you always see every ship
 afloat, wherever she lies.
 
-* **The shore and the skerries are solid.** No ship sails over the beach or through a skerry standing off the reef.
-  While you plot her course, it turns gold from where she'd touch, or take the ground (below), with a cross there.
+* **The shore holds, the skerries are solid.** A ship that runs up onto the dry sand sticks fast in it; none goes past
+  the beach, or through a skerry standing off the reef. While you plot her course, it turns gold from where she'd
+  touch, or take the ground (below), with a cross there.
 * **The shallows.** The water over the bank is painted in bands that step at three depths, each where a kind of ship
   takes the ground: the outermost line for ships of the line and frigates, the next for sloops, brigs, bomb ships, trawlers
   and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship always draws her kind's
   water, whatever she carries or has heaved over the side. While you plot a ship's course, a dashed gold line
   marks her own line round every bank and shoal in sight.
-* **Aground.** Over sand, she's brought up within about a turn, the sooner the further she runs onto it, strained only if she ran on
-  hard. No ship can shove or tow her over it. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
+* **Aground.** Over sand, she's brought up within about a turn, strained only if she ran on hard. The shallower the
+  water for her draught, the harder it drags, and dry sand stops her almost at once. No ship can shove or tow her over
+  it. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
   skerry's foot) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
   order her round toward deeper water: she swings her head round and creeps off, the more slowly the further she ran
   on, and slower on rock. A ship under oars backs off quicker. She always gets off in the end.
@@ -466,12 +468,12 @@ afloat, wherever she lies.
   the line, anywhere on the bank) doesn't sink: she settles on the bottom, her hold full ("Settled: pump her out").
   She can't move, but she fights on, every gun firing, and can be boarded or strike like any ship. Pumped out to nine
   tenths full, she floats again. Lying there she's as immovable as the land to any ship that runs into her.
-* **Running onto the shore** is like ramming something that never gives: she takes the whole blow herself, and stops. On a
-  rock she's holed below the waterline about as badly as if a ship of her own weight had rammed her with that part of
-  her; driven up the beach at full speed she only strains her seams (a small leak). Brushing along it after, she just
-  loses way.
-* **Getting off.** Brought up against the shore, with no way on her to steer by, she can still swing her head round
-  as fast as she would at steerage way: order her hard over, away from the land, then sail off.
+* **Running onto a skerry** is like ramming something that never gives: she takes the whole blow herself, and stops.
+  She's holed below the waterline about as badly as if a ship of her own weight had rammed her with that part of her.
+  Brushing along it after, she just loses way.
+* **Getting off.** Brought up against a skerry, with no way on her to steer by, she can still swing her head round as
+  fast as she would at steerage way, but only slowly with her stem in the sand: order her hard over, away from the
+  land, then sail off.
 * **Shot.** A ball that comes lower than whatever stands there strikes it: the beach (just over a unit high), a
   rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
   the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and

@@ -48,6 +48,10 @@ export const DRAUGHT = Object.freeze({
 export const GROUND = Object.freeze({
   touch: Object.freeze({ sand: 9, rock: 60 }),   // speed lost a second with any of her keel on it at all: enough to bring her up...
   brake: Object.freeze({ sand: 40, rock: 400 }), // ...within a turn or so, and this much more for each share of her draught she's on it
+  shoal: Object.freeze({ sand: 90, rock: 400 }), // ...and this much more by the square of how shoal it is where she's worst
+                        // on it (0 as she first touches, 1 at the water's edge): the shallower, the harder it drags
+  dry: 500,             // ...and with any of her hull up on dry sand, this besides: she sticks within a unit or so
+  stuck: 0.5,           // ...and at least this much of her freedom to work off is gone
   hold: 100,            // on the bottom she moves for another ship's blow, line or shove as if she weighed this many times as much:
                         // hardly at all, so nobody can shove or tow her over it
   least: Object.freeze({ sand: 0.25, rock: 0.1 }), // her freedom, however far on she's driven
@@ -1048,11 +1052,11 @@ export const TERRAIN = Object.freeze({
   give: 2,              // how readily a hull gives to the land: twice what she gives to an equal ship (`giveTo`), as
                         // to a hull of endless weight, so she takes the whole blow herself
   rock: 1,              // share of that blow that holes her on a rock or a skerry...
-  sand: 0.2,            // ...and on the beach, where she drives up onto the sand and only strains her seams
+  sand: 0.2,            // ...and on the solid ground behind the beach (the sand itself only holds her: `GROUND.dry`)
   beach: 1.2,           // units: how high the beach stands over the water, for shot (a ball skims over it)...
   wood: 9,              // ...and the jungle and the high ground behind it, the trees' height (it stops a ball)
   woodFrom: 0.15,       // the chart's height where the jungle begins behind the beach
-  grassFrom: 0.1,       // ...and where the sand gives way to grass (a ball there throws up earth, not sand)
+  grassFrom: 0.1,       // ...and where the sand gives way to grass (a ball there throws up earth, not sand), solid to a hull
   skerryFoot: 2.5,      // a skerry's foot: the rock shelving round it, out to this many times its size, is a rock bottom
   lineStep: 3,          // units between the points a gun captain looks along his line of fire for land in the way
   field: 4,             // units a side of the cells of the chart's distance-to-land field (the AI's sea room)
