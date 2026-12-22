@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, MUSKET, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, DRAUGHT, GROUND } from './config.js';
+import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, nearestOf, MORTAR, CREW, MUSKET, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, DRAUGHT, GROUND } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { lightened } from './shipyard.js';
@@ -45,9 +45,9 @@ export class Ship {
     this.foe = null;       // the nearest enemy ship, so the crew know which guns to load first
     this.foes = null;      // every enemy ship still fighting, nearest first (set by Combat each step)
     // Which shot the crews load into each battery (a ship of the line's bow chasers fire round shot only; a hull
-    // whose guns are all in her bow loads them with any). Guns, crew, water and masts live on the deck plan.
+    // whose guns are all in her bow loads them with any; a mortar throws only shells). Guns, crew, water and masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
-    if (stats.plan?.bowGuns?.length) this.ammo[BOW] = 'round';
+    if (stats.plan?.bowGuns?.length) this.ammo[BOW] = stats.plan.mortar ? 'shell' : 'round';
     /** Her guns are all in her bow (a galley or gunboat): both shot buttons choose theirs, as one. */
     this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);
@@ -370,7 +370,7 @@ export class Ship {
       const bearing = Math.atan2(l.y, l.x); // + to starboard
       for (const side of this.board.batteries) {
         const beam = facingOf(side);
-        const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - arcOf(side);
+        const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - arcOf(side, this.plan);
         const reach = GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + this.plan.length / 2 + closing;
         if (d > reach || off > swing) continue;
         out[side] = true;
@@ -403,8 +403,20 @@ export class Ship {
     this.active = { ...this.command, v0: this.speed, steer: steerFactor(this) };
   }
 
+  /**
+   * How well her mortar's gunners have allowed for their own ship's motion (`steady`, 0 to 1): better for every moment
+   * she lies stopped, whatever their target does, and soon lost once she's under way again.
+   */
+  #settle(dt) {
+    const v = this.velocity;
+    const way = Math.hypot(v.x, v.y);
+    const change = way < 0.6 ? 1 / MORTAR.settle : -Math.min(1, way / MORTAR.stir);
+    this.steady = Math.max(0, Math.min(1, (this.steady ?? 0) + (change * dt) / TURN_TIME));
+  }
+
   step(dt) {
     this.turnTime += dt;
+    if (this.plan.mortar) this.#settle(dt);
     if (this.escaped) return; // she's gone from the fight
     if (this.sinking) {
       this.sinkTime += dt;
@@ -624,18 +636,19 @@ export function inArc(pose, side, tx, ty, range = GUNS.range) {
   const dx = tx - pose.x;
   const dy = ty - pose.y;
   const d = Math.hypot(dx, dy);
-  if (d < GUNS.minRange || d > range) return -1;
+  if (d < nearestOf(side, pose.plan) || d > range) return -1;
   const s = Math.sin(pose.heading);
   const c = Math.cos(pose.heading);
   const bow = side === BOW;
   const nx = bow ? c : side === 'starboard' ? -s : s;
   const ny = bow ? s : side === 'starboard' ? c : -c;
   const cos = (dx * nx + dy * ny) / d;
-  return cos >= Math.cos(arcOf(side)) ? d : -1;
+  return cos >= Math.cos(arcOf(side, pose.plan)) ? d : -1;
 }
 
-/** First hull point of `target` that lies in the arc (and, with an island, `land`, isn't hidden behind it), or null. */
+/** First hull point of `target` that lies in the arc (and, with an island, `land`, isn't hidden behind it: a mortar throws over it), or null. */
 export function arcTarget(pose, side, targetPose, range = GUNS.range, land = null) {
+  if (side === BOW && pose.plan?.mortar) land = null;
   for (const p of hullPoints(targetPose)) {
     const d = inArc(pose, side, p.x, p.y, range);
     if (d >= 0 && !land?.screened(pose.x, pose.y, p.x, p.y)) return { ...p, dist: d };

@@ -28,7 +28,7 @@
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE } from './config.js';
+import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE, MORTAR } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
 import { Blaze, STUCK, damped, kindled } from './fire.js';
 import { rand, gauss, clamp01, lerp } from './util.js';
@@ -346,7 +346,8 @@ export class Shipboard {
   /** As `reloadTime`, for one battery: her bow guns load at the pace of the heaviest of them. */
   reloadOf(side) {
     if (side !== BOW) return this.reloadTime;
-    return GUNS.reload * Math.max(...this.guns.filter((g) => g.side === BOW).map((g) => g.w.reload), this.weight.reload);
+    const bow = this.guns.filter((g) => g.side === BOW).map((g) => g.w.reload);
+    return GUNS.reload * (this.plan.mortar ? GUN_WEIGHTS[this.plan.mortar.weight].reload : Math.max(...bow, this.weight.reload));
   }
 
   #loadTime(g) {
@@ -659,6 +660,37 @@ export class Shipboard {
       force *= kind.passesSails ? 0.9 : 0.55; // chain shot tangles and loses force
     }
     return res;
+  }
+
+  /**
+   * A mortar shell bursting on her deck at local (lx, ly) (`MORTAR`): the blast kills the men about it, flings
+   * splinters further, and may smash a gun, pump or wheel and wound a mast. But the fires it starts are the worst of it.
+   * A medium mortar's shell strikes as hard where it falls, but its burst reaches only `blast` as far.
+   */
+  shellHit({ lx, ly, by = null, blast = 1 }) {
+    return this.#blamed(by, () => {
+      const p = this.plan.spot(lx, ly, 0.5);
+      const res = { leak: 0, mastsDown: [], torn: 0, fires: 0, helmLost: false };
+      res.killed = this.#killAlong(p, p, MORTAR.kill * blast, MORTAR.killChance, MORTAR.splinters * blast, MORTAR.splinterChance);
+      res.gunsLost = this.#dismountAlong(p, p, MORTAR.smash, MORTAR.smashChance);
+      res.pumpsLost = this.#wreckPumpsAlong(p, p, MORTAR.smash, MORTAR.smashChance);
+      res.helmLost = this.#wreckHelmAlong(p, p, MORTAR.smash, MORTAR.smashChance);
+      for (const m of this.masts) {
+        const d = Math.hypot(m.x - p.x, p.y);
+        if (!m.up || d > MORTAR.splinters * blast) continue;
+        const before = m.cloth;
+        m.cloth = Math.max(0, m.cloth - MORTAR.cloth * rand(0.6, 1.4));
+        res.torn += (before - m.cloth) * m.area;
+        if (d < MORTAR.smash) m.hp -= MORTAR.mast * rand(0.6, 1.4);
+        if (m.hp <= 0) res.mastsDown.push(this.#fell(m, p.y >= 0 ? -1 : 1, res));
+      }
+      const reach = MORTAR.fire * blast;
+      const burst = this.deckSquares().filter((c) => Math.hypot(c.x - p.x, c.y - p.y) < reach);
+      for (const c of burst) {
+        if (Math.random() < MORTAR.light * (1 - Math.hypot(c.x - p.x, c.y - p.y) / reach) && this.ignite(c.x, c.y)) res.fires++;
+      }
+      return res;
+    });
   }
 
   /** Rammed at local (lx, ly). severity 1 = a full-speed blow square into the side. */
@@ -1180,7 +1212,11 @@ export class Shipboard {
       for (let k = 0; k < hands; k++) {
         const spread = k - (hands - 1) / 2;
         // A broadside gun's crew stand in a row inboard of her; a bow gun's just abaft her, across the deck.
-        if (g.side === BOW) slots.push(slot(`g${g.id}.${k}`, job, g.x - 1.7, g.stationY + spread * 0.9, g, duty));
+        // A mortar's stand about it, behind and to either side.
+        if (g.w.blast) {
+          const a = Math.PI + spread * 0.75;
+          slots.push(slot(`g${g.id}.${k}`, job, g.x + Math.cos(a) * 2.1, g.y + Math.sin(a) * 2.1, g, duty));
+        } else if (g.side === BOW) slots.push(slot(`g${g.id}.${k}`, job, g.x - 1.7, g.stationY + spread * 0.9, g, duty));
         else slots.push(slot(`g${g.id}.${k}`, job, g.x + spread * 1.1, g.stationY, g, duty));
       }
       addSome(priority, ...slots);

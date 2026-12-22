@@ -453,9 +453,9 @@ export class DeckView {
       box.replaceChildren(hull, ...this.gunTiles.map((tile) => tile.el), ...(b.guns.length ? [] : [none]));
     }
     const W = b.weight;
-    const what = !b.guns.length ? 'She carries no guns' : ship.bowOnly ? 'Her bow guns, port to starboard' : `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right`;
+    const what = !b.guns.length ? 'She carries no guns' : ship.plan.mortar ? 'Her mortar' : ship.bowOnly ? 'Her bow guns, port to starboard' : `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right`;
     const edit = this.orders.can(ship) === 'edit';
-    const title = `${what}: the shot in each, or the seconds until it's loaded; a red cross is dismounted${edit ? '; tap one to heave her over the side' : ''}`;
+    const title = `${what}: ${ship.plan.mortar ? 'its shell' : 'the shot in each'}, or the seconds until it's loaded; a red cross is dismounted${edit ? '; tap one to heave her over the side' : ''}`;
     if (box.title !== title) box.title = title;
     box.classList.toggle('can', edit);
     if (this.ask.gun && (!edit || this.ask.ship !== ship || !this.#heavable(ship, this.ask.gun))) this.#asking(null);
@@ -513,7 +513,7 @@ export class DeckView {
     const working = b.workingGuns;
     const ready = mine ? b.batteries.reduce((n, side) => n + b.readyGuns(side).length, 0) : b.guns.filter((g) => g.working && g.loaded).length;
     const over = b.guns.filter((g) => g.over).length;
-    const label = `${working} of ${b.guns.length} ${ship.bowOnly ? 'guns' : `${b.weight.pounds}-pounders`} working, ${ready} loaded${over ? `, ${over} over the side` : ''}`;
+    const label = `${working} of ${b.guns.length} ${ship.plan.mortar ? 'mortar' : ship.bowOnly ? 'guns' : `${b.weight.pounds}-pounders`} working, ${ready} loaded${over ? `, ${over} over the side` : ''}`;
     if (box.getAttribute('aria-label') !== label) box.setAttribute('aria-label', label);
   }
 

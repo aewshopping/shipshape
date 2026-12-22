@@ -149,13 +149,14 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 | Brig | 26 long, two square masts, 8 medium guns, 30 hands | a small frigate |
 | Frigate | 34 long, three masts, 10 medium guns, 40 hands | the yardstick |
 | Ship of the line | 44 long, 14 heavy guns and two bow chasers, 70 hands, four pumps | slow and ponderous, but she hits hardest and takes the most |
-| Gunboat | 12 long, 16 oars, an extra heavy gun in her bow, 22 hands | slow, but ignores the wind and turns on the spot |
+| Gunboat | 12 long, 16 oars, an extra heavy gun in her bow, 23 hands | slow, but ignores the wind and turns on the spot |
 | Galley | 24 long, a lateen mast and 32 oars, an extra heavy gun and two heavy ones in her bow, 48 hands | a crowd of boarders under oars and sail |
+| Bomb ship | 25 long, two square masts set well back, one mortar (medium or heavy), 24 hands | burns ships from far off (see **Mortar**); slow, and helpless close to |
 | Rowing boat | 7½ long, 4 oars, no guns, 6 hands (8 berths; 6 at her shortest) | an open boat: no pump, no helm, and sunk by a single ball |
 | Trawler | 19 long, a fore-and-aft ketch, no guns, 8 hands | a fishing boat: bluff and beamy, slow, and slow to gather way |
 | Fluyt | 30 long, three short square masts, 4 light guns, 16 hands | a merchantman: the deepest hold for her size, but slow and few to defend her |
 
-* **Length.** Build her a gun port a side longer or shorter (a rowing bench, on a galley or gunboat): longer carries
+* **Length.** Build her a gun port a side longer or shorter (a rowing bench, on a galley or gunboat; the bomb ship comes in one length): longer carries
   more guns, hold and berths, but she's slower, gathers way slower and turns wider.
 * **Guns and their weight.** Guns go in pairs, filling her ports from the middle. Light guns (6-pounders) load fastest
   and weigh least; heavy ones (24-pounders) open the worst holes but need a broad hull (a frigate's or a ship of the
@@ -166,6 +167,14 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   way) when you order her to fire as she bears. The chasers take round shot only. A galley's or gunboat's bow guns
   are all she has, led by an extra heavy slide gun (a 36-pounder, opening the worst hole of any), and take any shot:
   both her shot buttons choose it, in the bow guns' white.
+* **Mortar.** The bomb ship's only gun, and nobody else has one. A heavy one lobs a shell about every other turn; a medium one
+  lobs one every turn, and strikes as hard where it falls, but its blast reaches only half as far, so it kills fewer men and
+  lights far fewer fires. Either throws over ships and land alike, **twice as far as any gun**, at anything ahead of her beam but nothing nearer than about two ship's
+  lengths. It's a poor shot at first and gets better in two ways: **the longer she lies still** (four turns to settle
+  altogether, soon lost once she gets under way), whatever her target is doing; and shell by shell at one enemy who
+  lies still or goes slowly, until he alters his way. The dashed ring round an enemy shows where half her shells would
+  fall now. A shell on deck kills the men about it, may smash a gun, a pump or the wheel, and **sets her alight**. In
+  the sea it only throws up water. It hurts whoever it lands on, so her crew hold their fire with a friend close by the mark.
 * **Crew.** Up to her berths. Too few for her guns, sails, pumps and helm and some guns go unmanned; on a galley or
   gunboat the oars get whoever is left.
 * **Oars.** A galley, gunboat or rowing boat is rowed by her hands at the oars: the fewer rowers, the slower she goes. With a
@@ -212,7 +221,7 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 * **Hold steady.** Firing in a hard turn scatters the shot, and shot spreads more at long range. Close shot hits
   lower, smashes further across the deck and kills more men. Balls fall into the sea just past maximum range.
 * **Ammunition.** Each side has its own shot button, port on the left (**A**), starboard on the right (**D**) (on a
-  galley or gunboat, either changes her bow guns' shot). Each steps through:
+  galley or gunboat, either changes her bow guns' shot; a mortar throws only shells). Each steps through:
   * **Round shot:** aimed at the hull. A low hit can hole her below the waterline, though about a third of those bury
     themselves in her planking without a leak. Higher hits smash across the deck, killing crew and dismounting guns.
   * **Chain shot:** fired high into the rigging. It shreds sails (nearly six times what round shot does) and brings
@@ -442,7 +451,7 @@ afloat, wherever she lies.
 * **The shore and the skerries are solid.** No ship sails over the beach or through a skerry standing off the reef.
   While you plot her course, it turns gold from where she'd touch, or take the ground (below), with a cross there.
 * **The shallows.** The water over the bank is painted in bands that step at three depths, each where a kind of ship
-  takes the ground: the outermost line for ships of the line and frigates, the next for sloops, brigs, trawlers
+  takes the ground: the outermost line for ships of the line and frigates, the next for sloops, brigs, bomb ships, trawlers
   and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship always draws her kind's
   water, whatever she carries or has heaved over the side. While you plot a ship's course, a faint dashed gold line
   marks her own line round every bank and shoal in sight.

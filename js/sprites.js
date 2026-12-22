@@ -29,7 +29,8 @@
 
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, BINS, SUN_UP, SUN_FLAT, hash } from './pixels.js';
-import { FRIGATE_PLAN } from './deckPlan.js';
+import { FRIGATE_PLAN, PIT } from './deckPlan.js';
+import { gearAt } from './deckGear.js';
 
 const TAU = Math.PI * 2;
 let R = RAMPS; // the ramps being painted with
@@ -49,6 +50,8 @@ const LOOKS_KEPT = 8;
 const LOOKS_IDLE = 5000;
 /** A gun, her muzzle toward +x, her trunnions at (ox, oy). */
 export const GUN_CELL = Object.freeze({ w: 16, h: 8, ox: 7, oy: 4 });
+/** The same for a mortar, a fatter thing. */
+export const MORTAR_CELL = Object.freeze({ w: 16, h: 12, ox: 7, oy: 6 });
 /**
  * The water over her deck, in four looks, each shown only once her hold is
  * that full (`from`, a share of what she holds; she founders when it's full),
@@ -250,7 +253,7 @@ function deckAt(P, i, j, lx, ly, sx, sy, awash = false) {
     if (lx > LINES.stem - 0.2 && lx < LINES.stem + 0.9 && Math.abs(ly) < 0.4) return ['gold', ly * sy > 0 ? 3 : 1];
     return null;
   }
-  if (P.nets) {
+  if (P.gear.length) {
     const g = gearAt(P, i, j, lx, ly, sx, sy, hw);
     if (g) return g;
   }
@@ -269,7 +272,7 @@ function deckAt(P, i, j, lx, ly, sx, sy, awash = false) {
   if (d < 0.55) {
     // A gunport through her bulwark where each gun runs out, a bow gun's through her bow.
     if (lx - LINES.stern > 0.5) for (const gx of P.guns) if (Math.abs(lx - gx) < 0.32) return ['wood', 0];
-    for (const g of P.bowGuns) if (lx > g.x && Math.abs(ly - g.y) < 0.32) return ['wood', 0];
+    for (const g of P.bowGuns) if (g !== P.mortar && lx > g.x && Math.abs(ly - g.y) < 0.32) return ['wood', 0];
     return ['wood', lean > 0.3 ? 2 : 3]; // the inside of her bulwark, in shade on the sun's side
   }
   const raised = raisedAt(P, lx);
@@ -317,6 +320,10 @@ function deckAt(P, i, j, lx, ly, sx, sy, awash = false) {
     if (bar === 2) return awash ? ['sea', 2] : ['ink', 0];
     return ['wood', bar === 0 ? 4 : 2];
   }
+  if (P.mortar) {
+    const m = pitAt(lx - P.mortar.x, ly, sx, sy, awash);
+    if (m) return m;
+  }
   for (const m of P.masts) {
     const dx = lx - m.x;
     if (dx * dx + ly * ly < 0.42) {
@@ -339,154 +346,6 @@ function deckAt(P, i, j, lx, ly, sx, sy, awash = false) {
   const row = Math.floor(j / 3);
   if (j % 3 === 2 || (i + row * 7) % 23 === 0) return ['wood', raised ? 3 : 2, true];
   return ['wood', (raised ? 5 : 4) - (hash(row, Math.floor((i + row * 7) / 23)) < 0.25 ? 1 : 0), true];
-}
-
-/**
- * Where a fisherman's gear lies about her (`P.nets`), in units of her own frame: her beam trawl lashed along her
- * starboard rail between `from` and `to`, an iron trawl head at either end standing out over the side, and its net
- * hung from it over her side in loops (`drape`, out beyond the rail, a loop every `loop` units) with its floats
- * along the hem every `cork`; the cod end heaped on her port quarter (`heap`: middle and half-lengths); baskets of
- * the catch in her waist (`baskets`, each `r` across); and lobster pots stacked on her port bow (`pots`: the forward
- * inboard corner of the stack, `cols` fore and aft by `rows` across, each `w` long and `h` wide, `gap` between),
- * with a marker buoy (`buoy`) beside them; and on her starboard side, inboard of the beam, the trawl's warp coiled
- * down (`coil`) by the capstan that hauls it (`capstan`, each middle and radius), and boxes of the catch (`boxes`, each
- * middle, `box` its length and breadth).
- */
-const GEAR = Object.freeze({
-  from: -0.14, to: 0.28, beam: 0.3, inboard: 0.75, head: 0.5, drape: 0.8, loop: 1.6, cork: 0.8,
-  heap: Object.freeze({ x: -0.18, y: -0.6, rx: 1.3, ry: 0.9 }),
-  baskets: Object.freeze([[-0.035, -0.62], [0.025, -0.68], [-0.005, -0.4]]), r: 0.65,
-  pots: Object.freeze({ x: 0.39, y: -0.05, cols: 2, rows: 2, w: 1.65, h: 1.2, gap: 0.15 }),
-  buoy: Object.freeze({ x: 0.17, y: -0.6, r: 0.42 }),
-  coil: Object.freeze({ x: 0.131, y: 0.49, r: 0.7 }),
-  capstan: Object.freeze({ x: 0.215, y: 0.47, r: 0.65 }),
-  boxes: Object.freeze([[-0.132, 0.47], [-0.07, 0.47]]), box: Object.freeze([1.05, 0.95]),
-});
-
-/**
- * Her fisherman's gear at (lx, ly) (`GEAR`, along her length as shares of it, across as shares of her half-beam),
- * or null: tanned net in a mesh of single pixels, the sea or her deck showing through, lit where it faces the sun.
- */
-function gearAt(P, i, j, lx, ly, sx, sy, hw) {
-  const L = P.lines;
-  const len = L.stem - L.stern;
-  const mid = (L.stem + L.stern) / 2;
-  const x0 = mid + GEAR.from * len;
-  const x1 = mid + GEAR.to * len;
-  const mesh = (i + j) % 3 === 0 || (i - j + 3000) % 3 === 0;
-  // The trawl heads, iron frames at the ends of the beam, standing out across her rail.
-  const inner = hw - GEAR.inboard - GEAR.beam;
-  for (const hx of [x0 - GEAR.head / 2, x1 + GEAR.head / 2]) {
-    if (Math.abs(lx - hx) < GEAR.head / 2 && ly > inner - 0.35 && ly < hw + 0.6) {
-      const edge = Math.abs(lx - hx) > GEAR.head / 2 - 0.2 || ly < inner - 0.15 || ly > hw + 0.4;
-      if (!edge) return ['iron', 0];
-      return ['iron', (lx - hx) * sx + 0.3 * sy > 0 ? 3 : 1];
-    }
-  }
-  if (lx > x0 && lx < x1) {
-    // The beam itself, a long round spar inboard of her rail, lit along its sunward side.
-    if (ly > inner && ly < inner + GEAR.beam) {
-      const u = (ly - inner) / GEAR.beam - 0.5;
-      return ['wood', u * sy > 0.15 ? 5 : u * sy < -0.15 ? 1 : 3];
-    }
-    // Its net, hung from the beam over her rail in loops, the floats along its hem.
-    const t = (lx - x0) / GEAR.loop;
-    const out = hw + GEAR.drape * (0.3 + 0.7 * Math.abs(Math.sin(Math.PI * t)));
-    if (ly >= inner + GEAR.beam && ly < out) {
-      if (out - ly < 0.22) return (lx - x0) % GEAR.cork < 0.3 ? ['wood', 6] : ['tan', 1];
-      return mesh ? ['tan', ly > hw ? 2 : sy > 0 ? 4 : 3] : null; // the sea, her rail and her deck through the mesh
-    }
-  }
-  // The cod end, heaped on her port quarter, in folds, a float caught here and there among them.
-  const H = GEAR.heap;
-  const hxm = mid + H.x * len;
-  const hym = H.y * L.beam;
-  const ex = (lx - hxm) / H.rx;
-  const ey = (ly - hym) / H.ry;
-  const a = Math.atan2(ey, ex);
-  const rim = 1 + 0.16 * Math.sin(3 * a + 0.7) + 0.1 * Math.sin(5 * a + 2); // thrown down anyhow, not coiled
-  const r = (ex * ex + ey * ey) / (rim * rim);
-  if (r < 1) {
-    if (hash(i, j, 91) < 0.06) return ['wood', 6];
-    // Its folds lit on their sunward sides, the heap's as a whole too, dark in the creases.
-    const fold = Math.sin(lx * 4.2 + ly * 2.6 + 1.5 * Math.sin(ly * 3));
-    const lit = (ex * sx + ey * sy) * 0.8 * Math.sqrt(1 - r) + 0.45 * fold;
-    if (r > 0.82) return ['tan', mesh ? 1 : 0];
-    if (!mesh) return ['tan', fold < -0.6 ? 0 : 1];
-    return ['tan', lit > 0.3 ? 4 : lit > -0.15 ? 3 : 2];
-  }
-  // Lobster pots, stacked: rounded creels on wooden bases, their hoops pale across them, the net between, and the eye
-  // they're baited through.
-  const K = GEAR.pots;
-  const px = mid + K.x * len - lx; // aft of the stack's forward end
-  const py = K.y * L.beam - ly; // out to port of its inboard side
-  if (px >= 0 && py >= 0) {
-    const col = Math.floor(px / (K.w + K.gap));
-    const row = Math.floor(py / (K.h + K.gap));
-    const u = px - col * (K.w + K.gap);
-    const v = py - row * (K.h + K.gap);
-    if (col < K.cols && row < K.rows && u < K.w && v < K.h) {
-      const pi = Math.floor(u * U);
-      const pj = Math.floor(v * U);
-      const ni = Math.floor(K.w * U) - 1;
-      const nj = Math.floor(K.h * U) - 1;
-      const endI = pi === 0 || pi >= ni;
-      const endJ = pj === 0 || pj >= nj;
-      if (endI && endJ) return null; // its corners rounded off
-      if (endJ) return ['wood', (pj === 0 ? -sy : sy) > 0.3 ? 3 : 1]; // the base boards, either side
-      if (endI) return ['wood', 2]; // its ends, boarded
-      if (pi === ni / 2 && (pj === Math.floor(nj / 2) || pj === Math.ceil(nj / 2))) return ['ink', 0];
-      if (pi % 2) return ['wood', (pj < nj / 2) === (sy < 0) ? 6 : 4];
-      return ['tan', pj === 1 || pj === nj - 1 ? 1 : 3];
-    }
-  }
-  // Their buoy, red with a white band, to mark the string when it's shot.
-  const bq = Math.hypot(lx - (mid + GEAR.buoy.x * len), ly - GEAR.buoy.y * L.beam);
-  if (bq < GEAR.buoy.r) {
-    const band = Math.abs(lx - (mid + GEAR.buoy.x * len)) < 0.12;
-    const lit = ((lx - (mid + GEAR.buoy.x * len)) * sx + (ly - GEAR.buoy.y * L.beam) * sy) / GEAR.buoy.r;
-    return band ? ['white', lit > 0 ? 5 : 3] : ['red', lit > 0.3 ? 3 : lit < -0.3 ? 1 : 2];
-  }
-  // The warp, coiled down flat: rings of hemp, lit on the sunward side, the dark of the deck at its heart.
-  const W = GEAR.coil;
-  const wx = lx - (mid + W.x * len);
-  const wy = ly - W.y * L.beam;
-  const wr = Math.hypot(wx, wy);
-  if (wr < W.r) {
-    if (wr < 0.15) return ['wood', 1];
-    const ring = Math.floor(wr * U) % 2;
-    const lit = (wx * sx + wy * sy) / wr;
-    return ['canvas', ring ? (lit > 0.3 ? 2 : 1) : 0];
-  }
-  // The capstan: its drum, an iron cap, and four bars across it to heave round on.
-  const Q = GEAR.capstan;
-  const qx = lx - (mid + Q.x * len);
-  const qy = ly - Q.y * L.beam;
-  const qr = Math.hypot(qx, qy);
-  if (qr < Q.r) {
-    if (qr < 0.17) return ['iron', qx * sx + qy * sy > 0 ? 4 : 2];
-    if (qr < 0.4) return qr > 0.28 ? ['wood', 0] : ['wood', qx * sx + qy * sy > 0 ? 3 : 1];
-    if (Math.min(Math.abs(qx - qy), Math.abs(qx + qy)) < 0.13) return ['wood', (qx + qy) * sx > 0 ? 5 : 1];
-  }
-  // Boxes of the catch: a box of boards, the fish silver in it.
-  const [bw, bh] = GEAR.box;
-  for (const [bx, by] of GEAR.boxes) {
-    const dx = lx - (mid + bx * len);
-    const dy = ly - by * L.beam;
-    if (Math.abs(dx) > bw / 2 || Math.abs(dy) > bh / 2) continue;
-    if (Math.abs(dx) > bw / 2 - 0.18 || Math.abs(dy) > bh / 2 - 0.18) return ['wood', dx * sx + dy * sy > 0 ? 5 : 0];
-    return ['white', hash(i, j, 95) < 0.3 ? 5 : (i + j) % 2 ? 3 : 2];
-  }
-  // Baskets of the catch: a wicker rim, the fish silver within, catching the light.
-  for (const [bx, by] of GEAR.baskets) {
-    const dx = lx - (mid + bx * len);
-    const dy = ly - by * L.beam;
-    const q = Math.hypot(dx, dy);
-    if (q > GEAR.r) continue;
-    if (q > GEAR.r - 0.2) return ['wood', (dx * sx + dy * sy) > 0 ? 2 : 1];
-    return ['white', hash(i, j, 93) < 0.3 ? 5 : (i + j) % 2 ? 3 : 2];
-  }
-  return null;
 }
 
 /** Her stern lantern, hung out over the taffrail on a bracket, painted into her deck's picture with its middle at pixel (x, y). */
@@ -767,6 +626,54 @@ function gunAt(u, v, sx, sy) {
     if ((u === -4 || u === 0) && (v === -3 || v === 2)) return ['ink', 0];
     return ['red', (v === -3 && sy < -0.2) || (v === 2 && sy > 0.2) ? 2 : 1];
   }
+  return null;
+}
+
+/**
+ * The pit a mortar stands in, (x, y) from its middle: eight-sided, a stout coaming of timber baulks about it, its near
+ * lip lit and the far one in shade, and down inside it the heavy bed, dark, planked across (or water, `awash`).
+ */
+function pitAt(x, y, sx, sy, awash = false) {
+  const r = Math.max(Math.abs(x), Math.abs(y), (Math.abs(x) + Math.abs(y)) * 0.74);
+  if (r > PIT) return null;
+  const lit = (x * sx + y * sy) / (Math.hypot(x, y) || 1);
+  if (r > PIT - 0.24) return ['wood', lit > 0.3 ? 6 : lit < -0.3 ? 2 : 5];
+  if (r > PIT - 0.5) return ['wood', lit > 0.3 ? 4 : lit < -0.3 ? 1 : 3];
+  if (awash) return ['sea', r > PIT - 0.72 ? 1 : 2]; // her hold all but full, it's a pond
+  if (r > PIT - 0.72) return ['wood', 0];
+  // The sunward side of the pit lies in the coaming's shadow.
+  if (lit > 0.35 && r > PIT - 1.05) return ['ink', 0];
+  return ['wood', Math.floor((x + 9) * U) % 3 === 0 ? 0 : 1];
+}
+
+/**
+ * A mortar on its bed, its muzzle toward +u, at pixel (u, v) from its middle: a short fat iron pot, reinforced at the
+ * breech and gaping at the muzzle, its trunnions held down by iron caps on a timber bed.
+ */
+function mortarAt(u, v, sx, sy) {
+  const ay = Math.abs(v + 0.5); // from its centreline: 0.5 to 5.5 either way
+  const top = (v < 0) === (sy < 0.1); // the side of the barrel the sun is on
+  if (u >= 5 && u <= 8) {
+    if (ay > (u === 8 ? 3.6 : 4.6)) return null;
+    if (u >= 6 && ay < 3 && (u < 8 || ay < 2)) return ['ink', 0]; // the mouth of it, looking up
+    return ['iron', ay > 4 ? (top ? 3 : 0) : top ? 4 : 2];
+  }
+  if (u >= -4 && u <= 4 && ay < 4) {
+    if ((u === -4 && ay > 2) || (u === -3 && ay > 3)) return null;
+    if (u === 1) return ['iron', 0]; // a ring about it
+    return ['iron', ay > 3 ? (top ? 2 : 0) : ay > 1 ? (top ? 3 : 1) : 2];
+  }
+  if (u >= -1 && u <= 3 && ay < 5) return ['iron', u === -1 || u === 3 ? 0 : 1]; // her trunnions, in their caps
+  if (u >= -6 && u <= 4 && ay < 5) return ['red', u === -6 ? 0 : top ? 2 : 1];
+  return null;
+}
+
+/** The mortar burst from its bed: the bed split, the barrel rolled over on its side. */
+function mortarWreckAt(u, v) {
+  const y = v + 0.5;
+  const k = y + 1.4 - u * 0.35;
+  if (u >= -3 && u <= 6 && Math.abs(k) < 3) return u === 6 ? ['ink', 0] : ['iron', Math.abs(k) > 2 ? 0 : 1];
+  if (u >= -6 && u <= 1 && Math.abs(y) < 5 && (u + v * 3) % 4 !== 0) return ['red', (u + v) % 3 === 0 ? 0 : 1];
   return null;
 }
 
@@ -1202,14 +1109,17 @@ export function bake(ramps = RAMPS) {
   R = ramps;
   lookOf(FRIGATE_PLAN, ramps);
   const G = GUN_CELL;
-  const bits = canvas(Math.max(G.w * BINS, DAMAGE[0].scar.w * SCARS), G.h * 2 + 10 + DAMAGE.reduce((h, Z) => h + Z.hole + Z.scar.h * 2, 0));
+  const M = MORTAR_CELL;
+  const bits = canvas(Math.max(G.w * BINS, DAMAGE[0].scar.w * SCARS), G.h * 2 + M.h * 2 + 10 + DAMAGE.reduce((h, Z) => h + Z.hole + Z.scar.h * 2, 0));
   const bctx = bits.getContext('2d');
   for (let b = 0; b < BINS; b++) {
     const [sx, sy] = sunFor(b);
     paint(bctx, b * G.w, 0, G.w, G.h, (i, j) => gunAt(i - G.ox, j - G.oy, sx, sy));
+    paint(bctx, b * G.w, G.h * 2, M.w, M.h, (i, j) => mortarAt(i - M.ox, j - M.oy, sx, sy));
   }
   paint(bctx, 0, G.h, G.w, G.h, (i, j) => wreckAt(...local(G, i, j)));
-  const smallY = G.h * 2;
+  paint(bctx, 0, G.h * 2 + M.h, M.w, M.h, (i, j) => mortarWreckAt(i - M.ox, j - M.oy));
+  const smallY = (G.h + M.h) * 2;
   paint(bctx, 0, smallY, 9, 9, stumpAt);
   paint(bctx, 10, smallY, 10, 10, wreckedPumpAt);
   paint(bctx, 21, smallY, 9, 9, charredStumpAt);
@@ -1232,6 +1142,8 @@ export function bake(ramps = RAMPS) {
     bits,
     gunY: 0,
     wreckY: G.h,
+    mortarY: G.h * 2,
+    mortarWreckY: G.h * 2 + M.h,
     stump: [0, smallY],
     wreckedPump: [10, smallY],
     charredStump: [21, smallY],

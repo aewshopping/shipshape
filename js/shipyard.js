@@ -4,14 +4,15 @@
 // Everything is reckoned against the frigate as built, and every stat comes out as the frigate's (`SHIP`) times a
 // ratio of hers to the frigate's, so the frigate gets exactly `SHIP`'s figures and the rest scale from her.
 
-import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW, DRAUGHT } from './config.js';
+import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, MORTARS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW, DRAUGHT } from './config.js';
 import { FRIGATE_PLAN, shapedPlan } from './deckPlan.js';
 
 const F = HULLS.frigate;
 
 /**
  * A design on `hull`, as the shipyard first offers her, with `changes` made: `extra` gun ports (or rowing benches)
- * longer (negative, shorter), `gunWeight`, `guns` (broadside guns, in pairs), `crew` and `bow` (chasers).
+ * longer (negative, shorter), `gunWeight`, `guns` (broadside guns, in pairs), `crew`, `bow` (chasers) and,
+ * on a bomb ship, `mortar` (`MORTARS`).
  */
 export function designOf(hull = 'frigate', changes = {}) {
   const h = HULLS[hull] ?? F;
@@ -27,7 +28,7 @@ export function lengthStep(h) {
 export function lengthRange(h) {
   const step = lengthStep(h);
   return [
-    Math.ceil(-(1 - Y.shortest) * h.length / step - 1e-9),
+    Math.ceil(-(1 - (h.shortest ?? Y.shortest)) * h.length / step - 1e-9) + 0, // (+ 0: never -0)
     Math.floor(((h.longest ?? Y.longest) - 1) * h.length / step + 1e-9),
   ];
 }
@@ -67,6 +68,8 @@ export function fit(design) {
   if (!w || w.slideOnly || h.beam < w.beam) d.gunWeight = 'light';
   d.guns = h.oars ? 0 : Math.max(0, Math.min(2 * portsOf(d).length, 2 * Math.floor((d.guns ?? 0) / 2)));
   d.bow = !!h.chasers; // a hull that can mount bow chasers always does: they're no longer a choice
+  if (h.mortar) d.mortar = MORTARS[d.mortar] ? d.mortar : h.start.mortar;
+  else delete d.mortar;
   d.crew = Math.max(1, Math.min(measure(d).berths, Math.round(d.crew ?? 1)));
   return d;
 }
@@ -98,9 +101,11 @@ function measure(design) {
   if (h.slide) weigh(Y.slideX * L, slide.mass);
   const flank = GUN_WEIGHTS[SLIDE.flank];
   for (let i = 0; i < (h.flank ?? 0); i++) weigh(Y.slideX * L, flank.mass);
+  const mortar = h.mortar ? GUN_WEIGHTS[mortarOf(design)] : null;
+  if (mortar) weigh(h.mortar * L, mortar.mass);
   // Hands to work her, and the men left over for the oars.
   const gunHands = stations.length * gun.crew + (design.bow ? CHASER.crew : 0) + (h.slide ? slide.crew : 0)
-    + (h.flank ?? 0) * flank.crew;
+    + (h.flank ?? 0) * flank.crew + (mortar ? mortar.crew : 0);
   const sailHands = h.masts.length ? Math.max(1, Math.round(rig.hands * cloth)) : 0;
   // An open boat is steered by her oars: nobody stands at a helm.
   const working = gunHands + HOLD.pumpCrew * h.pumps + sailHands + (h.helm === false ? 0 : Y.helm);
@@ -183,7 +188,7 @@ export function lightened(base, gone, masts = []) {
   for (const g of gone) {
     // Weighed as the shipyard weighed her: a broadside gun where it stands, a bow gun where her chasers or slide gun are reckoned.
     const chaser = g.side === BOW && g.w === GUN_WEIGHTS.light;
-    const x = g.side !== BOW ? g.x : (chaser ? Y.chaserX : Y.slideX) * L;
+    const x = g.side !== BOW || g.w.blast ? g.x : (chaser ? Y.chaserX : Y.slideX) * L;
     const m = chaser ? CHASER.mass : g.w.mass;
     mass -= m;
     load -= m * reach(x, L);
@@ -208,7 +213,7 @@ export function lightened(base, gone, masts = []) {
 
 /** A name for her form: ships with the same one share a deck plan and her pictures. */
 function formKey(d) {
-  return `${d.hull}${d.extra ? (d.extra > 0 ? '+' : '') + d.extra : ''}${d.guns ? '/' + d.guns : ''}${d.bow ? '/bow' : ''}`;
+  return `${d.hull}${d.extra ? (d.extra > 0 ? '+' : '') + d.extra : ''}${d.guns ? '/' + d.guns : ''}${d.bow ? '/bow' : ''}${d.mortar ? '/' + d.mortar : ''}`;
 }
 
 const PLANS = new Map();
@@ -248,18 +253,25 @@ export function planOf(design) {
     open: !!h.open,
     wheel: h.helm !== false,
     helmAt: h.helmAt == null ? null : h.helmAt * L,
-    nets: !!h.nets,
+    decksAt: h.decks ? h.decks.map((x) => x * L) : null,
+    gear: h.gear ?? [],
     canvas: h.canvas ?? null,
   });
   PLANS.set(key, plan);
   return plan;
 }
 
-/** Her bow guns, each `{ y, weight }`: a pair of light chasers, or an oared hull's slide gun and the guns beside it. */
+/** The weight (in `GUN_WEIGHTS`) of the mortar she's built round. */
+function mortarOf(design) {
+  return MORTARS[design.mortar] ?? MORTARS[HULLS[design.hull].start.mortar];
+}
+
+/** Her bow guns, each `{ y, weight }`: a pair of light chasers, an oared hull's slide gun and the guns beside it, or a mortar, with its `x`. */
 function bowGunsOf(design) {
   const h = HULLS[design.hull];
   const out = [];
   if (design.bow && h.chasers) out.push(...[-1, 1].map((s) => ({ y: s * Y.chaserY, weight: 'light' })));
+  if (h.mortar) out.push({ x: h.mortar * lengthOf(design), y: 0, weight: mortarOf(design) });
   if (h.slide) out.push({ y: 0, weight: SLIDE.weight });
   for (let i = 0; i < (h.flank ?? 0); i++) out.push({ y: (i % 2 ? 1 : -1) * Y.flankY * (1 + Math.floor(i / 2)), weight: SLIDE.flank });
   return out;

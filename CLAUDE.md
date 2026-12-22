@@ -38,9 +38,10 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
-* **Ships are built in the shipyard** (`shipyard.js`; the plan and its reasons are in `PLANS/ship-types.md`). A
+* **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
+  changing one). A
   design (`designOf(hull, changes)`: `hull`, one of `HULLS`; `extra` gun ports or rowing benches longer; `gunWeight`;
   `guns`; `crew`; `bow` chasers, always fitted where her hull takes them, by `fit`) gives her stats (`deriveStats`, `shipOptions` for `new Ship`): `SHIP`'s, with her
   speed, acceleration and turning worked out from her form against the frigate's (`SHIPYARD`, `RIGS`,
@@ -254,6 +255,20 @@ code is expected to match it.
   never offered for a broadside), the galley's guns beside it heavy. Her weight's `hit` scales
   the chance its ball holes her below the waterline (`breach`) and dismounts a gun it strikes. Losing every gun
   never makes a ship strike: only her hands (`strikeAt`) or her captain's order do; the AI then runs, rams or boards.
+* **The mortar** (`MORTAR` in `config.js`; a hull's `mortar`, `plan.mortar`, her one `bowGuns` entry; its weight, the design's
+  `mortar`, is `mediumMortar` or `heavyMortar`, `MORTARS`, known by having a `blast`, the share of `MORTAR`'s burst distances
+  its shell reaches, which the shell carries, `ball.blast`). It throws only `AMMO.shell` (`mortar: true`), which any code that turns through kinds of shot must leave
+  alone. `arcOf(side, plan)` and `nearestOf(side, plan)` take her plan: it bears 90° either side of her bow, from
+  `minRange` out. `Combat.#layMortar` lays it on the best of `mortarMark` (never near a friend or a ship out of the
+  fight), leading his course by the shell's time of flight, over land and hulls alike; `#lob` throws it, and
+  `#shellDown` bursts it as it comes down (`shellHit` in `shipboard.js`: men, a gun, pump or wheel, a mast, then fires by
+  `ignite`, no hole): events `burst` (`ship`, or null and `ground`) and `plume` (in the sea, no harm). How far astray it falls
+  is `shellSpread`: from `first` to `best` by what her gunners have learnt, which is his range (`ranged`, `#fixOn`, shell by
+  shell at a slow mark, lost as he alters his way or she shifts) and their own ship's motion (`ship.steady`, `#settle` in
+  `ship.js`, gathered over `settle` turns lying stopped, whatever he does), plus her own way and turning. The planner
+  sees it as a ring round the mark (`game.#drawFall`, `HALF_FALL`). The AI sails her by `bombard` (`BOMB` in `ai.js`: lies off and still,
+  runs once an enemy is inside her least range), places her at the back of the zone, and closes with an enemy's quickly
+  (`mortarOf` in `evaluate`). A particle with a negative `age` waits (`effects.js`), as the plume does.
 * **Guns over the side** (`HEAVE` in `config.js`). `ship.orders.heave` (gun ids, for one turn, stashed with the
   two-player orders) is applied in `beginTurn` by `board.heaveOver`: each gun is cast loose (`g.heave = { f, wreck }`,
   `working` false, so nothing fires, loads or mans it) and `#assign` gives it `HEAVE.crew` `swabber`s (duty `swabbers`)
@@ -538,14 +553,15 @@ code is expected to match it.
   `#colours`, `drawLight`), `helm: false` (`plan.wheel` false), `pumps: 0`, `ports: 0` (no guns, however long she's
   built: `portsOf`), with her own `bench` length, `longest`, fixed `berths`, a deep `hold` (× her deck's area) and
   `ballast` (mass carried low amidships, cargo or fish). The condition panel lists only the duties she has the gear for
-  (`shownDuties`). A hull with `nets` (`plan.nets`, the trawler: bluff lines of her own, broad for her length) is
-  painted with a fisherman's gear in her deck picture (`gearAt`, `GEAR` in `sprites.js`: a beam trawl along her
-  starboard rail, its net hung over her side with floats on its hem, the cod end heaped on her port quarter, baskets of
-  fish, lobster pots stacked on her port bow and their buoy; to starboard, inboard of the beam, boxes of fish, the
-  warp coiled down and the capstan); it's only for the look of her, with no order to use it. A hull's `helmAt` (a
+  (`shownDuties`). **Deck furniture** is a hull's
+  `gear` (`plan.gear`, a list of `[piece, x, y, options]`), painted into her deck picture by `gearAt` from the kit in
+  `deckGear.js` (`PIECES`), which every hull draws on; it's only for the look of her, and no rule reads it. The trawler
+  (bluff lines of her own, broad for her length) carries a fisherman's. Read `SHIP-ART.md` before drawing a ship or a
+  piece: a new piece always goes in the kit, `trial` until the owner passes it. A hull's `helmAt` (a
   share of her length, as a mast's `x`) and `pumpsAt` set her wheel and pumps where her masts leave room for them (the
   trawler's mizzen stands just forward of her binnacle, her pump to starboard beside it): no mast may stand over a
-  wheel, binnacle, helmsman or pump, nor the helmsman right at her taffrail, at any length she's built. A hull's `canvas` (`plan.canvas`, the trawler's
+  wheel, binnacle, helmsman or pump, nor the helmsman right at her taffrail, at any length she's built. Its `decks`
+  (the fluyt's) sets where her quarterdeck and forecastle end, to keep their ladders clear of guns and grating. A hull's `canvas` (`plan.canvas`, the trawler's
   `tan`) is the ramp of her sails whoever sails her (`sailOf`), not her side's `SAIL_RAMP`. **Roles**
   (`role` on the hull, `roleOf` in `ai.js`): `planEnemyMove` hands a `boat`, `fishing` or `merchant` ship that isn't
   keeping station in a line to `goAbout` (`SHY`): a boat lies quiet (`SHY.idle`), a trawler works a ground about
@@ -772,6 +788,13 @@ code is expected to match it.
 
 ## Adding things: checklists
 
+* **A new kind of ship, or a change to one:** follow `PLANS/ship-types.md` (its steps, its traps, and its 20 visual and
+  20 behavioural checks). Once her hull is approved, show the owner her deck furniture, one or two pieces with a purpose and no more (its step 7), and agree what the player may change about her in the shipyard (step 8). First ask the owner for anything missing about how she looks or the part she plays, with a
+  suggestion for each. Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, weigh her with
+  `node lab/ship-duels.mjs <hull>`, put right what fails, and tell the owner only of the checks you couldn't put right or couldn't make. With `--seeded` before and after, the script shows the other hulls unchanged.
+* **New deck furniture, or any drawing on a ship:** follow `SHIP-ART.md`. Draw a piece in `PIECES` (`deckGear.js`), see it with
+  `node lab/snap.cjs gear.html <file.png>`, and once the owner accepts it take off its `trial` so it's kept for every ship to come;
+  if it's turned down, delete it and note why there.
 * **A new kind of shot:** `AMMO` in `config.js`, how it hits in `shipboard.js` (`shotHit`, rigging), how it flies in
   `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
   (`.ammo-btn.<kind>`), the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
@@ -788,7 +811,8 @@ code is expected to match it.
 
 ## Testing
 
-There is no test suite. Check changes in two ways.
+There is no test suite for the game as a whole (ships have their trials: `lab/ship-check.mjs` and `lab/ships.html`, in
+`PLANS/ship-types.md`). Check changes in two ways.
 
 1. **Headless simulation for rules and balance.** Import the rule modules straight into a Node `.mjs` script, set up
    two `Ship`s and a `Combat`, and step them:
@@ -848,6 +872,12 @@ There is no test suite. Check changes in two ways.
      the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's
      smaller hole decides it (`GUN_WEIGHTS.light.leak` 0.5); at 0.8, with a 0.8 reload, it's 15 to 22, but sloop
      duels shorten to 21 turns;
+   * the bomb ship (AI against AI, a heavy mortar unless said): a medium one's shell kills and lights about a third as many
+     as a heavy one's, but falls every turn; alone against a brig or frigate she wins about 1 in 10 with it (undecided 1 in 6) and 1 in 7 with a heavy (84 duels each). At 200 units about 19% of shells hit a frigate at once, 28% after she's lain still two
+     turns and 42% after four, much the same whether he lies still or holds a course at 18; learning his range shell by
+     shell brings a stopped one to about 55%. A shell on a frigate kills about 5 and lights about 15 squares; one is nearly
+     always put out, two burn about a fifth of her deck and three a third. Alone she loses about 8 or 9 in 10 to a brig or
+     frigate; with a frigate against a frigate and brig she wins about 1 decided battle in 4, throwing about 7 shells;
    * the AI grapples only with a big lead in hands (it doesn't steer for it), so few AI battles end in a boarding
      (about 40 grapples in 100 AI battles, with the longer battles and the irons reaching 20 units; about 5 before).
      A boarding of a full crew defending against an equal one fails: repellers stand where they are, on their own

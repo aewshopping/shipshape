@@ -1,6 +1,6 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, knotsOf, MAP } from './config.js';
+import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP } from './config.js';
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment } from './ai.js';
@@ -16,11 +16,11 @@ import { RAMPS, lightNow, relight } from './palette.js';
 import { ropeSag } from './shipArt.js';
 import { layShadows } from './shadows.js';
 import { ART_UNIT, snapper } from './pixels.js';
-import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
+import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawFallRing, HALF_FALL } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
 import { layLand, windOf, CODE_MAX, KINDS } from './chart.js';
-import { Effects } from './effects.js';
+import { Effects, PLUME_WAIT } from './effects.js';
 import { Fireworks, glassOf, drawFirelight } from './fireArt.js';
 import { Overboard } from './overboard.js';
 import { CameraRig } from './camera.js';
@@ -93,6 +93,7 @@ function savedDesign(d) {
   const pick = {};
   for (const k of ['extra', 'guns', 'crew']) if (Number.isFinite(d[k])) pick[k] = d[k];
   if (GUN_WEIGHTS[d.gunWeight] && !GUN_WEIGHTS[d.gunWeight].slideOnly) pick.gunWeight = d.gunWeight;
+  if (MORTARS[d.mortar]) pick.mortar = d.mortar;
   return fit(designOf(d.hull, pick));
 }
 
@@ -2272,6 +2273,10 @@ export class Game {
     if (this.phase !== 'planning' || this.curtain || !this.planner.alive || this.planner.robot) return;
     const p = this.planner;
     const side = p.shotBattery(button);
+    if (p.plan.mortar) {
+      this.ui.notice('Her mortar throws only shells');
+      return;
+    }
     const order = ['round', 'chain', 'grape'];
     p.ammo[side] = order[(order.indexOf(p.ammo[side]) + 1) % order.length];
     if (this.turn === 1) p.board.rearm(side);
@@ -2358,6 +2363,7 @@ export class Game {
       const count = !b.sideGuns(side).length ? '✕' : ready ? String(ready) : Number.isFinite(wait) ? `${Math.ceil(wait)}s` : '–';
       this.ui.setAmmo(button, {
         bow: side === BOW,
+        only: !!p.plan.mortar,
         name: AMMO[p.ammo[side]].name,
         kind: p.ammo[side],
         warn: b.sideGuns(side).some((g) => g.loaded && g.loaded !== p.ammo[side]),
@@ -2555,7 +2561,7 @@ export class Game {
       const p = this.#project(pd.ship.x, 0, pd.ship.y);
       const who = pd.ship.team === 'player' ? 'on-player' : 'on-enemy';
       const lines = [];
-      const head = pd.rammed ? 'Rammed!' : pd.settled ? 'Settled on the bottom!' : pd.rocks ? 'On the rocks!' : pd.beached ? 'Run ashore!' : pd.aground ? 'Aground!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : pd.grape ? 'Grapeshot!' : '';
+      const head = pd.rammed ? 'Rammed!' : pd.settled ? 'Settled on the bottom!' : pd.rocks ? 'On the rocks!' : pd.beached ? 'Run ashore!' : pd.aground ? 'Aground!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : pd.shell ? 'Shell burst!' : pd.grape ? 'Grapeshot!' : '';
       const dead = pd.killed ? `${pd.killed} killed` : '';
       if (head || dead) lines.push([[head, dead].filter(Boolean).join(' '), pd.rammed || pd.raked ? 'raked' : who]);
       if (pd.captain) lines.push(['Captain killed!', 'raked']);
@@ -2569,6 +2575,20 @@ export class Game {
       if (!lines.length && pd.hits) lines.push([pd.grape ? 'Grapeshot: no one hurt' : 'Hit', who]);
       lines.forEach(([text, cls], k) => this.ui.popup(text, p.x, p.y - 20 + k * 32, cls));
     }
+  }
+
+  /**
+   * With a mortar in hand, how good its aim is: a dotted ring round the enemy it would be laid on now, within which
+   * half its shells would fall. It draws in turn by turn as she lies still and her gunners learn his range.
+   */
+  #drawFall(ctx, cam) {
+    const p = this.planner;
+    if (this.phase !== 'planning' || this.curtain || !p?.alive || p.robot || !p.plan.mortar || !p.board.workingGuns) return;
+    if (!(p.orders.port || p.orders.starboard)) return;
+    const mark = this.combat.mortarMark(p, [], this.#foesOf(p));
+    if (!mark) return;
+    const at = cam.toScreen(mark.target.x, mark.target.y);
+    drawFallRing(ctx, at.x, at.y, HALF_FALL * mark.spread * cam.scale);
   }
 
   #handleEvents(events) {
@@ -2586,10 +2606,24 @@ export class Game {
         case 'shot': {
           this.effects.muzzle(e);
           const d = Math.hypot(e.x - listener.x, e.y - listener.y);
-          this.audio.boom(0.8, d);
+          this.audio.boom(e.ammo === 'shell' ? 1.3 : 0.8, d);
           this.rig.shake(e.ship.team === 'player' ? 0.5 : 0.3);
           break;
         }
+        case 'burst':
+          // A mortar shell bursting on a ship's deck, or ashore.
+          this.effects.shellBurst(e);
+          this.audio.explosion(0.45);
+          this.rig.shake(e.ship?.team === 'player' ? 4 : 2.5);
+          view?.hit();
+          if (e.ship) this.#note(e).shell = true;
+          break;
+        case 'plume':
+          // One falling in the sea: a splash, then the water it throws up as it goes off beneath.
+          this.effects.plume(e.x, e.y);
+          this.audio.splash(0.6);
+          this.audio.plume(PLUME_WAIT);
+          break;
         case 'landHit':
           // A ball into the island: the beach, the jungle or a rock throws up its clods and its dust.
           this.effects.landHit(e);
@@ -2994,7 +3028,7 @@ export class Game {
         arc.visible = on && s.alive && this.phase !== 'title' && !this.curtain && !this.views[i].hidden;
         if (!arc.visible) continue;
         arc.setRange(this.#ranges(s));
-        arc.setPose(s.x, s.y, s.heading);
+        arc.setPose(s.x, s.y, s.heading, s.plan);
         arc.setReload(Object.fromEntries(s.board.batteries.map((side) => [side, s.reloadFraction(side)])), this.arcFade);
       }
     });
@@ -3296,6 +3330,7 @@ export class Game {
     this.overboard.drawHigh(glass);
     this.#drawLines(ctx, cam);
     this.#drawTransfers(ctx, cam);
+    this.#drawFall(ctx, cam);
     this.#drawZones(ctx, cam);
     this.fireworks.drawHigh(glass);
     this.effects.drawAir(ctx, cam);

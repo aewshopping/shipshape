@@ -3,7 +3,7 @@
 // markers showing where ordered broadsides would bear. Drawn in screen pixels
 // on the battle map's canvas, in the same inked cartoon style as the ships.
 
-import { GUNS, SIDES, BOW, facingOf, arcOf, TURN_TIME, RIGS } from './config.js';
+import { GUNS, SIDES, BOW, facingOf, arcOf, nearestOf, TURN_TIME, RIGS } from './config.js';
 import { commandFromUV, poseAt } from './movement.js';
 import { ShipArt } from './shipArt.js';
 import { sounding } from './chart.js';
@@ -48,8 +48,9 @@ export class ArcDisplay {
     }
   }
 
-  setPose(x, y, heading) {
-    this.pose = { x, y, heading };
+  /** Where she lies; `plan`, hers, for how far her guns train and the least her mortar can throw. */
+  setPose(x, y, heading, plan = this.pose.plan) {
+    this.pose = { x, y, heading, plan };
   }
 
   /** fracs: {port, starboard} reload fractions in [0,1]; 1 = loaded. */
@@ -79,10 +80,11 @@ export class ArcDisplay {
     for (const side of Object.keys(this.sides)) {
       const d = this.sides[side];
       const mid = sideAngle(side, this.pose.heading);
-      const arc = arcOf(side);
+      const arc = arcOf(side, this.pose.plan);
+      const near = nearestOf(side, this.pose.plan);
       const a0 = mid - arc;
       const a1 = mid + arc;
-      const r0 = 4 * s;
+      const r0 = Math.max(4, near > GUNS.minRange ? near : 0) * s;
       const r1 = d.range * s;
       if (r1 <= r0) continue;
       // The wash: clear near her, gathering toward the edge of her reach.
@@ -109,6 +111,15 @@ export class ArcDisplay {
         ctx.lineTo(c.x + Math.cos(a) * (r1 - tick), c.y + Math.sin(a) * (r1 - tick));
       }
       ctx.stroke();
+      // Too near for a mortar: a dotted line where its shells begin to fall.
+      if (near > GUNS.minRange) {
+        ctx.globalAlpha = d.edge * 0.55;
+        ctx.setLineDash([1, 5]);
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r0, a0, a1);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       // The edge: solid as far as she's loaded, dotted where she isn't yet.
       const half = arc * d.frac;
       if (half < arc - 0.001) {
@@ -282,7 +293,7 @@ export class PlanOverlay {
     }
 
     this.ghostArcs.setRange(range);
-    this.ghostArcs.setPose(end.x, end.y, end.heading);
+    this.ghostArcs.setPose(end.x, end.y, end.heading, this.ship?.plan);
     if (reload) this.ghostArcs.setReload(reload, 1);
 
     this.handleRadius = Math.max(22, worldPerPx * 38);
@@ -317,7 +328,7 @@ export class PlanOverlay {
       const p = this.poseAtTime(m.time);
       m.pose = p;
       m.arc.setRange(this.range[side] ?? this.range);
-      m.arc.setPose(p.x, p.y, p.heading);
+      m.arc.setPose(p.x, p.y, p.heading, this.ship?.plan);
       m.arc.setReload({ [side]: 1 }, 1);
     }
   }
@@ -512,4 +523,22 @@ export function drawShownRing(ctx, cam, ship, { bold = false, fresh = 0 } = {}) 
   }
   ctx.globalAlpha = 1;
   ctx.lineCap = 'butt';
+}
+
+/** How many times a mortar's spread (sd, either way) the ring that holds half its shells reaches: the median of such a scatter. */
+export const HALF_FALL = 1.18;
+
+/** The ring half a mortar's shells would fall in, `r` pixels round its mark: fine white dashes over a dark hairline. */
+export function drawFallRing(ctx, x, y, r) {
+  ctx.save();
+  for (const [width, colour, alpha] of [[3, INK, 0.3], [1.5, '#ffffff', 0.85]]) {
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = width;
+    ctx.strokeStyle = colour;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
 }

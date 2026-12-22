@@ -4,7 +4,7 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { TURN_TIME, SIM_STEP, GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, BLAST, FIRE, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, BLAST, FIRE, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
@@ -106,6 +106,22 @@ function muzzle(ship, side, gx, gy = 0) {
     x: ship.x + f.x * gx + n.x * (ship.plan.beam / 2 + 0.8),
     y: ship.y + f.y * gx + n.y * (ship.plan.beam / 2 + 0.8),
   };
+}
+
+/** Seconds a mortar shell is in the air, thrown `dist` units. */
+const flightOf = (dist) => lerp(MORTAR.flight[0], MORTAR.flight[1], clamp01((dist - MORTAR.minRange) / (ammoRange('shell') - MORTAR.minRange)));
+
+/** Where a mortar at `o` is laid for `target`: where he'll be, holding his course and speed, when the shell comes down; and how far off (`dist`). */
+function shellAim(o, target) {
+  const v = target.velocity;
+  let x = target.x;
+  let y = target.y;
+  for (let k = 0; k < 3; k++) {
+    const t = flightOf(Math.hypot(x - o.x, y - o.y));
+    x = target.x + v.x * t;
+    y = target.y + v.y * t;
+  }
+  return { x, y, dist: Math.hypot(x - o.x, y - o.y) };
 }
 
 /** World position of a point in a ship's local frame. */
@@ -214,6 +230,7 @@ export class Combat {
     this.aims = new Map(); // firing ship and her target -> [{ off, t }]: where her guns have lately aimed on her
     this.waiting = new Map(); // gun -> { target, since }: when it first bore on her but held for a fresh spot
     this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
+    this.ranged = new Map(); // a mortar's ship and her target -> { fix, v, x, y }: how well her gunners have his range (`#fixOn`)
     this.leapDue = 0; // seconds until fire may next leap from one ship to another
     this.beside = new Map(); // two ships' ids -> seconds they have lain close alongside, one of them afire
     this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
@@ -225,6 +242,7 @@ export class Combat {
     this.events.length = 0;
     this.aims.clear();
     this.waiting.clear();
+    this.ranged.clear();
     this.beside.clear();
     this.boarding.reset();
   }
@@ -295,6 +313,10 @@ export class Combat {
         if (!ship.ordered(side)) continue;
         const manned = ship.board.mannedGuns(side);
         if (!manned.length) continue;
+        if (side === BOW && ship.plan.mortar) {
+          this.#layMortar(ship, manned[0], blockers);
+          continue;
+        }
         const range = ammoRange(ship.ammo[side]);
         const n = ship.sideNormal(side);
         const beam = Math.atan2(n.y, n.x);
@@ -319,6 +341,106 @@ export class Combat {
   }
 
   /**
+   * How well her gunners have `target`'s range (0 not at all, 1 as well as they ever will): what the shells they've
+   * thrown at him have taught them, less what's lost by his altering his way since the last, or their own ship moving.
+   */
+  #fixOn(ship, target) {
+    const m = this.ranged.get(`${ship.id}>${target.id}`);
+    if (!m) return 0;
+    const v = target.velocity;
+    return m.fix * Math.max(0, 1 - Math.hypot(v.x - m.v.x, v.y - m.v.y) / MORTAR.dodge)
+      * Math.max(0, 1 - Math.hypot(ship.x - m.x, ship.y - m.y) / MORTAR.shift);
+  }
+
+  /**
+   * How far astray, in units (sd, either way), a shell from her mortar at `target` would fall now, `dist` off: nearer
+   * for all her gunners have learnt of his range and for the time she's lain stopped (`steady`).
+   */
+  shellSpread(ship, target, dist = Math.hypot(target.x - ship.x, target.y - ship.y)) {
+    const near = clamp01((dist - MORTAR.minRange) / (ammoRange('shell') - MORTAR.minRange));
+    const learnt = 1 - (1 - this.#fixOn(ship, target)) * (1 - MORTAR.still * (ship.steady ?? 0));
+    return (lerp(MORTAR.first, MORTAR.best, learnt) + MORTAR.under * Math.min(1, ship.speed / MORTAR.underWay)
+      + MORTAR.turning * Math.abs(ship.turnRate)) * lerp(MORTAR.close, 1, near);
+  }
+
+  /**
+   * Her mortar loaded and manned, and her captain's order to fire standing: it's laid on whichever enemy within its arc
+   * and range it has the best chance with (the steadiest mark whose range her gunners have best), over land or
+   * anything else that lies between, but never where a friend, or a ship out of the fight, lies near the mark.
+   */
+  #layMortar(ship, gun, blockers) {
+    const best = this.mortarMark(ship, blockers);
+    if (!best) return;
+    const { target, spread } = best;
+    this.#fire(ship, BOW, target, [{ gun, off: 0 }]);
+    this.queue[this.queue.length - 1].spread = spread;
+    // Where this one falls will teach them something, unless he's too brisk a mark.
+    const fix = this.#fixOn(ship, target);
+    this.ranged.set(`${ship.id}>${target.id}`, {
+      fix: fix + (1 - fix) * MORTAR.learn * Math.max(0, 1 - target.speed / MORTAR.brisk), v: target.velocity, x: ship.x, y: ship.y,
+    });
+  }
+
+  /** The enemy her mortar would be laid on now, and how far astray a shell might fall (`{ target, spread }`), or null; never one near any of `blockers`. */
+  mortarMark(ship, blockers = [], foes = ship.foes ?? []) {
+    const gun = ship.plan.mortar;
+    const o = muzzle(ship, BOW, gun.x - 1.3, gun.y);
+    let best = null;
+    for (const target of foes) {
+      const aim = shellAim(o, target);
+      const off = Math.atan2(aim.y - o.y, aim.x - o.x) - ship.heading;
+      if (aim.dist < MORTAR.minRange || aim.dist > ammoRange('shell') || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > MORTAR.arcHalf) continue;
+      const spread = this.shellSpread(ship, target, aim.dist);
+      if (blockers.some((b) => Math.hypot(b.x - aim.x, b.y - aim.y) < spread * MORTAR.friend + b.plan.length / 2)) continue;
+      const odds = spread + 0.5 * target.speed;
+      if (!best || odds < best.odds) best = { target, spread, odds };
+    }
+    return best;
+  }
+
+  /** A shell thrown from her mortar at `target`, to fall somewhere about where he'll be by then. */
+  #lob({ ship, gun, side, ammo, slot, crew, target, spread }) {
+    const { x: ox, y: oy } = muzzle(ship, BOW, gun.x - 1.3, gun.y);
+    const aim = shellAim({ x: ox, y: oy }, target);
+    const x = aim.x + gauss() * Math.SQRT2 * spread; // (`gauss` comes out at 0.71 of a full sd)
+    const y = aim.y + gauss() * Math.SQRT2 * spread;
+    const d = Math.hypot(x - ox, y - oy) || 1;
+    const T = flightOf(d);
+    this.balls.push({
+      id: ballId++, owner: ship, crew, ammo, x: ox, y: oy, x0: ox, y0: oy, h: GUNS.muzzleHeight,
+      vx: (x - ox) / T, vy: (y - oy) / T, vh: 0.5 * GUNS.gravity * T - GUNS.muzzleHeight / T, t: 0, flight: T, blast: gun.w.blast, spin: rand(0, Math.PI * 2),
+    });
+    this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: GUNS.muzzleHeight, dirX: (x - ox) / d, dirY: (y - oy) / d, slot });
+  }
+
+  /**
+   * A shell in the air: over everything on its way, until it comes down on a ship's deck, a boat or the land, where it
+   * bursts, or in the sea, where it only throws up a column of water. Whether it's done.
+   */
+  #shellDown(b, ships) {
+    if (b.vh > 0) return false;
+    for (const s of ships) {
+      if (s === b.owner || s.sinkTime > 3 || b.h > s.plan.top * MORTAR.deck || !insideHull(s, b.x, b.y, b.h)) continue;
+      const l = toLocal(s, b.x, b.y);
+      const res = s.sinking ? {} : s.board.shellHit({ lx: l.x, ly: l.y, by: b.crew, blast: b.blast });
+      this.events.push({ type: 'burst', ship: s, by: b.owner, x: b.x, y: b.y, h: Math.max(0, b.h), blast: b.blast, ...res });
+      return true;
+    }
+    if (b.h > 0 && !(this.land && this.land.top(b.x, b.y) > b.h)) return false;
+    for (const boat of this.boarding.boats) {
+      if (boat.sunk || b.h > TRANSFER.boatHeight) continue;
+      const l = toLocal(boat, b.x, b.y);
+      if (Math.abs(l.x) > TRANSFER.boatLength / 2 || Math.abs(l.y) > TRANSFER.boatBeam / 2) continue;
+      const res = this.boarding.boatHit(boat, b.ammo, 0, this.events, b.crew);
+      this.events.push({ type: 'boatHit', boat, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: 0, vx: 0, vy: 0, ...res });
+      return true;
+    }
+    if (this.land && this.land.top(b.x, b.y) > b.h) this.events.push({ type: 'burst', ship: null, by: b.owner, ground: this.land.ground(b.x, b.y), x: b.x, y: b.y, h: Math.max(0, b.h), blast: b.blast });
+    else this.events.push({ type: 'plume', x: b.x, y: b.y });
+    return true;
+  }
+
+  /**
    * A boat full of the enemy's hands pulling across within range: no more
    * than `TRANSFER.gunsAt` of her guns try for each boat at a time (a small
    * mark, and not worth a broadside), each laid on her as she goes.
@@ -332,7 +454,7 @@ export class Combat {
       for (const g of manned) {
         if (recent.length + guns.length >= TRANSFER.gunsAt) break;
         const o = muzzle(ship, side, g.x, g.y);
-        const lay = layAt(o.x, o.y, beam, boat, 0, boat.forward, boat.velocity, arcOf(side));
+        const lay = layAt(o.x, o.y, beam, boat, 0, boat.forward, boat.velocity, arcOf(side, ship.plan));
         if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
         if (this.#fouled(o, beam + lay.rel, lay.dist, ship.ammo[side], blockers)) continue;
         if (this.#screened(o, beam + lay.rel, lay.dist)) continue;
@@ -395,7 +517,7 @@ export class Combat {
     let best = null;
     const tf = target.forward;
     const v = target.velocity;
-    const arc = arcOf(side);
+    const arc = arcOf(side, ship.plan);
     for (const off of AIM_SPOTS) {
       const lay = layAt(o.x, o.y, beam, target, off, tf, v, arc);
       if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
@@ -677,6 +799,10 @@ export class Combat {
       if (q.delay > 0) continue;
       this.queue.splice(i, 1);
       if (!q.ship.alive || !q.gun.working) continue; // a sinking ship's guns, or one just dismounted, fall silent
+      if (q.ammo === 'shell') {
+        this.#lob(q);
+        continue;
+      }
       this.#spawnBall(q);
     }
   }
@@ -694,12 +820,12 @@ export class Combat {
     let dist = range * 0.85;
     if (target?.isBoat && target.alive) {
       // A boat: laid on her middle, as near as the gun will train.
-      const arc = arcOf(side);
+      const arc = arcOf(side, ship.plan);
       const lay = layAt(ox, oy, beamAngle, target, 0, target.forward, target.velocity, arc);
       ang = beamAngle + Math.max(-arc, Math.min(arc, lay.rel));
       dist = lay.dist;
     } else if (target && target.alive) {
-      const lay = layGun(ox, oy, beamAngle, target, aimOff, arcOf(side));
+      const lay = layGun(ox, oy, beamAngle, target, aimOff, arcOf(side, ship.plan));
       ang = lay.ang;
       dist = lay.dist;
     }
@@ -763,6 +889,10 @@ export class Combat {
       b.h += b.vh * dt;
       b.vh -= GUNS.gravity * dt;
       b.t += dt;
+      if (kind.mortar) {
+        if (this.#shellDown(b, ships)) this.balls.splice(i, 1);
+        continue;
+      }
       const travel = Math.hypot(b.x - b.x0, b.y - b.y0);
 
       let consumed = false;

@@ -5,12 +5,14 @@
 //
 // Coordinates are the ship's own frame: x forward, y to starboard.
 
-import { SHIP, GUNS, HELM, HOLD, MASTS, HULL, DECK, RIGGING, OARS } from './config.js';
+import { SHIP, GUNS, HELM, HOLD, MASTS, HULL, DECK, RIGGING, OARS, GUN_WEIGHTS } from './config.js';
 
 /** The frigate's lines, which every other form's fittings are laid out after. */
 const FRIGATE_LINES = HULL.lines;
 /** Corner of the outline forward of which a struck edge counts as her bow, on the frigate. */
 const BOW_EDGE = 6;
+/** How far the pit a mortar stands in reaches from its middle, to the outside of its coaming. */
+export const PIT = 1.9;
 
 export class DeckPlan {
   /**
@@ -21,7 +23,7 @@ export class DeckPlan {
    * `masts` (as `MASTS`, `area` and `steer` shares of her own), `pumps` (as `HOLD.pumps`), `helm` (as `HELM`),
    * `rig` (a key of `RIGS`: how her masts are rigged, for the painters), `open` (an open boat: no deck, bowsprit
    * or figurehead, thwarts at her benches), `wheel` (false for a boat steered by her oars, with no helm to man),
-   * `nets` (a fishing boat's gear about her deck, for the painters), `canvas` (her sails' ramp, if not her side's),
+   * `gear` (the furniture about her deck, for the painters: `deckGear.js`), `canvas` (her sails' ramp, if not her side's),
    * `deck` (as `DECK`; a hull may have no
    * `hatch` or `grating`), `rigging` (as `RIGGING`), `hold` (her capacity), `bowEdge`, and where marksmen line the
    * rail (`railFrom`, `railTo`).
@@ -29,10 +31,12 @@ export class DeckPlan {
   constructor(form) {
     Object.assign(this, form);
     this.bowGuns ??= [];
+    /** Her mortar, if she's built round one: the `bowGuns` entry, on her centreline in the pit made for it. */
+    this.mortar = this.bowGuns.find((g) => GUN_WEIGHTS[g.weight].blast) ?? null;
     this.benches ??= [];
     this.open ??= false;
     this.wheel ??= true;
-    this.nets ??= false;
+    this.gear ??= [];
     this.canvas ??= null;
     /**
      * How high her side stands out of the water against a frigate's (`top` over `HULL.top`): the gun captains lay
@@ -133,7 +137,7 @@ export class DeckPlan {
   #railSpots(s) {
     const xs = [];
     for (let x = this.railFrom; x <= this.railTo; x += 1.1) {
-      if (this.halfWidth(x) < 1 || this.guns.some((gx) => Math.abs(gx - x) < 1.3) || this.bowGuns.some((g) => x > g.x - 2.4)) continue;
+      if (this.halfWidth(x) < 1 || this.guns.some((gx) => Math.abs(gx - x) < 1.3) || this.bowGuns.some((g) => (g === this.mortar ? Math.abs(x - g.x) < PIT + 0.6 : x > g.x - 2.4))) continue;
       xs.push(x);
     }
     xs.sort((a, b) => Math.abs(a) - Math.abs(b));
@@ -161,7 +165,7 @@ export class DeckPlan {
       const hw = this.halfWidth(x) - 0.9;
       for (let y = -hw; y <= hw + 1e-6; y += 1.1) {
         if (busy.some(([bx, by]) => Math.abs(bx - x) < 1 && (by === null ? Math.abs(y) > hw - 1.8 : Math.abs(by - y) < 1.4))) continue;
-        if (this.overOpening(x, y)) continue;
+        if (this.overOpening(x, y) || (this.mortar && Math.hypot(x - this.mortar.x, y) < PIT + 0.4)) continue;
         spots.push({ id: spots.length, x, y });
       }
     }
@@ -177,6 +181,8 @@ export class DeckPlan {
     const L = this.lines;
     const ox = (L.stem - L.stern) / (FRIGATE_LINES.stem - FRIGATE_LINES.stern);
     const oy = L.beam / FRIGATE_LINES.beam;
+    // Clear of a mortar and its crew: they wait abaft its pit, fewer to a row.
+    if (this.mortar) return { x: this.mortar.x - PIT - 1.2 - (n % 8) * 0.95, y: (-2.6 + (Math.floor(n / 8) % 5) * 1.3) * oy };
     return { x: (-1.2 + (n % 10) * 0.85) * ox, y: (-3.25 + Math.floor(n / 10) * 1.3) * oy };
   }
 
@@ -224,7 +230,7 @@ export const FRIGATE_PLAN = new DeckPlan({
  * length and beam), her deck's fittings moved with them, and her guns, masts and pumps where her design puts them.
  * `flush` for a hull with no raised quarterdeck or forecastle.
  */
-export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow = [], oars = 0, masts, rig, pumps, hold, flush, open = false, wheel = true, helmAt = null, nets = false, canvas = null }) {
+export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow = [], oars = 0, masts, rig, pumps, hold, flush, open = false, wheel = true, helmAt = null, decksAt = null, gear = [], canvas = null }) {
   const sx = length / SHIP.length;
   const sy = beam / SHIP.beam;
   const F = HULL.lines;
@@ -238,8 +244,15 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
   // Her wheel where the frigate's would be, stretched to her, unless her hull sets it elsewhere (`helmAt`).
   const helm = helmAt == null ? { x: HELM.x * ox, stand: HELM.stand * ox } : { x: helmAt, stand: helmAt + (HELM.stand - HELM.x) * ox };
   // An open boat has no deck over her: no hatch, no grating, only her bottom boards and thwarts.
-  const hatch = open ? null : clearOf({ x: DECK.hatch.x * ox, l: DECK.hatch.l * ox, w: DECK.hatch.w * oy }, masts, pumps, helm);
-  const grating = open ? null : clearOf({ x: DECK.grating.x * ox, l: DECK.grating.l * ox, w: DECK.grating.w * oy }, masts, pumps, helm, hatch);
+  // A mortar's pit is as much in their way as a mast.
+  const pit = bow.find((g) => GUN_WEIGHTS[g.weight].blast);
+  // Nor, where there's a pit to crowd her waist, may they lie on the ladders at her breaks.
+  const steps = !flush && decksAt ? [{ x: decksAt[0] + 0.65, r: 1.05 }, { x: decksAt[1] - 0.65, r: 1.05 }] : [];
+  const stand = pit ? [...masts, { x: pit.x, r: PIT + 0.3 }, ...steps] : masts;
+  const hatch = open ? null : clearOf({ x: DECK.hatch.x * ox, l: DECK.hatch.l * ox, w: DECK.hatch.w * oy }, stand, pumps, helm);
+  const grating = open ? null : clearOf({ x: DECK.grating.x * ox, l: DECK.grating.l * ox, w: DECK.grating.w * oy }, stand, pumps, helm, hatch);
+  // The breaks of her raised decks likewise (`decksAt`), each pair of ladders standing at its own break.
+  const [quarterdeck, forecastle] = decksAt ?? [DECK.quarterdeck * ox, DECK.forecastle * ox];
   const xs = masts.map((m) => m.x);
   const yard = Math.max(0, ...masts.map((m) => m.yard));
   return new DeckPlan({
@@ -250,21 +263,21 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
     bowStart: HULL.bowStart,
     guns,
     benches: benchesOf(own, oars),
-    bowGuns: bow.map(({ y, weight }) => ({ x: runOut(own, y), y, weight })),
+    bowGuns: bow.map(({ x, y, weight }) => ({ x: x ?? runOut(own, y), y, weight })),
     masts,
     rig,
     pumps,
     helm,
     open,
     wheel,
-    nets,
+    gear,
     canvas,
     deck: flush
       ? { quarterdeck: -Infinity, forecastle: Infinity, ladders: [], ladderRun: DECK.ladderRun, hatch, grating }
       : {
-        quarterdeck: DECK.quarterdeck * ox,
-        forecastle: DECK.forecastle * ox,
-        ladders: DECK.ladders.map(([x, y, dir]) => [x * ox, y * oy, dir]),
+        quarterdeck,
+        forecastle,
+        ladders: DECK.ladders.map(([, y, dir]) => [dir > 0 ? quarterdeck : forecastle, y * oy, dir]),
         ladderRun: DECK.ladderRun,
         hatch,
         grating,
@@ -288,11 +301,11 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
  * just forward of the mast in its way. Null if there's no room for it.
  */
 function clearOf(o, masts, pumps, helm, other = null) {
-  const clash = (x) => masts.some((m) => Math.abs(m.x - x) < o.l / 2 + 0.7)
+  const clash = (x) => masts.some((m) => Math.abs(m.x - x) < o.l / 2 + (m.r ?? 0.7))
     || pumps.some(([px, py]) => Math.abs(px - x) < o.l / 2 + 0.9 && Math.abs(py) < o.w / 2 + 0.9)
     || Math.abs(helm.x - x) < o.l / 2 + 1.2
     || (other && Math.abs(other.x - x) < (o.l + other.l) / 2 + 0.5);
-  const tries = [o.x, ...masts.flatMap((m) => [m.x - 0.7 - o.l / 2, m.x + 0.7 + o.l / 2])];
+  const tries = [o.x, ...masts.flatMap((m) => [m.x - (m.r ?? 0.7) - o.l / 2, m.x + (m.r ?? 0.7) + o.l / 2])];
   const x = tries.find((t) => !clash(t));
   return x === undefined ? null : { ...o, x };
 }

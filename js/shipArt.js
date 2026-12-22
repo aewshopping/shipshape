@@ -17,10 +17,11 @@
 // and wheel stand follows the deck plan in shipboard.js.
 
 import { CREW, GRAPPLE, GUNS, BOW, OARS, JURY, arcOf } from './config.js';
+import { ammoRange } from './combat.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
-  ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, DAMAGE, SCARS, damageSize,
+  ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, MORTAR_CELL, DAMAGE, SCARS, damageSize,
   ENSIGN, PENNANT, BROAD_PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
 import { drawMan, drawHanging, drawFallen, dotColour, viewFor } from './crewArt.js';
@@ -46,6 +47,7 @@ const RIG_SHADOW = 2.6;
 const LEAP = 1;            // units a man rises leaping between ships
 const STRETCH = 0.55;      // units a man on a rope gains each time he shifts his hold
 const FLAG_SHADOW = 1.6;   // and her ensign's, from the head of its staff
+const SHELLS_AT = { x: 1.1, y: -2.35 }; // where a mortar's shells are piled: units forward of it, and to starboard of her keel
 const PILE_AT = { fwd: 1.55, inboard: 1.1 }; // units forward of each gun and in from her rail the shot is piled
 const POOL = { grow: 0.6, steps: 5 }; // seconds a pool of blood takes to spread a step, and its steps
 
@@ -94,12 +96,28 @@ function marksOf() {
   return marks;
 }
 
+/** A mortar's shells, each far bigger than a ball: three, two and one, on a stout timber tray. */
+const SHELLS = [
+  '......bb......',
+  '.....bWhb.....',
+  '.....bhbd.....',
+  '....bbddbb....',
+  '...bWhbbWhb...',
+  '...bhbdbhbd...',
+  '..bbddbbddbb..',
+  '.bWhbbWhbbWhb.',
+  '.bhbdbhbdbhbd.',
+  'l.ddooddoodd.l',
+  'llllllllllllll',
+  'mmmmmmmmmmmmmm',
+];
+
 const PILE = ['...h...', '..hdh..', '.hdhdh.', 'hdhdhdh', '.ssssss'];
 
 /**
  * The things on her deck drawn upright like the men (made at first need): a
  * pile of shot, side on, four balls, three on them, then two and one, its
- * shadow at its foot; and her wheel, its foot on the deck and its hub at a
+ * shadow at its foot; a mortar's shells; and her wheel, its foot on the deck and its hub at a
  * man's waist, seen edge on, half turned and face on, with its stand.
  */
 function fittingsOf() {
@@ -135,6 +153,7 @@ function fittingsOf() {
   };
   fittings = {
     pile: gridSprite(PILE, { h: R.iron[3], d: R.iron[1], s: R.wood[2] }),
+    shells: gridSprite(SHELLS, { o: R.ink[0], d: R.iron[0], b: R.iron[1], h: R.iron[2], W: R.iron[4], l: R.wood[5], m: R.wood[1] }),
     // The wheel smashed: half its rim fallen against the splintered stand, spokes and splinters about it.
     wheelWreck: gridSprite([
       '..........',
@@ -723,14 +742,14 @@ export class ShipArt {
     for (const g of ship.board.guns) {
       if (!g.working || !(g.crewHere >= 1 || crewed.has(g)) || recoil(g) > 0) continue;
       const face = g.side === BOW ? 0 : (Math.sign(g.y) * Math.PI) / 2;
-      const arc = arcOf(g.side);
+      const arc = arcOf(g.side, ship.plan);
       let want = 0;
       if (foe) {
         const wx = foe.x - ship.x;
         const wy = foe.y - ship.y;
         const tx = wx * c + wy * s - g.x;
         const ty = -wx * s + wy * c - g.y;
-        if (Math.hypot(tx, ty) < GUNS.range * TRAIN_REACH) {
+        if (Math.hypot(tx, ty) < ammoRange(ship.ammo[g.side]) * TRAIN_REACH) {
           let rel = Math.atan2(ty, tx) - face;
           rel = Math.atan2(Math.sin(rel), Math.cos(rel));
           if (Math.abs(rel) < Math.PI / 2) want = Math.max(-arc, Math.min(arc, rel));
@@ -757,7 +776,7 @@ export class ShipArt {
     const whole = g.working || (g.heave && !g.heave.wreck);
     const askew = whole ? 0 : (r1 < 0.5 ? -1 : 1) * (0.95 + 1.3 * ((r1 * 2) % 1));
     // Knocked over, a broadside gun is thrown back inboard of her port, a bow gun aft along her deck.
-    const thrown = whole ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * (bow ? 1 : out);
+    const thrown = whole || !!g.w.blast ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * (bow ? 1 : out);
     const face = bow && !g.heave ? 0 : (out * Math.PI) / 2;
     const dir = face + askew + (g.working ? this.train.get(g) ?? 0 : 0);
     const back = RECOIL * recoil(g);
@@ -768,9 +787,10 @@ export class ShipArt {
     const c = Math.cos(rot) * d;
     const s = Math.sin(rot) * d;
     ctx.setTransform(Math.cos(a) * d, Math.sin(a) * d, -Math.sin(a) * d, Math.cos(a) * d, X + gx * c - gy * s, Y + gx * s + gy * c);
-    const G = GUN_CELL;
-    if (whole) ctx.drawImage(ART.bits, sunBin(a) * G.w, ART.gunY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
-    else ctx.drawImage(ART.bits, 0, ART.wreckY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
+    const pot = !!g.w.blast;
+    const G = pot ? MORTAR_CELL : GUN_CELL;
+    if (whole) ctx.drawImage(ART.bits, sunBin(a) * G.w, pot ? ART.mortarY : ART.gunY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
+    else ctx.drawImage(ART.bits, 0, pot ? ART.mortarWreckY : ART.wreckY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
     ShipArt.#frame(ctx, X, Y, rot, d);
   }
 
@@ -814,8 +834,10 @@ export class ShipArt {
     for (const g of b.guns) {
       if (g.side === BOW) {
         // A bow gun's shot is piled beside her, on her inboard side (to starboard of one on her centreline).
-        const [px, py] = at(g.x - PILE_AT.inboard, g.y - (Math.sign(g.y) || -1) * PILE_AT.inboard);
-        standing.push({ sp: F.pile, px, py });
+        // A mortar's shells are to port of its pit.
+        const pot = !!g.w.blast;
+        const [px, py] = pot ? at(g.x + SHELLS_AT.x, SHELLS_AT.y) : at(g.x - PILE_AT.inboard, g.y - (Math.sign(g.y) || -1) * PILE_AT.inboard);
+        standing.push({ sp: pot ? F.shells : F.pile, px, py });
         continue;
       }
       const out = Math.sign(g.y);

@@ -5,7 +5,7 @@
 // (her length, guns and their weight, crew; a ship of the line always carries chasers). It only shows and gathers
 // the choices: what they make of her is shipyard.js's business.
 
-import { HULLS, GUN_WEIGHTS, SHIP, HOLD, WIND } from './config.js';
+import { HULLS, GUN_WEIGHTS, MORTARS, SHIP, HOLD, WIND } from './config.js';
 import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from './shipyard.js';
 import { Ship } from './ship.js';
 import { ShipArt } from './shipArt.js';
@@ -187,6 +187,7 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
       }
       case 'guns': d.guns += 2 * by; set(d); break;
       case 'weight': d.gunWeight = el.dataset.w; set(d); break;
+      case 'mortar': d.mortar = el.dataset.w; set(d); break;
       case 'crew': d.crew += by * crewStep(d); set(d); break;
       default: return;
     }
@@ -242,9 +243,14 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
         <button class="step" type="button" data-act="${act}" data-by="1" aria-label="${more}">+</button>
       </div></div>`;
     // Her length goes by her ports (or her oars), so that's what the stepper counts.
-    let out = stepper('len', 'Ship length', `Shorten her by ${unit}`, `Lengthen her by ${unit}`);
+    // One built at a single length has none.
+    const [lo, hi] = lengthRange(h);
+    let out = lo < hi ? stepper('len', 'Ship length', `Shorten her by ${unit}`, `Lengthen her by ${unit}`) : '';
     if (h.slide) {
       out += `<div class="pick-ctl"><span class="pick-lab">Guns</span><p class="pick-fixed">An extra heavy slide gun ahead${h.flank ? `, ${h.flank} heavy guns beside it` : ''}</p></div>`;
+    } else if (h.mortar) {
+      out += `<div class="pick-ctl"><span class="pick-lab">Mortar</span><div class="pick-choice two">${Object.entries(MORTARS).map(([k, w]) =>
+        `<button type="button" data-act="mortar" data-w="${k}" aria-pressed="false">${GUN_WEIGHTS[w].name}</button>`).join('')}</div></div>`;
     } else if (h.oars || !h.ports) {
       out += '<div class="pick-ctl"><span class="pick-lab">Guns</span><p class="pick-fixed">None</p></div>';
     } else {
@@ -263,9 +269,12 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
     const out = (k) => root.querySelector(`[data-out="${k}"]`);
     const btn = (act, by) => root.querySelector(`[data-act="${act}"][data-by="${by}"]`);
     const [lo, hi] = lengthRange(h);
-    out('len').textContent = `${Math.round(st.length)}`;
-    btn('len', -1).disabled = d.extra <= lo;
-    btn('len', 1).disabled = d.extra >= hi;
+    if (lo < hi) {
+      out('len').textContent = `${Math.round(st.length)}`;
+      btn('len', -1).disabled = d.extra <= lo;
+      btn('len', 1).disabled = d.extra >= hi;
+    }
+    for (const b of root.querySelectorAll('[data-act="mortar"]')) b.setAttribute('aria-pressed', String(d.mortar === b.dataset.w));
     if (!h.oars && h.ports) {
       out('guns').textContent = `${d.guns}`;
       btn('guns', -1).disabled = d.guns <= 0;
@@ -290,13 +299,19 @@ function notes(d, st, wind) {
   const out = [];
   const guns = (d.guns ?? 0) + st.plan.bowGuns.length;
   const fast = Math.round(st.turnAtMaxSpeed * DEG);
-  const armed = guns ? plural(guns, 'gun') : 'No guns';
+  const armed = h.mortar ? `A ${d.mortar} mortar` : guns ? plural(guns, 'gun') : 'No guns';
   out.push(h.oars
     ? `${armed}. Pivots on the spot under oars; turns ${fast}° a turn at full speed.`
     : `${armed}. Turns ${Math.round(st.turnAtMinSpeed * DEG)}° a turn at her slowest, ${fast}° at full speed.`);
   if (st.sailSpeed && st.oarSpeed) out.push(`Under sail ${st.sailSpeed.toFixed(1)}, under oars ${st.oarSpeed.toFixed(1)}.`);
   if (h.open) out.push('An open boat: no pump, so her hands bail, and no helm: she steers by her oars.');
-  if (h.nets) out.push('A fishing boat: broad and bluff, built to carry her nets and catch, not to sail fast.');
+  if (h.mortar) {
+    out.push(d.mortar === 'medium'
+      ? 'It throws a shell every turn, but the blast reaches half as far as a heavy one’s and lights fewer fires.'
+      : 'It throws a shell about every other turn, with a wide blast that sets much of a deck alight.');
+    out.push('It bears on anything ahead of her beam, but nothing close to, and shoots best when she’s lain still a few turns.');
+  }
+  if (h.role === 'fishing') out.push('A fishing boat: broad and bluff, built to carry her nets and catch, not to sail fast.');
   if (h.role === 'merchant') out.push('A merchantman: a deep hold and few hands.');
   if (wind) {
     const rig = st.rig;

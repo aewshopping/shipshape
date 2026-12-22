@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipshape lab: the kit of deck furniture</title>
+<style>
+  body { margin: 0; background: #0b2540; color: #e9edf5; font: 16px/1.4 system-ui, sans-serif; }
+  main { padding: 16px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+  h1 { margin: 0; font-size: 26px; color: #ffd166; grid-column: 1 / -1; }
+  section { background: #12304f; border-radius: 8px; padding: 12px; }
+  h2 { margin: 0; font-size: 19px; }
+  h2 b { background: #ffd166; color: #2a1a12; border-radius: 6px; padding: 1px 8px; font-size: 15px; margin-left: 6px; }
+  p { margin: 2px 0 8px; color: #a7b0c4; font-size: 15px; }
+  .pics { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+  canvas { display: block; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<main id="out"><h1>The kit of deck furniture</h1></main>
+<script type="module">
+// Every piece in the kit (js/deckGear.js), large, with a sailor beside it for its size, and as the map shows it: lit
+// for a ship heading to starboard on the screen, to port, up and down. A piece the owner hasn't yet passed is marked
+// "on trial".
+//
+//   lab/gear.html?only=cask,crate&night=1
+import { PIECES, gearAt } from '../js/deckGear.js';
+import { RAMPS, relight } from '../js/palette.js';
+import { ART_UNIT as U, SUN } from '../js/pixels.js';
+import { drawMan } from '../js/crewArt.js';
+
+const q = new URLSearchParams(location.search);
+relight(q.get('night') === '1' ? 'night' : 'day');
+const only = q.get('only')?.split(',');
+/** Options to show a piece with, where it can't do without. */
+const SHOWN = { trawl: { long: 0.6 }, pots: { cols: 2, rows: 2 } };
+
+/** A patch of deck with the piece in the middle of it, `d` screen pixels to a pixel of art, on a ship heading `heading`. */
+function patch(name, d, heading, man) {
+  const piece = PIECES[name];
+  const o = SHOWN[name] ?? {};
+  const long = piece.over;
+  const [x0, x1, y0, y1] = piece.px ? [-piece.px[0] / 2 / U, piece.px[0] / 2 / U, -piece.px[1] / 2 / U, piece.px[1] / 2 / U]
+    : long ? [-3.6, 3.6, 0, 1.6] : piece.box(o, 10);
+  const w = Math.ceil((x1 - x0 + 1.6 + (man ? 1.6 : 0)) * U);
+  const h = Math.ceil(Math.max(y1 - y0 + 1.6, man ? 2.6 : 0) * U);
+  // The patch stands for a deck far wider than itself, but for a piece at the rail, whose rail runs through it.
+  const hw = long ? 1.4 : 50;
+  const P = { gear: [[name, 0, 0, o]], lines: { stern: -5, stem: 5, beam: 50 } };
+  const cx = (x0 + x1) / 2 - (man ? -0.8 : 0);
+  const cy = (y0 + y1) / 2;
+  const a = SUN.angle - heading;
+  const cv = document.createElement('canvas');
+  cv.width = w * d;
+  cv.height = h * d;
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const put = ([ramp, tone], i, j) => {
+    const r = RAMPS[ramp];
+    ctx.fillStyle = r[Math.max(0, Math.min(r.length - 1, tone))];
+    ctx.fillRect(i * d, j * d, d, d);
+  };
+  // The piece's pixels fall on the grid as they do on a ship: whole pixels from her middle.
+  const i0 = Math.round(cx * U - w / 2);
+  const j0 = Math.round(cy * U - h / 2);
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const lx = (i + i0 + 0.5) / U;
+      const ly = (j + j0 + 0.5) / U;
+      const off = hw - Math.abs(ly);
+      const m = gearAt(P, i + i0 + 200, j + j0 + 200, lx, ly, Math.cos(a), Math.sin(a), hw);
+      const row = Math.floor((j + j0 + 200) / 3);
+      const deck = off < 0 ? ['sea', 3] : off < 0.2 ? ['wood', 1] : (j + j0 + 200) % 3 === 2 || (i + i0 + 200 + row * 7) % 23 === 0 ? ['wood', 2] : ['wood', 4];
+      put(m ?? deck, i, j);
+    }
+  }
+  if (man) drawMan(ctx, { team: 'player', id: 3, wounds: 0 }, (w - 5) * d, (h / 2 + 4) * d, d, 'front', 'stand');
+  return cv;
+}
+
+for (const [name, piece] of Object.entries(PIECES)) {
+  if (only && !only.includes(name)) continue;
+  const el = document.createElement('section');
+  el.innerHTML = '<h2></h2><p></p><div class="pics"></div><p></p><div class="pics"></div>';
+  const [h2, about, big, said, small] = el.children;
+  h2.textContent = name;
+  if (piece.trial) h2.insertAdjacentHTML('beforeend', '<b>on trial</b>');
+  about.textContent = `${piece.about.replaceAll('`', '')}.`;
+  big.append(patch(name, piece.over || piece.px?.[0] > 20 ? 5 : 8, 0, true));
+  said.textContent = 'As the map shows it, close to: lit on four headings';
+  for (let k = 0; k < 4; k++) small.append(patch(name, 3, (k * Math.PI) / 2, false));
+  document.getElementById('out').append(el);
+}
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
