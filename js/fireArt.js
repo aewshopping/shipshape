@@ -10,7 +10,7 @@
 // lands where it will, and means nothing.
 
 import { FIRE } from './config.js';
-import { RAMPS as R, DAY, word, lightNow, onRelight } from './palette.js';
+import { RAMPS as R, DAY, word, lightNow, onRelight, SHADE } from './palette.js';
 import { ART_UNIT as U, SUN, canvasOf, retire, hash, sunBin } from './pixels.js';
 import { ART, lookOf, GUN_CELL, SAIL_RAMP } from './sprites.js';
 import { clamp, clamp01, lerp, rand } from './util.js';
@@ -152,7 +152,7 @@ function flat(src, hex, sx = 0, sy = 0, w = src.width, h = src.height) {
   return cv;
 }
 function withShadow(sp) {
-  sp.shadow = flat(sp.cv, R.sea[2]);
+  sp.shadow = flat(sp.cv, SHADE);
   return sp;
 }
 
@@ -648,8 +648,8 @@ class Blast {
 
   /** Hand back her pictures. */
   retire() {
-    for (const h of this.halves ?? []) retire(h.cv);
-    this.halves = null;
+    for (const cv of [...(this.halves ?? []).map((h) => h.cv), ...(this.white ?? [])]) retire(cv);
+    this.halves = this.white = null;
   }
 
   ball(x, y, z, r, late = 0, life = 1) {
@@ -965,12 +965,14 @@ class Blast {
     const [X, Y] = dev(G, x, y, z);
     const c = Math.cos(q.turn) * d, s = Math.sin(q.turn) * d;
     ctx.setTransform(c, s, -s, c, X, Y);
+    ctx.globalCompositeOperation = shade ? 'multiply' : 'source-over'; // a shadow darkens sea and sand alike
     if (q.sp.gun) {
       const G = GUN_CELL;
-      PIC.gunShade ??= flat(ART.bits, R.sea[2], 0, ART.gunY, G.w, G.h);
+      PIC.gunShade ??= flat(ART.bits, SHADE, 0, ART.gunY, G.w, G.h);
       if (shade) ctx.drawImage(PIC.gunShade, -G.ox, -G.oy);
       else ctx.drawImage(ART.bits, sunBin(q.turn) * G.w, ART.gunY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
     } else ctx.drawImage(shade ? q.sp.shadow : q.sp.cv, -q.sp.w / 2, -q.sp.h / 2);
+    ctx.globalCompositeOperation = 'source-over';
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!shade && q.afire && q.afloat < 6) flame(ctx, d, G.time, X, Y + 2 * d, 0.1, Math.floor(q.spin * 1000) & 1023);
   }

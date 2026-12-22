@@ -37,8 +37,8 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; the plan and its reasons are in `PLANS/ship-types.md`). A
   design (`designOf(hull, changes)`: `hull`, one of `HULLS`; `extra` gun ports or rowing benches longer; `gunWeight`;
@@ -231,6 +231,7 @@ code is expected to match it.
   the order for the muskets alone when no gun of hers is loaded or will be this turn (so it costs her no broadside). Gun captains pick where to aim in `#chooseAim`. `grapple`
   (starts off) and `board` (starts off, which is "defend": grappled, her hands stay home and repel) stand the
   same way in `ship.orders`, copied to `activeOrders` when she sails. `surrender` (strike her colours, at any time)
+  `scuttle` and `burn` (`ENDINGS` in `game.js`: one of the three at most, chosen in the strike button's sheet, `askEnding`),
   and `transfers` (parties of hands to send, `{to, n}`) last one turn: `beginTurn` clears them once copied, and
   `beginPlanning` clears them too; `board` is cleared there unless she's in a grapple (`game.#grappled`), which is
   also when the UI shows its button; the same goes for the AI. A boat is sent to another ship by `boat.orders.to`,
@@ -275,6 +276,30 @@ code is expected to match it.
   until up to `CUT_AWAY.crew` swabbers (a partial group, `addSome`, at `#cutterSpot` along the rail it fell to) give
   it `m.cutWork` man-seconds (`#cutAway`, `m.cutting`); then `m.cut`, `board.overboard`++ (so `lightened` takes its
   spars' weight, `stats.spars` by its `area`) and a `cutAway` notice (splashes).
+* **Fire** (`fire.js`, `FIRE`, `BLAST` and `SCUTTLE` in `config.js`; the pictures in `fireArt.js`). `board.blaze` is a
+  `Blaze` (null until she's first alight, so a battle with no fire runs exactly as it did; `board.fire` is the guns'):
+  a grid of squares (`FIRE.cell`) laid on her plan, each `lit`, `burnt` (charred), with `fuel`, `wet` (throws taken) and
+  `mend`. It starts only from `burn` orders and blast debris (`ignite`, `setAlight`). `Ship.step` runs `board.burn` each
+  step: `Blaze.step` spreads it (`spread` a second a neighbour, `corner` for a diagonal one, leaned by `wind`, cut by `damped`, the
+  water in her hold), then gear on a burning square goes (`gear`), canvas and masts catch from the deck at their foot
+  (`#burnMast`, never set alight directly), and `#burnMen` deals with a man whose square is burning. `#fireSlots` makes
+  the jobs: `firefighter`s (`#bucket`: to the rail nearest the fire they can reach, fill, fling), carpenters for charred
+  squares (duty `pumpRepair`, target `isDeck`) and waiting places clear of it. Everyone walks by `blaze.via` (null, a
+  waypoint, or `STUCK`), and a slot he can't get to is never his; anything new that moves a man on a deck afire must use it. `blaze.fuse`
+  runs once `share` reaches `FIRE.magazine` and she has `board.powder` (any gun); then `Combat.explode`:
+  `boarding.blowUp` picks the survivors, `ship.explode()` (`exploded`, counted long sunk: no wreck), `#blasted` treats ships
+  close by as rammed by her, and a dice roll a square starts fires within `BLAST.debris` × `burst` (her size). The falling
+  wreckage is only for show and decides nothing. Without powder she's `gutted` at 90% and fills. `board.condemned` (burnt by
+  order, `firefighters` still last) has no firefighters nor deck menders, and `#rekindle` lights her again if it dies
+  down, so a burn order always ends her; moving the duty up, or a new captor, calls it off. The AI (`ai.js`) keeps clear of a ship afire
+  (`peril`, `heat`), and may burn a beaten ship and run her at the enemy.
+  Events: `setAlight`, `scuttling`, `burnt`, `leapt`, `burned`, `magazine`, `exploded`, `debris`, `blasted`, `abandoned`.
+  A ship's `Scorch` (in her `ShipArt`; `mind` keeps it up out of sight too) stamps the charring, flames (among her men,
+  nearer over further) and burning canvas; the battle's `Fireworks` holds the smoke (`SMOKE_MAX` for all of them) and each
+  `Blast`, whose pieces are the ship's own picture broken in two. `lab/fire.html` is a bench on the same rules and
+  pictures: use it to tune them.
+* **Going over the side** (`overboard.js`): on a `raft` event her people (already on the raft by the rules) are drawn
+  running to the rail, leaping and swimming to it; `drawRaft` leaves out those still `coming`. Only for show.
 * **Bailers** (`BAIL`, duty `bailers`, below the muskets and the swabbers): a duty like any other, with no rule that
   calls all hands to it. `board.bailOn` from over `BAIL.from` full (a trace) until below `BAIL.until`; `#assign` then offers a place for every man (`#bailSpots`, along
   both rails from her middle, then rows further in, each its own target); each man there adds his fitness to `board.bailers`
@@ -822,6 +847,11 @@ There is no test suite. Check changes in two ways.
      fields by draught), about the same (25–28 turns, 1 in 15 to 20 undecided); the AI takes the ground in about 1
      duel in 30 and never settles, and a sim step costs about 5% more among islands (nothing on open sea, where a
      seeded run is unchanged);
+   * fire (frigate as built, no enemy): 40 hands put out one burning square in about 1.5 turns, three in 3–4 and six in
+     5.5–7; 12 hands against three lose about 70% of the deck, and blow up about 1 time in 4. Ordered burnt, every
+     armed hull blows up, in 4 to 11 turns; a rowing boat or trawler sinks in 6 to 11. In 9 to 18 s the flames reach
+     about half as far again down the wind as up it, and burn no more for it. A frigate blowing up 2 units off
+     another starts about 11 fires, kills about 14 and strikes as a ram of 0.6; at 25 units about 5 fires; past 60, none;
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
      (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a
      unit inside it); passing head to head at 8 each (16 a second), every time, at about 20; at 12 each (24 a

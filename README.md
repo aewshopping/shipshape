@@ -237,7 +237,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   carpenter before any gets a second.
 * **Crew.** A ball crossing the deck kills the men in its path, and splinters those beside it; a shot through the
   **stern** runs the whole length of the deck, so raking is deadly. Jobs are assigned automatically, in this order:
-  1. the helm (see below)
+  1. the helm (see below), and any fire aboard (see **Fire**)
   2. the pumps, when there's water in the hold
   3. the boarding party, when ordered to board (see **Boarding**)
   4. repelling boarders, when grappled or boarded and not ordered to board
@@ -308,18 +308,45 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 * **Striking her colours.** A ship surrenders when the hands standing on her own deck fall to 15% of her type's usual
   crew (as the shipyard first offers her: 6 for a frigate, 11 for a ship of the line, however many she sails with).
   Hands away in a boat or on another deck don't count, except her own men on a ship she's lashed alongside. That counts
-  as a win. With every gun dismounted she fights on: she can still run, ram or board. Her captain can also strike at any time: **Strike** (tap twice) in the crew orders. If the enemy is lashed
+  as a win. With every gun dismounted she fights on: she can still run, ram or board. Her captain can also strike at any time (see **Giving her up**). If the enemy is lashed
   alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
   and answers no helm. Her people keep pumping, plugging leaks, mending and tending the wounded, but nothing else.
   Nobody fires on her, but the enemy can still take her: the first enemy on her deck takes her without a fight, and
   her people go below as prisoners. Once struck, her colours stay down, even if her surgeons bring men round, and her
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
+* **Giving her up.** **Strike** in the crew orders offers three ways to do it, each needing a second tap, and none
+  takes effect until the ships sail. **Strike colours** surrenders her. **Scuttle ship** sinks her (or settles her, in
+  the shallows) with everyone on a raft, prisoners too. **Burn ship** sets fires amidships that nobody will fight. Her crew stay at their posts and you
+  sail and fight her as usual, or send her hands across to another ship, until she blows up or sinks. To save her after all, move
+  **Fight fires** up in her crew orders.
 * **Running for it.** Every battle is fought inside the same square of sea, its edge a dashed line marked **Escape**
   with darker water beyond (draw the glass back to see it). A ship of either side whose middle sails off any edge
   gets clear away with everyone aboard and leaves the battle; until she may go, she's held at the edge. She can't go
   while grappled, with boarders on her deck, or with any of her people crossing between ships or on another deck. A boat of
   hers already away doesn't hold her: it pulls on where it was sent, and a boat making for her turns back. A side
   whose ships have all sunk, struck, been taken or got away has lost: the side left holding the sea wins.
+
+### Fire
+
+Two things set a ship's deck alight: her own captain's order to burn her, and the burning wreckage of a ship blown up
+near her.
+
+* **How it spreads.** Her deck is so many squares. A burning square may set light to those beside it, a little more
+  readily down the wind than up it, until in about 8 seconds it has burnt through and is charred. Water in her hold
+  slows it: at 70% full it spreads far less, and at 90% or more hardly at all, so it may burn itself out.
+* **What it burns.** A gun, pump or wheel on a burning square is destroyed (pumps and wheel can be mended as usual).
+  Canvas catches from the deck below it and goes very quickly, and the mast after it: a mast burnt down is a mast
+  lost, with one jury mast to replace it, as if it had been shot away.
+* **Firefighters** drop everything but the helm to fight it: each runs to the side for a bucket of water and flings
+  it on the flames, four to a square. A full crew soon has a few fires out; a small one with several is in trouble,
+  and a broad ship has further to run for water.
+* **The hands** keep a clear square between them and the flames. Nobody can cross a charred square until a carpenter
+  has relaid it, so a man who can't reach his post finds other work. One cut off by the fire beats at it where
+  he stands, and when his own square catches he leaps into the sea, or burns; either way he's lost for good.
+* **The magazine.** With 85% of her deck burning or burnt, a ship with guns blows up. Nothing is left of her, even in
+  the shallows, and only about one in eight of those aboard reach a raft. Ships near by may be set alight, the nearer the
+  likelier, and any close alongside are damaged as if she had rammed them. A ship with no powder burns out instead,
+  and sinks (or settles) once 90% of her deck has gone.
 
 ### The ship's condition panel
 
@@ -343,7 +370,7 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
 * **Masts**: one for each mast, each filled by the canvas still on it (gold once it's in rags); a fallen mast is a
   red stump.
 * The figures turn gold when they're getting bad and red when they're dangerous.
-* One warning when something is wrong: boarders on her deck, nobody at the helm, her pumps all wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
+* One warning when something is wrong: fire aboard, boarders on her deck, nobody at the helm, her pumps all wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
 * **Crew orders**: the order her hands take up their duties, with how many are at each, or on their way to it (only
   the duties she has the gear for: a rowing boat has no helm, pumps or guns to list). Hands at the grapples or going
   across to another ship are listed above the order while any are, so the list always adds up to her crew. You may look over any
@@ -352,7 +379,7 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
   kill, and it counts even if the man is brought round). In a two-player game, while one captain plans, the other
   side's orders show as they stood when the turn began.
-* The repairs under way, a picture each (a leak, a pump, a fallen mast to cut away, torn canvas, and every fallen man
+* The repairs under way, a picture each (a leak, a pump, a fallen mast to cut away, torn canvas, burnt deck, and every fallen man
   the surgeons can still save) in a ring that fills as the work goes on, with a badge for the seconds of work left at the pace of the
   hands at it; dim, with no badge, while nobody is. The panel scrolls when there are many.
 
@@ -469,7 +496,7 @@ afloat, wherever she lies.
   The enemy can take her back by boarding her.
 * **The prize at the end.** A ship taken as the battle ends is the winner's to keep.
 * **Rafts.** When a ship sinks under fire, every man still standing on her deck gets away on a raft; prisoners in her
-  hold go down with her. The first ship to come within 3 units picks it up: her own side join her crew, the enemy go
+  hold go down with her (unless she's scuttled). The first ship to come within 3 units picks it up: her own side join her crew, the enemy go
   into her hold. A raft can't be shot. A side with only a raft left has lost.
 * **Berths.** A ship takes aboard men of her side from rafts, boats and other ships only while she has berths free
   (shown in the shipyard; her own people always have theirs, and prisoners are crammed into the hold). Castaways
@@ -528,6 +555,7 @@ All code is plain ES modules in `js/`:
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
+| `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |
 | `chart.js` | The island, or a sea of islands, as the rules know it: heights and depths, rocks and sea room, where each lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
@@ -542,6 +570,8 @@ All code is plain ES modules in `js/`:
 | `shadows.js` | The shadows of everything afloat, laid over sea and land |
 | `boatArt.js` | The boats carrying hands between ships, and their rowers |
 | `palette.js`, `pixels.js` | The 64-colour palette, and the scale of the art, the zoom steps and the sun |
+| `fireArt.js` | Flames, smoke, charring and a magazine blowing up |
+| `overboard.js` | Men leaping from a sinking ship and swimming for the raft |
 | `shipView.js` | A ship on the map: recoil, shudder, wake and sinking |
 | `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing arcs, firing arcs |
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
@@ -554,7 +584,7 @@ All code is plain ES modules in `js/`:
 | `picker.js` | The shipyard screen: choosing each ship's design before the battle |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
-Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `combat`, `boarding`, `fleet`, `ai`) has no rendering dependencies, so it can run headless in Node.
+Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`) has no rendering dependencies, so it can run headless in Node.
 
 ## Version 1 scope
 

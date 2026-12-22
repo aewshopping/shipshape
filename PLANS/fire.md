@@ -2,12 +2,10 @@
 
 Instructions for an agent putting the burning ship and the explosion of `lab/fire.html` into the game's drawing.
 
-**This is a plan for the visuals only.** The owner has not yet decided how fire will feature in the game: what starts
-it, how fast it spreads, how the crew fight it, whether a magazine can go up at all, or what that does to the ships
-near by. Don't decide any of that here. Don't add rules, orders, duties, AI, config for balance, or README text.
-If a step seems to need a rule, stop and ask.
-
-None of this is in the game yet. All of it is drawn, and working, in the lab page.
+**Built.** The pictures are in `js/fireArt.js` and `js/overboard.js`, and the owner has since decided the rules, which
+are in `js/fire.js` and `CLAUDE.md` (**Fire**). `lab/fire.html` now runs on the game's own code. What follows is kept as the
+record of how the pictures work and why; where it says something isn't in the game, or that a rule is undecided, it's out
+of date.
 
 ## Start here
 
@@ -246,10 +244,10 @@ Then stop. Starting fires in a real battle waits for the owner's decision.
 * Shadows of falling pieces are flat sea blue (`flat(…, R.sea[2])`), wrong over a beach. If `PLANS/shadows.md` has
   been built, draw them through its shadow layer.
 
-## Questions for the owner, before any of it is a rule
+## What the owner decided
 
-* What starts a fire, and how likely is it?
-* Who fights it, and is that a new duty? Does the water in her hold matter?
-* Can it spread to a ship alongside or grappled?
-* Can a magazine really go up, with how much warning, and what does it do to ships near by?
-* Does fire go on burning while the captains plan, or hold its breath like everything else?
+* **What starts a fire:** a captain's order to burn his ship, and the debris of a ship blown up near by.
+* **Who fights it:** firefighters, a duty of their own near the head of the list. Water in her hold slows it.
+* **Spreading to a ship alongside:** only by an explosion.
+* **The magazine:** goes up at 85% of the deck burning or burnt; close by it strikes as a ram from her would.
+* **The wind** leans the spread a little. The fire holds its breath, like everything else, while the captains plan.
