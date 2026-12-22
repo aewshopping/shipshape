@@ -890,10 +890,11 @@ export const GRAPPLE = Object.freeze({
 
 /**
  * A tow line between two ships of one side (`tow.js`), thrown as the irons are (`GRAPPLE.reach`, `maxRelSpeed`,
- * `throwTime`, by the same hands), and giving to each ship as a grappling line does (`sideGive`, `maxSwing`).
+ * `throwTime`), and giving to each ship as a grappling line does (`sideGive`, `maxSwing`).
  * Try changes to it on the test bench, lab/towing.html.
  */
 export const TOW = Object.freeze({
+  crew: 1,              // hands told off to throw it: a consort's people catch it and make it fast, so it wants no more
   least: 6,             // the shortest line: thrown closer than this, there's some slack in it
   most: 60,             // the longest it can be veered to
   veer: 3,              // units a second it's paid out or hauled in, when a different length is wanted

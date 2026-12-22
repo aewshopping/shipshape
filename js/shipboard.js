@@ -1117,8 +1117,9 @@ export class Shipboard {
     if (grapple) {
       const at = this.plan.spot(grapple.x, grapple.y);
       const along = Math.abs(at.y) >= this.plan.halfWidth(at.x) - 1.6; // on her side, not her stern or bow
-      for (let k = 0; k < GRAPPLE.crew; k++) {
-        const off = (k - (GRAPPLE.crew - 1) / 2) * 1.1;
+      const crew = grapple.crew ?? GRAPPLE.crew; // fewer to throw a consort a tow line
+      for (let k = 0; k < crew; k++) {
+        const off = (k - (crew - 1) / 2) * 1.1;
         const p = along ? this.plan.spot(at.x + off, at.y) : this.plan.spot(at.x, at.y + off);
         add(-DUTIES.length - 0.5 + k * 0.01, slot(`gr${k}`, 'grapple', p.x, p.y, grapple, 'grapple'));
       }

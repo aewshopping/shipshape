@@ -277,7 +277,7 @@ function tell() {
   const why = ordered() && !l ? hindrance(...ships) : null;
   const hint = !land.isles || land.busy ? 'Painting the sea…' : state.placing ? 'Drag a ship to move her'
     : why === 'far' ? `Too far to throw: ${hullGap(...ships).dist.toFixed(0)}, needs ${GRAPPLE.reach}` : why ? 'Passing too fast to throw'
-      : ordered() && !l ? (planning() ? 'In reach: hands throw as they sail' : 'Hands running to the rail') : l && tracks ? 'White hulls: where the line will bring them'
+      : ordered() && !l ? (planning() ? 'In reach: a hand throws it as they sail' : 'Her hand is running to the rail') : l && tracks ? 'White hulls: where the line will bring them'
         : !planning() ? '' : 'Drag a ring to plot a course';
   if ($('hint').textContent !== hint) $('hint').textContent = hint;
   $('hint').style.visibility = hint ? '' : 'hidden';

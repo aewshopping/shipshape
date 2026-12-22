@@ -4,7 +4,7 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, TOW, BLAST, FIRE, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
@@ -235,7 +235,7 @@ export class Combat {
     this.leapDue = 0; // seconds until fire may next leap from one ship to another
     this.beside = new Map(); // two ships' ids -> seconds they have lain close alongside, one of them afire
     this.tows = []; // tow lines between ships of one side (`Tow`, tow.js)
-    this.heaving = new Map(); // ship id -> her hands about to throw one: seconds they've stood ready (`t`), and where they judge she'll meet her consort (`at`, `age` seconds ago)
+    this.heaving = new Map(); // ship id -> her hand about to throw one: seconds he's stood ready (`t`), and where he judges she'll meet her consort (`at`, `age` seconds ago)
     this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
   }
 
@@ -1097,9 +1097,9 @@ export class Combat {
 
   /**
    * The tow lines between ships of one side (`tow.js`): each holds while either ship's captain orders it and neither
-   * is lost to their side. A ship ordered to throw one tells off her grapplers for it, as she would for an enemy:
-   * they wait at the rail where the two will lie nearest, and throw once they've stood ready there a moment, with
-   * her in reach and not passing too fast. Then it's made fast, and they go back to their duties.
+   * is lost to their side. A ship ordered to throw one tells off a hand for it (`TOW.crew`), as she would her grapplers for an enemy:
+   * he waits at the rail where the two will lie nearest, and throws once he's stood ready there a moment, with
+   * her in reach and not passing too fast. Then it's made fast, and he goes back to his duties.
    */
   #tow(dt, ships) {
     for (let i = this.tows.length - 1; i >= 0; i--) {
@@ -1121,7 +1121,7 @@ export class Combat {
     for (const t of this.tows) t.update(dt);
   }
 
-  /** Ship `s`'s grapplers, ordered to throw a line to her consort `o`: where they wait for her, and the throw. */
+  /** Ship `s`'s grappler, ordered to throw a line to her consort `o`: where he waits for her, and the throw. */
   #heaveLine(dt, s, o) {
     let h = this.heaving.get(s.id);
     if (h?.to !== o) this.heaving.set(s.id, h = { to: o, t: 0, at: null, age: Infinity });
@@ -1133,7 +1133,7 @@ export class Combat {
     }
     spot ??= h.at ?? (gap.dist <= GRAPPLE.ready ? gap.la
       : gap.dist <= GRAPPLE.standBy ? { x: 0, y: (toLocal(s, o.x, o.y).y >= 0 ? 1 : -1) * s.plan.beam / 2 } : null);
-    if (spot) s.melee.grapple ??= spot;
+    if (spot) s.melee.grapple ??= { ...spot, crew: TOW.crew };
     const men = s.board.crew.filter((c) => c.alive && !c.prisoner && !c.raft && !c.aboard && !c.fight && c.job === 'grapple');
     const near = men.some((c) => Math.hypot(c.x - gap.la.x, c.y - gap.la.y) <= GRAPPLE.toss);
     h.t = near || men.some((c) => c.atPost) ? h.t + dt : 0;

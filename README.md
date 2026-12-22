@@ -546,10 +546,10 @@ afloat, wherever she lies.
 
 * **Throwing a line.** With more than one ship, tap **Grapple** (**G**) and your ships near her are ringed: tap one to
   throw her a tow line instead of grappling the enemy (tap the sea to leave it at the enemy). A label says what
-  will come of it this turn, as your courses stand: whether the line will reach, her hands need another turn to get to the rail, or the
+  will come of it this turn, as your courses stand: whether the line will reach, whether her hand needs another turn to get to the rail, or whether the
   ships are too far apart or passing too fast (20 units and 20 units a second, as for the irons). The order stands, the
   button showing **Tow**, until you tap it again, on either ship, to cast off.
-* **On the line.** It's made fast where the two ships lie nearest, and needs nobody to hold it. Neither ship is the tower: each sails as you
+* **On the line.** It's made fast where the two ships lie nearest, and needs nobody to hold it: one hand throws it and goes back to his duties. Neither ship is the tower: each sails as you
   order, and the line pulls on both when it comes taut, the lighter giving more. While you plan, white hulls show where it will
   bring them. A ship drawn stern first drags far more than one drawn by the bow.
 * **Fending off.** Two ships on a line never ram or harm each other. Towed to the edge of the map, both get away together,

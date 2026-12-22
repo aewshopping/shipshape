@@ -1,5 +1,5 @@
-// A line between two ships of one side, to tow by. Hands told off to the irons
-// throw it (`Combat.#tow`), where the two hulls lie nearest and only while they
+// A line between two ships of one side, to tow by. A hand told off for it
+// throws it (`Combat.#tow`), where the two hulls lie nearest and only while they
 // pass slowly, and then it's made fast at both ends and simply holds, nobody at
 // it: it isn't hauled in, the two don't share their way, and neither ship tows
 // the other by any rule. Each sails as her captain ordered, and the line pulls
@@ -74,7 +74,7 @@ export function hindrance(a, b, gap = hullGap(a, b).dist) {
   return Math.hypot(va.x - vb.x, va.y - vb.y) > GRAPPLE.maxRelSpeed ? 'fast' : null;
 }
 
-/** A tow line from ship `a`, whose hands threw it, to `b` of her own side, made fast where they lie nearest (`gap`, from `hullGap`). */
+/** A tow line from ship `a`, whose hand threw it, to `b` of her own side, made fast where they lie nearest (`gap`, from `hullGap`). */
 export class Tow {
   constructor(a, b, gap) {
     this.a = a;

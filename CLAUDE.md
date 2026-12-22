@@ -475,7 +475,7 @@ code is expected to match it.
   (`game.#toggleGrapple`): with consorts, pressing it on sets `orders.grapple` and `picking.tow` (the courses cleared away, the sea darkened,
   each consort ringed with `#lineOutlook`'s word on this turn's throw), and a tap on one (`#orderTow`) turns the order into
   `orders.tow` (the ship), which stands like `grapple`. Pressed off on either ship, it clears both ships' orders for that line. `Combat.#tow` runs it after
-  `boarding.update`: `#heaveLine` posts the grapplers (`ship.melee.grapple`, the same four hands, job and `throwTime` as the irons) and throws
+  `boarding.update`: `#heaveLine` posts one grappler (`ship.melee.grapple` with `crew`, `TOW.crew`; the irons' job and `throwTime`) and throws
   (`hindrance`) where the hulls lie nearest, making a `Tow` in `combat.tows` (event `tow`); it holds, with nobody at it, while either ship's
   `activeOrders.tow` names the other and `holds`, else it's cast off (`castOff`). `ship.tied` says she's on one. It keeps its length
   (`want` veers it, only on the bench so far): slack it does nothing, taut it stops its ends parting (`#hold`), each ship giving by weight and by how she lies to
