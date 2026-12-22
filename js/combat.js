@@ -4,13 +4,14 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, BLAST, FIRE, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { burst, damped, debrisReach } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
-import { Boarding, handsAtHome } from './boarding.js';
+import { Boarding, handsAtHome, predictMeeting } from './boarding.js';
+import { Tow, hindrance } from './tow.js';
 
 let ballId = 1;
 
@@ -234,6 +235,7 @@ export class Combat {
     this.leapDue = 0; // seconds until fire may next leap from one ship to another
     this.beside = new Map(); // two ships' ids -> seconds they have lain close alongside, one of them afire
     this.tows = []; // tow lines between ships of one side (`Tow`, tow.js)
+    this.heaving = new Map(); // ship id -> her hands about to throw one: seconds they've stood ready (`t`), and where they judge she'll meet her consort (`at`, `age` seconds ago)
     this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
   }
 
@@ -246,6 +248,7 @@ export class Combat {
     this.ranged.clear();
     this.beside.clear();
     this.tows.length = 0;
+    this.heaving.clear();
     this.boarding.reset();
   }
 
@@ -270,7 +273,7 @@ export class Combat {
     this.#ground(ships);
     this.boarding.land = this.land;
     this.boarding.update(dt, ships, this.events);
-    if (this.tows.length) this.#tow(dt);
+    this.#tow(dt, ships);
     this.#keepApart(ships);
     this.#ashore(ships, false);
     this.#fate(ships);
@@ -799,10 +802,17 @@ export class Combat {
    * Whether she gets clear away this step: her middle off the edge of the map (any edge), no line holding her,
    * no enemy standing on her deck, and none of her people crossing between ships or on another deck (she waits for them).
    * A boat of hers already away doesn't keep her: its men pull on for wherever they were sent, and a boat that
-   * was making for her turns back for a friend (`#haven` in boarding.js).
+   * was making for her turns back for a friend (`#haven` in boarding.js). On a tow line she waits over the edge for
+   * her consort to be brought over it too, and they get away together.
    */
   #clearAway(s) {
-    if (s.lash || edgeGap(s.x, s.y) >= 0) return false;
+    if (edgeGap(s.x, s.y) >= 0 || !this.#mayLeave(s)) return false;
+    return !this.tows.some((t) => { const o = t.other(s); return o && !o.escaped && edgeGap(o.x, o.y) >= 0; });
+  }
+
+  /** Whether nothing of the fight or her people's comings and goings keeps her on the map. */
+  #mayLeave(s) {
+    if (s.lash) return false;
     for (const c of s.board.onDeck()) if (c.alive && !c.prisoner && c.team !== s.team) return false;
     return !s.board.crew.some((c) => c.alive && !c.prisoner && !c.raft && (c.crossing || (c.aboard && c.aboard !== s.board)));
   }
@@ -1057,6 +1067,7 @@ export class Combat {
   #atEdge(ships) {
     for (const s of ships) {
       if (s.escaped || edgeGap(s.x, s.y) >= 0) continue;
+      if (s.tied && s.alive && this.#mayLeave(s)) continue; // she may stand on over it to tow her consort off
       const adrift = !s.alive || !s.active;
       for (const axis of ['x', 'y']) {
         const off = Math.abs(s[axis]) - MAP.half;
@@ -1084,10 +1095,52 @@ export class Combat {
     }
   }
 
-  /** The tow lines between ships of one side (`tow.js`), and any that a ship's loss has cut. */
-  #tow(dt) {
-    this.tows = this.tows.filter((t) => t.holds);
-    for (const t of this.tows) t.update(dt, this.events);
+  /**
+   * The tow lines between ships of one side (`tow.js`): each holds while either ship's captain orders it and neither
+   * is lost to their side. A ship ordered to throw one tells off her grapplers for it, as she would for an enemy:
+   * they wait at the rail where the two will lie nearest, and throw once they've stood ready there a moment, with
+   * her in reach and not passing too fast. Then it's made fast, and they go back to their duties.
+   */
+  #tow(dt, ships) {
+    for (let i = this.tows.length - 1; i >= 0; i--) {
+      const t = this.tows[i];
+      if (t.holds && (t.a.activeOrders.tow === t.b || t.b.activeOrders.tow === t.a)) continue;
+      this.tows.splice(i, 1);
+      const at = toWorld(t.a, t.la.x, t.la.y);
+      if (![t.a, t.b].some((s) => s.sinking || s.escaped)) this.events.push({ type: 'castOff', ship: t.a, foe: t.b, x: at.x, y: at.y });
+    }
+    for (const s of ships) {
+      const o = s.activeOrders.tow;
+      if (!o || !s.alive || s.sinking || !o.alive || o.sinking || o.escaped || o.team !== s.team || this.tows.some((t) => t.joins(s, o))) {
+        this.heaving.delete(s.id);
+        continue;
+      }
+      this.#heaveLine(dt, s, o);
+    }
+    for (const s of ships) s.tied = this.tows.some((t) => t.other(s));
+    for (const t of this.tows) t.update(dt);
+  }
+
+  /** Ship `s`'s grapplers, ordered to throw a line to her consort `o`: where they wait for her, and the throw. */
+  #heaveLine(dt, s, o) {
+    let h = this.heaving.get(s.id);
+    if (h?.to !== o) this.heaving.set(s.id, h = { to: o, t: 0, at: null, age: Infinity });
+    const gap = hullGap(s, o);
+    let spot = gap.dist <= GRAPPLE.reach ? gap.la : null;
+    if (!spot && (h.age += dt) >= 0.1) {
+      h.age = 0;
+      h.at = predictMeeting(s, o)?.la ?? null;
+    }
+    spot ??= h.at ?? (gap.dist <= GRAPPLE.ready ? gap.la
+      : gap.dist <= GRAPPLE.standBy ? { x: 0, y: (toLocal(s, o.x, o.y).y >= 0 ? 1 : -1) * s.plan.beam / 2 } : null);
+    if (spot) s.melee.grapple ??= spot;
+    const men = s.board.crew.filter((c) => c.alive && !c.prisoner && !c.raft && !c.aboard && !c.fight && c.job === 'grapple');
+    const near = men.some((c) => Math.hypot(c.x - gap.la.x, c.y - gap.la.y) <= GRAPPLE.toss);
+    h.t = near || men.some((c) => c.atPost) ? h.t + dt : 0;
+    if (!near || h.t < GRAPPLE.throwTime || hindrance(s, o, gap.dist)) return;
+    this.tows.push(new Tow(s, o, gap));
+    this.heaving.delete(s.id);
+    this.events.push({ type: 'tow', ship: s, to: o, x: (gap.pa.x + gap.pb.x) / 2, y: (gap.pa.y + gap.pb.y) / 2 });
   }
 
   /** Hull-on-hull contacts: separate the ships and work out ram damage. */

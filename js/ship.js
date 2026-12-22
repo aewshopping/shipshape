@@ -73,10 +73,11 @@ export class Ship {
     // when she's in reach, and board her. Board starts off: grappled, her hands stand to repel
     // boarders on her own deck until her captain gives the order to go over. Surrender (strike her
     // colours: to the enemy alongside or aboard, else to whoever comes to take her) is given for one
-    // turn only, and so are transfers (`{ to, n }`: send n hands to another ship) and guns to heave over the side
+    // turn only (`tow`, a consort to throw a line to instead of grappling an enemy, stands with the rest), and so are transfers (`{ to, n }`: send n hands to another ship) and guns to heave over the side
     // (`heave`, their numbers), set going as she sails.
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, transfers: [], heave: [] };
+    this.tied = false; // on a tow line to a consort (`Combat.#tow`)
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
@@ -625,8 +626,8 @@ export class Ship {
     this.capturedBy = null;
     this.prize = null;
     this.active = null;
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, transfers: [], heave: [] };
     this.command = commandFromUV(holdSpeedU(this), 0, this);
   }
 

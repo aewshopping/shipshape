@@ -255,8 +255,10 @@ export class Line {
    * no faster than FLEET.formPace, so they can come up with her.
    */
   pace(heading = null) {
+    // A ship in tow goes as fast as she's drawn, so she holds nobody back for want of canvas.
+    const ships = this.ships.filter((s) => !s.tied || s === this.flag);
     // Against the wind, on the heading she'll end on: the slowest on it sets the pace.
-    let v = Math.min(...this.ships.map((s) => (s.topSpeedAt ? s.topSpeedAt(heading) : (s.stats ?? SHIP).maxSpeed)));
+    let v = Math.min(...ships.map((s) => (s.topSpeedAt ? s.topSpeedAt(heading) : (s.stats ?? SHIP).maxSpeed)));
     if (this.forming) v = Math.min(v, FLEET.formPace);
     return v;
   }
@@ -338,7 +340,7 @@ export class Line {
     const depths = Line.depths(this.ships);
     const laid = [];
     this.ships.forEach((ship, k) => {
-      if (ship.inLine || !ship.alive || ship.lash || ship.sinking) return;
+      if (ship.inLine || !ship.alive || ship.lash || ship.tied || ship.sinking) return;
       const at = trackPose({ pts }, now - depths[k]);
       if (Math.hypot(at.x - ship.x, at.y - ship.y) > FLEET.snap) return;
       if (Math.abs(wrapAngle(at.heading - ship.heading)) > FLEET.snapHeading) return;

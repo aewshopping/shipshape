@@ -170,7 +170,7 @@ export class ShipView {
     const s = this.ship;
     const c = Math.cos(s.heading);
     const sn = Math.sin(s.heading);
-    const speed = moving ? s.speed : 0;
+    const speed = moving ? Math.max(0, s.speed + s.drawn) : 0;
 
     if (speed > 0.5 && !s.sinking) {
       const way = Math.min(1, speed / SHIP.maxSpeed);

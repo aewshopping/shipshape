@@ -250,7 +250,7 @@ export class DeckView {
     const cmd = this.command.can(ship);
     this.#head(cmd);
     // Her speed through the water, in knots, whichever part of the panel is open.
-    const knots = `${knotsOf(ship.alive ? ship.speed : 0)}`;
+    const knots = `${knotsOf(ship.alive ? Math.abs(ship.speed + ship.drawn) : 0)}`;
     if (this.speed.firstChild.textContent !== knots) this.speed.firstChild.textContent = knots;
     if (this.fleetOpen && !cmd?.fleets) this.#openFleet(false);
     if (this.fleetOpen) {

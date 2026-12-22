@@ -38,7 +38,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -471,14 +471,21 @@ code is expected to match it.
   `CREW.shuffle`), never one at a fixed post (`FIXED` jobs, the captain) or fighting, except that two men in
   separate fights both give. The step is kept in `c.nudge` (keyed to his task, easing off over time) and added to
   where he walks; clear `c.nudge` wherever you set a man's task to where he stands (as `#standBy` does).
-* **Tow lines** (`tow.js`, `TOW` in `config.js`), on trial: only `lab/towing.html`, a bench with two friendly ships, makes one
-  (`combat.tows.push(new Tow(a, b))`); the game's UI and AI know nothing of them until the owner has passed how they feel, and with none
-  out nothing changes. It's thrown where the hulls lie nearest, within `GRAPPLE.reach` and `maxRelSpeed`, then keeps its length
-  (`want` veers it): slack it does nothing, taut it stops its ends parting (`#hold`), each ship giving by weight and by how she lies to
+* **Tow lines** (`tow.js`, `TOW` in `config.js`; pictures in `towArt.js`) go between ships of one team, by the Grapple button
+  (`game.#toggleGrapple`): with consorts, pressing it on sets `orders.grapple` and `picking.tow` (the courses cleared away, the sea darkened,
+  each consort ringed with `#lineOutlook`'s word on this turn's throw), and a tap on one (`#orderTow`) turns the order into
+  `orders.tow` (the ship), which stands like `grapple`. Pressed off on either ship, it clears both ships' orders for that line. `Combat.#tow` runs it after
+  `boarding.update`: `#heaveLine` posts the grapplers (`ship.melee.grapple`, the same four hands, job and `throwTime` as the irons) and throws
+  (`hindrance`) where the hulls lie nearest, making a `Tow` in `combat.tows` (event `tow`); it holds, with nobody at it, while either ship's
+  `activeOrders.tow` names the other and `holds`, else it's cast off (`castOff`). `ship.tied` says she's on one. It keeps its length
+  (`want` veers it, only on the bench so far): slack it does nothing, taut it stops its ends parting (`#hold`), each ship giving by weight and by how she lies to
   it. Neither ship is the tower by any rule: no shared way, no brake, no `lash`. What it does to her is kept apart from her sails' work:
-  `ship.drawn` (along her keel) and `ship.slew`, easing off by `easeTow` and folded into her speed by `settleWay` as she's planned
-  again (whoever wires it into the game must call that in `beginPlanning`). Two ships on one never ram (`#collisions` skips them,
-  `#fend` holds them off). `foresee` reckons where the line will bring both by their plotted orders.
+  `ship.drawn` (along her keel) and `ship.slew`, easing off by `easeTow` (much faster while she's really going astern, `TOW.astern`: a frigate is towed
+  stern first at about a third of her pace ahead) and folded into her speed by `settleWay` in `beginPlanning`, so anything that wants her way through the water needs
+  `speed + drawn`. Two ships on one never ram (`#collisions` skips them, `#fend` holds them off). `foresee(tows)` reckons
+  where the lines will bring them by their plotted orders (`game.foreseen`, the white hulls). At the edge of the map a tied ship may stand on over it (`#atEdge`)
+  and gets away only once her consort is over it too (`#clearAway`). A follower in tow doesn't hold her fleet's `pace` down and isn't `snap`ped. The AI never
+  tows and gives a ship on a line no thought. `lab/towing.html` is a bench on the same rules and pictures, with two friendly ships: use it to tune `TOW`.
 * **Repelling boarders** hold their ground: `#assign` gives each hand the free place in `DECK_GRID` nearest where he
   stands, at least `MELEE.stand` from the `repel` spot (the irons' anchor while lashed, so it doesn't slide as the
   hulls grind), keyed by the place so a man keeps his while it's wanted; `boarding.#repel` never sets a goal: a
@@ -766,7 +773,7 @@ code is expected to match it.
   units, `mostAt` (the highest a recipe could stand at a point) passes over the open sea about it without its noise, and
   `Archipelago.clearance` skips any whose box lies further off than the nearest found. `layLand` lays the land and shoals for `game.js`
   (an `Archipelago` whenever there's more than one); a shoal is simply an island with no land (no coast, trees or
-  granite, its box for draught 0 empty), so everything else takes it as it is. Kedging and towing (deferred) aren't
+  granite, its box for draught 0 empty), so everything else takes it as it is. Kedging (deferred) isn't
   built. `lab/grounding.html` is a bench on the same rules and pictures: two ships of any kind to sail onto a small island
   (`lab/cay.js`, a recipe of its own: beach, sand bar and reef). Use it to tune `GROUND` and to try a new kind of terrain.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from

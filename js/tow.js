@@ -1,16 +1,14 @@
-// A line between two ships of one side, to tow by. It's thrown like the
-// grappling irons, where the two hulls lie nearest and only while they pass
-// slowly, and then simply holds: it isn't hauled in, the two don't share their
-// way, and neither ship tows the other by any rule. Each sails as her captain
-// ordered, and the line pulls on both whenever it comes taut. While it holds,
-// their people fend the hulls off, so neither rams nor harms the other.
+// A line between two ships of one side, to tow by. Hands told off to the irons
+// throw it (`Combat.#tow`), where the two hulls lie nearest and only while they
+// pass slowly, and then it's made fast at both ends and simply holds, nobody at
+// it: it isn't hauled in, the two don't share their way, and neither ship tows
+// the other by any rule. Each sails as her captain ordered, and the line pulls
+// on both whenever it comes taut. While it holds, their people fend the hulls
+// off, so neither rams nor harms the other.
 //
 // What the line does to a ship's way is kept apart from what her sails give
 // her: `drawn`, along her keel (forward, or back when she's held), and `slew`,
 // how fast it swings her; a shove sideways goes into her `push`.
-//
-// Only the test bench (lab/towing.html) makes a line so far: the game's
-// captains and the computer's know nothing of it.
 
 import { GRAPPLE, SHIP, SIM_STEP, TOW, TURN_TIME } from './config.js';
 import { hullGap, hullOverlap } from './hitbox.js';
@@ -68,36 +66,39 @@ function pull(a, pa, b, pb, nx, ny, dv, side = GRAPPLE.sideGive) {
   feel(b, yb, -gb * k);
 }
 
-/** A tow line between ships `a` and `b` of one side: wanted from the first, made fast once it can be thrown. */
+/** Why a line can't be thrown between these two yet: 'far', 'fast' (they're passing too fast), or null when it can. */
+export function hindrance(a, b, gap = hullGap(a, b).dist) {
+  if (gap > GRAPPLE.reach) return 'far';
+  const va = a.velocity;
+  const vb = b.velocity;
+  return Math.hypot(va.x - vb.x, va.y - vb.y) > GRAPPLE.maxRelSpeed ? 'fast' : null;
+}
+
+/** A tow line from ship `a`, whose hands threw it, to `b` of her own side, made fast where they lie nearest (`gap`, from `hullGap`). */
 export class Tow {
-  constructor(a, b) {
+  constructor(a, b, gap) {
     this.a = a;
     this.b = b;
-    this.fast = false;
-    this.ready = 0;    // seconds they've lain near and slow enough to throw it
-    this.la = this.lb = null; // where it's made fast, each in her ship's frame
-    this.length = 0;   // how much of it is out
-    this.want = 0;     // ...and how much is wanted: it's veered or hauled to that
+    this.la = gap.la; // where it's made fast, each in her ship's frame
+    this.lb = gap.lb;
+    this.length = Math.max(TOW.least, gap.dist); // how much of it is out
+    this.want = this.length; // ...and how much is wanted: it's veered or hauled to that
     this.strain = 0;   // the pull on it, 0 to 1 (for show)
   }
 
   /** Does it join these two? */
   joins(a, b) {
-    return this.fast && ((this.a === a && this.b === b) || (this.a === b && this.b === a));
+    return (this.a === a && this.b === b) || (this.a === b && this.b === a);
   }
 
-  /** Why it can't be thrown yet: 'far', 'fast', or null when it can. */
-  get hindrance() {
-    const { a, b } = this;
-    if (hullGap(a, b).dist > GRAPPLE.reach) return 'far';
-    const va = a.velocity;
-    const vb = b.velocity;
-    return Math.hypot(va.x - vb.x, va.y - vb.y) > GRAPPLE.maxRelSpeed ? 'fast' : null;
+  /** The ship at the other end from `s`, or null if she isn't on it. */
+  other(s) {
+    return this.a === s ? this.b : this.b === s ? this.a : null;
   }
 
-  /** Can it still be held: both ships afloat and in the battle? */
+  /** Can it still be held: both ships afloat, fighting on the same side and in the battle? */
   get holds() {
-    return [this.a, this.b].every((s) => !s.sinking && !s.escaped);
+    return this.a.team === this.b.team && [this.a, this.b].every((s) => s.alive && !s.sinking && !s.escaped);
   }
 
   /** How far apart its two ends are. */
@@ -107,18 +108,7 @@ export class Tow {
     return Math.hypot(pb.x - pa.x, pb.y - pa.y);
   }
 
-  update(dt, events) {
-    const { a, b } = this;
-    if (!this.fast) {
-      this.ready = this.hindrance ? 0 : this.ready + dt;
-      if (this.ready < GRAPPLE.throwTime) return;
-      const g = hullGap(a, b);
-      this.la = g.la;
-      this.lb = g.lb;
-      this.length = this.want = Math.max(TOW.least, g.dist);
-      this.fast = true;
-      events?.push({ type: 'tow', a, b, x: (g.pa.x + g.pb.x) / 2, y: (g.pa.y + g.pb.y) / 2 });
-    }
+  update(dt) {
     this.length += clamp(this.want - this.length, TOW.veer * dt);
     this.#hold(dt);
     this.#fend(dt);
@@ -177,10 +167,16 @@ export class Tow {
   }
 }
 
-/** What a line has given or taken of her way dies away: her own sails gather what they lost, the water, or the bottom, stops the rest. */
+/**
+ * What a line has given or taken of her way dies away: her own sails gather what they lost, and the water, or the
+ * bottom, stops the rest. Dragged stern first, her broad transom and her rudder hold her back far harder than her bow does.
+ */
 export function easeTow(s, dt) {
-  const lost = s.ground ? TOW.drag[s.ground.bottom] * (1 + s.ground.grip) : s.drawn > 0 ? TOW.water : TOW.ease;
-  s.drawn = Math.abs(s.drawn) < 1e-3 ? 0 : s.drawn * Math.exp(-lost * dt);
+  const way = s.speed + s.drawn;
+  const bottom = s.ground ? TOW.drag[s.ground.bottom] * (1 + s.ground.grip) : 0;
+  if (Math.abs(s.drawn) < 1e-3) s.drawn = 0;
+  else if (way < 0) s.drawn = way * Math.exp(-Math.max(bottom, TOW.astern) * dt) - s.speed;
+  else s.drawn *= Math.exp(-(bottom || (s.drawn > 0 ? TOW.water : TOW.ease)) * dt);
   s.slew = Math.abs(s.slew) < 1e-5 ? 0 : s.slew * Math.exp(-TOW.swingDrag * dt);
 }
 
@@ -224,20 +220,20 @@ class Reckoned {
 }
 
 /**
- * Where the two ships on `tow` will lie at the end of the turn if each is given her plotted order, the line pulling
- * on them as it will: for each, her track every tenth of a second ({ x, y, heading }), the last where she ends.
+ * Where the ships on `tows` will lie at the end of the turn if each is given her plotted order, the lines pulling on
+ * them as they will: a Map from each ship to her track every tenth of a second ({ x, y, heading }), the last where she ends.
  */
-export function foresee(tow) {
-  const a = new Reckoned(tow.a);
-  const b = new Reckoned(tow.b);
-  const line = Object.assign(new Tow(a, b), { fast: tow.fast, ready: tow.ready, la: tow.la, lb: tow.lb, length: tow.length, want: tow.want });
-  const tracks = [[], []];
+export function foresee(tows) {
+  const paper = new Map();
+  for (const t of tows) for (const s of [t.a, t.b]) if (!paper.has(s)) paper.set(s, new Reckoned(s));
+  const lines = tows.map((t) => Object.assign(new Tow(paper.get(t.a), paper.get(t.b), { la: t.la, lb: t.lb, dist: 0 }), { length: t.length, want: t.want, strain: t.strain }));
+  const tracks = new Map([...paper.keys()].map((s) => [s, []]));
   const steps = Math.round(TURN_TIME / SIM_STEP);
   for (let i = 0; i <= steps; i++) {
-    if (i % 6 === 0) [a, b].forEach((s, k) => tracks[k].push({ x: s.x, y: s.y, heading: s.heading }));
+    if (i % 6 === 0) for (const [s, r] of paper) tracks.get(s).push({ x: r.x, y: r.y, heading: r.heading });
     if (i === steps) break;
-    for (const s of [a, b]) s.step(i * SIM_STEP, SIM_STEP);
-    line.update(SIM_STEP);
+    for (const r of paper.values()) r.step(i * SIM_STEP, SIM_STEP);
+    for (const l of lines) l.update(SIM_STEP);
   }
   return tracks;
 }

@@ -890,8 +890,8 @@ export const GRAPPLE = Object.freeze({
 
 /**
  * A tow line between two ships of one side (`tow.js`), thrown as the irons are (`GRAPPLE.reach`, `maxRelSpeed`,
- * `throwTime`), and giving to each ship as a grappling line does (`sideGive`, `maxSwing`). Only the
- * test bench, lab/towing.html, uses it so far.
+ * `throwTime`, by the same hands), and giving to each ship as a grappling line does (`sideGive`, `maxSwing`).
+ * Try changes to it on the test bench, lab/towing.html.
  */
 export const TOW = Object.freeze({
   least: 6,             // the shortest line: thrown closer than this, there's some slack in it
@@ -901,7 +901,8 @@ export const TOW = Object.freeze({
   snatch: 14,           // ...taking this much off the speed they part at, each second; past that it holds hard
   recover: 1,           // units a second it draws them back to its length once stretched
   ease: 0.4,            // held back by a line, her sails win back this share a second of the way it costs her
-  water: 0.12,          // drawn along by one, she loses only this share of her way a second, however short of sail
+  water: 0.12,          // drawn along by one, she loses only this share of her way a second, however short of sail...
+  astern: 0.45,         // ...but dragged stern first she loses this much of it, so she's hard to move that way and soon stops
   swing: 0.5,           // how readily it turns her, of a free plank's give
   swingDrag: 0.8,       // share a second of her swinging that the water stops
   aground: 8,           // on the bottom she drags as if this many times heavier besides, for all her keel on it

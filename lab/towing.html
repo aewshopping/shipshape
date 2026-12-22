@@ -78,13 +78,13 @@ import { designOf, shipOptions } from '../js/shipyard.js';
 import { Ship } from '../js/ship.js';
 import { Combat } from '../js/combat.js';
 import { commandFromUV, commandToward, holdSpeedU } from '../js/movement.js';
-import { Tow, foresee, settleWay } from '../js/tow.js';
+import { foresee, hindrance, settleWay } from '../js/tow.js';
+import { drawForeseen, drawTow } from '../js/towArt.js';
 import { hullGap } from '../js/hitbox.js';
 import { ShipView } from '../js/shipView.js';
 import { PlanOverlay } from '../js/overlay.js';
 import { CameraRig } from '../js/camera.js';
-import { ART_UNIT, nearestScale, snapper } from '../js/pixels.js';
-import { RAMPS } from '../js/palette.js';
+import { nearestScale } from '../js/pixels.js';
 import { layShadows } from '../js/shadows.js';
 import { bake } from '../js/sprites.js';
 import { bakeCrew } from '../js/crewArt.js';
@@ -103,7 +103,7 @@ let island, land, ships = [], views = [], plots = [], logs = [], tracks = null, 
 // ---------------------------------------------------------------- the trials: where each ship starts, `v` the share of her best speed, and which have lost their masts
 const deg = Math.PI / 180;
 const TRIALS = {
-  tow: ['Tow a dismasted ship', [[50, 150, 0, 0.3], [0, 150, 0, 0]], [false, true]],
+  tow: ['Tow a dismasted ship', [[50, 150, 0, 0], [0, 150, 0, 0]], [false, true]],
   beam: ['Side by side', [[0, 150, 0, 0.5], [6, 174, 0, 0.5]]],
   cross: ['Pick her up in passing', [[-75, 128, 0, 0.55], [0, 150, 0, 0]], [false, true]],
   turn: ['Tow her head round', [[20, 175, 90, 0.2], [0, 150, 0, 0]], [false, true]],
@@ -151,8 +151,9 @@ function trial(key) {
   fit();
 }
 
-/** The line between them, if there is one or one's ordered. */
+/** The line between them, if it's made fast; and whether one's ordered. */
 const line = () => combat.tows[0] ?? null;
+const ordered = () => ships.some((s) => s.orders.tow);
 
 const planning = () => state.left <= 0;
 const able = (s) => s.alive && !s.sinking && !s.escaped;
@@ -176,7 +177,7 @@ function plot() {
     o.ghostArcs.visible = false;
     if (o.visible) { o.setStart(s, []); o.setPlan(s.pose, s.command, { worldPerPx: rig.worldPerPixel(), land: island }); }
   });
-  tracks = planning() && !state.placing && line() ? foresee(line()) : null;
+  tracks = planning() && !state.placing && line() && ordered() ? foresee([line()]) : null;
 }
 
 // ---------------------------------------------------------------- sailing
@@ -242,63 +243,12 @@ function draw(dt) {
   for (const o of plots) o.drawFans(ctx, rig);
   land.drawSoundings(ctx, rig, ships[state.hand].draught);
   for (const o of plots) o.draw(ctx, rig);
-  if (tracks) drawForeseen();
+  if (tracks) for (const [s, track] of tracks) drawForeseen(ctx, rig, s.plan, track);
   ctx.imageSmoothingEnabled = false;
   fx.drawSurface(ctx, rig);
   for (const v of views) v.draw(ctx, rig, state.time, dt);
-  drawLine();
+  if (line()) drawTow(ctx, rig, line());
   fx.drawAir(ctx, rig);
-}
-
-/** Where the line will bring each ship, as her order stands: her track dotted, and her hull drawn whole where she'll end. */
-function drawForeseen() {
-  ctx.save();
-  tracks.forEach((track, k) => {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    for (let i = 3; i < track.length - 1; i += 3) {
-      const p = rig.toScreen(track[i].x, track[i].y);
-      ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
-    }
-    const end = track.at(-1), c = Math.cos(end.heading), n = Math.sin(end.heading), plan = ships[k].plan;
-    ctx.beginPath();
-    const { stern, stem } = plan.lines;
-    const rim = Array.from({ length: 25 }, (_, i) => stern + ((stem - stern) * i) / 24);
-    for (const [lx, ly] of [...rim.map((x) => [x, plan.halfWidth(x)]), ...rim.reverse().map((x) => [x, -plan.halfWidth(x)])]) {
-      const p = rig.toScreen(end.x + lx * c - ly * n, end.y + lx * n + ly * c);
-      ctx.lineTo(p.x, p.y);
-    }
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-    ctx.fill();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  });
-  ctx.restore();
-}
-
-/** The line, drawn in pixels as the grappling ropes are: straight when it's taut, hanging in a bight when there's slack in it. */
-function drawLine() {
-  const l = line();
-  if (!l?.fast) return;
-  const p = rig.scale / ART_UNIT, dev = snapper(ctx);
-  const [a, b] = [[l.a, l.la], [l.b, l.lb]].map(([s, at]) => {
-    const c = Math.cos(s.heading), n = Math.sin(s.heading);
-    return rig.toScreen(s.x + at.x * c - at.y * n, s.y + at.x * n + at.y * c);
-  });
-  const span = l.span, sag = Math.sqrt(Math.max(0, l.length ** 2 - span ** 2) * 0.375) * 0.6 * rig.scale;
-  const pts = Array.from({ length: 17 }, (_, k) => { const t = k / 16; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + 4 * t * (1 - t) * sag }; });
-  const run = (dy, col) => {
-    ctx.fillStyle = col;
-    for (let k = 0; k < 16; k++) {
-      const [u, v] = [pts[k], pts[k + 1]], m = Math.max(1, Math.ceil(Math.hypot(v.x - u.x, v.y - u.y) / p));
-      for (let i = 0; i <= m; i++) ctx.fillRect(dev(Math.round((u.x + ((v.x - u.x) * i) / m) / p) * p), dev(Math.round((u.y + ((v.y - u.y) * i) / m + dy) / p) * p), dev(p), dev(p));
-    }
-  };
-  run(p, RAMPS.wood[1]);
-  run(0, l.strain > 0.02 ? RAMPS.wood[6] ?? RAMPS.wood[5] : RAMPS.wood[5]);
-  ctx.fillStyle = RAMPS.iron[1];
-  for (const q of [a, b]) ctx.fillRect(dev(q.x - p), dev(q.y - p), dev(2 * p), dev(2 * p));
 }
 
 const said = [];
@@ -312,8 +262,8 @@ function tell() {
     else if (s.escaped) lie = '<span class="hard">Off the map</span>';
     else if (g) lie = `<span class="hard">${g.dry ? 'Stuck on dry sand' : `Aground on ${g.bottom}`}</span>`;
     else if (s.contacts.has('shore')) lie = '<span class="hard">Against the shore</span>';
-    else if (l?.fast && s.drawn > 0.3) lie = '<span class="hard">Drawn along by the line</span>';
-    else if (l?.fast && s.drawn < -0.3) lie = '<span class="hard">Held back by the line</span>';
+    else if (l && s.drawn > 0.3) lie = '<span class="hard">Drawn along by the line</span>';
+    else if (l && s.drawn < -0.3) lie = '<span class="hard">Held back by the line</span>';
     else if (state.bare[k]) lie = '<span>No masts</span>';
     const holes = s.board.holes.filter((h) => h.leak > 0 && !h.plugged).length;
     const html = `<b>${NAMES[k]}</b><span>Speed ${way.toFixed(1)}</span>${lie}`
@@ -324,19 +274,19 @@ function tell() {
   const go = planning() ? 'Set Sail' : `Sailing, ${state.left.toFixed(0)} s left`;
   if ($('b-go').textContent !== go) $('b-go').textContent = go;
   for (const id of ['b-go', 'b-hull', 'b-place', 'b-masts']) $(id).disabled = !planning();
-  const why = l && !l.fast ? l.hindrance : null;
+  const why = ordered() && !l ? hindrance(...ships) : null;
   const hint = !land.isles || land.busy ? 'Painting the sea…' : state.placing ? 'Drag a ship to move her'
     : why === 'far' ? `Too far to throw: ${hullGap(...ships).dist.toFixed(0)}, needs ${GRAPPLE.reach}` : why ? 'Passing too fast to throw'
-      : l && !l.fast ? (planning() ? "Line goes over as they sail" : 'Throwing the line') : l && tracks ? 'White hulls: where the line will bring them'
+      : ordered() && !l ? (planning() ? 'In reach: hands throw as they sail' : 'Hands running to the rail') : l && tracks ? 'White hulls: where the line will bring them'
         : !planning() ? '' : 'Drag a ring to plot a course';
   if ($('hint').textContent !== hint) $('hint').textContent = hint;
   $('hint').style.visibility = hint ? '' : 'hidden';
-  const say = [['b-line', !l ? 'Throw a line' : l.fast ? 'Cast off' : 'Belay the line'], ['r-say', l?.fast ? `Rope ${l.want.toFixed(0)}` : 'Rope'],
+  const say = [['b-line', !ordered() ? 'Throw a line' : l ? 'Cast off' : 'Belay the line'], ['r-say', l ? `Rope ${l.want.toFixed(0)}` : 'Rope'],
     ['b-masts', state.bare[state.hand] ? 'Give her masts' : 'Take her masts']];
   for (const [id, text] of say) if ($(id).textContent !== text) $(id).textContent = text;
-  $('b-line').classList.toggle('on', !!l);
-  $('r-in').disabled = !l?.fast || l.want <= TOW.least;
-  $('r-out').disabled = !l?.fast || l.want >= TOW.most;
+  $('b-line').classList.toggle('on', ordered());
+  $('r-in').disabled = !l || l.want <= TOW.least;
+  $('r-out').disabled = !l || l.want >= TOW.most;
   $('p-say').textContent = ships[state.hand].speed.toFixed(0);
 }
 
@@ -467,11 +417,12 @@ $('b-masts').onclick = () => {
   refit(ships.map((s) => [s.x, s.y, s.heading, s.speed]));
 };
 $('b-line').onclick = () => {
-  if (line()) combat.tows.length = 0;
-  else combat.tows.push(new Tow(...ships));
+  // The ship in hand's own hands throw it; either may cast it off, and it goes as they sail.
+  if (ordered()) for (const s of ships) s.orders.tow = null;
+  else ships[state.hand].orders.tow = ships[1 - state.hand];
   plot();
 };
-const veer = (d) => { const l = line(); if (l?.fast) { l.want = Math.max(TOW.least, Math.min(TOW.most, l.want + d)); plot(); } };
+const veer = (d) => { const l = line(); if (l) { l.want = Math.max(TOW.least, Math.min(TOW.most, l.want + d)); plot(); } };
 $('r-in').onclick = () => veer(-3);
 $('r-out').onclick = () => veer(3);
 $('b-place').onclick = () => placing(!state.placing);

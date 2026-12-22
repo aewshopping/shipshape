@@ -43,7 +43,7 @@ function flip(g) {
  * the first moment their hulls come within reach of the irons: the place on
  * each where they will, in her own frame (`la`, `lb`), and when (`t`).
  */
-function predictMeeting(a, b) {
+export function predictMeeting(a, b) {
   const step = 0.25;
   const near = (a.plan.length + b.plan.length) / 2 + GRAPPLE.reach + 1; // centres further apart than this, the hulls can't be in reach
   const reachable = near + GRAPPLE.lookahead * (Math.abs(a.speed) + Math.abs(b.speed) + 2);

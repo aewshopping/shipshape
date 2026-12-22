@@ -37,7 +37,7 @@ Controls work with touch, mouse or pen.
   ahead of her bow (a tap on the sea moves her there). Draw the knob in toward her to start her slower, out along its
   dotted track to start her faster: all the way in she lies stopped, all the way out she's at full speed.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
-  port/starboard shot, **O** crew orders, **G** grapple, **B** board or defend (only while grappled), **X** transfer,
+  port/starboard shot, **O** crew orders, **G** grapple or tow, **B** board or defend (only while grappled), **X** transfer,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * The speaker turns the sound on or off. The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
@@ -541,6 +541,20 @@ afloat, wherever she lies.
   run when you come near. Its fluyts hold their course on passage until you
   come within gunshot, then run. Running, each keeps out of your arcs and leans toward the nearest edge of the map; each still
   fires as she bears if she has guns, stands to repel boarders, and strikes like any other.
+
+### Towing
+
+* **Throwing a line.** With more than one ship, tap **Grapple** (**G**) and your ships near her are ringed: tap one to
+  throw her a tow line instead of grappling the enemy (tap the sea to leave it at the enemy). A label says what
+  will come of it this turn, as your courses stand: whether the line will reach, her hands need another turn to get to the rail, or the
+  ships are too far apart or passing too fast (20 units and 20 units a second, as for the irons). The order stands, the
+  button showing **Tow**, until you tap it again, on either ship, to cast off.
+* **On the line.** It's made fast where the two ships lie nearest, and needs nobody to hold it. Neither ship is the tower: each sails as you
+  order, and the line pulls on both when it comes taut, the lighter giving more. While you plan, white hulls show where it will
+  bring them. A ship drawn stern first drags far more than one drawn by the bow.
+* **Fending off.** Two ships on a line never ram or harm each other. Towed to the edge of the map, both get away together,
+  once both are over it.
+* The computer doesn't tow.
 
 ### Sending hands across
 

@@ -12,6 +12,9 @@ const $ = (sel) => document.querySelector(sel);
 /** The most ships a side's card shows as tabs; a bigger squadron's card shows the ship on show and a list. */
 const TABS_SHOWN = 4;
 
+/** What the Grapple button does, while there's no tow line for it to cast off. */
+const GRAPPLE_TITLE = 'Grapple an enemy when in reach, or tap a ship of yours to tow (G)';
+
 /**
  * A squadron in a few words, by its kinds of ship, the commonest first: "a frigate", "2 frigates, a sloop".
  */
@@ -587,12 +590,12 @@ export class UI {
   }
 
   /**
-   * The crew orders: grapple, board or defend (only while she's in a grapple,
+   * The crew orders: grapple (`tow`: it's one of her own side she's to throw a line to, or has one to already), board or defend (only while she's in a grapple,
    * `grappled`), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
    * turn; `picking`: choosing the ship to send them to). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
-  setBoarding({ grapple, board, ending = null, enabled, grappled = true, transfers = 0, picking = false }) {
+  setBoarding({ grapple, tow = false, board, ending = null, enabled, grappled = true, transfers = 0, picking = false }) {
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled;
     this.surrenderBtn.disabled = !enabled;
@@ -604,14 +607,20 @@ export class UI {
     const tw = this.transferBtn.querySelector('.order-word');
     const tt = picking ? 'Tap ship' : transfers ? `${transfers} to go` : 'Transfer';
     if (tw.textContent !== tt) tw.textContent = tt;
-    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || (grappled && board) || ending || transfers || picking));
+    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || tow || (grappled && board) || ending || transfers || picking));
     this.surrenderBtn.classList.toggle('on', !!ending);
     this.surrenderBtn.setAttribute('aria-pressed', String(!!ending));
     const sw = this.surrenderBtn.querySelector('.order-word');
     const st = { surrender: 'Striking', scuttle: 'Scuttle', burn: 'Burn' }[ending] ?? 'Strike';
     if (sw.textContent !== st) sw.textContent = st;
-    this.grappleBtn.classList.toggle('on', grapple);
-    this.grappleBtn.setAttribute('aria-pressed', String(grapple));
+    this.grappleBtn.classList.toggle('on', grapple || tow);
+    this.grappleBtn.setAttribute('aria-pressed', String(grapple || tow));
+    const gw = this.grappleBtn.querySelector('.order-word');
+    const gt = tow ? 'Tow' : 'Grapple';
+    if (gw.textContent !== gt) {
+      gw.textContent = gt;
+      this.grappleBtn.title = tow ? 'Cast off the tow line (G)' : GRAPPLE_TITLE;
+    }
     this.boardBtn.classList.toggle('on', board);
     this.boardBtn.setAttribute('aria-pressed', String(board));
     const word = this.boardBtn.querySelector('.order-word');
