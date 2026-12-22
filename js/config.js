@@ -549,6 +549,9 @@ export const FIRE = Object.freeze({
   grow: 2,            // seconds a fresh fire takes to burn at its fiercest: until then it spreads, and shows, the less
   spread: 0.3,        // chance a second that a square burning its fiercest sets light to one beside it...
   corner: 0.6,          // ...and, as a share of that, to one at its corner
+  leap: 2,              // hull to hull gap across which it takes hold of the next ship, as if her deck were a part of the same one,
+  passing: 4,           // ...if neither moves past the other faster than this (units / second)...
+  beside: 3,            // ...and the seconds they must lie so for it to take hold as readily as that: less at first, building up
   wind: 0.4,            // how much likelier that is straight down the wind, and less likely straight up it, as a share
   flood: Object.freeze([[0.9, 0.04], [0.7, 0.3]]), // her hold this full (a share) and more, the fire spreads at this share of its rate
   beat: 0.25,           // seconds between the rolls of the dice
@@ -569,12 +572,14 @@ export const FIRE = Object.freeze({
   menders: 10,          // squares relayed at a time, a man to each
   wrights: 2,           // of them, how many leave the fire to relay the deck about a burnt wheel, as urgent as mending it
   magazine: 0.85,       // share of her deck charred or alight at which her magazine goes up, if she carries powder
-  fuse: 0.9,            // seconds from the fire reaching it to the explosion
+  fuse: 0.9,            // seconds from the fire reaching it to the explosion, or what's left of the turn if that's less
   gutted: 0.9,          // share of her deck charred through at which, with no powder aboard, she burns to the waterline...
   settle: 4,            // ...and the seconds her hold then takes to fill
-  set: 32,              // her captain ordering her burnt, fires are set in a block of 2 by 2 squares for each so many of her deck,
-  least: 2,             // never fewer blocks than this,
-  amidships: 0.15,      // and mostly amidships: how widely they're scattered about her middle, as a share of her length
+  set: 0.2,             // her captain ordering her burnt, fires are set in blocks of 2 by 2 squares over this share of her deck
+  soaked: Object.freeze([[0.9, 0.9], [0.7, 0.85]]), // her hold this full (a share) and more, the fire spreads too slowly to be left to itself:
+                        // her people go on lighting more of her, to have this share burning or burnt by the third turn (`train`)
+  amidships: 0.28,      // and mostly amidships: how widely they're scattered about her middle, as a share of her length
+  train: 6.2,           // seconds, from her being set alight so, before it can reach her powder: two turns to get her people off
 });
 
 /** Her magazine going up, reckoned for a frigate as built and scaled for any other ship by her weight (`burst` in fire.js). */
@@ -790,6 +795,8 @@ export const GRAPPLE = Object.freeze({
   space: 1.5,           // ...this far at least behind the man ahead of him
   landing: 3,           // over her rail, he makes for a spot this far inboard, not to stand in a heap at it
   rail: 1.5,            // a boarder this near the place to cross (or the rope's end) goes over
+  fast: 3,              // seconds the lines to a ship burning by her captain's order, made fast for good, still hold with nobody at
+                        // them once she's no longer to burn: time for hands to get to them
   match: 2,             // per second: how fast the lashed ships' speeds come together
   brake: 2.5,           // units / second lost each second while lashed (or locked by a ram), whatever her orders:
                         // hulls grinding and lines straining, she comes steadily to a stop (from 14 in about two turns)
@@ -927,6 +934,8 @@ export const DEPLOY = Object.freeze({
   margin: 4,            // units kept between a squadron too big for one line, laid in rows, and the zone's edges
   squat: 0.8,           // a zone is made wider rather than deeper than this share of its width
   fitStep: 3,           // units: the steps in which a fleet formed while deploying is moved to find room for it
+  offing: 20,           // units of water deeper than any ship draws kept round each ship as her side is first laid...
+  ahead: 50,            // ...and round a point this far ahead of her middle, so she has room to get under way
   way: Object.freeze([0.4, 0.9]), // the share of her best speed the computer's ships start with: between these
 });
 

@@ -442,7 +442,7 @@ export class UI {
     // shoals), or deep sea with nothing at all; each tap turns to the next.
     const LANDS = ['shoals', 'island', 'islands', 'deep'];
     const SAYS = {
-      shoals: ['Shoals', 'Shoals: open sea with a few sandbanks among the fighting. Tap for an island off the battle'],
+      shoals: ['Shoals', 'Shoals: open sea full of sandbanks to find a way between. Tap for an island off the battle'],
       island: ['Island', 'Island: a tropic island lies off the battle, its shore and rocks solid to ships and shot, with shoals. Tap for a sea of islands'],
       islands: ['Islands', 'Islands: a sea of small islands about the battle, solid to ships and shot, with shoals. Tap for deep sea'],
       deep: ['Deep sea', 'Deep sea: nothing but water. Tap for shoals'],

@@ -50,11 +50,11 @@ import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES,
 import { minCrewOf, canReceive } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
-import { insideHull, entryFace } from './hitbox.js';
+import { insideHull, entryFace, hullGap, hullsApart } from './hitbox.js';
 import { rangeMult, ammoRange, ramDamage } from './combat.js';
 import { burst } from './fire.js';
 import { rand, wrapAngle } from './util.js';
-import { inZone, clearOf, layAstern, layDefault } from './fleet.js';
+import { inZone, clearOf, afloat, layAstern, layDefault } from './fleet.js';
 
 const SAMPLES = 12;
 /** Ships closer than this (centre to centre) are in danger of running aboard each other. */
@@ -72,6 +72,12 @@ const RUN = 0.3;
 // as much as this many units further to sail, and each unit of speed short of steerage way as much as this many.
 const WAY_AIM = 25;
 const WAY_STEERAGE = 4;
+// Lying stopped with no gun of hers bearing for this many turns, she gets under way, and holds to it for so many: with no way
+// on she can't turn, and gathering it first carries her further off, so left to weigh each turn alone she'd lie there
+// for ever. Each unit of speed short of steerage way then costs her this much of score.
+const STIR_AFTER = 2;
+const STIR_FOR = 3;
+const STIR = 6;
 // Aground: radians off the way to deeper water she turns hard over before working off ahead (`workOff`).
 const WORK_OFF = 0.5;
 // On open water these count from this share of her range, in full this share further out.
@@ -87,9 +93,9 @@ const ENTER = 100000;
 // with her about to blow up costs this much of score, falling to nothing at the edge of where her wreckage would come down.
 const AFIRE = 0.2;
 const DREAD = 45;
-// Past fighting, boarding or getting away, with an enemy this near (units, middle to middle), she burns her ship this often a turn.
-const LAST_NEAR = 45;
-const LAST_ODDS = 0.35;
+// ...and ending it so near any ship afire that the flames may leap to her, this much, falling to nothing at this many units between their sides.
+const CATCH = 25;
+const CATCH_NEAR = 8;
 
 /** What she is, if no man-of-war: `boat`, `fishing` or `merchant` (her hull's `role`), else null. */
 const roleOf = (ship) => ship.stats.hull?.role ?? null;
@@ -119,8 +125,8 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const prize = role ? null : rescueTarget(me, fleet, main);
   // Her guns all dismounted: she can't fight him with them. With the hands she runs him aboard, else she
   // keeps out of his arcs (the guns she weighs are none, so the moves are scored only by his).
-  // Burning on her captain's own order, all that's left is to lay her alongside him.
-  const boardIt = !role && !prize && main && (unarmed(me, main) || me.board.fired);
+  // (Never with her own deck alight: a burning ship laid aboard an enemy is a trick these captains don't know.)
+  const boardIt = !role && !prize && main && unarmed(me, main) && !me.board.blaze?.alight;
   // His guns all dismounted and hers not: he can only run or try to board her, so she hunts him down to her range.
   const hunt = !role && !prize && !boardIt && main && me.board.workingGuns && !main.board.workingGuns ? {
     range: GUNS.range * standOff(me),
@@ -150,6 +156,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const apart = Math.hypot(target.x - me.x, target.y - me.y);
   me.aiPatience = apart > GUNS.range * 0.6 ? (me.aiPatience ?? 0) + 1 : 0;
   aggression *= 1 + Math.min(2, 0.25 * me.aiPatience);
+  const stir = getUnderWay(me, target, island);
 
   // Her course already set (keeping station in a fleet's line): she only chooses when to fire.
   let best = course;
@@ -170,6 +177,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
       for (const [o, guess] of guesses) score += OTHERS * evaluate(me, cmd, o, guess, aggression, fear, threat, memo);
       score -= crowding(me, cmd, consorts, planned);
       score -= seaRoom(me, cmd, memo);
+      if (stir) score -= STIR * Math.max(0, me.stats.minSpeed - cmd.v1);
       if (!me.board.fired) score -= heat(me, cmd, fleet);
       score += rand(-noise, noise);
       if (score > bestScore) {
@@ -186,9 +194,19 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   if (boatNear) fire.port = fire.starboard = true;
   Object.assign(me.orders, fire, planBoarding(me, main, fleet, prize));
   if (role) Object.assign(me.orders, peaceable(me));
-  // Beaten, and the enemy close: sooner than let him have her, some captains burn her under his guns.
-  me.orders.burn = !!haven && !me.robot && me.board.powder && !me.board.fired && !me.settled && apart < LAST_NEAR && Math.random() < LAST_ODDS;
+  // Her own deck alight, or the enemy's, she throws no irons (but may hold on to a ship she has already).
+  if ((me.board.blaze?.alight || main?.board.blaze?.alight) && !me.lash) me.orders.grapple = false;
   return best;
+}
+
+/** Whether she has lain idle too long (`STIR_AFTER`), stopped where no gun of hers bears on `foe`, and must get under way. */
+function getUnderWay(me, foe, island) {
+  const idle = me.speed < me.stats.minSpeed / 2 && !me.lash && !me.ground && !pivots(me)
+    && !me.board.batteries.some((side) => arcTarget(me, side, foe, GUNS.range, island));
+  me.aiIdle = idle ? (me.aiIdle ?? 0) + 1 : 0;
+  if (me.aiIdle >= STIR_AFTER) me.aiStir = STIR_FOR;
+  else if (me.aiStir > 0) me.aiStir--;
+  return me.aiStir > 0;
 }
 
 /** Whether she's burning so that her magazine may go up: how near it is to it (0-1), 0 while it's no danger yet. */
@@ -198,13 +216,14 @@ function peril(s) {
   return Math.min(1, F.share / FIRE.magazine);
 }
 
-/** What a move costs her for ending near ships about to blow up. */
+/** What a move costs her for ending near ships about to blow up, or close enough to one afire to catch it from her. */
 function heat(me, cmd, ships) {
   let cost = 0;
   for (const s of ships) {
-    const p = s === me ? 0 : peril(s);
-    if (!p) continue;
+    if (s === me || !s.board.blaze?.alight || s.sinking || s.escaped) continue;
     const end = poseAt(me.pose, cmd);
+    if (!hullsApart(end, s, CATCH_NEAR)) cost += CATCH * Math.max(0, 1 - hullGap(end, s).dist / CATCH_NEAR);
+    const p = peril(s);
     cost += DREAD * p * Math.max(0, 1 - Math.hypot(end.x - s.x, end.y - s.y) / (BLAST.debris * burst(s)));
   }
   return cost;
@@ -771,8 +790,9 @@ function planBoarding(me, foe, fleet = [me, foe], prize = null) {
   const surrender = !!me.lash && invaders >= 4 && mine < invaders * 0.6;
   // Lashed to another ship: it's her the boarding is about.
   const lashed = me.lash ? (me.lash.a === me ? me.lash.b : me.lash.a) : null;
-  // Lashed to a ship that may blow up, or thinking of it: cast off, whatever else (unless her own is burning too).
-  if (peril(lashed ?? foe ?? me) && !me.board.fired) return { grapple: false, board: false, surrender };
+  // Lashed to a ship well alight, or thinking of it: cast off, whatever else, before she blows up or sets her afire too.
+  const near = (lashed ?? foe ?? me).board.blaze;
+  if (near?.alight && near.share >= AFIRE) return { grapple: false, board: false, surrender };
   if (lashed && lashed.side === me.side) {
     // Her own prize: cast off and fight on while there are enemies left, else keep her close.
     const fighting = fleet.some((s) => s.alive && s.side !== me.side);
@@ -895,8 +915,20 @@ export function planTransfers(me, ships, boarding) {
   const spare = me.board.crewAlive - Math.max(minCrewOf(me), Math.round(me.complement * KEEP_HANDS));
   // Boats her consorts have already been ordered away in this turn: they count against her side's boats.
   const boats = ships.reduce((k, s) => k + (s === me || s.team !== me.team ? 0 : s.orders.transfers
-    .filter((t) => boarding.transferTerms(s, t.to, 0, 0, 0, ships).mode === 'boat').length), 0);
+    .filter((t) => boarding.transferTerms(s, t.to, 0, 0, 0, ships).by(t.n) === 'boat').length), 0);
   let best = null;
+  // Burning by her own captain's order, or made fast to an enemy who is: every hand that can be spared is got away to
+  // the nearest consort, berths or no berths.
+  if (me.board.powder && me.board.condemned || boarding.linksOf(me).some((l) => l.fast)) {
+    for (const s of ships) {
+      if (s === me || !s.alive || s.side !== me.side || peril(s) || s.board.condemned) continue;
+      const terms = boarding.transferTerms(me, s, 0, 0, boats, ships);
+      const score = -Math.hypot(s.x - me.x, s.y - me.y);
+      if (!terms.why && (!best || score > best.score)) best = { to: s, n: terms.max, score };
+    }
+    if (best) me.orders.transfers = [{ to: best.to, n: best.n }];
+    return;
+  }
   for (const s of ships) {
     if (s === me || s.sinking || peril(s)) continue;
     const d = Math.hypot(s.x - me.x, s.y - me.y);
@@ -925,7 +957,7 @@ export function planTransfers(me, ships, boarding) {
     } else {
       continue;
     }
-    n = Math.min(n, terms.max, spare);
+    n = Math.min(n, terms.max, terms.room, spare); // no more than she has berths for
     if (n < terms.min) continue;
     const score = value - d / 200;
     if (!best || score > best.score) best = { to: s, n, score };
@@ -978,11 +1010,13 @@ export function planPrize(terms) {
  * Where her squadron deploys, before the battle, unseen by the enemy: in line
  * ahead somewhere in its `zone`, most often along it and turned in toward the
  * enemy to bring her broadsides to bear, now and then standing straight for him;
- * under way at a speed of her own choosing.
+ * under way at a speed of her own choosing, off any shoal of the `land` and with water to sail in ahead of her.
  */
-export function planDeployment(ships, zone) {
+export function planDeployment(ships, zone, land = null) {
   if (!ships.length) return;
   const [flag, ...rest] = ships;
+  const ahead = (s) => ({ x: s.x + Math.cos(s.heading) * DEPLOY.ahead, y: s.y + Math.sin(s.heading) * DEPLOY.ahead });
+  const fair = (s) => afloat(s, land) && (!land || land.clearance(ahead(s).x, ahead(s).y, s.draught) > DEPLOY.offing);
   for (let tries = 0; tries < 80; tries++) {
     const side = Math.random() < 0.5 ? 1 : -1;
     flag.heading = Math.random() < 0.25 ? zone.facing + rand(-0.4, 0.4) : zone.facing + side * (Math.PI / 2 - rand(0.15, 0.8));
@@ -990,7 +1024,7 @@ export function planDeployment(ships, zone) {
     flag.x = p.x;
     flag.y = p.y;
     layAstern(flag, rest);
-    if (ships.every((s) => inZone(s, zone) && clearOf(s, ships))) break;
+    if (ships.every((s) => inZone(s, zone) && clearOf(s, ships) && fair(s))) break;
     if (tries === 79) layDefault(ships, zone);
   }
   for (const s of ships) s.inLine = false;

@@ -43,10 +43,11 @@ Controls work with touch, mouse or pen.
 ## How it plays
 
 * **Deploy.** Before the first turn each side places its ships anywhere in its own zone (the dashed box in its
-  colour), at any heading, with open water between the zones. Neither side sees where the other has placed his until
-  the battle begins: against the computer, it deploys before you do; two players each deploy behind the handover
-  screen. With more than one ship a side, they start in line ahead. A fleet formed while deploying falls into line
-  astern of its flagship at once, the whole line moved to fit in your zone if it must, all at one speed.
+  colour), at any heading. On the Shoals map there's nearly always a shoal between the zones, and there may be some in
+  them, where no ship can be placed that would lie aground. Neither side sees where the other has placed his until the
+  battle begins: against the computer, it deploys before you do; two players each deploy behind the handover screen.
+  With more than one ship a side, they start in line ahead. A fleet formed while deploying falls into line astern of
+  its flagship at once, the whole line moved to fit in your zone if it must, all at one speed.
 * **Plan.** Drag the gold ring (round the ghost ship) to where your ship will be at the end of the turn. It snaps to
   the nearest position she can reach. The pale fan shows everywhere you can reach this turn, the faint amber fan
   everywhere the **enemy** can.
@@ -119,16 +120,18 @@ The game remembers it.
   (53%). Oars never feel it. An arrow under the enemy's card, at the top right, always points the way it blows. While
   you plot her course, another arrow outside her ring points the same way, and a pale band on the ring marks the
   headings that would slow her.
-* **Shoals** (to begin with). Every map but deep sea has one to three **shoals** among the fighting, broad banks or
-  long, narrow bars of sand, all lying much the same way, some with rocks awash, with no land above water. A long
-  bar is broken by gaps deep enough for a ship of the line, and there is always deep water between the shoals and
-  any land for every ship to pass. Tap to turn it from **Shoals** (open sea with them) to **Island**, a tropic island
-  lying off the battle, beside the two fleets and clear of where they deploy (a reef and shallows, a beach, palms,
-  jungle and granite heights), then to **Islands**, a sea of three to five smaller ones about the battle with open
-  water between them, then to **Deep sea**, nothing but water, then back to Shoals. The map is made from its **chart**, a number shown beside it: the same chart always gives
-  the same land, shoals, rocks and field (where they lie and the bearing the fleets meet on), and, with **Wind** on, the same
-  wind. A number is a different map as shoals, an island and islands, though its shoals are the same. A new chart is drawn for each battle; type one (the
-  report names each battle's) to fight on it again, or tap the die for another. See **The island** below.
+* **Shoals** (to begin with). Every map but deep sea has **shoals** all over it, broad banks or long, narrow bars of
+  sand, all lying much the same way, some with rocks awash, with no land above water: about forty on open sea, half as
+  many among islands. A long bar is broken by gaps deep enough for a ship of the line, and there is always deep water
+  between the shoals and any land for every ship to pass, though some lie across the edge of the map, with no way
+  round that side. Tap to turn it from **Shoals** (open sea with them) to **Island**, a tropic island lying off the
+  battle, beside the two fleets and clear of where they deploy (a reef and shallows, a beach, palms, jungle and
+  granite heights), then to **Islands**, a sea of six to ten smaller ones about the battle with open water between
+  them, then to **Deep sea**, nothing but water, then back to Shoals. The map is made from its **chart**, a number
+  shown beside it: the same chart always gives the same land, shoals, rocks and field (where they lie and the bearing
+  the fleets meet on), and, with **Wind** on, the same wind. A number is a different map as shoals, an island and
+  islands, though much the same shoals lie in each. A new chart is drawn for each battle; type one (the report names
+  each battle's) to fight on it again, or tap the die for another. See **The island** below.
 
 ### Ships
 
@@ -317,9 +320,11 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
 * **Giving her up.** **Strike** in the crew orders offers three ways to do it, each needing a second tap, and none
   takes effect until the ships sail. **Strike colours** surrenders her. **Scuttle ship** sinks her (or settles her, in
-  the shallows) with everyone on a raft, prisoners too. **Burn ship** sets fires amidships that nobody will fight. Her crew stay at their posts and you
-  sail and fight her as usual, or send her hands across to another ship, until she blows up or sinks. To save her after all, move
-  **Fight fires** up in her crew orders.
+  the shallows) with everyone on a raft, prisoners too. **Burn ship** sets a fifth of her deck alight, and nobody will
+  fight the fires: a ship with guns blows up in the third turn, or soon after. Until then her crew stay at their posts
+  and you sail and fight her as usual, or send her hands off to another ship: all but her captain may go, and she
+  won't strike for want of them. If she's grappled to an enemy, the irons hold with nobody at them, and neither ship
+  can cast off. To save her after all, move **Fight fires** up in her crew orders.
 * **Running for it.** Every battle is fought inside the same square of sea, its edge a dashed line marked **Escape**
   with darker water beyond (draw the glass back to see it). A ship of either side whose middle sails off any edge
   gets clear away with everyone aboard and leaves the battle; until she may go, she's held at the edge. She can't go
@@ -329,12 +334,17 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 
 ### Fire
 
-Two things set a ship's deck alight: her own captain's order to burn her, and the burning wreckage of a ship blown up
-near her.
+Three things set a ship's deck alight: her own captain's order to burn her, the burning wreckage of a ship blown up
+near her, and a burning ship alongside.
 
 * **How it spreads.** Her deck is so many squares. A burning square may set light to those beside it, a little more
   readily down the wind than up it, until in about 8 seconds it has burnt through and is charred. Water in her hold
-  slows it: at 70% full it spreads far less, and at 90% or more hardly at all, so it may burn itself out.
+  slows it: at 70% full it spreads far less, and at 90% or more hardly at all, so it may burn itself out. (A ship
+  you've ordered burnt goes up in the third turn all the same: her people light more of her.)
+* **From ship to ship.** Two ships lying close alongside, within 2 units, grappled or not, may pass fire from one's
+  rail to the other's deck across from it, as if they were one deck. The danger builds the longer they lie together,
+  over about a turn; a ship sailing past at more than 2 knots doesn't catch. Keep clear of a burning ship, whoever's
+  she is.
 * **What it burns.** A gun, pump or wheel on a burning square is destroyed (pumps and wheel can be mended as usual).
   Canvas catches from the deck below it and goes very quickly, and the mast after it: a mast burnt down is a mast
   lost, with one jury mast to replace it, as if it had been shot away.
@@ -466,10 +476,10 @@ afloat, wherever she lies.
 * **Grappling.** Four hands take the irons and wait at the rail where the ships will meet. When the gap is down to 20
   units and the ships aren't passing faster than 20 units a second, they throw. The lines haul in at 4 units a second
   and pull only when taut, so a grappled ship can still ram. Once the hulls meet, the two ships make one way between
-  them (the heavier having the more say) and lose 2.5 speed a second until they lie still (about two turns from sailing speed). Lashed, a ship answers
-  her helm at 40% of her usual rate.
+  them (the heavier having the more say) and lose 2.5 speed a second until they lie still (about two turns from
+  sailing speed). Lashed, a ship answers her helm at 40% of her usual rate.
 * **Holding on.** The ships stay lashed while any grappler of either ship holds a line with his captain's order to.
-  Turn **Grapple** off to cast off; if the enemy's grapplers are still holding, you stay lashed until they cast off or
+  Turn **Grapple** off to cast off (not from a ship her captain is burning); if the enemy's grapplers are still holding, you stay lashed until they cast off or
   are cut down.
 * **Crossing.** Within 2½ units, the boarding party leaps across where the hulls are nearest. Further off, up to 10 units,
   they go to the grappling ropes and climb across, hanging beneath by hands and heels, one behind another. How
@@ -518,18 +528,20 @@ afloat, wherever she lies.
 ### Sending hands across
 
 * **Transfer** (**X**), then tap any other ship: one of yours, an enemy that has struck, or an enemy. Not one of yours
-  that has struck: she has given her word, and can't be manned again until the enemy takes her. The sheet shows both ships'
-  hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship keeps
-  at least 5 hands, or one more than she'd strike at if that's more. A struck ship needs as many aboard to be taken,
-  and your men already aboard her, or held in her hold, count. The order is carried out when you set sail; tap the
-  same ship again to change or remove it. A ship can have at most 3 parties away at once, and your side no more
-  boats away than it has ships still fighting (boats already away when you lose a ship carry on).
+  that has struck: she has given her word, and can't be manned again until the enemy takes her. The sheet shows both
+  ships' hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship
+  keeps at least 5 hands, or one more than she'd strike at if that's more (one you've ordered burnt, only her
+  captain). A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
+  count. The order is carried out when you set sail; tap the same ship again to change or remove it. A ship can have
+  at most 3 parties away at once, and your side no more boats away than it has ships still fighting (boats already
+  away when you lose a ship carry on).
 * **Getting there.** Within 6 units of her, they leap or climb across by ropes. Further off they take a boat, which pulls straight
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
-* **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free; a boat reaching
-  her with more keeps the rest, lying to beside her until you send it on.
+* **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free. You can send
+  more: they go by boat, however near she is, and those she can't take stay in it, lying to beside her until you send
+  it on.
 * **Arriving.** Hands sent to one of your ships join her crew. On an enemy that struck, they take possession of her, and her people go
   below as prisoners however many they are. On an enemy still fighting, or a ship of yours the enemy holds, they
   board her and fight for her. That's a gamble, so Send asks twice: her guns and muskets play on them all the way,

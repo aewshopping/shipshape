@@ -279,7 +279,8 @@ code is expected to match it.
 * **Fire** (`fire.js`, `FIRE`, `BLAST` and `SCUTTLE` in `config.js`; the pictures in `fireArt.js`). `board.blaze` is a
   `Blaze` (null until she's first alight, so a battle with no fire runs exactly as it did; `board.fire` is the guns'):
   a grid of squares (`FIRE.cell`) laid on her plan, each `lit`, `burnt` (charred), with `fuel`, `wet` (throws taken) and
-  `mend`. It starts only from `burn` orders and blast debris (`ignite`, `setAlight`). `Ship.step` runs `board.burn` each
+  `mend`. It starts only from `burn` orders, blast debris and a burning ship within
+  `FIRE.leap` (`Combat.#firesLeap`: a lit square at her rail lights the squares across from it as `Blaze.step` does those beside it, the readier the longer the two have lain together, `FIRE.beside`, and never while one passes the other faster than `FIRE.passing`; event `caught`) (`ignite`, `setAlight`). `Ship.step` runs `board.burn` each
   step: `Blaze.step` spreads it (`spread` a second a neighbour, `corner` for a diagonal one, leaned by `wind`, cut by `damped`, the
   water in her hold), then gear on a burning square goes (`gear`), canvas and masts catch from the deck at their foot
   (`#burnMast`, never set alight directly; a mast that falls by it, or alight, is `charred`: drawn black, with no canvas), and `#burnMen` deals with a man whose square is burning. `#fireSlots` makes
@@ -296,14 +297,18 @@ code is expected to match it.
   The water in her hold damps the spread alike all over her deck, wherever it's drawn. A ship `settled` has `board.awash`
   set: `Blaze.drown` puts out every square at once and nothing on her deck will light, her magazine is wet and her masts
   stop burning, but canvas already alight burns on. `blaze.fuse`
-  runs once `share` reaches `FIRE.magazine` and she has `board.powder` (any gun); then `Combat.explode`:
+  runs once `share` reaches `FIRE.magazine` and she has `board.powder` (any gun), and always runs out in the turn it
+  began (`Combat.update`); the turn then waits for her to go down (`fireworks.blowing`, in `game.frame`; the rules stand still); then `Combat.explode`:
   `boarding.blowUp` picks the survivors, `ship.explode()` (`exploded`, counted long sunk: no wreck), `#blasted` treats ships
   close by as rammed by her, and a dice roll a square starts fires within `BLAST.debris` × `burst` (her size). The falling
   wreckage is only for show and decides nothing. Without powder she's `gutted` at 90% and fills. `board.condemned` (burnt by
-  order, `firefighters` still last) has no firefighters nor deck menders, and `#rekindle` lights her again if it dies
-  down, so a burn order always ends her; moving the duty up, or a new captor, calls it off. The AI (`ai.js`) keeps clear of a ship afire
-  (`peril`, `heat`), and may burn a beaten ship and run her at the enemy.
-  Events: `setAlight`, `scuttling`, `burnt`, `leapt`, `burned`, `magazine`, `exploded`, `debris`, `blasted`, `abandoned`.
+  order, `firefighters` still last) has no firefighters nor deck menders, and `#feed` lights her again if it dies down, so a burn order always ends her;
+  it lights `FIRE.set` of her deck, then `#feed` steadily more while the water in her hold damps the spread (`kindled`, `FIRE.soaked`), and the
+  fire can't reach her powder until the third turn (`FIRE.train`). She doesn't strike for want of hands, may send off all but her captain, and any line between her and the other
+  side holds by itself (`link.fast`, refreshed to `GRAPPLE.fast`; nobody is told off to it, and `ropes` draws it with nobody there); moving the duty up, or a new captor, calls it off. The AI (`ai.js`) keeps clear of a ship afire
+  (`peril`, `heat`) and out of reach of its flames, casts off from one well alight and throws no irons at one. By the owner's choice it knows nothing of fireships: it never burns a ship, and with
+  her deck alight neither runs an enemy aboard nor throws her irons.
+  Events: `setAlight`, `caught`, `scuttling`, `burnt`, `leapt`, `burned`, `magazine`, `exploded`, `debris`, `blasted`, `abandoned`.
   A ship's `Scorch` (in her `ShipArt`; `mind` keeps it up out of sight too) stamps the charring, flames (among her men,
   nearer over further) and burning canvas; the battle's `Fireworks` holds the smoke (`SMOKE_MAX` for all of them) and each
   `Blast`, whose pieces are the ship's own picture broken in two. `lab/fire.html` is a bench on the same rules and
@@ -363,14 +368,13 @@ code is expected to match it.
   possession of a struck ship (`#capture`) whatever her numbers. Guns fire at a boat only when no ship bears
   (`Combat.#atBoats`, at most `gunsAt` guns a boat); a ball through her goes to `boatHit`, which kills men and may
   sink her (survivors to a raft). **Berths** (`berthsFree`: `stats.berths` less her own people alive and
-  not held, and anyone else on her deck; none on a ship built without them, such as `SHIP`'s headless defaults) cap
-  what a friend still fighting takes: `transferTerms` (`room`, `why` 'berths'), a raft's castaways of her side
+  not held, and anyone else on her deck; none on a ship built without them, such as `SHIP`'s headless defaults) cap what a friend still fighting takes: `transferTerms` (`room`; a
+  bigger party may be sent, but by boat however near she is, `by(n)`, `op.crowded`), a raft's castaways of her side
   (`#drift`; the rest go in a boat `#lieTo` puts over beside her) and a boat alongside (`#alongside`; the rest stay in
   her, `noBerths`). A boat lying to is an op with `to` null: `#row` lets her way die and only `retarget` (the player's
   New target, `ai.planBoats` for the computer's side) or an enemy touching her moves her on. Events: `transfer`,
   `boatAway`, `boatHit`, `boatSunk`, `boatFouled`, `boatTurned`, `boatBack`, `boatHome`, `noBerths`, `transferred`
-  (`boarding` if they went in as boarders), `rescued` (`boat`: how many went in one). The AI sends hands in
-  `ai.planTransfers` (boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI, Transfer
+  (`boarding` if they went in as boarders), `rescued` (`boat`: how many went in one). The AI sends hands in `ai.planTransfers` (all it can to a consort, berths or no, from a ship ordered burnt or made fast to one; boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI, Transfer
   (`game.startTransfer`) rings the ships she may send to (`picking`, `#drawTransfers`); a tap opens the sheet
   (`ui.showSheet`: both ships' crews side by side, chips that open each one's condition panel, `#zoom`); a tap on her
   boat while planning offers New target (`#openBoat`, `#pickFor`, then `#openRedirect`: all her men go).
@@ -489,25 +493,26 @@ code is expected to match it.
   arcs or rings, not tappable, not framed). `#grab` routes to `#deployGrabAt` (the knob turns her, and its distance
   ahead of her stem on the screen, `#knobReach`: `KNOB_IN` stopped to `KNOB_RUN` more at full, sets her starting
   speed, `#startWay`, a fleet all at its slowest's share; her hull moves her, `#deployDrag`, her formed fleet with
-  her), and a ship may lie only wholly in her zone (`inZone`) and `DEPLOY.clear` off her consorts (`clearOf`). A
+  her), and a ship may lie only wholly in her zone (`inZone`), `DEPLOY.clear` off her consorts (`clearOf`) and
+  `afloat`, off any shoal there (her sounding line shows while she's placed). A
   fleet formed (`#formLine`) is laid astern of her flagship by `fitLine`, moved the least it must (in `fitStep`
   steps, on her heading, else along the zone or across its corners) to lie in the zone clear of the rest, or left as
   it was with a notice. The computer starts its ships at `DEPLOY.way` of their best. **Ready** (`#endDeploy`) shows
   every ship, resets each fleet's wake and begins turn 1.
 * **Escape** (`MAP` in `config.js`). Every battle is fought inside the same square, `MAP.half` each way from the
-  middle of the field (the zones are laid about it), big enough for the largest squadrons' zones with sea room
-  behind; `edgeGap(x, y)` is how far a point lies inside its edge (negative off it). `Combat.#fate` lets a ship
-  fighting for her own team go (`#clearAway`: her middle off any edge, no line on her, no enemy standing on her
-  deck, none of her people crossing between ships or on another deck; a boat of hers away doesn't hold her, and a boat
-  making for her turns back, `#bound`/`#haven`) by `ship.escape()`: `escaped`, `alive` false, `side` null.
-  `Combat.update` drops her from every ship it works on, she no longer steps, her men count for nothing (`strength`)
-  but those still in a boat or on a raft, her view is `gone` and she's out of `#inTheFight`, so a side with nothing
-  else left has lost. Event `escaped`; the report's fate `escaped`. A ship off the edge that may
-  not go yet is held on it, her way off it taken away (`#atEdge`); boats and rafts stop at it too, and `placeIsland` and
-  `placeIsles` keep the land inside it. The AI runs for the edge only when it has no guns and too few hands to board (`RUN`),
-  and otherwise keeps well clear of it (`keepOff`: `KEEP_OUT`, `STAY`, and `ENTER` for a move that would carry her
-  off). `#drawEdge` draws it the whole battle, over sea and land: a dark wash beyond, a dashed line, and **Escape**
-  just inside each edge in sight.
+  middle of the field (the zones are laid about it), big enough for the largest squadrons' zones with sea room behind;
+  `edgeGap(x, y)` is how far a point lies inside its edge (negative off it). `Combat.#fate` lets a ship fighting for
+  her own team go (`#clearAway`: her middle off any edge, no line on her, no enemy standing on her deck, none of her
+  people crossing between ships or on another deck; a boat of hers away doesn't hold her, and a boat making for her
+  turns back, `#bound`/`#haven`) by `ship.escape()`: `escaped`, `alive` false, `side` null. `Combat.update` drops her
+  from every ship it works on, she no longer steps, her men count for nothing (`strength`) but those still in a boat
+  or on a raft, her view is `gone` and she's out of `#inTheFight`, so a side with nothing else left has lost. Event
+  `escaped`; the report's fate `escaped`. A ship off the edge that may not go yet is held on it, her way off it taken
+  away (`#atEdge`); boats and rafts stop at it too, and `placeIsland` keeps a lone island inside it (the islands of a
+  sea of them, and the shoals, may lie across it, with no way round that side). The AI runs for the edge only when it
+  has no guns and too few hands to board (`RUN`), and otherwise keeps well clear of it (`keepOff`: `KEEP_OUT`, `STAY`,
+  and `ENTER` for a move that would carry her off). `#drawEdge` draws it the whole battle, over sea and land: a dark
+  wash beyond, a dashed line, and **Escape** just inside each edge in sight.
 * **Fleets** (`fleet.js`, `FLEET` in `config.js`). `game.lines[team]` holds a side's `Line`s: one to begin with,
   more by the card's **+ Add a fleet** (`#addFleet`), at most one for each two ships afloat (`#mostFleets`,
   `#buckets`): a `flag` and the `ships` astern in order. Formed (`formed`: a flag and one more), the
@@ -618,7 +623,7 @@ code is expected to match it.
   (the owner's choice, whatever the battle's weather). It's painted a pixel of art to a pixel of canvas, about `ACROSS` over
   the screen's shorter side, and scaled up whole by the page (`--art`, CSS pixels to a pixel of art, which the Start
   plank, `paintPlank`, uses too). `#paint` draws the sky and each ship once a size on `Sheet`s of palette
-  numbers (`PAL`, from `COLOURS`); each frame (`FPS`, 12 a second, about 2 ms) `#draw` lays
+  numbers (`PAL`, from `COLOURS`); each frame (`FPS`, 12 a second, about 2 ms; the sea on a slower clock of its own, `SEA_PACE`, `STAR_PACE`) `#draw` lays
   them together with what stirs (`#moving`: flags, lamps, stars) and `#drawSea` makes the water from the same
   sheets upside down about their waterlines, so anything added to them is reflected of itself. A wide screen has the
   ship to the left and the name and Start clear of her masts (`middle`, `--title-x`), a tall one the name over her. It
@@ -641,8 +646,9 @@ code is expected to match it.
   ship: every ship afloat is always seen, and land only stops shot and hulls. The land
   (`settings.terrain`) comes from its **chart code** (`game.chartCode`, `settings.chart`) read as a kind of map
   (`game.chartKind`, `KINDS`: one `island`, or a sea of `islands`; `recipesOf(code, kind)`, one recipe an island).
-  One island's recipe is `recipeOf(code)`; a sea of them has three to five (`ISLES`, their number from the `isles`
-  stream), each made by the same `islandRecipe` in a smaller `FORMS.isle` from streams of its own (`isle1:shape`...),
+  One island's recipe is `recipeOf(code)`; a sea of them has three to five and three to five islets besides
+  (`ISLES`, their numbers from the `isles` stream), each made by the same `islandRecipe` in a smaller form (`FORMS.isle`,
+  `FORMS.islet`) from streams of its own (`isle1:shape`..., `islet1:shape`...),
   so every code made before keeps its one island bit for bit. `recipeOf(code)` turns it,
   through runs of numbers of its own (`seeded`, `streamOf(code, feature)` in `util.js`, never `Math.random`), into a
   recipe (the bank's `lobes`: a main swell, arms, bays and cays; how ragged the coast; how thick the rocks; the
@@ -650,8 +656,8 @@ code is expected to match it.
   keep it so (no `Math.exp`, trigonometry or `Math.hypot` deciding anything in a new recipe; a new feature draws from
   a stream of its own, and a change that alters old codes' islands bumps `CHART_VERSION`). The code also lays out the
   field (`game.placing`: the bearing the zones lie on, then `placeIsland`, or `placeIsles` for a sea of them: the
-  first beside the battle as one island is, the rest scattered near the fighting, then further out, each clear of
-  the zones, inside the map's edge and `PASSAGE` from the others, or left out with no room; then the shoals,
+  first beside the battle as one island is, the rest scattered near the fighting, then anywhere on the map, even across its
+  edge, the islets anywhere from the first, each clear of the zones and `PASSAGE` from the others, or left out with no room; then the shoals,
   `placeShoals`) and the wind (`windOf`, its own stream),
   so it's the same battle to fight again. Batteries ashore, when they come, are forces, not terrain: never part of the
   recipe or the code (`PLANS/terrain.md`).
@@ -702,23 +708,31 @@ code is expected to match it.
   `sailingDistance` is the straight line wherever `clear` (on open water always, so duels there reckon as before),
   else the field's. `evaluate` reads it through `apartAsSailed`, which, with land between them or out of range,
   adds `WAY_AIM` a radian off the way to him (down the field, or at him) and `WAY_STEERAGE` a unit short of
-  steerage way, as a ship lining up does: lying stopped with the way astern, she'd never come round. The hunt,
+  steerage way, as a ship lining up does: lying stopped with the way astern, she'd never come round. (Weighing a turn at a time she may still judge every
+  move worse than lying there, so `getUnderWay` makes a ship stopped with no gun bearing for `STIR_AFTER` turns gather way.) The hunt,
   `closeWith` and `alongside` read `sailingDistance` too, and the run for the edge (and a peaceable ship's lean)
   `sailToEdge`. Boats pull round
   it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch or ground (`setPlan`'s `land`).
   **The painted island** is `land.js`: each island made from its survey at first need (`buildMap`, a step at a
-  time between frames; kept by the survey's `key` while in play, `keepOnly`; `onRelight` drops them; a `Land` draws
+  time between frames, one island at a time, the nearest to the view first, `makeNext`; kept by the survey's `key` while in play, `keepOnly`; `onRelight` drops them; a `Land` draws
   one island or a sea of them, its `isles`, and their tiles share one `pool`, `TILES_KEPT` for all of them together;
   the trees and rocks, `spritesOf`, are painted once a light for every island), and drawn over the sea through a camera shifted into its
   frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. **Shoals**
-  (`CHART_VERSION` 4): every chart code also lays one to three shoals with no land (`shoalsOf`, `SHOALS`; each an
+  (`CHART_VERSION` 5): every chart code also lays about forty shoals with no land, or the first half of them (`among`)
+  on a map with islands (`shoalsOf`, `SHOALS`; each an
   island's recipe, a broad bank, `bankLobes`, or by its `form` stream a long bar, `barLobes`, a curved chain of narrow
   swells in pieces of a few with a gap between, each gap checked to leave a `channel` deeper than any draught by
   `clear`, `gapsClear`, else redrawn; all lying near the chart's `set`, from its `shoals:set` stream, `turned` off it
   by up to `veer`/`veerBar`; raised to stand from a sea floor `foot` deep, below `OPEN` so its bank ends, sunk so its crest lies `crest`
-  deep, `under` capping it below the surface, from runs of their own, `shoal1:shape`...; `surveysOf(code, 'shoals')`), placed by `placeShoals` (stream
-  `shoals:place`, so the islands lie where they did) clear of the zones and `SHOAL_PASSAGE` of water deeper than any
-  draught from every other bank, so every ship has a way through. `layLand` lays the land and shoals for `game.js`
+  deep, `under` capping it below the surface, from runs of their own, `shoal1:shape`...; `surveysOf(code, 'shoals')`, `'fewer shoals'`), placed by `placeShoals` (stream
+  `shoals:place`, so they never move the islands), every other one near the middle and the rest all over the map and
+  across its edge (`SHOAL_SCATTER`), `SHOAL_PASSAGE` of water deeper than any
+  draught from every other bank and, among islands, clear of the zones; on the Shoals map (`ships` given) the first lies
+  between the zones if it can (it nearly always can) and the rest may lie in them, but off every ship as `layDefault`
+  laid her and the water ahead of her (`DEPLOY.offing`, `ahead`), so the default lay is always afloat. So every
+  ship has a way through but round one on the edge. So many must be cheap: a shoal is charted every two
+  units, `mostAt` (the highest a recipe could stand at a point) passes over the open sea about it without its noise, and
+  `Archipelago.clearance` skips any whose box lies further off than the nearest found. `layLand` lays the land and shoals for `game.js`
   (an `Archipelago` whenever there's more than one); a shoal is simply an island with no land (no coast, trees or
   granite, its box for draught 0 empty), so everything else takes it as it is. Kedging and towing (deferred) aren't
   built.
@@ -847,20 +861,25 @@ There is no test suite. Check changes in two ways.
      half the time, a sloop 1 in 3 and a frigate 1 in 4 (30 duels each), and a fluyt from a sloop always and from a
      frigate 9 times in 10 (with the old escape zones the frigate ran her down, in about 40 turns); a gunboat can't
      catch a fluyt. Two peaceable ships never fight, so such a battle is never decided;
-   * among a sea of islands (frigates, AI against AI, a chart a battle): a duel lasts about 25 turns, against
-     about 26 on open sea (in that harness) and 26 by one island, and about 1 in 18 is still undecided after 60 turns,
-     as on open sea (1 in 14 there: two battered ships out of range). Before the way round (`navigate.js`) it was 29
-     turns and 1 in 6, both ships whole with an island between them, or one lying stopped with her head to the
-     land. Eight a side, about 40–50 turns (60, all undecided, before). Planning a turn for 16 ships among islands
-     costs no more than before (a field is about 4 ms on a desktop). No ship stays wedged, a ship strikes the shore
-     only now and then, and a sim step costs no more. With the shallows, which keep a deep ship further off (her own
-     fields by draught), about the same (25–28 turns, 1 in 15 to 20 undecided); the AI takes the ground in about 1
-     duel in 30 and never settles, and a sim step costs about 5% more among islands (nothing on open sea, where a
-     seeded run is unchanged);
+   * among a sea of islands (frigates, AI against AI, a chart a battle): a duel lasts about 25 turns, against about 26
+     on open sea (in that harness) and 26 by one island, and about 1 in 18 is still undecided after 60 turns, as on
+     open sea (1 in 14 there: two battered ships out of range). Before the way round (`navigate.js`) it was 29 turns
+     and 1 in 6, both ships whole with an island between them, or one lying stopped with her head to the land. Eight a
+     side, about 40–50 turns (60, all undecided, before). Planning a turn for 16 ships among islands costs no more
+     than before (a field is about 4 ms on a desktop). No ship stays wedged, a ship strikes the shore only now and
+     then, and a sim step costs no more. With the shallows, which keep a deep ship further off (her own fields by
+     draught), about the same (25–28 turns, 1 in 15 to 20 undecided); the AI takes the ground in about 1 duel in 30
+     and never settles, and a sim step costs about 5% more among islands (nothing on open sea, where a seeded run is
+     unchanged). With shoals all over every map and more islands, duels last about as long (17–25 turns between
+     frigates, 25–30 between ships of the line) and are undecided about as often as in deep water (about 1 in 12); the
+     AI grounds in about 1 duel in 60, and a plan costs it about twice what it does with fewer shoals (12 ms a ship at most on
+     average). On the Shoals map, with a shoal between the zones, about 1 frigate duel in 6 is undecided after 60 turns
+     (1 in 10 in deep water in the same harness), battered ships still at it, none lying idle;
    * fire (frigate as built, no enemy): 40 hands put out one burning square in under a turn, three in about 2 and six in
      about 5 (losing 15% of the deck); 20 hands against three take 9 and lose about 30%; 12 against three lose about 70%, and
      8 blow up about 1 time in 3. Ten carpenters relay about 3 squares a second. Ordered burnt, every
-     armed hull blows up, in 2 to 7 turns; a rowing boat or trawler sinks in 5 to 9. In 9 to 18 s the flames reach
+     armed hull blows up, about 9 times in 10 in the third turn and nearly always by the fifth (waterlogged, always in the third), with about 96% of her people alive at the end of the first
+     and 70% at the end of the second; a rowing boat or trawler sinks in 5 to 9. In 9 to 18 s the flames reach
      about half as far again down the wind as up it, and burn no more for it. A frigate blowing up 2 units off
      another starts about 11 fires, kills about 14 and strikes as a ram of 0.6; at 25 units about 5 fires; past 60, none;
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second

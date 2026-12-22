@@ -4,11 +4,11 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, BLAST, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, BLAST, FIRE, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { sounding } from './chart.js';
-import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, edgeFace, toLocal, beyondShot } from './hitbox.js';
-import { burst } from './fire.js';
+import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
+import { burst, damped } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 import { Boarding, handsAtHome } from './boarding.js';
 
@@ -214,6 +214,8 @@ export class Combat {
     this.aims = new Map(); // firing ship and her target -> [{ off, t }]: where her guns have lately aimed on her
     this.waiting = new Map(); // gun -> { target, since }: when it first bore on her but held for a fresh spot
     this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
+    this.leapDue = 0; // seconds until fire may next leap from one ship to another
+    this.beside = new Map(); // two ships' ids -> seconds they have lain close alongside, one of them afire
     this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
   }
 
@@ -223,6 +225,7 @@ export class Combat {
     this.events.length = 0;
     this.aims.clear();
     this.waiting.clear();
+    this.beside.clear();
     this.boarding.reset();
   }
 
@@ -251,7 +254,12 @@ export class Combat {
     this.#ashore(ships, false);
     this.#fate(ships);
     this.#atEdge(ships);
-    for (const s of ships) if (s.board.blaze?.fuse <= 0 && !s.sinking && s.board.blaze.fuse !== null) this.explode(s, ships);
+    this.#firesLeap(dt, ships);
+    // A magazine the fire has reached goes up in the same turn, however little of it is left.
+    for (const s of ships) {
+      const fuse = s.board.blaze?.fuse ?? null;
+      if (fuse !== null && !s.sinking && (fuse <= 0 || s.turnTime >= TURN_TIME - SIM_STEP / 2)) this.explode(s, ships);
+    }
   }
 
   /** Each ship's enemies still fighting, nearest first (`ship.foes`, and the nearest, `ship.foe`). */
@@ -529,6 +537,55 @@ export class Combat {
     }
   }
 
+  /**
+   * Fire leaps from a burning ship to one touching her, or as good as (`FIRE.leap`): each burning square at her rail may
+   * set light to the squares of the other's deck across from it, just as to those beside it on her own (`Blaze.step`),
+   * a little the readier down the wind, and the slower for the water in the hold of the ship it leaps to. It takes
+   * lying alongside: a ship sailing by doesn't catch, and the danger builds the longer they lie together.
+   */
+  #firesLeap(dt, ships) {
+    this.leapDue = Math.max(0, this.leapDue - dt);
+    if (this.leapDue > 0 || !ships.some((s) => s.board.blaze?.alight)) return;
+    this.leapDue = FIRE.beat;
+    const reach = FIRE.cell * 1.3 + FIRE.leap; // from the middle of one square to the middle of the other, at the widest
+    const there = (s) => !s.sinking && !s.escaped;
+    for (const s of ships) {
+      if (!there(s) || !s.board.blaze?.alight) continue;
+      for (const o of ships) {
+        if (o === s || !there(o)) continue;
+        const pair = `${s.id}>${o.id}`;
+        const v = s.velocity;
+        const u = o.velocity;
+        if (o.board.awash || hullsApart(s, o, FIRE.leap) || Math.hypot(v.x - u.x, v.y - u.y) > FIRE.passing || hullGap(s, o).dist > FIRE.leap) {
+          this.beside.delete(pair);
+          continue;
+        }
+        const lain = (this.beside.get(pair) ?? 0) + FIRE.beat;
+        this.beside.set(pair, lain);
+        o.board.deckSquares();
+        const F = o.board.blaze;
+        const fresh = !F.alight;
+        const rate = FIRE.spread * FIRE.beat * damped(o.floodFrac) * Math.min(1, lain / FIRE.beside);
+        const caught = [];
+        for (const c of s.board.blaze.lit) {
+          if (!c.side) continue;
+          const from = toWorld(s, c.x, c.y);
+          const l = toLocal(o, from.x, from.y);
+          const q = F.cellAt(l.x, l.y);
+          if (Math.hypot(q.x - l.x, q.y - l.y) > reach) continue;
+          const to = toWorld(o, q.x, q.y);
+          // The wind is known by where it blows from.
+          const lean = s.wind == null ? 1 : 1 - FIRE.wind * Math.cos(Math.atan2(to.y - from.y, to.x - from.x) - s.wind);
+          if (Math.random() < rate * c.v * lean) caught.push(q);
+          for (const [n] of q.next) if (n.side && Math.random() < rate * c.v * lean * FIRE.corner) caught.push(n);
+        }
+        let fires = 0;
+        for (const q of caught) if (o.board.ignite(q.x, q.y)) fires++;
+        if (fires && fresh) this.events.push({ type: 'caught', ship: o, by: s, x: o.x, y: o.y });
+      }
+    }
+  }
+
   /** The blast of `by` strikes a ship lying near her, `force` (0-1) of what it would alongside: the rules of a ram, dealt by the air and sea. */
   #blasted(o, by, gap, force) {
     const dx = gap.pb.x - gap.pa.x || o.x - by.x;
@@ -584,7 +641,8 @@ export class Combat {
       if (this.#founders(s)) {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
-      } else if (handsAtHome(s) <= s.board.strikeAt) {
+      } else if (handsAtHome(s) <= (s.board.condemned ? 0 : s.board.strikeAt)) {
+        // (Burning by her captain's order, she's meant to be left: she fights on while there's a man aboard.)
         // With the enemy alongside or aboard, she is carried and her people made prisoner
         // (even by boarders whose own ship has gone down under them).
         const by = ships.find((o) => o !== s && o.team !== s.team && (o.alive || o.sinking) && this.boarding.boardedBy(s, o));

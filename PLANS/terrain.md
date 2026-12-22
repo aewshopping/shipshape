@@ -204,17 +204,19 @@ names both.
 
 * **Each island its own recipe.** A sea has three to five islands (`ISLES`, from the code's `isles` stream), each made
   by the one island-maker (`islandRecipe`) in a smaller form (`FORMS.isle`: about a third to half the reach of a lone
-  island, fewer cays) from runs of its own (`isle1:shape`...). The lone island draws from the runs it always did, so
+  island, fewer cays) from runs of its own (`isle1:shape`...). (Since `CHART_VERSION` 5, three to five islets as well,
+  `FORMS.islet`, half that size again.) The lone island draws from the runs it always did, so
   every code made before keeps its island bit for bit (checked against 300 codes and `CLASSIC`), and no
   `CHART_VERSION` was needed.
 * **Each charted on its own.** An island is charted in its own fitted frame (19 ms on median, 69 at most), so a sea
   costs what its land does, never the sea between: the map's square is never charted whole. `surveysOf(code, kind)`
   keeps the last two charts made.
-* **Laid by the code.** `placeIsles` lays the first beside the battle as a lone island is, and scatters the rest from
-  the code's `place` stream: near the fighting first, then further out, each clear of every deployment zone, inside the
-  map's edge and with `PASSAGE` (70 units) of open water to the next. One with no room is left out, the same way every
-  time. With hard shores only, open water round every island means there's always a way through; the flood-fill
-  passage check is still wanted once shoals and draught come.
+* **Laid by the code.** `placeIsles` lays the first beside the battle as a lone island is, and scatters the rest
+  from the code's `place` stream: near the fighting first, then further out, each clear of every deployment zone and
+  with `PASSAGE` (70 units) of open water to the next. (At first inside the map's edge; since `CHART_VERSION` 5 one
+  may lie across it, the owner's call: no way round that side makes it more interesting.) One with no room is left
+  out, the same way every time. With hard shores only, open water round every island means there's always a way
+  through; the flood-fill passage check is still wanted once shoals and draught come.
 * **The rules see one land.** An `Archipelago` holds an `Island` for each and answers every question an `Island` does
   (`height`, `top`, `ground`, `screened`, `touches`, `clearance`, `far`), asking only those near, so combat, boarding,
   boats, rafts, the plotted course and the AI work unchanged. A sim step costs no more than on open sea.
@@ -256,10 +258,10 @@ rejects her at once, like `hullsApart` does for pairs, so a fleet in open water 
 **Where the bottom comes from.** The bottom's kind is a layer of the recipe, drawn from a stream of its own
 (`streamOf(code, 'bottom')`): coral and sand under a tropic island's shallows, mud in a bay, rock round the
 skerries. Shoals out in open water (a sandbank awash, a bar across a bay) are features drawn from their own stream
-too, so they never move a code's coast. Both are a new version of the chart (the shoals came as `CHART_VERSION` 2 to 4): a code made before
-keeps its island, and a typed code with no version reads as the first. A code promises the same chart, not the same
-rules: once ships draw water, an old island's shallows ground them too, as a frigate's new rule would change any
-battle.
+too, so they never move a code's coast. Both are a new version of the chart (the shoals came as `CHART_VERSION` 2 to
+5): a code made before keeps its island, and a typed code with no version reads as the first. A code promises the
+same chart, not the same rules: once ships draw water, an old island's shallows ground them too, as a frigate's new
+rule would change any battle.
 
 (The table and what follows are the first design. As built: there's no mud yet, only sand and rock; and she always
 gets off by working round, never by lightening: see **The shallows, as settled with the owner**.)
@@ -541,9 +543,10 @@ charting in tiles.
    * **her draught is her class's, always**: heaving guns never lifts her and flooding never sinks her deeper, so
      each painted line means one thing; her hold full, she settles inside the next line out, and pumped down to
      `GROUND.refloat` she floats; the fluyt draws as a brig does (built flat for shoal waters);
-   * every chart code lays one to three shoals among the fighting, banks or bars, all near one set; a bar runs at
-     most about 150 units unbroken, a longer one in pieces with a channel a ship of the line passes through, and every
-     shoal has water deeper than any draught between it and the rest, so no ship is ever walled off;
+   * every chart code lays shoals, banks or bars, all near one set (one to three among the fighting at first; now
+     about forty all over the map, half as many among islands: see 7); a bar runs at most about 150 units unbroken,
+     a longer one in pieces with a channel a ship of the line passes through, and every shoal has water deeper than
+     any draught between it and the rest, so no ship is ever walled off;
    * the shallowest water shows only a little of the sand beneath (`SEEN`), so a shoal never looks like dry land.
 
    Measured (AI duels by an island and among islands, frigates, sloops, gunboats and ships of the line): battles last
@@ -567,10 +570,10 @@ In the order I'd take them, the first two small and the rest larger:
 
    Measure: sloop against frigate and fluyt against frigate with a bar between them, against open sea (how often the
    small ship gets clear away, how often the frigate takes the ground).
-7. **A busier sea of shoals.** The default map is now open sea with the chart's one to three shoals (`'shoals'`, built,
-   the owner's call: every map has shoals unless **Deep sea** is chosen). A further kind could lay more (four to
-   seven) over the whole field, with the same rules of passage: nearly free, as the recipe-maker is `shoalsOf` and
-   the placing `placeShoals`. A good map for the draught classes to tell, with no land to hide behind.
+7. **A busier sea of shoals.** Built (`CHART_VERSION` 5), not as a further kind but as the maps there were, at the
+   owner's call: the Shoals map has about forty shoals over the whole field and across its edge, with the same rules of
+   passage, nearly always one between the deployment zones and some in them, and the maps with
+   islands the first half of the same ones.
 8. **The bottom as a layer, and mud.** Today the bottom is sand, or rock where the coral grows thick or about a
    skerry. Make it a layer of the recipe (`bottom` stream): mud in a bay's lee and on the inner side of a bar, where
    she sticks soon but is never hurt (`GROUND.brake.mud`, high; no strain), sand on the outer banks, rock and coral as

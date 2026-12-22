@@ -483,6 +483,11 @@ export class Fireworks {
     return this.smoke.length > 0 || this.blasts.some((b) => !b.over);
   }
 
+  /** Whether a ship blown up has yet to go down. */
+  get blowing() {
+    return this.blasts.some((b) => b.blown && b.sunk < 1);
+  }
+
   /** Which way the wind carries the smoke, in radians on the map. */
   blow(angle) {
     this.wind = angle;
@@ -550,7 +555,7 @@ export class Fireworks {
     this.smoke.length = n;
     for (const b of this.blasts) b.step(dt);
     this.blasts = this.blasts.filter((b) => {
-      const done = b.over || (!b.blown && b.ship.sinking && !b.ship.exploded); // the sea reached her magazine first
+      const done = b.over || (!b.blown && !b.ship.exploded && (b.ship.sinking || b.ship.board.blaze.fuse === null)); // the sea reached her magazine first
       if (done) b.retire();
       return !done;
     });

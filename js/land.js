@@ -836,6 +836,7 @@ function stampAll(ctx, cam, list, dpr, shadow) {
 // a pixel, so it's painted into the tiles too, still; closer in it's drawn live over them. While the player pinches,
 // the tiles he had are drawn stretched, and new ones are painted once the glass settles.
 const TILE = 256;       // screen pixels a side
+const PAINT_MS = 5;     // milliseconds a frame may spend painting tiles
 const TILES_KEPT = 96;  // tiles kept, of every island together, the oldest painted over first (24 MB)
 
 // What every island's tiles share: the clock they're seen by (a tick a frame), the canvases put by to paint again,
@@ -885,7 +886,7 @@ export class TileCache {
    * Draw the tiles over the screen, painting those missing for up to `budget` ms; any still missing has its ground
    * drawn live, so nothing is ever blank. `opts` says which layers to paint. Returns { drawn, missing, painted }.
    */
-  draw(ctx, cam, dpr, opts, budget = 5) {
+  draw(ctx, cam, dpr, opts, budget = PAINT_MS) {
     if (dpr !== this.dpr) { this.clear(); this.dpr = dpr; }
     // The scale they're painted at: where the glass will settle, held while the player pinches.
     if (!(cam.zoomHeld > 0 && this.level)) this.level = cam.goal.scale;
@@ -1018,13 +1019,17 @@ class Shifted {
   toWorld(px, py) { const p = this.cam.toWorld(px, py); return { x: p.x - this.dx, y: p.y - this.dy }; }
 }
 
-// Each island is made once a light, at first need, and kept while it's in play (by its survey's `key`).
+// Each island is made once a light, at first need, and kept while it's in play (by its survey's `key`): one at a time,
+// the nearest to what the player's looking at first, as a sea full of shoals made all at once would hold up the frames.
 const built = new Map();     // key -> { map, tiles } once made
 const building = new Map();  // key -> the promise of it while it's being made
+const waiting = new Map();   // key -> { survey, x, y } of those still to be made, and where each lies
+const eye = { x: 0, y: 0 };  // where the player's looking
 onRelight(() => {
   for (const b of built.values()) { b.tiles.dispose(); retireMap(b.map); }
   built.clear();
   building.clear();
+  waiting.clear();
 });
 
 /** Hand a made island's own canvases back (`retire`), its ground and any mountain. */
@@ -1041,17 +1046,29 @@ function keepOnly(keys) {
     retireMap(b.map);
     built.delete(key);
   }
-  for (const key of building.keys()) if (!keys.has(key)) building.delete(key);
+  for (const list of [building, waiting]) for (const key of list.keys()) if (!keys.has(key)) list.delete(key);
 }
 
-/** Make an island (`survey`) in the light in use, if it isn't made or being made (a second or so, a step at a time between frames). */
-function make(survey) {
+/** Have an island (`survey`, laid `dx`, `dy` off) made in the light in use, if it isn't made, being made or waiting its turn. */
+function make({ survey, dx, dy }) {
+  const key = survey.key, B = survey.bounds;
+  if (built.has(key) || building.has(key) || waiting.has(key)) return;
+  waiting.set(key, { survey, x: dx + (B.minX + B.maxX) / 2, y: dy + (B.minY + B.maxY) / 2 });
+  makeNext();
+}
+
+/** Make the waiting island nearest where the player's looking, unless one is being made (a second or so, a step at a time between frames). */
+function makeNext() {
+  if (building.size || !waiting.size) return;
+  const off = (w) => (w.x - eye.x) ** 2 + (w.y - eye.y) ** 2;
+  const { survey } = [...waiting.values()].reduce((a, b) => (off(b) < off(a) ? b : a));
   const key = survey.key;
-  if (built.has(key) || building.has(key)) return;
+  waiting.delete(key);
   const job = buildMap(survey).then((map) => {
     if (building.get(key) !== job) { retireMap(map); return; }
     building.delete(key);
     built.set(key, { map, tiles: new TileCache(map) });
+    makeNext();
   });
   building.set(key, job);
 }
@@ -1065,7 +1082,7 @@ export class Land {
     this.isles = (island.isles ?? [island]).map(({ dx, dy, survey }) => ({ dx, dy, survey }));
     this.missing = 0;
     keepOnly(new Set(this.isles.map((i) => i.survey.key)));
-    for (const i of this.isles) make(i.survey);
+    for (const i of this.isles) make(i);
   }
 
   /**
@@ -1105,12 +1122,19 @@ export class Land {
   /** Draw it, over the sea and under everything else: each island's tiles, then its surf live over them, close in. */
   draw(ctx, cam, dpr, time) {
     pool.clock++;
+    Object.assign(eye, { x: cam.x, y: cam.y });
     let missing = 0;
-    for (const { dx, dy, survey } of this.isles) {
+    const box = viewBox(cam, 20); // (a palm at the chart's edge leans, and throws its shadow, a little way over it)
+    const t0 = performance.now();
+    for (const isle of this.isles) {
+      const { dx, dy, survey } = isle, B = survey.bounds;
       const b = built.get(survey.key);
-      if (!b) { make(survey); missing++; continue; }
+      if (!b) make(isle);
+      if (B.maxX + dx < box.minX || B.minX + dx > box.maxX || B.maxY + dy < box.minY || B.minY + dy > box.maxY) continue;
+      if (!b) { missing++; continue; }
       const view = new Shifted(cam, dx, dy);
-      missing += b.tiles.draw(ctx, view, dpr, LAYERS).missing;
+      // The time a frame may spend painting tiles is shared by all of them in sight.
+      missing += b.tiles.draw(ctx, view, dpr, LAYERS, PAINT_MS - (performance.now() - t0)).missing;
       if (!b.tiles.frozen(dpr)) drawWater(ctx, view, b.map, time, dpr);
     }
     this.missing = missing;

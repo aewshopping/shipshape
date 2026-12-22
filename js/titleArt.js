@@ -15,6 +15,9 @@ import { bigText, leaningText, smallText } from './pixelFont.js';
 /** Art pixels wanted across the screen's shorter side, and the picture's frames a second. */
 const ACROSS = 195;
 const FPS = 12;
+/** How fast the sea stirs, and the stars of light come and go on it, against the clock: it lies all but still. */
+const SEA_PACE = 0.1;
+const STAR_PACE = 0.25;
 
 /** Every colour of the scene, by moonlight. The sky's run from overhead to the horizon. */
 const COLOURS = {
@@ -538,7 +541,7 @@ export class TitleScene {
   #draw(t) {
     const { w, h, out, tints, layers, horizon: hz, ship } = this;
     const [near, far, sky] = layers;
-    near.bob = Math.sin(t * 0.8) > 0.35 ? 1 : 0; // she lifts to the swell, barely
+    near.bob = Math.sin(t * 0.3) > 0.35 ? 1 : 0; // she lifts to the swell, barely
     const live = this.live;
     live.fill(0);
     this.#moving(t, near.bob);
@@ -551,7 +554,8 @@ export class TitleScene {
         else if (y > hz) out[i] = 0;
       }
     }
-    this.#drawSea(t);
+    this.#drawSea(t * SEA_PACE);
+    this.#sparkle(t * STAR_PACE);
     if (this.logo) for (let i = 0; i < this.lettering.length; i++) if (this.lettering[i]) out[i] = this.lettering[i];
     this.ctx.putImageData(this.image, 0, 0);
   }
@@ -661,7 +665,6 @@ export class TitleScene {
         }
       }
     }
-    this.#sparkle(t);
   }
 
   /** Stars of light flashing off the water: a point, a cross, a long cross, and out. */
