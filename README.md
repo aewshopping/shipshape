@@ -119,16 +119,18 @@ The game remembers it.
   (53%). Oars never feel it. An arrow under the enemy's card, at the top right, always points the way it blows. While
   you plot her course, another arrow outside her ring points the same way, and a pale band on the ring marks the
   headings that would slow her.
-* **Shoals** (to begin with). Every map but deep sea has one to three **shoals** among the fighting, broad banks or
-  long, narrow bars of sand, all lying much the same way, some with rocks awash, with no land above water. A long
-  bar is broken by gaps deep enough for a ship of the line, and there is always deep water between the shoals and
-  any land for every ship to pass. Tap to turn it from **Shoals** (open sea with them) to **Island**, a tropic island
-  lying off the battle, beside the two fleets and clear of where they deploy (a reef and shallows, a beach, palms,
-  jungle and granite heights), then to **Islands**, a sea of three to five smaller ones about the battle with open
-  water between them, then to **Deep sea**, nothing but water, then back to Shoals. The map is made from its **chart**, a number shown beside it: the same chart always gives
-  the same land, shoals, rocks and field (where they lie and the bearing the fleets meet on), and, with **Wind** on, the same
-  wind. A number is a different map as shoals, an island and islands, though its shoals are the same. A new chart is drawn for each battle; type one (the
-  report names each battle's) to fight on it again, or tap the die for another. See **The island** below.
+* **Shoals** (to begin with). Every map but deep sea has **shoals** all over it, broad banks or long, narrow bars of
+  sand, all lying much the same way, some with rocks awash, with no land above water: about forty on open sea, half as
+  many among islands. A long bar is broken by gaps deep enough for a ship of the line, and there is always deep water
+  between the shoals and any land for every ship to pass, though some lie across the edge of the map, with no way
+  round that side. Tap to turn it from **Shoals** (open sea with them) to **Island**, a tropic island lying off the
+  battle, beside the two fleets and clear of where they deploy (a reef and shallows, a beach, palms, jungle and
+  granite heights), then to **Islands**, a sea of six to ten smaller ones about the battle with open water between
+  them, then to **Deep sea**, nothing but water, then back to Shoals. The map is made from its **chart**, a number
+  shown beside it: the same chart always gives the same land, shoals, rocks and field (where they lie and the bearing
+  the fleets meet on), and, with **Wind** on, the same wind. A number is a different map as shoals, an island and
+  islands, though much the same shoals lie in each. A new chart is drawn for each battle; type one (the report names
+  each battle's) to fight on it again, or tap the die for another. See **The island** below.
 
 ### Ships
 
