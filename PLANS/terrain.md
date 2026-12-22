@@ -230,9 +230,8 @@ names both.
 
 Each ship gets a **draught** (`draught` on the hull in `HULLS`, in the chart's depth units). A ship of the line draws
 the most, then the frigate and fluyt, the brig and sloop, the galley and gunboat, and least of all the rowing boat. It
-**grows as she floods** (the hold's water already lowers her) and **shrinks as guns and spars go over the side**
-(`lightened` already gives her mass). That gives an old trick of the age of sail for free: heave the guns over to get
-her off.
+was to **grow as she floods** and **shrink as guns and spars go over the side**, so heaving the guns over got her off.
+(Superseded: as built, her draught is her class's, always, and she gets off by working round; see below.)
 
 Every sim step, the chart is sampled under a few points of her keel and outline: stem, forefoot, middle, quarters and
 stern. That's a few grid lookups a ship. In open water one lookup of a coarse "nothing shallower than X here" cell
@@ -262,7 +261,7 @@ battle.
 Aground is a state (`ship.aground = { depth, bottom }`: how far her draught exceeds the water there). She gets off
 when the water under her keel is deeper than her draught again. That can happen in three ways:
 
-* **She lightens** (guns over the side, the hold pumped out).
+* **She lightens** (guns over the side, the hold pumped out). (Not built: see the draught classes below.)
 * **She's kedged off.** This would be a new crew duty, `kedge`, near the swabbers'. Hands carry an anchor out in a
   boat and heave her off on the capstan, a unit at a time. It reuses `#assign`, `Boat` and the pose sheet.
 * **She's towed** by one of her own side's boats (transfers already launch them).
@@ -277,8 +276,9 @@ Without tides, that's enough to make running aground a real and recoverable disa
   are smooth or stepped, skipped in open water by the island's box. What a smooth gradient would cost is
   legibility, so the hulls draw water in three classes: **shallow** (rowing boat, gunboat, galley), **middling**
   (sloop, brig, trawler, fluyt: built flat for shoal waters) and **deep** (frigate, ship of the line), and the shallows are painted in bands at
-  those depths, so a band means "a ship of this class grounds here". Her draught still grows as she floods and
-  shrinks as guns and spars go over the side, on top of her class, so heaving the guns over can float her off.
+  those depths, so a band means "a ship of this class grounds here". **Built:** her draught is her class's, always
+  (the owner's call: a lightened or flooding ship that grounded between the lines broke what the bands promise), so
+  heaving guns never floats her off; her hold full, she settles inside the next line out instead of sinking.
 * **You stick on what's under your keel, and strike what stands above the water.** Sand and mud under her keel
   ground her: her way dies over a length or so, the faster the further onto it she's run, and she comes to a stop,
   aground, hurt only if she struck hard. So she slides up onto a beach rather than crashing into it; the hard push
@@ -287,9 +287,9 @@ Without tides, that's enough to make running aground a real and recoverable disa
   What stands above the water (the land's edge, a skerry's face, later a cliff) is a wall: struck as a hull of
   endless weight, as today, she's stove in and loses her way into it, but with no bottom to hold her she's left free.
 * **Getting off.** She can always warp her head round and work off toward deeper water, the more slowly the
-  further on she's driven (and on rock). Lightening (guns over, the hold pumped out) brings her draught up and so
-  frees her sooner, but is never required: a player can't tell how many guns would do it. Kedging and towing are
-  deferred (the owner: optional).
+  further on she's driven (and on rock). Lightening has nothing to do with it: her draught is her class's whatever
+  she carries (a player couldn't tell how many guns would do it, nor read the bands if it moved her line). Kedging
+  and towing are deferred (the owner: optional).
 * **Settling on the bottom.** A ship whose hold fills where the water is shallower than her hull is deep settles on
   the bottom instead of sinking: her flooded draught exceeds the depth, so she's aground, and the water stops at full
   (full, so the player sees plainly what has happened). She can't move or turn. She isn't sunk or struck: every gun
@@ -527,7 +527,8 @@ charting in tiles.
    her forefoot lies lightly). **No ship lies fast** (the owner's call, after a first cut where one driven well on
    couldn't move until lightened: a player couldn't know how many guns to heave, and swinging round already gave a
    way off): she always warps round and creeps off toward deeper water, the more slowly the further on (and on rock),
-   quicker on oars; lightening her only frees her sooner. Only a settled ship can't move until pumped out. The shoals are the recipe's bottom layer
+   quicker on oars; her draught is her class's, always, so lightening plays no part. Only a settled ship can't move
+   until pumped out (to `GROUND.refloat`); her hold full, she settles inside the next line out. The shoals are the recipe's bottom layer
    (`CHART_VERSION` 2), drawn from their own stream, with the deployment check that every draught has a passage.
    Recoverable in principle, as settled: how readily by the bottom, the way she's got off, and the kind of ship (her
    draught, her weight to lighten). Measure it over a spread of codes.

@@ -489,13 +489,11 @@ export class Combat {
    * an event the first time) and lies there, still fighting, until she's pumped out.
    */
   #founders(s) {
-    if (s.board.water < s.plan.hold - 1e-6) {
-      s.settledWas = false;
-      return false;
-    }
+    if (!s.settled) s.resting = false;
+    if (s.board.water < s.plan.hold - 1e-6) return false;
     if (!s.ground) return true;
-    if (!s.settledWas) {
-      s.settledWas = true;
+    if (!s.resting) {
+      s.resting = true;
       this.events.push({ type: 'settled', ship: s, x: s.x, y: s.y });
     }
     return false;

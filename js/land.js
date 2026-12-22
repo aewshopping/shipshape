@@ -500,7 +500,7 @@ function groundAt(ch, wet, coral, mountain, x, y) {
   if (h < 0) {
     const c = coral(x, y);
     const bottom = mix(band('sand', 3.6 + (fbm(x / 9, y / 9, 52, 2) - 0.5) * 1.4), band('weed', 1.2), smooth(0.58, 0.7, c) * (h > -0.3 ? 1 : 0));
-    return water(-h, 0.36, bottom);
+    return water(-h, DRAUGHT.bank, bottom);
   }
   const l = lit(ch, x, y) * 9;
   const m = wet.at(x, y);

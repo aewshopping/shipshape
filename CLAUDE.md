@@ -598,8 +598,10 @@ code is expected to match it.
   `contacts` has `'shore'` she can warp her head round at `turnAtMinSpeed` (`Ship.step`). **The shallows**
   (`DRAUGHT`, `GROUND`): below the waterline the chart's height is the depth (`depth`: Infinity off the chart;
   `bottom`, 'rock' where the coral grows thick or about a skerry's foot, `TERRAIN.skerryFoot`, else 'sand'). Every
-  hull draws one of three classes (`draught` on the hull, `stats.draught`); `ship.draught` goes with her weight
-  against as built and grows to twice as she floods. `Combat.#ground`
+  hull draws one of three classes (`draught` on the hull, `stats.draught`), always (`ship.draught`: nothing she
+  carries or heaves over changes it, so each painted line means one class), except that sunk as far as she'll go
+  (her hold full, or `resting` above `GROUND.refloat` of it) she reaches down to the next line out (`LINES`, the
+  last `DRAUGHT.bank`). `Combat.#ground`
   (after the first `#ashore`; skipped where `far` for her draught) sets `ship.ground` from `sounding` (`chart.js`:
   the depth under five points of her keel and the rocks awash under her hull, `awashUnder`; rocks awash are under a
   keel, not walls, so `touches` skips them): the worst point, `share` (how far onto it along her keel, what holds
@@ -607,10 +609,10 @@ code is expected to match it.
   `aground` event, holing her on rock as `#ashore` does and straining her seams on sand only above `GROUND.hurt`.
   `Ship.#onBottom` caps her way (`groundWay`, falling by `GROUND.brake` × `grip`) but lets her creep toward deeper
   water, and `Ship.step` lets her warp round, by her `freedom` (1 less `share`, never below `GROUND.least` for the
-  bottom, × `GROUND.oars` on oars; none `settled`): she always gets off in the end, and lightening only frees her
-  sooner, so nobody need guess how many guns to heave. A full hold with `ground` set is `settled` (`#founders` in
-  `#fate`: no sinking, event `settled`; her `mass` is then past giving, `SETTLED_MASS`, so every ram and line moves
-  only the other ship); pumped out, she floats. The AI keeps off water too shallow for her by fields of its own
+  bottom, × `GROUND.oars` on oars; none `settled`): she always gets off in the end, and heaving guns has nothing to
+  do with it. A full hold with `ground` set (at that deeper draught) is `settled` (`#founders` in `#fate`: no
+  sinking, `ship.resting` and event `settled`; her `mass` is then past giving, `SETTLED_MASS`, so every ram and line
+  moves only the other ship); pumped down to `GROUND.refloat`, she floats at her own draught. The AI keeps off water too shallow for her by fields of its own
   (`Survey.fieldFor(draught)`, `clearance(x, y, draught)`, `far`/`boxFor` by draught, rounded up to
   `TERRAIN.sounding`, `soundingOf`), each pilot too (`pilotOf(land, draught)`, by her class); aground, its plans
   don't go as plotted, so it orders her round toward the deepest water a length off and on (`workOff`). The plotted course turns gold where `sounding` finds bottom.

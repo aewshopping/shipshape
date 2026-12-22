@@ -393,17 +393,17 @@ afloat, wherever she lies.
   While you plot her course, it turns gold from where she'd touch, or take the ground (below), with a cross there.
 * **The shallows.** The water over the bank is painted in bands that step at three depths, each where a kind of ship
   takes the ground: the outermost line for ships of the line and frigates, the next for sloops, brigs, trawlers
-  and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship draws more water as her hold
-  fills, and less with guns over the side.
+  and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship always draws her kind's
+  water, whatever she carries or has heaved over the side.
 * **Aground.** Over sand, she slides to a stop, the sooner the further she runs onto it, strained only if she ran on
   hard. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
   skerry's foot) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
   order her round toward deeper water: she swings her head round and creeps off, the more slowly the further she ran
-  on, and slower on rock. A ship under oars backs off quicker. Heaving guns over or pumping her out brings her up and
-  frees her sooner, but she always gets off in the end.
-* **Settled on the bottom.** A ship whose hold fills in water too shallow to take her doesn't sink: she settles on
-  the bottom, her hold full ("Settled: pump her out"). She can't move, but she fights on, every gun firing, and can be
-  boarded or strike like any ship. Pumped out, she floats again. Lying there she's as immovable as the land to any ship that runs into her.
+  on, and slower on rock. A ship under oars backs off quicker. She always gets off in the end.
+* **Settled on the bottom.** A ship whose hold fills inside the next line out from her own (for a frigate or ship of
+  the line, anywhere on the bank) doesn't sink: she settles on the bottom, her hold full ("Settled: pump her out").
+  She can't move, but she fights on, every gun firing, and can be boarded or strike like any ship. Pumped out to nine
+  tenths full, she floats again. Lying there she's as immovable as the land to any ship that runs into her.
 * **Running onto the shore** is like ramming something that never gives: she takes the whole blow herself, and stops. On a
   rock she's holed below the waterline about as badly as if a ship of her own weight had rammed her with that part of
   her; driven up the beach at full speed she only strains her seams (a small leak). Brushing along it after, she just

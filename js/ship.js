@@ -9,6 +9,8 @@ import { nameCrew } from './names.js';
 import { wrapAngle } from './util.js';
 
 // Settled on the bottom, she weighs as the land does against any hull: past giving (`giveTo`, `shareMomentum`).
+/** The lines painted on a bank, shoalest first: each class's draught, then the bank's edge. */
+const LINES = [DRAUGHT.shallow, DRAUGHT.middling, DRAUGHT.deep, DRAUGHT.bank];
 const SETTLED_MASS = 1e6;
 
 let nextId = 1;
@@ -79,6 +81,7 @@ export class Ship {
     // awash under her (`grip`, what stops her), and whether the water deepens ahead; null afloat. And the most way she can still make, falling as she's held (`GROUND.brake`).
     this.ground = null;
     this.groundWay = null;
+    this.resting = false; // settled on the bottom (`Combat.#founders`), until pumped down to `GROUND.refloat` of her hold
     this.ownSpeed = this.speed; // the speed her own sails and helm would give her
     // What her officers see of a boarding (boarding.js): where to throw the
     // irons, muster the boarding party, or stand to repel boarders.
@@ -199,16 +202,27 @@ export class Ship {
    * from `Combat.#ground`), and floats again once she's pumped out.
    */
   get settled() {
-    return !!this.ground && this.board.water >= this.plan.hold - 1e-6;
+    return !!this.ground && this.#sunken;
   }
 
   /**
-   * How deep she lies, in the chart's depth (`DRAUGHT`): her class's, brought up as guns and spars go over the side
-   * and pressed down as she floods, to her hull's whole depth when the hold is full.
+   * Her hold full, or settled and not yet pumped down to `GROUND.refloat` of it: down as far as she'll go. The margin
+   * keeps a settled ship from floating off and settling again each time her pumps gain a bucket on her leaks.
+   */
+  get #sunken() {
+    const hold = this.plan.hold;
+    return this.board.water >= hold - 1e-6 || (this.resting && this.board.water >= hold * GROUND.refloat);
+  }
+
+  /**
+   * How deep she lies, in the chart's depth (`DRAUGHT`): her class's, whatever she carries, so she grounds on her
+   * class's line of the bank. Her hold full, she's going down: she reaches the bottom (and settles, `Combat.#founders`)
+   * wherever it lies inside the next line out.
    */
   get draught() {
     const base = this.stats.draught ?? SHIP.draught;
-    return base * ((this.stats.mass ?? 1) / (this.built.mass ?? 1)) * (1 + DRAUGHT.flood * Math.min(1, this.floodFrac));
+    if (!this.#sunken) return base;
+    return LINES.find((d) => d > base + 1e-9) ?? DRAUGHT.bank;
   }
 
   /**
