@@ -186,7 +186,9 @@ code is expected to match it.
 * **Names and kills.** `names.js` (`nameCrew`, called by `Ship`) gives every man a name for the voyage, of the
   age of sail and of any length (a few of them jokes), British for the player's side and French for the enemy's,
   from shuffled pools so few repeat. `#setupBattle` names the captain of each side's first ship for its admiral
-  (`admiralOf`). A kill is credited in
+  (`admiralOf`) and marks them both `admiral`: he has a look of his own (`ADMIRAL` in `crewArt.js`), and she flies his
+  broad pennant beside her own (`BROAD_PENNANT`, down with the mast) and his flag at her starboard quarter (an open boat
+  too), `admiralIn` in `shipArt.js`, until she's struck or taken. A kill is credited in
   `Shipboard.#kill` to the men in `board.blame`, set around a hit (`#blamed`) from the shot's `by`: a ball carries
   its gun's crew (`gunCrew`, queued with the broadside in `combat.js`), a musket ball its marksman, a melee its winner.
   Each enemy among them gets `kills++`, whether or not the fallen man is later brought round.

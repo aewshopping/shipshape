@@ -21,7 +21,7 @@ import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
   ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, SCAR, HOLE,
-  ENSIGN, PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
+  ENSIGN, PENNANT, BROAD_PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
 import { drawMan, drawFallen, dotColour, viewFor } from './crewArt.js';
 
@@ -169,6 +169,11 @@ function colours(ship) {
   return { rail: TEAM_RAMP[ship.team] ? ship.team : 'player', sail: SAIL_RAMP[ship.origin ?? ship.team] ? ship.origin ?? ship.team : 'player' };
 }
 
+/** Whether she flies an admiral's colours: his own ship, still his side's (hauled down when she's struck or taken). */
+function admiralIn(ship) {
+  return !!ship.admiral && !ship.struck && !!ship.side && ship.team === (ship.origin ?? ship.team);
+}
+
 // ---------------------------------------------------------------- the painter
 
 export class ShipArt {
@@ -255,11 +260,12 @@ export class ShipArt {
     ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X + ux * RIG_SHADOW, Y + uy * RIG_SHADOW, rot, d);
     this.#rig(ctx, ship, K, K.extras, K.rigShadow[0], K.rigShadow[1]);
-    if (!ship.struck && ship.side && !ship.plan.open) {
+    if (!ship.struck && ship.side) {
       ShipArt.#frame(ctx, X + ux * FLAG_SHADOW, Y + uy * FLAG_SHADOW, rot, d);
       const F = ART.colours;
       const [ex, ey] = this.#ensignAt(K);
-      ctx.drawImage(F.atlas, this.#flagFrame(ship) * ENSIGN.w, F.shadowY, ENSIGN.w, ENSIGN.h, ex, ey, ENSIGN.w, ENSIGN.h);
+      if (!ship.plan.open) ctx.drawImage(F.atlas, this.#flagFrame(ship) * ENSIGN.w, F.shadowY, ENSIGN.w, ENSIGN.h, ex, ey, ENSIGN.w, ENSIGN.h);
+      if (admiralIn(ship)) this.#admiralsFlag(ctx, ship, K, F.shadowY);
     }
     ShipArt.#frame(ctx, X + ux * HULL_SHADOW, Y + uy * HULL_SHADOW, rot, d);
     ctx.drawImage(K.extras, K.hullShadow[0], K.hullShadow[1], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
@@ -334,7 +340,7 @@ export class ShipArt {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const n = Math.max(1, Math.round(pr * 1.5));
       const F = ART.colours;
-      ctx.drawImage(F.atlas, F.markX, F.row[rail], MARK.w, MARK.h, Math.round(X - n), Math.round(Y - 9 * k - 9 * n), MARK.w * n, MARK.h * n);
+      ctx.drawImage(F.atlas, F.markX + (admiralIn(ship) ? MARK.w : 0), F.row[rail], MARK.w, MARK.h, Math.round(X - n), Math.round(Y - 9 * k - 9 * n), MARK.w * n, MARK.h * n);
       // Left to her captain: a wheel beside her flag.
       if (auto) ctx.drawImage(F.atlas, F.autoX, 0, AUTO.w, AUTO.h, Math.round(X + (MARK.w + 1) * n), Math.round(Y - 9 * k - 9 * n), AUTO.w * n, AUTO.h * n);
       ctx.setTransform(m);
@@ -412,15 +418,25 @@ export class ShipArt {
     return [Math.round(K.ensign[0] * U) - ENSIGN.w + 1, Math.round(K.ensign[1] * U) - ENSIGN.h + 1];
   }
 
+  /** An admiral's flag on its staff at her starboard quarter, its picture in row `row` of the colours' sheet (his side's, or its shadow). */
+  #admiralsFlag(ctx, ship, K, row) {
+    const F = ART.colours;
+    const f = this.#flagFrame(ship, 2);
+    ctx.drawImage(F.atlas, F.flagX + f * ENSIGN.w, row, ENSIGN.w, ENSIGN.h, Math.round(K.ensign[0] * U) - ENSIGN.w + 1, Math.round(-K.ensign[1] * U), ENSIGN.w, ENSIGN.h);
+  }
+
   /**
    * Her ensign at her port quarter and pennant at the mainmast head (or her only mast's), in her colours (her
    * captor's, for a prize), fluttering; hauled down when she strikes. An open boat flies only a boat's pennant from
-   * her transom, as the boats that carry hands between ships do.
+   * her transom, as the boats that carry hands between ships do. A ship with her admiral aboard flies his flag at
+   * her other quarter as well (an open boat too), and his broad pennant beside her own, down with the mast.
    */
   #colours(ctx, ship, rail, K) {
     if (ship.struck || !ship.side) return;
     const F = ART.colours;
     const row = F.row[rail];
+    const admiral = admiralIn(ship);
+    if (admiral) this.#admiralsFlag(ctx, ship, K, row);
     if (ship.plan.open) {
       const f = this.#flagFrame(ship) % BOAT_PENNANT.frames;
       ctx.drawImage(F.atlas, F.boatX + f * BOAT_PENNANT.w, row, BOAT_PENNANT.w, BOAT_PENNANT.h, Math.round(ship.plan.lines.stern * U) - BOAT_PENNANT.w + 1, -1, BOAT_PENNANT.w, BOAT_PENNANT.h);
@@ -431,6 +447,10 @@ export class ShipArt {
     const main = ship.board.masts[K.pennant];
     if (!main?.up) return;
     const fp = this.#flagFrame(ship, 1) % PENNANT.frames;
+    if (admiral) {
+      const B = BROAD_PENNANT;
+      ctx.drawImage(F.atlas, F.broadX + (this.#flagFrame(ship, 3) % B.frames) * B.w, row, B.w, B.h, Math.round(main.x * U) - 2 - B.w + 1, 7 - B.mid, B.w, B.h);
+    }
     ctx.drawImage(F.atlas, F.pennantX + fp * PENNANT.w, row, PENNANT.w, PENNANT.h, Math.round(main.x * U) - 2 - PENNANT.w + 1, -PENNANT.mid, PENNANT.w, PENNANT.h);
   }
 

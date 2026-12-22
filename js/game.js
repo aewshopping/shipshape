@@ -718,7 +718,8 @@ export class Game {
       }));
       // The admiral sails in the first ship his side chose, and commands her himself.
       const flag = squadrons[team][0].board.captain;
-      if (flag) flag.name = this.admiralOf(team);
+      if (flag) Object.assign(flag, { name: this.admiralOf(team), admiral: true });
+      squadrons[team][0].admiral = true; // she flies his broad pennant and his flag
     }
     // With an island, its chart code lays out the field (the bearing the fleets meet on, where the island lies), so
     // the same code is the same battle to fight again; the open sea takes any bearing.

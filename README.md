@@ -365,6 +365,8 @@ firing muskets, grappling and fighting hand to hand. Each crew wears jerseys str
 the Kestrel, red for the Black Gannet). Further out each man is a dot of his colours, and from far off each ship flies
 a flag in her side's colours over her.
 
+* The ship each admiral commands (the first of his squadron) flies his long gold-edged pennant from her mainmast and a
+  gold-edged flag at her stern, until she strikes or is taken.
 * A red cross marks a smashed pump or a mast shot away.
 * A dismounted gun lies on its back. Each strike on the hull leaves a gap in her rail or a ball buried in her side.
 * Each open leak throws up a fountain of water. As her hold fills, water spreads over her deck from the waist.

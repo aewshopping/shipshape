@@ -74,6 +74,12 @@ export const HOLE = Object.freeze({ w: 8, h: 8 });
 export const ENSIGN = Object.freeze({ w: 18, h: 13, frames: 4, at: Object.freeze([0.4, -1.4]) }); // `at` forward of her stern, and to port
 /** Her pennant, streaming aft from the main masthead, its hoist at the right, its middle row at `mid`. */
 export const PENNANT = Object.freeze({ w: 30, h: 7, frames: 4, mid: 3 });
+/**
+ * An admiral's own colours, flown beside hers by the ship he sails in: his
+ * broad pennant from the main masthead, twice as long as hers, and his flag
+ * on a staff at her starboard quarter, the ensign's fellow.
+ */
+export const BROAD_PENNANT = Object.freeze({ w: 60, h: 13, frames: 4, mid: 6 });
 export const BOAT_PENNANT = Object.freeze({ w: 12, h: 3, frames: 4 });
 export const MARK = Object.freeze({ w: 8, h: 8 });
 /** A ship left to her captain: a ship's wheel beside her far-off mark. */
@@ -809,12 +815,15 @@ function ensignPixel(k, r, ph) {
  */
 function bakeColours() {
   const rowH = 14;
-  const w = ENSIGN.w * ENSIGN.frames + PENNANT.w * PENNANT.frames + BOAT_PENNANT.w * BOAT_PENNANT.frames + MARK.w + AUTO.w;
+  const w = ENSIGN.w * ENSIGN.frames * 2 + PENNANT.w * PENNANT.frames + BOAT_PENNANT.w * BOAT_PENNANT.frames + MARK.w * 2 + AUTO.w + BROAD_PENNANT.w * BROAD_PENNANT.frames;
   const atlas = canvas(w, (TEAMS.length + 1) * rowH);
   const ctx = atlas.getContext('2d');
   const pennantX = ENSIGN.w * ENSIGN.frames;
   const boatX = pennantX + PENNANT.w * PENNANT.frames;
   const markX = boatX + BOAT_PENNANT.w * BOAT_PENNANT.frames;
+  const autoX = markX + MARK.w * 2; // an admiral's mark is the second of the two
+  const flagX = autoX + AUTO.w;
+  const broadX = flagX + ENSIGN.w * ENSIGN.frames;
   const shadowY = TEAMS.length * rowH;
   for (let f = 0; f < ENSIGN.frames; f++) {
     const ph = (f / ENSIGN.frames) * TAU;
@@ -835,6 +844,21 @@ function bakeColours() {
       });
     });
     paint(ctx, f * ENSIGN.w, shadowY, ENSIGN.w, ENSIGN.h, (i, j) => (px.has(j * ENSIGN.w + i) ? ['sea', 2] : null));
+    // The admiral's flag, its fellow to starboard (so painted the other way up): gold all round its edge, and on it
+    // a gold anchor.
+    const anchor = ['...g...', '..ggg..', '...g...', 'g..g..g', '.ggggg.'];
+    const over = (j) => ENSIGN.h - 1 - j;
+    TEAMS.forEach((team, ti) => {
+      paint(ctx, flagX + f * ENSIGN.w, ti * rowH, ENSIGN.w, ENSIGN.h, (i, j) => {
+        const q = px.get(over(j) * ENSIGN.w + i);
+        if (!q) return i >= ENSIGN.w - 2 && j <= 1 ? ['gold', 2] : null; // its gilded staff
+        const [k, r] = q;
+        if (k === 0 || k === 15 || r === 0 || r === 8) return ['gold', (k + r + f) % 4 ? 2 : 3];
+        if (anchor[6 - r]?.[k - 4] === 'g') return ['gold', 3];
+        return [TEAM_RAMP[team], (k + r + f) % 5 ? 2 : 1];
+      });
+    });
+    paint(ctx, flagX + f * ENSIGN.w, shadowY, ENSIGN.w, ENSIGN.h, (i, j) => (px.has(over(j) * ENSIGN.w + i) ? ['sea', 2] : null));
   }
   TEAMS.forEach((team, ti) => {
     const T = TEAM_RAMP[team];
@@ -848,6 +872,25 @@ function bakeColours() {
         const v = j - (PENNANT.mid - 1 + dy);
         if (v < 0 || v >= wide) return null;
         return [T, v === 0 ? 3 : (k + f * 2) % 9 < 5 ? 1 : 2];
+      });
+    }
+    // The admiral's: broad at the hoist and swallow-tailed, his side's colour between borders of gold, a white
+    // field at the hoist with a gold star on it, and gold stars down the fly.
+    for (let f = 0; f < BROAD_PENNANT.frames; f++) {
+      const ph = (f / BROAD_PENNANT.frames) * TAU;
+      paint(ctx, broadX + f * BROAD_PENNANT.w, y, BROAD_PENNANT.w, BROAD_PENNANT.h, (c, j) => {
+        const k = BROAD_PENNANT.w - 1 - c; // from the hoist
+        const half = 3 - Math.floor(k / 26); // rows either side of its middle
+        const dy = Math.round(Math.sin(k / 6 - ph) * 3 * Math.min(1, k / 14));
+        const v = j - BROAD_PENNANT.mid - dy;
+        if (Math.abs(v) > half) return null;
+        const fork = k - (BROAD_PENNANT.w - 14);
+        if (fork > 0 && Math.abs(v) < Math.min(half, 1 + fork / 8)) return null; // the swallow's tail
+        if (k === 0 || Math.abs(v) === half) return ['gold', (k + f * 2) % 7 < 2 ? 3 : 2];
+        const star = (at) => Math.abs(k - at) + Math.abs(v) <= 1;
+        if (k < 9) return star(4) ? ['gold', 2] : ['white', 5];
+        if (star(15) || star(24) || (v === 0 && k === 32)) return ['gold', 3];
+        return [T, Math.cos(k / 6 - ph) > 0.2 ? 2 : 1];
       });
     }
     for (let f = 0; f < BOAT_PENNANT.frames; f++) {
@@ -868,15 +911,21 @@ function bakeColours() {
       if (i < 4 && j < 2) return ['white', 5];
       return [T, 2];
     });
+    // An admiral's, bordered with gold.
+    paint(ctx, markX + MARK.w, y, MARK.w, MARK.h, (i, j) => {
+      if (i === 0) return ['ink', 0];
+      if (j > 5) return null;
+      if (j === 0 || j === 5 || i === MARK.w - 1) return ['gold', 3];
+      return i < 4 && j < 3 ? ['white', 5] : [T, 2];
+    });
   });
   // Beside it, for a ship left to her captain's discretion, a ship's wheel.
-  const autoX = markX + MARK.w;
   // Left to her captain's discretion: a ship's wheel, spokes and handles, a brass boss.
   const WHEEL = ['...h...', '.wwwwW.', '.wsssW.', 'hwsGsWh', '.wsssW.', '.WWWWW.', '...h...', '.......'];
   const key = { w: ['wood', 5], W: ['wood', 3], s: ['wood', 2], h: ['wood', 5], G: ['gold', 3] };
   paint(ctx, autoX, 0, AUTO.w, AUTO.h, (i, j) => key[WHEEL[j][i]] ?? null);
   const row = Object.fromEntries(TEAMS.map((t, i) => [t, i * rowH]));
-  return { atlas, row, shadowY, pennantX, boatX, markX, autoX };
+  return { atlas, row, shadowY, pennantX, boatX, markX, autoX, flagX, broadX };
 }
 
 // ---------------------------------------------------------------- smoke

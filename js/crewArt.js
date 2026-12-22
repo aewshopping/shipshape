@@ -5,7 +5,8 @@
 //
 // A man's look comes from his number, never his job: his hat (a cap, a straw
 // hat or his own hair), his hair and his skin; his side's jersey with its white
-// stripe; the captain's cocked hat, gold epaulettes and coat. The surgeons'
+// stripe; the captain's cocked hat, gold epaulettes and coat, and an admiral's
+// broader ones, with gold lace on his hat and down his front. The surgeons'
 // work shows too: a wooden leg, or two. His job only says how he stands
 // (ShipArt picks the attitude): walking with a jerky two-step gait, heaving on
 // a tackle or a pump brake, ramming home, kneeling at a leak or a fallen man,
@@ -70,7 +71,9 @@ const VIEW = Object.fromEntries(VIEWS.map((v, i) => [v, i]));
 // The fallen, lying along the deck (8 by 3), head to the right, or flipped.
 const DEAD = ['....h...', 'kttjwjfh', 'k.tjwjff'];
 const LOOKS = 12;
-const CAPTAIN = LOOKS; // the last look of each side
+const CAPTAIN = LOOKS; // the last looks of each side: a captain's
+const ADMIRAL = LOOKS + 1; // and her admiral's
+const ALL_LOOKS = LOOKS + 2;
 const WOUNDS = 3;      // none, a wooden leg, two
 const TEAMS = ['player', 'enemy'];
 const TEAM_RAMP = { player: 'blue', enemy: 'red' };
@@ -119,6 +122,35 @@ function captainRows(view, rows) {
   return out.map((r) => r.join(''));
 }
 
+/**
+ * An admiral's figure on his captain's: his epaulettes twice as broad, out
+ * beyond his shoulders, gold lace at the points of his hat, and gold down the
+ * front of his coat.
+ */
+function admiralRows(view, rows) {
+  const out = captainRows(view, rows).map((r) => [...r]);
+  const head = out.findIndex((r) => r.includes('h'));
+  const hat = out[head];
+  const a = hat.indexOf('h');
+  const b = hat.lastIndexOf('h');
+  if (view === 'right') hat[a] = hat[b] = 'g';
+  else hat[a] = hat[b] = 'g';
+  const sh = out.findIndex((r, j) => j > head + 1 && r.includes('g'));
+  if (sh < 0) return out.map((r) => r.join(''));
+  const row = out[sh];
+  const l = row.indexOf('g');
+  if (view === 'right') {
+    row[l + 1] = 'g'; // over the near shoulder
+    if (out[sh + 1][l + 2] === 'j') out[sh + 1][l + 2] = 'g'; // his lapel
+  } else {
+    const r = row.lastIndexOf('g');
+    if (l > 0 && row[l - 1] === '.') row[l - 1] = 'g';
+    if (r > l && r < CELL - 1 && row[r + 1] === '.') row[r + 1] = 'g';
+    if (view === 'front') for (const j of [sh + 1, sh + 2]) if ('jw'.includes(out[j]?.[3])) out[j][3] = 'g';
+  }
+  return out.map((r) => r.join(''));
+}
+
 /** Which columns of the cell his wooden leg stands in, for a view: his right leg (the leading one side on). */
 const PEG = { front: (i) => i <= 2, back: (i) => i >= 4, right: (i) => i >= 3 };
 
@@ -142,7 +174,7 @@ function pegRows(view, rows, wounds) {
 function lookColours(team, look) {
   const T = TEAM_RAMP[team];
   const base = { w: ['white', 4], k: ['ink', 0], g: ['gold', 2], p: ['wood', 3], c: ['white', 5], i: ['iron', 2], m: ['wood', 2], r: ['wood', 4] };
-  if (look === CAPTAIN) return { ...base, h: ['ink', 0], a: ['white', 3], f: ['skin', 3], j: [T, 0], t: ['white', 4] };
+  if (look >= CAPTAIN) return { ...base, h: ['ink', 0], a: ['white', 3], f: ['skin', 3], j: [T, 0], t: ['white', 4] };
   const skins = [3, 2, 1, 4];
   const hairs = [['ink', 0], ['hair', 0], ['wood', 3], ['hair', 1], ['white', 2], ['wood', 1]];
   const caps = [['blue', 1], ['red', 1], ['gold', 2], ['green', 0], ['white', 4], ['fire', 1]];
@@ -175,7 +207,7 @@ onRelight(() => {
 /** The crew atlas painted with `ramps`, as a canvas of its own. */
 function paintCrew(ramps) {
   const cols = VIEWS.length * FRAMES.length + 2;
-  const rows = TEAMS.length * (LOOKS + 1) * WOUNDS;
+  const rows = TEAMS.length * ALL_LOOKS * WOUNDS;
   const w = cols * CELL;
   const h = rows * CELL;
   const words = new Uint32Array(w * h);
@@ -186,7 +218,7 @@ function paintCrew(ramps) {
     words[y * w + x] = word(ramp[Math.max(0, Math.min(ramp.length - 1, t))]);
   };
   TEAMS.forEach((team, ti) => {
-    for (let look = 0; look <= LOOKS; look++) {
+    for (let look = 0; look < ALL_LOOKS; look++) {
       const C = lookColours(team, look);
       for (let wounds = 0; wounds < WOUNDS; wounds++) {
         const y0 = rowOf(team, look, wounds) * CELL;
@@ -195,6 +227,7 @@ function paintCrew(ramps) {
           FRAMES.forEach((f, fi) => {
             let r = base === 'front' ? FRONT[f].map(pad) : base === 'back' ? backOf(FRONT[f]) : SIDE[f].map(pad);
             if (look === CAPTAIN) r = captainRows(base, r);
+            else if (look === ADMIRAL) r = admiralRows(base, r);
             r = pegRows(base, r, wounds);
             const x0 = (vi * FRAMES.length + fi) * CELL;
             for (let j = 0; j < CELL; j++) {
@@ -224,12 +257,12 @@ function paintCrew(ramps) {
 /** His row of the atlas. */
 function rowOf(team, look, wounds) {
   const ti = Math.max(0, TEAMS.indexOf(team));
-  return (ti * (LOOKS + 1) + look) * WOUNDS + Math.min(WOUNDS - 1, wounds);
+  return (ti * ALL_LOOKS + look) * WOUNDS + Math.min(WOUNDS - 1, wounds);
 }
 
-/** His look's number: the captain's own, or a sailor's from his number. */
+/** His look's number: an admiral's, the captain's own, or a sailor's from his number. */
 export function lookOf(c) {
-  return c.captain ? CAPTAIN : (c.id * 7 + 3) % LOOKS;
+  return c.admiral ? ADMIRAL : c.captain ? CAPTAIN : (c.id * 7 + 3) % LOOKS;
 }
 
 /** The view nearest to an angle on the screen (0 facing right, π/2 facing down at us), holding `last` until he's turned well past it. */
@@ -295,7 +328,7 @@ export function portrait(c) {
   else {
     const cv = paintCrew(DAY);
     const all = [];
-    for (const team of TEAMS) for (let l = 0; l <= LOOKS; l++) for (let w = 0; w < WOUNDS; w++) all.push([team, l, w]);
+    for (const team of TEAMS) for (let l = 0; l < ALL_LOOKS; l++) for (let w = 0; w < WOUNDS; w++) all.push([team, l, w]);
     sitFor(cv, all);
     cv.width = cv.height = 0;
   }
