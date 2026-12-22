@@ -7,10 +7,11 @@
 //
 // Only draws: where she's bound and who is in her are boarding.js's business.
 
-import { RAMPS, word, onRelight } from './palette.js';
+import { RAMPS, SHADE, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, canvasOf } from './pixels.js';
 import { ART, bake, BOAT_PENNANT, TEAM_RAMP } from './sprites.js';
 import { drawMan, dotColour, viewFor } from './crewArt.js';
+import { fallOf, shaded } from './shadows.js';
 import { TRANSFER } from './config.js';
 
 const R = RAMPS;
@@ -21,6 +22,7 @@ const THWARTS = [2.1, 0.8, -0.5, -1.8];
 const COX = -2.85;
 const STAFF = -3.4; // the pennant's staff, at her transom
 const OAR = { reach: 2.2, sweep: 0.55 }; // how far an oar reaches out from the gunwale, and its swing (radians either way)
+const SHADOW = 0.45; // units her shadow falls from her: she's low in the water
 const FLAG_BEAT = 0.12; // seconds a frame of her pennant's flutter
 
 let hull = null; // the boat painted from above, once in each light
@@ -37,12 +39,12 @@ function halfBeam(u) {
   return (W / 2) * (0.82 + 0.18 * Math.min(1, t / 0.2)) * bow;
 }
 
-/** The boat from above: her gunwale lit along the side toward the sun, her side inside it, the bottom boards and the thwarts. */
+/** The boat from above: her gunwale lit along the side toward the sun, her side inside it, the bottom boards and the thwarts; and below that, her shadow. */
 function hullPicture() {
   if (hull) return hull;
   const w = Math.ceil((L + 1) * U) + 2;
   const h = Math.ceil((W + 1) * U) + 2;
-  const words = new Uint32Array(w * h);
+  const words = new Uint32Array(w * h * 2);
   for (let j = 0; j < h; j++) {
     const v = (j + 0.5 - h / 2) / U;
     for (let i = 0; i < w; i++) {
@@ -57,9 +59,10 @@ function hullPicture() {
       for (const x of THWARTS) if (Math.abs(u - x) < 0.12) t = 2;
       if (u < COX + 0.35 && rim >= 0.2) t = 3;
       words[j * w + i] = word(R.wood[t]);
+      words[(j + h) * w + i] = word(SHADE);
     }
   }
-  hull = { cv: canvasOf(words, w, h), w, h };
+  hull = { cv: canvasOf(words, w, h * 2), w, h };
   return hull;
 }
 
@@ -73,6 +76,24 @@ function seats(n) {
   for (const x of THWARTS) for (const side of [-1, 1]) out.push({ u: x - 0.25, v: side * 0.62, role: 'row', side });
   for (let k = 0; out.length < n; k++) out.push({ u: THWARTS[k % 4] - 0.75, v: ((k >> 2) % 3 - 1) * 0.45, role: 'sit' });
   return out.slice(0, n);
+}
+
+/** Her shadow, on the shadows' layer (`layShadows`), for a boat at (x, y) at `s` pixels a unit. */
+export function shadeBoat(ctx, boat, { x, y, s }) {
+  const m = ctx.getTransform();
+  const pr = Math.abs(m.a) || 1;
+  const d = (s * pr) / U;
+  const off = fallOf(SHADOW, s * pr);
+  const X = m.a * x + m.e + off.x;
+  const Y = m.d * y + m.f + off.y;
+  const pic = hullPicture();
+  shaded(X, Y, (Math.hypot(pic.w, pic.h) / 2) * d + 1);
+  const c = Math.cos(boat.heading) * d;
+  const n = Math.sin(boat.heading) * d;
+  ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(c, n, -n, c, X, Y);
+  ctx.drawImage(pic.cv, 0, pic.h, pic.w, pic.h, -pic.w / 2, -pic.h / 2, pic.w, pic.h);
+  ctx.setTransform(m);
 }
 
 /**
@@ -97,7 +118,7 @@ export function drawBoat(ctx, boat, { x, y, s, time = 0 }) {
   ctx.imageSmoothingEnabled = false;
   ctx.setTransform(cs * d, sn * d, -sn * d, cs * d, X, Y);
   const pic = hullPicture();
-  ctx.drawImage(pic.cv, -pic.w / 2, -pic.h / 2);
+  ctx.drawImage(pic.cv, 0, 0, pic.w, pic.h, -pic.w / 2, -pic.h / 2, pic.w, pic.h);
   // Her pennant at the transom, streaming aft.
   const F = ART.colours;
   const team = TEAM_RAMP[boat.team] ? boat.team : 'player';

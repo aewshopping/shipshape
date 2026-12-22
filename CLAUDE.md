@@ -13,8 +13,8 @@ code is expected to match it.
 * **Mobile first.** It must play on a phone held upright (check 390×664 and 360×640) as well as on a desktop.
   * No tiny text: 15–16 px is the floor for anything a player reads, and buttons are finger-sized (about 44 px or more).
   * Screen space is precious. Prefer reusing an existing panel or button over adding chrome, and check that new
-    UI doesn't cover the ships, the course ring or other controls at both sizes. The start screen (its picture,
-    then **Start**, then the two mode buttons: no instructions) must still fit a 360×640 screen.
+    UI doesn't cover the ships, the course ring or other controls at both sizes. The start screen (its picture
+    and **Start**: no instructions) must still fit a 360×640 screen; the Muster screen may scroll.
 * **Both sides play by the same rules, from the same shipyard.** Any ship either side brings is built by the same
   `shipyard.js` from the same hulls and choices, and every rule reads her stats and deck plan, never a frigate's
   constants. Any new mechanic applies to both, and the enemy AI (`ai.js`) should know how to use it (or at least
@@ -38,7 +38,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; the plan and its reasons are in `PLANS/ship-types.md`). A
   design (`designOf(hull, changes)`: `hull`, one of `HULLS`; `extra` gun ports or rowing benches longer; `gunWeight`;
@@ -132,10 +132,12 @@ code is expected to match it.
   (`recoil`); a dismounted gun lies on its back at an angle of its own (by its `id`). Open leaks throw up a fountain
   of drops (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state. The ensign and pennant
   flutter through a few baked frames, hidden when she's struck; a boat's shorter pennant too. Shadows are
-  laid by `layShadows`, one call for all the ships before any is drawn (`game.js` `#draw`; the shipyard's
-  pictures too): each ship's `drawShadow` stamps flat silhouettes on a layer of their own, and the part of it used is
+  laid by `layShadows` (`shadows.js`), one call for all the ships, boats and rafts before any is drawn (`game.js` `#draw`;
+  the shipyard's pictures too): each ship's `drawShadow` (and `shadeBoat`, `shadeRaft`) stamps flat silhouettes on a layer
+  of their own, saying where with `shaded`, and the boxes stamped (joined where they touch, so nothing is laid twice) are
   multiplied over the sea and land once by `SHADE` (`palette.js`; the trees', the clouds' and a ball's shadow too), so a shadow is
-  darker sand on sand and darker sea at sea, by night as by day, and no darker where two overlap. Never draw a
+  darker sand on sand and darker sea at sea, by night as by day, and no darker where two overlap. A hull's falls as far as she stands out of
+  the water; a sinking ship's draws in and is paled whole on the layer, so she must be stamped before the rest. Never draw a
   silhouette straight on the map: it's lilac. Keep one `ShipArt` per ship (it
   remembers which way each man faces, her guns' training, and her blood pools and shot streaks).
 * **Surgeons** (`SURGEON` in `config.js`). The `surgeon` duty gives one slot to each body on her deck
@@ -520,7 +522,7 @@ code is expected to match it.
   foe from what she did last turn (`foe.active`), never her plotted `command`, so it can plan after a captain unseen.
   Two players: `robot` is in `#snapshot`, and each side's lines are stashed like the other orders (`linesAtStart`,
   `linePlans`).
-* **Battle settings.** `game.settings` (`names` of the admirals: `player`, `enemy` for a second player and
+* **Battle settings.** `game.settings` (`mode`, `'one'` or `'two'`, chosen at the head of the Muster screen; `names` of the admirals: `player`, `enemy` for a second player and
   `computer` for the French against the computer, by default Admiral Ashby, Amiral Duchesne and Amiral
   Bouillabaisse, `loadSettings` replacing the old defaults, `OLD_NAMES`; `ships`, each side's squadron, a design a ship, 1 to
   `SQUADRON_MAX` (16) a side and each side its own number, checked by `savedDesign`, named in `SHIP_NAMES` and chosen
@@ -577,14 +579,14 @@ code is expected to match it.
   Once the battle is decided, `game.#sayVerdict` writes Victory!, Defeat or the winner's name under the row of cards
   (`ui.setVerdict`, `.meter-verdict`, no panel: outlined so it reads over the day's sea and the night's).
 * **The start screen** (`titleArt.js`, `TitleScene`, `game.scene`, on its own canvas `#title-scene`) is a picture of
-  its own, side on, nothing to do with the map's art: two ships at anchor off an island, by the setting sun, or by the
-  moon when `settings.weather` is night (`setLight`). It's painted a pixel of art to a pixel of canvas, about `ACROSS` over
-  the screen's shorter side, and scaled up whole by the page (`--art`, CSS pixels to a pixel of art, which the plank
-  buttons, `paintPlank`, use too). `#paint` draws the sky and each ship once a size and light on `Sheet`s of palette
-  numbers (`PAL`, each colour given for both lights in `COLOURS`); each frame (`FPS`, 12 a second, about 2 ms) `#draw` lays
-  them together with what stirs (`#moving`: flags, lamps, stars, gulls) and `#drawSea` makes the water from the same
+  its own, side on, nothing to do with the map's art: two ships at anchor off an island, always by moonlight
+  (the owner's choice, whatever the battle's weather). It's painted a pixel of art to a pixel of canvas, about `ACROSS` over
+  the screen's shorter side, and scaled up whole by the page (`--art`, CSS pixels to a pixel of art, which the Start
+  plank, `paintPlank`, uses too). `#paint` draws the sky and each ship once a size on `Sheet`s of palette
+  numbers (`PAL`, from `COLOURS`); each frame (`FPS`, 12 a second, about 2 ms) `#draw` lays
+  them together with what stirs (`#moving`: flags, lamps, stars) and `#drawSea` makes the water from the same
   sheets upside down about their waterlines, so anything added to them is reflected of itself. A wide screen has the
-  ship to the left and the name and buttons clear of her masts (`middle`, `--title-x`), a tall one the name over her. It
+  ship to the left and the name and Start clear of her masts (`middle`, `--title-x`), a tall one the name over her. It
   stays behind the Muster screen and the shipyard without its name (`setLogo`), and while it shows (phase `'title'`) the
   map isn't drawn. With reduced motion asked for, it holds still. `pixelFont.js` has its letters: small capitals, and
   the six big ones that spell the name.
@@ -731,7 +733,7 @@ code is expected to match it.
   slots in `#assign`, the pose in `shipArt.js`, the pop-up in `game.js` `#handleEvents`, the AI's `planBoarding`,
   then the README's **Boarding** section.
 * **A new battle setting:** a field in `game.settings` (with its default and its check in `loadSettings`), a block
-  on the Muster for Battle screen in `ui.showSettings` that fits 360×640 without scrolling, then the README.
+  on the Muster for Battle screen in `ui.showSettings` (it scrolls, **To Battle!** always in reach at its foot; check 360×640), then the README.
 * **A new control:** keep it finger-sized, add a keyboard shortcut if it fits, check it at 360 px wide, and add it to
   the README's **Controls** section. Anything destructive (like restart) needs a second tap to confirm.
 
@@ -829,8 +831,8 @@ There is no test suite. Check changes in two ways.
 2. **The real page in a browser.** Playwright and Chromium are available. Launch with
    the default `chromium.launch()`. The game object is
    `window.shipshape` (`player`, `enemy`, `phase`, `turn`, `beginPlanning()`, …), so a script can place the ships and
-   set orders before pressing **Set Sail** (`#btn-go`). Start a battle with `#btn-start`, then `#btn-play1` or `#btn-play2`, then
-   `.btn.sail` on the battle settings screen; open a ship's plan with
+   set orders before pressing **Set Sail** (`#btn-go`). Start a battle with `#btn-start`, then on the battle settings
+   screen `#btn-play1` or `#btn-play2` (the last chosen is kept) and `.btn.sail`; open a ship's plan with
    `.card.player` / `.card.enemy`, and screenshot `#deck-panel`. Watch for `pageerror`s. To test pinch and pan,
    dispatch `PointerEvent`s with `pointerType: 'touch'` and two `pointerId`s on `#scene`.
    * Headless rendering is slow: a screenshot can take over a second of game time, so short animations are gone

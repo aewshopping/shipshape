@@ -101,7 +101,8 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 ### Battle settings
 
-After choosing one player or two, the **Muster for Battle** screen sets up the battle. The game remembers it.
+**Start** brings up the **Muster for Battle** screen, which sets up the battle: one player or two, then what follows.
+The game remembers it.
 
 * **Admirals.** Each player names his admiral (up to 24 letters; Admiral Ashby for the British and Amiral Duchesne
   for the French unless you change them). Against the computer, the French are commanded by Amiral Bouillabaisse.
@@ -537,6 +538,7 @@ All code is plain ES modules in `js/`:
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
 | `crewArt.js` | The crew's pixel art: a sheet of every look, wound, view and attitude, and the fallen |
 | `raftArt.js` | The rafts and the castaways on them |
+| `shadows.js` | The shadows of everything afloat, laid over sea and land |
 | `boatArt.js` | The boats carrying hands between ships, and their rowers |
 | `palette.js`, `pixels.js` | The 64-colour palette, and the scale of the art, the zoom steps and the sun |
 | `shipView.js` | A ship on the map: recoil, shudder, wake and sinking |

@@ -285,29 +285,15 @@ export class UI {
     for (const [t, el] of Object.entries(this.cardEls)) el.classList.toggle('active', t === team);
   }
 
-  /**
-   * The start screen, over its picture (`titleArt.js`): Start, then one player
-   * or two (at once if `choosing`, come back to from the battle settings);
-   * `onPick('one' | 'two')` when a mode is chosen.
-   */
-  showTitle(onPick, { choosing = false } = {}) {
+  /** The start screen, over its picture (`titleArt.js`): `onStart()` when Start is tapped. */
+  showTitle(onStart) {
     this.overlay.innerHTML = this.titleHTML;
-    this.overlay.classList.remove('hidden', 'curtain', 'start');
+    this.overlay.classList.remove('hidden', 'curtain');
     this.overlay.classList.add('start');
     document.body.classList.add('title');
-    const [start, one, two] = ['#btn-start', '#btn-play1', '#btn-play2'].map((id) => this.overlay.querySelector(id));
+    const start = this.overlay.querySelector('#btn-start');
     paintPlank(start.firstElementChild, 'START', 84);
-    paintPlank(one.firstElementChild, 'ONE PLAYER', 84);
-    paintPlank(two.firstElementChild, 'TWO PLAYERS', 84);
-    const choose = () => {
-      start.classList.add('hidden');
-      one.classList.remove('hidden');
-      two.classList.remove('hidden');
-    };
-    if (choosing) choose();
-    start.addEventListener('click', choose, { once: true });
-    one.addEventListener('click', () => onPick('one'), { once: true });
-    two.addEventListener('click', () => onPick('two'), { once: true });
+    start.addEventListener('click', onStart, { once: true });
   }
 
   /**
@@ -345,7 +331,7 @@ export class UI {
   }
 
   /**
-   * Battle settings, before the battle: the admirals' names, British and French
+   * Battle settings, before the battle: one player or two (`mode`), the admirals' names, British and French
    * (the French one the computer's in a one-player game; each commands his side's
    * first ship, and her captain goes by his name), the ships each side brings (and a
    * way to the shipyard to choose them), and the weather: by day or by night,
@@ -353,25 +339,27 @@ export class UI {
    * the button turning through them), and which: its chart
    * code (`chart`: `code`, and `kept` once the player types one; the die rolls another
    * with `roll()`, up to `codeMax`).
-   * `onStart({ names, fleet, weather, wind, terrain, chart })` sets sail; `onBack()` returns to
+   * `onStart({ mode, names, weather, wind, terrain, chart })` sets sail; `onBack()` returns to
    * the start screen; `onShips` (with the same) opens the shipyard.
    */
   showSettings({ mode, names, weather = 'day', wind = false, terrain = 'shoals', chart = { code: null, kept: false }, codeMax = 99999, roll = () => 1, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
-    const two = mode === 'two';
     const admiral = (team, side) => `
         <label class="admiral ${team}">
           <span class="pennant" aria-hidden="true"></span>
           <span class="admiral-ship">${side}</span>
-          <input type="text" maxlength="${nameMax}" autocomplete="off" spellcheck="false" aria-label="The ${side.split(' ')[0]} admiral">
+          <input type="text" maxlength="${nameMax}" autocomplete="off" spellcheck="false" aria-label="The ${side} admiral">
         </label>`;
     this.overlay.innerHTML = `
       <div class="panel settings">
-        <p class="kicker">${two ? 'Two Players' : 'One Player'}</p>
         <h2>Muster for Battle</h2>
+        <div class="mode-row" role="radiogroup" aria-label="One player or two">
+          <button id="btn-play1" class="fleet-btn mode-btn" type="button" role="radio" data-mode="one">One Player</button>
+          <button id="btn-play2" class="fleet-btn mode-btn" type="button" role="radio" data-mode="two">Two Players</button>
+        </div>
         <section class="set-block">
           <h3>Admirals</h3>
           ${admiral('player', 'British')}
-          ${admiral('enemy', two ? 'French' : 'French (the computer)')}
+          ${admiral('enemy', 'French')}
         </section>
         <section class="set-block">
           <h3>Ships</h3>
@@ -398,13 +386,28 @@ export class UI {
         </div>
       </div>`;
     this.overlay.classList.remove('hidden', 'curtain', 'start');
+    this.overlay.scrollTop = 0;
     const root = this.overlay;
-    const inputs = {};
-    // The French admiral is the second player, or the computer in a one-player game.
-    for (const [team, key] of [['player', 'player'], ['enemy', two ? 'enemy' : 'computer']]) {
-      inputs[key] = root.querySelector(`.admiral.${team} input`);
-      inputs[key].value = names[key];
-    }
+    // One player or two. The French admiral is the second player, or the computer in a one-player game: each keeps
+    // his own name, so what's typed for one is put by when the other takes his place.
+    const called = { ...names };
+    let playing = mode;
+    const french = () => (playing === 'two' ? 'enemy' : 'computer');
+    const british = root.querySelector('.admiral.player input');
+    const foe = root.querySelector('.admiral.enemy input');
+    const modeBtns = [...root.querySelectorAll('.mode-btn')];
+    const showMode = () => {
+      for (const b of modeBtns) {
+        const on = b.dataset.mode === playing;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', String(on));
+      }
+      root.querySelector('.admiral.enemy .admiral-ship').textContent = playing === 'two' ? 'French' : 'French (the computer)';
+      foe.value = called[french()];
+    };
+    for (const b of modeBtns) b.addEventListener('click', () => { called[french()] = foe.value; playing = b.dataset.mode; showMode(); });
+    british.value = called.player;
+    showMode();
     // What each side brings, on the button to the shipyard: how many ships, and of what kinds.
     if (shipsChosen) {
       for (const team of ['player', 'enemy']) {
@@ -472,13 +475,13 @@ export class UI {
       charted = { code: roll(), kept: false };
       codeIn.value = String(charted.code);
     });
-    const chosen = () => ({ names: Object.fromEntries(Object.entries(inputs).map(([t, el]) => [t, el.value])), weather: light, wind: blowing, terrain: land, chart: charted });
+    const chosen = () => ({ mode: playing, names: { ...called, player: british.value, [french()]: foe.value }, weather: light, wind: blowing, terrain: land, chart: charted });
     root.querySelector('.sail').addEventListener('click', () => onStart(chosen()), { once: true });
     const yard = root.querySelector('.ships-btn');
     if (onShips) yard.addEventListener('click', () => onShips(chosen()), { once: true });
     else yard.remove();
     root.querySelector('.back').addEventListener('click', onBack, { once: true });
-    for (const el of [...Object.values(inputs), codeIn]) {
+    for (const el of [british, foe, codeIn]) {
       el.addEventListener('keydown', (e) => {
         e.stopPropagation(); // typing a name mustn't work the guns
         if (e.key === 'Enter') el.blur();

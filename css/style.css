@@ -771,6 +771,9 @@ button {
   background: radial-gradient(ellipse at center, rgba(4, 40, 62, 0.15), rgba(2, 22, 36, 0.55));
   transition: opacity 0.5s;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 .screen.hidden {
@@ -808,7 +811,7 @@ button {
 }
 
 /* The start screen: its picture fills the page, a pixel of art (--art) a whole
-   number of pixels, with the plank buttons over the water. It stays behind the
+   number of pixels, with the Start plank over the water. It stays behind the
    battle settings and the shipyard until the ships are mustered. */
 #title-scene {
   position: absolute;
@@ -829,7 +832,6 @@ body.title #title-scene { display: block; }
 .screen.start h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .planks { position: relative; left: var(--title-x, 0); display: flex; gap: calc(6 * var(--art, 2px)); }
 .plank { padding: 0; background: none; cursor: pointer; transition: none; }
-.plank.hidden { display: none; }
 .plank canvas {
   display: block;
   image-rendering: pixelated;
@@ -1676,15 +1678,9 @@ body.title #deck-panel { display: none; }
   from { opacity: 0; transform: translateY(24px) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
-.settings .kicker {
-  margin: 0;
-  text-align: center;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-}
+/* One player or two, side by side at the head of the settings. */
+.mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.mode-row .mode-btn { font-size: 18px; font-weight: 800; white-space: nowrap; }
 .panel.settings h2 {
   margin: 0 0 12px;
   text-align: center;
@@ -1827,10 +1823,18 @@ body.title #deck-panel { display: none; }
 .chart-code input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255, 207, 90, 0.25); }
 .die-btn { min-height: 44px; padding: 0; }
 .die-btn svg { width: 26px; height: 26px; display: block; }
-.settings .btn-row { margin-top: 14px; }
+/* The settings scroll when the screen is short; the way to battle stays at its foot, always in reach. */
+.settings .btn-row {
+  position: sticky;
+  bottom: calc(-16px - var(--safe-bottom));
+  z-index: 1;
+  margin: 14px -18px -20px;
+  padding: 10px 18px 20px;
+  border-radius: 0 0 20px 20px;
+  background: #061f32;
+}
 
 @media (max-height: 760px) {
-  .settings .kicker { display: none; }
   .fleet-btn { min-height: 44px; }
 }
 @media (max-height: 680px) {
@@ -1839,7 +1843,7 @@ body.title #deck-panel { display: none; }
   .set-block { padding: 8px 10px 10px; margin-bottom: 8px; }
   .admiral + .admiral { margin-top: 6px; }
   .admiral input { height: 44px; }
-  .settings .btn-row { margin-top: 10px; }
+  .settings .btn-row { margin: 10px -14px -16px; padding: 8px 14px 16px; }
 }
 
 /* On the battle settings, the way to the shipyard: what each side brings, and a button to change it. */

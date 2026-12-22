@@ -18,12 +18,13 @@
 
 import { CREW, GRAPPLE, GUNS, BOW, OARS, JURY, arcOf } from './config.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
-import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
+import { ART_UNIT as U, MEN_AT, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
   ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, DAMAGE, SCARS, damageSize,
   ENSIGN, PENNANT, BROAD_PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
 import { drawMan, drawHanging, drawFallen, dotColour, viewFor } from './crewArt.js';
+import { fallOf, shaded } from './shadows.js';
 
 const TAU = Math.PI * 2;
 const R = RAMPS;
@@ -192,54 +193,6 @@ function holeSpot(P, h) {
 
 // ---------------------------------------------------------------- the painter
 
-// The shadows' own layer: one canvas, kept, never smaller than the biggest it's been laid on; the part of it stamped
-// since it was last cleared (`shadeBox`, in its pixels: left, top, right, bottom), so only that much need be cleared
-// and laid.
-let shadeLayer = null;
-let shadeBox = null;
-
-/**
- * Lay shadows on `ctx` as one block: `stamp(g)` draws them all
- * (`drawShadow`), in one flat colour, on a layer of their own, and that is
- * multiplied over what's beneath, once. So a shadow is whatever it falls on,
- * darker (sea, shoal, sand or leaves), and is no darker where a sail's falls
- * on the hull's or two ships lie alongside. Always one call for all the ships.
- */
-export function layShadows(ctx, stamp) {
-  const { width: w, height: h } = ctx.canvas;
-  const cv = shadeLayer ??= document.createElement('canvas');
-  if (cv.width < w || cv.height < h) {
-    cv.width = Math.max(cv.width, w);
-    cv.height = Math.max(cv.height, h);
-    shadeBox = null;
-  }
-  const g = cv.getContext('2d');
-  if (!g) return;
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  if (shadeBox) g.clearRect(shadeBox[0], shadeBox[1], shadeBox[2] - shadeBox[0], shadeBox[3] - shadeBox[1]);
-  shadeBox = null;
-  g.setTransform(ctx.getTransform()); // the same frame as the map's, so a ship is placed as she is on it
-  stamp(g);
-  if (!shadeBox) return;
-  const x0 = Math.max(0, shadeBox[0]);
-  const y0 = Math.max(0, shadeBox[1]);
-  const bw = Math.min(w, shadeBox[2]) - x0;
-  const bh = Math.min(h, shadeBox[3]) - y0;
-  if (bw <= 0 || bh <= 0) return;
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.drawImage(cv, x0, y0, bw, bh, x0, y0, bw, bh);
-  ctx.restore();
-}
-
-/** Something's been stamped on the shadows' layer within `r` pixels of (x, y). */
-function shaded(x, y, r) {
-  const b = [Math.floor(x - r), Math.floor(y - r), Math.ceil(x + r), Math.ceil(y + r)];
-  shadeBox = shadeBox ? [Math.min(shadeBox[0], b[0]), Math.min(shadeBox[1], b[1]), Math.max(shadeBox[2], b[2]), Math.max(shadeBox[3], b[3])] : b;
-}
-
 export class ShipArt {
   constructor() {
     this.over = null;       // who's crossing to her this frame, and where she was drawn (`drawCrossing`)
@@ -319,12 +272,17 @@ export class ShipArt {
     const S = K.cell;
     const { m, X, Y, pr } = ShipArt.#device(ctx, x, y);
     const d = (s * pr) / U;
-    const sl = Math.hypot(SUN.x, SUN.y);
-    const ux = (-SUN.x / sl) * s * pr;
-    const uy = (-SUN.y / sl) * s * pr;
-    shaded(X, Y, (Math.max(S.ox, S.w - S.ox) + ENSIGN.w) * d + (RIG_SHADOW + 1) * s * pr);
+    // The lower she lies as she goes down, the closer her shadow draws in to her.
+    const { x: ux, y: uy } = fallOf(1 - sink, s * pr);
+    // The box about them all, as she's turned: her picture's, and room at her stern for her flags.
+    const long = (Math.max(S.ox, S.w - S.ox) + ENSIGN.w) * d;
+    const broad = (Math.max(S.oy, S.h - S.oy) + ENSIGN.h) * d;
+    const c = Math.abs(Math.cos(rot));
+    const n = Math.abs(Math.sin(rot));
+    const rx = c * long + n * broad + RIG_SHADOW * Math.abs(ux) + 2;
+    const ry = n * long + c * broad + RIG_SHADOW * Math.abs(uy) + 2;
+    shaded(X, Y, rx, ry);
     ctx.imageSmoothingEnabled = d < 1; // finer than the screen's pixels, her pixels are blended rather than dropped
-    ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X + ux * RIG_SHADOW, Y + uy * RIG_SHADOW, rot, d);
     this.#rig(ctx, ship, K, K.extras, K.rigShadow[0], K.rigShadow[1]);
     if (!ship.struck && ship.side) {
@@ -334,11 +292,22 @@ export class ShipArt {
       if (!ship.plan.open) ctx.drawImage(F.atlas, this.#flagFrame(ship) * ENSIGN.w, F.shadowY, ENSIGN.w, ENSIGN.h, ex, ey, ENSIGN.w, ENSIGN.h);
       if (admiralIn(ship)) this.#admiralsFlag(ctx, ship, K, F.shadowY);
     }
-    ShipArt.#frame(ctx, X + ux * HULL_SHADOW, Y + uy * HULL_SHADOW, rot, d);
+    const side = HULL_SHADOW * Math.min(1, ship.plan.freeboard); // a low hull's falls closer to her
+    ShipArt.#frame(ctx, X + ux * side, Y + uy * side, rot, d);
     ctx.drawImage(K.extras, K.hullShadow[0], K.hullShadow[1], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
     ctx.imageSmoothingEnabled = false;
+    if (fade < 1) {
+      // Going down, her whole shadow pales together (each piece thinned by itself would show the others through it).
+      // White on the layer is no shadow at all. It would pale a neighbour's too, so she must be stamped before them.
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.globalAlpha = 1 - fade;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(X - rx, Y - ry, 2 * rx, 2 * ry);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
     ctx.setTransform(m);
-    ctx.globalAlpha = 1;
   }
 
   /**

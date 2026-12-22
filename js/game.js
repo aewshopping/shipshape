@@ -10,10 +10,11 @@ import { canReceive, heldAgainst } from './boarding.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { Sea } from './sea.js';
 import { ShipView } from './shipView.js';
-import { drawRaft } from './raftArt.js';
-import { drawBoat } from './boatArt.js';
+import { drawRaft, shadeRaft } from './raftArt.js';
+import { drawBoat, shadeBoat } from './boatArt.js';
 import { RAMPS, lightNow, relight } from './palette.js';
-import { layShadows, ropeSag } from './shipArt.js';
+import { ropeSag } from './shipArt.js';
+import { layShadows } from './shadows.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
@@ -43,6 +44,7 @@ const SETTINGS_KEY = 'shipshape.settings';
 // side's designs (`designOf`), a place for every ship it could bring, frigates as built until the player chooses.
 // The admirals' names: a British one for the Kestrel's side, French ones for the Black Gannet's.
 const DEFAULT_SETTINGS = {
+  mode: 'one',
   names: { player: 'Admiral Ashby', enemy: 'Amiral Duchesne', computer: 'Amiral Bouillabaisse' }, weather: 'day', wind: false, terrain: 'shoals',
   chart: { code: null, kept: false },
   get ships() { return frigates(); },
@@ -113,7 +115,8 @@ function loadSettings() {
   const ships = saved.ships && typeof saved.ships === 'object'
     ? { player: squadron(saved.ships.player), enemy: squadron(saved.ships.enemy) }
     : frigates(Number(saved.crew), fleet ?? 1);
-  return { names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, chart, ships };
+  const mode = saved.mode === 'two' ? 'two' : DEFAULT_SETTINGS.mode;
+  return { mode, names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, chart, ships };
 }
 
 /** Whether `code` is a chart code: a whole number from 1 to `CODE_MAX`. */
@@ -380,12 +383,11 @@ export class Game {
     this.#title();
   }
 
-  /** The start screen: two ships at anchor, by the evening sun or the moon to suit the battle set, then a choice of one player or two. */
-  #title(choosing = false) {
+  /** The start screen: two ships at anchor under the moon, and a Start button. */
+  #title() {
     this.#light('day');
-    this.scene.setLight(this.settings.weather);
     this.scene.setLogo(true);
-    this.ui.showTitle((mode) => this.#muster(mode), { choosing });
+    this.ui.showTitle(() => this.#muster());
   }
 
   /**
@@ -408,13 +410,12 @@ export class Game {
     return this.settings.names[this.mode === 'one' && team === 'enemy' ? 'computer' : team];
   }
 
-  /** The battle settings screen, between choosing one or two players and the battle. */
-  #muster(mode) {
-    this.scene.setLight(this.settings.weather);
+  /** The battle settings screen, between the start screen and the battle: one player or two, and what they fight with. */
+  #muster() {
     this.scene.setLogo(false);
     this.ui.showSettings(
       {
-        mode,
+        mode: this.settings.mode,
         names: this.settings.names,
         weather: this.settings.weather,
         wind: this.settings.wind,
@@ -426,13 +427,13 @@ export class Game {
         nameMax: NAME_MAX,
       },
       (chosen) => {
-        this.#keepMuster(mode, chosen);
-        this.start(mode);
+        this.#keepMuster(chosen);
+        this.start(chosen.mode);
       },
-      () => this.#title(true),
+      () => this.#title(),
       (chosen) => {
-        this.#keepMuster(mode, chosen);
-        this.#pickShips(mode);
+        this.#keepMuster(chosen);
+        this.#pickShips();
       },
     );
   }
@@ -448,11 +449,9 @@ export class Game {
   }
 
   /** Keep what was chosen on the battle settings screen, and remember it for next time. */
-  #keepMuster(mode, { names, weather, wind, terrain, chart }) {
-    // The Black Gannet's admiral is the second player's, or the computer's in a one-player game.
-    const gannet = mode === 'two' ? 'enemy' : 'computer';
+  #keepMuster({ mode, names, weather, wind, terrain, chart }) {
     const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
-    const next = { ...this.settings, names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, weather, wind,
+    const next = { ...this.settings, mode, names: { player: tidy('player'), enemy: tidy('enemy'), computer: tidy('computer') }, weather, wind,
       terrain: TERRAINS.includes(terrain) ? terrain : DEFAULT_SETTINGS.terrain,
       chart: chartCode(chart?.code) ? { code: chart.code, kept: !!chart.kept } : { code: rollChart(), kept: false } };
     // A fresh pair of admirals starts a fresh score.
@@ -470,12 +469,12 @@ export class Game {
    * The shipyard, opened from the battle settings: a design for each ship of both squadrons (whoever sets up a
    * two-player battle chooses both), then back to the settings.
    */
-  #pickShips(mode) {
+  #pickShips() {
     this.ui.showShips(
       { ships: structuredClone(this.settings.ships), names: SHIP_NAMES, most: SQUADRON_MAX, wind: this.settings.wind },
       (ships) => {
         this.#saveSettings({ ...this.settings, ships });
-        this.#muster(mode);
+        this.#muster();
       },
     );
   }
@@ -806,7 +805,7 @@ export class Game {
     this.#beginDeploy();
   }
 
-  /** Abandon this battle, whatever is happening, and go back to the start screen to choose one player or two. */
+  /** Abandon this battle, whatever is happening, and go back to the start screen to muster for another. */
   restart() {
     if (this.phase === 'title') return;
     this.input.cancel();
@@ -816,7 +815,7 @@ export class Game {
     this.#menu();
   }
 
-  /** Back to the start screen, to choose one player or two. */
+  /** Back to the start screen, to muster for another. */
   #menu() {
     this.curtain = false;
     this.ui.hideHandover();
@@ -3152,7 +3151,14 @@ export class Game {
     drawCloudShadows(ctx, cam, this.time);
     const overlays = [...this.overlays.values()].filter((o) => o.visible);
     ctx.imageSmoothingEnabled = false;
-    layShadows(ctx, (g) => { for (const v of this.views) v.drawShadow(g, cam); });
+    const { rafts, boats } = this.combat.boarding;
+    const spot = (o, reach) => cam.inSight(o.x, o.y, reach, SIGHT_PAD) && { ...cam.toScreen(o.x, o.y), s: cam.scale, time: this.time };
+    layShadows(ctx, (g) => {
+      // Those going down first: their shadows are paled on the layer, which mustn't touch another's (`ShipArt.drawShadow`).
+      for (const down of [true, false]) for (const v of this.views) if (Boolean(v.ship.sinking) === down) v.drawShadow(g, cam);
+      for (const r of rafts) { const at = spot(r, RAFT_SIGHT); if (at) shadeRaft(g, r, at); }
+      for (const b of boats) { const at = spot(b, BOAT_SIGHT); if (at) shadeBoat(g, b, at); }
+    });
     for (const o of overlays) o.drawFans(ctx, cam);
     for (const a of this.arcs) {
       a.own.draw(ctx, cam);
@@ -3161,9 +3167,9 @@ export class Game {
     for (const o of overlays) o.draw(ctx, cam);
     this.effects.drawSurface(ctx, cam);
     this.#drawRings(ctx, cam);
-    for (const r of this.combat.boarding.rafts) {
-      if (!cam.inSight(r.x, r.y, RAFT_SIGHT, SIGHT_PAD)) continue;
-      const p = cam.toScreen(r.x, r.y);
+    for (const r of rafts) {
+      const at = spot(r, RAFT_SIGHT);
+      if (!at) continue;
       // The castaways hail the nearest ship afloat, whoever's she is.
       let toward = null;
       let best = Infinity;
@@ -3172,12 +3178,11 @@ export class Game {
         const d = Math.hypot(s.x - r.x, s.y - r.y);
         if (d < best) { best = d; toward = Math.atan2(s.y - r.y, s.x - r.x); }
       }
-      drawRaft(ctx, r, { x: p.x, y: p.y, s: cam.scale, time: this.time, toward });
+      drawRaft(ctx, r, { ...at, toward });
     }
-    for (const boat of this.combat.boarding.boats) {
-      if (!cam.inSight(boat.x, boat.y, BOAT_SIGHT, SIGHT_PAD)) continue;
-      const p = cam.toScreen(boat.x, boat.y);
-      drawBoat(ctx, boat, { x: p.x, y: p.y, s: cam.scale, time: this.time });
+    for (const boat of boats) {
+      const at = spot(boat, BOAT_SIGHT);
+      if (at) drawBoat(ctx, boat, at);
     }
     for (const v of this.views) v.draw(ctx, cam, this.time, dt);
     if (lightNow() === 'night') {

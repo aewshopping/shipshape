@@ -1,6 +1,6 @@
 // The start screen's picture: two ships at anchor off an island on a calm
-// sea, the sun going down behind them (or the moon up, if the battle to come
-// is set for the night), side on, in the manner of the old adventure games.
+// sea by night, the moon up behind them, side on, in the manner of the old
+// adventure games.
 //
 // It's painted a pixel of art to a pixel of canvas, about 200 across the
 // screen's shorter side, and the page scales it up whole. The sky and each
@@ -16,35 +16,32 @@ import { bigText, smallText } from './pixelFont.js';
 const ACROSS = 195;
 const FPS = 12;
 
-/** Every colour of the scene, by evening and by moonlight. The sky's run from overhead to the horizon. */
+/** Every colour of the scene, by moonlight. The sky's run from overhead to the horizon. */
 const COLOURS = {
-  sky: [
-    ['#17123c', '#241850', '#3a1f68', '#57267a', '#7a2d80', '#a0367c', '#c5466f', '#e35f60', '#f58050', '#fda54d', '#ffc75e', '#ffe288'],
-    ['#050820', '#070d2b', '#0a1438', '#0d1d48', '#112858', '#163569', '#1c447a', '#25568c', '#326b9d', '#4583ae', '#5f9dbf', '#83b8d0'],
-  ],
-  disc: [['#fffbe0', '#fff0a8', '#ffdc6c', '#ffc04a'], ['#f6fcff', '#dcedf2', '#bcd5e0', '#9bbccd']], // the sun, or the moon and her seas
-  star: [['#c9a6d8', '#ffe9d6'], ['#7fa4cf', '#f2fbff']],
-  cloud: [['#5a2a70', '#8a3a78', '#c9566c', '#ff9a5c', '#ffd88a'], ['#0d1a42', '#16295a', '#254279', '#4a76a5', '#a6cddd']], // dark to lit
-  isle: [['#4d2258', '#6a2c62', '#8f3c66', '#c75f5e', '#33184a'], ['#0a1436', '#0f1d45', '#172b58', '#2f5580', '#060d28']], // slopes, their lit edge, palms
-  far: [['#4a1f4c', '#6b2c56', '#96435c', '#d9795a', '#ffbe78'], ['#0a1232', '#101c44', '#1b2f5e', '#41698f', '#8fbccf']], // the ship beyond
-  hull: [['#1a0c22', '#2c1329', '#47202f', '#6d3535', '#a35a3c', '#e89a55'], ['#04061a', '#080d28', '#101a3c', '#1c2e58', '#345580', '#7db0c8']],
-  band: [['#8a4a34', '#c47a3e'], ['#22365e', '#3d628c']], // the paint along her gunports
-  sail: [['#4b2348', '#74365a', '#a95262', '#dc8060', '#f9b56c', '#ffe09a'], ['#121d44', '#1d2f5d', '#30507f', '#527fa6', '#86b4c9', '#cfe8ee']],
-  rope: [['#24102a', '#5c2f38'], ['#050a20', '#1c3055']],
-  flag: [['#26389c', '#4d78e8', '#e8d8d8', '#c8323c'], ['#152566', '#2f55a8', '#a9c4da', '#7c2440']],
-  lamp: [['#fff6c0', '#ffc83c', '#f0781e'], ['#fff6c0', '#ffc83c', '#f0781e']],
-  men: [['#120818', '#c98a68', '#9fb4e6', '#ffd23a'], ['#03051a', '#8a86a0', '#6f94c8', '#ffd23a']], // dark, skin, shirt, gold
+  sky: ['#050820', '#070d2b', '#0a1438', '#0d1d48', '#112858', '#163569', '#1c447a', '#25568c', '#326b9d', '#4583ae', '#5f9dbf', '#83b8d0'],
+  disc: ['#f6fcff', '#dcedf2', '#bcd5e0', '#9bbccd'], // the moon and her seas
+  star: ['#7fa4cf', '#f2fbff'],
+  cloud: ['#0d1a42', '#16295a', '#254279', '#4a76a5', '#a6cddd'], // dark to lit
+  isle: ['#0a1436', '#0f1d45', '#172b58', '#2f5580', '#060d28'], // slopes, their lit edge, palms
+  far: ['#0a1232', '#101c44', '#1b2f5e', '#41698f', '#8fbccf'], // the ship beyond
+  hull: ['#04061a', '#080d28', '#101a3c', '#1c2e58', '#345580', '#7db0c8'],
+  band: ['#22365e', '#3d628c'], // the paint along her gunports
+  sail: ['#121d44', '#1d2f5d', '#30507f', '#527fa6', '#86b4c9', '#cfe8ee'],
+  rope: ['#050a20', '#1c3055'],
+  flag: ['#152566', '#2f55a8', '#a9c4da', '#7c2440'],
+  lamp: ['#fff6c0', '#ffc83c', '#f0781e'],
+  men: ['#03051a', '#8a86a0', '#6f94c8', '#ffd23a'], // dark, skin, shirt, gold
 };
 /** What the reflections sink into, near the horizon and close to; the glints, faint to bright. */
-const DEEP = [['#6a3a78', '#141c56'], ['#1b3f73', '#040b2c']];
-const GLINT = [['#e07a52', '#ffb454', '#ffe48a', '#fffdf0'], ['#39689a', '#6fa3c6', '#b8dcea', '#ffffff']];
+const DEEP = ['#1b3f73', '#040b2c'];
+const GLINT = ['#39689a', '#6fa3c6', '#b8dcea', '#ffffff'];
 
-/** Palette numbers by name, `PAL.hull + 2` (0 is nothing there), and the colours in that order, for each light. */
+/** Palette numbers by name, `PAL.hull + 2` (0 is nothing there), and the colours in that order. */
 const PAL = {};
-const TINTS = [[null], [null]];
-for (const [name, looks] of Object.entries(COLOURS)) {
-  PAL[name] = TINTS[0].length;
-  looks.forEach((ramp, light) => TINTS[light].push(...ramp));
+const TINTS = [null];
+for (const [name, ramp] of Object.entries(COLOURS)) {
+  PAL[name] = TINTS.length;
+  TINTS.push(...ramp);
 }
 
 /** Two seas of water by depth of view, and how a ripple's face takes the light: turned away, flat, catching it. */
@@ -171,7 +168,7 @@ function paintShip(s, x, y) {
           const bight = Math.abs(Math.sin(u * Math.PI * 3));
           const foot = deep - 5 + 5 * bight - 2 * Math.abs(u - 0.5);
           for (let j = 1; j <= foot; j++) {
-            // Folds run down from the bunts; the nearer her lit edge, the more light comes through.
+            // Folds run down from the bunts; the nearer the lit edge, the more light comes through.
             const fold = Math.sin(u * Math.PI * 6 + j * 0.12);
             let v = 2.7 + 1.3 * fold - (j / deep) * 0.7 + (u - 0.5) * 1.6;
             if (j > foot - 1.2) v -= 1.6;
@@ -216,7 +213,7 @@ function paintShip(s, x, y) {
       else if (k >= 10 && k <= 14) c = k === 14 ? band + 1 : band;
       else if (k === 16 || k === 20 || k === 24) c = H + 3;
       else if (k > 16) c = H + 2;
-      if (h > top - 1) c = i > 76 || i < 31 ? H + 5 : H + 4; // the last light along her rail
+      if (h > top - 1) c = i > 76 || i < 31 ? H + 5 : H + 4; // the moon along her rail
       else if (i >= along(stem, h) - 1) c = H + 4;
       at(i, h, c);
     }
@@ -255,7 +252,7 @@ function paintShip(s, x, y) {
   s.box(x - 8, y - 38, 2, 2, L);
   s.box(x - 9, y - 35, 4, 1, H + 1);
   line(-7, 34, -3, 31, H + 1);
-  // The hands about her deck, taking the evening air; the admiral by the taffrail.
+  // The hands about her deck, taking the night air; the admiral by the taffrail.
   for (const [i, h, c] of [[13, 30, 3], [36, 21, 2], [45, 20, 2], [48, 20, 0], [66, 19, 2], [72, 19, 0], [83, 23, 2], [99, 24, 2]]) {
     s.box(x + i, y - h - 3, 2, 3, c === 3 ? PAL.flag : M + c);
     s.box(x + i, y - h - 5, 2, 2, M + 1);
@@ -323,7 +320,6 @@ export class TitleScene {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.light = 0;
     this.time = 0;
     this.wait = 0;
     this.logo = true; // the name across the sky; not behind the other screens
@@ -346,25 +342,16 @@ export class TitleScene {
     this.wait = 0;
   }
 
-  /** By the evening sun (`'day'`) or the moon (`'night'`). */
-  setLight(weather) {
-    const light = weather === 'night' ? 1 : 0;
-    if (light === this.light) return;
-    this.light = light;
-    this.stale = true;
-    this.wait = 0;
-  }
-
   /** Show or take down the name across the sky. */
   setLogo(on) {
     this.logo = on;
     this.wait = 0;
   }
 
-  /** Paint the sheets and work out the sea's colours, for this size and light. */
+  /** Paint the sheets and work out the sea's colours, for this size. */
   #paint() {
     this.stale = false;
-    const { w, h, light } = this;
+    const { w, h } = this;
     const tall = h > w;
     this.horizon = Math.round(h * (tall ? 0.575 : 0.6));
     const hz = this.horizon;
@@ -372,9 +359,7 @@ export class TitleScene {
     this.ship = { x: Math.round(tall ? Math.max(10, (w - 164) / 2) : Math.max(32, w * 0.5 - 134)), y: hz + Math.round(tall ? 22 : 18) };
     this.middle = Math.round(tall ? w / 2 : clamp(this.ship.x + 198, w / 2, w - 86));
     document.documentElement.style.setProperty('--title-x', `${((this.middle - w / 2) * parseFloat(this.canvas.style.width)) / w}px`);
-    this.sun = light
-      ? { x: this.ship.x + 74, y: hz - Math.round(tall ? 74 : 62), r: 22 }
-      : { x: this.ship.x + 73, y: hz - 11, r: 30 };
+    this.moon = { x: this.ship.x + 74, y: hz - Math.round(tall ? 74 : 62), r: 22 };
     this.far = { x: Math.round(tall ? w + 8 : Math.min(w - 26, w * 0.88)), y: hz + 4 };
 
     const sky = new Sheet(w, h);
@@ -387,54 +372,54 @@ export class TitleScene {
     this.layers = [{ px: near.px, y: this.ship.y, bob: 0 }, { px: far.px, y: this.far.y }, { px: sky.px, y: hz }];
 
     // The colours, and each as the sea gives it back: sunk toward the deep the nearer it lies, a ripple's face lighter or darker.
-    this.tints = Uint32Array.from(TINTS[light], (c) => (c ? pack(rgb(c)) : 0));
-    const [off, close] = DEEP[light].map(rgb);
+    this.tints = Uint32Array.from(TINTS, (c) => (c ? pack(rgb(c)) : 0));
+    const [off, close] = DEEP.map(rgb);
     this.sea = Array.from({ length: DEPTHS * FACES }, (_, k) => {
       const d = Math.floor(k / FACES) / (DEPTHS - 1);
       const face = (k % FACES) - 1;
       const deep = mix(off, close, d);
-      return Uint32Array.from(TINTS[light], (c) => {
+      return Uint32Array.from(TINTS, (c) => {
         if (!c) return 0;
         const v = mix(rgb(c), deep, 0.3 + 0.3 * d + (face < 0 ? 0.24 : face > 0 ? -0.1 : 0));
         return pack(face > 0 ? mix(v, [255, 235, 215], 0.07) : v);
       });
     });
-    this.glints = GLINT[light].map((c) => pack(rgb(c)));
+    this.glints = GLINT.map((c) => pack(rgb(c)));
     this.image = this.ctx.createImageData(w, h);
     this.out = new Uint32Array(this.image.data.buffer);
     this.live = new Uint8Array(w * h);
     this.#paintLogo();
   }
 
-  /** The sky in dithered bands, brighter about the sun, with stars overhead, the disc itself, and streaks of cloud lit from it. */
+  /** The sky in dithered bands, brighter about the moon, with stars overhead, the disc itself, and streaks of cloud lit from it. */
   #paintSky(s) {
-    const { w, h, sun, light, horizon: hz } = this;
+    const { w, h, moon, horizon: hz } = this;
     const { sky, disc, star, cloud } = PAL;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const f = Math.min(1, y / hz);
-        const near = Math.hypot((x - sun.x) * (light ? 1 : 0.62), y - sun.y);
-        const v = light ? 7.2 * f ** 1.5 + 4.2 * Math.exp(-((near / 40) ** 2)) : 9.4 * f ** 1.35 + 3.2 * Math.exp(-((near / 62) ** 2));
+        const near = Math.hypot(x - moon.x, y - moon.y);
+        const v = 7.2 * f ** 1.5 + 4.2 * Math.exp(-((near / 40) ** 2));
         s.px[y * w + x] = sky + clamp(Math.floor(v + dither(x, y) * 0.9), 0, 11);
       }
     }
     this.stars = [];
-    for (let i = 0; i < (w * hz) / (light ? 230 : 520); i++) {
+    for (let i = 0; i < (w * hz) / 230; i++) {
       const x = Math.floor(chance(i, 1) * w);
-      const y = Math.floor(chance(i, 2) ** 1.5 * hz * (light ? 0.8 : 0.42));
-      if (Math.hypot(x - sun.x, y - sun.y) < sun.r + 8) continue;
+      const y = Math.floor(chance(i, 2) ** 1.5 * hz * 0.8);
+      if (Math.hypot(x - moon.x, y - moon.y) < moon.r + 8) continue;
       s.dot(x, y, star + (chance(i, 3) > 0.7 ? 1 : 0));
       if (chance(i, 4) > 0.75) this.stars.push([x, y, i]);
     }
-    for (let y = -sun.r; y <= sun.r; y++) {
-      for (let x = -sun.r; x <= sun.r; x++) {
-        if (x * x + y * y > (sun.r + 0.3) ** 2 || sun.y + y > hz) continue;
-        let v = light ? 0.35 + (Math.hypot(x, y) / sun.r) ** 3 : 1.6 + (y / sun.r) * 2.2;
-        if (light) for (const [a, b, r] of [[-7, -5, 7], [4, -9, 5], [7, 3, 6], [-4, 8, 5], [-12, 4, 4], [1, -1, 3]]) if (Math.hypot(x - a, (y - b) * 1.15) < r) v += 1.1;
-        s.dot(sun.x + x, sun.y + y, disc + clamp(Math.floor(v + dither(x + 64, y + 64)), 0, 3));
+    for (let y = -moon.r; y <= moon.r; y++) {
+      for (let x = -moon.r; x <= moon.r; x++) {
+        if (x * x + y * y > (moon.r + 0.3) ** 2 || moon.y + y > hz) continue;
+        let v = 0.35 + (Math.hypot(x, y) / moon.r) ** 3;
+        for (const [a, b, r] of [[-7, -5, 7], [4, -9, 5], [7, 3, 6], [-4, 8, 5], [-12, 4, 4], [1, -1, 3]]) if (Math.hypot(x - a, (y - b) * 1.15) < r) v += 1.1;
+        s.dot(moon.x + x, moon.y + y, disc + clamp(Math.floor(v + dither(x + 64, y + 64)), 0, 3));
       }
     }
-    // Clouds: long banks, their tops in shadow and their feet alight at evening, the other way about under the moon.
+    // Clouds: long banks, their tops alight and their feet in shadow.
     const tall = h > w;
     const banks = tall
       ? [[0.16, 0.42, 70, 11], [0.95, 0.5, 80, 12], [0.02, 0.66, 60, 8], [0.72, 0.7, 60, 5], [0.98, 0.8, 70, 7], [0.4, 0.86, 50, 3], [0.6, 0.12, 60, 5]]
@@ -453,11 +438,11 @@ export class TitleScene {
         const up = puffs.reduce((m, [at, r]) => (Math.abs(i - at) < r * 1.5 ? Math.max(m, Math.sqrt(r * r - ((i - at) / 1.5) ** 2)) : m), 1.2 * (1 - u * u));
         const down = deep * 0.22 * (1 - Math.abs(u)) * (1 + Math.sin(i * 0.16 + n * 3));
         const x = Math.round(cx + i);
-        const lit = clamp(1.4 - Math.abs(x - sun.x) / 130, 0, 1.2);
+        const lit = clamp(1.4 - Math.abs(x - moon.x) / 130, 0, 1.2);
         for (let j = -Math.round(up); j <= down; j++) {
           if (up < 0.6 && j < 0) continue;
           const g = (j + up) / (up + down + 0.01);
-          const v = (light ? 1 - g : g) * 3 + lit * 1.3 - 0.4;
+          const v = (1 - g) * 3 + lit * 1.3 - 0.4;
           s.dot(x, foot + j, cloud + clamp(Math.floor(v + dither(x, foot + j)), 0, 4));
         }
       }
@@ -466,7 +451,7 @@ export class TitleScene {
 
   /** The island off to the right, jungle on its hills, palms along its spit and a few lamps lit in the village; low land far off to the left. */
   #paintIsle(s) {
-    const { w, h, sun, horizon: hz } = this;
+    const { w, h, moon, horizon: hz } = this;
     const { isle, lamp } = PAL;
     const tall = h > w;
     const shape = (x, hills, seed) => hills.reduce((t, [at, wide, up]) => Math.max(t, up * Math.exp(-(((x - at) / wide) ** 2))), 0)
@@ -475,7 +460,7 @@ export class TitleScene {
       for (let x = from; x < to; x++) {
         const up = shape(x, hills, seed);
         if (up < 1) continue;
-        const slope = (shape(x + 1, hills, seed) - shape(x - 1, hills, seed)) * (x > sun.x ? 1 : -1);
+        const slope = (shape(x + 1, hills, seed) - shape(x - 1, hills, seed)) * (x > moon.x ? 1 : -1);
         for (let j = 0; j <= up; j++) {
           const edge = up - j < 1.4 && slope > -0.4;
           const v = tone + (slope > 0 ? 0.5 : 0) + (up - j < up * 0.3 ? 0.3 : 0);
@@ -546,7 +531,7 @@ export class TitleScene {
 
   /** What the picture shows but for its motion, so a still one is painted only when that changes. */
   #key() {
-    return `${this.w}x${this.h}:${this.light}:${this.logo}`;
+    return `${this.w}x${this.h}:${this.logo}`;
   }
 
   /** Lay the sheets together at time `t`: the sky and ships, what moves on them, then the sea. */
@@ -571,9 +556,9 @@ export class TitleScene {
     this.ctx.putImageData(this.image, 0, 0);
   }
 
-  /** Mark on the `live` sheet what stirs above the water: stars, lamps, her ensign and pennant, and a pair of gulls. */
+  /** Mark on the `live` sheet what stirs above the water: stars, lamps, her ensign and pennant. */
   #moving(t, bob) {
-    const { w, h, ship, sun, light } = this;
+    const { w, h, ship } = this;
     const { flag, star, lamp, hull } = PAL;
     const live = this.live;
     const put = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && x < w && y >= 0 && y < h) live[y * w + x] = c; };
@@ -601,21 +586,6 @@ export class TitleScene {
       const wide = i > 24 ? 1 : i > 12 ? 2 : 3;
       for (let j = 0; j < wide; j++) put(X + 56 - i, y + j, i < 5 ? flag + 2 : j === 0 && i % 3 ? lamp + 1 : Math.cos(i * 0.33 - t * 3.6) > 0 ? flag + 1 : flag);
     }
-    // Gulls, gone to roost by night.
-    if (!light) {
-      for (const [n, a, r, up] of [[0, 0.16, 46, 60], [1, 0.12, 60, 74]]) {
-        const p = t * a + n * 2.4;
-        const x = sun.x + 40 + Math.cos(p) * r;
-        const y = this.horizon - up + Math.sin(p * 1.7) * 9;
-        const flap = Math.sin(t * 7 + n) > 0 && Math.sin(t * 0.9 + n) > -0.2 ? 1 : 0;
-        put(x, y, hull);
-        for (const e of [-1, 1]) {
-          put(x + e, y - 1 + flap, hull);
-          put(x + 2 * e, y - 1 + (flap ? 1 : -1), hull);
-          put(x + 3 * e, y + (flap ? 2 : -1), hull);
-        }
-      }
-    }
   }
 
   /**
@@ -624,7 +594,7 @@ export class TitleScene {
    * thin by the horizon, broader close to), then the light's path across it.
    */
   #drawSea(t) {
-    const { w, h, out, sea, layers, horizon: hz, sun, glints, ship, live, light } = this;
+    const { w, h, out, sea, layers, horizon: hz, moon, glints, ship, live } = this;
     const [near, far, sky] = layers;
     const depth = h - hz;
     const lift = hz / depth; // the whole sky fits in the sea below it
@@ -676,8 +646,8 @@ export class TitleScene {
         const cell = Math.floor((x + slip) / dash);
         if (cell !== last) {
           last = cell;
-          const off = (cell * dash + dash / 2 - slip - sun.x) / path;
-          bright = Math.exp(-off * off * 1.4) * (light ? 0.76 : 0.84) * (1 - 0.35 * f);
+          const off = (cell * dash + dash / 2 - slip - moon.x) / path;
+          bright = Math.exp(-off * off * 1.4) * 0.76 * (1 - 0.35 * f);
           twinkle = 0.5 + 0.5 * Math.sin(t * (2 + 3 * chance(cell, row + 90)) + chance(cell, row) * 6.3);
         }
         const v = (shaded ? bright * 0.42 : bright + 0.05) - twinkle * 0.8 - 0.12;
@@ -696,7 +666,7 @@ export class TitleScene {
 
   /** Stars of light flashing off the water: a point, a cross, a long cross, and out. */
   #sparkle(t) {
-    const { w, h, out, horizon: hz, sun, glints } = this;
+    const { w, h, out, horizon: hz, moon, glints } = this;
     const depth = h - hz;
     const put = (x, y, c) => { if (x >= 0 && x < w && y > hz && y < h) out[y * w + x] = c; };
     const many = Math.round((w * depth) / 900);
@@ -709,7 +679,7 @@ export class TitleScene {
       const f = chance(i * 7 + turn, 23) ** 1.3;
       const y = Math.round(hz + 3 + f * (depth - 6));
       const spread = i % 3 ? 14 + f * depth * 0.6 : w;
-      const x = Math.round(sun.x + (chance(i * 5 + turn, 24) - 0.5) * 2 * spread);
+      const x = Math.round(moon.x + (chance(i * 5 + turn, 24) - 0.5) * 2 * spread);
       const arm = [0, 1, 2, 3, 2, 1, 0][k] * (f > 0.3 ? 1 : 0.6);
       put(x, y, glints[3]);
       for (let j = 1; j <= arm; j++) {

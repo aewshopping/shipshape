@@ -137,17 +137,11 @@ function captainRows(view, rows) {
 
 /**
  * An admiral's figure on his captain's: his epaulettes twice as broad, out
- * beyond his shoulders, gold lace at the points of his hat, and gold down the
- * front of his coat.
+ * beyond his shoulders, and gold down the front of his coat. His hat is plain black.
  */
 function admiralRows(view, rows) {
   const out = captainRows(view, rows).map((r) => [...r]);
   const head = out.findIndex((r) => r.includes('h'));
-  const hat = out[head];
-  const a = hat.indexOf('h');
-  const b = hat.lastIndexOf('h');
-  if (view === 'right') hat[a] = hat[b] = 'g';
-  else hat[a] = hat[b] = 'g';
   const sh = out.findIndex((r, j) => j > head + 1 && r.includes('g'));
   if (sh < 0) return out.map((r) => r.join(''));
   const row = out[sh];

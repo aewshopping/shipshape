@@ -8,7 +8,8 @@
 import { HULLS, GUN_WEIGHTS, SHIP, HOLD, WIND } from './config.js';
 import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from './shipyard.js';
 import { Ship } from './ship.js';
-import { ShipArt, layShadows } from './shipArt.js';
+import { ShipArt } from './shipArt.js';
+import { layShadows } from './shadows.js';
 import { RAMPS } from './palette.js';
 import { ART_UNIT } from './pixels.js';
 
