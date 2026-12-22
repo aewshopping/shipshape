@@ -17,13 +17,16 @@
   #bar { position: fixed; left: 8px; right: 8px; bottom: 8px; max-width: 620px; margin: 0 auto; display: grid; gap: 6px; grid-template-columns: repeat(4, 1fr); }
   #bar button, #bar select { height: 46px; min-width: 0; padding: 0 4px; border: 0; border-radius: 10px; background: rgba(8, 20, 44, 0.86); color: #e9edf5;
     font: 600 15px system-ui, sans-serif; text-align: center; text-align-last: center; appearance: none; -webkit-appearance: none; }
+  /* A menu, not a button: a mark in its corner. */
+  #bar select { background-image: linear-gradient(135deg, transparent 50%, #9fb4d8 50%); background-size: 10px 10px; background-position: right 5px bottom 5px; background-repeat: no-repeat; }
+  #bar #b-tap { grid-column: span 2; box-shadow: inset 0 0 0 2px #ffd23a; }
   #bar button:active, #bar button.on { background: #2f6dff; }
   #bar button:disabled { opacity: 0.45; }
   #zoom { position: fixed; right: 8px; display: grid; gap: 6px; }
   #zoom button { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 10px; background: rgba(8, 20, 44, 0.86); color: #e9edf5; font: 600 22px system-ui, sans-serif; }
   #zoom #z-fit { font-size: 15px; }
   #zoom button:active { background: #2f6dff; }
-  #bar .go { grid-column: span 2; background: #ffd23a; color: #1e1530; }
+  #bar .go { background: #ffd23a; color: #1e1530; }
   #bar .blow { background: #a91f2c; }
   @media (min-width: 1000px) {
     #bar { max-width: 1000px; grid-template-columns: repeat(8, 1fr); }
@@ -40,7 +43,7 @@
   <select id="b-crew" aria-label="Hands aboard"><option value="1">All hands</option><option value="0.5">Half crew</option><option value="0.3">Few hands</option></select>
   <select id="b-water" aria-label="Water in her hold"><option value="0">Dry</option><option value="75">75% full</option><option value="93">93% full</option></select>
   <select id="b-near" aria-label="A ship alongside"><option value="">Alone</option><option value="4">Ship at 4</option><option value="20">Ship at 20</option><option value="45">Ship at 45</option></select>
-  <select id="b-tap" aria-label="Squares set alight, or charred, by a tap"><option value="1">Light 1</option><option value="2">Light 2</option><option value="4">Light 4</option><option value="9">Light 9</option><option value="16">Light 16</option><option value="25">Light 25</option><option value="-9">Char 9</option><option value="-25">Char 25</option></select>
+  <select id="b-tap" aria-label="Squares set alight, or charred, by a tap"><option value="1">Fire size: 1 square</option><option value="2">Fire size: 2 squares</option><option value="4">Fire size: 4 squares</option><option value="9">Fire size: 9 squares</option><option value="16">Fire size: 16 squares</option><option value="25">Fire size: 25 squares</option><option value="-9">Char 9 squares</option><option value="-25">Char 25 squares</option></select>
   <button id="b-wind">Wind <span id="vane">→</span></button>
   <button id="b-turn">Turn her</button>
   <button id="b-night">Night</button>
@@ -282,7 +285,7 @@ function tell() {
     else if (burnt) t += `The fire is out. ${F.burnt} charred ${F.burnt === 1 ? 'square' : 'squares'} left, ${menders} ${menders === 1 ? 'man' : 'men'} mending, ${work.toFixed(0)} s so far.`;
     else if (work) t += `The fire is out, and her deck mended in ${work.toFixed(0)} s.`;
     else if (F) t += 'The fire is out, her deck only scorched.';
-    else if (!s.settled) t += 'Tap her deck to start a fire.';
+    else if (!s.settled) t += 'Choose a fire size, then tap her deck.';
   }
   if (!s.exploded && !s.sinking) t += ` ${hands} hands${lost ? `, ${lost} lost to the fire` : ''}, hold ${pc(b.water / 100)} full.`;
   if (near) t += ` The other: ${near.sinking ? 'gone' : `${near.board.blaze?.lit.length ?? 0} squares alight, ${near.board.crew.filter((c) => c.alive).length} hands, ${near.board.holes.length} ${near.board.holes.length === 1 ? 'hole' : 'holes'}`}.`;
