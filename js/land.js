@@ -17,6 +17,7 @@ export const ISO = 0.35;    // how far up the screen a unit of height is drawn: 
 const CAST = 0.45;          // a shadow's length on the ground for each unit of height
 const TEX = 1;              // world units to a texel of the ground
 const EDGE = 0.3;           // share of a tone band blended into the next
+const SEEN = 0.3;           // most of the bottom's own colour seen through the shallowest water
 const BUCKET = 24;          // world units a side of the squares the sprites are kept in
 const FAR_SPRITES = 0.25;   // screen pixels a pixel of art below which the trees, rocks and granite are left off
 
@@ -536,7 +537,8 @@ function water(depth, clear, bottom) {
     steps += clamp01((marks[k] - depth) / w + 0.5);
   }
   const s = steps / (marks.length - 1);
-  return { c: mix(band('shoal', 0.5 + s * 3.4), bottom, s * s * 0.55), a: Math.min(1, 0.18 + s * 0.95) };
+  // The sand shows through it at most `SEEN` of the colour, so the shallowest water still reads as water, not beach.
+  return { c: mix(band('shoal', 0.5 + s * 3.4), bottom, s * s * SEEN), a: Math.min(1, 0.18 + s * 0.95) };
 }
 
 /** Blur the ground a texel or so, weighted by how opaque each texel is, so stretched it shows no steps. */

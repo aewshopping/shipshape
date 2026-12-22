@@ -96,7 +96,7 @@ export function fbm(x, y, seed, oct = 4) {
 
 // ---------------------------------------------------------------- recipes
 /** The island generator's version: a change that would make old chart codes give other islands bumps it. */
-export const CHART_VERSION = 2;
+export const CHART_VERSION = 3;
 /** The highest chart code: five figures, easy to read out and type. */
 export const CODE_MAX = 99999;
 
@@ -201,13 +201,19 @@ const FORMS = {
 };
 
 /**
- * The shoals a chart code lays in open water: banks of sand with no land above them. How many (`count`, at fewest
+ * The shoals a chart code lays in open water: banks and bars of sand with no land above them. How many (`count`, at fewest
  * and most), their main swell's reach against the first island's (`size`), how many arms off it (up to one fewer
  * than `arms`), how deep the water over the crest (`crest`, chart depth: anything from the shallowest draught's
  * trouble to only the deep ships'), and the least water anywhere over one (`under`).
  */
-// `swell` is how high its main swell stands against an island's: lower, so the bank shelves gently and wide.
-const SHOALS = { count: [1, 3], size: [0.3, 0.6], swell: 0.3, arms: 3, crest: [0.015, 0.12], under: 0.012 };
+// `foot` is how deep the sea floor lies about it, below the open sea's (`OPEN`), so its bank ends where it should.
+// `bars` is the share of them that are bars, not banks: a long, narrow ridge of sand lying in a gentle curve, its
+// `links` swells (fewest and most) each `pitch` units on from the last, `width` units across at the most, bent by up
+// to `bend` (the tangent of half the turn) a swell, the noise that bends its edges cut to `warp` of a bank's.
+const SHOALS = {
+  count: [1, 3], size: [0.4, 0.8], foot: 0.55, arms: 3, crest: [0.015, 0.12], under: 0.012,
+  bars: 0.5, links: [4, 8], pitch: [24, 36], width: [12, 22], bend: 0.12, warp: 0.35,
+};
 
 /**
  * The recipe a chart code makes: the island's swells (a main one, one to three arms joined to it, and up to three
@@ -304,6 +310,41 @@ export function shoalsOf(code) {
   return Array.from({ length: n }, (_, k) => shoalRecipe(code, `shoal${k + 1}`));
 }
 
+/** A bank's swells: a broad main one and up to two arms off it. */
+function bankLobes(shape) {
+  const size = span(shape, SHOALS.size[0], SHOALS.size[1]), main = bearing(shape);
+  const rx = 165 * size, ry = rx * span(shape, 0.3, 0.7);
+  const at = (lx, ly) => ({ x: lx * rx * main.c - ly * ry * main.s, y: lx * rx * main.s + ly * ry * main.c });
+  const lobes = [{ x: 0, y: 0, rx, ry, h: 1, ...main }];
+  for (let k = 0, n = Math.floor(shape() * SHOALS.arms); k < n; k++) {
+    const way = bearing(shape), out = span(shape, 0.5, 1.1), arm = rx * span(shape, 0.3, 0.6);
+    lobes.push({ ...at(way.c * out, way.s * out), rx: arm, ry: arm * span(shape, 0.35, 0.9), h: span(shape, 0.7, 0.95), ...bearing(shape) });
+  }
+  return lobes;
+}
+
+/**
+ * A bar's swells: a chain of long, narrow ones, each laid along the way the bar runs there, which bends a little
+ * from one to the next, the same way on the whole so the bar lies in a curve, and centred on her middle. The turns
+ * are made without trigonometry (`bearing`'s half-angle tangent), so it's the same bar in any browser.
+ */
+function barLobes(shape) {
+  const n = SHOALS.links[0] + Math.floor(shape() * (SHOALS.links[1] - SHOALS.links[0] + 1));
+  const pitch = span(shape, SHOALS.pitch[0], SHOALS.pitch[1]), width = span(shape, SHOALS.width[0], SHOALS.width[1]);
+  const curve = span(shape, -SHOALS.bend, SHOALS.bend);
+  let way = bearing(shape), x = 0, y = 0;
+  const lobes = [];
+  for (let k = 0; k < n; k++) {
+    lobes.push({ x, y, rx: pitch * span(shape, 0.8, 1.05), ry: width * span(shape, 0.6, 1), h: span(shape, 0.7, 1), ...way });
+    x += way.c * pitch; y += way.s * pitch;
+    const t = curve + span(shape, -0.5, 0.5) * SHOALS.bend, d = 1 + t * t, bc = (1 - t * t) / d, bs = (2 * t) / d;
+    way = { c: way.c * bc - way.s * bs, s: way.s * bc + way.c * bs };
+  }
+  const mx = lobes.reduce((t, L) => t + L.x, 0) / n, my = lobes.reduce((t, L) => t + L.y, 0) / n;
+  for (const L of lobes) { L.x -= mx; L.y -= my; }
+  return lobes;
+}
+
 /** One shoal's recipe, its runs named after `tag`. */
 function shoalRecipe(code, tag) {
   const run = (name) => streamOf(code, `${tag}:${name}`);
@@ -324,26 +365,28 @@ function shoalRecipe(code, tag) {
     skerries: { seed: seedOf(rocks), coral: 2, count: 0 },
     paint: { wet: seedOf(paint), jungle: seedOf(paint), palms: seedOf(paint), ripples: seedOf(paint) },
   };
+  // A bar or a bank, from a run of its own, so the banks are as they were before there were bars.
+  const bar = run('form')() < SHOALS.bars;
+  if (bar) { r.bar = true; r.warp.amp *= SHOALS.warp; }
   for (let tries = 0; ; tries++) {
-    const size = span(shape, SHOALS.size[0], SHOALS.size[1]), main = bearing(shape);
-    const rx = 165 * size, ry = rx * span(shape, 0.3, 0.7);
-    const at = (lx, ly) => ({ x: lx * rx * main.c - ly * ry * main.s, y: lx * rx * main.s + ly * ry * main.c });
-    const lobes = [{ x: 0, y: 0, rx, ry, h: SHOALS.swell, ...main }];
-    for (let k = 0, n = Math.floor(shape() * SHOALS.arms); k < n; k++) {
-      const way = bearing(shape), out = span(shape, 0.5, 1.1), arm = rx * span(shape, 0.3, 0.6);
-      lobes.push({ ...at(way.c * out, way.s * out), rx: arm, ry: arm * span(shape, 0.35, 0.9), h: SHOALS.swell * span(shape, 0.7, 0.95), ...bearing(shape) });
-    }
+    const lobes = bar ? barLobes(shape) : bankLobes(shape);
     r.lobes = lobes;
     r.sea = 0;
     delete r.under;
-    // Its crest, found on a grid of 2 units, then the whole sunk to lie that deep.
+    // Its crest, found on a grid of 2 units; its swells raised to stand from the foot to that depth below the
+    // surface, then the whole sunk so the crest lies there.
     const crest = span(shape, SHOALS.crest[0], SHOALS.crest[1]);
-    let top = -Infinity;
-    for (const L of lobes) {
-      const R = Math.max(L.rx, L.ry);
-      for (let y = L.y - R; y <= L.y + R; y += 2) for (let x = L.x - R; x <= L.x + R; x += 2) top = Math.max(top, heightOf(r, x, y));
-    }
-    r.sea = top + crest;
+    const topOf = () => {
+      let top = -Infinity;
+      for (const L of lobes) {
+        const R = Math.max(L.rx, L.ry);
+        for (let y = L.y - R; y <= L.y + R; y += 2) for (let x = L.x - R; x <= L.x + R; x += 2) top = Math.max(top, heightOf(r, x, y));
+      }
+      return top;
+    };
+    const rise = (SHOALS.foot - crest) / topOf();
+    for (const L of lobes) L.h *= rise;
+    r.sea = topOf() + crest;
     r.under = SHOALS.under;
     const { bounds: B } = survey(r);
     r.bounds = B;
