@@ -155,7 +155,7 @@ code is expected to match it.
   AI re-orders it each turn in `planDuties`, leaks up when holed and above the guns when sinking, `AI_DUTIES`).
   `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
   about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order, except that boarding and
-  repelling stay above them if the captain put them there (`#foundering`). Posts held by men fighting (`held`) count
+  repelling stay above them if the captain put them there (`#foundering`; the firefighters never do: full of water, she burns slowly). Posts held by men fighting (`held`) count
   as filled, so the hands left over go to the next job, not idle. A leak takes
   `HOLD.leakCrew` carpenters, the second only after every leak has one. The last duty, `idlers`, offers a place in
   the waist (`idleSpot`, job `idle`) to every hand, so it soaks up all that are left when its turn comes: moved up,
@@ -285,8 +285,8 @@ code is expected to match it.
   (`#burnMast`, never set alight directly), and `#burnMen` deals with a man whose square is burning. `#fireSlots` makes
   the jobs: `firefighter`s (`#bucket`: to the rail nearest the fire they can reach, `fill`, back, and the water thrown the
   moment they're within `reach`, so nearly all their time goes in running), each slot made for a man already told off
-  (`from`, the part of the deck he's on, `#whereabouts`), as many as the fire calls for at the duty's rank and all the
-  hands left over just above the loaded guns' spare hands; carpenters for charred squares (duty `deck`, target
+  (`from`, the part of the deck he's on, `#whereabouts`), with no cap (the owner's choice): every hand the duties above can
+  spare, however small the fire, told off the moment she catches; carpenters for charred squares (duty `deck`, target
   `isDeck`, `menders` at once, each from the patch with most men) and waiting places clear of it. Only firefighters
   (`brave`) cross charred deck, at `careful` of a man's pace: her deck is cut into `patches` (sound) for everyone else and `stretches` (not
   alight, charred or not) for them, and one left out on charred deck comes back to the nearest sound square. Nobody

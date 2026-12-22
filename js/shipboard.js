@@ -1361,6 +1361,7 @@ export class Shipboard {
   ignite(x, y) {
     if (this.awash) return false;
     this.blaze ??= new Blaze(this.plan);
+    if (!this.blaze.alight) this.assignTimer = 0; // the alarm: her people are told off to it at once
     return this.blaze.light(this.blaze.cellAt(x, y));
   }
 
@@ -1564,9 +1565,8 @@ export class Shipboard {
   }
 
   /**
-   * The jobs a fire makes: firefighters, `FIRE.hands` to each burning square and a few over, from all who can get to it
-   * (over charred deck too): those already at it, then the nearest hands, and
-   * everyone with nothing else to do; carpenters to relay charred squares well clear
+   * The jobs a fire makes: firefighters, every hand who can get to it (over charred deck too) that the duties above
+   * theirs can spare, however small the fire, for it's soon a great one; carpenters to relay charred squares well clear
    * of it, those under her pumps and wheel first, then any already begun (not when she's `danger`ously full, with leaks
    * to stop); and places clear of it for the idle to wait.
    */
@@ -1590,10 +1590,7 @@ export class Shipboard {
         // Each starts from where he stands; where he goes from there is his own affair (`#bucket`).
         const posts = hands.map(({ c }) => (
           { ...slot(at(c) ? c.task.key : fresh(), 'firefighter', c.x, c.y, null, 'firefighters'), from: this.#whereabouts(c) }));
-        const called = FIRE.first + FIRE.hands * lit.length;
-        addSome(rank('firefighters'), ...posts.slice(0, called));
-        // And nobody stands idle while she burns, nor by a loaded gun with nothing to fire at.
-        addSome(Math.min(rank('idlers'), Math.max(rank('activeGuns'), rank('idleGuns'), rank('muskets'))) + 0.5, ...posts.slice(called));
+        addSome(rank('firefighters'), ...posts);
       });
     }
     F.patches.forEach((patch, k) => {
@@ -1727,11 +1724,12 @@ export class Shipboard {
   /**
    * The captain's order of duties as it stands while she's about to founder:
    * the helm, boarding and repelling boarders where he put them if that's above
-   * the pumps, then the pumps, leaks and pump repairs, then everything else.
+   * the pumps, then the pumps, leaks and pump repairs, then everything else. A fire waits for the pumps' few hands
+   * then: so full of water, she burns slowly, and would sink first.
    */
   #foundering(save) {
     const pumps = this.duties.indexOf(save[0]);
-    const fight = this.duties.filter((d, i) => (d === 'helm' || d === 'firefighters' || d === 'boarding' || d === 'repel') && i < pumps);
+    const fight = this.duties.filter((d, i) => (d === 'helm' || d === 'boarding' || d === 'repel') && i < pumps);
     const saving = this.duties.filter((d) => save.includes(d));
     return [...fight, ...saving, ...this.duties.filter((d) => !fight.includes(d) && !saving.includes(d))];
   }

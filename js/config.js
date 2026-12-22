@@ -554,8 +554,6 @@ export const FIRE = Object.freeze({
   beat: 0.25,           // seconds between the rolls of the dice
   throws: 4,            // buckets of water that put a burning square out
   damp: 8,              // seconds a square put out is too wet to catch again
-  hands: 5,             // firefighters called for each burning square...
-  first: 8,             // ...and this many more for any fire at all (whoever has nothing else to do joins them)
   run: 1.6,             // how much faster than at any other work a firefighter runs
   careful: 0.55,        // ...and, as a share of his pace, how slowly a man picks his way over charred deck
   fill: 0.2,            // seconds to dip a bucket in the sea and haul it up her side (it's thrown as he comes up to the fire, in no time)

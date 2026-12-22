@@ -339,7 +339,8 @@ near her.
   Canvas catches from the deck below it and goes very quickly, and the mast after it: a mast burnt down is a mast
   lost, with one jury mast to replace it, as if it had been shot away.
 * **Firefighters** drop everything but the helm to fight it: each runs to the side for a bucket of water and flings
-  it on the flames, four to a square. They pick their way slowly over charred deck to get at it. Hands with nothing else to do join in. A full crew soon has a few fires out; a small one with several is in trouble,
+  it on the flames, four to a square. They pick their way slowly over charred deck to get at it. Every hand turns to, however small the fire, unless she's about to founder: then
+  the pumps and leaks come first. A full crew soon has a few fires out; a small one with several is in trouble,
   and a broad ship has further to run for water.
 * **The hands** keep a clear square between them and the flames. Only the firefighters cross charred deck, so a
   man who can't reach his post finds other work until carpenters relay it, a couple of seconds' work a square. One cut off by the fire beats at it where
