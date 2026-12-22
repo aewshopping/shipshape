@@ -321,7 +321,7 @@ function deckAt(P, i, j, lx, ly, sx, sy, awash = false) {
     return ['wood', bar === 0 ? 4 : 2];
   }
   if (P.mortar) {
-    const m = pitAt(lx - P.mortar.x, ly, sx, sy);
+    const m = pitAt(lx - P.mortar.x, ly, sx, sy, awash);
     if (m) return m;
   }
   for (const m of P.masts) {
@@ -631,14 +631,15 @@ function gunAt(u, v, sx, sy) {
 
 /**
  * The pit a mortar stands in, (x, y) from its middle: eight-sided, a stout coaming of timber baulks about it, its near
- * lip lit and the far one in shade, and down inside it the heavy bed, dark, planked across.
+ * lip lit and the far one in shade, and down inside it the heavy bed, dark, planked across (or water, `awash`).
  */
-function pitAt(x, y, sx, sy) {
+function pitAt(x, y, sx, sy, awash = false) {
   const r = Math.max(Math.abs(x), Math.abs(y), (Math.abs(x) + Math.abs(y)) * 0.74);
   if (r > PIT) return null;
   const lit = (x * sx + y * sy) / (Math.hypot(x, y) || 1);
   if (r > PIT - 0.24) return ['wood', lit > 0.3 ? 6 : lit < -0.3 ? 2 : 5];
   if (r > PIT - 0.5) return ['wood', lit > 0.3 ? 4 : lit < -0.3 ? 1 : 3];
+  if (awash) return ['sea', r > PIT - 0.72 ? 1 : 2]; // her hold all but full, it's a pond
   if (r > PIT - 0.72) return ['wood', 0];
   // The sunward side of the pit lies in the coaming's shadow.
   if (lit > 0.35 && r > PIT - 1.05) return ['ink', 0];

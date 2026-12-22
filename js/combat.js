@@ -352,10 +352,14 @@ export class Combat {
       * Math.max(0, 1 - Math.hypot(ship.x - m.x, ship.y - m.y) / MORTAR.shift);
   }
 
-  /** How far astray, in units (sd), a shell from her mortar at `target` would fall now, `dist` off. */
+  /**
+   * How far astray, in units (sd, either way), a shell from her mortar at `target` would fall now, `dist` off: nearer
+   * for all her gunners have learnt of his range and for the time she's lain stopped (`steady`).
+   */
   shellSpread(ship, target, dist = Math.hypot(target.x - ship.x, target.y - ship.y)) {
     const near = clamp01((dist - MORTAR.minRange) / (ammoRange('shell') - MORTAR.minRange));
-    return (lerp(MORTAR.first, MORTAR.best, this.#fixOn(ship, target)) + MORTAR.under * Math.min(1, ship.speed / MORTAR.underWay)
+    const learnt = 1 - (1 - this.#fixOn(ship, target)) * (1 - MORTAR.still * (ship.steady ?? 0));
+    return (lerp(MORTAR.first, MORTAR.best, learnt) + MORTAR.under * Math.min(1, ship.speed / MORTAR.underWay)
       + MORTAR.turning * Math.abs(ship.turnRate)) * lerp(MORTAR.close, 1, near);
   }
 
@@ -365,17 +369,7 @@ export class Combat {
    * anything else that lies between, but never where a friend, or a ship out of the fight, lies near the mark.
    */
   #layMortar(ship, gun, blockers) {
-    const o = muzzle(ship, BOW, gun.x - 1.3, gun.y);
-    let best = null;
-    for (const target of ship.foes ?? []) {
-      const aim = shellAim(o, target);
-      const off = Math.atan2(aim.y - o.y, aim.x - o.x) - ship.heading;
-      if (aim.dist < MORTAR.minRange || aim.dist > ammoRange('shell') || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > MORTAR.arcHalf) continue;
-      const spread = this.shellSpread(ship, target, aim.dist);
-      if (blockers.some((b) => Math.hypot(b.x - aim.x, b.y - aim.y) < spread * MORTAR.friend + b.plan.length / 2)) continue;
-      const odds = spread + 0.5 * target.speed;
-      if (!best || odds < best.odds) best = { target, spread, odds };
-    }
+    const best = this.mortarMark(ship, blockers);
     if (!best) return;
     const { target, spread } = best;
     this.#fire(ship, BOW, target, [{ gun, off: 0 }]);
@@ -385,6 +379,23 @@ export class Combat {
     this.ranged.set(`${ship.id}>${target.id}`, {
       fix: fix + (1 - fix) * MORTAR.learn * Math.max(0, 1 - target.speed / MORTAR.brisk), v: target.velocity, x: ship.x, y: ship.y,
     });
+  }
+
+  /** The enemy her mortar would be laid on now, and how far astray a shell might fall (`{ target, spread }`), or null; never one near any of `blockers`. */
+  mortarMark(ship, blockers = [], foes = ship.foes ?? []) {
+    const gun = ship.plan.mortar;
+    const o = muzzle(ship, BOW, gun.x - 1.3, gun.y);
+    let best = null;
+    for (const target of foes) {
+      const aim = shellAim(o, target);
+      const off = Math.atan2(aim.y - o.y, aim.x - o.x) - ship.heading;
+      if (aim.dist < MORTAR.minRange || aim.dist > ammoRange('shell') || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > MORTAR.arcHalf) continue;
+      const spread = this.shellSpread(ship, target, aim.dist);
+      if (blockers.some((b) => Math.hypot(b.x - aim.x, b.y - aim.y) < spread * MORTAR.friend + b.plan.length / 2)) continue;
+      const odds = spread + 0.5 * target.speed;
+      if (!best || odds < best.odds) best = { target, spread, odds };
+    }
+    return best;
   }
 
   /** A shell thrown from her mortar at `target`, to fall somewhere about where he'll be by then. */

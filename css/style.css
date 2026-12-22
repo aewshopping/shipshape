@@ -468,6 +468,7 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .ammo-btn.bow { --side: var(--bow); border-color: var(--bow); } /* a galley's or gunboat's bow guns: a masthead light's white, as their arc */
 .ammo-btn[data-kind="chain"] { background: #4b3a6e; }
 .ammo-btn[data-kind="grape"] { background: #2f5a3a; }
+.ammo-btn[data-kind="shell"] { background: #6b3a1f; }
 .ammo-btn.warn { border-color: var(--gold); }
 .ammo-btn.ready { box-shadow: 0 0 0 2px var(--side), 0 0 16px var(--side), 0 4px 14px rgba(0, 0, 0, 0.25); }
 .ammo-ring {

@@ -73,6 +73,9 @@ onRelight(tint);
 const GLOW = { from: 1.8, reach: 2.8, strength: 0.32 };
 const GLOW_RGB = [1, 3, 5].map((i) => parseInt(DAY.gold[2].slice(i, i + 2), 16)).join(', ');
 
+/** Seconds between a mortar shell going into the sea and the water it throws up. */
+export const PLUME_WAIT = 0.4;
+
 export class Effects {
   constructor() {
     // Layers, drawn at different depths: on the water (under the ships), and
@@ -93,7 +96,8 @@ export class Effects {
    * Add a particle. `kind`: 'foam' and 'ring' (a ripple) lie on the water,
    * anything else is in the air. `cols` are the colours it passes through as
    * it ages; sizes are world units across, from `size` to `endSize`. A
-   * `smoke` puff swells, then thins away, and drifts on the `wind`.
+   * `smoke` puff swells, then thins away, and drifts on the `wind`. A negative
+   * `age` holds it back, unseen, for that many seconds.
    */
   emit(p) {
     const q = {
@@ -106,8 +110,22 @@ export class Effects {
     layer.push(q);
   }
 
+  /** A mortar going off: a gout of flame straight up out of its mouth, and a great bank of white smoke round it. */
+  #mortarSmoke(e) {
+    for (let i = 0; i < 5; i++) this.emit({ kind: 'flash', x: e.x + e.dirX * i * 0.5, y: e.y + e.dirY * i * 0.5, z: e.h + i * 2, life: 0.4 - i * 0.04, size: 4.6 - i * 0.6, endSize: 1.2, cols: FIRE });
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * TAU;
+      const sp = rand(3, 9);
+      this.emit({
+        kind: 'puff', x: e.x, y: e.y, z: e.h, vx: Math.cos(a) * sp + e.dirX * 3, vy: Math.sin(a) * sp + e.dirY * 3, vz: rand(1, 6),
+        life: rand(2, 3.4), size: rand(1.4, 2.2), endSize: rand(4.5, 6.5), cols: SMOKE, drag: 1.5, wind: 1.2, smoke: true,
+      });
+    }
+  }
+
   /** A gun going off: a yellow-hot heart, tongues of yellow, orange and red flame, sparks, then the smoke. */
   muzzle(e) {
+    if (e.ammo === 'shell') this.#mortarSmoke(e);
     const x = e.x + e.dirX * 0.5;
     const y = e.y + e.dirY * 0.5;
     const z = e.h;
@@ -131,6 +149,78 @@ export class Effects {
         kind: 'puff', x: x + rand(-0.5, 0.5), y: y + rand(-0.5, 0.5), z: z + 0.2,
         vx: e.dirX * sp + rand(-1.5, 1.5), vy: e.dirY * sp + rand(-1.5, 1.5), vz: rand(0.5, 2),
         life: rand(1.8, 3), size: rand(1, 1.8), endSize: rand(3.5, 5.5), cols: SMOKE, drag: 1.6, wind: 1.2, smoke: true,
+      });
+    }
+  }
+
+  /**
+   * A mortar shell bursting `e.h` up, on a ship's deck or ashore (`e.ground`): a white-hot heart, a ring of flame thrown
+   * out, burning scraps and splinters raining down, and a great ball of black smoke that hangs over the place.
+   */
+  shellBurst(e) {
+    const { x, y } = e;
+    const z = Math.max(1, e.h);
+    // (Only the heart of it is a `flash`, which throws a light by night: one great glow, not forty.)
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 6) * TAU;
+      const r = i === 6 ? 0 : 2.4;
+      this.emit({ kind: i === 6 ? 'flash' : 'spark', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z, life: rand(0.3, 0.45), size: i === 6 ? 15 : 9, endSize: 3, cols: FIRE });
+    }
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * TAU;
+      const sp = rand(10, 34);
+      this.emit({ kind: 'spark', x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0, 12), life: rand(0.35, 0.8), size: rand(2, 4.5), endSize: 0.8, cols: FIRE, drag: 4 });
+    }
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * TAU;
+      const sp = rand(4, 16);
+      this.emit({ kind: 'spark', x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(14, 34), life: rand(0.7, 1.4), size: rand(1, 2), cols: EMBER, gravity: 38 });
+    }
+    const bits = e.ground ? CLODS[e.ground] ?? CLODS.sand : CHIPS;
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * TAU;
+      const sp = rand(3, 17);
+      this.emit({ kind: 'chip', x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(12, 32), life: rand(0.8, 1.6), size: rand(1.4, 3), cols: bits[i % bits.length], gravity: 45 });
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * TAU;
+      const r = rand(0, 3);
+      this.emit({
+        kind: 'puff', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z, vx: Math.cos(a) * r * 1.6, vy: Math.sin(a) * r * 1.6, vz: rand(2, 6), age: -rand(0.05, 0.35),
+        life: rand(1.8, 3.2), size: rand(2, 3), endSize: rand(6, 9), cols: SOOT, drag: 0.9, wind: 1, smoke: true,
+      });
+    }
+  }
+
+  /**
+   * A mortar shell falling in the sea: a splash as it goes in; then, a moment later (`PLUME_WAIT`), it goes off down
+   * below, the water heaves up white, and a tall column stands over the place and falls back in rain.
+   */
+  plume(x, y) {
+    this.splash(x, y);
+    const w = -PLUME_WAIT;
+    // The dome of white water shouldering up, and the rings running out from it.
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * TAU;
+      const sp = rand(7, 11);
+      this.emit({ kind: 'foam', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 1.8, age: w, life: rand(1.3, 2.4), size: rand(3, 5), endSize: 1.6, cols: FOAM });
+    }
+    for (const [late, end] of [[0, 18], [0.2, 26]]) this.emit({ kind: 'ring', x, y, age: w - late, life: 1.7, size: 4, endSize: end, cols: FOAM });
+    // The column: the higher water leaves first and fastest up the middle, the skirts of it flung wide.
+    for (let i = 0; i < 70; i++) {
+      const a = Math.random() * TAU;
+      const core = i < 46;
+      const r = core ? rand(0, 2) : rand(4, 10);
+      this.emit({
+        kind: 'drop', x: x + Math.cos(a) * 0.6, y: y + Math.sin(a) * 0.6, z: 0.3, vx: Math.cos(a) * r, vy: Math.sin(a) * r, vz: core ? rand(20, 58) : rand(14, 28),
+        age: w - (core ? rand(0, 0.25) : 0), life: rand(1.8, 2.8), size: core ? rand(3.5, 6.5) : rand(2, 3.4), endSize: 1.6, cols: SPRAY, gravity: 40,
+      });
+    }
+    // Mist hanging where it stood.
+    for (let i = 0; i < 7; i++) {
+      this.emit({
+        kind: 'puff', x: x + rand(-1.5, 1.5), y: y + rand(-1.5, 1.5), z: rand(3, 14), vx: rand(-1, 1), vy: rand(-1, 1), vz: rand(-1, 1), age: w - rand(0.4, 0.9),
+        life: rand(1, 1.7), size: 1.5, endSize: rand(3.5, 5), cols: SMOKE, drag: 1, wind: 1, smoke: true,
       });
     }
   }
@@ -280,6 +370,10 @@ export class Effects {
       let n = 0;
       for (const p of layer) {
         p.age += dt;
+        if (p.age < 0) { // not yet: it's waiting its moment
+          layer[n++] = p;
+          continue;
+        }
         if (p.age >= p.life) continue;
         const k = Math.exp(-p.drag * dt);
         p.vx = p.vx * k + p.wind * this.bx * dt;
@@ -300,6 +394,7 @@ export class Effects {
     const { art, p } = grain(ctx, cam.scale);
     const dev = snapper(ctx);
     for (const q of this.surface) {
+      if (q.age < 0) continue;
       const t = q.age / q.life;
       const at = cam.toScreen(q.x, q.y);
       const size = q.size + (q.endSize - q.size) * t;
@@ -329,7 +424,7 @@ export class Effects {
   drawGlow(ctx, cam) {
     let lit = false;
     for (const q of this.air) {
-      if (q.kind !== 'flash' || q.size < GLOW.from) continue;
+      if (q.kind !== 'flash' || q.age < 0 || q.size < GLOW.from) continue;
       const t = q.age / q.life;
       const r = GLOW.reach * q.size * (1 - t * 0.5) * cam.scale;
       const at = cam.toScreen(q.x, q.y - q.z * LIFT);
@@ -357,7 +452,7 @@ export class Effects {
     // Smoke under the flame and spray, so a fresh flash shows through its own smoke.
     for (const pass of [true, false]) {
       for (const q of this.air) {
-        if (!!q.smoke !== pass) continue;
+        if (!!q.smoke !== pass || q.age < 0) continue;
         const t = q.age / q.life;
         let size;
         if (q.smoke) {
@@ -403,7 +498,8 @@ export class Effects {
       const g = cam.toScreen(b.x, b.y);
       const q = cam.toScreen(b.x, b.y - b.h * LIFT);
       const grape = b.ammo === 'grape';
-      const n = grape ? Math.max(1, Math.round(0.35 * art)) : Math.max(2, Math.round(0.8 * art));
+      const shell = b.ammo === 'shell';
+      const n = grape ? Math.max(1, Math.round(0.35 * art)) : Math.max(2, Math.round((shell ? 1.3 : 0.8) * art));
       const sq = (x, y, col) => {
         ctx.fillStyle = col;
         ctx.fillRect(dev(x - (n * p) / 2), dev(y - (n * p) / 2), dev(n * p), dev(n * p));
@@ -428,6 +524,15 @@ export class Effects {
         continue;
       }
       sq(q.x, q.y, R.iron[0]);
+      if (shell) {
+        // Its fuse burning, spitting a spark or two behind it.
+        const f = Math.floor(b.t * 24);
+        const w = Math.max(1, Math.round(n * 0.4)) * p;
+        ctx.fillStyle = FIRE[f % 3];
+        ctx.fillRect(dev(q.x + (n * p) / 2 - p), dev(q.y - (n * p) / 2 - w), dev(w), dev(w));
+        ctx.fillStyle = EMBER[f % 2];
+        ctx.fillRect(dev(q.x + (n * p) / 2 + ((f * 7) % 3) * p), dev(q.y - (n * p) / 2 - w - ((f * 5) % 3) * p), dev(p), dev(p));
+      }
       if (!grape && n >= 3) {
         ctx.fillStyle = R.iron[3];
         ctx.fillRect(dev(q.x - (n * p) / 2 + p), dev(q.y - (n * p) / 2 + p), dev(p), dev(p));

@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, nearestOf, CREW, MUSKET, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, DRAUGHT, GROUND } from './config.js';
+import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, nearestOf, MORTAR, CREW, MUSKET, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, DRAUGHT, GROUND } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { lightened } from './shipyard.js';
@@ -403,8 +403,20 @@ export class Ship {
     this.active = { ...this.command, v0: this.speed, steer: steerFactor(this) };
   }
 
+  /**
+   * How well her mortar's gunners have allowed for their own ship's motion (`steady`, 0 to 1): better for every moment
+   * she lies stopped, whatever their target does, and soon lost once she's under way again.
+   */
+  #settle(dt) {
+    const v = this.velocity;
+    const way = Math.hypot(v.x, v.y);
+    const change = way < 0.6 ? 1 / MORTAR.settle : -Math.min(1, way / MORTAR.stir);
+    this.steady = Math.max(0, Math.min(1, (this.steady ?? 0) + (change * dt) / TURN_TIME));
+  }
+
   step(dt) {
     this.turnTime += dt;
+    if (this.plan.mortar) this.#settle(dt);
     if (this.escaped) return; // she's gone from the fight
     if (this.sinking) {
       this.sinkTime += dt;

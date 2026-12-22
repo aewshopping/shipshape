@@ -817,9 +817,9 @@ export class ShipArt {
     for (const g of b.guns) {
       if (g.side === BOW) {
         // A bow gun's shot is piled beside her, on her inboard side (to starboard of one on her centreline).
-        // A mortar's is on her deck, clear of its pit.
-        const off = g.w === GUN_WEIGHTS.mortar ? PIT + 0.5 : PILE_AT.inboard;
-        const [px, py] = at(g.x - off, g.y - (Math.sign(g.y) || -1) * off);
+        // A mortar's is on her deck to port, clear of its pit and its gunners.
+        const pot = g.w === GUN_WEIGHTS.mortar;
+        const [px, py] = pot ? at(g.x + 1.2, -PIT - 1.1) : at(g.x - PILE_AT.inboard, g.y - (Math.sign(g.y) || -1) * PILE_AT.inboard);
         standing.push({ sp: F.pile, px, py });
         continue;
       }

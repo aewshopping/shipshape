@@ -189,7 +189,7 @@ export const GUN_WEIGHTS = Object.freeze({
   heavy: Object.freeze({ name: 'Heavy', pounds: 24, mass: 0.05, crew: 3, leak: 1.5, hit: 1.1, reload: 1.2, beam: 9.5 }),
   extraHeavy: Object.freeze({ name: 'Extra heavy', pounds: 36, mass: 0.075, crew: 4, leak: 2.2, hit: 1.2, reload: 1.4, beam: Infinity, slideOnly: true }),
   // A bomb ketch's mortar (`MORTAR`), and nobody else's: a squat great thing that throws only shells.
-  mortar: Object.freeze({ name: 'Mortar', pounds: 200, mass: 0.13, crew: 4, leak: 1, hit: 1, reload: 0.7, beam: Infinity, slideOnly: true }),
+  mortar: Object.freeze({ name: 'Mortar', pounds: 90, mass: 0.13, crew: 4, leak: 1, hit: 1, reload: 0.7, beam: Infinity, slideOnly: true }),
 });
 
 /**
@@ -207,7 +207,7 @@ export const SLIDE = Object.freeze({ weight: 'extraHeavy', flank: 'heavy', arcHa
  * the last one fell, so long as neither ship does anything new.
  */
 export const MORTAR = Object.freeze({
-  arcHalf: 30 * DEG,    // how far either side of her bow it trains
+  arcHalf: 90 * DEG,    // how far either side of her bow it trains, on its turntable: anything ahead of her beam
   minRange: 60,         // units: no nearer than this, for it can't be fired flat
   flight: Object.freeze([1.9, 2.8]), // seconds a shell is in the air: at its shortest range, and its longest
   first: 20,            // spread of the first shell at a target, from a ship lying stopped...
@@ -218,6 +218,9 @@ export const MORTAR = Object.freeze({
   close: 0.6,           // at its shortest range the spread is this share of what it is at the longest
   learn: 0.42,          // share of what's left to learn of the range that each shell fired teaches her gunners...
   brisk: 14,            // ...at a target lying still: less the faster he goes, and nothing at this many units a second
+  settle: 4,            // turns she must lie stopped for her gunners to have her own motion wholly allowed for...
+  still: 0.75,          // ...which teaches them this share of all there is to learn, whatever the target's doing
+  stir: 6,              // way on her (units a second) that loses it again within a turn; less, the slower
   dodge: 7,             // what they've learnt is lost if he alters his way by this many units a second between two shells...
   shift: 14,            // ...or she herself moves this many units; less than that, a share of it
   friend: 1.5,          // they hold their fire with a friend within this many times the spread (and half her length) of where it's laid
@@ -268,6 +271,10 @@ const TRAWLER_GEAR = Object.freeze([
   ['coil', 0.131, 0.49], ['capstan', 0.215, 0.47], ['fishbox', -0.132, 0.47], ['fishbox', -0.07, 0.47],
   ['basket', -0.035, -0.62], ['basket', 0.025, -0.68], ['basket', -0.005, -0.4],
 ]);
+/** The bomb ship's: on her forecastle, the capstan and cables she springs herself round and lies steady by; abaft the break, tubs of water against sparks from the fuses. */
+const BOMB_GEAR = Object.freeze([
+  ['capstan', 0.37, 0], ['coil', 0.345, -0.5], ['coil', 0.345, 0.5], ['cask', 0.12, 0.7], ['cask', 0.065, 0.7], ['cask', -0.05, -0.7],
+]);
 export const HULLS = Object.freeze({
   sloop: Object.freeze({
     draught: 'middling', name: 'Sloop', length: 17, beam: 6.2, masts: Object.freeze([mast('Mast', 0.12, 0.55, 1, 3.6)]), rig: 'fore',
@@ -278,26 +285,13 @@ export const HULLS = Object.freeze({
     masts: Object.freeze([mast('Foremast', 0.2, 0.36, 0.55, 5.2), mast('Mainmast', -0.1, 0.42, 0.45, 6)]), rig: 'square',
     pumps: 2, ports: 4, flush: true, start: Object.freeze({ gunWeight: 'medium', guns: 8, crew: 30 }),
   }),
-  // A bomb ketch: a stout, slow little ship built round one great mortar, both her masts stepped well aft of it so
-  // that it can throw its shells clear of her rigging, her frames doubled under it against the shock.
+  // A bomb ship: a stout, slow ship built round one great mortar, sunk in the waist between her raised decks with both
+  // her masts stepped abaft it, so it can throw its shells clear of her rigging, her frames doubled under it against
+  // the shock.
   bomb: Object.freeze({
-    draught: 'middling', name: 'Bomb A: ketch', length: 24, beam: 8.4,
-    masts: Object.freeze([mast('Mainmast', -0.06, 0.4, 0.6, 5.6), mast('Mizzen', -0.31, 0.16, 0.4, 3.6)]), rig: 'square',
-    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.2, 0.5, 0])]), ports: 0, mortar: 0.2, flush: true, helmAt: -0.4, ballast: 0.42,
-    lines: Object.freeze({ stern: -11.4, transom: 3, run: 4, beam: 4.2, shoulder: 5, stem: 12.6, fine: 3.4 }),
-    start: Object.freeze({ crew: 24 }),
-  }),
-  bombB: Object.freeze({
-    draught: 'middling', name: 'Bomb B: galiot', length: 24, beam: 7.6,
-    masts: Object.freeze([mast('Mainmast', -0.1, 0.4, 0.6, 7), mast('Mizzen', -0.29, 0.16, 0.4, 4)]), rig: 'lateen',
-    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.21, 0.5, 0])]), ports: 0, mortar: 0.16, flush: true, helmAt: -0.41, ballast: 0.42,
-    lines: Object.freeze({ stern: -11.4, transom: 1.2, run: 9, beam: 3.8, shoulder: 1, stem: 12.6, fine: 1.9 }),
-    start: Object.freeze({ crew: 24 }),
-  }),
-  bombC: Object.freeze({
-    draught: 'middling', name: 'Bomb C: bomb ship', length: 25, beam: 8.4,
-    masts: Object.freeze([mast('Mainmast', -0.1, 0.42, 0.6, 6), mast('Mizzen', -0.33, 0.14, 0.4, 3.4)]), rig: 'square',
-    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.03, 0.55, 0])]), ports: 0, mortar: 0.11, flush: false, decks: Object.freeze([-0.305, 0.29]), helmAt: -0.41, ballast: 0.42,
+    draught: 'middling', name: 'Bomb ship', length: 25, beam: 8.4,
+    masts: Object.freeze([mast('Mainmast', -0.1, 0.31, 0.6, 6), mast('Mizzen', -0.33, 0.1, 0.4, 3.4)]), rig: 'square',
+    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.03, 0.55, 0])]), ports: 0, mortar: 0.11, decks: Object.freeze([-0.305, 0.29]), helmAt: -0.41, gear: BOMB_GEAR, ballast: 0.42,
     lines: Object.freeze({ stern: -12, transom: 3.2, run: 3.4, beam: 4.2, shoulder: 5, stem: 13, fine: 2.4 }),
     start: Object.freeze({ crew: 24 }),
   }),

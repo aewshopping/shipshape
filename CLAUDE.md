@@ -255,6 +255,19 @@ code is expected to match it.
   never offered for a broadside), the galley's guns beside it heavy. Her weight's `hit` scales
   the chance its ball holes her below the waterline (`breach`) and dismounts a gun it strikes. Losing every gun
   never makes a ship strike: only her hands (`strikeAt`) or her captain's order do; the AI then runs, rams or boards.
+* **The mortar** (`MORTAR` in `config.js`; a hull's `mortar`, `plan.mortar`, her one `bowGuns` entry, of weight
+  `mortar`). It throws only `AMMO.shell` (`mortar: true`), which any code that turns through kinds of shot must leave
+  alone. `arcOf(side, plan)` and `nearestOf(side, plan)` take her plan: it bears 90° either side of her bow, from
+  `minRange` out. `Combat.#layMortar` lays it on the best of `mortarMark` (never near a friend or a ship out of the
+  fight), leading his course by the shell's time of flight, over land and hulls alike; `#lob` throws it, and
+  `#shellDown` bursts it as it comes down (`shellHit` in `shipboard.js`: men, a gun, pump or wheel, a mast, then fires by
+  `ignite`, no hole): events `burst` (`ship`, or null and `ground`) and `plume` (in the sea, no harm). How far astray it falls
+  is `shellSpread`: from `first` to `best` by what her gunners have learnt, which is his range (`ranged`, `#fixOn`, shell by
+  shell at a slow mark, lost as he alters his way or she shifts) and their own ship's motion (`ship.steady`, `#settle` in
+  `ship.js`, gathered over `settle` turns lying stopped, whatever he does), plus her own way and turning. The planner
+  sees it as a ring round the mark (`game.#drawFall`, `HALF_FALL`). The AI sails her by `bombard` (`BOMB` in `ai.js`: lies off and still,
+  runs once an enemy is inside her least range), places her at the back of the zone, and closes with an enemy's quickly
+  (`mortarOf` in `evaluate`). A particle with a negative `age` waits (`effects.js`), as the plume does.
 * **Guns over the side** (`HEAVE` in `config.js`). `ship.orders.heave` (gun ids, for one turn, stashed with the
   two-player orders) is applied in `beginTurn` by `board.heaveOver`: each gun is cast loose (`g.heave = { f, wreck }`,
   `working` false, so nothing fires, loads or mans it) and `#assign` gives it `HEAVE.crew` `swabber`s (duty `swabbers`)
@@ -858,6 +871,11 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's
      smaller hole decides it (`GUN_WEIGHTS.light.leak` 0.5); at 0.8, with a 0.8 reload, it's 15 to 22, but sloop
      duels shorten to 21 turns;
+   * the bomb ship (AI against AI): at 200 units about 19% of shells hit a frigate at once, 28% after she's lain still two
+     turns and 42% after four, much the same whether he lies still or holds a course at 18; learning his range shell by
+     shell brings a stopped one to about 55%. A shell on a frigate kills about 5 and lights about 15 squares; one is nearly
+     always put out, two burn about a fifth of her deck and three a third. Alone she loses about 8 or 9 in 10 to a brig or
+     frigate; with a frigate against a frigate and brig she wins about 1 decided battle in 4, throwing about 7 shells;
    * the AI grapples only with a big lead in hands (it doesn't steer for it), so few AI battles end in a boarding
      (about 40 grapples in 100 AI battles, with the longer battles and the irons reaching 20 units; about 5 before).
      A boarding of a full crew defending against an equal one fails: repellers stand where they are, on their own

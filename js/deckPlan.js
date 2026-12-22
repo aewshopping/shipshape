@@ -246,7 +246,9 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
   // An open boat has no deck over her: no hatch, no grating, only her bottom boards and thwarts.
   // A mortar's pit is as much in their way as a mast.
   const pit = bow.find((g) => g.weight === 'mortar');
-  const stand = pit ? [...masts, { x: pit.x, r: PIT + 0.3 }] : masts;
+  // Nor, where there's a pit to crowd her waist, may they lie on the ladders at her breaks.
+  const steps = !flush && decksAt ? [{ x: decksAt[0] + 0.65, r: 1.05 }, { x: decksAt[1] - 0.65, r: 1.05 }] : [];
+  const stand = pit ? [...masts, { x: pit.x, r: PIT + 0.3 }, ...steps] : masts;
   const hatch = open ? null : clearOf({ x: DECK.hatch.x * ox, l: DECK.hatch.l * ox, w: DECK.hatch.w * oy }, stand, pumps, helm);
   const grating = open ? null : clearOf({ x: DECK.grating.x * ox, l: DECK.grating.l * ox, w: DECK.grating.w * oy }, stand, pumps, helm, hatch);
   // The breaks of her raised decks likewise (`decksAt`), each pair of ladders standing at its own break.

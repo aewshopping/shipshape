@@ -94,6 +94,35 @@ export class Audio {
     osc.stop(now + 0.55);
   }
 
+  /** A shell going off under water `wait` seconds from now: a deep thump, then the column of water coming down. */
+  plume(wait = 0) {
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime + wait;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(75, t);
+    osc.frequency.exponentialRampToValueAtTime(28, t + 0.5);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    osc.connect(og).connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.65);
+    const src = this.#noiseSource();
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(700, t);
+    bp.frequency.exponentialRampToValueAtTime(2200, t + 1.3);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + 0.15);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+    src.connect(bp).connect(g).connect(this.master);
+    src.start(t);
+    src.stop(t + 1.7);
+  }
+
   /** A magazine going up: a crack, then a long roll dying away. `size`: 1 for a frigate's. */
   explosion(size = 1) {
     if (!this.ctx || !this.enabled) return;

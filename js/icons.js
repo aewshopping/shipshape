@@ -151,7 +151,7 @@ export const RESTART = (() => {
   return paint(16, 16, brass(inside, { mid: 9 }));
 })();
 
-/** Each kind of shot, for the shot buttons: a round ball; two half-balls joined by a chain (for the rigging); a cluster of small balls (grape). */
+/** Each kind of shot, for the shot buttons: a round ball; two half-balls joined by a chain (for the rigging); a cluster of small balls (grape); a mortar's shell with its fuse alight. */
 export const SHOT_ICONS = {
   round: paint(16, 16, ball(8, 8, 6.6)),
   chain: (() => {
@@ -165,6 +165,7 @@ export const SHOT_ICONS = {
     const gleam = cells([[6, 7]], IRON.shine);
     return paint(16, 16, half(left, (x) => x <= 4), half(right, (x) => x >= 11), faces, link, gleam);
   })(),
+  shell: paint(16, 16, ball(7, 9.5, 6), cells([[10, 4], [11, 3]], WOOD.lit), cells([[12, 2], [13, 1], [13, 3]], '#ffb43c'), cells([[12, 1], [14, 2]], '#fff38a')),
   grape: paint(16, 16, ...[[5, 4.5], [11, 4.5], [3.5, 9], [12.5, 9], [8, 8], [5.5, 12.5], [10.5, 12.5]].map(([x, y]) => ball(x, y, 3.1))),
 };
 

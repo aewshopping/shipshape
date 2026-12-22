@@ -566,12 +566,12 @@ export class UI {
    * the next. It glows when a gun on that side is ready, and gets a gold
    * border when guns must be drawn and reloaded with the new shot.
    */
-  setAmmo(side, { name, kind, warn, enabled, reload = 1, count = '', ready = false, robot = false, bow = false }) {
+  setAmmo(side, { name, kind, warn, enabled, reload = 1, count = '', ready = false, robot = false, bow = false, only = false }) {
     const el = this.ammoBtns[side];
     el.disabled = !enabled;
     el.classList.toggle('robot', robot); // her own captain has her guns: no port red or starboard green
     el.classList.toggle('bow', bow);     // her guns are all in her bow: both buttons are theirs, in their own colour
-    const label = `${bow ? 'Bow guns' : side === 'port' ? 'Port' : 'Starboard'}: ${name}. Tap to change.`;
+    const label = only ? `${name}: it throws nothing else` : `${bow ? 'Bow guns' : side === 'port' ? 'Port' : 'Starboard'}: ${name}. Tap to change.`;
     if (el.dataset.kind !== kind) {
       el.dataset.kind = kind;
       el.querySelector('.ammo-ico').innerHTML = SHOT_ICONS[kind] ?? SHOT_ICONS.round;

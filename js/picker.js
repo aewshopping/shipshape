@@ -245,6 +245,8 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
     let out = stepper('len', 'Ship length', `Shorten her by ${unit}`, `Lengthen her by ${unit}`);
     if (h.slide) {
       out += `<div class="pick-ctl"><span class="pick-lab">Guns</span><p class="pick-fixed">An extra heavy slide gun ahead${h.flank ? `, ${h.flank} heavy guns beside it` : ''}</p></div>`;
+    } else if (h.mortar) {
+      out += '<div class="pick-ctl"><span class="pick-lab">Guns</span><p class="pick-fixed">One mortar, throwing shells twice as far as any gun</p></div>';
     } else if (h.oars || !h.ports) {
       out += '<div class="pick-ctl"><span class="pick-lab">Guns</span><p class="pick-fixed">None</p></div>';
     } else {
@@ -290,12 +292,13 @@ function notes(d, st, wind) {
   const out = [];
   const guns = (d.guns ?? 0) + st.plan.bowGuns.length;
   const fast = Math.round(st.turnAtMaxSpeed * DEG);
-  const armed = guns ? plural(guns, 'gun') : 'No guns';
+  const armed = h.mortar ? 'A mortar' : guns ? plural(guns, 'gun') : 'No guns';
   out.push(h.oars
     ? `${armed}. Pivots on the spot under oars; turns ${fast}° a turn at full speed.`
     : `${armed}. Turns ${Math.round(st.turnAtMinSpeed * DEG)}° a turn at her slowest, ${fast}° at full speed.`);
   if (st.sailSpeed && st.oarSpeed) out.push(`Under sail ${st.sailSpeed.toFixed(1)}, under oars ${st.oarSpeed.toFixed(1)}.`);
   if (h.open) out.push('An open boat: no pump, so her hands bail, and no helm: she steers by her oars.');
+  if (h.mortar) out.push('It bears on anything ahead of her beam, but nothing close to, and shoots best when she’s lain still a few turns.');
   if (h.role === 'fishing') out.push('A fishing boat: broad and bluff, built to carry her nets and catch, not to sail fast.');
   if (h.role === 'merchant') out.push('A merchantman: a deep hold and few hands.');
   if (wind) {

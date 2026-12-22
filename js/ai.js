@@ -71,7 +71,7 @@ const RUN = 0.3;
 // A bomb ship (`bombard`): the range she likes best is between `near` and `far` units; an enemy with guns within `close`
 // has her running, for `run` of score a unit she puts between them. Score lost a radian her bow is off him (`aim`), a unit
 // too far (`reach`) or too near (`room`), and a unit a second of way still on her when the mortar bears (`still`).
-const BOMB = { near: 150, far: 235, close: 95, run: 0.3, aim: 30, reach: 0.4, room: 0.15, still: 0.5 };
+const BOMB = { near: 130, far: 238, close: 62, run: 0.3, aim: 30, reach: 0.4, room: 0.15, still: 1 };
 // What her enemy makes of a shell thrown at him, against a gun's shot well placed; and how near he reckons her, against
 // any other ship as far off, in choosing whom to fight.
 const SHELL_WORTH = 6;

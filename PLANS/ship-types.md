@@ -40,7 +40,7 @@ What each `HULLS` field drives:
 | `length`, `beam` | Deck area, so her mass, hold and berths; speed, turning; how large a mark she is |
 | `lines` | Her deck's shape, drawn and walked on. Without them she's the frigate's, stretched |
 | `masts` (`x`, `area`, `steer`, `yard`), `rig` | Speed, sail hands, what's lost with each mast; the wind; how her sails are drawn |
-| `ports`, or `oars` with `slide` and `flank`; `chasers` | Her guns and where they stand |
+| `ports`, or `oars` with `slide` and `flank`; `chasers`; `mortar` (the share of her length it stands forward of her middle) | Her guns and where they stand |
 | `pumps`, `pumpsAt`, `helm`, `helmAt` | Whether she has them, and where |
 | `flush`, `open`, `decks` | Raised decks and ladders or none; no deck at all; where the raised decks end |
 | `top` | How high her side stands: what shot strikes, and her waterline with it |
@@ -302,6 +302,8 @@ Why it is this way:
 * Every hull with a deck has a pump; only an open boat has none.
 * Bow chasers for the ship of the line only, always fitted. Nothing fires astern, so her stern is her weak point.
 * A slide gun is extra heavy, for oared hulls only, and takes any shot. Chasers take round shot only.
+* A mortar for the bomb ship only, her only gun: no swivel or other gun to defend her, as being helpless close to is her
+  weakness. It bears on all ahead of her beam, and shoots better the longer she lies still.
 * A heavier gun loads more slowly, opens a bigger hole, and holes and dismounts a little more often; it kills men alike.
 * Nothing about a design is hidden from the enemy. Whoever sets up a battle picks both sides.
 * The wind holds one direction and strength all battle.
@@ -327,6 +329,6 @@ Why it is this way:
 * How the computer chooses its ships, each captain picking his own in secret, and saved designs.
 * Wind strength; a sprint order for oared ships.
 * An AI that seeks the weather gauge.
-* **More hulls:** a schooner (the brig's hull rigged fore and aft), a bomb ketch, a two-decker.
+* **More hulls:** a schooner (the brig's hull rigged fore and aft), a two-decker.
 * **Light guns on a frigate** lose to medium about 3 times in 4. A bigger hole (`GUN_WEIGHTS.light.leak` 0.8) evens
   it but shortens sloop duels, so it's left until the owner decides.
