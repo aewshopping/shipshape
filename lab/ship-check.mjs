@@ -12,6 +12,7 @@ import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { HULLS, SHIP, SIM_STEP, TURN_TIME, GUNS, WIND, DRAUGHT, AMMO, GUN_WEIGHTS, facingOf, arcOf } from '../js/config.js';
+import { PIT } from '../js/deckPlan.js';
 import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from '../js/shipyard.js';
 import { Ship } from '../js/ship.js';
 import { Combat } from '../js/combat.js';
@@ -80,7 +81,7 @@ function fittings(P) {
     ...P.masts.map((m) => box(m.name, m.x, 0, 1.3, 1.3)),
     ...P.pumps.map(([x, y], i) => box(`pump ${i}`, x, y, 1.2, 1.2)),
     ...P.guns.flatMap((x, i) => [-1, 1].map((s) => box(`gun ${i}${s < 0 ? 'p' : 's'}`, x, s * (P.halfWidth(x) - 1), 0.8, 1.8))),
-    ...P.bowGuns.map((g, i) => box(`bow gun ${i}`, g.x, g.y, 1.8, 0.8)),
+    ...P.bowGuns.map((g, i) => (g === P.mortar ? box('mortar', g.x, g.y, 2 * PIT, 2 * PIT) : box(`bow gun ${i}`, g.x, g.y, 1.8, 0.8))),
     ...P.ladders.map((L, i) => box(`ladder ${i}`, L.x + (L.dir * P.deck.ladderRun) / 2, L.y, P.deck.ladderRun, 1.5)),
   ];
   if (P.deck.hatch) things.push(box('hatch', P.deck.hatch.x, 0, P.deck.hatch.l, P.deck.hatch.w));
@@ -339,7 +340,8 @@ const CHECKS = {
       const lie = (off) => {
         const s = build(d, { crew: deriveStats(d).berths });
         const a = facingOf(side) + off;
-        const foe = build(designOf('line'), { team: 'enemy', x: Math.cos(a) * 70, y: Math.sin(a) * 70, heading: a + Math.PI / 2, idBase: 200 });
+        const off0 = s.plan.mortar ? 120 : 70; // a mortar throws no nearer than its shortest range
+        const foe = build(designOf('line'), { team: 'enemy', x: Math.cos(a) * off0, y: Math.sin(a) * off0, heading: a + Math.PI / 2, idBase: 200 });
         foe.speed = s.speed = 0;
         for (const q of [s, foe]) q.stats = { ...q.stats, accel: 0 };
         s.orders.port = s.orders.starboard = true;
@@ -349,7 +351,7 @@ const CHECKS = {
       };
       const bear = lie(0);
       if (bear !== guns) bad.push(`${side}: ${bear} of ${guns} guns fired at a ship full on them`);
-      if (lie(arcOf(side) + 0.5)) bad.push(`${side}: fired outside her arc`);
+      if (lie(arcOf(side, build(d).plan) + 0.5)) bad.push(`${side}: fired outside her arc`);
     }
     return bad;
   },
@@ -360,7 +362,7 @@ const CHECKS = {
     for (const g of build(d).board.guns) {
       const s = build(d);
       s.orders.heave = [g.id];
-      sail([s], 6, () => [0.5, 0]);
+      sail([s], g.w.mass > 0.1 ? 10 : 6, () => [0.5, 0]); // (a mortar takes some shifting)
       const gone = s.board.guns.filter((q) => q.over).map((q) => q.id);
       if (gone.join() !== `${g.id}`) bad.push(`gun ${g.id} ordered over, ${gone.join() || 'none'} went`);
       else if (!(s.stats.mass < s.built.mass) || s.stats.turnAtMaxSpeed < s.built.turnAtMaxSpeed || s.stats.maxSpeed !== s.built.maxSpeed) bad.push(`no better for losing gun ${g.id}`);

@@ -1790,7 +1790,7 @@ export class Boarding {
   /**
    * A ball strikes a boat (`ammo`, having flown `rangeFrac` of the guns'
    * range). Round shot stoves her in as often as not and kills men aboard;
-   * chain shot seldom finds her; grape kills the men as on any deck. Sunk,
+   * a mortar shell coming down in her leaves nothing of her; chain shot seldom finds her; grape kills the men as on any deck. Sunk,
    * her survivors are left on a raft. `by`, the crew of the gun that fired,
    * are credited with the men it kills. Returns { killed, sunk }.
    */
@@ -1809,9 +1809,9 @@ export class Boarding {
       const chance = AMMO.grape.killChance * lerp(1, 0.5, clamp01(rangeFrac));
       if (men.length && Math.random() < chance) kill(men[Math.floor(Math.random() * men.length)]);
     } else {
-      const heavy = ammo === 'round';
+      const heavy = ammo === 'round' || ammo === 'shell';
       for (const c of men) if (Math.random() < (heavy ? TRANSFER.roundKill : TRANSFER.chainKill)) kill(c);
-      sunk = Math.random() < (heavy ? TRANSFER.roundSink : TRANSFER.chainSink);
+      sunk = ammo === 'shell' || Math.random() < (heavy ? TRANSFER.roundSink : TRANSFER.chainSink);
     }
     const left = men.filter((c) => c.alive);
     if (sunk || !left.length) {

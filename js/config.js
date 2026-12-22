@@ -188,6 +188,8 @@ export const GUN_WEIGHTS = Object.freeze({
   medium: Object.freeze({ name: 'Medium', pounds: 12, mass: 0.03, crew: 2, leak: 1, hit: 1, reload: 1, beam: 7.5 }),
   heavy: Object.freeze({ name: 'Heavy', pounds: 24, mass: 0.05, crew: 3, leak: 1.5, hit: 1.1, reload: 1.2, beam: 9.5 }),
   extraHeavy: Object.freeze({ name: 'Extra heavy', pounds: 36, mass: 0.075, crew: 4, leak: 2.2, hit: 1.2, reload: 1.4, beam: Infinity, slideOnly: true }),
+  // A bomb ketch's mortar (`MORTAR`), and nobody else's: a squat great thing that throws only shells.
+  mortar: Object.freeze({ name: 'Mortar', pounds: 200, mass: 0.13, crew: 4, leak: 1, hit: 1, reload: 0.7, beam: Infinity, slideOnly: true }),
 });
 
 /**
@@ -198,6 +200,41 @@ export const CHASER = Object.freeze({ mass: 0.02, crew: 2, leak: 0.5, arcHalf: 2
 export const SLIDE = Object.freeze({ weight: 'extraHeavy', flank: 'heavy', arcHalf: 20 * DEG });
 
 /**
+ * A mortar, on a hull built round one (`mortar`): one squat gun on her centreline that lobs a shell, high over
+ * anything between, to burst where it comes down. On a deck the blast fells men and starts fires; in the sea it
+ * only throws up water. Laid by eye on where the target will be when it lands, it falls anywhere about there
+ * (`first`, `under`...: a spread in units, either way, at the end of its range), nearer each time as her gunners see where
+ * the last one fell, so long as neither ship does anything new.
+ */
+export const MORTAR = Object.freeze({
+  arcHalf: 30 * DEG,    // how far either side of her bow it trains
+  minRange: 60,         // units: no nearer than this, for it can't be fired flat
+  flight: Object.freeze([1.9, 2.8]), // seconds a shell is in the air: at its shortest range, and its longest
+  first: 20,            // spread of the first shell at a target, from a ship lying stopped...
+  best: 8,              // ...and of one once her gunners have the range as well as they ever will
+  under: 18,            // spread added with her own way on, at 17 units a second (less, the slower)...
+  underWay: 17,
+  turning: 30,          // ...and for each radian a second she's turning
+  close: 0.6,           // at its shortest range the spread is this share of what it is at the longest
+  learn: 0.42,          // share of what's left to learn of the range that each shell fired teaches her gunners...
+  brisk: 14,            // ...at a target lying still: less the faster he goes, and nothing at this many units a second
+  dodge: 7,             // what they've learnt is lost if he alters his way by this many units a second between two shells...
+  shift: 14,            // ...or she herself moves this many units; less than that, a share of it
+  friend: 1.5,          // they hold their fire with a friend within this many times the spread (and half her length) of where it's laid
+  kill: 4.2,            // units from the burst within which a man is likely killed...
+  killChance: 0.75,
+  splinters: 6.5,       // ...and within which one may be, by a splinter
+  splinterChance: 0.25,
+  smash: 2,             // units within which a gun, pump or wheel may be smashed...
+  smashChance: 0.5,
+  mast: 0.6,            // ...and a mast takes this much of its life
+  cloth: 0.25,          // canvas torn from a mast within `splinters` of it
+  fire: 5.5,            // units within which her deck may be set alight...
+  light: 0.95,          // ...surely, near enough, at the burst itself, and less and less out to there
+  deck: 0.6,            // how high her deck lies, as a share of her side: where a shell coming down on her bursts
+});
+
+/**
  * The hulls a ship is built on. `length` and `beam` as built; `masts` each at `x` (a share of her length from her
  * middle, forward positive) with `area` its share of a frigate's canvas, `steer` its share of her steering and
  * `yard` how far its canvas spreads either side (as `MASTS`); her `rig`; `pumps`; gun `ports` a side (or `oars`, a
@@ -205,7 +242,7 @@ export const SLIDE = Object.freeze({ weight: 'extraHeavy', flank: 'heavy', arcHa
  * may mount bow chasers; `flush` if she has no raised quarterdeck or forecastle; `top` how high her hull stands out of
  * the water if not `HULL.top` (a ball passing higher misses her); `lines` her own lines where they
  * aren't the frigate's stretched to her length and beam; and the design she's offered as (`start`).
- * Rarer: `bench`, the length a rowing bench takes if not her waist shared out; `longest` against `SHIPYARD.longest`;
+ * Rarer: `mortar`, a mortar on her centreline (`MORTAR`), the share of her length it stands forward of her middle; `bench`, the length a rowing bench takes if not her waist shared out; `longest` against `SHIPYARD.longest`;
  * `open`, an open boat with no deck (no hatch, grating or bowsprit); `helm: false`, steered by her oars with no wheel
  * or helmsman; `helmAt`, where her wheel stands (a share of her length from her middle, as a mast's `x`) if
  * not where the frigate's would be, and `pumpsAt`, her pumps (each a share of her length, a share of her half-beam
@@ -240,6 +277,29 @@ export const HULLS = Object.freeze({
     draught: 'middling', name: 'Brig', length: 26, beam: 8.2,
     masts: Object.freeze([mast('Foremast', 0.2, 0.36, 0.55, 5.2), mast('Mainmast', -0.1, 0.42, 0.45, 6)]), rig: 'square',
     pumps: 2, ports: 4, flush: true, start: Object.freeze({ gunWeight: 'medium', guns: 8, crew: 30 }),
+  }),
+  // A bomb ketch: a stout, slow little ship built round one great mortar, both her masts stepped well aft of it so
+  // that it can throw its shells clear of her rigging, her frames doubled under it against the shock.
+  bomb: Object.freeze({
+    draught: 'middling', name: 'Bomb A: ketch', length: 24, beam: 8.4,
+    masts: Object.freeze([mast('Mainmast', -0.06, 0.4, 0.6, 5.6), mast('Mizzen', -0.31, 0.16, 0.4, 3.6)]), rig: 'square',
+    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.2, 0.5, 0])]), ports: 0, mortar: 0.2, flush: true, helmAt: -0.4, ballast: 0.42,
+    lines: Object.freeze({ stern: -11.4, transom: 3, run: 4, beam: 4.2, shoulder: 5, stem: 12.6, fine: 3.4 }),
+    start: Object.freeze({ crew: 24 }),
+  }),
+  bombB: Object.freeze({
+    draught: 'middling', name: 'Bomb B: galiot', length: 24, beam: 7.6,
+    masts: Object.freeze([mast('Mainmast', -0.1, 0.4, 0.6, 7), mast('Mizzen', -0.29, 0.16, 0.4, 4)]), rig: 'lateen',
+    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.21, 0.5, 0])]), ports: 0, mortar: 0.16, flush: true, helmAt: -0.41, ballast: 0.42,
+    lines: Object.freeze({ stern: -11.4, transom: 1.2, run: 9, beam: 3.8, shoulder: 1, stem: 12.6, fine: 1.9 }),
+    start: Object.freeze({ crew: 24 }),
+  }),
+  bombC: Object.freeze({
+    draught: 'middling', name: 'Bomb C: bomb ship', length: 25, beam: 8.4,
+    masts: Object.freeze([mast('Mainmast', -0.1, 0.42, 0.6, 6), mast('Mizzen', -0.33, 0.14, 0.4, 3.4)]), rig: 'square',
+    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.03, 0.55, 0])]), ports: 0, mortar: 0.11, flush: false, decks: Object.freeze([-0.305, 0.29]), helmAt: -0.41, ballast: 0.42,
+    lines: Object.freeze({ stern: -12, transom: 3.2, run: 3.4, beam: 4.2, shoulder: 5, stem: 13, fine: 2.4 }),
+    start: Object.freeze({ crew: 24 }),
   }),
   frigate: Object.freeze({
     draught: 'deep', name: 'Frigate', length: 34, beam: 9.6, masts: SQUARE_RIG, rig: 'square',
@@ -412,6 +472,15 @@ export const AMMO = Object.freeze({
     spread: 1.0,
     aimHeight: [3.6, 5.4], // swept across the deck, over the bulwarks
     passesSails: true,
+  },
+  shell: {
+    name: 'Mortar shell',
+    mortar: true,       // thrown only by a mortar, which throws nothing else: how it flies and bursts is in `MORTAR`
+    range: 2,           // twice as far as any gun
+    leak: 0,
+    cloth: 0,
+    mast: 0,
+    spread: 1,
   },
 });
 
@@ -683,7 +752,7 @@ export const OARS = Object.freeze({
  * The range the computer's captain likes to lie at, as a share of `GUNS.range`, by the weight of her guns: light
  * guns, whose holes are small, close in to hurt her people; heavy ones can stand off and hole her.
  */
-export const AI_RANGE = Object.freeze({ light: 0.36, medium: 0.45, heavy: 0.52, extraHeavy: 0.55 });
+export const AI_RANGE = Object.freeze({ light: 0.36, medium: 0.45, heavy: 0.52, extraHeavy: 0.55, mortar: 0.55 });
 
 export const AI_DUTIES = Object.freeze({
   leakWater: 0.1,       // share of her hold full that sends the carpenters to the leaks ahead of the surgeons...
@@ -878,8 +947,10 @@ export const BOW = 'bow';
 export const BATTERIES = [...SIDES, BOW];
 /** Which way a battery's guns point, in radians from her heading: the broadsides square out of her sides, the bow guns along her keel. */
 export const facingOf = (side) => (side === 'starboard' ? Math.PI / 2 : side === 'port' ? -Math.PI / 2 : 0);
-/** How far either way of its facing a battery's guns can be trained. */
-export const arcOf = (side) => (side === BOW ? CHASER.arcHalf : GUNS.arcHalf);
+/** How far either way of its facing a battery's guns can be trained, on a ship of `plan` (a mortar has an arc of its own). */
+export const arcOf = (side, plan = null) => (side === BOW ? (plan?.mortar ? MORTAR.arcHalf : CHASER.arcHalf) : GUNS.arcHalf);
+/** The nearest a battery can throw its shot: on a ship of `plan`, her mortar's shortest range, else as near as you like. */
+export const nearestOf = (side, plan = null) => (side === BOW && plan?.mortar ? MORTAR.minRange : GUNS.minRange);
 /** World units a second in a knot: a frigate's top speed of 15 is about 7 knots. */
 export const KNOT = 2;
 /** A speed in whole knots, as a captain would give it: under way is never less than one. */

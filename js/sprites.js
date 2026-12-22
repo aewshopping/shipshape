@@ -29,7 +29,7 @@
 
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, BINS, SUN_UP, SUN_FLAT, hash } from './pixels.js';
-import { FRIGATE_PLAN } from './deckPlan.js';
+import { FRIGATE_PLAN, PIT } from './deckPlan.js';
 import { gearAt } from './deckGear.js';
 
 const TAU = Math.PI * 2;
@@ -50,6 +50,8 @@ const LOOKS_KEPT = 8;
 const LOOKS_IDLE = 5000;
 /** A gun, her muzzle toward +x, her trunnions at (ox, oy). */
 export const GUN_CELL = Object.freeze({ w: 16, h: 8, ox: 7, oy: 4 });
+/** The same for a mortar, a fatter thing. */
+export const MORTAR_CELL = Object.freeze({ w: 16, h: 12, ox: 7, oy: 6 });
 /**
  * The water over her deck, in four looks, each shown only once her hold is
  * that full (`from`, a share of what she holds; she founders when it's full),
@@ -270,7 +272,7 @@ function deckAt(P, i, j, lx, ly, sx, sy, awash = false) {
   if (d < 0.55) {
     // A gunport through her bulwark where each gun runs out, a bow gun's through her bow.
     if (lx - LINES.stern > 0.5) for (const gx of P.guns) if (Math.abs(lx - gx) < 0.32) return ['wood', 0];
-    for (const g of P.bowGuns) if (lx > g.x && Math.abs(ly - g.y) < 0.32) return ['wood', 0];
+    for (const g of P.bowGuns) if (g !== P.mortar && lx > g.x && Math.abs(ly - g.y) < 0.32) return ['wood', 0];
     return ['wood', lean > 0.3 ? 2 : 3]; // the inside of her bulwark, in shade on the sun's side
   }
   const raised = raisedAt(P, lx);
@@ -317,6 +319,10 @@ function deckAt(P, i, j, lx, ly, sx, sy, awash = false) {
     const bar = Math.floor(gx * U) % 3;
     if (bar === 2) return awash ? ['sea', 2] : ['ink', 0];
     return ['wood', bar === 0 ? 4 : 2];
+  }
+  if (P.mortar) {
+    const m = pitAt(lx - P.mortar.x, ly, sx, sy);
+    if (m) return m;
   }
   for (const m of P.masts) {
     const dx = lx - m.x;
@@ -620,6 +626,53 @@ function gunAt(u, v, sx, sy) {
     if ((u === -4 || u === 0) && (v === -3 || v === 2)) return ['ink', 0];
     return ['red', (v === -3 && sy < -0.2) || (v === 2 && sy > 0.2) ? 2 : 1];
   }
+  return null;
+}
+
+/**
+ * The pit a mortar stands in, (x, y) from its middle: eight-sided, a stout coaming of timber baulks about it, its near
+ * lip lit and the far one in shade, and down inside it the heavy bed, dark, planked across.
+ */
+function pitAt(x, y, sx, sy) {
+  const r = Math.max(Math.abs(x), Math.abs(y), (Math.abs(x) + Math.abs(y)) * 0.74);
+  if (r > PIT) return null;
+  const lit = (x * sx + y * sy) / (Math.hypot(x, y) || 1);
+  if (r > PIT - 0.24) return ['wood', lit > 0.3 ? 6 : lit < -0.3 ? 2 : 5];
+  if (r > PIT - 0.5) return ['wood', lit > 0.3 ? 4 : lit < -0.3 ? 1 : 3];
+  if (r > PIT - 0.72) return ['wood', 0];
+  // The sunward side of the pit lies in the coaming's shadow.
+  if (lit > 0.35 && r > PIT - 1.05) return ['ink', 0];
+  return ['wood', Math.floor((x + 9) * U) % 3 === 0 ? 0 : 1];
+}
+
+/**
+ * A mortar on its bed, its muzzle toward +u, at pixel (u, v) from its middle: a short fat iron pot, reinforced at the
+ * breech and gaping at the muzzle, its trunnions held down by iron caps on a timber bed.
+ */
+function mortarAt(u, v, sx, sy) {
+  const ay = Math.abs(v + 0.5); // from its centreline: 0.5 to 5.5 either way
+  const top = (v < 0) === (sy < 0.1); // the side of the barrel the sun is on
+  if (u >= 5 && u <= 8) {
+    if (ay > (u === 8 ? 3.6 : 4.6)) return null;
+    if (u >= 6 && ay < 3 && (u < 8 || ay < 2)) return ['ink', 0]; // the mouth of it, looking up
+    return ['iron', ay > 4 ? (top ? 3 : 0) : top ? 4 : 2];
+  }
+  if (u >= -4 && u <= 4 && ay < 4) {
+    if ((u === -4 && ay > 2) || (u === -3 && ay > 3)) return null;
+    if (u === 1) return ['iron', 0]; // a ring about it
+    return ['iron', ay > 3 ? (top ? 2 : 0) : ay > 1 ? (top ? 3 : 1) : 2];
+  }
+  if (u >= -1 && u <= 3 && ay < 5) return ['iron', u === -1 || u === 3 ? 0 : 1]; // her trunnions, in their caps
+  if (u >= -6 && u <= 4 && ay < 5) return ['red', u === -6 ? 0 : top ? 2 : 1];
+  return null;
+}
+
+/** The mortar burst from its bed: the bed split, the barrel rolled over on its side. */
+function mortarWreckAt(u, v) {
+  const y = v + 0.5;
+  const k = y + 1.4 - u * 0.35;
+  if (u >= -3 && u <= 6 && Math.abs(k) < 3) return u === 6 ? ['ink', 0] : ['iron', Math.abs(k) > 2 ? 0 : 1];
+  if (u >= -6 && u <= 1 && Math.abs(y) < 5 && (u + v * 3) % 4 !== 0) return ['red', (u + v) % 3 === 0 ? 0 : 1];
   return null;
 }
 
@@ -1055,14 +1108,17 @@ export function bake(ramps = RAMPS) {
   R = ramps;
   lookOf(FRIGATE_PLAN, ramps);
   const G = GUN_CELL;
-  const bits = canvas(Math.max(G.w * BINS, DAMAGE[0].scar.w * SCARS), G.h * 2 + 10 + DAMAGE.reduce((h, Z) => h + Z.hole + Z.scar.h * 2, 0));
+  const M = MORTAR_CELL;
+  const bits = canvas(Math.max(G.w * BINS, DAMAGE[0].scar.w * SCARS), G.h * 2 + M.h * 2 + 10 + DAMAGE.reduce((h, Z) => h + Z.hole + Z.scar.h * 2, 0));
   const bctx = bits.getContext('2d');
   for (let b = 0; b < BINS; b++) {
     const [sx, sy] = sunFor(b);
     paint(bctx, b * G.w, 0, G.w, G.h, (i, j) => gunAt(i - G.ox, j - G.oy, sx, sy));
+    paint(bctx, b * G.w, G.h * 2, M.w, M.h, (i, j) => mortarAt(i - M.ox, j - M.oy, sx, sy));
   }
   paint(bctx, 0, G.h, G.w, G.h, (i, j) => wreckAt(...local(G, i, j)));
-  const smallY = G.h * 2;
+  paint(bctx, 0, G.h * 2 + M.h, M.w, M.h, (i, j) => mortarWreckAt(i - M.ox, j - M.oy));
+  const smallY = (G.h + M.h) * 2;
   paint(bctx, 0, smallY, 9, 9, stumpAt);
   paint(bctx, 10, smallY, 10, 10, wreckedPumpAt);
   paint(bctx, 21, smallY, 9, 9, charredStumpAt);
@@ -1085,6 +1141,8 @@ export function bake(ramps = RAMPS) {
     bits,
     gunY: 0,
     wreckY: G.h,
+    mortarY: G.h * 2,
+    mortarWreckY: G.h * 2 + M.h,
     stump: [0, smallY],
     wreckedPump: [10, smallY],
     charredStump: [21, smallY],

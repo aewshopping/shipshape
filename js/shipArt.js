@@ -16,11 +16,13 @@
 // Everything here only draws the rules' state; where her guns, pumps, masts
 // and wheel stand follows the deck plan in shipboard.js.
 
-import { CREW, GRAPPLE, GUNS, BOW, OARS, JURY, arcOf } from './config.js';
+import { CREW, GRAPPLE, GUNS, GUN_WEIGHTS, BOW, OARS, JURY, arcOf } from './config.js';
+import { PIT } from './deckPlan.js';
+import { ammoRange } from './combat.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
-  ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, DAMAGE, SCARS, damageSize,
+  ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, MORTAR_CELL, DAMAGE, SCARS, damageSize,
   ENSIGN, PENNANT, BROAD_PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
 import { drawMan, drawHanging, drawFallen, dotColour, viewFor } from './crewArt.js';
@@ -723,14 +725,14 @@ export class ShipArt {
     for (const g of ship.board.guns) {
       if (!g.working || !(g.crewHere >= 1 || crewed.has(g)) || recoil(g) > 0) continue;
       const face = g.side === BOW ? 0 : (Math.sign(g.y) * Math.PI) / 2;
-      const arc = arcOf(g.side);
+      const arc = arcOf(g.side, ship.plan);
       let want = 0;
       if (foe) {
         const wx = foe.x - ship.x;
         const wy = foe.y - ship.y;
         const tx = wx * c + wy * s - g.x;
         const ty = -wx * s + wy * c - g.y;
-        if (Math.hypot(tx, ty) < GUNS.range * TRAIN_REACH) {
+        if (Math.hypot(tx, ty) < ammoRange(ship.ammo[g.side]) * TRAIN_REACH) {
           let rel = Math.atan2(ty, tx) - face;
           rel = Math.atan2(Math.sin(rel), Math.cos(rel));
           if (Math.abs(rel) < Math.PI / 2) want = Math.max(-arc, Math.min(arc, rel));
@@ -757,7 +759,7 @@ export class ShipArt {
     const whole = g.working || (g.heave && !g.heave.wreck);
     const askew = whole ? 0 : (r1 < 0.5 ? -1 : 1) * (0.95 + 1.3 * ((r1 * 2) % 1));
     // Knocked over, a broadside gun is thrown back inboard of her port, a bow gun aft along her deck.
-    const thrown = whole ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * (bow ? 1 : out);
+    const thrown = whole || g.w === GUN_WEIGHTS.mortar ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * (bow ? 1 : out);
     const face = bow && !g.heave ? 0 : (out * Math.PI) / 2;
     const dir = face + askew + (g.working ? this.train.get(g) ?? 0 : 0);
     const back = RECOIL * recoil(g);
@@ -768,9 +770,10 @@ export class ShipArt {
     const c = Math.cos(rot) * d;
     const s = Math.sin(rot) * d;
     ctx.setTransform(Math.cos(a) * d, Math.sin(a) * d, -Math.sin(a) * d, Math.cos(a) * d, X + gx * c - gy * s, Y + gx * s + gy * c);
-    const G = GUN_CELL;
-    if (whole) ctx.drawImage(ART.bits, sunBin(a) * G.w, ART.gunY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
-    else ctx.drawImage(ART.bits, 0, ART.wreckY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
+    const pot = g.w === GUN_WEIGHTS.mortar;
+    const G = pot ? MORTAR_CELL : GUN_CELL;
+    if (whole) ctx.drawImage(ART.bits, sunBin(a) * G.w, pot ? ART.mortarY : ART.gunY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
+    else ctx.drawImage(ART.bits, 0, pot ? ART.mortarWreckY : ART.wreckY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
     ShipArt.#frame(ctx, X, Y, rot, d);
   }
 
@@ -814,7 +817,9 @@ export class ShipArt {
     for (const g of b.guns) {
       if (g.side === BOW) {
         // A bow gun's shot is piled beside her, on her inboard side (to starboard of one on her centreline).
-        const [px, py] = at(g.x - PILE_AT.inboard, g.y - (Math.sign(g.y) || -1) * PILE_AT.inboard);
+        // A mortar's is on her deck, clear of its pit.
+        const off = g.w === GUN_WEIGHTS.mortar ? PIT + 0.5 : PILE_AT.inboard;
+        const [px, py] = at(g.x - off, g.y - (Math.sign(g.y) || -1) * off);
         standing.push({ sp: F.pile, px, py });
         continue;
       }
