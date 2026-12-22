@@ -755,7 +755,8 @@ code is expected to match it.
   `Archipelago.clearance` skips any whose box lies further off than the nearest found. `layLand` lays the land and shoals for `game.js`
   (an `Archipelago` whenever there's more than one); a shoal is simply an island with no land (no coast, trees or
   granite, its box for draught 0 empty), so everything else takes it as it is. Kedging and towing (deferred) aren't
-  built.
+  built. `lab/grounding.html` is a bench on the same rules and pictures: two ships of any kind to sail onto a small island
+  (`lab/cay.js`, a recipe of its own: beach, sand bar and reef). Use it to tune `GROUND` and to try a new kind of terrain.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
   `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
   of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a
