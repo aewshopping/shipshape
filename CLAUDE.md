@@ -13,8 +13,8 @@ code is expected to match it.
 * **Mobile first.** It must play on a phone held upright (check 390×664 and 360×640) as well as on a desktop.
   * No tiny text: 15–16 px is the floor for anything a player reads, and buttons are finger-sized (about 44 px or more).
   * Screen space is precious. Prefer reusing an existing panel or button over adding chrome, and check that new
-    UI doesn't cover the ships, the course ring or other controls at both sizes. The title card (a picture, painted
-    by `titleArt.js`, and the two mode buttons: no instructions) must still fit a 360×640 screen.
+    UI doesn't cover the ships, the course ring or other controls at both sizes. The start screen (its picture,
+    then **Start**, then the two mode buttons: no instructions) must still fit a 360×640 screen.
 * **Both sides play by the same rules, from the same shipyard.** Any ship either side brings is built by the same
   `shipyard.js` from the same hulls and choices, and every rule reads her stats and deck plan, never a frigate's
   constants. Any new mechanic applies to both, and the enemy AI (`ai.js`) should know how to use it (or at least
@@ -38,7 +38,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; the plan and its reasons are in `PLANS/ship-types.md`). A
   design (`designOf(hull, changes)`: `hull`, one of `HULLS`; `extra` gun ports or rowing benches longer; `gunWeight`;
@@ -576,6 +576,18 @@ code is expected to match it.
   only its `aria-label` and title (with the turn, `setTurn`); a prompt for a tap (picking a ship) is a `ui.notice`.
   Once the battle is decided, `game.#sayVerdict` writes Victory!, Defeat or the winner's name under the row of cards
   (`ui.setVerdict`, `.meter-verdict`, no panel: outlined so it reads over the day's sea and the night's).
+* **The start screen** (`titleArt.js`, `TitleScene`, `game.scene`, on its own canvas `#title-scene`) is a picture of
+  its own, side on, nothing to do with the map's art: two ships at anchor off an island, by the setting sun, or by the
+  moon when `settings.weather` is night (`setLight`). It's painted a pixel of art to a pixel of canvas, about `ACROSS` over
+  the screen's shorter side, and scaled up whole by the page (`--art`, CSS pixels to a pixel of art, which the plank
+  buttons, `paintPlank`, use too). `#paint` draws the sky and each ship once a size and light on `Sheet`s of palette
+  numbers (`PAL`, each colour given for both lights in `COLOURS`); each frame (`FPS`, 12 a second, about 2 ms) `#draw` lays
+  them together with what stirs (`#moving`: flags, lamps, stars, gulls) and `#drawSea` makes the water from the same
+  sheets upside down about their waterlines, so anything added to them is reflected of itself. A wide screen has the
+  ship to the left and the name and buttons clear of her masts (`middle`, `--title-x`), a tall one the name over her. It
+  stays behind the Muster screen and the shipyard without its name (`setLogo`), and while it shows (phase `'title'`) the
+  map isn't drawn. With reduced motion asked for, it holds still. `pixelFont.js` has its letters: small capitals, and
+  the six big ones that spell the name.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
   **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
@@ -817,7 +829,7 @@ There is no test suite. Check changes in two ways.
 2. **The real page in a browser.** Playwright and Chromium are available. Launch with
    the default `chromium.launch()`. The game object is
    `window.shipshape` (`player`, `enemy`, `phase`, `turn`, `beginPlanning()`, …), so a script can place the ships and
-   set orders before pressing **Set Sail** (`#btn-go`). Start a battle with `#btn-play1` or `#btn-play2`, then
+   set orders before pressing **Set Sail** (`#btn-go`). Start a battle with `#btn-start`, then `#btn-play1` or `#btn-play2`, then
    `.btn.sail` on the battle settings screen; open a ship's plan with
    `.card.player` / `.card.enemy`, and screenshot `#deck-panel`. Watch for `pageerror`s. To test pinch and pan,
    dispatch `PointerEvent`s with `pointerType: 'touch'` and two `pointerId`s on `#scene`.

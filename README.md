@@ -544,7 +544,7 @@ All code is plain ES modules in `js/`:
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | The view: auto-framing, the telescope following a ship, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
-| `titleArt.js` | The start screen's picture |
+| `titleArt.js`, `pixelFont.js` | The start screen: the ships at anchor, the sea's moving reflections, and its lettering |
 | `icons.js` | The buttons' pixel-art pictures: the speaking trumpet, telescope, speaker, restart and the shot |
 | `ui.js` | DOM HUD, crew orders, the transfer and prize sheet, floating water bars, pop-ups, battle settings, handover and result screens |
 | `deckView.js` | The ship's condition panel |

@@ -8,8 +8,8 @@ try {
   game = new Game(canvas);
 } catch (err) {
   console.error(err);
-  document.querySelector('#overlay .panel').innerHTML =
-    '<h2>Can\'t start</h2><p class="subtitle">Something went wrong setting up the battle map. Try reloading the page.</p>';
+  document.querySelector('#overlay').innerHTML =
+    '<div class="panel"><h2>Can\'t start</h2><p class="subtitle">Something went wrong setting up the battle map. Try reloading the page.</p></div>';
   throw err;
 }
 

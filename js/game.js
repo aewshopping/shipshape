@@ -25,7 +25,7 @@ import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
-import { paintTitle } from './titleArt.js';
+import { TitleScene } from './titleArt.js';
 import { clamp01, streamOf } from './util.js';
 
 /** Watch speeds a turn can play out at, and where the choice is kept between visits. */
@@ -372,6 +372,7 @@ export class Game {
       }
     });
 
+    this.scene = new TitleScene(document.getElementById('title-scene')); // the start screen's picture
     window.addEventListener('resize', () => this.resize());
     this.resize();
     this.#setupBattle();
@@ -379,11 +380,12 @@ export class Game {
     this.#title();
   }
 
-  /** The start screen: a picture of a fight at sea, by day, and a choice of one player or two. */
-  #title() {
+  /** The start screen: two ships at anchor, by the evening sun or the moon to suit the battle set, then a choice of one player or two. */
+  #title(choosing = false) {
     this.#light('day');
-    this.ui.showTitle((mode) => this.#muster(mode));
-    paintTitle(this.ui.titleCanvas());
+    this.scene.setLight(this.settings.weather);
+    this.scene.setLogo(true);
+    this.ui.showTitle((mode) => this.#muster(mode), { choosing });
   }
 
   /**
@@ -408,6 +410,8 @@ export class Game {
 
   /** The battle settings screen, between choosing one or two players and the battle. */
   #muster(mode) {
+    this.scene.setLight(this.settings.weather);
+    this.scene.setLogo(false);
     this.ui.showSettings(
       {
         mode,
@@ -425,7 +429,7 @@ export class Game {
         this.#keepMuster(mode, chosen);
         this.start(mode);
       },
-      () => this.#title(),
+      () => this.#title(true),
       (chosen) => {
         this.#keepMuster(mode, chosen);
         this.#pickShips(mode);
@@ -688,7 +692,7 @@ export class Game {
     this.viewport = { w, h };
     this.idle = Infinity; // draw at once
     if (this.phase === 'planning') this.#frameCamera(false);
-    if (this.phase === 'title') paintTitle(this.ui.titleCanvas()); // the start screen's picture, if it's up, to its new size
+    this.scene.resize(w, h);
   }
 
   // ------------------------------------------------------------------ setup
@@ -2966,6 +2970,12 @@ export class Game {
     });
     this.ui.layoutTallies();
 
+    // Before a battle only the start screen's picture shows, and it covers the map.
+    if (this.phase === 'title') {
+      this.scene.frame(dt);
+      return;
+    }
+
     // Draw the map: every frame while anything moves, otherwise a few times a
     // second, which is plenty for the swell and spares the battery.
     this.idle += dt;
@@ -2975,7 +2985,7 @@ export class Game {
     const t0 = performance.now();
     this.#draw(drawDt);
     if (this.deck.isOpen) this.deck.setSteps(this.#showable().length > 1);
-    if (this.phase !== 'title') this.deck.update({ player: this.#featured('player'), enemy: this.#featured('enemy') }, this.waterMarks);
+    this.deck.update({ player: this.#featured('player'), enemy: this.#featured('enemy') }, this.waterMarks);
     this.#adaptResolution(performance.now() - t0);
   }
 

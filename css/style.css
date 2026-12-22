@@ -766,6 +766,7 @@ button {
   place-items: center;
   /* A report taller than the screen (a squadron's prizes) starts at the top and scrolls, never cut off above. */
   place-items: safe center;
+  grid-template-columns: minmax(0, 1fr); /* never wider than the screen, whatever a panel holds */
   padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
   background: radial-gradient(ellipse at center, rgba(4, 40, 62, 0.15), rgba(2, 22, 36, 0.55));
   transition: opacity 0.5s;
@@ -806,21 +807,41 @@ button {
   color: var(--ink-dim);
 }
 
-/* The start screen's picture: two ships trading broadsides, painted by the map's own painters. */
-.title-art {
-  display: block;
-  width: 100%;
-  margin: 0 0 22px;
-  border-radius: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  background: #2c98d4;
+/* The start screen: its picture fills the page, a pixel of art (--art) a whole
+   number of pixels, with the plank buttons over the water. It stays behind the
+   battle settings and the shipyard until the ships are mustered. */
+#title-scene {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  image-rendering: pixelated;
 }
+body.title #title-scene { display: block; }
+.screen.start {
+  background: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: calc(6vh + var(--safe-bottom));
+}
+.screen.start h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.planks { position: relative; left: var(--title-x, 0); display: flex; gap: calc(6 * var(--art, 2px)); }
+.plank { padding: 0; background: none; cursor: pointer; transition: none; }
+.plank.hidden { display: none; }
+.plank canvas {
+  display: block;
+  image-rendering: pixelated;
+  height: calc(24 * var(--art, 2px));
+}
+.plank:hover, .plank:focus-visible { filter: brightness(1.18); }
+.plank:active { transform: translateY(var(--art, 2px)); }
 
-/* Short phones: tighten the start screen so both buttons fit without scrolling. */
+/* Short phones: tighten the screens so their buttons fit without scrolling. */
 @media (max-height: 660px) {
   .panel { padding: 18px 18px 22px; }
   .panel .subtitle { margin: 2px 0 10px; }
-  .title-art { margin-bottom: 16px; }
 }
 
 #btn-play, .panel .btn {
@@ -1776,6 +1797,10 @@ body.title #deck-panel { display: none; }
 .light-icon.night { background: #dfe6ff; box-shadow: inset -5px -2px 0 0 #2b3a66; }
 .light-btn.on .light-icon.night { box-shadow: inset -5px -2px 0 0 #f0a21c; }
 .land-btn.on .wind-icon { filter: none; }
+/* On the narrowest phones the four stand their pictures over their words, to fit across. */
+@media (max-width: 380px) {
+  .soon-row .fleet-btn { flex-direction: column; gap: 3px; line-height: 1; }
+}
 /* The island's chart: its code, to fight on it again, and a die for another. */
 .chart-row { display: grid; grid-template-columns: 1fr 52px; gap: 6px; margin-top: 6px; }
 .chart-row[hidden] { display: none; }

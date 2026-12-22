@@ -1,6 +1,7 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
+import { paintPlank } from './titleArt.js';
 import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND, ISLAND, DIE, windArrow } from './icons.js';
 import { HULLS } from './config.js';
 import { showShips } from './picker.js';
@@ -284,18 +285,29 @@ export class UI {
     for (const [t, el] of Object.entries(this.cardEls)) el.classList.toggle('active', t === team);
   }
 
-  /** The start screen (a picture and the choice of mode); `onPick('one' | 'two')` when a mode is chosen. */
-  showTitle(onPick) {
+  /**
+   * The start screen, over its picture (`titleArt.js`): Start, then one player
+   * or two (at once if `choosing`, come back to from the battle settings);
+   * `onPick('one' | 'two')` when a mode is chosen.
+   */
+  showTitle(onPick, { choosing = false } = {}) {
     this.overlay.innerHTML = this.titleHTML;
-    this.overlay.classList.remove('hidden', 'curtain');
+    this.overlay.classList.remove('hidden', 'curtain', 'start');
+    this.overlay.classList.add('start');
     document.body.classList.add('title');
-    this.overlay.querySelector('#btn-play1').addEventListener('click', () => onPick('one'), { once: true });
-    this.overlay.querySelector('#btn-play2').addEventListener('click', () => onPick('two'), { once: true });
-  }
-
-  /** The canvas the start screen's picture is painted on, while it's shown. */
-  titleCanvas() {
-    return this.overlay.querySelector('.title-art');
+    const [start, one, two] = ['#btn-start', '#btn-play1', '#btn-play2'].map((id) => this.overlay.querySelector(id));
+    paintPlank(start.firstElementChild, 'START', 84);
+    paintPlank(one.firstElementChild, 'ONE PLAYER', 84);
+    paintPlank(two.firstElementChild, 'TWO PLAYERS', 84);
+    const choose = () => {
+      start.classList.add('hidden');
+      one.classList.remove('hidden');
+      two.classList.remove('hidden');
+    };
+    if (choosing) choose();
+    start.addEventListener('click', choose, { once: true });
+    one.addEventListener('click', () => onPick('one'), { once: true });
+    two.addEventListener('click', () => onPick('two'), { once: true });
   }
 
   /**
@@ -318,7 +330,7 @@ export class UI {
       ? (fleet > 1 ? 'Place your ships in your zone, unseen.' : `Place the ${ship} in your zone, unseen.`)
       : fleet > 1 ? `Your ${fleet} ships await your orders.` : `The ${ship} awaits your orders.`;
     this.overlay.querySelector('.look-away').textContent = `${other}: look away!`;
-    this.overlay.classList.remove('hidden');
+    this.overlay.classList.remove('hidden', 'start');
     this.overlay.classList.add('curtain');
     document.body.classList.add('curtain');
     this.overlay.querySelector('button').addEventListener('click', onReady, { once: true });
@@ -385,7 +397,7 @@ export class UI {
           <button class="btn sail" type="button">To Battle!</button>
         </div>
       </div>`;
-    this.overlay.classList.remove('hidden', 'curtain');
+    this.overlay.classList.remove('hidden', 'curtain', 'start');
     const root = this.overlay;
     const inputs = {};
     // The French admiral is the second player, or the computer in a one-player game.
@@ -801,7 +813,7 @@ export class UI {
           <button class="btn alt menu" type="button">Menu</button>
         </div>
       </div>`;
-    this.overlay.classList.remove('hidden', 'curtain');
+    this.overlay.classList.remove('hidden', 'curtain', 'start');
     this.overlay.querySelector('.again').addEventListener('click', onAgain, { once: true });
     this.overlay.querySelector('.menu').addEventListener('click', onMenu, { once: true });
   }
