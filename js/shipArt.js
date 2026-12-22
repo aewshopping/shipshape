@@ -131,6 +131,17 @@ function fittingsOf() {
   };
   fittings = {
     pile: gridSprite(PILE, { h: R.iron[3], d: R.iron[1], s: R.wood[2] }),
+    // The wheel smashed: half its rim fallen against the splintered stand, spokes and splinters about it.
+    wheelWreck: gridSprite([
+      '..........',
+      '...d......',
+      '..ld..l...',
+      '..lm.lm...',
+      'd.lGld..d.',
+      '.lmdm.ll..',
+      '.mldmlm.d.',
+      'dd.ddd.dml',
+    ], { l: R.wood[3], m: R.wood[1], d: R.wood[0], G: R.gold[2] }),
     wheel: [wheel(0), wheel(0.5), wheel(1)], // edge on, half turned, face on
   };
   return fittings;
@@ -572,7 +583,7 @@ export class ShipArt {
     }
     // A bucket of water flung over her rail by each man bailing.
     for (const c of b.crew) {
-      if (!c.alive || c.job !== 'swabber' || !c.task?.target?.bail || !c.atPost || c.aboard || c.prisoner || c.raft) continue;
+      if (!c.alive || c.job !== 'bailer' || !c.atPost || c.aboard || c.prisoner || c.raft) continue;
       const q = (this.#phase(c) * 0.8) % 1; // in time with his throw (`#frameOf`)
       if (q < 0.5) continue;
       const out = Math.sign(c.y) || 1;
@@ -708,7 +719,7 @@ export class ShipArt {
     if (ship.plan.wheel) {
       const across = Math.abs(Math.sin(rot));
       const [wx, wy] = at(ship.plan.helm.x, 0);
-      standing.push({ sp: F.wheel[across < 0.38 ? 0 : across < 0.85 ? 1 : 2], px: wx, py: wy });
+      standing.push({ sp: !b.helm.working ? F.wheelWreck : F.wheel[across < 0.38 ? 0 : across < 0.85 ? 1 : 2], px: wx, py: wy });
     }
     standing.sort((a, q) => a.py - q.py);
     for (const { c, sp, px, py } of standing) {
@@ -822,9 +833,9 @@ export class ShipArt {
       }
       case 'carpenter': return beat(1.6) ? 'kneel2' : 'kneel1';
       case 'swabber':
-        if (g?.bail) return beat(0.8) ? 'reach' : 'kneel1'; // scooping a bucket and flinging it over the side
         if (g?.cutWork) return beat(1.4) ? 'ram' : 'work2'; // an axe at the shrouds
         return beat(1.2) ? 'work2' : 'work1'; // heaving at a gun
+      case 'bailer': return beat(0.8) ? 'reach' : 'kneel1'; // scooping a bucket and flinging it over the side
       case 'rigger': return beat(0.55) ? 'work1' : 'work2';
       case 'rower': {
         const st = this.#stroke(ship);
@@ -885,7 +896,7 @@ export class ShipArt {
     } else if (c.job === 'surgeon' && t?.target) {
       tx = t.target.x;
       ty = t.target.y;
-    } else if (c.job === 'swabber' && t?.target) {
+    } else if ((c.job === 'swabber' || c.job === 'bailer') && t?.target) {
       tx = c.x; // facing outboard: shoulder to her gun, axe at the wreck, or bucket over the side
       ty = c.y + (t.target.cutWork ? t.target.fallSide || 1 : Math.sign(t.target.y) || 1) * 5;
     } else if (c.job === 'musket') {
@@ -902,7 +913,7 @@ export class ShipArt {
     return pose.ang;
   }
 
-  /** Marks over her fittings: red crosses over a wrecked pump (with a ring as it's rebuilt) or a mast shot away. */
+  /** Marks over her fittings: red crosses over a wrecked pump or a smashed wheel (with a ring as it's rebuilt) or a mast shot away. */
   #marks(ctx, b, at, d, p, dev) {
     const M = marksOf();
     const put = (sp, x, y) => ctx.drawImage(sp.cv, dev(x - Math.floor(sp.w / 2) * p), dev(y - Math.floor(sp.h / 2) * p), dev(sp.w * p), dev(sp.h * p));
@@ -920,6 +931,11 @@ export class ShipArt {
         const [x, y] = at(pm.x, pm.y);
         put(M.cross, x, y);
         if (pm.repair > 0) ring(x, y, 6, pm.repair);
+      }
+      if (b.plan.wheel && !b.helm.working) {
+        const [x, y] = at(b.helm.x, 0);
+        put(M.cross, x, y);
+        if (b.helm.repair > 0) ring(x, y, 6, b.helm.repair);
       }
     }
     for (const m of b.masts) {

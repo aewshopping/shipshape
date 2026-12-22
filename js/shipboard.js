@@ -19,12 +19,13 @@
 // the captain's duties like any other, at the head of the order unless he
 // moves it: the captain (the first man of her complement) steers her himself
 // while he can, and if he can't the nearest hand runs to the wheel, before any
-// job below the helm in the order is filled.
+// job below the helm in the order is filled. A ball can smash the wheel as it
+// can a pump, and then nobody steers her until a carpenter has mended it.
 //
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL } from './config.js';
+import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
 import { rand, clamp01, lerp } from './util.js';
 
@@ -47,7 +48,7 @@ const rangeMult = (frac) => lerp(GUNS.closeMult, GUNS.farMult, clamp01(frac));
 const CROSS_DECK = 5;
 
 /** Jobs that keep a man at one exact place (a gun, a pump, the wheel...): others step aside for him. */
-const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'rower', 'helm', 'grapple', 'surgeon', 'swabber']);
+const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'rower', 'helm', 'grapple', 'surgeon', 'swabber', 'bailer']);
 
 let holeId = 1;
 
@@ -74,7 +75,7 @@ export function fitness(c) {
 
 /**
  * Seconds of work left on a repair, with men of summed `pace` (each man's
- * `fitness`) at it, by the same rates `#work` keeps: a pump to rebuild, a leak
+ * `fitness`) at it, by the same rates `#work` keeps: a pump or the wheel to rebuild, a leak
  * to plug (each carpenter stops a steady amount and a share of what's left, so
  * a big breach closes fast at first), a jury mast to step, a fallen one to cut away, canvas to mend, or a fallen man the
  * surgeons work on until they know whether he'll come round.
@@ -82,6 +83,7 @@ export function fitness(c) {
 export function workLeft(target, pace) {
   if (!(pace > 0)) return Infinity;
   if (target.isPump) return ((1 - target.repair) * HOLD.pumpRepair) / pace;
+  if (target.isHelm) return ((1 - target.repair) * HELM.repair) / pace;
   if (target.raiseWork && !target.up && !target.jury) return ((1 - target.raising) * target.raiseWork) / pace;
   if (target.cutWork && !target.up) return ((1 - target.cutting) * target.cutWork) / pace;
   if ('leak' in target) {
@@ -160,7 +162,7 @@ export class Shipboard {
     this.notices = [];    // what her surgeons and swabbers did, for Combat to tell: { type: 'revived' | 'overboard' | 'heaved', man | gun, x, y }
     this.overboard = 0;   // guns heaved over the side and masts cut away: each lightens her (Ship.step)
     this.bailers = 0;     // what her men bailing this moment are good for (each by his `fitness`)
-    this.bailOn = false;  // her hold is past `BAIL.from` and her swabbers are bailing, until it's down to `BAIL.until`
+    this.bailOn = false;  // there's water in her to bail: more than `BAIL.from`, until it's down to `BAIL.until`
     this.blame = null;    // while a shot or blow is worked out: the men to credit with anyone it kills
 
     this.complement = complement; // hands she sailed with
@@ -185,8 +187,9 @@ export class Shipboard {
         kills: 0, // enemies he has brought down: shared by every man of a gun's crew, and counted even if they're brought round
       });
     }
-    // The wheel; `hand` is whoever is standing at it this moment (null: nobody, and she can't steer).
-    this.helm = { x: plan.helm.x, y: 0, hand: null };
+    // The wheel; `hand` is whoever is steering her by it this moment (null: nobody, and she can't steer). Smashed
+    // (`working` false), nobody can, until it's mended (`repair`, 0-1).
+    this.helm = { x: plan.helm.x, y: 0, hand: null, working: true, repair: 0, isHelm: true };
     // An open boat has no wheel: she's steered by her oars, and her captain takes a hand wherever he's wanted.
     this.captain = Object.assign(this.crew[0], { captain: true, job: plan.wheel ? 'helm' : 'idle' });
     this.captainMourned = false; // set once his fall has been reported
@@ -258,7 +261,7 @@ export class Shipboard {
     return n * HOLD.pumpRate + this.bailing;
   }
 
-  /** Water per second her swabbers are bailing with buckets right now. */
+  /** Water per second her bailers are throwing out with buckets right now. */
   get bailing() {
     return this.bailers * BAIL.rate;
   }
@@ -290,7 +293,7 @@ export class Shipboard {
     return f;
   }
 
-  /** Is a man at the wheel? Without one she can't alter course. A boat steered by her oars needs none. */
+  /** Is a man at the wheel, and the wheel whole? Without she can't alter course. A boat steered by her oars needs none. */
   get helmed() {
     return !this.plan.wheel || !!this.helm.hand;
   }
@@ -343,11 +346,12 @@ export class Shipboard {
     return n >= full ? 1 : n >= 1 ? CREW.loneHand ** ((full - n) / (full - 1)) : 0;
   }
 
-  /** Hands free to serve the guns: everyone not pumping or plugging leaks. */
+  /** Hands free to serve the guns: everyone not pumping or plugging leaks (nor bailing, if that comes before the guns). */
   #gunHands() {
     let n = 0;
+    const bailFirst = this.duties.indexOf('bailers') < this.duties.indexOf('activeGuns');
     for (const c of this.crew) {
-      if (c.alive && !c.aboard && !c.prisoner && !c.raft && c.job !== 'pump' && c.job !== 'carpenter' && c.job !== 'helm' && c.job !== 'grapple' && c.job !== 'swabber') n++;
+      if (c.alive && !(bailFirst && c.job === 'bailer') && !c.aboard && !c.prisoner && !c.raft && c.job !== 'pump' && c.job !== 'carpenter' && c.job !== 'helm' && c.job !== 'grapple' && c.job !== 'swabber') n++;
     }
     return n;
   }
@@ -529,7 +533,7 @@ export class Shipboard {
   #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null, bore = 1, hit = 1 }) {
     const kind = AMMO[ammo];
     const mult = rangeMult(rangeFrac);
-    const res = { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, mastsDown: [] };
+    const res = { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, helmLost: false, mastsDown: [] };
     const entry = this.#clampToHull(lx, ly);
     // Each ball's path on the deck plan starts at the gun that fired it (`from`, in this ship's frame).
     const start = from ?? { x: entry.x - dx * TRACE_BACK, y: entry.y - dy * TRACE_BACK };
@@ -582,6 +586,7 @@ export class Shipboard {
     res.killed = this.#killAlong(a, b, SHOT.killRadius, SHOT.killChance * lethal, SHOT.splinterRadius, SHOT.splinterChance * lethal);
     res.gunsLost = this.#dismountAlong(a, b, SHOT.gunRadius, SHOT.gunChance * hit);
     res.pumpsLost = this.#wreckPumpsAlong(a, b, SHOT.pumpRadius, SHOT.pumpChance);
+    res.helmLost = this.#wreckHelmAlong(a, b, HELM.radius, HELM.chance);
     // A ball down the centreline can strike the foot of a mast.
     for (const m of this.masts) {
       if (m.up && segDist(m, a, b) < RIG.mastRadius) {
@@ -648,6 +653,7 @@ export class Shipboard {
     res.killed = this.#killAlong(p, p, r, 0.75, r * 1.6, 0.25);
     res.gunsLost = this.#dismountAlong(p, p, r, 0.8);
     res.pumpsLost = this.#wreckPumpsAlong(p, p, r, 0.8);
+    res.helmLost = this.#wreckHelmAlong(p, p, r, 0.8);
     return res;
   }
 
@@ -779,18 +785,16 @@ export class Shipboard {
 
   /**
    * Advance the crew's work and the water in the hold. `sit` is what her
-   * officers know of the fight: `facing`, the side the enemy is on (where the
-   * muskets line the rail), and `active`, the batteries that could bear on
-   * him soon (manned first). `struck`: her colours are down, and her people
+   * officers know of the fight: `facing`, the side the enemy is on; `rail`,
+   * the same once he's near enough to line it with muskets; and `active`, the
+   * batteries that could bear on him soon (manned first). `struck`: her colours are down, and her people
    * only pump, plug, mend and tend the wounded.
    */
   update(dt, sit = {}) {
     this.sit = sit;
-    // Three parts full, her swabbers turn to with buckets, and keep at it until she's down to half. A boat with no
-    // pump bails as soon as she ships water.
-    const [bailFrom, bailTo] = this.pumps.length ? [BAIL.from, BAIL.until] : [BAIL.open, BAIL.open - BAIL.slack];
-    if (this.floodFrac > bailFrom) this.bailOn = true;
-    else if (this.floodFrac < bailTo) this.bailOn = false;
+    // Water enough in her to dip a bucket in: there's work for her bailers until she's all but dry.
+    if (this.floodFrac > BAIL.from) this.bailOn = true;
+    else if (this.floodFrac < BAIL.until) this.bailOn = false;
     this.bailers = 0;
     this.assignTimer -= dt;
     if (this.assignTimer <= 0) {
@@ -817,7 +821,7 @@ export class Shipboard {
         t.target.crewHere++;
         t.target.hands += fitness(c);
       } else if (c.job === 'pump') t.target.crew += fitness(c);
-      else if (c.job === 'helm') this.helm.hand = c;
+      else if (c.job === 'helm') this.helm.hand = this.helm.working ? c : null; // the wheel smashed, he waits by it
       else this.#work(c, dt);
     }
     // Each gun loads on its own, only while hands are at it: at full speed with its
@@ -916,6 +920,17 @@ export class Shipboard {
     const pace = fitness(c);
     switch (c.job) {
       case 'carpenter': {
+        if (t.target.isHelm) {
+          // Mending the wheel, and rigging its tiller ropes afresh.
+          const w = t.target;
+          if (w.working) break;
+          w.repair += (dt * pace) / HELM.repair;
+          if (w.repair >= 1) {
+            w.working = true;
+            w.repair = 0;
+          }
+          break;
+        }
         if (t.target.isPump) {
           // Rebuilding a wrecked pump.
           const p = t.target;
@@ -948,11 +963,13 @@ export class Shipboard {
         break;
       case 'swabber': {
         const g = t.target;
-        if (g.bail) this.bailers += pace;
-        else if (g.cutWork) this.#cutAway(g, dt * pace);
+        if (g.cutWork) this.#cutAway(g, dt * pace);
         else this.#shove(c, t, dt * pace);
         break;
       }
+      case 'bailer':
+        this.bailers += pace;
+        break;
       default:
         break;
     }
@@ -963,7 +980,7 @@ export class Shipboard {
    * are left. Crew keep a job they already have while it's still needed, and
    * otherwise the nearest free hand takes it.
    */
-  #assign({ facing = null, active = null, grapple = null, muster = null, repel = null, struck = false } = {}) {
+  #assign({ facing = null, rail = null, active = null, grapple = null, muster = null, repel = null, struck = false } = {}) {
     // Jobs come in groups that are filled whole or not at all, except that a
     // gun takes a single man when there's only one hand left for it (he loads
     // it slowly). Lower priority numbers are more urgent: each duty's place in
@@ -997,7 +1014,13 @@ export class Shipboard {
 
     // The helm, in its place in the captain's order (the head of it, unless he
     // moves it). He takes it himself whenever he can (below).
-    if (this.plan.wheel) add(rank('helm'), slot('helm', 'helm', this.plan.helm.stand, 0, this.helm, 'helm'));
+    // The wheel smashed, he waits by it while a carpenter mends it, which comes before he does if there's only
+    // one hand to do both.
+    if (this.plan.wheel) {
+      const mend = !this.helm.working;
+      add(rank('helm') + (mend ? 0.2 : 0), slot('helm', 'helm', this.plan.helm.stand, 0, this.helm, 'helm'));
+      if (mend) add(rank('helm'), slot('hr', 'carpenter', this.helm.x + 0.2, 0.9, this.helm, 'helm'));
+    }
 
     // Guns ordered over the side: two swabbers to each, straight after the
     // helm, their shoulders to it from inboard. Struck, nobody touches a gun.
@@ -1123,12 +1146,12 @@ export class Shipboard {
       addSome(priority, ...slots);
     }
 
-    // Swabbers: bailing with buckets while she's nearly full, every man that's
-    // left, the waist first; then up to four at the rail where each fallen
-    // jury mast hangs, to cut it away (fewer take longer).
+    // Bailers, while there's water in her: every man that's left, the waist first.
     if (this.bailOn) {
-      this.#bailSpots().forEach((p, i) => add(rank('swabbers') + i * 1e-4, slot(`bl${i}`, 'swabber', p.x, p.y, p, 'swabbers')));
+      this.#bailSpots().forEach((p, i) => add(rank('bailers') + i * 1e-4, slot(`bl${i}`, 'bailer', p.x, p.y, p, 'bailers')));
     }
+    // Swabbers: up to four at the rail where each fallen jury mast hangs, to
+    // cut it away (fewer take longer).
     for (const m of this.masts) {
       if (m.up || m.cut || !m.jury) continue;
       addSome(rank('swabbers') + 0.3 + m.id * 1e-3, ...Array.from({ length: CUT_AWAY.crew }, (_, k) => {
@@ -1154,11 +1177,12 @@ export class Shipboard {
       }
     }
 
-    // Rowers to the benches, the middle pair first (where an oar pulls best), a pair at a time so she pulls even.
+    // Rowers to the benches, the middle pair first (where an oar pulls best), a pair at a time so she pulls even;
+    // an odd man, or a man alone in her, her captain too, pulls the one oar he can.
     // Struck, she lies still: nobody pulls an oar.
     const benches = struck ? [] : this.plan.benches;
     for (let i = 0; i + 1 < benches.length; i += 2) {
-      add(rank('oars') + i / (2 * benches.length),
+      addSome(rank('oars') + i / (2 * benches.length),
         ...[benches[i], benches[i + 1]].map((b) => slot(`o${b.id}`, 'rower', b.x, b.y, b, 'oars')));
     }
 
@@ -1176,13 +1200,14 @@ export class Shipboard {
 
     // Marksmen line the rail facing the enemy, rank behind rank: a place for
     // every hand, so with the muskets put first nobody is left to the duties
-    // after them. A small deck that runs out of places packs them closer.
-    if (facing && !struck) {
-      const rail = this.plan.rail[facing];
-      const posts = rail.length ? Math.max(rail.length, alive.length) : 0;
+    // after them. A small deck that runs out of places packs them closer. With
+    // no enemy within musket shot, or nearly, there's no call for them.
+    if (rail && !struck) {
+      const spots = this.plan.rail[rail];
+      const posts = spots.length ? Math.max(spots.length, alive.length) : 0;
       for (let i = 0; i < posts; i++) {
-        const p = rail[i % rail.length], lap = Math.floor(i / rail.length);
-        add(rank('muskets') + 0.7 + i * 1e-5, slot(`m${facing}${i}`, 'musket', p.x - 0.5 * lap, p.y, null, 'muskets'));
+        const p = spots[i % spots.length], lap = Math.floor(i / spots.length);
+        add(rank('muskets') + 0.7 + i * 1e-5, slot(`m${rail}${i}`, 'musket', p.x - 0.5 * lap, p.y, null, 'muskets'));
       }
     }
 
@@ -1223,12 +1248,25 @@ export class Shipboard {
       if (!man) {
         let nd = Infinity;
         for (const c of alive) {
+          if (c.task?.key === 'hr' && alive.length > 1) continue; // not the carpenter mending it
           const d = (c.x - wheel.x) ** 2 + (c.y - wheel.y) ** 2;
           if (d < nd) { nd = d; man = c; }
         }
       }
       for (const c of alive) if (c !== man && c.task?.key === 'helm') c.task = null;
       if (man) man.task = wheel;
+    }
+    // Nor can mending it: the nearest hand but the captain (and whoever waits to steer) goes to it.
+    const mend = byKey.get('hr');
+    if (mend && !alive.some((c) => c.task?.key === 'hr')) {
+      let man = null;
+      let nd = Infinity;
+      for (const c of alive) {
+        if (alive.length > 1 && (c.captain || c.task === wheel)) continue;
+        const d = (c.x - mend.x) ** 2 + (c.y - mend.y) ** 2;
+        if (d < nd) { nd = d; man = c; }
+      }
+      if (man) man.task = mend;
     }
     for (const c of alive) {
       const t = c.task && byKey.get(c.task.key);
@@ -1499,6 +1537,13 @@ export class Shipboard {
       }
     }
     return lost;
+  }
+
+  /** Smash her wheel, if the ball goes by it: whether it did. */
+  #wreckHelmAlong(a, b, r, p) {
+    if (!this.plan.wheel || !this.helm.working || segDist(this.helm, a, b) >= r || Math.random() >= p) return false;
+    Object.assign(this.helm, { working: false, repair: 0, hand: null });
+    return true;
   }
 
   #dismountAlong(a, b, r, p) {

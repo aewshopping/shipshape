@@ -2426,6 +2426,7 @@ export class Game {
       if (t.killed) lines.push(`${t.killed} killed`);
       if (t.guns) lines.push(t.guns === 1 ? '1 gun dismounted' : `${t.guns} guns dismounted`);
       if (t.holes) lines.push(t.holes === 1 ? '1 hole' : `${t.holes} holes`);
+      if (t.helm) lines.push('Helm shot away');
       if (lost >= 1) lines.push(`${lost}% of her sails lost`);
       if (lines.length) this.ui.tally(ship.id, lines, ship.team === 'player' ? 'on-player' : 'on-enemy');
     }
@@ -2448,6 +2449,7 @@ export class Game {
       t.killed += e.killed ?? 0;
       t.guns += e.gunsLost ?? 0;
       if (e.leak > 0) t.holes++;
+      if (e.helmLost) t.helm = true;
     }
     const pd = this.#pending(e.ship);
     pd.hits++;
@@ -2472,7 +2474,7 @@ export class Game {
       const dead = pd.killed ? `${pd.killed} killed` : '';
       if (head || dead) lines.push([[head, dead].filter(Boolean).join(' '), pd.rammed || pd.raked ? 'raked' : who]);
       if (pd.captain) lines.push(['Captain killed!', 'raked']);
-      if (pd.helm) lines.push(['Helm unmanned!', 'raked']);
+      if (pd.helm) lines.push([pd.helm, 'raked']);
       if (pd.guns) lines.push([pd.guns === 1 ? 'Gun dismounted' : `${pd.guns} guns dismounted`, who]);
       if (pd.pumps) lines.push([pd.pumps === 1 ? 'Pump wrecked!' : 'Both pumps wrecked!', 'raked']);
       if (pd.shot) lines.push([`Musket fire: ${pd.shot} killed`, who]);
@@ -2642,7 +2644,7 @@ export class Game {
           break;
         }
         case 'helm':
-          this.#pending(e.ship).helm = true;
+          this.#pending(e.ship).helm = e.wrecked ? 'Helm shot away!' : 'Helm unmanned!';
           break;
         case 'escaped': {
           const p = this.#project(e.ship.x, 30, e.ship.y);

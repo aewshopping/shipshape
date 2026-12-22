@@ -168,7 +168,8 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   quarter of them pulling she can turn on the spot, even lying still: drag her ring to one side and she swings to
   face it.
 * **The rowing boat** is steered by her oars, so she needs nobody at a helm, and has no pump: as soon as she ships
-  water her hands bail with buckets (the swabbers), which keeps down a small leak but not a shot hole.
+  water her bailers can bail with buckets, which keeps down a small leak but not a shot hole. The oars come first
+  in her crew orders, so put the bailers above them if she's filling.
 
 ### One player or two
 
@@ -245,14 +246,16 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   8. plugging leaks
   9. rebuilding wrecked pumps
   10. the rigging
-  11. swabbers (see below)
-  12. the oars (on a ship with oars)
-  13. muskets, and standing by the idle guns
-  14. idlers: every hand still left stands idle in the waist
+  11. the oars (on a ship with oars)
+  12. muskets, with an enemy within musket shot or nearly (about 65 units off), and standing by the idle guns
+  13. swabbers (see below)
+  14. bailers, while there's water in the hold (see below)
+  15. idlers: every hand still left stands idle in the waist
 
-  Muskets and idlers each take every hand left when their turn comes, so moving either up the order starves the
+  Muskets, bailers and idlers each take every hand left when their turn comes, so moving one up the order starves the
   duties below it: muskets above the oars leave nobody rowing, and idlers above the muskets stop your spare hands
-  firing (at the very top, nobody does anything at all).
+  firing (at the very top, nobody does anything at all). Close to the enemy the muskets leave nobody to bail: put the
+  bailers above them (or above the guns) when she's filling.
 
   While grappling, four hands hold the grapples before all of these. You can change the order, the helm's place
   too, with the **crew orders** on the condition panel. A ship about to founder puts her pumps and repairs first,
@@ -262,7 +265,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   whatever was plotted. The captain steers her himself, and shows under the helm in the crew orders with his name
   and fighting strength; when he falls ("Captain killed!", "Helm unmanned!") the nearest hand runs to the wheel,
   which takes a second or two. Put the helm low in the crew orders and, when hands run short, nobody steers her: the
-  captain works wherever he's needed, like any hand (but never joins a boarding party).
+  captain works wherever he's needed, like any hand (but never joins a boarding party). A ball or a ram can smash the
+  wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about two turns.
 * **Surgeons.** A spare hand kneels by each of the fallen on her deck and works on him for 6 seconds (two turns).
   Half the time the man comes round; otherwise the surgeon shoves the body over the side. A man brought round isn't
   what he was:
@@ -292,12 +296,12 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   mend its canvas, but if the jury mast comes down too, she has lost that mast for good.
 * **Swabbers** cut away a fallen jury mast, which hangs over her side until they do: four men take about 6 seconds,
   fewer men longer. It goes over with a splash, and the weight of its spars comes off her (a little quicker to gather
-  way and turn, as with guns over the side). And once her hold is more than **75%** full, every spare swabber bails
-  with buckets, each man throwing out a twelfth of what a man at a pump does, until she's down to 50%. It takes
+  way and turn, as with guns over the side).
+* **Bailers** bail with buckets while there's water in her, each man throwing out a twelfth of what a man at a pump does. It takes
   about 100 men bailing to save a ship of the line from a leak twice what her pumps can clear (more than she
   carries); a frigate needs 50 and a sloop 25, so bailing buys time more often than it saves her. Hands at the oars
-  make a galley the best bailer. They come where
-  the swabbers stand in the crew orders, so put them higher to bail before the guns.
+  make a galley the best bailer. They come near the foot of the crew orders, so put them higher to bail before
+  the muskets, the oars or the guns.
 * **Lost canvas costs turning most of all.** Half her canvas gone leaves about 57% of her top speed but only about
   36% of her turning; losing a frigate's foremast alone more than halves it. Oars steer as well as canvas does. The pale fan shows what she can still reach.
 * **Striking her colours.** A ship surrenders when the hands standing on her own deck fall to 15% of her type's usual

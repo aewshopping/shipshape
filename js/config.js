@@ -464,6 +464,11 @@ export const SURGEON = Object.freeze({
 export const HELM = Object.freeze({
   x: -12.1,             // local x of the wheel, on the quarterdeck, on her centreline
   stand: -12.75,        // where the man at the helm stands, just abaft the wheel, facing forward
+  // A shot, or a ram, can smash the wheel as it can a pump: nobody can steer her until a carpenter has mended it,
+  // which is far quicker than rebuilding a pump.
+  radius: 1.1,          // a ball passing this close to it...
+  chance: 0.6,          // ...smashes it this often
+  repair: 5,            // seconds for one whole carpenter to mend it: about two turns, with his run to it
 });
 
 /**
@@ -517,19 +522,16 @@ export const CUT_AWAY = Object.freeze({
 });
 
 /**
- * Bailing. Once her hold is more than `from` full, her swabbers bail with
- * buckets, every spare man of them, each throwing out a fixed little amount
- * of water whatever her size: set so a hundred whole men bailing would keep
- * a ship of the line afloat against a leak twice what her pumps can clear
- * (more men than she carries). So a big hold gains little by it; a small
- * one, whose leaks are smaller, more. They keep at it until she's down to
- * `until`, well below where they began.
+ * Bailing. While there's water in her hold, her bailers bail it with
+ * buckets, every man left when their turn comes in the captain's order, each
+ * throwing out a fixed little amount of water whatever her size: set so a
+ * hundred whole men bailing would keep a ship of the line afloat against a
+ * leak twice what her pumps can clear (more men than she carries). So a big
+ * hold gains little by it; a small one, whose leaks are smaller, more.
  */
 export const BAIL = Object.freeze({
-  from: 0.75,           // share of her hold full above which her swabbers start bailing...
-  until: 0.5,           // ...and below which they stop, once begun
-  open: 0.05,           // in a boat with no pump, they start as soon as she has shipped this much: buckets are all she has...
-  slack: 0.02,          // ...and stop once it's this far below that (so they don't keep downing buckets)
+  from: 0.02,           // share of her hold full from which there's water enough to dip a bucket in...
+  until: 0.005,         // ...and below which they stop, once begun (so they don't keep downing buckets)
   rate: 0.028,          // water per second each whole man bails: a ship of the line's four pumps (2.8) over a hundred men
                         // (a man at a pump throws 0.35, twelve times as much)
   spacing: 1.2,         // deck units between bailers, along her rails and in rows inboard of them
@@ -574,15 +576,18 @@ export const HOLD = Object.freeze({
  * others (and spare hands stand by them once loaded); `leaks` plug shot
  * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas and
  * steps jury masts (`JURY`); `swabbers` cut away fallen jury masts
- * (`CUT_AWAY`) and bail once she's three parts full (`BAIL`), and heave over any gun she's ordered over the side, which
+ * (`CUT_AWAY`), and heave over any gun she's ordered over the side, which
  * comes straight after the helm wherever the duty stands (`HEAVE`);
- * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail;
+ * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail once the
+ * enemy is within musket shot, or nearly (`MUSKET.standTo`), and until then
+ * leave their hands to the duties below; `bailers` bail with buckets while
+ * there's water in her (`BAIL`);
  * `idlers` stand by in the waist doing nothing, every hand left when their
  * turn comes: last, they're only the men with nothing else to do, but moved
  * up the list they take all the hands that would have gone to the duties
  * below them (above the muskets, nobody fires a musket).
  */
-export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'swabbers', 'oars', 'muskets', 'idlers']);
+export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets', 'swabbers', 'bailers', 'idlers']);
 
 /**
  * The oars of a galley or gunboat. A bench to each pair, along her waist; a man at each oar pulls by his
@@ -614,6 +619,8 @@ export const AI_DUTIES = Object.freeze({
   leakInflow: 0.5,      // ...or the leaks running at this share of what her pumps can shift
   sinkWater: 0.4,       // share of her hold full that counts as sinking...
   sinkTurns: 12,        // ...or turns until she founders at the rate the water is gaining on full pumps
+  bailWater: 0.75,      // share of her hold full at which, sinking, every hand bails ahead of the guns as well (a boat with
+                        // no pump bails at once)
   juryBelow: 0.5,       // share of her canvas drawing below which, with a mast down to jury rig, the riggers come before the idle guns
 });
 
@@ -655,6 +662,7 @@ export const SHOT = Object.freeze({
  */
 export const MUSKET = Object.freeze({
   range: 50,            // furthest a marksman will fire at a man
+  standTo: 1.3,         // hands line the rail with their muskets once an enemy hull is within this many times that
   reload: 10,           // seconds to reload (+-20%)
   spread: 2 * DEG,      // aiming error (sd), across and up and down, from a rolling deck
   turnSpread: 4 * DEG,  // extra error per rad/s the firer's ship is turning

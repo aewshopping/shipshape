@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, DRAUGHT, GROUND } from './config.js';
+import { SHIP, GUNS, SIDES, BOW, facingOf, arcOf, CREW, MUSKET, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, DRAUGHT, GROUND } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
 import { Shipboard } from './shipboard.js';
 import { lightened } from './shipyard.js';
@@ -329,10 +329,21 @@ export class Ship {
     return this.board.reloadFraction(side);
   }
 
-  /** Which side the enemy is on, so the muskets line that rail. */
+  /** Which side the enemy is on. */
   #facing() {
     if (!this.foe || !this.foe.alive || this.foe.side === this.side) return null;
     return toLocal(this, this.foe.x, this.foe.y).y >= 0 ? 'starboard' : 'port';
+  }
+
+  /**
+   * The rail her marksmen line: the one facing the enemy, once his hull is within musket shot or nearly
+   * (`MUSKET.standTo`). Further off there's nobody to fire at, and her hands have other work.
+   */
+  #musketRail() {
+    const side = this.#facing();
+    if (!side) return null;
+    const gap = Math.hypot(this.foe.x - this.x, this.foe.y - this.y) - (this.plan.length + this.foe.plan.length) / 2;
+    return gap <= MUSKET.range * MUSKET.standTo ? side : null;
   }
 
   /**
@@ -494,7 +505,7 @@ export class Ship {
       if (t <= dt) this.contacts.delete(id);
       else this.contacts.set(id, t - dt);
     }
-    if (this.alive) this.board.update(dt, { facing: this.#facing(), active: this.#activeSides(), ...this.melee });
+    if (this.alive) this.board.update(dt, { facing: this.#facing(), rail: this.#musketRail(), active: this.#activeSides(), ...this.melee });
     else if (this.surrendered) this.board.update(dt, { struck: true });
     if (this.board.overboard !== this.lightenedBy) this.#lighten();
     else this.board.updateAway(dt);

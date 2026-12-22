@@ -59,7 +59,8 @@ const DUTY_INFO = {
   leaks: { icon: '🔨', name: 'Plug leaks' },
   pumpRepair: { icon: '🛠️', name: 'Mend pumps' },
   rigging: { icon: '⛵', name: 'Mend sails' },
-  swabbers: { icon: '🪣', name: 'Swabbers' },
+  swabbers: { icon: '🧹', name: 'Swabbers' },
+  bailers: { icon: '🪣', name: 'Bailers' },
   oars: { icon: '🚣', name: 'Oars' },
   surgeon: { icon: '🩺', name: 'Surgeons' },
   muskets: { icon: '🎯', name: 'Muskets' },
@@ -75,6 +76,7 @@ const REPAIR = {
   hole: { icon: LEAK, ring: '#5ab4ff' },
   pump: { icon: PUMP, ring: '#e0a020' },
   sail: { icon: SAIL, ring: '#f2ead4' },
+  helm: { icon: WHEEL, ring: '#e0a868' },
   wreck: { icon: AXE, ring: '#c9d3db' },
   jury: { icon: JURY_MAST, ring: '#e0a868' },
   fallen: { ring: '#ff6b5f' },
@@ -292,6 +294,7 @@ export class DeckView {
     else if (ship.captured) alert = '⚑ Carried by boarders';
     else if (ship.struck) alert = '⚑ Struck her colours';
     else if (boarders) alert = `⚔️ ${boarders} boarder${boarders === 1 ? '' : 's'} on deck!`;
+    else if (!b.helm.working && b.plan.wheel) alert = '☸ Helm shot away!';
     else if (!b.helmed) alert = '☸ Nobody at the helm!';
     else if (b.pumps.length && !b.workingPumps && (b.inflow > 0.05 || b.water > 0.5)) {
       alert = `💧 ${b.pumps.length === 1 ? 'Pump' : b.pumps.length === 2 ? 'Both pumps' : 'All pumps'} wrecked!`;
@@ -342,8 +345,8 @@ export class DeckView {
   #flow(b) {
     const leaks = b.holes.filter((h) => !h.patched && h.leak > 0.001).map((h) => ({ key: `h${h.id}`, cls: 'in', v: h.leak, what: `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x, b.plan)} leak` }));
     const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate, what: pumpName(b, p) }));
-    // Her swabbers bailing with buckets, once she's nearly full: one block for them all.
-    const bail = b.bailing > 0 ? [{ key: 'bail', cls: 'out', v: b.bailing, what: `Bailing (${b.crew.filter((c) => c.alive && c.atPost && c.job === 'swabber' && c.task?.target?.bail).length} hands)` }] : [];
+    // Her bailers with their buckets: one block for them all.
+    const bail = b.bailing > 0 ? [{ key: 'bail', cls: 'out', v: b.bailing, what: `Bailing (${b.crew.filter((c) => c.alive && c.atPost && c.job === 'bailer').length} hands)` }] : [];
     const all = [...leaks, ...pumps, ...bail];
     const total = all.reduce((n, x) => n + x.v, 0);
     const box = this.tank.flow;
@@ -544,7 +547,7 @@ export class DeckView {
   }
 
   /**
-   * Every repair under way, a picture each: holes being plugged, pumps rebuilt, jury masts stepped, fallen ones cut away (an axe),
+   * Every repair under way, a picture each: holes being plugged, pumps and the wheel rebuilt, jury masts stepped, fallen ones cut away (an axe),
    * canvas mended, and her fallen whom the surgeons may yet bring round. A ring round each fills as the
    * work goes on; a badge gives the seconds of work left at the pace of the
    * hands at it, and the picture is dim
@@ -557,7 +560,7 @@ export class DeckView {
       let coming = 0;
       let pace = 0;
       for (const c of b.crew) {
-        if (!c.alive || c.task?.target !== target) continue;
+        if (!c.alive || c.task?.target !== target || c.job === 'helm') continue; // (the man waiting to steer isn't mending the wheel)
         if (c.atPost) {
           at++;
           pace += fitness(c);
@@ -573,6 +576,7 @@ export class DeckView {
     for (const p of b.pumps) {
       if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: pumpName(b, p), done: 'rebuilt', frac: p.repair, ...handsOn(p) });
     }
+    if (b.plan.wheel && !b.helm.working) work.push({ key: 'helm', kind: 'helm', what: 'Helm', done: 'mended', frac: b.helm.repair, ...handsOn(b.helm) });
     for (const m of b.masts) {
       if (!m.up && !m.jury) work.push({ key: `j${m.id}`, kind: 'jury', what: `Jury ${(m.name ?? 'mast').toLowerCase()}`, done: 'stepped', frac: m.raising, ...handsOn(m) });
       else if (!m.up && !m.cut) work.push({ key: `w${m.id}`, kind: 'wreck', what: `${m.name ?? 'Mast'} over the side`, done: 'cut away', frac: m.cutting, ...handsOn(m) });

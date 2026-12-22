@@ -524,7 +524,7 @@ export class Combat {
         this.events.push({ type: 'captain', ship: s });
       }
       const helmed = s.board.helmed;
-      if (s.board.helmWas && !helmed) this.events.push({ type: 'helm', ship: s });
+      if (s.board.helmWas && !helmed) this.events.push({ type: 'helm', ship: s, wrecked: !s.board.helm.working });
       s.board.helmWas = helmed;
       if (this.#founders(s)) {
         s.sink();
@@ -888,7 +888,7 @@ export class Combat {
         if (prow) {
           // The prow stoves in the struck hull below the waterline.
           const at = toLocal(struck, x, y);
-          const res = struck.alive ? struck.board.rammed(at.x, at.y, severity) : { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0 };
+          const res = struck.alive ? struck.board.rammed(at.x, at.y, severity) : { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, helmLost: false };
           const selfLeak = HOLD.ramLeak * recoil * RAM.rammerShare;
           if (striker.alive) striker.board.stove(c.point.lx, c.point.ly, selfLeak);
           this.events.push({ type: 'ram', ship: struck, by: striker, face, severity, closing, x, y, h: 3, selfLeak, ...res });
