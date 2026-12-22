@@ -9,6 +9,7 @@
 import { hash, ART_UNIT as U, canvasOf, retire } from './pixels.js';
 import { OPEN, fbm, Chart, AWASH, SKERRIES } from './chart.js';
 import { RAMPS, word, onRelight } from './palette.js';
+import { DRAUGHT } from './config.js';
 
 const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
 const SUN3 = (() => { const c = Math.cos(52 * Math.PI / 180), s = Math.sin(52 * Math.PI / 180); return [SX * c, SY * c, s]; })();
@@ -16,6 +17,9 @@ export const ISO = 0.35;    // how far up the screen a unit of height is drawn: 
 const CAST = 0.45;          // a shadow's length on the ground for each unit of height
 const TEX = 1;              // world units to a texel of the ground
 const EDGE = 0.3;           // share of a tone band blended into the next
+const SEEN = 0.3;
+/** The sounding line drawn for the captain plotting a course: its width in CSS pixels, gold (the aground course's), how faint, and its dashes. */
+const SOUNDING = Object.freeze({ width: 1.25, colour: '#ffcf5a', alpha: 0.55, dash: [5, 4] });           // most of the bottom's own colour seen through the shallowest water
 const BUCKET = 24;          // world units a side of the squares the sprites are kept in
 const FAR_SPRITES = 0.25;   // screen pixels a pixel of art below which the trees, rocks and granite are left off
 
@@ -469,6 +473,8 @@ export async function buildMap(survey, progress = () => {}) {
   });
   const clear = (p) => !covered(p) && !rocks.some((rk) => ((p.x - rk.x) / (rk.r + 0.9)) ** 2 + ((p.y - rk.y) / (rk.r * 0.75 + 0.9)) ** 2 < 1);
   const coast = trace(ch, 0).filter(clear);
+  // The line each class of ship takes the ground on, for the captain plotting her course (`drawSoundings`).
+  const soundings = new Map([DRAUGHT.shallow, DRAUGHT.middling, DRAUGHT.deep].map((d) => [d, contours(ch, -d)]));
   const breakers = trace(ch, -0.11).filter(clear);
   const ripples = [];
   grid(2.2, seeds.ripples, (x, y, r) => { const h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4 && clear({ x, y })) ripples.push({ x, y, r }); });
@@ -486,6 +492,7 @@ export async function buildMap(survey, progress = () => {}) {
     chart: ch, mountain, bounds: B, key: survey.key,
     ground: { cv, x: B.minX, y: B.minY, w: gw, h: gh },
     buckets, bx, by, items,
+    soundings,
     coast: pointGrid(coast, B), breakers: pointGrid(breakers, B), ripples: pointGrid(ripples, B), foam: pointGrid(foamRings, B),
     stats: { times, items: items.length, coast: coast.length, ripples: ripples.length, mb: bytes / 1048576, ground: `${gw}×${gh}` },
   };
@@ -498,7 +505,7 @@ function groundAt(ch, wet, coral, mountain, x, y) {
   if (h < 0) {
     const c = coral(x, y);
     const bottom = mix(band('sand', 3.6 + (fbm(x / 9, y / 9, 52, 2) - 0.5) * 1.4), band('weed', 1.2), smooth(0.58, 0.7, c) * (h > -0.3 ? 1 : 0));
-    return water(-h, 0.36, bottom);
+    return water(-h, DRAUGHT.bank, bottom);
   }
   const l = lit(ch, x, y) * 9;
   const m = wet.at(x, y);
@@ -518,15 +525,25 @@ function cragAt(h, x, y) {
   return h - 0.57 + (fbm(x / 7, y / 7, 61, 3) - 0.5) * 0.3;
 }
 
-/** The bottom seen through the water: banded by depth like the soundings, more opaque the shallower. */
+/**
+ * The bottom seen through the water: banded by depth like the soundings, more opaque the shallower. The bands break
+ * at the draughts (`DRAUGHT`), so each line on the bank is where a class of ship takes the ground: the ships of the
+ * line and frigates inside the first, the sloops, brigs, trawlers and fluyts the second, the gunboats, galleys and
+ * boats the last.
+ */
 function water(depth, clear, bottom) {
-  const seen = clamp01(1 - depth / clear);
-  if (seen <= 0) return null;
-  const bands = 4;
-  const b = seen * bands;
-  const i = Math.floor(b), f = clamp01((b - i - 0.5) / (EDGE * 2) + 0.5);
-  const s = Math.min(1, (i + (b - i >= 1 ? 1 : f)) / bands);
-  return { c: mix(band('shoal', 0.5 + s * 3.4), bottom, s * s * 0.55), a: Math.min(1, 0.18 + s * 0.95) };
+  if (depth >= clear) return null;
+  const marks = [clear, DRAUGHT.deep, DRAUGHT.middling, DRAUGHT.shallow, 0];
+  // A step of tone where the bank rises out of the open sea and at each draught, blended only over a little of the
+  // bands either side.
+  let steps = 0;
+  for (let k = 0; k < marks.length - 1; k++) {
+    const w = EDGE * Math.min(k ? marks[k - 1] - marks[k] : Infinity, marks[k] - marks[k + 1]);
+    steps += clamp01((marks[k] - depth) / w + 0.5);
+  }
+  const s = steps / (marks.length - 1);
+  // The sand shows through it at most `SEEN` of the colour, so the shallowest water still reads as water, not beach.
+  return { c: mix(band('shoal', 0.5 + s * 3.4), bottom, s * s * SEEN), a: Math.min(1, 0.18 + s * 0.95) };
 }
 
 /** Blur the ground a texel or so, weighted by how opaque each texel is, so stretched it shows no steps. */
@@ -583,6 +600,66 @@ function trace(ch, level, keep = null) {
     }
   }
   return pts;
+}
+
+/**
+ * The chart's line at `level` as whole lines (each a run of points, `pts` x, y in turn, and its `box`), the same
+ * crossings `trace` finds in each square of the chart joined end to end: the squares either side of an edge reckon
+ * its crossing from the same two heights, so their ends meet exactly.
+ */
+function contours(ch, level) {
+  const { nx, ny, x0, y0, cell, v } = ch;
+  const segs = [];
+  const cross = [];
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const k = j * nx + i;
+    const a = v[k] - level, b = v[k + 1] - level, c = v[k + nx] - level, d = v[k + nx + 1] - level;
+    if ((a < 0) === (b < 0) && (a < 0) === (c < 0) && (a < 0) === (d < 0)) continue;
+    const X = x0 + i * cell, Y = y0 + j * cell;
+    cross.length = 0;
+    if ((a < 0) !== (b < 0)) cross.push([X + cell * a / (a - b), Y]);
+    if ((b < 0) !== (d < 0)) cross.push([X + cell, Y + cell * b / (b - d)]);
+    if ((c < 0) !== (d < 0)) cross.push([X + cell * c / (c - d), Y + cell]);
+    if ((a < 0) !== (c < 0)) cross.push([X, Y + cell * a / (a - c)]);
+    for (let q = 0; q + 1 < cross.length; q += 2) segs.push([cross[q][0], cross[q][1], cross[q + 1][0], cross[q + 1][1]]);
+  }
+  // Each end, by where it lies, to the pieces that meet there.
+  const key = (x, y) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
+  const at = new Map();
+  segs.forEach((sg, n) => {
+    for (const k of [key(sg[0], sg[1]), key(sg[2], sg[3])]) (at.get(k) ?? at.set(k, []).get(k)).push(n);
+  });
+  const used = new Uint8Array(segs.length);
+  // From the end (x, y) of piece `from`, onward along the pieces joined to it, each point handed to `put`.
+  const follow = (x, y, from, put) => {
+    for (;;) {
+      const next = (at.get(key(x, y)) ?? []).find((n) => n !== from && !used[n]);
+      if (next == null) return;
+      used[next] = 1;
+      const sg = segs[next];
+      [x, y] = key(sg[0], sg[1]) === key(x, y) ? [sg[2], sg[3]] : [sg[0], sg[1]];
+      put(x, y);
+      from = next;
+    }
+  };
+  const lines = [];
+  segs.forEach((sg, n) => {
+    if (used[n]) return;
+    used[n] = 1;
+    const back = [], ahead = [];
+    follow(sg[0], sg[1], n, (x, y) => back.push(x, y));
+    follow(sg[2], sg[3], n, (x, y) => ahead.push(x, y));
+    const pts = [];
+    for (let m = back.length - 2; m >= 0; m -= 2) pts.push(back[m], back[m + 1]);
+    pts.push(sg[0], sg[1], sg[2], sg[3], ...ahead);
+    const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    for (let m = 0; m < pts.length; m += 2) {
+      box.minX = Math.min(box.minX, pts[m]); box.maxX = Math.max(box.maxX, pts[m]);
+      box.minY = Math.min(box.minY, pts[m + 1]); box.maxY = Math.max(box.maxY, pts[m + 1]);
+    }
+    lines.push({ pts: Float32Array.from(pts), box });
+  });
+  return lines;
 }
 
 /** Points kept in squares, so a frame finds those on the screen at once. */
@@ -759,7 +836,11 @@ function stampAll(ctx, cam, list, dpr, shadow) {
 // a pixel, so it's painted into the tiles too, still; closer in it's drawn live over them. While the player pinches,
 // the tiles he had are drawn stretched, and new ones are painted once the glass settles.
 const TILE = 256;       // screen pixels a side
-const TILES_KEPT = 96;  // tiles kept, the oldest painted over first (24 MB)
+const TILES_KEPT = 96;  // tiles kept, of every island together, the oldest painted over first (24 MB)
+
+// What every island's tiles share: the clock they're seen by (a tick a frame), the canvases put by to paint again,
+// a scratch canvas for the shadows, and the caches themselves, so `TILES_KEPT` holds for a sea of islands as for one.
+const pool = { clock: 0, spare: [], scratch: null, caches: new Set() };
 
 /** The camera's sums, for one tile of the map at one scale: what the painters above need of a camera. */
 class TileLook {
@@ -772,24 +853,27 @@ class TileLook {
 }
 
 export class TileCache {
-  /** Tiles of `map`, painting over the canvases of `from` (another island's tiles, given up) if given. */
-  constructor(map, from = null) {
-    Object.assign(this, { map, tiles: new Map(), spare: [], level: 0, dpr: 0, clock: 0, painted: 0 });
-    if (from) {
-      from.clear();
-      this.spare = from.spare.splice(0, 16);
-      for (const cv of from.spare.splice(0)) cv.width = 0;
-      this.scratch = from.scratch;
-    } else {
-      this.scratch = document.createElement('canvas');
-      this.scratch.width = this.scratch.height = TILE;
+  /** Tiles of `map`, painted on canvases from the pool every island's tiles share. */
+  constructor(map) {
+    Object.assign(this, { map, tiles: new Map(), level: 0, dpr: 0, painted: 0 });
+    if (!pool.scratch) {
+      pool.scratch = document.createElement('canvas');
+      pool.scratch.width = pool.scratch.height = TILE;
     }
+    pool.caches.add(this);
   }
 
   /** Forget every tile (a layer turned on or off), keeping their canvases to paint again. */
   clear() {
-    for (const t of this.tiles.values()) if (t.cv) this.spare.push(t.cv);
+    for (const t of this.tiles.values()) if (t.cv) pool.spare.push(t.cv);
     this.tiles.clear();
+  }
+
+  /** Give up its tiles for good (its island no longer in play): a few canvases kept to paint again, the rest freed. */
+  dispose() {
+    this.clear();
+    pool.caches.delete(this);
+    for (const cv of pool.spare.splice(16)) cv.width = 0;
   }
 
   /** Whether the surf is painted into the tiles at this scale, rather than drawn live. */
@@ -803,7 +887,6 @@ export class TileCache {
    */
   draw(ctx, cam, dpr, opts, budget = 5) {
     if (dpr !== this.dpr) { this.clear(); this.dpr = dpr; }
-    this.clock++;
     // The scale they're painted at: where the glass will settle, held while the player pinches.
     if (!(cam.zoomHeld > 0 && this.level)) this.level = cam.goal.scale;
     const L = this.level, S = TILE / (L * dpr);
@@ -824,7 +907,7 @@ export class TileCache {
       const x = Math.round(ox + tx * side), y = Math.round(oy + ty * side);
       const w = Math.round(ox + (tx + 1) * side) - x, h = Math.round(oy + (ty + 1) * side) - y;
       if (t) {
-        t.used = this.clock;
+        t.used = pool.clock;
         if (t.cv) { ctx.drawImage(t.cv, x, y, w, h); drawn++; }
         continue;
       }
@@ -847,8 +930,8 @@ export class TileCache {
   /** Paint the tile whose corner is world (x0, y0) at scale L; open sea gets no canvas. */
   #paint(key, x0, y0, L, dpr, opts) {
     const S = TILE / (L * dpr);
-    if (this.#open(x0, y0, S)) { const t = { cv: null, used: this.clock }; this.tiles.set(key, t); return t; }
-    const cv = this.spare.pop() || Object.assign(document.createElement('canvas'), { width: TILE, height: TILE });
+    if (this.#open(x0, y0, S)) { const t = { cv: null, used: pool.clock }; this.tiles.set(key, t); return t; }
+    const cv = pool.spare.pop() || Object.assign(document.createElement('canvas'), { width: TILE, height: TILE });
     const c = cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-over';
@@ -862,7 +945,7 @@ export class TileCache {
     const list = opts.sprites ? standing(look, map) : [];
     if (opts.sprites && opts.shadows && (L * dpr) / U >= FAR_SPRITES) {
       // The shadows, laid only where there's ground to fall on (the tile's own pixels mask them), then darkening it.
-      const sc = this.scratch.getContext('2d');
+      const sc = pool.scratch.getContext('2d');
       sc.setTransform(1, 0, 0, 1, 0, 0);
       sc.globalCompositeOperation = 'source-over';
       sc.clearRect(0, 0, TILE, TILE);
@@ -873,14 +956,14 @@ export class TileCache {
       sc.drawImage(cv, 0, 0);
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = 'multiply';
-      c.drawImage(this.scratch, 0, 0);
+      c.drawImage(pool.scratch, 0, 0);
       c.globalCompositeOperation = 'source-over';
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     if (opts.tufts) drawTufts(c, look, map, dpr);
     if (opts.water && (L * dpr) / U < 0.999) drawWater(c, look, map, 0, dpr);
     if (opts.sprites && (L * dpr) / U >= FAR_SPRITES) stampAll(c, look, list, dpr, false);
-    const t = { cv, used: this.clock };
+    const t = { cv, used: pool.clock };
     this.tiles.set(key, t);
     return t;
   }
@@ -896,18 +979,23 @@ export class TileCache {
     return true;
   }
 
-  /** Paint over the tiles longest unseen, past `TILES_KEPT`. */
+  /**
+   * Paint over the tiles longest unseen, of every island's caches together, past `TILES_KEPT`; never one seen this
+   * frame.
+   */
   #trim() {
-    const live = [...this.tiles.entries()].filter(([, t]) => t.cv);
-    if (live.length <= TILES_KEPT) return;
-    live.sort((a, b) => a[1].used - b[1].used);
-    for (const [key, t] of live.slice(0, live.length - TILES_KEPT)) {
-      if (t.used === this.clock) break;
-      this.tiles.delete(key);
-      if (this.spare.length < 16) this.spare.push(t.cv); else t.cv.width = 0;
+    const live = [];
+    for (const cache of pool.caches) for (const [key, t] of cache.tiles) if (t.cv) live.push([cache, key, t]);
+    if (live.length > TILES_KEPT) {
+      live.sort((a, b) => a[2].used - b[2].used);
+      for (const [cache, key, t] of live.slice(0, live.length - TILES_KEPT)) {
+        if (t.used === pool.clock) break;
+        cache.tiles.delete(key);
+        if (pool.spare.length < 16) pool.spare.push(t.cv); else t.cv.width = 0;
+      }
     }
     // Open-sea markers cost nothing but a key; drop them now and then.
-    if (this.tiles.size > 4000) for (const [key, t] of this.tiles) if (!t.cv && t.used < this.clock - 600) this.tiles.delete(key);
+    if (this.tiles.size > 4000) for (const [key, t] of this.tiles) if (!t.cv && t.used < pool.clock - 600) this.tiles.delete(key);
   }
 }
 
@@ -930,42 +1018,101 @@ class Shifted {
   toWorld(px, py) { const p = this.cam.toWorld(px, py); return { x: p.x - this.dx, y: p.y - this.dy }; }
 }
 
-// The island is made once a light, at first need, and kept while it's the island in play (by its survey's `key`).
-let built = null;     // { map, tiles } once made
-let building = null;  // the promise of it while it's being made, and which island
-onRelight(() => { built = null; building = null; });
+// Each island is made once a light, at first need, and kept while it's in play (by its survey's `key`).
+const built = new Map();     // key -> { map, tiles } once made
+const building = new Map();  // key -> the promise of it while it's being made
+onRelight(() => {
+  for (const b of built.values()) { b.tiles.dispose(); retireMap(b.map); }
+  built.clear();
+  building.clear();
+});
 
-/**
- * Make an island (`survey`) in the light in use, if it isn't made (a second or so, a step at a time between frames),
- * handing the last island's canvases on to it rather than casting them off.
- */
-function make(survey) {
-  if (built?.map.key === survey.key || building?.key === survey.key) return;
-  const job = buildMap(survey).then((map) => {
-    if (building?.job !== job) return;
-    const old = built;
-    built = { map, tiles: new TileCache(map, old?.tiles) };
-    building = null;
-    if (old) { retire(old.map.ground.cv); if (old.map.mountain) { retire(old.map.mountain.cv); retire(old.map.mountain.plain); } }
-  });
-  building = { job, key: survey.key };
+/** Hand a made island's own canvases back (`retire`), its ground and any mountain. */
+function retireMap(map) {
+  retire(map.ground.cv);
+  if (map.mountain) { retire(map.mountain.cv); retire(map.mountain.plain); }
 }
 
-/** The island in one battle: where it lies, and drawing it. */
+/** Give up every island made but those of `keys` (the islands now in play), their canvases freed or put by. */
+function keepOnly(keys) {
+  for (const [key, b] of built) {
+    if (keys.has(key)) continue;
+    b.tiles.dispose();
+    retireMap(b.map);
+    built.delete(key);
+  }
+  for (const key of building.keys()) if (!keys.has(key)) building.delete(key);
+}
+
+/** Make an island (`survey`) in the light in use, if it isn't made or being made (a second or so, a step at a time between frames). */
+function make(survey) {
+  const key = survey.key;
+  if (built.has(key) || building.has(key)) return;
+  const job = buildMap(survey).then((map) => {
+    if (building.get(key) !== job) { retireMap(map); return; }
+    building.delete(key);
+    built.set(key, { map, tiles: new TileCache(map) });
+  });
+  building.set(key, job);
+}
+
+/**
+ * The land in one battle, as it's drawn: one island (`Island`, chart.js) or a sea of them (`Archipelago`), each
+ * lying where the rules have it.
+ */
 export class Land {
-  constructor({ dx, dy, survey }) {
-    Object.assign(this, { dx, dy, survey, missing: 0 });
-    make(survey);
+  constructor(island) {
+    this.isles = (island.isles ?? [island]).map(({ dx, dy, survey }) => ({ dx, dy, survey }));
+    this.missing = 0;
+    keepOnly(new Set(this.isles.map((i) => i.survey.key)));
+    for (const i of this.isles) make(i.survey);
   }
 
-  /** Whether tiles of it are still to be painted, so the map should be drawn again soon. */
+  /**
+   * The line a ship drawing `draught` takes the ground on, round every island and shoal in sight: a faint dashed
+   * gold, like a sounding pencilled on the chart, for the captain plotting her course (the course itself turns the
+   * same gold where it crosses). Smooth, like the course and the arcs, not pixel art.
+   */
+  drawSoundings(ctx, cam, draught) {
+    const box = viewBox(cam, 2);
+    ctx.save();
+    ctx.lineWidth = SOUNDING.width;
+    ctx.strokeStyle = SOUNDING.colour;
+    ctx.globalAlpha = SOUNDING.alpha;
+    ctx.setLineDash(SOUNDING.dash);
+    ctx.lineJoin = 'round';
+    for (const { dx, dy, survey } of this.isles) {
+      const lines = built.get(survey.key)?.map.soundings;
+      if (!lines) continue;
+      // The class's line (a ship's draught is always her class's).
+      let best = null;
+      for (const d of lines.keys()) if (best == null || Math.abs(d - draught) < Math.abs(best - draught)) best = d;
+      const ox = cam.w / 2 + cam.shakeX + (dx - cam.x) * cam.scale, oy = cam.h / 2 + cam.shakeY + (dy - cam.y) * cam.scale, k = cam.scale;
+      ctx.beginPath();
+      for (const { pts, box: b } of lines.get(best)) {
+        if (b.maxX + dx < box.minX || b.minX + dx > box.maxX || b.maxY + dy < box.minY || b.minY + dy > box.maxY) continue;
+        ctx.moveTo(pts[0] * k + ox, pts[1] * k + oy);
+        for (let m = 2; m < pts.length; m += 2) ctx.lineTo(pts[m] * k + ox, pts[m + 1] * k + oy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Whether any island, or tiles of one, are still to be painted, so the map should be drawn again soon. */
   get busy() { return this.missing > 0; }
 
-  /** Draw it, over the sea and under everything else: its tiles, then the surf live over them, close in. */
+  /** Draw it, over the sea and under everything else: each island's tiles, then its surf live over them, close in. */
   draw(ctx, cam, dpr, time) {
-    if (built?.map.key !== this.survey.key) { make(this.survey); return; }
-    const view = new Shifted(cam, this.dx, this.dy);
-    this.missing = built.tiles.draw(ctx, view, dpr, LAYERS).missing;
-    if (!built.tiles.frozen(dpr)) drawWater(ctx, view, built.map, time, dpr);
+    pool.clock++;
+    let missing = 0;
+    for (const { dx, dy, survey } of this.isles) {
+      const b = built.get(survey.key);
+      if (!b) { make(survey); missing++; continue; }
+      const view = new Shifted(cam, dx, dy);
+      missing += b.tiles.draw(ctx, view, dpr, LAYERS).missing;
+      if (!b.tiles.frozen(dpr)) drawWater(ctx, view, b.map, time, dpr);
+    }
+    this.missing = missing;
   }
 }

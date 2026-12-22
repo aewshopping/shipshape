@@ -4,7 +4,7 @@
 // Everything is reckoned against the frigate as built, and every stat comes out as the frigate's (`SHIP`) times a
 // ratio of hers to the frigate's, so the frigate gets exactly `SHIP`'s figures and the rest scale from her.
 
-import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW } from './config.js';
+import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW, DRAUGHT } from './config.js';
 import { FRIGATE_PLAN, shapedPlan } from './deckPlan.js';
 
 const F = HULLS.frigate;
@@ -152,6 +152,7 @@ export function deriveStats(design) {
     gather: SHIP.accel * (m.gather / YARDSTICK.gather), // her acceleration before any cap: lightening her raises it
     handy: turn, // her turning against the frigate's, before any cap
     hold: HOLD.capacity * m.area * (m.h.hold ?? 1),
+    draught: DRAUGHT[m.h.draught] ?? SHIP.draught,
     mass: m.mass,
     load: m.load,
     spars: Y.sparMass * m.cloth, // the weight of her masts and spars, each mast's by its share of her canvas

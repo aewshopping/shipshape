@@ -118,11 +118,16 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   (53%). Oars never feel it. An arrow under the enemy's card, at the top right, always points the way it blows. While
   you plot her course, another arrow outside her ring points the same way, and a pale band on the ring marks the
   headings that would slow her.
-* **Island** (off to begin with). A tropic island lies off the battle, beside the two fleets and clear of where they
-  deploy: a reef and shallows, a beach, palms, jungle and granite heights. Each is made from its **chart**, a number
-  shown beside it: the same chart always gives the same island, rocks and field (where it lies and the bearing the
-  fleets meet on), and, with **Wind** on, the same wind. A new chart is drawn for each battle; type one (the report names each battle's) to fight on it
-  again, or tap the die for another. See **The island** below.
+* **Shoals** (to begin with). Every map but deep sea has one to three **shoals** among the fighting, broad banks or
+  long, narrow bars of sand, all lying much the same way, some with rocks awash, with no land above water. A long
+  bar is broken by gaps deep enough for a ship of the line, and there is always deep water between the shoals and
+  any land for every ship to pass. Tap to turn it from **Shoals** (open sea with them) to **Island**, a tropic island
+  lying off the battle, beside the two fleets and clear of where they deploy (a reef and shallows, a beach, palms,
+  jungle and granite heights), then to **Islands**, a sea of three to five smaller ones about the battle with open
+  water between them, then to **Deep sea**, nothing but water, then back to Shoals. The map is made from its **chart**, a number shown beside it: the same chart always gives
+  the same land, shoals, rocks and field (where they lie and the bearing the fleets meet on), and, with **Wind** on, the same
+  wind. A number is a different map as shoals, an island and islands, though its shoals are the same. A new chart is drawn for each battle; type one (the
+  report names each battle's) to fight on it again, or tap the die for another. See **The island** below.
 
 ### Ships
 
@@ -382,10 +387,26 @@ a flag in her side's colours over her.
 
 ### The island
 
-* **The shore and the rocks are solid.** No ship sails over the beach or through a rock, whether a skerry standing
-  off the reef or one of the small rocks awash in the shallows over the coral. While you plot her course, it turns
-  gold from where she'd touch, with a cross where her hull would strike.
-* **Running onto it** is like ramming something that never gives: she takes the whole blow herself, and stops. On a
+Everything here holds for each of a sea of islands alike. Land never hides a ship: you always see every ship
+afloat, wherever she lies.
+
+* **The shore and the skerries are solid.** No ship sails over the beach or through a skerry standing off the reef.
+  While you plot her course, it turns gold from where she'd touch, or take the ground (below), with a cross there.
+* **The shallows.** The water over the bank is painted in bands that step at three depths, each where a kind of ship
+  takes the ground: the outermost line for ships of the line and frigates, the next for sloops, brigs, trawlers
+  and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship always draws her kind's
+  water, whatever she carries or has heaved over the side. While you plot a ship's course, a faint dashed gold line
+  marks her own line round every bank and shoal in sight.
+* **Aground.** Over sand, she slides to a stop, the sooner the further she runs onto it, strained only if she ran on
+  hard. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
+  skerry's foot) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
+  order her round toward deeper water: she swings her head round and creeps off, the more slowly the further she ran
+  on, and slower on rock. A ship under oars backs off quicker. She always gets off in the end.
+* **Settled on the bottom.** A ship whose hold fills inside the next line out from her own (for a frigate or ship of
+  the line, anywhere on the bank) doesn't sink: she settles on the bottom, her hold full ("Settled: pump her out").
+  She can't move, but she fights on, every gun firing, and can be boarded or strike like any ship. Pumped out to nine
+  tenths full, she floats again. Lying there she's as immovable as the land to any ship that runs into her.
+* **Running onto the shore** is like ramming something that never gives: she takes the whole blow herself, and stops. On a
   rock she's holed below the waterline about as badly as if a ship of her own weight had rammed her with that part of
   her; driven up the beach at full speed she only strains her seams (a small leak). Brushing along it after, she just
   loses way.
@@ -395,7 +416,8 @@ a flag in her side's colours over her.
   rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
   the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
   the enemy.
-* The computer's captains keep off the island and know it stops shot.
+* The computer's captains keep off the island and out of water too shallow for them, know it stops shot, find their
+  way round it to reach you, and work off the bottom when they touch it.
 
 ### Boarding
 
@@ -496,8 +518,8 @@ All code is plain ES modules in `js/`:
 | `ship.js` | Ship state (speed, top speed from canvas, flooding and crew), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
-| `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), sinking and striking |
-| `chart.js` | The island as the rules know it: its heights, rocks and sea room, where it lies, what it stops |
+| `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
+| `chart.js` | The island, or a sea of islands, as the rules know it: heights and depths, rocks and sea room, where each lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
@@ -526,4 +548,4 @@ Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `combat`, `
 
 ## Version 1 scope
 
-One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle (no shoals to ground on yet, nor tides).
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle or a sea of islands about it (no tides yet).

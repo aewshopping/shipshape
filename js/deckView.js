@@ -296,8 +296,13 @@ export class DeckView {
     else if (b.pumps.length && !b.workingPumps && (b.inflow > 0.05 || b.water > 0.5)) {
       alert = `💧 ${b.pumps.length === 1 ? 'Pump' : b.pumps.length === 2 ? 'Both pumps' : 'All pumps'} wrecked!`;
     }
+    else if (ship.settled) alert = '⚓ Settled: pump her out';
     else if (ship.lash) {
       alert = ship.lash.ram ? '💥 Locked by the ram' : '⚓ Grappled';
+      cls = 'warn';
+    } else if (ship.ground) {
+      // On the bottom: she works off by heading for deeper water.
+      alert = '⚓ Aground: steer for deeper water';
       cls = 'warn';
     } else if (!b.captain.alive) {
       alert = '☠ Captain killed';

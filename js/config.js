@@ -26,6 +26,38 @@ export const PACE = Object.freeze({
 /** A speed set for today's pace (the frigate making 25 a second), at the game's pace. */
 export const atPace = (v) => v * PACE.speed / 25;
 
+/**
+ * How deep a ship lies in the water, in the chart's depth (0 at the waterline; an island's bank shelves to about 0.38
+ * where the open sea begins). Every hull draws one of three classes, always, whatever she carries or has heaved over,
+ * so each line painted on a bank means one thing: a ship of this class grounds here. Her hold full, she settles
+ * instead of sinking inside the next line out: the next class's draught, or for the deepest, anywhere on the bank
+ * (`bank`, where its bands begin).
+ */
+export const DRAUGHT = Object.freeze({
+  shallow: 0.04,        // a rowing boat, gunboat or galley
+  middling: 0.1,        // a sloop, brig, trawler or fluyt (built flat for shoal waters)
+  deep: 0.18,           // a frigate or ship of the line
+  bank: 0.36,           // where the bank's painted bands begin: the outermost line
+});
+
+/**
+ * Touching bottom (`Combat.#ground`): what holds her is the share of her draught by which she's driven onto it along
+ * her keel. However far on, she can always work off, the more slowly the further on she is (her freedom, 1 less that
+ * share, never below `least`): lightening her (guns over, the hold pumped) brings her up, and so frees her sooner.
+ */
+export const GROUND = Object.freeze({
+  brake: Object.freeze({ sand: 20, rock: 400 }), // speed lost a second for each share of her draught she's on it
+  least: Object.freeze({ sand: 0.25, rock: 0.1 }), // her freedom, however far on she's driven
+  creep: 3,             // units a second she works off toward deeper water at, free...
+  warp: 1,              // ...and the share of her slowest turning she warps her head round at, free
+  look: 4,              // units ahead of her stem she's sounded, to know whether the water deepens that way
+  oars: 2,              // a ship that turns on her oars backs water and pushes off: this much freer
+  hurt: 10,             // units a second: running onto sand faster than this strains her seams...
+  sand: 0.1,            // ...opening this share of a ram's leak at full speed
+  pushDrag: 4,          // a shove dies away this fast a second while she's on the bottom
+  refloat: 0.9,         // settled, she floats again once pumped down to this share of her hold
+});
+
 export const SHIP = Object.freeze({
   size: 1,              // her bulk against a frigate's: what her hull and canvas are worth in the battle's reckoning (SCORE)
   length: 34,
@@ -37,6 +69,7 @@ export const SHIP = Object.freeze({
   turnAtMinSpeed: 55 * DEG * PACE.turn,
   turnAtMaxSpeed: 28 * DEG * PACE.turn,
   startSpeed: atPace(14),
+  draught: DRAUGHT.deep,
   // The water's grip on a shove (from a ram, or hulls grinding): per second, how fast it dies away. Along her
   // keel she glides on; across it her whole side bears on the water and she stops in a fraction of a second.
   pushDrag: 1.6,
@@ -192,29 +225,29 @@ const SQUARE_RIG = Object.freeze([
 ]);
 export const HULLS = Object.freeze({
   sloop: Object.freeze({
-    name: 'Sloop', length: 17, beam: 6.2, masts: Object.freeze([mast('Mast', 0.12, 0.55, 1, 3.6)]), rig: 'fore',
+    draught: 'middling', name: 'Sloop', length: 17, beam: 6.2, masts: Object.freeze([mast('Mast', 0.12, 0.55, 1, 3.6)]), rig: 'fore',
     pumps: 1, ports: 3, flush: true, start: Object.freeze({ gunWeight: 'light', guns: 4, crew: 20 }),
   }),
   brig: Object.freeze({
-    name: 'Brig', length: 26, beam: 8.2,
+    draught: 'middling', name: 'Brig', length: 26, beam: 8.2,
     masts: Object.freeze([mast('Foremast', 0.2, 0.36, 0.55, 5.2), mast('Mainmast', -0.1, 0.42, 0.45, 6)]), rig: 'square',
     pumps: 2, ports: 4, flush: true, start: Object.freeze({ gunWeight: 'medium', guns: 8, crew: 30 }),
   }),
   frigate: Object.freeze({
-    name: 'Frigate', length: 34, beam: 9.6, masts: SQUARE_RIG, rig: 'square',
+    draught: 'deep', name: 'Frigate', length: 34, beam: 9.6, masts: SQUARE_RIG, rig: 'square',
     pumps: 2, ports: 5, start: Object.freeze({ gunWeight: 'medium', guns: 10, crew: 40 }),
   }),
   line: Object.freeze({
-    name: 'Ship of the line', length: 44, beam: 12.4, masts: SQUARE_RIG, rig: 'square',
+    draught: 'deep', name: 'Ship of the line', length: 44, beam: 12.4, masts: SQUARE_RIG, rig: 'square',
     pumps: 4, ports: 7, chasers: true, start: Object.freeze({ gunWeight: 'heavy', guns: 14, crew: 70, bow: true }),
   }),
   gunboat: Object.freeze({
-    name: 'Gunboat', length: 12, beam: 4, masts: Object.freeze([]), rig: 'none', pumps: 1, oars: 16, slide: true, flush: true, top: 2.5,
+    draught: 'shallow', name: 'Gunboat', length: 12, beam: 4, masts: Object.freeze([]), rig: 'none', pumps: 1, oars: 16, slide: true, flush: true, top: 2.5,
     lines: Object.freeze({ stern: -5.6, transom: 1.3, run: 3, beam: 2, shoulder: 0.5, stem: 6.4, fine: 1.5 }),
     start: Object.freeze({ crew: 22 }),
   }),
   galley: Object.freeze({
-    name: 'Galley', length: 24, beam: 5.6, masts: Object.freeze([mast('Mast', 0.14, 0.15, 1, 3.4)]), rig: 'lateen',
+    draught: 'shallow', name: 'Galley', length: 24, beam: 5.6, masts: Object.freeze([mast('Mast', 0.14, 0.15, 1, 3.4)]), rig: 'lateen',
     pumps: 1, oars: 32, slide: true, flank: 2, flush: true, top: 3.5,
     lines: Object.freeze({ stern: -11.4, transom: 1.6, run: 4, beam: 2.8, shoulder: 2, stem: 12.6, fine: 1.6 }),
     start: Object.freeze({ crew: 48 }),
@@ -224,20 +257,20 @@ export const HULLS = Object.freeze({
   // with her nets heaped on deck and her sails tanned against the salt. A Dutch fluyt, a merchantman
   // built to carry: a broad, deep hold under a narrow stern, a short rig and few hands, a gun or two against pirates.
   rowboat: Object.freeze({
-    name: 'Rowing boat', length: 7.5, beam: 2.6, masts: Object.freeze([]), rig: 'none', pumps: 0, oars: 4, bench: 1.5, longest: 1.6,
+    draught: 'shallow', name: 'Rowing boat', length: 7.5, beam: 2.6, masts: Object.freeze([]), rig: 'none', pumps: 0, oars: 4, bench: 1.5, longest: 1.6,
     open: true, helm: false, berths: 2, flush: true, top: 1.5, role: 'boat',
     lines: Object.freeze({ stern: -3.5, transom: 0.7, run: 2, beam: 1.3, shoulder: 0, stem: 4, fine: 1.4 }),
     start: Object.freeze({ crew: 6 }),
   }),
   trawler: Object.freeze({
-    name: 'Trawler', length: 19, beam: 7.8,
+    draught: 'middling', name: 'Trawler', length: 19, beam: 7.8,
     masts: Object.freeze([mast('Mainmast', 0.1, 0.28, 0.6, 3.6), mast('Mizzen', -0.24, 0.12, 0.4, 2.2)]), rig: 'fore',
     pumps: 1, ports: 0, flush: true, top: 4, helmAt: -0.365, pumpsAt: Object.freeze([Object.freeze([-0.225, 0.44, 0])]), nets: true, canvas: 'tan', ballast: 0.2, role: 'fishing',
     lines: Object.freeze({ stern: -8.9, transom: 2.9, run: 3.2, beam: 3.9, shoulder: 2.4, stem: 9.8, fine: 4.2 }),
     start: Object.freeze({ crew: 8 }),
   }),
   fluyt: Object.freeze({
-    name: 'Fluyt', length: 30, beam: 8.4,
+    draught: 'middling', name: 'Fluyt', length: 30, beam: 8.4,
     masts: Object.freeze([mast('Foremast', 0.2, 0.22, 0.45, 4.6), mast('Mainmast', -0.04, 0.28, 0.25, 5.4), mast('Mizzen', -0.27, 0.1, 0.3, 3.2)]),
     rig: 'square', pumps: 2, ports: 2, hold: 1.7, ballast: 0.3, role: 'merchant',
     lines: Object.freeze({ stern: -14.6, transom: 1.6, run: 13, beam: 4.2, shoulder: 4, stem: 15.4, fine: 2.6 }),
@@ -858,8 +891,10 @@ export const TERRAIN = Object.freeze({
   wood: 9,              // ...and the jungle and the high ground behind it, the trees' height (it stops a ball)
   woodFrom: 0.15,       // the chart's height where the jungle begins behind the beach
   grassFrom: 0.1,       // ...and where the sand gives way to grass (a ball there throws up earth, not sand)
+  skerryFoot: 2.5,      // a skerry's foot: the rock shelving round it, out to this many times its size, is a rock bottom
   lineStep: 3,          // units between the points a gun captain looks along his line of fire for land in the way
   field: 4,             // units a side of the cells of the chart's distance-to-land field (the AI's sea room)
+  sounding: 0.02,       // chart depth: draughts are rounded up to this for the AI's fields of water too shallow for her
   // The AI's seamanship: score lost for a move that runs her ashore, for each unit she comes within `near` units
   // of the land (`margin`), and for one that leaves no turn next time that keeps her off (`trap`: hard over either
   // way or straight on, every one runs her ashore).
@@ -867,6 +902,18 @@ export const TERRAIN = Object.freeze({
   margin: 14,
   near: 30,
   trap: 1500,
+  embay: 400,           // ...and up to this for one that leaves her without steerage way, the land close ahead
   boatLook: 12,         // units ahead a boat's cox looks for the shore, to pull round it...
   boatRoom: 2.5,        // ...keeping this much water between her and it
+});
+
+// The computer's captains' chart of the way round the land (`navigate.js`): how far a place lies as she sails.
+export const NAV = Object.freeze({
+  cell: 8,              // units a side of its squares, over the whole map
+  room: 36,             // units of water a square must have off any land or rock to be sailed through: the sea
+                        // room the captains keep (`TERRAIN.near`) and a hull's half beam beyond it
+  berth: 24,            // units beyond that over which the way round costs more the nearer the land, up to twice
+  line: 24,             // units off the land a straight course must keep for the way to count as clear
+  reach: 12,             // squares about a place close under the land looked over for open water to reckon from
+  kept: 32,             // fields kept, from the places last asked about (each 80 KB)
 });

@@ -8,7 +8,7 @@
 // island, in any browser, so a battle can be refought. No DOM here: it runs in Node with the rest of the rules.
 
 import { hash, clamp01, streamOf } from './util.js';
-import { TERRAIN, GUNS, WIND, edgeGap } from './config.js';
+import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
 
 /** Units of open water kept between the island (its shallows too) and every deployment zone, and the map's edge. */
@@ -19,6 +19,63 @@ const ROCK_CELL = 12;
 const CELL = 1;
 /** The chart's height below which the sea is open water, nothing of the land showing. */
 export const OPEN = -0.38;
+
+// Points along her keel, as shares of her length from her middle, where she's sounded for the bottom (`sounding`).
+const KEEL = [-0.45, -0.22, 0, 0.22, 0.45];
+
+/**
+ * Whether a ship (or a pose of hers: `x`, `y`, `heading`, `plan`) drawing `draught` lies on the bottom of the land's
+ * banks (an `Island` or `Archipelago`), by the depth under points along her keel and any rock awash under her hull.
+ * Null afloat; else the place she's driven deepest onto it, `{ over, x, y, lx, ly, bottom }` (`bottom` 'sand' or
+ * 'rock'), with `share`, how far onto it she's driven along her whole keel against her draught (what holds her),
+ * `grip`, the same with the rocks (what stops her), and `ahead`, whether the water deepens ahead of her stem so she
+ * may work off that way.
+ */
+export function sounding(land, ship, draught) {
+  const fx = Math.cos(ship.heading), fy = Math.sin(ship.heading), L = ship.plan.length;
+  let worst = null;
+  let on = 0;
+  for (const k of KEEL) {
+    const lx = k * L;
+    const x = ship.x + fx * lx, y = ship.y + fy * lx;
+    const over = draught - land.depth(x, y);
+    if (over <= 0) continue;
+    on += over;
+    if (!worst || over > worst.over) worst = { over, lx, ly: 0, x, y, bottom: null };
+  }
+  // A rock awash, which her keel line may pass beside. It stands at the waterline, so however light she is she's on
+  // it while she's over it: it stops her short and holes her, but she can work off it.
+  let rocks = 0;
+  for (const r of land.awashUnder(ship)) {
+    const over = draught - r.depth;
+    if (over <= 0) continue;
+    rocks += over;
+    if (!worst || over > worst.over) worst = { over, lx: r.lx, ly: r.ly, x: r.x, y: r.y, bottom: 'rock' };
+  }
+  if (!worst) return null;
+  worst.share = Math.min(1, on / (KEEL.length * draught));
+  worst.grip = Math.min(1, (on + rocks) / (KEEL.length * draught));
+  worst.bottom ??= land.bottom(worst.x, worst.y);
+  const stem = L / 2, look = stem + GROUND.look;
+  worst.ahead = floorAt(land, ship.x + fx * look, ship.y + fy * look) > floorAt(land, ship.x + fx * stem, ship.y + fy * stem);
+  return worst;
+}
+
+/** How deep the water is at a world point, a rock standing there counted: shoaling to nothing toward its middle. */
+function floorAt(land, x, y) {
+  const d = land.depth(x, y);
+  const r = land.rockAt(x, y);
+  return r ? d * (1 - r.inside) : d;
+}
+
+/**
+ * A draught rounded up to the soundings the shallows are reckoned in (`TERRAIN.sounding`), short of the open sea's
+ * depth: 0 for the land itself.
+ */
+export function soundingOf(draught) {
+  if (!(draught > 0)) return 0;
+  return Math.min(-OPEN - TERRAIN.sounding, Math.ceil(draught / TERRAIN.sounding - 1e-9) * TERRAIN.sounding);
+}
 
 // ---------------------------------------------------------------- noise
 /** Smooth noise in [0, 1): a hash at each whole point, blended between them. */
@@ -39,7 +96,7 @@ export function fbm(x, y, seed, oct = 4) {
 
 // ---------------------------------------------------------------- recipes
 /** The island generator's version: a change that would make old chart codes give other islands bumps it. */
-export const CHART_VERSION = 1;
+export const CHART_VERSION = 4;
 /** The highest chart code: five figures, easy to read out and type. */
 export const CODE_MAX = 99999;
 
@@ -95,7 +152,8 @@ export function heightOf(r, x, y) {
     h += falloff(r.falloff, (dx / L.rx) ** 2 + (dy / L.ry) ** 2) * L.h;
   }
   h += r.rough.amp * (fbm(x / r.rough.scale, y / r.rough.scale, r.rough.seed, 3) - 0.5) + r.fine.amp * (fbm(x / r.fine.scale, y / r.fine.scale, r.fine.seed, 2) - 0.5);
-  return h - r.sea;
+  // A shoal never breaks the surface, however the noise falls between the points its crest was found at.
+  return r.under != null ? Math.min(h - r.sea, -r.under) : h - r.sea;
 }
 
 /** A number between `lo` and `hi` from a run of them. */
@@ -133,13 +191,55 @@ function survey(r) {
 }
 
 /**
+ * The forms of island a recipe may take: the one island of a chart (`island`), and the smaller ones a sea of islands
+ * is made of (`isle`). `size` is the main swell's reach against the first island's, `land` the land it may have
+ * (square units), and `cays` how many cays it may have off it (up to one fewer).
+ */
+const FORMS = {
+  island: { size: [0.65, 1.2], land: LAND, cays: 4 },
+  isle: { size: [0.32, 0.58], land: { min: 3000, max: 24000 }, cays: 3 },
+};
+
+/**
+ * The shoals a chart code lays in open water: banks and bars of sand with no land above them. How many (`count`, at fewest
+ * and most), their main swell's reach against the first island's (`size`), how many arms off it (up to one fewer
+ * than `arms`), how deep the water over the crest (`crest`, chart depth: anything from the shallowest draught's
+ * trouble to only the deep ships'), and the least water anywhere over one (`under`).
+ */
+// `foot` is how deep the sea floor lies about it, below the open sea's (`OPEN`), so its bank ends where it should.
+// The shoals of a chart lie much the same way, as the tides that lay them run: each turned off the chart's own `set`
+// by up to `veer` (a bank) or `veerBar` (a bar), each the tangent of half the turn.
+// `bars` is the share of them that are bars, not banks: a long, narrow ridge of sand lying in a gentle curve, its
+// `links` swells (fewest and most) each `pitch` units on from the last, `width` units across at the most, bent by up
+// to `bend` (the tangent of half the turn) a swell, the noise that bends its edges cut to `warp` of a bank's. A bar
+// longer than `piece` swells (fewest and most a piece) is broken by gaps `gap` pitches across, each with a channel
+// `channel` units wide where the water lies `clear` deeper than the deepest ship draws: so no bar is a wall to a ship
+// of the line, and a long one is a row of shorter ones.
+const SHOALS = {
+  count: [1, 3], size: [0.4, 0.8], foot: 0.55, arms: 3, crest: [0.015, 0.12], under: 0.012,
+  veer: 0.25, veerBar: 0.15,
+  bars: 0.5, links: [3, 8], pitch: [24, 36], width: [12, 22], bend: 0.06, warp: 0.35,
+  piece: [2, 3], gap: [0.8, 1.2], channel: 34, clear: 0.04,
+};
+
+/**
  * The recipe a chart code makes: the island's swells (a main one, one to three arms joined to it, and up to three
  * cays off it), how ragged its coast, how thick its rocks. Each feature draws from a run of its own (`streamOf`), so
  * a feature added later changes none of these; a recipe that makes too little land, too much, or a chart too wide
  * to make quickly is drawn again from the same runs, so a code still always ends at the same island.
  */
 export function recipeOf(code) {
-  const shape = streamOf(code, 'shape'), coast = streamOf(code, 'coast'), rocks = streamOf(code, 'rocks'), paint = streamOf(code, 'paint');
+  return islandRecipe(code, '', FORMS.island);
+}
+
+/**
+ * One island's recipe from a chart code, of a `form` (`FORMS`), its runs named after `tag` (none for the chart's
+ * one island, so every code made before seas of islands keeps its island; `isle1`, `isle2`... for the islands of a
+ * sea of them, each its own).
+ */
+function islandRecipe(code, tag, form) {
+  const run = (name) => streamOf(code, tag ? `${tag}:${name}` : name);
+  const shape = run('shape'), coast = run('coast'), rocks = run('rocks'), paint = run('paint');
   const r = {
     version: CHART_VERSION,
     code,
@@ -153,8 +253,9 @@ export function recipeOf(code) {
     skerries: { seed: seedOf(rocks), coral: 0.55, count: Math.floor(span(rocks, 2, 10)) },
     paint: { wet: seedOf(paint), jungle: seedOf(paint), palms: seedOf(paint), ripples: seedOf(paint) },
   };
+  if (tag) r.tag = tag;
   for (let tries = 0; ; tries++) {
-    const size = span(shape, 0.65, 1.2), main = bearing(shape);
+    const size = span(shape, form.size[0], form.size[1]), main = bearing(shape);
     const rx = 165 * size, ry = rx * span(shape, 0.4, 0.85);
     // A point of the main swell's own frame (its reaches), in the island's.
     const at = (lx, ly) => ({ x: lx * rx * main.c - ly * ry * main.s, y: lx * rx * main.s + ly * ry * main.c });
@@ -170,7 +271,7 @@ export function recipeOf(code) {
       lobes.push({ ...at(way.c * out, way.s * out), rx: bay, ry: bay * span(shape, 0.5, 0.9), h: -span(shape, 0.35, 0.7), ...bearing(shape) });
     }
     // ...and cays lying off it.
-    for (let k = 0, n = Math.floor(shape() * 4); k < n; k++) {
+    for (let k = 0, n = Math.floor(shape() * form.cays); k < n; k++) {
       const way = bearing(shape), out = span(shape, 1.3, 2.3), cay = span(shape, 18, 45);
       lobes.push({ ...at(way.c * out, way.s * out), rx: cay, ry: cay * span(shape, 0.5, 0.8), h: span(shape, 0.45, 0.85), ...bearing(shape) });
     }
@@ -179,7 +280,176 @@ export function recipeOf(code) {
     r.bounds = B;
     if (tries >= 40) return r;
     if (B.maxX - B.minX > SPAN_MAX.x || B.maxY - B.minY > SPAN_MAX.y) continue;
-    if (land >= LAND.min && land <= LAND.max) return r;
+    if (land >= form.land.min && land <= form.land.max) return r;
+  }
+}
+
+/**
+ * The kinds of map a chart code may be read as (`settings.terrain`): open sea with only the code's shoals
+ * (`shoals`), one island lying off the battle (`island`), or a sea of islands (`islands`), each charted on its own.
+ * The kind joins the code: the same number is a different map in each, though its shoals are the same in all three.
+ * (The battle settings' deep sea, with nothing but water, has no chart at all.)
+ */
+export const KINDS = ['shoals', 'island', 'islands'];
+
+/** How many islands a sea of them has, at fewest and at most. */
+const ISLES = { min: 3, max: 5 };
+
+/**
+ * The recipes of a chart code read as a map of `kind` (`KINDS`), in the order they're laid off the battle: the one
+ * island, or the islands of a sea of them, their number from a run of its own.
+ */
+export function recipesOf(code, kind = 'island') {
+  if (kind === 'shoals') return shoalsOf(code);
+  if (kind !== 'islands') return [recipeOf(code)];
+  const count = streamOf(code, 'isles');
+  const n = ISLES.min + Math.floor(count() * (ISLES.max - ISLES.min + 1));
+  return Array.from({ length: n }, (_, k) => islandRecipe(code, `isle${k + 1}`, FORMS.isle));
+}
+
+/**
+ * The shoals of a chart code (`SHOALS`), the same whichever kind of map it's read as, from runs of their own, so the
+ * islands are as they were. Each is an island's recipe whose swells are found, then sunk until the crest lies as
+ * deep as its own run says.
+ */
+export function shoalsOf(code) {
+  const count = streamOf(code, 'shoals');
+  const n = SHOALS.count[0] + Math.floor(count() * (SHOALS.count[1] - SHOALS.count[0] + 1));
+  // The way the chart's shoals run, from a run of its own.
+  const set = bearing(streamOf(code, 'shoals:set'));
+  return Array.from({ length: n }, (_, k) => shoalRecipe(code, `shoal${k + 1}`, set));
+}
+
+/** A direction turned by an angle given as the tangent of half of it: no trigonometry, so exact in any browser. */
+function turned(way, t) {
+  const d = 1 + t * t, bc = (1 - t * t) / d, bs = (2 * t) / d;
+  return { c: way.c * bc - way.s * bs, s: way.s * bc + way.c * bs };
+}
+
+/** A bank's swells: a broad main one, lying near the chart's `set`, and up to two arms off it. */
+function bankLobes(shape, set) {
+  const size = span(shape, SHOALS.size[0], SHOALS.size[1]), main = turned(set, span(shape, -SHOALS.veer, SHOALS.veer));
+  const rx = 165 * size, ry = rx * span(shape, 0.3, 0.7);
+  const at = (lx, ly) => ({ x: lx * rx * main.c - ly * ry * main.s, y: lx * rx * main.s + ly * ry * main.c });
+  const lobes = [{ x: 0, y: 0, rx, ry, h: 1, ...main }];
+  for (let k = 0, n = Math.floor(shape() * SHOALS.arms); k < n; k++) {
+    const way = bearing(shape), out = span(shape, 0.5, 1.1), arm = rx * span(shape, 0.3, 0.6);
+    lobes.push({ ...at(way.c * out, way.s * out), rx: arm, ry: arm * span(shape, 0.35, 0.9), h: span(shape, 0.7, 0.95), ...bearing(shape) });
+  }
+  return lobes;
+}
+
+/**
+ * A bar's swells: a chain of long, narrow ones, each laid along the way the bar runs there, which bends a little
+ * from one to the next, the same way on the whole so the bar lies in a curve, broken into pieces of a few swells with
+ * a gap between, then turned so it runs, end to end, near the chart's `set`, and centred on her middle. Returns the
+ * swells and the gaps (`a`, `b`: the swells either side of each, in the bar's frame). The turns are made without
+ * trigonometry (half-angle tangents, and the turn between two directions from their dot and cross products), so it's
+ * the same bar in any browser.
+ */
+function barLobes(shape, set) {
+  const n = SHOALS.links[0] + Math.floor(shape() * (SHOALS.links[1] - SHOALS.links[0] + 1));
+  const pitch = span(shape, SHOALS.pitch[0], SHOALS.pitch[1]), width = span(shape, SHOALS.width[0], SHOALS.width[1]);
+  const curve = span(shape, -SHOALS.bend, SHOALS.bend);
+  const pieceOf = () => SHOALS.piece[0] + Math.floor(shape() * (SHOALS.piece[1] - SHOALS.piece[0] + 1));
+  let way = { c: 1, s: 0 }, x = 0, y = 0, left = pieceOf();
+  const lobes = [], gaps = [];
+  for (let k = 0; k < n; k++) {
+    lobes.push({ x, y, rx: pitch * span(shape, 0.8, 1.05), ry: width * span(shape, 0.6, 1), h: span(shape, 0.7, 1), ...way });
+    // The end of a piece, with more of the bar to come (never a lone swell at its tail): a gap before the next.
+    let step = pitch;
+    if (--left <= 0 && n - k - 1 >= 2) {
+      step += span(shape, SHOALS.gap[0], SHOALS.gap[1]) * pitch;
+      gaps.push({ a: k, b: k + 1 });
+      left = pieceOf();
+    }
+    x += way.c * step; y += way.s * step;
+    way = turned(way, curve + span(shape, -0.5, 0.5) * SHOALS.bend);
+  }
+  // Turned so its ends lie along the way it should run: from the line between them to that way.
+  const end = lobes[n - 1], len = Math.sqrt(end.x * end.x + end.y * end.y) || 1;
+  const to = turned(set, span(shape, -SHOALS.veerBar, SHOALS.veerBar));
+  const c = (end.x * to.c + end.y * to.s) / len, s = (end.x * to.s - end.y * to.c) / len;
+  const mx = lobes.reduce((t, L) => t + L.x, 0) / n, my = lobes.reduce((t, L) => t + L.y, 0) / n;
+  for (const L of lobes) {
+    const lx = L.x - mx, ly = L.y - my;
+    Object.assign(L, { x: lx * c - ly * s, y: lx * s + ly * c, c: L.c * c - L.s * s, s: L.s * c + L.c * s });
+  }
+  return { lobes, gaps };
+}
+
+/**
+ * Whether every gap in a bar (`barLobes`) leaves a channel a ship of the line can sail through: water deeper than the
+ * deepest draught by `SHOALS.clear` across a stretch `SHOALS.channel` wide about the middle of the gap, from well to
+ * one side of the bar to well to the other (its width and the warp of its edges).
+ */
+function gapsClear(r, lobes, gaps) {
+  const deep = -(DRAUGHT.deep + SHOALS.clear);
+  return gaps.every(({ a, b }) => {
+    const A = lobes[a], B = lobes[b];
+    const dx = B.x - A.x, dy = B.y - A.y, len = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / len, uy = dy / len;
+    const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, half = Math.max(A.ry, B.ry) * 2 + r.warp.amp;
+    for (let along = -SHOALS.channel / 2; along <= SHOALS.channel / 2; along += 2) {
+      for (let across = -half; across <= half; across += 2) {
+        if (heightOf(r, mx + ux * along - uy * across, my + uy * along + ux * across) > deep) return false;
+      }
+    }
+    return true;
+  });
+}
+
+/** One shoal's recipe, its runs named after `tag`, lying near the chart's `set`. */
+function shoalRecipe(code, tag, set) {
+  const run = (name) => streamOf(code, `${tag}:${name}`);
+  const shape = run('shape'), coast = run('coast'), rocks = run('rocks'), paint = run('paint');
+  const r = {
+    version: CHART_VERSION,
+    code,
+    tag,
+    shoal: true,
+    falloff: 'poly',
+    sea: 0,
+    warp: { amp: span(coast, 14, 36), scale: span(coast, 40, 80), seeds: [seedOf(coast), seedOf(coast)] },
+    rough: { amp: span(coast, 0.05, 0.1), scale: span(coast, 30, 50), seed: seedOf(coast) },
+    fine: { amp: 0.03, scale: 12, seed: seedOf(coast) },
+    coral: seedOf(rocks),
+    // The rocks awash grow where the coral's thick and the crest shoal enough; no skerries stand on a bank.
+    awash: { seed: seedOf(rocks), coral: span(rocks, 0.64, 0.76) },
+    skerries: { seed: seedOf(rocks), coral: 2, count: 0 },
+    paint: { wet: seedOf(paint), jungle: seedOf(paint), palms: seedOf(paint), ripples: seedOf(paint) },
+  };
+  // A bar or a bank, from a run of its own, so the banks are as they were before there were bars.
+  const bar = run('form')() < SHOALS.bars;
+  if (bar) { r.bar = true; r.warp.amp *= SHOALS.warp; }
+  for (let tries = 0; ; tries++) {
+    const made = bar ? barLobes(shape, set) : { lobes: bankLobes(shape, set), gaps: [] };
+    // Out of tries with a gap still too shoal: only the bar's first piece, which has none.
+    const last = tries >= 40 && made.gaps.length;
+    const lobes = last ? made.lobes.slice(0, made.gaps[0].b) : made.lobes;
+    const gaps = last ? [] : made.gaps;
+    r.lobes = lobes;
+    r.sea = 0;
+    delete r.under;
+    // Its crest, found on a grid of 2 units; its swells raised to stand from the foot to that depth below the
+    // surface, then the whole sunk so the crest lies there.
+    const crest = span(shape, SHOALS.crest[0], SHOALS.crest[1]);
+    const topOf = () => {
+      let top = -Infinity;
+      for (const L of lobes) {
+        const R = Math.max(L.rx, L.ry);
+        for (let y = L.y - R; y <= L.y + R; y += 2) for (let x = L.x - R; x <= L.x + R; x += 2) top = Math.max(top, heightOf(r, x, y));
+      }
+      return top;
+    };
+    const rise = (SHOALS.foot - crest) / topOf();
+    for (const L of lobes) L.h *= rise;
+    r.sea = topOf() + crest;
+    r.under = SHOALS.under;
+    if (!gapsClear(r, lobes, gaps)) continue;
+    const { bounds: B } = survey(r);
+    r.bounds = B;
+    r.gaps = gaps.length;
+    if (tries >= 40 || (B.maxX - B.minX <= SPAN_MAX.x && B.maxY - B.minY <= SPAN_MAX.y)) return r;
   }
 }
 
@@ -228,7 +498,7 @@ function inRock(rk, x, y) {
 export class Survey {
   #chart = null;
   #rocks = null;
-  #field = null;
+  #fields = new Map();
   #shore = null;
 
   constructor(recipe, key) {
@@ -293,12 +563,28 @@ export class Survey {
    * out once by sweeping the grid both ways: 0 on the land, and only a cell or so out at the shore.
    */
   get field() {
-    if (this.#field) return this.#field;
+    return this.fieldFor(0);
+  }
+
+  /**
+   * The same for a ship drawing `draught` (`DRAUGHT`): how far each square lies from where she'd take the ground,
+   * the bank shallower than her draught counted as land (rounded up to `TERRAIN.sounding`, so a few fields serve
+   * every ship). Worked out at first need for each.
+   */
+  fieldFor(draught) {
+    const key = soundingOf(draught);
+    let F = this.#fields.get(key);
+    if (!F) this.#fields.set(key, (F = this.#sweep(key)));
+    return F;
+  }
+
+  /** Sweeps a distance field over the chart from every square higher than `-depth`, and every rock. */
+  #sweep(depth) {
     const ch = this.chart;
     const B = this.bounds, c = TERRAIN.field;
     const nx = Math.ceil((B.maxX - B.minX) / c) + 1, ny = Math.ceil((B.maxY - B.minY) / c) + 1;
     const d = new Float32Array(nx * ny).fill(1e6);
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (ch.at(B.minX + i * c, B.minY + j * c) > 0) d[j * nx + i] = 0;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (ch.at(B.minX + i * c, B.minY + j * c) > -depth) d[j * nx + i] = 0;
     for (const rk of this.rocks) {
       const i0 = Math.round((rk.x - B.minX) / c), j0 = Math.round((rk.y - B.minY) / c);
       const reach = Math.ceil(rk.r / c) + 1;
@@ -337,8 +623,7 @@ export class Survey {
       x0 = Math.min(x0, B.minX + (i - 1) * c); x1 = Math.max(x1, B.minX + (i + 1) * c);
       y0 = Math.min(y0, B.minY + (j - 1) * c); y1 = Math.max(y1, B.minY + (j + 1) * c);
     }
-    this.#field = { d, nx, ny, c, box: { x0, y0, x1, y1 } };
-    return this.#field;
+    return { d, nx, ny, c, box: { x0, y0, x1, y1 } };
   }
 
   /** Points of the island and its shallows every 8 units, to keep clear of the zones. */
@@ -351,19 +636,29 @@ export class Survey {
   }
 }
 
-// The islands charted, by key: the last few kept, since charting one takes a moment.
+// The charts made, by code and kind, each a list of its islands' surveys: the last two kept, since charting takes a
+// moment.
 const surveys = new Map();
-const SURVEYS_KEPT = 2;
+const CHARTS_KEPT = 4; // two charts, each its land and its shoals
 
 /** The island a chart code makes (`recipeOf`), charted at first need; with no code, the first island (`CLASSIC`). */
 export function surveyOf(code = null) {
-  const key = code == null ? 'classic' : `${CHART_VERSION}-${code}`;
-  let s = surveys.get(key);
-  if (s) { surveys.delete(key); surveys.set(key, s); return s; }
-  s = new Survey(code == null ? CLASSIC : recipeOf(code), key);
-  surveys.set(key, s);
-  for (const k of surveys.keys()) { if (surveys.size <= SURVEYS_KEPT) break; surveys.delete(k); }
-  return s;
+  return surveysOf(code)[0];
+}
+
+/**
+ * The islands of a chart code read as a map of `kind` (`recipesOf`), each charted at first need: one for an island,
+ * several for a sea of them, or (`'shoals'`) the shoals it lays whichever it's read as. With no code, the first
+ * island (`CLASSIC`).
+ */
+export function surveysOf(code = null, kind = 'island') {
+  const key = code == null ? 'classic' : kind === 'islands' || kind === 'shoals' ? `${CHART_VERSION}-${code}-${kind}` : `${CHART_VERSION}-${code}`;
+  let list = surveys.get(key);
+  if (list) { surveys.delete(key); surveys.set(key, list); return list; }
+  list = code == null ? [new Survey(CLASSIC, key)] : recipesOf(code, kind).map((r) => new Survey(r, r.tag ? `${key}-${r.tag}` : key));
+  surveys.set(key, list);
+  for (const k of surveys.keys()) { if (surveys.size <= CHARTS_KEPT) break; surveys.delete(k); }
+  return list;
 }
 
 // ---------------------------------------------------------------- laying it off the battle
@@ -388,6 +683,92 @@ export function placeIsland(zones, survey = surveyOf(), run = Math.random) {
   return { dx: 0, dy: 0 };
 }
 
+/** Units of open water kept between the islands of a sea of them (their shallows to the next one's land). */
+const PASSAGE = 70;
+/** How far from the middle of the field the islands of a sea of them are first looked for a place, then at most. */
+const SCATTER = { near: 450, far: 700, nearTries: 120, tries: 360 };
+
+/**
+ * Where each island of a sea of them (`surveys`) lies off the battle: the first beside it, as one island is
+ * (`placeIsland`), the rest wherever `run` (the chart code's own) finds a place for them, near the fighting first and
+ * then further out, each clear of every zone, inside the map's edge and with open water between it and the others.
+ * An island with no room is left out, so the same code and squadrons always make the same sea. Returns the islands
+ * placed, `{ dx, dy, survey }` each.
+ */
+export function placeIsles(zones, surveys, run = Math.random) {
+  const placed = [];
+  const fits = (survey, dx, dy) => survey.shore.every(([x, y]) => {
+    const wx = x + dx, wy = y + dy;
+    return edgeGap(wx, wy) >= CLEAR && zones.every((z) => !z.contains(wx, wy, -CLEAR)) && placed.every((o) => o.island.clearance(wx, wy) >= PASSAGE);
+  });
+  surveys.forEach((survey, k) => {
+    let at = null;
+    if (k === 0) {
+      at = placeIsland(zones, survey, run);
+      if (!fits(survey, at.dx, at.dy)) at = null;
+    } else {
+      const shore = survey.shore;
+      const cx = shore.reduce((t, p) => t + p[0], 0) / shore.length, cy = shore.reduce((t, p) => t + p[1], 0) / shore.length;
+      for (let t = 0; t < SCATTER.tries && !at; t++) {
+        const reach = t < SCATTER.nearTries ? SCATTER.near : SCATTER.far;
+        const dx = (run() * 2 - 1) * reach - cx, dy = (run() * 2 - 1) * reach - cy;
+        if (fits(survey, dx, dy)) at = { dx, dy };
+      }
+    }
+    if (at) placed.push({ ...at, survey, island: new Island({ ...at, survey }) });
+  });
+  return placed.map(({ dx, dy, survey }) => ({ dx, dy, survey }));
+}
+
+/** Units of water deeper than any ship draws kept between a shoal's bank and any other's, so every ship has a way through. */
+const SHOAL_PASSAGE = 60;
+/** How far from the middle of the field the shoals are first looked for a place, then at most: among the fighting. */
+const SHOAL_SCATTER = { near: 350, far: 650, nearTries: 160, tries: 400 };
+
+/**
+ * Where each shoal of a chart code (`surveys`) lies: wherever `run` (the code's own, for shoals) finds a place, near
+ * the middle of the field first, each clear of every zone, inside the map's edge, and with water deeper than any ship
+ * draws (`SHOAL_PASSAGE`) between its bank and the bank of the land already laid (`land`, or null) and of each shoal
+ * before it. A shoal with no room is left out. Returns those placed, `{ dx, dy, survey }` each.
+ */
+export function placeShoals(zones, land, surveys, run = Math.random) {
+  const placed = [];
+  const deepest = -OPEN;
+  const clearOf = (o, x, y) => o.clearance(x, y, deepest) >= SHOAL_PASSAGE;
+  const fits = (survey, dx, dy) => survey.shore.every(([x, y]) => {
+    const wx = x + dx, wy = y + dy;
+    return edgeGap(wx, wy) >= CLEAR && zones.every((z) => !z.contains(wx, wy, -CLEAR)) && (!land || clearOf(land, wx, wy)) && placed.every((o) => clearOf(o.island, wx, wy));
+  });
+  for (const survey of surveys) {
+    const shore = survey.shore;
+    if (!shore.length) continue;
+    const cx = shore.reduce((t, p) => t + p[0], 0) / shore.length, cy = shore.reduce((t, p) => t + p[1], 0) / shore.length;
+    let at = null;
+    for (let t = 0; t < SHOAL_SCATTER.tries && !at; t++) {
+      const reach = t < SHOAL_SCATTER.nearTries ? SHOAL_SCATTER.near : SHOAL_SCATTER.far;
+      const dx = (run() * 2 - 1) * reach - cx, dy = (run() * 2 - 1) * reach - cy;
+      if (fits(survey, dx, dy)) at = { dx, dy };
+    }
+    if (at) placed.push({ ...at, survey, island: new Island({ ...at, survey }) });
+  }
+  return placed.map(({ dx, dy, survey }) => ({ dx, dy, survey }));
+}
+
+/**
+ * The land of a battle from its chart code read as `kind` (`KINDS`), laid about the zones: the island beside the
+ * battle or the sea of islands about it (none for `shoals`), placed by `run` (the code's own stream for placing),
+ * then the code's shoals among them, by a stream of their own so the islands lie where they always did. An `Island`,
+ * or an `Archipelago` when there's more than one; null if nothing found room.
+ */
+export function layLand(code, kind, zones, run = Math.random) {
+  const isles = kind === 'shoals' ? [] : kind === 'islands' ? placeIsles(zones, surveysOf(code, kind), run)
+    : [{ ...placeIsland(zones, surveysOf(code, kind)[0], run), survey: surveysOf(code, kind)[0] }];
+  const land = !isles.length ? null : isles.length === 1 ? new Island(isles[0]) : new Archipelago(isles);
+  const shoals = placeShoals(zones, land, surveysOf(code, 'shoals'), streamOf(code, 'shoals:place'));
+  const all = [...isles, ...shoals];
+  return !all.length ? null : all.length === 1 ? new Island(all[0]) : new Archipelago(all);
+}
+
 // ---------------------------------------------------------------- the island in a battle
 /**
  * The island as the rules know it in one battle, laid `dx`, `dy` off its own frame into the world. Every question
@@ -399,8 +780,8 @@ export class Island {
     this.chart = survey.chart;
     this.field = survey.field;
     this.bounds = survey.bounds;
-    const b = this.field.box;
-    this.box = { x0: b.x0 + dx, y0: b.y0 + dy, x1: b.x1 + dx, y1: b.y1 + dy };
+    this.box = this.#shift(this.field.box);
+    this.#boxes.set(0, this.box);
     // The rocks, kept in squares of the island's frame.
     this.rockCells = new Map();
     for (const rk of survey.rocks) {
@@ -414,15 +795,85 @@ export class Island {
     return `${Math.floor(x / ROCK_CELL)},${Math.floor(y / ROCK_CELL)}`;
   }
 
-  /** Whether a point lies outside the box of the land and its rocks, `pad` units beyond it: nothing there to find. */
-  far(x, y, pad = 0) {
-    const b = this.box;
+  #boxes = new Map();
+
+  /** A box of the island's frame, laid into the world. */
+  #shift(b) {
+    return { x0: b.x0 + this.dx, y0: b.y0 + this.dy, x1: b.x1 + this.dx, y1: b.y1 + this.dy };
+  }
+
+  /** The box of the land and rocks, and of the bank shallower than `draught` (`clearance`). */
+  boxFor(draught = 0) {
+    const key = soundingOf(draught);
+    let b = this.#boxes.get(key);
+    if (!b) this.#boxes.set(key, (b = this.#shift(this.survey.fieldFor(key).box)));
+    return b;
+  }
+
+  /**
+   * Whether a point lies outside the box of the land and its rocks (and the bank shallower than `draught`), `pad`
+   * units beyond it: nothing there to find.
+   */
+  far(x, y, pad = 0, draught = 0) {
+    const b = draught > 0 ? this.boxFor(draught) : this.box;
     return x < b.x0 - pad || y < b.y0 - pad || x > b.x1 + pad || y > b.y1 + pad;
   }
 
   /** The chart's height at a world point: above the water, negative below it. */
   height(x, y) {
     return this.chart.at(x - this.dx, y - this.dy);
+  }
+
+  /**
+   * How deep the water is at a world point, in the chart's depth (`DRAUGHT`: 0 at the waterline, below it on the
+   * land); beyond the island's chart, where the open sea begins, deeper than any ship draws.
+   */
+  depth(x, y) {
+    const lx = x - this.dx, ly = y - this.dy, B = this.bounds;
+    if (lx < B.minX || ly < B.minY || lx > B.maxX || ly > B.maxY) return Infinity;
+    return -this.chart.at(lx, ly);
+  }
+
+  /**
+   * What the bottom is at a world point, for a keel that touches it: 'rock' on the reef where the coral grows thick
+   * (as thick as where the rocks awash stand out of it) and on the rock shelving round a skerry (`TERRAIN.skerryFoot`
+   * of its size), else 'sand'.
+   */
+  bottom(x, y) {
+    const lx = x - this.dx, ly = y - this.dy;
+    if (this.survey.coral(lx, ly) >= this.survey.recipe.awash.coral) return 'rock';
+    const ci = Math.floor(lx / ROCK_CELL), cj = Math.floor(ly / ROCK_CELL);
+    for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+      for (const rk of this.rockCells.get(`${i},${j}`) ?? []) {
+        if (rk.kind === 'skerry' && Math.hypot(lx - rk.x, ly - rk.y) < rk.r * TERRAIN.skerryFoot) return 'rock';
+      }
+    }
+    return 'sand';
+  }
+
+  /**
+   * The rocks awash under a ship's hull, which she rides up onto rather than strikes as a wall: each place one is
+   * under her, `{ x, y, lx, ly, depth }`, the depth there rising from the bank's round it at the rock's edge to the
+   * waterline at its middle, by how far onto it she's come.
+   */
+  awashUnder(ship) {
+    const out = [];
+    const lx = ship.x - this.dx, ly = ship.y - this.dy, reach = ship.plan.radius + 3;
+    if (lx < this.bounds.minX - reach || ly < this.bounds.minY - reach || lx > this.bounds.maxX + reach || ly > this.bounds.maxY + reach) return out;
+    let poly = null;
+    const i0 = Math.floor((lx - reach) / ROCK_CELL), i1 = Math.floor((lx + reach) / ROCK_CELL);
+    const j0 = Math.floor((ly - reach) / ROCK_CELL), j1 = Math.floor((ly + reach) / ROCK_CELL);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      for (const rk of this.rockCells.get(`${i},${j}`) ?? []) {
+        if (rk.kind !== 'awash') continue;
+        poly ??= hullPolygon(ship);
+        const t = rockOn(poly, rk.x + this.dx, rk.y + this.dy, rk.r * 0.85);
+        if (!t) continue;
+        const onto = clamp01(t.depth / (rk.r * 0.85));
+        out.push({ x: t.x, y: t.y, lx: t.lx, ly: t.ly, depth: Math.max(0, -this.chart.at(rk.x, rk.y)) * (1 - onto) });
+      }
+    }
+    return out;
   }
 
   /** The rock at a world point, if one stands there, and how far inside it (`inside`, 0 to 1). */
@@ -439,9 +890,12 @@ export class Island {
     return best;
   }
 
-  /** Units of open water from a world point to the nearest land or rock, near enough (a few units' error). */
-  clearance(x, y) {
-    const F = this.field, c = F.c;
+  /**
+   * Units of open water from a world point to the nearest land or rock, near enough (a few units' error); for a ship
+   * drawing `draught`, to the nearest water too shallow for her (`fieldFor`).
+   */
+  clearance(x, y, draught = 0) {
+    const F = draught > 0 ? this.survey.fieldFor(draught) : this.field, c = F.c;
     const fx = (x - this.dx - this.bounds.minX) / c, fy = (y - this.dy - this.bounds.minY) / c;
     const i = Math.max(0, Math.min(F.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(F.ny - 2, Math.floor(fy)));
     const u = clamp01(fx - i), v = clamp01(fy - j);
@@ -526,6 +980,8 @@ export class Island {
     const j0 = Math.floor((ly - reach) / ROCK_CELL), j1 = Math.floor((ly + reach) / ROCK_CELL);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       for (const rk of this.rockCells.get(`${i},${j}`) ?? []) {
+        // A rock awash is under her keel, not a wall to her side (`awashUnder`).
+        if (rk.kind === 'awash') continue;
         const t = rockOn(poly, rk.x + this.dx, rk.y + this.dy, rk.r * 0.85);
         if (t) out.push(t);
       }
@@ -562,4 +1018,123 @@ function rockOn(poly, cx, cy, r) {
   // Clear of her side, she's pushed straight off it; over her hull, the near side is carried past it.
   const nx = inside ? (cx - near.x) / d : (near.x - cx) / d, ny = inside ? (cy - near.y) / d : (near.y - cy) / d;
   return { ...near, depth: (inside ? nd + r : r - nd) + 0.05, nx, ny, rock: true };
+}
+
+// ---------------------------------------------------------------- a sea of islands in a battle
+/**
+ * A sea of islands as the rules know it in one battle: each an `Island` of its own, laid where `placeIsles` put it.
+ * It answers every question an `Island` does, in the world's units, from whichever islands lie near, so nothing that
+ * asks the land need know there's more than one.
+ */
+export class Archipelago {
+  constructor(isles) {
+    this.isles = isles.map((i) => new Island(i));
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const { box: b } of this.isles) { x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1); }
+    this.box = { x0, y0, x1, y1 };
+  }
+
+  /** The islands whose land and rocks may lie within `pad` units of a world point. */
+  #near(x, y, pad = 0) {
+    return this.isles.filter((i) => !i.far(x, y, pad));
+  }
+
+  #boxes = new Map();
+
+  /** Whether a point lies `pad` units beyond every island's land and rocks (and banks shallower than `draught`). */
+  far(x, y, pad = 0, draught = 0) {
+    return this.isles.every((i) => i.far(x, y, pad, draught));
+  }
+
+  /** The box round every island's land and rocks, and banks shallower than `draught`. */
+  boxFor(draught = 0) {
+    if (!(draught > 0)) return this.box;
+    const key = soundingOf(draught);
+    let box = this.#boxes.get(key);
+    if (box) return box;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const i of this.isles) { const b = i.boxFor(key); x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1); }
+    this.#boxes.set(key, (box = { x0, y0, x1, y1 }));
+    return box;
+  }
+
+  /** The chart's height at a world point: the highest of the islands near it, or the open sea's. */
+  height(x, y) {
+    let h = -Infinity;
+    for (const i of this.#near(x, y)) h = Math.max(h, i.height(x, y));
+    return h === -Infinity ? OPEN - 1 : h;
+  }
+
+  /** How deep the water is at a world point: over the shallowest of the islands' banks there, or the open sea. */
+  depth(x, y) {
+    let d = Infinity;
+    for (const i of this.isles) d = Math.min(d, i.depth(x, y));
+    return d;
+  }
+
+  /** What the bottom is at a world point, of the island whose bank lies shallowest there. */
+  bottom(x, y) {
+    let best = this.isles[0], d = Infinity;
+    for (const i of this.isles) { const h = i.depth(x, y); if (h < d) { d = h; best = i; } }
+    return best.bottom(x, y);
+  }
+
+  /** The rocks awash under a ship's hull, of any island (`Island.awashUnder`). */
+  awashUnder(ship) {
+    const out = [];
+    for (const i of this.isles) out.push(...i.awashUnder(ship));
+    return out;
+  }
+
+  /** The rock at a world point, if one stands there. */
+  rockAt(x, y) {
+    for (const i of this.#near(x, y)) { const r = i.rockAt(x, y); if (r) return r; }
+    return null;
+  }
+
+  /** Units of open water from a world point to the nearest land or rock (or water too shallow for `draught`). */
+  clearance(x, y, draught = 0) {
+    let d = Infinity;
+    for (const i of this.isles) d = Math.min(d, i.clearance(x, y, draught));
+    return d;
+  }
+
+  /** How high whatever stands at a world point rises over the water, for shot: -Infinity on open water. */
+  top(x, y) {
+    let t = -Infinity;
+    for (const i of this.#near(x, y)) t = Math.max(t, i.top(x, y));
+    return t;
+  }
+
+  /** What a ball or a hull strikes at a world point, on the island standing highest there. */
+  ground(x, y) {
+    let best = null, t = -Infinity;
+    for (const i of this.#near(x, y)) { const h = i.top(x, y); if (!best || h > t) { best = i; t = h; } }
+    return (best ?? this.isles[0]).ground(x, y);
+  }
+
+  /** Whether any island stands higher than a gun's muzzle between two world points. */
+  screened(x0, y0, x1, y1) {
+    return this.isles.some((i) => i.screened(x0, y0, x1, y1));
+  }
+
+  /** How far a world point lies inside the land of any island, and which way is open water, or null in the water. */
+  inside(x, y) {
+    for (const i of this.#near(x, y)) { const n = i.inside(x, y); if (n) return n; }
+    return null;
+  }
+
+  /** Where a ship's hull lies on the land or rocks of any island (`Island.touches`). */
+  touches(ship) {
+    const out = [];
+    for (const i of this.#near(ship.x, ship.y, ship.plan.radius + 2)) out.push(...i.touches(ship));
+    return out;
+  }
+
+  /** The deepest place a ship's hull lies on the land or a rock, or null. */
+  touch(ship) {
+    let best = null;
+    for (const t of this.touches(ship)) if (!best || t.depth > best.depth) best = t;
+    return best;
+  }
 }

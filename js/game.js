@@ -17,7 +17,7 @@ import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
-import { Island, placeIsland, surveyOf, windOf, CODE_MAX } from './chart.js';
+import { layLand, windOf, CODE_MAX, KINDS } from './chart.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
@@ -34,13 +34,15 @@ const SPEED_KEY = 'shipshape.speed';
 const SETTINGS_KEY = 'shipshape.settings';
 // `computer` names the admiral the computer plays in one-player games; `enemy`, the Black Gannet's second player.
 // `fleet` is how many ships each side brings; `weather` whether they fight by day or by night; `wind` whether a
-// wind blows, from a quarter of its own each battle, slowing ships under sail that head into it; `terrain` whether
-// an island lies off the battle, solid to ships and shot; `chart` the code of the island the next battle is fought
+// wind blows, from a quarter of its own each battle, slowing ships under sail that head into it; `terrain` what
+// lies about the battle, solid to ships and shot: open sea with the chart's shoals (`shoals`, the default), an island
+// with them (`island`), a sea of islands with them (`islands`, `KINDS` in chart.js), or deep sea, nothing but water
+// (`deep`, `TERRAINS`); `chart` the code of the land the next battle is fought
 // by (`code`, rolled afresh after each battle unless the player chose it, `kept`); `ships` each
 // side's designs (`designOf`), a place for every ship it could bring, frigates as built until the player chooses.
 // The admirals' names: a British one for the Kestrel's side, French ones for the Black Gannet's.
 const DEFAULT_SETTINGS = {
-  names: { player: 'Admiral Ashby', enemy: 'Amiral Duchesne', computer: 'Amiral Bouillabaisse' }, weather: 'day', wind: false, terrain: false,
+  names: { player: 'Admiral Ashby', enemy: 'Amiral Duchesne', computer: 'Amiral Bouillabaisse' }, weather: 'day', wind: false, terrain: 'shoals',
   chart: { code: null, kept: false },
   get ships() { return frigates(); },
 };
@@ -97,7 +99,9 @@ function loadSettings() {
   const fleet = [1, 2, 3].includes(Number(saved.fleet)) ? Number(saved.fleet) : null;
   const weather = WEATHERS.includes(saved.weather) ? saved.weather : DEFAULT_SETTINGS.weather;
   const wind = typeof saved.wind === 'boolean' ? saved.wind : DEFAULT_SETTINGS.wind;
-  const terrain = typeof saved.terrain === 'boolean' ? saved.terrain : DEFAULT_SETTINGS.terrain;
+  // Before a sea of islands, the terrain was on (an island) or off; off, before there were shoals, was open sea, which
+  // now has them: only deep sea, chosen, has none.
+  const terrain = saved.terrain === true ? 'island' : TERRAINS.includes(saved.terrain) ? saved.terrain : DEFAULT_SETTINGS.terrain;
   const chart = chartCode(saved.chart?.code) ? { code: saved.chart.code, kept: saved.chart.kept === true } : { code: rollChart(), kept: false };
   // Designs chosen before, a squadron of 1 to SQUADRON_MAX a side; else frigates, with the hands the old crew
   // setting gave every ship, if there was one.
@@ -112,6 +116,10 @@ function loadSettings() {
 }
 
 /** Whether `code` is a chart code: a whole number from 1 to `CODE_MAX`. */
+/** What may lie about a battle (`settings.terrain`): a chart's kinds of map, or deep sea with no chart at all. */
+const TERRAINS = [...KINDS, 'deep'];
+/** Each kind of map by name, for the report. */
+const MAP_NAMES = { shoals: 'Shoals', island: 'Island', islands: 'Islands' };
 const chartCode = (code) => Number.isInteger(code) && code >= 1 && code <= CODE_MAX;
 /** A new chart code, for an island nobody has sailed yet. */
 const rollChart = () => 1 + Math.floor(Math.random() * CODE_MAX);
@@ -438,7 +446,8 @@ export class Game {
     // The Black Gannet's admiral is the second player's, or the computer's in a one-player game.
     const gannet = mode === 'two' ? 'enemy' : 'computer';
     const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
-    const next = { ...this.settings, names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, weather, wind, terrain,
+    const next = { ...this.settings, names: { ...this.settings.names, player: tidy('player'), [gannet]: tidy(gannet) }, weather, wind,
+      terrain: TERRAINS.includes(terrain) ? terrain : DEFAULT_SETTINGS.terrain,
       chart: chartCode(chart?.code) ? { code: chart.code, kept: !!chart.kept } : { code: rollChart(), kept: false } };
     // A fresh pair of admirals starts a fresh score.
     if (next.names.player !== this.settings.names.player || next.names.enemy !== this.settings.names.enemy) this.score = { player: 0, enemy: 0 };
@@ -770,21 +779,22 @@ export class Game {
     this.mode = mode;
     this.ui.setMode(mode);
     this.#light(this.settings.weather);
-    // The island's chart, if the settings call for one: the code chosen, then a fresh one ready for the next battle
-    // unless the player keeps this.
+    // The land's chart, if the settings call for one: the code chosen, then a fresh one ready for the next battle
+    // unless the player keeps this; the kind of land it's read as goes with it.
     this.chartCode = null;
-    if (this.settings.terrain) {
+    this.chartKind = KINDS.includes(this.settings.terrain) ? this.settings.terrain : null;
+    if (this.chartKind) {
       const { code, kept } = this.settings.chart;
       this.chartCode = chartCode(code) ? code : rollChart();
       if (!kept) this.#saveSettings({ ...this.settings, chart: { code: rollChart(), kept: false } });
     }
     this.#setupBattle(); // with the crews and in the light the settings call for
-    // An island, if the settings call for one, lying beside the battle clear of every zone.
+    // The land, if the settings call for it, clear of every zone: an island lying beside the battle, or a sea of
+    // islands about it, and the shoals among them.
     if (this.chartCode != null) {
-      const survey = surveyOf(this.chartCode);
-      this.island = new Island({ ...placeIsland([this.zones.player, this.zones.enemy], survey, this.placing), survey });
+      this.island = layLand(this.chartCode, this.chartKind, [this.zones.player, this.zones.enemy], this.placing);
       this.combat.land = this.island;
-      this.land = new Land(this.island);
+      this.land = this.island && new Land(this.island);
     }
     this.#beginDeploy();
   }
@@ -1793,9 +1803,10 @@ export class Game {
     return lines;
   }
 
-  /** The island's chart code for the report, to fight the battle again by it (nothing on the open sea). */
+  /** The land's chart code for the report, to fight the battle again by it (nothing on the open sea). */
   #chartLine() {
-    return this.chartCode != null ? ` Island chart ${this.chartCode}.` : '';
+    if (this.chartCode == null) return '';
+    return ` ${MAP_NAMES[this.chartKind]} chart ${this.chartCode}.`;
   }
 
   /** The verdict on a duel. */
@@ -2457,7 +2468,7 @@ export class Game {
       const p = this.#project(pd.ship.x, 0, pd.ship.y);
       const who = pd.ship.team === 'player' ? 'on-player' : 'on-enemy';
       const lines = [];
-      const head = pd.rammed ? 'Rammed!' : pd.rocks ? 'On the rocks!' : pd.beached ? 'Run ashore!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : pd.grape ? 'Grapeshot!' : '';
+      const head = pd.rammed ? 'Rammed!' : pd.settled ? 'Settled on the bottom!' : pd.rocks ? 'On the rocks!' : pd.beached ? 'Run ashore!' : pd.aground ? 'Aground!' : pd.raked ? 'Raked!' : pd.holes ? 'Holed!' : pd.grape ? 'Grapeshot!' : '';
       const dead = pd.killed ? `${pd.killed} killed` : '';
       if (head || dead) lines.push([[head, dead].filter(Boolean).join(' '), pd.rammed || pd.raked ? 'raked' : who]);
       if (pd.captain) lines.push(['Captain killed!', 'raked']);
@@ -2508,6 +2519,28 @@ export class Game {
           else pd.beached = true;
           break;
         }
+        case 'aground': {
+          // Her keel on the bottom: a rock awash strikes as the shore does; sand only stirs up the water.
+          if (e.ground === 'rock') {
+            this.effects.ashore(e);
+            this.audio.crunch();
+            this.rig.shake(3);
+          } else {
+            this.effects.splash(e.x, e.y, true);
+            if (e.severity > 0) this.audio.thud(0.5);
+          }
+          if (e.ground === 'rock' || e.severity > 0) view?.hit();
+          const pd = this.#note(e);
+          if (e.ground === 'rock') pd.rocks = true;
+          else pd.aground = true;
+          break;
+        }
+        case 'settled':
+          // Her hold full in shoal water: she settles on the bottom instead of going down.
+          this.effects.sunk(e.x, e.y);
+          this.audio.splash(0.6);
+          this.#note(e).settled = true;
+          break;
         case 'splash':
           this.effects.splash(e.x, e.y, e.small);
           if (!e.small || this.#throttle('splash', 0.08)) this.audio.splash(e.small ? 0.25 : 0.5);
@@ -3043,7 +3076,8 @@ export class Game {
   }
 
   /**
-   * The battle map, bottom to top: the sea, the clouds' shadows on it, the ships' shadows, where
+   * The battle map, bottom to top: the sea, the land (and, while plotting, the line the ship in hand would take the
+   * ground on), the clouds' shadows on it, the ships' shadows, where
    * each ship could sail, the firing arcs, the plotted course and ghost, foam, the ships, by night
    * the light of their lanterns and of the guns' flashes, then smoke, shot and spray, and the clouds (seen only from high up) over all.
    */
@@ -3055,6 +3089,9 @@ export class Game {
     ctx.setTransform(pr, 0, 0, pr, 0, 0);
     this.sea.draw(ctx, cam, w, h, this.time, dt);
     this.land?.draw(ctx, cam, pr, this.time);
+    // While her course is plotted, the line the ship in hand would take the ground on.
+    const sounding = this.phase === 'planning' && !this.curtain && this.planner?.alive ? this.planner : null;
+    if (sounding) this.land?.drawSoundings(ctx, cam, sounding.stats.draught);
     this.#drawEdge(ctx, cam, w, h);
     drawCloudShadows(ctx, cam, this.time);
     const overlays = [...this.overlays.values()].filter((o) => o.visible);

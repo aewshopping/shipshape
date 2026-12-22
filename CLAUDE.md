@@ -37,7 +37,7 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
 | Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; the plan and its reasons are in `PLANS/ship-types.md`). A
@@ -445,8 +445,8 @@ code is expected to match it.
   `Combat.update` drops her from every ship it works on, she no longer steps, her men count for nothing (`strength`)
   but those still in a boat or on a raft, her view is `gone` and she's out of `#inTheFight`, so a side with nothing
   else left has lost. Event `escaped`; the report's fate `escaped`. A ship off the edge that may
-  not go yet is held on it, her way off it taken away (`#atEdge`); boats and rafts stop at it too, and `placeIsland`
-  keeps the island inside it. The AI runs for the edge only when it has no guns and too few hands to board (`RUN`),
+  not go yet is held on it, her way off it taken away (`#atEdge`); boats and rafts stop at it too, and `placeIsland` and
+  `placeIsles` keep the land inside it. The AI runs for the edge only when it has no guns and too few hands to board (`RUN`),
   and otherwise keeps well clear of it (`keepOff`: `KEEP_OUT`, `STAY`, and `ENTER` for a move that would carry her
   off). `#drawEdge` draws it the whole battle, over sea and land: a dark wash beyond, a dashed line, and **Escape**
   just inside each edge in sight.
@@ -505,8 +505,12 @@ code is expected to match it.
   `SQUADRON_MAX` (16) a side and each side its own number, checked by `savedDesign`, named in `SHIP_NAMES` and chosen
   in the shipyard screen, `picker.js` via `ui.showShips` and `game.#pickShips`, opened from the Muster screen: a
   squadron's list, a row a ship, with − and + and **Make every ship**, and a ship's card; `weather`, `'day'` or
-  `'night'`; `wind`, on or off; `terrain`, whether an island lies off the battle; and `chart`, the next battle's
-  island, `{ code, kept }`, rolled afresh after each battle unless the player typed it) comes from the Muster for Battle
+  `'night'`; `wind`, on or off; `terrain`, what lies about the battle (`'shoals'`, the default, open sea with the
+  chart's shoals alone, `'island'` or `'islands'`, `KINDS` in `chart.js`, every one with the code's shoals, or
+  `'deep'`, nothing at all and no chart, `TERRAINS` in `game.js`; the old `true` reads as `'island'` and the old
+  `false`, open sea from before there were shoals, as `'shoals'`; the Muster screen's terrain button turns through
+  them, its words in `SAYS`; `layLand` gives null where nothing found room);
+  and `chart`, the next battle's land, `{ code, kept }`, rolled afresh after each battle unless the player typed it) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (her design's, `new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.sailHands`, which scales with it. `board.strikeAt` doesn't: it's `CREW.strikeFrac` of her
@@ -563,38 +567,91 @@ code is expected to match it.
   rather than as pixel art), so they cost three fills a frame.
 * **Terrain.** How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
   water over the land, rock, performance, and what the owner turned down) is in `TERRAIN.md`: read it before drawing
-  any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`. The island
-  (`settings.terrain`) comes from its **chart code** (`game.chartCode`, `settings.chart`): `recipeOf(code)` turns it,
+  any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`. Land never hides a
+  ship: every ship afloat is always seen, and land only stops shot and hulls. The land
+  (`settings.terrain`) comes from its **chart code** (`game.chartCode`, `settings.chart`) read as a kind of map
+  (`game.chartKind`, `KINDS`: one `island`, or a sea of `islands`; `recipesOf(code, kind)`, one recipe an island).
+  One island's recipe is `recipeOf(code)`; a sea of them has three to five (`ISLES`, their number from the `isles`
+  stream), each made by the same `islandRecipe` in a smaller `FORMS.isle` from streams of its own (`isle1:shape`...),
+  so every code made before keeps its one island bit for bit. `recipeOf(code)` turns it,
   through runs of numbers of its own (`seeded`, `streamOf(code, feature)` in `util.js`, never `Math.random`), into a
   recipe (the bank's `lobes`: a main swell, arms, bays and cays; how ragged the coast; how thick the rocks; the
   painter's seeds), checked and redrawn until it makes a fair island, so a code is the same island in any browser:
   keep it so (no `Math.exp`, trigonometry or `Math.hypot` deciding anything in a new recipe; a new feature draws from
   a stream of its own, and a change that alters old codes' islands bumps `CHART_VERSION`). The code also lays out the
-  field (`game.placing`: the bearing the zones lie on, then `placeIsland`) and the wind (`windOf`, its own stream),
+  field (`game.placing`: the bearing the zones lie on, then `placeIsland`, or `placeIsles` for a sea of them: the
+  first beside the battle as one island is, the rest scattered near the fighting, then further out, each clear of
+  the zones, inside the map's edge and `PASSAGE` from the others, or left out with no room; then the shoals,
+  `placeShoals`) and the wind (`windOf`, its own stream),
   so it's the same battle to fight again. Batteries ashore, when they come, are forces, not terrain: never part of the
   recipe or the code (`PLANS/terrain.md`).
   `CLASSIC` is the first island as a recipe (`surveyOf()` with no code), kept to prove changes leave it bit for bit
   the same. The island is two things. **The rules' island** (`chart.js`, `TERRAIN` in `config.js`): a `Survey`
-  (`surveyOf(code)`, the last two kept) holds its heights (`chart`, a grid every unit, 20 to 90 ms), its rocks
+  (`surveysOf(code, kind)`, a list, the last two charts kept; `surveyOf(code)` the one island's) holds its heights (`chart`, a grid every unit, 20 to 90 ms), its rocks
   (`rocks`: awash and skerries, each an ellipse with a height) and a coarse distance-to-land field (`field`), in its
   own frame (`bounds`, fitted to it); `placeIsland` lays it clear of every deployment zone and inside the map's edge, and an
   `Island` (`game.island`,
-  `combat.land`, `boarding.land`) answers in world units: `height`, `top` (how high what stands there rises, for
+  `combat.land`, `boarding.land`; for a sea of them an `Archipelago` of `Island`s, `isles`, answering the same
+  questions from those near, so nothing that asks the land knows how many there are) answers in world units: `height`, `top` (how high what stands there rises, for
   shot: the beach, the jungle from `woodFrom`, a rock), `ground`, `screened` (land higher than a muzzle between two
   points), `touches`/`touch` (where a hull lies on the land or a rock, and the way off). `Combat.#ashore` (after
   `#collisions`, and again after `#keepApart` with no blows) puts a ship back in the water, takes off her way into
   the land (`bringTo`, `shareMomentum`'s half for one ship) and, on a fresh blow (`contacts` key `'shore'`), stoves
   her in as a ram from a hull of endless weight (`TERRAIN.give`, by `rock` or `sand`): event `ashore`. While
-  `contacts` has `'shore'` she can warp her head round at `turnAtMinSpeed` (`Ship.step`). A ball lower than
+  `contacts` has `'shore'` she can warp her head round at `turnAtMinSpeed` (`Ship.step`). **The shallows**
+  (`DRAUGHT`, `GROUND`): below the waterline the chart's height is the depth (`depth`: Infinity off the chart;
+  `bottom`, 'rock' where the coral grows thick or about a skerry's foot, `TERRAIN.skerryFoot`, else 'sand'). Every
+  hull draws one of three classes (`draught` on the hull, `stats.draught`), always (`ship.draught`: nothing she
+  carries or heaves over changes it, so each painted line means one class), except that sunk as far as she'll go
+  (her hold full, or `resting` above `GROUND.refloat` of it) she reaches down to the next line out (`LINES`, the
+  last `DRAUGHT.bank`). `Combat.#ground`
+  (after the first `#ashore`; skipped where `far` for her draught) sets `ship.ground` from `sounding` (`chart.js`:
+  the depth under five points of her keel and the rocks awash under her hull, `awashUnder`; rocks awash are under a
+  keel, not walls, so `touches` skips them): the worst point, `share` (how far onto it along her keel, what holds
+  her), `grip` (with the rocks, what stops her) and `ahead` (deeper water ahead of her stem). A fresh touch is an
+  `aground` event, holing her on rock as `#ashore` does and straining her seams on sand only above `GROUND.hurt`.
+  `Ship.#onBottom` caps her way (`groundWay`, falling by `GROUND.brake` × `grip`) but lets her creep toward deeper
+  water, and `Ship.step` lets her warp round, by her `freedom` (1 less `share`, never below `GROUND.least` for the
+  bottom, × `GROUND.oars` on oars; none `settled`): she always gets off in the end, and heaving guns has nothing to
+  do with it. A full hold with `ground` set (at that deeper draught) is `settled` (`#founders` in `#fate`: no
+  sinking, `ship.resting` and event `settled`; her `mass` is then past giving, `SETTLED_MASS`, so every ram and line
+  moves only the other ship); pumped down to `GROUND.refloat`, she floats at her own draught. The AI keeps off water too shallow for her by fields of its own
+  (`Survey.fieldFor(draught)`, `clearance(x, y, draught)`, `far`/`boxFor` by draught, rounded up to
+  `TERRAIN.sounding`, `soundingOf`), each pilot too (`pilotOf(land, draught)`, by her class); aground, its plans
+  don't go as plotted, so it orders her round toward the deepest water a length off and on (`workOff`). The plotted course turns gold where `sounding` finds bottom,
+  and while planning `#draw` has `Land.drawSoundings` stroke the planner's class's line (`map.soundings`, traced
+  once a class by `contours` in `buildMap`; `SOUNDING` in `land.js`: faint dashed gold, smooth like the course).
+  `land.js` paints the bank's bands stepping at the three draughts (`water`). A ball lower than
   `top` strikes it (`landHit`, with `ground`); `#chooseAim` and `#atBoats` skip a line `screened`, and `arcTarget`/
   `bears` take the island too. The AI (`island` in `planEnemyMove`, `memo.island`) scores sea room (`seaRoom`:
-  ashore, near, and a second look for a move that leaves no way off) and passes it to `shotValue`. Boats pull round
-  it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch (`setPlan`'s `land`).
-  **The painted island** is `land.js`: made from the same survey at first need (`buildMap`, a step at a time
-  between frames; kept by the survey's `key`, handing its tile canvases on to the next island; `onRelight` drops it;
+  ashore, near, a second look for a move that leaves no way off, and `embay`, lying without steerage way with the
+  land close ahead) and passes it to `shotValue`. **The way round** (`navigate.js`, `NAV`): `pilotOf(land)`, made
+  at first need for each battle's land (`memo.pilot`), marks the map's squares within `NAV.room` of land foul (the
+  sea room the captains keep, so the way round is one they'll sail; dearer within `berth` beyond, so it gives the
+  land a wide berth) and spreads fields over the rest (`toward(place)`, the last `kept` by square; `toEdge`, once).
+  `sailingDistance` is the straight line wherever `clear` (on open water always, so duels there reckon as before),
+  else the field's. `evaluate` reads it through `apartAsSailed`, which, with land between them or out of range,
+  adds `WAY_AIM` a radian off the way to him (down the field, or at him) and `WAY_STEERAGE` a unit short of
+  steerage way, as a ship lining up does: lying stopped with the way astern, she'd never come round. The hunt,
+  `closeWith` and `alongside` read `sailingDistance` too, and the run for the edge (and a peaceable ship's lean)
+  `sailToEdge`. Boats pull round
+  it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch or ground (`setPlan`'s `land`).
+  **The painted island** is `land.js`: each island made from its survey at first need (`buildMap`, a step at a
+  time between frames; kept by the survey's `key` while in play, `keepOnly`; `onRelight` drops them; a `Land` draws
+  one island or a sea of them, its `isles`, and their tiles share one `pool`, `TILES_KEPT` for all of them together;
   the trees and rocks, `spritesOf`, are painted once a light for every island), and drawn over the sea through a camera shifted into its
-  frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. Shoals, draught and
-  grounding (stage 2 of the plan) aren't built: the hard edge is the waterline and the rocks.
+  frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. **Shoals**
+  (`CHART_VERSION` 4): every chart code also lays one to three shoals with no land (`shoalsOf`, `SHOALS`; each an
+  island's recipe, a broad bank, `bankLobes`, or by its `form` stream a long bar, `barLobes`, a curved chain of narrow
+  swells in pieces of a few with a gap between, each gap checked to leave a `channel` deeper than any draught by
+  `clear`, `gapsClear`, else redrawn; all lying near the chart's `set`, from its `shoals:set` stream, `turned` off it
+  by up to `veer`/`veerBar`; raised to stand from a sea floor `foot` deep, below `OPEN` so its bank ends, sunk so its crest lies `crest`
+  deep, `under` capping it below the surface, from runs of their own, `shoal1:shape`...; `surveysOf(code, 'shoals')`), placed by `placeShoals` (stream
+  `shoals:place`, so the islands lie where they did) clear of the zones and `SHOAL_PASSAGE` of water deeper than any
+  draught from every other bank, so every ship has a way through. `layLand` lays the land and shoals for `game.js`
+  (an `Archipelago` whenever there's more than one); a shoal is simply an island with no land (no coast, trees or
+  granite, its box for draught 0 empty), so everything else takes it as it is. Kedging and towing (deferred) aren't
+  built.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
   `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
   of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a
@@ -720,6 +777,16 @@ There is no test suite. Check changes in two ways.
      half the time, a sloop 1 in 3 and a frigate 1 in 4 (30 duels each), and a fluyt from a sloop always and from a
      frigate 9 times in 10 (with the old escape zones the frigate ran her down, in about 40 turns); a gunboat can't
      catch a fluyt. Two peaceable ships never fight, so such a battle is never decided;
+   * among a sea of islands (frigates, AI against AI, a chart a battle): a duel lasts about 25 turns, against
+     about 26 on open sea (in that harness) and 26 by one island, and about 1 in 18 is still undecided after 60 turns,
+     as on open sea (1 in 14 there: two battered ships out of range). Before the way round (`navigate.js`) it was 29
+     turns and 1 in 6, both ships whole with an island between them, or one lying stopped with her head to the
+     land. Eight a side, about 40–50 turns (60, all undecided, before). Planning a turn for 16 ships among islands
+     costs no more than before (a field is about 4 ms on a desktop). No ship stays wedged, a ship strikes the shore
+     only now and then, and a sim step costs no more. With the shallows, which keep a deep ship further off (her own
+     fields by draught), about the same (25–28 turns, 1 in 15 to 20 undecided); the AI takes the ground in about 1
+     duel in 30 and never settles, and a sim step costs about 5% more among islands (nothing on open sea, where a
+     seeded run is unchanged);
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
      (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a
      unit inside it); passing head to head at 8 each (16 a second), every time, at about 20; at 12 each (24 a
