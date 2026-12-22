@@ -1033,6 +1033,23 @@ body.two[data-stage="review"] #btn-go {
   cursor: pointer;
 }
 
+/* On to the ship before or after her. */
+.deck-step {
+  flex: 0 0 40px;
+  height: 44px;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+.deck-step[hidden] { display: none; }
+.deck-step:active { background: rgba(255, 255, 255, 0.24); }
+
 /* The ship on show: her name in her side's colour, underlined like the ring round her on the map. */
 .deck-title {
   flex: 1 1 auto;
@@ -1080,6 +1097,11 @@ body.two[data-stage="review"] #btn-go {
 }
 /* Scrolling, not squeezing: everything in it keeps its height. */
 .deck-main > * { flex-shrink: 0; }
+
+/* Her pictures beside a word, pixel art like the map's. */
+.ds-k .pix, .deck-more .pix { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -2px; }
+.deck-more .pix { width: 32px; height: 24px; margin: 0; }
+.ds-k .pix svg, .deck-more .pix svg { display: block; width: 100%; height: 100%; }
 
 /* The gauges. The hold across the top: a tank with the water in it (and a
    white mark where it stood when she last set sail), and under it her leaks
@@ -1208,18 +1230,44 @@ body.two[data-stage="review"] #btn-go {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
 
-/* Guns: a tile each, port row above starboard, bow to the right, across the panel, and her bow guns
-   (if any) a column each at the right. Each is the shot in her (or, dim, the shot she's loading) in a ring
+/* Guns: a tile each, port row above starboard, bow to the right, inside the outline of a ship from above, her bow
+   guns (if any) in the narrowing of her bows. Each is the shot in her (or, dim, the shot she's loading) in a ring
    that fills in her side's colour as she loads, with a badge of the seconds left; gold while she draws one
-   shot to load the other; a red cross once dismounted. A ship with many guns has smaller rings. */
+   shot to load the other; a red cross once dismounted. The same size on every ship; only the longest shrinks a little on
+   a small phone. */
 .guns {
+  --cols: 5;
+  --bows: 0;
+  --prow: 34px; /* her stem, ahead of her foremost guns */
+  --cell: min(36px, calc((min(480px, 100vw - 16px) - 80px) / var(--cols)));
+  --shoulder: calc(var(--bows) * var(--cell) + var(--prow));
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
-  gap: 4px 6px;
-  align-self: stretch;
-  /* Room for the badges, which stand proud of each ring's corner. */
-  padding-top: 3px;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  grid-template-rows: 38px 38px;
+  align-self: center;
+  min-width: 170px;
+  justify-content: center;
+  padding: 4px var(--prow) 4px 10px;
 }
+.gun-hull {
+  position: absolute;
+  inset: 0 var(--shoulder) 0 0;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  border-right: 0;
+  border-radius: 7px 0 0 7px / 14px 0 0 14px;
+  pointer-events: none;
+}
+.gun-hull svg {
+  position: absolute;
+  left: 100%;
+  top: -2px;
+  width: var(--shoulder);
+  height: calc(100% + 4px);
+  overflow: visible;
+}
+.gun-hull path { fill: none; stroke: rgba(255, 255, 255, 0.8); stroke-width: 2px; }
+.gun-none { position: absolute; inset: 0 var(--prow) 0 10px; display: grid; place-items: center; font-size: 15px; color: var(--ink-dim); }
 .gun {
   --side: var(--port);
   --f: 0;
@@ -1234,6 +1282,9 @@ body.two[data-stage="review"] #btn-go {
   padding: 0;
   cursor: default;
 }
+/* A pair of bow guns stands a little closer together, as her bows draw in. */
+.gun.larboard { top: 3px; }
+.gun.starboard-bow { top: -3px; }
 .guns.can .gun:not(.over):not(.heave) { cursor: pointer; }
 .gun.starboard { --side: var(--starboard); }
 .gun.bow { --side: #f2ecd8; }
@@ -1241,7 +1292,7 @@ body.two[data-stage="review"] #btn-go {
   position: relative;
   display: grid;
   place-items: center;
-  width: min(40px, 100%);
+  width: min(28px, 100%);
   aspect-ratio: 1;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.3);
@@ -1254,8 +1305,8 @@ body.two[data-stage="review"] #btn-go {
   inset: 0;
   border-radius: 50%;
   background: conic-gradient(var(--side) calc(var(--f) * 1turn), rgba(255, 255, 255, 0.16) 0);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px));
 }
 .gun.swap .gun-ring::before { background: conic-gradient(var(--gold) calc(var(--f) * 1turn), rgba(255, 255, 255, 0.16) 0); }
 .gun.lost .gun-ring { background: rgba(0, 0, 0, 0.45); }
@@ -1296,14 +1347,15 @@ body.two[data-stage="review"] #btn-go {
   background: rgba(255, 255, 255, 0.1);
 }
 .heave-btns .heave-yes { flex-grow: 2; background: rgba(255, 207, 90, 0.22); color: var(--gold); }
-.gun-ico { display: block; width: 80%; aspect-ratio: 1; }
+.gun-ico { display: block; width: 16px; height: 16px; }
 .gun-ico svg { display: block; width: 100%; height: 100%; }
 .gun.empty .gun-ico { opacity: 0.35; }
 .gun.empty.unknown .gun-ico { opacity: 0.6; }
 .gun-t {
   position: absolute;
-  top: -4px;
-  right: max(-8px, calc(50% - 30px)); /* off the ring's corner, and no further out than the gaps allow when the rings are small */
+  top: -1px;
+  right: -4px; /* off the ring's corner */
+  z-index: 1;
   min-width: 20px;
   padding: 0 3px;
   border-radius: 9px;
@@ -1509,7 +1561,8 @@ body.two[data-stage="review"] #btn-go {
   color: #10181e;
   background: var(--gold);
 }
-.do-ico { flex: 0 0 auto; font-size: 20px; }
+.do-ico { flex: 0 0 32px; width: 32px; height: 32px; }
+.do-ico svg { display: block; width: 100%; height: 100%; }
 .do-text {
   flex: 1 1 0;
   min-width: 0;
@@ -1574,11 +1627,7 @@ body.two[data-stage="review"] #btn-go {
 @media (max-width: 560px) {
   #deck-panel { --panel-top: 50px; }
   body.deck-open .card { visibility: hidden; }
-  /* ...so the wind's arrow, which hangs under the enemy's card, comes up into the panel's head. */
-  .deck-wind:not([hidden]) { display: block; }
 }
-.deck-wind { display: none; flex: 0 0 34px; width: 34px; height: 34px; }
-.deck-wind svg { display: block; width: 100%; height: 100%; }
 /* On a bigger screen it opens in the middle of it: centred across, and up and down in the sea
    between the cards and the buttons, which it never covers. */
 @media (min-width: 561px) {
@@ -1919,7 +1968,9 @@ body.title #deck-panel { display: none; }
 
 /* ---- Fleets and the robot captain ---- */
 
-/* Beside her name on the condition panel: hand her to the robot captain, and the fleets. */
+/* Beside the crew orders on the condition panel: hand her to the robot captain, and the fleets. */
+.deck-acts { display: flex; gap: 6px; }
+.deck-acts .deck-more { flex: 1 1 auto; }
 .deck-btn {
   flex: 0 0 44px;
   width: 44px;

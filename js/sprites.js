@@ -38,8 +38,15 @@ let R = RAMPS; // the ramps being painted with
 const SHIP_CELL = Object.freeze({ w: 232, h: 112, ox: 116, oy: 56 });
 /** The frigate's rig's picture: the three masts with their yards, sails and braces. */
 const RIG_CELL = Object.freeze({ w: 132, h: 84, ox: 75, oy: 42 });
-/** How many forms' pictures are kept at once; the one longest undrawn is let go to make room (a battle has at most six). */
+/**
+ * How many forms' pictures are kept at once: past that, any not drawn for
+ * `LOOKS_IDLE` milliseconds are let go. A battle may have more forms than
+ * that about (every hull at every length), and one still being drawn is never
+ * let go, or a big mixed fleet would have its pictures painted afresh every
+ * frame.
+ */
 const LOOKS_KEPT = 8;
+const LOOKS_IDLE = 5000;
 /** A gun, her muzzle toward +x, her trunnions at (ox, oy). */
 export const GUN_CELL = Object.freeze({ w: 16, h: 8, ox: 7, oy: 4 });
 /**
@@ -1050,6 +1057,7 @@ export function lookOf(plan, ramps = RAMPS) {
   if (look) {
     LOOKS.delete(plan.key);
     LOOKS.set(plan.key, look); // the last drawn last
+    look.drawn = performance.now();
     return look;
   }
   const t0 = performance.now();
@@ -1057,10 +1065,12 @@ export function lookOf(plan, ramps = RAMPS) {
   R = ramps;
   look = paintLook(plan);
   R = was;
-  look.ms = performance.now() - t0;
+  look.drawn = performance.now();
+  look.ms = look.drawn - t0;
   LOOKS.set(plan.key, look);
   while (LOOKS.size > LOOKS_KEPT) {
     const [key, old] = LOOKS.entries().next().value;
+    if (look.drawn - old.drawn < LOOKS_IDLE) break;
     drop(old);
     LOOKS.delete(key);
   }

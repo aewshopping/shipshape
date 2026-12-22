@@ -81,7 +81,10 @@ code is expected to match it.
   off whatever he was doing. The captain is one of the hands `#assign` shares out (in `crewByDuty` at
   whatever he's doing), but never takes a boarding party's slot, and never goes in a transfer. Kept above the pumps
   by the captain, the helm stays there when she founders (`#foundering`). `HELM` in `config.js` places the wheel.
-  `Combat` emits `captain` when he falls and `helm` whenever the wheel is left unmanned.
+  `Combat` emits `captain` when he falls and `helm` whenever the wheel is left unmanned (`wrecked` when it's shot away).
+  A ball or ram that goes by the wheel may smash it, as it does a pump (`#wreckHelmAlong`; `helm.working` false, so
+  `hand` stays null and she can't steer): the nearest hand but the captain drops what he's at and mends it as a
+  carpenter (slot `hr`, duty `helm`, `HELM.repair`), while whoever had it waits by it.
 * **Pixel art, baked once.** Everything on the map is pixel art in the colours of `palette.js` (ramps, dark to
   light, added to freely; no half-transparent pixels, and no outlines). Every picture is painted once, at start-up, into a few sheets
   (`bake` in `sprites.js`, `bakeCrew` in `crewArt.js`, about a third of a second on a desktop; each other form of ship's
@@ -106,7 +109,7 @@ code is expected to match it.
 * **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above at the map's scale
   (`shipView.js`) from the sheets in `ART` (what every ship shares: guns, holes, colours, smoke) and her form's own,
   `lookOf(ship.plan)` (a look: her deck, rig, shadows, floods and fallen masts, painted to her plan at first need,
-  kept by `plan.key`, at most `LOOKS_KEPT`, the frigate's with the rest at start-up). Each is drawn to her plan's
+  kept by `plan.key`, past `LOOKS_KEPT` only while they're still being drawn, the frigate's with the rest at start-up). Each is drawn to her plan's
   lines (`plan.halfWidth`), and the painters take the plan (`P`): her deck (`deckAt` in `sprites.js`: planking, the quarterdeck and forecastle paler, a step up, with ladders at each
   break, rail in her side's colour, gunports, the open hatch with its stair and the grating, pumps, the foot of the
   wheel and the binnacle, figurehead, lantern) for her sun bin, then the water over her deck as her hold fills (four
@@ -154,12 +157,16 @@ code is expected to match it.
   behind rank from the rail facing the enemy across her deck, `#railSpots`; packed closer on a deck too small), so
   moved up it starves the duties below it too. Hands are dealt out once, from the head of the list down, and never
   go back up it: whichever of these two stands higher takes everyone left there, and a duty below both gets nobody
-  (with no enemy to face, the muskets offer no posts and the hands pass on down).
+  (with no enemy within `MUSKET.standTo` of musket shot, `Ship#musketRail`, the muskets offer no posts and the hands
+  pass on down: to the swabbers and the bailers).
 * **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
-  card turns it), headed by her name, her kind (`classOf`, `setNames`), her speed in knots (`knotsOf`, `KNOT`) and,
-  on a phone where the panel hides the cards, the wind's arrow (`.deck-wind`), and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
+  card turns it), headed by her name, her kind (`classOf`, `setNames`), her speed in knots (`knotsOf`, `KNOT`), between
+  two arrows that step through the ships that may be shown (`onStep`, `game.#stepShip`: yours, then the enemy's; it
+  takes yours in hand, and never moves the camera), and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
   her last sailing, `game.waterMarks`, and a single bar of leaks against pumps, a block for each open leak from the
-  left and each manned pump from the right, `#flow`; hands with her striking mark; a bar a mast; across the panel above them a tile a gun, `#guns`: its shot from
+  left and each manned pump from the right, `#flow`; hands with her striking mark; a bar a mast; across the panel above them a tile a gun, all one size, `#guns`, laid out on
+  the outline of a ship (`HULL_OUTLINE`: any ship, not her own plan). Sister ships share a cached plan, so a tile finds
+  its gun by its `id` on the ship now shown, never by the gun it was made with. Each shows its shot from
   `SHOT_ICONS`, a reload ring and the seconds from `board.loadLeft`, a red cross, `DISMOUNTED`, once dismounted, and
   on a ship whose orders the viewer can't see, `can` null, only what's in it, never her chosen shot: `UNKNOWN`, a question mark, while it loads), at
   most one warning, the button to the crew orders (▲/▼ per duty, Reset), and the repairs under way (`#repairs`: a
@@ -172,7 +179,9 @@ code is expected to match it.
   (`boarding.js`, as if repelling at home) and `c.kills`. On a wide screen it floats in the middle of the sea between
   the cards and the buttons, and the camera doesn't pad for it. `deck.orders.can(ship)` in `game.js` says who may see
   or change them (`'edit'` only for the planner, `'view'` for any other ship afloat, the enemy's too) and
-  `deck.orders.own(ship)` whether they're the viewer's own side's, for the note under them. Keep it up to date by changing only what changed in the page. `game.#drawRings` rings the ship it
+  `deck.orders.own(ship)` whether they're the viewer's own side's, for the note under them. Turning to another ship or
+  leaving the crew orders folds the lists of men (`#foldAll`), and `game.js` closes the panel as the ships sail and
+  again as a turn's planning begins, so no turn starts with it open. Keep it up to date by changing only what changed in the page. `game.#drawRings` rings the ship it
   shows on the map (and in a fleet action each card's ship), with `drawShownRing` from `overlay.js`.
 * **Names and kills.** `names.js` (`nameCrew`, called by `Ship`) gives every man a name for the voyage, of the
   age of sail and of any length (a few of them jokes), British for the player's side and French for the enemy's,
@@ -256,12 +265,13 @@ code is expected to match it.
   after the helm wherever the duty stands). A fallen jury mast hangs over her side (drawn by `#wrecks` until `m.cut`)
   until up to `CUT_AWAY.crew` swabbers (a partial group, `addSome`, at `#cutterSpot` along the rail it fell to) give
   it `m.cutWork` man-seconds (`#cutAway`, `m.cutting`); then `m.cut`, `board.overboard`++ (so `lightened` takes its
-  spars' weight, `stats.spars` by its `area`) and a `cutAway` notice (splashes). Bailing (`BAIL`): `board.bailOn` from
-  over `BAIL.from` full until below `BAIL.until` (a boat with no pump: from `open`, until below it by `slack`); `#assign` then offers a place for every man (`#bailSpots`, along
-  both rails from her middle, then rows further in, each its own target with `bail` set); each man there adds his fitness to `board.bailers`
+  spars' weight, `stats.spars` by its `area`) and a `cutAway` notice (splashes).
+* **Bailers** (`BAIL`, duty `bailers`, below the muskets and the swabbers): a duty like any other, with no rule that
+  calls all hands to it. `board.bailOn` from over `BAIL.from` full (a trace) until below `BAIL.until`; `#assign` then offers a place for every man (`#bailSpots`, along
+  both rails from her middle, then rows further in, each its own target); each man there adds his fitness to `board.bailers`
   (reset every step), and `board.pumping` includes `bailing` (`bailers × BAIL.rate`), so the water, the panel's flow
-  bar (one `bail` block) and the AI all count it. The AI puts the swabbers among its saving duties when sinking. A
-  hull with no pump (the rowing boat) starts bailing from `BAIL.open` instead.
+  bar (one `bail` block) and the AI all count it. The AI puts the bailers among its saving duties once she's
+  `AI_DUTIES.bailWater` full, or has no pump.
 * **Oars** (`OARS` in `config.js`). A galley or gunboat has `plan.benches` (an oar each, the middle pair first) and
   `stats.rowers`, the men she was built to row with. The `oars` duty puts a `rower` at each bench a pair at a time;
   `board.rowing` sums the fitness of those at them, and `ship.rowFrac` is that against her rowers. Her speed is
@@ -692,8 +702,8 @@ code is expected to match it.
   `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
   (`.ammo-btn.<kind>`), the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
   and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
-* **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES` and
-  `DUTY_INFO` in `deckView.js`), the work in `#work`, its pose in `shipArt.js` `#pose`, then the README.
+* **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES`,
+  `DUTY_NAMES` in `deckView.js` and `DUTY_ICONS` in `icons.js`, a picture you draw), the work in `#work`, its pose in `shipArt.js` `#pose`, then the README.
 * **A new boarding rule:** numbers in `GRAPPLE`/`MELEE`/`RAFT` (`config.js`), the logic in `boarding.js`, any new
   slots in `#assign`, the pose in `shipArt.js`, the pop-up in `game.js` `#handleEvents`, the AI's `planBoarding`,
   then the README's **Boarding** section.

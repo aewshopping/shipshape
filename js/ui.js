@@ -61,9 +61,7 @@ export class UI {
     this.meterNeedle = this.meter.querySelector('.meter-needle');
     this.meterNumber = this.meter.querySelector('.meter-turn');
     this.meterVerdict = $('.meter-verdict');
-    // The wind's arrow under the enemy's card, and its twin in the condition panel's head for when the panel
-    // takes the cards' place on a phone.
-    this.windMarks = [$('.wind-mark'), $('.deck-wind')];
+    this.windMark = $('.wind-mark'); // the wind's arrow under the enemy's card
     this.meterTurn = 'Turn 1';
     this.meterSays = 'The battle hangs even';
     this.go = $('#btn-go');
@@ -760,13 +758,11 @@ export class UI {
    * arrow flies the other way. Null, with no wind, hides it.
    */
   setWind(from) {
-    for (const mark of this.windMarks) {
-      mark.hidden = from == null;
-      if (from == null) continue;
-      mark.innerHTML = windArrow(from + Math.PI);
-      const quarter = ['the right', 'the lower right', 'below', 'the lower left', 'the left', 'the upper left', 'above', 'the upper right'];
-      mark.setAttribute('aria-label', `The wind blows from ${quarter[((Math.round(from / (Math.PI / 4)) % 8) + 8) % 8]}`);
-    }
+    this.windMark.hidden = from == null;
+    if (from == null) return;
+    this.windMark.innerHTML = windArrow(from + Math.PI);
+    const quarter = ['the right', 'the lower right', 'below', 'the lower left', 'the left', 'the upper left', 'above', 'the upper right'];
+    this.windMark.setAttribute('aria-label', `The wind blows from ${quarter[((Math.round(from / (Math.PI / 4)) % 8) + 8) % 8]}`);
   }
 
   /** The gauge's label: the verdict if the battle's decided, the turn, then how the battle stands. */

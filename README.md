@@ -67,7 +67,7 @@ Controls work with touch, mouse or pen.
   show that ship, the wide one to open her condition panel. With more than four ships, the card shows only the ship
   on show and a button with their number: tap it for a list of them all, and tap one to show her. On the map, sights in her side's colour (blue yours, red
   the enemy's) ring each card's ship on show, so you can see which ship is which.
-* **Fleets.** With two ships or more, the fleets button beside a ship's name on her condition panel (a picture of three ships) opens the fleet
+* **Fleets.** With two ships or more, the fleets button beside **Crew orders** on a ship's condition panel (a picture of three ships) opens the fleet
   card: drag a ship (or tap her, then her place) into a fleet's **Flagship** place or the line **Following her**.
   A flagship and one more make a fleet; **+ Add a fleet** makes room for another, if you have two more ships. Tap any ship of a fleet and you plot
   the flagship's course with the gold ring; the others follow in line astern of her, half a ship's length apart,
@@ -79,7 +79,7 @@ Controls work with touch, mouse or pen.
   than the slowest of her fleet can. Each ship keeps her own
   guns, shot and crew orders. **Dissolve the fleet** sends them sailing alone again. If the flagship is lost, the
   next ship astern leads. A fleet's tabs on the card stand side by side, flagship first, outlined in gold.
-* **Left to her captain.** The ship's-wheel button beside a ship's name on her condition panel leaves her to her
+* **Left to her captain.** The ship's-wheel button beside **Crew orders** on a ship's condition panel leaves her to her
   captain's discretion: the computer sails and fights her for you, deciding as you set sail, once you've given your
   other ships their orders, and knowing only what you know. She has no gold ring and no orders to give ("Captain has
   the wheel"), and her shot buttons lose their red and green. Tap the button again to take her back at any time. In
@@ -326,15 +326,15 @@ Each ship's card shows her name and the **Water** in her hold: **+** rising, **+
 winning. A small water bar also floats over each ship. As each turn ends, what a ship suffered in it rises over her
 for a few seconds: men killed, guns dismounted, holes opened and the share of her sails lost (only what happened). Tap a card (or **S**) to open her condition panel:
 
-* Her name and what sort of ship she is head the panel, with her speed in knots (and, on a phone, where the cards
-  give way to the panel, the wind's arrow); bold sights ring her on the map.
+* Her name and what sort of ship she is head the panel, with her speed in knots; bold sights ring her on the map.
+  **‹** and **›** turn to the next ship and take her in hand, leaving the view where it is.
 * **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right, and one for
   her bailers), so you can see what each leak lets in and each pump clears: whichever is past the middle mark is winning.
 * **Crew**: the hands fit to fight on her deck, and a bar of them against her complement; the gold mark is where she
   strikes.
-* **Guns**: one for each gun, port (red) above starboard (green), bow to the right, and any guns in her bow in a
-  column of their own at the right: the shot it's loaded with in a full
+* **Guns**: one for each gun on a plan of a ship, port (red) above starboard (green), bow to the right, and any guns
+  in her bow (white) in the bow of it: the shot it's loaded with in a full
   ring, or, while it loads, the shot going in (dim) with the seconds left, its ring filling as it goes (gold while
   the crew draw one shot to load another). A red cross is a dismounted gun; a gold arrow into the sea, one ordered
   over the side (its ring filling as the swabbers shove it); just the sea, one gone. Tap one of yours while you plan
@@ -355,8 +355,8 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   the surgeons can still save) in a ring that fills as the work goes on, with a badge for the seconds of work left at the pace of the
   hands at it; dim, with no badge, while nobody is. The panel scrolls when there are many.
 
-To see another ship, tap her card (on a phone, close the panel first: it covers the cards). The panel stays open
-while the turn plays out; on a big screen it opens in the middle. Tap ✕ or press **Escape** to close it.
+To see another ship, tap **‹** or **›**, or her card. On a big screen the panel opens in the middle. Tap ✕ or press
+**Escape** to close it; it closes by itself when a turn ends, but you may open it again while the ships sail.
 
 ### On the map
 

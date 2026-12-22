@@ -255,6 +255,7 @@ export class Game {
       this.#refit();
     });
     this.ui.onShipTab((team, i) => this.#tabShip(this.tabShips[team][i]));
+    this.deck.onStep = (by) => this.#stepShip(by);
     this.deck.onClose = () => {
       this.ui.setSheetZoom(null);
       this.#refit();
@@ -1187,6 +1188,7 @@ export class Game {
 
   beginPlanning() {
     this.phase = 'planning';
+    this.deck.close(); // a new turn starts with a clear sea, whatever was open as the last was watched
     document.body.classList.remove('watching');
     for (const o of this.overlays.values()) {
       o.setReveal(false);
@@ -1575,6 +1577,38 @@ export class Game {
     this.idle = Infinity;
   }
 
+  /** Every ship that can be put on show: the player's side's, in the order of her card's tabs, then the enemy's. */
+  #showable() {
+    const list = [];
+    for (const team of ['player', 'enemy']) {
+      const tabs = this.tabShips[team];
+      for (const s of tabs.length ? tabs : [this.#featured(team)]) {
+        if (s && !this.#unseen(s) && !this.views[this.ships.indexOf(s)]?.gone) list.push(s);
+      }
+    }
+    return list;
+  }
+
+  /**
+   * The condition panel's arrows: on to the next ship (`by` 1) or back to the one before (-1), round and round both
+   * sides' ships. She's chosen as by her tab (taken in hand, if she's one of the planning captain's own), but the
+   * glass stays where it is.
+   */
+  #stepShip(by) {
+    if (this.phase === 'title' || this.curtain) return;
+    const list = this.#showable();
+    if (list.length < 2) return;
+    const at = list.indexOf(this.#featured(this.deck.team));
+    const ship = list[(at + by + list.length) % list.length];
+    if ((this.phase === 'planning' || this.phase === 'deploy') && ship.alive && ship.team === this.planTeam && !this.sheetOf) this.#takeOne(ship);
+    else this.selected[ship.team] = ship;
+    this.picked = ship;
+    this.ui.setSheetZoom(null);
+    this.#showNames();
+    this.deck.show(ship.team);
+    this.idle = Infinity;
+  }
+
   /** The captain at the screen has taken the helm: lift the handover screen. */
   #ready() {
     if (!this.curtain) return;
@@ -1589,6 +1623,7 @@ export class Game {
     this.input.cancel();
     this.picking = null;
     this.#closeSheet();
+    this.deck.close(); // the ships sail, or the next captain takes the helm, with a clear sea
     // His fleets follow their flagships, and the captains of ships left to them give theirs, knowing his.
     if (this.planTeam && this.fleetOf(this.planTeam).some((s) => s.alive)) {
       this.#planLines(this.planTeam);
@@ -2937,6 +2972,7 @@ export class Game {
     this.idle = 0;
     const t0 = performance.now();
     this.#draw(drawDt);
+    if (this.deck.isOpen) this.deck.setSteps(this.#showable().length > 1);
     if (this.phase !== 'title') this.deck.update({ player: this.#featured('player'), enemy: this.#featured('enemy') }, this.waterMarks);
     this.#adaptResolution(performance.now() - t0);
   }

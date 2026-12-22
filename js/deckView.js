@@ -26,7 +26,7 @@ import { DUTIES, HOLD, SURGEON, knotsOf } from './config.js';
 import { fitness, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome, crewByDuty } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST } from './icons.js';
+import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -48,29 +48,34 @@ function pumpName(b, p) {
   if (b.pumps.length === 1) return 'Pump';
   return `${pair ? (p.y < 0 ? 'Port ' : 'Starboard ') : ''}${fore ? 'fore' : 'after'} pump`.replace(/^./, (ch) => ch.toUpperCase());
 }
-/** Each duty in the crew orders: its icon and name. */
-const DUTY_INFO = {
-  helm: { icon: '☸️', name: 'Helm' },
-  pumps: { icon: '💧', name: 'Pumps' },
-  boarding: { icon: '⚔️', name: 'Boarding party' },
-  repel: { icon: '🛡️', name: 'Repel boarders' },
-  activeGuns: { icon: '💥', name: 'Active guns' },
-  idleGuns: { icon: '⚫', name: 'Idle guns' },
-  leaks: { icon: '🔨', name: 'Plug leaks' },
-  pumpRepair: { icon: '🛠️', name: 'Mend pumps' },
-  rigging: { icon: '⛵', name: 'Mend sails' },
-  swabbers: { icon: '🧹', name: 'Swabbers' },
-  bailers: { icon: '🪣', name: 'Bailers' },
-  oars: { icon: '🚣', name: 'Oars' },
-  surgeon: { icon: '🩺', name: 'Surgeons' },
-  muskets: { icon: '🎯', name: 'Muskets' },
-  idlers: { icon: '💤', name: 'Idlers' },
+/** Each duty in the crew orders, by name (its picture is in `DUTY_ICONS`). */
+const DUTY_NAMES = {
+  helm: 'Helm',
+  pumps: 'Pumps',
+  boarding: 'Boarding party',
+  repel: 'Repel boarders',
+  activeGuns: 'Active guns',
+  idleGuns: 'Idle guns',
+  leaks: 'Plug leaks',
+  pumpRepair: 'Mend pumps',
+  rigging: 'Mend sails',
+  swabbers: 'Swabbers',
+  bailers: 'Bailers',
+  oars: 'Oars',
+  surgeon: 'Surgeons',
+  muskets: 'Muskets',
+  idlers: 'Idlers',
   // Outside the captain's order: listed, without a place or arrows, only while anyone is at them.
-  grapple: { icon: '🪝', name: 'Grapples' },
-  transfer: { icon: '🛶', name: 'Going across' },
+  grapple: 'Grapples',
+  transfer: 'Going across',
 };
 /** The hands' work that stands outside the captain's order of duties, listed above it. */
 const EXTRA = ['grapple', 'transfer'];
+/**
+ * A ship from above, for the guns to stand in: a flat stern and straight sides, drawn by the span's own border, and
+ * this pointed bow at its right, stretched to the room there is.
+ */
+const HULL_OUTLINE = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 1C42 1 78 20 99 50C78 80 42 99 0 99" vector-effect="non-scaling-stroke"/></svg>';
 /** Each kind of repair: its picture and the colour its ring fills in. */
 const REPAIR = {
   hole: { icon: LEAK, ring: '#5ab4ff' },
@@ -145,6 +150,12 @@ export class DeckView {
     this.command = { can: () => null, robot: () => {}, fleets: () => null, move: () => '', dissolve: () => {}, add: () => '' };
     this.robotBtn = this.panel.querySelector('.deck-robot');
     this.fleetBtn = this.panel.querySelector('.deck-fleets');
+    const pictures = { LEAK, HAND, SAIL, TRUMPET };
+    for (const el of this.panel.querySelectorAll('[data-pix]')) el.innerHTML = pictures[el.dataset.pix];
+    this.steps = [...this.panel.querySelectorAll('.deck-step')];
+    // Set by the game: turn the panel to the ship before (-1) or after (1) the one on show.
+    this.onStep = null;
+    for (const el of this.steps) el.addEventListener('click', () => this.onStep?.(Number(el.dataset.by)));
     this.robotBtn.querySelector('.pix').innerHTML = WHEEL;
     this.fleetBtn.querySelector('.pix').innerHTML = FLEET_ICON;
     this.fleetBox = this.panel.querySelector('.deck-fleet');
@@ -231,6 +242,7 @@ export class DeckView {
     if (!this.isOpen) return;
     const ship = shown[this.team];
     if (!ship) return;
+    if (this.ship !== ship) this.#foldAll(); // another ship's card: no list left open from the last
     this.ship = ship;
     const cmd = this.command.can(ship);
     this.#head(cmd);
@@ -396,20 +408,28 @@ export class DeckView {
     const b = ship.board;
     const box = this.values.guns;
     if (this.gunTiles.length !== b.guns.length || this.gunPlan !== b.plan) {
-      // Her broadsides in two rows, aft to the left, and her bow guns at the right, each a column, port to starboard.
+      // Her broadsides in two rows, aft to the left, and her bow guns at the right in the narrowing of her bows: a
+      // pair abreast, port and starboard, and one on her keel ahead of them. All inside the outline of a ship from
+      // above, the same for every kind of her.
       this.gunPlan = b.plan;
       const per = b.plan.guns.length;
-      const bows = b.guns.filter((g) => g.side === 'bow').sort((p, q) => p.y - q.y);
-      box.style.setProperty('--cols', Math.max(1, per + bows.length));
+      const bows = b.guns.filter((g) => g.side === 'bow');
+      const flank = bows.some((g) => Math.abs(g.y) > 0.1) ? 1 : 0;
+      const ahead = bows.some((g) => Math.abs(g.y) <= 0.1) ? 1 : 0;
+      box.style.setProperty('--cols', per + flank + ahead);
+      box.style.setProperty('--bows', flank + ahead);
       const order = [...b.guns].sort((p, q) => (p.side === q.side ? p.x - q.x : p.side === 'port' ? -1 : 1));
       this.gunTiles = order.map((g) => {
         const el = document.createElement('button');
         el.type = 'button';
         el.className = `gun ${g.side}`;
-        el.addEventListener('click', () => this.#tapGun(g));
+        // Sister ships share a plan, and so these tiles: the gun tapped is the one there on the ship on show.
+        el.addEventListener('click', () => this.#tapGun(this.ship?.board.guns.find((q) => q.id === g.id)));
         if (g.side === 'bow') {
-          el.style.gridColumn = String(per + bows.indexOf(g) + 1);
-          el.style.gridRow = '1 / span 2';
+          const keel = Math.abs(g.y) <= 0.1;
+          el.style.gridColumn = String(per + (keel ? flank : 0) + 1);
+          el.style.gridRow = keel ? '1 / span 2' : g.y < 0 ? '1' : '2';
+          if (!keel) el.classList.add(g.y < 0 ? 'larboard' : 'starboard-bow');
         } else {
           el.style.gridColumn = String(g.index + 1);
           el.style.gridRow = g.side === 'port' ? '1' : '2';
@@ -417,10 +437,17 @@ export class DeckView {
         el.innerHTML = '<span class="gun-ring"><span class="gun-ico"></span></span><b class="gun-t"></b>';
         return { at: g.side + g.index, el, ico: el.querySelector('.gun-ico'), t: el.querySelector('.gun-t'), pic: null, state: '' };
       });
-      box.replaceChildren(...this.gunTiles.map((tile) => tile.el));
+      const hull = document.createElement('span');
+      hull.className = 'gun-hull';
+      hull.setAttribute('aria-hidden', 'true');
+      hull.innerHTML = HULL_OUTLINE;
+      const none = document.createElement('span');
+      none.className = 'gun-none';
+      none.textContent = 'No guns';
+      box.replaceChildren(hull, ...this.gunTiles.map((tile) => tile.el), ...(b.guns.length ? [] : [none]));
     }
     const W = b.weight;
-    const what = ship.bowOnly ? 'Her bow guns, port to starboard' : `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right`;
+    const what = !b.guns.length ? 'She carries no guns' : ship.bowOnly ? 'Her bow guns, port to starboard' : `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right`;
     const edit = this.orders.can(ship) === 'edit';
     const title = `${what}: the shot in each, or the seconds until it's loaded; a red cross is dismounted${edit ? '; tap one to heave her over the side' : ''}`;
     if (box.title !== title) box.title = title;
@@ -496,7 +523,7 @@ export class DeckView {
    */
   #tapGun(g) {
     const ship = this.ship;
-    if (!ship || this.orders.can(ship) !== 'edit' || !this.#heavable(ship, g)) return;
+    if (!ship || !g || this.orders.can(ship) !== 'edit' || !this.#heavable(ship, g)) return;
     if (ship.orders.heave.includes(g.id)) {
       this.orders.heave(ship, g, false);
       this.#asking(null);
@@ -654,6 +681,7 @@ export class DeckView {
   #openOrders(on) {
     if (this.sub === on) return;
     if (on) this.#openFleet(false);
+    else this.#foldAll();
     this.sub = on;
     this.main.classList.toggle('hidden', on || this.fleetOpen);
     this.ordersBox.classList.toggle('hidden', !on);
@@ -677,7 +705,7 @@ export class DeckView {
       return el;
     };
     for (const duty of [...EXTRA, ...DUTIES]) {
-      const info = DUTY_INFO[duty];
+      const label = DUTY_NAMES[duty];
       const extra = EXTRA.includes(duty);
       const li = document.createElement('li');
       li.className = 'do-row';
@@ -685,7 +713,7 @@ export class DeckView {
       num.className = 'do-num';
       const ico = document.createElement('span');
       ico.className = 'do-ico';
-      ico.textContent = info.icon;
+      ico.innerHTML = DUTY_ICONS[duty];
       ico.setAttribute('aria-hidden', 'true');
       const text = document.createElement('button');
       text.type = 'button';
@@ -694,12 +722,12 @@ export class DeckView {
       text.title = 'Show the hands at it';
       const name = document.createElement('span');
       name.className = 'do-name';
-      name.textContent = info.name;
+      name.textContent = label;
       const hands = document.createElement('span');
       hands.className = 'do-hands';
       text.append(name, hands);
-      const up = button(`Move ${info.name.toLowerCase()} up`, '▲', () => this.#move(duty, -1));
-      const down = button(`Move ${info.name.toLowerCase()} down`, '▼', () => this.#move(duty, 1));
+      const up = button(`Move ${label.toLowerCase()} up`, '▲', () => this.#move(duty, -1));
+      const down = button(`Move ${label.toLowerCase()} down`, '▼', () => this.#move(duty, 1));
       const men = document.createElement('ul');
       men.className = 'do-men hidden';
       if (extra) {
@@ -712,6 +740,16 @@ export class DeckView {
       text.addEventListener('click', () => this.#unfold(duty, row));
       this.duties.set(duty, row);
     }
+  }
+
+  /** Fold away every list of men left open under the duties. */
+  #foldAll() {
+    for (const duty of [...this.opened]) this.#unfold(duty, this.duties.get(duty));
+  }
+
+  /** Show or hide the arrows that turn the panel to the next ship: hidden with only one to show. */
+  setSteps(on) {
+    for (const el of this.steps) el.hidden = !on;
   }
 
   /** Show the men at a duty under its row, or fold them away. */
