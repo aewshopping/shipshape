@@ -560,7 +560,7 @@ export class Combat {
         this.boarding.abandon(s, ships, this.events, true);
         this.events.push({ type: 'abandoned', ship: s, x: s.x, y: s.y });
       }
-      if (!s.alive && !s.surrendered) continue;
+      if (!s.alive && !s.surrendered && !(s.board.blaze && !s.sinking && !s.escaped)) continue; // (taken and afire, her fire is still told of)
       // Her surgeons' work: a man brought round, or a body over the side.
       for (const n of s.board.notices.splice(0)) {
         const w = toWorld(s, n.x, n.y);
@@ -568,7 +568,7 @@ export class Combat {
       }
       // Struck, her people still pump and plug; but if the sea beats them she goes down all the same.
       if (!s.alive) {
-        if (this.#founders(s)) {
+        if (s.surrendered && this.#founders(s)) {
           s.sink();
           this.events.push({ type: 'sunk', ship: s });
         }

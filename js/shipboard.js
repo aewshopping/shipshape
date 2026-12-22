@@ -744,7 +744,7 @@ export class Shipboard {
     const t = c.goal ?? c.task ?? (deck.blaze ? c : null); // with nowhere to go, a man still gets off a burning square
     if (!t) return null;
     // Where he stands at his post: a little aside from it, if he has had to make room for a shipmate.
-    if (c.nudge && (c.goal || c.nudge.key !== c.task.key)) c.nudge = null;
+    if (c.nudge && (c.goal || c.nudge.key !== c.task?.key)) c.nudge = null;
     const tx = t.x + (c.nudge?.x ?? 0);
     const ty = t.y + (c.nudge?.y ?? 0);
     const step = CREW.runSpeed * (c.job === 'firefighter' ? FIRE.run : 1) * fitness(c) * dt; // a man on a wooden leg stumps along behind
