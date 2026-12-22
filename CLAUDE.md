@@ -40,7 +40,8 @@ code is expected to match it.
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
 | Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
-* **Ships are built in the shipyard** (`shipyard.js`; the plan and its reasons are in `PLANS/ship-types.md`). A
+* **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
+  changing one). A
   design (`designOf(hull, changes)`: `hull`, one of `HULLS`; `extra` gun ports or rowing benches longer; `gunWeight`;
   `guns`; `crew`; `bow` chasers, always fitted where her hull takes them, by `fit`) gives her stats (`deriveStats`, `shipOptions` for `new Ship`): `SHIP`'s, with her
   speed, acceleration and turning worked out from her form against the frigate's (`SHIPYARD`, `RIGS`,
@@ -772,6 +773,9 @@ code is expected to match it.
 
 ## Adding things: checklists
 
+* **A new kind of ship, or a change to one:** follow `PLANS/ship-types.md` (its steps, its traps, and its 20 visual and
+  20 behavioural checks). Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, and tell
+  the owner how she did on each check. With `--seeded` before and after, the script shows the other hulls unchanged.
 * **A new kind of shot:** `AMMO` in `config.js`, how it hits in `shipboard.js` (`shotHit`, rigging), how it flies in
   `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
   (`.ammo-btn.<kind>`), the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
@@ -788,7 +792,8 @@ code is expected to match it.
 
 ## Testing
 
-There is no test suite. Check changes in two ways.
+There is no test suite for the game as a whole (ships have their trials: `lab/ship-check.mjs` and `lab/ships.html`, in
+`PLANS/ship-types.md`). Check changes in two ways.
 
 1. **Headless simulation for rules and balance.** Import the rule modules straight into a Node `.mjs` script, set up
    two `Ship`s and a `Combat`, and step them:
