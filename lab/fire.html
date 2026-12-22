@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Shipshape lab: fire aboard, and the magazine</title>
+<meta name="claude:search" content="A pixel-art test bench of a sailing warship on fire, running the rules of a top-down age-of-sail game. Tap the deck to start fires and step the battle a turn at a time while the crew fight them with buckets. Change the ship, crew, water in the hold, wind and a ship alongside, order her burnt, or blow up her powder magazine. A fire-spreading and ship explosion simulation.">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1d84d6; font: 15px/1.35 system-ui, sans-serif; touch-action: none;
     -webkit-user-select: none; user-select: none; }
@@ -15,13 +16,15 @@
   #mag i { display: block; height: 100%; width: 0; background: #ff7c22; }
   #bar { position: fixed; left: 8px; right: 8px; bottom: 8px; max-width: 620px; margin: 0 auto; display: grid; gap: 6px; grid-template-columns: repeat(4, 1fr); }
   #bar button, #bar select { height: 46px; min-width: 0; padding: 0 4px; border: 0; border-radius: 10px; background: rgba(8, 20, 44, 0.86); color: #e9edf5;
-    font: 600 15px system-ui, sans-serif; text-align: center; text-align-last: center; }
+    font: 600 15px system-ui, sans-serif; text-align: center; text-align-last: center; appearance: none; -webkit-appearance: none; }
   #bar button:active, #bar button.on { background: #2f6dff; }
   #bar button:disabled { opacity: 0.45; }
   #bar .go { grid-column: span 2; background: #ffd23a; color: #1e1530; }
   #bar .blow { background: #a91f2c; }
+  #b-run, #b-new { grid-column: span 2; }
   @media (min-width: 1000px) {
     #bar { max-width: 1000px; grid-template-columns: repeat(7, 1fr); }
+    #b-run, #b-new { grid-column: auto; }
   }
   #vane { display: inline-block; }
 </style>
@@ -213,10 +216,10 @@ function tell() {
   if (s.exploded) t += `blown to pieces, ${hands} saved.`;
   else if (s.sinking) t += `going down, ${hands} saved.`;
   else if (s.settled) t += 'settled on the bottom.';
-  else if (!lit) t += burnt ? `the fire is out, ${pc(burnt)} of her deck burnt.` : 'tap her deck to start a fire.';
+  else if (!lit) t += burnt ? `the fire is out, ${pc(burnt)} of her deck burnt.` : 'tap her deck to start a fire, then <b>Next turn</b> or <b>Run on</b>.';
   else t += `${pc(lit)} of her deck alight, ${pc(burnt)} burnt, ${b.condemned ? 'nobody' : at} fighting it.`;
   if (!s.exploded && !s.sinking) t += ` ${hands} hands${lost ? `, ${lost} lost to the fire` : ''}, hold ${pc(b.water / 100)} full.`;
-  if (near) t += ` The other: ${near.sinking ? 'gone' : `${near.board.blaze?.lit.length ?? 0} squares alight, ${near.board.crew.filter((c) => c.alive).length} hands, ${near.board.holes.length} holes`}.`;
+  if (near) t += ` The other: ${near.sinking ? 'gone' : `${near.board.blaze?.lit.length ?? 0} squares alight, ${near.board.crew.filter((c) => c.alive).length} hands, ${near.board.holes.length} ${near.board.holes.length === 1 ? 'hole' : 'holes'}`}.`;
   if (t !== said) $('say').innerHTML = said = t;
   $('mag').style.display = b.powder && !s.sinking ? '' : 'none'; // how near the fire is to her magazine
   $('mag').firstElementChild.style.width = pc(Math.min(1, (F?.share ?? 0) / FIRE.magazine));
