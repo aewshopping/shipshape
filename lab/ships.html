@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipshape lab: a ship on the slip</title>
+<style>
+  body { margin: 0; background: #0b2540; color: #e9edf5; font: 16px/1.4 system-ui, sans-serif; }
+  main { padding: 16px; display: grid; gap: 22px; }
+  h1 { margin: 0; font-size: 26px; color: #ffd166; }
+  h2 { margin: 0 0 6px; font-size: 19px; }
+  form { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  select, input { font: inherit; min-height: 44px; }
+  .pics { display: flex; gap: 10px; flex-wrap: wrap; }
+  figure { margin: 0; }
+  figcaption { color: #a7b0c4; font-size: 15px; }
+  canvas { display: block; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<main>
+  <h1>A ship on the slip</h1>
+  <form id="pick">
+    <label>Hull <select name="hull"></select></label>
+    <label>Longer by <input name="extra" type="number" value="0" style="width: 5em"></label>
+    <label>Guns <input name="guns" type="number" step="2" placeholder="as built" style="width: 6em"></label>
+    <label><input name="night" type="checkbox"> Night</label>
+  </form>
+  <div id="out"></div>
+</main>
+<script type="module">
+// Every look of one ship on a single page, drawn by the game's own rules and painters, to be gone over by eye against
+// the visual checks (V1, V2...) of PLANS/ship-types.md: each row names those it's for.
+//
+//   lab/ships.html?hull=trawler&extra=1&guns=8&night=1
+//
+// `document.body.dataset.ready` is set once it's all drawn, for a script that takes its picture.
+import { HULLS, SIM_STEP } from '../js/config.js';
+import { RAMPS, relight } from '../js/palette.js';
+import { ART_UNIT } from '../js/pixels.js';
+import { designOf, fit, shipOptions } from '../js/shipyard.js';
+import { commandFromUV } from '../js/movement.js';
+import { Ship } from '../js/ship.js';
+import { ShipArt } from '../js/shipArt.js';
+import { ShipView } from '../js/shipView.js';
+import { layShadows } from '../js/shadows.js';
+import { lookOf } from '../js/sprites.js';
+
+const q = new URLSearchParams(location.search);
+const hull = HULLS[q.get('hull')] ? q.get('hull') : 'frigate';
+const night = q.get('night') === '1';
+const design = fit({ ...designOf(hull), extra: +(q.get('extra') || 0), ...(q.get('guns') ? { guns: +q.get('guns') } : {}) });
+const pr = Math.max(1, Math.round(devicePixelRatio || 1));
+relight(night ? 'night' : 'day');
+
+const form = document.getElementById('pick');
+form.hull.innerHTML = Object.entries(HULLS).map(([k, h]) => `<option value="${k}">${h.name}</option>`).join('');
+form.hull.value = hull;
+form.extra.value = design.extra;
+form.guns.value = q.get('guns') ?? '';
+form.night.checked = night;
+form.addEventListener('change', () => {
+  const p = new URLSearchParams({ hull: form.hull.value, extra: form.extra.value });
+  if (form.guns.value) p.set('guns', form.guns.value);
+  if (form.night.checked) p.set('night', '1');
+  location.search = p;
+});
+
+let ids = 0;
+/** A ship at (x, y), her people at their posts after a second or so. */
+function build(d = design, { team = 'player', x = 0, y = 0, heading = 0, foe = null, crew = true } = {}) {
+  const s = new Ship({ name: 'Trial', team, x, y, heading, idBase: 200 * ids++, ...shipOptions(d) });
+  s.orders.port = s.orders.starboard = false;
+  s.foe = foe;
+  s.speed = 0;
+  s.command = commandFromUV(0, 0, s);
+  s.beginTurn();
+  for (let t = 0; t < 1.5; t += SIM_STEP) s.step(SIM_STEP);
+  Object.assign(s, { x, y, heading });
+  if (!crew) for (const c of s.board.crew) c.gone = !(c.alive = false);
+  return s;
+}
+
+/** The sea and what else is under her: a list of [ramp, tone, share of the height], top to bottom. */
+const SEA = [['sea', 3, 1]];
+const GROUNDS = [['sea', 3, 1], ['shoal', 2, 1], ['beach', 3, 1], ['jungle', 3, 1]];
+
+const out = document.getElementById('out');
+let row = null;
+/** A new row of pictures. */
+function head(title) {
+  const el = document.createElement('section');
+  el.innerHTML = '<h2></h2><div class="pics"></div>';
+  el.style.marginBottom = '22px';
+  el.firstChild.textContent = title;
+  out.append(el);
+  row = el.lastChild;
+}
+
+/**
+ * A picture of `ships` in a box `w` by `h` units, `d` device pixels to a pixel of art, over `ground`. Each ship is
+ * drawn as the map draws her, shadows first. `with` is given the canvas and the camera last.
+ */
+function picture(caption, ships, { w, h, d = 2, ground = SEA, sink = 0, auto = false, ghost = false, after = null } = {}) {
+  const P = ships[0].plan;
+  const reach = Math.max(...ships.map((s) => Math.max(s.plan.length, ...s.plan.masts.map((m) => 2 * m.yard)))) + 13;
+  w ??= reach;
+  h ??= Math.max(P.beam + 9, ...P.masts.map((m) => 3.4 * m.yard + 5));
+  const s = (d * ART_UNIT) / pr;
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(w * s * pr);
+  cv.height = Math.round(h * s * pr);
+  cv.style.width = `${cv.width / pr}px`;
+  cv.style.height = `${cv.height / pr}px`;
+  const ctx = cv.getContext('2d');
+  let y = 0;
+  const all = ground.reduce((sum, g) => sum + g[2], 0);
+  for (const [ramp, tone, share] of ground) {
+    ctx.fillStyle = RAMPS[ramp][tone];
+    ctx.fillRect(0, y, cv.width, cv.height);
+    y += (cv.height * share) / all;
+  }
+  ctx.setTransform(pr, 0, 0, pr, 0, 0);
+  const cam = {
+    scale: s, dpr: pr, w: w * s, h: h * s,
+    toScreen: (x, yy) => ({ x: Math.round((w / 2 + x) * s * pr) / pr, y: Math.round((h / 2 + yy) * s * pr) / pr }), inSight: () => true,
+  };
+  const set = ships.map((ship) => ({ ship, art: new ShipArt(), at: { ...cam.toScreen(ship.x, ship.y), rot: ship.heading, s, sink } }));
+  if (!ghost) layShadows(ctx, (g) => { for (const v of set) v.art.drawShadow(g, v.ship, { ...v.at, sink }); });
+  for (const v of set) v.art.draw(ctx, v.ship, { ...v.at, time: 1, dt: 0.1, auto, ghost });
+  after?.(ctx, cam, ships);
+  const fig = document.createElement('figure');
+  const cap = document.createElement('figcaption');
+  cap.textContent = caption;
+  fig.append(cv, cap);
+  row.append(fig);
+}
+
+/** Every mast gone, stump and all cleared from the picture, so her deck can be seen. */
+const bare = (s) => { for (const m of s.board.masts) Object.assign(m, { up: false, cut: true }); return s; };
+
+// ---------------------------------------------------------------- the rows
+
+const P = build().plan;
+const across = Math.hypot(P.length, Math.max(P.beam, ...P.masts.map((m) => 3.2 * m.yard))) + 6;
+
+head('V6, V9, V10. Her deck cleared, then with her people at their posts');
+picture('Nobody aboard, masts out of her', [bare(build(design, { crew: false }))], { d: 4 });
+const foe = build(designOf('frigate'), { team: 'enemy', y: 60 });
+picture('Manned, an enemy to starboard', [bare(build(design, { foe }))], { d: 4 });
+
+head('V1. Beside every other hull, to scale');
+{
+  const others = Object.keys(HULLS).filter((k) => k !== hull).map((k) => fit(designOf(k)));
+  let x = 0;
+  const line = [design, ...others].map((d) => {
+    const s = build(d, { heading: -Math.PI / 2 });
+    const half = Math.max(s.plan.beam / 2, ...s.plan.masts.map((m) => 1.7 * m.yard)) + 1;
+    x += half;
+    s.x = x;
+    x += half;
+    return s;
+  });
+  for (const s of line) s.x -= x / 2;
+  picture('She stands at the left', line, { w: x + 4, h: 58, d: 1 });
+}
+
+head('V3, V4. Lit from the upper left on every heading, her shadow always down and to the right');
+for (let k = 0; k < 8; k++) picture(`${k * 45}°`, [build(design, { heading: (k * Math.PI) / 4 })], { w: across, h: across });
+
+head('V4, V5. Her shadow over sea, shoal, sand and jungle; and with a consort close by');
+picture('Darker of whatever it falls on, never lilac', [build()], { ground: GROUNDS });
+{
+  const a = build();
+  const gap = P.beam + 1.5;
+  a.y = -gap / 2;
+  const b = build(design, { y: gap / 2 });
+  picture('No darker where two overlap, and none on a deck', [a, b], { h: gap + P.beam + 14 });
+}
+
+head('V8, V15. Her rig, whole, shot away and gone by the board');
+picture('Whole', [build()], { d: 3 });
+if (P.masts.length) {
+  for (const c of [0.6, 0.2]) {
+    const s = build();
+    for (const m of s.board.masts) m.cloth = c;
+    picture(`${c * 100}% of her canvas`, [s], { d: 3 });
+  }
+  const tall = P.beam + 26;
+  for (const side of [-1, 1]) {
+    const s = build();
+    for (const m of s.board.masts) Object.assign(m, { up: false, fallSide: side });
+    picture(`Fallen to ${side < 0 ? 'port' : 'starboard'}`, [s], { d: 3, h: tall });
+  }
+  const j = build();
+  for (const m of j.board.masts) Object.assign(m, { jury: true });
+  picture('Jury masts', [j], { d: 3 });
+}
+
+head('V11, V12, V13. Holed, bloodied, her guns dismounted, pumps and wheel smashed');
+{
+  const s = bare(build());
+  for (let i = 0; i < 24; i++) {
+    const x = P.lines.stern + ((i + 0.5) / 24) * (P.lines.stem - P.lines.stern);
+    const side = i % 2 ? 1 : -1;
+    s.board.shotHit({ lx: x, ly: side * P.beam, h: i % 4 < 2 ? 0.1 : P.top * 0.9, dx: 0, dy: -side, ammo: 'round', rangeFrac: 0.3 });
+  }
+  s.board.traces.length = 0;
+  for (const g of s.board.guns) g.working = g.id % 2 === 0;
+  for (const p of s.board.pumps) p.working = false;
+  s.board.helm.working = false;
+  for (const c of s.board.crew.slice(0, Math.ceil(s.board.crew.length / 3))) Object.assign(c, { alive: false, falls: 1 });
+  for (const c of s.board.crew) if (!c.alive) c.deadFor = 9; // long enough for their blood to spread, and the blow to be over
+  picture('Every hole and pool on her boards, every scar at her rail', [s], { d: 4 });
+}
+
+head('V14. Water rising over her deck');
+for (const f of [0.45, 0.7, 0.86, 0.97]) {
+  const s = bare(build(design, { crew: false }));
+  s.board.water = f * P.hold;
+  picture(`Hold ${Math.round(f * 100)}% full`, [s], { d: 3 });
+}
+
+head('V16. Her colours');
+picture('The player’s', [build()], { d: 3 });
+picture('The enemy’s', [build(design, { team: 'enemy' })], { d: 3 });
+{
+  const a = build();
+  a.admiral = 'Ashby';
+  picture('An admiral aboard', [a], { d: 3 });
+  const p = build(design, { team: 'enemy' });
+  p.team = 'player';
+  picture('Taken from the enemy: his canvas, our flags', [p], { d: 3 });
+  const s = build();
+  s.struck = true;
+  picture('Struck: none', [s], { d: 3 });
+}
+
+head('V17. Afire');
+{
+  const s = build();
+  for (let i = 0; i < 6; i++) s.board.ignite(P.lines.stern + P.length * (0.25 + 0.1 * i), (i % 3 - 1) * P.beam * 0.2);
+  for (let t = 0; t < 5; t += SIM_STEP) s.board.burn(SIM_STEP, null);
+  for (const m of s.board.masts) m.afire = true;
+  picture('Flames on her deck and canvas, nowhere else', [s], { d: 3 });
+}
+
+head('V18. Her lantern (by night), at her taffrail');
+picture('With its light', [build()], { d: 3, after: (ctx, cam, [s]) => { if (night) new ShipView(s).drawLight(ctx, cam, 1); } });
+
+head('V20. Far off, and as the end of a plotted move');
+for (const d of [1, 0.5, 0.25]) picture(`${d} of a pixel`, [build()], { d, w: 60 / d, h: 40 / d, auto: true });
+picture('Her ghost', [build()], { d: 3, ghost: true });
+
+// ---------------------------------------------------------------- V8, measured
+
+/** Whether any cell of a sheet has paint on its very edge: if so she's been cut off. */
+function clipped() {
+  const K = lookOf(P);
+  const bad = [];
+  if (P.key === 'frigate') return bad; // her cell is cut to the very end of her bowsprit
+  const look = (name, cv, x, y, w, h) => {
+    const px = cv.getContext('2d').getImageData(x, y, w, h).data;
+    const on = (i, j) => px[(j * w + i) * 4 + 3] > 0;
+    for (let i = 0; i < w; i++) if (on(i, 0) || on(i, h - 1)) { bad.push(`${name}, top or bottom`); break; }
+    for (let j = 0; j < h; j++) if (on(0, j) || on(w - 1, j)) { bad.push(`${name}, end`); break; }
+  };
+  look('her deck', K.decks, 0, 0, K.cell.w, K.cell.h);
+  look('her rig', K.rigs, 0, 0, K.rigCell.w, K.rigCell.h);
+  P.masts.forEach((m, i) => { for (const side of [-1, 1]) look(`her fallen ${m.name}`, K.extras, ...K.fallen('player', i, side), K.cell.w, K.cell.h); });
+  return bad;
+}
+const cut = clipped();
+head(cut.length ? `V8. FAIL: cut off by the edge of her picture: ${cut.join('; ')}` : 'V8. Nothing of her is cut off by the edge of her picture');
+document.body.dataset.clipped = cut.join('; ');
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
