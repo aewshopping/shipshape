@@ -7,6 +7,7 @@ import { lightened } from './shipyard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
 import { wrapAngle } from './util.js';
+import { carried, easeTow } from './tow.js';
 
 // Settled on the bottom, she weighs as the land does against any hull: past giving (`giveTo`, `shareMomentum`).
 /** The lines painted on a bank, shoalest first: each class's draught, then the bank's edge. */
@@ -65,6 +66,8 @@ export class Ship {
     this.turnTime = 0;
     this.impact = 1;      // speed multiplier after a collision this turn
     this.push = { x: 0, y: 0 }; // sideways shove from a collision, decays
+    this.drawn = 0;       // way along her keel a tow line has given her, or cost her (tow.js), units / second...
+    this.slew = 0;        // ...and how fast it's swinging her, radians / second
     // Standing orders, given while her captain plans and acted on when she sails; they stand
     // until changed. "Fire as she bears" (one order, kept for each battery), grapple the enemy
     // when she's in reach, and board her. Board starts off: grappled, her hands stand to repel
@@ -323,8 +326,8 @@ export class Ship {
   }
 
   #way(heading) {
-    let x = Math.cos(heading) * this.speed;
-    let y = Math.sin(heading) * this.speed;
+    let x = Math.cos(heading) * (this.speed + this.drawn);
+    let y = Math.sin(heading) * (this.speed + this.drawn);
     const g = this.lash?.grip ?? 0;
     if (g > 0) {
       x += (this.lash.vel.x - x) * g;
@@ -479,6 +482,7 @@ export class Ship {
       } else {
         this.lashWay = null;
       }
+      if (this.drawn > 0) v = carried(this, v, dt);
       v = this.#onBottom(v, dt);
       this.ownSpeed = v;
       this.speed = v;
@@ -519,7 +523,8 @@ export class Ship {
     const way = this.#way(this.heading + this.turnRate * dt * 0.5);
     this.x += way.x * dt;
     this.y += way.y * dt;
-    this.heading += this.turnRate * dt;
+    this.heading += (this.turnRate + this.slew) * dt;
+    if (this.drawn || this.slew) easeTow(this, dt);
     this.x += this.push.x * dt;
     this.y += this.push.y * dt;
     // The water takes the way off a shove, far faster across her keel than along it.

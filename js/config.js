@@ -889,6 +889,32 @@ export const GRAPPLE = Object.freeze({
 });
 
 /**
+ * A tow line between two ships of one side (`tow.js`), thrown as the irons are (`GRAPPLE.reach`, `maxRelSpeed`,
+ * `throwTime`), and giving to each ship as a grappling line does (`sideGive`, `maxSwing`). Only the
+ * test bench, lab/towing.html, uses it so far.
+ */
+export const TOW = Object.freeze({
+  least: 6,             // the shortest line: thrown closer than this, there's some slack in it
+  most: 60,             // the longest it can be veered to
+  veer: 3,              // units a second it's paid out or hauled in, when a different length is wanted
+  stretch: 2,           // units it gives as it comes taut...
+  snatch: 14,           // ...taking this much off the speed they part at, each second; past that it holds hard
+  recover: 1,           // units a second it draws them back to its length once stretched
+  ease: 0.4,            // held back by a line, her sails win back this share a second of the way it costs her
+  water: 0.12,          // drawn along by one, she loses only this share of her way a second, however short of sail
+  swing: 0.5,           // how readily it turns her, of a free plank's give
+  swingDrag: 0.8,       // share a second of her swinging that the water stops
+  aground: 8,           // on the bottom she drags as if this many times heavier besides, for all her keel on it
+  drag: Object.freeze({ sand: 2, rock: 5 }), // ...and the bottom takes this share a second of what way she's drawn at, more the further on she is
+  settled: 1000,        // ...and settled there, she can't be stirred
+  fend: 3,              // hull to hull, how near they come before the hands at the rails fend off...
+  sheer: 0.5,           // ...how readily they sheer off sideways, against how readily fore and aft...
+  offing: 2,            // ...units a second they try to part them at, close to...
+  shove: 9,             // ...units a second, each second, they can take off a ship coming in
+  bump: 0.4,            // nearer than this the hulls bump, and stop dead against each other
+});
+
+/**
  * Boarding and hand-to-hand fighting. Each fight is one man against one: an
  * even chance, with each man's strength multiplied by what applies to him.
  */

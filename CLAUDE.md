@@ -37,7 +37,7 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
 | Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
@@ -471,6 +471,14 @@ code is expected to match it.
   `CREW.shuffle`), never one at a fixed post (`FIXED` jobs, the captain) or fighting, except that two men in
   separate fights both give. The step is kept in `c.nudge` (keyed to his task, easing off over time) and added to
   where he walks; clear `c.nudge` wherever you set a man's task to where he stands (as `#standBy` does).
+* **Tow lines** (`tow.js`, `TOW` in `config.js`), on trial: only `lab/towing.html`, a bench with two friendly ships, makes one
+  (`combat.tows.push(new Tow(a, b))`); the game's UI and AI know nothing of them until the owner has passed how they feel, and with none
+  out nothing changes. It's thrown where the hulls lie nearest, within `GRAPPLE.reach` and `maxRelSpeed`, then keeps its length
+  (`want` veers it): slack it does nothing, taut it stops its ends parting (`#hold`), each ship giving by weight and by how she lies to
+  it. Neither ship is the tower by any rule: no shared way, no brake, no `lash`. What it does to her is kept apart from her sails' work:
+  `ship.drawn` (along her keel) and `ship.slew`, easing off by `easeTow` and folded into her speed by `settleWay` as she's planned
+  again (whoever wires it into the game must call that in `beginPlanning`). Two ships on one never ram (`#collisions` skips them,
+  `#fend` holds them off). `foresee` reckons where the line will bring both by their plotted orders.
 * **Repelling boarders** hold their ground: `#assign` gives each hand the free place in `DECK_GRID` nearest where he
   stands, at least `MELEE.stand` from the `repel` spot (the irons' anchor while lashed, so it doesn't slide as the
   hulls grind), keyed by the place so a man keeps his while it's wanted; `boarding.#repel` never sets a goal: a

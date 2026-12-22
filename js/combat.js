@@ -233,6 +233,7 @@ export class Combat {
     this.ranged = new Map(); // a mortar's ship -> { target, fix, v, x, y }: the one enemy her gunners have been ranging on, and how well they have him (`#fixOn`)
     this.leapDue = 0; // seconds until fire may next leap from one ship to another
     this.beside = new Map(); // two ships' ids -> seconds they have lain close alongside, one of them afire
+    this.tows = []; // tow lines between ships of one side (`Tow`, tow.js)
     this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
   }
 
@@ -244,6 +245,7 @@ export class Combat {
     this.waiting.clear();
     this.ranged.clear();
     this.beside.clear();
+    this.tows.length = 0;
     this.boarding.reset();
   }
 
@@ -268,6 +270,7 @@ export class Combat {
     this.#ground(ships);
     this.boarding.land = this.land;
     this.boarding.update(dt, ships, this.events);
+    if (this.tows.length) this.#tow(dt);
     this.#keepApart(ships);
     this.#ashore(ships, false);
     this.#fate(ships);
@@ -1081,6 +1084,12 @@ export class Combat {
     }
   }
 
+  /** The tow lines between ships of one side (`tow.js`), and any that a ship's loss has cut. */
+  #tow(dt) {
+    this.tows = this.tows.filter((t) => t.holds);
+    for (const t of this.tows) t.update(dt, this.events);
+  }
+
   /** Hull-on-hull contacts: separate the ships and work out ram damage. */
   #collisions(ships) {
     for (let i = 0; i < ships.length; i++) {
@@ -1097,6 +1106,8 @@ export class Combat {
           b.contacts.set(a.id, 0.8);
         }
         if (!hullOverlap(a, b)) continue;
+        // On a tow line their people fend off: hulls that do meet are only parted (`#keepApart`).
+        if (this.tows.some((t) => t.joins(a, b))) continue;
         // The corner of one hull driven into the other, if there is one: that makes a blow.
         const c = hullContact(a, b);
         parted(a, b);
