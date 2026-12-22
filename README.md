@@ -122,8 +122,9 @@ After choosing one player or two, the **Muster for Battle** screen sets up the b
   beside the two fleets and clear of where they deploy (a reef and shallows, a beach, palms, jungle and granite
   heights), then to **Islands**, a sea of three to five smaller ones about the battle with open water between them,
   then back to open sea. Either way the chart also lays one to three **shoals** among the fighting, broad banks or
-  long, narrow bars of sand, some with rocks awash, with no land above water, and always deep water between them and the land for any ship to
-  pass. The land is made from its **chart**, a number shown beside it: the same chart always gives
+  long, narrow bars of sand, all lying much the same way, some with rocks awash, with no land above water. A long
+  bar is broken by gaps deep enough for a ship of the line, and there is always deep water between the shoals and the
+  land for any ship to pass. The land is made from its **chart**, a number shown beside it: the same chart always gives
   the same land, shoals, rocks and field (where they lie and the bearing the fleets meet on), and, with **Wind** on, the same
   wind. A number is a different map as an island and as islands. A new chart is drawn for each battle; type one (the
   report names each battle's) to fight on it again, or tap the die for another. See **The island** below.

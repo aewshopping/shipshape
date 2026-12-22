@@ -8,7 +8,7 @@
 // island, in any browser, so a battle can be refought. No DOM here: it runs in Node with the rest of the rules.
 
 import { hash, clamp01, streamOf } from './util.js';
-import { TERRAIN, GUNS, WIND, GROUND, edgeGap } from './config.js';
+import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
 
 /** Units of open water kept between the island (its shallows too) and every deployment zone, and the map's edge. */
@@ -96,7 +96,7 @@ export function fbm(x, y, seed, oct = 4) {
 
 // ---------------------------------------------------------------- recipes
 /** The island generator's version: a change that would make old chart codes give other islands bumps it. */
-export const CHART_VERSION = 3;
+export const CHART_VERSION = 4;
 /** The highest chart code: five figures, easy to read out and type. */
 export const CODE_MAX = 99999;
 
@@ -207,12 +207,19 @@ const FORMS = {
  * trouble to only the deep ships'), and the least water anywhere over one (`under`).
  */
 // `foot` is how deep the sea floor lies about it, below the open sea's (`OPEN`), so its bank ends where it should.
+// The shoals of a chart lie much the same way, as the tides that lay them run: each turned off the chart's own `set`
+// by up to `veer` (a bank) or `veerBar` (a bar), each the tangent of half the turn.
 // `bars` is the share of them that are bars, not banks: a long, narrow ridge of sand lying in a gentle curve, its
 // `links` swells (fewest and most) each `pitch` units on from the last, `width` units across at the most, bent by up
-// to `bend` (the tangent of half the turn) a swell, the noise that bends its edges cut to `warp` of a bank's.
+// to `bend` (the tangent of half the turn) a swell, the noise that bends its edges cut to `warp` of a bank's. A bar
+// longer than `piece` swells (fewest and most a piece) is broken by gaps `gap` pitches across, each with a channel
+// `channel` units wide where the water lies `clear` deeper than the deepest ship draws: so no bar is a wall to a ship
+// of the line, and a long one is a row of shorter ones.
 const SHOALS = {
   count: [1, 3], size: [0.4, 0.8], foot: 0.55, arms: 3, crest: [0.015, 0.12], under: 0.012,
-  bars: 0.5, links: [4, 8], pitch: [24, 36], width: [12, 22], bend: 0.12, warp: 0.35,
+  veer: 0.25, veerBar: 0.15,
+  bars: 0.5, links: [3, 8], pitch: [24, 36], width: [12, 22], bend: 0.06, warp: 0.35,
+  piece: [2, 3], gap: [0.8, 1.2], channel: 34, clear: 0.04,
 };
 
 /**
@@ -307,12 +314,20 @@ export function recipesOf(code, kind = 'island') {
 export function shoalsOf(code) {
   const count = streamOf(code, 'shoals');
   const n = SHOALS.count[0] + Math.floor(count() * (SHOALS.count[1] - SHOALS.count[0] + 1));
-  return Array.from({ length: n }, (_, k) => shoalRecipe(code, `shoal${k + 1}`));
+  // The way the chart's shoals run, from a run of its own.
+  const set = bearing(streamOf(code, 'shoals:set'));
+  return Array.from({ length: n }, (_, k) => shoalRecipe(code, `shoal${k + 1}`, set));
 }
 
-/** A bank's swells: a broad main one and up to two arms off it. */
-function bankLobes(shape) {
-  const size = span(shape, SHOALS.size[0], SHOALS.size[1]), main = bearing(shape);
+/** A direction turned by an angle given as the tangent of half of it: no trigonometry, so exact in any browser. */
+function turned(way, t) {
+  const d = 1 + t * t, bc = (1 - t * t) / d, bs = (2 * t) / d;
+  return { c: way.c * bc - way.s * bs, s: way.s * bc + way.c * bs };
+}
+
+/** A bank's swells: a broad main one, lying near the chart's `set`, and up to two arms off it. */
+function bankLobes(shape, set) {
+  const size = span(shape, SHOALS.size[0], SHOALS.size[1]), main = turned(set, span(shape, -SHOALS.veer, SHOALS.veer));
   const rx = 165 * size, ry = rx * span(shape, 0.3, 0.7);
   const at = (lx, ly) => ({ x: lx * rx * main.c - ly * ry * main.s, y: lx * rx * main.s + ly * ry * main.c });
   const lobes = [{ x: 0, y: 0, rx, ry, h: 1, ...main }];
@@ -325,28 +340,65 @@ function bankLobes(shape) {
 
 /**
  * A bar's swells: a chain of long, narrow ones, each laid along the way the bar runs there, which bends a little
- * from one to the next, the same way on the whole so the bar lies in a curve, and centred on her middle. The turns
- * are made without trigonometry (`bearing`'s half-angle tangent), so it's the same bar in any browser.
+ * from one to the next, the same way on the whole so the bar lies in a curve, broken into pieces of a few swells with
+ * a gap between, then turned so it runs, end to end, near the chart's `set`, and centred on her middle. Returns the
+ * swells and the gaps (`a`, `b`: the swells either side of each, in the bar's frame). The turns are made without
+ * trigonometry (half-angle tangents, and the turn between two directions from their dot and cross products), so it's
+ * the same bar in any browser.
  */
-function barLobes(shape) {
+function barLobes(shape, set) {
   const n = SHOALS.links[0] + Math.floor(shape() * (SHOALS.links[1] - SHOALS.links[0] + 1));
   const pitch = span(shape, SHOALS.pitch[0], SHOALS.pitch[1]), width = span(shape, SHOALS.width[0], SHOALS.width[1]);
   const curve = span(shape, -SHOALS.bend, SHOALS.bend);
-  let way = bearing(shape), x = 0, y = 0;
-  const lobes = [];
+  const pieceOf = () => SHOALS.piece[0] + Math.floor(shape() * (SHOALS.piece[1] - SHOALS.piece[0] + 1));
+  let way = { c: 1, s: 0 }, x = 0, y = 0, left = pieceOf();
+  const lobes = [], gaps = [];
   for (let k = 0; k < n; k++) {
     lobes.push({ x, y, rx: pitch * span(shape, 0.8, 1.05), ry: width * span(shape, 0.6, 1), h: span(shape, 0.7, 1), ...way });
-    x += way.c * pitch; y += way.s * pitch;
-    const t = curve + span(shape, -0.5, 0.5) * SHOALS.bend, d = 1 + t * t, bc = (1 - t * t) / d, bs = (2 * t) / d;
-    way = { c: way.c * bc - way.s * bs, s: way.s * bc + way.c * bs };
+    // The end of a piece, with more of the bar to come (never a lone swell at its tail): a gap before the next.
+    let step = pitch;
+    if (--left <= 0 && n - k - 1 >= 2) {
+      step += span(shape, SHOALS.gap[0], SHOALS.gap[1]) * pitch;
+      gaps.push({ a: k, b: k + 1 });
+      left = pieceOf();
+    }
+    x += way.c * step; y += way.s * step;
+    way = turned(way, curve + span(shape, -0.5, 0.5) * SHOALS.bend);
   }
+  // Turned so its ends lie along the way it should run: from the line between them to that way.
+  const end = lobes[n - 1], len = Math.sqrt(end.x * end.x + end.y * end.y) || 1;
+  const to = turned(set, span(shape, -SHOALS.veerBar, SHOALS.veerBar));
+  const c = (end.x * to.c + end.y * to.s) / len, s = (end.x * to.s - end.y * to.c) / len;
   const mx = lobes.reduce((t, L) => t + L.x, 0) / n, my = lobes.reduce((t, L) => t + L.y, 0) / n;
-  for (const L of lobes) { L.x -= mx; L.y -= my; }
-  return lobes;
+  for (const L of lobes) {
+    const lx = L.x - mx, ly = L.y - my;
+    Object.assign(L, { x: lx * c - ly * s, y: lx * s + ly * c, c: L.c * c - L.s * s, s: L.s * c + L.c * s });
+  }
+  return { lobes, gaps };
 }
 
-/** One shoal's recipe, its runs named after `tag`. */
-function shoalRecipe(code, tag) {
+/**
+ * Whether every gap in a bar (`barLobes`) leaves a channel a ship of the line can sail through: water deeper than the
+ * deepest draught by `SHOALS.clear` across a stretch `SHOALS.channel` wide about the middle of the gap, from well to
+ * one side of the bar to well to the other (its width and the warp of its edges).
+ */
+function gapsClear(r, lobes, gaps) {
+  const deep = -(DRAUGHT.deep + SHOALS.clear);
+  return gaps.every(({ a, b }) => {
+    const A = lobes[a], B = lobes[b];
+    const dx = B.x - A.x, dy = B.y - A.y, len = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / len, uy = dy / len;
+    const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, half = Math.max(A.ry, B.ry) * 2 + r.warp.amp;
+    for (let along = -SHOALS.channel / 2; along <= SHOALS.channel / 2; along += 2) {
+      for (let across = -half; across <= half; across += 2) {
+        if (heightOf(r, mx + ux * along - uy * across, my + uy * along + ux * across) > deep) return false;
+      }
+    }
+    return true;
+  });
+}
+
+/** One shoal's recipe, its runs named after `tag`, lying near the chart's `set`. */
+function shoalRecipe(code, tag, set) {
   const run = (name) => streamOf(code, `${tag}:${name}`);
   const shape = run('shape'), coast = run('coast'), rocks = run('rocks'), paint = run('paint');
   const r = {
@@ -369,7 +421,11 @@ function shoalRecipe(code, tag) {
   const bar = run('form')() < SHOALS.bars;
   if (bar) { r.bar = true; r.warp.amp *= SHOALS.warp; }
   for (let tries = 0; ; tries++) {
-    const lobes = bar ? barLobes(shape) : bankLobes(shape);
+    const made = bar ? barLobes(shape, set) : { lobes: bankLobes(shape, set), gaps: [] };
+    // Out of tries with a gap still too shoal: only the bar's first piece, which has none.
+    const last = tries >= 40 && made.gaps.length;
+    const lobes = last ? made.lobes.slice(0, made.gaps[0].b) : made.lobes;
+    const gaps = last ? [] : made.gaps;
     r.lobes = lobes;
     r.sea = 0;
     delete r.under;
@@ -388,8 +444,10 @@ function shoalRecipe(code, tag) {
     for (const L of lobes) L.h *= rise;
     r.sea = topOf() + crest;
     r.under = SHOALS.under;
+    if (!gapsClear(r, lobes, gaps)) continue;
     const { bounds: B } = survey(r);
     r.bounds = B;
+    r.gaps = gaps.length;
     if (tries >= 40 || (B.maxX - B.minX <= SPAN_MAX.x && B.maxY - B.minY <= SPAN_MAX.y)) return r;
   }
 }

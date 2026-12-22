@@ -519,7 +519,8 @@ charting in tiles.
    beach slide, getting off by lightening); rock bottom (hanging) and walls above water; settling on the bottom in
    shallow water; the computer's fields by draught and the lead-line warning on the plotted course; then shoals in
    open water from the chart code. Kedging and towing are deferred. **Built**, the open-water shoals too
-   (`shoalsOf`, banks and bars, `placeShoals`, `layLand`, `CHART_VERSION` 3; see `CLAUDE.md`):
+   (`shoalsOf`, banks and bars lying near one set, a long bar broken by gaps a ship of the line passes through,
+   `placeShoals`, `layLand`, `CHART_VERSION` 4; see `CLAUDE.md`):
    `DRAUGHT`, `GROUND`, `sounding` and `Combat.#ground`, `Ship.#onBottom` and `freedom`, `settled`, the AI's
    `fieldFor(draught)`, `pilotOf(land, draught)` and `workOff`, and the banks painted in bands stepping at the
    draughts (see `CLAUDE.md`). As built: the rocks awash are under a keel, not walls (only the land's edge and the

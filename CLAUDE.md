@@ -636,9 +636,11 @@ code is expected to match it.
   one island or a sea of them, its `isles`, and their tiles share one `pool`, `TILES_KEPT` for all of them together;
   the trees and rocks, `spritesOf`, are painted once a light for every island), and drawn over the sea through a camera shifted into its
   frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. **Shoals**
-  (`CHART_VERSION` 3): every chart code also lays one to three shoals with no land (`shoalsOf`, `SHOALS`; each an
+  (`CHART_VERSION` 4): every chart code also lays one to three shoals with no land (`shoalsOf`, `SHOALS`; each an
   island's recipe, a broad bank, `bankLobes`, or by its `form` stream a long bar, `barLobes`, a curved chain of narrow
-  swells; raised to stand from a sea floor `foot` deep, below `OPEN` so its bank ends, sunk so its crest lies `crest`
+  swells in pieces of a few with a gap between, each gap checked to leave a `channel` deeper than any draught by
+  `clear`, `gapsClear`, else redrawn; all lying near the chart's `set`, from its `shoals:set` stream, `turned` off it
+  by up to `veer`/`veerBar`; raised to stand from a sea floor `foot` deep, below `OPEN` so its bank ends, sunk so its crest lies `crest`
   deep, `under` capping it below the surface, from runs of their own, `shoal1:shape`...; `surveysOf(code, 'shoals')`), placed by `placeShoals` (stream
   `shoals:place`, so the islands lie where they did) clear of the zones and `SHOAL_PASSAGE` of water deeper than any
   draught from every other bank, so every ship has a way through. `layLand` lays the land and shoals for `game.js`
