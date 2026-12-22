@@ -6,7 +6,7 @@
 // A man's look comes from his number, never his job: his hat (a cap, a straw
 // hat or his own hair), his hair and his skin; his side's jersey with its white
 // stripe; the captain's cocked hat, gold epaulettes and coat, and an admiral's
-// broader ones, with gold lace on his hat and down his front. The surgeons'
+// broader ones, on a coat with no stripe and gold buttons. The surgeons'
 // work shows too: a wooden leg, or two. His job only says how he stands
 // (ShipArt picks the attitude): walking with a jerky two-step gait, heaving on
 // a tackle or a pump brake, ramming home, kneeling at a leak or a fallen man,
@@ -137,10 +137,11 @@ function captainRows(view, rows) {
 
 /**
  * An admiral's figure on his captain's: his epaulettes twice as broad, out
- * beyond his shoulders, and gold down the front of his coat. His hat is plain black.
+ * beyond his shoulders, and gold buttons down the front of a coat all of one
+ * colour, his side's, with none of the white of a sailor's jersey. His hat is plain black.
  */
 function admiralRows(view, rows) {
-  const out = captainRows(view, rows).map((r) => [...r]);
+  const out = captainRows(view, rows).map((r) => [...r.replace(/w/g, 'j')]);
   const head = out.findIndex((r) => r.includes('h'));
   const sh = out.findIndex((r, j) => j > head + 1 && r.includes('g'));
   if (sh < 0) return out.map((r) => r.join(''));
@@ -153,7 +154,7 @@ function admiralRows(view, rows) {
     const r = row.lastIndexOf('g');
     if (l > 0 && row[l - 1] === '.') row[l - 1] = 'g';
     if (r > l && r < CELL - 1 && row[r + 1] === '.') row[r + 1] = 'g';
-    if (view === 'front') for (const j of [sh + 1, sh + 2]) if ('jw'.includes(out[j]?.[3])) out[j][3] = 'g';
+    if (view === 'front') for (const j of [sh + 1, sh + 2]) if (out[j]?.[3] === 'j') out[j][3] = 'g';
   }
   return out.map((r) => r.join(''));
 }
