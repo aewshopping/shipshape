@@ -289,7 +289,7 @@ export class Shipboard {
   /** What her men at the oars pull together now: each at his bench, by his `fitness`. */
   get rowing() {
     let f = 0;
-    for (const c of this.crew) if (c.alive && c.job === 'rower' && c.atPost && !c.aboard && !c.swing) f += fitness(c);
+    for (const c of this.crew) if (c.alive && c.job === 'rower' && c.atPost && !c.aboard && !c.crossing) f += fitness(c);
     return f;
   }
 
@@ -547,7 +547,7 @@ export class Shipboard {
       const oy = entry.y - dy * 1.5;
       const inPath = [];
       for (const c of this.onDeck()) {
-        if (!c.alive || c.swing) continue;
+        if (!c.alive || c.crossing) continue;
         const t = (c.x - ox) * dx + (c.y - oy) * dy;
         if (t < 0 || t > pen) continue;
         if (Math.abs((c.x - ox) * dy - (c.y - oy) * dx) < kind.killRadius) inPath.push({ c, t });
@@ -671,7 +671,7 @@ export class Shipboard {
     const a = { x: ox, y: oy };
     const b = { x: ox + dx * end, y: oy + dy * end };
     for (const c of this.onDeck()) {
-      if (!c.alive || c.swing || !level || c === by) continue;
+      if (!c.alive || c.crossing || !level || c === by) continue;
       const t = (c.x - ox) * dx + (c.y - oy) * dy;
       if (t < 0 || t > end || t >= ht) continue;
       if (segDist(c, a, b) < MUSKET.hitRadius) { hit = c; ht = t; }
@@ -737,7 +737,7 @@ export class Shipboard {
     const ty = t.y + (c.nudge?.y ?? 0);
     const step = CREW.runSpeed * fitness(c) * dt; // a man on a wooden leg stumps along behind
     // Up or down between her decks, by a ladder.
-    const via = c.swing ? null : (c.aboard ?? this).plan.viaLadder(c.x, c.y, tx, ty);
+    const via = c.crossing ? null : (c.aboard ?? this).plan.viaLadder(c.x, c.y, tx, ty);
     if (via) {
       c.atPost = false;
       const vx = via.x - c.x;
@@ -778,7 +778,7 @@ export class Shipboard {
         continue;
       }
       c.firedAge += dt;
-      if (!c.aboard || c.prisoner || c.raft || c.fight || c.swing) continue;
+      if (!c.aboard || c.prisoner || c.raft || c.fight || c.crossing) continue;
       this.#walk(c, dt);
     }
   }
@@ -813,7 +813,7 @@ export class Shipboard {
       if (!c.alive) c.deadFor += dt;
       else c.firedAge += dt;
       // Prisoners and men adrift do nothing; a man fighting hand to hand stands his ground.
-      if (!c.alive || c.prisoner || c.raft || c.fight || c.swing) continue;
+      if (!c.alive || c.prisoner || c.raft || c.fight || c.crossing) continue;
       const t = this.#walk(c, dt);
       if (!t) continue;
       if (c.aboard || c.job === 'board' || c.job === 'grapple' || c.job === 'transfer') continue; // fighting, holding the irons, or waiting at the rail to cross
@@ -857,7 +857,7 @@ export class Shipboard {
    * while he holds the same post, easing back toward it as room opens up.
    */
   #makeRoom(dt) {
-    const men = this.onDeck().filter((c) => c.alive && !c.swing && (c.fight || c.atPost));
+    const men = this.onDeck().filter((c) => c.alive && !c.crossing && (c.fight || c.atPost));
     const room = CREW.room;
     const most = CREW.shuffle * dt;
     const ease = Math.exp(-0.3 * dt);
@@ -993,7 +993,7 @@ export class Shipboard {
     // The hands to share out, the captain among them: men who have boarded the
     // enemy, been taken or are fighting hand to hand aren't to be had. Men told
     // off to cross to another ship are hers no longer, to be had for anything else.
-    const alive = this.crew.filter((c) => c.alive && !c.aboard && !c.prisoner && !c.raft && !c.fight && !c.swing && !c.transfer);
+    const alive = this.crew.filter((c) => c.alive && !c.aboard && !c.prisoner && !c.raft && !c.fight && !c.crossing && !c.transfer);
     // Posts held by men fighting hand to hand on her deck: they keep them, and
     // nobody else is sent to them.
     const held = new Set();
@@ -1192,7 +1192,7 @@ export class Shipboard {
     // rail and over the side. Her own come first.
     let k = 0;
     for (const d of this.onDeck()) {
-      if (d.alive || d.gone || d.swing || d.prisoner || d.raft) continue;
+      if (d.alive || d.gone || d.crossing || d.prisoner || d.raft) continue;
       const drag = d.care?.drag ?? this.pastSaving(d);
       const p = this.#surgeonSpot(d);
       add(rank('surgeon') + (drag ? 0.3 : 0) + (k++) * 1e-4, slot(`sg${d.team}${d.id}`, 'surgeon', p.x, p.y, d, 'surgeon'));
@@ -1342,7 +1342,7 @@ export class Shipboard {
   #killAlong(a, b, r1, p1, r2, p2) {
     let killed = 0;
     for (const c of this.onDeck()) {
-      if (!c.alive || c.swing) continue; // a man swinging across is above it all
+      if (!c.alive || c.crossing) continue; // a man crossing between ships is clear of it all
       const d = segDist(c, a, b);
       if ((d < r1 && Math.random() < p1) || (d >= r1 && d < r2 && Math.random() < p2)) {
         this.#kill(c);
@@ -1516,7 +1516,7 @@ export class Shipboard {
     c.alive = false;
     c.falls++;
     c.care = null;
-    c.swing = null;
+    c.crossing = null;
     c.task = null;
     c.goal = null;
     c.fight = null;

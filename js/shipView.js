@@ -121,6 +121,11 @@ export class ShipView {
     else this.art.keep(this.ship, { ...at, time, dt });
   }
 
+  /** The men crossing to her from another ship, over every hull (after every ship is drawn). */
+  drawCrossing(ctx) {
+    if (!this.gone && !this.hidden) this.art.drawCrossing(ctx);
+  }
+
   /**
    * The light of her stern lantern, by night: added to what's drawn beneath
    * (her deck, the sea), so the boards and water near it are warmed and lit.

@@ -610,7 +610,7 @@ export class DeckView {
       if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: sailName(m), done: 'mended', frac: m.cloth, ...handsOn(m) });
     }
     for (const d of b.onDeck()) {
-      if (d.alive || d.gone || d.swing || d.prisoner || d.raft || (d.care?.drag ?? b.pastSaving(d))) continue;
+      if (d.alive || d.gone || d.crossing || d.prisoner || d.raft || (d.care?.drag ?? b.pastSaving(d))) continue;
       work.push({ key: `d${d.team}${d.id}.${d.falls}`, kind: 'fallen', man: d, what: `${d.name ?? 'A hand'}, fallen`, done: 'brought round', frac: (d.care?.t ?? 0) / SURGEON.reviveTime, ...handsOn(d) });
     }
 

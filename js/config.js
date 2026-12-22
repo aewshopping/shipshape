@@ -726,10 +726,13 @@ export const GRAPPLE = Object.freeze({
   maxSwing: 0.2,        // radians / second: the fastest a line can swing a ship round, against the water
   reseat: 1.5,          // hulls touching but the line this much longer than its length (it runs round a hull):
                         // the irons shift to where the hulls meet
-  cross: 6,             // a gap men can cross, swinging over on lines from the rigging...
-  swingTime: 1.4,       // ...in this many seconds...
-  landing: 3,           // ...landing this far inboard of her rail, not in a heap at it
-  rail: 1.5,            // a boarder this near the place to cross takes a line and swings
+  jump: 2.5,            // a gap a man can leap, rail to rail...
+  jumpTime: 0.9,        // ...in this many seconds
+  cross: 10,            // a wider one, up to this, he crosses by the grappling ropes, hanging beneath one by hands and heels...
+  climb: 2.2,           // ...and working along it at this many units a second (a wounded man slower)...
+  space: 1.5,           // ...this far at least behind the man ahead of him
+  landing: 3,           // over her rail, he makes for a spot this far inboard, not to stand in a heap at it
+  rail: 1.5,            // a boarder this near the place to cross (or the rope's end) goes over
   match: 2,             // per second: how fast the lashed ships' speeds come together
   brake: 2.5,           // units / second lost each second while lashed (or locked by a ram), whatever her orders:
                         // hulls grinding and lines straining, she comes steadily to a stop (from 14 in about two turns)
@@ -768,15 +771,15 @@ export const RAFT = Object.freeze({
 
 /**
  * Sending hands between ships: to a consort, to take possession of a ship
- * that has struck, or to board an enemy. Alongside, they swing across on
- * lines; otherwise they pull across in a ship's boat, which goes straight for
+ * that has struck, or to board an enemy. Alongside, they leap across, or go
+ * over by lines passed between the ships; otherwise they pull across in a ship's boat, which goes straight for
  * her, and can be fired on or sunk on the way; an enemy that runs into her is
  * boarded.
  */
 export const TRANSFER = Object.freeze({
   minCrew: 5,           // hands each ship must be left with (or the strike limit and one more, if that's more)
   maxOps: 3,            // parties a ship may have away at once (and a side no more boats than ships still fighting)
-  swingGap: 6,          // hull to hull gap the men swing across rather than take to a boat (as GRAPPLE.cross)
+  lineGap: 6,           // hull to hull gap the men cross by lines (at GRAPPLE.jump or less, leap) rather than take to a boat
   muster: 2,            // seconds at most the party takes to gather at the rail before the boat is away
   boatSpeed: 20,        // units / second: 10 knots, under oars
   boatAccel: 30,        // units / second each second: they bend to the oars at once

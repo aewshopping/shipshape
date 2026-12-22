@@ -458,7 +458,7 @@ export class Combat {
       for (const deck of decks) {
         for (const c of deck.board.onDeck()) {
           // Never at the people of a ship that has struck: they're out of the fight.
-          if (c.alive && c.team !== ship.team && !c.fight && !c.swing && !(deck.surrendered && c.team === deck.team)) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
+          if (c.alive && c.team !== ship.team && !c.fight && !c.crossing && !(deck.surrendered && c.team === deck.team)) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
         }
       }
       if (!targets.length) continue;
@@ -547,14 +547,14 @@ export class Combat {
 
   /**
    * Whether she gets clear away this step: her middle off the edge of the map (any edge), no line holding her,
-   * no enemy standing on her deck, and none of her people swinging across or on another deck (she waits for them).
+   * no enemy standing on her deck, and none of her people crossing between ships or on another deck (she waits for them).
    * A boat of hers already away doesn't keep her: its men pull on for wherever they were sent, and a boat that
    * was making for her turns back for a friend (`#haven` in boarding.js).
    */
   #clearAway(s) {
     if (s.lash || edgeGap(s.x, s.y) >= 0) return false;
     for (const c of s.board.onDeck()) if (c.alive && !c.prisoner && c.team !== s.team) return false;
-    return !s.board.crew.some((c) => c.alive && !c.prisoner && !c.raft && (c.swing || (c.aboard && c.aboard !== s.board)));
+    return !s.board.crew.some((c) => c.alive && !c.prisoner && !c.raft && (c.crossing || (c.aboard && c.aboard !== s.board)));
   }
 
   #updateQueue(dt) {

@@ -316,7 +316,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 * **Running for it.** Every battle is fought inside the same square of sea, its edge a dashed line marked **Escape**
   with darker water beyond (draw the glass back to see it). A ship of either side whose middle sails off any edge
   gets clear away with everyone aboard and leaves the battle; until she may go, she's held at the edge. She can't go
-  while grappled, with boarders on her deck, or with any of her people swinging across or on another deck. A boat of
+  while grappled, with boarders on her deck, or with any of her people crossing between ships or on another deck. A boat of
   hers already away doesn't hold her: it pulls on where it was sent, and a boat making for her turns back. A side
   whose ships have all sunk, struck, been taken or got away has lost: the side left holding the sea wins.
 
@@ -438,7 +438,8 @@ afloat, wherever she lies.
 * **Holding on.** The ships stay lashed while any grappler of either ship holds a line with his captain's order to.
   Turn **Grapple** off to cast off; if the enemy's grapplers are still holding, you stay lashed until they cast off or
   are cut down.
-* **Crossing.** Once the ships are within 6 units, the boarding party swings across where the hulls are nearest. How
+* **Crossing.** Within 2½ units, the boarding party leaps across where the hulls are nearest. Further off, up to 10 units,
+  they go to the grappling ropes and climb across, hanging beneath by hands and heels, one behind another. How
   many go is set by where **Boarding party** stands in the crew orders: every hand not needed above it. Each boarder
   takes on the nearest enemy not already fighting. Switch back to **Defend** to call them home. A ship with enemies
   on her deck sends her boarding party at them, lashed or not.
@@ -490,7 +491,7 @@ afloat, wherever she lies.
   and your men already aboard her, or held in her hold, count. The order is carried out when you set sail; tap the
   same ship again to change or remove it. A ship can have at most 3 parties away at once, and your side no more
   boats away than it has ships still fighting (boats already away when you lose a ship carry on).
-* **Getting there.** Within 6 units of her, they swing across. Further off they take a boat, which pulls straight
+* **Getting there.** Within 6 units of her, they leap or climb across by ropes. Further off they take a boat, which pulls straight
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.

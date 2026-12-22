@@ -23,7 +23,7 @@ import {
   ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, DAMAGE, SCARS, damageSize,
   ENSIGN, PENNANT, BROAD_PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
-import { drawMan, drawFallen, dotColour, viewFor } from './crewArt.js';
+import { drawMan, drawHanging, drawFallen, dotColour, viewFor } from './crewArt.js';
 
 const TAU = Math.PI * 2;
 const R = RAMPS;
@@ -41,6 +41,8 @@ const TRAIN_REACH = 1.3;   // they start training on an enemy this many times th
 const FLAG_BEAT = 0.16;    // seconds a frame of her colours' flutter
 const HULL_SHADOW = 0.9;   // units her hull's shadow falls from her, and her rig's
 const RIG_SHADOW = 2.6;
+const LEAP = 1;            // units a man rises leaping between ships
+const STRETCH = 0.55;      // units a man on a rope gains each time he shifts his hold
 const FLAG_SHADOW = 1.6;   // and her ensign's, from the head of its staff
 const PILE_AT = { fwd: 1.55, inboard: 1.1 }; // units forward of each gun and in from her rail the shot is piled
 const POOL = { grow: 0.6, steps: 5 }; // seconds a pool of blood takes to spread a step, and its steps
@@ -174,6 +176,9 @@ function admiralIn(ship) {
   return !!ship.admiral && !ship.struck && !!ship.side && ship.team === (ship.origin ?? ship.team);
 }
 
+/** How far a rope `length` units long between two ships hangs below the straight at `f` (0 to 1) of the way along it, in units down the screen: slack until it's hauled in. */
+export const ropeSag = (length, f) => Math.max(0, length - GRAPPLE.rest) * 0.3 * 4 * f * (1 - f);
+
 /** How big what bursts through a hole in her looks beside a frigate's (1): a boat's small, so it doesn't hide her. */
 const holeScale = (P) => Math.max(FOUNT.least, Math.min(1, P.beam / FOUNT.beam));
 
@@ -237,6 +242,7 @@ function shaded(x, y, r) {
 
 export class ShipArt {
   constructor() {
+    this.over = null;       // who's crossing to her this frame, and where she was drawn (`drawCrossing`)
     this.poses = new Map(); // which way each man is facing and how he's seen, eased from frame to frame
     this.pools = new Map(); // each fallen man's pool of blood: where he fell and how far it has spread
     this.poolsChanged = false;
@@ -273,6 +279,7 @@ export class ShipArt {
    * so she comes back into view just as she'd look had she been watched all along.
    */
   keep(ship, { rot = 0, time, dt = 0, sink = 0 }) {
+    this.over = null;
     this.#begin(ship, rot, time, dt);
     if (sink > 0 && 1 - Math.ceil(sink * 4) / 4 <= 0) return;
     this.#bleed(ship.board);
@@ -350,6 +357,7 @@ export class ShipArt {
     const K = lookOf(ship.plan);
     const S = K.cell;
     const b = ship.board;
+    this.over = null;
     this.#begin(ship, rot, time, dt);
     const fade = sink > 0 ? Math.max(0, 1 - Math.ceil(sink * 4) / 4) : 1;
     if (fade <= 0) return;
@@ -767,7 +775,9 @@ export class ShipArt {
    */
   #crew(ctx, ship, at, d, men, rot) {
     const b = ship.board;
-    const people = b.onDeck().filter((c) => !c.gone); // the dead put over the side are gone
+    // The dead put over the side are gone; those crossing to her are drawn over every ship (`drawCrossing`).
+    const people = b.onDeck().filter((c) => !c.gone && !c.crossing);
+    this.over = b.onDeck().some((c) => c.crossing) ? { ship, at, d, men } : null;
     if (!men) {
       const n = Math.max(1, Math.round(d * 2));
       for (const c of people) {
@@ -816,30 +826,52 @@ export class ShipArt {
         continue;
       }
       const view = this.#view(c, ship);
-      let y = py;
-      if (c.swing) {
-        // Swinging across on a line from the rigging, lifted off the deck mid-swing.
-        const u = Math.min(1, c.swing.t / GRAPPLE.swingTime);
-        y -= Math.sin(Math.PI * u) * 1.3 * U * d;
-        ctx.fillStyle = R.wood[5];
-        const top = 4 * U * d;
-        for (let k = 8 * n; k < top; k += n) ctx.fillRect(Math.round(px + (0.5 - u) * k * 0.4), Math.round(y - k), n, n);
-      }
       const frame = this.#frameOf(c, ship);
       if (frame === 'kneelBob') {
-        drawMan(ctx, c, px, y + (Math.sin(this.#phase(c) * 20) > 0 ? n : 0), n, view, 'kneel1');
+        drawMan(ctx, c, px, py + (Math.sin(this.#phase(c) * 20) > 0 ? n : 0), n, view, 'kneel1');
         continue;
       }
-      drawMan(ctx, c, px, y, n, view, frame);
+      drawMan(ctx, c, px, py, n, view, frame);
       if ((frame === 'aim') && c.firedAge < 0.12 && (view === 'right' || view === 'left')) {
         // The flash of his musket.
         const e = view === 'right' ? 1 : -1;
         ctx.fillStyle = DAY.fire[1];
-        ctx.fillRect(Math.round(px + e * 5 * n - n), Math.round(y - 7 * n), 2 * n, 2 * n);
+        ctx.fillRect(Math.round(px + e * 5 * n - n), Math.round(py - 7 * n), 2 * n, 2 * n);
         ctx.fillStyle = DAY.gold[3];
-        ctx.fillRect(Math.round(px + e * 5 * n - (e > 0 ? n : 0)), Math.round(y - 7 * n), n, n);
+        ctx.fillRect(Math.round(px + e * 5 * n - (e > 0 ? n : 0)), Math.round(py - 7 * n), n, n);
       }
     }
+  }
+
+  /**
+   * The men crossing to her from another ship, drawn once every ship has been,
+   * so no hull hides them: leaping the gap, or hanging beneath a rope and
+   * working along it by hands and heels, where it sags on the screen
+   * (`ropeSag`). The ropes themselves are drawn over them (`game.js`).
+   */
+  drawCrossing(ctx) {
+    if (!this.over) return;
+    const { ship, at, d, men } = this.over;
+    const m = ctx.getTransform();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    const n = Math.max(1, Math.round(men ? d : d * 2));
+    for (const c of ship.board.onDeck()) {
+      const w = c.crossing;
+      if (!w || !c.alive) continue;
+      const [x, y] = at(c.x, c.y);
+      const lift = w.rope ? -ropeSag(w.length, w.f) : LEAP * Math.sin(Math.PI * Math.min(1, w.t / GRAPPLE.jumpTime));
+      const top = y - lift * U * d;
+      if (!men) {
+        ctx.fillStyle = dotColour(c);
+        ctx.fillRect(Math.round(x - n / 2), Math.round(top - n / 2), n, n);
+        continue;
+      }
+      const view = this.#view(c, ship);
+      if (!w.rope) drawMan(ctx, c, x, top, n, view, 'leap');
+      else drawHanging(ctx, c, x, top, n, view, Math.floor(w.gone / STRETCH) % 2 ? 'shimmy2' : 'shimmy1');
+    }
+    ctx.setTransform(m);
   }
 
   /** Each man keeps his own rhythm, at an easy pace to watch. */
@@ -894,7 +926,6 @@ export class ShipArt {
     const ph = this.#phase(c);
     const step = Math.floor(this.time * STEP_RATE * 2 * CREW.animRate + c.id * 0.37) % 2;
     const beat = (k) => ((ph * k) % 1 < 0.5 ? 0 : 1);
-    if (c.swing) return 'work1';
     if (c.fight) return beat(1.6) ? 'fight2' : 'fight1';
     const moving = (c.goal || c.task) && !c.atPost;
     if (c.captain) {
@@ -944,9 +975,9 @@ export class ShipArt {
     const foe = c.fight ? nearest(c, c.fight.sides[c.fight.sides[0].includes(c) ? 1 : 0]) : null;
     let tx = null;
     let ty = null;
-    if (c.swing) {
-      tx = c.swing.x1;
-      ty = c.swing.y1;
+    if (c.crossing) {
+      tx = c.crossing.x1;
+      ty = c.crossing.y1;
     } else if (foe) {
       tx = foe.x;
       ty = foe.y;

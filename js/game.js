@@ -13,7 +13,7 @@ import { ShipView } from './shipView.js';
 import { drawRaft } from './raftArt.js';
 import { drawBoat } from './boatArt.js';
 import { RAMPS, lightNow, relight } from './palette.js';
-import { layShadows } from './shipArt.js';
+import { layShadows, ropeSag } from './shipArt.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
@@ -2051,7 +2051,7 @@ export class Game {
     const order = from.orders.transfers.find((t) => t.to === to);
     const others = from.orders.transfers.filter((t) => t.to !== to);
     const boarding = this.combat.boarding;
-    // Boats the rest of her side's orders this turn will take (one for each party too far off to swing across).
+    // Boats the rest of her side's orders this turn will take (one for each party too far off to cross by lines).
     const boats = this.fleetOf(team).reduce((k, s) => k + s.orders.transfers
       .filter((t) => (s !== from || t.to !== to) && boarding.transferTerms(s, t.to, 0, 0, 0, this.ships).mode === 'boat').length, 0);
     const terms = boarding.transferTerms(from, to, others.reduce((k, t) => k + t.n, 0), others.length, boats, this.ships);
@@ -2097,7 +2097,7 @@ export class Game {
    */
   #errand(to, team, mode) {
     const hostile = heldAgainst(to, team);
-    const how = mode === 'swing' ? 'Swinging across' : 'By boat';
+    const how = mode === 'over' ? 'Crossing by rope' : 'By boat';
     let what;
     if (hostile) what = to.alive ? 'to board her and fight for her' : 'to fight her prize crew for her';
     else if (to.alive) what = 'to join her crew';
@@ -2980,7 +2980,7 @@ export class Game {
   }
 
   /**
-   * Grappling lines: from each man holding one to where its iron bit on the
+   * Grappling lines, and any thrown over for men to cross by: from each man holding one to where its iron bit on the
    * other ship, sagging a little until they're hauled taut, drawn in pixels
    * like the ships. A ram's lock is a snarl of fouled rigging and timber.
    */
@@ -3007,6 +3007,21 @@ export class Game {
         }
       }
     };
+    /** A rope from (x, y) on `s` to (ox, oy) on `o`, each in her own frame, its iron hooked over the other's rail. */
+    const rope = (s, x, y, o, ox, oy) => {
+      const a = world(s, x, y);
+      const b = world(o, ox, oy);
+      const length = Math.hypot(b.x - a.x, b.y - a.y) / cam.scale;
+      const pts = [];
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8;
+        pts.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + ropeSag(length, t) * cam.scale });
+      }
+      line(pts.map((q) => ({ x: q.x, y: q.y + p })), RAMPS.wood[2]);
+      line(pts, RAMPS.wood[5]);
+      ctx.fillStyle = RAMPS.iron[1];
+      ctx.fillRect(dev(b.x - p), dev(b.y - p), dev(2 * p), dev(2 * p));
+    };
     for (const l of this.combat.boarding.links) {
       if (l.tangled > 0) {
         const at = world(l.b, l.lb.x, l.lb.y);
@@ -3017,24 +3032,15 @@ export class Game {
           line(pts, i % 2 ? RAMPS.wood[5] : RAMPS.wood[2]);
         }
       }
-      for (const [s, o, at] of [[l.a, l.b, l.lb], [l.b, l.a, l.la]]) {
-        let i = 0;
-        for (const c of s.board.crew) {
-          if (!c.alive || c.aboard || c.prisoner || c.job !== 'grapple') continue;
-          const a = world(s, c.x, c.y);
-          const b = world(o, at.x + (i++ - 1.5) * 0.9, at.y);
-          const sag = Math.max(0, l.rope - GRAPPLE.rest) * 0.3 * cam.scale;
-          const pts = [];
-          for (let k = 0; k <= 8; k++) {
-            const t = k / 8;
-            pts.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + sag * 4 * t * (1 - t) });
-          }
-          line(pts.map((q) => ({ x: q.x, y: q.y + p })), RAMPS.wood[2]);
-          line(pts, RAMPS.wood[5]);
-          // The iron, hooked over her rail.
-          ctx.fillStyle = RAMPS.iron[1];
-          ctx.fillRect(dev(b.x - p), dev(b.y - p), dev(2 * p), dev(2 * p));
-        }
+      for (const r of this.combat.boarding.ropes(l)) {
+        if (!r.foul) rope(r.ship, r.x, r.y, r.other, r.ox, r.oy);
+      }
+    }
+    // A line thrown over for hands sent across, or one the grapplers have let go, while there's a man on it.
+    for (const s of this.ships) {
+      for (const c of s.board.crew) {
+        const w = c.crossing;
+        if (w?.rope && w.own) rope(w.from, w.x0, w.y0, w.to, w.x1, w.y1);
       }
     }
   }
@@ -3168,6 +3174,7 @@ export class Game {
       for (const v of this.views) v.drawLight(ctx, cam, this.time);
       this.effects.drawGlow(ctx, cam);
     }
+    for (const v of this.views) v.drawCrossing(ctx);
     this.#drawLines(ctx, cam);
     this.#drawTransfers(ctx, cam);
     this.#drawZones(ctx, cam);

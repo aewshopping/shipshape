@@ -619,7 +619,7 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range, land = nul
 
 /**
  * A side's strength (SCORE): every ship it holds, by her worth, and every one
- * of its men standing wherever he is, on a deck, swinging across, in a boat or
+ * of its men standing wherever he is, on a deck, crossing to another, in a boat or
  * adrift on a raft. A prisoner counts for nobody, nor does a man idling on his
  * own deck once she has struck to nobody.
  */

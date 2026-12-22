@@ -311,11 +311,11 @@ code is expected to match it.
   **Transfers** (`TRANSFER` in `config.js`). `transferTerms(from, to)` says whether a ship may send hands to another
   (any ship afloat, `canReceive`; one the enemy holds, fighting or a prize, `heldAgainst`, is boarded, and the sheet
   warns and asks twice, a button's `confirm`), how many (each ship keeps `minCrewOf`, counting her side's men in the
-  other's hold or idle on a struck deck, `handsOf`), and how: `swing` within `TRANSFER.swingGap`, else `boat`. `send`
+  other's hold or idle on a struck deck, `handsOf`), and how: `over` within `TRANSFER.lineGap`, else `boat`. `send`
   tells off the men (`c.transfer = op`, job `transfer`, never the captain, helm or grapple hands) into an op in
   `boarding.ops`, at most `maxOps` a ship, and a side's boats (`boatsOf`, parties mustering for one included) no more
   than its ships still fighting (`boatRoom`; a party that would need a boat when none is free stays, `noBoat`).
-  `#transfers` musters them at the rail, swings them across (`#swingAcross`; into an enemy all together) or launches a
+  `#transfers` musters them at the rail, sends them over (`#sendOver`, by a leap or a line each; into an enemy all together) or launches a
   `Boat` (`boarding.boats`; men in her have `c.raft = boat`, so everything that skips rafts skips them). `#row` steers
   her (fast, no player control), takes up a new goal (`retarget`, any ship afloat), turns her back to the sender or
   the nearest friend if the goal sinks or changes hands (`#bound`, by `op.held`, her side when they set out;
@@ -388,9 +388,13 @@ code is expected to match it.
   carry no turning momentum: heading changes only by the helm (×`GRAPPLE.helm` while lashed) and these pulls.
   `push` dies away by `SHIP.pushDrag` along the keel and `SHIP.sideDrag` across it. Ships lashed alongside count as
   touching (`contacts`), so parting isn't a fresh ram.
-* **Crossing** is a swing (`#swingOver`, `#swings`): `c.swing` (`t`, start and landing in the destination deck's
-  frame) while he flies; he's reckoned aboard from the start, but anything that moves, targets or kills men on a deck
-  skips `c.swing`, and `shipArt` draws him lifted on a line (`#swingPose`).
+* **Crossing** (`c.crossing`, `#goOver`, `#crossings`): within `GRAPPLE.jump` a man leaps where the hulls are nearest
+  (`#leap`: `t`, start and landing in the destination deck's frame); further, up to `cross`, he goes to the end of a
+  grappling rope (`ropes(link)`: one a grappler, which `game.#drawLines` draws too), waits till the man ahead is `space`
+  along it, and climbs across beneath it (`#climb`: `rope`, `f` of the way along, its ends each in its own ship's frame,
+  kept to the live rope by `#tend`; `own` once it's a line of his own). He's reckoned aboard from the start, but
+  anything that moves, targets or kills men on a deck skips `c.crossing`; `ShipArt.drawCrossing` draws him after every
+  ship (`leap`, `shimmy1`, `shimmy2`, hung from the rope by `drawHanging`, sagging with it, `ropeSag`), the ropes over him.
 * **Ram momentum** (`combat.js` `shareMomentum`): along the rammer's heading both ships come to their mean speed
   weighed by mass (`ship.mass`, `stats.mass`, a frigate as built 1, lighter as guns and spars go over the side), so
   momentum is kept (what changes along a ship's heading goes into `impact`, what changes across it into `push`);
@@ -457,7 +461,7 @@ code is expected to match it.
   middle of the field (the zones are laid about it), big enough for the largest squadrons' zones with sea room
   behind; `edgeGap(x, y)` is how far a point lies inside its edge (negative off it). `Combat.#fate` lets a ship
   fighting for her own team go (`#clearAway`: her middle off any edge, no line on her, no enemy standing on her
-  deck, none of her people swinging across or on another deck; a boat of hers away doesn't hold her, and a boat
+  deck, none of her people crossing between ships or on another deck; a boat of hers away doesn't hold her, and a boat
   making for her turns back, `#bound`/`#haven`) by `ship.escape()`: `escaped`, `alive` false, `side` null.
   `Combat.update` drops her from every ship it works on, she no longer steps, her men count for nothing (`strength`)
   but those still in a boat or on a raft, her view is `gone` and she's out of `#inTheFight`, so a side with nothing
@@ -769,8 +773,8 @@ There is no test suite. Check changes in two ways.
    * between hulls as built (AI duels, 20 a pair, no wind): the bigger ship nearly always wins, as there is no cost
      yet to set against her size: the ship of the line beats the frigate 18 in 20 (though the frigate, at 25 to her
      19, can run), the frigate the brig about 2 in 3 and every smaller hull nearly always, the brig the galley 4 in 5
-     and the gunboat nearly always, the galley the sloop about 7 in 10 (often by boarding; 9 in 10 while
-     shot laid for a frigate's side flew over the galley's low one) and the gunboat 9 in 10, and
+     and the gunboat nearly always, the galley the sloop about 17 in 20 (often by boarding; about 13 in 20 before
+     her many hands could start across by the ropes from 10 units off, `GRAPPLE.cross`) and the gunboat 9 in 10, and
      the sloop the gunboat about 5 in 10 to the gunboat's 3.5 (since rams weigh the ships, the lighter gunboat's
      ram tells less; before, the gunboat had it about 5 to 3.5). Since a ship no longer strikes for want of
      guns, an unarmed gunboat runs from an armed one for the edge of the map: about 1 gunboat duel in 7 ends with one

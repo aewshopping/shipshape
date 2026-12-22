@@ -41,6 +41,12 @@ const FRONT = {
   load: ['..hhh.i.', '..fff.m.', '.jjjjfm.', '.fwwwjm.', '..jjj.m.', '..ttt...', '..t.t...', '..k.k...'],
   sit: ['.....', '.....', '.hhh.', '.fff.', 'jjjjj', 'fwwwf', 'ttttt', 'k...k'],
   row: ['.....', '.....', '.hhh.', '.fff.', 'jfjfj', 'jwwwj', 'ttttt', 'k...k'],
+  // Leaping a gap, arms flung up and legs wide.
+  leap: ['.f...f..', '.jhhhj..', '.jfffj..', '..jjj...', '..www...', '.ttttt..', '.t...t..', 'k.....k.'],
+  // Shimmying along a rope that runs up or down the screen, hanging beneath it (`HANG`): head foremost toward us,
+  // face up, hands and heels to it by turns.
+  shimmy1: ['...k....', '..tk....', '..tt....', '..www...', '.jjjjj..', '.fjjjf..', '..fff...', '..hhh...'],
+  shimmy2: ['........', '...k....', '..ttt...', '..www...', '..jjj...', '.jfffj..', '.fhhhj..', '...f....'],
 };
 // Side on, facing to the right; the left is the same, flipped.
 const SIDE = {
@@ -61,7 +67,14 @@ const SIDE = {
   load: ['..hhh.i.', '..aff.m.', '..jjjfm.', '..www.m.', '..jjj...', '..tt....', '..tt....', '..kkk...'],
   sit: ['........', '........', '..hhh...', '..aff...', '..jjj...', '..wwf...', '..tttt..', '.....kk.'],
   row: ['........', '........', '.hhh....', '.aff....', '..jjj...', '..wwf...', '..tttt..', '.....kk.'],
+  leap: ['.....f..', '..hhhj..', '..aff...', '.fjjj...', '..www...', '.tttt...', 'kt...t..', '......k.'],
+  // Hanging beneath a rope that runs across the screen, head foremost: heels hooked over it behind him, hands ahead,
+  // now stretched out along it, now drawn up.
+  shimmy1: ['k.....f.', '.t...j..', '.tt.jj..', '..ttwjff', '...jwjff', '......hh', '........', '........'],
+  shimmy2: ['..k.f...', '..t.j...', '.tt.jj..', '.tttwjff', '...jwjff', '......hh', '........', '........'],
 };
+/** The attitudes of a man on a rope, and the row of his picture the rope runs along when it lies across the screen. */
+const HANG = { shimmy1: 1, shimmy2: 1 };
 /** Every attitude, in the atlas's order. */
 export const FRAMES = Object.keys(FRONT);
 const FRAME = Object.fromEntries(FRAMES.map((f, i) => [f, i]));
@@ -158,6 +171,7 @@ const PEG = { front: (i) => i <= 2, back: (i) => i >= 4, right: (i) => i >= 3 };
 function pegRows(view, rows, wounds) {
   if (!wounds) return rows;
   const out = rows.map((r) => [...r]);
+  if (rows.hanging) return rows.map((r) => r.replace(/k/g, 'p')); // his heels are over the rope, wherever in the picture they are
   const leg = wounds >= 2 ? () => true : PEG[view];
   for (let j = 6; j < CELL; j++) {
     for (let i = 0; i < CELL; i++) {
@@ -225,7 +239,11 @@ function paintCrew(ramps) {
         VIEWS.forEach((view, vi) => {
           const base = view === 'left' ? 'right' : view;
           FRAMES.forEach((f, fi) => {
-            let r = base === 'front' ? FRONT[f].map(pad) : base === 'back' ? backOf(FRONT[f]) : SIDE[f].map(pad);
+            let r = base === 'right' ? SIDE[f].map(pad)
+              : base === 'front' ? FRONT[f].map(pad)
+              : f in HANG ? [...FRONT[f]].reverse() // on a rope running up the screen he's the other way up, his face to the sky still
+              : backOf(FRONT[f]);
+            if (f in HANG) r = Object.assign(r, { hanging: true });
             if (look === CAPTAIN) r = captainRows(base, r);
             else if (look === ADMIRAL) r = admiralRows(base, r);
             r = pegRows(base, r, wounds);
@@ -288,6 +306,15 @@ export function drawMan(ctx, c, x, y, d, view, frame) {
   const col = (VIEW[view] * FRAMES.length + FRAME[frame]) * CELL;
   const ax = view === 'left' ? 4.5 : 3.5;
   ctx.drawImage(cv, col, row, CELL, CELL, Math.round(x - ax * d), Math.round(y - CELL * d), CELL * d, CELL * d);
+}
+
+/**
+ * Stamp a man hanging beneath a rope, the place on it he's at (x, y): `view`
+ * is the way he's going, head foremost (the rope itself is drawn over him).
+ */
+export function drawHanging(ctx, c, x, y, d, view, frame) {
+  const upright = view === 'front' || view === 'back';
+  drawMan(ctx, c, x, y + (upright ? CELL / 2 : CELL - HANG[frame] - 0.5) * d, d, view, frame);
 }
 
 /** Stamp a man lying along the deck, his middle at (x, y), head to the right or (`flip`) the left. */
