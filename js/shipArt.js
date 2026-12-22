@@ -25,6 +25,7 @@ import {
 } from './sprites.js';
 import { drawMan, drawHanging, drawFallen, dotColour, viewFor } from './crewArt.js';
 import { fallOf, shaded } from './shadows.js';
+import { Scorch } from './fireArt.js';
 
 const TAU = Math.PI * 2;
 const R = RAMPS;
@@ -245,6 +246,7 @@ export class ShipArt {
   #begin(ship, rot, time, dt) {
     this.time = time;
     this.dt = dt;
+    if (ship.board.blaze) (this.scorch ??= new Scorch()).mind(ship, time);
     const w = this.was;
     if (w && (w.x !== ship.x || w.y !== ship.y || w.h !== ship.heading)) this.oarClock += dt;
     if (w) Object.assign(w, { x: ship.x, y: ship.y, h: ship.heading });
@@ -369,6 +371,7 @@ export class ShipArt {
     ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X, Y, rot, d);
     ctx.drawImage(K.decks, bin * S.w, 0, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+    if (b.blaze) (this.scorch ??= new Scorch()).drawDeck(ctx, b.blaze, K, sink ? 0 : d, time);
     const flood = floodStage(b.floodFrac);
     if (flood > 0) ctx.drawImage(K.extras, K.floodX(flood), 0, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
     this.#wrecks(ctx, ship, sail, K);
@@ -394,6 +397,11 @@ export class ShipArt {
     this.#rig(ctx, ship, K, K.rigs, bin * K.rigCell.w, K.rigRow[sail]);
     this.#colours(ctx, ship, flag, K);
     ctx.imageSmoothingEnabled = false;
+    if (this.scorch && !sink) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.scorch.drawSails(ctx, ship, at, d, time);
+      this.scorch.drawWater(ctx, b.blaze, at, d);
+    }
     ctx.setTransform(m);
     const p = s / U; // CSS pixels a pixel of art
     const dev = snapper(ctx);
@@ -777,6 +785,8 @@ export class ShipArt {
     // The dead put over the side are gone; those crossing to her are drawn over every ship (`drawCrossing`).
     const people = b.onDeck().filter((c) => !c.gone && !c.crossing);
     this.over = b.onDeck().some((c) => c.crossing) ? { ship, at, d, men } : null;
+    // The flames on her deck, the nearer over the further, her people among them; none once she's going down.
+    const tongues = b.blaze?.alight && !ship.sinking ? this.scorch.tongues(b.blaze, at, d) : [];
     if (!men) {
       const n = Math.max(1, Math.round(d * 2));
       for (const c of people) {
@@ -784,6 +794,7 @@ export class ShipArt {
         ctx.fillStyle = dotColour(c);
         ctx.fillRect(Math.round(px - n / 2), Math.round(py - n), n, n);
       }
+      for (const t of tongues.sort((a, q) => a.py - q.py)) this.scorch.drawTongue(ctx, t, d, this.time);
       return;
     }
     const n = Math.round(d);
@@ -792,7 +803,7 @@ export class ShipArt {
       const [px, py] = at(c.x, c.y);
       drawFallen(ctx, c, px, py, n, c.id % 2 === 1);
     }
-    const standing = [];
+    const standing = [...tongues];
     for (const c of people) {
       if (!c.alive) continue;
       const [px, py] = at(c.x, c.y);
@@ -827,7 +838,12 @@ export class ShipArt {
       });
     }
     standing.sort((a, q) => a.py - q.py);
-    for (const { c, sp, px, py } of standing) {
+    for (const item of standing) {
+      const { c, sp, px, py } = item;
+      if (item.flame) {
+        this.scorch.drawTongue(ctx, item, d, this.time);
+        continue;
+      }
       if (sp) {
         // Upright, its foot on the deck at (px, py): the middle of its lowest row, or a pixel of its own (`fx`, `fy`).
         if (sp.fx != null) {
@@ -844,6 +860,14 @@ export class ShipArt {
         continue;
       }
       drawMan(ctx, c, px, py, n, view, frame);
+      if (c.job === 'firefighter' && c.pail) {
+        // His bucket, in the hand nearer us, brimming or empty.
+        const e = view === 'left' ? -4 : 2;
+        ctx.fillStyle = RAMPS.wood[3];
+        ctx.fillRect(Math.round(px + e * n), Math.round(py - 4 * n), 2 * n, 2 * n);
+        ctx.fillStyle = c.pail.full ? RAMPS.sea[5] : RAMPS.wood[1];
+        ctx.fillRect(Math.round(px + e * n), Math.round(py - 4 * n), 2 * n, n);
+      }
       if ((frame === 'aim') && c.firedAge < 0.12 && (view === 'right' || view === 'left')) {
         // The flash of his musket.
         const e = view === 'right' ? 1 : -1;
@@ -965,6 +989,8 @@ export class ShipArt {
       case 'swabber':
         if (g?.cutWork) return beat(1.4) ? 'ram' : 'work2'; // an axe at the shrouds
         return beat(1.2) ? 'work2' : 'work1'; // heaving at a gun
+      case 'firefighter': // hauling a bucket up her side, flinging it, or, cut off from the water, beating at the flames
+        return c.pail?.full ? 'reach' : c.pail?.well ? (beat(1.6) ? 'kneel2' : 'reach') : (beat(1.8) ? 'work2' : 'work1');
       case 'bailer': return beat(0.8) ? 'reach' : 'kneel1'; // scooping a bucket and flinging it over the side
       case 'rigger': return beat(0.55) ? 'work1' : 'work2';
       case 'rower': {
@@ -1029,6 +1055,10 @@ export class ShipArt {
     } else if ((c.job === 'swabber' || c.job === 'bailer') && t?.target) {
       tx = c.x; // facing outboard: shoulder to her gun, axe at the wreck, or bucket over the side
       ty = c.y + (t.target.cutWork ? t.target.fallSide || 1 : Math.sign(t.target.y) || 1) * 5;
+    } else if (c.job === 'firefighter' && c.pail) {
+      // Toward the fire with his bucket full, outboard filling it.
+      tx = c.pail.full && c.pail.cell ? c.pail.cell.x : c.x;
+      ty = c.pail.full && c.pail.cell ? c.pail.cell.y : c.y + (Math.sign(c.y) || 1) * 5;
     } else if (c.job === 'musket') {
       tx = c.x;
       ty = c.y + (Math.sign(c.y) || 1) * 5;

@@ -781,8 +781,48 @@ export const HAND = duty([
   '.ooooooooooooooo',
 ]);
 
+/** A bucket of water flung on a flame: the firefighters. */
+const FIRE_BUCKET = duty([
+  '..........F.....',
+  '.........FF.....',
+  '.........FGF.F..',
+  '.A......FFGF.FF.',
+  '..aA...FFGGFFFF.',
+  'o...aA.FFGGGGFF.',
+  'oo.A.aAFGGGGGFF.',
+  'oLo.aAaAFGGGFF..',
+  'oLwoAaaA.FFFF...',
+  'obbboA..........',
+  'oLwwwo..........',
+  '.oLwwwo.........',
+  '.obbbbbo........',
+  '..oLwwwo........',
+  '..ooooo.........',
+  '................',
+]);
+
+/** A plank laid over a charred gap: her carpenters relaying the deck. */
+export const PLANK = duty([
+  '................',
+  'dddddddddddddddd',
+  'LLLLLLdddLLLLLLL',
+  'wwwwwd..ddwwwwww',
+  'oooood...dooooo.',
+  'LLLLd.....dLLLLL',
+  'wwwd.....ddwwwww',
+  'oood....dooooooo',
+  '..LLLLLLLLLLLL..',
+  '..wswwwwwwwwsw..',
+  '..WWWWWWWWWWWW..',
+  'ooooooooooooooo.',
+  'LLLLLddddLLLLLLL',
+  'wwwwwwwwwwwwwwww',
+  'dddddddddddddddd',
+  '................',
+]);
+
 /** Each duty's picture, by its name in the captain's order (and the two that stand outside it). */
 export const DUTY_ICONS = {
-  helm: WHEEL, pumps: PUMP, boarding: CUTLASSES, repel: SHIELD, activeGuns: CANNON_FIRING, idleGuns: CANNON, leaks: HAMMER, pumpRepair: SAW,
+  helm: WHEEL, firefighters: FIRE_BUCKET, pumps: PUMP, boarding: CUTLASSES, repel: SHIELD, activeGuns: CANNON_FIRING, idleGuns: CANNON, leaks: HAMMER, pumpRepair: SAW,
   rigging: SAIL, swabbers: SWAB, bailers: BUCKET, oars: OARS, surgeon: CHEST, muskets: MUSKET, idlers: TANKARD, grapple: GRAPNEL, transfer: LONGBOAT,
 };

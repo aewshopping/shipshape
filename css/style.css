@@ -538,8 +538,7 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .order-btn.on { background: var(--gold); color: #3a2300; border-color: #fff3c4; }
 /* Board or defend only while she's in a grapple. */
 .order-btn.hidden { display: none; }
-/* Strike her colours: red while armed for the second tap, and once given. */
-#btn-surrender.confirm { background: #8a2a2a; color: #fff; border-color: #ffb3ad; }
+/* Striking, scuttling or burning her: red once given. */
 #btn-surrender.on { background: #c0392b; color: #fff; border-color: #fff3c4; }
 #btn-board .defend { display: none; }
 #btn-board:not(.on) .attack { display: none; }
@@ -926,6 +925,8 @@ body.curtain #sheet { display: none; }
 .sheet-note.warn { color: var(--gold); }
 .sbtn.armed { background: linear-gradient(180deg, #e0584c, #a9302a); color: #fff; box-shadow: 0 4px 0 #6e1d19; }
 .sheet-btns { display: flex; gap: 10px; margin-top: 10px; }
+/* More choices than fit in a row: two by two. */
+.sheet-btns.stack { display: grid; grid-template-columns: 1fr 1fr; }
 .sbtn {
   flex: 1 1 0;
   min-height: 48px;

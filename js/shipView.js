@@ -71,7 +71,7 @@ export class ShipView {
       this.sinkVisual += dt;
       if (this.sinkVisual > 6 && !this.gone) this.gone = true;
     }
-    if (s.escaped) this.gone = true; // over the horizon
+    if (s.escaped || s.exploded) this.gone = true; // over the horizon, or blown to pieces (`Blast`, fireArt.js)
     if (fx && !this.gone) this.#emit(dt, moving, fx);
   }
 

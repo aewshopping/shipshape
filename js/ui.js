@@ -533,41 +533,13 @@ export class UI {
     this.orderSet.classList.toggle('hidden', !open);
     this.ordersBtn.classList.toggle('open', open);
     this.ordersBtn.setAttribute('aria-expanded', String(open));
-    if (!open && this.surrenderBtn.classList.contains('confirm')) this.disarmSurrender?.();
   }
 
-  /**
-   * Strike her colours: giving the order takes two taps (the first arms the
-   * button for a few seconds); taking it back, one.
-   */
+  /** The strike button opens the ways to give her up (a sheet: strike, scuttle or burn her). */
   onSurrender(cb) {
-    const btn = this.surrenderBtn;
-    let timer = null;
-    const disarm = () => {
-      clearTimeout(timer);
-      btn.classList.remove('confirm');
-      this.#surrenderWord();
-    };
-    btn.addEventListener('click', () => {
-      if (btn.classList.contains('on') || btn.classList.contains('confirm')) {
-        disarm();
-        cb();
-      } else {
-        btn.classList.add('confirm');
-        this.#surrenderWord();
-        timer = setTimeout(disarm, 3000);
-      }
-    });
-    this.disarmSurrender = disarm;
+    this.surrenderBtn.addEventListener('click', cb);
   }
 
-  /** The strike button's word: Strike, Sure? while armed, Striking once given. */
-  #surrenderWord() {
-    const btn = this.surrenderBtn;
-    const word = btn.querySelector('.order-word');
-    const text = btn.classList.contains('on') ? 'Striking' : btn.classList.contains('confirm') ? 'Sure?' : 'Strike';
-    if (word.textContent !== text) word.textContent = text;
-  }
   onAmmo(cb) {
     for (const side of Object.keys(this.ammoBtns)) this.ammoBtns[side].addEventListener('click', () => cb(side));
   }
@@ -615,27 +587,28 @@ export class UI {
 
   /**
    * The crew orders: grapple, board or defend (only while she's in a grapple,
-   * `grappled`), strike, and transfer (`transfers`: parties ordered across this
+   * `grappled`), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
    * turn; `picking`: choosing the ship to send them to). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
-  setBoarding({ grapple, board, surrender = false, enabled, grappled = true, transfers = 0, picking = false }) {
+  setBoarding({ grapple, board, ending = null, enabled, grappled = true, transfers = 0, picking = false }) {
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled;
     this.surrenderBtn.disabled = !enabled;
     this.transferBtn.disabled = !enabled;
     this.boardBtn.classList.toggle('hidden', !grappled);
-    if (!enabled && this.surrenderBtn.classList.contains('confirm')) this.disarmSurrender?.();
     const on = picking || transfers > 0;
     this.transferBtn.classList.toggle('on', on);
     this.transferBtn.setAttribute('aria-pressed', String(on));
     const tw = this.transferBtn.querySelector('.order-word');
     const tt = picking ? 'Tap ship' : transfers ? `${transfers} to go` : 'Transfer';
     if (tw.textContent !== tt) tw.textContent = tt;
-    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || (grappled && board) || surrender || transfers || picking));
-    this.surrenderBtn.classList.toggle('on', surrender);
-    this.surrenderBtn.setAttribute('aria-pressed', String(surrender));
-    this.#surrenderWord();
+    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || (grappled && board) || ending || transfers || picking));
+    this.surrenderBtn.classList.toggle('on', !!ending);
+    this.surrenderBtn.setAttribute('aria-pressed', String(!!ending));
+    const sw = this.surrenderBtn.querySelector('.order-word');
+    const st = { surrender: 'Striking', scuttle: 'Scuttle', burn: 'Burn' }[ending] ?? 'Strike';
+    if (sw.textContent !== st) sw.textContent = st;
     this.grappleBtn.classList.toggle('on', grapple);
     this.grappleBtn.setAttribute('aria-pressed', String(grapple));
     this.boardBtn.classList.toggle('on', board);
@@ -834,7 +807,7 @@ export class UI {
    * shows for a second tap before it acts }. With no ships it's only a question
    * and its buttons.
    */
-  showSheet({ question, ships = null, counts = null, n = 0, min = 0, max = 0, step = true, note = () => '', warn = false, buttons = [] }) {
+  showSheet({ question, ships = null, counts = null, n = 0, min = 0, max = 0, step = true, note = () => '', warn = false, buttons = [], stack = false }) {
     const el = this.sheet;
     el.innerHTML = `
       <p class="sheet-q"></p>
@@ -848,7 +821,7 @@ export class UI {
         <button class="ship-chip b" type="button"><span class="chip-name"></span><span class="chip-n"><b></b><i aria-hidden="true">🔍</i></span></button>
       </div>` : ''}
       <p class="sheet-note"></p>
-      <div class="sheet-btns"></div>`;
+      <div class="sheet-btns${stack ? ' stack' : ''}"></div>`;
     el.querySelector('.sheet-q').textContent = question;
     const btns = buttons.map((b) => {
       const btn = document.createElement('button');

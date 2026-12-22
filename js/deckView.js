@@ -22,11 +22,11 @@
 // handed to the game (`orders.set`) to give, and so are her own captain and
 // the fleets (`command`).
 
-import { DUTIES, HOLD, SURGEON, knotsOf } from './config.js';
+import { DUTIES, FIRE, HOLD, SURGEON, knotsOf } from './config.js';
 import { fitness, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome, crewByDuty } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
+import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -51,13 +51,14 @@ function pumpName(b, p) {
 /** Each duty in the crew orders, by name (its picture is in `DUTY_ICONS`). */
 const DUTY_NAMES = {
   helm: 'Helm',
+  firefighters: 'Fight fires',
   pumps: 'Pumps',
   boarding: 'Boarding party',
   repel: 'Repel boarders',
   activeGuns: 'Active guns',
   idleGuns: 'Idle guns',
   leaks: 'Plug leaks',
-  pumpRepair: 'Mend pumps',
+  pumpRepair: 'Mend pumps, deck',
   rigging: 'Mend sails',
   swabbers: 'Swabbers',
   bailers: 'Bailers',
@@ -84,6 +85,7 @@ const REPAIR = {
   helm: { icon: WHEEL, ring: '#e0a868' },
   wreck: { icon: AXE, ring: '#c9d3db' },
   jury: { icon: JURY_MAST, ring: '#e0a868' },
+  deck: { icon: PLANK, ring: '#c9a06a' },
   fallen: { ring: '#ff6b5f' },
 };
 /** A modifier as the crew list shows it: ×1, ×0.75, ×1.1. */
@@ -92,7 +94,7 @@ const sameOrder = (a, b) => a.length === b.length && a.every((d, i) => d === b[i
 /** The duties her captain can order: the oars only on a ship that has them, the sails on one with masts. */
 /** The duties her crew orders list: only those she has the gear for (oars, masts, a wheel, pumps, guns). */
 const shownDuties = (b) => b.duties.filter((d) => (d !== 'oars' || b.plan.benches.length) && (d !== 'rigging' || b.masts.length)
-  && (d !== 'helm' || b.plan.wheel) && ((d !== 'pumps' && d !== 'pumpRepair') || b.pumps.length)
+  && (d !== 'helm' || b.plan.wheel) && (d !== 'pumps' || b.pumps.length)
   && ((d !== 'activeGuns' && d !== 'idleGuns') || b.guns.length));
 const handsText = (n) => (n === 1 ? '1 hand' : `${n} hands`);
 /** Seconds of work left, short enough for a badge: 1s to 99s, then whole minutes. */
@@ -298,13 +300,16 @@ export class DeckView {
     let cls = 'bad';
     const boarders = b.onDeck().filter((c) => c.alive && c.team !== ship.team).length;
     const held = b.prisoners.length;
-    if (ship.sinking) alert = '🌊 Foundering!';
+    if (ship.exploded) alert = '💥 Blown up';
+    else if (ship.sinking) alert = '🌊 Foundering!';
     else if (ship.escaped) {
       alert = '⛵ Got clear away';
       cls = 'warn';
     }
     else if (ship.captured) alert = '⚑ Carried by boarders';
     else if (ship.struck) alert = '⚑ Struck her colours';
+    else if (b.blaze?.fuse != null) alert = '💥 Her magazine is going!';
+    else if (b.blaze?.alight) alert = `🔥 Afire: ${Math.max(1, Math.round(b.blaze.shares.lit * 100))}% of her deck`;
     else if (boarders) alert = `⚔️ ${boarders} boarder${boarders === 1 ? '' : 's'} on deck!`;
     else if (!b.helm.working && b.plan.wheel) alert = '☸ Helm shot away!';
     else if (!b.helmed) alert = '☸ Nobody at the helm!';
@@ -608,6 +613,15 @@ export class DeckView {
       if (!m.up && !m.jury) work.push({ key: `j${m.id}`, kind: 'jury', what: `Jury ${(m.name ?? 'mast').toLowerCase()}`, done: 'stepped', frac: m.raising, ...handsOn(m) });
       else if (!m.up && !m.cut) work.push({ key: `w${m.id}`, kind: 'wreck', what: `${m.name ?? 'Mast'} over the side`, done: 'cut away', frac: m.cutting, ...handsOn(m) });
       if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: sailName(m), done: 'mended', frac: m.cloth, ...handsOn(m) });
+    }
+    // Her deck burnt through: one tile for the lot, or a small ship's panel would be nothing else.
+    const F = b.blaze;
+    if (F?.burnt) {
+      const menders = b.crew.filter((c) => c.alive && c.task?.target?.isDeck);
+      const at = menders.filter((c) => c.atPost);
+      const pace = at.reduce((k, c) => k + fitness(c), 0);
+      const part = F.deck.reduce((k, c) => k + (c.burnt ? (c.mend ?? 0) : 0), 0);
+      work.push({ key: 'deck', kind: 'deck', what: `Burnt deck, ${Math.max(1, Math.round((F.burnt / F.deck.length) * 100))}%`, done: 'relaid', frac: part / F.burnt, at: at.length, coming: menders.length - at.length, left: pace ? ((F.burnt - part) * FIRE.mend) / pace : Infinity });
     }
     for (const d of b.onDeck()) {
       if (d.alive || d.gone || d.crossing || d.prisoner || d.raft || (d.care?.drag ?? b.pastSaving(d))) continue;

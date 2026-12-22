@@ -94,6 +94,55 @@ export class Audio {
     osc.stop(now + 0.55);
   }
 
+  /** A magazine going up: a crack, then a long roll dying away. `size`: 1 for a frigate's. */
+  explosion(size = 1) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const long = 3.2 * size;
+    const src = this.#noiseSource();
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2600, now);
+    lp.frequency.exponentialRampToValueAtTime(90, now + long * 0.7);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(1.1, now + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.35, now + 0.5);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + long);
+    src.connect(lp).connect(g).connect(this.master);
+    src.start(now);
+    src.stop(now + long + 0.1);
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(60, now);
+    osc.frequency.exponentialRampToValueAtTime(22, now + 1.2 * size);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.0001, now);
+    og.gain.exponentialRampToValueAtTime(0.8, now + 0.02);
+    og.gain.exponentialRampToValueAtTime(0.0001, now + 1.5 * size);
+    osc.connect(og).connect(this.master);
+    osc.start(now);
+    osc.stop(now + 1.6 * size);
+  }
+
+  /** A crackle from a fire, `volume` by how big it is. */
+  crackle(volume = 0.5) {
+    if (!this.ctx || !this.enabled) return;
+    const src = this.#noiseSource();
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1400 + Math.random() * 2600;
+    bp.Q.value = 2;
+    const g = this.ctx.createGain();
+    const now = this.ctx.currentTime;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.16 * volume, now + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.05 + Math.random() * 0.06);
+    src.connect(bp).connect(g).connect(this.master);
+    src.start(now);
+    src.stop(now + 0.15);
+  }
+
   splash(volume = 0.5) {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;

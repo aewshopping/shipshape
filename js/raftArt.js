@@ -235,9 +235,9 @@ export function shadeRaft(ctx, raft, { x, y, s, time }) {
  * A raft of men off a ship that went down, at (x, y) on the canvas, `s` CSS
  * pixels to a unit, rocking on the swell. `toward` is the angle on the map to
  * the nearest ship, which the man on the cask hails and the kneeling men
- * reach for (null if there is none).
+ * reach for (null if there is none). `coming(c)`: a man still swimming for it, who isn't drawn yet.
  */
-export function drawRaft(ctx, raft, { x, y, s, time, toward = null }) {
+export function drawRaft(ctx, raft, { x, y, s, time, toward = null, coming = () => false }) {
   bake();
   const m0 = ctx.getTransform();
   const pr = Math.abs(m0.a) || 1;
@@ -275,7 +275,7 @@ export function drawRaft(ctx, raft, { x, y, s, time, toward = null }) {
     const m = plan.men[i];
     const [mx, my] = at(m.u, m.v);
     return { c, m, mx, my };
-  });
+  }).filter((q) => !coming(q.c));
   items.sort((a, b) => (a.m.role === 'hail') - (b.m.role === 'hail') || a.my - b.my);
   for (const { c, m, mx, my } of items) {
     if (d < MEN_AT) {
