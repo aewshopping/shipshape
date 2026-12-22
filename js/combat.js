@@ -300,7 +300,8 @@ export class Combat {
   /**
    * "Fire as she bears": while a side is under orders, each gun on it that
    * is loaded and manned fires the moment it can be trained on an enemy's
-   * hull within range (the nearest that it bears on), including guns whose
+   * hull within range (the one her captain has marked, if it bears on her, `orders.target`; else the nearest that it
+   * does), including guns whose
    * crews finish loading, or arrive, later on. Guns that bear at the same
    * moment go off together in a ripple. No gun captain fires with a ship of
    * his own side, or a prize full of his shipmates, in his line of fire, nor
@@ -327,7 +328,7 @@ export class Combat {
         const n = ship.sideNormal(side);
         const beam = Math.atan2(n.y, n.x);
         let fired = false;
-        for (const target of ship.foes ?? []) {
+        for (const target of this.#firstOf(ship)) {
           if (Math.hypot(target.x - ship.x, target.y - ship.y) > range + (ship.plan.length + target.plan.length) / 2) continue;
           const guns = [];
           for (const g of manned) {
@@ -344,6 +345,13 @@ export class Combat {
         if (!fired && enemyBoats.length) this.#atBoats(ship, side, manned, enemyBoats, range, beam, blockers);
       }
     }
+  }
+
+  /** Her enemies in the order her gun captains would have them: any her captain has marked to be fired on first, then the nearest first. */
+  #firstOf(ship) {
+    const foes = ship.foes ?? [];
+    const mark = ship.activeOrders.target;
+    return mark && foes.length > 1 && foes.includes(mark) ? [mark, ...foes.filter((o) => o !== mark)] : foes;
   }
 
   /**
@@ -388,8 +396,11 @@ export class Combat {
     });
   }
 
-  /** The enemy her mortar would be laid on now, and how far astray a shell might fall (`{ target, spread }`), or null; never one near any of `blockers`. */
-  mortarMark(ship, blockers = [], foes = ship.foes ?? []) {
+  /**
+   * The enemy her mortar would be laid on now, and how far astray a shell might fall (`{ target, spread }`), or null;
+   * never one near any of `blockers`. `first`, the one her captain has marked, before any other if it can be reached.
+   */
+  mortarMark(ship, blockers = [], foes = ship.foes ?? [], first = ship.activeOrders.target) {
     const gun = ship.plan.mortar;
     const o = muzzle(ship, BOW, gun.x - 1.3, gun.y);
     let best = null;
@@ -399,6 +410,7 @@ export class Combat {
       if (aim.dist < MORTAR.minRange || aim.dist > ammoRange('shell') || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > MORTAR.arcHalf) continue;
       const spread = this.shellSpread(ship, target, aim.dist);
       if (blockers.some((b) => Math.hypot(b.x - aim.x, b.y - aim.y) < spread * MORTAR.friend + b.plan.length / 2)) continue;
+      if (target === first) return { target, spread };
       const odds = spread + 0.5 * target.speed;
       if (!best || odds < best.odds) best = { target, spread, odds };
     }

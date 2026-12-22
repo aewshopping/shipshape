@@ -44,6 +44,7 @@ export class UI {
       enemy: $('.card.enemy .trend'),
     };
     this.speedTag = $('#speed-tag');
+    this.markBtn = $('#btn-mark');
     this.fireBtn = $('#btn-fire');
     this.grappleBtn = $('#btn-grapple');
     this.boardBtn = $('#btn-board');
@@ -522,6 +523,9 @@ export class UI {
   onFire(cb) {
     this.fireBtn.addEventListener('click', cb);
   }
+  onMark(cb) {
+    this.markBtn.addEventListener('click', cb);
+  }
   onGrapple(cb) {
     this.grappleBtn.addEventListener('click', cb);
   }
@@ -681,6 +685,30 @@ export class UI {
       t.textContent = sign;
       t.className = `trend${sign === '++' ? ' fast' : sign === '+' ? ' up' : sign ? ' down' : ''}`;
     }
+  }
+
+  /**
+   * The button by an enemy just tapped at (`x`, `y`), `r` pixels clear of her: mark her to be fired on first, or
+   * (`on`) unmark her; `fleet` if it's for a whole fleet's guns. Over her if `over`, else under her, unless the cards or
+   * the buttons lie too close that way.
+   */
+  showMark(x, y, r, { on, fleet, over }) {
+    const el = this.markBtn;
+    const text = on ? 'Fire at will' : fleet ? 'Fleet: fire on her first' : 'Fire on her first';
+    if (el.textContent !== text) el.textContent = text;
+    el.classList.remove('hidden');
+    const w = el.offsetWidth / 2 + 8;
+    const h = el.offsetHeight;
+    const foot = this.fireBtn.getBoundingClientRect().top - 8;
+    const head = document.querySelector('.card.enemy').getBoundingClientRect().bottom + 6;
+    const up = over ? y - r - h >= head : y + r + h > foot;
+    const top = up ? y - r - h : y + r;
+    el.style.left = `${Math.max(w, Math.min(innerWidth - w, x))}px`;
+    el.style.top = `${Math.max(head, Math.min(foot - h, top))}px`;
+  }
+
+  hideMark() {
+    this.markBtn.classList.add('hidden');
   }
 
   /** Speed read-out beside the ghost ship. */

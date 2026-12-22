@@ -209,7 +209,11 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 * **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
   the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
   only a guess.
-* **Mind your friends.** A gun fires at the nearest enemy it bears on, but never with a ship of its own side (or one
+* **Marking a target.** With more than one enemy in the fight, tap one while you plan and then **Fire on her first**: the
+  guns of the ship in hand (or of her whole fleet, if she's its flagship) take her before any other they bear on, and
+  fire at the rest as usual when they don't. A gold cross marks her until she's out of the fight, or you tap her again
+  and choose **Fire at will**. It's never needed.
+* **Mind your friends.** A gun fires at the nearest enemy it bears on, or the one you've marked, but never with a ship of its own side (or one
   out of the fight) in or near its line of fire.
 * **Gun crews.** Each medium gun (a 12-pounder) is served by two hands and reloads in 7 seconds, a little over two
   turns; a light 6-pounder takes 6 seconds, a heavy 24-pounder three hands and 8.4 seconds. A gun loads only while its
@@ -410,7 +414,7 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   side's orders show as they stood when the turn began.
 * The repairs under way, a picture each (a leak, a pump, a fallen mast to cut away, torn canvas, burnt deck, and every fallen man
   the surgeons can still save) in a ring that fills as the work goes on, with a badge for the seconds of work left at the pace of the
-  hands at it; dim, with no badge, while nobody is. The panel scrolls when there are many.
+  hands at it; dim, with no badge, while nobody is. A leak dribbles, spouts or gushes by how much of her hold it fills a turn. The panel scrolls when there are many.
 
 To see another ship, tap **‹** or **›**, or her card. On a big screen the panel opens in the middle. Tap ✕ or press
 **Escape** to close it; it closes by itself when a turn ends, but you may open it again while the ships sail.

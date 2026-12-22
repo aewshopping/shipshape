@@ -179,7 +179,7 @@ code is expected to match it.
   `SHOT_ICONS`, a reload ring and the seconds from `board.loadLeft`, a red cross, `DISMOUNTED`, once dismounted, and
   on a ship whose orders the viewer can't see, `can` null, only what's in it, never her chosen shot: `UNKNOWN`, a question mark, while it loads), at
   most one warning, the button to the crew orders (▲/▼ per duty, Reset), and the repairs under way (`#repairs`: a
-  tile each, an `icons.js` picture or, for a fallen man the surgeons may still save, his standing `portrait` from
+  tile each, a leak's picture, `LEAKS`, by the share of her hold it fills a turn, `LEAK_STEPS`, an `icons.js` picture or, for a fallen man the surgeons may still save, his standing `portrait` from
   `crewArt.js`, in a ring filled by `--f` like a gun's reload, its badge the seconds of work left, `workLeft` in `shipboard.js`
   at the summed fitness of the men at it; the panel scrolls). Tapping a duty's name unfolds the
   men at it (`#unfold`, `#men`, from `crewByDuty(ship)` in `boarding.js`: the very men the hands gauge counts,
@@ -239,6 +239,9 @@ code is expected to match it.
   also when the UI shows its button; the same goes for the AI. A boat is sent to another ship by `boat.orders.to`,
   copied to `boat.retarget` when the ships sail. All of these sit behind the crew-orders trumpet (`#btn-orders`,
   `ui.toggleOrderSet`).
+  `ship.orders.target` (an enemy, or null) stands too: `#firstOf` puts her at the head of the ships her guns try, and
+  `mortarMark` lays on her if it can. The player gives it by tapping an enemy (`game.sighted`, `#showMark`, `ui.showMark`,
+  `#toggleMark`, a flagship's going to her fleet, `#gunners`), only ever offered with two or more enemies; the AI marks nobody.
   In a fleet, `Combat.#sightFoes` sets `ship.foes` (enemies in the fight, nearest first; `ship.foe` the first),
   `#orders` fires at the first that a gun bears on, and `#fouled` holds fire while a ship that isn't an enemy in
   the fight lies near the line of fire (or just beyond the target). Aim memory is keyed per target only when

@@ -19,7 +19,7 @@ import { RAMPS, lightNow, relight } from './palette.js';
 import { ropeSag } from './shipArt.js';
 import { layShadows } from './shadows.js';
 import { ART_UNIT, snapper } from './pixels.js';
-import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawFallRing, HALF_FALL } from './overlay.js';
+import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawMark, drawFallRing, HALF_FALL } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
 import { layLand, windOf, CODE_MAX, KINDS } from './chart.js';
@@ -190,6 +190,7 @@ export class Game {
     this.phase = 'title';
     this.mode = 'one';        // 'one': you against the computer; 'two': two captains taking turns on one screen
     this.planner = null;      // the ship whose orders are being given
+    this.sighted = null;      // the enemy just tapped while planning, offered as a mark for the guns (`#showMark`)
     this.picked = null;       // the ship the player last chose (tapped, or by her tab), for the telescope
     this.selected = { player: null, enemy: null }; // each side's ship on show (its card and condition panel)
     this.ringed = { player: null, enemy: null };    // the ship ringed on the map for each side, and when she was
@@ -332,6 +333,7 @@ export class Game {
       dissolve: (team, i) => this.#dissolve(team, i),
     };
     this.ui.onFire(() => this.toggleFire());
+    this.ui.onMark(() => this.#toggleMark());
     this.ui.onGrapple(() => this.toggleOrder('grapple'));
     this.ui.onBoard(() => this.toggleOrder('board'));
     this.ui.onSurrender(() => this.askEnding());
@@ -657,6 +659,7 @@ export class Game {
     const planned = new Set(fleet.filter((s) => !s.robot));
     for (const s of fleet) {
       if (!s.robot) continue;
+      s.orders.target = null; // he picks his own marks
       const course = this.#lineOf(s) ? s.command : null;
       s.command = planEnemyMove(s, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, course, island: this.island });
       planTransfers(s, this.ships, this.combat.boarding);
@@ -1273,6 +1276,7 @@ export class Game {
       s.orders.heave = [];
       s.pressing = false; // set afresh as her fleet's course is plotted
       settleWay(s); // what a tow line gave her of her way, or took, is simply the way she has now
+      if (s.orders.target && !this.#foesOf(s).includes(s.orders.target)) s.orders.target = null; // sunk, struck, taken or away
       const o = s.orders.tow;
       if (o && !(s.alive && o.alive && o.team === s.team && !o.escaped)) s.orders.tow = null;
     }
@@ -1576,6 +1580,7 @@ export class Game {
     const w = this.rig.toWorld(px, py);
     if (!w) return false;
     const reach = Math.max(10, 24 * this.rig.worldPerPixel());
+    this.sighted = null;
     if (this.sheetOf) return this.phase === 'planning'; // the sheet is up: the map waits
     if (this.picking) {
       // Choosing where to send hands, or throw a line: the ship tapped, if she'll take them; anywhere else puts it off.
@@ -1628,6 +1633,7 @@ export class Game {
     } else {
       this.selected[hit.team] = hit;
       this.#showNames();
+      if (this.phase === 'planning' && this.#foesOf(this.planner).includes(hit)) this.sighted = hit;
     }
     this.#choose(hit);
     this.idle = Infinity;
@@ -1694,6 +1700,7 @@ export class Game {
     this.audio.unlock();
     this.input.cancel();
     this.picking = null;
+    this.sighted = null;
     this.#closeSheet();
     if (!this.running || !this.simTime) this.deck.close(); // the ships sail, or the next captain takes the helm, with a clear sea
     // His fleets follow their flagships, and the captains of ships left to them give theirs, knowing his.
@@ -1976,6 +1983,7 @@ export class Game {
    * another of the admiral's ships (pressing on it takes her in hand), or open sea.
    */
   #grab(px, py, world) {
+    this.sighted = null;
     if (this.phase === 'deploy') return this.#deployGrabAt(px, py, world) ?? { kind: 'sea' };
     const wpp = this.rig.worldPerPixel();
     // Only the ghosts of ships whose course is her captain's to plot: a fleet's flagship, a ship sailing alone.
@@ -2085,6 +2093,39 @@ export class Game {
     from.orders.grapple = false;
     from.orders.tow = to;
     this.#stopPicking();
+  }
+
+  /** Whose guns an order given the ship in hand goes to: her own, or, from a flagship, those of her whole fleet (but for ships left to their captains). */
+  #gunners() {
+    const p = this.planner;
+    const line = this.#lineOf(p);
+    return (line?.flag === p ? line.members : [p]).filter((s) => s.alive && !s.robot);
+  }
+
+  /** The enemy just tapped is to be fired on before any other, or, if she's marked already, is a mark like the rest again. */
+  #toggleMark() {
+    const foe = this.sighted;
+    if (!foe || this.phase !== 'planning' || this.curtain) return;
+    const on = this.planner.orders.target !== foe;
+    for (const s of this.#gunners()) s.orders.target = on ? foe : null;
+    this.sighted = null;
+    this.idle = Infinity;
+  }
+
+  /**
+   * An enemy just tapped, with others in the fight, has a button by her to mark her for the guns of the ship in hand:
+   * the only sign of it unless the captain uses it. The guns fire at will otherwise.
+   */
+  #showMark() {
+    const foe = this.sighted;
+    const p = this.planner;
+    const on = foe && this.phase === 'planning' && !this.curtain && !this.picking && !this.sheetOf && !this.deck.isOpen
+      && p?.alive && !p.robot && p.board.guns.length && this.#foesOf(p).length > 1;
+    if (!on) return this.ui.hideMark();
+    const c = this.#project(foe.x, 0, foe.y);
+    this.ui.showMark(c.x, c.y, Math.max(18, 23 * this.rig.scale) + 10, {
+      on: p.orders.target === foe, fleet: this.#gunners().length > 1, over: foe.y < p.y, // away from her own ship, not across her decks
+    });
   }
 
   /** The tow lines `ship` is on that nobody has ordered cast off. */
@@ -2676,7 +2717,7 @@ export class Game {
     const p = this.planner;
     if (this.phase !== 'planning' || this.curtain || !p?.alive || p.robot || !p.plan.mortar || !p.board.workingGuns) return;
     if (!(p.orders.port || p.orders.starboard)) return;
-    const mark = this.combat.mortarMark(p, [], this.#foesOf(p));
+    const mark = this.combat.mortarMark(p, [], this.#foesOf(p), p.orders.target);
     if (!mark) return;
     const at = cam.toScreen(mark.target.x, mark.target.y);
     drawFallRing(ctx, at.x, at.y, HALF_FALL * mark.spread * cam.scale);
@@ -3135,6 +3176,7 @@ export class Game {
     });
 
     if (this.phase !== 'title') this.#updateGunUI();
+    this.#showMark();
     for (const o of this.overlays.values()) if (o.visible) o.update(this.time);
     if (this.phase === 'planning' && !this.curtain && this.overlay.visible && !this.picking?.tow) {
       const p = this.#helmFor(this.planner) ?? this.planner;
@@ -3215,7 +3257,7 @@ export class Game {
     this.idle = 0;
     const t0 = performance.now();
     this.#draw(drawDt);
-    if (this.deck.isOpen) this.deck.setSteps(this.#showable().length > 1);
+    if (this.deck.isOpen) this.deck.setSteps(this.#showable(this.deck.team).length > 1);
     this.deck.update({ player: this.#featured('player'), enemy: this.#featured('enemy') }, this.waterMarks);
     this.#adaptResolution(performance.now() - t0);
   }
@@ -3467,6 +3509,8 @@ export class Game {
     this.#drawLines(ctx, cam);
     this.#drawTransfers(ctx, cam);
     this.#drawFall(ctx, cam);
+    // The enemy marked for the guns of the ship in hand, for her captain's eyes only.
+    if (this.phase === 'planning' && !this.curtain && !this.picking && this.planner?.alive && this.planner.orders.target) drawMark(ctx, cam, this.planner.orders.target);
     this.#drawZones(ctx, cam);
     this.fireworks.drawHigh(glass);
     this.effects.drawAir(ctx, cam);

@@ -694,6 +694,23 @@ button {
 }
 
 #speed-tag.hidden { opacity: 0; }
+
+#btn-mark {
+  position: absolute;
+  transform: translate(-50%, 0);
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  background: var(--panel-solid);
+  color: var(--gold);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#btn-mark.hidden { display: none; }
 #speed-tag .up { color: #8dffa5; }
 #speed-tag .down { color: #ffb08a; }
 #speed-tag .stopped { color: #ff8a80; }

@@ -22,11 +22,11 @@
 // handed to the game (`orders.set`) to give, and so are her own captain and
 // the fleets (`command`).
 
-import { DUTIES, FIRE, HOLD, SURGEON, knotsOf } from './config.js';
+import { DUTIES, FIRE, HOLD, SURGEON, TURN_TIME, knotsOf } from './config.js';
 import { fitness, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome, crewByDuty } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
+import { DISMOUNTED, LEAK, LEAKS, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -78,9 +78,11 @@ const EXTRA = ['grapple', 'transfer'];
  * this pointed bow at its right, stretched to the room there is.
  */
 const HULL_OUTLINE = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 1C42 1 78 20 99 50C78 80 42 99 0 99" vector-effect="non-scaling-stroke"/></svg>';
-/** Each kind of repair: its picture and the colour its ring fills in. */
+/** How much of her hold a leak fills in a turn, from which it's pictured spouting, and from which bursting in (`LEAKS`). */
+const LEAK_STEPS = [0.05, 0.1];
+/** Each kind of repair: its picture (a leak's is by how much it lets in now) and the colour its ring fills in. */
 const REPAIR = {
-  hole: { icon: LEAK, ring: '#5ab4ff' },
+  hole: { icon: LEAKS[0], ring: '#5ab4ff' },
   pump: { icon: PUMP, ring: '#e0a020' },
   sail: { icon: SAIL, ring: '#f2ead4' },
   helm: { icon: WHEEL, ring: '#e0a868' },
@@ -603,8 +605,9 @@ export class DeckView {
     };
     const holes = b.holes.filter((h) => !h.patched && h.leak > 0).sort((p, q) => p.id - q.id);
     for (const h of holes) {
-      const what = `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x, b.plan)} leak`;
-      work.push({ key: `h${h.id}`, kind: 'hole', what, done: 'plugged', frac: 1 - h.leak / Math.max(h.start, 1e-6), ...handsOn(h) });
+      const fills = (h.leak * TURN_TIME) / b.plan.hold;
+      const what = `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x, b.plan)} leak, filling ${Math.max(1, Math.round(fills * 100))}% of her hold a turn`;
+      work.push({ key: `h${h.id}`, kind: 'hole', what, look: LEAK_STEPS.filter((k) => fills >= k).length, done: 'plugged', frac: 1 - h.leak / Math.max(h.start, 1e-6), ...handsOn(h) });
     }
     for (const p of b.pumps) {
       if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: pumpName(b, p), done: 'rebuilt', frac: p.repair, ...handsOn(p) });
@@ -648,6 +651,10 @@ export class DeckView {
         row.f = f;
         row.el.style.setProperty('--f', f);
       }
+      if (w.kind === 'hole' && row.look !== w.look) {
+        row.look = w.look;
+        row.ico.innerHTML = LEAKS[w.look];
+      }
       const n = Number.isFinite(w.left) ? clockText(w.left) : '';
       if (row.n.textContent !== n) row.n.textContent = n;
       const waiting = !w.at && !w.coming;
@@ -671,6 +678,7 @@ export class DeckView {
     const ring = document.createElement('span');
     ring.className = 'dr-ring';
     ring.setAttribute('aria-hidden', 'true');
+    let ico = null;
     if (w.man) {
       const img = document.createElement('img');
       img.className = 'dr-man';
@@ -678,7 +686,7 @@ export class DeckView {
       img.src = portrait(w.man);
       ring.append(img);
     } else {
-      const ico = document.createElement('span');
+      ico = document.createElement('span');
       ico.className = 'dr-ico';
       ico.innerHTML = REPAIR[w.kind].icon;
       ring.append(ico);
@@ -687,7 +695,7 @@ export class DeckView {
     n.className = 'dr-n';
     n.setAttribute('aria-hidden', 'true');
     el.append(ring, n);
-    const row = { el, n, f: null, label: '' };
+    const row = { el, n, ico, f: null, label: '' };
     this.rows.set(w.key, row);
     return row;
   }
