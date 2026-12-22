@@ -173,6 +173,7 @@ export class Shipboard {
     this.powder = this.guns.length > 0;
     this.awash = false;   // settled on the bottom, the sea over her deck (`Ship.step`)
     this.letBurn = false; // nobody is to fight a fire aboard (only the bench, lab/fire.html, asks it)
+    this.carpenters = null; // the bench again: false, no carpenter does anything; true, they mend her deck though she's ordered burnt
     this.blaze = null;     // the fire aboard her (`Blaze`, fire.js), once anything has set her alight
     this.fired = false;   // set alight by her own captain's order
     this.opened = false;  // her sea cocks open, to scuttle her
@@ -1263,6 +1264,7 @@ export class Shipboard {
     let left = alive.length;
     for (const g of groups) {
       if (!left) break;
+      if (this.carpenters === false && g.slots[0]?.job === 'carpenter') continue;
       // A post a fighting man still holds needs nobody else.
       const open = g.slots.filter((t) => !held.has(t.key));
       if (!open.length) continue;
@@ -1604,7 +1606,7 @@ export class Shipboard {
         addSome(rank('idlers') + 0.7 + i * 1e-4, slot(`cl${c.id}.${Math.floor(i / spots.length)}`, 'idle', p.x, p.y, null, 'idlers'));
       }
     });
-    if (danger || !F.burnt || this.condemned) return; // nor is a ship mended that her captain wants burnt
+    if (danger || !F.burnt || !(this.carpenters ?? !this.condemned)) return; // nor is a ship mended that her captain wants burnt
     const under = new Set([...this.pumps, this.helm].map((o) => F.cellAt(o.x, o.y)));
     const charred = F.deck.filter((c) => c.burnt && !c.near)
       .map((c) => ({ c, worth: (c.mend > 0 ? 2 : 0) + (under.has(c) ? 1 : 0) + c.next.filter(([n]) => F.sound(n)).length * 0.01 }))

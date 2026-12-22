@@ -22,11 +22,13 @@
   #bar #b-tap { grid-column: span 2; box-shadow: inset 0 0 0 2px #ffd23a; }
   #bar button:active, #bar button.on { background: #2f6dff; }
   #bar button:disabled { opacity: 0.45; }
-  #zoom { position: fixed; right: 8px; display: grid; gap: 6px; }
-  #zoom button { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 10px; background: rgba(8, 20, 44, 0.86); color: #e9edf5; font: 600 22px system-ui, sans-serif; }
-  #zoom #z-fit, #zoom #b-slow, #zoom #b-night { font-size: 15px; }
-  #zoom button:active, #zoom button.on { background: #2f6dff; }
-  #bar #b-fight { grid-column: span 2; }
+  .side { position: fixed; display: grid; gap: 6px; }
+  #zoom { right: 8px; }
+  #lie { left: 8px; }
+  .side button { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 10px; background: rgba(8, 20, 44, 0.86); color: #e9edf5; font: 600 15px/1.1 system-ui, sans-serif; }
+  .side #z-in, .side #z-out { font-size: 22px; }
+  .side button:active, .side button.on { background: #2f6dff; }
+  #bar #b-fight, #bar #b-mend { grid-column: span 2; }
   #bar .go { background: #ffd23a; color: #1e1530; }
   #bar .blow { background: #a91f2c; }
   @media (min-width: 1000px) {
@@ -38,7 +40,8 @@
 <body>
 <canvas id="sea"></canvas>
 <div id="hud"><div id="say">Painting…</div><div id="mag"><i></i></div></div>
-<div id="zoom"><button id="z-in" aria-label="Zoom in">+</button><button id="z-out" aria-label="Zoom out">−</button><button id="z-fit" aria-label="Show the whole ship">Fit</button><button id="b-slow">Slow</button><button id="b-night">Night</button></div>
+<div id="lie" class="side"><button id="b-wind" aria-label="Shift the wind">Wind <span id="vane">→</span></button><button id="b-turn" aria-label="Turn her">Turn</button></div>
+<div id="zoom" class="side"><button id="z-in" aria-label="Zoom in">+</button><button id="z-out" aria-label="Zoom out">−</button><button id="z-fit" aria-label="Show the whole ship">Fit</button><button id="b-slow">Slow</button><button id="b-night">Night</button></div>
 <div id="bar">
   <select id="b-ship" aria-label="Ship"></select>
   <select id="b-crew" aria-label="Hands aboard"><option value="1">All hands</option><option value="0.5">Half crew</option><option value="0.3">Few hands</option></select>
@@ -46,8 +49,7 @@
   <select id="b-near" aria-label="A ship alongside"><option value="">Alone</option><option value="4">Ship at 4</option><option value="20">Ship at 20</option><option value="45">Ship at 45</option></select>
   <select id="b-tap" aria-label="Squares set alight, or charred, by a tap"><option value="1">Fire size: 1 square</option><option value="2">Fire size: 2 squares</option><option value="4">Fire size: 4 squares</option><option value="9">Fire size: 9 squares</option><option value="16">Fire size: 16 squares</option><option value="25">Fire size: 25 squares</option><option value="-9">Char 9 squares</option><option value="-25">Char 25 squares</option></select>
   <button id="b-fight" class="on">Firefighters: on</button>
-  <button id="b-wind">Wind <span id="vane">→</span></button>
-  <button id="b-turn">Turn her</button>
+  <button id="b-mend" class="on">Carpenters: on</button>
   <button id="b-burn">Burn her</button>
   <button id="b-blow" class="blow">Blow up</button>
   <button id="b-settle">Settle her</button>
@@ -87,7 +89,7 @@ const sea = new Sea();
 const fx = new Effects();
 const works = new Fireworks(fx);
 const over = new Overboard(fx);
-const state = { hull: 'frigate', crew: 1, water: 0, near: '', wind: 0.3, heading: 0, tap: 1, fight: true, turn: 0, left: 0, run: true, slow: false, time: 0 };
+const state = { hull: 'frigate', crew: 1, water: 0, near: '', wind: 0.3, heading: 0, tap: 1, fight: true, mend: true, turn: 0, left: 0, run: true, slow: false, time: 0 };
 let work = 0; // seconds her carpenters have been at her deck since the last of the fire
 let ships = [], views = [], combat = new Combat(), acc = 0, pr = 1, lost = 0;
 
@@ -107,8 +109,7 @@ function resize() {
   canvas.width = Math.round(cam.w * pr);
   canvas.height = Math.round(cam.h * pr);
   cam.mid = ($('hud').getBoundingClientRect().bottom + $('bar').getBoundingClientRect().top) / 2;
-  const zoom = $('zoom');
-  zoom.style.top = `${cam.mid - zoom.offsetHeight / 2}px`;
+  for (const side of [$('zoom'), $('lie')]) side.style.top = `${cam.mid - side.offsetHeight / 2}px`;
   if (looking) return;
   // A whole number of screen pixels to a pixel of art, the most that shows the ship (and her neighbour) whole.
   const room = Math.min(cam.w, cam.h * 0.75) / ((ships[0]?.plan.length ?? 34) * (ships.length > 1 ? 1.7 : 1.3) + (+state.near || 0));
@@ -179,7 +180,10 @@ function newShip() {
   a.board.water = +state.water;
   if (state.near !== '') ships.push(build('Consort', 'frigate', -(+state.near + a.plan.beam / 2 + 5)));
   views = ships.map((s) => new ShipView(s));
-  for (const s of ships) s.board.letBurn = !state.fight;
+  for (const s of ships) {
+    s.board.letBurn = !state.fight;
+    s.board.carpenters = state.mend ? null : false;
+  }
   combat = new Combat();
   fx.clear();
   works.clear();
@@ -227,7 +231,7 @@ function step(dt) {
       combat.takeEvents().forEach(told);
       const F = ships[0].board.blaze;
       if (F?.alight) work = 0;
-      else if (F?.burnt) work += SIM_STEP;
+      else if (F?.burnt && mending()) work += SIM_STEP;
       if (state.left < 1e-6) state.left = acc = 0;
     }
   }
@@ -271,6 +275,9 @@ function draw(dt) {
 /** Whether her people are to fight a fire: not if they're told off it, nor by her captain's order to burn her. */
 const fighting = () => !ships[0].board.letBurn && !ships[0].board.condemned;
 
+/** Whether her carpenters are to mend what's burnt: likewise. */
+const mending = () => ships[0].board.carpenters ?? !ships[0].board.condemned;
+
 let said = '';
 function tell() {
   const [s, near] = ships;
@@ -283,13 +290,16 @@ function tell() {
   if (s.exploded) t += `Blown to pieces, ${hands} saved.`;
   else if (s.sinking) t += `Going down, ${hands} saved.`;
   else {
-    const menders = b.crew.filter((c) => c.alive && c.task?.target?.isDeck).length;
+    const wrights = b.crew.filter((c) => c.alive && c.job === 'carpenter');
+    const menders = wrights.filter((c) => c.task?.target?.isDeck).length, others = wrights.length - menders;
+    const men = (n) => (!mending() ? 'nobody' : `${n} ${n === 1 ? 'carpenter' : 'carpenters'}`);
     if (s.settled) t += `Settled on the bottom${b.masts.some((m) => m.afire) ? ', her sails still burning' : ''}. `;
-    if (lit) t += `${pc(lit)} of her deck alight, ${pc(burnt)} burnt, ${fighting() ? at : 'nobody'} fighting it${menders ? `, ${menders} mending deck` : ''}.`;
-    else if (burnt) t += `The fire is out. ${F.burnt} charred ${F.burnt === 1 ? 'square' : 'squares'} left, ${menders} ${menders === 1 ? 'man' : 'men'} mending, ${work.toFixed(0)} s so far.`;
+    if (lit) t += `${pc(lit)} of her deck alight, ${pc(burnt)} burnt, ${fighting() ? at : 'nobody'} fighting it${burnt ? `, ${men(menders)} mending deck` : ''}.`;
+    else if (burnt) t += `The fire is out. ${F.burnt} charred ${F.burnt === 1 ? 'square' : 'squares'} left, ${men(menders)} mending, ${work.toFixed(0)} s so far.`;
     else if (work) t += `The fire is out, and her deck mended in ${work.toFixed(0)} s.`;
     else if (F) t += 'The fire is out, her deck only scorched.';
-    else if (!s.settled) t += 'Choose a fire size, then tap her deck.';
+    if (others) t += ` ${men(others)} at her pumps or wheel.`;
+    if (!F && !s.settled) t += 'Choose a fire size, then tap her deck.';
   }
   if (!s.exploded && !s.sinking) t += ` ${hands} hands${lost ? `, ${lost} lost to the fire` : ''}, hold ${pc(b.water / 100)} full.`;
   if (near) t += ` The other: ${near.sinking ? 'gone' : `${near.board.blaze?.lit.length ?? 0} squares alight, ${near.board.crew.filter((c) => c.alive).length} hands, ${near.board.holes.length} ${near.board.holes.length === 1 ? 'hole' : 'holes'}`}.`;
@@ -302,6 +312,8 @@ function tell() {
   $('b-burn').disabled = gone || b.fired || s.settled;
   $('b-fight').classList.toggle('on', fighting());
   $('b-fight').textContent = `Firefighters: ${fighting() ? 'on' : 'off'}`;
+  $('b-mend').classList.toggle('on', mending());
+  $('b-mend').textContent = `Carpenters: ${mending() ? 'on' : 'off'}`;
   $('b-settle').disabled = gone || s.settled;
 }
 
@@ -314,6 +326,10 @@ $('b-fight').onclick = () => {
     s.board.letBurn = !state.fight;
     if (state.fight) s.board.fightFire();
   }
+};
+$('b-mend').onclick = () => {
+  state.mend = !mending();
+  for (const s of ships) s.board.carpenters = state.mend;
 };
 $('b-settle').onclick = () => {
   combat.land = combat.boarding.land = shoal;
