@@ -1364,22 +1364,25 @@ export class Shipboard {
   /**
    * Her captain orders her burnt: fires set in blocks of two squares by two, so they're harder to put out, mostly
    * amidships so her people can keep clear of them as long as may be; and the firefighters go to the foot of his order
-   * of duties, where no hand is left for them.
+   * of duties, where no hand is left for them. `squares`: only so many squares set alight, for the bench (lab/fire.html);
+   * 0 for as many blocks as her deck calls for.
    */
-  setAlight() {
+  setAlight(squares = 0) {
     if (this.awash) return; // settled, she won't burn
     this.fired = true;
     this.duties = [...this.duties.filter((d) => d !== 'firefighters'), 'firefighters'];
     const F = (this.blaze ??= new Blaze(this.plan));
     const L = this.plan.lines;
     const mid = (L.stern + L.stem) / 2;
-    const blocks = Math.max(FIRE.least, Math.round(F.deck.length / FIRE.set));
-    for (let k = 0; k < blocks; k++) {
+    const blocks = squares ? 200 : Math.max(FIRE.least, Math.round(F.deck.length / FIRE.set)); // (told how many squares, tries enough to find them)
+    let left = squares || Infinity;
+    this.kindling = Math.min(4, left);
+    for (let k = 0; k < blocks && left > 0; k++) {
       const x = mid + gauss() * FIRE.amidships * this.plan.length;
       const c = F.cellAt(x, rand(-0.75, 0.75) * this.plan.halfWidth(x));
       for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
         const q = F.at(c.i + a, c.j + b);
-        if (q) F.light(q);
+        if (q && left > 0 && F.light(q)) left--;
       }
     }
   }
@@ -1391,7 +1394,7 @@ export class Shipboard {
     const left = F.deck.filter((c) => c.on && !c.burnt && c.damp <= 0);
     if (!left.length) return;
     const c = left[Math.floor(Math.random() * left.length)];
-    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]].slice(0, this.kindling ?? 4)) {
       const q = F.at(c.i + a, c.j + b);
       if (q) F.light(q);
     }

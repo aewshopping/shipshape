@@ -312,7 +312,8 @@ $('z-fit').onclick = fit;
 for (const key of ['ship', 'crew', 'water', 'near']) $(`b-${key}`).onchange = (e) => { state[key === 'ship' ? 'hull' : key] = e.target.value; newShip(); };
 $('b-new').onclick = newShip;
 $('b-go').onclick = sail;
-$('b-burn').onclick = () => { ships[0].orders.burn = true; if (state.left <= 0) sail(); };
+// Her captain's order to burn her, but with only as many squares set alight as the menu says.
+$('b-burn').onclick = () => { ships[0].board.setAlight(Math.abs(state.tap)); if (state.left <= 0) sail(); };
 $('b-blow').onclick = () => { combat.explode(ships[0], ships); };
 const toggle = (id, key) => { $(id).onclick = () => { state[key] = !state[key]; $(id).classList.toggle('on', state[key]); }; };
 toggle('b-run', 'run');
