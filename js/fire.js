@@ -2,7 +2,8 @@
 // until its fuel is gone and it's charred through, and while it burns it may
 // set light to any of the eight about it, the likelier down the wind, and
 // hardly at all once she's low in the water. Water thrown on a burning square
-// puts it out; a charred one is too weak to stand on until it's relayed.
+// puts it out; a charred one is too weak to stand on until it's relayed, though men
+// fighting the fire will pick their way across it with care.
 //
 // This is only the deck and the ways over it. What burns with it (her people,
 // guns, pumps, wheel and masts) and who fights it is in shipboard.js, and what
@@ -48,6 +49,7 @@ export class Blaze {
           char: 0,                // how black it is (0-1): a square put out in time is only scorched
           v: 0,                   // how fiercely it burns (0-1)
           near: false, comp: -1,  // beside a burning square; and which patch of sound deck it belongs to
+          run: -1,                // which stretch of deck not alight, charred squares and all, that a man fighting the fire can get about
           side: false, next: [],  // at her rail; and the squares a man can step to from it: how far each is, and the two a step to a corner passes between
         });
       }
@@ -68,9 +70,11 @@ export class Blaze {
     this.burnt = 0;        // how many are charred through
     this.turns = 0;        // goes up whenever a square catches, goes out, burns through or is relayed
     this.patches = [];     // the patches of sound deck: { cells, clear (those with no fire beside them) }
+    this.stretches = [];   // the stretches of deck not alight, sound or charred, for the firefighters: { cells }
     this.due = 0;          // seconds until the next roll of the dice
     this.fuse = null;      // seconds until her magazine goes up, once the fire has reached it
     this.gutted = false;   // burnt to the waterline, and filling
+    this.drowned = false;  // she's settled on the bottom, her deck awash: nothing on it will burn
     this.throws = [];      // water lately thrown, to be drawn: { x0, y0, x1, y1, age }
     this.#survey();
   }
@@ -101,9 +105,13 @@ export class Blaze {
     return !c.lit && !c.burnt;
   }
 
-  /** Whether a man can step to square `n`: it's sound, and so are those he'd pass between on his way to a corner (`past`). */
-  #sure(n, past) {
-    return this.sound(n) && (!past || past.every((q) => this.sound(q)));
+  /**
+   * Whether a man can step to square `n`: it's sound, and so are those he'd pass between on his way to a corner (`past`);
+   * or, if he's `brave` (fighting the fire), only not alight.
+   */
+  #sure(n, past, brave = false) {
+    const bears = (q) => !q.lit && (brave || !q.burnt);
+    return bears(n) && (!past || past.every(bears));
   }
 
   /** Whether a man may stand at a point of her deck: on a sound square, and (unless he's `brave`, fighting it) not beside a burning one. */
@@ -135,7 +143,7 @@ export class Blaze {
 
   /** Set light to a square, if it will take. Returns whether it did. */
   light(c) {
-    if (!c.on || c.lit || c.burnt || c.damp > 0) return false;
+    if (!c.on || c.lit || c.burnt || c.damp > 0 || this.drowned) return false;
     c.lit = true;
     c.age = 0;
     c.wet = 0;
@@ -155,6 +163,40 @@ export class Blaze {
     c.damp = FIRE.damp;
     this.#survey();
     return true;
+  }
+
+  /** She has settled, or floated off again (`drowned`): the sea over her deck puts out every fire on it at once, and wets her magazine. */
+  drown(drowned) {
+    this.drowned = drowned;
+    if (!drowned) return;
+    this.fuse = null;
+    if (!this.lit.length) return;
+    for (const c of this.lit) Object.assign(c, { lit: false, v: 0, damp: FIRE.damp });
+    this.#survey();
+  }
+
+  /** The stretch of deck not alight that a point is on, or for a man on a burning square, the one he can step off onto; -1 for none. */
+  stretchAt(x, y) {
+    const c = this.cellAt(x, y);
+    return c.lit ? this.wayOff(c)?.run ?? -1 : c.run;
+  }
+
+  /** The burning squares that men on stretch `k` of her deck can throw water on. */
+  inThrow(k) {
+    if (this.facing?.turns !== this.turns) {
+      const by = this.stretches.map(() => new Set());
+      const r = Math.ceil(FIRE.reach / FIRE.cell);
+      for (const q of this.lit) {
+        for (let b = -r; b <= r; b++) {
+          for (let a = -r; a <= r; a++) {
+            const n = this.at(q.i + a, q.j + b);
+            if (n?.on && n.run >= 0 && Math.hypot(a, b) * FIRE.cell <= FIRE.reach) by[n.run].add(q);
+          }
+        }
+      }
+      this.facing = { turns: this.turns, by: by.map((s) => [...s]) };
+    }
+    return this.facing.by[k] ?? [];
   }
 
   /** `work` man-seconds at relaying a charred square: whether it's done, and sound new wood again. */
@@ -205,14 +247,14 @@ export class Blaze {
     for (const n of caught) this.light(n);
   }
 
-  /** Look her deck over afresh: what's alight, what lies beside it, and the patches of sound deck men can walk about on. */
+  /** Look her deck over afresh: what's alight, what lies beside it, and the patches of sound deck men can walk about on, and the stretches the firefighters can. */
   #survey() {
     this.turns++;
     this.lit = this.deck.filter((c) => c.lit);
     this.burnt = 0;
     for (const c of this.deck) {
       c.near = false;
-      c.comp = -1;
+      c.comp = c.run = -1;
       if (c.burnt) this.burnt++;
     }
     for (const c of this.lit) {
@@ -223,32 +265,41 @@ export class Blaze {
         }
       }
     }
-    this.patches = [];
+    this.patches = this.#parts('comp', false).map((cells) => ({ cells, clear: cells.filter((c) => !c.near) }));
+    this.stretches = this.#parts('run', true).map((cells) => ({ cells }));
+  }
+
+  /** The parts her deck is cut into for men walking about it, `brave` or not: the squares of each, numbered in their `key`. */
+  #parts(key, brave) {
+    const parts = [];
     for (const from of this.deck) {
-      if (from.comp >= 0 || !this.sound(from)) continue;
-      const comp = this.patches.length;
+      if (from[key] >= 0 || !this.#sure(from, null, brave)) continue;
       const cells = [from];
-      from.comp = comp;
+      from[key] = parts.length;
       for (let k = 0; k < cells.length; k++) {
         for (const [n, , past] of cells[k].next) {
-          if (n.comp >= 0 || !this.#sure(n, past)) continue;
-          n.comp = comp;
+          if (n[key] >= 0 || !this.#sure(n, past, brave)) continue;
+          n[key] = parts.length;
           cells.push(n);
         }
       }
-      this.patches.push({ cells, clear: cells.filter((c) => !c.near) });
+      parts.push(cells);
     }
+    return parts;
   }
 
   // ----------------------------------------------------------- getting about
 
-  /** The sound square a man on burning or broken deck steps off onto: one clear of the fire if there is one; null if he's hemmed in. */
+  /**
+   * The square a man on burning or broken deck steps off onto: a sound one if he can, clear of the fire if there is one;
+   * or off a burning one, a charred one; null if he's hemmed in by the flames.
+   */
   wayOff(c) {
     let best = null;
     let bd = Infinity;
     for (const [n, far] of c.next) {
-      if (!this.sound(n)) continue;
-      const d = far + (n.near ? 10 : 0) - this.patches[n.comp].clear.length * 1e-3;
+      if (n.lit || (n.burnt && !c.lit)) continue;
+      const d = far + (n.near ? 10 : 0) + (n.burnt ? 40 : 0) - (this.patches[n.comp]?.clear.length ?? 0) * 1e-3;
       if (d < bd) { bd = d; best = n; }
     }
     return best;
@@ -268,14 +319,21 @@ export class Blaze {
 
   /**
    * Where man `c` making for (tx, ty) goes first: null to go straight there, a point on the way round the fire and
-   * the holes in her deck, or `STUCK` if there's no way. A man on a square that's burning gets off it before anything.
+   * the holes in her deck, or `STUCK` if there's no way. A man on a square that's burning gets off it before anything; one left on charred deck picks his way
+   * to the nearest sound square. A `brave` one, fighting the fire, crosses charred deck if there's no quicker way round.
    */
   via(c, tx, ty, brave = false) {
     const from = this.cellAt(c.x, c.y);
-    if (!this.sound(from)) return this.wayOff(from) ?? STUCK;
-    const to = this.cellAt(tx, ty);
+    if (from.lit) return this.wayOff(from) ?? STUCK;
+    let to = this.cellAt(tx, ty);
+    if (from.burnt && !brave) {
+      to = this.#ashore(from);
+      if (!to) return STUCK;
+      ({ x: tx, y: ty } = to);
+      brave = true;
+    }
     if (from === to || this.#straight(c.x, c.y, tx, ty, brave)) return null;
-    if (!this.sound(to) || to.comp !== from.comp) return STUCK;
+    if (brave ? to.lit || to.run !== from.run : !this.sound(to) || to.comp !== from.comp) return STUCK;
     if (!c.way || c.way.fire !== this || c.way.turns !== this.turns || c.way.to !== to || c.way.brave !== brave) {
       c.way = { fire: this, turns: this.turns, to, brave, path: this.#path(from, to, brave) };
     }
@@ -287,7 +345,21 @@ export class Blaze {
     return this.plan.viaLadder(c.x, c.y, p.x, p.y) ?? p;
   }
 
-  /** The shortest way from one square to another over sound deck, shy of the squares beside the fire: the squares after the first. */
+  /** The nearest sound square to a charred one, over charred deck; null if the flames lie between. */
+  #ashore(from) {
+    let best = null;
+    let bd = Infinity;
+    for (const c of this.stretches[from.run].cells) {
+      const d = (c.x - from.x) ** 2 + (c.y - from.y) ** 2 + (c.near ? 4 : 0);
+      if (!c.burnt && d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+
+  /**
+   * The quickest way from one square to another, the squares after the first: over sound deck and shy of the squares
+   * beside the fire, or for a `brave` man anywhere not alight, charred deck being the slower going.
+   */
   #path(from, to, brave) {
     const cost = new Map([[from, 0]]);
     const back = new Map();
@@ -301,8 +373,8 @@ export class Blaze {
           return path;
         }
         for (const [n, far, past] of c.next) {
-          if (!this.#sure(n, past)) continue;
-          const e = d + far + (n.near && !brave ? 14 : 0);
+          if (!this.#sure(n, past, brave)) continue;
+          const e = d + (n.burnt ? Math.round(far / FIRE.careful) : far) + (n.near && !brave ? 14 : 0);
           if (e >= (cost.get(n) ?? Infinity)) continue;
           cost.set(n, e);
           back.set(n, c);

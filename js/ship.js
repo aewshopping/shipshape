@@ -509,6 +509,7 @@ export class Ship {
     }
     if (this.alive) this.board.update(dt, { facing: this.#facing(), rail: this.#musketRail(), active: this.#activeSides(), ...this.melee });
     else if (this.surrendered) this.board.update(dt, { struck: true });
+    this.board.awash = this.settled;
     if (this.board.blaze && !this.sinking) this.board.burn(dt, this.#windAboard());
     if (this.board.overboard !== this.lightenedBy) this.#lighten();
     else this.board.updateAway(dt);

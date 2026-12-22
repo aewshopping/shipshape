@@ -960,7 +960,7 @@ export class ShipArt {
   /** His attitude this frame, from what he's doing: one of the crew atlas's frames. */
   #frameOf(c, ship) {
     const ph = this.#phase(c);
-    const step = Math.floor(this.time * STEP_RATE * 2 * CREW.animRate + c.id * 0.37) % 2;
+    const step = Math.floor(this.time * STEP_RATE * (c.careful ? 1 : 2) * CREW.animRate + c.id * 0.37) % 2; // half the pace, picking his way over charred deck
     const beat = (k) => ((ph * k) % 1 < 0.5 ? 0 : 1);
     if (c.fight) return beat(1.6) ? 'fight2' : 'fight1';
     const moving = (c.goal || c.task) && !c.atPost;

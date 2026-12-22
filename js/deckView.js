@@ -58,7 +58,8 @@ const DUTY_NAMES = {
   activeGuns: 'Active guns',
   idleGuns: 'Idle guns',
   leaks: 'Plug leaks',
-  pumpRepair: 'Mend pumps, deck',
+  deck: 'Mend deck',
+  pumpRepair: 'Mend pumps',
   rigging: 'Mend sails',
   swabbers: 'Swabbers',
   bailers: 'Bailers',
@@ -94,7 +95,7 @@ const sameOrder = (a, b) => a.length === b.length && a.every((d, i) => d === b[i
 /** The duties her captain can order: the oars only on a ship that has them, the sails on one with masts. */
 /** The duties her crew orders list: only those she has the gear for (oars, masts, a wheel, pumps, guns). */
 const shownDuties = (b) => b.duties.filter((d) => (d !== 'oars' || b.plan.benches.length) && (d !== 'rigging' || b.masts.length)
-  && (d !== 'helm' || b.plan.wheel) && (d !== 'pumps' || b.pumps.length)
+  && (d !== 'helm' || b.plan.wheel) && ((d !== 'pumps' && d !== 'pumpRepair') || b.pumps.length)
   && ((d !== 'activeGuns' && d !== 'idleGuns') || b.guns.length));
 const handsText = (n) => (n === 1 ? '1 hand' : `${n} hands`);
 /** Seconds of work left, short enough for a badge: 1s to 99s, then whole minutes. */

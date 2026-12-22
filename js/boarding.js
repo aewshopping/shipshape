@@ -1865,6 +1865,7 @@ export class Boarding {
   #destroy(s, events) {
     const how = s.activeOrders.burn ? 'burn' : 'scuttle';
     s.activeOrders.burn = s.activeOrders.scuttle = false;
+    if (how === 'burn' && s.settled) return; // she lies awash: there's no burning her
     if (how === 'burn') s.board.setAlight();
     else {
       s.scuttled = true;

@@ -283,9 +283,18 @@ code is expected to match it.
   step: `Blaze.step` spreads it (`spread` a second a neighbour, `corner` for a diagonal one, leaned by `wind`, cut by `damped`, the
   water in her hold), then gear on a burning square goes (`gear`), canvas and masts catch from the deck at their foot
   (`#burnMast`, never set alight directly), and `#burnMen` deals with a man whose square is burning. `#fireSlots` makes
-  the jobs: `firefighter`s (`#bucket`: to the rail nearest the fire they can reach, fill, fling), carpenters for charred
-  squares (duty `pumpRepair`, target `isDeck`) and waiting places clear of it. Everyone walks by `blaze.via` (null, a
-  waypoint, or `STUCK`), and a slot he can't get to is never his; anything new that moves a man on a deck afire must use it. `blaze.fuse`
+  the jobs: `firefighter`s (`#bucket`: to the rail nearest the fire they can reach, `fill`, back, and the water thrown the
+  moment they're within `reach`, so nearly all their time goes in running), each slot made for a man already told off
+  (`from`, the part of the deck he's on, `#whereabouts`), as many as the fire calls for at the duty's rank and all the
+  hands left over just above the loaded guns' spare hands; carpenters for charred squares (duty `deck`, target
+  `isDeck`, `menders` at once, each from the patch with most men) and waiting places clear of it. Only firefighters
+  (`brave`) cross charred deck, at `careful` of a man's pace: her deck is cut into `patches` (sound) for everyone else and `stretches` (not
+  alight, charred or not) for them, and one left out on charred deck comes back to the nearest sound square. Nobody
+  crosses a burning one. Everyone walks by `blaze.via` (null, a
+  waypoint, or `STUCK`), and a slot he can't get to is never his; anything new that moves a man on a deck afire must use it.
+  The water in her hold damps the spread alike all over her deck, wherever it's drawn. A ship `settled` has `board.awash`
+  set: `Blaze.drown` puts out every square at once and nothing on her deck will light, her magazine is wet and her masts
+  stop burning, but canvas already alight burns on. `blaze.fuse`
   runs once `share` reaches `FIRE.magazine` and she has `board.powder` (any gun); then `Combat.explode`:
   `boarding.blowUp` picks the survivors, `ship.explode()` (`exploded`, counted long sunk: no wreck), `#blasted` treats ships
   close by as rammed by her, and a dice roll a square starts fires within `BLAST.debris` × `burst` (her size). The falling
@@ -847,9 +856,10 @@ There is no test suite. Check changes in two ways.
      fields by draught), about the same (25–28 turns, 1 in 15 to 20 undecided); the AI takes the ground in about 1
      duel in 30 and never settles, and a sim step costs about 5% more among islands (nothing on open sea, where a
      seeded run is unchanged);
-   * fire (frigate as built, no enemy): 40 hands put out one burning square in about 1.5 turns, three in 3–4 and six in
-     5.5–7; 12 hands against three lose about 70% of the deck, and blow up about 1 time in 4. Ordered burnt, every
-     armed hull blows up, in 4 to 11 turns; a rowing boat or trawler sinks in 6 to 11. In 9 to 18 s the flames reach
+   * fire (frigate as built, no enemy): 40 hands put out one burning square in under a turn, three in about 2 and six in
+     about 5 (losing 15% of the deck); 20 hands against three take 9 and lose about 30%; 12 against three lose about 70%, and
+     8 blow up about 1 time in 3. Ten carpenters relay about 3 squares a second. Ordered burnt, every
+     armed hull blows up, in 2 to 7 turns; a rowing boat or trawler sinks in 5 to 9. In 9 to 18 s the flames reach
      about half as far again down the wind as up it, and burn no more for it. A frigate blowing up 2 units off
      another starts about 11 fires, kills about 14 and strikes as a ram of 0.6; at 25 units about 5 fires; past 60, none;
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second

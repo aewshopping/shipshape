@@ -2039,7 +2039,7 @@ export class Game {
       buttons: [
         { label: '🏳️ Strike colours', cls: 'alt', confirm: () => 'Sure? Strike', act: give('surrender'), disabled: given === 'surrender' },
         { label: '🌊 Scuttle ship', cls: 'alt', confirm: () => 'Sure? Scuttle', act: give('scuttle'), disabled: given === 'scuttle' },
-        { label: '🔥 Burn ship', cls: 'alt', confirm: () => 'Sure? Burn', act: give('burn'), disabled: given === 'burn' || p.board.fired },
+        { label: '🔥 Burn ship', cls: 'alt', confirm: () => 'Sure? Burn', act: give('burn'), disabled: given === 'burn' || p.board.fired || p.settled },
         given ? { label: 'Belay that', act: give(null) } : { label: 'Fight on', act: () => this.#closeSheet() },
       ],
     });

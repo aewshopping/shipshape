@@ -547,7 +547,7 @@ export const FIRE = Object.freeze({
   cell: 1.1,            // units a side of the squares
   burn: 8,             // seconds a square burns before it's charred through
   grow: 2,            // seconds a fresh fire takes to burn at its fiercest: until then it spreads, and shows, the less
-  spread: 0.18,        // chance a second that a square burning its fiercest sets light to one beside it...
+  spread: 0.3,        // chance a second that a square burning its fiercest sets light to one beside it...
   corner: 0.6,          // ...and, as a share of that, to one at its corner
   wind: 0.4,            // how much likelier that is straight down the wind, and less likely straight up it, as a share
   flood: Object.freeze([[0.9, 0.04], [0.7, 0.3]]), // her hold this full (a share) and more, the fire spreads at this share of its rate
@@ -555,11 +555,11 @@ export const FIRE = Object.freeze({
   throws: 4,            // buckets of water that put a burning square out
   damp: 8,              // seconds a square put out is too wet to catch again
   hands: 5,             // firefighters called for each burning square...
-  first: 8,             // ...and this many more for any fire at all
+  first: 8,             // ...and this many more for any fire at all (whoever has nothing else to do joins them)
   run: 1.6,             // how much faster than at any other work a firefighter runs
-  fill: 0.7,            // seconds to dip a bucket in the sea and haul it up her side
-  fling: 0.35,           // seconds to throw it
-  reach: 3.2,           // units a bucketful is thrown
+  careful: 0.55,        // ...and, as a share of his pace, how slowly a man picks his way over charred deck
+  fill: 0.2,            // seconds to dip a bucket in the sea and haul it up her side (it's thrown as he comes up to the fire, in no time)
+  reach: 2.3,           // units a bucketful is thrown
   smother: 3,           // seconds a man cut off from the water takes to beat a fire as much as a bucketful would
   scorch: 2.5,          // seconds a man stands on a burning square before it's the end of him, if he hasn't got off it
   gear: 4,              // seconds a square must burn before a gun, pump or wheel on it is destroyed
@@ -567,8 +567,8 @@ export const FIRE = Object.freeze({
   canvas: 5,            // seconds a mast's canvas burns, whole
   mastBySail: 0.09,     // share of a mast's life (as shot takes it, `hp`) its burning canvas takes a second...
   mastByDeck: 0.12,     // ...and a fire at its foot
-  mend: 5,              // man-seconds for a carpenter to relay a charred square
-  menders: 6,           // squares relayed at a time, a man to each
+  mend: 2,              // man-seconds for a carpenter to relay a charred square
+  menders: 10,          // squares relayed at a time, a man to each
   magazine: 0.85,       // share of her deck charred or alight at which her magazine goes up, if she carries powder
   fuse: 0.9,            // seconds from the fire reaching it to the explosion
   gutted: 0.9,          // share of her deck charred through at which, with no powder aboard, she burns to the waterline...
@@ -632,7 +632,7 @@ export const HOLD = Object.freeze({
  * isn't boarding, while grappled or with enemies aboard); `activeGuns` load
  * and man the guns that could bear on the enemy soon; `idleGuns` load the
  * others (and spare hands stand by them once loaded); `leaks` plug shot
- * holes; `pumpRepair` rebuilds wrecked pumps and relays charred deck; `rigging` mends canvas and
+ * holes; `deck` relays charred deck; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas and
  * steps jury masts (`JURY`); `swabbers` cut away fallen jury masts
  * (`CUT_AWAY`), and heave over any gun she's ordered over the side, which
  * comes straight after the helm wherever the duty stands (`HEAVE`);
@@ -645,7 +645,7 @@ export const HOLD = Object.freeze({
  * up the list they take all the hands that would have gone to the duties
  * below them (above the muskets, nobody fires a musket).
  */
-export const DUTIES = Object.freeze(['helm', 'firefighters', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets', 'swabbers', 'bailers', 'idlers']);
+export const DUTIES = Object.freeze(['helm', 'firefighters', 'pumps', 'boarding', 'repel', 'activeGuns', 'deck', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets', 'swabbers', 'bailers', 'idlers']);
 
 /**
  * The oars of a galley or gunboat. A bench to each pair, along her waist; a man at each oar pulls by his

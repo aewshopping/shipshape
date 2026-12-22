@@ -242,16 +242,17 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   3. the boarding party, when ordered to board (see **Boarding**)
   4. repelling boarders, when grappled or boarded and not ordered to board
   5. the active guns
-  6. surgeons (see below)
-  7. loading the idle guns
-  8. plugging leaks
-  9. rebuilding wrecked pumps
-  10. the rigging
-  11. the oars (on a ship with oars)
-  12. muskets, with an enemy within musket shot or nearly (about 65 units off), and standing by the idle guns
-  13. swabbers (see below)
-  14. bailers, while there's water in the hold (see below)
-  15. idlers: every hand still left stands idle in the waist
+  6. mending charred deck (see **Fire**)
+  7. surgeons (see below)
+  8. loading the idle guns
+  9. plugging leaks
+  10. rebuilding wrecked pumps
+  11. the rigging
+  12. the oars (on a ship with oars)
+  13. muskets, with an enemy within musket shot or nearly (about 65 units off), and standing by the idle guns
+  14. swabbers (see below)
+  15. bailers, while there's water in the hold (see below)
+  16. idlers: every hand still left stands idle in the waist
 
   Muskets, bailers and idlers each take every hand left when their turn comes, so moving one up the order starves the
   duties below it: muskets above the oars leave nobody rowing, and idlers above the muskets stop your spare hands
@@ -338,15 +339,16 @@ near her.
   Canvas catches from the deck below it and goes very quickly, and the mast after it: a mast burnt down is a mast
   lost, with one jury mast to replace it, as if it had been shot away.
 * **Firefighters** drop everything but the helm to fight it: each runs to the side for a bucket of water and flings
-  it on the flames, four to a square. A full crew soon has a few fires out; a small one with several is in trouble,
+  it on the flames, four to a square. They pick their way slowly over charred deck to get at it. Hands with nothing else to do join in. A full crew soon has a few fires out; a small one with several is in trouble,
   and a broad ship has further to run for water.
-* **The hands** keep a clear square between them and the flames. Nobody can cross a charred square until a carpenter
-  has relaid it, so a man who can't reach his post finds other work. One cut off by the fire beats at it where
+* **The hands** keep a clear square between them and the flames. Only the firefighters cross charred deck, so a
+  man who can't reach his post finds other work until carpenters relay it, a couple of seconds' work a square. One cut off by the fire beats at it where
   he stands, and when his own square catches he leaps into the sea, or burns; either way he's lost for good.
 * **The magazine.** With 85% of her deck burning or burnt, a ship with guns blows up. Nothing is left of her, even in
   the shallows, and only about one in eight of those aboard reach a raft. Ships near by may be set alight, the nearer the
   likelier, and any close alongside are damaged as if she had rammed them. A ship with no powder burns out instead,
   and sinks (or settles) once 90% of her deck has gone.
+* **Settled** on the bottom, her deck is awash: every fire on it goes out at once, though sails already alight burn on.
 
 ### The ship's condition panel
 

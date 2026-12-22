@@ -823,6 +823,6 @@ export const PLANK = duty([
 
 /** Each duty's picture, by its name in the captain's order (and the two that stand outside it). */
 export const DUTY_ICONS = {
-  helm: WHEEL, firefighters: FIRE_BUCKET, pumps: PUMP, boarding: CUTLASSES, repel: SHIELD, activeGuns: CANNON_FIRING, idleGuns: CANNON, leaks: HAMMER, pumpRepair: SAW,
+  helm: WHEEL, firefighters: FIRE_BUCKET, pumps: PUMP, boarding: CUTLASSES, repel: SHIELD, activeGuns: CANNON_FIRING, idleGuns: CANNON, leaks: HAMMER, deck: PLANK, pumpRepair: SAW,
   rigging: SAIL, swabbers: SWAB, bailers: BUCKET, oars: OARS, surgeon: CHEST, muskets: MUSKET, idlers: TANKARD, grapple: GRAPNEL, transfer: LONGBOAT,
 };
