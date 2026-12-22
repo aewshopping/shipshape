@@ -276,7 +276,7 @@ Without tides, that's enough to make running aground a real and recoverable disa
   compares the depth under a few points of her keel with her draught each step: the same lookup whether the depths
   are smooth or stepped, skipped in open water by the island's box. What a smooth gradient would cost is
   legibility, so the hulls draw water in three classes: **shallow** (rowing boat, gunboat, galley), **middling**
-  (sloop, brig, trawler) and **deep** (frigate, fluyt, ship of the line), and the shallows are painted in bands at
+  (sloop, brig, trawler, fluyt: built flat for shoal waters) and **deep** (frigate, ship of the line), and the shallows are painted in bands at
   those depths, so a band means "a ship of this class grounds here". Her draught still grows as she floods and
   shrinks as guns and spars go over the side, on top of her class, so heaving the guns over can float her off.
 * **You stick on what's under your keel, and strike what stands above the water.** Sand and mud under her keel

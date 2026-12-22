@@ -34,8 +34,8 @@ export const atPace = (v) => v * PACE.speed / 25;
  */
 export const DRAUGHT = Object.freeze({
   shallow: 0.04,        // a rowing boat, gunboat or galley
-  middling: 0.1,        // a sloop, brig or trawler
-  deep: 0.18,           // a frigate, fluyt or ship of the line
+  middling: 0.1,        // a sloop, brig, trawler or fluyt (built flat for shoal waters)
+  deep: 0.18,           // a frigate or ship of the line
   flood: 1,
 });
 
@@ -268,7 +268,7 @@ export const HULLS = Object.freeze({
     start: Object.freeze({ crew: 8 }),
   }),
   fluyt: Object.freeze({
-    draught: 'deep', name: 'Fluyt', length: 30, beam: 8.4,
+    draught: 'middling', name: 'Fluyt', length: 30, beam: 8.4,
     masts: Object.freeze([mast('Foremast', 0.2, 0.22, 0.45, 4.6), mast('Mainmast', -0.04, 0.28, 0.25, 5.4), mast('Mizzen', -0.27, 0.1, 0.3, 3.2)]),
     rig: 'square', pumps: 2, ports: 2, hold: 1.7, ballast: 0.3, role: 'merchant',
     lines: Object.freeze({ stern: -14.6, transom: 1.6, run: 13, beam: 4.2, shoulder: 4, stem: 15.4, fine: 2.6 }),
