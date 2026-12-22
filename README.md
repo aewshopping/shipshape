@@ -98,7 +98,9 @@ Controls work with touch, mouse or pen.
   **Fight On** to watch each turn; if they carry her, you win and she is your prize.
 * **After the battle.** Once it's decided, **Victory!** or **Defeat** is written under the gauge (in a two-player
   game, who won), the ships heave to and you can look over the carnage as long as you like.
-  Then tap **Results** (or Enter) for the battle report.
+  Then tap **Results** (or Enter) for the battle report: each side's ships as they ended (the bar under each is the
+  hands still aboard), the two sides compared, and the men of either side with the most kills. **Wounds** is how many
+  times a man was brought round, and a cross marks one who died.
 
 Every ship has exactly the same speed, turning, guns, crew and range.
 

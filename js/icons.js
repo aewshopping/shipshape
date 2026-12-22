@@ -261,6 +261,23 @@ export const AXE = paint(16, 16, rows([
   '................',
 ], { o: IRON.out, d: IRON.dark, b: IRON.body, s: IRON.shine, w: WOOD.body }));
 
+/** A gravestone, a stone cross on its mound: a man who didn't live to see the end of the battle. */
+export const GRAVE = paint(11, 13, rows([
+  '....ooo....',
+  '....osb....',
+  '....osb....',
+  '.ooosbbooo.',
+  '.osssbbbbd.',
+  '.odddbbddd.',
+  '....sbd....',
+  '....sbd....',
+  '....sbd....',
+  '....sbd....',
+  '..ggsbdgg..',
+  '.gGgGgGgGg.',
+  'GGGGGGGGGGG',
+], { o: '#dfe7ea', s: '#f6fafb', b: '#b9c5cb', d: '#7d8c95', g: '#6fae4a', G: '#3f7a35' }));
+
 /** A jury mast being stepped: a short spar fished to the splintered stump with lashings, a small sail on its yard. */
 export const JURY_MAST = paint(16, 16, rows([
   '................',

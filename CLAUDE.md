@@ -38,7 +38,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -487,7 +487,7 @@ code is expected to match it.
   more than one ship a side the cards are rows of tabs (`ui.setFleet`, `.card.fleet`); with more than `TABS_SHOWN`
   the card is `compact`: the ship on show and a button with their number that opens a list of them all
   (`.fleet-list`, `#openFleet`). A duel's card is a `div` with a `.card-head` button. `game.#duel` (one ship a side
-  mustered, `#mustered`) picks the duel's report and rings. In two-player games each captain plans
+  mustered, `#mustered`) picks the duel's titles and rings. In two-player games each captain plans
   behind a handover screen (`#startCaptain(team)`, `ui.showHandover`). When he hands over, the shot choice, crew orders and strike order of each of his ships are stashed and the
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
@@ -597,8 +597,9 @@ code is expected to match it.
   `ship.complement`, and `board.sailHands`, which scales with it. `board.strikeAt` doesn't: it's `CREW.strikeFrac` of her
   type's crew as built (`stats.standardCrew`), and it's set against `handsAtHome` (`boarding.js`: her side's men
   standing on her deck, and her own on a ship she's lashed to; never those in a boat or on another deck). Names are the players' own
-  text: set them with `textContent`, never as markup. The report has duel and fleet forms (`#duelLines`/
-  `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings belong in
+  text: set them with `textContent`, never as markup. The battle report is `report.js` (`showReport`, a panel of
+  pictures, not sentences: each ship painted by her own view's `ShipArt`, bars, the `HEROES` with the most kills), shown what
+  `game.#report` gathers (`#verdict`, `#fateOf`, `dismounted`, the guns `#tellTurn` counts over the battle). New settings belong in
   `game.settings` and that screen.
 * **Night** (`settings.weather`). Night is the day's art under a moonlit palette, not new art: `NIGHT` in
   `palette.js` is every ramp of `DAY` put through `moonlit` (greyed toward its brightness, tinted by `MOON`, the sea

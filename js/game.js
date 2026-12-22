@@ -37,6 +37,7 @@ const endingOf = (ship) => ENDINGS.find((way) => ship.orders[way]) ?? null;
 
 /** Watch speeds a turn can play out at, and where the choice is kept between visits. */
 const SPEEDS = [0.5, 1, 2];
+const HEROES = 6; // men named in the battle report
 const RUN_ON_TAPS = 1.2; // seconds: taps of the speed button this close together pass over the speeds between, on the way to running on
 const SPEED_KEY = 'shipshape.speed';
 /** Battle settings chosen before the battle, and where they're kept between visits. */
@@ -718,6 +719,7 @@ export class Game {
     this.combat.reset();
     this.pendingDamage.clear();
     this.tallies = new Map();
+    this.dismounted = { player: 0, enemy: 0 }; // guns each side has had knocked off their carriages, for the report
     this.land = null;   // the island as it's drawn...
     this.island = null; // ...and as the rules know it, shore, rocks and all (`chart.js`)
     this.combat.land = null;
@@ -1858,131 +1860,74 @@ export class Game {
     this.ui.setGo({ enabled: false, label: 'Battle over', progress: 1 });
     // The winner is whoever still holds a ship, even if her own went down under her boarders.
     const victor = this.#victor();
-    const lines = this.#duel ? this.#duelLines() : this.#fleetLines();
-    const result = this.#duel ? this.#duelResult(victor, lines) : this.#fleetResult(victor, lines);
-    this.#keepPrizes(lines, victor);
-    this.ui.showResult({ ...result, lines }, () => this.start(), () => this.#menu());
+    if (this.mode === 'two' && victor) this.score[victor]++;
+    this.#keepPrizes(victor);
+    this.ui.showResult(this.#report(victor), () => this.start(), () => this.#menu());
   }
 
-  /** The report's lines for a duel: hands left in each ship, how long it lasted, prisoners taken. */
-  #duelLines() {
-    const p = this.player;
-    const e = this.enemy;
-    // Each crew counted wherever its men ended up (a prize crew sailing her, say).
+  /**
+   * All the report shows (`report.js`): the verdict; each side's ships as they ended, whose hands are aboard them
+   * and how many; the two sides weighed against each other; and the men of either side who brought down the most.
+   */
+  #report(victor) {
     const men = this.ships.flatMap((s) => s.board.crew);
+    // Each man counted by his own side, wherever he ended up (sailing a prize, say).
     const left = (team) => men.filter((c) => c.team === team && c.alive && !c.prisoner && !c.raft).length;
-    const lines = [
-      `${p.name} (${classOf(p)}): ${left(p.origin)} of ${p.complement} crew left. ${e.name} (${classOf(e)}): ${left(e.origin)} of ${e.complement}.`,
-      `The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.${this.#chartLine()}`,
-    ];
-    for (const s of [p, e]) {
-      const n = men.filter((c) => c.team === s.origin && c.alive && c.prisoner).length;
-      if (n) lines.push(`${n} of the ${s.name}’s crew taken prisoner.`);
-    }
-    return lines;
-  }
-
-  /** The report's lines for a fleet action: each side's ships and hands left, how long it lasted, prisoners taken. */
-  #fleetLines() {
-    const lines = [];
-    // Men are counted by their own side, whichever ship they ended in: a prize crew, men signed on from a raft.
-    const men = this.ships.flatMap((s) => s.board.crew);
-    for (const team of ['player', 'enemy']) {
-      const fleet = this.squadron(team);
-      const afloat = fleet.filter((s) => s.alive && s.team === team).length;
-      const fled = fleet.filter((s) => s.escaped && s.team === team).length;
-      const hands = men.filter((c) => c.team === team && c.alive && !c.prisoner && !c.raft).length;
-      const of = fleet.reduce((n, s) => n + s.complement, 0);
-      const prisoners = men.filter((c) => c.team === team && c.alive && c.prisoner).length;
-      const who = this.mode === 'one' ? (team === 'player' ? 'Your squadron' : 'The enemy') : this.admiralOf(team);
-      const prizes = this.ships.filter((s) => s.alive && s.team === team && s.origin !== team).map((s) => `the ${s.name}`);
-      const sailing = prizes.length ? `, sailing ${prizes.join(' and ')} as ${prizes.length > 1 ? 'prizes' : 'a prize'}` : '';
-      const classes = fleet.map(classOf).join(', ').toLowerCase();
-      lines.push(`${who} (${classes}): ${afloat} of ${fleet.length} ships fighting${fled ? `, ${fled} got clear away` : ''}${sailing}, ${hands} of ${of} hands left${prisoners ? `, ${prisoners} of them prisoners` : ''}.`);
-    }
-    lines.push(`The battle lasted ${this.turn} turn${this.turn === 1 ? '' : 's'}.${this.#chartLine()}`);
-    return lines;
+    const kills = (team) => men.reduce((n, c) => n + (c.team === team ? c.kills ?? 0 : 0), 0);
+    const words = { sunk: 'Sunk', exploded: 'Blown up', carried: 'Prize', sailed: 'Prize', struck: 'Struck', escaped: 'Escaped' };
+    const side = (team) => ({
+      admiral: this.admiralOf(team),
+      face: men.find((c) => c.admiral && c.team === team) ?? null,
+      ships: this.squadron(team).map((ship) => {
+        const holder = ship.side ?? ship.origin;
+        return {
+          ship, name: ship.name, art: this.views[this.ships.indexOf(ship)].art,
+          fate: words[this.#fateOf(ship)] ?? '', lost: ship.sinking, holder,
+          hands: ship.sinking ? 0 : ship.board.onDeck().filter((c) => c.alive && c.team === holder && !c.prisoner && !c.raft).length,
+          of: ship.complement,
+        };
+      }),
+    });
+    const heroes = men.filter((c) => c.kills > 0).sort((a, b) => b.kills - a.kills || Number(b.alive) - Number(a.alive)).slice(0, HEROES);
+    const score = this.mode === 'two' ? ` · Score ${this.score.player}–${this.score.enemy}` : '';
+    return {
+      ...this.#verdict(victor),
+      note: `${this.turn} turn${this.turn === 1 ? '' : 's'}${this.#chartLine()}${score}`,
+      sides: { player: side('player'), enemy: side('enemy') },
+      bars: [
+        ['Hands left', left('player'), left('enemy')],
+        ['Enemies felled', kills('player'), kills('enemy')],
+        ['Guns knocked out', this.dismounted.enemy, this.dismounted.player],
+      ],
+      men: heroes.map((c) => ({ man: c, team: c.team, name: c.name, ship: c.home.name, kills: c.kills, wounds: c.wounds ?? 0, dead: !c.alive })),
+    };
   }
 
   /** The land's chart code for the report, to fight the battle again by it (nothing on the open sea). */
   #chartLine() {
     if (this.chartCode == null) return '';
-    return ` ${MAP_NAMES[this.chartKind]} chart ${this.chartCode}.`;
+    return ` · ${MAP_NAMES[this.chartKind]} chart ${this.chartCode}`;
   }
 
-  /** The verdict on a duel. */
-  #duelResult(victor, lines) {
+  /** The report's title: who won, and in a duel lost to the computer how, and the class that colours it. */
+  #verdict(victor) {
     const p = this.player;
-    const e = this.enemy;
-    if (!victor) return { title: 'Both Ships Lost', text: 'Neither crew will see port again.', cls: 'draw' };
-    if (this.mode === 'two') {
-      // Name the winner; keep a running score for rematches.
-      const [won, lost] = victor === p.origin ? [p, e] : [e, p];
-      this.score[won.origin]++;
-      lines.push(`Score: ${this.admiralOf('player')} ${this.score.player}, ${this.admiralOf('enemy')} ${this.score.enemy}`);
-      return {
-        title: `${this.admiralOf(won.origin)} Wins!`,
-        text: this.#taken(lost)
-          ? (won.alive ? `Boarders carry the ${lost.name}: she is ${this.admiralOf(won.origin)}’s prize.`
-            : `The ${won.name} went down, but her boarders carried the ${lost.name}: she is ${this.admiralOf(won.origin)}’s prize.`)
-          : lost.escaped ? `The ${lost.name} runs for it and gets clear away, leaving ${this.admiralOf(won.origin)} the sea.`
-          : lost.struck ? `Too few hands left to fight her: the ${lost.name} strikes her colours.` : `The ${lost.name} goes to the bottom.`,
-        cls: won.origin === 'player' ? 'p1' : 'p2',
-      };
-    }
-    const foe = this.admiralOf('enemy');
-    if (victor === p.origin) {
-      return {
-        title: `Victory, ${this.admiralOf('player')}!`,
-        text: this.#taken(e)
-          ? (p.alive ? `Your boarders carry the Black Gannet. She is your prize, and ${foe} your prisoner.`
-            : `The Kestrel went down under you, but your boarders carried the Black Gannet. She is your prize, and ${foe} your prisoner.`)
-          : e.escaped ? `The Black Gannet runs for it and gets clear away. The sea is yours.`
-          : e.struck ? `The Black Gannet strikes her colours. She is your prize, and ${foe} your prisoner.` : `The Black Gannet slips beneath the waves, and ${foe} with her.`,
-        cls: 'win',
-      };
-    }
-    return this.#taken(p)
-      ? { title: 'Taken!', text: e.alive ? `Boarders carry the Kestrel. ${foe} takes her as a prize, and you are a prisoner.`
-        : `The Black Gannet went down, but her boarders carried the Kestrel. ${foe} takes her as a prize, and you are a prisoner.`, cls: 'lose' }
-      : p.escaped
-        ? { title: 'Escaped', text: `The Kestrel gets clear away, and ${foe} holds the sea.`, cls: 'lose' }
-      : p.struck
-        ? { title: 'Defeat', text: `Too few hands left to fight her: the Kestrel strikes her colours to ${foe}.`, cls: 'lose' }
-        : { title: 'Sunk!', text: `The Kestrel is lost, and ${foe} sails home in triumph. Try a sharper course.`, cls: 'lose' };
-  }
-
-  /** The verdict on a fleet action: who won, and what became of the beaten squadron. */
-  #fleetResult(victor, lines) {
-    const lostTeam = victor === 'player' ? 'enemy' : 'player';
-    const words = { sunk: 'sunk', exploded: 'blown up', carried: 'carried by boarders', struck: 'struck', sailed: 'taken and sailing as a prize', escaped: 'got clear away' };
-    const fates = (team) => this.squadron(team).map((s) => `the ${s.name} ${words[this.#fateOf(s)] ?? 'escaped'}`);
-    const sentence = (parts) => {
-      const t = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
-      return `${t[0].toUpperCase()}${t.slice(1)}.`;
-    };
-    if (!victor) return { title: 'All Ships Lost', text: 'Not one crew will see port again.', cls: 'draw' };
-    const text = sentence(fates(lostTeam));
-    if (this.mode === 'two') {
-      this.score[victor]++;
-      lines.push(`Score: ${this.admiralOf('player')} ${this.score.player}, ${this.admiralOf('enemy')} ${this.score.enemy}`);
-      return { title: `${this.admiralOf(victor)} Wins!`, text, cls: victor === 'player' ? 'p1' : 'p2' };
-    }
-    if (victor === 'player') return { title: `Victory, ${this.admiralOf('player')}!`, text, cls: 'win' };
-    return { title: 'Defeat', text: `${sentence(fates('player'))} ${this.admiralOf('enemy')} sails home in triumph.`, cls: 'lose' };
+    if (!victor) return { title: this.#duel ? 'Both Ships Lost' : 'All Ships Lost', cls: 'draw' };
+    if (this.mode === 'two') return { title: `${this.admiralOf(victor)} Wins!`, cls: victor === 'player' ? 'p1' : 'p2' };
+    if (victor === 'player') return { title: 'Victory!', cls: 'win' };
+    const title = !this.#duel ? 'Defeat' : this.#taken(p) ? 'Taken!' : p.escaped ? 'Escaped' : p.struck ? 'Defeat' : 'Sunk!';
+    return { title, cls: 'lose' };
   }
 
   /**
    * Ships taken, not sunk, when the battle ends: the winner keeps them all as
    * prizes, with half his captor's hands aboard each (his choice to sail or
    * scuttle a prize comes while the fight goes on, not after it). A ship that
-   * struck to nobody is the prize of the winner's nearest ship. In a fleet
-   * action the report names them in one line; a duel's verdict already does.
+   * struck to nobody is the prize of the winner's nearest ship.
    */
-  #keepPrizes(lines, victor) {
+  #keepPrizes(victor) {
     if (!victor) return;
     const b = this.combat.boarding;
-    const kept = [];
     for (const lost of this.ships) {
       if (lost.sinking || !lost.struck || lost.team === victor) continue;
       if (lost.captured && lost.side !== victor) continue;
@@ -1995,13 +1940,7 @@ export class Game {
       if (!won) continue;
       const hands = won.board.crew.filter((c) => c.alive && !c.prisoner && !c.raft && !c.captain && (!c.aboard || c.aboard === lost.board)).length;
       b.setPrizeCrew(lost, won, Math.ceil(hands / 2));
-      kept.push(lost.name);
     }
-    if (!kept.length || this.#duel) return;
-    const names = kept.map((n) => `the ${n}`);
-    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
-    const who = this.mode === 'one' && victor === 'player' ? 'You keep' : `${this.admiralOf(victor)} keeps`;
-    lines.push(`${who} ${list} as ${kept.length > 1 ? 'prizes' : 'a prize'}.`);
   }
 
   // --------------------------------------------------------------- planning
@@ -2557,6 +2496,7 @@ export class Game {
    */
   #tellTurn() {
     for (const [ship, t] of this.tallies) {
+      this.dismounted[ship.origin] += t.guns;
       if (ship.sinking || ship.escaped) continue; // she's going down, or gone: that says it all
       const lost = Math.round((t.sails - ship.board.sailFrac) * 100);
       const lines = [];

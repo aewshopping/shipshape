@@ -5,6 +5,7 @@ import { paintPlank } from './titleArt.js';
 import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND, ISLAND, DIE, windArrow } from './icons.js';
 import { HULLS } from './config.js';
 import { showShips } from './picker.js';
+import { showReport } from './report.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -776,27 +777,8 @@ export class UI {
 
   hideOverlay() { this.overlay.classList.add('hidden'); }
 
-  /**
-   * The end of a battle. `title`/`text`/`cls` say how it went; `lines` are
-   * extra lines (crew left, prizes kept, the score so far). Sail Again replays
-   * the same mode; Menu goes back to the start screen.
-   */
-  showResult({ title, text, cls, lines = [] }, onAgain, onMenu) {
-    const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-    this.overlay.innerHTML = `
-      <div class="panel result-${cls}">
-        <h2>${esc(title)}</h2>
-        <p class="subtitle">${esc(text)}</p>
-        ${lines.map((l) => `<p class="subtitle">${esc(l)}</p>`).join('')}
-        <div class="btn-row">
-          <button class="btn again" type="button">Sail Again</button>
-          <button class="btn alt menu" type="button">Menu</button>
-        </div>
-      </div>`;
-    this.overlay.classList.remove('hidden', 'curtain', 'start');
-    this.overlay.querySelector('.again').addEventListener('click', onAgain, { once: true });
-    this.overlay.querySelector('.menu').addEventListener('click', onMenu, { once: true });
-  }
+  /** The end of a battle: its report (`report.js`). Sail Again replays the same mode; Menu goes back to the start screen. */
+  showResult(report, onAgain, onMenu) { showReport(this.overlay, report, onAgain, onMenu); }
 
   /**
    * The sheet at the foot of the screen, in place of the buttons, for sending

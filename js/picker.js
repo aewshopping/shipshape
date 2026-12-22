@@ -8,10 +8,7 @@
 import { HULLS, GUN_WEIGHTS, MORTARS, SHIP, HOLD, WIND } from './config.js';
 import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from './shipyard.js';
 import { Ship } from './ship.js';
-import { ShipArt } from './shipArt.js';
-import { layShadows } from './shadows.js';
-import { RAMPS } from './palette.js';
-import { ART_UNIT } from './pixels.js';
+import { paintShipOn } from './report.js';
 
 const HULL_ORDER = Object.keys(HULLS);
 const DEG = 180 / Math.PI;
@@ -331,25 +328,5 @@ function notes(d, st, wind) {
 
 /** Paint her into `cv` as the map draws her, bow to the right, on the sea, as large as whole pixels allow. */
 function paintShip(cv, design, team, name) {
-  const W = cv.clientWidth;
-  const H = cv.clientHeight;
-  if (!W || !H) return;
-  const pr = window.devicePixelRatio || 1;
-  cv.width = Math.round(W * pr);
-  cv.height = Math.round(H * pr);
-  const ctx = cv.getContext('2d');
-  ctx.setTransform(pr, 0, 0, pr, 0, 0);
-  ctx.fillStyle = RAMPS.sea[3];
-  ctx.fillRect(0, 0, W, H);
-  const ship = new Ship({ name, team, x: 0, y: 0, heading: 0, ...shipOptions(fit(design)) });
-  const P = ship.plan;
-  // Her yards reach out past her rail: leave room for them.
-  let s = Math.min((W - 12) / (P.length + 3), (H - 6) / (P.beam * 1.4));
-  const d = (s * pr) / ART_UNIT;
-  if (d >= 1) s = (Math.floor(d) * ART_UNIT) / pr;
-  const mid = (P.lines.stern + P.lines.stem) / 2;
-  const at = { x: W / 2 - mid * s, y: H / 2, rot: 0, s };
-  const art = new ShipArt();
-  layShadows(ctx, (g) => art.drawShadow(g, ship, at));
-  art.draw(ctx, ship, { ...at, time: 0, dt: 0 });
+  if (cv.clientWidth) paintShipOn(cv, new Ship({ name, team, x: 0, y: 0, heading: 0, ...shipOptions(fit(design)) }));
 }

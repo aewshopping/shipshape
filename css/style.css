@@ -557,6 +557,7 @@ button {
 
 #btn-go {
   position: relative;
+  isolation: isolate; /* her label stays under the battle report */
   overflow: hidden;
   min-width: 200px;
   min-height: 60px;
@@ -946,6 +947,47 @@ body.curtain #sheet { display: none; }
 .sbtn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
 .sbtn:disabled { opacity: 0.4; cursor: default; }
 
+/* The battle report: the two squadrons as they ended, bars weighing them, and the heroes of either side. */
+.panel.report { width: min(680px, 100%); padding: 18px 18px 20px; }
+.panel.report h2 { margin: 0; }
+.rep-note { margin: 2px 0 12px; font-size: 16px; color: var(--ink-dim); }
+.rep-side, .rep-men tr { --side: var(--player); }
+.rep-side.enemy, .rep-men tr.enemy { --side: var(--enemy); }
+.rep-fleets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; margin-bottom: 14px; }
+.rep-side { display: grid; gap: 6px; }
+.rep-admiral { display: flex; align-items: center; gap: 6px; min-height: 40px; font-size: 16px; font-weight: 800; line-height: 1.1; text-align: left; color: var(--side); overflow-wrap: anywhere; }
+.rep-admiral img { flex: 0 0 32px; width: 32px; height: 32px; image-rendering: pixelated; }
+.rep-ship { position: relative; overflow: hidden; border: 2px solid var(--side); border-radius: 10px; text-align: left; }
+.rep-ship.lost { border-color: #38505f; }
+.rep-ship canvas { display: block; width: 100%; height: 72px; object-fit: cover; }
+.rep-side.many canvas { height: 46px; }
+.rep-side.lone canvas { height: clamp(72px, 26vw, 120px); }
+.rep-ship b, .rep-fate { position: absolute; top: 2px; font-size: 15px; font-weight: 800; text-shadow: 0 1px 2px #012, 0 0 4px #012; }
+.rep-ship b { left: 7px; }
+.rep-fate { right: 6px; color: var(--gold); }
+.rep-hands { height: 7px; background: #10202c; }
+.rep-hands i { display: block; height: 100%; background: var(--player); }
+.rep-hands.enemy i { background: var(--enemy); }
+.rep-tug { display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; gap: 6px; margin: 5px 0; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rep-tug .player { color: var(--player); }
+.rep-tug .enemy { color: var(--enemy); }
+.rep-bar { position: relative; height: 26px; overflow: hidden; border-radius: 7px; background: var(--enemy); }
+.rep-bar i { display: block; height: 100%; background: var(--player); }
+.rep-bar span { position: absolute; inset: 0; font-size: 15px; line-height: 26px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 3px #000; }
+.rep-men { width: 100%; margin-top: 12px; border-collapse: separate; border-spacing: 0 5px; }
+.rep-men th { padding: 0 5px; font-size: 15px; font-weight: 600; color: var(--ink-dim); text-align: center; }
+.rep-men th.rep-title { padding: 0; font-size: 17px; font-weight: 800; color: var(--gold); text-align: left; }
+.rep-men td { padding: 5px; background: rgba(255, 255, 255, 0.06); }
+.rep-men .rep-face { width: 46px; border-left: 5px solid var(--side); border-radius: 9px 0 0 9px; }
+.rep-face img { display: block; width: 32px; height: 32px; image-rendering: pixelated; }
+.rep-who { max-width: 0; width: 100%; text-align: left; line-height: 1.2; }
+.rep-who b { display: block; font-size: 16px; overflow-wrap: break-word; }
+.rep-grave { flex: none; }
+.rep-grave svg { display: block; width: 22px; height: 26px; }
+.rep-from { display: flex; align-items: center; gap: 7px; font-size: 15px; color: var(--ink-dim); }
+.rep-n { font-size: 16px; font-weight: 400; color: #fff; text-align: center; font-variant-numeric: tabular-nums; }
+.rep-men td:last-child { border-radius: 0 9px 9px 0; }
+.report .btn-row { margin-top: 10px; }
 .result-win h2 { color: var(--gold); }
 .result-lose h2 { color: #ff8a80; }
 .result-draw h2 { color: #c9e7ff; }
