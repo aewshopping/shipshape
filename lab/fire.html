@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Shipshape lab: fire aboard, and the magazine</title>
-<meta name="claude:search" content="A pixel-art test bench of a sailing warship on fire, running the rules of a top-down age-of-sail game. Tap the deck to start fires and step the battle a turn at a time while the crew fight them with buckets. Change the ship, crew, water in the hold, wind and a ship alongside, order her burnt, or blow up her powder magazine. A fire-spreading and ship explosion simulation.">
+<meta name="claude:search" content="A pixel-art test bench of a sailing warship on fire, running the rules of a top-down age-of-sail game. Tap the deck to start fires of one square or many, and watch the crew fight them with buckets and the carpenters mend the charred planks. Zoom in on the men, change the ship, crew, water in the hold, wind and a ship alongside, order her burnt, settle her on the bottom, or blow up her powder magazine. A fire-spreading and ship explosion simulation.">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1d84d6; font: 15px/1.35 system-ui, sans-serif; touch-action: none;
     -webkit-user-select: none; user-select: none; }
@@ -19,12 +19,14 @@
     font: 600 15px system-ui, sans-serif; text-align: center; text-align-last: center; appearance: none; -webkit-appearance: none; }
   #bar button:active, #bar button.on { background: #2f6dff; }
   #bar button:disabled { opacity: 0.45; }
+  #zoom { position: fixed; right: 8px; display: grid; gap: 6px; }
+  #zoom button { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 10px; background: rgba(8, 20, 44, 0.86); color: #e9edf5; font: 600 22px system-ui, sans-serif; }
+  #zoom #z-fit { font-size: 15px; }
+  #zoom button:active { background: #2f6dff; }
   #bar .go { grid-column: span 2; background: #ffd23a; color: #1e1530; }
   #bar .blow { background: #a91f2c; }
-  #b-run, #b-new { grid-column: span 2; }
   @media (min-width: 1000px) {
-    #bar { max-width: 1000px; grid-template-columns: repeat(7, 1fr); }
-    #b-run, #b-new { grid-column: auto; }
+    #bar { max-width: 1000px; grid-template-columns: repeat(8, 1fr); }
   }
   #vane { display: inline-block; }
 </style>
@@ -32,25 +34,30 @@
 <body>
 <canvas id="sea"></canvas>
 <div id="hud"><div id="say">Painting…</div><div id="mag"><i></i></div></div>
+<div id="zoom"><button id="z-in" aria-label="Zoom in">+</button><button id="z-out" aria-label="Zoom out">−</button><button id="z-fit" aria-label="Show the whole ship">Fit</button></div>
 <div id="bar">
   <select id="b-ship" aria-label="Ship"></select>
   <select id="b-crew" aria-label="Hands aboard"><option value="1">All hands</option><option value="0.5">Half crew</option><option value="0.3">Few hands</option></select>
   <select id="b-water" aria-label="Water in her hold"><option value="0">Dry</option><option value="75">75% full</option><option value="93">93% full</option></select>
   <select id="b-near" aria-label="A ship alongside"><option value="">Alone</option><option value="4">Ship at 4</option><option value="20">Ship at 20</option><option value="45">Ship at 45</option></select>
+  <select id="b-tap" aria-label="Squares set alight, or charred, by a tap"><option value="1">Light 1</option><option value="2">Light 2</option><option value="4">Light 4</option><option value="9">Light 9</option><option value="16">Light 16</option><option value="25">Light 25</option><option value="-9">Char 9</option><option value="-25">Char 25</option></select>
   <button id="b-wind">Wind <span id="vane">→</span></button>
   <button id="b-turn">Turn her</button>
   <button id="b-night">Night</button>
   <button id="b-slow">Slow</button>
   <button id="b-burn">Burn her</button>
   <button id="b-blow" class="blow">Blow up</button>
+  <button id="b-settle">Settle her</button>
   <button id="b-go" class="go">Next turn</button>
-  <button id="b-run">Run on</button>
+  <button id="b-run" class="on">Run on</button>
   <button id="b-new">New ship</button>
 </div>
 <script type="module">
 // A bench for trying the fire aboard: the game's own rules (js/fire.js, js/shipboard.js, js/combat.js) and its own
-// pictures (js/fireArt.js, js/overboard.js), with nothing kept here but the page round them. Tap a deck to set that
-// square alight, and step the battle a turn at a time: her people fight it, or she burns. The numbers to tune are
+// pictures (js/fireArt.js, js/overboard.js), with nothing kept here but the page round them. Tap a deck to set it
+// alight there (one square, or as many as chosen), and let the battle run on or step it a turn at a time: her people
+// fight the fire and mend the deck after it, or she burns. Pinch, turn the wheel or use the buttons to look closer, and
+// drag to look about. The numbers to tune are
 // `FIRE` and `BLAST` in js/config.js. A second ship can be laid so many units off, to catch the blast and the debris.
 
 import { FIRE, HULLS, SIM_STEP, TURN_TIME } from '../js/config.js';
@@ -77,7 +84,8 @@ const sea = new Sea();
 const fx = new Effects();
 const works = new Fireworks(fx);
 const over = new Overboard(fx);
-const state = { hull: 'frigate', crew: 1, water: 0, near: '', wind: 0.3, heading: 0, turn: 0, left: 0, run: false, slow: false, time: 0 };
+const state = { hull: 'frigate', crew: 1, water: 0, near: '', wind: 0.3, heading: 0, tap: 1, turn: 0, left: 0, run: true, slow: false, time: 0 };
+let work = 0; // seconds her carpenters have been at her deck since the last of the fire
 let ships = [], views = [], combat = new Combat(), acc = 0, pr = 1, lost = 0;
 
 /** The glass over the scene: still, and square on the ships. As the rig of camera.js answers it. */
@@ -96,10 +104,60 @@ function resize() {
   canvas.width = Math.round(cam.w * pr);
   canvas.height = Math.round(cam.h * pr);
   cam.mid = ($('hud').getBoundingClientRect().bottom + $('bar').getBoundingClientRect().top) / 2;
+  const zoom = $('zoom');
+  zoom.style.top = `${cam.mid - zoom.offsetHeight / 2}px`;
+  if (looking) return;
   // A whole number of screen pixels to a pixel of art, the most that shows the ship (and her neighbour) whole.
   const room = Math.min(cam.w, cam.h * 0.75) / ((ships[0]?.plan.length ?? 34) * (ships.length > 1 ? 1.7 : 1.3) + (+state.near || 0));
   cam.scale = Math.max(1, Math.floor((room * pr) / ART_UNIT)) * ART_UNIT / pr;
 }
+
+// The glass in the viewer's hands: `looking` once they've zoomed or moved it, until they ask to see the whole ship again.
+let looking = false;
+const LEAST = 1, MOST = 14; // screen pixels to a pixel of art, at a phone's or desk's own CSS size
+
+/** Zoom to `scale` about a point of the screen, held to what the pictures bear. */
+function zoomTo(scale, x = cam.w / 2, y = cam.mid) {
+  looking = true;
+  const w = cam.toWorld(x, y);
+  cam.scale = Math.max(LEAST * ART_UNIT / pr, Math.min(MOST * ART_UNIT, scale));
+  const now = cam.toWorld(x, y);
+  look(w.x - now.x, w.y - now.y);
+}
+
+/** Come to rest on a whole number of screen pixels to a pixel of art, so her planking doesn't shimmer. */
+function settleGlass(x, y) {
+  zoomTo(Math.max(1, Math.round((cam.scale * pr) / ART_UNIT)) * ART_UNIT / pr, x, y);
+}
+
+/** Move the glass by (dx, dy) of the sea, never so far that the ships are lost. */
+function look(dx, dy) {
+  looking = true;
+  cam.x = Math.max(-60, Math.min(60, cam.x + dx));
+  cam.y = Math.max(-60, Math.min(60, cam.y + dy));
+}
+
+/** One step closer or further off, by a whole pixel or a third of the scale. */
+function stepGlass(way, x, y) {
+  const n = Math.round((cam.scale * pr) / ART_UNIT);
+  const to = way > 0 ? Math.max(n + 1, Math.round(n * 1.33)) : Math.min(n - 1, Math.round(n / 1.33));
+  zoomTo(Math.max(1, to) * ART_UNIT / pr, x, y);
+}
+
+/** The whole ship (and her neighbour) in view again. */
+function fit() {
+  looking = false;
+  resize();
+  cam.x = ships[1] ? ships[1].x / 2 : 0;
+  cam.y = ships[1] ? ships[1].y / 2 : 0;
+}
+
+/** A shoal under her, just deep enough to float her: her hold full, she settles on it. */
+const shoal = {
+  far: () => false, box: null, touches: () => false, touch: () => null, clearance: () => 50, bottom: () => 'sand',
+  depth: () => (ships[0].stats.draught ?? 0) + 0.05, awashUnder: () => [], height: () => -9, top: () => 0, screened: () => false,
+  ground: () => 'sand', boxFor: () => null, rockAt: () => null, inside: () => null,
+};
 
 /** A fresh ship of the kind chosen, hove to, and her neighbour. */
 function newShip() {
@@ -123,10 +181,9 @@ function newShip() {
   works.clear();
   over.clear();
   Object.assign(state, { turn: 0, left: 0 });
-  lost = acc = 0;
-  resize();
-  cam.y = ships[1] ? ships[1].y / 2 : 0;
-  cam.x = ships[1] ? ships[1].x / 2 : 0;
+  lost = acc = work = 0;
+  if (looking) resize();
+  else fit();
 }
 
 function sail() {
@@ -164,6 +221,9 @@ function step(dt) {
       for (const s of ships) s.step(SIM_STEP);
       combat.update(SIM_STEP, ships);
       combat.takeEvents().forEach(told);
+      const F = ships[0].board.blaze;
+      if (F?.alight) work = 0;
+      else if (F?.burnt) work += SIM_STEP;
       if (state.left < 1e-6) state.left = acc = 0;
     }
   }
@@ -212,12 +272,18 @@ function tell() {
   const hands = b.crew.filter((c) => c.alive).length;
   const at = b.crew.filter((c) => c.alive && c.job === 'firefighter').length;
   const { lit, burnt } = F?.shares ?? { lit: 0, burnt: 0 };
-  let t = `<b>${HULLS[state.hull].name}</b>, turn ${state.turn}: `;
-  if (s.exploded) t += `blown to pieces, ${hands} saved.`;
-  else if (s.sinking) t += `going down, ${hands} saved.`;
-  else if (s.settled) t += 'settled on the bottom.';
-  else if (!lit) t += burnt ? `the fire is out, ${pc(burnt)} of her deck burnt.` : 'tap her deck to start a fire, then <b>Next turn</b> or <b>Run on</b>.';
-  else t += `${pc(lit)} of her deck alight, ${pc(burnt)} burnt, ${b.condemned ? 'nobody' : at} fighting it.`;
+  let t = `<b>${HULLS[state.hull].name}</b>, turn ${state.turn}. `;
+  if (s.exploded) t += `Blown to pieces, ${hands} saved.`;
+  else if (s.sinking) t += `Going down, ${hands} saved.`;
+  else {
+    const menders = b.crew.filter((c) => c.alive && c.task?.target?.isDeck).length;
+    if (s.settled) t += `Settled on the bottom${b.masts.some((m) => m.afire) ? ', her sails still burning' : ''}. `;
+    if (lit) t += `${pc(lit)} of her deck alight, ${pc(burnt)} burnt, ${b.condemned ? 'nobody' : at} fighting it${menders ? `, ${menders} mending deck` : ''}.`;
+    else if (burnt) t += `The fire is out. ${F.burnt} charred ${F.burnt === 1 ? 'square' : 'squares'} left, ${menders} ${menders === 1 ? 'man' : 'men'} mending, ${work.toFixed(0)} s so far.`;
+    else if (work) t += `The fire is out, and her deck mended in ${work.toFixed(0)} s.`;
+    else if (F) t += 'The fire is out, her deck only scorched.';
+    else if (!s.settled) t += 'Tap her deck to start a fire.';
+  }
   if (!s.exploded && !s.sinking) t += ` ${hands} hands${lost ? `, ${lost} lost to the fire` : ''}, hold ${pc(b.water / 100)} full.`;
   if (near) t += ` The other: ${near.sinking ? 'gone' : `${near.board.blaze?.lit.length ?? 0} squares alight, ${near.board.crew.filter((c) => c.alive).length} hands, ${near.board.holes.length} ${near.board.holes.length === 1 ? 'hole' : 'holes'}`}.`;
   if (t !== said) $('say').innerHTML = said = t;
@@ -225,11 +291,21 @@ function tell() {
   $('mag').firstElementChild.style.width = pc(Math.min(1, (F?.share ?? 0) / FIRE.magazine));
   const gone = s.sinking || s.exploded;
   $('b-go').disabled = state.run || state.left > 0;
-  $('b-blow').disabled = gone || !b.powder;
-  $('b-burn').disabled = gone || b.fired;
+  $('b-blow').disabled = gone || !b.powder || s.settled;
+  $('b-burn').disabled = gone || b.fired || s.settled;
+  $('b-settle').disabled = gone || s.settled;
 }
 
 for (const [k, h] of Object.entries(HULLS)) $('b-ship').add(new Option(h.name, k, false, k === state.hull));
+$('b-tap').onchange = (e) => { state.tap = +e.target.value; };
+$('b-settle').onclick = () => {
+  combat.land = combat.boarding.land = shoal;
+  ships[0].board.water = ships[0].plan.hold;
+  if (state.left <= 0) sail();
+};
+$('z-in').onclick = () => stepGlass(1);
+$('z-out').onclick = () => stepGlass(-1);
+$('z-fit').onclick = fit;
 for (const key of ['ship', 'crew', 'water', 'near']) $(`b-${key}`).onchange = (e) => { state[key === 'ship' ? 'hull' : key] = e.target.value; newShip(); };
 $('b-new').onclick = newShip;
 $('b-go').onclick = sail;
@@ -252,16 +328,67 @@ function setWind(a) {
   $('vane').style.transform = `rotate(${a}rad)`;
 }
 $('b-wind').onclick = () => setWind(state.wind + Math.PI / 4);
-canvas.onpointerdown = (e) => {
-  const w = cam.toWorld(e.clientX, e.clientY);
+
+/** Set light to a deck where it's tapped (or char it through): the squares nearest, as many as chosen. */
+function tapped(x, y) {
+  const w = cam.toWorld(x, y);
   for (const s of ships) {
-    if (s.sinking) continue;
+    if (s.sinking || s.exploded) continue;
     const c = Math.cos(s.heading), n = Math.sin(s.heading);
     const dx = w.x - s.x, dy = w.y - s.y;
     const lx = dx * c + dy * n, ly = -dx * n + dy * c;
-    if (Math.abs(ly) < s.plan.halfWidth(lx) + 0.5) s.board.ignite(lx, ly);
+    if (Math.abs(ly) >= s.plan.halfWidth(lx) + 0.5) continue;
+    const near = [...s.board.deckSquares()].sort((p, q) => Math.hypot(p.x - lx, p.y - ly) - Math.hypot(q.x - lx, q.y - ly));
+    for (const q of near.slice(0, Math.abs(state.tap))) {
+      // To char them, for the carpenters: alight with nothing left to burn.
+      if (s.board.ignite(q.x, q.y) && state.tap < 0) q.fuel = 1e-6;
+    }
+  }
+}
+
+// Fingers (or the mouse) on the sea: one tapped lights a fire, one dragged moves the glass, two pinch it closer.
+const held = new Map();
+let still = true; // no finger has moved far enough to be a drag
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture?.(e.pointerId);
+  if (!held.size) still = true;
+  held.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+  if (held.size > 1) still = false;
+};
+canvas.onpointermove = (e) => {
+  const p = held.get(e.pointerId);
+  if (!p) return;
+  const spread = () => {
+    const [a, b] = [...held.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+  };
+  if (held.size === 1) {
+    if (still && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 8) return;
+    still = false;
+    look((p.x - e.clientX) / cam.scale, (p.y - e.clientY) / cam.scale);
+    Object.assign(p, { x: e.clientX, y: e.clientY });
+  } else {
+    const was = spread();
+    Object.assign(p, { x: e.clientX, y: e.clientY });
+    const now = spread();
+    look((was.x - now.x) / cam.scale, (was.y - now.y) / cam.scale);
+    zoomTo((cam.scale * now.d) / was.d, now.x, now.y);
   }
 };
+const lift = (e) => {
+  if (!held.delete(e.pointerId)) return;
+  if (still && e.type === 'pointerup') tapped(e.clientX, e.clientY);
+  else if (held.size === 1) settleGlass(e.clientX, e.clientY);
+};
+canvas.onpointerup = canvas.onpointercancel = lift;
+let turned = 0;
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  turned += e.deltaY * (e.deltaMode ? 30 : 1);
+  if (Math.abs(turned) < 50) return; // a notch of a wheel, or as much of a trackpad
+  stepGlass(-Math.sign(turned), e.clientX, e.clientY);
+  turned = 0;
+}, { passive: false });
 addEventListener('resize', resize);
 
 state.heading = innerHeight > innerWidth ? -1.15 : -0.35;
@@ -271,7 +398,7 @@ bakeCrew();
 newShip();
 
 // `auto` false stops the clock, for a script to step the scene and look at it.
-window.lab = { state, step, draw, tell, newShip, sail, auto: true, get ships() { return ships; } };
+window.lab = { state, cam, step, draw, tell, newShip, sail, auto: true, get ships() { return ships; } };
 let last = performance.now();
 function frame(now) {
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)) * (state.slow ? 0.25 : 1);
