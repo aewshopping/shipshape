@@ -125,8 +125,18 @@ Start once the owner has answered what you had to ask (section 2).
 6. **Look at her**: `node lab/snap.cjs "ships.html?hull=<hull>" her.png` takes the whole page's picture. Then again with `&night=1` and at her
    shortest and longest (`&extra=-2`, `&extra=2`). Go down the visual checks. Fix the plan before the painter: most
    things that look wrong are in the wrong place.
-7. **Furnish and paint her** by `SHIP-ART.md`: from the kit first, new pieces drawn in the kit, and at least twice round its
-   looking and improving (section 4 there).
+7. **Furnish her, and show the owner the furniture.** Once the owner has approved her hull, and before the rest of the
+   work, settle what stands on her deck: it's largely a matter of the owner's taste, so never choose it alone, nor leave
+   it to be found in the finished ship. By `SHIP-ART.md`:
+   * Suggest a short list to suit her trade: each piece, where it goes and why, from the kit first, and at least one or
+     two new pieces that belong to her part. Say too what you'd leave bare.
+   * Draw the new ones in the kit (`trial: true`), put them all aboard her, and go at least twice round its looking and
+     improving (section 4 there).
+   * **Send pictures of both**: the furniture on her deck, her masts out of her and with her people at their posts
+     (`ships.html`, its first two pictures), and each piece by itself, with a sailor for size
+     (`node lab/snap.cjs "gear.html?only=<piece>,<piece>" gear.png`), those from the kit as well as the new.
+   * **Ask for a yes or no to each piece**, and to where it stands. Wait for the answer. Change what's asked and show it
+     again; then let in or delete each new piece (section 5 there).
 8. **Teach the rest of the game about her**, where it needs telling:
    * `picker.js` lists her by itself, in `HULLS`' order; add a line to its `notes` if she breaks a usual rule.
    * `ui.js` makes her plural by adding an s, unless you give it another.
@@ -141,7 +151,7 @@ Start once the owner has answered what you had to ask (section 2).
 12. **Put right whatever fails**, then run the checks again: a fix often upsets another check. Mend the ship, not the
     check; change a check only if it's wrong, and say that you did.
 13. **Tell the owner she's ready**: one picture of her beside her nearest rivals (`beside.html`), a line on how she fights and
-    whom she beats, any new pieces of furniture to pass (`SHIP-ART.md`, section 5), what you chose for yourself, and *only* the checks you
+    whom she beats, any piece of furniture changed since the owner passed it (step 7), what you chose for yourself, and *only* the checks you
     couldn't put right or couldn't make: what's wrong, what you tried, and what you'd suggest. Don't go through the ones
     that passed.
 

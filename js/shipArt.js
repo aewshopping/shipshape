@@ -17,7 +17,6 @@
 // and wheel stand follows the deck plan in shipboard.js.
 
 import { CREW, GRAPPLE, GUNS, GUN_WEIGHTS, BOW, OARS, JURY, arcOf } from './config.js';
-import { PIT } from './deckPlan.js';
 import { ammoRange } from './combat.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, sunBin, snapper, canvasOf, hash } from './pixels.js';
@@ -817,9 +816,9 @@ export class ShipArt {
     for (const g of b.guns) {
       if (g.side === BOW) {
         // A bow gun's shot is piled beside her, on her inboard side (to starboard of one on her centreline).
-        // A mortar's is on her deck to port, clear of its pit and its gunners.
-        const pot = g.w === GUN_WEIGHTS.mortar;
-        const [px, py] = pot ? at(g.x + 1.2, -PIT - 1.1) : at(g.x - PILE_AT.inboard, g.y - (Math.sign(g.y) || -1) * PILE_AT.inboard);
+        // A mortar's shells lie in their rack (`shells`, deckGear.js).
+        if (g.w === GUN_WEIGHTS.mortar) continue;
+        const [px, py] = at(g.x - PILE_AT.inboard, g.y - (Math.sign(g.y) || -1) * PILE_AT.inboard);
         standing.push({ sp: F.pile, px, py });
         continue;
       }

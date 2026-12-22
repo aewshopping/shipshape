@@ -138,6 +138,9 @@ there for the next ship too. It begins `trial: true`, and the owner decides:
 * **Turned down:** delete the piece, and put a line in section 6 saying what it was and why, so nobody offers it again.
 * **Not answered:** leave it `trial`, and mention it when you next show the owner anything.
 
+For a new ship the owner is asked about her furniture as a step of its own, after her hull and before she's finished, with
+pictures of the pieces both aboard her and by themselves (`PLANS/ship-types.md`, section 3, step 7).
+
 The same goes for anything else the owner accepts that another ship could use: a sail's shape goes with the rigs
 (`RIGS` and `rigAt`), a colour in `palette.js`, a rule of taste here.
 
@@ -156,4 +159,5 @@ The same goes for anything else the owner accepts that another ship could use: a
 | Blue shadows on sand | A shadow is a darker shade of whatever it falls on |
 | A packing crate, and a ship's boat stowed on deck | The owner turned both down when the kit was first shown. Don't offer them again unless asked |
 | A cask, and spars, in the deck's own tones | They vanished into it, so both are darker, with bright edges |
+| A soaked hide in dark brown, as its real colour would be | On deck it read as a pool of blood. It's a white cowhide with dark patches |
 | A bright iron hoop as a cask's rim | It read as a broken ring. The rim is wood, with the hoop inside it |
