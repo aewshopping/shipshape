@@ -549,7 +549,9 @@ export const FIRE = Object.freeze({
   grow: 2,            // seconds a fresh fire takes to burn at its fiercest: until then it spreads, and shows, the less
   spread: 0.3,        // chance a second that a square burning its fiercest sets light to one beside it...
   corner: 0.6,          // ...and, as a share of that, to one at its corner
-  leap: 2,              // hull to hull gap across which it takes hold of the next ship, as if her deck were a part of the same one
+  leap: 2,              // hull to hull gap across which it takes hold of the next ship, as if her deck were a part of the same one,
+  passing: 4,           // ...if neither moves past the other faster than this (units / second)...
+  beside: 3,            // ...and the seconds they must lie so for it to take hold as readily as that: less at first, building up
   wind: 0.4,            // how much likelier that is straight down the wind, and less likely straight up it, as a share
   flood: Object.freeze([[0.9, 0.04], [0.7, 0.3]]), // her hold this full (a share) and more, the fire spreads at this share of its rate
   beat: 0.25,           // seconds between the rolls of the dice

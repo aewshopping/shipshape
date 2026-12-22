@@ -341,8 +341,10 @@ near her, and a burning ship alongside.
   readily down the wind than up it, until in about 8 seconds it has burnt through and is charred. Water in her hold
   slows it: at 70% full it spreads far less, and at 90% or more hardly at all, so it may burn itself out. (A ship
   you've ordered burnt goes up in the third turn all the same: her people light more of her.)
-* **From ship to ship.** Touching, or within 2 units, fire spreads from one ship's rail to the other's deck across
-  from it just as if they were one deck. Keep clear of a burning ship, whoever's she is.
+* **From ship to ship.** Two ships lying close alongside, within 2 units, grappled or not, may pass fire from one's
+  rail to the other's deck across from it, as if they were one deck. The danger builds the longer they lie together,
+  over about a turn; a ship sailing past at more than 2 knots doesn't catch. Keep clear of a burning ship, whoever's
+  she is.
 * **What it burns.** A gun, pump or wheel on a burning square is destroyed (pumps and wheel can be mended as usual).
   Canvas catches from the deck below it and goes very quickly, and the mast after it: a mast burnt down is a mast
   lost, with one jury mast to replace it, as if it had been shot away.

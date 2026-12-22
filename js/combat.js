@@ -215,6 +215,7 @@ export class Combat {
     this.waiting = new Map(); // gun -> { target, since }: when it first bore on her but held for a fresh spot
     this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
     this.leapDue = 0; // seconds until fire may next leap from one ship to another
+    this.beside = new Map(); // two ships' ids -> seconds they have lain close alongside, one of them afire
     this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
   }
 
@@ -224,6 +225,7 @@ export class Combat {
     this.events.length = 0;
     this.aims.clear();
     this.waiting.clear();
+    this.beside.clear();
     this.boarding.reset();
   }
 
@@ -538,7 +540,8 @@ export class Combat {
   /**
    * Fire leaps from a burning ship to one touching her, or as good as (`FIRE.leap`): each burning square at her rail may
    * set light to the squares of the other's deck across from it, just as to those beside it on her own (`Blaze.step`),
-   * a little the readier down the wind, and the slower for the water in the hold of the ship it leaps to.
+   * a little the readier down the wind, and the slower for the water in the hold of the ship it leaps to. It takes
+   * lying alongside: a ship sailing by doesn't catch, and the danger builds the longer they lie together.
    */
   #firesLeap(dt, ships) {
     this.leapDue = Math.max(0, this.leapDue - dt);
@@ -549,11 +552,20 @@ export class Combat {
     for (const s of ships) {
       if (!there(s) || !s.board.blaze?.alight) continue;
       for (const o of ships) {
-        if (o === s || !there(o) || o.board.awash || hullsApart(s, o, FIRE.leap) || hullGap(s, o).dist > FIRE.leap) continue;
+        if (o === s || !there(o)) continue;
+        const pair = `${s.id}>${o.id}`;
+        const v = s.velocity;
+        const u = o.velocity;
+        if (o.board.awash || hullsApart(s, o, FIRE.leap) || Math.hypot(v.x - u.x, v.y - u.y) > FIRE.passing || hullGap(s, o).dist > FIRE.leap) {
+          this.beside.delete(pair);
+          continue;
+        }
+        const lain = (this.beside.get(pair) ?? 0) + FIRE.beat;
+        this.beside.set(pair, lain);
         o.board.deckSquares();
         const F = o.board.blaze;
         const fresh = !F.alight;
-        const rate = FIRE.spread * FIRE.beat * damped(o.floodFrac);
+        const rate = FIRE.spread * FIRE.beat * damped(o.floodFrac) * Math.min(1, lain / FIRE.beside);
         const caught = [];
         for (const c of s.board.blaze.lit) {
           if (!c.side) continue;

@@ -280,7 +280,7 @@ code is expected to match it.
   `Blaze` (null until she's first alight, so a battle with no fire runs exactly as it did; `board.fire` is the guns'):
   a grid of squares (`FIRE.cell`) laid on her plan, each `lit`, `burnt` (charred), with `fuel`, `wet` (throws taken) and
   `mend`. It starts only from `burn` orders, blast debris and a burning ship within
-  `FIRE.leap` (`Combat.#firesLeap`: a lit square at her rail lights the squares across from it as `Blaze.step` does those beside it, event `caught`) (`ignite`, `setAlight`). `Ship.step` runs `board.burn` each
+  `FIRE.leap` (`Combat.#firesLeap`: a lit square at her rail lights the squares across from it as `Blaze.step` does those beside it, the readier the longer the two have lain together, `FIRE.beside`, and never while one passes the other faster than `FIRE.passing`; event `caught`) (`ignite`, `setAlight`). `Ship.step` runs `board.burn` each
   step: `Blaze.step` spreads it (`spread` a second a neighbour, `corner` for a diagonal one, leaned by `wind`, cut by `damped`, the
   water in her hold), then gear on a burning square goes (`gear`), canvas and masts catch from the deck at their foot
   (`#burnMast`, never set alight directly; a mast that falls by it, or alight, is `charred`: drawn black, with no canvas), and `#burnMen` deals with a man whose square is burning. `#fireSlots` makes
