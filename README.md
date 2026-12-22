@@ -395,7 +395,8 @@ afloat, wherever she lies.
 * **The shallows.** The water over the bank is painted in bands that step at three depths, each where a kind of ship
   takes the ground: the outermost line for ships of the line and frigates, the next for sloops, brigs, trawlers
   and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship always draws her kind's
-  water, whatever she carries or has heaved over the side.
+  water, whatever she carries or has heaved over the side. While you plot a ship's course, a faint dashed gold line
+  marks her own line round every bank and shoal in sight.
 * **Aground.** Over sand, she slides to a stop, the sooner the further she runs onto it, strained only if she ran on
   hard. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
   skerry's foot) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),

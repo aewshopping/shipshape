@@ -615,7 +615,9 @@ code is expected to match it.
   moves only the other ship); pumped down to `GROUND.refloat`, she floats at her own draught. The AI keeps off water too shallow for her by fields of its own
   (`Survey.fieldFor(draught)`, `clearance(x, y, draught)`, `far`/`boxFor` by draught, rounded up to
   `TERRAIN.sounding`, `soundingOf`), each pilot too (`pilotOf(land, draught)`, by her class); aground, its plans
-  don't go as plotted, so it orders her round toward the deepest water a length off and on (`workOff`). The plotted course turns gold where `sounding` finds bottom.
+  don't go as plotted, so it orders her round toward the deepest water a length off and on (`workOff`). The plotted course turns gold where `sounding` finds bottom,
+  and while planning `#draw` has `Land.drawSoundings` stroke the planner's class's line (`map.soundings`, traced
+  once a class by `contours` in `buildMap`; `SOUNDING` in `land.js`: faint dashed gold, smooth like the course).
   `land.js` paints the bank's bands stepping at the three draughts (`water`). A ball lower than
   `top` strikes it (`landHit`, with `ground`); `#chooseAim` and `#atBoats` skip a line `screened`, and `arcTarget`/
   `bears` take the island too. The AI (`island` in `planEnemyMove`, `memo.island`) scores sea room (`seaRoom`:

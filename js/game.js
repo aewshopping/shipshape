@@ -3070,7 +3070,8 @@ export class Game {
   }
 
   /**
-   * The battle map, bottom to top: the sea, the clouds' shadows on it, the ships' shadows, where
+   * The battle map, bottom to top: the sea, the land (and, while plotting, the line the ship in hand would take the
+   * ground on), the clouds' shadows on it, the ships' shadows, where
    * each ship could sail, the firing arcs, the plotted course and ghost, foam, the ships, by night
    * the light of their lanterns and of the guns' flashes, then smoke, shot and spray, and the clouds (seen only from high up) over all.
    */
@@ -3082,6 +3083,9 @@ export class Game {
     ctx.setTransform(pr, 0, 0, pr, 0, 0);
     this.sea.draw(ctx, cam, w, h, this.time, dt);
     this.land?.draw(ctx, cam, pr, this.time);
+    // While her course is plotted, the line the ship in hand would take the ground on.
+    const sounding = this.phase === 'planning' && !this.curtain && this.planner?.alive ? this.planner : null;
+    if (sounding) this.land?.drawSoundings(ctx, cam, sounding.stats.draught);
     this.#drawEdge(ctx, cam, w, h);
     drawCloudShadows(ctx, cam, this.time);
     const overlays = [...this.overlays.values()].filter((o) => o.visible);

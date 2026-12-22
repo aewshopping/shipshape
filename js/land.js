@@ -17,7 +17,9 @@ export const ISO = 0.35;    // how far up the screen a unit of height is drawn: 
 const CAST = 0.45;          // a shadow's length on the ground for each unit of height
 const TEX = 1;              // world units to a texel of the ground
 const EDGE = 0.3;           // share of a tone band blended into the next
-const SEEN = 0.3;           // most of the bottom's own colour seen through the shallowest water
+const SEEN = 0.3;
+/** The sounding line drawn for the captain plotting a course: its width in CSS pixels, gold (the aground course's), how faint, and its dashes. */
+const SOUNDING = Object.freeze({ width: 1.25, colour: '#ffcf5a', alpha: 0.55, dash: [5, 4] });           // most of the bottom's own colour seen through the shallowest water
 const BUCKET = 24;          // world units a side of the squares the sprites are kept in
 const FAR_SPRITES = 0.25;   // screen pixels a pixel of art below which the trees, rocks and granite are left off
 
@@ -471,6 +473,8 @@ export async function buildMap(survey, progress = () => {}) {
   });
   const clear = (p) => !covered(p) && !rocks.some((rk) => ((p.x - rk.x) / (rk.r + 0.9)) ** 2 + ((p.y - rk.y) / (rk.r * 0.75 + 0.9)) ** 2 < 1);
   const coast = trace(ch, 0).filter(clear);
+  // The line each class of ship takes the ground on, for the captain plotting her course (`drawSoundings`).
+  const soundings = new Map([DRAUGHT.shallow, DRAUGHT.middling, DRAUGHT.deep].map((d) => [d, contours(ch, -d)]));
   const breakers = trace(ch, -0.11).filter(clear);
   const ripples = [];
   grid(2.2, seeds.ripples, (x, y, r) => { const h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4 && clear({ x, y })) ripples.push({ x, y, r }); });
@@ -488,6 +492,7 @@ export async function buildMap(survey, progress = () => {}) {
     chart: ch, mountain, bounds: B, key: survey.key,
     ground: { cv, x: B.minX, y: B.minY, w: gw, h: gh },
     buckets, bx, by, items,
+    soundings,
     coast: pointGrid(coast, B), breakers: pointGrid(breakers, B), ripples: pointGrid(ripples, B), foam: pointGrid(foamRings, B),
     stats: { times, items: items.length, coast: coast.length, ripples: ripples.length, mb: bytes / 1048576, ground: `${gw}×${gh}` },
   };
@@ -595,6 +600,66 @@ function trace(ch, level, keep = null) {
     }
   }
   return pts;
+}
+
+/**
+ * The chart's line at `level` as whole lines (each a run of points, `pts` x, y in turn, and its `box`), the same
+ * crossings `trace` finds in each square of the chart joined end to end: the squares either side of an edge reckon
+ * its crossing from the same two heights, so their ends meet exactly.
+ */
+function contours(ch, level) {
+  const { nx, ny, x0, y0, cell, v } = ch;
+  const segs = [];
+  const cross = [];
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const k = j * nx + i;
+    const a = v[k] - level, b = v[k + 1] - level, c = v[k + nx] - level, d = v[k + nx + 1] - level;
+    if ((a < 0) === (b < 0) && (a < 0) === (c < 0) && (a < 0) === (d < 0)) continue;
+    const X = x0 + i * cell, Y = y0 + j * cell;
+    cross.length = 0;
+    if ((a < 0) !== (b < 0)) cross.push([X + cell * a / (a - b), Y]);
+    if ((b < 0) !== (d < 0)) cross.push([X + cell, Y + cell * b / (b - d)]);
+    if ((c < 0) !== (d < 0)) cross.push([X + cell * c / (c - d), Y + cell]);
+    if ((a < 0) !== (c < 0)) cross.push([X, Y + cell * a / (a - c)]);
+    for (let q = 0; q + 1 < cross.length; q += 2) segs.push([cross[q][0], cross[q][1], cross[q + 1][0], cross[q + 1][1]]);
+  }
+  // Each end, by where it lies, to the pieces that meet there.
+  const key = (x, y) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
+  const at = new Map();
+  segs.forEach((sg, n) => {
+    for (const k of [key(sg[0], sg[1]), key(sg[2], sg[3])]) (at.get(k) ?? at.set(k, []).get(k)).push(n);
+  });
+  const used = new Uint8Array(segs.length);
+  // From the end (x, y) of piece `from`, onward along the pieces joined to it, each point handed to `put`.
+  const follow = (x, y, from, put) => {
+    for (;;) {
+      const next = (at.get(key(x, y)) ?? []).find((n) => n !== from && !used[n]);
+      if (next == null) return;
+      used[next] = 1;
+      const sg = segs[next];
+      [x, y] = key(sg[0], sg[1]) === key(x, y) ? [sg[2], sg[3]] : [sg[0], sg[1]];
+      put(x, y);
+      from = next;
+    }
+  };
+  const lines = [];
+  segs.forEach((sg, n) => {
+    if (used[n]) return;
+    used[n] = 1;
+    const back = [], ahead = [];
+    follow(sg[0], sg[1], n, (x, y) => back.push(x, y));
+    follow(sg[2], sg[3], n, (x, y) => ahead.push(x, y));
+    const pts = [];
+    for (let m = back.length - 2; m >= 0; m -= 2) pts.push(back[m], back[m + 1]);
+    pts.push(sg[0], sg[1], sg[2], sg[3], ...ahead);
+    const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    for (let m = 0; m < pts.length; m += 2) {
+      box.minX = Math.min(box.minX, pts[m]); box.maxX = Math.max(box.maxX, pts[m]);
+      box.minY = Math.min(box.minY, pts[m + 1]); box.maxY = Math.max(box.maxY, pts[m + 1]);
+    }
+    lines.push({ pts: Float32Array.from(pts), box });
+  });
+  return lines;
 }
 
 /** Points kept in squares, so a frame finds those on the screen at once. */
@@ -1001,6 +1066,37 @@ export class Land {
     this.missing = 0;
     keepOnly(new Set(this.isles.map((i) => i.survey.key)));
     for (const i of this.isles) make(i.survey);
+  }
+
+  /**
+   * The line a ship drawing `draught` takes the ground on, round every island and shoal in sight: a faint dashed
+   * gold, like a sounding pencilled on the chart, for the captain plotting her course (the course itself turns the
+   * same gold where it crosses). Smooth, like the course and the arcs, not pixel art.
+   */
+  drawSoundings(ctx, cam, draught) {
+    const box = viewBox(cam, 2);
+    ctx.save();
+    ctx.lineWidth = SOUNDING.width;
+    ctx.strokeStyle = SOUNDING.colour;
+    ctx.globalAlpha = SOUNDING.alpha;
+    ctx.setLineDash(SOUNDING.dash);
+    ctx.lineJoin = 'round';
+    for (const { dx, dy, survey } of this.isles) {
+      const lines = built.get(survey.key)?.map.soundings;
+      if (!lines) continue;
+      // The class's line (a ship's draught is always her class's).
+      let best = null;
+      for (const d of lines.keys()) if (best == null || Math.abs(d - draught) < Math.abs(best - draught)) best = d;
+      const ox = cam.w / 2 + cam.shakeX + (dx - cam.x) * cam.scale, oy = cam.h / 2 + cam.shakeY + (dy - cam.y) * cam.scale, k = cam.scale;
+      ctx.beginPath();
+      for (const { pts, box: b } of lines.get(best)) {
+        if (b.maxX + dx < box.minX || b.minX + dx > box.maxX || b.maxY + dy < box.minY || b.minY + dy > box.maxY) continue;
+        ctx.moveTo(pts[0] * k + ox, pts[1] * k + oy);
+        for (let m = 2; m < pts.length; m += 2) ctx.lineTo(pts[m] * k + ox, pts[m + 1] * k + oy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** Whether any island, or tiles of one, are still to be painted, so the map should be drawn again soon. */
