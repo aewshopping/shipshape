@@ -20,7 +20,7 @@ import { CREW, GRAPPLE, GUNS, BOW, OARS, JURY, arcOf } from './config.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, SUN, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
-  ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, SCAR, HOLE,
+  ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, DAMAGE, SCARS, damageSize,
   ENSIGN, PENNANT, BROAD_PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
 import { drawMan, drawFallen, dotColour, viewFor } from './crewArt.js';
@@ -31,7 +31,7 @@ const R = RAMPS;
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
 const TRACE = { thin: 2, gone: 3 }; // seconds of real time a shot's streak on her deck stands whole, and in all
-const FOUNT = { rise: 1, perLeak: 0.375, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies
+const FOUNT = { rise: 1, perLeak: 0.375, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2, beam: 9.6, least: 0.35 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies; all of it for a hull of `beam`, smaller in proportion on a narrower one, but never under `least` of it
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
 const STEP_RATE = 5;       // steps a second of the men's jerky gait
 const RECOIL = 1.1;        // units the gun leaps back inboard when she fires
@@ -172,6 +172,17 @@ function colours(ship) {
 /** Whether she flies an admiral's colours: his own ship, still his side's (hauled down when she's struck or taken). */
 function admiralIn(ship) {
   return !!ship.admiral && !ship.struck && !!ship.side && ship.team === (ship.origin ?? ship.team);
+}
+
+/** How big what bursts through a hole in her looks beside a frigate's (1): a boat's small, so it doesn't hide her. */
+const holeScale = (P) => Math.max(FOUNT.least, Math.min(1, P.beam / FOUNT.beam));
+
+/** Where a hole below her waterline is drawn, in her own frame: where the ball struck, or just far enough inboard for the whole of it to lie on her boards. */
+function holeSpot(P, h) {
+  const r = DAMAGE[damageSize(P)].hole / 2 / U;
+  const x = Math.max(P.lines.stern + r, Math.min(P.lines.stem - r * 2, h.x));
+  const most = Math.max(0, P.halfWidth(x) - r);
+  return [x, Math.max(-most, Math.min(most, h.y))];
 }
 
 // ---------------------------------------------------------------- the painter
@@ -507,19 +518,24 @@ export class ShipArt {
     const g = dm.cv.getContext('2d');
     if (g) {
       g.imageSmoothingEnabled = false;
+      const size = damageSize(b.plan);
+      const Z = DAMAGE[size].scar;
+      const n = DAMAGE[size].hole;
+      const art = ART.damage[size];
       for (const hole of b.holes) {
         if (!hole.below) {
           // A gap smashed through her rail, splinters strewn inboard.
           const side = Math.sign(hole.y) || 1;
           const hw = b.plan.halfWidth(hole.x);
-          const kind = hole.id % SCAR.kinds;
-          const i0 = Math.round(ox + hole.x * U) - 8;
-          const j0 = side > 0 ? Math.round(oy + hw * U) - SCAR.h : Math.round(oy - hw * U);
-          g.drawImage(ART.bits, kind * SCAR.w, ART.scarY + (side > 0 ? 0 : SCAR.h), SCAR.w, SCAR.h, i0, j0, SCAR.w, SCAR.h);
+          const kind = hole.id % SCARS;
+          const i0 = Math.round(ox + hole.x * U) - Z.w / 2;
+          const j0 = side > 0 ? Math.round(oy + hw * U) - Z.h : Math.round(oy - hw * U);
+          g.drawImage(ART.bits, kind * Z.w, art.scarY + (side > 0 ? 0 : Z.h), Z.w, Z.h, i0, j0, Z.w, Z.h);
           continue;
         }
-        const [hx, hy] = ART.hole[hole.lodged ? 'lodged' : hole.patched ? 'patch' : 'leak'];
-        g.drawImage(ART.bits, hx, hy, HOLE.w, HOLE.h, Math.round(ox + hole.x * U) - 4, Math.round(oy + hole.y * U) - 4, HOLE.w, HOLE.h);
+        const [hx, hy] = art.holes[hole.lodged ? 'lodged' : hole.patched ? 'patch' : 'leak'];
+        const [lx, ly] = holeSpot(b.plan, hole);
+        g.drawImage(ART.bits, hx, hy, n, n, Math.round(ox + lx * U) - n / 2, Math.round(oy + ly * U) - n / 2, n, n);
       }
     }
     return dm.cv;
@@ -592,13 +608,15 @@ export class ShipArt {
   /** Water at work about her deck, in her own frame: ripples welling up through each open leak, and drops flying from each manned pump. */
   #waterworks(ctx, b) {
     ctx.fillStyle = R.sea[5];
+    const small = holeScale(b.plan);
     for (const h of b.holes) {
       if (!h.below || h.patched || h.leak <= 0) continue;
       const ph = (this.time * 1.4 + h.id * 0.37) % 1;
       if (ph > 0.75) continue;
-      const r = 3 + ph * 1.6 * U;
-      const hx = Math.round(h.x * U);
-      const hy = Math.round(h.y * U);
+      const r = (3 + ph * 1.6 * U) * small;
+      const [lx, ly] = holeSpot(b.plan, h);
+      const hx = Math.round(lx * U);
+      const hy = Math.round(ly * U);
       for (const [i, j] of ringPixels(r)) if ((i + j) % 2 === 0) ctx.fillRect(hx + i, hy + j, 1, 1);
     }
     // A bucket of water flung over her rail by each man bailing.
@@ -1016,10 +1034,13 @@ export class ShipArt {
    * and out and falling away to either side, more and higher the bigger the
    * hole, so a leak shows through any crowd on her deck. Each drop flies a
    * fixed arc on its own cycle, so nothing need be remembered between frames.
+   * A smaller hull's is smaller, or it would hide a boat altogether.
    * Drawn upright on the screen, like the men, and over them.
    */
   #fountains(ctx, b, at, unit, p, dev) {
     const cols = [R.white[5], R.sea[5], R.sea[4], R.sea[3], R.white[4]];
+    const small = holeScale(b.plan);
+    const spread = FOUNT.spread * small;
     const size = 1;
     const step = p * size;
     const sq = (x, y, n, col) => {
@@ -1028,10 +1049,10 @@ export class ShipArt {
     };
     for (const h of b.holes) {
       if (!h.below || h.patched || h.leak <= 0) continue;
-      const [x, y] = at(h.x, h.y);
+      const [x, y] = at(...holeSpot(b.plan, h));
       const force = Math.min(3, h.leak);
-      const high = FOUNT.rise + FOUNT.perLeak * force;
-      const drops = Math.round(FOUNT.drops + FOUNT.dropsPerLeak * force);
+      const high = (FOUNT.rise + FOUNT.perLeak * force) * small;
+      const drops = Math.round((FOUNT.drops + FOUNT.dropsPerLeak * force) * small);
       const jet = high * 0.45 * (0.85 + 0.15 * Math.sin(this.time * 11 + h.id * 2.3)) * unit;
       for (let z = 0; z < jet; z += step) {
         const wob = Math.sin(this.time * 15 + h.id + z * 0.2) * step * 0.6;
@@ -1045,8 +1066,8 @@ export class ShipArt {
         const dl = FOUNT.life * (0.75 + 0.5 * r1);
         const q = (this.time / dl + r2) % 1;
         const z = 4 * high * (0.55 + 0.45 * r3) * q * (1 - q);
-        const out = (r2 - 0.5) * 2 * FOUNT.spread * q;
-        const deep = (r1 - 0.5) * FOUNT.spread * 0.5 * q;
+        const out = (r2 - 0.5) * 2 * spread * q;
+        const deep = (r1 - 0.5) * spread * 0.5 * q;
         const col = q > 0.88 ? R.white[5] : cols[(k + (q > 0.5 ? 2 : 0)) % cols.length];
         sq(x + out * unit, y + deep * unit - z * unit, k % 3 ? size : size + 1, col);
       }

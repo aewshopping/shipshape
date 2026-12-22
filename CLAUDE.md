@@ -125,7 +125,8 @@ code is expected to match it.
   own). The damage layer (`#damage`) is one canvas on her pixels' grid: the blood pools (`#bleed`, spreading in steps,
   only on bare boards of her plan, `ART.bare`; kept for the whole battle, and a dithered stain where water covers them) and each hole in `board.holes` stamped from
   `ART.bits` (a leak, a patch, a buried ball, or above water a `scar`: a gap smashed through her rail and pieces of
-  plank strewn inboard by the ball's way, `dx`/`dy`, varied by its number); it's repainted only when its key changes.
+  plank strewn inboard by the ball's way, `dx`/`dy`, varied by its number), painted in three sizes to suit her beam (`DAMAGE`, `damageSize`; the fountain and
+  ripples of a leak shrink with her too, `holeScale`), and always wholly on her boards (`holeSpot`); it's repainted only when its key changes.
   Guns are stamped on their own (`#gun`) for their own sun bin, trained toward the nearest enemy within
   `GUNS.arcHalf` (`#trainGuns`, for show only: the rules lay each gun as it fires) and leaping back as they fire
   (`recoil`); a dismounted gun lies on its back at an angle of its own (by its `id`). Open leaks throw up a fountain

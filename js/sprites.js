@@ -68,8 +68,24 @@ export function floodStage(frac) {
 
 /** How high the water stands over her deck at look `k`, on the scale of `floodsAt`. */
 export const floodLimit = (k) => (k ? (FLOOD_STAGES[k - 1].step / 8) * 1.05 : -Infinity);
-export const SCAR = Object.freeze({ w: 16, h: 12, kinds: 6 });
-export const HOLE = Object.freeze({ w: 8, h: 8 });
+/**
+ * What shot does to her side, painted in three sizes to suit the ship: a
+ * frigate or near it, a middling hull (a sloop, a galley, a trawler) and a
+ * boat, where a frigate's scar would cover half her deck. For each, `from`,
+ * the least beam it's for; `scar`, the picture of a gap smashed through her
+ * rail (`rail` rows of it the gap itself, `half` its least half-width, `bits`
+ * the fewest pieces of plank strewn from it, up to `long` pixels long); and
+ * `hole`, how many pixels across a leak, a patch or a buried ball is.
+ */
+export const DAMAGE = Object.freeze([
+  { from: 8, scar: { w: 16, h: 12, rail: 4, half: 1.5, bits: 4, long: 4 }, hole: 8 },
+  { from: 5, scar: { w: 12, h: 9, rail: 3, half: 1.1, bits: 3, long: 3 }, hole: 6 },
+  { from: 0, scar: { w: 8, h: 6, rail: 2, half: 0.7, bits: 1, long: 2 }, hole: 4 },
+]);
+/** How many different scars there are of each size. */
+export const SCARS = 6;
+/** Which of the sizes of damage (`DAMAGE`) suits a ship's plan. */
+export const damageSize = (P) => DAMAGE.findIndex((d) => P.beam >= d.from);
 /** Her ensign, streaming aft and to port from its staff, whose foot is the picture's bottom right pixel; the staff stands at `at` (units) on her port quarter, clear of the lantern. */
 export const ENSIGN = Object.freeze({ w: 18, h: 13, frames: 4, at: Object.freeze([0.4, -1.4]) }); // `at` forward of her stern, and to port
 /** Her pennant, streaming aft from the main masthead, its hoist at the right, its middle row at `mid`. */
@@ -739,49 +755,65 @@ function wreckAt(u, v) {
 /**
  * Where a ball smashed through her rail (starboard side down, port flipped):
  * a ragged gap, the broken plank ends bent in, and pieces of plank and
- * splinters flung across her deck. Each kind its own.
+ * splinters flung across her deck. Each kind its own, in a picture of size
+ * `Z` (`DAMAGE`).
  */
-function scarPixels(v) {
+function scarPixels(v, Z) {
   const px = new Map();
-  const put = (i, j, m) => { if (i >= 0 && i < SCAR.w && j >= 0 && j < SCAR.h) px.set(j * SCAR.w + i, m); };
+  const put = (i, j, m) => { if (i >= 0 && i < Z.w && j >= 0 && j < Z.h) px.set(j * Z.w + i, m); };
   const rnd = (n) => hash(v, n, 91);
-  const half = 1.5 + rnd(1) * 1.5;
+  const small = Z.w / 16; // how it compares with a frigate's
+  const mid = Z.w / 2 - 0.5;
+  const top = Z.h - Z.rail; // the first row of the rail
+  const half = Z.half + rnd(1) * 1.5 * small;
   // The gap through the rail and the dark of her side beyond it.
-  for (let j = 8; j < 12; j++) {
-    const jag = (rnd(10 + j) - 0.5) * 2;
-    for (let i = 0; i < SCAR.w; i++) if (Math.abs(i - 7.5) < half + jag + (j - 8) * 0.3) put(i, j, j > 9 ? ['ink', 0] : ['wood', 0]);
+  for (let j = top; j < Z.h; j++) {
+    const jag = (rnd(18 + j - top) - 0.5) * 2 * small;
+    for (let i = 0; i < Z.w; i++) if (Math.abs(i - mid) < half + jag + (j - top) * 0.3) put(i, j, j >= top + Z.rail / 2 ? ['ink', 0] : ['wood', 0]);
   }
   // The broken ends of her planking either side, bent inboard.
   for (const e of [-1, 1]) {
-    const i0 = Math.round(7.5 + e * (half + 1.5));
-    put(i0, 8, ['wood', 4]);
-    put(i0, 7, ['wood', 3]);
-    put(i0 - e, 6, ['wood', 4]);
+    const i0 = Math.round(mid + e * (half + 1.5 * small));
+    put(i0, top, ['wood', 4]);
+    put(i0, top - 1, ['wood', 3]);
+    if (Z.rail > 2) put(i0 - e, top - 2, ['wood', 4]);
   }
   // Planks and splinters strewn inboard.
-  const n = 4 + Math.floor(rnd(2) * 4);
+  const n = Z.bits + Math.floor(rnd(2) * 4 * small);
   for (let q = 0; q < n; q++) {
-    const x = 2 + rnd(20 + q) * 12;
-    const y = 1 + rnd(30 + q) * 6;
-    const len = 2 + Math.floor(rnd(40 + q) * 3);
+    const x = (2 + rnd(20 + q) * 12) * small;
+    const y = (1 + rnd(30 + q) * 6) * small;
+    const len = Math.min(Z.long, 2 + Math.floor(rnd(40 + q) * 3));
     const ang = (rnd(50 + q) - 0.5) * 2.2;
     for (let s = 0; s < len; s++) put(Math.round(x + Math.cos(ang) * s), Math.round(y + Math.sin(ang) * s), s === 0 ? ['wood', 1] : rnd(60 + q) > 0.5 ? ['wood', 5] : ['wood', 4]);
   }
   // The ball's gouge across the boards.
-  for (let s = 0; s < 3; s++) put(7 + Math.round((rnd(70) - 0.5) * 2), 7 - s, ['wood', 2]);
+  for (let s = 0; s < Z.rail - 1; s++) put(Math.floor(mid) + Math.round((rnd(70) - 0.5) * 2 * small), top - 1 - s, ['wood', 2]);
   return px;
 }
 
 /**
- * Holes in her deck plan below the waterline (8 by 8, the middle at 4, 4):
+ * Holes in her deck plan below the waterline (`size` pixels across, 8 on a frigate):
  * `leak`, a small round hole with the sea welling in it and a dark lip of
  * broken planking; `patch`, a square of plank nailed over one; `lodged`, a
  * ball buried in her planking.
  */
-function holeAt(kind, i, j) {
-  const dx = i - 3.5;
-  const dy = j - 3.5;
+function holeAt(kind, i, j, size) {
+  const dx = i - size / 2 + 0.5;
+  const dy = j - size / 2 + 0.5;
   const d = Math.hypot(dx, dy);
+  if (size < 8) {
+    // A smaller hull's: the same, with fewer pixels to draw it in.
+    const r = size / 2;
+    if (kind === 'patch') {
+      if (Math.abs(dy) > r - 1) return null;
+      if (Math.abs(dx) > r - 1 && Math.abs(dy) > r - 1.6) return ['wood', 1];
+      return ['wood', Math.abs(dx) > r - 1 ? 3 : 5];
+    }
+    if (d < 0.8) return kind === 'leak' ? ['sea', size > 4 ? 0 : 1] : ['iron', dx < 0 && dy < 0 ? 3 : 1];
+    if (d < r - 0.3) return kind === 'lodged' ? (d < 1.7 && size > 4 ? ['wood', 1] : null) : size > 4 && d < 1.7 ? ['sea', 2] : ['wood', 0];
+    return null;
+  }
   if (kind === 'leak') {
     if (d < 1.3) return ['sea', 0];
     if (d < 2.2) return ['sea', 2];
@@ -1138,7 +1170,7 @@ export function bake(ramps = RAMPS) {
   R = ramps;
   lookOf(FRIGATE_PLAN, ramps);
   const G = GUN_CELL;
-  const bits = canvas(Math.max(G.w * BINS, SCAR.w * SCAR.kinds), G.h * 2 + 10 + HOLE.h + SCAR.h * 2);
+  const bits = canvas(Math.max(G.w * BINS, DAMAGE[0].scar.w * SCARS), G.h * 2 + 10 + DAMAGE.reduce((h, Z) => h + Z.hole + Z.scar.h * 2, 0));
   const bctx = bits.getContext('2d');
   for (let b = 0; b < BINS; b++) {
     const [sx, sy] = sunFor(b);
@@ -1148,22 +1180,28 @@ export function bake(ramps = RAMPS) {
   const smallY = G.h * 2;
   paint(bctx, 0, smallY, 9, 9, stumpAt);
   paint(bctx, 10, smallY, 10, 10, wreckedPumpAt);
-  const holeY = smallY + 10;
-  ['leak', 'patch', 'lodged'].forEach((kind, k) => paint(bctx, k * HOLE.w, holeY, HOLE.w, HOLE.h, (i, j) => holeAt(kind, i, j)));
-  const scarY = holeY + HOLE.h;
-  for (let v = 0; v < SCAR.kinds; v++) {
-    const px = scarPixels(v);
-    paint(bctx, v * SCAR.w, scarY, SCAR.w, SCAR.h, (i, j) => px.get(j * SCAR.w + i) ?? null);
-    paint(bctx, v * SCAR.w, scarY + SCAR.h, SCAR.w, SCAR.h, (i, j) => px.get((SCAR.h - 1 - j) * SCAR.w + i) ?? null);
-  }
+  let y = smallY + 10;
+  const damage = DAMAGE.map(({ scar: Z, hole: n }) => {
+    const holes = Object.fromEntries(['leak', 'patch', 'lodged'].map((kind, k) => {
+      paint(bctx, k * n, y, n, n, (i, j) => holeAt(kind, i, j, n));
+      return [kind, [k * n, y]];
+    }));
+    const scarY = y + n;
+    for (let v = 0; v < SCARS; v++) {
+      const px = scarPixels(v, Z);
+      paint(bctx, v * Z.w, scarY, Z.w, Z.h, (i, j) => px.get(j * Z.w + i) ?? null);
+      paint(bctx, v * Z.w, scarY + Z.h, Z.w, Z.h, (i, j) => px.get((Z.h - 1 - j) * Z.w + i) ?? null);
+    }
+    y = scarY + Z.h * 2;
+    return { holes, scarY };
+  });
   Object.assign(ART, {
     bits,
     gunY: 0,
     wreckY: G.h,
     stump: [0, smallY],
     wreckedPump: [10, smallY],
-    hole: { leak: [0, holeY], patch: [HOLE.w, holeY], lodged: [HOLE.w * 2, holeY] },
-    scarY,
+    damage, // for each size of `DAMAGE`: where its holes are, and its row of scars (starboard's, then port's)
     colours: bakeColours(),
     puffs: bakePuffs(),
   });
