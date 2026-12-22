@@ -97,7 +97,7 @@ Take the lowest row that will do, and if it's one of the last two, tell the owne
 | Job | Examples | What it takes |
 | --- | --- | --- |
 | **Data only** | A schooner, a corvette, a bigger merchantman | A `HULLS` entry, perhaps with her own `lines`, `helmAt`, `pumpsAt`, `decks` |
-| **New gear, for looks** | A boat on deck, hen coops, a trawl | The above, and `gear` from the kit; a new piece is drawn in the kit (`js/deckGear.js`, `SHIP-ART.md`) |
+| **New gear, for looks** | Casks, hen coops, a trawl | The above, and `gear` from the kit; a new piece is drawn in the kit (`js/deckGear.js`, `SHIP-ART.md`) |
 | **A new rig** | A junk's battens, square and lateen together | A `RIGS` entry and its shape in `rigAt`, `spreadOf`, `sailSpan`, `bracesOf`, `rigParts` and `cellsOf` (`sprites.js`), and her burning sails (`fireArt.js`) |
 | **A new mechanic** | Stern guns, a mortar, paddles | Rules for both sides, the AI, crew orders, README. Follow `CLAUDE.md`'s checklists; the shipyard comes last |
 | **A new form of hull** | Two hulls side by side, a round raft | Changes to what a hull is: see **What the model can't do**, in section 4 |

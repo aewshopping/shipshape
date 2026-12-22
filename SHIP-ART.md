@@ -28,7 +28,7 @@ her sails, one or two spots of colour, and only then what's on her deck. So work
 
 **Laying out a deck**
 
-* Say what each part of the deck is *for*, and put things where her people would: rope by the mast it serves, boats on
+* Say what each part of the deck is *for*, and put things where her people would: rope by the mast it serves, cargo on
   the clear deck amidships, hens and stores out of the way aft.
 * **Group things, unevenly.** Three casks close together and one coil by itself look like a working ship. Things spaced
   out evenly look like a pattern.
@@ -49,7 +49,7 @@ her sails, one or two spots of colour, and only then what's on her deck. So work
 A hull lists what she carries, in `HULLS`:
 
 ```js
-gear: [['boat', 0.02, 0.5], ['cask', 0.26, -0.4], ['cask', 0.23, -0.55], ['crate', 0.1, -0.5, { turn: 1 }]],
+gear: [['tarpaulin', 0.02, 0.5], ['cask', 0.26, -0.4], ['cask', 0.23, -0.55], ['coop', -0.24, 0.5, { turn: 1 }]],
 ```
 
 That's the piece, how far forward of her middle (a share of her length), how far to starboard (a share of her
@@ -70,10 +70,9 @@ Small things must be drawn bigger than life to be made out: under 5 pixels acros
 | --- | --- |
 | Buoy, bucket | 5 |
 | Cask, coil, capstan | 7 or 8 |
-| Crate | 9 × 8 |
 | Hen coop | 13 × 7 |
 | Covered cargo | 17 × 11 |
-| Ship's boat | 29 × 11 |
+| Spare spars | 35 × 8 |
 
 **Method**
 
@@ -84,20 +83,19 @@ Small things must be drawn bigger than life to be made out: under 5 pixels acros
    (`canvas`, `iron`, `white`, `tan`). This is the commonest fault in a first try.
 3. **Light its edges, not its middle.** One pixel of a bright tone on the edges toward the sun, one of a dark tone on those
    away (`edge`). That alone makes it stand up. The shadow beside it on the deck is laid for you.
-4. **One telling detail**: the hoop on a cask, the batten on a crate, the red comb on a hen. Not three.
+4. **One telling detail**: the hoop on a cask, the lashings on a cover, the red comb on a hen. Not three.
 5. **Three or four tones** of one ramp for the body, and at most one accent of another.
 
 **By the kind of thing**
 
 | Kind | How | See |
 | --- | --- | --- |
-| Boxes | A bright and a dark edge, boards in two near tones by row | `crate`, `coop` |
+| Boxes | A bright and a dark edge, boards in two near tones by row | `coop`, `fishbox` |
 | Round, on end | Rings outward from the middle; only the rim changes with the sun | `cask`, `coil` |
 | Long and round | Three bands along it: bright, middle, dark (`roll`); pale sawn ends | `spars` |
 | Soft and full | Tone by how far a pixel lies toward the sun from the middle, darker where it's drawn in | `tarpaulin` |
 | Heaped | A ragged outline, folds in dark lines, tone by the fold | `net` |
 | Woven | Single pixels in a slanting mesh, the deck showing through | `trawl` |
-| Hollow | The side toward the sun is the *dark* one inside | `boat` |
 | Full of small things | Two near tones chequered, with a bright pixel here and there by `hash` | `fishbox` |
 
 **The rules of the paint**
@@ -156,5 +154,6 @@ The same goes for anything else the owner accepts that another ship could use: a
 | A mast over the wheel or a pump | They couldn't be seen. Masts are kept clear of both |
 | A frigate's shot holes on a small boat | They covered her. Damage is drawn in three sizes |
 | Blue shadows on sand | A shadow is a darker shade of whatever it falls on |
+| A packing crate, and a ship's boat stowed on deck | The owner turned both down when the kit was first shown. Don't offer them again unless asked |
 | A cask, and spars, in the deck's own tones | They vanished into it, so both are darker, with bright edges |
 | A bright iron hoop as a cask's rim | It read as a broken ring. The rim is wood, with the hoop inside it |

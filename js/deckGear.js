@@ -197,7 +197,6 @@ export const PIECES = Object.freeze({
 
   cask: {
     about: 'A cask of water, beef or beer, standing on end',
-    trial: true,
     px: [7, 7],
     at(a, b, s, t) {
       const x = a - 3;
@@ -210,21 +209,8 @@ export const PIECES = Object.freeze({
     },
   },
 
-  crate: {
-    about: 'A packing crate, battened corner to corner',
-    trial: true,
-    px: [9, 8],
-    at(a, b, s, t) {
-      const rim = edge(a, b, 9, 8, s, t, 6, 1);
-      if (rim !== null) return ['wood', rim];
-      if (Math.abs(a - 1 - (b - 1) * 1.2) < 0.7) return ['wood', 5]; // the batten across its lid
-      return ['wood', b % 2 ? 2 : 1]; // old boards, darker than her deck
-    },
-  },
-
   tarpaulin: {
     about: 'Cargo or stores under a canvas cover, roped down',
-    trial: true,
     px: [17, 11],
     at(a, b, s, t) {
       if (corner(a, b, 17, 11)) return null;
@@ -240,7 +226,6 @@ export const PIECES = Object.freeze({
 
   coop: {
     about: 'A hen coop, the hens looking out between the bars',
-    trial: true,
     px: [13, 7],
     at(a, b, s, t) {
       const rim = edge(a, b, 13, 7, s, t, 5, 1);
@@ -253,27 +238,8 @@ export const PIECES = Object.freeze({
     },
   },
 
-  boat: {
-    about: "A ship's boat, stowed upright on deck, her oars laid along her thwarts",
-    trial: true,
-    px: [29, 11],
-    at(a, b, s, t) {
-      // Her half-breadth, square at the transom and drawn in to her stem.
-      const y = b - 5;
-      const half = a < 3 ? 3.6 + a * 0.4 : a < 16 ? 5 : 5 * Math.sqrt(Math.max(0, 1 - ((a - 15.5) / 13.2) ** 2.2));
-      const d = half + 0.5 - Math.abs(y);
-      if (d <= 0) return null;
-      if (d <= 1 || a === 0) return ['white', (a === 0 ? -s : y * t + (a > 20 ? s * 3 : 0)) > 0 ? 5 : 2]; // her gunwale, painted
-      if (Math.abs(y) === 2 && a > 3 && a < 23) return ['wood', 6]; // her oars
-      if (a === 6 || a === 7 || a === 13 || a === 14 || a === 20 || a === 21) return ['wood', a % 2 ? 4 : 5]; // her thwarts
-      if (y === 0) return ['wood', 0]; // her keelson
-      return ['wood', y * t > 0 ? 1 : 2]; // inside her, the side toward the sun in its own shade
-    },
-  },
-
   spars: {
     about: 'Spare spars, lashed together',
-    trial: true,
     px: [35, 8],
     at(a, b, s, t) {
       const which = b < 3 ? 0 : b < 6 ? 1 : 2; // two topmasts and a boom, not all of a length
