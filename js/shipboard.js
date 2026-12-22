@@ -1379,6 +1379,19 @@ export class Shipboard {
     }
   }
 
+  /** Her fire has died down short of the end her captain wants: her people set it going again in what's left of her deck. */
+  #rekindle() {
+    if (!this.crew.some((c) => c.alive && !c.aboard && !c.raft && !c.prisoner)) return;
+    const F = this.blaze;
+    const left = F.deck.filter((c) => c.on && !c.burnt && c.damp <= 0);
+    if (!left.length) return;
+    const c = left[Math.floor(Math.random() * left.length)];
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const q = F.at(c.i + a, c.j + b);
+      if (q) F.light(q);
+    }
+  }
+
   /** Burning by her own captain's order, and he hasn't thought better of it (and moved the firefighters up again). */
   get condemned() {
     return this.fired && this.duties[this.duties.length - 1] === 'firefighters';
@@ -1402,6 +1415,7 @@ export class Shipboard {
     const F = this.blaze;
     if (!F) return;
     F.step(dt, wind, this.floodFrac);
+    if (this.condemned && !F.alight && F.fuse === null && !F.gutted) this.#rekindle();
     if (this.powder && F.fuse === null && F.alight && F.share >= FIRE.magazine) {
       F.fuse = FIRE.fuse;
       this.notices.push({ type: 'magazine', x: 0, y: 0 });
@@ -1532,7 +1546,7 @@ export class Shipboard {
   #fireSlots(alive, slot, addSome, rank, danger) {
     const F = this.blaze;
     const men = this.#within(alive);
-    const want = F.alight ? FIRE.first + FIRE.hands * F.lit.length : 0;
+    const want = F.alight && !this.condemned ? FIRE.first + FIRE.hands * F.lit.length : 0;
     F.patches.forEach((patch, k) => {
       const n = Math.min(men[k], want);
       if (n) {
@@ -1550,7 +1564,7 @@ export class Shipboard {
         addSome(rank('idlers') + 0.7 + i * 1e-4, slot(`cl${c.id}.${Math.floor(i / spots.length)}`, 'idle', p.x, p.y, null, 'idlers'));
       }
     });
-    if (danger || !F.burnt || (this.condemned && F.alight)) return; // nor is a ship mended that her captain wants burnt
+    if (danger || !F.burnt || this.condemned) return; // nor is a ship mended that her captain wants burnt
     const under = new Set([...this.pumps, this.helm].map((o) => F.cellAt(o.x, o.y)));
     const charred = F.deck.filter((c) => c.burnt && !c.near).map((c) => {
       const from = c.next.map(([n]) => n).filter((n) => F.sound(n) && !n.near);
