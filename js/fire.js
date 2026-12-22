@@ -45,7 +45,7 @@ export class Blaze {
           lit: false, age: 0,     // alight, and for how many seconds
           fuel: 1,                // what's left of it to burn
           wet: 0, damp: 0,        // buckets thrown on it since it caught; seconds it's too wet to catch again
-          burnt: false, mend: 0,  // charred through, and how far it's been relayed (0-1)
+          burnt: false, mend: 0,  // charred through; and how much of it her carpenters have relaid so far (0-1)
           char: 0,                // how black it is (0-1): a square put out in time is only scorched
           v: 0,                   // how fiercely it burns (0-1)
           near: false, comp: -1,  // beside a burning square; and which patch of sound deck it belongs to
@@ -199,14 +199,20 @@ export class Blaze {
     return this.facing.by[k] ?? [];
   }
 
-  /** `work` man-seconds at relaying a charred square: whether it's done, and sound new wood again. */
+  /** The squares for her carpenters to relay: charred through, or only scorched, and not alight. */
+  get worn() {
+    return this.deck.filter((c) => !c.lit && c.char > 0);
+  }
+
+  /** `work` man-seconds at relaying a charred or scorched square: whether it's done, and sound new wood again. */
   relay(c, work) {
-    if (!c.burnt) return true;
-    c.mend = Math.min(1, c.mend + work / FIRE.mend);
-    c.char = 1 - c.mend;
-    if (c.mend < 1) return false;
+    if (c.lit || c.char <= 0) return true;
+    c.mend += work / FIRE.mend;
+    c.char -= work / FIRE.mend;
+    if (c.char > 1e-9) return false;
+    const { burnt } = c;
     Object.assign(c, { burnt: false, mend: 0, char: 0, fuel: 1, damp: 0 });
-    this.#survey();
+    if (burnt) this.#survey();
     return true;
   }
 

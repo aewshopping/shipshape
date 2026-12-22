@@ -231,7 +231,7 @@ function step(dt) {
       combat.takeEvents().forEach(told);
       const F = ships[0].board.blaze;
       if (F?.alight) work = 0;
-      else if (F?.burnt && mending()) work += SIM_STEP;
+      else if (F?.worn.length && mending()) work += SIM_STEP;
       if (state.left < 1e-6) state.left = acc = 0;
     }
   }
@@ -286,6 +286,7 @@ function tell() {
   const hands = b.crew.filter((c) => c.alive).length;
   const at = b.crew.filter((c) => c.alive && c.job === 'firefighter').length;
   const { lit, burnt } = F?.shares ?? { lit: 0, burnt: 0 };
+  const worn = F?.worn.length ?? 0;
   let t = `<b>${HULLS[state.hull].name}</b>, turn ${state.turn}. `;
   if (s.exploded) t += `Blown to pieces, ${hands} saved.`;
   else if (s.sinking) t += `Going down, ${hands} saved.`;
@@ -294,12 +295,11 @@ function tell() {
     const menders = wrights.filter((c) => c.task?.target?.isDeck).length, others = wrights.length - menders;
     const men = (n) => (!mending() ? 'nobody' : `${n} ${n === 1 ? 'carpenter' : 'carpenters'}`);
     if (s.settled) t += `Settled on the bottom${b.masts.some((m) => m.afire) ? ', her sails still burning' : ''}. `;
-    if (lit) t += `${pc(lit)} of her deck alight, ${pc(burnt)} burnt, ${fighting() ? at : 'nobody'} fighting it${burnt ? `, ${men(menders)} mending deck` : ''}.`;
-    else if (burnt) t += `The fire is out. ${F.burnt} charred ${F.burnt === 1 ? 'square' : 'squares'} left, ${men(menders)} mending, ${work.toFixed(0)} s so far.`;
+    if (lit) t += `${pc(lit)} of her deck alight, ${pc(burnt)} burnt, ${fighting() ? at : 'nobody'} fighting it${worn && (menders || !mending()) ? `, ${men(menders)} mending deck` : ''}.`;
+    else if (worn) t += `The fire is out. ${worn} ${worn === 1 ? 'square' : 'squares'} to mend, ${F.burnt} burnt through, ${men(menders)} mending, ${work.toFixed(0)} s so far.`;
     else if (work) t += `The fire is out, and her deck mended in ${work.toFixed(0)} s.`;
-    else if (F) t += 'The fire is out, her deck only scorched.';
     if (others) t += ` ${men(others)} at her pumps or wheel.`;
-    if (!F && !s.settled) t += 'Choose a fire size, then tap her deck.';
+    if (!lit && !worn && !work && !s.settled) t += 'Choose a fire size, then tap her deck.';
   }
   if (!s.exploded && !s.sinking) t += ` ${hands} hands${lost ? `, ${lost} lost to the fire` : ''}, hold ${pc(b.water / 100)} full.`;
   if (near) t += ` The other: ${near.sinking ? 'gone' : `${near.board.blaze?.lit.length ?? 0} squares alight, ${near.board.crew.filter((c) => c.alive).length} hands, ${near.board.holes.length} ${near.board.holes.length === 1 ? 'hole' : 'holes'}`}.`;

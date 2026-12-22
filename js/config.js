@@ -468,7 +468,7 @@ export const HELM = Object.freeze({
   // which is far quicker than rebuilding a pump.
   radius: 1.1,          // a ball passing this close to it...
   chance: 0.6,          // ...smashes it this often
-  repair: 5,            // seconds for one whole carpenter to mend it: about two turns, with his run to it
+  repair: 2.5,          // seconds for one whole carpenter to mend it: about a turn, with his run to it
 });
 
 /**
@@ -565,8 +565,9 @@ export const FIRE = Object.freeze({
   canvas: 5,            // seconds a mast's canvas burns, whole
   mastBySail: 0.09,     // share of a mast's life (as shot takes it, `hp`) its burning canvas takes a second...
   mastByDeck: 0.12,     // ...and a fire at its foot
-  mend: 2,              // man-seconds for a carpenter to relay a charred square
+  mend: 2,              // man-seconds for a carpenter to relay a square charred through; one only scorched, by how black it is
   menders: 10,          // squares relayed at a time, a man to each
+  wrights: 2,           // of them, how many leave the fire to relay the deck about a burnt wheel, as urgent as mending it
   magazine: 0.85,       // share of her deck charred or alight at which her magazine goes up, if she carries powder
   fuse: 0.9,            // seconds from the fire reaching it to the explosion
   gutted: 0.9,          // share of her deck charred through at which, with no powder aboard, she burns to the waterline...

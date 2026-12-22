@@ -249,7 +249,7 @@ Then stop. Starting fires in a real battle waits for the owner's decision.
 * **What starts a fire:** a captain's order to burn his ship, and the debris of a ship blown up near by.
 * **Who fights it:** firefighters, a duty of their own near the head of the list. Water in her hold slows it, alike all over the
   deck. They cross charred deck, slowly; they throw in no time and fill in very little, so they're nearly always running.
-* **Mending:** charred deck is relaid quickly, by carpenters with a duty of their own (Mend deck).
+* **Mending:** charred deck is relaid quickly, and scorched deck after it, by carpenters with a duty of their own (Mend deck).
 * **Settled,** a ship's deck fires go out at once and her masts stop burning; canvas alight burns on.
 * **Spreading to a ship alongside:** only by an explosion.
 * **The magazine:** goes up at 85% of the deck burning or burnt; close by it strikes as a ram from her would.

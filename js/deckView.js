@@ -615,14 +615,16 @@ export class DeckView {
       else if (!m.up && !m.cut) work.push({ key: `w${m.id}`, kind: 'wreck', what: `${m.name ?? 'Mast'} over the side`, done: 'cut away', frac: m.cutting, ...handsOn(m) });
       if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: sailName(m), done: 'mended', frac: m.cloth, ...handsOn(m) });
     }
-    // Her deck burnt through: one tile for the lot, or a small ship's panel would be nothing else.
+    // Her deck burnt, through or only scorched: one tile for the lot, or a small ship's panel would be nothing else.
     const F = b.blaze;
-    if (F?.burnt) {
+    const worn = F?.worn ?? [];
+    if (worn.length) {
       const menders = b.crew.filter((c) => c.alive && c.task?.target?.isDeck);
       const at = menders.filter((c) => c.atPost);
       const pace = at.reduce((k, c) => k + fitness(c), 0);
-      const part = F.deck.reduce((k, c) => k + (c.burnt ? (c.mend ?? 0) : 0), 0);
-      work.push({ key: 'deck', kind: 'deck', what: `Burnt deck, ${Math.max(1, Math.round((F.burnt / F.deck.length) * 100))}%`, done: 'relaid', frac: part / F.burnt, at: at.length, coming: menders.length - at.length, left: pace ? ((F.burnt - part) * FIRE.mend) / pace : Infinity });
+      const part = worn.reduce((k, c) => k + c.mend, 0);
+      const rest = worn.reduce((k, c) => k + c.char, 0);
+      work.push({ key: 'deck', kind: 'deck', what: `Burnt deck, ${Math.max(1, Math.round((worn.length / F.deck.length) * 100))}%`, done: 'relaid', frac: part / (part + rest), at: at.length, coming: menders.length - at.length, left: pace ? (rest * FIRE.mend) / pace : Infinity });
     }
     for (const d of b.onDeck()) {
       if (d.alive || d.gone || d.crossing || d.prisoner || d.raft || (d.care?.drag ?? b.pastSaving(d))) continue;

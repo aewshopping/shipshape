@@ -282,12 +282,13 @@ code is expected to match it.
   `mend`. It starts only from `burn` orders and blast debris (`ignite`, `setAlight`). `Ship.step` runs `board.burn` each
   step: `Blaze.step` spreads it (`spread` a second a neighbour, `corner` for a diagonal one, leaned by `wind`, cut by `damped`, the
   water in her hold), then gear on a burning square goes (`gear`), canvas and masts catch from the deck at their foot
-  (`#burnMast`, never set alight directly), and `#burnMen` deals with a man whose square is burning. `#fireSlots` makes
+  (`#burnMast`, never set alight directly; a mast that falls by it, or alight, is `charred`: drawn black, with no canvas), and `#burnMen` deals with a man whose square is burning. `#fireSlots` makes
   the jobs: `firefighter`s (`#bucket`: to the rail nearest the fire they can reach, `fill`, back, and the water thrown the
   moment they're within `reach`, so nearly all their time goes in running), each slot made for a man already told off
   (`from`, the part of the deck he's on, `#whereabouts`), with no cap (the owner's choice): every hand the duties above can
-  spare, however small the fire, told off the moment she catches; carpenters for charred squares (duty `deck`, target
-  `isDeck`, `menders` at once, each from the patch with most men) and waiting places clear of it. Only firefighters
+  spare, however small the fire, told off the moment she catches; carpenters for charred squares and then scorched ones
+  (`blaze.worn`, work by how black each is, `char`; duty `deck`, target `isDeck`, `menders` at once, each man going on to the
+  nearest; `wrights` of them ranked with the helm while her burnt wheel stands on charred deck) and waiting places clear of it. Only firefighters
   (`brave`) cross charred deck, at `careful` of a man's pace: her deck is cut into `patches` (sound) for everyone else and `stretches` (not
   alight, charred or not) for them, and one left out on charred deck comes back to the nearest sound square. Nobody
   crosses a burning one. Everyone walks by `blaze.via` (null, a

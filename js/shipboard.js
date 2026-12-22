@@ -86,7 +86,7 @@ export function fitness(c) {
  */
 export function workLeft(target, pace) {
   if (!(pace > 0)) return Infinity;
-  if (target.isDeck) return ((1 - target.mend) * FIRE.mend) / pace;
+  if (target.isDeck) return (target.char * FIRE.mend) / pace;
   if (target.isPump) return ((1 - target.repair) * HOLD.pumpRepair) / pace;
   if (target.isHelm) return ((1 - target.repair) * HELM.repair) / pace;
   if (target.raiseWork && !target.up && !target.jury) return ((1 - target.raising) * target.raiseWork) / pace;
@@ -161,7 +161,8 @@ export class Shipboard {
     this.masts = plan.masts.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0,
       jury: false, raising: 0, raiseWork: JURY.work * m.area * plan.masts.length,
       cut: false, cutting: 0, cutWork: CUT_AWAY.work * m.area * plan.masts.length,
-      afire: false })); // her canvas on this mast burning
+      afire: false,      // her canvas on this mast burning
+      charred: false })); // she fell by fire, or alight
     this.holes = [];      // { id, x, y, leak, start, size, below, patched, dx, dy, lodged }
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
     this.casualties = []; // recent deaths: { x, y, age }
@@ -1467,8 +1468,7 @@ export class Shipboard {
     for (const m of this.masts) {
       if (!m.up) continue;
       if (this.#burnMast(m, dt)) {
-        res.mastsDown.push(this.#fell(m, wind && Math.abs(wind.y) > 0.2 ? Math.sign(wind.y) : Math.random() < 0.5 ? 1 : -1, res));
-        m.afire = false;
+        res.mastsDown.push(this.#fell(m, wind && Math.abs(wind.y) > 0.2 ? Math.sign(wind.y) : Math.random() < 0.5 ? 1 : -1, res, true));
         at = m;
       }
     }
@@ -1566,7 +1566,7 @@ export class Shipboard {
 
   /**
    * The jobs a fire makes: firefighters, every hand who can get to it (over charred deck too) that the duties above
-   * theirs can spare, however small the fire, for it's soon a great one; carpenters to relay charred squares well clear
+   * theirs can spare, however small the fire, for it's soon a great one; carpenters to relay charred and scorched squares well clear
    * of it, those under her pumps and wheel first, then any already begun (not when she's `danger`ously full, with leaks
    * to stop); and places clear of it for the idle to wait.
    */
@@ -1603,10 +1603,20 @@ export class Shipboard {
         addSome(rank('idlers') + 0.7 + i * 1e-4, slot(`cl${c.id}.${Math.floor(i / spots.length)}`, 'idle', p.x, p.y, null, 'idlers'));
       }
     });
-    if (danger || !F.burnt || !(this.carpenters ?? !this.condemned)) return; // nor is a ship mended that her captain wants burnt
-    const under = new Set([...this.pumps, this.helm].map((o) => F.cellAt(o.x, o.y)));
-    const charred = F.deck.filter((c) => c.burnt && !c.near)
-      .map((c) => ({ c, worth: (c.mend > 0 ? 2 : 0) + (under.has(c) ? 1 : 0) + c.next.filter(([n]) => F.sound(n)).length * 0.01 }))
+    // (Settled, she can fill no further, so there's time to mend her.) Nor is a ship mended that her captain wants burnt.
+    if ((danger && !this.awash) || !(this.carpenters ?? !this.condemned)) return;
+    const under = new Set(this.pumps.map((o) => F.cellAt(o.x, o.y)));
+    // The deck her smashed wheel stands on comes first, or the way in to it, as urgent as the wheel itself; then what's
+    // under her pumps, what's charred through (nobody can cross it), and what's only scorched, till her deck is whole.
+    // A square begun, or with a man on his way to it, is finished; and a man done with one takes the next nearest him,
+    // not one the length of the ship away.
+    const wheel = this.plan.wheel && !this.helm.working && F.cellAt(this.helm.x, 0).burnt ? this.helm : null;
+    const pressing = (c) => (wheel && c.burnt ? Math.max(0, 20 - Math.hypot(c.x - wheel.x, c.y) * 2) : 0);
+    const at = new Set(alive.map((c) => c.task?.target).filter((q) => q?.isDeck));
+    const done = alive.filter((c) => c.task?.target?.isDeck && !(c.task.target.char > 0));
+    const far = (q) => (done.length ? Math.min(...done.map((c) => Math.hypot(q.x - c.x, q.y - c.y))) : 0);
+    const charred = F.worn.filter((c) => !c.near)
+      .map((c) => ({ c, worth: pressing(c) + (c.burnt ? 4 : 0) + (c.mend > 0 || at.has(c) ? 2 : 0) + (under.has(c) ? 8 : 0) - far(c) * 0.02 + c.next.filter(([n]) => F.sound(n)).length * 0.002 }))
       .sort((a, b) => b.worth - a.worth);
     const spare = [...men];
     let jobs = 0;
@@ -1620,7 +1630,8 @@ export class Shipboard {
       c.mender = stand;
       if (!stand) continue;
       spare[stand.comp]--;
-      addSome(rank('deck') + jobs * 1e-3, slot(`dk${c.id}`, 'carpenter', stand.x, stand.y, c, 'deck'));
+      const first = jobs < FIRE.wrights && pressing(c) > 0;
+      addSome((first ? rank('helm') + 0.1 : rank('deck')) + jobs * 1e-3, slot(`dk${c.id}`, 'carpenter', stand.x, stand.y, c, 'deck'));
       if (++jobs >= FIRE.menders) break;
     }
   }
@@ -1876,7 +1887,7 @@ export class Shipboard {
     if (m.up || m.jury) return;
     m.raising = Math.min(1, m.raising + work / m.raiseWork);
     if (m.raising < 1) return;
-    Object.assign(m, { up: true, jury: true, hp: 1, cloth: 1 });
+    Object.assign(m, { up: true, jury: true, hp: 1, cloth: 1, charred: false });
     this.notices.push({ type: 'jury', mast: m, x: m.x, y: 0 });
   }
 
@@ -1977,10 +1988,12 @@ export class Shipboard {
   }
 
   /** Bring a mast down over the side, crushing anyone in the way. */
-  #fell(m, side, res) {
+  #fell(m, side, res, burnt = false) {
     m.up = false;
     m.cloth = 0;
     m.hp = 0;
+    m.charred = burnt || m.afire; // no canvas left on her to hang over the side, and her spars black
+    m.afire = false;
     m.fallSide = side;
     const tip = { x: m.x + 2, y: side * this.plan.fallReach };
     res.killed += this.#killAlong(m, tip, 1.0, 0.7, 1.0, 0);

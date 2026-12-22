@@ -268,7 +268,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   and fighting strength; when he falls ("Captain killed!", "Helm unmanned!") the nearest hand runs to the wheel,
   which takes a second or two. Put the helm low in the crew orders and, when hands run short, nobody steers her: the
   captain works wherever he's needed, like any hand (but never joins a boarding party). A ball or a ram can smash the
-  wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about two turns.
+  wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn.
 * **Surgeons.** A spare hand kneels by each of the fallen on her deck and works on him for 6 seconds (two turns).
   Half the time the man comes round; otherwise the surgeon shoves the body over the side. A man brought round isn't
   what he was:
@@ -343,7 +343,8 @@ near her.
   the pumps and leaks come first. A full crew soon has a few fires out; a small one with several is in trouble,
   and a broad ship has further to run for water.
 * **The hands** keep a clear square between them and the flames. Only the firefighters cross charred deck, so a
-  man who can't reach his post finds other work until carpenters relay it, a couple of seconds' work a square. One cut off by the fire beats at it where
+  man who can't reach his post finds other work until carpenters relay it, a couple of seconds' work a square. They mend
+  what's only scorched too, till her deck is whole. One cut off by the fire beats at it where
   he stands, and when his own square catches he leaps into the sea, or burns; either way he's lost for good.
 * **The magazine.** With 85% of her deck burning or burnt, a ship with guns blows up. Nothing is left of her, even in
   the shallows, and only about one in eight of those aboard reach a raft. Ships near by may be set alight, the nearer the

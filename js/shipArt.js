@@ -461,7 +461,7 @@ export class ShipArt {
       if (mast.up) continue;
       if (!mast.cut) {
         const side = mast.fallSide || 1;
-        const [fx, fy] = K.fallen(sail, mast.id, side);
+        const [fx, fy] = K.fallen(mast.charred ? 'charred' : sail, mast.id, side);
         if (mast.jury) {
           // Drawn in by its shorter reach beyond her rail, so it still hangs over her side.
           const [ex, ey] = K.fallReach(side);
@@ -474,7 +474,8 @@ export class ShipArt {
           ctx.drawImage(K.extras, fx, fy, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
         }
       }
-      ctx.drawImage(bits, ART.stump[0], ART.stump[1], 9, 9, Math.round(mast.x * U) - 4, -4, 9, 9);
+      const stump = mast.charred ? ART.charredStump : ART.stump;
+      ctx.drawImage(bits, stump[0], stump[1], 9, 9, Math.round(mast.x * U) - 4, -4, 9, 9);
     }
     for (const pm of b.pumps) {
       if (pm.working) continue;

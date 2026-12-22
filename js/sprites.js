@@ -695,13 +695,14 @@ function fallenAt(P, dx, ly, m, side, sail) {
   const half = Math.max(0.12, 0.36 - 0.16 * t);
   if (Math.abs(across) < half && along < len) {
     if (along < 1.1 && hash(Math.floor(along * 5), Math.floor(across * 5), m.id) > 0.6) return ['wood', 1];
+    if (!sail) return hash(Math.floor(along * 3), Math.floor(across * 6), m.id + 3) > 0.8 ? ['dusk', 1] : across * side < 0 ? ['wood', 0] : ['ink', 0];
     return ['wood', across * side < 0 ? 4 : 2];
   }
   const ya = len * 0.62;
   const yh = m.yard * 0.8;
-  if (Math.abs(along - ya) < 0.2 && Math.abs(across) < yh) return ['wood', 3];
+  if (Math.abs(along - ya) < 0.2 && Math.abs(across) < yh) return sail ? ['wood', 3] : ['ink', 0];
   const u = (along - ya) / (len - ya);
-  if (u > 0 && u < 1 && Math.abs(across) < yh * (1 - 0.55 * u) + 0.3 * Math.sin(along * 3 + m.id)) {
+  if (sail && u > 0 && u < 1 && Math.abs(across) < yh * (1 - 0.55 * u) + 0.3 * Math.sin(along * 3 + m.id)) {
     if (hash(Math.floor(along * 1.6), Math.floor(across * 1.6), m.id + 7) > 0.93) return null;
     const fold = Math.sin(across * 2.1 + along * 0.8);
     return [sail, fold > 0.35 ? 3 : fold < -0.35 ? 1 : 2];
@@ -719,6 +720,12 @@ function fallenAt(P, dx, ly, m, side, sail) {
 function fallReach(P, side) {
   const k = P.lines.beam / FRIGATE_PLAN.lines.beam;
   return [2.4 * k, side * 9.2 * k];
+}
+
+/** The stump of a mast burnt through: the same, black. */
+function charredStumpAt(i, j) {
+  const m = stumpAt(i, j);
+  return m && (m[1] === 1 ? ['wood', 0] : ['ink', m[1] === 3 ? 1 : 0]);
 }
 
 /** The stump of a mast shot away: splintered, dark (9 by 9, its middle at 4, 4). */
@@ -1085,7 +1092,8 @@ function paintLook(P) {
   });
   const across = 2 + FLOODS; // cells a row of the extras
   const fallen = P.masts.length * 2; // fallen masts a side's colours
-  const extras = canvas(Math.max(S.w * across, S.w + C.w), S.h * (1 + TEAMS.length * Math.ceil(fallen / across)));
+  const wrecks = [...TEAMS, 'charred']; // those in each side's canvas, then those burnt, with none
+  const extras = canvas(Math.max(S.w * across, S.w + C.w), S.h * (1 + wrecks.length * Math.ceil(fallen / across)));
   const ectx = extras.getContext('2d');
   paint(ectx, 0, 0, S.w, S.h, (i, j) => {
     const [lx, ly] = local(S, i, j);
@@ -1117,14 +1125,14 @@ function paintLook(P) {
     const n = mi * 2 + (side > 0 ? 1 : 0);
     return [(n % across) * S.w, (1 + ti * Math.ceil(fallen / across) + Math.floor(n / across)) * S.h];
   };
-  TEAMS.forEach((team, ti) => {
+  wrecks.forEach((team, ti) => {
     P.masts.forEach((mast, mi) => {
       const m = { ...mast, id: mi };
       [-1, 1].forEach((side) => {
         const [x, y] = fallenAtCell(ti, mi, side);
         paint(ectx, x, y, S.w, S.h, (i, j) => {
           const [lx, ly] = local(S, i, j);
-          return fallenAt(P, lx - m.x, ly, m, side, sailOf(P, team));
+          return fallenAt(P, lx - m.x, ly, m, side, team === 'charred' ? null : sailOf(P, team));
         });
       });
     });
@@ -1142,7 +1150,8 @@ function paintLook(P) {
     hullShadow: [0, 0],
     rigShadow: [S.w, 0],
     floodX: (k) => (1 + k) * S.w,
-    fallen: (team, mast, side) => fallenAtCell(TEAMS.indexOf(team), mast, side),
+    /** The picture of a mast gone by the board: in `team`'s canvas, or `'charred'`. */
+    fallen: (team, mast, side) => fallenAtCell(wrecks.indexOf(team), mast, side),
     /** How far a mast gone by the board lies out from where she stood, in units forward and to `side`. */
     fallReach: (side) => fallReach(P, side),
     bare: bareMask(P, S),
@@ -1203,6 +1212,7 @@ export function bake(ramps = RAMPS) {
   const smallY = G.h * 2;
   paint(bctx, 0, smallY, 9, 9, stumpAt);
   paint(bctx, 10, smallY, 10, 10, wreckedPumpAt);
+  paint(bctx, 21, smallY, 9, 9, charredStumpAt);
   let y = smallY + 10;
   const damage = DAMAGE.map(({ scar: Z, hole: n }) => {
     const holes = Object.fromEntries(['leak', 'patch', 'lodged'].map((kind, k) => {
@@ -1224,6 +1234,7 @@ export function bake(ramps = RAMPS) {
     wreckY: G.h,
     stump: [0, smallY],
     wreckedPump: [10, smallY],
+    charredStump: [21, smallY],
     damage, // for each size of `DAMAGE`: where its holes are, and its row of scars (starboard's, then port's)
     colours: bakeColours(),
     puffs: bakePuffs(),
