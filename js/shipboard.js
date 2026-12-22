@@ -30,7 +30,7 @@
 
 import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
-import { Blaze, STUCK, damped } from './fire.js';
+import { Blaze, STUCK, damped, kindled } from './fire.js';
 import { rand, gauss, clamp01, lerp } from './util.js';
 
 /** Distance from point p to the segment a-b. */
@@ -177,7 +177,8 @@ export class Shipboard {
     this.carpenters = null; // the bench again: false, no carpenter does anything; true, they mend her deck though she's ordered burnt
     this.blaze = null;     // the fire aboard her (`Blaze`, fire.js), once anything has set her alight
     this.fired = false;   // set alight by her own captain's order
-    this.train = 0;       // ...and the seconds before that fire can reach her powder
+    this.firedFor = 0;    // ...how many seconds ago
+    this.kindling = 0;    // ...and, for the bench, only so many squares of her at a time
     this.opened = false;  // her sea cocks open, to scuttle her
     this.blame = null;    // while a shot or blow is worked out: the men to credit with anyone it kills
 
@@ -1370,40 +1371,45 @@ export class Shipboard {
   /**
    * Her captain orders her burnt: fires set in blocks of two squares by two, so they're harder to put out, mostly
    * amidships so her people can keep clear of them as long as may be, over as much of her deck as will send her up in
-   * the third turn or about it (`FIRE.set`); and the firefighters go to the foot of his order of duties, where no hand
+   * the third turn or about it (`FIRE.set`, and see `#feed`); and the firefighters go to the foot of his order of duties, where no hand
    * is left for them. `squares`: only so many squares set alight, for the bench (lab/fire.html).
    */
   setAlight(squares = 0) {
     if (this.awash) return; // settled, she won't burn
     this.fired = true;
-    this.train = FIRE.train;
+    this.firedFor = 0;
     this.duties = [...this.duties.filter((d) => d !== 'firefighters'), 'firefighters'];
     const F = (this.blaze ??= new Blaze(this.plan));
-    const L = this.plan.lines;
-    const mid = (L.stern + L.stem) / 2;
-    let left = squares || Math.round(F.deck.length * FIRE.set);
-    this.kindling = Math.min(4, left);
-    for (let k = 0; k < 400 && left > 0; k++) { // tries enough to find them all
-      const x = mid + gauss() * FIRE.amidships * this.plan.length;
-      const c = F.cellAt(x, rand(-0.75, 0.75) * this.plan.halfWidth(x));
+    this.kindling = squares;
+    this.#kindle(squares || Math.round(F.deck.length * FIRE.set));
+  }
+
+  /** Her people set light to `left` more squares of her deck, in blocks of two by two, mostly amidships. */
+  #kindle(left) {
+    const F = this.blaze;
+    const mid = (this.plan.lines.stern + this.plan.lines.stem) / 2;
+    const spread = FIRE.amidships * this.plan.length;
+    // Drawn by lot, the squares nearer her middle with the more tickets.
+    const lots = F.deck.filter((c) => !c.lit && !c.burnt && c.damp <= 0)
+      .map((c) => [-Math.log(1 - Math.random()) * Math.exp(((c.x - mid) / spread) ** 2 / 2), c]).sort((p, q) => p[0] - q[0]);
+    for (const [, c] of lots) {
       for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
         const q = F.at(c.i + a, c.j + b);
         if (q && left > 0 && F.light(q)) left--;
       }
+      if (left <= 0) return;
     }
   }
 
-  /** Her fire has died down short of the end her captain wants: her people set it going again in what's left of her deck. */
-  #rekindle() {
-    if (!this.crew.some((c) => c.alive && !c.aboard && !c.raft && !c.prisoner)) return;
+  /**
+   * Burning by order, they see to it that she goes on burning: they light more of her while the water in her keeps the
+   * fire from spreading as it should (`kindled`), and set it going again if it dies down.
+   */
+  #feed() {
     const F = this.blaze;
-    const left = F.deck.filter((c) => c.on && !c.burnt && c.damp <= 0);
-    if (!left.length) return;
-    const c = left[Math.floor(Math.random() * left.length)];
-    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]].slice(0, this.kindling ?? 4)) {
-      const q = F.at(c.i + a, c.j + b);
-      if (q) F.light(q);
-    }
+    if (F.fuse !== null || F.gutted || this.awash || !this.crew.some((c) => c.alive && !c.aboard && !c.raft && !c.prisoner)) return;
+    const short = this.kindling ? 0 : Math.round(F.deck.length * (Math.min(1, kindled(this.firedFor, this.floodFrac)) - F.share));
+    if (short >= 4 || !F.alight) this.#kindle(Math.max(short, Math.min(4, this.kindling || 4)));
   }
 
   /** Burning by her own captain's order, and he hasn't thought better of it (and moved the firefighters up again). */
@@ -1431,9 +1437,9 @@ export class Shipboard {
     if (F.drowned !== this.awash) F.drown(this.awash);
     if (this.awash) this.fightFire(); // there's no burning her now
     F.step(dt, wind, this.floodFrac);
-    if (this.condemned && !F.alight && F.fuse === null && !F.gutted) this.#rekindle();
-    this.train = Math.max(0, this.train - dt);
-    if (this.powder && !this.train && F.fuse === null && F.alight && F.share >= FIRE.magazine) {
+    if (this.condemned) this.#feed();
+    this.firedFor += dt;
+    if (this.powder && (!this.fired || this.firedFor >= FIRE.train) && F.fuse === null && F.alight && F.share >= FIRE.magazine) {
       F.fuse = FIRE.fuse;
       this.notices.push({ type: 'magazine', x: 0, y: 0 });
     }

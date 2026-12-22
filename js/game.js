@@ -2644,6 +2644,7 @@ export class Game {
           if (t) t.killed++;
           break;
         }
+        case 'caught': // fire has leapt to her from a ship alongside
         case 'setAlight':
           this.audio.bell();
           break;

@@ -549,6 +549,7 @@ export const FIRE = Object.freeze({
   grow: 2,            // seconds a fresh fire takes to burn at its fiercest: until then it spreads, and shows, the less
   spread: 0.3,        // chance a second that a square burning its fiercest sets light to one beside it...
   corner: 0.6,          // ...and, as a share of that, to one at its corner
+  leap: 2,              // hull to hull gap across which it takes hold of the next ship, as if her deck were a part of the same one
   wind: 0.4,            // how much likelier that is straight down the wind, and less likely straight up it, as a share
   flood: Object.freeze([[0.9, 0.04], [0.7, 0.3]]), // her hold this full (a share) and more, the fire spreads at this share of its rate
   beat: 0.25,           // seconds between the rolls of the dice
@@ -573,6 +574,8 @@ export const FIRE = Object.freeze({
   gutted: 0.9,          // share of her deck charred through at which, with no powder aboard, she burns to the waterline...
   settle: 4,            // ...and the seconds her hold then takes to fill
   set: 0.2,             // her captain ordering her burnt, fires are set in blocks of 2 by 2 squares over this share of her deck
+  soaked: Object.freeze([[0.9, 0.9], [0.7, 0.85]]), // her hold this full (a share) and more, the fire spreads too slowly to be left to itself:
+                        // her people go on lighting more of her, to have this share burning or burnt by the third turn (`train`)
   amidships: 0.28,      // and mostly amidships: how widely they're scattered about her middle, as a share of her length
   train: 6.2,           // seconds, from her being set alight so, before it can reach her powder: two turns to get her people off
 });

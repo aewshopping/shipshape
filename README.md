@@ -334,12 +334,15 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 
 ### Fire
 
-Two things set a ship's deck alight: her own captain's order to burn her, and the burning wreckage of a ship blown up
-near her.
+Three things set a ship's deck alight: her own captain's order to burn her, the burning wreckage of a ship blown up
+near her, and a burning ship alongside.
 
 * **How it spreads.** Her deck is so many squares. A burning square may set light to those beside it, a little more
   readily down the wind than up it, until in about 8 seconds it has burnt through and is charred. Water in her hold
-  slows it: at 70% full it spreads far less, and at 90% or more hardly at all, so it may burn itself out.
+  slows it: at 70% full it spreads far less, and at 90% or more hardly at all, so it may burn itself out. (A ship
+  you've ordered burnt goes up in the third turn all the same: her people light more of her.)
+* **From ship to ship.** Touching, or within 2 units, fire spreads from one ship's rail to the other's deck across
+  from it just as if they were one deck. Keep clear of a burning ship, whoever's she is.
 * **What it burns.** A gun, pump or wheel on a burning square is destroyed (pumps and wheel can be mended as usual).
   Canvas catches from the deck below it and goes very quickly, and the mast after it: a mast burnt down is a mast
   lost, with one jury mast to replace it, as if it had been shot away.

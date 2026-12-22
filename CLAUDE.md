@@ -279,7 +279,8 @@ code is expected to match it.
 * **Fire** (`fire.js`, `FIRE`, `BLAST` and `SCUTTLE` in `config.js`; the pictures in `fireArt.js`). `board.blaze` is a
   `Blaze` (null until she's first alight, so a battle with no fire runs exactly as it did; `board.fire` is the guns'):
   a grid of squares (`FIRE.cell`) laid on her plan, each `lit`, `burnt` (charred), with `fuel`, `wet` (throws taken) and
-  `mend`. It starts only from `burn` orders and blast debris (`ignite`, `setAlight`). `Ship.step` runs `board.burn` each
+  `mend`. It starts only from `burn` orders, blast debris and a burning ship within
+  `FIRE.leap` (`Combat.#firesLeap`: a lit square at her rail lights the squares across from it as `Blaze.step` does those beside it, event `caught`) (`ignite`, `setAlight`). `Ship.step` runs `board.burn` each
   step: `Blaze.step` spreads it (`spread` a second a neighbour, `corner` for a diagonal one, leaned by `wind`, cut by `damped`, the
   water in her hold), then gear on a burning square goes (`gear`), canvas and masts catch from the deck at their foot
   (`#burnMast`, never set alight directly; a mast that falls by it, or alight, is `charred`: drawn black, with no canvas), and `#burnMen` deals with a man whose square is burning. `#fireSlots` makes
@@ -301,12 +302,13 @@ code is expected to match it.
   `boarding.blowUp` picks the survivors, `ship.explode()` (`exploded`, counted long sunk: no wreck), `#blasted` treats ships
   close by as rammed by her, and a dice roll a square starts fires within `BLAST.debris` × `burst` (her size). The falling
   wreckage is only for show and decides nothing. Without powder she's `gutted` at 90% and fills. `board.condemned` (burnt by
-  order, `firefighters` still last) has no firefighters nor deck menders, and `#rekindle` lights her again if it dies
-  down, so a burn order always ends her; it lights `FIRE.set` of her deck, and `board.train` keeps the fire from her powder until the third
-  turn. She doesn't strike for want of hands, may send off all but her captain, and any line between her and the other
+  order, `firefighters` still last) has no firefighters nor deck menders, and `#feed` lights her again if it dies down, so a burn order always ends her;
+  it lights `FIRE.set` of her deck, then `#feed` steadily more while the water in her hold damps the spread (`kindled`, `FIRE.soaked`), and the
+  fire can't reach her powder until the third turn (`FIRE.train`). She doesn't strike for want of hands, may send off all but her captain, and any line between her and the other
   side holds by itself (`link.fast`, refreshed to `GRAPPLE.fast`; nobody is told off to it, and `ropes` draws it with nobody there); moving the duty up, or a new captor, calls it off. The AI (`ai.js`) keeps clear of a ship afire
-  (`peril`, `heat`), and may burn a beaten ship and run her at the enemy.
-  Events: `setAlight`, `scuttling`, `burnt`, `leapt`, `burned`, `magazine`, `exploded`, `debris`, `blasted`, `abandoned`.
+  (`peril`, `heat`) and out of reach of its flames, casts off from one well alight and throws no irons at one. By the owner's choice it knows nothing of fireships: it never burns a ship, and with
+  her deck alight neither runs an enemy aboard nor throws her irons.
+  Events: `setAlight`, `caught`, `scuttling`, `burnt`, `leapt`, `burned`, `magazine`, `exploded`, `debris`, `blasted`, `abandoned`.
   A ship's `Scorch` (in her `ShipArt`; `mind` keeps it up out of sight too) stamps the charring, flames (among her men,
   nearer over further) and burning canvas; the battle's `Fireworks` holds the smoke (`SMOKE_MAX` for all of them) and each
   `Blast`, whose pieces are the ship's own picture broken in two. `lab/fire.html` is a bench on the same rules and
@@ -876,7 +878,7 @@ There is no test suite. Check changes in two ways.
    * fire (frigate as built, no enemy): 40 hands put out one burning square in under a turn, three in about 2 and six in
      about 5 (losing 15% of the deck); 20 hands against three take 9 and lose about 30%; 12 against three lose about 70%, and
      8 blow up about 1 time in 3. Ten carpenters relay about 3 squares a second. Ordered burnt, every
-     armed hull blows up, about 9 times in 10 in the third turn and nearly always by the fifth, with about 96% of her people alive at the end of the first
+     armed hull blows up, about 9 times in 10 in the third turn and nearly always by the fifth (waterlogged, always in the third), with about 96% of her people alive at the end of the first
      and 70% at the end of the second; a rowing boat or trawler sinks in 5 to 9. In 9 to 18 s the flames reach
      about half as far again down the wind as up it, and burn no more for it. A frigate blowing up 2 units off
      another starts about 11 fires, kills about 14 and strikes as a ram of 0.6; at 25 units about 5 fires; past 60, none;

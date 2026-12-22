@@ -4,11 +4,11 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { TURN_TIME, SIM_STEP, GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, BLAST, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, BLAST, FIRE, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { sounding } from './chart.js';
-import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, edgeFace, toLocal, beyondShot } from './hitbox.js';
-import { burst } from './fire.js';
+import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
+import { burst, damped } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 import { Boarding, handsAtHome } from './boarding.js';
 
@@ -214,6 +214,7 @@ export class Combat {
     this.aims = new Map(); // firing ship and her target -> [{ off, t }]: where her guns have lately aimed on her
     this.waiting = new Map(); // gun -> { target, since }: when it first bore on her but held for a fresh spot
     this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
+    this.leapDue = 0; // seconds until fire may next leap from one ship to another
     this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
   }
 
@@ -251,6 +252,7 @@ export class Combat {
     this.#ashore(ships, false);
     this.#fate(ships);
     this.#atEdge(ships);
+    this.#firesLeap(dt, ships);
     // A magazine the fire has reached goes up in the same turn, however little of it is left.
     for (const s of ships) {
       const fuse = s.board.blaze?.fuse ?? null;
@@ -530,6 +532,45 @@ export class Combat {
         if (near > 0 && Math.random() < BLAST.light * near ** BLAST.fade && o.board.ignite(c.x, c.y)) fires++;
       }
       if (fires) this.events.push({ type: 'debris', ship: o, by: s, fires, x: o.x, y: o.y });
+    }
+  }
+
+  /**
+   * Fire leaps from a burning ship to one touching her, or as good as (`FIRE.leap`): each burning square at her rail may
+   * set light to the squares of the other's deck across from it, just as to those beside it on her own (`Blaze.step`),
+   * a little the readier down the wind, and the slower for the water in the hold of the ship it leaps to.
+   */
+  #firesLeap(dt, ships) {
+    this.leapDue = Math.max(0, this.leapDue - dt);
+    if (this.leapDue > 0 || !ships.some((s) => s.board.blaze?.alight)) return;
+    this.leapDue = FIRE.beat;
+    const reach = FIRE.cell * 1.3 + FIRE.leap; // from the middle of one square to the middle of the other, at the widest
+    const there = (s) => !s.sinking && !s.escaped;
+    for (const s of ships) {
+      if (!there(s) || !s.board.blaze?.alight) continue;
+      for (const o of ships) {
+        if (o === s || !there(o) || o.board.awash || hullsApart(s, o, FIRE.leap) || hullGap(s, o).dist > FIRE.leap) continue;
+        o.board.deckSquares();
+        const F = o.board.blaze;
+        const fresh = !F.alight;
+        const rate = FIRE.spread * FIRE.beat * damped(o.floodFrac);
+        const caught = [];
+        for (const c of s.board.blaze.lit) {
+          if (!c.side) continue;
+          const from = toWorld(s, c.x, c.y);
+          const l = toLocal(o, from.x, from.y);
+          const q = F.cellAt(l.x, l.y);
+          if (Math.hypot(q.x - l.x, q.y - l.y) > reach) continue;
+          const to = toWorld(o, q.x, q.y);
+          // The wind is known by where it blows from.
+          const lean = s.wind == null ? 1 : 1 - FIRE.wind * Math.cos(Math.atan2(to.y - from.y, to.x - from.x) - s.wind);
+          if (Math.random() < rate * c.v * lean) caught.push(q);
+          for (const [n] of q.next) if (n.side && Math.random() < rate * c.v * lean * FIRE.corner) caught.push(n);
+        }
+        let fires = 0;
+        for (const q of caught) if (o.board.ignite(q.x, q.y)) fires++;
+        if (fires && fresh) this.events.push({ type: 'caught', ship: o, by: s, x: o.x, y: o.y });
+      }
     }
   }
 

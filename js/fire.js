@@ -26,6 +26,15 @@ export function damped(flood) {
   return 1;
 }
 
+/**
+ * The share of her deck that should be burning or burnt `t` seconds after her captain ordered her set alight, her hold
+ * `flood` full: what was lit at first, and with much water in her steadily more, for fire hardly spreads aboard her.
+ */
+export function kindled(t, flood) {
+  for (const [from, share] of FIRE.soaked) if (flood >= from) return FIRE.set + ((share - FIRE.set) * t) / FIRE.train;
+  return FIRE.set;
+}
+
 export class Blaze {
   /** The squares of a deck laid out to `plan` (deckPlan.js), none of them alight. */
   constructor(plan) {

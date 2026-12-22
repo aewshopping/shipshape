@@ -50,7 +50,7 @@ import { GUNS, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES,
 import { minCrewOf, canReceive } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
-import { insideHull, entryFace } from './hitbox.js';
+import { insideHull, entryFace, hullGap, hullsApart } from './hitbox.js';
 import { rangeMult, ammoRange, ramDamage } from './combat.js';
 import { burst } from './fire.js';
 import { rand, wrapAngle } from './util.js';
@@ -93,9 +93,9 @@ const ENTER = 100000;
 // with her about to blow up costs this much of score, falling to nothing at the edge of where her wreckage would come down.
 const AFIRE = 0.2;
 const DREAD = 45;
-// Past fighting, boarding or getting away, with an enemy this near (units, middle to middle), she burns her ship this often a turn.
-const LAST_NEAR = 45;
-const LAST_ODDS = 0.35;
+// ...and ending it so near any ship afire that the flames may leap to her, this much, falling to nothing at this many units between their sides.
+const CATCH = 25;
+const CATCH_NEAR = 8;
 
 /** What she is, if no man-of-war: `boat`, `fishing` or `merchant` (her hull's `role`), else null. */
 const roleOf = (ship) => ship.stats.hull?.role ?? null;
@@ -125,8 +125,8 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const prize = role ? null : rescueTarget(me, fleet, main);
   // Her guns all dismounted: she can't fight him with them. With the hands she runs him aboard, else she
   // keeps out of his arcs (the guns she weighs are none, so the moves are scored only by his).
-  // Burning on her captain's own order, all that's left is to lay her alongside him.
-  const boardIt = !role && !prize && main && (unarmed(me, main) || me.board.fired);
+  // (Never with her own deck alight: a burning ship laid aboard an enemy is a trick these captains don't know.)
+  const boardIt = !role && !prize && main && unarmed(me, main) && !me.board.blaze?.alight;
   // His guns all dismounted and hers not: he can only run or try to board her, so she hunts him down to her range.
   const hunt = !role && !prize && !boardIt && main && me.board.workingGuns && !main.board.workingGuns ? {
     range: GUNS.range * standOff(me),
@@ -194,8 +194,8 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   if (boatNear) fire.port = fire.starboard = true;
   Object.assign(me.orders, fire, planBoarding(me, main, fleet, prize));
   if (role) Object.assign(me.orders, peaceable(me));
-  // Beaten, and the enemy close: sooner than let him have her, some captains burn her under his guns.
-  me.orders.burn = !!haven && !me.robot && me.board.powder && !me.board.fired && !me.settled && apart < LAST_NEAR && Math.random() < LAST_ODDS;
+  // Her own deck alight, or the enemy's, she throws no irons (but may hold on to a ship she has already).
+  if ((me.board.blaze?.alight || main?.board.blaze?.alight) && !me.lash) me.orders.grapple = false;
   return best;
 }
 
@@ -216,13 +216,14 @@ function peril(s) {
   return Math.min(1, F.share / FIRE.magazine);
 }
 
-/** What a move costs her for ending near ships about to blow up. */
+/** What a move costs her for ending near ships about to blow up, or close enough to one afire to catch it from her. */
 function heat(me, cmd, ships) {
   let cost = 0;
   for (const s of ships) {
-    const p = s === me ? 0 : peril(s);
-    if (!p) continue;
+    if (s === me || !s.board.blaze?.alight || s.sinking || s.escaped) continue;
     const end = poseAt(me.pose, cmd);
+    if (!hullsApart(end, s, CATCH_NEAR)) cost += CATCH * Math.max(0, 1 - hullGap(end, s).dist / CATCH_NEAR);
+    const p = peril(s);
     cost += DREAD * p * Math.max(0, 1 - Math.hypot(end.x - s.x, end.y - s.y) / (BLAST.debris * burst(s)));
   }
   return cost;
@@ -789,8 +790,9 @@ function planBoarding(me, foe, fleet = [me, foe], prize = null) {
   const surrender = !!me.lash && invaders >= 4 && mine < invaders * 0.6;
   // Lashed to another ship: it's her the boarding is about.
   const lashed = me.lash ? (me.lash.a === me ? me.lash.b : me.lash.a) : null;
-  // Lashed to a ship that may blow up, or thinking of it: cast off, whatever else (unless her own is burning too).
-  if (peril(lashed ?? foe ?? me) && !me.board.fired) return { grapple: false, board: false, surrender };
+  // Lashed to a ship well alight, or thinking of it: cast off, whatever else, before she blows up or sets her afire too.
+  const near = (lashed ?? foe ?? me).board.blaze;
+  if (near?.alight && near.share >= AFIRE) return { grapple: false, board: false, surrender };
   if (lashed && lashed.side === me.side) {
     // Her own prize: cast off and fight on while there are enemies left, else keep her close.
     const fighting = fleet.some((s) => s.alive && s.side !== me.side);
@@ -808,9 +810,9 @@ function planBoarding(me, foe, fleet = [me, foe], prize = null) {
   const away = me.board.crew.filter((c) => up(c) && c.aboard === foe.board).length;
   const defenders = foe.board.onDeck().filter((c) => up(c) && c.team === foe.side).length;
   // Locked together by a ram with the hands to win: make fast before she works free.
-  // With no guns left and the hands for it, boarding is the only way to fight him; burning by order, she's to take him with her.
+  // With no guns left and the hands for it, boarding is the only way to fight him.
   const bare = unarmed(me, foe);
-  const grapple = (mine >= theirs * 1.5 && mine >= 10) || (!!me.lash?.ram && mine >= theirs * 1.2) || bare || me.board.fired;
+  const grapple = (mine >= theirs * 1.5 && mine >= 10) || (!!me.lash?.ram && mine >= theirs * 1.2) || bare;
   let board = mine >= theirs * 1.2 || bare;
   // Boarders on her own deck: unless she has them well beaten, keep her people home to
   // repel them, where they fight hardest. A boarding party losing on the enemy's deck comes home.
