@@ -33,6 +33,7 @@ import { Sea } from '../js/sea.js';
 import { CameraRig } from '../js/camera.js';
 import { Ship } from '../js/ship.js';
 import { ShipView } from '../js/shipView.js';
+import { layShadows } from '../js/shipArt.js';
 import { Combat } from '../js/combat.js';
 import { designOf, fit, shipOptions } from '../js/shipyard.js';
 import { commandFromUV } from '../js/movement.js';
@@ -914,7 +915,7 @@ function scene(into, { id, w, h, cx, cy, px, land, views = [], men = [], time = 
       else stamp(t.sp, t.x, t.y);
     }
   }
-  for (const v of views) v.drawShadow(ctx, cam);
+  layShadows(ctx, (g) => { for (const v of views) v.drawShadow(g, cam); });
   for (const v of views) v.draw(ctx, cam, time, 0);
   return cv;
 }

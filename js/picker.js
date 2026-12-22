@@ -8,7 +8,7 @@
 import { HULLS, GUN_WEIGHTS, SHIP, HOLD, WIND } from './config.js';
 import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from './shipyard.js';
 import { Ship } from './ship.js';
-import { ShipArt } from './shipArt.js';
+import { ShipArt, layShadows } from './shipArt.js';
 import { RAMPS } from './palette.js';
 import { ART_UNIT } from './pixels.js';
 
@@ -334,6 +334,6 @@ function paintShip(cv, design, team, name) {
   const mid = (P.lines.stern + P.lines.stem) / 2;
   const at = { x: W / 2 - mid * s, y: H / 2, rot: 0, s };
   const art = new ShipArt();
-  art.drawShadow(ctx, ship, at);
+  layShadows(ctx, (g) => art.drawShadow(g, ship, at));
   art.draw(ctx, ship, { ...at, time: 0, dt: 0 });
 }

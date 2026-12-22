@@ -875,7 +875,7 @@ function bakeColours() {
         return [T, (k + r + f) % 5 ? 1 : 0];
       });
     });
-    paint(ctx, f * ENSIGN.w, shadowY, ENSIGN.w, ENSIGN.h, (i, j) => (px.has(j * ENSIGN.w + i) ? ['sea', 2] : null));
+    paint(ctx, f * ENSIGN.w, shadowY, ENSIGN.w, ENSIGN.h, (i, j) => (px.has(j * ENSIGN.w + i) ? ['shade', 0] : null));
     // The admiral's flag, its fellow to starboard (so painted the other way up): gold all round its edge, and on it
     // a gold anchor.
     const anchor = ['...g...', '..ggg..', '...g...', 'g..g..g', '.ggggg.'];
@@ -890,7 +890,7 @@ function bakeColours() {
         return [TEAM_RAMP[team], (k + r + f) % 5 ? 2 : 1];
       });
     });
-    paint(ctx, flagX + f * ENSIGN.w, shadowY, ENSIGN.w, ENSIGN.h, (i, j) => (px.has(over(j) * ENSIGN.w + i) ? ['sea', 2] : null));
+    paint(ctx, flagX + f * ENSIGN.w, shadowY, ENSIGN.w, ENSIGN.h, (i, j) => (px.has(over(j) * ENSIGN.w + i) ? ['shade', 0] : null));
   }
   TEAMS.forEach((team, ti) => {
     const T = TEAM_RAMP[team];
@@ -1067,11 +1067,11 @@ function paintLook(P) {
   const ectx = extras.getContext('2d');
   paint(ectx, 0, 0, S.w, S.h, (i, j) => {
     const [lx, ly] = local(S, i, j);
-    return deckAt(P, i, j, lx, ly, 1, 0, 'blue') ? ['sea', 2] : null;
+    return deckAt(P, i, j, lx, ly, 1, 0, 'blue') ? ['shade', 0] : null;
   });
   paint(ectx, S.w, 0, C.w, C.h, (i, j) => {
     const [lx, ly] = local(C, i, j);
-    return rigOf(P, lx, ly, 1, 0, 'canvas') ? ['sea', 2] : null;
+    return rigOf(P, lx, ly, 1, 0, 'canvas') ? ['shade', 0] : null;
   });
   for (let k = 1; k <= FLOODS; k++) {
     const lim = floodLimit(k);

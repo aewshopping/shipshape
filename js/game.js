@@ -13,6 +13,7 @@ import { ShipView } from './shipView.js';
 import { drawRaft } from './raftArt.js';
 import { drawBoat } from './boatArt.js';
 import { RAMPS, lightNow, relight } from './palette.js';
+import { layShadows } from './shipArt.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
@@ -3135,7 +3136,7 @@ export class Game {
     drawCloudShadows(ctx, cam, this.time);
     const overlays = [...this.overlays.values()].filter((o) => o.visible);
     ctx.imageSmoothingEnabled = false;
-    for (const v of this.views) v.drawShadow(ctx, cam);
+    layShadows(ctx, (g) => { for (const v of this.views) v.drawShadow(g, cam); });
     for (const o of overlays) o.drawFans(ctx, cam);
     for (const a of this.arcs) {
       a.own.draw(ctx, cam);

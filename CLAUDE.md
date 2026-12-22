@@ -86,7 +86,7 @@ code is expected to match it.
   `hand` stays null and she can't steer): the nearest hand but the captain drops what he's at and mends it as a
   carpenter (slot `hr`, duty `helm`, `HELM.repair`), while whoever had it waits by it.
 * **Pixel art, baked once.** Everything on the map is pixel art in the colours of `palette.js` (ramps, dark to
-  light, added to freely; no half-transparent pixels, and no outlines). Every picture is painted once, at start-up, into a few sheets
+  light, added to freely; no half-transparent pixels, but for shadows, clouds and lights, and no outlines). Every picture is painted once, at start-up, into a few sheets
   (`bake` in `sprites.js`, `bakeCrew` in `crewArt.js`, about a third of a second on a desktop; each other form of ship's
   own sheets, `lookOf`, when she's first drawn), and a frame only stamps pieces of
   them with `drawImage`: nothing is painted while the battle runs except each ship's damage layer (below) and her
@@ -131,8 +131,12 @@ code is expected to match it.
   `GUNS.arcHalf` (`#trainGuns`, for show only: the rules lay each gun as it fires) and leaping back as they fire
   (`recoil`); a dismounted gun lies on its back at an angle of its own (by its `id`). Open leaks throw up a fountain
   of drops (`#fountains`, `FOUNT`), each on a fixed arc of its own, so it needs no state. The ensign and pennant
-  flutter through a few baked frames, hidden when she's struck; a boat's shorter pennant too. `drawShadow` runs for
-  every ship before any ship is drawn (`game.js` `#draw`). Keep one `ShipArt` per ship (it
+  flutter through a few baked frames, hidden when she's struck; a boat's shorter pennant too. Shadows are
+  laid by `layShadows`, one call for all the ships before any is drawn (`game.js` `#draw`; the shipyard's
+  pictures too): each ship's `drawShadow` stamps flat silhouettes on a layer of their own, and the part of it used is
+  multiplied over the sea and land once by `SHADE` (`palette.js`; the trees', the clouds' and a ball's shadow too), so a shadow is
+  darker sand on sand and darker sea at sea, by night as by day, and no darker where two overlap. Never draw a
+  silhouette straight on the map: it's lilac. Keep one `ShipArt` per ship (it
   remembers which way each man faces, her guns' training, and her blood pools and shot streaks).
 * **Surgeons** (`SURGEON` in `config.js`). The `surgeon` duty gives one slot to each body on her deck
   (`#assign`; key `sg<team><id>`, kneeling inboard of him, `#surgeonSpot`). `#tend` works on one of her own

@@ -187,6 +187,54 @@ function holeSpot(P, h) {
 
 // ---------------------------------------------------------------- the painter
 
+// The shadows' own layer: one canvas, kept, never smaller than the biggest it's been laid on; the part of it stamped
+// since it was last cleared (`shadeBox`, in its pixels: left, top, right, bottom), so only that much need be cleared
+// and laid.
+let shadeLayer = null;
+let shadeBox = null;
+
+/**
+ * Lay shadows on `ctx` as one block: `stamp(g)` draws them all
+ * (`drawShadow`), in one flat colour, on a layer of their own, and that is
+ * multiplied over what's beneath, once. So a shadow is whatever it falls on,
+ * darker (sea, shoal, sand or leaves), and is no darker where a sail's falls
+ * on the hull's or two ships lie alongside. Always one call for all the ships.
+ */
+export function layShadows(ctx, stamp) {
+  const { width: w, height: h } = ctx.canvas;
+  const cv = shadeLayer ??= document.createElement('canvas');
+  if (cv.width < w || cv.height < h) {
+    cv.width = Math.max(cv.width, w);
+    cv.height = Math.max(cv.height, h);
+    shadeBox = null;
+  }
+  const g = cv.getContext('2d');
+  if (!g) return;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (shadeBox) g.clearRect(shadeBox[0], shadeBox[1], shadeBox[2] - shadeBox[0], shadeBox[3] - shadeBox[1]);
+  shadeBox = null;
+  g.setTransform(ctx.getTransform()); // the same frame as the map's, so a ship is placed as she is on it
+  stamp(g);
+  if (!shadeBox) return;
+  const x0 = Math.max(0, shadeBox[0]);
+  const y0 = Math.max(0, shadeBox[1]);
+  const bw = Math.min(w, shadeBox[2]) - x0;
+  const bh = Math.min(h, shadeBox[3]) - y0;
+  if (bw <= 0 || bh <= 0) return;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(cv, x0, y0, bw, bh, x0, y0, bw, bh);
+  ctx.restore();
+}
+
+/** Something's been stamped on the shadows' layer within `r` pixels of (x, y). */
+function shaded(x, y, r) {
+  const b = [Math.floor(x - r), Math.floor(y - r), Math.ceil(x + r), Math.ceil(y + r)];
+  shadeBox = shadeBox ? [Math.min(shadeBox[0], b[0]), Math.min(shadeBox[1], b[1]), Math.max(shadeBox[2], b[2]), Math.max(shadeBox[3], b[3])] : b;
+}
+
 export class ShipArt {
   constructor() {
     this.poses = new Map(); // which way each man is facing and how he's seen, eased from frame to frame
@@ -252,9 +300,9 @@ export class ShipArt {
   }
 
   /**
-   * Her shadows on the water, at (x, y) on the canvas turned `rot`, at `s`
-   * pixels a unit: drawn for every ship before any ship, so no ship's shadow
-   * falls across another's deck.
+   * Her shadows, at (x, y) on the shadows' layer (`layShadows`) turned
+   * `rot`, at `s` pixels a unit: laid for every ship before any ship, so no
+   * ship's shadow falls across another's deck.
    */
   drawShadow(ctx, ship, { x, y, rot = 0, s, sink = 0 }) {
     const fade = sink > 0 ? Math.max(0, 1 - Math.ceil(sink * 4) / 4) : 1;
@@ -267,6 +315,7 @@ export class ShipArt {
     const sl = Math.hypot(SUN.x, SUN.y);
     const ux = (-SUN.x / sl) * s * pr;
     const uy = (-SUN.y / sl) * s * pr;
+    shaded(X, Y, (Math.max(S.ox, S.w - S.ox) + ENSIGN.w) * d + (RIG_SHADOW + 1) * s * pr);
     ctx.imageSmoothingEnabled = d < 1; // finer than the screen's pixels, her pixels are blended rather than dropped
     ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X + ux * RIG_SHADOW, Y + uy * RIG_SHADOW, rot, d);

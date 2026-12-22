@@ -58,7 +58,7 @@
 import { HULLS } from '../js/config.js';
 import { designOf, shipOptions } from '../js/shipyard.js';
 import { Ship } from '../js/ship.js';
-import { ShipArt } from '../js/shipArt.js';
+import { ShipArt, layShadows } from '../js/shipArt.js';
 import { ART, bake, lookOf, GUN_CELL, TEAM_RAMP, SAIL_RAMP } from '../js/sprites.js';
 import { bakeCrew } from '../js/crewArt.js';
 import { RAMPS as R, DAY, word, relight, lightNow, onRelight } from '../js/palette.js';
@@ -590,7 +590,7 @@ function drawAfire(dt) {
     ctx.imageSmoothingEnabled = smooth;
   };
   const place = { x: p.x, y: p.y, rot: ship.heading, s: cam.scale };
-  art.drawShadow(ctx, ship, place);
+  layShadows(ctx, (g) => art.drawShadow(g, ship, place));
   ctx.drawImage = (img, ...a) => {
     if (img === K.rigs) upTo(Infinity);
     else if (img === men) upTo(a[5] + a[7]);

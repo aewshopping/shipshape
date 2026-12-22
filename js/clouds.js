@@ -7,7 +7,7 @@
 // first need, at a coarse grain (a pixel of cloud is `GRAIN` world units:
 // they are only ever seen from far off), so they cost almost nothing.
 
-import { RAMPS as R, word, onRelight, lightNow } from './palette.js';
+import { RAMPS as R, SHADE as TINT, word, onRelight, lightNow } from './palette.js';
 import { SUN, canvasOf, hash } from './pixels.js';
 
 // How high the glass must be before any cloud shows: the clouds come in as the screen's height spans from
@@ -60,7 +60,7 @@ function paintCloud(n) {
   const cloud = new Uint32Array(w * h);
   const shadow = new Uint32Array(w * h);
   const tones = [R.white[3], R.white[4], R.white[5]].map(word);
-  const dark = word(R.sea[2]);
+  const dark = word(TINT); // multiplied over what it falls on (`drawCloudShadows`)
   const height = (x, y) => {
     let best = 0;
     for (const p of puffs) {
@@ -174,9 +174,11 @@ function stamp(ctx, cam, time, lift, pick) {
 export function drawCloudShadows(ctx, cam, time) {
   const cover = cloudCover(cam);
   if (cover <= 0.01) return;
+  ctx.globalCompositeOperation = 'multiply';
   ctx.globalAlpha = (cover / THICKNESS) * SHADE * (lightNow() === 'night' ? MOON_SHADE : 1);
   stamp(ctx, cam, time, 0, (shape) => shape.shadow);
   ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 /** The clouds themselves, over everything on the sea (but under the bearing markers). */

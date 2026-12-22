@@ -5,7 +5,7 @@
 // screen is shown, and only when asked, so it costs the battery nothing.
 
 import { Ship } from './ship.js';
-import { ShipArt } from './shipArt.js';
+import { ShipArt, layShadows } from './shipArt.js';
 import { Sea } from './sea.js';
 import { Effects } from './effects.js';
 import { SIDES } from './config.js';
@@ -98,10 +98,12 @@ export function paintTitle(canvas) {
   new Sea().draw(ctx, cam, w, h, 1.3, 0);
   fx.drawSurface(ctx, cam);
   const arts = new Map([gannet, kestrel].map((s) => [s, new ShipArt()]));
-  for (const [s, art] of arts) {
-    const p = cam.toScreen(s.x, s.y);
-    art.drawShadow(ctx, s, { x: p.x, y: p.y, rot: s.heading, s: scale });
-  }
+  layShadows(ctx, (g) => {
+    for (const [s, art] of arts) {
+      const p = cam.toScreen(s.x, s.y);
+      art.drawShadow(g, s, { x: p.x, y: p.y, rot: s.heading, s: scale });
+    }
+  });
   for (const [s, art] of arts) {
     const p = cam.toScreen(s.x, s.y);
     art.draw(ctx, s, { x: p.x, y: p.y, rot: s.heading, s: scale, time: 0.4, dt: 0 });

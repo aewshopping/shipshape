@@ -1,6 +1,7 @@
 # Shadows that suit what they fall on
 
-A plan for the ships' shadows, so that one falling on a beach is a darker beach, not a patch of blue. **Not built yet.**
+A plan for the ships' shadows, so that one falling on a beach is a darker beach, not a patch of blue. **Built** (`layShadows` in `shipArt.js`, `SHADE` in `palette.js`), the box about
+the shadows from the start and the clouds' shadows with it; what follows is the plan as it was written.
 Steps 1 to 3 were followed to the letter in a scratch copy of the game, and looked right on the title card, in the
 shipyard and in a battle beside the island by night; the same method was tried there by day. There were no page errors.
 Nothing of the trial is in the repository. Step 5 hasn't been tried, nor a sinking ship, a prize or a real phone.
