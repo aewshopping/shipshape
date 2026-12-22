@@ -34,6 +34,7 @@
 //
 //   lab/ships.html?hull=trawler&extra=1&guns=8&night=1
 //
+// What it measures itself is in `dataset.clipped` (V8) and `dataset.oars` (V19), each empty if all's well.
 // `document.body.dataset.ready` is set once it's all drawn, for a script that takes its picture.
 import { HULLS, SIM_STEP } from '../js/config.js';
 import { RAMPS, relight } from '../js/palette.js';
@@ -68,8 +69,8 @@ form.addEventListener('change', () => {
 
 let ids = 0;
 /** A ship at (x, y), her people at their posts after a second or so. */
-function build(d = design, { team = 'player', x = 0, y = 0, heading = 0, foe = null, crew = true } = {}) {
-  const s = new Ship({ name: 'Trial', team, x, y, heading, idBase: 200 * ids++, ...shipOptions(d) });
+function build(d = design, { team = 'player', x = 0, y = 0, heading = 0, foe = null, crew = true, hands = d.crew } = {}) {
+  const s = new Ship({ name: 'Trial', team, x, y, heading, idBase: 200 * ids++, ...shipOptions(d), crew: hands });
   s.orders.port = s.orders.starboard = false;
   s.foe = foe;
   s.speed = 0;
@@ -148,6 +149,29 @@ head('V6, V9, V10. Her deck cleared, then with her people at their posts');
 picture('Nobody aboard, masts out of her', [bare(build(design, { crew: false }))], { d: 4 });
 const foe = build(designOf('frigate'), { team: 'enemy', y: 60 });
 picture('Manned, an enemy to starboard', [bare(build(design, { foe }))], { d: 4 });
+
+// An oar is drawn for each man pulling one: counted by the blades painted (`ShipArt#oars`: a square of two pixels of art).
+let oarsAmiss = '';
+if (P.benches.length) {
+  const { oars, hands } = build().stats;
+  head('V19. An oar over the side for each man at one, and none for an empty bench');
+  for (const share of [1, 0.5, 0.25, 0]) {
+    const s = build(design, { hands: Math.max(1, hands - oars + Math.round(oars * share)) });
+    const men = s.board.crew.filter((c) => c.alive && c.job === 'rower' && c.atPost).length;
+    let blades = 0;
+    const wood = RAMPS.wood[4].toLowerCase();
+    const fill = CanvasRenderingContext2D.prototype.fillRect;
+    CanvasRenderingContext2D.prototype.fillRect = function (x, y, w, h) {
+      if (w === 6 && h === 6 && this.fillStyle === wood) blades++;
+      return fill.call(this, x, y, w, h);
+    };
+    picture('', [bare(s)], { d: 3 });
+    CanvasRenderingContext2D.prototype.fillRect = fill;
+    if (blades !== men) oarsAmiss ||= `${blades} oars for ${men} rowers`;
+    row.lastChild.lastChild.textContent = `${s.complement} hands, ${men} at the oars, ${blades} oars${blades === men ? '' : ': FAIL'}`;
+  }
+}
+document.body.dataset.oars = oarsAmiss;
 
 head('V1. Beside every other hull, to scale');
 {

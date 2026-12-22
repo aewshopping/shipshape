@@ -210,7 +210,7 @@ the checks it doesn't make. If a new hull has a feature nothing here tests, add 
 | V16 | Ensign, pennant and an admiral's flags clear the lantern and the wheel; a prize wears her captor's; struck, none | sheet |
 | V17 | Flames and charring keep to her deck and burning canvas to her sails; blown up, she breaks in two (`lab/fire.html`) | sheet |
 | V18 | By night everything is moonlit but her lantern, which hangs at her stern and lights the water there | sheet |
-| V19 | Her wake starts at her own stern, her bow wave at her own bow, and any oars reach the water and pull together | game |
+| V19 | Her wake starts at her own stern and her bow wave at her own bow; an oar is drawn for each man at one and none for an empty bench, and they reach the water and pull together | game; sheet counts the oars |
 | V20 | Far off she's still a ship, with her flag over her; the ghost of her next move has her shape and sails | sheet |
 
 ### Behavioural
@@ -222,7 +222,7 @@ the checks it doesn't make. If a new hull has a feature nothing here tests, add 
 | B3 | She can be chosen in the shipyard at every length, and is still there after the page is reloaded | game |
 | B4 | From a standstill she works up to her top speed and holds it | script |
 | B5 | She turns alike to port and starboard, ends where her ghost says, and can't steer with her wheel smashed | script |
-| B6 | With only the hands to work her, helm, pumps, guns and oars are all manned; with a quarter of them she still sails and steers | script |
+| B6 | With only the hands to work her, helm, pumps, guns and oars are all manned; with a quarter of them she still sails and steers. A man to each oar, as many a side, and the fewer at them the slower she goes | script |
 | B7 | The wind slows her most dead into it, alike on either tack, and not at all beyond her rig's angle; it never slows oars | script |
 | B8 | Every gun fires at a ship full on its battery, and none outside its arc | script |
 | B9 | The gun tapped on her card is the gun that goes over the side; its tile says so, and she's lighter and handier | script; game for the card |

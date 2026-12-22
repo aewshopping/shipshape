@@ -248,6 +248,41 @@ const CHECKS = {
     return bad;
   },
 
+  /** The oars pulling are the men at them: one to an oar, as many a side, fewer with fewer hands, and slower for it. */
+  'B6 an oar for each rower': (hull, d) => {
+    const bad = [];
+    const st = deriveStats(d);
+    if (!st.oars) return bad;
+    if (build(d).plan.benches.length !== st.oars) bad.push(`${build(d).plan.benches.length} places at the oars for ${st.oars} oars`);
+    const rowers = (s) => s.board.crew.filter((c) => c.alive && c.job === 'rower' && c.atPost);
+    let last = null;
+    for (const share of [1, 0.75, 0.5, 0.25]) {
+      const want = 2 * Math.round((st.oars * share) / 2); // an even number, so there's a pair for every bench
+      const s = build(d, { crew: st.hands - st.oars + want });
+      // The rowers come first, but for the helm: every hand aboard who's wanted at an oar can go to one.
+      s.board.duties = ['helm', 'oars', ...s.board.duties.filter((k) => k !== 'helm' && k !== 'oars')];
+      sail([s], 3, () => [0, 0]);
+      const at = rowers(s);
+      const free = s.complement - (s.plan.wheel ? 1 : 0);
+      const due = Math.min(st.oars, free);
+      const port = at.filter((c) => c.task.target.y < 0).length;
+      const say = `with ${s.complement} hands`;
+      if (at.length < due - 1 || at.length > due) bad.push(`${say} ${at.length} oars are manned, not ${due}`);
+      if (new Set(at.map((c) => c.task.target.id)).size !== at.length) bad.push(`${say} two men are at one oar`);
+      if (Math.abs(2 * port - at.length) > 1) bad.push(`${say} ${port} pull to port and ${at.length - port} to starboard`);
+      if (Math.abs(s.board.rowing - at.length) > 1e-9) bad.push(`${say} ${at.length} men pull as ${s.board.rowing}`);
+      if (last && at.length < last.n && at.length < st.rowers && !(s.topSpeed < last.speed)) bad.push(`${say} she's no slower for ${last.n - at.length} fewer oars`);
+      last = { n: at.length, speed: s.topSpeed };
+      // A man killed at his oar leaves it idle until another takes it.
+      const [man] = at;
+      if (man) {
+        man.alive = false;
+        if (s.board.rowing !== at.length - 1) bad.push(`${say} a dead man's oar still pulls`);
+      }
+    }
+    return bad;
+  },
+
   /** The wind slows her by her rig and no more: alike on either tack, worst dead into it, nothing beyond `close`, and never her oars. */
   'B7 answers the wind': (hull, d) => {
     const bad = [];
