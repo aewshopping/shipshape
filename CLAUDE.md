@@ -111,17 +111,17 @@ code is expected to match it.
   `lookOf(ship.plan)` (a look: her deck, rig, shadows, floods and fallen masts, painted to her plan at first need,
   kept by `plan.key`, past `LOOKS_KEPT` only while they're still being drawn, the frigate's with the rest at start-up). Each is drawn to her plan's
   lines (`plan.halfWidth`), and the painters take the plan (`P`): her deck (`deckAt` in `sprites.js`: planking, the quarterdeck and forecastle paler, a step up, with ladders at each
-  break, rail in her side's colour, gunports, the open hatch with its stair and the grating, pumps, the foot of the
+  break, bare wooden rail, gunports, the open hatch with its stair and the grating, pumps, the foot of the
   wheel and the binnacle, figurehead, lantern) for her sun bin, then the water over her deck as her hold fills (four
   looks, `FLOODS`, each shown from a share of her hold, `floodStage`; it pools in her waist first, `floodsAt`, and at
   the last stands in her hatch and grating too), wreckage (a fallen mast, `fallenAt`, a jury mast's drawn in shorter, stumps,
   smashed pumps), her damage layer, shot streaks (`#traces`, fading by real time, `TRACE`, not the battle's clock,
   which stops while the captains plan), water welling through her leaks and flying from her pumps (`#waterworks`), her guns, her men with the
-  shot piled by each gun and the wheel (upright sprites, `fittingsOf`; the wheel edge on, half turned or face on by her
+  shot piled by each gun, the wheel and the prisoners' white flags (upright sprites, `fittingsOf`; a flag's stick swings from a pixel between the bars of her grating, `look.gaps`; the wheel edge on, half turned or face on by her
   heading on the screen), then her rig a mast at a time (`look.rigParts`, `rigAt`: solid canvas, yard, braces and top,
   the canvas cut down as it's shot away; a ship rigged fore and aft, `plan.rig`, carries her boom swung out to port
   and a sloop a jib), her colours (the ensign on her port quarter, its shadow drawn with hers, and
-  the pennant from her main masthead), and the red crosses over a wrecked pump or a mast shot away (`#marks`; her guns carry no marks). Her rail, pennant and ensign come from `colours(ship)` (a prize wears her captor's; her sails stay her
+  the pennant from her main masthead), and the red crosses over a wrecked pump or a mast shot away (`#marks`; her guns carry no marks). Her pennant and ensign come from `colours(ship)` (a prize wears her captor's; her sails stay her
   own). The damage layer (`#damage`) is one canvas on her pixels' grid: the blood pools (`#bleed`, spreading in steps,
   only on bare boards of her plan, `ART.bare`; kept for the whole battle, and a dithered stain where water covers them) and each hole in `board.holes` stamped from
   `ART.bits` (a leak, a patch, a buried ball, or above water a `scar`: a gap smashed through her rail and pieces of
@@ -357,7 +357,7 @@ code is expected to match it.
   side on her deck, makes the one nearest the wheel `board.captain`, and calls `ship.commission(team)`, which sets
   `ship.team` to the captor's: she is then simply one of his ships (`fleetOf`). `ship.origin` keeps the squadron
   she sailed with: use `squadron(team)` and `origin` for the report, `team`/`side` for everything else, and
-  `admiralOf(team)` rather than `admiral(this.enemy)`. `shipArt` paints her rail, pennant and ensign in her captor's
+  `admiralOf(team)` rather than `admiral(this.enemy)`. `shipArt` paints her pennant and ensign in her captor's
   colours over her own canvas (`colours(ship)`). Event: `commissioned`.
   Grapplers stand where `predictMeeting` says the hulls will first come within reach (each ship holding her speed
   and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s for each pair, `meets`). Consorts (ships of

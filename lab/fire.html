@@ -952,7 +952,7 @@ class Blast {
   #deck() {
     const K = lookOf(this.P);
     const { w, h } = K.cell;
-    return this.src ??= new Uint32Array(K.decks.getContext('2d').getImageData(this.bin * w, K.deckRow[TEAM_RAMP[ship.team] ? ship.team : 'player'], w, h).data.buffer);
+    return this.src ??= new Uint32Array(K.decks.getContext('2d').getImageData(this.bin * w, 0, w, h).data.buffer);
   }
 
   #shape() {

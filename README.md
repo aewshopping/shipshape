@@ -369,6 +369,7 @@ a flag in her side's colours over her.
 * The ship each admiral commands (the first of his squadron) flies his long gold-edged pennant from her mainmast and a
   gold-edged flag at her stern, until she strikes or is taken.
 * A red cross marks a smashed pump or a mast shot away.
+* A ship with prisoners in her hold shows it: two or three white flags wave up through her grating.
 * A dismounted gun lies on its back. Each strike on the hull leaves a gap in her rail or a ball buried in her side.
 * Each open leak throws up a fountain of water. As her hold fills, water spreads over her deck from the waist.
 * The paths of recent shots and musket balls streak across her deck for about 3 seconds.
@@ -460,7 +461,7 @@ afloat, wherever she lies.
   boarding her, or by sending hands to her (see **Sending hands across**).
 * **A prize while the fight goes on.** Take a ship mid-battle and, before the next turn, you're asked what to do with
   her. The two ships are shown side by side with their hands; tap either to see her condition.
-  * **Sail her:** she joins your squadron with your boarders as her crew and your colours on her rail and ensign. If
+  * **Sail her:** she joins your squadron with your boarders as her crew and your colours flying from her. If
     she's still lashed or close alongside, choose how many of your hands go with − and +. She can sail only if she has
     more hands than she'd strike at.
   * **Scuttle her:** your men go home and her people take to a raft.

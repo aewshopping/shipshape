@@ -104,7 +104,7 @@ export const PUFF_SIZES = Object.freeze([3, 5, 7, 9, 11, 13, 15, 19, 23, 27, 31]
 export const PUFF_STAGES = 4;
 export const PUFF_CELL = 32;
 
-/** Each side's colours: her rail, ensign and pennant, and the canvas of her sails. */
+/** Each side's colours: her ensign and pennant, and the canvas of her sails. */
 export const TEAM_RAMP = Object.freeze({ player: 'blue', enemy: 'red' });
 export const SAIL_RAMP = Object.freeze({ player: 'canvas', enemy: 'dusk' });
 const TEAMS = Object.keys(TEAM_RAMP);
@@ -234,12 +234,12 @@ function pumpAt(dx, dy, turn, sx, sy) {
  * What her deck shows at pixel (i, j) of her picture, (lx, ly) of her own
  * frame, lit by a sun toward (sx, sy): [ramp, tone, bare] (bare: open
  * planking, where blood may soak in and the water spreads), or null for the
- * sea. `rail` is her side's ramp. `awash`: her hold all but full, water stands
+ * sea. `awash`: her hold all but full, water stands
  * in her hatch and under her grating. Her masts stand up through it; her sails
  * are her rig; the wheel, her guns and the shot by them stand on it upright
  * (shipArt.js). `P`: her plan.
  */
-function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
+function deckAt(P, i, j, lx, ly, sx, sy, awash = false) {
   const hw = P.halfWidth(lx);
   const LINES = P.lines;
   const DECK = P.deck;
@@ -265,7 +265,7 @@ function deckAt(P, i, j, lx, ly, sx, sy, rail, awash = false) {
     const slope = (P.halfWidth(lx + 0.1) - P.halfWidth(lx - 0.1)) / 0.2;
     lean = (-slope * sx + Math.sign(ly) * sy) / Math.hypot(slope, 1);
   }
-  if (d < 0.2) return [rail, lean > 0.3 ? 3 : lean < -0.3 ? 1 : 2];
+  if (d < 0.2) return ['wood', lean > 0.3 ? 4 : lean < -0.3 ? 0 : 1]; // the cap of her rail: bare wood, her side told by her flags and her men
   if (d < 0.55) {
     // A gunport through her bulwark where each gun runs out, a bow gun's through her bow.
     if (lx - LINES.stern > 0.5) for (const gx of P.guns) if (Math.abs(lx - gx) < 0.32) return ['wood', 0];
@@ -513,11 +513,35 @@ function bareMask(P, S) {
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       const [lx, ly] = local(S, i, j);
-      const m = deckAt(P, i, j, lx, ly, 1, 0, 'blue');
+      const m = deckAt(P, i, j, lx, ly, 1, 0);
       if (m?.[2]) mask[j * w + i] = 1;
     }
   }
   return mask;
+}
+
+/** Where in her grating (or her hatch) the prisoners' white flags are put up through it, as shares of its length and breadth from its middle. */
+const FLAG_GAPS = [[-0.1, 0.16], [0.14, -0.3], [0.36, 0.12]];
+
+/**
+ * Where prisoners in her hold hold up their white flags, in units of her own frame: each at the middle of a dark
+ * pixel between the bars of her grating, so its stick comes up through a gap and never through the wood; by the
+ * open hatch on a ship with no grating, and amidships in an open boat.
+ */
+function gapsIn(P, S) {
+  const o = P.deck.grating ?? P.deck.hatch;
+  if (!o) return FLAG_GAPS.map(([u, v]) => [u * 3, v]);
+  const gaps = [];
+  for (let j = 0; j < S.h; j++) {
+    for (let i = 0; i < S.w; i++) {
+      const [lx, ly] = local(S, i, j);
+      if (Math.abs(lx - o.x) < o.l / 2 && Math.abs(ly) < o.w / 2 && deckAt(P, i, j, lx, ly, 1, 0)?.[0] === 'ink') gaps.push([lx, ly]);
+    }
+  }
+  return FLAG_GAPS.map(([u, v]) => {
+    const far = ([x, y]) => Math.hypot(x - o.x - u * o.l, y - v * o.w);
+    return gaps.reduce((a, g) => (far(g) < far(a) ? g : a), gaps[0] ?? [o.x + u * o.l, v * o.w]);
+  });
 }
 
 // ---------------------------------------------------------------- her rig
@@ -1027,27 +1051,25 @@ function cellsOf(P) {
 
 /**
  * Paint a form's pictures (`P`, her plan) in the ramps being painted with.
- * Rows of the deck atlas: each side's deck lit for each bin; of the rig atlas,
- * each side's canvas lit for each bin. The extras: her hull's shadow and her
+ * The deck atlas: her deck lit for each bin; rows of the rig atlas: each side's
+ * canvas lit for each bin. The extras: her hull's shadow and her
  * rig's, the water over her deck in its looks, then her masts gone by the
  * board for each side's canvas, to either side, a row of them for each side.
  */
 function paintLook(P) {
   const { ship: S, rig: C } = cellsOf(P);
   const lanternAt = [Math.round(S.ox + lanternX(P) * U), S.oy];
-  // Her deck, for each side's colours and each bin, her lantern over the taffrail.
-  const decks = canvas(S.w * BINS, S.h * TEAMS.length);
+  // Her deck, for each bin, her lantern over the taffrail.
+  const decks = canvas(S.w * BINS, S.h);
   const dctx = decks.getContext('2d');
-  TEAMS.forEach((team, row) => {
-    for (let b = 0; b < BINS; b++) {
-      const [sx, sy] = sunFor(b);
-      paint(dctx, b * S.w, row * S.h, S.w, S.h, (i, j) => {
-        const [lx, ly] = local(S, i, j);
-        return deckAt(P, i, j, lx, ly, sx, sy, TEAM_RAMP[team]);
-      });
-      if (!P.open) lantern(dctx, b * S.w + lanternAt[0], row * S.h + lanternAt[1]); // an open boat shows no light
-    }
-  });
+  for (let b = 0; b < BINS; b++) {
+    const [sx, sy] = sunFor(b);
+    paint(dctx, b * S.w, 0, S.w, S.h, (i, j) => {
+      const [lx, ly] = local(S, i, j);
+      return deckAt(P, i, j, lx, ly, sx, sy);
+    });
+    if (!P.open) lantern(dctx, b * S.w + lanternAt[0], lanternAt[1]); // an open boat shows no light
+  }
   // Her rig, for each side's canvas and each bin, with its braces.
   const rigs = canvas(C.w * BINS, C.h * TEAMS.length);
   const rctx = rigs.getContext('2d');
@@ -1067,7 +1089,7 @@ function paintLook(P) {
   const ectx = extras.getContext('2d');
   paint(ectx, 0, 0, S.w, S.h, (i, j) => {
     const [lx, ly] = local(S, i, j);
-    return deckAt(P, i, j, lx, ly, 1, 0, 'blue') ? ['shade', 0] : null;
+    return deckAt(P, i, j, lx, ly, 1, 0) ? ['shade', 0] : null;
   });
   paint(ectx, S.w, 0, C.w, C.h, (i, j) => {
     const [lx, ly] = local(C, i, j);
@@ -1078,9 +1100,9 @@ function paintLook(P) {
     const awash = k === FLOODS;
     paint(ectx, (1 + k) * S.w, 0, S.w, S.h, (i, j) => {
       const [lx, ly] = local(S, i, j);
-      const m = deckAt(P, i, j, lx, ly, 1, 0, 'blue');
+      const m = deckAt(P, i, j, lx, ly, 1, 0);
       if (awash && m && m[0] !== 'sea') {
-        const wet = deckAt(P, i, j, lx, ly, 1, 0, 'blue', true);
+        const wet = deckAt(P, i, j, lx, ly, 1, 0, true);
         if (wet[0] === 'sea') return wet; // the water standing in her hatch and grating
       }
       if (!m?.[2]) return null;
@@ -1114,7 +1136,6 @@ function paintLook(P) {
     rigCell: C,
     rigParts: rigParts(P, C),
     decks,
-    deckRow: Object.fromEntries(TEAMS.map((t, i) => [t, i * S.h])),
     rigs,
     rigRow: Object.fromEntries(TEAMS.map((t, i) => [t, i * C.h])),
     extras,
@@ -1125,6 +1146,8 @@ function paintLook(P) {
     /** How far a mast gone by the board lies out from where she stood, in units forward and to `side`. */
     fallReach: (side) => fallReach(P, side),
     bare: bareMask(P, S),
+    /** Where the prisoners' white flags come up through her deck (`gapsIn`). */
+    gaps: gapsIn(P, S),
     /** Where her ensign's staff stands, in units of her own frame. */
     ensign: [P.lines.stern + ENSIGN.at[0], ENSIGN.at[1]],
     /** The mast her pennant flies from: her mainmast, or her only one. */

@@ -146,8 +146,38 @@ function fittingsOf() {
       'dd.ddd.dml',
     ], { l: R.wood[3], m: R.wood[1], d: R.wood[0], G: R.gold[2] }),
     wheel: [wheel(0), wheel(0.5), wheel(1)], // edge on, half turned, face on
+    truce: truceOf(),
   };
   return fittings;
+}
+
+// The white flags prisoners wave from her hold: `rate` swings a second, the stick `tall` pixels, leaning up to `lean` either way.
+const TRUCE = { rate: 1.1, tall: 8, lean: 3, steps: [-1, -0.6, 0, 0.6, 1, 0.6, 0, -0.6], many: 5 };
+
+/**
+ * A white flag on a stick, one picture for each step of its swing: the stick's foot always in the same pixel (`fx`,
+ * `fy`), its head going from side to side, the rag trailing behind it.
+ */
+function truceOf() {
+  const T = TRUCE;
+  const cols = { s: R.wood[6], w: R.white[5], g: R.white[3] };
+  return T.steps.map((a, k) => {
+    const w = T.lean * 2 + 11;
+    const mid = (w - 1) / 2;
+    const g = Array.from({ length: T.tall + 3 }, () => Array(w).fill('.'));
+    const foot = T.tall + 2;
+    const next = T.steps[(k + 1) % T.steps.length];
+    const trail = next > a ? -1 : 1; // the rag streams out behind the way she's swung
+    for (let h = 0; h <= T.tall; h++) g[foot - h][mid + Math.round((a * T.lean * h) / T.tall)] = 's';
+    for (let u = 1; u <= 5; u++) {
+      const sag = Math.round((u / 5) * (k % 2 ? 1.6 : 0.6));
+      for (let v = 0; v < 4; v++) {
+        const x = mid + Math.round(a * T.lean) + trail * u;
+        g[foot - T.tall + v + sag][x] = v === 3 || (u === 3 && v > 0) ? 'g' : 'w';
+      }
+    }
+    return { ...gridSprite(g.map((row) => row.join('')), cols), fx: mid, fy: foot };
+  });
 }
 
 const rings = new Map();
@@ -167,9 +197,9 @@ function ringPixels(r) {
   return list;
 }
 
-/** Her side's colours on her rail and flags (her captor's, for a prize), and her own canvas. */
+/** Her side's colours on her flags (`flag`: her captor's, for a prize), and her own canvas. */
 function colours(ship) {
-  return { rail: TEAM_RAMP[ship.team] ? ship.team : 'player', sail: SAIL_RAMP[ship.origin ?? ship.team] ? ship.origin ?? ship.team : 'player' };
+  return { flag: TEAM_RAMP[ship.team] ? ship.team : 'player', sail: SAIL_RAMP[ship.origin ?? ship.team] ? ship.origin ?? ship.team : 'player' };
 }
 
 /** Whether she flies an admiral's colours: his own ship, still his side's (hauled down when she's struck or taken). */
@@ -333,12 +363,12 @@ export class ShipArt {
     const { m, X, Y, pr } = ShipArt.#device(ctx, x, y);
     const d = (s * pr) / U;
     const men = d >= MEN_AT;
-    const { rail, sail } = colours(ship);
+    const { flag, sail } = colours(ship);
     const bin = sunBin(rot);
     ctx.imageSmoothingEnabled = d < 1; // finer than the screen's pixels, her pixels are blended rather than dropped
     ctx.globalAlpha = fade;
     ShipArt.#frame(ctx, X, Y, rot, d);
-    ctx.drawImage(K.decks, bin * S.w, K.deckRow[rail], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+    ctx.drawImage(K.decks, bin * S.w, 0, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
     const flood = floodStage(b.floodFrac);
     if (flood > 0) ctx.drawImage(K.extras, K.floodX(flood), 0, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
     this.#wrecks(ctx, ship, sail, K);
@@ -362,7 +392,7 @@ export class ShipArt {
     ShipArt.#frame(ctx, X, Y, rot, d);
     ctx.imageSmoothingEnabled = d < 1;
     this.#rig(ctx, ship, K, K.rigs, bin * K.rigCell.w, K.rigRow[sail]);
-    this.#colours(ctx, ship, rail, K);
+    this.#colours(ctx, ship, flag, K);
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(m);
     const p = s / U; // CSS pixels a pixel of art
@@ -377,7 +407,7 @@ export class ShipArt {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const n = Math.max(1, Math.round(pr * 1.5));
       const F = ART.colours;
-      ctx.drawImage(F.atlas, F.markX + (admiralIn(ship) ? MARK.w : 0), F.row[rail], MARK.w, MARK.h, Math.round(X - n), Math.round(Y - 9 * k - 9 * n), MARK.w * n, MARK.h * n);
+      ctx.drawImage(F.atlas, F.markX + (admiralIn(ship) ? MARK.w : 0), F.row[flag], MARK.w, MARK.h, Math.round(X - n), Math.round(Y - 9 * k - 9 * n), MARK.w * n, MARK.h * n);
       // Left to her captain: a wheel beside her flag.
       if (auto) ctx.drawImage(F.atlas, F.autoX, 0, AUTO.w, AUTO.h, Math.round(X + (MARK.w + 1) * n), Math.round(Y - 9 * k - 9 * n), AUTO.w * n, AUTO.h * n);
       ctx.setTransform(m);
@@ -468,10 +498,10 @@ export class ShipArt {
    * her transom, as the boats that carry hands between ships do. A ship with her admiral aboard flies his flag at
    * her other quarter as well (an open boat too), and his broad pennant beside her own, down with the mast.
    */
-  #colours(ctx, ship, rail, K) {
+  #colours(ctx, ship, flag, K) {
     if (ship.struck || !ship.side) return;
     const F = ART.colours;
-    const row = F.row[rail];
+    const row = F.row[flag];
     const admiral = admiralIn(ship);
     if (admiral) this.#admiralsFlag(ctx, ship, K, row);
     if (ship.plan.open) {
@@ -787,10 +817,23 @@ export class ShipArt {
       const [wx, wy] = at(ship.plan.helm.x, 0);
       standing.push({ sp: !b.helm.working ? F.wheelWreck : F.wheel[across < 0.38 ? 0 : across < 0.85 ? 1 : 2], px: wx, py: wy });
     }
+    // Prisoners below wave white flags on sticks up through the gaps in her grating: two, or three if there are many.
+    const held = b.prisoners.length;
+    if (held) {
+      lookOf(ship.plan).gaps.slice(0, held < TRUCE.many ? 2 : 3).forEach(([gx, gy], k) => {
+        const [px, py] = at(gx, gy);
+        const t = this.time * CREW.animRate * TRUCE.rate * TRUCE.steps.length * (1 + k * 0.13) + k * 3.4 + ship.id;
+        standing.push({ sp: F.truce[Math.floor(t) % F.truce.length], px, py });
+      });
+    }
     standing.sort((a, q) => a.py - q.py);
     for (const { c, sp, px, py } of standing) {
       if (sp) {
-        // Upright, its foot on the deck at (px, py).
+        // Upright, its foot on the deck at (px, py): the middle of its lowest row, or a pixel of its own (`fx`, `fy`).
+        if (sp.fx != null) {
+          ctx.drawImage(sp.cv, Math.round(px - (sp.fx + 0.5) * n), Math.round(py - (sp.fy + 0.5) * n), sp.w * n, sp.h * n);
+          continue;
+        }
         ctx.drawImage(sp.cv, Math.round(px - (sp.w / 2) * n), Math.round(py - (sp.h - 1) * n), sp.w * n, sp.h * n);
         continue;
       }
