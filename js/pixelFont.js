@@ -30,6 +30,7 @@ const SMALL = {
   X: ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
   Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
   Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
+  '"': ['#.#', '#.#', '#.#', '...', '...', '...', '...'],
   ' ': ['...', '...', '...', '...', '...', '...', '...'],
 };
 
@@ -83,6 +84,13 @@ const BIG_GRIDS = Object.fromEntries(Object.entries(BIG).map(([k, v]) => [k, dou
 
 /** `text` in the small capitals. */
 export const smallText = (text) => set(text, SMALL_GRIDS, 1);
+
+/** `text` in the small capitals, leaning as a quotation does: a dot to the right for every three rows up, and spaced wider to stay clear. */
+export function leaningText(text) {
+  const t = set(text, SMALL_GRIDS, 2);
+  const lean = (y) => Math.floor((t.h - 1 - y) / 3);
+  return { ...t, w: t.w + lean(0), dots: t.dots.map(([x, y, n]) => [x + lean(y), y, n]) };
+}
 
 /** `text` in the title's big letters (only those that spell SHIPSHAPE). */
 export const bigText = (text) => set(text, BIG_GRIDS, 0);

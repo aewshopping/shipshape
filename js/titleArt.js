@@ -10,7 +10,7 @@
 // the light falls. So it costs the battery little, and nothing once a battle starts.
 
 import { DAY } from './palette.js';
-import { bigText, smallText } from './pixelFont.js';
+import { bigText, leaningText, smallText } from './pixelFont.js';
 
 /** Art pixels wanted across the screen's shorter side, and the picture's frames a second. */
 const ACROSS = 195;
@@ -493,7 +493,7 @@ export class TitleScene {
   #paintLogo() {
     const { w, h } = this;
     const text = bigText('SHIPSHAPE');
-    const motto = smallText('BROADSIDES ON THE OPEN SEA');
+    const motto = leaningText('"ALWAYS GO AT THEM"');
     const tall = h > w;
     const px = this.lettering = new Uint32Array(w * h);
     const x0 = Math.round(this.middle - text.w / 2);
