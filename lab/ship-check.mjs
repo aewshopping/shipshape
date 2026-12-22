@@ -18,6 +18,7 @@ import { Combat } from '../js/combat.js';
 import { commandFromUV, poseAt } from '../js/movement.js';
 import { hullOverlap } from '../js/hitbox.js';
 import { planEnemyMove } from '../js/ai.js';
+import { gearBoxes, PIECES } from '../js/deckGear.js';
 import { wrapAngle } from '../js/util.js';
 
 // The dice, seeded, so a check gives the same answer every time it's run.
@@ -72,6 +73,22 @@ function builds(hull) {
 const sizeOf = (d) => `${d.extra > 0 ? '+' : ''}${d.extra}/${d.guns} guns`;
 const f1 = (v) => v.toFixed(1);
 
+/** What stands on her deck, and the room each takes. */
+function fittings(P) {
+  const box = (name, x, y, l, w) => ({ name, x, y, l, w });
+  const things = [
+    ...P.masts.map((m) => box(m.name, m.x, 0, 1.3, 1.3)),
+    ...P.pumps.map(([x, y], i) => box(`pump ${i}`, x, y, 1.2, 1.2)),
+    ...P.guns.flatMap((x, i) => [-1, 1].map((s) => box(`gun ${i}${s < 0 ? 'p' : 's'}`, x, s * (P.halfWidth(x) - 1), 0.8, 1.8))),
+    ...P.bowGuns.map((g, i) => box(`bow gun ${i}`, g.x, g.y, 1.8, 0.8)),
+    ...P.ladders.map((L, i) => box(`ladder ${i}`, L.x + (L.dir * P.deck.ladderRun) / 2, L.y, P.deck.ladderRun, 1.5)),
+  ];
+  if (P.deck.hatch) things.push(box('hatch', P.deck.hatch.x, 0, P.deck.hatch.l, P.deck.hatch.w));
+  if (P.deck.grating) things.push(box('grating', P.deck.grating.x, 0, P.deck.grating.l, P.deck.grating.w));
+  if (P.wheel) things.push(box('wheel', P.helm.x + 0.5, 0, 1.4, 0.6), box('helmsman', P.helm.stand, 0, 0.6, 0.6));
+  return things;
+}
+
 // ---------------------------------------------------------------- the checks
 //
 // Each is given the hull's name and her design as she's offered, and returns what's wrong with her: a list of
@@ -107,29 +124,38 @@ const CHECKS = {
     const bad = [];
     for (const d of builds(hull)) {
       const P = deriveStats(d).plan;
-      const box = (name, x, y, l, w) => ({ name, x, y, l, w });
-      const things = [
-        ...P.masts.map((m) => box(m.name, m.x, 0, 1.3, 1.3)),
-        ...P.pumps.map(([x, y], i) => box(`pump ${i}`, x, y, 1.2, 1.2)),
-        ...P.guns.flatMap((x, i) => [-1, 1].map((s) => box(`gun ${i}${s < 0 ? 'p' : 's'}`, x, s * (P.halfWidth(x) - 1), 0.8, 1.8))),
-        ...P.bowGuns.map((g, i) => box(`bow gun ${i}`, g.x, g.y, 1.8, 0.8)),
-        ...P.ladders.map((L, i) => box(`ladder ${i}`, L.x + (L.dir * P.deck.ladderRun) / 2, L.y, P.deck.ladderRun, 1.5)),
-      ];
-      if (P.deck.hatch) things.push(box('hatch', P.deck.hatch.x, 0, P.deck.hatch.l, P.deck.hatch.w));
-      if (P.deck.grating) things.push(box('grating', P.deck.grating.x, 0, P.deck.grating.l, P.deck.grating.w));
+      const things = fittings(P);
       // The step at the break of each raised deck, right across her: only her ladders and guns may stand against it.
       const steps = [P.deck.quarterdeck, P.deck.forecastle].filter(Number.isFinite);
       for (const o of things) {
-        if (/ladder|gun/.test(o.name)) continue;
+        if (/ladder|gun|wheel|helmsman/.test(o.name)) continue;
         if (steps.some((x) => Math.abs(o.x - x) < o.l / 2 - 0.15)) bad.push(`${sizeOf(d)}: ${o.name} on the break of a raised deck`);
       }
-      if (P.wheel) things.push(box('wheel', P.helm.x + 0.5, 0, 1.4, 0.6), box('helmsman', P.helm.stand, 0, 0.6, 0.6));
       for (let i = 0; i < things.length; i++) {
         const a = things[i];
         if (a.x - a.l / 2 < P.lines.stern || a.x + a.l / 2 > P.lines.stem + 1 || Math.abs(a.y) > P.halfWidth(a.x)) bad.push(`${sizeOf(d)}: ${a.name} is off her deck`);
         for (const b of things.slice(i + 1)) {
           const over = Math.min((a.l + b.l) / 2 - Math.abs(a.x - b.x), (a.w + b.w) / 2 - Math.abs(a.y - b.y));
           if (over > 0.15 && !(a.name === 'wheel' && b.name === 'helmsman')) bad.push(`${sizeOf(d)}: ${a.name} on ${b.name} by ${over.toFixed(1)}`);
+        }
+      }
+    }
+    return bad;
+  },
+
+  /** The furniture on her deck lies on her boards, and on nothing she's worked by (one piece may lie on another). */
+  'V6 her gear lies clear': (hull) => {
+    const bad = [];
+    for (const d of builds(hull)) {
+      const P = deriveStats(d).plan;
+      const gear = gearBoxes(P);
+      const works = fittings(P);
+      for (const g of gear) {
+        const hw = Math.min(P.halfWidth(g.x - g.l / 2), P.halfWidth(g.x + g.l / 2));
+        if (Math.abs(g.y) + g.w / 2 > hw - 0.3) bad.push(`${sizeOf(d)}: ${g.name} is over her rail`);
+        for (const b of works) {
+          const over = Math.min((g.l + b.l) / 2 - Math.abs(g.x - b.x), (g.w + b.w) / 2 - Math.abs(g.y - b.y));
+          if (over > 0.25) bad.push(`${sizeOf(d)}: ${g.name} on ${b.name} by ${over.toFixed(1)}`);
         }
       }
     }
@@ -418,10 +444,17 @@ const CHECKS = {
   /** The computer can sail and fight her against her own like without a fault. */
   'B19 the computer handles her': (hull, d) => {
     let moved = 0;
-    const [a, b] = [build(d), build(d, { team: 'enemy', y: 120, heading: Math.PI, idBase: 200 })];
-    fight([a, b], 25, () => { moved = Math.max(moved, Math.hypot(a.x, a.y)); });
+    let turned = 0;
+    // Her own kind to fight; but a ship that seeks no fight may lie quiet by another such, so a frigate to run from.
+    const foe = HULLS[hull].role ? designOf('frigate') : d;
+    const [a, b] = [build(d), build(foe, { team: 'enemy', y: 120, heading: Math.PI, idBase: 200 })];
+    fight([a, b], 25, () => {
+      moved = Math.max(moved, Math.hypot(a.x, a.y));
+      turned = Math.max(turned, Math.abs(wrapAngle(a.heading)));
+    });
     if (![a.x, a.y, a.speed, a.heading, b.x, b.y].every(Number.isFinite)) return ['her position came out as nonsense'];
-    return moved > a.plan.length * 0.5 ? [] : ['she never got under way'];
+    if (!(moved > a.plan.length * 0.5)) return ['she never got under way'];
+    return turned > 0.05 ? [] : ['she was never steered'];
   },
 };
 
@@ -431,7 +464,7 @@ function fight(ships, turns, each = null, seen = null) {
   sail(ships, turns, (s) => {
     const foe = ships.find((o) => o !== s && o.alive);
     if (!foe) return null;
-    planEnemyMove(s, foe, { ships, combat });
+    s.command = planEnemyMove(s, foe, { ships, boats: combat.boarding.boats }) ?? s.command;
     each?.();
     return null;
   }, combat, seen);
@@ -490,6 +523,8 @@ if (hulls.length > 1) {
     const deg = (a) => `${Math.round((a * 180) / Math.PI)}°`;
     console.log(`\n${HULLS[hull].name}: speed ${f1(st.maxSpeed)}, gathers ${f1(st.accel)}, turns ${deg(st.turnAtMinSpeed)}/${deg(st.turnAtMaxSpeed)}, `
       + `hold ${Math.round(st.hold)}, berths ${st.berths}, hands ${st.hands}, mass ${st.mass.toFixed(2)}`);
+    const trial = [...new Set((HULLS[hull].gear ?? []).map(([name]) => name).filter((name) => PIECES[name]?.trial))];
+    if (trial.length) console.log(`  note Gear the owner hasn't yet passed (SHIP-ART.md, section 5): ${trial.join(', ')}`);
     for (const [name, check] of Object.entries(CHECKS)) {
       dice = 1;
       let bad;

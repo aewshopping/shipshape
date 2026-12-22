@@ -47,7 +47,7 @@ What each `HULLS` field drives:
 | `hold`, `ballast`, `berths` | How long she takes to fill; weight carried low; room for men |
 | `draught` | Which painted line she grounds at: `shallow`, `middling` or `deep` |
 | `role` | How the computer sails her if she's no man-of-war (`boat`, `fishing`, `merchant`); a fighting ship has none |
-| `nets`, `canvas` | Looks only: gear on her deck, the ramp of her sails |
+| `gear`, `canvas` | Looks only: the furniture on her deck (from the kit, `SHIP-ART.md`), the ramp of her sails |
 | `start` | The design she's offered as |
 
 ---
@@ -56,8 +56,9 @@ What each `HULLS` field drives:
 
 ### Ask the owner for what's missing
 
-The owner should have settled both **how she looks** and **the part she plays**. Go through this list before you write
-any code. Whatever the request, the game or plain history doesn't answer, ask, all in one go.
+Both **how she looks** and **the part she plays** must be settled with the owner before you write any code. Go through
+this list. Take what you can from the request, from the game and from what such ships were really like, propose the rest,
+and send it all in one go, as the brief below.
 
 | | What you need to know |
 | --- | --- |
@@ -74,12 +75,20 @@ any code. Whatever the request, the game or plain history doesn't answer, ask, a
 | | How the computer should sail her |
 | | Anything she can do that no ship does now |
 
-* **Bring a suggestion with each question.** Say what you'd do and why, so the owner can just agree: "I'd give her two
-  masts and light guns, so she's quicker than the brig but loses to her close to. Is that what you had in mind?"
+* **Fill in the brief yourself, and let the owner correct it.** One line from the owner ("add a xebec") is enough to begin. Look
+  up what such ships were, fill in the whole brief below as you'd build her, and mark the few points you're least sure of.
 * **Don't ask what you can settle yourself**: field values, where a pump goes, exact numbers. Choose, and say so at the end.
-* **Don't guess at her looks or her part.** Those are the owner's. If the request is only a name ("add a xebec"),
-  come back with a short sketch in words of both and get a yes before you build.
+* **Get a yes to her looks and her part before you build.** Those are the owner's to decide, not yours.
 * If two things asked for can't both be had (see **What the model can't do**, in section 4), say so now.
+
+The brief to send, short enough to read on a phone:
+
+> **Xebec.** A fast, low corsair with three slanting lateen sails.
+> **Looks:** 24 long, between sloop and brig. Narrow, with a sharp overhanging bow. Bold feature: the three tall lateens.
+> **Part:** catches anything smaller, and boards. **Better than the brig** at speed and close to the wind; **worse** in a gun duel.
+> **Guns and crew:** 8 light guns, 45 hands. **Sailed by the computer** as a man-of-war.
+> **Not sure:** should she have oars as well? I'd leave them off, to keep her unlike the galley.
+> Shall I go ahead, or what would you change?
 
 ### Which kind of job is it?
 
@@ -88,7 +97,7 @@ Take the lowest row that will do, and if it's one of the last two, tell the owne
 | Job | Examples | What it takes |
 | --- | --- | --- |
 | **Data only** | A schooner, a corvette, a bigger merchantman | A `HULLS` entry, perhaps with her own `lines`, `helmAt`, `pumpsAt`, `decks` |
-| **New gear, for looks** | The trawler's nets | The above, a flag passed from the hull to her plan, and a painter like `gearAt` called from `deckAt` |
+| **New gear, for looks** | A boat on deck, hen coops, a trawl | The above, and `gear` from the kit; a new piece is drawn in the kit (`js/deckGear.js`, `SHIP-ART.md`) |
 | **A new rig** | A junk's battens, square and lateen together | A `RIGS` entry and its shape in `rigAt`, `spreadOf`, `sailSpan`, `bracesOf`, `rigParts` and `cellsOf` (`sprites.js`), and her burning sails (`fireArt.js`) |
 | **A new mechanic** | Stern guns, a mortar, paddles | Rules for both sides, the AI, crew orders, README. Follow `CLAUDE.md`'s checklists; the shipyard comes last |
 | **A new form of hull** | Two hulls side by side, a round raft | Changes to what a hull is: see **What the model can't do**, in section 4 |
@@ -108,25 +117,31 @@ Start once the owner has answered what you had to ask (section 2).
    her length, so they move with it.
 3. **Give her `lines`** if she isn't frigate-shaped: `stern` and `stem` (which should span her `length`), `transom`,
    `run`, `beam` (half her breadth), `shoulder` and `fine` (higher is fuller in the bow). Keep her convex.
-4. **Run `node lab/ship-check.mjs <hull>`** and put right what fails. Look at her printed stats beside the others'.
-5. **Look at her**: serve the folder and open `lab/ships.html?hull=<hull>`, then again with `&night=1` and at her
+4. **Show the owner two or three rough versions**, before any fine work. Enter each as a hull of its own for now (`xebecA`,
+   `xebecB`), really different in shape, sails or bold feature, and furnished only from the kit. Go once round section 4
+   of `SHIP-ART.md` with them, then send `node lab/snap.cjs "beside.html?hulls=xebecA,xebecB,<nearest hull>" pick.png` and ask which, and
+   what to change. Then take the others out of `HULLS`. Skip this only if the owner has said just how she's to look.
+5. **Run `node lab/ship-check.mjs <hull>`** and put right what fails. Look at her printed stats beside the others'.
+6. **Look at her**: `node lab/snap.cjs "ships.html?hull=<hull>" her.png` takes the whole page's picture. Then again with `&night=1` and at her
    shortest and longest (`&extra=-2`, `&extra=2`). Go down the visual checks. Fix the plan before the painter: most
    things that look wrong are in the wrong place.
-6. **Paint what's hers alone.** Use the ramps in `palette.js` through `ink`, never fixed colours; no half-transparent
-   pixels; light from `sx, sy`. Draw it in her baked picture, not each frame.
-7. **Teach the rest of the game about her**, where it needs telling:
+7. **Furnish and paint her** by `SHIP-ART.md`: from the kit first, new pieces drawn in the kit, and at least twice round its
+   looking and improving (section 4 there).
+8. **Teach the rest of the game about her**, where it needs telling:
    * `picker.js` lists her by itself, in `HULLS`' order; add a line to its `notes` if she breaks a usual rule.
    * `ui.js` makes her plural by adding an s, unless you give it another.
    * `ai.js`: a `role` if she shouldn't seek a fight, and any new gear.
    * `README.md`: her row in **Ships**, and the classes named by draught in **The island**.
    * `CLAUDE.md`: only new fields or behaviour, and her place in the rough balance.
-8. **Sail her in the real game**, for the checks marked *game*, on a phone's screen (390×664 and 360×640) too.
-9. **Weigh her**: 20 or more AI duels against her own kind, the hulls either side of her and the frigate. A mirror duel
-   should come out even. Record what you find with the rest in `CLAUDE.md`.
-10. **Compare the fingerprints.** Every hull you didn't mean to change must be the same as before.
-11. **Put right whatever fails**, then run the checks again: a fix often upsets another check. Mend the ship, not the
+9. **Sail her in the real game**, for the checks marked *game*, on a phone's screen (390×664 and 360×640) too.
+10. **Weigh her**: `node lab/ship-duels.mjs <hull>` has the computer fight her against every armed hull and her own kind, 20
+   duels each, and marks what's worth a look (a rout by a ship of her own size, too many undecided). Run it again with `--wind`. Set
+   her right by her form and her guns, not the rules. A bigger ship nearly always wins, and may. Record what you find with the rest in `CLAUDE.md`.
+11. **Compare the fingerprints.** Every hull you didn't mean to change must be the same as before.
+12. **Put right whatever fails**, then run the checks again: a fix often upsets another check. Mend the ship, not the
     check; change a check only if it's wrong, and say that you did.
-12. **Tell the owner she's ready**, with pictures of her, what you chose for yourself, and *only* the checks you
+13. **Tell the owner she's ready**: one picture of her beside her nearest rivals (`beside.html`), a line on how she fights and
+    whom she beats, any new pieces of furniture to pass (`SHIP-ART.md`, section 5), what you chose for yourself, and *only* the checks you
     couldn't put right or couldn't make: what's wrong, what you tried, and what you'd suggest. Don't go through the ones
     that passed.
 
@@ -176,7 +191,7 @@ Start once the owner has answered what you had to ask (section 2).
 ## 5. The trials
 
 Every new hull, or change to one, goes through all of these. Put right what fails, and tell the owner only of what you
-can't (steps 11 and 12). They're written to be judged by a person or an agent looking at
+can't (steps 12 and 13). They're written to be judged by a person or an agent looking at
 her; the mark says where to look.
 
 * ***script***: `node lab/ship-check.mjs <hull>` decides it, at every length and number of guns where that matters
@@ -235,7 +250,7 @@ the checks it doesn't make. If a new hull has a feature nothing here tests, add 
 | B16 | She sends hands across and takes them in up to her berths, and sails as a prize for the other side | game |
 | B17 | Ordered burnt, she's always lost; a small fire is put out | script |
 | B18 | She takes the ground at the painted line for her draught, and can work off again | game |
-| B19 | The computer handles her: she gets under way, plays her part, and a duel with her own kind is even | script for the first; AI duels |
+| B19 | The computer handles her: she gets under way, plays her part, and a duel with her own kind is even | script for the first; `lab/ship-duels.mjs` |
 | B20 | Her card in the shipyard and her condition panel fit a 360×640 screen, her guns inside the outline | game |
 
 ### Known faults

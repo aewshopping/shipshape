@@ -213,7 +213,8 @@ export const SLIDE = Object.freeze({ weight: 'extraHeavy', flank: 'heavy', arcHa
  * her masts; `decks`, where her quarterdeck ends and her forecastle begins (each a share of her length from her
  * middle) if not where the frigate's would, to keep their ladders clear of her guns and grating; `berths`, her fixed berths if not `SHIPYARD.berths`; `hold`, her hold against her deck's area (a
  * merchantman's is deep); `ballast`, the weight (in frigates) of what she carries low amidships besides her guns,
- * crew and spars (cargo, fish, ballast); `nets`, a fishing boat's nets, carried heaped and draped about her; `canvas`, the
+ * crew and spars (cargo, fish, ballast); `gear`, the furniture about her deck, only for looks (each `[piece, x, y, options]`,
+ * from the kit in deckGear.js); `canvas`, the
  * ramp of her sails if not her side's (`SAIL_RAMP`, sprites.js), as a fisherman's tanned; and `role`, what the computer
  * captain makes of her when she's no man-of-war: a `boat` lies quiet and pulls away from trouble, a `fishing` boat
  * trawls her ground until an enemy comes near, a `merchant` holds her course on passage (ai.js).
@@ -223,6 +224,12 @@ const SQUARE_RIG = Object.freeze([
   mast('Foremast', 7.5 / 34, 0.36, 0.45, 6.1),
   mast('Mainmast', -1 / 34, 0.42, 0.2, 7),
   mast('Mizzen', -9.5 / 34, 0.22, 0.35, 5.2),
+]);
+/** The trawler's gear: her beam trawl to starboard, the cod end on her port quarter, pots and their buoy on her port bow, the catch between. */
+const TRAWLER_GEAR = Object.freeze([
+  ['trawl', 0.07, 0, { long: 0.42 }], ['net', -0.18, -0.6], ['pots', 0.39, -0.05], ['buoy', 0.17, -0.6],
+  ['coil', 0.131, 0.49], ['capstan', 0.215, 0.47], ['fishbox', -0.132, 0.47], ['fishbox', -0.07, 0.47],
+  ['basket', -0.035, -0.62], ['basket', 0.025, -0.68], ['basket', -0.005, -0.4],
 ]);
 export const HULLS = Object.freeze({
   sloop: Object.freeze({
@@ -266,7 +273,7 @@ export const HULLS = Object.freeze({
   trawler: Object.freeze({
     draught: 'middling', name: 'Trawler', length: 19, beam: 7.8,
     masts: Object.freeze([mast('Mainmast', 0.1, 0.28, 0.6, 3.6), mast('Mizzen', -0.24, 0.12, 0.4, 2.2)]), rig: 'fore',
-    pumps: 1, ports: 0, flush: true, top: 4, helmAt: -0.365, pumpsAt: Object.freeze([Object.freeze([-0.225, 0.44, 0])]), nets: true, canvas: 'tan', ballast: 0.2, role: 'fishing',
+    pumps: 1, ports: 0, flush: true, top: 4, helmAt: -0.365, pumpsAt: Object.freeze([Object.freeze([-0.225, 0.44, 0])]), gear: TRAWLER_GEAR, canvas: 'tan', ballast: 0.2, role: 'fishing',
     lines: Object.freeze({ stern: -8.9, transom: 2.9, run: 3.2, beam: 3.9, shoulder: 2.4, stem: 9.8, fine: 4.2 }),
     start: Object.freeze({ crew: 8 }),
   }),

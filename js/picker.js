@@ -296,7 +296,7 @@ function notes(d, st, wind) {
     : `${armed}. Turns ${Math.round(st.turnAtMinSpeed * DEG)}° a turn at her slowest, ${fast}° at full speed.`);
   if (st.sailSpeed && st.oarSpeed) out.push(`Under sail ${st.sailSpeed.toFixed(1)}, under oars ${st.oarSpeed.toFixed(1)}.`);
   if (h.open) out.push('An open boat: no pump, so her hands bail, and no helm: she steers by her oars.');
-  if (h.nets) out.push('A fishing boat: broad and bluff, built to carry her nets and catch, not to sail fast.');
+  if (h.role === 'fishing') out.push('A fishing boat: broad and bluff, built to carry her nets and catch, not to sail fast.');
   if (h.role === 'merchant') out.push('A merchantman: a deep hold and few hands.');
   if (wind) {
     const rig = st.rig;

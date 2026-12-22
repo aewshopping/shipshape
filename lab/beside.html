@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipshape lab: ships side by side</title>
+<style>
+  body { margin: 0; background: #0b2540; color: #e9edf5; font: 16px/1.4 system-ui, sans-serif; }
+  main { padding: 16px; display: grid; gap: 14px; }
+  h2 { margin: 0 0 6px; font-size: 21px; color: #ffd166; }
+  .pics { display: flex; gap: 10px; flex-wrap: wrap; }
+  figure { margin: 0; }
+  figcaption { color: #a7b0c4; font-size: 15px; }
+  canvas { display: block; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<main id="out"></main>
+<script type="module">
+// A few ships side by side, to show the owner: the rough versions of a new one, for the owner to pick from, or the
+// finished ship by her nearest rivals (PLANS/ship-types.md, section 3).
+//
+//   lab/beside.html?hulls=xebecA,xebecB,brig&night=1
+//
+// Each has a row: her deck with her masts out of her, and under sail. Then all of them to scale.
+import { HULLS } from '../js/config.js';
+import { relight } from '../js/palette.js';
+import { designOf, fit, deriveStats } from '../js/shipyard.js';
+import { build, picture, head, bare } from './slip.js';
+
+const q = new URLSearchParams(location.search);
+relight(q.get('night') === '1' ? 'night' : 'day');
+const asked = (q.get('hulls') ?? Object.keys(HULLS).join()).split(',');
+const hulls = asked.filter((h) => HULLS[h]);
+const missing = asked.filter((h) => !HULLS[h]);
+if (missing.length) head(`No such hull: ${missing.join(', ')}`);
+
+for (const h of hulls) {
+  const d = fit(designOf(h));
+  const st = deriveStats(d);
+  const guns = (d.guns ?? 0) + st.plan.bowGuns.length;
+  head(`${HULLS[h].name}${hulls.some((o) => o !== h && HULLS[o].name === HULLS[h].name) ? ` (${h})` : ''}: ${Math.round(st.length)} long, `
+    + `${guns} gun${guns === 1 ? '' : 's'}, ${d.crew} hands, speed ${st.maxSpeed.toFixed(0)}`);
+  picture('Her deck', [bare(build(d, { crew: false }))], { d: 3 });
+  picture('Under sail', [build(d)], { d: 3 });
+}
+
+head('To scale, as the map shows them');
+let x = 0;
+const line = hulls.map((h) => {
+  const s = build(fit(designOf(h)), { heading: -Math.PI / 2 });
+  const half = Math.max(s.plan.beam / 2 + (s.plan.benches.length ? 5 : 0), ...s.plan.masts.map((m) => 1.7 * m.yard)) + 1;
+  x += half;
+  s.x = x;
+  x += half;
+  return s;
+});
+for (const s of line) s.x -= x / 2;
+picture(hulls.map((h) => HULLS[h].name).join(', '), line, { w: x + 6, h: Math.max(...line.map((s) => s.plan.length)) + 14, d: 2 });
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

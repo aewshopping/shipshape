@@ -249,7 +249,7 @@ export function planOf(design) {
     wheel: h.helm !== false,
     helmAt: h.helmAt == null ? null : h.helmAt * L,
     decksAt: h.decks ? h.decks.map((x) => x * L) : null,
-    nets: !!h.nets,
+    gear: h.gear ?? [],
     canvas: h.canvas ?? null,
   });
   PLANS.set(key, plan);

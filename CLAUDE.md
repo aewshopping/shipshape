@@ -38,7 +38,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -539,11 +539,11 @@ code is expected to match it.
   `#colours`, `drawLight`), `helm: false` (`plan.wheel` false), `pumps: 0`, `ports: 0` (no guns, however long she's
   built: `portsOf`), with her own `bench` length, `longest`, fixed `berths`, a deep `hold` (× her deck's area) and
   `ballast` (mass carried low amidships, cargo or fish). The condition panel lists only the duties she has the gear for
-  (`shownDuties`). A hull with `nets` (`plan.nets`, the trawler: bluff lines of her own, broad for her length) is
-  painted with a fisherman's gear in her deck picture (`gearAt`, `GEAR` in `sprites.js`: a beam trawl along her
-  starboard rail, its net hung over her side with floats on its hem, the cod end heaped on her port quarter, baskets of
-  fish, lobster pots stacked on her port bow and their buoy; to starboard, inboard of the beam, boxes of fish, the
-  warp coiled down and the capstan); it's only for the look of her, with no order to use it. A hull's `helmAt` (a
+  (`shownDuties`). **Deck furniture** is a hull's
+  `gear` (`plan.gear`, a list of `[piece, x, y, options]`), painted into her deck picture by `gearAt` from the kit in
+  `deckGear.js` (`PIECES`), which every hull draws on; it's only for the look of her, and no rule reads it. The trawler
+  (bluff lines of her own, broad for her length) carries a fisherman's. Read `SHIP-ART.md` before drawing a ship or a
+  piece: a new piece always goes in the kit, `trial` until the owner passes it. A hull's `helmAt` (a
   share of her length, as a mast's `x`) and `pumpsAt` set her wheel and pumps where her masts leave room for them (the
   trawler's mizzen stands just forward of her binnacle, her pump to starboard beside it): no mast may stand over a
   wheel, binnacle, helmsman or pump, nor the helmsman right at her taffrail, at any length she's built. Its `decks`
@@ -776,8 +776,11 @@ code is expected to match it.
 
 * **A new kind of ship, or a change to one:** follow `PLANS/ship-types.md` (its steps, its traps, and its 20 visual and
   20 behavioural checks). First ask the owner for anything missing about how she looks or the part she plays, with a
-  suggestion for each. Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, put right what
-  fails, and tell the owner only of the checks you couldn't put right or couldn't make. With `--seeded` before and after, the script shows the other hulls unchanged.
+  suggestion for each. Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, weigh her with
+  `node lab/ship-duels.mjs <hull>`, put right what fails, and tell the owner only of the checks you couldn't put right or couldn't make. With `--seeded` before and after, the script shows the other hulls unchanged.
+* **New deck furniture, or any drawing on a ship:** follow `SHIP-ART.md`. Draw a piece in `PIECES` (`deckGear.js`), see it with
+  `node lab/snap.cjs gear.html <file.png>`, and once the owner accepts it take off its `trial` so it's kept for every ship to come;
+  if it's turned down, delete it and note why there.
 * **A new kind of shot:** `AMMO` in `config.js`, how it hits in `shipboard.js` (`shotHit`, rigging), how it flies in
   `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
   (`.ammo-btn.<kind>`), the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
@@ -846,8 +849,7 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      and the gunboat nearly always, the galley the sloop about 17 in 20 (often by boarding; about 13 in 20 before
      her many hands could start across by the ropes from 10 units off, `GRAPPLE.cross`) and the gunboat 9 in 10, and
      the sloop the gunboat about 5 in 10 to the gunboat's 3.5 (since rams weigh the ships, the lighter gunboat's
-     ram tells less; before, the gunboat had it about 5 to 3.5; measured again lately,
-     from 130 units apart, the gunboat won 58 of 60). Since a ship no longer strikes for want of
+     ram tells less; before, the gunboat had it about 5 to 3.5). Since a ship no longer strikes for want of
      guns, an unarmed gunboat runs from an armed one for the edge of the map: about 1 gunboat duel in 7 ends with one
      getting clear away. The AI never escapes by mistake (no man-of-war got away in 30 frigate and 40 gunboat
      duels with guns still mounted).
