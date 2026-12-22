@@ -36,6 +36,14 @@ function grain(ctx, s) {
  */
 const SPECK = 0.4;
 
+/**
+ * A shell's column of water is great squares of white, right from far off but bricks close to: with the glass nearer
+ * than `from` (CSS pixels a unit) its drops are drawn finer, by this power of how much nearer, and as many more of
+ * them (`near`), seen only then, fill it out.
+ */
+const FINE = { from: 1.6, power: 0.8 };
+const fineness = (s) => Math.min(1, FINE.from / s) ** FINE.power;
+
 /** Whether a particle at screen point `at`, reaching `reach` pixels from it, lies wholly off the screen. */
 function offScreen(cam, at, reach) {
   return at.x < -reach || at.y < -reach || at.x > cam.w + reach || at.y > cam.h + reach;
@@ -97,7 +105,8 @@ export class Effects {
    * anything else is in the air. `cols` are the colours it passes through as
    * it ages; sizes are world units across, from `size` to `endSize`. A
    * `smoke` puff swells, then thins away, and drifts on the `wind`. A negative
-   * `age` holds it back, unseen, for that many seconds.
+   * `age` holds it back, unseen, for that many seconds. One that's `fine` is drawn smaller close to (`FINE`), and one
+   * that's `near` is only seen there.
    */
   emit(p) {
     const q = {
@@ -201,19 +210,19 @@ export class Effects {
     this.splash(x, y);
     const w = -PLUME_WAIT;
     // The dome of white water shouldering up, and the rings running out from it.
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 44; i++) {
       const a = (i / 22) * TAU;
-      const sp = rand(7, 11);
-      this.emit({ kind: 'foam', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 1.8, age: w, life: rand(1.3, 2.4), size: rand(3, 5), endSize: 1.6, cols: FOAM });
+      const sp = i < 22 ? rand(7, 11) : rand(3, 11);
+      this.emit({ kind: 'foam', fine: true, near: i >= 22, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 1.8, age: w, life: rand(1.3, 2.4), size: rand(3, 5), endSize: 1.6, cols: FOAM });
     }
     for (const [late, end] of [[0, 18], [0.2, 26]]) this.emit({ kind: 'ring', x, y, age: w - late, life: 1.7, size: 4, endSize: end, cols: FOAM });
     // The column: the higher water leaves first and fastest up the middle, the skirts of it flung wide.
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 210; i++) {
       const a = Math.random() * TAU;
-      const core = i < 46;
+      const core = i % 70 < 46;
       const r = core ? rand(0, 2) : rand(4, 10);
       this.emit({
-        kind: 'drop', x: x + Math.cos(a) * 0.6, y: y + Math.sin(a) * 0.6, z: 0.3, vx: Math.cos(a) * r, vy: Math.sin(a) * r, vz: core ? rand(20, 58) : rand(14, 28),
+        kind: 'drop', fine: true, near: i >= 70, x: x + Math.cos(a) * 0.6, y: y + Math.sin(a) * 0.6, z: 0.3, vx: Math.cos(a) * r, vy: Math.sin(a) * r, vz: core ? rand(20, 58) : rand(14, 28),
         age: w - (core ? rand(0, 0.25) : 0), life: rand(1.8, 2.8), size: core ? rand(3.5, 6.5) : rand(2, 3.4), endSize: 1.6, cols: SPRAY, gravity: 40,
       });
     }
@@ -394,8 +403,9 @@ export class Effects {
   drawSurface(ctx, cam) {
     const { art, p } = grain(ctx, cam.scale);
     const dev = snapper(ctx);
+    const fine = fineness(cam.scale);
     for (const q of this.surface) {
-      if (q.age < 0) continue;
+      if (q.age < 0 || (q.near && fine === 1)) continue;
       const t = q.age / q.life;
       const at = cam.toScreen(q.x, q.y);
       const size = q.size + (q.endSize - q.size) * t;
@@ -412,7 +422,7 @@ export class Effects {
         }
         continue;
       }
-      const n = Math.max(1, Math.round(size * art * SPECK));
+      const n = Math.max(1, Math.round(size * art * SPECK * (q.fine ? fine : 1)));
       ctx.fillRect(dev(at.x - (n * p) / 2), dev(at.y - (n * p) / 2), dev(n * p), dev(n * p));
     }
   }
@@ -449,11 +459,12 @@ export class Effects {
     const { art, p } = grain(ctx, cam.scale);
     bake();
     const dev = snapper(ctx);
+    const fine = fineness(cam.scale);
     this.#drawBalls(ctx, cam, art, p, dev);
     // Smoke under the flame and spray, so a fresh flash shows through its own smoke.
     for (const pass of [true, false]) {
       for (const q of this.air) {
-        if (!!q.smoke !== pass || q.age < 0) continue;
+        if (!!q.smoke !== pass || q.age < 0 || (q.near && fine === 1)) continue;
         const t = q.age / q.life;
         let size;
         if (q.smoke) {
@@ -464,7 +475,7 @@ export class Effects {
         }
         const ci = Math.min(q.cols.length - 1, Math.floor(t * q.cols.length));
         const at = cam.toScreen(q.x, q.y - q.z * LIFT);
-        const n = Math.max(1, Math.round(size * art * (q.smoke ? 1 : SPECK)));
+        const n = Math.max(1, Math.round(size * art * (q.smoke ? 1 : q.fine ? SPECK * fine : SPECK)));
         if (offScreen(cam, at, (n + 2) * p)) continue;
         if (q.kind === 'chip' || q.kind === 'rag') {
           // A splinter (a short stick) or a scrap of canvas, tumbling end over end.

@@ -763,6 +763,17 @@ export class Shipboard {
     }
   }
 
+  /** A ship near by blows up: each man on her deck takes his chance, `chance(x, y)` for where he stands. How many it kills. */
+  blastMen(chance) {
+    let killed = 0;
+    for (const c of this.onDeck()) {
+      if (!c.alive || c.crossing || Math.random() >= chance(c.x, c.y)) continue;
+      this.#kill(c);
+      killed++;
+    }
+    return killed;
+  }
+
   /** Damage to the rammer's own bow, or to either ship in a scrape. */
   stove(lx, ly, leak) {
     const p = this.#clampToHull(lx, ly);

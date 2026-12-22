@@ -1594,26 +1594,20 @@ export class Game {
     this.idle = Infinity;
   }
 
-  /** Every ship that can be put on show: the player's side's, in the order of her card's tabs, then the enemy's. */
-  #showable() {
-    const list = [];
-    for (const team of ['player', 'enemy']) {
-      const tabs = this.tabShips[team];
-      for (const s of tabs.length ? tabs : [this.#featured(team)]) {
-        if (s && !this.#unseen(s) && !this.views[this.ships.indexOf(s)]?.gone) list.push(s);
-      }
-    }
-    return list;
+  /** Every ship of a side's that can be put on show, in the order of its card's tabs. */
+  #showable(team) {
+    const tabs = this.tabShips[team];
+    return (tabs.length ? tabs : [this.#featured(team)]).filter((s) => s && !this.#unseen(s) && !this.views[this.ships.indexOf(s)]?.gone);
   }
 
   /**
-   * The condition panel's arrows: on to the next ship (`by` 1) or back to the one before (-1), round and round both
-   * sides' ships. She's chosen as by her tab (taken in hand, if she's one of the planning captain's own), but the
+   * The condition panel's arrows: on to the next ship (`by` 1) or back to the one before (-1), round and round the
+   * ships of the side now on show. She's chosen as by her tab (taken in hand, if she's one of the planning captain's own), but the
    * glass stays where it is.
    */
   #stepShip(by) {
     if (this.phase === 'title' || this.curtain) return;
-    const list = this.#showable();
+    const list = this.#showable(this.deck.team);
     if (list.length < 2) return;
     const at = list.indexOf(this.#featured(this.deck.team));
     const ship = list[(at + by + list.length) % list.length];
@@ -2693,6 +2687,9 @@ export class Game {
           // Her magazine goes up. What it does to the ships about her is told by `blasted` and `debris`.
           this.fireworks.explode(e.ship, view?.art.scorch, (n) => this.rig.shake(n));
           this.audio.explosion(e.size);
+          break;
+        case 'felled': // men cut down on a deck near by; in a boat (`ship` null) there's no card to tell it on
+          if (e.ship) this.#note(e);
           break;
         case 'blasted':
           view?.hit();

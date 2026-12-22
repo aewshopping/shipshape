@@ -8,7 +8,7 @@ import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, RAM, AMMO, CREW, H
 import { arcTarget } from './ship.js';
 import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
-import { burst, damped } from './fire.js';
+import { burst, damped, debrisReach } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 import { Boarding, handsAtHome } from './boarding.js';
 
@@ -134,7 +134,7 @@ function toWorld(ship, lx, ly) {
 /**
  * Two ships meeting dead: along the line of the blow (`normal`, a unit vector
  * either way along it) both hulls come to the same speed, the mean of the two
- * weighed by each one's mass, as momentum is kept. Two equal ships head to head
+ * weighed by each one's mass (`footing`: one aground hardly budges), as momentum is kept. Two equal ships head to head
  * both stop; driven into an equal's side, the rammer keeps half her way and
  * shoves her victim bodily aside with the other half; a ship of the line driven
  * into a gunboat hardly feels it, and the gunboat is flung aside. A ship's speed
@@ -148,8 +148,8 @@ function shareMomentum(a, b, normal) {
   const vb = vel(b);
   const an = va.x * normal.x + va.y * normal.y;
   const bn = vb.x * normal.x + vb.y * normal.y;
-  const total = a.mass + b.mass;
-  const mean = an * (a.mass / total) + bn * (b.mass / total);
+  const total = a.footing + b.footing;
+  const mean = an * (a.footing / total) + bn * (b.footing / total);
   for (const [s, vn] of [[a, an], [b, bn]]) bringTo(s, normal, mean - vn);
 }
 
@@ -175,16 +175,16 @@ function bringTo(s, normal, dv, adrift = false) {
 
 /**
  * Part two hulls that overlap, by the shortest push that does it, shared
- * between them as they weigh: half to each between equals, nearly all to a
+ * between them as they weigh (`footing`): half to each between equals, nearly all to a
  * boat against a ship of the line. Returns whether they had to be.
  */
 function parted(a, b) {
   const o = hullOverlap(a, b);
   if (!o) return false;
   const depth = o.depth + 0.05;
-  const total = a.mass + b.mass;
-  const sa = depth * (b.mass / total);
-  const sb = depth * (a.mass / total);
+  const total = a.footing + b.footing;
+  const sa = depth * (b.footing / total);
+  const sb = depth * (a.footing / total);
   a.x += o.normal.x * sa;
   a.y += o.normal.y * sa;
   b.x -= o.normal.x * sb;
@@ -230,7 +230,7 @@ export class Combat {
     this.aims = new Map(); // firing ship and her target -> [{ off, t }]: where her guns have lately aimed on her
     this.waiting = new Map(); // gun -> { target, since }: when it first bore on her but held for a fresh spot
     this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
-    this.ranged = new Map(); // a mortar's ship and her target -> { fix, v, x, y }: how well her gunners have his range (`#fixOn`)
+    this.ranged = new Map(); // a mortar's ship -> { target, fix, v, x, y }: the one enemy her gunners have been ranging on, and how well they have him (`#fixOn`)
     this.leapDue = 0; // seconds until fire may next leap from one ship to another
     this.beside = new Map(); // two ships' ids -> seconds they have lain close alongside, one of them afire
     this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
@@ -343,10 +343,11 @@ export class Combat {
   /**
    * How well her gunners have `target`'s range (0 not at all, 1 as well as they ever will): what the shells they've
    * thrown at him have taught them, less what's lost by his altering his way since the last, or their own ship moving.
+   * They keep the range of one mark at a time: a shell at another, and all they'd learnt of the first is lost.
    */
   #fixOn(ship, target) {
-    const m = this.ranged.get(`${ship.id}>${target.id}`);
-    if (!m) return 0;
+    const m = this.ranged.get(ship.id);
+    if (m?.target !== target.id) return 0;
     const v = target.velocity;
     return m.fix * Math.max(0, 1 - Math.hypot(v.x - m.v.x, v.y - m.v.y) / MORTAR.dodge)
       * Math.max(0, 1 - Math.hypot(ship.x - m.x, ship.y - m.y) / MORTAR.shift);
@@ -376,8 +377,8 @@ export class Combat {
     this.queue[this.queue.length - 1].spread = spread;
     // Where this one falls will teach them something, unless he's too brisk a mark.
     const fix = this.#fixOn(ship, target);
-    this.ranged.set(`${ship.id}>${target.id}`, {
-      fix: fix + (1 - fix) * MORTAR.learn * Math.max(0, 1 - target.speed / MORTAR.brisk), v: target.velocity, x: ship.x, y: ship.y,
+    this.ranged.set(ship.id, {
+      target: target.id, fix: fix + (1 - fix) * MORTAR.learn * Math.max(0, 1 - target.speed / MORTAR.brisk), v: target.velocity, x: ship.x, y: ship.y,
     });
   }
 
@@ -636,18 +637,29 @@ export class Combat {
    * comes down all about: each square of every deck within its reach takes its chance of being set alight, a good one
    * near by and hardly any at the edge. (What's seen falling is only for show: these rolls are what count.) A ship
    * close to her is stove in and flung away as if she'd been rammed by her, the two weighed against each other as in
-   * a ram.
+   * a ram. And the blast itself fells men in the open near her, on any deck or in a boat, the fewer the further off
+   * (`BLAST.kill`).
    */
   explode(s, ships) {
     const size = burst(s);
     const { killed, saved } = this.boarding.blowUp(s, ships, this.events);
     s.explode();
     this.events.push({ type: 'exploded', ship: s, x: s.x, y: s.y, size, killed, saved });
-    const reach = BLAST.debris * size;
+    const reach = debrisReach(s);
+    // How likely it is to kill a man in the open at a place, by how far that lies from her side.
+    const deadly = (x, y) => {
+      const l = toLocal(s, x, y);
+      const along = Math.max(s.plan.lines.stern, Math.min(s.plan.lines.stem, l.x));
+      const off = Math.hypot(l.x - along, Math.max(0, Math.abs(l.y) - s.plan.halfWidth(along)));
+      return BLAST.kill.find(([far]) => off < far * size)?.[1] ?? 0;
+    };
+    this.boarding.blastBoats(deadly, this.events);
     for (const o of ships) {
       if (o === s || o.sinking) continue;
       const gap = hullGap(s, o);
       if (gap.dist < BLAST.ram * size) this.#blasted(o, s, gap, 1 - gap.dist / (BLAST.ram * size));
+      const felled = o.board.blastMen((x, y) => { const w = toWorld(o, x, y); return deadly(w.x, w.y); });
+      if (felled) this.events.push({ type: 'felled', ship: o, by: s, killed: felled, x: o.x, y: o.y });
       if (Math.hypot(o.x - s.x, o.y - s.y) > reach + o.plan.length) continue;
       let fires = 0;
       for (const c of o.board.deckSquares()) {
@@ -714,7 +726,7 @@ export class Combat {
     const dy = gap.pb.y - gap.pa.y || o.y - by.y;
     const d = Math.hypot(dx, dy) || 1;
     const severity = BLAST.blow * force * o.giveTo(by);
-    const shove = BLAST.shove * force * o.giveTo(by);
+    const shove = BLAST.shove * force * (o.ground ? 1 / GROUND.hold : 1) * o.giveTo(by);
     if (!o.settled) {
       o.push.x += (dx / d) * shove;
       o.push.y += (dy / d) * shove;
@@ -998,7 +1010,7 @@ export class Combat {
   /**
    * Whether each ship's keel touches the bottom (`ship.ground`, `sounding`): the depth under her against her draught
    * (`DRAUGHT`). `Ship.step` then
-   * takes her way off and holds her (`GROUND`). Running onto it hard strains her seams; any fresh touch is an
+   * takes her way off and holds her, and other ships can hardly shift her (`GROUND`, `Ship.footing`). Running onto it hard strains her seams; any fresh touch is an
    * `aground` event.
    */
   #ground(ships) {
@@ -1107,7 +1119,12 @@ export class Combat {
         if (closing < RAM.minClosing) continue;
 
         const face = edgeFace(c.struck, c.edge);
-        const prow = c.point.lx > RAM.strikerBow * c.striker.plan.length / SHIP.length;
+        // Hulls lying side by side, or nearly, only grind along each other, however they come together: it takes
+        // a hull driven in at an angle (`RAM.bite`) to stove one in, and her bow to ram.
+        const bite = Math.sin(RAM.bite);
+        const square = (s) => Math.abs(s.forward.x * normal.x + s.forward.y * normal.y) >= bite;
+        const prow = square(striker) && c.point.lx > RAM.strikerBow * c.striker.plan.length / SHIP.length;
+        const holes = square(striker) || square(struck);
         const x = c.point.x;
         const y = c.point.y;
 
@@ -1140,7 +1157,7 @@ export class Combat {
           for (const s of [struck, striker]) {
             if (!s.alive) continue;
             const at = toLocal(s, x, y);
-            const res = s.board.stove(at.x, at.y, HOLD.ramLeak * (s === struck ? severity : recoil) * 0.3);
+            const res = s.board.stove(at.x, at.y, holes ? HOLD.ramLeak * (s === struck ? severity : recoil) * 0.3 : 0);
             this.events.push({ type: 'hit', ship: s, by: s === struck ? striker : struck, face: 'side', x, y, h: 3, scrape: true, vx: 0, vy: 0, ...res });
           }
         }

@@ -17,9 +17,12 @@ export const ISO = 0.35;    // how far up the screen a unit of height is drawn: 
 const CAST = 0.45;          // a shadow's length on the ground for each unit of height
 const TEX = 1;              // world units to a texel of the ground
 const EDGE = 0.3;           // share of a tone band blended into the next
-const SEEN = 0.3;
-/** The sounding line drawn for the captain plotting a course: its width in CSS pixels, gold (the aground course's), how faint, and its dashes. */
-const SOUNDING = Object.freeze({ width: 1.25, colour: '#ffcf5a', alpha: 0.55, dash: [5, 4] });           // most of the bottom's own colour seen through the shallowest water
+const SEEN = 0.3;           // most of the bottom's own colour seen through the shallowest water
+/**
+ * The sounding line drawn for the captain plotting a course, as plain as the firing arcs: each stroke's width in CSS
+ * pixels (the same however the glass is drawn), its colour and strength, a dark hairline under gold (the aground course's); and its dashes.
+ */
+const SOUNDING = Object.freeze({ strokes: [[4, 'rgb(20, 14, 9)', 0.35], [2, '#ffcf5a', 0.95]], dash: [8, 5] });
 const BUCKET = 24;          // world units a side of the squares the sprites are kept in
 const FAR_SPRITES = 0.25;   // screen pixels a pixel of art below which the trees, rocks and granite are left off
 
@@ -1086,16 +1089,13 @@ export class Land {
   }
 
   /**
-   * The line a ship drawing `draught` takes the ground on, round every island and shoal in sight: a faint dashed
+   * The line a ship drawing `draught` takes the ground on, round every island and shoal in sight: a dashed
    * gold, like a sounding pencilled on the chart, for the captain plotting her course (the course itself turns the
    * same gold where it crosses). Smooth, like the course and the arcs, not pixel art.
    */
   drawSoundings(ctx, cam, draught) {
     const box = viewBox(cam, 2);
     ctx.save();
-    ctx.lineWidth = SOUNDING.width;
-    ctx.strokeStyle = SOUNDING.colour;
-    ctx.globalAlpha = SOUNDING.alpha;
     ctx.setLineDash(SOUNDING.dash);
     ctx.lineJoin = 'round';
     for (const { dx, dy, survey } of this.isles) {
@@ -1111,7 +1111,12 @@ export class Land {
         ctx.moveTo(pts[0] * k + ox, pts[1] * k + oy);
         for (let m = 2; m < pts.length; m += 2) ctx.lineTo(pts[m] * k + ox, pts[m + 1] * k + oy);
       }
-      ctx.stroke();
+      for (const [width, colour, alpha] of SOUNDING.strokes) {
+        ctx.lineWidth = width;
+        ctx.strokeStyle = colour;
+        ctx.globalAlpha = alpha;
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }

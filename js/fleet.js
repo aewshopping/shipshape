@@ -12,7 +12,7 @@
 // the line's heading; from the next turn she follows on.
 
 import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
-import { commandFromUV, commandToward, followPath, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose } from './movement.js';
+import { commandFromUV, commandToward, followPath, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose, windowOn } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
 import { sounding } from './chart.js';
 import { clamp, clamp01, lerp, wrapAngle } from './util.js';
@@ -272,7 +272,7 @@ export class Line {
     if (cmd.path) return false;
     const pace = this.pace(f.wind == null ? null : f.heading + cmd.turn);
     if (cmd.v1 <= pace + 1e-6) return false;
-    const w = speedWindow(f);
+    const w = windowOn(f, f.heading + cmd.turn);
     const u = w.hi > w.lo ? clamp01((pace - w.lo) / (w.hi - w.lo)) : 0;
     f.command = commandFromUV(Math.min(cmd.u ?? 1, u), cmd.v ?? 0, f);
     return true;
@@ -388,7 +388,8 @@ function follow(ship, pts, from, at, way) {
   if (ship.wind != null && ship.topSpeedAt) {
     // No more way than she can make on the heading the line leads her to.
     const end = trackPose(track, ((v0 + v1) / 2) * TURN_TIME).heading;
-    v1 = Math.min(v1, Math.max(w.lo, ship.topSpeedAt(end) * (ship.pressing ? FLEET.press : 1)));
+    const into = windowOn(ship, end);
+    v1 = clamp(v1, into.lo, into.hi);
   }
   const cmd = { v0, v1, track };
   cmd.path = followPath(ship.pose, cmd, steerFactor(ship), ship.stats ?? SHIP);

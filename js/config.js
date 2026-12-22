@@ -46,7 +46,10 @@ export const DRAUGHT = Object.freeze({
  * share, never below `least`): lightening her (guns over, the hold pumped) brings her up, and so frees her sooner.
  */
 export const GROUND = Object.freeze({
-  brake: Object.freeze({ sand: 20, rock: 400 }), // speed lost a second for each share of her draught she's on it
+  touch: Object.freeze({ sand: 9, rock: 60 }),   // speed lost a second with any of her keel on it at all: enough to bring her up...
+  brake: Object.freeze({ sand: 40, rock: 400 }), // ...within a turn or so, and this much more for each share of her draught she's on it
+  hold: 100,            // on the bottom she moves for another ship's blow, line or shove as if she weighed this many times as much:
+                        // hardly at all, so nobody can shove or tow her over it
   least: Object.freeze({ sand: 0.25, rock: 0.1 }), // her freedom, however far on she's driven
   creep: 3,             // units a second she works off toward deeper water at, free...
   warp: 1,              // ...and the share of her slowest turning she warps her head round at, free
@@ -54,7 +57,7 @@ export const GROUND = Object.freeze({
   oars: 2,              // a ship that turns on her oars backs water and pushes off: this much freer
   hurt: 10,             // units a second: running onto sand faster than this strains her seams...
   sand: 0.1,            // ...opening this share of a ram's leak at full speed
-  pushDrag: 4,          // a shove dies away this fast a second while she's on the bottom
+  pushDrag: 12,         // a shove dies away this fast a second while she's on the bottom
   refloat: 0.9,         // settled, she floats again once pumped down to this share of her hold
 });
 
@@ -659,12 +662,16 @@ export const FIRE = Object.freeze({
 export const BLAST = Object.freeze({
   size: 0.35,           // the power of her weight against a frigate's that the explosion's size goes by
   survivors: 0.12,      // share of the men on her deck who live through it, to be picked up on a raft
-  debris: 62,           // units from her middle that burning wreckage falls
-  light: 0.075,         // chance that a square of deck near its middle is set alight by it, falling away...
+  debris: 62,           // units from her middle that burning wreckage falls: it's flung nearly as far from a small ship, so
+  wide: 0.4,            // ...it goes by this power of the explosion's size, for any smaller than a frigate's (`debrisReach`)
+  light: 0.12,          // chance that a square of deck near its middle is set alight by it, falling away...
   fade: 1.6,            // ...to nothing at the edge, by this power of the share of the way there left
   ram: 16,              // units from her side within which the blast stoves in another ship as a ram from her would...
   blow: 0.7,            // ...as hard, close alongside, as this share of a full-speed ram square into her side
   shove: 7,             // units a second a ship of her own weight alongside is flung away
+  // Men it kills outright on any deck or boat near her: each [units from her side, chance] in turn, for a frigate's
+  // explosion; the distances go by its size.
+  kill: Object.freeze([Object.freeze([5, 0.5]), Object.freeze([11, 0.25]), Object.freeze([18, 0.1])]),
 });
 
 /** A captain's order to scuttle his own ship: her sea cocks opened. */
@@ -813,6 +820,8 @@ export const RAM = {
   exponent: 1.6,
   minClosing: atPace(2), // slower than this is just a bump
   face: { side: 1.0, stern: 1.1, bow: 0.35 },
+  bite: 25 * DEG,       // a hull driven at a flatter angle than this to the side it meets (two ships side by side, whichever
+                        // way they head) only grinds along it, and holes nobody
   strikerBow: 8,        // a striking point further forward than this (local x) counts as the prow
   scrapeMult: 0.12,     // a hull side or stern striking something is only a scrape
   rammerShare: 0.12,    // fraction of the damage the rammer's own bow takes
@@ -924,6 +933,7 @@ export const TRANSFER = Object.freeze({
   boatLength: 7,        // her length, bow to stern
   boatBeam: 2.6,        // and her beam
   boatHeight: 1.4,      // shot lower than this over the water strikes her
+  besideGap: 0.5,       // units of water between her side and a boat lying alongside, or one that ships are passing
   arrive: 2,            // a boat this near a ship's hull comes alongside her
   strokes: 2.4,         // strokes of her oars a second, pulling hard (for the drawing: her speed is boatSpeed)
   // What shot does to a boat. A round shot stoves her in; chain shot (made for the rigging) seldom finds

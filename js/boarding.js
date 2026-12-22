@@ -118,8 +118,8 @@ function haul(a, pa, b, pb, rope, dt) {
   // How far round each iron sits from its ship's middle, across the line: what turns her.
   const ya = yields(a, nx, ny, (wa.x - a.x) * ny - (wa.y - a.y) * nx);
   const yb = yields(b, nx, ny, (wb.x - b.x) * ny - (wb.y - b.y) * nx);
-  const ga = a.giveTo(b);
-  const gb = b.giveTo(a);
+  const ga = a.yieldTo(b);
+  const gb = b.yieldTo(a);
   const k = (d - rope) / (ga * ya.give + gb * yb.give);
   const most = GRAPPLE.maxSwing * dt;
   const clamp = (x) => Math.max(-most, Math.min(most, x));
@@ -260,6 +260,7 @@ class Boat {
     this.returning = false; // pulling back to the ship she came from (or the nearest of her side)
     this.retarget = null;   // the ship her captain has sent her to instead, to be taken up at her next stroke
     this.orders = { to: null }; // ...or will, as the ships sail (given while he plans)
+    this.beside = null;      // the ship she's hauling herself alongside of, to lie to there
     this.stroke = Math.random(); // where the oars are in their stroke, for the drawing
   }
 
@@ -584,10 +585,11 @@ export class Boarding {
       // Hauled gently together, too slowly for a blow: alongside, as if they'd touched.
       if (!link.alongside && gap.dist <= GRAPPLE.rest + 0.5 && rel < RAM.minClosing) link.alongside = true;
       // The way the two ships make together, as one: each one's own way weighed by her mass
-      // (half each between equals; a ship of the line carries a gunboat along at nearly her own).
-      const total = la.mass + lb.mass;
-      const wa = la.mass / total;
-      const wb = lb.mass / total;
+      // (half each between equals; a ship of the line carries a gunboat along at nearly her own; one
+      // aground all but stops them both).
+      const total = la.footing + lb.footing;
+      const wa = la.footing / total;
+      const wb = lb.footing / total;
       link.vel = {
         x: la.ownSpeed * Math.cos(la.heading) * wa + lb.ownSpeed * Math.cos(lb.heading) * wb,
         y: la.ownSpeed * Math.sin(la.heading) * wa + lb.ownSpeed * Math.sin(lb.heading) * wb,
@@ -1534,6 +1536,7 @@ export class Boarding {
     const sent = boat.retarget;
     boat.retarget = null;
     if (sent && !sent.sinking) {
+      boat.beside = null;
       op.to = sent;
       op.held = sent.side;
       boat.returning = false;
@@ -1569,6 +1572,7 @@ export class Boarding {
     }
     boat.x += Math.cos(boat.heading) * boat.speed * dt;
     boat.y += Math.sin(boat.heading) * boat.speed * dt;
+    if (!dest) this.#fend(dt, boat, ships);
     // She pulls between ships still in the battle: the map's edge holds her as it does them.
     boat.x = Math.max(-MAP.half, Math.min(MAP.half, boat.x));
     boat.y = Math.max(-MAP.half, Math.min(MAP.half, boat.y));
@@ -1587,6 +1591,47 @@ export class Boarding {
       events.push({ type: 'boatFouled', ship: at, boat, x: boat.x, y: boat.y });
     }
     this.#alongside(op, at, events);
+  }
+
+  /**
+   * A boat lying to never lies under a ship. One left at the side of a full ship is hauled round to lie along it,
+   * clear of her hull, going with her till she's there (`boat.beside`); and any hull that comes over her fends her off to its side.
+   */
+  #fend(dt, boat, ships) {
+    const clear = (s) => s.plan.beam / 2 + TRANSFER.boatBeam / 2 + TRANSFER.besideGap;
+    if (boat.beside?.sinking || boat.beside?.escaped) boat.beside = null;
+    const over = (s) => {
+      if (s.sinking || s.escaped) return false;
+      const l = toLocal(s, boat.x, boat.y);
+      return Math.abs(l.x - midOf(s)) < (s.plan.length + TRANSFER.boatLength) / 2 && Math.abs(l.y) < clear(s) - 0.05;
+    };
+    const s = boat.beside ?? ships.find(over);
+    if (!s) return;
+    const l = toLocal(s, boat.x, boat.y);
+    const along = Math.max(0, (s.plan.length - TRANSFER.boatLength) / 2);
+    const x = boat.beside ? midOf(s) + Math.max(-along, Math.min(along, l.x - midOf(s))) : l.x;
+    let side = Math.sign(l.y) || 1;
+    // Not between her and the shore, if there's water on the other side.
+    const wet = (k) => {
+      const p = toWorld(s, x, k * clear(s));
+      return !this.land || this.land.far(p.x, p.y) || this.land.clearance(p.x, p.y) > TRANSFER.boatBeam / 2;
+    };
+    if (!wet(side) && wet(-side)) side = -side;
+    const at = toWorld(s, x, side * clear(s));
+    const v = s.velocity;
+    const dx = at.x - boat.x;
+    const dy = at.y - boat.y;
+    const d = Math.hypot(dx, dy);
+    const step = Math.min(d, (TRANSFER.boatSpeed + Math.hypot(v.x, v.y)) * dt);
+    if (d > 1e-6) {
+      boat.x += (dx / d) * step;
+      boat.y += (dy / d) * step;
+    }
+    // Her head the way the ship's lies, or right about, whichever is nearer.
+    const off = Math.atan(Math.tan(s.heading - boat.heading));
+    const most = TRANSFER.boatTurn * dt;
+    boat.heading += Math.max(-most, Math.min(most, off));
+    if (boat.beside && d - step < 0.05 && Math.abs(off) < most) boat.beside = null;
   }
 
   /**
@@ -1631,6 +1676,8 @@ export class Boarding {
         men = men.filter((c) => !stay.includes(c));
         op.boat = null; // the boat is the stayers' now: dropping this party leaves her afloat
         this.#lieTo(dest, op.team, stay, boat);
+        boat.beside = dest;
+        boat.speed = 0;
         events.push({ type: 'noBerths', ship: dest, boat, count: stay.length, x: boat.x, y: boat.y });
         if (!men.length) {
           this.#drop(op);
@@ -1906,6 +1953,27 @@ export class Boarding {
     this.#launch(s, [...saved], nearestTo(s, ships), events);
     for (const op of [...this.ops]) if (!this.#party(op).length) this.#drop(op);
     return { killed: aboard.length - saved.size, saved: saved.size };
+  }
+
+  /** Men in the boats near a ship blown up: each takes his chance, `chance(x, y)` for the place he's at. A boat left with nobody is lost. */
+  blastBoats(chance, events) {
+    for (const boat of [...this.boats]) {
+      if (boat.sunk) continue;
+      const p = chance(boat.x, boat.y);
+      if (!p) continue;
+      let killed = 0;
+      for (const c of boat.men) {
+        if (!c.alive || Math.random() >= p) continue;
+        Object.assign(c, { alive: false, gone: true, deadFor: 0 }); // lost in the sea, not lying on any deck
+        killed++;
+      }
+      if (killed) events.push({ type: 'felled', ship: null, boat, killed, x: boat.x, y: boat.y });
+      if (!boat.men.some((c) => c.alive)) {
+        boat.sunk = true;
+        events.push({ type: 'boatSunk', boat, count: 0, x: boat.x, y: boat.y });
+        this.#drop(boat.op);
+      }
+    }
   }
 
   /** Put men on a raft off the quarter of `ship`, on the side away from `away`. */

@@ -17,6 +17,7 @@ import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from '.
 import { Ship } from '../js/ship.js';
 import { Combat } from '../js/combat.js';
 import { commandFromUV, poseAt } from '../js/movement.js';
+import { surveyOf, Island } from '../js/chart.js';
 import { hullOverlap } from '../js/hitbox.js';
 import { planEnemyMove } from '../js/ai.js';
 import { gearBoxes, PIECES } from '../js/deckGear.js';
@@ -329,6 +330,12 @@ const CHECKS = {
     }
     const least = Math.cbrt(((1 - WIND.cap * rig.foul) * (s.stats.sailSpeed || 0)) ** 3 + (s.stats.oarSpeed || 0) ** 3);
     if (s.stats.sailSpeed && !(at(0) < calm)) bad.push('sails dead into the wind at full speed');
+    // However fast she's going as she comes up into the wind, her captain may choose how far she carries on.
+    for (const share of [1, 0.6, 0.3]) {
+      s.speed = share * s.stats.maxSpeed;
+      const reach = [0, 1].map((u) => poseAt(s.pose, commandFromUV(u, 0, s)).x - s.x);
+      if (reach[1] - reach[0] < 0.1 * reach[1]) bad.push(`at ${f1(s.speed)} into the wind she can only go ${f1(reach[1])}`);
+    }
     if (at(0) < least * 0.9) bad.push(`dead into the wind she makes ${f1(at(0))}, under ${f1(least)}`);
     return bad;
   },
@@ -419,6 +426,28 @@ const CHECKS = {
     return bad;
   },
 
+  /** Two of her side by side, one shouldering the other or shearing past, only grind: it takes a blow at an angle to hole either. */
+  'B14 side by side they only grind': (hull, d) => {
+    const bad = [];
+    for (const [v, w, ahead] of [[1, 1, 0], [1, 0.5, 0], [1, 0.5, 0.4], [0.5, 1, 0.4]]) {
+      const s = build(d);
+      const o = build(d, { team: 'enemy', x: ahead * s.plan.length, y: s.plan.beam + 0.6, idBase: 200 });
+      s.speed = v * s.stats.maxSpeed;
+      o.speed = w * o.stats.maxSpeed;
+      s.push.y = 12;
+      let met = false;
+      let leak = 0;
+      const combat = new Combat();
+      sail([s, o], 1, () => [0.5, 0], combat, (events) => {
+        met ||= s.contacts.has(o.id);
+        for (const e of events) if (e.type === 'ram' || e.scrape) leak += e.leak;
+      });
+      if (!met) bad.push('they never touched');
+      if (leak > 0) bad.push(`at ${v} and ${w} of her speed, a hole of ${leak.toFixed(2)}`);
+    }
+    return bad;
+  },
+
   /** Boarders can come aboard her and, with her people few, carry her. */
   'B15 can be boarded and carried': (hull, d) => {
     let took = 0;
@@ -445,6 +474,111 @@ const CHECKS = {
     return bad;
   },
 
+  /**
+   * Over each depth of water and each bottom: afloat where it's deeper than she draws, aground at her own line where it
+   * isn't, stopped within a turn however little she touches and at any speed, and holed by rock but not by sand taken
+   * gently. The shore she never climbs.
+   */
+  'B18 is stopped by the shallows': (hull, d) => {
+    const bad = [];
+    const { draught, maxSpeed } = deriveStats(d);
+    const onto = (crest, bottom, share) => {
+      const s = build(d);
+      s.speed = share * maxSpeed;
+      const combat = new Combat();
+      combat.land = bank({ crest, bottom });
+      const saw = { at: null, over: 0, stop: null, leak: 0, x: 0 };
+      let t = 0;
+      sail([s], 6, () => [share === 1 ? 1 : 0.5, 0], combat, (events) => {
+        t += SIM_STEP;
+        for (const e of events) if (e.type === 'aground') saw.leak += e.leak;
+        if (saw.at === null && s.ground) Object.assign(saw, { at: t, over: s.ground.over });
+        if (saw.at !== null && saw.stop === null && s.speed < 0.5) saw.stop = t - saw.at;
+      });
+      return saw;
+    };
+    for (const bottom of ['sand', 'rock']) {
+      if (onto(draught + 0.01, bottom, 1).at !== null) bad.push(`took the ground on ${bottom} in water deeper than she draws`);
+      for (const [depth, crest] of [['barely touching', 0.9 * draught], ['half her draught', 0.5 * draught], ['nearly dry', 0.005]]) {
+        for (const share of [1, 0.4]) {
+          const saw = onto(crest, bottom, share);
+          const say = `${bottom}, ${depth}, at ${f1(share * maxSpeed)}`;
+          if (saw.at === null) bad.push(`${say}: sailed clean over`);
+          else if (saw.over > 0.02) bad.push(`${say}: ${saw.over.toFixed(3)} past her line before she touched`);
+          else if (saw.stop === null || saw.stop > TURN_TIME) bad.push(`${say}: ${saw.stop === null ? 'never stopped' : `took ${f1(saw.stop)} s to stop`}`);
+          if (bottom === 'rock' && share === 1 && !(saw.leak > 0)) bad.push(`${say}: not holed`);
+          if (bottom === 'sand' && share < 1 && share * maxSpeed <= 10 && saw.leak > 0) bad.push(`${say}: holed`);
+        }
+      }
+    }
+    // At a real island, from every quarter: brought up, on its bank or its shore, and never on dry land.
+    const isle = new Island({ dx: 0, dy: 0, survey: surveyOf() });
+    const { minX, maxX, minY, maxY } = isle.bounds;
+    const [cx, cy, far] = [(minX + maxX) / 2, (minY + maxY) / 2, Math.hypot(maxX - minX, maxY - minY) / 2 + 30];
+    for (let k = 0; k < 4; k++) {
+      const a = (k + 0.5) * Math.PI / 2;
+      const s = build(d, { x: cx - Math.cos(a) * far, y: cy - Math.sin(a) * far, heading: a });
+      const combat = new Combat();
+      combat.land = isle;
+      let deep = 0;
+      let touched = false;
+      sail([s], Math.ceil((2 * far) / (maxSpeed * TURN_TIME)) + 4, () => [1, 0], combat, () => {
+        touched ||= !!s.ground || s.contacts.has('shore');
+        if (!s.sinking) deep = Math.max(deep, ...isle.touches(s).map((c) => c.depth), 0);
+      });
+      if (touched && deep > 0.5) bad.push(`at an island: ${deep.toFixed(2)} up on the land`);
+    }
+    return bad;
+  },
+
+  /** Hard aground she's not to be shifted: not by a ship of her own kind ramming her, nor by one lashed to her sailing on. */
+  'B18 aground, is not shoved along': (hull, d) => {
+    const bad = [];
+    const flat = bank({ crest: 0.8 * deriveStats(d).draught, from: -1e6 });
+    for (const how of ['ram', 'line']) {
+      const s = build(d);
+      const o = how === 'ram' ? build(d, { team: 'enemy', y: -s.plan.length * 1.5, heading: Math.PI / 2, idBase: 200 })
+        : build(d, { team: 'enemy', y: -s.plan.beam - 1.5, idBase: 200 });
+      s.speed = 0;
+      o.speed = how === 'ram' ? o.stats.maxSpeed : 0;
+      const combat = new Combat();
+      // The other has deep water under her: only the ship aground is sounded.
+      const deepFor = (q) => q.y < -s.plan.beam / 2;
+      combat.land = { ...flat, depth: (x, y) => (deepFor({ x, y }) ? 1 : flat.depth(x, y)) };
+      if (how === 'line') o.orders.grapple = true;
+      let held = how === 'ram';
+      let turn = 0;
+      // Lashed, she's given a turn to throw her irons, then all sail.
+      sail([s, o], 4, (q) => (q === o ? [turn++ || how === 'ram' ? 1 : 0, 0] : [0, 0]), combat, () => { held ||= !!s.lash; });
+      if (!held) bad.push('never grappled');
+      const moved = Math.hypot(s.x, s.y);
+      if (!s.sinking && moved > Math.max(2.5, 0.12 * s.plan.length)) bad.push(`${how === 'ram' ? 'rammed' : 'lashed to a ship sailing on'}, she slid ${f1(moved)}`);
+    }
+    return bad;
+  },
+
+  /** She works off again: turned about on a shelving bank, she's afloat in the end, on sand or rock. */
+  'B18 works off again': (hull, d) => {
+    const bad = [];
+    for (const bottom of ['sand', 'rock']) {
+      const s = build(d);
+      s.speed = 0.4 * s.stats.maxSpeed;
+      const combat = new Combat();
+      combat.land = bank({ crest: 0.005, slope: 60, bottom });
+      for (let n = 0; n < 12 && !s.ground; n++) sail([s], 1, () => [0.5, 0], combat);
+      sail([s], 1, () => [0.5, 0], combat);
+      if (!s.ground) { bad.push(`${bottom}: never took it`); continue; }
+      let turns = 0;
+      for (; turns < 40 && s.ground && !s.sinking; turns++) {
+        const off = wrapAngle(Math.PI - s.heading);
+        sail([s], 1, () => (Math.abs(off) > 0.2 ? [0, Math.sign(off)] : [1, 0]), combat);
+        s.board.water = 0; // (how well she keeps the sea out is another check's business)
+      }
+      if (s.ground) bad.push(`${bottom}: still aground after ${turns} turns`);
+    }
+    return bad;
+  },
+
   /** The computer can sail and fight her against her own like without a fault. */
   'B19 the computer handles her': (hull, d) => {
     let moved = 0;
@@ -461,6 +595,19 @@ const CHECKS = {
     return turned > 0.05 ? [] : ['she was never steered'];
   },
 };
+
+/**
+ * A bank for the trials, lying across the way of a ship heading 0: open sea shelving over `slope` units from `from` up
+ * to `crest` deep (the chart's depth), and as deep as that ever after, all one `bottom`, 'sand' or 'rock'. It answers
+ * what the rules ask of an `Island`.
+ */
+function bank({ crest, bottom = 'sand', from = 30, slope = 20 }) {
+  const depth = (x) => 0.38 - (0.38 - crest) * Math.max(0, Math.min(1, (x - from) / slope));
+  return {
+    depth, bottom: () => bottom, ground: () => bottom, awashUnder: () => [], rockAt: () => null, touches: () => [], touch: () => null,
+    far: () => false, clearance: () => Infinity, screened: () => false, top: () => 0,
+  };
+}
 
 /** A battle, the computer handling every ship. */
 function fight(ships, turns, each = null, seen = null) {

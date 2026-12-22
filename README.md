@@ -172,7 +172,7 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   lights far fewer fires. Either throws over ships and land alike, **twice as far as any gun**, at anything ahead of her beam but nothing nearer than about two ship's
   lengths. It's a poor shot at first and gets better in two ways: **the longer she lies still** (four turns to settle
   altogether, soon lost once she gets under way), whatever her target is doing; and shell by shell at one enemy who
-  lies still or goes slowly, until he alters his way. The dashed ring round an enemy shows where half her shells would
+  lies still or goes slowly, until he alters his way or her gunners turn to another. The dashed ring round an enemy shows where half her shells would
   fall now. A shell on deck kills the men about it, may smash a gun, a pump or the wheel, and **sets her alight**. In
   the sea it only throws up water. It hurts whoever it lands on, so her crew hold their fire with a friend close by the mark.
 * **Crew.** Up to her berths. Too few for her guns, sails, pumps and helm and some guns go unmanned; on a galley or
@@ -367,7 +367,8 @@ near her, and a burning ship alongside.
   he stands, and when his own square catches he leaps into the sea, or burns; either way he's lost for good.
 * **The magazine.** With 85% of her deck burning or burnt, a ship with guns blows up. Nothing is left of her, even in
   the shallows, and only about one in eight of those aboard reach a raft. Ships near by may be set alight, the nearer the
-  likelier, and any close alongside are damaged as if she had rammed them. A ship with no powder burns out instead,
+  likelier, and any close alongside are damaged as if she had rammed them. The blast also kills men near her outright, on any
+  deck or in a boat: half of those closest, then a quarter, then a tenth, out to about half a frigate's length (less for a smaller ship). A ship with no powder burns out instead,
   and sinks (or settles) once 90% of her deck has gone.
 * **Settled** on the bottom, her deck is awash: every fire on it goes out at once, though sails already alight burn on.
 
@@ -378,7 +379,7 @@ winning. A small water bar also floats over each ship. As each turn ends, what a
 for a few seconds: men killed, guns dismounted, holes opened and the share of her sails lost (only what happened). Tap a card (or **S**) to open her condition panel:
 
 * Her name and what sort of ship she is head the panel, with her speed in knots; bold sights ring her on the map.
-  **‹** and **›** turn to the next ship and take her in hand, leaving the view where it is.
+  **‹** and **›** turn to the next ship of the same side and take her in hand if she's yours, leaving the view where it is.
 * **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right, and one for
   her bailers), so you can see what each leak lets in and each pump clears: whichever is past the middle mark is winning.
@@ -430,7 +431,8 @@ a flag in her side's colours over her.
 * Your bow square into her side at full speed stoves in planks below the waterline: about four times what her pumps
   can manage, so she founders in about ten turns. At three-quarter speed or less her pumps and carpenters nearly
   always save her. The impact also kills men and can dismount guns. Stern rams do a little more, bow to bow far less,
-  and glancing blows and scrapes open only small leaks. That's between ships of the same weight: a heavier rammer
+  and glancing blows and scrapes open only small leaks. Ships side by side only grind together: it takes a blow at an angle
+  (about 25° or more) to hole either. That's between ships of the same weight: a heavier rammer
   does more (a ship of the line nearly twice as much to a gunboat) and her bow suffers less, a lighter one does less
   and suffers more.
 * **Momentum.** Along the rammer's line, the two come to one speed, set by their weights: between equal ships, head to
@@ -453,10 +455,10 @@ afloat, wherever she lies.
 * **The shallows.** The water over the bank is painted in bands that step at three depths, each where a kind of ship
   takes the ground: the outermost line for ships of the line and frigates, the next for sloops, brigs, bomb ships, trawlers
   and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship always draws her kind's
-  water, whatever she carries or has heaved over the side. While you plot a ship's course, a faint dashed gold line
+  water, whatever she carries or has heaved over the side. While you plot a ship's course, a dashed gold line
   marks her own line round every bank and shoal in sight.
-* **Aground.** Over sand, she slides to a stop, the sooner the further she runs onto it, strained only if she ran on
-  hard. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
+* **Aground.** Over sand, she's brought up within about a turn, the sooner the further she runs onto it, strained only if she ran on
+  hard. No ship can shove or tow her over it. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
   skerry's foot) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
   order her round toward deeper water: she swings her head round and creeps off, the more slowly the further she ran
   on, and slower on rock. A ship under oars backs off quicker. She always gets off in the end.

@@ -239,21 +239,26 @@ export class Ship {
   }
 
   /**
-   * On the bottom (`ground`, from `Combat.#ground`): her way dies the faster the further onto it she's driven
-   * (`GROUND.brake`), and headed for deeper water she can work off at a crawl (`GROUND.creep`, by her `freedom`).
+   * On the bottom (`ground`, from `Combat.#ground`): any touch of it soon brings her up (`GROUND.touch`), the sooner
+   * the further onto it she's driven (`GROUND.brake`), and headed for deeper water she can work off at a crawl (`GROUND.creep`, by her `freedom`).
    * The speed she can make.
    */
   #onBottom(v, dt) {
     const g = this.ground;
     if (!g) {
+      if (this.groundWay === null) return v;
+      // Off it again, she gathers way afresh from what little it left her.
+      this.groundWay += (this.stats.accel / TURN_TIME) * dt;
+      if (this.groundWay < v) return this.groundWay;
       this.groundWay = null;
       return v;
     }
     if (this.settled) return (this.groundWay = 0);
-    this.groundWay = Math.max(0, Math.min(this.groundWay ?? this.speed, this.speed) - GROUND.brake[g.bottom] * g.grip * dt);
+    this.groundWay = Math.max(0, Math.min(this.groundWay ?? this.speed, this.speed) - (GROUND.touch[g.bottom] + GROUND.brake[g.bottom] * g.grip) * dt);
     // Working off: only with deeper water ahead of her stem, so she never creeps further on.
     const creep = g.ahead ? GROUND.creep * this.freedom : 0;
-    return Math.min(v, Math.max(this.groundWay, creep));
+    this.groundWay = Math.max(this.groundWay, Math.min(v, creep));
+    return Math.min(v, this.groundWay);
   }
 
   /**
@@ -263,6 +268,16 @@ export class Ship {
    */
   giveTo(other) {
     return (2 * other.mass) / (this.mass + other.mass);
+  }
+
+  /** Her weight against anything that would shift her bodily: her mass, but on the bottom she's held as if far heavier (`GROUND.hold`). */
+  get footing() {
+    return this.ground ? this.mass * GROUND.hold : this.mass;
+  }
+
+  /** As `giveTo`, for how far another hull's blow, line or shove moves her, rather than the harm it does. */
+  yieldTo(other) {
+    return (2 * other.footing) / (this.footing + other.footing);
   }
 
   get crewFrac() {
@@ -455,7 +470,7 @@ export class Ship {
         const link = this.lash;
         const other = link.a === this ? link.b : link.a;
         const brake = link.ram
-          ? GRAPPLE.brake * this.giveTo(other) + RAM.sideDrag * (link.across ?? 0)
+          ? GRAPPLE.brake * this.yieldTo(other) + RAM.sideDrag * (link.across ?? 0)
           : GRAPPLE.brake;
         this.lashWay = Math.max(0, Math.min(this.lashWay ?? this.speed, this.speed) - brake * dt);
         v = Math.min(v, this.lashWay);
