@@ -339,14 +339,14 @@ export class UI {
    * (the French one the computer's in a one-player game; each commands his side's
    * first ship, and her captain goes by his name), the ships each side brings (and a
    * way to the shipyard to choose them), and the weather: by day or by night,
-   * whether a wind blows, and what land lies about the battle (`terrain`: none, an island, or a sea of islands,
+   * whether a wind blows, and what lies about the battle (`terrain`: shoals, an island, a sea of islands, or deep sea,
    * the button turning through them), and which: its chart
    * code (`chart`: `code`, and `kept` once the player types one; the die rolls another
    * with `roll()`, up to `codeMax`).
    * `onStart({ names, fleet, weather, wind, terrain, chart })` sets sail; `onBack()` returns to
    * the start screen; `onShips` (with the same) opens the shipyard.
    */
-  showSettings({ mode, names, weather = 'day', wind = false, terrain = false, chart = { code: null, kept: false }, codeMax = 99999, roll = () => 1, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
+  showSettings({ mode, names, weather = 'day', wind = false, terrain = 'shoals', chart = { code: null, kept: false }, codeMax = 99999, roll = () => 1, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
     const two = mode === 'two';
     const admiral = (team, side) => `
         <label class="admiral ${team}">
@@ -425,24 +425,26 @@ export class UI {
     };
     windBtn.addEventListener('click', () => { blowing = !blowing; showWind(); });
     showWind();
-    // The terrain: open sea, an island off the battle, or a sea of islands about it; each tap turns to the next.
-    const LANDS = [false, 'island', 'islands'];
+    // The terrain: open sea with shoals, an island off the battle, a sea of islands about it (each with the chart's
+    // shoals), or deep sea with nothing at all; each tap turns to the next.
+    const LANDS = ['shoals', 'island', 'islands', 'deep'];
     const SAYS = {
-      false: ['Island', 'Open sea: tap for an island off the battle'],
-      island: ['Island', 'Island: a tropic island lies off the battle, its shore and rocks solid to ships and shot. Tap for a sea of islands'],
-      islands: ['Islands', 'Islands: a sea of small islands about the battle, solid to ships and shot. Tap for open sea'],
+      shoals: ['Shoals', 'Shoals: open sea with a few sandbanks among the fighting. Tap for an island off the battle'],
+      island: ['Island', 'Island: a tropic island lies off the battle, its shore and rocks solid to ships and shot, with shoals. Tap for a sea of islands'],
+      islands: ['Islands', 'Islands: a sea of small islands about the battle, solid to ships and shot, with shoals. Tap for deep sea'],
+      deep: ['Deep sea', 'Deep sea: nothing but water. Tap for shoals'],
     };
-    let land = LANDS.includes(terrain) ? terrain : false;
+    let land = LANDS.includes(terrain) ? terrain : 'shoals';
     const landBtn = root.querySelector('.land-btn');
     const chartRow = root.querySelector('.chart-row');
     const showLand = () => {
       const [word, title] = SAYS[land];
-      landBtn.classList.toggle('on', !!land);
-      landBtn.setAttribute('aria-pressed', String(!!land));
+      landBtn.classList.toggle('on', land !== 'deep');
+      landBtn.setAttribute('aria-pressed', String(land !== 'deep'));
       landBtn.querySelector('.land-word').textContent = word;
       landBtn.title = title;
       chartRow.querySelector('.chart-word').textContent = `${word} chart`;
-      chartRow.hidden = !land;
+      chartRow.hidden = land === 'deep';
     };
     landBtn.addEventListener('click', () => { land = LANDS[(LANDS.indexOf(land) + 1) % LANDS.length]; showLand(); });
     showLand();

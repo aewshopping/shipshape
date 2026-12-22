@@ -285,11 +285,12 @@ function islandRecipe(code, tag, form) {
 }
 
 /**
- * The kinds of map a chart code may be read as (`settings.terrain`): one island lying off the battle (`island`),
- * or a sea of islands (`islands`), each charted on its own. The kind joins the code: the same number is a different
- * map in each.
+ * The kinds of map a chart code may be read as (`settings.terrain`): open sea with only the code's shoals
+ * (`shoals`), one island lying off the battle (`island`), or a sea of islands (`islands`), each charted on its own.
+ * The kind joins the code: the same number is a different map in each, though its shoals are the same in all three.
+ * (The battle settings' deep sea, with nothing but water, has no chart at all.)
  */
-export const KINDS = ['island', 'islands'];
+export const KINDS = ['shoals', 'island', 'islands'];
 
 /** How many islands a sea of them has, at fewest and at most. */
 const ISLES = { min: 3, max: 5 };
@@ -755,16 +756,17 @@ export function placeShoals(zones, land, surveys, run = Math.random) {
 
 /**
  * The land of a battle from its chart code read as `kind` (`KINDS`), laid about the zones: the island beside the
- * battle or the sea of islands about it, placed by `run` (the code's own stream for placing), then the code's shoals
- * among them, by a stream of their own so the islands lie where they always did. An `Island`, or an `Archipelago`
- * when there's more than one.
+ * battle or the sea of islands about it (none for `shoals`), placed by `run` (the code's own stream for placing),
+ * then the code's shoals among them, by a stream of their own so the islands lie where they always did. An `Island`,
+ * or an `Archipelago` when there's more than one; null if nothing found room.
  */
 export function layLand(code, kind, zones, run = Math.random) {
-  const surveys = surveysOf(code, kind);
-  const isles = kind === 'islands' ? placeIsles(zones, surveys, run) : [{ ...placeIsland(zones, surveys[0], run), survey: surveys[0] }];
-  const land = isles.length === 1 ? new Island(isles[0]) : new Archipelago(isles);
+  const isles = kind === 'shoals' ? [] : kind === 'islands' ? placeIsles(zones, surveysOf(code, kind), run)
+    : [{ ...placeIsland(zones, surveysOf(code, kind)[0], run), survey: surveysOf(code, kind)[0] }];
+  const land = !isles.length ? null : isles.length === 1 ? new Island(isles[0]) : new Archipelago(isles);
   const shoals = placeShoals(zones, land, surveysOf(code, 'shoals'), streamOf(code, 'shoals:place'));
-  return shoals.length ? new Archipelago([...isles, ...shoals]) : land;
+  const all = [...isles, ...shoals];
+  return !all.length ? null : all.length === 1 ? new Island(all[0]) : new Archipelago(all);
 }
 
 // ---------------------------------------------------------------- the island in a battle

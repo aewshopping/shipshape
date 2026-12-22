@@ -505,8 +505,11 @@ code is expected to match it.
   `SQUADRON_MAX` (16) a side and each side its own number, checked by `savedDesign`, named in `SHIP_NAMES` and chosen
   in the shipyard screen, `picker.js` via `ui.showShips` and `game.#pickShips`, opened from the Muster screen: a
   squadron's list, a row a ship, with − and + and **Make every ship**, and a ship's card; `weather`, `'day'` or
-  `'night'`; `wind`, on or off; `terrain`, what land lies about the battle (false, `'island'` or `'islands'`,
-  `KINDS` in `chart.js`; the old `true` reads as `'island'`; the Muster screen's Island button turns through them);
+  `'night'`; `wind`, on or off; `terrain`, what lies about the battle (`'shoals'`, the default, open sea with the
+  chart's shoals alone, `'island'` or `'islands'`, `KINDS` in `chart.js`, every one with the code's shoals, or
+  `'deep'`, nothing at all and no chart, `TERRAINS` in `game.js`; the old `true` reads as `'island'` and the old
+  `false`, open sea from before there were shoals, as `'shoals'`; the Muster screen's terrain button turns through
+  them, its words in `SAYS`; `layLand` gives null where nothing found room);
   and `chart`, the next battle's land, `{ code, kept }`, rolled afresh after each battle unless the player typed it) comes from the Muster for Battle
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (her design's, `new Ship({ crew })`), so never use `CREW.count` for a ship: use

@@ -567,10 +567,10 @@ In the order I'd take them, the first two small and the rest larger:
 
    Measure: sloop against frigate and fluyt against frigate with a bar between them, against open sea (how often the
    small ship gets clear away, how often the frigate takes the ground).
-7. **Shoals alone, as a map kind** (`KINDS`: `'shoals'`, the Muster's Island button turning through it): no
-   islands, more shoals (four to seven) over the whole field, and the same rules of passage. Nearly free now: the
-   recipe-maker is `shoalsOf`, the placing `placeShoals`. A good map for the draught classes to tell, with no land to
-   hide behind.
+7. **A busier sea of shoals.** The default map is now open sea with the chart's one to three shoals (`'shoals'`, built,
+   the owner's call: every map has shoals unless **Deep sea** is chosen). A further kind could lay more (four to
+   seven) over the whole field, with the same rules of passage: nearly free, as the recipe-maker is `shoalsOf` and
+   the placing `placeShoals`. A good map for the draught classes to tell, with no land to hide behind.
 8. **The bottom as a layer, and mud.** Today the bottom is sand, or rock where the coral grows thick or about a
    skerry. Make it a layer of the recipe (`bottom` stream): mud in a bay's lee and on the inner side of a bar, where
    she sticks soon but is never hurt (`GROUND.brake.mud`, high; no strain), sand on the outer banks, rock and coral as
@@ -606,10 +606,10 @@ placed there is land to a hull and stops shot as the island does.
 
 * Which look: tropic, temperate, or both as climates?
 * Should a wind's strength (always 1 today) come from the code, or be chosen on the Muster screen?
-* Should every map have shoals, or should they be a Muster choice (as the island is), or a map kind of their own only?
 * While plotting a fleet's flagship, should the sounding line be the deepest ship's in the fleet, rather than hers?
 
 Answered: islands don't hide ships (land only stops shot and hulls), and grounding is recoverable in principle,
 depending on the way she's got off and the kind of ship. No ship lies fast; a ship's draught is her class's, always;
 the fluyt draws as a brig does; kedging and towing are deferred; the planner's sounding line shows only his ship's
-line, only while plotting.
+line, only while plotting. Every map has shoals unless the player chooses **Deep sea** (built: `'shoals'`, open sea
+with the chart's shoals, is the default map, and `'deep'` has no chart at all).
