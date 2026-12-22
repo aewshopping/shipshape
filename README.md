@@ -27,7 +27,9 @@ Controls work with touch, mouse or pen.
   her as she sails. Zooming keeps it on her; tap another ship to swing it to her. Dragging the sea, or the telescope
   again, lets her go and leaves the view where it is.
 * **Watch speed** (**T**): the button beside **Set Sail** shows how fast the turns play out (½×, 1× or 2×); tap to
-  change it.
+  change it. Against the computer there's one more place after 2×, **>>**: **Set Sail** becomes **Continuous Sailing**,
+  and your ships sail on turn after turn, holding their courses and orders as if you'd touched nothing, at the speed
+  shown before. Tap **Turn-based Sailing** to stop for orders again at the end of the turn.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Board**/**Defend** (only
   while grappled), **Strike** and **Transfer**. A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
@@ -59,7 +61,7 @@ Controls work with touch, mouse or pen.
 * **Heaving to.** You can shorten sail right down to a stop ("Heave to: stopped"). Below sailing speed she loses
   steerage fast; stopped, she can't turn at all and turns only a little until she picks up speed again.
 * **Set Sail.** Both ships play out their moves at the same time over 3 seconds. The computer chose its move (and its
-  shots) before seeing yours. While a turn plays out, tap the big button (or **T**) to switch between ½×, 1× and 2×.
+  shots) before seeing yours. While a turn plays out, tap the speed button (or **T**) to switch between ½×, 1× and 2×.
 * **Squadrons.** With two ships or more a side, you give every ship her orders each turn, then one **Set Sail** sails
   them all. The ship in hand has the gold ring, the pale fan, her arcs, and the buttons, card and
   condition panel speak for her. Tap another of your ships (or her ghost, or press **N**) to take her in hand. A ship
@@ -71,7 +73,7 @@ Controls work with touch, mouse or pen.
 * **Fleets.** With two ships or more, the fleets button beside **Crew orders** on a ship's condition panel (a picture of three ships) opens the fleet
   card: drag a ship (or tap her, then her place) into a fleet's **Flagship** place or the line **Following her**.
   A flagship and one more make a fleet; **+ Add a fleet** makes room for another, if you have two more ships. Tap any ship of a fleet and you plot
-  the flagship's course with the gold ring; the others follow in line astern of her, half a ship's length apart,
+  the flagship's course with the gold ring; the others follow in line astern of her, a quarter of a ship's length apart,
   putting their helms over where she put hers. A ship not yet in her station sails for it, stops there and swings to
   the line's heading, then follows on; meanwhile you still sail the fleet by the flagship. While any ship is still
   lining up, the flagship holds to the fleet's pace (no faster than 12, the ghost shows it) and the ships making

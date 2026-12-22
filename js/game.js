@@ -37,6 +37,7 @@ const endingOf = (ship) => ENDINGS.find((way) => ship.orders[way]) ?? null;
 
 /** Watch speeds a turn can play out at, and where the choice is kept between visits. */
 const SPEEDS = [0.5, 1, 2];
+const RUN_ON_TAPS = 1.2; // seconds: taps of the speed button this close together pass over the speeds between, on the way to running on
 const SPEED_KEY = 'shipshape.speed';
 /** Battle settings chosen before the battle, and where they're kept between visits. */
 const SETTINGS_KEY = 'shipshape.settings';
@@ -191,6 +192,9 @@ export class Game {
     this.score = { player: 0, enemy: 0 }; // two players: battles won this session
     this.settings = loadSettings();
     this.speed = loadSpeed();
+    this.runOn = false;      // the speed button turned to >>: the big button offers Continuous Sailing (one player only)
+    this.running = false;    // sailing continuously: each turn follows the last with no stop to plan
+    this.speedTap = { at: -Infinity, was: this.speed }; // the speed button's last tap, and the speed before that run of taps
     this.turn = 1;
     this.simTime = 0;
     this.acc = 0;
@@ -347,8 +351,8 @@ export class Game {
         // The handover screen is up: nothing else until the next captain takes the helm.
       } else if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'planning') {
         e.preventDefault();
-        this.endPlanning();
-      } else if ((e.key === 'Enter' || e.key === ' ') && (this.phase === 'review' || this.phase === 'ending' || this.phase === 'deploy')) {
+        this.#onGo();
+      } else if ((e.key === 'Enter' || e.key === ' ') && ['review', 'ending', 'deploy', 'executing'].includes(this.phase)) {
         e.preventDefault();
         this.#onGo();
       } else if (e.key === 't' || e.key === 'T') {
@@ -796,6 +800,7 @@ export class Game {
     if (mode !== this.mode) this.score = { player: 0, enemy: 0 };
     this.mode = mode;
     this.ui.setMode(mode);
+    this.#stopRunning();
     this.#light(this.settings.weather);
     // The land's chart, if the settings call for one: the code chosen, then a fresh one ready for the next battle
     // unless the player keeps this; the kind of land it's read as goes with it.
@@ -829,6 +834,7 @@ export class Game {
 
   /** Back to the start screen, to muster for another. */
   #menu() {
+    this.#stopRunning();
     this.curtain = false;
     this.ui.hideHandover();
     this.#light('day');
@@ -843,12 +849,22 @@ export class Game {
 
   /**
    * The big button: Set Sail while planning; once two captains have looked
-   * over the damage, on to the next turn; with the battle decided and the
+   * over the damage, on to the next turn; while the ships sail with the speed
+   * button at >>, into or out of sailing continuously; with the battle decided and the
    * carnage looked over, the battle report.
    */
   #onGo() {
     if (this.phase === 'deploy') this.#endDeploy();
-    else if (this.phase === 'planning') this.endPlanning();
+    else if (this.phase === 'planning') {
+      this.running = this.runOn;
+      this.goGuard = this.time + 0.6; // a double tap shouldn't stop them as soon as they've started
+      this.endPlanning();
+    } else if (this.phase === 'executing' && this.time > this.goGuard) {
+      // Under way: stop at the end of this turn, or run on from it.
+      if (this.running) this.#stopRunning();
+      else this.running = this.runOn;
+      this.goGuard = this.time + 0.6;
+    }
     else if (this.phase === 'review' && this.time > this.goGuard) {
       this.turn++;
       this.beginPlanning();
@@ -857,11 +873,36 @@ export class Game {
     }
   }
 
-  /** Half, normal or double speed for watching the turns play out (the speed button, or T). */
+  /**
+   * Half, normal or double speed for watching the turns play out (the speed button, or T), and, against the
+   * computer, a fourth place, >>: run on. It's no speed of its own: the ships keep the one shown before the taps
+   * that led to it. Turned on from there, she's back to stopping each turn.
+   */
   #cycleSpeed() {
-    this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length];
-    this.ui.setSpeed(this.speed);
+    if (this.time - this.speedTap.at > RUN_ON_TAPS) this.speedTap.was = this.speed;
+    this.speedTap.at = this.time;
+    if (!this.runOn && this.mode === 'one' && this.speed === SPEEDS[SPEEDS.length - 1]) {
+      this.runOn = true;
+      this.speed = this.speedTap.was;
+    } else {
+      this.speed = this.runOn ? SPEEDS[0] : SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length];
+      this.runOn = this.running = false;
+    }
+    this.ui.setSpeed(this.speed, this.runOn);
+    if (this.phase === 'planning' && this.mode === 'one' && this.fleetOf('player').some((s) => s.alive)) this.#offerSail();
     try { localStorage.setItem(SPEED_KEY, String(this.speed)); } catch { /* private browsing: just don't remember it */ }
+  }
+
+  /** The big button while the player plans against the computer: a turn's sailing, or sailing on without a stop. */
+  #offerSail() {
+    this.ui.setGo({ enabled: true, label: this.runOn ? 'Continuous Sailing' : 'Set Sail', progress: 0 });
+  }
+
+  /** Back to sailing turn by turn: the ships stop for orders when this one is done, and the speed button shows their speed again. */
+  #stopRunning() {
+    this.running = false;
+    this.runOn = false;
+    this.ui.setSpeed(this.speed);
   }
 
   // ------------------------------------------------------------- deployment
@@ -1205,7 +1246,7 @@ export class Game {
 
   beginPlanning() {
     this.phase = 'planning';
-    this.deck.close(); // a new turn starts with a clear sea, whatever was open as the last was watched
+    if (!this.running) this.deck.close(); // a new turn starts with a clear sea, whatever was open as the last was watched
     document.body.classList.remove('watching');
     for (const o of this.overlays.values()) {
       o.setReveal(false);
@@ -1224,7 +1265,11 @@ export class Game {
     // Fleets close up over ships lost, struck or taken; a flagship lost hands the lead to the next astern with a captain of her own.
     for (const team of ['player', 'enemy']) for (const line of this.lines[team]) line.prune((s) => !s.robot);
     // Ships taken last turn: before anyone plans, each captor sails his prize or scuttles her.
-    this.#decidePrizes(() => this.#planTurn());
+    this.#decidePrizes(() => {
+      this.#planTurn();
+      // Sailing continuously, his ships hold the courses and orders they have, as if he'd touched nothing.
+      if (this.running && this.phase === 'planning') this.endPlanning();
+    });
   }
 
   /**
@@ -1434,8 +1479,9 @@ export class Game {
     }
     const keep = this.selected[team];
     this.#take(keep?.alive && keep.team === team ? keep : fleet[0], false);
-    this.#frameCamera(!two);
-    this.ui.setGo({ enabled: true, label: two && this.planQueue.length ? 'Hand Over' : 'Set Sail', progress: 0 });
+    this.#frameCamera(!two && !this.running);
+    if (two) this.ui.setGo({ enabled: true, label: this.planQueue.length ? 'Hand Over' : 'Set Sail', progress: 0 });
+    else if (!this.running) this.#offerSail();
     this.ui.setActiveCard(two ? team : null);
     this.ui.setStage(two ? team : null);
     if (two) {
@@ -1634,7 +1680,7 @@ export class Game {
     this.input.cancel();
     this.picking = null;
     this.#closeSheet();
-    this.deck.close(); // the ships sail, or the next captain takes the helm, with a clear sea
+    if (!this.running || !this.simTime) this.deck.close(); // the ships sail, or the next captain takes the helm, with a clear sea
     // His fleets follow their flagships, and the captains of ships left to them give theirs, knowing his.
     if (this.planTeam && this.fleetOf(this.planTeam).some((s) => s.alive)) {
       this.#planLines(this.planTeam);
@@ -1697,7 +1743,14 @@ export class Game {
     for (const s of this.ships) s.beginTurn();
     this.waterMarks = new Map(this.ships.map((s) => [s, s.board.water]));
     this.tallies = new Map(this.ships.map((s) => [s, { killed: 0, guns: 0, holes: 0, sails: s.board.sailFrac }]));
-    this.ui.setGo({ enabled: false, label: 'Sailing', progress: 0, sailing: true });
+    this.#showSailing();
+  }
+
+  /** The big button while the ships sail: how far through the turn they are, and, with the speed button at >>, the way into or out of sailing on. */
+  #showSailing() {
+    const progress = Math.min(1, this.simTime / TURN_TIME);
+    if (this.runOn) this.ui.setGo({ enabled: true, label: this.running ? 'Turn-based Sailing' : 'Continuous Sailing', progress });
+    else this.ui.setGo({ enabled: false, label: 'Sailing', progress, sailing: true });
   }
 
   /**
@@ -1745,6 +1798,7 @@ export class Game {
       // in on her deck, for as long as they like. The big button (Results)
       // brings up the battle report.
       this.phase = 'ending';
+      this.#stopRunning();
       this.goGuard = this.time + 1; // a stray tap as the button changes shouldn't skip it
       this.ui.setGo({ enabled: true, label: 'Results', progress: 0 });
       this.#sayVerdict();
@@ -2994,7 +3048,7 @@ export class Game {
 
     if (this.phase === 'executing') {
       this.#simulate(sdt);
-      this.ui.setGo({ enabled: false, label: 'Sailing', progress: Math.min(1, this.simTime / TURN_TIME), sailing: true });
+      this.#showSailing();
       this.#frameCamera(false);
       // A ship that has blown up is seen to go down before the turn is done.
       if (this.simTime >= TURN_TIME - 1e-6 && !this.fireworks.blowing) this.#endTurn();

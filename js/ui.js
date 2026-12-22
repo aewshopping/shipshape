@@ -637,12 +637,13 @@ export class UI {
     this.viewBtn.title = `${text} (V)`;
   }
 
-  /** The watch speed on its button: ½×, 1× or 2×. */
-  setSpeed(speed) {
-    const text = `${speed === 0.5 ? '½' : speed}×`;
+  /** The watch speed on its button: ½×, 1× or 2×; or, `runOn`, >>, for turns that follow one another without a stop. */
+  setSpeed(speed, runOn = false) {
+    const pace = `${speed === 0.5 ? '½' : speed}×`;
+    const text = runOn ? '>>' : pace;
     const word = this.speedBtn.querySelector('.speed-word');
     if (word.textContent !== text) word.textContent = text;
-    this.speedBtn.setAttribute('aria-label', `Watch speed ${text}: tap to change`);
+    this.speedBtn.setAttribute('aria-label', runOn ? `Run on, at ${pace}: tap to change` : `Watch speed ${text}: tap to change`);
   }
 
   /** Tap a ship's card to see her condition. */
@@ -765,7 +766,10 @@ export class UI {
   setGo({ enabled, label, progress = 0, sailing = false }) {
     this.go.disabled = !enabled;
     this.go.classList.toggle('sailing', sailing);
-    if (label) this.goLabel.textContent = label;
+    if (label && this.goLabel.textContent !== label) {
+      this.goLabel.textContent = label;
+      this.go.classList.toggle('wordy', label.length > 12); // two lines, in smaller letters
+    }
     this.goProgress.style.width = `${progress * 100}%`;
   }
 

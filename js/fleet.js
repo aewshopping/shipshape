@@ -4,7 +4,7 @@
 // A fleet (a `Line`) is a flagship and the ships that follow her, one astern
 // of another. The flagship's captain plots her course as any other; each ship
 // astern of her sails the very track the flagship sailed (her wake, `trail`),
-// putting her helm over where the flagship put hers, half her own length of
+// putting her helm over where the flagship put hers, a quarter of her own length of
 // water between her bow and the stern of the ship ahead. A ship that isn't in
 // her station yet (the fleet just formed, or she was pushed out of it) sails
 // for it: for where her station will be at the end of the turn. Once her
@@ -19,12 +19,12 @@ import { clamp, clamp01, lerp, wrapAngle } from './util.js';
 
 /**
  * How far astern of the ship ahead, centre to centre along the line, `ship`
- * keeps her station: the stern of the one ahead, half `ship`'s own length of
- * open water, then `ship`'s bow.
+ * keeps her station: the stern of the one ahead, a quarter of `ship`'s own length of
+ * open water (or FLEET.gapLeast, if that's more), then `ship`'s bow.
  */
 export function stationGap(ship) {
   const { length, lines } = ship.plan;
-  return -lines.stern + FLEET.gap * length + lines.stem;
+  return -lines.stern + Math.max(FLEET.gapLeast, FLEET.gap * length) + lines.stem;
 }
 
 /** Add a point to the end of a line on the sea, with its distance along it. */

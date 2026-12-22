@@ -969,13 +969,14 @@ export const knotsOf = (v) => (v < 0.05 ? 0 : Math.max(1, Math.round(v / KNOT)))
  * Fleets in line ahead. A captain may form two or more of his ships into a
  * fleet under one of them, her flagship: each of the others keeps station in
  * a line astern of her, sailing the very track she sailed and putting her helm
- * over where the flagship put hers. Each keeps half her own length of water
+ * over where the flagship put hers. Each keeps a quarter of her own length of water
  * between her bow and the stern of the ship ahead. A ship not yet in the line
  * sails for her place in it (her station, at the end of the turn), comes up to
  * it, stops there and swings round to the line's heading, then follows on.
  */
 export const FLEET = Object.freeze({
-  gap: 0.5,             // water between a ship's bow and the stern of the ship ahead, in lengths of her own
+  gap: 0.25,            // water between a ship's bow and the stern of the ship ahead, in lengths of her own...
+  gapLeast: 6,          // ...but never less than this (units): the smallest hulls would run aboard each other as they turned
   trailStep: 1,         // units: how often the flagship's wake is marked, for the line to follow
   look: 6,              // units ahead along the track a follower's helmsman steers for, at least...
   lookTime: 0.5,        // ...or this many seconds of her way, if that's further

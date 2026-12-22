@@ -538,7 +538,7 @@ code is expected to match it.
   helm's). `Line.plan` (`#planLines`, on every `#refreshPlan` and at Set Sail) gives each follower a command from the
   flagship's: in her station (`inLine`, with hysteresis) she follows the flagship's wake (`trail`, recorded each sim
   step, `record`, with her plotted course on its end) by a pure-pursuit helm (`cmd.track`, read by `Ship.step` through
-  `followTurn`), a `stationGap` (half her own length of water) astern of the ship ahead; out of it she `lineUp`s:
+  `followTurn`), a `stationGap` (`FLEET.gap`, a quarter of her own length of water; never a rope between them: the captains keep station by sailing) astern of the ship ahead; out of it she `lineUp`s:
   if a course passes within `joinReach` of where her station will be she sails it, brakes and pivots onto the line
   (`cmd.script`: a `path` worked out beforehand, which `poseAt` replays); else she `approach`es it, keeping clear of
   consorts. Three aids keep a fleet together, as in Total War: Empire: `Line.plan` first holds the flagship's
@@ -651,7 +651,10 @@ code is expected to match it.
   the six big ones that spell the name.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
-  **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
+  **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`). Against the computer
+  the button has a place past 2×, `>>` (`game.runOn`), which leaves `speed` as it was and turns the big button into
+  **Continuous Sailing**: while `game.running`, `beginPlanning` goes straight on to `endPlanning`, so each ship keeps the
+  default plan (`#startCaptain`) and her standing orders. It stops for a prize to be decided, and `#stopRunning` ends it.
 * **The sea** (`sea.js`) is three layers under everything: the lie of the sea (faint patches of deeper blue and
   darker teal, `deep` and `teal` in `palette.js`, banded like soundings; two layers of the same tile, the second
   mirrored at half strength, drifting slowly across each other on the real clock, `LIE_DRIFT`, so the patches
