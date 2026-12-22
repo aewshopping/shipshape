@@ -16,7 +16,7 @@
 // Everything here only draws the rules' state; where her guns, pumps, masts
 // and wheel stand follows the deck plan in shipboard.js.
 
-import { CREW, GRAPPLE, GUNS, GUN_WEIGHTS, BOW, OARS, JURY, arcOf } from './config.js';
+import { CREW, GRAPPLE, GUNS, BOW, OARS, JURY, arcOf } from './config.js';
 import { ammoRange } from './combat.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, sunBin, snapper, canvasOf, hash } from './pixels.js';
@@ -776,7 +776,7 @@ export class ShipArt {
     const whole = g.working || (g.heave && !g.heave.wreck);
     const askew = whole ? 0 : (r1 < 0.5 ? -1 : 1) * (0.95 + 1.3 * ((r1 * 2) % 1));
     // Knocked over, a broadside gun is thrown back inboard of her port, a bow gun aft along her deck.
-    const thrown = whole || g.w === GUN_WEIGHTS.mortar ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * (bow ? 1 : out);
+    const thrown = whole || !!g.w.blast ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * (bow ? 1 : out);
     const face = bow && !g.heave ? 0 : (out * Math.PI) / 2;
     const dir = face + askew + (g.working ? this.train.get(g) ?? 0 : 0);
     const back = RECOIL * recoil(g);
@@ -787,7 +787,7 @@ export class ShipArt {
     const c = Math.cos(rot) * d;
     const s = Math.sin(rot) * d;
     ctx.setTransform(Math.cos(a) * d, Math.sin(a) * d, -Math.sin(a) * d, Math.cos(a) * d, X + gx * c - gy * s, Y + gx * s + gy * c);
-    const pot = g.w === GUN_WEIGHTS.mortar;
+    const pot = !!g.w.blast;
     const G = pot ? MORTAR_CELL : GUN_CELL;
     if (whole) ctx.drawImage(ART.bits, sunBin(a) * G.w, pot ? ART.mortarY : ART.gunY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
     else ctx.drawImage(ART.bits, 0, pot ? ART.mortarWreckY : ART.wreckY, G.w, G.h, -G.ox, -G.oy, G.w, G.h);
@@ -835,7 +835,7 @@ export class ShipArt {
       if (g.side === BOW) {
         // A bow gun's shot is piled beside her, on her inboard side (to starboard of one on her centreline).
         // A mortar's shells are to port of its pit.
-        const pot = g.w === GUN_WEIGHTS.mortar;
+        const pot = !!g.w.blast;
         const [px, py] = pot ? at(g.x + SHELLS_AT.x, SHELLS_AT.y) : at(g.x - PILE_AT.inboard, g.y - (Math.sign(g.y) || -1) * PILE_AT.inboard);
         standing.push({ sp: pot ? F.shells : F.pile, px, py });
         continue;

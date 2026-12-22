@@ -255,8 +255,9 @@ code is expected to match it.
   never offered for a broadside), the galley's guns beside it heavy. Her weight's `hit` scales
   the chance its ball holes her below the waterline (`breach`) and dismounts a gun it strikes. Losing every gun
   never makes a ship strike: only her hands (`strikeAt`) or her captain's order do; the AI then runs, rams or boards.
-* **The mortar** (`MORTAR` in `config.js`; a hull's `mortar`, `plan.mortar`, her one `bowGuns` entry, of weight
-  `mortar`). It throws only `AMMO.shell` (`mortar: true`), which any code that turns through kinds of shot must leave
+* **The mortar** (`MORTAR` in `config.js`; a hull's `mortar`, `plan.mortar`, her one `bowGuns` entry; its weight, the design's
+  `mortar`, is `mediumMortar` or `heavyMortar`, `MORTARS`, known by having a `blast`, the share of `MORTAR`'s burst distances
+  its shell reaches, which the shell carries, `ball.blast`). It throws only `AMMO.shell` (`mortar: true`), which any code that turns through kinds of shot must leave
   alone. `arcOf(side, plan)` and `nearestOf(side, plan)` take her plan: it bears 90° either side of her bow, from
   `minRange` out. `Combat.#layMortar` lays it on the best of `mortarMark` (never near a friend or a ship out of the
   fight), leading his course by the shell's time of flight, over land and hulls alike; `#lob` throws it, and
@@ -871,7 +872,8 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's
      smaller hole decides it (`GUN_WEIGHTS.light.leak` 0.5); at 0.8, with a 0.8 reload, it's 15 to 22, but sloop
      duels shorten to 21 turns;
-   * the bomb ship (AI against AI): at 200 units about 19% of shells hit a frigate at once, 28% after she's lain still two
+   * the bomb ship (AI against AI, a heavy mortar unless said): a medium one's shell kills and lights about a third as many
+     as a heavy one's, but falls every turn; alone against a brig or frigate she wins about 1 in 10 with it (undecided 1 in 6) and 1 in 7 with a heavy (84 duels each). At 200 units about 19% of shells hit a frigate at once, 28% after she's lain still two
      turns and 42% after four, much the same whether he lies still or holds a course at 18; learning his range shell by
      shell brings a stopped one to about 55%. A shell on a frigate kills about 5 and lights about 15 squares; one is nearly
      always put out, two burn about a fifth of her deck and three a third. Alone she loses about 8 or 9 in 10 to a brig or

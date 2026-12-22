@@ -1,6 +1,6 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, knotsOf, MAP } from './config.js';
+import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP } from './config.js';
 import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment } from './ai.js';
@@ -93,6 +93,7 @@ function savedDesign(d) {
   const pick = {};
   for (const k of ['extra', 'guns', 'crew']) if (Number.isFinite(d[k])) pick[k] = d[k];
   if (GUN_WEIGHTS[d.gunWeight] && !GUN_WEIGHTS[d.gunWeight].slideOnly) pick.gunWeight = d.gunWeight;
+  if (MORTARS[d.mortar]) pick.mortar = d.mortar;
   return fit(designOf(d.hull, pick));
 }
 

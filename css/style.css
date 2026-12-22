@@ -1978,6 +1978,7 @@ body.title #deck-panel { display: none; }
 .pick-step { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .pick-step output { flex: 1 1 auto; text-align: center; font-size: 18px; font-weight: 800; white-space: nowrap; }
 .pick-choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.pick-choice.two { grid-template-columns: 1fr 1fr; }
 .pick-choice button {
   min-height: 44px;
   border-radius: 10px;

@@ -159,35 +159,36 @@ export class Effects {
    */
   shellBurst(e) {
     const { x, y } = e;
+    const k = 0.35 + 0.65 * (e.blast ?? 1); // a medium mortar's is the smaller
     const z = Math.max(1, e.h);
     // (Only the heart of it is a `flash`, which throws a light by night: one great glow, not forty.)
     for (let i = 0; i < 7; i++) {
       const a = (i / 6) * TAU;
-      const r = i === 6 ? 0 : 2.4;
-      this.emit({ kind: i === 6 ? 'flash' : 'spark', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z, life: rand(0.3, 0.45), size: i === 6 ? 15 : 9, endSize: 3, cols: FIRE });
+      const r = i === 6 ? 0 : 2.4 * k;
+      this.emit({ kind: i === 6 ? 'flash' : 'spark', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z, life: rand(0.3, 0.45), size: (i === 6 ? 15 : 9) * k, endSize: 3, cols: FIRE });
     }
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 34 * k; i++) {
       const a = Math.random() * TAU;
-      const sp = rand(10, 34);
-      this.emit({ kind: 'spark', x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0, 12), life: rand(0.35, 0.8), size: rand(2, 4.5), endSize: 0.8, cols: FIRE, drag: 4 });
+      const sp = rand(10, 34) * k;
+      this.emit({ kind: 'spark', x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(0, 12), life: rand(0.35, 0.8), size: rand(2, 4.5) * k, endSize: 0.8, cols: FIRE, drag: 4 });
     }
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 22 * k; i++) {
       const a = Math.random() * TAU;
       const sp = rand(4, 16);
       this.emit({ kind: 'spark', x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(14, 34), life: rand(0.7, 1.4), size: rand(1, 2), cols: EMBER, gravity: 38 });
     }
     const bits = e.ground ? CLODS[e.ground] ?? CLODS.sand : CHIPS;
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 26 * k; i++) {
       const a = Math.random() * TAU;
       const sp = rand(3, 17);
       this.emit({ kind: 'chip', x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(12, 32), life: rand(0.8, 1.6), size: rand(1.4, 3), cols: bits[i % bits.length], gravity: 45 });
     }
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 16 * k; i++) {
       const a = Math.random() * TAU;
-      const r = rand(0, 3);
+      const r = rand(0, 3) * k;
       this.emit({
         kind: 'puff', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z, vx: Math.cos(a) * r * 1.6, vy: Math.sin(a) * r * 1.6, vz: rand(2, 6), age: -rand(0.05, 0.35),
-        life: rand(1.8, 3.2), size: rand(2, 3), endSize: rand(6, 9), cols: SOOT, drag: 0.9, wind: 1, smoke: true,
+        life: rand(1.8, 3.2), size: rand(2, 3) * k, endSize: rand(6, 9) * k, cols: SOOT, drag: 0.9, wind: 1, smoke: true,
       });
     }
   }

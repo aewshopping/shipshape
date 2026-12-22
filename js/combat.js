@@ -408,7 +408,7 @@ export class Combat {
     const T = flightOf(d);
     this.balls.push({
       id: ballId++, owner: ship, crew, ammo, x: ox, y: oy, x0: ox, y0: oy, h: GUNS.muzzleHeight,
-      vx: (x - ox) / T, vy: (y - oy) / T, vh: 0.5 * GUNS.gravity * T - GUNS.muzzleHeight / T, t: 0, flight: T, spin: rand(0, Math.PI * 2),
+      vx: (x - ox) / T, vy: (y - oy) / T, vh: 0.5 * GUNS.gravity * T - GUNS.muzzleHeight / T, t: 0, flight: T, blast: gun.w.blast, spin: rand(0, Math.PI * 2),
     });
     this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: GUNS.muzzleHeight, dirX: (x - ox) / d, dirY: (y - oy) / d, slot });
   }
@@ -422,8 +422,8 @@ export class Combat {
     for (const s of ships) {
       if (s === b.owner || s.sinkTime > 3 || b.h > s.plan.top * MORTAR.deck || !insideHull(s, b.x, b.y, b.h)) continue;
       const l = toLocal(s, b.x, b.y);
-      const res = s.sinking ? {} : s.board.shellHit({ lx: l.x, ly: l.y, by: b.crew });
-      this.events.push({ type: 'burst', ship: s, by: b.owner, x: b.x, y: b.y, h: Math.max(0, b.h), ...res });
+      const res = s.sinking ? {} : s.board.shellHit({ lx: l.x, ly: l.y, by: b.crew, blast: b.blast });
+      this.events.push({ type: 'burst', ship: s, by: b.owner, x: b.x, y: b.y, h: Math.max(0, b.h), blast: b.blast, ...res });
       return true;
     }
     if (b.h > 0 && !(this.land && this.land.top(b.x, b.y) > b.h)) return false;
@@ -435,7 +435,7 @@ export class Combat {
       this.events.push({ type: 'boatHit', boat, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: 0, vx: 0, vy: 0, ...res });
       return true;
     }
-    if (this.land && this.land.top(b.x, b.y) > b.h) this.events.push({ type: 'burst', ship: null, by: b.owner, ground: this.land.ground(b.x, b.y), x: b.x, y: b.y, h: Math.max(0, b.h) });
+    if (this.land && this.land.top(b.x, b.y) > b.h) this.events.push({ type: 'burst', ship: null, by: b.owner, ground: this.land.ground(b.x, b.y), x: b.x, y: b.y, h: Math.max(0, b.h), blast: b.blast });
     else this.events.push({ type: 'plume', x: b.x, y: b.y });
     return true;
   }

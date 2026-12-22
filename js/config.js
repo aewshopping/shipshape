@@ -188,9 +188,13 @@ export const GUN_WEIGHTS = Object.freeze({
   medium: Object.freeze({ name: 'Medium', pounds: 12, mass: 0.03, crew: 2, leak: 1, hit: 1, reload: 1, beam: 7.5 }),
   heavy: Object.freeze({ name: 'Heavy', pounds: 24, mass: 0.05, crew: 3, leak: 1.5, hit: 1.1, reload: 1.2, beam: 9.5 }),
   extraHeavy: Object.freeze({ name: 'Extra heavy', pounds: 36, mass: 0.075, crew: 4, leak: 2.2, hit: 1.2, reload: 1.4, beam: Infinity, slideOnly: true }),
-  // A bomb ketch's mortar (`MORTAR`), and nobody else's: a squat great thing that throws only shells.
-  mortar: Object.freeze({ name: 'Mortar', pounds: 90, mass: 0.13, crew: 4, leak: 1, hit: 1, reload: 0.7, beam: Infinity, slideOnly: true }),
+  // A bomb ship's mortar (`MORTAR`), and nobody else's: a squat great thing that throws only shells. `blast` is how far its
+  // shell's burst reaches, a share of `MORTAR`'s distances. The medium one is loaded in just a turn, the heavy in a turn and two-thirds.
+  mediumMortar: Object.freeze({ name: 'Medium', pounds: 45, mass: 0.09, crew: 4, leak: 1, hit: 1, reload: 0.43, beam: Infinity, slideOnly: true, blast: 0.5 }),
+  heavyMortar: Object.freeze({ name: 'Heavy', pounds: 90, mass: 0.13, crew: 4, leak: 1, hit: 1, reload: 0.7, beam: Infinity, slideOnly: true, blast: 1 }),
 });
+/** The mortars a bomb ship may be built round (a design's `mortar`), each its entry in `GUN_WEIGHTS`. */
+export const MORTARS = Object.freeze({ medium: 'mediumMortar', heavy: 'heavyMortar' });
 
 /**
  * Guns that fire ahead: a pair of light long guns as bow chasers (round shot only), or on an oared hull an extra
@@ -224,7 +228,7 @@ export const MORTAR = Object.freeze({
   dodge: 7,             // what they've learnt is lost if he alters his way by this many units a second between two shells...
   shift: 14,            // ...or she herself moves this many units; less than that, a share of it
   friend: 1.5,          // they hold their fire with a friend within this many times the spread (and half her length) of where it's laid
-  kill: 4.2,            // units from the burst within which a man is likely killed...
+  kill: 4.2,            // units from the burst within which a man is likely killed (this, `splinters` and `fire` for a heavy mortar's shell: a medium's reach half as far, its `blast`)...
   killChance: 0.75,
   splinters: 6.5,       // ...and within which one may be, by a splinter
   splinterChance: 0.25,
@@ -245,7 +249,7 @@ export const MORTAR = Object.freeze({
  * may mount bow chasers; `flush` if she has no raised quarterdeck or forecastle; `top` how high her hull stands out of
  * the water if not `HULL.top` (a ball passing higher misses her); `lines` her own lines where they
  * aren't the frigate's stretched to her length and beam; and the design she's offered as (`start`).
- * Rarer: `mortar`, a mortar on her centreline (`MORTAR`), the share of her length it stands forward of her middle; `bench`, the length a rowing bench takes if not her waist shared out; `longest` against `SHIPYARD.longest`;
+ * Rarer: `mortar`, a mortar on her centreline (`MORTAR`), the share of her length it stands forward of her middle (its weight, `MORTARS`, is the design's `mortar`); `bench`, the length a rowing bench takes if not her waist shared out; `shortest` and `longest` against `SHIPYARD.longest`;
  * `open`, an open boat with no deck (no hatch, grating or bowsprit); `helm: false`, steered by her oars with no wheel
  * or helmsman; `helmAt`, where her wheel stands (a share of her length from her middle, as a mast's `x`) if
  * not where the frigate's would be, and `pumpsAt`, her pumps (each a share of her length, a share of her half-beam
@@ -289,7 +293,8 @@ export const HULLS = Object.freeze({
     masts: Object.freeze([mast('Mainmast', -0.1, 0.31, 0.6, 6), mast('Mizzen', -0.33, 0.1, 0.4, 3.4)]), rig: 'square',
     pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.03, 0.55, 0])]), ports: 0, mortar: 0.11, decks: Object.freeze([-0.305, 0.29]), helmAt: -0.41, ballast: 0.42,
     lines: Object.freeze({ stern: -12, transom: 3.2, run: 3.4, beam: 4.2, shoulder: 5, stem: 13, fine: 2.4 }),
-    start: Object.freeze({ crew: 24 }),
+    shortest: 1, longest: 1, // always the one length: it made no real choice, and shorter she'd no room for her hatch
+    start: Object.freeze({ crew: 24, mortar: 'heavy' }),
   }),
   frigate: Object.freeze({
     draught: 'deep', name: 'Frigate', length: 34, beam: 9.6, masts: SQUARE_RIG, rig: 'square',
@@ -742,7 +747,7 @@ export const OARS = Object.freeze({
  * The range the computer's captain likes to lie at, as a share of `GUNS.range`, by the weight of her guns: light
  * guns, whose holes are small, close in to hurt her people; heavy ones can stand off and hole her.
  */
-export const AI_RANGE = Object.freeze({ light: 0.36, medium: 0.45, heavy: 0.52, extraHeavy: 0.55, mortar: 0.55 });
+export const AI_RANGE = Object.freeze({ light: 0.36, medium: 0.45, heavy: 0.52, extraHeavy: 0.55, mediumMortar: 0.55, heavyMortar: 0.55 });
 
 export const AI_DUTIES = Object.freeze({
   leakWater: 0.1,       // share of her hold full that sends the carpenters to the leaks ahead of the surgeons...

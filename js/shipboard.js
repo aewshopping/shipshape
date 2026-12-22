@@ -347,7 +347,7 @@ export class Shipboard {
   reloadOf(side) {
     if (side !== BOW) return this.reloadTime;
     const bow = this.guns.filter((g) => g.side === BOW).map((g) => g.w.reload);
-    return GUNS.reload * (this.plan.mortar ? GUN_WEIGHTS.mortar.reload : Math.max(...bow, this.weight.reload));
+    return GUNS.reload * (this.plan.mortar ? GUN_WEIGHTS[this.plan.mortar.weight].reload : Math.max(...bow, this.weight.reload));
   }
 
   #loadTime(g) {
@@ -665,27 +665,29 @@ export class Shipboard {
   /**
    * A mortar shell bursting on her deck at local (lx, ly) (`MORTAR`): the blast kills the men about it, flings
    * splinters further, and may smash a gun, pump or wheel and wound a mast. But the fires it starts are the worst of it.
+   * A medium mortar's shell strikes as hard where it falls, but its burst reaches only `blast` as far.
    */
-  shellHit({ lx, ly, by = null }) {
+  shellHit({ lx, ly, by = null, blast = 1 }) {
     return this.#blamed(by, () => {
       const p = this.plan.spot(lx, ly, 0.5);
       const res = { leak: 0, mastsDown: [], torn: 0, fires: 0, helmLost: false };
-      res.killed = this.#killAlong(p, p, MORTAR.kill, MORTAR.killChance, MORTAR.splinters, MORTAR.splinterChance);
+      res.killed = this.#killAlong(p, p, MORTAR.kill * blast, MORTAR.killChance, MORTAR.splinters * blast, MORTAR.splinterChance);
       res.gunsLost = this.#dismountAlong(p, p, MORTAR.smash, MORTAR.smashChance);
       res.pumpsLost = this.#wreckPumpsAlong(p, p, MORTAR.smash, MORTAR.smashChance);
       res.helmLost = this.#wreckHelmAlong(p, p, MORTAR.smash, MORTAR.smashChance);
       for (const m of this.masts) {
         const d = Math.hypot(m.x - p.x, p.y);
-        if (!m.up || d > MORTAR.splinters) continue;
+        if (!m.up || d > MORTAR.splinters * blast) continue;
         const before = m.cloth;
         m.cloth = Math.max(0, m.cloth - MORTAR.cloth * rand(0.6, 1.4));
         res.torn += (before - m.cloth) * m.area;
         if (d < MORTAR.smash) m.hp -= MORTAR.mast * rand(0.6, 1.4);
         if (m.hp <= 0) res.mastsDown.push(this.#fell(m, p.y >= 0 ? -1 : 1, res));
       }
-      const burst = this.deckSquares().filter((c) => Math.hypot(c.x - p.x, c.y - p.y) < MORTAR.fire);
+      const reach = MORTAR.fire * blast;
+      const burst = this.deckSquares().filter((c) => Math.hypot(c.x - p.x, c.y - p.y) < reach);
       for (const c of burst) {
-        if (Math.random() < MORTAR.light * (1 - Math.hypot(c.x - p.x, c.y - p.y) / MORTAR.fire) && this.ignite(c.x, c.y)) res.fires++;
+        if (Math.random() < MORTAR.light * (1 - Math.hypot(c.x - p.x, c.y - p.y) / reach) && this.ignite(c.x, c.y)) res.fires++;
       }
       return res;
     });
@@ -1211,7 +1213,7 @@ export class Shipboard {
         const spread = k - (hands - 1) / 2;
         // A broadside gun's crew stand in a row inboard of her; a bow gun's just abaft her, across the deck.
         // A mortar's stand about it, behind and to either side.
-        if (g.w === GUN_WEIGHTS.mortar) {
+        if (g.w.blast) {
           const a = Math.PI + spread * 0.75;
           slots.push(slot(`g${g.id}.${k}`, job, g.x + Math.cos(a) * 2.1, g.y + Math.sin(a) * 2.1, g, duty));
         } else if (g.side === BOW) slots.push(slot(`g${g.id}.${k}`, job, g.x - 1.7, g.stationY + spread * 0.9, g, duty));

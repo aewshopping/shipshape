@@ -109,7 +109,7 @@ const CATCH_NEAR = 8;
 const roleOf = (ship) => ship.stats.hull?.role ?? null;
 
 /** Her mortar, if she has one and it's still fit to throw a shell (and not going over the side). */
-const mortarOf = (ship) => (ship.plan.mortar ? ship.board.guns.find((g) => g.w === GUN_WEIGHTS.mortar && g.working) ?? null : null);
+const mortarOf = (ship) => (ship.plan.mortar ? ship.board.guns.find((g) => g.w.blast && g.working) ?? null : null);
 
 /** Men standing (alive, not taken, not adrift). */
 const up = (c) => c.alive && !c.prisoner && !c.raft;

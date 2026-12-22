@@ -5,7 +5,7 @@
 //
 // Coordinates are the ship's own frame: x forward, y to starboard.
 
-import { SHIP, GUNS, HELM, HOLD, MASTS, HULL, DECK, RIGGING, OARS } from './config.js';
+import { SHIP, GUNS, HELM, HOLD, MASTS, HULL, DECK, RIGGING, OARS, GUN_WEIGHTS } from './config.js';
 
 /** The frigate's lines, which every other form's fittings are laid out after. */
 const FRIGATE_LINES = HULL.lines;
@@ -32,7 +32,7 @@ export class DeckPlan {
     Object.assign(this, form);
     this.bowGuns ??= [];
     /** Her mortar, if she's built round one: the `bowGuns` entry, on her centreline in the pit made for it. */
-    this.mortar = this.bowGuns.find((g) => g.weight === 'mortar') ?? null;
+    this.mortar = this.bowGuns.find((g) => GUN_WEIGHTS[g.weight].blast) ?? null;
     this.benches ??= [];
     this.open ??= false;
     this.wheel ??= true;
@@ -245,7 +245,7 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
   const helm = helmAt == null ? { x: HELM.x * ox, stand: HELM.stand * ox } : { x: helmAt, stand: helmAt + (HELM.stand - HELM.x) * ox };
   // An open boat has no deck over her: no hatch, no grating, only her bottom boards and thwarts.
   // A mortar's pit is as much in their way as a mast.
-  const pit = bow.find((g) => g.weight === 'mortar');
+  const pit = bow.find((g) => GUN_WEIGHTS[g.weight].blast);
   // Nor, where there's a pit to crowd her waist, may they lie on the ladders at her breaks.
   const steps = !flush && decksAt ? [{ x: decksAt[0] + 0.65, r: 1.05 }, { x: decksAt[1] - 0.65, r: 1.05 }] : [];
   const stand = pit ? [...masts, { x: pit.x, r: PIT + 0.3 }, ...steps] : masts;

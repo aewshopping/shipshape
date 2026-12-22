@@ -11,7 +11,7 @@
 import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { HULLS, SHIP, SIM_STEP, TURN_TIME, GUNS, WIND, DRAUGHT, AMMO, GUN_WEIGHTS, facingOf, arcOf } from '../js/config.js';
+import { HULLS, SHIP, SIM_STEP, TURN_TIME, GUNS, WIND, DRAUGHT, AMMO, GUN_WEIGHTS, MORTARS, facingOf, arcOf } from '../js/config.js';
 import { PIT } from '../js/deckPlan.js';
 import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from '../js/shipyard.js';
 import { Ship } from '../js/ship.js';
@@ -67,11 +67,13 @@ function builds(hull) {
   const out = [];
   for (let extra = lo; extra <= hi; extra++) {
     const ports = portsOf(designOf(hull, { extra })).length;
-    for (let guns = 0; guns <= 2 * ports; guns += 2) out.push(fit(designOf(hull, { extra, guns })));
+    for (let guns = 0; guns <= 2 * ports; guns += 2) {
+      for (const mortar of HULLS[hull].mortar ? Object.keys(MORTARS) : [undefined]) out.push(fit(designOf(hull, { extra, guns, mortar })));
+    }
   }
   return out;
 }
-const sizeOf = (d) => `${d.extra > 0 ? '+' : ''}${d.extra}/${d.guns} guns`;
+const sizeOf = (d) => `${d.extra > 0 ? '+' : ''}${d.extra}/${d.guns} guns${d.mortar ? `, ${d.mortar} mortar` : ''}`;
 const f1 = (v) => v.toFixed(1);
 
 /** What stands on her deck, and the room each takes. */
