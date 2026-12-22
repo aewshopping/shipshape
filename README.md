@@ -149,7 +149,7 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 | Brig | 26 long, two square masts, 8 medium guns, 30 hands | a small frigate |
 | Frigate | 34 long, three masts, 10 medium guns, 40 hands | the yardstick |
 | Ship of the line | 44 long, 14 heavy guns and two bow chasers, 70 hands, four pumps | slow and ponderous, but she hits hardest and takes the most |
-| Gunboat | 12 long, 16 oars, an extra heavy gun in her bow, 22 hands | slow, but ignores the wind and turns on the spot |
+| Gunboat | 12 long, 16 oars, an extra heavy gun in her bow, 23 hands | slow, but ignores the wind and turns on the spot |
 | Galley | 24 long, a lateen mast and 32 oars, an extra heavy gun and two heavy ones in her bow, 48 hands | a crowd of boarders under oars and sail |
 | Rowing boat | 7½ long, 4 oars, no guns, 6 hands (8 berths; 6 at her shortest) | an open boat: no pump, no helm, and sunk by a single ball |
 | Trawler | 19 long, a fore-and-aft ketch, no guns, 8 hands | a fishing boat: bluff and beamy, slow, and slow to gather way |

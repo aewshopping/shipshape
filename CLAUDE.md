@@ -546,7 +546,8 @@ code is expected to match it.
   warp coiled down and the capstan); it's only for the look of her, with no order to use it. A hull's `helmAt` (a
   share of her length, as a mast's `x`) and `pumpsAt` set her wheel and pumps where her masts leave room for them (the
   trawler's mizzen stands just forward of her binnacle, her pump to starboard beside it): no mast may stand over a
-  wheel, binnacle, helmsman or pump, nor the helmsman right at her taffrail, at any length she's built. A hull's `canvas` (`plan.canvas`, the trawler's
+  wheel, binnacle, helmsman or pump, nor the helmsman right at her taffrail, at any length she's built. Its `decks`
+  (the fluyt's) sets where her quarterdeck and forecastle end, to keep their ladders clear of guns and grating. A hull's `canvas` (`plan.canvas`, the trawler's
   `tan`) is the ramp of her sails whoever sails her (`sailOf`), not her side's `SAIL_RAMP`. **Roles**
   (`role` on the hull, `roleOf` in `ai.js`): `planEnemyMove` hands a `boat`, `fishing` or `merchant` ship that isn't
   keeping station in a line to `goAbout` (`SHY`): a boat lies quiet (`SHY.idle`), a trawler works a ground about
@@ -774,8 +775,9 @@ code is expected to match it.
 ## Adding things: checklists
 
 * **A new kind of ship, or a change to one:** follow `PLANS/ship-types.md` (its steps, its traps, and its 20 visual and
-  20 behavioural checks). Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, and tell
-  the owner how she did on each check. With `--seeded` before and after, the script shows the other hulls unchanged.
+  20 behavioural checks). First ask the owner for anything missing about how she looks or the part she plays, with a
+  suggestion for each. Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, put right what
+  fails, and tell the owner only of the checks you couldn't put right or couldn't make. With `--seeded` before and after, the script shows the other hulls unchanged.
 * **A new kind of shot:** `AMMO` in `config.js`, how it hits in `shipboard.js` (`shotHit`, rigging), how it flies in
   `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
   (`.ammo-btn.<kind>`), the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
@@ -844,7 +846,8 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      and the gunboat nearly always, the galley the sloop about 17 in 20 (often by boarding; about 13 in 20 before
      her many hands could start across by the ropes from 10 units off, `GRAPPLE.cross`) and the gunboat 9 in 10, and
      the sloop the gunboat about 5 in 10 to the gunboat's 3.5 (since rams weigh the ships, the lighter gunboat's
-     ram tells less; before, the gunboat had it about 5 to 3.5). Since a ship no longer strikes for want of
+     ram tells less; before, the gunboat had it about 5 to 3.5; measured again lately,
+     from 130 units apart, the gunboat won 58 of 60). Since a ship no longer strikes for want of
      guns, an unarmed gunboat runs from an armed one for the edge of the map: about 1 gunboat duel in 7 ends with one
      getting clear away. The AI never escapes by mistake (no man-of-war got away in 30 frigate and 40 gunboat
      duels with guns still mounted).

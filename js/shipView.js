@@ -29,6 +29,11 @@ const WAKE_DENSITY = 1.3;
 const WAKE_SPREAD = 1.2;
 const WAKE_LIFE = [0.8, 3.4];
 
+// Her bow wave breaks on each side `BOW_WAVE.at` of the way from her middle to her stem, `BOW_WAVE.off` of her
+// beam out from her planking there. Going down, she sends up bubbles over `BUBBLES` of her length and breadth.
+const BOW_WAVE = { at: 0.74, off: 0.12 };
+const BUBBLES = 0.82;
+
 // How far from her middle anything of her is drawn: her hull and rig (to 23
 // units), her men standing up the screen, her shadow, her lurch and her flags,
 // in world units; then, in screen pixels, what's drawn a fixed size above her
@@ -171,6 +176,8 @@ export class ShipView {
       const way = Math.min(1, speed / SHIP.maxSpeed);
       const aft = s.plan.lines.stern + WAKE_STERN; // just inside her transom
       const half = s.plan.halfWidth(aft);
+      const bow = s.plan.lines.stem * BOW_WAVE.at;
+      const cheek = s.plan.halfWidth(bow) + s.plan.beam * BOW_WAVE.off;
       this.wakeAcc += dt * (2 + speed * WAKE_DENSITY);
       while (this.wakeAcc >= 1) {
         this.wakeAcc -= 1;
@@ -192,7 +199,7 @@ export class ShipView {
           const side = Math.random() < 0.5 ? -1 : 1;
           const off = 3 + speed * 0.15;
           fx.emit({
-            kind: 'foam', x: s.x + c * 13 - sn * side * 4, y: s.y + sn * 13 + c * side * 4,
+            kind: 'foam', x: s.x + c * bow - sn * side * cheek, y: s.y + sn * bow + c * side * cheek,
             vx: -sn * side * off - c * 2, vy: c * side * off - sn * 2,
             life: rand(1.6, 2.4), size: rand(0.5, 0.8), endSize: 0.3, cols: FOAM, drag: 0.6,
           });
@@ -202,8 +209,10 @@ export class ShipView {
 
     // Bubbles while she goes down.
     if (s.sinking && Math.random() < dt * 30) {
+      const along = rand(-0.5, 0.5) * s.plan.length * BUBBLES;
+      const across = rand(-0.5, 0.5) * s.plan.beam * BUBBLES;
       fx.emit({
-        kind: 'foam', x: s.x + rand(-14, 14) * c, y: s.y + rand(-14, 14) * sn,
+        kind: 'foam', x: s.x + c * along - sn * across, y: s.y + sn * along + c * across,
         vx: rand(-3, 3), vy: rand(-3, 3), life: rand(1, 2), size: rand(0.5, 0.9), endSize: rand(1, 1.6), cols: FOAM,
       });
     }

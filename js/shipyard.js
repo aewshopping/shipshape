@@ -248,6 +248,7 @@ export function planOf(design) {
     open: !!h.open,
     wheel: h.helm !== false,
     helmAt: h.helmAt == null ? null : h.helmAt * L,
+    decksAt: h.decks ? h.decks.map((x) => x * L) : null,
     nets: !!h.nets,
     canvas: h.canvas ?? null,
   });

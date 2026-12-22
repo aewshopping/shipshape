@@ -210,7 +210,8 @@ export const SLIDE = Object.freeze({ weight: 'extraHeavy', flank: 'heavy', arcHa
  * or helmsman; `helmAt`, where her wheel stands (a share of her length from her middle, as a mast's `x`) if
  * not where the frigate's would be, and `pumpsAt`, her pumps (each a share of her length, a share of her half-beam
  * to starboard, and its turn, as `HOLD.pumps`) if not where `SHIPYARD.pumpSpots` puts them, to keep both clear of
- * her masts; `berths`, her fixed berths if not `SHIPYARD.berths`; `hold`, her hold against her deck's area (a
+ * her masts; `decks`, where her quarterdeck ends and her forecastle begins (each a share of her length from her
+ * middle) if not where the frigate's would, to keep their ladders clear of her guns and grating; `berths`, her fixed berths if not `SHIPYARD.berths`; `hold`, her hold against her deck's area (a
  * merchantman's is deep); `ballast`, the weight (in frigates) of what she carries low amidships besides her guns,
  * crew and spars (cargo, fish, ballast); `nets`, a fishing boat's nets, carried heaped and draped about her; `canvas`, the
  * ramp of her sails if not her side's (`SAIL_RAMP`, sprites.js), as a fisherman's tanned; and `role`, what the computer
@@ -242,9 +243,9 @@ export const HULLS = Object.freeze({
     pumps: 4, ports: 7, chasers: true, start: Object.freeze({ gunWeight: 'heavy', guns: 14, crew: 70, bow: true }),
   }),
   gunboat: Object.freeze({
-    draught: 'shallow', name: 'Gunboat', length: 12, beam: 4, masts: Object.freeze([]), rig: 'none', pumps: 1, oars: 16, slide: true, flush: true, top: 2.5,
+    draught: 'shallow', name: 'Gunboat', length: 12, beam: 4, masts: Object.freeze([]), rig: 'none', pumps: 1, oars: 16, slide: true, flush: true, top: 2.5, helmAt: -0.39,
     lines: Object.freeze({ stern: -5.6, transom: 1.3, run: 3, beam: 2, shoulder: 0.5, stem: 6.4, fine: 1.5 }),
-    start: Object.freeze({ crew: 22 }),
+    start: Object.freeze({ crew: 23 }),
   }),
   galley: Object.freeze({
     draught: 'shallow', name: 'Galley', length: 24, beam: 5.6, masts: Object.freeze([mast('Mast', 0.14, 0.15, 1, 3.4)]), rig: 'lateen',
@@ -272,7 +273,8 @@ export const HULLS = Object.freeze({
   fluyt: Object.freeze({
     draught: 'middling', name: 'Fluyt', length: 30, beam: 8.4,
     masts: Object.freeze([mast('Foremast', 0.2, 0.22, 0.45, 4.6), mast('Mainmast', -0.04, 0.28, 0.25, 5.4), mast('Mizzen', -0.27, 0.1, 0.3, 3.2)]),
-    rig: 'square', pumps: 2, ports: 2, hold: 1.7, ballast: 0.3, role: 'merchant',
+    rig: 'square', pumps: 2, ports: 2, decks: Object.freeze([-0.18, 0.365]),
+    pumpsAt: Object.freeze([[0.39, 0, Math.PI / 2], [-0.209, 0, Math.PI / 2]].map(Object.freeze)), hold: 1.7, ballast: 0.3, role: 'merchant',
     lines: Object.freeze({ stern: -14.6, transom: 1.6, run: 13, beam: 4.2, shoulder: 4, stem: 15.4, fine: 2.6 }),
     start: Object.freeze({ gunWeight: 'light', guns: 4, crew: 16 }),
   }),

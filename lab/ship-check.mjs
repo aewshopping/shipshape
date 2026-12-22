@@ -117,6 +117,12 @@ const CHECKS = {
       ];
       if (P.deck.hatch) things.push(box('hatch', P.deck.hatch.x, 0, P.deck.hatch.l, P.deck.hatch.w));
       if (P.deck.grating) things.push(box('grating', P.deck.grating.x, 0, P.deck.grating.l, P.deck.grating.w));
+      // The step at the break of each raised deck, right across her: only her ladders and guns may stand against it.
+      const steps = [P.deck.quarterdeck, P.deck.forecastle].filter(Number.isFinite);
+      for (const o of things) {
+        if (/ladder|gun/.test(o.name)) continue;
+        if (steps.some((x) => Math.abs(o.x - x) < o.l / 2 - 0.15)) bad.push(`${sizeOf(d)}: ${o.name} on the break of a raised deck`);
+      }
       if (P.wheel) things.push(box('wheel', P.helm.x + 0.5, 0, 1.4, 0.6), box('helmsman', P.helm.stand, 0, 0.6, 0.6));
       for (let i = 0; i < things.length; i++) {
         const a = things[i];

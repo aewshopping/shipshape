@@ -224,7 +224,7 @@ export const FRIGATE_PLAN = new DeckPlan({
  * length and beam), her deck's fittings moved with them, and her guns, masts and pumps where her design puts them.
  * `flush` for a hull with no raised quarterdeck or forecastle.
  */
-export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow = [], oars = 0, masts, rig, pumps, hold, flush, open = false, wheel = true, helmAt = null, nets = false, canvas = null }) {
+export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow = [], oars = 0, masts, rig, pumps, hold, flush, open = false, wheel = true, helmAt = null, decksAt = null, nets = false, canvas = null }) {
   const sx = length / SHIP.length;
   const sy = beam / SHIP.beam;
   const F = HULL.lines;
@@ -240,6 +240,8 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
   // An open boat has no deck over her: no hatch, no grating, only her bottom boards and thwarts.
   const hatch = open ? null : clearOf({ x: DECK.hatch.x * ox, l: DECK.hatch.l * ox, w: DECK.hatch.w * oy }, masts, pumps, helm);
   const grating = open ? null : clearOf({ x: DECK.grating.x * ox, l: DECK.grating.l * ox, w: DECK.grating.w * oy }, masts, pumps, helm, hatch);
+  // The breaks of her raised decks likewise (`decksAt`), each pair of ladders standing at its own break.
+  const [quarterdeck, forecastle] = decksAt ?? [DECK.quarterdeck * ox, DECK.forecastle * ox];
   const xs = masts.map((m) => m.x);
   const yard = Math.max(0, ...masts.map((m) => m.yard));
   return new DeckPlan({
@@ -262,9 +264,9 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
     deck: flush
       ? { quarterdeck: -Infinity, forecastle: Infinity, ladders: [], ladderRun: DECK.ladderRun, hatch, grating }
       : {
-        quarterdeck: DECK.quarterdeck * ox,
-        forecastle: DECK.forecastle * ox,
-        ladders: DECK.ladders.map(([x, y, dir]) => [x * ox, y * oy, dir]),
+        quarterdeck,
+        forecastle,
+        ladders: DECK.ladders.map(([, y, dir]) => [dir > 0 ? quarterdeck : forecastle, y * oy, dir]),
         ladderRun: DECK.ladderRun,
         hatch,
         grating,

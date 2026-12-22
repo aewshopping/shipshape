@@ -4,7 +4,7 @@ For an agent adding a new class of ship, or changing one. Everything here is bui
 first (the ground rules, and its notes on the shipyard, the painter and batteries), then this.
 
 1. How a ship is made, and which file decides what
-2. Which kind of job yours is
+2. What to settle with the owner first, and which kind of job yours is
 3. Building her, step by step
 4. Traps: what still assumes an ordinary ship
 5. The trials: 20 visual and 20 behavioural checks, and the two tools that run many of them
@@ -42,7 +42,7 @@ What each `HULLS` field drives:
 | `masts` (`x`, `area`, `steer`, `yard`), `rig` | Speed, sail hands, what's lost with each mast; the wind; how her sails are drawn |
 | `ports`, or `oars` with `slide` and `flank`; `chasers` | Her guns and where they stand |
 | `pumps`, `pumpsAt`, `helm`, `helmAt` | Whether she has them, and where |
-| `flush`, `open` | Raised decks and ladders or none; no deck at all |
+| `flush`, `open`, `decks` | Raised decks and ladders or none; no deck at all; where the raised decks end |
 | `top` | How high her side stands: what shot strikes, and her waterline with it |
 | `hold`, `ballast`, `berths` | How long she takes to fill; weight carried low; room for men |
 | `draught` | Which painted line she grounds at: `shallow`, `middling` or `deep` |
@@ -52,24 +52,55 @@ What each `HULLS` field drives:
 
 ---
 
-## 2. Which kind of job is yours?
+## 2. Before you start
 
-Settle this first. Take the lowest row that will do, and if it's one of the last two, tell the owner before you start.
+### Ask the owner for what's missing
+
+The owner should have settled both **how she looks** and **the part she plays**. Go through this list before you write
+any code. Whatever the request, the game or plain history doesn't answer, ask, all in one go.
+
+| | What you need to know |
+| --- | --- |
+| **Looks** | What ship she is, with a real one or a picture to go by if there is one |
+| | Her size beside a hull we have ("longer than the brig, narrower than the frigate") |
+| | Her shape: bluff or fine, high or low in the water, raised decks, flush, or an open boat |
+| | Her masts and rig, the colour of her sails if not the usual, and any oars |
+| | What marks her out at a glance: gear on her deck, cargo, anything no other ship has |
+| **Her part** | What she's for: a fighting ship, or one that runs, trades, fishes or carries |
+| | What she does better than the ship nearest her, and what she pays for it |
+| | Her guns: how many, about how heavy, and where they point; or none |
+| | Her crew: many or few, and whether she's one to board or to be boarded |
+| | How she sails: fast or slow, handy or not, how she takes the wind, how shoal a water she can cross |
+| | How the computer should sail her |
+| | Anything she can do that no ship does now |
+
+* **Bring a suggestion with each question.** Say what you'd do and why, so the owner can just agree: "I'd give her two
+  masts and light guns, so she's quicker than the brig but loses to her close to. Is that what you had in mind?"
+* **Don't ask what you can settle yourself**: field values, where a pump goes, exact numbers. Choose, and say so at the end.
+* **Don't guess at her looks or her part.** Those are the owner's. If the request is only a name ("add a xebec"),
+  come back with a short sketch in words of both and get a yes before you build.
+* If two things asked for can't both be had (see **What the model can't do**, in section 4), say so now.
+
+### Which kind of job is it?
+
+Take the lowest row that will do, and if it's one of the last two, tell the owner before you start.
 
 | Job | Examples | What it takes |
 | --- | --- | --- |
-| **Data only** | A schooner, a corvette, a bigger merchantman | A `HULLS` entry, perhaps with her own `lines`, `helmAt`, `pumpsAt` |
+| **Data only** | A schooner, a corvette, a bigger merchantman | A `HULLS` entry, perhaps with her own `lines`, `helmAt`, `pumpsAt`, `decks` |
 | **New gear, for looks** | The trawler's nets | The above, a flag passed from the hull to her plan, and a painter like `gearAt` called from `deckAt` |
 | **A new rig** | A junk's battens, square and lateen together | A `RIGS` entry and its shape in `rigAt`, `spreadOf`, `sailSpan`, `bracesOf`, `rigParts` and `cellsOf` (`sprites.js`), and her burning sails (`fireArt.js`) |
 | **A new mechanic** | Stern guns, a mortar, paddles | Rules for both sides, the AI, crew orders, README. Follow `CLAUDE.md`'s checklists; the shipyard comes last |
 | **A new form of hull** | Two hulls side by side, a round raft | Changes to what a hull is: see **What the model can't do**, in section 4 |
 
-Give her **a part to play and a weakness**. Say in a sentence what she does better than the hull nearest her, and
-what she pays for it. If you can't, she's that hull at another length.
+She needs **a part to play and a weakness**. If you can't say in a sentence what she does better than the hull nearest
+her, and what she pays for it, she's that hull at another length: tell the owner so.
 
 ---
 
 ## 3. Building her, step by step
+
+Start once the owner has answered what you had to ask (section 2).
 
 1. **Take the fingerprints.** `node lab/ship-check.mjs --seeded > before.txt` (somewhere outside the repository).
 2. **Write her entry in `HULLS`**, starting from the hull nearest her. Set mast `area` against a frigate's whole
@@ -93,7 +124,11 @@ what she pays for it. If you can't, she's that hull at another length.
 9. **Weigh her**: 20 or more AI duels against her own kind, the hulls either side of her and the frigate. A mirror duel
    should come out even. Record what you find with the rest in `CLAUDE.md`.
 10. **Compare the fingerprints.** Every hull you didn't mean to change must be the same as before.
-11. **Report the trials** to the owner: what passed, what failed and why, which you did by eye, and pictures of her.
+11. **Put right whatever fails**, then run the checks again: a fix often upsets another check. Mend the ship, not the
+    check; change a check only if it's wrong, and say that you did.
+12. **Tell the owner she's ready**, with pictures of her, what you chose for yourself, and *only* the checks you
+    couldn't put right or couldn't make: what's wrong, what you tried, and what you'd suggest. Don't go through the ones
+    that passed.
 
 ---
 
@@ -104,7 +139,8 @@ what she pays for it. If you can't, she's that hull at another length.
 * **Pumps:** only 1, 2 and 4 have places laid down. Any other number needs `pumpsAt`, or she gets the frigate's two.
 * **The hatch and grating shift, or vanish,** if a mast, pump or wheel is in their way (`clearOf`). Nothing says so:
   look. It doesn't mind ladders or guns.
-* **Guns are placed from her middle outward**, 3.6 apart, and don't look for ladders, pumps or masts.
+* **Guns are placed from her middle outward**, 3.6 apart, and don't look for ladders, pumps or masts. If one lands on a
+  ladder at some length, move the break of that deck (`decks`), and look that no pump now stands on the break.
 * **Two hulls share a picture if their `plan.key` is the same.** Anything new that changes her look but isn't fixed by
   her hull must go in `formKey` (`shipyard.js`).
 * **A field on the hull doesn't reach the plan by itself**: pass it through `planOf`, `shapedPlan` and `DeckPlan`.
@@ -117,7 +153,6 @@ what she pays for it. If you can't, she's that hull at another length.
 | Limit | Where | Matters when |
 | --- | --- | --- |
 | She's only drawn if her middle is within 30 units of the screen | `SIGHT`, `shipView.js` | Any part of her reaches further than about 23 |
-| The bow wave and sinking bubbles are at a frigate's distances | `#emit`, `shipView.js` | Always: on a rowing boat the wave breaks well ahead of her |
 | 200 crew numbers a ship | `idBase`, `game.js` | Her berths come near 200 |
 | 60 idlers' places, then they share | `idleSpot`, `deckPlan.js` | Her crew is over 60 |
 | Steerage way is the same speed for every hull | `SHIP.minSpeed` | Her top speed is under about 12 and she has no oars |
@@ -140,7 +175,8 @@ what she pays for it. If you can't, she's that hull at another length.
 
 ## 5. The trials
 
-Every new hull, or change to one, goes through these. They're written to be judged by a person or an agent looking at
+Every new hull, or change to one, goes through all of these. Put right what fails, and tell the owner only of what you
+can't (steps 11 and 12). They're written to be judged by a person or an agent looking at
 her; the mark says where to look.
 
 * ***script***: `node lab/ship-check.mjs <hull>` decides it, at every length and number of guns where that matters
@@ -161,7 +197,7 @@ the checks it doesn't make. If a new hull has a feature nothing here tests, add 
 | V3 | On every heading she's lit from the upper left of the screen, and shaded on the other side | sheet |
 | V4 | Her shadow falls down and to the right, and is a darker shade of whatever is under it: sea, shoal, sand or jungle | sheet |
 | V5 | Her shadow has the shape of her hull, sails and flags as they are now, is no darker where two overlap, and never falls on a deck | sheet |
-| V6 | No fitting lies on another: masts, wheel, binnacle, pumps, hatch, grating, ladders, guns; and no gear for show covers one | script, sheet |
+| V6 | No fitting lies on another: masts, wheel, binnacle, pumps, hatch, grating, ladders, guns, the breaks of her decks; and no gear for show covers one | script, sheet |
 | V7 | With all sail set, the wheel, the helmsman and the pumps can still be made out | sheet |
 | V8 | Nothing is cut off by the edge of her picture: bowsprit, yards, boom, jib, fallen masts | sheet, which measures it |
 | V9 | Every man stands on her boards, at rest and at every post | script, sheet |
@@ -202,15 +238,10 @@ the checks it doesn't make. If a new hull has a feature nothing here tests, add 
 | B19 | The computer handles her: she gets under way, plays her part, and a duel with her own kind is even | script for the first; AI duels |
 | B20 | Her card in the shipyard and her condition panel fit a 360×640 screen, her guns inside the outline | game |
 
-### Known faults in the hulls we have
+### Known faults
 
-Found by these checks when they were first run. A new hull shouldn't add to them.
-
-* **Gunboat (V6):** her pump stands against her binnacle, worse the shorter she's built.
-* **Gunboat (B2):** she's offered with 22 hands and needs 23, since her slide gun was made extra heavy.
-* **Fluyt (V6):** at her shortest her forecastle ladders lie on the grating; at her longest with 8 guns, two guns stand on
-  the quarterdeck ladders.
-* **Every hull but the frigate (V19):** the bow wave breaks where a frigate's bow would be (section 4).
+None that these checks have found in the hulls we have. If you must leave one in a new ship, because you can't put it
+right, list it here and tell the owner.
 
 ---
 
