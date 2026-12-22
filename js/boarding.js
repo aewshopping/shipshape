@@ -21,7 +21,7 @@
 // her (`commission`: she hoists his colours and fights as one of his ships)
 // or scuttle her (`scuttle`).
 
-import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, edgeGap } from './config.js';
+import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, edgeGap } from './config.js';
 import { hullGap, hullsApart, toLocal } from './hitbox.js';
 import { fitness } from './shipboard.js';
 import { rand, lerp, clamp01 } from './util.js';
@@ -223,6 +223,16 @@ export function canReceive(to, team) {
 /** Is she held by the enemy of `team` (fighting, or a prize of theirs), so that hands sent to her must board her? */
 export function heldAgainst(to, team) {
   return !!to.side && to.side !== team;
+}
+
+/** The ship afloat nearest to `s`, if there is one. */
+function nearestTo(s, ships) {
+  let o = null;
+  for (const x of ships) {
+    if (x === s || x.sinking) continue;
+    if (!o || Math.hypot(x.x - s.x, x.y - s.y) < Math.hypot(o.x - s.x, o.y - s.y)) o = x;
+  }
+  return o;
 }
 
 let raftId = 1;
@@ -952,6 +962,7 @@ export class Boarding {
     for (const s of ships) {
       if (s.sinking) continue;
       const deck = s.board.onDeck().filter(standing);
+      if (s.alive && (s.activeOrders.burn || s.activeOrders.scuttle)) this.#destroy(s, events);
       if (s.alive) {
         const invaders = deck.filter((c) => c.team !== s.team);
         // Ordered to strike: to the enemy whose men are on her deck, or who is lashed to her.
@@ -1811,35 +1822,77 @@ export class Boarding {
     for (const s of ships) {
       if (!s.sinking || s.rafted) continue;
       s.rafted = true;
-      // The raft is put over on the side away from the nearest ship afloat.
-      let o = null;
-      for (const x of ships) {
-        if (x === s || x.sinking) continue;
-        if (!o || Math.hypot(x.x - s.x, x.y - s.y) < Math.hypot(o.x - s.x, o.y - s.y)) o = x;
-      }
-      const swimmers = [];
-      for (const c of s.board.onDeck()) {
-        if (!standing(c)) continue;
-        if (c.home !== s && this.crossable(s, c.home)) {
-          c.aboard = null;
-          c.task = null;
-          c.job = 'idle';
-          c.goal = null;
-          c.fight = null;
-          c.crossing = null;
-          const p = c.home.plan.spot(rand(-8, 8), rand(-3, 3));
-          c.x = p.x;
-          c.y = p.y;
-        } else {
-          swimmers.push(c);
-        }
-      }
-      for (const c of s.board.prisoners) {
-        c.alive = false;
-        c.deadFor = 0;
-      }
-      this.#launch(s, swimmers, o, events);
+      this.abandon(s, ships, events, s.scuttled);
     }
+  }
+
+  /**
+   * Everyone standing on her deck leaves her: boarders with a way back to their own ship go home, and the rest get away
+   * on a raft. The prisoners in her hold go down with her, unless they're `freed`: scuttling her, her captain sees to it.
+   */
+  abandon(s, ships, events, freed = false) {
+    const o = nearestTo(s, ships); // the raft is put over on the side away from the nearest ship afloat
+    const swimmers = [];
+    for (const c of s.board.onDeck()) {
+      if (!standing(c)) continue;
+      if (c.home !== s && this.crossable(s, c.home)) {
+        c.aboard = null;
+        c.task = null;
+        c.job = 'idle';
+        c.goal = null;
+        c.fight = null;
+        c.crossing = null;
+        const p = c.home.plan.spot(rand(-8, 8), rand(-3, 3));
+        c.x = p.x;
+        c.y = p.y;
+      } else {
+        swimmers.push(c);
+      }
+    }
+    for (const c of s.board.prisoners) {
+      if (freed) {
+        swimmers.push(c);
+        continue;
+      }
+      c.alive = false;
+      c.deadFor = 0;
+    }
+    if (freed) this.fights = this.fights.filter((f) => f.deck !== s); // nobody fights on over a wreck
+    this.#launch(s, swimmers, o, events);
+  }
+
+  /** Her captain's order to scuttle her (her sea cocks opened: she fills in moments) or to burn her. */
+  #destroy(s, events) {
+    const how = s.activeOrders.burn ? 'burn' : 'scuttle';
+    s.activeOrders.burn = s.activeOrders.scuttle = false;
+    if (how === 'burn') s.board.setAlight();
+    else {
+      s.scuttled = true;
+      s.board.opened = true;
+    }
+    events.push({ type: how === 'burn' ? 'setAlight' : 'scuttling', ship: s, x: s.x, y: s.y });
+  }
+
+  /**
+   * She blows up: every line on her parts, everyone in her hold is lost, and of the people on her deck (whoever they
+   * are) only `BLAST.survivors` of them live, on a raft. Returns how many were killed and how many saved.
+   */
+  blowUp(s, ships, events) {
+    for (const link of this.linksOf(s)) this.#castOff(link, events);
+    const aboard = [...s.board.onDeck().filter(standing), ...s.board.prisoners];
+    const deck = aboard.filter((c) => !c.prisoner);
+    for (const f of this.fights) if (f.deck === s) for (const c of f.sides.flat()) c.fight = null;
+    this.fights = this.fights.filter((f) => f.deck !== s);
+    const n = Math.floor(deck.length * BLAST.survivors + Math.random());
+    const saved = new Set([...deck].sort(() => Math.random() - 0.5).slice(0, n));
+    for (const c of aboard) {
+      if (saved.has(c)) continue;
+      Object.assign(c, { alive: false, gone: true, deadFor: 0, task: null, goal: null, crossing: null, fight: null, transfer: null, job: 'dead' });
+    }
+    for (const c of s.board.onDeck()) if (!saved.has(c)) c.gone = true;
+    this.#launch(s, [...saved], nearestTo(s, ships), events);
+    for (const op of [...this.ops]) if (!this.#party(op).length) this.#drop(op);
+    return { killed: aboard.length - saved.size, saved: saved.size };
   }
 
   /** Put men on a raft off the quarter of `ship`, on the side away from `away`. */

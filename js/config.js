@@ -538,6 +538,63 @@ export const BAIL = Object.freeze({
   inboard: 0.8,         // deck units inboard of her rail the first row of bailers stands
 });
 
+/**
+ * Fire aboard (fire.js). Her deck is reckoned in squares: one alight burns until its fuel is gone, and then it's
+ * charred through, too weak to stand on until her carpenters relay it. While it burns it may set light to any of the
+ * eight about it, the likelier down the wind, the canvas over it, and in the end whatever stands on it.
+ */
+export const FIRE = Object.freeze({
+  cell: 1.1,            // units a side of the squares
+  burn: 8,             // seconds a square burns before it's charred through
+  grow: 2,            // seconds a fresh fire takes to burn at its fiercest: until then it spreads, and shows, the less
+  spread: 0.18,        // chance a second that a square burning its fiercest sets light to one beside it...
+  corner: 0.6,          // ...and, as a share of that, to one at its corner
+  wind: 0.4,            // how much likelier that is straight down the wind, and less likely straight up it, as a share
+  flood: Object.freeze([[0.9, 0.04], [0.7, 0.3]]), // her hold this full (a share) and more, the fire spreads at this share of its rate
+  beat: 0.25,           // seconds between the rolls of the dice
+  throws: 4,            // buckets of water that put a burning square out
+  damp: 8,              // seconds a square put out is too wet to catch again
+  hands: 5,             // firefighters called for each burning square...
+  first: 8,             // ...and this many more for any fire at all
+  run: 1.6,             // how much faster than at any other work a firefighter runs
+  fill: 0.7,            // seconds to dip a bucket in the sea and haul it up her side
+  fling: 0.35,           // seconds to throw it
+  reach: 3.2,           // units a bucketful is thrown
+  smother: 3,           // seconds a man cut off from the water takes to beat a fire as much as a bucketful would
+  scorch: 2.5,          // seconds a man stands on a burning square before it's the end of him, if he hasn't got off it
+  gear: 4,              // seconds a square must burn before a gun, pump or wheel on it is destroyed
+  sail: 0.3,            // chance a second that a burning square beneath her canvas, at its fiercest, sets light to it
+  canvas: 5,            // seconds a mast's canvas burns, whole
+  mastBySail: 0.09,     // share of a mast's life (as shot takes it, `hp`) its burning canvas takes a second...
+  mastByDeck: 0.12,     // ...and a fire at its foot
+  mend: 5,              // man-seconds for a carpenter to relay a charred square
+  menders: 6,           // squares relayed at a time, a man to each
+  magazine: 0.85,       // share of her deck charred or alight at which her magazine goes up, if she carries powder
+  fuse: 0.9,            // seconds from the fire reaching it to the explosion
+  gutted: 0.9,          // share of her deck charred through at which, with no powder aboard, she burns to the waterline...
+  settle: 4,            // ...and the seconds her hold then takes to fill
+  set: 32,              // her captain ordering her burnt, fires are set in a block of 2 by 2 squares for each so many of her deck,
+  least: 2,             // never fewer blocks than this,
+  amidships: 0.15,      // and mostly amidships: how widely they're scattered about her middle, as a share of her length
+});
+
+/** Her magazine going up, reckoned for a frigate as built and scaled for any other ship by her weight (`burst` in fire.js). */
+export const BLAST = Object.freeze({
+  size: 0.35,           // the power of her weight against a frigate's that the explosion's size goes by
+  survivors: 0.12,      // share of the men on her deck who live through it, to be picked up on a raft
+  debris: 62,           // units from her middle that burning wreckage falls
+  light: 0.075,         // chance that a square of deck near its middle is set alight by it, falling away...
+  fade: 1.6,            // ...to nothing at the edge, by this power of the share of the way there left
+  ram: 16,              // units from her side within which the blast stoves in another ship as a ram from her would...
+  blow: 0.7,            // ...as hard, close alongside, as this share of a full-speed ram square into her side
+  shove: 7,             // units a second a ship of her own weight alongside is flung away
+});
+
+/** A captain's order to scuttle his own ship: her sea cocks opened. */
+export const SCUTTLE = Object.freeze({
+  fill: 2.2,            // seconds an empty hold takes to fill
+});
+
 /** Water in the hold. The ship founders when it reaches capacity. */
 export const HOLD = Object.freeze({
   capacity: 100,
@@ -569,12 +626,13 @@ export const HOLD = Object.freeze({
  * and the computer shifts it each turn to what she needs (`planDuties` in
  * ai.js, `AI_DUTIES`). Whatever the order, once she's about to founder the
  * pumps, the leaks and the pump repairs go to the head of it.
- * `pumps` man the pumps; `boarding` is the boarding party, who cross to the
+ * `firefighters` fetch water from her side and throw it on a fire (`FIRE`),
+ * only while there is one; `pumps` man the pumps; `boarding` is the boarding party, who cross to the
  * enemy and fight hand to hand; `repel` stand to repel boarders (when she
  * isn't boarding, while grappled or with enemies aboard); `activeGuns` load
  * and man the guns that could bear on the enemy soon; `idleGuns` load the
  * others (and spare hands stand by them once loaded); `leaks` plug shot
- * holes; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas and
+ * holes; `pumpRepair` rebuilds wrecked pumps and relays charred deck; `rigging` mends canvas and
  * steps jury masts (`JURY`); `swabbers` cut away fallen jury masts
  * (`CUT_AWAY`), and heave over any gun she's ordered over the side, which
  * comes straight after the helm wherever the duty stands (`HEAVE`);
@@ -587,7 +645,7 @@ export const HOLD = Object.freeze({
  * up the list they take all the hands that would have gone to the duties
  * below them (above the muskets, nobody fires a musket).
  */
-export const DUTIES = Object.freeze(['helm', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets', 'swabbers', 'bailers', 'idlers']);
+export const DUTIES = Object.freeze(['helm', 'firefighters', 'pumps', 'boarding', 'repel', 'activeGuns', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets', 'swabbers', 'bailers', 'idlers']);
 
 /**
  * The oars of a galley or gunboat. A bench to each pair, along her waist; a man at each oar pulls by his

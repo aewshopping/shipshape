@@ -21,13 +21,17 @@
 // while he can, and if he can't the nearest hand runs to the wheel, before any
 // job below the helm in the order is filled. A ball can smash the wheel as it
 // can a pump, and then nobody steers her until a carpenter has mended it.
+// Fire aboard (fire.js) is fought with buckets from her side; her people keep
+// clear of it, go round it and round the deck it has burnt through, and leave
+// any job they can't get to for the next in the order.
 //
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM } from './config.js';
+import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
-import { rand, clamp01, lerp } from './util.js';
+import { Blaze, STUCK, damped } from './fire.js';
+import { rand, gauss, clamp01, lerp } from './util.js';
 
 /** Distance from point p to the segment a-b. */
 function segDist(p, a, b) {
@@ -48,7 +52,7 @@ const rangeMult = (frac) => lerp(GUNS.closeMult, GUNS.farMult, clamp01(frac));
 const CROSS_DECK = 5;
 
 /** Jobs that keep a man at one exact place (a gun, a pump, the wheel...): others step aside for him. */
-const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'rower', 'helm', 'grapple', 'surgeon', 'swabber', 'bailer']);
+const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'rower', 'helm', 'grapple', 'surgeon', 'swabber', 'bailer', 'firefighter']);
 
 let holeId = 1;
 
@@ -82,6 +86,7 @@ export function fitness(c) {
  */
 export function workLeft(target, pace) {
   if (!(pace > 0)) return Infinity;
+  if (target.isDeck) return ((1 - target.mend) * FIRE.mend) / pace;
   if (target.isPump) return ((1 - target.repair) * HOLD.pumpRepair) / pace;
   if (target.isHelm) return ((1 - target.repair) * HELM.repair) / pace;
   if (target.raiseWork && !target.up && !target.jury) return ((1 - target.raising) * target.raiseWork) / pace;
@@ -155,7 +160,8 @@ export class Shipboard {
     // man-seconds it takes. Both are more for a bigger mast of hers.
     this.masts = plan.masts.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0,
       jury: false, raising: 0, raiseWork: JURY.work * m.area * plan.masts.length,
-      cut: false, cutting: 0, cutWork: CUT_AWAY.work * m.area * plan.masts.length }));
+      cut: false, cutting: 0, cutWork: CUT_AWAY.work * m.area * plan.masts.length,
+      afire: false })); // her canvas on this mast burning
     this.holes = [];      // { id, x, y, leak, start, size, below, patched, dx, dy, lodged }
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
     this.casualties = []; // recent deaths: { x, y, age }
@@ -163,6 +169,11 @@ export class Shipboard {
     this.overboard = 0;   // guns heaved over the side and masts cut away: each lightens her (Ship.step)
     this.bailers = 0;     // what her men bailing this moment are good for (each by his `fitness`)
     this.bailOn = false;  // there's water in her to bail: more than `BAIL.from`, until it's down to `BAIL.until`
+    /** Whether she carries powder, and so may blow up: any ship with a gun. */
+    this.powder = this.guns.length > 0;
+    this.blaze = null;     // the fire aboard her (`Blaze`, fire.js), once anything has set her alight
+    this.fired = false;   // set alight by her own captain's order
+    this.opened = false;  // her sea cocks open, to scuttle her
     this.blame = null;    // while a shot or blow is worked out: the men to credit with anyone it kills
 
     this.complement = complement; // hands she sailed with
@@ -729,15 +740,20 @@ export class Shipboard {
    * still on his way or has nowhere to go.
    */
   #walk(c, dt) {
-    const t = c.goal ?? c.task;
+    const deck = c.aboard ?? this;
+    const t = c.goal ?? c.task ?? (deck.blaze ? c : null); // with nowhere to go, a man still gets off a burning square
     if (!t) return null;
     // Where he stands at his post: a little aside from it, if he has had to make room for a shipmate.
     if (c.nudge && (c.goal || c.nudge.key !== c.task.key)) c.nudge = null;
     const tx = t.x + (c.nudge?.x ?? 0);
     const ty = t.y + (c.nudge?.y ?? 0);
-    const step = CREW.runSpeed * fitness(c) * dt; // a man on a wooden leg stumps along behind
-    // Up or down between her decks, by a ladder.
-    const via = c.crossing ? null : (c.aboard ?? this).plan.viaLadder(c.x, c.y, tx, ty);
+    const step = CREW.runSpeed * (c.job === 'firefighter' ? FIRE.run : 1) * fitness(c) * dt; // a man on a wooden leg stumps along behind
+    // Up or down between her decks, by a ladder; and round any fire aboard, and what it has burnt through.
+    const via = c.crossing ? null : deck.blaze ? deck.blaze.via(c, tx, ty, c.job === 'firefighter') : deck.plan.viaLadder(c.x, c.y, tx, ty);
+    if (via === STUCK) {
+      c.atPost = false;
+      return null;
+    }
     if (via) {
       c.atPost = false;
       const vx = via.x - c.x;
@@ -814,6 +830,7 @@ export class Shipboard {
       else c.firedAge += dt;
       // Prisoners and men adrift do nothing; a man fighting hand to hand stands his ground.
       if (!c.alive || c.prisoner || c.raft || c.fight || c.crossing) continue;
+      if (c.job === 'firefighter' && c.task) this.#bucket(c);
       const t = this.#walk(c, dt);
       if (!t) continue;
       if (c.aboard || c.job === 'board' || c.job === 'grapple' || c.job === 'transfer') continue; // fighting, holding the irons, or waiting at the rail to cross
@@ -838,6 +855,7 @@ export class Shipboard {
     }
 
     this.water = Math.max(0, Math.min(this.plan.hold, this.water + (this.inflow - this.pumping) * dt));
+    if (this.opened) this.water = Math.min(this.plan.hold, this.water + (this.plan.hold / SCUTTLE.fill) * dt);
     this.#makeRoom(dt);
 
     for (const list of [this.traces, this.casualties]) {
@@ -903,6 +921,7 @@ export class Shipboard {
   #stepAside(c, dx, dy) {
     if (!dx && !dy) return;
     const p = this.plan.spot(c.x + dx, c.y + dy, 0.4);
+    if (this.blaze && !this.blaze.sound(this.blaze.cellAt(p.x, p.y))) return; // not into the fire, nor through the deck
     const mx = p.x - c.x;
     const my = p.y - c.y;
     c.x = p.x;
@@ -919,7 +938,14 @@ export class Shipboard {
     const t = c.task;
     const pace = fitness(c);
     switch (c.job) {
+      case 'firefighter':
+        this.#fightFire(c, dt * pace);
+        break;
       case 'carpenter': {
+        if (t.target.isDeck) {
+          this.blaze?.relay(t.target, dt * pace);
+          break;
+        }
         if (t.target.isHelm) {
           // Mending the wheel, and rigging its tiller ropes afresh.
           const w = t.target;
@@ -1019,7 +1045,7 @@ export class Shipboard {
     if (this.plan.wheel) {
       const mend = !this.helm.working;
       add(rank('helm') + (mend ? 0.2 : 0), slot('helm', 'helm', this.plan.helm.stand, 0, this.helm, 'helm'));
-      if (mend) add(rank('helm'), slot('hr', 'carpenter', this.helm.x + 0.2, 0.9, this.helm, 'helm'));
+      if (mend && (!this.blaze || this.blaze.open(this.helm.x, 0))) add(rank('helm'), slot('hr', 'carpenter', this.helm.x + 0.2, 0.9, this.helm, 'helm'));
     }
 
     // Guns ordered over the side: two swabbers to each, straight after the
@@ -1051,6 +1077,11 @@ export class Shipboard {
     // from there goes for the enemy), as many as the captain's order allows.
     // Or, not boarding, hands stand in a ring back from that spot to repel
     // boarders, muskets loaded.
+    // Fire aboard: hands with buckets to it, and carpenters to the deck it has burnt through.
+    const fire = this.blaze;
+    const fits = (c, t) => !fire || fire.patchAt(c.x, c.y) === fire.patchAt(t.x, t.y); // can he get to it?
+    if (fire) this.#fireSlots(alive, slot, addSome, rank, danger);
+
     const posts = alive.length + held.size;
     if (muster) {
       for (let i = 0; i < posts; i++) {
@@ -1111,9 +1142,10 @@ export class Shipboard {
       }
     }
 
-    // Carpenters also rebuild wrecked pumps: a longer job.
+    // Carpenters also rebuild wrecked pumps: a longer job (and first the deck under one, if it's burnt through).
+    const footing = (o) => !this.blaze || this.blaze.open(o.x, o.y);
     for (const p of this.pumps) {
-      if (p.working) continue;
+      if (p.working || !footing(p)) continue;
       for (let k = 0; k < HOLD.pumpRepairCrew; k++) {
         add(rank('pumpRepair'), slot(`pr${p.id}.${k}`, 'carpenter', p.x + (k ? 0.9 : -0.9), p.y + (k ? 0.9 : -0.9), p, 'pumpRepair'));
       }
@@ -1213,12 +1245,15 @@ export class Shipboard {
 
     // Idlers: a place in the waist for every hand, so whatever duties come
     // after them in her captain's order get nobody.
-    for (let i = 0; i < alive.length; i++) {
+    for (let i = 0; i < alive.length && !fire; i++) {
       const spot = i % 60;
       add(rank('idlers') + 0.7 + i * 1e-4, { key: `idle${i}`, job: 'idle', ...this.plan.idleSpot(spot), target: null, duty: 'idlers' });
     }
 
     groups.sort((a, b) => a.priority - b.priority);
+    // With fire aboard, only the posts clear of it and of the holes in her deck are any use, each to the men who can
+    // walk to it: a job nobody can get to is passed over for the next.
+    const reach = fire ? this.#within(alive) : null;
     // The captain is already at the wheel; the hands share out the rest.
     const chosen = [];
     let left = alive.length;
@@ -1227,7 +1262,7 @@ export class Shipboard {
       // A post a fighting man still holds needs nobody else.
       const open = g.slots.filter((t) => !held.has(t.key));
       if (!open.length) continue;
-      const take = open.length <= left ? open : g.partial ? open.slice(0, left) : null;
+      const take = fire ? this.#inReach(open, reach, g.partial) : open.length <= left ? open : g.partial ? open.slice(0, left) : null;
       if (!take) continue;
       chosen.push(...take);
       left -= take.length;
@@ -1244,11 +1279,12 @@ export class Shipboard {
     // own job goes to another.
     const wheel = byKey.get('helm');
     if (wheel) {
-      let man = alive.includes(this.captain) ? this.captain : alive.find((c) => c.task?.key === 'helm');
+      let man = alive.includes(this.captain) && fits(this.captain, wheel) ? this.captain : alive.find((c) => c.task?.key === 'helm' && fits(c, wheel));
       if (!man) {
         let nd = Infinity;
         for (const c of alive) {
           if (c.task?.key === 'hr' && alive.length > 1) continue; // not the carpenter mending it
+          if (!fits(c, wheel)) continue;
           const d = (c.x - wheel.x) ** 2 + (c.y - wheel.y) ** 2;
           if (d < nd) { nd = d; man = c; }
         }
@@ -1262,7 +1298,7 @@ export class Shipboard {
       let man = null;
       let nd = Infinity;
       for (const c of alive) {
-        if (alive.length > 1 && (c.captain || c.task === wheel)) continue;
+        if ((alive.length > 1 && (c.captain || c.task === wheel)) || !fits(c, mend)) continue;
         const d = (c.x - mend.x) ** 2 + (c.y - mend.y) ** 2;
         if (d < nd) { nd = d; man = c; }
       }
@@ -1270,7 +1306,7 @@ export class Shipboard {
     }
     for (const c of alive) {
       const t = c.task && byKey.get(c.task.key);
-      if (t && !filled.has(t.key)) {
+      if (t && !filled.has(t.key) && fits(c, t)) {
         c.task = t;
         c.job = t.job;
         filled.add(t.key);
@@ -1285,7 +1321,7 @@ export class Shipboard {
       let best = -1;
       let bd = Infinity;
       free.forEach((c, i) => {
-        if (c.captain && t.job === 'board') return;
+        if ((c.captain && t.job === 'board') || !fits(c, t)) return;
         const d = (c.x - t.x) ** 2 + (c.y - t.y) ** 2;
         if (d < bd) { bd = d; best = i; }
       });
@@ -1297,11 +1333,324 @@ export class Shipboard {
     }
     // Anyone still left over (only when idlers aren't wanted at all) waits in the waist too.
     free.forEach((c) => {
+      if (fire) {
+        this.#cutOff(c);
+        return;
+      }
       const spot = c.id % 60;
       c.task = { key: `spare${spot}`, job: 'idle', ...this.plan.idleSpot(spot), target: null, duty: 'idlers' };
       c.job = 'idle';
     });
     for (const c of alive) if (c.job !== 'board') c.goal = null;
+  }
+
+  // ---------------------------------------------------------------- fire
+
+  /** The squares her deck is reckoned in by a fire, alight or not. */
+  deckSquares() {
+    return (this.blaze ??= new Blaze(this.plan)).deck;
+  }
+
+  /** Set light to her deck at (x, y), if it will burn. Returns whether it took. */
+  ignite(x, y) {
+    this.blaze ??= new Blaze(this.plan);
+    return this.blaze.light(this.blaze.cellAt(x, y));
+  }
+
+  /**
+   * Her captain orders her burnt: fires set in blocks of two squares by two, so they're harder to put out, mostly
+   * amidships so her people can keep clear of them as long as may be; and the firefighters go to the foot of his order
+   * of duties, where no hand is left for them.
+   */
+  setAlight() {
+    this.fired = true;
+    this.duties = [...this.duties.filter((d) => d !== 'firefighters'), 'firefighters'];
+    const F = (this.blaze ??= new Blaze(this.plan));
+    const L = this.plan.lines;
+    const mid = (L.stern + L.stem) / 2;
+    const blocks = Math.max(FIRE.least, Math.round(F.deck.length / FIRE.set));
+    for (let k = 0; k < blocks; k++) {
+      const x = mid + gauss() * FIRE.amidships * this.plan.length;
+      const c = F.cellAt(x, rand(-0.75, 0.75) * this.plan.halfWidth(x));
+      for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const q = F.at(c.i + a, c.j + b);
+        if (q) F.light(q);
+      }
+    }
+  }
+
+  /** Burning by her own captain's order, and he hasn't thought better of it (and moved the firefighters up again). */
+  get condemned() {
+    return this.fired && this.duties[this.duties.length - 1] === 'firefighters';
+  }
+
+  /** Her new captain (she's a prize) wants her fire put out: the firefighters go back to their place in the order. */
+  fightFire() {
+    if (!this.fired) return;
+    this.fired = false;
+    const rest = this.duties.filter((d) => d !== 'firefighters');
+    rest.splice(rest.indexOf('helm') + 1, 0, 'firefighters');
+    this.duties = rest;
+  }
+
+  /**
+   * The fire burns on for `dt` seconds, `wind` blowing (a unit vector in her own frame, or null): it spreads over her
+   * deck, takes hold of her canvas and masts, destroys the guns, pumps and wheel standing in it, and is the end of
+   * any man who can't get out of its way. What it destroys is told in a `burnt` notice.
+   */
+  burn(dt, wind = null) {
+    const F = this.blaze;
+    if (!F) return;
+    F.step(dt, wind, this.floodFrac);
+    if (this.powder && F.fuse === null && F.alight && F.share >= FIRE.magazine) {
+      F.fuse = FIRE.fuse;
+      this.notices.push({ type: 'magazine', x: 0, y: 0 });
+    }
+    if (F.fuse !== null) F.fuse -= dt;
+    // Burnt out, she's open to the sea: she fills whatever her people do.
+    if (F.shares.burnt >= FIRE.gutted) F.gutted = true;
+    else if (F.shares.burnt < FIRE.gutted / 2) F.gutted = false; // relaid enough to keep the sea out
+    if (F.gutted) this.water = Math.min(this.plan.hold, this.water + (this.plan.hold / FIRE.settle) * dt);
+    const res = { killed: 0, gunsLost: 0, pumpsLost: 0, helmLost: false, mastsDown: [] };
+    let at = null;
+    if (F.alight) {
+      const hot = (o) => {
+        const c = F.cellAt(o.x, o.y);
+        return c.lit && c.age >= FIRE.gear;
+      };
+      for (const g of this.guns) {
+        if (!g.working || !hot(g)) continue;
+        Object.assign(g, { working: false, loaded: null, progress: 0 });
+        res.gunsLost++;
+        at = g;
+      }
+      for (const p of this.pumps) {
+        if (!p.working || !hot(p)) continue;
+        Object.assign(p, { working: false, crew: 0, repair: 0 });
+        res.pumpsLost++;
+        at = p;
+      }
+      if (this.plan.wheel && this.helm.working && hot(this.helm)) {
+        Object.assign(this.helm, { working: false, repair: 0, hand: null });
+        res.helmLost = true;
+        at = this.helm;
+      }
+    }
+    for (const m of this.masts) {
+      if (!m.up) continue;
+      if (this.#burnMast(m, dt)) {
+        res.mastsDown.push(this.#fell(m, wind && Math.abs(wind.y) > 0.2 ? Math.sign(wind.y) : Math.random() < 0.5 ? 1 : -1, res));
+        m.afire = false;
+        at = m;
+      }
+    }
+    if (at) this.notices.push({ type: 'burnt', x: at.x, y: at.y, ...res });
+    if (F.alight || F.burnt) this.#burnMen(dt);
+  }
+
+  /**
+   * Fire at mast `m`: her canvas catches from a burning square beneath it, and is soon gone; its burning, and a fire at
+   * her foot, eat into the mast as shot does. Whether it falls.
+   */
+  #burnMast(m, dt) {
+    const F = this.blaze;
+    if (!m.afire && m.cloth > 0.02) {
+      let heat = 0;
+      for (const c of F.lit) if (Math.abs(c.x - m.x) < 1.6 && Math.abs(c.y) < yardOf(m)) heat += c.v;
+      if (heat > 0 && Math.random() < 1 - Math.exp(-FIRE.sail * damped(this.floodFrac) * heat * dt)) m.afire = true;
+    }
+    if (m.afire) {
+      m.cloth = Math.max(0, m.cloth - dt / FIRE.canvas);
+      m.hp -= FIRE.mastBySail * dt;
+      if (m.cloth <= 0) m.afire = false;
+    }
+    m.hp -= F.cellAt(m.x, 0).v * FIRE.mastByDeck * dt;
+    return m.hp <= 0;
+  }
+
+  /**
+   * Her people and the fire. The fallen lying where it burns are burned. A man whose square catches gets off it if
+   * there's sound deck to step onto; hemmed in, or caught on it too long, he goes over the side if he's at it, and is
+   * lost in the sea, or else is burned. Neither is ever brought round.
+   */
+  #burnMen(dt) {
+    const F = this.blaze;
+    for (const c of this.onDeck()) {
+      if (c.gone || c.crossing) continue;
+      const q = F.cellAt(c.x, c.y);
+      if (F.sound(q)) {
+        c.scorched = 0;
+        continue;
+      }
+      if (!c.alive) {
+        if (q.burnt || q.age > FIRE.scorch) c.gone = true;
+        continue;
+      }
+      c.scorched = (c.scorched ?? 0) + dt;
+      if (c.scorched < FIRE.scorch && F.wayOff(q)) continue;
+      const leaps = q.side;
+      this.#kill(c);
+      this.casualties.pop(); // no man seen to fall: he's gone
+      c.gone = true;
+      const out = Math.sign(c.y) || 1;
+      this.notices.push({ type: leaps ? 'leapt' : 'burned', man: c, x: c.x, y: c.y, ox: c.x, oy: out * (this.plan.halfWidth(c.x) + 1.4) });
+    }
+  }
+
+  /** How many of `men` are on each patch of sound deck, by its number. */
+  #within(men) {
+    const n = this.blaze.patches.map(() => 0);
+    for (const c of men) {
+      const k = this.blaze.patchAt(c.x, c.y);
+      if (k >= 0) n[k]++;
+    }
+    return n;
+  }
+
+  /**
+   * The posts among `slots` that can be filled, with `reach[k]` men left on each patch of sound deck: clear of the
+   * fire (but for its fighters) and on a patch with a man to spare; all of them or none, unless `partial`. They're
+   * taken from those left.
+   */
+  #inReach(slots, reach, partial) {
+    const left = [...reach];
+    const take = slots.filter((t) => {
+      const k = this.blaze.open(t.x, t.y, t.job === 'firefighter') ? this.blaze.patchAt(t.x, t.y) : -1;
+      return k >= 0 && left[k]-- > 0;
+    });
+    if (!take.length || (!partial && take.length < slots.length)) return null;
+    for (const t of take) reach[this.blaze.patchAt(t.x, t.y)]--;
+    return take;
+  }
+
+  /**
+   * The jobs a fire makes: firefighters on every patch of deck with men on it, `FIRE.hands` to each burning square and
+   * a few over, the nearest hands first; carpenters to relay charred squares well clear of it, those under her pumps and
+   * wheel first, then any already begun (not when she's `danger`ously full, with leaks to stop); and places clear
+   * of it for the idle to wait.
+   */
+  #fireSlots(alive, slot, addSome, rank, danger) {
+    const F = this.blaze;
+    const men = this.#within(alive);
+    const want = F.alight ? FIRE.first + FIRE.hands * F.lit.length : 0;
+    F.patches.forEach((patch, k) => {
+      const n = Math.min(men[k], want);
+      if (n) {
+        // Each posted at the sound square nearest a burning one; where he goes from there is his own affair (`#bucket`).
+        const by = F.lit.map((q) => patch.cells.reduce((a, c) => ((c.x - q.x) ** 2 + (c.y - q.y) ** 2 < (a.x - q.x) ** 2 + (a.y - q.y) ** 2 ? c : a)));
+        const id = patch.cells[0].id;
+        addSome(rank('firefighters'), ...Array.from({ length: n }, (_, i) => slot(`ff${id}.${i}`, 'firefighter', by[i % by.length].x, by[i % by.length].y, null, 'firefighters')));
+      }
+      // Places for the idle, nearest her waist first.
+      const at = this.plan.idleSpot(24);
+      const spots = [...patch.clear].sort((a, b) => (a.x - at.x) ** 2 + (a.y - at.y) ** 2 - (b.x - at.x) ** 2 - (b.y - at.y) ** 2);
+      for (let i = 0; i < men[k] && spots.length; i++) {
+        const c = spots[i % spots.length];
+        const p = this.plan.spot(c.x, c.y, 0.5);
+        addSome(rank('idlers') + 0.7 + i * 1e-4, slot(`cl${c.id}.${Math.floor(i / spots.length)}`, 'idle', p.x, p.y, null, 'idlers'));
+      }
+    });
+    if (danger || !F.burnt || (this.condemned && F.alight)) return; // nor is a ship mended that her captain wants burnt
+    const under = new Set([...this.pumps, this.helm].map((o) => F.cellAt(o.x, o.y)));
+    const charred = F.deck.filter((c) => c.burnt && !c.near).map((c) => {
+      const from = c.next.map(([n]) => n).filter((n) => F.sound(n) && !n.near);
+      const stand = from.find((n) => c.mender === n) ?? from[0];
+      c.mender = stand;
+      return { c, stand, worth: (c.mend > 0 ? 2 : 0) + (under.has(c) ? 1 : 0) + from.length * 0.01 };
+    }).filter((q) => q.stand);
+    charred.sort((a, b) => b.worth - a.worth);
+    charred.slice(0, FIRE.menders).forEach(({ c, stand }, i) => {
+      addSome(rank('pumpRepair') + 0.4 + i * 1e-3, slot(`dk${c.id}`, 'carpenter', stand.x, stand.y, c, 'pumpRepair'));
+    });
+  }
+
+  /** A hand with no post he can get to: he waits clear of the fire, or, where there's no such place, fights it for his life. */
+  #cutOff(c) {
+    const F = this.blaze;
+    const patch = F.patches[F.patchAt(c.x, c.y)];
+    if (F.alight && !patch?.clear.length && !this.condemned) {
+      c.job = 'firefighter';
+      c.task = { key: `cut${c.id}`, job: 'firefighter', x: c.x, y: c.y, target: null, duty: 'firefighters' };
+      return;
+    }
+    const spots = patch?.clear.length ? patch.clear : patch?.cells ?? [];
+    const at = spots.length ? spots.reduce((a, q) => ((q.x - c.x) ** 2 + (q.y - c.y) ** 2 < (a.x - c.x) ** 2 + (a.y - c.y) ** 2 ? q : a)) : c;
+    c.job = 'idle';
+    c.task = { key: `wait${c.id}`, job: 'idle', x: at.x, y: at.y, target: null, duty: 'idlers' };
+  }
+
+  /**
+   * Where a firefighter goes next (his task's x, y): to the nearest of her side he can reach for a bucket of water, or
+   * with a full one to within a throw of the burning square that most wants it. `c.pail`: `{ full, t, well, cell,
+   * stand }`. With no way to the water he beats at the nearest flames where he stands.
+   */
+  #bucket(c) {
+    const F = this.blaze;
+    const p = (c.pail ??= { full: false, t: 0, well: null, cell: null, stand: null });
+    const here = F.cellAt(c.x, c.y);
+    const patch = F.patches[here.comp];
+    const near = (list, x = c.x, y = c.y) => {
+      let best = null;
+      let bd = Infinity;
+      for (const q of list) {
+        const d = (q.x - x) ** 2 + (q.y - y) ** 2 + (q.near ? 6 : 0);
+        if (d < bd) { bd = d; best = q; }
+      }
+      return best;
+    };
+    if (!F.alight || !patch) return Object.assign(c.task, { x: c.x, y: c.y });
+    if (!p.full) {
+      if (!p.well || !F.sound(p.well) || p.well.comp !== here.comp) {
+        const sides = patch.cells.filter((q) => q.side);
+        p.well = near(sides, p.cell ? (c.x + p.cell.x) / 2 : c.x, p.cell ? (c.y + p.cell.y) / 2 : c.y); // on his way back to the fire, if he was at it
+        p.t = 0;
+      }
+      if (!p.well) return Object.assign(c.task, { x: c.x, y: c.y });
+      const at = this.plan.spot(p.well.x, p.well.y * 1.1, 0.6);
+      return Object.assign(c.task, { x: at.x, y: at.y });
+    }
+    if (!p.cell?.lit || !p.stand || !F.sound(p.stand) || p.stand.comp !== here.comp) {
+      // How many buckets are already on their way to each square, so no more go to one than will put it out.
+      const coming = new Map();
+      for (const o of this.crew) if (o !== c && o.job === 'firefighter' && o.pail?.full && o.pail.cell) coming.set(o.pail.cell, (coming.get(o.pail.cell) ?? 0) + 1);
+      let best = null;
+      let bd = Infinity;
+      for (const q of F.lit) {
+        const short = FIRE.throws - q.wet - (coming.get(q) ?? 0);
+        const d = Math.hypot(q.x - c.x, q.y - c.y) + (short > 0 ? 0 : 6) + (q.fuel < 0.1 ? 5 : 0) - q.wet * 0.5;
+        if (d < bd) { bd = d; best = q; }
+      }
+      p.cell = best;
+      p.stand = near(patch.cells.filter((q) => Math.hypot(q.x - best.x, q.y - best.y) <= FIRE.reach)) ?? near(patch.cells, best.x, best.y);
+      p.t = 0;
+    }
+    return Object.assign(c.task, { x: p.stand.x, y: p.stand.y });
+  }
+
+  /** A firefighter at the side dips his bucket, or by the fire throws it; cut off from the water he beats at the flames beside him. */
+  #fightFire(c, work) {
+    const F = this.blaze;
+    const p = c.pail;
+    if (!p || !F.alight) return;
+    p.t += work;
+    if (!p.full) {
+      if (p.well) {
+        if (p.t >= FIRE.fill) Object.assign(p, { full: true, t: 0, stand: null });
+        return;
+      }
+      const q = F.cellAt(c.x, c.y).next.map(([n]) => n).find((n) => n.lit);
+      if (q && p.t >= FIRE.smother) {
+        p.t = 0;
+        F.douse(q);
+      }
+      return;
+    }
+    const q = p.cell;
+    if (p.t < FIRE.fling || !q) return;
+    Object.assign(p, { full: false, t: 0, well: null });
+    if (!q.lit || Math.hypot(q.x - c.x, q.y - c.y) > FIRE.reach + 0.6) return;
+    F.throws.push({ x0: c.x, y0: c.y, x1: q.x, y1: q.y, age: 0 });
+    F.douse(q);
   }
 
   // ------------------------------------------------------------- helpers
@@ -1313,7 +1662,7 @@ export class Shipboard {
    */
   #foundering(save) {
     const pumps = this.duties.indexOf(save[0]);
-    const fight = this.duties.filter((d, i) => (d === 'helm' || d === 'boarding' || d === 'repel') && i < pumps);
+    const fight = this.duties.filter((d, i) => (d === 'helm' || d === 'firefighters' || d === 'boarding' || d === 'repel') && i < pumps);
     const saving = this.duties.filter((d) => save.includes(d));
     return [...fight, ...saving, ...this.duties.filter((d) => !fight.includes(d) && !saving.includes(d))];
   }

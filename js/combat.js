@@ -4,10 +4,11 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, edgeGap } from './config.js';
+import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, BLAST, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { sounding } from './chart.js';
-import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, edgeFace, toLocal, beyondShot } from './hitbox.js';
+import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, edgeFace, toLocal, beyondShot } from './hitbox.js';
+import { burst } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 import { Boarding, handsAtHome } from './boarding.js';
 
@@ -250,6 +251,7 @@ export class Combat {
     this.#ashore(ships, false);
     this.#fate(ships);
     this.#atEdge(ships);
+    for (const s of ships) if (s.board.blaze?.fuse <= 0 && !s.sinking && s.board.blaze.fuse !== null) this.explode(s, ships);
   }
 
   /** Each ship's enemies still fighting, nearest first (`ship.foes`, and the nearest, `ship.foe`). */
@@ -500,11 +502,64 @@ export class Combat {
   }
 
   /**
+   * Her magazine goes up. Nothing is left of her, and few of the people aboard live to be picked up. Burning wreckage
+   * comes down all about: each square of every deck within its reach takes its chance of being set alight, a good one
+   * near by and hardly any at the edge. (What's seen falling is only for show: these rolls are what count.) A ship
+   * close to her is stove in and flung away as if she'd been rammed by her, the two weighed against each other as in
+   * a ram.
+   */
+  explode(s, ships) {
+    const size = burst(s);
+    const { killed, saved } = this.boarding.blowUp(s, ships, this.events);
+    s.explode();
+    this.events.push({ type: 'exploded', ship: s, x: s.x, y: s.y, size, killed, saved });
+    const reach = BLAST.debris * size;
+    for (const o of ships) {
+      if (o === s || o.sinking) continue;
+      const gap = hullGap(s, o);
+      if (gap.dist < BLAST.ram * size) this.#blasted(o, s, gap, 1 - gap.dist / (BLAST.ram * size));
+      if (Math.hypot(o.x - s.x, o.y - s.y) > reach + o.plan.length) continue;
+      let fires = 0;
+      for (const c of o.board.deckSquares()) {
+        const w = toWorld(o, c.x, c.y);
+        const near = 1 - Math.hypot(w.x - s.x, w.y - s.y) / reach;
+        if (near > 0 && Math.random() < BLAST.light * near ** BLAST.fade && o.board.ignite(c.x, c.y)) fires++;
+      }
+      if (fires) this.events.push({ type: 'debris', ship: o, by: s, fires, x: o.x, y: o.y });
+    }
+  }
+
+  /** The blast of `by` strikes a ship lying near her, `force` (0-1) of what it would alongside: the rules of a ram, dealt by the air and sea. */
+  #blasted(o, by, gap, force) {
+    const dx = gap.pb.x - gap.pa.x || o.x - by.x;
+    const dy = gap.pb.y - gap.pa.y || o.y - by.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const severity = BLAST.blow * force * o.giveTo(by);
+    const shove = BLAST.shove * force * o.giveTo(by);
+    if (!o.settled) {
+      o.push.x += (dx / d) * shove;
+      o.push.y += (dy / d) * shove;
+    }
+    if (!o.alive) return;
+    const at = toLocal(o, gap.pb.x, gap.pb.y);
+    const res = o.board.rammed(at.x, at.y, severity);
+    this.events.push({ type: 'blasted', ship: o, by, severity, x: gap.pb.x, y: gap.pb.y, h: 3, ...res });
+  }
+
+  /**
    * Has a ship's hold filled, or her crew fallen too low to fight, or has she
    * got clear away? (And has her captain fallen, or the man at her helm?)
    */
   #fate(ships) {
     for (const s of ships) {
+      // Scuttled where she can't go down, she sits on the bottom with nobody aboard her.
+      if (s.scuttled && s.settled && !s.sinking) {
+        s.scuttled = false;
+        s.board.opened = false;
+        if (s.alive) s.strike();
+        this.boarding.abandon(s, ships, this.events, true);
+        this.events.push({ type: 'abandoned', ship: s, x: s.x, y: s.y });
+      }
       if (!s.alive && !s.surrendered) continue;
       // Her surgeons' work: a man brought round, or a body over the side.
       for (const n of s.board.notices.splice(0)) {

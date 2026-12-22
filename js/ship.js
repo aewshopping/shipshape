@@ -37,6 +37,8 @@ export class Ship {
     this.struck = false;   // surrendered: too few crew left to fight her, or taken by boarders
     this.captured = false; // taken by boarders: her people are prisoners
     this.escaped = false;  // got clear away off the edge of the map: out of the battle
+    this.exploded = false; // blown up: nothing left of her
+    this.scuttled = false; // going down, or put on the bottom, by her own captain's order
     this.capturedBy = null;
     this.prize = null;     // once taken: 'sail' (kept as a prize) or 'scuttle'
     this.sinkTime = 0;     // seconds of simulation since sinking began
@@ -70,8 +72,8 @@ export class Ship {
     // colours: to the enemy alongside or aboard, else to whoever comes to take her) is given for one
     // turn only, and so are transfers (`{ to, n }`: send n hands to another ship) and guns to heave over the side
     // (`heave`, their numbers), set going as she sails.
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
@@ -390,9 +392,9 @@ export class Ship {
     this.activeOrders = { ...this.activeOrders, port: false, starboard: false };
     if (!this.alive) return;
     // An order stands until it's cancelled: each gun fires as it's loaded, manned and bears.
-    // Only the order to strike her colours is for this turn alone.
+    // Only the orders to strike her colours, or scuttle or burn her, are for this turn alone.
     this.activeOrders = { ...this.orders };
-    this.orders.surrender = false;
+    this.orders.surrender = this.orders.scuttle = this.orders.burn = false;
     this.orders.transfers = [];
     // Guns ordered over the side are cast loose as she sails, and her swabbers go to them.
     if (this.orders.heave.length) this.board.heaveOver(this.orders.heave);
@@ -507,8 +509,16 @@ export class Ship {
     }
     if (this.alive) this.board.update(dt, { facing: this.#facing(), rail: this.#musketRail(), active: this.#activeSides(), ...this.melee });
     else if (this.surrendered) this.board.update(dt, { struck: true });
+    if (this.board.blaze && !this.sinking) this.board.burn(dt, this.#windAboard());
     if (this.board.overboard !== this.lightenedBy) this.#lighten();
     else this.board.updateAway(dt);
+  }
+
+  /** Which way the battle's wind blows across her deck, a unit vector in her own frame: null in a calm. */
+  #windAboard() {
+    if (this.wind == null) return null;
+    const a = this.wind + Math.PI - this.heading; // it's known by where it blows from
+    return { x: Math.cos(a), y: Math.sin(a) };
   }
 
   /** The hold is full: she founders. */
@@ -516,6 +526,19 @@ export class Ship {
     this.alive = false;
     this.sinking = true;
     this.sinkTime = 0;
+  }
+
+  /**
+   * Her magazine goes up: there's nothing left of her, wherever she lay. She's reckoned from now on as a ship that
+   * foundered long ago (`sinkTime`), so her men elsewhere go on without her and nothing touches her.
+   */
+  explode() {
+    this.sink();
+    this.exploded = this.rafted = true;
+    this.sinkTime = 60;
+    this.speed = this.turnRate = 0;
+    this.lash = null;
+    this.ground = null;
   }
 
   /** She gets clear away, off the edge of the map: out of the battle, with every soul aboard her. */
@@ -556,6 +579,8 @@ export class Ship {
   commission(team) {
     this.team = team;
     this.board.belayHeave();
+    this.board.fightFire();
+    this.scuttled = this.board.opened = false;
     this.robot = false; // her new captain takes her helm himself, until his admiral says otherwise
     this.inLine = false;
     this.pressing = false;
@@ -565,8 +590,8 @@ export class Ship {
     this.capturedBy = null;
     this.prize = null;
     this.active = null;
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, transfers: [], heave: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
     this.command = commandFromUV(holdSpeedU(this), 0, this);
   }
 
