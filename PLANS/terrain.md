@@ -6,8 +6,11 @@ the AI's step 1 (sea room and the second look), boats pulling round it and the p
 she'd touch, and every island made from a chart code (its shape, cays and rocks random, the same code the same
 island and field). A chart may be read as one island or as a sea of three to five smaller ones (**A sea of
 islands**), every map has the same edge, off which a ship escapes (**Where the map ends**), and the computer's
-captains find their way round the land (the navigation field, **Step 2** below). Not yet: draught, shoals and
-grounding, the bottom's kinds, kedging, the wind in the way round, coasts and the other map kinds.
+captains find their way round the land (the navigation field, **Step 2** below). The shallows are built too: three
+draught classes, grounding on sand and rock, settling on the bottom, the computer's fields by draught, shoals in open
+water (banks and broken bars lying one way), and the planner's sounding line. Not yet: mud and the bottom as a layer
+of its own, the computer using shoals against a deeper enemy, kedging and towing, the wind in the way round, coasts
+and the other map kinds (see **What's next**, at the end of the order of work).
 
 **Settled by the owner:** land never hides a ship (everything afloat stays in sight; land stops only shot and hulls),
 and grounding should be recoverable in principle, how readily depending on the way she's got off and the kind of
@@ -253,10 +256,13 @@ rejects her at once, like `hullsApart` does for pairs, so a fleet in open water 
 **Where the bottom comes from.** The bottom's kind is a layer of the recipe, drawn from a stream of its own
 (`streamOf(code, 'bottom')`): coral and sand under a tropic island's shallows, mud in a bay, rock round the
 skerries. Shoals out in open water (a sandbank awash, a bar across a bay) are features drawn from their own stream
-too, so they never move a code's coast. Both are a new version of the chart (`CHART_VERSION` 2): a code made before
+too, so they never move a code's coast. Both are a new version of the chart (the shoals came as `CHART_VERSION` 2 to 4): a code made before
 keeps its island, and a typed code with no version reads as the first. A code promises the same chart, not the same
 rules: once ships draw water, an old island's shallows ground them too, as a frigate's new rule would change any
 battle.
+
+(The table and what follows are the first design. As built: there's no mud yet, only sand and rock; and she always
+gets off by working round, never by lightening: see **The shallows, as settled with the owner**.)
 
 Aground is a state (`ship.aground = { depth, bottom }`: how far her draught exceeds the water there). She gets off
 when the water under her keel is deeper than her draught again. That can happen in three ways:
@@ -290,12 +296,15 @@ Without tides, that's enough to make running aground a real and recoverable disa
   further on she's driven (and on rock). Lightening has nothing to do with it: her draught is her class's whatever
   she carries (a player couldn't tell how many guns would do it, nor read the bands if it moved her line). Kedging
   and towing are deferred (the owner: optional).
-* **Settling on the bottom.** A ship whose hold fills where the water is shallower than her hull is deep settles on
-  the bottom instead of sinking: her flooded draught exceeds the depth, so she's aground, and the water stops at full
-  (full, so the player sees plainly what has happened). She can't move or turn. She isn't sunk or struck: every gun
-  still fires (her deck is taken as flat and dry), she still counts for her side and fights on, and she can be
-  boarded, taken or strike like any ship. Her people plug and pump, and once her draught comes up off the bottom
-  she floats again. Lying there she is a hull that never gives, in the way of every other ship.
+* **Settling on the bottom.** A ship whose hold fills inside the next line out from her own (the next class's
+  draught; for the deepest, anywhere on the bank) settles on the bottom instead of sinking, and the water stops at
+  full (full, so the player sees plainly what has happened). She can't move or turn. She isn't sunk or struck: every
+  gun still fires (her deck is taken as flat and dry), she still counts for her side and fights on, and she can be
+  boarded, taken or strike like any ship. Her people plug and pump, and pumped down to nine tenths (`GROUND.refloat`)
+  she floats again at her own draught. Lying there she is a hull that never gives, in the way of every other ship.
+* **Reading it.** The bands of the bank step at the three draughts, and while a captain plots, a faint dashed gold
+  line marks the ship in hand's own line round every bank in sight (`drawSoundings`); the course turns the same gold
+  where she'd ground.
 
 ### A new movement system? No: an extension
 
@@ -502,6 +511,8 @@ charting in tiles.
 3. A list of features: several islands, each from its own runs, as a map kind (**A sea of islands**). (Built.)
 4. Size and rocks as Muster choices, joining the code.
 5. Layers beside the height (the bottom's kinds) and more features (shoals, a coast), with shoals and grounding.
+   (Shoals built, as features of their own runs; the bottom is still worked out from the coral and the skerries, not
+   a layer; no coast.)
 
 ## 3. Order of work
 
@@ -514,29 +525,72 @@ charting in tiles.
 3. **A sea of islands** (built). The recipe's list of features, as the Islands map kind.
 4. **The navigation field** (built). One field over the map a place, kept with the battle's land; `evaluate`'s
    range terms going round land, and the run for the map's edge. Undecided duels among islands fell from about
-   1 in 6 to 1 in 18. Still to do: per draught class once there are draughts, and the wind's cost.
-5. **Shoals and grounding** (next), in this order (as settled, above): draught classes and grounding on sand (the
-   beach slide, getting off by lightening); rock bottom (hanging) and walls above water; settling on the bottom in
-   shallow water; the computer's fields by draught and the lead-line warning on the plotted course; then shoals in
-   open water from the chart code. Kedging and towing are deferred. **Built**, the open-water shoals too
-   (`shoalsOf`, banks and bars lying near one set, a long bar broken by gaps a ship of the line passes through,
-   `placeShoals`, `layLand`, `CHART_VERSION` 4; see `CLAUDE.md`):
-   `DRAUGHT`, `GROUND`, `sounding` and `Combat.#ground`, `Ship.#onBottom` and `freedom`, `settled`, the AI's
-   `fieldFor(draught)`, `pilotOf(land, draught)` and `workOff`, and the banks painted in bands stepping at the
-   draughts (see `CLAUDE.md`). As built: the rocks awash are under a keel, not walls (only the land's edge and the
-   skerries are); what holds her is how far onto the bottom she's driven along her whole keel (so a ship touching at
-   her forefoot lies lightly). **No ship lies fast** (the owner's call, after a first cut where one driven well on
-   couldn't move until lightened: a player couldn't know how many guns to heave, and swinging round already gave a
-   way off): she always warps round and creeps off toward deeper water, the more slowly the further on (and on rock),
-   quicker on oars; her draught is her class's, always, so lightening plays no part. Only a settled ship can't move
-   until pumped out (to `GROUND.refloat`); her hold full, she settles inside the next line out. The shoals are the recipe's bottom layer
-   (`CHART_VERSION` 2), drawn from their own stream, with the deployment check that every draught has a passage.
-   Recoverable in principle, as settled: how readily by the bottom, the way she's got off, and the kind of ship (her
-   draught, her weight to lighten). Measure it over a spread of codes.
-6. **More map kinds**: a sea of shoals alone, a lee shore, a strait, each a recipe-maker of features.
-7. **Extras, as wanted.** The wind shadow under high land (from the chart and the code's wind), a wind of more than
-   one strength (above), castaways washing ashore, tides (the state of the tide drawn from the code's own stream,
-   like the wind).
+   1 in 6 to 1 in 18. Per draught class since the shallows (`pilotOf(land, draught)`). Still to do: the wind's cost.
+5. **Shoals and grounding** (built). Draught classes, grounding on sand and rock, walls above water, settling on the
+   bottom, the computer's fields by draught and `workOff`, the lead-line warning on the plotted course, the banks
+   painted in bands at the draughts, shoals in open water and the planner's sounding line (`DRAUGHT`, `GROUND`,
+   `sounding`, `Combat.#ground`, `Ship.#onBottom`, `freedom`, `settled`, `fieldFor`, `pilotOf(land, draught)`,
+   `shoalsOf`, `placeShoals`, `layLand`, `drawSoundings`; `CHART_VERSION` 4; see `CLAUDE.md`). As built, by the
+   owner's calls along the way:
+   * the rocks awash are under a keel, not walls (only the land's edge and the skerries are);
+   * what holds her is how far onto the bottom she's driven along her whole keel, so a ship touching at her forefoot
+     lies lightly;
+   * **no ship lies fast**: she always warps round and creeps off toward deeper water, the more slowly the further on
+     (and on rock), quicker on oars (a first cut where one driven well on couldn't move until lightened was turned
+     down: a player couldn't know how many guns to heave, and swinging round already gave a way off);
+   * **her draught is her class's, always**: heaving guns never lifts her and flooding never sinks her deeper, so
+     each painted line means one thing; her hold full, she settles inside the next line out, and pumped down to
+     `GROUND.refloat` she floats; the fluyt draws as a brig does (built flat for shoal waters);
+   * every chart code lays one to three shoals among the fighting, banks or bars, all near one set; a bar runs at
+     most about 150 units unbroken, a longer one in pieces with a channel a ship of the line passes through, and every
+     shoal has water deeper than any draught between it and the rest, so no ship is ever walled off;
+   * the shallowest water shows only a little of the sand beneath (`SEEN`), so a shoal never looks like dry land.
+
+   Measured (AI duels by an island and among islands, frigates, sloops, gunboats and ships of the line): battles last
+   about as long as before (22–28 turns), the computer takes the ground in about 1 duel in 10 to 30 and settles
+   rarely, and a sim step costs about 5% more among islands, nothing on open sea. Kedging and towing are deferred
+   (the owner: optional).
+
+### What's next
+
+In the order I'd take them, the first two small and the rest larger:
+
+6. **The shoals in the computer's tactics.** Today a computer captain knows only her own draught: she keeps off
+   water too shallow for her, and reckons the distance to her enemy round the land by her own field. She never uses
+   the shoals. With a field for each draught already kept (`pilotOf(land, draught)`), she could:
+   * **run where he can't follow**: a sloop or fluyt chased by a frigate scores her escape by the frigate's sailing
+     distance, not her own, so a bar between them counts for her (`apartAsSailed` with the foe's pilot; the run for
+     the edge and a peaceable ship's flight, `goAbout`, the same way);
+   * **chase round, not into**: a deep ship hunting a shallow one reckons her by her own field and stops pressing at
+     a bank she'd ground on (most of this is there already; check it in duels across a bar);
+   * **not be lured**: never plan a course that crosses her own line on the strength of a shallow ship's track.
+
+   Measure: sloop against frigate and fluyt against frigate with a bar between them, against open sea (how often the
+   small ship gets clear away, how often the frigate takes the ground).
+7. **Shoals alone, as a map kind** (`KINDS`: `'shoals'`, the Muster's Island button turning through it): no
+   islands, more shoals (four to seven) over the whole field, and the same rules of passage. Nearly free now: the
+   recipe-maker is `shoalsOf`, the placing `placeShoals`. A good map for the draught classes to tell, with no land to
+   hide behind.
+8. **The bottom as a layer, and mud.** Today the bottom is sand, or rock where the coral grows thick or about a
+   skerry. Make it a layer of the recipe (`bottom` stream): mud in a bay's lee and on the inner side of a bar, where
+   she sticks soon but is never hurt (`GROUND.brake.mud`, high; no strain), sand on the outer banks, rock and coral as
+   now. Painted as the bottom seen through the water (mud a darker, browner wash). It changes old codes' charts, so
+   another `CHART_VERSION`.
+9. **The wind in the way round.** With **Wind** on, the navigation field costs a square by the heading it's crossed
+   on (`windKept`), so the way round an island goes the side a ship can sail, and a ship embayed to leeward sees it
+   (the AI's `embay` reads the wind too). Measure among islands with the wind on: undecided duels, ships lying
+   in irons.
+10. **More map kinds** (each a recipe-maker of features, as the sea of islands and the shoals are): a **coast** along
+    one edge of the map, running off it at both ends (charted in tiles, as the plan above says), which with the wind
+    makes a **lee shore**; and a **strait**, two coasts with a channel between, deep in the middle and shelving
+    either side. These are the biggest step: a coast is longer than any chart today.
+11. **Muster choices for the chart**: the land's size and how rocky it is, joining the code (the charts' own step 4).
+12. **Kedging and towing**, if a stranded ship ever needs more than working round (deferred by the owner).
+13. **Extras, as wanted.** The wind shadow under high land (from the chart and the code's wind), a wind of more than
+    one strength (above), castaways washing ashore, tides (the state of the tide drawn from the code's own stream,
+    like the wind, moving every line on the bank by the same height, so the bands still read).
+14. **Left over from the first step**: fixed structures (a wreck, a beacon) as features of the recipe, and the
+    camera kept within the map's edge.
 
 ### Batteries are forces, not terrain
 
@@ -552,6 +606,10 @@ placed there is land to a hull and stops shot as the island does.
 
 * Which look: tropic, temperate, or both as climates?
 * Should a wind's strength (always 1 today) come from the code, or be chosen on the Muster screen?
+* Should every map have shoals, or should they be a Muster choice (as the island is), or a map kind of their own only?
+* While plotting a fleet's flagship, should the sounding line be the deepest ship's in the fleet, rather than hers?
 
 Answered: islands don't hide ships (land only stops shot and hulls), and grounding is recoverable in principle,
-depending on the way she's got off and the kind of ship.
+depending on the way she's got off and the kind of ship. No ship lies fast; a ship's draught is her class's, always;
+the fluyt draws as a brig does; kedging and towing are deferred; the planner's sounding line shows only his ship's
+line, only while plotting.
