@@ -808,9 +808,9 @@ function planBoarding(me, foe, fleet = [me, foe], prize = null) {
   const away = me.board.crew.filter((c) => up(c) && c.aboard === foe.board).length;
   const defenders = foe.board.onDeck().filter((c) => up(c) && c.team === foe.side).length;
   // Locked together by a ram with the hands to win: make fast before she works free.
-  // With no guns left and the hands for it, boarding is the only way to fight him.
+  // With no guns left and the hands for it, boarding is the only way to fight him; burning by order, she's to take him with her.
   const bare = unarmed(me, foe);
-  const grapple = (mine >= theirs * 1.5 && mine >= 10) || (!!me.lash?.ram && mine >= theirs * 1.2) || bare;
+  const grapple = (mine >= theirs * 1.5 && mine >= 10) || (!!me.lash?.ram && mine >= theirs * 1.2) || bare || me.board.fired;
   let board = mine >= theirs * 1.2 || bare;
   // Boarders on her own deck: unless she has them well beaten, keep her people home to
   // repel them, where they fight hardest. A boarding party losing on the enemy's deck comes home.
@@ -913,8 +913,20 @@ export function planTransfers(me, ships, boarding) {
   const spare = me.board.crewAlive - Math.max(minCrewOf(me), Math.round(me.complement * KEEP_HANDS));
   // Boats her consorts have already been ordered away in this turn: they count against her side's boats.
   const boats = ships.reduce((k, s) => k + (s === me || s.team !== me.team ? 0 : s.orders.transfers
-    .filter((t) => boarding.transferTerms(s, t.to, 0, 0, 0, ships).mode === 'boat').length), 0);
+    .filter((t) => boarding.transferTerms(s, t.to, 0, 0, 0, ships).by(t.n) === 'boat').length), 0);
   let best = null;
+  // Burning by her own captain's order, or made fast to an enemy who is: every hand that can be spared is got away to
+  // the nearest consort, berths or no berths.
+  if (me.board.powder && me.board.condemned || boarding.linksOf(me).some((l) => l.fast)) {
+    for (const s of ships) {
+      if (s === me || !s.alive || s.side !== me.side || peril(s) || s.board.condemned) continue;
+      const terms = boarding.transferTerms(me, s, 0, 0, boats, ships);
+      const score = -Math.hypot(s.x - me.x, s.y - me.y);
+      if (!terms.why && (!best || score > best.score)) best = { to: s, n: terms.max, score };
+    }
+    if (best) me.orders.transfers = [{ to: best.to, n: best.n }];
+    return;
+  }
   for (const s of ships) {
     if (s === me || s.sinking || peril(s)) continue;
     const d = Math.hypot(s.x - me.x, s.y - me.y);
@@ -943,7 +955,7 @@ export function planTransfers(me, ships, boarding) {
     } else {
       continue;
     }
-    n = Math.min(n, terms.max, spare);
+    n = Math.min(n, terms.max, terms.room, spare); // no more than she has berths for
     if (n < terms.min) continue;
     const score = value - d / 200;
     if (!best || score > best.score) best = { to: s, n, score };

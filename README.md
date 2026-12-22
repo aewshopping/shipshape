@@ -320,9 +320,11 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
 * **Giving her up.** **Strike** in the crew orders offers three ways to do it, each needing a second tap, and none
   takes effect until the ships sail. **Strike colours** surrenders her. **Scuttle ship** sinks her (or settles her, in
-  the shallows) with everyone on a raft, prisoners too. **Burn ship** sets fires amidships that nobody will fight. Her crew stay at their posts and you
-  sail and fight her as usual, or send her hands across to another ship, until she blows up or sinks. To save her after all, move
-  **Fight fires** up in her crew orders.
+  the shallows) with everyone on a raft, prisoners too. **Burn ship** sets a fifth of her deck alight, and nobody will
+  fight the fires: a ship with guns blows up in the third turn, or soon after. Until then her crew stay at their posts
+  and you sail and fight her as usual, or send her hands off to another ship: all but her captain may go, and she
+  won't strike for want of them. If she's grappled to an enemy, the irons hold with nobody at them, and neither ship
+  can cast off. To save her after all, move **Fight fires** up in her crew orders.
 * **Running for it.** Every battle is fought inside the same square of sea, its edge a dashed line marked **Escape**
   with darker water beyond (draw the glass back to see it). A ship of either side whose middle sails off any edge
   gets clear away with everyone aboard and leaves the battle; until she may go, she's held at the edge. She can't go
@@ -469,10 +471,10 @@ afloat, wherever she lies.
 * **Grappling.** Four hands take the irons and wait at the rail where the ships will meet. When the gap is down to 20
   units and the ships aren't passing faster than 20 units a second, they throw. The lines haul in at 4 units a second
   and pull only when taut, so a grappled ship can still ram. Once the hulls meet, the two ships make one way between
-  them (the heavier having the more say) and lose 2.5 speed a second until they lie still (about two turns from sailing speed). Lashed, a ship answers
-  her helm at 40% of her usual rate.
+  them (the heavier having the more say) and lose 2.5 speed a second until they lie still (about two turns from
+  sailing speed). Lashed, a ship answers her helm at 40% of her usual rate.
 * **Holding on.** The ships stay lashed while any grappler of either ship holds a line with his captain's order to.
-  Turn **Grapple** off to cast off; if the enemy's grapplers are still holding, you stay lashed until they cast off or
+  Turn **Grapple** off to cast off (not from a ship her captain is burning); if the enemy's grapplers are still holding, you stay lashed until they cast off or
   are cut down.
 * **Crossing.** Within 2½ units, the boarding party leaps across where the hulls are nearest. Further off, up to 10 units,
   they go to the grappling ropes and climb across, hanging beneath by hands and heels, one behind another. How
@@ -521,18 +523,20 @@ afloat, wherever she lies.
 ### Sending hands across
 
 * **Transfer** (**X**), then tap any other ship: one of yours, an enemy that has struck, or an enemy. Not one of yours
-  that has struck: she has given her word, and can't be manned again until the enemy takes her. The sheet shows both ships'
-  hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship keeps
-  at least 5 hands, or one more than she'd strike at if that's more. A struck ship needs as many aboard to be taken,
-  and your men already aboard her, or held in her hold, count. The order is carried out when you set sail; tap the
-  same ship again to change or remove it. A ship can have at most 3 parties away at once, and your side no more
-  boats away than it has ships still fighting (boats already away when you lose a ship carry on).
+  that has struck: she has given her word, and can't be manned again until the enemy takes her. The sheet shows both
+  ships' hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship
+  keeps at least 5 hands, or one more than she'd strike at if that's more (one you've ordered burnt, only her
+  captain). A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
+  count. The order is carried out when you set sail; tap the same ship again to change or remove it. A ship can have
+  at most 3 parties away at once, and your side no more boats away than it has ships still fighting (boats already
+  away when you lose a ship carry on).
 * **Getting there.** Within 6 units of her, they leap or climb across by ropes. Further off they take a boat, which pulls straight
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
-* **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free; a boat reaching
-  her with more keeps the rest, lying to beside her until you send it on.
+* **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free. You can send
+  more: they go by boat, however near she is, and those she can't take stay in it, lying to beside her until you send
+  it on.
 * **Arriving.** Hands sent to one of your ships join her crew. On an enemy that struck, they take possession of her, and her people go
   below as prisoners however many they are. On an enemy still fighting, or a ship of yours the enemy holds, they
   board her and fight for her. That's a gamble, so Send asks twice: her guns and muskets play on them all the way,

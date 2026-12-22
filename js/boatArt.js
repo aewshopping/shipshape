@@ -69,11 +69,14 @@ function hullPicture() {
 /**
  * Where each man sits, in her frame (u along her, v across): the coxswain in
  * the stern, then the rowers two to a thwart, then any more crowded into her
- * bottom between them. `oar` for those who row, and on which side.
+ * bottom between them. `oars`: on which sides each rows. Two men alone both
+ * row, side by side amidships, and one pulls a pair of oars.
  */
 function seats(n) {
+  if (n === 1) return [{ u: -0.75, v: 0, role: 'row', oars: [-1, 1] }];
+  if (n === 2) return [-1, 1].map((side) => ({ u: -0.75, v: side * 0.62, role: 'row', oars: [side] }));
   const out = [{ u: COX, v: 0, role: 'cox' }];
-  for (const x of THWARTS) for (const side of [-1, 1]) out.push({ u: x - 0.25, v: side * 0.62, role: 'row', side });
+  for (const x of THWARTS) for (const side of [-1, 1]) out.push({ u: x - 0.25, v: side * 0.62, role: 'row', oars: [side] });
   for (let k = 0; out.length < n; k++) out.push({ u: THWARTS[k % 4] - 0.75, v: ((k >> 2) % 3 - 1) * 0.45, role: 'sit' });
   return out.slice(0, n);
 }
@@ -130,11 +133,10 @@ export function drawBoat(ctx, boat, { x, y, s, time = 0 }) {
   const phase = boat.stroke;
   const n = Math.max(1, Math.round(d));
   if (d >= 1) {
-    for (const m of place) {
-      if (m.role !== 'row') continue;
+    for (const m of place) for (const side of m.oars ?? []) {
       const a = OAR.sweep * Math.cos(phase * Math.PI * 2);
-      const [x0, y0] = at(m.u, m.side * (W / 2));
-      const [x1, y1] = at(m.u - Math.sin(a) * OAR.reach, m.side * (W / 2 + Math.cos(a) * OAR.reach));
+      const [x0, y0] = at(m.u, side * (W / 2));
+      const [x1, y1] = at(m.u - Math.sin(a) * OAR.reach, side * (W / 2 + Math.cos(a) * OAR.reach));
       const q = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / n));
       ctx.fillStyle = R.wood[2];
       for (let i = 0; i <= q; i++) ctx.fillRect(Math.round(x0 + ((x1 - x0) * i) / q - n / 2), Math.round(y0 + ((y1 - y0) * i) / q - n / 2), n, n);

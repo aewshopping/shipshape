@@ -177,6 +177,7 @@ export class Shipboard {
     this.carpenters = null; // the bench again: false, no carpenter does anything; true, they mend her deck though she's ordered burnt
     this.blaze = null;     // the fire aboard her (`Blaze`, fire.js), once anything has set her alight
     this.fired = false;   // set alight by her own captain's order
+    this.train = 0;       // ...and the seconds before that fire can reach her powder
     this.opened = false;  // her sea cocks open, to scuttle her
     this.blame = null;    // while a shot or blow is worked out: the men to credit with anyone it kills
 
@@ -1368,21 +1369,21 @@ export class Shipboard {
 
   /**
    * Her captain orders her burnt: fires set in blocks of two squares by two, so they're harder to put out, mostly
-   * amidships so her people can keep clear of them as long as may be; and the firefighters go to the foot of his order
-   * of duties, where no hand is left for them. `squares`: only so many squares set alight, for the bench (lab/fire.html);
-   * 0 for as many blocks as her deck calls for.
+   * amidships so her people can keep clear of them as long as may be, over as much of her deck as will send her up in
+   * the third turn or about it (`FIRE.set`); and the firefighters go to the foot of his order of duties, where no hand
+   * is left for them. `squares`: only so many squares set alight, for the bench (lab/fire.html).
    */
   setAlight(squares = 0) {
     if (this.awash) return; // settled, she won't burn
     this.fired = true;
+    this.train = FIRE.train;
     this.duties = [...this.duties.filter((d) => d !== 'firefighters'), 'firefighters'];
     const F = (this.blaze ??= new Blaze(this.plan));
     const L = this.plan.lines;
     const mid = (L.stern + L.stem) / 2;
-    const blocks = squares ? 200 : Math.max(FIRE.least, Math.round(F.deck.length / FIRE.set)); // (told how many squares, tries enough to find them)
-    let left = squares || Infinity;
+    let left = squares || Math.round(F.deck.length * FIRE.set);
     this.kindling = Math.min(4, left);
-    for (let k = 0; k < blocks && left > 0; k++) {
+    for (let k = 0; k < 400 && left > 0; k++) { // tries enough to find them all
       const x = mid + gauss() * FIRE.amidships * this.plan.length;
       const c = F.cellAt(x, rand(-0.75, 0.75) * this.plan.halfWidth(x));
       for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
@@ -1431,7 +1432,8 @@ export class Shipboard {
     if (this.awash) this.fightFire(); // there's no burning her now
     F.step(dt, wind, this.floodFrac);
     if (this.condemned && !F.alight && F.fuse === null && !F.gutted) this.#rekindle();
-    if (this.powder && F.fuse === null && F.alight && F.share >= FIRE.magazine) {
+    this.train = Math.max(0, this.train - dt);
+    if (this.powder && !this.train && F.fuse === null && F.alight && F.share >= FIRE.magazine) {
       F.fuse = FIRE.fuse;
       this.notices.push({ type: 'magazine', x: 0, y: 0 });
     }

@@ -569,12 +569,12 @@ export const FIRE = Object.freeze({
   menders: 10,          // squares relayed at a time, a man to each
   wrights: 2,           // of them, how many leave the fire to relay the deck about a burnt wheel, as urgent as mending it
   magazine: 0.85,       // share of her deck charred or alight at which her magazine goes up, if she carries powder
-  fuse: 0.9,            // seconds from the fire reaching it to the explosion
+  fuse: 0.9,            // seconds from the fire reaching it to the explosion, or what's left of the turn if that's less
   gutted: 0.9,          // share of her deck charred through at which, with no powder aboard, she burns to the waterline...
   settle: 4,            // ...and the seconds her hold then takes to fill
-  set: 32,              // her captain ordering her burnt, fires are set in a block of 2 by 2 squares for each so many of her deck,
-  least: 2,             // never fewer blocks than this,
-  amidships: 0.15,      // and mostly amidships: how widely they're scattered about her middle, as a share of her length
+  set: 0.2,             // her captain ordering her burnt, fires are set in blocks of 2 by 2 squares over this share of her deck
+  amidships: 0.28,      // and mostly amidships: how widely they're scattered about her middle, as a share of her length
+  train: 6.2,           // seconds, from her being set alight so, before it can reach her powder: two turns to get her people off
 });
 
 /** Her magazine going up, reckoned for a frigate as built and scaled for any other ship by her weight (`burst` in fire.js). */
@@ -790,6 +790,8 @@ export const GRAPPLE = Object.freeze({
   space: 1.5,           // ...this far at least behind the man ahead of him
   landing: 3,           // over her rail, he makes for a spot this far inboard, not to stand in a heap at it
   rail: 1.5,            // a boarder this near the place to cross (or the rope's end) goes over
+  fast: 3,              // seconds the lines to a ship burning by her captain's order, made fast for good, still hold with nobody at
+                        // them once she's no longer to burn: time for hands to get to them
   match: 2,             // per second: how fast the lashed ships' speeds come together
   brake: 2.5,           // units / second lost each second while lashed (or locked by a ram), whatever her orders:
                         // hulls grinding and lines straining, she comes steadily to a stop (from 14 in about two turns)

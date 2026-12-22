@@ -2034,7 +2034,7 @@ export class Game {
       question: `Give up the ${p.name}?`,
       note: () => (given ? words[given]
         : `Strike: the enemy may take her. Scuttle: she goes down, her crew${held ? ' and prisoners' : ''} saved on a raft. `
-          + `Burn: her crew fight on aboard while she burns${p.board.powder ? ', until her magazine blows' : ' and sinks'}.`),
+          + `Burn: her crew fight on aboard while she burns${p.board.powder ? ', until her magazine blows, most likely in the third turn' : ' and sinks'}.`),
       stack: true,
       buttons: [
         { label: '🏳️ Strike colours', cls: 'alt', confirm: () => 'Sure? Strike', act: give('surrender'), disabled: given === 'surrender' },
@@ -2098,7 +2098,7 @@ export class Game {
     const boarding = this.combat.boarding;
     // Boats the rest of her side's orders this turn will take (one for each party too far off to cross by lines).
     const boats = this.fleetOf(team).reduce((k, s) => k + s.orders.transfers
-      .filter((t) => (s !== from || t.to !== to) && boarding.transferTerms(s, t.to, 0, 0, 0, this.ships).mode === 'boat').length, 0);
+      .filter((t) => (s !== from || t.to !== to) && boarding.transferTerms(s, t.to, 0, 0, 0, this.ships).by(t.n) === 'boat').length, 0);
     const terms = boarding.transferTerms(from, to, others.reduce((k, t) => k + t.n, 0), others.length, boats, this.ships);
     if (terms.why) {
       const at = this.#project(to.x, 0, to.y);
@@ -2106,20 +2106,21 @@ export class Game {
         target: 'Not that ship',
         ops: `${TRANSFER.maxOps} parties away already`,
         boats: `No boat free: ${terms.boats === 1 ? 'one' : terms.boats} away, one a ship`,
-        berths: 'No berths free aboard her',
         hands: terms.max < 1 ? 'No hands to spare' : `She needs ${terms.min}: you can spare ${terms.max}`,
       }[terms.why];
       this.ui.notice(why, at.x, at.y - 40, 'sails');
       return;
     }
     const n = Math.max(terms.min, Math.min(terms.max, order?.n ?? (to.alive ? Math.min(5, terms.max) : terms.min)));
-    const { note, warn, theirs } = this.#errand(to, team, terms.mode);
+    const { warn, theirs } = this.#errand(to, team, 'boat');
+    // Those she has no berths for stay in the boat beside her.
+    const stay = (k) => Math.max(0, k - terms.room);
     const close = () => this.#closeSheet();
     this.#openSheet([from, to], {
       question: `Send hands to the ${to.name}`,
-      counts: (k) => [terms.fromCount - k, terms.hostile ? [terms.toCount + k, theirs] : terms.toCount + k],
+      counts: (k) => [terms.fromCount - k, terms.hostile ? [terms.toCount + k, theirs] : terms.toCount + k - stay(k)],
       n, min: terms.min, max: terms.max,
-      note: () => note,
+      note: (k) => this.#errand(to, team, terms.by(k)).note + (stay(k) ? ` She has berths for ${k - stay(k)}: ${stay(k)} stay in the boat.` : ''),
       warn,
       buttons: [
         { label: order ? 'Remove' : 'Cancel', cls: 'alt', act: () => {
@@ -2955,15 +2956,16 @@ export class Game {
     dt = Math.min(dt, 0.1);
     this.time += dt;
     // Only while a turn plays out do the ships sail; between turns and once the battle is decided they lie hove to.
-    const moving = this.phase === 'executing';
-    // While the ships sail, the action runs at the chosen watch speed.
-    const sdt = moving ? dt * this.speed : dt;
+    const moving = this.phase === 'executing' && this.simTime < TURN_TIME - 1e-6;
+    // While the ships sail (and a ship blown up goes down), the action runs at the chosen watch speed.
+    const sdt = this.phase === 'executing' ? dt * this.speed : dt;
 
     if (this.phase === 'executing') {
       this.#simulate(sdt);
       this.ui.setGo({ enabled: false, label: 'Sailing', progress: Math.min(1, this.simTime / TURN_TIME), sailing: true });
       this.#frameCamera(false);
-      if (this.simTime >= TURN_TIME - 1e-6) this.#endTurn();
+      // A ship that has blown up is seen to go down before the turn is done.
+      if (this.simTime >= TURN_TIME - 1e-6 && !this.fireworks.blowing) this.#endTurn();
     } else if (this.phase === 'ending' || this.phase === 'over') {
       // The battle is decided and the ships lie still, as at the end of any turn. Only what
       // the result screen does (a prize scuttled) still has news to tell.

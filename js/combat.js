@@ -4,7 +4,7 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, BLAST, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, BLAST, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, edgeFace, toLocal, beyondShot } from './hitbox.js';
@@ -251,7 +251,11 @@ export class Combat {
     this.#ashore(ships, false);
     this.#fate(ships);
     this.#atEdge(ships);
-    for (const s of ships) if (s.board.blaze?.fuse <= 0 && !s.sinking && s.board.blaze.fuse !== null) this.explode(s, ships);
+    // A magazine the fire has reached goes up in the same turn, however little of it is left.
+    for (const s of ships) {
+      const fuse = s.board.blaze?.fuse ?? null;
+      if (fuse !== null && !s.sinking && (fuse <= 0 || s.turnTime >= TURN_TIME - SIM_STEP / 2)) this.explode(s, ships);
+    }
   }
 
   /** Each ship's enemies still fighting, nearest first (`ship.foes`, and the nearest, `ship.foe`). */
@@ -584,7 +588,8 @@ export class Combat {
       if (this.#founders(s)) {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
-      } else if (handsAtHome(s) <= s.board.strikeAt) {
+      } else if (handsAtHome(s) <= (s.board.condemned ? 0 : s.board.strikeAt)) {
+        // (Burning by her captain's order, she's meant to be left: she fights on while there's a man aboard.)
         // With the enemy alongside or aboard, she is carried and her people made prisoner
         // (even by boarders whose own ship has gone down under them).
         const by = ships.find((o) => o !== s && o.team !== s.team && (o.alive || o.sinking) && this.boarding.boardedBy(s, o));

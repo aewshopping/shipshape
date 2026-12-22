@@ -296,12 +296,15 @@ code is expected to match it.
   The water in her hold damps the spread alike all over her deck, wherever it's drawn. A ship `settled` has `board.awash`
   set: `Blaze.drown` puts out every square at once and nothing on her deck will light, her magazine is wet and her masts
   stop burning, but canvas already alight burns on. `blaze.fuse`
-  runs once `share` reaches `FIRE.magazine` and she has `board.powder` (any gun); then `Combat.explode`:
+  runs once `share` reaches `FIRE.magazine` and she has `board.powder` (any gun), and always runs out in the turn it
+  began (`Combat.update`); the turn then waits for her to go down (`fireworks.blowing`, in `game.frame`; the rules stand still); then `Combat.explode`:
   `boarding.blowUp` picks the survivors, `ship.explode()` (`exploded`, counted long sunk: no wreck), `#blasted` treats ships
   close by as rammed by her, and a dice roll a square starts fires within `BLAST.debris` × `burst` (her size). The falling
   wreckage is only for show and decides nothing. Without powder she's `gutted` at 90% and fills. `board.condemned` (burnt by
   order, `firefighters` still last) has no firefighters nor deck menders, and `#rekindle` lights her again if it dies
-  down, so a burn order always ends her; moving the duty up, or a new captor, calls it off. The AI (`ai.js`) keeps clear of a ship afire
+  down, so a burn order always ends her; it lights `FIRE.set` of her deck, and `board.train` keeps the fire from her powder until the third
+  turn. She doesn't strike for want of hands, may send off all but her captain, and any line between her and the other
+  side holds by itself (`link.fast`, refreshed to `GRAPPLE.fast`; nobody is told off to it, and `ropes` draws it with nobody there); moving the duty up, or a new captor, calls it off. The AI (`ai.js`) keeps clear of a ship afire
   (`peril`, `heat`), and may burn a beaten ship and run her at the enemy.
   Events: `setAlight`, `scuttling`, `burnt`, `leapt`, `burned`, `magazine`, `exploded`, `debris`, `blasted`, `abandoned`.
   A ship's `Scorch` (in her `ShipArt`; `mind` keeps it up out of sight too) stamps the charring, flames (among her men,
@@ -363,14 +366,13 @@ code is expected to match it.
   possession of a struck ship (`#capture`) whatever her numbers. Guns fire at a boat only when no ship bears
   (`Combat.#atBoats`, at most `gunsAt` guns a boat); a ball through her goes to `boatHit`, which kills men and may
   sink her (survivors to a raft). **Berths** (`berthsFree`: `stats.berths` less her own people alive and
-  not held, and anyone else on her deck; none on a ship built without them, such as `SHIP`'s headless defaults) cap
-  what a friend still fighting takes: `transferTerms` (`room`, `why` 'berths'), a raft's castaways of her side
+  not held, and anyone else on her deck; none on a ship built without them, such as `SHIP`'s headless defaults) cap what a friend still fighting takes: `transferTerms` (`room`; a
+  bigger party may be sent, but by boat however near she is, `by(n)`, `op.crowded`), a raft's castaways of her side
   (`#drift`; the rest go in a boat `#lieTo` puts over beside her) and a boat alongside (`#alongside`; the rest stay in
   her, `noBerths`). A boat lying to is an op with `to` null: `#row` lets her way die and only `retarget` (the player's
   New target, `ai.planBoats` for the computer's side) or an enemy touching her moves her on. Events: `transfer`,
   `boatAway`, `boatHit`, `boatSunk`, `boatFouled`, `boatTurned`, `boatBack`, `boatHome`, `noBerths`, `transferred`
-  (`boarding` if they went in as boarders), `rescued` (`boat`: how many went in one). The AI sends hands in
-  `ai.planTransfers` (boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI, Transfer
+  (`boarding` if they went in as boarders), `rescued` (`boat`: how many went in one). The AI sends hands in `ai.planTransfers` (all it can to a consort, berths or no, from a ship ordered burnt or made fast to one; boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI, Transfer
   (`game.startTransfer`) rings the ships she may send to (`picking`, `#drawTransfers`); a tap opens the sheet
   (`ui.showSheet`: both ships' crews side by side, chips that open each one's condition panel, `#zoom`); a tap on her
   boat while planning offers New target (`#openBoat`, `#pickFor`, then `#openRedirect`: all her men go).
@@ -619,7 +621,7 @@ code is expected to match it.
   (the owner's choice, whatever the battle's weather). It's painted a pixel of art to a pixel of canvas, about `ACROSS` over
   the screen's shorter side, and scaled up whole by the page (`--art`, CSS pixels to a pixel of art, which the Start
   plank, `paintPlank`, uses too). `#paint` draws the sky and each ship once a size on `Sheet`s of palette
-  numbers (`PAL`, from `COLOURS`); each frame (`FPS`, 12 a second, about 2 ms) `#draw` lays
+  numbers (`PAL`, from `COLOURS`); each frame (`FPS`, 12 a second, about 2 ms; the sea on a slower clock of its own, `SEA_PACE`, `STAR_PACE`) `#draw` lays
   them together with what stirs (`#moving`: flags, lamps, stars) and `#drawSea` makes the water from the same
   sheets upside down about their waterlines, so anything added to them is reflected of itself. A wide screen has the
   ship to the left and the name and Start clear of her masts (`middle`, `--title-x`), a tall one the name over her. It
@@ -874,7 +876,8 @@ There is no test suite. Check changes in two ways.
    * fire (frigate as built, no enemy): 40 hands put out one burning square in under a turn, three in about 2 and six in
      about 5 (losing 15% of the deck); 20 hands against three take 9 and lose about 30%; 12 against three lose about 70%, and
      8 blow up about 1 time in 3. Ten carpenters relay about 3 squares a second. Ordered burnt, every
-     armed hull blows up, in 2 to 7 turns; a rowing boat or trawler sinks in 5 to 9. In 9 to 18 s the flames reach
+     armed hull blows up, about 9 times in 10 in the third turn and nearly always by the fifth, with about 96% of her people alive at the end of the first
+     and 70% at the end of the second; a rowing boat or trawler sinks in 5 to 9. In 9 to 18 s the flames reach
      about half as far again down the wind as up it, and burn no more for it. A frigate blowing up 2 units off
      another starts about 11 fires, kills about 14 and strikes as a ram of 0.6; at 25 units about 5 fires; past 60, none;
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
