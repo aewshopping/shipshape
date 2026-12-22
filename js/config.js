@@ -927,6 +927,8 @@ export const DEPLOY = Object.freeze({
   margin: 4,            // units kept between a squadron too big for one line, laid in rows, and the zone's edges
   squat: 0.8,           // a zone is made wider rather than deeper than this share of its width
   fitStep: 3,           // units: the steps in which a fleet formed while deploying is moved to find room for it
+  offing: 20,           // units of water deeper than any ship draws kept round each ship as her side is first laid...
+  ahead: 50,            // ...and round a point this far ahead of her middle, so she has room to get under way
   way: Object.freeze([0.4, 0.9]), // the share of her best speed the computer's ships start with: between these
 });
 

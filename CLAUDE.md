@@ -489,7 +489,8 @@ code is expected to match it.
   arcs or rings, not tappable, not framed). `#grab` routes to `#deployGrabAt` (the knob turns her, and its distance
   ahead of her stem on the screen, `#knobReach`: `KNOB_IN` stopped to `KNOB_RUN` more at full, sets her starting
   speed, `#startWay`, a fleet all at its slowest's share; her hull moves her, `#deployDrag`, her formed fleet with
-  her), and a ship may lie only wholly in her zone (`inZone`) and `DEPLOY.clear` off her consorts (`clearOf`). A
+  her), and a ship may lie only wholly in her zone (`inZone`), `DEPLOY.clear` off her consorts (`clearOf`) and
+  `afloat`, off any shoal there (her sounding line shows while she's placed). A
   fleet formed (`#formLine`) is laid astern of her flagship by `fitLine`, moved the least it must (in `fitStep`
   steps, on her heading, else along the zone or across its corners) to lie in the zone clear of the rest, or left as
   it was with a notice. The computer starts its ships at `DEPLOY.way` of their best. **Ready** (`#endDeploy`) shows
@@ -703,7 +704,8 @@ code is expected to match it.
   `sailingDistance` is the straight line wherever `clear` (on open water always, so duels there reckon as before),
   else the field's. `evaluate` reads it through `apartAsSailed`, which, with land between them or out of range,
   adds `WAY_AIM` a radian off the way to him (down the field, or at him) and `WAY_STEERAGE` a unit short of
-  steerage way, as a ship lining up does: lying stopped with the way astern, she'd never come round. The hunt,
+  steerage way, as a ship lining up does: lying stopped with the way astern, she'd never come round. (Weighing a turn at a time she may still judge every
+  move worse than lying there, so `getUnderWay` makes a ship stopped with no gun bearing for `STIR_AFTER` turns gather way.) The hunt,
   `closeWith` and `alongside` read `sailingDistance` too, and the run for the edge (and a peaceable ship's lean)
   `sailToEdge`. Boats pull round
   it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch or ground (`setPlan`'s `land`).
@@ -720,8 +722,11 @@ code is expected to match it.
   by up to `veer`/`veerBar`; raised to stand from a sea floor `foot` deep, below `OPEN` so its bank ends, sunk so its crest lies `crest`
   deep, `under` capping it below the surface, from runs of their own, `shoal1:shape`...; `surveysOf(code, 'shoals')`, `'fewer shoals'`), placed by `placeShoals` (stream
   `shoals:place`, so they never move the islands), every other one near the middle and the rest all over the map and
-  across its edge (`SHOAL_SCATTER`), clear of the zones and `SHOAL_PASSAGE` of water deeper than any
-  draught from every other bank, so every ship has a way through but round one on the edge. So many must be cheap: a shoal is charted every two
+  across its edge (`SHOAL_SCATTER`), `SHOAL_PASSAGE` of water deeper than any
+  draught from every other bank and, among islands, clear of the zones; on the Shoals map (`ships` given) the first lies
+  between the zones if it can (it nearly always can) and the rest may lie in them, but off every ship as `layDefault`
+  laid her and the water ahead of her (`DEPLOY.offing`, `ahead`), so the default lay is always afloat. So every
+  ship has a way through but round one on the edge. So many must be cheap: a shoal is charted every two
   units, `mostAt` (the highest a recipe could stand at a point) passes over the open sea about it without its noise, and
   `Archipelago.clearance` skips any whose box lies further off than the nearest found. `layLand` lays the land and shoals for `game.js`
   (an `Archipelago` whenever there's more than one); a shoal is simply an island with no land (no coast, trees or
@@ -863,8 +868,9 @@ There is no test suite. Check changes in two ways.
      and never settles, and a sim step costs about 5% more among islands (nothing on open sea, where a seeded run is
      unchanged). With shoals all over every map and more islands, duels last about as long (17–25 turns between
      frigates, 25–30 between ships of the line) and are undecided about as often as in deep water (about 1 in 12); the
-     AI grounds in about 1 duel in 60, and a plan costs it about twice what it does with fewer shoals (12 ms a ship at
-     most on average);
+     AI grounds in about 1 duel in 60, and a plan costs it about twice what it does with fewer shoals (12 ms a ship at most on
+     average). On the Shoals map, with a shoal between the zones, about 1 frigate duel in 6 is undecided after 60 turns
+     (1 in 10 in deep water in the same harness), battered ships still at it, none lying idle;
    * fire (frigate as built, no enemy): 40 hands put out one burning square in under a turn, three in about 2 and six in
      about 5 (losing 15% of the deck); 20 hands against three take 9 and lose about 30%; 12 against three lose about 70%, and
      8 blow up about 1 time in 3. Ten carpenters relay about 3 squares a second. Ordered burnt, every

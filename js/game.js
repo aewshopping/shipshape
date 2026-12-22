@@ -5,7 +5,7 @@ import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
-import { Line, deployZones, layDefault, layAstern, inZone, clearOf, fitLine } from './fleet.js';
+import { Line, deployZones, layDefault, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
 import { canReceive, heldAgainst } from './boarding.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { Sea } from './sea.js';
@@ -806,10 +806,10 @@ export class Game {
       if (!kept) this.#saveSettings({ ...this.settings, chart: { code: rollChart(), kept: false } });
     }
     this.#setupBattle(); // with the crews and in the light the settings call for
-    // The land, if the settings call for it, clear of every zone: an island lying beside the battle, or a sea of
-    // islands about it, and the shoals among them.
+    // The land, if the settings call for it: an island lying beside the battle or a sea of islands about it, clear of
+    // every zone, and the shoals among them; on open sea the shoals lie in the zones too, clear of the ships there.
     if (this.chartCode != null) {
-      this.island = layLand(this.chartCode, this.chartKind, [this.zones.player, this.zones.enemy], this.placing);
+      this.island = layLand(this.chartCode, this.chartKind, [this.zones.player, this.zones.enemy], this.placing, this.ships);
       this.combat.land = this.island;
       this.land = this.island && new Land(this.island);
     }
@@ -875,7 +875,7 @@ export class Game {
     this.ui.setTurn('Deployment');
     for (const o of this.overlays.values()) o.visible = false;
     const captains = this.mode === 'two' ? ['player', 'enemy'] : ['player'];
-    if (this.mode === 'one') planDeployment(this.fleetOf('enemy'), this.zones.enemy);
+    if (this.mode === 'one') planDeployment(this.fleetOf('enemy'), this.zones.enemy, this.island);
     this.deployQueue = captains.slice(1);
     this.#deployCaptain(captains[0]);
   }
@@ -937,17 +937,17 @@ export class Game {
     return new Map(this.ships.map((s) => [s, { x: s.x, y: s.y, heading: s.heading }]));
   }
 
-  /** Whether every one of `ships` lies wholly in her side's zone, clear of the rest of her side. */
+  /** Whether every one of `ships` lies wholly in her side's zone, clear of the rest of her side and afloat. */
   #deployedWell(ships) {
     const zone = this.zones[ships[0].team];
     const all = this.fleetOf(ships[0].team);
-    return ships.every((s) => inZone(s, zone) && clearOf(s, all));
+    return ships.every((s) => inZone(s, zone) && clearOf(s, all) && afloat(s, this.island));
   }
 
   /**
    * A drag while deploying: the ship (and her fleet with her) carried to
    * `p`, or swung by the knob ahead of her to point at it. She goes no
-   * further than her zone lets her, and never into a consort.
+   * further than her zone lets her, and never into a consort nor onto a shoal.
    */
   #deployDrag(p) {
     const g = this.deployGrab;
@@ -1002,7 +1002,7 @@ export class Game {
   #formLine(line) {
     const before = this.#deployState();
     const team = line.flag.team;
-    if (!fitLine(line.flag, line.ships, this.zones[team], this.fleetOf(team))) {
+    if (!fitLine(line.flag, line.ships, this.zones[team], this.fleetOf(team), this.island)) {
       this.#deployState(before);
       const at = this.#project(line.flag.x, 0, line.flag.y);
       this.ui.notice('No room in your zone for that line', at.x, at.y - 40, 'sails');
@@ -3225,7 +3225,7 @@ export class Game {
   }
 
   /**
-   * The battle map, bottom to top: the sea, the land (and, while plotting, the line the ship in hand would take the
+   * The battle map, bottom to top: the sea, the land (and, while deploying or plotting, the line the ship in hand would take the
    * ground on), the clouds' shadows on it, the ships' shadows, where
    * each ship could sail, the firing arcs, the plotted course and ghost, foam, the ships, by night
    * the light of their lanterns and of the guns' flashes, then smoke, shot and spray, and the clouds (seen only from high up) over all.
@@ -3238,8 +3238,8 @@ export class Game {
     ctx.setTransform(pr, 0, 0, pr, 0, 0);
     this.sea.draw(ctx, cam, w, h, this.time, dt);
     this.land?.draw(ctx, cam, pr, this.time);
-    // While her course is plotted, the line the ship in hand would take the ground on.
-    const sounding = this.phase === 'planning' && !this.curtain && this.planner?.alive ? this.planner : null;
+    // While she's placed or her course is plotted, the line the ship in hand would take the ground on.
+    const sounding = (this.phase === 'planning' || this.phase === 'deploy') && !this.curtain && this.planner?.alive ? this.planner : null;
     if (sounding) this.land?.drawSoundings(ctx, cam, sounding.stats.draught);
     this.#drawEdge(ctx, cam, w, h);
     drawCloudShadows(ctx, cam, this.time);

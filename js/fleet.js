@@ -14,6 +14,7 @@
 import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
 import { commandFromUV, commandToward, followPath, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
+import { sounding } from './chart.js';
 import { clamp, clamp01, lerp, wrapAngle } from './util.js';
 
 /**
@@ -626,6 +627,11 @@ export function clearOf(ship, others) {
   return others.every((o) => o === ship || hullsApart(ship, o, DEPLOY.clear) || hullGap(ship, o).dist >= DEPLOY.clear);
 }
 
+/** Whether `ship` floats where she lies: no bank of the `land` (or null) under her keel, nor any rock. */
+export function afloat(ship, land) {
+  return !land || (!sounding(land, ship, ship.draught) && !land.touches(ship).length);
+}
+
 /** Lay `ships` in line astern of `flag`, each in her station on the flagship's heading. */
 export function layAstern(flag, ships) {
   const depths = Line.depths(ships);
@@ -639,15 +645,16 @@ export function layAstern(flag, ships) {
 }
 
 /**
- * Form a fleet in line astern of `flag` while deploying, inside `zone` and clear of the rest of her side (`side`):
+ * Form a fleet in line astern of `flag` while deploying, inside `zone`, clear of the rest of her side (`side`) and
+ * every ship afloat (`land`):
  * where the flagship lies if it fits there, else the whole line moved as little as will bring it in, on her heading
  * or, failing that, along the zone or across its corners. Returns false, leaving the ships wherever the last try put them, if
  * there's no room for it anywhere: the caller puts them back.
  */
-export function fitLine(flag, ships, zone, side) {
+export function fitLine(flag, ships, zone, side, land = null) {
   const members = [flag, ...ships];
   const start = { x: flag.x, y: flag.y, heading: flag.heading };
-  const fits = () => members.every((s) => inZone(s, zone) && clearOf(s, side));
+  const fits = () => members.every((s) => inZone(s, zone) && clearOf(s, side) && afloat(s, land));
   // Along the zone either way, then corner to corner (a little longer), the nearest her own heading first.
   const diagonal = Math.atan2(zone.depth, zone.width);
   const along = [1, -1].flatMap((k) => [zone.facing + k * Math.PI / 2, zone.facing + k * (Math.PI / 2 - diagonal), zone.facing + k * (Math.PI / 2 + diagonal)])

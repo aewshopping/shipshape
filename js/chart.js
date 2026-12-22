@@ -8,7 +8,7 @@
 // island, in any browser, so a battle can be refought. No DOM here: it runs in Node with the rest of the rules.
 
 import { hash, clamp01, streamOf } from './util.js';
-import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, edgeGap } from './config.js';
+import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, DEPLOY, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
 
 /** Units of open water kept between any land (its shallows too) and every deployment zone, and a lone island and the edge. */
@@ -769,28 +769,49 @@ const SHOAL_SCATTER = { near: 350, far: 780, every: 2, nearTries: 60, tries: 180
 
 /**
  * Where each shoal of a chart code (`surveys`) lies: wherever `run` (the code's own, for shoals) finds a place, all
- * over the map (`SHOAL_SCATTER`), each clear of every zone, and with water deeper than any ship draws
- * (`SHOAL_PASSAGE`) between its bank and the bank of the land already laid (`land`, or null) and of each shoal before it. A shoal with no room is left out. Returns those placed, `{ dx, dy, survey }` each.
+ * over the map (`SHOAL_SCATTER`), with water deeper than any ship draws (`SHOAL_PASSAGE`) between its bank and the
+ * bank of the land already laid (`land`, or null) and of each shoal before it. Each is clear of every zone, unless
+ * `ships` (as first laid in their zones) are given: then the first lies between the two zones if it can, and the rest
+ * may lie in them, but off every ship and the water ahead of her. A shoal with no room is left out. Returns those
+ * placed, `{ dx, dy, survey }` each.
  */
-export function placeShoals(zones, land, surveys, run = Math.random) {
+export function placeShoals(zones, land, surveys, run = Math.random, ships = null) {
   const placed = [];
   const deepest = -OPEN;
   const clearOf = (o, x, y) => o.clearance(x, y, deepest) >= SHOAL_PASSAGE;
   const fits = (survey, dx, dy) => survey.shore.every(([x, y]) => {
     const wx = x + dx, wy = y + dy;
-    return zones.every((z) => !z.contains(wx, wy, -CLEAR)) && (!land || clearOf(land, wx, wy)) && placed.every((o) => clearOf(o.island, wx, wy));
+    return (ships || zones.every((z) => !z.contains(wx, wy, -CLEAR))) && (!land || clearOf(land, wx, wy)) && placed.every((o) => clearOf(o.island, wx, wy));
   });
+  // The water that must be left deep: where each ship lies, and ahead of her.
+  const berths = (ships ?? []).flatMap((s) => [0, DEPLOY.ahead].map((d) => (
+    { x: s.x + Math.cos(s.heading) * d, y: s.y + Math.sin(s.heading) * d, room: s.plan.radius + DEPLOY.offing })));
+  const offBerths = (island) => berths.every((b) => island.clearance(b.x, b.y, deepest) >= b.room);
+  let between = false; // whether one lies between the zones yet
   surveys.forEach((survey, k) => {
     const shore = survey.shore;
     if (!shore.length) return;
     const cx = shore.reduce((t, p) => t + p[0], 0) / shore.length, cy = shore.reduce((t, p) => t + p[1], 0) / shore.length;
-    let at = null;
-    for (let t = k % SHOAL_SCATTER.every ? SHOAL_SCATTER.nearTries : 0; t < SHOAL_SCATTER.tries && !at; t++) {
-      const reach = t < SHOAL_SCATTER.nearTries ? SHOAL_SCATTER.near : SHOAL_SCATTER.far;
-      const dx = (run() * 2 - 1) * reach - cx, dy = (run() * 2 - 1) * reach - cy;
-      if (fits(survey, dx, dy)) at = { dx, dy };
+    // Lay its middle at a point of the world, if it fits there.
+    const layAt = (x, y) => {
+      const dx = x - cx, dy = y - cy;
+      if (!fits(survey, dx, dy)) return false;
+      const island = new Island({ dx, dy, survey });
+      if (!offBerths(island)) return false;
+      placed.push({ dx, dy, survey, island });
+      return true;
+    };
+    if (ships && !between) {
+      for (let t = 0; t < SHOAL_SCATTER.nearTries && !between; t++) {
+        const p = zones[0].world(zones[0].depth / 2 + run() * DEPLOY.gap, (run() - 0.5) * zones[0].width);
+        between = layAt(p.x, p.y);
+      }
+      if (between) return;
     }
-    if (at) placed.push({ ...at, survey, island: new Island({ ...at, survey }) });
+    for (let t = k % SHOAL_SCATTER.every ? SHOAL_SCATTER.nearTries : 0; t < SHOAL_SCATTER.tries; t++) {
+      const reach = t < SHOAL_SCATTER.nearTries ? SHOAL_SCATTER.near : SHOAL_SCATTER.far;
+      if (layAt((run() * 2 - 1) * reach, (run() * 2 - 1) * reach)) return;
+    }
   });
   return placed.map(({ dx, dy, survey }) => ({ dx, dy, survey }));
 }
@@ -798,14 +819,14 @@ export function placeShoals(zones, land, surveys, run = Math.random) {
 /**
  * The land of a battle from its chart code read as `kind` (`KINDS`), laid about the zones: the island beside the
  * battle or the sea of islands about it (none for `shoals`), placed by `run` (the code's own stream for placing),
- * then the code's shoals (fewer of them, among islands), by a stream of their own so they never move the islands. An
- * `Island`, or an `Archipelago` when there's more than one; null if nothing found room.
+ * then the code's shoals (fewer of them, among islands), by a stream of their own so they never move the islands. On
+ * open sea the shoals may lie in the zones too, off the `ships` first laid there. An `Island`, or an `Archipelago` when there's more than one; null if nothing found room.
  */
-export function layLand(code, kind, zones, run = Math.random) {
+export function layLand(code, kind, zones, run = Math.random, ships = null) {
   const isles = kind === 'shoals' ? [] : kind === 'islands' ? placeIsles(zones, surveysOf(code, kind), run)
     : [{ ...placeIsland(zones, surveysOf(code, kind)[0], run), survey: surveysOf(code, kind)[0] }];
   const land = !isles.length ? null : isles.length === 1 ? new Island(isles[0]) : new Archipelago(isles);
-  const shoals = placeShoals(zones, land, surveysOf(code, kind === 'shoals' ? 'shoals' : 'fewer shoals'), streamOf(code, 'shoals:place'));
+  const shoals = placeShoals(zones, land, surveysOf(code, kind === 'shoals' ? 'shoals' : 'fewer shoals'), streamOf(code, 'shoals:place'), kind === 'shoals' ? ships : null);
   const all = [...isles, ...shoals];
   return !all.length ? null : all.length === 1 ? new Island(all[0]) : new Archipelago(all);
 }

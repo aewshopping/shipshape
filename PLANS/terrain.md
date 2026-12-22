@@ -572,7 +572,8 @@ In the order I'd take them, the first two small and the rest larger:
    small ship gets clear away, how often the frigate takes the ground).
 7. **A busier sea of shoals.** Built (`CHART_VERSION` 5), not as a further kind but as the maps there were, at the
    owner's call: the Shoals map has about forty shoals over the whole field and across its edge, with the same rules of
-   passage, and the maps with islands the first half of the same ones.
+   passage, nearly always one between the deployment zones and some in them, and the maps with
+   islands the first half of the same ones.
 8. **The bottom as a layer, and mud.** Today the bottom is sand, or rock where the coral grows thick or about a
    skerry. Make it a layer of the recipe (`bottom` stream): mud in a bay's lee and on the inner side of a bar, where
    she sticks soon but is never hurt (`GROUND.brake.mud`, high; no strain), sand on the outer banks, rock and coral as

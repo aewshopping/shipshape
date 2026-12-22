@@ -54,7 +54,7 @@ import { insideHull, entryFace } from './hitbox.js';
 import { rangeMult, ammoRange, ramDamage } from './combat.js';
 import { burst } from './fire.js';
 import { rand, wrapAngle } from './util.js';
-import { inZone, clearOf, layAstern, layDefault } from './fleet.js';
+import { inZone, clearOf, afloat, layAstern, layDefault } from './fleet.js';
 
 const SAMPLES = 12;
 /** Ships closer than this (centre to centre) are in danger of running aboard each other. */
@@ -72,6 +72,12 @@ const RUN = 0.3;
 // as much as this many units further to sail, and each unit of speed short of steerage way as much as this many.
 const WAY_AIM = 25;
 const WAY_STEERAGE = 4;
+// Lying stopped with no gun of hers bearing for this many turns, she gets under way, and holds to it for so many: with no way
+// on she can't turn, and gathering it first carries her further off, so left to weigh each turn alone she'd lie there
+// for ever. Each unit of speed short of steerage way then costs her this much of score.
+const STIR_AFTER = 2;
+const STIR_FOR = 3;
+const STIR = 6;
 // Aground: radians off the way to deeper water she turns hard over before working off ahead (`workOff`).
 const WORK_OFF = 0.5;
 // On open water these count from this share of her range, in full this share further out.
@@ -150,6 +156,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const apart = Math.hypot(target.x - me.x, target.y - me.y);
   me.aiPatience = apart > GUNS.range * 0.6 ? (me.aiPatience ?? 0) + 1 : 0;
   aggression *= 1 + Math.min(2, 0.25 * me.aiPatience);
+  const stir = getUnderWay(me, target, island);
 
   // Her course already set (keeping station in a fleet's line): she only chooses when to fire.
   let best = course;
@@ -170,6 +177,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
       for (const [o, guess] of guesses) score += OTHERS * evaluate(me, cmd, o, guess, aggression, fear, threat, memo);
       score -= crowding(me, cmd, consorts, planned);
       score -= seaRoom(me, cmd, memo);
+      if (stir) score -= STIR * Math.max(0, me.stats.minSpeed - cmd.v1);
       if (!me.board.fired) score -= heat(me, cmd, fleet);
       score += rand(-noise, noise);
       if (score > bestScore) {
@@ -189,6 +197,16 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   // Beaten, and the enemy close: sooner than let him have her, some captains burn her under his guns.
   me.orders.burn = !!haven && !me.robot && me.board.powder && !me.board.fired && !me.settled && apart < LAST_NEAR && Math.random() < LAST_ODDS;
   return best;
+}
+
+/** Whether she has lain idle too long (`STIR_AFTER`), stopped where no gun of hers bears on `foe`, and must get under way. */
+function getUnderWay(me, foe, island) {
+  const idle = me.speed < me.stats.minSpeed / 2 && !me.lash && !me.ground && !pivots(me)
+    && !me.board.batteries.some((side) => arcTarget(me, side, foe, GUNS.range, island));
+  me.aiIdle = idle ? (me.aiIdle ?? 0) + 1 : 0;
+  if (me.aiIdle >= STIR_AFTER) me.aiStir = STIR_FOR;
+  else if (me.aiStir > 0) me.aiStir--;
+  return me.aiStir > 0;
 }
 
 /** Whether she's burning so that her magazine may go up: how near it is to it (0-1), 0 while it's no danger yet. */
@@ -978,11 +996,13 @@ export function planPrize(terms) {
  * Where her squadron deploys, before the battle, unseen by the enemy: in line
  * ahead somewhere in its `zone`, most often along it and turned in toward the
  * enemy to bring her broadsides to bear, now and then standing straight for him;
- * under way at a speed of her own choosing.
+ * under way at a speed of her own choosing, off any shoal of the `land` and with water to sail in ahead of her.
  */
-export function planDeployment(ships, zone) {
+export function planDeployment(ships, zone, land = null) {
   if (!ships.length) return;
   const [flag, ...rest] = ships;
+  const ahead = (s) => ({ x: s.x + Math.cos(s.heading) * DEPLOY.ahead, y: s.y + Math.sin(s.heading) * DEPLOY.ahead });
+  const fair = (s) => afloat(s, land) && (!land || land.clearance(ahead(s).x, ahead(s).y, s.draught) > DEPLOY.offing);
   for (let tries = 0; tries < 80; tries++) {
     const side = Math.random() < 0.5 ? 1 : -1;
     flag.heading = Math.random() < 0.25 ? zone.facing + rand(-0.4, 0.4) : zone.facing + side * (Math.PI / 2 - rand(0.15, 0.8));
@@ -990,7 +1010,7 @@ export function planDeployment(ships, zone) {
     flag.x = p.x;
     flag.y = p.y;
     layAstern(flag, rest);
-    if (ships.every((s) => inZone(s, zone) && clearOf(s, ships))) break;
+    if (ships.every((s) => inZone(s, zone) && clearOf(s, ships) && fair(s))) break;
     if (tries === 79) layDefault(ships, zone);
   }
   for (const s of ships) s.inLine = false;
