@@ -172,6 +172,7 @@ export class Shipboard {
     /** Whether she carries powder, and so may blow up: any ship with a gun. */
     this.powder = this.guns.length > 0;
     this.awash = false;   // settled on the bottom, the sea over her deck (`Ship.step`)
+    this.letBurn = false; // nobody is to fight a fire aboard (only the bench, lab/fire.html, asks it)
     this.blaze = null;     // the fire aboard her (`Blaze`, fire.js), once anything has set her alight
     this.fired = false;   // set alight by her own captain's order
     this.opened = false;  // her sea cocks open, to scuttle her
@@ -1570,7 +1571,7 @@ export class Shipboard {
   #fireSlots(alive, slot, addSome, rank, danger) {
     const F = this.blaze;
     const men = this.#within(alive);
-    if (F.alight && !this.condemned) {
+    if (F.alight && !this.condemned && !this.letBurn) {
       const at = (c) => c.task?.key?.startsWith('ff');
       const taken = new Set(alive.filter(at).map((c) => c.task.key));
       let serial = 0;
@@ -1629,7 +1630,7 @@ export class Shipboard {
   #cutOff(c) {
     const F = this.blaze;
     const patch = F.patches[F.patchAt(c.x, c.y)];
-    if (F.alight && !patch?.clear.length && !this.condemned) {
+    if (F.alight && !patch?.clear.length && !this.condemned && !this.letBurn) {
       c.job = 'firefighter';
       c.task = { key: `cut${c.id}`, job: 'firefighter', x: c.x, y: c.y, target: null, duty: 'firefighters' };
       return;
