@@ -22,7 +22,7 @@ Controls work with touch, mouse or pen.
 
 * **Plot your course:** drag the ghost ship, or tap the sea to send it toward that point. You can plot at any zoom.
 * **Look about:** pinch (or turn the mouse wheel) to zoom and drag the sea to pan; the view then stays where you put
-  it.
+  it. With two players, each turn opens on your first ship, zoomed as you left it when you last handed over.
 * **Telescope** (**V**): closes in on the ship you last chose (tapped, or by her card), or your first ship, and follows
   her as she sails. Zooming keeps it on her; tap another ship to swing it to her. Dragging the sea, or the telescope
   again, lets her go and leaves the view where it is.
@@ -86,7 +86,8 @@ Controls work with touch, mouse or pen.
 * **Left to her captain.** The ship's-wheel button beside **Crew orders** on a ship's condition panel leaves her to her
   captain's discretion: the computer sails and fights her for you, deciding as you set sail, once you've given your
   other ships their orders, and knowing only what you know. She has no gold ring and no orders to give ("Captain has
-  the wheel"), and her shot buttons lose their red and green. Tap the button again to take her back at any time. In
+  the wheel"), and her shot buttons lose their red and green. Tap the button again to take her back at any time. It works for
+  a lone ship too, and against the computer you can tap it while the ships sail, for the next turn. In
   a fleet he keeps her in the line and fights her guns and crew; she can't be the flagship. A ship's wheel beside
   her flag on the map (from far off) and on her tab or card marks her.
 * **The weather gauge.** The dial between the two cards at the top, the turn number at its middle, shows how the battle stands: the needle leans to

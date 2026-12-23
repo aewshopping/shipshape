@@ -329,12 +329,14 @@ export class Game {
     this.deck.command = {
       can: (ship) => {
         if (!ship.alive || this.curtain || ship.team !== this.planTeam) return null;
-        if (this.phase !== 'planning' && this.phase !== 'deploy') return null;
-        const leads = this.#buckets(ship.team).some((l) => l.flag === ship);
+        // Against the computer, while the ships sail too: for the next turn (sailing continuously, there's no other time).
+        const sailing = this.phase === 'executing' && this.mode === 'one';
+        if (this.phase !== 'planning' && this.phase !== 'deploy' && !sailing) return null;
+        const leads = this.#leads(ship);
         return {
           robot: ship.robot,
           lock: leads && !ship.robot ? 'A fleet\'s flagship can\'t be left to her captain: take her out of the flagship\'s place first' : null,
-          fleets: this.fleetOf(ship.team).filter((s) => s.alive).length >= 2,
+          fleets: !sailing && this.fleetOf(ship.team).filter((s) => s.alive).length >= 2,
         };
       },
       robot: (ship) => this.#setRobot(ship, !ship.robot),
@@ -645,13 +647,20 @@ export class Game {
     this.idle = Infinity;
   }
 
-  /** Hand `ship` to her own captain (`on`), or take her back. */
+  /** Whether `ship` leads a fleet with any ship left to follow her. */
+  #leads(ship) {
+    return !!this.lines[ship.team]?.some((l) => l.flag === ship && l.ships.some((s) => s.alive));
+  }
+
+  /** Hand `ship` to her own captain (`on`), or take her back: from the next turn, if the ships are sailing. */
   #setRobot(ship, on) {
     if (!this.deck.command.can(ship)) return;
-    if (on && this.#buckets(ship.team).some((l) => l.flag === ship)) return;
+    if (on && this.#leads(ship)) return;
     ship.robot = on;
+    // A flagship with nobody left astern gives up her place: her own captain leads no fleet.
+    if (on) for (const l of this.lines[ship.team]) if (l.flag === ship) l.set(null, []);
     // Taken back, she holds on as she goes until her captain plots her a course.
-    if (!on && this.#steerable(ship)) ship.command = commandFromUV(holdSpeedU(ship), 0, ship);
+    if (!on && this.phase !== 'executing' && this.#steerable(ship)) ship.command = commandFromUV(holdSpeedU(ship), 0, ship);
     if (this.phase === 'planning' && this.planner) this.#take(this.planner, false);
     this.idle = Infinity;
   }
@@ -759,6 +768,7 @@ export class Game {
     this.island = null; // ...and as the rules know it, shore, rocks and all (`chart.js`)
     this.combat.land = null;
     this.rig.resetLook();
+    this.looks = {}; // how each of two captains had the glass as he ended his last turn: { zoom, follow }
     this.picked = null;
     this.#showFollow();
 
@@ -1515,6 +1525,20 @@ export class Game {
   }
 
   /**
+   * Lay the glass on the ship in hand for the captain of `team`, as his turn begins: as closely as he had it when he
+   * ended his last, and following her if it followed a ship then. On his first turn, as close as shows the fight.
+   */
+  #layGlass(team) {
+    this.picked = this.planner;
+    const look = this.looks[team];
+    if (!look) this.#frameCamera(true);
+    this.rig.layOn(this.planner, look?.zoom ?? this.rig.zoom, look?.follow);
+    this.#showFollow();
+    this.#frameCamera(true);
+    this.#refreshPlan(); // her ring drawn to the new scale
+  }
+
+  /**
    * Hand the helm to `team`'s admiral: plot each of his ships' courses and
    * give their orders, one ship at a time (the one chosen: tap another to
    * take her in hand). Every ship sails when he's done.
@@ -1524,6 +1548,7 @@ export class Game {
     this.picking = null;
     this.#closeSheet();
     this.planTeam = team;
+    if (two) this.rig.resetLook(); // the last captain's look about is no guide to the next
     const fleet = this.fleetOf(team).filter((s) => s.alive);
     for (const o of this.overlays.values()) o.visible = false;
     if (!fleet.length) {
@@ -1545,8 +1570,11 @@ export class Game {
       o.visible = true;
     }
     const keep = this.selected[team];
-    this.#take(keep?.alive && keep.team === team ? keep : fleet[0], false);
-    this.#frameCamera(!two && !this.running);
+    // Of two captains, each begins with his first ship in hand (the first not left to her captain).
+    const first = two ? fleet.find((s) => !s.robot) : keep?.alive && keep.team === team ? keep : null;
+    this.#take(first ?? fleet[0], false);
+    if (two) this.#layGlass(team);
+    else this.#frameCamera(!this.running);
     if (two) this.ui.setGo({ enabled: true, label: this.planQueue.length ? 'Hand Over' : 'Set Sail', progress: 0 });
     else if (!this.running) this.#offerSail();
     this.ui.setActiveCard(two ? team : null);
@@ -1773,6 +1801,8 @@ export class Game {
     this.input.cancel();
     this.picking = null;
     this.#closeSheet();
+    if (this.mode === 'two') this.looks[this.planTeam] = { zoom: this.rig.zoom, follow: !!this.rig.follow };
+    this.rig.release();
     if (!this.running || !this.simTime) this.deck.close(); // the ships sail, or the next captain takes the helm, with a clear sea
     // His fleets follow their flagships, and the captains of ships left to them give theirs, knowing his.
     if (this.planTeam && this.fleetOf(this.planTeam).some((s) => s.alive)) {
@@ -2725,7 +2755,7 @@ export class Game {
     };
     // The telescope trained on a ship: she stays in the middle, wherever she sails.
     if (this.rig.follow) this.rig.track(box, pads);
-    else this.rig.frame(box, { immediate, ...pads });
+    else this.rig.frame(box, { immediate, choosing: !!choice, ...pads });
   }
 
   /**

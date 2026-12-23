@@ -227,6 +227,8 @@ code is expected to match it.
   `game.picked`, set by `#choose` from a tap, a tab, a card or **N**, which also swings a following glass to her);
   first at a close `DETAIL_SPAN`, then at whatever the player pinches (`followScale`). A pinch's drift (`panBy` with
   `pinch`) keeps it on her; a drag or a second tap on the telescope lets her go, leaving the view manual where it is.
+  Of two captains, each begins his turn with his first ship in hand and the glass laid on her (`#layGlass`, `rig.layOn`,
+  `rig.laid`) at the `zoom` he ended his last with, or following her if it followed one (`game.looks`); `release` as he ends it.
   What lies off the screen isn't drawn (`camera.inSight`, with a margin): ships, their shadows, rafts, boats and
   particles. A ship out of sight still calls `ShipArt.keep`, which keeps up what her picture remembers from frame to
   frame (each man's facing, her guns' training, her bloodstains, the shot streaks' age), so she comes back into view
@@ -640,8 +642,8 @@ code is expected to match it.
   (irons: `grappleTo`). A hostile act ends the guise: `boarding.unmask` (event `unmasked`), called where guns and muskets fire, irons go over and a ram strikes, or `ship.shown` set where her
   men board or fight. A new way to do harm must do the same. `#foesOf(ship)` in `game.js` is her enemies as she sees them, `#marksFor` any ship she may be told to fire on.
   A warship with no enemy she knows of cruises on (`goAbout`). Neutral crews' ids come after both squadrons', as they may sign on with either.
-* **Left to her captain** (`ship.robot`; once called the robot captain, still so in the code). The player may hand any of his ships to the computer (`deck.command.robot`, not a
-  flagship). It plans her at Set Sail (`#robotOrders`, in `endPlanning` before the two-player stash) with
+* **Left to her captain** (`ship.robot`; once called the robot captain, still so in the code). The player may hand any of his ships to the computer (`deck.command.robot`, not one
+  leading a fleet with a ship left to follow her, `#leads`; against the computer while the ships sail too, for the next turn). It plans her at Set Sail (`#robotOrders`, in `endPlanning` before the two-player stash) with
   `planEnemyMove` and `planTransfers`, knowing his other ships' courses (`planned`) and nothing of the enemy's; in a
   fleet with `course` set to the fleet's, so it only fights her. While planning she shows no course (unless in a
   fleet) and takes no orders (the toggles return; `setFire`/`setAmmo` with `robot`). `ShipView.auto` puts a
