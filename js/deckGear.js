@@ -56,7 +56,97 @@ const HEAP = Object.freeze({ rx: 1.3, ry: 0.9 });
 /** A lobster pot's length and breadth, and the gap between two. */
 const POT = Object.freeze({ w: 1.65, h: 1.2, gap: 0.15 });
 
+/**
+ * A dead sperm whale lying on its side, drawn to the pixel along a `spine` ([a, b] in pixels of its box, snout first,
+ * tail last), `half` its half-breadth at its thickest, `belly` the side its belly lies to (1 to the right of its way
+ * from snout to tail, -1 to the left): `at` for a piece of the kit. Which part of it each pixel shows, and how it slopes
+ * there, are worked out once; only its light changes with the sun.
+ */
+function whale({ px: [w, h], spine, half, belly }) {
+  let map = null;
+  const lay = () => {
+    // Its backbone as a run of short steps, a smooth curve through the points given.
+    const line = [];
+    const P = [spine[0], ...spine, spine[spine.length - 1]];
+    for (let k = 1; k < P.length - 2; k++) {
+      for (let n = 0; n < 24; n++) {
+        const u = n / 24;
+        line.push([0, 1].map((c) => 0.5 * (2 * P[k][c] + (P[k + 1][c] - P[k - 1][c]) * u
+          + (2 * P[k - 1][c] - 5 * P[k][c] + 4 * P[k + 1][c] - P[k + 2][c]) * u * u
+          + (3 * P[k][c] - P[k - 1][c] - 3 * P[k + 1][c] + P[k + 2][c]) * u ** 3)));
+      }
+    }
+    line.push(spine[spine.length - 1]);
+    const far = [0];
+    for (let k = 1; k < line.length; k++) far.push(far[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]));
+    const long = far[far.length - 1];
+    // Which way it runs at the tail, its flukes spread across that.
+    const [q, z] = [line[line.length - 7], line[line.length - 1]];
+    const run = Math.hypot(z[0] - q[0], z[1] - q[1]);
+    const [tx, ty] = [(z[0] - q[0]) / run, (z[1] - q[1]) / run];
+    map = new Array(w * h).fill(null);
+    for (let b = 0; b < h; b++) {
+      for (let a = 0; a < w; a++) {
+        const along = (a + 0.5 - z[0]) * tx + (b + 0.5 - z[1]) * ty;
+        const across = Math.abs((a + 0.5 - z[0]) * -ty + (b + 0.5 - z[1]) * tx);
+        const lead = 0.8 * across - 2.2; // the flukes' leading edges, swept back, and the notch between them behind
+        const trail = 5.4 + 0.22 * across - (across < 1.6 ? 2.6 : 0);
+        if (along > lead && along < trail) {
+          map[b * w + a] = { part: along - lead < 1.2 ? 'edge' : 'fluke', nx: -tx, ny: -ty };
+          continue;
+        }
+        let near = Infinity;
+        let k = 0;
+        line.forEach(([x, y], n) => { const d = Math.hypot(a + 0.5 - x, b + 0.5 - y); if (d < near) { near = d; k = n; } });
+        const [p0, p1] = [line[Math.max(0, k - 2)], line[Math.min(line.length - 1, k + 2)]];
+        const step = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        const [dx, dy] = [(p1[0] - p0[0]) / step, (p1[1] - p0[1]) / step];
+        const [rx, ry] = [a + 0.5 - line[k][0], b + 0.5 - line[k][1]];
+        const s = (far[k] + (k === 0 ? rx * dx + ry * dy : 0)) / long;
+        if (k === line.length - 1 || s < 0) continue;
+        const v = (rx * -dy + ry * dx) * belly; // across it, toward its belly
+        // Blunt and square at the snout, thick to beyond the flipper, then a long taper to the small of its tail.
+        const girth = half * (s < 0.06 ? 0.8 + 0.2 * Math.sqrt(s / 0.06) : s < 0.42 ? 1 : 1 - 0.8 * ((s - 0.42) / 0.58) ** 1.15);
+        const jaw = s > 0.05 && s < 0.27; // its long thin jaw, hung a little open under its great head
+        const low = jaw ? girth * 0.95 : s <= 0.05 ? girth * 0.5 : girth;
+        if (v > low || v < -girth) continue;
+        const e = v / girth;
+        let part = e > 0.42 && s > 0.27 && s < 0.86 ? 'belly' : 'back';
+        if (jaw) part = e > 0.68 ? 'jaw' : e > 0.4 ? 'mouth' : 'back';
+        const flip = (s - 0.33) * long; // the flipper laid back along its flank
+        if (flip > 0 && flip < 8 && Math.abs(v - (0.12 * half + 0.35 * flip)) < 1.7 - 0.12 * flip) part = 'flipper';
+        if (Math.abs(s - 0.285) * long < 0.75 && Math.abs(e - 0.18) * girth < 0.75) part = 'eye';
+        map[b * w + a] = { part, e, nx: -dy * belly * e, ny: dx * belly * e, s };
+      }
+    }
+  };
+  return (a, b, s, t) => {
+    if (!map) lay();
+    const m = map[b * w + a];
+    if (!m) return null;
+    const lit = m.nx * s + m.ny * t;
+    const tone = lit > 0.55 ? 2 : lit > -0.45 ? 1 : 0;
+    switch (m.part) {
+      case 'eye': return ['white', 5];
+      case 'mouth': return ['ink', 0];
+      case 'jaw': return ['white', (a + b) % 3 ? 3 : 5];
+      case 'belly': return ['white', lit > 0.3 ? 4 : lit > -0.6 ? 3 : 2];
+      case 'flipper': return ['iron', 0];
+      case 'edge': return ['iron', lit > 0 ? 3 : 0];
+      case 'fluke': return ['iron', 1];
+      default: return ['iron', lit > 0.8 ? 3 : tone];
+    }
+  };
+}
+
+/** The whale laid along her side, its tail bent outboard over her rail. */
+const WHALE = Object.freeze({ px: [67, 34], spine: [[66, 7], [48, 7], [30, 7.5], [18, 12], [13.5, 23]], half: 6.5, belly: -1 });
+/** The same whale hauled in slantwise across her. */
+const WHALE_ACROSS = Object.freeze({ px: [64, 50], spine: [[61, 8], [45, 14], [29, 21], [18, 29], [13.5, 39]], half: 6.5, belly: -1 });
+
 export const PIECES = Object.freeze({
+  whale: { about: 'A dead sperm whale along her starboard side, its flukes hung out over her rail', trial: true, over: true, px: WHALE.px, at: whale(WHALE) },
+  whaleAcross: { about: 'A dead sperm whale slantwise over her deck, its flukes hung out over her rail', trial: true, over: true, px: WHALE_ACROSS.px, at: whale(WHALE_ACROSS) },
   trawl: {
     about: 'A beam trawl along her starboard rail, a share of her length `long`, its net hung over her side',
     over: true,
@@ -305,7 +395,7 @@ export function gearAt(P, i, j, lx, ly, sx, sy, hw) {
     if (g.piece.px) {
       const u = a - g.a0;
       const v = b - g.b0;
-      if (u < 0 || v < 0 || u >= g.w || v >= g.h || Math.abs(ly) > hw) continue;
+      if (u < 0 || v < 0 || u >= g.w || v >= g.h || (!g.piece.over && Math.abs(ly) > hw)) continue;
       const m = turned(g, u, v, sx, sy);
       if (m) return m;
     } else {

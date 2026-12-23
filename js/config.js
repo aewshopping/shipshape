@@ -339,6 +339,27 @@ export const HULLS = Object.freeze({
     lines: Object.freeze({ stern: -8.9, transom: 2.9, run: 3.2, beam: 3.9, shoulder: 2.4, stem: 9.8, fine: 4.2 }),
     start: Object.freeze({ crew: 8 }),
   }),
+  whalerA: Object.freeze({
+    draught: 'middling', name: 'Whaler A', length: 24, beam: 8.2,
+    masts: Object.freeze([mast('Foremast', 0.31, 0.27, 0.5, 5), mast('Mainmast', -0.22, 0.31, 0.5, 5.6)]), rig: 'square',
+    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.3, 0.45, 0])]), ports: 0, flush: true, hold: 1.5, ballast: 0.35, helmAt: -0.38, role: 'fishing', civilian: true, gear: Object.freeze([['whale', 0.08, 0.92]]),
+    lines: Object.freeze({ stern: -11.4, transom: 3.3, run: 3, beam: 4.1, shoulder: 4.5, stem: 12.6, fine: 3.6 }),
+    start: Object.freeze({ crew: 28 }),
+  }),
+  whalerB: Object.freeze({
+    draught: 'middling', name: 'Whaler B', length: 25, beam: 8.2,
+    masts: Object.freeze([mast('Foremast', 0.34, 0.22, 0.4, 4.7), mast('Mainmast', -0.07, 0.26, 0.3, 5.3), mast('Mizzen', -0.28, 0.1, 0.3, 3.4)]), rig: 'square',
+    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.12, 0, Math.PI / 2])]), ports: 0, decks: Object.freeze([-0.24, 0.43]), hold: 1.5, ballast: 0.35, helmAt: -0.38, role: 'fishing', civilian: true, gear: Object.freeze([['whale', 0.08, -0.92, { turn: 2 }]]),
+    lines: Object.freeze({ stern: -12, transom: 2.7, run: 5, beam: 4.1, shoulder: 4, stem: 13, fine: 3 }),
+    start: Object.freeze({ crew: 28 }),
+  }),
+  whalerC: Object.freeze({
+    draught: 'middling', name: 'Whaler C', length: 23, beam: 8.6,
+    masts: Object.freeze([mast('Foremast', 0.34, 0.27, 0.5, 5.2), mast('Mainmast', -0.23, 0.31, 0.5, 5.8)]), rig: 'square',
+    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.3, 0.45, 0])]), ports: 0, flush: true, hold: 1.5, ballast: 0.35, helmAt: -0.38, role: 'fishing', civilian: true, gear: Object.freeze([['whaleAcross', 0.075, 0.42]]),
+    lines: Object.freeze({ stern: -10.9, transom: 3.7, run: 2.6, beam: 4.3, shoulder: 5, stem: 12.1, fine: 4.4 }),
+    start: Object.freeze({ crew: 28 }),
+  }),
   fluyt: Object.freeze({
     draught: 'middling', name: 'Fluyt', length: 30, beam: 8.4,
     masts: Object.freeze([mast('Foremast', 0.2, 0.22, 0.45, 4.6), mast('Mainmast', -0.04, 0.28, 0.25, 5.4), mast('Mizzen', -0.27, 0.1, 0.3, 3.2)]),
