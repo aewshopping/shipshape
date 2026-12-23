@@ -964,6 +964,10 @@ export const TRANSFER = Object.freeze({
   maxOps: 3,            // parties a ship may have away at once (and a side no more boats than ships still fighting)
   lineGap: 6,           // hull to hull gap the men cross by lines (at GRAPPLE.jump or less, leap) rather than take to a boat
   muster: 2,            // seconds at most the party takes to gather at the rail before the boat is away
+  // Friends grappled together who part share out their hands, so none is left with too few to fight on:
+  spare: 3,             // hands over the fewest she fights on with a ship is sent, if they can be spared
+  dash: 6,              // deck units / second they run for the rail: there's no time to lose
+  hauled: 2.5,          // seconds at most it takes to haul one over on a line, if she's drawn too far off to leap
   boatSpeed: 20,        // units / second: 10 knots, under oars
   boatAccel: 30,        // units / second each second: they bend to the oars at once
   boatTurn: 4,          // radians / second the boat can turn: she spins on her own length

@@ -496,8 +496,8 @@ afloat, wherever she lies.
 ### Boarding
 
 * **Orders.** **Grapple** (**G**) means "haul her alongside when she's in reach"; it starts off. With more than one other
-  ship about, they're all ringed: tap the one you want, enemy or one of your own, or tap the sea to grapple any enemy
-  who comes in reach. A ship throws her irons at one ship at a time. Once grappled to an enemy (or locked by a
+  ship about, they're all outlined, in green if the irons will reach her this turn: tap the one you want, enemy or one of
+  your own, or tap the sea to grapple any enemy who comes in reach. A dashed line shows whom the irons are for until they hold. A ship throws her irons at one ship at a time. Once grappled to an enemy (or locked by a
   ram), **Defend** / **Board** (**B**) appears: your hands stay home and repel boarders, or the boarding party goes
   over. Grapple and Board stand from turn to turn.
 * **Grappling.** Four hands take the irons and wait at the rail where the ships will meet. When the gap is down to 20
@@ -518,7 +518,9 @@ afloat, wherever she lies.
     together yields, all its ships at once, whether or not anyone has boarded. The condition panel warns of it.
   * Boarders can pass over one ship to reach the next.
 
-  Cast off, or cut a ship out, and each is judged by who's still grappled to her.
+  Cast off, or cut a ship out, and each is judged by who's still grappled to her. If friends part and one of them hasn't
+  hands enough to fight on, men go over to her at once from the one with most to spare, whatever they were doing: enough
+  to keep her from striking, and up to 3 more. You needn't order it.
 * **Crossing.** Within 2½ units, the boarding party leaps across where the hulls are nearest. Further off, up to 10 units,
   they go to the grappling ropes and climb across, hanging beneath by hands and heels, one behind another. How
   many go is set by where **Boarding party** stands in the crew orders: every hand not needed above it. Each boarder
@@ -565,7 +567,8 @@ afloat, wherever she lies.
 ### Towing
 
 * **Throwing a line.** A tow line keeps two ships of a side at a distance, where the irons haul them together. Tap **Tow**
-  (**W**) and your other ships are ringed: tap one to throw her a line (tap the sea to put it off). A label says what
+  (**W**) and your other ships are outlined, in green if it will reach this turn: tap one to throw her a line (tap the sea
+  to put it off). A dashed line runs from ship to ship for as long as the order waits. A label says what
   will come of it this turn, as your courses stand: whether the line will reach, whether her hand needs another turn to get to the rail, or whether the
   ships are too far apart or passing too fast (20 units and 20 units a second, as for the irons). The order stands
   until you tap **Tow** again, on either ship, to cast off. A ship may be towing one and grappling another.
@@ -576,7 +579,7 @@ afloat, wherever she lies.
   once both are over it.
 * **Fouling the line.** Any other ship that sails into it bends it round her hull, and it drags on all three. It parts
   under enough strain: a ship with some way on her breaks it easily, the heavier and faster the sooner, but a rowing boat
-  is stopped by it. The order stands, so a fresh line is thrown as soon as it will reach.
+  is stopped by it. A slack line she first pushes along before her: it drags on nobody until it comes taut. The order stands, so a fresh line is thrown as soon as it will reach.
 * The computer doesn't tow.
 
 ### Sending hands across

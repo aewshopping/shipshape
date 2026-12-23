@@ -919,7 +919,7 @@ export class ShipArt {
       const w = c.crossing;
       if (!w || !c.alive) continue;
       const [x, y] = at(c.x, c.y);
-      const lift = w.rope ? -ropeSag(w.length, w.f) : LEAP * Math.sin(Math.PI * Math.min(1, w.t / GRAPPLE.jumpTime));
+      const lift = w.run ? 0 : w.rope ? -ropeSag(w.length, w.f) : LEAP * Math.sin(Math.PI * Math.min(1, w.t / GRAPPLE.jumpTime));
       const top = y - lift * U * d;
       if (!men) {
         ctx.fillStyle = dotColour(c);
@@ -927,7 +927,7 @@ export class ShipArt {
         continue;
       }
       const view = this.#view(c, ship);
-      if (!w.rope) drawMan(ctx, c, x, top, n, view, 'leap');
+      if (!w.rope) drawMan(ctx, c, x, top, n, view, !w.run ? 'leap' : Math.floor(w.t * 6) % 2 ? 'walk1' : 'walk2');
       else drawHanging(ctx, c, x, top, n, view, Math.floor(w.gone / STRETCH) % 2 ? 'shimmy2' : 'shimmy1');
     }
     ctx.setTransform(m);
@@ -1037,8 +1037,8 @@ export class ShipArt {
     let tx = null;
     let ty = null;
     if (c.crossing) {
-      tx = c.crossing.x1;
-      ty = c.crossing.y1;
+      tx = c.crossing.look?.x ?? c.crossing.x1;
+      ty = c.crossing.look?.y ?? c.crossing.y1;
     } else if (foe) {
       tx = foe.x;
       ty = foe.y;
