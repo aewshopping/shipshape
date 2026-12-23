@@ -773,7 +773,7 @@ class Blast {
       const v = rand(4, 15) * this.power * k;
       this.bits.push({ x: q.x, y: q.y, z: 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(13, 27) * k * this.power, turn: rand(0, TAU), spin: rand(-5, 5), sp, age: -rand(0, 0.25), afloat: 0, drag: 0.2, ...o });
     };
-    const { timbers, spars, rags } = wreckOf(P.canvas ?? SAIL_RAMP[this.ship.origin ?? this.ship.team]);
+    const { timbers, spars, rags } = wreckOf(P.canvas ?? SAIL_RAMP[this.ship.origin ?? this.ship.team] ?? SAIL_RAMP.player);
     const n = Math.round(P.length * 1.1);
     for (let i = 0; i < n; i++) {
       const lx = rand(L.stern, L.stem);

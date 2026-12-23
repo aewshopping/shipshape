@@ -1070,6 +1070,7 @@ export const DEPLOY = Object.freeze({
   width: 240,           // each zone's length, across the line between the two zones
   depth: 110,           // and its depth, toward the enemy
   gap: 150,             // open water between the zones: more than a broadside's reach
+  aside: 20,            // units between the two sides' zones and the neutrals', off to one side of the field
   clear: 3,             // units of water a ship deployed must keep from each of her consorts
   turnIn: 0.35,         // radians: ships start in line along their zone, turned this far in toward the enemy
   margin: 4,            // units kept between a squadron too big for one line, laid in rows, and the zone's edges

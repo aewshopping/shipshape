@@ -88,8 +88,8 @@ const CAPTAIN = LOOKS; // the last looks of each side: a captain's
 const ADMIRAL = LOOKS + 1; // and her admiral's
 const ALL_LOOKS = LOOKS + 2;
 const WOUNDS = 3;      // none, a wooden leg, two
-const TEAMS = ['player', 'enemy'];
-const TEAM_RAMP = { player: 'blue', enemy: 'red' };
+const TEAMS = ['player', 'enemy', 'neutral'];
+const TEAM_RAMP = { player: 'blue', enemy: 'red', neutral: 'white' };
 
 /** Pad a 5-wide row to the 8-wide cell, the man in its columns 1 to 5. */
 function pad(r) {

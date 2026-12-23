@@ -13,7 +13,7 @@ const $ = (sel) => document.querySelector(sel);
 const TABS_SHOWN = 4;
 
 /** What the Grapple button does, while there's no tow line for it to cast off. */
-const TARGET_TITLE = 'Choose an enemy for her guns to fire on first (M)';
+const TARGET_TITLE = 'Choose a ship for her guns to fire on first (M)';
 const GRAPPLE_TITLE = 'Grapple: haul an enemy in reach alongside, or any ship you pick (G)';
 const TOW_TITLE = 'Tow: throw a line to one of your ships (W)';
 
@@ -341,7 +341,7 @@ export class UI {
   /**
    * Battle settings, before the battle: one player or two (`mode`), the admirals' names, British and French
    * (the French one the computer's in a one-player game; each commands his side's
-   * first ship, and her captain goes by his name), the ships each side brings (and a
+   * first ship, and her captain goes by his name), the ships each side brings, and any neutrals (and a
    * way to the shipyard to choose them), and the weather: by day or by night,
    * whether a wind blows, and what lies about the battle (`terrain`: shoals, an island, a sea of islands, or deep sea,
    * the button turning through them), and which: its chart
@@ -371,7 +371,7 @@ export class UI {
         </section>
         <section class="set-block">
           <h3>Ships</h3>
-          <button class="ships-btn" type="button"><span class="ships-what"><span class="ships-side player"></span><span class="ships-side enemy"></span></span><span class="ships-go">Choose ›</span></button>
+          <button class="ships-btn" type="button"><span class="ships-what"><span class="ships-side player"></span><span class="ships-side enemy"></span><span class="ships-side neutral"></span></span><span class="ships-go">Choose ›</span></button>
         </section>
         <section class="set-block">
           <h3>Weather and terrain</h3>
@@ -418,11 +418,11 @@ export class UI {
     showMode();
     // What each side brings, on the button to the shipyard: how many ships, and of what kinds.
     if (shipsChosen) {
-      for (const team of ['player', 'enemy']) {
+      for (const [team, called] of [['player', 'British'], ['enemy', 'French'], ['neutral', 'Neutral']]) {
         const name = document.createElement('b');
         const n = shipsChosen[team].length;
-        name.textContent = `${team === 'player' ? 'British' : 'French'}${n > 1 ? ` (${n})` : ''}`;
-        root.querySelector(`.ships-side.${team}`).replaceChildren(name, `: ${squadronWords(shipsChosen[team])}`);
+        name.textContent = `${called}${n > 1 ? ` (${n})` : ''}`;
+        root.querySelector(`.ships-side.${team}`).replaceChildren(name, `: ${squadronWords(shipsChosen[team]) || 'none'}`);
       }
     }
     // The weather: by day or by night, one lit up.
@@ -1022,6 +1022,10 @@ export class UI {
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
     this.labels.appendChild(el);
+    // All of it on the screen, however near its edge the ship lies.
+    const half = el.offsetWidth / 2 + 6;
+    const wide = window.innerWidth;
+    el.style.left = `${half * 2 > wide ? wide / 2 : Math.max(half, Math.min(wide - half, x))}px`;
     el.addEventListener('animationend', () => el.remove());
     setTimeout(() => el.remove(), 5000); // in case the animation never runs
   }

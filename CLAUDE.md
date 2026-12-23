@@ -628,6 +628,16 @@ code is expected to match it.
   ship or boat within her range (`SHY.near`, `FISH.near`, a merchant's `GUNS.range`) she runs, scoring
   sea room, her `exposure` to his guns and stem, and a lean toward the nearest edge of the map (`SHY.home`). She never grapples
   or boards unless lashed (`peaceable`), and `planTransfers` sends no parties to an enemy from her.
+* **Neutrals** (`settings.ships.neutral`, 0 to `SQUADRON_MAX` designs, hulls marked `civilian` only; team `'neutral'`,
+  colour `--neutral`, `TEAM_RAMP` `white`, the ensign's three stripes; `SAIL_RAMP` has none for them: the Kestrel's canvas). They're no side: `#inTheFight`, the
+  gauge and the report leave them out, and they have no card (`selected.neutral` only feeds the condition panel; a tap says who she is, a second opens it, and `#drawRings` rings her). They
+  lie in `zones.neutral` (`neutralZone`, to one side of the field by the code's `neutral` stream; `placeNeutrals`), are shown to a captain deploying, and
+  `#planTurn` plans them first in either mode (`planEnemyMove`, which for one of them only runs from the sides in `ship.wary`, those that did her harm, `alarm`).
+  `boarding.#winOver` gives her to the first man of a side on her deck: `ship.comeOver(team)` moves her whole crew to his team (event `wonOver`) and sets `ship.guise`. `seemsNeutral` is a
+  neutral or one in guise; **anything that picks an enemy must ask `ship.knowsFoe(o)`** (or skip `seemsNeutral`), which lets one through only if she's the ship marked, `orders.target`
+  (irons: `grappleTo`). A hostile act ends the guise: `boarding.unmask` (event `unmasked`), called where guns and muskets fire, irons go over and a ram strikes, or `ship.shown` set where her
+  men board or fight. A new way to do harm must do the same. `#foesOf(ship)` in `game.js` is her enemies as she sees them, `#marksFor` any ship she may be told to fire on.
+  A warship with no enemy she knows of cruises on (`goAbout`). Neutral crews' ids come after both squadrons', as they may sign on with either.
 * **Left to her captain** (`ship.robot`; once called the robot captain, still so in the code). The player may hand any of his ships to the computer (`deck.command.robot`, not a
   flagship). It plans her at Set Sail (`#robotOrders`, in `endPlanning` before the two-player stash) with
   `planEnemyMove` and `planTransfers`, knowing his other ships' courses (`planned`) and nothing of the enemy's; in a

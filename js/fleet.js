@@ -582,6 +582,28 @@ export class Zone {
  */
 export function deployZones(angle, squadrons = []) {
   // Room enough for the larger squadron laid in rows (`rowsOf`); both zones alike, so neither side has more sea.
+  const { depth, width } = roomFor(squadrons);
+  const off = DEPLOY.gap / 2 + depth / 2;
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  return { player: new Zone(-ux * off, -uy * off, angle, depth, width), enemy: new Zone(ux * off, uy * off, angle + Math.PI, depth, width) };
+}
+
+/**
+ * The neutrals' zone, for `ships`: off to one side of the field (`side` 1 or -1), level with the water between the two
+ * sides' `zones` and facing in toward it, clear of them both.
+ */
+export function neutralZone(zones, ships, side = 1) {
+  const { depth, width } = roomFor([ships]);
+  const { facing, width: across } = zones.player;
+  const mid = { x: (zones.player.x + zones.enemy.x) / 2, y: (zones.player.y + zones.enemy.y) / 2 };
+  const out = facing + (side * Math.PI) / 2;
+  const off = across / 2 + DEPLOY.aside + depth / 2;
+  return new Zone(mid.x + Math.cos(out) * off, mid.y + Math.sin(out) * off, out + Math.PI, depth, width);
+}
+
+/** The depth and width of a zone with room for any of `squadrons`, laid in rows. */
+function roomFor(squadrons) {
   let width = DEPLOY.width;
   let depth = DEPLOY.depth;
   for (;;) {
@@ -590,10 +612,7 @@ export function deployZones(angle, squadrons = []) {
     if (depth <= width * DEPLOY.squat) break;
     width *= 1.15;
   }
-  const off = DEPLOY.gap / 2 + depth / 2;
-  const ux = Math.cos(angle);
-  const uy = Math.sin(angle);
-  return { player: new Zone(-ux * off, -uy * off, angle, depth, width), enemy: new Zone(ux * off, uy * off, angle + Math.PI, depth, width) };
+  return { depth, width };
 }
 
 /** A row's length, bow of the first to stern of the last, its ships in line ahead at their stations. */

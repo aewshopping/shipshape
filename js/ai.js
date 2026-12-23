@@ -1115,3 +1115,25 @@ export function planDeployment(ships, zone, land = null) {
     s.command = commandFromUV(holdSpeedU(s), 0, s);
   }
 }
+
+/**
+ * Lay the neutrals in their `zone`, each on her own business: a merchantman with her head toward the water the two
+ * sides will fight over, on passage across it; a fisherman any way at all, barely moving. Each lies afloat and clear of
+ * the others, or, where there's no room for her, as they were first laid.
+ */
+export function placeNeutrals(ships, zone, land = null) {
+  layDefault(ships, zone);
+  for (const s of ships) {
+    const was = { x: s.x, y: s.y, heading: s.heading };
+    const trading = roleOf(s) === 'merchant';
+    for (let tries = 0; tries < 80; tries++) {
+      s.heading = trading ? zone.facing + rand(-0.6, 0.6) : rand(-Math.PI, Math.PI);
+      Object.assign(s, zone.world(rand(-zone.depth / 2, zone.depth / 2), rand(-zone.width / 2, zone.width / 2)));
+      const ahead = { x: s.x + Math.cos(s.heading) * DEPLOY.ahead, y: s.y + Math.sin(s.heading) * DEPLOY.ahead };
+      if (inZone(s, zone) && clearOf(s, ships) && afloat(s, land) && (!land || land.clearance(ahead.x, ahead.y, s.draught) > DEPLOY.offing)) break;
+      if (tries === 79) Object.assign(s, was);
+    }
+    s.speed = s.ownSpeed = (trading ? DEPLOY.way[1] : DEPLOY.way[0]) * s.topSpeedAt(s.heading);
+    s.command = commandFromUV(holdSpeedU(s), 0, s);
+  }
+}

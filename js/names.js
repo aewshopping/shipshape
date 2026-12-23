@@ -80,9 +80,24 @@ const FRENCH_CAPTAINS = [
   'Montbazon', 'Beaurivage', 'Desrochers', 'La Ferronnière', 'Kerlérec', 'Valmonde', 'Castagnac',
 ];
 
+/** And for neutrals: Dutchmen, and a Dane or two, about their own business. */
+const NEUTRAL = [
+  'Jan de Boer', 'Piet Hein', 'Klaas Visser', 'Dirk van Dam', 'Hendrik Mulder', 'Joost Bakker', 'Maarten Smit', 'Cornelis Kuiper',
+  'Willem de Zwijger', 'Gerrit Brouwer', 'Teunis Schaap', 'Pauwels Kaas', 'Adriaen Haring', 'Lars Pedersen', 'Niels Holm',
+  'Rasmus Krog', 'Anders Bang', 'Jeppe Fisk', 'Wobbe Zeeziek', 'Kees Klompen', 'Hans Brinker', 'Barend Botter', 'Sjaak Schol',
+  'Gijs Garnaal', 'Oude Piet', 'Lange Jan', 'Dikke Daan', 'Rode Rutger', 'Stille Willem',
+];
+const NEUTRAL_FIRST = ['Jan', 'Piet', 'Klaas', 'Dirk', 'Joost', 'Maarten', 'Gerrit', 'Teunis', 'Huib', 'Wouter', 'Bram', 'Sven', 'Niels', 'Jens'];
+const NEUTRAL_LAST = ['de Vries', 'Jansen', 'van Dijk', 'Bakker', 'Visser', 'de Groot', 'Mulder', 'Dekker', 'van Leeuwen', 'Kok', 'Holm', 'Larsen', 'Bruun', 'Dahl'];
+const NEUTRAL_CAPTAINS = [
+  'van der Meer', 'de Ruijter', 'Bontekoe', 'Tasman', 'van Houten', 'Schouten', 'Barentsz', 'de Witt', 'van Rijn', 'Hooft', 'Kloosterman',
+  'Zeeman', 'van Gent', 'Roggeveen', 'Lindqvist', 'Bille',
+];
+
 const SIDES = {
   player: { names: BRITISH, first: BRITISH_FIRST, last: BRITISH_LAST, captains: BRITISH_CAPTAINS, rank: 'Capt.' },
   enemy: { names: FRENCH, first: FRENCH_FIRST, last: FRENCH_LAST, captains: FRENCH_CAPTAINS, rank: 'Capitaine' },
+  neutral: { names: NEUTRAL, first: NEUTRAL_FIRST, last: NEUTRAL_LAST, captains: NEUTRAL_CAPTAINS, rank: 'Schipper' },
 };
 
 /** Each side's names still to give out this run (refilled, freshly shuffled, when they're all used). */

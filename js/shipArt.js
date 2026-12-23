@@ -217,9 +217,9 @@ function ringPixels(r) {
   return list;
 }
 
-/** Her side's colours on her flags (`flag`: her captor's, for a prize), and her own canvas. */
+/** Her side's colours on her flags (`flag`: her captor's, for a prize; a neutral's still, on one passing for it), and her own canvas. */
 function colours(ship) {
-  return { flag: TEAM_RAMP[ship.team] ? ship.team : 'player', sail: SAIL_RAMP[ship.origin ?? ship.team] ? ship.origin ?? ship.team : 'player' };
+  return { flag: ship.guise ? 'neutral' : TEAM_RAMP[ship.team] ? ship.team : 'player', sail: SAIL_RAMP[ship.origin ?? ship.team] ? ship.origin ?? ship.team : 'player' };
 }
 
 /** Whether she flies an admiral's colours: his own ship, still his side's (hauled down when she's struck or taken). */

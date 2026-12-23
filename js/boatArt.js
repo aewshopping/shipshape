@@ -124,7 +124,7 @@ export function drawBoat(ctx, boat, { x, y, s, time = 0 }) {
   ctx.drawImage(pic.cv, 0, 0, pic.w, pic.h, -pic.w / 2, -pic.h / 2, pic.w, pic.h);
   // Her pennant at the transom, streaming aft.
   const F = ART.colours;
-  const team = TEAM_RAMP[boat.team] ? boat.team : 'player';
+  const team = boat.guise ? 'neutral' : TEAM_RAMP[boat.team] ? boat.team : 'player';
   const f = Math.floor(time / FLAG_BEAT + boat.id) % BOAT_PENNANT.frames;
   ctx.drawImage(F.atlas, F.boatX + f * BOAT_PENNANT.w, F.row[team], BOAT_PENNANT.w, BOAT_PENNANT.h, Math.round(STAFF * U) - BOAT_PENNANT.w + 1, -1, BOAT_PENNANT.w, BOAT_PENNANT.h);
   ctx.setTransform(1, 0, 0, 1, 0, 0);

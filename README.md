@@ -31,7 +31,7 @@ Controls work with touch, mouse or pen.
   and your ships sail on turn after turn, holding their courses and orders as if you'd touched nothing, at the speed
   shown before. Tap **Turn-based Sailing** to stop for orders again at the end of the turn.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Tow** (only with
-  another ship on your side), **Strike**, **Transfer**, **Target** (only with more than one enemy to choose from) and
+  another ship on your side), **Strike**, **Transfer**, **Target** (only with more than one enemy, or a neutral, to choose from) and
   **Board**/**Defend** (only while grappled to an enemy). A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
@@ -115,6 +115,7 @@ The game remembers it.
   The admiral sails in the first ship his side chose and commands her himself: her captain goes by his name.
 * **Ships.** The Ships button shows what each side brings; **Choose** opens the shipyard (see **Ships**). Each side
   starts with one frigate of 40 hands (a duel between the Kestrel and the Black Gannet) until you choose otherwise.
+  There can be **neutral** ships about too (none to begin with): see **Neutral ships**.
 * **Weather.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
   throws a warm light about her quarterdeck, and the guns' flashes light up the smoke. The rules are the same by
   night.
@@ -143,7 +144,8 @@ The game remembers it.
 **Choose** on the Muster for Battle screen opens the shipyard, where you choose every ship of both sides (in a
 two-player game, whoever sets up the battle chooses both). Tap a side's name at the top for its squadron: from one
 ship to sixteen with − and +, each side its own number (the Osprey, Merlin and more join the Kestrel; the Black Skua,
-Black Petrel and more the Black Gannet). **Make every ship** turns the whole squadron into one kind at once. Tap a
+Black Petrel and more the Black Gannet), or tap **Neutral** for up to sixteen civilian ships, trawlers and fluyts only.
+**Make every ship** turns the whole squadron into one kind at once. Tap a
 ship for her card, then step through the hulls with ‹ and › (the arrows by her name step to the ship before or after
 her). Her picture, her bars against a frigate's (the gold mark; the Guns bar is the weight of one broadside and her
 bow guns) and what she carries change as you go. A bigger squadron gets a bigger deployment zone.
@@ -213,10 +215,11 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 * **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
   the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
   only a guess.
-* **Marking a target.** With more than one enemy in the fight, tap **Target** (**M**) among the crew orders and then
-  an enemy: the guns of the ship in hand take her before any other they bear on, and fire at the rest as usual when
+* **Marking a target.** With more than one enemy in the fight, or a neutral about, tap **Target** (**M**) among the crew orders and then
+  a ship: the guns of the ship in hand take her before any other they bear on, and fire at the rest as usual when
   they don't. A gold cross marks her until she's out of the fight, or you tap **Target** again to fire at will. Each
-  ship has a target of her own, in a fleet too. It's never needed.
+  ship has a target of her own, in a fleet too. It's never needed, but for a neutral: your guns
+  only ever fire on one you've marked.
 * **Mind your friends.** A gun fires at the nearest enemy it bears on, or the one you've marked, but never with a ship of its own side (or one
   out of the fight) in or near its line of fire.
 * **Gun crews.** Each medium gun (a 12-pounder) is served by two hands and reloads in 7 seconds, a little over two
@@ -573,6 +576,20 @@ afloat, wherever she lies.
   run when you come near. Its fluyts hold their course on passage until you
   come within gunshot, then run. Running, each keeps out of your arcs and leans toward the nearest edge of the map; each still
   fires as she bears if she has guns, stands to repel boarders, and strikes like any other.
+
+### Neutral ships
+
+Civilian trawlers and fluyts, neither blue nor red, that you can add from the shipyard. They fly a neutral's flag, start in a
+zone of their own to one side of the battle and are always sailed by the computer, fishing or on passage across the field. Tap one for a word about her, and again for her condition panel. They play no part in who wins.
+
+* **They never fight.** No guns, no muskets, no repelling boarders. A neutral only runs from a side that has harmed her.
+* **Take one** by boarding: **Grapple** and tap her, then **Board**, or send hands with **Transfer**. As soon as one man of
+  yours stands on her deck, however many her crew, she gives up, and **her crew join your side**: she's another ship of yours, her
+  own people working her.
+* **In disguise.** She still flies her neutral flag, and the enemy takes her for a neutral and lets her be, until she
+  does something hostile: fires a gun or musket at an enemy, throws her irons at one, boards or rams one. Then they
+  know her. She starts holding her fire, so you choose the moment. (Another player isn't fooled so easily: his guns pass her by too, unless he marks her with **Target**.)
+* **The computer** never attacks a neutral, though a stray ball may hit one.
 
 ### Towing
 

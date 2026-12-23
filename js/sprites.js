@@ -108,9 +108,11 @@ export const PUFF_STAGES = 4;
 export const PUFF_CELL = 32;
 
 /** Each side's colours: her ensign and pennant, and the canvas of her sails. */
-export const TEAM_RAMP = Object.freeze({ player: 'blue', enemy: 'red' });
+export const TEAM_RAMP = Object.freeze({ player: 'blue', enemy: 'red', neutral: 'white' });
 export const SAIL_RAMP = Object.freeze({ player: 'canvas', enemy: 'dusk' });
 const TEAMS = Object.keys(TEAM_RAMP);
+/** The sides with canvas of their own: a neutral's sails are cut from the Kestrel's. */
+const SAILS = Object.keys(SAIL_RAMP);
 /** The ramp of her sails for a side: her own (`P.canvas`, a fisherman's tanned) whoever sails her, else her side's. */
 const sailOf = (P, team) => P.canvas ?? SAIL_RAMP[team];
 
@@ -809,6 +811,7 @@ function bakeColours() {
         const q = px.get(j * ENSIGN.w + i);
         if (!q) return i >= ENSIGN.w - 2 && j >= ENSIGN.h - 2 ? ['wood', 1] : null; // the staff, seen from above
         const [k, r] = q;
+        if (team === 'neutral') return [['fire', 1], ['white', 5], ['blue', 0]][Math.floor(r / 3)]; // a Dutchman's three stripes
         if (k < 7 && r < 5) return k === 3 || r === 2 ? ['red', 2] : ['white', 5]; // the canton, crossed
         return [T, (k + r + f) % 5 ? 1 : 0];
       });
@@ -985,9 +988,9 @@ function paintLook(P) {
     if (!P.open) lantern(dctx, b * S.w + lanternAt[0], lanternAt[1]); // an open boat shows no light
   }
   // Her rig, for each side's canvas and each bin, with its braces.
-  const rigs = canvas(C.w * BINS, C.h * TEAMS.length);
+  const rigs = canvas(C.w * BINS, C.h * SAILS.length);
   const rctx = rigs.getContext('2d');
-  TEAMS.forEach((team, ti) => {
+  SAILS.forEach((team, ti) => {
     for (let b = 0; b < BINS; b++) {
       const [sx, sy] = sunFor(b);
       paint(rctx, b * C.w, ti * C.h, C.w, C.h, (i, j) => {
@@ -999,7 +1002,7 @@ function paintLook(P) {
   });
   const across = 2 + FLOODS; // cells a row of the extras
   const fallen = P.masts.length * 2; // fallen masts a side's colours
-  const wrecks = [...TEAMS, 'charred']; // those in each side's canvas, then those burnt, with none
+  const wrecks = [...SAILS, 'charred']; // those in each side's canvas, then those burnt, with none
   const extras = canvas(Math.max(S.w * across, S.w + C.w), S.h * (1 + wrecks.length * Math.ceil(fallen / across)));
   const ectx = extras.getContext('2d');
   paint(ectx, 0, 0, S.w, S.h, (i, j) => {
@@ -1052,7 +1055,7 @@ function paintLook(P) {
     rigParts: rigParts(P, C),
     decks,
     rigs,
-    rigRow: Object.fromEntries(TEAMS.map((t, i) => [t, i * C.h])),
+    rigRow: Object.fromEntries(SAILS.map((t, i) => [t, i * C.h])),
     extras,
     hullShadow: [0, 0],
     rigShadow: [S.w, 0],

@@ -96,7 +96,9 @@ const times = (f) => `×${Number(f.toFixed(2))}`;
 const sameOrder = (a, b) => a.length === b.length && a.every((d, i) => d === b[i]);
 /** The duties her captain can order: the oars only on a ship that has them, the sails on one with masts. */
 /** The duties her crew orders list: only those she has the gear for (oars, masts, a wheel, pumps, guns). */
-const shownDuties = (b) => b.duties.filter((d) => (d !== 'oars' || b.plan.benches.length) && (d !== 'rigging' || b.masts.length)
+/** Duties no neutral's crew are ever given: they don't fight. */
+const NO_FIGHT = ['muskets', 'boarding', 'repel'];
+const shownDuties = (b) => b.duties.filter((d) => !(NO_FIGHT.includes(d) && b.crew[0]?.team === 'neutral') && (d !== 'oars' || b.plan.benches.length) && (d !== 'rigging' || b.masts.length)
   && (d !== 'helm' || b.plan.wheel) && ((d !== 'pumps' && d !== 'pumpRepair') || b.pumps.length)
   && ((d !== 'activeGuns' && d !== 'idleGuns') || b.guns.length));
 const handsText = (n) => (n === 1 ? '1 hand' : `${n} hands`);

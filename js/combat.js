@@ -579,6 +579,7 @@ export class Combat {
     const steadiness = Math.abs(ship.turnRate);
     ship.board.fire(guns.map((g) => g.gun));
     this.events.push({ type: 'broadside', ship, side, ammo, guns: guns.length, onTarget: aim });
+    if (!target?.seemsNeutral) this.boarding.unmask(ship, this.events); // her guns turned on an enemy, or his boat
     guns.slice().sort(() => Math.random() - 0.5).forEach(({ gun, off }, i) => {
       this.queue.push({
         ship, side, ammo, gun, slot: gun.index, gx: gun.x, gy: gun.y, steadiness,
