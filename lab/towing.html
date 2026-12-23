@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Shipshape towing test</title>
+<meta name="claude:search" content="A pixel-art test bench for towing between two friendly sailing ships, on the rules of a top-down age-of-sail game. Drag each ship's ring to plot her course, throw a line where the hulls lie nearest, and sail three-second turns: the rope pulls on both when it comes taut. Change the ships, the length of line, take down a ship's masts, tow one off the sand, and zoom. A towing and rope simulation.">
+<style>
+:root { color-scheme: dark; --panel: rgba(8, 34, 54, 0.88); --ink: #eef4f8; --soft: #a9c3d3; --player: #3fb6ff; --enemy: #ff5a4e; --gold: #ffcf5a; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #2aa3e8; color: var(--ink); font: 15px/1.35 "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  touch-action: none; -webkit-user-select: none; user-select: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+button, select, .card { border: 0; border-radius: 10px; background: var(--panel); color: var(--ink); font: 600 16px/1.2 "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
+button, select { height: 46px; padding: 0 8px; cursor: pointer; }
+select { appearance: none; -webkit-appearance: none; width: 100%; text-align: center; text-align-last: center;
+  background: linear-gradient(135deg, transparent 50%, var(--soft) 50%) right 6px bottom 6px / 9px 9px no-repeat, var(--panel); }
+select option { background: #0a2236; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+button:disabled, select:disabled { opacity: 0.5; cursor: default; }
+#bar button.on { background: #1f6fb0; }
+#cards { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+.card { pointer-events: auto; flex: 0 1 300px; padding: 8px 12px; height: auto; min-height: 92px; text-align: left; font-weight: 400; font-size: 15px; box-shadow: inset 0 0 0 2px transparent; }
+.card.on { box-shadow: inset 0 0 0 2px var(--gold); }
+.card b { display: block; font-size: 16px; }
+.card b { color: var(--player); }
+.card .hard { color: var(--gold); font-weight: 700; }
+.card span { display: block; font-variant-numeric: tabular-nums; }
+.card .last { color: var(--soft); }
+#zoom { position: fixed; right: 8px; top: 50%; transform: translateY(-50%); display: grid; gap: 6px; justify-items: center; }
+#zoom button { width: 48px; padding: 0; font-size: 15px; }
+#zoom #z-in, #zoom #z-out { font-size: 24px; }
+#zoom input { writing-mode: vertical-lr; direction: rtl; width: 30px; height: 110px; accent-color: var(--gold); }
+#bar { position: fixed; left: 8px; right: 8px; bottom: 8px; max-width: 640px; margin: 0 auto; display: grid; gap: 6px; grid-template-columns: repeat(3, 1fr); }
+#place { grid-column: 1 / -1; display: grid; grid-template-columns: 48px 48px 1fr; gap: 6px; }
+#place[hidden] { display: none; }
+#place button { padding: 0; }
+#place label { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; background: var(--panel); white-space: nowrap; }
+#place input { flex: 1; accent-color: var(--gold); }
+#rope { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; border-radius: 10px; background: var(--panel); text-align: center; font-weight: 600; }
+#rope button { padding: 0; background: none; font-size: 24px; }
+#b-go { grid-column: 1 / -1; background: var(--gold); color: #24160a; font-size: 18px; }
+#hint { grid-column: 1 / -1; justify-self: center; padding: 4px 12px; border-radius: 10px; background: var(--panel); text-align: center; }
+@media (min-width: 900px) { #zoom input { height: 190px; } }
+@media (max-height: 700px) { #zoom input { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="sea"></canvas>
+<div id="cards"><button class="card" id="card-0"></button><button class="card" id="card-1"></button></div>
+<div id="zoom">
+  <button id="z-in" aria-label="Zoom in">+</button>
+  <input id="z-slide" type="range" min="0" max="1" step="0.001" aria-label="Zoom">
+  <button id="z-out" aria-label="Zoom out">−</button>
+  <button id="z-fit" aria-label="Show both ships">All</button>
+  <button id="z-ship" aria-label="Follow the ship in hand">Ship</button>
+</div>
+<div id="bar">
+  <div id="hint">Charting the island…</div>
+  <div id="place" hidden>
+    <button id="p-left" aria-label="Turn her to port">⟲</button><button id="p-right" aria-label="Turn her to starboard">⟳</button>
+    <label for="p-speed">Speed <input id="p-speed" type="range" min="0" max="1" step="0.01"><span id="p-say"></span></label>
+  </div>
+  <select id="b-hull" aria-label="Kind of ship in hand"></select>
+  <select id="b-try" aria-label="Set up a trial"></select>
+  <button id="b-place" aria-pressed="false">Move ships</button>
+  <button id="b-line">Throw a line</button>
+  <div id="rope"><button id="r-in" aria-label="Shorten the line">−</button><span id="r-say">Rope</span><button id="r-out" aria-label="Lengthen the line">+</button></div>
+  <button id="b-masts" aria-pressed="false">Take her masts</button>
+  <button id="b-go">Set Sail</button>
+</div>
+<script type="module">
+// A bench for trying a tow line between two ships of one side: the game's own rules, pictures, course plotting and
+// camera (js/), with nothing kept here but the page round them. The line itself is `js/tow.js`, and the numbers to
+// tune are `TOW` in js/config.js. It lies off the grounding bench's island, for a ship to be towed off it.
+import { HULLS, SIM_STEP, TURN_TIME, GRAPPLE, TOW } from '../js/config.js';
+import { designOf, shipOptions } from '../js/shipyard.js';
+import { Ship } from '../js/ship.js';
+import { Combat } from '../js/combat.js';
+import { commandFromUV, commandToward, holdSpeedU } from '../js/movement.js';
+import { foresee, hindrance, settleWay } from '../js/tow.js';
+import { drawForeseen, drawTow } from '../js/towArt.js';
+import { hullGap } from '../js/hitbox.js';
+import { ShipView } from '../js/shipView.js';
+import { PlanOverlay } from '../js/overlay.js';
+import { CameraRig } from '../js/camera.js';
+import { nearestScale } from '../js/pixels.js';
+import { layShadows } from '../js/shadows.js';
+import { bake } from '../js/sprites.js';
+import { bakeCrew } from '../js/crewArt.js';
+import { Effects } from '../js/effects.js';
+import { Sea } from '../js/sea.js';
+import { Land } from '../js/land.js';
+import { makeCay } from './cay.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('sea'), ctx = canvas.getContext('2d');
+const sea = new Sea(), fx = new Effects(), rig = new CameraRig();
+const NAMES = ['Kestrel', 'Osprey'], TEAM = 'player';
+const state = { hulls: ['frigate', 'frigate'], bare: [false, false], trial: 'tow', hand: 0, placing: false, turn: 0, left: 0, time: 0 };
+let island, land, ships = [], views = [], plots = [], logs = [], tracks = null, combat, acc = 0, pr = 1, plottedAt = 0;
+
+// ---------------------------------------------------------------- the trials: where each ship starts, `v` the share of her best speed, and which have lost their masts
+const deg = Math.PI / 180;
+const TRIALS = {
+  tow: ['Tow a dismasted ship', [[50, 150, 0, 0], [0, 150, 0, 0]], [false, true]],
+  beam: ['Side by side', [[0, 150, 0, 0.5], [6, 174, 0, 0.5]]],
+  cross: ['Pick her up in passing', [[-75, 128, 0, 0.55], [0, 150, 0, 0]], [false, true]],
+  turn: ['Tow her head round', [[20, 175, 90, 0], [0, 150, 0, 0]], [false, true]],
+  tug: ['Tug of war', [[40, 150, 0, 0], [0, 150, 180, 0]]],
+  crash: ['Close together, colliding', [[0, 150, 14, 0.5], [6, 176, -14, 0.5]]],
+  sand: ['Tow her off the sand', [[92, 91, 90, 0], [92, 43, -90, 0]]],
+};
+
+function build(k, x, y, heading, speed) {
+  const s = new Ship({ name: NAMES[k], team: TEAM, ...shipOptions(designOf(state.hulls[k])), x, y, heading, idBase: k * 200 });
+  s.speed = speed;
+  // Nobody fires: this is a trial of the line, not of the guns.
+  s.orders.port = s.orders.starboard = false;
+  // Her masts gone by the board and cut clear, with none to be stepped again.
+  if (state.bare[k]) for (const m of s.board.masts) Object.assign(m, { up: false, jury: true, cloth: 0, cut: true });
+  return s;
+}
+
+/** Two fresh ships, lying as `lie` says (`[x, y, heading, speed]` each), and a fresh battle. */
+function refit(lie) {
+  ships = lie.map((l, k) => build(k, ...l));
+  views = ships.map((s) => new ShipView(s));
+  plots = ships.map((s, k) => { const o = new PlanOverlay(TEAM); o.setStart(s, []); return o; });
+  logs = ships.map(() => null);
+  combat = new Combat();
+  combat.land = combat.boarding.land = island;
+  fx.clear();
+  state.left = acc = state.turn = 0;
+  sound();
+  for (const s of ships) s.command = commandFromUV(holdSpeedU(s), 0, s);
+  if (rig.follow) rig.watch(ships[state.hand]);
+  hand(state.hand);
+}
+
+/** Let the rules sound the water under each ship where she lies, with no time passed. */
+function sound() { combat.update(0, ships); combat.takeEvents(); }
+
+function trial(key) {
+  const [, lie, bare = [false, false]] = TRIALS[key];
+  state.trial = key;
+  state.bare = [...bare];
+  state.hand = 0;
+  $('b-try').value = '';
+  refit(lie.map(([x, y, h, v], k) => [x, y, h * deg, v * build(k, x, y, 0, 0).topSpeed]));
+  fit();
+}
+
+/** The line between them, if it's made fast; and whether one's ordered. */
+const line = () => combat.tows[0] ?? null;
+const ordered = () => ships.some((s) => s.orders.tow);
+
+const planning = () => state.left <= 0;
+const able = (s) => s.alive && !s.sinking && !s.escaped;
+
+/** Take a ship in hand: her ring turns gold, and the menus and the glass are hers. */
+function hand(k) {
+  state.hand = k;
+  $('b-hull').value = state.hulls[k];
+  $('p-speed').value = ships[k].speed / (ships[k].topSpeed || 1);
+  if (rig.follow) rig.watch(ships[k]);
+  plot();
+}
+
+/** Work out both courses afresh, and, with a line on them, where it will bring them. */
+function plot() {
+  plottedAt = rig.scale;
+  ships.forEach((s, k) => {
+    const o = plots[k];
+    o.primary = o.marks = k === state.hand;
+    o.visible = planning() && able(s) && !state.placing;
+    o.ghostArcs.visible = false;
+    if (o.visible) { o.setStart(s, []); o.setPlan(s.pose, s.command, { worldPerPx: rig.worldPerPixel(), land: island }); }
+  });
+  tracks = planning() && !state.placing && line() && ordered() ? foresee([line()]) : null;
+}
+
+// ---------------------------------------------------------------- sailing
+function sail() {
+  if (!planning()) return;
+  placing(false);
+  ships.forEach((s, k) => {
+    s.beginTurn();
+    logs[k] = { x: s.x, y: s.y, ran: 0 };
+  });
+  state.left = TURN_TIME;
+  state.turn++;
+  plot();
+}
+
+function told(e) {
+  const v = views[ships.indexOf(e.ship)];
+  if (e.type === 'ashore' || (e.type === 'aground' && e.ground === 'rock')) { fx.ashore(e); v?.hit(); rig.shake(e.ground === 'rock' ? 4 : 2); }
+  else if (e.type === 'aground') { fx.splash(e.x, e.y, true); if (e.severity > 0) v?.hit(); }
+  else if (e.type === 'ram') { fx.ram(e); v?.hit(); views[ships.indexOf(e.by)]?.hit(); rig.shake(4); }
+  else if (e.type === 'tow') fx.splash(e.x, e.y, false);
+  else if (e.type === 'sunk' || e.type === 'settled') fx.sunk(e.ship.x, e.ship.y);
+}
+
+function step(dt) {
+  state.time += dt;
+  if (state.left > 0) {
+    acc += dt;
+    while (acc >= SIM_STEP && state.left > 0) {
+      acc -= SIM_STEP;
+      state.left -= SIM_STEP;
+      for (const s of ships) if (!s.escaped) s.step(SIM_STEP);
+      combat.update(SIM_STEP, ships);
+      combat.takeEvents().forEach(told);
+      ships.forEach((s, k) => {
+        const L = logs[k];
+        L.ran += Math.hypot(s.x - L.x, s.y - L.y);
+        L.x = s.x; L.y = s.y;
+      });
+      if (state.left < 1e-6) {
+        state.left = acc = 0;
+        for (const s of ships) if (able(s)) { settleWay(s); s.command = commandFromUV(holdSpeedU(s), 0, s); }
+        plot();
+      }
+    }
+  }
+  fx.update(dt);
+  for (const v of views) v.update(dt, state.time, !planning(), fx);
+  rig.update(dt);
+  if (planning() && Math.abs(rig.scale / plottedAt - 1) > 0.01) plot(); // the rings keep their size on the screen
+  for (const o of plots) o.update(state.time);
+}
+
+// ---------------------------------------------------------------- drawing
+function draw(dt) {
+  ctx.setTransform(pr, 0, 0, pr, 0, 0);
+  sea.draw(ctx, rig, rig.w, rig.h, state.time, dt);
+  ctx.imageSmoothingEnabled = false;
+  land.draw(ctx, rig, pr, state.time);
+  layShadows(ctx, (g) => {
+    for (const down of [true, false]) for (const v of views) if (Boolean(v.ship.sinking) === down) v.drawShadow(g, rig);
+  });
+  for (const o of plots) o.drawFans(ctx, rig);
+  land.drawSoundings(ctx, rig, ships[state.hand].draught);
+  for (const o of plots) o.draw(ctx, rig);
+  if (tracks) for (const [s, track] of tracks) drawForeseen(ctx, rig, s.plan, track);
+  ctx.imageSmoothingEnabled = false;
+  fx.drawSurface(ctx, rig);
+  for (const v of views) v.draw(ctx, rig, state.time, dt);
+  if (line()) drawTow(ctx, rig, line());
+  fx.drawAir(ctx, rig);
+}
+
+const said = [];
+function tell() {
+  const l = line();
+  ships.forEach((s, k) => {
+    const g = s.ground, L = logs[k];
+    const way = s.speed + s.drawn;
+    let lie = '<span>Afloat</span>';
+    if (s.sinking) lie = '<span class="hard">Sinking</span>';
+    else if (s.escaped) lie = '<span class="hard">Off the map</span>';
+    else if (g) lie = `<span class="hard">${g.dry ? 'Stuck on dry sand' : `Aground on ${g.bottom}`}</span>`;
+    else if (s.contacts.has('shore')) lie = '<span class="hard">Against the shore</span>';
+    else if (l && s.drawn > 0.3) lie = '<span class="hard">Drawn along by the line</span>';
+    else if (l && s.drawn < -0.3) lie = '<span class="hard">Held back by the line</span>';
+    else if (state.bare[k]) lie = '<span>No masts</span>';
+    const holes = s.board.holes.filter((h) => h.leak > 0 && !h.plugged).length;
+    const html = `<b>${NAMES[k]}</b><span>Speed ${way.toFixed(1)}</span>${lie}`
+      + `<span class="last">${L ? `Sailed ${L.ran.toFixed(0)}` : 'Not sailed yet'}${holes ? `, ${holes} ${holes === 1 ? 'leak' : 'leaks'}` : ''}</span>`;
+    if (said[k] !== html) $(`card-${k}`).innerHTML = said[k] = html;
+    $(`card-${k}`).classList.toggle('on', k === state.hand);
+  });
+  const go = planning() ? 'Set Sail' : `Sailing, ${state.left.toFixed(0)} s left`;
+  if ($('b-go').textContent !== go) $('b-go').textContent = go;
+  for (const id of ['b-go', 'b-hull', 'b-place', 'b-masts']) $(id).disabled = !planning();
+  const why = ordered() && !l ? hindrance(...ships) : null;
+  const hint = !land.isles || land.busy ? 'Painting the sea…' : state.placing ? 'Drag a ship to move her'
+    : why === 'far' ? `Too far to throw: ${hullGap(...ships).dist.toFixed(0)}, needs ${GRAPPLE.reach}` : why ? 'Passing too fast to throw'
+      : ordered() && !l ? (planning() ? 'In reach: a hand throws it as they sail' : 'Her hand is running to the rail') : l && tracks ? 'White hulls: where the line will bring them'
+        : !planning() ? '' : 'Drag a ring to plot a course';
+  if ($('hint').textContent !== hint) $('hint').textContent = hint;
+  $('hint').style.visibility = hint ? '' : 'hidden';
+  const say = [['b-line', !ordered() ? 'Throw a line' : l ? 'Cast off' : 'Belay the line'], ['r-say', l ? `Rope ${l.want.toFixed(0)}` : 'Rope'],
+    ['b-masts', state.bare[state.hand] ? 'Give her masts' : 'Take her masts']];
+  for (const [id, text] of say) if ($(id).textContent !== text) $(id).textContent = text;
+  $('b-line').classList.toggle('on', ordered());
+  $('r-in').disabled = !l || l.want <= TOW.least;
+  $('r-out').disabled = !l || l.want >= TOW.most;
+  $('p-say').textContent = ships[state.hand].speed.toFixed(0);
+}
+
+// ---------------------------------------------------------------- the glass
+const pads = () => ({ padTop: $('cards').getBoundingClientRect().bottom + 10, padBottom: innerHeight - $('bar').getBoundingClientRect().top + 10, padSide: 20, padRight: 62 });
+const least = () => rig.h / 960, most = () => nearestScale(rig.dpr);
+
+function box() {
+  const xs = ships.map((s) => s.x), ys = ships.map((s) => s.y);
+  return { minX: Math.min(...xs) - 45, maxX: Math.max(...xs) + 45, minY: Math.min(...ys) - 35, maxY: Math.max(...ys) + 35 };
+}
+/** Both ships in view. */
+function fit(immediate = false) {
+  rig.resetLook();
+  rig.frame(box(), { ...pads(), immediate });
+}
+function zoom(f, x = rig.w / 2, y = rig.h / 2) {
+  rig.bounds ??= box();
+  rig.zoomAt(f, x, y);
+}
+function resize() {
+  pr = rig.dpr = Math.min(3, devicePixelRatio || 1);
+  rig.setViewport(innerWidth, innerHeight);
+  canvas.width = Math.round(rig.w * pr);
+  canvas.height = Math.round(rig.h * pr);
+  if (ships.length && !rig.manual && !rig.follow) fit(true);
+}
+
+// ---------------------------------------------------------------- moving the ships about
+function placing(on) {
+  if (state.placing === on) return;
+  state.placing = on;
+  $('place').hidden = !on;
+  $('b-place').classList.toggle('on', on);
+  $('b-place').setAttribute('aria-pressed', on);
+  $('b-place').textContent = on ? 'Done' : 'Move ships';
+  if (on) refit(ships.map((s) => [s.x, s.y, s.heading, s.speed])); // whole again, wherever they lie
+  else { sound(); for (const s of ships) s.command = commandFromUV(holdSpeedU(s), 0, s); plot(); }
+}
+function shift(s, x, y) { s.x = x; s.y = y; s.ground = null; }
+
+function hullAt(w) {
+  let best = null;
+  ships.forEach((s, k) => {
+    const c = Math.cos(s.heading), n = Math.sin(s.heading), dx = w.x - s.x, dy = w.y - s.y, slack = 12 * rig.worldPerPixel();
+    const lx = Math.abs(dx * c + dy * n) - s.plan.length / 2 - slack, ly = Math.abs(dy * c - dx * n) - s.plan.beam / 2 - slack;
+    if (able(s) && lx < 0 && ly < 0 && (best == null || k === state.hand)) best = k;
+  });
+  return best;
+}
+
+/** What a finger comes down on: a ship to move, a ring to plot by (the ship in hand's first), or the sea. */
+function grab(px, py) {
+  const w = rig.toWorld(px, py);
+  if (!planning()) return null;
+  if (state.placing) {
+    const k = hullAt(w);
+    if (k == null) return null;
+    hand(k);
+    return { move: ships[k], dx: ships[k].x - w.x, dy: ships[k].y - w.y };
+  }
+  for (const k of [state.hand, 1 - state.hand]) {
+    const o = plots[k];
+    if (!o.visible || !o.endPose) continue;
+    const c = rig.toScreen(o.endPose.x, o.endPose.y);
+    if (Math.hypot(px - c.x, py - c.y) > o.handleRadius * rig.scale * (k === state.hand ? 1 : 0.7) + 14) continue;
+    if (k !== state.hand) hand(k);
+    plots[k].dragging = 'ghost';
+    return { ring: ships[k], o: plots[k], dx: o.endPose.x - w.x, dy: o.endPose.y - w.y };
+  }
+  return null;
+}
+
+const held = new Map();
+let what = null, tap = true;
+canvas.onpointerdown = (e) => {
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* a scripted finger */ }
+  held.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+  if (held.size === 1) { tap = true; what = grab(e.clientX, e.clientY); } else { tap = false; drop(); }
+};
+canvas.onpointermove = (e) => {
+  const p = held.get(e.pointerId);
+  if (!p) return;
+  const spread = () => { const [a, b] = [...held.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
+  if (held.size === 1) {
+    if (tap && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 6) return;
+    tap = false;
+    const w = rig.toWorld(e.clientX, e.clientY);
+    if (what?.move) shift(what.move, w.x + what.dx, w.y + what.dy);
+    else if (what?.ring) { what.ring.command = commandToward(what.ring, w.x + what.dx, w.y + what.dy); plot(); }
+    else { rig.bounds ??= box(); rig.panBy(e.clientX - p.x, e.clientY - p.y); }
+    Object.assign(p, { x: e.clientX, y: e.clientY });
+  } else if (held.size === 2) {
+    const was = spread();
+    Object.assign(p, { x: e.clientX, y: e.clientY });
+    const now = spread();
+    rig.bounds ??= box();
+    rig.panBy(now.x - was.x, now.y - was.y, true);
+    zoom(now.d / was.d, now.x, now.y);
+  }
+};
+function drop() {
+  for (const o of plots) o.dragging = null;
+  if (what?.move) sound();
+  what = null;
+}
+canvas.onpointerup = canvas.onpointercancel = (e) => {
+  if (!held.delete(e.pointerId)) return;
+  if (tap && e.type === 'pointerup' && !what) { const k = hullAt(rig.toWorld(e.clientX, e.clientY)); if (k != null) hand(k); }
+  drop();
+};
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? 30 : 1) * 0.0015), e.clientX, e.clientY); }, { passive: false });
+
+// ---------------------------------------------------------------- the buttons
+for (const [k, h] of Object.entries(HULLS)) $('b-hull').add(new Option(h.name.replace('Ship of the line', 'Line ship'), k));
+$('b-try').add(new Option('Trials', ''));
+$('b-try').options[0].disabled = $('b-try').options[0].hidden = true;
+for (const [k, [name]] of Object.entries(TRIALS)) $('b-try').add(new Option(name, k));
+$('b-try').onchange = (e) => { placing(false); trial(e.target.value); };
+$('b-hull').onchange = (e) => {
+  state.hulls[state.hand] = e.target.value;
+  refit(ships.map((s) => [s.x, s.y, s.heading, Math.min(s.speed, 99)]));
+  for (const s of ships) s.speed = Math.min(s.speed, s.topSpeed);
+  hand(state.hand);
+};
+$('b-masts').onclick = () => {
+  state.bare[state.hand] = !state.bare[state.hand];
+  refit(ships.map((s) => [s.x, s.y, s.heading, s.speed]));
+};
+$('b-line').onclick = () => {
+  // The ship in hand's own hands throw it; either may cast it off, and it goes as they sail.
+  if (ordered()) for (const s of ships) s.orders.tow = null;
+  else ships[state.hand].orders.tow = ships[1 - state.hand];
+  plot();
+};
+const veer = (d) => { const l = line(); if (l) { l.want = Math.max(TOW.least, Math.min(TOW.most, l.want + d)); plot(); } };
+$('r-in').onclick = () => veer(-3);
+$('r-out').onclick = () => veer(3);
+$('b-place').onclick = () => placing(!state.placing);
+$('b-go').onclick = sail;
+const turn = (a) => { const s = ships[state.hand]; s.heading += a; sound(); };
+$('p-left').onclick = () => turn(-15 * deg);
+$('p-right').onclick = () => turn(15 * deg);
+$('p-speed').oninput = (e) => { const s = ships[state.hand]; s.speed = e.target.value * s.topSpeed; };
+for (const k of [0, 1]) $(`card-${k}`).onclick = () => hand(k);
+$('z-in').onclick = () => zoom(1.35);
+$('z-out').onclick = () => zoom(1 / 1.35);
+$('z-fit').onclick = () => fit();
+$('z-ship').onclick = () => { rig.watch(ships[state.hand]); rig.track(box(), pads()); };
+$('z-slide').oninput = (e) => zoom((least() * (most() / least()) ** e.target.value) / rig.scale);
+addEventListener('keydown', (e) => {
+  if (/INPUT|SELECT/.test(e.target.tagName)) return;
+  if (e.key === '+' || e.key === '=') zoom(1.35);
+  else if (e.key === '-') zoom(1 / 1.35);
+  else if (e.key === 'n' || e.key === 'N') hand(1 - state.hand);
+  else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') sail();
+});
+addEventListener('resize', resize);
+
+// ---------------------------------------------------------------- away
+function start(was) {
+  resize();
+  island = makeCay();
+  land = new Land(island);
+  bake();
+  bakeCrew();
+  if (was?.hulls?.every((h) => HULLS[h])) state.hulls = was.hulls;
+  trial(TRIALS[was?.trial] ? was.trial : 'tow');
+  if (was?.lie?.length === 2) { state.bare = was.bare ?? state.bare; refit(was.lie); }
+  fit(true);
+  let last = performance.now();
+  requestAnimationFrame(function frame(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    last = now;
+    step(dt);
+    draw(dt);
+    tell();
+    if (document.activeElement !== $('z-slide')) $('z-slide').value = Math.log(rig.scale / least()) / Math.log(most() / least());
+    requestAnimationFrame(frame);
+  });
+}
+window.bench = { state, rig, TOW, sail, line, trial, get ships() { return ships; }, get island() { return island; }, get plots() { return plots; }, get logs() { return logs; } };
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ hulls: state.hulls, bare: state.bare, trial: state.trial, lie: ships.map((s) => [s.x, s.y, s.heading, s.speed]) }));
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+</script>
+</body>
+</html>

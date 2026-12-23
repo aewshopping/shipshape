@@ -257,18 +257,18 @@ the checks it doesn't make. If a new hull has a feature nothing here tests, add 
 | B4 | From a standstill she works up to her top speed and holds it | script |
 | B5 | She turns alike to port and starboard, ends where her ghost says, and can't steer with her wheel smashed | script |
 | B6 | With only the hands to work her, helm, pumps, guns and oars are all manned; with a quarter of them she still sails and steers. A man to each oar, as many a side, and the fewer at them the slower she goes | script |
-| B7 | The wind slows her most dead into it, alike on either tack, and not at all beyond her rig's angle; it never slows oars | script |
+| B7 | The wind slows her most dead into it, alike on either tack, and not at all beyond her rig's angle; it never slows oars; into it she still has a choice of distances | script |
 | B8 | Every gun fires at a ship full on its battery, and none outside its arc | script |
 | B9 | The gun tapped on her card is the gun that goes over the side; its tile says so, and she's lighter and handier | script; game for the card |
 | B10 | Enemy gunners hit her in fair proportion to her size: not flying over a low hull, nor striking empty sea beside her | game |
 | B11 | Her people stop one light ball's leak before she fills (a boat with no pump excepted) | script |
 | B12 | Each mast can be shot away and slows her; a jury mast gives some of it back | script |
 | B13 | Her crew orders list only the duties she has the gear for, and each listed duty gets men when it's wanted | game |
-| B14 | Ramming or rammed, by the largest hull and the smallest, no hull lies inside another | script |
+| B14 | Ramming or rammed, by the largest hull and the smallest, no hull lies inside another; two side by side only grind, and hole nobody | script |
 | B15 | She can be grappled, boarded and carried | script |
 | B16 | She sends hands across and takes them in up to her berths, and sails as a prize for the other side | game |
 | B17 | Ordered burnt, she's always lost; a small fire is put out | script |
-| B18 | She takes the ground at the painted line for her draught, and can work off again | game |
+| B18 | Terrain stops her. She floats over water deeper than she draws and takes the ground at her own line; barely touching, at half her draught or nearly dry, on sand or on rock, she's stopped within a turn at any speed; rock holes her, sand taken gently doesn't; the shallower the water, the shorter she runs on; dry sand holds her fast, never throwing her back, and she never climbs past an island's beach. Aground, no ship ramming her or lashed to her slides her along, and she can work off again | script; game for the painted line |
 | B19 | The computer handles her: she gets under way, plays her part, and a duel with her own kind is even | script for the first; `lab/ship-duels.mjs` |
 | B20 | Her card in the shipyard and her condition panel fit a 360×640 screen, her guns inside the outline | game |
 

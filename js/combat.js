@@ -4,13 +4,14 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, BLAST, FIRE, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, TOW, BLAST, FIRE, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
-import { burst, damped } from './fire.js';
+import { burst, damped, debrisReach } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
-import { Boarding, handsAtHome } from './boarding.js';
+import { Boarding, handsAtHome, predictMeeting } from './boarding.js';
+import { Tow, hindrance } from './tow.js';
 
 let ballId = 1;
 
@@ -134,7 +135,7 @@ function toWorld(ship, lx, ly) {
 /**
  * Two ships meeting dead: along the line of the blow (`normal`, a unit vector
  * either way along it) both hulls come to the same speed, the mean of the two
- * weighed by each one's mass, as momentum is kept. Two equal ships head to head
+ * weighed by each one's mass (`footing`: one aground hardly budges), as momentum is kept. Two equal ships head to head
  * both stop; driven into an equal's side, the rammer keeps half her way and
  * shoves her victim bodily aside with the other half; a ship of the line driven
  * into a gunboat hardly feels it, and the gunboat is flung aside. A ship's speed
@@ -148,8 +149,8 @@ function shareMomentum(a, b, normal) {
   const vb = vel(b);
   const an = va.x * normal.x + va.y * normal.y;
   const bn = vb.x * normal.x + vb.y * normal.y;
-  const total = a.mass + b.mass;
-  const mean = an * (a.mass / total) + bn * (b.mass / total);
+  const total = a.footing + b.footing;
+  const mean = an * (a.footing / total) + bn * (b.footing / total);
   for (const [s, vn] of [[a, an], [b, bn]]) bringTo(s, normal, mean - vn);
 }
 
@@ -175,16 +176,16 @@ function bringTo(s, normal, dv, adrift = false) {
 
 /**
  * Part two hulls that overlap, by the shortest push that does it, shared
- * between them as they weigh: half to each between equals, nearly all to a
+ * between them as they weigh (`footing`): half to each between equals, nearly all to a
  * boat against a ship of the line. Returns whether they had to be.
  */
 function parted(a, b) {
   const o = hullOverlap(a, b);
   if (!o) return false;
   const depth = o.depth + 0.05;
-  const total = a.mass + b.mass;
-  const sa = depth * (b.mass / total);
-  const sb = depth * (a.mass / total);
+  const total = a.footing + b.footing;
+  const sa = depth * (b.footing / total);
+  const sb = depth * (a.footing / total);
   a.x += o.normal.x * sa;
   a.y += o.normal.y * sa;
   b.x -= o.normal.x * sb;
@@ -230,9 +231,11 @@ export class Combat {
     this.aims = new Map(); // firing ship and her target -> [{ off, t }]: where her guns have lately aimed on her
     this.waiting = new Map(); // gun -> { target, since }: when it first bore on her but held for a fresh spot
     this.boarding = new Boarding(); // grapples, boarders, prisoners and rafts
-    this.ranged = new Map(); // a mortar's ship and her target -> { fix, v, x, y }: how well her gunners have his range (`#fixOn`)
+    this.ranged = new Map(); // a mortar's ship -> { target, fix, v, x, y }: the one enemy her gunners have been ranging on, and how well they have him (`#fixOn`)
     this.leapDue = 0; // seconds until fire may next leap from one ship to another
     this.beside = new Map(); // two ships' ids -> seconds they have lain close alongside, one of them afire
+    this.tows = []; // tow lines between ships of one side (`Tow`, tow.js)
+    this.heaving = new Map(); // ship id -> her hand about to throw one: seconds he's stood ready (`t`), and where he judges she'll meet her consort (`at`, `age` seconds ago)
     this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
   }
 
@@ -244,6 +247,8 @@ export class Combat {
     this.waiting.clear();
     this.ranged.clear();
     this.beside.clear();
+    this.tows.length = 0;
+    this.heaving.clear();
     this.boarding.reset();
   }
 
@@ -268,6 +273,7 @@ export class Combat {
     this.#ground(ships);
     this.boarding.land = this.land;
     this.boarding.update(dt, ships, this.events);
+    this.#tow(dt, ships);
     this.#keepApart(ships);
     this.#ashore(ships, false);
     this.#fate(ships);
@@ -294,7 +300,8 @@ export class Combat {
   /**
    * "Fire as she bears": while a side is under orders, each gun on it that
    * is loaded and manned fires the moment it can be trained on an enemy's
-   * hull within range (the nearest that it bears on), including guns whose
+   * hull within range (the one her captain has marked, if it bears on her, `orders.target`; else the nearest that it
+   * does), including guns whose
    * crews finish loading, or arrive, later on. Guns that bear at the same
    * moment go off together in a ripple. No gun captain fires with a ship of
    * his own side, or a prize full of his shipmates, in his line of fire, nor
@@ -321,7 +328,7 @@ export class Combat {
         const n = ship.sideNormal(side);
         const beam = Math.atan2(n.y, n.x);
         let fired = false;
-        for (const target of ship.foes ?? []) {
+        for (const target of this.#firstOf(ship)) {
           if (Math.hypot(target.x - ship.x, target.y - ship.y) > range + (ship.plan.length + target.plan.length) / 2) continue;
           const guns = [];
           for (const g of manned) {
@@ -340,13 +347,21 @@ export class Combat {
     }
   }
 
+  /** Her enemies in the order her gun captains would have them: any her captain has marked to be fired on first, then the nearest first. */
+  #firstOf(ship) {
+    const foes = ship.foes ?? [];
+    const mark = ship.activeOrders.target;
+    return mark && foes.length > 1 && foes.includes(mark) ? [mark, ...foes.filter((o) => o !== mark)] : foes;
+  }
+
   /**
    * How well her gunners have `target`'s range (0 not at all, 1 as well as they ever will): what the shells they've
    * thrown at him have taught them, less what's lost by his altering his way since the last, or their own ship moving.
+   * They keep the range of one mark at a time: a shell at another, and all they'd learnt of the first is lost.
    */
   #fixOn(ship, target) {
-    const m = this.ranged.get(`${ship.id}>${target.id}`);
-    if (!m) return 0;
+    const m = this.ranged.get(ship.id);
+    if (m?.target !== target.id) return 0;
     const v = target.velocity;
     return m.fix * Math.max(0, 1 - Math.hypot(v.x - m.v.x, v.y - m.v.y) / MORTAR.dodge)
       * Math.max(0, 1 - Math.hypot(ship.x - m.x, ship.y - m.y) / MORTAR.shift);
@@ -376,13 +391,16 @@ export class Combat {
     this.queue[this.queue.length - 1].spread = spread;
     // Where this one falls will teach them something, unless he's too brisk a mark.
     const fix = this.#fixOn(ship, target);
-    this.ranged.set(`${ship.id}>${target.id}`, {
-      fix: fix + (1 - fix) * MORTAR.learn * Math.max(0, 1 - target.speed / MORTAR.brisk), v: target.velocity, x: ship.x, y: ship.y,
+    this.ranged.set(ship.id, {
+      target: target.id, fix: fix + (1 - fix) * MORTAR.learn * Math.max(0, 1 - target.speed / MORTAR.brisk), v: target.velocity, x: ship.x, y: ship.y,
     });
   }
 
-  /** The enemy her mortar would be laid on now, and how far astray a shell might fall (`{ target, spread }`), or null; never one near any of `blockers`. */
-  mortarMark(ship, blockers = [], foes = ship.foes ?? []) {
+  /**
+   * The enemy her mortar would be laid on now, and how far astray a shell might fall (`{ target, spread }`), or null;
+   * never one near any of `blockers`. `first`, the one her captain has marked, before any other if it can be reached.
+   */
+  mortarMark(ship, blockers = [], foes = ship.foes ?? [], first = ship.activeOrders.target) {
     const gun = ship.plan.mortar;
     const o = muzzle(ship, BOW, gun.x - 1.3, gun.y);
     let best = null;
@@ -392,6 +410,7 @@ export class Combat {
       if (aim.dist < MORTAR.minRange || aim.dist > ammoRange('shell') || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > MORTAR.arcHalf) continue;
       const spread = this.shellSpread(ship, target, aim.dist);
       if (blockers.some((b) => Math.hypot(b.x - aim.x, b.y - aim.y) < spread * MORTAR.friend + b.plan.length / 2)) continue;
+      if (target === first) return { target, spread };
       const odds = spread + 0.5 * target.speed;
       if (!best || odds < best.odds) best = { target, spread, odds };
     }
@@ -636,18 +655,29 @@ export class Combat {
    * comes down all about: each square of every deck within its reach takes its chance of being set alight, a good one
    * near by and hardly any at the edge. (What's seen falling is only for show: these rolls are what count.) A ship
    * close to her is stove in and flung away as if she'd been rammed by her, the two weighed against each other as in
-   * a ram.
+   * a ram. And the blast itself fells men in the open near her, on any deck or in a boat, the fewer the further off
+   * (`BLAST.kill`).
    */
   explode(s, ships) {
     const size = burst(s);
     const { killed, saved } = this.boarding.blowUp(s, ships, this.events);
     s.explode();
     this.events.push({ type: 'exploded', ship: s, x: s.x, y: s.y, size, killed, saved });
-    const reach = BLAST.debris * size;
+    const reach = debrisReach(s);
+    // How likely it is to kill a man in the open at a place, by how far that lies from her side.
+    const deadly = (x, y) => {
+      const l = toLocal(s, x, y);
+      const along = Math.max(s.plan.lines.stern, Math.min(s.plan.lines.stem, l.x));
+      const off = Math.hypot(l.x - along, Math.max(0, Math.abs(l.y) - s.plan.halfWidth(along)));
+      return BLAST.kill.find(([far]) => off < far * size)?.[1] ?? 0;
+    };
+    this.boarding.blastBoats(deadly, this.events);
     for (const o of ships) {
       if (o === s || o.sinking) continue;
       const gap = hullGap(s, o);
       if (gap.dist < BLAST.ram * size) this.#blasted(o, s, gap, 1 - gap.dist / (BLAST.ram * size));
+      const felled = o.board.blastMen((x, y) => { const w = toWorld(o, x, y); return deadly(w.x, w.y); });
+      if (felled) this.events.push({ type: 'felled', ship: o, by: s, killed: felled, x: o.x, y: o.y });
       if (Math.hypot(o.x - s.x, o.y - s.y) > reach + o.plan.length) continue;
       let fires = 0;
       for (const c of o.board.deckSquares()) {
@@ -714,7 +744,7 @@ export class Combat {
     const dy = gap.pb.y - gap.pa.y || o.y - by.y;
     const d = Math.hypot(dx, dy) || 1;
     const severity = BLAST.blow * force * o.giveTo(by);
-    const shove = BLAST.shove * force * o.giveTo(by);
+    const shove = BLAST.shove * force * (o.ground ? 1 / GROUND.hold : 1) * o.giveTo(by);
     if (!o.settled) {
       o.push.x += (dx / d) * shove;
       o.push.y += (dy / d) * shove;
@@ -731,14 +761,8 @@ export class Combat {
    */
   #fate(ships) {
     for (const s of ships) {
-      // Scuttled where she can't go down, she sits on the bottom with nobody aboard her.
-      if (s.scuttled && s.settled && !s.sinking) {
-        s.scuttled = false;
-        s.board.opened = false;
-        if (s.alive) s.strike();
-        this.boarding.abandon(s, ships, this.events, true);
-        this.events.push({ type: 'abandoned', ship: s, x: s.x, y: s.y });
-      }
+      // Scuttled where she can't go down, she only settles: her people shut the sea cocks and stay aboard her.
+      if (s.scuttled && s.settled && !s.sinking) s.scuttled = s.board.opened = false;
       if (!s.alive && !s.surrendered && !(s.board.blaze && !s.sinking && !s.escaped)) continue; // (taken and afire, her fire is still told of)
       // Her surgeons' work: a man brought round, or a body over the side.
       for (const n of s.board.notices.splice(0)) {
@@ -784,10 +808,17 @@ export class Combat {
    * Whether she gets clear away this step: her middle off the edge of the map (any edge), no line holding her,
    * no enemy standing on her deck, and none of her people crossing between ships or on another deck (she waits for them).
    * A boat of hers already away doesn't keep her: its men pull on for wherever they were sent, and a boat that
-   * was making for her turns back for a friend (`#haven` in boarding.js).
+   * was making for her turns back for a friend (`#haven` in boarding.js). On a tow line she waits over the edge for
+   * her consort to be brought over it too, and they get away together.
    */
   #clearAway(s) {
-    if (s.lash || edgeGap(s.x, s.y) >= 0) return false;
+    if (edgeGap(s.x, s.y) >= 0 || !this.#mayLeave(s)) return false;
+    return !this.tows.some((t) => { const o = t.other(s); return o && !o.escaped && edgeGap(o.x, o.y) >= 0; });
+  }
+
+  /** Whether nothing of the fight or her people's comings and goings keeps her on the map. */
+  #mayLeave(s) {
+    if (s.lash) return false;
     for (const c of s.board.onDeck()) if (c.alive && !c.prisoner && c.team !== s.team) return false;
     return !s.board.crew.some((c) => c.alive && !c.prisoner && !c.raft && (c.crossing || (c.aboard && c.aboard !== s.board)));
   }
@@ -954,11 +985,11 @@ export class Combat {
   }
 
   /**
-   * The island's shore and its rocks are hulls that never give. A ship whose hull lies on either is put back
-   * in the water by the shortest way out, and her way into the land is taken off, all of it whatever she weighs.
+   * The solid ground behind an island's beach, and its skerries, are hulls that never give (the sand itself only
+   * drags on her: `#ground`). A ship whose hull lies on either is put back by the shortest way out, and her way into the land is taken off, all of it whatever she weighs.
    * Driven onto it (`strike`, the first touch after a while clear, closing faster than a bump) she strikes as if she
    * had rammed, or been rammed by, a hull of endless weight with that face of hers: on a rock she's holed below the
-   * waterline, on the beach she runs up the sand and only strains her seams. Grinding along it after, she's only
+   * waterline, on the land she only strains her seams. Grinding along it after, she's only
    * held off it, losing way (and her people may warp her head round: `Ship.step`, while `contacts` has 'shore').
    * Run again once the ships have been parted and hauled, with no blows (`strike` false).
    */
@@ -988,7 +1019,7 @@ export class Combat {
       if (grinding || closing < RAM.minClosing) continue;
       const half = s.plan.length / 2;
       const face = first.lx > RAM.strikerBow * s.plan.length / SHIP.length ? 'bow' : first.lx < -half * 0.75 ? 'stern' : 'side';
-      const ground = first.rock ? 'rock' : land.ground(first.x, first.y);
+      const ground = first.rock ? 'rock' : 'sand';
       const severity = (ramDamage(closing, face, true) / RAM.maxDamage) * TERRAIN.give * (ground === 'rock' ? TERRAIN.rock : TERRAIN.sand);
       const res = s.alive ? s.board.stove(first.lx, first.ly, HOLD.ramLeak * severity) : { leak: 0 };
       this.events.push({ type: 'ashore', ship: s, ground, face, severity, closing, x: first.x, y: first.y, h: 2, ...res });
@@ -998,7 +1029,7 @@ export class Combat {
   /**
    * Whether each ship's keel touches the bottom (`ship.ground`, `sounding`): the depth under her against her draught
    * (`DRAUGHT`). `Ship.step` then
-   * takes her way off and holds her (`GROUND`). Running onto it hard strains her seams; any fresh touch is an
+   * takes her way off and holds her, and other ships can hardly shift her (`GROUND`, `Ship.footing`). Running onto it hard strains her seams; any fresh touch is an
    * `aground` event.
    */
   #ground(ships) {
@@ -1042,6 +1073,7 @@ export class Combat {
   #atEdge(ships) {
     for (const s of ships) {
       if (s.escaped || edgeGap(s.x, s.y) >= 0) continue;
+      if (s.tied && s.alive && this.#mayLeave(s)) continue; // she may stand on over it to tow her consort off
       const adrift = !s.alive || !s.active;
       for (const axis of ['x', 'y']) {
         const off = Math.abs(s[axis]) - MAP.half;
@@ -1069,6 +1101,54 @@ export class Combat {
     }
   }
 
+  /**
+   * The tow lines between ships of one side (`tow.js`): each holds while either ship's captain orders it and neither
+   * is lost to their side. A ship ordered to throw one tells off a hand for it (`TOW.crew`), as she would her grapplers for an enemy:
+   * he waits at the rail where the two will lie nearest, and throws once he's stood ready there a moment, with
+   * her in reach and not passing too fast. Then it's made fast, and he goes back to his duties.
+   */
+  #tow(dt, ships) {
+    for (let i = this.tows.length - 1; i >= 0; i--) {
+      const t = this.tows[i];
+      if (t.holds && (t.a.activeOrders.tow === t.b || t.b.activeOrders.tow === t.a)) continue;
+      this.tows.splice(i, 1);
+      const at = toWorld(t.a, t.la.x, t.la.y);
+      if (![t.a, t.b].some((s) => s.sinking || s.escaped)) this.events.push({ type: 'castOff', ship: t.a, foe: t.b, x: at.x, y: at.y });
+    }
+    for (const s of ships) {
+      const o = s.activeOrders.tow;
+      if (!o || !s.alive || s.sinking || !o.alive || o.sinking || o.escaped || o.team !== s.team || this.tows.some((t) => t.joins(s, o))) {
+        this.heaving.delete(s.id);
+        continue;
+      }
+      this.#heaveLine(dt, s, o);
+    }
+    for (const s of ships) s.tied = this.tows.some((t) => t.other(s));
+    for (const t of this.tows) t.update(dt);
+  }
+
+  /** Ship `s`'s grappler, ordered to throw a line to her consort `o`: where he waits for her, and the throw. */
+  #heaveLine(dt, s, o) {
+    let h = this.heaving.get(s.id);
+    if (h?.to !== o) this.heaving.set(s.id, h = { to: o, t: 0, at: null, age: Infinity });
+    const gap = hullGap(s, o);
+    let spot = gap.dist <= GRAPPLE.reach ? gap.la : null;
+    if (!spot && (h.age += dt) >= 0.1) {
+      h.age = 0;
+      h.at = predictMeeting(s, o)?.la ?? null;
+    }
+    spot ??= h.at ?? (gap.dist <= GRAPPLE.ready ? gap.la
+      : gap.dist <= GRAPPLE.standBy ? { x: 0, y: (toLocal(s, o.x, o.y).y >= 0 ? 1 : -1) * s.plan.beam / 2 } : null);
+    if (spot) s.melee.grapple ??= { ...spot, crew: TOW.crew };
+    const men = s.board.crew.filter((c) => c.alive && !c.prisoner && !c.raft && !c.aboard && !c.fight && c.job === 'grapple');
+    const near = men.some((c) => Math.hypot(c.x - gap.la.x, c.y - gap.la.y) <= GRAPPLE.toss);
+    h.t = near || men.some((c) => c.atPost) ? h.t + dt : 0;
+    if (!near || h.t < GRAPPLE.throwTime || hindrance(s, o, gap.dist)) return;
+    this.tows.push(new Tow(s, o, gap));
+    this.heaving.delete(s.id);
+    this.events.push({ type: 'tow', ship: s, to: o, x: (gap.pa.x + gap.pb.x) / 2, y: (gap.pa.y + gap.pb.y) / 2 });
+  }
+
   /** Hull-on-hull contacts: separate the ships and work out ram damage. */
   #collisions(ships) {
     for (let i = 0; i < ships.length; i++) {
@@ -1085,6 +1165,8 @@ export class Combat {
           b.contacts.set(a.id, 0.8);
         }
         if (!hullOverlap(a, b)) continue;
+        // On a tow line their people fend off: hulls that do meet are only parted (`#keepApart`).
+        if (this.tows.some((t) => t.joins(a, b))) continue;
         // The corner of one hull driven into the other, if there is one: that makes a blow.
         const c = hullContact(a, b);
         parted(a, b);
@@ -1107,7 +1189,12 @@ export class Combat {
         if (closing < RAM.minClosing) continue;
 
         const face = edgeFace(c.struck, c.edge);
-        const prow = c.point.lx > RAM.strikerBow * c.striker.plan.length / SHIP.length;
+        // Hulls lying side by side, or nearly, only grind along each other, however they come together: it takes
+        // a hull driven in at an angle (`RAM.bite`) to stove one in, and her bow to ram.
+        const bite = Math.sin(RAM.bite);
+        const square = (s) => Math.abs(s.forward.x * normal.x + s.forward.y * normal.y) >= bite;
+        const prow = square(striker) && c.point.lx > RAM.strikerBow * c.striker.plan.length / SHIP.length;
+        const holes = square(striker) || square(struck);
         const x = c.point.x;
         const y = c.point.y;
 
@@ -1140,7 +1227,7 @@ export class Combat {
           for (const s of [struck, striker]) {
             if (!s.alive) continue;
             const at = toLocal(s, x, y);
-            const res = s.board.stove(at.x, at.y, HOLD.ramLeak * (s === struck ? severity : recoil) * 0.3);
+            const res = s.board.stove(at.x, at.y, holes ? HOLD.ramLeak * (s === struck ? severity : recoil) * 0.3 : 0);
             this.events.push({ type: 'hit', ship: s, by: s === struck ? striker : struck, face: 'side', x, y, h: 3, scrape: true, vx: 0, vy: 0, ...res });
           }
         }

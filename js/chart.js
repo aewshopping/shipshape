@@ -30,8 +30,9 @@ const KEEL = [-0.45, -0.22, 0, 0.22, 0.45];
  * banks (an `Island` or `Archipelago`), by the depth under points along her keel and any rock awash under her hull.
  * Null afloat; else the place she's driven deepest onto it, `{ over, x, y, lx, ly, bottom }` (`bottom` 'sand' or
  * 'rock'), with `share`, how far onto it she's driven along her whole keel against her draught (what holds her),
- * `grip`, the same with the rocks (what stops her), and `ahead`, whether the water deepens ahead of her stem so she
- * may work off that way.
+ * `grip`, the same with the rocks (what drags on her), `bite`, how shoal it is where she's worst on it (0 as she first
+ * touches, 1 at the water's edge), `dry`, whether any of her hull is up on dry sand, and `ahead`, whether the water
+ * deepens ahead of her stem so she may work off that way.
  */
 export function sounding(land, ship, draught) {
   const fx = Math.cos(ship.heading), fy = Math.sin(ship.heading), L = ship.plan.length;
@@ -54,13 +55,34 @@ export function sounding(land, ship, draught) {
     rocks += over;
     if (!worst || over > worst.over) worst = { over, lx: r.lx, ly: r.ly, x: r.x, y: r.y, bottom: 'rock' };
   }
+  // The dry beach, which her stem or her side may run up onto before her keel does.
+  let dry = false;
+  if (land.clearance(ship.x, ship.y) <= ship.plan.radius + TERRAIN.field * 2) {
+    for (const p of alongHull(hullPolygon(ship))) {
+      const over = draught - land.depth(p.x, p.y);
+      if (over <= draught) continue;
+      dry = true;
+      if (!worst || over > worst.over) worst = { over, lx: p.lx, ly: p.ly, x: p.x, y: p.y, bottom: null };
+    }
+  }
   if (!worst) return null;
   worst.share = Math.min(1, on / (KEEL.length * draught));
   worst.grip = Math.min(1, (on + rocks) / (KEEL.length * draught));
+  worst.bite = Math.min(1, worst.over / draught);
+  worst.dry = dry;
   worst.bottom ??= land.bottom(worst.x, worst.y);
   const stem = L / 2, look = stem + GROUND.look;
   worst.ahead = floorAt(land, ship.x + fx * look, ship.y + fy * look) > floorAt(land, ship.x + fx * stem, ship.y + fy * stem);
   return worst;
+}
+
+/** Each corner of a hull's outline and the middle of each side, with their places in her own frame. */
+function* alongHull(poly) {
+  for (let k = 0; k < poly.length; k++) {
+    const a = poly[k], b = poly[(k + 1) % poly.length];
+    yield a;
+    yield { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, lx: (a.lx + b.lx) / 2, ly: (a.ly + b.ly) / 2 };
+  }
 }
 
 /** How deep the water is at a world point, a rock standing there counted: shoaling to nothing toward its middle. */
@@ -899,9 +921,10 @@ export class Island {
   /**
    * What the bottom is at a world point, for a keel that touches it: 'rock' on the reef where the coral grows thick
    * (as thick as where the rocks awash stand out of it) and on the rock shelving round a skerry (`TERRAIN.skerryFoot`
-   * of its size), else 'sand'.
+   * of its size), else 'sand', as the dry beach always is.
    */
   bottom(x, y) {
+    if (this.height(x, y) > 0) return 'sand';
     const lx = x - this.dx, ly = y - this.dy;
     if (this.survey.coral(lx, ly) >= this.survey.recipe.awash.coral) return 'rock';
     const ci = Math.floor(lx / ROCK_CELL), cj = Math.floor(ly / ROCK_CELL);
@@ -1005,12 +1028,12 @@ export class Island {
   }
 
   /**
-   * How far a world point lies inside the land, and which way is open water: `{ depth, nx, ny }`, or null in the
-   * water. The depth is the height over the chart's slope there (how far to the waterline, near enough), and the
-   * way out runs down the slope.
+   * How far a world point lies inside the solid land, behind the beach (`TERRAIN.grassFrom`), and which way is open
+   * water: `{ depth, nx, ny }`, or null in the water or on the sand, which a hull runs up onto (`sounding`). The depth
+   * is the height over the chart's slope there (how far to the sand, near enough), and the way out runs down the slope.
    */
   inside(x, y) {
-    const h = this.height(x, y);
+    const h = this.height(x, y) - TERRAIN.grassFrom;
     if (h <= 0) return null;
     const gx = (this.height(x + 1, y) - this.height(x - 1, y)) / 2, gy = (this.height(x, y + 1) - this.height(x, y - 1)) / 2;
     const g = Math.hypot(gx, gy);
@@ -1019,7 +1042,7 @@ export class Island {
   }
 
   /**
-   * Where a ship's hull lies on the land or rocks: each place she's on, `{ x, y, lx, ly, depth, nx, ny, rock }`
+   * Where a ship's hull lies on the solid land behind the beach, or on rocks: each place she's on, `{ x, y, lx, ly, depth, nx, ny, rock }`
    * (`lx`, `ly` in her own frame; `nx`, `ny` the way she must go to come clear of it). On the land it's the one
    * corner, or middle of a side, of her outline driven furthest in; each rock is a round stone, however small, found
    * against the whole of her outline. Empty when she's clear.
@@ -1029,12 +1052,9 @@ export class Island {
     const poly = hullPolygon(ship);
     const out = [];
     let shore = null;
-    for (let k = 0; k < poly.length; k++) {
-      const a = poly[k], b = poly[(k + 1) % poly.length];
-      for (const p of [a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, lx: (a.lx + b.lx) / 2, ly: (a.ly + b.ly) / 2 }]) {
-        const i = this.inside(p.x, p.y);
-        if (i && (!shore || i.depth > shore.depth)) shore = { ...i, x: p.x, y: p.y, lx: p.lx, ly: p.ly, rock: false };
-      }
+    for (const p of alongHull(poly)) {
+      const i = this.inside(p.x, p.y);
+      if (i && (!shore || i.depth > shore.depth)) shore = { ...i, x: p.x, y: p.y, lx: p.lx, ly: p.ly, rock: false };
     }
     if (shore) out.push(shore);
     const lx = ship.x - this.dx, ly = ship.y - this.dy, reach = ship.plan.radius + 6;

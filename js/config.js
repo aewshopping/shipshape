@@ -29,15 +29,14 @@ export const atPace = (v) => v * PACE.speed / 25;
 /**
  * How deep a ship lies in the water, in the chart's depth (0 at the waterline; an island's bank shelves to about 0.38
  * where the open sea begins). Every hull draws one of three classes, always, whatever she carries or has heaved over,
- * so each line painted on a bank means one thing: a ship of this class grounds here. Her hold full, she settles
- * instead of sinking inside the next line out: the next class's draught, or for the deepest, anywhere on the bank
- * (`bank`, where its bands begin).
+ * so each line painted on a bank means one thing: a ship of this class grounds here, and with her hold full settles
+ * here instead of sinking. `bank` is only where the painted bands begin.
  */
 export const DRAUGHT = Object.freeze({
   shallow: 0.04,        // a rowing boat, gunboat or galley
   middling: 0.1,        // a sloop, brig, trawler or fluyt (built flat for shoal waters)
   deep: 0.18,           // a frigate or ship of the line
-  bank: 0.36,           // where the bank's painted bands begin: the outermost line
+  bank: 0.36,           // where the bank's painted bands begin: only for the look of it
 });
 
 /**
@@ -46,7 +45,14 @@ export const DRAUGHT = Object.freeze({
  * share, never below `least`): lightening her (guns over, the hold pumped) brings her up, and so frees her sooner.
  */
 export const GROUND = Object.freeze({
-  brake: Object.freeze({ sand: 20, rock: 400 }), // speed lost a second for each share of her draught she's on it
+  touch: Object.freeze({ sand: 9, rock: 60 }),   // speed lost a second with any of her keel on it at all: enough to bring her up...
+  brake: Object.freeze({ sand: 40, rock: 400 }), // ...within a turn or so, and this much more for each share of her draught she's on it
+  shoal: Object.freeze({ sand: 90, rock: 400 }), // ...and this much more by the square of how shoal it is where she's worst
+                        // on it (0 as she first touches, 1 at the water's edge): the shallower, the harder it drags
+  dry: 500,             // ...and with any of her hull up on dry sand, this besides: she sticks within a unit or so
+  stuck: 0.5,           // ...and at least this much of her freedom to work off is gone
+  hold: 100,            // on the bottom she moves for another ship's blow, line or shove as if she weighed this many times as much:
+                        // hardly at all, so nobody can shove or tow her over it
   least: Object.freeze({ sand: 0.25, rock: 0.1 }), // her freedom, however far on she's driven
   creep: 3,             // units a second she works off toward deeper water at, free...
   warp: 1,              // ...and the share of her slowest turning she warps her head round at, free
@@ -54,7 +60,7 @@ export const GROUND = Object.freeze({
   oars: 2,              // a ship that turns on her oars backs water and pushes off: this much freer
   hurt: 10,             // units a second: running onto sand faster than this strains her seams...
   sand: 0.1,            // ...opening this share of a ram's leak at full speed
-  pushDrag: 4,          // a shove dies away this fast a second while she's on the bottom
+  pushDrag: 12,         // a shove dies away this fast a second while she's on the bottom
   refloat: 0.9,         // settled, she floats again once pumped down to this share of her hold
 });
 
@@ -659,12 +665,16 @@ export const FIRE = Object.freeze({
 export const BLAST = Object.freeze({
   size: 0.35,           // the power of her weight against a frigate's that the explosion's size goes by
   survivors: 0.12,      // share of the men on her deck who live through it, to be picked up on a raft
-  debris: 62,           // units from her middle that burning wreckage falls
-  light: 0.075,         // chance that a square of deck near its middle is set alight by it, falling away...
+  debris: 62,           // units from her middle that burning wreckage falls: it's flung nearly as far from a small ship, so
+  wide: 0.4,            // ...it goes by this power of the explosion's size, for any smaller than a frigate's (`debrisReach`)
+  light: 0.12,          // chance that a square of deck near its middle is set alight by it, falling away...
   fade: 1.6,            // ...to nothing at the edge, by this power of the share of the way there left
   ram: 16,              // units from her side within which the blast stoves in another ship as a ram from her would...
   blow: 0.7,            // ...as hard, close alongside, as this share of a full-speed ram square into her side
   shove: 7,             // units a second a ship of her own weight alongside is flung away
+  // Men it kills outright on any deck or boat near her: each [units from her side, chance] in turn, for a frigate's
+  // explosion; the distances go by its size.
+  kill: Object.freeze([Object.freeze([5, 0.5]), Object.freeze([11, 0.25]), Object.freeze([18, 0.1])]),
 });
 
 /** A captain's order to scuttle his own ship: her sea cocks opened. */
@@ -813,6 +823,8 @@ export const RAM = {
   exponent: 1.6,
   minClosing: atPace(2), // slower than this is just a bump
   face: { side: 1.0, stern: 1.1, bow: 0.35 },
+  bite: 25 * DEG,       // a hull driven at a flatter angle than this to the side it meets (two ships side by side, whichever
+                        // way they head) only grinds along it, and holes nobody
   strikerBow: 8,        // a striking point further forward than this (local x) counts as the prow
   scrapeMult: 0.12,     // a hull side or stern striking something is only a scrape
   rammerShare: 0.12,    // fraction of the damage the rammer's own bow takes
@@ -876,6 +888,34 @@ export const GRAPPLE = Object.freeze({
 });
 
 /**
+ * A tow line between two ships of one side (`tow.js`), thrown as the irons are (`GRAPPLE.reach`, `maxRelSpeed`,
+ * `throwTime`), and giving to each ship as a grappling line does (`sideGive`, `maxSwing`).
+ * Try changes to it on the test bench, lab/towing.html.
+ */
+export const TOW = Object.freeze({
+  crew: 1,              // hands told off to throw it: a consort's people catch it and make it fast, so it wants no more
+  least: 6,             // the shortest line: thrown closer than this, there's some slack in it
+  most: 60,             // the longest it can be veered to
+  veer: 3,              // units a second it's paid out or hauled in, when a different length is wanted
+  stretch: 2,           // units it gives as it comes taut...
+  snatch: 14,           // ...taking this much off the speed they part at, each second; past that it holds hard
+  recover: 1,           // units a second it draws them back to its length once stretched
+  ease: 0.4,            // held back by a line, her sails win back this share a second of the way it costs her
+  water: 0.12,          // drawn along by one, she loses only this share of her way a second, however short of sail...
+  astern: 0.45,         // ...but dragged stern first she loses this much of it, so she's hard to move that way and soon stops
+  swing: 0.5,           // how readily it turns her, of a free plank's give
+  swingDrag: 0.8,       // share a second of her swinging that the water stops
+  aground: 8,           // on the bottom she drags as if this many times heavier besides, for all her keel on it
+  drag: Object.freeze({ sand: 2, rock: 5 }), // ...and the bottom takes this share a second of what way she's drawn at, more the further on she is
+  settled: 1000,        // ...and settled there, she can't be stirred
+  fend: 3,              // hull to hull, how near they come before the hands at the rails fend off...
+  sheer: 0.5,           // ...how readily they sheer off sideways, against how readily fore and aft...
+  offing: 2,            // ...units a second they try to part them at, close to...
+  shove: 9,             // ...units a second, each second, they can take off a ship coming in
+  bump: 0.4,            // nearer than this the hulls bump, and stop dead against each other
+});
+
+/**
  * Boarding and hand-to-hand fighting. Each fight is one man against one: an
  * even chance, with each man's strength multiplied by what applies to him.
  */
@@ -924,6 +964,7 @@ export const TRANSFER = Object.freeze({
   boatLength: 7,        // her length, bow to stern
   boatBeam: 2.6,        // and her beam
   boatHeight: 1.4,      // shot lower than this over the water strikes her
+  besideGap: 0.5,       // units of water between her side and a boat lying alongside, or one that ships are passing
   arrive: 2,            // a boat this near a ship's hull comes alongside her
   strokes: 2.4,         // strokes of her oars a second, pulling hard (for the drawing: her speed is boatSpeed)
   // What shot does to a boat. A round shot stoves her in; chain shot (made for the rigging) seldom finds
@@ -955,13 +996,14 @@ export const knotsOf = (v) => (v < 0.05 ? 0 : Math.max(1, Math.round(v / KNOT)))
  * Fleets in line ahead. A captain may form two or more of his ships into a
  * fleet under one of them, her flagship: each of the others keeps station in
  * a line astern of her, sailing the very track she sailed and putting her helm
- * over where the flagship put hers. Each keeps half her own length of water
+ * over where the flagship put hers. Each keeps a quarter of her own length of water
  * between her bow and the stern of the ship ahead. A ship not yet in the line
  * sails for her place in it (her station, at the end of the turn), comes up to
  * it, stops there and swings round to the line's heading, then follows on.
  */
 export const FLEET = Object.freeze({
-  gap: 0.5,             // water between a ship's bow and the stern of the ship ahead, in lengths of her own
+  gap: 0.25,            // water between a ship's bow and the stern of the ship ahead, in lengths of her own...
+  gapLeast: 6,          // ...but never less than this (units): the smallest hulls would run aboard each other as they turned
   trailStep: 1,         // units: how often the flagship's wake is marked, for the line to follow
   look: 6,              // units ahead along the track a follower's helmsman steers for, at least...
   lookTime: 0.5,        // ...or this many seconds of her way, if that's further
@@ -1038,11 +1080,11 @@ export const TERRAIN = Object.freeze({
   give: 2,              // how readily a hull gives to the land: twice what she gives to an equal ship (`giveTo`), as
                         // to a hull of endless weight, so she takes the whole blow herself
   rock: 1,              // share of that blow that holes her on a rock or a skerry...
-  sand: 0.2,            // ...and on the beach, where she drives up onto the sand and only strains her seams
+  sand: 0.2,            // ...and on the solid ground behind the beach (the sand itself only holds her: `GROUND.dry`)
   beach: 1.2,           // units: how high the beach stands over the water, for shot (a ball skims over it)...
   wood: 9,              // ...and the jungle and the high ground behind it, the trees' height (it stops a ball)
   woodFrom: 0.15,       // the chart's height where the jungle begins behind the beach
-  grassFrom: 0.1,       // ...and where the sand gives way to grass (a ball there throws up earth, not sand)
+  grassFrom: 0.1,       // ...and where the sand gives way to grass (a ball there throws up earth, not sand), solid to a hull
   skerryFoot: 2.5,      // a skerry's foot: the rock shelving round it, out to this many times its size, is a rock bottom
   lineStep: 3,          // units between the points a gun captain looks along his line of fire for land in the way
   field: 4,             // units a side of the cells of the chart's distance-to-land field (the AI's sea room)

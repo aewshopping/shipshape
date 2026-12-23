@@ -5,11 +5,16 @@ import { paintPlank } from './titleArt.js';
 import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND, ISLAND, DIE, windArrow } from './icons.js';
 import { HULLS } from './config.js';
 import { showShips } from './picker.js';
+import { showReport } from './report.js';
 
 const $ = (sel) => document.querySelector(sel);
 
 /** The most ships a side's card shows as tabs; a bigger squadron's card shows the ship on show and a list. */
 const TABS_SHOWN = 4;
+
+/** What the Grapple button does, while there's no tow line for it to cast off. */
+const TARGET_TITLE = 'Choose an enemy for her guns to fire on first (M)';
+const GRAPPLE_TITLE = 'Grapple an enemy when in reach, or tap a ship of yours to tow (G)';
 
 /**
  * A squadron in a few words, by its kinds of ship, the commonest first: "a frigate", "2 frigates, a sloop".
@@ -45,6 +50,7 @@ export class UI {
     this.boardBtn = $('#btn-board');
     this.surrenderBtn = $('#btn-surrender');
     this.transferBtn = $('#btn-transfer');
+    this.targetBtn = $('#btn-target');
     this.ordersBtn = $('#btn-orders');
     this.orderSet = $('#order-set');
     this.ordersBtn.querySelector('.trumpet-ico').innerHTML = TRUMPET;
@@ -527,6 +533,9 @@ export class UI {
   onTransfer(cb) {
     this.transferBtn.addEventListener('click', cb);
   }
+  onTarget(cb) {
+    this.targetBtn.addEventListener('click', cb);
+  }
 
   /** Show or hide the crew orders (the speaking trumpet): `open` true or false, or flip them. */
   toggleOrderSet(open = this.orderSet.classList.contains('hidden')) {
@@ -586,31 +595,44 @@ export class UI {
   }
 
   /**
-   * The crew orders: grapple, board or defend (only while she's in a grapple,
+   * The crew orders: grapple (`tow`: it's one of her own side she's to throw a line to, or has one to already), board or defend (only while she's in a grapple,
    * `grappled`), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
-   * turn; `picking`: choosing the ship to send them to). A gold dot on the
+   * turn; `picking`: choosing the ship to send them to), and target (only where there's a choice of enemies, `markable`; `marked`:
+   * the name of the one to be fired on first, if any; `marking`: choosing her). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
-  setBoarding({ grapple, board, ending = null, enabled, grappled = true, transfers = 0, picking = false }) {
+  setBoarding({ grapple, tow = false, board, ending = null, enabled, grappled = true, transfers = 0, picking = false, markable = false, marking = false, marked = null }) {
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled;
     this.surrenderBtn.disabled = !enabled;
     this.transferBtn.disabled = !enabled;
     this.boardBtn.classList.toggle('hidden', !grappled);
+    this.targetBtn.disabled = !enabled;
+    this.targetBtn.classList.toggle('hidden', !markable);
+    this.targetBtn.classList.toggle('on', marking || !!marked);
+    this.targetBtn.setAttribute('aria-pressed', String(marking || !!marked));
+    const mark = marked ? `Firing on ${marked} first: tap to fire at will (M)` : TARGET_TITLE;
+    if (this.targetBtn.title !== mark) this.targetBtn.title = mark;
     const on = picking || transfers > 0;
     this.transferBtn.classList.toggle('on', on);
     this.transferBtn.setAttribute('aria-pressed', String(on));
     const tw = this.transferBtn.querySelector('.order-word');
     const tt = picking ? 'Tap ship' : transfers ? `${transfers} to go` : 'Transfer';
     if (tw.textContent !== tt) tw.textContent = tt;
-    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || (grappled && board) || ending || transfers || picking));
+    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || tow || (grappled && board) || ending || transfers || picking || (markable && (marking || marked))));
     this.surrenderBtn.classList.toggle('on', !!ending);
     this.surrenderBtn.setAttribute('aria-pressed', String(!!ending));
     const sw = this.surrenderBtn.querySelector('.order-word');
     const st = { surrender: 'Striking', scuttle: 'Scuttle', burn: 'Burn' }[ending] ?? 'Strike';
     if (sw.textContent !== st) sw.textContent = st;
-    this.grappleBtn.classList.toggle('on', grapple);
-    this.grappleBtn.setAttribute('aria-pressed', String(grapple));
+    this.grappleBtn.classList.toggle('on', grapple || tow);
+    this.grappleBtn.setAttribute('aria-pressed', String(grapple || tow));
+    const gw = this.grappleBtn.querySelector('.order-word');
+    const gt = tow ? 'Tow' : 'Grapple';
+    if (gw.textContent !== gt) {
+      gw.textContent = gt;
+      this.grappleBtn.title = tow ? 'Cast off the tow line (G)' : GRAPPLE_TITLE;
+    }
     this.boardBtn.classList.toggle('on', board);
     this.boardBtn.setAttribute('aria-pressed', String(board));
     const word = this.boardBtn.querySelector('.order-word');
@@ -637,12 +659,13 @@ export class UI {
     this.viewBtn.title = `${text} (V)`;
   }
 
-  /** The watch speed on its button: ½×, 1× or 2×. */
-  setSpeed(speed) {
-    const text = `${speed === 0.5 ? '½' : speed}×`;
+  /** The watch speed on its button: ½×, 1× or 2×; or, `runOn`, >>, for turns that follow one another without a stop. */
+  setSpeed(speed, runOn = false) {
+    const pace = `${speed === 0.5 ? '½' : speed}×`;
+    const text = runOn ? '>>' : pace;
     const word = this.speedBtn.querySelector('.speed-word');
     if (word.textContent !== text) word.textContent = text;
-    this.speedBtn.setAttribute('aria-label', `Watch speed ${text}: tap to change`);
+    this.speedBtn.setAttribute('aria-label', runOn ? `Run on, at ${pace}: tap to change` : `Watch speed ${text}: tap to change`);
   }
 
   /** Tap a ship's card to see her condition. */
@@ -765,34 +788,18 @@ export class UI {
   setGo({ enabled, label, progress = 0, sailing = false }) {
     this.go.disabled = !enabled;
     this.go.classList.toggle('sailing', sailing);
-    if (label) this.goLabel.textContent = label;
+    if (label && this.goLabel.textContent !== label) {
+      this.goLabel.textContent = label;
+      this.go.classList.toggle('wordy', label.length > 12); // two lines, in smaller letters
+    }
     this.goProgress.style.width = `${progress * 100}%`;
   }
 
 
   hideOverlay() { this.overlay.classList.add('hidden'); }
 
-  /**
-   * The end of a battle. `title`/`text`/`cls` say how it went; `lines` are
-   * extra lines (crew left, prizes kept, the score so far). Sail Again replays
-   * the same mode; Menu goes back to the start screen.
-   */
-  showResult({ title, text, cls, lines = [] }, onAgain, onMenu) {
-    const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-    this.overlay.innerHTML = `
-      <div class="panel result-${cls}">
-        <h2>${esc(title)}</h2>
-        <p class="subtitle">${esc(text)}</p>
-        ${lines.map((l) => `<p class="subtitle">${esc(l)}</p>`).join('')}
-        <div class="btn-row">
-          <button class="btn again" type="button">Sail Again</button>
-          <button class="btn alt menu" type="button">Menu</button>
-        </div>
-      </div>`;
-    this.overlay.classList.remove('hidden', 'curtain', 'start');
-    this.overlay.querySelector('.again').addEventListener('click', onAgain, { once: true });
-    this.overlay.querySelector('.menu').addEventListener('click', onMenu, { once: true });
-  }
+  /** The end of a battle: its report (`report.js`). Sail Again replays the same mode; Menu goes back to the start screen. */
+  showResult(report, onAgain, onMenu) { showReport(this.overlay, report, onAgain, onMenu); }
 
   /**
    * The sheet at the foot of the screen, in place of the buttons, for sending

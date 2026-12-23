@@ -4,7 +4,7 @@
 // A fleet (a `Line`) is a flagship and the ships that follow her, one astern
 // of another. The flagship's captain plots her course as any other; each ship
 // astern of her sails the very track the flagship sailed (her wake, `trail`),
-// putting her helm over where the flagship put hers, half her own length of
+// putting her helm over where the flagship put hers, a quarter of her own length of
 // water between her bow and the stern of the ship ahead. A ship that isn't in
 // her station yet (the fleet just formed, or she was pushed out of it) sails
 // for it: for where her station will be at the end of the turn. Once her
@@ -12,19 +12,19 @@
 // the line's heading; from the next turn she follows on.
 
 import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
-import { commandFromUV, commandToward, followPath, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose } from './movement.js';
+import { commandFromUV, commandToward, followPath, holdSpeedU, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose, windowOn } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
 import { sounding } from './chart.js';
 import { clamp, clamp01, lerp, wrapAngle } from './util.js';
 
 /**
  * How far astern of the ship ahead, centre to centre along the line, `ship`
- * keeps her station: the stern of the one ahead, half `ship`'s own length of
- * open water, then `ship`'s bow.
+ * keeps her station: the stern of the one ahead, a quarter of `ship`'s own length of
+ * open water (or FLEET.gapLeast, if that's more), then `ship`'s bow.
  */
 export function stationGap(ship) {
   const { length, lines } = ship.plan;
-  return -lines.stern + FLEET.gap * length + lines.stem;
+  return -lines.stern + Math.max(FLEET.gapLeast, FLEET.gap * length) + lines.stem;
 }
 
 /** Add a point to the end of a line on the sea, with its distance along it. */
@@ -255,8 +255,10 @@ export class Line {
    * no faster than FLEET.formPace, so they can come up with her.
    */
   pace(heading = null) {
+    // A ship in tow goes as fast as she's drawn, so she holds nobody back for want of canvas.
+    const ships = this.ships.filter((s) => !s.tied || s === this.flag);
     // Against the wind, on the heading she'll end on: the slowest on it sets the pace.
-    let v = Math.min(...this.ships.map((s) => (s.topSpeedAt ? s.topSpeedAt(heading) : (s.stats ?? SHIP).maxSpeed)));
+    let v = Math.min(...ships.map((s) => (s.topSpeedAt ? s.topSpeedAt(heading) : (s.stats ?? SHIP).maxSpeed)));
     if (this.forming) v = Math.min(v, FLEET.formPace);
     return v;
   }
@@ -272,7 +274,7 @@ export class Line {
     if (cmd.path) return false;
     const pace = this.pace(f.wind == null ? null : f.heading + cmd.turn);
     if (cmd.v1 <= pace + 1e-6) return false;
-    const w = speedWindow(f);
+    const w = windowOn(f, f.heading + cmd.turn);
     const u = w.hi > w.lo ? clamp01((pace - w.lo) / (w.hi - w.lo)) : 0;
     f.command = commandFromUV(Math.min(cmd.u ?? 1, u), cmd.v ?? 0, f);
     return true;
@@ -305,6 +307,11 @@ export class Line {
     const others = [f];
     this.ships.forEach((ship, k) => {
       if (ship.alive) ship.command = this.#station(ship, pts, now - depths[k], end - depths[k], way, others);
+      // Her wheel smashed, she can't follow: she runs straight on, out of the line.
+      if (ship.alive && !ship.steers) {
+        ship.pressing = false;
+        ship.command = commandFromUV(holdSpeedU(ship), 0, ship);
+      }
       others.push(ship);
     });
   }
@@ -338,7 +345,7 @@ export class Line {
     const depths = Line.depths(this.ships);
     const laid = [];
     this.ships.forEach((ship, k) => {
-      if (ship.inLine || !ship.alive || ship.lash || ship.sinking) return;
+      if (ship.inLine || !ship.alive || ship.lash || ship.tied || ship.sinking) return;
       const at = trackPose({ pts }, now - depths[k]);
       if (Math.hypot(at.x - ship.x, at.y - ship.y) > FLEET.snap) return;
       if (Math.abs(wrapAngle(at.heading - ship.heading)) > FLEET.snapHeading) return;
@@ -388,7 +395,8 @@ function follow(ship, pts, from, at, way) {
   if (ship.wind != null && ship.topSpeedAt) {
     // No more way than she can make on the heading the line leads her to.
     const end = trackPose(track, ((v0 + v1) / 2) * TURN_TIME).heading;
-    v1 = Math.min(v1, Math.max(w.lo, ship.topSpeedAt(end) * (ship.pressing ? FLEET.press : 1)));
+    const into = windowOn(ship, end);
+    v1 = clamp(v1, into.lo, into.hi);
   }
   const cmd = { v0, v1, track };
   cmd.path = followPath(ship.pose, cmd, steerFactor(ship), ship.stats ?? SHIP);

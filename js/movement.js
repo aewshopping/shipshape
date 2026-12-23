@@ -102,6 +102,18 @@ export function speedWindow(ship) {
 }
 
 /**
+ * The same, for a turn that ends heading `heading` with the wind she has (`ship.wind`): she can't make the way
+ * there that she would on another heading, so the most she may end at is held to what she can make on it (carrying
+ * her way through the eye of the wind as she goes about). Her sails aback take way off her too: the least comes down
+ * by as much, so she has the same choice of speeds into the wind as off it, down to a stop.
+ */
+export function windowOn(ship, heading, w = speedWindow(ship)) {
+  if (ship.wind == null || !ship.topSpeedAt) return w;
+  const hi = Math.min(w.hi, Math.max(w.lo, ship.topSpeedAt(heading) * (ship.pressing ? FLEET.press : 1)));
+  return hi < w.hi ? { ...w, lo: Math.max(0, w.lo - (w.hi - hi)), hi } : w;
+}
+
+/**
  * Build a command from normalised controls: u in [0,1] picks the end speed
  * within the ship's window, v in [-1,1] picks the turn.
  */
@@ -109,28 +121,23 @@ export function commandFromUV(u, v, ship) {
   const st = ship.stats || SHIP;
   const w = speedWindow(ship);
   u = clamp01(u);
-  v = Math.max(-1, Math.min(1, v));
+  v = ship.steers === false ? 0 : Math.max(-1, Math.min(1, v)); // her wheel smashed, she only runs straight on
   let v1 = lerp(w.lo, w.hi, u);
   const pivot = pivots(ship);
   const most = (v1) => maxTurnFor((w.v0 + v1) / 2, st, pivot) * steerFactor(ship);
   let turn = v * most(v1);
-  if (ship.wind != null && ship.topSpeedAt) {
-    // Into the wind she can't make the way she would on another heading: her speed at the end of the turn is
-    // held to what she can make on the heading she ends on (carrying her way through the eye of the wind as she
-    // goes about). Her turning then follows from the slower speed.
-    const press = ship.pressing ? FLEET.press : 1;
-    const hi = Math.min(w.hi, Math.max(w.lo, ship.topSpeedAt(ship.heading + turn) * press));
-    if (hi < w.hi) {
-      v1 = lerp(w.lo, hi, u);
-      turn = v * most(v1);
-    }
+  const into = windowOn(ship, ship.heading + turn, w);
+  if (into.hi < w.hi) {
+    // Into the wind she's slower (`windowOn`), and her turning follows from the slower speed.
+    v1 = lerp(into.lo, into.hi, u);
+    turn = v * most(v1);
   }
   return pivot ? { v0: w.v0, v1, turn, u, v, pivot } : { v0: w.v0, v1, turn, u, v };
 }
 
 /** u value that keeps the current speed (or as close as allowed). */
 export function holdSpeedU(ship) {
-  const w = speedWindow(ship);
+  const w = windowOn(ship, ship.heading);
   return w.hi > w.lo ? clamp01((w.v0 - w.lo) / (w.hi - w.lo)) : 0.5;
 }
 

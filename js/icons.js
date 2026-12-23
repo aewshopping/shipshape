@@ -182,6 +182,37 @@ export const LEAK = (() => {
   return paint(16, 16, brass(inside, { shade: (x, y) => x + y > 18 }, WATER), gleam);
 })();
 
+/**
+ * A leak being plugged, by how much water it lets in: a sprung plank in her side with the sea dribbling, spouting or
+ * bursting in through it, and lying the deeper beneath. Least first.
+ */
+export const LEAKS = [[1, 4, 1], [2.6, 7, 2], [5.4, 11, 4]].map(([wide, reach, pool]) => {
+  const y0 = 5.5; // the middle of the hole
+  const planks = (x, y) => (x > 3 ? null : x === 3 ? WOOD.out : y % 5 === 0 ? WOOD.deep : x === 0 ? WOOD.shade : WOOD.body);
+  // The jet: out through the hole and over, falling as far off as it's thrown.
+  const across = (x, y) => {
+    const px = x + 0.5 - 3;
+    if (px < -1.6 || px > reach + wide / 2) return null;
+    let near = Infinity;
+    for (let t = -1.6; t <= reach; t += 0.2) {
+      const fall = t > 0 ? (t / reach) ** 2 * (16 - y0) : 0;
+      near = Math.min(near, Math.hypot(px - t, y + 0.5 - y0 - fall));
+    }
+    return near <= wide / 2 ? near / (wide / 2) : null;
+  };
+  const jet = (x, y) => {
+    const a = across(x, y);
+    if (a === null) return null;
+    // Lit along its upper side, where the sun catches it.
+    if (wide < 2) return WATER.body;
+    return across(x, y - 1) === null ? WATER.lit : a > 0.55 ? WATER.shade : WATER.body;
+  };
+  const water = (x, y) => (x < 4 || y < 16 - pool ? null : y === 16 - pool ? WATER.lit : WATER.shade);
+  // Drops flung up where a big one lands.
+  const spray = wide > 5 ? cells([[8, 9], [6, 10], [5, 8], [15, 3], [14, 1]], WATER.lit) : () => null;
+  return paint(16, 16, water, planks, jet, spray);
+});
+
 /** A pump: the timber case, its brake (the handle the hands heave on) across the top, and water running from the spout. */
 export const PUMP = (() => {
   const body = (x, y) => x >= 5 && x <= 10 && y >= 5 && y <= 14;
@@ -260,6 +291,23 @@ export const AXE = paint(16, 16, rows([
   '..o.............',
   '................',
 ], { o: IRON.out, d: IRON.dark, b: IRON.body, s: IRON.shine, w: WOOD.body }));
+
+/** A gravestone, a stone cross on its mound: a man who didn't live to see the end of the battle. */
+export const GRAVE = paint(11, 13, rows([
+  '....ooo....',
+  '....osb....',
+  '....osb....',
+  '.ooosbbooo.',
+  '.osssbbbbd.',
+  '.odddbbddd.',
+  '....sbd....',
+  '....sbd....',
+  '....sbd....',
+  '....sbd....',
+  '..ggsbdgg..',
+  '.gGgGgGgGg.',
+  'GGGGGGGGGGG',
+], { o: '#dfe7ea', s: '#f6fafb', b: '#b9c5cb', d: '#7d8c95', g: '#6fae4a', G: '#3f7a35' }));
 
 /** A jury mast being stepped: a short spar fished to the splintered stump with lashings, a small sail on its yard. */
 export const JURY_MAST = paint(16, 16, rows([

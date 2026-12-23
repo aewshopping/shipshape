@@ -20,6 +20,12 @@ export const STUCK = Object.freeze({ stuck: true });
 /** How hard a ship's magazine goes up, against a frigate's as built. */
 export const burst = (ship) => Math.max(0.3, (ship.built?.mass ?? 1) ** BLAST.size);
 
+/** How far from her middle her burning wreckage falls, in units. */
+export const debrisReach = (ship) => {
+  const size = burst(ship);
+  return BLAST.debris * Math.max(size, size ** BLAST.wide);
+};
+
 /** What the water in her does to the spread of a fire, as a share of its rate, her hold `flood` full. */
 export function damped(flood) {
   for (const [from, rate] of FIRE.flood) if (flood >= from) return rate;

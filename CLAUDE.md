@@ -37,8 +37,8 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -77,7 +77,8 @@ code is expected to match it.
 * **The helm is a duty.** A ship turns only while `board.helmed` (someone is at the wheel, `board.helm.hand`, or
   she has none, `plan.wheel` false: an open boat steered by her oars has no helm slot, and her captain starts idle):
   `Ship.step` zeroes her turn rate otherwise, so she runs straight on. `helm` heads `DUTIES` and the captain may move
-  it like any duty; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
+  it like any duty; with her wheel smashed as a turn is planned (`ship.steers` false) `commandFromUV` gives only
+  courses straight ahead, so the fan, ghost, fleet and AI all show and sail that; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
   her crew, `c.captain`) takes it whenever he's free; else whoever had it keeps it, else the nearest hand is pulled
   off whatever he was doing. The captain is one of the hands `#assign` shares out (in `crewByDuty` at
   whatever he's doing), but never takes a boarding party's slot, and never goes in a transfer. Kept above the pumps
@@ -168,8 +169,8 @@ code is expected to match it.
   (with no enemy within `MUSKET.standTo` of musket shot, `Ship#musketRail`, the muskets offer no posts and the hands
   pass on down: to the swabbers and the bailers).
 * **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
-  card turns it), headed by her name, her kind (`classOf`, `setNames`), her speed in knots (`knotsOf`, `KNOT`), between
-  two arrows that step through the ships that may be shown (`onStep`, `game.#stepShip`: yours, then the enemy's; it
+  card turns it), headed by her name, her kind (`classOf`, `setNames`), her speed in knots (`knotsOf`, `KNOT`), between two
+  arrows that step through the ships of the side on show (`onStep`, `game.#stepShip`; it
   takes yours in hand, and never moves the camera), and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
   her last sailing, `game.waterMarks`, and a single bar of leaks against pumps, a block for each open leak from the
   left and each manned pump from the right, `#flow`; hands with her striking mark; a bar a mast; across the panel above them a tile a gun, all one size, `#guns`, laid out on
@@ -178,7 +179,7 @@ code is expected to match it.
   `SHOT_ICONS`, a reload ring and the seconds from `board.loadLeft`, a red cross, `DISMOUNTED`, once dismounted, and
   on a ship whose orders the viewer can't see, `can` null, only what's in it, never her chosen shot: `UNKNOWN`, a question mark, while it loads), at
   most one warning, the button to the crew orders (▲/▼ per duty, Reset), and the repairs under way (`#repairs`: a
-  tile each, an `icons.js` picture or, for a fallen man the surgeons may still save, his standing `portrait` from
+  tile each, a leak's picture, `LEAKS`, by the share of her hold it fills a turn, `LEAK_STEPS`, an `icons.js` picture or, for a fallen man the surgeons may still save, his standing `portrait` from
   `crewArt.js`, in a ring filled by `--f` like a gun's reload, its badge the seconds of work left, `workLeft` in `shipboard.js`
   at the summed fitness of the men at it; the panel scrolls). Tapping a duty's name unfolds the
   men at it (`#unfold`, `#men`, from `crewByDuty(ship)` in `boarding.js`: the very men the hands gauge counts,
@@ -213,7 +214,7 @@ code is expected to match it.
   tattered sail stand upright over them, drawn last (`sailSprite`). `boatArt.js` seats her cox and rowers on the thwarts.
 * **The map** (`game.js` `#draw`) is a 2D canvas, drawn sea, land (`game.land`, `land.js`), ships' shadows, fans, arcs, course and ghost, foam,
   ships, grapple lines, smoke and shot, clouds. Particles (`effects.js`) are squares of the palette; give one
-  `cols`, the colours it passes through as it ages. It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
+  `cols`, the colours it passes through as it ages (`fine`, drawn smaller close to, and `near`, seen only there: a shell's column of water). It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
   The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`) or the telescope
   follows a ship (`rig.follow`: `watch`/`unwatch`, `track` from `#frameCamera`; `update` carries the view along with
@@ -238,6 +239,10 @@ code is expected to match it.
   also when the UI shows its button; the same goes for the AI. A boat is sent to another ship by `boat.orders.to`,
   copied to `boat.retarget` when the ships sail. All of these sit behind the crew-orders trumpet (`#btn-orders`,
   `ui.toggleOrderSet`).
+  `ship.orders.target` (an enemy, or null) stands too: `#firstOf` puts her at the head of the ships her guns try, and
+  `mortarMark` lays on her if it can. The player gives it by the Target button (`toggleTarget`, `picking.mark`, the map cleared
+  as for a tow, `#choosing`, then `#mark`), for the ship in hand alone, never her fleet (the owner's choice), shown only with two or more enemies (`#mayMark`); a plain
+  tap on an enemy only ever puts her on her card, by the owner's choice. The AI marks nobody.
   In a fleet, `Combat.#sightFoes` sets `ship.foes` (enemies in the fight, nearest first; `ship.foe` the first),
   `#orders` fires at the first that a gun bears on, and `#fouled` holds fire while a ship that isn't an enemy in
   the fight lies near the line of fire (or just beyond the target). Aim memory is keyed per target only when
@@ -264,7 +269,7 @@ code is expected to match it.
   `#shellDown` bursts it as it comes down (`shellHit` in `shipboard.js`: men, a gun, pump or wheel, a mast, then fires by
   `ignite`, no hole): events `burst` (`ship`, or null and `ground`) and `plume` (in the sea, no harm). How far astray it falls
   is `shellSpread`: from `first` to `best` by what her gunners have learnt, which is his range (`ranged`, `#fixOn`, shell by
-  shell at a slow mark, lost as he alters his way or she shifts) and their own ship's motion (`ship.steady`, `#settle` in
+  shell at a slow mark, lost as he alters his way or she shifts, and wholly once she throws one at another: one mark at a time) and their own ship's motion (`ship.steady`, `#settle` in
   `ship.js`, gathered over `settle` turns lying stopped, whatever he does), plus her own way and turning. The planner
   sees it as a ring round the mark (`game.#drawFall`, `HALF_FALL`). The AI sails her by `bombard` (`BOMB` in `ai.js`: lies off and still,
   runs once an enemy is inside her least range), places her at the back of the zone, and closes with an enemy's quickly
@@ -315,7 +320,7 @@ code is expected to match it.
   runs once `share` reaches `FIRE.magazine` and she has `board.powder` (any gun), and always runs out in the turn it
   began (`Combat.update`); the turn then waits for her to go down (`fireworks.blowing`, in `game.frame`; the rules stand still); then `Combat.explode`:
   `boarding.blowUp` picks the survivors, `ship.explode()` (`exploded`, counted long sunk: no wreck), `#blasted` treats ships
-  close by as rammed by her, and a dice roll a square starts fires within `BLAST.debris` × `burst` (her size). The falling
+  close by as rammed by her, `BLAST.kill` (rings from her side × `burst`, her size) kills men on any deck (`blastMen`, event `felled`) or in a boat (`blastBoats`), and a dice roll a square starts fires within `debrisReach` (nearly as far for a small ship). The falling
   wreckage is only for show and decides nothing. Without powder she's `gutted` at 90% and fills. `board.condemned` (burnt by
   order, `firefighters` still last) has no firefighters nor deck menders, and `#feed` lights her again if it dies down, so a burn order always ends her;
   it lights `FIRE.set` of her deck, then `#feed` steadily more while the water in her hold damps the spread (`kindled`, `FIRE.soaked`), and the
@@ -323,7 +328,7 @@ code is expected to match it.
   side holds by itself (`link.fast`, refreshed to `GRAPPLE.fast`; nobody is told off to it, and `ropes` draws it with nobody there); moving the duty up, or a new captor, calls it off. The AI (`ai.js`) keeps clear of a ship afire
   (`peril`, `heat`) and out of reach of its flames, casts off from one well alight and throws no irons at one. By the owner's choice it knows nothing of fireships: it never burns a ship, and with
   her deck alight neither runs an enemy aboard nor throws her irons.
-  Events: `setAlight`, `caught`, `scuttling`, `burnt`, `leapt`, `burned`, `magazine`, `exploded`, `debris`, `blasted`, `abandoned`.
+  Events: `setAlight`, `caught`, `scuttling`, `burnt`, `leapt`, `burned`, `magazine`, `exploded`, `debris`, `blasted`.
   A ship's `Scorch` (in her `ShipArt`; `mind` keeps it up out of sight too) stamps the charring, flames (among her men,
   nearer over further) and burning canvas; the battle's `Fireworks` holds the smoke (`SMOKE_MAX` for all of them) and each
   `Blast`, whose pieces are the ship's own picture broken in two. `lab/fire.html` is a bench on the same rules and
@@ -386,7 +391,7 @@ code is expected to match it.
   not held, and anyone else on her deck; none on a ship built without them, such as `SHIP`'s headless defaults) cap what a friend still fighting takes: `transferTerms` (`room`; a
   bigger party may be sent, but by boat however near she is, `by(n)`, `op.crowded`), a raft's castaways of her side
   (`#drift`; the rest go in a boat `#lieTo` puts over beside her) and a boat alongside (`#alongside`; the rest stay in
-  her, `noBerths`). A boat lying to is an op with `to` null: `#row` lets her way die and only `retarget` (the player's
+  her, `noBerths`). A boat lying to is an op with `to` null: `#row` lets her way die, `#fend` keeps her clear of any hull (and first hauls her round to lie along the full ship's side, `boat.beside`), and only `retarget` (the player's
   New target, `ai.planBoats` for the computer's side) or an enemy touching her moves her on. Events: `transfer`,
   `boatAway`, `boatHit`, `boatSunk`, `boatFouled`, `boatTurned`, `boatBack`, `boatHome`, `noBerths`, `transferred`
   (`boarding` if they went in as boarders), `rescued` (`boat`: how many went in one). The AI sends hands in `ai.planTransfers` (all it can to a consort, berths or no, from a ship ordered burnt or made fast to one; boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI, Transfer
@@ -421,6 +426,8 @@ code is expected to match it.
   with `ram` set and `tangled` seconds left (the rest of the turn and `RAM.tangleTurns` more), which holds whatever
   the grapplers do, shares their way at once (`grip` 1, the helm at ×`GRAPPLE.helm`) and on expiry becomes a grapple if
   either side is holding, else casts off (`castOff` with `untangled`).
+* **Only a blow at an angle holes a hull.** In `#collisions` a hull driven at less than `RAM.bite` to the side it meets (ships
+  side by side) neither rams nor locks nor leaks, however it was shoved; the AI's `ramValue` knows it too.
 * **Hulls never pass through.** `hullOverlap` (`hitbox.js`) is an exact separating-axes test on the convex hull
   outlines; `#collisions` parts overlapping ships by its shortest push (`parted`), and `#keepApart` does it again
   after `boarding.update`, so the lines can't leave one hull inside another. `hullContact` (a corner of one hull
@@ -469,6 +476,21 @@ code is expected to match it.
   `CREW.shuffle`), never one at a fixed post (`FIXED` jobs, the captain) or fighting, except that two men in
   separate fights both give. The step is kept in `c.nudge` (keyed to his task, easing off over time) and added to
   where he walks; clear `c.nudge` wherever you set a man's task to where he stands (as `#standBy` does).
+* **Tow lines** (`tow.js`, `TOW` in `config.js`; pictures in `towArt.js`) go between ships of one team, by the Grapple button
+  (`game.#toggleGrapple`): with consorts, pressing it on sets `orders.grapple` and `picking.tow` (the courses cleared away, the sea darkened,
+  each consort ringed with `#lineOutlook`'s word on this turn's throw), and a tap on one (`#orderTow`) turns the order into
+  `orders.tow` (the ship), which stands like `grapple`. Pressed off on either ship, it clears both ships' orders for that line. `Combat.#tow` runs it after
+  `boarding.update`: `#heaveLine` posts one grappler (`ship.melee.grapple` with `crew`, `TOW.crew`; the irons' job and `throwTime`) and throws
+  (`hindrance`) where the hulls lie nearest, making a `Tow` in `combat.tows` (event `tow`); it holds, with nobody at it, while either ship's
+  `activeOrders.tow` names the other and `holds`, else it's cast off (`castOff`). `ship.tied` says she's on one. It keeps its length
+  (`want` veers it, only on the bench so far): slack it does nothing, taut it stops its ends parting (`#hold`), each ship giving by weight and by how she lies to
+  it. Neither ship is the tower by any rule: no shared way, no brake, no `lash`. What it does to her is kept apart from her sails' work:
+  `ship.drawn` (along her keel) and `ship.slew`, easing off by `easeTow` (much faster while she's really going astern, `TOW.astern`: a frigate is towed
+  stern first at about a third of her pace ahead) and folded into her speed by `settleWay` in `beginPlanning`, so anything that wants her way through the water needs
+  `speed + drawn`. Two ships on one never ram (`#collisions` skips them, `#fend` holds them off). `foresee(tows)` reckons
+  where the lines will bring them by their plotted orders (`game.foreseen`, the white hulls). At the edge of the map a tied ship may stand on over it (`#atEdge`)
+  and gets away only once her consort is over it too (`#clearAway`). A follower in tow doesn't hold her fleet's `pace` down and isn't `snap`ped. The AI never
+  tows and gives a ship on a line no thought. `lab/towing.html` is a bench on the same rules and pictures, with two friendly ships: use it to tune `TOW`.
 * **Repelling boarders** hold their ground: `#assign` gives each hand the free place in `DECK_GRID` nearest where he
   stands, at least `MELEE.stand` from the `repel` spot (the irons' anchor while lashed, so it doesn't slide as the
   hulls grind), keyed by the place so a man keeps his while it's wanted; `boarding.#repel` never sets a goal: a
@@ -485,7 +507,7 @@ code is expected to match it.
   more than one ship a side the cards are rows of tabs (`ui.setFleet`, `.card.fleet`); with more than `TABS_SHOWN`
   the card is `compact`: the ship on show and a button with their number that opens a list of them all
   (`.fleet-list`, `#openFleet`). A duel's card is a `div` with a `.card-head` button. `game.#duel` (one ship a side
-  mustered, `#mustered`) picks the duel's report and rings. In two-player games each captain plans
+  mustered, `#mustered`) picks the duel's titles and rings. In two-player games each captain plans
   behind a handover screen (`#startCaptain(team)`, `ui.showHandover`). When he hands over, the shot choice, crew orders and strike order of each of his ships are stashed and the
   ship restored to her turn-start snapshot (`#snapshot`/`#restore`), then everything is re-applied when she sails. If
   you add an order a captain can give, hide it the same way, and check nothing in the HUD, arcs, condition panel or crew on deck gives it away.
@@ -536,7 +558,7 @@ code is expected to match it.
   helm's). `Line.plan` (`#planLines`, on every `#refreshPlan` and at Set Sail) gives each follower a command from the
   flagship's: in her station (`inLine`, with hysteresis) she follows the flagship's wake (`trail`, recorded each sim
   step, `record`, with her plotted course on its end) by a pure-pursuit helm (`cmd.track`, read by `Ship.step` through
-  `followTurn`), a `stationGap` (half her own length of water) astern of the ship ahead; out of it she `lineUp`s:
+  `followTurn`), a `stationGap` (`FLEET.gap`, a quarter of her own length of water; never a rope between them: the captains keep station by sailing) astern of the ship ahead; out of it she `lineUp`s:
   if a course passes within `joinReach` of where her station will be she sails it, brakes and pivots onto the line
   (`cmd.script`: a `path` worked out beforehand, which `poseAt` replays); else she `approach`es it, keeping clear of
   consorts. Three aids keep a fleet together, as in Total War: Empire: `Line.plan` first holds the flagship's
@@ -595,8 +617,9 @@ code is expected to match it.
   `ship.complement`, and `board.sailHands`, which scales with it. `board.strikeAt` doesn't: it's `CREW.strikeFrac` of her
   type's crew as built (`stats.standardCrew`), and it's set against `handsAtHome` (`boarding.js`: her side's men
   standing on her deck, and her own on a ship she's lashed to; never those in a boat or on another deck). Names are the players' own
-  text: set them with `textContent`, never as markup. The report has duel and fleet forms (`#duelLines`/
-  `#fleetLines`, `#duelResult`/`#fleetResult`); `#keepPrizes` names the prizes kept in a fleet action. New settings belong in
+  text: set them with `textContent`, never as markup. The battle report is `report.js` (`showReport`, a panel of
+  pictures, not sentences: each ship painted by her own view's `ShipArt`, bars, the `HEROES` with the most kills), shown what
+  `game.#report` gathers (`#verdict`, `#fateOf`, `dismounted`, the guns `#tellTurn` counts over the battle). New settings belong in
   `game.settings` and that screen.
 * **Night** (`settings.weather`). Night is the day's art under a moonlit palette, not new art: `NIGHT` in
   `palette.js` is every ramp of `DAY` put through `moonlit` (greyed toward its brightness, tinted by `MOON`, the sea
@@ -616,7 +639,8 @@ code is expected to match it.
   rigs' slowing is rated in that one wind. `windKept(stats, from, heading)` (`movement.js`)
   is the share of her sail speed she keeps, by her rig's `close` and `foul` (`RIGS`); `ship.topSpeedAt(heading)`
   applies it to the sail only, never her oars (`topSpeed` is `topSpeedAt(null)`, no wind). `commandFromUV` holds
-  her end-of-turn speed to what she can make on the heading she ends on, so the fan, the ghost, the AI and the fleet
+  her end-of-turn speed to what she can make on the heading she ends on (`windowOn`, which lowers the least she may choose by as much,
+  so she always has a choice), so the fan, the ghost, the AI and the fleet
   (`Line.pace(heading)`, `follow`, `snap`) all know it; `Ship.step` doesn't check the wind mid-turn, so she carries
   her way through the eye of the wind as she goes about. The swell, crests, smoke and clouds blow down it
   (`sea.blow`, `effects.blow`, `cloudsBlow`; toward +x when there's no wind). The planner's ring shows it
@@ -648,7 +672,10 @@ code is expected to match it.
   the six big ones that spell the name.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
-  **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`).
+  **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`). Against the computer
+  the button has a place past 2×, `>>` (`game.runOn`), which leaves `speed` as it was and turns the big button into
+  **Continuous Sailing**: while `game.running`, `beginPlanning` goes straight on to `endPlanning`, so each ship keeps the
+  default plan (`#startCaptain`) and her standing orders. It stops for a prize to be decided, and `#stopRunning` ends it.
 * **The sea** (`sea.js`) is three layers under everything: the lie of the sea (faint patches of deeper blue and
   darker teal, `deep` and `teal` in `palette.js`, banded like soundings; two layers of the same tile, the second
   mirrored at half strength, drifting slowly across each other on the real clock, `LIE_DRIFT`, so the patches
@@ -686,33 +713,33 @@ code is expected to match it.
   `combat.land`, `boarding.land`; for a sea of them an `Archipelago` of `Island`s, `isles`, answering the same
   questions from those near, so nothing that asks the land knows how many there are) answers in world units: `height`, `top` (how high what stands there rises, for
   shot: the beach, the jungle from `woodFrom`, a rock), `ground`, `screened` (land higher than a muzzle between two
-  points), `touches`/`touch` (where a hull lies on the land or a rock, and the way off). `Combat.#ashore` (after
-  `#collisions`, and again after `#keepApart` with no blows) puts a ship back in the water, takes off her way into
+  points), `touches`/`touch` (where a hull lies on the solid land behind the beach, above `grassFrom`, or a rock, and the way off; the
+  dry sand is only ground that holds her, below). `Combat.#ashore` (after
+  `#collisions`, and again after `#keepApart` with no blows) puts a ship back off it, takes off her way into
   the land (`bringTo`, `shareMomentum`'s half for one ship) and, on a fresh blow (`contacts` key `'shore'`), stoves
   her in as a ram from a hull of endless weight (`TERRAIN.give`, by `rock` or `sand`): event `ashore`. While
   `contacts` has `'shore'` she can warp her head round at `turnAtMinSpeed` (`Ship.step`). **The shallows**
   (`DRAUGHT`, `GROUND`): below the waterline the chart's height is the depth (`depth`: Infinity off the chart;
   `bottom`, 'rock' where the coral grows thick or about a skerry's foot, `TERRAIN.skerryFoot`, else 'sand'). Every
   hull draws one of three classes (`draught` on the hull, `stats.draught`), always (`ship.draught`: nothing she
-  carries or heaves over changes it, so each painted line means one class), except that sunk as far as she'll go
-  (her hold full, or `resting` above `GROUND.refloat` of it) she reaches down to the next line out (`LINES`, the
-  last `DRAUGHT.bank`). `Combat.#ground`
+  carries, heaves over or ships in her hold changes it, so each painted line means one class, where she grounds and
+  where she settles; `DRAUGHT.bank` is only for the painting). `Combat.#ground`
   (after the first `#ashore`; skipped where `far` for her draught) sets `ship.ground` from `sounding` (`chart.js`:
   the depth under five points of her keel and the rocks awash under her hull, `awashUnder`; rocks awash are under a
   keel, not walls, so `touches` skips them): the worst point, `share` (how far onto it along her keel, what holds
-  her), `grip` (with the rocks, what stops her) and `ahead` (deeper water ahead of her stem). A fresh touch is an
+  her), `grip` (with the rocks, what drags on her), `bite` (how shoal where she's worst on it, 1 at the water's edge), `dry` (any of her hull up on dry sand) and `ahead` (deeper water ahead of her stem). A fresh touch is an
   `aground` event, holing her on rock as `#ashore` does and straining her seams on sand only above `GROUND.hurt`.
-  `Ship.#onBottom` caps her way (`groundWay`, falling by `GROUND.brake` × `grip`) but lets her creep toward deeper
-  water, and `Ship.step` lets her warp round, by her `freedom` (1 less `share`, never below `GROUND.least` for the
-  bottom, × `GROUND.oars` on oars; none `settled`): she always gets off in the end, and heaving guns has nothing to
-  do with it. A full hold with `ground` set (at that deeper draught) is `settled` (`#founders` in `#fate`: no
+  `Ship.#onBottom` caps her way (`groundWay`, falling by `GROUND.touch`, `GROUND.brake` × `grip`, `GROUND.shoal` × `bite`² and, on dry sand, `GROUND.dry`,
+  so any touch stops her within about a turn; afloat again she gathers way afresh) but lets her creep toward deeper
+  water, and `Ship.step` lets her warp round, by her `freedom` (1 less `share`, or `GROUND.stuck` on dry sand, never below `GROUND.least` for the bottom, × `GROUND.oars` on oars, whose pivot it slows too; none `settled`): she always gets off in the end, and heaving guns has nothing to
+  do with it. A full hold with `ground` set is `settled` (scuttled there too, her people stay aboard) (`#founders` in `#fate`: no
   sinking, `ship.resting` and event `settled`; her `mass` is then past giving, `SETTLED_MASS`, so every ram and line
-  moves only the other ship); pumped down to `GROUND.refloat`, she floats at her own draught. The AI keeps off water too shallow for her by fields of its own
+  moves only the other ship); pumped down to `GROUND.refloat`, she floats at her own draught. Whatever would shift her bodily (`parted`, `shareMomentum`, `haul`, `link.vel`) goes by `ship.footing`/`yieldTo`, her mass × `GROUND.hold` aground, so nothing shoves or tows her along; the harm of a blow still goes by `mass`/`giveTo`. The AI keeps off water too shallow for her by fields of its own
   (`Survey.fieldFor(draught)`, `clearance(x, y, draught)`, `far`/`boxFor` by draught, rounded up to
   `TERRAIN.sounding`, `soundingOf`), each pilot too (`pilotOf(land, draught)`, by her class); aground, its plans
   don't go as plotted, so it orders her round toward the deepest water a length off and on (`workOff`). The plotted course turns gold where `sounding` finds bottom,
   and while planning `#draw` has `Land.drawSoundings` stroke the planner's class's line (`map.soundings`, traced
-  once a class by `contours` in `buildMap`; `SOUNDING` in `land.js`: faint dashed gold, smooth like the course).
+  once a class by `contours` in `buildMap`; `SOUNDING` in `land.js`: dashed gold over a dark hairline, as wide as an arc's edge at any zoom).
   `land.js` paints the bank's bands stepping at the three draughts (`water`). A ball lower than
   `top` strikes it (`landHit`, with `ground`); `#chooseAim` and `#atBoats` skip a line `screened`, and `arcTarget`/
   `bears` take the island too. The AI (`island` in `planEnemyMove`, `memo.island`) scores sea room (`seaRoom`:
@@ -750,8 +777,9 @@ code is expected to match it.
   units, `mostAt` (the highest a recipe could stand at a point) passes over the open sea about it without its noise, and
   `Archipelago.clearance` skips any whose box lies further off than the nearest found. `layLand` lays the land and shoals for `game.js`
   (an `Archipelago` whenever there's more than one); a shoal is simply an island with no land (no coast, trees or
-  granite, its box for draught 0 empty), so everything else takes it as it is. Kedging and towing (deferred) aren't
-  built.
+  granite, its box for draught 0 empty), so everything else takes it as it is. Kedging (deferred) isn't
+  built. `lab/grounding.html` is a bench on the same rules and pictures: two ships of any kind to sail onto a small island
+  (`lab/cay.js`, a recipe of its own: beach, sand bar and reef). Use it to tune `GROUND` and to try a new kind of terrain.
 * **Clouds** (`clouds.js`) are only for the look of it, seen only with the glass drawn far back (`cloudCover`: from
   `SHOW_FROM` to `SHOW_FULL` world units spanning the screen's height; at the usual framing there are none). A field
   of them (`FIELD`, repeated) drifts with the wind on the real clock; each is pixel art painted at first need at a
@@ -911,7 +939,8 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      armed hull blows up, about 9 times in 10 in the third turn and nearly always by the fifth (waterlogged, always in the third), with about 96% of her people alive at the end of the first
      and 70% at the end of the second; a rowing boat or trawler sinks in 5 to 9. In 9 to 18 s the flames reach
      about half as far again down the wind as up it, and burn no more for it. A frigate blowing up 2 units off
-     another starts about 11 fires, kills about 14 and strikes as a ram of 0.6; at 25 units about 5 fires; past 60, none;
+     another starts about 18 fires (a sloop as many), kills about 23 (9 of them by the blast itself) and strikes as a ram of 0.6; at 15 units about 12 fires (a sloop 10)
+     and 4 killed, at 35 about 4 (a sloop 2); past 60, none;
    * one ship ordered to grapple, the irons reaching 20 units (`GRAPPLE.reach`) at up to 20 a second
      (`maxRelSpeed`): on parallel courses they grapple every time across a gap of up to about 18 (thrown about a
      unit inside it); passing head to head at 8 each (16 a second), every time, at about 20; at 12 each (24 a

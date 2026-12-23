@@ -46,13 +46,13 @@
 // course and only fights her guns and crew.
 
 import { pilotOf, sailingDistance, sailToEdge } from './navigate.js';
-import { GUNS, MORTAR, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN, MUSKET, FIRE, BLAST, edgeGap } from './config.js';
+import { GUNS, MORTAR, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN, MUSKET, RAM, FIRE, edgeGap } from './config.js';
 import { minCrewOf, canReceive } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace, hullGap, hullsApart } from './hitbox.js';
 import { rangeMult, ammoRange, ramDamage } from './combat.js';
-import { burst } from './fire.js';
+import { debrisReach } from './fire.js';
 import { rand, wrapAngle } from './util.js';
 import { inZone, clearOf, afloat, layAstern, layDefault } from './fleet.js';
 
@@ -267,7 +267,7 @@ function heat(me, cmd, ships) {
     const end = poseAt(me.pose, cmd);
     if (!hullsApart(end, s, CATCH_NEAR)) cost += CATCH * Math.max(0, 1 - hullGap(end, s).dist / CATCH_NEAR);
     const p = peril(s);
-    cost += DREAD * p * Math.max(0, 1 - Math.hypot(end.x - s.x, end.y - s.y) / (BLAST.debris * burst(s)));
+    cost += DREAD * p * Math.max(0, 1 - Math.hypot(end.x - s.x, end.y - s.y) / debrisReach(s));
   }
   return cost;
 }
@@ -588,6 +588,7 @@ function ramValue(a, b) {
     const side = -(tip.x - b.x) * bf.y + (tip.y - b.y) * bf.x; // + = starboard
     n = side > 0 ? { x: bf.y, y: -bf.x } : { x: -bf.y, y: bf.x };
   }
+  if (fx * n.x + fy * n.y < Math.sin(RAM.bite)) return 0; // too fine an angle: she'd only grind along him
   const closing = (a.speed * fx - b.speed * bf.x) * n.x + (a.speed * fy - b.speed * bf.y) * n.y;
   return ramDamage(closing, face === 'deck' ? 'side' : face, true);
 }

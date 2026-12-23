@@ -156,10 +156,10 @@ function fit() {
   cam.y = ships[1] ? ships[1].y / 2 : 0;
 }
 
-/** A shoal under her, just deep enough to float her: her hold full, she settles on it. */
+/** A shoal under her, just deep enough to float her until her hold is nearly full, when she's on it, and settles. */
 const shoal = {
   far: () => false, box: null, touches: () => false, touch: () => null, clearance: () => 50, bottom: () => 'sand',
-  depth: () => (ships[0].stats.draught ?? 0) + 0.05, awashUnder: () => [], height: () => -9, top: () => 0, screened: () => false,
+  depth: () => ships[0].draught + (ships[0].board.water > 0.85 * ships[0].plan.hold ? -0.01 : 0.05), awashUnder: () => [], height: () => -9, top: () => 0, screened: () => false,
   ground: () => 'sand', boxFor: () => null, rockAt: () => null, inside: () => null,
 };
 

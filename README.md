@@ -27,15 +27,17 @@ Controls work with touch, mouse or pen.
   her as she sails. Zooming keeps it on her; tap another ship to swing it to her. Dragging the sea, or the telescope
   again, lets her go and leaves the view where it is.
 * **Watch speed** (**T**): the button beside **Set Sail** shows how fast the turns play out (½×, 1× or 2×); tap to
-  change it.
+  change it. Against the computer there's one more place after 2×, **>>**: **Set Sail** becomes **Continuous Sailing**,
+  and your ships sail on turn after turn, holding their courses and orders as if you'd touched nothing, at the speed
+  shown before. Tap **Turn-based Sailing** to stop for orders again at the end of the turn.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Board**/**Defend** (only
-  while grappled), **Strike** and **Transfer**. A gold dot on the trumpet means an order is given.
+  while grappled), **Strike**, **Transfer** and **Target** (only with more than one enemy to choose from). A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
   ahead of her bow (a tap on the sea moves her there). Draw the knob in toward her to start her slower, out along its
   dotted track to start her faster: all the way in she lies stopped, all the way out she's at full speed.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
-  port/starboard shot, **O** crew orders, **G** grapple, **B** board or defend (only while grappled), **X** transfer,
+  port/starboard shot, **O** crew orders, **G** grapple or tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * The speaker turns the sound on or off. The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
@@ -59,7 +61,7 @@ Controls work with touch, mouse or pen.
 * **Heaving to.** You can shorten sail right down to a stop ("Heave to: stopped"). Below sailing speed she loses
   steerage fast; stopped, she can't turn at all and turns only a little until she picks up speed again.
 * **Set Sail.** Both ships play out their moves at the same time over 3 seconds. The computer chose its move (and its
-  shots) before seeing yours. While a turn plays out, tap the big button (or **T**) to switch between ½×, 1× and 2×.
+  shots) before seeing yours. While a turn plays out, tap the speed button (or **T**) to switch between ½×, 1× and 2×.
 * **Squadrons.** With two ships or more a side, you give every ship her orders each turn, then one **Set Sail** sails
   them all. The ship in hand has the gold ring, the pale fan, her arcs, and the buttons, card and
   condition panel speak for her. Tap another of your ships (or her ghost, or press **N**) to take her in hand. A ship
@@ -71,7 +73,7 @@ Controls work with touch, mouse or pen.
 * **Fleets.** With two ships or more, the fleets button beside **Crew orders** on a ship's condition panel (a picture of three ships) opens the fleet
   card: drag a ship (or tap her, then her place) into a fleet's **Flagship** place or the line **Following her**.
   A flagship and one more make a fleet; **+ Add a fleet** makes room for another, if you have two more ships. Tap any ship of a fleet and you plot
-  the flagship's course with the gold ring; the others follow in line astern of her, half a ship's length apart,
+  the flagship's course with the gold ring; the others follow in line astern of her, a quarter of a ship's length apart,
   putting their helms over where she put hers. A ship not yet in her station sails for it, stops there and swings to
   the line's heading, then follows on; meanwhile you still sail the fleet by the flagship. While any ship is still
   lining up, the flagship holds to the fleet's pace (no faster than 12, the ghost shows it) and the ships making
@@ -96,7 +98,9 @@ Controls work with touch, mouse or pen.
   **Fight On** to watch each turn; if they carry her, you win and she is your prize.
 * **After the battle.** Once it's decided, **Victory!** or **Defeat** is written under the gauge (in a two-player
   game, who won), the ships heave to and you can look over the carnage as long as you like.
-  Then tap **Results** (or Enter) for the battle report.
+  Then tap **Results** (or Enter) for the battle report: each side's ships as they ended (the bar under each is the
+  hands still aboard), the two sides compared, and the men of either side with the most kills. **Wounds** is how many
+  times a man was brought round, and a cross marks one who died.
 
 Every ship has exactly the same speed, turning, guns, crew and range.
 
@@ -172,7 +176,7 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   lights far fewer fires. Either throws over ships and land alike, **twice as far as any gun**, at anything ahead of her beam but nothing nearer than about two ship's
   lengths. It's a poor shot at first and gets better in two ways: **the longer she lies still** (four turns to settle
   altogether, soon lost once she gets under way), whatever her target is doing; and shell by shell at one enemy who
-  lies still or goes slowly, until he alters his way. The dashed ring round an enemy shows where half her shells would
+  lies still or goes slowly, until he alters his way or her gunners turn to another. The dashed ring round an enemy shows where half her shells would
   fall now. A shell on deck kills the men about it, may smash a gun, a pump or the wheel, and **sets her alight**. In
   the sea it only throws up water. It hurts whoever it lands on, so her crew hold their fire with a friend close by the mark.
 * **Crew.** Up to her berths. Too few for her guns, sails, pumps and helm and some guns go unmanned; on a galley or
@@ -205,7 +209,11 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 * **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
   the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
   only a guess.
-* **Mind your friends.** A gun fires at the nearest enemy it bears on, but never with a ship of its own side (or one
+* **Marking a target.** With more than one enemy in the fight, tap **Target** (**M**) among the crew orders and then
+  an enemy: the guns of the ship in hand take her before any other they bear on, and fire at the rest as usual when
+  they don't. A gold cross marks her until she's out of the fight, or you tap **Target** again to fire at will. Each
+  ship has a target of her own, in a fleet too. It's never needed.
+* **Mind your friends.** A gun fires at the nearest enemy it bears on, or the one you've marked, but never with a ship of its own side (or one
   out of the fight) in or near its line of fire.
 * **Gun crews.** Each medium gun (a 12-pounder) is served by two hands and reloads in 7 seconds, a little over two
   turns; a light 6-pounder takes 6 seconds, a heavy 24-pounder three hands and 8.4 seconds. A gun loads only while its
@@ -280,7 +288,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   and fighting strength; when he falls ("Captain killed!", "Helm unmanned!") the nearest hand runs to the wheel,
   which takes a second or two. Put the helm low in the crew orders and, when hands run short, nobody steers her: the
   captain works wherever he's needed, like any hand (but never joins a boarding party). A ball or a ram can smash the
-  wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn.
+  wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn. While it's down as you plan, you
+  can choose only her speed.
 * **Surgeons.** A spare hand kneels by each of the fallen on her deck and works on him for 6 seconds (two turns).
   Half the time the man comes round; otherwise the surgeon shoves the body over the side. A man brought round isn't
   what he was:
@@ -328,8 +337,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   her people go below as prisoners. Once struck, her colours stay down, even if her surgeons bring men round, and her
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
 * **Giving her up.** **Strike** in the crew orders offers three ways to do it, each needing a second tap, and none
-  takes effect until the ships sail. **Strike colours** surrenders her. **Scuttle ship** sinks her (or settles her, in
-  the shallows) with everyone on a raft, prisoners too. **Burn ship** sets a fifth of her deck alight, and nobody will
+  takes effect until the ships sail. **Strike colours** surrenders her. **Scuttle ship** sinks her with everyone on a
+  raft, prisoners too (aground, she only settles, her people still aboard). **Burn ship** sets a fifth of her deck alight, and nobody will
   fight the fires: a ship with guns blows up in the third turn, or soon after. Until then her crew stay at their posts
   and you sail and fight her as usual, or send her hands off to another ship: all but her captain may go, and she
   won't strike for want of them. If she's grappled to an enemy, the irons hold with nobody at them, and neither ship
@@ -367,7 +376,8 @@ near her, and a burning ship alongside.
   he stands, and when his own square catches he leaps into the sea, or burns; either way he's lost for good.
 * **The magazine.** With 85% of her deck burning or burnt, a ship with guns blows up. Nothing is left of her, even in
   the shallows, and only about one in eight of those aboard reach a raft. Ships near by may be set alight, the nearer the
-  likelier, and any close alongside are damaged as if she had rammed them. A ship with no powder burns out instead,
+  likelier, and any close alongside are damaged as if she had rammed them. The blast also kills men near her outright, on any
+  deck or in a boat: half of those closest, then a quarter, then a tenth, out to about half a frigate's length (less for a smaller ship). A ship with no powder burns out instead,
   and sinks (or settles) once 90% of her deck has gone.
 * **Settled** on the bottom, her deck is awash: every fire on it goes out at once, though sails already alight burn on.
 
@@ -378,7 +388,7 @@ winning. A small water bar also floats over each ship. As each turn ends, what a
 for a few seconds: men killed, guns dismounted, holes opened and the share of her sails lost (only what happened). Tap a card (or **S**) to open her condition panel:
 
 * Her name and what sort of ship she is head the panel, with her speed in knots; bold sights ring her on the map.
-  **‹** and **›** turn to the next ship and take her in hand, leaving the view where it is.
+  **‹** and **›** turn to the next ship of the same side and take her in hand if she's yours, leaving the view where it is.
 * **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right, and one for
   her bailers), so you can see what each leak lets in and each pump clears: whichever is past the middle mark is winning.
@@ -404,7 +414,7 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   side's orders show as they stood when the turn began.
 * The repairs under way, a picture each (a leak, a pump, a fallen mast to cut away, torn canvas, burnt deck, and every fallen man
   the surgeons can still save) in a ring that fills as the work goes on, with a badge for the seconds of work left at the pace of the
-  hands at it; dim, with no badge, while nobody is. The panel scrolls when there are many.
+  hands at it; dim, with no badge, while nobody is. A leak dribbles, spouts or gushes by how much of her hold it fills a turn. The panel scrolls when there are many.
 
 To see another ship, tap **‹** or **›**, or her card. On a big screen the panel opens in the middle. Tap ✕ or press
 **Escape** to close it; it closes by itself when a turn ends, but you may open it again while the ships sail.
@@ -430,7 +440,8 @@ a flag in her side's colours over her.
 * Your bow square into her side at full speed stoves in planks below the waterline: about four times what her pumps
   can manage, so she founders in about ten turns. At three-quarter speed or less her pumps and carpenters nearly
   always save her. The impact also kills men and can dismount guns. Stern rams do a little more, bow to bow far less,
-  and glancing blows and scrapes open only small leaks. That's between ships of the same weight: a heavier rammer
+  and glancing blows and scrapes open only small leaks. Ships side by side only grind together: it takes a blow at an angle
+  (about 25° or more) to hole either. That's between ships of the same weight: a heavier rammer
   does more (a ship of the line nearly twice as much to a gunboat) and her bow suffers less, a lighter one does less
   and suffers more.
 * **Momentum.** Along the rammer's line, the two come to one speed, set by their weights: between equal ships, head to
@@ -448,28 +459,30 @@ a flag in her side's colours over her.
 Everything here holds for each of a sea of islands alike. Land never hides a ship: you always see every ship
 afloat, wherever she lies.
 
-* **The shore and the skerries are solid.** No ship sails over the beach or through a skerry standing off the reef.
-  While you plot her course, it turns gold from where she'd touch, or take the ground (below), with a cross there.
+* **The shore holds, the skerries are solid.** A ship that runs up onto the dry sand sticks fast in it; none goes past
+  the beach, or through a skerry standing off the reef. While you plot her course, it turns gold from where she'd
+  touch, or take the ground (below), with a cross there.
 * **The shallows.** The water over the bank is painted in bands that step at three depths, each where a kind of ship
   takes the ground: the outermost line for ships of the line and frigates, the next for sloops, brigs, bomb ships, trawlers
   and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship always draws her kind's
-  water, whatever she carries or has heaved over the side. While you plot a ship's course, a faint dashed gold line
+  water, whatever she carries or has heaved over the side. While you plot a ship's course, a dashed gold line
   marks her own line round every bank and shoal in sight.
-* **Aground.** Over sand, she slides to a stop, the sooner the further she runs onto it, strained only if she ran on
-  hard. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
+* **Aground.** Over sand, she's brought up within about a turn, strained only if she ran on hard. The shallower the
+  water for her draught, the harder it drags, and dry sand stops her almost at once. No ship can shove or tow her over
+  it. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
   skerry's foot) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
   order her round toward deeper water: she swings her head round and creeps off, the more slowly the further she ran
   on, and slower on rock. A ship under oars backs off quicker. She always gets off in the end.
-* **Settled on the bottom.** A ship whose hold fills inside the next line out from her own (for a frigate or ship of
-  the line, anywhere on the bank) doesn't sink: she settles on the bottom, her hold full ("Settled: pump her out").
+* **Settled on the bottom.** A ship whose hold fills while she's aground (any of her keel inside her own dashed gold
+  line) doesn't sink: she settles on the bottom, her hold full ("Settled: pump her out").
   She can't move, but she fights on, every gun firing, and can be boarded or strike like any ship. Pumped out to nine
   tenths full, she floats again. Lying there she's as immovable as the land to any ship that runs into her.
-* **Running onto the shore** is like ramming something that never gives: she takes the whole blow herself, and stops. On a
-  rock she's holed below the waterline about as badly as if a ship of her own weight had rammed her with that part of
-  her; driven up the beach at full speed she only strains her seams (a small leak). Brushing along it after, she just
-  loses way.
-* **Getting off.** Brought up against the shore, with no way on her to steer by, she can still swing her head round
-  as fast as she would at steerage way: order her hard over, away from the land, then sail off.
+* **Running onto a skerry** is like ramming something that never gives: she takes the whole blow herself, and stops.
+  She's holed below the waterline about as badly as if a ship of her own weight had rammed her with that part of her.
+  Brushing along it after, she just loses way.
+* **Getting off.** Brought up against a skerry, with no way on her to steer by, she can still swing her head round as
+  fast as she would at steerage way, but only slowly with her stem in the sand: order her hard over, away from the
+  land, then sail off.
 * **Shot.** A ball that comes lower than whatever stands there strikes it: the beach (just over a unit high), a
   rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
   the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
@@ -533,6 +546,20 @@ afloat, wherever she lies.
   run when you come near. Its fluyts hold their course on passage until you
   come within gunshot, then run. Running, each keeps out of your arcs and leans toward the nearest edge of the map; each still
   fires as she bears if she has guns, stands to repel boarders, and strikes like any other.
+
+### Towing
+
+* **Throwing a line.** With more than one ship, tap **Grapple** (**G**) and your ships near her are ringed: tap one to
+  throw her a tow line instead of grappling the enemy (tap the sea to leave it at the enemy). A label says what
+  will come of it this turn, as your courses stand: whether the line will reach, whether her hand needs another turn to get to the rail, or whether the
+  ships are too far apart or passing too fast (20 units and 20 units a second, as for the irons). The order stands, the
+  button showing **Tow**, until you tap it again, on either ship, to cast off.
+* **On the line.** It's made fast where the two ships lie nearest, and needs nobody to hold it: one hand throws it and goes back to his duties. Neither ship is the tower: each sails as you
+  order, and the line pulls on both when it comes taut, the lighter giving more. While you plan, white hulls show where it will
+  bring them. A ship drawn stern first drags far more than one drawn by the bow.
+* **Fending off.** Two ships on a line never ram or harm each other. Towed to the edge of the map, both get away together,
+  once both are over it.
+* The computer doesn't tow.
 
 ### Sending hands across
 

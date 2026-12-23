@@ -7,10 +7,9 @@ import { lightened } from './shipyard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
 import { wrapAngle } from './util.js';
+import { carried, easeTow } from './tow.js';
 
 // Settled on the bottom, she weighs as the land does against any hull: past giving (`giveTo`, `shareMomentum`).
-/** The lines painted on a bank, shoalest first: each class's draught, then the bank's edge. */
-const LINES = [DRAUGHT.shallow, DRAUGHT.middling, DRAUGHT.deep, DRAUGHT.bank];
 const SETTLED_MASS = 1e6;
 
 let nextId = 1;
@@ -65,15 +64,18 @@ export class Ship {
     this.turnTime = 0;
     this.impact = 1;      // speed multiplier after a collision this turn
     this.push = { x: 0, y: 0 }; // sideways shove from a collision, decays
+    this.drawn = 0;       // way along her keel a tow line has given her, or cost her (tow.js), units / second...
+    this.slew = 0;        // ...and how fast it's swinging her, radians / second
     // Standing orders, given while her captain plans and acted on when she sails; they stand
     // until changed. "Fire as she bears" (one order, kept for each battery), grapple the enemy
     // when she's in reach, and board her. Board starts off: grappled, her hands stand to repel
     // boarders on her own deck until her captain gives the order to go over. Surrender (strike her
     // colours: to the enemy alongside or aboard, else to whoever comes to take her) is given for one
-    // turn only, and so are transfers (`{ to, n }`: send n hands to another ship) and guns to heave over the side
+    // turn only (`tow`, a consort to throw a line to instead of grappling an enemy, stands with the rest), and so are transfers (`{ to, n }`: send n hands to another ship) and guns to heave over the side
     // (`heave`, their numbers), set going as she sails.
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, target: null, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, target: null, transfers: [], heave: [] };
+    this.tied = false; // on a tow line to a consort (`Combat.#tow`)
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
@@ -217,43 +219,55 @@ export class Ship {
   }
 
   /**
-   * How deep she lies, in the chart's depth (`DRAUGHT`): her class's, whatever she carries, so she grounds on her
-   * class's line of the bank. Her hold full, she's going down: she reaches the bottom (and settles, `Combat.#founders`)
-   * wherever it lies inside the next line out.
+   * How deep she lies, in the chart's depth (`DRAUGHT`): her class's, whatever she carries and however full her hold,
+   * so her class's line of the bank is where she grounds, and where she settles instead of sinking (`Combat.#founders`).
    */
   get draught() {
-    const base = this.stats.draught ?? SHIP.draught;
-    if (!this.#sunken) return base;
-    return LINES.find((d) => d > base + 1e-9) ?? DRAUGHT.bank;
+    return this.stats.draught ?? SHIP.draught;
   }
 
   /**
-   * How freely she works off the bottom she's on (`GROUND`): 1 less how far onto it she's driven, never below
-   * `GROUND.least`, freer on oars, which back water and push off; none settled on it.
+   * Whether she'll answer her helm in the turn being planned: not with her wheel smashed as she plans it. Even if her
+   * carpenter mends it before the turn is out, she runs straight on till the next, as her plotted course shows.
+   */
+  get steers() {
+    return !this.board.plan.wheel || this.board.helm.working;
+  }
+
+  /**
+   * How freely she works off the bottom she's on (`GROUND`): 1 less how far onto it she's driven (`GROUND.stuck`
+   * at the least with any of her on dry sand), never below `GROUND.least`, freer on oars, which back water and push off; none settled on it.
    */
   get freedom() {
     const g = this.ground;
     if (!g) return 1;
     if (this.settled) return 0;
-    return Math.min(1, Math.max(GROUND.least[g.bottom], 1 - g.share) * (pivots(this) ? GROUND.oars : 1));
+    return Math.min(1, Math.max(GROUND.least[g.bottom], 1 - Math.max(g.share, g.dry ? GROUND.stuck : 0)) * (pivots(this) ? GROUND.oars : 1));
   }
 
   /**
-   * On the bottom (`ground`, from `Combat.#ground`): her way dies the faster the further onto it she's driven
-   * (`GROUND.brake`), and headed for deeper water she can work off at a crawl (`GROUND.creep`, by her `freedom`).
+   * On the bottom (`ground`, from `Combat.#ground`): any touch of it soon brings her up (`GROUND.touch`), the sooner
+   * the further onto it she's driven (`GROUND.brake`) and the shoaler it is (`GROUND.shoal`), and at once on dry sand
+   * (`GROUND.dry`); headed for deeper water she can work off at a crawl (`GROUND.creep`, by her `freedom`).
    * The speed she can make.
    */
   #onBottom(v, dt) {
     const g = this.ground;
     if (!g) {
+      if (this.groundWay === null) return v;
+      // Off it again, she gathers way afresh from what little it left her.
+      this.groundWay += (this.stats.accel / TURN_TIME) * dt;
+      if (this.groundWay < v) return this.groundWay;
       this.groundWay = null;
       return v;
     }
     if (this.settled) return (this.groundWay = 0);
-    this.groundWay = Math.max(0, Math.min(this.groundWay ?? this.speed, this.speed) - GROUND.brake[g.bottom] * g.grip * dt);
+    const drag = GROUND.touch[g.bottom] + GROUND.brake[g.bottom] * g.grip + GROUND.shoal[g.bottom] * g.bite ** 2 + (g.dry ? GROUND.dry : 0);
+    this.groundWay = Math.max(0, Math.min(this.groundWay ?? this.speed, this.speed) - drag * dt);
     // Working off: only with deeper water ahead of her stem, so she never creeps further on.
     const creep = g.ahead ? GROUND.creep * this.freedom : 0;
-    return Math.min(v, Math.max(this.groundWay, creep));
+    this.groundWay = Math.max(this.groundWay, Math.min(v, creep));
+    return Math.min(v, this.groundWay);
   }
 
   /**
@@ -263,6 +277,16 @@ export class Ship {
    */
   giveTo(other) {
     return (2 * other.mass) / (this.mass + other.mass);
+  }
+
+  /** Her weight against anything that would shift her bodily: her mass, but on the bottom she's held as if far heavier (`GROUND.hold`). */
+  get footing() {
+    return this.ground ? this.mass * GROUND.hold : this.mass;
+  }
+
+  /** As `giveTo`, for how far another hull's blow, line or shove moves her, rather than the harm it does. */
+  yieldTo(other) {
+    return (2 * other.footing) / (this.footing + other.footing);
   }
 
   get crewFrac() {
@@ -306,8 +330,8 @@ export class Ship {
   }
 
   #way(heading) {
-    let x = Math.cos(heading) * this.speed;
-    let y = Math.sin(heading) * this.speed;
+    let x = Math.cos(heading) * (this.speed + this.drawn);
+    let y = Math.sin(heading) * (this.speed + this.drawn);
     const g = this.lash?.grip ?? 0;
     if (g > 0) {
       x += (this.lash.vel.x - x) * g;
@@ -455,13 +479,14 @@ export class Ship {
         const link = this.lash;
         const other = link.a === this ? link.b : link.a;
         const brake = link.ram
-          ? GRAPPLE.brake * this.giveTo(other) + RAM.sideDrag * (link.across ?? 0)
+          ? GRAPPLE.brake * this.yieldTo(other) + RAM.sideDrag * (link.across ?? 0)
           : GRAPPLE.brake;
         this.lashWay = Math.max(0, Math.min(this.lashWay ?? this.speed, this.speed) - brake * dt);
         v = Math.min(v, this.lashWay);
       } else {
         this.lashWay = null;
       }
+      if (this.drawn > 0) v = carried(this, v, dt);
       v = this.#onBottom(v, dt);
       this.ownSpeed = v;
       this.speed = v;
@@ -477,8 +502,8 @@ export class Ship {
       } else {
         const steer = Math.min(1, steerFactor(this) / cmd.steer);
         if (cmd.pivot && pivots(this)) {
-          // Turning on her oars, she comes round at her own pace whatever way she makes.
-          this.turnRate = helmed ? (cmd.turn / TURN_TIME) * steer : 0;
+          // Turning on her oars, she comes round at her own pace whatever way she makes, but for the bottom holding her.
+          this.turnRate = helmed ? (cmd.turn / TURN_TIME) * steer * this.freedom : 0;
         } else {
           this.turnRate = planned > 1e-6 && helmed ? (cmd.turn / TURN_TIME) * (v / planned) * steer : 0;
         }
@@ -502,7 +527,8 @@ export class Ship {
     const way = this.#way(this.heading + this.turnRate * dt * 0.5);
     this.x += way.x * dt;
     this.y += way.y * dt;
-    this.heading += this.turnRate * dt;
+    this.heading += (this.turnRate + this.slew) * dt;
+    if (this.drawn || this.slew) easeTow(this, dt);
     this.x += this.push.x * dt;
     this.y += this.push.y * dt;
     // The water takes the way off a shove, far faster across her keel than along it.
@@ -603,8 +629,8 @@ export class Ship {
     this.capturedBy = null;
     this.prize = null;
     this.active = null;
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, transfers: [], heave: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, target: null, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, target: null, transfers: [], heave: [] };
     this.command = commandFromUV(holdSpeedU(this), 0, this);
   }
 

@@ -408,7 +408,8 @@ body.deck-open .card-open { transform: rotate(180deg); }
 #gun-row { gap: 8px; align-items: stretch; width: min(392px, 100%); padding: 0 8px; }
 /* Crew orders, at the left over the guns: the speaking trumpet, which opens the orders themselves beside it. */
 #order-row { justify-content: flex-start; align-items: stretch; gap: 6px; width: min(392px, 100%); padding: 0 8px; }
-#order-set { display: flex; gap: 6px; }
+/* Four to a row; a fifth (Board, in a grapple, with a target to choose too) goes on a row of its own above them. */
+#order-set { display: flex; flex-wrap: wrap-reverse; gap: 6px; }
 #order-set.hidden { display: none; }
 
 .fire-btn,
@@ -521,7 +522,7 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .order-ico { width: 22px; height: 22px; flex: 0 0 22px; }
 .order-word { font-size: 15px; font-weight: 800; white-space: nowrap; }
 /* The speaking trumpet that shows and hides them: small, with a gold dot while any order is given. */
-.order-btn.trumpet { width: 52px; padding: 0; }
+.order-btn.trumpet { flex: 0 0 52px; width: 52px; height: 52px; align-self: flex-end; padding: 0; }
 .trumpet-ico { display: block; width: 32px; height: 24px; }
 .trumpet-ico svg { display: block; width: 100%; height: 100%; }
 .order-btn.trumpet.open { border-color: var(--gold); }
@@ -537,10 +538,16 @@ body.deck-open .card-open { transform: rotate(180deg); }
 }
 .order-dot.hidden { display: none; }
 .order-btn.on { background: var(--gold); color: #3a2300; border-color: #fff3c4; }
-/* Board or defend only while she's in a grapple. */
+/* Board or defend only while she's in a grapple, a target only with enemies to choose from. */
 .order-btn.hidden { display: none; }
 /* Striking, scuttling or burning her: red once given. */
 #btn-surrender.on { background: #c0392b; color: #fff; border-color: #fff3c4; }
+/* On the narrowest phones each gives a little, so four still fit beside the trumpet. */
+@media (max-width: 374px) {
+  #order-set { gap: 4px; }
+  #order-set .order-btn { width: 68px; }
+  .order-word { letter-spacing: -0.02em; }
+}
 #btn-board .defend { display: none; }
 #btn-board:not(.on) .attack { display: none; }
 #btn-board:not(.on) .defend { display: block; }
@@ -557,6 +564,7 @@ button {
 
 #btn-go {
   position: relative;
+  isolation: isolate; /* her label stays under the battle report */
   overflow: hidden;
   min-width: 200px;
   min-height: 60px;
@@ -586,6 +594,7 @@ button {
 }
 
 #btn-go .go-label { position: relative; z-index: 1; }
+#btn-go.wordy { font-size: 18px; line-height: 1.1; }
 
 #btn-go .go-progress {
   position: absolute;
@@ -642,6 +651,7 @@ button {
   #main-row { gap: 6px; }
   #main-row .icon-btn { width: 50px; height: 50px; }
   #btn-go { min-width: 0; flex: 0 1 150px; padding: 0 10px; font-size: 20px; }
+  #btn-go.wordy { font-size: 16px; }
 }
 
 /* ---------- Screen-space labels ---------- */
@@ -691,6 +701,7 @@ button {
 }
 
 #speed-tag.hidden { opacity: 0; }
+
 #speed-tag .up { color: #8dffa5; }
 #speed-tag .down { color: #ffb08a; }
 #speed-tag .stopped { color: #ff8a80; }
@@ -944,6 +955,47 @@ body.curtain #sheet { display: none; }
 .sbtn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
 .sbtn:disabled { opacity: 0.4; cursor: default; }
 
+/* The battle report: the two squadrons as they ended, bars weighing them, and the heroes of either side. */
+.panel.report { width: min(680px, 100%); padding: 18px 18px 20px; }
+.panel.report h2 { margin: 0; }
+.rep-note { margin: 2px 0 12px; font-size: 16px; color: var(--ink-dim); }
+.rep-side, .rep-men tr { --side: var(--player); }
+.rep-side.enemy, .rep-men tr.enemy { --side: var(--enemy); }
+.rep-fleets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; margin-bottom: 14px; }
+.rep-side { display: grid; gap: 6px; }
+.rep-admiral { display: flex; align-items: center; gap: 6px; min-height: 40px; font-size: 16px; font-weight: 800; line-height: 1.1; text-align: left; color: var(--side); overflow-wrap: anywhere; }
+.rep-admiral img { flex: 0 0 32px; width: 32px; height: 32px; image-rendering: pixelated; }
+.rep-ship { position: relative; overflow: hidden; border: 2px solid var(--side); border-radius: 10px; text-align: left; }
+.rep-ship.lost { border-color: #38505f; }
+.rep-ship canvas { display: block; width: 100%; height: 72px; object-fit: cover; }
+.rep-side.many canvas { height: 46px; }
+.rep-side.lone canvas { height: clamp(72px, 26vw, 120px); }
+.rep-ship b, .rep-fate { position: absolute; top: 2px; font-size: 15px; font-weight: 800; text-shadow: 0 1px 2px #012, 0 0 4px #012; }
+.rep-ship b { left: 7px; }
+.rep-fate { right: 6px; color: var(--gold); }
+.rep-hands { height: 7px; background: #10202c; }
+.rep-hands i { display: block; height: 100%; background: var(--player); }
+.rep-hands.enemy i { background: var(--enemy); }
+.rep-tug { display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; gap: 6px; margin: 5px 0; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rep-tug .player { color: var(--player); }
+.rep-tug .enemy { color: var(--enemy); }
+.rep-bar { position: relative; height: 26px; overflow: hidden; border-radius: 7px; background: var(--enemy); }
+.rep-bar i { display: block; height: 100%; background: var(--player); }
+.rep-bar span { position: absolute; inset: 0; font-size: 15px; line-height: 26px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 3px #000; }
+.rep-men { width: 100%; margin-top: 12px; border-collapse: separate; border-spacing: 0 5px; }
+.rep-men th { padding: 0 5px; font-size: 15px; font-weight: 600; color: var(--ink-dim); text-align: center; }
+.rep-men th.rep-title { padding: 0; font-size: 17px; font-weight: 800; color: var(--gold); text-align: left; }
+.rep-men td { padding: 5px; background: rgba(255, 255, 255, 0.06); }
+.rep-men .rep-face { width: 46px; border-left: 5px solid var(--side); border-radius: 9px 0 0 9px; }
+.rep-face img { display: block; width: 32px; height: 32px; image-rendering: pixelated; }
+.rep-who { max-width: 0; width: 100%; text-align: left; line-height: 1.2; }
+.rep-who b { display: block; font-size: 16px; overflow-wrap: break-word; }
+.rep-grave { flex: none; }
+.rep-grave svg { display: block; width: 22px; height: 26px; }
+.rep-from { display: flex; align-items: center; gap: 7px; font-size: 15px; color: var(--ink-dim); }
+.rep-n { font-size: 16px; font-weight: 400; color: #fff; text-align: center; font-variant-numeric: tabular-nums; }
+.rep-men td:last-child { border-radius: 0 9px 9px 0; }
+.report .btn-row { margin-top: 10px; }
 .result-win h2 { color: var(--gold); }
 .result-lose h2 { color: #ff8a80; }
 .result-draw h2 { color: #c9e7ff; }

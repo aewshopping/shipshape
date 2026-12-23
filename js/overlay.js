@@ -525,6 +525,29 @@ export function drawShownRing(ctx, cam, ship, { bold = false, fresh = 0 } = {}) 
   ctx.lineCap = 'butt';
 }
 
+/** An enemy marked to be fired on first: a gunner's cross in gold over her, lines drawn in toward her middle from a fine ring. */
+export function drawMark(ctx, cam, ship) {
+  const p = cam.toScreen(ship.x, ship.y);
+  const r = Math.max(13, 9 * cam.scale);
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const [width, colour, alpha] of [[5, INK, 0.5], [2.5, '#ffcf5a', 1]]) {
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = width;
+    ctx.strokeStyle = colour;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, TAU);
+    for (let k = 0; k < 4; k++) {
+      const x = Math.cos(k * TAU / 4);
+      const y = Math.sin(k * TAU / 4);
+      ctx.moveTo(p.x + x * r * 1.4, p.y + y * r * 1.4);
+      ctx.lineTo(p.x + x * r * 0.45, p.y + y * r * 0.45);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** How many times a mortar's spread (sd, either way) the ring that holds half its shells reaches: the median of such a scatter. */
 export const HALF_FALL = 1.18;
 
