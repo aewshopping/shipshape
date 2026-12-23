@@ -491,6 +491,9 @@ export class PlanOverlay {
   }
 }
 
+/** How far off her side the line about a ship who may be chosen lies, in world units. */
+const HULL_RING = 1.2;
+
 /** The colours of each side's ring: the cards' blue and red, a shade lighter so they read on a blue sea. */
 const SHOWN_COLORS = { player: '#8fd6ff', enemy: '#ff7a6e' };
 
@@ -523,6 +526,40 @@ export function drawShownRing(ctx, cam, ship, { bold = false, fresh = 0 } = {}) 
   }
   ctx.globalAlpha = 1;
   ctx.lineCap = 'butt';
+}
+
+/**
+ * A line close about a ship's hull, that she may be picked out from one lying near her: round each a captain may choose
+ * for an order, and the ship the order is for. In her side's colour, or `colour`.
+ */
+export function drawHullRing(ctx, cam, ship, colour = null) {
+  const { stern, stem } = ship.plan.lines;
+  const off = Math.max(4, HULL_RING * cam.scale) / cam.scale;
+  const rim = Array.from({ length: 25 }, (_, i) => stern + ((stem - stern) * i) / 24);
+  const side = [[stern - off, 0], ...rim.map((x, i) => {
+    // Square off her side there, wherever it runs.
+    const [a, b] = [rim[Math.max(0, i - 1)], rim[Math.min(24, i + 1)]];
+    const [dx, dy] = [b - a, ship.plan.halfWidth(b) - ship.plan.halfWidth(a)];
+    const len = Math.hypot(dx, dy);
+    return [x - (dy / len) * off - (i ? 0 : off * 0.7), ship.plan.halfWidth(x) + (dx / len) * off];
+  }), [stem + off, 0]];
+  const c = Math.cos(ship.heading);
+  const n = Math.sin(ship.heading);
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (const [x, y] of [...side, ...side.slice(1, -1).reverse().map(([u, v]) => [u, -v])]) {
+    const p = cam.toScreen(ship.x + x * c - y * n, ship.y + x * n + y * c);
+    ctx.lineTo(p.x, p.y);
+  }
+  ctx.closePath();
+  for (const [width, stroke, alpha] of [[5, INK, 0.6], [2.5, colour ?? SHOWN_COLORS[ship.team] ?? '#ffffff', 1]]) {
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = width;
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** An enemy marked to be fired on first: a gunner's cross in gold over her, lines drawn in toward her middle from a fine ring. */
