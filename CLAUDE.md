@@ -38,7 +38,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js`, `backGuard.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -723,11 +723,9 @@ code is expected to match it.
   stays behind the Muster screen and the shipyard without its name (`setLogo`), and while it shows (phase `'title'`) the
   map isn't drawn. With reduced motion asked for, it holds still. `pixelFont.js` has its letters: small capitals, and
   the six big ones that spell the name.
-* **Going back** (`backGuard.js`). From `start` to `#menu` (`hold`, `release`) a few history entries of our own lie under the
-  page, so a phone's back swipe, or the Back button, only uses one up (a notice says so). They're laid again only at the player's next
-  touch: browsers skip entries added without one. Nothing else may touch `history`. In full screen an Android back swipe leaves full screen first, so this is still wanted there.
 * **Settings menu** (`#settings-menu`, `ui.toggleSettings`): the cogwheel's, over its button, a `.set-row` each for the sound and full
-  screen (hidden where there's no `document.fullscreenEnabled`), its state from `fullscreenchange`, as a gesture leaves it too. A new
+  screen (hidden where there's no `document.fullscreenEnabled`), its state from `fullscreenchange`, as a gesture leaves it too. **To Battle!** turns full screen on
+  (`ui.setFullScreen`), so a phone's back swipe doesn't leave the page. A new
   setting that can change in mid-battle goes here; one that shapes the battle, on the Muster screen.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and

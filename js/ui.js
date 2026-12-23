@@ -674,14 +674,16 @@ export class UI {
     });
     this.fullBtn.querySelector('.pix').innerHTML = FULL_SCREEN;
     this.fullBtn.hidden = !document.fullscreenEnabled; // an iPhone's browser has none to offer
-    this.fullBtn.addEventListener('click', () => {
-      const done = document.fullscreenElement
-        ? document.exitFullscreen()
-        : document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-      done.catch(() => { /* refused: the screen stays as it was, and the setting says so */ });
-    });
+    this.fullBtn.addEventListener('click', () => this.setFullScreen(!document.fullscreenElement));
     // The phone's own gestures (or Escape) leave full screen too, so go by what the browser says.
     document.addEventListener('fullscreenchange', () => this.#setSetting(this.fullBtn, !!document.fullscreenElement));
+  }
+
+  /** Take the whole screen, or give it back. The browser allows it only at a tap (or a key). */
+  setFullScreen(on) {
+    if (!document.fullscreenEnabled || on === !!document.fullscreenElement) return;
+    const done = on ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }) : document.exitFullscreen();
+    done.catch(() => { /* refused: the screen stays as it was, and the setting says so */ });
   }
 
   /** Show whether a setting is on. */

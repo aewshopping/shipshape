@@ -31,7 +31,6 @@ import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
-import { BackGuard } from './backGuard.js';
 import { DeckView } from './deckView.js';
 import { TitleScene } from './titleArt.js';
 import { clamp01, streamOf } from './util.js';
@@ -285,8 +284,6 @@ export class Game {
       },
     });
 
-    // A swipe back in the middle of a battle doesn't leave it.
-    this.backGuard = new BackGuard(() => this.ui.notice('Still in the battle', window.innerWidth / 2, window.innerHeight * 0.4, 'word'));
     this.ui.onGo(() => this.#onGo());
     this.ui.onSpeed(() => this.#cycleSpeed());
     this.ui.setSpeed(this.speed);
@@ -475,6 +472,7 @@ export class Game {
         nameMax: NAME_MAX,
       },
       (chosen) => {
+        this.ui.setFullScreen(true); // so a swipe in from the edge of a phone's screen doesn't go back a page
         this.#keepMuster(chosen);
         this.start(chosen.mode);
       },
@@ -856,7 +854,6 @@ export class Game {
   /** Start a battle: `mode` 'one' (against the computer) or 'two' (two captains, one screen). */
   start(mode = this.mode) {
     this.audio.unlock();
-    this.backGuard.hold();
     this.ui.setSound(this.audio.enabled);
     this.ui.hideOverlay();
     document.body.classList.remove('title', 'watching');
@@ -897,7 +894,6 @@ export class Game {
 
   /** Back to the start screen, to muster for another. */
   #menu() {
-    this.backGuard.release();
     this.#stopRunning();
     this.curtain = false;
     this.ui.hideHandover();

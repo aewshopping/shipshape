@@ -40,10 +40,10 @@ Controls work with touch, mouse or pen.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
   port/starboard shot, **O** crew orders, **G** grapple, **W** tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
-* **Settings:** the cogwheel opens them: **Sound** and **Full screen** (where the browser offers it).
+* **Settings:** the cogwheel opens them: **Sound** and **Full screen** (where the browser offers it;
+  **To Battle!** turns it on).
 * The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
-* Swiping back on a phone, or the browser's Back button, doesn't leave a battle; the curled arrow does.
 
 ## How it plays
 
@@ -685,7 +685,6 @@ All code is plain ES modules in `js/`:
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | The view: auto-framing, the telescope following a ship, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
-| `backGuard.js` | Keeps a swipe back, or the browser's Back button, from leaving a battle |
 | `titleArt.js`, `pixelFont.js` | The start screen: the ships at anchor, the sea's moving reflections, and its lettering |
 | `icons.js` | The buttons' pixel-art pictures: the speaking trumpet, telescope, settings, restart and the shot |
 | `ui.js` | DOM HUD, crew orders, the transfer and prize sheet, floating water bars, pop-ups, battle settings, handover and result screens |
