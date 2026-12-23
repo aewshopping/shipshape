@@ -522,6 +522,10 @@ afloat, wherever she lies.
   Cast off, or cut a ship out, and each is judged by who's still grappled to her. If friends part and one of them hasn't
   hands enough to fight on, men go over to her at once from the one with most to spare, whatever they were doing: enough
   to keep her from striking, and up to 3 more. You needn't order it.
+
+  If a ship of the group sinks, her people go of themselves to the nearest friend in it, as many as she has berths for, then
+  to the next: across the rail if they can get there in time, else they swim. Hers aboard an enemy fight on there, as that
+  friend's men. Only those with no berth to go to are left to a raft.
 * **Crossing.** Within 2½ units, the boarding party leaps across where the hulls are nearest. Further off, up to 10 units,
   they go to the grappling ropes and climb across, hanging beneath by hands and heels, one behind another. How
   many go is set by where **Boarding party** stands in the crew orders: every hand not needed above it. Each boarder

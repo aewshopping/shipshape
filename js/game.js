@@ -795,6 +795,7 @@ export class Game {
     this.selected = { player: this.player, enemy: this.enemy };
     this.waterMarks = new Map();
     this.views = this.ships.map((s) => new ShipView(s));
+    this.overboard.ships = this.ships;
     this.overlays = new Map(this.ships.map((s) => [s, new PlanOverlay(s.team)]));
     // Each ship's arcs come in two colourings: port and starboard for the captain
     // giving orders, amber for the ship he's up against.
@@ -3123,6 +3124,13 @@ export class Game {
         case 'yield': {
           const p = this.#project(e.x, 8, e.y);
           this.ui.popup(`${e.count} boarder${e.count === 1 ? '' : 's'} yield`, p.x, p.y - 30, 'raked');
+          break;
+        }
+        case 'sheltered': {
+          // From a ship going down to a friend grappled with her: those who can't get across in time leap for the water.
+          this.overboard.swim(e.ship, e.to, e.swam);
+          const p = this.#project(e.to.x, 0, e.to.y);
+          setTimeout(() => this.ui.popup(`${e.count} aboard the ${e.to.name}`, p.x, p.y - 20, 'sails'), 900);
           break;
         }
         case 'raft': {

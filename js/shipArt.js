@@ -917,7 +917,7 @@ export class ShipArt {
     const n = Math.max(1, Math.round(men ? d : d * 2));
     for (const c of ship.board.onDeck()) {
       const w = c.crossing;
-      if (!w || !c.alive) continue;
+      if (!w || !c.alive || w.swim) continue; // (one swimming to her is shown in the water, overboard.js)
       const [x, y] = at(c.x, c.y);
       const lift = w.run ? 0 : w.rope ? -ropeSag(w.length, w.f) : LEAP * Math.sin(Math.PI * Math.min(1, w.t / GRAPPLE.jumpTime));
       const top = y - lift * U * d;

@@ -1,15 +1,17 @@
 // Men going over the side, as they're seen: from a ship going down (or left to
 // the shoals, scuttled) each runs to the nearest rail, leaps for it, and
 // strikes out for the raft, where he's drawn once he has climbed on
-// (raftArt.js); and a man driven over by a fire leaps the same way and is lost.
+// (raftArt.js), or for a friend grappled with her, round any hull in the way; and a man driven over by a fire leaps the same way and is lost.
 //
-// Only for show. The rules have already put them on the raft, or counted them
+// Only for show. The rules have already put them on the raft, or signed them on with that friend, or counted them
 // dead (boarding.js, shipboard.js).
 
 import { RAMPS as R } from './palette.js';
 import { MEN_AT } from './pixels.js';
 import { drawMan, dotColour, viewFor } from './crewArt.js';
 import { clamp, rand } from './util.js';
+import { nearestOnHull } from './hitbox.js';
+import { lies } from './tow.js';
 
 const RUN = 7;            // units a second they run for the side
 const LEAP = { time: 0.6, out: 2.6, high: 2.4 }; // seconds in the air; units out from her side, and up, they leap
@@ -23,6 +25,7 @@ export class Overboard {
   constructor(fx) {
     this.fx = fx;
     this.men = new Map(); // man -> how far he's got
+    this.ships = [];      // every ship in the battle: nobody leaps onto another's deck, nor swims through her
   }
 
   clear() {
@@ -54,14 +57,25 @@ export class Overboard {
     }
   }
 
+  /** Men going from `ship` to swim to `to`, a friend grappled with her: each `{ c, x, y }`, and where on her deck he was. */
+  swim(ship, to, men) {
+    for (const { c, x, y } of men) this.#leap(c, ship, ship.plan.spot(x, y, 0.4), null, rand(0, WAIT / 2), to);
+  }
+
   /** A man driven over the side by the fire, at (x, y) of her deck: nobody picks him up. */
   lose(c, ship, x, y) {
     this.#leap(c, ship, { x, y }, null, 0);
   }
 
-  #leap(c, ship, p, raft, wait) {
-    const side = Math.sign(p.y) || (c.id % 2 ? 1 : -1);
-    this.men.set(c, { c, ship, raft, t: -wait, phase: 'deck', lx: p.x, ly: p.y, side, x: 0, y: 0, ang: 0 });
+  #leap(c, ship, p, raft, wait, to = null) {
+    let side = Math.sign(p.y) || (c.id % 2 ? 1 : -1);
+    // Another ship lying close along that side, he goes over the other.
+    const clear = (k) => {
+      const at = this.#world({ ship }, p.x, k * (ship.plan.halfWidth(p.x) + LEAP.out));
+      return !this.ships.some((o) => o !== ship && !o.sinking && !o.escaped && nearestOnHull(o, at.x, at.y).d < 0.5);
+    };
+    if (!clear(side) && clear(-side)) side = -side;
+    this.men.set(c, { c, ship, raft, to, t: -wait, phase: 'deck', lx: p.x, ly: p.y, side, x: 0, y: 0, ang: 0 });
   }
 
   /** `dt` seconds on; `rafts`: those still adrift (a man whose raft has been picked up is aboard already). */
@@ -69,6 +83,10 @@ export class Overboard {
     for (const [c, m] of this.men) {
       if (m.raft && !rafts.includes(m.raft)) {
         this.men.delete(c);
+        continue;
+      }
+      if (m.to && !c.crossing?.swim) {
+        this.men.delete(c); // got up her side, and on her deck now
         continue;
       }
       m.t += dt;
@@ -84,6 +102,10 @@ export class Overboard {
         Object.assign(m, { phase: 'swim', t: 0, ...at, away: m.ship.heading + m.side * (Math.PI / 2) + rand(-0.7, 0.7) });
         this.fx.splash(at.x, at.y, true);
       } else if (m.phase === 'swim') {
+        if (m.to) {
+          this.#swimTo(m, dt);
+          continue;
+        }
         if (!m.raft) {
           const v = 2.2 * Math.exp(-m.t / 4) * dt;
           m.x += Math.cos(m.away) * v;
@@ -102,6 +124,40 @@ export class Overboard {
         m.y += (dy / d) * m.pace * dt;
       }
     }
+  }
+
+  /** A swimmer making for a ship: round the hulls in his way, then to her side, where he hangs on till he's hauled up. */
+  #swimTo(m, dt) {
+    const goal = nearestOnHull(m.to, m.x, m.y);
+    m.way ??= this.#round(m, goal, m.to);
+    const on = m.way[0] ?? goal;
+    const legs = [...m.way, goal];
+    const d = Math.hypot(on.x - m.x, on.y - m.y);
+    if (!m.way.length && d < 1) return;
+    let far = d;
+    for (let i = 1; i < legs.length; i++) far += Math.hypot(legs[i].x - legs[i - 1].x, legs[i].y - legs[i - 1].y);
+    const { t, time } = m.c.crossing;
+    const go = Math.max(SWIM.least, far / Math.max(0.4, time - t - 0.6)) * dt;
+    if (go >= d - 0.5 && m.way.length) m.way.shift();
+    m.x += ((on.x - m.x) / (d || 1)) * Math.min(go, d);
+    m.y += ((on.y - m.y) / (d || 1)) * Math.min(go, d);
+  }
+
+  /** The turns on the way from `p` to `q`, on ship `to`, that keep clear of the hulls between: round the nearer end of each. */
+  #round(p, q, to, tries = 3) {
+    const o = tries && this.ships.find((s) => s !== to && !s.escaped && !s.exploded && lies(s, p, q));
+    if (!o) return [];
+    const c = Math.cos(o.heading), n = Math.sin(o.heading);
+    const side = Math.sign((p.y - o.y) * c - (p.x - o.x) * n) || 1;
+    const { stem, stern } = o.plan.lines;
+    const out = o.plan.beam / 2 + 2;
+    let best = null;
+    for (const lx of [stem + 2.5, stern - 2.5]) {
+      const way = [this.#world({ ship: o }, lx, side * out), this.#world({ ship: o }, lx, -side * out)];
+      const d = Math.hypot(way[0].x - p.x, way[0].y - p.y) + Math.hypot(way[1].x - q.x, way[1].y - q.y);
+      if (!best || d < best.d) best = { way, d };
+    }
+    return [...best.way, ...this.#round(best.way[1], q, to, tries - 1)];
   }
 
   /** A point of her frame in the world, as she lies now. */

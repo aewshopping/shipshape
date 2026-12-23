@@ -812,6 +812,7 @@ export class Combat {
    * left: she fights on while there's a man aboard.)
    */
   #tooFew(s) {
+    if (s.group?.some((o) => o.sinking && !o.rafted)) return false; // a ship of the group has just gone, and her people are on their way over
     const m = muster(s);
     return m.hands <= m.least;
   }

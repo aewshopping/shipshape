@@ -508,6 +508,11 @@ code is expected to match it.
   fall into different groups, any part short of its need is sent men by those with most over (`#handOver`: `TRANSFER.spare` beyond the need if they can be spared; all hands but a captain, idlers and those nearest the
   rail first, berths or no), or none if there aren't enough for her. They're reckoned aboard her at once (`#goOver` with a crossing that `run`s for the rail, then leaps or is `hauled` over; `joins`), before
   `#tooFew` counts; event `shared`. So parting alone never makes a ship strike (but men left behind on an enemy's deck count for neither).
+* **A ship lost among friends** (`#shelter` in `boarding.js`, called by `abandon`, for either side alike). Boarders on her deck go home; her own people sign on (`#signOn`, at once, so the berths they take are counted)
+  with the nearest friend in her group, nearest the rail first, up to `berthsFree`, then the next; hers already on a friend's deck join her there; hers on an enemy's deck get what berths are left with the friend
+  nearest that deck and fight on (`c.pressOn`: not recalled by her standing Defend till nobody's left to fight or she orders Board). The rest on deck go to the raft. `#quit` sends each by a `run` crossing if the way's open and the rail
+  within `TRANSFER.leaveBy`, else a `swim` one: only a clock (`time`) by the rules, shown by `overboard.js` (`swim`, `#round` for the hulls in the way). Event `sheltered` (`to`, `swam`). `Combat.#tooFew` waits a step while a
+  ship of the group has sunk and isn't yet left (`rafted`), so her friend is judged with her people in. A ship blown up has no group left: her survivors are all on the raft.
 * **Choosing a ship from the map** (`game.picking`: `grapple`, `tow`, `mark`, `send` or `boat`; `#choosing`) works alike for every order: courses, ghosts, arcs and water bars cleared away, the sea darkened, each ship he may
   choose outlined close about her hull (`drawHullRing`, still, never pulsing; green if a line will reach her) and the one giving the order in gold. `#tapShip` goes by the nearest hull (`nearestOnHull`), not the
   nearest middle, and a tap on the deck of a ship who won't do is let pass. Orders waiting to be carried out are dashed lines from hull to hull (`hullGap`), ball to barb, shown all through planning, so one passing over a ship isn't
