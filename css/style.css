@@ -5,6 +5,7 @@
   --panel-solid: rgba(6, 34, 54, 0.92);
   --player: #3fb6ff;
   --enemy: #ff5a4e;
+  --neutral: #d3dde4;
   --gold: #ffcf5a;
   --sail: #fff4dc;
   --port: #ff5d5d;
@@ -684,6 +685,7 @@ button {
 .ship-bar .fill.water { background: #3aa0ff; }
 .ship-bar.player .track:first-child { border-color: var(--player); }
 .ship-bar.enemy .track:first-child { border-color: var(--enemy); }
+.ship-bar.neutral .track:first-child { border-color: var(--neutral); }
 
 #speed-tag {
   position: absolute;
@@ -720,9 +722,32 @@ button {
 
 .popup.on-player { color: #ffd0cb; }
 .popup.on-enemy { color: #ffe27a; }
+.popup.on-neutral { color: #e6edf2; }
 .popup.big { font-size: 30px; }
 .popup.sails { color: #fff4dc; font-size: 20px; -webkit-text-stroke: 1px rgba(40, 40, 60, 0.6); }
 .popup.raked { color: #ffb347; font-size: 30px; }
+/* A word to the captain, to be read rather than glimpsed: on a plate, wrapped if it's long, and up for longer. */
+.popup.word {
+  width: max-content;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 5px 12px;
+  border-radius: 14px;
+  background: rgba(8, 24, 40, 0.85);
+  color: #fff4dc;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  animation: word 3s ease-out forwards;
+}
+@keyframes word {
+  0% { opacity: 0; transform: translate(-50%, -60%); }
+  6%, 85% { opacity: 1; transform: translate(-50%, -100%); }
+  100% { opacity: 0; transform: translate(-50%, -110%); }
+}
 /* The turn's tally over a ship: steadier and longer-lived than a cry, so it can be read while planning.
    The box sits over her (moved each frame); its lines stack upward from there. */
 .tally-box {
@@ -923,6 +948,7 @@ body.curtain #sheet { display: none; }
 }
 .ship-chip[data-team="player"] { border-color: var(--player); }
 .ship-chip[data-team="enemy"] { border-color: var(--enemy); }
+.ship-chip[data-team="neutral"] { border-color: var(--neutral); }
 .ship-chip.on { background: rgba(255, 211, 94, 0.25); box-shadow: inset 0 0 0 2px var(--gold); }
 .ship-chip:disabled { cursor: default; opacity: 1; }
 .chip-name { max-width: 100%; font-size: 15px; font-weight: 800; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
@@ -983,7 +1009,7 @@ body.curtain #sheet { display: none; }
 .rep-bar i { display: block; height: 100%; background: var(--player); }
 .rep-bar span { position: absolute; inset: 0; font-size: 15px; line-height: 26px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 3px #000; }
 .rep-men { width: 100%; margin-top: 12px; border-collapse: separate; border-spacing: 0 5px; }
-.rep-men th { padding: 0 5px; font-size: 15px; font-weight: 600; color: var(--ink-dim); text-align: center; }
+.rep-men th { padding: 0 3px; font-size: 15px; font-weight: 600; color: var(--ink-dim); text-align: center; }
 .rep-men th.rep-title { padding: 0; font-size: 17px; font-weight: 800; color: var(--gold); text-align: left; }
 .rep-men td { padding: 5px; background: rgba(255, 255, 255, 0.06); }
 .rep-men .rep-face { width: 46px; border-left: 5px solid var(--side); border-radius: 9px 0 0 9px; }
@@ -1140,6 +1166,7 @@ body.two[data-stage="review"] #btn-go {
 }
 .deck-title[data-team="player"] { color: var(--player); }
 .deck-title[data-team="enemy"] { color: var(--enemy); }
+.deck-title[data-team="neutral"] { color: var(--neutral); }
 /* After her name, what sort of ship she is, plain; a long pair wraps rather than hiding it. */
 .deck-title { white-space: normal; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .deck-kind { color: var(--ink); font-weight: 400; white-space: nowrap; }
@@ -1921,6 +1948,7 @@ body.title #deck-panel { display: none; }
 .ships-side { display: block; line-height: 1.3; }
 .ships-side.player b { color: var(--player); }
 .ships-side.enemy b { color: var(--enemy); }
+.ships-side.neutral b { color: var(--neutral); }
 .ships-go {
   flex: 0 0 auto;
   padding: 6px 10px;
@@ -1933,7 +1961,7 @@ body.title #deck-panel { display: none; }
 /* The shipyard: a place for each ship of both sides, and one ship's card. */
 .picker .hidden { display: none; }
 /* A squadron: a tab for each side, its number and a quick way to make every ship one kind, then a row a ship. */
-.pick-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.pick-sides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
 .pick-side {
   min-height: 44px;
   padding: 4px 6px;
@@ -1949,6 +1977,7 @@ body.title #deck-panel { display: none; }
 }
 .pick-side.player { color: var(--player); }
 .pick-side.enemy { color: var(--enemy); }
+.pick-side.neutral { color: var(--neutral); }
 .pick-side span { color: var(--ink-dim); font-weight: 700; }
 .pick-side.on { background: rgba(255, 207, 90, 0.16); border-color: var(--gold); }
 .pick-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-bottom: 8px; }
@@ -1965,6 +1994,8 @@ body.title #deck-panel { display: none; }
   font-weight: 700;
 }
 .pick-all option { color: #10202c; }
+/* What the neutrals are, over their list. */
+.pick-about { margin: 0 2px 8px; font-size: 15px; line-height: 1.3; color: var(--ink-dim); text-align: left; }
 .pick-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .pick-row {
   display: grid;
@@ -1985,6 +2016,7 @@ body.title #deck-panel { display: none; }
   text-align: left;
 }
 .pick-row.enemy { border-left-color: var(--enemy); }
+.pick-row.neutral { border-left-color: var(--neutral); }
 .pick-row b { grid-area: name; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick-row .pick-kind { grid-area: kind; font-weight: 700; }
 .pick-row .pick-brief { grid-area: brief; color: var(--ink-dim); }
@@ -1994,6 +2026,7 @@ body.title #deck-panel { display: none; }
 .pick-who { flex: 1 1 auto; margin: 0; text-align: center; font-size: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick-who.player { color: var(--player); }
 .pick-who.enemy { color: var(--enemy); }
+.pick-who.neutral { color: var(--neutral); }
 .pick-arrow:disabled { opacity: 0.3; }
 .pick-card {
   background: rgba(255, 255, 255, 0.06);
@@ -2002,6 +2035,7 @@ body.title #deck-panel { display: none; }
   border-top: 4px solid var(--player);
 }
 .pick-card.enemy { border-top-color: var(--enemy); }
+.pick-card.neutral { border-top-color: var(--neutral); }
 .pick-hull { display: flex; align-items: center; gap: 6px; }
 .pick-name { flex: 1 1 auto; margin: 0; text-align: center; font-size: 18px; font-weight: 800; }
 .pick-arrow {

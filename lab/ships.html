@@ -82,9 +82,11 @@ let oarsAmiss = '';
 if (P.benches.length) {
   const { oars, hands } = build().stats;
   head('V19. An oar over the side for each man at one, and none for an empty bench');
-  for (const share of [1, 0.5, 0.25, 0]) {
-    const s = build(design, { hands: Math.max(1, hands - oars + Math.round(oars * share)) });
-    const men = s.board.crew.filter((c) => c.alive && c.job === 'rower' && c.atPost).length;
+  for (const manned of [...[1, 0.5, 0.25, 0].map((share) => Math.max(1, hands - oars + Math.round(oars * share))), ...(P.scull ? [1] : [])]) {
+    const s = build(design, { hands: manned });
+    const rowers = s.board.crew.filter((c) => c.alive && c.job === 'rower' && c.atPost);
+    const men = rowers.length;
+    const pulled = men + rowers.filter((c) => c.task.target.isScull).length; // a man alone in a boat pulls a pair
     let blades = 0;
     const wood = RAMPS.wood[4].toLowerCase();
     const fill = CanvasRenderingContext2D.prototype.fillRect;
@@ -94,8 +96,8 @@ if (P.benches.length) {
     };
     picture('', [bare(s)], { d: 3 });
     CanvasRenderingContext2D.prototype.fillRect = fill;
-    if (blades !== men) oarsAmiss ||= `${blades} oars for ${men} rowers`;
-    row.lastChild.lastChild.textContent = `${s.complement} hands, ${men} at the oars, ${blades} oars${blades === men ? '' : ': FAIL'}`;
+    if (blades !== pulled) oarsAmiss ||= `${blades} oars for ${men} rowers`;
+    row.lastChild.lastChild.textContent = `${s.complement} hands, ${men} at the oars, ${blades} oars${blades === pulled ? '' : ': FAIL'}`;
   }
 }
 document.body.dataset.oars = oarsAmiss;

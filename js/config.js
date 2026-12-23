@@ -263,7 +263,8 @@ export const MORTAR = Object.freeze({
  * her masts; `decks`, where her quarterdeck ends and her forecastle begins (each a share of her length from her
  * middle) if not where the frigate's would, to keep their ladders clear of her guns and grating; `berths`, her fixed berths if not `SHIPYARD.berths`; `hold`, her hold against her deck's area (a
  * merchantman's is deep); `ballast`, the weight (in frigates) of what she carries low amidships besides her guns,
- * crew and spars (cargo, fish, ballast); `gear`, the furniture about her deck, only for looks (each `[piece, x, y, options]`,
+ * crew and spars (cargo, fish, ballast); `civilian`, no ship of war, so she may sail as a neutral; `dogged`, a boat whose people never give up while one of them lives, and fight her
+ * to the last man: one hand throws her irons and nobody need hold them, and the last left in her may board an enemy; `gear`, the furniture about her deck, only for looks (each `[piece, x, y, options]`,
  * from the kit in deckGear.js); `canvas`, the
  * ramp of her sails if not her side's (`SAIL_RAMP`, sprites.js), as a fisherman's tanned; and `role`, what the computer
  * captain makes of her when she's no man-of-war: a `boat` lies quiet and pulls away from trouble, a `fishing` boat
@@ -327,14 +328,14 @@ export const HULLS = Object.freeze({
   // built to carry: a broad, deep hold under a narrow stern, a short rig and few hands, a gun or two against pirates.
   rowboat: Object.freeze({
     draught: 'shallow', name: 'Rowing boat', length: 7.5, beam: 2.6, masts: Object.freeze([]), rig: 'none', pumps: 0, oars: 4, bench: 1.5, longest: 1.6,
-    open: true, helm: false, berths: 2, flush: true, top: 1.5, role: 'boat',
+    open: true, helm: false, berths: 2, flush: true, top: 1.5, role: 'boat', dogged: true,
     lines: Object.freeze({ stern: -3.5, transom: 0.7, run: 2, beam: 1.3, shoulder: 0, stem: 4, fine: 1.4 }),
     start: Object.freeze({ crew: 6 }),
   }),
   trawler: Object.freeze({
     draught: 'middling', name: 'Trawler', length: 19, beam: 7.8,
     masts: Object.freeze([mast('Mainmast', 0.1, 0.28, 0.6, 3.6), mast('Mizzen', -0.24, 0.12, 0.4, 2.2)]), rig: 'fore',
-    pumps: 1, ports: 0, flush: true, top: 4, helmAt: -0.365, pumpsAt: Object.freeze([Object.freeze([-0.225, 0.44, 0])]), gear: TRAWLER_GEAR, canvas: 'tan', ballast: 0.2, role: 'fishing',
+    pumps: 1, ports: 0, flush: true, top: 4, helmAt: -0.365, pumpsAt: Object.freeze([Object.freeze([-0.225, 0.44, 0])]), gear: TRAWLER_GEAR, canvas: 'tan', ballast: 0.2, role: 'fishing', civilian: true,
     lines: Object.freeze({ stern: -8.9, transom: 2.9, run: 3.2, beam: 3.9, shoulder: 2.4, stem: 9.8, fine: 4.2 }),
     start: Object.freeze({ crew: 8 }),
   }),
@@ -342,7 +343,7 @@ export const HULLS = Object.freeze({
     draught: 'middling', name: 'Fluyt', length: 30, beam: 8.4,
     masts: Object.freeze([mast('Foremast', 0.2, 0.22, 0.45, 4.6), mast('Mainmast', -0.04, 0.28, 0.25, 5.4), mast('Mizzen', -0.27, 0.1, 0.3, 3.2)]),
     rig: 'square', pumps: 2, ports: 2, decks: Object.freeze([-0.18, 0.365]),
-    pumpsAt: Object.freeze([[0.39, 0, Math.PI / 2], [-0.209, 0, Math.PI / 2]].map(Object.freeze)), hold: 1.7, ballast: 0.3, role: 'merchant',
+    pumpsAt: Object.freeze([[0.39, 0, Math.PI / 2], [-0.209, 0, Math.PI / 2]].map(Object.freeze)), hold: 1.7, ballast: 0.3, role: 'merchant', civilian: true,
     lines: Object.freeze({ stern: -14.6, transom: 1.6, run: 13, beam: 4.2, shoulder: 4, stem: 15.4, fine: 2.6 }),
     start: Object.freeze({ gunWeight: 'light', guns: 4, crew: 16 }),
   }),
@@ -547,6 +548,7 @@ export const HELM = Object.freeze({
   // which is far quicker than rebuilding a pump.
   radius: 1.1,          // a ball passing this close to it...
   chance: 0.6,          // ...smashes it this often
+  relief: 0.4,          // deck units: a captain further off than this lets whoever is at the wheel, or nearer it, steer until he gets there
   repair: 2.5,          // seconds for one whole carpenter to mend it: about a turn, with his run to it
 });
 
@@ -744,6 +746,7 @@ export const OARS = Object.freeze({
   pivot: 0.25,          // share of her rowers' pull that lets her turn on the spot, backing one side and pulling the other
   stroke: 0.9,          // strokes a second, as the men's own pace (`CREW.animRate`) has it
   reach: 3.2,           // units an oar reaches out from her rail, as drawn
+  loom: 0.45,           // units either side of a man alone in a boat to the looms of his pair of oars, as drawn
   sweep: 0.42,          // radians it swings fore and aft of square over a stroke
 });
 
@@ -855,6 +858,7 @@ export const RAM = {
  */
 export const GRAPPLE = Object.freeze({
   crew: 4,              // hands who throw and hold the irons...
+  dogged: 1,            // ...a rowing boat has one stand up to throw, and makes it fast to a thwart: nobody need hold it...
   consort: 1,           // ...but to a ship of her own side one throws a line, and it's made fast: nobody need hold it
   ready: 28,            // hull to hull gap at which they run to the rail, ready to throw
   reach: 20,            // furthest gap the irons can be thrown across: nearly two beams, on long lines
@@ -968,6 +972,17 @@ export const TRANSFER = Object.freeze({
   spare: 3,             // hands over the fewest she fights on with a ship is sent, if they can be spared
   dash: 6,              // deck units / second they run for the rail: there's no time to lose
   hauled: 2.5,          // seconds at most it takes to haul one over on a line, if she's drawn too far off to leap
+  // A ship going down among friends grappled with her, her people make for them (`#shelter`, boarding.js):
+  leaveBy: 3,           // seconds' run from the rail nearest her friend, at most: any further off, a man jumps and swims
+  toRail: 7,            // deck units / second he runs for the side to jump
+  air: 0.6,             // seconds he's in the air,
+  leapOut: 2.6,         // and units out from her side he comes down
+  overWithin: 0.85,     // seconds over which they jump, one after another
+  swimSpeed: 5,         // units / second he swims, and as much more as his friend draws away from him,
+  swimWithin: 8,        // or faster, if that wouldn't bring him to her in about so many seconds: he always gets there
+  swimUp: 0.8,          // seconds to be got up her side
+  swimOver: 6,          // seconds after a ship begins to go down that he can swim straight over her
+  swimSkirt: 40,        // seconds he'll go round the hulls in his way before he makes straight for her
   boatSpeed: 20,        // units / second: 10 knots, under oars
   boatAccel: 30,        // units / second each second: they bend to the oars at once
   boatTurn: 4,          // radians / second the boat can turn: she spins on her own length
@@ -1056,6 +1071,7 @@ export const DEPLOY = Object.freeze({
   width: 240,           // each zone's length, across the line between the two zones
   depth: 110,           // and its depth, toward the enemy
   gap: 150,             // open water between the zones: more than a broadside's reach
+  aside: 20,            // units between the two sides' zones and the neutrals', off to one side of the field
   clear: 3,             // units of water a ship deployed must keep from each of her consorts
   turnIn: 0.35,         // radians: ships start in line along their zone, turned this far in toward the enemy
   margin: 4,            // units kept between a squadron too big for one line, laid in rows, and the zone's edges

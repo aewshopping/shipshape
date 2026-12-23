@@ -1,18 +1,21 @@
 // Men going over the side, as they're seen: from a ship going down (or left to
 // the shoals, scuttled) each runs to the nearest rail, leaps for it, and
 // strikes out for the raft, where he's drawn once he has climbed on
-// (raftArt.js); and a man driven over by a fire leaps the same way and is lost.
+// (raftArt.js), or for a friend grappled with her, round any hull in the way; and a man driven over by a fire leaps the same way and is lost.
 //
-// Only for show. The rules have already put them on the raft, or counted them
-// dead (boarding.js, shipboard.js).
+// Only for show. The rules have already put them on the raft, or counted them dead; those swimming to a friend they
+// carry all the way to her side (`#swim` in boarding.js), and here they're only drawn where they've got to.
 
 import { RAMPS as R } from './palette.js';
 import { MEN_AT } from './pixels.js';
 import { drawMan, dotColour, viewFor } from './crewArt.js';
 import { clamp, rand } from './util.js';
+import { nearestOnHull } from './hitbox.js';
+import { leapSide } from './boarding.js';
+import { TRANSFER } from './config.js';
 
-const RUN = 7;            // units a second they run for the side
-const LEAP = { time: 0.6, out: 2.6, high: 2.4 }; // seconds in the air; units out from her side, and up, they leap
+const RUN = TRANSFER.toRail; // units a second they run for the side
+const LEAP = { time: TRANSFER.air, out: TRANSFER.leapOut, high: 2.4 }; // seconds in the air; units out from her side, and up, they leap
 const WAIT = 1.7;         // seconds over which they go, one after another
 const SWIM = { least: 2.6, within: 3.6 }; // units a second they swim, or as fast as gets them there in so many seconds
 const LOST = 5;           // seconds a man with no raft to make for stays afloat
@@ -23,6 +26,7 @@ export class Overboard {
   constructor(fx) {
     this.fx = fx;
     this.men = new Map(); // man -> how far he's got
+    this.ships = [];      // every ship in the battle: nobody leaps onto another's deck, nor swims through her
   }
 
   clear() {
@@ -42,6 +46,12 @@ export class Overboard {
   abandon(ship, raft, adrift = false) {
     const H = ship.plan.deck.hatch;
     for (const c of raft.men) {
+      const was = this.men.get(c);
+      if (was) {
+        // Over the side already, making for a ship that has now gone too: he turns for the raft.
+        Object.assign(was, { raft, to: null, t: was.phase === 'swim' ? 0 : was.t });
+        continue;
+      }
       if (adrift) {
         const a = rand(0, Math.PI * 2);
         const far = rand(0.4, 0.8) * ship.plan.length;
@@ -54,14 +64,22 @@ export class Overboard {
     }
   }
 
+  /** Men going from `ship` to swim to `to`, a friend grappled with her: each `{ c, x, y }`, and where on her deck he was. */
+  swim(ship, to, men) {
+    for (const { c, x, y } of men) {
+      const was = this.men.get(c);
+      if (was) was.to = to; // in the water already
+      else if (c.crossing) this.#leap(c, ship, ship.plan.spot(x, y, 0.4), null, c.crossing.wait, to, c.crossing.side);
+    }
+  }
+
   /** A man driven over the side by the fire, at (x, y) of her deck: nobody picks him up. */
   lose(c, ship, x, y) {
     this.#leap(c, ship, { x, y }, null, 0);
   }
 
-  #leap(c, ship, p, raft, wait) {
-    const side = Math.sign(p.y) || (c.id % 2 ? 1 : -1);
-    this.men.set(c, { c, ship, raft, t: -wait, phase: 'deck', lx: p.x, ly: p.y, side, x: 0, y: 0, ang: 0 });
+  #leap(c, ship, p, raft, wait, to = null, side = leapSide(ship, p, this.ships, c.id)) {
+    this.men.set(c, { c, ship, raft, to, t: -wait, phase: 'deck', lx: p.x, ly: p.y, side, x: 0, y: 0, ang: 0 });
   }
 
   /** `dt` seconds on; `rafts`: those still adrift (a man whose raft has been picked up is aboard already). */
@@ -69,6 +87,10 @@ export class Overboard {
     for (const [c, m] of this.men) {
       if (m.raft && !rafts.includes(m.raft)) {
         this.men.delete(c);
+        continue;
+      }
+      if (m.to && !c.crossing?.swim && !(c.prisoner && this.#haul(m, dt))) {
+        this.men.delete(c); // got up her side, and on her deck now
         continue;
       }
       m.t += dt;
@@ -84,6 +106,10 @@ export class Overboard {
         Object.assign(m, { phase: 'swim', t: 0, ...at, away: m.ship.heading + m.side * (Math.PI / 2) + rand(-0.7, 0.7) });
         this.fx.splash(at.x, at.y, true);
       } else if (m.phase === 'swim') {
+        if (m.to) {
+          if (c.crossing?.at) Object.assign(m, { x: c.crossing.at.x, y: c.crossing.at.y });
+          continue;
+        }
         if (!m.raft) {
           const v = 2.2 * Math.exp(-m.t / 4) * dt;
           m.x += Math.cos(m.away) * v;
@@ -102,6 +128,17 @@ export class Overboard {
         m.y += (dy / d) * m.pace * dt;
       }
     }
+  }
+
+  /** His ship taken while he was making for her, he swims on to her, a prisoner. Returns whether he's still in the water. */
+  #haul(m, dt) {
+    if (m.phase !== 'swim' || m.to.sinking) return m.phase !== 'swim';
+    const goal = nearestOnHull(m.to, m.x, m.y);
+    if (goal.d < 1) return false;
+    const go = Math.min(1, (TRANSFER.swimSpeed * 2 * dt) / goal.d);
+    m.x += (goal.x - m.x) * go;
+    m.y += (goal.y - m.y) * go;
+    return true;
   }
 
   /** A point of her frame in the world, as she lies now. */

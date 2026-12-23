@@ -22,7 +22,7 @@ Controls work with touch, mouse or pen.
 
 * **Plot your course:** drag the ghost ship, or tap the sea to send it toward that point. You can plot at any zoom.
 * **Look about:** pinch (or turn the mouse wheel) to zoom and drag the sea to pan; the view then stays where you put
-  it.
+  it. With two players, each turn opens on your first ship, zoomed as you left it when you last handed over.
 * **Telescope** (**V**): closes in on the ship you last chose (tapped, or by her card), or your first ship, and follows
   her as she sails. Zooming keeps it on her; tap another ship to swing it to her. Dragging the sea, or the telescope
   again, lets her go and leaves the view where it is.
@@ -31,7 +31,7 @@ Controls work with touch, mouse or pen.
   and your ships sail on turn after turn, holding their courses and orders as if you'd touched nothing, at the speed
   shown before. Tap **Turn-based Sailing** to stop for orders again at the end of the turn.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Tow** (only with
-  another ship on your side), **Strike**, **Transfer**, **Target** (only with more than one enemy to choose from) and
+  another ship on your side), **Strike**, **Transfer**, **Target** (only with more than one enemy, or a neutral, to choose from) and
   **Board**/**Defend** (only while grappled to an enemy). A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
@@ -86,7 +86,8 @@ Controls work with touch, mouse or pen.
 * **Left to her captain.** The ship's-wheel button beside **Crew orders** on a ship's condition panel leaves her to her
   captain's discretion: the computer sails and fights her for you, deciding as you set sail, once you've given your
   other ships their orders, and knowing only what you know. She has no gold ring and no orders to give ("Captain has
-  the wheel"), and her shot buttons lose their red and green. Tap the button again to take her back at any time. In
+  the wheel"), and her shot buttons lose their red and green. Tap the button again to take her back at any time. It works for
+  a lone ship too, and against the computer you can tap it while the ships sail, for the next turn. In
   a fleet he keeps her in the line and fights her guns and crew; she can't be the flagship. A ship's wheel beside
   her flag on the map (from far off) and on her tab or card marks her.
 * **The weather gauge.** The dial between the two cards at the top, the turn number at its middle, shows how the battle stands: the needle leans to
@@ -100,8 +101,8 @@ Controls work with touch, mouse or pen.
 * **After the battle.** Once it's decided, **Victory!** or **Defeat** is written under the gauge (in a two-player
   game, who won), the ships heave to and you can look over the carnage as long as you like.
   Then tap **Results** (or Enter) for the battle report: each side's ships as they ended (the bar under each is the
-  hands still aboard), the two sides compared, and the men of either side with the most kills. **Wounds** is how many
-  times a man was brought round, and a cross marks one who died.
+  hands still aboard), the two sides compared, and the men of either side who did most. Each has the
+  **legs** he has left, the sailors he **revived** as a surgeon and his **kills**; a cross marks one who died.
 
 Every ship has exactly the same speed, turning, guns, crew and range.
 
@@ -115,6 +116,7 @@ The game remembers it.
   The admiral sails in the first ship his side chose and commands her himself: her captain goes by his name.
 * **Ships.** The Ships button shows what each side brings; **Choose** opens the shipyard (see **Ships**). Each side
   starts with one frigate of 40 hands (a duel between the Kestrel and the Black Gannet) until you choose otherwise.
+  There can be **neutral** ships about too (none to begin with): see **Neutral ships**.
 * **Weather.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
   throws a warm light about her quarterdeck, and the guns' flashes light up the smoke. The rules are the same by
   night.
@@ -143,7 +145,8 @@ The game remembers it.
 **Choose** on the Muster for Battle screen opens the shipyard, where you choose every ship of both sides (in a
 two-player game, whoever sets up the battle chooses both). Tap a side's name at the top for its squadron: from one
 ship to sixteen with − and +, each side its own number (the Osprey, Merlin and more join the Kestrel; the Black Skua,
-Black Petrel and more the Black Gannet). **Make every ship** turns the whole squadron into one kind at once. Tap a
+Black Petrel and more the Black Gannet), or tap **Neutral** for up to sixteen civilian ships, trawlers and fluyts only.
+**Make every ship** turns the whole squadron into one kind at once. Tap a
 ship for her card, then step through the hulls with ‹ and › (the arrows by her name step to the ship before or after
 her). Her picture, her bars against a frigate's (the gold mark; the Guns bar is the weight of one broadside and her
 bow guns) and what she carries change as you go. A bigger squadron gets a bigger deployment zone.
@@ -187,7 +190,10 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   face it.
 * **The rowing boat** is steered by her oars, so she needs nobody at a helm, and has no pump: as soon as she ships
   water her bailers can bail with buckets, which keeps down a small leak but not a shot hole. The oars come first
-  in her crew orders, so put the bailers above them if she's filling.
+  in her crew orders, so put the bailers above them if she's filling. Her crew never strike: they fight on until the last
+  of them falls. One of them is enough to grapple a ship, leaving his oar to throw as she comes in reach, and the iron
+  then holds with nobody at it until you cast off. A man alone in her sits amidships and pulls two oars, and **Defend**
+  or **Board** goes for him too, her captain included.
 
 ### One player or two
 
@@ -210,10 +216,11 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 * **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
   the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
   only a guess.
-* **Marking a target.** With more than one enemy in the fight, tap **Target** (**M**) among the crew orders and then
-  an enemy: the guns of the ship in hand take her before any other they bear on, and fire at the rest as usual when
+* **Marking a target.** With more than one enemy in the fight, or a neutral about, tap **Target** (**M**) among the crew orders and then
+  a ship: the guns of the ship in hand take her before any other they bear on, and fire at the rest as usual when
   they don't. A gold cross marks her until she's out of the fight, or you tap **Target** again to fire at will. Each
-  ship has a target of her own, in a fleet too. It's never needed.
+  ship has a target of her own, in a fleet too. It's never needed, but for a neutral: your guns
+  only ever fire on one you've marked.
 * **Mind your friends.** A gun fires at the nearest enemy it bears on, or the one you've marked, but never with a ship of its own side (or one
   out of the fight) in or near its line of fire.
 * **Gun crews.** Each medium gun (a 12-pounder) is served by two hands and reloads in 7 seconds, a little over two
@@ -288,7 +295,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   whatever was plotted. The captain steers her himself, and shows under the helm in the crew orders with his name
   and fighting strength; when he falls ("Captain killed!", "Helm unmanned!") the nearest hand runs to the wheel,
   which takes a second or two. Put the helm low in the crew orders and, when hands run short, nobody steers her: the
-  captain works wherever he's needed, like any hand (but never joins a boarding party). A ball or a ram can smash the
+  captain works wherever he's needed, like any hand (but never joins a boarding party). A captain whose own ship is lost
+  is a captain still in the ship that takes him in: he works as one of her hands, at any job, boarding too, and if hers is dead, or falls, he takes command and the wheel. A ball or a ram can smash the
   wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn. While it's down as you plan, you
   can choose only her speed.
 * **Surgeons.** A spare hand kneels by each of the fallen on her deck and works on him for 6 seconds (two turns).
@@ -336,7 +344,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
   and answers no helm. Her people keep pumping, plugging leaks, mending and tending the wounded, but nothing else.
   Nobody fires on her, but the enemy can still take her: the first enemy on her deck takes her without a fight, and
-  her people go below as prisoners. Once struck, her colours stay down, even if her surgeons bring men round, and her
+  her people go below as prisoners. Until then you can send her people off to another of your ships, every last one of them
+  (see **Sending hands across**). Once struck, her colours stay down, even if her surgeons bring men round, and her
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
 * **Giving her up.** **Strike** in the crew orders offers three ways to do it, each needing a second tap, and none
   takes effect until the ships sail. **Strike colours** surrenders her. **Scuttle ship** sinks her with everyone on a
@@ -412,7 +421,7 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   across to another ship are listed above the order while any are, so the list always adds up to her crew. You may look over any
   ship's, the enemy's too, but change only your own's while you plan: move a duty with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
   men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
-  a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
+  a man fights harder on his own deck while his captain lives), the sailors he's revived as a surgeon and the enemies he's killed (a whole gun crew shares a
   kill, and it counts even if the man is brought round). In a two-player game, while one captain plans, the other
   side's orders show as they stood when the turn began.
 * The repairs under way, a picture each (a leak, a pump, a fallen mast to cut away, torn canvas, burnt deck, and every fallen man
@@ -522,6 +531,10 @@ afloat, wherever she lies.
   Cast off, or cut a ship out, and each is judged by who's still grappled to her. If friends part and one of them hasn't
   hands enough to fight on, men go over to her at once from the one with most to spare, whatever they were doing: enough
   to keep her from striking, and up to 3 more. You needn't order it.
+
+  If a ship of the group sinks, her people go of themselves to the nearest friend in it, as many as she has berths for, then
+  to the next: across the rail if they can get there in time, else they swim, and go on swimming while you plan. Hers aboard an enemy fight on there, as that
+  friend's men. Only those with no berth to go to are left to a raft.
 * **Crossing.** Within 2½ units, the boarding party leaps across where the hulls are nearest. Further off, up to 10 units,
   they go to the grappling ropes and climb across, hanging beneath by hands and heels, one behind another. How
   many go is set by where **Boarding party** stands in the crew orders: every hand not needed above it. Each boarder
@@ -565,15 +578,32 @@ afloat, wherever she lies.
   come within gunshot, then run. Running, each keeps out of your arcs and leans toward the nearest edge of the map; each still
   fires as she bears if she has guns, stands to repel boarders, and strikes like any other.
 
+### Neutral ships
+
+Civilian trawlers and fluyts, neither blue nor red, that you can add from the shipyard. They fly a neutral's flag, start in a
+zone of their own to one side of the battle and are always sailed by the computer, fishing or on passage across the field. Tap one for a word about her, and again for her condition panel. They play no part in who wins.
+
+* **They never fight.** No guns, no muskets, no repelling boarders. A neutral only runs from a side that has harmed her.
+* **Take one** by boarding: **Grapple** and tap her, then **Board**, or send hands with **Transfer**. As soon as one man of
+  yours stands on her deck, however many her crew, she gives up, and **her crew join your side**: she's another ship of yours, her
+  own people working her.
+* **In disguise.** She still flies her neutral flag, and the enemy takes her for a neutral and lets her be, until she
+  does something hostile: fires a gun or musket at an enemy, throws her irons at one, boards or rams one. Then they
+  know her. She starts holding her fire, so you choose the moment. (Another player isn't fooled so easily: his guns pass her by too, unless he marks her with **Target**.)
+* **The computer** never attacks a neutral, though a stray ball may hit one.
+
 ### Towing
 
 * **Throwing a line.** A tow line keeps two ships of a side at a distance, where the irons haul them together. Tap **Tow**
   (**W**) and your other ships are outlined, in green if it will reach this turn: tap one to throw her a line (tap the sea
   to put it off). A dashed line runs from ship to ship for as long as the order waits. On the ship you have in hand, a label (for
   the irons too) says what will come of it this turn, as your courses stand: whether the line will reach, whether her hand needs another turn to get to the rail, or whether the
-  ships are too far apart or passing too fast (20 units and 20 units a second, as for the irons). The order stands
-  until you tap **Tow** again, on either ship, to cast off. A ship may be towing one and grappling another.
-* **On the line.** It's made fast where the two ships lie nearest, and needs nobody to hold it: one hand throws it and goes back to his duties. Neither ship is the tower: each sails as you
+  ships are too far apart or passing too fast (20 units and 20 units a second, as for the irons). A ship may be towing one and grappling another.
+* **One each way.** A ship may tow one other and be towed by one other, so you can string several together: the first tows
+  the second, the second the third.
+* **Releasing her.** The order stands until the ship that gave it takes it back: with her in hand the button reads **Release**, and
+  asks first, showing both ships and which will be let go. A ship in tow can't release herself.
+* **On the line.** It's made fast where the two ships lie nearest, and needs nobody to hold it: one hand throws it and goes back to his duties. The line itself favours neither ship: each sails as you
   order, and the line pulls on both when it comes taut, the lighter giving more. While you plan, white hulls show where it will
   bring them. A ship drawn stern first drags far more than one drawn by the bow.
 * **Fending off.** Two ships on a line never ram or harm each other. Towed to the edge of the map, both get away together,
@@ -589,9 +619,10 @@ afloat, wherever she lies.
   that has struck: she has given her word, and can't be manned again until the enemy takes her. The sheet shows both
   ships' hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship
   keeps at least 5 hands, or one more than she'd strike at if that's more (one you've ordered burnt, only her
-  captain). A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
+  captain; a rowing boat, one man). A ship of yours that has struck can send everyone, her captain too, but only to a friend still
+  fighting, never to board anyone. Once aboard they're her crew like any others. A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
   count. The order is carried out when you set sail; tap the same ship again to change or remove it. A ship can have
-  at most 3 parties away at once, and your side no more boats away than it has ships still fighting (boats already
+  at most 3 parties away at once, and your side no more boats away than it has ships still fighting, or struck with people aboard (boats already
   away when you lose a ship carry on).
 * **Getting there.** Within 6 units of her, they leap or climb across by ropes. Further off they take a boat, which pulls straight
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
@@ -609,7 +640,7 @@ afloat, wherever she lies.
   kill some of the men; chain shot seldom does much; grape kills men in her as on a deck. Men left alive when she
   sinks go onto a raft. An enemy ship that runs into a boat gets her men aboard: they board her and fight.
 * **The computer** sends hands to take a struck enemy, or to help a ship short of
-  hands, if it can spare them and no enemy ship is close by, and sends a boat lying to to the nearest of its ships with
+  hands, if it can spare them and no enemy ship is close by. A ship of its own that has struck sends her people to a friend near by. It sends a boat lying to to the nearest of its ships with
   berths free (or to take a struck enemy). It boards an enemy this way only when she's near and
   down to a dozen hands or fewer, and it can send two and a half times as many.
 

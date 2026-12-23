@@ -3,6 +3,7 @@
 // one ship, close in, and follows her wherever she sails. A player can also
 // pinch and drag to look about for himself; then the glass stays where he put
 // it. Pinching doesn't take it off a ship it follows; dragging the sea does.
+// For a captain taking his turn it's laid on his ship as close as he last had it.
 // World x runs to the right and world y down the screen.
 
 import { damp } from './util.js';
@@ -23,6 +24,7 @@ export class CameraRig {
     this.follow = null;      // the ship the glass is trained on, if any
     this.followScale = null; // how close it's drawn on her (the player may pinch it nearer or further)
     this.followAt = null;    // where she was at the last look, to carry the view along with her
+    this.laid = null;        // { ship, scale } the glass is laid on for a captain's turn, until he looks about or the ships sail
     this.pad = { dx: 0, dy: 0 }; // pixels the clear sea's middle lies off the screen's (the panels at top and bottom)
     this.shakeAmount = 0;    // pixels
     this.shakeX = 0;
@@ -47,6 +49,7 @@ export class CameraRig {
    */
   watch(ship) {
     if (!this.follow) this.followScale = null;
+    this.laid = null;
     this.follow = ship;
     this.followAt = { x: ship.x, y: ship.y };
     this.manual = false;
@@ -60,8 +63,40 @@ export class CameraRig {
     this.goal = { x: this.goal.x, y: this.goal.y, scale: this.goal.scale };
   }
 
+  /** How closely the player has the glass drawn: what it's settling to, not where it is on the way there. */
+  get zoom() {
+    if (this.zoomHeld > 0) return this.scale;
+    return this.follow ? this.followScale ?? this.goal.scale : this.laid?.scale ?? this.goal.scale;
+  }
+
+  /**
+   * Lay the glass on `ship` at once, at `scale`: following her (`follow`), or resting there until the player looks
+   * about for himself or it's let go (`release`). `frame` or `track` then brings her to the middle of the clear sea.
+   */
+  layOn(ship, scale, follow = false) {
+    this.resetLook();
+    this.zoomHeld = 0;
+    const s = this.#settled(scale);
+    if (follow) {
+      this.watch(ship);
+      this.followScale = s;
+    } else {
+      this.laid = { ship, scale: s };
+    }
+    this.goal = { x: ship.x, y: ship.y, scale: s };
+    this.x = ship.x;
+    this.y = ship.y;
+    this.scale = s;
+  }
+
+  /** The captain's turn is over: back to framing the action, unless he looked about or the glass follows a ship. */
+  release() {
+    this.laid = null;
+  }
+
   /** Back to framing the action from far off (a new battle). */
   resetLook() {
+    this.laid = null;
     this.manual = false;
     this.follow = null;
     this.followAt = null;
@@ -132,6 +167,7 @@ export class CameraRig {
   /** Keep the view where the player put it (but never far from the fight). */
   #hold() {
     this.manual = true;
+    this.laid = null;
     const b = this.bounds;
     if (b) {
       const m = 150; // world units he may look past the action
@@ -165,11 +201,18 @@ export class CameraRig {
 
   /**
    * Choose a centre and scale so the given world box ({minX,maxX,minY,maxY})
-   * fits the screen inside the padding (in pixels).
+   * fits the screen inside the padding (in pixels). Laid on a ship for her captain's turn, the glass stays on
+   * her, but for a choice of ships he must see (`choosing`).
    */
-  frame(box, { immediate = false, padTop = 90, padBottom = 110, padSide = 20, padLeft = padSide, padRight = padSide } = {}) {
+  frame(box, { immediate = false, choosing = false, padTop = 90, padBottom = 110, padSide = 20, padLeft = padSide, padRight = padSide } = {}) {
     this.bounds = box;
     if (this.manual || this.follow) return;
+    if (this.laid && !choosing) {
+      const { ship, scale } = this.laid;
+      this.goal = { x: ship.x - (padLeft - padRight) / 2 / scale, y: ship.y - (padTop - padBottom) / 2 / scale, scale };
+      if (immediate) Object.assign(this, this.goal);
+      return;
+    }
     const usableW = Math.max(this.w * 0.45, this.w - padLeft - padRight);
     const usableH = Math.max(this.h * 0.4, this.h - padTop - padBottom);
     const halfW = Math.max(1, (box.maxX - box.minX) / 2);

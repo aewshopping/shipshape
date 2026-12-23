@@ -19,7 +19,8 @@ export class DeckPlan {
    * `form`: `key` (one per distinct form, for the painters), `length`, `beam`, `lines` (as `HULL.lines`),
    * `outline` (convex corners, for the hull tests), `top` and `bowStart` (as `HULL`), `guns` (x of each pair),
    * `bowGuns` (her bow guns, each `{ x, y, weight }`, firing ahead; none on the frigate), `benches` (where her
-   * rowers sit, each `{ id, x, y }`, the middle ones first; none on a sailing ship),
+   * rowers sit, each `{ id, x, y }`, the middle ones first; none on a sailing ship), `scull` (the thwart amidships of
+   * a boat steered by her oars, where a man alone in her sits to pull a pair of them; null on any other ship),
    * `masts` (as `MASTS`, `area` and `steer` shares of her own), `pumps` (as `HOLD.pumps`), `helm` (as `HELM`),
    * `rig` (a key of `RIGS`: how her masts are rigged, for the painters), `open` (an open boat: no deck, bowsprit
    * or figurehead, thwarts at her benches), `wheel` (false for a boat steered by her oars, with no helm to man),
@@ -34,6 +35,7 @@ export class DeckPlan {
     /** Her mortar, if she's built round one: the `bowGuns` entry, on her centreline in the pit made for it. */
     this.mortar = this.bowGuns.find((g) => GUN_WEIGHTS[g.weight].blast) ?? null;
     this.benches ??= [];
+    this.scull ??= null;
     this.open ??= false;
     this.wheel ??= true;
     this.gear ??= [];
@@ -263,6 +265,7 @@ export function shapedPlan({ key, length, beam, lines, top = HULL.top, guns, bow
     bowStart: HULL.bowStart,
     guns,
     benches: benchesOf(own, oars),
+    scull: oars && !wheel ? { x: (own.stern + own.stem) / 2, y: 0, isScull: true } : null,
     bowGuns: bow.map(({ x, y, weight }) => ({ x: x ?? runOut(own, y), y, weight })),
     masts,
     rig,

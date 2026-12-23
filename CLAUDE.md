@@ -81,7 +81,11 @@ code is expected to match it.
   courses straight ahead, so the fan, ghost, fleet and AI all show and sail that; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
   her crew, `c.captain`) takes it whenever he's free; else whoever had it keeps it, else the nearest hand is pulled
   off whatever he was doing. The captain is one of the hands `#assign` shares out (in `crewByDuty` at
-  whatever he's doing), but never takes a boarding party's slot, and never goes in a transfer. Kept above the pumps
+  whatever he's doing), but in command he never takes a boarding party's slot, nor goes in a transfer.
+  **More than one captain.** `c.captain` is a man's rank, kept for good, whatever ship he signs on with; `board.captain` is the one in command. `board.succeed()` (each step, and as a captain signs on)
+  gives a ship whose captain is dead to another of her side aboard, who keeps it even if the first is brought round. Until then the second works as a hand at any job, boarding too (so test `c === board.captain` for the man in command,
+  `c.captain` for any), and may be sent anywhere (`maySend`; first of all to a friend with no captain living) or go in a prize crew, whose master he then is. If he comes to the command while he's on an enemy's deck, `#boarders` recalls him. A captain further than `HELM.relief` from
+  the wheel leaves whoever's at it, or nearer, to steer till he's there (task `relief`), so she's never left unsteered by a change of captains. Kept above the pumps
   by the captain, the helm stays there when she founders (`#foundering`). `HELM` in `config.js` places the wheel.
   `Combat` emits `captain` when he falls and `helm` whenever the wheel is left unmanned (`wrecked` when it's shot away).
   A ball or ram that goes by the wheel may smash it, as it does a pump (`#wreckHelmAlong`; `helm.working` false, so
@@ -145,7 +149,8 @@ code is expected to match it.
 * **Surgeons** (`SURGEON` in `config.js`). The `surgeon` duty gives one slot to each body on her deck
   (`#assign`; key `sg<team><id>`, kneeling inboard of him, `#surgeonSpot`). `#tend` works on one of her own
   (`!d.aboard`, fewer than `maxWounds`) for `reviveTime` seconds of work (`d.care.t`), then `#revive` (half the
-  time) or sets `care.drag` and shoves him to the rail; anyone else is shoved over at once. Over the side he's
+  time; the surgeon's own `revived`++, listed with his kills) or sets `care.drag` and shoves him to the rail; anyone
+  else is shoved over at once. Over the side he's
   `c.gone` (dead and no longer on deck): anything that draws or counts the dead must skip `gone` men. A man's
   `wounds` (0, 1 a wooden leg, 2 two wooden legs) and `fitness(c)` (`shipboard.js`, 1 less `woundPenalty` a wound)
   scale everything he does: `#walk`, gun loading (`g.hands`, the crew's summed fitness: they work at their mean
@@ -196,8 +201,8 @@ code is expected to match it.
   age of sail and of any length (a few of them jokes), British for the player's side and French for the enemy's,
   from shuffled pools so few repeat. `#setupBattle` names the captain of each side's first ship for its admiral
   (`admiralOf`) and marks them both `admiral`: he has a look of his own (`ADMIRAL` in `crewArt.js`), and she flies his
-  broad pennant beside her own (`BROAD_PENNANT`, down with the mast) and his flag at her starboard quarter (an open boat
-  too), `admiralIn` in `shipArt.js`, until she's struck or taken. A kill is credited in
+  broad pennant beside her own (`BROAD_PENNANT`, down with the mast) and his flag at her starboard quarter (an open boat's
+  from the middle of her transom, in place of her pennant), `admiralIn` in `shipArt.js`, until she's struck or taken. A kill is credited in
   `Shipboard.#kill` to the men in `board.blame`, set around a hit (`#blamed`) from the shot's `by`: a ball carries
   its gun's crew (`gunCrew`, queued with the broadside in `combat.js`), a musket ball its marksman, a melee its winner.
   Each enemy among them gets `kills++`, whether or not the fallen man is later brought round.
@@ -222,6 +227,8 @@ code is expected to match it.
   `game.picked`, set by `#choose` from a tap, a tab, a card or **N**, which also swings a following glass to her);
   first at a close `DETAIL_SPAN`, then at whatever the player pinches (`followScale`). A pinch's drift (`panBy` with
   `pinch`) keeps it on her; a drag or a second tap on the telescope lets her go, leaving the view manual where it is.
+  Of two captains, each begins his turn with his first ship in hand and the glass laid on her (`#layGlass`, `rig.layOn`,
+  `rig.laid`) at the `zoom` he ended his last with, or following her if it followed one (`game.looks`); `release` as he ends it.
   What lies off the screen isn't drawn (`camera.inSight`, with a margin): ships, their shadows, rafts, boats and
   particles. A ship out of sight still calls `ShipArt.keep`, which keeps up what her picture remembers from frame to
   frame (each man's facing, her guns' training, her bloodstains, the shot streaks' age), so she comes back into view
@@ -334,7 +341,7 @@ code is expected to match it.
   `Blast`, whose pieces are the ship's own picture broken in two. `lab/fire.html` is a bench on the same rules and
   pictures: use it to tune them.
 * **Going over the side** (`overboard.js`): on a `raft` event her people (already on the raft by the rules) are drawn
-  running to the rail, leaping and swimming to it; `drawRaft` leaves out those still `coming`. Only for show.
+  running to the rail, leaping and swimming to it; `drawRaft` leaves out those still `coming`. Only for show (but men swimming to a friend are where the rules have them).
 * **Bailers** (`BAIL`, duty `bailers`, below the muskets and the swabbers): a duty like any other, with no rule that
   calls all hands to it. `board.bailOn` from over `BAIL.from` full (a trace) until below `BAIL.until`; `#assign` then offers a place for every man (`#bailSpots`, along
   both rails from her middle, then rows further in, each its own target); each man there adds his fitness to `board.bailers`
@@ -349,7 +356,8 @@ code is expected to match it.
   she `pivots` (`movement.js`): full turning down to a standstill (`maxTurnFor`'s `pivot`), her command marked
   `pivot` so `Ship.step` turns her whatever her way, and `commandToward` also faces her toward the point dragged
   to. Oars steer her as canvas does (`steerFactor`). A hull with no masts counts her `sailFrac` and `steerFrac` as
-  whole. `shipArt` draws an oar from each manned bench (`#oars`), all pulling to one stroke while she moves, and the
+  whole. In a boat with no helm a man alone (`#assign`) sits amidships instead (`plan.scull`, slot `scull`) and is drawn
+  with a pair of oars; he pulls no harder for it. `shipArt` draws an oar from each manned bench (`#oars`), all pulling to one stroke while she moves, and the
   condition panel lists the duty only on a ship with oars, and mending sails only on one with masts (`shownDuties`).
 * **Boarding** (`boarding.js`, run by `Combat.update` after collisions; `combat.boarding`). Each step it works out
   `ship.melee` (where to throw the irons, muster the boarding party or stand to repel), which `Ship.step` passes into
@@ -366,10 +374,15 @@ code is expected to match it.
   `board.crew`, and counts of hands in the fight skip prisoners and rafts (`crewAlive` does). New events:
   `grapple`, `castOff`, `boarded`, `melee`, `captured` (with `freed`, and `possession` when she'd already struck),
   `yield`, `retaken`, `raft`, `rescued` (with `joined`), `tangle`, `struck` (`ordered`, struck to nobody).
+  **Rowing boats** (`dogged` on the hull, `ship.dogged`): her people never strike or yield while one of them lives (`ship.unyielding`,
+  `strikeAt` 0, her boarders never cut off), so anything new that makes ships strike must skip her. One hand (`GRAPPLE.dogged`) leaves his oar only once she's in
+  reach, and her irons hold with nobody at them (`madeFast`; one rope, `thwart`). The last man in her may board though he's her captain (`board.captainGoes`), and
+  with no room on her deck to stand back, each repels where he is.
   **Struck ships.** `ship.surrendered` (struck, not yet taken, not sinking): `Ship.step` still runs her
   `board.update` with `struck`, so her people pump, plug, mend and tend the wounded but man no guns or muskets;
   `Combat` never fires on her (`#orders` aims only at ships in the fight) and `#fate` still sinks her when her hold
-  fills. The first enemy who stands on her deck takes her without a fight (`#surrender`).
+  fills. The first enemy who stands on her deck takes her without a fight (`#surrender`). Until then she may send all her people, captain and all, to a
+  friend still fighting (`maySendTo`, `game.#commands`, her only order: `beginTurn` copies nothing else).
   **Transfers** (`TRANSFER` in `config.js`). `transferTerms(from, to)` says whether a ship may send hands to another
   (any ship afloat, `canReceive`; one the enemy holds, fighting or a prize, `heldAgainst`, is boarded, and the sheet
   warns and asks twice, a button's `confirm`), how many (each ship keeps `minCrewOf`, counting her side's men in the
@@ -413,7 +426,7 @@ code is expected to match it.
   `game.#decidePrizes` (start of `beginPlanning`, before `#planTurn`; phase `'prizes'` while its sheet is up, `#askPrize` with `ui.showSheet`;
   the computer uses `ai.planPrize`). `boarding.prizeTerms` says whether she can sail (hands above `strikeAt`; she
   may sail with no guns) and the prize crew's bounds; `commission` enlists every standing man of the captor's
-  side on her deck, makes the one nearest the wheel `board.captain`, and calls `ship.commission(team)`, which sets
+  side on her deck, makes a captain among them, else the one nearest the wheel, `board.captain`, and calls `ship.commission(team)`, which sets
   `ship.team` to the captor's: she is then simply one of his ships (`fleetOf`). `ship.origin` keeps the squadron
   she sailed with: use `squadron(team)` and `origin` for the report, `team`/`side` for everything else, and
   `admiralOf(team)` rather than `admiral(this.enemy)`. `shipArt` paints her pennant and ensign in her captor's
@@ -479,7 +492,7 @@ code is expected to match it.
 * **Tow lines** (`tow.js`, `TOW` in `config.js`; pictures in `towArt.js`) go between ships of one team, by the Tow button
   (`game.toggleTow`, shown only with a consort): it sets `picking.tow` (the courses cleared away, the sea darkened,
   each consort outlined, green if `#lineOutlook` says this turn's throw will reach), and a tap on one (`#orderTow`) gives
-  `orders.tow` (the ship), which stands like `grapple`. Pressed off on either ship, it clears both ships' orders for that line. A pair is never both
+  `orders.tow` (the ship), which stands like `grapple`. A ship tows at most one and is towed by at most one (`#towerOf`, `#noTow`: a consort already in tow, or towing her, isn't offered), so chains, even a ring, are allowed. Only the ship whose order it is lets go: her button reads **Release** and opens `#askRelease` (`sheetOf.tow`, which clears the map as choosing does). A pair is never both
   towed and grappled (the later order drops the other, and `#tow` casts off a line between ships with a link). `Combat.#tow` runs it after
   `boarding.update`: `#heaveLine` posts one hand (`ship.melee.line`, slot `TOW_HAND`, besides any grapplers; the irons' job and `throwTime`) and throws
   (`hindrance`) where the hulls lie nearest, making a `Tow` in `combat.tows` (event `tow`); it holds, with nobody at it, while either ship's
@@ -505,9 +518,15 @@ code is expected to match it.
   `orders.grapple` alone is any enemy in reach; `orders.grappleTo` names the one ship, friend or enemy, the irons are for (`#wants`), cleared in `beginPlanning` once she's lost. Between consorts (`GRAPPLE.consort`) one hand throws, nobody holds, hulls part with no blow, and
   either ship's button casts off (`game.#heldBy`). The AI counts by `muster` but never sets `grappleTo` or `tow` (the owner's choice: it shouldn't be too clever with them).
 * **Friends who part** (`#share`, from `#gather`). A link once `crossable` is `joined` until it's gone, so a swinging hull never splits a group. When a side's mates of the step before
-  fall into different groups, any part short of its need is sent men by those with most over (`#handOver`: `TRANSFER.spare` beyond the need if they can be spared; all hands but a captain, idlers and those nearest the
+  fall into different groups, any part short of its need is sent men by those with most over (`#handOver`: `TRANSFER.spare` beyond the need if they can be spared; all hands but the captain in command, idlers and those nearest the
   rail first, berths or no), or none if there aren't enough for her. They're reckoned aboard her at once (`#goOver` with a crossing that `run`s for the rail, then leaps or is `hauled` over; `joins`), before
   `#tooFew` counts; event `shared`. So parting alone never makes a ship strike (but men left behind on an enemy's deck count for neither).
+* **A ship lost among friends** (`#shelter` in `boarding.js`, called by `abandon`, for either side alike). Boarders on her deck go home; her own people sign on (`#signOn`, at once, so the berths they take are counted)
+  with the nearest friend in her group, nearest the rail first, up to `berthsFree`, then the next; hers already on a friend's deck join her there; hers on an enemy's deck get what berths are left with the friend
+  nearest that deck and fight on (`c.pressOn`: not recalled by her standing Defend till nobody's left to fight or she orders Board). The rest on deck go to the raft. `#quit` sends each by a `run` crossing if the way's open and the rail
+  within `TRANSFER.leaveBy`, else a `swim` one: `#swim` carries him through the water (`at`, in the world), round the hulls in his way (`wayRound`), to her side wherever she's got to, however long it takes, and `overboard.js` only draws him there.
+  He swims on between turns too: `game.frame` calls `boarding.swimOn` whenever the ships lie still (the one part of the rules that runs while the captains plan; a headless run needn't call it). If she goes down first, he turns for the next friend or the raft. Event `sheltered` (`to`, `swam`). `Combat.#tooFew` waits a step while a
+  ship of the group has sunk and isn't yet left (`rafted`), so her friend is judged with her people in. A ship blown up has no group left: her survivors are all on the raft.
 * **Choosing a ship from the map** (`game.picking`: `grapple`, `tow`, `mark`, `send` or `boat`; `#choosing`) works alike for every order: courses, ghosts, arcs and water bars cleared away, the sea darkened, each ship he may
   choose outlined close about her hull (`drawHullRing`, still, never pulsing; green if a line will reach her) and the one giving the order in gold. `#tapShip` goes by the nearest hull (`nearestOnHull`), not the
   nearest middle, and a tap on the deck of a ship who won't do is let pass. Orders waiting to be carried out are dashed lines from hull to hull (`hullGap`), ball to barb, shown all through planning, so one passing over a ship isn't
@@ -613,8 +632,18 @@ code is expected to match it.
   ship or boat within her range (`SHY.near`, `FISH.near`, a merchant's `GUNS.range`) she runs, scoring
   sea room, her `exposure` to his guns and stem, and a lean toward the nearest edge of the map (`SHY.home`). She never grapples
   or boards unless lashed (`peaceable`), and `planTransfers` sends no parties to an enemy from her.
-* **Left to her captain** (`ship.robot`; once called the robot captain, still so in the code). The player may hand any of his ships to the computer (`deck.command.robot`, not a
-  flagship). It plans her at Set Sail (`#robotOrders`, in `endPlanning` before the two-player stash) with
+* **Neutrals** (`settings.ships.neutral`, 0 to `SQUADRON_MAX` designs, hulls marked `civilian` only; team `'neutral'`,
+  colour `--neutral`, `TEAM_RAMP` `white`, the ensign's three stripes; `SAIL_RAMP` has none for them: the Kestrel's canvas). They're no side: `#inTheFight`, the
+  gauge and the report leave them out, and they have no card (`selected.neutral` only feeds the condition panel; a tap says who she is, a second opens it, and `#drawRings` rings her). They
+  lie in `zones.neutral` (`neutralZone`, to one side of the field by the code's `neutral` stream; `placeNeutrals`), are shown to a captain deploying, and
+  `#planTurn` plans them first in either mode (`planEnemyMove`, which for one of them only runs from the sides in `ship.wary`, those that did her harm, `alarm`).
+  `boarding.#winOver` gives her to the first man of a side on her deck: `ship.comeOver(team)` moves her whole crew to his team (event `wonOver`) and sets `ship.guise`. `seemsNeutral` is a
+  neutral or one in guise; **anything that picks an enemy must ask `ship.knowsFoe(o)`** (or skip `seemsNeutral`), which lets one through only if she's the ship marked, `orders.target`
+  (irons: `grappleTo`). A hostile act ends the guise: `boarding.unmask` (event `unmasked`), called where guns and muskets fire, irons go over and a ram strikes, or `ship.shown` set where her
+  men board or fight. A new way to do harm must do the same. `#foesOf(ship)` in `game.js` is her enemies as she sees them, `#marksFor` any ship she may be told to fire on.
+  A warship with no enemy she knows of cruises on (`goAbout`). Neutral crews' ids come after both squadrons', as they may sign on with either.
+* **Left to her captain** (`ship.robot`; once called the robot captain, still so in the code). The player may hand any of his ships to the computer (`deck.command.robot`, not one
+  leading a fleet with a ship left to follow her, `#leads`; against the computer while the ships sail too, for the next turn). It plans her at Set Sail (`#robotOrders`, in `endPlanning` before the two-player stash) with
   `planEnemyMove` and `planTransfers`, knowing his other ships' courses (`planned`) and nothing of the enemy's; in a
   fleet with `course` set to the fleet's, so it only fights her. While planning she shows no course (unless in a
   fleet) and takes no orders (the toggles return; `setFire`/`setAmmo` with `robot`). `ShipView.auto` puts a
@@ -640,7 +669,7 @@ code is expected to match it.
   type's crew as built (`stats.standardCrew`), and it's set against `muster(s).hands` (`boarding.js`, her side's in all the ships grappled with her; alone, `handsAtHome`: her side's men
   standing on her deck, and her own on a ship she's lashed to; never those in a boat or on another deck). Names are the players' own
   text: set them with `textContent`, never as markup. The battle report is `report.js` (`showReport`, a panel of
-  pictures, not sentences: each ship painted by her own view's `ShipArt`, bars, the `HEROES` with the most kills), shown what
+  pictures, not sentences: each ship painted by her own view's `ShipArt`, bars, the `HEROES` with the most kills and men revived together, equals by name), shown what
   `game.#report` gathers (`#verdict`, `#fateOf`, `dismounted`, the guns `#tellTurn` counts over the battle). New settings belong in
   `game.settings` and that screen.
 * **Night** (`settings.weather`). Night is the day's art under a moonlit palette, not new art: `NIGHT` in

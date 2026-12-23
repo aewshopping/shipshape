@@ -33,6 +33,7 @@ const R = RAMPS;
 
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
+const LAP = 3;             // pixels of art above his seat a rower's hands are, where a man alone in a boat holds his oars
 const TRACE = { thin: 2, gone: 3 }; // seconds of real time a shot's streak on her deck stands whole, and in all
 const FOUNT = { rise: 1, perLeak: 0.375, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2, beam: 9.6, least: 0.35 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies; all of it for a hull of `beam`, smaller in proportion on a narrower one, but never under `least` of it
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
@@ -217,9 +218,9 @@ function ringPixels(r) {
   return list;
 }
 
-/** Her side's colours on her flags (`flag`: her captor's, for a prize), and her own canvas. */
+/** Her side's colours on her flags (`flag`: her captor's, for a prize; a neutral's still, on one passing for it), and her own canvas. */
 function colours(ship) {
-  return { flag: TEAM_RAMP[ship.team] ? ship.team : 'player', sail: SAIL_RAMP[ship.origin ?? ship.team] ? ship.origin ?? ship.team : 'player' };
+  return { flag: ship.guise ? 'neutral' : TEAM_RAMP[ship.team] ? ship.team : 'player', sail: SAIL_RAMP[ship.origin ?? ship.team] ? ship.origin ?? ship.team : 'player' };
 }
 
 /** Whether she flies an admiral's colours: his own ship, still his side's (hauled down when she's struck or taken). */
@@ -513,11 +514,16 @@ export class ShipArt {
     return [Math.round(K.ensign[0] * U) - ENSIGN.w + 1, Math.round(K.ensign[1] * U) - ENSIGN.h + 1];
   }
 
-  /** An admiral's flag on its staff at her starboard quarter, its picture in row `row` of the colours' sheet (his side's, or its shadow). */
+  /**
+   * An admiral's flag on its staff at her starboard quarter, its picture in row `row` of the colours' sheet (his side's,
+   * or its shadow). A boat is too narrow aft for that: there it flies from the middle of her transom,
+   * in place of her pennant.
+   */
   #admiralsFlag(ctx, ship, K, row) {
     const F = ART.colours;
     const f = this.#flagFrame(ship, 2);
-    ctx.drawImage(F.atlas, F.flagX + f * ENSIGN.w, row, ENSIGN.w, ENSIGN.h, Math.round(K.ensign[0] * U) - ENSIGN.w + 1, Math.round(-K.ensign[1] * U), ENSIGN.w, ENSIGN.h);
+    const [x, y] = ship.plan.open ? [Math.round(ship.plan.lines.stern * U) + 2, -4] : [Math.round(K.ensign[0] * U), Math.round(-K.ensign[1] * U)];
+    ctx.drawImage(F.atlas, F.flagX + f * ENSIGN.w, row, ENSIGN.w, ENSIGN.h, x - ENSIGN.w + 1, y, ENSIGN.w, ENSIGN.h);
   }
 
   /**
@@ -533,6 +539,7 @@ export class ShipArt {
     const admiral = admiralIn(ship);
     if (admiral) this.#admiralsFlag(ctx, ship, K, row);
     if (ship.plan.open) {
+      if (admiral) return;
       const f = this.#flagFrame(ship) % BOAT_PENNANT.frames;
       ctx.drawImage(F.atlas, F.boatX + f * BOAT_PENNANT.w, row, BOAT_PENNANT.w, BOAT_PENNANT.h, Math.round(ship.plan.lines.stern * U) - BOAT_PENNANT.w + 1, -1, BOAT_PENNANT.w, BOAT_PENNANT.h);
       return;
@@ -917,7 +924,7 @@ export class ShipArt {
     const n = Math.max(1, Math.round(men ? d : d * 2));
     for (const c of ship.board.onDeck()) {
       const w = c.crossing;
-      if (!w || !c.alive) continue;
+      if (!w || !c.alive || w.swim) continue; // (one swimming to her is shown in the water, overboard.js)
       const [x, y] = at(c.x, c.y);
       const lift = w.run ? 0 : w.rope ? -ropeSag(w.length, w.f) : LEAP * Math.sin(Math.PI * Math.min(1, w.t / GRAPPLE.jumpTime));
       const top = y - lift * U * d;
@@ -956,8 +963,8 @@ export class ShipArt {
   }
 
   /**
-   * An oar from each bench with a man at it, from her rail out over the water, swinging fore and aft through
-   * the stroke: pixel squares on the screen's grid, `at` her frame to device pixels, `d` device pixels to one of art.
+   * An oar from each bench with a man at it, from her rail out over the water (a pair from the hands of a man alone
+   * amidships in a boat), swinging fore and aft through the stroke: pixel squares on the screen's grid, `at` her frame to device pixels, `d` device pixels to one of art.
    */
   #oars(ctx, ship, at, d) {
     const b = ship.board;
@@ -966,17 +973,25 @@ export class ShipArt {
     const a = phase == null ? 0 : OARS.sweep * Math.cos(phase * Math.PI * 2);
     const n = Math.max(1, Math.round(d));
     for (const c of b.crew) {
-      if (!c.alive || c.job !== 'rower' || !c.atPost || c.aboard) continue;
+      if (!c.alive || c.job !== 'rower' || !c.atPost || !c.task || c.aboard || c.raft) continue; // (a man on a raft has left his oar)
       const bench = c.task.target;
-      const side = Math.sign(bench.y);
       const rail = b.plan.halfWidth(bench.x);
-      const [x0, y0] = at(bench.x, side * rail);
-      const [x1, y1] = at(bench.x - Math.sin(a) * OARS.reach, side * (rail + Math.cos(a) * OARS.reach));
-      const q = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / n));
-      ctx.fillStyle = RAMPS.wood[2];
-      for (let i = 0; i <= q; i++) ctx.fillRect(Math.round(x0 + ((x1 - x0) * i) / q - n / 2), Math.round(y0 + ((y1 - y0) * i) / q - n / 2), n, n);
-      ctx.fillStyle = RAMPS.wood[4];
-      ctx.fillRect(Math.round(x1 - n), Math.round(y1 - n), 2 * n, 2 * n);
+      for (const side of bench.isScull ? [-1, 1] : [Math.sign(bench.y)]) {
+        const [x0, y0] = at(bench.x, side * rail);
+        const [x1, y1] = at(bench.x - Math.sin(a) * OARS.reach, side * (rail + Math.cos(a) * OARS.reach));
+        ctx.fillStyle = RAMPS.wood[2];
+        const pole = (xa, ya, xb, yb) => {
+          const q = Math.max(1, Math.ceil(Math.hypot(xb - xa, yb - ya) / n));
+          for (let i = 0; i <= q; i++) ctx.fillRect(Math.round(xa + ((xb - xa) * i) / q - n / 2), Math.round(ya + ((yb - ya) * i) / q - n / 2), n, n);
+        };
+        pole(x0, y0, x1, y1);
+        if (bench.isScull) { // and inboard from the thole pin, up to his hand
+          const [hx, hy] = at(bench.x + Math.sin(a) * (rail - OARS.loom), side * OARS.loom);
+          pole(x0, y0, hx, hy - LAP * n);
+        }
+        ctx.fillStyle = RAMPS.wood[4];
+        ctx.fillRect(Math.round(x1 - n), Math.round(y1 - n), 2 * n, 2 * n);
+      }
     }
   }
 
@@ -987,7 +1002,7 @@ export class ShipArt {
     const beat = (k) => ((ph * k) % 1 < 0.5 ? 0 : 1);
     if (c.fight) return beat(1.6) ? 'fight2' : 'fight1';
     const moving = (c.goal || c.task) && !c.atPost;
-    if (c.captain) {
+    if (c.captain && c === c.home.board.captain && c.job !== 'rower') { // (at an oar, or with another in command, a captain works like any hand)
       if (moving) return step ? 'walk2' : 'walk1';
       return ship.board.guns.some((g) => g.firedAge < SWORD_TIME) ? 'fight1' : 'stand';
     }
@@ -1058,7 +1073,7 @@ export class ShipArt {
     } else if (c.job === 'helm') {
       tx = c.x + 1;
       ty = c.y;
-    } else if (c.captain) {
+    } else if (c.captain && c === c.home.board.captain && c.job !== 'rower') {
       if (this.foeAng != null) {
         tx = c.x + Math.cos(this.foeAng);
         ty = c.y + Math.sin(this.foeAng);

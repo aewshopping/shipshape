@@ -70,9 +70,12 @@ function mastBlow(kind, rangeFrac) {
   return kind.mast * lerp(close, 1, clamp01(rangeFrac / kind.range)) * rand(RIG.mastBlow[0], RIG.mastBlow[1]);
 }
 
+/** The legs of his own a man still stands on: he loses one each time he's brought round. */
+export const legsOf = (c) => Math.max(0, 2 - (c.wounds ?? 0));
+
 /**
  * What a man can do, as a fraction of what he could do whole: each wound
- * (a wooden leg, then an arm gone) takes `SURGEON.woundPenalty` off his pace
+ * (a wooden leg, then another) takes `SURGEON.woundPenalty` off his pace
  * at everything, walking and fighting included.
  */
 export function fitness(c) {
@@ -196,7 +199,7 @@ export class Shipboard {
       // Where he is: `aboard` is the enemy's deck plan if he has boarded her (his x, y are then in her
       // frame), `prisoner` if he has yielded (in the hold of the ship he's on), `raft` if he's on one.
       // `fight` is the hand-to-hand fight he's in; `goal`, where a boarder is making for.
-      // wounds: how often he has been brought round (0 whole, 1 a wooden leg, 2 an arm gone too);
+      // wounds: how often he has been brought round (0 whole, 1 a wooden leg, 2 two of them);
       // falls: how often he has fallen; care: a surgeon's work on him while he lies dead
       // ({ t: seconds of it, drag: on his way over the side }); gone: over the side.
       // name: given by his ship (names.js), once she knows her side.
@@ -204,6 +207,7 @@ export class Shipboard {
         id: idBase + i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
         aboard: null, prisoner: false, raft: null, fight: null, goal: null, wounds: 0, falls: 0, care: null, gone: false,
         kills: 0, // enemies he has brought down: shared by every man of a gun's crew, and counted even if they're brought round
+        revived: 0, // men he has brought round as a surgeon
       });
     }
     // The wheel; `hand` is whoever is steering her by it this moment (null: nobody, and she can't steer). Smashed
@@ -212,6 +216,7 @@ export class Shipboard {
     // An open boat has no wheel: she's steered by her oars, and her captain takes a hand wherever he's wanted.
     this.captain = Object.assign(this.crew[0], { captain: true, job: plan.wheel ? 'helm' : 'idle' });
     this.captainMourned = false; // set once his fall has been reported
+    this.dogged = false;         // a rowing boat's people: the last of them goes for the enemy himself, captain or no
     this.others = [];            // every other ship's deck plan in the fight: their boarders may stand on ours
     this.duties = [...DUTIES];   // the captain's order of jobs for the hands, most urgent first
     this.assignTimer = 0;
@@ -224,6 +229,21 @@ export class Shipboard {
     this.helmWas = true;           // was she steering at the last look (for the alarm when she isn't)
   }
 
+  /**
+   * Her captain fallen, any other captain among her crew (one whose own ship was lost) takes command of her: the nearest to the
+   * wheel, or failing any aboard her, one away boarding, who makes for home (boarding.js). He keeps it, too, should the first be brought round, who's then the one standing ready.
+   */
+  succeed() {
+    const here = (c) => c.alive && !c.prisoner && !c.raft && this.crew.includes(c);
+    if (here(this.captain)) return;
+    const off = (c) => (c.crossing || c.aboard ? 1e3 : 0) + Math.hypot(c.x - this.helm.x, c.y);
+    const next = this.crew.filter((c) => c !== this.captain && c.captain && c.team === this.captain.team && here(c)).sort((a, b) => off(a) - off(b))[0];
+    if (!next) return;
+    this.captain = next;
+    this.captainMourned = false;
+    this.assignTimer = 0; // to the wheel at once
+  }
+
   // ------------------------------------------------------------- queries
 
   /** Her hands still in the fight: alive, not taken prisoner, not cast adrift. */
@@ -231,6 +251,11 @@ export class Shipboard {
     let n = 0;
     for (const c of this.crew) if (c.alive && !c.prisoner && !c.raft) n++;
     return n;
+  }
+
+  /** Whether her captain in command may go over to an enemy: never, but from a rowing boat with nobody else left in the fight. */
+  get captainGoes() {
+    return this.dogged && this.crewAlive === 1;
   }
 
   /**
@@ -861,6 +886,7 @@ export class Shipboard {
    */
   update(dt, sit = {}) {
     this.sit = sit;
+    this.succeed();
     // Water enough in her to dip a bucket in: there's work for her bailers until she's all but dry.
     if (this.floodFrac > BAIL.from) this.bailOn = true;
     else if (this.floodFrac < BAIL.until) this.bailOn = false;
@@ -932,7 +958,7 @@ export class Shipboard {
     const room = CREW.room;
     const most = CREW.shuffle * dt;
     const ease = Math.exp(-0.3 * dt);
-    const fixed = (c) => !!c.fight || c.captain || FIXED.has(c.job) || !c.task;
+    const fixed = (c) => !!c.fight || c === this.captain || c.task?.key === 'relief' || FIXED.has(c.job) || !c.task;
     for (const c of men) {
       if (c.nudge) {
         c.nudge.x *= ease;
@@ -1161,6 +1187,8 @@ export class Shipboard {
       const open = this.plan.grid.filter((p) => Math.hypot(p.x - repel.x, p.y - repel.y) >= MELEE.stand);
       const taken = new Set();
       const mine = [];
+      // In a boat there's no standing back from them: each man lays in his oar and stands up where he is.
+      const tight = !open.length;
       for (const c of this.crew) {
         const key = c.alive && c.fight && !c.aboard ? c.task?.key : null;
         if (key?.startsWith('rp')) taken.add(Number(key.slice(2)));
@@ -1169,7 +1197,7 @@ export class Shipboard {
         .map((c) => ({ c, d: Math.min(...open.map((p) => Math.hypot(p.x - c.x, p.y - c.y))) }))
         .sort((u, v) => u.d - v.d);
       for (const { c } of hands) {
-        let best = null;
+        let best = tight ? { id: `h${c.id}`, x: c.x, y: c.y } : null;
         let bd = Infinity;
         for (const p of open) {
           if (taken.has(p.id)) continue;
@@ -1274,9 +1302,11 @@ export class Shipboard {
     }
 
     // Rowers to the benches, the middle pair first (where an oar pulls best), a pair at a time so she pulls even;
-    // an odd man, or a man alone in her, her captain too, pulls the one oar he can.
+    // an odd man pulls the one oar he can, her captain too. A man alone in a boat sits amidships with one in each hand.
     // Struck, she lies still: nobody pulls an oar.
-    const benches = struck ? [] : this.plan.benches;
+    const alone = !!this.plan.scull && this.crew.filter((c) => c.alive && !c.aboard && !c.prisoner && !c.raft).length === 1;
+    if (alone && !struck) addSome(rank('oars'), slot('scull', 'rower', this.plan.scull.x, this.plan.scull.y, this.plan.scull, 'oars'));
+    const benches = struck || alone ? [] : this.plan.benches;
     for (let i = 0; i + 1 < benches.length; i += 2) {
       addSome(rank('oars') + i / (2 * benches.length),
         ...[benches[i], benches[i + 1]].map((b) => slot(`o${b.id}`, 'rower', b.x, b.y, b, 'oars')));
@@ -1338,13 +1368,18 @@ export class Shipboard {
     // keeps his post: nobody takes it from him while he fights.
     const filled = new Set(held);
     const free = [];
-    // The helm, if it's wanted, is the captain's while he's free to take it;
-    // else whoever has it keeps it. An empty helm can't wait for whoever is left
+    // The helm, if it's wanted, is the captain's while he's free to take it (or another captain's aboard, if he isn't);
+    // else whoever has it keeps it. A captain some way off lets the man at it, or any nearer hand, steer her till he
+    // gets there, so she isn't left to herself meanwhile. An empty helm can't wait for whoever is left
     // over: the nearest hand drops what he's doing and runs to the wheel, and his
     // own job goes to another.
     const wheel = byKey.get('helm');
     if (wheel) {
-      let man = alive.includes(this.captain) && fits(this.captain, wheel) ? this.captain : alive.find((c) => c.task?.key === 'helm' && fits(c, wheel));
+      const off = (c) => Math.hypot(c.x - wheel.x, c.y - wheel.y);
+      const master = [this.captain, ...alive.filter((c) => c.captain).sort((a, b) => off(a) - off(b))].find((c) => alive.includes(c) && fits(c, wheel));
+      let man = alive.find((c) => c.task?.key === 'helm' && fits(c, wheel));
+      const far = master && master !== man && off(master) > HELM.relief;
+      if (master && !far) man = master;
       if (!man) {
         let nd = Infinity;
         for (const c of alive) {
@@ -1356,6 +1391,10 @@ export class Shipboard {
       }
       for (const c of alive) if (c !== man && c.task?.key === 'helm') c.task = null;
       if (man) man.task = wheel;
+      if (far && master !== man) {
+        master.task = slot('relief', 'idle', wheel.x, wheel.y, null, 'helm'); // on his way to take it from him
+        byKey.set('relief', master.task);
+      }
     }
     // Nor can mending it: the nearest hand but the captain (and whoever waits to steer) goes to it.
     const mend = byKey.get('hr');
@@ -1363,7 +1402,7 @@ export class Shipboard {
       let man = null;
       let nd = Infinity;
       for (const c of alive) {
-        if ((alive.length > 1 && (c.captain || c.task === wheel)) || !fits(c, mend)) continue;
+        if ((alive.length > 1 && (c === this.captain || c.task === wheel)) || !fits(c, mend)) continue;
         const d = (c.x - mend.x) ** 2 + (c.y - mend.y) ** 2;
         if (d < nd) { nd = d; man = c; }
       }
@@ -1379,14 +1418,14 @@ export class Shipboard {
         free.push(c);
       }
     }
-    // The nearest free hand takes each unfilled job; the captain stays aboard his
-    // own ship, so he never joins a boarding party.
+    // The nearest free hand takes each unfilled job; the captain in command stays aboard his
+    // ship, so he never joins a boarding party (unless he's the last man in a rowing boat).
     for (const t of chosen) {
       if (filled.has(t.key) || !free.length) continue;
       let best = -1;
       let bd = Infinity;
       free.forEach((c, i) => {
-        if ((c.captain && t.job === 'board') || !fits(c, t)) return;
+        if ((c === this.captain && t.job === 'board' && !this.captainGoes) || !fits(c, t)) return;
         const d = (c.x - t.x) ** 2 + (c.y - t.y) ** 2;
         if (d < bd) { bd = d; best = i; }
       });
@@ -1644,7 +1683,7 @@ export class Shipboard {
         const lit = F.inThrow(run);
         if (!lit.length) return;
         // The captain last of all: he has the wheel to mind.
-        const far = (c) => (c.captain ? 1e6 : at(c) ? -1e6 : 0) + Math.min(...lit.map((q) => (q.x - c.x) ** 2 + (q.y - c.y) ** 2));
+        const far = (c) => (c === this.captain ? 1e6 : at(c) ? -1e6 : 0) + Math.min(...lit.map((q) => (q.x - c.x) ** 2 + (q.y - c.y) ** 2));
         const hands = alive.filter((c) => F.stretchAt(c.x, c.y) === run).map((c) => ({ c, d: far(c) })).sort((a, b) => a.d - b.d);
         // Each starts from where he stands; where he goes from there is his own affair (`#bucket`).
         const posts = hands.map(({ c }) => (
@@ -1868,6 +1907,7 @@ export class Shipboard {
       if (care.t < SURGEON.reviveTime) return;
       if (Math.random() < SURGEON.reviveChance) {
         this.#revive(d);
+        c.revived++;
         return;
       }
       care.drag = true;
@@ -1993,7 +2033,7 @@ export class Shipboard {
     d.deadFor = 0;
     d.musket = 0;
     d.firedAge = Infinity;
-    if (d.captain) this.captainMourned = false; // he takes the wheel again, and his next fall is news again
+    if (d === this.captain) this.captainMourned = false; // he takes the wheel again, and his next fall is news again
     this.notices.push({ type: 'revived', man: d, x: d.x, y: d.y, wounds: d.wounds });
   }
 

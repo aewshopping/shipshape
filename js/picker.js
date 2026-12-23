@@ -30,7 +30,11 @@ const BARS = [
   { label: 'Hold', of: (st) => st.hold, max: HOLD.capacity * 2.2 },
   { label: 'Berths', of: (st) => st.berths, max: FRIGATE.berths * 2 },
 ];
-const TEAMS = ['player', 'enemy'];
+/** Who brings ships: the two sides, and the neutrals about the battle, who may be none at all and only civilians. */
+const TEAMS = ['player', 'enemy', 'neutral'];
+const SIDE_NAMES = { player: 'British', enemy: 'French', neutral: 'Neutral' };
+const hullsFor = (team) => (team === 'neutral' ? HULL_ORDER.filter((h) => HULLS[h].civilian) : HULL_ORDER);
+const least = (team) => (team === 'neutral' ? 0 : 1);
 
 /** Men a tap of the crew stepper adds or takes away: fewer on a small or oared hull, one at a time in an open boat. */
 const crewStep = (d) => (HULLS[d.hull].open ? 1 : HULLS[d.hull].oars || HULLS[d.hull].length < 20 ? 2 : 5);
@@ -38,19 +42,18 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * Show the shipyard in `root` (the overlay): `ships` each side's designs, one a ship (changed in place, and as
- * many as the side brings, 1 to `most`), `names` the names of each side's places, `wind` whether the battle has one.
+ * many as the side brings, 1 to `most`; of neutrals, none to `most`), `names` the names of each side's places, `wind` whether the battle has one.
  * It opens on a side's squadron, a row a ship; a row opens her card. `onDone(ships)` when the player goes back.
  */
 export function showShips(root, { ships, names, most, wind }, onDone) {
   let side = 'player';
   let at = { team: 'player', k: 0 };
-  const sideName = (team) => (team === 'player' ? 'Kestrel' : 'Black Gannet');
   root.innerHTML = `
     <div class="panel settings picker">
       <h2>Choose the Ships</h2>
       <section class="pick-list">
         <div class="pick-sides" role="tablist" aria-label="Squadrons">
-          ${TEAMS.map((team) => `<button class="pick-side ${team}" type="button" role="tab" data-act="side" data-team="${team}">${sideName(team)}<span></span></button>`).join('')}
+          ${TEAMS.map((team) => `<button class="pick-side ${team}" type="button" role="tab" data-act="side" data-team="${team}">${SIDE_NAMES[team]}<span></span></button>`).join('')}
         </div>
         <div class="pick-tools">
           <div class="pick-ctl"><span class="pick-lab">Ships</span><div class="pick-step">
@@ -60,11 +63,10 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
           </div></div>
           <label class="pick-ctl"><span class="pick-lab">Make every ship</span>
             <select class="pick-all" aria-label="Make every ship of this squadron one kind">
-              <option value="">Choose…</option>
-              ${HULL_ORDER.map((h) => `<option value="${h}">${HULLS[h].name}</option>`).join('')}
             </select>
           </label>
         </div>
+        <p class="pick-about"></p>
         <ol class="pick-rows"></ol>
         <div class="btn-row"><button class="btn sail done" type="button">Back</button></div>
       </section>
@@ -114,9 +116,12 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
     }
     const list = ships[side];
     $('[data-out="count"]').textContent = `${list.length}`;
-    $('[data-act="count"][data-by="-1"]').disabled = list.length <= 1;
+    $('[data-act="count"][data-by="-1"]').disabled = list.length <= least(side);
     $('[data-act="count"][data-by="1"]').disabled = list.length >= most;
-    $('.pick-all').value = '';
+    $('.pick-all').innerHTML = `<option value="">Choose…</option>${hullsFor(side).map((h) => `<option value="${h}">${HULLS[h].name}</option>`).join('')}`;
+    const about = $('.pick-about');
+    about.classList.toggle('hidden', side !== 'neutral');
+    about.textContent = 'Civilians sailed by the computer. They never fight, and join the first side to board them.';
     $('.pick-rows').replaceChildren(...list.map((d, k) => {
       const st = deriveStats(d);
       const li = document.createElement('li');
@@ -157,8 +162,8 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
       case 'count': {
         // A new ship is built like the last; one fewer drops the last.
         const list = ships[side];
-        if (by > 0 && list.length < most) list.push({ ...list[list.length - 1] });
-        if (by < 0 && list.length > 1) list.pop();
+        if (by > 0 && list.length < most) list.push(list.length ? { ...list[list.length - 1] } : fit(designOf(hullsFor(side)[0])));
+        if (by < 0 && list.length > least(side)) list.pop();
         showList();
         return;
       }
@@ -170,8 +175,8 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
     const d = { ...design() };
     switch (el.dataset.act) {
       case 'hull': {
-        const i = (HULL_ORDER.indexOf(d.hull) + by + HULL_ORDER.length) % HULL_ORDER.length;
-        set(designOf(HULL_ORDER[i]));
+        const hulls = hullsFor(at.team);
+        set(designOf(hulls[(hulls.indexOf(d.hull) + by + hulls.length) % hulls.length]));
         break;
       }
       case 'len': {
@@ -197,7 +202,7 @@ export function showShips(root, { ships, names, most, wind }, onDone) {
   $('.pick-all').addEventListener('change', (e) => {
     const hull = e.target.value;
     if (!HULLS[hull]) return;
-    ships[side] = ships[side].map(() => fit(designOf(hull)));
+    ships[side] = (ships[side].length ? ships[side] : [null]).map(() => fit(designOf(hull)));
     showList();
   });
   $('.done').addEventListener('click', () => { clearTimeout(painting); onDone(ships); }, { once: true });
@@ -301,7 +306,7 @@ function notes(d, st, wind) {
     ? `${armed}. Pivots on the spot under oars; turns ${fast}° a turn at full speed.`
     : `${armed}. Turns ${Math.round(st.turnAtMinSpeed * DEG)}° a turn at her slowest, ${fast}° at full speed.`);
   if (st.sailSpeed && st.oarSpeed) out.push(`Under sail ${st.sailSpeed.toFixed(1)}, under oars ${st.oarSpeed.toFixed(1)}.`);
-  if (h.open) out.push('An open boat: no pump, so her hands bail, and no helm: she steers by her oars.');
+  if (h.open) out.push('An open boat: no pump, so her hands bail, and no helm: she steers by her oars. One hand can grapple a ship, and her crew never strike.');
   if (h.mortar) {
     out.push(d.mortar === 'medium'
       ? 'It throws a shell every turn, but the blast reaches half as far as a heavy one’s and lights fewer fires.'
