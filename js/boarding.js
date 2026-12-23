@@ -316,6 +316,14 @@ export function maySendTo(from, to) {
   return to !== from && canReceive(to, from.team) && (from.alive || (from.surrendered && to.alive && to.side === from.team));
 }
 
+/**
+ * May `boat` be sent on to `to`? To any ship that `canReceive` her people; but those off a ship that has struck (`op.parole`)
+ * only to a friend still fighting: they may board nobody till they've signed on with another ship.
+ */
+export function mayPullTo(boat, to) {
+  return canReceive(to, boat.team) && (!boat.op.parole || (to.alive && to.side === boat.team));
+}
+
 /** Is she held by the enemy of `team` (fighting, or a prize of theirs), so that hands sent to her must board her? */
 export function heldAgainst(to, team) {
   return !!to.side && to.side !== team;
@@ -1687,7 +1695,7 @@ export class Boarding {
       .sort((a, b) => worth(a) - worth(b))
       .slice(0, n);
     if (!men.length) return null;
-    const op = { id: opId++, team: from.team, from, to, men, mode: terms.by(men.length), crowded: men.length > terms.room, t: 0, spot: null, boat: null, landed: 0, held: to.side };
+    const op = { id: opId++, team: from.team, from, to, men, mode: terms.by(men.length), crowded: men.length > terms.room, t: 0, spot: null, boat: null, landed: 0, held: to.side, parole: from.surrendered };
     for (const c of men) {
       c.transfer = op;
       c.job = 'transfer';
@@ -1835,14 +1843,14 @@ export class Boarding {
    * castaways a ship had no berths for, or the men a full ship couldn't take),
    * she lies to where she is, oars shipped, until she's sent somewhere. An
    * enemy ship that runs into her has reached her people as surely as they
-   * her: they go up her side and board her. A friend's passes by.
+   * her: they go up her side and board her (unless they're off a ship that has struck, and out of the fight). A friend's passes by.
    */
   #row(dt, op, ships, events) {
     const boat = op.boat;
     boat.age += dt;
     const sent = boat.retarget;
     boat.retarget = null;
-    if (sent && !sent.sinking) {
+    if (sent && !sent.sinking && mayPullTo(boat, sent)) {
       boat.beside = null;
       op.to = sent;
       op.held = sent.side;
@@ -1887,7 +1895,7 @@ export class Boarding {
     // At her side: the ship she pulls for, or an enemy that has run into her (they board her instead).
     let at = dest && this.#touching(dest, boat, TRANSFER.arrive) ? dest : null;
     for (const s of ships) {
-      if (at || s === dest || s.sinking || !s.alive || !heldAgainst(s, op.team)) continue;
+      if (at || op.parole || s === dest || s.sinking || !s.alive || !heldAgainst(s, op.team)) continue;
       if (this.#touching(s, boat, 0.5)) at = s;
     }
     if (!at) return;
@@ -2020,7 +2028,7 @@ export class Boarding {
    * parties away), though they need not be her men.
    */
   #lieTo(from, team, men, boat = null, at = null) {
-    const op = { id: opId++, team, from, to: null, men, mode: 'boat', t: 0, spot: null, boat: null, landed: 0, held: null };
+    const op = { id: opId++, team, from, to: null, men, mode: 'boat', t: 0, spot: null, boat: null, landed: 0, held: null, parole: !!boat?.op.parole };
     if (boat) {
       boat.op = op;
       boat.returning = false;
@@ -2090,7 +2098,10 @@ export class Boarding {
     op.landed += men.length;
     let taken = false;
     const boarding = heldAgainst(to, team);
-    if ((to.alive && !boarding) || (to.surrendered && to.team === team)) {
+    if (op.parole && boarding) {
+      // Off a ship that has struck, and the friend they were crossing to carried under their feet: they can't fight for her.
+      for (const c of men) this.#takePrisoner(Object.assign(c, { aboard: to.board }));
+    } else if ((to.alive && !boarding) || (to.surrendered && to.team === team)) {
       for (const c of men) {
         this.#enlist(c, to);
         this.#standDown(c);

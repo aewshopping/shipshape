@@ -47,7 +47,7 @@
 
 import { pilotOf, sailingDistance, sailToEdge } from './navigate.js';
 import { GUNS, MORTAR, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN, MUSKET, RAM, FIRE, edgeGap } from './config.js';
-import { minCrewOf, canReceive, groupOf, muster } from './boarding.js';
+import { minCrewOf, mayPullTo, groupOf, muster } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace, hullGap, hullsApart } from './hitbox.js';
@@ -1042,7 +1042,7 @@ export function planBoats(team, ships, boarding) {
     let best = null;
     let top = -Infinity;
     for (const s of ships) {
-      if (!canReceive(s, team)) continue;
+      if (!mayPullTo(boat, s)) continue;
       if (enemies.some((e) => e !== s && Math.hypot(e.x - s.x, e.y - s.y) < BOAT_DANGER)) continue;
       let value;
       if (s.alive && s.side === team) value = Math.min(boarding.berthsFree(s), men) / men;

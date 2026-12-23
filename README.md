@@ -599,7 +599,7 @@ afloat, wherever she lies.
   ships' hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship
   keeps at least 5 hands, or one more than she'd strike at if that's more (one you've ordered burnt, only her
   captain; a rowing boat, one man). A ship of yours that has struck can send everyone, her captain too, but only to a friend still
-  fighting. A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
+  fighting, never to board anyone. Once aboard they're her crew like any others. A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
   count. The order is carried out when you set sail; tap the same ship again to change or remove it. A ship can have
   at most 3 parties away at once, and your side no more boats away than it has ships still fighting, or struck with people aboard (boats already
   away when you lose a ship carry on).

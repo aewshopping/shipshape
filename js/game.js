@@ -6,7 +6,7 @@ import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
 import { Line, deployZones, layDefault, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
-import { canReceive, heldAgainst, matesOf, maySendTo } from './boarding.js';
+import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo } from './boarding.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { foresee, settleWay } from './tow.js';
 import { Parted, drawForeseen, drawTow } from './towArt.js';
@@ -2415,7 +2415,7 @@ export class Game {
   #pickFor(boat) {
     this.#closeSheet();
     const op = boat.op;
-    const targets = this.ships.filter((s) => canReceive(s, boat.team) && (boat.returning || s !== op.to)
+    const targets = this.ships.filter((s) => mayPullTo(boat, s) && (boat.returning || s !== op.to)
       && !this.views[this.ships.indexOf(s)]?.gone);
     if (!targets.length) return;
     this.picking = { from: op.from, targets, boat };
