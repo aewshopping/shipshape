@@ -80,18 +80,18 @@ const FRENCH_CAPTAINS = [
   'Montbazon', 'Beaurivage', 'Desrochers', 'La Ferronnière', 'Kerlérec', 'Valmonde', 'Castagnac',
 ];
 
-/** And for neutrals: Dutchmen, and a Dane or two, about their own business. */
+/** And for neutrals: Dutchmen to a man, about their own business. */
 const NEUTRAL = [
   'Jan de Boer', 'Piet Hein', 'Klaas Visser', 'Dirk van Dam', 'Hendrik Mulder', 'Joost Bakker', 'Maarten Smit', 'Cornelis Kuiper',
-  'Willem de Zwijger', 'Gerrit Brouwer', 'Teunis Schaap', 'Pauwels Kaas', 'Adriaen Haring', 'Lars Pedersen', 'Niels Holm',
-  'Rasmus Krog', 'Anders Bang', 'Jeppe Fisk', 'Wobbe Zeeziek', 'Kees Klompen', 'Hans Brinker', 'Barend Botter', 'Sjaak Schol',
+  'Willem de Zwijger', 'Gerrit Brouwer', 'Teunis Schaap', 'Pauwels Kaas', 'Adriaen Haring', 'Lubbert Zoutman', 'Krijn Kabeljauw',
+  'Evert Stuurman', 'Harmen Poffertjes', 'Jacob Snoek', 'Wobbe Zeeziek', 'Kees Klompen', 'Hans Brinker', 'Barend Botter', 'Sjaak Schol',
   'Gijs Garnaal', 'Oude Piet', 'Lange Jan', 'Dikke Daan', 'Rode Rutger', 'Stille Willem',
 ];
-const NEUTRAL_FIRST = ['Jan', 'Piet', 'Klaas', 'Dirk', 'Joost', 'Maarten', 'Gerrit', 'Teunis', 'Huib', 'Wouter', 'Bram', 'Sven', 'Niels', 'Jens'];
-const NEUTRAL_LAST = ['de Vries', 'Jansen', 'van Dijk', 'Bakker', 'Visser', 'de Groot', 'Mulder', 'Dekker', 'van Leeuwen', 'Kok', 'Holm', 'Larsen', 'Bruun', 'Dahl'];
+const NEUTRAL_FIRST = ['Jan', 'Piet', 'Klaas', 'Dirk', 'Joost', 'Maarten', 'Gerrit', 'Teunis', 'Huib', 'Wouter', 'Bram', 'Hendrik', 'Cornelis', 'Pieter', 'Jurriaan'];
+const NEUTRAL_LAST = ['de Vries', 'Jansen', 'van Dijk', 'Bakker', 'Visser', 'de Groot', 'Mulder', 'Dekker', 'van Leeuwen', 'Kok', 'van den Berg', 'Meijer', 'Hoekstra', 'Dijkstra'];
 const NEUTRAL_CAPTAINS = [
   'van der Meer', 'de Ruijter', 'Bontekoe', 'Tasman', 'van Houten', 'Schouten', 'Barentsz', 'de Witt', 'van Rijn', 'Hooft', 'Kloosterman',
-  'Zeeman', 'van Gent', 'Roggeveen', 'Lindqvist', 'Bille',
+  'Zeeman', 'van Gent', 'Roggeveen', 'van Wassenaer', 'Kortenaer',
 ];
 
 const SIDES = {

@@ -336,9 +336,12 @@ function deckAt(P, i, j, lx, ly, sx, sy, awash = false) {
   // The wheel stands upright among the men (shipArt.js); on her deck only the dark foot of its stand, and the binnacle forward of it.
   if (P.wheel && Math.abs(lx - P.helm.x) < 0.2 && Math.abs(ly) < 0.3) return ['wood', 0];
   if (P.wheel && Math.abs(lx - P.helm.x - 0.9) < 0.3 && Math.abs(ly) < 0.3) return ['gold', 1];
-  // An open boat's thwarts, a plank across her at each pair of benches, her rowers sitting on them.
+  // An open boat's thwarts, a plank across her at each pair of benches and amidships, her rowers sitting on them.
   if (P.open) {
-    for (const b of P.benches) if (b.y > 0 && Math.abs(lx - (b.x - 0.35)) < 0.3) return ['wood', Math.abs(lx - (b.x - 0.35)) > 0.18 ? 2 : 5];
+    for (const b of P.scull ? [...P.benches, P.scull] : P.benches) {
+      const dx = Math.abs(lx - (b.x - 0.35));
+      if (b.y >= 0 && dx < 0.3) return ['wood', dx > 0.18 ? 2 : 5];
+    }
   }
   for (const [px, py, turn] of P.pumps) {
     const q = pumpAt(lx - px, ly - py, turn, sx, sy);

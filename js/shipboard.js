@@ -70,9 +70,12 @@ function mastBlow(kind, rangeFrac) {
   return kind.mast * lerp(close, 1, clamp01(rangeFrac / kind.range)) * rand(RIG.mastBlow[0], RIG.mastBlow[1]);
 }
 
+/** The legs of his own a man still stands on: he loses one each time he's brought round. */
+export const legsOf = (c) => Math.max(0, 2 - (c.wounds ?? 0));
+
 /**
  * What a man can do, as a fraction of what he could do whole: each wound
- * (a wooden leg, then an arm gone) takes `SURGEON.woundPenalty` off his pace
+ * (a wooden leg, then another) takes `SURGEON.woundPenalty` off his pace
  * at everything, walking and fighting included.
  */
 export function fitness(c) {
@@ -196,7 +199,7 @@ export class Shipboard {
       // Where he is: `aboard` is the enemy's deck plan if he has boarded her (his x, y are then in her
       // frame), `prisoner` if he has yielded (in the hold of the ship he's on), `raft` if he's on one.
       // `fight` is the hand-to-hand fight he's in; `goal`, where a boarder is making for.
-      // wounds: how often he has been brought round (0 whole, 1 a wooden leg, 2 an arm gone too);
+      // wounds: how often he has been brought round (0 whole, 1 a wooden leg, 2 two of them);
       // falls: how often he has fallen; care: a surgeon's work on him while he lies dead
       // ({ t: seconds of it, drag: on his way over the side }); gone: over the side.
       // name: given by his ship (names.js), once she knows her side.
@@ -204,6 +207,7 @@ export class Shipboard {
         id: idBase + i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
         aboard: null, prisoner: false, raft: null, fight: null, goal: null, wounds: 0, falls: 0, care: null, gone: false,
         kills: 0, // enemies he has brought down: shared by every man of a gun's crew, and counted even if they're brought round
+        revived: 0, // men he has brought round as a surgeon
       });
     }
     // The wheel; `hand` is whoever is steering her by it this moment (null: nobody, and she can't steer). Smashed
@@ -1298,9 +1302,11 @@ export class Shipboard {
     }
 
     // Rowers to the benches, the middle pair first (where an oar pulls best), a pair at a time so she pulls even;
-    // an odd man, or a man alone in her, her captain too, pulls the one oar he can.
+    // an odd man pulls the one oar he can, her captain too. A man alone in a boat sits amidships with one in each hand.
     // Struck, she lies still: nobody pulls an oar.
-    const benches = struck ? [] : this.plan.benches;
+    const alone = !!this.plan.scull && this.crew.filter((c) => c.alive && !c.aboard && !c.prisoner && !c.raft).length === 1;
+    if (alone && !struck) addSome(rank('oars'), slot('scull', 'rower', this.plan.scull.x, this.plan.scull.y, this.plan.scull, 'oars'));
+    const benches = struck || alone ? [] : this.plan.benches;
     for (let i = 0; i + 1 < benches.length; i += 2) {
       addSome(rank('oars') + i / (2 * benches.length),
         ...[benches[i], benches[i + 1]].map((b) => slot(`o${b.id}`, 'rower', b.x, b.y, b, 'oars')));
@@ -1901,6 +1907,7 @@ export class Shipboard {
       if (care.t < SURGEON.reviveTime) return;
       if (Math.random() < SURGEON.reviveChance) {
         this.#revive(d);
+        c.revived++;
         return;
       }
       care.drag = true;

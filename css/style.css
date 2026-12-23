@@ -1009,7 +1009,7 @@ body.curtain #sheet { display: none; }
 .rep-bar i { display: block; height: 100%; background: var(--player); }
 .rep-bar span { position: absolute; inset: 0; font-size: 15px; line-height: 26px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 3px #000; }
 .rep-men { width: 100%; margin-top: 12px; border-collapse: separate; border-spacing: 0 5px; }
-.rep-men th { padding: 0 5px; font-size: 15px; font-weight: 600; color: var(--ink-dim); text-align: center; }
+.rep-men th { padding: 0 3px; font-size: 15px; font-weight: 600; color: var(--ink-dim); text-align: center; }
 .rep-men th.rep-title { padding: 0; font-size: 17px; font-weight: 800; color: var(--gold); text-align: left; }
 .rep-men td { padding: 5px; background: rgba(255, 255, 255, 0.06); }
 .rep-men .rep-face { width: 46px; border-left: 5px solid var(--side); border-radius: 9px 0 0 9px; }

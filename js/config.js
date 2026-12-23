@@ -746,6 +746,7 @@ export const OARS = Object.freeze({
   pivot: 0.25,          // share of her rowers' pull that lets her turn on the spot, backing one side and pulling the other
   stroke: 0.9,          // strokes a second, as the men's own pace (`CREW.animRate`) has it
   reach: 3.2,           // units an oar reaches out from her rail, as drawn
+  loom: 0.45,           // units either side of a man alone in a boat to the looms of his pair of oars, as drawn
   sweep: 0.42,          // radians it swings fore and aft of square over a stroke
 });
 

@@ -23,7 +23,7 @@
 // the fleets (`command`).
 
 import { DUTIES, FIRE, HOLD, SURGEON, TURN_TIME, knotsOf } from './config.js';
-import { fitness, workLeft, driveOf } from './shipboard.js';
+import { fitness, legsOf, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome, crewByDuty, muster, outnumbered } from './boarding.js';
 import { portrait } from './crewArt.js';
 import { DISMOUNTED, LEAK, LEAKS, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
@@ -802,14 +802,14 @@ export class DeckView {
    * The men at a duty, a line each: his picture, his name, how many legs he
    * still stands on, how fast he moves and works and how hard he'd fight
    * hand to hand now (his wounds, and on his own deck his captain's
-   * presence), and the enemies he has brought down.
+   * presence), the men he has brought round as a surgeon, and the enemies he has brought down.
    */
   #men(row, men) {
     const facts = men.map((c) => {
       const deck = c.aboard ? null : c.home;
-      return { c, legs: Math.max(0, 2 - (c.wounds ?? 0)), speed: times(fitness(c)), fight: times(fightStrength(c, deck, false)), kills: c.kills ?? 0 };
+      return { c, legs: legsOf(c), speed: times(fitness(c)), fight: times(fightStrength(c, deck, false)), revived: c.revived ?? 0, kills: c.kills ?? 0 };
     });
-    const key = facts.map((f) => `${f.c.team}${f.c.id}:${f.legs}:${f.speed}:${f.fight}:${f.kills}`).join();
+    const key = facts.map((f) => `${f.c.team}${f.c.id}:${f.legs}:${f.speed}:${f.fight}:${f.revived}:${f.kills}`).join();
     if (key === row.menKey) return;
     row.menKey = key;
     if (!facts.length) {
@@ -819,7 +819,7 @@ export class DeckView {
       row.men.replaceChildren(li);
       return;
     }
-    row.men.replaceChildren(...facts.map(({ c, legs, speed, fight, kills }) => {
+    row.men.replaceChildren(...facts.map(({ c, legs, speed, fight, revived, kills }) => {
       const li = document.createElement('li');
       li.className = 'do-man';
       const img = document.createElement('img');
@@ -831,10 +831,17 @@ export class DeckView {
       const name = document.createElement('span');
       name.className = 'do-man-name';
       name.textContent = c.name ?? `Hand ${c.id}`;
-      const stats = document.createElement('span');
-      stats.className = 'do-stats';
-      stats.textContent = `${legs === 1 ? '1 leg' : `${legs} legs`} · speed ${speed} · fight ${fight} · ${kills === 1 ? '1 kill' : `${kills} kills`}`;
-      who.append(name, stats);
+      // What he can do on one line, what he has done on the next.
+      const stats = [
+        `${legs === 1 ? '1 leg' : `${legs} legs`} · speed ${speed} · fight ${fight}`,
+        `${revived} revived · ${kills === 1 ? '1 kill' : `${kills} kills`}`,
+      ].map((words) => {
+        const line = document.createElement('span');
+        line.className = 'do-stats';
+        line.textContent = words;
+        return line;
+      });
+      who.append(name, ...stats);
       li.append(img, who);
       return li;
     }));

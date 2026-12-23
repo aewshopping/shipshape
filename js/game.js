@@ -7,6 +7,7 @@ import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, pla
 import { designOf, fit, shipOptions } from './shipyard.js';
 import { Line, deployZones, neutralZone, layDefault, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
 import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo } from './boarding.js';
+import { legsOf } from './shipboard.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { foresee, settleWay } from './tow.js';
 import { Parted, drawForeseen, drawTow } from './towArt.js';
@@ -1980,18 +1981,20 @@ export class Game {
         };
       }),
     });
-    const heroes = men.filter((c) => c.kills > 0).sort((a, b) => b.kills - a.kills || Number(b.alive) - Number(a.alive)).slice(0, HEROES);
+    // Those who did most: a man brought round counts as much as an enemy felled.
+    const did = (c) => c.kills + c.revived;
+    const heroes = men.filter((c) => did(c) > 0).sort((a, b) => did(b) - did(a) || b.kills - a.kills || Number(b.alive) - Number(a.alive)).slice(0, HEROES);
     const score = this.mode === 'two' ? ` · Score ${this.score.player}–${this.score.enemy}` : '';
     return {
       ...this.#verdict(victor),
       note: `${this.turn} turn${this.turn === 1 ? '' : 's'}${this.#chartLine()}${score}`,
       sides: { player: side('player'), enemy: side('enemy') },
       bars: [
-        ['Hands left', left('player'), left('enemy')],
+        ['Sailors left', left('player'), left('enemy')],
         ['Enemies felled', kills('player'), kills('enemy')],
         ['Guns knocked out', this.dismounted.enemy, this.dismounted.player],
       ],
-      men: heroes.map((c) => ({ man: c, team: c.team, name: c.name, ship: c.home.name, kills: c.kills, wounds: c.wounds ?? 0, dead: !c.alive })),
+      men: heroes.map((c) => ({ man: c, team: c.team, name: c.name, ship: c.home.name, legs: legsOf(c), revived: c.revived, kills: c.kills, dead: !c.alive })),
     };
   }
 

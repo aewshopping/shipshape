@@ -175,7 +175,7 @@ const CHECKS = {
       for (let n = 0; n < Math.min(60, d.crew); n++) { const p = P.idleSpot(n); off(`idler ${n}`, p.x, p.y); }
       for (const p of [...P.rail.port, ...P.rail.starboard]) off('marksman', p.x, p.y);
       for (const [x, y, turn = 0] of P.pumps) for (const k of [-0.9, 0.9]) off('pump hand', x + Math.cos(turn) * k, y + Math.sin(turn) * k);
-      for (const b of P.benches) off('rower', b.x, b.y);
+      for (const b of P.scull ? [...P.benches, P.scull] : P.benches) off('rower', b.x, b.y);
       for (const L of P.ladders) { off('ladder foot', L.foot.x, L.foot.y); off('ladder head', L.top.x, L.top.y); }
       if (P.wheel) off('helmsman', P.helm.stand, 0);
       if (!P.rail.port.length) bad.push(`${sizeOf(d)}: nowhere for marksmen to stand`);

@@ -100,8 +100,8 @@ Controls work with touch, mouse or pen.
 * **After the battle.** Once it's decided, **Victory!** or **Defeat** is written under the gauge (in a two-player
   game, who won), the ships heave to and you can look over the carnage as long as you like.
   Then tap **Results** (or Enter) for the battle report: each side's ships as they ended (the bar under each is the
-  hands still aboard), the two sides compared, and the men of either side with the most kills. **Wounds** is how many
-  times a man was brought round, and a cross marks one who died.
+  hands still aboard), the two sides compared, and the men of either side who did most. Each has the
+  **legs** he has left, the sailors he **revived** as a surgeon and his **kills**; a cross marks one who died.
 
 Every ship has exactly the same speed, turning, guns, crew and range.
 
@@ -191,8 +191,8 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   water her bailers can bail with buckets, which keeps down a small leak but not a shot hole. The oars come first
   in her crew orders, so put the bailers above them if she's filling. Her crew never strike: they fight on until the last
   of them falls. One of them is enough to grapple a ship, leaving his oar to throw as she comes in reach, and the iron
-  then holds with nobody at it until you cast off. **Defend** or **Board** goes for a man alone in her too, her captain
-  included.
+  then holds with nobody at it until you cast off. A man alone in her sits amidships and pulls two oars, and **Defend**
+  or **Board** goes for him too, her captain included.
 
 ### One player or two
 
@@ -420,7 +420,7 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   across to another ship are listed above the order while any are, so the list always adds up to her crew. You may look over any
   ship's, the enemy's too, but change only your own's while you plan: move a duty with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
   men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
-  a man fights harder on his own deck while his captain lives) and the enemies he's killed (a whole gun crew shares a
+  a man fights harder on his own deck while his captain lives), the sailors he's revived as a surgeon and the enemies he's killed (a whole gun crew shares a
   kill, and it counts even if the man is brought round). In a two-player game, while one captain plans, the other
   side's orders show as they stood when the turn began.
 * The repairs under way, a picture each (a leak, a pump, a fallen mast to cut away, torn canvas, burnt deck, and every fallen man

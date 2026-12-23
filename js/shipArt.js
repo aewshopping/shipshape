@@ -33,6 +33,7 @@ const R = RAMPS;
 
 const EARS_TIME = 0.7;     // seconds a gun crew hold their ears after their gun goes off
 const SWORD_TIME = 1.6;    // seconds the captain waves his sword after one of her guns fires
+const LAP = 3;             // pixels of art above his seat a rower's hands are, where a man alone in a boat holds his oars
 const TRACE = { thin: 2, gone: 3 }; // seconds of real time a shot's streak on her deck stands whole, and in all
 const FOUNT = { rise: 1, perLeak: 0.375, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2, beam: 9.6, least: 0.35 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies; all of it for a hull of `beam`, smaller in proportion on a narrower one, but never under `least` of it
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
@@ -956,8 +957,8 @@ export class ShipArt {
   }
 
   /**
-   * An oar from each bench with a man at it, from her rail out over the water, swinging fore and aft through
-   * the stroke: pixel squares on the screen's grid, `at` her frame to device pixels, `d` device pixels to one of art.
+   * An oar from each bench with a man at it, from her rail out over the water (a pair from the hands of a man alone
+   * amidships in a boat), swinging fore and aft through the stroke: pixel squares on the screen's grid, `at` her frame to device pixels, `d` device pixels to one of art.
    */
   #oars(ctx, ship, at, d) {
     const b = ship.board;
@@ -968,15 +969,23 @@ export class ShipArt {
     for (const c of b.crew) {
       if (!c.alive || c.job !== 'rower' || !c.atPost || c.aboard) continue;
       const bench = c.task.target;
-      const side = Math.sign(bench.y);
       const rail = b.plan.halfWidth(bench.x);
-      const [x0, y0] = at(bench.x, side * rail);
-      const [x1, y1] = at(bench.x - Math.sin(a) * OARS.reach, side * (rail + Math.cos(a) * OARS.reach));
-      const q = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / n));
-      ctx.fillStyle = RAMPS.wood[2];
-      for (let i = 0; i <= q; i++) ctx.fillRect(Math.round(x0 + ((x1 - x0) * i) / q - n / 2), Math.round(y0 + ((y1 - y0) * i) / q - n / 2), n, n);
-      ctx.fillStyle = RAMPS.wood[4];
-      ctx.fillRect(Math.round(x1 - n), Math.round(y1 - n), 2 * n, 2 * n);
+      for (const side of bench.isScull ? [-1, 1] : [Math.sign(bench.y)]) {
+        const [x0, y0] = at(bench.x, side * rail);
+        const [x1, y1] = at(bench.x - Math.sin(a) * OARS.reach, side * (rail + Math.cos(a) * OARS.reach));
+        ctx.fillStyle = RAMPS.wood[2];
+        const pole = (xa, ya, xb, yb) => {
+          const q = Math.max(1, Math.ceil(Math.hypot(xb - xa, yb - ya) / n));
+          for (let i = 0; i <= q; i++) ctx.fillRect(Math.round(xa + ((xb - xa) * i) / q - n / 2), Math.round(ya + ((yb - ya) * i) / q - n / 2), n, n);
+        };
+        pole(x0, y0, x1, y1);
+        if (bench.isScull) { // and inboard from the thole pin, up to his hand
+          const [hx, hy] = at(bench.x + Math.sin(a) * (rail - OARS.loom), side * OARS.loom);
+          pole(x0, y0, hx, hy - LAP * n);
+        }
+        ctx.fillStyle = RAMPS.wood[4];
+        ctx.fillRect(Math.round(x1 - n), Math.round(y1 - n), 2 * n, 2 * n);
+      }
     }
   }
 
@@ -987,7 +996,7 @@ export class ShipArt {
     const beat = (k) => ((ph * k) % 1 < 0.5 ? 0 : 1);
     if (c.fight) return beat(1.6) ? 'fight2' : 'fight1';
     const moving = (c.goal || c.task) && !c.atPost;
-    if (c.captain && c === c.home.board.captain) { // (another captain aboard works like any hand)
+    if (c.captain && c === c.home.board.captain && c.job !== 'rower') { // (at an oar, or with another in command, a captain works like any hand)
       if (moving) return step ? 'walk2' : 'walk1';
       return ship.board.guns.some((g) => g.firedAge < SWORD_TIME) ? 'fight1' : 'stand';
     }
@@ -1058,7 +1067,7 @@ export class ShipArt {
     } else if (c.job === 'helm') {
       tx = c.x + 1;
       ty = c.y;
-    } else if (c.captain && c === c.home.board.captain) {
+    } else if (c.captain && c === c.home.board.captain && c.job !== 'rower') {
       if (this.foeAng != null) {
         tx = c.x + Math.cos(this.foeAng);
         ty = c.y + Math.sin(this.foeAng);

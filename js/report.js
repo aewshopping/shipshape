@@ -97,13 +97,13 @@ function tug(label, a, b) {
   return row;
 }
 
-/** The heroes of either side, a line each: his picture, name and ship, a cross if he didn't live to see the end, his kills, and his wounds. */
+/** The heroes of either side, a line each: his picture, name and ship, a cross if he didn't live to see the end, the legs he has left, the men he brought round, and his kills. */
 function heroes(men) {
   const table = el('table', 'rep-men');
   const head = el('tr');
   const who = el('th', 'rep-title', 'Heroes of the day');
   who.colSpan = 2;
-  head.append(who, el('th', '', 'Kills'), el('th', '', 'Wounds'));
+  head.append(who, el('th', '', 'Legs'), el('th', '', 'Revived'), el('th', '', 'Kills'));
   table.append(el('thead'), el('tbody'));
   table.tHead.append(head);
   for (const m of men) {
@@ -124,7 +124,7 @@ function heroes(men) {
       from.append(cross);
     }
     name.append(el('b', '', m.name), from);
-    row.append(face, name, el('td', 'rep-n', m.kills), el('td', 'rep-n', m.wounds));
+    row.append(face, name, el('td', 'rep-n', m.legs), el('td', 'rep-n', m.revived), el('td', 'rep-n', m.kills));
     table.tBodies[0].append(row);
   }
   return table;
@@ -134,7 +134,7 @@ function heroes(men) {
  * Show the report in `root` (the overlay). `title`, `cls`: how it went; `note`: a line under it (turns, chart,
  * score); `sides`: for each team { admiral, face (his man, for the portrait), ships: [{ ship, art, name, fate, lost
  * (gone down), hands, of, holder (whose hands) }] }; `bars`: [label, player's, enemy's]; `men`: the heroes, best
- * first ({ man, team, name, ship, kills, wounds, dead }). `onAgain` fights again, `onMenu` goes back to the start.
+ * first ({ man, team, name, ship, legs, revived, kills, dead }). `onAgain` fights again, `onMenu` goes back to the start.
  */
 export function showReport(root, { title, cls, note, sides, bars, men }, onAgain, onMenu) {
   const panel = el('div', `panel report result-${cls}`);

@@ -149,7 +149,8 @@ code is expected to match it.
 * **Surgeons** (`SURGEON` in `config.js`). The `surgeon` duty gives one slot to each body on her deck
   (`#assign`; key `sg<team><id>`, kneeling inboard of him, `#surgeonSpot`). `#tend` works on one of her own
   (`!d.aboard`, fewer than `maxWounds`) for `reviveTime` seconds of work (`d.care.t`), then `#revive` (half the
-  time) or sets `care.drag` and shoves him to the rail; anyone else is shoved over at once. Over the side he's
+  time; the surgeon's own `revived`++, listed with his kills) or sets `care.drag` and shoves him to the rail; anyone
+  else is shoved over at once. Over the side he's
   `c.gone` (dead and no longer on deck): anything that draws or counts the dead must skip `gone` men. A man's
   `wounds` (0, 1 a wooden leg, 2 two wooden legs) and `fitness(c)` (`shipboard.js`, 1 less `woundPenalty` a wound)
   scale everything he does: `#walk`, gun loading (`g.hands`, the crew's summed fitness: they work at their mean
@@ -353,7 +354,8 @@ code is expected to match it.
   she `pivots` (`movement.js`): full turning down to a standstill (`maxTurnFor`'s `pivot`), her command marked
   `pivot` so `Ship.step` turns her whatever her way, and `commandToward` also faces her toward the point dragged
   to. Oars steer her as canvas does (`steerFactor`). A hull with no masts counts her `sailFrac` and `steerFrac` as
-  whole. `shipArt` draws an oar from each manned bench (`#oars`), all pulling to one stroke while she moves, and the
+  whole. In a boat with no helm a man alone (`#assign`) sits amidships instead (`plan.scull`, slot `scull`) and is drawn
+  with a pair of oars; he pulls no harder for it. `shipArt` draws an oar from each manned bench (`#oars`), all pulling to one stroke while she moves, and the
   condition panel lists the duty only on a ship with oars, and mending sails only on one with masts (`shownDuties`).
 * **Boarding** (`boarding.js`, run by `Combat.update` after collisions; `combat.boarding`). Each step it works out
   `ship.melee` (where to throw the irons, muster the boarding party or stand to repel), which `Ship.step` passes into
@@ -665,7 +667,7 @@ code is expected to match it.
   type's crew as built (`stats.standardCrew`), and it's set against `muster(s).hands` (`boarding.js`, her side's in all the ships grappled with her; alone, `handsAtHome`: her side's men
   standing on her deck, and her own on a ship she's lashed to; never those in a boat or on another deck). Names are the players' own
   text: set them with `textContent`, never as markup. The battle report is `report.js` (`showReport`, a panel of
-  pictures, not sentences: each ship painted by her own view's `ShipArt`, bars, the `HEROES` with the most kills), shown what
+  pictures, not sentences: each ship painted by her own view's `ShipArt`, bars, the `HEROES` with the most kills and men revived together), shown what
   `game.#report` gathers (`#verdict`, `#fateOf`, `dismounted`, the guns `#tellTurn` counts over the battle). New settings belong in
   `game.settings` and that screen.
 * **Night** (`settings.weather`). Night is the day's art under a moonlit palette, not new art: `NIGHT` in
