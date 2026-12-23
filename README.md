@@ -497,7 +497,8 @@ afloat, wherever she lies.
 
 * **Orders.** **Grapple** (**G**) means "haul her alongside when she's in reach"; it starts off. With more than one other
   ship about, they're all outlined, in green if the irons will reach her this turn: tap the one you want, enemy or one of
-  your own, or tap the sea to grapple any enemy who comes in reach. A dashed line shows whom the irons are for until they hold. A ship throws her irons at one ship at a time. Once grappled to an enemy (or locked by a
+  your own, or tap the sea to grapple any enemy who comes in reach. A dashed line shows whom the irons are for until they hold; if that's any
+  enemy, it runs to the likeliest one, once she's near. A ship throws her irons at one ship at a time. Once grappled to an enemy (or locked by a
   ram), **Defend** / **Board** (**B**) appears: your hands stay home and repel boarders, or the boarding party goes
   over. Grapple and Board stand from turn to turn.
 * **Grappling.** Four hands take the irons and wait at the rail where the ships will meet. When the gap is down to 20
@@ -568,8 +569,8 @@ afloat, wherever she lies.
 
 * **Throwing a line.** A tow line keeps two ships of a side at a distance, where the irons haul them together. Tap **Tow**
   (**W**) and your other ships are outlined, in green if it will reach this turn: tap one to throw her a line (tap the sea
-  to put it off). A dashed line runs from ship to ship for as long as the order waits. A label says what
-  will come of it this turn, as your courses stand: whether the line will reach, whether her hand needs another turn to get to the rail, or whether the
+  to put it off). A dashed line runs from ship to ship for as long as the order waits. On the ship you have in hand, a label (for
+  the irons too) says what will come of it this turn, as your courses stand: whether the line will reach, whether her hand needs another turn to get to the rail, or whether the
   ships are too far apart or passing too fast (20 units and 20 units a second, as for the irons). The order stands
   until you tap **Tow** again, on either ship, to cast off. A ship may be towing one and grappling another.
 * **On the line.** It's made fast where the two ships lie nearest, and needs nobody to hold it: one hand throws it and goes back to his duties. Neither ship is the tower: each sails as you

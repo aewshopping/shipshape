@@ -478,7 +478,7 @@ code is expected to match it.
   where he walks; clear `c.nudge` wherever you set a man's task to where he stands (as `#standBy` does).
 * **Tow lines** (`tow.js`, `TOW` in `config.js`; pictures in `towArt.js`) go between ships of one team, by the Tow button
   (`game.toggleTow`, shown only with a consort): it sets `picking.tow` (the courses cleared away, the sea darkened,
-  each consort ringed with `#lineOutlook`'s word on this turn's throw), and a tap on one (`#orderTow`) gives
+  each consort outlined, green if `#lineOutlook` says this turn's throw will reach), and a tap on one (`#orderTow`) gives
   `orders.tow` (the ship), which stands like `grapple`. Pressed off on either ship, it clears both ships' orders for that line. A pair is never both
   towed and grappled (the later order drops the other, and `#tow` casts off a line between ships with a link). `Combat.#tow` runs it after
   `boarding.update`: `#heaveLine` posts one hand (`ship.melee.line`, slot `TOW_HAND`, besides any grapplers; the irons' job and `throwTime`) and throws
@@ -511,7 +511,8 @@ code is expected to match it.
 * **Choosing a ship from the map** (`game.picking`: `grapple`, `tow`, `mark`, `send` or `boat`; `#choosing`) works alike for every order: courses, ghosts, arcs and water bars cleared away, the sea darkened, each ship he may
   choose outlined close about her hull (`drawHullRing`, still, never pulsing; green if a line will reach her) and the one giving the order in gold. `#tapShip` goes by the nearest hull (`nearestOnHull`), not the
   nearest middle, and a tap on the deck of a ship who won't do is let pass. Orders waiting to be carried out are dashed lines from hull to hull (`hullGap`), ball to barb, shown all through planning, so one passing over a ship isn't
-  taken for two that end at her.
+  taken for two that end at her. Irons ordered for any enemy have a line to `#likelyHook`, only if she'll come within `IRONS_NOTED` this turn. What will come of a throw is put in words only on the
+  lines from the ship in hand, and never while choosing (the owner's choice: a fleet's words crowded the map).
 * **Repelling boarders** hold their ground: `#assign` gives each hand the free place in `DECK_GRID` nearest where he
   stands, at least `MELEE.stand` from the `repel` spot (the irons' anchor while lashed, so it doesn't slide as the
   hulls grind), keyed by the place so a man keeps his while it's wanted; `boarding.#repel` never sets a goal: a

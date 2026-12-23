@@ -42,6 +42,9 @@ const endingOf = (ship) => ENDINGS.find((way) => ship.orders[way]) ?? null;
 const SPEEDS = [0.5, 1, 2];
 /** Ordering a tow line: ships passing no nearer than this, hull to hull, aren't worth a word; and the colour of one that will reach. */
 const LINE_NOTED = 60;
+// With her irons for any enemy who comes in reach, none is marked for them on the map unless she'll come this near this turn
+// (units from hull to hull): about half a ship's length beyond their throw.
+const IRONS_NOTED = 40;
 const GOOD = '#8ff0a4';
 /** The shortest a line showing an order from ship to ship is drawn, in pixels, however near they lie. */
 const SHORTEST_LINE = 34;
@@ -2239,11 +2242,32 @@ export class Game {
         continue;
       }
       const run = Math.min(...idle.map((c) => Math.hypot(c.x - gap.la.x, c.y - gap.la.y))) - GRAPPLE.toss;
-      if (Math.max(0, run) / CREW.runSpeed + GRAPPLE.throwTime <= t) return { text: `${irons ? 'Irons' : 'Line'} will reach`, good: true };
+      if (Math.max(0, run) / CREW.runSpeed + GRAPPLE.throwTime <= t) return { text: `${irons ? 'Irons' : 'Line'} will reach`, good: true, near };
       late = true;
     }
     if (near > LINE_NOTED) return null;
-    return { text: late ? (last <= GRAPPLE.reach ? 'Needs another turn' : 'In reach too briefly') : fast ? 'Passing too fast' : `Too far by ${Math.max(1, Math.ceil(near - GRAPPLE.reach))}` };
+    return { text: late ? (last <= GRAPPLE.reach ? 'Needs another turn' : 'In reach too briefly') : fast ? 'Passing too fast' : `Too far by ${Math.max(1, Math.ceil(near - GRAPPLE.reach))}`, near };
+  }
+
+  /**
+   * The enemy a ship's irons will most likely go to this turn, when her captain has named none for them: one they'll reach, else
+   * whoever will come nearest, if she comes near enough to be worth a mark. With what will come of it (`outlook`), or null if
+   * there's none, or she's fast to an enemy already.
+   */
+  #likelyHook(ship) {
+    const { boarding } = this.combat;
+    if (!ship.orders.grapple || ship.orders.grappleTo || ship.robot) return null;
+    const foes = this.ships.filter((o, i) => o.side !== ship.side && canReceive(o, ship.team) && !this.views[i]?.gone);
+    if (foes.some((o) => boarding.linkOf(ship, o))) return null;
+    let best = null;
+    for (const to of foes) {
+      if (hullsApart(ship, to, IRONS_NOTED + (ship.stats.maxSpeed + to.stats.maxSpeed) * TURN_TIME)) continue; // past reaching, whatever either does
+      const outlook = this.#lineOutlook(ship, to, true);
+      if (!outlook || outlook.near > IRONS_NOTED) continue;
+      const better = !best || (!!outlook.good !== !!best.outlook.good ? outlook.good : outlook.near < best.outlook.near);
+      if (better) best = { to, outlook };
+    }
+    return best;
   }
 
   /**
@@ -3446,8 +3470,8 @@ export class Game {
   /**
    * The planning captain's orders between ships, for his eyes only: a dashed gold line from the side of each of his
    * ships to the side of each she sends hands to, with how many; his boats sent on to another ship, a line to her; and,
-   * for as long as the order stands and nothing holds yet, a line to the ship she's to tow or grapple, with whether it
-   * will reach. While he chooses a ship for any of these, a line close about the hull of each he may choose (green, if a line thrown this turn
+   * for as long as the order stands and nothing holds yet, a line to the ship she's to tow or grapple, and on the
+   * line from the ship in hand, whether it will reach. While he chooses a ship for any of these, a line close about the hull of each he may choose (green, if a line thrown this turn
    * will reach her), and of the ship the order is for; and the same about the ships the sheet is for while it's up.
    */
   #drawTransfers(ctx, cam) {
@@ -3478,55 +3502,22 @@ export class Game {
       ctx.fillStyle = colour;
       ctx.fillText(text, x, y + 1);
     };
-    // The nearest place to (x, y) on the screen with room for the words, that `will` do: there, or by turns below, above
+    // The nearest place to (x, y) on the screen with room for the words: there, or by turns below, above
     // and to either side. Null if there's none.
-    const clear = (text, x, y, will = () => true) => {
+    const clear = (text, x, y) => {
       const w = ctx.measureText(text).width + 12;
       const { w: wide } = this.viewport;
       const hold = (u) => Math.max(w / 2 + 4, Math.min(wide - w / 2 - 4, u));
       for (let r = 0; r <= 154; r += 14) {
         for (const [dx, dy] of r ? [[0, 1], [0, -1], [1 + w / 2 / r, 0], [-1 - w / 2 / r, 0]] : [[0, 0]]) {
           const [u, v] = [hold(x + dx * r), y + dy * r];
-          if (room(u, v, w) && will(u, v, w)) return { x: u, y: v };
+          if (room(u, v, w)) return { x: u, y: v };
         }
       }
       return null;
     };
     const beside = (text, x, y, colour) => {
       const at = clear(text, x, y) ?? { x, y };
-      label(text, at.x, at.y, colour);
-    };
-    // Words about ship `s`, by her; or a little way off, with a thin line from them to her side that crosses no other ship
-    // nor other words. With no such place, they're left out: the colour of the line about her hull says enough.
-    const about = (text, s, colour = '#ffd35e') => {
-      const c = cam.toScreen(s.x, s.y);
-      let lead = null;
-      const at = clear(text, c.x, c.y + 24, (x, y, w) => {
-        const on = cam.toWorld(x, y);
-        const near = nearestOnHull(s, on.x, on.y);
-        const to = cam.toScreen(near.x, near.y);
-        const from = { x: Math.max(x - w / 2, Math.min(x + w / 2, to.x)), y: Math.max(y - 12, Math.min(y + 12, to.y)) };
-        lead = [from, to];
-        for (let k = 0; k <= 8; k++) {
-          const q = { x: from.x + ((to.x - from.x) * k) / 8, y: from.y + ((to.y - from.y) * k) / 8 };
-          const sea = cam.toWorld(q.x, q.y);
-          if (this.ships.some((o, i) => o !== s && !this.views[i]?.gone && nearestOnHull(o, sea.x, sea.y).d === 0)) return false;
-          if (placed.some((o) => Math.abs(o.x - q.x) < o.w / 2 && Math.abs(o.y - q.y) < 12)) return false;
-        }
-        return true;
-      });
-      if (!at) return;
-      const [from, to] = lead;
-      if (Math.hypot(to.x - from.x, to.y - from.y) > 12) {
-        for (const [width, stroke] of [[4, 'rgba(8, 24, 40, 0.7)'], [1.5, colour]]) {
-          ctx.lineWidth = width;
-          ctx.strokeStyle = stroke;
-          ctx.beginPath();
-          ctx.moveTo(from.x, from.y);
-          ctx.lineTo(to.x, to.y);
-          ctx.stroke();
-        }
-      }
       label(text, at.x, at.y, colour);
     };
     // A dashed gold line from the side of one ship (or a boat) to the side of another, a ball at the one and a barb at the
@@ -3575,39 +3566,39 @@ export class Game {
         if (boat.team !== this.planTeam || !boat.orders.to) continue;
         line(boat, boat.orders.to, `👤 ${boat.men.filter((c) => c.alive).length}`);
       }
-      // Tow lines ordered: a line to the ship it's for till it's made fast, and what will come of it this turn. They stay
-      // while he chooses a ship for another order, but wordless, not to be taken for that one's prospects.
+      // Tow lines ordered: a line to the ship it's for till it's made fast, and, for the ship in hand alone (with a
+      // fleet's the map is too crowded to read), what will come of it this turn. They stay while he chooses a ship for another
+      // order, but wordless, not to be taken for that one's prospects.
       const tows = this.combat.tows;
-      const said = (o) => (this.#choosing ? null : o?.text ?? 'Too far');
+      const said = (ship, o) => (this.#choosing || ship !== this.planner ? null : o?.text ?? 'Too far');
       for (const ship of this.fleetOf(this.planTeam ?? 'player')) {
         const to = ship.orders.tow;
         if (to && ship.alive && !tows.some((t) => t.joins(ship, to))) {
           const o = this.#lineOutlook(ship, to);
-          line(ship, to, said(o), o?.good ? GOOD : undefined);
+          line(ship, to, said(ship, o), o?.good ? GOOD : undefined);
         }
-        // The irons too, when they're for one ship.
+        // The irons too: to the ship they're for, or, for any enemy in reach, to the one they'll likely go to, if she's near.
         const hook = ship.orders.grapple ? ship.orders.grappleTo : null;
         if (hook && ship.alive && !this.combat.boarding.linkOf(ship, hook)) {
           const o = this.#lineOutlook(ship, hook, true);
-          line(ship, hook, said(o), o?.good ? GOOD : undefined);
+          line(ship, hook, said(ship, o), o?.good ? GOOD : undefined);
         }
+        const likely = this.picking?.grapple && this.picking.from === ship ? null : this.#likelyHook(ship);
+        if (likely) line(ship, likely.to, said(ship, likely.outlook), likely.outlook.good ? GOOD : undefined);
       }
       for (const t of tows) {
-        if (t.a.team !== this.planTeam || this.#keeps(t)) continue;
+        if (!t.other(this.planner) || this.#keeps(t)) continue;
         const [p, q] = [cam.toScreen(t.a.x, t.a.y), cam.toScreen(t.b.x, t.b.y)];
         beside('Casting off', (p.x + q.x) / 2, (p.y + q.y) / 2);
       }
-      // Choosing whom to throw it to: what would come of it, under each that comes near.
+      // Choosing whom to throw it to: only the colour of the line about each hull says whether it would reach her.
       if (this.picking?.mark) label('Tap an enemy to fire on first', this.viewport.w / 2, 100);
       if (this.picking?.send) label('Tap a ship to send hands to', this.viewport.w / 2, 100);
       if (this.picking?.boat) label('Tap her new ship', this.viewport.w / 2, 100);
       if (this.picking?.tow || this.picking?.grapple) {
         label(this.picking.tow ? 'Tap one of your ships to tow' : 'Tap a ship, or the sea for any enemy', this.viewport.w / 2, 100);
         for (const s of this.picking.targets) {
-          const o = this.#lineOutlook(this.picking.from, s, !!this.picking.grapple);
-          if (!o) continue;
-          if (o.good) reached.add(s);
-          about(o.text, s, o.good ? GOOD : undefined);
+          if (this.#lineOutlook(this.picking.from, s, !!this.picking.grapple)?.good) reached.add(s);
         }
       }
     }
