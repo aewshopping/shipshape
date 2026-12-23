@@ -240,8 +240,9 @@ code is expected to match it.
   copied to `boat.retarget` when the ships sail. All of these sit behind the crew-orders trumpet (`#btn-orders`,
   `ui.toggleOrderSet`).
   `ship.orders.target` (an enemy, or null) stands too: `#firstOf` puts her at the head of the ships her guns try, and
-  `mortarMark` lays on her if it can. The player gives it by tapping an enemy (`game.sighted`, `#showMark`, `ui.showMark`,
-  `#toggleMark`, a flagship's going to her fleet, `#gunners`), only ever offered with two or more enemies; the AI marks nobody.
+  `mortarMark` lays on her if it can. The player gives it by the Target button (`toggleTarget`, `picking.mark`, the map cleared
+  as for a tow, `#choosing`, then `#mark`; a flagship's goes to her fleet, `#gunners`), shown only with two or more enemies (`#mayMark`); a plain
+  tap on an enemy only ever puts her on her card, by the owner's choice. The AI marks nobody.
   In a fleet, `Combat.#sightFoes` sets `ship.foes` (enemies in the fight, nearest first; `ship.foe` the first),
   `#orders` fires at the first that a gun bears on, and `#fouled` holds fire while a ship that isn't an enemy in
   the fight lies near the line of fire (or just beyond the target). Aim memory is keyed per target only when

@@ -408,7 +408,8 @@ body.deck-open .card-open { transform: rotate(180deg); }
 #gun-row { gap: 8px; align-items: stretch; width: min(392px, 100%); padding: 0 8px; }
 /* Crew orders, at the left over the guns: the speaking trumpet, which opens the orders themselves beside it. */
 #order-row { justify-content: flex-start; align-items: stretch; gap: 6px; width: min(392px, 100%); padding: 0 8px; }
-#order-set { display: flex; gap: 6px; }
+/* Four to a row; a fifth (Board, in a grapple, with a target to choose too) goes on a row of its own above them. */
+#order-set { display: flex; flex-wrap: wrap-reverse; gap: 6px; }
 #order-set.hidden { display: none; }
 
 .fire-btn,
@@ -521,7 +522,7 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .order-ico { width: 22px; height: 22px; flex: 0 0 22px; }
 .order-word { font-size: 15px; font-weight: 800; white-space: nowrap; }
 /* The speaking trumpet that shows and hides them: small, with a gold dot while any order is given. */
-.order-btn.trumpet { width: 52px; padding: 0; }
+.order-btn.trumpet { flex: 0 0 52px; width: 52px; height: 52px; align-self: flex-end; padding: 0; }
 .trumpet-ico { display: block; width: 32px; height: 24px; }
 .trumpet-ico svg { display: block; width: 100%; height: 100%; }
 .order-btn.trumpet.open { border-color: var(--gold); }
@@ -537,10 +538,16 @@ body.deck-open .card-open { transform: rotate(180deg); }
 }
 .order-dot.hidden { display: none; }
 .order-btn.on { background: var(--gold); color: #3a2300; border-color: #fff3c4; }
-/* Board or defend only while she's in a grapple. */
+/* Board or defend only while she's in a grapple, a target only with enemies to choose from. */
 .order-btn.hidden { display: none; }
 /* Striking, scuttling or burning her: red once given. */
 #btn-surrender.on { background: #c0392b; color: #fff; border-color: #fff3c4; }
+/* On the narrowest phones each gives a little, so four still fit beside the trumpet. */
+@media (max-width: 374px) {
+  #order-set { gap: 4px; }
+  #order-set .order-btn { width: 68px; }
+  .order-word { letter-spacing: -0.02em; }
+}
 #btn-board .defend { display: none; }
 #btn-board:not(.on) .attack { display: none; }
 #btn-board:not(.on) .defend { display: block; }
@@ -695,22 +702,6 @@ button {
 
 #speed-tag.hidden { opacity: 0; }
 
-#btn-mark {
-  position: absolute;
-  transform: translate(-50%, 0);
-  min-height: 44px;
-  padding: 0 16px;
-  border: 2px solid var(--gold);
-  border-radius: 12px;
-  background: var(--panel-solid);
-  color: var(--gold);
-  font: inherit;
-  font-size: 16px;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-}
-#btn-mark.hidden { display: none; }
 #speed-tag .up { color: #8dffa5; }
 #speed-tag .down { color: #ffb08a; }
 #speed-tag .stopped { color: #ff8a80; }

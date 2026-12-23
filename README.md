@@ -31,13 +31,13 @@ Controls work with touch, mouse or pen.
   and your ships sail on turn after turn, holding their courses and orders as if you'd touched nothing, at the speed
   shown before. Tap **Turn-based Sailing** to stop for orders again at the end of the turn.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Board**/**Defend** (only
-  while grappled), **Strike** and **Transfer**. A gold dot on the trumpet means an order is given.
+  while grappled), **Strike**, **Transfer** and **Target** (only with more than one enemy to choose from). A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
   ahead of her bow (a tap on the sea moves her there). Draw the knob in toward her to start her slower, out along its
   dotted track to start her faster: all the way in she lies stopped, all the way out she's at full speed.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
-  port/starboard shot, **O** crew orders, **G** grapple or tow, **B** board or defend (only while grappled), **X** transfer,
+  port/starboard shot, **O** crew orders, **G** grapple or tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * The speaker turns the sound on or off. The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
@@ -209,10 +209,10 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 * **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
   the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
   only a guess.
-* **Marking a target.** With more than one enemy in the fight, tap one while you plan and then **Fire on her first**: the
-  guns of the ship in hand (or of her whole fleet, if she's its flagship) take her before any other they bear on, and
-  fire at the rest as usual when they don't. A gold cross marks her until she's out of the fight, or you tap her again
-  and choose **Fire at will**. It's never needed.
+* **Marking a target.** With more than one enemy in the fight, tap **Target** (**M**) among the crew orders and then an enemy:
+  the guns of the ship in hand (or of her whole fleet, if she's its flagship) take her before any other they bear on,
+  and fire at the rest as usual when they don't. A gold cross marks her until she's out of the fight, or you tap
+  **Target** again to fire at will. It's never needed.
 * **Mind your friends.** A gun fires at the nearest enemy it bears on, or the one you've marked, but never with a ship of its own side (or one
   out of the fight) in or near its line of fire.
 * **Gun crews.** Each medium gun (a 12-pounder) is served by two hands and reloads in 7 seconds, a little over two

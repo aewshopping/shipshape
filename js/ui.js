@@ -13,6 +13,7 @@ const $ = (sel) => document.querySelector(sel);
 const TABS_SHOWN = 4;
 
 /** What the Grapple button does, while there's no tow line for it to cast off. */
+const TARGET_TITLE = 'Choose an enemy for her guns to fire on first (M)';
 const GRAPPLE_TITLE = 'Grapple an enemy when in reach, or tap a ship of yours to tow (G)';
 
 /**
@@ -44,12 +45,12 @@ export class UI {
       enemy: $('.card.enemy .trend'),
     };
     this.speedTag = $('#speed-tag');
-    this.markBtn = $('#btn-mark');
     this.fireBtn = $('#btn-fire');
     this.grappleBtn = $('#btn-grapple');
     this.boardBtn = $('#btn-board');
     this.surrenderBtn = $('#btn-surrender');
     this.transferBtn = $('#btn-transfer');
+    this.targetBtn = $('#btn-target');
     this.ordersBtn = $('#btn-orders');
     this.orderSet = $('#order-set');
     this.ordersBtn.querySelector('.trumpet-ico').innerHTML = TRUMPET;
@@ -523,9 +524,6 @@ export class UI {
   onFire(cb) {
     this.fireBtn.addEventListener('click', cb);
   }
-  onMark(cb) {
-    this.markBtn.addEventListener('click', cb);
-  }
   onGrapple(cb) {
     this.grappleBtn.addEventListener('click', cb);
   }
@@ -534,6 +532,9 @@ export class UI {
   }
   onTransfer(cb) {
     this.transferBtn.addEventListener('click', cb);
+  }
+  onTarget(cb) {
+    this.targetBtn.addEventListener('click', cb);
   }
 
   /** Show or hide the crew orders (the speaking trumpet): `open` true or false, or flip them. */
@@ -596,22 +597,29 @@ export class UI {
   /**
    * The crew orders: grapple (`tow`: it's one of her own side she's to throw a line to, or has one to already), board or defend (only while she's in a grapple,
    * `grappled`), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
-   * turn; `picking`: choosing the ship to send them to). A gold dot on the
+   * turn; `picking`: choosing the ship to send them to), and target (only where there's a choice of enemies, `markable`; `marked`:
+   * the name of the one to be fired on first, if any; `marking`: choosing her). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
-  setBoarding({ grapple, tow = false, board, ending = null, enabled, grappled = true, transfers = 0, picking = false }) {
+  setBoarding({ grapple, tow = false, board, ending = null, enabled, grappled = true, transfers = 0, picking = false, markable = false, marking = false, marked = null }) {
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled;
     this.surrenderBtn.disabled = !enabled;
     this.transferBtn.disabled = !enabled;
     this.boardBtn.classList.toggle('hidden', !grappled);
+    this.targetBtn.disabled = !enabled;
+    this.targetBtn.classList.toggle('hidden', !markable);
+    this.targetBtn.classList.toggle('on', marking || !!marked);
+    this.targetBtn.setAttribute('aria-pressed', String(marking || !!marked));
+    const mark = marked ? `Firing on ${marked} first: tap to fire at will (M)` : TARGET_TITLE;
+    if (this.targetBtn.title !== mark) this.targetBtn.title = mark;
     const on = picking || transfers > 0;
     this.transferBtn.classList.toggle('on', on);
     this.transferBtn.setAttribute('aria-pressed', String(on));
     const tw = this.transferBtn.querySelector('.order-word');
     const tt = picking ? 'Tap ship' : transfers ? `${transfers} to go` : 'Transfer';
     if (tw.textContent !== tt) tw.textContent = tt;
-    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || tow || (grappled && board) || ending || transfers || picking));
+    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || tow || (grappled && board) || ending || transfers || picking || (markable && (marking || marked))));
     this.surrenderBtn.classList.toggle('on', !!ending);
     this.surrenderBtn.setAttribute('aria-pressed', String(!!ending));
     const sw = this.surrenderBtn.querySelector('.order-word');
@@ -685,30 +693,6 @@ export class UI {
       t.textContent = sign;
       t.className = `trend${sign === '++' ? ' fast' : sign === '+' ? ' up' : sign ? ' down' : ''}`;
     }
-  }
-
-  /**
-   * The button by an enemy just tapped at (`x`, `y`), `r` pixels clear of her: mark her to be fired on first, or
-   * (`on`) unmark her; `fleet` if it's for a whole fleet's guns. Over her if `over`, else under her, unless the cards or
-   * the buttons lie too close that way.
-   */
-  showMark(x, y, r, { on, fleet, over }) {
-    const el = this.markBtn;
-    const text = on ? 'Fire at will' : fleet ? 'Fleet: fire on her first' : 'Fire on her first';
-    if (el.textContent !== text) el.textContent = text;
-    el.classList.remove('hidden');
-    const w = el.offsetWidth / 2 + 8;
-    const h = el.offsetHeight;
-    const foot = this.fireBtn.getBoundingClientRect().top - 8;
-    const head = document.querySelector('.card.enemy').getBoundingClientRect().bottom + 6;
-    const up = over ? y - r - h >= head : y + r + h > foot;
-    const top = up ? y - r - h : y + r;
-    el.style.left = `${Math.max(w, Math.min(innerWidth - w, x))}px`;
-    el.style.top = `${Math.max(head, Math.min(foot - h, top))}px`;
-  }
-
-  hideMark() {
-    this.markBtn.classList.add('hidden');
   }
 
   /** Speed read-out beside the ghost ship. */

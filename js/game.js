@@ -190,7 +190,6 @@ export class Game {
     this.phase = 'title';
     this.mode = 'one';        // 'one': you against the computer; 'two': two captains taking turns on one screen
     this.planner = null;      // the ship whose orders are being given
-    this.sighted = null;      // the enemy just tapped while planning, offered as a mark for the guns (`#showMark`)
     this.picked = null;       // the ship the player last chose (tapped, or by her tab), for the telescope
     this.selected = { player: null, enemy: null }; // each side's ship on show (its card and condition panel)
     this.ringed = { player: null, enemy: null };    // the ship ringed on the map for each side, and when she was
@@ -333,11 +332,11 @@ export class Game {
       dissolve: (team, i) => this.#dissolve(team, i),
     };
     this.ui.onFire(() => this.toggleFire());
-    this.ui.onMark(() => this.#toggleMark());
     this.ui.onGrapple(() => this.toggleOrder('grapple'));
     this.ui.onBoard(() => this.toggleOrder('board'));
     this.ui.onSurrender(() => this.askEnding());
     this.ui.onTransfer(() => this.startTransfer());
+    this.ui.onTarget(() => this.toggleTarget());
     this.ui.onAmmo((side) => this.toggleAmmo(side));
     // The telescope: train the glass on the ship on show and follow her, or take it off her and look about freely.
     this.ui.onView(() => {
@@ -383,6 +382,8 @@ export class Game {
         this.ui.toggleOrderSet();
       } else if (e.key === 'x' || e.key === 'X') {
         this.startTransfer();
+      } else if (e.key === 'm' || e.key === 'M') {
+        this.toggleTarget();
       } else if ((e.key === 'n' || e.key === 'N') && (this.phase === 'planning' || this.phase === 'deploy')) {
         this.#nextShip();
       } else if (e.key === 'a' || e.key === 'A') {
@@ -1276,7 +1277,9 @@ export class Game {
       s.orders.heave = [];
       s.pressing = false; // set afresh as her fleet's course is plotted
       settleWay(s); // what a tow line gave her of her way, or took, is simply the way she has now
-      if (s.orders.target && !this.#foesOf(s).includes(s.orders.target)) s.orders.target = null; // sunk, struck, taken or away
+      // Sunk, struck, taken or away; or the only one left, and needing no mark.
+      const foes = s.orders.target ? this.#foesOf(s) : [];
+      if (foes.length < 2 || !foes.includes(s.orders.target)) s.orders.target = null;
       const o = s.orders.tow;
       if (o && !(s.alive && o.alive && o.team === s.team && !o.escaped)) s.orders.tow = null;
     }
@@ -1580,17 +1583,17 @@ export class Game {
     const w = this.rig.toWorld(px, py);
     if (!w) return false;
     const reach = Math.max(10, 24 * this.rig.worldPerPixel());
-    this.sighted = null;
     if (this.sheetOf) return this.phase === 'planning'; // the sheet is up: the map waits
     if (this.picking) {
-      // Choosing where to send hands, or throw a line: the ship tapped, if she'll take them; anywhere else puts it off.
+      // Choosing where to send hands, throw a line or aim the guns: the ship tapped, if she'll do; anywhere else puts it off.
       let to = null;
       let near = Infinity;
       for (const s of this.picking.targets) {
         const d = Math.hypot(s.x - w.x, s.y - w.y);
-        if (d < 19 && d < near) { near = d; to = s; }
+        if (d < Math.max(19, reach) && d < near) { near = d; to = s; }
       }
-      if (to && this.picking.tow) this.#orderTow(this.picking.from, to);
+      if (to && this.picking.mark) this.#mark(to);
+      else if (to && this.picking.tow) this.#orderTow(this.picking.from, to);
       else if (to && this.picking.boat) this.#openRedirect(this.picking.boat, to);
       else if (to) this.#openTransfer(this.picking.from, to);
       else this.#stopPicking();
@@ -1633,7 +1636,6 @@ export class Game {
     } else {
       this.selected[hit.team] = hit;
       this.#showNames();
-      if (this.phase === 'planning' && this.#foesOf(this.planner).includes(hit)) this.sighted = hit;
     }
     this.#choose(hit);
     this.idle = Infinity;
@@ -1700,7 +1702,6 @@ export class Game {
     this.audio.unlock();
     this.input.cancel();
     this.picking = null;
-    this.sighted = null;
     this.#closeSheet();
     if (!this.running || !this.simTime) this.deck.close(); // the ships sail, or the next captain takes the helm, with a clear sea
     // His fleets follow their flagships, and the captains of ships left to them give theirs, knowing his.
@@ -1983,7 +1984,6 @@ export class Game {
    * another of the admiral's ships (pressing on it takes her in hand), or open sea.
    */
   #grab(px, py, world) {
-    this.sighted = null;
     if (this.phase === 'deploy') return this.#deployGrabAt(px, py, world) ?? { kind: 'sea' };
     const wpp = this.rig.worldPerPixel();
     // Only the ghosts of ships whose course is her captain's to plot: a fleet's flagship, a ship sailing alone.
@@ -2102,30 +2102,44 @@ export class Game {
     return (line?.flag === p ? line.members : [p]).filter((s) => s.alive && !s.robot);
   }
 
-  /** The enemy just tapped is to be fired on before any other, or, if she's marked already, is a mark like the rest again. */
-  #toggleMark() {
-    const foe = this.sighted;
-    if (!foe || this.phase !== 'planning' || this.curtain) return;
-    const on = this.planner.orders.target !== foe;
-    for (const s of this.#gunners()) s.orders.target = on ? foe : null;
-    this.sighted = null;
-    this.idle = Infinity;
+  /** Whether the ship in hand may be given a mark: she has guns, and there's more than one enemy to choose from. */
+  #mayMark(ship) {
+    return ship.board.guns.length > 0 && this.#foesOf(ship).length > 1;
   }
 
   /**
-   * An enemy just tapped, with others in the fight, has a button by her to mark her for the guns of the ship in hand:
-   * the only sign of it unless the captain uses it. The guns fire at will otherwise.
+   * Target: tap the enemy her guns are to fire on before any other. Pressed with one marked already, they fire at will
+   * again; pressed again while choosing, it's put off.
    */
-  #showMark() {
-    const foe = this.sighted;
+  toggleTarget() {
     const p = this.planner;
-    const on = foe && this.phase === 'planning' && !this.curtain && !this.picking && !this.sheetOf && !this.deck.isOpen
-      && p?.alive && !p.robot && p.board.guns.length && this.#foesOf(p).length > 1;
-    if (!on) return this.ui.hideMark();
-    const c = this.#project(foe.x, 0, foe.y);
-    this.ui.showMark(c.x, c.y, Math.max(18, 23 * this.rig.scale) + 10, {
-      on: p.orders.target === foe, fleet: this.#gunners().length > 1, over: foe.y < p.y, // away from her own ship, not across her decks
-    });
+    if (this.phase !== 'planning' || this.curtain || !p?.alive || p.robot || !this.#mayMark(p)) return;
+    if (this.picking) {
+      const was = this.picking.mark;
+      this.#stopPicking();
+      if (was) return;
+    }
+    if (p.orders.target) {
+      this.#mark(null);
+      return;
+    }
+    this.#closeSheet();
+    this.deck.close(); // the map in full view, to choose from
+    this.picking = { from: p, targets: this.#foesOf(p), mark: true };
+    this.#frameCamera(false);
+    this.idle = Infinity;
+  }
+
+  /** The guns of the ship in hand (or her fleet) are to take `foe` before any other, or (null) whoever they bear on. */
+  #mark(foe) {
+    for (const s of this.#gunners()) s.orders.target = foe;
+    if (this.picking) this.#stopPicking();
+    this.idle = Infinity;
+  }
+
+  /** Whether he's choosing a ship from the map alone, the courses and arcs cleared away: one of his own to tow, or an enemy to mark. */
+  get #choosing() {
+    return !!(this.picking?.tow || this.picking?.mark);
   }
 
   /** The tow lines `ship` is on that nobody has ordered cast off. */
@@ -2182,7 +2196,7 @@ export class Game {
    */
   startTransfer() {
     if (this.phase !== 'planning' || this.curtain || !this.planner?.alive || this.planner.robot) return;
-    if (this.picking && !this.picking.tow) {
+    if (this.picking && !this.#choosing) {
       this.#stopPicking();
       return;
     }
@@ -2200,13 +2214,13 @@ export class Game {
     this.idle = Infinity;
   }
 
-  /** Put off choosing where to send hands. */
+  /** Done choosing a ship from the map, or put off. */
   #stopPicking() {
     if (!this.picking) return;
-    const tow = this.picking.tow;
+    const cleared = this.#choosing;
     this.picking = null;
     if (this.phase === 'planning' && this.planner) this.#take(this.planner, false);
-    if (tow) this.#frameCamera(false);
+    if (cleared) this.#frameCamera(false);
     this.idle = Infinity;
   }
 
@@ -2504,7 +2518,8 @@ export class Game {
     // Board or defend, and strike, are only shown while she's in a grapple.
     this.ui.setBoarding({
       grapple: !!orders.grapple, tow: planning ? !!p.orders.tow || this.#towLines(p).length > 0 : p.tied, board: !!orders.board, ending: planning ? endingOf(p) : null, enabled: can, grappled: this.#grappled(p),
-      transfers: planning ? p.orders.transfers.reduce((k, t) => k + t.n, 0) : 0, picking: !!this.picking && !this.picking.tow,
+      transfers: planning ? p.orders.transfers.reduce((k, t) => k + t.n, 0) : 0, picking: !!this.picking && !this.#choosing,
+      markable: this.#mayMark(p), marking: !!this.picking?.mark, marked: orders.target?.name ?? null,
     });
   }
 
@@ -2529,16 +2544,16 @@ export class Game {
       box.minY = Math.min(box.minY, y - r);
       box.maxY = Math.max(box.maxY, y + r);
     };
-    // Every ship still in sight; choosing one to throw a line to, only those of his own near enough.
-    const tow = this.picking?.tow ? this.picking.targets : null;
+    // Every ship still in sight; choosing one to throw a line to, only those of his own near enough; or one to fire on, only his enemies.
+    const choice = this.#choosing ? this.picking.targets : null;
     this.ships.forEach((s, i) => {
-      if (tow && s !== p && (!tow.includes(s) || hullsApart(p, s, LINE_NOTED))) return;
+      if (choice && s !== p && (!choice.includes(s) || (this.picking.tow && hullsApart(p, s, LINE_NOTED)))) return;
       if (s === p || (!this.views[i]?.gone && !this.views[i]?.hidden)) add(s.x, s.y, s === p ? 34 : 40);
     });
     if (this.phase === 'deploy') {
       // Deploying: his own zone, all of it.
       for (const q of this.zones[this.planTeam].corners()) add(q.x, q.y, 8);
-    } else if (tow) {
+    } else if (choice) {
       // Nothing more: the nearer the better.
     } else if (this.phase === 'planning' || this.phase === 'title') {
       // Everywhere the ship in hand could plot a move to, and where the enemy could reach.
@@ -3176,9 +3191,8 @@ export class Game {
     });
 
     if (this.phase !== 'title') this.#updateGunUI();
-    this.#showMark();
     for (const o of this.overlays.values()) if (o.visible) o.update(this.time);
-    if (this.phase === 'planning' && !this.curtain && this.overlay.visible && !this.picking?.tow) {
+    if (this.phase === 'planning' && !this.curtain && this.overlay.visible && !this.#choosing) {
       const p = this.#helmFor(this.planner) ?? this.planner;
       const e = this.overlay.endPose;
       const c = this.#project(e.x, 0, e.y);
@@ -3336,7 +3350,7 @@ export class Game {
    * A duel needs none. A ring closes in on a ship just chosen.
    */
   #drawRings(ctx, cam) {
-    if (this.phase === 'title' || this.phase === 'deploy' || this.curtain || this.picking?.tow) return;
+    if (this.phase === 'title' || this.phase === 'deploy' || this.curtain || this.#choosing) return;
     const fleet = !this.#duel || this.fleetOf('player').length > 1 || this.fleetOf('enemy').length > 1;
     for (const team of ['player', 'enemy']) {
       const ship = this.#featured(team);
@@ -3418,6 +3432,7 @@ export class Game {
         beside('Casting off', cam.toScreen(t.a.x, t.a.y), cam.toScreen(t.b.x, t.b.y));
       }
       // Choosing whom to throw it to: what would come of it, under each that comes near.
+      if (this.picking?.mark) label(this.#gunners().length > 1 ? "Tap your fleet's first target" : 'Tap an enemy to fire on first', this.viewport.w / 2, 100);
       if (this.picking?.tow) {
         label('Tap one of your ships to tow', this.viewport.w / 2, 100);
         for (const s of this.picking.targets) {
@@ -3452,8 +3467,8 @@ export class Game {
     if (sounding) this.land?.drawSoundings(ctx, cam, sounding.stats.draught);
     this.#drawEdge(ctx, cam, w, h);
     drawCloudShadows(ctx, cam, this.time);
-    // Choosing a ship to throw a line to, the courses and arcs are cleared away and the sea darkened, so the ships he may choose stand out.
-    const choosing = !!this.picking?.tow;
+    // Choosing a ship to throw a line to or fire on, the courses and arcs are cleared away and the sea darkened, so the ships he may choose stand out.
+    const choosing = this.#choosing;
     const overlays = choosing ? [] : [...this.overlays.values()].filter((o) => o.visible);
     ctx.imageSmoothingEnabled = false;
     const { rafts, boats } = this.combat.boarding;
