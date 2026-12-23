@@ -120,7 +120,7 @@ export class Tow {
     this.length = Math.max(TOW.least, gap.dist); // how much of it is out
     this.want = this.length; // ...and how much is wanted: it's veered or hauled to that
     this.strain = 0;   // the pull on it, 0 to 1 (for show)
-    this.foul = null;  // a ship that has sailed into it: { ship, side: which side of it she came from, over: how far it's stretched round her }
+    this.foul = null;  // a ship that has sailed into it: { ship, side: which side of it she came from, over: how far it's stretched round her (below 0, slack), fresh: just now, second: another ship, the same }
     this.bent = null;  // ...and the places it's bent round her hull, from a's end to b's
   }
 
@@ -155,34 +155,41 @@ export class Tow {
   /**
    * Whether any of `ships` but the two on it has sailed into it, and what comes of it. She fouls it when her hull comes
    * across it, and clears it when she's back on the side she came from, or it has slid off the end of her. Till then it
-   * runs from one ship to the other round her: once there's no slack left in it, it draws the two of them toward her and
-   * holds her back, the harder the more it's stretched, till it parts (`TOW.load`, `TOW.parts`). One ship is all it will
-   * stand: a second parts it at once. Returns { by, x, y } where it parted, else null.
+   * runs from one ship to the other round her. While there's slack in it she only pushes the bight of it along before her;
+   * once there's none left, it draws the two of them toward her and holds her back, the harder the more it's stretched,
+   * till it parts (`TOW.load`, `TOW.parts`). One ship is all it will stand: with a second in it too, it goes as soon as it
+   * comes taut. Returns { by, x, y } where it parted, else null.
    */
   fouled(dt, ships) {
     const pa = placeOn(this.a, this.la);
     const pb = placeOn(this.b, this.lb);
-    let fresh = false;
+    if (this.foul) this.foul.fresh = false;
     for (const s of ships) {
-      if (s === this.a || s === this.b || s.sinking || s.escaped || this.foul?.ship === s || !lies(s, pa, pb)) continue;
-      if (this.foul) return { by: s, x: s.x, y: s.y };
+      if (s === this.a || s === this.b || s.sinking || s.escaped || this.foul?.ship === s || this.foul?.second?.ship === s || this.foul?.second || !lies(s, pa, pb)) continue;
       const to = bearing(pa, pb);
-      this.foul = { ship: s, side: Math.sign((s.y - pa.y) * to.x - (s.x - pa.x) * to.y) || 1, over: 0 };
-      fresh = true;
+      const foul = { ship: s, side: Math.sign((s.y - pa.y) * to.x - (s.x - pa.x) * to.y) || 1, over: 0, fresh: !this.foul, second: null };
+      if (this.foul) this.foul.second = foul;
+      else this.foul = foul;
     }
     if (!this.foul) return null;
     const { ship, side } = this.foul;
-    this.foul.fresh = fresh;
-    this.bent = ship.sinking || ship.escaped ? [] : this.#round(pa, pb, ship, side);
+    const round = (f) => (f.ship.sinking || f.ship.escaped ? [] : this.#round(pa, pb, f.ship, f.side));
+    this.bent = round(this.foul);
     if (!this.bent.length) {
-      this.foul = this.bent = null;
+      // Clear of her: but the second ship in it, if there is one, has it still.
+      this.foul = this.foul.second;
+      this.bent = null;
       return null;
     }
     const first = this.bent[0];
     const last = this.bent[this.bent.length - 1];
-    let run = bearing(pa, first).d + bearing(last, pb).d;
-    for (let i = 1; i < this.bent.length; i++) run += bearing(this.bent[i - 1], this.bent[i]).d;
-    const over = run - this.length;
+    const lengthOf = (bent) => [...bent, pb].reduce((n, q, i) => n + bearing(i ? bent[i - 1] : pa, q).d, 0);
+    const over = lengthOf(this.bent) - this.length;
+    if (this.foul.second) {
+      const bent = round(this.foul.second);
+      if (!bent.length) this.foul.second = null;
+      else if (over + lengthOf(bent) - bearing(pa, pb).d > 0) return { by: this.foul.second.ship, x: bent[0].x, y: bent[0].y };
+    }
     if (over > TOW.parts) return { by: ship, x: first.x, y: first.y };
     // Easing, it pulls the less: hemp has little spring in it.
     const pull = over > 0 ? TOW.load * (over / TOW.parts) * (over < this.foul.over ? TOW.spring : 1) : 0;

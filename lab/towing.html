@@ -271,7 +271,7 @@ function draw(dt) {
   ctx.imageSmoothingEnabled = false;
   fx.drawSurface(ctx, rig);
   for (const v of views) v.draw(ctx, rig, state.time, dt);
-  if (line()) drawTow(ctx, rig, line());
+  if (line()) drawTow(ctx, rig, line(), ships, state.time);
   for (const q of parted) q.draw(ctx, rig);
   fx.drawAir(ctx, rig);
 }

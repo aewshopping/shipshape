@@ -235,6 +235,21 @@ export function edgeFace(ship, edgeIndex) {
   return ship.plan.edgeFace(edgeIndex);
 }
 
+/** The place on ship `s`'s hull nearest to (x, y), and how far off it is (`d`, 0 on her deck). */
+export function nearestOnHull(s, x, y) {
+  const poly = hullPolygon(s);
+  const best = { d: Infinity, x, y };
+  if (insideHull(s, x, y)) return { d: 0, x, y };
+  poly.forEach((p, i) => {
+    const q = poly[(i + 1) % poly.length];
+    const [dx, dy] = [q.x - p.x, q.y - p.y];
+    const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (y - p.y) * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(p.x + dx * t - x, p.y + dy * t - y);
+    if (d < best.d) Object.assign(best, { d, x: p.x + dx * t, y: p.y + dy * t });
+  });
+  return best;
+}
+
 /**
  * The narrowest gap between two hulls, where a man would jump or a grappling
  * iron be thrown: its width (0 where they touch) and the nearest point of each
