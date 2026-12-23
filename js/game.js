@@ -472,7 +472,8 @@ export class Game {
         nameMax: NAME_MAX,
       },
       (chosen) => {
-        this.ui.setFullScreen(true); // so a swipe in from the edge of a phone's screen doesn't go back a page
+        // On a phone (or a tablet: anything worked chiefly by finger), so a swipe in from the edge doesn't go back a page.
+        if (matchMedia('(pointer: coarse)').matches) this.ui.setFullScreen(true);
         this.#keepMuster(chosen);
         this.start(chosen.mode);
       },

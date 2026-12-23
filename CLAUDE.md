@@ -725,7 +725,7 @@ code is expected to match it.
   the six big ones that spell the name.
 * **Settings menu** (`#settings-menu`, `ui.toggleSettings`): the cogwheel's, over its button, a `.set-row` each for the sound and full
   screen (hidden where there's no `document.fullscreenEnabled`), its state from `fullscreenchange`, as a gesture leaves it too. **To Battle!** turns full screen on
-  (`ui.setFullScreen`), so a phone's back swipe doesn't leave the page. A new
+  (`ui.setFullScreen`) where the main pointer is a finger (`pointer: coarse`), so a phone's back swipe doesn't leave the page. A new
   setting that can change in mid-battle goes here; one that shapes the battle, on the Muster screen.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and

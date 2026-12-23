@@ -41,7 +41,7 @@ Controls work with touch, mouse or pen.
   port/starboard shot, **O** crew orders, **G** grapple, **W** tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * **Settings:** the cogwheel opens them: **Sound** and **Full screen** (where the browser offers it;
-  **To Battle!** turns it on).
+  on a phone **To Battle!** turns it on).
 * The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
 
