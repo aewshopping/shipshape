@@ -291,7 +291,7 @@ export class Combat {
   #sightFoes(ships) {
     for (const s of ships) {
       if (!s.alive) continue;
-      const foes = ships.filter((o) => o !== s && o.alive && o.side !== s.side);
+      const foes = ships.filter((o) => o !== s && o.alive && s.knowsFoe(o));
       if (foes.length > 1) foes.sort((p, q) => Math.hypot(p.x - s.x, p.y - s.y) - Math.hypot(q.x - s.x, q.y - s.y));
       s.foes = foes;
       if (foes.length) s.foe = foes[0];
@@ -313,10 +313,10 @@ export class Combat {
     const boats = this.boarding.boats;
     for (const ship of ships) {
       if (!ship.alive) continue;
-      const enemyBoats = boats.filter((b) => b.alive && b.side !== ship.side);
+      const enemyBoats = ship.neutral ? [] : boats.filter((b) => b.alive && b.side !== ship.side && !b.guise);
       if (!ship.foes?.length && !enemyBoats.length) continue;
-      // Ships not to be fired on: friends, and any ship out of the fight that isn't going down.
-      const blockers = ships.filter((o) => o !== ship && o.sinkTime < 3 && !(o.alive && o.side !== ship.side));
+      // Ships not to be fired on: friends, neutrals (or any who passes for one), and any ship out of the fight that isn't going down.
+      const blockers = ships.filter((o) => o !== ship && o.sinkTime < 3 && !(o.alive && ship.knowsFoe(o)));
       for (const side of ship.board.batteries) {
         if (!ship.ordered(side)) continue;
         const manned = ship.board.mannedGuns(side);
@@ -443,6 +443,7 @@ export class Combat {
       if (s === b.owner || s.sinkTime > 3 || b.h > s.plan.top * MORTAR.deck || !insideHull(s, b.x, b.y, b.h)) continue;
       const l = toLocal(s, b.x, b.y);
       const res = s.sinking ? {} : s.board.shellHit({ lx: l.x, ly: l.y, by: b.crew, blast: b.blast });
+      s.alarm(b.owner);
       this.events.push({ type: 'burst', ship: s, by: b.owner, x: b.x, y: b.y, h: Math.max(0, b.h), blast: b.blast, ...res });
       return true;
     }
@@ -595,11 +596,12 @@ export class Combat {
    * boarder on his own, and fires; never into a fight hand to hand. The ball
    * is traced across the deck the man he aimed at stands on, and strikes the
    * first man in its path, friend or foe. A ship holding her fire holds her
-   * muskets too, but her people still shoot boarders on her own deck.
+   * muskets too, but her people still shoot boarders on her own deck. Neutrals ply no muskets, and nobody fires on
+   * them, or on a ship who passes for one, unless his captain has marked her.
    */
   #muskets(ships) {
     for (const ship of ships) {
-      if (!ship.alive) continue;
+      if (!ship.alive || ship.neutral) continue;
       const shooters = ship.board.marksmen();
       if (!shooters.length) continue;
       // Enemies on any deck within musket shot, while she fires, and always her own (boarders).
@@ -610,6 +612,7 @@ export class Combat {
       for (const deck of decks) {
         for (const c of deck.board.onDeck()) {
           // Never at the people of a ship that has struck: they're out of the fight.
+          if (c.team === deck.team && deck.seemsNeutral && !ship.knowsFoe(deck)) continue;
           if (c.alive && c.team !== ship.team && !c.fight && !c.crossing && !(deck.surrendered && c.team === deck.team)) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
         }
       }
@@ -631,6 +634,8 @@ export class Combat {
         // Too high or too low and it misses everyone; that gets likelier with distance.
         const level = Math.abs(gauss() * sway * dist) < MUSKET.manHeight / 2;
         const res = deck.board.musketHit({ ox: o.x, oy: o.y, dx: Math.cos(rel), dy: Math.sin(rel), dist, level, by: m });
+        if (deck !== ship && !deck.seemsNeutral) this.boarding.unmask(ship, this.events);
+        deck.alarm(ship);
         this.events.push({ type: 'musket', ship: deck, by: ship, x: from.x, y: from.y, dirX: Math.cos(ang), dirY: Math.sin(ang), ...res });
       }
     }
@@ -949,6 +954,7 @@ export class Combat {
           // The gun it came from, in her frame, so the deck plan draws each ball's path from its own gun.
           const from = toLocal(s, b.x0, b.y0);
           const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, ammo: b.ammo, rangeFrac: travel / GUNS.range, from, by: b.crew, bore: b.bore, hit: b.hit }) : null;
+          s.alarm(b.owner);
           this.events.push({ type: 'hit', ship: s, by: b.owner, ammo: b.ammo, face, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? {}) });
           consumed = true;
           break;
@@ -957,6 +963,7 @@ export class Combat {
         if (!b.throughSails.has(s.id) && insideRigging(s, b.x, b.y, b.h)) {
           b.throughSails.add(s.id);
           const res = s.alive ? s.board.riggingHit({ ...this.#local(s, b), ammo: b.ammo, rangeFrac: travel / GUNS.range, by: b.crew }) : null;
+          s.alarm(b.owner);
           this.events.push({ type: 'sailHit', ship: s, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? { torn: 0, mastsDown: [] }) });
           if (!kind.passesSails) { consumed = true; break; } // chain shot tangles in the rigging
         }
@@ -1250,6 +1257,8 @@ export class Combat {
           const res = struck.alive ? struck.board.rammed(at.x, at.y, severity) : { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, helmLost: false };
           const selfLeak = HOLD.ramLeak * recoil * RAM.rammerShare;
           if (striker.alive) striker.board.stove(c.point.lx, c.point.ly, selfLeak);
+          struck.alarm(striker);
+          if (striker.guise && striker.side !== struck.side && !struck.seemsNeutral) this.boarding.unmask(striker, this.events);
           this.events.push({ type: 'ram', ship: struck, by: striker, face, severity, closing, x, y, h: 3, selfLeak, ...res });
         } else {
           // Hulls sideswiping: both get a scrape, mostly above the waterline.

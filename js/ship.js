@@ -23,7 +23,10 @@ export class Ship {
     this.id = nextId++;
     this.name = name;
     this.size = stats.size ?? 1; // her bulk against a frigate's (SHIP.size)
-    this.team = team; // 'player' | 'enemy': who commands her now (her captor's, once she sails as his prize)
+    this.team = team; // 'player' | 'enemy' | 'neutral': who commands her now (her captor's, once she sails as his prize)
+    this.guise = false; // a neutral whose crew have come over to a side, and who hasn't shown it yet: she still passes for one
+    this.shown = false; // set as her people do something hostile: her guise ends that step (`Boarding.unmask`)
+    this.wary = new Set(); // as a neutral, the sides that have done her harm: she runs from them
     this.origin = team; // the squadron she sailed with, whoever has her now
     this.stats = stats;
     this.built = stats; // her stats as she was built, before any of her guns went over the side (`lighten`)
@@ -51,6 +54,9 @@ export class Ship {
     this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);
     if (this.dogged) Object.assign(this.board, { dogged: true, strikeAt: 0 });
+    // Neutrals never strike for want of hands (nobody is fighting them), only when there's nobody left.
+    this.fightsTo = this.board.strikeAt; // the hands she'd strike at as a ship of either side
+    if (this.neutral) this.board.strikeAt = 0;
     // His ship and her colours, wherever he is.
     for (const c of this.board.crew) {
       c.team = team;
@@ -111,6 +117,43 @@ export class Ship {
     if (this.sinking || this.escaped) return null;
     if (this.alive) return this.team;
     return this.captured && this.capturedBy ? this.capturedBy.team : null;
+  }
+
+  /** Neither side's: she fights nobody, and gives herself up to the first man of either side who boards her. */
+  get neutral() {
+    return this.team === 'neutral';
+  }
+
+  /** Whether she passes for a neutral: she is one, or her crew have come over and not shown it by a hostile act (`guise`). */
+  get seemsNeutral() {
+    return this.neutral || this.guise;
+  }
+
+  /**
+   * Whether her captain takes `o` for an enemy, to be fought wherever she's met: another side's, and showing it. One who
+   * passes for a neutral is let alone unless he has marked her himself; and a neutral takes nobody for one.
+   */
+  knowsFoe(o) {
+    return o.side !== this.side && !this.neutral && (!o.seemsNeutral || this.activeOrders.target === o);
+  }
+
+  /** `by` has done her harm: a neutral keeps away from his side from now on. */
+  alarm(by) {
+    if (this.neutral && by?.side && by.side !== this.side) this.wary.add(by.side);
+  }
+
+  /**
+   * A neutral's crew throw in their lot with `team`: she's his ship from now on, her own people working her, her guns
+   * silent till he says otherwise. She still looks what she was (`guise`), until she does something hostile.
+   */
+  comeOver(team) {
+    for (const c of this.board.crew) c.team = team;
+    this.commission(team);
+    Object.assign(this.orders, { port: false, starboard: false });
+    this.guise = true;
+    this.pressed = 0;
+    // However few they are, they don't haul down their new colours at once.
+    this.board.strikeAt = Math.max(0, Math.min(this.fightsTo, this.board.crewAlive - 1));
   }
 
   /** A rowing boat: her people never strike, but fight on to the last man (`dogged` on her hull). */
@@ -370,7 +413,7 @@ export class Ship {
 
   /** Which side the enemy is on. */
   #facing() {
-    if (!this.foe || !this.foe.alive || this.foe.side === this.side) return null;
+    if (!this.foe || !this.foe.alive || !this.knowsFoe(this.foe)) return null;
     return toLocal(this, this.foe.x, this.foe.y).y >= 0 ? 'starboard' : 'port';
   }
 
@@ -398,7 +441,7 @@ export class Ship {
     let best = Infinity;
     // In a fleet action any enemy ship may come to bear; in a duel there's only the one.
     for (const foe of this.foes ?? [this.foe]) {
-      if (!foe || !foe.alive || foe.side === this.side) continue;
+      if (!foe || !foe.alive || !this.knowsFoe(foe)) continue;
       const l = toLocal(this, foe.x, foe.y);
       const d = Math.hypot(l.x, l.y) || 1e-6;
       const h = GUNS.activeHorizon;

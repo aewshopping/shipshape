@@ -25,6 +25,10 @@
 // the fight goes on lies hove to until her captor chooses (`prizeTerms`): sail
 // her (`commission`: she hoists his colours and fights as one of his ships)
 // or scuttle her (`scuttle`).
+//
+// A neutral fights nobody. The first man of either side to stand on her deck
+// wins her over (`#winOver`): her crew stay on it as his side's, and she goes on
+// passing for a neutral until she does something hostile (`unmask`).
 
 import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, edgeGap } from './config.js';
 import { hullGap, hullsApart, nearestOnHull, toLocal } from './hitbox.js';
@@ -179,7 +183,8 @@ export function muster(s) {
     for (const c of o.board.onDeck()) {
       if (!standing(c)) continue;
       if (c.team === s.side) hands++;
-      else if (!(o.surrendered && c.team === o.team)) foes++; // (the people of a ship that has struck are out of it)
+      // (The people of a ship that has struck are out of it, and neutrals are in nobody's way.)
+      else if (!(o.surrendered && c.team === o.team) && c.team !== 'neutral' && !s.neutral) foes++;
     }
   }
   const mates = matesOf(s);
@@ -246,6 +251,15 @@ function wayRound(p, q, ships, tries = 3) {
     if (!best || d < best.d) best = { way, d };
   }
   return [...best.way, ...wayRound(best.way[1], q, ships, tries - 1)];
+}
+
+/**
+ * Whether her boarding party would go for `o`'s people: an enemy's always, but one who passes for a neutral only by her
+ * captain's choice, his irons thrown at her by name or his ship locked in her with nobody else to board.
+ */
+function fairGame(s, o) {
+  if (!o.seemsNeutral || s.activeOrders.grappleTo === o) return true;
+  return !groupOf(s).some((x) => x !== s && x.alive && s.knowsFoe(x));
 }
 
 /** The ship whose men are most numerous among `men`. */
@@ -389,6 +403,11 @@ class Boat {
   get side() {
     return this.team;
   }
+
+  /** Whether she passes for a neutral's, put over by a ship who does. */
+  get guise() {
+    return !!this.op.from?.guise;
+  }
 }
 
 export class Boarding {
@@ -494,6 +513,7 @@ export class Boarding {
       if (s.activeOrders.transfers?.length) s.activeOrders.transfers = [];
     }
     this.#transfers(dt, ships, events);
+    this.#winOver(ships, events);
     for (let i = 0; i < ships.length; i++) {
       for (let j = i + 1; j < ships.length; j++) {
         const a = ships[i];
@@ -506,8 +526,35 @@ export class Boarding {
     this.#gather(ships, events);
     this.#boarders(ships, events);
     this.#fight(dt, events);
+    for (const s of ships) if (s.shown) this.unmask(s, events);
     this.#surrender(ships, events);
     this.#drift(dt, ships, events);
+  }
+
+  // ------------------------------------------------------------- neutrals
+
+  /**
+   * The first man to stand on a neutral's deck has her: her crew, however many, don't lift a hand, but throw in their
+   * lot with his side and stay at their work, her own captain at the wheel. His ship's boarders then go home, or, if
+   * there's no way back, sign on with her (`#boarders`).
+   */
+  #winOver(ships, events) {
+    for (const s of ships) {
+      if (!s.neutral || !s.alive || s.sinking) continue;
+      const first = s.board.onDeck().find((c) => standing(c) && !c.crossing && c.team !== s.team);
+      if (!first) continue;
+      const count = s.board.crewAlive;
+      s.comeOver(first.team);
+      const at = toWorld(s, first.x, first.y);
+      events.push({ type: 'wonOver', ship: s, by: first.home, count, x: at.x, y: at.y });
+    }
+  }
+
+  /** She has shown whose side she's on (`ship.guise`): from now on the enemy knows her for what she is. */
+  unmask(ship, events) {
+    if (!ship.guise) return;
+    ship.guise = false;
+    events.push({ type: 'unmasked', ship, x: ship.x, y: ship.y });
   }
 
   // ----------------------------------------------------------- grappling
@@ -519,12 +566,12 @@ export class Boarding {
 
   /**
    * Are `s`'s irons ordered thrown at `o`, and held on her: the ship her captain has picked for them, friend or enemy
-   * (`orders.grappleTo`), or, none picked, any enemy who comes in reach?
+   * (`orders.grappleTo`), or, none picked, any enemy who comes in reach (never one who passes for a neutral)?
    */
   #wants(s, o) {
     const { grapple, grappleTo } = s.activeOrders;
     if (!grapple || !s.alive || s.sinking || o.sinking) return false;
-    return grappleTo ? o === grappleTo && (hostile(s, o) || o.side === s.side) : hostile(s, o);
+    return grappleTo ? o === grappleTo && (hostile(s, o) || o.side === s.side) : hostile(s, o) && !o.seemsNeutral;
   }
 
   /**
@@ -752,6 +799,8 @@ export class Boarding {
         this.throwing.delete(key);
         const at = toWorld(s, here.x, here.y);
         events.push({ type: 'grapple', ship: s, foe: s === a ? b : a, x: at.x, y: at.y });
+        o.alarm(s);
+        if (hostile(s, o) && !o.seemsNeutral) this.unmask(s, events);
         break;
       }
     }
@@ -815,7 +864,7 @@ export class Boarding {
     // What each ship's officers see: where to throw the irons, where the
     // boarding party musters, or where to stand to repel boarders.
     for (const [s, o, mine, ahead] of [[a, b, gap.la, meet?.la], [b, a, gap.lb, meet?.lb]]) {
-      if (!s.alive) continue;
+      if (!s.alive || s.neutral) continue; // (neutrals neither throw irons nor stand to repel)
       const m = s.melee;
       const enemy = hostile(s, o);
       // Her grapplers go to the lashing she holds, else to meet the nearest enemy she may grapple.
@@ -840,7 +889,7 @@ export class Boarding {
       // Anyone of the other side still standing on her deck to fight.
       // Or, lashed to a consort, on a deck beyond her that they can reach by way of hers.
       const fighting = (x) => x.board.onDeck().some((c) => standing(c) && c.team !== s.team);
-      const theirs = enemy ? fighting(o) : !!link && consorts && this.#next(s, (x) => (hostile(s, x) || x.alive) && fighting(x)) === o;
+      const theirs = enemy ? fighting(o) && fairGame(s, o) : !!link && consorts && this.#next(s, (x) => (hostile(s, x) || x.alive) && fighting(x) && fairGame(s, x)) === o;
       // Where boarders come over the side: where the irons bit, while she's lashed (it
       // shifts only if the irons do, so her repellers keep their places as the hulls
       // grind and swing); else where the ships are nearest, or (if they're no longer
@@ -850,7 +899,7 @@ export class Boarding {
         : link?.crossable || !invaders.length ? s.plan.spot(mine.x, mine.y, 0.6) : centroid(invaders);
       if (s.activeOrders.board) {
         if ((link || invaders.length) && (theirs || invaders.length)) m.muster ??= spot;
-      } else if ((link && hostile(o, s)) || invaders.length) {
+      } else if ((link && hostile(o, s) && !o.seemsNeutral) || invaders.length) {
         m.repel ??= spot;
       }
     }
@@ -923,7 +972,7 @@ export class Boarding {
           continue;
         }
         // Home, if recalled; else on toward the nearest deck with men to fight.
-        let across = recalled ? back : this.#next(deck, (o) => decks.get(o)?.some((e) => e.team !== c.team));
+        let across = recalled ? back : this.#next(deck, (o) => fairGame(home, o) && decks.get(o)?.some((e) => e.team !== c.team));
         // Nobody left to fight, on a consort's deck: home again, or if he can't get there, he's one of her hands from now on.
         if (!across && c.aboard && deck.alive && deck.side === c.team) {
           across = back;
@@ -1049,6 +1098,7 @@ export class Boarding {
    * though nobody can reach him till he's over her rail.
    */
   #goOver(c, across, crossing) {
+    if ((across.side ?? across.team) !== c.team && !across.neutral) c.home.shown = true; // boarding an enemy
     c.crossing = Object.assign(crossing, { home: across === c.home });
     const p = crossing.rope ? this.#onRope(crossing) : crossing.run ? this.#running(crossing) : { x: crossing.x0, y: crossing.y0 };
     c.x = p.x;
@@ -1218,6 +1268,8 @@ export class Boarding {
   #engage(c, e, deck) {
     c.goal = null;
     if (e.fight) return;
+    // Hand to hand with her people, there's no taking them for neutrals any longer.
+    for (const m of [c, e]) if (m.home.guise) m.home.shown = true;
     const f = { sides: [[c], [e]], deck, t: MELEE.time * rand(0.8, 1.2) };
     c.fight = f;
     e.fight = f;
@@ -1280,7 +1332,7 @@ export class Boarding {
       if (s.alive) {
         // Ordered to strike: to the enemy whose men are on her deck, or who is lashed to her.
         if (s.activeOrders.surrender && !s.dogged) {
-          const by = this.captorOf(s) ?? this.linksOf(s).map((l) => (l.a === s ? l.b : l.a)).find((o) => hostile(s, o) && (o.alive || o.sinking));
+          const by = this.captorOf(s) ?? this.linksOf(s).map((l) => (l.a === s ? l.b : l.a)).find((o) => hostile(s, o) && !o.neutral && (o.alive || o.sinking));
           if (by) {
             this.#capture(s, by, events);
             continue;
@@ -1319,7 +1371,7 @@ export class Boarding {
     }
     // Boarders cut off: on an enemy's deck with no ship of their side to go back to.
     for (const o of ships) {
-      if (!o.alive) continue;
+      if (!o.alive || o.neutral) continue; // (nobody has to fight for his life on a neutral's)
       const facing = o.board.crew.filter((c) => standing(c) && !c.aboard).length;
       const away = new Map();
       for (const c of o.board.onDeck()) {
@@ -1345,7 +1397,7 @@ export class Boarding {
   captorOf(s) {
     const invaders = s.board.onDeck().filter((c) => standing(c) && c.team !== s.team);
     if (invaders.length) return mostOf(invaders);
-    const foes = groupOf(s).filter((o) => o !== s && hostile(s, o) && o.alive);
+    const foes = groupOf(s).filter((o) => o !== s && hostile(s, o) && o.alive && !o.neutral);
     const off = (o) => (this.crossable(s, o) ? 0 : 1e6) + Math.hypot(o.x - s.x, o.y - s.y);
     return foes.sort((p, q) => off(p) - off(q))[0] ?? null;
   }
@@ -1895,7 +1947,7 @@ export class Boarding {
     // At her side: the ship she pulls for, or an enemy that has run into her (they board her instead).
     let at = dest && this.#touching(dest, boat, TRANSFER.arrive) ? dest : null;
     for (const s of ships) {
-      if (at || op.parole || s === dest || s.sinking || !s.alive || !heldAgainst(s, op.team)) continue;
+      if (at || op.parole || boat.guise || s === dest || s.sinking || !s.alive || s.seemsNeutral || !heldAgainst(s, op.team)) continue;
       if (this.#touching(s, boat, 0.5)) at = s;
     }
     if (!at) return;
@@ -2108,6 +2160,7 @@ export class Boarding {
       }
     } else if (boarding) {
       // Held by the enemy (her own people, or a prize crew): they board her and fight for her, as boarders do.
+      if (!to.neutral && op.from) op.from.shown = true;
       for (const c of men) {
         c.aboard = c.home === to ? null : to.board;
         c.job = 'board';
@@ -2426,6 +2479,7 @@ export class Boarding {
       }
       for (const s of ships) {
         if (s.sinking || (!s.alive && s.prize !== 'sail')) continue;
+        if (s.neutral && r.men.some((c) => c.team !== s.team)) continue; // no neutral meddles with the men of either side
         const l = toLocal(s, r.x, r.y);
         if (Math.abs(l.x - midOf(s)) > s.plan.length / 2 + RAFT.pickup || Math.abs(l.y) > s.plan.beam / 2 + RAFT.pickup) continue;
         if (r.age < 1) continue; // not the ship she was launched from, in the same breath
@@ -2436,6 +2490,7 @@ export class Boarding {
         let room = this.berthsFree(s);
         const over = [];
         for (const c of r.men) {
+          if (c.team === 'neutral' && s.side) c.team = s.side; // saved by a ship of either side, a neutral signs on with her
           c.raft = null;
           c.goal = null;
           c.task = null;
