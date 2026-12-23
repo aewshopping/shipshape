@@ -2,7 +2,7 @@
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
 import { paintPlank } from './titleArt.js';
-import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, RESTART, SHOT_ICONS, WHEEL, WIND, ISLAND, DIE, windArrow } from './icons.js';
+import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, COG, FULL_SCREEN, RESTART, SHOT_ICONS, WHEEL, WIND, ISLAND, DIE, windArrow } from './icons.js';
 import { HULLS } from './config.js';
 import { showShips } from './picker.js';
 import { showReport } from './report.js';
@@ -78,10 +78,15 @@ export class UI {
     this.goProgress = $('#btn-go .go-progress');
     this.viewBtn = $('#btn-view');
     this.speedBtn = $('#btn-speed');
+    this.settingsBtn = $('#btn-settings');
+    this.settingsMenu = $('#settings-menu');
     this.soundBtn = $('#btn-sound');
+    this.fullBtn = $('#btn-full');
     this.restartBtn = $('#btn-restart');
     this.viewBtn.querySelector('.pix').innerHTML = TELESCOPE;
+    this.settingsBtn.querySelector('.pix').innerHTML = COG;
     this.soundBtn.querySelector('.pix').innerHTML = SOUND_ON;
+    this.#fitSettings();
     this.restartBtn.querySelector('.pix').innerHTML = RESTART;
     this.overlay = $('#overlay');
     this.titleHTML = this.overlay.innerHTML; // the start screen, to bring back from the menu
@@ -656,7 +661,44 @@ export class UI {
 
   setSound(on) {
     this.soundBtn.querySelector('.pix').innerHTML = on ? SOUND_ON : SOUND_OFF;
-    this.soundBtn.classList.toggle('off', !on);
+    this.#setSetting(this.soundBtn, on);
+  }
+
+  /** The settings menu: its button, the full screen setting (sound is the game's to turn on and off), and closing it. */
+  #fitSettings() {
+    this.settingsBtn.addEventListener('click', () => this.toggleSettings());
+    // A choice made, or a tap anywhere else, puts it away.
+    this.settingsMenu.addEventListener('click', (e) => { if (e.target.closest('.set-row')) this.toggleSettings(false); });
+    document.addEventListener('pointerdown', (e) => {
+      if (this.settingsOpen && !e.target.closest('#settings')) this.toggleSettings(false);
+    });
+    this.fullBtn.querySelector('.pix').innerHTML = FULL_SCREEN;
+    this.fullBtn.hidden = !document.fullscreenEnabled; // an iPhone's browser has none to offer
+    this.fullBtn.addEventListener('click', () => {
+      const done = document.fullscreenElement
+        ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      done.catch(() => { /* refused: the screen stays as it was, and the setting says so */ });
+    });
+    // The phone's own gestures (or Escape) leave full screen too, so go by what the browser says.
+    document.addEventListener('fullscreenchange', () => this.#setSetting(this.fullBtn, !!document.fullscreenElement));
+  }
+
+  /** Show whether a setting is on. */
+  #setSetting(btn, on) {
+    btn.setAttribute('aria-pressed', String(on));
+    btn.querySelector('.set-state').textContent = on ? 'On' : 'Off';
+  }
+
+  get settingsOpen() {
+    return !this.settingsMenu.classList.contains('hidden');
+  }
+
+  /** Open the settings over their button, or put them away. */
+  toggleSettings(open = !this.settingsOpen) {
+    this.settingsMenu.classList.toggle('hidden', !open);
+    this.settingsBtn.classList.toggle('open', open);
+    this.settingsBtn.setAttribute('aria-expanded', String(open));
   }
 
   /** The telescope: lit while the glass follows a ship (`name`), or offering to. */

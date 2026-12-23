@@ -1,6 +1,6 @@
 // The buttons' pictures, in pixels like the map: brass lit from the upper
-// left for the ship's gear (the speaking trumpet, the telescope, the sound and
-// restart buttons), dark iron for the shot, and for the repairs on the
+// left for the ship's gear (the speaking trumpet, the telescope, the settings,
+// sound, full screen and restart), dark iron for the shot, and for the repairs on the
 // condition panel the sea coming in, a pump and a sail. Each is painted once
 // into an SVG of square cells, drawn crisp at a whole number of screen pixels a cell.
 
@@ -102,7 +102,7 @@ export const TELESCOPE = (() => {
   return paint(16, 16, brass(inside, { mid: 8, deep }), glass);
 })();
 
-/** The speaker of the sound button: a brass horn facing right, with (`on`) sound coming off it, or a red cross. */
+/** The speaker of the sound setting: a brass horn facing right, with (`on`) sound coming off it, or a red cross. */
 function speaker(on) {
   const cy = 8;
   const inside = (x, y) => {
@@ -128,6 +128,44 @@ function speaker(on) {
 }
 export const SOUND_ON = speaker(true);
 export const SOUND_OFF = speaker(false);
+
+/** The settings: a brass cogwheel, drawn by hand so that each of its eight teeth stands clear at this size. */
+export const COG = (() => {
+  // A quarter of it, from the top left corner to its middle; the rest is the same turned over.
+  const rows = [
+    '......##',
+    '......##',
+    '..##..##',
+    '..######',
+    '...#####',
+    '...#####',
+    '########',
+    '########',
+  ];
+  const fold = (n) => (n < 8 ? n : 15 - n);
+  const inside = (x, y) => rows[fold(y)]?.[fold(x)] === '#';
+  const hub = (x, y) => {
+    const d = Math.hypot(x + 0.5 - 8, y + 0.5 - 8);
+    return d < 2.3 ? BRASS.out : null;
+  };
+  return paint(16, 16, (x, y) => {
+    if (!inside(x, y)) return null;
+    // Lit along its upper left edges, in shade along its lower right ones.
+    if (!inside(x, y - 1) || !inside(x - 1, y)) return BRASS.lit;
+    if (!inside(x, y + 1) || !inside(x + 1, y)) return BRASS.deep;
+    return x + y > 17 ? BRASS.shade : BRASS.body;
+  }, hub);
+})();
+
+/** Full screen: the four brass corners of a frame, drawn out to the edges. */
+export const FULL_SCREEN = (() => {
+  const inside = (x, y) => {
+    const dx = Math.abs(x + 0.5 - 8);
+    const dy = Math.abs(y + 0.5 - 8);
+    return dx < 7.5 && dy < 7.5 && dx > 2 && dy > 2 && (dx > 4 || dy > 4);
+  };
+  return paint(16, 16, brass(inside, { mid: 8 }));
+})();
 
 /** Restart: a brass arrow bent round on itself, its head at the top pointing on round. */
 export const RESTART = (() => {
