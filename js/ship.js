@@ -73,12 +73,14 @@ export class Ship {
     // colours: to the enemy alongside or aboard, else to whoever comes to take her) is given for one
     // turn only (`tow`, a consort to throw a line to instead of grappling an enemy, stands with the rest), and so are transfers (`{ to, n }`: send n hands to another ship) and guns to heave over the side
     // (`heave`, their numbers), set going as she sails.
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, target: null, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, target: null, transfers: [], heave: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, tow: null, target: null, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, tow: null, target: null, transfers: [], heave: [] };
     this.tied = false; // on a tow line to a consort (`Combat.#tow`)
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
+    this.group = null;   // every ship she's grappled among, herself included, or null alone (`Boarding.#gather`)
+    this.pressed = 0;    // seconds her side in it has been too few against the enemy's hands (MELEE.waver)
     this.lashWay = null; // lashed: the most way she can still make, falling steadily to nothing (GRAPPLE.brake)
     // On the bottom (`Combat.#ground`): `{ over, share, grip, bottom, ahead, x, y, lx, ly }`: how far she's driven
     // below it at the worst place and where, how far along her keel (`share`, what holds her) and with any rocks
@@ -576,7 +578,7 @@ export class Ship {
     this.exploded = this.rafted = true;
     this.sinkTime = 60;
     this.speed = this.turnRate = 0;
-    this.lash = null;
+    this.lash = this.group = null;
     this.ground = null;
   }
 
@@ -584,7 +586,7 @@ export class Ship {
   escape() {
     this.alive = false;
     this.escaped = true;
-    this.lash = null;
+    this.lash = this.group = null;
   }
 
   /** She strikes her colours: too few hands left to fight her, or by her captain's order. */
@@ -629,8 +631,8 @@ export class Ship {
     this.capturedBy = null;
     this.prize = null;
     this.active = null;
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, target: null, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, tow: null, target: null, transfers: [], heave: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, tow: null, target: null, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, tow: null, target: null, transfers: [], heave: [] };
     this.command = commandFromUV(holdSpeedU(this), 0, this);
   }
 

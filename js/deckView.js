@@ -24,7 +24,7 @@
 
 import { DUTIES, FIRE, HOLD, SURGEON, TURN_TIME, knotsOf } from './config.js';
 import { fitness, workLeft, driveOf } from './shipboard.js';
-import { fightStrength, handsAtHome, crewByDuty } from './boarding.js';
+import { fightStrength, handsAtHome, crewByDuty, muster, outnumbered } from './boarding.js';
 import { portrait } from './crewArt.js';
 import { DISMOUNTED, LEAK, LEAKS, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
 
@@ -290,11 +290,16 @@ export class DeckView {
     const b = ship.board;
     const rising = b.inflow - b.pumping > 0.05;
     this.#hold(b, rising, mark);
-    const crew = handsAtHome(ship); // the hands her striking point counts: those on her own deck
-    const crewCls = crew <= b.strikeAt + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '';
-    this.#set('crew', `${crew}`, crewCls);
-    style(this.gauge.fill, 'width', pct(crew / b.complement));
-    style(this.gauge.mark, 'left', pct(b.strikeAt / b.complement));
+    // Her hands; grappled with others of her side, those of them all as well, which is what her striking mark goes by.
+    const crew = handsAtHome(ship);
+    const all = muster(ship);
+    const joined = all.mates.length > 1;
+    const [hands, least, full] = joined ? [all.hands, all.least, all.mates.reduce((n, s) => n + s.board.complement, 0)] : [crew, b.strikeAt, b.complement];
+    const yielding = ship.alive && outnumbered(all);
+    const crewCls = yielding || hands <= least + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '';
+    this.#set('crew', joined ? `${crew} of ${hands}` : `${crew}`, crewCls);
+    style(this.gauge.fill, 'width', pct(hands / full));
+    style(this.gauge.mark, 'left', pct(least / full));
     this.#cls(this.gauge.fill, crewCls);
     this.#guns(ship);
     this.#masts(b);
@@ -313,6 +318,7 @@ export class DeckView {
     else if (ship.struck) alert = '⚑ Struck her colours';
     else if (b.blaze?.fuse != null) alert = '💥 Her magazine is going!';
     else if (b.blaze?.alight) alert = `🔥 Afire: ${Math.max(1, Math.round(b.blaze.shares.lit * 100))}% of her deck`;
+    else if (yielding) alert = `⚑ ${all.hands} against ${all.foes}: about to yield!`;
     else if (boarders) alert = `⚔️ ${boarders} boarder${boarders === 1 ? '' : 's'} on deck!`;
     else if (!b.helm.working && b.plan.wheel) alert = '☸ Helm shot away!';
     else if (!b.helmed) alert = '☸ Nobody at the helm!';
@@ -321,7 +327,7 @@ export class DeckView {
     }
     else if (ship.settled) alert = '⚓ Settled: pump her out';
     else if (ship.lash) {
-      alert = ship.lash.ram ? '💥 Locked by the ram' : '⚓ Grappled';
+      alert = `${ship.lash.ram ? '💥 Locked by the ram' : '⚓ Grappled'}${all.foes ? `: ${all.hands} hands to ${all.foes}` : ''}`;
       cls = 'warn';
     } else if (ship.ground) {
       // On the bottom: she works off by heading for deeper water.

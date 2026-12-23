@@ -642,7 +642,7 @@ export const FIRE = Object.freeze({
   reach: 2.3,           // units a bucketful is thrown
   smother: 3,           // seconds a man cut off from the water takes to beat a fire as much as a bucketful would
   scorch: 2.5,          // seconds a man stands on a burning square before it's the end of him, if he hasn't got off it
-  gear: 4,              // seconds a square must burn before a gun, pump or wheel on it is destroyed
+  gear: 4,              // seconds a square must burn before a pump or the wheel on it is destroyed (her guns come through a fire)
   sail: 0.3,            // chance a second that a burning square beneath her canvas, at its fiercest, sets light to it
   canvas: 5,            // seconds a mast's canvas burns, whole
   mastBySail: 0.09,     // share of a mast's life (as shot takes it, `hp`) its burning canvas takes a second...
@@ -854,7 +854,8 @@ export const RAM = {
  * still wants it); when the last lets go, or falls, they can part.
  */
 export const GRAPPLE = Object.freeze({
-  crew: 4,              // hands who throw and hold the irons
+  crew: 4,              // hands who throw and hold the irons...
+  consort: 1,           // ...but to a ship of her own side one throws a line, and it's made fast: nobody need hold it
   ready: 28,            // hull to hull gap at which they run to the rail, ready to throw
   reach: 20,            // furthest gap the irons can be thrown across: nearly two beams, on long lines
   maxRelSpeed: atPace(20), // units / second: passing faster than this, the irons won't hold (two ships at sailing speed
@@ -893,7 +894,6 @@ export const GRAPPLE = Object.freeze({
  * Try changes to it on the test bench, lab/towing.html.
  */
 export const TOW = Object.freeze({
-  crew: 1,              // hands told off to throw it: a consort's people catch it and make it fast, so it wants no more
   least: 6,             // the shortest line: thrown closer than this, there's some slack in it
   most: 60,             // the longest it can be veered to
   veer: 3,              // units a second it's paid out or hauled in, when a different length is wanted
@@ -905,6 +905,11 @@ export const TOW = Object.freeze({
   astern: 0.45,         // ...but dragged stern first she loses this much of it, so she's hard to move that way and soon stops
   swing: 0.5,           // how readily it turns her, of a free plank's give
   swingDrag: 0.8,       // share a second of her swinging that the water stops
+  // A ship sailing into it: it's stretched round her till it parts. Half the one times the other is what it takes out of her
+  // way (half her mass by the square of her speed): a gunboat pulling hard goes through it, a rowing boat never does.
+  load: 8,              // the strain that parts it (a frigate's mass, times units a second each second)...
+  parts: 2,             // ...and the units it has stretched by then
+  spring: 0.4,          // easing, it pulls back with this share of what it took to stretch it
   aground: 8,           // on the bottom she drags as if this many times heavier besides, for all her keel on it
   drag: Object.freeze({ sand: 2, rock: 5 }), // ...and the bottom takes this share a second of what way she's drawn at, more the further on she is
   settled: 1000,        // ...and settled there, she can't be stirred
@@ -924,13 +929,14 @@ export const MELEE = Object.freeze({
   // Seconds a fight lasts (+-20%): a turn or more, so both captains see it coming and can answer it.
   time: 3.75,
   stand: 5,             // hands standing to repel form up at least this far back from where boarders come over
-  home: 1.1,            // a man on his own deck while his captain lives fights this much harder...
+  home: 1.1,            // a man on a deck of his own side's while a captain lives in her or a ship grappled with her fights this much harder...
   busy: 0.5,            // ...one caught at another job (not repelling boarders) this much worse...
   captain: 2,           // ...and a captain this much better
-  // A ship boarded yields when her men (all of them while the ships are lashed,
-  // only those on her own deck if not) fall below this share of the enemy on her deck...
+  // Ships grappled together, near enough to cross between, are one group. All of a side's in it yield together when its
+  // hands on all their decks fall below this share of the enemy's there...
   surrender: 0.5,
-  surrenderCaptain: 0.25, // ...or below this share while her captain lives
+  surrenderCaptain: 0.25, // ...or below this share while a captain of theirs lives...
+  waver: 3,             // ...and it has gone on for this many seconds: a turn, so both captains see it coming
   // Boarders cut off on the enemy's deck yield when fewer than this share of her men there.
   isolated: 0.5,
 });
@@ -958,6 +964,10 @@ export const TRANSFER = Object.freeze({
   maxOps: 3,            // parties a ship may have away at once (and a side no more boats than ships still fighting)
   lineGap: 6,           // hull to hull gap the men cross by lines (at GRAPPLE.jump or less, leap) rather than take to a boat
   muster: 2,            // seconds at most the party takes to gather at the rail before the boat is away
+  // Friends grappled together who part share out their hands, so none is left with too few to fight on:
+  spare: 3,             // hands over the fewest she fights on with a ship is sent, if they can be spared
+  dash: 6,              // deck units / second they run for the rail: there's no time to lose
+  hauled: 2.5,          // seconds at most it takes to haul one over on a line, if she's drawn too far off to leap
   boatSpeed: 20,        // units / second: 10 knots, under oars
   boatAccel: 30,        // units / second each second: they bend to the oars at once
   boatTurn: 4,          // radians / second the boat can turn: she spins on her own length

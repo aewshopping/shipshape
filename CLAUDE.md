@@ -302,7 +302,7 @@ code is expected to match it.
   `mend`. It starts only from `burn` orders, blast debris and a burning ship within
   `FIRE.leap` (`Combat.#firesLeap`: a lit square at her rail lights the squares across from it as `Blaze.step` does those beside it, the readier the longer the two have lain together, `FIRE.beside`, and never while one passes the other faster than `FIRE.passing`; event `caught`) (`ignite`, `setAlight`). `Ship.step` runs `board.burn` each
   step: `Blaze.step` spreads it (`spread` a second a neighbour, `corner` for a diagonal one, leaned by `wind`, cut by `damped`, the
-  water in her hold), then gear on a burning square goes (`gear`), canvas and masts catch from the deck at their foot
+  water in her hold), then a pump or wheel on a burning square goes (`gear`; never her guns, the owner's choice, though nobody mans one on charred deck, and her deck furniture is painted in her planking, so it chars and comes back with it), canvas and masts catch from the deck at their foot
   (`#burnMast`, never set alight directly; a mast that falls by it, or alight, is `charred`: drawn black, with no canvas), and `#burnMen` deals with a man whose square is burning. `#fireSlots` makes
   the jobs: `firefighter`s (`#bucket`: to the rail nearest the fire they can reach, `fill`, back, and the water thrown the
   moment they're within `reach`, so nearly all their time goes in running), each slot made for a man already told off
@@ -395,7 +395,7 @@ code is expected to match it.
   New target, `ai.planBoats` for the computer's side) or an enemy touching her moves her on. Events: `transfer`,
   `boatAway`, `boatHit`, `boatSunk`, `boatFouled`, `boatTurned`, `boatBack`, `boatHome`, `noBerths`, `transferred`
   (`boarding` if they went in as boarders), `rescued` (`boat`: how many went in one). The AI sends hands in `ai.planTransfers` (all it can to a consort, berths or no, from a ship ordered burnt or made fast to one; boarding by boat only a near enemy with few hands, `BOAT_BOARD`). In the UI, Transfer
-  (`game.startTransfer`) rings the ships she may send to (`picking`, `#drawTransfers`); a tap opens the sheet
+  (`game.startTransfer`) outlines the ships she may send to (`picking.send`, `#drawTransfers`); a tap opens the sheet
   (`ui.showSheet`: both ships' crews side by side, chips that open each one's condition panel, `#zoom`); a tap on her
   boat while planning offers New target (`#openBoat`, `#pickFor`, then `#openRedirect`: all her men go).
   **Fleets.** `board.others` holds every other ship's board (`onDeck`, `prisoners` look through them all). Who
@@ -476,11 +476,12 @@ code is expected to match it.
   `CREW.shuffle`), never one at a fixed post (`FIXED` jobs, the captain) or fighting, except that two men in
   separate fights both give. The step is kept in `c.nudge` (keyed to his task, easing off over time) and added to
   where he walks; clear `c.nudge` wherever you set a man's task to where he stands (as `#standBy` does).
-* **Tow lines** (`tow.js`, `TOW` in `config.js`; pictures in `towArt.js`) go between ships of one team, by the Grapple button
-  (`game.#toggleGrapple`): with consorts, pressing it on sets `orders.grapple` and `picking.tow` (the courses cleared away, the sea darkened,
-  each consort ringed with `#lineOutlook`'s word on this turn's throw), and a tap on one (`#orderTow`) turns the order into
-  `orders.tow` (the ship), which stands like `grapple`. Pressed off on either ship, it clears both ships' orders for that line. `Combat.#tow` runs it after
-  `boarding.update`: `#heaveLine` posts one grappler (`ship.melee.grapple` with `crew`, `TOW.crew`; the irons' job and `throwTime`) and throws
+* **Tow lines** (`tow.js`, `TOW` in `config.js`; pictures in `towArt.js`) go between ships of one team, by the Tow button
+  (`game.toggleTow`, shown only with a consort): it sets `picking.tow` (the courses cleared away, the sea darkened,
+  each consort outlined, green if `#lineOutlook` says this turn's throw will reach), and a tap on one (`#orderTow`) gives
+  `orders.tow` (the ship), which stands like `grapple`. Pressed off on either ship, it clears both ships' orders for that line. A pair is never both
+  towed and grappled (the later order drops the other, and `#tow` casts off a line between ships with a link). `Combat.#tow` runs it after
+  `boarding.update`: `#heaveLine` posts one hand (`ship.melee.line`, slot `TOW_HAND`, besides any grapplers; the irons' job and `throwTime`) and throws
   (`hindrance`) where the hulls lie nearest, making a `Tow` in `combat.tows` (event `tow`); it holds, with nobody at it, while either ship's
   `activeOrders.tow` names the other and `holds`, else it's cast off (`castOff`). `ship.tied` says she's on one. It keeps its length
   (`want` veers it, only on the bench so far): slack it does nothing, taut it stops its ends parting (`#hold`), each ship giving by weight and by how she lies to
@@ -490,7 +491,28 @@ code is expected to match it.
   `speed + drawn`. Two ships on one never ram (`#collisions` skips them, `#fend` holds them off). `foresee(tows)` reckons
   where the lines will bring them by their plotted orders (`game.foreseen`, the white hulls). At the edge of the map a tied ship may stand on over it (`#atEdge`)
   and gets away only once her consort is over it too (`#clearAway`). A follower in tow doesn't hold her fleet's `pace` down and isn't `snap`ped. The AI never
-  tows and gives a ship on a line no thought. `lab/towing.html` is a bench on the same rules and pictures, with two friendly ships: use it to tune `TOW`.
+  tows and gives a ship on a line no thought. **Fouled**: `Tow.fouled` looks for any other ship across a line (`lies`, a cheap reject by its distance first) and
+  keeps her in `t.foul` with the side she came from; `#round` then bends it round the corners of her hull (`t.bent`, for `drawTow` too), and past its length it
+  pulls all three (`tug`) like a stiff spring until it has stretched `TOW.parts`, under `TOW.load`: what it takes to part it is half the one times the other. A second ship
+  in it (`foul.second`) parts it as soon as no slack is left. Below its length it pulls nobody: slack, it's only pushed along, which is the drawing's work (`layOf` in `towArt.js`: 36 pieces of rope as long in
+  all as the line, sinking into a bight down the screen, kept off every hull on the side she came from, and drawn straight as the last slack goes; `drawTow` takes the ships and the clock). Boats (`boarding.boats`) are ignored. Events `fouled`, `parted`; the order stands, so another is thrown. `Parted` (`towArt.js`, `game.parted`) is its two ends flying back and hauled in, only for
+  show. `lab/towing.html` is a bench on the same rules and pictures, with two friendly ships and, in two of its trials, an enemy to sail into the line: use it to tune `TOW`.
+* **Ships grappled together** (`boarding.js`). `#gather` sets `ship.group` each step (null for one alone): every ship joined to her by links near enough to cross
+  (`crossable`), straight or through others, enemies too. `muster(s)` adds up her side's hands and the enemy's on all their decks, and `least`, one short of the sum of what each ship needs to fight on (`needOf`, `strikeAt` + 1), so a group that hasn't struck can always part with enough in each; `captained(s)` is
+  true with any captain of hers there. `Combat.#tooFew` strikes all her `mates` at once at `least`, and `#surrender` makes them all yield once `outnumbered` has lasted `MELEE.waver` seconds
+  (`ship.pressed`), with nobody needed aboard. Judge a ship's hands against the enemy by `muster`, never by `handsAtHome` (her own men, which the crew orders add up to). Boarders go from deck to deck by
+  way of the ships between (`#next`), and one left on a consort's deck signs on with her.
+  `orders.grapple` alone is any enemy in reach; `orders.grappleTo` names the one ship, friend or enemy, the irons are for (`#wants`), cleared in `beginPlanning` once she's lost. Between consorts (`GRAPPLE.consort`) one hand throws, nobody holds, hulls part with no blow, and
+  either ship's button casts off (`game.#heldBy`). The AI counts by `muster` but never sets `grappleTo` or `tow` (the owner's choice: it shouldn't be too clever with them).
+* **Friends who part** (`#share`, from `#gather`). A link once `crossable` is `joined` until it's gone, so a swinging hull never splits a group. When a side's mates of the step before
+  fall into different groups, any part short of its need is sent men by those with most over (`#handOver`: `TRANSFER.spare` beyond the need if they can be spared; all hands but a captain, idlers and those nearest the
+  rail first, berths or no), or none if there aren't enough for her. They're reckoned aboard her at once (`#goOver` with a crossing that `run`s for the rail, then leaps or is `hauled` over; `joins`), before
+  `#tooFew` counts; event `shared`. So parting alone never makes a ship strike (but men left behind on an enemy's deck count for neither).
+* **Choosing a ship from the map** (`game.picking`: `grapple`, `tow`, `mark`, `send` or `boat`; `#choosing`) works alike for every order: courses, ghosts, arcs and water bars cleared away, the sea darkened, each ship he may
+  choose outlined close about her hull (`drawHullRing`, still, never pulsing; green if a line will reach her) and the one giving the order in gold. `#tapShip` goes by the nearest hull (`nearestOnHull`), not the
+  nearest middle, and a tap on the deck of a ship who won't do is let pass. Orders waiting to be carried out are dashed lines from hull to hull (`hullGap`), ball to barb, shown all through planning, so one passing over a ship isn't
+  taken for two that end at her. Irons ordered for any enemy have a line to `#likelyHook`, only if she'll come within `IRONS_NOTED` this turn. What will come of a throw is put in words only on the
+  lines from the ship in hand, and never while choosing (the owner's choice: a fleet's words crowded the map).
 * **Repelling boarders** hold their ground: `#assign` gives each hand the free place in `DECK_GRID` nearest where he
   stands, at least `MELEE.stand` from the `repel` spot (the irons' anchor while lashed, so it doesn't slide as the
   hulls grind), keyed by the place so a man keeps his while it's wanted; `boarding.#repel` never sets a goal: a
@@ -615,7 +637,7 @@ code is expected to match it.
   screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (her design's, `new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.sailHands`, which scales with it. `board.strikeAt` doesn't: it's `CREW.strikeFrac` of her
-  type's crew as built (`stats.standardCrew`), and it's set against `handsAtHome` (`boarding.js`: her side's men
+  type's crew as built (`stats.standardCrew`), and it's set against `muster(s).hands` (`boarding.js`, her side's in all the ships grappled with her; alone, `handsAtHome`: her side's men
   standing on her deck, and her own on a ship she's lashed to; never those in a boat or on another deck). Names are the players' own
   text: set them with `textContent`, never as markup. The battle report is `report.js` (`showReport`, a panel of
   pictures, not sentences: each ship painted by her own view's `ShipArt`, bars, the `HEROES` with the most kills), shown what

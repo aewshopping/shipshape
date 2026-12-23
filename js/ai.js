@@ -47,7 +47,7 @@
 
 import { pilotOf, sailingDistance, sailToEdge } from './navigate.js';
 import { GUNS, MORTAR, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN, MUSKET, RAM, FIRE, edgeGap } from './config.js';
-import { minCrewOf, canReceive } from './boarding.js';
+import { minCrewOf, canReceive, groupOf, muster } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace, hullGap, hullsApart } from './hitbox.js';
@@ -834,12 +834,15 @@ function standOff(me) {
  * home to repel; her own boarding party losing, she recalls it.
  */
 function planBoarding(me, foe, fleet = [me, foe], prize = null) {
-  const mine = me.board.crewAlive;
+  // The hands of all her side's ships grappled together count as one crew, hers and the enemy's alike.
+  const mine = muster(me).hands || me.board.crewAlive;
   const invaders = me.board.onDeck().filter((c) => up(c) && c.team !== me.team).length;
   // Struck alongside an enemy with his boarders beating her hands down: strike rather than see them all cut down.
   const surrender = !!me.lash && invaders >= 4 && mine < invaders * 0.6;
-  // Lashed to another ship: it's her the boarding is about.
-  const lashed = me.lash ? (me.lash.a === me ? me.lash.b : me.lash.a) : null;
+  // Lashed to another ship: it's her the boarding is about, an enemy before a friend.
+  const beside = groupOf(me).filter((o) => o !== me && o.alive && o.side !== me.side);
+  const lash = me.lash ? (me.lash.a === me ? me.lash.b : me.lash.a) : null;
+  const lashed = lash && (lash.side !== me.side || lash.captured) ? lash : beside[0] ?? lash;
   // Lashed to a ship well alight, or thinking of it: cast off, whatever else, before she blows up or sets her afire too.
   const near = (lashed ?? foe ?? me).board.blaze;
   if (near?.alight && near.share >= AFIRE) return { grapple: false, board: false, surrender };
@@ -856,7 +859,7 @@ function planBoarding(me, foe, fleet = [me, foe], prize = null) {
   }
   foe = lashed ?? foe;
   if (!foe) return { grapple: false, board: false, surrender: false };
-  const theirs = Math.max(1, foe.board.crewAlive);
+  const theirs = Math.max(1, foe.alive ? muster(foe).hands : foe.board.crewAlive);
   const away = me.board.crew.filter((c) => up(c) && c.aboard === foe.board).length;
   const defenders = foe.board.onDeck().filter((c) => up(c) && c.team === foe.side).length;
   // Locked together by a ram with the hands to win: make fast before she works free.

@@ -14,7 +14,8 @@ const TABS_SHOWN = 4;
 
 /** What the Grapple button does, while there's no tow line for it to cast off. */
 const TARGET_TITLE = 'Choose an enemy for her guns to fire on first (M)';
-const GRAPPLE_TITLE = 'Grapple an enemy when in reach, or tap a ship of yours to tow (G)';
+const GRAPPLE_TITLE = 'Grapple: haul an enemy in reach alongside, or any ship you pick (G)';
+const TOW_TITLE = 'Tow: throw a line to one of your ships (W)';
 
 /**
  * A squadron in a few words, by its kinds of ship, the commonest first: "a frigate", "2 frigates, a sloop".
@@ -47,6 +48,7 @@ export class UI {
     this.speedTag = $('#speed-tag');
     this.fireBtn = $('#btn-fire');
     this.grappleBtn = $('#btn-grapple');
+    this.towBtn = $('#btn-tow');
     this.boardBtn = $('#btn-board');
     this.surrenderBtn = $('#btn-surrender');
     this.transferBtn = $('#btn-transfer');
@@ -527,6 +529,9 @@ export class UI {
   onGrapple(cb) {
     this.grappleBtn.addEventListener('click', cb);
   }
+  onTow(cb) {
+    this.towBtn.addEventListener('click', cb);
+  }
   onBoard(cb) {
     this.boardBtn.addEventListener('click', cb);
   }
@@ -595,13 +600,13 @@ export class UI {
   }
 
   /**
-   * The crew orders: grapple (`tow`: it's one of her own side she's to throw a line to, or has one to already), board or defend (only while she's in a grapple,
+   * The crew orders: grapple (`hooked`: the one ship her irons are for, if any), tow (only with a consort, `towable`; choosing one, ordered or on a line, `tow`), board or defend (only while she's in a grapple,
    * `grappled`), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
    * turn; `picking`: choosing the ship to send them to), and target (only where there's a choice of enemies, `markable`; `marked`:
    * the name of the one to be fired on first, if any; `marking`: choosing her). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
-  setBoarding({ grapple, tow = false, board, ending = null, enabled, grappled = true, transfers = 0, picking = false, markable = false, marking = false, marked = null }) {
+  setBoarding({ grapple, hooked = null, towable = false, tow = false, board, ending = null, enabled, grappled = true, transfers = 0, picking = false, markable = false, marking = false, marked = null }) {
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled;
     this.surrenderBtn.disabled = !enabled;
@@ -625,14 +630,16 @@ export class UI {
     const sw = this.surrenderBtn.querySelector('.order-word');
     const st = { surrender: 'Striking', scuttle: 'Scuttle', burn: 'Burn' }[ending] ?? 'Strike';
     if (sw.textContent !== st) sw.textContent = st;
-    this.grappleBtn.classList.toggle('on', grapple || tow);
-    this.grappleBtn.setAttribute('aria-pressed', String(grapple || tow));
-    const gw = this.grappleBtn.querySelector('.order-word');
-    const gt = tow ? 'Tow' : 'Grapple';
-    if (gw.textContent !== gt) {
-      gw.textContent = gt;
-      this.grappleBtn.title = tow ? 'Cast off the tow line (G)' : GRAPPLE_TITLE;
-    }
+    this.grappleBtn.classList.toggle('on', grapple);
+    this.grappleBtn.setAttribute('aria-pressed', String(grapple));
+    const gt = grapple ? `Grappling ${hooked ?? 'any enemy in reach'}: tap to cast off (G)` : GRAPPLE_TITLE;
+    if (this.grappleBtn.title !== gt) this.grappleBtn.title = gt;
+    this.towBtn.disabled = !enabled;
+    this.towBtn.classList.toggle('hidden', !towable && !tow);
+    this.towBtn.classList.toggle('on', tow);
+    this.towBtn.setAttribute('aria-pressed', String(tow));
+    const wt = tow ? 'Cast off the tow line (W)' : TOW_TITLE;
+    if (this.towBtn.title !== wt) this.towBtn.title = wt;
     this.boardBtn.classList.toggle('on', board);
     this.boardBtn.setAttribute('aria-pressed', String(board));
     const word = this.boardBtn.querySelector('.order-word');

@@ -4,14 +4,15 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, TOW, BLAST, FIRE, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { burst, damped, debrisReach } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
-import { Boarding, handsAtHome, predictMeeting } from './boarding.js';
-import { Tow, hindrance } from './tow.js';
+import { Boarding, muster, predictMeeting } from './boarding.js';
+import { TOW_HAND } from './shipboard.js';
+import { Tow, hindrance, lies } from './tow.js';
 
 let ballId = 1;
 
@@ -787,21 +788,32 @@ export class Combat {
       if (this.#founders(s)) {
         s.sink();
         this.events.push({ type: 'sunk', ship: s });
-      } else if (handsAtHome(s) <= (s.board.condemned ? 0 : s.board.strikeAt)) {
-        // (Burning by her captain's order, she's meant to be left: she fights on while there's a man aboard.)
+      } else if (this.#tooFew(s)) {
+        // Every ship of her side grappled with her strikes too: they stood or fell together.
         // With the enemy alongside or aboard, she is carried and her people made prisoner
         // (even by boarders whose own ship has gone down under them).
-        const by = ships.find((o) => o !== s && o.team !== s.team && (o.alive || o.sinking) && this.boarding.boardedBy(s, o));
-        if (by) this.boarding.carry(s, by, this.events);
-        else {
-          s.strike();
-          this.events.push({ type: 'struck', ship: s });
+        for (const [o, by] of muster(s).mates.map((m) => [m, this.boarding.captorOf(m)])) {
+          if (by) this.boarding.carry(o, by, this.events);
+          else {
+            o.strike();
+            this.events.push({ type: 'struck', ship: o });
+          }
         }
       } else if (this.#clearAway(s)) {
         s.escape();
         this.events.push({ type: 'escaped', ship: s });
       }
     }
+  }
+
+  /**
+   * Whether her side has too few hands left to fight her: on her own, `strikeAt` or fewer; grappled with others of her
+   * side, no more than all their limits added together among them all. (Burning by her captain's order, she's meant to be
+   * left: she fights on while there's a man aboard.)
+   */
+  #tooFew(s) {
+    const m = muster(s);
+    return m.hands <= m.least;
   }
 
   /**
@@ -1103,32 +1115,40 @@ export class Combat {
 
   /**
    * The tow lines between ships of one side (`tow.js`): each holds while either ship's captain orders it and neither
-   * is lost to their side. A ship ordered to throw one tells off a hand for it (`TOW.crew`), as she would her grapplers for an enemy:
+   * is lost to their side, nor they are grappled together. A ship ordered to throw one tells off a hand for it (`TOW_HAND`), besides any grapplers she has out:
    * he waits at the rail where the two will lie nearest, and throws once he's stood ready there a moment, with
    * her in reach and not passing too fast. Then it's made fast, and he goes back to his duties.
    */
   #tow(dt, ships) {
     for (let i = this.tows.length - 1; i >= 0; i--) {
       const t = this.tows[i];
-      if (t.holds && (t.a.activeOrders.tow === t.b || t.b.activeOrders.tow === t.a)) continue;
+      if (t.holds && !this.boarding.linkOf(t.a, t.b) && (t.a.activeOrders.tow === t.b || t.b.activeOrders.tow === t.a)) continue;
       this.tows.splice(i, 1);
       const at = toWorld(t.a, t.la.x, t.la.y);
       if (![t.a, t.b].some((s) => s.sinking || s.escaped)) this.events.push({ type: 'castOff', ship: t.a, foe: t.b, x: at.x, y: at.y });
     }
     for (const s of ships) {
       const o = s.activeOrders.tow;
-      if (!o || !s.alive || s.sinking || !o.alive || o.sinking || o.escaped || o.team !== s.team || this.tows.some((t) => t.joins(s, o))) {
+      if (!o || !s.alive || s.sinking || !o.alive || o.sinking || o.escaped || o.team !== s.team || this.boarding.linkOf(s, o) || this.tows.some((t) => t.joins(s, o))) {
         this.heaving.delete(s.id);
         continue;
       }
-      this.#heaveLine(dt, s, o);
+      this.#heaveLine(dt, s, o, ships);
+    }
+    // Another ship across one bends it round her, or carries it away: the order stands, and a hand will throw another as soon as he can.
+    for (const t of [...this.tows]) {
+      const parted = t.fouled(dt, ships);
+      if (t.foul?.fresh) this.events.push({ type: 'fouled', ship: t.foul.ship, tow: t, x: t.bent[0].x, y: t.bent[0].y });
+      if (!parted) continue;
+      this.tows.splice(this.tows.indexOf(t), 1);
+      this.events.push({ type: 'parted', ship: t.a, foe: t.b, tow: t, ...parted });
     }
     for (const s of ships) s.tied = this.tows.some((t) => t.other(s));
     for (const t of this.tows) t.update(dt);
   }
 
   /** Ship `s`'s grappler, ordered to throw a line to her consort `o`: where he waits for her, and the throw. */
-  #heaveLine(dt, s, o) {
+  #heaveLine(dt, s, o, ships) {
     let h = this.heaving.get(s.id);
     if (h?.to !== o) this.heaving.set(s.id, h = { to: o, t: 0, at: null, age: Infinity });
     const gap = hullGap(s, o);
@@ -1139,11 +1159,12 @@ export class Combat {
     }
     spot ??= h.at ?? (gap.dist <= GRAPPLE.ready ? gap.la
       : gap.dist <= GRAPPLE.standBy ? { x: 0, y: (toLocal(s, o.x, o.y).y >= 0 ? 1 : -1) * s.plan.beam / 2 } : null);
-    if (spot) s.melee.grapple ??= { ...spot, crew: TOW.crew };
-    const men = s.board.crew.filter((c) => c.alive && !c.prisoner && !c.raft && !c.aboard && !c.fight && c.job === 'grapple');
+    if (spot) s.melee.line = spot;
+    const men = s.board.crew.filter((c) => c.alive && !c.prisoner && !c.raft && !c.aboard && !c.fight && c.task?.key === TOW_HAND);
     const near = men.some((c) => Math.hypot(c.x - gap.la.x, c.y - gap.la.y) <= GRAPPLE.toss);
     h.t = near || men.some((c) => c.atPost) ? h.t + dt : 0;
     if (!near || h.t < GRAPPLE.throwTime || hindrance(s, o, gap.dist)) return;
+    if (ships.some((x) => x !== s && x !== o && !x.sinking && lies(x, gap.pa, gap.pb))) return; // not over another ship's deck
     this.tows.push(new Tow(s, o, gap));
     this.heaving.delete(s.id);
     this.events.push({ type: 'tow', ship: s, to: o, x: (gap.pa.x + gap.pb.x) / 2, y: (gap.pa.y + gap.pb.y) / 2 });
@@ -1167,6 +1188,12 @@ export class Combat {
         if (!hullOverlap(a, b)) continue;
         // On a tow line their people fend off: hulls that do meet are only parted (`#keepApart`).
         if (this.tows.some((t) => t.joins(a, b))) continue;
+        // Consorts hauling each other alongside do the same, and lie there with no blow struck.
+        if (link && !link.ram && a.alive && b.alive && a.side === b.side) {
+          parted(a, b);
+          link.alongside = true;
+          continue;
+        }
         // The corner of one hull driven into the other, if there is one: that makes a blow.
         const c = hullContact(a, b);
         parted(a, b);
