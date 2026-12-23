@@ -1982,7 +1982,7 @@ export class Game {
         won = mine[0] ?? this.fleetOf(victor)[0] ?? this.squadron(victor)[0];
       }
       if (!won) continue;
-      const hands = won.board.crew.filter((c) => c.alive && !c.prisoner && !c.raft && !c.captain && (!c.aboard || c.aboard === lost.board)).length;
+      const hands = won.board.crew.filter((c) => c.alive && !c.prisoner && !c.raft && c !== won.board.captain && (!c.aboard || c.aboard === lost.board)).length;
       b.setPrizeCrew(lost, won, Math.ceil(hands / 2));
     }
   }

@@ -81,7 +81,11 @@ code is expected to match it.
   courses straight ahead, so the fan, ghost, fleet and AI all show and sail that; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
   her crew, `c.captain`) takes it whenever he's free; else whoever had it keeps it, else the nearest hand is pulled
   off whatever he was doing. The captain is one of the hands `#assign` shares out (in `crewByDuty` at
-  whatever he's doing), but never takes a boarding party's slot, and never goes in a transfer. Kept above the pumps
+  whatever he's doing), but never takes a boarding party's slot, and never goes in a transfer.
+  **More than one captain.** `c.captain` is a man's rank, kept for good, whatever ship he signs on with; `board.captain` is the one in command. `board.succeed()` (each step, and as a captain signs on)
+  gives a ship whose captain is dead to another of her side aboard, who keeps it even if the first is brought round. Until then the second works as a hand (so test `c === board.captain` for the man in command,
+  `c.captain` for any), never boards an enemy, may go to a friend (`maySend`; first of all to one with no captain living) or in a prize crew, whose master he then is. A captain further than `HELM.relief` from
+  the wheel leaves whoever's at it, or nearer, to steer till he's there (task `relief`), so she's never left unsteered by a change of captains. Kept above the pumps
   by the captain, the helm stays there when she founders (`#foundering`). `HELM` in `config.js` places the wheel.
   `Combat` emits `captain` when he falls and `helm` whenever the wheel is left unmanned (`wrecked` when it's shot away).
   A ball or ram that goes by the wheel may smash it, as it does a pump (`#wreckHelmAlong`; `helm.working` false, so
@@ -413,7 +417,7 @@ code is expected to match it.
   `game.#decidePrizes` (start of `beginPlanning`, before `#planTurn`; phase `'prizes'` while its sheet is up, `#askPrize` with `ui.showSheet`;
   the computer uses `ai.planPrize`). `boarding.prizeTerms` says whether she can sail (hands above `strikeAt`; she
   may sail with no guns) and the prize crew's bounds; `commission` enlists every standing man of the captor's
-  side on her deck, makes the one nearest the wheel `board.captain`, and calls `ship.commission(team)`, which sets
+  side on her deck, makes a captain among them, else the one nearest the wheel, `board.captain`, and calls `ship.commission(team)`, which sets
   `ship.team` to the captor's: she is then simply one of his ships (`fleetOf`). `ship.origin` keeps the squadron
   she sailed with: use `squadron(team)` and `origin` for the report, `team`/`side` for everything else, and
   `admiralOf(team)` rather than `admiral(this.enemy)`. `shipArt` paints her pennant and ensign in her captor's

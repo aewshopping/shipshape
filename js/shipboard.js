@@ -224,6 +224,21 @@ export class Shipboard {
     this.helmWas = true;           // was she steering at the last look (for the alarm when she isn't)
   }
 
+  /**
+   * Her captain fallen, any other captain aboard (one whose own ship was lost) takes command of her: the nearest to the
+   * wheel. He keeps it, too, should the first be brought round, who's then the one standing ready.
+   */
+  succeed() {
+    const here = (c) => c.alive && !c.prisoner && !c.raft;
+    if (here(this.captain)) return;
+    const off = (c) => (c.crossing || c.aboard ? 1e3 : 0) + Math.hypot(c.x - this.helm.x, c.y);
+    const next = this.crew.filter((c) => c.captain && c.team === this.captain.team && here(c)).sort((a, b) => off(a) - off(b))[0];
+    if (!next) return;
+    this.captain = next;
+    this.captainMourned = false;
+    this.assignTimer = 0; // to the wheel at once
+  }
+
   // ------------------------------------------------------------- queries
 
   /** Her hands still in the fight: alive, not taken prisoner, not cast adrift. */
@@ -861,6 +876,7 @@ export class Shipboard {
    */
   update(dt, sit = {}) {
     this.sit = sit;
+    this.succeed();
     // Water enough in her to dip a bucket in: there's work for her bailers until she's all but dry.
     if (this.floodFrac > BAIL.from) this.bailOn = true;
     else if (this.floodFrac < BAIL.until) this.bailOn = false;
@@ -932,7 +948,7 @@ export class Shipboard {
     const room = CREW.room;
     const most = CREW.shuffle * dt;
     const ease = Math.exp(-0.3 * dt);
-    const fixed = (c) => !!c.fight || c.captain || FIXED.has(c.job) || !c.task;
+    const fixed = (c) => !!c.fight || c === this.captain || c.task?.key === 'relief' || FIXED.has(c.job) || !c.task;
     for (const c of men) {
       if (c.nudge) {
         c.nudge.x *= ease;
@@ -1338,13 +1354,18 @@ export class Shipboard {
     // keeps his post: nobody takes it from him while he fights.
     const filled = new Set(held);
     const free = [];
-    // The helm, if it's wanted, is the captain's while he's free to take it;
-    // else whoever has it keeps it. An empty helm can't wait for whoever is left
+    // The helm, if it's wanted, is the captain's while he's free to take it (or another captain's aboard, if he isn't);
+    // else whoever has it keeps it. A captain some way off lets the man at it, or any nearer hand, steer her till he
+    // gets there, so she isn't left to herself meanwhile. An empty helm can't wait for whoever is left
     // over: the nearest hand drops what he's doing and runs to the wheel, and his
     // own job goes to another.
     const wheel = byKey.get('helm');
     if (wheel) {
-      let man = alive.includes(this.captain) && fits(this.captain, wheel) ? this.captain : alive.find((c) => c.task?.key === 'helm' && fits(c, wheel));
+      const off = (c) => Math.hypot(c.x - wheel.x, c.y - wheel.y);
+      const master = [this.captain, ...alive.filter((c) => c.captain).sort((a, b) => off(a) - off(b))].find((c) => alive.includes(c) && fits(c, wheel));
+      let man = alive.find((c) => c.task?.key === 'helm' && fits(c, wheel));
+      const far = master && master !== man && off(master) > HELM.relief;
+      if (master && !far) man = master;
       if (!man) {
         let nd = Infinity;
         for (const c of alive) {
@@ -1356,6 +1377,10 @@ export class Shipboard {
       }
       for (const c of alive) if (c !== man && c.task?.key === 'helm') c.task = null;
       if (man) man.task = wheel;
+      if (far && master !== man) {
+        master.task = slot('relief', 'idle', wheel.x, wheel.y, null, 'helm'); // on his way to take it from him
+        byKey.set('relief', master.task);
+      }
     }
     // Nor can mending it: the nearest hand but the captain (and whoever waits to steer) goes to it.
     const mend = byKey.get('hr');
@@ -1363,7 +1388,7 @@ export class Shipboard {
       let man = null;
       let nd = Infinity;
       for (const c of alive) {
-        if ((alive.length > 1 && (c.captain || c.task === wheel)) || !fits(c, mend)) continue;
+        if ((alive.length > 1 && (c === this.captain || c.task === wheel)) || !fits(c, mend)) continue;
         const d = (c.x - mend.x) ** 2 + (c.y - mend.y) ** 2;
         if (d < nd) { nd = d; man = c; }
       }
@@ -1379,7 +1404,7 @@ export class Shipboard {
         free.push(c);
       }
     }
-    // The nearest free hand takes each unfilled job; the captain stays aboard his
+    // The nearest free hand takes each unfilled job; a captain stays aboard his
     // own ship, so he never joins a boarding party.
     for (const t of chosen) {
       if (filled.has(t.key) || !free.length) continue;
@@ -1644,7 +1669,7 @@ export class Shipboard {
         const lit = F.inThrow(run);
         if (!lit.length) return;
         // The captain last of all: he has the wheel to mind.
-        const far = (c) => (c.captain ? 1e6 : at(c) ? -1e6 : 0) + Math.min(...lit.map((q) => (q.x - c.x) ** 2 + (q.y - c.y) ** 2));
+        const far = (c) => (c === this.captain ? 1e6 : at(c) ? -1e6 : 0) + Math.min(...lit.map((q) => (q.x - c.x) ** 2 + (q.y - c.y) ** 2));
         const hands = alive.filter((c) => F.stretchAt(c.x, c.y) === run).map((c) => ({ c, d: far(c) })).sort((a, b) => a.d - b.d);
         // Each starts from where he stands; where he goes from there is his own affair (`#bucket`).
         const posts = hands.map(({ c }) => (
@@ -1993,7 +2018,7 @@ export class Shipboard {
     d.deadFor = 0;
     d.musket = 0;
     d.firedAge = Infinity;
-    if (d.captain) this.captainMourned = false; // he takes the wheel again, and his next fall is news again
+    if (d === this.captain) this.captainMourned = false; // he takes the wheel again, and his next fall is news again
     this.notices.push({ type: 'revived', man: d, x: d.x, y: d.y, wounds: d.wounds });
   }
 

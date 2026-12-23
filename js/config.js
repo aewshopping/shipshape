@@ -547,6 +547,7 @@ export const HELM = Object.freeze({
   // which is far quicker than rebuilding a pump.
   radius: 1.1,          // a ball passing this close to it...
   chance: 0.6,          // ...smashes it this often
+  relief: 0.4,          // deck units: a captain further off than this lets whoever is at the wheel, or nearer it, steer until he gets there
   repair: 2.5,          // seconds for one whole carpenter to mend it: about a turn, with his run to it
 });
 

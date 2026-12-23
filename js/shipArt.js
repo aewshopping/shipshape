@@ -987,7 +987,7 @@ export class ShipArt {
     const beat = (k) => ((ph * k) % 1 < 0.5 ? 0 : 1);
     if (c.fight) return beat(1.6) ? 'fight2' : 'fight1';
     const moving = (c.goal || c.task) && !c.atPost;
-    if (c.captain) {
+    if (c.captain && c === c.home.board.captain) { // (another captain aboard works like any hand)
       if (moving) return step ? 'walk2' : 'walk1';
       return ship.board.guns.some((g) => g.firedAge < SWORD_TIME) ? 'fight1' : 'stand';
     }
@@ -1058,7 +1058,7 @@ export class ShipArt {
     } else if (c.job === 'helm') {
       tx = c.x + 1;
       ty = c.y;
-    } else if (c.captain) {
+    } else if (c.captain && c === c.home.board.captain) {
       if (this.foeAng != null) {
         tx = c.x + Math.cos(this.foeAng);
         ty = c.y + Math.sin(this.foeAng);

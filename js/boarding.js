@@ -210,6 +210,12 @@ function dutyWorth(c, order) {
   return i < 0 ? -1 : DUTIES.length - i;
 }
 
+/**
+ * May he be sent from his ship to another? Never the captain in command of her; another captain aboard may go, but only
+ * among friends (`friendly`), since a captain never boards an enemy.
+ */
+const maySend = (c, friendly = true) => (friendly ? c !== c.home.board.captain : !c.captain);
+
 /** The ship whose men are most numerous among `men`. */
 function mostOf(men) {
   const n = new Map();
@@ -525,10 +531,10 @@ export class Boarding {
     }
     const { from, to, gap } = best;
     const rail = from.plan.spot(gap.la.x, gap.la.y, 0.6);
-    // Her own people first, then the idle; of those, the nearest to the rail. Men fighting for their lives last, and never another ship's captain.
-    const off = (c) => (c.home === to ? -1e6 : 0) + (c.fight ? 1e6 : 0) + (dutyWorth(c, from.board.duties) < 0 ? 0 : 100) + Math.hypot(c.x - rail.x, c.y - rail.y);
+    // Her own people first, then the idle; of those, the nearest to the rail. Men fighting for their lives last, and never the captain in command of another ship; but another captain first, if she has none living.
+    const off = (c) => (c.home === to ? -1e6 : 0) + (!c.captain ? 0 : standing(to.board.captain) ? 1e5 : -1e5) + (c.fight ? 1e6 : 0) + (dutyWorth(c, from.board.duties) < 0 ? 0 : 100) + Math.hypot(c.x - rail.x, c.y - rail.y);
     const men = from.board.onDeck()
-      .filter((c) => standing(c) && c.team === from.side && !c.crossing && (!c.captain || c.home === to))
+      .filter((c) => standing(c) && c.team === from.side && !c.crossing && (maySend(c) || c.home === to))
       .sort((a, b) => off(a) - off(b))
       .slice(0, n);
     for (const c of men) {
@@ -1364,7 +1370,7 @@ export class Boarding {
     }
     const spot = (ship) => ship.plan.spot(near(ship).x, near(ship).y, 0.6);
     const aboard = captor.board.crew.filter((c) => standing(c) && c.aboard === prize.board);
-    const home = captor.board.crew.filter((c) => standing(c) && !c.aboard && !c.captain);
+    const home = captor.board.crew.filter((c) => standing(c) && !c.aboard && maySend(c));
     const move = (c, ship, i) => {
       const p = spot(ship);
       const a = i * 2.4;
@@ -1409,7 +1415,7 @@ export class Boarding {
     let min = mine;
     let max = mine;
     if (canSplit) {
-      const hands = captor.board.crew.filter((c) => standing(c) && !c.captain && (!c.aboard || c.aboard === prize.board)).length;
+      const hands = captor.board.crew.filter((c) => standing(c) && maySend(c) && (!c.aboard || c.aboard === prize.board)).length;
       max = Math.max(0, Math.min(hands, captor.board.crewAlive - minCrewOf(captor)));
       min = Math.min(max, Math.max(1, need - others));
     }
@@ -1423,7 +1429,7 @@ export class Boarding {
   /**
    * Sail a prize as one of her captor's ships: `n` of his hands aboard her
    * (lashed alongside; otherwise whoever is there), who sign on as her crew
-   * with every other man of his side on her deck, the one nearest her wheel
+   * with every other man of his side on her deck, any captain among them, else the one nearest her wheel,
    * her prize master and captain. Her own people stay in her hold.
    */
   commission(prize, captor, n, events) {
@@ -1440,8 +1446,7 @@ export class Boarding {
     }
     // Her old captain, if he lives, is a prisoner below: the prize master takes the wheel.
     const b = prize.board;
-    b.captain.captain = false;
-    const wheel = (c) => Math.hypot(c.x - b.helm.x, c.y - b.helm.y);
+    const wheel = (c) => (c.captain ? 0 : 1e3) + Math.hypot(c.x - b.helm.x, c.y - b.helm.y);
     const master = crew.filter((c) => !c.fight).sort((p, q) => wheel(p) - wheel(q))[0] ?? crew[0];
     if (master) {
       master.captain = true;
@@ -1548,11 +1553,11 @@ export class Boarding {
   transferTerms(from, to, planned = 0, plannedOps = 0, plannedBoats = 0, ships = this.#ships ?? [from, to]) {
     const team = from.team;
     const fromCount = from.board.crew.filter((c) => standing(c) && !c.transfer).length + this.friendsAboard(from) - planned;
-    const free = from.board.crew.filter((c) => standing(c) && !c.aboard && !c.captain && !c.fight && !c.crossing && !c.transfer).length - planned;
     const toCount = canReceive(to, team) ? this.handsOf(to, team) : 0;
     // A ship of her own still fighting takes any help, and a boarding party is what her
     // captain makes it; an enemy's that has struck needs hands enough to work her.
     const hostile = heldAgainst(to, team);
+    const free = from.board.crew.filter((c) => standing(c) && !c.aboard && maySend(c, to.alive && !hostile) && !c.fight && !c.crossing && !c.transfer).length - planned;
     const room = to.alive && !hostile ? this.berthsFree(to) : Infinity;
     const min = to.alive || hostile ? 1 : Math.max(1, minCrewOf(to) - toCount);
     const gap = hullGap(from, to).dist;
@@ -1572,16 +1577,17 @@ export class Boarding {
   /**
    * Send `n` of `from`'s hands to `to`: those whose work matters least go
    * (idle hands first, then from the bottom of the captain's order of duties),
-   * never her captain. They gather at the rail nearest her, and leap or climb across if
+   * never her captain; but if the friend they're for has no captain living, any other captain aboard goes first. They gather at the rail nearest her, and leap or climb across if
    * she's close enough, else take to a boat.
    */
   send(from, to, n, events) {
     const terms = this.transferTerms(from, to);
     if (terms.why) return null;
     n = Math.max(terms.min, Math.min(terms.max, Math.round(n)));
-    const worth = (c) => dutyWorth(c, from.board.duties);
+    const wants = to.alive && !terms.hostile && !standing(to.board.captain);
+    const worth = (c) => (c.captain ? (wants ? -99 : 99) : dutyWorth(c, from.board.duties));
     const men = from.board.crew
-      .filter((c) => standing(c) && !c.aboard && !c.captain && !c.fight && !c.crossing && !c.transfer)
+      .filter((c) => standing(c) && !c.aboard && maySend(c, to.alive && !terms.hostile) && !c.fight && !c.crossing && !c.transfer)
       .sort((a, b) => worth(a) - worth(b))
       .slice(0, n);
     if (!men.length) return null;
@@ -2153,7 +2159,7 @@ export class Boarding {
     }
     for (const team of new Set(left.map((c) => c.team))) {
       for (const { to, gap } of friends(team, s)) {
-        const off = (c) => Math.hypot(c.x - gap.la.x, c.y - gap.la.y);
+        const off = (c) => (c.captain ? -1e3 : 0) + Math.hypot(c.x - gap.la.x, c.y - gap.la.y); // (her captain sure of a berth)
         const men = left.filter((c) => c.team === team).sort((a, b) => off(a) - off(b)).slice(0, this.berthsFree(to));
         for (const c of men) {
           this.#signOn(c, to);
@@ -2361,7 +2367,7 @@ export class Boarding {
   /**
    * A man of a consort lost, picked up from a raft, signs on with the ship
    * that saved him: he's one of her crew from now on, a hand like any other
-   * (even if he was his own ship's captain).
+   * (or, if he was his own ship's captain, her second: `succeed` in shipboard.js).
    */
   #enlist(c, s) {
     c.transfer = null;
@@ -2370,15 +2376,15 @@ export class Boarding {
     this.#signOn(c, s);
   }
 
-  /** He's one of `s`'s crew from now on, wherever he is. */
+  /** He's one of `s`'s crew from now on, wherever he is. A captain is still a captain, and commands her if she has none living. */
   #signOn(c, s) {
     if (c.home === s) return;
     const old = c.home.board.crew;
     const k = old.indexOf(c);
     if (k >= 0) old.splice(k, 1);
     c.home = s;
-    c.captain = false;
     s.board.crew.push(c);
+    if (c.captain) s.board.succeed();
   }
 }
 
