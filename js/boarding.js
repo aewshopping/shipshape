@@ -14,6 +14,11 @@
 // boat (`boats`), which can be fired on or sunk, its survivors left on a raft,
 // or sent on to another ship; an enemy that runs into her they board instead.
 //
+// Ships lashed close enough to cross between are one group (`ship.group`), directly or by way of any ship between them,
+// and each side's ships in it stand or fall together (`muster`): their hands and their strike limits are added up, one
+// captain's eye is on them all, and too few against the other side's hands, all her ships in the group strike. Parted,
+// each is on her own again.
+//
 // In a fleet action any number of ships may be in it. Two ships are enemies by
 // the side each fights for now (`ship.side`): a ship carried by the enemy is
 // his, until her own side boards her and takes her back. A prize taken while
@@ -23,7 +28,7 @@
 
 import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, edgeGap } from './config.js';
 import { hullGap, hullsApart, toLocal } from './hitbox.js';
-import { fitness } from './shipboard.js';
+import { fitness, TOW_HAND } from './shipboard.js';
 import { rand, lerp, clamp01 } from './util.js';
 
 /** World position of a point in a ship's frame. */
@@ -146,17 +151,49 @@ function hostile(s, o) {
   return theirs !== mine;
 }
 
+/** The ships she's grappled among, herself included: every one men could cross to from her deck, straight over or by way of the others. */
+export const groupOf = (s) => s.group ?? [s];
+
+/** Of those, the ones fighting on her side: with her, they stand or fall together. */
+export const matesOf = (s) => groupOf(s).filter((o) => o.alive && o.side === s.side);
+
+/** Whether a captain is on his feet in her or any of her side's ships grappled with her: one man's eye is enough for them all. */
+export const captained = (s) => matesOf(s).some((o) => standing(o.board.captain));
+
+/**
+ * How her side stands against the enemy, she and all those grappled with her taken together: the `hands` of her side on
+ * all their decks, whichever ship each man is from, the enemy's on them (`foes`), the fewest hands her side can have and
+ * not strike (`least`, the sum of her ships' limits), and how many of the enemy to a hand of hers she'd yield to (`share`, less with a captain living).
+ */
+export function muster(s) {
+  let hands = 0;
+  let foes = 0;
+  for (const o of groupOf(s)) {
+    for (const c of o.board.onDeck()) {
+      if (!standing(c)) continue;
+      if (c.team === s.side) hands++;
+      else if (!(o.surrendered && c.team === o.team)) foes++; // (the people of a ship that has struck are out of it)
+    }
+  }
+  const mates = matesOf(s);
+  const least = mates.reduce((n, o) => n + (o.board.condemned ? 0 : o.board.strikeAt), 0);
+  return { mates, hands, foes, least, share: captained(s) ? MELEE.surrenderCaptain : MELEE.surrender };
+}
+
+/** Whether her side is so outnumbered in the group that she'll yield, if it goes on (`MELEE.waver`). */
+export const outnumbered = (m) => m.foes > 0 && m.hands < m.share * m.foes;
+
 /**
  * How hard a man fights hand to hand on `deck` (a ship, or null for none of
  * his own): the worse for each wound, twice as hard for a captain, the
- * better on his own deck while his captain lives, and (`busy`) half as hard
+ * better on a deck of his own side's while a captain of theirs lives, on her or a ship grappled with her, and (`busy`) half as hard
  * caught at another job than boarding or repelling.
  */
 export function fightStrength(c, deck, busy = true) {
   let s = fitness(c); // a man on a wooden leg, or with an arm gone, fights the worse for it
   if (c.captain) s *= MELEE.captain;
   else if (busy && c.job !== 'board' && c.job !== 'repel') s *= MELEE.busy; // taken at his gun, his pump, his grapple...
-  if (deck && c.home === deck && deck.board.captain.alive) s *= MELEE.home;
+  if (deck?.alive && deck.side === c.team && captained(deck)) s *= MELEE.home;
   return s;
 }
 
@@ -170,9 +207,9 @@ function mostOf(men) {
 }
 
 /**
- * The hands she has to fight her, as her striking point counts them: her side's men standing on her own deck (her
- * consorts' too) and, while she's lashed alongside, her own men on the deck of the ship she's lashed to, who can
- * come straight back. Never those away in a boat or on any other deck.
+ * The hands she has to fight her: her side's men standing on her own deck (her consorts' too) and, while she's grappled,
+ * her own men on the decks of the ships grappled with her, who can come back. Never those away in a boat or on any other
+ * deck. (Her striking point goes by `muster`, which counts all her side's in the group.)
  */
 export function handsAtHome(s) {
   return homeHands(s).length;
@@ -182,8 +219,7 @@ export function handsAtHome(s) {
 export function homeHands(s) {
   const men = [];
   for (const c of s.board.onDeck()) if (standing(c) && c.team === s.team) men.push(c);
-  const other = s.lash ? (s.lash.a === s ? s.lash.b : s.lash.a) : null;
-  if (other) for (const c of other.board.onDeck()) if (standing(c) && c.home === s) men.push(c);
+  for (const o of groupOf(s)) if (o !== s) for (const c of o.board.onDeck()) if (standing(c) && c.home === s) men.push(c);
   return men;
 }
 
@@ -289,6 +325,7 @@ class Boat {
 
 export class Boarding {
   #ships = null;
+  #step = 0; // seconds this step takes
   constructor() {
     // Ships grappled together, or locked by a ram (`ram`, for `tangled` seconds more):
     // { a, b, la, lb, rope, speed, grip, crossable, boarded, by, ram, tangled, gap (seen from a) }
@@ -334,21 +371,7 @@ export class Boarding {
     return this.#ships?.find((s) => s.board === board) ?? null;
   }
 
-  /**
-   * The hands holding her for her side: everyone of that side standing on her
-   * deck (her own and any consort's), and her own men away on a ship lashed
-   * close enough to come back. Fewer than her strike limit and she strikes.
-   */
-  holdingHands(s) {
-    let n = 0;
-    for (const c of s.board.crew) {
-      if (!standing(c)) continue;
-      if (!c.aboard || this.crossable(s, this.shipOf(c.aboard))) n++;
-    }
-    return n + this.friendsAboard(s);
-  }
-
-  /** Men of her side from other ships standing on her deck (a consort's boarders who won her back): they help hold her. */
+  /** Men of her side from other ships standing on her deck (a consort's boarders): they help hold her. */
   friendsAboard(s) {
     let n = 0;
     for (const c of s.board.onDeck()) if (standing(c) && c.home !== s && c.team === s.team) n++;
@@ -361,19 +384,21 @@ export class Boarding {
    * on the `other` (`ox`, `oy`), each in its own ship's frame. `key` tells
    * one from another. Locked by a ram with nobody at the lines, there's the
    * tangle of her head gear to climb by, where the hulls are fouled; the lines
-   * to a ship burning by order (`link.fast`) are there with nobody at them.
+   * to a ship burning by order (`link.fast`), or made fast to a consort, are there with nobody at them.
    */
   ropes(link) {
     const list = [];
-    for (const [ship, other, bit] of [[link.a, link.b, link.lb], [link.b, link.a, link.la]]) {
+    const consorts = !hostile(link.a, link.b);
+    if (!consorts) for (const [ship, other, bit] of [[link.a, link.b, link.lb], [link.b, link.a, link.la]]) {
+      if (link.by !== ship && this.links.some((l) => l !== link && l.by === ship)) continue; // her irons are in another ship
       let i = 0;
       for (const c of ship.board.crew) {
-        if (!c.alive || c.aboard || c.prisoner || c.raft || c.job !== 'grapple') continue;
+        if (!c.alive || c.aboard || c.prisoner || c.raft || c.job !== 'grapple' || c.task?.key === TOW_HAND) continue;
         list.push({ key: `${ship.id}:${c.id}`, ship, other, x: c.x, y: c.y, ox: bit.x + (i - 1.5) * 0.9, oy: bit.y });
         i++;
       }
     }
-    if (!list.length && link.fast) {
+    if (!list.length && (link.fast || (consorts && !link.ram))) {
       for (let i = -1; i <= 1; i++) list.push({ key: `fast${i}`, ship: link.a, other: link.b, x: link.la.x + i * 1.6, y: link.la.y, ox: link.lb.x + i * 0.9, oy: link.lb.y });
     }
     if (!list.length) list.push({ key: 'foul', ship: link.a, other: link.b, x: link.la.x, y: link.la.y, ox: link.lb.x, oy: link.lb.y, foul: true });
@@ -383,6 +408,7 @@ export class Boarding {
   update(dt, ships, events) {
     // Each deck plan knows the others, so boarders show on, and can be hit on, the deck they stand on.
     this.#ships = ships;
+    this.#step = dt;
     for (const s of ships) {
       s.board.others = ships.filter((o) => o !== s).map((o) => o.board);
       s.melee = {};
@@ -398,11 +424,12 @@ export class Boarding {
       for (let j = i + 1; j < ships.length; j++) {
         const a = ships[i];
         const b = ships[j];
-        // Consorts don't grapple or board each other; but hulls fouled in a collision are worked free all the same.
-        if (!this.linkOf(a, b) && !a.sinking && !b.sinking && !hostile(a, b)) continue;
+        // Consorts grapple each other only by order; but hulls fouled in a collision are worked free all the same.
+        if (!this.linkOf(a, b) && !a.sinking && !b.sinking && !hostile(a, b) && !this.#wants(a, b) && !this.#wants(b, a)) continue;
         this.#pair(dt, a, b, events);
       }
     }
+    this.#gather(ships);
     this.#boarders(ships, events);
     this.#fight(dt, events);
     this.#surrender(ships, events);
@@ -413,7 +440,30 @@ export class Boarding {
 
   /** Her hands on the grapple job (holding on even while fighting for their lives). */
   #grapplers(ship) {
-    return ship.board.crew.filter((c) => standing(c) && !c.aboard && c.job === 'grapple');
+    return ship.board.crew.filter((c) => standing(c) && !c.aboard && c.job === 'grapple' && c.task?.key !== TOW_HAND);
+  }
+
+  /**
+   * Are `s`'s irons ordered thrown at `o`, and held on her: the ship her captain has picked for them, friend or enemy
+   * (`orders.grappleTo`), or, none picked, any enemy who comes in reach?
+   */
+  #wants(s, o) {
+    const { grapple, grappleTo } = s.activeOrders;
+    if (!grapple || !s.alive || s.sinking || o.sinking) return false;
+    return grappleTo ? o === grappleTo && (hostile(s, o) || o.side === s.side) : hostile(s, o);
+  }
+
+  /** Which ships are grappled together now, near enough for men to cross, straight over or by way of the others (`ship.group`, null for one alone). */
+  #gather(ships) {
+    for (const s of ships) s.group = null;
+    for (const l of this.links) {
+      if (!l.crossable) continue;
+      const g = l.a.group ?? [l.a];
+      const h = l.b.group ?? [l.b];
+      if (g === h) continue;
+      const all = [...g, ...h];
+      for (const s of all) s.group = all;
+    }
   }
 
   /**
@@ -485,7 +535,10 @@ export class Boarding {
     const free = (s) => !this.links.some((l) => l !== link && l.by === s);
     // Ships far apart, neither lashed nor ordered to grapple, need no measuring:
     // nothing below asks how far apart they are but the grapplers.
-    const gap = !link && !a.activeOrders.grapple && !b.activeOrders.grapple && hullsApart(a, b, GRAPPLE.standBy + 1)
+    const [wa, wb] = [this.#wants(a, b), this.#wants(b, a)];
+    const wants = (s) => (s === a ? wa : wb);
+    const consorts = a.alive && b.alive && a.side === b.side;
+    const gap = !link && !wa && !wb && hullsApart(a, b, GRAPPLE.standBy + 1)
       ? FAR : hullGap(a, b);
     const va = a.velocity;
     const vb = b.velocity;
@@ -495,11 +548,14 @@ export class Boarding {
     // Hulls locked by a ram hold whatever anyone does until they work free; then
     // they part, unless someone has made fast with the irons meanwhile.
     if (link) {
-      // A captain holds on to an enemy, or to his own prize, while he keeps the order to grapple.
+      // A captain holds on to an enemy, or to his own prize, while he keeps the order to grapple. Between
+      // consorts the lines are made fast at both ends, and want nobody at them.
       const holding = [a, b].filter((s) => {
         const o = s === a ? b : a;
-        return s.alive && s.activeOrders.grapple && this.#grapplers(s).length && (hostile(s, o) || o.capturedBy?.side === s.side);
+        const his = !s.activeOrders.grappleTo && s.activeOrders.grapple && o.capturedBy?.side === s.side;
+        return s.alive && (wants(s) || his) && (consorts || this.#grapplers(s).length);
       });
+      if (consorts && holding.length && !holding.includes(link.by)) link.by = holding[0]; // the other may throw hers at someone else
       // Grappled to a ship her own captain is burning, there's no casting off: his irons are chained, and hold with
       // nobody at them, whoever threw them and whoever leaves her.
       const burning = !(link.tangled > 0) && a.team !== b.team && (a.board.condemned || b.board.condemned);
@@ -531,7 +587,7 @@ export class Boarding {
       for (const s of [a, b]) {
         const o = s === a ? b : a;
         const key = `${s.id}>${o.id}`;
-        if (!s.alive || !s.activeOrders.grapple || !hostile(s, o) || !free(s)) {
+        if (!wants(s) || !free(s)) {
           this.throwing.delete(key);
           continue;
         }
@@ -588,17 +644,17 @@ export class Boarding {
       // (half each between equals; a ship of the line carries a gunboat along at nearly her own; one
       // aground all but stops them both).
       const total = la.footing + lb.footing;
-      const wa = la.footing / total;
-      const wb = lb.footing / total;
+      const ka = la.footing / total;
+      const kb = lb.footing / total;
       link.vel = {
-        x: la.ownSpeed * Math.cos(la.heading) * wa + lb.ownSpeed * Math.cos(lb.heading) * wb,
-        y: la.ownSpeed * Math.sin(la.heading) * wa + lb.ownSpeed * Math.sin(lb.heading) * wb,
+        x: la.ownSpeed * Math.cos(la.heading) * ka + lb.ownSpeed * Math.cos(lb.heading) * kb,
+        y: la.ownSpeed * Math.sin(la.heading) * ka + lb.ownSpeed * Math.sin(lb.heading) * kb,
       };
       // How fast that way carries each hull sideways through the water, weighed by her mass: what
       // drags locked ships to a stop (`RAM.sideDrag`). A gunboat on a ship of the line's bows,
       // shoved broadside, drags at her only a little; an equal hull hanging across her, hard.
       const across = (s) => Math.abs(-link.vel.x * Math.sin(s.heading) + link.vel.y * Math.cos(s.heading));
-      link.across = across(la) * wa + across(lb) * wb;
+      link.across = across(la) * ka + across(lb) * kb;
       // Locked by a ram they're one at once; grappled, from when the hulls meet.
       link.grip = link.ram ? 1 : link.alongside ? Math.min(1, link.grip + GRAPPLE.match * dt) : 0;
       link.crossable = gap.dist <= GRAPPLE.cross;
@@ -614,7 +670,7 @@ export class Boarding {
     // nearest, if in reach now; else where they'll meet, if they will soon;
     // else at the nearest rail, if she's close; else, with her in sight,
     // standing by at the waist on the side toward her.
-    const grappling = [a, b].some((s) => s.alive && s.activeOrders.grapple && hostile(s, s === a ? b : a) && free(s));
+    const grappling = [a, b].some((s) => wants(s) && free(s));
     const meet = !grappling || link || gap.dist <= GRAPPLE.reach ? null : this.#meeting(dt, a, b);
 
     // What each ship's officers see: where to throw the irons, where the
@@ -625,7 +681,9 @@ export class Boarding {
       const enemy = hostile(s, o);
       // Her grapplers go to the lashing she holds, else to meet the nearest enemy she may grapple.
       const held = link && link.by === s;
-      if (s.activeOrders.grapple && !(link?.fast >= GRAPPLE.fast) && (held || (enemy && free(s) && !(m.grappleGap < gap.dist)))) {
+      // (One hand is enough to throw a consort a line: her own people catch it and make it fast.)
+      if (s.activeOrders.grapple && !(link?.fast >= GRAPPLE.fast) && !(link && consorts && !link.ram)
+        && (held || (wants(s) && free(s) && !(m.grappleGap < gap.dist)))) {
         let spot = null;
         if (link) spot = s === link.a ? link.la : link.lb;
         else if (gap.dist <= GRAPPLE.reach) spot = mine;
@@ -633,13 +691,15 @@ export class Boarding {
         else if (gap.dist <= GRAPPLE.ready) spot = mine;
         else if (gap.dist <= GRAPPLE.standBy) spot = { x: 0, y: (toLocal(s, o.x, o.y).y >= 0 ? 1 : -1) * s.plan.beam / 2 };
         if (spot) {
-          m.grapple = spot;
+          m.grapple = consorts ? { ...spot, crew: GRAPPLE.consort } : spot;
           m.grappleGap = held ? -1 : gap.dist;
         }
       }
       const invaders = o.board.crew.filter((c) => standing(c) && c.aboard === s.board && c.team !== s.team);
       // Anyone of the other side still standing on her deck to fight.
-      const theirs = enemy && o.board.onDeck().some((c) => standing(c) && c.team !== s.team);
+      // Or, lashed to a consort, on a deck beyond her that they can reach by way of hers.
+      const fighting = (x) => x.board.onDeck().some((c) => standing(c) && c.team !== s.team);
+      const theirs = enemy ? fighting(o) : !!link && consorts && this.#next(s, (x) => (hostile(s, x) || x.alive) && fighting(x)) === o;
       // Where boarders come over the side: where the irons bit, while she's lashed (it
       // shifts only if the irons do, so her repellers keep their places as the hulls
       // grind and swing); else where the ships are nearest, or (if they're no longer
@@ -670,11 +730,11 @@ export class Boarding {
    * captain as much as any man, and no more), and takes him on when he reaches
    * him. Fights are man to man: if every enemy there is already engaged, he
    * stands by where he is until one is free. With none left there, he crosses to
-   * an enemy's deck where the ships are lashed: leaping where they're nearest,
-   * if that's near enough, else along the grappling ropes. Boarders
-   * recalled (their captain has ordered Defend) make for their own ship, cross
+   * the nearest deck in the group with enemies on it, by way of any ship lying between (`#next`), and so on till none
+   * are left: leaping where the ships are nearest, if that's near enough, else along the grappling ropes. Boarders
+   * recalled (their captain has ordered Defend) make for their own ship the same way, cross
    * back and are given places repelling boarders; cut off from her, with the
-   * ships apart, they have no choice but to fight on.
+   * ships apart, they have no choice but to fight on (or, on a consort's deck, to join her crew).
    */
   #boarders(ships, events) {
     // The men still fighting on each deck.
@@ -694,7 +754,8 @@ export class Boarding {
         }
         const deck = c.aboard ? ships.find((s) => s.board === c.aboard) : home;
         if (!deck) continue;
-        const recalled = c.aboard && (!home.alive || !home.activeOrders.board) && this.crossable(deck, home);
+        const back = c.aboard ? this.#next(deck, (o) => o === home) : null;
+        const recalled = back && (!home.alive || !home.activeOrders.board);
         const foes = recalled ? [] : decks.get(deck).filter((e) => e.team !== c.team);
         if (foes.length) {
           // Make for the nearest enemy not already locked in a fight. If they all are,
@@ -714,12 +775,16 @@ export class Boarding {
           }
           continue;
         }
-        // Home, if recalled; from his own deck, over to an enemy lashed alongside with men to fight.
-        let across = recalled ? home : null;
-        if (!across && !c.aboard) {
-          for (const l of this.linksOf(deck)) {
-            const o = l.a === deck ? l.b : l.a;
-            if (l.crossable && hostile(deck, o) && decks.get(o).some((e) => e.team !== c.team)) { across = o; break; }
+        // Home, if recalled; else on toward the nearest deck with men to fight.
+        let across = recalled ? back : this.#next(deck, (o) => decks.get(o)?.some((e) => e.team !== c.team));
+        // Nobody left to fight, on a consort's deck: home again, or if he can't get there, he's one of her hands from now on.
+        if (!across && c.aboard && deck.alive && deck.side === c.team) {
+          across = back;
+          if (!across) {
+            this.#enlist(c, deck);
+            c.task = null;
+            c.job = 'idle';
+            continue;
           }
         }
         const link = across && this.linkOf(deck, across);
@@ -750,6 +815,20 @@ export class Boarding {
         this.#standBy(c);
       }
     }
+  }
+
+  /** The ship to cross to first from `deck` on the shortest way, ship to ship, to one that `fits`, or null if there's none to be reached. */
+  #next(deck, fits) {
+    if (!deck.group) return null;
+    const first = new Map([[deck, null]]);
+    for (const s of first.keys()) {
+      if (s !== deck && fits(s)) return first.get(s);
+      for (const l of this.linksOf(s)) {
+        const o = l.a === s ? l.b : l.a;
+        if (l.crossable && !first.has(o)) first.set(o, first.get(s) ?? o);
+      }
+    }
+    return null;
   }
 
   /** A boarder with nobody free to fight stands fast where he is. */
@@ -873,8 +952,8 @@ export class Boarding {
         }
         if (w.home || !c.aboard) continue;
         const deck = this.#ships.find((o) => o.board === c.aboard);
-        const link = deck && this.linkOf(deck, s);
-        if (link && !link.boarded) {
+        const link = deck && this.linkOf(deck, w.from);
+        if (link && !link.boarded && hostile(deck, s)) {
           link.boarded = true;
           const p = toWorld(deck, c.x, c.y);
           events.push({ type: 'boarded', ship: deck, by: s, x: p.x, y: p.y });
@@ -959,25 +1038,24 @@ export class Boarding {
   // ----------------------------------------------------------- surrender
 
   /**
-   * A boarded ship yields when her men are too few against the enemy on her
-   * deck: all her men count while she's lashed to where they are, only those
-   * on her own deck otherwise. A captain may also strike to the enemy
-   * alongside (the order to surrender). A prize whose prize crew are too few
+   * Ships grappled together yield, all of one side's at once, when that side's hands on all their decks are too few
+   * against the enemy's (`outnumbered`) for `MELEE.waver` seconds together: long enough for both captains to see it
+   * coming, and for hers to find more hands or get her clear. Nobody need have set foot on her deck. A ship alone with
+   * boarders on her from a boat is judged the same way, by the men on her own deck. A captain may also strike to the
+   * enemy alongside (the order to surrender). A prize whose prize crew are too few
    * against her own side's boarders is taken back; one struck to nobody is
    * carried by the first enemy to board her. Boarders cut off on an enemy's
-   * deck (the ships apart, or their own ship gone down) yield when they're
+   * deck (no ship of their side grappled with her) yield when they're
    * too few against her men there.
    */
   #surrender(ships, events) {
     for (const s of ships) {
       if (s.sinking) continue;
-      const deck = s.board.onDeck().filter(standing);
       if (s.alive && (s.activeOrders.burn || s.activeOrders.scuttle)) this.#destroy(s, events);
       if (s.alive) {
-        const invaders = deck.filter((c) => c.team !== s.team);
         // Ordered to strike: to the enemy whose men are on her deck, or who is lashed to her.
         if (s.activeOrders.surrender) {
-          const by = mostOf(invaders) ?? this.linksOf(s).map((l) => (l.a === s ? l.b : l.a)).find((o) => hostile(s, o) && (o.alive || o.sinking));
+          const by = this.captorOf(s) ?? this.linksOf(s).map((l) => (l.a === s ? l.b : l.a)).find((o) => hostile(s, o) && (o.alive || o.sinking));
           if (by) {
             this.#capture(s, by, events);
             continue;
@@ -985,12 +1063,11 @@ export class Boarding {
           // Nobody alongside or aboard: she hauls down her flag, and waits to be taken.
           s.strike();
           events.push({ type: 'struck', ship: s, ordered: true });
-          continue;
         }
-        if (!invaders.length) continue;
-        const limit = s.board.captain.alive ? MELEE.surrenderCaptain : MELEE.surrender;
-        if (this.holdingHands(s) < limit * invaders.length) this.#capture(s, mostOf(invaders), events);
-      } else if (s.captured) {
+        continue;
+      }
+      const deck = s.board.onDeck().filter(standing);
+      if (s.captured) {
         // A prize: her prize crew against her own side come to win her back.
         const holders = deck.filter((c) => c.team === s.side);
         const invaders = deck.filter((c) => c.team !== s.side);
@@ -1002,14 +1079,27 @@ export class Boarding {
         if (invaders.length) this.#capture(s, mostOf(invaders), events);
       }
     }
-    // Boarders cut off: on an enemy's deck with no line back to their own ship.
+    // Outnumbered: every ship of the side in the group yields together. One lately come to help buys the others time.
+    for (const s of ships) {
+      if (!s.alive || s.sinking) continue;
+      const m = muster(s);
+      s.pressed = outnumbered(m) ? s.pressed + this.#step : 0;
+    }
+    for (const s of ships) {
+      if (!s.alive || s.pressed < MELEE.waver) continue;
+      const mates = matesOf(s);
+      if (mates.some((o) => o.pressed < MELEE.waver)) continue;
+      const taken = mates.map((o) => [o, this.captorOf(o)]);
+      for (const [o, by] of taken) if (by) this.#capture(o, by, events);
+    }
+    // Boarders cut off: on an enemy's deck with no ship of their side to go back to.
     for (const o of ships) {
       if (!o.alive) continue;
       const facing = o.board.crew.filter((c) => standing(c) && !c.aboard).length;
       const away = new Map();
       for (const c of o.board.onDeck()) {
         if (!standing(c) || c.team === o.team) continue;
-        if (c.home.alive && this.crossable(o, c.home)) continue;
+        if (groupOf(o).some((x) => x.alive && x.side === c.team)) continue;
         if (!away.has(c.home)) away.set(c.home, []);
         away.get(c.home).push(c);
       }
@@ -1023,9 +1113,16 @@ export class Boarding {
     }
   }
 
-  /** Is she being boarded by `by`: his men on her deck, or the ships lashed close enough to cross? */
-  boardedBy(s, by) {
-    return this.crossable(s, by) || by.board.crew.some((c) => standing(c) && c.aboard === s.board);
+  /**
+   * The enemy she'd be taken by if she struck now: the ship with most men on her deck, else one lashed close
+   * alongside her, else the nearest grappled with her; null if there's none.
+   */
+  captorOf(s) {
+    const invaders = s.board.onDeck().filter((c) => standing(c) && c.team !== s.team);
+    if (invaders.length) return mostOf(invaders);
+    const foes = groupOf(s).filter((o) => o !== s && hostile(s, o) && o.alive);
+    const off = (o) => (this.crossable(s, o) ? 0 : 1e6) + Math.hypot(o.x - s.x, o.y - s.y);
+    return foes.sort((p, q) => off(p) - off(q))[0] ?? null;
   }
 
   /** She strikes with the enemy alongside or aboard: she is carried, as if by boarding. */

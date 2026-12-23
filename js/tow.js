@@ -6,12 +6,17 @@
 // on both whenever it comes taut. While it holds, their people fend the hulls
 // off, so neither rams nor harms the other.
 //
+// Any other ship that sails into the line fouls it: she carries the bight of
+// it along on her hull, and the strain comes on all three, on each of the two
+// where it's made fast, and on her where it bears. It parts under enough of
+// it: a ship with any way on her goes through it, a boat is brought up by it.
+//
 // What the line does to a ship's way is kept apart from what her sails give
 // her: `drawn`, along her keel (forward, or back when she's held), and `slew`,
 // how fast it swings her; a shove sideways goes into her `push`.
 
 import { GRAPPLE, SHIP, SIM_STEP, TOW, TURN_TIME } from './config.js';
-import { hullGap, hullOverlap } from './hitbox.js';
+import { hullGap, hullOverlap, hullPolygon } from './hitbox.js';
 import { speedAt } from './movement.js';
 
 const clamp = (x, most) => Math.max(-most, Math.min(most, x));
@@ -66,6 +71,37 @@ function pull(a, pa, b, pb, nx, ny, dv, side = GRAPPLE.sideGive) {
   feel(b, yb, -gb * k);
 }
 
+/** Pull ship `s` toward `to` (a unit vector) with a strain of `k` (her mass times the way it gives her), at `at`, a place in the world her hull bears on. */
+function tug(s, at, to, k) {
+  feel(s, yieldsTo(s, to.x, to.y, at.x - s.x, at.y - s.y, GRAPPLE.sideGive), k / weightOf(s));
+}
+
+/** Which way `q` lies from `p` (a unit vector), and how far. */
+function bearing(p, q) {
+  const d = Math.hypot(q.x - p.x, q.y - p.y);
+  return { x: (q.x - p.x) / (d || 1), y: (q.y - p.y) / (d || 1), d };
+}
+
+/** Whether ship `s` lies across the straight line from `p` to `q`, any part of her hull. */
+export function lies(s, p, q) {
+  const to = bearing(p, q);
+  const along = (s.x - p.x) * to.x + (s.y - p.y) * to.y;
+  const off = (s.y - p.y) * to.x - (s.x - p.x) * to.y;
+  if (Math.abs(off) > s.plan.radius || along < -s.plan.radius || along > to.d + s.plan.radius) return false;
+  // Where her sides cut it, if they do.
+  let from = Infinity;
+  let till = -Infinity;
+  const hull = hullPolygon(s).map((v) => ({ t: (v.x - p.x) * to.x + (v.y - p.y) * to.y, h: (v.y - p.y) * to.x - (v.x - p.x) * to.y }));
+  hull.forEach((u, i) => {
+    const v = hull[(i + 1) % hull.length];
+    if (u.h > 0 === v.h > 0) return;
+    const t = u.t + ((v.t - u.t) * u.h) / (u.h - v.h);
+    from = Math.min(from, t);
+    till = Math.max(till, t);
+  });
+  return till > 0 && from < to.d;
+}
+
 /** Why a line can't be thrown between these two yet: 'far', 'fast' (they're passing too fast), or null when it can. */
 export function hindrance(a, b, gap = hullGap(a, b).dist) {
   if (gap > GRAPPLE.reach) return 'far';
@@ -84,6 +120,8 @@ export class Tow {
     this.length = Math.max(TOW.least, gap.dist); // how much of it is out
     this.want = this.length; // ...and how much is wanted: it's veered or hauled to that
     this.strain = 0;   // the pull on it, 0 to 1 (for show)
+    this.foul = null;  // a ship that has sailed into it: { ship, side: which side of it she came from, over: how far it's stretched round her }
+    this.bent = null;  // ...and the places it's bent round her hull, from a's end to b's
   }
 
   /** Does it join these two? */
@@ -110,8 +148,73 @@ export class Tow {
 
   update(dt) {
     this.length += clamp(this.want - this.length, TOW.veer * dt);
-    this.#hold(dt);
+    if (!this.foul) this.#hold(dt);
     this.#fend(dt);
+  }
+
+  /**
+   * Whether any of `ships` but the two on it has sailed into it, and what comes of it. She fouls it when her hull comes
+   * across it, and clears it when she's back on the side she came from, or it has slid off the end of her. Till then it
+   * runs from one ship to the other round her: once there's no slack left in it, it draws the two of them toward her and
+   * holds her back, the harder the more it's stretched, till it parts (`TOW.load`, `TOW.parts`). One ship is all it will
+   * stand: a second parts it at once. Returns { by, x, y } where it parted, else null.
+   */
+  fouled(dt, ships) {
+    const pa = placeOn(this.a, this.la);
+    const pb = placeOn(this.b, this.lb);
+    let fresh = false;
+    for (const s of ships) {
+      if (s === this.a || s === this.b || s.sinking || s.escaped || this.foul?.ship === s || !lies(s, pa, pb)) continue;
+      if (this.foul) return { by: s, x: s.x, y: s.y };
+      const to = bearing(pa, pb);
+      this.foul = { ship: s, side: Math.sign((s.y - pa.y) * to.x - (s.x - pa.x) * to.y) || 1, over: 0 };
+      fresh = true;
+    }
+    if (!this.foul) return null;
+    const { ship, side } = this.foul;
+    this.foul.fresh = fresh;
+    this.bent = ship.sinking || ship.escaped ? [] : this.#round(pa, pb, ship, side);
+    if (!this.bent.length) {
+      this.foul = this.bent = null;
+      return null;
+    }
+    const first = this.bent[0];
+    const last = this.bent[this.bent.length - 1];
+    let run = bearing(pa, first).d + bearing(last, pb).d;
+    for (let i = 1; i < this.bent.length; i++) run += bearing(this.bent[i - 1], this.bent[i]).d;
+    const over = run - this.length;
+    if (over > TOW.parts) return { by: ship, x: first.x, y: first.y };
+    // Easing, it pulls the less: hemp has little spring in it.
+    const pull = over > 0 ? TOW.load * (over / TOW.parts) * (over < this.foul.over ? TOW.spring : 1) : 0;
+    this.foul.over = over;
+    if (pull) {
+      const [na, nb] = [bearing(pa, first), bearing(pb, last)];
+      tug(this.a, pa, na, pull * dt);
+      tug(this.b, pb, nb, pull * dt);
+      tug(ship, first, { x: -na.x, y: -na.y }, pull * dt);
+      tug(ship, last, { x: -nb.x, y: -nb.y }, pull * dt);
+    }
+    this.strain += (pull / TOW.load - this.strain) * Math.min(1, 12 * dt);
+    return null;
+  }
+
+  /** The corners of ship `s`'s hull it bends round, pushed from the side `side` of it, as a cord pulled tight from `pa` to `pb` round her would lie: none, and she's clear. */
+  #round(pa, pb, s, side) {
+    const to = bearing(pa, pb);
+    const cord = [{ ...pa, t: 0, h: 0 }];
+    const past = hullPolygon(s)
+      .map((v) => ({ x: v.x, y: v.y, t: (v.x - pa.x) * to.x + (v.y - pa.y) * to.y, h: -side * ((v.y - pa.y) * to.x - (v.x - pa.x) * to.y) }))
+      .filter((v) => v.h > 0 && v.t > 0 && v.t < to.d)
+      .sort((u, v) => u.t - v.t);
+    for (const v of [...past, { ...pb, t: to.d, h: 0 }]) {
+      while (cord.length > 1) {
+        const [u, w] = cord.slice(-2);
+        if ((w.t - u.t) * (v.h - u.h) - (w.h - u.h) * (v.t - u.t) < 0) break; // it stands out beyond the straight way past it
+        cord.pop();
+      }
+      cord.push(v);
+    }
+    return cord.slice(1, -1);
   }
 
   /**

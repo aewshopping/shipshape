@@ -52,6 +52,8 @@ const rangeMult = (frac) => lerp(GUNS.closeMult, GUNS.farMult, clamp01(frac));
 const CROSS_DECK = 5;
 
 /** Jobs that keep a man at one exact place (a gun, a pump, the wheel...): others step aside for him. */
+/** The post of the hand told off to throw a tow line, at the same work as the grapplers but none of them (`Combat.#heaveLine`). */
+export const TOW_HAND = 'tow';
 const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'rower', 'helm', 'grapple', 'surgeon', 'swabber', 'bailer', 'firefighter']);
 
 let holeId = 1;
@@ -1057,7 +1059,7 @@ export class Shipboard {
    * are left. Crew keep a job they already have while it's still needed, and
    * otherwise the nearest free hand takes it.
    */
-  #assign({ facing = null, rail = null, active = null, grapple = null, muster = null, repel = null, struck = false } = {}) {
+  #assign({ facing = null, rail = null, active = null, grapple = null, line = null, muster = null, repel = null, struck = false } = {}) {
     // Jobs come in groups that are filled whole or not at all, except that a
     // gun takes a single man when there's only one hand left for it (he loads
     // it slowly). Lower priority numbers are more urgent: each duty's place in
@@ -1117,12 +1119,18 @@ export class Shipboard {
     if (grapple) {
       const at = this.plan.spot(grapple.x, grapple.y);
       const along = Math.abs(at.y) >= this.plan.halfWidth(at.x) - 1.6; // on her side, not her stern or bow
-      const crew = grapple.crew ?? GRAPPLE.crew; // fewer to throw a consort a tow line
+      const crew = grapple.crew ?? GRAPPLE.crew; // fewer to make fast to a consort
       for (let k = 0; k < crew; k++) {
         const off = (k - (crew - 1) / 2) * 1.1;
         const p = along ? this.plan.spot(at.x + off, at.y) : this.plan.spot(at.x, at.y + off);
         add(-DUTIES.length - 0.5 + k * 0.01, slot(`gr${k}`, 'grapple', p.x, p.y, grapple, 'grapple'));
       }
+    }
+
+    // And a hand to throw a consort a tow line, whoever the irons are for.
+    if (line) {
+      const at = this.plan.spot(line.x, line.y);
+      add(-DUTIES.length - 0.4, slot(TOW_HAND, 'grapple', at.x, at.y, line, 'grapple'));
     }
 
     // Boarding: the boarding party musters where the ships are nearest (and

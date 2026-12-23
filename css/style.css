@@ -408,8 +408,8 @@ body.deck-open .card-open { transform: rotate(180deg); }
 #gun-row { gap: 8px; align-items: stretch; width: min(392px, 100%); padding: 0 8px; }
 /* Crew orders, at the left over the guns: the speaking trumpet, which opens the orders themselves beside it. */
 #order-row { justify-content: flex-start; align-items: stretch; gap: 6px; width: min(392px, 100%); padding: 0 8px; }
-/* Four to a row; a fifth (Board, in a grapple, with a target to choose too) goes on a row of its own above them. */
-#order-set { display: flex; flex-wrap: wrap-reverse; gap: 6px; }
+/* Three to a row, low and wide: a duel's fit on one row, a fleet's, or a grapple's, on two. */
+#order-set { flex: 1 1 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 #order-set.hidden { display: none; }
 
 .fire-btn,
@@ -508,13 +508,12 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .ammo-count:empty { display: none; }
 .ammo-count.wait { background: rgba(0, 0, 0, 0.6); color: var(--gold); }
 
-/* Grapple, board or defend, strike and transfer: a picture over a word, lit up gold when given. */
+/* Grapple, tow, board or defend, strike, transfer and target: a picture beside a word, lit up gold when given. */
 .order-btn {
-  flex-direction: column;
-  width: 70px;
-  min-height: 52px;
-  padding: 3px 2px 2px;
-  gap: 1px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 2px;
+  gap: 5px;
   border-radius: 14px;
   color: var(--ink-dim);
   border-color: rgba(255, 255, 255, 0.14);
@@ -538,14 +537,15 @@ body.deck-open .card-open { transform: rotate(180deg); }
 }
 .order-dot.hidden { display: none; }
 .order-btn.on { background: var(--gold); color: #3a2300; border-color: #fff3c4; }
-/* Board or defend only while she's in a grapple, a target only with enemies to choose from. */
+/* Tow only with a consort, board or defend only while she's in a grapple, a target only with enemies to choose from. */
 .order-btn.hidden { display: none; }
 /* Striking, scuttling or burning her: red once given. */
 #btn-surrender.on { background: #c0392b; color: #fff; border-color: #fff3c4; }
-/* On the narrowest phones each gives a little, so four still fit beside the trumpet. */
+/* On the narrowest phones each gives a little, so three still fit beside the trumpet. */
 @media (max-width: 374px) {
   #order-set { gap: 4px; }
-  #order-set .order-btn { width: 68px; }
+  #order-set .order-btn { gap: 3px; }
+  #order-set .order-ico { width: 18px; height: 18px; flex-basis: 18px; }
   .order-word { letter-spacing: -0.02em; }
 }
 #btn-board .defend { display: none; }

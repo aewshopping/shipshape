@@ -30,14 +30,15 @@ Controls work with touch, mouse or pen.
   change it. Against the computer there's one more place after 2×, **>>**: **Set Sail** becomes **Continuous Sailing**,
   and your ships sail on turn after turn, holding their courses and orders as if you'd touched nothing, at the speed
   shown before. Tap **Turn-based Sailing** to stop for orders again at the end of the turn.
-* **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Board**/**Defend** (only
-  while grappled), **Strike**, **Transfer** and **Target** (only with more than one enemy to choose from). A gold dot on the trumpet means an order is given.
+* **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Tow** (only with
+  another ship on your side), **Strike**, **Transfer**, **Target** (only with more than one enemy to choose from) and
+  **Board**/**Defend** (only while grappled to an enemy). A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
   ahead of her bow (a tap on the sea moves her there). Draw the knob in toward her to start her slower, out along its
   dotted track to start her faster: all the way in she lies stopped, all the way out she's at full speed.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
-  port/starboard shot, **O** crew orders, **G** grapple or tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
+  port/starboard shot, **O** crew orders, **G** grapple, **W** tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * The speaker turns the sound on or off. The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
@@ -279,7 +280,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   firing (at the very top, nobody does anything at all). Close to the enemy the muskets leave nobody to bail: put the
   bailers above them (or above the guns) when she's filling.
 
-  While grappling, four hands hold the grapples before all of these. You can change the order, the helm's place
+  While grappling an enemy, four hands hold the grapples before all of these. You can change the order, the helm's place
   too, with the **crew orders** on the condition panel. A ship about to founder puts her pumps and repairs first,
   unless you've put the helm, boarding or repelling above the pumps. Below half her complement there aren't enough hands to work the sails,
   and she slows.
@@ -329,7 +330,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   36% of her turning; losing a frigate's foremast alone more than halves it. Oars steer as well as canvas does. The pale fan shows what she can still reach.
 * **Striking her colours.** A ship surrenders when the hands standing on her own deck fall to 15% of her type's usual
   crew (as the shipyard first offers her: 6 for a frigate, 11 for a ship of the line, however many she sails with).
-  Hands away in a boat or on another deck don't count, except her own men on a ship she's lashed alongside. That counts
+  Hands away in a boat or on another deck don't count, except her own men on a ship she's lashed alongside. Grappled to others of her side, they strike
+  or fight on together (see **Ships grappled together**). That counts
   as a win. With every gun dismounted she fights on: she can still run, ram or board. Her captain can also strike at any time (see **Giving her up**). If the enemy is lashed
   alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
   and answers no helm. Her people keep pumping, plugging leaks, mending and tending the wounded, but nothing else.
@@ -493,7 +495,9 @@ afloat, wherever she lies.
 
 ### Boarding
 
-* **Orders.** **Grapple** (**G**) means "grapple her when she's in reach"; it starts off. Once grappled (or locked by a
+* **Orders.** **Grapple** (**G**) means "haul her alongside when she's in reach"; it starts off. With more than one other
+  ship about, they're all ringed: tap the one you want, enemy or one of your own, or tap the sea to grapple any enemy
+  who comes in reach. A ship throws her irons at one ship at a time. Once grappled to an enemy (or locked by a
   ram), **Defend** / **Board** (**B**) appears: your hands stay home and repel boarders, or the boarding party goes
   over. Grapple and Board stand from turn to turn.
 * **Grappling.** Four hands take the irons and wait at the rail where the ships will meet. When the gap is down to 20
@@ -504,6 +508,17 @@ afloat, wherever she lies.
 * **Holding on.** The ships stay lashed while any grappler of either ship holds a line with his captain's order to.
   Turn **Grapple** off to cast off (not from a ship her captain is burning); if the enemy's grapplers are still holding, you stay lashed until they cast off or
   are cut down.
+* **Grappling one of your own.** One hand throws the irons, the lines then hold with nobody at them, and the two come
+  alongside without harm. Tap **Grapple** again, on either, to cast off.
+* **Ships grappled together** are one group, whoever lies between them, once they're within 10 units of each other
+  (locked by a ram counts too). For as long as the lines hold, each side's ships in it fight as one:
+  * Their hands are added together, on whichever deck they stand, and so is the least they can have without striking.
+  * One captain living serves for them all.
+  * A side so outnumbered that its hands are fewer than half the enemy's (a quarter with a captain living) for 3 seconds
+    together yields, all its ships at once, whether or not anyone has boarded. The condition panel warns of it.
+  * Boarders can pass over one ship to reach the next.
+
+  Cast off, or cut a ship out, and each is judged by who's still grappled to her.
 * **Crossing.** Within 2½ units, the boarding party leaps across where the hulls are nearest. Further off, up to 10 units,
   they go to the grappling ropes and climb across, hanging beneath by hands and heels, one behind another. How
   many go is set by where **Boarding party** stands in the crew orders: every hand not needed above it. Each boarder
@@ -511,15 +526,14 @@ afloat, wherever she lies.
   on her deck sends her boarding party at them, lashed or not.
 * **Repelling boarders.** The repellers stand fast where they are, shoot their muskets, and fight only a boarder who
   comes right up to them.
-* **Hand to hand.** Every fight is one man against one and lasts 3 to 4½ seconds. Strength is ×1.1 on his own deck
-  while his captain lives, ×0.5 if he was caught at another job, and ×2 for a captain; his chance is his strength
+* **Hand to hand.** Every fight is one man against one and lasts 3 to 4½ seconds. Strength is ×1.1 on a deck of his own side
+  while its captain, or one grappled to it, lives, ×0.5 if he was caught at another job, and ×2 for a captain; his chance is his strength
   over the sum of both. The loser is killed. Against an even crew standing to repel, a boarding usually fails; with a
   clear lead in hands it carries her in about seven turns.
-* **Carried by boarders.** A boarded ship yields when her men number less than half the enemy on her deck (a quarter
-  while her captain lives), or strikes with boarders aboard. While lashed all her men count; apart, only those on her
-  deck. Her people are made prisoner, and the boarders become her prize crew.
+* **Carried by boarders.** A ship with boarders on her deck yields by the same odds, grappled or not. Her people are made
+  prisoner, and the boarders become her prize crew.
 * **Cut off.** Boarders who can't get home (the ships parted, or their own ship sunk) fight on while they number at
-  least half of her men on that deck, then surrender.
+  least half of her men on that deck, then surrender. Men left on the deck of a ship of their own side join her crew.
 * **Retaking a prize.** A ship of yours the enemy has taken can be boarded and taken back. If she has hands and guns
   enough she fights again under her own colours; otherwise she lies struck. An enemy struck to nobody is taken by
   boarding her, or by sending hands to her (see **Sending hands across**).
@@ -541,7 +555,7 @@ afloat, wherever she lies.
   her to a ship (as below), or leave her lying there for a later turn.
 * **The computer** grapples only with half as many hands again as you, boards only with a fifth more, and otherwise
   stands to repel. It strikes when lashed to you and badly outnumbered on its own deck. With every gun gone it runs you
-  aboard if it has a tenth more hands, and otherwise runs for the edge of the map.
+  aboard if it has a tenth more hands, and otherwise runs for the edge of the map. It never grapples its own ships together.
 * **The computer's peaceable ships** never seek a fight. Its rowing boats lie quiet, barely making way, and pull
   away from any of your ships or boats that comes near. Its trawlers work their fishing ground at a crawl, and
   run when you come near. Its fluyts hold their course on passage until you
@@ -550,16 +564,19 @@ afloat, wherever she lies.
 
 ### Towing
 
-* **Throwing a line.** With more than one ship, tap **Grapple** (**G**) and your ships near her are ringed: tap one to
-  throw her a tow line instead of grappling the enemy (tap the sea to leave it at the enemy). A label says what
+* **Throwing a line.** A tow line keeps two ships of a side at a distance, where the irons haul them together. Tap **Tow**
+  (**W**) and your other ships are ringed: tap one to throw her a line (tap the sea to put it off). A label says what
   will come of it this turn, as your courses stand: whether the line will reach, whether her hand needs another turn to get to the rail, or whether the
-  ships are too far apart or passing too fast (20 units and 20 units a second, as for the irons). The order stands, the
-  button showing **Tow**, until you tap it again, on either ship, to cast off.
+  ships are too far apart or passing too fast (20 units and 20 units a second, as for the irons). The order stands
+  until you tap **Tow** again, on either ship, to cast off. A ship may be towing one and grappling another.
 * **On the line.** It's made fast where the two ships lie nearest, and needs nobody to hold it: one hand throws it and goes back to his duties. Neither ship is the tower: each sails as you
   order, and the line pulls on both when it comes taut, the lighter giving more. While you plan, white hulls show where it will
   bring them. A ship drawn stern first drags far more than one drawn by the bow.
 * **Fending off.** Two ships on a line never ram or harm each other. Towed to the edge of the map, both get away together,
   once both are over it.
+* **Fouling the line.** Any other ship that sails into it bends it round her hull, and it drags on all three. It parts
+  under enough strain: a ship with some way on her breaks it easily, the heavier and faster the sooner, but a rowing boat
+  is stopped by it. The order stands, so a fresh line is thrown as soon as it will reach.
 * The computer doesn't tow.
 
 ### Sending hands across
