@@ -226,7 +226,7 @@ export class Game {
     // own to throw a line to.
     this.picking = null;
     this.foreseen = null; // where the tow lines will bring the planning captain's ships, as their courses stand (`foresee`)
-    this.sheetOf = null; // the sheet at the foot of the screen: { ships (the two it's about), boat }
+    this.sheetOf = null; // the sheet at the foot of the screen: { ships (the two it's about), boat, tow (one is to release the other) }
     // Each side's fleets: places for a flagship and the ships in line astern of her (`Line`s, some empty).
     this.lines = { player: [], enemy: [], neutral: [] };
     this.tabShips = { player: [], enemy: [], neutral: [] }; // each card's ships, in the order of its tabs
@@ -1679,7 +1679,11 @@ export class Game {
         const { d } = nearestOnHull(s, w.x, w.y);
         if (d < near && (d === 0 || targets.includes(s))) { near = d; to = s; }
       });
-      if (to && !targets.includes(to)) return true;
+      if (to && !targets.includes(to)) {
+        const why = this.picking.tow && this.#consorts(this.picking.from).includes(to) && this.#noTow(this.picking.from, to);
+        if (why) this.ui.notice(why, px, Math.max(170, py - 50), 'word'); // (clear of the words at the top)
+        return true;
+      }
       if (to && this.picking.mark) this.#mark(to);
       else if (to && this.picking.grapple) this.#orderGrapple(this.picking.from, to);
       else if (to && this.picking.tow) this.#orderTow(this.picking.from, to);
@@ -2206,28 +2210,28 @@ export class Game {
 
   /**
    * Tow: the captain is shown his own ships, to tap the one her hands are to throw a line to (a tap anywhere else puts it
-   * off). With one ordered already, or fast, it's cast off, whoever's order it was.
+   * off). With one in tow already, or a line ordered to her, he's asked whether to release her. A ship tows one and is
+   * towed by one, no more, so it's always plain whose line it is: only the ship towing lets go of it.
    */
   toggleTow() {
     const ship = this.planner;
     if (this.phase !== 'planning' || this.curtain || !ship?.alive || ship.robot) return;
-    const was = this.picking?.tow;
+    const was = this.picking?.tow || this.sheetOf?.tow;
     if (this.picking) this.#stopPicking();
-    if (was) return;
     this.#closeSheet();
-    const lines = this.#towLines(ship);
-    if (ship.orders.tow || lines.length) {
-      ship.orders.tow = null;
-      for (const t of lines) {
-        const o = t.other(ship);
-        if (o.orders.tow === ship) o.orders.tow = null;
-      }
-      this.#refreshPlan();
+    if (was || !this.#consorts(ship).length) return;
+    this.deck.close();
+    if (ship.orders.tow) {
+      this.#askRelease(ship, ship.orders.tow);
       return;
     }
-    const targets = this.#consorts(ship);
-    if (!targets.length) return;
-    this.deck.close();
+    const targets = this.#consorts(ship).filter((s) => !this.#noTow(ship, s));
+    if (!targets.length) {
+      const tower = this.#towerOf(ship);
+      const at = this.#project(ship.x, 0, ship.y);
+      this.ui.notice(tower ? `Towed by the ${tower.name}: only she can release her` : 'All your other ships are in tow', at.x, Math.max(130, at.y - 60), 'word');
+      return;
+    }
     this.picking = { from: ship, targets, tow: true };
     this.#frameCamera(false);
     this.idle = Infinity;
@@ -2236,6 +2240,37 @@ export class Game {
   /** The other ships of her side still fighting: those she might tow. */
   #consorts(ship) {
     return this.fleetOf(ship.team).filter((s) => s !== ship && s.alive);
+  }
+
+  /** The consort who has `ship` in tow, or is ordered to throw her a line; undefined if none. */
+  #towerOf(ship) {
+    return this.#consorts(ship).find((s) => s.orders.tow === ship);
+  }
+
+  /** Why `ship` may not take her consort `to` in tow, in a few words, or null if she may: it's she who tows `ship`, or another has her. */
+  #noTow(ship, to) {
+    const tower = this.#towerOf(to);
+    return to.orders.tow === ship ? `The ${to.name} is towing the ${ship.name}` : tower ? `Already towed by the ${tower.name}` : null;
+  }
+
+  /** Is `ship` to let go of `to`? Both are shown, on the sheet and on the map, the ship towing first, so there's no mistaking who's released. */
+  #askRelease(ship, to) {
+    const across = this.combat.tows.some((t) => t.joins(ship, to));
+    this.#openSheet([ship, to], {
+      question: `Release the ${to.name}?`,
+      counts: () => ['Towing', 'In tow'],
+      step: false,
+      note: () => (across ? 'The line is cast off as they sail.' : 'No line is across yet: none will be thrown.'),
+      buttons: [
+        { label: 'Keep her', cls: 'alt', act: () => this.#closeSheet() },
+        { label: 'Release', act: () => {
+          ship.orders.tow = null;
+          this.#closeSheet();
+        } },
+      ],
+    });
+    this.sheetOf.tow = true;
+    this.#frameCamera(false);
   }
 
   /** `from`'s hands are to throw a line to `to` as soon as it will reach, and hold it from turn to turn: not one hauled alongside too. */
@@ -2281,14 +2316,9 @@ export class Game {
     this.idle = Infinity;
   }
 
-  /** Whether he's choosing a ship from the map alone, the courses and arcs cleared away: to grapple, tow, fire on or send hands to. */
+  /** Whether he's choosing a ship from the map alone, the courses and arcs cleared away: to grapple, tow, fire on or send hands to; or whether to release one from her tow. */
   get #choosing() {
-    return !!this.picking;
-  }
-
-  /** The tow lines `ship` is on that nobody has ordered cast off. */
-  #towLines(ship) {
-    return this.combat.tows.filter((t) => t.other(ship) && this.#keeps(t));
+    return !!this.picking || !!this.sheetOf?.tow;
   }
 
   /** Whether a tow line will still be held as the ships sail. */
@@ -2545,12 +2575,14 @@ export class Game {
   /** Close the sheet, and put the ship in hand back on show. */
   #closeSheet() {
     if (!this.sheetOf) return;
+    const cleared = this.#choosing;
     this.sheetOf = null;
     this.ui.hideSheet();
     if (this.phase === 'planning' && this.planner && !this.curtain) {
       this.selected[this.planner.team] = this.planner;
       this.#take(this.planner, false);
       if (this.deck.isOpen) this.deck.show(this.planner.team);
+      if (cleared) this.#frameCamera(false);
     }
     this.idle = Infinity;
   }
@@ -2688,7 +2720,7 @@ export class Game {
     // Board or defend, and strike, are only shown while she's in a grapple.
     this.ui.setBoarding({
       grapple: !!orders.grapple || this.#heldBy(p).length > 0, hooked: orders.grapple ? orders.grappleTo?.name ?? null : null,
-      towable: this.#consorts(p).length > 0, tow: planning ? !!this.picking?.tow || !!p.orders.tow || this.#towLines(p).length > 0 : p.tied, board: !!orders.board, ending: planning ? endingOf(p) : null, enabled: can, sends: planning && this.#maySend(p), grappled: this.#grappled(p),
+      towable: this.#consorts(p).length > 0, tow: !!this.picking?.tow || !!orders.tow, towing: orders.tow?.name ?? null, towedBy: planning ? this.#towerOf(p)?.name ?? null : null, board: !!orders.board, ending: planning ? endingOf(p) : null, enabled: can, sends: planning && this.#maySend(p), grappled: this.#grappled(p),
       transfers: planning ? p.orders.transfers.reduce((k, t) => k + t.n, 0) : 0, picking: !!(this.picking?.send || this.picking?.boat),
       markable: this.#mayMark(p), marking: !!this.picking?.mark, marked: orders.target?.name ?? null,
     });
@@ -2716,7 +2748,7 @@ export class Game {
       box.maxY = Math.max(box.maxY, y + r);
     };
     // Every ship still in sight; choosing one to throw a line to, only those near enough, if any are; or one to fire on, only his enemies.
-    let choice = this.#choosing ? this.picking.targets : null;
+    let choice = this.#choosing ? this.picking?.targets ?? this.sheetOf.ships : null;
     if (this.picking?.tow || this.picking?.grapple) {
       const near = choice.filter((s) => !hullsApart(p, s, LINE_NOTED));
       if (near.length) choice = near;
@@ -3709,7 +3741,7 @@ export class Game {
       if (this.picking?.send) label('Tap a ship to send hands to', this.viewport.w / 2, 100);
       if (this.picking?.boat) label('Tap her new ship', this.viewport.w / 2, 100);
       if (this.picking?.tow || this.picking?.grapple) {
-        label(this.picking.tow ? 'Tap one of your ships to tow' : 'Tap a ship, or the sea for any enemy', this.viewport.w / 2, 100);
+        label(this.picking.tow ? `Tap a ship for the ${this.picking.from.name} to tow` : 'Tap a ship, or the sea for any enemy', this.viewport.w / 2, 100);
         for (const s of this.picking.targets) {
           if (this.#lineOutlook(this.picking.from, s, !!this.picking.grapple)?.good) reached.add(s);
         }
@@ -3717,8 +3749,9 @@ export class Game {
     }
     ctx.restore();
     const { from, targets = [], boat } = this.picking ?? {};
-    if (from && !boat && !targets.includes(from)) drawHullRing(ctx, cam, from, '#ffcf5a');
-    for (const s of [...targets, ...(this.sheetOf?.ships ?? [])]) if (!s.isBoat) drawHullRing(ctx, cam, s, reached.has(s) ? GOOD : null);
+    const giver = this.sheetOf?.tow ? this.sheetOf.ships[0] : !boat && !targets.includes(from) ? from : null; // whose order it is
+    if (giver) drawHullRing(ctx, cam, giver, '#ffcf5a');
+    for (const s of [...targets, ...(this.sheetOf?.ships ?? []).filter((o) => o !== giver)]) if (!s.isBoat) drawHullRing(ctx, cam, s, reached.has(s) ? GOOD : null);
   }
 
   /**

@@ -598,9 +598,12 @@ zone of their own to one side of the battle and are always sailed by the compute
   (**W**) and your other ships are outlined, in green if it will reach this turn: tap one to throw her a line (tap the sea
   to put it off). A dashed line runs from ship to ship for as long as the order waits. On the ship you have in hand, a label (for
   the irons too) says what will come of it this turn, as your courses stand: whether the line will reach, whether her hand needs another turn to get to the rail, or whether the
-  ships are too far apart or passing too fast (20 units and 20 units a second, as for the irons). The order stands
-  until you tap **Tow** again, on either ship, to cast off. A ship may be towing one and grappling another.
-* **On the line.** It's made fast where the two ships lie nearest, and needs nobody to hold it: one hand throws it and goes back to his duties. Neither ship is the tower: each sails as you
+  ships are too far apart or passing too fast (20 units and 20 units a second, as for the irons). A ship may be towing one and grappling another.
+* **One each way.** A ship may tow one other and be towed by one other, so you can string several together: the first tows
+  the second, the second the third.
+* **Releasing her.** The order stands until the ship that gave it takes it back: with her in hand the button reads **Release**, and
+  asks first, showing both ships and which will be let go. A ship in tow can't release herself.
+* **On the line.** It's made fast where the two ships lie nearest, and needs nobody to hold it: one hand throws it and goes back to his duties. The line itself favours neither ship: each sails as you
   order, and the line pulls on both when it comes taut, the lighter giving more. While you plan, white hulls show where it will
   bring them. A ship drawn stern first drags far more than one drawn by the bow.
 * **Fending off.** Two ships on a line never ram or harm each other. Towed to the edge of the map, both get away together,

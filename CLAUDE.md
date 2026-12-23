@@ -492,7 +492,7 @@ code is expected to match it.
 * **Tow lines** (`tow.js`, `TOW` in `config.js`; pictures in `towArt.js`) go between ships of one team, by the Tow button
   (`game.toggleTow`, shown only with a consort): it sets `picking.tow` (the courses cleared away, the sea darkened,
   each consort outlined, green if `#lineOutlook` says this turn's throw will reach), and a tap on one (`#orderTow`) gives
-  `orders.tow` (the ship), which stands like `grapple`. Pressed off on either ship, it clears both ships' orders for that line. A pair is never both
+  `orders.tow` (the ship), which stands like `grapple`. A ship tows at most one and is towed by at most one (`#towerOf`, `#noTow`: a consort already in tow, or towing her, isn't offered), so chains, even a ring, are allowed. Only the ship whose order it is lets go: her button reads **Release** and opens `#askRelease` (`sheetOf.tow`, which clears the map as choosing does). A pair is never both
   towed and grappled (the later order drops the other, and `#tow` casts off a line between ships with a link). `Combat.#tow` runs it after
   `boarding.update`: `#heaveLine` posts one hand (`ship.melee.line`, slot `TOW_HAND`, besides any grapplers; the irons' job and `throwTime`) and throws
   (`hindrance`) where the hulls lie nearest, making a `Tow` in `combat.tows` (event `tow`); it holds, with nobody at it, while either ship's

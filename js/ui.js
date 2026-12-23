@@ -600,13 +600,13 @@ export class UI {
   }
 
   /**
-   * The crew orders: grapple (`hooked`: the one ship her irons are for, if any), tow (only with a consort, `towable`; choosing one, ordered or on a line, `tow`), board or defend (only while she's in a grapple,
+   * The crew orders: grapple (`hooked`: the one ship her irons are for, if any), tow (only with a consort, `towable`; choosing one, ordered or on a line, `tow`; `towing` and `towedBy`: the names of the ships at the other ends), board or defend (only while she's in a grapple,
    * `grappled`), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
    * turn; `picking`: choosing the ship to send them to), and target (only where there's a choice of enemies, `markable`; `marked`:
    * the name of the one to be fired on first, if any; `marking`: choosing her). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
-  setBoarding({ grapple, hooked = null, towable = false, tow = false, board, ending = null, enabled, sends = enabled, grappled = true, transfers = 0, picking = false, markable = false, marking = false, marked = null }) {
+  setBoarding({ grapple, hooked = null, towable = false, tow = false, towing = null, towedBy = null, board, ending = null, enabled, sends = enabled, grappled = true, transfers = 0, picking = false, markable = false, marking = false, marked = null }) {
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled;
     this.surrenderBtn.disabled = !enabled;
@@ -638,7 +638,10 @@ export class UI {
     this.towBtn.classList.toggle('hidden', !towable && !tow);
     this.towBtn.classList.toggle('on', tow);
     this.towBtn.setAttribute('aria-pressed', String(tow));
-    const wt = tow ? 'Cast off the tow line (W)' : TOW_TITLE;
+    const ww = this.towBtn.querySelector('.order-word');
+    const wd = towing ? 'Release' : tow ? 'Tap ship' : 'Tow'; // a ship she's towing is hers alone to let go
+    if (ww.textContent !== wd) ww.textContent = wd;
+    const wt = towing ? `Towing the ${towing}: tap to release her (W)` : towedBy ? `${TOW_TITLE}. The ${towedBy} has her in tow` : TOW_TITLE;
     if (this.towBtn.title !== wt) this.towBtn.title = wt;
     this.boardBtn.classList.toggle('on', board);
     this.boardBtn.setAttribute('aria-pressed', String(board));
@@ -861,10 +864,10 @@ export class UI {
           const chip = el.querySelector(i ? '.ship-chip.b' : '.ship-chip.a');
           chip.querySelector('.chip-name').textContent = ship.name; // the players' own names: text, never markup
           const k = i ? nb : na;
-          // A number is her hands; an enemy's is [ours, hers], a fight.
-          chip.querySelector('b').textContent = Array.isArray(k) ? `⚔ ${k[0]} v ${k[1]}` : `👤 ${k}`;
+          // A number is her hands; an enemy's is [ours, hers], a fight; words are just that.
+          chip.querySelector('b').textContent = typeof k === 'string' ? k : Array.isArray(k) ? `⚔ ${k[0]} v ${k[1]}` : `👤 ${k}`;
           chip.dataset.team = ship.team;
-          const said = Array.isArray(k) ? `${k[0]} of ours against her ${k[1]}` : `${k} hands`;
+          const said = typeof k === 'string' ? k : Array.isArray(k) ? `${k[0]} of ours against her ${k[1]}` : `${k} hands`;
           chip.setAttribute('aria-label', `${ship.name}: ${said}${ship.zoom ? '. Show her condition' : ''}`);
           chip.disabled = !ship.zoom;
           chip.querySelector('i').hidden = !ship.zoom;
