@@ -611,7 +611,7 @@ code is expected to match it.
   orders. `beginPlanning` `prune`s each line (a lost flagship's place goes to the first ship astern that isn't a
   ship left to her captain). The fleet card (`deck.command`, `#moveToFleet`, `#dissolve`) is the condition panel's sub-view; the
   cards' tabs order a fleet's ships together (`tabShips`, `group`).
-* **Less martial ships** (the last three `HULLS`). A hull may be `open` (an open boat: `plan.open`, no hatch,
+* **Less martial ships** (the last four `HULLS`). A hull may be `open` (an open boat: `plan.open`, no hatch,
   grating, bowsprit, lantern or ensign, only a boat's pennant at her transom, thwarts drawn at her benches; `deckAt`,
   `#colours`, `drawLight`), `helm: false` (`plan.wheel` false), `pumps: 0`, `ports: 0` (no guns, however long she's
   built: `portsOf`), with her own `bench` length, `longest`, fixed `berths`, a deep `hold` (× her deck's area) and
@@ -619,7 +619,9 @@ code is expected to match it.
   (`shownDuties`). **Deck furniture** is a hull's
   `gear` (`plan.gear`, a list of `[piece, x, y, options]`), painted into her deck picture by `gearAt` from the kit in
   `deckGear.js` (`PIECES`), which every hull draws on; it's only for the look of her, and no rule reads it. The trawler
-  (bluff lines of her own, broad for her length) carries a fisherman's. Read `SHIP-ART.md` before drawing a ship or a
+  (bluff lines of her own, broad for her length) carries a fisherman's; the whaler
+  a dead whale (`over` her port rail, its body's place on deck in `lies`, so the check knows it), her try-works and casks of blubber,
+  her masts set wide apart so her sails leave it to be seen. She plays the `fishing` role. Read `SHIP-ART.md` before drawing a ship or a
   piece: a new piece always goes in the kit, `trial` until the owner passes it. A hull's `helmAt` (a
   share of her length, as a mast's `x`) and `pumpsAt` set her wheel and pumps where her masts leave room for them (the
   trawler's mizzen stands just forward of her binnacle, her pump to starboard beside it): no mast may stand over a
@@ -969,7 +971,9 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      away from a gunboat 9 times in 10 (a sloop always catches her, in about 10 turns), a trawler from a gunboat about
      half the time, a sloop 1 in 3 and a frigate 1 in 4 (30 duels each), and a fluyt from a sloop always and from a
      frigate 9 times in 10 (with the old escape zones the frigate ran her down, in about 40 turns); a gunboat can't
-     catch a fluyt. Two peaceable ships never fight, so such a battle is never decided;
+     catch a fluyt. A whaler (20 duels each) gets clear away from
+     a frigate 13 times, a brig 16, a sloop 19 and a gunboat 15, and hardly ever wins. A frigate laid alongside a neutral one, irons and boarders ordered,
+     has her 28 hands in two turns. Two peaceable ships never fight, so such a battle is never decided;
    * among a sea of islands (frigates, AI against AI, a chart a battle): a duel lasts about 25 turns, against about 26
      on open sea (in that harness) and 26 by one island, and about 1 in 18 is still undecided after 60 turns, as on
      open sea (1 in 14 there: two battered ships out of range). Before the way round (`navigate.js`) it was 29 turns

@@ -531,7 +531,7 @@ function cragAt(h, x, y) {
 /**
  * The bottom seen through the water: banded by depth like the soundings, more opaque the shallower. The bands break
  * at the draughts (`DRAUGHT`), so each line on the bank is where a class of ship takes the ground: the ships of the
- * line and frigates inside the first, the sloops, brigs, trawlers and fluyts the second, the gunboats, galleys and
+ * line and frigates inside the first, the sloops, brigs, trawlers, whalers and fluyts the second, the gunboats, galleys and
  * boats the last.
  */
 function water(depth, clear, bottom) {

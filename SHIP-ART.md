@@ -96,6 +96,7 @@ Small things must be drawn bigger than life to be made out: under 5 pixels acros
 | Long and round | Three bands along it: bright, middle, dark (`roll`); pale sawn ends | `spars` |
 | Soft and full | Tone by how far a pixel lies toward the sun from the middle, darker where it's drawn in | `tarpaulin` |
 | Heaped | A ragged outline, folds in dark lines, tone by the fold | `net` |
+| Bent (a whale) | A shape worked out along a curved spine, once, with only its light changing (`whale`) | `whale` |
 | Woven | Single pixels in a slanting mesh, the deck showing through | `trawl` |
 | Full of small things | Two near tones chequered, with a bright pixel here and there by `hash` | `fishbox` |
 
@@ -163,4 +164,7 @@ The same goes for anything else the owner accepts that another ship could use: a
 | Dressing the bomb ship: a wet cowhide, a powder tub, a big anchor cable, casks and a capstan | The owner kept only her shells: the rest had no purpose. Don't offer them again unless asked |
 | A pyramid of shells seen from straight above | It read as a solar panel. A pile only reads side on, so it stands upright like the men (`SHELLS`, with the shot piles in `fittingsOf`, `shipArt.js`), not in the kit |
 | A large thing in dark brown or red on deck | It reads as a pool of blood |
+| Two round pots side by side, dark inside a bright rim (the whaler's try-works) | They read as a pair of eyes. One has its lid on |
+| A row of casks evenly along the rail | It read as beads. They stand in threes |
+| A whale's flukes just forward of a mast | The sail hid them. They hang out in the open between two masts, and well beyond the rail |
 | A bright iron hoop as a cask's rim | It read as a broken ring. The rim is wood, with the hoop inside it |

@@ -33,7 +33,7 @@ const q = new URLSearchParams(location.search);
 relight(q.get('night') === '1' ? 'night' : 'day');
 const only = q.get('only')?.split(',');
 /** Options to show a piece with, where it can't do without. */
-const SHOWN = { trawl: { long: 0.6 }, pots: { cols: 2, rows: 2 } };
+const SHOWN = { trawl: { long: 0.6 }, pots: { cols: 2, rows: 2 }, cask: { blubber: q.get('blubber') === '1' } };
 
 /** A patch of deck with the piece in the middle of it, `d` screen pixels to a pixel of art, on a ship heading `heading`. */
 function patch(name, d, heading, man) {

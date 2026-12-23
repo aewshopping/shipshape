@@ -145,7 +145,7 @@ The game remembers it.
 **Choose** on the Muster for Battle screen opens the shipyard, where you choose every ship of both sides (in a
 two-player game, whoever sets up the battle chooses both). Tap a side's name at the top for its squadron: from one
 ship to sixteen with − and +, each side its own number (the Osprey, Merlin and more join the Kestrel; the Black Skua,
-Black Petrel and more the Black Gannet), or tap **Neutral** for up to sixteen civilian ships, trawlers and fluyts only.
+Black Petrel and more the Black Gannet), or tap **Neutral** for up to sixteen civilian ships: trawlers, whalers and fluyts only.
 **Make every ship** turns the whole squadron into one kind at once. Tap a
 ship for her card, then step through the hulls with ‹ and › (the arrows by her name step to the ship before or after
 her). Her picture, her bars against a frigate's (the gold mark; the Guns bar is the weight of one broadside and her
@@ -162,6 +162,7 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 | Bomb ship | 25 long, two square masts set well back, one mortar (medium or heavy), 24 hands | burns ships from far off (see **Mortar**); slow, and helpless close to |
 | Rowing boat | 7½ long, 4 oars, no guns, 6 hands (8 berths; 6 at her shortest) | an open boat: no pump, no helm, and sunk by a single ball |
 | Trawler | 19 long, a fore-and-aft ketch, no guns, 8 hands | a fishing boat: bluff and beamy, slow, and slow to gather way |
+| Whaler | 25 long, three square masts, no guns, 28 hands | a dead whale on her deck and a big crew: slow and harmless, but a prize for the hands in her |
 | Fluyt | 30 long, three short square masts, 4 light guns, 16 hands | a merchantman: the deepest hold for her size, but slow and few to defend her |
 
 * **Length.** Build her a gun port a side longer or shorter (a rowing bench, on a galley or gunboat; the bomb ship comes in one length): longer carries
@@ -475,8 +476,8 @@ afloat, wherever she lies.
   the beach, or through a skerry standing off the reef. While you plot her course, it turns gold from where she'd
   touch, or take the ground (below), with a cross there.
 * **The shallows.** The water over the bank is painted in bands that step at three depths, each where a kind of ship
-  takes the ground: the outermost line for ships of the line and frigates, the next for sloops, brigs, bomb ships, trawlers
-  and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship always draws her kind's
+  takes the ground: the outermost line for ships of the line and frigates, the next for sloops, brigs, bomb ships, trawlers,
+  whalers and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship always draws her kind's
   water, whatever she carries or has heaved over the side. While you plot a ship's course, a dashed gold line
   marks her own line round every bank and shoal in sight.
 * **Aground.** Over sand, she's brought up within about a turn, strained only if she ran on hard. The shallower the
@@ -573,20 +574,20 @@ afloat, wherever she lies.
   stands to repel. It strikes when lashed to you and badly outnumbered on its own deck. With every gun gone it runs you
   aboard if it has a tenth more hands, and otherwise runs for the edge of the map. It never grapples its own ships together.
 * **The computer's peaceable ships** never seek a fight. Its rowing boats lie quiet, barely making way, and pull
-  away from any of your ships or boats that comes near. Its trawlers work their fishing ground at a crawl, and
+  away from any of your ships or boats that comes near. Its trawlers and whalers work their fishing ground at a crawl, and
   run when you come near. Its fluyts hold their course on passage until you
   come within gunshot, then run. Running, each keeps out of your arcs and leans toward the nearest edge of the map; each still
   fires as she bears if she has guns, stands to repel boarders, and strikes like any other.
 
 ### Neutral ships
 
-Civilian trawlers and fluyts, neither blue nor red, that you can add from the shipyard. They fly a neutral's flag, start in a
+Civilian trawlers, whalers and fluyts, neither blue nor red, that you can add from the shipyard. They fly a neutral's flag, start in a
 zone of their own to one side of the battle and are always sailed by the computer, fishing or on passage across the field. Tap one for a word about her, and again for her condition panel. They play no part in who wins.
 
 * **They never fight.** No guns, no muskets, no repelling boarders. A neutral only runs from a side that has harmed her.
 * **Take one** by boarding: **Grapple** and tap her, then **Board**, or send hands with **Transfer**. As soon as one man of
   yours stands on her deck, however many her crew, she gives up, and **her crew join your side**: she's another ship of yours, her
-  own people working her.
+  own people working her. A whaler brings the most hands.
 * **In disguise.** She still flies her neutral flag, and the enemy takes her for a neutral and lets her be, until she
   does something hostile: fires a gun or musket at an enemy, throws her irons at one, boards or rams one. Then they
   know her. She starts holding her fire, so you choose the moment. (Another player isn't fooled so easily: his guns pass her by too, unless he marks her with **Target**.)

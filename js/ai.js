@@ -32,7 +32,7 @@
 // otherwise it scuttles her.
 //
 // A ship that is no man-of-war (her hull's `role`) goes about her own business instead (`SHY`): a boat lies quiet,
-// barely making way, and pulls away from any enemy ship or boat that comes near; a trawler works her fishing ground
+// barely making way, and pulls away from any enemy ship or boat that comes near; a trawler or whaler works her fishing ground
 // at a trawler's crawl, and runs when an enemy comes near (`FISH`); a merchantman holds her
 // course on passage until an enemy comes within gunshot. Running, each keeps out of the enemy's arcs and leans
 // toward the nearest edge of the map. None of
