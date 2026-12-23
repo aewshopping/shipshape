@@ -1476,8 +1476,9 @@ export class Shipboard {
 
   /**
    * The fire burns on for `dt` seconds, `wind` blowing (a unit vector in her own frame, or null): it spreads over her
-   * deck, takes hold of her canvas and masts, destroys the guns, pumps and wheel standing in it, and is the end of
-   * any man who can't get out of its way. What it destroys is told in a `burnt` notice.
+   * deck, takes hold of her canvas and masts, destroys the pumps and wheel standing in it, and is the end of
+   * any man who can't get out of its way. Her guns, of iron, come through it: they only want sound deck under their
+   * crews again. What it destroys is told in a `burnt` notice.
    */
   burn(dt, wind = null) {
     const F = this.blaze;
@@ -1503,12 +1504,6 @@ export class Shipboard {
         const c = F.cellAt(o.x, o.y);
         return c.lit && c.age >= FIRE.gear;
       };
-      for (const g of this.guns) {
-        if (!g.working || !hot(g)) continue;
-        Object.assign(g, { working: false, loaded: null, progress: 0 });
-        res.gunsLost++;
-        at = g;
-      }
       for (const p of this.pumps) {
         if (!p.working || !hot(p)) continue;
         Object.assign(p, { working: false, crew: 0, repair: 0 });

@@ -302,7 +302,7 @@ code is expected to match it.
   `mend`. It starts only from `burn` orders, blast debris and a burning ship within
   `FIRE.leap` (`Combat.#firesLeap`: a lit square at her rail lights the squares across from it as `Blaze.step` does those beside it, the readier the longer the two have lain together, `FIRE.beside`, and never while one passes the other faster than `FIRE.passing`; event `caught`) (`ignite`, `setAlight`). `Ship.step` runs `board.burn` each
   step: `Blaze.step` spreads it (`spread` a second a neighbour, `corner` for a diagonal one, leaned by `wind`, cut by `damped`, the
-  water in her hold), then gear on a burning square goes (`gear`), canvas and masts catch from the deck at their foot
+  water in her hold), then a pump or wheel on a burning square goes (`gear`; never her guns, the owner's choice, though nobody mans one on charred deck, and her deck furniture is painted in her planking, so it chars and comes back with it), canvas and masts catch from the deck at their foot
   (`#burnMast`, never set alight directly; a mast that falls by it, or alight, is `charred`: drawn black, with no canvas), and `#burnMen` deals with a man whose square is burning. `#fireSlots` makes
   the jobs: `firefighter`s (`#bucket`: to the rail nearest the fire they can reach, `fill`, back, and the water thrown the
   moment they're within `reach`, so nearly all their time goes in running), each slot made for a man already told off

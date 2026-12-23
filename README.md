@@ -363,9 +363,10 @@ near her, and a burning ship alongside.
   rail to the other's deck across from it, as if they were one deck. The danger builds the longer they lie together,
   over about a turn; a ship sailing past at more than 2 knots doesn't catch. Keep clear of a burning ship, whoever's
   she is.
-* **What it burns.** A gun, pump or wheel on a burning square is destroyed (pumps and wheel can be mended as usual).
-  Canvas catches from the deck below it and goes very quickly, and the mast after it: a mast burnt down is a mast
-  lost, with one jury mast to replace it, as if it had been shot away.
+* **What it burns.** A pump or wheel on a burning square is destroyed (and can be mended as usual). Guns come through
+  a fire, but nobody can work one until the deck about it is sound again. Canvas catches from the deck below it and
+  goes very quickly, and the mast after it: a mast burnt down is a mast lost, with one jury mast to replace it, as if
+  it had been shot away.
 * **Firefighters** drop everything but the helm to fight it: each runs to the side for a bucket of water and flings
   it on the flames, four to a square. They pick their way slowly over charred deck to get at it. Every hand turns to, however small the fire, unless she's about to founder: then
   the pumps and leaks come first. A full crew soon has a few fires out; a small one with several is in trouble,

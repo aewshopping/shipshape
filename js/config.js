@@ -642,7 +642,7 @@ export const FIRE = Object.freeze({
   reach: 2.3,           // units a bucketful is thrown
   smother: 3,           // seconds a man cut off from the water takes to beat a fire as much as a bucketful would
   scorch: 2.5,          // seconds a man stands on a burning square before it's the end of him, if he hasn't got off it
-  gear: 4,              // seconds a square must burn before a gun, pump or wheel on it is destroyed
+  gear: 4,              // seconds a square must burn before a pump or the wheel on it is destroyed (her guns come through a fire)
   sail: 0.3,            // chance a second that a burning square beneath her canvas, at its fiercest, sets light to it
   canvas: 5,            // seconds a mast's canvas burns, whole
   mastBySail: 0.09,     // share of a mast's life (as shot takes it, `hp`) its burning canvas takes a second...
