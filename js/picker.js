@@ -301,7 +301,7 @@ function notes(d, st, wind) {
     ? `${armed}. Pivots on the spot under oars; turns ${fast}° a turn at full speed.`
     : `${armed}. Turns ${Math.round(st.turnAtMinSpeed * DEG)}° a turn at her slowest, ${fast}° at full speed.`);
   if (st.sailSpeed && st.oarSpeed) out.push(`Under sail ${st.sailSpeed.toFixed(1)}, under oars ${st.oarSpeed.toFixed(1)}.`);
-  if (h.open) out.push('An open boat: no pump, so her hands bail, and no helm: she steers by her oars.');
+  if (h.open) out.push('An open boat: no pump, so her hands bail, and no helm: she steers by her oars. One hand can grapple a ship, and her crew never strike.');
   if (h.mortar) {
     out.push(d.mortar === 'medium'
       ? 'It throws a shell every turn, but the blast reaches half as far as a heavy one’s and lights fewer fires.'

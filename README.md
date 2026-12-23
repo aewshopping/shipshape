@@ -187,7 +187,10 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
   face it.
 * **The rowing boat** is steered by her oars, so she needs nobody at a helm, and has no pump: as soon as she ships
   water her bailers can bail with buckets, which keeps down a small leak but not a shot hole. The oars come first
-  in her crew orders, so put the bailers above them if she's filling.
+  in her crew orders, so put the bailers above them if she's filling. Her crew never strike: they fight on until the last
+  of them falls. One of them is enough to grapple a ship, leaving his oar to throw as she comes in reach, and the iron
+  then holds with nobody at it until you cast off. **Defend** or **Board** goes for a man alone in her too, her captain
+  included.
 
 ### One player or two
 
@@ -337,7 +340,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
   and answers no helm. Her people keep pumping, plugging leaks, mending and tending the wounded, but nothing else.
   Nobody fires on her, but the enemy can still take her: the first enemy on her deck takes her without a fight, and
-  her people go below as prisoners. Once struck, her colours stay down, even if her surgeons bring men round, and her
+  her people go below as prisoners. Until then you can send her people off to another of your ships, every last one of them
+  (see **Sending hands across**). Once struck, her colours stay down, even if her surgeons bring men round, and her
   own side may not send hands to her: only after the enemy has taken her can they try to win her back.
 * **Giving her up.** **Strike** in the crew orders offers three ways to do it, each needing a second tap, and none
   takes effect until the ships sail. **Strike colours** surrenders her. **Scuttle ship** sinks her with everyone on a
@@ -594,9 +598,10 @@ afloat, wherever she lies.
   that has struck: she has given her word, and can't be manned again until the enemy takes her. The sheet shows both
   ships' hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship
   keeps at least 5 hands, or one more than she'd strike at if that's more (one you've ordered burnt, only her
-  captain). A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
+  captain; a rowing boat, one man). A ship of yours that has struck can send everyone, her captain too, but only to a friend still
+  fighting. A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
   count. The order is carried out when you set sail; tap the same ship again to change or remove it. A ship can have
-  at most 3 parties away at once, and your side no more boats away than it has ships still fighting (boats already
+  at most 3 parties away at once, and your side no more boats away than it has ships still fighting, or struck with people aboard (boats already
   away when you lose a ship carry on).
 * **Getting there.** Within 6 units of her, they leap or climb across by ropes. Further off they take a boat, which pulls straight
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
@@ -614,7 +619,7 @@ afloat, wherever she lies.
   kill some of the men; chain shot seldom does much; grape kills men in her as on a deck. Men left alive when she
   sinks go onto a raft. An enemy ship that runs into a boat gets her men aboard: they board her and fight.
 * **The computer** sends hands to take a struck enemy, or to help a ship short of
-  hands, if it can spare them and no enemy ship is close by, and sends a boat lying to to the nearest of its ships with
+  hands, if it can spare them and no enemy ship is close by. A ship of its own that has struck sends her people to a friend near by. It sends a boat lying to to the nearest of its ships with
   berths free (or to take a struck enemy). It boards an enemy this way only when she's near and
   down to a dozen hands or fewer, and it can send two and a half times as many.
 

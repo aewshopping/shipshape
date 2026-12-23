@@ -370,10 +370,15 @@ code is expected to match it.
   `board.crew`, and counts of hands in the fight skip prisoners and rafts (`crewAlive` does). New events:
   `grapple`, `castOff`, `boarded`, `melee`, `captured` (with `freed`, and `possession` when she'd already struck),
   `yield`, `retaken`, `raft`, `rescued` (with `joined`), `tangle`, `struck` (`ordered`, struck to nobody).
+  **Rowing boats** (`dogged` on the hull, `ship.dogged`): her people never strike or yield while one of them lives (`ship.unyielding`,
+  `strikeAt` 0, her boarders never cut off), so anything new that makes ships strike must skip her. One hand (`GRAPPLE.dogged`) leaves his oar only once she's in
+  reach, and her irons hold with nobody at them (`madeFast`; one rope, `thwart`). The last man in her may board though he's her captain (`board.captainGoes`), and
+  with no room on her deck to stand back, each repels where he is.
   **Struck ships.** `ship.surrendered` (struck, not yet taken, not sinking): `Ship.step` still runs her
   `board.update` with `struck`, so her people pump, plug, mend and tend the wounded but man no guns or muskets;
   `Combat` never fires on her (`#orders` aims only at ships in the fight) and `#fate` still sinks her when her hold
-  fills. The first enemy who stands on her deck takes her without a fight (`#surrender`).
+  fills. The first enemy who stands on her deck takes her without a fight (`#surrender`). Until then she may send all her people, captain and all, to a
+  friend still fighting (`maySendTo`, `game.#commands`, her only order: `beginTurn` copies nothing else).
   **Transfers** (`TRANSFER` in `config.js`). `transferTerms(from, to)` says whether a ship may send hands to another
   (any ship afloat, `canReceive`; one the enemy holds, fighting or a prize, `heldAgainst`, is boarded, and the sheet
   warns and asks twice, a button's `confirm`), how many (each ship keeps `minCrewOf`, counting her side's men in the

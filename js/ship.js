@@ -50,6 +50,7 @@ export class Ship {
     /** Her guns are all in her bow (a galley or gunboat): both shot buttons choose theirs, as one. */
     this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);
+    if (this.dogged) Object.assign(this.board, { dogged: true, strikeAt: 0 });
     // His ship and her colours, wherever he is.
     for (const c of this.board.crew) {
       c.team = team;
@@ -110,6 +111,16 @@ export class Ship {
     if (this.sinking || this.escaped) return null;
     if (this.alive) return this.team;
     return this.captured && this.capturedBy ? this.capturedBy.team : null;
+  }
+
+  /** A rowing boat: her people never strike, but fight on to the last man (`dogged` on her hull). */
+  get dogged() {
+    return !!this.stats.hull?.dogged;
+  }
+
+  /** Whether she'll fight on however few are left: a rowing boat with one of her people, or a man of her side's in her, alive and free. */
+  get unyielding() {
+    return this.dogged && this.alive && (this.board.crewAlive > 0 || this.board.onDeck().some((c) => c.alive && c.team === this.team));
   }
 
   /**
@@ -416,7 +427,12 @@ export class Ship {
     this.along = 0;
     this.impact = 1;
     this.activeOrders = { ...this.activeOrders, port: false, starboard: false };
-    if (!this.alive) return;
+    if (!this.alive) {
+      // Struck, her people may still be sent off to a friend, and that's all.
+      this.activeOrders.transfers = this.surrendered ? this.orders.transfers : [];
+      this.orders.transfers = [];
+      return;
+    }
     // An order stands until it's cancelled: each gun fires as it's loaded, manned and bears.
     // Only the orders to strike her colours, or scuttle or burn her, are for this turn alone.
     this.activeOrders = { ...this.orders };

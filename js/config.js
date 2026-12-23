@@ -263,7 +263,8 @@ export const MORTAR = Object.freeze({
  * her masts; `decks`, where her quarterdeck ends and her forecastle begins (each a share of her length from her
  * middle) if not where the frigate's would, to keep their ladders clear of her guns and grating; `berths`, her fixed berths if not `SHIPYARD.berths`; `hold`, her hold against her deck's area (a
  * merchantman's is deep); `ballast`, the weight (in frigates) of what she carries low amidships besides her guns,
- * crew and spars (cargo, fish, ballast); `gear`, the furniture about her deck, only for looks (each `[piece, x, y, options]`,
+ * crew and spars (cargo, fish, ballast); `dogged`, a boat whose people never give up while one of them lives, and fight her
+ * to the last man: one hand throws her irons and nobody need hold them, and the last left in her may board an enemy; `gear`, the furniture about her deck, only for looks (each `[piece, x, y, options]`,
  * from the kit in deckGear.js); `canvas`, the
  * ramp of her sails if not her side's (`SAIL_RAMP`, sprites.js), as a fisherman's tanned; and `role`, what the computer
  * captain makes of her when she's no man-of-war: a `boat` lies quiet and pulls away from trouble, a `fishing` boat
@@ -327,7 +328,7 @@ export const HULLS = Object.freeze({
   // built to carry: a broad, deep hold under a narrow stern, a short rig and few hands, a gun or two against pirates.
   rowboat: Object.freeze({
     draught: 'shallow', name: 'Rowing boat', length: 7.5, beam: 2.6, masts: Object.freeze([]), rig: 'none', pumps: 0, oars: 4, bench: 1.5, longest: 1.6,
-    open: true, helm: false, berths: 2, flush: true, top: 1.5, role: 'boat',
+    open: true, helm: false, berths: 2, flush: true, top: 1.5, role: 'boat', dogged: true,
     lines: Object.freeze({ stern: -3.5, transom: 0.7, run: 2, beam: 1.3, shoulder: 0, stem: 4, fine: 1.4 }),
     start: Object.freeze({ crew: 6 }),
   }),
@@ -856,6 +857,7 @@ export const RAM = {
  */
 export const GRAPPLE = Object.freeze({
   crew: 4,              // hands who throw and hold the irons...
+  dogged: 1,            // ...a rowing boat has one stand up to throw, and makes it fast to a thwart: nobody need hold it...
   consort: 1,           // ...but to a ship of her own side one throws a line, and it's made fast: nobody need hold it
   ready: 28,            // hull to hull gap at which they run to the rail, ready to throw
   reach: 20,            // furthest gap the irons can be thrown across: nearly two beams, on long lines

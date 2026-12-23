@@ -606,11 +606,11 @@ export class UI {
    * the name of the one to be fired on first, if any; `marking`: choosing her). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
-  setBoarding({ grapple, hooked = null, towable = false, tow = false, board, ending = null, enabled, grappled = true, transfers = 0, picking = false, markable = false, marking = false, marked = null }) {
+  setBoarding({ grapple, hooked = null, towable = false, tow = false, board, ending = null, enabled, sends = enabled, grappled = true, transfers = 0, picking = false, markable = false, marking = false, marked = null }) {
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled;
     this.surrenderBtn.disabled = !enabled;
-    this.transferBtn.disabled = !enabled;
+    this.transferBtn.disabled = !sends;
     this.boardBtn.classList.toggle('hidden', !grappled);
     this.targetBtn.disabled = !enabled;
     this.targetBtn.classList.toggle('hidden', !markable);

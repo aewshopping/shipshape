@@ -838,7 +838,7 @@ function planBoarding(me, foe, fleet = [me, foe], prize = null) {
   const mine = muster(me).hands || me.board.crewAlive;
   const invaders = me.board.onDeck().filter((c) => up(c) && c.team !== me.team).length;
   // Struck alongside an enemy with his boarders beating her hands down: strike rather than see them all cut down.
-  const surrender = !!me.lash && invaders >= 4 && mine < invaders * 0.6;
+  const surrender = !me.dogged && !!me.lash && invaders >= 4 && mine < invaders * 0.6;
   // Lashed to another ship: it's her the boarding is about, an enemy before a friend.
   const beside = groupOf(me).filter((o) => o !== me && o.alive && o.side !== me.side);
   const lash = me.lash ? (me.lash.a === me ? me.lash.b : me.lash.a) : null;
@@ -960,10 +960,18 @@ const BOAT_BOARD = { hands: 12, near: 70, odds: 2.5 };
  * where no enemy ship lies close by her goal, and never a second party where
  * one of hers is already on its way (nor a boat beyond her side's share). An enemy still fighting is boarded this
  * way only when she's close and so short of hands that the party would carry
- * her outright (`BOAT_BOARD`).
+ * her outright (`BOAT_BOARD`). A ship that has struck sends as many of her people as there are berths for to the
+ * nearest consort close by.
  */
 export function planTransfers(me, ships, boarding) {
   me.orders.transfers = [];
+  if (me.surrendered) {
+    const near = (s) => Math.hypot(s.x - me.x, s.y - me.y);
+    const friend = ships.filter((s) => s.alive && s.side === me.team && !peril(s) && near(s) < GUNS.range && boarding.berthsFree(s) > 0).sort((a, b) => near(a) - near(b))[0];
+    const terms = friend && boarding.transferTerms(me, friend, 0, 0, 0, ships);
+    if (terms && !terms.why) me.orders.transfers = [{ to: friend, n: Math.min(terms.max, terms.room) }];
+    return;
+  }
   if (!me.alive) return;
   const role = roleOf(me);
   const enemies = ships.filter((s) => s.alive && s.side !== me.side);

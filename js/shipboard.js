@@ -212,6 +212,7 @@ export class Shipboard {
     // An open boat has no wheel: she's steered by her oars, and her captain takes a hand wherever he's wanted.
     this.captain = Object.assign(this.crew[0], { captain: true, job: plan.wheel ? 'helm' : 'idle' });
     this.captainMourned = false; // set once his fall has been reported
+    this.dogged = false;         // a rowing boat's people: the last of them goes for the enemy himself, captain or no
     this.others = [];            // every other ship's deck plan in the fight: their boarders may stand on ours
     this.duties = [...DUTIES];   // the captain's order of jobs for the hands, most urgent first
     this.assignTimer = 0;
@@ -246,6 +247,11 @@ export class Shipboard {
     let n = 0;
     for (const c of this.crew) if (c.alive && !c.prisoner && !c.raft) n++;
     return n;
+  }
+
+  /** Whether her captain in command may go over to an enemy: never, but from a rowing boat with nobody else left in the fight. */
+  get captainGoes() {
+    return this.dogged && this.crewAlive === 1;
   }
 
   /**
@@ -1177,6 +1183,8 @@ export class Shipboard {
       const open = this.plan.grid.filter((p) => Math.hypot(p.x - repel.x, p.y - repel.y) >= MELEE.stand);
       const taken = new Set();
       const mine = [];
+      // In a boat there's no standing back from them: each man lays in his oar and stands up where he is.
+      const tight = !open.length;
       for (const c of this.crew) {
         const key = c.alive && c.fight && !c.aboard ? c.task?.key : null;
         if (key?.startsWith('rp')) taken.add(Number(key.slice(2)));
@@ -1185,7 +1193,7 @@ export class Shipboard {
         .map((c) => ({ c, d: Math.min(...open.map((p) => Math.hypot(p.x - c.x, p.y - c.y))) }))
         .sort((u, v) => u.d - v.d);
       for (const { c } of hands) {
-        let best = null;
+        let best = tight ? { id: `h${c.id}`, x: c.x, y: c.y } : null;
         let bd = Infinity;
         for (const p of open) {
           if (taken.has(p.id)) continue;
@@ -1405,13 +1413,13 @@ export class Shipboard {
       }
     }
     // The nearest free hand takes each unfilled job; the captain in command stays aboard his
-    // ship, so he never joins a boarding party.
+    // ship, so he never joins a boarding party (unless he's the last man in a rowing boat).
     for (const t of chosen) {
       if (filled.has(t.key) || !free.length) continue;
       let best = -1;
       let bd = Infinity;
       free.forEach((c, i) => {
-        if ((c === this.captain && t.job === 'board') || !fits(c, t)) return;
+        if ((c === this.captain && t.job === 'board' && !this.captainGoes) || !fits(c, t)) return;
         const d = (c.x - t.x) ** 2 + (c.y - t.y) ** 2;
         if (d < bd) { bd = d; best = i; }
       });

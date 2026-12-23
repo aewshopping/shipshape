@@ -792,7 +792,7 @@ export class Combat {
         // Every ship of her side grappled with her strikes too: they stood or fell together.
         // With the enemy alongside or aboard, she is carried and her people made prisoner
         // (even by boarders whose own ship has gone down under them).
-        for (const [o, by] of muster(s).mates.map((m) => [m, this.boarding.captorOf(m)])) {
+        for (const [o, by] of muster(s).mates.filter((m) => !m.unyielding).map((m) => [m, this.boarding.captorOf(m)])) {
           if (by) this.boarding.carry(o, by, this.events);
           else {
             o.strike();
@@ -809,10 +809,11 @@ export class Combat {
   /**
    * Whether her side has too few hands left to fight her: on her own, `strikeAt` or fewer; grappled with others of her
    * side, no more than all their limits added together among them all. (Burning by her captain's order, she's meant to be
-   * left: she fights on while there's a man aboard.)
+   * left: she fights on while there's a man aboard.) A rowing boat never strikes while a man of hers lives.
    */
   #tooFew(s) {
     if (s.group?.some((o) => o.sinking && !o.rafted)) return false; // a ship of the group has just gone, and her people are on their way over
+    if (s.unyielding) return false;
     const m = muster(s);
     return m.hands <= m.least;
   }

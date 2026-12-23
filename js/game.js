@@ -6,7 +6,7 @@ import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
 import { Line, deployZones, layDefault, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
-import { canReceive, heldAgainst, matesOf } from './boarding.js';
+import { canReceive, heldAgainst, matesOf, maySendTo } from './boarding.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { foresee, settleWay } from './tow.js';
 import { Parted, drawForeseen, drawTow } from './towArt.js';
@@ -529,13 +529,13 @@ export class Game {
 
   /**
    * The ship whose course is plotted when `ship` is in hand: her fleet's
-   * flagship, or she herself; none if her own captain sails her alone.
+   * flagship, or she herself; none if her own captain sails her alone, or she has struck.
    */
   #helmFor(ship) {
     if (!ship) return null;
     const line = this.#lineOf(ship);
     if (line) return line.flag;
-    return ship.robot ? null : ship;
+    return ship.robot || !ship.alive ? null : ship;
   }
 
   /** Whether her captain plots her course himself: not one following a flagship, nor one her own captain sails. */
@@ -1405,7 +1405,10 @@ export class Game {
       // ships in turn, each knowing where the ones before her mean to go.
       const planned = new Set();
       for (const e of this.fleetOf('enemy')) {
-        if (!e.alive) continue;
+        if (!e.alive) {
+          planTransfers(e, this.ships, this.combat.boarding); // struck, she can still send her people off to a friend
+          continue;
+        }
         e.command = planEnemyMove(e, null, { ships: this.ships, planned, boats: this.combat.boarding.boats, island: this.island });
         planTransfers(e, this.ships, this.combat.boarding);
         planned.add(e);
@@ -1584,6 +1587,14 @@ export class Game {
     this.idle = Infinity;
   }
 
+  /**
+   * Whether `ship` is one the planning captain still has orders for: his, and fighting, or struck with people left aboard
+   * her, whom he may yet send off to a friend.
+   */
+  #commands(ship) {
+    return ship.team === this.planTeam && (ship.alive || (ship.surrendered && ship.board.crewAlive > 0));
+  }
+
   /** Whether a ship is hidden from the captain at the screen (the enemy's, while he deploys). */
   #unseen(ship) {
     return !!this.views[this.ships.indexOf(ship)]?.hidden;
@@ -1654,7 +1665,7 @@ export class Game {
     } else if (this.phase === 'planning' && hit === this.planner) {
       // Her own hull: a tap there plots as on open sea, unless the telescope follows another ship: then it swings to her.
       if (!this.rig.follow || this.rig.follow === hit) return false;
-    } else if (this.phase === 'planning' && hit.alive && hit.team === this.planTeam) {
+    } else if (this.phase === 'planning' && this.#commands(hit)) {
       this.#take(hit);
     } else {
       this.selected[hit.team] = hit;
@@ -1676,7 +1687,7 @@ export class Game {
     if (ship === this.#featured(team)) {
       this.deck.toggle(team);
     } else {
-      if ((this.phase === 'planning' || this.phase === 'deploy') && ship.alive && team === this.planTeam) this.#takeOne(ship);
+      if ((this.phase === 'planning' || this.phase === 'deploy') && this.#commands(ship)) this.#takeOne(ship);
       else this.selected[team] = ship;
       this.#showNames();
       if (this.deck.isOpen) this.deck.show(team);
@@ -1703,7 +1714,7 @@ export class Game {
     if (list.length < 2) return;
     const at = list.indexOf(this.#featured(this.deck.team));
     const ship = list[(at + by + list.length) % list.length];
-    if ((this.phase === 'planning' || this.phase === 'deploy') && ship.alive && ship.team === this.planTeam && !this.sheetOf) this.#takeOne(ship);
+    if ((this.phase === 'planning' || this.phase === 'deploy') && this.#commands(ship) && !this.sheetOf) this.#takeOne(ship);
     else this.selected[ship.team] = ship;
     this.picked = ship;
     this.ui.setSheetZoom(null);
@@ -1736,7 +1747,7 @@ export class Game {
       // Put his choice of shot, crew orders, ships left to their captains, fleets and any order to strike aside and
       // show his ships as they were, so the next captain can't read them off them; it's all applied as they sail.
       for (const p of this.fleetOf(this.planTeam)) {
-        if (!p.alive) continue;
+        if (!p.alive && !p.surrendered) continue;
         this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties], ending: endingOf(p), transfers: [...p.orders.transfers], heave: [...p.orders.heave], robot: p.robot, pressing: p.pressing });
         if (this.planQueue.length) {
           this.#restore(p, this.turnStart.get(p));
@@ -2065,11 +2076,11 @@ export class Game {
     this.#openSheet(null, {
       question: `Give up the ${p.name}?`,
       note: () => (given ? words[given]
-        : `Strike: the enemy may take her. Scuttle: ${p.ground ? 'aground here, she only settles, her people still aboard' : `she goes down, her crew${held ? ' and prisoners' : ''} saved on a raft`}. `
+        : `${p.dogged ? 'A boat’s crew never strike. ' : 'Strike: the enemy may take her. '}Scuttle: ${p.ground ? 'aground here, she only settles, her people still aboard' : `she goes down, her crew${held ? ' and prisoners' : ''} saved on a raft`}. `
           + `Burn: her crew fight on aboard while she burns${p.board.powder ? ', until her magazine blows, most likely in the third turn' : ' and sinks'}.`),
       stack: true,
       buttons: [
-        { label: '🏳️ Strike colours', cls: 'alt', confirm: () => 'Sure? Strike', act: give('surrender'), disabled: given === 'surrender' },
+        ...(p.dogged ? [] : [{ label: '🏳️ Strike colours', cls: 'alt', confirm: () => 'Sure? Strike', act: give('surrender'), disabled: given === 'surrender' }]),
         { label: '🌊 Scuttle ship', cls: 'alt', confirm: () => 'Sure? Scuttle', act: give('scuttle'), disabled: given === 'scuttle' },
         { label: '🔥 Burn ship', cls: 'alt', confirm: () => 'Sure? Burn', act: give('burn'), disabled: given === 'burn' || p.board.fired || p.settled },
         given ? { label: 'Belay that', act: give(null) } : { label: 'Fight on', act: () => this.#closeSheet() },
@@ -2275,16 +2286,16 @@ export class Game {
    * Transfer: tap the ship to send hands to (any afloat: one of her own side
    * to join her, one that has struck to take her, an enemy to board her), then
    * choose how many on the sheet. Pressed again while
-   * choosing, it's put off.
+   * choosing, it's put off. A ship that has struck may send everyone she has, but only to a friend still fighting.
    */
   startTransfer() {
-    if (this.phase !== 'planning' || this.curtain || !this.planner?.alive || this.planner.robot) return;
+    if (this.phase !== 'planning' || this.curtain || !this.#maySend(this.planner)) return;
     const was = this.picking?.send;
     if (this.picking) this.#stopPicking();
     if (was) return;
     this.#closeSheet();
     const from = this.planner;
-    const targets = this.ships.filter((s) => s !== from && canReceive(s, from.team) && !this.views[this.ships.indexOf(s)]?.gone);
+    const targets = this.ships.filter((s) => maySendTo(from, s) && !this.views[this.ships.indexOf(s)]?.gone);
     if (!targets.length) {
       const p = this.#project(from.x, 0, from.y);
       this.ui.notice('No ship to send hands to', p.x, p.y - 40, 'sails');
@@ -2294,6 +2305,11 @@ export class Game {
     this.picking = { from, targets, send: true };
     this.#frameCamera(false);
     this.idle = Infinity;
+  }
+
+  /** Whether the Transfer button is any use to `ship`: she's the planning captain's to order (not left to her own captain while she fights). */
+  #maySend(ship) {
+    return !!ship && this.#commands(ship) && !(ship.alive && ship.robot);
   }
 
   /** Done choosing a ship from the map, or put off. */
@@ -2331,7 +2347,7 @@ export class Game {
       this.ui.notice(why, at.x, at.y - 40, 'sails');
       return;
     }
-    const n = Math.max(terms.min, Math.min(terms.max, order?.n ?? (to.alive ? Math.min(5, terms.max) : terms.min)));
+    const n = Math.max(terms.min, Math.min(terms.max, order?.n ?? (!from.alive ? Math.min(terms.max, terms.room) : to.alive ? Math.min(5, terms.max) : terms.min)));
     const { warn, theirs } = this.#errand(to, team, 'boat');
     // Those she has no berths for stay in the boat beside her.
     const stay = (k) => Math.max(0, k - terms.room);
@@ -2599,7 +2615,7 @@ export class Game {
     // Board or defend, and strike, are only shown while she's in a grapple.
     this.ui.setBoarding({
       grapple: !!orders.grapple || this.#heldBy(p).length > 0, hooked: orders.grapple ? orders.grappleTo?.name ?? null : null,
-      towable: this.#consorts(p).length > 0, tow: planning ? !!this.picking?.tow || !!p.orders.tow || this.#towLines(p).length > 0 : p.tied, board: !!orders.board, ending: planning ? endingOf(p) : null, enabled: can, grappled: this.#grappled(p),
+      towable: this.#consorts(p).length > 0, tow: planning ? !!this.picking?.tow || !!p.orders.tow || this.#towLines(p).length > 0 : p.tied, board: !!orders.board, ending: planning ? endingOf(p) : null, enabled: can, sends: planning && this.#maySend(p), grappled: this.#grappled(p),
       transfers: planning ? p.orders.transfers.reduce((k, t) => k + t.n, 0) : 0, picking: !!(this.picking?.send || this.picking?.boat),
       markable: this.#mayMark(p), marking: !!this.picking?.mark, marked: orders.target?.name ?? null,
     });
