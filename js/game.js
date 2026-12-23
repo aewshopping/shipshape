@@ -2095,13 +2095,6 @@ export class Game {
     this.#stopPicking();
   }
 
-  /** Whose guns an order given the ship in hand goes to: her own, or, from a flagship, those of her whole fleet (but for ships left to their captains). */
-  #gunners() {
-    const p = this.planner;
-    const line = this.#lineOf(p);
-    return (line?.flag === p ? line.members : [p]).filter((s) => s.alive && !s.robot);
-  }
-
   /** Whether the ship in hand may be given a mark: she has guns, and there's more than one enemy to choose from. */
   #mayMark(ship) {
     return ship.board.guns.length > 0 && this.#foesOf(ship).length > 1;
@@ -2130,9 +2123,9 @@ export class Game {
     this.idle = Infinity;
   }
 
-  /** The guns of the ship in hand (or her fleet) are to take `foe` before any other, or (null) whoever they bear on. */
+  /** The guns of the ship in hand, and hers alone, fleet or no, are to take `foe` before any other, or (null) whoever they bear on. */
   #mark(foe) {
-    for (const s of this.#gunners()) s.orders.target = foe;
+    this.planner.orders.target = foe;
     if (this.picking) this.#stopPicking();
     this.idle = Infinity;
   }
@@ -3432,7 +3425,7 @@ export class Game {
         beside('Casting off', cam.toScreen(t.a.x, t.a.y), cam.toScreen(t.b.x, t.b.y));
       }
       // Choosing whom to throw it to: what would come of it, under each that comes near.
-      if (this.picking?.mark) label(this.#gunners().length > 1 ? "Tap your fleet's first target" : 'Tap an enemy to fire on first', this.viewport.w / 2, 100);
+      if (this.picking?.mark) label('Tap an enemy to fire on first', this.viewport.w / 2, 100);
       if (this.picking?.tow) {
         label('Tap one of your ships to tow', this.viewport.w / 2, 100);
         for (const s of this.picking.targets) {

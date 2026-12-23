@@ -241,7 +241,7 @@ code is expected to match it.
   `ui.toggleOrderSet`).
   `ship.orders.target` (an enemy, or null) stands too: `#firstOf` puts her at the head of the ships her guns try, and
   `mortarMark` lays on her if it can. The player gives it by the Target button (`toggleTarget`, `picking.mark`, the map cleared
-  as for a tow, `#choosing`, then `#mark`; a flagship's goes to her fleet, `#gunners`), shown only with two or more enemies (`#mayMark`); a plain
+  as for a tow, `#choosing`, then `#mark`), for the ship in hand alone, never her fleet (the owner's choice), shown only with two or more enemies (`#mayMark`); a plain
   tap on an enemy only ever puts her on her card, by the owner's choice. The AI marks nobody.
   In a fleet, `Combat.#sightFoes` sets `ship.foes` (enemies in the fight, nearest first; `ship.foe` the first),
   `#orders` fires at the first that a gun bears on, and `#fouled` holds fire while a ship that isn't an enemy in

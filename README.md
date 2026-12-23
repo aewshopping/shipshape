@@ -209,10 +209,10 @@ bow guns) and what she carries change as you go. A bigger squadron gets a bigger
 * **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
   the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
   only a guess.
-* **Marking a target.** With more than one enemy in the fight, tap **Target** (**M**) among the crew orders and then an enemy:
-  the guns of the ship in hand (or of her whole fleet, if she's its flagship) take her before any other they bear on,
-  and fire at the rest as usual when they don't. A gold cross marks her until she's out of the fight, or you tap
-  **Target** again to fire at will. It's never needed.
+* **Marking a target.** With more than one enemy in the fight, tap **Target** (**M**) among the crew orders and then
+  an enemy: the guns of the ship in hand take her before any other they bear on, and fire at the rest as usual when
+  they don't. A gold cross marks her until she's out of the fight, or you tap **Target** again to fire at will. Each
+  ship has a target of her own, in a fleet too. It's never needed.
 * **Mind your friends.** A gun fires at the nearest enemy it bears on, or the one you've marked, but never with a ship of its own side (or one
   out of the fight) in or near its line of fire.
 * **Gun crews.** Each medium gun (a 12-pounder) is served by two hands and reloads in 7 seconds, a little over two
