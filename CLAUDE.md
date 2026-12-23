@@ -201,8 +201,8 @@ code is expected to match it.
   age of sail and of any length (a few of them jokes), British for the player's side and French for the enemy's,
   from shuffled pools so few repeat. `#setupBattle` names the captain of each side's first ship for its admiral
   (`admiralOf`) and marks them both `admiral`: he has a look of his own (`ADMIRAL` in `crewArt.js`), and she flies his
-  broad pennant beside her own (`BROAD_PENNANT`, down with the mast) and his flag at her starboard quarter (an open boat
-  too), `admiralIn` in `shipArt.js`, until she's struck or taken. A kill is credited in
+  broad pennant beside her own (`BROAD_PENNANT`, down with the mast) and his flag at her starboard quarter (an open boat's
+  from the middle of her transom, in place of her pennant), `admiralIn` in `shipArt.js`, until she's struck or taken. A kill is credited in
   `Shipboard.#kill` to the men in `board.blame`, set around a hit (`#blamed`) from the shot's `by`: a ball carries
   its gun's crew (`gunCrew`, queued with the broadside in `combat.js`), a musket ball its marksman, a melee its winner.
   Each enemy among them gets `kills++`, whether or not the fallen man is later brought round.
@@ -667,7 +667,7 @@ code is expected to match it.
   type's crew as built (`stats.standardCrew`), and it's set against `muster(s).hands` (`boarding.js`, her side's in all the ships grappled with her; alone, `handsAtHome`: her side's men
   standing on her deck, and her own on a ship she's lashed to; never those in a boat or on another deck). Names are the players' own
   text: set them with `textContent`, never as markup. The battle report is `report.js` (`showReport`, a panel of
-  pictures, not sentences: each ship painted by her own view's `ShipArt`, bars, the `HEROES` with the most kills and men revived together), shown what
+  pictures, not sentences: each ship painted by her own view's `ShipArt`, bars, the `HEROES` with the most kills and men revived together, equals by name), shown what
   `game.#report` gathers (`#verdict`, `#fateOf`, `dismounted`, the guns `#tellTurn` counts over the battle). New settings belong in
   `game.settings` and that screen.
 * **Night** (`settings.weather`). Night is the day's art under a moonlit palette, not new art: `NIGHT` in

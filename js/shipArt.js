@@ -514,11 +514,16 @@ export class ShipArt {
     return [Math.round(K.ensign[0] * U) - ENSIGN.w + 1, Math.round(K.ensign[1] * U) - ENSIGN.h + 1];
   }
 
-  /** An admiral's flag on its staff at her starboard quarter, its picture in row `row` of the colours' sheet (his side's, or its shadow). */
+  /**
+   * An admiral's flag on its staff at her starboard quarter, its picture in row `row` of the colours' sheet (his side's,
+   * or its shadow). A boat is too narrow aft for that: there it flies from the middle of her transom,
+   * in place of her pennant.
+   */
   #admiralsFlag(ctx, ship, K, row) {
     const F = ART.colours;
     const f = this.#flagFrame(ship, 2);
-    ctx.drawImage(F.atlas, F.flagX + f * ENSIGN.w, row, ENSIGN.w, ENSIGN.h, Math.round(K.ensign[0] * U) - ENSIGN.w + 1, Math.round(-K.ensign[1] * U), ENSIGN.w, ENSIGN.h);
+    const [x, y] = ship.plan.open ? [Math.round(ship.plan.lines.stern * U) + 2, -4] : [Math.round(K.ensign[0] * U), Math.round(-K.ensign[1] * U)];
+    ctx.drawImage(F.atlas, F.flagX + f * ENSIGN.w, row, ENSIGN.w, ENSIGN.h, x - ENSIGN.w + 1, y, ENSIGN.w, ENSIGN.h);
   }
 
   /**
@@ -534,6 +539,7 @@ export class ShipArt {
     const admiral = admiralIn(ship);
     if (admiral) this.#admiralsFlag(ctx, ship, K, row);
     if (ship.plan.open) {
+      if (admiral) return;
       const f = this.#flagFrame(ship) % BOAT_PENNANT.frames;
       ctx.drawImage(F.atlas, F.boatX + f * BOAT_PENNANT.w, row, BOAT_PENNANT.w, BOAT_PENNANT.h, Math.round(ship.plan.lines.stern * U) - BOAT_PENNANT.w + 1, -1, BOAT_PENNANT.w, BOAT_PENNANT.h);
       return;
@@ -967,7 +973,7 @@ export class ShipArt {
     const a = phase == null ? 0 : OARS.sweep * Math.cos(phase * Math.PI * 2);
     const n = Math.max(1, Math.round(d));
     for (const c of b.crew) {
-      if (!c.alive || c.job !== 'rower' || !c.atPost || c.aboard) continue;
+      if (!c.alive || c.job !== 'rower' || !c.atPost || !c.task || c.aboard || c.raft) continue; // (a man on a raft has left his oar)
       const bench = c.task.target;
       const rail = b.plan.halfWidth(bench.x);
       for (const side of bench.isScull ? [-1, 1] : [Math.sign(bench.y)]) {

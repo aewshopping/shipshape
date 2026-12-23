@@ -1981,9 +1981,10 @@ export class Game {
         };
       }),
     });
-    // Those who did most: a man brought round counts as much as an enemy felled.
+    // Those who did most, however little that was: a man brought round counts as much as an enemy felled, and equals
+    // go by name. Neutrals who joined neither side are left out.
     const did = (c) => c.kills + c.revived;
-    const heroes = men.filter((c) => did(c) > 0).sort((a, b) => did(b) - did(a) || b.kills - a.kills || Number(b.alive) - Number(a.alive)).slice(0, HEROES);
+    const heroes = men.filter((c) => c.team !== 'neutral').sort((a, b) => did(b) - did(a) || b.kills - a.kills || a.name.localeCompare(b.name)).slice(0, HEROES);
     const score = this.mode === 'two' ? ` · Score ${this.score.player}–${this.score.enemy}` : '';
     return {
       ...this.#verdict(victor),
