@@ -289,7 +289,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   and fighting strength; when he falls ("Captain killed!", "Helm unmanned!") the nearest hand runs to the wheel,
   which takes a second or two. Put the helm low in the crew orders and, when hands run short, nobody steers her: the
   captain works wherever he's needed, like any hand (but never joins a boarding party). A captain whose own ship is lost
-  is a captain still in the ship that takes him in: he works as one of her hands, and if hers is dead, or falls, he takes command and the wheel. A ball or a ram can smash the
+  is a captain still in the ship that takes him in: he works as one of her hands, at any job, boarding too, and if hers is dead, or falls, he takes command and the wheel. A ball or a ram can smash the
   wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn. While it's down as you plan, you
   can choose only her speed.
 * **Surgeons.** A spare hand kneels by each of the fallen on her deck and works on him for 6 seconds (two turns).
@@ -525,7 +525,7 @@ afloat, wherever she lies.
   to keep her from striking, and up to 3 more. You needn't order it.
 
   If a ship of the group sinks, her people go of themselves to the nearest friend in it, as many as she has berths for, then
-  to the next: across the rail if they can get there in time, else they swim. Hers aboard an enemy fight on there, as that
+  to the next: across the rail if they can get there in time, else they swim, and go on swimming while you plan. Hers aboard an enemy fight on there, as that
   friend's men. Only those with no berth to go to are left to a raft.
 * **Crossing.** Within 2½ units, the boarding party leaps across where the hulls are nearest. Further off, up to 10 units,
   they go to the grappling ropes and climb across, hanging beneath by hands and heels, one behind another. How

@@ -3278,6 +3278,7 @@ export class Game {
     for (const q of this.parted) q.update(sdt);
     if (this.parted.length) this.parted = this.parted.filter((q) => !q.done);
     this.fireworks.step(sdt, this.ships.filter((s) => !s.escaped), (s) => !this.#unseen(s));
+    if (!moving) this.combat.boarding.swimOn(sdt); // those in the water swim on while the captains plan
     this.overboard.step(sdt, this.combat.boarding.rafts);
     if (this.phase !== 'title') this.#crackle(dt);
 

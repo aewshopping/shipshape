@@ -225,14 +225,14 @@ export class Shipboard {
   }
 
   /**
-   * Her captain fallen, any other captain aboard (one whose own ship was lost) takes command of her: the nearest to the
-   * wheel. He keeps it, too, should the first be brought round, who's then the one standing ready.
+   * Her captain fallen, any other captain among her crew (one whose own ship was lost) takes command of her: the nearest to the
+   * wheel, or failing any aboard her, one away boarding, who makes for home (boarding.js). He keeps it, too, should the first be brought round, who's then the one standing ready.
    */
   succeed() {
-    const here = (c) => c.alive && !c.prisoner && !c.raft;
+    const here = (c) => c.alive && !c.prisoner && !c.raft && this.crew.includes(c);
     if (here(this.captain)) return;
     const off = (c) => (c.crossing || c.aboard ? 1e3 : 0) + Math.hypot(c.x - this.helm.x, c.y);
-    const next = this.crew.filter((c) => c.captain && c.team === this.captain.team && here(c)).sort((a, b) => off(a) - off(b))[0];
+    const next = this.crew.filter((c) => c !== this.captain && c.captain && c.team === this.captain.team && here(c)).sort((a, b) => off(a) - off(b))[0];
     if (!next) return;
     this.captain = next;
     this.captainMourned = false;
@@ -1404,14 +1404,14 @@ export class Shipboard {
         free.push(c);
       }
     }
-    // The nearest free hand takes each unfilled job; a captain stays aboard his
-    // own ship, so he never joins a boarding party.
+    // The nearest free hand takes each unfilled job; the captain in command stays aboard his
+    // ship, so he never joins a boarding party.
     for (const t of chosen) {
       if (filled.has(t.key) || !free.length) continue;
       let best = -1;
       let bd = Infinity;
       free.forEach((c, i) => {
-        if ((c.captain && t.job === 'board') || !fits(c, t)) return;
+        if ((c === this.captain && t.job === 'board') || !fits(c, t)) return;
         const d = (c.x - t.x) ** 2 + (c.y - t.y) ** 2;
         if (d < bd) { bd = d; best = i; }
       });

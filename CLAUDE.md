@@ -81,10 +81,10 @@ code is expected to match it.
   courses straight ahead, so the fan, ghost, fleet and AI all show and sail that; `#assign` ranks its slot by its place. If it's wanted, the captain (`board.captain`, the first of
   her crew, `c.captain`) takes it whenever he's free; else whoever had it keeps it, else the nearest hand is pulled
   off whatever he was doing. The captain is one of the hands `#assign` shares out (in `crewByDuty` at
-  whatever he's doing), but never takes a boarding party's slot, and never goes in a transfer.
+  whatever he's doing), but in command he never takes a boarding party's slot, nor goes in a transfer.
   **More than one captain.** `c.captain` is a man's rank, kept for good, whatever ship he signs on with; `board.captain` is the one in command. `board.succeed()` (each step, and as a captain signs on)
-  gives a ship whose captain is dead to another of her side aboard, who keeps it even if the first is brought round. Until then the second works as a hand (so test `c === board.captain` for the man in command,
-  `c.captain` for any), never boards an enemy, may go to a friend (`maySend`; first of all to one with no captain living) or in a prize crew, whose master he then is. A captain further than `HELM.relief` from
+  gives a ship whose captain is dead to another of her side aboard, who keeps it even if the first is brought round. Until then the second works as a hand at any job, boarding too (so test `c === board.captain` for the man in command,
+  `c.captain` for any), and may be sent anywhere (`maySend`; first of all to a friend with no captain living) or go in a prize crew, whose master he then is. If he comes to the command while he's on an enemy's deck, `#boarders` recalls him. A captain further than `HELM.relief` from
   the wheel leaves whoever's at it, or nearer, to steer till he's there (task `relief`), so she's never left unsteered by a change of captains. Kept above the pumps
   by the captain, the helm stays there when she founders (`#foundering`). `HELM` in `config.js` places the wheel.
   `Combat` emits `captain` when he falls and `helm` whenever the wheel is left unmanned (`wrecked` when it's shot away).
@@ -338,7 +338,7 @@ code is expected to match it.
   `Blast`, whose pieces are the ship's own picture broken in two. `lab/fire.html` is a bench on the same rules and
   pictures: use it to tune them.
 * **Going over the side** (`overboard.js`): on a `raft` event her people (already on the raft by the rules) are drawn
-  running to the rail, leaping and swimming to it; `drawRaft` leaves out those still `coming`. Only for show.
+  running to the rail, leaping and swimming to it; `drawRaft` leaves out those still `coming`. Only for show (but men swimming to a friend are where the rules have them).
 * **Bailers** (`BAIL`, duty `bailers`, below the muskets and the swabbers): a duty like any other, with no rule that
   calls all hands to it. `board.bailOn` from over `BAIL.from` full (a trace) until below `BAIL.until`; `#assign` then offers a place for every man (`#bailSpots`, along
   both rails from her middle, then rows further in, each its own target); each man there adds his fitness to `board.bailers`
@@ -509,13 +509,14 @@ code is expected to match it.
   `orders.grapple` alone is any enemy in reach; `orders.grappleTo` names the one ship, friend or enemy, the irons are for (`#wants`), cleared in `beginPlanning` once she's lost. Between consorts (`GRAPPLE.consort`) one hand throws, nobody holds, hulls part with no blow, and
   either ship's button casts off (`game.#heldBy`). The AI counts by `muster` but never sets `grappleTo` or `tow` (the owner's choice: it shouldn't be too clever with them).
 * **Friends who part** (`#share`, from `#gather`). A link once `crossable` is `joined` until it's gone, so a swinging hull never splits a group. When a side's mates of the step before
-  fall into different groups, any part short of its need is sent men by those with most over (`#handOver`: `TRANSFER.spare` beyond the need if they can be spared; all hands but a captain, idlers and those nearest the
+  fall into different groups, any part short of its need is sent men by those with most over (`#handOver`: `TRANSFER.spare` beyond the need if they can be spared; all hands but the captain in command, idlers and those nearest the
   rail first, berths or no), or none if there aren't enough for her. They're reckoned aboard her at once (`#goOver` with a crossing that `run`s for the rail, then leaps or is `hauled` over; `joins`), before
   `#tooFew` counts; event `shared`. So parting alone never makes a ship strike (but men left behind on an enemy's deck count for neither).
 * **A ship lost among friends** (`#shelter` in `boarding.js`, called by `abandon`, for either side alike). Boarders on her deck go home; her own people sign on (`#signOn`, at once, so the berths they take are counted)
   with the nearest friend in her group, nearest the rail first, up to `berthsFree`, then the next; hers already on a friend's deck join her there; hers on an enemy's deck get what berths are left with the friend
   nearest that deck and fight on (`c.pressOn`: not recalled by her standing Defend till nobody's left to fight or she orders Board). The rest on deck go to the raft. `#quit` sends each by a `run` crossing if the way's open and the rail
-  within `TRANSFER.leaveBy`, else a `swim` one: only a clock (`time`) by the rules, shown by `overboard.js` (`swim`, `#round` for the hulls in the way). Event `sheltered` (`to`, `swam`). `Combat.#tooFew` waits a step while a
+  within `TRANSFER.leaveBy`, else a `swim` one: `#swim` carries him through the water (`at`, in the world), round the hulls in his way (`wayRound`), to her side wherever she's got to, however long it takes, and `overboard.js` only draws him there.
+  He swims on between turns too: `game.frame` calls `boarding.swimOn` whenever the ships lie still (the one part of the rules that runs while the captains plan; a headless run needn't call it). If she goes down first, he turns for the next friend or the raft. Event `sheltered` (`to`, `swam`). `Combat.#tooFew` waits a step while a
   ship of the group has sunk and isn't yet left (`rafted`), so her friend is judged with her people in. A ship blown up has no group left: her survivors are all on the raft.
 * **Choosing a ship from the map** (`game.picking`: `grapple`, `tow`, `mark`, `send` or `boat`; `#choosing`) works alike for every order: courses, ghosts, arcs and water bars cleared away, the sea darkened, each ship he may
   choose outlined close about her hull (`drawHullRing`, still, never pulsing; green if a line will reach her) and the one giving the order in gold. `#tapShip` goes by the nearest hull (`nearestOnHull`), not the

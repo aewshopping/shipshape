@@ -971,10 +971,15 @@ export const TRANSFER = Object.freeze({
   hauled: 2.5,          // seconds at most it takes to haul one over on a line, if she's drawn too far off to leap
   // A ship going down among friends grappled with her, her people make for them (`#shelter`, boarding.js):
   leaveBy: 3,           // seconds' run from the rail nearest her friend, at most: any further off, a man jumps and swims
-  swimReady: 3,         // seconds it takes him to jump, and to be got up her side
-  swimSpeed: 5,         // units / second he swims
-  swimRound: 30,        // units further he has to go when another hull lies between
-  swimMost: 9,          // seconds, at the longest, before he's aboard
+  toRail: 7,            // deck units / second he runs for the side to jump
+  air: 0.6,             // seconds he's in the air,
+  leapOut: 2.6,         // and units out from her side he comes down
+  overWithin: 0.85,     // seconds over which they jump, one after another
+  swimSpeed: 5,         // units / second he swims, and as much more as his friend draws away from him,
+  swimWithin: 8,        // or faster, if that wouldn't bring him to her in about so many seconds: he always gets there
+  swimUp: 0.8,          // seconds to be got up her side
+  swimOver: 6,          // seconds after a ship begins to go down that he can swim straight over her
+  swimSkirt: 40,        // seconds he'll go round the hulls in his way before he makes straight for her
   boatSpeed: 20,        // units / second: 10 knots, under oars
   boatAccel: 30,        // units / second each second: they bend to the oars at once
   boatTurn: 4,          // radians / second the boat can turn: she spins on her own length
