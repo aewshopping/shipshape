@@ -1,7 +1,7 @@
 // A jungle mainland's look: palms along the beach, trees behind it closing into one unbroken roof of leaves inland, streams coming
 // down to the sea, mangroves standing in the shallows of the lagoons, and granite points and bald granite domes (granite.js). Painted
-// with the land painter's own tools (`LOOKS` in land.js) from a coast's recipe (coast.js). On trial: no map has it till the owner has
-// passed each piece close up (lab/jungle.html).
+// with the land painter's own tools (`LOOKS` in land.js) from a coast's recipe (coast.js). The
+// owner has passed it all, piece by piece (lab/jungle.html), but no map has it yet.
 
 import { ART_UNIT as U, hash } from './pixels.js';
 import { fbm } from './chart.js';
@@ -33,10 +33,6 @@ let kit = null, roof = null, under = null, leas = new Map();
 onRelight(() => { kit = roof = under = null; leas = new Map(); });
 
 // ---------------------------------------------------------------- the crowns
-/** Which canopy it has: 0 the tropics' heaped crowns, or one of `CANOPIES`: 3, all sorts, is the one the owner likes; the rest go once it's passed with the trees sparse too. */
-let canopy = 3;
-export function tryCanopy(k) { canopy = k; kit = roof = null; }
-
 /**
  * A crown `r` units across standing `hc` high, seen a little from the south, on a bare trunk if it has one: `edge(a)` is how far out it reaches in
  * the direction `a` (against `r`), and `fill(put, R, h)` paints it, `put(x, y, ramp, tone)` a pixel of it from its middle. Its shadow is its own shape.
@@ -127,60 +123,42 @@ function fronds({ r, hc, seed, ramp, trunk }) {
   } });
 }
 
-/** The canopies on trial: ten trees each, `trunk` whether they stand on one, `big` the giants that stand up out of the roof. */
-const CANOPIES = [
-  null,
-  // 1. Leaves: crowns of big pointed leaves, in three close greens.
-  { trees: (trunk) => Array.from({ length: 10 }, (_, k) => leafy({ r: 3.4 + (k % 4) * 0.6, hc: 8 + (k % 3), seed: k * 13 + 1, trunk, ramp: ['wood', 'wood', 'fern', 'wood', 'sap'][k % 5], size: k % 3 === 2 ? 1.3 : 1 })),
-    big: () => Array.from({ length: 4 }, (_, k) => leafy({ r: 5.4 + (k % 2) * 0.7, hc: 4, seed: k * 11 + 201, ramp: ['wood', 'fern'][k % 2], size: 1.15 })) },
-  // 2. From the air: broad ragged crowns, finely dappled, each kind of tree a green of its own.
-  { trees: (trunk) => Array.from({ length: 10 }, (_, k) => broad({ r: 3.5 + (k % 4) * 0.7, hc: 8 + (k % 3), seed: k * 13 + 1, trunk, ramp: ['wood', 'sap', 'wood', 'fern', 'teak'][k % 5] })),
-    big: () => Array.from({ length: 4 }, (_, k) => broad({ r: 6 + (k % 2) * 0.8, hc: 4, seed: k * 11 + 201, ramp: ['wood', 'sap', 'fern', 'teak'][k] })) },
-  // 3. All sorts: both of those, with palms and tree ferns among them, and here and there one in flower.
-  { trees: (trunk) => Array.from({ length: 10 }, (_, k) => {
-      const of = { hc: 8 + (k % 3), seed: k * 13 + 1, trunk };
-      if (k % 5 === 1) return fronds({ ...of, r: 3.7 + (k % 2) * 0.5, ramp: k > 5 ? 'sap' : 'wood' });
-      if (k % 5 === 3) return leafy({ ...of, r: 3.7, ramp: k > 5 ? 'wood' : 'fern', size: 1.25 });
-      return broad({ ...of, r: 3.4 + (k % 4) * 0.7, ramp: ['wood', 0, 'fern', 0, 'wood', 'sap', 0, 'wood', 0, 'teak'][k] || 'wood' });
-    }),
-    big: () => Array.from({ length: 9 }, (_, k) => (k % 4 === 2 ? fronds({ r: 5.4, hc: 4, seed: k * 11 + 202, ramp: k > 4 ? 'wood' : 'sap' }) : broad({ r: 5.8 + (k % 2) * 0.8, hc: 4, seed: k * 11 + 201, ramp: ['wood', 'fern', 0, 'wood', 'sap', 'wood', 0, 'teak', 'fern'][k], bloom: k === 3 ? 'flame' : null }))) },
-];
+/** Ten trees of all sorts, broad crowns, big-leaved ones, palms and tree ferns, each a green of its own; `trunk` whether they stand on one. */
+const allSorts = (trunk) => Array.from({ length: 10 }, (_, k) => {
+  const of = { hc: 8 + (k % 3), seed: k * 13 + 1, trunk };
+  if (k % 5 === 1) return fronds({ ...of, r: 3.7 + (k % 2) * 0.5, ramp: k > 5 ? 'sap' : 'wood' });
+  if (k % 5 === 3) return leafy({ ...of, r: 3.7, ramp: k > 5 ? 'wood' : 'fern', size: 1.25 });
+  return broad({ ...of, r: 3.4 + (k % 4) * 0.7, ramp: ['wood', 0, 'fern', 0, 'wood', 'sap', 0, 'wood', 0, 'teak'][k] || 'wood' });
+});
+/** The giants that stand up out of the roof, one of them in flower. */
+const tallOnes = () => Array.from({ length: 9 }, (_, k) => {
+  const of = { hc: 4, seed: k * 11 + 201 }; // (its height above the roof, on which its shadow falls)
+  if (k % 4 === 2) return fronds({ ...of, r: 5.4, seed: of.seed + 1, ramp: k > 4 ? 'wood' : 'sap' });
+  return broad({ ...of, r: 5.8 + (k % 2) * 0.8, ramp: ['wood', 'fern', 0, 'wood', 'sap', 'wood', 0, 'teak', 'fern'][k], bloom: k === 3 ? 'flame' : null });
+});
 
-/** A mangrove `r` units across: a small crown held up out of the water on a skirt of short arching roots. */
+/** A mangrove `r` units across: a low round crown standing clear of the water on a cage of thin arching roots. */
 function bakeMangrove(r, seed) {
-  const hc = 4.3, low = { r, hc, seed, ramp: 'wood', trunk: false }, top = canopy === 1 ? leafy({ ...low, size: 0.8 }) : canopy ? broad(low) : bakeTree({ ...low });
-  const R = r * U, reach = R * 1.08, sp = new Sprite(Math.max(top.w, 2 * reach + 6), top.h + reach * 0.6 + 3, Math.max(top.ox, reach + 3), top.oy), lift = hc * ISO * U;
-  // Each root springs from under the crown, arches out and comes down steeply into the water; those behind first.
-  const roots = Array.from({ length: 12 }, (_, k) => ((k + 0.5 + (hash(seed, k, 1) - 0.5) * 0.9) / 12) * Math.PI * 2).sort((a, b) => Math.sin(a) - Math.sin(b));
-  roots.forEach((a, k) => {
-    const out = reach * (0.62 + hash(seed, k, 2) * 0.46), c = Math.cos(a), s = Math.sin(a) * 0.55, near = Math.sin(a) > -0.3;
-    let was = null;
-    for (let t = 0; t <= 1; t += 0.02) {
-      const x = Math.round(sp.ox + c * out * (0.12 + 0.88 * t ** 0.8)), y = Math.round(sp.oy + s * out * t - lift * 0.95 * (1 - t ** 2.6));
-      if (was && was[0] === x && was[1] === y) continue;
-      was = [x, y];
-      sp.set(x + 1, y, 'plank', 0);
-      sp.set(x, y, 'plank', near ? (t < 0.8 ? 4 : 3) : 2);
-    }
-    // The ring it makes in the water about its foot.
-    sp.set(was[0] - 1, was[1] + 1, 'foam', 0); sp.set(was[0] + 2, was[1] + 1, 'foam', 0);
-  });
-  const di = sp.ox - top.ox, dj = sp.oy - top.oy;
-  for (let j = 0; j < top.h; j++) for (let i = 0; i < top.w; i++) { const w = top.words[j * top.w + i]; if (w) sp.words[(j + dj) * sp.w + i + di] = w; }
+  const crown = bakeTree({ r, hc: 2.6, seed, trunk: false, ramp: 'wood' }), foot = Math.round(1.1 * U);
+  const sp = new Sprite(crown.w, crown.h + 4, crown.ox, crown.oy), R = r * U;
+  for (let k = 0; k < 9; k++) {
+    const to = ((k + 0.5) / 9) * 2 - 1, x1 = to * R * 0.95, y1 = Math.sqrt(1 - to * to) * R * 0.3 * (k % 2 ? 1 : 0.2) + 2;
+    for (let s = 0; s <= 1; s += 0.03) sp.set(sp.ox + x1 * Math.min(1, s * 1.5) * 0.9 + x1 * 0.1 * s, sp.oy - foot * 1.9 * (1 - s * s) + y1 * s, 'plank', k % 3 ? 1 : 2);
+  }
+  for (let k = 0; k < crown.words.length; k++) if (crown.words[k]) sp.words[k] = crown.words[k];
   sp.done();
-  sp.shadow = top.shadow;
+  sp.shadow = crown.shadow;
   return sp;
 }
 
-/** All that stands on it, painted at first need: the tropics' own trees and rocks, a few giants, and mangroves. */
+/** All that stands on it, painted at first need: its trees, a few giants, the tropics' palms and bushes, the granite's rocks, and mangroves. */
 function sprites() {
   if (kit) return kit;
-  const tropic = LOOKS.tropic.sprites(), as = CANOPIES[canopy], own = as ? { ...tropic, trees: as.trees(true) } : tropic;
-  const giants = as?.big() ?? Array.from({ length: 4 }, (_, k) => bakeTree({ r: 5 + (k % 2) * 0.7, hc: 4, seed: k * 11 + 201, trunk: false })); // (its height above the roof, on which its shadow falls)
+  const tropic = LOOKS.tropic.sprites(), trees = allSorts(true), giants = tallOnes();
   const mangroves = Array.from({ length: 6 }, (_, k) => bakeMangrove(1.5 + (k % 3) * 0.45, k * 7 + 231));
-  const within = own.trees.map((t) => Object.assign(Object.create(t), { shadow: null })); // (those in under the roof: no shadow of theirs falls on the leaves)
-  const heads = as ? as.trees(false) : Array.from({ length: 10 }, (_, k) => bakeTree({ r: 3.2 + (k % 4) * 0.6, hc: 8 + (k % 3), seed: k * 13 + 1, trunk: false })); // (their crowns alone, for the roof)
-  return (kit = { ...own, heads, within, awash: blocks().awash, skerries: blocks().skerries, giants, mangroves, sheets: [...own.sheets, ...(as ? own.trees : []), ...giants, ...mangroves] });
+  const within = trees.map((t) => Object.assign(Object.create(t), { shadow: null })); // (those in under the roof: no shadow of theirs falls on the leaves)
+  const heads = allSorts(false); // (their crowns alone, for the roof)
+  return (kit = { ...tropic, trees, heads, within, awash: blocks().awash, skerries: blocks().skerries, giants, mangroves, sheets: [...tropic.sheets, ...trees, ...giants, ...mangroves] });
 }
 
 /** The roof of leaves: one square of crowns crowded together, its edges meeting, and the same at half the pixels for further out. */

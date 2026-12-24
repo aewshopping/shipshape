@@ -422,7 +422,7 @@ function drawArea(ctx, cam, m, dpr) {
 export const LOOKS = {
   tropic: { sprites: spritesOf, areas: granites, plant: plantTropics, land: tropicLand, tuft: tropicTuft, shared: graniteBytes },
   get desert() { return desert; }, // (`desert.js`, which paints with this file's own tools...
-  get jungle() { return jungle; }, // ...and `jungle.js`, a mainland's, on trial)
+  get jungle() { return jungle; }, // ...and `jungle.js`, a mainland's, passed but on no map yet)
 };
 
 /** Whether a point lies on one of `areas` of rock, or within `by` units of its edge. */

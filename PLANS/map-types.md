@@ -430,10 +430,9 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **Every map may be changed by the player**, on a page of its own, and his changes go into its number. A mainland on any map is the desert's, and islands are the tropics', until
   the owner has passed a look for a jungle mainland or desert islands. The balance of beach and rock is every shore's, islands' too.
 * **One biome for a whole map**, Tropical or Desert, its mainland and islands always alike: a choice to add (last in `CHOICES`) once each has every piece of its look passed.
-  The rocky tropic shore is passed (ledges, blocks, low rocks, stacks, and how jungle and beach meet it). Still to be passed, in this order: a jungle mainland
-  (`jungle.js`, on trial in `lab/jungle.html`; no map has it), desert islands. Of the jungle, the beach and the jungle's edge, the granite point and the dome are passed. The
-  stream and its mouth are passed too, and the canopy of all sorts liked (`CANOPIES`; heaped crowns looked like broccoli). Still to pass: that canopy with the trees sparse (groves with
-  grass between, `GROVES`, `lab/jungle.html?wood=0.35`), and the mangroves (long pale roots looked like spiders).
+  The rocky tropic shore is passed (ledges, blocks, low rocks, stacks, and how jungle and beach meet it). So is
+  the jungle mainland (`jungle.js`, `lab/jungle.html`; no map has it yet): the beach and the jungle's edge, a canopy of all sorts, closed into a roof or sparse (`GROVES`), the stream
+  and its mouth, the mangroves, the granite point and the dome. Still to be passed: desert islands, and whether the tropic islands' trees change to the jungle's.
 * **One Islands map**, with a slider from none to many, not one map for an island and another for several.
 * **Where two coasts meet**, one runs round into the other in a long sweeping curve, not a right angle nor a straight slant.
 * **A map asks 100 MB of a phone at most** (`MB_MOST`, shown on the map page). New land must keep the heaviest map under it: run `node lab/map-weight.cjs`, and put
@@ -452,6 +451,8 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 | --- | --- |
 | Mud that holds a ship harder than sand | The owner's call: if a ship is stuck, she's stuck |
 | Raised mountains, terraces and cliffs seen from above | Never read rightly, however they were shaded (`TERRAIN.md`, section 6) |
+| Heaped crowns for a jungle's roof, and crowns all of big leaves or all broad ones | The heaped ones looked like broccoli; of three others shown the owner chose all sorts mixed |
+| Mangroves on long pale roots | They looked like spiders; the owner went back to the first, their roots hardly showing |
 | Lava and beds of sandstone for the island's rock | Made, and liked less than granite. They may suit another place |
 | Smooth slickrock and tilted beds for the desert's rock, and crescent dunes | Shown beside the broken blocks and long ridges, which the owner chose |
 | Fewer, bigger outcrops inland | Tried with the shore moved south; the owner kept them as they were, and it saved no time |
