@@ -21,7 +21,7 @@
 // A jungle mainland, a piece at a time, close up, as the game would draw it: on trial, for the owner to pass each before any map has
 // it (PLANS/map-types.md, step 4). The shore is the desert's own recipe (coast.js), in the jungle's look (js/jungle.js).
 //
-//   node lab/snap.cjs "jungle.html" jungle.png 1320             (`&only=1,3` for some of them, `&night=1`, `&code=`)
+//   node lab/snap.cjs "jungle.html" jungle.png 1320             (`&only=1,3` for some of them, `&canopy=1` to 3 for the canopies on trial, `&night=1`, `&code=`)
 import { ART_UNIT as U } from '../js/pixels.js';
 import { Sea } from '../js/sea.js';
 import { Land, LOOKS } from '../js/land.js';
@@ -32,6 +32,7 @@ import { layShadows } from '../js/shadows.js';
 import { bake } from '../js/sprites.js';
 import { bakeCrew } from '../js/crewArt.js';
 import { Island, Survey } from '../js/chart.js';
+import { tryCanopy } from '../js/jungle.js';
 import { relight } from '../js/palette.js';
 import { asMade } from '../js/atlas.js';
 import { coastRecipe as recipeOf } from '../js/coast.js';
@@ -86,6 +87,7 @@ const LIST = [
 ];
 
 bake(); bakeCrew();
+tryCanopy(+(q.get('canopy') ?? 0));
 if (q.get('night')) relight('night');
 const set = LIST;
 const only = q.get('only');

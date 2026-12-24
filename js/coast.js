@@ -23,6 +23,8 @@ const CLEAR = 40;     // units of open water between its shallows and every depl
 const N = (2 * REACH) / STEP + 1;
 /** Units of real desert behind the waterline: past it nothing is asked of the sand but that it's there, and one patch of dunes is laid over and over (`desert.js`). */
 export const STRIP = 150;
+/** A stream's water in the sea off its mouth: how far out it's seen (units), how much wider it grows each way a unit out, and how the set of the sea bends it (units aside, by the square of the way out). */
+const OUTFLOW = { reach: 46, spread: 0.42, set: 0.011 };
 
 // What the player's choices (`CHOICES`, atlas.js) make of a coast, a figure for each answer, the middle one's as it always was.
 const ROOM = [0, 85, 170, 255, 340];         // units it's laid further off than it need lie, for sea room...
@@ -322,6 +324,26 @@ export class Lie {
     return k;
   }
 
+  /**
+   * How much of the water at a point is a stream's, where a gully has one in it: 1 in its mouth, spreading as it runs out from the
+   * shore, carried aside by the set of the sea, and fading. `k` is that, and `along` and `over` where in it the point lies (units out from
+   * the shore, and from its middle at -1 to its edge at 1); null well clear of any.
+   */
+  outflow(x, y) {
+    const out = -this.far.at(x, y);
+    if (out > OUTFLOW.reach || out < -40) return null;
+    let best = null;
+    for (const g of this.recipe.gullies) {
+      if (Math.abs(x - g.x) > 180) continue;
+      const run = Math.max(0, out), mid = g.x + (fbm(y / 90, 1.5, g.seed, 3) - 0.5) * 190 + (g.seed % 2 ? 1 : -1) * run * run * OUTFLOW.set;
+      const wide = g.wide * (0.8 + 0.3 * clamp01((out + 14) / 14)) + run * OUTFLOW.spread;
+      const over = (x - mid) / wide + (fbm(x / 11, y / 11, g.seed + 9, 2) - 0.5) * 1.1 * clamp01(run / 14);
+      const k = clamp01((1 - Math.abs(over)) * 2.6) * clamp01((OUTFLOW.reach - run) / (OUTFLOW.reach * 0.7));
+      if (k > 0 && !(best?.k > k)) best = { k, along: out, over };
+    }
+    return best;
+  }
+
   /** The rocks in the sea (`Survey.rocks`): the stacks standing off its points, and smaller ones awash about the foot of any rock. */
   rocks(survey) {
     const r = this.recipe, ch = survey.chart, rocks = [];
@@ -468,6 +490,11 @@ export class Shores {
   }
   rocky(x, y) { return this.#most(x, y, -1, AWAY, (lie, u, v) => lie.rocky(u, v)); }
   gully(x, y) { return this.#most(x, y, -99, -20, (lie, u, v) => lie.gully(u, v)); }
+  outflow(x, y) {
+    let best = null;
+    this.#most(x, y, 0, -OUTFLOW.reach, (lie, u, v) => { const f = lie.outflow(u, v); if (f && !(best?.k > f.k)) best = f; return 0; });
+    return best;
+  }
 
   /** The rocks in the sea off every coast, each where it lies in the world. */
   rocks(survey) {

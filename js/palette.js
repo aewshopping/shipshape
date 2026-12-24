@@ -38,6 +38,10 @@ export const DAY = Object.freeze({
   beach: ['#8a5c34', '#b9854a', '#d7ab69', '#ebca8c', '#f7e2b0', '#fff3d6'],  // sand, wet to sun-bleached
   turf:  ['#174a33', '#226b3c', '#338f43', '#4ea648', '#79bf55', '#b0db68'],  // grass
   jungle:['#0c2d22', '#134330', '#1c5e3c', '#287a46', '#3d9950', '#68b85c'],  // the jungle's crowns
+  sap:   ['#1b3a1b', '#2c5824', '#43782c', '#619838', '#86b64a', '#b2d468'],  // other trees of a jungle mainland: a yellower green...
+  teak:  ['#212f1b', '#374824', '#52632d', '#6f803a', '#909d4d', '#b6bb6a'],  // ...a dry olive...
+  fern:  ['#0b2b27', '#114238', '#195a48', '#257557', '#3d946b', '#69b689'],  // ...a bluer...
+  flame: ['#5c2323', '#913428', '#c84e32', '#ee783c', '#ffa650'],             // ...and one in flower
   granite:['#4f4446', '#75686a', '#978a88', '#b4a8a2', '#cec3bb', '#ece6df'], // pink-grey granite of the heights
   felds: ['#a8766a', '#c99484', '#e0b2a0'],                                   // its pink feldspar
   lichen:['#8f7a4a', '#ad9658', '#c6b06c'],                                   // lichen on it

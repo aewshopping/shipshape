@@ -14,10 +14,10 @@ import { jungle } from './jungle.js';
 import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
 import { DRAUGHT, MAP, TERRAIN } from './config.js';
 
-const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
-const SUN3 = (() => { const c = Math.cos(52 * Math.PI / 180), s = Math.sin(52 * Math.PI / 180); return [SX * c, SY * c, s]; })();
+export const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
+export const SUN3 = (() => { const c = Math.cos(52 * Math.PI / 180), s = Math.sin(52 * Math.PI / 180); return [SX * c, SY * c, s]; })();
 export const ISO = 0.35;    // how far up the screen a unit of height is drawn: seen only a little from the south
-const CAST = 0.45;          // a shadow's length on the ground for each unit of height
+export const CAST = 0.45;          // a shadow's length on the ground for each unit of height
 const TEX = 1;              // world units to a texel of the ground
 const EDGE = 0.3;           // share of a tone band blended into the next
 const SEEN = 0.3;           // most of the bottom's own colour seen through the shallowest water
@@ -46,7 +46,7 @@ const THIN = 2;
 
 /** The land's ramps, by the names the painters use, read from the palette in use, so night is moonlit. */
 const NAMES = {
-  sand: 'beach', grass: 'turf', wood: 'jungle', granite: 'granite', felds: 'felds', lichen: 'lichen', reef: 'reef',
+  sand: 'beach', grass: 'turf', wood: 'jungle', sap: 'sap', teak: 'teak', fern: 'fern', flame: 'flame', granite: 'granite', felds: 'felds', lichen: 'lichen', reef: 'reef',
   shoal: 'shoal', weed: 'weed', foam: 'foam', plank: 'wood', white: 'white',
   desert: 'desert', stone: 'stone', bed: 'bed', date: 'date', scrub: 'scrub', fruit: 'fire',
 };
@@ -606,6 +606,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   };
   // (Asked of the very pixel of art a mark at the point is drawn on, `pen`.)
   const wetAt = (x, y) => ch.at((Math.round(x * U) + 0.5) / U, (Math.round(y * U) + 0.5) / U) < 0 && !covered(x, y);
+  const breaks = look.calm ? (x, y) => wetAt(x, y) && !look.calm(site, x, y) : wetAt; // (no surf where a stream runs out through it)
   const clear = (p) => wetAt(p.x, p.y) && !rocks.some((rk) => Math.abs(p.x - rk.x) < 6 && ((p.x - rk.x) / (rk.r + 0.9)) ** 2 + ((p.y - rk.y) / (rk.r * 0.75 + 0.9)) ** 2 < 1);
   // The surf runs out from the waterline and back (`SURF`): where, along its run, each point of it is hidden, a bit a step.
   const coast = [];
@@ -613,14 +614,14 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   for (const p of trace(ch, 0)) {
     if (within && !here(p.x, p.y)) continue;
     p.hid = 0;
-    SURF.steps.forEach((d, k) => { const x = p.x + p.nx * d, y = p.y + p.ny * d; if (!wetAt(x, y) || !wetAt(x + 1 / U, y)) p.hid |= 1 << k; });
+    SURF.steps.forEach((d, k) => { const x = p.x + p.nx * d, y = p.y + p.ny * d; if (!breaks(x, y) || !wetAt(x + 1 / U, y)) p.hid |= 1 << k; });
     if (p.hid !== SURF.all && shown++ % 3 === 0) coast.push(p); // (a dash every half unit is enough of a line)
   }
   await pace();
   // The line each class of ship takes the ground on, for the captain plotting her course (`drawSoundings`).
   const soundings = new Map([DRAUGHT.shallow, DRAUGHT.middling, DRAUGHT.deep].map((d) => [d, contours(ch, -d)]));
   await pace();
-  const breakers = trace(ch, -0.11).filter((p) => clear(p) && wetAt(p.x - p.nx / U, p.y - p.ny / U));
+  const breakers = trace(ch, -0.11).filter((p) => clear(p) && breaks(p.x, p.y) && wetAt(p.x - p.nx / U, p.y - p.ny / U));
   await pace();
   const ripples = [];
   grid(2.2, seeds.ripples, (gx, gy, r) => { const x = Math.fround(gx), y = Math.fround(gy), h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4 && [-3, -2, -1, 0, 1, 2, 3].every((d) => clear({ x: x + d / U, y }))) ripples.push({ x, y, r }); });
@@ -693,7 +694,8 @@ function groundAt(look, site, coral, x, y) {
   if (h < 0) {
     const c = coral(x, y);
     const bottom = mix(band('sand', 3.6 + (fbm(x / 9, y / 9, 52, 2) - 0.5) * 1.4), band('weed', 1.2), smooth(0.58, 0.7, c) * (h > -0.3 ? 1 : 0));
-    return water(-h, DRAUGHT.bank, bottom);
+    const sea = water(-h, DRAUGHT.bank, bottom);
+    return look.sea?.(site, x, y, h, sea) ?? sea;
   }
   return { c: look.land(site, x, y, h), a: 1 };
 }
