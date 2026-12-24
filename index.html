@@ -163,9 +163,15 @@
         <span class="go-label">Set Sail</span>
         <span class="go-progress"></span>
       </button>
-      <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle sound">
-        <span class="pix" aria-hidden="true"></span>
-      </button>
+      <div id="settings">
+        <button id="btn-settings" class="icon-btn" type="button" aria-expanded="false" aria-controls="settings-menu" aria-label="Settings" title="Settings: sound and full screen">
+          <span class="pix" aria-hidden="true"></span>
+        </button>
+        <div id="settings-menu" class="hidden" role="group" aria-label="Settings">
+          <button id="btn-sound" class="set-row" type="button" aria-pressed="true"><span class="pix" aria-hidden="true"></span>Sound<b class="set-state">On</b></button>
+          <button id="btn-full" class="set-row" type="button" aria-pressed="false"><span class="pix" aria-hidden="true"></span>Full screen<b class="set-state">Off</b></button>
+        </div>
+      </div>
       <button id="btn-restart" class="icon-btn" type="button" aria-label="Abandon the battle: back to the start screen" title="Abandon the battle: back to the start screen (R)">
         <span class="pix" aria-hidden="true"></span>
       </button>

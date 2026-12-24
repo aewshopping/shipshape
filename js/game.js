@@ -412,7 +412,8 @@ export class Game {
         this.#showNames();
         this.#refit();
       } else if (e.key === 'Escape') {
-        if (this.picking) this.#stopPicking();
+        if (this.ui.settingsOpen) this.ui.toggleSettings(false);
+        else if (this.picking) this.#stopPicking();
         else if (this.sheetOf && this.phase === 'planning') this.#closeSheet();
         else this.deck.close();
       }
@@ -471,6 +472,8 @@ export class Game {
         nameMax: NAME_MAX,
       },
       (chosen) => {
+        // On a phone (or a tablet: anything worked chiefly by finger), so a swipe in from the edge doesn't go back a page.
+        if (matchMedia('(pointer: coarse)').matches) this.ui.setFullScreen(true);
         this.#keepMuster(chosen);
         this.start(chosen.mode);
       },

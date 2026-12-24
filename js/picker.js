@@ -313,7 +313,8 @@ function notes(d, st, wind) {
       : 'It throws a shell about every other turn, with a wide blast that sets much of a deck alight.');
     out.push('It bears on anything ahead of her beam, but nothing close to, and shoots best when she’s lain still a few turns.');
   }
-  if (h.role === 'fishing') out.push('A fishing boat: broad and bluff, built to carry her nets and catch, not to sail fast.');
+  if (d.hull === 'whaler') out.push('A whaler: slow and unarmed, but a big crew, all of them hands for whoever takes her.');
+  else if (h.role === 'fishing') out.push('A fishing boat: broad and bluff, built to carry her nets and catch, not to sail fast.');
   if (h.role === 'merchant') out.push('A merchantman: a deep hold and few hands.');
   if (wind) {
     const rig = st.rig;

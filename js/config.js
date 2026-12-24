@@ -34,7 +34,7 @@ export const atPace = (v) => v * PACE.speed / 25;
  */
 export const DRAUGHT = Object.freeze({
   shallow: 0.04,        // a rowing boat, gunboat or galley
-  middling: 0.1,        // a sloop, brig, trawler or fluyt (built flat for shoal waters)
+  middling: 0.1,        // a sloop, brig, trawler, whaler or fluyt (built flat for shoal waters)
   deep: 0.18,           // a frigate or ship of the line
   bank: 0.36,           // where the bank's painted bands begin: only for the look of it
 });
@@ -150,7 +150,7 @@ export const RIGS = Object.freeze({
 });
 
 /**
- * How the computer works a fishing boat (`role: 'fishing'`). She works a ground `ground` units about where she
+ * How the computer works a fishing boat, or a whaler (`role: 'fishing'`). She works a ground `ground` units about where she
  * started, making for one spot in it after another at `pace` (units a second, a trawler's crawl), a new spot once
  * she's within `reach` of it or has tried for `turns` turns, until an enemy ship or boat comes within `near` units;
  * then she runs.
@@ -267,8 +267,8 @@ export const MORTAR = Object.freeze({
  * to the last man: one hand throws her irons and nobody need hold them, and the last left in her may board an enemy; `gear`, the furniture about her deck, only for looks (each `[piece, x, y, options]`,
  * from the kit in deckGear.js); `canvas`, the
  * ramp of her sails if not her side's (`SAIL_RAMP`, sprites.js), as a fisherman's tanned; and `role`, what the computer
- * captain makes of her when she's no man-of-war: a `boat` lies quiet and pulls away from trouble, a `fishing` boat
- * trawls her ground until an enemy comes near, a `merchant` holds her course on passage (ai.js).
+ * captain makes of her when she's no man-of-war: a `boat` lies quiet and pulls away from trouble, a `fishing` boat (or whaler)
+ * works her ground until an enemy comes near, a `merchant` holds her course on passage (ai.js).
  */
 const mast = (name, x, area, steer, yard) => Object.freeze({ name, x, area, steer, yard });
 const SQUARE_RIG = Object.freeze([
@@ -281,6 +281,12 @@ const TRAWLER_GEAR = Object.freeze([
   ['trawl', 0.07, 0, { long: 0.42 }], ['net', -0.18, -0.6], ['pots', 0.39, -0.05], ['buoy', 0.17, -0.6],
   ['coil', 0.131, 0.49], ['capstan', 0.215, 0.47], ['fishbox', -0.132, 0.47], ['fishbox', -0.07, 0.47],
   ['basket', -0.035, -0.62], ['basket', 0.025, -0.68], ['basket', -0.005, -0.4],
+]);
+/** The whaler's gear: her catch along her port side, its flukes over the rail, and to starboard her try-works and the casks its blubber goes into. */
+const WHALER_GEAR = Object.freeze([
+  ['whale', 0.145, -0.97, { turn: 2 }], ['tryworks', 0.255, 0.56],
+  ['cask', 0.135, 0.7, { blubber: true }], ['cask', 0.084, 0.68, { blubber: true }], ['cask', 0.108, 0.4],
+  ['cask', -0.012, 0.7, { blubber: true }], ['cask', -0.063, 0.72], ['cask', -0.034, 0.4, { blubber: true }],
 ]);
 export const HULLS = Object.freeze({
   sloop: Object.freeze({
@@ -324,7 +330,8 @@ export const HULLS = Object.freeze({
   }),
   // Less martial craft. A ship's boat, pulled by oars alone: an open boat with no deck, wheel, pump or gun, steered
   // by her oars and bailed by hand. A sailing trawler, a bluff, beamy ketch
-  // with her nets heaped on deck and her sails tanned against the salt. A Dutch fluyt, a merchantman
+  // with her nets heaped on deck and her sails tanned against the salt. A whaler, stout, slow and bluff, her great crew
+  // told off for her boats and the cutting in, her masts set wide apart to leave her waist clear for the whale. A Dutch fluyt, a merchantman
   // built to carry: a broad, deep hold under a narrow stern, a short rig and few hands, a gun or two against pirates.
   rowboat: Object.freeze({
     draught: 'shallow', name: 'Rowing boat', length: 7.5, beam: 2.6, masts: Object.freeze([]), rig: 'none', pumps: 0, oars: 4, bench: 1.5, longest: 1.6,
@@ -338,6 +345,14 @@ export const HULLS = Object.freeze({
     pumps: 1, ports: 0, flush: true, top: 4, helmAt: -0.365, pumpsAt: Object.freeze([Object.freeze([-0.225, 0.44, 0])]), gear: TRAWLER_GEAR, canvas: 'tan', ballast: 0.2, role: 'fishing', civilian: true,
     lines: Object.freeze({ stern: -8.9, transom: 2.9, run: 3.2, beam: 3.9, shoulder: 2.4, stem: 9.8, fine: 4.2 }),
     start: Object.freeze({ crew: 8 }),
+  }),
+  whaler: Object.freeze({
+    draught: 'middling', name: 'Whaler', length: 25, beam: 8.2,
+    masts: Object.freeze([mast('Foremast', 0.375, 0.22, 0.4, 4.6), mast('Mainmast', -0.18, 0.26, 0.3, 5.3), mast('Mizzen', -0.31, 0.1, 0.3, 3.4)]), rig: 'square',
+    pumps: 1, pumpsAt: Object.freeze([Object.freeze([-0.35, 0.53, 0])]), ports: 0, decks: Object.freeze([-0.25, 0.43]), helmAt: -0.39, hold: 1.5, ballast: 0.35,
+    gear: WHALER_GEAR, longest: 1.15, role: 'fishing', civilian: true, // no longer, or she'd outgrow the fluyt
+    lines: Object.freeze({ stern: -12, transom: 2.7, run: 5, beam: 4.1, shoulder: 4, stem: 13, fine: 3 }),
+    start: Object.freeze({ crew: 28 }),
   }),
   fluyt: Object.freeze({
     draught: 'middling', name: 'Fluyt', length: 30, beam: 8.4,
