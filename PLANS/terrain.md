@@ -8,7 +8,7 @@ island and field). A chart may be read as one island or as a sea of three to fiv
 islands**), every map has the same edge, off which a ship escapes (**Where the map ends**), and the computer's
 captains find their way round the land (the navigation field, **Step 2** below). The shallows are built too: three
 draught classes, grounding on sand and rock, settling on the bottom, the computer's fields by draught, shoals in open
-water (banks and broken bars lying one way), and the planner's sounding line. Not yet: the bottom as a layer
+water (banks and broken bars lying one way), and the planner's sounding line. (To make a new type of terrain, follow `PLANS/terrain-types.md`.) Not yet: the bottom as a layer
 of its own, the computer using shoals against a deeper enemy, kedging and towing, the wind in the way round, coasts
 and the other map kinds (see **What's next**, at the end of the order of work).
 
@@ -246,13 +246,13 @@ rejects her at once, like `hullsApart` does for pairs, so a fleet in open water 
 * **Land** (height above the water) is a hull she can never enter. `#keepApart` pushes her out along the chart's
   gradient, the same shortest push `parted` uses between hulls, before the ships are drawn.
 
-### Consequences: sand, rock
+### Consequences: soft ground, rock
 
 | Bottom | What happens | Damage | Getting off |
 | --- | --- | --- | --- |
-| **Sand** | Her way dies over a length or so, by how hard she struck. Once stopped she's **aground**: no way, no turning, but a steady gun platform. | A little, and only if she struck hard (a strained seam: a small leak). | Lighten her (guns, pumping), kedge her off, or tow her with a boat. |
-| **Rock / coral** | A ram from the land: `ramDamage` at her closing speed against the rock's face. The rock never gives (its `giveTo` is 2, as if infinitely massive), so she takes the whole blow and stops along its normal. She may **hang on it**: aground and holed at once. | Holes below the waterline at the struck point (`HOLD.ramLeak`-style), maybe a gun dismounted. | As sand, but she's sinking while she does it. |
-| **Land / cliff** | As rock, square on. A glancing touch only scrapes (`RAM.scrapeMult`). | As rock. | Nothing to get off: the push puts her back in the water. |
+| **Soft ground**: sand or mud, wet or dry. They look different and behave the same | She's brought up within half a length and is **aground**. She lies exactly there, and nobody can shove or tow her. | A little, and only if she struck hard (a strained seam: a small leak). | Order her round toward deeper water: she warps her head round and creeps off, the more slowly the further on she is. |
+| **Rock under her keel**: coral, rocks awash, a skerry's foot | Stopped short, as if she had rammed a hull that never gives, and aground there. | Holed below the waterline where she struck, by how fast she was going. | As soft ground, but slower, and she's filling while she does it. |
+| **A skerry's face, or the solid land behind the beach** | A wall: she loses her way into it and is put back off it. | A skerry holes her as rock does; the land only strains her seams. | Nothing to get off: she swings her head round and sails away. |
 
 **Where the bottom comes from.** The bottom's kind is a layer of the recipe, drawn from a stream of its own
 (`streamOf(code, 'bottom')`): coral and sand under a tropic island's shallows, rock round the
@@ -262,8 +262,9 @@ too, so they never move a code's coast. Both are a new version of the chart (the
 same chart, not the same rules: once ships draw water, an old island's shallows ground them too, as a frigate's new
 rule would change any battle.
 
-(The table and what follows are the first design. As built: the bottom is sand or rock and nothing else, for all soft ground
-holds a ship alike, at the owner's call: stuck is stuck, and she doesn't stir till she's ordered to. She always gets off by working round, never by lightening: see **The shallows, as settled with the owner**.)
+(The table is as built; what follows is the first design. To the rules the bottom is `sand` or `rock` and nothing else: mud is `sand`
+with a look of its own, at the owner's call. She always gets off by working round, never by lightening: see **The shallows, as
+settled with the owner**.)
 
 Aground is a state (`ship.aground = { depth, bottom }`: how far her draught exceeds the water there). She gets off
 when the water under her keel is deeper than her draught again. That can happen in three ways:
@@ -575,7 +576,7 @@ In the order I'd take them, the first two small and the rest larger:
    islands the first half of the same ones.
 8. **The bottom as a layer.** Today the bottom is sand, or rock where the coral grows thick or about a
    skerry. Make it a layer of the recipe (`bottom` stream): sand on the banks, rock and coral as
-   now, painted as the bottom seen through the water. No mud: the owner wants all soft ground to hold a ship alike. It changes old codes' charts, so
+   now, painted as the bottom seen through the water. Mud may be painted too, as a look only: it must behave exactly as sand. It changes old codes' charts, so
    another `CHART_VERSION`.
 9. **The wind in the way round.** With **Wind** on, the navigation field costs a square by the heading it's crossed
    on (`windKept`), so the way round an island goes the side a ship can sail, and a ship embayed to leeward sees it

@@ -749,7 +749,7 @@ code is expected to match it.
   The first two are tiles painted once at first need (`paintLie`, `paintSwell`, about 0.1 s on a desktop) and laid
   over the screen as repeating patterns, stretched and blended (they are the one part of the map drawn smooth
   rather than as pixel art), so they cost three fills a frame.
-* **Terrain.** How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
+* **Terrain.** To make a new type of it, or change one, follow `PLANS/terrain-types.md`. How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
   water over the land, rock, performance, and what the owner turned down) is in `TERRAIN.md`: read it before drawing
   any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`. Land never hides a
   ship: every ship afloat is always seen, and land only stops shot and hulls. The land
@@ -792,7 +792,7 @@ code is expected to match it.
   where she settles; `DRAUGHT.bank` is only for the painting). `Combat.#ground`
   (after the first `#ashore`; skipped where `far` for her draught) sets `ship.ground` from `sounding` (`chart.js`:
   the depth under five points of her keel and the rocks awash under her hull, `awashUnder`; rocks awash are under a
-  keel, not walls, so `touches` skips them): the worst point, `share` (how far onto it along her keel, how slowly she works off) and `ahead` (deeper water ahead of her stem). Sand is one ground, wet or dry (the owner's call: stuck is stuck). A fresh touch is an
+  keel, not walls, so `touches` skips them): the worst point, `share` (how far onto it along her keel, how slowly she works off) and `ahead` (deeper water ahead of her stem). Soft ground is one ground, wet or dry, sand or mud whatever it looks like (the owner's call: stuck is stuck), and `bottom` says 'sand' for all of it. A fresh touch is an
   `aground` event, holing her on rock as `#ashore` does and straining her seams on sand only above `GROUND.hurt`.
   `Ship.#onBottom` brings her up short (`groundWay`, falling by `GROUND.brake`; afloat again she gathers way afresh), and there she lies, exactly: no
   push, line, tow or blow stirs her. Only an order does: made to turn she warps round (`Ship.step`), made to sail with deeper water ahead she creeps off, both by her
@@ -885,6 +885,9 @@ code is expected to match it.
   20 behavioural checks). Once her hull is approved, show the owner her deck furniture, one or two pieces with a purpose and no more (its step 7), and agree what the player may change about her in the shipyard (step 8). First ask the owner for anything missing about how she looks or the part she plays, with a
   suggestion for each. Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, weigh her with
   `node lab/ship-duels.mjs <hull>`, put right what fails, and tell the owner only of the checks you couldn't put right or couldn't make. With `--seeded` before and after, the script shows the other hulls unchanged.
+* **A new type of terrain, or a change to one:** follow `PLANS/terrain-types.md` (its brief to the owner, its steps, its traps, and its 15 visual and
+  15 behavioural checks). First ask the owner for anything missing about how it looks and how it behaves, with a suggestion for each. Take it to be only a new look for
+  something we have unless the owner says it behaves differently.
 * **New deck furniture, or any drawing on a ship:** follow `SHIP-ART.md`. Draw a piece in `PIECES` (`deckGear.js`), see it with
   `node lab/snap.cjs gear.html <file.png>`, and once the owner accepts it take off its `trial` so it's kept for every ship to come;
   if it's turned down, delete it and note why there.

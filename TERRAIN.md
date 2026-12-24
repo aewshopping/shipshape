@@ -4,11 +4,12 @@ The principles for drawing land in Shipshape: islands, coasts, shoals and whatev
 coast, an Arctic one, a volcanic island). They were learned building the tropic island in `lab/live/` with the
 owner, picture by picture. The plan for how land *sails* (grounding, line of fire, the AI's way round a coast) is in
 `PLANS/terrain.md`. This file is about how it looks and how it's made, so that a new kind of terrain fits the game
-without starting again.
+without starting again. **Making a new kind? Begin with `PLANS/terrain-types.md`**: what to ask the owner, the steps, the traps and the checks,
+for its looks and its behaviour both.
 
 Read `CLAUDE.md`'s **Pixel art, baked once** first: the land follows the same rules as the ships.
 
-In the game the land is painted by `js/land.js` (the tropic island, shown when the Muster screen's **Island** is on)
+In the game the land is painted by `js/land.js` (the tropic islands and the shoals, on every map but **Deep sea**)
 from the chart and rocks in `js/chart.js`, which the rules sail and shoot by; its colours are ramps in `palette.js`, so
 night is moonlit for free. `lab/live/` is the playground it was made in: a
 copy of the painter with the rock styles that were tried, dummy ships and a HUD of timings.
@@ -72,7 +73,8 @@ pixels (5.5 a world unit), crisp, and stamped over the ground. They aren't stret
   more than `SEEN` (0.3) of the bottom's own colour, so it reads as pale sea-green water, never as beach: a shoal
   with no land must not look like a sandbank above water. Deep water is left clear, so
   the game's own sea, with its patches and swell, shows through. Each band still means a depth: the steps fall at
-  the three draughts (`DRAUGHT`), so each line on the bank is where a class of ship takes the ground. There is only one kind of sand (the owner's choice: no mud, no wet and dry): whatever it looks like, a ship on it is stuck fast. While a
+  the three draughts (`DRAUGHT`), so each line on the bank is where a class of ship takes the ground. Soft ground may look as
+  different as you like (mud, wet sand, dry sand), but it all behaves the same (the owner's choice): a ship on it is stuck fast. While a
   captain plots, the line for the ship in hand is also drawn over it, a faint dashed gold (`drawSoundings`), a chart's
   pencilled sounding rather than pixel art.
 * **The surf** is a thin broken line of white dashes running up the beach and drawing back, with a paler line
@@ -161,8 +163,10 @@ still crisp: blur beside crisp reads as fog.
 
 ## 9. How to make a new kind of terrain
 
-1. **In the lab first.** Copy `lab/live/` (the real game sea, camera, palette and pixels, a dozen dummy ships firing
-   with 46 men each, a HUD of the time each layer takes). Build there; check the frame time with the whole map in
+(The drawing alone. All the steps, from the owner's brief to the checks, are in `PLANS/terrain-types.md`.)
+
+1. **In the lab first.** Copy `lab/live/` (an older copy of the painter, with one fixed island, on the real game sea, camera, palette and pixels, a dozen dummy ships firing
+   with 46 men each, and a HUD of the time each layer takes). Build there; check the frame time with the whole map in
    sight and close in, on a desktop and a phone-sized window.
 2. **Show pictures, three at a time.** When the look isn't settled, make three different approaches and show them
    side by side at the usual framing and close in, so the owner can choose. Expect to throw most of them away.
