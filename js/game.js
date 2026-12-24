@@ -2001,6 +2001,8 @@ export class Game {
    */
   #report(victor) {
     const men = this.ships.flatMap((s) => s.board.crew);
+    // All who sailed for a side, the living and the lost (and any neutrals who came over to it).
+    const sailed = (team) => men.filter((c) => c.team === team).length;
     // Each man counted by his own side, wherever he ended up (sailing a prize, say).
     const left = (team) => men.filter((c) => c.team === team && c.alive && !c.prisoner && !c.raft).length;
     const kills = (team) => men.reduce((n, c) => n + (c.team === team ? c.kills ?? 0 : 0), 0);
@@ -2029,6 +2031,7 @@ export class Game {
       note: `${this.turn} turn${this.turn === 1 ? '' : 's'}${this.#chartLine()}${score}`,
       sides: { player: side('player'), enemy: side('enemy') },
       bars: [
+        ['Sailors in fleet', sailed('player'), sailed('enemy')],
         ['Sailors left', left('player'), left('enemy')],
         ['Enemies felled', kills('player'), kills('enemy')],
         ['Guns knocked out', this.dismounted.enemy, this.dismounted.player],
