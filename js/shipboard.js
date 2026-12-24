@@ -1340,11 +1340,13 @@ export class Shipboard {
       }
     }
 
-    // Idlers: a place in the waist for every hand, so whatever duties come
+    // Idlers: a place somewhere about her deck for every hand, so whatever duties come
     // after them in her captain's order get nobody.
+    const lounge = [];
     for (let i = 0; i < alive.length && !fire; i++) {
-      const spot = i % 60;
-      add(rank('idlers') + 0.7 + i * 1e-4, { key: `idle${i}`, job: 'idle', ...this.plan.idleSpot(spot), target: null, duty: 'idlers' });
+      const p = this.plan.idleSpot(i);
+      lounge.push(slot(`idle${i}`, 'idle', p.x, p.y, null, 'idlers'));
+      add(rank('idlers') + 0.7 + i * 1e-4, lounge[i]);
     }
 
     groups.sort((a, b) => a.priority - b.priority);
@@ -1365,7 +1367,10 @@ export class Shipboard {
       chosen.push(...take);
       left -= take.length;
     }
-    const byKey = new Map(chosen.map((t) => [t.key, t]));
+    // The idle come last, whoever they are: how many there'll be, for now.
+    const idle = chosen.filter((t) => lounge.includes(t)).length;
+    const jobs = chosen.filter((t) => !lounge.includes(t));
+    const byKey = new Map(jobs.map((t) => [t.key, t]));
 
     // Keep crew on jobs that are still wanted. A man fighting hand to hand
     // keeps his post: nobody takes it from him while he fights.
@@ -1421,10 +1426,10 @@ export class Shipboard {
         free.push(c);
       }
     }
-    // The nearest free hand takes each unfilled job; the captain in command stays aboard his
+    // The nearest free hand takes each unfilled job, an idler as soon as any; the captain in command stays aboard his
     // ship, so he never joins a boarding party (unless he's the last man in a rowing boat).
-    for (const t of chosen) {
-      if (filled.has(t.key) || !free.length) continue;
+    const fill = (t) => {
+      if (filled.has(t.key) || !free.length) return;
       let best = -1;
       let bd = Infinity;
       free.forEach((c, i) => {
@@ -1432,20 +1437,37 @@ export class Shipboard {
         const d = (c.x - t.x) ** 2 + (c.y - t.y) ** 2;
         if (d < bd) { bd = d; best = i; }
       });
-      if (best < 0) continue;
+      if (best < 0) return;
       const c = free.splice(best, 1)[0];
       c.task = t;
       c.job = t.job;
       filled.add(t.key);
+    };
+    jobs.forEach(fill);
+    // Then the idle: a man hanging about already stays where he is, so nobody crosses the ship only because another was
+    // called away; the rest find places of their own, from the head of the list.
+    let places = idle;
+    for (const t of lounge) {
+      const k = places && !filled.has(t.key) ? free.findIndex((c) => c.task?.key === t.key) : -1;
+      if (k < 0) continue;
+      Object.assign(free.splice(k, 1)[0], { task: t, job: t.job });
+      filled.add(t.key);
+      places--;
     }
-    // Anyone still left over (only when idlers aren't wanted at all) waits in the waist too.
+    for (const t of lounge) {
+      if (!places || !free.length) break;
+      if (filled.has(t.key)) continue;
+      fill(t);
+      places--;
+    }
+    // Anyone still left over (only when idlers aren't wanted at all) hangs about too.
     free.forEach((c) => {
       if (fire) {
         this.#cutOff(c);
         return;
       }
-      const spot = c.id % 60;
-      c.task = { key: `spare${spot}`, job: 'idle', ...this.plan.idleSpot(spot), target: null, duty: 'idlers' };
+      const p = this.plan.idleSpot(c.id);
+      c.task = slot(`spare${c.id}`, 'idle', p.x, p.y, null, 'idlers');
       c.job = 'idle';
     });
     for (const c of alive) if (c.job !== 'board') c.goal = null;
@@ -1695,9 +1717,9 @@ export class Shipboard {
       });
     }
     F.patches.forEach((patch, k) => {
-      // Places for the idle, nearest her waist first.
-      const at = this.plan.idleSpot(24);
-      const spots = [...patch.clear].sort((a, b) => (a.x - at.x) ** 2 + (a.y - at.y) ** 2 - (b.x - at.x) ** 2 - (b.y - at.y) ** 2);
+      // Places for the idle: where they'd hang about in any case, if it's clear, then anywhere that is.
+      const clear = new Set(patch.clear);
+      const spots = [...new Set([...this.plan.idlers.map((p) => F.cellAt(p.x, p.y)).filter((c) => clear.has(c)), ...clear])];
       for (let i = 0; i < men[k] && spots.length; i++) {
         const c = spots[i % spots.length];
         const p = this.plan.spot(c.x, c.y, 0.5);

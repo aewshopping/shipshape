@@ -38,6 +38,8 @@ const TRACE = { thin: 2, gone: 3 }; // seconds of real time a shot's streak on h
 const FOUNT = { rise: 1, perLeak: 0.375, drops: 40, dropsPerLeak: 16, spread: 3.2, life: 1.2, beam: 9.6, least: 0.35 }; // a leak's fountain: units high (and more a unit of leak), drops, units it throws them aside, seconds a drop flies; all of it for a hull of `beam`, smaller in proportion on a narrower one, but never under `least` of it
 const PUMP_BEAT = 7;       // the pump brake's beat, against the crew's own pace
 const STEP_RATE = 5;       // steps a second of the men's jerky gait
+const JIG = { share: 0.12, lasts: 7, rate: 5, turn: 8 }; // the share of her idlers dancing at any time, seconds a man keeps it up, steps a second, and steps before he turns about
+const GLANCE = 9;          // seconds an idler looks one way before he looks another
 const RECOIL = 1.1;        // units the gun leaps back inboard when she fires
 const WRECK_INBOARD = 1.2; // units a dismounted gun lies inboard of her port, at least
 const TRAIN_RATE = 1.5;    // how briskly the gun crews train round toward the enemy (fraction a second, eased)
@@ -889,6 +891,12 @@ export class ShipArt {
         drawMan(ctx, c, px, py + (Math.sin(this.#phase(c) * 20) > 0 ? n : 0), n, view, 'kneel1');
         continue;
       }
+      if (frame === 'jig') {
+        // Up on one foot and down on both, up on the other and down.
+        const s = this.#jigStep(c) % 4;
+        drawMan(ctx, c, px, py - (s % 2 ? 0 : n), n, view, s % 2 ? 'jig3' : s ? 'jig2' : 'jig1');
+        continue;
+      }
       drawMan(ctx, c, px, py, n, view, frame);
       if (c.job === 'firefighter' && c.pail) {
         // His bucket, in the hand nearer us, brimming or empty.
@@ -995,7 +1003,21 @@ export class ShipArt {
     }
   }
 
-  /** His attitude this frame, from what he's doing: one of the crew atlas's frames. */
+  /**
+   * Whether an idler is dancing a jig: a few of them at any time, each for a spell, then others. Never a captain, nor
+   * with her colours down, her deck alight or the sea coming over it. Only for show.
+   */
+  #jigging(c, ship) {
+    if (c.job !== 'idle' || c.captain || !c.atPost || c.aboard || ship.surrendered || ship.sinking || ship.board.awash || ship.board.blaze?.alight) return false;
+    return hash(c.id, Math.floor(this.time / JIG.lasts + hash(c.id, 3, 71)), 72) < JIG.share;
+  }
+
+  /** How many steps of his jig he has danced, each man in his own time. */
+  #jigStep(c) {
+    return Math.floor(this.time * JIG.rate + c.id * 1.7);
+  }
+
+  /** His attitude this frame, from what he's doing: one of the crew atlas's frames (or `kneelBob` or `jig`, made of several). */
   #frameOf(c, ship) {
     const ph = this.#phase(c);
     const step = Math.floor(this.time * STEP_RATE * (c.careful ? 1 : 2) * CREW.animRate + c.id * 0.37) % 2; // half the pace, picking his way over charred deck
@@ -1038,7 +1060,7 @@ export class ShipArt {
       case 'surgeon': return g?.care?.drag ? (step ? 'walk2' : 'walk1') : 'kneelBob';
       case 'repel':
       case 'musket': return c.musket > 0 && c.firedAge > 0.45 ? 'load' : 'aim';
-      default: return 'stand';
+      default: return this.#jigging(c, ship) ? 'jig' : 'stand';
     }
   }
 
@@ -1100,6 +1122,14 @@ export class ShipArt {
     } else if (c.job === 'musket') {
       tx = c.x;
       ty = c.y + (Math.sign(c.y) || 1) * 5;
+    } else if (c.job === 'idle') {
+      // Dancing, to us, with a turn to either side now and then; else looking out over the rail, or about him.
+      const spell = Math.floor(this.time / GLANCE + hash(c.id, 4, 73));
+      const a = this.#jigging(c, ship)
+        ? Math.PI / 2 - this.rot + [0, 0, 1, 0, 0, -1][Math.floor(this.#jigStep(c) / JIG.turn) % 6] * (Math.PI / 2)
+        : hash(c.id, spell, 74) < 0.4 ? Math.sign(c.y || 1) * (Math.PI / 2) : hash(c.id, spell, 75) * TAU;
+      tx = c.x + Math.cos(a);
+      ty = c.y + Math.sin(a);
     }
     const want = tx == null || Math.hypot(tx - c.x, ty - c.y) < 0.05 ? (pose?.ang ?? -Math.PI / 2) : Math.atan2(ty - c.y, tx - c.x);
     if (!pose) {

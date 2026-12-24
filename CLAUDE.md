@@ -169,9 +169,9 @@ code is expected to match it.
   about to founder, the pumps and the carpenters jump to the head, keeping their order (but only for the wheel, pumps and
   leaks: sails and deck stay where the duty was, `later`), except that the helm and marines stay above them if the captain put them there (`#foundering`; the firefighters never do: full of water, she burns slowly). Posts held by men fighting (`held`) count
   as filled, so the hands left over go to the next job, not idle. A leak takes
-  `HOLD.leakCrew` carpenters, the second only after every leak has one. The last duty, `idlers`, offers a place in
-  the waist (`idleSpot`, job `idle`) to every hand, so it soaks up all that are left when its turn comes: moved up,
-  it starves every duty below it (above the muskets, nobody fires one). A man with no task counts as an idler
+  `HOLD.leakCrew` carpenters, the second only after every leak has one. The last duty, `idlers`, offers a place
+  somewhere about her deck (`idleSpot`, job `idle`; `plan.idlers`, scattered from stern to stem with a pair here and there, `IDLERS`) to every hand, so it soaks up all that are left when its turn comes: moved up,
+  it starves every duty below it (above the muskets, nobody fires one). Idlers are dealt out last and stay where they are, while the nearest of them takes any real job that comes up. A man with no task counts as an idler
   (`crewByDuty`), and a transfer takes idlers first. `muskets` likewise has a post for every hand (`plan.rail`, rank
   behind rank from the rail facing the enemy across her deck, `#railSpots`; packed closer on a deck too small), so
   moved up it starves the duties below it too. Hands are dealt out once, from the head of the list down, and never
@@ -219,8 +219,8 @@ code is expected to match it.
   Each is a cell of the crew sheet: his side, his look (`lookOf`, from his number, never his job; the captain has
   his own, hat, coat and white breeches), his wounds, one of four views (`viewFor`, with some hysteresis; the left
   is the right mirrored) and one of the `FRAMES` (stand, walk, work, ram, kneel, reach, fight, aim, load, sit,
-  row), drawn by hand as rows of letters in `FRONT` and `SIDE`. `ShipArt#frameOf` picks the frame from his job and
-  the clock (`CREW.animRate`; the walk is two frames at `STEP_RATE`, jerky on purpose); only the frame depends on
+  row, jig), drawn by hand as rows of letters in `FRONT` and `SIDE`. `ShipArt#frameOf` picks the frame from his job and
+  the clock (a few of her idlers at a time dance a jig, `JIG`, `#jigging`, only for show; `CREW.animRate`; the walk is two frames at `STEP_RATE`, jerky on purpose); only the frame depends on
   the job. The fallen are `DEAD`, lying across the deck in their pool. `raftArt.js` draws the rafts the same way:
   every man aboard (`raft.men`), each given a place and an attitude for that raft (`planOf`: one hails from a cask,
   drawn over the rest; others sit, slump, lie or reach toward the nearest ship, `toward`); the jury mast and its

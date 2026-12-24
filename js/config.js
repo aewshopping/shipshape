@@ -738,12 +738,20 @@ export const HOLD = Object.freeze({
  * enemy is within musket shot, or nearly (`MUSKET.standTo`), and until then
  * leave their hands to the duties below; `bailers` bail with buckets while
  * there's water in her (`BAIL`);
- * `idlers` stand by in the waist doing nothing, every hand left when their
+ * `idlers` hang about her deck (`IDLERS`) doing nothing, every hand left when their
  * turn comes: last, they're only the men with nothing else to do, but moved
  * up the list they take all the hands that would have gone to the duties
  * below them (above the muskets, nobody fires a musket).
  */
 export const DUTIES = Object.freeze(['helm', 'firefighters', 'pumps', 'marines', 'activeGuns', 'carpenters', 'surgeon', 'idleGuns', 'oars', 'muskets', 'swabbers', 'bailers', 'idlers']);
+
+/** Where the idle hang about her deck, scattered from stern to stem (`DeckPlan.idlers`). */
+export const IDLERS = Object.freeze({
+  pairEvery: 3,         // one in this many stands beside another, for company
+  apart: 1.3,           // units between the two of them
+  stray: 0.35,          // units a man may stand off the lines of the places on her deck, so they're never drawn up in ranks
+  fewest: 8,            // a deck with fewer places than this to stand on (an open boat) has them along her middle instead
+});
 
 /**
  * The carpenters' work, most urgent first, whatever place in the captain's order their duty has: the smashed wheel, wrecked pumps, leaks,

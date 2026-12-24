@@ -283,7 +283,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   10. sharpshooters, with an enemy within musket shot or nearly (about 65 units off), and standing by the idle guns
   11. swabbers (see below)
   12. bailers, while there's water in the hold (see below)
-  13. idlers: every hand still left stands idle in the waist
+  13. idlers: every hand still left hangs about the deck doing nothing
 
   Sharpshooters, bailers and idlers each take every hand left when their turn comes, so moving one up the order starves the
   duties below it: sharpshooters above the oars leave nobody rowing, and idlers above the sharpshooters stop your spare hands
