@@ -2099,7 +2099,9 @@ body.title #deck-panel { display: none; }
 .map-page { z-index: 1; background: var(--page); }
 .map-page .muster-head h1 { margin: 0; min-height: 50px; padding: 4px 2px 0; font-size: 21px; font-weight: 800; line-height: 46px; }
 .map-page .muster-head { justify-content: space-between; }
-.map-took { margin: 0; padding: 4px 2px 0; font-size: 15px; line-height: 46px; color: var(--ink-dim); white-space: nowrap; }
+.map-took { margin: 0; padding: 6px 2px 0; font-size: 15px; line-height: 21px; color: var(--ink-dim); text-align: right; white-space: nowrap; }
+.map-took span { display: block; min-height: 21px; }
+.map-took.over .weighs { color: var(--gold); font-weight: 700; }
 .map-top { flex: 0 0 auto; padding: 17px var(--edge) 0; }
 .map-look { display: flex; justify-content: space-between; gap: 12px; }
 .map-pic { flex: 0 0 auto; display: block; width: 184px; height: 184px; background: #1d84d6; }

@@ -434,6 +434,9 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
   (`jungle.js`, on trial in `lab/jungle.html`; no map has it), desert islands.
 * **One Islands map**, with a slider from none to many, not one map for an island and another for several.
 * **Where two coasts meet**, one runs round into the other in a long sweeping curve, not a right angle nor a straight slant.
+* **A map asks 100 MB of a phone at most** (`MB_MOST`, shown on the map page). New land must keep the heaviest map under it: run `node lab/map-weight.cjs`, and put
+  `weighs` (`sketch.js`) right for anything new. Foliage costs next to nothing, however thick, as every tree is stamped from the same few pictures.
+* **Nothing about land is worked out at first sight of it** in a battle: a new area's shapes and patches are made in `paintGround`, a step at a time.
 * **Islands begin all beach**; the player's Shore slider puts the rock on them. A slider for what's ashore never moves an island.
 * The map runs on past its east and west edges as if in a looking-glass: it saves time and memory over making more coast.
 * Water's marks go behind whatever stands, and never on land.

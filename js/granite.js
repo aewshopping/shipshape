@@ -127,7 +127,10 @@ export function graniteShore(survey, ch, B) {
   return survey.recipe.outcrops.filter((o) => o.x > B.minX - 20 && o.x < B.maxX + 20 && o.y > B.minY - 20 && o.y < B.maxY + 20).map((o) => {
     const M = o.rx * 1.4, deep = (x, y) => survey.rocky(x, y) * BREADTH; // (the same for every rock, as where two meet each draws its share of both)
     // How far inside a ledge's edge a point lies: from the rock's own edge, and up from the water.
-    const inner = (from) => (x, y) => Math.min((ch.at(x, y) - 0.008) * 14 - (from > 2 ? from * 0.22 : 0), deep(x, y) - from);
+    // (`k` numbers the points `outline` asks after, alike for every ledge of the rock, so each is only looked into once.)
+    let known = [];
+    const lies = (x, y, k) => (k === undefined ? deep(x, y) : (known[k] ??= deep(x, y)));
+    const inner = (from) => (x, y, k) => Math.min((ch.at(x, y) - 0.008) * 14 - (from > 2 ? from * 0.22 : 0), lies(x, y, k) - from);
     const edgeOf = ({ from, ragged }, k) => { const deepIn = inner(from); return (x, y) => deepIn(x, y) + (coarse(x, y, 1.6 + k, 371 + k) - 0.5) * ragged; };
     const edge = edgeOf(LEDGES[0], 0);
     let ax = Infinity, ay = Infinity, bx = -Infinity, by = -Infinity;
@@ -138,17 +141,29 @@ export function graniteShore(survey, ch, B) {
     if (ax > bx) return null; // wholly under water
     ax = 2 * Math.floor(ax / 2); ay = 2 * Math.floor(ay / 2); // (whole pixels of art, so the patch lies alike under all of them)
     const w = 2 * Math.ceil(((bx - ax) * U) / 2), h = 2 * Math.ceil(((by - ay) * U) / 2), layers = [];
-    let held = 0;
-    const shape = (edge, inner) => { let kept = null; return () => { if (!kept) { kept = outline(edge, inner, ax, ay, w, h, 3); held += kept.bytes; } return kept; }; };
+    let held = 0, left = LEDGES.length + 1;
+    const shape = (edge, inner, ragged) => { // (its edge wanders no further than half of `ragged`, and a little for what lies between the points felt)
+      let kept = null;
+      return () => {
+        if (kept) return kept;
+        kept = outline(edge, inner, ax, ay, w, h, ragged / 2 + 0.4);
+        held += kept.bytes;
+        if (!--left) known = []; // (all of them worked out)
+        return kept;
+      };
+    };
     LEDGES.forEach((L, k) => {
-      const path = shape(edgeOf(L, k), inner(L.from));
+      const path = shape(edgeOf(L, k), inner(L.from), L.ragged);
       // Each face lies down the screen from its ledge, and a lit edge along the side toward the sun.
       for (let f = L.face; f > 0; f--) layers.push({ path, fill: () => fills().face, by: [1, f] });
       layers.push({ path, fill: () => (k ? fills().dry : fills().wet), by: [0, k ? -1 : 0] });
     });
     // What the sea keeps wet of the lowest ledge is only its rim: above that it's dry.
-    const above = (x, y) => Math.min(edge(x, y), (ch.at(x, y) - WET + (coarse(x, y, 2.2, 377) - 0.5) * 0.03) * 60);
-    layers.splice(1, 0, { path: shape(above, (x, y) => Math.min(inner(0)(x, y), (ch.at(x, y) - WET) * 60)), fill: () => fills().dry, by: [0, 0] });
+    const above = (x, y) => {
+      const up = (ch.at(x, y) - WET + (coarse(x, y, 2.2, 377) - 0.5) * 0.03) * 60;
+      return up > 0 ? Math.min(edge(x, y), up) : up; // (only which side of it a point lies is asked)
+    };
+    layers.splice(1, 0, { path: shape(above, (x, y, k) => Math.min(inner(0)(x, y, k), (ch.at(x, y) - WET) * 60), 1.8), fill: () => fills().dry, by: [0, 0] });
     return { x0: ax, y0: ay, w, h, edge, cx: o.x, cy: o.y, r: M, phase: [(((ax * U) % PATCH) + PATCH) % PATCH, (((ay * U) % PATCH) + PATCH) % PATCH], soft: ['granite', 3], path: layers[0].path, layers, held: () => held };
   }).filter(Boolean);
 }

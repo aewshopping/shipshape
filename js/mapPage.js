@@ -97,6 +97,12 @@ class Sketcher {
   }
 }
 
+/**
+ * The most megabytes a map should ask of a phone (`weighs`, sketch.js). The rest of the game holds about 45 more, and the meanest iPhones let a page
+ * have 224 of pictures, so this leaves as much again to spare. Nothing the page offers comes near it yet: it's a mark to build new land by.
+ */
+export const MB_MOST = 100;
+
 /** A time in milliseconds as it's told, in seconds to a tenth. */
 export const seconds = (ms) => (ms < 95 ? 'under 0.1 s' : `${(ms / 1000).toFixed(1)} s`);
 
@@ -117,7 +123,7 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
   const page = document.createElement('div');
   page.className = 'muster map-page';
   page.innerHTML = `
-    <header class="muster-head"><h1></h1><p class="map-took" aria-live="off"></p></header>
+    <header class="muster-head"><h1></h1><p class="map-took" aria-live="off"><span class="took"></span><span class="weighs"></span></p></header>
     <div class="map-top">
       <div class="map-look">
         <canvas class="map-pic" role="img" aria-label="The whole map, and where the fleets begin"></canvas>
@@ -128,7 +134,8 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
       </div>
       <div class="row chart-row"></div>
     </div>
-    <main class="muster-body">${OFFERED.map(slider).join('')}</main>
+    <main class="muster-body">${OFFERED.map(slider).join('')}
+      <p class="hint">Up to ${MB_MOST} MB of memory suits most phones.</p></main>
     <footer class="muster-foot"><button class="key reset" type="button">Reset</button><button class="key main done" type="button">Done</button></footer>`;
   root.append(page);
   under.inert = true;
@@ -139,8 +146,12 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
   sheet.width = sheet.height = ACROSS;
   const times = Math.max(1, Math.ceil((pic.clientWidth * devicePixelRatio) / ACROSS - 0.01));
   pic.width = pic.height = ACROSS * times;
-  const draw = ({ pixels, zones, took }) => {
-    if (took) $('.map-took').textContent = `Worked out in ${seconds(took)}`;
+  const draw = ({ pixels, zones, took, mb }) => {
+    if (took) {
+      $('.map-took .took').textContent = `Worked out in ${seconds(took)}`;
+      $('.map-took .weighs').textContent = `About ${Math.round(mb)} of ${MB_MOST} MB`;
+      $('.map-took').classList.toggle('over', mb > MB_MOST);
+    }
     const ctx = pic.getContext('2d');
     sheet.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer), ACROSS, ACROSS), 0, 0);
     ctx.imageSmoothingEnabled = false;

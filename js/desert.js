@@ -224,12 +224,12 @@ function rubblePatch() {
 const RUN = 40;
 /**
  * The rock of an outcrop in rows of its own pixels of art, `w` by `h` from (x0, y0), as one path to be filled with the patch:
- * felt for four pixels at a time, and only where its edge runs a pixel at a time (within `sure` units of `inner`'s, as `edge` wanders from it no further).
+ * felt for four pixels at a time (`inner`, told the number of each point), and only where its edge runs a pixel at a time (within `sure` units of `inner`'s, as `edge` wanders from it no further).
  */
 export function outline(edge, inner, x0, y0, w, h, sure = 1) {
   const C = 4, nx = Math.ceil(w / C), ny = Math.ceil(h / C), deep = new Float32Array((nx + 1) * (ny + 1)), path = new Path2D();
   path.bytes = 0;
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) deep[j * (nx + 1) + i] = inner(x0 + (i * C) / U, y0 + (j * C) / U);
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) deep[j * (nx + 1) + i] = inner(x0 + (i * C) / U, y0 + (j * C) / U, j * (nx + 1) + i);
   for (let b = 0; b < ny; b++) {
     const kinds = Array.from({ length: nx }, (_, a) => {
       const k = b * (nx + 1) + a, d = [deep[k], deep[k + 1], deep[k + nx + 1], deep[k + nx + 2]];

@@ -557,6 +557,12 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
       paper.restore();
       await pace();
     }
+    // Every shape that lies here worked out now, and the patches they're filled from painted, a step at a time: left till a tile
+    // wants them, a rocky shore's held up the frames of a battle a second at a time as the glass came to it.
+    for (const m of areas) {
+      if (!m.path || m.x0 > B.minX + i1 * TEX || m.y0 > B.minY + j1 * TEX || m.x0 + m.w / U < B.minX + i0 * TEX || m.y0 + m.h / U < B.minY + j0 * TEX) continue;
+      for (const l of m.layers ?? [m]) { l.fill(); l.path(); await pace(); }
+    }
   };
   /** The same, worked out a texel at a time. */
   const paintTexels = async (i0, j0, i1, j1) => {
