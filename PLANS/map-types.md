@@ -179,7 +179,8 @@ Start once the owner has answered what you had to ask (section 2).
 2. **Make the map a kind of its own**: its name in `KINDS`, its recipes in `recipesOf`, and a branch of its own in `layLand`, which says too whether it has the shoals.
    For now build it from terrain we have, whatever it will be in the end.
 3. **Lay it, and show the owner two or three layouts, before any fine work.** Make them really different, on the same few codes, and send
-   the whole-map picture of each (`node lab/map-snap.cjs <kind> <code> <file.png>`). Ask which, and what to change. Then:
+   the whole-map picture of each (`node lab/map-snap.cjs <kind> <code> <file.png>`). Ask which, and what to change.
+   `lab/coasts.html` did this for a desert coast: three recipes on one code, with a button to roll another. Then:
    * lay everything from the zones, which way they face included, so the fleets lie where the brief says on every chart (`placeIsland` does);
    * every ship must have a way through but round a piece on the map's edge. Keep land clear of the zones, or of the ships in them, as `placeIsles` and `placeShoals` do;
    * a piece that finds no room is left out, never forced in. If the map is nothing without it, lay it first.
