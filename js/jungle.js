@@ -39,7 +39,7 @@ onRelight(() => { kit = roof = under = null; leas = new Map(); });
  * A crown `r` units across standing `hc` high, seen a little from the south, on a bare trunk if it has one: `edge(a)` is how far out it reaches in
  * the direction `a` (against `r`), and `fill(put, R, h)` paints it, `put(x, y, ramp, tone)` a pixel of it from its middle. Its shadow is its own shape.
  */
-function crown({ r, hc, seed, trunk, edge, fill }) {
+export function crown({ r, hc, seed, trunk, edge, fill }) {
   const R = r * U, lift = hc * ISO * U, sp = new Sprite(2.5 * R + 6, 2.4 * R + lift + 8, 1.25 * R + 3, 1.95 * R + lift + 3), cx = sp.ox, cy = sp.oy - lift;
   if (trunk) for (let j = 0; j < lift; j++) for (let i = -1; i <= 1; i++) sp.set(cx + i, sp.oy - j, 'plank', i < 0 ? 2 : i === 0 ? 1 : 0);
   fill((x, y, ramp, tone) => sp.set(cx + x, cy + y, ramp, tone), R, (k, n) => hash(seed, k, n));
@@ -83,7 +83,7 @@ function leafy({ r, hc, seed, ramp, trunk, size = 1 }) {
 }
 
 /** A broad low crown as it's seen from the air: ragged at its edge, domed only a little, its leaves a fine dapple. */
-function broad({ r, hc, seed, ramp, trunk, bloom = null }) {
+export function broad({ r, hc, seed, ramp, trunk, bloom = null }) {
   const edge = (a) => 0.72 + 0.56 * (fbm(5 + Math.cos(a) * 1.5, 5 + Math.sin(a) * 1.5, seed, 3) - 0.2);
   return crown({ r, hc, seed, trunk, edge, fill(put, R, h) {
     const inside = (x, y) => Math.hypot(x, y) < R * edge(Math.atan2(y, x));
@@ -247,20 +247,25 @@ const crowded = (r) => (r.wood ?? 1) > 1.2;
 /** How damp the ground lies, 0 to 1: the jungle grows where it's damp, and where it isn't there are clearings, fewer the further inland. */
 const damp = (survey, x, y, off) => fbm(x / 35, y / 35, survey.recipe.paint.wet, 3) + 0.4 * (crowded(survey.recipe) ? smooth(4, 30, off) : smooth(70, ROOF - 12, off));
 
+/** The colour of a stream and its banks where one runs down to the shore through a point `off` inland, or null. */
+export function brook(survey, x, y, off, bank = 'sand') {
+  const g = survey.lie.gully(x, y);
+  if (g <= -0.5) return null;
+  const s = g + (fbm(x / 4, y / 4, 431, 2) - 0.5) * 0.5;
+  // Its water comes down to the sea's own edge (`sea`).
+  const f = off < 24 ? survey.lie.outflow(x, y) : null;
+  if (f && f.k > 0.3) return mix(band(bank, 1.4), stream(f), smooth(0.3, 0.55, f.k));
+  // Clear over sand where it crosses the beach, green with leaves in under the trees; narrow, so no captain takes it for a channel.
+  const leaf = smooth(20, 55, off) * 0.45;
+  if (s > 0.58) return mix(band('shoal', s > 0.76 ? 1.9 : 2.8), band('grass', 1), leaf);
+  return s > 0.36 ? mix(band(bank, 1.2), band('wood', 1), leaf * 2) : null;
+}
+
 /** The colour of the dry ground: a pale beach, then grass or the jungle's floor, with the streams running down through it. */
 function land({ survey, ch }, x, y, h) {
   const off = survey.lie.far.at(x, y), l = lit(ch, x, y) * 9;
-  const g = off < STRIP ? survey.lie.gully(x, y) : -9;
-  if (g > -0.5) {
-    const s = g + (fbm(x / 4, y / 4, 431, 2) - 0.5) * 0.5;
-    // Its water comes down to the sea's own edge (`sea`).
-    const f = off < 24 ? survey.lie.outflow(x, y) : null;
-    if (f && f.k > 0.3) return mix(band('sand', 1.4), stream(f), smooth(0.3, 0.55, f.k));
-    // Clear over sand where it crosses the beach, green with leaves in under the trees; narrow, so no captain takes it for a channel.
-    const leaf = smooth(20, 55, off) * 0.45;
-    if (s > 0.58) return mix(band('shoal', s > 0.76 ? 1.9 : 2.8), band('grass', 1), leaf);
-    if (s > 0.36) return mix(band('sand', 1.2), band('wood', 1), leaf * 2);
-  }
+  const running = off < STRIP ? brook(survey, x, y, off) : null;
+  if (running) return running;
   const sand = band('sand', h < 0.035 ? 2.6 : 3.8 + l * 0.5 + (fbm(x / 14, y / 14, 53, 2) - 0.5) * 0.9);
   if (h < 0.075) return sand;
   const groves = grovesOf(survey.recipe);
@@ -275,7 +280,7 @@ function land({ survey, ch }, x, y, h) {
 const stream = (f) => band('shoal', 1.95 + (fbm(f.over * 2.6 + 20, f.along / 22 + 20, 441, 2) - 0.5) * 1.8);
 
 /** The sea's colour off a stream's mouth: the stream's own water, running out through the shallows in a tongue and lost in them. */
-function sea({ survey }, x, y, h, under) {
+export function sea({ survey }, x, y, h, under) {
   const f = survey.lie.outflow(x, y);
   if (!f) return under;
   const k = smooth(0.05, 0.75, f.k);
@@ -283,7 +288,7 @@ function sea({ survey }, x, y, h, under) {
 }
 
 /** Whether a stream's water keeps the surf from breaking at a point: raggedly toward its edges. */
-const calm = ({ survey }, x, y) => { const f = survey.lie.outflow(x, y); return !!f && f.k > 0.12 + hash(Math.round(x), Math.round(y), 442) * 0.4; };
+export const calm = ({ survey }, x, y) => { const f = survey.lie.outflow(x, y); return !!f && f.k > 0.12 + hash(Math.round(x), Math.round(y), 442) * 0.4; };
 
 /** What stands on it. */
 function plant(site, put) {

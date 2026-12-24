@@ -56,9 +56,9 @@ function bakeDate(seed) {
 
 /**
  * A lump of red sandstone `r` units across the middle and `hgt` high: a few straight sides, its top split by a crack or two into
- * slabs lying at their own tilts to the sun, and its beds showing on the face of it.
+ * slabs lying at their own tilts to the sun, and its beds showing on the face of it. (`ramp` and `bed`: another rock's colours.)
  */
-function bakeStack(r, seed, hgt) {
+function bakeStack(r, seed, hgt, ramp = 'stone', bed = 'bed') {
   const R = r * U, n = 5 + Math.floor(hash(seed, 9, 311) * 3), verts = [];
   const long = 0.82 + hash(seed, 8, 311) * 0.24, turn = hash(seed, 7, 311) * 6;
   for (let k = 0; k < n; k++) {
@@ -83,22 +83,22 @@ function bakeStack(r, seed, hgt) {
     (sp, i, j, dx, dy) => {
       let slab = 0, near = 9;
       cracks.forEach((c, k) => { const v = c(dx, dy); slab += v > 0 ? 1 << k : 0; near = Math.min(near, Math.abs(v)); });
-      if (near < 0.55 && r > 1) return sp.set(i, j, 'stone', 1);
+      if (near < 0.55 && r > 1) return sp.set(i, j, ramp, 1);
       const rim = !inside(dx + SX * 1.6, dy + SY * 1.6) ? 1 : 0;
-      sp.set(i, j, 'stone', 3 + (hash(slab, seed, 317) > 0.6 ? 1 : 0) + rim - (hash(i, j, seed + 318) > 0.93 ? 1 : 0));
+      sp.set(i, j, ramp, 3 + (hash(slab, seed, 317) > 0.6 ? 1 : 0) + rim - (hash(i, j, seed + 318) > 0.93 ? 1 : 0));
     },
     (sp, i, j, dx, dy, f) => {
       // Its face, bed by bed, the soft pale ones worn back; darker as it turns from the sun.
       const b = Math.floor((f * hgt * ISO * U) / 2.4 + (dx * tilt) / 6 + 40), side = dx < -R * 0.3 ? 1 : dx > R * 0.4 ? -1 : 0;
-      if (hgt > 3 && Math.abs(f - 0.3 - hash(seed, 1, 319) * 0.35 - dx * tilt * 0.02) < 0.09) return sp.set(i, j, 'bed', side > 0 ? 1 : 0); // one pale bed
-      sp.set(i, j, 'stone', clamp(1 + (hash(b, seed, 320) > 0.55 ? 1 : 0) + side, 0, 3));
+      if (hgt > 3 && Math.abs(f - 0.3 - hash(seed, 1, 319) * 0.35 - dx * tilt * 0.02) < 0.09) return sp.set(i, j, bed, side > 0 ? 1 : 0); // one pale bed
+      sp.set(i, j, ramp, clamp(1 + (hash(b, seed, 320) > 0.55 ? 1 : 0) + side, 0, 3));
     });
   sp.radius = r;
   return sp;
 }
 
 /** A low dry bush `r` units across: a tangle of thin stiff twigs springing from its foot, bare at the bottom, dusty green at the tips. */
-function bakeScrub(r, seed, ramp = 'scrub') {
+export function bakeScrub(r, seed, ramp = 'scrub') {
   const R = r * U, sp = new Sprite(2 * R + 6, 2 * R + 6, R + 3, R * 1.5 + 3), n = 9 + Math.round(r * 9), twigs = [];
   for (let k = 0; k < n; k++) twigs.push({ a: (k / n) * Math.PI * 2 + hash(seed, k, 321) * 0.6, len: R * (0.55 + hash(seed, k, 322) * 0.5) });
   twigs.sort((p, q) => Math.sin(p.a) - Math.sin(q.a));
@@ -118,8 +118,15 @@ function bakeScrub(r, seed, ramp = 'scrub') {
   return sp;
 }
 
-let kit = null, patch = null, stones = null;
-onRelight(() => { kit = patch = stones = null; });
+let kit = null, patch = null, stones = new Map();
+onRelight(() => { kit = patch = null; stones = new Map(); });
+
+/** The blocks of a broken rock of the colours `ramp`, its pale beds of `bed`: those that lie on it, and those in the sea. */
+export const broken = (ramp, bed) => ({
+  blocks: Array.from({ length: 12 }, (_, k) => bakeStack(1.2 + (k % 6) * 0.72, k * 17 + 3, 2 + (k % 6) * 1.25 + (k > 5 ? 0.9 : 0), ramp, bed)),
+  awash: AWASH.map((a, k) => bakeStack(a.r, k * 7 + 61, a.hgt, ramp, bed)),
+  skerries: SKERRIES.map((a, k) => bakeStack(a.r, k * 5 + 83, a.hgt, ramp, bed)),
+});
 
 /** All that stands on a desert coast, painted at first need. */
 function sprites() {
@@ -127,9 +134,7 @@ function sprites() {
   const dates = Array.from({ length: 8 }, (_, k) => bakeDate(k * 11 + 5));
   const scrub = Array.from({ length: 6 }, (_, k) => bakeScrub(0.75 + k * 0.16, k * 5 + 131));
   const reeds = Array.from({ length: 4 }, (_, k) => bakeScrub(1 + k * 0.15, k * 5 + 161, 'date'));
-  const blocks = Array.from({ length: 12 }, (_, k) => bakeStack(1.2 + (k % 6) * 0.72, k * 17 + 3, 2 + (k % 6) * 1.25 + (k > 5 ? 0.9 : 0)));
-  const awash = AWASH.map((a, k) => bakeStack(a.r, k * 7 + 61, a.hgt));
-  const skerries = SKERRIES.map((a, k) => bakeStack(a.r, k * 5 + 83, a.hgt));
+  const { blocks, awash, skerries } = broken('stone', 'bed');
   kit = { dates, scrub, reeds, blocks, awash, skerries, sheets: [...dates, ...scrub, ...reeds, ...blocks, ...awash, ...skerries] };
   return kit;
 }
@@ -206,19 +211,20 @@ function back({ survey }, x0, y0, x1, y1) {
   return { cv: backCountry().cv, coarse: COARSE };
 }
 
-/** The patch of rubble, and a plainer one at half the art's pixels, for further out. */
-function rubblePatch() {
-  if (stones) return stones;
+/** The patch of rubble of the colours `ramp`, and a plainer one at half the art's pixels, for further out. */
+export function rubblePatch(ramp = 'stone') {
+  if (stones.has(ramp)) return stones.get(ramp);
   const fill = (n, k, plain) => {
     const sp = new Sprite(n, n, 0, 0), cells = 7, D = (p, q) => ring((p * cells) / RUBBLE, (q * cells) / RUBBLE, cells, 331, 3);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = (i + 0.5) * k, y = (j + 0.5) * k, e = 0.8 * U;
       const slope = (D(x + SX * e, y + SY * e) - D(x - SX * e, y - SY * e)) * 7 * 1.8;
-      sp.set(i, j, 'stone', dither(Math.max(0, strewn(2 + (slope > 0.4 ? 1 : 0), i, j, plain)), i, j));
+      sp.set(i, j, ramp, dither(Math.max(0, strewn(2 + (slope > 0.4 ? 1 : 0), i, j, plain)), i, j));
     }
     return sp.done().cv;
   };
-  return (stones = { cv: fill(RUBBLE, 1, false), plain: fill(RUBBLE / 2, 2, true) });
+  stones.set(ramp, { cv: fill(RUBBLE, 1, false), plain: fill(RUBBLE / 2, 2, true) });
+  return stones.get(ramp);
 }
 
 /** Bytes a browser keeps for each run of pixels in a shape: four corners and how they're joined, near enough. */
@@ -258,7 +264,7 @@ const edgeOf = (rocky, ch, reach) => (x, y) => Math.min((ch.at(x, y) - 0.01) * 1
  * Every outcrop in the box `B` of the chart, each a shape to be filled with the patch of rubble (`path`, `fill`), its box cut down
  * to the rock there is, as much of an outcrop may lie under water.
  */
-function areas(survey, ch, B) {
+export function outcropsOf(survey, ch, B, ramp = 'stone') {
   return (survey.recipe.outcrops ?? []).filter((o) => o.x > B.minX - 20 && o.x < B.maxX + 20 && o.y > B.minY - 20 && o.y < B.maxY + 20).map((o) => {
     const M = o.rx * 1.35, rocky = survey.rockyNear(o.x, o.y, M + 12), edge = edgeOf(rocky, ch, o.ry);
     // The box its rock fills, felt for a unit at a time (its edge wanders less than that between).
@@ -272,7 +278,7 @@ function areas(survey, ch, B) {
     // Its shape alone, worked out at first need, and filled from the one patch: no picture of its own.
     let shape = null;
     const inner = (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, rocky(x, y) * o.ry * 0.42);
-    return { x0, y0, w, h, edge, cx: o.x, cy: o.y, r: M, path: () => (shape ??= outline(edge, inner, x0, y0, w, h)), held: () => shape?.bytes ?? 0, fill: rubblePatch };
+    return { x0, y0, w, h, edge, cx: o.x, cy: o.y, r: M, path: () => (shape ??= outline(edge, inner, x0, y0, w, h)), held: () => shape?.bytes ?? 0, soft: [ramp, 2], fill: () => rubblePatch(ramp) };
   }).filter(Boolean);
 }
 
@@ -327,7 +333,7 @@ function near({ survey, ch }, x, y, h) {
 }
 
 /** The blocks on its rock, in heaps, and piled up toward the middle of an island's heights (`hill`). */
-function heap({ survey, areas, sprites: { blocks } }, seed, put) {
+export function heap({ survey, areas, sprites: { blocks } }, seed, put) {
   survey.scatter(3.6, seed, (x, y, f, n) => {
     const a = areas.find((k) => Math.hypot(x - k.cx, y - k.cy) < k.r && k.edge(x, y) > 0.6);
     if (!a) return;
@@ -385,21 +391,23 @@ function tuft({ survey, areas }, x, y, h, r) {
   return fbm(x / 24, y / 24, 396, 2) > 0.47 && r > 0.86 ? (r > 0.95 ? LONG : RIPPLE) : null;
 }
 
+/** The bytes of the patches of rubble painted, of every colour. */
+export const rubbleBytes = () => stones.size * RUBBLE * RUBBLE * 5;
 /** The bytes of its patches, those painted. */
-const shared = () => (patch ? patch.n * patch.n * 16 : 0) + (stones ? RUBBLE * RUBBLE * 5 : 0);
+const shared = () => (patch ? patch.n * patch.n * 16 : 0) + rubbleBytes();
 
 /** The desert's look, as `LOOKS` has them. */
-export const desert = { sprites, areas, plant, land, tuft, back, shared };
+export const desert = { sprites, areas: outcropsOf, plant, land, tuft, back, shared };
 
 // ---------------------------------------------------------------- its islands
 /** A desert island's bare rock: its red heights, if it stands high enough to have any, and any ledges at its shore. */
-function isleAreas(survey, ch, B) {
-  const site = mountainSite(ch, survey.bounds), ledges = areas(survey, ch, B);
+export function isleRock(survey, ch, B, ramp = 'stone') {
+  const site = mountainSite(ch, survey.bounds), ledges = outcropsOf(survey, ch, B, ramp);
   if (!site) return ledges;
   const M = site.R * 1.25 + 4, x0 = site.x - M, y0 = site.y - M, w = 2 * Math.ceil(M * U), h = w;
   let shape = null;
   // (Its edge steps in and out by the heights' own jags between one point felt and the next.)
-  return [{ x0, y0, w, h, hill: true, edge: site.edge, cx: site.x, cy: site.y, r: M, path: () => (shape ??= outline(site.edge, site.edge, x0, y0, w, h, 4.5)), held: () => shape?.bytes ?? 0, fill: rubblePatch }, ...ledges];
+  return [{ x0, y0, w, h, hill: true, edge: site.edge, cx: site.x, cy: site.y, r: M, path: () => (shape ??= outline(site.edge, site.edge, x0, y0, w, h, 4.5)), held: () => shape?.bytes ?? 0, soft: [ramp, 2], fill: () => rubblePatch(ramp) }, ...ledges];
 }
 
 /** What stands on a desert island: blocks on its rock, date palms in a few clumps with scrub about them, and scrub thinly over the rest. */
@@ -415,4 +423,4 @@ function isleGrown(site, put) {
 }
 
 /** A desert island's look: the desert's, with neither back country, gullies nor oases. */
-export const sands = { sprites, areas: isleAreas, plant: isleGrown, land: near, tuft, shared };
+export const sands = { sprites, areas: isleRock, plant: isleGrown, land: near, tuft, shared };

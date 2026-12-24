@@ -682,6 +682,7 @@ All code is plain ES modules in `js/`:
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
 | `desert.js` | The desert's look, mainland and islands: dunes, gullies, red sandstone, date palms, oases |
+| `mediterranean.js`, `fauna.js` | Not in the game yet: four Mediterranean coasts, and the animals ashore |
 | `granite.js` | A rocky tropic shore's look: ledges, blocks and stacks of granite |
 | `jungle.js` | A jungle mainland's look, and the tropics' trees: the roof of leaves, streams, mangroves |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |

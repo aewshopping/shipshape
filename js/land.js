@@ -12,6 +12,7 @@ import { RAMPS, SHADE, word, onRelight } from './palette.js';
 import { desert, sands } from './desert.js';
 import { allSorts, jungle } from './jungle.js';
 import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
+import { aegean, limestone, marsh, olives } from './mediterranean.js';
 import { DRAUGHT, MAP, TERRAIN } from './config.js';
 
 export const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
@@ -49,6 +50,7 @@ const NAMES = {
   sand: 'beach', grass: 'turf', wood: 'jungle', sap: 'sap', teak: 'teak', fern: 'fern', flame: 'flame', granite: 'granite', felds: 'felds', lichen: 'lichen', reef: 'reef',
   shoal: 'shoal', weed: 'weed', foam: 'foam', plank: 'wood', white: 'white',
   desert: 'desert', stone: 'stone', bed: 'bed', date: 'date', scrub: 'scrub', fruit: 'fire',
+  ...Object.fromEntries(['lime', 'limeBed', 'garrigue', 'maquis', 'pine', 'cypress', 'straw', 'schist', 'thorn', 'thyme', 'earth', 'meadow', 'olive', 'vine', 'wheat', 'tufa', 'silt', 'reed', 'plume', 'samphire', 'brine', 'oldrock', 'red', 'tan'].map((n) => [n, n])),
 };
 const LAND = Object.defineProperties({}, Object.fromEntries(Object.entries(NAMES).map(([k, n]) => [k, { get: () => RAMPS[n] }])));
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 0xff, n & 0xff]; };
@@ -424,6 +426,7 @@ export const LOOKS = {
   get desert() { return desert; }, // (`desert.js`, which paints with this file's own tools, a mainland's...
   get sands() { return sands; },   // ...and its islands';
   get jungle() { return jungle; }, // and `jungle.js`, a mainland's)
+  get limestone() { return limestone; }, get aegean() { return aegean; }, get olives() { return olives; }, get marsh() { return marsh; }, // (`mediterranean.js`: mainlands and islands alike)
 };
 
 /** Whether a point lies on one of `areas` of rock, or within `by` units of its edge. */
@@ -1405,6 +1408,9 @@ export class Land {
     for (const cache of pool.caches) tiles += cache.count;
     return { painted, done: !building.size && !waiting.size, mb: mb + TERRAIN.sundries + (tiles * TILE * TILE * 4) / 1048576 };
   }
+
+  /** The painted maps of its islands, those that are ready, each with where it lies. */
+  get maps() { return this.isles.flatMap(({ dx, dy, key }) => { const b = built.get(key); return b ? [{ dx, dy, map: b.map }] : []; }); }
 
   /** Whether any island, or tiles of one, are still to be painted, so the map should be drawn again soon. */
   get busy() { return this.missing > 0; }

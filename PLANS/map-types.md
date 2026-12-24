@@ -433,8 +433,12 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **One biome for a whole map**, Tropical or Desert, its mainland and islands always alike (`clime`). It never moves anything: the same number but for that is the same land in other colours.
   The rocky tropic shore is passed (ledges, blocks, low rocks, stacks, and how jungle and beach meet it). So is
   the jungle mainland (`jungle.js`, `lab/jungle.html`): the beach and the jungle's edge, a canopy of all sorts, closed into a roof or sparse (`GROVES`), the stream
-  and its mouth, the mangroves, the granite point and the dome. The tropic islands have the same trees. Shown, and waiting on the owner's word: desert islands
+  and its mouth, the mangroves, the granite point and the dome. The tropic islands have the same trees. So are desert islands
   (`sands` in `desert.js`, `lab/sands.html`).
+* **Four more kinds of land for the Mediterranean**, chosen by the owner: white limestone and pines, the dry Aegean, olives and vines, marsh and lagoon. Drawn (`mediterranean.js`;
+  `lab/biomes.html` shows any kind of land at the same nine places, `?look=`) and waiting on the owner's word: until then no map has them and the map page doesn't offer them. Suggested to the owner: nothing
+  behaves in a new way; the limestone and olive country stop shot at the height of their trees, as a jungle does, and the Aegean and the marsh are as low as a desert's sand, where only bare rock does.
+* **Animals ashore** have a plan of their own, `PLANS/fauna.md`.
 * **Foliage runs evenly from sparse to thick** on every kind of land: on a jungle mainland, lone trees and small groves, bigger groves, woods with glades in them, then the closed roof.
 * **One Islands map**, with a slider from none to many, not one map for an island and another for several.
 * **Where two coasts meet**, one runs round into the other in a long sweeping curve, not a right angle nor a straight slant.
