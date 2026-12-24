@@ -821,7 +821,8 @@ code is expected to match it.
   `closeWith` and `alongside` read `sailingDistance` too, and the run for the edge (and a peaceable ship's lean)
   `sailToEdge`. Boats pull round
   it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch or ground (`setPlan`'s `land`).
-  **The painted island** is `land.js`: each island made from its survey at first need (`buildMap`, a step at a
+  **The painted island** is `land.js` (what differs from one kind of coast to another, its trees, bare rock, ground and small things, is a look in `LOOKS`,
+  named by the recipe's `look`; none is the tropics; a new one is shown to the owner close up and passed before it's built, `PLANS/map-types.md`, step 4; the desert's is on trial in `lab/desert.js`): each island made from its survey at first need (`buildMap`, a step at a
   time between frames, one island at a time, the nearest to the view first, `makeNext`; kept by the survey's `key` while in play, `keepOnly`; `onRelight` drops them; a `Land` draws
   one island or a sea of them, its `isles`, and their tiles share one `pool`, `TILES_KEPT` for all of them together;
   the trees and rocks, `spritesOf`, are painted once a light for every island), and drawn over the sea through a camera shifted into its

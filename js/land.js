@@ -32,22 +32,23 @@ const FAR_SPRITES = 0.25;   // screen pixels a pixel of art below which the tree
 const NAMES = {
   sand: 'beach', grass: 'turf', wood: 'jungle', granite: 'granite', felds: 'felds', lichen: 'lichen', reef: 'reef',
   shoal: 'shoal', weed: 'weed', foam: 'foam', plank: 'wood', white: 'white',
+  desert: 'desert', stone: 'stone', bed: 'bed', date: 'date', scrub: 'scrub', fruit: 'fire',
 };
 const LAND = Object.defineProperties({}, Object.fromEntries(Object.entries(NAMES).map(([k, n]) => [k, { get: () => RAMPS[n] }])));
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 0xff, n & 0xff]; };
 
 // ---------------------------------------------------------------- noise, the chart, soft bands
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
-const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /** How the ground is lit at a point: its slope against the way to the sun. */
-function lit(ch, x, y, d = 1.5) {
+export function lit(ch, x, y, d = 1.5) {
   return -((ch.at(x + d, y) - ch.at(x - d, y)) * SX + (ch.at(x, y + d) - ch.at(x, y - d)) * SY) / (2 * d);
 }
 
 /** A colour `t` of the way up a ramp, in flat bands blended only at their edges, as the sea's soundings are. */
-function band(ramp, t) {
+export function band(ramp, t) {
   const r = LAND[ramp];
   t = Math.max(0, Math.min(r.length - 1, t));
   const i = Math.min(r.length - 2, Math.floor(t));
@@ -56,7 +57,7 @@ function band(ramp, t) {
 }
 
 // ---------------------------------------------------------------- sprites, painted once
-class Sprite {
+export class Sprite {
   constructor(w, h, ox, oy) {
     Object.assign(this, { w: Math.ceil(w), h: Math.ceil(h), ox: Math.round(ox), oy: Math.round(oy) });
     this.words = new Uint32Array(this.w * this.h);
@@ -70,7 +71,7 @@ class Sprite {
   has(i, j) { return i >= 0 && j >= 0 && i < this.w && j < this.h && this.words[j * this.w + i] !== 0; }
   done() { this.cv = canvasOf(this.words, this.w, this.h); return this; }
 }
-function shadowOf(w, h, ox, oy, inside) {
+export function shadowOf(w, h, ox, oy, inside) {
   const s = new Sprite(w, h, ox, oy);
   const c = word(SHADE);
   for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (inside(i - s.ox, j - s.oy)) s.words[j * s.w + i] = c;
@@ -78,7 +79,7 @@ function shadowOf(w, h, ox, oy, inside) {
 }
 
 /** A tree seen a little from the south: a heap of clumps, each lit on its own, raised on its trunk. */
-function bakeTree({ r, hc, ramp = 'wood', seed = 1, trunk = true }) {
+export function bakeTree({ r, hc, ramp = 'wood', seed = 1, trunk = true }) {
   const R = r * U, lift = hc * ISO * U;
   const sp = new Sprite(2 * R + 6, 2 * R + lift + 6, R + 3, 2 * R + lift + 3 - R * 0.35);
   const cx = sp.ox, cy = sp.oy - lift;
@@ -123,6 +124,32 @@ function bakeTree({ r, hc, ramp = 'wood', seed = 1, trunk = true }) {
   return sp;
 }
 
+/**
+ * A palm's shadow (`hc` units high, its crown `lean` pixels off its foot, its `fronds` up to `L` long): the trunk a thin
+ * line from its foot, the crown each frond laid flat on the ground, narrow and tapering, its leaflets jagged along its
+ * edges, with the ground showing between the fronds. A frond's drooping tip stands lower, so its shadow falls a little
+ * nearer the trunk's.
+ */
+export function palmShadow(hc, lean, L, fronds) {
+  const off = [-SX * hc * CAST * U, -SY * hc * CAST * U];
+  const R2 = L + Math.hypot(...off) + Math.abs(lean) + 6;
+  const sh = new Sprite(2 * R2, 2 * R2, R2, R2), dark = word(SHADE);
+  const mark = (x, y) => { const i = Math.round(x + sh.ox), j = Math.round(y + sh.oy); if (i >= 0 && j >= 0 && i < sh.w && j < sh.h) sh.words[j * sh.w + i] = dark; };
+  const crown = [lean + off[0], off[1]];
+  for (let t = 0; t <= 1; t += 0.5 / Math.hypot(...crown)) { mark(crown[0] * t, crown[1] * t); mark(crown[0] * t + 1, crown[1] * t); }
+  for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) mark(crown[0] + q, crown[1] + r);
+  for (const { a: fa, len } of fronds) {
+    const ux = Math.cos(fa), uy = Math.sin(fa);
+    for (let st = 0; st <= len * 0.92; st += 0.5) {
+      const f = st / len, back = f * f * 0.3;
+      const x = crown[0] + ux * st - off[0] * back, y = crown[1] + uy * st - off[1] * back;
+      const hw = 1.1 * Math.sin(Math.PI * Math.min(1, f * 1.1)) + (Math.floor(st) % 3 === 0 && f > 0.15 && f < 0.85 ? 1.1 : 0);
+      for (let q = -hw; q <= hw; q += 0.5) mark(x - uy * q, y + ux * q);
+    }
+  }
+  return sh.done();
+}
+
 /** A palm: a leaning trunk of rings, raising a star of drooping fronds and a knot of coconuts. */
 function bakePalm(seed) {
   const hc = 9 + hash(seed, 1, 7) * 3;
@@ -154,31 +181,12 @@ function bakePalm(seed) {
   }
   for (const [i, j] of [[0, 0], [1, 1], [-1, 1], [0, 2]]) sp.set(top[0] + i, top[1] + j, 'plank', 1 + (i < 0 ? 1 : 0));
   sp.done();
-  // Its shadow: the trunk a thin line from its foot, the crown each frond laid flat on the ground, narrow and
-  // tapering, its leaflets jagged along its edges, with the ground showing between the fronds. A frond's drooping tip
-  // stands lower, so its shadow falls a little nearer the trunk's.
-  const off = [-SX * hc * CAST * U, -SY * hc * CAST * U];
-  const R2 = L + Math.hypot(...off) + Math.abs(lean) + 6;
-  const sh = new Sprite(2 * R2, 2 * R2, R2, R2), dark = word(SHADE);
-  const mark = (x, y) => { const i = Math.round(x + sh.ox), j = Math.round(y + sh.oy); if (i >= 0 && j >= 0 && i < sh.w && j < sh.h) sh.words[j * sh.w + i] = dark; };
-  const crown = [lean + off[0], off[1]];
-  for (let t = 0; t <= 1; t += 0.5 / Math.hypot(...crown)) { mark(crown[0] * t, crown[1] * t); mark(crown[0] * t + 1, crown[1] * t); }
-  for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) mark(crown[0] + q, crown[1] + r);
-  for (const { a: fa, len } of fronds) {
-    const ux = Math.cos(fa), uy = Math.sin(fa);
-    for (let st = 0; st <= len * 0.92; st += 0.5) {
-      const f = st / len, back = f * f * 0.3;
-      const x = crown[0] + ux * st - off[0] * back, y = crown[1] + uy * st - off[1] * back;
-      const hw = 1.1 * Math.sin(Math.PI * Math.min(1, f * 1.1)) + (Math.floor(st) % 3 === 0 && f > 0.15 && f < 0.85 ? 1.1 : 0);
-      for (let q = -hw; q <= hw; q += 0.5) mark(x - uy * q, y + ux * q);
-    }
-  }
-  sp.shadow = sh.done();
+  sp.shadow = palmShadow(hc, lean, L, fronds);
   return sp;
 }
 
 /** A solid of height `hgt` units on a footprint: its top raised up the screen, its south faces below it. */
-function bakeSolid(w, h, hgt, inside, top, face) {
+export function bakeSolid(w, h, hgt, inside, top, face) {
   const lift = Math.round(hgt * ISO * U);
   const sp = new Sprite(w + 4, h + lift + 4, w / 2 + 2, h / 2 + lift + 2);
   for (let j = 0; j < sp.h; j++) for (let i = 0; i < sp.w; i++) {
@@ -197,7 +205,7 @@ function bakeSolid(w, h, hgt, inside, top, face) {
 }
 
 /** A boulder or a rock awash: a lump, its top broken into lit and shaded facets, its face banded. */
-function bakeRock(r, seed, hgt = r * 0.9, ramp = 'reef', long = 1) {
+export function bakeRock(r, seed, hgt = r * 0.9, ramp = 'reef', long = 1) {
   const R = r * U;
   const verts = [];
   const n = 7;
@@ -231,7 +239,7 @@ const MAX_REACH = 55;    // the furthest the rocky ground reaches, world units
 
 
 /** Noise with straight runs: random heights at the corners of `cell`-unit squares, blended straight across each. */
-function coarse(x, y, cell, seed) {
+export function coarse(x, y, cell, seed) {
   const fx = x / cell, fy = y / cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
   return (hash(i, j, seed) * (1 - u) + hash(i + 1, j, seed) * u) * (1 - v) + (hash(i, j + 1, seed) * (1 - u) + hash(i + 1, j + 1, seed) * u) * v;
 }
@@ -263,14 +271,14 @@ function mountainSite(ch, B) {
 }
 
 /** The ramp's tone at a pixel, a fraction dithered against the next a pixel at a time, as the sea's patches blend. */
-function dither(t, i, j) {
+export function dither(t, i, j) {
   const f = t - Math.floor(t);
   return Math.abs(f - 0.5) < 0.12 ? Math.floor(t) + ((i + j) % 2) : Math.round(t);
 }
 
 
 /** Soft bands of tone, as the sea's lie is: 0, 1 or 2 steps, and a half between, dithered, where they meet. */
-function bands(x, y, seed, scale, lo = 0.42, hi = 0.58) {
+export function bands(x, y, seed, scale, lo = 0.42, hi = 0.58) {
   const p = fbm(x / scale, y / scale, seed, 2), w = 0.005;
   return p > hi + w ? 2 : p > hi - w ? 1.5 : p > lo + w ? 1 : p > lo - w ? 0.5 : 0;
 }
@@ -349,13 +357,11 @@ function paintMountain(site) {
 }
 
 /**
- * The granite, if in sight, losing detail as the trees do: crisp with its crystals, lichen and joints while a pixel
+ * An area of bare rock (the island's granite, say), if in sight, losing detail as the trees do: crisp with its crystals, lichen and joints while a pixel
  * of art is at least a screen pixel; further out its plainer picture, smoothed, as the trees are; and once the trees
- * are left off, nothing, the soft ground's granite saying it all.
+ * are left off, nothing, the soft ground's own rock saying it all.
  */
-export function drawMountain(ctx, cam, map, dpr) {
-  const m = map.mountain;
-  if (!m) return;
+function drawArea(ctx, cam, m, dpr) {
   const p = cam.scale / U;
   if (p * dpr < FAR_SPRITES) return;
   const a = cam.toScreen(m.x0, m.y0);
@@ -366,23 +372,60 @@ export function drawMountain(ctx, cam, map, dpr) {
   ctx.imageSmoothingEnabled = false;
 }
 
+// ---------------------------------------------------------------- the looks land may have
+/**
+ * The looks land may have, by the name its recipe gives (`look`; the tropics with none). What a look answers for is what
+ * differs from one coast to another; the water, the surf and the tiles are the same for all:
+ *   sprites()                    its trees, bushes and rocks, painted at first need: `awash` and `skerries` by their size, and `sheets`, all of them
+ *   areas(survey, ch)            its areas of bare rock, each painted into a picture of its own
+ *   plant(site, put)             what stands on it, each handed to `put(x, y, sprite)`
+ *   land(site, x, y, h)          the colour of the dry ground at a point `h` high
+ *   tuft(site, x, y, h, r)       what small thing lies there, close in: a list of [ramp, tone, i, j], or null
+ * `site` is `{ survey, ch, wet, areas, sprites }`.
+ */
+export const LOOKS = {
+  tropic: { sprites: spritesOf, areas: granites, plant: plantTropics, land: tropicLand, tuft: tropicTuft },
+};
+
+/** Whether a point lies on one of `areas` of rock, or within `by` units of its edge. */
+export const onRock = (areas, x, y, by, m = 0) => areas.some((a) => Math.hypot(x - a.cx, y - a.cy) < a.r + m && a.edge(x, y) > -by);
+
+/** The tropic island's bare rock: its granite heights, if it stands high enough to have any. */
+function granites(survey, ch) {
+  const site = mountainSite(ch, survey.bounds);
+  return site ? [paintMountain(site)] : [];
+}
+
+/** The tropics' trees: palms along the top of the beach, the jungle where the ground is wet and bushes where it isn't. */
+function plantTropics({ survey, ch, wet, areas, sprites: { palms, trees, bushes } }, put) {
+  const seeds = survey.recipe.paint;
+  // The jungle half as thick as it might be, so its floor shows between the crowns.
+  survey.scatter(5, seeds.jungle, (x, y, r, n) => {
+    const h = ch.at(x, y), m = wet.at(x, y);
+    if (h < 0.15 || onRock(areas, x, y, 3, 6)) return;
+    if ((m > 0.48 && r < 0.5) || r < 0.03) put(x, y, trees[n % trees.length]);
+    else if (m <= 0.48 && r < 0.25) put(x, y, bushes[n % bushes.length]);
+  });
+  survey.scatter(6.5, seeds.palms, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6) put(x, y, palms[n % palms.length]); });
+}
+
 // ---------------------------------------------------------------- building the map
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-// The trees, palms, bushes and rocks, a few of each kind: the same for every island, painted once a light.
-let sprites = null;
-onRelight(() => { sprites = null; });
+// The trees, palms, bushes and rocks, a few of each kind: the same for every tropic island, painted once a light.
+let tropics = null;
+onRelight(() => { tropics = null; });
 
-/** The sprites every island is planted from, painted at first need. */
+/** The sprites every tropic island is planted from, painted at first need. */
 function spritesOf() {
-  if (sprites) return sprites;
+  if (tropics) return tropics;
   const palms = Array.from({ length: 8 }, (_, k) => bakePalm(k * 7 + 3));
   const trees = Array.from({ length: 10 }, (_, k) => bakeTree({ r: 3.2 + (k % 4) * 0.6, hc: 8 + (k % 3), seed: k * 13 + 1 }));
   const bushes = Array.from({ length: 4 }, (_, k) => bakeTree({ r: 1.3 + k * 0.25, hc: 1.3, seed: k * 5 + 77, trunk: false, ramp: 'grass' }));
   const awash = AWASH.map((a, k) => bakeRock(a.r, k * 7 + 9, a.hgt, 'reef'));
   const skerries = SKERRIES.map((a, k) => bakeRock(a.r, k * 5 + 2, a.hgt, 'reef'));
-  sprites = { palms, trees, bushes, awash, skerries, sheets: [...palms, ...trees, ...bushes, ...awash, ...skerries] };
-  return sprites;
+  tropics = { palms, trees, bushes, awash, skerries, sheets: [...palms, ...trees, ...bushes, ...awash, ...skerries] };
+  return tropics;
 }
 
 /**
@@ -392,7 +435,7 @@ function spritesOf() {
 export async function buildMap(survey, progress = () => {}) {
   const t0 = performance.now();
   const times = {};
-  const B = survey.bounds, W = B.maxX - B.minX, H = B.maxY - B.minY, seeds = survey.recipe.paint;
+  const B = survey.bounds, W = B.maxX - B.minX, H = B.maxY - B.minY, seeds = survey.recipe.paint, look = LOOKS[survey.recipe.look ?? 'tropic'];
   // The chart: the rules' own (`chart.js`), so what's drawn is what a keel will find.
   progress(0, 'Charting the soundings');
   await tick();
@@ -405,7 +448,8 @@ export async function buildMap(survey, progress = () => {}) {
   let t1 = performance.now();
   progress(0.3, 'Painting the trees');
   await tick();
-  const { palms, trees, bushes, awash, skerries, sheets } = spritesOf();
+  const sprites = look.sprites();
+  const { awash, skerries, sheets } = sprites;
   times.sprites = performance.now() - t1;
 
   // Where they stand: palms along the top of the beach, the jungle where the ground is wet,
@@ -416,17 +460,9 @@ export async function buildMap(survey, progress = () => {}) {
   const items = [];
   const coral = (x, y) => survey.coral(x, y);
   const grid = (step, seed, fn) => survey.scatter(step, seed, fn);
-  const site = mountainSite(ch, B);
-  const mountain = site ? paintMountain(site) : null;
-  const onMountain = (x, y) => mountain && Math.hypot(x - mountain.cx, y - mountain.cy) < mountain.r + 6 && mountain.edge(x, y) > -3;
-  // The jungle half as thick as it might be, so its floor shows between the crowns.
-  grid(5, seeds.jungle, (x, y, r, n) => {
-    const h = ch.at(x, y), m = wet.at(x, y);
-    if (h < 0.15 || onMountain(x, y)) return;
-    if ((m > 0.48 && r < 0.5) || r < 0.03) items.push({ x, y, sp: trees[n % trees.length] });
-    else if (m <= 0.48 && r < 0.25) items.push({ x, y, sp: bushes[n % bushes.length] });
-  });
-  grid(6.5, seeds.palms, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6) items.push({ x, y, sp: palms[n % palms.length] }); });
+  const areas = look.areas(survey, ch);
+  const site = { survey, ch, wet, areas, sprites };
+  look.plant(site, (x, y, sp) => items.push({ x, y, sp }));
   // The rocks awash over the coral and the skerries off the reef, where the chart has them (they're solid to a hull).
   const rocks = survey.rocks.map((rk) => ({ ...rk, sp: (rk.kind === 'awash' ? awash : skerries)[rk.n] }));
   for (const rk of rocks) items.push({ x: rk.x, y: rk.y, sp: rk.sp });
@@ -446,7 +482,7 @@ export async function buildMap(survey, progress = () => {}) {
   const data = new Uint8ClampedArray(gw * gh * 4);
   for (let j = 0; j < gh; j++) {
     for (let i = 0; i < gw; i++) {
-      const g = groundAt(ch, wet, coral, mountain, B.minX + (i + 0.5) * TEX, B.minY + (j + 0.5) * TEX);
+      const g = groundAt(look, site, coral, B.minX + (i + 0.5) * TEX, B.minY + (j + 0.5) * TEX);
       if (!g) continue;
       const k = (j * gw + i) * 4;
       data[k] = g.c[0]; data[k + 1] = g.c[1]; data[k + 2] = g.c[2]; data[k + 3] = Math.round(255 * g.a);
@@ -467,8 +503,9 @@ export async function buildMap(survey, progress = () => {}) {
   await tick();
   // No line of surf, ripple or white water runs over a rock: not round its foot, nor where its picture, standing up
   // the screen, covers the water behind it, nor over a rock beside it. The lines break a pixel short of it.
-  const reach = rocks.map((rk) => Math.hypot(rk.sp.w, rk.sp.h) / U + 1);
-  const covered = (p) => rocks.some((rk, k) => {
+  const lumps = [...rocks, ...items.filter((it) => it.sp.lump)]; // (and any rocks its look stands on the shore)
+  const reach = lumps.map((rk) => Math.hypot(rk.sp.w, rk.sp.h) / U + 1);
+  const covered = (p) => lumps.some((rk, k) => {
     if (Math.abs(p.x - rk.x) > reach[k] || Math.abs(p.y - rk.y) > reach[k]) return false;
     const i = Math.round((p.x - rk.x) * U + rk.sp.ox), j = Math.round((p.y - rk.y) * U + rk.sp.oy);
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 2; a++) if (rk.sp.has(i + a, j + b)) return true;
@@ -490,9 +527,9 @@ export async function buildMap(survey, progress = () => {}) {
   times.surf = performance.now() - t1;
   times.total = performance.now() - t0;
   progress(1, 'Ready');
-  const bytes = (mountain ? mountain.w * mountain.h * 4 : 0) + ch.v.byteLength + wet.v.byteLength + gw * gh * 4 + sheets.reduce((s, sp) => s + sp.w * sp.h * 4 + (sp.shadow ? sp.shadow.w * sp.shadow.h * 4 : 0), 0);
+  const bytes = areas.reduce((s, m) => s + m.w * m.h * 4, 0) + ch.v.byteLength + wet.v.byteLength + gw * gh * 4 + sheets.reduce((s, sp) => s + sp.w * sp.h * 4 + (sp.shadow ? sp.shadow.w * sp.shadow.h * 4 : 0), 0);
   return {
-    chart: ch, mountain, bounds: B, key: survey.key,
+    chart: ch, areas, site, look, bounds: B, key: survey.key,
     ground: { cv, x: B.minX, y: B.minY, w: gw, h: gh },
     buckets, bx, by, items,
     soundings,
@@ -502,26 +539,39 @@ export async function buildMap(survey, progress = () => {}) {
 }
 
 /** The ground at a point: { c: [r, g, b], a }, or null for the open sea (the game's own sea shows there). */
-function groundAt(ch, wet, coral, mountain, x, y) {
-  const h = ch.at(x, y);
+function groundAt(look, site, coral, x, y) {
+  const h = site.ch.at(x, y);
   if (h < OPEN) return null;
   if (h < 0) {
     const c = coral(x, y);
     const bottom = mix(band('sand', 3.6 + (fbm(x / 9, y / 9, 52, 2) - 0.5) * 1.4), band('weed', 1.2), smooth(0.58, 0.7, c) * (h > -0.3 ? 1 : 0));
     return water(-h, DRAUGHT.bank, bottom);
   }
+  return { c: look.land(site, x, y, h), a: 1 };
+}
+
+/** The colour of a tropic island's dry ground: its beach, then grass or the jungle's floor, and its granite heights. */
+function tropicLand({ ch, wet, areas: [mountain] }, x, y, h) {
   const l = lit(ch, x, y) * 9;
   const m = wet.at(x, y);
   const sand = band('sand', h < 0.035 ? 2.6 : 3.8 + l * 0.5 + (fbm(x / 14, y / 14, 53, 2) - 0.5) * 0.9);
-  if (h < 0.09) return { c: sand, a: 1 };
+  if (h < 0.09) return sand;
   const forest = m > 0.48 && h > 0.14;
   const green = forest ? band('wood', 1.6 + l * 0.8) : band('grass', 2.6 + l * 1.3 + (m - 0.5) * 2.2 + (fbm(x / 10, y / 10, 63, 2) - 0.5) * 1.2);
   // The granite heights, soft: the colour the crisp picture of them averages to, its whalebacks lit on their sunward
   // sides, kept a unit inside its edge so the blur stays under the crisp picture. Far out this is all that's drawn.
   const rock = mountain && mountain.edge(x, y) > 1;
   const g = rock ? band('granite', 2.3 + Math.max(-1, Math.min(1, granSlope(x, y))) * 0.7 + (fbm(x / 9, y / 9, 191, 2) - 0.5) * 1.2) : green;
-  return { c: mix(sand, g, smooth(0.1, 0.16, h + (fbm(x / 4, y / 4, 65, 2) - 0.5) * 0.06)), a: 1 };
+  return mix(sand, g, smooth(0.1, 0.16, h + (fbm(x / 4, y / 4, 65, 2) - 0.5) * 0.06));
 }
+
+/** Tufts and flowers on a tropic island's grass, and shells on its sand. */
+function tropicTuft({ areas }, x, y, h, r) {
+  if (onRock(areas, x, y, 1.5, 8)) return null; // nothing on the stone
+  if (h > 0.17) return r > 0.985 ? FLOWER : TUFT;
+  return h > 0.03 && h < 0.1 && r > 0.8 ? SHELL : null;
+}
+const TUFT = [['grass', 4, 0, 0], ['grass', 3, -1, 1], ['grass', 3, 1, 1]], SHELL = [['white', 4, 0, 0]], FLOWER = [...TUFT, ['white', 4, 0, -1]];
 
 /** How far into the bare rock of the heights a point lies (above 0 is rock). */
 function cragAt(h, x, y) {
@@ -775,32 +825,30 @@ export function drawWater(ctx, cam, map, time, dpr) {
   return n;
 }
 
-/** Tufts and flowers on the grass, shells on the sand: only close in, where they're more than specks. */
+/** The small things on the ground (tufts, flowers, shells, as its look has them): only close in, where they're more than specks. */
 export function drawTufts(ctx, cam, map, dpr) {
   const p = cam.scale / U;
   if (p * dpr < 2) return 0;
   const dev = (v) => Math.round(v * dpr) / dpr;
-  const box = viewBox(cam, 2), ch = map.chart;
-  const light = new Path2D(), dark = new Path2D(), shell = new Path2D(), flower = new Path2D();
-  const sq = (path, x, y, di, dj) => { const s = cam.toScreen(x, y); path.rect(dev(s.x + di * p), dev(s.y + dj * p), dev(p), dev(p)); };
+  const box = viewBox(cam, 2), ch = map.chart, step = 1.1;
+  const paths = new Map(); // a path a colour, filled in the order they were first wanted
   let n = 0;
-  const step = 1.1;
   for (let gy = Math.floor(box.minY / step); gy <= box.maxY / step; gy++) for (let gx = Math.floor(box.minX / step); gx <= box.maxX / step; gx++) {
     const r = hash(gx, gy, 53);
     if (r < 0.8) continue;
     const x = (gx + hash(gx, gy, 51)) * step, y = (gy + hash(gx, gy, 52)) * step;
-    const h = ch.at(x, y);
-    const mt = map.mountain;
-    if (mt && Math.hypot(x - mt.cx, y - mt.cy) < mt.r + 8 && mt.edge(x, y) > -1.5) continue; // nothing on the stone
-    if (h > 0.17) {
-      sq(light, x, y, 0, 0); sq(dark, x, y, -1, 1); sq(dark, x, y, 1, 1);
-      if (r > 0.985) sq(flower, x, y, 0, -1);
-      n++;
-    } else if (h > 0.03 && h < 0.1 && r > 0.8) { sq(shell, x, y, 0, 0); n++; }
+    const bits = map.look.tuft(map.site, x, y, ch.at(x, y), r);
+    if (!bits) continue;
+    const s = cam.toScreen(x, y);
+    for (const [ramp, tone, di, dj] of bits) {
+      const colour = LAND[ramp][tone];
+      let path = paths.get(colour);
+      if (!path) paths.set(colour, path = new Path2D());
+      path.rect(dev(s.x + di * p), dev(s.y + dj * p), dev(p), dev(p));
+    }
+    n++;
   }
-  ctx.fillStyle = LAND.grass[4]; ctx.fill(light);
-  ctx.fillStyle = LAND.grass[3]; ctx.fill(dark);
-  ctx.fillStyle = LAND.white[4]; ctx.fill(shell); ctx.fill(flower);
+  for (const [colour, path] of paths) { ctx.fillStyle = colour; ctx.fill(path); }
   return n;
 }
 
@@ -945,7 +993,7 @@ export class TileCache {
     const look = new TileLook(x0, y0, L, dpr);
     const map = this.map;
     if (opts.ground) drawGround(c, look, map);
-    if (opts.ground) drawMountain(c, look, map, dpr);
+    if (opts.ground) for (const m of map.areas) drawArea(c, look, m, dpr);
     const list = opts.sprites ? standing(look, map) : [];
     if (opts.sprites && opts.shadows && (L * dpr) / U >= FAR_SPRITES) {
       // The shadows, laid only where there's ground to fall on (the tile's own pixels mask them), then darkening it.
@@ -1035,10 +1083,10 @@ onRelight(() => {
   waiting.clear();
 });
 
-/** Hand a made island's own canvases back (`retire`), its ground and any mountain. */
+/** Hand a made island's own canvases back (`retire`), its ground and any areas of rock. */
 function retireMap(map) {
   retire(map.ground.cv);
-  if (map.mountain) { retire(map.mountain.cv); retire(map.mountain.plain); }
+  for (const m of map.areas) { retire(m.cv); retire(m.plain); }
 }
 
 /** Give up every island made but those of `keys` (the islands now in play), their canvases freed or put by. */

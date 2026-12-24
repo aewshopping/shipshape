@@ -184,25 +184,32 @@ Start once the owner has answered what you had to ask (section 2).
    * lay everything from the zones, which way they face included, so the fleets lie where the brief says on every chart (`placeIsland` does);
    * every ship must have a way through but round a piece on the map's edge. Keep land clear of the zones, or of the ships in them, as `placeIsles` and `placeShoals` do;
    * a piece that finds no room is left out, never forced in. If the map is nothing without it, lay it first.
-4. **Write any new recipes in `chart.js`.** Start from the maker nearest it: `islandRecipe` for land, `shoalRecipe` for what lies under water.
+4. **Show the owner every new piece of terrain close up, and get a yes to each, before you build the map.** This is a step of its own, and
+   the build waits for it: a yes to the layout isn't a yes to how anything on it looks.
+   * **What counts as new:** anything the owner hasn't already passed in a picture. That's not only new terrain types, but every feature of them (a dune, a dry
+     river bed, an oasis), every new thing that stands on them, and an old type in new colours. Whatever is in the table in section 1 has been passed.
+     List them first, so none is slipped in unseen.
+   * **Zoomed in, a picture to a piece**: at the usual framing and closer, with a ship beside it wherever one could lie. Not only as specks on a map of the whole.
+   * **Two or three really different ways** for the piece that matters most or that you're least sure of; one good one will do for the rest. Say which you'd choose, and why.
+   * **Drawn by the game's own painter**, so what's passed is what's built. Write it as a look of its own (step 7) in a file in `lab/`, from a recipe in `lab/`, and
+     leave the game's maps as they are. `lab/desert.js` and `lab/desert.html` did this for a desert coast (`node lab/snap.cjs "desert.html?set=rock" rock.png 1950`).
+   * Look at every picture yourself first, against `TERRAIN.md` and the visual checks in section 5, and put right what's wrong. Look at it by night too.
+   * **Ask about each piece by name**, and build only with those that are passed. Change what's turned down and show it again, or leave it out, and note why in section 7.
+5. **Write any new recipes in `chart.js`.** Start from the maker nearest it: `islandRecipe` for land, `shoalRecipe` for what lies under water.
    * Draw every choice from **a run of its own**, `streamOf(code, 'mud:shape')`, never from a run that's already used, nor `Math.random`.
    * Use only sums, products, `Math.sqrt` and `hash` to decide a shape. `Math.exp`, `Math.sin` and `Math.hypot` may differ between browsers in the last digit.
    * Check what comes out (its land, its span, any gap a ship must pass) and draw again if it won't do, with a limit to the tries.
 
-With no new terrain types on it, go on to step 8.
+With no new terrain types on it, go on from here to step 8.
 
-5. **Say what each new type does**, by answering the land's questions in `Island` (section 1). If it behaves as sand, leave the
+6. **Say what each new type does**, by answering the land's questions in `Island` (section 1). If it behaves as sand, leave the
    rules alone. If it's truly new, its numbers go in `config.js`, `Archipelago` must answer any new question too, and the computer must know of it.
-6. **Show the owner two or three pictures of each new look**, unless the owner has said just how it's to be. Work in a copy of
-   `lab/live/` (serve the folder and open `lab/live/index.html`), which has the game's sea, dummy ships and a readout of the time taken.
-   It draws one fixed island from its own older copy of the painter, so it's for trying looks: what's chosen is written into `js/land.js`.
-   Make them really different, and show each at the usual framing and close in, with a ship beside it. Expect most to be thrown away.
 7. **Paint it in `js/land.js`**, by `TERRAIN.md`: the soft ground (`groundAt`), then the water over it (`water`), the crisp accents (`drawWater`,
-   `drawTufts`), the things with height (`spritesOf`, and where they stand in `buildMap`), then any area of rock.
+   `drawTufts`), the things with height, then any area of rock.
    * Its colours are ramps of its own in `DAY` (`palette.js`), named in `land.js`'s `NAMES`. Night then comes free.
-   * **There's only one look so far, written straight into those functions.** For a second, give the recipe a field that names its look
-     (`look: 'mud'`; none means the tropics, so old recipes needn't change), and have each of those functions take its ramps, sprites and accents from a table
-     by that name. Don't write a second painter beside the first.
+   * **A look is an entry in `LOOKS`**, by the name the recipe gives (`look: 'desert'`; none means the tropics). It answers only for what differs from one coast to another:
+     its sprites, its areas of bare rock, what stands where, the colour of its dry ground, and the small things on it. The water, the surf and the tiles are
+     shared by all. Don't write a second painter beside the first. One that was on trial in `lab/` moves to `js/` once it's passed.
    * What a ball throws up is in `effects.js` (`CLODS`, `DUST`), by the name `ground()` gives.
 8. **Put the map where the player chooses it**: a line in `LANDS` (`muster.js`), its name and what it means. The battle page's list and the battle
    report both take it from there. The name must fit the list, and the line one line, on a 360 px screen.
@@ -238,7 +245,7 @@ With no new terrain types on it, go on to step 8.
   to add to: only the effects read it, and they fall back to sand.
 * **Two maps share a picture if their survey's `key` is the same.** The key is the version, code, kind and tag (`surveysOf`). If the look
   can change without any of those, it must join the key, or the last battle's land is drawn.
-* **The trees and rocks are painted once for all islands** (`spritesOf`). A second look needs a set of its own, dropped by `onRelight` like the first.
+* **The trees and rocks are painted once for all land of one look** (`sprites` in `LOOKS`). Each look keeps a set of its own, dropped by `onRelight`.
 * **`mostAt` must never be less than `heightOf`.** It's the quick test that skips open sea. Add a term to one and you must add it to the other,
   or pieces of the land go missing, or the check of a channel passes when it's blocked.
 * **A recipe must have every field**, used or not: a missing `paint` seed or `awash` gives a map of nonsense. No rocks is `count: 0` for the
@@ -246,7 +253,7 @@ With no new terrain types on it, go on to step 8.
 * **Everything high is jungle.** `top()` and `ground()` go by height alone: any land above `TERRAIN.woodFrom` stops shot at the trees'
   height and throws up leaves. Bare land, a marsh or a village needs an answer of its own.
 * **Any rock that isn't `awash` is drawn as a skerry**, and is a wall. A new `kind` needs its sprite in `buildMap` and its place in `bottom()`.
-* **The chart's highest ground becomes granite** if it's high enough (`mountainSite`, `cragAt`): one patch an island, whatever it's meant to be.
+* **The chart's highest ground becomes granite** if it's high enough (`mountainSite`, `cragAt`) in the tropics: one patch an island. Another look has its own `areas`.
 * **Water ramps are darkened for night by name** (`DIM` in `palette.js`). A new one that isn't listed there glows.
 * **One number drawn from an old run moves everything after it**, on every old chart. Hence a run of its own for each feature.
 * **The biggest squadrons have bigger zones**, so a piece that finds room in a duel may find none with sixteen long ships a side. Check both (`--ships=16`).
@@ -302,7 +309,7 @@ A pass from the tools isn't a pass for what they don't check. They can say nobod
 | M6 | It favours neither side: over many duels of like ships each wins about as often | duels, below |
 | M7 | Duels there end about as often as on open sea, and the computer's ships don't lie idle or hide | duels, below |
 | M8 | A battle there is what the brief said it would be, for the smallest ships and the largest | game |
-| M9 | The same code gives the same chart, twice running and in another browser | chart; step 4's rule for the rest |
+| M9 | The same code gives the same chart, twice running and in another browser | chart; step 5's rule for the rest |
 | M10 | Charting takes no longer than the maps we have, nor a frame with the most land in sight; the game never stalls as it begins | chart; game |
 | M11 | It can be chosen, is still chosen after the page is reloaded, its code can be typed again, and the report names it | game |
 | M12 | Nothing on the battle page moves as it's chosen, and it fits at 360×640 | game |
@@ -365,6 +372,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 **Standing**
 
 * **A map is the end of the job.** Terrain types are what it's made of.
+* **Nothing new goes on a map until the owner has passed a close-up picture of it** (step 4).
 * **Mud and sand look different and behave the same.** All soft ground, wet or dry, holds a ship alike: stuck is stuck. A new soft ground is a new look.
 * Land never hides a ship. It stops only shot and hulls.
 * A ship aground stays exactly where she is until ordered to turn or make sail, and always gets off in the end by working round. Lightening

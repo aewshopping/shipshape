@@ -12,6 +12,7 @@ import { clamp01, streamOf } from '../js/util.js';
 
 /** The three approaches: what each is called, and what it's for. */
 export const COASTS = {
+  mix: ['Bays, headlands and spits', 'Bays between points of rock or sand, some of them half shut by a long bar of dry sand.'],
   bays: ['Bays and headlands', 'Long curved beaches, each between two rocky points.'],
   spits: ['Spits and lagoons', 'A low coast behind long bars of dry sand, with shallow water inside them.'],
   cape: ['Cape and gulf', 'One long rocky cape running out to sea, and one deep gulf.'],
@@ -79,6 +80,7 @@ function baysOf(r) {
   }
   // Each bay is as deep as its own share of its breadth, and drawn over to one side, as the swell scours it.
   const bays = heads.slice(1).map((b, k) => ({ a: heads[k], b, share: shape() < 0.22 ? span(shape, 0.03, 0.1) : span(shape, 0.16, 0.4), skew: span(shape, -0.5, 0.5) }));
+  r.bays = bays;
   r.shore = lineOf((x) => {
     const bay = bays.find((b) => x < b.b.x) ?? bays[bays.length - 1];
     const x0 = bay.a.x + bay.a.half, x1 = bay.b.x - bay.b.half, long = Math.max(60, x1 - x0);
@@ -91,6 +93,31 @@ function baysOf(r) {
     const y = read(r.shore.y, h.x), size = h.half * span(rocks, 0.75, 1.1) + 8;
     r.outcrops.push(outcrop(rocks, h.x, y + size * span(rocks, 0.25, 0.6), size, span(rocks, 0.6, 0.95)));
     for (let k = 0, n = Math.floor(rocks() * 5); k < n; k++) r.stacks.push({ x: h.x + span(rocks, -1, 1) * h.half, y: y - span(rocks, 12, 60) });
+  }
+}
+
+/** The owner's choice: bays and headlands, and across the mouths of some of the deeper bays a spit of dry sand growing from one of its points. */
+function mixOf(r) {
+  baysOf(r);
+  const shape = r.run('spits');
+  const wide = r.bays.filter((b) => b.b.x - b.a.x > 250 && b.share > 0.14);
+  // About half of them, and one at least, wherever there's a bay to take it.
+  const sure = wide.length ? wide[Math.floor(shape() * wide.length)] : null;
+  for (const bay of wide) {
+    const grows = shape() < 0.45, west = shape() < 0.5, breadth = bay.b.x - bay.a.x;
+    const long = breadth * span(shape, 0.5, 0.78), x0 = west ? bay.a.x + bay.a.half * 0.4 : bay.b.x - bay.b.half * 0.4 - long;
+    const back = span(shape, 0.12, 0.4), hook = span(shape, 0, 40), width = span(shape, 10, 18), deep = span(shape, 0.05, 0.11);
+    const gaps = shape() < 0.5 ? [{ at: span(shape, 0.42, 0.75), half: span(shape, 13, 22) / long }] : [];
+    if (!grows && bay !== sure) continue;
+    const along = (px) => { const t = (px - x0) / long; return west ? t : 1 - t; };
+    const ya = read(r.shore.y, bay.a.x), yb = read(r.shore.y, bay.b.x);
+    const line = lineOf((px) => {
+      const t = along(px), f = clamp01((px - bay.a.x) / breadth), shore = read(r.shore.y, px);
+      const mouth = ya + (yb - ya) * f + bay.share * breadth * back * 4 * f * (1 - f) + 14;
+      const e = ease(t / 0.24);
+      return shore + (Math.min(mouth, shore - 34) - shore) * e + hook * ease((t - 0.78) / 0.22);
+    });
+    r.spits.push({ x0, x1: x0 + long, along, line, wide: width, gaps, long, deep });
   }
 }
 
@@ -144,7 +171,7 @@ function capeOf(r) {
 /** The recipe a chart code makes for one of the approaches (`COASTS`). */
 export function coastRecipe(code, kind) {
   const r = common(code, kind);
-  ({ bays: baysOf, spits: spitsOf, cape: capeOf })[kind](r);
+  ({ mix: mixOf, bays: baysOf, spits: spitsOf, cape: capeOf })[kind](r);
   // Bare rocks standing out of the sand inland, whatever the shore.
   const inland = r.run('inland');
   for (let k = 0, n = 6 + Math.floor(inland() * 7); k < n; k++) {
@@ -169,6 +196,8 @@ export function coastRecipe(code, kind) {
   }
   // Just as the game's land is drawn: the coral, and the rocks over it, are for the reefs.
   r.awash = { seed: seedOf(green), coral: 0.7 };
+  r.paint = { wet: seedOf(green), ripples: seedOf(green), scrub: seedOf(green) };
+  r.look = 'desert';
   r.bounds = { minX: -REACH, minY: -OUT, maxX: REACH, maxY: INLAND };
   return r;
 }
@@ -184,8 +213,10 @@ export class CoastSurvey extends Survey {
   #chart = null;
   #rocks = null;
 
-  constructor(recipe) {
-    super(recipe, `coast-${recipe.kind}-${recipe.code}`);
+  /** The whole coast, or only the part of it in the box `part`. */
+  constructor(recipe, part = recipe.bounds) {
+    super(recipe, `coast-${recipe.kind}-${recipe.code}-${part.minX},${part.minY}`);
+    this.bounds = part;
   }
 
   #far = null;
@@ -205,7 +236,7 @@ export class CoastSurvey extends Survey {
    */
   get far() {
     if (this.#far) return this.#far;
-    const r = this.recipe, B = this.bounds, c = 4;
+    const r = this.recipe, B = r.bounds, c = 4;
     const F = new Chart(B.minX, B.minY, B.maxX - B.minX, B.maxY - B.minY, c), { v, nx, ny } = F;
     const up = new Int8Array(v.length);
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -265,8 +296,8 @@ export class CoastSurvey extends Survey {
     }
     if (h > 0.1) h = Math.max(0.1, h + 0.16 * (fbm(x / 34, y / 22, r.dunes, 2) - 0.5));
     const k = this.rocky(x, y);
-    // Rock shelves off steeply under the water, and stands higher than the sand on it.
-    if (k > 0) h = h > -0.02 ? Math.max(h, 0.11 + 0.5 * Math.min(1, k * 1.6)) : Math.max(h, -0.16);
+    // Rock stands higher than the sand on it, and goes down steeply into the water: its own shore, where a point of it runs out.
+    if (k > -0.6) h = Math.max(h, k < 0.1 ? k * 1.15 : 0.115 + Math.min(0.5, (k - 0.1) * 0.8));
     return h;
   }
 
@@ -283,10 +314,10 @@ export class CoastSurvey extends Survey {
     return k <= -1 ? -1 : k + (fbm(x / 13, y / 13, r.dunes + 3, 3) - 0.5) * 1.5 - 0.12;
   }
 
-  /** How near the middle of a dry gully a point lies: 1 along it, 0 off it. */
+  /** How near the middle of a dry gully a point lies: 1 along it, 0 at its banks, and less the further off. */
   gully(x, y) {
     const r = this.recipe;
-    let k = 0;
+    let k = -99;
     for (const g of r.gullies) {
       const mid = g.x + (fbm(y / 90, 1.5, g.seed, 3) - 0.5) * 190;
       k = Math.max(k, 1 - Math.abs(x - mid) / g.wide);
@@ -308,7 +339,7 @@ export class CoastSurvey extends Survey {
     if (this.#rocks) return this.#rocks;
     const r = this.recipe, ch = this.chart, rocks = [];
     r.stacks.forEach((s, k) => {
-      const h = ch.at(s.x, s.y);
+      const h = this.height(s.x, s.y);
       if (h > -0.03) return;
       if (rocks.every((o) => (o.x - s.x) ** 2 + (o.y - s.y) ** 2 > 150)) rocks.push({ x: s.x, y: s.y, ...SKERRIES[k % SKERRIES.length], kind: 'skerry', n: k % SKERRIES.length });
     });

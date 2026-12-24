@@ -42,6 +42,12 @@ export const DAY = Object.freeze({
   felds: ['#a8766a', '#c99484', '#e0b2a0'],                                   // its pink feldspar
   lichen:['#8f7a4a', '#ad9658', '#c6b06c'],                                   // lichen on it
   reef:  ['#2c2838', '#47405a', '#665e78', '#8a829a', '#b0a9bc', '#d6d1de'],  // the rocks in the sea
+  // A desert coast's (on trial till the owner passes it).
+  desert:['#8f5b32', '#b57a45', '#cd9758', '#dcac6a', '#e8c07f', '#f3d59c'],  // ochre sand, wind-blown
+  stone: ['#4a2527', '#713830', '#975039', '#b96e4b', '#d38e63', '#e9b487'],  // red-brown sandstone
+  bed:   ['#b98d62', '#d3ab7c', '#e8c99c'],                                   // the pale beds in it
+  date:  ['#22402f', '#3a5c3d', '#567a4a', '#7a9a5c', '#a5ba7c'],             // a date palm's dusty fronds
+  scrub: ['#54552f', '#74733c', '#95914f', '#b5ad6c'],                        // dry scrub
   shoal: ['#1f9fdc', '#2bb5e6', '#4ccbe8', '#78dde6', '#a9ece2'],             // shallow water over the bottom
   weed:  ['#1f4a3c', '#2f6248', '#4a7a4e'],                                   // weed and coral seen through it
   foam:  ['#aeeeff', '#e2f6ff', '#ffffff'],                                   // surf and white water
