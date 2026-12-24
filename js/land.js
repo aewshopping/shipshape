@@ -423,15 +423,16 @@ function granites(survey, ch) {
 
 /** The tropics' trees: palms along the top of the beach, the jungle where the ground is wet and bushes where it isn't. */
 function plantTropics({ survey, ch, wet, areas, sprites: { palms, trees, bushes } }, put) {
-  const seeds = survey.recipe.paint;
+  const seeds = survey.recipe.paint, thick = survey.recipe.wood ?? 1; // (how thick the player has it, against the usual)
+  if (!thick) return;
   // The jungle half as thick as it might be, so its floor shows between the crowns.
   survey.scatter(5, seeds.jungle, (x, y, r, n) => {
     const h = ch.at(x, y), m = wet.at(x, y);
     if (h < 0.15 || onRock(areas, x, y, 3, 6)) return;
-    if ((m > 0.48 && r < 0.5) || r < 0.03) put(x, y, trees[n % trees.length]);
-    else if (m <= 0.48 && r < 0.25) put(x, y, bushes[n % bushes.length]);
+    if ((m > 0.48 && r < 0.5 * thick) || r < 0.03 * thick) put(x, y, trees[n % trees.length]);
+    else if (m <= 0.48 && r < 0.25 * thick) put(x, y, bushes[n % bushes.length]);
   });
-  survey.scatter(6.5, seeds.palms, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6) put(x, y, palms[n % palms.length]); });
+  survey.scatter(6.5, seeds.palms, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6 * thick) put(x, y, palms[n % palms.length]); });
 }
 
 // ---------------------------------------------------------------- building the map
@@ -613,14 +614,17 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   const side = survey.recipe.coast ? SQUARE : Math.max(gw, gh), jobs = [];
   for (let j = 0; j < gh; j += side) for (let i = 0; i < gw; i += side) {
     const i1 = Math.min(gw, i + side), j1 = Math.min(gh, j + side);
-    jobs.push({ x0: B.minX + i * TEX, y0: B.minY + j * TEX, x1: B.minX + i1 * TEX, y1: B.minY + j1 * TEX, run: () => paintGround(i, j, i1, j1) });
+    const box = { x0: B.minX + i * TEX, y0: B.minY + j * TEX, x1: B.minX + i1 * TEX, y1: B.minY + j1 * TEX };
+    if (survey.recipe.coast && openSea(ch, box)) continue; // (nothing of it to paint)
+    jobs.push({ ...box, run: () => paintGround(i, j, i1, j1) });
   }
   const map = {
     chart: ch, areas, site, look, bounds: B, key: survey.key,
     ground: { cv, x: B.minX, y: B.minY, w: gw, h: gh },
     // A coast runs on past the end of what's painted, which lies beyond the map's edge: its ground is drawn out from there.
     runsOn: survey.recipe.coast ? RUNS_ON : 0,
-    patch: look.back?.(site, B.minX, B.maxY - 2, B.maxX, B.maxY), // what's laid on past its south end (`runOn`)
+    // What lies past each edge of it, west, east, north and south (`runOn`): nothing off one that's open sea, a patch of ground laid on past one that's all back country, or else null.
+    edges: [[B.minX, B.minY, B.minX + 2, B.maxY], [B.maxX - 2, B.minY, B.maxX, B.maxY], [B.minX, B.minY, B.maxX, B.minY + 2], [B.minX, B.maxY - 2, B.maxX, B.maxY]].map(([x0, y0, x1, y1]) => (openSea(ch, { x0, y0, x1, y1 }) ? false : look.back?.(site, x0, y0, x1, y1) ?? null)),
     buckets, bx, by, items,
     soundings,
     coast: pointGrid(coast, B), breakers: pointGrid(breakers, B), ripples: pointGrid(ripples, B), foam: pointGrid(foamRings, B),
@@ -629,7 +633,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     ready(x0, y0, x1, y1) {
       if (!jobs.length) return true;
       const xs = [[x0, x1]], ys = [[y0, y1]];
-      if (this.runsOn) { xs.push([2 * B.minX - x1, 2 * B.minX - x0], [2 * B.maxX - x1, 2 * B.maxX - x0]); ys.push([2 * B.maxY - y1, 2 * B.maxY - y0]); }
+      if (this.runsOn) { xs.push([2 * B.minX - x1, 2 * B.minX - x0], [2 * B.maxX - x1, 2 * B.maxX - x0]); ys.push([2 * B.minY - y1, 2 * B.minY - y0], [2 * B.maxY - y1, 2 * B.maxY - y0]); }
       return jobs.every((b) => xs.every(([p, q]) => b.x1 <= p || b.x0 >= q) || ys.every(([p, q]) => b.y1 <= p || b.y0 >= q));
     },
   };
@@ -648,6 +652,14 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   return map;
 }
 
+/** Whether a box of the chart is all open sea, by every height kept in it. */
+function openSea(ch, { x0, y0, x1, y1 }) {
+  const at = (v, from, n) => Math.max(0, Math.min(n - 1, Math.floor((v - from) / ch.cell)));
+  const i0 = at(x0, ch.x0, ch.nx), i1 = at(x1, ch.x0, ch.nx) + 1, j0 = at(y0, ch.y0, ch.ny), j1 = at(y1, ch.y0, ch.ny) + 1;
+  for (let j = j0; j <= Math.min(j1, ch.ny - 1); j++) for (let i = i0; i <= Math.min(i1, ch.nx - 1); i++) if (ch.v[j * ch.nx + i] >= OPEN) return false;
+  return true;
+}
+
 /** The ground at a point: { c: [r, g, b], a }, or null for the open sea (the game's own sea shows there). */
 function groundAt(look, site, coral, x, y) {
   const h = site.ch.at(x, y);
@@ -661,12 +673,12 @@ function groundAt(look, site, coral, x, y) {
 }
 
 /** The colour of a tropic island's dry ground: its beach, then grass or the jungle's floor, and its granite heights. */
-function tropicLand({ ch, wet, areas: [mountain] }, x, y, h) {
+function tropicLand({ survey, ch, wet, areas: [mountain] }, x, y, h) {
   const l = lit(ch, x, y) * 9;
   const m = wet.at(x, y);
   const sand = band('sand', h < 0.035 ? 2.6 : 3.8 + l * 0.5 + (fbm(x / 14, y / 14, 53, 2) - 0.5) * 0.9);
   if (h < 0.09) return sand;
-  const forest = m > 0.48 && h > 0.14;
+  const forest = m > 0.48 && h > 0.14 && survey.recipe.wood !== 0;
   const green = forest ? band('wood', 1.6 + l * 0.8) : band('grass', 2.6 + l * 1.3 + (m - 0.5) * 2.2 + (fbm(x / 10, y / 10, 63, 2) - 0.5) * 1.2);
   // The granite heights, soft: the colour the crisp picture of them averages to, its whalebacks lit on their sunward
   // sides, kept a unit inside its edge so the blur stays under the crisp picture. Far out this is all that's drawn.
@@ -866,53 +878,52 @@ export function drawGround(ctx, cam, map) {
   ctx.imageSmoothingEnabled = false;
 }
 
-/** A look's patch of ground (`back`) as a fill, repeated from the world's middle, which lies at (ox, oy) on the canvas, `k` of its pixels to a unit (`across` -1 to turn it over). */
-function laid(ctx, patch, ox, oy, k, across = 1) {
+/** A look's patch of ground (`back`) as a fill, repeated from the world's middle, which lies at (ox, oy) on the canvas, `k` of its pixels to a unit (`across` or `down` -1 to turn it over). */
+function laid(ctx, patch, ox, oy, k, across = 1, down = 1) {
   const fill = ctx.createPattern(patch.cv, 'repeat');
-  fill.setTransform(new DOMMatrix([patch.coarse * k * across, 0, 0, patch.coarse * k, ox, oy]));
+  fill.setTransform(new DOMMatrix([patch.coarse * k * across, 0, 0, patch.coarse * k * down, ox, oy]));
   return fill;
 }
 
 /**
- * A coast past the ends of what's painted of it, all under the wash beyond the map's edge. East and west its ground comes over
- * again as if in a looking-glass, so it runs on unbroken. South, where its patch of ground is laid over and over (`patch`), that
- * simply goes on, with whatever of an outcrop lies there; else the looking-glass again.
+ * A mainland past the ends of what's painted of it, all under the wash beyond the map's edge. Its ground comes over again as if
+ * in a looking-glass, so it runs on unbroken (the open sea's part of it is clear). But past an edge that's all back country, laid
+ * with the one patch of ground over and over (`edges`), that simply goes on, with whatever of an outcrop lies there.
  */
-function runOn(ctx, cam, { ground: g, areas, patch }, box) {
+function runOn(ctx, cam, { ground: g, areas, edges: [west, east, north, south] }, box) {
   const wide = g.w * TEX, high = g.h * TEX, x1 = g.x + wide, y1 = g.y + high, k = cam.scale;
-  const across = [null, box.minX < g.x && g.x, box.maxX > x1 && x1].filter((x) => x !== false);
-  const down = [null, box.maxY > y1 && y1].filter((y) => y !== false);
+  // Each way it runs on: the end it's turned over about, the span of the world past that, and the patch laid there, if any.
+  const across = [{ from: g.x, to: x1 }, west !== false && box.minX < g.x && { at: g.x, from: box.minX, to: g.x, patch: west }, east !== false && box.maxX > x1 && { at: x1, from: x1, to: box.maxX, patch: east }].filter(Boolean);
+  const down = [{ from: g.y, to: y1 }, north !== false && box.minY < g.y && { at: g.y, from: box.minY, to: g.y, patch: north }, south !== false && box.maxY > y1 && { at: y1, from: y1, to: box.maxY, patch: south }].filter(Boolean);
   ctx.imageSmoothingEnabled = true;
-  for (const mx of across) for (const my of down) {
-    if (mx === null && my === null) continue; // (that's the ground itself)
-    // Turned over about the end it runs on from.
-    const at = cam.toScreen(mx === null ? g.x : 2 * mx - g.x, my === null ? g.y : 2 * my - g.y);
-    // Lapped a pixel under what it runs on from, so no hairline of sea shows between them.
-    if (mx !== null) at.x += mx === x1 ? -1 : 1;
-    if (my !== null) at.y -= 1;
+  for (const X of across) for (const Y of down) {
+    if (X.at == null && Y.at == null) continue; // (that's the ground itself)
+    const patch = X.patch ?? Y.patch;
+    // Turned over about the end it runs on from; but not where the patch itself runs on past that.
+    const mx = X.at == null || X.patch ? null : X.at, my = Y.at == null || Y.patch ? null : Y.at;
     ctx.save();
-    if (my !== null && patch) {
-      // Between the ends of what's painted, or out past the one it's turned over about.
-      const west = mx === null ? g.x : mx === x1 ? x1 : box.minX, east = mx === null ? x1 : mx === x1 ? box.maxX : g.x;
-      const a = cam.toScreen(west, y1), b = cam.toScreen(east, box.maxY);
-      const o = cam.toScreen(mx === null ? 0 : 2 * mx, 0);
-      a.x -= 1; a.y -= 1; b.x += 1;
-      ctx.beginPath(); ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.clip();
-      ctx.fillStyle = laid(ctx, patch, o.x, o.y, k, mx === null ? 1 : -1);
-      ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-      for (const m of mx === null ? areas : []) {
-        if (!m.path || m.y0 + m.h / U < y1) continue;
+    if (patch) {
+      // Lapped a pixel over what's beside it, as below.
+      const a = cam.toScreen(X.from, Y.from), b = cam.toScreen(X.to, Y.to), o = cam.toScreen(mx === null ? 0 : 2 * mx, my === null ? 0 : 2 * my);
+      ctx.beginPath(); ctx.rect(a.x - 1, a.y - 1, b.x - a.x + 2, b.y - a.y + 2); ctx.clip();
+      ctx.fillStyle = laid(ctx, patch, o.x, o.y, k, mx === null ? 1 : -1, my === null ? 1 : -1);
+      ctx.fillRect(a.x - 1, a.y - 1, b.x - a.x + 2, b.y - a.y + 2);
+      if (mx === null && my === null) for (const m of areas) {
+        if (!m.path || (m.x0 >= g.x && m.y0 >= g.y && m.x0 + m.w / U <= x1 && m.y0 + m.h / U <= y1)) continue;
         const c = cam.toScreen(m.x0, m.y0);
         ctx.save(); ctx.translate(c.x, c.y); ctx.scale(k / U, k / U);
         ctx.fillStyle = LAND.stone[2]; ctx.fill(m.path());
         ctx.restore();
       }
-      ctx.restore();
-      continue;
+    } else {
+      // Lapped a pixel under what it runs on from, so no hairline of sea shows between them.
+      const at = cam.toScreen(mx === null ? g.x : 2 * mx - g.x, my === null ? g.y : 2 * my - g.y);
+      if (mx !== null) at.x += mx === x1 ? -1 : 1;
+      if (my !== null) at.y += my === y1 ? -1 : 1;
+      ctx.translate(at.x, at.y);
+      ctx.scale(mx === null ? 1 : -1, my === null ? 1 : -1);
+      ctx.drawImage(g.cv, 0, 0, wide * k, high * k);
     }
-    ctx.translate(at.x, at.y);
-    ctx.scale(mx === null ? 1 : -1, my === null ? 1 : -1);
-    ctx.drawImage(g.cv, 0, 0, wide * k, high * k);
     ctx.restore();
   }
   ctx.imageSmoothingEnabled = false;
@@ -1189,7 +1200,7 @@ export class TileCache {
   /** Whether a tile is all open sea: no ground under it and nothing standing in it. */
   #open(x0, y0, S) {
     const B = this.map.bounds, on = this.map.runsOn;
-    if (x0 + S < B.minX - on || y0 + S < B.minY || x0 > B.maxX + on || y0 > B.maxY + on) return true;
+    if (x0 + S < B.minX - on || y0 + S < B.minY - on || x0 > B.maxX + on || y0 > B.maxY + on) return true;
     const m = 14; // the reach of a sprite's crown or shadow into the next tile
     for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) {
       if (this.map.chart.at(x0 - m + ((S + 2 * m) * i) / 8, y0 - m + ((S + 2 * m) * j) / 8) > -0.45) return false;

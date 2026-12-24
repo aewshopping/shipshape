@@ -39,8 +39,8 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `chart.js`, `coast.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `atlas.js`, `chart.js`, `coast.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `mapPage.js`, `sketch.js`, `sketchWorker.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -668,10 +668,10 @@ code is expected to match it.
   in the shipyard, `picker.js`, the page's Ships leaf: the squadron in a row that slides, + and − at its end, and the ship picked
   out below, every hull's choices in the same rows; `weather`, `'day'` or
   `'night'`; `wind`, on or off; `terrain`, what lies about the battle (`'shoals'`, the default, open sea with the
-  chart's shoals alone, `'island'` or `'islands'`, `KINDS` in `chart.js`, every one with the code's shoals, or
+  chart's shoals alone, `'island'` or `'islands'`, `MAPS` in `atlas.js`, every one with the code's shoals, or
   `'deep'`, nothing at all and no chart, `TERRAINS` in `game.js`; the old `true` reads as `'island'` and the old
   `false`, open sea from before there were shoals, as `'shoals'`; the page's words for them, and the report's, are `LANDS` in `muster.js`, offered in a drop-down list, `listing`, so there may be any number; `layLand` gives null where nothing found room);
-  and `chart`, the next battle's land, `{ code, kept }`, rolled afresh after each battle unless the player typed it) comes from the muster
+  `maps`, what the player has made of any map he's changed, by its name; and `chart`, the next battle's seed, `{ code, kept }`, rolled afresh after each battle unless the player typed it) comes from the muster
   page (`muster.js`, `#muster`, `ui.showMuster`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (her design's, `new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.sailHands`, which scales with it. `board.strikeAt` doesn't: it's `CREW.strikeFrac` of her
@@ -753,12 +753,17 @@ code is expected to match it.
   water over the land, rock, performance, and what the owner turned down) is in `TERRAIN.md`: read it before drawing
   any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`. Land never hides a
   ship: every ship afloat is always seen, and land only stops shot and hulls. The land
-  (`settings.terrain`) comes from its **chart code** (`game.chartCode`, `settings.chart`) read as a kind of map
-  (`game.chartKind`, `KINDS`: one `island`, a sea of `islands`, or a mainland, `desert`, the Barbary Coast; `recipesOf(code, kind)`, one recipe an island).
-  One island's recipe is `recipeOf(code)`; a sea of them has three to five and three to five islets besides
+  comes from its **chart** (`game.chart`, `{ map, make, seed }`; `chartNumber`, the one number it goes by). **What a map is made of** (`atlas.js`): `CHOICES` lists all that may be
+  decided about one, each in five answers but `coast` (any of the four `SIDES_OF_MAP`), and `MAPS` where each map (`settings.terrain`) has them to begin with (`asMade`). `writeChart` packs the map, the player's changes
+  (as offsets from the map's own) and the five-figure seed into a number under 16 figures, `readChart` unpacks it (one of five figures or fewer is only a seed, for the map named), and `layLand` goes by the choices. Kept numbers hang on the order and
+  size of every choice, each map's `figure` and its defaults: add a choice last, change nothing else. What an answer does is a table of five in `chart.js` or `coast.js`, whose middle leaves the maps bit for bit as they were.
+  **The map page** (`mapPage.js`, over the muster page from its **Change the map** row; `chartField` is the number's row on both) shows a slider for each (`OFFERED`, dimmed where its `when` says it means nothing)
+  and a picture of the whole map (`sketch.js`, 184 pixels a side, from the very `layLand` and squadrons of the battle, `layField`), made in a worker (`sketchWorker.js`; on the page itself without one) in stages, a mainland from its recipe alone first,
+  what hasn't changed shown where it lay last; only the last map asked for is finished. Surveys are kept by keys that name the choices they hang on (`kept`, `piece`), so only what a change touches is charted again.
+  One island's recipe is `islandRecipe` in its largest usual form (`FORMS.island`; the `size` choice picks from `SIZES`); a sea of them has three to five and three to five islets besides
   (`ISLES`, their numbers from the `isles` stream), each made by the same `islandRecipe` in a smaller form (`FORMS.isle`,
   `FORMS.islet`) from streams of its own (`isle1:shape`..., `islet1:shape`...),
-  so every code made before keeps its one island bit for bit. `recipeOf(code)` turns it,
+  so every code made before keeps its one island bit for bit. `islandRecipe` turns the seed,
   through runs of numbers of its own (`seeded`, `streamOf(code, feature)` in `util.js`, never `Math.random`), into a
   recipe (the bank's `lobes`: a main swell, arms, bays and cays; how ragged the coast; how thick the rocks; the
   painter's seeds), checked and redrawn until it makes a fair island, so a code is the same island in any browser:
@@ -770,11 +775,11 @@ code is expected to match it.
   `placeShoals`) and the wind (`windOf`, its own stream),
   so it's the same battle to fight again. Batteries ashore, when they come, are forces, not terrain: never part of the
   recipe or the code (`PLANS/terrain.md`).
-  **A mainland** (`coast.js`): `coastRecipe(code)` makes a shore from the map's west edge to its east (bays between points, `layBays`; `spits` with lagoons; `outcrops`, `stacks`,
+  **A mainland** (`coast.js`): `coastRecipe(code, make, side)` makes a shore from the map's west edge to its east (one along another side is the same, turned, `TURNS`, from runs of its own) (bays between points, `layBays`; `spits` with lagoons; `outcrops`, `stacks`,
   `gullies`, clumps and an oasis, each from a `desert:` stream), `Lie` gives its height at a point (by its distance from the waterline, `far`) and where it's bare rock (`rocky`), and the
-  ordinary `Survey` reads it (`survey.lie`, null for an island; `stony`). `placeCoast` lays it south of every zone, always to the map's south edge, so there's no escape that way.
-  Its sand is all as low as a beach to shot; only `stony` ground stands up (`TERRAIN.crag`), and rock at the water's edge holes a hull (`bottom`, `touches`). Neutrals lie to seaward.
-  `buildMap` paints it a square at a time (`SQUARE`, `ready`), nearest the glass first, only to `BEYOND` past the map's edge; beyond that (`runOn`) it's mirrored east and west, and south its patch of dunes goes on. `lab/desert.html` shows its pieces close up.
+  ordinary `Survey` reads it (`survey.lie`, null for an island; `stony`). `placeCoast` lays one along the south alone south of every zone, always to the map's south edge, so there's no escape that way; along any other sides `shoresRecipe` lays them all and `Shores` is their one lie, in the world's frame (`dx`, `dy` 0): the highest of them at each point.
+  Its sand is all as low as a beach to shot; only `stony` ground stands up (`TERRAIN.crag`), and rock at the water's edge holes a hull (`bottom`, `touches`). Neutrals lie to seaward (`neutralZone`'s `coast`).
+  `buildMap` paints it a square at a time (`SQUARE`, `ready`), nearest the glass first, only to `BEYOND` past the map's edge; beyond that (`runOn`) it's mirrored where the shore runs off the map, and past an edge that's all back country its patch of dunes goes on (`edges`). `lab/desert.html` shows its pieces close up.
   Only a strip behind the beach (`STRIP`) is worked out; past it one patch of dunes is laid over and over (`back`, `backCountry` in `desert.js`), and every outcrop is a shape (`path`) filled from one patch of
   rubble. Any new shore follows that pattern (`PLANS/map-types.md`, section 1): little land, most of it repeated. The computer's tactics are a job of their own, never part of making a map.
   `CLASSIC` is the first island as a recipe (`surveyOf()` with no code), kept to prove changes leave it bit for bit
@@ -834,8 +839,8 @@ code is expected to match it.
   one island or a sea of them, its `isles`, and their tiles share one `pool`, `TILES_KEPT` for all of them together;
   the trees and rocks, `spritesOf`, are painted once a light for every island), and drawn over the sea through a camera shifted into its
   frame (`Shifted`): tiles, then the surf live. `lab/live/` is the playground it came from. **Shoals**
-  (`CHART_VERSION` 5): every chart code also lays about forty shoals with no land, or the first half of them (`among`)
-  on a map with islands (`shoalsOf`, `SHOALS`; each an
+  (`CHART_VERSION` 5): every chart code also lays about forty shoals with no land, or the first of them only, by the `shoals` choice (`SHARES`: half as made
+  where there's other land; `shoalSurveys`, `SHOALS`; each an
   island's recipe, a broad bank, `bankLobes`, or by its `form` stream a long bar, `barLobes`, a curved chain of narrow
   swells in pieces of a few with a gap between, each gap checked to leave a `channel` deeper than any draught by
   `clear`, `gapsClear`, else redrawn; all lying near the chart's `set`, from its `shoals:set` stream, `turned` off it

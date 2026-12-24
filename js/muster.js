@@ -5,7 +5,8 @@
 // shows and gathers the choices: what they mean is game.js's business.
 
 import { HULLS } from './config.js';
-import { DIE } from './icons.js';
+import { asMade, changesTo } from './atlas.js';
+import { chartField, showMapPage } from './mapPage.js';
 import { listing, shipyard } from './picker.js';
 
 /** The sides, as they're called here. */
@@ -48,13 +49,13 @@ function light(box, value) {
 /**
  * Show the page in `root` (the overlay), with what was chosen last: `mode`, 'one' or 'two' players; the admirals'
  * `names` (`computer` the French one's in a one-player game, `enemy` the second player's), at most `nameMax` letters;
- * `weather`, 'day' or 'night'; `wind`; `terrain` (`LANDS`) and its `chart` (`code`, and `kept` once the player has
- * typed one; the die rolls another with `roll()`, up to `codeMax`); `ships`, a design for each ship a side (changed in
+ * `weather`, 'day' or 'night'; `wind`; `terrain` (`LANDS`), `maps` what he's made of any he has changed (mapPage.js), and
+ * its `chart` (`code`, its seed, and `kept` once the player has typed one; the die rolls another with `roll()`); `ships`, a design for each ship a side (changed in
  * place), at most `most`, and `shipNames`, what they're called.
  * `onStart(chosen)` sets sail; `onBack(chosen)` returns to the start screen.
  */
-export function showMuster(root, { mode, names, weather, wind, terrain, chart, codeMax, roll, ships, shipNames, most, nameMax }, onStart, onBack) {
-  const chosen = { mode, names: { ...names }, weather, wind, terrain: LANDS[terrain] ? terrain : 'shoals', chart: { ...chart }, ships };
+export function showMuster(root, { mode, names, weather, wind, terrain, maps, chart: last, roll, ships, shipNames, most, nameMax }, onStart, onBack) {
+  const chosen = { mode, names: { ...names }, weather, wind, terrain: LANDS[terrain] ? terrain : 'shoals', maps: { ...maps }, chart: { ...last }, ships };
   const admiral = (team) => `
     <label class="row"><span class="row-name ${team}">${SIDE_NAMES[team]} admiral</span>
       <input class="admiral-${team}" type="text" maxlength="${nameMax}" autocomplete="off" spellcheck="false"></label>`;
@@ -82,9 +83,8 @@ export function showMuster(root, { mode, names, weather, wind, terrain, chart, c
             <p class="hint">A ship under sail is slow heading into it.</p>
             <div class="row"><span class="row-name">Map</span>${listing('map', 'Map', 'The map before', 'The next map', Object.entries(LANDS).map(([k, [word]]) => [k, word]))}</div>
             <p class="hint land-hint"></p>
-            <div class="row chart-row"><label for="chart-code" class="row-name">Chart</label>
-              <span class="chart-code"><input id="chart-code" type="text" inputmode="numeric" maxlength="${String(codeMax).length}" autocomplete="off" spellcheck="false" placeholder="new">
-              <button class="die" type="button" title="Another chart" aria-label="Another chart">${DIE}</button></span></div>
+            <button class="row leads edit-map" type="button"><span class="row-name">Change the map</span><span class="leads-what"></span><i aria-hidden="true">›</i></button>
+            <div class="row chart-row"></div>
             <p class="hint">The same number, the same sea again.</p>
           </div>
         </section>
@@ -121,7 +121,6 @@ export function showMuster(root, { mode, names, weather, wind, terrain, chart, c
   const british = $('.admiral-player');
   const french = $('.admiral-enemy');
   const foe = () => (chosen.mode === 'two' ? 'enemy' : 'computer');
-  const chartIn = $('#chart-code');
   const mapIn = $('.listing select');
 
   /** Light every choice as it stands. The rows are always there, so nothing shifts: a chart that isn't wanted is only dimmed. */
@@ -130,19 +129,34 @@ export function showMuster(root, { mode, names, weather, wind, terrain, chart, c
     $('.mode-hint').textContent = chosen.mode === 'two' ? 'Two captains, turn about at this screen.' : 'You sail for the British.';
     french.value = chosen.names[foe()];
     mapIn.value = chosen.terrain;
-    $('.land-hint').textContent = LANDS[chosen.terrain][1];
-    const charted = chosen.terrain !== 'deep';
+    const changes = chosen.maps[chosen.terrain] ? changesTo(chosen.terrain, chosen.maps[chosen.terrain]) : 0;
+    $('.land-hint').textContent = changes ? 'Your own, made from this map.' : LANDS[chosen.terrain][1];
+    $('.leads-what').textContent = !changes ? 'as made' : changes === 1 ? '1 change' : `${changes} changes`;
+    chart.show();
+    const charted = chosen.terrain !== 'deep' || changes > 0;
     $('.chart-row').classList.toggle('off', !charted);
     for (const el of root.querySelectorAll('.chart-code > *')) el.disabled = !charted;
   };
   british.value = chosen.names.player;
-  chartIn.value = chosen.chart.code ? String(chosen.chart.code) : '';
+
+  /** The map as chosen (`readChart`'s parts), and the same taken from the map page or a number typed: his changes to a map are kept while there are any. */
+  const mapNow = () => ({ map: chosen.terrain, make: chosen.maps[chosen.terrain] ?? asMade(chosen.terrain), seed: chosen.chart.code });
+  const take = ({ map, make, seed }, kept) => {
+    chosen.terrain = map;
+    chosen.chart = { code: seed, kept };
+    if (changesTo(map, make)) chosen.maps[map] = make;
+    else delete chosen.maps[map];
+    show();
+  };
+  // The chart: the number shown is the next battle's, a new one each battle unless the player types one.
+  const chart = chartField($('.chart-row'), { now: mapNow, take, roll });
 
   page.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.getAttribute('role') === 'tab' && b.dataset.leaf) turn(b.dataset.leaf);
     else if (b.classList.contains('squadron')) turn('ships', b.dataset.team);
+    else if (b.classList.contains('edit-map')) showMapPage(root, page, { ...mapNow(), kept: chosen.chart.kept, name: (map) => LANDS[map][0], ships, roll }, take);
     else if (b.closest('.leaf-battle') && b.closest('[data-choice]')) {
       const key = b.closest('[data-choice]').dataset.choice;
       chosen[key] = key === 'wind' ? b.dataset.value === 'true' : b.dataset.value;
@@ -151,22 +165,12 @@ export function showMuster(root, { mode, names, weather, wind, terrain, chart, c
       const maps = Object.keys(LANDS);
       chosen.terrain = maps[(maps.indexOf(chosen.terrain) + Number(b.dataset.by) + maps.length) % maps.length];
       show();
-    } else if (b.classList.contains('die')) {
-      chosen.chart = { code: roll(), kept: false };
-      chartIn.value = String(chosen.chart.code);
     }
   });
   mapIn.addEventListener('change', () => { chosen.terrain = mapIn.value; show(); });
   british.addEventListener('input', () => { chosen.names.player = british.value; });
   french.addEventListener('input', () => { chosen.names[foe()] = french.value; });
-  // The chart: the code shown is the next battle's, a new one each battle unless the player types one.
-  chartIn.addEventListener('input', () => {
-    const digits = chartIn.value.replace(/\D/g, '').slice(0, String(codeMax).length);
-    if (digits !== chartIn.value) chartIn.value = digits;
-    const n = Number(digits);
-    chosen.chart = n >= 1 && n <= codeMax ? { code: n, kept: true } : { code: null, kept: false };
-  });
-  for (const el of [british, french, chartIn]) {
+  for (const el of [british, french]) {
     el.addEventListener('keydown', (e) => {
       e.stopPropagation(); // typing a name mustn't work the guns
       if (e.key === 'Enter') el.blur();

@@ -20,7 +20,7 @@ copy of the painter with the rock styles that were tried, dummy ships and a HUD 
 
 Everything comes from one headless grid of **height** (above the water, negative below it), a cell a world unit,
 read anywhere by blending the four nearest cells (`Chart.at`). It's made from noise and a few swells of the bank,
-warped so the coast isn't round, as a recipe from the island's chart code says (`recipeOf`): every island is a code, so
+warped so the coast isn't round, as a recipe from the island's chart code says (`islandRecipe`): every island is a code, so
 the painter reads the recipe's seeds (`recipe.paint`), never a fixed one, for anything that differs island to island.
 It lives in the rules (`chart.js`, a `Survey`'s `chart`), with the rocks standing in the sea (`rocks`: where they
 stand, how big and how high); the painter draws from the same chart and the same rocks, and the rules sail and shoot

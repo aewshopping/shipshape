@@ -5,6 +5,7 @@
 //
 //   node lab/surf-check.cjs                    codes 1 to 3 of every kind of map
 //   node lab/surf-check.cjs desert --codes=8
+//   node lab/surf-check.cjs "2 445 257"        one map, by the number it goes by
 //
 // Says how many marks it looked at on each kind of map, and how many lay amiss and where. It must be none.
 const http = require('http');
@@ -26,13 +27,18 @@ const server = http.createServer((req, res) => {
 
 /** In the page: make every piece of land of one chart, and look at each mark `drawWater` makes on it through `SECONDS`. */
 async function look([kind, code]) {
-  const { KINDS, surveysOf } = await import('/js/chart.js');
+  const { KINDS, layLand, surveysOf } = await import('/js/chart.js');
+  const { readChart, unspell } = await import('/js/atlas.js');
+  const { deployZones } = await import('/js/fleet.js');
+  const { streamOf } = await import('/js/util.js');
   const { buildMap, drawWater } = await import('/js/land.js');
   const { ART_UNIT: U } = await import('/js/pixels.js');
-  if (!KINDS.includes(kind)) throw new Error(`No such kind of map: ${kind}. There are ${KINDS.join(', ')} (KINDS in js/chart.js).`);
+  const number = KINDS.includes(kind) ? null : unspell(kind), chart = readChart(number ?? code, kind);
+  if (!KINDS.includes(kind) && !(number && chart)) throw new Error(`No such kind of map: ${kind}. There are ${KINDS.join(', ')} (KINDS in js/chart.js), or a chart's number.`);
   const Real = window.Path2D, SECONDS = 12, MID = 20000;
   const got = { marks: 0, dry: 0, standing: 0, spots: [] };
-  for (const survey of surveysOf(code, kind)) {
+  const laid = () => { const land = layLand(number, null, Object.values(deployZones(streamOf(chart.seed, 'place')() * Math.PI * 2, [[], []]))); return (land?.isles ?? [land]).filter(Boolean).map((i) => i.survey); };
+  for (const survey of number ? laid() : surveysOf(code, kind)) {
     const map = await buildMap(survey), B = map.bounds, ch = map.chart;
     // Every pixel of art on this land that something stands on: the rocks, trees and bushes, and the bare rock underfoot.
     const x0 = Math.floor(B.minX * U), y0 = Math.floor(B.minY * U), w = Math.ceil(B.maxX * U) - x0, h = Math.ceil(B.maxY * U) - y0;

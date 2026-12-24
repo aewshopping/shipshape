@@ -15,7 +15,7 @@ import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
 import { commandFromUV, commandToward, followPath, holdSpeedU, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose, windowOn } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
 import { sounding } from './chart.js';
-import { clamp, clamp01, lerp, wrapAngle } from './util.js';
+import { clamp, clamp01, lerp, streamOf, wrapAngle } from './util.js';
 
 /**
  * How far astern of the ship ahead, centre to centre along the line, `ship`
@@ -593,13 +593,36 @@ export function deployZones(angle, squadrons = []) {
  * The neutrals' zone, for `ships`: off to one side of the field (`side` 1 or -1), level with the water between the two
  * sides' `zones` and facing in toward it, clear of them both.
  */
-export function neutralZone(zones, ships, side = 1) {
+export function neutralZone(zones, ships, side = 1, coast = 0) {
+  if (coast) {
+    // Off a mainland they lie to seaward, on whichever side of the field looks least toward any of its shores.
+    const toward = (z) => Math.max(...[[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0]].map(([bit, x, y]) => (coast & bit ? z.x * x + z.y * y : -Infinity)));
+    const here = neutralZone(zones, ships, side), there = neutralZone(zones, ships, -side);
+    return toward(here) > 0 && toward(there) < toward(here) ? there : here;
+  }
   const { depth, width } = roomFor([ships]);
   const { facing, width: across } = zones.player;
   const mid = { x: (zones.player.x + zones.enemy.x) / 2, y: (zones.player.y + zones.enemy.y) / 2 };
   const out = facing + (side * Math.PI) / 2;
   const off = across / 2 + DEPLOY.aside + depth / 2;
   return new Zone(mid.x + Math.cos(out) * off, mid.y + Math.sin(out) * off, out + Math.PI, depth, width);
+}
+
+/**
+ * Lay out the field of a battle: each side's zone, with its `squadrons` (`{ player, enemy, neutral }`, lists of ships) laid in them. A
+ * `chart` (`readChart`, atlas.js) settles the bearing the fleets meet on and where any neutrals lie, so the same number is the
+ * same battle to fight again; with none, any will do. Gives the zones, and `placing`, the run that goes on to place the land.
+ */
+export function layField({ player, enemy, neutral = [] }, chart = null) {
+  const placing = chart ? streamOf(chart.seed, 'place') : Math.random;
+  const zones = deployZones(placing() * Math.PI * 2, [player, enemy]);
+  layDefault(player, zones.player);
+  layDefault(enemy, zones.enemy);
+  if (neutral.length) {
+    zones.neutral = neutralZone(zones, neutral, (chart ? streamOf(chart.seed, 'neutral')() : Math.random()) < 0.5 ? 1 : -1, chart?.make.coast);
+    layDefault(neutral, zones.neutral);
+  }
+  return { zones, placing };
 }
 
 /** The depth and width of a zone with room for any of `squadrons`, laid in rows. */

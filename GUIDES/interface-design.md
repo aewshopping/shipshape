@@ -20,7 +20,8 @@ inventing new ones.
    lie straight on the page with a fine line between them. Space and alignment do the grouping. (Panels are only for
    what must lie over the battle, and then there is one, not a nest.)
 4. **One page, few places.** At most two tabs, always at the head. What a row leads to is on the other tab, not on
-   another screen to come back from. Going on and going back are at the foot, always in the same place, always in reach.
+   another screen to come back from. (The one exception is the map page, `js/mapPage.js`, which the owner asked for: a page of its
+   own, with its picture and number held still at the head and **Reset** and **Done** at the foot.) Going on and going back are at the foot, always in the same place, always in reach.
 5. **One main button.** Solid gold is for the one thing most people want next (*Start*, *To Battle*). Everything else is a plain outline.
 6. **Plain words.** Say what a thing is, then the choice: *Wind: Calm, Blowing*. No instructions unless there's
    something a player couldn't guess, and then one short sentence.
@@ -35,6 +36,7 @@ inventing new ones.
 | Row | `.row`, `.row-name` | A name at the left, its choice at the right; always 54 px |
 | Strip | `.choice` | One of a few answers; the chosen one is `--paper` with dark words |
 | Stepper | `.stepper`, `.step` | A number between − and +, which dim at their ends |
+| Slider | `.slide` (`slider` in `mapPage.js`) | More or less of something, in five steps: the name, the slider with a gold mark where it began, and the answer in a word of ten letters or so. Only for amounts: things that differ in kind are a strip |
 | List | `.listing` (`listing` in `picker.js`) | One of many: a drop-down list between ‹ and ›, which go round from the last to the first |
 | Fixed words | `.row-fixed` | In a row's place when there's nothing to choose |
 | Hint | `.hint` | One quiet line under a choice |

@@ -140,10 +140,15 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   granite heights), **Islands**, a sea of six to ten smaller ones about the battle with open water between
   them, **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
   escape that way), or **Deep sea**, nothing but water. The map is made from its **chart**, a number
-  shown below it: the same chart always gives the same land, shoals, rocks and field (where they lie and the bearing
-  the fleets meet on), and, with a wind, the same wind. A number is a different map as shoals, an island,
-  islands and a coast, though much the same shoals lie in each. A new chart is drawn for each battle; type one (the report names
-  each battle's) to fight on it again, or tap the die for another. See **The island** below.
+  shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing
+  the fleets meet on), and, with a wind, the same wind. A new chart is drawn for each battle; type a number (the report names
+  each battle's) to fight on it again, whichever map it's of, or tap the die for another. See **The island** below.
+* **Change the map** opens a page where any map can be made over to suit you, with a small picture of the whole of it that
+  changes as you do. **N**, **E**, **S** and **W** lay a desert mainland along any sides of the map, together or alone (with all four
+  there's no escape). The sliders set how many shoals there are, their shape and how deep they lie; how many rocks stand off the shores; how
+  much grows ashore; how much of the mainland's shore is beach and how much rock; how ragged the coast is; how far off the
+  mainland lies; its sand spits; and how many islands there are and how big. A gold mark shows where the map had each to begin
+  with, and **Reset** puts them all back. Your changes are kept, and are part of the chart's number, so a friend who types it gets your map.
 
 ### Ships
 
@@ -668,7 +673,8 @@ All code is plain ES modules in `js/`:
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
 | `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |
-| `coast.js` | A mainland shore: the recipe a chart makes for it, and where it lies |
+| `atlas.js` | The maps, what may be changed about one, and the number a map goes by |
+| `coast.js` | A mainland shore along any side of the map: the recipe a chart makes for it, and where it lies |
 | `chart.js` | The island, or a sea of islands, as the rules know it: heights and depths, rocks and sea room, where each lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
@@ -696,6 +702,7 @@ All code is plain ES modules in `js/`:
 | `ui.js` | DOM HUD, crew orders, the transfer and prize sheet, floating water bars, pop-ups, handover and result screens |
 | `deckView.js` | The ship's condition panel |
 | `muster.js` | The page that sets up a battle: who fights, where, and in what weather |
+| `mapPage.js`, `sketch.js`, `sketchWorker.js` | The page to change a map, and its little picture |
 | `picker.js` | The shipyard, that page's other half: choosing each ship's design |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 

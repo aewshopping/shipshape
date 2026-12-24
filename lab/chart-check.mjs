@@ -4,6 +4,8 @@
 //   node lab/chart-check.mjs                         every kind of map, a dozen codes each
 //   node lab/chart-check.mjs islands --codes=60      one kind (or several), more codes
 //   node lab/chart-check.mjs shoals --ships=16       with the biggest squadrons, which have bigger zones to lay it about
+//   node lab/chart-check.mjs mixed --codes=60        maps the player might make: every choice (`CHOICES`, atlas.js) at random
+//   node lab/chart-check.mjs "2 445 257"             one map, by the number it goes by
 //
 // Each kind has a fingerprint of its charts and of where everything lies: the same before and after a change means that
 // kind of map is untouched (with the same codes and ships). Exits with 1 if anything's amiss.
@@ -11,6 +13,7 @@
 import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { CHOICES, MAPS, asMade, readChart, spell, unspell, writeChart } from '../js/atlas.js';
 import { DRAUGHT, HULLS } from '../js/config.js';
 import { KINDS, layLand, surveysOf } from '../js/chart.js';
 import { afloat, deployZones, layDefault } from '../js/fleet.js';
@@ -40,8 +43,18 @@ function muster(code, ships) {
   return { run, zones, ships: sides.flat() };
 }
 
+/** The number of a map with some of its choices, or all, changed at random (by its code, so it's the same map again). */
+function mixed(code) {
+  const roll = streamOf(code, 'mixed'), one = (n) => Math.floor(roll() * n);
+  const map = Object.keys(MAPS)[one(5)], make = asMade(map), most = roll();
+  for (const [k, c] of Object.entries(CHOICES)) if (roll() < most) make[k] = one(c.of ?? c.words.length);
+  return writeChart({ map, make, seed: code });
+}
+
 /** One battle's land: its fingerprint, how long it took to chart, how much of it found room, and what's amiss. */
-function prove(code, kind, count) {
+function prove(seed, kind, count) {
+  const code = kind === 'mixed' ? mixed(seed) : KINDS.includes(kind) ? seed : unspell(kind);
+  const { make, seed: placing } = readChart(code, kind);
   const t = performance.now();
   const surveys = surveysOf(code, kind);
   const numbers = [];
@@ -52,7 +65,7 @@ function prove(code, kind, count) {
   }
   const ms = performance.now() - t;
   const lay = () => {
-    const { run, zones, ships } = muster(code, count);
+    const { run, zones, ships } = muster(placing, count);
     return { ships, land: layLand(code, kind, Object.values(zones), run, ships) };
   };
   const { ships, land } = lay();
@@ -60,29 +73,30 @@ function prove(code, kind, count) {
   const places = (l) => pieces(l).flatMap((i) => [i.dx, i.dy]);
   numbers.push(...places(land));
   if (String(places(land)) !== String(places(lay().land))) amiss.push('laid differently the second time');
-  if (!land) amiss.push('no land found room');
+  if (!land) { if (make.coast || make.isles || make.shoals) amiss.push('no land found room'); }
   else {
+    for (const i of pieces(land)) if (!i.chart.v.every(Number.isFinite)) amiss.push('a height that isn’t a number');
     const aground = ships.filter((s) => !afloat(s, land)).length;
     if (aground) amiss.push(`${aground} of ${ships.length} ships begin aground`);
     const pilot = pilotOf(land, DRAUGHT.deep);
     const [a, b] = [ships[0], ships[count]];
     if (pilot.toward(b, a.x, a.y) === null) amiss.push('no way to the enemy for a deep ship');
-    for (const s of [a, b]) if (pilot.toEdge(s.x, s.y) === null) amiss.push(`no way to the map’s edge for a deep ship of the ${s.team}’s`);
+    if (make.coast !== 15) for (const s of [a, b]) if (pilot.toEdge(s.x, s.y) === null) amiss.push(`no way to the map’s edge for a deep ship of the ${s.team}’s`);
   }
-  return { code, print: fingerprint(numbers), ms, laid: pieces(land).length, amiss };
+  return { code: seed, name: spell(code), print: fingerprint(numbers), ms, laid: pieces(land).length, amiss };
 }
 
 const args = process.argv.slice(2);
 const flag = (name, otherwise) => Math.max(1, Math.round(+(args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? otherwise)));
 const kinds = args.filter((a) => !a.startsWith('--'));
 // The rules take a kind they don't know for the one island, without a word: say so here.
-const unknown = kinds.filter((k) => !KINDS.includes(k));
+const unknown = kinds.filter((k) => !KINDS.includes(k) && k !== 'mixed' && !readChart(unspell(k)));
 if (unknown.length) {
-  console.error(`No such kind of map: ${unknown.join(', ')}. There are ${KINDS.join(', ')} (KINDS in js/chart.js).`);
+  console.error(`No such kind of map: ${unknown.join(', ')}. There are ${KINDS.join(', ')} (KINDS in js/chart.js), mixed, or a chart's number.`);
   process.exit(2);
 }
 if (!kinds.length) kinds.push(...KINDS);
-const codes = flag('codes', 12);
+const codes = flag('codes', kinds.every((k) => readChart(unspell(k))) ? 1 : 12);
 const ships = Math.min(16, flag('ships', 1));
 const LOT = 3;
 
@@ -112,7 +126,7 @@ if (args.some((a) => a.startsWith('--from='))) {
     const laid = all.map((r) => r.laid);
     const span = Math.min(...laid) === Math.max(...laid) ? `${laid[0]}` : `${Math.min(...laid)} to ${Math.max(...laid)}`;
     console.log(`${kind.padEnd(12)}${fingerprint(all.map((r) => r.print)).toString(16).padStart(8, '0').padEnd(13)}${span.padEnd(16)}${Math.round(Math.max(...all.map((r) => r.ms)))} ms`);
-    for (const r of all) for (const a of r.amiss) amiss.push(`${kind} ${r.code}: ${a}`);
+    for (const r of all) for (const a of r.amiss) amiss.push(`${kind} ${r.code} (${r.name}): ${a}`);
   }
   console.log(amiss.length ? `\nAmiss:\n${amiss.map((a) => `  ${a}`).join('\n')}` : '\nAll sound.');
   process.exitCode = amiss.length ? 1 : 0;

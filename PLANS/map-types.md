@@ -30,8 +30,11 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
                                                            └──────────────→  buildMap, Land (land.js)            how it looks
 ```
 
-* **A chart code is a number, and makes the same chart in every browser.** A player may type an old one to fight on it again. In the code
-  a map is a *kind* (`KINDS`), and the same number is a different chart on each.
+* **A chart code is a number, and makes the same chart in every browser.** A player may type an old one to fight on it again.
+* **A map is a set of choices** (`atlas.js`): `CHOICES` lists all that may be decided about one (which sides have a mainland, how many shoals, rocks,
+  trees, islands and so on, each in five steps), and `MAPS` where each map has them to begin with. The player may change any of them on the
+  map page (`mapPage.js`). So the map itself, his changes and the seed are all in its number (`writeChart`, `readChart`), and `layLand` goes by the
+  choices, never by the map's name. Five figures or fewer are a seed alone, for whichever map is chosen.
 * **A recipe is one piece of land**, a short list of choices: swells of the ground, how ragged its coast is, how thick its rocks, the
   painter's seeds. A map is several of them, laid by `layLand`. `CLASSIC` in `chart.js` is one written out, and `lab/cay.js` another.
 * **The rules and the painter read the same survey**, so what a captain sees is where his keel will touch. Never draw
@@ -70,12 +73,13 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Barbary Coast | `desert` | A desert mainland all along the south, about a fifth of the map: bays, points of sandstone or sand, spits; half the shoals |
 | Deep sea | `deep` | Nothing, and no chart |
 
-**Only the Barbary Coast has a mainland shore.** All four sides of the rest are open sea, though an island or a shoal may lie across one. A shore is made in `coast.js`: a coast is a
-`Survey` like an island, whose heights come from its own `Lie`, and it's laid by `placeCoast` clear of the fleets, wherever they lie.
+**As made, only the Barbary Coast has a mainland shore**, though the player may lay one along any sides of any map. A shore is made in `coast.js`: a coast is a
+`Survey` like an island, whose heights come from its own `Lie`, and it's laid clear of the fleets, wherever they lie. Along the south alone it's charted in its own frame
+(`placeCoast`); along any other sides, all of it is charted together in the world's (`Shores`), each side's coast the south's turned about, so the corners join and the light still falls from the upper left.
 
 **The pattern for any shore: paint little land.** No ship ever goes inland, so a shore map needs far less land than it seems to, and every new one follows the Barbary Coast's:
 
-* **Keep the land to about a fifth of the map** (18 to 26% there, on any chart), laid well back from the fleets (`SOUTH`, `LEAST` in `coast.js`). The room is worth more as sea.
+* **Keep the land to about a fifth of the map** (18 to 26% there, on any chart), laid well back from the fleets (`ROOM`, `LEAST` in `coast.js`). The room is worth more as sea.
 * **Work out only a strip behind the beach**, about 150 units (`STRIP`): the beach, whatever comes down to it, and the ground a captain sees as he fights.
 * **Behind that, lay one patch of ground over and over**, as the open sea is laid (`back` in the look, `backCountry` in `desert.js`): painted once, its edges meeting, at half detail if it's
   soft, and big enough that nobody sees it twice (768 units). Let the strip fade into it along a winding line, and let anything long, such as a gully, end before it.
@@ -174,7 +178,7 @@ Find the rows that your map needs, and take the lowest that will do for each par
 
 | Job | Examples | What it takes |
 | --- | --- | --- |
-| **A new layout** of terrain we have | One big reef with a gap in it; two islands with a strait between | A kind in `KINDS`, its recipes, how they're laid (`layLand`), its place on the battle page. **Every new map takes this much** |
+| **A new layout** of terrain we have | One big reef with a gap in it; two islands with a strait between | An entry in `MAPS` (`atlas.js`), any new choice it needs, how it's laid (`layLand`), its place on the battle page. **Every new map takes this much** |
 | **A new shape** of terrain we have | An atoll, a long spit, a cluster of cays | And a recipe-maker of its own in `chart.js`: swells, and a run of numbers of its own |
 | **A new look** for terrain we have | Mud for sand, a temperate or Arctic coast, another rock | And ramps, ground, sprites and accents in `land.js`. No rule changes. The first one must also teach the painter that there's more than one look (section 3, step 7) |
 | **A new thing to strike** | A wreck, a beacon, an ice floe at anchor | And a new `kind` of rock: where it stands, how high, wall or under the keel; its picture; its checks |
@@ -194,7 +198,8 @@ Start once the owner has answered what you had to ask (section 2).
 
 1. **Take the fingerprints.** `node lab/chart-check.mjs --codes=30 > before.txt`, and if you'll touch any rule,
    `node lab/ship-check.mjs --seeded` as well (both kept outside the repository).
-2. **Make the map a kind of its own**: its name in `KINDS`, its recipes in `recipesOf`, and a branch of its own in `layLand`, which says too whether it has the shoals.
+2. **Give the map its entry**: its name, a `figure` of its own and its choices in `MAPS` (`atlas.js`), and its name in `KINDS` for the tools. If the choices we have can't say it, add one to `CHOICES` (see the traps) and make `layLand` mind it.
+   A choice's middle answer, or whatever `PLAIN` has, must leave every map there is bit for bit as it was.
    For now build it from terrain we have, whatever it will be in the end.
 3. **Lay it, and show the owner two or three layouts, before any fine work.** Make them really different, on the same few codes, and send
    the whole-map picture of each (`node lab/map-snap.cjs <kind> <code> <file.png>`). Ask which, and what to change.
@@ -254,9 +259,11 @@ With no new terrain types on it, go on from here to step 8.
 
 **Things that go wrong without an error**
 
-* **A kind the code doesn't know becomes the one island.** `recipesOf` and `layLand` fall through to it, so a misspelt name or a missing branch
-  gives a perfectly good battle on the wrong map. The tools in section 5 refuse a name that isn't in `KINDS`, but not a missing branch: look at the picture.
-* **Every kind gets shoals unless it says otherwise.** `layLand` adds them last, whatever the map.
+* **Every number a player has kept hangs on `CHOICES` and `MAPS`.** The order of the choices, how many answers each has, a map's `figure` and where its choices stand
+  to begin with are all in the number. So a new choice goes last in `CHOICES`, and none of the rest may change without `CHART_VERSION` and a word to the owner.
+* **A new choice must be in the keys** the surveys are kept by (`piece`, `southSurvey`, `mainland` in `chart.js`, and `sketch.js`'s), or changing it shows the old land.
+* **A player will try every mixture.** Prove a new choice with `chart-check.mjs mixed`, not only on the map you had in mind.
+* **Every map gets shoals unless it says otherwise** (`PLAIN` in `atlas.js`).
 * **What suits one chart may not suit the next.** A layout that looks right on the code you've been using may leave a side walled in on another. Look at a dozen.
 * **A third name from `bottom()` loses the ship.** `GROUND.brake` and `GROUND.least` know only `sand` and `rock`; with `'mud'` her speed and
   place come out as `NaN` and she vanishes. For a new look, let `bottom()` go on saying `sand`, and tell the looks apart by the recipe. `ground()` is safe
@@ -311,7 +318,7 @@ With no new terrain types on it, go on from here to step 8.
 Every new map, or change to one, goes through all of these; one with no new terrain may skip those marked †. Put right what fails, and tell the owner only of what you
 can't (steps 13 and 15). The mark says where to look.
 
-* ***chart***: `node lab/chart-check.mjs <kind>` decides it, over a dozen codes in a few seconds. Then once with `--codes=60`, and once with `--ships=16`.
+* ***chart***: `node lab/chart-check.mjs <kind>` decides it, over a dozen codes in a few seconds. Then once with `--codes=60`, and once with `--ships=16`. Then `mixed --codes=60`: maps with every choice at random. All three tools take a map's number in place of its name.
 * ***surf***: `node lab/surf-check.cjs <kind>` decides it: it looks for every mark of moving water where it's really drawn, all through its swing. Once with `--codes=6`.
 * ***picture***: judge it by eye on `node lab/map-snap.cjs <kind> <code> <file.png>`: the whole map, and one piece of its land (`--piece=<n>`) at each step of the glass, from
   the game itself. Again with `--night`, and with `--page` as a player sees it on a phone. Never judge by one code.
@@ -420,6 +427,9 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **The Barbary Coast** (the owner's brief): its shore unbroken along the south, with bays, headlands and some spits; the fleets on any bearing; no buildings.
   Shot carries over all its sand, and only bare rock stops it. Passed close up: broken blocks, long ridges of dunes, date palms and scrub, the oasis, the dry gully, the spit and
   lagoon, the stacks and low rocks.
+* **Every map may be changed by the player**, on a page of its own, and his changes go into its number. A mainland on any map is the desert's, and islands are the tropics', until
+  the owner has passed a look for a jungle mainland or desert islands. The balance of beach and rock is the mainland's only, as an island's shore has no bare rock.
+* The map runs on past its east and west edges as if in a looking-glass: it saves time and memory over making more coast.
 * Water's marks go behind whatever stands, and never on land.
 * A town is only for the look of it: no side holds it, nobody fights in it, and nothing in it is damaged.
 

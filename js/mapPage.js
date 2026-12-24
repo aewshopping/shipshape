@@ -1,0 +1,205 @@
+// The map page: what the map chosen on the muster page is made of, for the player to change. It opens over the muster page
+// from its Map rows. A picture of the whole map (sketch.js), with the sides of it a mainland may lie along beside it, and the
+// one number it all goes by, stay put at its head; below, a slider for each choice (`CHOICES`, atlas.js), a gold mark where
+// the map has it to begin with. It follows GUIDES/interface-design.md: one that means nothing on the map as it stands is
+// dimmed, never taken away.
+
+import { CHOICES, CODE_MAX, FIGURES, OFFERED, SIDES_OF_MAP, asMade, changesTo, readChart, spell, unspell, writeChart } from './atlas.js';
+import { DIE } from './icons.js';
+import { DAY } from './palette.js';
+import { ACROSS, sketch } from './sketch.js';
+
+/**
+ * Lay out the row with a map's number in `row`: `now()` the map it's of (`{ map, make, seed }`, its seed null for one not yet
+ * rolled), and `take(map, kept)` when there's another, typed (`kept`) or rolled with `roll()`. `show()` writes it afresh. A number of
+ * five figures or fewer is another seed for the map as it stands; a longer one says for itself which map it is and all its changes.
+ */
+export function chartField(row, { now, take, roll }) {
+  const id = `chart-code-${row.closest('.map-page') ? 'map' : 'battle'}`;
+  row.innerHTML = `<label for="${id}" class="row-name">Chart</label>
+    <span class="chart-code"><input id="${id}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="new">
+    <button class="die" type="button" title="Another chart" aria-label="Another chart">${DIE}</button></span>`;
+  const input = row.querySelector('input');
+  let wait = 0;
+  const show = () => {
+    clearTimeout(wait);
+    const map = now();
+    input.placeholder = 'new';
+    input.value = map.seed ? spell(writeChart(map)) : '';
+  };
+  input.addEventListener('input', () => {
+    const digits = input.value.replace(/\D/g, '');
+    if (digits.length > FIGURES || /[^\d ]/.test(input.value)) input.value = digits.slice(0, FIGURES);
+  });
+  input.addEventListener('change', () => {
+    const n = unspell(input.value), chart = now();
+    if (!input.value.trim()) take({ ...chart, seed: row.closest('.map-page') ? roll() : null }, false);
+    else if (n && n <= CODE_MAX) take({ ...chart, seed: n }, true);
+    else if (readChart(n)) take(readChart(n), true);
+    else {
+      // No map goes by that number: say so in its place a moment, and put back the one there was.
+      input.value = '';
+      input.placeholder = 'no such chart';
+      wait = setTimeout(show, 2000);
+      return;
+    }
+    show();
+  });
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // typing a number mustn't work the guns
+    if (e.key === 'Enter') input.blur();
+  });
+  row.querySelector('.die').addEventListener('click', () => { take({ ...now(), seed: roll() }, false); show(); });
+  return { show };
+}
+
+/** Has the map's picture made, by the hand below (sketchWorker.js), or here between frames where there's none to be had. */
+class Sketcher {
+  #worker = null;
+  #id = 0;
+  #asked = null;
+
+  /** `got({ pixels, zones })` as each stage of the last picture asked for is done. */
+  constructor(got) {
+    this.got = got;
+    try {
+      this.#worker = new Worker(new URL('./sketchWorker.js', import.meta.url), { type: 'module' });
+      this.#worker.onmessage = ({ data }) => { if (data.id === this.#id && data.pixels) this.got(data); };
+      this.#worker.onerror = (e) => { e.preventDefault(); this.#alone(); };
+    } catch { this.#worker = null; }
+  }
+
+  /** The worker can't be had (an old browser, or a page shut in a frame): draw it on this side of the hatch. */
+  #alone() {
+    this.#worker?.terminate();
+    this.#worker = null;
+    if (this.#asked) this.ask(...this.#asked);
+  }
+
+  /** Ask for the picture of the map a `number` stands for, about squadrons of these `ships`. */
+  async ask(number, ships) {
+    const id = ++this.#id;
+    this.#asked = [number, ships];
+    if (this.#worker) { this.#worker.postMessage({ id, number, ships }); return; }
+    await new Promise((go) => setTimeout(go, 60));
+    if (id !== this.#id) return;
+    for (const stage of sketch(number, ships)) {
+      if (stage) this.got(stage);
+      await new Promise((go) => setTimeout(go));
+      if (id !== this.#id) return;
+    }
+  }
+
+  /** The page is shut. */
+  close() {
+    this.#id++;
+    this.#worker?.terminate();
+  }
+}
+
+/** A slider for a choice, its marks under it. */
+const slider = (key) => {
+  const { word, words } = CHOICES[key];
+  return `<label class="row slide" data-key="${key}"><span class="row-name">${word}</span>
+    <span class="slide-way"><span class="slide-marks">${words.map(() => '<i></i>').join('')}</span><input type="range" min="0" max="${words.length - 1}" step="1"></span><output></output></label>`;
+};
+
+/**
+ * Open the page over the muster page `under`, in `root`: the map chosen (`map`, `make`, `seed`, `kept`), `name(map)` what a map's called,
+ * the `ships` mustered (their zones are on the picture), and `roll()` for another seed. `done(map, kept)` gives back the map as he leaves it.
+ */
+export function showMapPage(root, under, { map, make, seed, kept, name, ships, roll }, done) {
+  let chart = { map, make: { ...make }, seed: seed ?? roll() };
+  let undo = null; // what a Reset took away, until something else is changed
+  const page = document.createElement('div');
+  page.className = 'muster map-page';
+  page.innerHTML = `
+    <header class="muster-head"><h1></h1></header>
+    <div class="map-top">
+      <div class="map-look">
+        <canvas class="map-pic" role="img" aria-label="The whole map, and where the fleets begin"></canvas>
+        <div class="map-sides"><span class="row-name" id="map-sides">${CHOICES.coast.word}</span>
+          <div class="compass" role="group" aria-labelledby="map-sides">
+            ${Object.keys(SIDES_OF_MAP).map((side) => `<button type="button" data-side="${side}" title="Land to the ${side}" aria-label="Land to the ${side}">${side[0].toUpperCase()}</button>`).join('')}
+          </div></div>
+      </div>
+      <div class="row chart-row"></div>
+    </div>
+    <main class="muster-body">${OFFERED.map(slider).join('')}</main>
+    <footer class="muster-foot"><button class="key reset" type="button">Reset</button><button class="key main done" type="button">Done</button></footer>`;
+  root.append(page);
+  under.inert = true;
+  const $ = (sel) => page.querySelector(sel);
+
+  // The picture, a pixel of it a whole number of the screen's, and the fleets' zones over it.
+  const pic = $('.map-pic'), sheet = document.createElement('canvas');
+  sheet.width = sheet.height = ACROSS;
+  const times = Math.max(1, Math.ceil((pic.clientWidth * devicePixelRatio) / ACROSS - 0.01));
+  pic.width = pic.height = ACROSS * times;
+  const draw = ({ pixels, zones }) => {
+    const ctx = pic.getContext('2d');
+    sheet.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer), ACROSS, ACROSS), 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sheet, 0, 0, pic.width, pic.height);
+    ctx.lineWidth = times;
+    for (const { team, at } of zones) {
+      ctx.beginPath();
+      for (const [x, y] of at) ctx.lineTo(x * pic.width, y * pic.height);
+      ctx.closePath();
+      ctx.strokeStyle = { player: DAY.blue[4], enemy: DAY.red[4] }[team] ?? DAY.white[5];
+      ctx.stroke();
+    }
+  };
+  const sketcher = new Sketcher(draw);
+
+  const numbered = chartField($('.chart-row'), { now: () => chart, roll, take: (next, typed) => { chart = next; kept = typed; undo = null; show(); } });
+
+  /** Set everything on the page by the map as it stands, and have its picture made. */
+  const show = () => {
+    const was = asMade(chart.map), now = chart.make, changes = changesTo(chart.map, now);
+    $('h1').textContent = name(chart.map);
+    for (const b of page.querySelectorAll('[data-side]')) b.setAttribute('aria-pressed', String(!!(now.coast & SIDES_OF_MAP[b.dataset.side])));
+    for (const row of page.querySelectorAll('.slide')) {
+      const key = row.dataset.key, { words, when } = CHOICES[key], off = !!when && !when(now), input = row.querySelector('input');
+      row.classList.toggle('off', off);
+      input.disabled = off;
+      input.value = now[key];
+      input.setAttribute('aria-valuetext', words[now[key]]);
+      row.querySelector('output').textContent = words[now[key]];
+      row.querySelectorAll('.slide-marks i').forEach((mark, k) => mark.classList.toggle('made', k === was[key]));
+    }
+    $('.reset').textContent = undo ? 'Undo' : 'Reset';
+    $('.reset').disabled = !undo && !changes;
+    numbered.show();
+    sketcher.ask(writeChart(chart), ships);
+  };
+  /** Change one of its choices. */
+  const change = (key, value) => {
+    if (chart.make[key] === value) return;
+    chart = { ...chart, make: { ...chart.make, [key]: value } };
+    undo = null;
+    show();
+  };
+  page.addEventListener('input', (e) => { const row = e.target.closest('.slide'); if (row) change(row.dataset.key, Number(e.target.value)); });
+  page.addEventListener('keydown', (e) => e.stopPropagation()); // (the arrows work a slider here, not the ship)
+  page.addEventListener('click', (e) => {
+    e.stopPropagation(); // (none of it is the muster page's)
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.side) change('coast', chart.make.coast ^ SIDES_OF_MAP[b.dataset.side]);
+    else if (b.classList.contains('reset')) {
+      const before = chart.make;
+      chart = { ...chart, make: undo ?? asMade(chart.map) };
+      undo = undo ? null : before;
+      show();
+    } else if (b.classList.contains('done')) {
+      sketcher.close();
+      page.remove();
+      under.inert = false;
+      done(chart, kept);
+      under.querySelector('.edit-map').focus({ preventScroll: true });
+    }
+  });
+  show();
+  $('.done').focus({ preventScroll: true });
+}

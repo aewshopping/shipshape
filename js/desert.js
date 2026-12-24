@@ -349,7 +349,7 @@ function plant({ survey, ch, areas, sprites: { dates, scrub, reeds, blocks } }, 
   }
   survey.scatter(9, r.paint.scrub, (x, y, f, n) => {
     const g = survey.lie.gully(x, y);
-    if (dry(x, y) && !(r.oasis && fromPool(r.oasis, x, y) < 11) && f < (g > -1.6 && g < 0.2 ? 0.4 : 0.035)) put(x, y, scrub[n % scrub.length]);
+    if (dry(x, y) && !(r.oasis && fromPool(r.oasis, x, y) < 11) && f < (g > -1.6 && g < 0.2 ? 0.4 : 0.035) * r.scrub) put(x, y, scrub[n % scrub.length]);
   });
 }
 

@@ -103,7 +103,7 @@ by the painter and by the bottom layer (coral only in the tropics).
 
 ### When each part is made
 
-A map is **a chart code**, which makes a recipe (`recipeOf`): a list of features, among them a few fixed structures
+A map is **a chart code** (since then with the player's own changes to the map in it, `atlas.js`), which makes a recipe (`islandRecipe`): a list of features, among them a few fixed structures
 (say a village, a church and a jetty, each a kind, position and heading). The structures are features like any
 other: placed by a stream of their own (`streamOf(code, 'works')`) where the recipe's land suits them (a church on
 rising ground, a jetty in a bay), and checked with the rest of the recipe, so a poor place redraws from the
