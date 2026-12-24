@@ -24,7 +24,7 @@ import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, d
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
 import { CHARTED, CODE_MAX, MAPS, asMade, changesTo, checkMake, mapOf, spell, writeChart } from './atlas.js';
-import { layLand, windOf } from './chart.js';
+import { keepOnly, layLand, windOf } from './chart.js';
 import { LANDS } from './muster.js';
 import { Effects, PLUME_WAIT } from './effects.js';
 import { Fireworks, glassOf, drawFirelight } from './fireArt.js';
@@ -859,6 +859,7 @@ export class Game {
       const began = performance.now();
       this.island = layLand(this.chartNumber, this.chart.map, Object.values(this.zones), this.placing, this.ships);
       this.chart.took = performance.now() - began;
+      keepOnly(this.island);
       this.combat.land = this.island;
       this.land = this.island && new Land(this.island);
     }

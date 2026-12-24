@@ -118,6 +118,7 @@ blocks. The owner turned all of them down. High ground is drawn flat, as a stret
 * Also made, and liked less: **lava** (black basalt, ropes across smooth flows lit on their crests, rough clinker
   between, rust where weathered); **strata** (beds of sandstone in ochre, cream and red, stepped and jointed).
 
+* **Granite at the shore** (`granite.js`): the same granite in low steps, wet and dark at the rim, blocks in heaps toward the water, low wet rocks and stacks off it. Each step is a shape filled from one patch, never a picture of its own.
 * **Red sandstone** (the Barbary Coast's, `desert.js`): bare red rubble, flat, with broken blocks standing on it in heaps, each a leaning
   prism with a cracked, sunlit top and two darker sides. A few big ones in the thick of a heap and small ones lying about: evenly strewn
   they looked like huts, and coursed beds like brickwork.

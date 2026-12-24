@@ -22,7 +22,7 @@ export const CHOICES = {
   shoals: { word: 'Shoals', words: ['None', 'Few', 'Some', 'Many', 'Thick'] },
   rocks: { word: 'Shore rocks', words: ['None', 'Few', 'Some', 'Many', 'Thick'], when: (m) => m.coast || m.isles || m.shoals },
   green: { word: 'Foliage', words: ['Bare', 'Sparse', 'Some', 'Lush', 'Thick'], when: (m) => m.coast || m.isles },
-  shore: { word: 'Shore', words: ['All beach', 'Beaches', 'Mixed', 'Rocky', 'All rock'], when: (m) => m.coast },
+  shore: { word: 'Shore', words: ['All beach', 'Beaches', 'Mixed', 'Rocky', 'All rock'], when: (m) => m.coast || m.isles },
   bays: { word: 'Coastline', words: ['Smooth', 'Gentle', 'Winding', 'Broken', 'Ragged'], when: (m) => m.coast || m.isles },
   isles: { word: 'Islands', words: ['None', 'One', 'Few', 'Several', 'Many'] },
   size: { word: 'Island size', words: ['Tiny', 'Small', 'Middling', 'Large', 'Huge'], when: (m) => m.isles },
@@ -37,7 +37,7 @@ const KEYS = Object.keys(CHOICES);
 const size = (key) => CHOICES[key].of ?? CHOICES[key].words.length;
 
 /** Where a choice stands on a map that says nothing of it. */
-const PLAIN = { coast: 0, shoals: 2, rocks: 2, green: 2, shore: 2, bays: 2, isles: 0, size: 1, room: 2, spits: 2, bars: 2, depth: 2 };
+const PLAIN = { coast: 0, shoals: 2, rocks: 2, green: 2, shore: 0, bays: 2, isles: 0, size: 1, room: 2, spits: 2, bars: 2, depth: 2 };
 /**
  * The maps, by the names the settings keep, each with its figure in the number and where its choices stand to begin with. One `as`
  * another is no map of its own any more, only that one with other answers: its figure is still read, and still makes a shorter number of them.
@@ -46,7 +46,7 @@ export const MAPS = {
   shoals: { figure: 1, shoals: 3 },
   island: { figure: 2, as: 'islands', isles: 1, size: 3 }, // (a map to itself, until its choices were the player's)
   islands: { figure: 3, isles: 3 },
-  desert: { figure: 4, coast: SIDES_OF_MAP.south },
+  desert: { figure: 4, coast: SIDES_OF_MAP.south, shore: 2 },
   deep: { figure: 5, shoals: 0 },
 };
 

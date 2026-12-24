@@ -41,8 +41,9 @@ function squadronsOf(designs) {
 }
 
 /** The colour of a point of dry land: `h` its height there on `piece`, `lie` a mainland's. */
-function dry(h, x, y, recipe, lie) {
+function dry(h, x, y, { recipe, lie, stony }) {
   if (lie) return lie.rocky(x, y) > 0 ? COLOURS.stone : lie.far.at(x, y) > 40 ? COLOURS.back : COLOURS.sand;
+  if (stony?.(x, y)) return COLOURS.granite;
   if (h < TERRAIN.grassFrom) return COLOURS.sand;
   if (h > 0.62) return COLOURS.granite;
   // The thicker the trees, the darker the green.
@@ -59,7 +60,7 @@ function draw(pieces) {
       const x = (i + 0.5) * step - MAP.half - p.dx, y = (j + 0.5) * step - MAP.half - p.dy, h = p.height(x, y), k = j * n + i;
       if (h <= high[k] || h < -DRAUGHT.deep) continue;
       high[k] = h;
-      what[k] = h > 0 ? dry(h, x, y, p.recipe, p.lie) : SHALLOWS.find(([d]) => -h <= d)[1];
+      what[k] = h > 0 ? dry(h, x, y, p) : SHALLOWS.find(([d]) => -h <= d)[1];
     }
   }
   // Each pixel the mean of the points in it.
@@ -87,7 +88,7 @@ function draw(pieces) {
 }
 
 /** What `draw` needs of a piece of land laid on a map (an `Island`). */
-const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height: (x, y) => survey.chart.at(x, y), recipe: survey.recipe, lie: survey.lie, rocks: survey.rocks, get shoal() { return !!survey.recipe.shoal; } });
+const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height: (x, y) => survey.chart.at(x, y), recipe: survey.recipe, lie: survey.lie, stony: (x, y) => survey.stony(x, y), rocks: survey.rocks, get shoal() { return !!survey.recipe.shoal; } });
 const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
 
 /** What was last laid, to show meanwhile whatever of it a change leaves as it was. */
@@ -107,7 +108,7 @@ export function* sketch(number, ships) {
   });
   const picture = (pieces, more) => ({ pixels: draw(pieces), zones: corners, ...more });
   const all = Object.values(zones), fleetKey = fleet.key;
-  const isles = [seed, make.isles, make.size, make.bays, fleetKey].join(), shoals = [seed, make.shoals, make.bars, make.depth, fleetKey].join();
+  const isles = [seed, make.isles, make.size, make.bays, make.shore, fleetKey].join(), shoals = [seed, make.shoals, make.bars, make.depth, fleetKey].join();
   const kept = (shoal) => ((shoal ? last.shoals === shoals : last.isles === isles) ? last.pieces.filter((p) => !p.recipe.coast && p.shoal === shoal) : []);
   if (make.coast) {
     const recipe = shoresRecipe(seed, make, all), lie = new Shores(recipe);

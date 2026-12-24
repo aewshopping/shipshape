@@ -371,12 +371,10 @@ const TURNS = {
 const FRAME = 896;    // units each way from the middle of the map that a mainland along other sides than the south is charted
 const AWAY = -210;    // units off a shore, out to sea, past which nothing of it shows
 /**
- * How two coasts that meet fill the corner between them, on trial for the owner to choose (lab/corners.html): `square`, each
- * running straight on till it meets the other, as the game has it; `curve`, one long sweep of shore from the one round to
- * the other; or `slant`, a stretch of coast running straight across. `size` is how far out from the corner it begins, units, at the least and the most,
- * the chart's own code choosing (drawn in as far as it must be to keep clear of the zones).
+ * Where two coasts meet, one long sweep of shore runs from the one round to the other: how far out from the corner it
+ * begins, units, at the least and the most, the chart's own code choosing (drawn in as far as it must be to keep clear of the zones).
  */
-export const CORNER = { kind: 'square', size: [450, 800] };
+const CORNER = [450, 800];
 const SPOTS = 8;      // units between the points its shallows are felt for at, to lay it
 
 /** The sides of the map a mainland lies along, by name. */
@@ -393,7 +391,7 @@ export function shoresRecipe(code, make, zones) {
     for (let y = -OUT; y <= 256; y += SPOTS) for (let x = -900; x <= 900; x += SPOTS) if (lie.far.at(x, y) > AWAY && lie.height(x, y) > OPEN) ground.push([x, y]);
     return { side, lie, turn, back: Math.max(...recipe.shore.y.slice(76, -76)), ...lay(all, make, ground, turn) };
   });
-  const first = shores[0].lie.recipe, corners = CORNER.kind === 'square' ? [] : cornersOf(code, shores, all);
+  const first = shores[0].lie.recipe, corners = cornersOf(code, shores, all);
   const laid = (list) => shores.flatMap(({ lie, turn, dx, dy }) => (list(lie.recipe) ?? []).map((o) => {
     const [x, y] = turn.out(o.x + dx, o.y + dy);
     return { ...o, x, y };
@@ -412,7 +410,7 @@ function cornersOf(code, shores, zones) {
   for (const [p, q] of [['north', 'east'], ['east', 'south'], ['south', 'west'], ['west', 'north']]) {
     const a = shores.find((s) => s.side === p), b = shores.find((s) => s.side === q);
     if (!a || !b) continue;
-    const run = streamOf(code, `corner:${p}`), corner = { a, b, size: span(run, ...CORNER.size), seed: seedOf(run) };
+    const run = streamOf(code, `corner:${p}`), corner = { a, b, size: span(run, ...CORNER), seed: seedOf(run) };
     // The zones' outlines, every few units, must lie clear of it, its shallows and its rough edge.
     const edge = zones.flatMap((z) => [-1, -0.5, 0, 0.5, 1].flatMap((u) => [[u, -1], [u, 1], [-1, u], [1, u]].map(([d, w]) => z.world((d * z.depth) / 2, (w * z.width) / 2))));
     while (corner.size > 60 && edge.some((e) => across(corner, e.x, e.y) > -CLEAR - 70)) corner.size -= 10;
@@ -428,7 +426,7 @@ const farFrom = ({ lie, turn, dy, back }, x, y) => turn.into(x, y)[1] - dy - bac
 function across({ a, b, size }, x, y) {
   const u = farFrom(a, x, y) + size, v = farFrom(b, x, y) + size;
   if (u <= 0 || v <= 0) return Math.max(u, v) - size;
-  return CORNER.kind === 'curve' ? Math.sqrt(u * u + v * v) - size : (u + v - size) * Math.SQRT1_2;
+  return Math.sqrt(u * u + v * v) - size;
 }
 
 /** How a mainland along several sides of the map lies at every point of the world: wherever any of its coasts has land, it's land. */

@@ -428,11 +428,12 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
   Shot carries over all its sand, and only bare rock stops it. Passed close up: broken blocks, long ridges of dunes, date palms and scrub, the oasis, the dry gully, the spit and
   lagoon, the stacks and low rocks.
 * **Every map may be changed by the player**, on a page of its own, and his changes go into its number. A mainland on any map is the desert's, and islands are the tropics', until
-  the owner has passed a look for a jungle mainland or desert islands. The balance of beach and rock is the mainland's only, as an island's shore has no bare rock.
+  the owner has passed a look for a jungle mainland or desert islands. The balance of beach and rock is every shore's, islands' too.
 * **One biome for a whole map**, Tropical or Desert, its mainland and islands always alike: a choice to add (last in `CHOICES`) once each has every piece of its look passed.
-  Still to be passed, in this order: a rocky tropic shore (drawn: `granite.js`, `withStone` in `chart.js`, seen in `lab/granite.html`; no map has it yet), a jungle mainland, desert islands.
+  The rocky tropic shore is passed (ledges, blocks, low rocks, stacks, and how jungle and beach meet it). Still to be passed, in this order: a jungle mainland, desert islands.
 * **One Islands map**, with a slider from none to many, not one map for an island and another for several.
-* **Where two coasts meet**, still to be chosen: square (as it is), a sweeping curve or a straight slant (`CORNER` in `coast.js`, seen in `lab/corners.html`). Keep the one chosen and take the others out.
+* **Where two coasts meet**, one runs round into the other in a long sweeping curve, not a right angle nor a straight slant.
+* **Islands begin all beach**; the player's Shore slider puts the rock on them. A slider for what's ashore never moves an island.
 * The map runs on past its east and west edges as if in a looking-glass: it saves time and memory over making more coast.
 * Water's marks go behind whatever stands, and never on land.
 * A town is only for the look of it: no side holds it, nobody fights in it, and nothing in it is damaged.

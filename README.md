@@ -146,7 +146,7 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
 * **Change the map** opens a page where any map can be made over to suit you, with a small picture of the whole of it that
   changes as you do. **N**, **E**, **S** and **W** lay a desert mainland along any sides of the map, together or alone (with all four
   there's no escape). The sliders set how many shoals there are, their shape and how deep they lie; how many rocks stand off the shores; how
-  much grows ashore; how much of the mainland's shore is beach and how much rock; how ragged the coast is; how far off the
+  much grows ashore; how much of the shore is beach and how much rock (islands begin all beach); how ragged the coast is; how far off the
   mainland lies; its sand spits; and how many islands there are and how big. A gold mark shows where the map had each to begin
   with, and **Reset** puts them all back. At the head of the page is how long your device took to work the map out. Your changes are kept, and are part of the chart's number, so a friend who types it gets your map.
 
@@ -493,7 +493,7 @@ afloat, wherever she lies.
   marks her own line round every bank and shoal in sight.
 * **Aground.** Over sand, wet or dry, she sticks: she's brought up short, strained only if she ran on hard, and lies exactly where
   she is until you order her to turn or make sail. No ship can shove or tow her over it. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
-  skerry's foot) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
+  skerry's foot, the bare rock of a rocky shore) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
   order her round toward deeper water: she swings her head round and creeps off, the more slowly the further she ran
   on, and slower on rock. A ship under oars backs off quicker. She always gets off in the end.
 * **Settled on the bottom.** A ship whose hold fills while she's aground (any of her keel inside her own dashed gold
@@ -682,7 +682,7 @@ All code is plain ES modules in `js/`:
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
 | `desert.js` | The desert coast's look: dunes, gullies, red sandstone, date palms, oases |
-| `granite.js` | A rocky tropic shore's look: ledges, blocks and stacks of granite (on trial: no map has one yet) |
+| `granite.js` | A rocky tropic shore's look: ledges, blocks and stacks of granite |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |

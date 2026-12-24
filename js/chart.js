@@ -247,6 +247,9 @@ const COASTS = [0.3, 0.65, 1, 1.35, 1.7];  // how ragged an island's coast, agai
 const REEFS = [2, 0.05, 0, -0.045, -0.09]; // how much thicker than usual the coral must be for rocks to stand on it...
 const TEETH = [0, 0.5, 1, 1.7, 2.6];       // ...and how many skerries stand off it, against the usual
 const WOODS = [0, 0.35, 1, 1.45, 1.9];     // how thick an island's trees stand, against the usual
+const STONY = [0, 0.15, 0.4, 0.7, 1];      // the share of the places along an island's shore where there's a ledge of bare rock, not beach...
+const STACKS = [0, 0.2, 0.4, 0.65, 1];     // ...of the places off it where a stack might stand...
+const RUBBLE = [0, 0.2, 0.4, 0.6, 0.85];   // ...and of those about its foot that have a rock awash
 const BARS = [0, 0.25, 0.5, 0.75, 1];      // the share of the shoals that are long bars, not broad banks
 const CRESTS = [[0.125, 0.165], [0.06, 0.15], null, [0.013, 0.07], [0.012, 0.03]]; // how deep the water over their crests, at the least and the most (null: as `SHOALS` has it)
 
@@ -369,7 +372,7 @@ function shoalSurveys(seed, make) {
   const n = Math.round((SHOALS.count[0] + Math.floor(count() * (SHOALS.count[1] - SHOALS.count[0] + 1))) * SHARES[make.shoals]);
   // The way the chart's shoals run, from a run of its own.
   const set = bearing(streamOf(seed, 'shoals:set'));
-  return Array.from({ length: n }, (_, k) => piece(`${seed}-shoal${k + 1}-${make.bars}${make.depth}`, () => shoalRecipe(seed, `shoal${k + 1}`, set, make), make));
+  return Array.from({ length: n }, (_, k) => piece(`${seed}-shoal${k + 1}-${make.bars}${make.depth}`, () => shoalRecipe(seed, `shoal${k + 1}`, set, make), { ...make, shore: 0 }));
 }
 
 /** A direction turned by an angle given as the tangent of half of it: no trigonometry, so exact in any browser. */
@@ -531,23 +534,31 @@ export function rockOf(outcrops, seed, x, y) {
 
 /** The height of ground `h` high where rock lies `k` deep on it (`rockOf`): higher than the sand round it, and going down steeply into the water. */
 export const onStone = (h, k) => (k > -0.6 ? Math.max(h, k < 0.1 ? k * 1.15 : 0.115 + Math.min(0.5, (k - 0.1) * 0.8)) : h);
+/** The same on an island: its rock is low, never so high as its heights (`HEIGHTS`), and stands only on its own shallows, so it takes no more sea than the island all beach. */
+const lowStone = (h, k) => Math.max(h, Math.min(onStone(h, k), 0.38, (h - OPEN) * 2.5));
 
 /**
- * An island's recipe with ledges and low headlands of bare rock along its shore, a `share` of it, from its `plain` survey: on trial, for the
- * owner to pass (lab/granite.html), so no map has one yet. Each lies along the water's edge where it stands, and has a stack or two off it.
+ * An island's recipe with ledges and low headlands of bare rock along its shore, at a `share` of the places there's room for one, from
+ * the survey of it all beach (`plain`), its runs its own, so the island is the same one. Each lies along the water's edge where it stands, no
+ * longer than suits the island, and has a few places off it where a stack may stand (`rank`: how many the player must want for it to).
  */
-export function withStone(plain, share) {
-  const r = plain.recipe, ch = plain.chart, run = streamOf(r.code, `${r.tag ?? 'island'}:stone`), seed = seedOf(run), outcrops = [], stacks = [];
-  plain.scatter(26, seed, (x, y, f) => {
+function withStone(plain, share) {
+  const r = plain.recipe, ch = plain.chart, most = Math.min(42, r.lobes[0].rx * 0.5), run = streamOf(r.code, `${r.tag ?? 'island'}:stone`), seed = seedOf(run), outcrops = [], stacks = [];
+  // (All rock, they lie closer, so hardly a beach is left between them.)
+  const [step, close] = share === 1 ? [18, 0.26] : [26, 0.45];
+  plain.scatter(step, seed, (x, y, f) => {
     if (f > share) return;
     // Down or up the slope to the water's edge, if it's near.
     for (let k = 0; k < 14; k++) {
       const gx = ch.at(x + 2, y) - ch.at(x - 2, y), gy = ch.at(x, y + 2) - ch.at(x, y - 2), g = Math.sqrt(gx * gx + gy * gy) || 1, h = ch.at(x, y) - 0.03;
       if (Math.abs(h) < 0.02) {
-        const size = span(run, 16, 42);
-        if (outcrops.some((o) => (o.x - x) ** 2 + (o.y - y) ** 2 < (o.rx + size) ** 2 * 0.45)) return;
+        const size = span(run, Math.min(16, most * 0.6), most);
+        if (outcrops.some((o) => (o.x - x) ** 2 + (o.y - y) ** 2 < (o.rx + size) ** 2 * close)) return;
         outcrops.push({ x: x - (gx / g) * size * 0.04, y: y - (gy / g) * size * 0.04, rx: size, ry: size * span(run, 0.34, 0.6), c: -gy / g, s: gx / g });
-        for (let n = Math.floor(run() * 3); n > 0; n--) { const out = size * span(run, 0.7, 1.2), by = span(run, -0.6, 0.6) * size; stacks.push({ x: x - (gx / g) * out - (gy / g) * by, y: y - (gy / g) * out + (gx / g) * by }); }
+        for (let n = 0; n < 3; n++) {
+          const out = size * span(run, 0.7, 1.2), by = span(run, -0.6, 0.6) * size;
+          stacks.push({ x: x - (gx / g) * out - (gy / g) * by, y: y - (gy / g) * out + (gx / g) * by, rank: run() });
+        }
         return;
       }
       const step = h > 0 ? -4 : 4;
@@ -594,9 +605,14 @@ export class Survey {
   #rocks = null;
   #fields = new Map();
   #shore = null;
+  #bare = null;
 
-  /** (`like` is another survey of the same ground, but for its rocks and trees, whose chart will do for this one.) */
-  constructor(recipe, key, like = null) {
+  /**
+   * (`like` is another survey of the same ground, but for its rocks and trees, whose chart will do for this one; `bare`, one of the
+   * same island before it had any rock at its shore, whose chart is a start on this one's.)
+   */
+  constructor(recipe, key, like = null, bare = null) {
+    this.#bare = bare;
     Object.assign(this, { recipe, key, like, bounds: recipe.bounds, lie: recipe.shores ? new Shores(recipe) : recipe.coast ? new Lie(recipe) : null });
   }
 
@@ -607,7 +623,7 @@ export class Survey {
   height(x, y) {
     if (this.lie) return this.lie.height(x, y);
     const h = heightOf(this.recipe, x, y);
-    return this.recipe.outcrops ? onStone(h, this.rocky(x, y)) : h;
+    return this.recipe.outcrops ? lowStone(h, this.rocky(x, y)) : h;
   }
 
   /** How far into bare rock at the shore a point lies (`rockOf`): -1 or so where there's none. */
@@ -638,6 +654,21 @@ export class Survey {
     if (this.like) return (this.#chart = this.like.chart);
     const B = this.bounds, { shoal, coast } = this.recipe, cell = this.recipe.cell ?? (shoal || coast ? SHOAL_CELL : CELL);
     const ch = new Chart(B.minX, B.minY, B.maxX - B.minX, B.maxY - B.minY, cell);
+    if (this.#bare) {
+      // Only where there's rock does it differ from the island all beach.
+      const was = this.#bare.chart.v;
+      ch.v.set(was);
+      this.#bare = null;
+      for (const o of this.recipe.outcrops) {
+        const at = (v, from, n) => Math.max(0, Math.min(n, Math.ceil((v - from) / cell)));
+        const i1 = at(o.x + o.rx * 1.6, B.minX, ch.nx), j1 = at(o.y + o.rx * 1.6, B.minY, ch.ny);
+        for (let j = at(o.y - o.rx * 1.6, B.minY, ch.ny); j < j1; j++) for (let i = at(o.x - o.rx * 1.6, B.minX, ch.nx); i < i1; i++) {
+          const k = j * ch.nx + i;
+          ch.v[k] = lowStone(was[k], this.rocky(B.minX + i * cell, B.minY + j * cell));
+        }
+      }
+      return (this.#chart = ch);
+    }
     // Round a shoal, most of it is open sea far below any keel or paint: there, only how high it could stand.
     for (let j = 0; j < ch.ny; j++) for (let i = 0; i < ch.nx; i++) {
       const x = B.minX + i * cell, y = B.minY + j * cell;
@@ -655,7 +686,7 @@ export class Survey {
   get rocks() {
     if (this.#rocks) return this.#rocks;
     if (this.lie) return (this.#rocks = this.lie.rocks(this));
-    const ch = this.chart, R = this.recipe;
+    const ch = this.chart, R = this.recipe, B = this.bounds;
     const rocks = [];
     this.scatter(3, R.awash.seed, (x, y, r, n) => {
       const h = ch.at(x, y);
@@ -674,12 +705,12 @@ export class Survey {
     // About the foot of any bare rock at the shore, pieces of it: `stone`.
     if (R.outcrops) {
       for (const o of rocks) o.stone = R.outcrops.some((k) => (k.x - o.x) ** 2 + (k.y - o.y) ** 2 < (k.rx * 1.7) ** 2);
-      R.stacks.forEach((s, k) => {
-        if (ch.at(s.x, s.y) < -0.03 && rocks.every((o) => o.kind === 'awash' || (o.x - s.x) ** 2 + (o.y - s.y) ** 2 > 150)) rocks.push({ ...s, ...SKERRIES[k % SKERRIES.length], kind: 'skerry', stone: true, n: k % SKERRIES.length });
+      R.stacks.forEach(({ rank, ...s }, k) => {
+        if (rank < STACKS[R.teeth ?? 2] && s.x > B.minX + 8 && s.x < B.maxX - 8 && s.y > B.minY + 8 && s.y < B.maxY - 8 && ch.at(s.x, s.y) < -0.03 && ch.at(s.x, s.y) > OPEN && rocks.every((o) => o.kind === 'awash' || (o.x - s.x) ** 2 + (o.y - s.y) ** 2 > 150)) rocks.push({ ...s, ...SKERRIES[k % SKERRIES.length], kind: 'skerry', stone: true, n: k % SKERRIES.length });
       });
       this.scatter(4, R.grain, (x, y, f, n) => {
         const h = ch.at(x, y);
-        if (f < 0.4 && h < -0.02 && h > -0.3 && Math.max(...[[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]].map(([a, b]) => this.rocky(x + a, y + b))) > 0.02) rocks.push({ x, y, ...AWASH[n % AWASH.length], kind: 'awash', stone: true, n: n % AWASH.length });
+        if (f < RUBBLE[R.teeth ?? 2] && h < -0.02 && h > -0.3 && Math.max(...[[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]].map(([a, b]) => this.rocky(x + a, y + b))) > 0.02) rocks.push({ x, y, ...AWASH[n % AWASH.length], kind: 'awash', stone: true, n: n % AWASH.length });
       });
     }
     this.#rocks = rocks;
@@ -789,15 +820,25 @@ function kept(key, make) {
   return it;
 }
 
-/** The survey of one island or shoal, by the name of its ground (`key`) and its recipe, with as many rocks and trees on it as the player's choices have it (`make`). */
-function piece(key, recipe, { rocks, green }) {
-  const name = `${CHART_VERSION}-${key}`;
-  const plain = kept(name, () => new Survey(recipe(), name));
+/** Let go of every survey kept but those the battle's `land` is made of, once it's laid: a phone hasn't the memory for the rest. */
+export function keepOnly(land) {
+  const wanted = new Set((land?.isles ?? [land]).map((i) => i?.survey));
+  for (const [k, s] of surveys) if (!wanted.has(s)) surveys.delete(k);
+}
+
+/** The survey of one island or shoal, by the name of its ground (`key`) and its recipe, with as much rock at an island's shore, and as many rocks and trees, as the player's choices have it (`make`). */
+function piece(key, recipe, { rocks, green, shore }) {
+  const bare = `${CHART_VERSION}-${key}`, name = shore ? `${bare}-stone${shore}` : bare;
+  const plain = kept(name, () => {
+    if (name === bare) return new Survey(recipe(), name);
+    const was = kept(bare, () => new Survey(recipe(), bare));
+    return new Survey(withStone(was, STONY[shore]), name, null, was);
+  });
   if (rocks === 2 && (green === 2 || plain.recipe.shoal)) return plain;
   const dressed = `${name}-${rocks}${green}`;
   return kept(dressed, () => {
     const r = plain.recipe;
-    return new Survey({ ...r, wood: WOODS[green], awash: { ...r.awash, coral: r.awash.coral + REEFS[rocks] }, skerries: { ...r.skerries, count: Math.round(r.skerries.count * TEETH[rocks]) } }, dressed, plain);
+    return new Survey({ ...r, wood: WOODS[green], teeth: rocks, awash: { ...r.awash, coral: r.awash.coral + REEFS[rocks] }, skerries: { ...r.skerries, count: Math.round(r.skerries.count * TEETH[rocks]) } }, dressed, plain);
   });
 }
 
@@ -965,13 +1006,15 @@ export function placeShoals(zones, land, surveys, run = Math.random, ships = nul
 export function layLand(code, kind, zones, run = Math.random, ships = null) {
   const { seed, make } = readChart(code, kind);
   const main = mainland(seed, make, zones);
-  const surveys = isleSurveys(seed, make);
+  // Laid as they'd be all beach, with the usual rocks, whatever the player has at their shores, so they stay where they are as he tries it.
+  const surveys = isleSurveys(seed, { ...make, shore: 0, rocks: 2, green: 2 });
   const alone = surveys.length === 1 && !main;
   const isles = alone ? [{ ...placeIsland(zones, surveys[0], run), survey: surveys[0] }] : placeIsles(zones, surveys, run, main && new Island(main));
   if (main) isles.unshift(main);
   const land = !isles.length ? null : isles.length === 1 ? new Island(isles[0]) : new Archipelago(isles);
   const shoals = placeShoals(zones, land, shoalSurveys(seed, make), streamOf(seed, 'shoals:place'), land ? null : ships);
-  const all = [...isles, ...shoals];
+  const dressed = isleSurveys(seed, make);
+  const all = [...isles.map((o) => ({ ...o, survey: dressed[surveys.indexOf(o.survey)] ?? o.survey })), ...shoals];
   return !all.length ? null : all.length === 1 ? new Island(all[0]) : new Archipelago(all);
 }
 
@@ -1117,8 +1160,9 @@ export class Island {
   top(x, y) {
     if (this.far(x, y)) return -Infinity;
     const h = this.height(x, y);
-    // A desert's sand and dunes lie low however far inland, so shot skims over them all: only its bare rock stands up.
-    if (h > 0 && this.survey.lie) return this.survey.stony(x - this.dx, y - this.dy) ? TERRAIN.crag : TERRAIN.beach;
+    // Bare rock at the shore stands up out of the beach. A desert's sand and dunes lie low however far inland, so shot skims over them all.
+    if (h > 0 && this.survey.stony(x - this.dx, y - this.dy)) return TERRAIN.crag;
+    if (h > 0 && this.survey.lie) return TERRAIN.beach;
     // With no trees on it (`wood`, as the player chose), shot skims over all but an island's heights.
     if (h > 0) return h < (this.survey.recipe.wood === 0 ? HEIGHTS : TERRAIN.woodFrom) ? TERRAIN.beach : TERRAIN.wood;
     const r = this.rockAt(x, y);

@@ -1,6 +1,6 @@
 // A rocky tropic shore: ledges and low headlands of the island's own pale granite at the water's edge, stepped up from it, wet and
 // dark where the sea washes them, with broken blocks heaped at the foot. Only for the look of it: where the rock lies is the
-// chart's (`rockOf`). It's on trial: no map has any till the owner has passed it close up (lab/granite.html).
+// chart's (`rockOf`). (Seen close up: lab/granite.html.)
 
 import { ART_UNIT as U, hash } from './pixels.js';
 import { AWASH, SKERRIES, fbm } from './chart.js';
@@ -9,7 +9,8 @@ import { Sprite, bakeSolid, coarse, dither } from './land.js';
 import { outline, ring } from './desert.js';
 
 const SX = -0.6, SY = -0.8; // toward the sun, as land.js has it
-const PATCH = 384;          // pixels of art a side of the patch of granite every ledge is filled from
+const PATCH = 384;          // pixels of art a side of the patch of granite every ledge is filled from...
+const FACE = 96;            // ...and of the one its faces are, which are all alike
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /** How a ledge lies on the one below it: how far inside that one's edge it begins, how ragged (units), and how high it stands (pixels of art of its face). */
@@ -67,8 +68,8 @@ function fills() {
   };
   // A face: dark, split from top to bottom, a paler block here and there.
   const face = (i, j) => ['granite', (hash(i, 0, 199) > 0.8 ? 0 : 1) + (hash(Math.floor(i / 5), 1, 199) > 0.7 ? 1 : 0)];
-  const of = (put, plain = put) => ({ cv: paint(PATCH, 1, put), plain: paint(PATCH / 2, 2, plain) });
-  return (patches = { dry: of(dry, (i, j, t) => ['granite', t]), wet: of(wet, (i, j, t) => ['granite', t > 3 ? 1 : 0.5]), face: of(face, () => ['granite', 1]) });
+  const of = (put, plain, n = PATCH) => ({ cv: paint(n, 1, put), plain: paint(n / 2, 2, plain) });
+  return (patches = { dry: of(dry, (i, j, t) => ['granite', t]), wet: of(wet, (i, j, t) => ['granite', t > 3 ? 1 : 0.5]), face: of(face, () => ['granite', 1], FACE) });
 }
 
 /** A block of granite `r` units across the middle and `hgt` high, its corners worn round, split by a joint or two; `wet`, dark where the sea washes it, and a `stack` standing alone in it. */
@@ -119,7 +120,7 @@ export function blocks() {
 }
 
 /** The bytes of its patches and blocks, those painted. */
-export const graniteBytes = () => (patches ? PATCH * PATCH * 15 : 0) + (kit ? kit.sheets.reduce((s, sp) => s + (sp.w * sp.h + sp.shadow.w * sp.shadow.h) * 4, 0) : 0);
+export const graniteBytes = () => (patches ? (PATCH * PATCH * 2 + FACE * FACE) * 5 : 0) + (kit ? kit.sheets.reduce((s, sp) => s + (sp.w * sp.h + sp.shadow.w * sp.shadow.h) * 4, 0) : 0);
 
 /** Every ledge and headland of rock at the shore in the box `B` of the chart, each its shapes, one ledge upon another, and what each is filled with (`layers`). */
 export function graniteShore(survey, ch, B) {
@@ -137,7 +138,8 @@ export function graniteShore(survey, ch, B) {
     if (ax > bx) return null; // wholly under water
     ax = 2 * Math.floor(ax / 2); ay = 2 * Math.floor(ay / 2); // (whole pixels of art, so the patch lies alike under all of them)
     const w = 2 * Math.ceil(((bx - ax) * U) / 2), h = 2 * Math.ceil(((by - ay) * U) / 2), layers = [];
-    const shape = (edge, inner) => { let kept = null; return () => (kept ??= outline(edge, inner, ax, ay, w, h, 3)); };
+    let held = 0;
+    const shape = (edge, inner) => { let kept = null; return () => { if (!kept) { kept = outline(edge, inner, ax, ay, w, h, 3); held += kept.bytes; } return kept; }; };
     LEDGES.forEach((L, k) => {
       const path = shape(edgeOf(L, k), inner(L.from));
       // Each face lies down the screen from its ledge, and a lit edge along the side toward the sun.
@@ -147,7 +149,7 @@ export function graniteShore(survey, ch, B) {
     // What the sea keeps wet of the lowest ledge is only its rim: above that it's dry.
     const above = (x, y) => Math.min(edge(x, y), (ch.at(x, y) - WET + (coarse(x, y, 2.2, 377) - 0.5) * 0.03) * 60);
     layers.splice(1, 0, { path: shape(above, (x, y) => Math.min(inner(0)(x, y), (ch.at(x, y) - WET) * 60)), fill: () => fills().dry, by: [0, 0] });
-    return { x0: ax, y0: ay, w, h, edge, cx: o.x, cy: o.y, r: M, phase: [(((ax * U) % PATCH) + PATCH) % PATCH, (((ay * U) % PATCH) + PATCH) % PATCH], soft: ['granite', 3], path: layers[0].path, layers };
+    return { x0: ax, y0: ay, w, h, edge, cx: o.x, cy: o.y, r: M, phase: [(((ax * U) % PATCH) + PATCH) % PATCH, (((ay * U) % PATCH) + PATCH) % PATCH], soft: ['granite', 3], path: layers[0].path, layers, held: () => held };
   }).filter(Boolean);
 }
 

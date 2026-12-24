@@ -18,9 +18,9 @@
 <body>
 <main id="out"></main>
 <script type="module">
-// A rocky tropic shore, close up, as the game would draw it: for the owner to pass before any map has it (PLANS/map-types.md, step 4).
+// A rocky tropic shore, close up, as the game draws it.
 //
-//   node lab/snap.cjs "granite.html?w=600" granite.png 1320       &code=<chart> another island, &share=<0 to 1> more or less rock
+//   node lab/snap.cjs "granite.html?w=600" granite.png 1320       &code=<chart> another island, &shore=<1 to 4> less or more of it, as the map page's Shore has it
 //   node lab/snap.cjs "granite.html?night=1&only=1" night.png 700
 import { ART_UNIT as U } from '../js/pixels.js';
 import { Sea } from '../js/sea.js';
@@ -31,12 +31,14 @@ import { designOf, shipOptions } from '../js/shipyard.js';
 import { layShadows } from '../js/shadows.js';
 import { bake } from '../js/sprites.js';
 import { bakeCrew } from '../js/crewArt.js';
-import { Island, Survey, surveyOf, withStone } from '../js/chart.js';
+import { asMade, writeChart } from '../js/atlas.js';
+import { Island, surveyOf } from '../js/chart.js';
 import { relight } from '../js/palette.js';
 
 const q = new URLSearchParams(location.search), out = document.getElementById('out');
 
-const code = Number(q.get('code') ?? 7), plain = surveyOf(code), recipe = withStone(plain, Number(q.get('share') ?? 0.4)), survey = new Survey(recipe, `${code} stone`);
+const seed = Number(q.get('code') ?? 7), make = { ...asMade('island'), shore: Number(q.get('shore') ?? 2), rocks: Number(q.get('rocks') ?? 2) };
+const survey = surveyOf(writeChart({ map: 'islands', make, seed })), { recipe } = survey;
 /** The rock whose shore faces most nearly the way (`x`, `y`), the biggest for choice, and a point out from its middle that way. */
 const facing = (x, y, out = 0.35) => { const o = [...recipe.outcrops].sort((a, b) => score(b) - score(a))[0]; function score(o) { return Math.max(o.c * y - o.s * x, 0) * (20 + Math.min(o.rx, 34)); } return { x: o.x + x * o.ry * out, y: o.y + y * o.ry * out }; };
 

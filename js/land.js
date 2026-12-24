@@ -411,6 +411,7 @@ function drawArea(ctx, cam, m, dpr) {
  *   plant(site, put)             what stands on it, each handed to `put(x, y, sprite)`
  *   land(site, x, y, h)          the colour of the dry ground at a point `h` high
  *   tuft(site, x, y, h, r)       what small thing lies there, close in: a list of [ramp, tone, i, j], or null
+ *                                (`held()`, the bytes of the shapes one keeps, for those that are shapes)
  *   shared()                     the bytes of any patches it lays over and over, if it has some
  * `site` is `{ survey, ch, wet, areas, sprites }`.
  */
@@ -1367,7 +1368,7 @@ export class Land {
     const looks = new Set();
     for (const { map } of new Set(this.isles.map((i) => built.get(i.key)).filter(Boolean))) {
       painted += map.stats.times.total ?? 0;
-      mb += map.stats.mb;
+      mb += map.stats.mb + map.areas.reduce((s, m) => s + (m.held?.() ?? 0), 0) / 1048576;
       looks.add(map.look);
     }
     const bytes = (sp) => sp.w * sp.h * 4 + (sp.shadow ? bytes(sp.shadow) : 0);

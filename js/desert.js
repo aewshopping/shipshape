@@ -220,12 +220,15 @@ function rubblePatch() {
   return (stones = { cv: fill(RUBBLE, 1, false), plain: fill(RUBBLE / 2, 2, true) });
 }
 
+/** Bytes a browser keeps for each run of pixels in a shape: four corners and how they're joined, near enough. */
+const RUN = 40;
 /**
  * The rock of an outcrop in rows of its own pixels of art, `w` by `h` from (x0, y0), as one path to be filled with the patch:
  * felt for four pixels at a time, and only where its edge runs a pixel at a time (within `sure` units of `inner`'s, as `edge` wanders from it no further).
  */
 export function outline(edge, inner, x0, y0, w, h, sure = 1) {
   const C = 4, nx = Math.ceil(w / C), ny = Math.ceil(h / C), deep = new Float32Array((nx + 1) * (ny + 1)), path = new Path2D();
+  path.bytes = 0;
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) deep[j * (nx + 1) + i] = inner(x0 + (i * C) / U, y0 + (j * C) / U);
   for (let b = 0; b < ny; b++) {
     const kinds = Array.from({ length: nx }, (_, a) => {
@@ -240,7 +243,7 @@ export function outline(edge, inner, x0, y0, w, h, sure = 1) {
         const kind = i < w ? kinds[Math.floor(i / C)] : 0;
         const on = kind === 2 ? edge(x0 + (i + 0.5) / U, y0 + (j + 0.5) / U) > 0 : kind === 1;
         if (on && from < 0) from = i;
-        else if (!on && from >= 0) { path.rect(from, j, i - from, Math.min(deepRow, h - j)); from = -1; }
+        else if (!on && from >= 0) { path.rect(from, j, i - from, Math.min(deepRow, h - j)); path.bytes += RUN; from = -1; }
       }
     }
   }
@@ -268,7 +271,7 @@ function areas(survey, ch, B) {
     // Its shape alone, worked out at first need, and filled from the one patch: no picture of its own.
     let shape = null;
     const inner = (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, survey.lie.rocky(x, y) * o.ry * 0.42);
-    return { x0, y0, w, h, edge, cx: o.x, cy: o.y, r: M, path: () => (shape ??= outline(edge, inner, x0, y0, w, h)), fill: rubblePatch };
+    return { x0, y0, w, h, edge, cx: o.x, cy: o.y, r: M, path: () => (shape ??= outline(edge, inner, x0, y0, w, h)), held: () => shape?.bytes ?? 0, fill: rubblePatch };
   }).filter(Boolean);
 }
 
