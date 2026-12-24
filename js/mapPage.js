@@ -99,14 +99,14 @@ class Sketcher {
 
 /**
  * The most megabytes a map should ask of a phone (`weighs`, sketch.js). The rest of the game holds about 45 more, and the meanest iPhones let a page
- * have 224 of pictures, so this leaves as much again to spare. Only many islands with the coastline at its most ragged go over it, to about 140: it's a mark to build new land by.
+ * have 224 of pictures, so this leaves as much again to spare. The heaviest the page can make comes to about 100: it's a mark to build new land by.
  */
 export const MB_MOST = 100;
 
 /** What a map's megabytes go on, by the parts `weighs` tells them in, as the page has them: each named for the choices that make it more or less. */
 const WEIGHTS = { every: 'Every map', mainland: 'Mainland', isles: 'Islands', rock: 'Rocky shore', shoals: 'Shoals' };
 /** The megabytes a bar is all its length for: always the same, so one never moves but by its own part. */
-const BAR_MB = 80;
+const BAR_MB = 40;
 
 /** The parts of a map's weight in whole megabytes that come to the whole of it, rounded: those nearest the next are rounded up. */
 function wholes(parts) {

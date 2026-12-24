@@ -158,6 +158,12 @@ function falloff(kind, q) {
   return t4 * t4;
 }
 
+/**
+ * How much rougher than usual the ground is where an island's swells come to `h`: all its `ragged` about its shore and on its bank, and none
+ * out in the open sea, where it would raise specks of bank for miles about, and a chart to hold them.
+ */
+const raggedAt = (r, h) => 1 + (r.ragged - 1) * Math.max(0, Math.min(1, h * 5));
+
 /** The height of a recipe's island at a point of its own frame: above the water, negative below it. */
 export function heightOf(r, x, y) {
   const W = r.warp;
@@ -168,7 +174,8 @@ export function heightOf(r, x, y) {
     if (L.s !== 0) { const u = dx * L.c + dy * L.s; dy = dy * L.c - dx * L.s; dx = u; }
     h += falloff(r.falloff, (dx / L.rx) ** 2 + (dy / L.ry) ** 2) * L.h;
   }
-  h += r.rough.amp * (fbm(x / r.rough.scale, y / r.rough.scale, r.rough.seed, 3) - 0.5) + r.fine.amp * (fbm(x / r.fine.scale, y / r.fine.scale, r.fine.seed, 2) - 0.5);
+  const rough = r.rough.amp * (fbm(x / r.rough.scale, y / r.rough.scale, r.rough.seed, 3) - 0.5) + r.fine.amp * (fbm(x / r.fine.scale, y / r.fine.scale, r.fine.seed, 2) - 0.5);
+  h += r.ragged ? rough * raggedAt(r, h) : rough;
   // A shoal never breaks the surface, however the noise falls between the points its crest was found at.
   return r.under != null ? Math.min(h - r.sea, -r.under) : h - r.sea;
 }
@@ -179,13 +186,15 @@ export function heightOf(r, x, y) {
  */
 function mostAt(r, x, y) {
   const off = r.warp.amp * 0.708;
-  let h = (r.rough.amp + r.fine.amp) / 2;
+  const rough = (r.rough.amp + r.fine.amp) / 2;
+  let h = r.ragged ? 0 : rough;
   for (const L of r.lobes) {
     if (L.h <= 0) continue;
     const dx = x - L.x, dy = y - L.y;
     const u = Math.abs(dx * L.c + dy * L.s), v = Math.abs(dy * L.c - dx * L.s);
     h += falloff(r.falloff, (Math.max(0, u - off) / L.rx) ** 2 + (Math.max(0, v - off) / L.ry) ** 2) * L.h;
   }
+  if (r.ragged) h += rough * raggedAt(r, h);
   return h - r.sea;
 }
 
@@ -328,7 +337,9 @@ function islandRecipe(code, tag, form, bays) {
     r.bounds = B;
     if (tries < 40 && (B.maxX - B.minX > SPAN_MAX.x || B.maxY - B.minY > SPAN_MAX.y || land < form.land.min || land > form.land.max)) continue;
     if (bays !== 1) {
-      r.warp.amp *= bays; r.rough.amp *= bays; r.fine.amp *= bays;
+      r.warp.amp *= bays;
+      if (bays > 1) r.ragged = bays;
+      else { r.rough.amp *= bays; r.fine.amp *= bays; }
       r.bounds = survey(r).bounds;
     }
     return r;
