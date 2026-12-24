@@ -13,7 +13,6 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { DRAUGHT, HULLS } from '../js/config.js';
 import { KINDS, layLand, surveysOf } from '../js/chart.js';
-import { COASTS } from '../js/coast.js';
 import { afloat, deployZones, layDefault } from '../js/fleet.js';
 import { pilotOf } from '../js/navigate.js';
 import { Ship } from '../js/ship.js';
@@ -77,7 +76,7 @@ const args = process.argv.slice(2);
 const flag = (name, otherwise) => Math.max(1, Math.round(+(args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? otherwise)));
 const kinds = args.filter((a) => !a.startsWith('--'));
 // The rules take a kind they don't know for the one island, without a word: say so here.
-const unknown = kinds.filter((k) => !KINDS.includes(k) && !(k in COASTS)); // (the coasts on trial are proved when asked for by name)
+const unknown = kinds.filter((k) => !KINDS.includes(k));
 if (unknown.length) {
   console.error(`No such kind of map: ${unknown.join(', ')}. There are ${KINDS.join(', ')} (KINDS in js/chart.js).`);
   process.exit(2);

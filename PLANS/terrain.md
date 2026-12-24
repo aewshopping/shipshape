@@ -625,6 +625,10 @@ The first map with a coast of its own (`coast.js`, `desert.js`; the owner's brie
   runs off the south edge.
 * **Ground that stops shot needn't be ground that's high.** A desert's height and its rock are two questions (`Survey.stony`).
 * **It's three times the area of the largest island**, so painting it whole stalled the page for four seconds. It's painted in squares, and only what a player can see.
+* **Most of that land needn't be worked out at all.** The owner chose to keep a strip of real desert behind the beach and repeat one patch of dunes past it, to fill every outcrop from one patch of
+  rubble, and to lay the shore 170 units further south. It takes under half the time to build. What's left is mostly the shallows, the surf's marks and the shape of the coast.
+* **For whoever takes on the computer's tactics** (a job of its own, by the owner's word): off this shore 5 frigate duels in 56 were undecided after 60 turns, against 4 with the shore nearer, and in
+  5 of them both ships lay still for eight turns or more at some time, against none.
 * A port can stand on it: quays and houses would be the next things its recipe lays (**Ports with towns**, in section 7 of the map guide).
 
 ## Questions for you

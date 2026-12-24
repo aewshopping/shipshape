@@ -26,10 +26,10 @@ const server = http.createServer((req, res) => {
 
 /** In the page: make every piece of land of one chart, and look at each mark `drawWater` makes on it through `SECONDS`. */
 async function look([kind, code]) {
-  const { KINDS, surveysOf } = await import('/js/chart.js'), { COASTS } = await import('/js/coast.js');
+  const { KINDS, surveysOf } = await import('/js/chart.js');
   const { buildMap, drawWater } = await import('/js/land.js');
   const { ART_UNIT: U } = await import('/js/pixels.js');
-  if (!KINDS.includes(kind) && !(kind in COASTS)) throw new Error(`No such kind of map: ${kind}. There are ${KINDS.join(', ')} (KINDS in js/chart.js).`);
+  if (!KINDS.includes(kind)) throw new Error(`No such kind of map: ${kind}. There are ${KINDS.join(', ')} (KINDS in js/chart.js).`);
   const Real = window.Path2D, SECONDS = 12, MID = 20000;
   const got = { marks: 0, dry: 0, standing: 0, spots: [] };
   for (const survey of surveysOf(code, kind)) {

@@ -529,9 +529,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     // Where the ground's all alike its look may have a patch to lay over it whole (`back`), and nothing to work out.
     const patch = look.back?.(site, B.minX + i0 * TEX, B.minY + j0 * TEX, B.minX + i1 * TEX, B.minY + j1 * TEX);
     if (patch) {
-      const lie = paper.createPattern(patch.cv, 'repeat'), k = patch.coarse / TEX;
-      lie.setTransform(new DOMMatrix([k, 0, 0, k, -B.minX / TEX, -B.minY / TEX]));
-      paper.fillStyle = lie;
+      paper.fillStyle = laid(paper, patch, -B.minX / TEX, -B.minY / TEX, 1 / TEX);
       paper.fillRect(i0, j0, i1 - i0, j1 - j0);
     } else await paintTexels(i0, j0, i1, j1);
     // The rock kept only as a shape (`path`), soft, under its crisp picture and for what's seen of it far out.
@@ -617,12 +615,12 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     const i1 = Math.min(gw, i + side), j1 = Math.min(gh, j + side);
     jobs.push({ x0: B.minX + i * TEX, y0: B.minY + j * TEX, x1: B.minX + i1 * TEX, y1: B.minY + j1 * TEX, run: () => paintGround(i, j, i1, j1) });
   }
-  for (const m of areas) if (m.paint) jobs.push({ x0: m.x0, y0: m.y0, x1: m.x0 + m.w / U, y1: m.y0 + m.h / U, run: () => m.paint(pace) });
   const map = {
     chart: ch, areas, site, look, bounds: B, key: survey.key,
     ground: { cv, x: B.minX, y: B.minY, w: gw, h: gh },
     // A coast runs on past the end of what's painted, which lies beyond the map's edge: its ground is drawn out from there.
     runsOn: survey.recipe.coast ? RUNS_ON : 0,
+    patch: look.back?.(site, B.minX, B.maxY - 2, B.maxX, B.maxY), // what's laid on past its south end (`runOn`)
     buckets, bx, by, items,
     soundings,
     coast: pointGrid(coast, B), breakers: pointGrid(breakers, B), ripples: pointGrid(ripples, B), foam: pointGrid(foamRings, B),
@@ -868,8 +866,19 @@ export function drawGround(ctx, cam, map) {
   ctx.imageSmoothingEnabled = false;
 }
 
-/** A coast past the ends of what's painted of it, east, west and south: its ground over again as if in a looking-glass, so it runs on unbroken, all under the wash beyond the map's edge. */
-function runOn(ctx, cam, { ground: g }, box) {
+/** A look's patch of ground (`back`) as a fill, repeated from the world's middle, which lies at (ox, oy) on the canvas, `k` of its pixels to a unit (`across` -1 to turn it over). */
+function laid(ctx, patch, ox, oy, k, across = 1) {
+  const fill = ctx.createPattern(patch.cv, 'repeat');
+  fill.setTransform(new DOMMatrix([patch.coarse * k * across, 0, 0, patch.coarse * k, ox, oy]));
+  return fill;
+}
+
+/**
+ * A coast past the ends of what's painted of it, all under the wash beyond the map's edge. East and west its ground comes over
+ * again as if in a looking-glass, so it runs on unbroken. South, where its patch of ground is laid over and over (`patch`), that
+ * simply goes on, with whatever of an outcrop lies there; else the looking-glass again.
+ */
+function runOn(ctx, cam, { ground: g, areas, patch }, box) {
   const wide = g.w * TEX, high = g.h * TEX, x1 = g.x + wide, y1 = g.y + high, k = cam.scale;
   const across = [null, box.minX < g.x && g.x, box.maxX > x1 && x1].filter((x) => x !== false);
   const down = [null, box.maxY > y1 && y1].filter((y) => y !== false);
@@ -878,7 +887,29 @@ function runOn(ctx, cam, { ground: g }, box) {
     if (mx === null && my === null) continue; // (that's the ground itself)
     // Turned over about the end it runs on from.
     const at = cam.toScreen(mx === null ? g.x : 2 * mx - g.x, my === null ? g.y : 2 * my - g.y);
+    // Lapped a pixel under what it runs on from, so no hairline of sea shows between them.
+    if (mx !== null) at.x += mx === x1 ? -1 : 1;
+    if (my !== null) at.y -= 1;
     ctx.save();
+    if (my !== null && patch) {
+      // Between the ends of what's painted, or out past the one it's turned over about.
+      const west = mx === null ? g.x : mx === x1 ? x1 : box.minX, east = mx === null ? x1 : mx === x1 ? box.maxX : g.x;
+      const a = cam.toScreen(west, y1), b = cam.toScreen(east, box.maxY);
+      const o = cam.toScreen(mx === null ? 0 : 2 * mx, 0);
+      a.x -= 1; a.y -= 1; b.x += 1;
+      ctx.beginPath(); ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y); ctx.clip();
+      ctx.fillStyle = laid(ctx, patch, o.x, o.y, k, mx === null ? 1 : -1);
+      ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      for (const m of mx === null ? areas : []) {
+        if (!m.path || m.y0 + m.h / U < y1) continue;
+        const c = cam.toScreen(m.x0, m.y0);
+        ctx.save(); ctx.translate(c.x, c.y); ctx.scale(k / U, k / U);
+        ctx.fillStyle = LAND.stone[2]; ctx.fill(m.path());
+        ctx.restore();
+      }
+      ctx.restore();
+      continue;
+    }
     ctx.translate(at.x, at.y);
     ctx.scale(mx === null ? 1 : -1, my === null ? 1 : -1);
     ctx.drawImage(g.cv, 0, 0, wide * k, high * k);
@@ -1266,11 +1297,10 @@ function makeNext() {
  * lying where the rules have it.
  */
 export class Land {
-  /** Those of the last battle are given up, unless `beside` them (a bench that turns from one map to another). */
-  constructor(island, beside = false) {
+  constructor(island) {
     this.isles = (island.isles ?? [island]).map(({ dx, dy, survey }) => ({ dx, dy, survey, key: survey.recipe.coast ? `${survey.key} ${dx} ${dy}` : survey.key })); // (a coast is painted to where it lies)
     this.missing = 0;
-    if (!beside) keepOnly(new Set(this.isles.map((i) => i.key)));
+    keepOnly(new Set(this.isles.map((i) => i.key)));
     for (const i of this.isles) make(i);
   }
 
@@ -1306,9 +1336,6 @@ export class Land {
     }
     ctx.restore();
   }
-
-  /** Whether every island of it is painted, in sight or not. */
-  get finished() { return this.isles.every(({ key }) => built.has(key) && !building.has(key)); }
 
   /** Whether any island, or tiles of one, are still to be painted, so the map should be drawn again soon. */
   get busy() { return this.missing > 0; }

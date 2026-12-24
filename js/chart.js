@@ -10,7 +10,7 @@
 import { hash, clamp01, streamOf } from './util.js';
 import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, DEPLOY, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
-import { COASTS, Lie, coastRecipe, placeCoast } from './coast.js';
+import { Lie, coastRecipe, placeCoast } from './coast.js';
 
 /** Units of open water kept between any land (its shallows too) and every deployment zone, and a lone island and the edge. */
 const CLEAR = 40;
@@ -341,7 +341,7 @@ const ISLES = { min: 3, max: 5, islets: [3, 5] };
 export function recipesOf(code, kind = 'island') {
   if (kind === 'shoals') return shoalsOf(code);
   if (kind === 'fewer shoals') return shoalsOf(code, SHOALS.among);
-  if (kind in COASTS) return [coastRecipe(code, COASTS[kind])];
+  if (kind === 'desert') return [coastRecipe(code)];
   if (kind !== 'islands') return [recipeOf(code)];
   const count = streamOf(code, 'isles');
   const n = ISLES.min + Math.floor(count() * (ISLES.max - ISLES.min + 1));
@@ -848,7 +848,7 @@ export function placeShoals(zones, land, surveys, run = Math.random, ships = nul
  */
 export function layLand(code, kind, zones, run = Math.random, ships = null) {
   const isles = kind === 'shoals' ? [] : kind === 'islands' ? placeIsles(zones, surveysOf(code, kind), run)
-    : kind in COASTS ? [{ ...placeCoast(zones, surveysOf(code, kind)[0]), survey: surveysOf(code, kind)[0] }]
+    : kind === 'desert' ? [{ ...placeCoast(zones, surveysOf(code, kind)[0]), survey: surveysOf(code, kind)[0] }]
     : [{ ...placeIsland(zones, surveysOf(code, kind)[0], run), survey: surveysOf(code, kind)[0] }];
   const land = !isles.length ? null : isles.length === 1 ? new Island(isles[0]) : new Archipelago(isles);
   const shoals = placeShoals(zones, land, surveysOf(code, kind === 'shoals' ? 'shoals' : 'fewer shoals'), streamOf(code, 'shoals:place'), kind === 'shoals' ? ships : null);

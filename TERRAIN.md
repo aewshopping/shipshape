@@ -166,7 +166,10 @@ still crisp: blur beside crisp reads as fog.
   frame; a tile still missing has its ground drawn live in its place, so nothing is ever blank. Open sea gets no
   tile. Canvases are recycled, never cast off.
 * **A mainland is painted a square at a time**, those nearest the glass first, between frames, and only as far as the map's edge and a
-  little beyond (`SQUARE`, `BEYOND`): about 3.5 s in all on a desktop, but what's in sight first. A tile waits till its squares are done.
+  little beyond (`SQUARE`, `BEYOND`): about 1.5 s in all on a desktop, but what's in sight first. A tile waits till its squares are done.
+* **What repeats is nearly free; what's worked out point by point is dear.** The open sea is one tile laid over and over. So is a mainland's ground behind the strip near the
+  shore (`back` in its look), and its rock is one patch of rubble cut to each outcrop's shape (`path`). Work out afresh only what must follow the shore: the shallows, the beach
+  and a strip behind it. A patch must meet at its edges (`ring`), be soft where the ground is soft, and be too big to be seen twice. The pattern is in `PLANS/map-types.md`, section 1.
 * **Far out, less** (section 7): plainer forms are also cheaper, and below a quarter the tiles hold only the soft
   ground.
 * **The surf is the dearest thing close in** (1.5–2 ms with a long shore in sight). If a phone needs the time, thin

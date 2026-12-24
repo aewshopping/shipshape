@@ -4,6 +4,7 @@
 
 import { ART_UNIT as U, hash } from './pixels.js';
 import { AWASH, SKERRIES, fbm } from './chart.js';
+import { STRIP } from './coast.js';
 import { onRelight } from './palette.js';
 import { Sprite, bakeSolid, band, coarse, dither, lit, mix, onRock, palmShadow, shadowOf, smooth } from './land.js';
 
@@ -133,18 +134,6 @@ function sprites() {
 }
 
 // ---------------------------------------------------------------- the red rock
-/** Which way the ground lies in slow swells, sunward or away (about −1 to 1), as the granite's whalebacks do. */
-function swell(x, y, scale) {
-  const D = (p, q) => fbm(p / scale, q / scale, 331, 3);
-  return (D(x + SX * 0.8, y + SY * 0.8) - D(x - SX * 0.8, y - SY * 0.8)) * scale * 1.8;
-}
-
-/** The rubble and bare red ground among an outcrop's blocks, which stand on it (`plant`): the tone at (x, y), (i, j) on the art grid; `plain` without its finest marks. */
-function rubble(x, y, i, j, plain) {
-  const t = 2 + (swell(x, y, 7) > 0.4 ? 1 : 0);
-  return strewn(t, i, j, plain);
-}
-
 /** The rubble's finest marks, on its tone `t`: a light stone or a dark gap between them here and there. */
 function strewn(t, i, j, plain) {
   if (plain) return t;
@@ -204,17 +193,15 @@ function backAt(x, y) {
 
 /** How far a point lies into the back country: 0 in the strip of real desert, 1 wholly beyond it, by a winding line. */
 function behind(survey, x, y) {
-  const { strip } = survey.recipe;
-  if (!strip) return 0;
   const off = survey.lie.far.at(x, y);
-  return off < strip - 60 ? 0 : off > strip ? 1 : smooth(strip - 45, strip - 5, off + (fbm(x / 40, y / 40, 405, 2) - 0.5) * 40);
+  return off < STRIP - 60 ? 0 : off > STRIP ? 1 : smooth(STRIP - 45, STRIP - 5, off + (fbm(x / 40, y / 40, 405, 2) - 0.5) * 40);
 }
 
 /** Whether the ground in a box is back country all over, so the patch may be laid there whole (rock is filled in after): its picture if so, and the units to a pixel of it. */
 function back({ survey }, x0, y0, x1, y1) {
-  const { strip, oasis: O } = survey.recipe;
-  if (!strip || (O && O.x > x0 - 50 && O.x < x1 + 50 && O.y > y0 - 50 && O.y < y1 + 50)) return null;
-  for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) if (survey.lie.far.at(x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * j) / 8) < strip + 14) return null;
+  const O = survey.recipe.oasis;
+  if (O && O.x > x0 - 50 && O.x < x1 + 50 && O.y > y0 - 50 && O.y < y1 + 50) return null;
+  for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) if (survey.lie.far.at(x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * j) / 8) < STRIP + 14) return null;
   return { cv: backCountry().cv, coarse: COARSE };
 }
 
@@ -264,9 +251,8 @@ function outline(edge, inner, x0, y0, w, h) {
 const edgeOf = (survey, ch, reach) => (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, survey.lie.rocky(x, y) * reach * 0.42 + (coarse(x, y, 1.6, 371) - 0.5) * 1.4);
 
 /**
- * Every outcrop in the box `B` of the chart, each a picture of its own, and a plainer one at half the art's pixels for
- * further out. There are many along a coast, so each is painted (`paint`) with the ground about it, not at once; its
- * picture is cut down to the rock there is, as much of an outcrop may lie under water.
+ * Every outcrop in the box `B` of the chart, each a shape to be filled with the patch of rubble (`path`, `fill`), its box cut down
+ * to the rock there is, as much of an outcrop may lie under water.
  */
 function areas(survey, ch, B) {
   return survey.recipe.outcrops.filter((o) => o.x > B.minX - 20 && o.x < B.maxX + 20 && o.y > B.minY - 20 && o.y < B.maxY + 20).map((o) => {
@@ -279,29 +265,10 @@ function areas(survey, ch, B) {
     }
     if (ax > bx) return null; // wholly under water
     const x0 = ax, y0 = ay, w = 2 * Math.ceil(((bx - ax) * U) / 2), h = 2 * Math.ceil(((by - ay) * U) / 2);
-    const fill = async (nw, nh, k, plain, pace) => {
-      const sp = new Sprite(nw, nh, 0, 0);
-      for (let j = 0; j < nh; j++) {
-        for (let i = 0; i < nw; i++) {
-          const x = x0 + ((i + 0.5) * k) / U, y = y0 + ((j + 0.5) * k) / U;
-          if (edge(x, y) > 0) sp.set(i, j, 'stone', dither(Math.max(0, rubble(x, y, i, j, plain)), i, j));
-        }
-        await pace();
-      }
-      return sp.done().cv;
-    };
-    const area = { cv: null, plain: null, x0, y0, w, h, edge, cx: o.x, cy: o.y, r: M };
-    if (survey.recipe.rubble) {
-      // Its shape alone, filled from the one patch: no picture of its own.
-      let shape = null;
-      const inner = (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, survey.lie.rocky(x, y) * o.ry * 0.42);
-      return Object.assign(area, { path: () => (shape ??= outline(edge, inner, x0, y0, w, h)), fill: rubblePatch });
-    }
-    area.paint = async (pace) => {
-      area.cv = await fill(w, h, 1, false, pace);
-      area.plain = await fill(w / 2, h / 2, 2, true, pace);
-    };
-    return area;
+    // Its shape alone, worked out at first need, and filled from the one patch: no picture of its own.
+    let shape = null;
+    const inner = (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, survey.lie.rocky(x, y) * o.ry * 0.42);
+    return { x0, y0, w, h, edge, cx: o.x, cy: o.y, r: M, path: () => (shape ??= outline(edge, inner, x0, y0, w, h)), fill: rubblePatch };
   }).filter(Boolean);
 }
 
@@ -330,13 +297,11 @@ function land(site, x, y, h) {
   return far === 1 ? backAt(x, y) : mix(near(site, x, y, h), backAt(x, y), far);
 }
 
-/** The dry ground's colour in the strip of real desert, or everywhere. */
-function near({ survey, ch, areas }, x, y, h) {
+/** The dry ground's colour in the strip of real desert. */
+function near({ survey, ch }, x, y, h) {
   const r = survey.recipe, l = lit(ch, x, y) * 9;
   const beach = band('sand', h < 0.035 ? 2.6 : 3.8 + l * 0.3 + (fbm(x / 14, y / 14, 53, 2) - 0.5) * 0.9);
   if (h < TOP - 0.02) return beach;
-  // Bare rock, soft: what's seen of it far out, kept under the crisp picture's edge.
-  if (!r.rubble && onRock(areas, x, y, -1)) return band('stone', 2);
   const O = r.oasis;
   if (O) {
     const d = fromPool(O, x, y);

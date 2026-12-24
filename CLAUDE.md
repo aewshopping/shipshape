@@ -774,10 +774,9 @@ code is expected to match it.
   `gullies`, clumps and an oasis, each from a `desert:` stream), `Lie` gives its height at a point (by its distance from the waterline, `far`) and where it's bare rock (`rocky`), and the
   ordinary `Survey` reads it (`survey.lie`, null for an island; `stony`). `placeCoast` lays it south of every zone, always to the map's south edge, so there's no escape that way.
   Its sand is all as low as a beach to shot; only `stony` ground stands up (`TERRAIN.crag`), and rock at the water's edge holes a hull (`bottom`, `touches`). Neutrals lie to seaward.
-  `buildMap` paints it a square at a time (`SQUARE`, `ready`), nearest the glass first, only to `BEYOND` past the map's edge, and mirrored beyond that (`runOn`). `lab/desert.html` shows its pieces close up.
-  **On trial** (`COASTS` in `coast.js`, no map a player can choose): the same coast built two quicker ways, `'desert lean'` (`strip`: real desert only so far behind the
-  beach, then one patch of dunes laid over and over, `back` in `desert.js`; `rubble`: every outcrop a shape, `path`, filled from one patch) and `'desert spare'` (`bold`, `south` besides).
-  `lab/coast-trials.html` turns from one to another. Once the owner chooses, keep that one as `desert` and take out the rest.
+  `buildMap` paints it a square at a time (`SQUARE`, `ready`), nearest the glass first, only to `BEYOND` past the map's edge; beyond that (`runOn`) it's mirrored east and west, and south its patch of dunes goes on. `lab/desert.html` shows its pieces close up.
+  Only a strip behind the beach (`STRIP`) is worked out; past it one patch of dunes is laid over and over (`back`, `backCountry` in `desert.js`), and every outcrop is a shape (`path`) filled from one patch of
+  rubble. Any new shore follows that pattern (`PLANS/map-types.md`, section 1): little land, most of it repeated. The computer's tactics are a job of their own, never part of making a map.
   `CLASSIC` is the first island as a recipe (`surveyOf()` with no code), kept to prove changes leave it bit for bit
   the same. The island is two things. **The rules' island** (`chart.js`, `TERRAIN` in `config.js`): a `Survey`
   (`surveysOf(code, kind)`, a list, the last two charts kept; `surveyOf(code)` the one island's) holds its heights (`chart`, a grid every unit, 20 to 90 ms), its rocks
@@ -1012,8 +1011,8 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      AI grounds in about 1 duel in 60, and a plan costs it about twice what it does with fewer shoals (12 ms a ship at most on
      average). On the Shoals map, with a shoal between the zones, about 1 frigate duel in 6 is undecided after 60 turns
      (1 in 10 in deep water in the same harness), battered ships still at it, none lying idle;
-   * off the Barbary Coast (frigates, AI against AI, a chart a battle): about 27 turns (21 to 33 in lots of 14), about 1 in 30 undecided after 60, neither
-     side favoured, a ship aground in about 1 duel in 20 and none ashore on rock; planning and a sim step cost what they do among islands;
+   * off the Barbary Coast (frigates, AI against AI, a chart a battle): about 27 turns (20 to 36 in lots of 14), about 1 in 11 undecided after 60, neither
+     side favoured, a ship aground in about 1 duel in 16 and none ashore on rock; planning and a sim step cost what they do among islands;
    * fire (frigate as built, no enemy): 40 hands put out one burning square in under a turn, three in about 2 and six in
      about 5 (losing 15% of the deck); 20 hands against three take 9 and lose about 30%; 12 against three lose about 70%, and
      8 blow up about 1 time in 3. Ten carpenters relay about 3 squares a second. Ordered burnt, every

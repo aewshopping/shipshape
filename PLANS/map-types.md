@@ -67,11 +67,23 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Shoals | `shoals` | Banks and bars all over, with their reefs and rocks; nearly always one between the fleets |
 | Island | `island` | One large island beside the fleets, with cays; half the shoals |
 | Islands | `islands` | Several small islands and islets all about; half the shoals |
-| Barbary Coast | `desert` | A desert mainland all along the south, a quarter to a third of the map: bays, points of sandstone or sand, spits; half the shoals |
+| Barbary Coast | `desert` | A desert mainland all along the south, about a fifth of the map: bays, points of sandstone or sand, spits; half the shoals |
 | Deep sea | `deep` | Nothing, and no chart |
 
 **Only the Barbary Coast has a mainland shore.** All four sides of the rest are open sea, though an island or a shoal may lie across one. A shore is made in `coast.js`: a coast is a
 `Survey` like an island, whose heights come from its own `Lie`, and it's laid by `placeCoast` clear of the fleets, wherever they lie.
+
+**The pattern for any shore: paint little land.** No ship ever goes inland, so a shore map needs far less land than it seems to, and every new one follows the Barbary Coast's:
+
+* **Keep the land to about a fifth of the map** (18 to 26% there, on any chart), laid well back from the fleets (`SOUTH`, `LEAST` in `coast.js`). The room is worth more as sea.
+* **Work out only a strip behind the beach**, about 150 units (`STRIP`): the beach, whatever comes down to it, and the ground a captain sees as he fights.
+* **Behind that, lay one patch of ground over and over**, as the open sea is laid (`back` in the look, `backCountry` in `desert.js`): painted once, its edges meeting, at half detail if it's
+  soft, and big enough that nobody sees it twice (768 units). Let the strip fade into it along a winding line, and let anything long, such as a gully, end before it.
+* **Fill all rock of one kind from one patch** (`rubblePatch`), cut to each outcrop's shape. No outcrop gets a picture of its own.
+* **Stand a few things on top**: palms, scrub, blocks. They cost next to nothing, and keep the back country from looking empty.
+
+What costs is one-off detail over a wide area, not the size of a thing. Built this way the Barbary Coast takes about 1.5 s and 10 MB of pictures on a desktop; with all its land worked out point by
+point and a picture to each outcrop, it took 3 to 3.5 s and up to 21 MB, and looked much the same. Paint more only if the owner asks for a map whose land matters.
 
 What each part of a piece of land drives:
 
@@ -104,7 +116,7 @@ it all in one go, as the brief below.
 | | What a battle there is like, and how it differs from one on the maps we have |
 | | Its name on the battle page, and one line to go under it |
 | **Terrain** | Which of the terrain types we have are on it, and which new ones. Whether it has the usual shoals as well |
-| | How much of it is land and shallows, and how much open sea |
+| | How much of it is land and shallows, and how much open sea. For a shore, about a fifth is land unless the owner says otherwise (section 1) |
 | **Layout** | What lies between the fleets, beside them and behind them |
 | | What stays the same on every chart, and what the code may change |
 | | Whether it's as fair to one side as to the other (it should be, unless the owner says so) |
@@ -186,7 +198,7 @@ Start once the owner has answered what you had to ask (section 2).
    For now build it from terrain we have, whatever it will be in the end.
 3. **Lay it, and show the owner two or three layouts, before any fine work.** Make them really different, on the same few codes, and send
    the whole-map picture of each (`node lab/map-snap.cjs <kind> <code> <file.png>`). Ask which, and what to change.
-   A page in `lab/` did this for the Barbary Coast, taken down once it was built: three recipes on one code, with a button to roll another. Then:
+   A page in `lab/` did this for the Barbary Coast, taken down once it was built (another later turned between two ways of painting it, in place, and timed each on the phone in hand): three recipes on one code, with a button to roll another. Then:
    * lay everything from the zones, which way they face included, so the fleets lie where the brief says on every chart (`placeIsland` does);
    * every ship must have a way through but round a piece on the map's edge. Keep land clear of the zones, or of the ships in them, as `placeIsles` and `placeShoals` do;
    * a piece that finds no room is left out, never forced in. If the map is nothing without it, lay it first.
@@ -220,7 +232,7 @@ With no new terrain types on it, go on from here to step 8.
 8. **Put the map where the player chooses it**: a line in `LANDS` (`muster.js`), its name and what it means. The battle page's list and the battle
    report both take it from there. The name must fit the list, and the line one line, on a 360 px screen.
 9. **Teach the rest of the game about it**, where it needs telling:
-   * `ai.js` and `navigate.js` keep every ship off whatever is in the chart by itself. They need work only for a new behaviour;
+   * `ai.js` and `navigate.js` keep every ship off whatever is in the chart by itself. They need work only for a new behaviour. How *well* the computer fights is not part of making a map (section 7);
    * the planner's warning (`setPlan` in `overlay.js`) turns gold wherever she'd touch or ground. A new way to come to harm must show there too;
    * the condition panel's words (`deckView.js`) and the turn's tally (`game.js`), if a ship can now be in a state she couldn't before;
    * `README.md`: the map in the battle settings, and any new terrain in **The island**, only what a player needs. `CLAUDE.md`: its **Terrain** note;
@@ -261,7 +273,8 @@ With no new terrain types on it, go on from here to step 8.
 * **The water's marks aren't drawn where they're kept.** The surf runs in and out up to two units from its point, and a ripple is seven pixels long, so a
   point that's clear of a rock says nothing of the mark. Ask the very pixel it's drawn on, all through its swing (`wetAt` and `SURF` in `buildMap`). A ring round a
   rock must be asked too: half of it may lie on a beach. Anything new drawn live over the tiles is the same, and only `surf-check` sees it: a picture shows one moment.
-* **Land past the map's edge is seen**, under the wash. An island may just stop. A shore can't, so its ground is mirrored past the end of what's painted (`runOn`).
+* **Land past the map's edge is seen**, under the wash. An island may just stop. A shore can't, so its ground runs on past the end of what's painted (`runOn`): to the south
+  the repeated patch simply goes on; east and west it's mirrored, the one way a waterline is sure to meet itself. Ridges meeting their own reflection make arrowheads, so mirror only where nothing else will join.
 * **Any rock that isn't `awash` is drawn as a skerry**, and is a wall. A new `kind` needs its sprite in `buildMap` and its place in `bottom()`.
 * **The chart's highest ground becomes granite** if it's high enough (`mountainSite`, `cragAt`) in the tropics: one patch an island. Another look has its own `areas`.
 * **Water ramps are darkened for night by name** (`DIM` in `palette.js`). A new one that isn't listed there glows.
@@ -319,10 +332,10 @@ A pass from the tools isn't a pass for what they don't check. They can say nobod
 | M4 | Every battle begins with every ship afloat, for one ship a side and for sixteen | chart |
 | M5 | A ship of the line can reach the enemy and the map's edge, from either side | chart |
 | M6 | It favours neither side: over many duels of like ships each wins about as often | duels, below |
-| M7 | Duels there end about as often as on open sea, and the computer's ships don't lie idle or hide | duels, below |
+| M7 | Duels there end about as often as on open sea. If the computer's ships dither or lie idle now and then, note it and go on: it's another job (section 7) | duels, below |
 | M8 | A battle there is what the brief said it would be, for the smallest ships and the largest | game |
 | M9 | The same code gives the same chart, twice running and in another browser | chart; step 5's rule for the rest |
-| M10 | Charting takes no longer than the maps we have, nor a frame with the most land in sight; the game never stalls as it begins | chart; game |
+| M10 | Charting and painting take no longer than the maps we have (about 1.5 s for a shore, on a desktop), nor a frame with the most land in sight; the game never stalls as it begins | chart; game |
 | M11 | It can be chosen, is still chosen after the page is reloaded, its code can be typed again, and the report names it | game |
 | M12 | Nothing on the battle page moves as it's chosen, and it fits at 360×640 | game |
 | M13 | Every map and hull that wasn't meant to change is exactly as before | chart, and script with `--seeded` |
@@ -364,7 +377,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 | B4 | No ship is left wedged, or shaking, between two pieces of it | bench, game |
 | B5 | † Shot stops on it or flies over as its height says, and gun captains hold their fire when it's in the way | game |
 | B6 | The plotted course turns gold wherever it would harm her: nobody comes to grief on it unwarned | bench |
-| B7 | The computer's ships keep off it, find their way round it and work off it | game |
+| B7 | The computer's ships keep off it, find their way round it and work off it. (Only that: not whether they fight cleverly there) | game |
 | B8 | Boats pull round it, rafts fetch up on it, and fleets in line follow their flagship past it | game |
 
 ---
@@ -389,6 +402,9 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 
 * **A map is the end of the job.** Terrain types are what it's made of.
 * **Nothing new goes on a map until the owner has passed a close-up picture of it** (step 4).
+* **A shore map has little land, and most of that is repeated** (section 1, the pattern for any shore).
+* **The computer's cleverness in battle is a separate job.** A map must be one its ships can sail: not walled in, driven ashore or left aground for good. Beyond that, stand-offs, idle ships and poor
+  tactics are not the map's to mend, nor a reason to hold it back. Don't tune `ai.js` for a map; write down what you saw in `PLANS/terrain.md` for whoever takes that job on.
 * **Mud and sand look different and behave the same.** All soft ground, wet or dry, holds a ship alike: stuck is stuck. A new soft ground is a new look.
 * Land never hides a ship. It stops only shot and hulls.
 * A ship aground stays exactly where she is until ordered to turn or make sail, and always gets off in the end by working round. Lightening
@@ -415,6 +431,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 | Raised mountains, terraces and cliffs seen from above | Never read rightly, however they were shaded (`TERRAIN.md`, section 6) |
 | Lava and beds of sandstone for the island's rock | Made, and liked less than granite. They may suit another place |
 | Smooth slickrock and tilted beds for the desert's rock, and crescent dunes | Shown beside the broken blocks and long ridges, which the owner chose |
+| Fewer, bigger outcrops inland | Tried with the shore moved south; the owner kept them as they were, and it saved no time |
 | A coast that's all bays, all spits, or one great cape | Shown as three recipes; the owner chose bays and headlands with some spits |
 | Heaving guns over to float off | No player could tell how many it would take, and it moved her painted line |
 | Ships stuck for good | Being aground should be a trouble, not the end of the battle |
