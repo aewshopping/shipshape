@@ -1,69 +1,60 @@
-// The start screen's picture: two ships at anchor off an island on a calm
-// sea by night, the moon up behind them, side on, in the manner of the old
-// adventure games.
+// The start screen's picture: close under the side of a ship of the line on a
+// fine day, her guns run out, her side running away toward the bow, with a
+// blue sea, an island and fair weather clouds beyond her.
 //
 // It's painted a pixel of art to a pixel of canvas, about 200 across the
-// screen's shorter side, and the page scales it up whole. The sky and each
-// ship are painted once a size into sheets of palette numbers; a frame, a
-// dozen a second, only lays them together, with the sea below made from the
-// same sheets turned upside down, broken up by the ripples and glinting where
-// the light falls. So it costs the battery little, and nothing once a battle starts.
+// screen's shorter side, and the page scales it up whole. She's built in the
+// round, in metres (her length `s` toward the bow, `o` out from her side and
+// `y` up from the water), and thrown on the picture in true perspective a
+// speck at a time, the nearer over the further. All that's painted once a size;
+// a frame, a few a second, only moves the clouds and the sea.
 
-import { DAY } from './palette.js';
-import { bigText, leaningText, smallText } from './pixelFont.js';
+import { bigText, leaningText } from './pixelFont.js';
 
 /** Art pixels wanted across the screen's shorter side, and the picture's frames a second. */
 const ACROSS = 195;
-const FPS = 12;
-/** How fast the sea stirs, and the stars of light come and go on it, against the clock: it lies all but still. */
-const SEA_PACE = 0.1;
-const STAR_PACE = 0.25;
+const FPS = 8;
+/** How fast the clouds go by, in art pixels a second. */
+const DRIFT = 0.6;
 
-/** Every colour of the scene, by moonlight. The sky's run from overhead to the horizon. */
+/** Every colour of the scene, each a run from dark to light. The sky's goes from overhead to the horizon. */
 const COLOURS = {
-  sky: ['#050820', '#070d2b', '#0a1438', '#0d1d48', '#112858', '#163569', '#1c447a', '#25568c', '#326b9d', '#4583ae', '#5f9dbf', '#83b8d0'],
-  disc: ['#f6fcff', '#dcedf2', '#bcd5e0', '#9bbccd'], // the moon and her seas
-  star: ['#7fa4cf', '#f2fbff'],
-  cloud: ['#0d1a42', '#16295a', '#254279', '#4a76a5', '#a6cddd'], // dark to lit
-  isle: ['#0a1436', '#0f1d45', '#172b58', '#2f5580', '#060d28'], // slopes, their lit edge, palms
-  far: ['#0a1232', '#101c44', '#1b2f5e', '#41698f', '#8fbccf'], // the ship beyond
-  hull: ['#04061a', '#080d28', '#101a3c', '#1c2e58', '#345580', '#7db0c8'],
-  band: ['#22365e', '#3d628c'], // the paint along her gunports
-  sail: ['#121d44', '#1d2f5d', '#30507f', '#527fa6', '#86b4c9', '#cfe8ee'],
-  rope: ['#050a20', '#1c3055'],
-  flag: ['#152566', '#2f55a8', '#a9c4da', '#7c2440'],
-  lamp: ['#fff6c0', '#ffc83c', '#f0781e'],
-  men: ['#03051a', '#8a86a0', '#6f94c8', '#ffd23a'], // dark, skin, shirt, gold
+  sky: ['#2c7fd0', '#3a8edb', '#4c9ee4', '#62afec', '#7cc0f2', '#9ad1f6', '#b8e0f8'],
+  cloud: ['#9dc0dd', '#bcd6ea', '#d8e8f4', '#eef6fb', '#ffffff'],
+  isle: ['#2f6b4e', '#3f8450', '#5aa055', '#7fbb62', '#a9d27c'],
+  haze: ['#7fa9c4', '#94bcd0', '#aacdd9'], // hills further off
+  sand: ['#d8bf86', '#f3e2ae'],
+  sea: ['#0f4f86', '#15609c', '#1d72b0', '#2a86c2', '#3f9cd0', '#62b4dc', '#8fcde8'],
+  foam: ['#b9e0ee', '#e9f7fb'],
+  black: ['#0d0f18', '#161a26', '#232936', '#343c4a', '#4c5664'],
+  ochre: ['#6e4316', '#96611f', '#bd822b', '#dca23d', '#f0c05a', '#fbd880'],
+  blue: ['#12275a', '#1b3a7c', '#27519f', '#386cbd', '#5288d2'],
+  gold: ['#8a5a14', '#c98d22', '#f2c043', '#ffe489'],
+  red: ['#5a1514', '#841f1a', '#ae3022', '#cf4a30'],
+  wood: ['#3a2212', '#573519', '#784d24', '#9b6a35', '#bd8a4c', '#d9ac6c'],
+  canvas: ['#9c8f78', '#bfb196', '#dccfb2', '#efe5cb', '#fbf5e2', '#ffffff'],
+  iron: ['#08090e', '#14171f', '#252a35', '#3d4552', '#66707d', '#99a3ad'],
+  rope: ['#33281d', '#5c4a33', '#8a7350'],
+  man: ['#1a1c28', '#a4643c', '#d9975f', '#f2bd88'],
 };
-/** What the reflections sink into, near the horizon and close to; the glints, faint to bright. */
-const DEEP = ['#1b3f73', '#040b2c'];
-const GLINT = ['#39689a', '#6fa3c6', '#b8dcea', '#ffffff'];
 
-/** Palette numbers by name, `PAL.hull + 2` (0 is nothing there), and the colours in that order. */
+/** Palette numbers by name, `PAL.black + 2` (0 is nothing there), how many shades each has, and the colours in that order. */
 const PAL = {};
+const SHADES = {};
 const TINTS = [null];
 for (const [name, ramp] of Object.entries(COLOURS)) {
   PAL[name] = TINTS.length;
+  SHADES[name] = ramp.length;
   TINTS.push(...ramp);
 }
 
-/** Two seas of water by depth of view, and how a ripple's face takes the light: turned away, flat, catching it. */
-const DEPTHS = 6;
-const FACES = 3;
-
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const pack = ([r, g, b]) => (255 << 24 | Math.round(b) << 16 | Math.round(g) << 8 | Math.round(r)) >>> 0;
-const mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /** The ordered dither: a threshold from 0 to 1 for each pixel, in a tile of 4 by 4. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 const dither = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
-
-/** A sine looked up in a table, `a` in 1024ths of a turn: the sea takes three for every pixel. */
-const SINES = Float32Array.from({ length: 1024 }, (_, i) => Math.sin((i / 1024) * 2 * Math.PI));
-const TURN = 1024 / (2 * Math.PI);
-const sine = (a) => SINES[a & 1023];
 
 /** A number from 0 to 1 that's always the same for the same place. */
 function chance(a, b = 0) {
@@ -72,7 +63,10 @@ function chance(a, b = 0) {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
-/** A sheet of palette numbers the size of the picture, with a pen for it. */
+/** The colour `v` shades up the ramp `name` at a pixel, dithered to the next. */
+const shade = (name, v, x, y) => PAL[name] + clamp(Math.floor(v + dither(x, y) * 0.8), 0, SHADES[name] - 1);
+
+/** A sheet of palette numbers. */
 class Sheet {
   constructor(w, h) {
     this.w = w;
@@ -85,247 +79,305 @@ class Sheet {
     y = Math.round(y);
     if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.px[y * this.w + x] = c;
   }
-
-  box(x, y, w, h, c) {
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.dot(x + i, y + j, c);
-  }
-
-  /** A straight line; `every` leaves gaps, for ropes seen far off. */
-  line(x0, y0, x1, y1, c, every = 1) {
-    const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
-    for (let i = 0; i <= n; i += every) this.dot(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, c);
-  }
 }
 
-/** A value `y` for `x` along a run of `[x, y]` points, eased between them. */
-function along(points, x) {
-  if (x <= points[0][0]) return points[0][1];
-  for (let i = 1; i < points.length; i++) {
-    const [x1, y1] = points[i];
-    if (x > x1) continue;
-    const [x0, y0] = points[i - 1];
-    return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
-  }
-  return points[points.length - 1][1];
+// ------------------------------------------------------------------ the ship
+
+/** How she lies to the eye: her side `off` metres to the left of it and `ahead` before it, running away along `DIR`, seen from `eye` above the water. */
+const LIE = { off: 6, ahead: 8, eye: 3 };
+const DIR = [0.6, 0.8];
+/** Her ports: this far apart along each deck, the sill's height, and the port's breadth and height. */
+const DECKS = [
+  { y: 1.95, from: -4.6, name: 'lower' },
+  { y: 4.35, from: -3.05, name: 'upper' },
+];
+const PORT = { every: 3.1, wide: 1.05, high: 0.95, last: 27 };
+/** Where her two masts seen here stand, her middle line in from her side, and her stem. */
+const MASTS = [13, 27];
+const KEEL = -6.4;
+const STEM = 33;
+
+/** Her side at `s` along her and `y` up: how far out it lies (fullest above the water, tumbling home above, and rounding in to the bow). */
+function sideAt(s, y) {
+  const home = y < 2.4 ? 0.03 * (2.4 - y) ** 2 : 0.03 * (y - 2.4) ** 2;
+  const bow = s > 19 ? ((s - 19) / (STEM - 19)) ** 2.3 * (6.4 - 0.12 * Math.min(y, 8)) : 0;
+  return -home - bow;
+}
+
+/** How much her rail and planks rise toward the bow at `s`: her sheer. */
+const sheer = (s) => 0.0011 * Math.max(0, s - 6) ** 2;
+
+/** The nearest port of a deck to `s`: how far along from its middle, and which. */
+function nearestPort(deck, s) {
+  const k = Math.round((s - deck.from) / PORT.every);
+  const at = deck.from + k * PORT.every;
+  return at > PORT.last ? null : { at, off: s - at };
 }
 
 /**
- * The great ship, bow to the right, `x` her sternpost and `y` her waterline:
- * a frigate at anchor with her courses furled and her topsails loosed to dry.
- * About 150 pixels from taffrail to jib boom and 112 to her main truck.
+ * The paint on her side at `s`, `y` (above her sheer line): the ramp's name and shade, in broad daylight. `fine`: she's
+ * near enough there to see her planks.
  */
-function paintShip(s, x, y) {
-  const at = (px, py, c) => s.dot(x + px, y - py, c);
-  const line = (x0, y0, x1, y1, c, every) => s.line(x + x0, y - y0, x + x1, y - y1, c, every);
-  const { hull: H, band, sail: S, rope: R, lamp: L, men: M } = PAL;
-  const masts = [
-    { x: 24, foot: 24, top: 84, yards: [[42, 12, 'furl'], [62, 9, 'loose']] },
-    { x: 57, foot: 18, top: 112, yards: [[46, 18, 'furl'], [74, 14, 'loose'], [95, 9, 'furl']] },
-    { x: 90, foot: 20, top: 102, yards: [[43, 16, 'furl'], [68, 13, 'loose'], [87, 8, 'furl']] },
-  ];
-
-  // Stays, forward from each masthead, under everything; the fore ones to the bowsprit.
-  for (const [a, b, c, d] of [[24, 72, 56, 44], [24, 46, 55, 22], [57, 104, 89, 80], [57, 78, 89, 44], [57, 48, 86, 24],
-    [90, 98, 146, 37], [90, 78, 132, 33], [90, 46, 118, 28]]) line(a, b, c, d, R + 1);
-  // The jib furled along its stay's foot.
-  for (let i = 0; i < 16; i++) at(121 + i, 32 + i * 0.3, i % 4 ? S + 2 : R);
-
-  // Shrouds: a fan from each top to her side, rattled down, and the lighter ones above.
-  for (const m of masts) {
-    const top = m.yards[0][0] + 3;
-    for (const [off, c] of [[-10, R], [-7, R + 1], [-4, R], [-1, R + 1], [3, R]]) line(m.x, top, m.x + off, m.foot - 3, c);
-    for (let h = m.foot; h < top - 3; h += 3) {
-      const f = (top - h) / (top - m.foot);
-      for (let i = Math.ceil(-9 * f); i <= 3 * f; i++) if ((i + h) % 2 === 0) at(m.x + i, h, R);
-    }
-    const next = m.yards[1][0] + 6;
-    line(m.x, next, m.x - 5, top, R);
-    line(m.x, next, m.x + 4, top, R + 1);
-    line(m.x, m.top - 6, m.x - 15, m.foot, R + 1, 2); // her backstay
+function paintAt(s, y, fine) {
+  // Her ports, and the shadow a gun throws down and aft of itself.
+  for (const d of DECKS) {
+    const p = nearestPort(d, s);
+    if (!p) continue;
+    const x = p.off;
+    const h = y - d.y;
+    if (Math.abs(x) < PORT.wide / 2 && h > 0 && h < PORT.high) return x > PORT.wide / 2 - 0.12 || h < 0.1 ? ['red', 1.4] : ['black', 0];
+    if (Math.abs(x) < PORT.wide / 2 + 0.1 && h > -0.1 && h < PORT.high + 0.1) return ['black', 1];
+    if (x < 0.25 && x > -1.25 && Math.abs(h + 0.1 - x * 0.55) < 0.2) return y > d.y - 0.35 ? ['ochre', 1.3] : ['black', 0];
   }
-
-  // Masts, from the deck up: lower mast, top, topmast, topgallant, truck.
-  for (const m of masts) {
-    const top = m.yards[0][0] + 3;
-    const next = m.yards[1][0] + 6;
-    for (let h = m.foot - 4; h < m.top; h++) {
-      const w = h < top ? 3 : h < next ? 2 : 1;
-      for (let i = 0; i < w; i++) at(m.x + i - (w > 2 ? 1 : 0), h, i === w - 1 ? H + 4 : H + 2);
-    }
-    for (let i = -4; i <= 5; i++) {
-      at(m.x + i, top, H + 1);
-      at(m.x + i, top + 1, i > 2 ? H + 5 : H + 3);
-    }
-    for (let i = -1; i <= 2; i++) at(m.x + i, next, H + 1);
-    at(m.x, m.top, L + 1);
-  }
-
-  // The yards and what hangs from them, the light coming through the canvas from behind.
-  for (const m of masts) {
-    m.yards.forEach(([h, half, state], tier) => {
-      if (state === 'loose') {
-        // A topsail loosed: hanging in its gear, hauled up a little in three bights.
-        const deep = 15 - tier;
-        for (let i = -half; i <= half; i++) {
-          const u = (i + half) / (2 * half);
-          const bight = Math.abs(Math.sin(u * Math.PI * 3));
-          const foot = deep - 5 + 5 * bight - 2 * Math.abs(u - 0.5);
-          for (let j = 1; j <= foot; j++) {
-            // Folds run down from the bunts; the nearer the lit edge, the more light comes through.
-            const fold = Math.sin(u * Math.PI * 6 + j * 0.12);
-            let v = 2.7 + 1.3 * fold - (j / deep) * 0.7 + (u - 0.5) * 1.6;
-            if (j > foot - 1.2) v -= 1.6;
-            at(m.x + i, h - j, S + clamp(Math.floor(v + dither(x + m.x + i, y + j)), 0, 5));
-          }
-        }
-        for (const u of [0.33, 0.67]) line(m.x - half + 2 * half * u, h, m.x - half + 2 * half * u, h - deep + 6, S);
-      } else {
-        // Furled: a roll along the yard, fat in the bunt, tied down with gaskets.
-        for (let i = -half + 1; i < half; i++) {
-          const fat = 1.4 + 1.8 * (1 - (i / half) ** 2) + (chance(i, h) > 0.7 ? 0.6 : 0);
-          for (let j = 0; j < fat; j++) at(m.x + i, h + 1 + j, i % 4 === 0 ? S : j >= fat - 1 ? S + 4 : S + 2);
-        }
-      }
-      for (let i = -half - 2; i <= half + 2; i++) at(m.x + i, h, i > half - 3 ? H + 4 : H + 1);
-      line(m.x, h + 9, m.x - half - 1, h + 1, R + 1); // the lifts that hold it level
-      line(m.x, h + 9, m.x + half + 1, h + 1, R + 1);
-    });
-  }
-  // The spanker, brailed up to the mizzen under its gaff.
-  line(25, 46, 5, 55, H + 1);
-  line(25, 28, -4, 31, H + 2);
-  for (let i = 0; i < 18; i++) {
-    const fat = 2 + 3 * Math.sin((i / 18) * Math.PI);
-    for (let j = 0; j < fat; j++) at(22 - j - i * 0.1, 30 + i, j >= fat - 1 ? S + 4 : i % 5 === 0 ? S : S + 2);
-  }
-
-  // Her hull: the sheer of her rail, the stem's curve, and her stern raked over the water.
-  const rail = [[-5, 32], [30, 28.6], [31, 24], [40, 20.6], [76, 19.6], [77, 23.4], [104, 25], [113, 27]];
-  const stem = [[0, 107], [6, 109], [14, 110], [20, 112], [27, 116]];
-  const stern = [[0, 5], [5, 3], [12, 1], [20, -2], [32, -5]];
-  for (let h = 0; h <= 33; h++) {
-    for (let i = Math.ceil(along(stern, h)); i <= along(stem, h); i++) {
-      const top = along(rail, i);
-      if (h > top) continue;
-      const sheer = h - (top - along([[0, 20.6], [60, 19.6], [113, 22]], i)) * 0.25; // her planks follow her sheer
-      let c = H + 1;
-      const k = Math.round(sheer);
-      if (h < 3) c = H; // the wet of her wale
-      else if (k === 6 || k === 7) c = H + 2;
-      else if (k === 8) c = H;
-      else if (k >= 10 && k <= 14) c = k === 14 ? band + 1 : band;
-      else if (k === 16 || k === 20 || k === 24) c = H + 3;
-      else if (k > 16) c = H + 2;
-      if (h > top - 1) c = i > 76 || i < 31 ? H + 5 : H + 4; // the moon along her rail
-      else if (i >= along(stem, h) - 1) c = H + 4;
-      at(i, h, c);
-    }
-  }
-  // Gunports, their lids triced up, a muzzle in each.
-  for (let i = 17; i <= 99; i += 9) {
-    s.box(x + i, y - 13, 4, 4, H);
-    s.box(x + i, y - 15, 4, 1, H + 4);
-    at(i + 1, 10.5, H + 3);
-    at(i + 2, 10.5, H + 3);
-  }
-  // Her channels, where the shrouds come down, and the ladder up her side.
-  for (const m of masts) s.box(x + m.x - 11, y - m.foot + 3, 16, 1, H + 4);
-  for (let h = 3; h < 19; h += 2) s.box(x + 49, y - h, 3, 1, H + 4);
-  // The cabin's quarter gallery, lamps lit within.
-  s.box(x - 1, y - 27, 13, 9, H + 3);
-  s.box(x - 1, y - 28, 13, 1, H + 5);
-  s.box(x, y - 18, 11, 1, H + 5);
-  for (const i of [0, 4, 8]) {
-    s.box(x + i, y - 25, 3, 5, L + 1);
-    s.box(x + i, y - 25, 3, 1, L);
-    s.box(x + i + 1, y - 25, 1, 5, L + 2);
-  }
-  // Knee of the head and the gilded figure under the bowsprit.
-  for (let i = 0; i < 9; i++) for (let j = 0; j < 7 - i * 0.6; j++) at(112 + i, 21 + i * 0.7 - j, j < 1 ? H + 5 : H + 2);
-  for (const [i, h, c] of [[120, 27, 1], [121, 28, 0], [122, 28, 1], [121, 26, 1], [122, 26, 1], [121, 25, 2], [120, 25, 2], [122, 24, 2], [121, 23, 2]]) at(i, h, L + c);
-  // Bowsprit and jib boom, steeved up over the water.
-  for (let i = 0; i <= 26; i++) for (let j = 0; j < 3; j++) at(107 + i, 25 + i * 0.36 - j, j ? H + 2 : H + 5);
-  for (let i = 0; i <= 18; i++) at(130 + i, 32 + i * 0.32, H + 3);
-  line(126, 30, 127, 20, H + 2); // the dolphin striker
-  line(127, 20, 147, 37, R + 1);
-  line(127, 20, 112, 14, R + 1);
-  // Stern lantern on its bracket.
-  s.box(x - 9, y - 40, 4, 1, H + 1);
-  s.box(x - 9, y - 39, 4, 4, L + 1);
-  s.box(x - 8, y - 38, 2, 2, L);
-  s.box(x - 9, y - 35, 4, 1, H + 1);
-  line(-7, 34, -3, 31, H + 1);
-  // The hands about her deck, taking the night air; the admiral by the taffrail.
-  for (const [i, h, c] of [[13, 30, 3], [36, 21, 2], [45, 20, 2], [48, 20, 0], [66, 19, 2], [72, 19, 0], [83, 23, 2], [99, 24, 2]]) {
-    s.box(x + i, y - h - 3, 2, 3, c === 3 ? PAL.flag : M + c);
-    s.box(x + i, y - h - 5, 2, 2, M + 1);
-    s.box(x + i - (c === 3 ? 1 : 0), y - h - 6, c === 3 ? 4 : 2, 1, M);
-    if (c === 3) for (const e of [0, 1]) at(i + e, h + 3, M + 3);
-  }
-  // Her cable, growing out ahead to the anchor.
-  for (let i = 0; i <= 18; i++) at(109 + i, 13 - i * 0.55 - Math.sin((i / 18) * Math.PI) * 2, R + (i % 2));
+  const seam = fine && ((y * 3.4) % 1 + 1) % 1 < 0.2;
+  const grain = fine && chance(Math.floor(y * 3.4), Math.floor(s / 4 + (Math.floor(y * 3.4) % 3) / 3)) * 0.7;
+  if (y < 0.35) return ['black', 0.2]; // wet
+  if (y < 1.5) return ['black', seam ? 0.6 : 1.5 + (grain || 0) * 0.6];
+  if (y < 3.25) return ['ochre', seam ? 2.2 : 3 + (grain || 0)];
+  if (y < 3.4) return ['black', 3];
+  if (y < 3.95) return ['black', seam ? 0.8 : 1.8];
+  if (y < 5.65) return ['ochre', seam ? 2.4 : 3.2 + (grain || 0)];
+  if (y < 5.8) return ['black', 3];
+  if (y < 6.25) return ['black', 1.8];
+  if (y < 6.42) return ['gold', 2.4];
+  if (y < 7.35) return ['blue', seam ? 1.4 : 2.3 + (grain || 0) * 0.6];
+  if (y < 7.52) return ['gold', 2.6];
+  return ['wood', 3.5];
 }
 
-/** The other ship, a brig lying further out with everything furled, bow to the left, her stern at `x` and waterline at `y`. */
-function paintFar(s, x, y) {
-  const at = (px, py, c) => s.dot(x - px, y - py, c);
-  const line = (x0, y0, x1, y1, c, every) => s.line(x - x0, y - y0, x - x1, y - y1, c, every);
-  const { far: F, lamp: L } = PAL;
-  for (const [m, top] of [[14, 40], [31, 44]]) {
-    line(m, top - 3, m + 16, m === 31 ? 14 : 18, F + 1);
-    line(m, top * 0.5, m - 5, 8, F + 1);
-    line(m, top * 0.5, m + 3, 8, F + 1);
-    line(m, top - 6, m - 8, 9, F + 1, 2);
-    for (let h = 6; h < top; h++) at(m, h, h < top * 0.55 ? F : F + 1);
-    if (top) for (let h = 6; h < top * 0.5; h++) at(m + 1, h, F + 2);
-    for (const [f, half] of [[0.44, 8], [0.66, 6], [0.86, 4]]) {
-      for (let i = -half; i <= half; i++) {
-        at(m + i, top * f, F);
-        if (Math.abs(i) < half - 1) at(m + i, top * f + 1, Math.abs(i) < half / 2 ? F + 3 : F + 2);
-        if (Math.abs(i) < half / 2) at(m + i, top * f + 2, F + 4);
+/** A picture taken of things built in metres: each speck thrown where the eye would see it, the nearer over the further. */
+class Model {
+  constructor(sheet, { cx, horizon, f }) {
+    this.sheet = sheet;
+    this.cx = cx;
+    this.horizon = horizon;
+    this.f = f;
+    this.far = new Float32Array(sheet.w * sheet.h).fill(Infinity);
+  }
+
+  /** Where a speck of her comes on the picture, and how far off it is. */
+  see(s, o, y) {
+    const X = -LIE.off + s * DIR[0] + o * DIR[1];
+    const Z = LIE.ahead + s * DIR[1] - o * DIR[0];
+    return { x: this.cx + (X / Z) * this.f, y: this.horizon - ((y - LIE.eye) / Z) * this.f, z: Z };
+  }
+
+  /** One speck of her, in shade `v` of a ramp; `lift` brings it a little nearer, so a line isn't lost in what it lies on. */
+  dot(s, o, y, name, v, lift = 0) {
+    const p = this.see(s, o, y);
+    if (p.z < 0.6) return;
+    const x = Math.round(p.x);
+    const j = Math.round(p.y);
+    const { w, h, px } = this.sheet;
+    if (x < 0 || j < 0 || x >= w || j >= h) return;
+    const i = j * w + x;
+    if (p.z - lift >= this.far[i]) return;
+    this.far[i] = p.z - lift;
+    px[i] = shade(name, v, x, j);
+  }
+
+  /** How many specks a metre leaves no gaps at `s`, `o`. */
+  grain(s, o) {
+    return (this.f / Math.max(1.5, this.see(s, o, 3).z)) * 1.5;
+  }
+
+  /** A rope or spar from `a` to `b`, each `[s, o, y]`. */
+  line(a, b, name, v, lift = 0.3) {
+    const p = this.see(...a);
+    const q = this.see(...b);
+    const n = Math.min(900, Math.ceil(Math.hypot(p.x - q.x, p.y - q.y) * 1.6) + 1);
+    for (let i = 0; i <= n; i++) {
+      const f = i / n;
+      this.dot(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, name, v, lift);
+    }
+  }
+
+  /** A round spar, gun or roll of canvas from `a` to `b`, `thick(f)` its radius along it, lit from above and to the right; `look(f, turn)` its ramp and a shade to add. */
+  round(a, b, thick, look) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const long = Math.hypot(...d);
+    const k = d.map((v) => v / long);
+    // Two ways square to it: one as near upright as it goes.
+    let up = [0 - k[0] * k[2], 0 - k[1] * k[2], 1 - k[2] * k[2]];
+    if (Math.hypot(...up) < 0.1) up = [0, 1, 0];
+    const m = Math.hypot(...up);
+    up = up.map((v) => v / m);
+    const side = [k[1] * up[2] - k[2] * up[1], k[2] * up[0] - k[0] * up[2], k[0] * up[1] - k[1] * up[0]];
+    const per = Math.max(this.grain(a[0], a[1]), this.grain(b[0], b[1]));
+    const n = Math.ceil(long * per);
+    for (let i = 0; i <= n; i++) {
+      const f = i / n;
+      const r = thick(f);
+      const around = Math.max(8, Math.ceil(2 * Math.PI * r * per));
+      for (let j = 0; j < around; j++) {
+        const t = (j / around) * 2 * Math.PI;
+        const n3 = up.map((v, q) => v * Math.cos(t) + side[q] * Math.sin(t));
+        const light = 0.55 * n3[2] + 0.5 * n3[1] + 0.25 * n3[0];
+        const [name, base, swing] = look(f, t);
+        this.dot(a[0] + d[0] * f + n3[0] * r, a[1] + d[1] * f + n3[1] * r, a[2] + d[2] * f + n3[2] * r, name, base + swing * light);
       }
     }
   }
-  for (let h = 0; h <= 11; h++) {
-    for (let i = Math.round(2 - h * 0.25); i <= 41 + h * 0.4; i++) {
-      const top = along([[-1, 10.6], [10, 8.6], [11, 7.4], [34, 7], [35, 8.4], [46, 9.6]], i);
-      if (h > top) continue;
-      at(i, h, h > top - 1 ? F + 4 : h === 4 ? (i % 5 === 2 ? F : F + 2) : h === 5 ? F + 2 : h < 2 ? F : F + 1);
-    }
-  }
-  line(44, 10, 58, 15, F + 1);
-  line(31, 40, 57, 15, F + 1, 2);
-  for (const i of [1, 3]) at(i, 7, L + 1);
-  at(-2, 12, L);
-  at(-2, 11, L + 1);
 }
 
-/** A palm on the shore, leaning by `lean`, its fronds drooping all round. */
-function paintPalm(s, x, y, tall, lean, c) {
-  let tx = x;
-  for (let i = 0; i <= tall; i++) {
-    tx = x + lean * (i / tall) ** 2;
-    s.dot(tx, y - i, c);
-  }
-  const long = Math.max(3, tall * 0.42);
-  for (const [dx, up] of [[-1, 0.1], [-0.75, 0.55], [-0.2, 0.8], [0.35, 0.8], [0.8, 0.5], [1, 0.05]]) {
-    for (let i = 0; i <= long; i++) {
-      const f = i / long;
-      const py = y - tall - up * long * f + 0.95 * long * f * f * 0.9;
-      s.dot(tx + dx * long * f, py, c);
-      if (i > 1 && i < long) s.dot(tx + dx * long * f, py + 1, c);
+/** Her side, plank by plank, up to her rail, and the hammocks stowed along it. */
+function buildSide(m) {
+  for (let s = -5; s <= STEM; ) {
+    const o0 = sideAt(s, 3);
+    const per = m.grain(s, o0);
+    const fine = per > 9;
+    for (let y = 0; y <= 7.6; y += 1 / per) {
+      const [name, v] = paintAt(s, y, fine);
+      // Her side turns from the light as it rounds in toward the bow, and under the turn of her wale.
+      const turned = s > 21 ? (s - 21) * 0.11 : 0;
+      m.dot(s, sideAt(s, y), y + sheer(s), name, v - turned);
     }
+    if (s < 29) {
+      for (let t = 0; t <= Math.PI; t += 1 / (per * 0.4)) {
+        const roll = Math.abs((((s / 0.42) % 1) + 1) % 1 - 0.5) * 2; // each hammock lashed up tight beside the next
+        m.dot(s, sideAt(s, 7.6) - 0.3 + 0.32 * Math.cos(t), 7.6 + sheer(s) + (0.3 + 0.36 * Math.sin(t)) - 0.1 * roll ** 3, 'canvas', 1.6 + 2.6 * Math.sin(t) - 1.8 * roll ** 3);
+      }
+    }
+    s += 1 / (per * 1.3);
   }
 }
 
-/** The start screen's picture, on its own canvas behind the start screen, the muster and the shipyard. */
+/** Her guns, run out as far as they'll go, and their port lids triced up. */
+function buildGuns(m) {
+  for (const d of DECKS) {
+    for (let at = d.from; at <= PORT.last; at += PORT.every) {
+      const lift = sheer(at);
+      const y = d.y + PORT.high * 0.5 + lift;
+      const o = sideAt(at, d.y + 0.5);
+      const r = d.name === 'lower' ? 0.23 : 0.2;
+      const long = d.name === 'lower' ? 1.75 : 1.5;
+      const swell = (f) => r * (f > 0.93 ? 1.22 : f > 0.86 ? 1.32 : f > 0.82 ? 1.12 : 1.16 - 0.24 * f);
+      m.round([at, o - 0.3, y], [at, o + long, y + 0.04], swell, (f) => ['iron', f > 0.86 ? 2.1 : 1.7, 2.7]);
+      // Her muzzle's face, and the bore.
+      const per = m.grain(at, o + long);
+      for (let a = -r * 1.2; a <= r * 1.2; a += 0.7 / per) {
+        for (let b = -r * 1.2; b <= r * 1.2; b += 0.7 / per) {
+          const q = Math.hypot(a, b);
+          if (q < r * 1.2) m.dot(at + a, o + long + 0.02, y + 0.04 + b, 'iron', q < r * 0.62 ? 0 : 3.1 + (b / r) * 0.9, 0.05);
+        }
+      }
+      // The lid: hinged along the port's head and hauled up by its lanyards, red within.
+      const g = m.grain(at, o);
+      for (let a = -PORT.wide / 2; a <= PORT.wide / 2; a += 0.7 / g) {
+        for (let b = 0; b <= PORT.high; b += 0.7 / g) {
+          const f = b / PORT.high;
+          const edge = Math.abs(a) > PORT.wide / 2 - 0.09 || f > 0.9;
+          m.dot(at + a, o + 0.04 + 0.86 * b, d.y + PORT.high + lift + 0.42 * b, 'red', edge ? 1 : 2.4 - f * 0.4);
+          m.dot(at + a, o + 0.04 + 0.86 * b - 0.03, d.y + PORT.high + lift + 0.42 * b + 0.09, 'ochre', 4);
+        }
+      }
+      for (const a of [-0.35, 0.35]) m.line([at + a, o + 0.75, d.y + PORT.high + lift + 0.42], [at + a, sideAt(at, d.y + 2) + 0.03, d.y + PORT.high + lift + 0.95], 'rope', 0.6);
+    }
+  }
+}
+
+/** A mast: her channel and shrouds, the mast itself to its top and above, the course hauled up to its yard, and a topsail set over it. */
+function buildMast(m, at) {
+  const lift = sheer(at);
+  const deck = 6.6 + lift;
+  const top = 17.5 + lift;
+  // The channel: a broad plank standing out from her side, its deadeyes along it.
+  const g = m.grain(at - 2, 0);
+  const side = (s) => sideAt(s, 6);
+  for (let s = at - 5.2; s <= at + 0.8; s += 0.7 / g) {
+    for (let o = 0; o <= 0.95; o += 0.7 / g) m.dot(s, side(s) + o, 6.05 + lift, 'black', 0.6);
+    for (let y = 0; y <= 0.2; y += 0.7 / g) m.dot(s, side(s) + 0.95, 6.05 + lift + y, 'black', 3.2);
+  }
+  const shrouds = [];
+  for (let k = 0; k < 7; k++) {
+    const s = at + 0.4 - k * 0.85;
+    const foot = [s, side(s) + 0.9, 6.3 + lift];
+    m.round([s, side(s) + 0.9, 6.3 + lift], [s, side(s) + 0.9, 6.62 + lift], () => 0.12, () => ['black', 1.6, 2]);
+    m.round([s, side(s) + 0.84, 7.15 + lift], [s, side(s) + 0.84, 7.45 + lift], () => 0.12, () => ['black', 1.6, 2]);
+    m.line([s, side(s) + 0.9, 6.05 + lift], [s, side(s) + 0.1, 4.0 + lift], 'black', 1);
+    const head = [at - 0.2, KEEL + 0.4, top - 0.6];
+    m.line(foot, head, 'rope', 0.4);
+    shrouds.push([foot, head]);
+  }
+  // Ratlines across them, all the way up.
+  for (let r = 1; r < 26; r++) {
+    const f = 0.1 + r * 0.033;
+    const pt = ([a, b]) => a.map((v, i) => v + (b[i] - v) * f);
+    m.line(pt(shrouds[0]), pt(shrouds[6]), 'rope', 1.2, 0.2);
+  }
+  // Lower mast, hooped; the top, with its rim; then the topmast.
+  m.round([at, KEEL, deck - 2], [at, KEEL, top + 1.6], (f) => 0.5 - 0.1 * f, (f) => ((f * 11) % 1 < 0.1 ? ['black', 1.5, 1.6] : ['ochre', 2.6, 2.3]));
+  m.round([at + 0.6, KEEL, top], [at + 0.6, KEEL, 34 + lift], (f) => 0.3 - 0.08 * f, () => ['wood', 3, 2]);
+  const gt = m.grain(at, KEEL);
+  for (let a = -2.6; a <= 2.6; a += 0.7 / gt) {
+    for (let b = -1.8; b <= 1.8; b += 0.7 / gt) m.dot(at + b, KEEL + a, top + 0.2, 'wood', 0.7);
+    for (let y = 0.2; y < 0.65; y += 0.7 / gt) { m.dot(at - 1.8, KEEL + a, top + y, 'black', 2.4); }
+  }
+  // Her course, hauled up in its gear and gathered along the yard.
+  const yard = 15.4 + lift;
+  m.round([at + 1, KEEL - 11, yard], [at + 1, KEEL + 11, yard], (f) => 0.3 - 0.16 * Math.abs(2 * f - 1), () => ['black', 2.2, 2.2]);
+  m.round([at + 1, KEEL - 9.6, yard - 0.55], [at + 1, KEEL + 9.6, yard - 0.55],
+    (f) => 0.34 + 0.34 * (1 - Math.abs(2 * f - 1)) + 0.07 * Math.sin(f * 60),
+    (f) => ((f * 15) % 1 < 0.06 ? ['rope', 1, 1] : ['canvas', 2.5 + 0.5 * Math.sin(f * 60), 2]));
+  // Her topsail, drawing: a belly of canvas from the yard above down to the ends of the lower one.
+  const head = 31.5 + lift;
+  const foot = yard + 1.1;
+  const per = m.grain(at, KEEL + 8);
+  for (let v = 0; v <= 1; v += 0.75 / (per * 15)) {
+    const half = 6.4 + 3.6 * v;
+    for (let u = -1; u <= 1; u += 0.8 / (per * half)) {
+      const arch = 1.3 * (1 - u * u) * v ** 3; // its foot, cut in a hollow
+      const y = head + (foot - head) * v + arch;
+      const belly = 2.6 * Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.08)) * (1 - 0.6 * u * u);
+      const cloth = (((u + 1) * 8) % 1) < 0.05;
+      const reef = [0.16, 0.3, 0.44].some((r) => Math.abs(v - r) < 0.005);
+      const lit = 3.4 + 0.9 * Math.cos(v * 3) + 0.8 * u - (cloth || reef ? 0.9 : 0) - (v > 0.985 ? 1.2 : 0);
+      m.dot(at + 1.2 + belly, KEEL + u * half, y, 'canvas', lit);
+    }
+  }
+  m.round([at + 1, KEEL - 7.2, head + 0.2], [at + 1, KEEL + 7.2, head + 0.2], (f) => 0.24 - 0.12 * Math.abs(2 * f - 1), () => ['black', 2.2, 2.2]);
+  for (const e of [-1, 1]) {
+    m.line([at + 1, KEEL + e * 10.8, yard], [at, KEEL, top + 3], 'rope', 0.8); // its lifts
+    m.line([at + 1, KEEL + e * 10.8, yard], [at - 11, KEEL + e * 2, 9 + lift], 'rope', 0.8); // and braces
+  }
+}
+
+/** Her head: the bowsprit steeved up over the water, its stays, and the rail and gilded figure beneath it. */
+function buildHead(m) {
+  const lift = sheer(STEM);
+  m.round([STEM - 2, KEEL, 6 + lift], [STEM + 15, KEEL, 13 + lift], (f) => 0.5 - 0.3 * f, () => ['ochre', 2.4, 2.3]);
+  m.round([STEM - 0.6, KEEL, 2 + lift], [STEM + 3, KEEL, 5.6 + lift], () => 0.35, () => ['black', 1.4, 2]);
+  m.round([STEM + 2.6, KEEL + 0.1, 4.4 + lift], [STEM + 3.4, KEEL + 0.1, 6.4 + lift], (f) => 0.5 - 0.15 * f, () => ['gold', 1.7, 1.8]);
+  const mast = [MASTS[1], KEEL];
+  for (const [y, far] of [[17, 8], [29, 14], [36, 15]]) m.line([...mast, y + lift], [STEM + far, KEEL, 6 + lift + (far + 2) * 0.41], 'rope', 1.2);
+}
+
+/** The hands at her rail, seen over the hammocks: `[s, coat, hat]`. */
+function buildHands(m) {
+  for (const [s, coat, hat] of [[3.6, 'blue', 1], [7.1, 'red', 0], [8.6, 'canvas', 0], [16.2, 'canvas', 0], [19.4, 'blue', 0]]) {
+    const o = sideAt(s, 7.6) - 0.9;
+    const y = 7.9 + sheer(s);
+    const per = m.grain(s, o);
+    for (let a = -0.36; a <= 0.36; a += 0.6 / per) {
+      for (let b = 0; b <= 1.25; b += 0.6 / per) {
+        if (b < 0.66) m.dot(s + a, o, y + b, coat, (coat === 'canvas' ? 3.4 : 2) + a * 2);
+        else if (b < 1.02) { if (Math.abs(a) < 0.17) m.dot(s + a, o, y + b, 'man', 2 + a * 5); }
+        else if (Math.abs(a) < (hat ? 0.36 - (b - 1.02) * 0.6 : 0.2)) m.dot(s + a, o, y + b, hat && b < 1.08 ? 'gold' : hat ? 'black' : 'wood', hat ? 1.4 : 1);
+      }
+    }
+  }
+}
+
+// --------------------------------------------------------------- the picture
+
+/** The start screen's picture, on its own canvas behind the start screen. */
 export class TitleScene {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.time = 0;
     this.wait = 0;
-    this.logo = true; // the name across the sky; not behind the other screens
+    this.shown = true; // the muster page covers it
     this.still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     this.w = this.h = 0;
   }
@@ -337,7 +389,6 @@ export class TitleScene {
     const h = Math.ceil(vh / scale);
     this.canvas.style.width = `${w * scale}px`;
     this.canvas.style.height = `${h * scale}px`;
-    document.documentElement.style.setProperty('--art', `${scale}px`); // the buttons' pixels match
     if (w === this.w && h === this.h) return;
     this.w = this.canvas.width = w;
     this.h = this.canvas.height = h;
@@ -345,150 +396,138 @@ export class TitleScene {
     this.wait = 0;
   }
 
-  /** Show or take down the name across the sky. */
-  setLogo(on) {
-    this.logo = on;
+  /** The start screen is up (`on`), or a page has covered it and nothing need be drawn. */
+  show(on) {
+    this.shown = on;
     this.wait = 0;
   }
 
-  /** Paint the sheets and work out the sea's colours, for this size. */
+  /** Paint everything that keeps still, for this size. */
   #paint() {
     this.stale = false;
     const { w, h } = this;
     const tall = h > w;
-    this.horizon = Math.round(h * (tall ? 0.575 : 0.6));
-    const hz = this.horizon;
-    // The great ship to the left of a wide picture, the name and the buttons in the clear beside her masts; filling a narrow one.
-    this.ship = { x: Math.round(tall ? Math.max(10, (w - 164) / 2) : Math.max(32, w * 0.5 - 134)), y: hz + Math.round(tall ? 22 : 18) };
-    this.middle = Math.round(tall ? w / 2 : clamp(this.ship.x + 198, w / 2, w - 86));
-    document.documentElement.style.setProperty('--title-x', `${((this.middle - w / 2) * parseFloat(this.canvas.style.width)) / w}px`);
-    this.moon = { x: this.ship.x + 74, y: hz - Math.round(tall ? 74 : 62), r: 22 };
-    this.far = { x: Math.round(tall ? w + 8 : Math.min(w - 26, w * 0.88)), y: hz + 4 };
+    const horizon = this.horizon = Math.round(h * (tall ? 0.6 : 0.62));
+    const f = tall ? Math.min(h * 0.47, w * 0.78) : h * 0.72;
+    this.view = { cx: tall ? w * 0.5 : w * 0.44, horizon, f };
+    // The name over her on a tall screen, in the clear sky to the right of her on a wide one.
+    this.middle = Math.round(tall ? w / 2 : Math.max(w / 2, w - 90));
 
-    const sky = new Sheet(w, h);
-    this.#paintSky(sky);
-    this.#paintIsle(sky);
-    const far = new Sheet(w, h);
-    paintFar(far, this.far.x, this.far.y);
-    const near = new Sheet(w, h);
-    paintShip(near, this.ship.x, this.ship.y);
-    this.layers = [{ px: near.px, y: this.ship.y, bob: 0 }, { px: far.px, y: this.far.y }, { px: sky.px, y: hz }];
+    this.sky = new Sheet(w, h);
+    for (let y = 0; y <= horizon; y++) for (let x = 0; x < w; x++) this.sky.px[y * w + x] = shade('sky', 6.4 * (y / horizon) ** 1.2 - 0.2, x, y);
+    this.clouds = new Sheet(w + 140, horizon + 1); // wider than the picture, and going round
+    this.#paintClouds(this.clouds);
+    this.land = new Sheet(w, h);
+    this.#paintIsle(this.land);
+    this.ship = new Sheet(w, h);
+    const m = new Model(this.ship, this.view);
+    buildSide(m);
+    buildGuns(m);
+    for (const at of MASTS) buildMast(m, at);
+    buildHead(m);
+    buildHands(m);
+    this.#layWater(m);
 
-    // The colours, and each as the sea gives it back: sunk toward the deep the nearer it lies, a ripple's face lighter or darker.
     this.tints = Uint32Array.from(TINTS, (c) => (c ? pack(rgb(c)) : 0));
-    const [off, close] = DEEP.map(rgb);
-    this.sea = Array.from({ length: DEPTHS * FACES }, (_, k) => {
-      const d = Math.floor(k / FACES) / (DEPTHS - 1);
-      const face = (k % FACES) - 1;
-      const deep = mix(off, close, d);
-      return Uint32Array.from(TINTS, (c) => {
-        if (!c) return 0;
-        const v = mix(rgb(c), deep, 0.3 + 0.3 * d + (face < 0 ? 0.24 : face > 0 ? -0.1 : 0));
-        return pack(face > 0 ? mix(v, [255, 235, 215], 0.07) : v);
-      });
-    });
-    this.glints = GLINT.map((c) => pack(rgb(c)));
+    const water = rgb(COLOURS.sea[1]);
+    this.sunk = Uint32Array.from(TINTS, (c) => (c ? pack(rgb(c).map((v, i) => v + (water[i] - v) * 0.52)) : 0)); // as the sea gives it back
     this.image = this.ctx.createImageData(w, h);
     this.out = new Uint32Array(this.image.data.buffer);
-    this.live = new Uint8Array(w * h);
     this.#paintLogo();
   }
 
-  /** The sky in dithered bands, brighter about the moon, with stars overhead, the disc itself, and streaks of cloud lit from it. */
-  #paintSky(s) {
-    const { w, h, moon, horizon: hz } = this;
-    const { sky, disc, star, cloud } = PAL;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const f = Math.min(1, y / hz);
-        const near = Math.hypot(x - moon.x, y - moon.y);
-        const v = 7.2 * f ** 1.5 + 4.2 * Math.exp(-((near / 40) ** 2));
-        s.px[y * w + x] = sky + clamp(Math.floor(v + dither(x, y) * 0.9), 0, 11);
-      }
-    }
-    this.stars = [];
-    for (let i = 0; i < (w * hz) / 230; i++) {
-      const x = Math.floor(chance(i, 1) * w);
-      const y = Math.floor(chance(i, 2) ** 1.5 * hz * 0.8);
-      if (Math.hypot(x - moon.x, y - moon.y) < moon.r + 8) continue;
-      s.dot(x, y, star + (chance(i, 3) > 0.7 ? 1 : 0));
-      if (chance(i, 4) > 0.75) this.stars.push([x, y, i]);
-    }
-    for (let y = -moon.r; y <= moon.r; y++) {
-      for (let x = -moon.r; x <= moon.r; x++) {
-        if (x * x + y * y > (moon.r + 0.3) ** 2 || moon.y + y > hz) continue;
-        let v = 0.35 + (Math.hypot(x, y) / moon.r) ** 3;
-        for (const [a, b, r] of [[-7, -5, 7], [4, -9, 5], [7, 3, 6], [-4, 8, 5], [-12, 4, 4], [1, -1, 3]]) if (Math.hypot(x - a, (y - b) * 1.15) < r) v += 1.1;
-        s.dot(moon.x + x, moon.y + y, disc + clamp(Math.floor(v + dither(x + 64, y + 64)), 0, 3));
-      }
-    }
-    // Clouds: long banks, their tops alight and their feet in shadow.
-    const tall = h > w;
-    const banks = tall
-      ? [[0.16, 0.42, 70, 11], [0.95, 0.5, 80, 12], [0.02, 0.66, 60, 8], [0.72, 0.7, 60, 5], [0.98, 0.8, 70, 7], [0.4, 0.86, 50, 3], [0.6, 0.12, 60, 5]]
-      : [[0.06, 0.36, 100, 13], [0.86, 0.3, 120, 14], [0.02, 0.62, 80, 9], [0.7, 0.55, 80, 6], [0.95, 0.68, 90, 8], [0.62, 0.8, 70, 4], [0.45, 0.14, 90, 5]];
-    banks.forEach(([fx, fy, long, deep], n) => {
+  /** Fair weather clouds: heaps of round puffs on flat feet, white in the sun and blue-grey beneath, smaller toward the horizon. */
+  #paintClouds(s) {
+    const { w, h } = s;
+    const heaps = [[0.1, 0.34, 84, 30], [0.5, 0.2, 60, 18], [0.8, 0.42, 96, 34], [0.33, 0.66, 56, 15], [0.62, 0.74, 70, 16], [0.97, 0.7, 48, 12], [0.12, 0.84, 50, 8], [0.45, 0.9, 60, 7], [0.82, 0.9, 64, 8]];
+    heaps.forEach(([fx, fy, long, tall], n) => {
+      const foot = Math.round(fy * h);
       const cx = fx * w;
-      const foot = Math.round(fy * hz);
-      // Heaped in round puffs, the biggest toward the middle, on a flat foot that trails away in wisps.
       const puffs = [];
-      for (let k = 0; k < long / 7; k++) {
-        const at = (chance(k, n + 40) - 0.5) * long * 0.86;
-        puffs.push([at, deep * (0.3 + 0.75 * chance(k, n + 60)) * (1 - ((2 * at) / long) ** 2)]);
+      const many = Math.round(6 + long / 6);
+      for (let k = 0; k < many; k++) {
+        const u = (k + 0.5) / many * 2 - 1;
+        const r = tall * (0.24 + 0.2 * chance(k, n + 9)) * (1 - 0.45 * u * u);
+        const rise = (tall - r * 1.6) * (1 - Math.abs(u) ** 1.6) * (0.35 + 0.65 * chance(k, n + 31));
+        puffs.push([cx + u * (long / 2 - r * 0.6), foot - rise - r * 0.4, r]);
       }
-      for (let i = -long / 2; i < long / 2; i++) {
-        const u = (2 * i) / long;
-        const up = puffs.reduce((m, [at, r]) => (Math.abs(i - at) < r * 1.5 ? Math.max(m, Math.sqrt(r * r - ((i - at) / 1.5) ** 2)) : m), 1.2 * (1 - u * u));
-        const down = deep * 0.22 * (1 - Math.abs(u)) * (1 + Math.sin(i * 0.16 + n * 3));
-        const x = Math.round(cx + i);
-        const lit = clamp(1.4 - Math.abs(x - moon.x) / 130, 0, 1.2);
-        for (let j = -Math.round(up); j <= down; j++) {
-          if (up < 0.6 && j < 0) continue;
-          const g = (j + up) / (up + down + 0.01);
-          const v = (1 - g) * 3 + lit * 1.3 - 0.4;
-          s.dot(x, foot + j, cloud + clamp(Math.floor(v + dither(x, foot + j)), 0, 4));
+      for (let y = foot - tall - 3; y <= foot; y++) {
+        for (let x = Math.floor(cx - long / 2 - 4); x <= cx + long / 2 + 4; x++) {
+          let best = -1;
+          for (const [px, py, r] of puffs) {
+            const dx = (x - px) / r;
+            const dy = (y - py) / r;
+            const q = dx * dx + dy * dy;
+            if (q > 1) continue;
+            // Each puff is a ball in the sun, from above and to the right.
+            const v = 0.5 * dx - 0.75 * dy + 0.45 * Math.sqrt(1 - q);
+            best = Math.max(best, 0.5 + 0.5 * v);
+          }
+          if (best < 0) continue;
+          const low = clamp((y - (foot - tall * 0.34)) / (tall * 0.34), 0, 1);
+          s.dot(((x % w) + w) % w, y, shade('cloud', 1.2 + best * 3.9 - low * 2.6, x, y));
         }
       }
     });
   }
 
-  /** The island off to the right, jungle on its hills, palms along its spit and a few lamps lit in the village; low land far off to the left. */
+  /** An island a few miles off beyond her bow, green to its beach, with hills in the haze behind it. */
   #paintIsle(s) {
-    const { w, h, moon, horizon: hz } = this;
-    const { isle, lamp } = PAL;
-    const tall = h > w;
-    const shape = (x, hills, seed) => hills.reduce((t, [at, wide, up]) => Math.max(t, up * Math.exp(-(((x - at) / wide) ** 2))), 0)
-      + (Math.sin(x * 0.7 + seed) + Math.sin(x * 1.9 + seed)) * 0.6;
-    const land = (from, to, hills, seed, tone) => {
-      for (let x = from; x < to; x++) {
-        const up = shape(x, hills, seed);
-        if (up < 1) continue;
-        const slope = (shape(x + 1, hills, seed) - shape(x - 1, hills, seed)) * (x > moon.x ? 1 : -1);
-        for (let j = 0; j <= up; j++) {
-          const edge = up - j < 1.4 && slope > -0.4;
-          const v = tone + (slope > 0 ? 0.5 : 0) + (up - j < up * 0.3 ? 0.3 : 0);
-          s.dot(x, hz - j, edge ? isle + 3 : isle + clamp(Math.floor(v + dither(x, j) * 0.7), 0, 2));
-        }
+    const { w, horizon: hz } = this;
+    const { x } = new Model(s, this.view).see(26, 0, 3);
+    const hill = (at, list) => list.reduce((t, [c, wide, up]) => Math.max(t, up * Math.exp(-(((at - c) / wide) ** 2))), 0);
+    const room = w - x;
+    const back = [[x + room * 0.5, 26, 11], [x + room * 1.02, 22, 15], [x - 20, 40, 9]];
+    const front = [[x + room * 0.62, 15, 19], [x + room * 0.86, 12, 12], [x + room * 0.4, 10, 8]];
+    for (let i = Math.round(x - 40); i < w; i++) {
+      const up = hill(i, back) + Math.sin(i * 0.31) * 0.7;
+      for (let j = 0; j < up; j++) s.dot(i, hz - j, shade('haze', 0.4 + (hill(i + 1, back) < hill(i - 1, back) ? 1.3 : 0.3), i, j));
+    }
+    for (let i = Math.round(x); i < w; i++) {
+      const up = hill(i, front) + (Math.sin(i * 0.9) + Math.sin(i * 0.37)) * 0.6;
+      if (up < 1.2) continue;
+      const slope = hill(i - 1, front) - hill(i + 1, front); // the right-hand slopes face the sun
+      for (let j = 0; j <= up; j++) {
+        const crown = chance(i >> 1, j >> 1) * 1.1;
+        s.dot(i, hz - j, j < 1.5 ? PAL.sand + (j ? 1 : 0) : shade('isle', 1.4 + slope * 1.6 + crown + (up - j < 1.5 ? 0.8 : 0), i, j));
       }
-      // The jungle: round crowns, lit on their shoulders, the lower over the higher.
-      for (let k = 0, n = (to - from) * 1.6; k < n; k++) {
-        const x = Math.round(from + chance(k, seed + 70) * (to - from));
-        const up = shape(x, hills, seed);
-        const j = Math.round((1 - k / n) * up * 0.92);
-        if (j < 2 || up < 4) continue;
-        const r = up > 14 ? 2 : 1;
-        for (let i = -r; i <= r; i++) for (let q = 0; q <= r; q++) if (Math.abs(i) + q <= r + 0.5) s.dot(x + i, hz - j + r - q, isle + (q >= r - (Math.abs(i) >> 1) ? 2 : q ? 1 : 0));
+    }
+    // A few palms along its beach.
+    for (const [f, tall, lean] of [[0.3, 7, 2], [0.36, 9, -2], [0.98, 8, -2]]) {
+      const px = x + room * f;
+      if (hill(px, front) < 1.2) continue;
+      for (let i = 0; i <= tall; i++) s.dot(px + lean * (i / tall) ** 2, hz - 1 - i, PAL.wood + 2);
+      for (const [a, b] of [[-3, 1], [-2, 0], [-1, -1], [0, -1], [1, -1], [2, 0], [3, 1], [-3, 2], [3, 2], [1, 0], [-1, 0]]) s.dot(px + lean + a, hz - 1 - tall + b, PAL.isle + (b < 0 ? 2 : 0));
+    }
+  }
+
+  /**
+   * What each pixel of water needs to be drawn from: how far off it is, and what of her side the eye sees in it if it lay
+   * flat (`mirror`, a palette number, or 0 where it holds only sky), and how near her side it washes (`wash`, metres).
+   */
+  #layWater(m) {
+    const { w, h, horizon: hz } = this;
+    const { cx, f } = this.view;
+    this.mirror = new Uint8Array(w * h);
+    this.wash = new Float32Array(w * h).fill(99);
+    const D = LIE.off * DIR[1] + LIE.ahead * DIR[0]; // the eye's distance from the plane of her side
+    for (let y = hz + 1; y < h; y++) {
+      const Z = (f * LIE.eye) / (y - hz);
+      for (let x = 0; x < w; x++) {
+        const X = ((x - cx) * Z) / f;
+        const o = (X + LIE.off) * DIR[1] - (Z - LIE.ahead) * DIR[0];
+        const s = (X + LIE.off) * DIR[0] + (Z - LIE.ahead) * DIR[1];
+        const i = y * w + x;
+        if (s < STEM) this.wash[i] = o - sideAt(s, 0);
+        if (o >= D || o < sideAt(s, 0)) continue;
+        // The sight line, thrown up off the water, climbs to her side as it fell to the water.
+        const share = o / (D - o);
+        const up = LIE.eye * share;
+        const along = s + share * s;
+        if (along > STEM - 5 || up > 8.4) continue;
+        const [name, v] = up > 7.6 ? ['canvas', 2] : paintAt(along, up, false);
+        this.mirror[i] = shade(name, v - 0.6, x, y);
       }
-    };
-    land(0, w, tall ? [[2, 16, 9]] : [[8, 34, 11], [46, 20, 5]], 4, 1.2);
-    const x0 = w - (tall ? 44 : 78);
-    land(Math.round(x0 - 30), w, tall ? [[w - 2, 18, 30], [w - 24, 12, 9]] : [[w - 14, 30, 40], [w - 52, 22, 18], [w - 84, 14, 5]], 1, 0.2);
-    for (const [i, up, lean] of tall ? [[26, 12, -4], [33, 9, 3]] : [[-8, 16, -6], [-1, 11, 4], [8, 14, -4], [20, 10, 3]]) paintPalm(s, x0 + i, hz - 1, up, lean, isle + 4);
-    this.lamps = [];
-    for (const [i, j] of tall ? [[18, 3], [24, 5], [31, 3], [37, 8]] : [[24, 3], [31, 5], [38, 3], [47, 6], [58, 4], [64, 10]]) {
-      s.box(x0 + i - 1, hz - j - 1, 3, 1, isle + 4);
-      s.dot(x0 + i, hz - j, lamp + 1);
-      this.lamps.push([x0 + i, hz - j]);
     }
   }
 
@@ -506,8 +545,8 @@ export class TitleScene {
     const on = new Set(text.dots.map(([x, y, n]) => (y + arch(n)) * 1000 + x));
     const has = (x, y) => on.has(y * 1000 + x);
     const all = text.dots.map(([x, y, n]) => [x, y + arch(n), y]);
-    for (const [x, y] of all) for (let j = 1; j <= 3; j++) for (let i = -1; i <= 1; i++) put(x0 + x + i, y0 + y + j + 1, '#1d0b24');
-    for (const [x, y] of all) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) put(x0 + x + i, y0 + y + j, '#3d1424');
+    for (const [x, y] of all) for (let j = 1; j <= 3; j++) for (let i = -2; i <= 2; i++) put(x0 + x + i, y0 + y + j + 1, '#14243f');
+    for (const [x, y] of all) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.abs(i) + Math.abs(j) < 4) put(x0 + x + i, y0 + y + j, '#1c3158');
     const gild = ['#fff8cf', '#ffeb8c', '#ffd84a', '#ffbf2e', '#f79a22', '#e0701f', '#b84a24'];
     for (const [x, y, row] of all) {
       let v = (row / 23) * 5.2 + dither(x, y) * 0.9;
@@ -517,204 +556,68 @@ export class TitleScene {
     }
     const mx = Math.round(this.middle - motto.w / 2);
     const my = y0 + 38;
-    for (const [x, y] of motto.dots) for (let j = -1; j <= 2; j++) for (let i = -1; i <= 1; i++) put(mx + x + i, my + y + j, '#2a1030');
-    for (const [x, y] of motto.dots) put(mx + x, my + y, y < 3 ? '#fff3c4' : '#ffcf7a');
+    for (const [x, y] of motto.dots) for (let j = -1; j <= 2; j++) for (let i = -1; i <= 1; i++) put(mx + x + i, my + y + j, '#1c3158');
+    for (const [x, y] of motto.dots) put(mx + x, my + y, '#fff8e0');
   }
 
   /** Time goes by: a new frame when it's due. */
   frame(dt) {
     this.time += dt;
     this.wait -= dt;
-    if (!this.w || this.wait > 0 || (this.still && !this.stale && this.drawn === this.#key())) return;
+    if (!this.w || !this.shown || this.wait > 0 || (this.still && !this.stale)) return;
     this.wait = 1 / FPS;
     if (this.stale) this.#paint();
-    this.drawn = this.#key();
-    this.#draw(Math.floor(this.time * FPS) / FPS);
+    this.#draw(this.still ? 0 : this.time);
   }
 
-  /** What the picture shows but for its motion, so a still one is painted only when that changes. */
-  #key() {
-    return `${this.w}x${this.h}:${this.logo}`;
-  }
-
-  /** Lay the sheets together at time `t`: the sky and ships, what moves on them, then the sea. */
+  /** Lay the sheets together at time `t`: sky, clouds, land and ship, then the sea. */
   #draw(t) {
-    const { w, h, out, tints, layers, horizon: hz, ship } = this;
-    const [near, far, sky] = layers;
-    near.bob = Math.sin(t * 0.3) > 0.35 ? 1 : 0; // she lifts to the swell, barely
-    const live = this.live;
-    live.fill(0);
-    this.#moving(t, near.bob);
-    for (let y = 0; y < ship.y; y++) {
+    const { w, h, out, tints, sky, clouds, land, ship, horizon: hz, lettering } = this;
+    const by = Math.floor(t * DRIFT);
+    for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        const j = i + near.bob * w;
-        const c = live[i] || near.px[j] || far.px[i] || (y <= hz ? sky.px[i] : 0);
-        if (c) out[i] = tints[c];
-        else if (y > hz) out[i] = 0;
+        const c = ship.px[i] || (y <= hz ? land.px[i] || clouds.px[y * clouds.w + (((x - by) % clouds.w) + clouds.w) % clouds.w] || sky.px[i] : 0);
+        out[i] = c ? tints[c] : 0;
       }
     }
-    this.#drawSea(t * SEA_PACE);
-    this.#sparkle(t * STAR_PACE);
-    if (this.logo) for (let i = 0; i < this.lettering.length; i++) if (this.lettering[i]) out[i] = this.lettering[i];
+    this.#drawSea(t);
+    for (let i = 0; i < lettering.length; i++) if (lettering[i]) out[i] = lettering[i];
     this.ctx.putImageData(this.image, 0, 0);
   }
 
-  /** Mark on the `live` sheet what stirs above the water: stars, lamps, her ensign and pennant. */
-  #moving(t, bob) {
-    const { w, h, ship } = this;
-    const { flag, star, lamp, hull } = PAL;
-    const live = this.live;
-    const put = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && x < w && y >= 0 && y < h) live[y * w + x] = c; };
-    for (const [x, y, i] of this.stars) {
-      const k = Math.sin(t * (1 + chance(i, 5) * 2) + i);
-      if (k > 0.75) put(x, y, star + 1);
-      if (k > 0.96) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put(x + a, y + b, star);
-    }
-    for (const [n, [x, y]] of this.lamps.entries()) put(x, y, lamp + (Math.sin(t * 5 + n * 2.3) + Math.sin(t * 8.3 + n) > 1.1 ? 2 : Math.sin(t * 2 + n) > 0 ? 0 : 1));
-    const X = ship.x;
-    const Y = ship.y - bob;
-    // The ensign on its staff, hanging half out in the last of the breeze.
-    for (let i = 0; i <= 20; i++) put(X - 5 - i * 0.35, Y - 32 - i, hull + 2);
-    for (let i = 0; i < 17; i++) {
-      const wave = Math.sin(i * 0.55 - t * 3.2) * (0.4 + i * 0.07);
-      for (let j = 0; j < 11; j++) {
-        const canton = i < 7 && j < 6;
-        const c = canton ? (i === 3 || j === 2 || j === 3 ? flag + 3 : flag + 2) : Math.cos(i * 0.55 - t * 3.2) > 0.2 ? flag + 1 : flag;
-        put(X - 13 - i + (j * 0.35 | 0), Y - 52 + j + i * 0.28 + wave, c);
-      }
-    }
-    // The admiral's long pennant from her main truck, gold at the edges.
-    for (let i = 0; i < 30; i++) {
-      const y = Y - 111 + i * 0.16 + Math.sin(i * 0.33 - t * 3.6) * (0.5 + i * 0.05);
-      const wide = i > 24 ? 1 : i > 12 ? 2 : 3;
-      for (let j = 0; j < wide; j++) put(X + 56 - i, y + j, i < 5 ? flag + 2 : j === 0 && i % 3 ? lamp + 1 : Math.cos(i * 0.33 - t * 3.6) > 0 ? flag + 1 : flag);
-    }
-  }
-
   /**
-   * The sea at time `t`, a pixel at a time: what stands above it, upside
-   * down about its own waterline, thrown to and fro by the ripples (long and
-   * thin by the horizon, broader close to), then the light's path across it.
+   * The sea at time `t`: a light swell running in, each wave darker on its face and paler on its back, more finely
+   * drawn the further off, her side broken up in it close by, and a line of foam where it laps her.
    */
   #drawSea(t) {
-    const { w, h, out, sea, layers, horizon: hz, moon, glints, ship, live } = this;
-    const [near, far, sky] = layers;
-    const depth = h - hz;
-    const lift = hz / depth; // the whole sky fits in the sea below it
+    const { w, h, out, tints, sunk, ship, mirror, wash, horizon: hz } = this;
+    const { cx, f } = this.view;
     for (let y = hz + 1; y < h; y++) {
-      const d = y - hz;
-      const f = d / depth;
-      const row = Math.floor(d < 24 ? d : 24 + (d - 24) / 2); // ripples a pixel deep far off, two close to
-      const p1 = chance(row, 11) * 6.3;
-      const p2 = chance(row, 12) * 6.3;
-      const kx = (0.34 - 0.22 * f) * (0.75 + 0.5 * chance(row, 13));
-      const wide = 0.6 + 4.2 * f;
-      const speed = 1.1 + chance(row, 14) * 0.9;
-      const a1 = kx * TURN;
-      const b1 = (p1 + t * speed) * TURN;
-      const a2 = kx * 0.43 * TURN;
-      const b2 = -(p2 + t * speed * 0.6) * TURN;
-      const path = 9 + d * 0.42; // half the width of the light's path here
-      const dash = 3 + Math.floor(f * 5 + chance(row, 17) * 2);
-      const slip = Math.floor(chance(row, 15) * 40 + t * (chance(row, 16) - 0.5) * 3);
-      let last = null;
-      let bright = 0;
-      let twinkle = 0;
+      const Z = (f * LIE.eye) / (y - hz);
+      const near = clamp((y - hz) / (h - hz), 0, 1);
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        if (y < ship.y && out[i] && (near.px[i + near.bob * w] || far.px[i] || live[i])) continue; // a hull stands here, not the sea
-        const r1 = sine(x * a1 + b1);
-        const r2 = sine(x * a2 + b2);
-        const wave = r1 + r2;
-        const sx = clamp(x + Math.round(wave * wide * 0.5), 0, w - 1);
-        const sy = Math.round(r2 * (0.4 + 2.6 * f));
-        let c = 0;
-        let shaded = false;
-        if (y >= ship.y - 1) {
-          const m = 2 * ship.y - y - 1 + sy;
-          if (m >= 0 && m < ship.y) c = near.px[m * w + sx];
-          if (!c && m >= 0) { const q = live[m * w + sx]; if (q && m < hz - 20) c = q; }
-          shaded = c > 0;
+        if (ship.px[i]) continue;
+        const X = ((x - cx) * Z) / f;
+        // Three runs of waves across one another, in metres; far off, only the longest tells.
+        const a = Math.sin(X * 0.55 + Z * 1.1 + t * 0.9 + Math.sin(X * 0.23 + t * 0.2) * 1.4);
+        const b = Math.sin(X * 1.9 - Z * 2.3 + t * 1.4 + Math.sin(Z * 0.7) * 1.2);
+        const c = Math.sin(X * 0.9 + Z * 5.2 - t * 1.1 + Math.sin(X * 0.8) * 1.6);
+        const fine = clamp(1.5 - Z / 26, 0, 1);
+        const d = Math.sin(X * 4.3 + Z * 3.1 + t * 1.7 + a) * Math.sin(X * 1.3 - Z * 6.7 - t * 0.8 + b);
+        const v = a * 0.7 + (b * 0.5 + c * 0.7) * fine + d * 0.8 * clamp(1.6 - Z / 9, 0, 1);
+        const lap = wash[i];
+        if (lap < 0.2 + 0.14 * Math.sin(X * 2.1 + Z * 1.7 + t * 1.3) + 0.1 * b) {
+          out[i] = tints[PAL.foam + (lap < 0.12 ? 1 : 0)];
+          continue;
         }
-        if (!c && y >= far.y) {
-          const m = 2 * far.y - y - 1 + (sy >> 1);
-          if (m >= 0 && m < far.y) c = far.px[m * w + sx];
-        }
-        if (!c) c = sky.px[clamp(Math.round(hz - d * lift * 0.9 - 1 + sy), 0, hz) * w + sx];
-        const face = wave > 1.15 ? 2 : wave < -1.05 ? 0 : 1;
-        const deep = clamp(Math.floor(f * (DEPTHS - 1) + dither(x, y) * 0.95), 0, DEPTHS - 1);
-        out[i] = sea[deep * FACES + face][c];
-
-        // The light's path: dashes that wink on and off, thick down the middle, thin under her hull's reflection.
-        const cell = Math.floor((x + slip) / dash);
-        if (cell !== last) {
-          last = cell;
-          const off = (cell * dash + dash / 2 - slip - moon.x) / path;
-          bright = Math.exp(-off * off * 1.4) * 0.76 * (1 - 0.35 * f);
-          twinkle = 0.5 + 0.5 * Math.sin(t * (2 + 3 * chance(cell, row + 90)) + chance(cell, row) * 6.3);
-        }
-        const v = (shaded ? bright * 0.42 : bright + 0.05) - twinkle * 0.8 - 0.12;
-        if (v > 0) {
-          // Each dash tapers: shorter on the ripple's lower edge, its ends a shade duller.
-          const end = (x + slip) - cell * dash;
-          const tip = Math.min(end, dash - 1 - end);
-          const under = d >= 24 && (d - 24) % 2 === 1;
-          if (under && tip < 1) continue;
-          out[i] = glints[clamp(Math.floor(v * 6 + 0.4) - (tip < 1 || under ? 1 : 0), 0, 3)];
-        }
+        // Her side, seen where a wave lies flat enough, thrown sideways by the ripples.
+        const m = mirror[y * w + clamp(x + Math.round(v * (1 + 3 * near)), 0, w - 1)];
+        if (m && v > -0.5 && v < 0.6) { out[i] = sunk[m]; continue; }
+        const base = m ? 1.5 : 4.1 - 2 * Math.sqrt(near);
+        out[i] = tints[shade('sea', base + v * (0.6 + 0.6 * near), x, y)];
       }
     }
   }
-
-  /** Stars of light flashing off the water: a point, a cross, a long cross, and out. */
-  #sparkle(t) {
-    const { w, h, out, horizon: hz, moon, glints } = this;
-    const depth = h - hz;
-    const put = (x, y, c) => { if (x >= 0 && x < w && y > hz && y < h) out[y * w + x] = c; };
-    const many = Math.round((w * depth) / 900);
-    for (let i = 0; i < many; i++) {
-      const life = 1.1 + chance(i, 21) * 1.6;
-      const turn = Math.floor(t / life + chance(i, 22));
-      const at = (t / life + chance(i, 22) - turn) * life;
-      const k = Math.floor(at * FPS);
-      if (k > 6) continue;
-      const f = chance(i * 7 + turn, 23) ** 1.3;
-      const y = Math.round(hz + 3 + f * (depth - 6));
-      const spread = i % 3 ? 14 + f * depth * 0.6 : w;
-      const x = Math.round(moon.x + (chance(i * 5 + turn, 24) - 0.5) * 2 * spread);
-      const arm = [0, 1, 2, 3, 2, 1, 0][k] * (f > 0.3 ? 1 : 0.6);
-      put(x, y, glints[3]);
-      for (let j = 1; j <= arm; j++) {
-        const c = j === Math.floor(arm) ? glints[1] : glints[2];
-        put(x + j, y, c);
-        put(x - j, y, c);
-        if (j < arm || arm < 2) { put(x, y + j, c); put(x, y - j, c); }
-      }
-    }
-  }
-}
-
-/** A start screen button's face: its words in gold on a ship's plank, nailed at the ends, `wide` pixels of art (or as wide as its words need). */
-export function paintPlank(canvas, words, wide = 0) {
-  const text = smallText(words);
-  const w = canvas.width = Math.max(wide, text.w + 20);
-  const h = canvas.height = 24;
-  const ctx = canvas.getContext('2d');
-  const box = (x, y, a, b, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, a, b); };
-  const { wood, gold } = DAY;
-  box(1, 0, w - 2, h, '#1d0b24');
-  box(0, 1, w, h - 2, '#1d0b24');
-  box(1, 1, w - 2, h - 4, wood[2]);
-  box(1, 1, w - 2, 1, wood[5]);
-  box(1, 2, w - 2, 1, wood[3]);
-  box(1, h - 5, w - 2, 2, wood[1]);
-  box(1, h - 3, w - 2, 2, wood[0]);
-  // The grain: short strokes, lighter and darker, always the same for the same words.
-  for (let i = 0; i < w / 5; i++) box(2 + Math.floor(chance(i, w) * (w - 14)), 4 + Math.floor(chance(i, 31) * (h - 11)), 3 + Math.floor(chance(i, 32) * 8), 1, chance(i, 33) > 0.5 ? wood[1] : wood[3]);
-  for (const x of [3, w - 5]) for (const y of [4, h - 8]) { box(x, y, 2, 2, gold[0]); box(x, y, 1, 1, gold[3]); }
-  const x0 = Math.round((w - text.w) / 2);
-  const y0 = 7;
-  for (const [x, y] of text.dots) box(x0 + x - 1, y0 + y - 1, 3, 4, '#3a160f');
-  for (const [x, y] of text.dots) box(x0 + x, y0 + y, 1, 1, y < 2 ? gold[3] : y < 5 ? gold[2] : gold[1]);
 }

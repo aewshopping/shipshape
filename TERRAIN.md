@@ -72,7 +72,7 @@ pixels (5.5 a world unit), crisp, and stamped over the ground. They aren't stret
   more than `SEEN` (0.3) of the bottom's own colour, so it reads as pale sea-green water, never as beach: a shoal
   with no land must not look like a sandbank above water. Deep water is left clear, so
   the game's own sea, with its patches and swell, shows through. Each band still means a depth: the steps fall at
-  the three draughts (`DRAUGHT`), so each line on the bank is where a class of ship takes the ground. While a
+  the three draughts (`DRAUGHT`), so each line on the bank is where a class of ship takes the ground. There is only one kind of sand (the owner's choice: no mud, no wet and dry): whatever it looks like, a ship on it is stuck fast. While a
   captain plots, the line for the ship in hand is also drawn over it, a faint dashed gold (`drawSoundings`), a chart's
   pencilled sounding rather than pixel art.
 * **The surf** is a thin broken line of white dashes running up the beach and drawing back, with a paler line

@@ -14,7 +14,9 @@ code is expected to match it.
   * No tiny text: 15–16 px is the floor for anything a player reads, and buttons are finger-sized (about 44 px or more).
   * Screen space is precious. Prefer reusing an existing panel or button over adding chrome, and check that new
     UI doesn't cover the ships, the course ring or other controls at both sizes. The start screen (its picture
-    and **Start**: no instructions) must still fit a 360×640 screen; the Muster screen may scroll.
+    and **Start**: no instructions) must still fit a 360×640 screen; the muster page may scroll.
+  * **`GUIDES/interface-design.md` says how the pages look and behave** (nothing moves as a choice is made, every answer on
+    show, rows on the page and never cards, no wood or other fancy dress). Read it before making or changing a screen.
 * **Both sides play by the same rules, from the same shipyard.** Any ship either side brings is built by the same
   `shipyard.js` from the same hulls and choices, and every rule reads her stats and deck plan, never a frigate's
   constants. Any new mechanic applies to both, and the enemy AI (`ai.js`) should know how to use it (or at least
@@ -38,7 +40,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -159,10 +161,13 @@ code is expected to match it.
   `Combat.#fate` turns into `revived` (with `wounds`) and `overboard` events (a splash, in `game.js`). The crew
   sheet has a row for each look and number of wounds: one wooden leg, then two (`pegRows`).
 * **Crew orders.** `board.duties` is the captain's order of duties (`DUTIES` in `config.js` is the default; the
-  AI re-orders it each turn in `planDuties`, leaks up when holed and above the guns when sinking, `AI_DUTIES`).
+  AI re-orders it each turn in `planDuties`, carpenters up when holed and above the guns when sinking, `AI_DUTIES`).
+  **Carpenters** (`carpenters`) are one duty for all that's to be mended, done in the order of `CARPENTRY` (the wheel, pumps, leaks,
+  masts and sails, deck; `carpentry(work)` in `#assign` gives the rank), each work with its own number of men still. **Marines**
+  (`marines`) are both the `board` and the `repel` slots, as her orders have it; `muskets` are called Sharpshooters on the screen.
   `#assign` ranks each job by its duty's place in that list plus a fraction within the duty; once she's
-  about to founder, the pumps, leaks and pump repairs jump to the head, keeping their order, except that boarding and
-  repelling stay above them if the captain put them there (`#foundering`; the firefighters never do: full of water, she burns slowly). Posts held by men fighting (`held`) count
+  about to founder, the pumps and the carpenters jump to the head, keeping their order (but only for the wheel, pumps and
+  leaks: sails and deck stay where the duty was, `later`), except that the helm and marines stay above them if the captain put them there (`#foundering`; the firefighters never do: full of water, she burns slowly). Posts held by men fighting (`held`) count
   as filled, so the hands left over go to the next job, not idle. A leak takes
   `HOLD.leakCrew` carpenters, the second only after every leak has one. The last duty, `idlers`, offers a place in
   the waist (`idleSpot`, job `idle`) to every hand, so it soaks up all that are left when its turn comes: moved up,
@@ -176,21 +181,24 @@ code is expected to match it.
 * **The condition panel** (`deckView.js`) shows the ship on show on one side's card (`deck.team`; no tabs: another
   card turns it), headed by her name, her kind (`classOf`, `setNames`), her speed in knots (`knotsOf`, `KNOT`), between two
   arrows that step through the ships of the side on show (`onStep`, `game.#stepShip`; it
-  takes yours in hand, and never moves the camera), and is kept simple: four gauges drawn in the page, not on a canvas (the hold's tank with the level at
+  takes yours in hand, and never moves the camera), and is kept simple: gauges drawn in the page, not on a canvas (the hold's tank with the level at
   her last sailing, `game.waterMarks`, and a single bar of leaks against pumps, a block for each open leak from the
-  left and each manned pump from the right, `#flow`; hands with her striking mark; a bar a mast; across the panel above them a tile a gun, all one size, `#guns`, laid out on
+  left and each manned pump from the right, `#flow`, and under them her deck, `#fire`: charred, alight and sound, with a mark at the
+  share that blows her up, `FIRE.magazine`, which stands still while the fire comes to it, the three bars all of a length; hands with her striking mark; a bar a mast, `#masts`, its outline her share of the sail as rigged
+  (`area`) and its fill what draws, bow to the right as the guns are, and a figure for the whole; across the panel above them a tile a gun, all one size, `#guns`, laid out on
   the outline of a ship (`HULL_OUTLINE`: any ship, not her own plan). Sister ships share a cached plan, so a tile finds
   its gun by its `id` on the ship now shown, never by the gun it was made with. Each shows its shot from
   `SHOT_ICONS`, a reload ring and the seconds from `board.loadLeft`, a red cross, `DISMOUNTED`, once dismounted, and
   on a ship whose orders the viewer can't see, `can` null, only what's in it, never her chosen shot: `UNKNOWN`, a question mark, while it loads), at
-  most one warning, the button to the crew orders (▲/▼ per duty, Reset), and the repairs under way (`#repairs`: a
+  most one warning, the button to the crew orders (▲/▼ per duty and a grip to drag it by, `#liftDuty`, `#carryDuty`, the list scrolling while it's held near either end, `#scrollCarrying`; Reset), and the repairs under way (`#repairs`: a
   tile each, a leak's picture, `LEAKS`, by the share of her hold it fills a turn, `LEAK_STEPS`, an `icons.js` picture or, for a fallen man the surgeons may still save, his standing `portrait` from
   `crewArt.js`, in a ring filled by `--f` like a gun's reload, its badge the seconds of work left, `workLeft` in `shipboard.js`
   at the summed fitness of the men at it; the panel scrolls). Tapping a duty's name unfolds the
   men at it (`#unfold`, `#men`, from `crewByDuty(ship)` in `boarding.js`: the very men the hands gauge counts,
   `homeHands`, each under the duty of his task, whether or not he has reached it, so the rows always add up to it;
   the grapples and a party going across, `EXTRA`, get unnumbered rows above the order while anyone is at them): his `portrait`, `c.name`, legs, `fitness`, `fightStrength`
-  (`boarding.js`, as if repelling at home) and `c.kills`. On a wide screen it floats in the middle of the sea between
+  (`boarding.js`, as if repelling at home), `c.kills` and `c.battles` (1 for now: a campaign will add to it). A ship
+  that's sunk shows her people on a raft in red (`adrift`, `raft.from`), and a tap on the raft opens her panel (`game.#raftOf`). On a wide screen it floats in the middle of the sea between
   the cards and the buttons, and the camera doesn't pad for it. `deck.orders.can(ship)` in `game.js` says who may see
   or change them (`'edit'` only for the planner, `'view'` for any other ship afloat, the enemy's too) and
   `deck.orders.own(ship)` whether they're the viewer's own side's, for the note under them. Turning to another ship or
@@ -291,14 +299,14 @@ code is expected to match it.
   tiles are buttons (`#tapGun`, `#asking`: the `.heave-ask` row, Yes or No; `deck.orders.heave`); `belayHeave` drops
   the order when she's commissioned as a prize. The AI heaves dismounted guns when it runs or closes to board unarmed.
 * **Jury masts** (`JURY` in `config.js`). A mast down for the first time (`!m.up && !m.jury`) hangs over her side
-  (`#wrecks`) until up to `JURY.crew` riggers (duty `rigging`, a partial group about her stump, `#juryRiggerSpot`,
+  (`#wrecks`) until up to `JURY.crew` riggers (carpenters' work, `sails`, a partial group about her stump, `#juryRiggerSpot`,
   ranked before mending canvas) give it `m.raiseWork` man-seconds (`#raise`, `m.raising`); then she's `up` again with
   `m.jury` set and fresh canvas, and a `jury` notice. A jury mast drives and steers her by `driveOf(m)`
   (`JURY.height` × `spread`, in `sailFrac` and `steerFrac`), so a one-masted hull makes about half her speed and
   turns about half as far in a turn at it (slower, she turns sharper, which offsets the worse steering); her yards spread `yardOf(m)`, for shot through the rigging, and `shipArt` draws
   her yard and canvas that much shorter, without braces or jib (`part.short`), and her wreck shorter if she falls.
-  The AI moves `rigging` above the idle guns while one waits and she has under `AI_DUTIES.juryBelow` of her canvas.
-* **Swabbers' other work** (duty `swabbers`, after `rigging`; the gun heavers above are swabbers too, but rank just
+  The AI moves `carpenters` above the idle guns while one waits and she has under `AI_DUTIES.juryBelow` of her canvas.
+* **Swabbers' other work** (duty `swabbers`; the gun heavers above are swabbers too, but rank just
   after the helm wherever the duty stands). A fallen jury mast hangs over her side (drawn by `#wrecks` until `m.cut`)
   until up to `CUT_AWAY.crew` swabbers (a partial group, `addSome`, at `#cutterSpot` along the rail it fell to) give
   it `m.cutWork` man-seconds (`#cutAway`, `m.cutting`); then `m.cut`, `board.overboard`++ (so `lightened` takes its
@@ -315,8 +323,8 @@ code is expected to match it.
   moment they're within `reach`, so nearly all their time goes in running), each slot made for a man already told off
   (`from`, the part of the deck he's on, `#whereabouts`), with no cap (the owner's choice): every hand the duties above can
   spare, however small the fire, told off the moment she catches; carpenters for charred squares and then scorched ones
-  (`blaze.worn`, work by how black each is, `char`; duty `deck`, target `isDeck`, `menders` at once, each man going on to the
-  nearest; `wrights` of them ranked with the helm while her burnt wheel stands on charred deck) and waiting places clear of it. Only firefighters
+  (`blaze.worn`, work by how black each is, `char`; carpenters' work, `deck`, target `isDeck`, `menders` at once, each man going on to the
+  nearest; `wrights` of them ranked with the mending of the wheel while her burnt wheel stands on charred deck) and waiting places clear of it. Only firefighters
   (`brave`) cross charred deck, at `careful` of a man's pace: her deck is cut into `patches` (sound) for everyone else and `stretches` (not
   alight, charred or not) for them, and one left out on charred deck comes back to the nearest sound square. Nobody
   crosses a burning one. Everyone walks by `blaze.via` (null, a
@@ -653,27 +661,27 @@ code is expected to match it.
   foe from what she did last turn (`foe.active`), never her plotted `command`, so it can plan after a captain unseen.
   Two players: `robot` is in `#snapshot`, and each side's lines are stashed like the other orders (`linesAtStart`,
   `linePlans`).
-* **Battle settings.** `game.settings` (`mode`, `'one'` or `'two'`, chosen at the head of the Muster screen; `names` of the admirals: `player`, `enemy` for a second player and
+* **Battle settings.** `game.settings` (`mode`, `'one'` or `'two'`, chosen at the head of the muster page; `names` of the admirals: `player`, `enemy` for a second player and
   `computer` for the French against the computer, by default Admiral Ashby, Amiral Duchesne and Amiral
   Bouillabaisse, `loadSettings` replacing the old defaults, `OLD_NAMES`; `ships`, each side's squadron, a design a ship, 1 to
   `SQUADRON_MAX` (16) a side and each side its own number, checked by `savedDesign`, named in `SHIP_NAMES` and chosen
-  in the shipyard screen, `picker.js` via `ui.showShips` and `game.#pickShips`, opened from the Muster screen: a
-  squadron's list, a row a ship, with − and + and **Make every ship**, and a ship's card; `weather`, `'day'` or
+  in the shipyard, `picker.js`, the page's Ships leaf: the squadron in a row that slides, + and − at its end, and the ship picked
+  out below, every hull's choices in the same rows; `weather`, `'day'` or
   `'night'`; `wind`, on or off; `terrain`, what lies about the battle (`'shoals'`, the default, open sea with the
   chart's shoals alone, `'island'` or `'islands'`, `KINDS` in `chart.js`, every one with the code's shoals, or
   `'deep'`, nothing at all and no chart, `TERRAINS` in `game.js`; the old `true` reads as `'island'` and the old
-  `false`, open sea from before there were shoals, as `'shoals'`; the Muster screen's terrain button turns through
-  them, its words in `SAYS`; `layLand` gives null where nothing found room);
-  and `chart`, the next battle's land, `{ code, kept }`, rolled afresh after each battle unless the player typed it) comes from the Muster for Battle
-  screen (`#muster`, `ui.showSettings`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
+  `false`, open sea from before there were shoals, as `'shoals'`; the page's words for them are `LANDS` in `muster.js`; `layLand` gives null where nothing found room);
+  and `chart`, the next battle's land, `{ code, kept }`, rolled afresh after each battle unless the player typed it) comes from the muster
+  page (`muster.js`, `#muster`, `ui.showMuster`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (her design's, `new Ship({ crew })`), so never use `CREW.count` for a ship: use
   `ship.complement`, and `board.sailHands`, which scales with it. `board.strikeAt` doesn't: it's `CREW.strikeFrac` of her
   type's crew as built (`stats.standardCrew`), and it's set against `muster(s).hands` (`boarding.js`, her side's in all the ships grappled with her; alone, `handsAtHome`: her side's men
   standing on her deck, and her own on a ship she's lashed to; never those in a boat or on another deck). Names are the players' own
   text: set them with `textContent`, never as markup. The battle report is `report.js` (`showReport`, a panel of
-  pictures, not sentences: each ship painted by her own view's `ShipArt`, bars, the `HEROES` with the most kills and men revived together, equals by name), shown what
-  `game.#report` gathers (`#verdict`, `#fateOf`, `dismounted`, the guns `#tellTurn` counts over the battle). New settings belong in
-  `game.settings` and that screen.
+  pictures, not sentences: each ship painted by her own view's `ShipArt`, bars, the `HEROES` with the most kills and men revived together, equals by name, with their `battles`), shown what
+  `game.#report` gathers (`#verdict`, `#fateOf`, `dismounted`, the guns `#tellTurn` counts over the battle). Before it's drawn up `#finish` has each deck's dead tended
+  (`Shipboard.tendFallen`: those not `gone` over the side nor tried already, half brought round with a wound more, prisoners if the deck is the enemy's). New settings belong in
+  `game.settings` and the muster page.
 * **Night** (`settings.weather`). Night is the day's art under a moonlit palette, not new art: `NIGHT` in
   `palette.js` is every ramp of `DAY` put through `moonlit` (greyed toward its brightness, tinted by `MOON`, the sea
   ramps darker by `DIM`), and `RAMPS` is the live set that every painter reads. `game.#light` calls `relight` at the
@@ -712,21 +720,22 @@ code is expected to match it.
   Once the battle is decided, `game.#sayVerdict` writes Victory!, Defeat or the winner's name under the row of cards
   (`ui.setVerdict`, `.meter-verdict`, no panel: outlined so it reads over the day's sea and the night's).
 * **The start screen** (`titleArt.js`, `TitleScene`, `game.scene`, on its own canvas `#title-scene`) is a picture of
-  its own, side on, nothing to do with the map's art: two ships at anchor off an island, always by moonlight
-  (the owner's choice, whatever the battle's weather). It's painted a pixel of art to a pixel of canvas, about `ACROSS` over
-  the screen's shorter side, and scaled up whole by the page (`--art`, CSS pixels to a pixel of art, which the Start
-  plank, `paintPlank`, uses too). `#paint` draws the sky and each ship once a size on `Sheet`s of palette
-  numbers (`PAL`, from `COLOURS`); each frame (`FPS`, 12 a second, about 2 ms; the sea on a slower clock of its own, `SEA_PACE`, `STAR_PACE`) `#draw` lays
-  them together with what stirs (`#moving`: flags, lamps, stars) and `#drawSea` makes the water from the same
-  sheets upside down about their waterlines, so anything added to them is reflected of itself. A wide screen has the
-  ship to the left and the name and Start clear of her masts (`middle`, `--title-x`), a tall one the name over her. It
-  stays behind the Muster screen and the shipyard without its name (`setLogo`), and while it shows (phase `'title'`) the
-  map isn't drawn. With reduced motion asked for, it holds still. `pixelFont.js` has its letters: small capitals, and
-  the six big ones that spell the name.
+  its own, nothing to do with the map's art: close under the side of a ship of the line on a fine day, her guns run out,
+  her side running away in perspective toward an island (the owner's choice: no sparkles on it, and always by day,
+  whatever the battle's weather). It's painted a pixel of art to a pixel of canvas, about `ACROSS` over
+  the screen's shorter side, and scaled up whole by the page. She's built in the round, in metres (`s` along her, `o` out
+  from her side, `y` up), by `buildSide`, `buildGuns`, `buildMast`, `buildHead` and `buildHands`, which throw specks on a
+  `Model` (a sheet with a depth for each pixel, seen from `LIE`), her paint worked out by `paintAt`. `#paint` does all
+  that once a size (about 0.1 s), with sky, clouds and island, on `Sheet`s of palette numbers (`PAL`, from `COLOURS`);
+  a frame (`FPS`, 8 a second, about 4 ms on a desktop) only shifts the clouds and works out the sea (`#drawSea`), with what `#layWater`
+  found of her side reflected in each pixel. The name stands over her on a tall screen, to the right on a wide one
+  (`middle`). The muster page covers it, and then (`show(false)`) it isn't drawn; while the phase is `'title'` the
+  map isn't either. With reduced motion asked for, it holds still. `pixelFont.js` has its letters. **Start** is a plain
+  button of the page (`.title-start`): no wood.
 * **Settings menu** (`#settings-menu`, `ui.toggleSettings`): the cogwheel's, over its button, a `.set-row` each for the sound and full
-  screen (hidden where there's no `document.fullscreenEnabled`), its state from `fullscreenchange`, as a gesture leaves it too. **To Battle!** turns full screen on
+  screen (hidden where there's no `document.fullscreenEnabled`), its state from `fullscreenchange`, as a gesture leaves it too. **To Battle** turns full screen on
   (`ui.setFullScreen`) where the main pointer is a finger (`pointer: coarse`), so a phone's back swipe doesn't leave the page. A new
-  setting that can change in mid-battle goes here; one that shapes the battle, on the Muster screen.
+  setting that can change in mid-battle goes here; one that shapes the battle, on the muster page.
 * **Watch speed.** `game.speed` (½, 1 or 2) scales the time step only while ships are moving (executing, ending, over).
   Planning always runs in real time. Its own button (`#btn-speed`, `ui.setSpeed`) sits between the telescope and
   **Set Sail**, which only shows the turn's progress while the ships sail (`setGo` with `sailing`). Against the computer
@@ -884,12 +893,12 @@ code is expected to match it.
   (`.ammo-btn.<kind>`), the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
   and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
 * **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES`,
-  `DUTY_NAMES` in `deckView.js` and `DUTY_ICONS` in `icons.js`, a picture you draw), the work in `#work`, its pose in `shipArt.js` `#pose`, then the README.
+  `DUTY_NAMES` in `deckView.js` and `DUTY_ICONS` in `icons.js`, a picture you draw, on a field of a colour of its own, `FIELDS`), the work in `#work`, its pose in `shipArt.js` `#pose`, then the README.
 * **A new boarding rule:** numbers in `GRAPPLE`/`MELEE`/`RAFT` (`config.js`), the logic in `boarding.js`, any new
   slots in `#assign`, the pose in `shipArt.js`, the pop-up in `game.js` `#handleEvents`, the AI's `planBoarding`,
   then the README's **Boarding** section.
-* **A new battle setting:** a field in `game.settings` (with its default and its check in `loadSettings`), a block
-  on the Muster for Battle screen in `ui.showSettings` (it scrolls, **To Battle!** always in reach at its foot; check 360×640), then the README.
+* **A new battle setting:** a field in `game.settings` (with its default and its check in `loadSettings`), a row
+  on the muster page (`muster.js`, by `GUIDES/interface-design.md`: check at 360×640 that nothing shifts), then the README.
 * **A new control:** keep it finger-sized, add a keyboard shortcut if it fits, check it at 360 px wide, and add it to
   the README's **Controls** section. Anything destructive (like restart) needs a second tap to confirm.
 

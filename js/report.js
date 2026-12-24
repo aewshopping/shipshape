@@ -40,8 +40,8 @@ export function paintShipOn(cv, ship, { art = new ShipArt(), drowned = false, lo
   ctx.fillStyle = RAMPS.sea[3];
   ctx.fillRect(0, 0, W, H);
   const P = ship.plan;
-  // Her yards reach out past her rail: leave room for them.
-  let s = Math.min((W - 12) / (P.length + 3), (H - 6) / (P.beam * 1.4));
+  // Her yards reach out past her rail, or her oars well past it, and her bowsprit and ensign past her ends: leave room.
+  let s = Math.min((W - 4) / (P.length + 6.5), (H - 4) / Math.max(P.beam * 1.4, P.benches?.length ? P.beam + 6.5 : 0));
   const d = (s * pr) / ART_UNIT;
   if (d >= 1) s = (Math.floor(d) * ART_UNIT) / pr;
   const mid = (P.lines.stern + P.lines.stem) / 2;

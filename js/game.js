@@ -431,7 +431,7 @@ export class Game {
   /** The start screen: two ships at anchor under the moon, and a Start button. */
   #title() {
     this.#light('day');
-    this.scene.setLogo(true);
+    this.scene.show(true);
     this.ui.showTitle(() => this.#muster());
   }
 
@@ -456,32 +456,21 @@ export class Game {
     return this.settings.names[this.mode === 'one' && team === 'enemy' ? 'computer' : team];
   }
 
-  /** The battle settings screen, between the start screen and the battle: one player or two, and what they fight with. */
+  /** The muster page, between the start screen and the battle: one player or two, what they fight with, and where. */
   #muster() {
-    this.scene.setLogo(false);
-    this.ui.showSettings(
-      {
-        mode: this.settings.mode,
-        names: this.settings.names,
-        weather: this.settings.weather,
-        wind: this.settings.wind,
-        terrain: this.settings.terrain,
-        chart: this.settings.chart,
-        codeMax: CODE_MAX,
-        roll: rollChart,
-        ships: this.settings.ships,
-        nameMax: NAME_MAX,
-      },
+    this.scene.show(false);
+    const { mode, names, weather, wind, terrain, chart, ships } = this.settings;
+    this.ui.showMuster(
+      { mode, names, weather, wind, terrain, chart, ships: structuredClone(ships), codeMax: CODE_MAX, roll: rollChart, shipNames: SHIP_NAMES, most: SQUADRON_MAX, nameMax: NAME_MAX },
       (chosen) => {
         // On a phone (or a tablet: anything worked chiefly by finger), so a swipe in from the edge doesn't go back a page.
         if (matchMedia('(pointer: coarse)').matches) this.ui.setFullScreen(true);
         this.#keepMuster(chosen);
         this.start(chosen.mode);
       },
-      () => this.#title(),
       (chosen) => {
         this.#keepMuster(chosen);
-        this.#pickShips();
+        this.#title();
       },
     );
   }
@@ -496,10 +485,10 @@ export class Game {
     return this.#mustered('player') === 1 && this.#mustered('enemy') === 1;
   }
 
-  /** Keep what was chosen on the battle settings screen, and remember it for next time. */
-  #keepMuster({ mode, names, weather, wind, terrain, chart }) {
+  /** Keep what was chosen on the muster page, and remember it for next time. */
+  #keepMuster({ mode, names, weather, wind, terrain, chart, ships }) {
     const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
-    const next = { ...this.settings, mode, names: { player: tidy('player'), enemy: tidy('enemy'), computer: tidy('computer') }, weather, wind,
+    const next = { ...this.settings, mode, names: { player: tidy('player'), enemy: tidy('enemy'), computer: tidy('computer') }, weather, wind, ships,
       terrain: TERRAINS.includes(terrain) ? terrain : DEFAULT_SETTINGS.terrain,
       chart: chartCode(chart?.code) ? { code: chart.code, kept: !!chart.kept } : { code: rollChart(), kept: false } };
     // A fresh pair of admirals starts a fresh score.
@@ -511,20 +500,6 @@ export class Game {
   #saveSettings(next) {
     this.settings = next;
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* private browsing: just don't remember them */ }
-  }
-
-  /**
-   * The shipyard, opened from the battle settings: a design for each ship of both squadrons (whoever sets up a
-   * two-player battle chooses both), then back to the settings.
-   */
-  #pickShips() {
-    this.ui.showShips(
-      { ships: structuredClone(this.settings.ships), names: SHIP_NAMES, most: SQUADRON_MAX, wind: this.settings.wind },
-      (ships) => {
-        this.#saveSettings({ ...this.settings, ships });
-        this.#muster();
-      },
-    );
   }
 
   /** The overlay of the ship whose course is being plotted: the ship in hand, or her fleet's flagship. */

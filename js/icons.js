@@ -437,38 +437,6 @@ export const WHEEL = paint(16, 16, rows([
   '.......hh.......',
 ], { w: WOOD.lit, W: WOOD.body, s: WOOD.shade, h: WOOD.lit, g: BRASS.lit, G: BRASS.body }));
 
-/** The wind: three streaks of air, the outer two curling away at their ends. */
-export const WIND = paint(16, 12, rows([
-  '.........ccc....',
-  '........c...c...',
-  '............c...',
-  'cccccccccccc....',
-  '................',
-  '..dddddddddddddd',
-  '................',
-  'ccccccccc.......',
-  '.........c......',
-  '.....c...c......',
-  '......ccc.......',
-  '................',
-], { c: CANVAS.lit, d: CANVAS.shade }));
-
-/** An island: a palm on a low cay of sand, the sea round it. */
-export const ISLAND = paint(16, 12, rows([
-  '........gg......',
-  '.....ggGGGGgg...',
-  '....g...t...gg..',
-  '........t.......',
-  '.......t........',
-  '.......t........',
-  '...sssssssss....',
-  '.sSSSSSSSSSSSs..',
-  'wwwwwwwwwwwwwwww',
-  '..WWWW....WWWW..',
-  '................',
-  '................',
-], { g: '#9be07a', G: '#4ea648', t: WOOD.body, s: '#ffe6a3', S: '#e6a553', w: WATER.body, W: WATER.lit }));
-
 /** A die, five pips up: roll a new chart, another island. */
 export const DIE = paint(13, 13, rows([
   '.FFFFFFFFFF..',

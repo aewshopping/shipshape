@@ -8,6 +8,8 @@
   --neutral: #d3dde4;
   --gold: #ffcf5a;
   --sail: #fff4dc;
+  --page: #0c2a3d;   /* the pages before a battle... */
+  --paper: #efe6cf;  /* ...and chart paper, for the answer chosen on them */
   --port: #ff5d5d;
   --starboard: #3fe08a;
   --bow: #f2ecd8;
@@ -880,9 +882,8 @@ button {
   color: var(--ink-dim);
 }
 
-/* The start screen: its picture fills the page, a pixel of art (--art) a whole
-   number of pixels, with the Start plank over the water. It stays behind the
-   battle settings and the shipyard until the ships are mustered. */
+/* The start screen: its picture fills the page, a pixel of art a whole
+   number of pixels, with Start over the water. */
 #title-scene {
   position: absolute;
   top: 0;
@@ -900,15 +901,6 @@ body.title #title-scene { display: block; }
   padding-bottom: calc(6vh + var(--safe-bottom));
 }
 .screen.start h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-.planks { position: relative; left: var(--title-x, 0); display: flex; gap: calc(6 * var(--art, 2px)); }
-.plank { padding: 0; background: none; cursor: pointer; transition: none; }
-.plank canvas {
-  display: block;
-  image-rendering: pixelated;
-  height: calc(24 * var(--art, 2px));
-}
-.plank:hover, .plank:focus-visible { filter: brightness(1.18); }
-.plank:active { transform: translateY(var(--art, 2px)); }
 
 /* Short phones: tighten the screens so their buttons fit without scrolling. */
 @media (max-height: 660px) {
@@ -1845,90 +1837,259 @@ body.two[data-stage="review"] #btn-go {
 
 body.title #deck-panel { display: none; }
 
-/* ---------- Battle settings ---------- */
+/* ---------- The muster page (GUIDES/interface-design.md) ---------- */
 
-.panel.settings {
-  width: min(520px, 100%);
-  padding: 18px 18px 20px;
+/*
+ * The page before a battle: its tabs at the head and its buttons at the foot stay put, and only what's between them
+ * scrolls. Everything lies on the page itself, in rows divided by fine lines. Nothing appears, goes or changes its
+ * size as the choices are made. The band under the tabs is the graduated border of a sea chart.
+ */
+.screen.page {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: var(--page);
+}
+.muster {
+  --line: rgba(255, 255, 255, 0.14);
+  --edge: max(16px, calc((100vw - 940px) / 2));
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
   text-align: left;
-  background: linear-gradient(180deg, rgba(12, 58, 88, 0.95), rgba(5, 28, 46, 0.96));
-  border: 2px solid rgba(255, 207, 90, 0.35);
-  animation: muster-in 0.35s ease-out;
 }
-@keyframes muster-in {
-  from { opacity: 0; transform: translateY(24px) scale(0.97); }
-  to { opacity: 1; transform: none; }
+.muster button { font: inherit; color: inherit; }
+.muster button:focus-visible,
+.muster input:focus-visible,
+.muster select:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+.muster-head {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 24px;
+  padding: 0 var(--edge);
 }
-/* One player or two, side by side at the head of the settings. */
-.mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-.mode-row .mode-btn { font-size: 18px; font-weight: 800; white-space: nowrap; }
-.panel.settings h2 {
-  margin: 0 0 12px;
-  text-align: center;
-  font-size: clamp(30px, 8.5vw, 42px);
-  color: var(--gold);
-  text-shadow: 0 3px 0 #8a5a00, 0 8px 20px rgba(0, 0, 0, 0.4);
-}
-.set-block {
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 16px;
-  padding: 10px 12px 12px;
-  margin-bottom: 10px;
-}
-.set-block h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
+.muster-head button {
+  min-height: 50px;
+  padding: 4px 2px 0;
+  background: none;
+  font-size: 21px;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--ink-dim);
+  opacity: 0.75;
+  box-shadow: none;
+}
+.muster-head button[aria-selected="true"] { color: var(--ink); opacity: 1; box-shadow: inset 0 -3px 0 var(--gold); }
+.muster-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin-top: 50px;
+  height: 5px;
+  border: solid rgba(239, 230, 207, 0.5);
+  border-width: 1px 0;
+  background: repeating-linear-gradient(90deg, rgba(239, 230, 207, 0.5) 0 24px, transparent 24px 48px);
+}
+.muster-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 17px var(--edge) 16px;
+  scrollbar-width: none; /* the row cut short at the foot shows there's more */
+}
+.muster[data-leaf="battle"] .leaf-ships,
+.muster[data-leaf="ships"] .leaf-battle { display: none; }
+.muster-foot {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+  padding: 10px var(--edge) calc(12px + var(--safe-bottom));
+  border-top: 1px solid var(--line);
 }
 
-/* An admiral: his ship's pennant and name, and his own name to fill in. */
-.admiral {
-  display: grid;
-  grid-template-columns: auto 1fr;
+/* A plain button, and the one that matters most on a page. */
+.muster .key {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  background: none;
+  font-size: 18px;
+  font-weight: 700;
+}
+.muster .key:active:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+.muster .key:disabled { opacity: 0.4; cursor: default; }
+.muster .key.main,
+.title-start {
+  border: 0;
+  background: var(--gold);
+  color: #1d2a33;
+  font-weight: 800;
+}
+.muster .key.main:active,
+.title-start:active { background: #e0ae3a; }
+
+/* A line of the page: what it is at the left, the choice at the right. */
+.muster .row {
+  display: flex;
   align-items: center;
-  column-gap: 8px;
-  row-gap: 4px;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: 54px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: left;
 }
-.admiral + .admiral { margin-top: 10px; }
-.pennant {
-  width: 26px;
-  height: 16px;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-  background: var(--player);
-  transform-origin: left center;
-  animation: flutter 1.2s ease-in-out infinite alternate;
+.muster .row-name { flex: 0 0 auto; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.muster .player { color: var(--player); }
+.muster .enemy { color: var(--enemy); }
+.muster .neutral { color: var(--neutral); }
+.muster .hint { margin: 5px 0 8px; min-height: 20px; font-size: 15px; line-height: 1.3; color: var(--ink-dim); }
+.muster .row .choice { flex: 0 1 232px; }
+
+/* One answer out of a few, every one of them on show: the one chosen is the colour of chart paper. */
+.choice {
+  display: flex;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  overflow: hidden;
 }
-.admiral.enemy .pennant { background: var(--enemy); animation-delay: -0.6s; }
-@keyframes flutter {
-  from { transform: scaleX(1) skewY(-6deg); }
-  to { transform: scaleX(0.86) skewY(6deg); }
-}
-.admiral-ship { font-size: 16px; font-weight: 800; color: var(--player); }
-.admiral.enemy .admiral-ship { color: var(--enemy); }
-.admiral input {
-  grid-column: 1 / -1;
+.choice button {
+  flex: 1 1 0;
   min-width: 0;
-  height: 46px;
-  box-sizing: border-box;
-  padding: 0 12px;
-  border-radius: 12px;
-  border: 2px solid rgba(63, 182, 255, 0.6);
-  background: rgba(0, 0, 0, 0.3);
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.choice button + button { border-left: 1px solid rgba(255, 255, 255, 0.35); }
+.choice button[aria-checked="true"],
+.choice button[aria-selected="true"] { background: var(--paper); color: #10283a; }
+.choice button:disabled { opacity: 0.35; cursor: default; }
+.muster .choice button:focus-visible { outline-offset: -3px; }
+
+/* Something to write in: a line to write on. */
+.muster input {
+  min-width: 0;
+  height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  text-align: right;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.muster label.row input { flex: 1 1 auto; }
+.muster input:focus { outline: none; border-bottom-color: var(--gold); }
+.squadron { cursor: pointer; }
+.squadron-what { flex: 1 1 auto; min-width: 0; font-size: 16px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.squadron i { font-style: normal; font-size: 22px; line-height: 1; color: var(--ink-dim); }
+.chart-code { display: flex; align-items: center; gap: 12px; }
+.chart-code input { width: 104px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.die { width: 44px; height: 44px; padding: 9px; background: none; }
+.die svg { display: block; width: 26px; height: 26px; }
+.chart-row.off { opacity: 0.4; }
+
+/* A number stepped up and down. */
+.stepper { flex: 0 0 auto; display: grid; grid-template-columns: 48px 58px 48px; align-items: center; }
+.stepper output { font-size: 18px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.muster .step {
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  background: none;
+  font-size: 24px;
+  line-height: 1;
+}
+.muster .step:active:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.muster .step:disabled { opacity: 0.3; cursor: default; }
+/* Her hull leaves her no choice in it: said in the same row. */
+.row-fixed { display: none; margin: 0; font-size: 16px; color: var(--ink-dim); text-align: right; }
+.row.fixed > .row-fixed { display: block; }
+.row.fixed > .stepper,
+.row.fixed > .choice { display: none; }
+
+/* The ships leaf: the sides, then the squadron's ships in a row that slides under the finger, with the buttons to add
+   and take away always at its end. */
+.pick-sides button[aria-selected="true"] { color: #10283a; }
+.pick-sides span { opacity: 0.8; }
+.pick-line { display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; align-items: center; height: 66px; margin-top: 4px; border-bottom: 1px solid var(--line); }
+.pick-ships { position: relative; display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.pick-ships::-webkit-scrollbar { display: none; }
+.pick-ships button {
+  flex: 0 0 auto;
+  min-width: 92px;
+  height: 52px;
+  padding: 0 10px;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+}
+.pick-ships button b, .pick-ships button span { display: block; }
+.pick-ships button span { color: var(--ink-dim); }
+.pick-ships button[aria-pressed="true"] { border-bottom-color: currentColor; background: rgba(255, 255, 255, 0.08); }
+.pick-none { display: none; }
+.none .pick-none { display: block; padding-top: 8px; }
+.none .pick-ship { display: none; }
+.pick-hull { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; margin: 10px 0 8px; }
+.pick-kind {
+  min-width: 0;
+  height: 44px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  background: var(--page);
   color: var(--ink);
   font: inherit;
   font-size: 18px;
   font-weight: 700;
-  -webkit-user-select: text;
-  user-select: text;
+  text-align: center;
+  text-align-last: center;
 }
-.admiral.enemy input { border-color: rgba(255, 90, 78, 0.6); }
-.admiral input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255, 207, 90, 0.25); }
+.pick-pic { display: block; width: 100%; height: 104px; image-rendering: pixelated; }
+.muster .pick-cap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 16px; }
+.pick-bar { display: grid; grid-template-columns: 6.1em minmax(0, 1fr); align-items: center; gap: 4px; font-size: 15px; line-height: 22px; }
+.pick-bar b { font-weight: 400; white-space: nowrap; }
+.pick-bar .bar { position: relative; height: 8px; overflow: visible; border-radius: 0; background: rgba(255, 255, 255, 0.12); }
+.pick-bar .bar i { position: absolute; inset: 0 auto 0 0; background: var(--paper); }
+.pick-bar .bar.up i { background: #45c98a; }
+.pick-bar .bar.down i { background: #e8825a; }
+.pick-bar .bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.muster .pick-key { margin-bottom: 2px; }
+.pick-same { width: 100%; margin-top: 12px; }
+.pick-note .warn { color: var(--gold); font-weight: 700; }
 
-/* The steppers: a round gold button either side of a number (the shipyard's, and the transfer sheet's). */
-.pick-ctl .step,
+/* With the room for it, the page's two halves lie side by side. */
+@media (min-width: 760px) {
+  .leaf-battle, .pick-ship { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 44px; align-items: start; }
+  .pick-pic { height: 150px; }
+  .muster-foot { grid-template-columns: 160px 260px; justify-content: space-between; }
+}
+
+/* The start screen's one button. */
+.title-start { min-width: 170px; min-height: 54px; border-radius: 8px; font: inherit; font-size: 21px; font-weight: 800; cursor: pointer; }
+
+/* The transfer sheet's stepper: a round gold button either side of a number. */
 .sheet-step .step {
   flex: 0 0 44px;
   width: 44px;
@@ -1941,248 +2102,8 @@ body.title #deck-panel { display: none; }
   color: #3b2300;
   box-shadow: 0 4px 0 #b86f00;
 }
-.pick-ctl .step:active:not(:disabled),
 .sheet-step .step:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
-.pick-ctl .step:disabled,
 .sheet-step .step:disabled { opacity: 0.35; cursor: default; }
-
-/* Ships each side: one, two or three, each a button with that many little hulls. */
-.fleet-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 46px;
-  border-radius: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  background: rgba(0, 0, 0, 0.25);
-  color: var(--ink);
-  font-size: 22px;
-}
-.fleet-btn.on { background: linear-gradient(180deg, #ffd35e, #f0a21c); color: #3b2300; border-color: #fff3c4; }
-
-/* The weather, by day or by night, the wind, then the terrain: an island off the battle or open sea. */
-.soon-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.light-set { display: contents; }
-.light-btn, .wind-btn { font-size: 16px; font-weight: 800; gap: 5px; padding-left: 2px; padding-right: 2px; }
-.wind-icon { width: 20px; height: 15px; flex: 0 0 auto; display: block; }
-.wind-icon svg { width: 100%; height: 100%; display: block; }
-.wind-btn.on .wind-icon { filter: drop-shadow(0 0 0 #3b2300) brightness(0.35); }
-.light-icon { width: 16px; height: 16px; border-radius: 50%; flex: 0 0 auto; }
-.light-icon.day { background: #ffd23a; box-shadow: 0 0 0 3px rgba(255, 210, 58, 0.35); }
-/* A crescent: a pale disc with the night's own dark taken out of it. */
-.light-icon.night { background: #dfe6ff; box-shadow: inset -5px -2px 0 0 #2b3a66; }
-.light-btn.on .light-icon.night { box-shadow: inset -5px -2px 0 0 #f0a21c; }
-.land-btn.on .wind-icon { filter: none; }
-/* On the narrowest phones the four stand their pictures over their words, to fit across. */
-@media (max-width: 380px) {
-  .soon-row .fleet-btn { flex-direction: column; gap: 3px; line-height: 1; }
-}
-/* The island's chart: its code, to fight on it again, and a die for another. */
-.chart-row { display: grid; grid-template-columns: 1fr 52px; gap: 6px; margin-top: 6px; }
-.chart-row[hidden] { display: none; }
-.chart-code { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.chart-code span { font-size: 16px; font-weight: 800; color: var(--ink-dim); white-space: nowrap; }
-.chart-code input {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 44px;
-  box-sizing: border-box;
-  padding: 0 12px;
-  border-radius: 12px;
-  border: 2px solid rgba(255, 207, 90, 0.5);
-  background: rgba(0, 0, 0, 0.3);
-  color: var(--ink);
-  font: inherit;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  font-variant-numeric: tabular-nums;
-  -webkit-user-select: text;
-  user-select: text;
-}
-.chart-code input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255, 207, 90, 0.25); }
-.die-btn { min-height: 44px; padding: 0; }
-.die-btn svg { width: 26px; height: 26px; display: block; }
-/* The settings scroll when the screen is short; the way to battle stays at its foot, always in reach. */
-.settings .btn-row {
-  position: sticky;
-  bottom: calc(-16px - var(--safe-bottom));
-  z-index: 1;
-  margin: 14px -18px -20px;
-  padding: 10px 18px 20px;
-  border-radius: 0 0 20px 20px;
-  background: #061f32;
-}
-
-@media (max-height: 760px) {
-  .fleet-btn { min-height: 44px; }
-}
-@media (max-height: 680px) {
-  .panel.settings { padding: 14px 14px 16px; }
-  .panel.settings h2 { margin-bottom: 8px; }
-  .set-block { padding: 8px 10px 10px; margin-bottom: 8px; }
-  .admiral + .admiral { margin-top: 6px; }
-  .admiral input { height: 44px; }
-  .settings .btn-row { margin: 10px -14px -16px; padding: 8px 14px 16px; }
-}
-
-/* On the battle settings, the way to the shipyard: what each side brings, and a button to change it. */
-.ships-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  margin-top: 8px;
-  padding: 4px 6px 4px 12px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 2px solid rgba(255, 255, 255, 0.16);
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 700;
-  text-align: left;
-}
-.ships-what { flex: 1 1 auto; min-width: 0; padding: 4px 0; }
-.ships-side { display: block; line-height: 1.3; }
-.ships-side.player b { color: var(--player); }
-.ships-side.enemy b { color: var(--enemy); }
-.ships-side.neutral b { color: var(--neutral); }
-.ships-go {
-  flex: 0 0 auto;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: linear-gradient(180deg, #ffd35e, #f0a21c);
-  color: #3b2300;
-  font-weight: 800;
-}
-
-/* The shipyard: a place for each ship of both sides, and one ship's card. */
-.picker .hidden { display: none; }
-/* A squadron: a tab for each side, its number and a quick way to make every ship one kind, then a row a ship. */
-.pick-sides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
-.pick-side {
-  min-height: 44px;
-  padding: 4px 6px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 800;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pick-side.player { color: var(--player); }
-.pick-side.enemy { color: var(--enemy); }
-.pick-side.neutral { color: var(--neutral); }
-.pick-side span { color: var(--ink-dim); font-weight: 700; }
-.pick-side.on { background: rgba(255, 207, 90, 0.16); border-color: var(--gold); }
-.pick-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-bottom: 8px; }
-.pick-all {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 8px;
-  border-radius: 12px;
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
-  font-weight: 700;
-}
-.pick-all option { color: #10202c; }
-/* What the neutrals are, over their list. */
-.pick-about { margin: 0 2px 8px; font-size: 15px; line-height: 1.3; color: var(--ink-dim); text-align: left; }
-.pick-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.pick-row {
-  display: grid;
-  grid-template-columns: 1fr auto 18px;
-  grid-template-areas: "name kind go" "brief brief go";
-  align-items: center;
-  column-gap: 8px;
-  width: 100%;
-  min-height: 52px;
-  padding: 4px 8px 4px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 2px solid rgba(255, 255, 255, 0.12);
-  border-left: 5px solid var(--player);
-  color: var(--ink);
-  font-size: 15px;
-  line-height: 1.25;
-  text-align: left;
-}
-.pick-row.enemy { border-left-color: var(--enemy); }
-.pick-row.neutral { border-left-color: var(--neutral); }
-.pick-row b { grid-area: name; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pick-row .pick-kind { grid-area: kind; font-weight: 700; }
-.pick-row .pick-brief { grid-area: brief; color: var(--ink-dim); }
-.pick-row i { grid-area: go; font-style: normal; font-size: 24px; font-weight: 900; color: var(--gold); }
-/* One ship: her name between the ships before and after her in the squadron. */
-.pick-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-.pick-who { flex: 1 1 auto; margin: 0; text-align: center; font-size: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pick-who.player { color: var(--player); }
-.pick-who.enemy { color: var(--enemy); }
-.pick-who.neutral { color: var(--neutral); }
-.pick-arrow:disabled { opacity: 0.3; }
-.pick-card {
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 16px;
-  padding: 6px 10px 10px;
-  border-top: 4px solid var(--player);
-}
-.pick-card.enemy { border-top-color: var(--enemy); }
-.pick-card.neutral { border-top-color: var(--neutral); }
-.pick-hull { display: flex; align-items: center; gap: 6px; }
-.pick-name { flex: 1 1 auto; margin: 0; text-align: center; font-size: 18px; font-weight: 800; }
-.pick-arrow {
-  flex: 0 0 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--gold);
-  font-size: 30px;
-  font-weight: 900;
-  line-height: 1;
-}
-.pick-pic { display: block; width: 100%; height: 110px; margin: 4px 0; border-radius: 10px; image-rendering: pixelated; }
-.pick-cap { margin: 0 0 4px; font-size: 15px; color: var(--ink-dim); text-align: center; }
-.pick-bar { display: grid; grid-template-columns: 7.2em 1fr; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; }
-.pick-bar b { font-weight: 700; }
-.pick-bar .bar { position: relative; height: 10px; overflow: visible; }
-.pick-bar .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--player); }
-.pick-bar .bar.up i { background: #31cf7c; }
-.pick-bar .bar.down i { background: #ff7050; }
-.pick-bar .bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--gold); }
-.pick-ctls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: 8px; }
-.pick-ctl { min-width: 0; }
-.pick-ctl.wide { grid-column: 1 / -1; }
-.pick-lab { display: block; font-size: 15px; font-weight: 800; color: var(--ink-dim); }
-.pick-step { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.pick-step output { flex: 1 1 auto; text-align: center; font-size: 18px; font-weight: 800; white-space: nowrap; }
-.pick-choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.pick-choice.two { grid-template-columns: 1fr 1fr; }
-.pick-choice button {
-  min-height: 44px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 800;
-  padding: 0 2px;
-}
-.pick-choice button[aria-pressed="true"] { background: linear-gradient(180deg, #ffd35e, #f0a21c); color: #3b2300; border-color: #fff3c4; }
-.pick-choice button:disabled { opacity: 0.35; }
-.pick-fixed { margin: 0; font-size: 15px; line-height: 1.25; }
-.pick-note { margin: 8px 0 0; font-size: 15px; line-height: 1.3; color: var(--ink-dim); }
-.pick-note .warn { color: var(--gold); font-weight: 700; }
-
-/* The sheet's stepper, a little smaller, to leave the ships' names room. */
-.sheet-step .step { flex: 0 0 44px; width: 44px; height: 44px; }
 
 /* ---- Fleets and the robot captain ---- */
 
@@ -2324,3 +2245,23 @@ body.title #deck-panel { display: none; }
   cursor: pointer;
 }
 .fl-add.full { color: var(--ink-dim); border-color: rgba(255, 255, 255, 0.2); background: none; opacity: 0.7; }
+
+/* ---------- The handover between two captains, and the battle's report: pages too, with no box round them ---------- */
+
+.panel.handover,
+.panel.report { background: none; border: 0; border-radius: 0; box-shadow: none; }
+.screen:has(.panel.report) { background: var(--page); }
+.panel.report .btn,
+.panel.handover .btn {
+  min-height: 50px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--gold);
+  color: #1d2a33;
+  box-shadow: none;
+}
+.panel.report .btn.alt { border: 1px solid rgba(255, 255, 255, 0.35); background: none; color: var(--ink); }
+.panel.handover.player .btn { background: var(--player); }
+.panel.handover.enemy .btn { background: var(--enemy); color: #2a0806; }
+.panel.report .btn:active,
+.panel.handover .btn:active { transform: none; box-shadow: none; filter: brightness(0.88); }
