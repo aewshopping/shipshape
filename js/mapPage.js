@@ -1,6 +1,6 @@
 // The map page: what the map chosen on the muster page is made of, for the player to change. It opens over the muster page
 // from its Map rows. A picture of the whole map (sketch.js), with the sides of it a mainland may lie along beside it, and the
-// one number it all goes by, stay put at its head; below, a slider for each choice (`CHOICES`, atlas.js), a gold mark where
+// one number it all goes by, stay put at its head; below, the kind of land and a slider for each other choice (`CHOICES`, atlas.js), a gold mark where
 // the map has it to begin with. It follows GUIDES/interface-design.md: one that means nothing on the map as it stands is
 // dimmed, never taken away.
 
@@ -119,9 +119,11 @@ function wholes(parts) {
 /** A time in milliseconds as it's told, in seconds to a tenth. */
 export const seconds = (ms) => (ms < 95 ? 'under 0.1 s' : `${(ms / 1000).toFixed(1)} s`);
 
-/** A slider for a choice, its marks under it. */
-const slider = (key) => {
-  const { word, words } = CHOICES[key];
+/** A row for a choice: a slider with its marks under it, or for one between kinds of thing (`of` more, some day), a strip of buttons. */
+const rowOf = (key) => {
+  const { word, words, of } = CHOICES[key];
+  if (of) return `<div class="row pick" data-key="${key}"><span class="row-name">${word}</span>
+    <div class="choice" role="radiogroup" aria-label="${word}">${words.map((w, k) => `<button type="button" role="radio" data-value="${k}">${w}</button>`).join('')}</div></div>`;
   return `<label class="row slide" data-key="${key}"><span class="row-name">${word}</span>
     <span class="slide-way"><span class="slide-marks">${words.map(() => '<i></i>').join('')}</span><input type="range" min="0" max="${words.length - 1}" step="1"></span><output></output></label>`;
 };
@@ -147,7 +149,7 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
       </div>
       <div class="row chart-row"></div>
     </div>
-    <main class="muster-body">${OFFERED.map(slider).join('')}
+    <main class="muster-body">${OFFERED.map(rowOf).join('')}
       <section class="weights" aria-labelledby="map-weights"><h2 class="row-name" id="map-weights">Memory</h2>
         <p class="hint">Up to ${MB_MOST} MB suits most phones.</p>
         <ul>${Object.entries(WEIGHTS).map(([k, word]) => `<li data-part="${k}"><span>${word}</span><i><b></b></i><span class="mb"></span></li>`).join('')}</ul></section></main>
@@ -204,6 +206,12 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
       row.querySelector('output').textContent = words[now[key]];
       row.querySelectorAll('.slide-marks i').forEach((mark, k) => mark.classList.toggle('made', k === was[key]));
     }
+    for (const b of page.querySelectorAll('.pick button')) {
+      const { key } = b.closest('.pick').dataset, { when } = CHOICES[key];
+      b.setAttribute('aria-checked', String(Number(b.dataset.value) === now[key]));
+      b.disabled = !!when && !when(now);
+      b.closest('.pick').classList.toggle('off', b.disabled);
+    }
     $('.reset').textContent = undo ? 'Undo' : 'Reset';
     $('.reset').disabled = !undo && !changes;
     numbered.show();
@@ -223,6 +231,7 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.side) change('coast', chart.make.coast ^ SIDES_OF_MAP[b.dataset.side]);
+    else if (b.closest('.pick')) change(b.closest('.pick').dataset.key, Number(b.dataset.value));
     else if (b.classList.contains('reset')) {
       const before = chart.make;
       chart = { ...chart, make: undo ?? asMade(chart.map) };

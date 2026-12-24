@@ -543,6 +543,12 @@ export function rockOf(outcrops, seed, x, y) {
   return k <= -1 ? -1 : k + (fbm(x / 13, y / 13, seed, 3) - 0.5) * 1.5 - 0.12;
 }
 
+/** The same for points within `reach` of (`x`, `y`) alone, as a function of its own that asks only of the outcrops near there: for looking closely into one. Null where there are none. */
+export function rockNear(outcrops, seed, x, y, reach) {
+  const near = outcrops.filter((o) => Math.abs(o.x - x) < reach + o.rx * 1.6 && Math.abs(o.y - y) < reach + o.rx * 1.6);
+  return near.length ? (u, v) => rockOf(near, seed, u, v) : null;
+}
+
 /** The height of ground `h` high where rock lies `k` deep on it (`rockOf`): higher than the sand round it, and going down steeply into the water. */
 export const onStone = (h, k) => (k > -0.6 ? Math.max(h, k < 0.1 ? k * 1.15 : 0.115 + Math.min(0.5, (k - 0.1) * 0.8)) : h);
 /** The same on an island: its rock is low, never so high as its heights (`HEIGHTS`), and stands only on its own shallows, so it takes no more sea than the island all beach. */
@@ -640,6 +646,12 @@ export class Survey {
   /** How far into bare rock at the shore a point lies (`rockOf`): -1 or so where there's none. */
   rocky(x, y) {
     return this.lie ? this.lie.rocky(x, y) : this.recipe.outcrops ? rockOf(this.recipe.outcrops, this.recipe.grain, x, y) : -1;
+  }
+
+  /** `rocky` for points within `reach` of (`x`, `y`), much the quicker (`rockNear`). */
+  rockyNear(x, y, reach) {
+    const { outcrops, grain } = this.recipe;
+    return (this.lie ? this.lie.rockyNear(x, y, reach) : outcrops && rockNear(outcrops, grain, x, y, reach)) || (() => -1);
   }
 
   /** Whether a point of the island's frame lies on bare rock at the shore (an island's heights are all alike to the rules), or within `by` of it. */
@@ -838,24 +850,25 @@ export function keepOnly(land) {
 }
 
 /** The survey of one island or shoal, by the name of its ground (`key`) and its recipe, with as much rock at an island's shore, and as many rocks and trees, as the player's choices have it (`make`). */
-function piece(key, recipe, { rocks, green, shore }) {
+function piece(key, recipe, { rocks, green, shore, clime }) {
   const bare = `${CHART_VERSION}-${key}`, name = shore ? `${bare}-stone${shore}` : bare;
   const plain = kept(name, () => {
     if (name === bare) return new Survey(recipe(), name);
     const was = kept(bare, () => new Survey(recipe(), bare));
     return new Survey(withStone(was, STONY[shore]), name, null, was);
   });
-  if (rocks === 2 && (green === 2 || plain.recipe.shoal)) return plain;
-  const dressed = `${name}-${rocks}${green}`;
+  const { shoal } = plain.recipe, dry = clime && !shoal;
+  if (rocks === 2 && (green === 2 || shoal) && !dry) return plain;
+  const dressed = `${name}-${rocks}${green}${dry ? '-desert' : ''}`;
   return kept(dressed, () => {
     const r = plain.recipe;
-    return new Survey({ ...r, wood: WOODS[green], teeth: rocks, awash: { ...r.awash, coral: r.awash.coral + REEFS[rocks] }, skerries: { ...r.skerries, count: Math.round(r.skerries.count * TEETH[rocks]) } }, dressed, plain);
+    return new Survey({ ...r, ...(dry ? { look: 'sands', stone: 'sandstone' } : {}), wood: WOODS[green], teeth: rocks, awash: { ...r.awash, coral: r.awash.coral + REEFS[rocks] }, skerries: { ...r.skerries, count: Math.round(r.skerries.count * TEETH[rocks]) } }, dressed, plain);
   });
 }
 
 /** The survey of a mainland along the south alone, wherever it's laid. */
 function southSurvey(seed, make) {
-  const key = `${CHART_VERSION}-${seed}-south-${[make.rocks, make.green, make.shore, make.bays, make.spits].join('')}${make.room}`;
+  const key = `${CHART_VERSION}-${seed}-south-${[make.rocks, make.green, make.shore, make.bays, make.spits, make.clime].join('')}${make.room}`;
   return kept(key, () => new Survey(coastRecipe(seed, make), key));
 }
 
@@ -864,7 +877,7 @@ function mainland(seed, make, zones) {
   if (!make.coast) return null;
   if (make.coast === SIDES_OF_MAP.south) { const survey = southSurvey(seed, make); return { ...placeCoast(zones, survey), survey }; }
   const at = zones.map((z) => [z.x, z.y, z.facing, z.width, z.depth].map((v) => Math.round(v * 10)).join(',')).join(';');
-  const key = `${CHART_VERSION}-${seed}-shores-${[make.coast, make.rocks, make.green, make.shore, make.bays, make.spits, make.room].join('.')}-${at}`;
+  const key = `${CHART_VERSION}-${seed}-shores-${[make.coast, make.rocks, make.green, make.shore, make.bays, make.spits, make.room, make.clime].join('.')}-${at}`;
   return { dx: 0, dy: 0, survey: kept(key, () => new Survey(shoresRecipe(seed, make, zones), key)) };
 }
 
@@ -1018,7 +1031,7 @@ export function layLand(code, kind, zones, run = Math.random, ships = null) {
   const { seed, make } = readChart(code, kind);
   const main = mainland(seed, make, zones);
   // Laid as they'd be all beach, with the usual rocks, whatever the player has at their shores, so they stay where they are as he tries it.
-  const surveys = isleSurveys(seed, { ...make, shore: 0, rocks: 2, green: 2 });
+  const surveys = isleSurveys(seed, { ...make, shore: 0, rocks: 2, green: 2, clime: 0 });
   const alone = surveys.length === 1 && !main;
   const isles = alone ? [{ ...placeIsland(zones, surveys[0], run), survey: surveys[0] }] : placeIsles(zones, surveys, run, main && new Island(main));
   if (main) isles.unshift(main);
@@ -1171,9 +1184,9 @@ export class Island {
   top(x, y) {
     if (this.far(x, y)) return -Infinity;
     const h = this.height(x, y);
-    // Bare rock at the shore stands up out of the beach. A desert's sand and dunes lie low however far inland, so shot skims over them all.
+    // Bare rock at the shore stands up out of the beach. A desert's sand and dunes lie low however far inland, so shot skims over them all, but for an island's red heights.
     if (h > 0 && this.survey.stony(x - this.dx, y - this.dy)) return TERRAIN.crag;
-    if (h > 0 && this.survey.lie) return TERRAIN.beach;
+    if (h > 0 && this.survey.recipe.stone) return h < HEIGHTS || this.survey.lie ? TERRAIN.beach : TERRAIN.crag;
     // With no trees on it (`wood`, as the player chose), shot skims over all but an island's heights.
     if (h > 0) return h < (this.survey.recipe.wood === 0 ? HEIGHTS : TERRAIN.woodFrom) ? TERRAIN.beach : TERRAIN.wood;
     const r = this.rockAt(x, y);
@@ -1184,7 +1197,7 @@ export class Island {
   ground(x, y) {
     const h = this.height(x, y), { recipe } = this.survey;
     if (h <= 0 || this.survey.stony(x - this.dx, y - this.dy)) return recipe.stone ?? 'rock';
-    return h < TERRAIN.grassFrom ? 'sand' : recipe.coast ? 'desert' : 'wood';
+    return h < TERRAIN.grassFrom ? 'sand' : !recipe.stone ? 'wood' : h < HEIGHTS || recipe.coast ? 'desert' : recipe.stone;
   }
 
   /**

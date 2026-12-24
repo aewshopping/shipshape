@@ -1,7 +1,7 @@
 // A jungle mainland's look: palms along the beach, trees behind it closing into one unbroken roof of leaves inland, streams coming
 // down to the sea, mangroves standing in the shallows of the lagoons, and granite points and bald granite domes (granite.js). Painted
 // with the land painter's own tools (`LOOKS` in land.js) from a coast's recipe (coast.js). The
-// owner has passed it all, piece by piece (lab/jungle.html), but no map has it yet.
+// owner has passed it all, piece by piece (lab/jungle.html).
 
 import { ART_UNIT as U, hash } from './pixels.js';
 import { fbm } from './chart.js';
@@ -23,11 +23,13 @@ const UNDER = 128;          // pixels a side of the patch of soft green under it
  * stands, `full` and `lone` the share of the places for a tree filled in one and out on the grass, `bush` and `palm` the same of bushes and of the palms along the beach.
  */
 const GROVES = [
+  { to: 0.1, grove: 9, full: 0, lone: 0, bush: 0, palm: 0 },                 // bare: only grass
   { to: 0.5, grove: 0.6, full: 0.42, lone: 0.05, bush: 0.13, palm: 0.34 },  // sparse
-  { to: 0.9, grove: 0.5, full: 0.62, lone: 0.05, bush: 0.2, palm: 0.5 },    // some
+  { to: 0.8, grove: 0.5, full: 0.62, lone: 0.05, bush: 0.2, palm: 0.5 },    // some
+  { to: 0.99, grove: 0.42, full: 0.82, lone: 0.07, bush: 0.24, palm: 0.6 }, // lush: woods with glades in them
 ];
 const grovesOf = (r) => GROVES.find((g) => (r.wood ?? 1) < g.to) ?? null;
-const LEA = 256;            // units a side of the patch of grass and jungle floor laid inland of the groves
+const LEA = 768, LEAS = 256; // units a side of the patch of grass and jungle floor laid inland of the groves, and pixels: large, as its groves tell from far off
 
 let kit = null, roof = null, under = null, leas = new Map();
 onRelight(() => { kit = roof = under = null; leas = new Map(); });
@@ -123,8 +125,8 @@ function fronds({ r, hc, seed, ramp, trunk }) {
   } });
 }
 
-/** Ten trees of all sorts, broad crowns, big-leaved ones, palms and tree ferns, each a green of its own; `trunk` whether they stand on one. */
-const allSorts = (trunk) => Array.from({ length: 10 }, (_, k) => {
+/** Ten trees of all sorts, broad crowns, big-leaved ones, palms and tree ferns, each a green of its own, for the tropics' islands too; `trunk` whether they stand on one. */
+export const allSorts = (trunk) => Array.from({ length: 10 }, (_, k) => {
   const of = { hc: 8 + (k % 3), seed: k * 13 + 1, trunk };
   if (k % 5 === 1) return fronds({ ...of, r: 3.7 + (k % 2) * 0.5, ramp: k > 5 ? 'sap' : 'wood' });
   if (k % 5 === 3) return leafy({ ...of, r: 3.7, ramp: k > 5 ? 'wood' : 'fern', size: 1.25 });
@@ -154,11 +156,11 @@ function bakeMangrove(r, seed) {
 /** All that stands on it, painted at first need: its trees, a few giants, the tropics' palms and bushes, the granite's rocks, and mangroves. */
 function sprites() {
   if (kit) return kit;
-  const tropic = LOOKS.tropic.sprites(), trees = allSorts(true), giants = tallOnes();
+  const tropic = LOOKS.tropic.sprites(), { trees } = tropic, giants = tallOnes();
   const mangroves = Array.from({ length: 6 }, (_, k) => bakeMangrove(1.5 + (k % 3) * 0.45, k * 7 + 231));
   const within = trees.map((t) => Object.assign(Object.create(t), { shadow: null })); // (those in under the roof: no shadow of theirs falls on the leaves)
   const heads = allSorts(false); // (their crowns alone, for the roof)
-  return (kit = { ...tropic, trees, heads, within, awash: blocks().awash, skerries: blocks().skerries, giants, mangroves, sheets: [...tropic.sheets, ...trees, ...giants, ...mangroves] });
+  return (kit = { ...tropic, heads, within, awash: blocks().awash, skerries: blocks().skerries, giants, mangroves, sheets: [...tropic.sheets, ...giants, ...mangroves] });
 }
 
 /** The roof of leaves: one square of crowns crowded together, its edges meeting, and the same at half the pixels for further out. */
@@ -187,20 +189,20 @@ function roofPatch() {
 const shade = (n, m) => band('wood', 1.5 + (n - 0.5) * 2.2 + (m - 0.5) * 1.2);
 
 /** How damp the ground lies among groves, the same over again every `LEA` units, so the patch laid inland and the trees put on it agree. */
-const dampLea = (x, y) => ring((x * 7) / LEA, (y * 7) / LEA, 7, 422, 3);
+const dampLea = (x, y) => ring((x * 21) / LEA, (y * 21) / LEA, 21, 422, 3);
 
 /** The colour of the ground among groves: grass, and the jungle's floor under the trees, `l` how it's lit. */
 function lea(groves, x, y, l) {
-  const m = dampLea(x, y), n = ring((x * 26) / LEA, (y * 26) / LEA, 26, 421, 2) - 0.5;
+  const m = dampLea(x, y), n = ring((x * 78) / LEA, (y * 78) / LEA, 78, 421, 2) - 0.5;
   return mix(band('grass', 2.6 + l * 1.3 + (m - 0.5) * 2.2 + n * 1.2), band('wood', 1.7 + l * 0.8 + n), smooth(groves.grove - 0.02, groves.grove + 0.05, m + n * 0.05));
 }
 
-/** A patch of ground `LEA` units a side, two units to a pixel, from the colour `at(x, y)`. */
+/** A patch of ground `LEA` units a side, from the colour `at(x, y)`. */
 function patchOf(at) {
-  const sp = new Sprite(UNDER, UNDER, 0, 0), a = LEA / UNDER;
-  for (let j = 0; j < UNDER; j++) for (let i = 0; i < UNDER; i++) {
+  const n = LEAS, sp = new Sprite(n, n, 0, 0), a = LEA / n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const c = at((i + 0.5) * a, (j + 0.5) * a);
-    sp.words[j * UNDER + i] = ((255 << 24) | (Math.round(c[2]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[0])) >>> 0;
+    sp.words[j * n + i] = ((255 << 24) | (Math.round(c[2]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[0])) >>> 0;
   }
   return sp.done().cv;
 }
@@ -211,7 +213,7 @@ function back({ survey }, x0, y0, x1, y1) {
   const groves = grovesOf(survey.recipe);
   if (groves) {
     if (!leas.has(groves)) leas.set(groves, patchOf((x, y) => lea(groves, x, y, 0)));
-    return { cv: leas.get(groves), coarse: 2 };
+    return { cv: leas.get(groves), coarse: LEA / LEAS };
   }
   if (!under) {
     const sp = new Sprite(UNDER, UNDER, 0, 0);
@@ -240,8 +242,10 @@ function areas(survey, ch, B) {
   return [...(any ? [leaves] : []), ...graniteShore(survey, ch, B)];
 }
 
+/** Whether the jungle's at its thickest: no clearings, and its trees crowded together from the back of the beach. */
+const crowded = (r) => (r.wood ?? 1) > 1.2;
 /** How damp the ground lies, 0 to 1: the jungle grows where it's damp, and where it isn't there are clearings, fewer the further inland. */
-const damp = (survey, x, y, off) => fbm(x / 35, y / 35, survey.recipe.paint.wet, 3) + 0.4 * smooth(70, ROOF - 12, off);
+const damp = (survey, x, y, off) => fbm(x / 35, y / 35, survey.recipe.paint.wet, 3) + 0.4 * (crowded(survey.recipe) ? smooth(4, 30, off) : smooth(70, ROOF - 12, off));
 
 /** The colour of the dry ground: a pale beach, then grass or the jungle's floor, with the streams running down through it. */
 function land({ survey, ch }, x, y, h) {
@@ -281,12 +285,6 @@ function sea({ survey }, x, y, h, under) {
 /** Whether a stream's water keeps the surf from breaking at a point: raggedly toward its edges. */
 const calm = ({ survey }, x, y) => { const f = survey.lie.outflow(x, y); return !!f && f.k > 0.12 + hash(Math.round(x), Math.round(y), 442) * 0.4; };
 
-/** Whether a point of the shallows lies in a lagoon, behind a spit of sand. */
-function sheltered({ lie, recipe }, x, y) {
-  if (lie.gully(x, y) > -1.6) return false; // (a stream keeps its own mouth clear)
-  return recipe.spits.some((s) => x > s.x0 && x < s.x1 && y > s.line.y[Math.round((x + 1104) / 4)] + 16);
-}
-
 /** What stands on it. */
 function plant(site, put) {
   const { survey, ch, areas: all, sprites: { palms, trees, within, bushes, giants, mangroves } } = site, r = survey.recipe, B = survey.bounds, { lie } = survey, groves = grovesOf(r);
@@ -304,14 +302,14 @@ function plant(site, put) {
     }
     const h = ch.at(x, y), off = lie.far.at(x, y);
     if (h < 0.14 || off > ROOF + 14 || lie.gully(x, y) > -0.35 || onRock(all, x, y, 3, 6)) return;
-    const m = damp(survey, x, y, off), thick = smooth(75, ROOF - 14, off);
+    const m = damp(survey, x, y, off), thick = crowded(r) ? smooth(20, 55, off) : smooth(75, ROOF - 14, off);
     if (m > 0.48 ? f < 0.5 + 0.5 * thick : f < 0.03) put(x, y, (off > ROOF - 12 ? within : trees)[n % trees.length]);
     else if (m <= 0.48 && f < 0.25) put(x, y, bushes[n % bushes.length]);
   });
   survey.scatter(5.4, r.dunes + 31, (x, y, f, n) => {
     if (!seen(x, y)) return;
     const h = ch.at(x, y);
-    if (h > 0.06 && h < 0.145 && lie.far.at(x, y) < 60 && f < (groves?.palm ?? 0.6) && lie.gully(x, y) < 0.2 && !onRock(all, x, y, 1, 6)) put(x, y, palms[n % palms.length]);
+    if (h > 0.06 && h < 0.145 && lie.far.at(x, y) < 60 && f < (groves?.palm ?? (crowded(r) ? 0.85 : 0.6)) && lie.gully(x, y) < 0.2 && !onRock(all, x, y, 1, 6)) put(x, y, palms[n % palms.length]);
   });
   // The giants stand up out of the roof here and there, so no eye picks out that it's one patch over and over.
   if (!groves) survey.scatter(19, r.dunes + 41, (x, y, f, n) => { if (seen(x, y) && f < 0.75 && lie.far.at(x, y) > ROOF + 8 && !onRock(all, x, y, 6, 10)) put(x, y, giants[n % giants.length]); });
@@ -319,7 +317,7 @@ function plant(site, put) {
   survey.scatter(3.1, r.dunes + 51, (x, y, f, n) => {
     if (!seen(x, y)) return;
     const h = ch.at(x, y);
-    if (h > -0.004 || h < -DRAUGHT.shallow * 0.85 || f > 0.8 || fbm(x / 26, y / 26, r.dunes + 52, 2) < 0.47 || onRock(all, x, y, 2, 6) || !sheltered(survey, x, y)) return;
+    if (h > -0.004 || h < -DRAUGHT.shallow * 0.85 || f > 0.8 || fbm(x / 26, y / 26, r.dunes + 52, 2) < 0.47 || onRock(all, x, y, 2, 6) || !lie.sheltered(x, y)) return;
     put(x, y, mangroves[n % mangroves.length]);
   });
 }
@@ -335,7 +333,7 @@ function tuft(site, x, y, h, r) {
 }
 
 /** The bytes of its patches, those painted, and the granite's. */
-const shared = () => (roof ? ROOF_PATCH * ROOF_PATCH * 5 : 0) + ((under ? 1 : 0) + leas.size) * UNDER * UNDER * 4 + graniteBytes();
+const shared = () => (roof ? ROOF_PATCH * ROOF_PATCH * 5 : 0) + ((under ? UNDER * UNDER : 0) + leas.size * LEAS * LEAS) * 4 + graniteBytes();
 
 /** A jungle mainland's look, as `LOOKS` has them. */
 export const jungle = { sprites, areas, plant, land, sea, calm, tuft, back, shared };

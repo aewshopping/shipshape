@@ -47,7 +47,7 @@ function muster(code, ships) {
 function mixed(code) {
   const roll = streamOf(code, 'mixed'), one = (n) => Math.floor(roll() * n);
   const map = Object.keys(MAPS)[one(5)], make = asMade(map), most = roll();
-  for (const [k, c] of Object.entries(CHOICES)) if (roll() < most) make[k] = one(c.of ?? c.words.length);
+  for (const [k, c] of Object.entries(CHOICES)) if (roll() < most) make[k] = one(c.words?.length ?? c.of);
   return writeChart({ map, make, seed: code });
 }
 

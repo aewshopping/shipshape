@@ -1,12 +1,13 @@
 // The desert coast's look: its sand and dunes, dry gullies, broken red sandstone, date palms, scrub and oases, painted
 // with the land painter's own tools (`LOOKS` in land.js) from the coast's recipe (coast.js). Only for the look of it: what's
-// solid and what stops shot is the chart's (`Lie`). The owner passed every piece of it close up (lab/desert.html).
+// solid and what stops shot is the chart's (`Lie`). The owner passed every piece of it close up (lab/desert.html). At the foot,
+// what differs on a desert island (`sands`; lab/sands.html).
 
 import { ART_UNIT as U, hash } from './pixels.js';
 import { AWASH, SKERRIES, fbm } from './chart.js';
 import { STRIP } from './coast.js';
 import { onRelight } from './palette.js';
-import { Sprite, bakeSolid, band, coarse, dither, lit, mix, onRock, palmShadow, shadowOf, smooth } from './land.js';
+import { Sprite, bakeSolid, band, coarse, dither, lit, mix, mountainSite, onRock, palmShadow, shadowOf, smooth } from './land.js';
 
 const SX = -0.6, SY = -0.8; // toward the sun, as land.js has it
 const ISO = 0.35, CAST = 0.45;  // how high a unit of height is drawn, and how long its shadow, the same
@@ -251,15 +252,15 @@ export function outline(edge, inner, x0, y0, w, h, sure = 1) {
 }
 
 /** How far a point lies inside the edge of an outcrop, in units (below 0 outside it), where the rock stands clear of the water. */
-const edgeOf = (survey, ch, reach) => (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, survey.lie.rocky(x, y) * reach * 0.42 + (coarse(x, y, 1.6, 371) - 0.5) * 1.4);
+const edgeOf = (rocky, ch, reach) => (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, rocky(x, y) * reach * 0.42 + (coarse(x, y, 1.6, 371) - 0.5) * 1.4);
 
 /**
  * Every outcrop in the box `B` of the chart, each a shape to be filled with the patch of rubble (`path`, `fill`), its box cut down
  * to the rock there is, as much of an outcrop may lie under water.
  */
 function areas(survey, ch, B) {
-  return survey.recipe.outcrops.filter((o) => o.x > B.minX - 20 && o.x < B.maxX + 20 && o.y > B.minY - 20 && o.y < B.maxY + 20).map((o) => {
-    const M = o.rx * 1.35, edge = edgeOf(survey, ch, o.ry);
+  return (survey.recipe.outcrops ?? []).filter((o) => o.x > B.minX - 20 && o.x < B.maxX + 20 && o.y > B.minY - 20 && o.y < B.maxY + 20).map((o) => {
+    const M = o.rx * 1.35, rocky = survey.rockyNear(o.x, o.y, M + 12), edge = edgeOf(rocky, ch, o.ry);
     // The box its rock fills, felt for a unit at a time (its edge wanders less than that between).
     let ax = Infinity, ay = Infinity, bx = -Infinity, by = -Infinity;
     for (let y = o.y - M; y <= o.y + M; y++) for (let x = o.x - M; x <= o.x + M; x++) {
@@ -270,7 +271,7 @@ function areas(survey, ch, B) {
     const x0 = ax, y0 = ay, w = 2 * Math.ceil(((bx - ax) * U) / 2), h = 2 * Math.ceil(((by - ay) * U) / 2);
     // Its shape alone, worked out at first need, and filled from the one patch: no picture of its own.
     let shape = null;
-    const inner = (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, survey.lie.rocky(x, y) * o.ry * 0.42);
+    const inner = (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, rocky(x, y) * o.ry * 0.42);
     return { x0, y0, w, h, edge, cx: o.x, cy: o.y, r: M, path: () => (shape ??= outline(edge, inner, x0, y0, w, h)), held: () => shape?.bytes ?? 0, fill: rubblePatch };
   }).filter(Boolean);
 }
@@ -313,29 +314,36 @@ function near({ survey, ch }, x, y, h) {
     if (d < 24) return band('grass', 2.7 + (fbm(x / 7, y / 7, O.seed + 1, 2) - 0.5) * 2 - smooth(17, 24, d) * 0.4);
   }
   let t = 3 + (fbm(x / 70, y / 55, 392, 2) - 0.5) * 2.2 + (fbm(x / 13, y / 13, 393, 2) - 0.5) * 0.5;
-  const g = survey.lie.gully(x, y);
+  const g = survey.lie?.gully(x, y) ?? -9;
   if (g > -0.6) {
     // The bank toward the sun lies in its own shade, the far one in the light; between them a pale bed of silt.
     const side = survey.lie.gully(x + SX * 1.5, y + SY * 1.5) - survey.lie.gully(x - SX * 1.5, y - SY * 1.5);
     if (g > 0.3) return band('bed', 1.6 + (fbm(x / 3, y / 9, 394, 2) - 0.5) * 2.4);
     if (g > 0) return band('desert', 2.4 + clamp(side * 9, -2.2, 2.4));
   }
+  if (!survey.lie) t += l * 0.7; // (an island stands up out of the sea: its slopes tell)
   t += dunes(x, y) * smooth(0.1, 0.14, h) * smooth(0, 3, -g);
   return mix(beach, band('desert', t), smooth(TOP - 0.005, TOP + 0.02, h + (fbm(x / 5, y / 5, 65, 2) - 0.5) * 0.03));
 }
 
-/** What stands on it: the blocks of its outcrops, the clumps of palms with their scrub, the oasis, and thin scrub along the gullies. */
-function plant({ survey, ch, areas, sprites: { dates, scrub, reeds, blocks } }, put) {
-  const r = survey.recipe, B = survey.bounds;
-  const dry = (x, y, by = 1.5) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY && ch.at(x, y) > TOP && !onRock(areas, x, y, by, 4);
-  survey.scatter(3.6, r.dunes, (x, y, f, n) => {
+/** The blocks on its rock, in heaps, and piled up toward the middle of an island's heights (`hill`). */
+function heap({ survey, areas, sprites: { blocks } }, seed, put) {
+  survey.scatter(3.6, seed, (x, y, f, n) => {
     const a = areas.find((k) => Math.hypot(x - k.cx, y - k.cy) < k.r && k.edge(x, y) > 0.6);
     if (!a) return;
     // In heaps, the biggest in the thick of each, with small ones lying about between.
-    const heap = fbm(x / 11, y / 11, r.dunes + 1, 2) - 0.45, big = clamp(Math.floor(heap * 22 + (f - 0.5) * 3), 0, Math.min(5, Math.floor(a.edge(x, y))));
+    const lie = fbm(x / 11, y / 11, seed + 1, 2) - 0.45, heap = a.hill ? lie * 0.5 + Math.min(0.3, a.edge(x, y) * 0.03) - 0.07 : lie, big = clamp(Math.floor(heap * 22 + (f - 0.5) * 3), 0, Math.min(5, Math.floor(a.edge(x, y))));
     if (f > (big > 3 ? 0.3 : heap > 0 ? 0.6 : 0.14)) return;
     put(x, y, blocks[big + (n % 2) * 6]);
   });
+}
+
+/** What stands on it: the blocks of its outcrops, the clumps of palms with their scrub, the oasis, and thin scrub along the gullies. */
+function plant(site, put) {
+  const { survey, ch, areas, sprites: { dates, scrub, reeds } } = site;
+  const r = survey.recipe, B = survey.bounds;
+  const dry = (x, y, by = 1.5) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY && ch.at(x, y) > TOP && !onRock(areas, x, y, by, 4);
+  heap(site, r.dunes, put);
   const spot = (c, k, wide) => {
     // Somewhere in a square about it, thickest in the middle.
     const p = (a) => hash(k, a, c.seed) + hash(k, a + 9, c.seed) - 1;
@@ -370,7 +378,7 @@ function tuft({ survey, areas }, x, y, h, r) {
   const O = survey.recipe.oasis;
   if (O && Math.hypot(x - O.x, y - O.y) < 30) return null;
   if (onRock(areas, x, y, 6, 10)) return r > 0.93 ? STONE : r > 0.85 ? PEBBLE : null;
-  const g = survey.lie.gully(x, y);
+  const g = survey.lie?.gully(x, y) ?? -9;
   if (g > 0) return g < 0.45 ? (r > 0.9 ? STONE : PEBBLE) : r > 0.95 ? STONE : r > 0.88 ? PEBBLE : null;
   if (r > 0.996) return DRY;
   if (r > 0.993) return STONE;
@@ -382,3 +390,29 @@ const shared = () => (patch ? patch.n * patch.n * 16 : 0) + (stones ? RUBBLE * R
 
 /** The desert's look, as `LOOKS` has them. */
 export const desert = { sprites, areas, plant, land, tuft, back, shared };
+
+// ---------------------------------------------------------------- its islands
+/** A desert island's bare rock: its red heights, if it stands high enough to have any, and any ledges at its shore. */
+function isleAreas(survey, ch, B) {
+  const site = mountainSite(ch, survey.bounds), ledges = areas(survey, ch, B);
+  if (!site) return ledges;
+  const M = site.R * 1.25 + 4, x0 = site.x - M, y0 = site.y - M, w = 2 * Math.ceil(M * U), h = w;
+  let shape = null;
+  // (Its edge steps in and out by the heights' own jags between one point felt and the next.)
+  return [{ x0, y0, w, h, hill: true, edge: site.edge, cx: site.x, cy: site.y, r: M, path: () => (shape ??= outline(site.edge, site.edge, x0, y0, w, h, 4.5)), held: () => shape?.bytes ?? 0, fill: rubblePatch }, ...ledges];
+}
+
+/** What stands on a desert island: blocks on its rock, date palms in a few clumps with scrub about them, and scrub thinly over the rest. */
+function isleGrown(site, put) {
+  const { survey, ch, areas, sprites: { dates, scrub } } = site, { recipe: r } = survey, thick = r.wood ?? 1;
+  heap(site, r.grain ?? r.paint.jungle, put);
+  if (!thick) return;
+  // How near the middle of a clump a point lies, above 0 in one: more of them, and broader, the thicker it's grown.
+  const clump = (x, y) => fbm(x / 24, y / 24, r.paint.wet, 2) - 0.68 + 0.05 * Math.min(thick, 2);
+  const clear = (x, y, by) => ch.at(x, y) > TOP && !onRock(areas, x, y, by, 4);
+  survey.scatter(4.4, r.paint.palms, (x, y, f, n) => { if (clump(x, y) > 0 && f < 0.3 + 0.3 * thick && clear(x, y, 1.5)) put(x, y, dates[n % dates.length]); });
+  survey.scatter(4, r.paint.jungle, (x, y, f, n) => { if (f < (clump(x, y) > -0.05 ? 0.35 : 0.06) * thick && clear(x, y, 1)) put(x, y, scrub[n % scrub.length]); });
+}
+
+/** A desert island's look: the desert's, with neither back country, gullies nor oases. */
+export const sands = { sprites, areas: isleAreas, plant: isleGrown, land: near, tuft, shared };

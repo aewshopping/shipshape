@@ -125,7 +125,7 @@ export const graniteBytes = () => (patches ? (PATCH * PATCH * 2 + FACE * FACE) *
 /** Every ledge and headland of rock at the shore in the box `B` of the chart, each its shapes, one ledge upon another, and what each is filled with (`layers`). */
 export function graniteShore(survey, ch, B) {
   return survey.recipe.outcrops.filter((o) => o.x > B.minX - 20 && o.x < B.maxX + 20 && o.y > B.minY - 20 && o.y < B.maxY + 20).map((o) => {
-    const M = o.rx * 1.4, deep = (x, y) => survey.rocky(x, y) * BREADTH; // (the same for every rock, as where two meet each draws its share of both)
+    const M = o.rx * 1.4, rocky = survey.rockyNear(o.x, o.y, M + 12), deep = (x, y) => rocky(x, y) * BREADTH; // (the same for every rock, as where two meet each draws its share of both)
     // How far inside a ledge's edge a point lies: from the rock's own edge, and up from the water.
     // (`k` numbers the points `outline` asks after, alike for every ledge of the rock, so each is only looked into once.)
     let known = [];

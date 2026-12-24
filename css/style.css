@@ -2128,7 +2128,8 @@ body.title #deck-panel { display: none; }
 
 /* One of a row of answers from less to more: the thumb slides between them, a gold mark where the map had it, and the answer in a word. */
 .muster .slide { display: grid; grid-template-columns: 100px minmax(0, 1fr) 72px; gap: 10px; }
-.muster .slide.off { opacity: 0.4; }
+.muster .slide.off, .muster .pick.off { opacity: 0.4; }
+.muster .pick.off button { opacity: 1; }
 .slide output { font-size: 16px; text-align: right; white-space: nowrap; }
 .slide-way { position: relative; height: 44px; }
 .slide-marks { position: absolute; inset: 0 13px; display: flex; justify-content: space-between; align-items: center; }

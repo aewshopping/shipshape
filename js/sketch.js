@@ -42,10 +42,12 @@ function squadronsOf(designs) {
 
 /** The colour of a point of dry land: `h` its height there on `piece`, `lie` a mainland's. */
 function dry(h, x, y, { recipe, lie, stony }) {
-  if (lie) return lie.rocky(x, y) > 0 ? COLOURS.stone : lie.far.at(x, y) > 40 ? COLOURS.back : COLOURS.sand;
-  if (stony?.(x, y)) return COLOURS.granite;
+  const dry = !!recipe.stone, rock = dry ? COLOURS.stone : COLOURS.granite;
+  if (lie ? lie.rocky(x, y) > 0 : stony?.(x, y)) return rock;
+  if (dry && lie) return lie.far.at(x, y) > 40 ? COLOURS.back : COLOURS.sand;
   if (h < TERRAIN.grassFrom) return COLOURS.sand;
-  if (h > 0.62) return COLOURS.granite;
+  if (h > 0.62 && !lie) return rock;
+  if (dry) return COLOURS.back;
   // The thicker the trees, the darker the green.
   return h >= TERRAIN.woodFrom && hash(Math.floor(x / 9), Math.floor(y / 9), 3) < 0.55 * (recipe.wood ?? 1) ? COLOURS.wood : COLOURS.grass;
 }
@@ -92,7 +94,7 @@ const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height
 const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
 
 // The finished squares at most, each look's trees and patches, the granite's, and an island's hilltop (MB); a rock's shapes, a unit of its length (bytes).
-const HELD = { tiles: 28, tropic: 1.2, desert: 4, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600 };
+const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600 };
 /**
  * About how many megabytes a battle on this `land` holds once every bit of it has been looked at close to, as the settings menu reckons it
  * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit and a little more, the shapes of its rock,
@@ -106,14 +108,14 @@ export function weighs(land) {
   for (const { dx, dy, survey } of land?.isles ?? (land ? [land] : [])) {
     if (known.has(survey.key)) continue;
     known.add(survey.key);
-    const B = survey.bounds, { coast, look, outcrops, shoal } = survey.recipe, R = MAP.half + 90, mine = coast ? 'mainland' : shoal ? 'shoals' : 'isles';
+    const B = survey.bounds, { coast, look, stone, outcrops, shoal } = survey.recipe, R = MAP.half + 90, mine = coast ? 'mainland' : shoal ? 'shoals' : 'isles';
     const across = (lo, hi, d) => (coast ? Math.max(0, Math.min(hi, R - d) - Math.max(lo, -R - d)) : hi - lo); // (a coast is only painted a little past the map's edge)
     const area = across(B.minX, B.maxX, dx) * across(B.minY, B.maxY, dy);
     parts[mine] += (survey.chart.v.length * 4 + area * (look ? 5 : 6)) / MB; // (one of them for the points its surf runs along)
     if (coast) parts.mainland += HELD[look] ?? 0; // (there's only ever one)
     else if (survey.chart.v.some((h) => h > 0.57)) parts[mine] += HELD.hilltop;
-    for (const o of outcrops ?? []) parts.rock += (o.rx * (look === 'desert' ? HELD.outcrop : HELD.ledge)) / MB;
-    granite ||= !look && !!outcrops?.length;
+    for (const o of outcrops ?? []) parts.rock += (o.rx * (stone ? HELD.outcrop : HELD.ledge)) / MB;
+    granite ||= !coast && !stone && !!outcrops?.length;
   }
   if (granite) parts.rock += HELD.granite;
   return parts;
@@ -136,7 +138,7 @@ export function* sketch(number, ships) {
   });
   const picture = (pieces, more) => ({ pixels: draw(pieces), zones: corners, ...more });
   const all = Object.values(zones), fleetKey = fleet.key;
-  const isles = [seed, make.isles, make.size, make.bays, make.shore, fleetKey].join(), shoals = [seed, make.shoals, make.bars, make.depth, fleetKey].join();
+  const isles = [seed, make.isles, make.size, make.bays, make.shore, make.clime, fleetKey].join(), shoals = [seed, make.shoals, make.bars, make.depth, fleetKey].join();
   const kept = (shoal) => ((shoal ? last.shoals === shoals : last.isles === isles) ? last.pieces.filter((p) => !p.recipe.coast && p.shoal === shoal) : []);
   if (make.coast) {
     const recipe = shoresRecipe(seed, make, all), lie = new Shores(recipe);

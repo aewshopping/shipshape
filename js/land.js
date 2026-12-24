@@ -9,8 +9,8 @@
 import { hash, ART_UNIT as U, canvasOf, retire } from './pixels.js';
 import { OPEN, fbm, Chart, AWASH, SKERRIES } from './chart.js';
 import { RAMPS, SHADE, word, onRelight } from './palette.js';
-import { desert } from './desert.js';
-import { jungle } from './jungle.js';
+import { desert, sands } from './desert.js';
+import { allSorts, jungle } from './jungle.js';
 import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
 import { DRAUGHT, MAP, TERRAIN } from './config.js';
 
@@ -264,7 +264,7 @@ export function coarse(x, y, cell, seed) {
  * Where the rocky ground lies: round the island's summit, its reach a bearing (`rOut`), and how far inside its
  * ragged edge a point is (`edge`, world units, below 0 outside), straight runs kinking as the cliffs' edges do.
  */
-function mountainSite(ch, B) {
+export function mountainSite(ch, B) {
   let S = null;
   for (let y = B.minY; y < B.maxY; y += 2) for (let x = B.minX; x < B.maxX; x += 2) {
     const h = ch.at(x, y);
@@ -421,8 +421,9 @@ function drawArea(ctx, cam, m, dpr) {
  */
 export const LOOKS = {
   tropic: { sprites: spritesOf, areas: granites, plant: plantTropics, land: tropicLand, tuft: tropicTuft, shared: graniteBytes },
-  get desert() { return desert; }, // (`desert.js`, which paints with this file's own tools...
-  get jungle() { return jungle; }, // ...and `jungle.js`, a mainland's, passed but on no map yet)
+  get desert() { return desert; }, // (`desert.js`, which paints with this file's own tools, a mainland's...
+  get sands() { return sands; },   // ...and its islands';
+  get jungle() { return jungle; }, // and `jungle.js`, a mainland's)
 };
 
 /** Whether a point lies on one of `areas` of rock, or within `by` units of its edge. */
@@ -471,7 +472,7 @@ onRelight(() => { tropics = null; });
 function spritesOf() {
   if (tropics) return tropics;
   const palms = Array.from({ length: 8 }, (_, k) => bakePalm(k * 7 + 3));
-  const trees = Array.from({ length: 10 }, (_, k) => bakeTree({ r: 3.2 + (k % 4) * 0.6, hc: 8 + (k % 3), seed: k * 13 + 1 }));
+  const trees = allSorts(true);
   const bushes = Array.from({ length: 4 }, (_, k) => bakeTree({ r: 1.3 + k * 0.25, hc: 1.3, seed: k * 5 + 77, trunk: false, ramp: 'grass' }));
   const awash = AWASH.map((a, k) => bakeRock(a.r, k * 7 + 9, a.hgt, 'reef'));
   const skerries = SKERRIES.map((a, k) => bakeRock(a.r, k * 5 + 2, a.hgt, 'reef'));
@@ -506,7 +507,6 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   progress(0.3, 'Painting the trees');
   await tick();
   const sprites = look.sprites();
-  const { awash, skerries } = sprites;
   times.sprites = performance.now() - t1;
 
   // Where they stand: palms along the top of the beach, the jungle where the ground is wet,
@@ -523,7 +523,10 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   const here = (x, y) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY;
   look.plant(site, (x, y, sp) => { if (!within || here(x, y)) items.push({ x, y, sp }); });
   // The rocks awash over the coral and the skerries off the reef, where the chart has them (they're solid to a hull).
-  const rocks = survey.rocks.filter((rk) => !within || here(rk.x, rk.y)).map((rk) => ({ ...rk, sp: (rk.stone ? blocks()[rk.kind === 'awash' ? 'awash' : 'skerries'] : rk.kind === 'awash' ? awash : skerries)[rk.n] }));
+  const rocks = survey.rocks.filter((rk) => !within || here(rk.x, rk.y)).map((rk) => {
+    const of = rk.stone && look === LOOKS.tropic ? blocks() : sprites; // (a tropic island's own are the reef's)
+    return { ...rk, sp: of[rk.kind === 'awash' ? 'awash' : 'skerries'][rk.n] };
+  });
   for (const rk of rocks) items.push({ x: rk.x, y: rk.y, sp: rk.sp });
   // Kept in squares by where they stand, each square's nearest last.
   const bx = Math.ceil(W / BUCKET), by = Math.ceil(H / BUCKET);

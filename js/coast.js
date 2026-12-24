@@ -8,7 +8,7 @@
 // lies, so it's the same in any browser. Land along the south alone is charted in that frame; along any other sides, all of
 // it together, in the world's (`Shores`).
 
-import { AWASH, Chart, OPEN, SKERRIES, fbm, onStone, rockOf, vnoise } from './chart.js';
+import { AWASH, Chart, OPEN, SKERRIES, fbm, onStone, rockNear, rockOf, vnoise } from './chart.js';
 import { SIDES_OF_MAP } from './atlas.js';
 import { MAP } from './config.js';
 import { clamp01, streamOf } from './util.js';
@@ -35,6 +35,7 @@ const LEDGES = [0, 0, 0, 380, 150];          // ...and units between the ledges 
 const SPITS = { share: [0, 0, 0.45, 0.8, 1], breadth: [250, 250, 250, 200, 160], bite: [0.14, 0.14, 0.14, 0.08, 0.04] }; // the share of the bays fit for one that have a spit (but at least one, unless there are to be none), and how broad and how deep a bay must be to be fit
 const STACKS = [0, 0.5, 1, 1.8, 3];          // how many stacks stand off its points, against the usual...
 const AWASH_ROCKS = [0, 0.2, 0.4, 0.6, 0.85]; // ...and the share of the places at the foot of its rock that have a rock awash
+const WOOD = [0, 0.35, 0.7, 0.9, 1.5];       // how thick a jungle stands, 1 and over a roof of leaves (`jungle.js`)
 const GREEN = { clumps: [0, 0.4, 1, 1.9, 3.2], scrub: [0, 0.4, 1, 2.2, 4] }; // how many clumps of palms, and how thick the scrub, against the usual
 
 const span = (run, lo, hi) => lo + run() * (hi - lo);
@@ -60,7 +61,7 @@ function common(code, make, side) {
   const run = (name) => streamOf(code, side === 'south' ? `desert:${name}` : `desert:${side}:${name}`);
   const coast = run('coast'), rough = BAYS.rough[make.bays];
   return {
-    code, side, make, run, coast: true, look: 'desert', stone: 'sandstone',
+    code, side, make, run, coast: true, ...(make.clime ? { look: 'desert', stone: 'sandstone' } : { look: 'jungle', wood: WOOD[make.green] }),
     warp: { amp: span(coast, 14, 26) * rough, scale: span(coast, 40, 70), seeds: [seedOf(coast), seedOf(coast)] },
     rough: { amp: span(coast, 14, 24) * rough, scale: span(coast, 30, 50), seed: seedOf(coast) },
     dunes: seedOf(coast), coral: seedOf(coast), bars: seedOf(coast), swell: seedOf(coast),
@@ -176,6 +177,7 @@ export function coastRecipe(code, make, side = 'south') {
   if (make.green < 2) delete r.oasis;
   else if (make.green > 2) r.oasis ??= oasis(more);
   r.scrub = GREEN.scrub[make.green];
+  if (!make.clime) { r.clumps = []; delete r.oasis; } // (a jungle needs none of them)
   // Just as the game's land is drawn: the coral, and the rocks over it, are for the reefs.
   r.awash = { seed: seedOf(green), coral: 0.7 };
   r.paint = { wet: seedOf(green), ripples: seedOf(green), scrub: seedOf(green) };
@@ -311,6 +313,11 @@ export class Lie {
     return rockOf(this.recipe.outcrops, this.recipe.dunes + 3, x, y);
   }
 
+  /** The same for points within `reach` of (`x`, `y`) (`rockNear`). */
+  rockyNear(x, y, reach) {
+    return rockNear(this.recipe.outcrops, this.recipe.dunes + 3, x, y, reach);
+  }
+
   /** How near the middle of a dry gully a point lies: 1 along it, 0 at its banks, and less the further off. */
   gully(x, y) {
     const r = this.recipe;
@@ -342,6 +349,11 @@ export class Lie {
       if (k > 0 && !(best?.k > k)) best = { k, along: out, over };
     }
     return best;
+  }
+
+  /** Whether a point of the shallows lies in a lagoon, behind a spit of sand, and out of a stream's own mouth. */
+  sheltered(x, y) {
+    return this.gully(x, y) <= -1.6 && this.recipe.spits.some((s) => x > s.x0 && x < s.x1 && y > read(s.line.y, x) + 16);
   }
 
   /** The rocks in the sea (`Survey.rocks`): the stacks standing off its points, and smaller ones awash about the foot of any rock. */
@@ -419,7 +431,7 @@ export function shoresRecipe(code, make, zones) {
     return { ...o, x, y };
   }));
   return {
-    code, make, coast: true, shores, corners, look: first.look, stone: first.stone,
+    code, make, coast: true, shores, corners, look: first.look, stone: first.stone, wood: first.wood,
     dunes: first.dunes, coral: first.coral, awash: first.awash, paint: first.paint, scrub: first.scrub,
     outcrops: laid((r) => r.outcrops), clumps: laid((r) => r.clumps), oasis: laid((r) => r.oasis && [r.oasis])[0],
     bounds: { minX: -FRAME, minY: -FRAME, maxX: FRAME, maxY: FRAME },
@@ -489,12 +501,21 @@ export class Shores {
     return h;
   }
   rocky(x, y) { return this.#most(x, y, -1, AWAY, (lie, u, v) => lie.rocky(u, v)); }
+  rockyNear(x, y, reach) {
+    const near = this.recipe.shores.flatMap(({ lie, turn, dx, dy }) => {
+      const [u, v] = turn.into(x, y), rock = lie.rockyNear(u - dx, v - dy, reach);
+      return rock ? [(p, q) => { const [a, b] = turn.into(p, q); return rock(a - dx, b - dy); }] : [];
+    });
+    return near.length ? (p, q) => near.reduce((m, rock) => Math.max(m, rock(p, q)), -1) : null;
+  }
   gully(x, y) { return this.#most(x, y, -99, -20, (lie, u, v) => lie.gully(u, v)); }
   outflow(x, y) {
     let best = null;
     this.#most(x, y, 0, -OUTFLOW.reach, (lie, u, v) => { const f = lie.outflow(u, v); if (f && !(best?.k > f.k)) best = f; return 0; });
     return best;
   }
+
+  sheltered(x, y) { return this.#most(x, y, 0, AWAY, (lie, u, v) => (lie.sheltered(u, v) ? 1 : 0)) > 0; }
 
   /** The rocks in the sea off every coast, each where it lies in the world. */
   rocks(survey) {

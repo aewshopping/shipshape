@@ -10,6 +10,8 @@ made of terrain we have, terrain you add, or both. Read `CLAUDE.md` first (the g
 5. The trials: checks on the map, its looks and its behaviour, and the tools that run them
 6. Why it is this way
 7. Decisions taken and ideas dropped, so they aren't proposed again without new reason
+8. Adding a kind of land (a biome): every place that must know of it
+9. What building the first ones taught
 
 Three words, kept apart all through:
 
@@ -56,9 +58,9 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Rocks awash | Small grey rocks, ringed with foam | The same as the reef | Stops only the lowest balls |
 | Skerry | A big rock standing off the reef | A wall that holes her; rock about its foot | Stops low balls, and the bigger ones block a gun captain's aim |
 | Beach | Pale dry sand, palms along its top | Holds her, hurt only if she struck hard | Skimmed over |
-| Jungle and grass | Trees, bushes, turf | Solid: nothing gets past the beach | Stopped, to the trees' height |
+| Jungle and grass | Trees of all sorts, bushes, turf; on a mainland streams and mangroves too, and inland, at its thickest, one roof of leaves | Solid: nothing gets past the beach | Stopped, to the trees' height |
 | Granite heights | A flat patch of bare pink-grey rock, one an island | Never reached | The same as the jungle |
-| Desert | Ochre sand in long ridges of dunes, behind a pale beach; dry gullies, date palms, scrub and an oasis, all only for show | As the jungle: nothing gets past the beach | Skimmed over, however far inland |
+| Desert | Ochre sand in long ridges of dunes, behind a pale beach; dry gullies, date palms, scrub and an oasis, all only for show (an island's has no gullies nor oasis, and red heights if it's high) | As the jungle: nothing gets past the beach | Skimmed over, however far inland |
 | Sandstone outcrop | A patch of red-brown rubble with broken blocks standing on it, on the shore or inland | A wall that holes her; rock about its foot | Stopped, to 9 units |
 | Sandstone stack | A block of it standing in the sea, with smaller ones awash | As a skerry, and as rocks awash | As they do |
 | Spit and lagoon | A long bar of dry sand off a point, with pale shallows behind it | The spit as a beach; the lagoon holds all but the shallowest ships | Skimmed over |
@@ -427,12 +429,13 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **The Barbary Coast** (the owner's brief): its shore unbroken along the south, with bays, headlands and some spits; the fleets on any bearing; no buildings.
   Shot carries over all its sand, and only bare rock stops it. Passed close up: broken blocks, long ridges of dunes, date palms and scrub, the oasis, the dry gully, the spit and
   lagoon, the stacks and low rocks.
-* **Every map may be changed by the player**, on a page of its own, and his changes go into its number. A mainland on any map is the desert's, and islands are the tropics', until
-  the owner has passed a look for a jungle mainland or desert islands. The balance of beach and rock is every shore's, islands' too.
-* **One biome for a whole map**, Tropical or Desert, its mainland and islands always alike: a choice to add (last in `CHOICES`) once each has every piece of its look passed.
+* **Every map may be changed by the player**, on a page of its own, and his changes go into its number. The balance of beach and rock is every shore's, islands' too.
+* **One biome for a whole map**, Tropical or Desert, its mainland and islands always alike (`clime`). It never moves anything: the same number but for that is the same land in other colours.
   The rocky tropic shore is passed (ledges, blocks, low rocks, stacks, and how jungle and beach meet it). So is
-  the jungle mainland (`jungle.js`, `lab/jungle.html`; no map has it yet): the beach and the jungle's edge, a canopy of all sorts, closed into a roof or sparse (`GROVES`), the stream
-  and its mouth, the mangroves, the granite point and the dome. Still to be passed: desert islands, and whether the tropic islands' trees change to the jungle's.
+  the jungle mainland (`jungle.js`, `lab/jungle.html`): the beach and the jungle's edge, a canopy of all sorts, closed into a roof or sparse (`GROVES`), the stream
+  and its mouth, the mangroves, the granite point and the dome. The tropic islands have the same trees. Shown, and waiting on the owner's word: desert islands
+  (`sands` in `desert.js`, `lab/sands.html`).
+* **Foliage runs evenly from sparse to thick** on every kind of land: on a jungle mainland, lone trees and small groves, bigger groves, woods with glades in them, then the closed roof.
 * **One Islands map**, with a slider from none to many, not one map for an island and another for several.
 * **Where two coasts meet**, one runs round into the other in a long sweeping curve, not a right angle nor a straight slant.
 * **A map asks 100 MB of a phone at most** (`MB_MOST`, shown on the map page). New land must keep the heaviest map under it: run `node lab/map-weight.cjs`, and put
@@ -474,3 +477,65 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
   shot, as the jungle does (the suggestion, or ships would fire through a town).
 * The computer using shoals against a deeper enemy.
 * Kedging, tides, a wind shadow under high land.
+
+---
+
+## 8. Adding a kind of land
+
+A biome is one more answer to `clime`. The coastline, the depths, the shoals and where everything lies are shared by all of them, so it's a look (and what stops shot), not new
+charts. The number has room for eight. Once its pieces are passed (step 4), these must all know of it:
+
+| Where | What |
+| --- | --- |
+| `atlas.js`, `CHOICES.clime.words` | Its name, last in the list. The map page picks it up; past four names the strip of buttons should become a drop-down list (`GUIDES/interface-design.md`) |
+| `common` in `coast.js` | The mainland's `look`, its `stone`, and how thick it's grown for each step of Foliage |
+| `piece` in `chart.js` | The islands' `look` and `stone`, laid on after the island is made |
+| `top()` and `ground()` in `chart.js` | How high it stands for shot, and what flies up. Go by a field of the recipe, never by whether it's a coast |
+| `LOOKS` in `land.js` | Two looks, a mainland's and an island's. An island has no `lie`: no streams, no back country, no distance from the shore |
+| Its ramps | `DAY` in `palette.js`, and `NAMES` in `land.js`; `DIM` if any is water |
+| `dry` and `HELD` in `sketch.js` | Its colours in the little picture, and what it weighs (check with `map-weight.cjs`) |
+| `lab/` | A page of close-ups by the game's own painter, kept for the next change: `sands.html` is the shortest to copy |
+| The tools | `chart-check.mjs mixed`, `surf-check.cjs` on a mainland and on rocky islands, by number, and `map-snap.cjs` by night |
+
+---
+
+## 9. What building the first ones taught
+
+**Showing things to the owner**
+
+* **Show choices side by side**: the same spot, the same light, the same size, two or three ways, on one sheet with a name over each. A yes or no comes back in a word. Pictures of different spots get judged as spots.
+* **Commit each version shown** before changing it. The mangroves went from the first try to bolder roots and back to the first, which was still there to go back to.
+* **Asked for more of something, change that one thing, and by less than you think.** "More prominent roots" was answered with spiders.
+* **A picture to a question.** Show the piece at the usual framing first, as that's how it's seen, and closer second.
+* **Say what will change on maps he already has**, before he finds it.
+
+**Drawing**
+
+* **Paint leaves, not balls.** Crowns shaded as lumps read as broccoli. A crown is dabs of light over dabs of dark, the far side first, with a ragged edge.
+* **Mix kinds, not colours.** Trees of several shapes in greens close to each other look like a wood; one shape in several greens looks like spots.
+* **Shadows want more body than what throws them.** Thin fronds cast a shadow of spokes until it was widened.
+* **Bare rock needs something standing on it.** A patch of rubble alone looks like a stain; heap blocks toward its middle and it's a hill.
+* **Look at a repeated patch from as far out as the glass goes.** What's right close to may lie in rows from there. The bigger the blobs in it, the bigger the patch: at least 768 units if it has groves or dunes in it.
+* **Keep roughness meant for the coast at the coast.** Noise added to a shore's height without fading it inland dug pools in the land and made it slow and heavy as well.
+* **Two kinds of ground meet by one sharing its edge with the other**: a stream's colour goes on into the sea, and no surf breaks across it.
+
+**Sliders**
+
+* **Put all five steps side by side, at the shore and inland.** Two that look alike in either place are one step wasted; a leap between two is a step missing.
+* **A slider for what's on the land must not move the land.** Lay it bare first, then dress it (`layLand`). A run of numbers of its own isn't enough, if a changed shape can fail to fit.
+* **Leave room in the number** when an answer may get more kinds (`of` in `CHOICES`). Adding it later would change every number kept.
+
+**Measuring**
+
+* **Doubt a figure that's too tidy.** Two maps once gave the very same duels to the last digit: the script never gave the ships the orders `planEnemyMove` handed back, and they only drifted. Count
+  broadsides and hits as well as turns, so it's plain that a battle was fought.
+* **When a check fails, find out which is wrong, the map or the check.** `chart-check mixed` once asked for a kind of land that didn't exist yet, and the game was right to refuse it.
+
+**Speed and memory**
+
+* **Test the heaviest mixture, not the map you're making**: mainland on all four sides, everything at its most, over many seeds. Several slow things have shown only there.
+* **The usual fault is asking about everything at every point.** Painting one rock asked after every rock on the map; asking only of those near it (`rockNear`) halved the time and changed nothing.
+* **Prove a shortcut changes nothing**: compare its answers with the slow way's at thousands of points, or two pictures pixel by pixel.
+* **What costs memory is pictures of single things, not how much is drawn.** Trees are nearly free, since a few are stamped over and over. A shape costs by the length of its edge.
+* **Look for stutter with the processor slowed four times** and the glass carried along the shore. A desktop hides it.
+* **Three hands at once is as much as the machine will bear** for the lab's tools, and times taken with others running are no use.

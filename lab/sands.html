@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipshape lab: desert islands, close up</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c2a3d; color: #f2ead6; font: 18px/1.4 system-ui, sans-serif; }
+  main { padding: 16px; display: grid; gap: 22px 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--w, 640px)), 1fr)); align-items: start; }
+  h1 { grid-column: 1 / -1; margin: 0; font-size: 28px; }
+  section { min-width: 0; }
+  h2 { margin: 0; font-size: 22px; }
+  p { margin: 0 0 8px; color: #b9c7cf; }
+  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main id="out"></main>
+<script type="module">
+// Desert islands, close up, as the game draws them: a low sandbar, a sandy one with its palms, scrub and red heights, and a rocky one.
+//
+//   node lab/snap.cjs "sands.html?w=600" sands.png 1320       &green=<0 to 4> barer or greener, as the map page's Foliage has it
+//   node lab/snap.cjs "sands.html?night=1&only=1" night.png 700
+import { ART_UNIT as U } from '../js/pixels.js';
+import { Sea } from '../js/sea.js';
+import { Land } from '../js/land.js';
+import { Ship } from '../js/ship.js';
+import { ShipView } from '../js/shipView.js';
+import { designOf, shipOptions } from '../js/shipyard.js';
+import { layShadows } from '../js/shadows.js';
+import { bake } from '../js/sprites.js';
+import { bakeCrew } from '../js/crewArt.js';
+import { asMade, writeChart } from '../js/atlas.js';
+import { Island, fbm, surveysOf } from '../js/chart.js';
+import { relight } from '../js/palette.js';
+
+const q = new URLSearchParams(location.search), out = document.getElementById('out');
+
+const green = Number(q.get('green') ?? 2);
+/** An island of a chart code by its `tag`, with so much `shore` of it rock. */
+const isle = (seed, tag, shore, size = 1) => surveysOf(writeChart({ map: 'islands', make: { ...asMade('islands'), clime: 1, green, shore, size }, seed })).find((s) => s.recipe.tag === tag);
+/** The point of an island where `of(height, x, y)` is the most. */
+const best = (survey, of) => { let at = null; const { bounds: B, chart: ch } = survey; for (let y = B.minY; y < B.maxY; y += 3) for (let x = B.minX; x < B.maxX; x += 3) { const v = of(ch.at(x, y), x, y); if (!at || v > at.v) at = { x, y, v }; } return at; };
+/** The middle of an island's dry land. */
+const middle = ({ bounds: B, chart: ch }) => { let n = 0, X = 0, Y = 0; for (let y = B.minY; y < B.maxY; y += 4) for (let x = B.minX; x < B.maxX; x += 4) if (ch.at(x, y) > 0) { n++; X += x; Y += y; } return { x: X / n, y: Y / n }; };
+const bar = isle(3, 'islet1', 0), sandy = isle(4, 'isle2', 0), rocky = isle(3, 'isle2', 3);
+/** The rock whose shore faces most nearly south, the biggest for choice. */
+const ledge = (s) => [...s.recipe.outcrops].sort((a, b) => b.c * Math.min(b.rx, 34) - a.c * Math.min(a.rx, 34))[0];
+/** Alongside a point, clear of the bank, `x`, `y` the way out. */
+const alongside = (s, at, x, y) => { let d = 20; while (d < 260 && [-20, 0, 20].some((k) => s.chart.at(at.x + x * d + y * k, at.y + y * d + x * k) > -0.25)) d += 3; return [x * (d + 8), y * (d + 8)]; };
+
+/** What's shown: a name, the island, where, screen pixels to a pixel of art, and any ship by her hull, place and heading. */
+const peak = best(sandy, (h) => h), SHOWN = [
+  ['1. A low sandbar island', bar, middle(bar), 1, ['sloop', ...alongside(bar, middle(bar), 1, 0), 80]],
+  ['2. The same, closer', bar, middle(bar), 2],
+  ['3. A bigger sandy island, whole', sandy, middle(sandy), 0.5, ['frigate', ...alongside(sandy, middle(sandy), 0, 1), 5]],
+  ['4. Its palms and scrub', sandy, best(sandy, (h, x, y) => (h > 0.15 && h < 0.45 ? 1 : 0) * (PALMS(sandy, x, y))), 2],
+  ['5. Its red heights', sandy, peak, 1],
+  ['6. A rocky island', rocky, middle(rocky), 0.5],
+  ['7. Its shore', rocky, ledge(rocky), 1, ['frigate', ...alongside(rocky, ledge(rocky), 0, 1), 5]],
+  ['8. Its shore, closer', rocky, ledge(rocky), 2],
+];
+function PALMS(s, x, y) { return fbm(x / 24, y / 24, s.recipe.paint.wet, 2); }
+
+bake(); bakeCrew();
+if (q.get('night')) relight('night');
+const only = q.get('only');
+document.documentElement.style.setProperty('--w', `${q.get('w') ?? 400}px`);
+const W = +(q.get('size') ?? 640), H = W;
+try {
+  for (const [name, survey, at, p, ...fleet] of SHOWN.filter((_, k) => !only || only.split(',').includes(String(k + 1)))) {
+    const island = new Island({ dx: 0, dy: 0, survey });
+    const s = document.createElement('section'), h = document.createElement('h2'), cv = document.createElement('canvas');
+    h.textContent = name;
+    s.append(h, cv);
+    out.append(s);
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d'), scale = p * U;
+    const cam = { x: at.x, y: at.y, scale, goal: { scale }, zoomHeld: 0, w: W, h: H, shakeX: 0, shakeY: 0, dpr: 1,
+      toScreen(x, y) { return { x: (x - this.x) * scale + W / 2, y: (y - this.y) * scale + H / 2 }; },
+      toWorld(x, y) { return { x: (x - W / 2) / scale + this.x, y: (y - H / 2) / scale + this.y }; },
+      inSight: () => true, pixel: 1 };
+    const land = new Land(island), sea = new Sea();
+    const views = fleet.map(([hull, dx, dy, deg], k) => new ShipView(new Ship({ name: hull, team: k ? 'enemy' : 'player', ...shipOptions(designOf(hull)), x: at.x + dx, y: at.y + dy, heading: (deg * Math.PI) / 180, idBase: k * 200 })));
+    const frame = () => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      sea.draw(ctx, cam, W, H, 3, 0.016);
+      ctx.imageSmoothingEnabled = false;
+      land.draw(ctx, cam, 1, 3);
+      layShadows(ctx, (g) => { for (const v of views) v.drawShadow(g, cam); });
+      for (const v of views) v.draw(ctx, cam, 3, 0.016);
+    };
+    for (let k = 0; k < 150; k++) { frame(); if (!land.busy) break; await new Promise((r) => setTimeout(r, 10)); }
+    frame();
+  }
+} catch (e) { document.body.dataset.wrong = e.stack; }
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

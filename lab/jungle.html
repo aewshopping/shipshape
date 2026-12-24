@@ -18,10 +18,9 @@
 <body>
 <main id="out"></main>
 <script type="module">
-// A jungle mainland, a piece at a time, close up, as the game would draw it: on trial, for the owner to pass each before any map has
-// it (PLANS/map-types.md, step 4). The shore is the desert's own recipe (coast.js), in the jungle's look (js/jungle.js).
+// A jungle mainland, a piece at a time, close up, as the game draws it (js/jungle.js), under its roof of leaves unless `wood` says less.
 //
-//   node lab/snap.cjs "jungle.html" jungle.png 1320             (`&only=1,3` for some of them, `&wood=0.35` for sparse trees, 0.7 for some, `&night=1`, `&code=`)
+//   node lab/snap.cjs "jungle.html" jungle.png 1320             (`&only=1,3` for some of them, `&wood=0.35` for sparse trees, 0.7 for some, 0.9 for woods with glades, `&night=1`, `&code=`)
 import { ART_UNIT as U } from '../js/pixels.js';
 import { Sea } from '../js/sea.js';
 import { Land, LOOKS } from '../js/land.js';
@@ -39,7 +38,7 @@ import { coastRecipe as recipeOf } from '../js/coast.js';
 const q = new URLSearchParams(location.search), out = document.getElementById('out');
 
 /** The coast a chart code makes, in the jungle's look. */
-const coastRecipe = (code) => { const r = recipeOf(code, asMade('desert')); delete r.stone; return Object.assign(r, { look: 'jungle' }, q.has('wood') && { wood: +q.get('wood') }); };
+const coastRecipe = (code) => { return Object.assign(recipeOf(code, { ...asMade('desert'), clime: 0 }), { wood: +(q.get('wood') ?? 1) }); };
 
 /** The first chart from `from` on which `find(recipe, survey)` finds its spot, and where that is. */
 function seek(from, find) {
