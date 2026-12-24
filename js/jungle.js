@@ -18,12 +18,23 @@ const ROOF_PATCH = 704;     // pixels of art a side of that patch: 128 units
 const ROOF_CELL = 6;        // units a side of the squares its edge runs by, hidden under the trees along it
 const UNDER = 128;          // pixels a side of the patch of soft green under it, two units to a pixel
 
-let kit = null, roof = null, under = null;
-onRelight(() => { kit = roof = under = null; });
+/**
+ * How the trees stand where they don't close into a roof, by the recipe's `wood` (how thick, 1 the roof): in groves with grass between, `grove` how damp the ground is where one
+ * stands, `full` and `lone` the share of the places for a tree filled in one and out on the grass, `bush` and `palm` the same of bushes and of the palms along the beach.
+ */
+const GROVES = [
+  { to: 0.5, grove: 0.6, full: 0.42, lone: 0.05, bush: 0.13, palm: 0.34 },  // sparse
+  { to: 0.9, grove: 0.5, full: 0.62, lone: 0.05, bush: 0.2, palm: 0.5 },    // some
+];
+const grovesOf = (r) => GROVES.find((g) => (r.wood ?? 1) < g.to) ?? null;
+const LEA = 256;            // units a side of the patch of grass and jungle floor laid inland of the groves
+
+let kit = null, roof = null, under = null, leas = new Map();
+onRelight(() => { kit = roof = under = null; leas = new Map(); });
 
 // ---------------------------------------------------------------- the crowns
-/** Which canopy it has: 0 the tropics' heaped crowns, or one of the three on trial (`CANOPIES`), till the owner's chosen (lab/jungle.html). */
-let canopy = 0;
+/** Which canopy it has: 0 the tropics' heaped crowns, or one of `CANOPIES`: 3, all sorts, is the one the owner likes; the rest go once it's passed with the trees sparse too. */
+let canopy = 3;
 export function tryCanopy(k) { canopy = k; kit = roof = null; }
 
 /**
@@ -99,7 +110,7 @@ function broad({ r, hc, seed, ramp, trunk, bloom = null }) {
 /** A crown of a few long arching fronds, as a palm's or a tree fern's is from above, each feathered along its edges. */
 function fronds({ r, hc, seed, ramp, trunk }) {
   const count = 9 + (seed % 3), spoke = (a) => Math.abs(((a / (Math.PI * 2)) * count - hash(seed, 0, 9) + 99.5) % 1 - 0.5);
-  const edge = (a, q) => (spoke(a) < 0.3 - 0.16 * q ? 1 : 0.35);
+  const edge = (a, q) => (spoke(a) < 0.42 - 0.24 * q ? 1 : 0.5);
   return crown({ r, hc, seed, trunk, edge, fill(put, R, h) {
     for (const pass of [0, 1]) for (let k = 0; k < count; k++) {
       const a = ((k + hash(seed, 0, 9)) / count) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), len = R * (0.85 + h(k, 1) * 0.2), bend = (h(k, 2) - 0.5) * 0.5, tone = 2.5 + facing(a) * 1.2;
@@ -135,12 +146,12 @@ const CANOPIES = [
     big: () => Array.from({ length: 9 }, (_, k) => (k % 4 === 2 ? fronds({ r: 5.4, hc: 4, seed: k * 11 + 202, ramp: k > 4 ? 'wood' : 'sap' }) : broad({ r: 5.8 + (k % 2) * 0.8, hc: 4, seed: k * 11 + 201, ramp: ['wood', 'fern', 0, 'wood', 'sap', 'wood', 0, 'teak', 'fern'][k], bloom: k === 3 ? 'flame' : null }))) },
 ];
 
-/** A mangrove `r` units across: a small crown held up out of the water on a wide cage of arching roots, pale against it. */
+/** A mangrove `r` units across: a small crown held up out of the water on a skirt of short arching roots. */
 function bakeMangrove(r, seed) {
-  const hc = 5.4, low = { r: r * 0.95, hc, seed, ramp: 'wood', trunk: false }, top = canopy === 1 ? leafy({ ...low, size: 0.8 }) : canopy ? broad(low) : bakeTree({ ...low });
-  const R = r * U, reach = R * 1.28, sp = new Sprite(Math.max(top.w, 2 * reach + 6), top.h + reach * 0.6 + 3, Math.max(top.ox, reach + 3), top.oy), lift = hc * ISO * U;
+  const hc = 4.3, low = { r, hc, seed, ramp: 'wood', trunk: false }, top = canopy === 1 ? leafy({ ...low, size: 0.8 }) : canopy ? broad(low) : bakeTree({ ...low });
+  const R = r * U, reach = R * 1.08, sp = new Sprite(Math.max(top.w, 2 * reach + 6), top.h + reach * 0.6 + 3, Math.max(top.ox, reach + 3), top.oy), lift = hc * ISO * U;
   // Each root springs from under the crown, arches out and comes down steeply into the water; those behind first.
-  const roots = Array.from({ length: 15 }, (_, k) => ((k + 0.5 + (hash(seed, k, 1) - 0.5) * 0.9) / 15) * Math.PI * 2).sort((a, b) => Math.sin(a) - Math.sin(b));
+  const roots = Array.from({ length: 12 }, (_, k) => ((k + 0.5 + (hash(seed, k, 1) - 0.5) * 0.9) / 12) * Math.PI * 2).sort((a, b) => Math.sin(a) - Math.sin(b));
   roots.forEach((a, k) => {
     const out = reach * (0.62 + hash(seed, k, 2) * 0.46), c = Math.cos(a), s = Math.sin(a) * 0.55, near = Math.sin(a) > -0.3;
     let was = null;
@@ -149,7 +160,7 @@ function bakeMangrove(r, seed) {
       if (was && was[0] === x && was[1] === y) continue;
       was = [x, y];
       sp.set(x + 1, y, 'plank', 0);
-      sp.set(x, y, 'plank', near ? (t < 0.75 ? 4 : 3) : 2);
+      sp.set(x, y, 'plank', near ? (t < 0.8 ? 4 : 3) : 2);
     }
     // The ring it makes in the water about its foot.
     sp.set(was[0] - 1, was[1] + 1, 'foam', 0); sp.set(was[0] + 2, was[1] + 1, 'foam', 0);
@@ -197,9 +208,33 @@ function roofPatch() {
 /** The tone of the soft green under the roof, seen for itself only from far off, `n` its noise. */
 const shade = (n, m) => band('wood', 1.5 + (n - 0.5) * 2.2 + (m - 0.5) * 1.2);
 
+/** How damp the ground lies among groves, the same over again every `LEA` units, so the patch laid inland and the trees put on it agree. */
+const dampLea = (x, y) => ring((x * 7) / LEA, (y * 7) / LEA, 7, 422, 3);
+
+/** The colour of the ground among groves: grass, and the jungle's floor under the trees, `l` how it's lit. */
+function lea(groves, x, y, l) {
+  const m = dampLea(x, y), n = ring((x * 26) / LEA, (y * 26) / LEA, 26, 421, 2) - 0.5;
+  return mix(band('grass', 2.6 + l * 1.3 + (m - 0.5) * 2.2 + n * 1.2), band('wood', 1.7 + l * 0.8 + n), smooth(groves.grove - 0.02, groves.grove + 0.05, m + n * 0.05));
+}
+
+/** A patch of ground `LEA` units a side, two units to a pixel, from the colour `at(x, y)`. */
+function patchOf(at) {
+  const sp = new Sprite(UNDER, UNDER, 0, 0), a = LEA / UNDER;
+  for (let j = 0; j < UNDER; j++) for (let i = 0; i < UNDER; i++) {
+    const c = at((i + 0.5) * a, (j + 0.5) * a);
+    sp.words[j * UNDER + i] = ((255 << 24) | (Math.round(c[2]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[0])) >>> 0;
+  }
+  return sp.done().cv;
+}
+
 /** The patch of it laid wherever the ground's all under the roof. */
 function back({ survey }, x0, y0, x1, y1) {
   for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) if (survey.lie.far.at(x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * j) / 8) < STRIP + 14) return null;
+  const groves = grovesOf(survey.recipe);
+  if (groves) {
+    if (!leas.has(groves)) leas.set(groves, patchOf((x, y) => lea(groves, x, y, 0)));
+    return { cv: leas.get(groves), coarse: 2 };
+  }
   if (!under) {
     const sp = new Sprite(UNDER, UNDER, 0, 0);
     for (let j = 0; j < UNDER; j++) for (let i = 0; i < UNDER; i++) {
@@ -216,6 +251,7 @@ function areas(survey, ch, B) {
   const x0 = Math.floor(B.minX / ROOF_CELL) * ROOF_CELL, y0 = Math.floor(B.minY / ROOF_CELL) * ROOF_CELL, nx = Math.ceil((B.maxX - x0) / ROOF_CELL), ny = Math.ceil((B.maxY - y0) / ROOF_CELL);
   const path = new Path2D(), c = ROOF_CELL * U;
   let any = false;
+  if (grovesOf(survey.recipe)) return graniteShore(survey, ch, B);
   for (let j = 0; j < ny; j++) for (let i = 0, from = -1; i <= nx; i++) {
     const on = i < nx && survey.lie.far.at(x0 + (i + 0.5) * ROOF_CELL, y0 + (j + 0.5) * ROOF_CELL) > ROOF;
     if (on && from < 0) from = i;
@@ -245,6 +281,8 @@ function land({ survey, ch }, x, y, h) {
   }
   const sand = band('sand', h < 0.035 ? 2.6 : 3.8 + l * 0.5 + (fbm(x / 14, y / 14, 53, 2) - 0.5) * 0.9);
   if (h < 0.075) return sand;
+  const groves = grovesOf(survey.recipe);
+  if (groves) return mix(sand, lea(groves, x, y, l * (1 - smooth(STRIP - 40, STRIP, off))), smooth(0.09, 0.125, h + (fbm(x / 4, y / 4, 65, 2) - 0.5) * 0.05));
   if (off > ROOF) return shade(fbm(x / 8.5, y / 8.5, 421, 2), fbm(x / 43, y / 43, 422, 2));
   const m = damp(survey, x, y, off);
   const green = m > 0.48 && h > 0.13 ? band('wood', 1.6 + l * 0.8) : band('grass', 2.6 + l * 1.3 + (m - 0.5) * 2.2 + (fbm(x / 10, y / 10, 63, 2) - 0.5) * 1.2);
@@ -273,11 +311,19 @@ function sheltered({ lie, recipe }, x, y) {
 
 /** What stands on it. */
 function plant(site, put) {
-  const { survey, ch, areas: all, sprites: { palms, trees, within, bushes, giants, mangroves } } = site, r = survey.recipe, B = survey.bounds, { lie } = survey;
+  const { survey, ch, areas: all, sprites: { palms, trees, within, bushes, giants, mangroves } } = site, r = survey.recipe, B = survey.bounds, { lie } = survey, groves = grovesOf(r);
   plantGranite(site, put);
   const seen = (x, y) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY;
   survey.scatter(4.6, r.dunes + 21, (x, y, f, n) => {
     if (!seen(x, y)) return;
+    if (groves) {
+      if (f > groves.full) return;
+      const h = ch.at(x, y), grown = dampLea(x, y) > groves.grove;
+      if (h < 0.125 || lie.gully(x, y) > -0.35 || onRock(all, x, y, 3, 6)) return;
+      if (f < (grown ? groves.full : groves.lone)) put(x, y, trees[n % trees.length]);
+      else if (!grown && f < groves.lone + groves.bush) put(x, y, bushes[n % bushes.length]);
+      return;
+    }
     const h = ch.at(x, y), off = lie.far.at(x, y);
     if (h < 0.14 || off > ROOF + 14 || lie.gully(x, y) > -0.35 || onRock(all, x, y, 3, 6)) return;
     const m = damp(survey, x, y, off), thick = smooth(75, ROOF - 14, off);
@@ -287,10 +333,10 @@ function plant(site, put) {
   survey.scatter(5.4, r.dunes + 31, (x, y, f, n) => {
     if (!seen(x, y)) return;
     const h = ch.at(x, y);
-    if (h > 0.06 && h < 0.145 && lie.far.at(x, y) < 60 && f < 0.6 && lie.gully(x, y) < 0.2 && !onRock(all, x, y, 1, 6)) put(x, y, palms[n % palms.length]);
+    if (h > 0.06 && h < 0.145 && lie.far.at(x, y) < 60 && f < (groves?.palm ?? 0.6) && lie.gully(x, y) < 0.2 && !onRock(all, x, y, 1, 6)) put(x, y, palms[n % palms.length]);
   });
   // The giants stand up out of the roof here and there, so no eye picks out that it's one patch over and over.
-  survey.scatter(19, r.dunes + 41, (x, y, f, n) => { if (seen(x, y) && f < 0.75 && lie.far.at(x, y) > ROOF + 8 && !onRock(all, x, y, 6, 10)) put(x, y, giants[n % giants.length]); });
+  if (!groves) survey.scatter(19, r.dunes + 41, (x, y, f, n) => { if (seen(x, y) && f < 0.75 && lie.far.at(x, y) > ROOF + 8 && !onRock(all, x, y, 6, 10)) put(x, y, giants[n % giants.length]); });
   // Mangroves, only where no ship floats, so none can sail through them.
   survey.scatter(3.1, r.dunes + 51, (x, y, f, n) => {
     if (!seen(x, y)) return;
@@ -311,7 +357,7 @@ function tuft(site, x, y, h, r) {
 }
 
 /** The bytes of its patches, those painted, and the granite's. */
-const shared = () => (roof ? ROOF_PATCH * ROOF_PATCH * 5 : 0) + (under ? UNDER * UNDER * 4 : 0) + graniteBytes();
+const shared = () => (roof ? ROOF_PATCH * ROOF_PATCH * 5 : 0) + ((under ? 1 : 0) + leas.size) * UNDER * UNDER * 4 + graniteBytes();
 
 /** A jungle mainland's look, as `LOOKS` has them. */
 export const jungle = { sprites, areas, plant, land, sea, calm, tuft, back, shared };
