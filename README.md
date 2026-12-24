@@ -683,6 +683,7 @@ All code is plain ES modules in `js/`:
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
 | `desert.js` | The desert coast's look: dunes, gullies, red sandstone, date palms, oases |
 | `granite.js` | A rocky tropic shore's look: ledges, blocks and stacks of granite |
+| `jungle.js` | A jungle mainland's look, on trial: no map has it yet |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |

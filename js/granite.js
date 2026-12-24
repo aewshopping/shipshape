@@ -155,7 +155,7 @@ export function graniteShore(survey, ch, B) {
 
 /** What stands on it: blocks in heaps toward the water, fewer the higher, and a bush in a crack here and there. */
 export function plantGranite({ survey, ch, areas, sprites: { bushes } }, put) {
-  const { dry, washed } = blocks(), seed = survey.recipe.grain;
+  const { dry, washed } = blocks(), seed = survey.recipe.grain ?? survey.recipe.dunes; // (a mainland's has none of its own)
   survey.scatter(3, seed + 11, (x, y, f, n) => {
     const a = areas.find((k) => k.layers && Math.hypot(x - k.cx, y - k.cy) < k.r && k.edge(x, y) > 0.3);
     if (!a) return;

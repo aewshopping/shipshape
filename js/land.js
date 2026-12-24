@@ -10,6 +10,7 @@ import { hash, ART_UNIT as U, canvasOf, retire } from './pixels.js';
 import { OPEN, fbm, Chart, AWASH, SKERRIES } from './chart.js';
 import { RAMPS, SHADE, word, onRelight } from './palette.js';
 import { desert } from './desert.js';
+import { jungle } from './jungle.js';
 import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
 import { DRAUGHT, MAP } from './config.js';
 
@@ -417,7 +418,8 @@ function drawArea(ctx, cam, m, dpr) {
  */
 export const LOOKS = {
   tropic: { sprites: spritesOf, areas: granites, plant: plantTropics, land: tropicLand, tuft: tropicTuft, shared: graniteBytes },
-  get desert() { return desert; }, // (`desert.js`, which paints with this file's own tools)
+  get desert() { return desert; }, // (`desert.js`, which paints with this file's own tools...
+  get jungle() { return jungle; }, // ...and `jungle.js`, a mainland's, on trial)
 };
 
 /** Whether a point lies on one of `areas` of rock, or within `by` units of its edge. */
@@ -545,7 +547,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     } else await paintTexels(i0, j0, i1, j1);
     // The rock kept only as a shape (`path`), soft, under its crisp picture and for what's seen of it far out.
     for (const m of areas) {
-      if (!m.path || m.x0 > B.minX + i1 * TEX || m.y0 > B.minY + j1 * TEX || m.x0 + m.w / U < B.minX + i0 * TEX || m.y0 + m.h / U < B.minY + j0 * TEX) continue;
+      if (!m.path || m.soft === null || m.x0 > B.minX + i1 * TEX || m.y0 > B.minY + j1 * TEX || m.x0 + m.w / U < B.minX + i0 * TEX || m.y0 + m.h / U < B.minY + j0 * TEX) continue;
       paper.save();
       paper.beginPath(); paper.rect(i0, j0, i1 - i0, j1 - j0); paper.clip();
       paper.translate((m.x0 - B.minX) / TEX, (m.y0 - B.minY) / TEX);
@@ -920,10 +922,10 @@ function runOn(ctx, cam, { ground: g, areas, edges: [west, east, north, south] }
       ctx.fillStyle = laid(ctx, patch, o.x, o.y, k, mx === null ? 1 : -1, my === null ? 1 : -1);
       ctx.fillRect(a.x - 1, a.y - 1, b.x - a.x + 2, b.y - a.y + 2);
       if (mx === null && my === null) for (const m of areas) {
-        if (!m.path || (m.x0 >= g.x && m.y0 >= g.y && m.x0 + m.w / U <= x1 && m.y0 + m.h / U <= y1)) continue;
+        if (!m.path || m.soft === null || (m.x0 >= g.x && m.y0 >= g.y && m.x0 + m.w / U <= x1 && m.y0 + m.h / U <= y1)) continue;
         const c = cam.toScreen(m.x0, m.y0);
         ctx.save(); ctx.translate(c.x, c.y); ctx.scale(k / U, k / U);
-        ctx.fillStyle = LAND.stone[2]; ctx.fill(m.path());
+        ctx.fillStyle = LAND[m.soft?.[0] ?? 'stone'][m.soft?.[1] ?? 2]; ctx.fill(m.path());
         ctx.restore();
       }
     } else {
