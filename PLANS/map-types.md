@@ -374,7 +374,9 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
   edge, with no way round that side.
 * The gold line shows only the ship in hand's own depth, only while plotting.
 * Bare rock is flat granite, with a clean edge to the grass.
-* Batteries ashore are forces, not terrain.
+* Batteries ashore, forts and a port's other defences are forces, not terrain, and never part of a map or its chart. The present thinking is to
+  treat each as a ship that doesn't move (`PLANS/terrain.md`).
+* A town is only for the look of it: no side holds it, nobody fights in it, and nothing in it is damaged.
 
 **Dropped**
 
@@ -394,7 +396,9 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
   the owner wants it as a choice beside the map: ask.
 * Fixed things such as a wreck or a beacon.
 * **Ports with towns**, each in a style of its own (Ottoman, Italian, Spanish...), which the owner wants later. This guide isn't enough for one yet. A port needs a coast
-  first, then a part here on towns: quays and moles, how a town is laid out, a kit of buildings for each style, what shot does to them, and
-  where the fleets lie. Its batteries are forces (above).
+  first, then a part here on towns: quays and moles, how a town is laid out, a kit of buildings for each style, and where the fleets lie. Towns are
+  scenery and their defences are forces (above), so a style is a new look and no rule changes for it. Only the quays and moles are new to a hull: a
+  straight wall with deep water beside it. The map should leave low, open ground where a fort could stand. Still to ask: whether houses stop
+  shot, as the jungle does (the suggestion, or ships would fire through a town).
 * The computer using shoals against a deeper enemy.
 * Kedging, tides, a wind shadow under high land.

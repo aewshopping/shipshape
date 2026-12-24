@@ -604,6 +604,17 @@ force, chosen on the Muster screen or in the shipyard, not rolled with the islan
 place to stand: the chart can say where ground suits one (a headland over the water, a flat point), and a battery
 placed there is land to a hull and stops shot as the island does.
 
+The owner's present thinking is that **every defence ashore is a stationary ship**, added by a mechanism of its own, and that a town behind it is only
+scenery. That brings her guns, crew, fire and orders with it. What would need an answer, as the code stands:
+
+* the land puts any hull off it (`Combat.#ashore`), and one lying in shoal water is aground: she must be let stand there;
+* gun captains hold their fire when land near either end stands higher than a muzzle (`screened`), so she wants low ground (a beach will do, jungle
+  won't), or a height of her own;
+* a ship is beaten by sinking, striking or being carried. She can't sink or escape, so holes, pumps, the helm and the sails mean nothing to her;
+* she must never give to a ram, a line or a tow (a ship settled on the bottom doesn't already, `SETTLED_MASS`);
+* the computer's captains close with any enemy as with a ship: they must learn when to stand off, and when to go round her;
+* whether a side with only a fort left is still in the fight.
+
 ## Questions for you
 
 * Which look: tropic, temperate, or both as climates?
