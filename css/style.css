@@ -664,6 +664,9 @@ button {
 .set-row:active { background: rgba(255, 255, 255, 0.18); }
 .set-state { margin-left: auto; color: var(--ink-dim); }
 .set-row[aria-pressed='true'] .set-state { color: var(--gold); }
+.map-cost { margin: 2px 0 0; padding: 0 8px 4px; font-size: 15px; line-height: 24px; color: var(--ink-dim); }
+.map-cost div { display: flex; justify-content: space-between; gap: 8px; }
+.map-cost dd { margin: 0; white-space: nowrap; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* Restart asks for a second tap, so a stray thumb can't throw a battle away. */
 #btn-restart { position: relative; font-weight: 800; }
@@ -2095,6 +2098,8 @@ body.title #deck-panel { display: none; }
  */
 .map-page { z-index: 1; background: var(--page); }
 .map-page .muster-head h1 { margin: 0; min-height: 50px; padding: 4px 2px 0; font-size: 21px; font-weight: 800; line-height: 46px; }
+.map-page .muster-head { justify-content: space-between; }
+.map-took { margin: 0; padding: 4px 2px 0; font-size: 15px; line-height: 46px; color: var(--ink-dim); white-space: nowrap; }
 .map-top { flex: 0 0 auto; padding: 17px var(--edge) 0; }
 .map-look { display: flex; justify-content: space-between; gap: 12px; }
 .map-pic { flex: 0 0 auto; display: block; width: 184px; height: 184px; background: #1d84d6; }

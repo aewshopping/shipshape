@@ -15,8 +15,7 @@ export const SIDE_NAMES = { player: 'British', enemy: 'French', neutral: 'Neutra
 /** The maps, in the order they're offered: each one's name (the battle report gives it too) and what it means. */
 export const LANDS = {
   shoals: ['Shoals', 'Open sea, with sandbanks to avoid.'],
-  island: ['Island', 'An island off the battle, and shoals.'],
-  islands: ['Islands', 'A sea of small islands, and shoals.'],
+  islands: ['Islands', 'An island or many, and shoals.'],
   desert: ['Barbary Coast', 'A desert shore to the south, and shoals.'],
   deep: ['Deep sea', 'Nothing but water.'],
 };

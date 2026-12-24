@@ -40,7 +40,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `atlas.js`, `chart.js`, `coast.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `mapPage.js`, `sketch.js`, `sketchWorker.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `granite.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `mapPage.js`, `sketch.js`, `sketchWorker.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -668,8 +668,8 @@ code is expected to match it.
   in the shipyard, `picker.js`, the page's Ships leaf: the squadron in a row that slides, + and − at its end, and the ship picked
   out below, every hull's choices in the same rows; `weather`, `'day'` or
   `'night'`; `wind`, on or off; `terrain`, what lies about the battle (`'shoals'`, the default, open sea with the
-  chart's shoals alone, `'island'` or `'islands'`, `MAPS` in `atlas.js`, every one with the code's shoals, or
-  `'deep'`, nothing at all and no chart, `TERRAINS` in `game.js`; the old `true` reads as `'island'` and the old
+  chart's shoals alone, `'islands'`, one or many, `'desert'`, `CHARTED` in `atlas.js`, every one with the code's shoals, or
+  `'deep'`, nothing at all and no chart, `TERRAINS` in `game.js`; the old `true` and `'island'` read as the Islands with their slider at one, and the old
   `false`, open sea from before there were shoals, as `'shoals'`; the page's words for them, and the report's, are `LANDS` in `muster.js`, offered in a drop-down list, `listing`, so there may be any number; `layLand` gives null where nothing found room);
   `maps`, what the player has made of any map he's changed, by its name; and `chart`, the next battle's seed, `{ code, kept }`, rolled afresh after each battle unless the player typed it) comes from the muster
   page (`muster.js`, `#muster`, `ui.showMuster`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
@@ -732,7 +732,7 @@ code is expected to match it.
   (`middle`). The muster page covers it, and then (`show(false)`) it isn't drawn; while the phase is `'title'` the
   map isn't either. With reduced motion asked for, it holds still. `pixelFont.js` has its letters. **Start** is a plain
   button of the page (`.title-start`): no wood.
-* **Settings menu** (`#settings-menu`, `ui.toggleSettings`): the cogwheel's, over its button, a `.set-row` each for the sound and full
+* **Settings menu** (`#settings-menu`, `ui.toggleSettings`; under its rows `ui.setMapCost`, what the battle's map has cost this device: to work out, `chart.took`, and to paint and hold, `Land.cost`): the cogwheel's, over its button, a `.set-row` each for the sound and full
   screen (hidden where there's no `document.fullscreenEnabled`), its state from `fullscreenchange`, as a gesture leaves it too. **To Battle** turns full screen on
   (`ui.setFullScreen`) where the main pointer is a finger (`pointer: coarse`), so a phone's back swipe doesn't leave the page. A new
   setting that can change in mid-battle goes here; one that shapes the battle, on the muster page.
@@ -756,10 +756,10 @@ code is expected to match it.
   comes from its **chart** (`game.chart`, `{ map, make, seed }`; `chartNumber`, the one number it goes by). **What a map is made of** (`atlas.js`): `CHOICES` lists all that may be
   decided about one, each in five answers but `coast` (any of the four `SIDES_OF_MAP`), and `MAPS` where each map (`settings.terrain`) has them to begin with (`asMade`). `writeChart` packs the map, the player's changes
   (as offsets from the map's own) and the five-figure seed into a number under 16 figures, `readChart` unpacks it (one of five figures or fewer is only a seed, for the map named), and `layLand` goes by the choices. Kept numbers hang on the order and
-  size of every choice, each map's `figure` and its defaults: add a choice last, change nothing else. What an answer does is a table of five in `chart.js` or `coast.js`, whose middle leaves the maps bit for bit as they were.
+  size of every choice, each map's `figure` and its defaults: add a choice last, change nothing else. An entry `as` another (`island`, `mapOf`) is no map of its own any more, but its figure is still read, and `writeChart` uses whichever makes the shorter number. What an answer does is a table of five in `chart.js` or `coast.js`, whose middle leaves the maps bit for bit as they were.
   **The map page** (`mapPage.js`, over the muster page from its **Change the map** row; `chartField` is the number's row on both) shows a slider for each (`OFFERED`, dimmed where its `when` says it means nothing)
   and a picture of the whole map (`sketch.js`, 184 pixels a side, from the very `layLand` and squadrons of the battle, `layField`), made in a worker (`sketchWorker.js`; on the page itself without one) in stages, a mainland from its recipe alone first,
-  what hasn't changed shown where it lay last; only the last map asked for is finished. Surveys are kept by keys that name the choices they hang on (`kept`, `piece`), so only what a change touches is charted again.
+  what hasn't changed shown where it lay last; only the last map asked for is finished, and its last stage says how long it `took`, shown at the head of the page. Surveys are kept by keys that name the choices they hang on (`kept`, `piece`), so only what a change touches is charted again.
   One island's recipe is `islandRecipe` in its largest usual form (`FORMS.island`; the `size` choice picks from `SIZES`); a sea of them has three to five and three to five islets besides
   (`ISLES`, their numbers from the `isles` stream), each made by the same `islandRecipe` in a smaller form (`FORMS.isle`,
   `FORMS.islet`) from streams of its own (`isle1:shape`..., `islet1:shape`...),

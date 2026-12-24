@@ -143,7 +143,7 @@ function strewn(t, i, j, plain) {
 
 // ---------------------------------------------------------------- what repeats
 /** Noise that comes round again every `n` of its squares each way, as `fbm` is but for that: for a picture laid over and over. */
-function ring(x, y, n, seed, oct = 2) {
+export function ring(x, y, n, seed, oct = 2) {
   let s = 0, amp = 0.5, tot = 0;
   for (let o = 0, f = 1; o < oct; o++, f *= 2, amp *= 0.5) {
     const m = n * f, at = (i, j) => hash(((i % m) + m) % m, ((j % m) + m) % m, seed + o * 17);
@@ -222,15 +222,15 @@ function rubblePatch() {
 
 /**
  * The rock of an outcrop in rows of its own pixels of art, `w` by `h` from (x0, y0), as one path to be filled with the patch:
- * felt for four pixels at a time, and only where its edge runs a pixel at a time.
+ * felt for four pixels at a time, and only where its edge runs a pixel at a time (within `sure` units of `inner`'s, as `edge` wanders from it no further).
  */
-function outline(edge, inner, x0, y0, w, h) {
+export function outline(edge, inner, x0, y0, w, h, sure = 1) {
   const C = 4, nx = Math.ceil(w / C), ny = Math.ceil(h / C), deep = new Float32Array((nx + 1) * (ny + 1)), path = new Path2D();
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) deep[j * (nx + 1) + i] = inner(x0 + (i * C) / U, y0 + (j * C) / U);
   for (let b = 0; b < ny; b++) {
     const kinds = Array.from({ length: nx }, (_, a) => {
       const k = b * (nx + 1) + a, d = [deep[k], deep[k + 1], deep[k + nx + 1], deep[k + nx + 2]];
-      return Math.min(...d) > 1 ? 1 : Math.max(...d) < -1 ? 0 : 2;
+      return Math.min(...d) > sure ? 1 : Math.max(...d) < -sure ? 0 : 2;
     });
     // A row of squares all rock or bare from end to end is one row of the path, not four.
     const deepRow = !kinds.includes(2) ? C : 1;
@@ -374,5 +374,8 @@ function tuft({ survey, areas }, x, y, h, r) {
   return fbm(x / 24, y / 24, 396, 2) > 0.47 && r > 0.86 ? (r > 0.95 ? LONG : RIPPLE) : null;
 }
 
+/** The bytes of its patches, those painted. */
+const shared = () => (patch ? patch.n * patch.n * 16 : 0) + (stones ? RUBBLE * RUBBLE * 5 : 0);
+
 /** The desert's look, as `LOOKS` has them. */
-export const desert = { sprites, areas, plant, land, tuft, back };
+export const desert = { sprites, areas, plant, land, tuft, back, shared };

@@ -68,7 +68,7 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Map | Kind | Made of |
 | --- | --- | --- |
 | Shoals | `shoals` | Banks and bars all over, with their reefs and rocks; nearly always one between the fleets |
-| Island | `island` | One large island beside the fleets, with cays; half the shoals |
+| Islands, their slider at one | `island` | One large island beside the fleets, with cays; half the shoals. Once a map to itself; still a kind for the tools |
 | Islands | `islands` | Several small islands and islets all about; half the shoals |
 | Barbary Coast | `desert` | A desert mainland all along the south, about a fifth of the map: bays, points of sandstone or sand, spits; half the shoals |
 | Deep sea | `deep` | Nothing, and no chart |
@@ -429,6 +429,10 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
   lagoon, the stacks and low rocks.
 * **Every map may be changed by the player**, on a page of its own, and his changes go into its number. A mainland on any map is the desert's, and islands are the tropics', until
   the owner has passed a look for a jungle mainland or desert islands. The balance of beach and rock is the mainland's only, as an island's shore has no bare rock.
+* **One biome for a whole map**, Tropical or Desert, its mainland and islands always alike: a choice to add (last in `CHOICES`) once each has every piece of its look passed.
+  Still to be passed, in this order: a rocky tropic shore (drawn: `granite.js`, `withStone` in `chart.js`, seen in `lab/granite.html`; no map has it yet), a jungle mainland, desert islands.
+* **One Islands map**, with a slider from none to many, not one map for an island and another for several.
+* **Where two coasts meet**, still to be chosen: square (as it is), a sweeping curve or a straight slant (`CORNER` in `coast.js`, seen in `lab/corners.html`). Keep the one chosen and take the others out.
 * The map runs on past its east and west edges as if in a looking-glass: it saves time and memory over making more coast.
 * Water's marks go behind whatever stands, and never on land.
 * A town is only for the look of it: no side holds it, nobody fights in it, and nothing in it is damaged.

@@ -97,6 +97,9 @@ class Sketcher {
   }
 }
 
+/** A time in milliseconds as it's told, in seconds to a tenth. */
+export const seconds = (ms) => (ms < 95 ? 'under 0.1 s' : `${(ms / 1000).toFixed(1)} s`);
+
 /** A slider for a choice, its marks under it. */
 const slider = (key) => {
   const { word, words } = CHOICES[key];
@@ -114,7 +117,7 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
   const page = document.createElement('div');
   page.className = 'muster map-page';
   page.innerHTML = `
-    <header class="muster-head"><h1></h1></header>
+    <header class="muster-head"><h1></h1><p class="map-took" aria-live="off"></p></header>
     <div class="map-top">
       <div class="map-look">
         <canvas class="map-pic" role="img" aria-label="The whole map, and where the fleets begin"></canvas>
@@ -136,7 +139,8 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
   sheet.width = sheet.height = ACROSS;
   const times = Math.max(1, Math.ceil((pic.clientWidth * devicePixelRatio) / ACROSS - 0.01));
   pic.width = pic.height = ACROSS * times;
-  const draw = ({ pixels, zones }) => {
+  const draw = ({ pixels, zones, took }) => {
+    if (took) $('.map-took').textContent = `Worked out in ${seconds(took)}`;
     const ctx = pic.getContext('2d');
     sheet.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer), ACROSS, ACROSS), 0, 0);
     ctx.imageSmoothingEnabled = false;

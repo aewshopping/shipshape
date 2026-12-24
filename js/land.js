@@ -10,6 +10,7 @@ import { hash, ART_UNIT as U, canvasOf, retire } from './pixels.js';
 import { OPEN, fbm, Chart, AWASH, SKERRIES } from './chart.js';
 import { RAMPS, SHADE, word, onRelight } from './palette.js';
 import { desert } from './desert.js';
+import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
 import { DRAUGHT, MAP } from './config.js';
 
 const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
@@ -380,15 +381,20 @@ function drawArea(ctx, cam, m, dpr) {
   const dev = (v) => Math.round(v * dpr) / dpr;
   ctx.imageSmoothingEnabled = p * dpr < 1;
   if (m.path) {
-    // One patch of rubble fills every outcrop, cut to its shape.
-    const { cv, plain } = m.fill(), far = p * dpr < 1, lie = ctx.createPattern(far ? plain : cv, 'repeat');
-    if (far) lie.setTransform(new DOMMatrix([2, 0, 0, 2, 0, 0]));
-    ctx.save();
-    ctx.translate(dev(a.x), dev(a.y));
-    ctx.scale(p, p);
-    ctx.fillStyle = lie;
-    ctx.fill(m.path());
-    ctx.restore();
+    // One patch of rubble fills every outcrop, cut to its shape (or a patch to each of its `layers`, laid one on another `by` so many pixels).
+    const far = p * dpr < 1;
+    for (const { path, fill, by: [i, j] = [0, 0] } of m.layers ?? [m]) {
+      const { cv, plain } = fill(), lie = ctx.createPattern(far ? plain : cv, 'repeat');
+      const [u, v] = m.phase ?? [0, 0]; // (how far into the patch it begins)
+      if (far || u || v) lie.setTransform(new DOMMatrix([far ? 2 : 1, 0, 0, far ? 2 : 1, -u - i, -v - j]));
+      ctx.save();
+      ctx.translate(dev(a.x), dev(a.y));
+      ctx.scale(p, p);
+      ctx.translate(i, j);
+      ctx.fillStyle = lie;
+      ctx.fill(path());
+      ctx.restore();
+    }
     ctx.imageSmoothingEnabled = false;
     return;
   }
@@ -405,24 +411,27 @@ function drawArea(ctx, cam, m, dpr) {
  *   plant(site, put)             what stands on it, each handed to `put(x, y, sprite)`
  *   land(site, x, y, h)          the colour of the dry ground at a point `h` high
  *   tuft(site, x, y, h, r)       what small thing lies there, close in: a list of [ramp, tone, i, j], or null
+ *   shared()                     the bytes of any patches it lays over and over, if it has some
  * `site` is `{ survey, ch, wet, areas, sprites }`.
  */
 export const LOOKS = {
-  tropic: { sprites: spritesOf, areas: granites, plant: plantTropics, land: tropicLand, tuft: tropicTuft },
+  tropic: { sprites: spritesOf, areas: granites, plant: plantTropics, land: tropicLand, tuft: tropicTuft, shared: graniteBytes },
   get desert() { return desert; }, // (`desert.js`, which paints with this file's own tools)
 };
 
 /** Whether a point lies on one of `areas` of rock, or within `by` units of its edge. */
 export const onRock = (areas, x, y, by, m = 0) => areas.some((a) => Math.hypot(x - a.cx, y - a.cy) < a.r + m && a.edge(x, y) > -by);
 
-/** The tropic island's bare rock: its granite heights, if it stands high enough to have any. */
-function granites(survey, ch) {
+/** The tropic island's bare rock: its granite heights, if it stands high enough to have any, and any at its shore. */
+function granites(survey, ch, B) {
   const site = mountainSite(ch, survey.bounds);
-  return site ? [paintMountain(site)] : [];
+  return [...(site ? [paintMountain(site)] : []), ...(survey.recipe.outcrops ? graniteShore(survey, ch, B) : [])];
 }
 
 /** The tropics' trees: palms along the top of the beach, the jungle where the ground is wet and bushes where it isn't. */
-function plantTropics({ survey, ch, wet, areas, sprites: { palms, trees, bushes } }, put) {
+function plantTropics(site, put) {
+  const { survey, ch, wet, areas, sprites: { palms, trees, bushes } } = site;
+  if (survey.recipe.outcrops) plantGranite(site, put);
   const seeds = survey.recipe.paint, thick = survey.recipe.wood ?? 1; // (how thick the player has it, against the usual)
   if (!thick) return;
   // The jungle half as thick as it might be, so its floor shows between the crowns.
@@ -432,7 +441,7 @@ function plantTropics({ survey, ch, wet, areas, sprites: { palms, trees, bushes 
     if ((m > 0.48 && r < 0.5 * thick) || r < 0.03 * thick) put(x, y, trees[n % trees.length]);
     else if (m <= 0.48 && r < 0.25 * thick) put(x, y, bushes[n % bushes.length]);
   });
-  survey.scatter(6.5, seeds.palms, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6 * thick) put(x, y, palms[n % palms.length]); });
+  survey.scatter(6.5, seeds.palms, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6 * thick && !(survey.recipe.outcrops && onRock(areas, x, y, 1, 6))) put(x, y, palms[n % palms.length]); });
 }
 
 // ---------------------------------------------------------------- building the map
@@ -491,7 +500,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   progress(0.3, 'Painting the trees');
   await tick();
   const sprites = look.sprites();
-  const { awash, skerries, sheets } = sprites;
+  const { awash, skerries } = sprites;
   times.sprites = performance.now() - t1;
 
   // Where they stand: palms along the top of the beach, the jungle where the ground is wet,
@@ -508,7 +517,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   const here = (x, y) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY;
   look.plant(site, (x, y, sp) => { if (!within || here(x, y)) items.push({ x, y, sp }); });
   // The rocks awash over the coral and the skerries off the reef, where the chart has them (they're solid to a hull).
-  const rocks = survey.rocks.filter((rk) => !within || here(rk.x, rk.y)).map((rk) => ({ ...rk, sp: (rk.kind === 'awash' ? awash : skerries)[rk.n] }));
+  const rocks = survey.rocks.filter((rk) => !within || here(rk.x, rk.y)).map((rk) => ({ ...rk, sp: (rk.stone ? blocks()[rk.kind === 'awash' ? 'awash' : 'skerries'] : rk.kind === 'awash' ? awash : skerries)[rk.n] }));
   for (const rk of rocks) items.push({ x: rk.x, y: rk.y, sp: rk.sp });
   // Kept in squares by where they stand, each square's nearest last.
   const bx = Math.ceil(W / BUCKET), by = Math.ceil(H / BUCKET);
@@ -540,7 +549,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
       paper.beginPath(); paper.rect(i0, j0, i1 - i0, j1 - j0); paper.clip();
       paper.translate((m.x0 - B.minX) / TEX, (m.y0 - B.minY) / TEX);
       paper.scale(1 / (U * TEX), 1 / (U * TEX));
-      paper.fillStyle = LAND.stone[2];
+      paper.fillStyle = LAND[m.soft?.[0] ?? 'stone'][m.soft?.[1] ?? 2];
       paper.fill(m.path());
       paper.restore();
       await pace();
@@ -609,7 +618,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     if (wetAt(pt.x, pt.y)) foamRings.push(pt); // (only the part of the ring that lies on water)
   }
   times.surf = performance.now() - t1;
-  const bytes = areas.reduce((s, m) => s + (m.path ? 0 : m.w * m.h * 4), 0) + ch.v.byteLength + (wet?.v.byteLength ?? 0) + gw * gh * 4 + sheets.reduce((s, sp) => s + sp.w * sp.h * 4 + (sp.shadow ? sp.shadow.w * sp.shadow.h * 4 : 0), 0);
+  const bytes = areas.reduce((s, m) => s + (m.path ? 0 : m.w * m.h * 4), 0) + ch.v.byteLength + (wet?.v.byteLength ?? 0) + gw * gh * 4;
   // What's still to paint, each with the box of the map that waits for it.
   const side = survey.recipe.coast ? SQUARE : Math.max(gw, gh), jobs = [];
   for (let j = 0; j < gh; j += side) for (let i = 0; i < gw; i += side) {
@@ -673,7 +682,8 @@ function groundAt(look, site, coral, x, y) {
 }
 
 /** The colour of a tropic island's dry ground: its beach, then grass or the jungle's floor, and its granite heights. */
-function tropicLand({ survey, ch, wet, areas: [mountain] }, x, y, h) {
+function tropicLand({ survey, ch, wet, areas: [first] }, x, y, h) {
+  const mountain = first?.path ? null : first;
   const l = lit(ch, x, y) * 9;
   const m = wet.at(x, y);
   const sand = band('sand', h < 0.035 ? 2.6 : 3.8 + l * 0.5 + (fbm(x / 14, y / 14, 53, 2) - 0.5) * 0.9);
@@ -1346,6 +1356,25 @@ export class Land {
       }
     }
     ctx.restore();
+  }
+
+  /**
+   * What painting it has cost: `painted`, the milliseconds each island took from first to last, frames between and all,
+   * together; `done`, whether there's none still to paint; and `mb`, the megabytes held in charts, pictures and tiles as it lies.
+   */
+  get cost() {
+    let painted = 0, mb = 0;
+    const looks = new Set();
+    for (const { map } of new Set(this.isles.map((i) => built.get(i.key)).filter(Boolean))) {
+      painted += map.stats.times.total ?? 0;
+      mb += map.stats.mb;
+      looks.add(map.look);
+    }
+    const bytes = (sp) => sp.w * sp.h * 4 + (sp.shadow ? bytes(sp.shadow) : 0);
+    for (const look of looks) mb += (look.sprites().sheets.reduce((s, sp) => s + bytes(sp), 0) + (look.shared?.() ?? 0)) / 1048576;
+    let tiles = pool.spare.length;
+    for (const cache of pool.caches) tiles += cache.count;
+    return { painted, done: !building.size && !waiting.size, mb: mb + (tiles * TILE * TILE * 4) / 1048576 };
   }
 
   /** Whether any island, or tiles of one, are still to be painted, so the map should be drawn again soon. */

@@ -95,17 +95,17 @@ let last = { isles: '', shoals: '', pieces: [] };
 
 /**
  * The picture of the map a `number` stands for, about the squadrons of `ships` (their designs), stage by stage: each
- * `{ pixels, zones }`, the zones' corners in shares of the picture. The caller may leave off between stages (and does, once the player's
+ * `{ pixels, zones }`, the zones' corners in shares of the picture, the last with `took`, the milliseconds it took to work out. The caller may leave off between stages (and does, once the player's
  * changed something more).
  */
 export function* sketch(number, ships) {
-  const chart = readChart(number), { make, seed } = chart, squadrons = squadronsOf(ships);
+  const began = performance.now(), chart = readChart(number), { make, seed } = chart, squadrons = squadronsOf(ships);
   const { zones, placing } = layField(squadrons, chart);
   const corners = Object.entries(zones).map(([team, z]) => {
     const c = Math.cos(z.facing), s = Math.sin(z.facing), d = z.depth / 2, w = z.width / 2;
     return { team, at: [[d, w], [d, -w], [-d, -w], [-d, w]].map(([a, b]) => [0.5 + (z.x + c * a - s * b) / (2 * MAP.half), 0.5 + (z.y + s * a + c * b) / (2 * MAP.half)]) };
   });
-  const picture = (pieces) => ({ pixels: draw(pieces), zones: corners });
+  const picture = (pieces, more) => ({ pixels: draw(pieces), zones: corners, ...more });
   const all = Object.values(zones), fleetKey = fleet.key;
   const isles = [seed, make.isles, make.size, make.bays, fleetKey].join(), shoals = [seed, make.shoals, make.bars, make.depth, fleetKey].join();
   const kept = (shoal) => ((shoal ? last.shoals === shoals : last.isles === isles) ? last.pieces.filter((p) => !p.recipe.coast && p.shoal === shoal) : []);
@@ -122,5 +122,5 @@ export function* sketch(number, ships) {
   if (make.shoals) { let k = 0; for (const s of surveysOf(number, 'shoals')) { if (s.shore && ++k % 6 === 0) yield null; } }
   const pieces = lay(make);
   last = { isles, shoals, pieces };
-  yield picture(pieces);
+  yield picture(pieces, { took: performance.now() - began });
 }

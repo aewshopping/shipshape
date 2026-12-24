@@ -32,24 +32,32 @@ export const CHOICES = {
   depth: { word: 'Shoal depth', words: ['Deepest', 'Deep', 'Mixed', 'Shallow', 'Awash'], when: (m) => m.shoals },
 };
 /** The order the page offers them in (`coast` is the picture's), those most looked for first. */
-export const OFFERED = ['shoals', 'rocks', 'green', 'shore', 'bays', 'room', 'spits', 'isles', 'size', 'bars', 'depth'];
+export const OFFERED = ['isles', 'size', 'shoals', 'rocks', 'green', 'shore', 'bays', 'room', 'spits', 'bars', 'depth'];
 const KEYS = Object.keys(CHOICES);
 const size = (key) => CHOICES[key].of ?? CHOICES[key].words.length;
 
 /** Where a choice stands on a map that says nothing of it. */
 const PLAIN = { coast: 0, shoals: 2, rocks: 2, green: 2, shore: 2, bays: 2, isles: 0, size: 1, room: 2, spits: 2, bars: 2, depth: 2 };
-/** The maps, by the names the settings keep, each with its figure in the number and where its choices stand to begin with. */
+/**
+ * The maps, by the names the settings keep, each with its figure in the number and where its choices stand to begin with. One `as`
+ * another is no map of its own any more, only that one with other answers: its figure is still read, and still makes a shorter number of them.
+ */
 export const MAPS = {
   shoals: { figure: 1, shoals: 3 },
-  island: { figure: 2, isles: 1, size: 3 },
+  island: { figure: 2, as: 'islands', isles: 1, size: 3 }, // (a map to itself, until its choices were the player's)
   islands: { figure: 3, isles: 3 },
   desert: { figure: 4, coast: SIDES_OF_MAP.south },
   deep: { figure: 5, shoals: 0 },
 };
 
+/** The map a name stands for now. */
+export const mapOf = (name) => MAPS[name].as ?? name;
+/** The maps a player may choose, by name. */
+export const CHARTED = Object.keys(MAPS).filter((k) => mapOf(k) === k);
+
 /** Where a map's choices stand to begin with. */
 export function asMade(map) {
-  const { figure, ...own } = MAPS[map];
+  const { figure, as, ...own } = MAPS[map];
   return { ...PLAIN, ...own };
 }
 
@@ -62,12 +70,14 @@ export function checkMake(map, make) {
   return Object.fromEntries(KEYS.map((k) => [k, Number.isInteger(make?.[k]) && make[k] >= 0 && make[k] < size(k) ? make[k] : was[k]]));
 }
 
-/** The number a map goes by: `map`, its choices and its seed. */
+/** The number a map goes by: `map`, its choices and its seed. (The shortest there is, if the map has more than one figure.) */
 export function writeChart({ map, make, seed }) {
-  const was = asMade(map);
-  let changes = 0;
-  for (const k of [...KEYS].reverse()) changes = changes * size(k) + (((make[k] - was[k]) % size(k)) + size(k)) % size(k);
-  return (changes * 10 + MAPS[map].figure) * (CODE_MAX + 1) + seed;
+  return Math.min(...Object.keys(MAPS).filter((k) => mapOf(k) === mapOf(map)).map((name) => {
+    const was = asMade(name);
+    let changes = 0;
+    for (const k of [...KEYS].reverse()) changes = changes * size(k) + (((make[k] - was[k]) % size(k)) + size(k)) % size(k);
+    return (changes * 10 + MAPS[name].figure) * (CODE_MAX + 1) + seed;
+  }));
 }
 
 /**
@@ -76,7 +86,7 @@ export function writeChart({ map, make, seed }) {
  */
 export function readChart(number, map = 'island') {
   if (!Number.isSafeInteger(number) || number < 1) return null;
-  if (number <= CODE_MAX) return { map, make: asMade(map), seed: number };
+  if (number <= CODE_MAX) return { map: mapOf(map), make: asMade(map), seed: number };
   const seed = number % (CODE_MAX + 1);
   let rest = Math.floor(number / (CODE_MAX + 1));
   const figure = rest % 10, found = Object.keys(MAPS).find((k) => MAPS[k].figure === figure);
@@ -84,7 +94,7 @@ export function readChart(number, map = 'island') {
   rest = Math.floor(rest / 10);
   const was = asMade(found), make = {};
   for (const k of KEYS) { make[k] = (was[k] + (rest % size(k))) % size(k); rest = Math.floor(rest / size(k)); }
-  return rest ? null : { map: found, make, seed };
+  return rest ? null : { map: mapOf(found), make, seed };
 }
 
 /** The longest a number can be, in figures. */

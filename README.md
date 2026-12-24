@@ -41,7 +41,8 @@ Controls work with touch, mouse or pen.
   port/starboard shot, **O** crew orders, **G** grapple, **W** tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * **Settings:** the cogwheel opens them: **Sound** and **Full screen** (where the browser offers it;
-  on a phone **To Battle** turns it on).
+  on a phone **To Battle** turns it on). Under them is what the map has asked of your device: the time to work it out and to
+  paint it, and the memory it takes.
 * The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
 
@@ -135,10 +136,9 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   sand, all lying much the same way, some with rocks awash, with no land above water: about forty on open sea, half as
   many among islands. A long bar is broken by gaps deep enough for a ship of the line, and there is always deep water
   between the shoals and any land for every ship to pass, though some lie across the edge of the map, with no way
-  round that side. Choose **Shoals** (open sea with them), **Island**, a tropic island lying off the
-  battle, beside the two fleets and clear of where they deploy (a reef and shallows, a beach, palms, jungle and
-  granite heights), **Islands**, a sea of six to ten smaller ones about the battle with open water between
-  them, **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
+  round that side. Choose **Shoals** (open sea with them), **Islands**, a sea of six to ten tropic islands about the
+  battle, clear of where the fleets deploy and with open water between them (each with a reef and shallows, a beach, palms and
+  jungle, and the bigger ones granite heights; **Change the map** makes it a single island, or more of them), **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
   escape that way), or **Deep sea**, nothing but water. The map is made from its **chart**, a number
   shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing
   the fleets meet on), and, with a wind, the same wind. A new chart is drawn for each battle; type a number (the report names
@@ -148,7 +148,7 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   there's no escape). The sliders set how many shoals there are, their shape and how deep they lie; how many rocks stand off the shores; how
   much grows ashore; how much of the mainland's shore is beach and how much rock; how ragged the coast is; how far off the
   mainland lies; its sand spits; and how many islands there are and how big. A gold mark shows where the map had each to begin
-  with, and **Reset** puts them all back. Your changes are kept, and are part of the chart's number, so a friend who types it gets your map.
+  with, and **Reset** puts them all back. At the head of the page is how long your device took to work the map out. Your changes are kept, and are part of the chart's number, so a friend who types it gets your map.
 
 ### Ships
 
@@ -682,6 +682,7 @@ All code is plain ES modules in `js/`:
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
 | `desert.js` | The desert coast's look: dunes, gullies, red sandstone, date palms, oases |
+| `granite.js` | A rocky tropic shore's look: ledges, blocks and stacks of granite (on trial: no map has one yet) |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |

@@ -8,7 +8,7 @@
 // lies, so it's the same in any browser. Land along the south alone is charted in that frame; along any other sides, all of
 // it together, in the world's (`Shores`).
 
-import { AWASH, Chart, OPEN, SKERRIES, fbm, vnoise } from './chart.js';
+import { AWASH, Chart, OPEN, SKERRIES, fbm, onStone, rockOf, vnoise } from './chart.js';
 import { SIDES_OF_MAP } from './atlas.js';
 import { MAP } from './config.js';
 import { clamp01, streamOf } from './util.js';
@@ -301,21 +301,12 @@ export class Lie {
     if (h > 0.1) h = Math.max(0.1, h + 0.16 * (fbm(x / 34, y / 22, r.dunes, 2) - 0.5));
     const k = this.rocky(x, y);
     // Rock stands higher than the sand on it, and goes down steeply into the water: its own shore, where a point of it runs out.
-    if (k > -0.6) h = Math.max(h, k < 0.1 ? k * 1.15 : 0.115 + Math.min(0.5, (k - 0.1) * 0.8));
-    return h;
+    return onStone(h, k);
   }
 
   /** How far into an outcrop of rock a point lies: above 0 on it, ragged at its edges. */
   rocky(x, y) {
-    const r = this.recipe;
-    let k = -1;
-    for (const o of r.outcrops) {
-      const dx = x - o.x, dy = y - o.y;
-      if (Math.abs(dx) > o.rx * 1.6 || Math.abs(dy) > o.rx * 1.6) continue;
-      const u = (dx * o.c + dy * o.s) / o.rx, v = (dy * o.c - dx * o.s) / o.ry;
-      k = Math.max(k, 1 - (u * u + v * v));
-    }
-    return k <= -1 ? -1 : k + (fbm(x / 13, y / 13, r.dunes + 3, 3) - 0.5) * 1.5 - 0.12;
+    return rockOf(this.recipe.outcrops, this.recipe.dunes + 3, x, y);
   }
 
   /** How near the middle of a dry gully a point lies: 1 along it, 0 at its banks, and less the further off. */
@@ -379,6 +370,13 @@ const TURNS = {
 
 const FRAME = 896;    // units each way from the middle of the map that a mainland along other sides than the south is charted
 const AWAY = -210;    // units off a shore, out to sea, past which nothing of it shows
+/**
+ * How two coasts that meet fill the corner between them, on trial for the owner to choose (lab/corners.html): `square`, each
+ * running straight on till it meets the other, as the game has it; `curve`, one long sweep of shore from the one round to
+ * the other; or `slant`, a stretch of coast running straight across. `size` is how far out from the corner it begins, units, at the least and the most,
+ * the chart's own code choosing (drawn in as far as it must be to keep clear of the zones).
+ */
+export const CORNER = { kind: 'square', size: [450, 800] };
 const SPOTS = 8;      // units between the points its shallows are felt for at, to lay it
 
 /** The sides of the map a mainland lies along, by name. */
@@ -393,19 +391,44 @@ export function shoresRecipe(code, make, zones) {
   const shores = sidesOf(make).map((side) => {
     const recipe = coastRecipe(code, make, side), lie = new Lie(recipe), turn = TURNS[side], ground = recipe.stacks.map((s) => [s.x, s.y]);
     for (let y = -OUT; y <= 256; y += SPOTS) for (let x = -900; x <= 900; x += SPOTS) if (lie.far.at(x, y) > AWAY && lie.height(x, y) > OPEN) ground.push([x, y]);
-    return { side, lie, turn, ...lay(all, make, ground, turn) };
+    return { side, lie, turn, back: Math.max(...recipe.shore.y.slice(76, -76)), ...lay(all, make, ground, turn) };
   });
-  const first = shores[0].lie.recipe;
+  const first = shores[0].lie.recipe, corners = CORNER.kind === 'square' ? [] : cornersOf(code, shores, all);
   const laid = (list) => shores.flatMap(({ lie, turn, dx, dy }) => (list(lie.recipe) ?? []).map((o) => {
     const [x, y] = turn.out(o.x + dx, o.y + dy);
     return { ...o, x, y };
   }));
   return {
-    code, make, coast: true, shores, look: first.look, stone: first.stone,
+    code, make, coast: true, shores, corners, look: first.look, stone: first.stone,
     dunes: first.dunes, coral: first.coral, awash: first.awash, paint: first.paint, scrub: first.scrub,
     outcrops: laid((r) => r.outcrops), clumps: laid((r) => r.clumps), oasis: laid((r) => r.oasis && [r.oasis])[0],
     bounds: { minX: -FRAME, minY: -FRAME, maxX: FRAME, maxY: FRAME },
   };
+}
+
+/** The corners of the map where two of its `shores` meet, each with how far out from it the shore between them begins (`CORNER`). */
+function cornersOf(code, shores, zones) {
+  const out = [];
+  for (const [p, q] of [['north', 'east'], ['east', 'south'], ['south', 'west'], ['west', 'north']]) {
+    const a = shores.find((s) => s.side === p), b = shores.find((s) => s.side === q);
+    if (!a || !b) continue;
+    const run = streamOf(code, `corner:${p}`), corner = { a, b, size: span(run, ...CORNER.size), seed: seedOf(run) };
+    // The zones' outlines, every few units, must lie clear of it, its shallows and its rough edge.
+    const edge = zones.flatMap((z) => [-1, -0.5, 0, 0.5, 1].flatMap((u) => [[u, -1], [u, 1], [-1, u], [1, u]].map(([d, w]) => z.world((d * z.depth) / 2, (w * z.width) / 2))));
+    while (corner.size > 60 && edge.some((e) => across(corner, e.x, e.y) > -CLEAR - 70)) corner.size -= 10;
+    out.push(corner);
+  }
+  return out;
+}
+
+/** How far inland a point lies of a shore on a side, reckoned as if it ran dead straight along the back of its deepest bay, so its bays are left as they are and don't bend the shore across a corner. */
+const farFrom = ({ lie, turn, dy, back }, x, y) => turn.into(x, y)[1] - dy - back;
+
+/** How far inland a point lies of the shore across a corner (below 0, out to sea). */
+function across({ a, b, size }, x, y) {
+  const u = farFrom(a, x, y) + size, v = farFrom(b, x, y) + size;
+  if (u <= 0 || v <= 0) return Math.max(u, v) - size;
+  return CORNER.kind === 'curve' ? Math.sqrt(u * u + v * v) - size : (u + v - size) * Math.SQRT1_2;
 }
 
 /** How a mainland along several sides of the map lies at every point of the world: wherever any of its coasts has land, it's land. */
@@ -430,10 +453,21 @@ export class Shores {
 
   /** How far inland of the nearest waterline a point lies (below 0, out to sea), as a coast's own `far` has it. */
   get far() {
-    return (this.#far ??= { at: (x, y) => this.#most(x, y, -1e6, -1e9, (lie, u, v, off) => off) });
+    return (this.#far ??= { at: (x, y) => this.recipe.corners.reduce((m, c) => Math.max(m, across(c, x, y)), this.#most(x, y, -1e6, -1e9, (lie, u, v, off) => off)) });
   }
 
-  height(x, y) { return this.#most(x, y, -0.62, AWAY, (lie, u, v) => lie.height(u, v)); }
+  height(x, y) {
+    let h = this.#most(x, y, -0.62, AWAY, (lie, u, v) => lie.height(u, v));
+    for (const c of this.recipe.corners) {
+      const off = across(c, x, y);
+      if (off < AWAY) continue;
+      // The same rough edge as the coasts it joins, with slow bends of its own.
+      const { rough, warp } = this.recipe.shores[0].lie.recipe;
+      const d = off + ((fbm(x / 110, y / 110, c.seed + 1, 2) - 0.5) * 46 + (fbm(x / rough.scale, y / rough.scale, c.seed, 3) - 0.5) * (rough.amp * 2 + warp.amp)) * clamp01(1 - Math.abs(off) / 120);
+      h = Math.max(h, profile(d));
+    }
+    return h;
+  }
   rocky(x, y) { return this.#most(x, y, -1, AWAY, (lie, u, v) => lie.rocky(u, v)); }
   gully(x, y) { return this.#most(x, y, -99, -20, (lie, u, v) => lie.gully(u, v)); }
 

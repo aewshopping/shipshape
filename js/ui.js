@@ -2,6 +2,7 @@
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
 import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, COG, FULL_SCREEN, RESTART, SHOT_ICONS, WHEEL, windArrow } from './icons.js';
+import { seconds } from './mapPage.js';
 import { showMuster } from './muster.js';
 import { showReport } from './report.js';
 
@@ -521,6 +522,17 @@ export class UI {
     this.settingsMenu.classList.toggle('hidden', !open);
     this.settingsBtn.classList.toggle('open', open);
     this.settingsBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  /** What the battle's map has cost this device (`worked` and `painted`, milliseconds; `done`; `mb`), under the settings; nothing without a map. */
+  setMapCost(cost) {
+    const box = this.settingsMenu.querySelector('.map-cost');
+    const said = cost && [['Map worked out', seconds(cost.worked)], ['Painted', cost.done ? seconds(cost.painted) : 'under way'], ['Memory', `${Math.max(1, Math.round(cost.mb))} MB`]];
+    const text = JSON.stringify(said);
+    if (text === this.mapCostSaid) return;
+    this.mapCostSaid = text;
+    box.hidden = !said;
+    box.innerHTML = (said ?? []).map(([word, what]) => `<div><dt>${word}</dt><dd>${what}</dd></div>`).join('');
   }
 
   /** The telescope: lit while the glass follows a ship (`name`), or offering to. */

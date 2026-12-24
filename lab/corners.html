@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipshape lab: where two coasts meet</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c2a3d; color: #f2ead6; font: 18px/1.4 system-ui, sans-serif; }
+  main { padding: 16px; display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  h2 { margin: 0 0 4px; font-size: 22px; }
+  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main id="out"></main>
+<script type="module">
+// How two coasts might fill the corner where they meet (`CORNER`, js/coast.js): each way of it in a column, a few charts down the page,
+// in the map page's own little picture (js/sketch.js) with the fleets' zones.
+//
+//   node lab/snap.cjs "corners.html?sides=9" corners.png 1200       sides: north 1, east 2, south 4, west 8, added together
+//   node lab/snap.cjs "corners.html?codes=7,12,30" corners.png 1200
+import { CORNER } from '../js/coast.js';
+import { asMade, writeChart } from '../js/atlas.js';
+import { designOf, fit } from '../js/shipyard.js';
+import { ACROSS, sketch } from '../js/sketch.js';
+
+const q = new URLSearchParams(location.search), out = document.getElementById('out');
+const codes = (q.get('codes') ?? '7,12').split(',').map(Number), sides = Number(q.get('sides') ?? 6);
+const WAYS = { square: 'A. Square', curve: 'B. A sweeping curve', slant: 'C. A straight slant' };
+const ship = () => fit(designOf('frigate')), ships = { player: [ship()], enemy: [ship()], neutral: [] };
+try {
+  for (const [n, seed] of codes.entries()) for (const [kind, name] of Object.entries(WAYS)) {
+    CORNER.kind = kind;
+    // The first stage of it, from the recipe alone: a chart, once made, is kept by its number, whichever way its corners go.
+    const number = writeChart({ map: 'desert', make: { ...asMade('desert'), coast: sides, shoals: 0 }, seed });
+    const last = sketch(number, ships).next().value;
+    const box = document.createElement('section'), cv = document.createElement('canvas');
+    if (!n) { const h = document.createElement('h2'); h.textContent = name; box.append(h); }
+    cv.width = cv.height = ACROSS * 2;
+    const small = document.createElement('canvas'); small.width = small.height = ACROSS;
+    small.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(last.pixels.buffer), ACROSS, ACROSS), 0, 0);
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(small, 0, 0, cv.width, cv.height);
+    ctx.lineWidth = 2;
+    for (const { team, at } of last.zones) { ctx.beginPath(); for (const [x, y] of at) ctx.lineTo(x * cv.width, y * cv.height); ctx.closePath(); ctx.strokeStyle = team === 'player' ? '#9fd0ff' : '#ff9d8a'; ctx.stroke(); }
+    box.append(cv); out.append(box);
+    await new Promise((r) => setTimeout(r));
+  }
+} catch (e) { document.body.dataset.wrong = e.stack; }
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

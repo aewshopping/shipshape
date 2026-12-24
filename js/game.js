@@ -23,7 +23,7 @@ import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawHullRing, drawMark, drawFallRing, HALF_FALL } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
-import { CODE_MAX, MAPS, asMade, changesTo, checkMake, readChart, spell, writeChart } from './atlas.js';
+import { CHARTED, CODE_MAX, MAPS, asMade, changesTo, checkMake, mapOf, spell, writeChart } from './atlas.js';
 import { layLand, windOf } from './chart.js';
 import { LANDS } from './muster.js';
 import { Effects, PLUME_WAIT } from './effects.js';
@@ -130,7 +130,10 @@ function loadSettings() {
   const wind = typeof saved.wind === 'boolean' ? saved.wind : DEFAULT_SETTINGS.wind;
   // Before a sea of islands, the terrain was on (an island) or off; off, before there were shoals, was open sea, which
   // now has them: only deep sea, chosen, has none.
-  const terrain = saved.terrain === true ? 'island' : TERRAINS.includes(saved.terrain) ? saved.terrain : DEFAULT_SETTINGS.terrain;
+  // A lone island, once a map to itself, is the Islands with their slider at one.
+  const was = saved.terrain === true ? 'island' : saved.terrain, maps = checkMaps(saved.maps);
+  if (was === 'island' || (saved.maps?.island && !maps.islands)) maps.islands = checkMake('island', saved.maps?.island);
+  const terrain = MAPS[was] ? mapOf(was) : DEFAULT_SETTINGS.terrain;
   const chart = isSeed(saved.chart?.code) ? { code: saved.chart.code, kept: saved.chart.kept === true } : { code: rollChart(), kept: false };
   // Designs chosen before, a squadron of 1 to SQUADRON_MAX a side; else frigates, with the hands the old crew
   // setting gave every ship, if there was one.
@@ -144,11 +147,11 @@ function loadSettings() {
     ? { player: squadron(saved.ships.player), enemy: squadron(saved.ships.enemy), neutral: neutrals(saved.ships.neutral) }
     : frigates(Number(saved.crew), fleet ?? 1);
   const mode = saved.mode === 'two' ? 'two' : DEFAULT_SETTINGS.mode;
-  return { mode, names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, maps: checkMaps(saved.maps), chart, ships };
+  return { mode, names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, maps, chart, ships };
 }
 
 /** What may lie about a battle (`settings.terrain`): the maps (atlas.js), of which the deep sea has no chart at all till it's changed. */
-const TERRAINS = Object.keys(MAPS);
+const TERRAINS = CHARTED;
 /** Whether `code` is a chart's seed: a whole number from 1 to `CODE_MAX`. */
 const isSeed = (code) => Number.isInteger(code) && code >= 1 && code <= CODE_MAX;
 /** The player's changes to the maps, checked: what each he's changed is made of, by its name. */
@@ -853,7 +856,9 @@ export class Game {
     // The land, if the settings call for it: an island lying beside the battle or a sea of islands about it, clear of
     // every zone, and the shoals among them; on open sea the shoals lie in the zones too, clear of the ships there.
     if (this.chart) {
+      const began = performance.now();
       this.island = layLand(this.chartNumber, this.chart.map, Object.values(this.zones), this.placing, this.ships);
+      this.chart.took = performance.now() - began;
       this.combat.land = this.island;
       this.land = this.island && new Land(this.island);
     }
@@ -2036,6 +2041,11 @@ export class Game {
   #chartLine() {
     if (!this.chart) return '';
     return ` · ${LANDS[this.chart.map][0]} chart ${spell(this.chartNumber)}`;
+  }
+
+  /** What the battle's map has cost this device: milliseconds to work out and to paint, whether it's all painted yet, and megabytes held. Null with no land. */
+  get #mapCost() {
+    return this.land && { worked: this.chart.took, ...this.land.cost };
   }
 
   /** The one number the battle's map goes by, his changes to it and all (atlas.js), or null on the open sea. */
@@ -3459,6 +3469,7 @@ export class Game {
     // each side's ship on show.
     if (this.phase !== 'title') {
       this.#gauge();
+      if (this.ui.settingsOpen) this.ui.setMapCost(this.#mapCost);
       for (const team of ['player', 'enemy']) {
         const s = this.#featured(team);
         if (!s) continue;

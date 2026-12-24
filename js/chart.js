@@ -516,6 +516,47 @@ export function windOf(code) {
   return { from: run() * Math.PI * 2, speed: WIND.speed };
 }
 
+// ---------------------------------------------------------------- bare rock at the shore
+/** How far into any of `outcrops` of rock a point lies: above 0 on it, ragged at its edges by the noise of `seed`; -1 well off them all. */
+export function rockOf(outcrops, seed, x, y) {
+  let k = -1;
+  for (const o of outcrops) {
+    const dx = x - o.x, dy = y - o.y;
+    if (Math.abs(dx) > o.rx * 1.6 || Math.abs(dy) > o.rx * 1.6) continue;
+    const u = (dx * o.c + dy * o.s) / o.rx, v = (dy * o.c - dx * o.s) / o.ry;
+    k = Math.max(k, 1 - (u * u + v * v));
+  }
+  return k <= -1 ? -1 : k + (fbm(x / 13, y / 13, seed, 3) - 0.5) * 1.5 - 0.12;
+}
+
+/** The height of ground `h` high where rock lies `k` deep on it (`rockOf`): higher than the sand round it, and going down steeply into the water. */
+export const onStone = (h, k) => (k > -0.6 ? Math.max(h, k < 0.1 ? k * 1.15 : 0.115 + Math.min(0.5, (k - 0.1) * 0.8)) : h);
+
+/**
+ * An island's recipe with ledges and low headlands of bare rock along its shore, a `share` of it, from its `plain` survey: on trial, for the
+ * owner to pass (lab/granite.html), so no map has one yet. Each lies along the water's edge where it stands, and has a stack or two off it.
+ */
+export function withStone(plain, share) {
+  const r = plain.recipe, ch = plain.chart, run = streamOf(r.code, `${r.tag ?? 'island'}:stone`), seed = seedOf(run), outcrops = [], stacks = [];
+  plain.scatter(26, seed, (x, y, f) => {
+    if (f > share) return;
+    // Down or up the slope to the water's edge, if it's near.
+    for (let k = 0; k < 14; k++) {
+      const gx = ch.at(x + 2, y) - ch.at(x - 2, y), gy = ch.at(x, y + 2) - ch.at(x, y - 2), g = Math.sqrt(gx * gx + gy * gy) || 1, h = ch.at(x, y) - 0.03;
+      if (Math.abs(h) < 0.02) {
+        const size = span(run, 16, 42);
+        if (outcrops.some((o) => (o.x - x) ** 2 + (o.y - y) ** 2 < (o.rx + size) ** 2 * 0.45)) return;
+        outcrops.push({ x: x - (gx / g) * size * 0.04, y: y - (gy / g) * size * 0.04, rx: size, ry: size * span(run, 0.34, 0.6), c: -gy / g, s: gx / g });
+        for (let n = Math.floor(run() * 3); n > 0; n--) { const out = size * span(run, 0.7, 1.2), by = span(run, -0.6, 0.6) * size; stacks.push({ x: x - (gx / g) * out - (gy / g) * by, y: y - (gy / g) * out + (gx / g) * by }); }
+        return;
+      }
+      const step = h > 0 ? -4 : 4;
+      x += (gx / g) * step; y += (gy / g) * step;
+    }
+  });
+  return { ...r, outcrops, stacks, grain: seed };
+}
+
 // ---------------------------------------------------------------- the chart
 /** The chart: heights on a grid, read anywhere by blending the four nearest. */
 export class Chart {
@@ -564,12 +605,19 @@ export class Survey {
 
   /** The height at a point of the island's frame, worked out afresh (the chart keeps it every unit). */
   height(x, y) {
-    return this.lie ? this.lie.height(x, y) : heightOf(this.recipe, x, y);
+    if (this.lie) return this.lie.height(x, y);
+    const h = heightOf(this.recipe, x, y);
+    return this.recipe.outcrops ? onStone(h, this.rocky(x, y)) : h;
   }
 
-  /** Whether a point of the island's frame lies on bare rock, where a coast has any (an island's heights are all alike to the rules), or within `by` of it. */
+  /** How far into bare rock at the shore a point lies (`rockOf`): -1 or so where there's none. */
+  rocky(x, y) {
+    return this.lie ? this.lie.rocky(x, y) : this.recipe.outcrops ? rockOf(this.recipe.outcrops, this.recipe.grain, x, y) : -1;
+  }
+
+  /** Whether a point of the island's frame lies on bare rock at the shore (an island's heights are all alike to the rules), or within `by` of it. */
   stony(x, y, by = 0) {
-    return !!this.lie && this.lie.rocky(x, y) > -by;
+    return !!(this.lie || this.recipe.outcrops) && this.rocky(x, y) > -by;
   }
 
   /** Where the coral grows thick on the bank (over about 0.55), and the rocks stand out of it. */
@@ -623,6 +671,17 @@ export class Survey {
       if (spots.length < R.skerries.count && spots.every((s) => (s.x - x) ** 2 + (s.y - y) ** 2 > 3600)) spots.push({ x, y });
     });
     spots.forEach((s, k) => rocks.push({ ...s, ...SKERRIES[k % SKERRIES.length], kind: 'skerry', n: k % SKERRIES.length }));
+    // About the foot of any bare rock at the shore, pieces of it: `stone`.
+    if (R.outcrops) {
+      for (const o of rocks) o.stone = R.outcrops.some((k) => (k.x - o.x) ** 2 + (k.y - o.y) ** 2 < (k.rx * 1.7) ** 2);
+      R.stacks.forEach((s, k) => {
+        if (ch.at(s.x, s.y) < -0.03 && rocks.every((o) => o.kind === 'awash' || (o.x - s.x) ** 2 + (o.y - s.y) ** 2 > 150)) rocks.push({ ...s, ...SKERRIES[k % SKERRIES.length], kind: 'skerry', stone: true, n: k % SKERRIES.length });
+      });
+      this.scatter(4, R.grain, (x, y, f, n) => {
+        const h = ch.at(x, y);
+        if (f < 0.4 && h < -0.02 && h > -0.3 && Math.max(...[[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]].map(([a, b]) => this.rocky(x + a, y + b))) > 0.02) rocks.push({ x, y, ...AWASH[n % AWASH.length], kind: 'awash', stone: true, n: n % AWASH.length });
+      });
+    }
     this.#rocks = rocks;
     return rocks;
   }
