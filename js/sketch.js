@@ -97,24 +97,26 @@ const HELD = { tiles: 28, tropic: 1.2, desert: 4, granite: 2, hilltop: 0.7, ledg
  * About how many megabytes a battle on this `land` holds once every bit of it has been looked at close to, as the settings menu reckons it
  * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit and a little more, the shapes of its rock,
  * and what's the same however large it is (`HELD`). Put it right by these figures if what land is painted with changes: `lab/map-weight.cjs` sets the two side by side.
+ * Told by what it goes on: what `every` map holds, its `mainland`, islands (`isles`), the `rock` of their shores, and its `shoals`.
  */
 export function weighs(land) {
-  if (!land) return 0;
-  let bytes = 0, mb = HELD.tiles + HELD.tropic + TERRAIN.sundries;
-  const known = new Set(), looks = new Set();
-  for (const { dx, dy, survey } of land.isles ?? [land]) {
+  const MB = 1048576, parts = { every: HELD.tiles + HELD.tropic + TERRAIN.sundries, mainland: 0, isles: 0, rock: 0, shoals: 0 };
+  const known = new Set();
+  let granite = false;
+  for (const { dx, dy, survey } of land?.isles ?? (land ? [land] : [])) {
     if (known.has(survey.key)) continue;
     known.add(survey.key);
-    const B = survey.bounds, { coast, look, outcrops } = survey.recipe, R = MAP.half + 90;
+    const B = survey.bounds, { coast, look, outcrops, shoal } = survey.recipe, R = MAP.half + 90, mine = coast ? 'mainland' : shoal ? 'shoals' : 'isles';
     const across = (lo, hi, d) => (coast ? Math.max(0, Math.min(hi, R - d) - Math.max(lo, -R - d)) : hi - lo); // (a coast is only painted a little past the map's edge)
     const area = across(B.minX, B.maxX, dx) * across(B.minY, B.maxY, dy);
-    bytes += survey.chart.v.length * 4 + area * (look ? 5 : 6); // (one of them for the points its surf runs along)
-    for (const o of outcrops ?? []) bytes += o.rx * (look === 'desert' ? HELD.outcrop : HELD.ledge);
-    if (!coast && survey.chart.v.some((h) => h > 0.57)) mb += HELD.hilltop;
-    looks.add(look ?? (outcrops?.length ? 'granite' : null));
+    parts[mine] += (survey.chart.v.length * 4 + area * (look ? 5 : 6)) / MB; // (one of them for the points its surf runs along)
+    if (coast) parts.mainland += HELD[look] ?? 0; // (there's only ever one)
+    else if (survey.chart.v.some((h) => h > 0.57)) parts[mine] += HELD.hilltop;
+    for (const o of outcrops ?? []) parts.rock += (o.rx * (look === 'desert' ? HELD.outcrop : HELD.ledge)) / MB;
+    granite ||= !look && !!outcrops?.length;
   }
-  for (const k of looks) mb += HELD[k] ?? 0;
-  return mb + bytes / 1048576;
+  if (granite) parts.rock += HELD.granite;
+  return parts;
 }
 
 /** What was last laid, to show meanwhile whatever of it a change leaves as it was. */
@@ -122,7 +124,7 @@ let last = { isles: '', shoals: '', pieces: [] };
 
 /**
  * The picture of the map a `number` stands for, about the squadrons of `ships` (their designs), stage by stage: each
- * `{ pixels, zones }`, the zones' corners in shares of the picture, the last with `took`, the milliseconds it took to work out, and `mb`, what it'll weigh (`weighs`). The caller may leave off between stages (and does, once the player's
+ * `{ pixels, zones }`, the zones' corners in shares of the picture, the last with `took`, the milliseconds it took to work out, and `mb`, what it'll weigh, part by part (`weighs`). The caller may leave off between stages (and does, once the player's
  * changed something more).
  */
 export function* sketch(number, ships) {

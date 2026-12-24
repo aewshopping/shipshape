@@ -2117,6 +2117,15 @@ body.title #deck-panel { display: none; }
 .map-page .muster-body { padding-top: 0; }
 .map-page .muster-foot { grid-template-columns: 1fr 2fr; }
 
+/* What the map's memory goes on: a bar a part, all to one scale, each with its figure. */
+.weights { padding: 14px 0 10px; }
+.weights h2 { margin: 0; }
+.weights ul { margin: 0; padding: 0; list-style: none; }
+.weights li { display: grid; grid-template-columns: 100px minmax(0, 1fr) 72px; gap: 10px; align-items: center; height: 28px; font-size: 15px; }
+.weights .mb { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.weights i { height: 12px; border-left: 1px solid rgba(255, 255, 255, 0.35); }
+.weights b { display: block; width: 0; height: 100%; border-radius: 0 4px 4px 0; background: var(--paper); }
+
 /* One of a row of answers from less to more: the thumb slides between them, a gold mark where the map had it, and the answer in a word. */
 .muster .slide { display: grid; grid-template-columns: 100px minmax(0, 1fr) 72px; gap: 10px; }
 .muster .slide.off { opacity: 0.4; }

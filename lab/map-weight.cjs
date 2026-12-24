@@ -34,7 +34,7 @@ server.listen(0, '127.0.0.1', async () => {
         const sides = { player: fleet('player'), enemy: fleet('enemy'), neutral: [] }, { zones, placing } = layField(sides, chart);
         const island = layLand(number, null, Object.values(zones), placing, [...sides.player, ...sides.enemy]), land = new Land(island);
         while (!land.cost.done) await new Promise((r) => setTimeout(r, 50));
-        return { said: weighs(island) - 28, came: land.cost.mb, painted: land.cost.painted };
+        return { said: Object.values(weighs(island)).reduce((s, v) => s + v) - 28, came: land.cost.mb, painted: land.cost.painted };
       }, next);
       console.log(`${next[0].padEnd(24)} said ${said.toFixed(1).padStart(5)} MB, came to ${came.toFixed(1).padStart(5)} MB; painted in ${(painted / 1000).toFixed(1)} s`);
       await tab.close();

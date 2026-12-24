@@ -99,9 +99,22 @@ class Sketcher {
 
 /**
  * The most megabytes a map should ask of a phone (`weighs`, sketch.js). The rest of the game holds about 45 more, and the meanest iPhones let a page
- * have 224 of pictures, so this leaves as much again to spare. The heaviest the page can make comes to about 90: it's a mark to build new land by.
+ * have 224 of pictures, so this leaves as much again to spare. Only many islands with the coastline at its most ragged go over it, to about 140: it's a mark to build new land by.
  */
 export const MB_MOST = 100;
+
+/** What a map's megabytes go on, by the parts `weighs` tells them in, as the page has them: each named for the choices that make it more or less. */
+const WEIGHTS = { every: 'Every map', mainland: 'Mainland', isles: 'Islands', rock: 'Rocky shore', shoals: 'Shoals' };
+/** The megabytes a bar is all its length for: always the same, so one never moves but by its own part. */
+const BAR_MB = 80;
+
+/** The parts of a map's weight in whole megabytes that come to the whole of it, rounded: those nearest the next are rounded up. */
+function wholes(parts) {
+  const all = Object.entries(parts), out = Object.fromEntries(all.map(([k, v]) => [k, Math.floor(v)]));
+  let over = Math.round(all.reduce((s, [, v]) => s + v, 0)) - Object.values(out).reduce((s, v) => s + v, 0);
+  for (const [k] of all.sort(([, a], [, b]) => (b % 1) - (a % 1))) if (over-- > 0) out[k]++;
+  return out;
+}
 
 /** A time in milliseconds as it's told, in seconds to a tenth. */
 export const seconds = (ms) => (ms < 95 ? 'under 0.1 s' : `${(ms / 1000).toFixed(1)} s`);
@@ -135,7 +148,9 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
       <div class="row chart-row"></div>
     </div>
     <main class="muster-body">${OFFERED.map(slider).join('')}
-      <p class="hint">Up to ${MB_MOST} MB of memory suits most phones.</p></main>
+      <section class="weights" aria-labelledby="map-weights"><h2 class="row-name" id="map-weights">Memory</h2>
+        <p class="hint">Up to ${MB_MOST} MB suits most phones.</p>
+        <ul>${Object.entries(WEIGHTS).map(([k, word]) => `<li data-part="${k}"><span>${word}</span><i><b></b></i><span class="mb"></span></li>`).join('')}</ul></section></main>
     <footer class="muster-foot"><button class="key reset" type="button">Reset</button><button class="key main done" type="button">Done</button></footer>`;
   root.append(page);
   under.inert = true;
@@ -149,8 +164,14 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
   const draw = ({ pixels, zones, took, mb }) => {
     if (took) {
       $('.map-took .took').textContent = `Worked out in ${seconds(took)}`;
-      $('.map-took .weighs').textContent = `About ${Math.round(mb)} of ${MB_MOST} MB`;
-      $('.map-took').classList.toggle('over', mb > MB_MOST);
+      const parts = wholes(mb), all = Object.values(parts).reduce((s, v) => s + v);
+      $('.map-took .weighs').textContent = `About ${all} of ${MB_MOST} MB`;
+      $('.map-took').classList.toggle('over', all > MB_MOST);
+      for (const row of page.querySelectorAll('.weights li')) {
+        const part = row.dataset.part;
+        row.querySelector('.mb').textContent = `${parts[part]} MB`;
+        row.querySelector('b').style.width = `${Math.min(100, (mb[part] / BAR_MB) * 100)}%`;
+      }
     }
     const ctx = pic.getContext('2d');
     sheet.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer), ACROSS, ACROSS), 0, 0);

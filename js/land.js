@@ -42,7 +42,7 @@ const SURF = (() => {
 })();
 
 /** Below two screen pixels to a pixel of art, only one of so many of the water's marks is drawn: that far out, each frame has far more shore in sight. */
-const THIN = 1; // (all of them, till the owner's passed 2, which halves what they cost there)
+const THIN = 2;
 
 /** The land's ramps, by the names the painters use, read from the palette in use, so night is moonlit. */
 const NAMES = {
