@@ -392,11 +392,11 @@ function peaceable(me) {
 
 /**
  * Her crew's order of duties for the coming turn: the usual order, but with
- * the sea coming in the carpenters go to the leaks (and to any wrecked pump)
+ * the sea coming in the carpenters (who see to wrecked pumps and leaks first) go to work
  * before the surgeons and the idle guns, and once she's sinking before the
  * guns as well, straight after the pumps (and the boarding or repelling, which
  * only call for hands while she's grappled); and with too little canvas left to
- * make way, the riggers step a jury mast before the idle guns are seen to. Her own state only: the player's
+ * make way, they go to it, to step a jury mast, before the idle guns are seen to. Her own state only: the player's
  * captain sees as much of his own ship.
  */
 export function planDuties(me) {
@@ -409,7 +409,7 @@ export function planDuties(me) {
   if (sinking || holed || !b.workingPumps) {
     // Sinking, the swabbers cut away wreckage before the guns as well, and once she's nearly full every hand bails.
     const bail = b.floodFrac >= AI_DUTIES.bailWater || !b.pumps.length;
-    const saving = !sinking ? ['leaks', 'pumpRepair'] : ['leaks', 'pumpRepair', 'swabbers', ...(bail ? ['bailers'] : [])];
+    const saving = !sinking ? ['carpenters'] : ['carpenters', 'swabbers', ...(bail ? ['bailers'] : [])];
     const rest = order.filter((d) => !saving.includes(d));
     const at = rest.indexOf(sinking ? 'activeGuns' : 'surgeon');
     rest.splice(at, 0, ...saving);
@@ -417,13 +417,13 @@ export function planDuties(me) {
   } else {
     b.duties = order;
   }
-  // Lying crippled with a mast down that could be jury rigged, her riggers go to it before the idle guns.
+  // Lying crippled with a mast down that could be jury rigged, her carpenters go to it before the idle guns.
   const jury = b.masts.some((m) => !m.up && !m.jury) && b.sailFrac < AI_DUTIES.juryBelow;
-  const rig = b.duties.indexOf('rigging');
+  const rig = b.duties.indexOf('carpenters');
   const idle = b.duties.indexOf('idleGuns');
   if (jury && rig > idle) {
     b.duties.splice(rig, 1);
-    b.duties.splice(idle, 0, 'rigging');
+    b.duties.splice(idle, 0, 'carpenters');
   }
   if (b.fired) b.duties = [...b.duties.filter((d) => d !== 'firefighters'), 'firefighters']; // she's meant to burn
 }

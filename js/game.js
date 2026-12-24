@@ -304,6 +304,7 @@ export class Game {
     // time: her crew orders, the men at each duty by name, and what's in her guns.
     // (In a two-player game a ship's orders stand as she began the turn while the
     // other captain plans: his own are stashed till she sails.)
+    this.deck.adrift = (ship) => this.#raftOf(ship)?.men.filter((c) => c.alive).length ?? 0;
     this.deck.orders = {
       can: (ship) => {
         if (!ship.alive || this.curtain) return null;
@@ -724,8 +725,18 @@ export class Game {
   /** The ship on show for a side: the one chosen, else her flagship, else the first still afloat. */
   #featured(team) {
     const s = this.selected[team];
-    if (s && s.team === team && !this.views[this.ships.indexOf(s)]?.gone) return s;
+    if (s && s.team === team && !this.#lost(s)) return s;
     return this.fleetOf(team).find((x) => x.alive) ?? this.fleetOf(team)[0] ?? this.squadron(team)[0];
+  }
+
+  /** The raft in the water with a ship's people on it, once she has gone down, if any. */
+  #raftOf(ship) {
+    return this.combat.boarding.rafts.find((r) => r.from === ship) ?? null;
+  }
+
+  /** Whether there's nothing left of a ship to put on show: gone from the map, and nobody of hers on a raft. */
+  #lost(ship) {
+    return !!this.views[this.ships.indexOf(ship)]?.gone && !this.#raftOf(ship);
   }
 
   /** Put the ships on show on the cards and the condition panel's tabs. */
@@ -1565,9 +1576,9 @@ export class Game {
       return;
     }
     // Default plan: hold the current speed and keep the same rudder (a fleet following its
-    // flagship). Orders to fire as she bears stand until her captain cancels them.
+    // flagship). Aground, she lies fast till he orders her off. Orders to fire as she bears stand until her captain cancels them.
     for (const ship of fleet) {
-      ship.command = commandFromUV(holdSpeedU(ship), ship.command.v ?? 0, ship);
+      ship.command = ship.ground ? commandFromUV(0, 0, ship) : commandFromUV(holdSpeedU(ship), ship.command.v ?? 0, ship);
       const o = this.overlays.get(ship);
       o.setStart(ship, this.#foesOf(ship));
       o.visible = true;
@@ -1721,6 +1732,19 @@ export class Game {
         if (d < reach && d < best) { best = d; hit = s; }
       }
     }
+    // A raft: the same as a tap on the ship its people came off, her condition opened to show how many they are.
+    if (!hit) {
+      const near = (r) => Math.hypot(r.x - w.x, r.y - w.y);
+      const raft = this.combat.boarding.rafts.filter((r) => r.from && near(r) < reach).sort((p, q) => near(p) - near(q))[0];
+      if (raft) {
+        const { from } = raft;
+        this.selected[from.team] = from;
+        this.#showNames();
+        this.deck.show(from.team);
+        this.idle = Infinity;
+        return true;
+      }
+    }
     if (!hit) return false;
     if (this.phase === 'deploy' && hit.team === this.planTeam) {
       this.#takeOne(hit);
@@ -1771,7 +1795,7 @@ export class Game {
   /** Every ship of a side's that can be put on show, in the order of its card's tabs. */
   #showable(team) {
     const tabs = this.tabShips[team];
-    return (tabs.length ? tabs : team === 'neutral' ? this.fleetOf(team) : [this.#featured(team)]).filter((s) => s && !this.#unseen(s) && !this.views[this.ships.indexOf(s)]?.gone);
+    return (tabs.length ? tabs : team === 'neutral' ? this.fleetOf(team) : [this.#featured(team)]).filter((s) => s && !this.#unseen(s) && !this.#lost(s));
   }
 
   /**
@@ -3492,6 +3516,15 @@ export class Game {
 
     // Her own captain's mark by each ship he has, seen from afar.
     for (const v of this.views) v.auto = v.ship.robot && v.ship.alive;
+    // A ship lost from the map gives up her place on her side's card, unless her condition is open.
+    for (const v of this.views) {
+      const { team } = v.ship;
+      if (!v.gone || v.struckOff) continue;
+      v.struckOff = true;
+      if (this.selected[team] !== v.ship || (this.deck.isOpen && this.deck.team === team)) continue;
+      this.selected[team] = null;
+      this.#showNames();
+    }
 
     // Water bars over ships (out of the way while he chooses one of them, or they'd lie across her neighbours).
     this.views.forEach((v) => {
@@ -3604,14 +3637,15 @@ export class Game {
       const ship = this.#featured(team);
       // (A neutral has no card: only the panel shows her, or a tap just now.)
       const shown = this.deck.isOpen ? this.deck.team === team : team === 'neutral' ? ship && ship === this.picked : fleet;
-      const want = shown && ship && !this.views[this.ships.indexOf(ship)]?.gone ? ship : null;
+      // (Gone down, her people's raft is ringed in her place.)
+      const want = !shown || !ship ? null : this.views[this.ships.indexOf(ship)]?.gone ? this.#raftOf(ship) : ship;
       if (want !== this.ringed[team]) {
         this.ringed[team] = want;
         this.ringAt[team] = want ? this.time : -Infinity;
       }
       if (!want) continue;
       const fresh = Math.max(0, 1 - (this.time - this.ringAt[team]) / RING_CLOSE);
-      drawShownRing(ctx, cam, want, { bold: this.deck.isOpen, fresh });
+      drawShownRing(ctx, cam, want, { team, bold: this.deck.isOpen, fresh });
     }
   }
 

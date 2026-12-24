@@ -59,13 +59,16 @@
       </div>
       <div class="deck-main">
         <div class="ds ds-hold">
-          <span class="ds-k"><i class="pix" data-pix="LEAK"></i>Hold</span>
+          <span class="ds-k"><i class="pix" data-pix="LEAK"></i>Water</span>
           <span class="tank" title="Water in her hold; the white mark is where it stood when she last set sail">
             <i class="tank-fill"></i><i class="tank-mark hidden"></i><b class="tank-v" data-k="water">0%</b>
           </span>
-          <span class="flow-k">Leaks</span>
-          <span class="flow" title="Water coming in through each of her leaks (blue, from the left) against what each pump, and her bailers, throw out (green, from the right)"></span>
-          <span class="flow-k">Pumps</span>
+          <span class="ds-k"><i class="pix" data-pix="PUMP"></i>Pumping</span>
+          <span class="flow" title="Water coming in through each of her leaks (blue, from the left) against what each pump, and her bailers, throw out (green, from the right)">
+            <b class="flow-in" aria-hidden="true">in</b><b class="flow-out" aria-hidden="true">out</b>
+          </span>
+          <span class="ds-k"><i class="pix" data-pix="FLAME"></i>Fire</span>
+          <span class="burn"><i class="burn-charred"></i><i class="burn-lit"></i><i class="burn-mark"></i><b class="burn-v" data-k="fire">Deck sound</b></span>
         </div>
         <div class="ds ds-guns"><span class="guns" data-k="guns" title="Her guns, port above, starboard below, bow to the right: the shot in each, or the seconds until it's loaded; a red cross is dismounted"></span>
           <div class="heave-ask hidden" role="group" aria-label="Heave a gun over the side"><span class="heave-q"></span>
@@ -73,7 +76,8 @@
         <div class="deck-stats">
           <div class="ds"><span class="ds-k"><i class="pix" data-pix="HAND"></i>Crew</span><span class="ds-v" data-k="crew">40</span>
             <span class="gauge" title="Hands fit to fight on her deck; she strikes at the gold mark"><i class="gauge-fill"></i><i class="gauge-mark"></i></span></div>
-          <div class="ds"><span class="ds-k"><i class="pix" data-pix="SAIL"></i>Masts</span><span class="masts" data-k="masts" title="Her masts, fore to mizzen: each filled by the canvas left on it"></span></div>
+          <div class="ds ds-sails"><span class="ds-k"><i class="pix" data-pix="SAIL"></i>Sails</span><span class="ds-v" data-k="sail" title="How much of her canvas is drawing">100%</span>
+            <span class="masts" data-k="masts" role="img"></span></div>
         </div>
         <div class="deck-alert hidden" data-k="alert"></div>
         <div class="deck-acts">

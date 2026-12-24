@@ -783,15 +783,14 @@ code is expected to match it.
   where she settles; `DRAUGHT.bank` is only for the painting). `Combat.#ground`
   (after the first `#ashore`; skipped where `far` for her draught) sets `ship.ground` from `sounding` (`chart.js`:
   the depth under five points of her keel and the rocks awash under her hull, `awashUnder`; rocks awash are under a
-  keel, not walls, so `touches` skips them): the worst point, `share` (how far onto it along her keel, what holds
-  her), `grip` (with the rocks, what drags on her), `bite` (how shoal where she's worst on it, 1 at the water's edge), `dry` (any of her hull up on dry sand) and `ahead` (deeper water ahead of her stem). A fresh touch is an
+  keel, not walls, so `touches` skips them): the worst point, `share` (how far onto it along her keel, how slowly she works off) and `ahead` (deeper water ahead of her stem). Sand is one ground, wet or dry (the owner's call: stuck is stuck). A fresh touch is an
   `aground` event, holing her on rock as `#ashore` does and straining her seams on sand only above `GROUND.hurt`.
-  `Ship.#onBottom` caps her way (`groundWay`, falling by `GROUND.touch`, `GROUND.brake` × `grip`, `GROUND.shoal` × `bite`² and, on dry sand, `GROUND.dry`,
-  so any touch stops her within about a turn; afloat again she gathers way afresh) but lets her creep toward deeper
-  water, and `Ship.step` lets her warp round, by her `freedom` (1 less `share`, or `GROUND.stuck` on dry sand, never below `GROUND.least` for the bottom, × `GROUND.oars` on oars, whose pivot it slows too; none `settled`): she always gets off in the end, and heaving guns has nothing to
+  `Ship.#onBottom` brings her up short (`groundWay`, falling by `GROUND.brake`; afloat again she gathers way afresh), and there she lies, exactly: no
+  push, line, tow or blow stirs her. Only an order does: made to turn she warps round (`Ship.step`), made to sail with deeper water ahead she creeps off, both by her
+  `freedom` (1 less `share`, never below `GROUND.least`, × `GROUND.oars` on oars; none `settled`), and with none she's planned to lie still (`#startCaptain`): she always gets off in the end, and heaving guns has nothing to
   do with it. A full hold with `ground` set is `settled` (scuttled there too, her people stay aboard) (`#founders` in `#fate`: no
   sinking, `ship.resting` and event `settled`; her `mass` is then past giving, `SETTLED_MASS`, so every ram and line
-  moves only the other ship); pumped down to `GROUND.refloat`, she floats at her own draught. Whatever would shift her bodily (`parted`, `shareMomentum`, `haul`, `link.vel`) goes by `ship.footing`/`yieldTo`, her mass × `GROUND.hold` aground, so nothing shoves or tows her along; the harm of a blow still goes by `mass`/`giveTo`. The AI keeps off water too shallow for her by fields of its own
+  moves only the other ship); pumped down to `GROUND.refloat`, she floats at her own draught. Whatever would shift her bodily (`parted`, `shareMomentum`, `haul`, `link.vel`) goes by `ship.footing`/`yieldTo`, her mass × `GROUND.hold` aground, and a tow by `weightOf` (`tow.js`), so nothing shoves or tows her along; the harm of a blow still goes by `mass`/`giveTo`. The AI keeps off water too shallow for her by fields of its own
   (`Survey.fieldFor(draught)`, `clearance(x, y, draught)`, `far`/`boxFor` by draught, rounded up to
   `TERRAIN.sounding`, `soundingOf`), each pilot too (`pilotOf(land, draught)`, by her class); aground, its plans
   don't go as plotted, so it orders her round toward the deepest water a length off and on (`workOff`). The plotted course turns gold where `sounding` finds bottom,

@@ -482,9 +482,8 @@ afloat, wherever she lies.
   whalers and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship always draws her kind's
   water, whatever she carries or has heaved over the side. While you plot a ship's course, a dashed gold line
   marks her own line round every bank and shoal in sight.
-* **Aground.** Over sand, she's brought up within about a turn, strained only if she ran on hard. The shallower the
-  water for her draught, the harder it drags, and dry sand stops her almost at once. No ship can shove or tow her over
-  it. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
+* **Aground.** Over sand, wet or dry, she sticks: she's brought up short, strained only if she ran on hard, and lies exactly where
+  she is until you order her to turn or make sail. No ship can shove or tow her over it. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
   skerry's foot) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
   order her round toward deeper water: she swings her head round and creeps off, the more slowly the further she ran
   on, and slower on rock. A ship under oars backs off quicker. She always gets off in the end.

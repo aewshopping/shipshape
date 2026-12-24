@@ -557,299 +557,33 @@ export function windArrow(angle) {
   return ARROWS[((point % 16) + 16) % 16];
 }
 
-/**
- * The hands' duties in the crew orders, a picture each. The colours of all of them: `o` a dark line; timber `w`
- * `W` `L` (lit); iron `d` `b` `s` (bright); canvas `c` `C`; brass `y` `Y`; the sea `a` `A`; red `r` `R`; blue `u`
- * `U`; a face `f`; and the flash of a gun `F` `G`.
- */
-const DUTY_KEY = {
-  o: IRON.out, w: WOOD.body, W: WOOD.shade, L: WOOD.lit, d: IRON.dark, b: '#6b7680', s: IRON.shine, c: CANVAS.body, C: CANVAS.deep,
-  y: BRASS.body, Y: BRASS.lit, a: WATER.body, A: WATER.lit, r: RED.body, R: RED.dark, u: '#3f7fd6', U: '#2a549a', f: '#e8b088', F: '#ff8a2a', G: '#fff0a8',
+/** A flame: her deck afire. */
+export const FLAME = paint(16, 16, rows([
+  '.......F........',
+  '.......FF.......',
+  '......FFF.......',
+  '......FFFF......',
+  '...F..FFGF..F...',
+  '...FFFFGGF.FF...',
+  '..FFFGGGGFFFF...',
+  '..FFGGGGGGGFFF..',
+  '.FFGGGxGGGGGFF..',
+  '.FFGGxxxGGGGFFF.',
+  '.FFGGxxxxxGGGFF.',
+  '.FFGGxxxxxxGGFF.',
+  '..FGGxxxxxxGGF..',
+  '..FFGGxxxxGGFF..',
+  '...FFFGGGGFFF...',
+  '.....FFFFFF.....',
+], { F: '#ff7a1c', G: '#ffd24a', x: '#fff6d8' }));
+
+/** Colours of the hand and the plank below: a dark line, timber, iron, canvas, blue jerseys and a face. */
+const GEAR_KEY = {
+  o: IRON.out, w: WOOD.body, W: WOOD.shade, L: WOOD.lit, d: IRON.dark, s: IRON.shine, c: CANVAS.body, u: '#3f7fd6', U: '#2a549a', f: '#e8b088',
 };
-const duty = (lines) => paint(16, 16, rows(lines, DUTY_KEY));
-
-/** Crossed cutlasses: the boarding party. */
-const CUTLASSES = duty([
-  's..............s',
-  'ss............ss',
-  '.sb..........bs.',
-  '..sb........bs..',
-  '...sb......bs...',
-  '....sb....bs....',
-  '.....sb..bs.....',
-  '......sbbs......',
-  '......bssb......',
-  '.....bs..sb.....',
-  '.y..bs....sb..y.',
-  '.yybs......sbyy.',
-  '..yy........yy..',
-  '.wwyy......yyww.',
-  'Ww..y......y..wW',
-  'W..............W',
-]);
-
-/** A shield, quartered: standing to repel boarders. */
-const SHIELD = duty([
-  '................',
-  '..oooooooooooo..',
-  '..oyyyyyyyyyyo..',
-  '..oyuuuccRRRyo..',
-  '..oyuuuccrrRyo..',
-  '..oyuuuccrrRyo..',
-  '..oyuuuccrrRyo..',
-  '..oyccccccccyo..',
-  '..oyrrrccUUUyo..',
-  '..oyrrrccuuUyo..',
-  '...oyrrccuuyo...',
-  '...oyrrccuuyo...',
-  '....oyrccuyo....',
-  '.....oyccyo.....',
-  '......oyyo......',
-  '.......oo.......',
-]);
-
-/** A gun on her carriage, run in and quiet: the idle guns. */
-const CANNON = duty([
-  '................',
-  '................',
-  '................',
-  '.oo.............',
-  'odboooooooooooo.',
-  'odsssssssssssbdo',
-  'odbbbbbbbbbbbbdo',
-  'odbbbbbbbbbbbddo',
-  'oddddddddddddddo',
-  '.oooddddddooooo.',
-  '.LLLLLLLLLLLL...',
-  '.wwwwwwwwwwwW...',
-  '..ooo.WWW.ooo...',
-  '.odbdo...odbdo..',
-  '.odddo...odddo..',
-  '..ooo.....ooo...',
-]);
-
-/** The same gun going off, a tongue of flame at her muzzle: the active guns. */
-const CANNON_FIRING = duty([
-  '.............F..',
-  '..........F..F.F',
-  '.oo........FGF..',
-  'odbooooooo.FGGF.',
-  'odssssssbdFGGGGF',
-  'odbbbbbbbdGGGGGG',
-  'odbbbbbbddFGGGGF',
-  'oddddddddd.FGGF.',
-  '.ooodddooo.FGF..',
-  '.LLLLLLLLLF..F.F',
-  '.wwwwwwwwW...F..',
-  '..ooo.ooo.......',
-  '.odbdodbdo......',
-  '.odddodddo......',
-  '..ooo.ooo.......',
-  '................',
-]);
-
-/** A hammer over a plank half nailed down: plugging leaks. */
-const HAMMER = duty([
-  '.....oo.........',
-  '....obso........',
-  '...obbbso.......',
-  '....odbbso......',
-  '.....odbbso.....',
-  '......odbbso....',
-  '.....owodbbso...',
-  '....owwoodbbbo..',
-  '...owwo..odbo...',
-  '..owwo....oo....',
-  '.owwo......s....',
-  '.oo........b....',
-  'LLLLLLLLLLLLLLLL',
-  'wwswwwwwwwwwwsww',
-  'wwwwwWWWwwwwwwww',
-  'WWWWWWWWWWWWWWWW',
-]);
-
-/** A saw through a baulk of timber: rebuilding a wrecked pump. */
-const SAW = duty([
-  '................',
-  '.oooo...........',
-  'owwwwooooooooooo',
-  'owoowssssssssssb',
-  'owoowbbbbbbbbbb.',
-  'owoowbbbbbbbbb..',
-  'owwwwbbbbbbb....',
-  '.ooood.d.d......',
-  '................',
-  'LLLLLLoLLLLLLLLL',
-  'LwwwwwowwwwwwwWy',
-  'LwwwwwowwwwwwWyL',
-  'LwwwwwwwwwwwwWLy',
-  'WWWWWWWWWWWWWWWW',
-  '..WW........WW..',
-  '..WW........WW..',
-]);
-
-/** A swab, its head of rope yarn wet from the deck: the swabbers. */
-const SWAB = duty([
-  '.............LL.',
-  '............Lwo.',
-  '...........Lwo..',
-  '..........Lwo...',
-  '.........Lwo....',
-  '........Lwo.....',
-  '.......Lwo......',
-  '......ywo.......',
-  '....ccyyo.......',
-  '...ccCcyy.......',
-  '..cCccCcc.......',
-  '.ccCcCccC.......',
-  '.cCccCcCc.......',
-  'ccCcCccCc.......',
-  'cCcCccCc..a.a...',
-  '.c.cAc.aAaaAaa..',
-]);
-
-/** A bucket brim full: the bailers. */
-const BUCKET = duty([
-  '.....oooooo.....',
-  '....o......o....',
-  '...o........o...',
-  '..o..........o..',
-  '.oooooooooooooo.',
-  '.oAAaaAAaaaAaao.',
-  '.oLaaaaaaaaaaWo.',
-  '..oLwwwwwwwwWo..',
-  '..obbbbbbbbbdo..',
-  '..oLwwwwwwwwWo..',
-  '...oLwwwwwwWo...',
-  '...oLwwwwwwWo...',
-  '...obbbbbbbdo...',
-  '....oLwwwwWo....',
-  '....oLwwwwWo....',
-  '.....oooooo.....',
-]);
-
-/** Two oars crossed: the rowers. */
-const OARS = duty([
-  '.LL..........LL.',
-  'LwwL........LwwL',
-  'LwwwL......LwwwL',
-  '.LwwwL....LwwwL.',
-  '..LwwwL..LwwwL..',
-  '...LwwL..LwwL...',
-  '....LLw..wLL....',
-  '......wwww......',
-  '.......ww.......',
-  '......wwww......',
-  '.....ww..ww.....',
-  '....ww....ww....',
-  '...ww......ww...',
-  '..ww........ww..',
-  '.oo..........oo.',
-  'oo............oo',
-]);
-
-/** The surgeon's chest, a red cross on its canvas cover. */
-const CHEST = duty([
-  '................',
-  '.....oooooo.....',
-  '....oyo..oyo....',
-  '.oooooooooooooo.',
-  'occccccccccccccC',
-  'occcccrrrrccccCo',
-  'occcccrrrrccccCo',
-  'occcrrrrrrrrccCo',
-  'occcrrrrrrrrccCo',
-  'occcrRRrrRRrccCo',
-  'occcccrrrrccccCo',
-  'occcccrRRrccccCo',
-  'occccccccccccCCo',
-  'oCCCCCCCCCCCCCCo',
-  '.oooooooooooooo.',
-  '................',
-]);
-
-/** A musket, its bayonet fixed: the marksmen at the rail. */
-const MUSKET = duty([
-  '..............ss',
-  '.............ss.',
-  '............bs..',
-  '...........bd...',
-  '..........bdw...',
-  '.........bdw....',
-  '........bdw.....',
-  '.......bdw......',
-  '......bdw.......',
-  '....yybw........',
-  '....ydww........',
-  '...LwwRo........',
-  '..Lwww.o........',
-  '.LwwwW..........',
-  'LwwwW...........',
-  '.WWW............',
-]);
-
-/** A tankard of grog: the idlers. */
-const TANKARD = duty([
-  '................',
-  '...cccccc.......',
-  '..cccCcccc......',
-  '.ccCccccCcc.....',
-  '..oLcwwcwWooo...',
-  '..oLwwwwwWo.oo..',
-  '..obbbbbbdo..o..',
-  '..oLwwwwwWo..o..',
-  '..oLwwwwwWo..o..',
-  '..oLwwwwwWo..o..',
-  '..oLwwwwwWo.oo..',
-  '..obbbbbbdooo...',
-  '..oLwwwwwWo.....',
-  '..oLwwwwwWo.....',
-  '..ooooooooo.....',
-  '................',
-]);
-
-/** A grappling iron on its line: the hands at the grapples. */
-const GRAPNEL = duty([
-  '.......LL.......',
-  '.......Lw.......',
-  '......oooo......',
-  '......o..o......',
-  '......oooo......',
-  '.......sb.......',
-  '.s.....sb.....b.',
-  'sss....sb....bbb',
-  '.s.....sb.....b.',
-  '.s.....sb.....d.',
-  '.sb....sb....bd.',
-  '..sb...sb...bd..',
-  '...sbb.sb.bbd...',
-  '....sbbsbbbd....',
-  '......sbbd......',
-  '................',
-]);
-
-/** A boat pulling across, hands in her: the men going to another ship. */
-const LONGBOAT = duty([
-  '................',
-  '....oo..oo..oo..',
-  '....ff..ff..ff..',
-  '...uuu.uuu.uuu..',
-  '...uUu.uUu.uUu..',
-  'LL.uUu.uUu.uUuLL',
-  '.oLLLLLLLLLLLLo.',
-  '.owwwwwwwwwwwwo.',
-  '..owwwwwwwwwWo..',
-  '..oWWWWWWWWWWo..',
-  '...oooooooooo...',
-  'AAaaAAAaaAAAaaAA',
-  'aaaaaaaaaaaaaaaa',
-  '.aa..aaa..aaa.a.',
-  '................',
-  '................',
-]);
 
 /** A hand, hat and jersey: her crew. */
-export const HAND = duty([
+export const HAND = paint(16, 16, rows([
   '................',
   '.....oooooo.....',
   '....ouuuuuuo....',
@@ -866,30 +600,10 @@ export const HAND = duty([
   '.oUUoUUUUUUoUUo.',
   '.occocccccccocco',
   '.ooooooooooooooo',
-]);
-
-/** A bucket of water flung on a flame: the firefighters. */
-const FIRE_BUCKET = duty([
-  '..........F.....',
-  '.........FF.....',
-  '.........FGF.F..',
-  '.A......FFGF.FF.',
-  '..aA...FFGGFFFF.',
-  'o...aA.FFGGGGFF.',
-  'oo.A.aAFGGGGGFF.',
-  'oLo.aAaAFGGGFF..',
-  'oLwoAaaA.FFFF...',
-  'obbboA..........',
-  'oLwwwo..........',
-  '.oLwwwo.........',
-  '.obbbbbo........',
-  '..oLwwwo........',
-  '..ooooo.........',
-  '................',
-]);
+], GEAR_KEY));
 
 /** A plank laid over a charred gap: her carpenters relaying the deck. */
-export const PLANK = duty([
+export const PLANK = paint(16, 16, rows([
   '................',
   'dddddddddddddddd',
   'LLLLLLdddLLLLLLL',
@@ -906,10 +620,328 @@ export const PLANK = duty([
   'wwwwwwwwwwwwwwww',
   'dddddddddddddddd',
   '................',
-]);
+], GEAR_KEY));
+
+/**
+ * The hands' duties in the crew orders, a picture each: a thing or two of their trade, painted bold on a square of a
+ * colour no other duty has, so a captain running his eye down the list knows each by its colour before he makes out
+ * the picture. The colours they're painted in: `o` a dark line; iron `d` `b` `s` (bright); canvas `c` `C` and white `x`;
+ * brass `y` `Y`; timber `w` `W`; the sea `a` `A`; red `r`; a face `f`, a blue jersey `u`; and flame `F` `G`.
+ */
+const DUTY_KEY = {
+  o: '#14181c', d: IRON.body, b: '#8b97a1', s: '#e6edf2', c: CANVAS.body, C: '#c9b994', x: '#ffffff', y: BRASS.body, Y: BRASS.lit,
+  w: WOOD.body, W: WOOD.deep, a: WATER.body, A: WATER.lit, r: '#d5281f', f: '#e8b088', u: '#3f7fd6', F: '#ff8a1c', G: '#ffe25a',
+};
+/** The squares they're painted on: each its own colour, with the light along its top and the shade along its foot. */
+const FIELDS = {
+  helm: ['#2f4fb5', '#5f80e0', '#1d3380'],
+  firefighters: ['#c43a12', '#f0683a', '#862308'],
+  pumps: ['#1496c4', '#4cc4ec', '#0a6488'],
+  marines: ['#a3122f', '#d63e5a', '#6c0a1e'],
+  activeGuns: ['#f2b51c', '#ffdc6a', '#b57c08'],
+  idleGuns: ['#7c8891', '#a9b5bd', '#525c64'],
+  carpenters: ['#a86a30', '#d49658', '#70421a'],
+  surgeon: ['#f0ece2', '#ffffff', '#b9b2a2'],
+  oars: ['#96b82c', '#c2e058', '#637d14'],
+  muskets: ['#1f6b3a', '#419c5e', '#114424'],
+  swabbers: ['#17a08c', '#4cd0bc', '#0b6a5c'],
+  bailers: ['#a4dcf5', '#d8f2ff', '#6aa6c4'],
+  idlers: ['#7a4bb0', '#a87ddc', '#512c7c'],
+  grapple: ['#3b434b', '#626d77', '#22282d'],
+  transfer: ['#d2609a', '#f094c0', '#963a68'],
+};
+const duty = (field, lines) => {
+  const [body, lit, deep] = FIELDS[field];
+  // The square, its corners cut off.
+  const ground = (x, y) => ((x === 0 || x === 15) && (y === 0 || y === 15) ? null : y === 0 ? lit : y === 15 ? deep : body);
+  return paint(16, 16, ground, rows(lines, DUTY_KEY));
+};
 
 /** Each duty's picture, by its name in the captain's order (and the two that stand outside it). */
 export const DUTY_ICONS = {
-  helm: WHEEL, firefighters: FIRE_BUCKET, pumps: PUMP, boarding: CUTLASSES, repel: SHIELD, activeGuns: CANNON_FIRING, idleGuns: CANNON, leaks: HAMMER, deck: PLANK, pumpRepair: SAW,
-  rigging: SAIL, swabbers: SWAB, bailers: BUCKET, oars: OARS, surgeon: CHEST, muskets: MUSKET, idlers: TANKARD, grapple: GRAPNEL, transfer: LONGBOAT,
+  /** Her wheel, in brass. */
+  helm: duty('helm', [
+    '................',
+    '.......yy.......',
+    '..y...YYYY...y..',
+    '...yYYyyyyYYy...',
+    '...Yy..YY..yY...',
+    '...Y.y.YY.y.Y...',
+    '..Yy..yYYy..yY..',
+    '.yYyYYYooYYYyYy.',
+    '.yYyyyyooyyyyYy.',
+    '..Yy..yYYy..yY..',
+    '...Y.y.YY.y.Y...',
+    '...Yy..YY..yY...',
+    '...yyyyYYyyyy...',
+    '..y...yyyy...y..',
+    '.......yy.......',
+    '................',
+  ]),
+  /** A flame. */
+  firefighters: duty('firefighters', [
+    '................',
+    '.......F........',
+    '.......FF.......',
+    '......FFF.......',
+    '......FGFF..F...',
+    '..F..FFGGF.FF...',
+    '..FF.FGGGFFFF...',
+    '..FFFFGGGGFGFF..',
+    '..FGFGGxGGGGFF..',
+    '.FFGGGxxxGGGGFF.',
+    '.FFGGxxxxxGGGFF.',
+    '.FFGGxxxxxxGGFF.',
+    '..FGGxxxxxxGGF..',
+    '..FFGGxxxxGGFF..',
+    '....FFGGGGFF....',
+    '................',
+  ]),
+  /** A pump, its brake raised, and the water it throws out. */
+  pumps: duty('pumps', [
+    '................',
+    '............oo..',
+    '.........ooosso.',
+    '......ooosssoo..',
+    '..oooosssooo....',
+    '.osssoooo.......',
+    '..oooosso.......',
+    '....osssso......',
+    '....ossssoooo...',
+    '....osssssssso..',
+    '....osssooooxx..',
+    '....ossso..xAx..',
+    '....osbbo..xAx..',
+    '....osbbo.xAAAx.',
+    '...oobbboo.xxx..',
+    '................',
+  ]),
+  /** Crossed cutlasses, brass at the hilt. */
+  marines: duty('marines', [
+    '................',
+    '.xx..........xx.',
+    '.xsx........xsx.',
+    '..xsx......xsx..',
+    '...xsx....xsx...',
+    '....xsx..xsx....',
+    '.....xsxxsx.....',
+    '......xssx......',
+    '......xssx......',
+    '.....xsxxsx.....',
+    '..Y.xsx..xsx.Y..',
+    '..YYsx....xsYY..',
+    '...Yy......yY...',
+    '..oyYY....YYyo..',
+    '.oo..Y....Y..oo.',
+    '................',
+  ]),
+  /** A gun going off. */
+  activeGuns: duty('activeGuns', [
+    '................',
+    '...........r....',
+    '.........r..r.r.',
+    '..........rFr...',
+    '..oooooooorFFrr.',
+    '.oobbbbbbdrFxxF.',
+    '.odddddddorFxxF.',
+    '..oooooooorFFrr.',
+    '...ooooo..rFr...',
+    '..WWWWWWWr..r.r.',
+    '..WWWWWWWW.r....',
+    '..ooo..ooo......',
+    '.ooooo.oooo.....',
+    '.oobo..oboo.....',
+    '..ooo..ooo......',
+    '................',
+  ]),
+  /** The same gun, quiet. */
+  idleGuns: duty('idleGuns', [
+    '................',
+    '................',
+    '................',
+    '................',
+    '..oooooooooooo..',
+    '.oobbbbbbbbbbdo.',
+    '.oddddddddddddo.',
+    '..oooooooooooo..',
+    '...ooooo........',
+    '..ddddddddd.....',
+    '..ddddddddddd...',
+    '..ooo...ooo.....',
+    '.oobo...oboo....',
+    '.oooo...oooo....',
+    '..oo.....oo.....',
+    '................',
+  ]),
+  /** A carpenter's hammer and a nail half home. */
+  carpenters: duty('carpenters', [
+    '................',
+    '....oooooo......',
+    '..oosssssso.....',
+    '.osssssssssoo...',
+    '.osbbbbbbbbsso..',
+    '.obbooccobbbbo..',
+    '..oo.occo.oooo..',
+    '.....occo.......',
+    '.....occo..ssss.',
+    '.....occo...sb..',
+    '.....occo...sb..',
+    '.....occo...sb..',
+    '.....occo...sb..',
+    '.....oCCo...sb..',
+    '......oo....b...',
+    '................',
+  ]),
+  /** The red cross. */
+  surgeon: duty('surgeon', [
+    '................',
+    '................',
+    '......rrrr......',
+    '......rrrr......',
+    '......rrrr......',
+    '......rrrr......',
+    '..rrrrrrrrrrrr..',
+    '..rrrrrrrrrrrr..',
+    '..rrrrrrrrrrrr..',
+    '..rrrrrrrrrrrr..',
+    '......rrrr......',
+    '......rrrr......',
+    '......rrrr......',
+    '......rrrr......',
+    '................',
+    '................',
+  ]),
+  /** Two oars, crossed. */
+  oars: duty('oars', [
+    '................',
+    '.xx..........xx.',
+    '.xxx........xxx.',
+    '.xxxx......xxxx.',
+    '..xxxx....xxxx..',
+    '...xxx....xxx...',
+    '....xxo..oxx....',
+    '......oooo......',
+    '.......oo.......',
+    '......oooo......',
+    '.....oo..oo.....',
+    '....oo....oo....',
+    '...oo......oo...',
+    '..oo........oo..',
+    '.oo..........oo.',
+    '................',
+  ]),
+  /** A mark, and the sights laid on it. */
+  muskets: duty('muskets', [
+    '................',
+    '.......xx.......',
+    '.......xx.......',
+    '....xxxxxxxx....',
+    '...xx..xx..xx...',
+    '..xx........xx..',
+    '..x...rrrr...x..',
+    '.xxx..rrrr..xxx.',
+    '.xxx..rrrr..xxx.',
+    '..x...rrrr...x..',
+    '..xx........xx..',
+    '...xx..xx..xx...',
+    '....xxxxxxxx....',
+    '.......xx.......',
+    '.......xx.......',
+    '................',
+  ]),
+  /** A swab, its head of rope yarn. */
+  swabbers: duty('swabbers', [
+    '................',
+    '............oo..',
+    '...........ooo..',
+    '..........ooo...',
+    '.........ooo....',
+    '........ooo.....',
+    '.......ooo......',
+    '.....yyoo.......',
+    '...xxyyy........',
+    '..xcxxyy........',
+    '..xcxcxxx.......',
+    '.xcxcxcxx.......',
+    '.xcxcxcxx.......',
+    '.xcxcxcx.A.A.A..',
+    '..x.x.xAAAAAAAA.',
+    '................',
+  ]),
+  /** A bucket, brim full. */
+  bailers: duty('bailers', [
+    '................',
+    '.....oooooo.....',
+    '....o......o....',
+    '...o........o...',
+    '..o..........o..',
+    '.oooooooooooooo.',
+    '.ouuuuuuuuuuuuo.',
+    '..oWWWWWWWWWWo..',
+    '..obbbbbbbbbbo..',
+    '..oWWWWWWWWWWo..',
+    '...oWWWWWWWWo...',
+    '...obbbbbbbbo...',
+    '...oWWWWWWWWo...',
+    '....oWWWWWWo....',
+    '....oooooooo....',
+    '................',
+  ]),
+  /** A tankard with a head on it. */
+  idlers: duty('idlers', [
+    '................',
+    '...xxx.xxx......',
+    '..xxxxxxxxx.....',
+    '.xxxxxxxxxxx....',
+    '..YxxYYxYYYoo...',
+    '..YYyxyyyyy.oo..',
+    '..YYyyyyyyy..o..',
+    '..YYyyyyyyy..o..',
+    '..YYyyyyyyy..o..',
+    '..YYyyyyyyy..o..',
+    '..YYyyyyyyy.oo..',
+    '..YYyyyyyyyoo...',
+    '..YYyyyyyyy.....',
+    '..ooooooooo.....',
+    '................',
+    '................',
+  ]),
+  /** A grappling iron on its line. */
+  grapple: duty('grapple', [
+    '.......yY.......',
+    '.......Yy.......',
+    '......ssss......',
+    '......s..s......',
+    '......ssss......',
+    '.......ss.......',
+    '.s.....ss.....s.',
+    'sss....ss....sss',
+    '.s.....ss.....s.',
+    '.ss....ss....ss.',
+    '..s....ss....s..',
+    '..sss..ss..sss..',
+    '....ssssssss....',
+    '......ssss......',
+    '................',
+    '................',
+  ]),
+  /** A boat pulling across, hands in her. */
+  transfer: duty('transfer', [
+    '................',
+    '................',
+    '....oo..oo..oo..',
+    '....ff..ff..ff..',
+    '...uuu.uuu.uuu..',
+    '...uuu.uuu.uuu..',
+    '.xxxxxxxxxxxxxx.',
+    '..xooooooooooxx.',
+    '..xxxxxxxxxxxx..',
+    '...xxxxxxxxxx...',
+    '....xxxxxxxx....',
+    '................',
+    '.AA.AAA.AAA.AAA.',
+    '.AAAAAAAAAAAAAA.',
+    '................',
+    '................',
+  ]),
 };

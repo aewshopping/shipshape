@@ -21,8 +21,8 @@ import { speedAt } from './movement.js';
 
 const clamp = (x, most) => Math.max(-most, Math.min(most, x));
 
-/** Her weight on a line: her mass, but the further she's aground the more of the bottom goes with her. */
-const weightOf = (s) => s.mass * (s.settled ? TOW.settled : s.ground ? 1 + TOW.aground * Math.max(s.ground.share, 0.25) : 1);
+/** Her weight on a line: her mass, but aground she's held as fast as if she were part of the bottom. */
+const weightOf = (s) => s.mass * (s.ground ? TOW.aground : 1);
 
 /** A place on ship `s` (in her frame) in the world, as an arm from her middle, and how fast it's moving. */
 function placeOn(s, p) {
@@ -46,8 +46,9 @@ function yieldsTo(s, nx, ny, rx, ry, side) {
   return { along, across, turn, give: along * along + (across * across) / side + turn * arm };
 }
 
-/** Put a pull of `k` into ship `s`'s way. */
+/** Put a pull of `k` into ship `s`'s way. Aground, she doesn't stir for it. */
 function feel(s, y, k) {
+  if (s.ground) return;
   const f = s.forward;
   s.drawn += y.along * k;
   s.push.x -= f.y * y.across * k;
@@ -278,15 +279,18 @@ export class Tow {
 }
 
 /**
- * What a line has given or taken of her way dies away: her own sails gather what they lost, and the water, or the
- * bottom, stops the rest. Dragged stern first, her broad transom and her rudder hold her back far harder than her bow does.
+ * What a line has given or taken of her way dies away: her own sails gather what they lost, and the water stops the
+ * rest, or the bottom, all of it at once. Dragged stern first, her broad transom and her rudder hold her back far harder than her bow does.
  */
 export function easeTow(s, dt) {
+  if (s.ground) {
+    s.drawn = s.slew = 0;
+    return;
+  }
   const way = s.speed + s.drawn;
-  const bottom = s.ground ? TOW.drag[s.ground.bottom] * (1 + s.ground.grip) : 0;
   if (Math.abs(s.drawn) < 1e-3) s.drawn = 0;
-  else if (way < 0) s.drawn = way * Math.exp(-Math.max(bottom, TOW.astern) * dt) - s.speed;
-  else s.drawn *= Math.exp(-(bottom || (s.drawn > 0 ? TOW.water : TOW.ease)) * dt);
+  else if (way < 0) s.drawn = way * Math.exp(-TOW.astern * dt) - s.speed;
+  else s.drawn *= Math.exp(-(s.drawn > 0 ? TOW.water : TOW.ease) * dt);
   s.slew = Math.abs(s.slew) < 1e-5 ? 0 : s.slew * Math.exp(-TOW.swingDrag * dt);
 }
 

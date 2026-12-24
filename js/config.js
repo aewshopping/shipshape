@@ -40,27 +40,22 @@ export const DRAUGHT = Object.freeze({
 });
 
 /**
- * Touching bottom (`Combat.#ground`): what holds her is the share of her draught by which she's driven onto it along
- * her keel. However far on, she can always work off, the more slowly the further on she is (her freedom, 1 less that
- * share, never below `least`): lightening her (guns over, the hold pumped) brings her up, and so frees her sooner.
+ * Touching bottom (`Combat.#ground`). Sand, dry or under water, and rock hold her alike: she's brought up short, and from then on she
+ * lies exactly where she is, whatever bears on her, till her captain gives her an order. She can always work off, the more slowly the
+ * further on she is (her freedom, 1 less the share of her draught by which she's driven onto it along her keel, never below `least`).
  */
 export const GROUND = Object.freeze({
-  touch: Object.freeze({ sand: 9, rock: 60 }),   // speed lost a second with any of her keel on it at all: enough to bring her up...
-  brake: Object.freeze({ sand: 40, rock: 400 }), // ...within a turn or so, and this much more for each share of her draught she's on it
-  shoal: Object.freeze({ sand: 90, rock: 400 }), // ...and this much more by the square of how shoal it is where she's worst
-                        // on it (0 as she first touches, 1 at the water's edge): the shallower, the harder it drags
-  dry: 500,             // ...and with any of her hull up on dry sand, this besides: she sticks within a unit or so
-  stuck: 0.5,           // ...and at least this much of her freedom to work off is gone
-  hold: 100,            // on the bottom she moves for another ship's blow, line or shove as if she weighed this many times as much:
-                        // hardly at all, so nobody can shove or tow her over it
+  brake: Object.freeze({ sand: 90, rock: 400 }), // speed lost a second with any of her keel on it: sand stops a frigate at full speed
+                        // within a few units, rock at once
+  hold: 1e6,            // on the bottom she moves for another ship's blow, line or shove as if she weighed this many times as much:
+                        // not at all, so nobody can shove or tow her over it
   least: Object.freeze({ sand: 0.25, rock: 0.1 }), // her freedom, however far on she's driven
-  creep: 3,             // units a second she works off toward deeper water at, free...
-  warp: 1,              // ...and the share of her slowest turning she warps her head round at, free
+  creep: 3,             // units a second she works off toward deeper water at, ordered to make sail with it ahead of her, free...
+  warp: 1,              // ...and the share of her slowest turning she warps her head round at, ordered to turn, free
   look: 4,              // units ahead of her stem she's sounded, to know whether the water deepens that way
   oars: 2,              // a ship that turns on her oars backs water and pushes off: this much freer
   hurt: 10,             // units a second: running onto sand faster than this strains her seams...
   sand: 0.1,            // ...opening this share of a ram's leak at full speed
-  pushDrag: 12,         // a shove dies away this fast a second while she's on the bottom
   refloat: 0.9,         // settled, she floats again once pumped down to this share of her hold
 });
 
@@ -729,15 +724,14 @@ export const HOLD = Object.freeze({
  * (the crew orders on her condition panel); both ships start with this order,
  * and the computer shifts it each turn to what she needs (`planDuties` in
  * ai.js, `AI_DUTIES`). Whatever the order, once she's about to founder the
- * pumps, the leaks and the pump repairs go to the head of it.
+ * pumps, and of the carpenters' work the leaks and the pump repairs, go to the head of it.
  * `firefighters` fetch water from her side and throw it on a fire (`FIRE`),
- * only while there is one; `pumps` man the pumps; `boarding` is the boarding party, who cross to the
- * enemy and fight hand to hand; `repel` stand to repel boarders (when she
- * isn't boarding, while grappled or with enemies aboard); `activeGuns` load
+ * only while there is one; `pumps` man the pumps; `marines` are the boarding party, who cross to the
+ * enemy and fight hand to hand, when she's ordered to board, and otherwise stand to
+ * repel boarders (while grappled or with enemies aboard); `activeGuns` load
  * and man the guns that could bear on the enemy soon; `idleGuns` load the
- * others (and spare hands stand by them once loaded); `leaks` plug shot
- * holes; `deck` relays charred deck; `pumpRepair` rebuilds wrecked pumps; `rigging` mends canvas and
- * steps jury masts (`JURY`); `swabbers` cut away fallen jury masts
+ * others (and spare hands stand by them once loaded); `carpenters` mend
+ * all that's broken in her, in the order of `CARPENTRY`; `swabbers` cut away fallen jury masts
  * (`CUT_AWAY`), and heave over any gun she's ordered over the side, which
  * comes straight after the helm wherever the duty stands (`HEAVE`);
  * `surgeon` sees to the fallen (`SURGEON`); `muskets` line the rail once the
@@ -749,7 +743,13 @@ export const HOLD = Object.freeze({
  * up the list they take all the hands that would have gone to the duties
  * below them (above the muskets, nobody fires a musket).
  */
-export const DUTIES = Object.freeze(['helm', 'firefighters', 'pumps', 'boarding', 'repel', 'activeGuns', 'deck', 'surgeon', 'idleGuns', 'leaks', 'pumpRepair', 'rigging', 'oars', 'muskets', 'swabbers', 'bailers', 'idlers']);
+export const DUTIES = Object.freeze(['helm', 'firefighters', 'pumps', 'marines', 'activeGuns', 'carpenters', 'surgeon', 'idleGuns', 'oars', 'muskets', 'swabbers', 'bailers', 'idlers']);
+
+/**
+ * The carpenters' work, most urgent first, whatever place in the captain's order their duty has: the smashed wheel, wrecked pumps, leaks,
+ * then her sails (canvas mended, and jury masts stepped, `JURY`) and last her burnt deck. Each has its own most men at a job.
+ */
+export const CARPENTRY = Object.freeze(['helm', 'pumps', 'leaks', 'sails', 'deck']);
 
 /**
  * The oars of a galley or gunboat. A bench to each pair, along her waist; a man at each oar pulls by his
@@ -929,9 +929,7 @@ export const TOW = Object.freeze({
   load: 8,              // the strain that parts it (a frigate's mass, times units a second each second)...
   parts: 2,             // ...and the units it has stretched by then
   spring: 0.4,          // easing, it pulls back with this share of what it took to stretch it
-  aground: 8,           // on the bottom she drags as if this many times heavier besides, for all her keel on it
-  drag: Object.freeze({ sand: 2, rock: 5 }), // ...and the bottom takes this share a second of what way she's drawn at, more the further on she is
-  settled: 1000,        // ...and settled there, she can't be stirred
+  aground: 1000,        // on the bottom she's this many times heavier on it, and isn't stirred at all
   fend: 3,              // hull to hull, how near they come before the hands at the rails fend off...
   sheer: 0.5,           // ...how readily they sheer off sideways, against how readily fore and aft...
   offing: 2,            // ...units a second they try to part them at, close to...
@@ -1121,7 +1119,7 @@ export const TERRAIN = Object.freeze({
   give: 2,              // how readily a hull gives to the land: twice what she gives to an equal ship (`giveTo`), as
                         // to a hull of endless weight, so she takes the whole blow herself
   rock: 1,              // share of that blow that holes her on a rock or a skerry...
-  sand: 0.2,            // ...and on the solid ground behind the beach (the sand itself only holds her: `GROUND.dry`)
+  sand: 0.2,            // ...and on the solid ground behind the beach (the sand itself only holds her: `GROUND`)
   beach: 1.2,           // units: how high the beach stands over the water, for shot (a ball skims over it)...
   wood: 9,              // ...and the jungle and the high ground behind it, the trees' height (it stops a ball)
   woodFrom: 0.15,       // the chart's height where the jungle begins behind the beach

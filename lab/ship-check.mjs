@@ -497,10 +497,9 @@ const CHECKS = {
       });
       return saw;
     };
-    // The shoaler the bank, the shorter she runs on over it.
+    // However shoal the bank, she sticks alike: within half her length of where she touched.
     const ran = [0.75, 0.5, 0.25, 0.02].map((k) => onto(k * draught, 'sand', 1).ran);
-    // (The least may be alike, within a step or so: she stops on the slope before she comes to the crest.)
-    if (ran.some((r, k) => k && r > ran[k - 1] + 0.3) || !(ran[3] < 0.7 * ran[0])) bad.push(`ran on ${ran.map(f1).join(', ')} over a bank three quarters, half, a quarter and hardly any of her draught deep`);
+    if (ran.some((r) => r > d.length / 2 || r > build(d).plan.length / 2)) bad.push(`ran on ${ran.map(f1).join(', ')} over a bank three quarters, half, a quarter and hardly any of her draught deep`);
     for (const bottom of ['sand', 'rock']) {
       if (onto(draught + 0.01, bottom, 1).at !== null) bad.push(`took the ground on ${bottom} in water deeper than she draws`);
       for (const [depth, crest] of [['barely touching', 0.9 * draught], ['half her draught', 0.5 * draught], ['nearly dry', 0.005]]) {
@@ -536,7 +535,7 @@ const CHECKS = {
   },
 
   /** Steered at a dry beach at every angle, she drives up the sand and sticks: never thrown back, nor far up it, and she can come off. */
-  'B18 sticks on dry sand': (hull, d) => {
+  'B18 sticks on a beach': (hull, d) => {
     const bad = [];
     // Steep sand rising out of deep water, so she comes to it with all her way on; solid behind.
     const height = (x) => Math.max(-0.4, (x - 60) * 0.03);
@@ -546,18 +545,18 @@ const CHECKS = {
       s.speed = s.stats.maxSpeed;
       const combat = new Combat();
       combat.land = beach;
-      let back = 0, was = null, dry = false, up = 0;
+      let back = 0, was = null, on = false, up = 0;
       sail([s], 5, () => [1, 0], combat, () => {
         if (was) back = Math.max(back, (was.x - s.x) * Math.cos(s.heading) + (was.y - s.y) * Math.sin(s.heading));
         was = { x: s.x, y: s.y };
-        dry ||= !!s.ground?.dry;
+        on ||= !!s.ground;
         for (const p of hullPolygon(s)) up = Math.max(up, p.x - 60);
       });
       const say = `at ${f1(angle)} to the beach`;
       if (back > 0.01) bad.push(`${say}: thrown back ${back.toFixed(2)}`);
       if (up > 2.5) bad.push(`${say}: ${f1(up)} up the sand`);
       if (s.speed > 0.5 && s.ground) bad.push(`${say}: still making ${f1(s.speed)}`);
-      if (angle === 0 && !dry && deriveStats(d).draught < 0.1) bad.push(`${say}: never reached the sand`);
+      if (angle === 0 && !on && deriveStats(d).draught < 0.1) bad.push(`${say}: never reached the sand`);
       let off = false;
       sail([s], 16, () => [0.5, 1], combat, () => { off ||= !s.ground; });
       if (!off && !s.sinking && s.alive) bad.push(`${say}: never came off`);
@@ -565,14 +564,14 @@ const CHECKS = {
     return bad;
   },
 
-  /** Hard aground she's not to be shifted: not by a ship of her own kind ramming her, nor by one lashed to her sailing on. */
+  /** Aground she lies just where she is, whatever hits her or pulls at her: a ship of her own kind ramming her, one lashed to her sailing on, or a consort towing. */
   'B18 aground, is not shoved along': (hull, d) => {
     const bad = [];
     const flat = bank({ crest: 0.8 * deriveStats(d).draught, from: -1e6 });
-    for (const how of ['ram', 'line']) {
+    for (const how of ['ram', 'line', 'tow']) {
       const s = build(d);
       const o = how === 'ram' ? build(d, { team: 'enemy', y: -s.plan.length * 1.5, heading: Math.PI / 2, idBase: 200 })
-        : build(d, { team: 'enemy', y: -s.plan.beam - 1.5, idBase: 200 });
+        : build(d, { team: how === 'tow' ? 'player' : 'enemy', y: -s.plan.beam - 1.5, idBase: 200 });
       s.speed = 0;
       o.speed = how === 'ram' ? o.stats.maxSpeed : 0;
       const combat = new Combat();
@@ -580,13 +579,14 @@ const CHECKS = {
       const deepFor = (q) => q.y < -s.plan.beam / 2;
       combat.land = { ...flat, depth: (x, y) => (deepFor({ x, y }) ? 1 : flat.depth(x, y)) };
       if (how === 'line') o.orders.grapple = true;
+      if (how === 'tow') o.orders.tow = s;
       let held = how === 'ram';
       let turn = 0;
       // Lashed, she's given a turn to throw her irons, then all sail.
-      sail([s, o], 4, (q) => (q === o ? [turn++ || how === 'ram' ? 1 : 0, 0] : [0, 0]), combat, () => { held ||= !!s.lash; });
-      if (!held) bad.push('never grappled');
-      const moved = Math.hypot(s.x, s.y);
-      if (!s.sinking && moved > Math.max(2.5, 0.12 * s.plan.length)) bad.push(`${how === 'ram' ? 'rammed' : 'lashed to a ship sailing on'}, she slid ${f1(moved)}`);
+      sail([s, o], 4, (q) => (q === o ? [turn++ || how === 'ram' ? 1 : 0, 0] : [0, 0]), combat, () => { held ||= !!s.lash || s.tied; });
+      if (!held) bad.push(how === 'tow' ? 'never took the tow' : 'never grappled');
+      const moved = Math.hypot(s.x, s.y) + Math.abs(s.heading) * s.plan.length;
+      if (!s.sinking && moved > 0.01) bad.push(`${{ ram: 'rammed', line: 'lashed to a ship sailing on', tow: 'towed' }[how]}, she shifted ${moved.toFixed(3)}`);
     }
     return bad;
   },

@@ -1241,9 +1241,9 @@ body.two[data-stage="review"] #btn-go {
 .deck-more .pix { width: 32px; height: 24px; margin: 0; }
 .ds-k .pix svg, .deck-more .pix svg { display: block; width: 100%; height: 100%; }
 
-/* The gauges. The hold across the top: a tank with the water in it (and a
-   white mark where it stood when she last set sail), and under it her leaks
-   (blue, pushing from the left) against her pumps (green, from the right). */
+/* The gauges. Across the top a tank with the water in her hold (and a white
+   mark where it stood when she last set sail), under it her leaks (blue,
+   pushing from the left) against her pumps (green, from the right), and then her deck and the fire on it. */
 .ds {
   display: flex;
   flex-direction: column;
@@ -1261,21 +1261,41 @@ body.two[data-stage="review"] #btn-go {
 
 .ds-hold {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  column-gap: 8px;
-  row-gap: 4px;
-  padding: 6px 10px 7px;
+  gap: 5px 10px;
+  padding: 7px 10px 8px;
 }
-.ds-hold .ds-k { grid-column: 1; }
-.tank {
-  grid-column: 2 / 4;
+/* Three bars, one under another, all of a size and in line at both ends. */
+.tank,
+.flow,
+.burn {
   position: relative;
-  height: 24px;
-  border-radius: 8px;
+  height: 22px;
+  border-radius: 7px;
   background: rgba(0, 0, 0, 0.4);
   overflow: hidden;
 }
+.tank-v,
+.flow-in,
+.flow-out,
+.burn-v {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+.tank-v, .flow-out { right: 8px; }
+.flow-in, .burn-v { left: 8px; }
+.tank-v { font-size: 16px; font-weight: 800; }
+.tank-v.warn { color: var(--gold); }
+.tank-v.bad { color: #ffb3ab; }
 .tank-fill {
   position: absolute;
   inset: 0 auto 0 0;
@@ -1296,26 +1316,6 @@ body.two[data-stage="review"] #btn-go {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
 .tank-mark.hidden { display: none; }
-.tank-v {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1;
-  text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, 0.9);
-}
-.tank-v.warn { color: var(--gold); }
-.tank-v.bad { color: #ffb3ab; }
-.flow-k { font-size: 15px; color: var(--ink-dim); }
-.flow {
-  position: relative;
-  height: 14px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.4);
-  overflow: hidden;
-}
 .flow .seg {
   position: absolute;
   top: 0;
@@ -1326,7 +1326,7 @@ body.two[data-stage="review"] #btn-go {
 }
 /* A length for each leak from the left, and each pump drawing water from the right, a dark seam between them. */
 .flow .seg.in { background: #3aa0ff; border-right: 2px solid rgba(6, 34, 54, 0.85); }
-.flow .seg.out { background: #5fe08a; border-left: 2px solid rgba(6, 34, 54, 0.85); }
+.flow .seg.out { background: #38b566; border-left: 2px solid rgba(6, 34, 54, 0.85); }
 .flow::after {
   content: '';
   position: absolute;
@@ -1338,6 +1338,13 @@ body.two[data-stage="review"] #btn-go {
   background: #fff;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
+/* Her deck: sound planking, with what's charred black and what's alight eating into it from the left, and a red
+   mark where it reaches her powder. */
+.burn { background: #77603f; }
+.burn i { position: absolute; top: 0; bottom: 0; transition: width 0.35s ease-out, left 0.35s ease-out; }
+.burn-charred { left: 0; width: 0; background: #14100d; }
+.burn-lit { width: 0; background: linear-gradient(180deg, #ffb03a, #e8521a); }
+.burn .burn-mark { width: 3px; margin-left: -1.5px; background: #ff4a3d; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
 
 /* Then two side by side, hands and masts, under her guns across the panel. */
 .deck-stats {
@@ -1506,22 +1513,37 @@ body.two[data-stage="review"] #btn-go {
 }
 .gun-t:empty { display: none; }
 
-/* Masts, fore to mizzen, standing on her deck: each as tall as her share of the canvas, filled
-   by the cloth still on it (gold once it's in rags); a fallen mast is a red stump. */
+/* Her sails: how much of her canvas is drawing, and a bar a mast, bow to the right, each outlined as tall as the
+   canvas she was built to carry on it and filled by what draws now (gold once it's in rags); a fallen mast's stands
+   empty on a red foot. */
+.ds-sails {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  justify-items: center;
+  align-items: center;
+  column-gap: 8px;
+}
 .masts {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: stretch;
+  justify-self: stretch;
   display: flex;
+  flex-direction: row-reverse;
   align-items: flex-end;
   justify-content: center;
-  gap: 10px;
-  height: 26px;
-  align-self: stretch;
+  gap: 5px;
+  min-height: 44px;
   border-bottom: 2px solid rgba(255, 255, 255, 0.35);
 }
+.masts:empty { visibility: hidden; }
 .mast {
   position: relative;
-  width: 12px;
-  border-radius: 3px 3px 0 0;
-  background: rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
+  width: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: rgba(0, 0, 0, 0.35);
   overflow: hidden;
 }
 .mast i {
@@ -1533,7 +1555,7 @@ body.two[data-stage="review"] #btn-go {
   transition: height 0.35s ease-out;
 }
 .mast.torn i { background: var(--gold); }
-.mast.down { background: #ff6b5f; }
+.mast.down { border-style: dashed; border-color: #ff8a80; box-shadow: inset 0 -5px 0 #ff6b5f; }
 
 /* One warning at a time, and only when there's something to warn of. */
 .deck-alert {
@@ -1635,7 +1657,7 @@ body.two[data-stage="review"] #btn-go {
 .deck-more:hover { background: rgba(255, 255, 255, 0.14); color: var(--ink); }
 .deck-more.hidden { display: none; }
 
-/* ---- Crew orders: the duties in order, each moved with an arrow. ---- */
+/* ---- Crew orders: the duties in order, each moved by its arrows or dragged by its grip. ---- */
 .do-head {
   display: flex;
   align-items: center;
@@ -1664,6 +1686,7 @@ body.two[data-stage="review"] #btn-go {
 
 .deck-orders:not(.hidden) { min-height: 0; flex: 1 1 auto; }
 .do-list {
+  position: relative; /* (a row's place is reckoned from the list's top as it's dragged) */
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1680,9 +1703,9 @@ body.two[data-stage="review"] #btn-go {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   min-height: 44px;
-  padding: 1px 2px 1px 8px;
+  padding: 1px 2px 1px 7px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.07);
 }
@@ -1699,7 +1722,7 @@ body.two[data-stage="review"] #btn-go {
   color: #10181e;
   background: var(--gold);
 }
-.do-ico { flex: 0 0 32px; width: 32px; height: 32px; }
+.do-ico { flex: 0 0 32px; width: 32px; height: 32px; margin: 0 6px 0 5px; }
 .do-ico svg { display: block; width: 100%; height: 100%; }
 .do-text {
   flex: 1 1 0;
@@ -1717,8 +1740,8 @@ body.two[data-stage="review"] #btn-go {
   cursor: pointer;
 }
 .do-text:hover .do-name { text-decoration: underline; }
-.do-name::after { content: ' ▸'; color: var(--ink-dim); }
-.do-row.open .do-name::after { content: ' ▾'; }
+.do-hands::after { content: ' ▸'; }
+.do-row.open .do-hands::after { content: ' ▾'; }
 /* The men at a duty, unfolded under it: his picture, his name, and how he stands. */
 .do-men {
   flex: 1 0 100%;
@@ -1746,8 +1769,9 @@ body.two[data-stage="review"] #btn-go {
 .do-stats { font-size: 15px; color: var(--ink-dim); }
 .do-name { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .do-hands { font-size: 15px; color: var(--ink-dim); }
-.do-move {
-  flex: 0 0 48px;
+.do-move,
+.do-grip {
+  flex: 0 0 min(44px, 10.4vw);
   height: 40px;
   border-radius: 10px;
   font-size: 16px;
@@ -1758,7 +1782,32 @@ body.two[data-stage="review"] #btn-go {
 .do-reset:not(:disabled):hover { background: rgba(255, 255, 255, 0.22); }
 .do-move:not(:disabled):active { background: var(--gold); color: #10181e; }
 .do-move:disabled { opacity: 0.2; cursor: default; }
-.deck-orders.locked .do-move { display: none; }
+/* The grip a duty is dragged by; the row held stands out over the rest, which slide aside for it. */
+.do-grip {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  cursor: grab;
+  touch-action: none;
+}
+.do-grip[hidden] { display: none; }
+.do-grip svg { width: 20px; height: 20px; }
+.do-grip:hover { color: var(--ink); }
+.do-list.sorting { user-select: none; -webkit-user-select: none; }
+.do-list.sorting .do-row { transition: transform 0.14s ease-out; }
+.do-list.sorting .do-row.lifted {
+  position: relative;
+  z-index: 2;
+  transition: none;
+  background: #3c5060;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), 0 0 0 2px var(--gold);
+}
+.do-list.sorting .do-grip { cursor: grabbing; }
+.deck-orders.locked .do-move,
+.deck-orders.locked .do-grip { display: none; }
 .deck-orders.locked .do-num { background: rgba(255, 255, 255, 0.5); }
 
 /* On a phone the panel takes the place of the ship cards. */

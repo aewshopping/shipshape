@@ -29,10 +29,8 @@ const KEEL = [-0.45, -0.22, 0, 0.22, 0.45];
  * Whether a ship (or a pose of hers: `x`, `y`, `heading`, `plan`) drawing `draught` lies on the bottom of the land's
  * banks (an `Island` or `Archipelago`), by the depth under points along her keel and any rock awash under her hull.
  * Null afloat; else the place she's driven deepest onto it, `{ over, x, y, lx, ly, bottom }` (`bottom` 'sand' or
- * 'rock'), with `share`, how far onto it she's driven along her whole keel against her draught (what holds her),
- * `grip`, the same with the rocks (what drags on her), `bite`, how shoal it is where she's worst on it (0 as she first
- * touches, 1 at the water's edge), `dry`, whether any of her hull is up on dry sand, and `ahead`, whether the water
- * deepens ahead of her stem so she may work off that way.
+ * 'rock'; sand is one ground to a keel, dry or under water), with `share`, how far onto it she's driven along her whole
+ * keel against her draught (how slowly she works off), and `ahead`, whether the water deepens ahead of her stem so she may work off that way.
  */
 export function sounding(land, ship, draught) {
   const fx = Math.cos(ship.heading), fy = Math.sin(ship.heading), L = ship.plan.length;
@@ -48,28 +46,21 @@ export function sounding(land, ship, draught) {
   }
   // A rock awash, which her keel line may pass beside. It stands at the waterline, so however light she is she's on
   // it while she's over it: it stops her short and holes her, but she can work off it.
-  let rocks = 0;
   for (const r of land.awashUnder(ship)) {
     const over = draught - r.depth;
     if (over <= 0) continue;
-    rocks += over;
     if (!worst || over > worst.over) worst = { over, lx: r.lx, ly: r.ly, x: r.x, y: r.y, bottom: 'rock' };
   }
   // The dry beach, which her stem or her side may run up onto before her keel does.
-  let dry = false;
   if (land.clearance(ship.x, ship.y) <= ship.plan.radius + TERRAIN.field * 2) {
     for (const p of alongHull(hullPolygon(ship))) {
       const over = draught - land.depth(p.x, p.y);
       if (over <= draught) continue;
-      dry = true;
       if (!worst || over > worst.over) worst = { over, lx: p.lx, ly: p.ly, x: p.x, y: p.y, bottom: null };
     }
   }
   if (!worst) return null;
   worst.share = Math.min(1, on / (KEEL.length * draught));
-  worst.grip = Math.min(1, (on + rocks) / (KEEL.length * draught));
-  worst.bite = Math.min(1, worst.over / draught);
-  worst.dry = dry;
   worst.bottom ??= land.bottom(worst.x, worst.y);
   const stem = L / 2, look = stem + GROUND.look;
   worst.ahead = floorAt(land, ship.x + fx * look, ship.y + fy * look) > floorAt(land, ship.x + fx * stem, ship.y + fy * stem);
