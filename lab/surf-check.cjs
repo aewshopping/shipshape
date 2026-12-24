@@ -58,8 +58,9 @@ async function look([kind, code]) {
         if (!seen.has(k)) { seen.add(k); if (got.spots.length < 3) got.spots.push(`${Math.round(i / U)}, ${Math.round(j / U)} ${dry ? 'on dry land' : 'over something standing'}`); }
       }
     };
+    // (At three screen pixels to a pixel of art, so close in that every mark there is is drawn.)
     const cam = { x: 0, y: 0, scale: U, goal: { scale: U }, zoomHeld: 0, w: 2 * MID, h: 2 * MID, shakeX: 0, shakeY: 0, toScreen: (x, y) => ({ x: x * U + MID, y: y * U + MID }), toWorld: (x, y) => ({ x: (x - MID) / U, y: (y - MID) / U }) };
-    for (let t = 0; t < SECONDS; t += 0.4) drawWater({ fill() {} }, cam, map, t, 1);
+    for (let t = 0; t < SECONDS; t += 0.4) drawWater({ fill() {} }, cam, map, t, 3);
     window.Path2D = Real;
   }
   return got;

@@ -1124,6 +1124,8 @@ export function edgeGap(x, y) {
  * that never gives. Shot strikes whatever stands higher than the ball: the beach, the jungle or a rock.
  */
 export const TERRAIN = Object.freeze({
+  sundries: 10,         // MB a map holds besides what's weighed (`Land.cost`): the captains' charts of the way round,
+                        // the lists of its trees and rocks (6 to 13, by the map)
   give: 2,              // how readily a hull gives to the land: twice what she gives to an equal ship (`giveTo`), as
                         // to a hull of endless weight, so she takes the whole blow herself
   rock: 1,              // share of that blow that holes her on a rock or a skerry...

@@ -99,7 +99,7 @@ class Sketcher {
 
 /**
  * The most megabytes a map should ask of a phone (`weighs`, sketch.js). The rest of the game holds about 45 more, and the meanest iPhones let a page
- * have 224 of pictures, so this leaves as much again to spare. Nothing the page offers comes near it yet: it's a mark to build new land by.
+ * have 224 of pictures, so this leaves as much again to spare. The heaviest the page can make comes to about 90: it's a mark to build new land by.
  */
 export const MB_MOST = 100;
 

@@ -95,12 +95,12 @@ const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
 const HELD = { tiles: 28, tropic: 1.2, desert: 4, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600 };
 /**
  * About how many megabytes a battle on this `land` holds once every bit of it has been looked at close to, as the settings menu reckons it
- * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit, the shapes of its rock,
+ * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit and a little more, the shapes of its rock,
  * and what's the same however large it is (`HELD`). Put it right by these figures if what land is painted with changes: `lab/map-weight.cjs` sets the two side by side.
  */
 export function weighs(land) {
   if (!land) return 0;
-  let bytes = 0, mb = HELD.tiles + HELD.tropic;
+  let bytes = 0, mb = HELD.tiles + HELD.tropic + TERRAIN.sundries;
   const known = new Set(), looks = new Set();
   for (const { dx, dy, survey } of land.isles ?? [land]) {
     if (known.has(survey.key)) continue;
@@ -108,7 +108,7 @@ export function weighs(land) {
     const B = survey.bounds, { coast, look, outcrops } = survey.recipe, R = MAP.half + 90;
     const across = (lo, hi, d) => (coast ? Math.max(0, Math.min(hi, R - d) - Math.max(lo, -R - d)) : hi - lo); // (a coast is only painted a little past the map's edge)
     const area = across(B.minX, B.maxX, dx) * across(B.minY, B.maxY, dy);
-    bytes += survey.chart.v.length * 4 + area * (look ? 4 : 5);
+    bytes += survey.chart.v.length * 4 + area * (look ? 5 : 6); // (one of them for the points its surf runs along)
     for (const o of outcrops ?? []) bytes += o.rx * (look === 'desert' ? HELD.outcrop : HELD.ledge);
     if (!coast && survey.chart.v.some((h) => h > 0.57)) mb += HELD.hilltop;
     looks.add(look ?? (outcrops?.length ? 'granite' : null));

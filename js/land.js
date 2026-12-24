@@ -12,7 +12,7 @@ import { RAMPS, SHADE, word, onRelight } from './palette.js';
 import { desert } from './desert.js';
 import { jungle } from './jungle.js';
 import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
-import { DRAUGHT, MAP } from './config.js';
+import { DRAUGHT, MAP, TERRAIN } from './config.js';
 
 const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
 const SUN3 = (() => { const c = Math.cos(52 * Math.PI / 180), s = Math.sin(52 * Math.PI / 180); return [SX * c, SY * c, s]; })();
@@ -40,6 +40,9 @@ const SURF = (() => {
   const first = Math.round((run[1] - run[0]) * 10) + 1; // the lagging line's first step
   return { run, lag, steps, first, all: 2 ** steps.length - 1 };
 })();
+
+/** Below two screen pixels to a pixel of art, only one of so many of the water's marks is drawn: that far out, each frame has far more shore in sight. */
+const THIN = 1; // (all of them, till the owner's passed 2, which halves what they cost there)
 
 /** The land's ramps, by the names the painters use, read from the palette in use, so night is moonlit. */
 const NAMES = {
@@ -606,11 +609,12 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   const clear = (p) => wetAt(p.x, p.y) && !rocks.some((rk) => Math.abs(p.x - rk.x) < 6 && ((p.x - rk.x) / (rk.r + 0.9)) ** 2 + ((p.y - rk.y) / (rk.r * 0.75 + 0.9)) ** 2 < 1);
   // The surf runs out from the waterline and back (`SURF`): where, along its run, each point of it is hidden, a bit a step.
   const coast = [];
+  let shown = 0;
   for (const p of trace(ch, 0)) {
     if (within && !here(p.x, p.y)) continue;
     p.hid = 0;
     SURF.steps.forEach((d, k) => { const x = p.x + p.nx * d, y = p.y + p.ny * d; if (!wetAt(x, y) || !wetAt(x + 1 / U, y)) p.hid |= 1 << k; });
-    if (p.hid !== SURF.all) coast.push(p);
+    if (p.hid !== SURF.all && shown++ % 3 === 0) coast.push(p); // (a dash every half unit is enough of a line)
   }
   await pace();
   // The line each class of ship takes the ground on, for the captain plotting her course (`drawSoundings`).
@@ -619,15 +623,19 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   const breakers = trace(ch, -0.11).filter((p) => clear(p) && wetAt(p.x - p.nx / U, p.y - p.ny / U));
   await pace();
   const ripples = [];
-  grid(2.2, seeds.ripples, (x, y, r) => { const h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4 && [-3, -2, -1, 0, 1, 2, 3].every((d) => clear({ x: x + d / U, y }))) ripples.push({ x, y, r }); });
+  grid(2.2, seeds.ripples, (gx, gy, r) => { const x = Math.fround(gx), y = Math.fround(gy), h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4 && [-3, -2, -1, 0, 1, 2, 3].every((d) => clear({ x: x + d / U, y }))) ripples.push({ x, y, r }); });
   const foamRings = [];
   for (const rk of rocks) for (let k = 0, n = Math.ceil(rk.r * 6 * U); k < n; k++) {
     const a = (k / n) * Math.PI * 2;
-    const pt = { x: rk.x + Math.cos(a) * (rk.r * 0.95 + 0.5), y: rk.y + Math.sin(a) * (rk.r * 0.75 + 0.5), n: hash(k, Math.round(rk.x), 9) };
+    const pt = { x: Math.fround(rk.x + Math.cos(a) * (rk.r * 0.95 + 0.5)), y: Math.fround(rk.y + Math.sin(a) * (rk.r * 0.75 + 0.5)), n: hash(k, Math.round(rk.x), 9) };
     if (wetAt(pt.x, pt.y)) foamRings.push(pt); // (only the part of the ring that lies on water)
   }
+  const marks = {
+    coast: pointGrid(coast, B, (p) => [p.x, p.y, p.nx, p.ny, p.f, p.n, p.hid]), breakers: pointGrid(breakers, B, (p) => [p.x, p.y, p.nx, p.ny, p.f, p.g]),
+    ripples: pointGrid(ripples, B, (p) => [p.x, p.y, p.r]), foam: pointGrid(foamRings, B, (p) => [p.x, p.y, p.n]),
+  };
   times.surf = performance.now() - t1;
-  const bytes = areas.reduce((s, m) => s + (m.path ? 0 : m.w * m.h * 4), 0) + ch.v.byteLength + (wet?.v.byteLength ?? 0) + gw * gh * 4;
+  const bytes = Object.values(marks).reduce((s, g) => s + g.v.byteLength + g.from.byteLength, 0) + areas.reduce((s, m) => s + (m.path ? 0 : m.w * m.h * 4), 0) + ch.v.byteLength + (wet?.v.byteLength ?? 0) + gw * gh * 4;
   // What's still to paint, each with the box of the map that waits for it.
   const side = survey.recipe.coast ? SQUARE : Math.max(gw, gh), jobs = [];
   for (let j = 0; j < gh; j += side) for (let i = 0; i < gw; i += side) {
@@ -645,7 +653,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     edges: [[B.minX, B.minY, B.minX + 2, B.maxY], [B.maxX - 2, B.minY, B.maxX, B.maxY], [B.minX, B.minY, B.maxX, B.minY + 2], [B.minX, B.maxY - 2, B.maxX, B.maxY]].map(([x0, y0, x1, y1]) => (openSea(ch, { x0, y0, x1, y1 }) ? false : look.back?.(site, x0, y0, x1, y1) ?? null)),
     buckets, bx, by, items,
     soundings,
-    coast: pointGrid(coast, B), breakers: pointGrid(breakers, B), ripples: pointGrid(ripples, B), foam: pointGrid(foamRings, B),
+    coast: marks.coast, breakers: marks.breakers, ripples: marks.ripples, foam: marks.foam,
     stats: { times, items: items.length, coast: coast.length, ripples: ripples.length, mb: bytes / 1048576, ground: `${gw}×${gh}` },
     /** Whether all that's seen in a box of the map is painted (past the ends of a coast, what it's drawn from: `runOn`). */
     ready(x0, y0, x1, y1) {
@@ -765,7 +773,8 @@ function soften(data, w, h) {
 /**
  * The line where the chart crosses `level`, as a point for every pixel of art along it (marching squares over the
  * chart's cells), each with the way downhill (`nx`, `ny`) and two numbers of its own for where the surf breaks.
- * Drawn a square a point, the line is unbroken, as the lab's surf painted pixel by pixel was.
+ * Drawn a square a point, the line is unbroken, as the lab's surf painted pixel by pixel was. (Rounded as `pointGrid`
+ * keeps them, so what's found of where a mark lies is true of the very pixel it's drawn on.)
  */
 function trace(ch, level, keep = null) {
   const pts = [];
@@ -774,7 +783,7 @@ function trace(ch, level, keep = null) {
     if (keep && !keep(px, py)) return;
     const gx = ch.at(px + 0.5, py) - ch.at(px - 0.5, py), gy = ch.at(px, py + 0.5) - ch.at(px, py - 0.5);
     const g = Math.hypot(gx, gy) || 1;
-    pts.push({ x: px, y: py, nx: -gx / g, ny: -gy / g, sl: g, n: hash(Math.round(px * 2), Math.round(py * 2), 77), f: fbm(px / 9, py / 9, 41, 2), g: fbm(px / 3, py / 3, 44, 2) });
+    pts.push({ x: Math.fround(px), y: Math.fround(py), nx: Math.fround(-gx / g), ny: Math.fround(-gy / g), n: hash(Math.round(px * 2), Math.round(py * 2), 77), f: fbm(px / 9, py / 9, 41, 2), g: fbm(px / 3, py / 3, 44, 2) });
   };
   const cross = [];
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -856,24 +865,33 @@ function contours(ch, level) {
   return lines;
 }
 
-/** Points kept in squares, so a frame finds those on the screen at once. */
-function pointGrid(pts, B) {
+/**
+ * Points kept in squares, so a frame finds those on the screen at once: one long list of numbers, `size` a point, as `pack(p)`
+ * gives them (a map may have three hundred thousand, and an object apiece came to 30 MB). `from` is where each square's points begin in it.
+ */
+function pointGrid(pts, B, pack) {
   const bx = Math.ceil((B.maxX - B.minX) / BUCKET), by = Math.ceil((B.maxY - B.minY) / BUCKET);
   const cells = Array.from({ length: bx * by }, () => []);
   for (const p of pts) {
     const i = Math.floor((p.x - B.minX) / BUCKET), j = Math.floor((p.y - B.minY) / BUCKET);
     if (i >= 0 && j >= 0 && i < bx && j < by) cells[j * bx + i].push(p);
   }
-  return { cells, bx, by, B };
+  const size = pts.length ? pack(pts[0]).length : 1, from = new Uint32Array(bx * by + 1);
+  cells.forEach((c, k) => { from[k + 1] = from[k] + c.length * size; });
+  const v = new Float32Array(from[bx * by]);
+  cells.forEach((c, k) => c.forEach((p, m) => v.set(pack(p), from[k] + m * size)));
+  return { v, from, size, bx, by, B };
 }
 
-/** Every point of `grid` within the world box `box`, handed to `fn`. */
-function eachIn(grid, box, fn) {
-  const B = grid.B;
+/** Every point of `grid` within the world box `box` (or one in `some`, the same ones wherever the box lies), handed to `fn` as the list its numbers are in and where they begin. */
+function eachIn(grid, box, some, fn) {
+  const B = grid.B, step = grid.size * some;
   const i0 = Math.max(0, Math.floor((box.minX - B.minX) / BUCKET)), i1 = Math.min(grid.bx - 1, Math.floor((box.maxX - B.minX) / BUCKET));
   const j0 = Math.max(0, Math.floor((box.minY - B.minY) / BUCKET)), j1 = Math.min(grid.by - 1, Math.floor((box.maxY - B.minY) / BUCKET));
   let n = 0;
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const p of grid.cells[j * grid.bx + i]) { fn(p); n++; }
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    for (let o = Math.ceil(grid.from[j * grid.bx + i] / step) * step, end = grid.from[j * grid.bx + i + 1]; o < end; o += step) { fn(grid.v, o); n++; }
+  }
   return n;
 }
 
@@ -949,16 +967,16 @@ function runOn(ctx, cam, { ground: g, areas, edges: [west, east, north, south] }
 }
 
 /**
- * A pen for crisp marks on the art grid: `dot(path, x, y)` adds the pixel of art under world point (x, y) to `path`,
- * snapped to the screen's own pixels. The camera's sums done inline: this runs tens of thousands of times a frame.
+ * A pen for crisp marks on the art grid: `dot(path, x, y)` adds the pixel of art under world point (x, y) to `path`, and as
+ * many as `n` in a row to the right of it as one bar (far quicker than a square each), snapped to the screen's own pixels. The camera's sums done inline: this runs tens of thousands of times a frame.
  */
 function pen(cam, dpr) {
   const p = cam.scale / U, q = Math.max(p, 1 / dpr), k = cam.scale / U;
   const ox = cam.w / 2 + cam.shakeX - cam.x * cam.scale, oy = cam.h / 2 + cam.shakeY - cam.y * cam.scale;
   const side = Math.max(1, Math.round(q * dpr)) / dpr;
-  return (path, x, y) => {
-    const i = Math.round(x * U), j = Math.round(y * U);
-    path.rect(Math.round((i * k + ox) * dpr) / dpr, Math.round((j * k + oy) * dpr) / dpr, side, side);
+  return (path, x, y, n = 1) => {
+    const i = Math.round(x * U), j = Math.round(y * U), left = Math.round((i * k + ox) * dpr) / dpr;
+    path.rect(left, Math.round((j * k + oy) * dpr) / dpr, n === 1 ? side : Math.round(((i + n - 1) * k + ox) * dpr) / dpr - left + side, side);
   };
 }
 
@@ -970,48 +988,45 @@ function pen(cam, dpr) {
 export function drawWater(ctx, cam, map, time, dpr) {
   const p = cam.scale / U;                       // CSS pixels a pixel of art
   if (p * dpr < 0.35) return 0;                  // far out the marks would be dust: the soft ground says it all
-  const stride = p * dpr < 1 ? Math.ceil(1 / (p * dpr)) : 1; // far out, one point in so many: they'd overlap
+  const some = p * dpr < 2 ? Math.max(THIN, Math.ceil(1 / (p * dpr))) : 1; // far out, one point in so many: more shore's in sight, and they'd overlap
   const dot = pen(cam, dpr);
   const box = viewBox(cam, 4);
   const paths = { white: new Path2D(), pale: new Path2D(), ripple: new Path2D(), glint: new Path2D() };
   const px = 1 / U;
-  let n = 0, c = 0;
+  let n = 0;
   // The surf on the beach: a thin white line running up the beach and drawing back, a short dash every half unit,
   // and a broken pale one lagging it further out.
-  n += eachIn(map.coast, box, (pt) => {
-    if (c++ % (3 * stride)) return;
-    const swing = Math.sin(time * 0.9 + pt.f * 9);
+  n += eachIn(map.coast, box, some, (v, o) => {
+    const x = v[o], y = v[o + 1], nx = v[o + 2], ny = v[o + 3], beat = time * 0.9 + v[o + 4] * 9, hid = v[o + 6];
+    const swing = Math.sin(beat);
     const k = Math.round((0.55 + 0.4 * swing - SURF.run[0]) * 10), run = SURF.steps[k];
-    if (!(pt.hid >> k & 1)) {
+    if (!(hid >> k & 1)) {
       const path = swing > -0.2 ? paths.white : paths.pale;
-      dot(path, pt.x + pt.nx * run, pt.y + pt.ny * run);
-      dot(path, pt.x + pt.nx * run + px, pt.y + pt.ny * run);
+      dot(path, x + nx * run, y + ny * run, 2);
     }
-    if (pt.n > 0.35) {
-      const m = SURF.first + Math.round((1.7 + 0.5 * Math.sin(time * 0.9 + pt.f * 9 - 1.4) - SURF.lag[0]) * 10), lag = SURF.steps[m];
-      if (pt.hid >> m & 1) return;
-      dot(paths.pale, pt.x + pt.nx * lag, pt.y + pt.ny * lag);
-      dot(paths.pale, pt.x + pt.nx * lag + px, pt.y + pt.ny * lag);
+    if (v[o + 5] > 0.35) {
+      const m = SURF.first + Math.round((1.7 + 0.5 * Math.sin(beat - 1.4) - SURF.lag[0]) * 10), lag = SURF.steps[m];
+      if (hid >> m & 1) return;
+      dot(paths.pale, x + nx * lag, y + ny * lag, 2);
     }
   });
   // The breakers over the outer bank, rising and falling in broken lengths that run along it.
-  n += eachIn(map.breakers, box, (pt) => {
-    if (stride > 1 && c++ % stride) return;
-    const v = 0.5 + 0.5 * Math.sin(pt.f * 26 + pt.g * 3 - time * 0.6);
-    if (v < 0.55) return;
-    dot(v > 0.72 ? paths.white : paths.pale, pt.x, pt.y);
-    if (v > 0.82) dot(paths.pale, pt.x - pt.nx * px, pt.y - pt.ny * px);
+  n += eachIn(map.breakers, box, some, (v, o) => {
+    const high = 0.5 + 0.5 * Math.sin(v[o + 4] * 26 + v[o + 5] * 3 - time * 0.6);
+    if (high < 0.55) return;
+    dot(high > 0.72 ? paths.white : paths.pale, v[o], v[o + 1]);
+    if (high > 0.82) dot(paths.pale, v[o] - v[o + 2] * px, v[o + 1] - v[o + 3] * px);
   });
   // The white water round the rocks.
-  n += eachIn(map.foam, box, (pt) => { if (Math.sin(time * 2.1 + pt.n * 20) > -0.4) dot(pt.n > 0.45 ? paths.white : paths.pale, pt.x, pt.y); });
+  n += eachIn(map.foam, box, Math.min(some, THIN), (v, o) => { if (Math.sin(time * 2.1 + v[o + 2] * 20) > -0.4) dot(v[o + 2] > 0.45 ? paths.white : paths.pale, v[o], v[o + 1]); });
   // The ripples, growing, glinting and fading in steps as the sea's crests do.
   if (p * dpr >= 1) {
     const LEN = [1, 3, 5, 3];
-    n += eachIn(map.ripples, box, (pt) => {
-      const f = Math.floor(time * 4 + pt.r * 40) % 6;
+    n += eachIn(map.ripples, box, some, (v, o) => {
+      const f = Math.floor(time * 4 + v[o + 2] * 40) % 6;
       if (f >= 4) return;
-      const L = LEN[f] + (pt.r > 0.85 ? 2 : 0);
-      for (let k = 0; k < L; k++) dot(f === 2 ? paths.glint : paths.ripple, pt.x + (k - (L >> 1)) * px, pt.y);
+      const L = LEN[f] + (v[o + 2] > 0.85 ? 2 : 0);
+      dot(f === 2 ? paths.glint : paths.ripple, v[o] - (L >> 1) * px, v[o + 1], L);
     });
   }
   ctx.fillStyle = LAND.shoal[4]; ctx.fill(paths.ripple);
@@ -1383,7 +1398,7 @@ export class Land {
     for (const look of looks) mb += (look.sprites().sheets.reduce((s, sp) => s + bytes(sp), 0) + (look.shared?.() ?? 0)) / 1048576;
     let tiles = pool.spare.length;
     for (const cache of pool.caches) tiles += cache.count;
-    return { painted, done: !building.size && !waiting.size, mb: mb + (tiles * TILE * TILE * 4) / 1048576 };
+    return { painted, done: !building.size && !waiting.size, mb: mb + TERRAIN.sundries + (tiles * TILE * TILE * 4) / 1048576 };
   }
 
   /** Whether any island, or tiles of one, are still to be painted, so the map should be drawn again soon. */

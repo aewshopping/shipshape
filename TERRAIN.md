@@ -173,8 +173,9 @@ still crisp: blur beside crisp reads as fog.
   and a strip behind it. A patch must meet at its edges (`ring`), be soft where the ground is soft, and be too big to be seen twice. The pattern is in `PLANS/map-types.md`, section 1.
 * **Far out, less** (section 7): plainer forms are also cheaper, and below a quarter the tiles hold only the soft
   ground.
-* **The surf is the dearest thing close in** (1.5–2 ms with a long shore in sight). If a phone needs the time, thin
-  it or drop it first.
+* **The moving water** (surf, breakers, ripples, rings) is drawn afresh each frame, and costs most where the most shore is in sight and it's still live: one screen
+  pixel to a pixel of art (about 1 ms on a desktop). Marks side by side go down as one bar (`pen`'s `n`), and below two screen pixels only one in `THIN` is drawn.
+  Its points are kept packed (`pointGrid`), 12 to 28 bytes each: a heavy map has 200,000 of them, and as an object apiece they came to 30 MB.
 
 ## 9. How to make a new kind of terrain
 
