@@ -4,7 +4,7 @@ The principles for drawing land in Shipshape: islands, coasts, shoals and whatev
 coast, an Arctic one, a volcanic island). They were learned building the tropic island in `lab/live/` with the
 owner, picture by picture. The plan for how land *sails* (grounding, line of fire, the AI's way round a coast) is in
 `PLANS/terrain.md`. This file is about how it looks and how it's made, so that a new kind of terrain fits the game
-without starting again. **Making a new map, or a new kind of terrain for one? Begin with `PLANS/terrain-types.md`**: what to ask the owner,
+without starting again. **Making a new map, or a new kind of terrain for one? Begin with `PLANS/map-types.md`**: what to ask the owner,
 the steps, the traps and the checks. This file is only its drawing.
 
 Read `CLAUDE.md`'s **Pixel art, baked once** first: the land follows the same rules as the ships.
@@ -163,7 +163,7 @@ still crisp: blur beside crisp reads as fog.
 
 ## 9. How to make a new kind of terrain
 
-(The drawing alone. All the steps, from the owner's brief to the checks, are in `PLANS/terrain-types.md`.)
+(The drawing alone. All the steps, from the owner's brief to the checks, are in `PLANS/map-types.md`.)
 
 1. **In the lab first.** Copy `lab/live/` (an older copy of the painter, with one fixed island, on the real game sea, camera, palette and pixels, a dozen dummy ships firing
    with 46 men each, and a HUD of the time each layer takes). Build there; check the frame time with the whole map in

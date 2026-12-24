@@ -1,5 +1,5 @@
 // The chart-maker's proof: draws the land of many chart codes as the game does, headless, and says what's amiss (the
-// checks marked "chart" in PLANS/terrain-types.md). A few seconds a kind of map.
+// checks marked "chart" in PLANS/map-types.md). A few seconds a kind of map.
 //
 //   node lab/chart-check.mjs                         every kind of map, a dozen codes each
 //   node lab/chart-check.mjs islands --codes=60      one kind (or several), more codes

@@ -670,7 +670,7 @@ code is expected to match it.
   `'night'`; `wind`, on or off; `terrain`, what lies about the battle (`'shoals'`, the default, open sea with the
   chart's shoals alone, `'island'` or `'islands'`, `KINDS` in `chart.js`, every one with the code's shoals, or
   `'deep'`, nothing at all and no chart, `TERRAINS` in `game.js`; the old `true` reads as `'island'` and the old
-  `false`, open sea from before there were shoals, as `'shoals'`; the page's words for them are `LANDS` in `muster.js`; `layLand` gives null where nothing found room);
+  `false`, open sea from before there were shoals, as `'shoals'`; the page's words for them, and the report's, are `LANDS` in `muster.js`, offered in a drop-down list, `listing`, so there may be any number; `layLand` gives null where nothing found room);
   and `chart`, the next battle's land, `{ code, kept }`, rolled afresh after each battle unless the player typed it) comes from the muster
   page (`muster.js`, `#muster`, `ui.showMuster`) and is kept in localStorage. Players are called by `game.admiral(ship)`, the
   ships by their names. The crew is per ship (her design's, `new Ship({ crew })`), so never use `CREW.count` for a ship: use
@@ -749,7 +749,7 @@ code is expected to match it.
   The first two are tiles painted once at first need (`paintLie`, `paintSwell`, about 0.1 s on a desktop) and laid
   over the screen as repeating patterns, stretched and blended (they are the one part of the map drawn smooth
   rather than as pixel art), so they cost three fills a frame.
-* **Terrain.** To make a new map, or a new type of terrain for one, follow `PLANS/terrain-types.md`; `node lab/chart-check.mjs` proves every map's charts and `node lab/map-snap.cjs <kind> <code> <file.png>` takes a map's picture. How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
+* **Terrain.** To make a new map, or a new type of terrain for one, follow `PLANS/map-types.md`; `node lab/chart-check.mjs` proves every map's charts and `node lab/map-snap.cjs <kind> <code> <file.png>` takes a map's picture. How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
   water over the land, rock, performance, and what the owner turned down) is in `TERRAIN.md`: read it before drawing
   any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`. Land never hides a
   ship: every ship afloat is always seen, and land only stops shot and hulls. The land
@@ -885,7 +885,7 @@ code is expected to match it.
   20 behavioural checks). Once her hull is approved, show the owner her deck furniture, one or two pieces with a purpose and no more (its step 7), and agree what the player may change about her in the shipyard (step 8). First ask the owner for anything missing about how she looks or the part she plays, with a
   suggestion for each. Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, weigh her with
   `node lab/ship-duels.mjs <hull>`, put right what fails, and tell the owner only of the checks you couldn't put right or couldn't make. With `--seeded` before and after, the script shows the other hulls unchanged.
-* **A new map, or a new type of terrain:** follow `PLANS/terrain-types.md` (its brief to the owner, its steps, its traps and its checks on the map, its looks and its behaviour).
+* **A new map, or a new type of terrain:** follow `PLANS/map-types.md` (its brief to the owner, its steps, its traps and its checks on the map, its looks and its behaviour).
   The end of the job is a map the player can choose, made of terrain we have, new terrain, or both. First ask the owner for anything missing about the map and how anything new on it
   looks and behaves, with a suggestion for each. Take new terrain to be only a new look for something we have unless the owner says it behaves differently.
 * **New deck furniture, or any drawing on a ship:** follow `SHIP-ART.md`. Draw a piece in `PIECES` (`deckGear.js`), see it with

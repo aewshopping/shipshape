@@ -8,7 +8,7 @@ island and field). A chart may be read as one island or as a sea of three to fiv
 islands**), every map has the same edge, off which a ship escapes (**Where the map ends**), and the computer's
 captains find their way round the land (the navigation field, **Step 2** below). The shallows are built too: three
 draught classes, grounding on sand and rock, settling on the bottom, the computer's fields by draught, shoals in open
-water (banks and broken bars lying one way), and the planner's sounding line. (To make a new map, or a new type of terrain for one, follow `PLANS/terrain-types.md`.) Not yet: the bottom as a layer
+water (banks and broken bars lying one way), and the planner's sounding line. (To make a new map, or a new type of terrain for one, follow `PLANS/map-types.md`.) Not yet: the bottom as a layer
 of its own, the computer using shoals against a deeper enemy, kedging and towing, the wind in the way round, coasts
 and the other map kinds (see **What's next**, at the end of the order of work).
 

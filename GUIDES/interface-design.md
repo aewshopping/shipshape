@@ -14,8 +14,8 @@ inventing new ones.
    * every line of explanation keeps its room, and is short enough for one line on a 360 px screen;
    * text of any length goes last on the page, where growing disturbs nothing.
 2. **Every answer on show.** A choice of two to four is a strip of buttons side by side, the chosen one lit. No button
-   that has to be tapped round and round to find out what it offers. Only a long list (the kinds of ship) is a drop-down
-   list, with ‹ and › beside it.
+   that has to be tapped round and round to find out what it offers. Only a long list, or one
+   that will grow (the kinds of ship, the maps), is a drop-down list, with ‹ and › beside it.
 3. **On the page, not in boxes.** No cards, no panels within panels, no shadows or rounded slabs to hold things. Rows
    lie straight on the page with a fine line between them. Space and alignment do the grouping. (Panels are only for
    what must lie over the battle, and then there is one, not a nest.)
@@ -35,6 +35,7 @@ inventing new ones.
 | Row | `.row`, `.row-name` | A name at the left, its choice at the right; always 54 px |
 | Strip | `.choice` | One of a few answers; the chosen one is `--paper` with dark words |
 | Stepper | `.stepper`, `.step` | A number between − and +, which dim at their ends |
+| List | `.listing` (`listing` in `picker.js`) | One of many: a drop-down list between ‹ and ›, which go round from the last to the first |
 | Fixed words | `.row-fixed` | In a row's place when there's nothing to choose |
 | Hint | `.hint` | One quiet line under a choice |
 | Button | `.key`, `.key.main` | Outline, or solid gold for the main one |

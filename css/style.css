@@ -2050,8 +2050,11 @@ body.title #deck-panel { display: none; }
 .pick-none { display: none; }
 .none .pick-none { display: block; padding-top: 8px; }
 .none .pick-ship { display: none; }
-.pick-hull { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; margin: 10px 0 8px; }
-.pick-kind {
+/* One of a long list: the list itself, with the one before and the next either side of it. */
+.listing { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; }
+.pick-ship .listing { margin: 10px 0 8px; }
+.muster .row .listing { flex: 0 1 288px; }
+.listing select {
   min-width: 0;
   height: 44px;
   padding: 0 6px;

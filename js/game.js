@@ -24,6 +24,7 @@ import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, d
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
 import { layLand, windOf, CODE_MAX, KINDS } from './chart.js';
+import { LANDS } from './muster.js';
 import { Effects, PLUME_WAIT } from './effects.js';
 import { Fireworks, glassOf, drawFirelight } from './fireArt.js';
 import { Overboard } from './overboard.js';
@@ -148,8 +149,6 @@ function loadSettings() {
 /** Whether `code` is a chart code: a whole number from 1 to `CODE_MAX`. */
 /** What may lie about a battle (`settings.terrain`): a chart's kinds of map, or deep sea with no chart at all. */
 const TERRAINS = [...KINDS, 'deep'];
-/** Each kind of map by name, for the report. */
-const MAP_NAMES = { shoals: 'Shoals', island: 'Island', islands: 'Islands' };
 const chartCode = (code) => Number.isInteger(code) && code >= 1 && code <= CODE_MAX;
 /** A new chart code, for an island nobody has sailed yet. */
 const rollChart = () => 1 + Math.floor(Math.random() * CODE_MAX);
@@ -2043,7 +2042,7 @@ export class Game {
   /** The land's chart code for the report, to fight the battle again by it (nothing on the open sea). */
   #chartLine() {
     if (this.chartCode == null) return '';
-    return ` · ${MAP_NAMES[this.chartKind]} chart ${this.chartCode}`;
+    return ` · ${LANDS[this.chartKind][0]} chart ${this.chartCode}`;
   }
 
   /** The report's title: who won, and in a duel lost to the computer how, and the class that colours it. */

@@ -65,6 +65,8 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Islands | `islands` | Several small islands and islets all about; half the shoals |
 | Deep sea | `deep` | Nothing, and no chart |
 
+**None has a mainland shore.** All four sides of every map are open sea, though an island or a shoal may lie across one. A shore is the row **A coast** in section 2's table.
+
 What each part of a piece of land drives:
 
 | What | Decided by | Drives |
@@ -100,7 +102,10 @@ it all in one go, as the brief below.
 | **Layout** | What lies between the fleets, beside them and behind them |
 | | What stays the same on every chart, and what the code may change |
 | | Whether it's as fair to one side as to the other (it should be, unless the owner says so) |
-| | Whether it runs off the edge of the map, so there's no escape that way |
+| **Shore** | Whether it has a mainland shore, or only open sea and islands. None of the maps we have has one |
+| | Which sides of the map it covers (one, two facing each other, two that meet, three as a bay), and how far in it comes |
+| | Whether it lies on a set side of the map, or a set way to the fleets (behind one, beside both), which turn with the code |
+| | Which sides are left open: a ship escapes only off an edge with sea at it, so each fleet needs a way to one |
 
 **Each new terrain type on it**, if there are any:
 
@@ -198,9 +203,8 @@ With no new terrain types on it, go on to step 8.
      (`look: 'mud'`; none means the tropics, so old recipes needn't change), and have each of those functions take its ramps, sprites and accents from a table
      by that name. Don't write a second painter beside the first.
    * What a ball throws up is in `effects.js` (`CLODS`, `DUST`), by the name `ground()` gives.
-8. **Put the map where the player chooses it**: `LANDS` (`muster.js`), its name and its line, and `MAP_NAMES` (`game.js`), for the report. The strip of maps
-   already holds the four answers `GUIDES/interface-design.md` allows, so the first new map also means the drop-down list with ‹ and › that
-   the shipyard uses for a ship's kind (`picker.js`). Show the owner the page before and after.
+8. **Put the map where the player chooses it**: a line in `LANDS` (`muster.js`), its name and what it means. The battle page's list and the battle
+   report both take it from there. The name must fit the list, and the line one line, on a 360 px screen.
 9. **Teach the rest of the game about it**, where it needs telling:
    * `ai.js` and `navigate.js` keep every ship off whatever is in the chart by itself. They need work only for a new behaviour;
    * the planner's warning (`setPlan` in `overlay.js`) turns gold wherever she'd touch or ground. A new way to come to harm must show there too;
@@ -255,7 +259,6 @@ With no new terrain types on it, go on to step 8.
 | The open sea begins at one depth | `OPEN`, `chart.js` | Something must be seen or felt deeper than the deepest ship draws |
 | The painted tiles, shared by all the land in sight | `TILES_KEPT`, `land.js` | There's much more land than now: a phone allows little canvas |
 | Milliseconds a frame for painting tiles | `PAINT_MS`, `land.js` | Its picture is slow to stamp: it fills in late as the glass moves |
-| Four answers to a strip of buttons | `GUIDES/interface-design.md` | Any new map is offered: it takes a drop-down list |
 
 **What the model can't do**
 
@@ -390,5 +393,8 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **More maps:** a coast with a lee shore, a strait, and maps in other climates, temperate or Arctic. A climate would be a map's own, unless
   the owner wants it as a choice beside the map: ask.
 * Fixed things such as a wreck or a beacon.
+* **Ports with towns**, each in a style of its own (Ottoman, Italian, Spanish...), which the owner wants later. This guide isn't enough for one yet. A port needs a coast
+  first, then a part here on towns: quays and moles, how a town is laid out, a kit of buildings for each style, what shot does to them, and
+  where the fleets lie. Its batteries are forces (above).
 * The computer using shoals against a deeper enemy.
 * Kedging, tides, a wind shadow under high land.

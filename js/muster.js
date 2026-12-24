@@ -1,18 +1,18 @@
 // Mustering for a battle: the one page between the start screen and the sea. It has two leaves, turned by the tabs
 // at its head: Battle (who fights, where and in what weather) and Ships (what each side brings, picker.js); and its
 // foot never changes: Back, and To Battle. It follows GUIDES/interface-design.md: nothing on it moves when something
-// is chosen, every choice shows all its answers at once, and it's laid out in rows on the page, not in boxes. It only
+// is chosen, every short choice shows all its answers at once, and it's laid out in rows on the page, not in boxes. It only
 // shows and gathers the choices: what they mean is game.js's business.
 
 import { HULLS } from './config.js';
 import { DIE } from './icons.js';
-import { shipyard } from './picker.js';
+import { listing, shipyard } from './picker.js';
 
 /** The sides, as they're called here. */
 export const SIDE_NAMES = { player: 'British', enemy: 'French', neutral: 'Neutral' };
 
-/** What may lie about the battle, in the order it's offered: its name and what it means. */
-const LANDS = {
+/** The maps, in the order they're offered: each one's name (the battle report gives it too) and what it means. */
+export const LANDS = {
   shoals: ['Shoals', 'Open sea, with sandbanks to avoid.'],
   island: ['Island', 'An island off the battle, and shoals.'],
   islands: ['Islands', 'A sea of small islands, and shoals.'],
@@ -79,7 +79,7 @@ export function showMuster(root, { mode, names, weather, wind, terrain, chart, c
             <div class="row"><span class="row-name">Light</span>${choice('weather', 'Day or night', [['day', 'Day'], ['night', 'Night']])}</div>
             <div class="row"><span class="row-name">Wind</span>${choice('wind', 'Wind', [['false', 'Calm'], ['true', 'Blowing']])}</div>
             <p class="hint">A ship under sail is slow heading into it.</p>
-            ${choice('terrain', 'What lies about the battle', Object.entries(LANDS).map(([k, [word]]) => [k, word]))}
+            <div class="row"><span class="row-name">Map</span>${listing('map', 'Map', 'The map before', 'The next map', Object.entries(LANDS).map(([k, [word]]) => [k, word]))}</div>
             <p class="hint land-hint"></p>
             <div class="row chart-row"><label for="chart-code" class="row-name">Chart</label>
               <span class="chart-code"><input id="chart-code" type="text" inputmode="numeric" maxlength="${String(codeMax).length}" autocomplete="off" spellcheck="false" placeholder="new">
@@ -121,12 +121,14 @@ export function showMuster(root, { mode, names, weather, wind, terrain, chart, c
   const french = $('.admiral-enemy');
   const foe = () => (chosen.mode === 'two' ? 'enemy' : 'computer');
   const chartIn = $('#chart-code');
+  const mapIn = $('.listing select');
 
   /** Light every choice as it stands. The rows are always there, so nothing shifts: a chart that isn't wanted is only dimmed. */
   const show = () => {
     for (const box of root.querySelectorAll('.leaf-battle [data-choice]')) light(box, chosen[box.dataset.choice]);
     $('.mode-hint').textContent = chosen.mode === 'two' ? 'Two captains, turn about at this screen.' : 'You sail for the British.';
     french.value = chosen.names[foe()];
+    mapIn.value = chosen.terrain;
     $('.land-hint').textContent = LANDS[chosen.terrain][1];
     const charted = chosen.terrain !== 'deep';
     $('.chart-row').classList.toggle('off', !charted);
@@ -144,11 +146,16 @@ export function showMuster(root, { mode, names, weather, wind, terrain, chart, c
       const key = b.closest('[data-choice]').dataset.choice;
       chosen[key] = key === 'wind' ? b.dataset.value === 'true' : b.dataset.value;
       show();
+    } else if (b.dataset.act === 'map') {
+      const maps = Object.keys(LANDS);
+      chosen.terrain = maps[(maps.indexOf(chosen.terrain) + Number(b.dataset.by) + maps.length) % maps.length];
+      show();
     } else if (b.classList.contains('die')) {
       chosen.chart = { code: roll(), kept: false };
       chartIn.value = String(chosen.chart.code);
     }
   });
+  mapIn.addEventListener('change', () => { chosen.terrain = mapIn.value; show(); });
   british.addEventListener('input', () => { chosen.names.player = british.value; });
   french.addEventListener('input', () => { chosen.names[foe()] = french.value; });
   // The chart: the code shown is the next battle's, a new one each battle unless the player types one.

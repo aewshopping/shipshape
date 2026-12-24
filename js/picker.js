@@ -45,6 +45,13 @@ const stepper = (act, less, more) => `
   <div class="stepper"><button class="step" type="button" data-act="${act}" data-by="-1" aria-label="${less}">−</button><output data-out="${act}"></output><button class="step" type="button" data-act="${act}" data-by="1" aria-label="${more}">+</button></div>`;
 
 /**
+ * One of a list too long to show whole: a drop-down list, with ‹ and › beside it for the one before and the next (round
+ * again from the last to the first). `answers` as [value, words] pairs, or none if they're to be filled in later.
+ */
+export const listing = (act, label, before, next, answers = []) => `
+  <div class="listing"><button class="step" type="button" data-act="${act}" data-by="-1" aria-label="${before}">‹</button><select aria-label="${label}">${answers.map(([value, words]) => `<option value="${value}">${words}</option>`).join('')}</select><button class="step" type="button" data-act="${act}" data-by="1" aria-label="${next}">›</button></div>`;
+
+/**
  * Lay the shipyard out in `root`: `ships` each side's designs, one a ship (changed in place, and as many as the side
  * brings, 1 to `most`; of neutrals, none to `most`), `names` the names of each side's places, `wind()` whether the
  * battle has one. `show(team)` opens it, at a side's squadron if one is named; `close()` as the page goes.
@@ -64,11 +71,7 @@ export function shipyard(root, { ships, names, most, wind }) {
     <p class="hint pick-none">No neutral ships. Tap + for civilians sailed by the computer: they never fight, and join the first side to board them.</p>
     <div class="pick-ship">
       <div class="half">
-        <div class="pick-hull">
-          <button class="step" type="button" data-act="hull" data-by="-1" aria-label="The kind before">‹</button>
-          <select class="pick-kind" aria-label="Her kind"></select>
-          <button class="step" type="button" data-act="hull" data-by="1" aria-label="The next kind">›</button>
-        </div>
+        ${listing('hull', 'Her kind', 'The kind before', 'The next kind')}
         <canvas class="pick-pic"></canvas>
         <p class="hint pick-cap"></p>
         <div class="pick-bars" role="img"></div>
@@ -135,7 +138,7 @@ export function shipyard(root, { ships, names, most, wind }) {
     const h = HULLS[d.hull];
     const st = deriveStats(d);
     const kinds = hullsFor(team);
-    const kind = $('.pick-kind');
+    const kind = $('.listing select');
     if (kind.dataset.for !== (team === 'neutral' ? 'neutral' : 'side')) {
       kind.dataset.for = team === 'neutral' ? 'neutral' : 'side';
       kind.replaceChildren(...kinds.map((k) => new Option(HULLS[k].name, k)));
@@ -240,7 +243,7 @@ export function shipyard(root, { ships, names, most, wind }) {
     }
     showSquadron();
   });
-  $('.pick-kind').addEventListener('change', (e) => {
+  $('.listing select').addEventListener('change', (e) => {
     set(designOf(e.target.value));
     showSquadron();
   });
