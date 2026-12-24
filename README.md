@@ -508,8 +508,8 @@ afloat, wherever she lies.
 
 * **Orders.** **Grapple** (**G**) means "haul her alongside when she's in reach"; it starts off. With more than one other
   ship about, they're all outlined, in green if the irons will reach her this turn: tap the one you want, enemy or one of
-  your own, or tap the sea to grapple any enemy who comes in reach. A dashed line shows whom the irons are for until they hold; if that's any
-  enemy, it runs to the likeliest one, once she's near. A ship throws her irons at one ship at a time. Once grappled to an enemy (or locked by a
+  your own, or tap the sea to grapple the first enemy or neutral who comes in reach. A dashed line shows whom the irons are for until they hold; if that's any
+  ship, it runs to the likeliest one, once she's near. A ship throws her irons at one ship at a time. Once grappled to an enemy (or locked by a
   ram), **Defend** / **Board** (**B**) appears: your hands stay home and repel boarders, or the boarding party goes
   over. Grapple and Board stand from turn to turn.
 * **Grappling.** Four hands take the irons and wait at the rail where the ships will meet. When the gap is down to 20
@@ -586,7 +586,7 @@ Civilian trawlers, whalers and fluyts, neither blue nor red, that you can add fr
 zone of their own to one side of the battle and are always sailed by the computer, fishing or on passage across the field. Tap one for a word about her, and again for her condition panel. They play no part in who wins.
 
 * **They never fight.** No guns, no muskets, no repelling boarders. A neutral only runs from a side that has harmed her.
-* **Take one** by boarding: **Grapple** and tap her, then **Board**, or send hands with **Transfer**. As soon as one man of
+* **Take one** by boarding: **Grapple** (tap her, or leave the irons for any ship in reach), then **Board**, or send hands with **Transfer**. As soon as one man of
   yours stands on her deck, however many her crew, she gives up, and **her crew join your side**: she's another ship of yours, her
   own people working her. A whaler brings the most hands.
 * **In disguise.** She still flies her neutral flag, and the enemy takes her for a neutral and lets her be, until she

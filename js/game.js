@@ -661,6 +661,7 @@ export class Game {
     if (!this.deck.command.can(ship)) return;
     if (on && this.#leads(ship)) return;
     ship.robot = on;
+    if (!on) ship.orders.sparing = false; // his own captain again: his irons are for whom he likes
     // A flagship with nobody left astern gives up her place: her own captain leads no fleet.
     if (on) for (const l of this.lines[ship.team]) if (l.flag === ship) l.set(null, []);
     // Taken back, she holds on as she goes until her captain plots her a course.
@@ -2015,6 +2016,7 @@ export class Game {
     const victor = this.#victor();
     if (this.mode === 'two' && victor) this.score[victor]++;
     this.#keepPrizes(victor);
+    for (const s of this.ships) if (!s.sinking && !s.exploded) s.board.tendFallen(s.side ?? victor);
     this.ui.showResult(this.#report(victor), () => this.start(), () => this.#menu());
   }
 
@@ -2056,7 +2058,7 @@ export class Game {
         ['Enemies felled', kills('player'), kills('enemy')],
         ['Guns knocked out', this.dismounted.enemy, this.dismounted.player],
       ],
-      men: heroes.map((c) => ({ man: c, team: c.team, name: c.name, ship: c.home.name, legs: legsOf(c), revived: c.revived, kills: c.kills, dead: !c.alive })),
+      men: heroes.map((c) => ({ man: c, team: c.team, name: c.name, ship: c.home.name, legs: legsOf(c), revived: c.revived, kills: c.kills, battles: c.battles, dead: !c.alive })),
     };
   }
 
@@ -2212,10 +2214,9 @@ export class Game {
       this.#refreshPlan();
       return;
     }
-    ship.orders.grapple = true;
-    ship.orders.grappleTo = null;
+    Object.assign(ship.orders, { grapple: true, grappleTo: null, sparing: false });
     const targets = this.ships.filter((s) => s !== ship && canReceive(s, ship.team) && !this.views[this.ships.indexOf(s)]?.gone);
-    if (targets.length < 2 && !targets.some((s) => s.seemsNeutral)) return; // (a neutral's never taken without being named)
+    if (targets.length < 2) return;
     this.deck.close(); // the map in full view, to choose from
     this.picking = { from: ship, targets, grapple: true };
     this.#frameCamera(false);
@@ -2224,7 +2225,7 @@ export class Game {
 
   /** Her irons are for `to` alone, friend or enemy, from turn to turn. She can't tow a ship she's hauling alongside. */
   #orderGrapple(from, to) {
-    Object.assign(from.orders, { grapple: true, grappleTo: to });
+    Object.assign(from.orders, { grapple: true, grappleTo: to, sparing: false });
     if (from.orders.tow === to) from.orders.tow = null;
     if (to.orders.tow === from) to.orders.tow = null;
     this.#stopPicking();
@@ -2391,14 +2392,14 @@ export class Game {
   }
 
   /**
-   * The enemy a ship's irons will most likely go to this turn, when her captain has named none for them: one they'll reach, else
+   * The enemy or neutral a ship's irons will most likely go to this turn, when her captain has named none for them: one they'll reach, else
    * whoever will come nearest, if she comes near enough to be worth a mark. With what will come of it (`outlook`), or null if
-   * there's none, or she's fast to an enemy already.
+   * there's none, or she's fast to one already.
    */
   #likelyHook(ship) {
     const { boarding } = this.combat;
     if (!ship.orders.grapple || ship.orders.grappleTo || ship.robot) return null;
-    const foes = this.ships.filter((o, i) => o.side !== ship.side && !o.seemsNeutral && canReceive(o, ship.team) && !this.views[i]?.gone);
+    const foes = this.ships.filter((o, i) => o.side !== ship.side && canReceive(o, ship.team) && !this.views[i]?.gone);
     if (foes.some((o) => boarding.linkOf(ship, o))) return null;
     let best = null;
     for (const to of foes) {
@@ -3759,7 +3760,7 @@ export class Game {
           const o = this.#lineOutlook(ship, to);
           line(ship, to, said(ship, o), o?.good ? GOOD : undefined);
         }
-        // The irons too: to the ship they're for, or, for any enemy in reach, to the one they'll likely go to, if she's near.
+        // The irons too: to the ship they're for, or, for any ship in reach, to the one they'll likely go to, if she's near.
         const hook = ship.orders.grapple ? ship.orders.grappleTo : null;
         if (hook && ship.alive && !this.combat.boarding.linkOf(ship, hook)) {
           const o = this.#lineOutlook(ship, hook, true);
@@ -3778,7 +3779,7 @@ export class Game {
       if (this.picking?.send) label('Tap a ship to send hands to', this.viewport.w / 2, 100);
       if (this.picking?.boat) label('Tap her new ship', this.viewport.w / 2, 100);
       if (this.picking?.tow || this.picking?.grapple) {
-        label(this.picking.tow ? `Tap a ship for the ${this.picking.from.name} to tow` : 'Tap a ship, or the sea for any enemy', this.viewport.w / 2, 100);
+        label(this.picking.tow ? `Tap a ship for the ${this.picking.from.name} to tow` : 'Tap a ship, or the sea for any in reach', this.viewport.w / 2, 100);
         for (const s of this.picking.targets) {
           if (this.#lineOutlook(this.picking.from, s, !!this.picking.grapple)?.good) reached.add(s);
         }

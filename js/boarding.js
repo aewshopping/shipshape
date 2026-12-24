@@ -566,12 +566,13 @@ export class Boarding {
 
   /**
    * Are `s`'s irons ordered thrown at `o`, and held on her: the ship her captain has picked for them, friend or enemy
-   * (`orders.grappleTo`), or, none picked, any enemy who comes in reach (never one who passes for a neutral)?
+   * (`orders.grappleTo`), or, none picked, any who comes in reach and isn't of her side, enemy or neutral (a computer's
+   * captain is `sparing`: never one who passes for a neutral)?
    */
   #wants(s, o) {
-    const { grapple, grappleTo } = s.activeOrders;
+    const { grapple, grappleTo, sparing } = s.activeOrders;
     if (!grapple || !s.alive || s.sinking || o.sinking) return false;
-    return grappleTo ? o === grappleTo && (hostile(s, o) || o.side === s.side) : hostile(s, o) && !o.seemsNeutral;
+    return grappleTo ? o === grappleTo && (hostile(s, o) || o.side === s.side) : hostile(s, o) && !(sparing && o.seemsNeutral);
   }
 
   /**

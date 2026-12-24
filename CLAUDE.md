@@ -515,7 +515,7 @@ code is expected to match it.
   true with any captain of hers there. `Combat.#tooFew` strikes all her `mates` at once at `least`, and `#surrender` makes them all yield once `outnumbered` has lasted `MELEE.waver` seconds
   (`ship.pressed`), with nobody needed aboard. Judge a ship's hands against the enemy by `muster`, never by `handsAtHome` (her own men, which the crew orders add up to). Boarders go from deck to deck by
   way of the ships between (`#next`), and one left on a consort's deck signs on with her.
-  `orders.grapple` alone is any enemy in reach; `orders.grappleTo` names the one ship, friend or enemy, the irons are for (`#wants`), cleared in `beginPlanning` once she's lost. Between consorts (`GRAPPLE.consort`) one hand throws, nobody holds, hulls part with no blow, and
+  `orders.grapple` alone is any enemy or neutral in reach (but `orders.sparing`, which the AI's captains always set, leaves out neutrals); `orders.grappleTo` names the one ship, friend or enemy, the irons are for (`#wants`), cleared in `beginPlanning` once she's lost. Between consorts (`GRAPPLE.consort`) one hand throws, nobody holds, hulls part with no blow, and
   either ship's button casts off (`game.#heldBy`). The AI counts by `muster` but never sets `grappleTo` or `tow` (the owner's choice: it shouldn't be too clever with them).
 * **Friends who part** (`#share`, from `#gather`). A link once `crossable` is `joined` until it's gone, so a swinging hull never splits a group. When a side's mates of the step before
   fall into different groups, any part short of its need is sent men by those with most over (`#handOver`: `TRANSFER.spare` beyond the need if they can be spared; all hands but the captain in command, idlers and those nearest the
@@ -641,7 +641,7 @@ code is expected to match it.
   `#planTurn` plans them first in either mode (`planEnemyMove`, which for one of them only runs from the sides in `ship.wary`, those that did her harm, `alarm`).
   `boarding.#winOver` gives her to the first man of a side on her deck: `ship.comeOver(team)` moves her whole crew to his team (event `wonOver`) and sets `ship.guise`. `seemsNeutral` is a
   neutral or one in guise; **anything that picks an enemy must ask `ship.knowsFoe(o)`** (or skip `seemsNeutral`), which lets one through only if she's the ship marked, `orders.target`
-  (irons: `grappleTo`). A hostile act ends the guise: `boarding.unmask` (event `unmasked`), called where guns and muskets fire, irons go over and a ram strikes, or `ship.shown` set where her
+  (irons: `grappleTo`, or a player's standing order to grapple any ship). A hostile act ends the guise: `boarding.unmask` (event `unmasked`), called where guns and muskets fire, irons go over and a ram strikes, or `ship.shown` set where her
   men board or fight. A new way to do harm must do the same. `#foesOf(ship)` in `game.js` is her enemies as she sees them, `#marksFor` any ship she may be told to fire on.
   A warship with no enemy she knows of cruises on (`goAbout`). Neutral crews' ids come after both squadrons', as they may sign on with either.
 * **Left to her captain** (`ship.robot`; once called the robot captain, still so in the code). The player may hand any of his ships to the computer (`deck.command.robot`, not one

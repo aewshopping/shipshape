@@ -14,7 +14,7 @@ const TABS_SHOWN = 4;
 
 /** What the Grapple button does, while there's no tow line for it to cast off. */
 const TARGET_TITLE = 'Choose a ship for her guns to fire on first (M)';
-const GRAPPLE_TITLE = 'Grapple: haul an enemy in reach alongside, or any ship you pick (G)';
+const GRAPPLE_TITLE = 'Grapple: haul any enemy or neutral in reach alongside, or a ship you pick (G)';
 const TOW_TITLE = 'Tow: throw a line to one of your ships (W)';
 
 /**
@@ -637,7 +637,7 @@ export class UI {
     if (sw.textContent !== st) sw.textContent = st;
     this.grappleBtn.classList.toggle('on', grapple);
     this.grappleBtn.setAttribute('aria-pressed', String(grapple));
-    const gt = grapple ? `Grappling ${hooked ?? 'any enemy in reach'}: tap to cast off (G)` : GRAPPLE_TITLE;
+    const gt = grapple ? `Grappling ${hooked ?? 'any enemy or neutral in reach'}: tap to cast off (G)` : GRAPPLE_TITLE;
     if (this.grappleBtn.title !== gt) this.grappleBtn.title = gt;
     this.towBtn.disabled = !enabled;
     this.towBtn.classList.toggle('hidden', !towable && !tow);

@@ -1,5 +1,5 @@
 // The battle report: what the fight left, shown rather than told. Each side's
-// squadron as her ships ended, drawn from above with their wounds on them (a
+// squadron as her ships ended, a small picture of each from above beside her name (a
 // ship lost lies a pale shape under the sea); the two sides' hands and work
 // weighed against each other in bars; and the men, of either side, who
 // brought down the most enemies. It only shows what `game.js` hands it.
@@ -12,8 +12,6 @@ import { portrait } from './crewArt.js';
 import { GRAVE } from './icons.js';
 
 const TEAMS = ['player', 'enemy'];
-/** More ships a side than this, and each has a shallower picture. */
-const ROOMY = 4;
 /** How much of a ship gone down the sea over her hides. */
 const DROWNED = 0.8;
 
@@ -60,9 +58,9 @@ export function paintShipOn(cv, ship, { art = new ShipArt(), drowned = false, lo
 /** A ship's name short enough to write on her picture: every one of the French squadron is Black something. */
 const short = (name) => name.replace(/^Black /, '');
 
-/** One side's column: her admiral, then a picture of each ship he brought, and `canvases` to be painted once it's laid out. */
+/** One side's column: her admiral, then a line for each ship he brought: a small picture of her, her name, how she ended or the hands left in her, and `canvases` to be painted once it's laid out. */
 function squadron(side, team, canvases) {
-  const col = el('div', `rep-side ${team}${side.ships.length > ROOMY ? ' many' : side.ships.length === 1 ? ' lone' : ''}`);
+  const col = el('div', `rep-side ${team}`);
   const head = el('div', 'rep-admiral');
   if (side.face) {
     const img = el('img');
@@ -80,7 +78,9 @@ function squadron(side, team, canvases) {
     const bar = el('div', `rep-hands ${s.holder}`);
     bar.append(el('i'));
     bar.firstChild.style.width = `${Math.min(1, s.hands / s.of) * 100}%`;
-    card.append(cv, el('b', '', short(s.name)), el('span', 'rep-fate', s.fate), bar);
+    const words = el('div', 'rep-words');
+    words.append(el('b', '', short(s.name)), s.fate ? el('span', 'rep-fate', s.fate) : el('span', 'rep-left', s.hands === 1 ? '1 hand' : `${s.hands} hands`));
+    card.append(cv, words, bar);
     col.append(card);
     canvases.push([cv, s]);
   }
@@ -97,13 +97,13 @@ function tug(label, a, b) {
   return row;
 }
 
-/** The heroes of either side, a line each: his picture, name and ship, a cross if he didn't live to see the end, the legs he has left, the men he brought round, and his kills. */
+/** The heroes of either side, a line each: his picture, name and ship, a cross if he didn't live to see the end, the legs he has left, the men he brought round, his kills, and the battles he has been in. */
 function heroes(men) {
   const table = el('table', 'rep-men');
   const head = el('tr');
   const who = el('th', 'rep-title', 'Heroes of the day');
   who.colSpan = 2;
-  head.append(who, el('th', '', 'Legs'), el('th', '', 'Revived'), el('th', '', 'Kills'));
+  head.append(who, el('th', '', 'Legs'), el('th', '', 'Revived'), el('th', '', 'Kills'), el('th', '', 'Battles'));
   table.append(el('thead'), el('tbody'));
   table.tHead.append(head);
   for (const m of men) {
@@ -114,17 +114,17 @@ function heroes(men) {
     img.src = portrait(m.man);
     face.append(img);
     const name = el('td', 'rep-who');
-    const from = el('span', 'rep-from', short(m.ship));
+    const called = el('b', '', m.name);
     if (m.dead) {
       const cross = el('span', 'rep-grave');
       cross.setAttribute('role', 'img');
       cross.setAttribute('aria-label', 'Killed');
       cross.title = 'Killed';
       cross.innerHTML = GRAVE;
-      from.append(cross);
+      called.append(cross);
     }
-    name.append(el('b', '', m.name), from);
-    row.append(face, name, el('td', 'rep-n', m.legs), el('td', 'rep-n', m.revived), el('td', 'rep-n', m.kills));
+    name.append(called, el('span', 'rep-from', short(m.ship)));
+    row.append(face, name, el('td', 'rep-n', m.legs), el('td', 'rep-n', m.revived), el('td', 'rep-n', m.kills), el('td', 'rep-n', m.battles));
     table.tBodies[0].append(row);
   }
   return table;
@@ -134,7 +134,7 @@ function heroes(men) {
  * Show the report in `root` (the overlay). `title`, `cls`: how it went; `note`: a line under it (turns, chart,
  * score); `sides`: for each team { admiral, face (his man, for the portrait), ships: [{ ship, art, name, fate, lost
  * (gone down), hands, of, holder (whose hands) }] }; `bars`: [label, player's, enemy's]; `men`: the heroes, best
- * first ({ man, team, name, ship, legs, revived, kills, dead }). `onAgain` fights again, `onMenu` goes back to the start.
+ * first ({ man, team, name, ship, legs, revived, kills, battles, dead }). `onAgain` fights again, `onMenu` goes back to the start.
  */
 export function showReport(root, { title, cls, note, sides, bars, men }, onAgain, onMenu) {
   const panel = el('div', `panel report result-${cls}`);
@@ -154,5 +154,5 @@ export function showReport(root, { title, cls, note, sides, bars, men }, onAgain
   root.replaceChildren(panel);
   root.classList.remove('hidden', 'curtain', 'start');
   root.scrollTop = 0;
-  for (const [cv, s] of canvases) paintShipOn(cv, s.ship, { art: s.art, drowned: s.lost, low: 6 });
+  for (const [cv, s] of canvases) paintShipOn(cv, s.ship, { art: s.art, drowned: s.lost });
 }

@@ -1933,6 +1933,22 @@ export class Shipboard {
   }
 
   /**
+   * The battle over, the surgeons have time for every man still lying on her deck, of either side: each has the chance
+   * they'd have given him in the fight, unless one of them has tried already or he's past saving. Those gone over the
+   * side, or down with a ship, are gone for good. `holder`: the side that has her, whose prisoners the other's are.
+   */
+  tendFallen(holder) {
+    const said = this.notices.length;
+    for (const d of this.onDeck()) {
+      if (d.alive || d.gone || d.wounds >= SURGEON.maxWounds || (d.care?.drag && !this.pastSaving(d))) continue;
+      if (Math.random() >= SURGEON.reviveChance) continue;
+      this.#revive(d);
+      d.prisoner = !!holder && d.team !== holder;
+    }
+    this.notices.length = said; // (the battle's over: the report tells it)
+  }
+
+  /**
    * Where her bailers stand, as many as she has men: along both rails, just
    * inboard, `BAIL.spacing` apart, then in rows further in toward her middle
    * line, the places nearest her waist and her rails first. Each place is the

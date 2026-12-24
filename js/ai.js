@@ -213,7 +213,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const fire = main ? planFire(me, best, main, predictFoe(main), fireThreshold, island) : { port: false, starboard: false };
   // An enemy boat pulling across: let the guns fire as she bears, or she'll come alongside unhurt.
   if (boatNear) fire.port = fire.starboard = true;
-  Object.assign(me.orders, fire, planBoarding(me, main, fleet, prize));
+  Object.assign(me.orders, fire, planBoarding(me, main, fleet, prize), { sparing: true }); // (his irons are never for a neutral)
   if (role) Object.assign(me.orders, peaceable(me));
   // Her own deck alight, or the enemy's, she throws no irons (but may hold on to a ship she has already).
   if ((me.board.blaze?.alight || main?.board.blaze?.alight) && !me.lash) me.orders.grapple = false;
