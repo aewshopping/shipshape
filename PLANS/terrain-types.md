@@ -1,16 +1,21 @@
-# New terrain: the chart-maker's guide
+# New maps, and the terrain on them: the chart-maker's guide
 
-For an agent adding a new type of terrain, or changing one: another look for the land (a temperate or an Arctic coast,
-mud flats), another shape of it (an atoll, a strait), another thing to run into (a wreck, a kelp bed). Read `CLAUDE.md`
-first (the ground rules, and its **Terrain** note), then this.
+For an agent asked for a new map, or for a new type of terrain. **The end of the job is a map a player can choose and fight on**,
+made of terrain we have, terrain you add, or both. Read `CLAUDE.md` first (the ground rules, and its **Terrain** note), then this.
 
-1. How terrain is made, and which file decides what
+1. How a map is made: the terrain and the maps we have, and which file decides what
 2. What to settle with the owner first, and which kind of job yours is
 3. Building it, step by step
 4. Traps: what still assumes a tropic island
-5. The trials: visual and behavioural checks, and how to run them
+5. The trials: checks on the map, its looks and its behaviour, and the tools that run them
 6. Why it is this way
 7. Decisions taken and ideas dropped, so they aren't proposed again without new reason
+
+Three words, kept apart all through:
+
+* **A terrain type** is a kind of ground or thing in the sea, with a look and a behaviour: a sandbank, a reef, jungle.
+* **A map** is a choice on the battle page: which terrain types, how much of each, and how they lie about the fleets.
+* **A chart** is one roll of a map, from its code. No two codes are alike, but every one must be plainly that map.
 
 Two files go with it. **`TERRAIN.md` says how land is drawn**: read it before you draw any. **`PLANS/terrain.md` is the plan and
 the record**: what's built, what's next, and what each step taught. This one says what to ask, what to do and what to
@@ -18,24 +23,49 @@ check. Figures aren't copied here, as they go stale: they're in `js/config.js` a
 
 ---
 
-## 1. How terrain is made
+## 1. How a map is made
 
 ```
-chart code + kind  →  recipe (chart.js)  →  Survey: heights, rocks, fields  →  Island, Archipelago     what it does
-                                                       └──────────────────→  buildMap, Land (land.js)    how it looks
+chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields  →  layLand: Island, Archipelago     what it does
+                                                           └──────────────→  buildMap, Land (land.js)            how it looks
 ```
 
-* **A chart code is a number, and makes the same land in every browser.** A player may type an old one to fight on it again.
-* **A recipe is a short list of choices**: swells of the ground, how ragged the coast is, how thick the rocks, the painter's seeds.
-  `CLASSIC` in `chart.js` is one written out, and `lab/cay.js` another.
+* **A chart code is a number, and makes the same chart in every browser.** A player may type an old one to fight on it again. In the code
+  a map is a *kind* (`KINDS`), and the same number is a different chart on each.
+* **A recipe is one piece of land**, a short list of choices: swells of the ground, how ragged its coast is, how thick its rocks, the
+  painter's seeds. A map is several of them, laid by `layLand`. `CLASSIC` in `chart.js` is one written out, and `lab/cay.js` another.
 * **The rules and the painter read the same survey**, so what a captain sees is where his keel will touch. Never draw
   anything solid that isn't in the chart, and never put anything in the chart that isn't drawn.
 * **The rules only ask the land questions** (height, depth, bottom, what stands there). Combat, boats, rafts, the plotted course,
-  deployment and the computer's captains all ask the same ones. Answer them rightly and new terrain works everywhere.
+  deployment and the computer's captains all ask the same ones. Answer them rightly and a new map works everywhere.
+* **The fleets are laid first**: their two zones face each other across the middle, always as far apart, on a bearing from the code. Then the land
+  is laid about them. So a map is designed round two fleets meeting in the middle.
 * **Units:** a world unit is 5.5 pixels of art, a frigate is 34 long, a sailor about 1 by 1.5. Heights and depths are in the
   chart's own scale (0 at the waterline, the draughts in `DRAUGHT`), not in units. How high things stand, for shot, is in units.
 
-What each part of it drives:
+**The terrain types we have**, to make a map from:
+
+| Terrain | Looks | To a ship | To shot |
+| --- | --- | --- | --- |
+| Bank | Broad pale shallows, banded by depth | Holds those that draw more than its depth | Nothing |
+| Bar | The same, long and narrow, in pieces with channels between | The same | Nothing |
+| Reef | Dark coral under the shallows | Holds and holes her | Nothing |
+| Rocks awash | Small grey rocks, ringed with foam | The same as the reef | Stops only the lowest balls |
+| Skerry | A big rock standing off the reef | A wall that holes her; rock about its foot | Stops low balls, and the bigger ones block a gun captain's aim |
+| Beach | Pale dry sand, palms along its top | Holds her, hurt only if she struck hard | Skimmed over |
+| Jungle and grass | Trees, bushes, turf | Solid: nothing gets past the beach | Stopped, to the trees' height |
+| Granite heights | A flat patch of bare pink-grey rock, one an island | Never reached | The same as the jungle |
+
+**The maps we have:**
+
+| Map | Kind | Made of |
+| --- | --- | --- |
+| Shoals | `shoals` | Banks and bars all over, with their reefs and rocks; nearly always one between the fleets |
+| Island | `island` | One large island beside the fleets, with cays; half the shoals |
+| Islands | `islands` | Several small islands and islets all about; half the shoals |
+| Deep sea | `deep` | Nothing, and no chart |
+
+What each part of a piece of land drives:
 
 | What | Decided by | Drives |
 | --- | --- | --- |
@@ -45,7 +75,7 @@ What each part of it drives:
 | Rocks | `rocks`, by `kind` | `awash` lies under a keel; any other is a wall to a hull. Its `hgt` stops shot |
 | How high it stands, `top()` | the height there (`TERRAIN.beach`, `wood`) | What shot clears; whether gun captains can see past it (`screened`) |
 | What's struck, `ground()` | the same | Only what flies up (`CLODS`, `DUST` in `effects.js`) |
-| Where it lies | the kind (`KINDS`) and `layLand` | What's between the fleets, and whether there's a way through |
+| Where it lies | `layLand`, by the map's kind | What's between the fleets, and whether there's a way through |
 | `paint` seeds, ramps, sprites | the recipe and `land.js` | Looks only |
 
 ---
@@ -54,69 +84,84 @@ What each part of it drives:
 
 ### Ask the owner for what's missing
 
-Both **how it looks** and **how it behaves** must be settled with the owner before you write any code. Go through this list. Take
-what you can from the request, from the game and from what such places are really like, propose the rest, and send it all in one
-go, as the brief below.
+**What the map is for**, and **how anything new on it looks and behaves**, must be settled with the owner before you write any code. Go through
+these lists. Take what you can from the request, from the game and from what such places are really like, propose the rest, and send
+it all in one go, as the brief below.
+
+**The map**, always:
 
 | | What you need to know |
 | --- | --- |
-| **Looks** | What place it is, with a real one or a picture to go by if there is one |
-| | Its colours, and what it must not be mistaken for (another ground, or open water) |
+| **Idea** | What place it is, with a real one, a picture or a sketch to go by if there is one |
+| | What a battle there is like, and how it differs from one on the maps we have |
+| | Its name on the battle page, and one line to go under it |
+| **Terrain** | Which of the terrain types we have are on it, and which new ones. Whether it has the usual shoals as well |
+| | How much of it is land and shallows, and how much open sea |
+| **Layout** | What lies between the fleets, beside them and behind them |
+| | What stays the same on every chart, and what the code may change |
+| | Whether it's as fair to one side as to the other (it should be, unless the owner says so) |
+| | Whether it runs off the edge of the map, so there's no escape that way |
+
+**Each new terrain type on it**, if there are any:
+
+| | What you need to know |
+| --- | --- |
+| **Looks** | Its colours, and what it must not be mistaken for (another ground, or open water) |
 | | Its shape and size, set against a frigate or the island we have |
 | | How it meets the sea: a beach, a cliff, a marsh, ice, nothing above water at all |
 | | What stands on it, if anything: trees, buildings, a wreck |
 | | The water round it: clear or murky, surf or still, weed |
 | | What marks it out at a glance: one thing no other terrain has |
-| **Behaviour** | What it's for: the choice it gives a captain that he hasn't got now |
-| | **Whether it behaves just like something we have** (sand, rock, the beach, the jungle), and is only a new look for it |
+| **Behaviour** | **Whether it behaves just like something we have** (the table in section 1), and is only a new look for it |
 | | Which ships it stops: every one, only the deeper ones, or none |
 | | What it does to a ship that touches it: holds her, holes her, stops her like a wall, or only slows her |
 | | How she gets off, and whether another ship can help |
 | | Whether it stops shot, and how high: over a boat, over a gun, over a ship's side |
 | | Anything it does that no terrain does now: moves, burns, hides, shelters from the wind |
 | | How the computer's captains should treat it: keep off, or make use of it |
-| **Where** | Whether it's a new choice on the battle page, a look for the maps there are, or mixed in among them |
-| | How much of it there is, and whether it may lie between the fleets or in their zones |
-| | Whether maps already drawn from old chart codes may change |
 
-* **Fill in the brief yourself, and let the owner correct it.** One line from the owner ("add mud flats") is enough to
+* **Fill in the brief yourself, and let the owner correct it.** One line from the owner ("a river mouth with mud flats") is enough to
   begin. Look up what such places are like, fill in the whole brief as you'd build it, and mark the few points you're least sure of.
-* **Always put these four to the owner**, even if the request seems to answer them, because a wrong guess wastes the most work:
-  does it behave like something we have; can a ship cross it; does it stop shot; where does the player choose it.
+* **Always put these to the owner**, even if the request seems to answer them, because a wrong guess wastes the most work. Of the map: what lies
+  between the fleets, and what makes a battle there different. Of each new terrain type: whether it behaves like something we have, whether a ship can cross it, and
+  whether it stops shot.
+* **Asked only for a new terrain type, ask which map it's for.** Propose a new one, unless it plainly belongs on those we have. If it does go on those, ask
+  whether charts players know may change.
+* **Use the terrain we have wherever it will do.** A new map needs no new terrain to be worth having; a different layout is often enough.
 * **Take nothing as new behaviour unless the owner says so.** A new name is usually a new look: mud and sand look different and behave
   the same. If you think a difference would make a better game, offer it as a question, not in the build.
 * **Don't ask what you can settle yourself**: noise scales, seeds, ramps' exact colours, how it looks at night or far out. Choose, and say so at the end.
-* **Get a yes to its looks and its behaviour before you build.** Those are the owner's to decide, not yours.
+* **Get a yes to all of it before you build.** These are the owner's to decide, not yours.
 * If two things asked for can't both be had (see **What the model can't do**, in section 4), say so now.
 
 The brief to send, short enough to read on a phone:
 
-> **Mud flats.** Wide, low banks at a river's mouth, grey-brown, bare of trees.
-> **Looks:** as long as the island, but barely above the water. Murky, still water round them, no surf. Bold feature: winding creeks
-> shining across the mud.
-> **Behaviour:** just as sand. A ship that touches is held, not holed, and works herself off. Lies too low to stop shot.
-> **For the captain:** a big thing to go round, with no cover behind it.
-> **Where:** a fifth map on the battle page, **Mud flats**. Old charts stay as they are.
-> **Not sure:** may a gunboat cross the edges at any point? I'd let her, as over any bank.
+> **Estuary.** A river's mouth: wide mud flats with channels between.
+> **A battle there:** little room to turn. Deep ships keep to the channels, and small ones cut across the edges.
+> **Layout:** a flat on either hand of the fleets, and a deep channel between them. A few islets further out. No shoals besides.
+> **From what we have:** islets, bars.
+> **New: mud flats.** Grey-brown, barely above still, murky water. Bold feature: creeks shining across the mud. **They behave just as sand**: a ship
+> is held, not holed, and works herself off. Too low to stop shot.
+> **Not sure:** should both sides start in the channel, or each at an end of it? I'd have the ends, so they meet in the narrows.
 > Shall I go ahead, or what would you change?
 
 ### Which kind of job is it?
 
-Take the lowest row that will do, and if it's one of the last three, tell the owner before you start.
+Find the rows that your map needs, and take the lowest that will do for each part of it. If it needs any of the last three, tell the owner before you start.
 
 | Job | Examples | What it takes |
 | --- | --- | --- |
-| **A new look** | Mud for sand, a temperate or Arctic coast, another rock | Ramps, ground, sprites and accents in `land.js`. No rule changes. The first one must also teach the painter that there's more than one look (section 3, step 6) |
-| **A new shape of what we have** | An atoll, a long spit, a cluster of cays | A recipe-maker of its own in `chart.js`: swells, and a run of numbers of its own |
-| **A new map** | Shoals and one big reef; a strait | The above, a new kind in `KINDS`, how it's laid (`layLand`), its place on the battle page |
-| **A new thing to strike** | A wreck, a beacon, an ice floe at anchor | A new `kind` of rock: where it stands, how high, wall or under the keel; its picture; its checks |
-| **A new behaviour** | Kelp that slows a ship, a bank that shifts, a wind shadow | Rules for both sides, the computer, the planner's warning, `README.md`. Follow `CLAUDE.md`'s ground rules; the picture comes last |
+| **A new layout** of terrain we have | One big reef with a gap in it; two islands with a strait between | A kind in `KINDS`, its recipes, how they're laid (`layLand`), its place on the battle page. **Every new map takes this much** |
+| **A new shape** of terrain we have | An atoll, a long spit, a cluster of cays | And a recipe-maker of its own in `chart.js`: swells, and a run of numbers of its own |
+| **A new look** for terrain we have | Mud for sand, a temperate or Arctic coast, another rock | And ramps, ground, sprites and accents in `land.js`. No rule changes. The first one must also teach the painter that there's more than one look (section 3, step 7) |
+| **A new thing to strike** | A wreck, a beacon, an ice floe at anchor | And a new `kind` of rock: where it stands, how high, wall or under the keel; its picture; its checks |
+| **A new behaviour** | Kelp that slows a ship, a bank that shifts, a wind shadow | And rules for both sides, the computer, the planner's warning, `README.md`. Follow `CLAUDE.md`'s ground rules |
 | **A coast** | Land along a whole side of the map | The biggest: longer than any chart today. `PLANS/terrain.md` says how it was meant to be charted |
 
 A battery ashore is none of these. It has a side and a crew, so it's a force, like a ship (`PLANS/terrain.md`).
 
-Terrain that behaves in a new way needs **a reason to sail near it as well as a reason to keep off**. If you can't say in a sentence
-what a captain would do differently because it's there, it's a new look for something we have: tell the owner so.
+A map needs **a reason to choose it**. If you can't say in a sentence what a captain would do there that he wouldn't on the maps we have, it's
+one of those with other scenery: tell the owner so. Likewise terrain that behaves in a new way needs a reason to sail near it as well as a reason to keep off.
 
 ---
 
@@ -124,45 +169,53 @@ what a captain would do differently because it's there, it's a new look for some
 
 Start once the owner has answered what you had to ask (section 2).
 
-1. **Take the fingerprints.** Run the chart check (section 5) for each kind, and keep what it prints. If you'll touch any rule, take
-   `node lab/ship-check.mjs --seeded > before.txt` too (both outside the repository).
-2. **Show the owner two or three pictures, before any fine work**, unless the owner has said just how it's to look. Work in a copy of
+1. **Take the fingerprints.** `node lab/chart-check.mjs --codes=30 > before.txt`, and if you'll touch any rule,
+   `node lab/ship-check.mjs --seeded` as well (both kept outside the repository).
+2. **Make the map a kind of its own**: its name in `KINDS`, its recipes in `recipesOf`, and a branch of its own in `layLand`, which says too whether it has the shoals.
+   For now build it from terrain we have, whatever it will be in the end.
+3. **Lay it, and show the owner two or three layouts, before any fine work.** Make them really different, on the same few codes, and send
+   the whole-map picture of each (`node lab/map-snap.cjs <kind> <code> <file.png>`). Ask which, and what to change. Then:
+   * lay everything from the zones, which way they face included, so the fleets lie where the brief says on every chart (`placeIsland` does);
+   * every ship must have a way through but round a piece on the map's edge. Keep land clear of the zones, or of the ships in them, as `placeIsles` and `placeShoals` do;
+   * a piece that finds no room is left out, never forced in. If the map is nothing without it, lay it first.
+4. **Write any new recipes in `chart.js`.** Start from the maker nearest it: `islandRecipe` for land, `shoalRecipe` for what lies under water.
+   * Draw every choice from **a run of its own**, `streamOf(code, 'mud:shape')`, never from a run that's already used, nor `Math.random`.
+   * Use only sums, products, `Math.sqrt` and `hash` to decide a shape. `Math.exp`, `Math.sin` and `Math.hypot` may differ between browsers in the last digit.
+   * Check what comes out (its land, its span, any gap a ship must pass) and draw again if it won't do, with a limit to the tries.
+
+With no new terrain types on it, go on to step 8.
+
+5. **Say what each new type does**, by answering the land's questions in `Island` (section 1). If it behaves as sand, leave the
+   rules alone. If it's truly new, its numbers go in `config.js`, `Archipelago` must answer any new question too, and the computer must know of it.
+6. **Show the owner two or three pictures of each new look**, unless the owner has said just how it's to be. Work in a copy of
    `lab/live/` (serve the folder and open `lab/live/index.html`), which has the game's sea, dummy ships and a readout of the time taken.
    It draws one fixed island from its own older copy of the painter, so it's for trying looks: what's chosen is written into `js/land.js`.
    Make them really different, and show each at the usual framing and close in, with a ship beside it. Expect most to be thrown away.
-3. **Write its recipe in `chart.js`** (nothing to do for a new look alone). Start from the maker nearest it: `islandRecipe` for land,
-   `shoalRecipe` for what lies under water. Then:
-   * draw every choice from **a run of its own**, `streamOf(code, 'mud:shape')`, never from a run that's already used, nor `Math.random`;
-   * use only sums, products, `Math.sqrt` and `hash` to decide a shape. `Math.exp`, `Math.sin` and `Math.hypot` may differ between browsers in the last digit;
-   * check what comes out (its land, its span, any gap a ship must pass) and draw again if it won't do, with a limit to the tries.
-4. **Lay it.** Every ship must have a way through but round a piece on the map's edge. Keep it clear of the zones, or of the ships
-   in them, as `placeIsles` and `placeShoals` do, and lay it by a run of its own so nothing already laid moves.
-5. **Say what it does**, by answering the land's questions in `Island` (section 1). If it behaves as sand, leave the
-   rules alone. If it's truly new, its numbers go in `config.js`, `Archipelago` must answer any new question too, and the computer must know of it.
-6. **Paint it in `js/land.js`**, by `TERRAIN.md`: the soft ground (`groundAt`), then the water over it (`water`), the crisp accents (`drawWater`,
+7. **Paint it in `js/land.js`**, by `TERRAIN.md`: the soft ground (`groundAt`), then the water over it (`water`), the crisp accents (`drawWater`,
    `drawTufts`), the things with height (`spritesOf`, and where they stand in `buildMap`), then any area of rock.
    * Its colours are ramps of its own in `DAY` (`palette.js`), named in `land.js`'s `NAMES`. Night then comes free.
    * **There's only one look so far, written straight into those functions.** For a second, give the recipe a field that names its look
      (`look: 'mud'`; none means the tropics, so old recipes needn't change), and have each of those functions take its ramps, sprites and accents from a table
      by that name. Don't write a second painter beside the first.
    * What a ball throws up is in `effects.js` (`CLODS`, `DUST`), by the name `ground()` gives.
-7. **Put it where the player chooses it**: `KINDS` and `recipesOf` (`chart.js`), `MAP_NAMES` (`game.js`), `LANDS` (`muster.js`). Read
-   `GUIDES/interface-design.md`: the strip of maps already holds the four answers it may have, so a fifth means another control, which is the owner's
-   to approve.
-8. **Teach the rest of the game about it**, where it needs telling:
+8. **Put the map where the player chooses it**: `LANDS` (`muster.js`), its name and its line, and `MAP_NAMES` (`game.js`), for the report. The strip of maps
+   already holds the four answers `GUIDES/interface-design.md` allows, so the first new map also means the drop-down list with ‹ and › that
+   the shipyard uses for a ship's kind (`picker.js`). Show the owner the page before and after.
+9. **Teach the rest of the game about it**, where it needs telling:
    * `ai.js` and `navigate.js` keep every ship off whatever is in the chart by itself. They need work only for a new behaviour;
    * the planner's warning (`setPlan` in `overlay.js`) turns gold wherever she'd touch or ground. A new way to come to harm must show there too;
    * the condition panel's words (`deckView.js`) and the turn's tally (`game.js`), if a ship can now be in a state she couldn't before;
-   * `README.md`: the battle settings and **The island**, only what a player needs. `CLAUDE.md`: its **Terrain** note.
-9. **Sail onto it**, on `lab/grounding.html`: put a small piece of it in `lab/cay.js` for the purpose, and try a deep, a middling and a shallow ship at it, fast and gently.
-10. **Go down the checks** in section 5, looking at it in the real game, on a phone's screen (390×664 and 360×640) too.
-11. **Compare the fingerprints.** Every kind of map you didn't mean to change must be the same as before, and so must every hull.
-12. **Put right whatever fails**, then run the checks again: a fix often upsets another check. Change a check only if it's
+   * `README.md`: the map in the battle settings, and any new terrain in **The island**, only what a player needs. `CLAUDE.md`: its **Terrain** note;
+   * this guide: the map and any new terrain type in the tables of section 1.
+10. **Sail onto each new type of terrain**, on `lab/grounding.html`: put a small piece of it in `lab/cay.js` for the purpose, and try a deep, a middling and a shallow ship at it, fast and gently.
+11. **Go down the checks** in section 5, and fight a battle or two on it in the real game, on a phone's screen (390×664 and 360×640) too.
+12. **Compare the fingerprints.** Every map you didn't mean to change must be the same as before, and so must every hull.
+13. **Put right whatever fails**, then run the checks again: a fix often upsets another check. Change a check only if it's
     wrong, and say that you did.
-13. **Write down what you learned**: how to draw it in `TERRAIN.md`, what it taught and what's left in `PLANS/terrain.md`, and what the owner decided or turned
+14. **Write down what you learned**: how to draw new terrain in `TERRAIN.md`, what it taught and what's left in `PLANS/terrain.md`, and what the owner decided or turned
     down in section 7 here.
-14. **Tell the owner it's ready**: a picture at the usual framing and one far out, a line on how it behaves and what a captain should
-    do about it, a chart code to try it on, what you chose for yourself, and *only* the checks you couldn't put right or
+15. **Tell the owner it's ready**: pictures of two or three charts whole and one close in, a line on what a battle there is like, how any new
+    terrain behaves, a chart code to try it on, what you chose for yourself, and *only* the checks you couldn't put right or
     couldn't make: what's wrong, what you tried, and what you'd suggest. Don't go through the ones that passed.
 
 ---
@@ -171,6 +224,10 @@ Start once the owner has answered what you had to ask (section 2).
 
 **Things that go wrong without an error**
 
+* **A kind the code doesn't know becomes the one island.** `recipesOf` and `layLand` fall through to it, so a misspelt name or a missing branch
+  gives a perfectly good battle on the wrong map. The tools in section 5 refuse a name that isn't in `KINDS`, but not a missing branch: look at the picture.
+* **Every kind gets shoals unless it says otherwise.** `layLand` adds them last, whatever the map.
+* **What suits one chart may not suit the next.** A layout that looks right on the code you've been using may leave a side walled in on another. Look at a dozen.
 * **A third name from `bottom()` loses the ship.** `GROUND.brake` and `GROUND.least` know only `sand` and `rock`; with `'mud'` her speed and
   place come out as `NaN` and she vanishes. For a new look, let `bottom()` go on saying `sand`, and tell the looks apart by the recipe. `ground()` is safe
   to add to: only the effects read it, and they fall back to sand.
@@ -187,8 +244,7 @@ Start once the owner has answered what you had to ask (section 2).
 * **The chart's highest ground becomes granite** if it's high enough (`mountainSite`, `cragAt`): one patch an island, whatever it's meant to be.
 * **Water ramps are darkened for night by name** (`DIM` in `palette.js`). A new one that isn't listed there glows.
 * **One number drawn from an old run moves everything after it**, on every old chart. Hence a run of its own for each feature.
-* **Chart from the code, not from what's on the page.** The size of the squadrons changes the zones, so a piece laid clear of one battle's
-  may find no room in another's. It must then be left out, not forced in.
+* **The biggest squadrons have bigger zones**, so a piece that finds room in a duel may find none with sixteen long ships a side. Check both (`--ships=16`).
 
 **Limits**
 
@@ -199,10 +255,13 @@ Start once the owner has answered what you had to ask (section 2).
 | The open sea begins at one depth | `OPEN`, `chart.js` | Something must be seen or felt deeper than the deepest ship draws |
 | The painted tiles, shared by all the land in sight | `TILES_KEPT`, `land.js` | There's much more land than now: a phone allows little canvas |
 | Milliseconds a frame for painting tiles | `PAINT_MS`, `land.js` | Its picture is slow to stamp: it fills in late as the glass moves |
-| Four answers to a strip of buttons | `GUIDES/interface-design.md` | Another map is offered |
+| Four answers to a strip of buttons | `GUIDES/interface-design.md` | Any new map is offered: it takes a drop-down list |
 
 **What the model can't do**
 
+* **A map doesn't choose the battle.** The ships, the light and whether there's a wind are the player's, and the wind's quarter comes from the code without a thought for the land. A
+  map that needs one (a lee shore) needs a new rule for it.
+* **Every map is the same square of sea** (`MAP`), with the fleets the same distance apart (`DEPLOY`).
 * **The land stands still.** The charts, the fields and the painted tiles are made once. Tides, drifting ice or a shifting bank
   would have to be ships' business (like a raft), or a line that moves over a bank that doesn't.
 * **One height at each point.** No arches, no overhanging cliffs, nothing to sail under.
@@ -214,117 +273,72 @@ Start once the owner has answered what you had to ask (section 2).
 
 ## 5. The trials
 
-Every new terrain, or change to one, goes through all of these. Put right what fails, and tell the owner only of what you
-can't (steps 12 and 14). The mark says where to look.
+Every new map, or change to one, goes through all of these; one with no new terrain may skip those marked †. Put right what fails, and tell the owner only of what you
+can't (steps 13 and 15). The mark says where to look.
 
-* ***chart***: the chart check below decides it, over many codes. Never judge by one code: try at least a dozen by eye and more by the check.
+* ***chart***: `node lab/chart-check.mjs <kind>` decides it, over a dozen codes in a few seconds. Then once with `--codes=60`, and once with `--ships=16`.
+* ***picture***: judge it by eye on `node lab/map-snap.cjs <kind> <code> <file.png>`: the whole map, and one piece of its land (`--piece=<n>`) at each step of the glass, from
+  the game itself. Again with `--night`, and with `--page` as a player sees it on a phone. Never judge by one code.
 * ***script***: `node lab/ship-check.mjs`, whose B18 checks every hull against banks of its own and the first island (`surveyOf()`). To
   try your terrain, change that for a chart of yours while you run it.
 * ***bench***: `lab/grounding.html`, by hand.
-* ***game***: the game itself, on a chart code you've set. The second script below takes its picture at each step of the glass.
+* ***game***: only the game itself shows it.
 
-**The chart check.** Save it outside the repository and run it from the repository's folder, once for each kind, all at once: `node charts.mjs shoals 12`. It
-prints a fingerprint of the charts, the time the slowest took, and any battle that begins aground or where a ship of the line can't
-reach the enemy or the edge. (Add your own kind's name to try it.)
+A pass from the tools isn't a pass for what they don't check. They can say nobody is walled in; they can't say it looks like an estuary.
 
-```js
-const js = (f) => import(`${process.cwd()}/js/${f}.js`);
-const [{ surveysOf, layLand }, { streamOf }, { DRAUGHT }, { deployZones, layDefault, afloat }, { designOf, shipOptions }, { Ship }, { pilotOf }] =
-  await Promise.all(['chart', 'util', 'config', 'fleet', 'shipyard', 'ship', 'navigate'].map(js));
-const [kind = 'island', codes = 12] = process.argv.slice(2);
-let print = 0, slowest = 0;
-const amiss = [];
-const add = (v) => { print = (Math.imul(print, 31) + Math.round(v * 1e6)) | 0; };
-for (let code = 1; code <= codes; code++) {
-  const t = performance.now(), surveys = surveysOf(code, kind);
-  for (const s of surveys) { s.chart.v.forEach(add); for (const r of s.rocks) { add(r.x); add(r.y); add(r.n); } }
-  slowest = Math.max(slowest, performance.now() - t);
-  if (surveys.some((s) => !s.chart.v.every(Number.isFinite))) amiss.push(`${code}: a height that isn't a number`);
-  const run = streamOf(code, 'place');
-  const ships = ['player', 'enemy'].map((team, i) => new Ship({ name: team, team, x: 0, y: 0, heading: 0, idBase: 200 * i, ...shipOptions(designOf('line')) }));
-  const zones = deployZones(run() * Math.PI * 2, ships.map((s) => [s]));
-  for (const s of ships) layDefault([s], zones[s.team]);
-  const land = layLand(code, kind, Object.values(zones), run, ships);
-  if (!land) { amiss.push(`${code}: no land found room`); continue; }
-  const pilot = pilotOf(land, DRAUGHT.deep), [a, b] = ships;
-  if (!ships.every((s) => afloat(s, land))) amiss.push(`${code}: a ship begins aground`);
-  if (pilot.toward(b, a.x, a.y) === null) amiss.push(`${code}: no way to the enemy`);
-  if (pilot.toEdge(a.x, a.y) === null) amiss.push(`${code}: no way to the edge`);
-}
-console.log(kind, (print >>> 0).toString(16), `slowest ${Math.round(slowest)} ms`, amiss.join('; ') || 'all sound');
-```
+### The map
 
-**Its picture in the game**, at each step of the glass (`TERRAIN.md`, section 7). Serve the folder (`python3 -m http.server 8123`), then run this with Node:
+| | Check | Where |
+| --- | --- | --- |
+| M1 | It's known for that map, and no other, from its whole-map picture, on every one of a dozen codes | picture |
+| M2 | What the brief puts between, beside and behind the fleets is there on every chart | picture |
+| M3 | A dozen codes are a dozen different charts, none of them broken, bare or cut off | picture |
+| M4 | Every battle begins with every ship afloat, for one ship a side and for sixteen | chart |
+| M5 | A ship of the line can reach the enemy and the map's edge, from either side | chart |
+| M6 | It favours neither side: over many duels of like ships each wins about as often | duels, below |
+| M7 | Duels there end about as often as on open sea, and the computer's ships don't lie idle or hide | duels, below |
+| M8 | A battle there is what the brief said it would be, for the smallest ships and the largest | game |
+| M9 | The same code gives the same chart, twice running and in another browser | chart; step 4's rule for the rest |
+| M10 | Charting takes no longer than the maps we have, nor a frame with the most land in sight; the game never stalls as it begins | chart; game |
+| M11 | It can be chosen, is still chosen after the page is reloaded, its code can be typed again, and the report names it | game |
+| M12 | Nothing on the battle page moves as it's chosen, and it fits at 360×640 | game |
+| M13 | Every map and hull that wasn't meant to change is exactly as before | chart, and script with `--seeded` |
 
-```js
-const { chromium } = require('playwright');
-(async () => {
-  const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 900, height: 640 } });
-  page.on('pageerror', (e) => console.log('The page failed:', e.message));
-  await page.goto('http://localhost:8123/');
-  await page.waitForFunction(() => window.shipshape);
-  await page.evaluate(() => {
-    Object.assign(shipshape.settings, { terrain: 'island', chart: { code: 48213, kept: true }, weather: 'day' }); // or 'night'
-    shipshape.start('one');
-  });
-  for (const px of [2, 1, 0.5, 0.2]) { // screen pixels to a pixel of art
-    await page.evaluate((px) => {
-      const { rig, island } = shipshape, isle = island.isles?.[0] ?? island, B = isle.bounds;
-      const at = { x: isle.dx + (B.minX + B.maxX) / 2, y: isle.dy + (B.minY + B.maxY) / 2, scale: px * 5.5 };
-      Object.assign(rig, at, { follow: null, manual: true, goal: { ...at } });
-    }, px);
-    await page.waitForTimeout(1500);
-    await page.waitForFunction(() => !shipshape.land.busy);
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `land-${px}.png` });
-  }
-  await browser.close();
-})();
-```
+**Duels.** `lab/ship-duels.mjs` fights on open sea. For M6 and M7, take a copy of it (in `lab/`, not to be kept): give each duel a code and the map's kind, lay the land with `layLand` as `chart-check.mjs`
+does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the length of battles and the share undecided beside the figures in
+`CLAUDE.md` (**Testing**), which were taken in the same way.
 
 ### Visual
 
 | | Check | Where |
 | --- | --- | --- |
-| V1 | It's known for what it is at a glance, and can't be mistaken for any other terrain | game |
-| V2 | Shoal water still reads as water, and dry land as dry, wherever they meet | game |
+| V1 | † Each new type is known for what it is at a glance, and can't be mistaken for any other terrain | picture |
+| V2 | Shoal water still reads as water, and dry land as dry, wherever they meet | picture |
 | V3 | What's drawn is what's struck: a ship touches just where the shore, the rock or her own gold line is painted | bench |
-| V4 | The water's bands step at the three draughts, and can be told apart over this bottom | game |
-| V5 | It holds together at every step of the glass, giving up its detail in the order `TERRAIN.md` sets, with no part crisp beside a blurred one | game |
-| V6 | Far out, with every sprite gone, it's still known by the colours of its ground | game |
-| V7 | Nothing in it reads as man-made that isn't: no grids, rings, zigzags, contour lines or round blobs | game |
-| V8 | Its materials keep to their own ramps and meet cleanly, with no muddy mixing, half-transparent pixels or outlines | game |
-| V9 | It's lit from the upper left; shadows fall down and to the right, in the shape of what throws them | game |
-| V10 | Things stand to scale by a sailor and a frigate, and only things that stand up are tilted | game |
-| V11 | No line of surf, ripple or foam runs over a rock or anything standing | game |
-| V12 | By night it's moonlit with the rest, the water dark enough for ships to stand out | game |
+| V4 | † The water's bands step at the three draughts, and can be told apart over this bottom | picture |
+| V5 | † It holds together at every step of the glass, giving up its detail in the order `TERRAIN.md` sets, with no part crisp beside a blurred one | picture |
+| V6 | † Far out, with every sprite gone, it's still known by the colours of its ground | picture |
+| V7 | Nothing in it reads as man-made that isn't: no grids, rings, zigzags, contour lines or round blobs, in its shapes or in how they lie | picture |
+| V8 | † Its materials keep to their own ramps and meet cleanly, with no muddy mixing, half-transparent pixels or outlines | picture |
+| V9 | † It's lit from the upper left; shadows fall down and to the right, in the shape of what throws them | picture |
+| V10 | † Things stand to scale by a sailor and a frigate, and only things that stand up are tilted | picture, game |
+| V11 | † No line of surf, ripple or foam runs over a rock or anything standing | picture |
+| V12 | † By night it's moonlit with the rest, the water dark enough for ships to stand out | picture |
 | V13 | Ships, their shadows, the course ring, the arcs and the gold line all show clearly over it | game |
-| V14 | A dozen codes look like a dozen different places, none of them broken or cut off at an edge | game |
-| V15 | A ball or a hull striking it throws up its own stuff, not another's | bench, game |
+| V14 | † A ball or a hull striking it throws up its own stuff, not another's | bench, game |
 
 ### Behavioural
 
 | | Check | Where |
 | --- | --- | --- |
-| B1 | Every map and hull that wasn't meant to change is exactly as before | chart, and script with `--seeded` |
-| B2 | The same code gives the same land, twice running and in another browser | chart; step 3's rule for the rest |
-| B3 | Every battle begins with every ship afloat, for one ship a side and for sixteen | chart (change its squadrons); game |
-| B4 | A ship of the line can reach the enemy and the map's edge | chart |
-| B5 | Charting takes no longer than the maps we have, and a frame no longer with all of it in sight; the game never stalls as it begins | chart; game |
-| B6 | Each class of ship is stopped at its own line and no other, at any speed, and never climbs past the shore | bench, script |
-| B7 | She's held, holed or stopped as the owner said, and no differently from anything it's meant to behave like | bench |
-| B8 | Aground she lies exactly where she is, whoever shoves or tows her, and can always work off | bench, script |
-| B9 | No ship is left wedged, or shaking, between two pieces of it | bench |
-| B10 | Shot stops on it or flies over as its height says, and gun captains hold their fire when it's in the way | game |
-| B11 | The plotted course turns gold wherever it would harm her: nobody comes to grief on it unwarned | bench |
-| B12 | The computer's ships keep off it, find their way round it and work off it, and duels there end as often as on open sea | game; duels, below |
-| B13 | Boats pull round it, rafts fetch up on it, and fleets in line follow their flagship past it | game |
-| B14 | It can be chosen, is still chosen after the page is reloaded, its code can be typed again, and the report names it | game |
-| B15 | Nothing on the battle page moves as it's chosen, and it fits at 360×640 | game |
-
-**Duels.** `lab/ship-duels.mjs` fights on open sea. For B12, take a copy of it: give each duel a code and a kind, lay the land with `layLand` as the chart
-check does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the length of battles and the share undecided beside the figures in
-`CLAUDE.md` (**Testing**), which were taken in the same way.
+| B1 | † Each class of ship is stopped at its own line and no other, at any speed, and never climbs past the shore | bench, script |
+| B2 | † She's held, holed or stopped as the owner said, and no differently from anything it's meant to behave like | bench |
+| B3 | † Aground she lies exactly where she is, whoever shoves or tows her, and can always work off | bench, script |
+| B4 | No ship is left wedged, or shaking, between two pieces of it | bench, game |
+| B5 | † Shot stops on it or flies over as its height says, and gun captains hold their fire when it's in the way | game |
+| B6 | The plotted course turns gold wherever it would harm her: nobody comes to grief on it unwarned | bench |
+| B7 | The computer's ships keep off it, find their way round it and work off it | game |
+| B8 | Boats pull round it, rafts fetch up on it, and fleets in line follow their flagship past it | game |
 
 ---
 
@@ -337,7 +351,8 @@ check does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set t
 * **A code, not a saved map**, so a battle can be fought again or passed to a friend with five figures.
 * **A run of numbers for each feature**, so the next thing added never spoils the maps people know.
 * **Made once at the start, never as the ships sail**, because making land in mid-battle stutters a phone and eats its memory.
-* **The rules know nothing of how many islands there are**, so a map can grow without a rule changing.
+* **The rules know nothing of maps, nor of how many islands there are**, so a new map changes no rule.
+* **Maps are made of terrain types, not drawn whole**, so whatever is made for one map is there for the next.
 
 ---
 
@@ -345,6 +360,7 @@ check does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set t
 
 **Standing**
 
+* **A map is the end of the job.** Terrain types are what it's made of.
 * **Mud and sand look different and behave the same.** All soft ground, wet or dry, holds a ship alike: stuck is stuck. A new soft ground is a new look.
 * Land never hides a ship. It stops only shot and hulls.
 * A ship aground stays exactly where she is until ordered to turn or make sail, and always gets off in the end by working round. Lightening
@@ -371,7 +387,8 @@ check does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set t
 
 **Parked** (more in `PLANS/terrain.md`, **What's next**)
 
-* **More climates**, temperate or Arctic: whether the code picks one or the player does isn't settled. Ask.
-* A lee shore and a strait; fixed things such as a wreck or a beacon.
+* **More maps:** a coast with a lee shore, a strait, and maps in other climates, temperate or Arctic. A climate would be a map's own, unless
+  the owner wants it as a choice beside the map: ask.
+* Fixed things such as a wreck or a beacon.
 * The computer using shoals against a deeper enemy.
 * Kedging, tides, a wind shadow under high land.
