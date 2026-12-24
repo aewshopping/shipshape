@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Barbary Coasts</title>
+<meta name="claude:search" content="A map viewer for a pixel-art sailing game: one desert coast built three ways, to compare. Drag and pinch to look round the whole map, switch between the versions in place, roll another coast by its chart number, and time how long each version takes to build on the device in hand.">
+<style>
+  :root { color-scheme: dark; --ink: #f4ecd8; --soft: #c3d2d8; --deep: #0b2b3c; --line: #3d6072; --gold: #ffcf5a; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--deep); color: var(--ink); font: 16px/1.4 system-ui, sans-serif; }
+  #map { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #1c6e9c; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; display: block; }
+  canvas:active { cursor: grabbing; }
+  button, input { font: inherit; color: inherit; min-height: 44px; border-radius: 6px; border: 1px solid var(--line); background: #123a4e; }
+  button { padding: 0 14px; cursor: pointer; font-weight: 600; }
+  button:hover { background: #1a4a61; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+  #zoom { position: absolute; right: 12px; top: 12px; display: grid; gap: 8px; }
+  #zoom button { width: 48px; height: 48px; padding: 0; font-size: 24px; line-height: 1; display: grid; place-items: center; }
+  #zoom svg { width: 24px; height: 24px; }
+  #busy { position: absolute; left: 12px; top: 12px; margin: 0; padding: 6px 12px; border-radius: 6px; background: var(--deep); }
+  #deck { padding: 10px 16px 14px; display: grid; gap: 10px 24px; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; flex: none; max-height: 60vh; overflow-y: auto; }
+  #pick { min-height: 50px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  #pick button { border: 0; border-radius: 0; background: none; min-height: 48px; padding: 0 4px; }
+  #pick button + button { border-left: 1px solid var(--line); }
+  #pick button[aria-pressed=true] { background: var(--gold); color: #1c1608; }
+  #about { margin: 0; color: var(--soft); min-height: 4.2em; max-width: 68ch; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row label { display: flex; align-items: center; gap: 8px; }
+  input { width: 92px; padding: 0 10px; }
+  summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+  #times { margin-top: 12px; }
+  h2 { font-size: 16px; margin: 0; }
+  #times { display: grid; gap: 6px; }
+  .bar { display: grid; grid-template-columns: 84px minmax(0, 1fr) 128px; gap: 10px; align-items: center; }
+  .bar i { display: block; height: 14px; border-radius: 3px; background: #c9743f; }
+  .bar b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  @media (min-width: 900px) {
+    #deck { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto 1fr; }
+    #more { grid-column: 2; grid-row: 1 / span 2; }
+    #more summary { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="map">
+  <canvas id="sea" tabindex="0" aria-label="The map. Drag to look about, pinch or scroll to zoom; the arrow keys and + and - do the same."></canvas>
+  <p id="busy" role="status">Charting the coast…</p>
+  <div id="zoom">
+    <button id="in" aria-label="Closer">+</button>
+    <button id="out" aria-label="Further out">−</button>
+    <button id="whole" aria-label="The whole map" title="The whole map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  </div>
+</div>
+<div id="deck">
+  <div id="pick" role="group" aria-label="Which version of the map">
+    <button data-k="0">Now</button>
+    <button data-k="1">1 + 2</button>
+    <button data-k="2">1 to 4</button>
+  </div>
+  <p id="about"></p>
+  <details id="more">
+  <summary>Other coasts, and build times</summary>
+  <div class="row">
+    <label for="code">Chart <input id="code" inputmode="numeric" maxlength="5" value="7"></label>
+    <button id="another">Another coast</button>
+  </div>
+  <section id="times" aria-live="polite">
+    <h2 id="where">Time to build, on my test machine</h2>
+    <div id="bars"></div>
+    <div class="row"><button id="time">Time them on this device</button></div>
+  </section>
+  </details>
+</div>
+<script type="module">
+// The desert coast built three ways (`COASTS` in js/coast.js), to look round and turn from one to another: as it's played, and
+// the two on trial that are quicker to build. All of it is the game's own (js/); no trial is offered to a player.
+// `?code=12&k=1&x=0&y=300&p=1` opens a chart, a version, a place and a zoom (screen pixels to a pixel of art), for a picture.
+import { ART_UNIT as U, settleScale, nearestScale } from '../js/pixels.js';
+import { Sea } from '../js/sea.js';
+import { Land, buildMap } from '../js/land.js';
+import { Ship } from '../js/ship.js';
+import { ShipView } from '../js/shipView.js';
+import { designOf, shipOptions } from '../js/shipyard.js';
+import { layShadows } from '../js/shadows.js';
+import { bake } from '../js/sprites.js';
+import { bakeCrew } from '../js/crewArt.js';
+import { CODE_MAX, Survey, layLand, recipesOf } from '../js/chart.js';
+import { deployZones, layDefault } from '../js/fleet.js';
+import { streamOf } from '../js/util.js';
+import { MAP } from '../js/config.js';
+import { relight } from '../js/palette.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
+const KINDS = ['desert', 'desert lean', 'desert spare'];
+const SHORT = ['Now', '1 + 2', '1 to 4'];
+const ABOUT = [
+  'The map as it is in the game today.',
+  'Same shore. One patch of dunes repeats behind the first 150 units of desert, and all the rock shares one patch of rubble.',
+  'As 1 + 2, with fewer, bigger outcrops inland and the shore further south. Some of the shoals move too.',
+];
+/** What each took on the machine this was tried on, chart 7: seconds, and megabytes of pictures. */
+const MINE = [[3.5, 21], [1.5, 10], [1.5, 9]];
+
+// ---------------------------------------------------------------- the glass
+const canvas = $('sea'), ctx = canvas.getContext('2d');
+const cam = { x: 0, y: 200, scale: 1, goal: { scale: 1 }, zoomHeld: 0, w: 1, h: 1, shakeX: 0, shakeY: 0, dpr: 1, pixel: 1,
+  toScreen(x, y) { return { x: (x - this.x) * this.scale + this.w / 2, y: (y - this.y) * this.scale + this.h / 2 }; },
+  toWorld(x, y) { return { x: (x - this.w / 2) / this.scale + this.x, y: (y - this.h / 2) / this.scale + this.y }; },
+  inSight(x, y, r, pad = 0) { const p = this.toScreen(x, y), m = r * this.scale + pad; return p.x > -m && p.x < this.w + m && p.y > -m && p.y < this.h + m; } };
+const least = () => (Math.min(cam.w, cam.h) / (2 * MAP.half)) * 0.92;
+const hold = () => { cam.x = Math.max(-MAP.half, Math.min(MAP.half, cam.x)); cam.y = Math.max(-MAP.half, Math.min(MAP.half, cam.y)); };
+/** Zoom by `f` about a point of the screen; the glass settles on a whole step a moment after. */
+function zoomAt(f, px, py) {
+  const a = cam.toWorld(px, py);
+  cam.scale = Math.max(least(), Math.min(nearestScale(cam.dpr), cam.scale * f));
+  const b = cam.toWorld(px, py);
+  cam.x += a.x - b.x; cam.y += a.y - b.y;
+  cam.zoomHeld = 0.25;
+  hold();
+}
+const settled = (s) => { const w = settleScale(s, cam.dpr); return w < least() ? least() : w; };
+/** One whole step closer or further. */
+function step(way) {
+  const from = cam.goal.scale;
+  let s = from;
+  for (let k = 0; k < 30 && Math.abs(s / from - 1) < 0.02; k++) s = settled(from * (way > 0 ? 1.12 : 0.89) ** (k + 1));
+  cam.goal.scale = Math.max(least(), Math.min(nearestScale(cam.dpr), s));
+  cam.zoomHeld = 0;
+}
+function whole() { cam.x = cam.y = 0; cam.scale = cam.goal.scale = least(); cam.zoomHeld = 0; }
+function size() {
+  const r = $('map').getBoundingClientRect();
+  Object.assign(cam, { w: r.width, h: r.height, dpr: Math.min(3, devicePixelRatio || 1) });
+  canvas.width = Math.round(r.width * cam.dpr); canvas.height = Math.round(r.height * cam.dpr);
+}
+
+// ---------------------------------------------------------------- the map
+bake(); bakeCrew();
+const sea = new Sea();
+let code = Math.max(1, Math.min(CODE_MAX, +(q.get('code') ?? 7) || 7)), which = Math.max(0, Math.min(2, +(q.get('k') ?? 0) || 0));
+let lands = [], views = [];
+/** Lay a battle's field and its land, as the game does, a frigate a side to give the size of it. */
+function field(k) {
+  const run = streamOf(code, 'place');
+  const ships = ['player', 'enemy'].map((team, i) => new Ship({ name: team, team, ...shipOptions(designOf('frigate')), x: 0, y: 0, heading: 0, idBase: i * 200 }));
+  const zones = deployZones(run() * Math.PI * 2, ships.map((s) => [s]));
+  for (const s of ships) layDefault([s], zones[s.team]);
+  return { ships, island: layLand(code, KINDS[k], Object.values(zones), run, ships) };
+}
+/** A version of the map, made at first need. */
+function landOf(k) {
+  if (!lands[k]) { const { ships, island } = field(k); lands[k] = new Land(island, lands.some(Boolean)); if (!views.length) views = ships.map((s) => new ShipView(s)); }
+  return lands[k];
+}
+function show(k) {
+  which = k;
+  for (const b of $('pick').children) b.setAttribute('aria-pressed', String(+b.dataset.k === k));
+  $('about').textContent = ABOUT[k];
+}
+/** Look at another chart. */
+function chart(n) {
+  code = Math.max(1, Math.min(CODE_MAX, Math.round(+n) || 7));
+  $('code').value = code;
+  lands = []; views = [];
+  whole();
+}
+
+// ---------------------------------------------------------------- each frame
+let last = performance.now(), timing = false;
+function edge() {
+  const a = cam.toScreen(-MAP.half, -MAP.half), b = cam.toScreen(MAP.half, MAP.half);
+  ctx.beginPath(); ctx.rect(0, 0, cam.w, cam.h); ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y);
+  ctx.fillStyle = 'rgba(8, 24, 40, 0.35)'; ctx.fill('evenodd');
+  ctx.setLineDash([8, 8]);
+  for (const [w, c] of [[4, 'rgba(8, 24, 40, 0.85)'], [2, 'rgba(236, 244, 250, 0.85)']]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y); }
+  ctx.setLineDash([]);
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000), time = now / 1000;
+  last = now;
+  if (timing) return;
+  if (cam.zoomHeld > 0) { cam.zoomHeld -= dt; if (cam.zoomHeld <= 0) cam.goal.scale = fingers.size > 1 ? cam.scale : settled(cam.scale); else cam.goal.scale = cam.scale; }
+  else cam.scale *= (cam.goal.scale / cam.scale) ** Math.min(1, dt * 9);
+  if (Math.abs(cam.scale / cam.goal.scale - 1) < 0.002) cam.scale = cam.goal.scale;
+  const land = landOf(which);
+  ctx.setTransform(cam.dpr, 0, 0, cam.dpr, 0, 0);
+  sea.draw(ctx, cam, cam.w, cam.h, time, dt);
+  ctx.imageSmoothingEnabled = false;
+  land.draw(ctx, cam, cam.dpr, time);
+  layShadows(ctx, (g) => { for (const v of views) v.drawShadow(g, cam); });
+  for (const v of views) v.draw(ctx, cam, time, dt);
+  edge();
+  const busy = land.busy;
+  $('busy').hidden = !busy;
+  if (busy) $('busy').textContent = 'Painting the coast…';
+  // The other versions are made ready while this one's looked at, so turning to them takes no time.
+  else if (land.finished) { const next = KINDS.findIndex((_, k) => !lands[k]); if (next >= 0) landOf(next); }
+  document.body.dataset.ready = !busy && cam.scale === cam.goal.scale ? '1' : '';
+}
+
+// ---------------------------------------------------------------- how long each takes
+function bars(rows) {
+  const most = Math.max(...rows.filter(Boolean).map((r) => r[0]));
+  $('bars').replaceChildren(...SHORT.map((name, k) => {
+    const r = rows[k], row = document.createElement('div'), n = document.createElement('span'), track = document.createElement('span'), i = document.createElement('i'), b = document.createElement('b');
+    row.className = 'bar';
+    n.textContent = name;
+    i.style.width = r ? `${(100 * r[0]) / most}%` : '0';
+    b.textContent = r ? `${r[0].toFixed(1)} s, ${r[1].toFixed(0)} MB` : '…';
+    track.append(i); row.append(n, track, b);
+    return row;
+  }));
+}
+const rest = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Build the coast each way afresh, with nothing else going on, and show how long it took. */
+async function timeAll() {
+  timing = true;
+  $('time').disabled = true;
+  $('where').textContent = `Building chart ${code} three times…`;
+  const rows = [], R = MAP.half + 90;
+  bars(rows);
+  try {
+    for (let k = 0; k < 3; k++) {
+      const coast = field(k).island, isle = (coast.isles ?? [coast]).find((i) => i.survey.recipe.coast), { dx, dy } = isle;
+      relight('night'); relight('day'); // (all that's painted is dropped, and any map still being made, so each is timed from nothing, its palms and patches too)
+      await rest(400);
+      const t = performance.now(), survey = new Survey(recipesOf(code, KINDS[k])[0], `timed ${k}`);
+      survey.chart;
+      const map = await buildMap(survey, undefined, { within: { minX: -R - dx, minY: -R - dy, maxX: R - dx, maxY: R - dy } });
+      rows[k] = [(performance.now() - t) / 1000, map.stats.mb];
+      for (const m of [map.ground, ...map.areas]) for (const cv of [m.cv, m.plain]) if (cv) cv.width = 0;
+      bars(rows);
+    }
+    $('where').textContent = `Time to build chart ${code}, on this device`;
+    document.body.dataset.times = JSON.stringify(rows);
+  } catch (e) { $('where').textContent = `The timing failed: ${e.message}`; }
+  $('time').disabled = false;
+  timing = false;
+}
+
+// ---------------------------------------------------------------- the hands on it
+const fingers = new Map();
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); });
+canvas.addEventListener('pointermove', (e) => {
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  const all = [...fingers.values()], o = all.find((g) => g !== f), to = { x: e.offsetX, y: e.offsetY };
+  if (o && all.length === 2) {
+    const was = Math.hypot(f.x - o.x, f.y - o.y), is = Math.hypot(to.x - o.x, to.y - o.y);
+    if (was > 0) zoomAt(is / was, (to.x + o.x) / 2, (to.y + o.y) / 2);
+    cam.x -= (to.x - f.x) / 2 / cam.scale; cam.y -= (to.y - f.y) / 2 / cam.scale;
+  } else { cam.x -= (to.x - f.x) / cam.scale; cam.y -= (to.y - f.y) / cam.scale; }
+  Object.assign(f, to);
+  hold();
+});
+for (const e of ['pointerup', 'pointercancel']) canvas.addEventListener(e, (ev) => fingers.delete(ev.pointerId));
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.offsetX, e.offsetY); }, { passive: false });
+addEventListener('keydown', (e) => {
+  if (e.target.id === 'code' || e.ctrlKey || e.metaKey) return;
+  const by = 60 / cam.scale, move = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }[e.key];
+  if (move) { cam.x += move[0]; cam.y += move[1]; hold(); e.preventDefault(); }
+  else if ('123'.includes(e.key)) show(+e.key - 1);
+  else if (e.key === '+' || e.key === '=') step(1);
+  else if (e.key === '-') step(-1);
+});
+$('in').onclick = () => step(1);
+$('out').onclick = () => step(-1);
+$('whole').onclick = whole;
+$('pick').onclick = (e) => { const b = e.target.closest('button'); if (b) show(+b.dataset.k); };
+$('another').onclick = () => chart(1 + Math.floor(Math.random() * CODE_MAX));
+$('code').onchange = (e) => chart(e.target.value);
+$('time').onclick = timeAll;
+new ResizeObserver(size).observe($('map'));
+// On a wide screen there's room for it all; on a phone the map comes first.
+const wide = matchMedia('(min-width: 900px)'), unfold = () => { $('more').open = wide.matches; };
+wide.onchange = unfold; unfold();
+
+// ---------------------------------------------------------------- make sail
+$('code').value = code;
+size(); show(which); bars(MINE);
+whole();
+if (q.has('p')) { cam.scale = cam.goal.scale = (+q.get('p') * U) / cam.dpr; cam.x = +(q.get('x') ?? 0); cam.y = +(q.get('y') ?? 0); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

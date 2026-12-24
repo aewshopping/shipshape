@@ -775,6 +775,9 @@ code is expected to match it.
   ordinary `Survey` reads it (`survey.lie`, null for an island; `stony`). `placeCoast` lays it south of every zone, always to the map's south edge, so there's no escape that way.
   Its sand is all as low as a beach to shot; only `stony` ground stands up (`TERRAIN.crag`), and rock at the water's edge holes a hull (`bottom`, `touches`). Neutrals lie to seaward.
   `buildMap` paints it a square at a time (`SQUARE`, `ready`), nearest the glass first, only to `BEYOND` past the map's edge, and mirrored beyond that (`runOn`). `lab/desert.html` shows its pieces close up.
+  **On trial** (`COASTS` in `coast.js`, no map a player can choose): the same coast built two quicker ways, `'desert lean'` (`strip`: real desert only so far behind the
+  beach, then one patch of dunes laid over and over, `back` in `desert.js`; `rubble`: every outcrop a shape, `path`, filled from one patch) and `'desert spare'` (`bold`, `south` besides).
+  `lab/coast-trials.html` turns from one to another. Once the owner chooses, keep that one as `desert` and take out the rest.
   `CLASSIC` is the first island as a recipe (`surveyOf()` with no code), kept to prove changes leave it bit for bit
   the same. The island is two things. **The rules' island** (`chart.js`, `TERRAIN` in `config.js`): a `Survey`
   (`surveysOf(code, kind)`, a list, the last two charts kept; `surveyOf(code)` the one island's) holds its heights (`chart`, a grid every unit, 20 to 90 ms), its rocks

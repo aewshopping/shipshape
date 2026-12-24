@@ -7,6 +7,7 @@
 // y = 0. Only sums, products and square roots decide where anything lies, so it's the same in any browser.
 
 import { AWASH, Chart, SKERRIES, fbm, vnoise } from './chart.js';
+import { MAP } from './config.js';
 import { clamp01, streamOf } from './util.js';
 
 const REACH = 1104;   // units each way the coast is charted: the map's half, what's seen beyond its edge, and `SLIDE`
@@ -17,6 +18,20 @@ const SLIDE = [0, 96, -96, 192, -192]; // how far along it may be slid, to bring
 const FAR = 380;      // ...tried only when it would otherwise lie further south of the middle than this
 const CLEAR = 40;     // units of open water between its shallows and every deployment zone
 const N = (2 * REACH) / STEP + 1;
+
+/**
+ * The ways a desert coast may be built, by the kind of map (`recipesOf`): as it's played (`desert`), and two on trial for the
+ * owner to choose between, made to be quicker to build (`lab/coast-trials.html`); no player is offered them.
+ * `strip`: units of real desert behind the beach, all beyond it one repeating patch of dunes (`desert.js`); `rubble`: every
+ * outcrop filled from one patch of rubble instead of a picture each; `bold`: fewer outcrops inland, bigger and nearer the
+ * shore; `south`: units further south the shore lies.
+ */
+export const COASTS = Object.freeze({
+  desert: {},
+  'desert lean': { strip: 150, rubble: true },
+  'desert spare': { strip: 150, rubble: true, bold: true, south: 170 },
+});
+const LEAST = 260;    // units of land from the shore to the map's south edge, however far south it's laid
 
 const span = (run, lo, hi) => lo + run() * (hi - lo);
 const seedOf = (run) => 1 + Math.floor(run() * 90000);
@@ -110,14 +125,19 @@ function laySpits(r) {
   }
 }
 
-/** The recipe a chart code makes: the shore, then what lies behind it. Each feature draws from a run of its own (`streamOf`). */
-export function coastRecipe(code) {
-  const r = common(code);
+/** The recipe a chart code makes, built in one of the `COASTS`' `ways`: the shore, then what lies behind it. Each feature draws from a run of its own (`streamOf`). */
+export function coastRecipe(code, ways = COASTS.desert) {
+  const r = Object.assign(common(code), ways);
   layBays(r);
   laySpits(r);
   // Bare rocks standing out of the sand inland, whatever the shore.
   const inland = r.run('inland');
-  for (let k = 0, n = 6 + Math.floor(inland() * 7); k < n; k++) {
+  if (r.bold) for (let k = 0, n = 4 + Math.floor(inland() * 3); k < n; k++) {
+    // One in each stretch of the shore, so they lie well apart.
+    const x = ((k + span(inland, 0.2, 0.8)) / n) * 1700 - 850;
+    r.outcrops.push(outcrop(inland, x, read(r.shore.y, x) + span(inland, 80, 210), span(inland, 38, 62)));
+  }
+  else for (let k = 0, n = 6 + Math.floor(inland() * 7); k < n; k++) {
     const x = span(inland, -1, 1) * REACH;
     r.outcrops.push(outcrop(inland, x, read(r.shore.y, x) + span(inland, 70, 420), span(inland, 16, 58)));
   }
@@ -208,6 +228,11 @@ export class Lie {
   height(x, y) {
     const r = this.recipe, off = this.far.at(x, y);
     if (off < -210) return -0.62;
+    if (r.strip && off > r.strip) {
+      // Behind the strip of real desert nothing asks how the sand lies, only that it's sand, or rock.
+      const k = this.rocky(x, y), h = profile(off);
+      return k > 0.1 ? Math.max(h, 0.115 + Math.min(0.5, (k - 0.1) * 0.8)) : h;
+    }
     // Well inland there's only the sand, rising slowly, and the rock.
     const { wx, wy } = off > 125 ? { wx: 0, wy: 0 } : this.#bent(x, y);
     const d = off + r.rough.amp * (fbm(x / r.rough.scale, y / r.rough.scale, r.rough.seed, 3) - 0.5) * 2 * clamp01(1 - Math.abs(off) / 120);
@@ -260,6 +285,8 @@ export class Lie {
       const mid = g.x + (fbm(y / 90, 1.5, g.seed, 3) - 0.5) * 190;
       k = Math.max(k, 1 - Math.abs(x - mid) / g.wide);
     }
+    // It comes down out of the dunes at the back of the strip of real desert, where there's only so much of that.
+    if (r.strip && k > -4) k -= 5 * ease((this.far.at(x, y) - r.strip + 60) / 50);
     return k;
   }
 
@@ -294,5 +321,7 @@ export function placeCoast(zones, survey) {
     if (!best || dy < best.dy) best = { dx, dy };
     if (best.dy <= FAR) break;
   }
+  const { south } = survey.recipe;
+  if (south) best.dy = Math.max(best.dy, Math.min(best.dy + south, MAP.half - LEAST));
   return best;
 }

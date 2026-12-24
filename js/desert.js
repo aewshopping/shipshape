@@ -116,8 +116,8 @@ function bakeScrub(r, seed, ramp = 'scrub') {
   return sp;
 }
 
-let kit = null;
-onRelight(() => { kit = null; });
+let kit = null, patch = null, stones = null;
+onRelight(() => { kit = patch = stones = null; });
 
 /** All that stands on a desert coast, painted at first need. */
 function sprites() {
@@ -142,9 +142,122 @@ function swell(x, y, scale) {
 /** The rubble and bare red ground among an outcrop's blocks, which stand on it (`plant`): the tone at (x, y), (i, j) on the art grid; `plain` without its finest marks. */
 function rubble(x, y, i, j, plain) {
   const t = 2 + (swell(x, y, 7) > 0.4 ? 1 : 0);
+  return strewn(t, i, j, plain);
+}
+
+/** The rubble's finest marks, on its tone `t`: a light stone or a dark gap between them here and there. */
+function strewn(t, i, j, plain) {
   if (plain) return t;
   const c = hash(i >> 1, j >> 1, 361);
   return c > 0.93 ? t + 1.6 : c < 0.09 ? t - 1.4 : t;
+}
+
+// ---------------------------------------------------------------- what repeats
+/** Noise that comes round again every `n` of its squares each way, as `fbm` is but for that: for a picture laid over and over. */
+function ring(x, y, n, seed, oct = 2) {
+  let s = 0, amp = 0.5, tot = 0;
+  for (let o = 0, f = 1; o < oct; o++, f *= 2, amp *= 0.5) {
+    const m = n * f, at = (i, j) => hash(((i % m) + m) % m, ((j % m) + m) % m, seed + o * 17);
+    const X = x * f, Y = y * f, i = Math.floor(X), j = Math.floor(Y), u = X - i, v = Y - j, p = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v);
+    s += amp * ((at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) + (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q);
+    tot += amp;
+  }
+  return s / tot;
+}
+
+const BACK = 768;     // units a side of the patch of dunes laid over and over behind the strip of real desert: seldom seen twice over
+const COARSE = 2;     // units to a pixel of it, as it's all soft sand
+const RUBBLE = 256;   // pixels of art a side of the patch of rubble every outcrop is filled from
+
+/** The back country: one square of dunes, whose edges meet, painted at first need. `rgb` is its colours, `cv` its picture, `COARSE` units a pixel. */
+function backCountry() {
+  if (patch) return patch;
+  const n = BACK / COARSE, rgb = new Float32Array(n * n * 3), soft = new Float32Array(n * n * 3);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const at = (cells, seed, oct) => ring((i * cells) / n, (j * cells) / n, cells, seed, oct);
+    // The dunes' ridges (`dunes`), with calmer sand between, as near the same way across the wind as will meet at the edges.
+    const here = smooth(0.4, 0.54, at(6, 401));
+    const f0 = (i * 20 + j * 35) / n + (at(12, 402, 3) - 0.5) * 2.4, f = f0 - Math.floor(f0);
+    const t = 3 + (at(11, 403) - 0.5) * 2.2 + (at(59, 404) - 0.5) * 0.5 + here * (f < 0.62 ? 0.15 + f * 1.3 : f < 0.74 ? -1.7 : -1.7 + (f - 0.74) * 6.8);
+    rgb.set(band('desert', t), (j * n + i) * 3);
+  }
+  // Softened with the pixels round each, over its edges too.
+  const pass = (from, to, dx, dy) => {
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = (j * n + i) * 3, a = (((j - dy + n) % n) * n + ((i - dx + n) % n)) * 3, b = (((j + dy) % n) * n + ((i + dx) % n)) * 3;
+      for (let q = 0; q < 3; q++) to[k + q] = (from[a + q] + 2 * from[k + q] + from[b + q]) / 4;
+    }
+  };
+  pass(rgb, soft, 1, 0); pass(soft, rgb, 0, 1);
+  const sp = new Sprite(n, n, 0, 0), out = new Uint8ClampedArray(sp.words.buffer);
+  for (let k = 0; k < n * n; k++) { for (let q = 0; q < 3; q++) out[k * 4 + q] = rgb[k * 3 + q]; out[k * 4 + 3] = 255; }
+  return (patch = { rgb, n, cv: sp.done().cv });
+}
+
+/** The patch's colour at a point. */
+function backAt(x, y) {
+  const { rgb, n } = backCountry(), X = x / COARSE - 0.5, Y = y / COARSE - 0.5, i = Math.floor(X), j = Math.floor(Y), u = X - i, v = Y - j;
+  const at = (a, b) => ((((b % n) + n) % n) * n + (((a % n) + n) % n)) * 3;
+  const p = at(i, j), r = at(i + 1, j), s = at(i, j + 1), t = at(i + 1, j + 1);
+  return [0, 1, 2].map((q) => (rgb[p + q] * (1 - u) + rgb[r + q] * u) * (1 - v) + (rgb[s + q] * (1 - u) + rgb[t + q] * u) * v);
+}
+
+/** How far a point lies into the back country: 0 in the strip of real desert, 1 wholly beyond it, by a winding line. */
+function behind(survey, x, y) {
+  const { strip } = survey.recipe;
+  if (!strip) return 0;
+  const off = survey.lie.far.at(x, y);
+  return off < strip - 60 ? 0 : off > strip ? 1 : smooth(strip - 45, strip - 5, off + (fbm(x / 40, y / 40, 405, 2) - 0.5) * 40);
+}
+
+/** Whether the ground in a box is back country all over, so the patch may be laid there whole (rock is filled in after): its picture if so, and the units to a pixel of it. */
+function back({ survey }, x0, y0, x1, y1) {
+  const { strip, oasis: O } = survey.recipe;
+  if (!strip || (O && O.x > x0 - 50 && O.x < x1 + 50 && O.y > y0 - 50 && O.y < y1 + 50)) return null;
+  for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) if (survey.lie.far.at(x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * j) / 8) < strip + 14) return null;
+  return { cv: backCountry().cv, coarse: COARSE };
+}
+
+/** The patch of rubble, and a plainer one at half the art's pixels, for further out. */
+function rubblePatch() {
+  if (stones) return stones;
+  const fill = (n, k, plain) => {
+    const sp = new Sprite(n, n, 0, 0), cells = 7, D = (p, q) => ring((p * cells) / RUBBLE, (q * cells) / RUBBLE, cells, 331, 3);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * k, y = (j + 0.5) * k, e = 0.8 * U;
+      const slope = (D(x + SX * e, y + SY * e) - D(x - SX * e, y - SY * e)) * 7 * 1.8;
+      sp.set(i, j, 'stone', dither(Math.max(0, strewn(2 + (slope > 0.4 ? 1 : 0), i, j, plain)), i, j));
+    }
+    return sp.done().cv;
+  };
+  return (stones = { cv: fill(RUBBLE, 1, false), plain: fill(RUBBLE / 2, 2, true) });
+}
+
+/**
+ * The rock of an outcrop in rows of its own pixels of art, `w` by `h` from (x0, y0), as one path to be filled with the patch:
+ * felt for four pixels at a time, and only where its edge runs a pixel at a time.
+ */
+function outline(edge, inner, x0, y0, w, h) {
+  const C = 4, nx = Math.ceil(w / C), ny = Math.ceil(h / C), deep = new Float32Array((nx + 1) * (ny + 1)), path = new Path2D();
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) deep[j * (nx + 1) + i] = inner(x0 + (i * C) / U, y0 + (j * C) / U);
+  for (let b = 0; b < ny; b++) {
+    const kinds = Array.from({ length: nx }, (_, a) => {
+      const k = b * (nx + 1) + a, d = [deep[k], deep[k + 1], deep[k + nx + 1], deep[k + nx + 2]];
+      return Math.min(...d) > 1 ? 1 : Math.max(...d) < -1 ? 0 : 2;
+    });
+    // A row of squares all rock or bare from end to end is one row of the path, not four.
+    const deepRow = !kinds.includes(2) ? C : 1;
+    for (let j = b * C; j < Math.min(h, (b + 1) * C); j += deepRow) {
+      let from = -1;
+      for (let i = 0; i <= w; i++) {
+        const kind = i < w ? kinds[Math.floor(i / C)] : 0;
+        const on = kind === 2 ? edge(x0 + (i + 0.5) / U, y0 + (j + 0.5) / U) > 0 : kind === 1;
+        if (on && from < 0) from = i;
+        else if (!on && from >= 0) { path.rect(from, j, i - from, Math.min(deepRow, h - j)); from = -1; }
+      }
+    }
+  }
+  return path;
 }
 
 /** How far a point lies inside the edge of an outcrop, in units (below 0 outside it), where the rock stands clear of the water. */
@@ -178,6 +291,12 @@ function areas(survey, ch, B) {
       return sp.done().cv;
     };
     const area = { cv: null, plain: null, x0, y0, w, h, edge, cx: o.x, cy: o.y, r: M };
+    if (survey.recipe.rubble) {
+      // Its shape alone, filled from the one patch: no picture of its own.
+      let shape = null;
+      const inner = (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, survey.lie.rocky(x, y) * o.ry * 0.42);
+      return Object.assign(area, { path: () => (shape ??= outline(edge, inner, x0, y0, w, h)), fill: rubblePatch });
+    }
     area.paint = async (pace) => {
       area.cv = await fill(w, h, 1, false, pace);
       area.plain = await fill(w / 2, h / 2, 2, true, pace);
@@ -202,12 +321,22 @@ export function dunes(x, y) {
 const fromPool = (O, x, y) => Math.hypot(x - O.x, (y - O.y) * 1.25) + (fbm(x / 9, y / 9, O.seed, 3) - 0.5) * 15;
 
 /** The colour of the dry ground: a pale beach, then ochre sand with its dunes, the gullies' beds, and green about an oasis. */
-function land({ survey, ch, areas }, x, y, h) {
+function land(site, x, y, h) {
+  const { survey } = site, far = h < TOP ? 0 : behind(survey, x, y);
+  if (!far) return near(site, x, y, h);
+  // An oasis keeps its own ground, however far back it lies.
+  const O = survey.recipe.oasis;
+  if (O && fromPool(O, x, y) < 24) return near(site, x, y, h);
+  return far === 1 ? backAt(x, y) : mix(near(site, x, y, h), backAt(x, y), far);
+}
+
+/** The dry ground's colour in the strip of real desert, or everywhere. */
+function near({ survey, ch, areas }, x, y, h) {
   const r = survey.recipe, l = lit(ch, x, y) * 9;
   const beach = band('sand', h < 0.035 ? 2.6 : 3.8 + l * 0.3 + (fbm(x / 14, y / 14, 53, 2) - 0.5) * 0.9);
   if (h < TOP - 0.02) return beach;
   // Bare rock, soft: what's seen of it far out, kept under the crisp picture's edge.
-  if (onRock(areas, x, y, -1)) return band('stone', 2);
+  if (!r.rubble && onRock(areas, x, y, -1)) return band('stone', 2);
   const O = r.oasis;
   if (O) {
     const d = fromPool(O, x, y);
@@ -281,4 +410,4 @@ function tuft({ survey, areas }, x, y, h, r) {
 }
 
 /** The desert's look, as `LOOKS` has them. */
-export const desert = { sprites, areas, plant, land, tuft };
+export const desert = { sprites, areas, plant, land, tuft, back };

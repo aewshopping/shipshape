@@ -379,6 +379,19 @@ function drawArea(ctx, cam, m, dpr) {
   if (a.x > cam.w || a.y > cam.h || a.x + m.w * p < 0 || a.y + m.h * p < 0) return;
   const dev = (v) => Math.round(v * dpr) / dpr;
   ctx.imageSmoothingEnabled = p * dpr < 1;
+  if (m.path) {
+    // One patch of rubble fills every outcrop, cut to its shape.
+    const { cv, plain } = m.fill(), far = p * dpr < 1, lie = ctx.createPattern(far ? plain : cv, 'repeat');
+    if (far) lie.setTransform(new DOMMatrix([2, 0, 0, 2, 0, 0]));
+    ctx.save();
+    ctx.translate(dev(a.x), dev(a.y));
+    ctx.scale(p, p);
+    ctx.fillStyle = lie;
+    ctx.fill(m.path());
+    ctx.restore();
+    ctx.imageSmoothingEnabled = false;
+    return;
+  }
   ctx.drawImage(p * dpr < 1 ? m.plain : m.cv, dev(a.x), dev(a.y), m.w * p, m.h * p);
   ctx.imageSmoothingEnabled = false;
 }
@@ -513,6 +526,29 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   const paper = cv.getContext('2d');
   /** Paint the ground's texels from (i0, j0) up to (i1, j1), softened with those round them. */
   const paintGround = async (i0, j0, i1, j1) => {
+    // Where the ground's all alike its look may have a patch to lay over it whole (`back`), and nothing to work out.
+    const patch = look.back?.(site, B.minX + i0 * TEX, B.minY + j0 * TEX, B.minX + i1 * TEX, B.minY + j1 * TEX);
+    if (patch) {
+      const lie = paper.createPattern(patch.cv, 'repeat'), k = patch.coarse / TEX;
+      lie.setTransform(new DOMMatrix([k, 0, 0, k, -B.minX / TEX, -B.minY / TEX]));
+      paper.fillStyle = lie;
+      paper.fillRect(i0, j0, i1 - i0, j1 - j0);
+    } else await paintTexels(i0, j0, i1, j1);
+    // The rock kept only as a shape (`path`), soft, under its crisp picture and for what's seen of it far out.
+    for (const m of areas) {
+      if (!m.path || m.x0 > B.minX + i1 * TEX || m.y0 > B.minY + j1 * TEX || m.x0 + m.w / U < B.minX + i0 * TEX || m.y0 + m.h / U < B.minY + j0 * TEX) continue;
+      paper.save();
+      paper.beginPath(); paper.rect(i0, j0, i1 - i0, j1 - j0); paper.clip();
+      paper.translate((m.x0 - B.minX) / TEX, (m.y0 - B.minY) / TEX);
+      paper.scale(1 / (U * TEX), 1 / (U * TEX));
+      paper.fillStyle = LAND.stone[2];
+      paper.fill(m.path());
+      paper.restore();
+      await pace();
+    }
+  };
+  /** The same, worked out a texel at a time. */
+  const paintTexels = async (i0, j0, i1, j1) => {
     const m = 4, a0 = Math.max(0, i0 - m), b0 = Math.max(0, j0 - m), w = Math.min(gw, i1 + m) - a0, h = Math.min(gh, j1 + m) - b0;
     const data = new Uint8ClampedArray(w * h * 4);
     for (let j = 0; j < h; j++) {
@@ -574,7 +610,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     if (wetAt(pt.x, pt.y)) foamRings.push(pt); // (only the part of the ring that lies on water)
   }
   times.surf = performance.now() - t1;
-  const bytes = areas.reduce((s, m) => s + m.w * m.h * 4, 0) + ch.v.byteLength + (wet?.v.byteLength ?? 0) + gw * gh * 4 + sheets.reduce((s, sp) => s + sp.w * sp.h * 4 + (sp.shadow ? sp.shadow.w * sp.shadow.h * 4 : 0), 0);
+  const bytes = areas.reduce((s, m) => s + (m.path ? 0 : m.w * m.h * 4), 0) + ch.v.byteLength + (wet?.v.byteLength ?? 0) + gw * gh * 4 + sheets.reduce((s, sp) => s + sp.w * sp.h * 4 + (sp.shadow ? sp.shadow.w * sp.shadow.h * 4 : 0), 0);
   // What's still to paint, each with the box of the map that waits for it.
   const side = survey.recipe.coast ? SQUARE : Math.max(gw, gh), jobs = [];
   for (let j = 0; j < gh; j += side) for (let i = 0; i < gw; i += side) {
@@ -1230,10 +1266,11 @@ function makeNext() {
  * lying where the rules have it.
  */
 export class Land {
-  constructor(island) {
+  /** Those of the last battle are given up, unless `beside` them (a bench that turns from one map to another). */
+  constructor(island, beside = false) {
     this.isles = (island.isles ?? [island]).map(({ dx, dy, survey }) => ({ dx, dy, survey, key: survey.recipe.coast ? `${survey.key} ${dx} ${dy}` : survey.key })); // (a coast is painted to where it lies)
     this.missing = 0;
-    keepOnly(new Set(this.isles.map((i) => i.key)));
+    if (!beside) keepOnly(new Set(this.isles.map((i) => i.key)));
     for (const i of this.isles) make(i);
   }
 
@@ -1269,6 +1306,9 @@ export class Land {
     }
     ctx.restore();
   }
+
+  /** Whether every island of it is painted, in sight or not. */
+  get finished() { return this.isles.every(({ key }) => built.has(key) && !building.has(key)); }
 
   /** Whether any island, or tiles of one, are still to be painted, so the map should be drawn again soon. */
   get busy() { return this.missing > 0; }
