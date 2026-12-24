@@ -82,9 +82,11 @@ pixels (5.5 a world unit), crisp, and stamped over the ground. They aren't stret
 * **Breakers** come and go in broken lengths along the outer bank; **ripples** grow, glint and fade in the shallows,
   only close in, where a pixel of art is at least a screen pixel.
 * **White water rings** each rock in the sea.
-* **No line of water runs over a rock.** Surf, breakers, ripples and rings all stop a pixel short of any rock's foot
-  *and of its picture*: a tall rock stands up the screen over the water behind it, and over its neighbours. Test
-  each point against the rocks' sprites (`covered`), not just their footprint.
+* **Water passes behind whatever stands, and stays off the land.** Surf, breakers, ripples and rings all stop a pixel short of
+  the picture of any rock, tree or block: a tall thing stands up the screen over the water behind it. And a ring round a rock
+  close inshore is drawn only where there's water under it. The marks move, and lie a little off the point each is
+  kept at, so each is tested at **the very pixel it's drawn on, at every step of its swing** (`wetAt`, `SURF`), not at
+  its point. `node lab/surf-check.cjs` looks at every one of them.
 
 ## 5. Things with height
 
@@ -116,6 +118,10 @@ blocks. The owner turned all of them down. High ground is drawn flat, as a stret
 * Also made, and liked less: **lava** (black basalt, ropes across smooth flows lit on their crests, rough clinker
   between, rust where weathered); **strata** (beds of sandstone in ochre, cream and red, stepped and jointed).
 
+* **Red sandstone** (the Barbary Coast's, `desert.js`): bare red rubble, flat, with broken blocks standing on it in heaps, each a leaning
+  prism with a cracked, sunlit top and two darker sides. A few big ones in the thick of a heap and small ones lying about: evenly strewn
+  they looked like huts, and coursed beds like brickwork.
+
 **Shapes that read as man-made, not as rock**, and must be avoided: regular cells (Voronoi plates read as crazy
 paving, a grid of joints as bathroom tiles), zigzags, concentric rings, contour lines, a round blob of a region. Use
 **straight runs that kink** (`coarse`: noise blended straight across squares) for an edge that breaks as rock breaks,
@@ -123,6 +129,9 @@ and noise warped by noise for anything that flows.
 
 **Blur reads as fog.** A soft grey disc on the ground picture under a rock area made it look misty. Paint the area
 crisp, at the art's pixels, or not at all.
+
+**Dunes** are soft ground, never raised: a slow sawtooth across the wind, up in light and down in shade, bent by noise so the
+ridges wind and fork, in patches with flat sand between (`dunes`). Wind ripples, a few pixels each, are left for close in.
 
 ## 7. Less detail further out
 
@@ -156,6 +165,8 @@ still crisp: blur beside crisp reads as fog.
   in sight: the whole island costs about 1 ms a frame, against 5.5 ms drawn live. Paint at most a few ms of tiles a
   frame; a tile still missing has its ground drawn live in its place, so nothing is ever blank. Open sea gets no
   tile. Canvases are recycled, never cast off.
+* **A mainland is painted a square at a time**, those nearest the glass first, between frames, and only as far as the map's edge and a
+  little beyond (`SQUARE`, `BEYOND`): about 3.5 s in all on a desktop, but what's in sight first. A tile waits till its squares are done.
 * **Far out, less** (section 7): plainer forms are also cheaper, and below a quarter the tiles hold only the soft
   ground.
 * **The surf is the dearest thing close in** (1.5–2 ms with a long shore in sight). If a phone needs the time, thin

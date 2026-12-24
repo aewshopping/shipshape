@@ -10,6 +10,7 @@
 import { hash, clamp01, streamOf } from './util.js';
 import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, DEPLOY, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
+import { Lie, coastRecipe, placeCoast } from './coast.js';
 
 /** Units of open water kept between any land (its shallows too) and every deployment zone, and a lone island and the edge. */
 const CLEAR = 40;
@@ -17,7 +18,7 @@ const CLEAR = 40;
 const ROCK_CELL = 12;
 /** World units between the chart's heights. */
 const CELL = 1;
-/** ...and of a shoal's, which has no coast to draw finely. */
+/** ...and of a shoal's, which has no coast to draw finely, and of a mainland's, which is long. */
 const SHOAL_CELL = 2;
 /** The chart's height below which the sea is open water, nothing of the land showing. */
 export const OPEN = -0.38;
@@ -321,24 +322,26 @@ function islandRecipe(code, tag, form) {
 
 /**
  * The kinds of map a chart code may be read as (`settings.terrain`): open sea with only the code's shoals
- * (`shoals`), one island lying off the battle (`island`), or a sea of islands (`islands`), each charted on its own.
- * The kind joins the code: the same number is a different map in each, though those with islands have the first half of
+ * (`shoals`), one island lying off the battle (`island`), a sea of islands (`islands`), or a desert mainland all along the south
+ * (`desert`, `coast.js`), each charted on its own.
+ * The kind joins the code: the same number is a different map in each, though those with land have the first half of
  * the same shoals.
  * (The battle settings' deep sea, with nothing but water, has no chart at all.)
  */
-export const KINDS = ['shoals', 'island', 'islands'];
+export const KINDS = ['shoals', 'island', 'islands', 'desert'];
 
 /** How many islands a sea of them has, at fewest and at most, and how many islets besides. */
 const ISLES = { min: 3, max: 5, islets: [3, 5] };
 
 /**
  * The recipes of a chart code read as a map of `kind` (`KINDS`), in the order they're laid off the battle: the one
- * island, or the islands of a sea of them and then its islets, their numbers from a run of its own. `'fewer shoals'` is
+ * island or the one coast, or the islands of a sea of them and then its islets, their numbers from a run of its own. `'fewer shoals'` is
  * the share of its shoals laid among islands (`SHOALS.among`).
  */
 export function recipesOf(code, kind = 'island') {
   if (kind === 'shoals') return shoalsOf(code);
   if (kind === 'fewer shoals') return shoalsOf(code, SHOALS.among);
+  if (kind === 'desert') return [coastRecipe(code)];
   if (kind !== 'islands') return [recipeOf(code)];
   const count = streamOf(code, 'isles');
   const n = ISLES.min + Math.floor(count() * (ISLES.max - ISLES.min + 1));
@@ -535,8 +538,8 @@ function inRock(rk, x, y) {
 }
 
 /**
- * One island, charted from its recipe in its own frame (`bounds`): its heights, its rocks, its sea room and its
- * shore, each worked out at first need and kept. The rules' `Island` and the painter (`land.js`) both read it.
+ * One island or coast, charted from its recipe in its own frame (`bounds`): its heights, its rocks, its sea room and its
+ * shore, each worked out at first need and kept. A coast's recipe is read by its `lie` (`coast.js`; null for an island). The rules' `Island` and the painter (`land.js`) both read it.
  */
 export class Survey {
   #chart = null;
@@ -545,12 +548,17 @@ export class Survey {
   #shore = null;
 
   constructor(recipe, key) {
-    Object.assign(this, { recipe, key, bounds: recipe.bounds });
+    Object.assign(this, { recipe, key, bounds: recipe.bounds, lie: recipe.coast ? new Lie(recipe) : null });
   }
 
   /** The height at a point of the island's frame, worked out afresh (the chart keeps it every unit). */
   height(x, y) {
-    return heightOf(this.recipe, x, y);
+    return this.lie ? this.lie.height(x, y) : heightOf(this.recipe, x, y);
+  }
+
+  /** Whether a point of the island's frame lies on bare rock, where a coast has any (an island's heights are all alike to the rules), or within `by` of it. */
+  stony(x, y, by = 0) {
+    return !!this.lie && this.lie.rocky(x, y) > -by;
   }
 
   /** Where the coral grows thick on the bank (over about 0.55), and the rocks stand out of it. */
@@ -565,10 +573,10 @@ export class Survey {
       fn((gx + hash(gx, gy, seed)) * step, (gy + hash(gx, gy, seed + 1)) * step, hash(gx, gy, seed + 2), Math.abs(gx * 31 + gy * 17));
   }
 
-  /** The heights on a grid every unit, or two for a shoal (about a quarter of a second for the first island). */
+  /** The heights on a grid every unit, or two for a shoal or a coast (about a quarter of a second for the first island). */
   get chart() {
     if (this.#chart) return this.#chart;
-    const B = this.bounds, { shoal } = this.recipe, cell = shoal ? SHOAL_CELL : CELL;
+    const B = this.bounds, { shoal, coast } = this.recipe, cell = shoal || coast ? SHOAL_CELL : CELL;
     const ch = new Chart(B.minX, B.minY, B.maxX - B.minX, B.maxY - B.minY, cell);
     // Round a shoal, most of it is open sea far below any keel or paint: there, only how high it could stand.
     for (let j = 0; j < ch.ny; j++) for (let i = 0; i < ch.nx; i++) {
@@ -586,6 +594,7 @@ export class Survey {
    */
   get rocks() {
     if (this.#rocks) return this.#rocks;
+    if (this.lie) return (this.#rocks = this.lie.rocks(this));
     const ch = this.chart, R = this.recipe;
     const rocks = [];
     this.scatter(3, R.awash.seed, (x, y, r, n) => {
@@ -678,7 +687,9 @@ export class Survey {
   get shore() {
     if (this.#shore) return this.#shore;
     const B = this.bounds, shore = [];
-    for (let y = B.minY; y <= B.maxY; y += 8) for (let x = B.minX; x <= B.maxX; x += 8) if (this.height(x, y) > OPEN) shore.push([x, y]);
+    // (A coast's from its chart: it's long, and its heights are dear.)
+    const at = this.lie ? (x, y) => this.chart.at(x, y) : (x, y) => this.height(x, y);
+    for (let y = B.minY; y <= B.maxY; y += 8) for (let x = B.minX; x <= B.maxX; x += 8) if (at(x, y) > OPEN) shore.push([x, y]);
     this.#shore = shore;
     return shore;
   }
@@ -831,12 +842,13 @@ export function placeShoals(zones, land, surveys, run = Math.random, ships = nul
 
 /**
  * The land of a battle from its chart code read as `kind` (`KINDS`), laid about the zones: the island beside the
- * battle or the sea of islands about it (none for `shoals`), placed by `run` (the code's own stream for placing),
- * then the code's shoals (fewer of them, among islands), by a stream of their own so they never move the islands. On
+ * battle, the sea of islands about it or the coast to the south of it (none for `shoals`), placed by `run` (the code's own stream for placing),
+ * then the code's shoals (fewer of them, where there's other land), by a stream of their own so they never move the islands. On
  * open sea the shoals may lie in the zones too, off the `ships` first laid there. An `Island`, or an `Archipelago` when there's more than one; null if nothing found room.
  */
 export function layLand(code, kind, zones, run = Math.random, ships = null) {
   const isles = kind === 'shoals' ? [] : kind === 'islands' ? placeIsles(zones, surveysOf(code, kind), run)
+    : kind === 'desert' ? [{ ...placeCoast(zones, surveysOf(code, kind)[0]), survey: surveysOf(code, kind)[0] }]
     : [{ ...placeIsland(zones, surveysOf(code, kind)[0], run), survey: surveysOf(code, kind)[0] }];
   const land = !isles.length ? null : isles.length === 1 ? new Island(isles[0]) : new Archipelago(isles);
   const shoals = placeShoals(zones, land, surveysOf(code, kind === 'shoals' ? 'shoals' : 'fewer shoals'), streamOf(code, 'shoals:place'), kind === 'shoals' ? ships : null);
@@ -912,11 +924,12 @@ export class Island {
   /**
    * What the bottom is at a world point, for a keel that touches it: 'rock' on the reef where the coral grows thick
    * (as thick as where the rocks awash stand out of it) and on the rock shelving round a skerry (`TERRAIN.skerryFoot`
-   * of its size), else 'sand', as the dry beach always is.
+   * of its size) or a coast's bare rock (`TERRAIN.stoneFoot`), else 'sand', as the dry beach always is.
    */
   bottom(x, y) {
-    if (this.height(x, y) > 0) return 'sand';
     const lx = x - this.dx, ly = y - this.dy;
+    if (this.survey.stony(lx, ly, TERRAIN.stoneFoot)) return 'rock';
+    if (this.height(x, y) > 0) return 'sand';
     if (this.survey.coral(lx, ly) >= this.survey.recipe.awash.coral) return 'rock';
     const ci = Math.floor(lx / ROCK_CELL), cj = Math.floor(ly / ROCK_CELL);
     for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
@@ -985,16 +998,18 @@ export class Island {
   top(x, y) {
     if (this.far(x, y)) return -Infinity;
     const h = this.height(x, y);
+    // A desert's sand and dunes lie low however far inland, so shot skims over them all: only its bare rock stands up.
+    if (h > 0 && this.survey.lie) return this.survey.stony(x - this.dx, y - this.dy) ? TERRAIN.crag : TERRAIN.beach;
     if (h > 0) return h < TERRAIN.woodFrom ? TERRAIN.beach : TERRAIN.wood;
     const r = this.rockAt(x, y);
     return r ? r.rock.hgt : -Infinity;
   }
 
-  /** What a ball or a hull strikes at a world point: 'rock', 'sand' (the beach) or 'wood' (the jungle). */
+  /** What a ball or a hull strikes at a world point, for what it throws up: 'rock', 'sand' (the beach) or 'wood' (the jungle); in a desert, 'sandstone', 'sand' or 'desert'. */
   ground(x, y) {
-    const h = this.height(x, y);
-    if (h > 0) return h < TERRAIN.grassFrom ? 'sand' : 'wood';
-    return 'rock';
+    const h = this.height(x, y), { recipe } = this.survey;
+    if (h <= 0 || this.survey.stony(x - this.dx, y - this.dy)) return recipe.stone ?? 'rock';
+    return h < TERRAIN.grassFrom ? 'sand' : recipe.coast ? 'desert' : 'wood';
   }
 
   /**
@@ -1047,7 +1062,7 @@ export class Island {
       const i = this.inside(p.x, p.y);
       if (i && (!shore || i.depth > shore.depth)) shore = { ...i, x: p.x, y: p.y, lx: p.lx, ly: p.ly, rock: false };
     }
-    if (shore) out.push(shore);
+    if (shore) out.push({ ...shore, rock: this.survey.stony(shore.x - this.dx, shore.y - this.dy) });
     const lx = ship.x - this.dx, ly = ship.y - this.dy, reach = ship.plan.radius + 6;
     const i0 = Math.floor((lx - reach) / ROCK_CELL), i1 = Math.floor((lx + reach) / ROCK_CELL);
     const j0 = Math.floor((ly - reach) / ROCK_CELL), j1 = Math.floor((ly + reach) / ROCK_CELL);

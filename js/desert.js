@@ -1,11 +1,11 @@
-// The desert coast's look, on trial: its sand, dunes, dry gullies, red rock, date palms, scrub and oases, painted by the
-// game's own painter (`LOOKS` in js/land.js) from a desert coast's recipe (coasts.js). Shown close up on lab/desert.html for
-// the owner to pass before any of it goes in the game. `rock` and `sandy` on the recipe choose between the ways tried.
+// The desert coast's look: its sand and dunes, dry gullies, broken red sandstone, date palms, scrub and oases, painted
+// with the land painter's own tools (`LOOKS` in land.js) from the coast's recipe (coast.js). Only for the look of it: what's
+// solid and what stops shot is the chart's (`Lie`). The owner passed every piece of it close up (lab/desert.html).
 
-import { ART_UNIT as U, hash } from '../js/pixels.js';
-import { AWASH, SKERRIES, fbm } from '../js/chart.js';
-import { onRelight } from '../js/palette.js';
-import { LOOKS, Sprite, bakeSolid, band, coarse, dither, lit, mix, onRock, palmShadow, shadowOf, smooth } from '../js/land.js';
+import { ART_UNIT as U, hash } from './pixels.js';
+import { AWASH, SKERRIES, fbm } from './chart.js';
+import { onRelight } from './palette.js';
+import { Sprite, bakeSolid, band, coarse, dither, lit, mix, onRock, palmShadow, shadowOf, smooth } from './land.js';
 
 const SX = -0.6, SY = -0.8; // toward the sun, as land.js has it
 const ISO = 0.35, CAST = 0.45;  // how high a unit of height is drawn, and how long its shadow, the same
@@ -91,7 +91,7 @@ function bakeStack(r, seed, hgt) {
       if (hgt > 3 && Math.abs(f - 0.3 - hash(seed, 1, 319) * 0.35 - dx * tilt * 0.02) < 0.09) return sp.set(i, j, 'bed', side > 0 ? 1 : 0); // one pale bed
       sp.set(i, j, 'stone', clamp(1 + (hash(b, seed, 320) > 0.55 ? 1 : 0) + side, 0, 3));
     });
-  Object.assign(sp, { radius: r, lump: true });
+  sp.radius = r;
   return sp;
 }
 
@@ -134,106 +134,69 @@ function sprites() {
 
 // ---------------------------------------------------------------- the red rock
 /** Which way the ground lies in slow swells, sunward or away (about −1 to 1), as the granite's whalebacks do. */
-function swell(x, y, scale = 12) {
+function swell(x, y, scale) {
   const D = (p, q) => fbm(p / scale, q / scale, 331, 3);
   return (D(x + SX * 0.8, y + SY * 0.8) - D(x - SX * 0.8, y - SY * 0.8)) * scale * 1.8;
 }
 
-/** The ways of painting an outcrop: each gives [ramp, tone] at (x, y), (i, j) on the art grid; `plain` without its finest marks. */
-const ROCKS = {
-  /** Slickrock: worn into smooth humps, the old dunes it was made of showing as fine sweeping lines, each set at its own slant. */
-  slick(x, y, i, j, plain) {
-    const s = swell(x, y);
-    let t = 3 + (s > 0.55 ? 1 : s < -0.6 ? -1 : 0);
-    const wx = x + (fbm(x / 15, y / 15, 332, 2) - 0.5) * 16, wy = y + (fbm(x / 15, y / 15, 333, 2) - 0.5) * 16;
-    const set = Math.floor((wy + wx * 0.25) / 6.5), f = (wy + wx * 0.25) / 6.5 - set;
-    if (hash(set, 3, 334) > 0.66) t += 0.5;
-    if (plain) return ['stone', t];
-    const slant = (hash(set, 1, 335) - 0.5) * 2.6, v = (wx * slant * 0.5 + wy * 1.1 + f * f * 5 * slant) / 1.15;
-    if (f < 0.035) return ['stone', t - 1.5];                           // where one set lies on the last
-    if (v - Math.floor(v) < 0.18) t -= 1;                               // the lines in it
-    const c = hash(i, j, 336);
-    return ['stone', c < 0.03 ? t - 1 : c > 0.98 ? t + 1 : Math.round(t)];
-  },
-  /** Beds on edge: tilted up out of the sand and worn into long low ledges, red, brown and cream, stepping one from another. */
-  beds(x, y, i, j, plain) {
-    const wx = x + (fbm(x / 40, y / 40, 341, 2) - 0.5) * 12, wy = y + (fbm(x / 40, y / 40, 342, 2) - 0.5) * 12;
-    const along = wx * 0.94 - wy * 0.34 + (coarse(x, y, 5, 343) - 0.5) * 2, q = wx * 0.34 + wy * 0.94 + (coarse(x, y, 3.2, 344) - 0.5) * 1.5;
-    // Which bed, thick and thin by turns, and how far across it.
-    const g = q / 5.2, n = Math.floor(g), at = 0.3 + hash(n, 0, 345) * 0.4, half = g - n > at ? 1 : 0, bed = n * 2 + half;
-    const f = (half ? (g - n - at) / (1 - at) : (g - n) / at), wide = (half ? 1 - at : at) * 5.2;
-    const kind = hash(bed, 1, 346), ramp = kind > 0.8 ? 'bed' : 'stone';
-    let t = ramp === 'bed' ? 1.2 : 2 + Math.floor(hash(bed, 2, 347) * 3) * 0.75;
-    if (plain) return [ramp, t];
-    if (f * wide > wide - 0.32) return ['stone', 0];                     // its ledge, in shadow
-    if (f * wide < 0.3) return [ramp, t + 1];                           // the next one's edge, in the sun
-    const block = 2.5 + hash(bed, 3, 348) * 5, k = Math.floor(along / block + hash(bed, 4, 349));
-    if (hash(k, bed, 352) > 0.55 && along / block + hash(bed, 4, 349) - k < 0.2 / block) return ['stone', 1];
-    t += hash(k, bed, 350) > 0.7 ? -0.5 : 0;
-    const c = hash(i, j, 351);
-    return [ramp, c < 0.05 ? t - 1 : Math.round(t)];
-  },
-  /** Broken blocks: rubble and bare red ground, the rock itself standing on it (`plant`). */
-  blocks(x, y, i, j, plain) {
-    const s = swell(x, y, 7);
-    let t = 2 + (s > 0.4 ? 1 : 0);
-    if (plain) return ['stone', t];
-    const c = hash(i >> 1, j >> 1, 361);
-    return ['stone', c > 0.93 ? t + 1.6 : c < 0.09 ? t - 1.4 : t];
-  },
-};
+/** The rubble and bare red ground among an outcrop's blocks, which stand on it (`plant`): the tone at (x, y), (i, j) on the art grid; `plain` without its finest marks. */
+function rubble(x, y, i, j, plain) {
+  const t = 2 + (swell(x, y, 7) > 0.4 ? 1 : 0);
+  if (plain) return t;
+  const c = hash(i >> 1, j >> 1, 361);
+  return c > 0.93 ? t + 1.6 : c < 0.09 ? t - 1.4 : t;
+}
 
 /** How far a point lies inside the edge of an outcrop, in units (below 0 outside it), where the rock stands clear of the water. */
-const edgeOf = (survey, ch, reach) => (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, survey.rocky(x, y) * reach * 0.42 + (coarse(x, y, 1.6, 371) - 0.5) * 1.4);
+const edgeOf = (survey, ch, reach) => (x, y) => Math.min((ch.at(x, y) - 0.01) * 14, survey.lie.rocky(x, y) * reach * 0.42 + (coarse(x, y, 1.6, 371) - 0.5) * 1.4);
 
-/** Every outcrop on the chart, each painted into a picture of its own, and a plainer one at half the art's pixels for further out. */
-function areas(survey, ch) {
-  const B = survey.bounds, paint = ROCKS[survey.recipe.rock ?? 'slick'];
+/**
+ * Every outcrop in the box `B` of the chart, each a picture of its own, and a plainer one at half the art's pixels for
+ * further out. There are many along a coast, so each is painted (`paint`) with the ground about it, not at once; its
+ * picture is cut down to the rock there is, as much of an outcrop may lie under water.
+ */
+function areas(survey, ch, B) {
   return survey.recipe.outcrops.filter((o) => o.x > B.minX - 20 && o.x < B.maxX + 20 && o.y > B.minY - 20 && o.y < B.maxY + 20).map((o) => {
-    const M = o.rx * 1.35, x0 = o.x - M, y0 = o.y - M, w = Math.ceil(2 * M * U), h = w;
-    const edge = edgeOf(survey, ch, o.ry);
-    const fill = (nw, nh, k, plain) => {
+    const M = o.rx * 1.35, edge = edgeOf(survey, ch, o.ry);
+    // The box its rock fills, felt for a unit at a time (its edge wanders less than that between).
+    let ax = Infinity, ay = Infinity, bx = -Infinity, by = -Infinity;
+    for (let y = o.y - M; y <= o.y + M; y++) for (let x = o.x - M; x <= o.x + M; x++) {
+      if (edge(x, y) <= -0.7) continue;
+      ax = Math.min(ax, x - 1); bx = Math.max(bx, x + 1); ay = Math.min(ay, y - 1); by = Math.max(by, y + 1);
+    }
+    if (ax > bx) return null; // wholly under water
+    const x0 = ax, y0 = ay, w = 2 * Math.ceil(((bx - ax) * U) / 2), h = 2 * Math.ceil(((by - ay) * U) / 2);
+    const fill = async (nw, nh, k, plain, pace) => {
       const sp = new Sprite(nw, nh, 0, 0);
-      for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) {
-        const x = x0 + ((i + 0.5) * k) / U, y = y0 + ((j + 0.5) * k) / U;
-        if (edge(x, y) <= 0) continue;
-        const [ramp, t] = paint(x, y, i, j, plain);
-        sp.set(i, j, ramp, dither(Math.max(0, t), i, j));
+      for (let j = 0; j < nh; j++) {
+        for (let i = 0; i < nw; i++) {
+          const x = x0 + ((i + 0.5) * k) / U, y = y0 + ((j + 0.5) * k) / U;
+          if (edge(x, y) > 0) sp.set(i, j, 'stone', dither(Math.max(0, rubble(x, y, i, j, plain)), i, j));
+        }
+        await pace();
       }
       return sp.done().cv;
     };
-    return { cv: fill(w, h, 1, false), plain: fill(Math.ceil(w / 2), Math.ceil(h / 2), 2, true), x0, y0, w, h, edge, cx: o.x, cy: o.y, r: M };
-  });
+    const area = { cv: null, plain: null, x0, y0, w, h, edge, cx: o.x, cy: o.y, r: M };
+    area.paint = async (pace) => {
+      area.cv = await fill(w, h, 1, false, pace);
+      area.plain = await fill(w / 2, h / 2, 2, true, pace);
+    };
+    return area;
+  }).filter(Boolean);
 }
 
 // ---------------------------------------------------------------- the sand
-/** How the dunes tell on the sand's tone at a point: up on the side toward the wind and the sun, down in the lee. */
-export const DUNES = {
-  /** Long low ridges lying across the wind, winding and forking, in patches. */
-  ridges(x, y) {
-    const here = smooth(0.42, 0.56, fbm(x / 120, y / 120, 381, 2));
-    if (!here) return 0;
-    const f0 = (x * 0.5 + y * 0.87 + (fbm(x / 62, y / 62, 382, 3) - 0.5) * 46) / 19, f = f0 - Math.floor(f0);
-    return here * (f < 0.62 ? 0.15 + f * 1.3 : f < 0.74 ? -1.7 : -1.7 + (f - 0.74) * 6.8);
-  },
-  /** Crescents standing apart on the flat, horns down the wind, each with a steep dark face in its hollow. */
-  crescents(x, y) {
-    const cell = 46, wx = x + (fbm(x / 20, y / 20, 383, 2) - 0.5) * 9, wy = y + (fbm(x / 20, y / 20, 384, 2) - 0.5) * 9;
-    let out = 0;
-    for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) {
-      const i = Math.floor(wx / cell) + p, j = Math.floor(wy / cell) + q;
-      if (hash(i, j, 385) > 0.62) continue;
-      const R = 9 + hash(i, j, 386) * 11, cx = (i + 0.2 + hash(i, j, 387) * 0.6) * cell, cy = (j + 0.2 + hash(i, j, 388) * 0.6) * cell;
-      // `a` down the wind (away from the sun), `b` across it.
-      const a = -((wx - cx) * SX + (wy - cy) * SY) / R, b = ((wx - cx) * SY - (wy - cy) * SX) / R;
-      const back = 1 - Math.sqrt(a * a * 1.25 + b * b), hollow = 1 - Math.sqrt((a - 0.72) ** 2 * 1.3 + b * b * 1.35);
-      if (back <= 0) continue;
-      if (hollow <= 0) out = Math.max(out, 0.35 + smooth(0, 0.3, back) * 0.95);
-      else out = hollow < 0.34 ? -1.9 : -1.9 * (1 - smooth(0.34, 0.8, hollow));
-    }
-    return out;
-  },
-};
+/**
+ * How the dunes tell on the sand's tone at a point: long low ridges lying across the wind, winding and forking, in patches,
+ * up on the side toward the wind and the sun and down in the lee.
+ */
+export function dunes(x, y) {
+  const here = smooth(0.42, 0.56, fbm(x / 120, y / 120, 381, 2));
+  if (!here) return 0;
+  const f0 = (x * 0.5 + y * 0.87 + (fbm(x / 62, y / 62, 382, 3) - 0.5) * 46) / 19, f = f0 - Math.floor(f0);
+  return here * (f < 0.62 ? 0.15 + f * 1.3 : f < 0.74 ? -1.7 : -1.7 + (f - 0.74) * 6.8);
+}
 
 /** How far a point lies from the middle of an oasis, by its ragged edges: under 9 is its pool, to 24 its green. */
 const fromPool = (O, x, y) => Math.hypot(x - O.x, (y - O.y) * 1.25) + (fbm(x / 9, y / 9, O.seed, 3) - 0.5) * 15;
@@ -244,7 +207,7 @@ function land({ survey, ch, areas }, x, y, h) {
   const beach = band('sand', h < 0.035 ? 2.6 : 3.8 + l * 0.3 + (fbm(x / 14, y / 14, 53, 2) - 0.5) * 0.9);
   if (h < TOP - 0.02) return beach;
   // Bare rock, soft: what's seen of it far out, kept under the crisp picture's edge.
-  if (onRock(areas, x, y, -1)) return band((r.rock === 'beds' && fbm(x / 30, y / 6, 391, 2) > 0.6) ? 'bed' : 'stone', r.rock === 'blocks' ? 2 : 2.8 + clamp(swell(x, y), -1, 1) * 0.7);
+  if (onRock(areas, x, y, -1)) return band('stone', 2);
   const O = r.oasis;
   if (O) {
     const d = fromPool(O, x, y);
@@ -253,22 +216,22 @@ function land({ survey, ch, areas }, x, y, h) {
     if (d < 24) return band('grass', 2.7 + (fbm(x / 7, y / 7, O.seed + 1, 2) - 0.5) * 2 - smooth(17, 24, d) * 0.4);
   }
   let t = 3 + (fbm(x / 70, y / 55, 392, 2) - 0.5) * 2.2 + (fbm(x / 13, y / 13, 393, 2) - 0.5) * 0.5;
-  const g = survey.gully(x, y);
+  const g = survey.lie.gully(x, y);
   if (g > -0.6) {
     // The bank toward the sun lies in its own shade, the far one in the light; between them a pale bed of silt.
-    const side = survey.gully(x + SX * 1.5, y + SY * 1.5) - survey.gully(x - SX * 1.5, y - SY * 1.5);
+    const side = survey.lie.gully(x + SX * 1.5, y + SY * 1.5) - survey.lie.gully(x - SX * 1.5, y - SY * 1.5);
     if (g > 0.3) return band('bed', 1.6 + (fbm(x / 3, y / 9, 394, 2) - 0.5) * 2.4);
     if (g > 0) return band('desert', 2.4 + clamp(side * 9, -2.2, 2.4));
   }
-  t += (DUNES[r.sandy ?? 'ridges'])(x, y) * smooth(0.1, 0.14, h) * smooth(0, 3, -g);
+  t += dunes(x, y) * smooth(0.1, 0.14, h) * smooth(0, 3, -g);
   return mix(beach, band('desert', t), smooth(TOP - 0.005, TOP + 0.02, h + (fbm(x / 5, y / 5, 65, 2) - 0.5) * 0.03));
 }
 
-/** What stands on it: the blocks of an outcrop if it's broken, the clumps of palms with their scrub, the oasis, and thin scrub along the gullies. */
+/** What stands on it: the blocks of its outcrops, the clumps of palms with their scrub, the oasis, and thin scrub along the gullies. */
 function plant({ survey, ch, areas, sprites: { dates, scrub, reeds, blocks } }, put) {
   const r = survey.recipe, B = survey.bounds;
   const dry = (x, y, by = 1.5) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY && ch.at(x, y) > TOP && !onRock(areas, x, y, by, 4);
-  if (r.rock === 'blocks') survey.scatter(3.6, r.dunes, (x, y, f, n) => {
+  survey.scatter(3.6, r.dunes, (x, y, f, n) => {
     const a = areas.find((k) => Math.hypot(x - k.cx, y - k.cy) < k.r && k.edge(x, y) > 0.6);
     if (!a) return;
     // In heaps, the biggest in the thick of each, with small ones lying about between.
@@ -291,7 +254,7 @@ function plant({ survey, ch, areas, sprites: { dates, scrub, reeds, blocks } }, 
     for (let k = 100; k < 150; k++) { const [x, y] = spot(O, k, 24); const d = off(x, y); if (d > 10.5 && dry(x, y)) put(x, y, d < 15 ? reeds[k % 4] : scrub[k % scrub.length]); }
   }
   survey.scatter(9, r.paint.scrub, (x, y, f, n) => {
-    const g = survey.gully(x, y);
+    const g = survey.lie.gully(x, y);
     if (dry(x, y) && !(r.oasis && fromPool(r.oasis, x, y) < 11) && f < (g > -1.6 && g < 0.2 ? 0.4 : 0.035)) put(x, y, scrub[n % scrub.length]);
   });
 }
@@ -310,11 +273,12 @@ function tuft({ survey, areas }, x, y, h, r) {
   const O = survey.recipe.oasis;
   if (O && Math.hypot(x - O.x, y - O.y) < 30) return null;
   if (onRock(areas, x, y, 6, 10)) return r > 0.93 ? STONE : r > 0.85 ? PEBBLE : null;
-  const g = survey.gully(x, y);
+  const g = survey.lie.gully(x, y);
   if (g > 0) return g < 0.45 ? (r > 0.9 ? STONE : PEBBLE) : r > 0.95 ? STONE : r > 0.88 ? PEBBLE : null;
   if (r > 0.996) return DRY;
   if (r > 0.993) return STONE;
   return fbm(x / 24, y / 24, 396, 2) > 0.47 && r > 0.86 ? (r > 0.95 ? LONG : RIPPLE) : null;
 }
 
-LOOKS.desert = { sprites, areas, plant, land, tuft };
+/** The desert's look, as `LOOKS` has them. */
+export const desert = { sprites, areas, plant, land, tuft };

@@ -42,7 +42,7 @@ export const DAY = Object.freeze({
   felds: ['#a8766a', '#c99484', '#e0b2a0'],                                   // its pink feldspar
   lichen:['#8f7a4a', '#ad9658', '#c6b06c'],                                   // lichen on it
   reef:  ['#2c2838', '#47405a', '#665e78', '#8a829a', '#b0a9bc', '#d6d1de'],  // the rocks in the sea
-  // A desert coast's (on trial till the owner passes it).
+  // A desert coast's.
   desert:['#8f5b32', '#b57a45', '#cd9758', '#dcac6a', '#e8c07f', '#f3d59c'],  // ochre sand, wind-blown
   stone: ['#4a2527', '#713830', '#975039', '#b96e4b', '#d38e63', '#e9b487'],  // red-brown sandstone
   bed:   ['#b98d62', '#d3ab7c', '#e8c99c'],                                   // the pale beds in it

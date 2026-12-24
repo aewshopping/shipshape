@@ -1130,6 +1130,8 @@ export const TERRAIN = Object.freeze({
   sand: 0.2,            // ...and on the solid ground behind the beach (the sand itself only holds her: `GROUND`)
   beach: 1.2,           // units: how high the beach stands over the water, for shot (a ball skims over it)...
   wood: 9,              // ...and the jungle and the high ground behind it, the trees' height (it stops a ball)
+  crag: 9,              // ...and a desert's outcrops of bare rock, whose blocks stand about as high (its sand is all as low as a beach)
+  stoneFoot: 0.3,       // how far out from such an outcrop the bottom is rock: a share of its breadth, near enough
   woodFrom: 0.15,       // the chart's height where the jungle begins behind the beach
   grassFrom: 0.1,       // ...and where the sand gives way to grass (a ball there throws up earth, not sand), solid to a hull
   skerryFoot: 2.5,      // a skerry's foot: the rock shelving round it, out to this many times its size, is a rock bottom

@@ -39,8 +39,8 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `chart.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `chart.js`, `coast.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -749,12 +749,12 @@ code is expected to match it.
   The first two are tiles painted once at first need (`paintLie`, `paintSwell`, about 0.1 s on a desktop) and laid
   over the screen as repeating patterns, stretched and blended (they are the one part of the map drawn smooth
   rather than as pixel art), so they cost three fills a frame.
-* **Terrain.** To make a new map, or a new type of terrain for one, follow `PLANS/map-types.md`; `node lab/chart-check.mjs` proves every map's charts and `node lab/map-snap.cjs <kind> <code> <file.png>` takes a map's picture. How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
+* **Terrain.** To make a new map, or a new type of terrain for one, follow `PLANS/map-types.md`; `node lab/chart-check.mjs` proves every map's charts `node lab/surf-check.cjs` proves no mark of its surf lies on land or over anything standing, and `node lab/map-snap.cjs <kind> <code> <file.png>` takes a map's picture. How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
   water over the land, rock, performance, and what the owner turned down) is in `TERRAIN.md`: read it before drawing
   any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`. Land never hides a
   ship: every ship afloat is always seen, and land only stops shot and hulls. The land
   (`settings.terrain`) comes from its **chart code** (`game.chartCode`, `settings.chart`) read as a kind of map
-  (`game.chartKind`, `KINDS`: one `island`, or a sea of `islands`; `recipesOf(code, kind)`, one recipe an island).
+  (`game.chartKind`, `KINDS`: one `island`, a sea of `islands`, or a mainland, `desert`, the Barbary Coast; `recipesOf(code, kind)`, one recipe an island).
   One island's recipe is `recipeOf(code)`; a sea of them has three to five and three to five islets besides
   (`ISLES`, their numbers from the `isles` stream), each made by the same `islandRecipe` in a smaller form (`FORMS.isle`,
   `FORMS.islet`) from streams of its own (`isle1:shape`..., `islet1:shape`...),
@@ -770,6 +770,11 @@ code is expected to match it.
   `placeShoals`) and the wind (`windOf`, its own stream),
   so it's the same battle to fight again. Batteries ashore, when they come, are forces, not terrain: never part of the
   recipe or the code (`PLANS/terrain.md`).
+  **A mainland** (`coast.js`): `coastRecipe(code)` makes a shore from the map's west edge to its east (bays between points, `layBays`; `spits` with lagoons; `outcrops`, `stacks`,
+  `gullies`, clumps and an oasis, each from a `desert:` stream), `Lie` gives its height at a point (by its distance from the waterline, `far`) and where it's bare rock (`rocky`), and the
+  ordinary `Survey` reads it (`survey.lie`, null for an island; `stony`). `placeCoast` lays it south of every zone, always to the map's south edge, so there's no escape that way.
+  Its sand is all as low as a beach to shot; only `stony` ground stands up (`TERRAIN.crag`), and rock at the water's edge holes a hull (`bottom`, `touches`). Neutrals lie to seaward.
+  `buildMap` paints it a square at a time (`SQUARE`, `ready`), nearest the glass first, only to `BEYOND` past the map's edge, and mirrored beyond that (`runOn`). `lab/desert.html` shows its pieces close up.
   `CLASSIC` is the first island as a recipe (`surveyOf()` with no code), kept to prove changes leave it bit for bit
   the same. The island is two things. **The rules' island** (`chart.js`, `TERRAIN` in `config.js`): a `Survey`
   (`surveysOf(code, kind)`, a list, the last two charts kept; `surveyOf(code)` the one island's) holds its heights (`chart`, a grid every unit, 20 to 90 ms), its rocks
@@ -822,7 +827,7 @@ code is expected to match it.
   `sailToEdge`. Boats pull round
   it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch or ground (`setPlan`'s `land`).
   **The painted island** is `land.js` (what differs from one kind of coast to another, its trees, bare rock, ground and small things, is a look in `LOOKS`,
-  named by the recipe's `look`; none is the tropics; a new one is shown to the owner close up and passed before it's built, `PLANS/map-types.md`, step 4; the desert's is on trial in `lab/desert.js`): each island made from its survey at first need (`buildMap`, a step at a
+  named by the recipe's `look`; none is the tropics; a new one is shown to the owner close up and passed before it's built, `PLANS/map-types.md`, step 4; the desert's is `desert.js`): each island made from its survey at first need (`buildMap`, a step at a
   time between frames, one island at a time, the nearest to the view first, `makeNext`; kept by the survey's `key` while in play, `keepOnly`; `onRelight` drops them; a `Land` draws
   one island or a sea of them, its `isles`, and their tiles share one `pool`, `TILES_KEPT` for all of them together;
   the trees and rocks, `spritesOf`, are painted once a light for every island), and drawn over the sea through a camera shifted into its
@@ -1004,6 +1009,8 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      AI grounds in about 1 duel in 60, and a plan costs it about twice what it does with fewer shoals (12 ms a ship at most on
      average). On the Shoals map, with a shoal between the zones, about 1 frigate duel in 6 is undecided after 60 turns
      (1 in 10 in deep water in the same harness), battered ships still at it, none lying idle;
+   * off the Barbary Coast (frigates, AI against AI, a chart a battle): about 27 turns (21 to 33 in lots of 14), about 1 in 30 undecided after 60, neither
+     side favoured, a ship aground in about 1 duel in 20 and none ashore on rock; planning and a sim step cost what they do among islands;
    * fire (frigate as built, no enemy): 40 hands put out one burning square in under a turn, three in about 2 and six in
      about 5 (losing 15% of the deck); 20 hands against three take 9 and lose about 30%; 12 against three lose about 70%, and
      8 blow up about 1 time in 3. Ten carpenters relay about 3 squares a second. Ordered burnt, every

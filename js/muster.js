@@ -16,6 +16,7 @@ export const LANDS = {
   shoals: ['Shoals', 'Open sea, with sandbanks to avoid.'],
   island: ['Island', 'An island off the battle, and shoals.'],
   islands: ['Islands', 'A sea of small islands, and shoals.'],
+  desert: ['Barbary Coast', 'A desert shore to the south, and shoals.'],
   deep: ['Deep sea', 'Nothing but water.'],
 };
 

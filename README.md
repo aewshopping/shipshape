@@ -138,10 +138,11 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   round that side. Choose **Shoals** (open sea with them), **Island**, a tropic island lying off the
   battle, beside the two fleets and clear of where they deploy (a reef and shallows, a beach, palms, jungle and
   granite heights), **Islands**, a sea of six to ten smaller ones about the battle with open water between
-  them, or **Deep sea**, nothing but water. The map is made from its **chart**, a number
+  them, **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
+  escape that way), or **Deep sea**, nothing but water. The map is made from its **chart**, a number
   shown below it: the same chart always gives the same land, shoals, rocks and field (where they lie and the bearing
-  the fleets meet on), and, with a wind, the same wind. A number is a different map as shoals, an island and
-  islands, though much the same shoals lie in each. A new chart is drawn for each battle; type one (the report names
+  the fleets meet on), and, with a wind, the same wind. A number is a different map as shoals, an island,
+  islands and a coast, though much the same shoals lie in each. A new chart is drawn for each battle; type one (the report names
   each battle's) to fight on it again, or tap the die for another. See **The island** below.
 
 ### Ships
@@ -474,7 +475,7 @@ a flag in her side's colours over her.
 
 ### The island
 
-Everything here holds for each of a sea of islands alike. Land never hides a ship: you always see every ship
+Everything here holds for each of a sea of islands, and for the Barbary Coast, alike. Land never hides a ship: you always see every ship
 afloat, wherever she lies.
 
 * **The shore holds, the skerries are solid.** A ship that runs up onto the dry sand sticks fast in it; none goes past
@@ -503,7 +504,8 @@ afloat, wherever she lies.
 * **Shot.** A ball that comes lower than whatever stands there strikes it: the beach (just over a unit high), a
   rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
   the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
-  the enemy.
+  the enemy. The Barbary Coast's sand and dunes are all as low as a beach, palms or no: only its red rock stops shot,
+  so ships can fire across a spit or a headland of sand. Rock at the water's edge holes a ship that runs onto it.
 * The computer's captains keep off the island and out of water too shallow for them, know it stops shot, find their
   way round it to reach you, and work off the bottom when they touch it.
 
@@ -666,12 +668,14 @@ All code is plain ES modules in `js/`:
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
 | `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |
+| `coast.js` | A mainland shore: the recipe a chart makes for it, and where it lies |
 | `chart.js` | The island, or a sea of islands, as the rules know it: heights and depths, rocks and sea room, where each lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
+| `desert.js` | The desert coast's look: dunes, gullies, red sandstone, date palms, oases |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
@@ -699,4 +703,4 @@ Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `co
 
 ## Version 1 scope
 
-One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle or a sea of islands about it (no tides yet).
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle, a sea of islands about it, or a desert coast to the south (no tides yet).

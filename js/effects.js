@@ -72,11 +72,15 @@ function tint() {
     sand: [[R.beach[2], R.beach[1]], [R.beach[1], R.beach[0]], [R.beach[4], R.beach[3]]],
     wood: [[R.jungle[4], R.jungle[3]], [R.beach[1], R.beach[0]], [R.turf[3], R.turf[2]]],
     rock: [[R.reef[4], R.reef[3]], [R.reef[3], R.reef[2]], [R.reef[2], R.reef[1]]],
+    desert: [[R.desert[3], R.desert[2]], [R.desert[2], R.desert[1]], [R.desert[5], R.desert[4]]],
+    sandstone: [[R.stone[4], R.stone[3]], [R.stone[3], R.stone[2]], [R.stone[2], R.stone[1]]],
   };
   DUST = {
     sand: [R.beach[4], R.beach[3], R.beach[2], R.beach[2], R.beach[1]],
     wood: [R.beach[2], R.beach[1], R.beach[1], R.beach[0], R.jungle[1]],
     rock: [R.reef[5], R.reef[4], R.reef[4], R.reef[3], R.reef[2]],
+    desert: [R.desert[5], R.desert[4], R.desert[4], R.desert[3], R.desert[2]],
+    sandstone: [R.stone[4], R.stone[4], R.stone[3], R.stone[3], R.stone[2]],
   };
 }
 tint();
@@ -364,7 +368,7 @@ export class Effects {
     const hitLike = { x: e.x, y: e.y, h: 2, vx: 0, vy: 0 };
     if (e.ground === 'rock') {
       this.hit(hitLike);
-      this.landHit({ ...hitLike, ground: 'rock', h: 1 });
+      this.landHit({ ...hitLike, ground: e.stone ?? 'rock', h: 1 });
     } else {
       this.landHit({ ...hitLike, ground: e.ground, h: 0.5 });
     }

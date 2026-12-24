@@ -792,6 +792,8 @@ export class Game {
     if (neutrals.length) {
       const side = (this.chartCode != null ? streamOf(this.chartCode, 'neutral')() : Math.random()) < 0.5 ? 1 : -1;
       this.zones.neutral = neutralZone(this.zones, neutrals, side);
+      // Off a mainland they lie to seaward, north of the fleets, never between them and the shore.
+      if (this.chartKind === 'desert' && this.zones.neutral.y > 0) this.zones.neutral = neutralZone(this.zones, neutrals, -side);
       layDefault(neutrals, this.zones.neutral);
       this.ships.push(...neutrals);
     }
@@ -1205,6 +1207,8 @@ export class Game {
     if (x0 > 0 && x0 < w) labels.push([x0 + 34, midY]);
     if (x1 > 0 && x1 < w) labels.push([x1 - 34, midY]);
     for (const [x, y] of labels) {
+      const at = cam.toWorld(x, y);
+      if (this.island?.height(at.x, at.y) > 0) continue; // dry land: no way off the map here
       ctx.strokeStyle = 'rgba(8, 24, 40, 0.85)';
       ctx.strokeText('Escape', x, y);
       ctx.fillStyle = 'rgba(236, 244, 250, 0.95)';

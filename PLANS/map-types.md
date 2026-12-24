@@ -55,6 +55,10 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Beach | Pale dry sand, palms along its top | Holds her, hurt only if she struck hard | Skimmed over |
 | Jungle and grass | Trees, bushes, turf | Solid: nothing gets past the beach | Stopped, to the trees' height |
 | Granite heights | A flat patch of bare pink-grey rock, one an island | Never reached | The same as the jungle |
+| Desert | Ochre sand in long ridges of dunes, behind a pale beach; dry gullies, date palms, scrub and an oasis, all only for show | As the jungle: nothing gets past the beach | Skimmed over, however far inland |
+| Sandstone outcrop | A patch of red-brown rubble with broken blocks standing on it, on the shore or inland | A wall that holes her; rock about its foot | Stopped, to 9 units |
+| Sandstone stack | A block of it standing in the sea, with smaller ones awash | As a skerry, and as rocks awash | As they do |
+| Spit and lagoon | A long bar of dry sand off a point, with pale shallows behind it | The spit as a beach; the lagoon holds all but the shallowest ships | Skimmed over |
 
 **The maps we have:**
 
@@ -63,9 +67,11 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Shoals | `shoals` | Banks and bars all over, with their reefs and rocks; nearly always one between the fleets |
 | Island | `island` | One large island beside the fleets, with cays; half the shoals |
 | Islands | `islands` | Several small islands and islets all about; half the shoals |
+| Barbary Coast | `desert` | A desert mainland all along the south, a quarter to a third of the map: bays, points of sandstone or sand, spits; half the shoals |
 | Deep sea | `deep` | Nothing, and no chart |
 
-**None has a mainland shore.** All four sides of every map are open sea, though an island or a shoal may lie across one. A shore is the row **A coast** in section 2's table.
+**Only the Barbary Coast has a mainland shore.** All four sides of the rest are open sea, though an island or a shoal may lie across one. A shore is made in `coast.js`: a coast is a
+`Survey` like an island, whose heights come from its own `Lie`, and it's laid by `placeCoast` clear of the fleets, wherever they lie.
 
 What each part of a piece of land drives:
 
@@ -102,7 +108,7 @@ it all in one go, as the brief below.
 | **Layout** | What lies between the fleets, beside them and behind them |
 | | What stays the same on every chart, and what the code may change |
 | | Whether it's as fair to one side as to the other (it should be, unless the owner says so) |
-| **Shore** | Whether it has a mainland shore, or only open sea and islands. None of the maps we have has one |
+| **Shore** | Whether it has a mainland shore, or only open sea and islands. The Barbary Coast is the one map that has |
 | | Which sides of the map it covers (one, two facing each other, two that meet, three as a bay), and how far in it comes |
 | | Whether it lies on a set side of the map, or a set way to the fleets (behind one, beside both), which turn with the code |
 | | Which sides are left open: a ship escapes only off an edge with sea at it, so each fleet needs a way to one |
@@ -180,7 +186,7 @@ Start once the owner has answered what you had to ask (section 2).
    For now build it from terrain we have, whatever it will be in the end.
 3. **Lay it, and show the owner two or three layouts, before any fine work.** Make them really different, on the same few codes, and send
    the whole-map picture of each (`node lab/map-snap.cjs <kind> <code> <file.png>`). Ask which, and what to change.
-   `lab/coasts.html` did this for a desert coast: three recipes on one code, with a button to roll another. Then:
+   A page in `lab/` did this for the Barbary Coast, taken down once it was built: three recipes on one code, with a button to roll another. Then:
    * lay everything from the zones, which way they face included, so the fleets lie where the brief says on every chart (`placeIsland` does);
    * every ship must have a way through but round a piece on the map's edge. Keep land clear of the zones, or of the ships in them, as `placeIsles` and `placeShoals` do;
    * a piece that finds no room is left out, never forced in. If the map is nothing without it, lay it first.
@@ -192,7 +198,7 @@ Start once the owner has answered what you had to ask (section 2).
    * **Zoomed in, a picture to a piece**: at the usual framing and closer, with a ship beside it wherever one could lie. Not only as specks on a map of the whole.
    * **Two or three really different ways** for the piece that matters most or that you're least sure of; one good one will do for the rest. Say which you'd choose, and why.
    * **Drawn by the game's own painter**, so what's passed is what's built. Write it as a look of its own (step 7) in a file in `lab/`, from a recipe in `lab/`, and
-     leave the game's maps as they are. `lab/desert.js` and `lab/desert.html` did this for a desert coast (`node lab/snap.cjs "desert.html?set=rock" rock.png 1950`).
+     leave the game's maps as they are. `lab/desert.html` does this for the Barbary Coast (`node lab/snap.cjs "desert.html?set=rock" rock.png 1950`).
    * Look at every picture yourself first, against `TERRAIN.md` and the visual checks in section 5, and put right what's wrong. Look at it by night too.
    * **Ask about each piece by name**, and build only with those that are passed. Change what's turned down and show it again, or leave it out, and note why in section 7.
 5. **Write any new recipes in `chart.js`.** Start from the maker nearest it: `islandRecipe` for land, `shoalRecipe` for what lies under water.
@@ -250,8 +256,12 @@ With no new terrain types on it, go on from here to step 8.
   or pieces of the land go missing, or the check of a channel passes when it's blocked.
 * **A recipe must have every field**, used or not: a missing `paint` seed or `awash` gives a map of nonsense. No rocks is `count: 0` for the
   skerries and a `coral` of 2 for both.
-* **Everything high is jungle.** `top()` and `ground()` go by height alone: any land above `TERRAIN.woodFrom` stops shot at the trees'
-  height and throws up leaves. Bare land, a marsh or a village needs an answer of its own.
+* **Everything high is jungle, but on a coast.** `top()` and `ground()` go by height alone for an island: any land above `TERRAIN.woodFrom` stops shot at the trees'
+  height and throws up leaves. A coast stops it only where its `Lie` says it's `rocky`. A marsh or a village needs an answer of its own.
+* **The water's marks aren't drawn where they're kept.** The surf runs in and out up to two units from its point, and a ripple is seven pixels long, so a
+  point that's clear of a rock says nothing of the mark. Ask the very pixel it's drawn on, all through its swing (`wetAt` and `SURF` in `buildMap`). A ring round a
+  rock must be asked too: half of it may lie on a beach. Anything new drawn live over the tiles is the same, and only `surf-check` sees it: a picture shows one moment.
+* **Land past the map's edge is seen**, under the wash. An island may just stop. A shore can't, so its ground is mirrored past the end of what's painted (`runOn`).
 * **Any rock that isn't `awash` is drawn as a skerry**, and is a wall. A new `kind` needs its sprite in `buildMap` and its place in `bottom()`.
 * **The chart's highest ground becomes granite** if it's high enough (`mountainSite`, `cragAt`) in the tropics: one patch an island. Another look has its own `areas`.
 * **Water ramps are darkened for night by name** (`DIM` in `palette.js`). A new one that isn't listed there glows.
@@ -265,6 +275,7 @@ With no new terrain types on it, go on from here to step 8.
 | How far one chart may span | `SPAN_MAX`, `chart.js` | The land is longer than the largest island: charting costs time by its area |
 | The land an island may have | `LAND`, `FORMS`, `chart.js` | It's a different size: give it a form of its own |
 | The open sea begins at one depth | `OPEN`, `chart.js` | Something must be seen or felt deeper than the deepest ship draws |
+| A mainland is far bigger than an island | `SQUARE`, `BEYOND`, `land.js` | Its ground and its rocks are painted a square at a time, nearest the glass first, and only as far as the map's edge. Anything slow to paint must go in one of those jobs, or the phone stalls |
 | The painted tiles, shared by all the land in sight | `TILES_KEPT`, `land.js` | There's much more land than now: a phone allows little canvas |
 | Milliseconds a frame for painting tiles | `PAINT_MS`, `land.js` | Its picture is slow to stamp: it fills in late as the glass moves |
 
@@ -288,6 +299,7 @@ Every new map, or change to one, goes through all of these; one with no new terr
 can't (steps 13 and 15). The mark says where to look.
 
 * ***chart***: `node lab/chart-check.mjs <kind>` decides it, over a dozen codes in a few seconds. Then once with `--codes=60`, and once with `--ships=16`.
+* ***surf***: `node lab/surf-check.cjs <kind>` decides it: it looks for every mark of moving water where it's really drawn, all through its swing. Once with `--codes=6`.
 * ***picture***: judge it by eye on `node lab/map-snap.cjs <kind> <code> <file.png>`: the whole map, and one piece of its land (`--piece=<n>`) at each step of the glass, from
   the game itself. Again with `--night`, and with `--page` as a player sees it on a phone. Never judge by one code.
 * ***script***: `node lab/ship-check.mjs`, whose B18 checks every hull against banks of its own and the first island (`surveyOf()`). To
@@ -333,10 +345,14 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 | V8 | † Its materials keep to their own ramps and meet cleanly, with no muddy mixing, half-transparent pixels or outlines | picture |
 | V9 | † It's lit from the upper left; shadows fall down and to the right, in the shape of what throws them | picture |
 | V10 | † Things stand to scale by a sailor and a frigate, and only things that stand up are tilted | picture, game |
-| V11 | † No line of surf, ripple or foam runs over a rock or anything standing | picture |
+| V11 | The water's marks (surf, breakers, ripples, the foam round a rock) pass behind every rock, tree and block, and never over one | surf, then picture close in |
 | V12 | † By night it's moonlit with the rest, the water dark enough for ships to stand out | picture |
 | V13 | Ships, their shadows, the course ring, the arcs and the gold line all show clearly over it | game |
 | V14 | † A ball or a hull striking it throws up its own stuff, not another's | bench, game |
+| V15 | No mark of the water lies on dry land: the foam round a rock stops where the beach begins | surf, then picture close in |
+| V16 | What stands in front hides what's behind it: look where a rock meets the shore, where two rocks touch, where a tree leans over water, and where a shadow falls across both | picture close in |
+| V17 | Whatever is drawn round a thing suits where it stands: no foam, wet edge or ripple about a rock ashore, no dust or dry stones about one in the sea | picture close in |
+| V18 | Nothing is cut off or smeared at the edge of a painted square, of the chart, or beyond the map's edge | picture, with the edge in sight |
 
 ### Behavioural
 
@@ -385,6 +401,10 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * Bare rock is flat granite, with a clean edge to the grass.
 * Batteries ashore, forts and a port's other defences are forces, not terrain, and never part of a map or its chart. The present thinking is to
   treat each as a ship that doesn't move (`PLANS/terrain.md`).
+* **The Barbary Coast** (the owner's brief): its shore unbroken along the south, with bays, headlands and some spits; the fleets on any bearing; no buildings.
+  Shot carries over all its sand, and only bare rock stops it. Passed close up: broken blocks, long ridges of dunes, date palms and scrub, the oasis, the dry gully, the spit and
+  lagoon, the stacks and low rocks.
+* Water's marks go behind whatever stands, and never on land.
 * A town is only for the look of it: no side holds it, nobody fights in it, and nothing in it is damaged.
 
 **Dropped**
@@ -394,6 +414,8 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 | Mud that holds a ship harder than sand | The owner's call: if a ship is stuck, she's stuck |
 | Raised mountains, terraces and cliffs seen from above | Never read rightly, however they were shaded (`TERRAIN.md`, section 6) |
 | Lava and beds of sandstone for the island's rock | Made, and liked less than granite. They may suit another place |
+| Smooth slickrock and tilted beds for the desert's rock, and crescent dunes | Shown beside the broken blocks and long ridges, which the owner chose |
+| A coast that's all bays, all spits, or one great cape | Shown as three recipes; the owner chose bays and headlands with some spits |
 | Heaving guns over to float off | No player could tell how many it would take, and it moved her painted line |
 | Ships stuck for good | Being aground should be a trouble, not the end of the battle |
 | A coast made as the ships sail along it | Stutters a phone |
@@ -401,7 +423,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 
 **Parked** (more in `PLANS/terrain.md`, **What's next**)
 
-* **More maps:** a coast with a lee shore, a strait, and maps in other climates, temperate or Arctic. A climate would be a map's own, unless
+* **More maps:** a strait, a coast in another climate, and maps in other climates, temperate or Arctic. A climate would be a map's own, unless
   the owner wants it as a choice beside the map: ask.
 * Fixed things such as a wreck or a beacon.
 * **Ports with towns**, each in a style of its own (Ottoman, Italian, Spanish...), which the owner wants later. This guide isn't enough for one yet. A port needs a coast

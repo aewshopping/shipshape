@@ -615,6 +615,18 @@ scenery. That brings her guns, crew, fire and orders with it. What would need an
 * the computer's captains close with any enemy as with a ship: they must learn when to stand off, and when to go round her;
 * whether a side with only a fort left is still in the fight.
 
+## A mainland shore (built: the Barbary Coast)
+
+The first map with a coast of its own (`coast.js`, `desert.js`; the owner's brief is in `PLANS/map-types.md`, section 7). What it taught:
+
+* **A shore is a line, not a swell.** Bays and points are drawn as how far south the shore lies at each place along the map, and heights
+  follow from the distance to it, measured square to the shore by a sweep. Spits, outcrops and stacks are added to that.
+* **It's laid last, south of the fleets**, whatever bearing they lie on, and nudged along by a bay if a point would come too close. Its land always
+  runs off the south edge.
+* **Ground that stops shot needn't be ground that's high.** A desert's height and its rock are two questions (`Survey.stony`).
+* **It's three times the area of the largest island**, so painting it whole stalled the page for four seconds. It's painted in squares, and only what a player can see.
+* A port can stand on it: quays and houses would be the next things its recipe lays (**Ports with towns**, in section 7 of the map guide).
+
 ## Questions for you
 
 * Which look: tropic, temperate, or both as climates?
