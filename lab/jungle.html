@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipshape lab: a jungle mainland, close up</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c2a3d; color: #f2ead6; font: 18px/1.4 system-ui, sans-serif; }
+  main { padding: 16px; display: grid; gap: 22px 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--w, 640px)), 1fr)); align-items: start; }
+  h1 { grid-column: 1 / -1; margin: 0; font-size: 28px; }
+  section { min-width: 0; }
+  h2 { margin: 0; font-size: 22px; }
+  p { margin: 0 0 8px; color: #b9c7cf; }
+  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main id="out"></main>
+<script type="module">
+// A jungle mainland, a piece at a time, close up, as the game draws it (js/jungle.js), under its roof of leaves unless `wood` says less.
+//
+//   node lab/snap.cjs "jungle.html" jungle.png 1320             (`&only=1,3` for some of them, `&wood=0.35` for sparse trees, 0.7 for some, 0.9 for woods with glades, `&night=1`, `&code=`)
+import { ART_UNIT as U } from '../js/pixels.js';
+import { Sea } from '../js/sea.js';
+import { Land, LOOKS } from '../js/land.js';
+import { Ship } from '../js/ship.js';
+import { ShipView } from '../js/shipView.js';
+import { designOf, shipOptions } from '../js/shipyard.js';
+import { layShadows } from '../js/shadows.js';
+import { bake } from '../js/sprites.js';
+import { bakeCrew } from '../js/crewArt.js';
+import { Island, Survey } from '../js/chart.js';
+import { relight } from '../js/palette.js';
+import { asMade } from '../js/atlas.js';
+import { coastRecipe as recipeOf } from '../js/coast.js';
+
+const q = new URLSearchParams(location.search), out = document.getElementById('out');
+
+/** The coast a chart code makes, in the jungle's look. */
+const coastRecipe = (code) => { return Object.assign(recipeOf(code, { ...asMade('desert'), clime: 0 }), { wood: +(q.get('wood') ?? 1) }); };
+
+/** The first chart from `from` on which `find(recipe, survey)` finds its spot, and where that is. */
+function seek(from, find) {
+  for (let code = from; code < from + 60; code++) {
+    const recipe = coastRecipe(code), { lie } = new Survey(recipe, 'seek'), at = find(recipe, lie);
+    if (at) return { code, at };
+  }
+  throw new Error('Nothing of the kind on sixty charts');
+}
+const inside = (o, m = 900) => Math.abs(o.x) < m;
+/** An outcrop at the shore with stacks off it; a bar of sand. */
+const point = (r, s) => { const o = r.outcrops.find((k) => inside(k) && k.ry > 24 && k.rx < 60 && s.height(k.x, k.y - k.ry * 1.25) < -0.06 && r.stacks.filter((t) => Math.hypot(t.x - k.x, t.y - k.y) < k.rx * 2.4).length > 1); return o && { x: o.x, y: o.y - o.ry * 0.55 }; };
+const bar = (f, down = 0) => (r) => { const b = r.spits.find((k) => k.long > 200 && k.gaps.length && k.x0 > -700 && k.x0 + k.long < 700); if (!b) return null; const x = b.x0 + (b.along(b.x0) < 0.5 ? f : 1 - f) * b.long, i = Math.round((x + 1104) / 4); return { x, y: b.line.y[i] + down }; };
+/** A length of beach with no rock near, and the thick of the jungle, `off` units inland of the waterline. */
+const plain = (off, clear) => (r, s) => {
+  const open = (x) => !r.spits.some((b) => x > b.x0 - 80 && x < b.x1 + 80);
+  for (let x = -600; x < 600; x += 30) for (let y = -300; y < 400; y += 5) {
+    if (Math.abs(s.far.at(x, y) - off) > 3 || !open(x)) continue;
+    let ok = true;
+    for (let a = -clear; a <= clear && ok; a += 15) for (let b = -clear; b <= clear && ok; b += 15) ok = s.rocky(x + a, y + b) < -0.4 && s.gully(x + a, y + b) < -2;
+    if (ok) return { x, y };
+  }
+  return null;
+};
+/** A stream where it comes out over the beach. */
+const stream = (r, s) => { for (const g of r.gullies) if (inside(g)) for (let y = -300; y < 500; y += 4) for (let x = g.x - 100; x < g.x + 100; x += 4) if (s.gully(x, y) > 0.7 && Math.abs(s.far.at(x, y) - 14) < 4 && s.rocky(x, y) < -0.6 && s.rocky(x - 40, y) < 0 && s.rocky(x + 40, y) < 0) return { x, y }; return null; };
+/** A dome of granite standing well inland. */
+const dome = (r, s) => { const o = r.outcrops.find((k) => inside(k) && k.rx > 26 && k.rx < 42 && s.far.at(k.x, k.y) > 120); return o && { x: o.x, y: o.y }; };
+
+/** What's shown: a name, a word on it, where, screen pixels to a pixel of art, and any ship by her hull, place and heading. */
+const LIST = [
+  ['1. The beach and the edge of the jungle', '', [7, plain(12, 45)], 1, ['frigate', -4, -48, 8]],
+  ['Closer', '', [7, plain(12, 45)], 2],
+  ["2. The jungle's roof of leaves", '', [7, plain(200, 45)], 1],
+  ['Closer', '', [7, plain(200, 45)], 2],
+  ['3. A stream coming down to the sea', '', [7, stream], 1],
+  ['Closer', '', [7, stream], 2],
+  ['4. Mangroves in a lagoon', '', [7, bar(0.45)], 1, ['frigate', 0, -52, 5], ['gunboat', 10, 25, 175]],
+  ['Closer', '', [7, bar(0.35, 42)], 2],
+  ['5. A granite point', '', [7, point], 1, ['frigate', -36, -48, 20]],
+  ['Closer', '', [7, point], 2],
+  ['6. A bare granite dome inland', '', [7, dome], 1],
+  ['Closer', '', [7, dome], 2],
+  ['7. Further out', '', [7, plain(70, 45)], 0.5, ['frigate', 72, -84, 40]],
+];
+
+bake(); bakeCrew();
+if (q.get('night')) relight('night');
+const set = LIST;
+const only = q.get('only');
+document.documentElement.style.setProperty('--w', `${q.get('w') ?? 400}px`);
+const W = +(q.get('size') ?? 640), H = W;
+const found = new Map();
+try {
+  for (const [name, word, [from, find], p, ...fleet] of set.filter((_, k) => !only || only.split(',').includes(String(k + 1)))) {
+    if (!found.has(find)) found.set(find, seek(+(q.get('code') ?? from), find));
+    const { code, at } = found.get(find);
+    const recipe = coastRecipe(code);
+    const span = W / (p * U) / 2 + 24;
+    const cut = { minX: Math.floor(at.x - span), minY: Math.floor(at.y - span), maxX: Math.ceil(at.x + span), maxY: Math.ceil(at.y + span) };
+    const survey = Object.assign(new Survey(recipe, `${code} ${cut.minX} ${cut.minY} ${p}`), { bounds: cut }), island = new Island({ dx: 0, dy: 0, survey });
+    const s = document.createElement('section'), h = document.createElement('h2'), cv = document.createElement('canvas');
+    h.textContent = name;
+    s.append(h, cv);
+    if (word) { const w = document.createElement('p'); w.textContent = word; h.after(w); }
+    out.append(s);
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d'), scale = p * U;
+    const cam = { x: at.x, y: at.y, scale, goal: { scale }, zoomHeld: 0, w: W, h: H, shakeX: 0, shakeY: 0, dpr: 1,
+      toScreen(x, y) { return { x: (x - this.x) * scale + W / 2, y: (y - this.y) * scale + H / 2 }; },
+      toWorld(x, y) { return { x: (x - W / 2) / scale + this.x, y: (y - H / 2) / scale + this.y }; },
+      inSight: () => true, pixel: 1 };
+    const land = new Land(island), sea = new Sea();
+    const views = fleet.map(([hull, dx, dy, deg], k) => new ShipView(new Ship({ name: hull, team: k ? 'enemy' : 'player', ...shipOptions(designOf(hull)), x: at.x + dx, y: at.y + dy, heading: (deg * Math.PI) / 180, idBase: k * 200 })));
+    const frame = () => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      sea.draw(ctx, cam, W, H, 3, 0.016);
+      ctx.imageSmoothingEnabled = false;
+      land.draw(ctx, cam, 1, 3);
+      layShadows(ctx, (g) => { for (const v of views) v.drawShadow(g, cam); });
+      for (const v of views) v.draw(ctx, cam, 3, 0.016);
+    };
+    for (let k = 0; k < 150; k++) { frame(); if (!land.busy) break; await new Promise((r) => setTimeout(r, 10)); }
+    frame();
+  }
+} catch (e) { document.body.dataset.wrong = e.stack; }
+document.body.dataset.shared = `${(LOOKS.jungle.shared() / 1e6).toFixed(1)} MB of patches and granite`;
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

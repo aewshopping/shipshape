@@ -1,10 +1,9 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
-import { paintPlank } from './titleArt.js';
-import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, COG, FULL_SCREEN, RESTART, SHOT_ICONS, WHEEL, WIND, ISLAND, DIE, windArrow } from './icons.js';
-import { HULLS } from './config.js';
-import { showShips } from './picker.js';
+import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, COG, FULL_SCREEN, RESTART, SHOT_ICONS, WHEEL, windArrow } from './icons.js';
+import { seconds } from './mapPage.js';
+import { showMuster } from './muster.js';
 import { showReport } from './report.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -14,22 +13,8 @@ const TABS_SHOWN = 4;
 
 /** What the Grapple button does, while there's no tow line for it to cast off. */
 const TARGET_TITLE = 'Choose a ship for her guns to fire on first (M)';
-const GRAPPLE_TITLE = 'Grapple: haul an enemy in reach alongside, or any ship you pick (G)';
+const GRAPPLE_TITLE = 'Grapple: haul any enemy or neutral in reach alongside, or a ship you pick (G)';
 const TOW_TITLE = 'Tow: throw a line to one of your ships (W)';
-
-/**
- * A squadron in a few words, by its kinds of ship, the commonest first: "a frigate", "2 frigates, a sloop".
- */
-export function squadronWords(designs) {
-  const count = new Map();
-  for (const d of designs) count.set(d.hull, (count.get(d.hull) ?? 0) + 1);
-  const kinds = [...count].sort((a, b) => b[1] - a[1]).map(([hull, n]) => {
-    const name = (HULLS[hull]?.name ?? hull).toLowerCase();
-    if (n === 1) return `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
-    return `${n} ${name.startsWith('ship ') ? name.replace('ship', 'ships') : `${name}s`}`;
-  });
-  return kinds.join(', ');
-}
 
 export class UI {
   constructor() {
@@ -304,9 +289,7 @@ export class UI {
     this.overlay.classList.remove('hidden', 'curtain');
     this.overlay.classList.add('start');
     document.body.classList.add('title');
-    const start = this.overlay.querySelector('#btn-start');
-    paintPlank(start.firstElementChild, 'START', 84);
-    start.addEventListener('click', onStart, { once: true });
+    this.overlay.querySelector('#btn-start').addEventListener('click', onStart, { once: true });
   }
 
   /**
@@ -335,171 +318,9 @@ export class UI {
     this.overlay.querySelector('button').addEventListener('click', onReady, { once: true });
   }
 
-  /**
-   * The shipyard, from the battle settings: a design for each of `fleet` ships a side (`ships`, changed in place;
-   * `names`, each side's ships), and `wind` whether the battle has one. `onDone(ships)` goes back.
-   */
-  showShips({ ships, names, most, wind }, onDone) {
-    showShips(this.overlay, { ships, names, most, wind }, onDone);
-  }
-
-  /**
-   * Battle settings, before the battle: one player or two (`mode`), the admirals' names, British and French
-   * (the French one the computer's in a one-player game; each commands his side's
-   * first ship, and her captain goes by his name), the ships each side brings, and any neutrals (and a
-   * way to the shipyard to choose them), and the weather: by day or by night,
-   * whether a wind blows, and what lies about the battle (`terrain`: shoals, an island, a sea of islands, or deep sea,
-   * the button turning through them), and which: its chart
-   * code (`chart`: `code`, and `kept` once the player types one; the die rolls another
-   * with `roll()`, up to `codeMax`).
-   * `onStart({ mode, names, weather, wind, terrain, chart })` sets sail; `onBack()` returns to
-   * the start screen; `onShips` (with the same) opens the shipyard.
-   */
-  showSettings({ mode, names, weather = 'day', wind = false, terrain = 'shoals', chart = { code: null, kept: false }, codeMax = 99999, roll = () => 1, ships: shipsChosen = null, nameMax }, onStart, onBack, onShips) {
-    const admiral = (team, side) => `
-        <label class="admiral ${team}">
-          <span class="pennant" aria-hidden="true"></span>
-          <span class="admiral-ship">${side}</span>
-          <input type="text" maxlength="${nameMax}" autocomplete="off" spellcheck="false" aria-label="The ${side} admiral">
-        </label>`;
-    this.overlay.innerHTML = `
-      <div class="panel settings">
-        <h2>Muster for Battle</h2>
-        <div class="mode-row" role="radiogroup" aria-label="One player or two">
-          <button id="btn-play1" class="fleet-btn mode-btn" type="button" role="radio" data-mode="one">One Player</button>
-          <button id="btn-play2" class="fleet-btn mode-btn" type="button" role="radio" data-mode="two">Two Players</button>
-        </div>
-        <section class="set-block">
-          <h3>Admirals</h3>
-          ${admiral('player', 'British')}
-          ${admiral('enemy', 'French')}
-        </section>
-        <section class="set-block">
-          <h3>Ships</h3>
-          <button class="ships-btn" type="button"><span class="ships-what"><span class="ships-side player"></span><span class="ships-side enemy"></span><span class="ships-side neutral"></span></span><span class="ships-go">Choose ›</span></button>
-        </section>
-        <section class="set-block">
-          <h3>Weather and terrain</h3>
-          <div class="soon-row">
-            <div class="light-set" role="radiogroup" aria-label="Day or night">
-            <button class="fleet-btn light-btn" type="button" role="radio" data-light="day"><span class="light-icon day" aria-hidden="true"></span>Day</button>
-            <button class="fleet-btn light-btn" type="button" role="radio" data-light="night"><span class="light-icon night" aria-hidden="true"></span>Night</button>
-            </div>
-            <button class="fleet-btn wind-btn" type="button" aria-pressed="false" title="Wind: ships under sail are slowed heading into it"><span class="wind-icon" aria-hidden="true">${WIND}</span>Wind</button>
-            <button class="fleet-btn wind-btn land-btn" type="button" aria-pressed="false"><span class="wind-icon" aria-hidden="true">${ISLAND}</span><span class="land-word">Island</span></button>
-          </div>
-          <div class="chart-row">
-            <label class="chart-code"><span class="chart-word">Island chart</span><input type="text" inputmode="numeric" maxlength="${String(codeMax).length}" autocomplete="off" spellcheck="false" placeholder="new" title="The same chart, the same land and field: fight a battle again, or give a friend the code"></label>
-            <button class="fleet-btn die-btn" type="button" title="A new chart: other land" aria-label="A new chart">${DIE}</button>
-          </div>
-        </section>
-        <div class="btn-row">
-          <button class="btn alt back" type="button">Back</button>
-          <button class="btn sail" type="button">To Battle!</button>
-        </div>
-      </div>`;
-    this.overlay.classList.remove('hidden', 'curtain', 'start');
-    this.overlay.scrollTop = 0;
-    const root = this.overlay;
-    // One player or two. The French admiral is the second player, or the computer in a one-player game: each keeps
-    // his own name, so what's typed for one is put by when the other takes his place.
-    const called = { ...names };
-    let playing = mode;
-    const french = () => (playing === 'two' ? 'enemy' : 'computer');
-    const british = root.querySelector('.admiral.player input');
-    const foe = root.querySelector('.admiral.enemy input');
-    const modeBtns = [...root.querySelectorAll('.mode-btn')];
-    const showMode = () => {
-      for (const b of modeBtns) {
-        const on = b.dataset.mode === playing;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-checked', String(on));
-      }
-      root.querySelector('.admiral.enemy .admiral-ship').textContent = playing === 'two' ? 'French' : 'French (the computer)';
-      foe.value = called[french()];
-    };
-    for (const b of modeBtns) b.addEventListener('click', () => { called[french()] = foe.value; playing = b.dataset.mode; showMode(); });
-    british.value = called.player;
-    showMode();
-    // What each side brings, on the button to the shipyard: how many ships, and of what kinds.
-    if (shipsChosen) {
-      for (const [team, called] of [['player', 'British'], ['enemy', 'French'], ['neutral', 'Neutral']]) {
-        const name = document.createElement('b');
-        const n = shipsChosen[team].length;
-        name.textContent = `${called}${n > 1 ? ` (${n})` : ''}`;
-        root.querySelector(`.ships-side.${team}`).replaceChildren(name, `: ${squadronWords(shipsChosen[team]) || 'none'}`);
-      }
-    }
-    // The weather: by day or by night, one lit up.
-    let light = weather;
-    const lightBtns = [...root.querySelectorAll('.light-btn')];
-    const pickLight = () => {
-      for (const b of lightBtns) {
-        const on = b.dataset.light === light;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-checked', String(on));
-      }
-    };
-    for (const b of lightBtns) b.addEventListener('click', () => { light = b.dataset.light; pickLight(); });
-    pickLight();
-    // The wind: on or off.
-    let blowing = wind;
-    const windBtn = root.querySelector('.wind-btn:not(.land-btn)');
-    const showWind = () => {
-      windBtn.classList.toggle('on', blowing);
-      windBtn.setAttribute('aria-pressed', String(blowing));
-    };
-    windBtn.addEventListener('click', () => { blowing = !blowing; showWind(); });
-    showWind();
-    // The terrain: open sea with shoals, an island off the battle, a sea of islands about it (each with the chart's
-    // shoals), or deep sea with nothing at all; each tap turns to the next.
-    const LANDS = ['shoals', 'island', 'islands', 'deep'];
-    const SAYS = {
-      shoals: ['Shoals', 'Shoals: open sea full of sandbanks to find a way between. Tap for an island off the battle'],
-      island: ['Island', 'Island: a tropic island lies off the battle, its shore and rocks solid to ships and shot, with shoals. Tap for a sea of islands'],
-      islands: ['Islands', 'Islands: a sea of small islands about the battle, solid to ships and shot, with shoals. Tap for deep sea'],
-      deep: ['Deep sea', 'Deep sea: nothing but water. Tap for shoals'],
-    };
-    let land = LANDS.includes(terrain) ? terrain : 'shoals';
-    const landBtn = root.querySelector('.land-btn');
-    const chartRow = root.querySelector('.chart-row');
-    const showLand = () => {
-      const [word, title] = SAYS[land];
-      landBtn.classList.toggle('on', land !== 'deep');
-      landBtn.setAttribute('aria-pressed', String(land !== 'deep'));
-      landBtn.querySelector('.land-word').textContent = word;
-      landBtn.title = title;
-      chartRow.querySelector('.chart-word').textContent = `${word} chart`;
-      chartRow.hidden = land === 'deep';
-    };
-    landBtn.addEventListener('click', () => { land = LANDS[(LANDS.indexOf(land) + 1) % LANDS.length]; showLand(); });
-    showLand();
-    // The island's chart: the code shown is the next battle's, a new one each battle unless the player types one.
-    let charted = { ...chart };
-    const codeIn = chartRow.querySelector('input');
-    codeIn.value = charted.code ? String(charted.code) : '';
-    codeIn.addEventListener('input', () => {
-      const digits = codeIn.value.replace(/\D/g, '').slice(0, String(codeMax).length);
-      if (digits !== codeIn.value) codeIn.value = digits;
-      const n = Number(digits);
-      charted = n >= 1 && n <= codeMax ? { code: n, kept: true } : { code: null, kept: false };
-    });
-    chartRow.querySelector('.die-btn').addEventListener('click', () => {
-      charted = { code: roll(), kept: false };
-      codeIn.value = String(charted.code);
-    });
-    const chosen = () => ({ mode: playing, names: { ...called, player: british.value, [french()]: foe.value }, weather: light, wind: blowing, terrain: land, chart: charted });
-    root.querySelector('.sail').addEventListener('click', () => onStart(chosen()), { once: true });
-    const yard = root.querySelector('.ships-btn');
-    if (onShips) yard.addEventListener('click', () => onShips(chosen()), { once: true });
-    else yard.remove();
-    root.querySelector('.back').addEventListener('click', onBack, { once: true });
-    for (const el of [british, foe, codeIn]) {
-      el.addEventListener('keydown', (e) => {
-        e.stopPropagation(); // typing a name mustn't work the guns
-        if (e.key === 'Enter') el.blur();
-      });
-    }
+  /** The page to muster for a battle (`muster.js`): `onStart(chosen)` to sea, `onBack(chosen)` to the start screen. */
+  showMuster(chosen, onStart, onBack) {
+    showMuster(this.overlay, chosen, onStart, onBack);
   }
 
   hideHandover() {
@@ -637,7 +458,7 @@ export class UI {
     if (sw.textContent !== st) sw.textContent = st;
     this.grappleBtn.classList.toggle('on', grapple);
     this.grappleBtn.setAttribute('aria-pressed', String(grapple));
-    const gt = grapple ? `Grappling ${hooked ?? 'any enemy in reach'}: tap to cast off (G)` : GRAPPLE_TITLE;
+    const gt = grapple ? `Grappling ${hooked ?? 'any enemy or neutral in reach'}: tap to cast off (G)` : GRAPPLE_TITLE;
     if (this.grappleBtn.title !== gt) this.grappleBtn.title = gt;
     this.towBtn.disabled = !enabled;
     this.towBtn.classList.toggle('hidden', !towable && !tow);
@@ -701,6 +522,17 @@ export class UI {
     this.settingsMenu.classList.toggle('hidden', !open);
     this.settingsBtn.classList.toggle('open', open);
     this.settingsBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  /** What the battle's map has cost this device (`worked` and `painted`, milliseconds; `done`; `mb`), under the settings; nothing without a map. */
+  setMapCost(cost) {
+    const box = this.settingsMenu.querySelector('.map-cost');
+    const said = cost && [['Map worked out', seconds(cost.worked)], ['Painted', cost.done ? seconds(cost.painted) : 'under way'], ['Memory', `${Math.max(1, Math.round(cost.mb))} MB`]];
+    const text = JSON.stringify(said);
+    if (text === this.mapCostSaid) return;
+    this.mapCostSaid = text;
+    box.hidden = !said;
+    box.innerHTML = (said ?? []).map(([word, what]) => `<div><dt>${word}</dt><dd>${what}</dd></div>`).join('');
   }
 
   /** The telescope: lit while the glass follows a ship (`name`), or offering to. */

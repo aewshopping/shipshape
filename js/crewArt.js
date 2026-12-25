@@ -11,7 +11,7 @@
 // (ShipArt picks the attitude): walking with a jerky two-step gait, heaving on
 // a tackle or a pump brake, ramming home, kneeling at a leak or a fallen man,
 // fighting with a cutlass, aiming or loading a musket, sitting in a boat or on
-// a raft, rowing; and the fallen lying along the deck.
+// a raft, rowing, dancing a jig; and the fallen lying along the deck.
 //
 // Key to the drawings: h hat, a hair (the back of his head), f skin, j jersey
 // (the captain's coat), w its stripe, t trousers, k shoes, g gold, p a wooden
@@ -41,6 +41,10 @@ const FRONT = {
   load: ['..hhh.i.', '..fff.m.', '.jjjjfm.', '.fwwwjm.', '..jjj.m.', '..ttt...', '..t.t...', '..k.k...'],
   sit: ['.....', '.....', '.hhh.', '.fff.', 'jjjjj', 'fwwwf', 'ttttt', 'k...k'],
   row: ['.....', '.....', '.hhh.', '.fff.', 'jfjfj', 'jwwwj', 'ttttt', 'k...k'],
+  // A jig: a knee up and an arm flung high, first one side then the other, and between them down on both feet, arms folded.
+  jig1: ['.fhhh...', '.jfff...', '.jjjjj..', '..wwwj..', '..jjjf..', '..tttt..', '..t..k..', '..k.....'],
+  jig2: ['..hhhf..', '..fffj..', '.jjjjj..', '.jwww...', '.fjjj...', '.tttt...', '.k..t...', '....k...'],
+  jig3: ['..hhh...', '..fff...', '.jjjjj..', '.jfwfj..', '..jjj...', '..ttt...', '..ttt...', '..k.k...'],
   // Leaping a gap, arms flung up and legs wide.
   leap: ['.f...f..', '.jhhhj..', '.jfffj..', '..jjj...', '..www...', '.ttttt..', '.t...t..', 'k.....k.'],
   // Shimmying along a rope that runs up or down the screen, hanging beneath it (`HANG`): head foremost toward us,
@@ -67,6 +71,9 @@ const SIDE = {
   load: ['..hhh.i.', '..aff.m.', '..jjjfm.', '..www.m.', '..jjj...', '..tt....', '..tt....', '..kkk...'],
   sit: ['........', '........', '..hhh...', '..aff...', '..jjj...', '..wwf...', '..tttt..', '.....kk.'],
   row: ['........', '........', '.hhh....', '.aff....', '..jjj...', '..wwf...', '..tttt..', '.....kk.'],
+  jig1: ['..hhh.f.', '..aff.j.', '..jjjj..', '..www...', '..jjj...', '..ttt...', '..t..k..', '..k.....'],
+  jig2: ['..hhh...', '..aff...', '..jjj...', '..wwwjf.', '..jjj...', '..ttt...', '.k..t...', '....k...'],
+  jig3: ['..hhh...', '..aff...', '..jjj...', '..wff...', '..jjj...', '..tt....', '..tt....', '..kk....'],
   leap: ['.....f..', '..hhhj..', '..aff...', '.fjjj...', '..www...', '.tttt...', 'kt...t..', '......k.'],
   // Hanging beneath a rope that runs across the screen, head foremost: heels hooked over it behind him, hands ahead,
   // now stretched out along it, now drawn up.

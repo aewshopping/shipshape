@@ -285,7 +285,7 @@ function tell() {
     let lie = '<span>Afloat</span>';
     if (s.sinking) lie = '<span class="hard">Sinking</span>';
     else if (s.escaped) lie = '<span class="hard">Off the map</span>';
-    else if (g) lie = `<span class="hard">${g.dry ? 'Stuck on dry sand' : `Aground on ${g.bottom}`}</span>`;
+    else if (g) lie = `<span class="hard">Aground on ${g.bottom}</span>`;
     else if (s.contacts.has('shore')) lie = '<span class="hard">Against the shore</span>';
     else if (k === 2 && l?.foul?.ship === s && l.foul.over > 0) lie = '<span class="hard">Held back by the line</span>';
     else if (k < 2 && l && s.drawn > 0.3) lie = '<span class="hard">Drawn along by the line</span>';

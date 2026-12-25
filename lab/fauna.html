@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shipshape animals ashore</title>
+<meta name="claude:search" content="Pixel-art animals, birds and people for the coasts of Shipshape, an age-of-sail naval game. Pick one of six kinds of land, change how many animals there are, watch them walk, rest and feed, and see each one beside a sailor at true scale. A sprite preview and bench.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { color-scheme: dark; --bg: #0c2a3e; --deep: #081d2c; --ink: #f4ecd8; --soft: #b9c9d2; --gold: #ffd23a; --line: #2a4d63; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; overflow-x: clip; }
+.stage { position: relative; height: min(56svh, 620px); background: #2ba9ec; }
+#land { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#land:active { cursor: grabbing; }
+.zoom { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 8px; }
+button { font: inherit; color: inherit; background: var(--deep); border: 1px solid var(--line); border-radius: 6px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+#gun { position: absolute; left: 12px; bottom: 12px; border-color: var(--gold); }
+.zoom button { width: 44px; padding: 0; font-size: 22px; line-height: 1; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+#word { position: absolute; left: 12px; top: 12px; margin: 0; padding: 4px 10px; background: var(--deep); border-radius: 6px; }
+#word:empty { display: none; }
+.bar { max-width: 1240px; margin: 0 auto; padding: 14px 16px 0; }
+h1 { font-size: 32px; line-height: 1.05; margin: 22px 0 8px; }
+p { margin: 0 0 10px; max-width: 70ch; }
+.soft { color: var(--soft); }
+.pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.pick button { border: 0; border-radius: 0; padding: 0 4px; }
+.pick button[aria-pressed=true] { background: var(--gold); color: #1e1530; font-weight: 700; }
+@media (min-width: 760px) { .pick { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 24px; align-items: center; margin-top: 14px; }
+@media (min-width: 760px) { .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+label { display: flex; justify-content: space-between; }
+input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--gold); }
+#list { list-style: none; margin: 6px 0 40px; padding: 0; }
+#list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 24px; padding: 18px 0; border-top: 1px solid var(--line); }
+#list canvas { width: 100%; height: 152px; border-radius: 4px; display: block; }
+#list h2 { margin: 0; font-size: 22px; line-height: 1.2; }
+#list p { margin: 2px 0 0; }
+@media (min-width: 760px) { #list li { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: center; } }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="land" aria-label="A stretch of coast with its animals"></canvas><p id="word" role="status">Painting the coast</p>
+  <button id="gun">Fire a gun</button><div class="zoom"><button id="out" aria-label="Further off">−</button><button id="in" aria-label="Closer">+</button></div></div>
+<div class="bar">
+  <div class="pick" id="lands" role="group" aria-label="Kind of land"></div>
+  <div class="row">
+    <div><label for="much"><span>Fauna</span><span id="many"></span></label><input type="range" id="much" min="0" max="4" value="3"></div>
+    <p class="soft">Drag the land to look about. Tap one to set it about its business, or fire a gun and see them run.</p>
+  </div>
+  <h1>Beside a sailor, at true size</h1>
+  <p class="soft">Those of this land, its people, and the bathers of any shore, eight times their size in the game. The small pair is nearer to how you would see them there.</p>
+  <div class="pick" id="doing" role="group" aria-label="What they are doing"></div>
+  <ul id="list"></ul>
+</div>
+<script type="module">
+// The bench for the animals ashore (js/fauna.js): a small stretch of each kind of land, drawn by the game's own painters, with its
+// animals going about on it; and each beside a sailor. Also the page the owner passes them on.
+import { ART_UNIT as U } from '../js/pixels.js';
+import { Sea } from '../js/sea.js';
+import { Land } from '../js/land.js';
+import { Island, Survey } from '../js/chart.js';
+import { DAY } from '../js/palette.js';
+import { CLIMES, asMade } from '../js/atlas.js';
+import { coastRecipe } from '../js/coast.js';
+import { bakeCrew, drawMan } from '../js/crewArt.js';
+import { KINDS, drawBeast, poseOf, seenOn } from '../js/fauna.js';
+import { FOLK } from '../js/folk.js';
+import { Ashore } from '../js/ashore.js';
+
+{
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
+const LANDS = { jungle: ['Tropical', 'turf', 3], desert: ['Desert', 'desert', 3], limestone: ['Limestone', 'garrigue', 2], aegean: ['Aegean', 'straw', 2], olives: ['Olives', 'meadow', 2], marsh: ['Marsh', 'meadow', 2] };
+const MUCH = ['None', 'A few', 'Some', 'Plenty', 'Lots'], DOING = [['stand', 'Stand'], ['walk', 'Walk'], ['act', 'Busy'], ['rest', 'Rest'], ['fly', 'Fly'], ['flee', 'Take fright']];
+/** Half the land shown, units; and where on the chart it lies. */
+const HALF = { x: 62, y: 50 }, CODE = 7;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let now = q.get('land') ?? (location.hash.slice(1) in LANDS ? location.hash.slice(1) : 'jungle'), much = +(q.get('much') ?? 3), doing = 'walk', place = null, clock = 0, chosen = null;
+bakeCrew();
+
+/** A stretch of open coast on the chart, `off` units inland at its middle, clear of rock, streams and spits. */
+function lying(recipe, lie, off) {
+  for (let clear = 60; clear > 0; clear -= 15) for (let x = -600; x < 600; x += 30) for (let y = -300; y < 400; y += 5) {
+    if (Math.abs(lie.far.at(x, y) - off) > 3 || recipe.spits.some((s) => x > s.x0 - 80 && x < s.x1 + 80)) continue;
+    let ok = true;
+    for (let a = -clear; a <= clear && ok; a += 15) for (let b = -clear; b <= clear && ok; b += 15) ok = lie.rocky(x + a, y + b) < -0.4 && lie.gully(x + a, y + b) < -2;
+    if (ok) return { x: Math.round(x), y: Math.round(y) };
+  }
+  return { x: 0, y: 0 };
+}
+/** A kind of land made ready: its chart cut down to the stretch shown, its pictures, and where its animals may go. */
+function lay(kind) {
+  const recipe = coastRecipe(CODE, { ...asMade('desert'), clime: CLIMES.findIndex((c) => c.look === kind), green: ['jungle', 'marsh'].includes(kind) ? 1 : 2 });
+  const whole = new Survey(recipe, 'whole'), at = lying(recipe, whole.lie, 38);
+  const box = { minX: at.x - HALF.x, maxX: at.x + HALF.x, minY: at.y - HALF.y, maxY: at.y + HALF.y };
+  const survey = Object.assign(new Survey(recipe, `fauna ${kind}`), { bounds: { minX: box.minX - 24, minY: box.minY - 24, maxX: box.maxX + 24, maxY: box.maxY + 24 } });
+  return { kind, box, survey, land: new Land(new Island({ dx: 0, dy: 0, survey })), sea: new Sea(), ashore: null, herd: null, cam: { x: at.x, y: at.y } };
+}
+const cv = $('land'), ctx = cv.getContext('2d');
+let flash = null, zoom = innerWidth < 700 ? 2 : 3;
+const view = () => {
+  const dpr = Math.min(3, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight, scale = (zoom * U * Math.max(1, Math.round(dpr))) / dpr;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const { box, cam } = place, hold = (v, lo, hi, span) => (hi - lo < span ? (lo + hi) / 2 : Math.max(lo + span / 2, Math.min(hi - span / 2, v)));
+  cam.x = hold(cam.x, box.minX, box.maxX, w / scale); cam.y = hold(cam.y, box.minY, box.maxY, h / scale);
+  return Object.assign(cam, { scale, goal: { scale }, zoomHeld: 0, w, h, shakeX: 0, shakeY: 0, dpr, pixel: 1, inSight: () => true,
+    toScreen(x, y) { return { x: (x - this.x) * scale + w / 2, y: (y - this.y) * scale + h / 2 }; },
+    toWorld(x, y) { return { x: (x - w / 2) / scale + this.x, y: (y - h / 2) / scale + this.y }; } });
+};
+
+function draw(dt) {
+  const cam = view(), { dpr } = cam;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  place.sea.draw(ctx, cam, cam.w, cam.h, clock, dt);
+  ctx.imageSmoothingEnabled = false;
+  place.land.draw(ctx, cam, dpr, clock);
+  if (!place.herd && place.land.maps.length && !place.land.busy) { stock(); look(); $('word').textContent = ''; }
+  if (!place.herd) return;
+  if (!still) place.ashore.step(dt, cam);
+  place.ashore.drawLow(ctx, cam, dpr);
+  place.ashore.drawHigh(ctx, cam, dpr);
+  if (flash) { // the gun just fired, out to sea
+    const p = cam.toScreen(flash.x, flash.y), r = (1 - flash.t) * 26 + 4;
+    ctx.globalAlpha = flash.t; ctx.fillStyle = flash.t > 0.7 ? DAY.gold[3] : DAY.white[4];
+    ctx.beginPath(); ctx.arc(Math.max(14, Math.min(cam.w - 14, p.x)), Math.max(14, Math.min(cam.h - 14, p.y)), r, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    flash.t -= dt * 1.4; if (flash.t <= 0) flash = null;
+  }
+}
+/** Fire a gun a little way off the shore, abreast of what's in sight. */
+function fire() {
+  if (!place?.herd) return;
+  const { lie } = place.survey, { cam } = place;
+  let y = cam.y;
+  while (lie.far.at(cam.x, y) > -14 && y > cam.y - 160) y -= 2;
+  flash = { x: cam.x, y, t: 1 };
+  place.ashore.startle('shot', cam.x, y);
+}
+/** All who'd be in sight with the glass laid on `c`. */
+function inView(c) {
+  const { cam, herd } = place, w = cam.w / cam.scale / 2 - 3, h = cam.h / cam.scale / 2 - 3;
+  return herd.all.filter((a) => Math.abs(a.x - c.x) < w && Math.abs(a.y - c.y) < h);
+}
+/** The glass laid where there's most to see. */
+function look() {
+  const { cam } = place, seen = (c) => { const all = inView(c); return new Set(all.map((a) => a.kind)).size * 10 + all.length; };
+  let best = { x: cam.x, y: cam.y }, most = -1;
+  const { minX, maxX, minY, maxY } = place.box, w = Math.min(maxX - minX, cam.w / cam.scale) / 2, h = Math.min(maxY - minY, cam.h / cam.scale) / 2; // (only where the glass can be laid, without going off the beach)
+  for (let y = minY + h; y <= maxY - h; y += 3) for (let x = minX + w; x <= maxX - w; x += 3) { const n = seen({ x, y }); if (n > most) { most = n; best = { x, y }; } }
+  Object.assign(cam, best);
+}
+function stock() {
+  chosen = null;
+  place.ashore = new Ashore(place.land, much, 7, [0, 1, 2, 3, 4][much]);
+  place.ashore.step(0, place.cam);
+  place.herd = place.ashore.herds[0]?.herd ?? { all: [], stock() {} };
+  place.herd.stock();
+  $('many').textContent = MUCH[much];
+}
+
+// ---------------------------------------------------------------- the four beside a sailor
+let rows = [];
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+function list() {
+  rows = [];
+  $('list').replaceChildren(...seenOn(now).map((kind) => {
+    const b = KINDS[kind], li = document.createElement('li'), c = document.createElement('canvas'), t = document.createElement('div'), h = document.createElement('h2'), p = document.createElement('p'), w = document.createElement('p');
+    h.textContent = b.name; p.textContent = `${b.size}. ${kind in FOLK ? cap(b.does) : `When busy, it ${b.does}`}.`; p.className = 'soft';
+    w.textContent = `Goes ${b.flock[0] > 1 ? `${b.flock[0]} to ${b.flock[1]} together` : b.flock[1] === 1 ? 'alone' : b.flock[1] === 2 ? 'alone or in pairs' : `alone, or up to ${b.flock[1]} together`}.`; w.className = 'soft';
+    c.setAttribute('aria-label', `${b.name} beside a sailor`);
+    t.append(h, p, w); li.append(c, t); rows.push({ kind, c, x: 0 });
+    return li;
+  }));
+  for (const r of rows) drawRow(r);
+}
+/** A bather's dash for the shore and back into the sea, as a row shows it: seconds of each, how they stand and what they do there. */
+const DASH = [[1.6, 'swim', 'flee'], [0.5, 'change'], [1, 'wade', 'flee'], [0.7, 'edge', 'flee'], [3, 'shore', 'flee'], [1, 'shore', 'stand'], [1, 'shore', 'back'], [0.7, 'edge', 'back'], [1, 'wade', 'back'], [0.5, 'change'], [1.2, 'swim', 'walk']];
+function dash(clock) {
+  let t = clock % DASH.reduce((n, [s]) => n + s, 0), k = 0;
+  while (t > DASH[k][0]) t -= DASH[k++][0];
+  const [, wet, what] = DASH[k];
+  return what ? { wet, what } : { hold: 1, what: 'walk' };
+}
+function drawRow(r) {
+  const { kind, c } = r, b = KINDS[kind], dpr = Math.min(3, devicePixelRatio || 1), w = Math.round(c.clientWidth * dpr), h = Math.round(152 * dpr);
+  if (!w) return;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext('2d'), d = Math.round(8 * dpr), foot = h - 2 * d, [, ramp, tone] = LANDS[now];
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = DAY[ramp][tone]; g.fillRect(0, 0, w, h);
+  g.fillStyle = DAY[ramp][tone - 1]; g.fillRect(0, foot, w, h);
+  g.fillStyle = DAY[ramp][tone]; g.fillRect(0, foot + d, w, h);
+  const what = doing === 'fly' && !b.flies ? 'stand' : doing === 'flee' ? (b.flies ? 'fly' : b.bolts === 0 ? 'rest' : 'flee') : doing, mid = 21 * d;
+  // It walks on the spot, so its size can be judged against him.
+  const a = { kind, what, dir: 1, angle: 0, clock: still ? 0 : clock, ...(b.afloat && doing === 'flee' && dash(still ? 0 : clock)) };
+  drawMan(g, { team: 'player', id: 3 }, 5 * d, foot, d, 'front', 'stand');
+  if (b.keeps && what !== 'flee' && what !== 'walk') drawBeast(g, { kind, what: 'prop' }, mid + b.aside * d, foot, d);
+  drawBeast(g, poseOf(a), mid, what === 'fly' ? h / 2 : foot, d);
+  const s = Math.max(1, Math.round(2 * dpr)), x = Math.min(w - 16 * s, 36 * d);
+  drawMan(g, { team: 'player', id: 3 }, x, foot, s, 'front', 'stand');
+  drawBeast(g, poseOf(a), x + 12 * s, what === 'fly' ? foot - 10 * s : foot, s);
+}
+
+// ---------------------------------------------------------------- the page
+const buttons = (box, all, on, go) => {
+  $(box).replaceChildren(...all.map(([k, word]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = word; b.dataset.k = k; b.onclick = () => { go(k); mark(box, k); }; return b; }));
+  mark(box, on);
+};
+const mark = (box, on) => { for (const b of $(box).children) b.setAttribute('aria-pressed', String(b.dataset.k === on)); };
+function turnTo(k) {
+  now = k; $('word').textContent = `Painting the ${LANDS[k][0].toLowerCase()} coast`;
+  list();
+  setTimeout(() => { place = lay(k); }, 30);
+}
+buttons('lands', Object.entries(LANDS).map(([k, [w]]) => [k, w]), now, (k) => { history.replaceState(null, '', `#${k}`); turnTo(k); });
+buttons('doing', DOING, doing, (k) => { doing = k; });
+$('much').value = much; $('many').textContent = MUCH[much];
+$('much').oninput = (e) => { much = +e.target.value; $('many').textContent = MUCH[much]; if (place?.herd) { stock(); if (much && !inView(place.cam).length) look(); } };
+$('gun').onclick = fire;
+$('in').onclick = () => { zoom = Math.min(6, zoom + 1); };
+$('out').onclick = () => { zoom = Math.max(1, zoom - 1); };
+let held = null;
+cv.onpointerdown = (e) => { if (!place) return; cv.setPointerCapture(e.pointerId); held = { x: e.clientX, y: e.clientY, cx: place.cam.x, cy: place.cam.y, far: 0 }; };
+cv.onpointermove = (e) => { if (!held) return; const dx = e.clientX - held.x, dy = e.clientY - held.y; held.far = Math.max(held.far, Math.hypot(dx, dy)); place.cam.x = held.cx - dx / place.cam.scale; place.cam.y = held.cy - dy / place.cam.scale; };
+cv.onpointerup = (e) => {
+  if (held && held.far < 8 && place.herd) {
+    const r = cv.getBoundingClientRect(), p = place.cam.toWorld(e.clientX - r.left, e.clientY - r.top);
+    const near = place.herd.all.map((a) => ({ a, far: Math.hypot(a.x - p.x, a.y - (a.high * 2) / U - 0.6 - p.y) })).sort((s, t) => s.far - t.far)[0];
+    if (near && near.far * place.cam.scale < 34) { chosen = near.a; if (chosen.high === 0) place.herd.order(chosen, 'act'); $('word').textContent = KINDS[chosen.kind].name; } else $('word').textContent = '';
+  }
+  held = null;
+};
+cv.onpointercancel = () => { held = null; };
+
+turnTo(now);
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t; clock += dt;
+  if (place && !document.hidden) { if (scrollY < cv.clientHeight) draw(dt); for (const r of rows) { const b = r.c.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) drawRow(r); } }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.bench = { get place() { return place; } };
+}
+</script>
+</body>
+</html>

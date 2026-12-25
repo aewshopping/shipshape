@@ -59,13 +59,16 @@
       </div>
       <div class="deck-main">
         <div class="ds ds-hold">
-          <span class="ds-k"><i class="pix" data-pix="LEAK"></i>Hold</span>
+          <span class="ds-k"><i class="pix" data-pix="LEAK"></i>Water</span>
           <span class="tank" title="Water in her hold; the white mark is where it stood when she last set sail">
             <i class="tank-fill"></i><i class="tank-mark hidden"></i><b class="tank-v" data-k="water">0%</b>
           </span>
-          <span class="flow-k">Leaks</span>
-          <span class="flow" title="Water coming in through each of her leaks (blue, from the left) against what each pump, and her bailers, throw out (green, from the right)"></span>
-          <span class="flow-k">Pumps</span>
+          <span class="ds-k"><i class="pix" data-pix="PUMP"></i>Pumping</span>
+          <span class="flow" title="Water coming in through each of her leaks (blue, from the left) against what each pump, and her bailers, throw out (green, from the right)">
+            <b class="flow-in" aria-hidden="true">in</b><b class="flow-out" aria-hidden="true">out</b>
+          </span>
+          <span class="ds-k"><i class="pix" data-pix="FLAME"></i>Fire</span>
+          <span class="burn"><i class="burn-charred"></i><i class="burn-lit"></i><i class="burn-mark"></i><b class="burn-v" data-k="fire">Deck sound</b></span>
         </div>
         <div class="ds ds-guns"><span class="guns" data-k="guns" title="Her guns, port above, starboard below, bow to the right: the shot in each, or the seconds until it's loaded; a red cross is dismounted"></span>
           <div class="heave-ask hidden" role="group" aria-label="Heave a gun over the side"><span class="heave-q"></span>
@@ -73,7 +76,8 @@
         <div class="deck-stats">
           <div class="ds"><span class="ds-k"><i class="pix" data-pix="HAND"></i>Crew</span><span class="ds-v" data-k="crew">40</span>
             <span class="gauge" title="Hands fit to fight on her deck; she strikes at the gold mark"><i class="gauge-fill"></i><i class="gauge-mark"></i></span></div>
-          <div class="ds"><span class="ds-k"><i class="pix" data-pix="SAIL"></i>Masts</span><span class="masts" data-k="masts" title="Her masts, fore to mizzen: each filled by the canvas left on it"></span></div>
+          <div class="ds ds-sails"><span class="ds-k"><i class="pix" data-pix="SAIL"></i>Sails</span><span class="ds-v" data-k="sail" title="How much of her canvas is drawing">100%</span>
+            <span class="masts" data-k="masts" role="img"></span></div>
         </div>
         <div class="deck-alert hidden" data-k="alert"></div>
         <div class="deck-acts">
@@ -112,7 +116,7 @@
           <span class="trumpet-ico" aria-hidden="true"></span><i class="order-dot hidden" aria-hidden="true"></i>
         </button>
         <div id="order-set" class="hidden">
-          <button id="btn-grapple" class="order-btn" type="button" aria-pressed="false" title="Grapple: haul an enemy in reach alongside, or any ship you pick (G)">
+          <button id="btn-grapple" class="order-btn" type="button" aria-pressed="false" title="Grapple: haul any enemy or neutral in reach alongside, or a ship you pick (G)">
             <svg class="order-ico" viewBox="-12 -12 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-1-7V6"/><circle cx="-1" cy="-9" r="1.9"/><path d="M1-9.5C5-11 6-6 9.5-8.5"/><path d="M-1 6C-7 6-9.5 2-9.5-2l2.5 1.5M-1 6C5 6 7.5 2 7.5-2L5-.5"/><path d="M-1 6C-3.5 4-4.5 1.5-4-1.5M-1 6C1.5 4 2.5 1.5 2-1.5"/></g></svg>
             <span class="order-word">Grapple</span>
           </button>
@@ -164,12 +168,13 @@
         <span class="go-progress"></span>
       </button>
       <div id="settings">
-        <button id="btn-settings" class="icon-btn" type="button" aria-expanded="false" aria-controls="settings-menu" aria-label="Settings" title="Settings: sound and full screen">
+        <button id="btn-settings" class="icon-btn" type="button" aria-expanded="false" aria-controls="settings-menu" aria-label="Settings" title="Settings: sound, full screen and what the map took">
           <span class="pix" aria-hidden="true"></span>
         </button>
         <div id="settings-menu" class="hidden" role="group" aria-label="Settings">
           <button id="btn-sound" class="set-row" type="button" aria-pressed="true"><span class="pix" aria-hidden="true"></span>Sound<b class="set-state">On</b></button>
           <button id="btn-full" class="set-row" type="button" aria-pressed="false"><span class="pix" aria-hidden="true"></span>Full screen<b class="set-state">Off</b></button>
+          <dl class="map-cost" title="What this map has asked of this device" hidden></dl>
         </div>
       </div>
       <button id="btn-restart" class="icon-btn" type="button" aria-label="Abandon the battle: back to the start screen" title="Abandon the battle: back to the start screen (R)">
@@ -178,14 +183,12 @@
       </div>
     </footer>
 
-    <!-- The start screen's picture (titleArt.js), behind it and the screens before a battle. -->
+    <!-- The start screen's picture (titleArt.js), behind it. -->
     <canvas id="title-scene" aria-hidden="true"></canvas>
 
     <div id="overlay" class="screen start">
       <h1>Shipshape: “always go at them”</h1>
-      <div class="planks">
-        <button id="btn-start" class="plank" type="button" aria-label="Start"><canvas></canvas></button>
-      </div>
+      <button id="btn-start" class="title-start" type="button">Start</button>
     </div>
 
     <!-- Two players: a border in the colours of the captain giving orders, grey while the ships sail. -->

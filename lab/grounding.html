@@ -261,7 +261,7 @@ function tell() {
     if (s.sinking) lie = '<span class="hard">Sinking</span>';
     else if (s.escaped) lie = '<span class="hard">Off the map</span>';
     else if (s.settled) lie = '<span class="hard">Settled on the bottom</span>';
-    else if (g) lie = `<span class="hard">${g.dry ? 'Stuck on dry sand' : `Aground on ${g.bottom}`}, ${Math.max(1, Math.round(g.grip * 100))}% on</span>`;
+    else if (g) lie = `<span class="hard">Aground on ${g.bottom}, ${Math.max(1, Math.round(g.share * 100))}% on</span>`;
     else if (s.contacts.has('shore')) lie = '<span class="hard">Against the shore</span>';
     else lie = `<span>Afloat, ${depth > 1 ? 'deep water' : `depth ${(depth * 100).toFixed(0)}`}</span>`;
     const m = marks[k];

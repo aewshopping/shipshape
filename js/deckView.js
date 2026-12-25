@@ -1,8 +1,8 @@
 // The ship's condition panel: what a captain wants at a glance, for the ship
 // on show on a card, drawn rather than written where a picture says it
-// quicker. The water in her hold (with where it stood when she last set sail)
-// and her leaks against her pumps; hands left against where she strikes; each
-// gun, port and starboard; each mast and the canvas on it. Then one line of
+// quicker. The water in her hold (with where it stood when she last set sail),
+// her leaks against her pumps, and how much of her deck is burnt or burning; hands left
+// against where she strikes; each gun, port and starboard; each mast and the canvas on it. Then one line of
 // warning when something is badly wrong, and the repairs under way, a picture
 // each (a leak, a pump, a sail, a fallen man the surgeons may yet save) in a
 // ring that fills as the work goes on. Hidden until the player opens it. (To
@@ -10,7 +10,7 @@
 //
 // Behind a button, for any ship on show, the enemy's too, the crew orders: the
 // order in which her hands take up their duties, which her own captain can
-// rearrange while he plans, and under each duty, at a tap, the men at it: each
+// rearrange while he plans (a step at a time by its arrows, or dragged by its grip), and under each duty, at a tap, the men at it: each
 // by name, his legs, how he moves and fights now, and the enemies he has
 // brought down.
 //
@@ -26,7 +26,7 @@ import { DUTIES, FIRE, HOLD, SURGEON, TURN_TIME, knotsOf } from './config.js';
 import { fitness, legsOf, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome, crewByDuty, muster, outnumbered } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, LEAKS, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
+import { DISMOUNTED, LEAK, LEAKS, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, FLAME, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -39,8 +39,6 @@ function partOf(x, plan) {
 /** The canvas a mast carries, by its name. */
 const SAIL_NAMES = { Foremast: 'Foresail', Mainmast: 'Mainsail', Mizzen: 'Mizzen sail' };
 const sailName = (m) => SAIL_NAMES[m.name] ?? 'Canvas';
-/** How tall each of her masts stands on the panel, against her tallest: by its share of her canvas. */
-const mastHeight = (b, i) => b.masts[i].area / Math.max(...b.masts.map((n) => n.area));
 /** Her pumps by name: fore and after on a frigate; with more, larboard and starboard of each. */
 function pumpName(b, p) {
   const fore = p.x > 0;
@@ -51,21 +49,17 @@ function pumpName(b, p) {
 /** Each duty in the crew orders, by name (its picture is in `DUTY_ICONS`). */
 const DUTY_NAMES = {
   helm: 'Helm',
-  firefighters: 'Fight fires',
+  firefighters: 'Firefighters',
   pumps: 'Pumps',
-  boarding: 'Boarding party',
-  repel: 'Repel boarders',
+  marines: 'Marines',
   activeGuns: 'Active guns',
   idleGuns: 'Idle guns',
-  leaks: 'Plug leaks',
-  deck: 'Mend deck',
-  pumpRepair: 'Mend pumps',
-  rigging: 'Mend sails',
+  carpenters: 'Carpenters',
   swabbers: 'Swabbers',
   bailers: 'Bailers',
   oars: 'Oars',
   surgeon: 'Surgeons',
-  muskets: 'Muskets',
+  muskets: 'Sharpshooters',
   idlers: 'Idlers',
   // Outside the captain's order: listed, without a place or arrows, only while anyone is at them.
   grapple: 'Grapples',
@@ -94,13 +88,19 @@ const REPAIR = {
 /** A modifier as the crew list shows it: ×1, ×0.75, ×1.1. */
 const times = (f) => `×${Number(f.toFixed(2))}`;
 const sameOrder = (a, b) => a.length === b.length && a.every((d, i) => d === b[i]);
-/** The duties her captain can order: the oars only on a ship that has them, the sails on one with masts. */
-/** The duties her crew orders list: only those she has the gear for (oars, masts, a wheel, pumps, guns). */
 /** Duties no neutral's crew are ever given: they don't fight. */
-const NO_FIGHT = ['muskets', 'boarding', 'repel'];
-const shownDuties = (b) => b.duties.filter((d) => !(NO_FIGHT.includes(d) && b.crew[0]?.team === 'neutral') && (d !== 'oars' || b.plan.benches.length) && (d !== 'rigging' || b.masts.length)
-  && (d !== 'helm' || b.plan.wheel) && ((d !== 'pumps' && d !== 'pumpRepair') || b.pumps.length)
+const NO_FIGHT = ['muskets', 'marines'];
+/** The duties her crew orders list: only those she has the gear for (oars, a wheel, pumps, guns). */
+const shownDuties = (b) => b.duties.filter((d) => !(NO_FIGHT.includes(d) && b.crew[0]?.team === 'neutral') && (d !== 'oars' || b.plan.benches.length)
+  && (d !== 'helm' || b.plan.wheel) && (d !== 'pumps' || b.pumps.length)
   && ((d !== 'activeGuns' && d !== 'idleGuns') || b.guns.length));
+/**
+ * Dragging a duty up or down the list: holding it this many pixels or nearer to the list's top or bottom edge scrolls
+ * the list, the faster the nearer the edge (or past it), up to this many pixels a second.
+ */
+const SCROLL_EDGE = 56;
+const SCROLL_PACE = 620;
+const SCROLL_WAIT = 0.35; // seconds held still at an edge before it scrolls
 const handsText = (n) => (n === 1 ? '1 hand' : `${n} hands`);
 /** Seconds of work left, short enough for a badge: 1s to 99s, then whole minutes. */
 const clockText = (s) => (s < 99.5 ? `${Math.max(1, Math.ceil(s))}s` : `${Math.round(s / 60)}m`);
@@ -124,6 +124,13 @@ export class DeckView {
       flow: this.panel.querySelector('.flow'),
       segs: [],    // a bar for each leak and each pump drawing water, by key
     };
+    this.burn = {
+      charred: this.panel.querySelector('.burn-charred'),
+      lit: this.panel.querySelector('.burn-lit'),
+      mark: this.panel.querySelector('.burn-mark'),
+      bar: this.panel.querySelector('.burn'),
+    };
+    this.lift = null;        // a duty being dragged to a new place (`#liftDuty`)
     this.gauge = { fill: this.panel.querySelector('.gauge-fill'), mark: this.panel.querySelector('.gauge-mark') };
     this.gunTiles = [];      // a tile for each gun, port then starboard, aft to bow
     this.mastKey = '';       // likewise the masts
@@ -147,6 +154,8 @@ export class DeckView {
     // and change them ('edit'), only see them ('view'), or neither (null); and give new ones.
     // `heave(ship, gun, on)` orders a gun over the side as she sails, or takes the order back.
     this.orders = { can: () => null, set: () => {}, heave: () => {} };
+    // Set by the game: how many of a ship's people are on a raft in the water, from her going down.
+    this.adrift = () => 0;
     // Set by the game too: what the captain at the screen may command of `ship` beside her name (null:
     // nothing; else { robot (her own captain has her), lock (why he may not hand her over, if so),
     // fleets (whether he may form fleets) }); hand her to her own captain or take her back; a side's
@@ -157,7 +166,7 @@ export class DeckView {
     this.command = { can: () => null, robot: () => {}, fleets: () => null, move: () => '', dissolve: () => {}, add: () => '' };
     this.robotBtn = this.panel.querySelector('.deck-robot');
     this.fleetBtn = this.panel.querySelector('.deck-fleets');
-    const pictures = { LEAK, HAND, SAIL, TRUMPET };
+    const pictures = { LEAK, PUMP, FLAME, HAND, SAIL, TRUMPET };
     for (const el of this.panel.querySelectorAll('[data-pix]')) el.innerHTML = pictures[el.dataset.pix];
     this.steps = [...this.panel.querySelectorAll('.deck-step')];
     // Set by the game: turn the panel to the ship before (-1) or after (1) the one on show.
@@ -292,6 +301,7 @@ export class DeckView {
     const b = ship.board;
     const rising = b.inflow - b.pumping > 0.05;
     this.#hold(b, rising, mark);
+    this.#fire(b);
     // Her hands; grappled with others of her side, those of them all as well, which is what her striking mark goes by.
     const crew = handsAtHome(ship);
     const all = muster(ship);
@@ -299,10 +309,12 @@ export class DeckView {
     const [hands, least, full] = joined ? [all.hands, all.least, all.mates.reduce((n, s) => n + s.board.complement, 0)] : [crew, b.strikeAt, b.complement];
     const yielding = ship.alive && outnumbered(all);
     const crewCls = yielding || hands <= least + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '';
-    this.#set('crew', joined ? `${crew} of ${hands}` : `${crew}`, crewCls);
-    style(this.gauge.fill, 'width', pct(hands / full));
+    // Gone down: how many of her people are out there on a raft.
+    const adrift = ship.sinking || ship.exploded ? this.adrift(ship) : 0;
+    this.#set('crew', adrift ? `${adrift} on a raft` : joined ? `${crew} of ${hands}` : `${crew}`, adrift ? 'bad' : crewCls);
+    style(this.gauge.fill, 'width', pct((adrift || hands) / full));
     style(this.gauge.mark, 'left', pct(least / full));
-    this.#cls(this.gauge.fill, crewCls);
+    this.#cls(this.gauge.fill, adrift ? 'bad' : crewCls);
     this.#guns(ship);
     this.#masts(b);
 
@@ -311,7 +323,7 @@ export class DeckView {
     const boarders = b.onDeck().filter((c) => c.alive && c.team !== ship.team).length;
     const held = b.prisoners.length;
     if (ship.exploded) alert = '💥 Blown up';
-    else if (ship.sinking) alert = '🌊 Foundering!';
+    else if (ship.sinking) alert = ship.rafted ? '🌊 Gone down' : '🌊 Foundering!';
     else if (ship.escaped) {
       alert = '⛵ Got clear away';
       cls = 'warn';
@@ -409,6 +421,27 @@ export class DeckView {
       }
       style(seg.el, 'width', pct(share));
     }
+  }
+
+  /**
+   * Her deck, the whole of it across the bar: from the left what's charred through (black), then what's alight now
+   * (flame), and the rest still sound. The mark stands where those two together set off her magazine
+   * (`FIRE.magazine`), or, with no powder aboard, where the charred part burns through to the sea (`FIRE.gutted`).
+   * It's a share of her whole deck, so the mark stays put and the fire comes to it.
+   */
+  #fire(b) {
+    const { lit, burnt } = b.blaze?.shares ?? { lit: 0, burnt: 0 };
+    style(this.burn.charred, 'width', pct(burnt));
+    style(this.burn.lit, 'left', pct(burnt));
+    style(this.burn.lit, 'width', pct(lit));
+    style(this.burn.mark, 'left', pct(b.powder ? FIRE.magazine : FIRE.gutted));
+    const share = (f) => `${Math.max(1, Math.round(f * 100))}%`;
+    const words = [burnt > 0 ? `${share(burnt)} charred` : '', lit > 0 ? `${share(lit)} alight` : ''].filter(Boolean).join(', ');
+    this.#set('fire', words || 'Deck sound', '');
+    const title = `Her deck: charred through (black), alight (flame) and still sound. ${b.powder
+      ? `At the mark, ${Math.round(FIRE.magazine * 100)}% of it charred or alight, the fire reaches her magazine and she blows up`
+      : `No powder aboard to blow up: charred to the mark, ${Math.round(FIRE.gutted * 100)}%, she burns through and fills`}`;
+    if (this.burn.bar.title !== title) this.burn.bar.title = title;
   }
 
   /**
@@ -560,13 +593,15 @@ export class DeckView {
   }
 
   /**
-   * Her masts, fore to mizzen: each as tall as her share of canvas, filled by the cloth left on it; a jury mast as
-   * tall as the canvas it carries; a fallen one a stump.
+   * Her canvas: how much of it is drawing, and a bar for each mast, all one width, bow to the right as her guns are.
+   * Its outline stands as tall as the whole canvas she was built to carry on it, so one bar against another is one
+   * sail against another; the filled part is what draws now, so a shot-up sail, or a jury mast's small one, falls
+   * short of its outline. A fallen mast's is empty, with a red foot.
    */
   #masts(b) {
     const box = this.values.masts;
-    const key = b.masts.map((m) => (m.up ? `${m.jury ? 'j' : ''}${Math.round(m.cloth * 50)}` : 'x')).join();
-    if (key === this.mastKey && box.children.length) return;
+    const key = b.masts.map((m) => (m.up ? `${m.jury ? 'j' : ''}${Math.round(m.cloth * 50)}` : 'x')).join() + b.masts.map((m) => m.area).join();
+    if (key === this.mastKey) return;
     this.mastKey = key;
     if (box.children.length !== b.masts.length) {
       box.replaceChildren(...b.masts.map(() => {
@@ -576,17 +611,20 @@ export class DeckView {
         return el;
       }));
     }
+    const tallest = Math.max(...b.masts.map((m) => m.area));
     b.masts.forEach((m, i) => {
       const el = box.children[i];
-      const tall = mastHeight(b, i) * driveOf(m);
-      const cloth = m.up ? m.cloth : 0;
+      const draws = m.up ? m.cloth * driveOf(m) : 0;
       el.classList.toggle('down', !m.up);
-      el.classList.toggle('torn', m.up && cloth < 0.5);
-      style(el, 'height', m.up ? pct(tall) : '22%');
-      style(el.firstChild, 'height', pct(cloth));
+      el.classList.toggle('torn', m.up && m.cloth < 0.5);
+      style(el, 'height', pct(m.area / tallest));
+      style(el.firstChild, 'height', pct(draws));
+      const title = `${sailName(m)}, ${Math.round(m.area * 100)}% of her canvas: ${m.up ? `${Math.round(draws * 100)}% of it drawing${m.jury ? ', on a jury mast' : ''}` : 'its mast is down'}`;
+      if (el.title !== title) el.title = title;
     });
     const sail = Math.round(b.sailFrac * 100);
-    box.setAttribute('aria-label', `${b.mastsUp} of ${b.masts.length} masts standing; ${sail}% of her canvas drawing`);
+    this.#set('sail', b.masts.length ? `${sail}%` : 'None', !b.masts.length ? '' : sail < 35 ? 'bad' : sail < 70 ? 'warn' : '');
+    box.setAttribute('aria-label', b.masts.length ? `${b.mastsUp} of ${b.masts.length} masts standing; ${sail}% of her canvas drawing` : 'She has no masts');
   }
 
   /**
@@ -714,7 +752,10 @@ export class DeckView {
   #openOrders(on) {
     if (this.sub === on) return;
     if (on) this.#openFleet(false);
-    else this.#foldAll();
+    else {
+      this.#layDuty(false);
+      this.#foldAll();
+    }
     this.sub = on;
     this.main.classList.toggle('hidden', on || this.fleetOpen);
     this.ordersBox.classList.toggle('hidden', !on);
@@ -722,8 +763,8 @@ export class DeckView {
   }
 
   /**
-   * A row for each duty: its place, icon and name, the hands at it now, and
-   * buttons to move it up or down. A tap on its name lists the men at it
+   * A row for each duty: its place, icon and name, the hands at it now,
+   * buttons to move it up or down, and a grip to drag it by. A tap on its name lists the men at it
    * under it (and another tap folds the list away). Above them, rows for the
    * hands at the grapples and going across, which stand outside the order.
    */
@@ -761,15 +802,22 @@ export class DeckView {
       text.append(name, hands);
       const up = button(`Move ${label.toLowerCase()} up`, '▲', () => this.#move(duty, -1));
       const down = button(`Move ${label.toLowerCase()} down`, '▼', () => this.#move(duty, 1));
+      const grip = document.createElement('button');
+      grip.type = 'button';
+      grip.className = 'do-grip';
+      grip.title = 'Hold and drag to a new place';
+      grip.setAttribute('aria-label', `Drag ${label.toLowerCase()} to a new place`);
+      grip.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 2.5H11M1 6H11M1 9.5H11" stroke="currentColor" stroke-width="1.8"/></svg>';
+      this.#gripInput(grip, duty);
       const men = document.createElement('ul');
       men.className = 'do-men hidden';
       if (extra) {
         li.classList.add('extra', 'hidden');
-        up.hidden = down.hidden = true;
+        up.hidden = down.hidden = grip.hidden = true;
       }
-      li.append(num, ico, text, up, down, men);
+      li.append(num, ico, text, up, down, grip, men);
       this.list.append(li);
-      const row = { li, num, hands, up, down, text, men, count: null, menKey: null };
+      const row = { li, num, hands, up, down, grip, text, men, count: null, menKey: null };
       text.addEventListener('click', () => this.#unfold(duty, row));
       this.duties.set(duty, row);
     }
@@ -802,7 +850,7 @@ export class DeckView {
    * The men at a duty, a line each: his picture, his name, how many legs he
    * still stands on, how fast he moves and works and how hard he'd fight
    * hand to hand now (his wounds, and on his own deck his captain's
-   * presence), the men he has brought round as a surgeon, and the enemies he has brought down.
+   * presence), the men he has brought round as a surgeon, the enemies he has brought down and the battles he has been in.
    */
   #men(row, men) {
     const facts = men.map((c) => {
@@ -834,7 +882,7 @@ export class DeckView {
       // What he can do on one line, what he has done on the next.
       const stats = [
         `${legs === 1 ? '1 leg' : `${legs} legs`} · speed ${speed} · fight ${fight}`,
-        `${revived} revived · ${kills === 1 ? '1 kill' : `${kills} kills`}`,
+        `${revived} revived · ${kills === 1 ? '1 kill' : `${kills} kills`} · ${c.battles === 1 ? '1 battle' : `${c.battles} battles`}`,
       ].map((words) => {
         const line = document.createElement('span');
         line.className = 'do-stats';
@@ -850,29 +898,140 @@ export class DeckView {
   /** Move a duty one place up (-1) or down (+1) the order. */
   #move(duty, by) {
     const b = this.ship?.board;
-    if (!b) return;
-    const order = [...b.duties];
-    const shown = shownDuties(b);
-    const k = shown.indexOf(duty);
-    if (k < 0 || k + by < 0 || k + by >= shown.length) return;
-    // Past the next duty she has: one she can't do (oars on a ship without them) is stepped over.
-    const i = order.indexOf(duty);
-    const j = order.indexOf(shown[k + by]);
-    [order[i], order[j]] = [order[j], order[i]];
-    this.#give(order, duty);
+    if (b) this.#rankDuty(duty, shownDuties(b).indexOf(duty) + by);
   }
 
-  /** Give the ship a new order of duties and show it, sliding the rows that moved. */
-  #give(order, moved) {
-    if (!this.ship || this.orders.can(this.ship) !== 'edit') return;
-    const before = new Map([...this.duties].map(([d, r]) => [d, r.li.getBoundingClientRect().top]));
-    this.orders.set(this.ship, order);
-    this.#duties(this.ship.board, true, true);
-    for (const [d, r] of this.duties) {
-      const dy = before.get(d) - r.li.getBoundingClientRect().top;
+  /** Move a duty to the `k`th place among those she lists. Those she has no gear for (oars on a ship without them) keep their own. */
+  #rankDuty(duty, k, before) {
+    const b = this.ship?.board;
+    if (!b) return;
+    const shown = shownDuties(b);
+    const from = shown.indexOf(duty);
+    if (from < 0 || k < 0 || k >= shown.length || k === from) return;
+    const list = shown.filter((d) => d !== duty);
+    list.splice(k, 0, duty);
+    let n = 0;
+    this.#give(b.duties.map((d) => (shown.includes(d) ? list[n++] : d)), duty, before);
+  }
+
+  /** Dragging a duty by its grip `el`: held and drawn up or down the list, and let go in its new place. The arrow keys move it too. */
+  #gripInput(el, duty) {
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button || this.lift || el.disabled) return;
+      e.preventDefault();
+      this.#liftDuty(el, duty, e);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (this.lift?.pointer !== e.pointerId) return;
+      this.lift.y = e.clientY;
+      this.#carryDuty();
+    });
+    el.addEventListener('pointerup', (e) => { if (this.lift?.pointer === e.pointerId) this.#layDuty(true); });
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+      el.addEventListener(type, (e) => { if (this.lift?.pointer === e.pointerId) this.#layDuty(false); });
+    }
+    el.addEventListener('keydown', (e) => {
+      const by = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+      if (!by) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.#move(duty, by);
+      el.focus();
+    });
+  }
+
+  /** Take a duty up: every list of men is folded away, so the rows are all of a height, and hers follows the finger. */
+  #liftDuty(el, duty, e) {
+    const li = this.duties.get(duty).li;
+    const was = li.getBoundingClientRect().top;
+    this.#foldAll();
+    this.list.scrollTop += li.getBoundingClientRect().top - was; // (the lists folded above her, she stays under the finger)
+    const rows = shownDuties(this.ship.board).map((d) => this.duties.get(d));
+    const from = rows.findIndex((r) => r.li === li);
+    const tops = rows.map((r) => r.li.offsetTop);
+    this.lift = {
+      duty, li, rows, from, to: from, tops,
+      step: rows.length > 1 ? tops[1] - tops[0] : 0,
+      pointer: e.pointerId, y: e.clientY, y0: e.clientY, scroll0: this.list.scrollTop, held: 0, part: 0, then: performance.now(),
+    };
+    el.setPointerCapture(e.pointerId);
+    li.classList.add('lifted');
+    this.list.classList.add('sorting');
+    requestAnimationFrame(() => this.#scrollCarrying());
+  }
+
+  /** The duty held follows the finger, and the rows she passes make way for her, each showing the place it would have. */
+  #carryDuty() {
+    const L = this.lift;
+    const last = L.rows.length - 1;
+    const off = Math.max(L.tops[0] - L.tops[L.from], Math.min(L.tops[last] - L.tops[L.from], L.y - L.y0 + this.list.scrollTop - L.scroll0));
+    L.li.style.transform = `translateY(${off}px)`;
+    const to = Math.max(0, Math.min(last, L.from + Math.round(off / (L.step || 1))));
+    if (to === L.to) return;
+    L.to = to;
+    L.rows.forEach((r, i) => {
+      const by = i === L.from ? to - i : i > L.from && i <= to ? -1 : i < L.from && i >= to ? 1 : 0;
+      r.num.textContent = `${i + by + 1}`;
+      if (i !== L.from) r.li.style.transform = by ? `translateY(${by * L.step}px)` : '';
+    });
+  }
+
+  /** While a duty is held near the top or bottom of the list, the list scrolls that way under her. */
+  #scrollCarrying() {
+    const L = this.lift;
+    if (!L) return;
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - L.then) / 1000);
+    L.then = now;
+    const box = this.list.getBoundingClientRect();
+    const up = Math.min(1, (box.top + SCROLL_EDGE - L.y) / SCROLL_EDGE);
+    const down = Math.min(1, (L.y - box.bottom + SCROLL_EDGE) / SCROLL_EDGE);
+    const pull = up > 0 ? -up : down > 0 ? down : 0;
+    // (Not the moment she's taken up at an edge, for she may be bound the other way: once drawn toward it, or held there.)
+    L.held = pull ? L.held + dt : 0;
+    if (pull && (L.held > SCROLL_WAIT || (L.y - L.y0) * Math.sign(pull) > 6)) {
+      const was = this.list.scrollTop;
+      L.part += pull * SCROLL_PACE * dt;
+      const whole = Math.trunc(L.part);
+      L.part -= whole;
+      this.list.scrollTop = was + whole;
+      if (this.list.scrollTop !== was) this.#carryDuty();
+    }
+    requestAnimationFrame(() => this.#scrollCarrying());
+  }
+
+  /** Lay the duty held down: in the place she's over (`keep`), or back where she came from. */
+  #layDuty(keep) {
+    const L = this.lift;
+    if (!L) return;
+    this.lift = null;
+    const at = new Map(L.rows.map((r) => [r, r.li.getBoundingClientRect().top]));
+    for (const r of L.rows) r.li.style.transform = '';
+    L.li.classList.remove('lifted');
+    this.list.classList.remove('sorting');
+    const can = this.ship && this.orders.can(this.ship) === 'edit';
+    if (keep && can && L.to !== L.from) this.#rankDuty(L.duty, L.to, at);
+    else if (this.ship) {
+      this.#duties(this.ship.board, can, true);
+      this.#slide(at);
+    }
+  }
+
+  /** Slide each row from where it was seen (`before`, its top by row) to where it now lies. */
+  #slide(before) {
+    for (const [r, top] of before) {
+      const dy = top - r.li.getBoundingClientRect().top;
       if (Math.abs(dy) < 1) continue;
       r.li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
     }
+  }
+
+  /** Give the ship a new order of duties and show it, sliding the rows that moved from where they were (`before`). */
+  #give(order, moved, before = new Map([...this.duties.values()].map((r) => [r, r.li.getBoundingClientRect().top]))) {
+    if (!this.ship || this.orders.can(this.ship) !== 'edit') return;
+    this.orders.set(this.ship, order);
+    this.#duties(this.ship.board, true, true);
+    this.#slide(before);
     if (moved) this.duties.get(moved).li.scrollIntoView({ block: 'nearest' });
     if (moved) this.duties.get(moved).li.animate([{ backgroundColor: 'rgba(255, 207, 90, 0.4)' }, { backgroundColor: 'rgba(255, 255, 255, 0.07)' }], { duration: 600, easing: 'ease-out' });
   }
@@ -883,6 +1042,7 @@ export class DeckView {
     const own = this.ship ? this.orders.own(this.ship) : true;
     const key = `${order.join()}|${editable}|${own}`;
     if (force || key !== this.orderKey) {
+      if (this.lift) this.#layDuty(false); // the order changed under his hand, or he may no longer change it
       this.orderKey = key;
       for (const [d, r] of this.duties) if (!EXTRA.includes(d)) r.li.classList.toggle('hidden', !order.includes(d));
       order.forEach((d, i) => {
@@ -892,6 +1052,7 @@ export class DeckView {
         r.num.textContent = `${i + 1}`;
         r.up.disabled = !editable || i === 0;
         r.down.disabled = !editable || i === order.length - 1;
+        r.grip.disabled = !editable;
       });
       this.ordersBox.classList.toggle('locked', !editable);
       this.resetBtn.disabled = !editable || sameOrder(b.duties, DUTIES);

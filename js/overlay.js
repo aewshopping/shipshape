@@ -503,16 +503,16 @@ const SHOWN_COLORS = { player: '#8fd6ff', enemy: '#ff7a6e', neutral: '#e6edf2' }
  * figures he's reading. Drawn as finely as the ring you drag a ship by: a thin
  * line of her side's colour over a dark hairline. `bold` for the ship the
  * condition panel shows; `fresh` runs from 1 down to 0 as the ring closes in
- * on a ship just chosen.
+ * on a ship just chosen. `ship` may be the raft of one gone down, `team` her side.
  */
-export function drawShownRing(ctx, cam, ship, { bold = false, fresh = 0 } = {}) {
+export function drawShownRing(ctx, cam, ship, { team = ship.team, bold = false, fresh = 0 } = {}) {
   const p = cam.toScreen(ship.x, ship.y);
   const ease = fresh * fresh;
   const r = Math.max(18, 23 * cam.scale) * (1 + 0.7 * ease) + (bold ? 2 : 0);
   const w = bold ? 3 : 2.5;
   const fade = 1 - ease * 0.6;
   ctx.lineCap = 'round';
-  for (const [width, colour, alpha] of [[w + 2, INK, 0.35], [w, SHOWN_COLORS[ship.team] ?? '#ffffff', bold ? 1 : 0.85]]) {
+  for (const [width, colour, alpha] of [[w + 2, INK, 0.35], [w, SHOWN_COLORS[team] ?? '#ffffff', bold ? 1 : 0.85]]) {
     ctx.globalAlpha = alpha * fade;
     ctx.lineWidth = width;
     ctx.strokeStyle = colour;

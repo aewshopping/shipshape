@@ -41,7 +41,8 @@ Controls work with touch, mouse or pen.
   port/starboard shot, **O** crew orders, **G** grapple, **W** tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * **Settings:** the cogwheel opens them: **Sound** and **Full screen** (where the browser offers it;
-  on a phone **To Battle!** turns it on).
+  on a phone **To Battle** turns it on). Under them is what the map has asked of your device: the time to work it out and to
+  paint it, and the memory it takes.
 * The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
   tap only asks.
 
@@ -104,25 +105,27 @@ Controls work with touch, mouse or pen.
   game, who won), the ships heave to and you can look over the carnage as long as you like.
   Then tap **Results** (or Enter) for the battle report: each side's ships as they ended (the bar under each is the
   hands still aboard), the two sides compared, and the men of either side who did most. Each has the
-  **legs** he has left, the sailors he **revived** as a surgeon and his **kills**; a cross marks one who died.
+  **legs** he has left, the sailors he **revived** as a surgeon, his **kills** and his **battles**; a cross marks one who
+  died. The men still lying on a deck when the battle ends are tended before it's drawn up, and by the usual odds half
+  come round, a leg the fewer; those the sea has are gone.
 
 Every ship has exactly the same speed, turning, guns, crew and range.
 
 ### Battle settings
 
-**Start** brings up the **Muster for Battle** screen, which sets up the battle: one player or two, then what follows.
-The game remembers it.
+**Start** brings up the page that sets up the battle. **Battle**, at its head, is who fights and where: one player or two,
+then what follows. **Ships** is the shipyard. The game remembers it all.
 
 * **Admirals.** Each player names his admiral (up to 24 letters; Admiral Ashby for the British and Amiral Duchesne
   for the French unless you change them). Against the computer, the French are commanded by Amiral Bouillabaisse.
   The admiral sails in the first ship his side chose and commands her himself: her captain goes by his name.
-* **Ships.** The Ships button shows what each side brings; **Choose** opens the shipyard (see **Ships**). Each side
+* **Ships.** A line for each side says what it brings; tap it to change that in the shipyard (see **Ships**). Each side
   starts with one frigate of 40 hands (a duel between the Kestrel and the Black Gannet) until you choose otherwise.
   There can be **neutral** ships about too (none to begin with): see **Neutral ships**.
-* **Weather.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
+* **Light.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
   throws a warm light about her quarterdeck, and the guns' flashes light up the smoke. The rules are the same by
   night.
-* **Wind** (off to begin with). A wind blows from a quarter of its own each battle (with an island, the island's
+* **Wind** (calm to begin with). A wind blows from a quarter of its own each battle (with an island, the island's
   chart chooses it), the same all battle; the swell,
   the smoke and the clouds go with it. A square-rigger heading within six points (67°) of it loses speed, up to
   70% heading straight into it; a lateen rig is slowed only within 55° (60% at worst), a fore-and-aft rig within 45°
@@ -133,25 +136,30 @@ The game remembers it.
   sand, all lying much the same way, some with rocks awash, with no land above water: about forty on open sea, half as
   many among islands. A long bar is broken by gaps deep enough for a ship of the line, and there is always deep water
   between the shoals and any land for every ship to pass, though some lie across the edge of the map, with no way
-  round that side. Tap to turn it from **Shoals** (open sea with them) to **Island**, a tropic island lying off the
-  battle, beside the two fleets and clear of where they deploy (a reef and shallows, a beach, palms, jungle and
-  granite heights), then to **Islands**, a sea of six to ten smaller ones about the battle with open water between
-  them, then to **Deep sea**, nothing but water, then back to Shoals. The map is made from its **chart**, a number
-  shown beside it: the same chart always gives the same land, shoals, rocks and field (where they lie and the bearing
-  the fleets meet on), and, with **Wind** on, the same wind. A number is a different map as shoals, an island and
-  islands, though much the same shoals lie in each. A new chart is drawn for each battle; type one (the report names
-  each battle's) to fight on it again, or tap the die for another. See **The island** below.
+  round that side. Choose **Shoals** (open sea with them), **Islands**, a sea of six to ten tropic islands about the
+  battle, clear of where the fleets deploy and with open water between them (each with a reef and shallows, a beach, palms and
+  jungle, and the bigger ones granite heights; **Change the map** makes it a single island, or more of them), **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
+  escape that way), or **Deep sea**, nothing but water. The map is made from its **chart**, a number
+  shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing
+  the fleets meet on), and, with a wind, the same wind. A new chart is drawn for each battle; type a number (the report names
+  each battle's) to fight on it again, whichever map it's of, or tap the die for another. See **The island** below.
+* **Change the map** opens a page where any map can be made over to suit you, with a small picture of the whole of it that
+  changes as you do. The pad of eight by the picture, lettered **N** to **NW**, lays a mainland along any sides of the map and a shoulder of land in any of its corners, together or alone (with all four sides
+  there's no escape). **Land** makes all of it, mainland and islands, **Tropical** (jungle and granite) or **Desert** (dunes, date palms and red rock), or one of four Mediterranean shores: **Limestone** (white rock and pines), **Aegean** (dry hills, thorn and stone walls), **Olives** (groves, vines and corn) or **Marsh** (reeds, creeks and pools). The sliders set how many shoals there are, their shape and how deep they lie; how many rocks stand off the shores; how
+  much grows ashore; how many animals, birds and people are about there (**Fauna**: they're only to be looked at, and take fright at gunfire); how much of the shore is beach and how much rock (islands begin all beach); how ragged the coast is; how far off the
+  mainland lies; its sand spits; and how many islands there are and how big. A gold mark shows where the map had each to begin
+  with, and **Reset** puts them all back. At the head of the page is how long your device took to work the map out. Your changes are kept, and are part of the chart's number, so a friend who types it gets your map.
 
 ### Ships
 
-**Choose** on the Muster for Battle screen opens the shipyard, where you choose every ship of both sides (in a
-two-player game, whoever sets up the battle chooses both). Tap a side's name at the top for its squadron: from one
-ship to sixteen with − and +, each side its own number (the Osprey, Merlin and more join the Kestrel; the Black Skua,
-Black Petrel and more the Black Gannet), or tap **Neutral** for up to sixteen civilian ships: trawlers, whalers and fluyts only.
-**Make every ship** turns the whole squadron into one kind at once. Tap a
-ship for her card, then step through the hulls with ‹ and › (the arrows by her name step to the ship before or after
-her). Her picture, her bars against a frigate's (the gold mark; the Guns bar is the weight of one broadside and her
-bow guns) and what she carries change as you go. A bigger squadron gets a bigger deployment zone.
+**Ships**, at the head of that page, is the shipyard, where you choose every ship of both sides (in a
+two-player game, whoever sets up the battle chooses both). Tap a side's name for its squadron, from one
+ship to sixteen, each side its own number (the Osprey, Merlin and more join the Kestrel; the Black Skua,
+Black Petrel and more the Black Gannet), or **Neutral** for up to sixteen civilian ships: trawlers, whalers and fluyts only.
+The squadron's ships lie in a row: tap one to see and change her, **+** to add another like her, **−** to take her
+away. Choose her kind from the list, or step through them with ‹ and ›.
+Her picture, her bars against a frigate's (the mark; the Guns bar is the weight of one broadside and her
+bow guns) and what she carries change as you go. **Make every ship like her** copies her, choices and all, to the whole squadron. A bigger squadron gets a bigger deployment zone.
 
 | Hull | As built | Her part |
 | --- | --- | --- |
@@ -264,35 +272,33 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   sinks.** A flooding ship sits lower and loses up to 35% of her speed.
 * **Pumps** can be smashed by a ball crossing the deck (likeliest down her length) or by a ram. Two carpenters rebuild
   one in about 30 seconds (ten turns).
-* **Carpenters** plug holes: a few turns for one shot hole with two at it, twice as long alone. Every leak gets one
+* **Carpenters** mend whatever is broken, in this order: the wheel, the pumps, the leaks, the masts and sails, then
+  burnt deck. A shot hole takes a few turns to plug with two at it, twice as long alone. Every leak gets one
   carpenter before any gets a second.
 * **Crew.** A ball crossing the deck kills the men in its path, and splinters those beside it; a shot through the
   **stern** runs the whole length of the deck, so raking is deadly. Jobs are assigned automatically, in this order:
-  1. the helm (see below), and any fire aboard (see **Fire**)
-  2. the pumps, when there's water in the hold
-  3. the boarding party, when ordered to board (see **Boarding**)
-  4. repelling boarders, when grappled or boarded and not ordered to board
+  1. the helm (see below)
+  2. the firefighters, with any fire aboard (see **Fire**)
+  3. the pumps, when there's water in the hold
+  4. the marines: the boarding party when ordered to board, else repelling boarders when grappled or boarded (see **Boarding**)
   5. the active guns
-  6. mending charred deck (see **Fire**)
+  6. the carpenters (see below)
   7. surgeons (see below)
   8. loading the idle guns
-  9. plugging leaks
-  10. rebuilding wrecked pumps
-  11. the rigging
-  12. the oars (on a ship with oars)
-  13. muskets, with an enemy within musket shot or nearly (about 65 units off), and standing by the idle guns
-  14. swabbers (see below)
-  15. bailers, while there's water in the hold (see below)
-  16. idlers: every hand still left stands idle in the waist
+  9. the oars (on a ship with oars)
+  10. sharpshooters, with an enemy within musket shot or nearly (about 65 units off), and standing by the idle guns
+  11. swabbers (see below)
+  12. bailers, while there's water in the hold (see below)
+  13. idlers: every hand still left hangs about the deck doing nothing
 
-  Muskets, bailers and idlers each take every hand left when their turn comes, so moving one up the order starves the
-  duties below it: muskets above the oars leave nobody rowing, and idlers above the muskets stop your spare hands
-  firing (at the very top, nobody does anything at all). Close to the enemy the muskets leave nobody to bail: put the
+  Sharpshooters, bailers and idlers each take every hand left when their turn comes, so moving one up the order starves the
+  duties below it: sharpshooters above the oars leave nobody rowing, and idlers above the sharpshooters stop your spare hands
+  firing (at the very top, nobody does anything at all). Close to the enemy the sharpshooters leave nobody to bail: put the
   bailers above them (or above the guns) when she's filling.
 
   While grappling an enemy, four hands hold the grapples before all of these. You can change the order, the helm's place
-  too, with the **crew orders** on the condition panel. A ship about to founder puts her pumps and repairs first,
-  unless you've put the helm, boarding or repelling above the pumps. Below half her complement there aren't enough hands to work the sails,
+  too, with the **crew orders** on the condition panel. A ship about to founder puts her pumps and leaks first (sails and burnt deck wait),
+  unless you've put the helm or the marines above the pumps. Below half her complement there aren't enough hands to work the sails,
   and she slows.
 * **The helm.** A ship answers her helm only while a man stands at the wheel. With nobody there she runs straight on,
   whatever was plotted. The captain steers her himself, and shows under the helm in the crew orders with his name
@@ -300,7 +306,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   which takes a second or two. Put the helm low in the crew orders and, when hands run short, nobody steers her: the
   captain works wherever he's needed, like any hand (but never joins a boarding party). A captain whose own ship is lost
   is a captain still in the ship that takes him in: he works as one of her hands, at any job, boarding too, and if hers is dead, or falls, he takes command and the wheel. A ball or a ram can smash the
-  wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn. While it's down as you plan, you
+  wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn once one is free. While it's down as you plan, you
   can choose only her speed.
 * **Surgeons.** A spare hand kneels by each of the fallen on her deck and works on him for 6 seconds (two turns).
   Half the time the man comes round; otherwise the surgeon shoves the body over the side. A man brought round isn't
@@ -311,7 +317,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   * a third time, he stays dead.
 
   Two men at a gun or pump work at their average pace. Enemy dead on her deck are put straight over the side.
-* **Muskets.** The marksmen (and those repelling boarders) line the rail facing the enemy, rank behind rank, and
+* **Sharpshooters** (and those repelling boarders) line the rail facing the enemy, rank behind rank, and
   shoot at his crew within about 50 units, missing more as the range grows. Expect them to kill a few men in a close
   fight. Holding fire, they hold theirs too, but always shoot boarders on their own deck.
 * **Guns.** A ball that strikes a gun can dismount it for the rest of the battle.
@@ -324,10 +330,10 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   boarders. The computer does it too, once it has no guns left to fight with.
 * **Sails and masts.** Each mast has its own canvas. A ball through the rigging tears the sails of every
   mast it crosses, so a shot down her length does most harm; enough damage brings a mast down over the side, crushing
-  anyone under it. Riggers slowly mend torn canvas. With no masts left she drifts to a stop.
-* **Jury masts.** The first time a mast comes down, her riggers can step a **jury mast** on its stump from the wreck:
+  anyone under it. Carpenters slowly mend torn canvas. With no masts left she drifts to a stop.
+* **Jury masts.** The first time a mast comes down, her carpenters can step a **jury mast** on its stump from the wreck:
   six men take about 12 seconds for a mast of the usual size for her rig (four turns), a big one longer, fewer men longer still. It stands half the height
-  and carries less canvas: a sloop under a jury mast makes about half her speed and half her turning. Riggers can
+  and carries less canvas: a sloop under a jury mast makes about half her speed and half her turning. Carpenters can
   mend its canvas, but if the jury mast comes down too, she has lost that mast for good.
 * **Swabbers** cut away a fallen jury mast, which hangs over her side until they do: four men take about 6 seconds,
   fewer men longer. It goes over with a splash, and the weight of its spars comes off her (a little quicker to gather
@@ -336,7 +342,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   about 100 men bailing to save a ship of the line from a leak twice what her pumps can clear (more than she
   carries); a frigate needs 50 and a sloop 25, so bailing buys time more often than it saves her. Hands at the oars
   make a galley the best bailer. They come near the foot of the crew orders, so put them higher to bail before
-  the muskets, the oars or the guns.
+  the sharpshooters, the oars or the guns.
 * **Lost canvas costs turning most of all.** Half her canvas gone leaves about 57% of her top speed but only about
   36% of her turning; losing a frigate's foremast alone more than halves it. Oars steer as well as canvas does. The pale fan shows what she can still reach.
 * **Striking her colours.** A ship surrenders when the hands standing on her own deck fall to 15% of her type's usual
@@ -356,7 +362,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   fight the fires: a ship with guns blows up in the third turn, or soon after. Until then her crew stay at their posts
   and you sail and fight her as usual, or send her hands off to another ship: all but her captain may go, and she
   won't strike for want of them. If she's grappled to an enemy, the irons hold with nobody at them, and neither ship
-  can cast off. To save her after all, move **Fight fires** up in her crew orders.
+  can cast off. To save her after all, move **Firefighters** up in her crew orders.
 * **Running for it.** Every battle is fought inside the same square of sea, its edge a dashed line marked **Escape**
   with darker water beyond (draw the glass back to see it). A ship of either side whose middle sails off any edge
   gets clear away with everyone aboard and leaves the battle; until she may go, she's held at the edge. She can't go
@@ -389,7 +395,8 @@ near her, and a burning ship alongside.
   man who can't reach his post finds other work until carpenters relay it, a couple of seconds' work a square. They mend
   what's only scorched too, till her deck is whole. One cut off by the fire beats at it where
   he stands, and when his own square catches he leaps into the sea, or burns; either way he's lost for good.
-* **The magazine.** With 85% of her deck burning or burnt, a ship with guns blows up. Nothing is left of her, even in
+* **The magazine.** With 85% of her whole deck burning or burnt, a ship with guns blows up. A square counts in full from
+  the moment it's alight, until it's put out in time (scorched deck counts for nothing) or, once charred, relaid. Nothing is left of her, even in
   the shallows, and only about one in eight of those aboard reach a raft. Ships near by may be set alight, the nearer the
   likelier, and any close alongside are damaged as if she had rammed them. The blast also kills men near her outright, on any
   deck or in a boat: half of those closest, then a quarter, then a tenth, out to about half a frigate's length (less for a smaller ship). A ship with no powder burns out instead,
@@ -406,7 +413,8 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   **‹** and **›** turn to the next ship of the same side and take her in hand if she's yours, leaving the view where it is.
 * **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right, and one for
-  her bailers), so you can see what each leak lets in and each pump clears: whichever is past the middle mark is winning.
+  her bailers), so you can see what each leak lets in and each pump clears: whichever is past the middle mark is winning. The **Fire** bar below is her whole deck: charred black, then what's
+  alight, then what's sound. The mark on it is where she blows up (or, with no powder, burns through).
 * **Crew**: the hands fit to fight on her deck, and a bar of them against her complement; the gold mark is where she
   strikes.
 * **Guns**: one for each gun on a plan of a ship, port (red) above starboard (green), bow to the right, and any guns
@@ -415,22 +423,23 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   the crew draw one shot to load another). A red cross is a dismounted gun; a gold arrow into the sea, one ordered
   over the side (its ring filling as the swabbers shove it); just the sea, one gone. Tap one of yours while you plan
   to push it overboard (see **Guns over the side**).
-* **Masts**: one for each mast, each filled by the canvas still on it (gold once it's in rags); a fallen mast is a
-  red stump.
+* **Sails**: a bar for each mast, as big as its share of her sail and filled by what still draws, with the share of her
+  whole canvas left. A fallen mast is empty with a red foot; a jury mast fills only part of its bar.
 * The figures turn gold when they're getting bad and red when they're dangerous.
 * One warning when something is wrong: fire aboard, boarders on her deck, nobody at the helm, her pumps all wrecked, grappled, captain killed, prisoners in her hold, foundering, struck or carried.
 * **Crew orders**: the order her hands take up their duties, with how many are at each, or on their way to it (only
   the duties she has the gear for: a rowing boat has no helm, pumps or guns to list). Hands at the grapples or going
   across to another ship are listed above the order while any are, so the list always adds up to her crew. You may look over any
-  ship's, the enemy's too, but change only your own's while you plan: move a duty with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
+  ship's, the enemy's too, but change only your own's while you plan: drag a duty by the grip at its left, or move it a place at a time with ▲ and ▼; **Reset** restores the usual order (her captain gives them while she's left to him). They stand until you change them. Tap a duty's name to list the
   men at it: each by name, with his legs (2, 1 or 0), his speed and fighting strength now (a wooden leg slows him;
-  a man fights harder on his own deck while his captain lives), the sailors he's revived as a surgeon and the enemies he's killed (a whole gun crew shares a
+  a man fights harder on his own deck while his captain lives), the battles he's been in, the sailors he's revived as a surgeon and the enemies he's killed (a whole gun crew shares a
   kill, and it counts even if the man is brought round). In a two-player game, while one captain plans, the other
   side's orders show as they stood when the turn began.
 * The repairs under way, a picture each (a leak, a pump, a fallen mast to cut away, torn canvas, burnt deck, and every fallen man
   the surgeons can still save) in a ring that fills as the work goes on, with a badge for the seconds of work left at the pace of the
   hands at it; dim, with no badge, while nobody is. A leak dribbles, spouts or gushes by how much of her hold it fills a turn. The panel scrolls when there are many.
 
+A ship that has sunk shows, in red, how many of her people are on a raft; tap the raft to open her panel.
 To see another ship, tap **‹** or **›**, or her card. On a big screen the panel opens in the middle. Tap ✕ or press
 **Escape** to close it; it closes by itself when a turn ends, but you may open it again while the ships sail.
 
@@ -471,7 +480,7 @@ a flag in her side's colours over her.
 
 ### The island
 
-Everything here holds for each of a sea of islands alike. Land never hides a ship: you always see every ship
+Everything here holds for each of a sea of islands, and for the Barbary Coast, alike. Land never hides a ship: you always see every ship
 afloat, wherever she lies.
 
 * **The shore holds, the skerries are solid.** A ship that runs up onto the dry sand sticks fast in it; none goes past
@@ -482,10 +491,9 @@ afloat, wherever she lies.
   whalers and fluyts, the last, by the beach, for galleys, gunboats and rowing boats. A ship always draws her kind's
   water, whatever she carries or has heaved over the side. While you plot a ship's course, a dashed gold line
   marks her own line round every bank and shoal in sight.
-* **Aground.** Over sand, she's brought up within about a turn, strained only if she ran on hard. The shallower the
-  water for her draught, the harder it drags, and dry sand stops her almost at once. No ship can shove or tow her over
-  it. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
-  skerry's foot) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
+* **Aground.** Over sand, wet or dry, she sticks: she's brought up short, strained only if she ran on hard, and lies exactly where
+  she is until you order her to turn or make sail. No ship can shove or tow her over it. Over rock (the reef where the coral grows thick, the small rocks awash in the shallows, the rock round a
+  skerry's foot, the bare rock of a rocky shore) she stops short and is holed. Aground ("Aground: steer for deeper water" on her condition panel),
   order her round toward deeper water: she swings her head round and creeps off, the more slowly the further she ran
   on, and slower on rock. A ship under oars backs off quicker. She always gets off in the end.
 * **Settled on the bottom.** A ship whose hold fills while she's aground (any of her keel inside her own dashed gold
@@ -501,7 +509,8 @@ afloat, wherever she lies.
 * **Shot.** A ball that comes lower than whatever stands there strikes it: the beach (just over a unit high), a
   rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
   the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
-  the enemy.
+  the enemy. A limestone or olive country stops shot as the jungle does. Desert, Aegean and marsh are all as low as a beach: only their rock stops shot,
+  so ships can fire across a spit or a headland of them. Rock at the water's edge holes a ship that runs onto it.
 * The computer's captains keep off the island and out of water too shallow for them, know it stops shot, find their
   way round it to reach you, and work off the bottom when they touch it.
 
@@ -509,8 +518,8 @@ afloat, wherever she lies.
 
 * **Orders.** **Grapple** (**G**) means "haul her alongside when she's in reach"; it starts off. With more than one other
   ship about, they're all outlined, in green if the irons will reach her this turn: tap the one you want, enemy or one of
-  your own, or tap the sea to grapple any enemy who comes in reach. A dashed line shows whom the irons are for until they hold; if that's any
-  enemy, it runs to the likeliest one, once she's near. A ship throws her irons at one ship at a time. Once grappled to an enemy (or locked by a
+  your own, or tap the sea to grapple the first enemy or neutral who comes in reach. A dashed line shows whom the irons are for until they hold; if that's any
+  ship, it runs to the likeliest one, once she's near. A ship throws her irons at one ship at a time. Once grappled to an enemy (or locked by a
   ram), **Defend** / **Board** (**B**) appears: your hands stay home and repel boarders, or the boarding party goes
   over. Grapple and Board stand from turn to turn.
 * **Grappling.** Four hands take the irons and wait at the rail where the ships will meet. When the gap is down to 20
@@ -540,7 +549,7 @@ afloat, wherever she lies.
   friend's men. Only those with no berth to go to are left to a raft.
 * **Crossing.** Within 2½ units, the boarding party leaps across where the hulls are nearest. Further off, up to 10 units,
   they go to the grappling ropes and climb across, hanging beneath by hands and heels, one behind another. How
-  many go is set by where **Boarding party** stands in the crew orders: every hand not needed above it. Each boarder
+  many go is set by where **Marines** stand in the crew orders: every hand not needed above it. Each boarder
   takes on the nearest enemy not already fighting. Switch back to **Defend** to call them home. A ship with enemies
   on her deck sends her boarding party at them, lashed or not.
 * **Repelling boarders.** The repellers stand fast where they are, shoot their muskets, and fight only a boarder who
@@ -587,7 +596,7 @@ Civilian trawlers, whalers and fluyts, neither blue nor red, that you can add fr
 zone of their own to one side of the battle and are always sailed by the computer, fishing or on passage across the field. Tap one for a word about her, and again for her condition panel. They play no part in who wins.
 
 * **They never fight.** No guns, no muskets, no repelling boarders. A neutral only runs from a side that has harmed her.
-* **Take one** by boarding: **Grapple** and tap her, then **Board**, or send hands with **Transfer**. As soon as one man of
+* **Take one** by boarding: **Grapple** (tap her, or leave the irons for any ship in reach), then **Board**, or send hands with **Transfer**. As soon as one man of
   yours stands on her deck, however many her crew, she gives up, and **her crew join your side**: she's another ship of yours, her
   own people working her. A whaler brings the most hands.
 * **In disguise.** She still flies her neutral flag, and the enemy takes her for a neutral and lets her be, until she
@@ -664,12 +673,21 @@ All code is plain ES modules in `js/`:
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
 | `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |
+| `atlas.js` | The maps, what may be changed about one, and the number a map goes by |
+| `coast.js` | A mainland shore along any side of the map or round a corner of it: the recipe a chart makes for it, and where it lies |
 | `chart.js` | The island, or a sea of islands, as the rules know it: heights and depths, rocks and sea room, where each lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
+| `desert.js` | The desert's look, mainland and islands: dunes, gullies, red sandstone, date palms, oases |
+| `mediterranean.js` | The four Mediterranean looks, mainland and islands: limestone and pines, the dry Aegean, olives and vines, marsh |
+| `ashore.js` | Who's ashore in a battle: puts the animals and people on the land, moves and draws them, and frightens them |
+| `fauna.js` | The animals and birds ashore: their pictures, and how they go about |
+| `folk.js` | The people ashore: herdsmen, farmers and bathers |
+| `granite.js` | A rocky tropic shore's look: ledges, blocks and stacks of granite |
+| `jungle.js` | A jungle mainland's look, and the tropics' trees: the roof of leaves, streams, mangroves |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
@@ -685,15 +703,17 @@ All code is plain ES modules in `js/`:
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | The view: auto-framing, the telescope following a ship, pinch-zoom and pan |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
-| `titleArt.js`, `pixelFont.js` | The start screen: the ships at anchor, the sea's moving reflections, and its lettering |
+| `titleArt.js`, `pixelFont.js` | The start screen: a ship of the line close to on a fine day, built in the round, and its lettering |
 | `icons.js` | The buttons' pixel-art pictures: the speaking trumpet, telescope, settings, restart and the shot |
-| `ui.js` | DOM HUD, crew orders, the transfer and prize sheet, floating water bars, pop-ups, battle settings, handover and result screens |
+| `ui.js` | DOM HUD, crew orders, the transfer and prize sheet, floating water bars, pop-ups, handover and result screens |
 | `deckView.js` | The ship's condition panel |
-| `picker.js` | The shipyard screen: choosing each ship's design before the battle |
+| `muster.js` | The page that sets up a battle: who fights, where, and in what weather |
+| `mapPage.js`, `sketch.js`, `sketchWorker.js` | The page to change a map, and its little picture |
+| `picker.js` | The shipyard, that page's other half: choosing each ship's design |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
 Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`) has no rendering dependencies, so it can run headless in Node.
 
 ## Version 1 scope
 
-One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle or a sea of islands about it (no tides yet).
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle, a sea of islands about it, or a mainland along any of its sides or in its corners, in six kinds of country (no tides yet).

@@ -153,7 +153,6 @@ export const PIECES = Object.freeze({
 
   tryworks: {
     about: 'Try-works: a brick furnace with two iron pots set in it, one with its lid on, where a whaler boils her blubber down to oil',
-    trial: true,
     px: [17, 11],
     at(a, b, s, t) {
       for (const x of [4, 12]) {

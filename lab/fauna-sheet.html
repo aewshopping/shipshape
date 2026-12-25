@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Shipshape lab: every picture of every animal</title>
+<style>body{margin:0;background:#0c2a3e;color:#eee;font:15px sans-serif}</style></head><body><canvas id="cv"></canvas>
+<script type="module">
+// Every picture of every animal ashore (js/fauna.js) at eight times its size, a sailor beside it, on the ground of its own land.
+//   node lab/snap.cjs "fauna-sheet.html?of=marsh" out.png 1500       `of` a kind of land, or none for all
+import { FAUNA, KINDS, drawBeast, framesOf, seenOn, shadeBeast } from '../js/fauna.js';
+import { bakeCrew, drawMan } from '../js/crewArt.js';
+import { DAY } from '../js/palette.js';
+bakeCrew();
+const q = new URLSearchParams(location.search), GROUND = { jungle: DAY.turf[3], desert: DAY.desert[3], limestone: DAY.garrigue[2], aegean: DAY.straw[2], olives: DAY.meadow[2], marsh: DAY.meadow[2] };
+const lands = q.get('of') ? [q.get('of')] : Object.keys(FAUNA), cv = document.getElementById('cv'), d = +(q.get('d') ?? 8), H = 17 * d;
+// (people of the shore only once, unless one land's asked for)
+const kindsOf = (land) => seenOn(land).filter((k) => lands.length === 1 || land === 'jungle' || KINDS[k].land);
+cv.width = 2500; cv.height = lands.reduce((n, l) => n + kindsOf(l).length, 0) * H;
+const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+let y = 0;
+for (const land of lands) for (const kind of kindsOf(land)) {
+  ctx.fillStyle = GROUND[land]; ctx.fillRect(0, y, cv.width, H);
+  drawMan(ctx, { team: 'player', id: 3 }, 6 * d, y + H - 2 * d, d, 'front', 'stand');
+  let x = 11 * d;
+  for (const [what, fs] of Object.entries(framesOf(kind))) fs.forEach((r, f) => {
+    const w = Math.max(...r.map((s) => s.length)) * d, mid = what === 'prop' || what === 'drop' ? w / 2 : what === 'fly' ? w / 2 : (Math.max(...KINDS[kind].up.map((s) => s.length)) * d) / 2;
+    if (what === 'fly') { drawBeast(ctx, { kind, what, f }, x + w / 2, y + H / 2, d); x += w + 2.5 * d; drawBeast(ctx, { kind, what, f, way: 1 }, x + w / 2, y + H / 2, d); }
+    else { ctx.globalCompositeOperation = 'multiply'; shadeBeast(ctx, { kind, what, f }, x + mid, y + H - 2 * d, d); ctx.globalCompositeOperation = 'source-over'; drawBeast(ctx, { kind, what, f }, x + mid, y + H - 2 * d, d); }
+    x += w + 2.5 * d;
+  });
+  ctx.fillStyle = '#000'; ctx.font = '15px sans-serif'; ctx.fillText(KINDS[kind].name, 6, y + 16);
+  y += H;
+}
+document.body.dataset.ready = '1';
+</script></body></html>

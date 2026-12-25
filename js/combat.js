@@ -1044,7 +1044,8 @@ export class Combat {
       const ground = first.rock ? 'rock' : 'sand';
       const severity = (ramDamage(closing, face, true) / RAM.maxDamage) * TERRAIN.give * (ground === 'rock' ? TERRAIN.rock : TERRAIN.sand);
       const res = s.alive ? s.board.stove(first.lx, first.ly, HOLD.ramLeak * severity) : { leak: 0 };
-      this.events.push({ type: 'ashore', ship: s, ground, face, severity, closing, x: first.x, y: first.y, h: 2, ...res });
+      // (`stone` is the kind of rock it was, for what it throws up.)
+      this.events.push({ type: 'ashore', ship: s, ground, stone: ground === 'rock' ? land.ground(first.x, first.y) : ground, face, severity, closing, x: first.x, y: first.y, h: 2, ...res });
     }
   }
 
@@ -1084,7 +1085,7 @@ export class Combat {
         severity = (ramDamage(s.speed, face, true) / RAM.maxDamage) * TERRAIN.give * TERRAIN.rock;
       } else severity = Math.max(0, (s.speed - GROUND.hurt) / (SHIP.maxSpeed - GROUND.hurt)) * GROUND.sand;
       const res = s.alive && severity > 0 ? s.board.stove(worst.lx, worst.ly, HOLD.ramLeak * severity) : { leak: 0 };
-      this.events.push({ type: 'aground', ship: s, ground: worst.bottom, severity, speed: s.speed, x: worst.x, y: worst.y, h: 1, ...res });
+      this.events.push({ type: 'aground', ship: s, ground: worst.bottom, stone: worst.bottom === 'rock' ? land.ground(worst.x, worst.y) : worst.bottom, severity, speed: s.speed, x: worst.x, y: worst.y, h: 1, ...res });
     }
   }
 

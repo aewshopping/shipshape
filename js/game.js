@@ -5,7 +5,7 @@ import { Ship, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, placeNeutrals } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
-import { Line, deployZones, neutralZone, layDefault, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
+import { Line, layField, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
 import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo } from './boarding.js';
 import { legsOf } from './shipboard.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -18,12 +18,15 @@ import { drawRaft, shadeRaft } from './raftArt.js';
 import { drawBoat, shadeBoat } from './boatArt.js';
 import { RAMPS, lightNow, relight } from './palette.js';
 import { ropeSag } from './shipArt.js';
+import { Ashore, NOISES } from './ashore.js';
 import { layShadows } from './shadows.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawHullRing, drawMark, drawFallRing, HALF_FALL } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
-import { layLand, windOf, CODE_MAX, KINDS } from './chart.js';
+import { CHARTED, CODE_MAX, MAPS, asMade, changesTo, checkMake, mapOf, spell, writeChart } from './atlas.js';
+import { keepOnly, layLand, windOf } from './chart.js';
+import { LANDS } from './muster.js';
 import { Effects, PLUME_WAIT } from './effects.js';
 import { Fireworks, glassOf, drawFirelight } from './fireArt.js';
 import { Overboard } from './overboard.js';
@@ -58,8 +61,8 @@ const SETTINGS_KEY = 'shipshape.settings';
 // `fleet` is how many ships each side brings; `weather` whether they fight by day or by night; `wind` whether a
 // wind blows, from a quarter of its own each battle, slowing ships under sail that head into it; `terrain` what
 // lies about the battle, solid to ships and shot: open sea with the chart's shoals (`shoals`, the default), an island
-// with them (`island`), a sea of islands with them (`islands`, `KINDS` in chart.js), or deep sea, nothing but water
-// (`deep`, `TERRAINS`); `chart` the code of the land the next battle is fought
+// with them (`island`), a sea of islands with them (`islands`), a desert coast (`desert`), or deep sea, nothing but water
+// (`deep`; the maps are `MAPS` in atlas.js); `maps` what the player has made of any of those he's changed (`CHOICES`, atlas.js); `chart` the code of the land the next battle is fought
 // by (`code`, rolled afresh after each battle unless the player chose it, `kept`); `ships` each
 // side's designs (`designOf`), a place for every ship it could bring, frigates as built until the player chooses, and
 // the neutrals' (`ships.neutral`), none until he does.
@@ -67,7 +70,7 @@ const SETTINGS_KEY = 'shipshape.settings';
 const DEFAULT_SETTINGS = {
   mode: 'one',
   names: { player: 'Admiral Ashby', enemy: 'Amiral Duchesne', computer: 'Amiral Bouillabaisse' }, weather: 'day', wind: false, terrain: 'shoals',
-  chart: { code: null, kept: false },
+  maps: {}, chart: { code: null, kept: false },
   get ships() { return frigates(); },
 };
 /** The Black Gannet's admirals' names before they were French: kept by a visitor who never changed them, they give way to the new ones. */
@@ -128,8 +131,11 @@ function loadSettings() {
   const wind = typeof saved.wind === 'boolean' ? saved.wind : DEFAULT_SETTINGS.wind;
   // Before a sea of islands, the terrain was on (an island) or off; off, before there were shoals, was open sea, which
   // now has them: only deep sea, chosen, has none.
-  const terrain = saved.terrain === true ? 'island' : TERRAINS.includes(saved.terrain) ? saved.terrain : DEFAULT_SETTINGS.terrain;
-  const chart = chartCode(saved.chart?.code) ? { code: saved.chart.code, kept: saved.chart.kept === true } : { code: rollChart(), kept: false };
+  // A lone island, once a map to itself, is the Islands with their slider at one.
+  const was = saved.terrain === true ? 'island' : saved.terrain, maps = checkMaps(saved.maps);
+  if (was === 'island' || (saved.maps?.island && !maps.islands)) maps.islands = checkMake('island', saved.maps?.island);
+  const terrain = MAPS[was] ? mapOf(was) : DEFAULT_SETTINGS.terrain;
+  const chart = isSeed(saved.chart?.code) ? { code: saved.chart.code, kept: saved.chart.kept === true } : { code: rollChart(), kept: false };
   // Designs chosen before, a squadron of 1 to SQUADRON_MAX a side; else frigates, with the hands the old crew
   // setting gave every ship, if there was one.
   const squadron = (list) => {
@@ -142,15 +148,15 @@ function loadSettings() {
     ? { player: squadron(saved.ships.player), enemy: squadron(saved.ships.enemy), neutral: neutrals(saved.ships.neutral) }
     : frigates(Number(saved.crew), fleet ?? 1);
   const mode = saved.mode === 'two' ? 'two' : DEFAULT_SETTINGS.mode;
-  return { mode, names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, chart, ships };
+  return { mode, names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, maps, chart, ships };
 }
 
-/** Whether `code` is a chart code: a whole number from 1 to `CODE_MAX`. */
-/** What may lie about a battle (`settings.terrain`): a chart's kinds of map, or deep sea with no chart at all. */
-const TERRAINS = [...KINDS, 'deep'];
-/** Each kind of map by name, for the report. */
-const MAP_NAMES = { shoals: 'Shoals', island: 'Island', islands: 'Islands' };
-const chartCode = (code) => Number.isInteger(code) && code >= 1 && code <= CODE_MAX;
+/** What may lie about a battle (`settings.terrain`): the maps (atlas.js), of which the deep sea has no chart at all till it's changed. */
+const TERRAINS = CHARTED;
+/** Whether `code` is a chart's seed: a whole number from 1 to `CODE_MAX`. */
+const isSeed = (code) => Number.isInteger(code) && code >= 1 && code <= CODE_MAX;
+/** The player's changes to the maps, checked: what each he's changed is made of, by its name. */
+const checkMaps = (maps) => Object.fromEntries(TERRAINS.map((map) => [map, checkMake(map, maps?.[map])]).filter(([map, make]) => changesTo(map, make)));
 /** A new chart code, for an island nobody has sailed yet. */
 const rollChart = () => 1 + Math.floor(Math.random() * CODE_MAX);
 /** The watch speed last chosen, or normal speed (where the browser keeps nothing, as in a sandboxed frame). */
@@ -304,6 +310,7 @@ export class Game {
     // time: her crew orders, the men at each duty by name, and what's in her guns.
     // (In a two-player game a ship's orders stand as she began the turn while the
     // other captain plans: his own are stashed till she sails.)
+    this.deck.adrift = (ship) => this.#raftOf(ship)?.men.filter((c) => c.alive).length ?? 0;
     this.deck.orders = {
       can: (ship) => {
         if (!ship.alive || this.curtain) return null;
@@ -430,7 +437,7 @@ export class Game {
   /** The start screen: two ships at anchor under the moon, and a Start button. */
   #title() {
     this.#light('day');
-    this.scene.setLogo(true);
+    this.scene.show(true);
     this.ui.showTitle(() => this.#muster());
   }
 
@@ -455,32 +462,21 @@ export class Game {
     return this.settings.names[this.mode === 'one' && team === 'enemy' ? 'computer' : team];
   }
 
-  /** The battle settings screen, between the start screen and the battle: one player or two, and what they fight with. */
+  /** The muster page, between the start screen and the battle: one player or two, what they fight with, and where. */
   #muster() {
-    this.scene.setLogo(false);
-    this.ui.showSettings(
-      {
-        mode: this.settings.mode,
-        names: this.settings.names,
-        weather: this.settings.weather,
-        wind: this.settings.wind,
-        terrain: this.settings.terrain,
-        chart: this.settings.chart,
-        codeMax: CODE_MAX,
-        roll: rollChart,
-        ships: this.settings.ships,
-        nameMax: NAME_MAX,
-      },
+    this.scene.show(false);
+    const { mode, names, weather, wind, terrain, maps, chart, ships } = this.settings;
+    this.ui.showMuster(
+      { mode, names, weather, wind, terrain, maps, chart, ships: structuredClone(ships), roll: rollChart, shipNames: SHIP_NAMES, most: SQUADRON_MAX, nameMax: NAME_MAX },
       (chosen) => {
         // On a phone (or a tablet: anything worked chiefly by finger), so a swipe in from the edge doesn't go back a page.
         if (matchMedia('(pointer: coarse)').matches) this.ui.setFullScreen(true);
         this.#keepMuster(chosen);
         this.start(chosen.mode);
       },
-      () => this.#title(),
       (chosen) => {
         this.#keepMuster(chosen);
-        this.#pickShips();
+        this.#title();
       },
     );
   }
@@ -495,12 +491,12 @@ export class Game {
     return this.#mustered('player') === 1 && this.#mustered('enemy') === 1;
   }
 
-  /** Keep what was chosen on the battle settings screen, and remember it for next time. */
-  #keepMuster({ mode, names, weather, wind, terrain, chart }) {
+  /** Keep what was chosen on the muster page, and remember it for next time. */
+  #keepMuster({ mode, names, weather, wind, terrain, maps, chart, ships }) {
     const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
-    const next = { ...this.settings, mode, names: { player: tidy('player'), enemy: tidy('enemy'), computer: tidy('computer') }, weather, wind,
-      terrain: TERRAINS.includes(terrain) ? terrain : DEFAULT_SETTINGS.terrain,
-      chart: chartCode(chart?.code) ? { code: chart.code, kept: !!chart.kept } : { code: rollChart(), kept: false } };
+    const next = { ...this.settings, mode, names: { player: tidy('player'), enemy: tidy('enemy'), computer: tidy('computer') }, weather, wind, ships,
+      terrain: TERRAINS.includes(terrain) ? terrain : DEFAULT_SETTINGS.terrain, maps: checkMaps(maps),
+      chart: isSeed(chart?.code) ? { code: chart.code, kept: !!chart.kept } : { code: rollChart(), kept: false } };
     // A fresh pair of admirals starts a fresh score.
     if (next.names.player !== this.settings.names.player || next.names.enemy !== this.settings.names.enemy) this.score = { player: 0, enemy: 0 };
     this.#saveSettings(next);
@@ -510,20 +506,6 @@ export class Game {
   #saveSettings(next) {
     this.settings = next;
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* private browsing: just don't remember them */ }
-  }
-
-  /**
-   * The shipyard, opened from the battle settings: a design for each ship of both squadrons (whoever sets up a
-   * two-player battle chooses both), then back to the settings.
-   */
-  #pickShips() {
-    this.ui.showShips(
-      { ships: structuredClone(this.settings.ships), names: SHIP_NAMES, most: SQUADRON_MAX, wind: this.settings.wind },
-      (ships) => {
-        this.#saveSettings({ ...this.settings, ships });
-        this.#muster();
-      },
-    );
   }
 
   /** The overlay of the ship whose course is being plotted: the ship in hand, or her fleet's flagship. */
@@ -660,6 +642,7 @@ export class Game {
     if (!this.deck.command.can(ship)) return;
     if (on && this.#leads(ship)) return;
     ship.robot = on;
+    if (!on) ship.orders.sparing = false; // his own captain again: his irons are for whom he likes
     // A flagship with nobody left astern gives up her place: her own captain leads no fleet.
     if (on) for (const l of this.lines[ship.team]) if (l.flag === ship) l.set(null, []);
     // Taken back, she holds on as she goes until her captain plots her a course.
@@ -724,8 +707,18 @@ export class Game {
   /** The ship on show for a side: the one chosen, else her flagship, else the first still afloat. */
   #featured(team) {
     const s = this.selected[team];
-    if (s && s.team === team && !this.views[this.ships.indexOf(s)]?.gone) return s;
+    if (s && s.team === team && !this.#lost(s)) return s;
     return this.fleetOf(team).find((x) => x.alive) ?? this.fleetOf(team)[0] ?? this.squadron(team)[0];
+  }
+
+  /** The raft in the water with a ship's people on it, once she has gone down, if any. */
+  #raftOf(ship) {
+    return this.combat.boarding.rafts.find((r) => r.from === ship) ?? null;
+  }
+
+  /** Whether there's nothing left of a ship to put on show: gone from the map, and nobody of hers on a raft. */
+  #lost(ship) {
+    return !!this.views[this.ships.indexOf(ship)]?.gone && !this.#raftOf(ship);
   }
 
   /** Put the ships on show on the cards and the condition panel's tabs. */
@@ -767,6 +760,7 @@ export class Game {
     this.pendingDamage.clear();
     this.tallies = new Map();
     this.dismounted = { player: 0, enemy: 0, neutral: 0 }; // guns each side has had knocked off their carriages, for the report
+    this.ashore = null; // the beasts, birds and people on it, only for the look of it (`ashore.js`)
     this.land = null;   // the island as it's drawn...
     this.island = null; // ...and as the rules know it, shore, rocks and all (`chart.js`)
     this.combat.land = null;
@@ -791,29 +785,18 @@ export class Game {
       if (flag) Object.assign(flag, { name: this.admiralOf(team), admiral: true });
       squadrons[team][0].admiral = true; // she flies his broad pennant and his flag
     }
-    // With an island, its chart code lays out the field (the bearing the fleets meet on, where the island lies), so
-    // the same code is the same battle to fight again; the open sea takes any bearing.
-    this.placing = this.chartCode != null ? streamOf(this.chartCode, 'place') : Math.random;
-    this.zones = deployZones(this.placing() * Math.PI * 2, Object.values(squadrons));
-    this.ships = [];
-    for (const team of ['player', 'enemy']) {
-      layDefault(squadrons[team], this.zones[team]);
-      this.ships.push(...squadrons[team]);
-    }
-    // Neutrals, if the settings call for any: in a zone of their own to one side of the field, by the chart code too. (Their
-    // men are numbered after both squadrons', as they may sign on with either.)
+    // Neutrals, if the settings call for any, lie in a zone of their own to one side of the field. (Their men are numbered
+    // after both squadrons', as they may sign on with either.)
     const neutrals = (this.settings.ships?.neutral ?? []).slice(0, SQUADRON_MAX).map((chosen, k) => fitOut(chosen, 'neutral', k, SQUADRON_MAX + k));
-    if (neutrals.length) {
-      const side = (this.chartCode != null ? streamOf(this.chartCode, 'neutral')() : Math.random()) < 0.5 ? 1 : -1;
-      this.zones.neutral = neutralZone(this.zones, neutrals, side);
-      layDefault(neutrals, this.zones.neutral);
-      this.ships.push(...neutrals);
-    }
+    const field = layField({ ...squadrons, neutral: neutrals }, this.chart);
+    this.placing = field.placing;
+    this.zones = field.zones;
+    this.ships = [...squadrons.player, ...squadrons.enemy, ...neutrals];
     // The wind, if the settings call for one: from a quarter of its own, the whole battle through, the island's
     // chart code's if there is one, so the same code meets the same weather. How hard it blows (`windSpeed`) is
     // always `WIND.speed` (1) for now, and nothing reads it yet. The swell, the smoke and the clouds go with it
     // (toward +x when there's none to slow the ships).
-    const weather = !this.settings.wind ? null : this.chartCode != null ? windOf(this.chartCode) : { from: Math.random() * Math.PI * 2, speed: WIND.speed };
+    const weather = !this.settings.wind ? null : this.chart ? windOf(this.chart.seed) : { from: Math.random() * Math.PI * 2, speed: WIND.speed };
     this.wind = weather?.from ?? null;
     this.windSpeed = weather?.speed ?? 0;
     for (const s of this.ships) s.wind = this.wind;
@@ -865,20 +848,23 @@ export class Game {
     this.#light(this.settings.weather);
     // The land's chart, if the settings call for one: the code chosen, then a fresh one ready for the next battle
     // unless the player keeps this; the kind of land it's read as goes with it.
-    this.chartCode = null;
-    this.chartKind = KINDS.includes(this.settings.terrain) ? this.settings.terrain : null;
-    if (this.chartKind) {
-      const { code, kept } = this.settings.chart;
-      this.chartCode = chartCode(code) ? code : rollChart();
+    this.chart = null;
+    const { terrain: map, maps, chart: { code, kept } } = this.settings;
+    if (map !== 'deep' || maps.deep) {
+      this.chart = { map, make: maps[map] ?? asMade(map), seed: isSeed(code) ? code : rollChart() };
       if (!kept) this.#saveSettings({ ...this.settings, chart: { code: rollChart(), kept: false } });
     }
     this.#setupBattle(); // with the crews and in the light the settings call for
     // The land, if the settings call for it: an island lying beside the battle or a sea of islands about it, clear of
     // every zone, and the shoals among them; on open sea the shoals lie in the zones too, clear of the ships there.
-    if (this.chartCode != null) {
-      this.island = layLand(this.chartCode, this.chartKind, Object.values(this.zones), this.placing, this.ships);
+    if (this.chart) {
+      const began = performance.now();
+      this.island = layLand(this.chartNumber, this.chart.map, Object.values(this.zones), this.placing, this.ships);
+      this.chart.took = performance.now() - began;
+      keepOnly(this.island);
       this.combat.land = this.island;
       this.land = this.island && new Land(this.island);
+      this.ashore = this.land && new Ashore(this.land, this.chart.make.fauna, this.chart.seed);
     }
     this.#beginDeploy();
   }
@@ -900,7 +886,7 @@ export class Game {
     this.ui.hideHandover();
     this.#light('day');
     this.phase = 'title';
-    this.chartCode = null;
+    this.chart = null;
     this.#setupBattle();
     this.ui.setActiveCard(null);
     this.ui.setStage(null);
@@ -1205,7 +1191,7 @@ export class Game {
       ctx.strokeStyle = stroke;
       ctx.stroke();
     }
-    // Named just inside each edge in sight, as near the middle of the screen as the edge runs.
+    // Named just inside each edge in sight, as near the middle of the screen as the edge runs with water there, and not at all where it's all land.
     ctx.setLineDash([]);
     ctx.font = '600 15px system-ui, sans-serif';
     ctx.textAlign = 'center';
@@ -1214,11 +1200,19 @@ export class Game {
     const midX = Math.min(Math.max(w / 2, x0 + 40), x1 - 40);
     const midY = Math.min(Math.max(h / 2, y0 + 40), y1 - 40);
     const labels = [];
-    if (y0 > 0 && y0 < h) labels.push([midX, y0 + 14]);
-    if (y1 > 0 && y1 < h) labels.push([midX, y1 - 14]);
-    if (x0 > 0 && x0 < w) labels.push([x0 + 34, midY]);
-    if (x1 > 0 && x1 < w) labels.push([x1 - 34, midY]);
-    for (const [x, y] of labels) {
+    if (y0 > 0 && y0 < h) labels.push([midX, y0 + 14, true]);
+    if (y1 > 0 && y1 < h) labels.push([midX, y1 - 14, true]);
+    if (x0 > 0 && x0 < w) labels.push([x0 + 34, midY, false]);
+    if (x1 > 0 && x1 < w) labels.push([x1 - 34, midY, false]);
+    const wet = (x, y) => { const p = cam.toWorld(x, y); return !(this.island?.height(p.x, p.y) > 0); };
+    for (const [mx, my, along] of labels) {
+      const [lo, hi, mid] = along ? [Math.max(40, x0 + 40), Math.min(w - 40, x1 - 40), mx] : [Math.max(20, y0 + 40), Math.min(h - 20, y1 - 40), my];
+      const at = (v) => (along ? [v, my] : [mx, v]);
+      const clear = (v) => { const [x, y] = at(v); return [-30, 0, 30].every((d) => wet(x + d, y - 8) && wet(x + d, y + 8)); };
+      let spot = clear(mid) ? mid : null;
+      for (let off = 16; spot === null && (mid - off >= lo || mid + off <= hi); off += 16) spot = [mid - off, mid + off].find((v) => v >= lo && v <= hi && clear(v)) ?? null;
+      if (spot === null) continue; // dry land: no way off the map here
+      const [x, y] = at(spot);
       ctx.strokeStyle = 'rgba(8, 24, 40, 0.85)';
       ctx.strokeText('Escape', x, y);
       ctx.fillStyle = 'rgba(236, 244, 250, 0.95)';
@@ -1565,9 +1559,9 @@ export class Game {
       return;
     }
     // Default plan: hold the current speed and keep the same rudder (a fleet following its
-    // flagship). Orders to fire as she bears stand until her captain cancels them.
+    // flagship). Aground, she lies fast till he orders her off. Orders to fire as she bears stand until her captain cancels them.
     for (const ship of fleet) {
-      ship.command = commandFromUV(holdSpeedU(ship), ship.command.v ?? 0, ship);
+      ship.command = ship.ground ? commandFromUV(0, 0, ship) : commandFromUV(holdSpeedU(ship), ship.command.v ?? 0, ship);
       const o = this.overlays.get(ship);
       o.setStart(ship, this.#foesOf(ship));
       o.visible = true;
@@ -1721,6 +1715,19 @@ export class Game {
         if (d < reach && d < best) { best = d; hit = s; }
       }
     }
+    // A raft: the same as a tap on the ship its people came off, her condition opened to show how many they are.
+    if (!hit) {
+      const near = (r) => Math.hypot(r.x - w.x, r.y - w.y);
+      const raft = this.combat.boarding.rafts.filter((r) => r.from && near(r) < reach).sort((p, q) => near(p) - near(q))[0];
+      if (raft) {
+        const { from } = raft;
+        this.selected[from.team] = from;
+        this.#showNames();
+        this.deck.show(from.team);
+        this.idle = Infinity;
+        return true;
+      }
+    }
     if (!hit) return false;
     if (this.phase === 'deploy' && hit.team === this.planTeam) {
       this.#takeOne(hit);
@@ -1771,7 +1778,7 @@ export class Game {
   /** Every ship of a side's that can be put on show, in the order of its card's tabs. */
   #showable(team) {
     const tabs = this.tabShips[team];
-    return (tabs.length ? tabs : team === 'neutral' ? this.fleetOf(team) : [this.#featured(team)]).filter((s) => s && !this.#unseen(s) && !this.views[this.ships.indexOf(s)]?.gone);
+    return (tabs.length ? tabs : team === 'neutral' ? this.fleetOf(team) : [this.#featured(team)]).filter((s) => s && !this.#unseen(s) && !this.#lost(s));
   }
 
   /**
@@ -1991,6 +1998,7 @@ export class Game {
     const victor = this.#victor();
     if (this.mode === 'two' && victor) this.score[victor]++;
     this.#keepPrizes(victor);
+    for (const s of this.ships) if (!s.sinking && !s.exploded) s.board.tendFallen(s.side ?? victor);
     this.ui.showResult(this.#report(victor), () => this.start(), () => this.#menu());
   }
 
@@ -2000,6 +2008,8 @@ export class Game {
    */
   #report(victor) {
     const men = this.ships.flatMap((s) => s.board.crew);
+    // All who sailed for a side, the living and the lost (and any neutrals who came over to it).
+    const sailed = (team) => men.filter((c) => c.team === team).length;
     // Each man counted by his own side, wherever he ended up (sailing a prize, say).
     const left = (team) => men.filter((c) => c.team === team && c.alive && !c.prisoner && !c.raft).length;
     const kills = (team) => men.reduce((n, c) => n + (c.team === team ? c.kills ?? 0 : 0), 0);
@@ -2028,18 +2038,29 @@ export class Game {
       note: `${this.turn} turn${this.turn === 1 ? '' : 's'}${this.#chartLine()}${score}`,
       sides: { player: side('player'), enemy: side('enemy') },
       bars: [
+        ['Sailors in fleet', sailed('player'), sailed('enemy')],
         ['Sailors left', left('player'), left('enemy')],
         ['Enemies felled', kills('player'), kills('enemy')],
         ['Guns knocked out', this.dismounted.enemy, this.dismounted.player],
       ],
-      men: heroes.map((c) => ({ man: c, team: c.team, name: c.name, ship: c.home.name, legs: legsOf(c), revived: c.revived, kills: c.kills, dead: !c.alive })),
+      men: heroes.map((c) => ({ man: c, team: c.team, name: c.name, ship: c.home.name, legs: legsOf(c), revived: c.revived, kills: c.kills, battles: c.battles, dead: !c.alive })),
     };
   }
 
   /** The land's chart code for the report, to fight the battle again by it (nothing on the open sea). */
   #chartLine() {
-    if (this.chartCode == null) return '';
-    return ` · ${MAP_NAMES[this.chartKind]} chart ${this.chartCode}`;
+    if (!this.chart) return '';
+    return ` · ${LANDS[this.chart.map][0]} chart ${spell(this.chartNumber)}`;
+  }
+
+  /** What the battle's map has cost this device: milliseconds to work out and to paint, whether it's all painted yet, and megabytes held. Null with no land. */
+  get #mapCost() {
+    return this.land && { worked: this.chart.took, ...this.land.cost };
+  }
+
+  /** The one number the battle's map goes by, his changes to it and all (atlas.js), or null on the open sea. */
+  get chartNumber() {
+    return this.chart && writeChart(this.chart);
   }
 
   /** The report's title: who won, and in a duel lost to the computer how, and the class that colours it. */
@@ -2188,10 +2209,9 @@ export class Game {
       this.#refreshPlan();
       return;
     }
-    ship.orders.grapple = true;
-    ship.orders.grappleTo = null;
+    Object.assign(ship.orders, { grapple: true, grappleTo: null, sparing: false });
     const targets = this.ships.filter((s) => s !== ship && canReceive(s, ship.team) && !this.views[this.ships.indexOf(s)]?.gone);
-    if (targets.length < 2 && !targets.some((s) => s.seemsNeutral)) return; // (a neutral's never taken without being named)
+    if (targets.length < 2) return;
     this.deck.close(); // the map in full view, to choose from
     this.picking = { from: ship, targets, grapple: true };
     this.#frameCamera(false);
@@ -2200,7 +2220,7 @@ export class Game {
 
   /** Her irons are for `to` alone, friend or enemy, from turn to turn. She can't tow a ship she's hauling alongside. */
   #orderGrapple(from, to) {
-    Object.assign(from.orders, { grapple: true, grappleTo: to });
+    Object.assign(from.orders, { grapple: true, grappleTo: to, sparing: false });
     if (from.orders.tow === to) from.orders.tow = null;
     if (to.orders.tow === from) to.orders.tow = null;
     this.#stopPicking();
@@ -2367,14 +2387,14 @@ export class Game {
   }
 
   /**
-   * The enemy a ship's irons will most likely go to this turn, when her captain has named none for them: one they'll reach, else
+   * The enemy or neutral a ship's irons will most likely go to this turn, when her captain has named none for them: one they'll reach, else
    * whoever will come nearest, if she comes near enough to be worth a mark. With what will come of it (`outlook`), or null if
-   * there's none, or she's fast to an enemy already.
+   * there's none, or she's fast to one already.
    */
   #likelyHook(ship) {
     const { boarding } = this.combat;
     if (!ship.orders.grapple || ship.orders.grappleTo || ship.robot) return null;
-    const foes = this.ships.filter((o, i) => o.side !== ship.side && !o.seemsNeutral && canReceive(o, ship.team) && !this.views[i]?.gone);
+    const foes = this.ships.filter((o, i) => o.side !== ship.side && canReceive(o, ship.team) && !this.views[i]?.gone);
     if (foes.some((o) => boarding.linkOf(ship, o))) return null;
     let best = null;
     for (const to of foes) {
@@ -2952,6 +2972,7 @@ export class Game {
     const listener = this.rig.target;
     for (const e of events) {
       const view = e.ship ? this.views[this.ships.indexOf(e.ship)] : null;
+      if (NOISES.has(e.type)) this.ashore?.startle(e.type, e.x, e.y);
       switch (e.type) {
         case 'broadside':
           view?.recoil(e.side);
@@ -3459,6 +3480,7 @@ export class Game {
     // each side's ship on show.
     if (this.phase !== 'title') {
       this.#gauge();
+      if (this.ui.settingsOpen) this.ui.setMapCost(this.#mapCost);
       for (const team of ['player', 'enemy']) {
         const s = this.#featured(team);
         if (!s) continue;
@@ -3492,6 +3514,15 @@ export class Game {
 
     // Her own captain's mark by each ship he has, seen from afar.
     for (const v of this.views) v.auto = v.ship.robot && v.ship.alive;
+    // A ship lost from the map gives up her place on her side's card, unless her condition is open.
+    for (const v of this.views) {
+      const { team } = v.ship;
+      if (!v.gone || v.struckOff) continue;
+      v.struckOff = true;
+      if (this.selected[team] !== v.ship || (this.deck.isOpen && this.deck.team === team)) continue;
+      this.selected[team] = null;
+      this.#showNames();
+    }
 
     // Water bars over ships (out of the way while he chooses one of them, or they'd lie across her neighbours).
     this.views.forEach((v) => {
@@ -3604,14 +3635,15 @@ export class Game {
       const ship = this.#featured(team);
       // (A neutral has no card: only the panel shows her, or a tap just now.)
       const shown = this.deck.isOpen ? this.deck.team === team : team === 'neutral' ? ship && ship === this.picked : fleet;
-      const want = shown && ship && !this.views[this.ships.indexOf(ship)]?.gone ? ship : null;
+      // (Gone down, her people's raft is ringed in her place.)
+      const want = !shown || !ship ? null : this.views[this.ships.indexOf(ship)]?.gone ? this.#raftOf(ship) : ship;
       if (want !== this.ringed[team]) {
         this.ringed[team] = want;
         this.ringAt[team] = want ? this.time : -Infinity;
       }
       if (!want) continue;
       const fresh = Math.max(0, 1 - (this.time - this.ringAt[team]) / RING_CLOSE);
-      drawShownRing(ctx, cam, want, { bold: this.deck.isOpen, fresh });
+      drawShownRing(ctx, cam, want, { team, bold: this.deck.isOpen, fresh });
     }
   }
 
@@ -3725,7 +3757,7 @@ export class Game {
           const o = this.#lineOutlook(ship, to);
           line(ship, to, said(ship, o), o?.good ? GOOD : undefined);
         }
-        // The irons too: to the ship they're for, or, for any enemy in reach, to the one they'll likely go to, if she's near.
+        // The irons too: to the ship they're for, or, for any ship in reach, to the one they'll likely go to, if she's near.
         const hook = ship.orders.grapple ? ship.orders.grappleTo : null;
         if (hook && ship.alive && !this.combat.boarding.linkOf(ship, hook)) {
           const o = this.#lineOutlook(ship, hook, true);
@@ -3744,7 +3776,7 @@ export class Game {
       if (this.picking?.send) label('Tap a ship to send hands to', this.viewport.w / 2, 100);
       if (this.picking?.boat) label('Tap her new ship', this.viewport.w / 2, 100);
       if (this.picking?.tow || this.picking?.grapple) {
-        label(this.picking.tow ? `Tap a ship for the ${this.picking.from.name} to tow` : 'Tap a ship, or the sea for any enemy', this.viewport.w / 2, 100);
+        label(this.picking.tow ? `Tap a ship for the ${this.picking.from.name} to tow` : 'Tap a ship, or the sea for any in reach', this.viewport.w / 2, 100);
         for (const s of this.picking.targets) {
           if (this.#lineOutlook(this.picking.from, s, !!this.picking.grapple)?.good) reached.add(s);
         }
@@ -3771,6 +3803,8 @@ export class Game {
     ctx.setTransform(pr, 0, 0, pr, 0, 0);
     this.sea.draw(ctx, cam, w, h, this.time, dt);
     this.land?.draw(ctx, cam, pr, this.time);
+    this.ashore?.step(dt, cam);
+    this.ashore?.drawLow(ctx, cam, pr);
     // While she's placed or her course is plotted, the line the ship in hand would take the ground on.
     const sounding = (this.phase === 'planning' || this.phase === 'deploy') && !this.curtain && this.planner?.alive ? this.planner : null;
     if (sounding) this.land?.drawSoundings(ctx, cam, sounding.stats.draught);
@@ -3829,6 +3863,7 @@ export class Game {
       this.effects.drawGlow(ctx, cam);
     }
     for (const v of this.views) v.drawCrossing(ctx);
+    this.ashore?.drawHigh(ctx, cam, pr);
     this.overboard.drawHigh(glass);
     this.#drawLines(ctx, cam);
     this.#drawTransfers(ctx, cam);

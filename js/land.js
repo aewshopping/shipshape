@@ -9,12 +9,16 @@
 import { hash, ART_UNIT as U, canvasOf, retire } from './pixels.js';
 import { OPEN, fbm, Chart, AWASH, SKERRIES } from './chart.js';
 import { RAMPS, SHADE, word, onRelight } from './palette.js';
-import { DRAUGHT } from './config.js';
+import { desert, sands } from './desert.js';
+import { allSorts, jungle } from './jungle.js';
+import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
+import { aegean, limestone, marsh, olives } from './mediterranean.js';
+import { DRAUGHT, MAP, TERRAIN } from './config.js';
 
-const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
-const SUN3 = (() => { const c = Math.cos(52 * Math.PI / 180), s = Math.sin(52 * Math.PI / 180); return [SX * c, SY * c, s]; })();
+export const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
+export const SUN3 = (() => { const c = Math.cos(52 * Math.PI / 180), s = Math.sin(52 * Math.PI / 180); return [SX * c, SY * c, s]; })();
 export const ISO = 0.35;    // how far up the screen a unit of height is drawn: seen only a little from the south
-const CAST = 0.45;          // a shadow's length on the ground for each unit of height
+export const CAST = 0.45;          // a shadow's length on the ground for each unit of height
 const TEX = 1;              // world units to a texel of the ground
 const EDGE = 0.3;           // share of a tone band blended into the next
 const SEEN = 0.3;           // most of the bottom's own colour seen through the shallowest water
@@ -23,31 +27,46 @@ const SEEN = 0.3;           // most of the bottom's own colour seen through the 
  * pixels (the same however the glass is drawn), its colour and strength, a dark hairline under gold (the aground course's); and its dashes.
  */
 const SOUNDING = Object.freeze({ strokes: [[4, 'rgb(20, 14, 9)', 0.35], [2, '#ffcf5a', 0.95]], dash: [8, 5] });
-const BUCKET = 24;          // world units a side of the squares the sprites are kept in
-const FAR_SPRITES = 0.25;   // screen pixels a pixel of art below which the trees, rocks and granite are left off
+const SQUARE = 192;         // world units a side of the squares a coast's ground is painted in
+const RUNS_ON = 1600;       // world units a coast is drawn on past what's painted of it, under the wash beyond the map's edge
+const BEYOND = 90;          // world units past the map's edge a coast is painted
+export const BUCKET = 24;          // world units a side of the squares the sprites are kept in
+export const TALL = 14;            // world units: the furthest any sprite's picture reaches from its foot
+const FAR_SPRITES = 0.15;   // screen pixels a pixel of art below which the trees, rocks and granite are left off: further than the glass goes, as the ground's colours without them are only blotches
 
-/** The world the map covers, in world units. */
+/** How far the surf runs out from the waterline, units: its white line between `run`'s two, the pale one lagging it between `lag`'s; and every tenth of a unit of that, as steps to look for what hides it. */
+const SURF = (() => {
+  const run = [0.15, 0.95], lag = [1.2, 2.2], steps = [];
+  for (const [a, b] of [run, lag]) for (let k = 0; k <= Math.round((b - a) * 10); k++) steps.push(a + k / 10);
+  const first = Math.round((run[1] - run[0]) * 10) + 1; // the lagging line's first step
+  return { run, lag, steps, first, all: 2 ** steps.length - 1 };
+})();
+
+/** Below two screen pixels to a pixel of art, only one of so many of the water's marks is drawn: that far out, each frame has far more shore in sight. */
+const THIN = 2;
 
 /** The land's ramps, by the names the painters use, read from the palette in use, so night is moonlit. */
 const NAMES = {
-  sand: 'beach', grass: 'turf', wood: 'jungle', granite: 'granite', felds: 'felds', lichen: 'lichen', reef: 'reef',
+  sand: 'beach', grass: 'turf', wood: 'jungle', sap: 'sap', teak: 'teak', fern: 'fern', flame: 'flame', granite: 'granite', felds: 'felds', lichen: 'lichen', reef: 'reef',
   shoal: 'shoal', weed: 'weed', foam: 'foam', plank: 'wood', white: 'white',
+  desert: 'desert', stone: 'stone', bed: 'bed', date: 'date', scrub: 'scrub', fruit: 'fire',
+  ...Object.fromEntries(['lime', 'limeBed', 'garrigue', 'maquis', 'pine', 'cypress', 'straw', 'schist', 'thorn', 'thyme', 'earth', 'meadow', 'olive', 'vine', 'wheat', 'tufa', 'silt', 'reed', 'plume', 'samphire', 'blush', 'oldrock', 'red', 'tan'].map((n) => [n, n])),
 };
 const LAND = Object.defineProperties({}, Object.fromEntries(Object.entries(NAMES).map(([k, n]) => [k, { get: () => RAMPS[n] }])));
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 0xff, n & 0xff]; };
 
 // ---------------------------------------------------------------- noise, the chart, soft bands
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
-const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /** How the ground is lit at a point: its slope against the way to the sun. */
-function lit(ch, x, y, d = 1.5) {
+export function lit(ch, x, y, d = 1.5) {
   return -((ch.at(x + d, y) - ch.at(x - d, y)) * SX + (ch.at(x, y + d) - ch.at(x, y - d)) * SY) / (2 * d);
 }
 
 /** A colour `t` of the way up a ramp, in flat bands blended only at their edges, as the sea's soundings are. */
-function band(ramp, t) {
+export function band(ramp, t) {
   const r = LAND[ramp];
   t = Math.max(0, Math.min(r.length - 1, t));
   const i = Math.min(r.length - 2, Math.floor(t));
@@ -56,7 +75,7 @@ function band(ramp, t) {
 }
 
 // ---------------------------------------------------------------- sprites, painted once
-class Sprite {
+export class Sprite {
   constructor(w, h, ox, oy) {
     Object.assign(this, { w: Math.ceil(w), h: Math.ceil(h), ox: Math.round(ox), oy: Math.round(oy) });
     this.words = new Uint32Array(this.w * this.h);
@@ -70,7 +89,7 @@ class Sprite {
   has(i, j) { return i >= 0 && j >= 0 && i < this.w && j < this.h && this.words[j * this.w + i] !== 0; }
   done() { this.cv = canvasOf(this.words, this.w, this.h); return this; }
 }
-function shadowOf(w, h, ox, oy, inside) {
+export function shadowOf(w, h, ox, oy, inside) {
   const s = new Sprite(w, h, ox, oy);
   const c = word(SHADE);
   for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (inside(i - s.ox, j - s.oy)) s.words[j * s.w + i] = c;
@@ -78,7 +97,7 @@ function shadowOf(w, h, ox, oy, inside) {
 }
 
 /** A tree seen a little from the south: a heap of clumps, each lit on its own, raised on its trunk. */
-function bakeTree({ r, hc, ramp = 'wood', seed = 1, trunk = true }) {
+export function bakeTree({ r, hc, ramp = 'wood', seed = 1, trunk = true }) {
   const R = r * U, lift = hc * ISO * U;
   const sp = new Sprite(2 * R + 6, 2 * R + lift + 6, R + 3, 2 * R + lift + 3 - R * 0.35);
   const cx = sp.ox, cy = sp.oy - lift;
@@ -123,6 +142,32 @@ function bakeTree({ r, hc, ramp = 'wood', seed = 1, trunk = true }) {
   return sp;
 }
 
+/**
+ * A palm's shadow (`hc` units high, its crown `lean` pixels off its foot, its `fronds` up to `L` long): the trunk a thin
+ * line from its foot, the crown each frond laid flat on the ground, narrow and tapering, its leaflets jagged along its
+ * edges, with the ground showing between the fronds. A frond's drooping tip stands lower, so its shadow falls a little
+ * nearer the trunk's.
+ */
+export function palmShadow(hc, lean, L, fronds) {
+  const off = [-SX * hc * CAST * U, -SY * hc * CAST * U];
+  const R2 = L + Math.hypot(...off) + Math.abs(lean) + 6;
+  const sh = new Sprite(2 * R2, 2 * R2, R2, R2), dark = word(SHADE);
+  const mark = (x, y) => { const i = Math.round(x + sh.ox), j = Math.round(y + sh.oy); if (i >= 0 && j >= 0 && i < sh.w && j < sh.h) sh.words[j * sh.w + i] = dark; };
+  const crown = [lean + off[0], off[1]];
+  for (let t = 0; t <= 1; t += 0.5 / Math.hypot(...crown)) { mark(crown[0] * t, crown[1] * t); mark(crown[0] * t + 1, crown[1] * t); }
+  for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) mark(crown[0] + q, crown[1] + r);
+  for (const { a: fa, len } of fronds) {
+    const ux = Math.cos(fa), uy = Math.sin(fa);
+    for (let st = 0; st <= len * 0.92; st += 0.5) {
+      const f = st / len, back = f * f * 0.3;
+      const x = crown[0] + ux * st - off[0] * back, y = crown[1] + uy * st - off[1] * back;
+      const hw = 1.1 * Math.sin(Math.PI * Math.min(1, f * 1.1)) + (Math.floor(st) % 3 === 0 && f > 0.15 && f < 0.85 ? 1.1 : 0);
+      for (let q = -hw; q <= hw; q += 0.5) mark(x - uy * q, y + ux * q);
+    }
+  }
+  return sh.done();
+}
+
 /** A palm: a leaning trunk of rings, raising a star of drooping fronds and a knot of coconuts. */
 function bakePalm(seed) {
   const hc = 9 + hash(seed, 1, 7) * 3;
@@ -154,31 +199,12 @@ function bakePalm(seed) {
   }
   for (const [i, j] of [[0, 0], [1, 1], [-1, 1], [0, 2]]) sp.set(top[0] + i, top[1] + j, 'plank', 1 + (i < 0 ? 1 : 0));
   sp.done();
-  // Its shadow: the trunk a thin line from its foot, the crown each frond laid flat on the ground, narrow and
-  // tapering, its leaflets jagged along its edges, with the ground showing between the fronds. A frond's drooping tip
-  // stands lower, so its shadow falls a little nearer the trunk's.
-  const off = [-SX * hc * CAST * U, -SY * hc * CAST * U];
-  const R2 = L + Math.hypot(...off) + Math.abs(lean) + 6;
-  const sh = new Sprite(2 * R2, 2 * R2, R2, R2), dark = word(SHADE);
-  const mark = (x, y) => { const i = Math.round(x + sh.ox), j = Math.round(y + sh.oy); if (i >= 0 && j >= 0 && i < sh.w && j < sh.h) sh.words[j * sh.w + i] = dark; };
-  const crown = [lean + off[0], off[1]];
-  for (let t = 0; t <= 1; t += 0.5 / Math.hypot(...crown)) { mark(crown[0] * t, crown[1] * t); mark(crown[0] * t + 1, crown[1] * t); }
-  for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) mark(crown[0] + q, crown[1] + r);
-  for (const { a: fa, len } of fronds) {
-    const ux = Math.cos(fa), uy = Math.sin(fa);
-    for (let st = 0; st <= len * 0.92; st += 0.5) {
-      const f = st / len, back = f * f * 0.3;
-      const x = crown[0] + ux * st - off[0] * back, y = crown[1] + uy * st - off[1] * back;
-      const hw = 1.1 * Math.sin(Math.PI * Math.min(1, f * 1.1)) + (Math.floor(st) % 3 === 0 && f > 0.15 && f < 0.85 ? 1.1 : 0);
-      for (let q = -hw; q <= hw; q += 0.5) mark(x - uy * q, y + ux * q);
-    }
-  }
-  sp.shadow = sh.done();
+  sp.shadow = palmShadow(hc, lean, L, fronds);
   return sp;
 }
 
 /** A solid of height `hgt` units on a footprint: its top raised up the screen, its south faces below it. */
-function bakeSolid(w, h, hgt, inside, top, face) {
+export function bakeSolid(w, h, hgt, inside, top, face) {
   const lift = Math.round(hgt * ISO * U);
   const sp = new Sprite(w + 4, h + lift + 4, w / 2 + 2, h / 2 + lift + 2);
   for (let j = 0; j < sp.h; j++) for (let i = 0; i < sp.w; i++) {
@@ -197,7 +223,7 @@ function bakeSolid(w, h, hgt, inside, top, face) {
 }
 
 /** A boulder or a rock awash: a lump, its top broken into lit and shaded facets, its face banded. */
-function bakeRock(r, seed, hgt = r * 0.9, ramp = 'reef', long = 1) {
+export function bakeRock(r, seed, hgt = r * 0.9, ramp = 'reef', long = 1) {
   const R = r * U;
   const verts = [];
   const n = 7;
@@ -231,7 +257,7 @@ const MAX_REACH = 55;    // the furthest the rocky ground reaches, world units
 
 
 /** Noise with straight runs: random heights at the corners of `cell`-unit squares, blended straight across each. */
-function coarse(x, y, cell, seed) {
+export function coarse(x, y, cell, seed) {
   const fx = x / cell, fy = y / cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
   return (hash(i, j, seed) * (1 - u) + hash(i + 1, j, seed) * u) * (1 - v) + (hash(i, j + 1, seed) * (1 - u) + hash(i + 1, j + 1, seed) * u) * v;
 }
@@ -240,7 +266,7 @@ function coarse(x, y, cell, seed) {
  * Where the rocky ground lies: round the island's summit, its reach a bearing (`rOut`), and how far inside its
  * ragged edge a point is (`edge`, world units, below 0 outside), straight runs kinking as the cliffs' edges do.
  */
-function mountainSite(ch, B) {
+export function mountainSite(ch, B) {
   let S = null;
   for (let y = B.minY; y < B.maxY; y += 2) for (let x = B.minX; x < B.maxX; x += 2) {
     const h = ch.at(x, y);
@@ -263,14 +289,14 @@ function mountainSite(ch, B) {
 }
 
 /** The ramp's tone at a pixel, a fraction dithered against the next a pixel at a time, as the sea's patches blend. */
-function dither(t, i, j) {
+export function dither(t, i, j) {
   const f = t - Math.floor(t);
   return Math.abs(f - 0.5) < 0.12 ? Math.floor(t) + ((i + j) % 2) : Math.round(t);
 }
 
 
 /** Soft bands of tone, as the sea's lie is: 0, 1 or 2 steps, and a half between, dithered, where they meet. */
-function bands(x, y, seed, scale, lo = 0.42, hi = 0.58) {
+export function bands(x, y, seed, scale, lo = 0.42, hi = 0.58) {
   const p = fbm(x / scale, y / scale, seed, 2), w = 0.005;
   return p > hi + w ? 2 : p > hi - w ? 1.5 : p > lo + w ? 1 : p > lo - w ? 0.5 : 0;
 }
@@ -349,63 +375,141 @@ function paintMountain(site) {
 }
 
 /**
- * The granite, if in sight, losing detail as the trees do: crisp with its crystals, lichen and joints while a pixel
+ * An area of bare rock (the island's granite, say), if in sight, losing detail as the trees do: crisp with its crystals, lichen and joints while a pixel
  * of art is at least a screen pixel; further out its plainer picture, smoothed, as the trees are; and once the trees
- * are left off, nothing, the soft ground's granite saying it all.
+ * are left off, nothing, the soft ground's own rock saying it all.
  */
-export function drawMountain(ctx, cam, map, dpr) {
-  const m = map.mountain;
-  if (!m) return;
+function drawArea(ctx, cam, m, dpr) {
   const p = cam.scale / U;
   if (p * dpr < FAR_SPRITES) return;
   const a = cam.toScreen(m.x0, m.y0);
   if (a.x > cam.w || a.y > cam.h || a.x + m.w * p < 0 || a.y + m.h * p < 0) return;
   const dev = (v) => Math.round(v * dpr) / dpr;
   ctx.imageSmoothingEnabled = p * dpr < 1;
+  if (m.path) {
+    // One patch of rubble fills every outcrop, cut to its shape (or a patch to each of its `layers`, laid one on another `by` so many pixels).
+    const far = p * dpr < 1;
+    for (const { path, fill, by: [i, j] = [0, 0] } of m.layers ?? [m]) {
+      const { cv, plain } = fill(), lie = ctx.createPattern(far ? plain : cv, 'repeat');
+      const [u, v] = m.phase ?? [0, 0]; // (how far into the patch it begins)
+      if (far || u || v) lie.setTransform(new DOMMatrix([far ? 2 : 1, 0, 0, far ? 2 : 1, -u - i, -v - j]));
+      ctx.save();
+      ctx.translate(dev(a.x), dev(a.y));
+      ctx.scale(p, p);
+      ctx.translate(i, j);
+      ctx.fillStyle = lie;
+      ctx.fill(path());
+      ctx.restore();
+    }
+    ctx.imageSmoothingEnabled = false;
+    return;
+  }
   ctx.drawImage(p * dpr < 1 ? m.plain : m.cv, dev(a.x), dev(a.y), m.w * p, m.h * p);
   ctx.imageSmoothingEnabled = false;
 }
 
+// ---------------------------------------------------------------- the looks land may have
+/**
+ * The looks land may have, by the name its recipe gives (`look`; the tropics with none). What a look answers for is what
+ * differs from one coast to another; the water, the surf and the tiles are the same for all:
+ *   sprites()                    its trees, bushes and rocks, painted at first need: `awash` and `skerries` by their size, and `sheets`, all of them
+ *   areas(survey, ch, box)       its areas of bare rock in a box of the chart, each a picture of its own (or, with `paint`, painted later)
+ *   plant(site, put)             what stands on it, each handed to `put(x, y, sprite)`
+ *   land(site, x, y, h)          the colour of the dry ground at a point `h` high
+ *   tuft(site, x, y, h, r)       what small thing lies there, close in: a list of [ramp, tone, i, j], or null
+ *                                (`held()`, the bytes of the shapes one keeps, for those that are shapes)
+ *   shared()                     the bytes of any patches it lays over and over, if it has some
+ * `site` is `{ survey, ch, wet, areas, sprites }`.
+ */
+export const LOOKS = {
+  tropic: { sprites: spritesOf, areas: granites, plant: plantTropics, land: tropicLand, tuft: tropicTuft, shared: graniteBytes },
+  get desert() { return desert; }, // (`desert.js`, which paints with this file's own tools, a mainland's...
+  get sands() { return sands; },   // ...and its islands';
+  get jungle() { return jungle; }, // and `jungle.js`, a mainland's)
+  get limestone() { return limestone; }, get aegean() { return aegean; }, get olives() { return olives; }, get marsh() { return marsh; }, // (`mediterranean.js`: mainlands and islands alike)
+};
+
+/** Whether a point lies on one of `areas` of rock, or within `by` units of its edge. */
+export const onRock = (areas, x, y, by, m = 0) => areas.some((a) => Math.hypot(x - a.cx, y - a.cy) < a.r + m && a.edge(x, y) > -by);
+
+/** The tropic island's bare rock: its granite heights, if it stands high enough to have any, and any at its shore. */
+function granites(survey, ch, B) {
+  const site = mountainSite(ch, survey.bounds);
+  return [...(site ? [paintMountain(site)] : []), ...(survey.recipe.outcrops ? graniteShore(survey, ch, B) : [])];
+}
+
+/** The tropics' trees: palms along the top of the beach, the jungle where the ground is wet and bushes where it isn't. */
+function plantTropics(site, put) {
+  const { survey, ch, wet, areas, sprites: { palms, trees, bushes } } = site;
+  if (survey.recipe.outcrops) plantGranite(site, put);
+  const seeds = survey.recipe.paint, thick = survey.recipe.wood ?? 1; // (how thick the player has it, against the usual)
+  if (!thick) return;
+  // The jungle half as thick as it might be, so its floor shows between the crowns.
+  survey.scatter(5, seeds.jungle, (x, y, r, n) => {
+    const h = ch.at(x, y), m = wet.at(x, y);
+    if (h < 0.15 || onRock(areas, x, y, 3, 6)) return;
+    if ((m > 0.48 && r < 0.5 * thick) || r < 0.03 * thick) put(x, y, trees[n % trees.length]);
+    else if (m <= 0.48 && r < 0.25 * thick) put(x, y, bushes[n % bushes.length]);
+  });
+  survey.scatter(6.5, seeds.palms, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6 * thick && !(survey.recipe.outcrops && onRock(areas, x, y, 1, 6))) put(x, y, palms[n % palms.length]); });
+}
+
 // ---------------------------------------------------------------- building the map
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const SLICE = 12;   // milliseconds of making land before a frame is let in
+/** A pause for a frame, taken only when the work has run `SLICE` since the last. */
+function pacer() {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < SLICE) return;
+    await tick();
+    since = performance.now();
+  };
+}
 
-// The trees, palms, bushes and rocks, a few of each kind: the same for every island, painted once a light.
-let sprites = null;
-onRelight(() => { sprites = null; });
+// The trees, palms, bushes and rocks, a few of each kind: the same for every tropic island, painted once a light.
+let tropics = null;
+onRelight(() => { tropics = null; });
 
-/** The sprites every island is planted from, painted at first need. */
+/** The sprites every tropic island is planted from, painted at first need. */
 function spritesOf() {
-  if (sprites) return sprites;
+  if (tropics) return tropics;
   const palms = Array.from({ length: 8 }, (_, k) => bakePalm(k * 7 + 3));
-  const trees = Array.from({ length: 10 }, (_, k) => bakeTree({ r: 3.2 + (k % 4) * 0.6, hc: 8 + (k % 3), seed: k * 13 + 1 }));
+  const trees = allSorts(true);
   const bushes = Array.from({ length: 4 }, (_, k) => bakeTree({ r: 1.3 + k * 0.25, hc: 1.3, seed: k * 5 + 77, trunk: false, ramp: 'grass' }));
   const awash = AWASH.map((a, k) => bakeRock(a.r, k * 7 + 9, a.hgt, 'reef'));
   const skerries = SKERRIES.map((a, k) => bakeRock(a.r, k * 5 + 2, a.hgt, 'reef'));
-  sprites = { palms, trees, bushes, awash, skerries, sheets: [...palms, ...trees, ...bushes, ...awash, ...skerries] };
-  return sprites;
+  tropics = { palms, trees, bushes, awash, skerries, sheets: [...palms, ...trees, ...bushes, ...awash, ...skerries] };
+  return tropics;
 }
 
 /**
  * Make the whole map of one island (`survey`, `chart.js`): the chart, the ground, the sprites and where they stand,
  * the surf's points. `progress(f, what)` is told how far it's got. Returns the map, and how long each part took.
+ * A coast is long, so its ground is painted a square at a time, those nearest `sight()` (a point of its frame) first, and
+ * `started(map)` is told as soon as there's a map to draw, to be seen as it's painted (`map.ready`); and only what lies in
+ * the box `within` is painted.
  */
-export async function buildMap(survey, progress = () => {}) {
+export async function buildMap(survey, progress = () => {}, { sight = () => ({ x: 0, y: 0 }), started = () => {}, within = null } = {}) {
   const t0 = performance.now();
   const times = {};
-  const B = survey.bounds, W = B.maxX - B.minX, H = B.maxY - B.minY, seeds = survey.recipe.paint;
+  // Only what lies within the map's edge, and a little beyond it, is painted of a coast: its chart runs on much further.
+  const A = survey.bounds, B = within ? { minX: Math.max(A.minX, within.minX), minY: Math.max(A.minY, within.minY), maxX: Math.min(A.maxX, within.maxX), maxY: Math.min(A.maxY, within.maxY) } : A;
+  const W = B.maxX - B.minX, H = B.maxY - B.minY, seeds = survey.recipe.paint, look = LOOKS[survey.recipe.look ?? 'tropic'];
   // The chart: the rules' own (`chart.js`), so what's drawn is what a keel will find.
   progress(0, 'Charting the soundings');
   await tick();
   const ch = survey.chart;
-  const wet = new Chart(B.minX, B.minY, W, H, 2);
-  for (let j = 0; j < wet.ny; j++) for (let i = 0; i < wet.nx; i++) wet.v[j * wet.nx + i] = fbm((B.minX + i * 2) / 35, (B.minY + j * 2) / 35, seeds.wet, 3);
+  // (Where the tropics' ground is wet, for the jungle; a desert has no use for it.)
+  const wet = look === LOOKS.tropic ? new Chart(B.minX, B.minY, W, H, 2) : null;
+  if (wet) for (let j = 0; j < wet.ny; j++) for (let i = 0; i < wet.nx; i++) wet.v[j * wet.nx + i] = fbm((B.minX + i * 2) / 35, (B.minY + j * 2) / 35, seeds.wet, 3);
   times.chart = performance.now() - t0;
 
   // The sprites, a few of each kind.
   let t1 = performance.now();
   progress(0.3, 'Painting the trees');
   await tick();
-  const { palms, trees, bushes, awash, skerries, sheets } = spritesOf();
+  const sprites = look.sprites();
   times.sprites = performance.now() - t1;
 
   // Where they stand: palms along the top of the beach, the jungle where the ground is wet,
@@ -416,19 +520,16 @@ export async function buildMap(survey, progress = () => {}) {
   const items = [];
   const coral = (x, y) => survey.coral(x, y);
   const grid = (step, seed, fn) => survey.scatter(step, seed, fn);
-  const site = mountainSite(ch, B);
-  const mountain = site ? paintMountain(site) : null;
-  const onMountain = (x, y) => mountain && Math.hypot(x - mountain.cx, y - mountain.cy) < mountain.r + 6 && mountain.edge(x, y) > -3;
-  // The jungle half as thick as it might be, so its floor shows between the crowns.
-  grid(5, seeds.jungle, (x, y, r, n) => {
-    const h = ch.at(x, y), m = wet.at(x, y);
-    if (h < 0.15 || onMountain(x, y)) return;
-    if ((m > 0.48 && r < 0.5) || r < 0.03) items.push({ x, y, sp: trees[n % trees.length] });
-    else if (m <= 0.48 && r < 0.25) items.push({ x, y, sp: bushes[n % bushes.length] });
-  });
-  grid(6.5, seeds.palms, (x, y, r, n) => { const h = ch.at(x, y); if (h > 0.08 && h < 0.17 && r < 0.6) items.push({ x, y, sp: palms[n % palms.length] }); });
+  const pace = pacer();
+  const areas = look.areas(survey, ch, B);
+  const site = { survey, ch, wet, areas, sprites };
+  const here = (x, y) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY;
+  look.plant(site, (x, y, sp) => { if (!within || here(x, y)) items.push({ x, y, sp }); });
   // The rocks awash over the coral and the skerries off the reef, where the chart has them (they're solid to a hull).
-  const rocks = survey.rocks.map((rk) => ({ ...rk, sp: (rk.kind === 'awash' ? awash : skerries)[rk.n] }));
+  const rocks = survey.rocks.filter((rk) => !within || here(rk.x, rk.y)).map((rk) => {
+    const of = rk.stone && look === LOOKS.tropic ? blocks() : sprites; // (a tropic island's own are the reef's)
+    return { ...rk, sp: of[rk.kind === 'awash' ? 'awash' : 'skerries'][rk.n] };
+  });
   for (const rk of rocks) items.push({ x: rk.x, y: rk.y, sp: rk.sp });
   // Kept in squares by where they stand, each square's nearest last.
   const bx = Math.ceil(W / BUCKET), by = Math.ceil(H / BUCKET);
@@ -440,88 +541,196 @@ export async function buildMap(survey, progress = () => {}) {
   for (const b of buckets) b.sort((p, q) => p.y - q.y);
   times.scatter = performance.now() - t1;
 
-  // The ground.
-  t1 = performance.now();
+  // The ground, blank until its squares are painted: all of it at once for an island.
   const gw = Math.ceil(W / TEX), gh = Math.ceil(H / TEX);
-  const data = new Uint8ClampedArray(gw * gh * 4);
-  for (let j = 0; j < gh; j++) {
-    for (let i = 0; i < gw; i++) {
-      const g = groundAt(ch, wet, coral, mountain, B.minX + (i + 0.5) * TEX, B.minY + (j + 0.5) * TEX);
-      if (!g) continue;
-      const k = (j * gw + i) * 4;
-      data[k] = g.c[0]; data[k + 1] = g.c[1]; data[k + 2] = g.c[2]; data[k + 3] = Math.round(255 * g.a);
-    }
-    if (j % 40 === 0) { progress(0.45 + 0.4 * j / gh, 'Painting the ground'); await tick(); }
-  }
-  progress(0.88, 'Softening the ground');
-  await tick();
-  soften(data, gw, gh);
   const cv = document.createElement('canvas');
   cv.width = gw; cv.height = gh;
-  cv.getContext('2d').putImageData(new ImageData(data, gw, gh), 0, 0);
-  times.ground = performance.now() - t1;
+  const paper = cv.getContext('2d');
+  /** Paint the ground's texels from (i0, j0) up to (i1, j1), softened with those round them. */
+  const paintGround = async (i0, j0, i1, j1) => {
+    // Where the ground's all alike its look may have a patch to lay over it whole (`back`), and nothing to work out.
+    const patch = look.back?.(site, B.minX + i0 * TEX, B.minY + j0 * TEX, B.minX + i1 * TEX, B.minY + j1 * TEX);
+    if (patch) {
+      paper.fillStyle = laid(paper, patch, -B.minX / TEX, -B.minY / TEX, 1 / TEX);
+      paper.fillRect(i0, j0, i1 - i0, j1 - j0);
+    } else await paintTexels(i0, j0, i1, j1);
+    // The rock kept only as a shape (`path`), soft, under its crisp picture and for what's seen of it far out.
+    for (const m of areas) {
+      if (!m.path || m.soft === null || m.x0 > B.minX + i1 * TEX || m.y0 > B.minY + j1 * TEX || m.x0 + m.w / U < B.minX + i0 * TEX || m.y0 + m.h / U < B.minY + j0 * TEX) continue;
+      paper.save();
+      paper.beginPath(); paper.rect(i0, j0, i1 - i0, j1 - j0); paper.clip();
+      paper.translate((m.x0 - B.minX) / TEX, (m.y0 - B.minY) / TEX);
+      paper.scale(1 / (U * TEX), 1 / (U * TEX));
+      paper.fillStyle = LAND[m.soft?.[0] ?? 'stone'][m.soft?.[1] ?? 2];
+      paper.fill(m.path());
+      paper.restore();
+      await pace();
+    }
+    // Every shape that lies here worked out now, and the patches they're filled from painted, a step at a time: left till a tile
+    // wants them, a rocky shore's held up the frames of a battle a second at a time as the glass came to it.
+    for (const m of areas) {
+      if (!m.path || m.x0 > B.minX + i1 * TEX || m.y0 > B.minY + j1 * TEX || m.x0 + m.w / U < B.minX + i0 * TEX || m.y0 + m.h / U < B.minY + j0 * TEX) continue;
+      for (const l of m.layers ?? [m]) { l.fill(); l.path(); await pace(); }
+    }
+  };
+  /** The same, worked out a texel at a time. */
+  const paintTexels = async (i0, j0, i1, j1) => {
+    const m = 4, a0 = Math.max(0, i0 - m), b0 = Math.max(0, j0 - m), w = Math.min(gw, i1 + m) - a0, h = Math.min(gh, j1 + m) - b0;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const g = groundAt(look, site, coral, B.minX + (a0 + i + 0.5) * TEX, B.minY + (b0 + j + 0.5) * TEX);
+        if (!g) continue;
+        const k = (j * w + i) * 4;
+        data[k] = g.c[0]; data[k + 1] = g.c[1]; data[k + 2] = g.c[2]; data[k + 3] = Math.round(255 * g.a);
+      }
+      await pace();
+    }
+    soften(data, w, h);
+    paper.putImageData(new ImageData(data, w, h), a0, b0, i0 - a0, j0 - b0, i1 - i0, j1 - j0);
+  };
 
   // The surf's points along the beach, the breakers' over the outer bank, the ripples' over the shallows.
   t1 = performance.now();
-  progress(0.92, 'Marking the surf');
+  progress(0.45, 'Marking the surf');
   await tick();
-  // No line of surf, ripple or white water runs over a rock: not round its foot, nor where its picture, standing up
-  // the screen, covers the water behind it, nor over a rock beside it. The lines break a pixel short of it.
-  const reach = rocks.map((rk) => Math.hypot(rk.sp.w, rk.sp.h) / U + 1);
-  const covered = (p) => rocks.some((rk, k) => {
-    if (Math.abs(p.x - rk.x) > reach[k] || Math.abs(p.y - rk.y) > reach[k]) return false;
-    const i = Math.round((p.x - rk.x) * U + rk.sp.ox), j = Math.round((p.y - rk.y) * U + rk.sp.oy);
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 2; a++) if (rk.sp.has(i + a, j + b)) return true;
+  // Everything that stands is in front of the water behind it, and the water's marks lie only on water: no line of surf,
+  // breaker, ripple or white water runs over a rock or a tree's picture (standing up the screen, it covers the water
+  // beyond its foot), nor up on dry land. They're drawn live over the tiles, so where each may show is worked out here.
+  // They break a pixel short of whatever stands there.
+  const covered = (x, y) => {
+    const i0 = Math.floor((x - B.minX - TALL) / BUCKET), i1 = Math.floor((x - B.minX + TALL) / BUCKET);
+    const j0 = Math.floor((y - B.minY - TALL) / BUCKET), j1 = Math.floor((y - B.minY + TALL) / BUCKET);
+    for (let bj = Math.max(0, j0); bj <= Math.min(by - 1, j1); bj++) for (let bi = Math.max(0, i0); bi <= Math.min(bx - 1, i1); bi++) {
+      for (const it of buckets[bj * bx + bi]) {
+        const { sp } = it, i = Math.round((x - it.x) * U) + sp.ox, j = Math.round((y - it.y) * U) + sp.oy;
+        if (i < -2 || j < -1 || i > sp.w || j > sp.h) continue;
+        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 2; a++) if (sp.has(i + a, j + b)) return true;
+      }
+    }
     return false;
-  });
-  const clear = (p) => !covered(p) && !rocks.some((rk) => ((p.x - rk.x) / (rk.r + 0.9)) ** 2 + ((p.y - rk.y) / (rk.r * 0.75 + 0.9)) ** 2 < 1);
-  const coast = trace(ch, 0).filter(clear);
+  };
+  // (Asked of the very pixel of art a mark at the point is drawn on, `pen`.)
+  const wetAt = (x, y) => ch.at((Math.round(x * U) + 0.5) / U, (Math.round(y * U) + 0.5) / U) < 0 && !covered(x, y);
+  const breaks = look.calm ? (x, y) => wetAt(x, y) && !look.calm(site, x, y) : wetAt; // (no surf where a stream runs out through it)
+  const clear = (p) => wetAt(p.x, p.y) && !rocks.some((rk) => Math.abs(p.x - rk.x) < 6 && ((p.x - rk.x) / (rk.r + 0.9)) ** 2 + ((p.y - rk.y) / (rk.r * 0.75 + 0.9)) ** 2 < 1);
+  // The surf runs out from the waterline and back (`SURF`): where, along its run, each point of it is hidden, a bit a step.
+  const coast = [];
+  let shown = 0;
+  for (const p of trace(ch, 0)) {
+    if (within && !here(p.x, p.y)) continue;
+    p.hid = 0;
+    SURF.steps.forEach((d, k) => { const x = p.x + p.nx * d, y = p.y + p.ny * d; if (!breaks(x, y) || !wetAt(x + 1 / U, y)) p.hid |= 1 << k; });
+    if (p.hid !== SURF.all && shown++ % 3 === 0) coast.push(p); // (a dash every half unit is enough of a line)
+  }
+  await pace();
   // The line each class of ship takes the ground on, for the captain plotting her course (`drawSoundings`).
   const soundings = new Map([DRAUGHT.shallow, DRAUGHT.middling, DRAUGHT.deep].map((d) => [d, contours(ch, -d)]));
-  const breakers = trace(ch, -0.11).filter(clear);
+  await pace();
+  const breakers = trace(ch, -0.11).filter((p) => clear(p) && breaks(p.x, p.y) && wetAt(p.x - p.nx / U, p.y - p.ny / U));
+  await pace();
   const ripples = [];
-  grid(2.2, seeds.ripples, (x, y, r) => { const h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4 && clear({ x, y })) ripples.push({ x, y, r }); });
+  grid(2.2, seeds.ripples, (gx, gy, r) => { const x = Math.fround(gx), y = Math.fround(gy), h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4 && [-3, -2, -1, 0, 1, 2, 3].every((d) => clear({ x: x + d / U, y }))) ripples.push({ x, y, r }); });
   const foamRings = [];
   for (const rk of rocks) for (let k = 0, n = Math.ceil(rk.r * 6 * U); k < n; k++) {
     const a = (k / n) * Math.PI * 2;
-    const pt = { x: rk.x + Math.cos(a) * (rk.r * 0.95 + 0.5), y: rk.y + Math.sin(a) * (rk.r * 0.75 + 0.5), n: hash(k, Math.round(rk.x), 9) };
-    if (!covered(pt)) foamRings.push(pt);
+    const pt = { x: Math.fround(rk.x + Math.cos(a) * (rk.r * 0.95 + 0.5)), y: Math.fround(rk.y + Math.sin(a) * (rk.r * 0.75 + 0.5)), n: hash(k, Math.round(rk.x), 9) };
+    if (wetAt(pt.x, pt.y)) foamRings.push(pt); // (only the part of the ring that lies on water)
   }
+  // (None within a few units of the edge of what's painted of a mainland, where what stands beyond isn't known.)
+  const inside = survey.recipe.coast ? (p) => p.x > B.minX + 4 && p.x < B.maxX - 4 && p.y > B.minY + 4 && p.y < B.maxY - 4 : () => true;
+  const marks = {
+    coast: pointGrid(coast.filter(inside), B, (p) => [p.x, p.y, p.nx, p.ny, p.f, p.n, p.hid]), breakers: pointGrid(breakers.filter(inside), B, (p) => [p.x, p.y, p.nx, p.ny, p.f, p.g]),
+    ripples: pointGrid(ripples.filter(inside), B, (p) => [p.x, p.y, p.r]), foam: pointGrid(foamRings.filter(inside), B, (p) => [p.x, p.y, p.n]),
+  };
   times.surf = performance.now() - t1;
-  times.total = performance.now() - t0;
-  progress(1, 'Ready');
-  const bytes = (mountain ? mountain.w * mountain.h * 4 : 0) + ch.v.byteLength + wet.v.byteLength + gw * gh * 4 + sheets.reduce((s, sp) => s + sp.w * sp.h * 4 + (sp.shadow ? sp.shadow.w * sp.shadow.h * 4 : 0), 0);
-  return {
-    chart: ch, mountain, bounds: B, key: survey.key,
+  const bytes = Object.values(marks).reduce((s, g) => s + g.v.byteLength + g.from.byteLength, 0) + areas.reduce((s, m) => s + (m.path ? 0 : m.w * m.h * 4), 0) + ch.v.byteLength + (wet?.v.byteLength ?? 0) + gw * gh * 4;
+  // What's still to paint, each with the box of the map that waits for it.
+  const side = survey.recipe.coast ? SQUARE : Math.max(gw, gh), jobs = [];
+  for (let j = 0; j < gh; j += side) for (let i = 0; i < gw; i += side) {
+    const i1 = Math.min(gw, i + side), j1 = Math.min(gh, j + side);
+    const box = { x0: B.minX + i * TEX, y0: B.minY + j * TEX, x1: B.minX + i1 * TEX, y1: B.minY + j1 * TEX };
+    if (survey.recipe.coast && openSea(ch, box)) continue; // (nothing of it to paint)
+    jobs.push({ ...box, run: () => paintGround(i, j, i1, j1) });
+  }
+  const map = {
+    chart: ch, areas, site, look, bounds: B, key: survey.key,
     ground: { cv, x: B.minX, y: B.minY, w: gw, h: gh },
+    // A coast runs on past the end of what's painted, which lies beyond the map's edge: its ground is drawn out from there.
+    runsOn: survey.recipe.coast ? RUNS_ON : 0,
+    // What lies past each edge of it, west, east, north and south (`runOn`): nothing off one that's open sea, a patch of ground laid on past one that's all back country, or else null.
+    edges: [[B.minX, B.minY, B.minX + 2, B.maxY], [B.maxX - 2, B.minY, B.maxX, B.maxY], [B.minX, B.minY, B.maxX, B.minY + 2], [B.minX, B.maxY - 2, B.maxX, B.maxY]].map(([x0, y0, x1, y1]) => (openSea(ch, { x0, y0, x1, y1 }) ? false : look.back?.(site, x0, y0, x1, y1) ?? null)),
     buckets, bx, by, items,
     soundings,
-    coast: pointGrid(coast, B), breakers: pointGrid(breakers, B), ripples: pointGrid(ripples, B), foam: pointGrid(foamRings, B),
+    coast: marks.coast, breakers: marks.breakers, ripples: marks.ripples, foam: marks.foam,
     stats: { times, items: items.length, coast: coast.length, ripples: ripples.length, mb: bytes / 1048576, ground: `${gw}×${gh}` },
+    /** Whether all that's seen in a box of the map is painted (past the ends of a coast, what it's drawn from: `runOn`). */
+    ready(x0, y0, x1, y1) {
+      if (!jobs.length) return true;
+      const xs = [[x0, x1]], ys = [[y0, y1]];
+      if (this.runsOn) { xs.push([2 * B.minX - x1, 2 * B.minX - x0], [2 * B.maxX - x1, 2 * B.maxX - x0]); ys.push([2 * B.minY - y1, 2 * B.minY - y0], [2 * B.maxY - y1, 2 * B.maxY - y0]); }
+      return jobs.every((b) => xs.every(([p, q]) => b.x1 <= p || b.x0 >= q) || ys.every(([p, q]) => b.y1 <= p || b.y0 >= q));
+    },
   };
+  if (jobs.length > 1) started(map);
+  t1 = performance.now();
+  for (let done = 0, all = jobs.length; jobs.length && !map.dropped; done++) {
+    progress(0.6 + (0.4 * done) / all, 'Painting the ground');
+    const at = sight(), off = (b) => Math.max(b.x0 - at.x, 0, at.x - b.x1) + Math.max(b.y0 - at.y, 0, at.y - b.y1);
+    const next = jobs.reduce((a, b) => (off(b) < off(a) ? b : a));
+    await next.run();
+    jobs.splice(jobs.indexOf(next), 1);
+  }
+  times.ground = performance.now() - t1;
+  times.total = performance.now() - t0;
+  progress(1, 'Ready');
+  return map;
+}
+
+/** Whether a box of the chart is all open sea, by every height kept in it. */
+function openSea(ch, { x0, y0, x1, y1 }) {
+  const at = (v, from, n) => Math.max(0, Math.min(n - 1, Math.floor((v - from) / ch.cell)));
+  const i0 = at(x0, ch.x0, ch.nx), i1 = at(x1, ch.x0, ch.nx) + 1, j0 = at(y0, ch.y0, ch.ny), j1 = at(y1, ch.y0, ch.ny) + 1;
+  for (let j = j0; j <= Math.min(j1, ch.ny - 1); j++) for (let i = i0; i <= Math.min(i1, ch.nx - 1); i++) if (ch.v[j * ch.nx + i] >= OPEN) return false;
+  return true;
 }
 
 /** The ground at a point: { c: [r, g, b], a }, or null for the open sea (the game's own sea shows there). */
-function groundAt(ch, wet, coral, mountain, x, y) {
-  const h = ch.at(x, y);
+function groundAt(look, site, coral, x, y) {
+  const h = site.ch.at(x, y);
   if (h < OPEN) return null;
   if (h < 0) {
     const c = coral(x, y);
     const bottom = mix(band('sand', 3.6 + (fbm(x / 9, y / 9, 52, 2) - 0.5) * 1.4), band('weed', 1.2), smooth(0.58, 0.7, c) * (h > -0.3 ? 1 : 0));
-    return water(-h, DRAUGHT.bank, bottom);
+    const sea = water(-h, DRAUGHT.bank, bottom);
+    return look.sea?.(site, x, y, h, sea) ?? sea;
   }
+  return { c: look.land(site, x, y, h), a: 1 };
+}
+
+/** The colour of a tropic island's dry ground: its beach, then grass or the jungle's floor, and its granite heights. */
+function tropicLand({ survey, ch, wet, areas: [first] }, x, y, h) {
+  const mountain = first?.path ? null : first;
   const l = lit(ch, x, y) * 9;
   const m = wet.at(x, y);
   const sand = band('sand', h < 0.035 ? 2.6 : 3.8 + l * 0.5 + (fbm(x / 14, y / 14, 53, 2) - 0.5) * 0.9);
-  if (h < 0.09) return { c: sand, a: 1 };
-  const forest = m > 0.48 && h > 0.14;
+  if (h < 0.09) return sand;
+  const forest = m > 0.48 && h > 0.14 && survey.recipe.wood !== 0;
   const green = forest ? band('wood', 1.6 + l * 0.8) : band('grass', 2.6 + l * 1.3 + (m - 0.5) * 2.2 + (fbm(x / 10, y / 10, 63, 2) - 0.5) * 1.2);
   // The granite heights, soft: the colour the crisp picture of them averages to, its whalebacks lit on their sunward
   // sides, kept a unit inside its edge so the blur stays under the crisp picture. Far out this is all that's drawn.
   const rock = mountain && mountain.edge(x, y) > 1;
   const g = rock ? band('granite', 2.3 + Math.max(-1, Math.min(1, granSlope(x, y))) * 0.7 + (fbm(x / 9, y / 9, 191, 2) - 0.5) * 1.2) : green;
-  return { c: mix(sand, g, smooth(0.1, 0.16, h + (fbm(x / 4, y / 4, 65, 2) - 0.5) * 0.06)), a: 1 };
+  return mix(sand, g, smooth(0.1, 0.16, h + (fbm(x / 4, y / 4, 65, 2) - 0.5) * 0.06));
 }
+
+/** Tufts and flowers on a tropic island's grass, and shells on its sand. */
+function tropicTuft({ areas }, x, y, h, r) {
+  if (onRock(areas, x, y, 1.5, 8)) return null; // nothing on the stone
+  if (h > 0.17) return r > 0.985 ? FLOWER : TUFT;
+  return h > 0.03 && h < 0.1 && r > 0.8 ? SHELL : null;
+}
+const TUFT = [['grass', 4, 0, 0], ['grass', 3, -1, 1], ['grass', 3, 1, 1]], SHELL = [['white', 4, 0, 0]], FLOWER = [...TUFT, ['white', 4, 0, -1]];
 
 /** How far into the bare rock of the heights a point lies (above 0 is rock). */
 function cragAt(h, x, y) {
@@ -574,7 +783,8 @@ function soften(data, w, h) {
 /**
  * The line where the chart crosses `level`, as a point for every pixel of art along it (marching squares over the
  * chart's cells), each with the way downhill (`nx`, `ny`) and two numbers of its own for where the surf breaks.
- * Drawn a square a point, the line is unbroken, as the lab's surf painted pixel by pixel was.
+ * Drawn a square a point, the line is unbroken, as the lab's surf painted pixel by pixel was. (Rounded as `pointGrid`
+ * keeps them, so what's found of where a mark lies is true of the very pixel it's drawn on.)
  */
 function trace(ch, level, keep = null) {
   const pts = [];
@@ -583,7 +793,7 @@ function trace(ch, level, keep = null) {
     if (keep && !keep(px, py)) return;
     const gx = ch.at(px + 0.5, py) - ch.at(px - 0.5, py), gy = ch.at(px, py + 0.5) - ch.at(px, py - 0.5);
     const g = Math.hypot(gx, gy) || 1;
-    pts.push({ x: px, y: py, nx: -gx / g, ny: -gy / g, sl: g, n: hash(Math.round(px * 2), Math.round(py * 2), 77), f: fbm(px / 9, py / 9, 41, 2), g: fbm(px / 3, py / 3, 44, 2) });
+    pts.push({ x: Math.fround(px), y: Math.fround(py), nx: Math.fround(-gx / g), ny: Math.fround(-gy / g), n: hash(Math.round(px * 2), Math.round(py * 2), 77), f: fbm(px / 9, py / 9, 41, 2), g: fbm(px / 3, py / 3, 44, 2) });
   };
   const cross = [];
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -665,24 +875,33 @@ function contours(ch, level) {
   return lines;
 }
 
-/** Points kept in squares, so a frame finds those on the screen at once. */
-function pointGrid(pts, B) {
+/**
+ * Points kept in squares, so a frame finds those on the screen at once: one long list of numbers, `size` a point, as `pack(p)`
+ * gives them (a map may have three hundred thousand, and an object apiece came to 30 MB). `from` is where each square's points begin in it.
+ */
+function pointGrid(pts, B, pack) {
   const bx = Math.ceil((B.maxX - B.minX) / BUCKET), by = Math.ceil((B.maxY - B.minY) / BUCKET);
   const cells = Array.from({ length: bx * by }, () => []);
   for (const p of pts) {
     const i = Math.floor((p.x - B.minX) / BUCKET), j = Math.floor((p.y - B.minY) / BUCKET);
     if (i >= 0 && j >= 0 && i < bx && j < by) cells[j * bx + i].push(p);
   }
-  return { cells, bx, by, B };
+  const size = pts.length ? pack(pts[0]).length : 1, from = new Uint32Array(bx * by + 1);
+  cells.forEach((c, k) => { from[k + 1] = from[k] + c.length * size; });
+  const v = new Float32Array(from[bx * by]);
+  cells.forEach((c, k) => c.forEach((p, m) => v.set(pack(p), from[k] + m * size)));
+  return { v, from, size, bx, by, B };
 }
 
-/** Every point of `grid` within the world box `box`, handed to `fn`. */
-function eachIn(grid, box, fn) {
-  const B = grid.B;
+/** Every point of `grid` within the world box `box` (or one in `some`, the same ones wherever the box lies), handed to `fn` as the list its numbers are in and where they begin. */
+function eachIn(grid, box, some, fn) {
+  const B = grid.B, step = grid.size * some;
   const i0 = Math.max(0, Math.floor((box.minX - B.minX) / BUCKET)), i1 = Math.min(grid.bx - 1, Math.floor((box.maxX - B.minX) / BUCKET));
   const j0 = Math.max(0, Math.floor((box.minY - B.minY) / BUCKET)), j1 = Math.min(grid.by - 1, Math.floor((box.maxY - B.minY) / BUCKET));
   let n = 0;
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const p of grid.cells[j * grid.bx + i]) { fn(p); n++; }
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    for (let o = Math.ceil(grid.from[j * grid.bx + i] / step) * step, end = grid.from[j * grid.bx + i + 1]; o < end; o += step) { fn(grid.v, o); n++; }
+  }
   return n;
 }
 
@@ -698,24 +917,76 @@ export function drawGround(ctx, cam, map) {
   const g = map.ground, box = viewBox(cam, 2);
   const sx = Math.max(0, Math.floor((box.minX - g.x) / TEX)), sy = Math.max(0, Math.floor((box.minY - g.y) / TEX));
   const ex = Math.min(g.w, Math.ceil((box.maxX - g.x) / TEX)), ey = Math.min(g.h, Math.ceil((box.maxY - g.y) / TEX));
+  if (map.runsOn) runOn(ctx, cam, map, box);
   if (ex <= sx || ey <= sy) return;
-  const at = cam.toScreen(g.x + sx * TEX, g.y + sy * TEX);
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(g.cv, sx, sy, ex - sx, ey - sy, at.x, at.y, (ex - sx) * TEX * cam.scale, (ey - sy) * TEX * cam.scale);
+  const lay = (i, j, w, h, x, y, wide, high) => { const at = cam.toScreen(x, y); ctx.drawImage(g.cv, i, j, w, h, at.x, at.y, wide * cam.scale, high * cam.scale); };
+  lay(sx, sy, ex - sx, ey - sy, g.x + sx * TEX, g.y + sy * TEX, (ex - sx) * TEX, (ey - sy) * TEX);
+  ctx.imageSmoothingEnabled = false;
+}
+
+/** A look's patch of ground (`back`) as a fill, repeated from the world's middle, which lies at (ox, oy) on the canvas, `k` of its pixels to a unit (`across` or `down` -1 to turn it over). */
+function laid(ctx, patch, ox, oy, k, across = 1, down = 1) {
+  const fill = ctx.createPattern(patch.cv, 'repeat');
+  fill.setTransform(new DOMMatrix([patch.coarse * k * across, 0, 0, patch.coarse * k * down, ox, oy]));
+  return fill;
+}
+
+/**
+ * A mainland past the ends of what's painted of it, all under the wash beyond the map's edge. Its ground comes over again as if
+ * in a looking-glass, so it runs on unbroken (the open sea's part of it is clear). But past an edge that's all back country, laid
+ * with the one patch of ground over and over (`edges`), that simply goes on, with whatever of an outcrop lies there.
+ */
+function runOn(ctx, cam, { ground: g, areas, edges: [west, east, north, south] }, box) {
+  const wide = g.w * TEX, high = g.h * TEX, x1 = g.x + wide, y1 = g.y + high, k = cam.scale;
+  // Each way it runs on: the end it's turned over about, the span of the world past that, and the patch laid there, if any.
+  const across = [{ from: g.x, to: x1 }, west !== false && box.minX < g.x && { at: g.x, from: box.minX, to: g.x, patch: west }, east !== false && box.maxX > x1 && { at: x1, from: x1, to: box.maxX, patch: east }].filter(Boolean);
+  const down = [{ from: g.y, to: y1 }, north !== false && box.minY < g.y && { at: g.y, from: box.minY, to: g.y, patch: north }, south !== false && box.maxY > y1 && { at: y1, from: y1, to: box.maxY, patch: south }].filter(Boolean);
+  ctx.imageSmoothingEnabled = true;
+  for (const X of across) for (const Y of down) {
+    if (X.at == null && Y.at == null) continue; // (that's the ground itself)
+    const patch = X.patch ?? Y.patch;
+    // Turned over about the end it runs on from; but not where the patch itself runs on past that.
+    const mx = X.at == null || X.patch ? null : X.at, my = Y.at == null || Y.patch ? null : Y.at;
+    ctx.save();
+    if (patch) {
+      // Lapped a pixel over what's beside it, as below.
+      const a = cam.toScreen(X.from, Y.from), b = cam.toScreen(X.to, Y.to), o = cam.toScreen(mx === null ? 0 : 2 * mx, my === null ? 0 : 2 * my);
+      ctx.beginPath(); ctx.rect(a.x - 1, a.y - 1, b.x - a.x + 2, b.y - a.y + 2); ctx.clip();
+      ctx.fillStyle = laid(ctx, patch, o.x, o.y, k, mx === null ? 1 : -1, my === null ? 1 : -1);
+      ctx.fillRect(a.x - 1, a.y - 1, b.x - a.x + 2, b.y - a.y + 2);
+      if (mx === null && my === null) for (const m of areas) {
+        if (!m.path || m.soft === null || (m.x0 >= g.x && m.y0 >= g.y && m.x0 + m.w / U <= x1 && m.y0 + m.h / U <= y1)) continue;
+        const c = cam.toScreen(m.x0, m.y0);
+        ctx.save(); ctx.translate(c.x, c.y); ctx.scale(k / U, k / U);
+        ctx.fillStyle = LAND[m.soft?.[0] ?? 'stone'][m.soft?.[1] ?? 2]; ctx.fill(m.path());
+        ctx.restore();
+      }
+    } else {
+      // Lapped a pixel under what it runs on from, so no hairline of sea shows between them.
+      const at = cam.toScreen(mx === null ? g.x : 2 * mx - g.x, my === null ? g.y : 2 * my - g.y);
+      if (mx !== null) at.x += mx === x1 ? -1 : 1;
+      if (my !== null) at.y += my === y1 ? -1 : 1;
+      ctx.translate(at.x, at.y);
+      ctx.scale(mx === null ? 1 : -1, my === null ? 1 : -1);
+      ctx.drawImage(g.cv, 0, 0, wide * k, high * k);
+    }
+    ctx.restore();
+  }
   ctx.imageSmoothingEnabled = false;
 }
 
 /**
- * A pen for crisp marks on the art grid: `dot(path, x, y)` adds the pixel of art under world point (x, y) to `path`,
- * snapped to the screen's own pixels. The camera's sums done inline: this runs tens of thousands of times a frame.
+ * A pen for crisp marks on the art grid: `dot(path, x, y)` adds the pixel of art under world point (x, y) to `path`, and as
+ * many as `n` in a row to the right of it as one bar (far quicker than a square each), snapped to the screen's own pixels. The camera's sums done inline: this runs tens of thousands of times a frame.
  */
 function pen(cam, dpr) {
   const p = cam.scale / U, q = Math.max(p, 1 / dpr), k = cam.scale / U;
   const ox = cam.w / 2 + cam.shakeX - cam.x * cam.scale, oy = cam.h / 2 + cam.shakeY - cam.y * cam.scale;
   const side = Math.max(1, Math.round(q * dpr)) / dpr;
-  return (path, x, y) => {
-    const i = Math.round(x * U), j = Math.round(y * U);
-    path.rect(Math.round((i * k + ox) * dpr) / dpr, Math.round((j * k + oy) * dpr) / dpr, side, side);
+  return (path, x, y, n = 1) => {
+    const i = Math.round(x * U), j = Math.round(y * U), left = Math.round((i * k + ox) * dpr) / dpr;
+    path.rect(left, Math.round((j * k + oy) * dpr) / dpr, n === 1 ? side : Math.round(((i + n - 1) * k + ox) * dpr) / dpr - left + side, side);
   };
 }
 
@@ -727,45 +998,45 @@ function pen(cam, dpr) {
 export function drawWater(ctx, cam, map, time, dpr) {
   const p = cam.scale / U;                       // CSS pixels a pixel of art
   if (p * dpr < 0.35) return 0;                  // far out the marks would be dust: the soft ground says it all
-  const stride = p * dpr < 1 ? Math.ceil(1 / (p * dpr)) : 1; // far out, one point in so many: they'd overlap
+  const some = p * dpr < 2 ? Math.max(THIN, Math.ceil(1 / (p * dpr))) : 1; // far out, one point in so many: more shore's in sight, and they'd overlap
   const dot = pen(cam, dpr);
   const box = viewBox(cam, 4);
   const paths = { white: new Path2D(), pale: new Path2D(), ripple: new Path2D(), glint: new Path2D() };
   const px = 1 / U;
-  let n = 0, c = 0;
+  let n = 0;
   // The surf on the beach: a thin white line running up the beach and drawing back, a short dash every half unit,
   // and a broken pale one lagging it further out.
-  n += eachIn(map.coast, box, (pt) => {
-    if (c++ % (3 * stride)) return;
-    const swing = Math.sin(time * 0.9 + pt.f * 9);
-    const run = 0.55 + 0.4 * swing;
-    const path = swing > -0.2 ? paths.white : paths.pale;
-    dot(path, pt.x + pt.nx * run, pt.y + pt.ny * run);
-    dot(path, pt.x + pt.nx * run + px, pt.y + pt.ny * run);
-    if (pt.n > 0.35) {
-      const lag = 1.7 + 0.5 * Math.sin(time * 0.9 + pt.f * 9 - 1.4);
-      dot(paths.pale, pt.x + pt.nx * lag, pt.y + pt.ny * lag);
-      dot(paths.pale, pt.x + pt.nx * lag + px, pt.y + pt.ny * lag);
+  n += eachIn(map.coast, box, some, (v, o) => {
+    const x = v[o], y = v[o + 1], nx = v[o + 2], ny = v[o + 3], beat = time * 0.9 + v[o + 4] * 9, hid = v[o + 6];
+    const swing = Math.sin(beat);
+    const k = Math.round((0.55 + 0.4 * swing - SURF.run[0]) * 10), run = SURF.steps[k];
+    if (!(hid >> k & 1)) {
+      const path = swing > -0.2 ? paths.white : paths.pale;
+      dot(path, x + nx * run, y + ny * run, 2);
+    }
+    if (v[o + 5] > 0.35) {
+      const m = SURF.first + Math.round((1.7 + 0.5 * Math.sin(beat - 1.4) - SURF.lag[0]) * 10), lag = SURF.steps[m];
+      if (hid >> m & 1) return;
+      dot(paths.pale, x + nx * lag, y + ny * lag, 2);
     }
   });
   // The breakers over the outer bank, rising and falling in broken lengths that run along it.
-  n += eachIn(map.breakers, box, (pt) => {
-    if (stride > 1 && c++ % stride) return;
-    const v = 0.5 + 0.5 * Math.sin(pt.f * 26 + pt.g * 3 - time * 0.6);
-    if (v < 0.55) return;
-    dot(v > 0.72 ? paths.white : paths.pale, pt.x, pt.y);
-    if (v > 0.82) dot(paths.pale, pt.x - pt.nx * px, pt.y - pt.ny * px);
+  n += eachIn(map.breakers, box, some, (v, o) => {
+    const high = 0.5 + 0.5 * Math.sin(v[o + 4] * 26 + v[o + 5] * 3 - time * 0.6);
+    if (high < 0.55) return;
+    dot(high > 0.72 ? paths.white : paths.pale, v[o], v[o + 1]);
+    if (high > 0.82) dot(paths.pale, v[o] - v[o + 2] * px, v[o + 1] - v[o + 3] * px);
   });
   // The white water round the rocks.
-  n += eachIn(map.foam, box, (pt) => { if (Math.sin(time * 2.1 + pt.n * 20) > -0.4) dot(pt.n > 0.45 ? paths.white : paths.pale, pt.x, pt.y); });
+  n += eachIn(map.foam, box, Math.min(some, THIN), (v, o) => { if (Math.sin(time * 2.1 + v[o + 2] * 20) > -0.4) dot(v[o + 2] > 0.45 ? paths.white : paths.pale, v[o], v[o + 1]); });
   // The ripples, growing, glinting and fading in steps as the sea's crests do.
   if (p * dpr >= 1) {
     const LEN = [1, 3, 5, 3];
-    n += eachIn(map.ripples, box, (pt) => {
-      const f = Math.floor(time * 4 + pt.r * 40) % 6;
+    n += eachIn(map.ripples, box, some, (v, o) => {
+      const f = Math.floor(time * 4 + v[o + 2] * 40) % 6;
       if (f >= 4) return;
-      const L = LEN[f] + (pt.r > 0.85 ? 2 : 0);
-      for (let k = 0; k < L; k++) dot(f === 2 ? paths.glint : paths.ripple, pt.x + (k - (L >> 1)) * px, pt.y);
+      const L = LEN[f] + (v[o + 2] > 0.85 ? 2 : 0);
+      dot(f === 2 ? paths.glint : paths.ripple, v[o] - (L >> 1) * px, v[o + 1], L);
     });
   }
   ctx.fillStyle = LAND.shoal[4]; ctx.fill(paths.ripple);
@@ -775,32 +1046,30 @@ export function drawWater(ctx, cam, map, time, dpr) {
   return n;
 }
 
-/** Tufts and flowers on the grass, shells on the sand: only close in, where they're more than specks. */
+/** The small things on the ground (tufts, flowers, shells, as its look has them): only close in, where they're more than specks. */
 export function drawTufts(ctx, cam, map, dpr) {
   const p = cam.scale / U;
   if (p * dpr < 2) return 0;
   const dev = (v) => Math.round(v * dpr) / dpr;
-  const box = viewBox(cam, 2), ch = map.chart;
-  const light = new Path2D(), dark = new Path2D(), shell = new Path2D(), flower = new Path2D();
-  const sq = (path, x, y, di, dj) => { const s = cam.toScreen(x, y); path.rect(dev(s.x + di * p), dev(s.y + dj * p), dev(p), dev(p)); };
+  const box = viewBox(cam, 2), ch = map.chart, step = 1.1;
+  const paths = new Map(); // a path a colour, filled in the order they were first wanted
   let n = 0;
-  const step = 1.1;
   for (let gy = Math.floor(box.minY / step); gy <= box.maxY / step; gy++) for (let gx = Math.floor(box.minX / step); gx <= box.maxX / step; gx++) {
     const r = hash(gx, gy, 53);
     if (r < 0.8) continue;
     const x = (gx + hash(gx, gy, 51)) * step, y = (gy + hash(gx, gy, 52)) * step;
-    const h = ch.at(x, y);
-    const mt = map.mountain;
-    if (mt && Math.hypot(x - mt.cx, y - mt.cy) < mt.r + 8 && mt.edge(x, y) > -1.5) continue; // nothing on the stone
-    if (h > 0.17) {
-      sq(light, x, y, 0, 0); sq(dark, x, y, -1, 1); sq(dark, x, y, 1, 1);
-      if (r > 0.985) sq(flower, x, y, 0, -1);
-      n++;
-    } else if (h > 0.03 && h < 0.1 && r > 0.8) { sq(shell, x, y, 0, 0); n++; }
+    const bits = map.look.tuft(map.site, x, y, ch.at(x, y), r);
+    if (!bits) continue;
+    const s = cam.toScreen(x, y);
+    for (const [ramp, tone, di, dj] of bits) {
+      const colour = LAND[ramp][tone];
+      let path = paths.get(colour);
+      if (!path) paths.set(colour, path = new Path2D());
+      path.rect(dev(s.x + di * p), dev(s.y + dj * p), dev(p), dev(p));
+    }
+    n++;
   }
-  ctx.fillStyle = LAND.grass[4]; ctx.fill(light);
-  ctx.fillStyle = LAND.grass[3]; ctx.fill(dark);
-  ctx.fillStyle = LAND.white[4]; ctx.fill(shell); ctx.fill(flower);
+  for (const [colour, path] of paths) { ctx.fillStyle = colour; ctx.fill(path); }
   return n;
 }
 
@@ -907,7 +1176,7 @@ export class TileCache {
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const key = `${L}:${tx}:${ty}`;
       let t = this.tiles.get(key);
-      if (!t && performance.now() - t0 < budget) { t = this.#paint(key, tx * S, ty * S, L, dpr, opts); painted++; }
+      if (!t && performance.now() - t0 < budget && this.map.ready(tx * S - TALL, ty * S - TALL, (tx + 1) * S + TALL, (ty + 1) * S + TALL)) { t = this.#paint(key, tx * S, ty * S, L, dpr, opts); painted++; }
       const x = Math.round(ox + tx * side), y = Math.round(oy + ty * side);
       const w = Math.round(ox + (tx + 1) * side) - x, h = Math.round(oy + (ty + 1) * side) - y;
       if (t) {
@@ -945,7 +1214,7 @@ export class TileCache {
     const look = new TileLook(x0, y0, L, dpr);
     const map = this.map;
     if (opts.ground) drawGround(c, look, map);
-    if (opts.ground) drawMountain(c, look, map, dpr);
+    if (opts.ground) for (const m of map.areas) drawArea(c, look, m, dpr);
     const list = opts.sprites ? standing(look, map) : [];
     if (opts.sprites && opts.shadows && (L * dpr) / U >= FAR_SPRITES) {
       // The shadows, laid only where there's ground to fall on (the tile's own pixels mask them), then darkening it.
@@ -974,8 +1243,8 @@ export class TileCache {
 
   /** Whether a tile is all open sea: no ground under it and nothing standing in it. */
   #open(x0, y0, S) {
-    const B = this.map.bounds;
-    if (x0 + S < B.minX || y0 + S < B.minY || x0 > B.maxX || y0 > B.maxY) return true;
+    const B = this.map.bounds, on = this.map.runsOn;
+    if (x0 + S < B.minX - on || y0 + S < B.minY - on || x0 > B.maxX + on || y0 > B.maxY + on) return true;
     const m = 14; // the reach of a sprite's crown or shadow into the next tile
     for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) {
       if (this.map.chart.at(x0 - m + ((S + 2 * m) * i) / 8, y0 - m + ((S + 2 * m) * j) / 8) > -0.45) return false;
@@ -1035,10 +1304,11 @@ onRelight(() => {
   waiting.clear();
 });
 
-/** Hand a made island's own canvases back (`retire`), its ground and any mountain. */
+/** Hand a made island's own canvases back (`retire`), its ground and any areas of rock. */
 function retireMap(map) {
+  map.dropped = true; // (nothing more of it's to be painted)
   retire(map.ground.cv);
-  if (map.mountain) { retire(map.mountain.cv); retire(map.mountain.plain); }
+  for (const m of map.areas) for (const cv of [m.cv, m.plain]) if (cv) retire(cv);
 }
 
 /** Give up every island made but those of `keys` (the islands now in play), their canvases freed or put by. */
@@ -1053,10 +1323,10 @@ function keepOnly(keys) {
 }
 
 /** Have an island (`survey`, laid `dx`, `dy` off) made in the light in use, if it isn't made, being made or waiting its turn. */
-function make({ survey, dx, dy }) {
-  const key = survey.key, B = survey.bounds;
+function make({ key, survey, dx, dy }) {
+  const B = survey.bounds;
   if (built.has(key) || building.has(key) || waiting.has(key)) return;
-  waiting.set(key, { survey, x: dx + (B.minX + B.maxX) / 2, y: dy + (B.minY + B.maxY) / 2 });
+  waiting.set(key, { key, survey, dx, dy, x: dx + (B.minX + B.maxX) / 2, y: dy + (B.minY + B.maxY) / 2 });
   makeNext();
 }
 
@@ -1064,13 +1334,14 @@ function make({ survey, dx, dy }) {
 function makeNext() {
   if (building.size || !waiting.size) return;
   const off = (w) => (w.x - eye.x) ** 2 + (w.y - eye.y) ** 2;
-  const { survey } = [...waiting.values()].reduce((a, b) => (off(b) < off(a) ? b : a));
-  const key = survey.key;
+  const { key, survey, dx, dy } = [...waiting.values()].reduce((a, b) => (off(b) < off(a) ? b : a));
   waiting.delete(key);
-  const job = buildMap(survey).then((map) => {
-    if (building.get(key) !== job) { retireMap(map); return; }
+  const R = MAP.half + BEYOND, within = survey.recipe.coast ? { minX: -R - dx, minY: -R - dy, maxX: R - dx, maxY: R - dy } : null;
+  const put = (map) => { if (building.get(key) === job) built.set(key, { map, tiles: new TileCache(map) }); else map.dropped = true; };
+  const job = buildMap(survey, undefined, { sight: () => ({ x: eye.x - dx, y: eye.y - dy }), started: put, within }).then((map) => {
+    if (building.get(key) !== job) { if (!map.dropped) retireMap(map); return; }
+    if (!built.has(key)) put(map);
     building.delete(key);
-    built.set(key, { map, tiles: new TileCache(map) });
     makeNext();
   });
   building.set(key, job);
@@ -1082,9 +1353,9 @@ function makeNext() {
  */
 export class Land {
   constructor(island) {
-    this.isles = (island.isles ?? [island]).map(({ dx, dy, survey }) => ({ dx, dy, survey }));
+    this.isles = (island.isles ?? [island]).map(({ dx, dy, survey }) => ({ dx, dy, survey, key: survey.recipe.coast ? `${survey.key} ${dx} ${dy}` : survey.key })); // (a coast is painted to where it lies)
     this.missing = 0;
-    keepOnly(new Set(this.isles.map((i) => i.survey.key)));
+    keepOnly(new Set(this.isles.map((i) => i.key)));
     for (const i of this.isles) make(i);
   }
 
@@ -1098,8 +1369,8 @@ export class Land {
     ctx.save();
     ctx.setLineDash(SOUNDING.dash);
     ctx.lineJoin = 'round';
-    for (const { dx, dy, survey } of this.isles) {
-      const lines = built.get(survey.key)?.map.soundings;
+    for (const { dx, dy, key } of this.isles) {
+      const lines = built.get(key)?.map.soundings;
       if (!lines) continue;
       // The class's line (a ship's draught is always her class's).
       let best = null;
@@ -1121,6 +1392,28 @@ export class Land {
     ctx.restore();
   }
 
+  /**
+   * What painting it has cost: `painted`, the milliseconds each island took from first to last, frames between and all,
+   * together; `done`, whether there's none still to paint; and `mb`, the megabytes held in charts, pictures and tiles as it lies.
+   */
+  get cost() {
+    let painted = 0, mb = 0;
+    const looks = new Set();
+    for (const { map } of new Set(this.isles.map((i) => built.get(i.key)).filter(Boolean))) {
+      painted += map.stats.times.total ?? 0;
+      mb += map.stats.mb + map.areas.reduce((s, m) => s + (m.held?.() ?? 0), 0) / 1048576;
+      looks.add(map.look);
+    }
+    const bytes = (sp) => sp.w * sp.h * 4 + (sp.shadow ? bytes(sp.shadow) : 0);
+    for (const look of looks) mb += (look.sprites().sheets.reduce((s, sp) => s + bytes(sp), 0) + (look.shared?.() ?? 0)) / 1048576;
+    let tiles = pool.spare.length;
+    for (const cache of pool.caches) tiles += cache.count;
+    return { painted, done: !building.size && !waiting.size, mb: mb + TERRAIN.sundries + (tiles * TILE * TILE * 4) / 1048576 };
+  }
+
+  /** The painted maps of its islands, those that are ready, each with where it lies. */
+  get maps() { return this.isles.flatMap(({ dx, dy, key }) => { const b = built.get(key); return b ? [{ dx, dy, map: b.map }] : []; }); }
+
   /** Whether any island, or tiles of one, are still to be painted, so the map should be drawn again soon. */
   get busy() { return this.missing > 0; }
 
@@ -1133,7 +1426,7 @@ export class Land {
     const t0 = performance.now();
     for (const isle of this.isles) {
       const { dx, dy, survey } = isle, B = survey.bounds;
-      const b = built.get(survey.key);
+      const b = built.get(isle.key);
       if (!b) make(isle);
       if (B.maxX + dx < box.minX || B.minX + dx > box.maxX || B.maxY + dy < box.minY || B.minY + dy > box.maxY) continue;
       if (!b) { missing++; continue; }

@@ -8,7 +8,7 @@ island and field). A chart may be read as one island or as a sea of three to fiv
 islands**), every map has the same edge, off which a ship escapes (**Where the map ends**), and the computer's
 captains find their way round the land (the navigation field, **Step 2** below). The shallows are built too: three
 draught classes, grounding on sand and rock, settling on the bottom, the computer's fields by draught, shoals in open
-water (banks and broken bars lying one way), and the planner's sounding line. Not yet: mud and the bottom as a layer
+water (banks and broken bars lying one way), and the planner's sounding line. (To make a new map, or a new type of terrain for one, follow `PLANS/map-types.md`.) Not yet: the bottom as a layer
 of its own, the computer using shoals against a deeper enemy, kedging and towing, the wind in the way round, coasts
 and the other map kinds (see **What's next**, at the end of the order of work).
 
@@ -23,7 +23,7 @@ palette, frigates and men, with land drawn the way this plan proposes.
 
 Everything rests on one headless object, a **chart** (`chart.js`, in the rules layer): a grid of **depth** (height
 above the water, negative below it) at a cell every half to one world unit, read anywhere by blending the four
-nearest cells. Beside it is a coarser grid of **what the bottom is**: sand, mud, rock or coral. It's made from the
+nearest cells. Beside it is a coarser grid of **what the bottom is**: sand, rock or coral. It's made from the
 battle's **chart code** (built: see *Charts from a seed* below), so both captains, a battle fought again and a Node
 simulation all get the same sea: the code becomes a recipe, and the recipe is drawn with the same kind of layered
 noise `sea.js` already uses for the lie of the sea. Every new grid or feature in this plan is another part of the
@@ -103,7 +103,7 @@ by the painter and by the bottom layer (coral only in the tropics).
 
 ### When each part is made
 
-A map is **a chart code**, which makes a recipe (`recipeOf`): a list of features, among them a few fixed structures
+A map is **a chart code** (since then with the player's own changes to the map in it, `atlas.js`), which makes a recipe (`islandRecipe`): a list of features, among them a few fixed structures
 (say a village, a church and a jetty, each a kind, position and heading). The structures are features like any
 other: placed by a stream of their own (`streamOf(code, 'works')`) where the recipe's land suits them (a church on
 rising ground, a jetty in a bay), and checked with the rest of the recipe, so a poor place redraws from the
@@ -246,25 +246,25 @@ rejects her at once, like `hullsApart` does for pairs, so a fleet in open water 
 * **Land** (height above the water) is a hull she can never enter. `#keepApart` pushes her out along the chart's
   gradient, the same shortest push `parted` uses between hulls, before the ships are drawn.
 
-### Consequences: sand, mud, rock
+### Consequences: soft ground, rock
 
 | Bottom | What happens | Damage | Getting off |
 | --- | --- | --- | --- |
-| **Mud** | She slides in and sticks: her way dies fast. | None. | Easy: back off, or lighten. |
-| **Sand** | Her way dies over a length or so, by how hard she struck. Once stopped she's **aground**: no way, no turning, but a steady gun platform. | A little, and only if she struck hard (a strained seam: a small leak). | Lighten her (guns, pumping), kedge her off, or tow her with a boat. |
-| **Rock / coral** | A ram from the land: `ramDamage` at her closing speed against the rock's face. The rock never gives (its `giveTo` is 2, as if infinitely massive), so she takes the whole blow and stops along its normal. She may **hang on it**: aground and holed at once. | Holes below the waterline at the struck point (`HOLD.ramLeak`-style), maybe a gun dismounted. | As sand, but she's sinking while she does it. |
-| **Land / cliff** | As rock, square on. A glancing touch only scrapes (`RAM.scrapeMult`). | As rock. | Nothing to get off: the push puts her back in the water. |
+| **Soft ground**: sand or mud, wet or dry. They look different and behave the same | She's brought up within half a length and is **aground**. She lies exactly there, and nobody can shove or tow her. | A little, and only if she struck hard (a strained seam: a small leak). | Order her round toward deeper water: she warps her head round and creeps off, the more slowly the further on she is. |
+| **Rock under her keel**: coral, rocks awash, a skerry's foot | Stopped short, as if she had rammed a hull that never gives, and aground there. | Holed below the waterline where she struck, by how fast she was going. | As soft ground, but slower, and she's filling while she does it. |
+| **A skerry's face, or the solid land behind the beach** | A wall: she loses her way into it and is put back off it. | A skerry holes her as rock does; the land only strains her seams. | Nothing to get off: she swings her head round and sails away. |
 
 **Where the bottom comes from.** The bottom's kind is a layer of the recipe, drawn from a stream of its own
-(`streamOf(code, 'bottom')`): coral and sand under a tropic island's shallows, mud in a bay, rock round the
+(`streamOf(code, 'bottom')`): coral and sand under a tropic island's shallows, rock round the
 skerries. Shoals out in open water (a sandbank awash, a bar across a bay) are features drawn from their own stream
 too, so they never move a code's coast. Both are a new version of the chart (the shoals came as `CHART_VERSION` 2 to
 5): a code made before keeps its island, and a typed code with no version reads as the first. A code promises the
 same chart, not the same rules: once ships draw water, an old island's shallows ground them too, as a frigate's new
 rule would change any battle.
 
-(The table and what follows are the first design. As built: there's no mud yet, only sand and rock; and she always
-gets off by working round, never by lightening: see **The shallows, as settled with the owner**.)
+(The table is as built; what follows is the first design. To the rules the bottom is `sand` or `rock` and nothing else: mud is `sand`
+with a look of its own, at the owner's call. She always gets off by working round, never by lightening: see **The shallows, as
+settled with the owner**.)
 
 Aground is a state (`ship.aground = { depth, bottom }`: how far her draught exceeds the water there). She gets off
 when the water under her keel is deeper than her draught again. That can happen in three ways:
@@ -287,8 +287,8 @@ Without tides, that's enough to make running aground a real and recoverable disa
   those depths, so a band means "a ship of this class grounds here". **Built:** her draught is her class's, always
   (the owner's call: a lightened or flooding ship that grounded between the lines broke what the bands promise), so
   heaving guns never floats her off; her hold full, she settles inside that same line instead of sinking.
-* **You stick on what's under your keel, and strike what stands above the water.** Sand and mud under her keel
-  ground her: her way dies over a length or so, the faster the further onto it she's run, and she comes to a stop,
+* **You stick on what's under your keel, and strike what stands above the water.** Sand under her keel, wet or dry,
+  grounds her: she's brought up within half a length and lies there, not to be shifted,
   aground, hurt only if she struck hard. So she slides up onto a beach rather than crashing into it; the hard push
   at the waterline stays only as a backstop. Rock and coral under her keel (a reef, rocks awash, the rock shelving
   round a skerry) stop her short and hole her, and she hangs there until she's got off: no bouncing between rocks.
@@ -499,7 +499,7 @@ battle can be refought or a code passed to a friend.
 
 The rules ask the island only a few questions (`height`, `top`, `ground`, `screened`, `touches`), so new kinds of
 terrain are new **layers**, each made from the recipe and its own stream: the height (today), the bottom's kind
-(sand, mud, rock, coral: with shoals and grounding), the depth against each hull's draught, cover (wood, cliffs), and
+(sand, rock, coral: with shoals and grounding), the depth against each hull's draught, cover (wood, cliffs), and
 later a wind shadow, a current or a climate (tropic or temperate, read by the painter). The recipe can then hold a
 list of **features** instead of one island (`island`, `cay`, `shoal`, `coast` on one edge, a channel), the chart's
 height the highest of them: several islands or a coastline are then a recipe, not new code. Several islands are
@@ -574,10 +574,9 @@ In the order I'd take them, the first two small and the rest larger:
    owner's call: the Shoals map has about forty shoals over the whole field and across its edge, with the same rules of
    passage, nearly always one between the deployment zones and some in them, and the maps with
    islands the first half of the same ones.
-8. **The bottom as a layer, and mud.** Today the bottom is sand, or rock where the coral grows thick or about a
-   skerry. Make it a layer of the recipe (`bottom` stream): mud in a bay's lee and on the inner side of a bar, where
-   she sticks soon but is never hurt (`GROUND.brake.mud`, high; no strain), sand on the outer banks, rock and coral as
-   now. Painted as the bottom seen through the water (mud a darker, browner wash). It changes old codes' charts, so
+8. **The bottom as a layer.** Today the bottom is sand, or rock where the coral grows thick or about a
+   skerry. Make it a layer of the recipe (`bottom` stream): sand on the banks, rock and coral as
+   now, painted as the bottom seen through the water. Mud may be painted too, as a look only: it must behave exactly as sand. It changes old codes' charts, so
    another `CHART_VERSION`.
 9. **The wind in the way round.** With **Wind** on, the navigation field costs a square by the heading it's crossed
    on (`windKept`), so the way round an island goes the side a ship can sail, and a ship embayed to leeward sees it
@@ -604,6 +603,33 @@ force, chosen on the Muster screen or in the shipyard, not rolled with the islan
 (the same rules as a ship wherever they fit: guns, crew, damage, striking, the AI). The terrain plan only gives it a
 place to stand: the chart can say where ground suits one (a headland over the water, a flat point), and a battery
 placed there is land to a hull and stops shot as the island does.
+
+The owner's present thinking is that **every defence ashore is a stationary ship**, added by a mechanism of its own, and that a town behind it is only
+scenery. That brings her guns, crew, fire and orders with it. What would need an answer, as the code stands:
+
+* the land puts any hull off it (`Combat.#ashore`), and one lying in shoal water is aground: she must be let stand there;
+* gun captains hold their fire when land near either end stands higher than a muzzle (`screened`), so she wants low ground (a beach will do, jungle
+  won't), or a height of her own;
+* a ship is beaten by sinking, striking or being carried. She can't sink or escape, so holes, pumps, the helm and the sails mean nothing to her;
+* she must never give to a ram, a line or a tow (a ship settled on the bottom doesn't already, `SETTLED_MASS`);
+* the computer's captains close with any enemy as with a ship: they must learn when to stand off, and when to go round her;
+* whether a side with only a fort left is still in the fight.
+
+## A mainland shore (built: the Barbary Coast)
+
+The first map with a coast of its own (`coast.js`, `desert.js`; the owner's brief is in `PLANS/map-types.md`, section 7). What it taught:
+
+* **A shore is a line, not a swell.** Bays and points are drawn as how far south the shore lies at each place along the map, and heights
+  follow from the distance to it, measured square to the shore by a sweep. Spits, outcrops and stacks are added to that.
+* **It's laid last, south of the fleets**, whatever bearing they lie on, and nudged along by a bay if a point would come too close. Its land always
+  runs off the south edge.
+* **Ground that stops shot needn't be ground that's high.** A desert's height and its rock are two questions (`Survey.stony`).
+* **It's three times the area of the largest island**, so painting it whole stalled the page for four seconds. It's painted in squares, and only what a player can see.
+* **Most of that land needn't be worked out at all.** The owner chose to keep a strip of real desert behind the beach and repeat one patch of dunes past it, to fill every outcrop from one patch of
+  rubble, and to lay the shore 170 units further south. It takes under half the time to build. What's left is mostly the shallows, the surf's marks and the shape of the coast.
+* **For whoever takes on the computer's tactics** (a job of its own, by the owner's word): off this shore 5 frigate duels in 56 were undecided after 60 turns, against 4 with the shore nearer, and in
+  5 of them both ships lay still for eight turns or more at some time, against none.
+* A port can stand on it: quays and houses would be the next things its recipe lays (**Ports with towns**, in section 7 of the map guide).
 
 ## Questions for you
 

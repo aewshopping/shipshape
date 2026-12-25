@@ -80,8 +80,8 @@ export class Ship {
     // colours: to the enemy alongside or aboard, else to whoever comes to take her) is given for one
     // turn only (`tow`, a consort to throw a line to instead of grappling an enemy, stands with the rest), and so are transfers (`{ to, n }`: send n hands to another ship) and guns to heave over the side
     // (`heave`, their numbers), set going as she sails.
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, tow: null, target: null, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, tow: null, target: null, transfers: [], heave: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, transfers: [], heave: [] };
     this.tied = false; // on a tow line to a consort (`Combat.#tow`)
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
@@ -89,9 +89,9 @@ export class Ship {
     this.group = null;   // every ship she's grappled among, herself included, or null alone (`Boarding.#gather`)
     this.pressed = 0;    // seconds her side in it has been too few against the enemy's hands (MELEE.waver)
     this.lashWay = null; // lashed: the most way she can still make, falling steadily to nothing (GRAPPLE.brake)
-    // On the bottom (`Combat.#ground`): `{ over, share, grip, bottom, ahead, x, y, lx, ly }`: how far she's driven
-    // below it at the worst place and where, how far along her keel (`share`, what holds her) and with any rocks
-    // awash under her (`grip`, what stops her), and whether the water deepens ahead; null afloat. And the most way she can still make, falling as she's held (`GROUND.brake`).
+    // On the bottom (`Combat.#ground`): `{ over, share, bottom, ahead, x, y, lx, ly }`: how far she's driven
+    // below it at the worst place and where, how far along her keel (`share`, how slowly she works off), and
+    // whether the water deepens ahead; null afloat. And the most way she can still make, falling as she's held (`GROUND.brake`).
     this.ground = null;
     this.groundWay = null;
     this.resting = false; // settled on the bottom (`Combat.#founders`), until pumped down to `GROUND.refloat` of her hold
@@ -291,20 +291,18 @@ export class Ship {
   }
 
   /**
-   * How freely she works off the bottom she's on (`GROUND`): 1 less how far onto it she's driven (`GROUND.stuck`
-   * at the least with any of her on dry sand), never below `GROUND.least`, freer on oars, which back water and push off; none settled on it.
+   * How freely she works off the bottom she's on (`GROUND`): 1 less how far onto it she's driven, never below `GROUND.least`, freer on oars, which back water and push off; none settled on it.
    */
   get freedom() {
     const g = this.ground;
     if (!g) return 1;
     if (this.settled) return 0;
-    return Math.min(1, Math.max(GROUND.least[g.bottom], 1 - Math.max(g.share, g.dry ? GROUND.stuck : 0)) * (pivots(this) ? GROUND.oars : 1));
+    return Math.min(1, Math.max(GROUND.least[g.bottom], 1 - g.share) * (pivots(this) ? GROUND.oars : 1));
   }
 
   /**
-   * On the bottom (`ground`, from `Combat.#ground`): any touch of it soon brings her up (`GROUND.touch`), the sooner
-   * the further onto it she's driven (`GROUND.brake`) and the shoaler it is (`GROUND.shoal`), and at once on dry sand
-   * (`GROUND.dry`); headed for deeper water she can work off at a crawl (`GROUND.creep`, by her `freedom`).
+   * On the bottom (`ground`, from `Combat.#ground`): any touch of it brings her up short (`GROUND.brake`), and there she
+   * lies; ordered to make sail with deeper water ahead of her she works off at a crawl (`GROUND.creep`, by her `freedom`).
    * The speed she can make.
    */
   #onBottom(v, dt) {
@@ -318,10 +316,10 @@ export class Ship {
       return v;
     }
     if (this.settled) return (this.groundWay = 0);
-    const drag = GROUND.touch[g.bottom] + GROUND.brake[g.bottom] * g.grip + GROUND.shoal[g.bottom] * g.bite ** 2 + (g.dry ? GROUND.dry : 0);
-    this.groundWay = Math.max(0, Math.min(this.groundWay ?? this.speed, this.speed) - drag * dt);
+    this.groundWay = Math.max(0, Math.min(this.groundWay ?? this.speed, this.speed) - GROUND.brake[g.bottom] * dt);
     // Working off: only with deeper water ahead of her stem, so she never creeps further on.
-    const creep = g.ahead ? GROUND.creep * this.freedom : 0;
+    // Struck, there's nobody to order it: she lies where she is.
+    const creep = g.ahead && this.alive ? GROUND.creep * this.freedom : 0;
     this.groundWay = Math.max(this.groundWay, Math.min(v, creep));
     return Math.min(v, this.groundWay);
   }
@@ -598,10 +596,9 @@ export class Ship {
     const across = -this.push.x * f.y + this.push.y * f.x;
     const ka = along * Math.exp(-SHIP.pushDrag * dt);
     const kc = across * Math.exp(-SHIP.sideDrag * dt);
-    // On the bottom, it dies faster still.
-    const held = this.ground ? Math.exp(-GROUND.pushDrag * dt) : 1;
-    this.push.x = (f.x * ka - f.y * kc) * held;
-    this.push.y = (f.y * ka + f.x * kc) * held;
+    // On the bottom, it's gone at once.
+    this.push.x = this.ground ? 0 : f.x * ka - f.y * kc;
+    this.push.y = this.ground ? 0 : f.y * ka + f.x * kc;
     for (const [id, t] of this.contacts) {
       if (t <= dt) this.contacts.delete(id);
       else this.contacts.set(id, t - dt);
@@ -690,8 +687,8 @@ export class Ship {
     this.capturedBy = null;
     this.prize = null;
     this.active = null;
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, tow: null, target: null, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, tow: null, target: null, transfers: [], heave: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, transfers: [], heave: [] };
     this.command = commandFromUV(holdSpeedU(this), 0, this);
   }
 

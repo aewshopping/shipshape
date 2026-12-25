@@ -38,10 +38,43 @@ export const DAY = Object.freeze({
   beach: ['#8a5c34', '#b9854a', '#d7ab69', '#ebca8c', '#f7e2b0', '#fff3d6'],  // sand, wet to sun-bleached
   turf:  ['#174a33', '#226b3c', '#338f43', '#4ea648', '#79bf55', '#b0db68'],  // grass
   jungle:['#0c2d22', '#134330', '#1c5e3c', '#287a46', '#3d9950', '#68b85c'],  // the jungle's crowns
+  sap:   ['#1b3a1b', '#2c5824', '#43782c', '#619838', '#86b64a', '#b2d468'],  // other trees of a jungle mainland: a yellower green...
+  teak:  ['#212f1b', '#374824', '#52632d', '#6f803a', '#909d4d', '#b6bb6a'],  // ...a dry olive...
+  fern:  ['#0b2b27', '#114238', '#195a48', '#257557', '#3d946b', '#69b689'],  // ...a bluer...
+  flame: ['#5c2323', '#913428', '#c84e32', '#ee783c', '#ffa650'],             // ...and one in flower
   granite:['#4f4446', '#75686a', '#978a88', '#b4a8a2', '#cec3bb', '#ece6df'], // pink-grey granite of the heights
   felds: ['#a8766a', '#c99484', '#e0b2a0'],                                   // its pink feldspar
   lichen:['#8f7a4a', '#ad9658', '#c6b06c'],                                   // lichen on it
   reef:  ['#2c2838', '#47405a', '#665e78', '#8a829a', '#b0a9bc', '#d6d1de'],  // the rocks in the sea
+  // A desert coast's.
+  desert:['#8f5b32', '#b57a45', '#cd9758', '#dcac6a', '#e8c07f', '#f3d59c'],  // ochre sand, wind-blown
+  stone: ['#4a2527', '#713830', '#975039', '#b96e4b', '#d38e63', '#e9b487'],  // red-brown sandstone
+  bed:   ['#b98d62', '#d3ab7c', '#e8c99c'],                                   // the pale beds in it
+  date:  ['#22402f', '#3a5c3d', '#567a4a', '#7a9a5c', '#a5ba7c'],             // a date palm's dusty fronds
+  scrub: ['#54552f', '#74733c', '#95914f', '#b5ad6c'],                        // dry scrub
+  // The Mediterranean's coasts (mediterranean.js).
+  lime:  ['#6d6a6c', '#979290', '#bbb5ac', '#d8d2c5', '#ebe6d9', '#fdfaf0'],  // white limestone
+  limeBed:['#c9a37c', '#dcbf98', '#ead6b4'],                                  // the warm stains on it
+  garrigue:['#66713f', '#858c52', '#a5a56a', '#c2bb85', '#dbd2a5'],           // its stony ground, thinly green
+  maquis:['#17332b', '#234a37', '#336345', '#4d7f50', '#76a062', '#a4c17c'],  // dark evergreen scrub
+  pine:  ['#143026', '#1f4a30', '#33683a', '#558a43', '#83ad52', '#b3cd70'],  // a pine's needles, warm in the sun
+  cypress:['#0f2723', '#173a2e', '#235138', '#356c44', '#528a52'],            // the darkest of trees
+  straw: ['#74683a', '#958649', '#b3a25a', '#cbbb71', '#ded092', '#eee4b5'],  // the Aegean's hills, burnt dry
+  schist:['#4b443f', '#6b635b', '#8d857a', '#ada597', '#cac3b3', '#e4ded0'],  // their grey rock and dry-stone walls
+  thorn: ['#4c5236', '#6a7046', '#8b8f5a', '#acad75', '#cbc998'],             // cushions of thorn
+  thyme: ['#7d4a86', '#a869ab', '#d095c9'],                                   // ...and those in flower
+  earth: ['#6e3b27', '#8c4f32', '#a9663f', '#c17f50', '#d59a68', '#e6b888'],  // red tilled earth
+  meadow:['#4f6a35', '#6d8742', '#8da052', '#abb566', '#c6c882'],             // dry pasture
+  olive: ['#38473a', '#53654c', '#728361', '#94a37d', '#b7c19f', '#d8ddc4'],  // an olive's grey leaves
+  vine:  ['#254a22', '#38692a', '#558b34', '#7cab45', '#a9c961'],
+  wheat: ['#a87f33', '#c69c45', '#dcb75c', '#ecce7d', '#f7e3a4'],
+  tufa:  ['#6b4c30', '#936c43', '#b78f5c', '#d1ae78', '#e5ca99', '#f4e2ba'],  // honey-coloured stone
+  silt:  ['#574d3f', '#756a55', '#948870', '#b1a68b', '#cbc2a7', '#e1dac2'],  // a delta's grey mud and sand
+  reed:  ['#4a5330', '#667139', '#869045', '#a7ac59', '#c8c679', '#e2dca0'],  // reeds
+  plume: ['#8d6f55', '#b3937a', '#d3b9a0'],                                   // ...their heads
+  samphire:['#6d3a35', '#96503f', '#7e8a49', '#a3a85c'],                      // glasswort, red and green on the salt
+  blush: ['#efb9b4', '#f8d9cf'],                                              // a flamingo
+  oldrock:['#3c3531', '#574d45', '#75695c', '#958773', '#b3a58c', '#cfc3a9'], // low brown shore rock
   shoal: ['#1f9fdc', '#2bb5e6', '#4ccbe8', '#78dde6', '#a9ece2'],             // shallow water over the bottom
   weed:  ['#1f4a3c', '#2f6248', '#4a7a4e'],                                   // weed and coral seen through it
   foam:  ['#aeeeff', '#e2f6ff', '#ffffff'],                                   // surf and white water

@@ -5,7 +5,7 @@
 //
 // Coordinates are the ship's own frame: x forward, y to starboard.
 
-import { SHIP, GUNS, HELM, HOLD, MASTS, HULL, DECK, RIGGING, OARS, GUN_WEIGHTS } from './config.js';
+import { SHIP, GUNS, HELM, HOLD, MASTS, HULL, DECK, RIGGING, OARS, GUN_WEIGHTS, IDLERS } from './config.js';
 
 /** The frigate's lines, which every other form's fittings are laid out after. */
 const FRIGATE_LINES = HULL.lines;
@@ -59,6 +59,7 @@ export class DeckPlan {
     }));
     this.rail = { port: this.#railSpots(-1), starboard: this.#railSpots(1) };
     this.grid = this.#deckGrid();
+    this.idlers = this.#idleSpots();
   }
 
   /** Half-width of the deck at local x (0 beyond the ends), along her lines. */
@@ -175,17 +176,42 @@ export class DeckPlan {
   }
 
   /**
-   * Where idle hand `n` (0 to 59) waits to be called: in the waist between the
-   * main and foremasts, ten to a row, the rows across her, closer together
-   * on a smaller ship than the frigate's.
+   * Where idle hands hang about, all over her deck from stern to stem, on the places men can stand (`grid`), each a
+   * little off the lines of it: the first amidships, then each as far as may be from all before it, but one in every
+   * few beside one of them who has nobody to talk to. However many she has idle, the first so many of these are spread
+   * about the whole ship. In a boat too small for that, along her middle.
    */
-  idleSpot(n) {
+  #idleSpots() {
     const L = this.lines;
-    const ox = (L.stem - L.stern) / (FRIGATE_LINES.stem - FRIGATE_LINES.stern);
-    const oy = L.beam / FRIGATE_LINES.beam;
-    // Clear of a mortar and its crew: they wait abaft its pit, fewer to a row.
-    if (this.mortar) return { x: this.mortar.x - PIT - 1.2 - (n % 8) * 0.95, y: (-2.6 + (Math.floor(n / 8) % 5) * 1.3) * oy };
-    return { x: (-1.2 + (n % 10) * 0.85) * ox, y: (-3.25 + Math.floor(n / 10) * 1.3) * oy };
+    const mid = (L.stern + L.stem) / 2;
+    const left = [];
+    this.grid.forEach(({ x, y }, k) => {
+      const p = this.spot(x + IDLERS.stray * Math.sin(k * 12.9), y + IDLERS.stray * Math.sin(k * 78.2), 0.8);
+      left.push(this.overOpening(p.x, p.y) ? { x, y } : p);
+    });
+    if (left.length < IDLERS.fewest) return Array.from({ length: IDLERS.fewest }, (_, k) => this.spot(mid + (k - (IDLERS.fewest - 1) / 2) * 0.9, 0));
+    // How far each place still left lies from the nearest taken, and which that is.
+    for (const p of left) Object.assign(p, { d: Infinity, by: null });
+    const out = [];
+    while (left.length) {
+      const pairing = out.length % IDLERS.pairEvery === IDLERS.pairEvery - 1;
+      const worth = (p) => (!out.length ? -Math.hypot(p.x - mid, p.y) : pairing && !p.by.mate ? 100 - Math.abs(p.d - IDLERS.apart) : p.d);
+      let best = 0;
+      for (let k = 1; k < left.length; k++) if (worth(left[k]) > worth(left[best])) best = k;
+      const [at] = left.splice(best, 1);
+      if (pairing && at.by && !at.by.mate) at.mate = at.by.mate = true;
+      out.push(at);
+      for (const p of left) {
+        const d = Math.hypot(p.x - at.x, p.y - at.y);
+        if (d < p.d) Object.assign(p, { d, by: at });
+      }
+    }
+    return out.map(({ x, y }) => ({ x, y }));
+  }
+
+  /** Where idle hand `n` hangs about (`#idleSpots`); more hands than she has places double up, and shift for themselves. */
+  idleSpot(n) {
+    return this.idlers[n % this.idlers.length];
   }
 
   /** How far from her side a mast gone by the board reaches, in units: further from a broader ship, whose masts stand taller. */

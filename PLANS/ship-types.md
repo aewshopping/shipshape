@@ -188,7 +188,7 @@ Start once the owner has answered what you had to ask (section 2).
 | --- | --- | --- |
 | She's only drawn if her middle is within 30 units of the screen | `SIGHT`, `shipView.js` | Any part of her reaches further than about 23 |
 | 200 crew numbers a ship | `idBase`, `game.js` | Her berths come near 200 |
-| 60 idlers' places, then they share | `idleSpot`, `deckPlan.js` | Her crew is over 60 |
+| Idlers have as many places as her deck holds, then they share | `plan.idlers`, `deckPlan.js` | Her crew is large for her deck |
 | Steerage way is the same speed for every hull | `SHIP.minSpeed` | Her top speed is under about 12 and she has no oars |
 | 8 forms' pictures kept; each is made when first seen | `LOOKS_KEPT`, `sprites.js` | She's large: her sheets cost a phone memory |
 | Damage comes in three sizes, by beam | `DAMAGE`, `sprites.js` | She's under about 2.5 in the beam |
@@ -268,7 +268,7 @@ the checks it doesn't make. If a new hull has a feature nothing here tests, add 
 | B15 | She can be grappled, boarded and carried | script |
 | B16 | She sends hands across and takes them in up to her berths, and sails as a prize for the other side | game |
 | B17 | Ordered burnt, she's always lost; a small fire is put out | script |
-| B18 | Terrain stops her. She floats over water deeper than she draws and takes the ground at her own line; barely touching, at half her draught or nearly dry, on sand or on rock, she's stopped within a turn at any speed; rock holes her, sand taken gently doesn't; the shallower the water, the shorter she runs on; dry sand holds her fast, never throwing her back, and she never climbs past an island's beach. Aground, no ship ramming her or lashed to her slides her along, and she can work off again | script; game for the painted line |
+| B18 | Terrain stops her. She floats over water deeper than she draws and takes the ground at her own line; barely touching, at half her draught or nearly dry, on sand or on rock, she's stopped within a turn at any speed; rock holes her, sand taken gently doesn't; within half her length, however shoal it is; a beach holds her the same, never throwing her back, and she never climbs past it. Aground, she lies exactly where she is: no ship ramming her, lashed to her or towing her stirs her, and she can work off again | script; game for the painted line |
 | B19 | The computer handles her: she gets under way, plays her part, and a duel with her own kind is even | script for the first; `lab/ship-duels.mjs` |
 | B20 | Her card in the shipyard and her condition panel fit a 360×640 screen, her guns inside the outline | game |
 

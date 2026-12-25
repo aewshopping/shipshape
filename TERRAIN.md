@@ -4,11 +4,12 @@ The principles for drawing land in Shipshape: islands, coasts, shoals and whatev
 coast, an Arctic one, a volcanic island). They were learned building the tropic island in `lab/live/` with the
 owner, picture by picture. The plan for how land *sails* (grounding, line of fire, the AI's way round a coast) is in
 `PLANS/terrain.md`. This file is about how it looks and how it's made, so that a new kind of terrain fits the game
-without starting again.
+without starting again. **Making a new map, or a new kind of terrain for one? Begin with `PLANS/map-types.md`**: what to ask the owner,
+the steps, the traps and the checks. This file is only its drawing.
 
 Read `CLAUDE.md`'s **Pixel art, baked once** first: the land follows the same rules as the ships.
 
-In the game the land is painted by `js/land.js` (the tropic island, shown when the Muster screen's **Island** is on)
+In the game the land is painted by `js/land.js` (the tropic islands and the shoals, on every map but **Deep sea**)
 from the chart and rocks in `js/chart.js`, which the rules sail and shoot by; its colours are ramps in `palette.js`, so
 night is moonlit for free. `lab/live/` is the playground it was made in: a
 copy of the painter with the rock styles that were tried, dummy ships and a HUD of timings.
@@ -19,7 +20,7 @@ copy of the painter with the rock styles that were tried, dummy ships and a HUD 
 
 Everything comes from one headless grid of **height** (above the water, negative below it), a cell a world unit,
 read anywhere by blending the four nearest cells (`Chart.at`). It's made from noise and a few swells of the bank,
-warped so the coast isn't round, as a recipe from the island's chart code says (`recipeOf`): every island is a code, so
+warped so the coast isn't round, as a recipe from the island's chart code says (`islandRecipe`): every island is a code, so
 the painter reads the recipe's seeds (`recipe.paint`), never a fixed one, for anything that differs island to island.
 It lives in the rules (`chart.js`, a `Survey`'s `chart`), with the rocks standing in the sea (`rocks`: where they
 stand, how big and how high); the painter draws from the same chart and the same rocks, and the rules sail and shoot
@@ -63,6 +64,11 @@ pixels (5.5 a world unit), crisp, and stamped over the ground. They aren't stret
 * Tones come in **whole steps of a ramp**. Dither (a checkerboard of two tones) only along the narrow edge where
   two bands meet, as the sea's patches blend. A tone that falls halfway everywhere turns a whole area into a
   checkerboard and looks grey and noisy.
+* **No blotches.** A patch of another colour must have standing on it what makes it that colour: trees all over the dark green of a wood, stones on
+  a white patch, reeds on a reed bed, both cut from the same noise at the same place, so neither runs on without the other. Ground with nothing on it is one
+  quiet colour, and near the water that's sand: spits, bars, islets and the back of any beach. The owner turned down patches of green and brown blending
+  over bare ground, which look like camouflage. The country's variety begins where its plants do (`behindBeach`, `variety` in `mediterranean.js`), its
+  patches drawing in to nothing there rather than fading out.
 * Night is the same art under the moonlit palette: anything baked from `LAND`/`RAMPS` is rebaked on `relight`.
 
 ## 4. Water over the land
@@ -72,7 +78,8 @@ pixels (5.5 a world unit), crisp, and stamped over the ground. They aren't stret
   more than `SEEN` (0.3) of the bottom's own colour, so it reads as pale sea-green water, never as beach: a shoal
   with no land must not look like a sandbank above water. Deep water is left clear, so
   the game's own sea, with its patches and swell, shows through. Each band still means a depth: the steps fall at
-  the three draughts (`DRAUGHT`), so each line on the bank is where a class of ship takes the ground. While a
+  the three draughts (`DRAUGHT`), so each line on the bank is where a class of ship takes the ground. Soft ground may look as
+  different as you like (mud, wet sand, dry sand), but it all behaves the same (the owner's choice): a ship on it is stuck fast. While a
   captain plots, the line for the ship in hand is also drawn over it, a faint dashed gold (`drawSoundings`), a chart's
   pencilled sounding rather than pixel art.
 * **The surf** is a thin broken line of white dashes running up the beach and drawing back, with a paler line
@@ -80,9 +87,11 @@ pixels (5.5 a world unit), crisp, and stamped over the ground. They aren't stret
 * **Breakers** come and go in broken lengths along the outer bank; **ripples** grow, glint and fade in the shallows,
   only close in, where a pixel of art is at least a screen pixel.
 * **White water rings** each rock in the sea.
-* **No line of water runs over a rock.** Surf, breakers, ripples and rings all stop a pixel short of any rock's foot
-  *and of its picture*: a tall rock stands up the screen over the water behind it, and over its neighbours. Test
-  each point against the rocks' sprites (`covered`), not just their footprint.
+* **Water passes behind whatever stands, and stays off the land.** Surf, breakers, ripples and rings all stop a pixel short of
+  the picture of any rock, tree or block: a tall thing stands up the screen over the water behind it. And a ring round a rock
+  close inshore is drawn only where there's water under it. The marks move, and lie a little off the point each is
+  kept at, so each is tested at **the very pixel it's drawn on, at every step of its swing** (`wetAt`, `SURF`), not at
+  its point. `node lab/surf-check.cjs` looks at every one of them.
 
 ## 5. Things with height
 
@@ -114,6 +123,11 @@ blocks. The owner turned all of them down. High ground is drawn flat, as a stret
 * Also made, and liked less: **lava** (black basalt, ropes across smooth flows lit on their crests, rough clinker
   between, rust where weathered); **strata** (beds of sandstone in ochre, cream and red, stepped and jointed).
 
+* **Granite at the shore** (`granite.js`): the same granite in low steps, wet and dark at the rim, blocks in heaps toward the water, low wet rocks and stacks off it. Each step is a shape filled from one patch, never a picture of its own.
+* **Red sandstone** (the Barbary Coast's, `desert.js`): bare red rubble, flat, with broken blocks standing on it in heaps, each a leaning
+  prism with a cracked, sunlit top and two darker sides. A few big ones in the thick of a heap and small ones lying about: evenly strewn
+  they looked like huts, and coursed beds like brickwork.
+
 **Shapes that read as man-made, not as rock**, and must be avoided: regular cells (Voronoi plates read as crazy
 paving, a grid of joints as bathroom tiles), zigzags, concentric rings, contour lines, a round blob of a region. Use
 **straight runs that kink** (`coarse`: noise blended straight across squares) for an edge that breaks as rock breaks,
@@ -121,6 +135,9 @@ and noise warped by noise for anything that flows.
 
 **Blur reads as fog.** A soft grey disc on the ground picture under a rock area made it look misty. Paint the area
 crisp, at the art's pixels, or not at all.
+
+**Dunes** are soft ground, never raised: a slow sawtooth across the wind, up in light and down in shade, bent by noise so the
+ridges wind and fork, in patches with flat sand between (`dunes`). Wind ripples, a few pixels each, are left for close in.
 
 ## 7. Less detail further out
 
@@ -136,10 +153,10 @@ neighbour is soft:
 | 2 and more | everything: tufts and flowers in the grass, shells on the sand, the surf, breakers and ripples live, the granite crisp with its crystals, lichen and joints, the trees and rocks |
 | 1 to 2 | the same without the tufts, flowers and shells |
 | a quarter to 1 | the ripples left off; the surf and breakers painted still into the tiles (and below about a third, none); the granite as a plainer picture at half the art's pixels (its whalebacks and bands only), smoothed as the trees are |
-| below a quarter (`FAR_SPRITES`) | the trees, rocks and granite left off: the soft ground alone, its forests in the canopy's colour and its granite in the granite's |
+| below about a seventh (`FAR_SPRITES`) | the trees, rocks and granite left off. The glass doesn't go so far: they used to go at a quarter, which a desktop's reaches, and the ground without its trees was all blotches |
 
 So **every crisp thing needs a plain form for further out**, and the soft ground must carry each material's own
-colour, so that what's left when the detail goes still reads as the same island: a forest dark green, the heights
+colour, so that what's seen between the trees, or before a tile is painted, still reads as the same island: a forest dark green, the heights
 pink-grey, the reef pale. Don't fall back from a crisp picture straight to a blur while the things around it are
 still crisp: blur beside crisp reads as fog.
 
@@ -154,15 +171,23 @@ still crisp: blur beside crisp reads as fog.
   in sight: the whole island costs about 1 ms a frame, against 5.5 ms drawn live. Paint at most a few ms of tiles a
   frame; a tile still missing has its ground drawn live in its place, so nothing is ever blank. Open sea gets no
   tile. Canvases are recycled, never cast off.
+* **A mainland is painted a square at a time**, those nearest the glass first, between frames, and only as far as the map's edge and a
+  little beyond (`SQUARE`, `BEYOND`): about 1.5 s in all on a desktop, but what's in sight first. A tile waits till its squares are done.
+* **What repeats is nearly free; what's worked out point by point is dear.** The open sea is one tile laid over and over. So is a mainland's ground behind the strip near the
+  shore (`back` in its look), and its rock is one patch of rubble cut to each outcrop's shape (`path`). Work out afresh only what must follow the shore: the shallows, the beach
+  and a strip behind it. A patch must meet at its edges (`ring`), be soft where the ground is soft, and be too big to be seen twice. The pattern is in `PLANS/map-types.md`, section 1.
 * **Far out, less** (section 7): plainer forms are also cheaper, and below a quarter the tiles hold only the soft
   ground.
-* **The surf is the dearest thing close in** (1.5–2 ms with a long shore in sight). If a phone needs the time, thin
-  it or drop it first.
+* **The moving water** (surf, breakers, ripples, rings) is drawn afresh each frame, and costs most where the most shore is in sight and it's still live: one screen
+  pixel to a pixel of art (about 1 ms on a desktop). Marks side by side go down as one bar (`pen`'s `n`), and below two screen pixels only one in `THIN` is drawn.
+  Its points are kept packed (`pointGrid`), 12 to 28 bytes each: a heavy map has 200,000 of them, and as an object apiece they came to 30 MB.
 
 ## 9. How to make a new kind of terrain
 
-1. **In the lab first.** Copy `lab/live/` (the real game sea, camera, palette and pixels, a dozen dummy ships firing
-   with 46 men each, a HUD of the time each layer takes). Build there; check the frame time with the whole map in
+(The drawing alone. All the steps, from the owner's brief to the checks, are in `PLANS/map-types.md`.)
+
+1. **In the lab first.** Copy `lab/live/` (an older copy of the painter, with one fixed island, on the real game sea, camera, palette and pixels, a dozen dummy ships firing
+   with 46 men each, and a HUD of the time each layer takes). Build there; check the frame time with the whole map in
    sight and close in, on a desktop and a phone-sized window.
 2. **Show pictures, three at a time.** When the look isn't settled, make three different approaches and show them
    side by side at the usual framing and close in, so the owner can choose. Expect to throw most of them away.

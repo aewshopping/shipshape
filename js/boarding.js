@@ -418,7 +418,7 @@ export class Boarding {
     // { a, b, la, lb, rope, speed, grip, crossable, joined, boarded, by, ram, tangled, gap (seen from a) }
     this.links = [];
     this.fights = [];     // men fighting hand to hand, one against one: { sides: [[a], [b]], deck, t }
-    this.rafts = [];      // { id, x, y, vx, vy, men, age }
+    this.rafts = [];      // { id, x, y, vx, vy, men, age, from }
     this.land = null;     // the island lying off the battle (`Island`, chart.js), if any: boats pull round it, rafts fetch up on it
     this.throwing = new Map(); // ship and target -> seconds her grapplers have stood ready at the rail
     this.meets = new Map(); // each pair's meeting place, as last judged (#meeting)
@@ -566,12 +566,13 @@ export class Boarding {
 
   /**
    * Are `s`'s irons ordered thrown at `o`, and held on her: the ship her captain has picked for them, friend or enemy
-   * (`orders.grappleTo`), or, none picked, any enemy who comes in reach (never one who passes for a neutral)?
+   * (`orders.grappleTo`), or, none picked, any who comes in reach and isn't of her side, enemy or neutral (a computer's
+   * captain is `sparing`: never one who passes for a neutral)?
    */
   #wants(s, o) {
-    const { grapple, grappleTo } = s.activeOrders;
+    const { grapple, grappleTo, sparing } = s.activeOrders;
     if (!grapple || !s.alive || s.sinking || o.sinking) return false;
-    return grappleTo ? o === grappleTo && (hostile(s, o) || o.side === s.side) : hostile(s, o) && !o.seemsNeutral;
+    return grappleTo ? o === grappleTo && (hostile(s, o) || o.side === s.side) : hostile(s, o) && !(sparing && o.seemsNeutral);
   }
 
   /**
@@ -1108,7 +1109,7 @@ export class Boarding {
     c.nudge = null;
     c.aboard = across === c.home ? null : across.board;
     const land = crossing.land ?? p;
-    c.task = c.aboard ? { key: 'aboard', job: 'board', x: land.x, y: land.y, target: null, duty: 'boarding' } : null;
+    c.task = c.aboard ? { key: 'aboard', job: 'board', x: land.x, y: land.y, target: null, duty: 'marines' } : null;
     if (!c.aboard) c.job = 'idle';
   }
 
@@ -1435,7 +1436,7 @@ export class Boarding {
         c.job = 'idle';
       } else {
         c.job = 'prize';
-        c.task = { key: 'aboard', job: 'prize', x: c.x, y: c.y, target: null, duty: 'boarding' };
+        c.task = { key: 'aboard', job: 'prize', x: c.x, y: c.y, target: null, duty: 'marines' };
       }
       n++;
     }
@@ -1545,7 +1546,7 @@ export class Boarding {
       } else {
         c.aboard = prize.board;
         c.job = 'prize';
-        c.task = { key: 'aboard', job: 'prize', x: q.x, y: q.y, target: null, duty: 'boarding' };
+        c.task = { key: 'aboard', job: 'prize', x: q.x, y: q.y, target: null, duty: 'marines' };
       }
     };
     aboard.slice(Math.max(0, n)).forEach((c, i) => move(c, captor, i));
@@ -2164,14 +2165,14 @@ export class Boarding {
       for (const c of men) {
         c.aboard = c.home === to ? null : to.board;
         c.job = 'board';
-        c.task = { key: 'aboard', job: 'board', x: c.x, y: c.y, target: null, duty: 'boarding' };
+        c.task = { key: 'aboard', job: 'board', x: c.x, y: c.y, target: null, duty: 'marines' };
       }
     } else {
       // Struck to nobody (or a prize of their own side): theirs.
       for (const c of men) {
         c.aboard = c.home === to ? null : to.board;
         c.job = 'prize';
-        c.task = { key: 'aboard', job: 'prize', x: c.x, y: c.y, target: null, duty: 'boarding' };
+        c.task = { key: 'aboard', job: 'prize', x: c.x, y: c.y, target: null, duty: 'marines' };
       }
       if (to.surrendered) {
         taken = true;
@@ -2435,7 +2436,7 @@ export class Boarding {
 
   /** Men in the water at (x, y), drifting at (vx, vy), clamber onto a raft. */
   #raftAt(x, y, vx, vy, men, events, ship = null) {
-    const raft = { id: raftId++, x, y, vx, vy, men, age: 0 };
+    const raft = { id: raftId++, x, y, vx, vy, men, age: 0, from: ship ?? men[0]?.home }; // `from`: the ship they came off (a boat lost: the ship they sailed in)
     for (const c of men) {
       c.raft = raft;
       c.aboard = null;
@@ -2513,7 +2514,7 @@ export class Boarding {
             c.aboard = s.board;
             c.prisoner = false;
             c.job = 'prize';
-            c.task = { key: 'aboard', job: 'prize', x: c.x, y: c.y, target: null, duty: 'boarding' };
+            c.task = { key: 'aboard', job: 'prize', x: c.x, y: c.y, target: null, duty: 'marines' };
             room--;
             joined++;
           } else {
