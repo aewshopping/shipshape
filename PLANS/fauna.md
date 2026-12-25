@@ -32,7 +32,6 @@ varied sizes. Even lots isn't many. Each is followed over time, goes its own way
 
 ## To settle before it's built
 
-* **The slider isn't in the map's number.** The number has no room: with one more choice of five it would pass the largest whole number a browser keeps exactly. As the animals change nothing in a battle, their number is
-  best kept with the player's own settings for the map. The same map code would then show each player as many animals as that player likes.
+* **The slider goes in the map's number**, which now has room for it: one more of `CHOICES` (`atlas.js`), added last, so a friend who types the number sees as many animals.
 * **Gunfire.** They could take fright at a broadside close by and run or fly inland. The brief doesn't ask for it; it's for the owner to say.
 * **Which islands have them.** Suggested: none on an islet, birds only on a small island, all on a big one.

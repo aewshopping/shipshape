@@ -9,7 +9,7 @@
 // it together, in the world's (`Shores`).
 
 import { AWASH, Chart, OPEN, SKERRIES, fbm, onStone, rockNear, rockOf, vnoise } from './chart.js';
-import { SIDES_OF_MAP } from './atlas.js';
+import { CLIMES, SIDES_OF_MAP } from './atlas.js';
 import { MAP } from './config.js';
 import { clamp01, streamOf } from './util.js';
 
@@ -59,9 +59,9 @@ function lineOf(fn) {
 function common(code, make, side) {
   // (Each side of the map's runs are its own; the south's are as they were when it was the only one.)
   const run = (name) => streamOf(code, side === 'south' ? `desert:${name}` : `desert:${side}:${name}`);
-  const coast = run('coast'), rough = BAYS.rough[make.bays];
+  const coast = run('coast'), rough = BAYS.rough[make.bays], { look, stone, soil } = CLIMES[make.clime];
   return {
-    code, side, make, run, coast: true, ...(make.clime ? { look: 'desert', stone: 'sandstone' } : { look: 'jungle', wood: WOOD[make.green] }),
+    code, side, make, run, coast: true, look, stone, soil, wood: soil ? undefined : WOOD[make.green], grown: make.green,
     warp: { amp: span(coast, 14, 26) * rough, scale: span(coast, 40, 70), seeds: [seedOf(coast), seedOf(coast)] },
     rough: { amp: span(coast, 14, 24) * rough, scale: span(coast, 30, 50), seed: seedOf(coast) },
     dunes: seedOf(coast), coral: seedOf(coast), bars: seedOf(coast), swell: seedOf(coast),
@@ -177,7 +177,7 @@ export function coastRecipe(code, make, side = 'south') {
   if (make.green < 2) delete r.oasis;
   else if (make.green > 2) r.oasis ??= oasis(more);
   r.scrub = GREEN.scrub[make.green];
-  if (!make.clime) { r.clumps = []; delete r.oasis; } // (a jungle needs none of them)
+  if (r.look !== 'desert') { r.clumps = []; delete r.oasis; } // (no other land has any of them)
   // Just as the game's land is drawn: the coral, and the rocks over it, are for the reefs.
   r.awash = { seed: seedOf(green), coral: 0.7 };
   r.paint = { wet: seedOf(green), ripples: seedOf(green), scrub: seedOf(green) };
@@ -431,7 +431,7 @@ export function shoresRecipe(code, make, zones) {
     return { ...o, x, y };
   }));
   return {
-    code, make, coast: true, shores, corners, look: first.look, stone: first.stone, wood: first.wood,
+    code, make, coast: true, shores, corners, look: first.look, stone: first.stone, soil: first.soil, wood: first.wood, grown: first.grown,
     dunes: first.dunes, coral: first.coral, awash: first.awash, paint: first.paint, scrub: first.scrub,
     outcrops: laid((r) => r.outcrops), clumps: laid((r) => r.clumps), oasis: laid((r) => r.oasis && [r.oasis])[0],
     bounds: { minX: -FRAME, minY: -FRAME, maxX: FRAME, maxY: FRAME },

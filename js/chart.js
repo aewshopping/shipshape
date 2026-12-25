@@ -10,7 +10,7 @@
 import { hash, clamp01, streamOf } from './util.js';
 import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, DEPLOY, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
-import { CODE_MAX, SIDES_OF_MAP, asMade, readChart } from './atlas.js';
+import { CLIMES, CODE_MAX, SIDES_OF_MAP, asMade, readChart } from './atlas.js';
 import { Lie, Shores, coastRecipe, placeCoast, shoresRecipe } from './coast.js';
 
 /** Units of open water kept between any land (its shallows too) and every deployment zone, and a lone island and the edge. */
@@ -857,18 +857,18 @@ function piece(key, recipe, { rocks, green, shore, clime }) {
     const was = kept(bare, () => new Survey(recipe(), bare));
     return new Survey(withStone(was, STONY[shore]), name, null, was);
   });
-  const { shoal } = plain.recipe, dry = clime && !shoal;
-  if (rocks === 2 && (green === 2 || shoal) && !dry) return plain;
-  const dressed = `${name}-${rocks}${green}${dry ? '-desert' : ''}`;
+  const { shoal } = plain.recipe, { look, isle = look, stone, soil } = CLIMES[shoal ? 0 : clime];
+  if (rocks === 2 && (green === 2 || shoal) && !isle) return plain;
+  const dressed = `${name}-${rocks}${green}${isle ? `-${isle}` : ''}`;
   return kept(dressed, () => {
     const r = plain.recipe;
-    return new Survey({ ...r, ...(dry ? { look: 'sands', stone: 'sandstone' } : {}), wood: WOODS[green], teeth: rocks, awash: { ...r.awash, coral: r.awash.coral + REEFS[rocks] }, skerries: { ...r.skerries, count: Math.round(r.skerries.count * TEETH[rocks]) } }, dressed, plain);
+    return new Survey({ ...r, ...(isle ? { look: isle, stone, soil, grown: green } : {}), wood: WOODS[green], teeth: rocks, awash: { ...r.awash, coral: r.awash.coral + REEFS[rocks] }, skerries: { ...r.skerries, count: Math.round(r.skerries.count * TEETH[rocks]) } }, dressed, plain);
   });
 }
 
 /** The survey of a mainland along the south alone, wherever it's laid. */
 function southSurvey(seed, make) {
-  const key = `${CHART_VERSION}-${seed}-south-${[make.rocks, make.green, make.shore, make.bays, make.spits, make.clime].join('')}${make.room}`;
+  const key = `${CHART_VERSION}-${seed}-south-${[make.rocks, make.green, make.shore, make.bays, make.spits, make.room, make.clime].join('.')}`;
   return kept(key, () => new Survey(coastRecipe(seed, make), key));
 }
 
@@ -1184,20 +1184,20 @@ export class Island {
   top(x, y) {
     if (this.far(x, y)) return -Infinity;
     const h = this.height(x, y);
-    // Bare rock at the shore stands up out of the beach. A desert's sand and dunes lie low however far inland, so shot skims over them all, but for an island's red heights.
+    // Bare rock at the shore stands up out of the beach. A desert's sand and dunes lie low however far inland, and so do thorn and reeds, so shot skims over them all, but for an island's rocky heights.
     if (h > 0 && this.survey.stony(x - this.dx, y - this.dy)) return TERRAIN.crag;
-    if (h > 0 && this.survey.recipe.stone) return h < HEIGHTS || this.survey.lie ? TERRAIN.beach : TERRAIN.crag;
+    if (h > 0 && this.survey.recipe.soil) return h < HEIGHTS || this.survey.lie ? TERRAIN.beach : TERRAIN.crag;
     // With no trees on it (`wood`, as the player chose), shot skims over all but an island's heights.
     if (h > 0) return h < (this.survey.recipe.wood === 0 ? HEIGHTS : TERRAIN.woodFrom) ? TERRAIN.beach : TERRAIN.wood;
     const r = this.rockAt(x, y);
     return r ? r.rock.hgt : -Infinity;
   }
 
-  /** What a ball or a hull strikes at a world point, for what it throws up: 'rock', 'sand' (the beach) or 'wood' (the jungle); in a desert, 'sandstone', 'sand' or 'desert'. */
+  /** What a ball or a hull strikes at a world point, for what it throws up: 'rock', 'sand' (the beach) or 'wood' (what grows behind it); on other kinds of land their own `stone` and `soil` (`CLIMES`, atlas.js). */
   ground(x, y) {
     const h = this.height(x, y), { recipe } = this.survey;
     if (h <= 0 || this.survey.stony(x - this.dx, y - this.dy)) return recipe.stone ?? 'rock';
-    return h < TERRAIN.grassFrom ? 'sand' : !recipe.stone ? 'wood' : h < HEIGHTS || recipe.coast ? 'desert' : recipe.stone;
+    return h < TERRAIN.grassFrom ? 'sand' : h < HEIGHTS || recipe.coast || !recipe.stone ? recipe.soil ?? 'wood' : recipe.stone;
   }
 
   /**

@@ -5,6 +5,8 @@
 //
 // The number, read from the right: five figures of seed; one for the map; then his changes, if he's made any, each as how
 // far it stands from where that map has it, those likeliest to be changed first, so a small change makes a short number.
+// It's kept as text and reckoned with BigInt, so it may be as long as it likes: there's always room for another choice, added
+// last, and every number made before still reads as it did.
 
 /** The highest seed: five figures. Any number up to it is a seed alone, for whichever map is chosen (as every chart was before maps could be changed). */
 export const CODE_MAX = 99999;
@@ -13,24 +15,39 @@ export const CODE_MAX = 99999;
 export const SIDES_OF_MAP = { north: 1, east: 2, south: 4, west: 8 };
 
 /**
+ * The kinds of land a whole map may have, mainland and islands alike, in the order the number counts them (add one last): `word` its name on
+ * the page, `look` how it's painted (`LOOKS`, land.js), `isle` its islands if that's not the same, `stone` what its rock is ('rock' if it doesn't
+ * say), and `soil` what lies behind its beach if that's as low as the beach to shot; without, it's grown with trees that stop one.
+ */
+export const CLIMES = [
+  { word: 'Tropical', look: 'jungle', isle: null },
+  { word: 'Desert', look: 'desert', isle: 'sands', stone: 'sandstone', soil: 'desert' },
+  { word: 'Limestone', look: 'limestone', stone: 'limestone' },
+  { word: 'Aegean', look: 'aegean', stone: 'schist', soil: 'straw' },
+  { word: 'Olives', look: 'olives', stone: 'tufa' },
+  { word: 'Marsh', look: 'marsh', stone: 'oldrock', soil: 'reeds' },
+];
+
+/**
  * What a map is made of, in the order it's kept in the number: each choice's answers, from the least to the most, and for
- * the page its name (`word`) and when it means anything (`when`, by the choices as they stand). `coast` alone isn't one of a
- * row of answers, but any of the four sides together.
+ * the page its name (`word`) and when it means anything (`when`, by the choices as they stand). `of` is how many answers the number
+ * has room for, if that's more than there are yet. `coast` alone isn't one of a row of answers, but any of the four sides together,
+ * and `clime`'s are kinds of thing (`kinds`), not less and more.
  */
 export const CHOICES = {
+  clime: { word: 'Land', words: CLIMES.map((c) => c.word), of: 16, kinds: true, when: (m) => m.coast || m.isles },
   coast: { word: 'Mainland', of: 16 },
+  isles: { word: 'Islands', words: ['None', 'One', 'Few', 'Several', 'Many'] },
   shoals: { word: 'Shoals', words: ['None', 'Few', 'Some', 'Many', 'Thick'] },
   rocks: { word: 'Shore rocks', words: ['None', 'Few', 'Some', 'Many', 'Thick'], when: (m) => m.coast || m.isles || m.shoals },
   green: { word: 'Foliage', words: ['Bare', 'Sparse', 'Some', 'Lush', 'Thick'], when: (m) => m.coast || m.isles },
   shore: { word: 'Shore', words: ['All beach', 'Beaches', 'Mixed', 'Rocky', 'All rock'], when: (m) => m.coast || m.isles },
   bays: { word: 'Coastline', words: ['Smooth', 'Gentle', 'Winding', 'Broken', 'Ragged'], when: (m) => m.coast || m.isles },
-  isles: { word: 'Islands', words: ['None', 'One', 'Few', 'Several', 'Many'] },
   size: { word: 'Island size', words: ['Tiny', 'Small', 'Middling', 'Large', 'Huge'], when: (m) => m.isles },
   room: { word: 'Sea room', words: ['Tight', 'Close', 'Fair', 'Wide', 'Widest'], when: (m) => m.coast },
   spits: { word: 'Sand spits', words: ['None', 'Few', 'Some', 'Many', 'Most'], when: (m) => m.coast },
   bars: { word: 'Shoal shape', words: ['Banks', 'Broad', 'Mixed', 'Long', 'Bars'], when: (m) => m.shoals },
   depth: { word: 'Shoal depth', words: ['Deepest', 'Deep', 'Mixed', 'Shallow', 'Awash'], when: (m) => m.shoals },
-  clime: { word: 'Land', words: ['Tropical', 'Desert'], of: 8, when: (m) => m.coast || m.isles }, // (the whole map's, mainland and islands alike; `of` leaves room for more kinds of land to come, all there is in the number)
 };
 /** The order the page offers them in (`coast` is the picture's), those most looked for first. */
 export const OFFERED = ['clime', 'isles', 'size', 'shoals', 'rocks', 'green', 'shore', 'bays', 'room', 'spits', 'bars', 'depth'];
@@ -73,36 +90,40 @@ export function checkMake(map, make) {
   return Object.fromEntries(KEYS.map((k) => [k, answers(k, make?.[k]) ? make[k] : was[k]]));
 }
 
-/** The number a map goes by: `map`, its choices and its seed. (The shortest there is, if the map has more than one figure.) */
+/** The figures of the number that hold its seed. */
+const SEED = String(CODE_MAX).length;
+
+/** The number a map goes by, as text: `map`, its choices and its seed. (The shortest there is, if the map has more than one figure.) */
 export function writeChart({ map, make, seed }) {
-  return Math.min(...Object.keys(MAPS).filter((k) => mapOf(k) === mapOf(map)).map((name) => {
+  return Object.keys(MAPS).filter((k) => mapOf(k) === mapOf(map)).map((name) => {
     const was = asMade(name);
-    let changes = 0;
-    for (const k of [...KEYS].reverse()) changes = changes * size(k) + (((make[k] - was[k]) % size(k)) + size(k)) % size(k);
-    return (changes * 10 + MAPS[name].figure) * (CODE_MAX + 1) + seed;
-  }));
+    let changes = 0n;
+    for (const k of [...KEYS].reverse()) changes = changes * BigInt(size(k)) + BigInt((make[k] - was[k] + size(k)) % size(k));
+    return `${changes || ''}${MAPS[name].figure}${String(seed).padStart(SEED, '0')}`;
+  }).reduce((a, b) => (b.length < a.length ? b : a));
 }
 
 /**
- * What a number stands for: `{ map, make, seed }`, or null if it's no chart's. One of five figures or fewer is only a
- * seed, for the map named, as it's made.
+ * What a number stands for (as text, or a plain number if it's a short one): `{ map, make, seed }`, or null if it's no chart's. One of
+ * five figures or fewer is only a seed, for the map named, as it's made.
  */
 export function readChart(number, map = 'island') {
-  if (!Number.isSafeInteger(number) || number < 1) return null;
-  if (number <= CODE_MAX) return { map: mapOf(map), make: asMade(map), seed: number };
-  const seed = number % (CODE_MAX + 1);
-  let rest = Math.floor(number / (CODE_MAX + 1));
-  const figure = rest % 10, found = Object.keys(MAPS).find((k) => MAPS[k].figure === figure);
-  if (!seed || !found) return null;
-  rest = Math.floor(rest / 10);
+  const text = String(number).replace(/^0+/, '');
+  if (!/^\d+$/.test(text)) return null;
+  const seed = Number(text.slice(-SEED));
+  if (!seed) return null;
+  if (text.length <= SEED) return { map: mapOf(map), make: asMade(map), seed };
+  const figure = Number(text.at(-SEED - 1)), found = Object.keys(MAPS).find((k) => MAPS[k].figure === figure);
+  if (!found) return null;
+  let rest = BigInt(text.slice(0, -SEED - 1) || 0);
   const was = asMade(found), make = {};
-  for (const k of KEYS) { make[k] = (was[k] + (rest % size(k))) % size(k); rest = Math.floor(rest / size(k)); }
+  for (const k of KEYS) { const n = BigInt(size(k)); make[k] = (was[k] + Number(rest % n)) % size(k); rest /= n; }
   return rest || !KEYS.every((k) => answers(k, make[k])) ? null : { map: mapOf(found), make, seed };
 }
 
 /** The longest a number can be, in figures. */
-export const FIGURES = String(KEYS.reduce((n, k) => n * size(k), 1) * 10 * (CODE_MAX + 1)).length;
+export const FIGURES = String(KEYS.reduce((n, k) => n * BigInt(size(k)), 1n) - 1n).length + 1 + SEED;
 
 /** A number as it's shown, in threes, so it can be read out; and read back from whatever was typed. */
 export const spell = (number) => String(number).replace(/\B(?=(\d{3})+$)/g, ' ');
-export const unspell = (text) => Number(text.replace(/\D/g, ''));
+export const unspell = (text) => text.replace(/\D/g, '').replace(/^0+/, '');

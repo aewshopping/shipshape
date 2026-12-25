@@ -37,6 +37,9 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
   trees, islands and so on, each in five steps), and `MAPS` where each map has them to begin with. The player may change any of them on the
   map page (`mapPage.js`). So the map itself, his changes and the seed are all in its number (`writeChart`, `readChart`), and `layLand` goes by the
   choices, never by the map's name. Five figures or fewer are a seed alone, for whichever map is chosen.
+* **The number may be as long as it likes.** It's text, reckoned with BigInt, so there's always room for another choice: put it last in `CHOICES`, with the middle answer or
+  `PLAIN` leaving every map as it was, and numbers written before still read the same. Each choice of five adds less than one figure to the longest (17 now), and the map page's field
+  has room for 18 on a phone 360 px wide: past that, look at the field.
 * **A recipe is one piece of land**, a short list of choices: swells of the ground, how ragged its coast is, how thick its rocks, the
   painter's seeds. A map is several of them, laid by `layLand`. `CLASSIC` in `chart.js` is one written out, and `lab/cay.js` another.
 * **The rules and the painter read the same survey**, so what a captain sees is where his keel will touch. Never draw
@@ -61,7 +64,9 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Jungle and grass | Trees of all sorts, bushes, turf; on a mainland streams and mangroves too, and inland, at its thickest, one roof of leaves | Solid: nothing gets past the beach | Stopped, to the trees' height |
 | Granite heights | A flat patch of bare pink-grey rock, one an island | Never reached | The same as the jungle |
 | Desert | Ochre sand in long ridges of dunes, behind a pale beach; dry gullies, date palms, scrub and an oasis, all only for show (an island's has no gullies nor oasis, and red heights if it's high) | As the jungle: nothing gets past the beach | Skimmed over, however far inland |
-| Sandstone outcrop | A patch of red-brown rubble with broken blocks standing on it, on the shore or inland | A wall that holes her; rock about its foot | Stopped, to 9 units |
+| Limestone and olives | Thin stony ground with umbrella pines and evergreen scrub; or red and gold fields, vines and groves on a mainland, wild olives on an island | As the jungle | As the jungle: stopped, to the trees' height |
+| Aegean and marsh | Straw-coloured hills with thorn and dry-stone walls; or reeds, creeks and pools, behind a grey beach | As the jungle | Skimmed over, however far inland; their rock stops it |
+| Sandstone outcrop (and limestone, schist, tufa: each land has its own) | A patch of red-brown rubble with broken blocks standing on it, on the shore or inland | A wall that holes her; rock about its foot | Stopped, to 9 units |
 | Sandstone stack | A block of it standing in the sea, with smaller ones awash | As a skerry, and as rocks awash | As they do |
 | Spit and lagoon | A long bar of dry sand off a point, with pale shallows behind it | The spit as a beach; the lagoon holds all but the shallowest ships | Skimmed over |
 
@@ -231,6 +236,9 @@ With no new terrain types on it, go on from here to step 8.
    rules alone. If it's truly new, its numbers go in `config.js`, `Archipelago` must answer any new question too, and the computer must know of it.
 7. **Paint it in `js/land.js`**, by `TERRAIN.md`: the soft ground (`groundAt`), then the water over it (`water`), the crisp accents (`drawWater`,
    `drawTufts`), the things with height, then any area of rock.
+   * **No patch of colour without what makes it that colour** (the owner's rule, V19). A dark green patch is a wood, so trees stand all over it and stop where it stops; a white one is
+     stony, so stones lie on it. Take the colour and the planting from the same noise at the same threshold. Where nothing grows, the ground is one plain colour that hardly changes:
+     sand on a spit, a low bar and the back of a beach.
    * Its colours are ramps of its own in `DAY` (`palette.js`), named in `land.js`'s `NAMES`. Night then comes free.
    * **A look is an entry in `LOOKS`**, by the name the recipe gives (`look: 'desert'`; none means the tropics). It answers only for what differs from one coast to another:
      its sprites, its areas of bare rock, what stands where, the colour of its dry ground, and the small things on it. The water, the surf and the tiles are
@@ -365,7 +373,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 | V3 | What's drawn is what's struck: a ship touches just where the shore, the rock or her own gold line is painted | bench |
 | V4 | † The water's bands step at the three draughts, and can be told apart over this bottom | picture |
 | V5 | † It holds together at every step of the glass, giving up its detail in the order `TERRAIN.md` sets, with no part crisp beside a blurred one | picture |
-| V6 | † Far out, with every sprite gone, it's still known by the colours of its ground | picture |
+| V6 | † As far out as the glass goes, on a desktop and on a phone, its trees and rocks are still drawn, and it's still known for what it is | picture |
 | V7 | Nothing in it reads as man-made that isn't: no grids, rings, zigzags, contour lines or round blobs, in its shapes or in how they lie | picture |
 | V8 | † Its materials keep to their own ramps and meet cleanly, with no muddy mixing, half-transparent pixels or outlines | picture |
 | V9 | † It's lit from the upper left; shadows fall down and to the right, in the shape of what throws them | picture |
@@ -378,6 +386,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 | V16 | What stands in front hides what's behind it: look where a rock meets the shore, where two rocks touch, where a tree leans over water, and where a shadow falls across both | picture close in |
 | V17 | Whatever is drawn round a thing suits where it stands: no foam, wet edge or ripple about a rock ashore, no dust or dry stones about one in the sea | picture close in |
 | V18 | Nothing is cut off or smeared at the edge of a painted square, of the chart, or beyond the map's edge | picture, with the edge in sight |
+| V19 | † No blotches: every patch of colour has standing on it what makes it that colour, and low or empty ground (a spit, a bar, the back of a beach, an islet) is plain sand. Look at Foliage bare, sparse and thick, close in and as far out as the glass goes | picture |
 
 ### Behavioural
 
@@ -433,14 +442,14 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
   Shot carries over all its sand, and only bare rock stops it. Passed close up: broken blocks, long ridges of dunes, date palms and scrub, the oasis, the dry gully, the spit and
   lagoon, the stacks and low rocks.
 * **Every map may be changed by the player**, on a page of its own, and his changes go into its number. The balance of beach and rock is every shore's, islands' too.
-* **One biome for a whole map**, Tropical or Desert, its mainland and islands always alike (`clime`). It never moves anything: the same number but for that is the same land in other colours.
+* **One biome for a whole map**, one of `CLIMES` (`atlas.js`), its mainland and islands always alike (`clime`). It never moves anything: the same number but for that is the same land in other colours.
   The rocky tropic shore is passed (ledges, blocks, low rocks, stacks, and how jungle and beach meet it). So is
   the jungle mainland (`jungle.js`, `lab/jungle.html`): the beach and the jungle's edge, a canopy of all sorts, closed into a roof or sparse (`GROVES`), the stream
   and its mouth, the mangroves, the granite point and the dome. The tropic islands have the same trees. So are desert islands
   (`sands` in `desert.js`, `lab/sands.html`).
-* **Four more kinds of land for the Mediterranean**, chosen by the owner: white limestone and pines, the dry Aegean, olives and vines, marsh and lagoon. Drawn (`mediterranean.js`;
-  `lab/biomes.html` shows any kind of land at the same nine places, `?look=`) and waiting on the owner's word: until then no map has them and the map page doesn't offer them. Suggested to the owner: nothing
-  behaves in a new way; the limestone and olive country stop shot at the height of their trees, as a jungle does, and the Aegean and the marsh are as low as a desert's sand, where only bare rock does. The owner likes them in general, and turned down salt pans in the marsh and olives in rows on an island: planted ground is for a mainland, and an island's trees grow wild.
+* **Four more kinds of land for the Mediterranean**, chosen by the owner: white limestone and pines, the dry Aegean, olives and vines, marsh and lagoon. All four are passed, and on the map page (`mediterranean.js`;
+  `lab/biomes.html` shows any kind of land at the same nine places, `?look=`). Nothing
+  behaves in a new way: the limestone and olive country stop shot at the height of their trees, as a jungle does, and the Aegean and the marsh are as low as a desert's sand, where only bare rock does. The owner turned down blotches of colour on ground where nothing stands (V19), salt pans in the marsh and olives in rows on an island: planted ground is for a mainland, and an island's trees grow wild.
 * **Animals ashore** have a plan of their own, `PLANS/fauna.md`.
 * **Foliage runs evenly from sparse to thick** on every kind of land: on a jungle mainland, lone trees and small groves, bigger groves, woods with glades in them, then the closed roof.
 * **One Islands map**, with a slider from none to many, not one map for an island and another for several.
@@ -490,17 +499,16 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 ## 8. Adding a kind of land
 
 A biome is one more answer to `clime`. The coastline, the depths, the shoals and where everything lies are shared by all of them, so it's a look (and what stops shot), not new
-charts. The number has room for eight. Once its pieces are passed (step 4), these must all know of it:
+charts. The number has room for sixteen. Once its pieces are passed (step 4), these must all know of it:
 
 | Where | What |
 | --- | --- |
-| `atlas.js`, `CHOICES.clime.words` | Its name, last in the list. The map page picks it up; past four names the strip of buttons should become a drop-down list (`GUIDES/interface-design.md`) |
-| `common` in `coast.js` | The mainland's `look`, its `stone`, and how thick it's grown for each step of Foliage |
-| `piece` in `chart.js` | The islands' `look` and `stone`, laid on after the island is made |
-| `top()` and `ground()` in `chart.js` | How high it stands for shot, and what flies up. Go by a field of the recipe, never by whether it's a coast |
+| `CLIMES` in `atlas.js` | Its line, last in the list: its name on the page (one word fits best), its `look`, its islands' if that's another (`isle`), what its rock is (`stone`), and its `soil` if what grows there is low. The coast, the islands, the page's list and the height it stands for shot (`top()`: with a `soil`, only rock stops a ball) all go by it |
+| `effects.js` | What flies up from its `stone` and its `soil` (`CLODS`, `DUST`), by the names `ground()` gives |
+| Its foliage | The five steps of Foliage come as `recipe.grown`, 0 to 4. Colour and planting go by the same noise (step 7, V19) |
 | `LOOKS` in `land.js` | Two looks, a mainland's and an island's. An island has no `lie`: no streams, no back country, no distance from the shore |
 | Its ramps | `DAY` in `palette.js`, and `NAMES` in `land.js`; `DIM` if any is water |
-| `dry` and `HELD` in `sketch.js` | Its colours in the little picture, and what it weighs (check with `map-weight.cjs`) |
+| `LANDS` and `HELD` in `sketch.js` | Its colours in the little picture, and what it weighs (check with `map-weight.cjs`) |
 | `lab/` | A page of close-ups by the game's own painter, kept for the next change: `sands.html` is the shortest to copy |
 | The tools | `chart-check.mjs mixed`, `surf-check.cjs` on a mainland and on rocky islands, by number, and `map-snap.cjs` by night |
 

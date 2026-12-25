@@ -74,7 +74,7 @@ server.listen(0, '127.0.0.1', async () => {
     const url = `http://127.0.0.1:${server.address().port}/`;
     await tab.goto(url);
     const kinds = asked.length ? asked : await tab.evaluate(async () => (await import('/js/chart.js')).KINDS);
-    for (const kind of kinds) for (let code = 1; code <= codes; code++) {
+    for (const kind of kinds) for (let code = 1; code <= (/^[\d ]+$/.test(kind) ? 1 : codes); code++) { // (a number is one map)
       const r = await tab.evaluate(look, [kind, code]);
       const bad = r.dry + r.standing;
       if (bad || !r.marks) failed = true;

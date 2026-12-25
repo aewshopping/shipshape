@@ -7,6 +7,7 @@
 import { CHOICES, CODE_MAX, FIGURES, OFFERED, SIDES_OF_MAP, asMade, changesTo, readChart, spell, unspell, writeChart } from './atlas.js';
 import { DIE } from './icons.js';
 import { DAY } from './palette.js';
+import { listing } from './picker.js';
 import { ACROSS, sketch } from './sketch.js';
 
 /**
@@ -32,9 +33,9 @@ export function chartField(row, { now, take, roll }) {
     if (digits.length > FIGURES || /[^\d ]/.test(input.value)) input.value = digits.slice(0, FIGURES);
   });
   input.addEventListener('change', () => {
-    const n = unspell(input.value), chart = now();
+    const n = unspell(input.value), chart = now(); // (as text: it may be longer than a number can hold)
     if (!input.value.trim()) take({ ...chart, seed: row.closest('.map-page') ? roll() : null }, false);
-    else if (n && n <= CODE_MAX) take({ ...chart, seed: n }, true);
+    else if (Number(n) && Number(n) <= CODE_MAX) take({ ...chart, seed: Number(n) }, true);
     else if (readChart(n)) take(readChart(n), true);
     else {
       // No map goes by that number: say so in its place a moment, and put back the one there was.
@@ -119,11 +120,10 @@ function wholes(parts) {
 /** A time in milliseconds as it's told, in seconds to a tenth. */
 export const seconds = (ms) => (ms < 95 ? 'under 0.1 s' : `${(ms / 1000).toFixed(1)} s`);
 
-/** A row for a choice: a slider with its marks under it, or for one between kinds of thing (`of` more, some day), a strip of buttons. */
+/** A row for a choice: a slider with its marks under it, or for one between kinds of thing (`kinds`), a list to choose from. */
 const rowOf = (key) => {
-  const { word, words, of } = CHOICES[key];
-  if (of) return `<div class="row pick" data-key="${key}"><span class="row-name">${word}</span>
-    <div class="choice" role="radiogroup" aria-label="${word}">${words.map((w, k) => `<button type="button" role="radio" data-value="${k}">${w}</button>`).join('')}</div></div>`;
+  const { word, words, kinds } = CHOICES[key];
+  if (kinds) return `<div class="row pick" data-key="${key}"><span class="row-name">${word}</span>${listing(key, word, 'The one before', 'The next', words.map((w, k) => [k, w]))}</div>`;
   return `<label class="row slide" data-key="${key}"><span class="row-name">${word}</span>
     <span class="slide-way"><span class="slide-marks">${words.map(() => '<i></i>').join('')}</span><input type="range" min="0" max="${words.length - 1}" step="1"></span><output></output></label>`;
 };
@@ -206,11 +206,11 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
       row.querySelector('output').textContent = words[now[key]];
       row.querySelectorAll('.slide-marks i').forEach((mark, k) => mark.classList.toggle('made', k === was[key]));
     }
-    for (const b of page.querySelectorAll('.pick button')) {
-      const { key } = b.closest('.pick').dataset, { when } = CHOICES[key];
-      b.setAttribute('aria-checked', String(Number(b.dataset.value) === now[key]));
-      b.disabled = !!when && !when(now);
-      b.closest('.pick').classList.toggle('off', b.disabled);
+    for (const row of page.querySelectorAll('.pick')) {
+      const { key } = row.dataset, { when } = CHOICES[key], off = !!when && !when(now);
+      row.classList.toggle('off', off);
+      row.querySelector('select').value = now[key];
+      for (const el of row.querySelectorAll('button, select')) el.disabled = off;
     }
     $('.reset').textContent = undo ? 'Undo' : 'Reset';
     $('.reset').disabled = !undo && !changes;
@@ -225,13 +225,14 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
     show();
   };
   page.addEventListener('input', (e) => { const row = e.target.closest('.slide'); if (row) change(row.dataset.key, Number(e.target.value)); });
+  page.addEventListener('change', (e) => { const row = e.target.closest('.pick'); if (row) change(row.dataset.key, Number(e.target.value)); });
   page.addEventListener('keydown', (e) => e.stopPropagation()); // (the arrows work a slider here, not the ship)
   page.addEventListener('click', (e) => {
     e.stopPropagation(); // (none of it is the muster page's)
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.side) change('coast', chart.make.coast ^ SIDES_OF_MAP[b.dataset.side]);
-    else if (b.closest('.pick')) change(b.closest('.pick').dataset.key, Number(b.dataset.value));
+    else if (b.closest('.pick')) { const { key } = b.closest('.pick').dataset, n = CHOICES[key].words.length; change(key, (chart.make[key] + Number(b.dataset.by) + n) % n); }
     else if (b.classList.contains('reset')) {
       const before = chart.make;
       chart = { ...chart, make: undo ?? asMade(chart.map) };

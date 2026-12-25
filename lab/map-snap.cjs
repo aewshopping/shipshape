@@ -64,11 +64,11 @@ server.listen(0, '127.0.0.1', async () => {
     await tab.waitForFunction(() => window.shipshape);
     const { got, pieces } = await tab.evaluate(async ([kind, code, night]) => {
       const g = window.shipshape, { readChart, unspell } = await import('/js/atlas.js');
-      const read = readChart(code > 99999 ? code : unspell(kind) || code, kind);
+      const read = readChart(code.length > 5 ? code : unspell(kind) || code, kind);
       Object.assign(g.settings, { terrain: read.map, maps: { [read.map]: read.make }, chart: { code: read.seed, kept: true }, weather: night ? 'night' : 'day' });
       g.start('one');
       return { got: g.land ? kind : null, pieces: g.island ? (g.island.isles ?? [g.island]).length : 0 };
-    }, [kind, +code, night]);
+    }, [kind, String(code), night]);
     if (got !== kind) throw new Error(`The game has no land on a map called ${kind} (KINDS in js/chart.js).`);
     if (piece > pieces) throw new Error(`There are only ${pieces} pieces of land on it.`);
     if (!page) await tab.addStyleTag({ content: 'body * { visibility: hidden !important; } #scene { visibility: visible !important; }' });

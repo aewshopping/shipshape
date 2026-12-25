@@ -32,7 +32,7 @@ const RUNS_ON = 1600;       // world units a coast is drawn on past what's paint
 const BEYOND = 90;          // world units past the map's edge a coast is painted
 const BUCKET = 24;          // world units a side of the squares the sprites are kept in
 const TALL = 14;            // world units: the furthest any sprite's picture reaches from its foot
-const FAR_SPRITES = 0.25;   // screen pixels a pixel of art below which the trees, rocks and granite are left off
+const FAR_SPRITES = 0.15;   // screen pixels a pixel of art below which the trees, rocks and granite are left off: further than the glass goes, as the ground's colours without them are only blotches
 
 /** How far the surf runs out from the waterline, units: its white line between `run`'s two, the pale one lagging it between `lag`'s; and every tenth of a unit of that, as steps to look for what hides it. */
 const SURF = (() => {

@@ -34,15 +34,13 @@ import { bake } from '../js/sprites.js';
 import { bakeCrew } from '../js/crewArt.js';
 import { Island, Survey, surveysOf } from '../js/chart.js';
 import { relight } from '../js/palette.js';
-import { asMade, writeChart } from '../js/atlas.js';
+import { CLIMES, asMade, writeChart } from '../js/atlas.js';
 import { coastRecipe as recipeOf } from '../js/coast.js';
 
 const q = new URLSearchParams(location.search), out = document.getElementById('out');
-const name = q.get('look') ?? 'limestone', grown = +(q.get('grown') ?? 2), ours = name === 'jungle' ? 0 : 1, given = ['jungle', 'desert'].includes(name);
-/** A recipe in the look asked for. */
-const dressed = (r) => (given ? r : Object.assign(r, { look: name, grown }));
-const coastRecipe = (code) => dressed(recipeOf(code, { ...asMade('desert'), clime: ours, green: grown }));
-const isle = (seed, tag, shore) => { const s = surveysOf(writeChart({ map: 'islands', make: { ...asMade('islands'), clime: ours, green: grown, shore }, seed })).find((k) => k.recipe.tag === tag); dressed(s.recipe); s.key = `${s.key} ${name} ${grown}`; return s; };
+const name = q.get('look') ?? 'limestone', grown = +(q.get('grown') ?? 2), ours = CLIMES.findIndex((c) => c.look === name);
+const coastRecipe = (code) => recipeOf(code, { ...asMade('desert'), clime: ours, green: grown });
+const isle = (seed, tag, shore) => surveysOf(writeChart({ map: 'islands', make: { ...asMade('islands'), clime: ours, green: grown, shore }, seed })).find((k) => k.recipe.tag === tag);
 const middle = ({ bounds: B, chart: ch }) => { let n = 0, X = 0, Y = 0; for (let y = B.minY; y < B.maxY; y += 4) for (let x = B.minX; x < B.maxX; x += 4) if (ch.at(x, y) > 0) { n++; X += x; Y += y; } return { x: X / n, y: Y / n }; };
 
 /** The first chart from `from` on which `find(recipe, lie)` finds its spot, and where that is. */

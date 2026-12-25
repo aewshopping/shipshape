@@ -2001,9 +2001,9 @@ body.title #deck-panel { display: none; }
 .squadron, .leads { cursor: pointer; }
 .squadron-what, .leads-what { flex: 1 1 auto; min-width: 0; font-size: 16px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .squadron i, .leads i { font-style: normal; font-size: 22px; line-height: 1; color: var(--ink-dim); }
-.chart-code { display: flex; align-items: center; gap: 12px; }
-.chart-code input { width: 204px; font-variant-numeric: tabular-nums; } /* (room for the longest: fifteen figures) */
-.die { width: 44px; height: 44px; padding: 9px; background: none; }
+.chart-code { flex: 0 1 288px; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.chart-code input { flex: 1 1 0; width: 0; min-width: 0; padding: 0 8px; word-spacing: -1.5px; font-variant-numeric: tabular-nums; } /* (room for some eighteen figures on the narrowest phone, and more on any other) */
+.die { flex: 0 0 44px; width: 44px; height: 44px; padding: 9px; background: none; }
 .die svg { display: block; width: 26px; height: 26px; }
 .chart-row.off { opacity: 0.4; }
 

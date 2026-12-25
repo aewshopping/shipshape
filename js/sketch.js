@@ -24,9 +24,17 @@ const ink = (ramp, tone) => word(DAY[ramp][tone]);
 const SEA = ink('sea', 2);
 /** The water over a bank, by the draughts that ground there: from the deepest that's marked to the shallowest. */
 const SHALLOWS = [[DRAUGHT.shallow, ink('shoal', 4)], [DRAUGHT.middling, ink('shoal', 3)], [DRAUGHT.deep, ink('shoal', 2)]];
-const COLOURS = {
-  sand: ink('beach', 4), back: ink('beach', 3), grass: ink('turf', 3), wood: ink('jungle', 2), granite: ink('granite', 2), stone: ink('stone', 2), palms: ink('date', 1), rock: ink('reef', 1), awash: ink('shoal', 0),
+const COLOURS = { palms: ink('date', 1), rock: ink('reef', 1), awash: ink('shoal', 0) };
+/** Each kind of land by its look: its beach, the open ground behind, what grows on it (nothing, in a desert) and its rock. */
+const LANDS = {
+  jungle: [ink('beach', 4), ink('turf', 3), ink('jungle', 2), ink('granite', 2)],
+  desert: [ink('beach', 4), ink('beach', 3), null, ink('stone', 2)],
+  limestone: [ink('beach', 4), ink('garrigue', 2), ink('pine', 2), ink('lime', 4)],
+  aegean: [ink('beach', 4), ink('straw', 3), ink('thorn', 1), ink('schist', 3)],
+  olives: [ink('beach', 4), ink('meadow', 2), ink('olive', 1), ink('tufa', 2)],
+  marsh: [ink('silt', 4), ink('reed', 3), ink('reed', 1), ink('oldrock', 2)],
 };
+LANDS.sands = LANDS.desert;
 
 /** The ships of a battle's squadrons, by their designs, as the game builds them but with nobody named: kept while they stay the same. */
 let fleet = { key: '', squadrons: null };
@@ -42,14 +50,13 @@ function squadronsOf(designs) {
 
 /** The colour of a point of dry land: `h` its height there on `piece`, `lie` a mainland's. */
 function dry(h, x, y, { recipe, lie, stony }) {
-  const dry = !!recipe.stone, rock = dry ? COLOURS.stone : COLOURS.granite;
+  const [sand, open, grown, rock] = LANDS[recipe.look ?? 'jungle'];
   if (lie ? lie.rocky(x, y) > 0 : stony?.(x, y)) return rock;
-  if (dry && lie) return lie.far.at(x, y) > 40 ? COLOURS.back : COLOURS.sand;
-  if (h < TERRAIN.grassFrom) return COLOURS.sand;
+  if (!grown && lie) return lie.far.at(x, y) > 40 ? open : sand;
+  if (h < TERRAIN.grassFrom) return sand;
   if (h > 0.62 && !lie) return rock;
-  if (dry) return COLOURS.back;
-  // The thicker the trees, the darker the green.
-  return h >= TERRAIN.woodFrom && hash(Math.floor(x / 9), Math.floor(y / 9), 3) < 0.55 * (recipe.wood ?? 1) ? COLOURS.wood : COLOURS.grass;
+  // The thicker it grows, the darker the land.
+  return grown && h >= TERRAIN.woodFrom && hash(Math.floor(x / 9), Math.floor(y / 9), 3) < 0.55 * (recipe.wood ?? (recipe.grown ?? 2) / 2) ? grown : open;
 }
 
 /** The pixels of a picture of `pieces` of land (`{ dx, dy, bounds, height(x, y), recipe, lie, rocks }`, heights and all in a piece's own frame). */
@@ -94,7 +101,7 @@ const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height
 const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
 
 // The finished squares at most, each look's trees and patches, the granite's, and an island's hilltop (MB); a rock's shapes, a unit of its length (bytes).
-const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600 };
+const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 14, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600 };
 /**
  * About how many megabytes a battle on this `land` holds once every bit of it has been looked at close to, as the settings menu reckons it
  * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit and a little more, the shapes of its rock,
@@ -114,7 +121,7 @@ export function weighs(land) {
     parts[mine] += (survey.chart.v.length * 4 + area * (look ? 5 : 6)) / MB; // (one of them for the points its surf runs along)
     if (coast) parts.mainland += HELD[look] ?? 0; // (there's only ever one)
     else if (survey.chart.v.some((h) => h > 0.57)) parts[mine] += HELD.hilltop;
-    for (const o of outcrops ?? []) parts.rock += (o.rx * (stone ? HELD.outcrop : HELD.ledge)) / MB;
+    for (const o of outcrops ?? []) parts.rock += (o.rx * (stone && stone !== 'limestone' ? HELD.outcrop : HELD.ledge)) / MB; // (limestone's in layers, as granite is)
     granite ||= !coast && !stone && !!outcrops?.length;
   }
   if (granite) parts.rock += HELD.granite;

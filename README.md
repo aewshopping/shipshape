@@ -145,7 +145,7 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   each battle's) to fight on it again, whichever map it's of, or tap the die for another. See **The island** below.
 * **Change the map** opens a page where any map can be made over to suit you, with a small picture of the whole of it that
   changes as you do. **N**, **E**, **S** and **W** lay a mainland along any sides of the map, together or alone (with all four
-  there's no escape). **Land** makes all of it, mainland and islands, **Tropical** (jungle and granite) or **Desert** (dunes, date palms and red rock). The sliders set how many shoals there are, their shape and how deep they lie; how many rocks stand off the shores; how
+  there's no escape). **Land** makes all of it, mainland and islands, **Tropical** (jungle and granite) or **Desert** (dunes, date palms and red rock), or one of four Mediterranean shores: **Limestone** (white rock and pines), **Aegean** (dry hills, thorn and stone walls), **Olives** (groves, vines and corn) or **Marsh** (reeds, creeks and pools). The sliders set how many shoals there are, their shape and how deep they lie; how many rocks stand off the shores; how
   much grows ashore; how much of the shore is beach and how much rock (islands begin all beach); how ragged the coast is; how far off the
   mainland lies; its sand spits; and how many islands there are and how big. A gold mark shows where the map had each to begin
   with, and **Reset** puts them all back. At the head of the page is how long your device took to work the map out. Your changes are kept, and are part of the chart's number, so a friend who types it gets your map.
@@ -509,8 +509,8 @@ afloat, wherever she lies.
 * **Shot.** A ball that comes lower than whatever stands there strikes it: the beach (just over a unit high), a
   rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
   the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
-  the enemy. A desert's sand and dunes are all as low as a beach, palms or no: only its red rock stops shot,
-  so ships can fire across a spit or a headland of sand. Rock at the water's edge holes a ship that runs onto it.
+  the enemy. A limestone or olive country stops shot as the jungle does. Desert, Aegean and marsh are all as low as a beach: only their rock stops shot,
+  so ships can fire across a spit or a headland of them. Rock at the water's edge holes a ship that runs onto it.
 * The computer's captains keep off the island and out of water too shallow for them, know it stops shot, find their
   way round it to reach you, and work off the bottom when they touch it.
 
@@ -682,7 +682,8 @@ All code is plain ES modules in `js/`:
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
 | `desert.js` | The desert's look, mainland and islands: dunes, gullies, red sandstone, date palms, oases |
-| `mediterranean.js`, `fauna.js` | Not in the game yet: four Mediterranean coasts, and the animals ashore |
+| `mediterranean.js` | The four Mediterranean looks, mainland and islands: limestone and pines, the dry Aegean, olives and vines, marsh |
+| `fauna.js` | The animals ashore. Not in the game yet |
 | `granite.js` | A rocky tropic shore's look: ledges, blocks and stacks of granite |
 | `jungle.js` | A jungle mainland's look, and the tropics' trees: the roof of leaves, streams, mangroves |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
@@ -713,4 +714,4 @@ Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `co
 
 ## Version 1 scope
 
-One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle, a sea of islands about it, or a desert coast to the south (no tides yet).
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle, a sea of islands about it, or a mainland along any of its sides, in six kinds of country (no tides yet).

@@ -64,6 +64,11 @@ pixels (5.5 a world unit), crisp, and stamped over the ground. They aren't stret
 * Tones come in **whole steps of a ramp**. Dither (a checkerboard of two tones) only along the narrow edge where
   two bands meet, as the sea's patches blend. A tone that falls halfway everywhere turns a whole area into a
   checkerboard and looks grey and noisy.
+* **No blotches.** A patch of another colour must have standing on it what makes it that colour: trees all over the dark green of a wood, stones on
+  a white patch, reeds on a reed bed, both cut from the same noise at the same place, so neither runs on without the other. Ground with nothing on it is one
+  quiet colour, and near the water that's sand: spits, bars, islets and the back of any beach. The owner turned down patches of green and brown blending
+  over bare ground, which look like camouflage. The country's variety begins where its plants do (`behindBeach`, `variety` in `mediterranean.js`), its
+  patches drawing in to nothing there rather than fading out.
 * Night is the same art under the moonlit palette: anything baked from `LAND`/`RAMPS` is rebaked on `relight`.
 
 ## 4. Water over the land
@@ -148,10 +153,10 @@ neighbour is soft:
 | 2 and more | everything: tufts and flowers in the grass, shells on the sand, the surf, breakers and ripples live, the granite crisp with its crystals, lichen and joints, the trees and rocks |
 | 1 to 2 | the same without the tufts, flowers and shells |
 | a quarter to 1 | the ripples left off; the surf and breakers painted still into the tiles (and below about a third, none); the granite as a plainer picture at half the art's pixels (its whalebacks and bands only), smoothed as the trees are |
-| below a quarter (`FAR_SPRITES`) | the trees, rocks and granite left off: the soft ground alone, its forests in the canopy's colour and its granite in the granite's |
+| below about a seventh (`FAR_SPRITES`) | the trees, rocks and granite left off. The glass doesn't go so far: they used to go at a quarter, which a desktop's reaches, and the ground without its trees was all blotches |
 
 So **every crisp thing needs a plain form for further out**, and the soft ground must carry each material's own
-colour, so that what's left when the detail goes still reads as the same island: a forest dark green, the heights
+colour, so that what's seen between the trees, or before a tile is painted, still reads as the same island: a forest dark green, the heights
 pink-grey, the reef pale. Don't fall back from a crisp picture straight to a blur while the things around it are
 still crisp: blur beside crisp reads as fog.
 

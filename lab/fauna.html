@@ -62,7 +62,7 @@ import { Sea } from '../js/sea.js';
 import { Land, onRock } from '../js/land.js';
 import { Island, Survey } from '../js/chart.js';
 import { DAY, SHADE } from '../js/palette.js';
-import { asMade } from '../js/atlas.js';
+import { CLIMES, asMade } from '../js/atlas.js';
 import { coastRecipe } from '../js/coast.js';
 import { bakeCrew, drawMan } from '../js/crewArt.js';
 import { BEASTS, FAUNA, Herd, drawBeast, poseOf, shadeBeast } from '../js/fauna.js';
@@ -89,8 +89,7 @@ function lying(recipe, lie, off) {
 }
 /** A kind of land made ready: its chart cut down to the stretch shown, its pictures, and where its animals may go. */
 function lay(kind) {
-  const recipe = coastRecipe(CODE, { ...asMade('desert'), clime: kind === 'jungle' ? 0 : 1, green: kind === 'jungle' ? 1 : 2 });
-  if (!['jungle', 'desert'].includes(kind)) Object.assign(recipe, { look: kind, grown: kind === 'marsh' ? 1 : 2 });
+  const recipe = coastRecipe(CODE, { ...asMade('desert'), clime: CLIMES.findIndex((c) => c.look === kind), green: ['jungle', 'marsh'].includes(kind) ? 1 : 2 });
   const whole = new Survey(recipe, 'whole'), at = lying(recipe, whole.lie, 38);
   const box = { minX: at.x - HALF.x, maxX: at.x + HALF.x, minY: at.y - HALF.y, maxY: at.y + HALF.y };
   const survey = Object.assign(new Survey(recipe, `fauna ${kind}`), { bounds: { minX: box.minX - 24, minY: box.minY - 24, maxX: box.maxX + 24, maxY: box.maxY + 24 } });
