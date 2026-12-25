@@ -450,6 +450,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **Four more kinds of land for the Mediterranean**, chosen by the owner: white limestone and pines, the dry Aegean, olives and vines, marsh and lagoon. All four are passed, and on the map page (`mediterranean.js`;
   `lab/biomes.html` shows any kind of land at the same nine places, `?look=`). Nothing
   behaves in a new way: the limestone and olive country stop shot at the height of their trees, as a jungle does, and the Aegean and the marsh are as low as a desert's sand, where only bare rock does. The owner turned down blotches of colour on ground where nothing stands (V19), salt pans in the marsh and olives in rows on an island: planted ground is for a mainland, and an island's trees grow wild.
+* **Corner pieces** (land in one to four corners of the map) are designed and tried out, and wait for the owner's word: `PLANS/corner-pieces.md`.
 * **Animals and people ashore** are in the game, by the Fauna slider. How they work, and how to add one, is in `PLANS/fauna.md`.
 * **Foliage runs evenly from sparse to thick** on every kind of land: on a jungle mainland, lone trees and small groves, bigger groves, woods with glades in them, then the closed roof.
 * **One Islands map**, with a slider from none to many, not one map for an island and another for several.
