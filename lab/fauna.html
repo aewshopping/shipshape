@@ -101,7 +101,7 @@ function footing({ survey, box, land }) {
   const { map } = land.maps[0], ch = survey.chart, W = box.maxX - box.minX, H = box.maxY - box.minY, g = new Array(W * H).fill(null), look = map.look;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = box.minX + i + 0.5, y = box.minY + j + 0.5, h = ch.at(x, y), off = survey.lie.far.at(x, y);
-    if (look.pool?.(x, y) && h > 0.1 || h < -0.008 && h > -DRAUGHT.shallow * 0.5) g[j * W + i] = 'water';
+    if (look.pool?.(x, y, survey, h) && h > 0.1 || h < -0.008 && h > -DRAUGHT.shallow * 0.5) g[j * W + i] = 'water';
     else if (h > 0.02 && survey.lie.gully(x, y) < -0.6 && !onRock(map.areas, x, y, 1.5, 4) && !look.thick?.(survey, ch, x, y)) g[j * W + i] = off < 9 ? 'shore' : 'land';
   }
   for (const { x, y, sp } of map.items) {

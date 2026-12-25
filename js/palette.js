@@ -73,7 +73,7 @@ export const DAY = Object.freeze({
   reed:  ['#4a5330', '#667139', '#869045', '#a7ac59', '#c8c679', '#e2dca0'],  // reeds
   plume: ['#8d6f55', '#b3937a', '#d3b9a0'],                                   // ...their heads
   samphire:['#6d3a35', '#96503f', '#7e8a49', '#a3a85c'],                      // glasswort, red and green on the salt
-  brine: ['#d98f94', '#efb9b4', '#f8d9cf', '#a8d3d4', '#c9e6e1', '#ffffff'],  // salt pans, rose and pale blue, and the salt
+  blush: ['#efb9b4', '#f8d9cf'],                                              // a flamingo
   oldrock:['#3c3531', '#574d45', '#75695c', '#958773', '#b3a58c', '#cfc3a9'], // low brown shore rock
   shoal: ['#1f9fdc', '#2bb5e6', '#4ccbe8', '#78dde6', '#a9ece2'],             // shallow water over the bottom
   weed:  ['#1f4a3c', '#2f6248', '#4a7a4e'],                                   // weed and coral seen through it

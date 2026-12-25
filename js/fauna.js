@@ -207,7 +207,7 @@ export const BEASTS = {
   },
   flamingo: {
     name: 'Flamingo', land: 'marsh', size: '1.4 metres tall', does: 'sifts the shallows, head under', pace: 1.3, flock: [6, 14], likes: 'water',
-    ink: { a: ['pink', 0], b: ['red', 2], c: ['red', 4], w: ['brine', 2], k: ['ink', 0] },
+    ink: { a: ['pink', 0], b: ['red', 2], c: ['red', 4], w: ['blush', 1], k: ['ink', 0] },
     up: ['...cw.', '...c.k', '...c..', '.cwc..', 'bccc..'],
     legs: [['..a...', '..a...', '..a...'], ['.a.a..', '.a.a..', 'a...a.'], ['..aa..', '..aa..', '..a.a.']],
     act: [['.ccc..', 'bccwc.', '..a.c.', '..a.c.', '..a.kw'], ['.ccc..', 'bccwc.', '..a..c', '..a..c', '..a.kw']],

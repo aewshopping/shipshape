@@ -1,6 +1,6 @@
 // The Mediterranean's coasts, four kinds of land, each a look (`LOOKS` in land.js) for a mainland and its islands alike: white
 // limestone under pines (`limestone`), the dry hills of the Aegean with their dry-stone walls (`aegean`), olive groves, vineyards
-// and corn (`olives`), and a delta's reeds, creeks and salt pans (`marsh`). Painted with the land painter's own tools and those of
+// and corn (`olives`), and a delta's reeds, creeks and pools (`marsh`). Painted with the land painter's own tools and those of
 // the desert, the jungle and the granite. On trial: the owner has yet to pass them (lab/biomes.html), and no map has them.
 //
 // Each lays its ground by noise that comes round again every `P` units (`tile`), near the shore and far inland alike, so the patch
@@ -19,13 +19,26 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrap = (v, n) => ((v % n) + n) % n;
 const P = 768;               // units a side of the ground that repeats
 const PIXELS = 384;          // ...and pixels of the patch of it laid over the back country
-const SHORE = 0.086;         // how high the beach gives way to what grows behind it
+const SHORE = 0.086;         // how high a beach comes: above it lies its back, or the crest of a spit
+const BACK = 19;             // units inland of a mainland's waterline to the back of its beach
 /** Noise of `cells` squares to each repeat of the ground. */
 const tile = (x, y, cells, seed, oct = 2) => ring((x * cells) / P, (y * cells) / P, cells, seed, oct);
 /** How thickly a look is grown: the map's Foliage, 0 bare to 4 thick. */
 const grownOf = (survey) => survey.recipe.grown ?? 2;
 const seedOf = ({ recipe: r }) => r.dunes ?? r.paint.jungle;
 /** How far inland a point lies: as far as you like, on an island, which has no strip of its own behind the beach. */
+/**
+ * How far behind the back of the beach a point lies, in units: 0 along it, where the sand gives way to the country, and below on all that's
+ * only sand, a spit or a low neck of land too. Nothing of the country's shows, or grows, on the seaward side of it.
+ */
+function behindBeach(survey, x, y, h) {
+  const own = survey.lie ? survey.lie.far.at(x, y) - BACK : (h - 0.102) / 0.005;
+  return own + (tile(x, y, 110, 574) - 0.5) * 9;
+}
+/** How much of the country's own variety there is at a point `e` behind the beach (`behindBeach`), 0 to 1: its patches draw in to nothing as they near the sand. */
+const variety = (e) => smooth(0, 16, e);
+/** How far a point lies from any bare rock, in units, where it's near: nothing takes root at the foot of it, so the ground there is plain too. */
+const clearOfRock = (areas, x, y) => areas.reduce((d, a) => (Math.hypot(x - a.cx, y - a.cy) < a.r + 20 ? Math.min(d, -a.edge(x, y) + 3) : d), 99);
 const inland = (survey, x, y) => (survey.lie ? survey.lie.far.at(x, y) : STRIP - 1);
 
 let kits = new Map(), patches = new Map(), reeds = null;
@@ -128,15 +141,6 @@ function bakeReeds(r, seed) {
   }
   sp.done();
   sp.shadow = shadowOf(3 * R + 12, 2 * R + 14, R + 3, R + 4, (i, j) => stalks.some((s) => { const u = i - s.x, v = j - s.y; return u >= 0 && u < 5.5 && Math.abs(v - u * 1.3) < 0.8; }));
-  return sp;
-}
-
-/** A heap of salt raked up beside the pans: a white cone. */
-function bakeSalt(seed) {
-  const R = 1.5 * U, H = 6 + hash(seed, 1, 551) * 3, sp = new Sprite(2 * R + 4, R + H + 6, R + 2, H + R * 0.5 + 2);
-  for (let i = -R; i <= R; i++) for (let s = -Math.sqrt(1 - (i / R) ** 2) * R * 0.42; s < H * (1 - Math.abs(i) / R); s++) sp.set(sp.ox + i, sp.oy - s, 'white', (i < 0 ? 5 : 3.2) - (hash(Math.round(i), Math.round(s), seed) > 0.85 ? 1 : 0));
-  sp.done();
-  sp.shadow = shadowOf(4 * R, 4 * R, 2 * R, 2 * R, (i, j) => { const t = clamp((i * 0.6 + j * 0.8) / 9, 0, 1); return Math.hypot(i - t * 5.4, (j - t * 7.2) * 1.4) < R * (1 - t * 0.85); });
   return sp;
 }
 
@@ -260,34 +264,50 @@ function wash(survey, x, y, off, ramp) {
 }
 
 /**
- * A look, of what differs between them: `ground(x, y, g)` the colour of its ground, which comes round again, `g` how thickly it's grown;
+ * A look, of what differs between them: `ground(x, y, g, wild, v)` the colour of its ground, which comes round again, `g` how thickly it's grown, `wild` whether it's left unworked
+ * where the look is `worked(survey, x, y)` in plots, and `v` how much of its variety shows (`variety`);
  * `edge` the ramp of its beach; `bed(survey, x, y, off)` any stream; and the rest as `LOOKS` has them.
  */
 function look(name, { ground, edge = 'sand', bed = () => null, worked = null, ...rest }) {
   return {
     ...rest,
-    land({ survey, ch }, x, y, h) {
+    land({ survey, ch, areas }, x, y, h) {
       const off = inland(survey, x, y), b = bed(survey, x, y, off);
       if (b) return b;
-      const sand = beach(ch, x, y, h, edge);
-      if (h < SHORE - 0.03) return sand;
-      const g = grownOf(survey), own = worked && plotAt(x, y), wild = own && !(survey.lie && off > STRIP + 14) && !fit(survey, own.i, own.j) && (name === 'olives' && own.d > 1.5 && grownAt(survey, own.p, own.i, own.j) || true);
-      let c = ground(x, y, g, wild);
+      const e = behindBeach(survey, x, y, h);
+      if (e < -1.5) return beach(ch, x, y, h, edge);
+      const wild = !!worked && !(survey.lie && off > STRIP + 14) && !worked(survey, x, y);
+      let c = ground(x, y, grownOf(survey), wild, variety(Math.min(e, clearOfRock(areas, x, y))));
       // The lie of the land tells a little, and less the further inland.
       const l = clamp(lit(ch, x, y) * 9, -1, 1) * (survey.lie ? 1 - smooth(STRIP - 50, STRIP, off) : 1) * 11;
       if (l) c = c.map((v) => v + l);
-      return mix(sand, c, smooth(SHORE - 0.018, SHORE + 0.012, h + (tile(x, y, 192, 573) - 0.5) * 0.04));
+      return e > 1.5 ? c : mix(beach(ch, x, y, h, edge), c, smooth(-1.5, 1.5, e));
     },
-    back: ({ survey }, ...box) => (behind(survey, ...box) ? countryOf(`${name} ${grownOf(survey)}`, (x, y) => ground(x, y, grownOf(survey), false)) : null),
+    back: ({ survey }, ...box) => (behind(survey, ...box) ? countryOf(`${name} ${grownOf(survey)}`, (x, y) => ground(x, y, grownOf(survey), false, 1)) : null),
     shared: () => patches.size * PIXELS * PIXELS * 4 + rubbleBytes() + graniteBytes(),
   };
 }
 
 const B4 = (B, x, y) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY;
-/** Whether anything may take root at a point: dry, clear of streams, and of rock by `by` units. */
-function rooted({ survey, ch, areas }, x, y, by = 1.5, least = SHORE + 0.01) {
-  return B4(survey.bounds, x, y) && ch.at(x, y) > least && !(survey.lie && survey.lie.far.at(x, y) < STRIP && survey.lie.gully(x, y) > -0.3) && !onRock(areas, x, y, by, 4);
+/** Whether anything may take root at a point: `least` units behind the beach, clear of streams, and of rock by `by` units. */
+function rooted({ survey, ch, areas }, x, y, by = 1.5, least = 1) {
+  return B4(survey.bounds, x, y) && behindBeach(survey, x, y, ch.at(x, y)) > least && !(survey.lie && survey.lie.far.at(x, y) < STRIP && survey.lie.gully(x, y) > -0.3) && !onRock(areas, x, y, by, 4);
 }
+
+/** What grows on the sand itself, along the crest of a spit and the back of a beach: `list` of low plants, thinly, more of them the thicker the land's grown. */
+function strand(site, put, list, share = 0.05) {
+  const { survey, ch } = site, g = grownOf(survey);
+  if (g) survey.scatter(3.7, seedOf(survey) + 61, (x, y, f, n) => {
+    if (f > share * g || !B4(survey.bounds, x, y)) return;
+    const h = ch.at(x, y);
+    if (h > 0.074 && behindBeach(survey, x, y, h) < 1 && tile(x, y, 40, 575) > 0.45 && !(survey.lie && survey.lie.gully(x, y) > -0.3) && !onRock(site.areas, x, y, 1, 4)) put(x, y, list[n % list.length]);
+  });
+}
+const SHELL = [['white', 4, 0, 0]], BENT = [['garrigue', 3, 0, 0], ['garrigue', 4, 1, -1], ['garrigue', 1, 0, 1], ['garrigue', 2, -1, -1]];
+/** The small things on bare sand: shells below, and tufts of bent grass where it's above the reach of the waves; `r` a throw of the dice. */
+const strewn = (survey, h, r) => (r > 0.975 ? SHELL : h > 0.07 && grownOf(survey) && r > 0.86 ? BENT : null);
+/** Whether a point is only sand. */
+const sandy = (survey, x, y, h) => h < 0.06 || behindBeach(survey, x, y, h) < 0;
 
 // ---------------------------------------------------------------- white limestone and pines
 /** How it's grown: how damp the ground where the pines stand in groves, the share of places filled in one and out of it, and of the scrub between. */
@@ -310,31 +330,32 @@ function limeAreas(survey, ch, B) {
 
 
 
-const STONES = [['lime', 5, 0, 0], ['lime', 1, 1, 1]], CHIP = [['lime', 4, 0, 0]], SHELL = [['white', 4, 0, 0]];
+const STONES = [['lime', 5, 0, 0], ['lime', 1, 1, 1]], CHIP = [['lime', 4, 0, 0]];
 export const limestone = look('limestone', {
   sprites: limeKit, areas: (...a) => limeAreas(...a),
   bed: (s, x, y, off) => wash(s, x, y, off, 'lime'),
-  ground(x, y, g) {
-    const m = shade(x, y), n = tile(x, y, 85, 583) - 0.5, k = PINES[g].grove, b = bald(x, y);
+  ground(x, y, g, wild, v) {
+    const m = shade(x, y) - (1 - v) * 0.2, n = tile(x, y, 85, 583) - 0.5, k = PINES[g].grove, b = bald(x, y) - (1 - v) * 0.2;
     const open = mix(band('garrigue', 2.8 + (m - 0.5) * 3 + n * 1.3), band('lime', 3.7 + n * 1.4), smooth(0.5, 0.57, b + n * 0.08) * 0.9);
-    return mix(open, band('maquis', 2.1 + n * 1.6), smooth(k - 0.03, k + 0.04, m + n * 0.05) * 0.85);
+    return mix(open, band('maquis', 2.1 + n * 1.6), smooth(k - 0.03, k + 0.04, m + n * 0.05) * 0.6);
   },
   plant(site, put) {
     const { survey, ch, sprites: { pines, oaks, bushes, stony } } = site, seed = seedOf(survey), how = PINES[grownOf(survey)];
     plantGranite(site, put, 'lime');
+    strand(site, put, [...bushes, ...(how.full ? [pines[0], pines[4]] : [])]);
     survey.scatter(5, seed + 21, (x, y, f, n) => {
       const grove = shade(x, y) > how.grove;
       if (f < (grove ? how.full : how.lone) && rooted(site, x, y, 2)) put(x, y, n % 7 === 3 ? oaks[n % oaks.length] : pines[n % pines.length]);
     });
     // Blocks of the rock lying where it comes through the ground.
-    survey.scatter(2.6, seed + 51, (x, y, f, n) => { if (f < 0.34 && bald(x, y) > 0.535 && shade(x, y) < how.grove && rooted(site, x, y, 1)) put(x, y, stony[n % stony.length]); });
+    survey.scatter(2.6, seed + 51, (x, y, f, n) => { if (f < 0.34 && bald(x, y) > 0.535 && shade(x, y) < how.grove && rooted(site, x, y, 1, 6)) put(x, y, stony[n % stony.length]); });
     survey.scatter(3.3, seed + 31, (x, y, f, n) => { if (f < how.bush * (bald(x, y) > 0.54 ? 0.3 : 1) && rooted(site, x, y, 0.5)) put(x, y, bushes[n % bushes.length]); });
     // Pines lean out from the cracks of the rock itself.
     if (how.full) survey.scatter(6.5, seed + 41, (x, y, f, n) => { if (f < 0.1 + how.full * 0.3 && B4(survey.bounds, x, y) && ch.at(x, y) > 0.1 && site.areas.some((a) => a.layers && Math.hypot(x - a.cx, y - a.cy) < a.r && a.edge(x, y) > 3)) put(x, y, pines[n % pines.length]); });
   },
-  tuft({ areas }, x, y, h, r) {
+  tuft({ survey, areas }, x, y, h, r) {
     if (h < 0.03 || onRock(areas, x, y, 0.8, 4)) return null;
-    if (h < SHORE) return r > 0.97 ? SHELL : r > 0.92 ? CHIP : null;
+    if (sandy(survey, x, y, h)) return h < 0.07 && r > 0.92 && r < 0.97 ? CHIP : strewn(survey, h, r);
     return bald(x, y) > 0.54 ? (r > 0.93 ? STONES : r > 0.8 ? [['lime', 2, 0, 0], ['lime', 2, 1, 0], ['lime', 1, 2, 1]] : null) : r > 0.96 ? STONES : null;
   },
 });
@@ -352,22 +373,23 @@ export const aegean = look('aegean', {
   sprites: kitOf('aegean', () => ({ cushions: some(8, (k) => bakeCushion(0.6 + (k % 4) * 0.19, k * 7 + 41, 'thorn', k % 4 === 1 ? 'thyme' : null)), oaks: oaks(), cypresses: cypresses(), tamarisks: tamarisks(), stones: some(8, (k) => bakeStone(0.5 + (k % 4) * 0.07, k * 5 + 3)), ...rockKit('schist', 'lime') })),
   areas: (survey, ch, B) => (survey.lie ? outcropsOf : isleRock)(survey, ch, B, 'schist'),
   bed: (s, x, y, off) => wash(s, x, y, off, 'silt'),
-  worked: true,
-  ground(x, y, g, wild) {
+  worked: (survey, x, y) => { const { i, j } = plotAt(x, y); return fit(survey, i, j); },
+  ground(x, y, g, wild, v) {
     const e = 5, n = tile(x, y, 90, 594) - 0.5, slope = (swell(x + SX * e, y + SY * e) - swell(x - SX * e, y - SY * e)) * 9, m = thorny(x, y);
-    let t = 2.7 + clamp(slope, -1.1, 1.2) + n * 0.9;
+    let t = 2.9 + clamp(slope, -1.1, 1.2) * 0.45 + n * 0.8;
     // A terrace is dark under the wall above it and pale out toward its own.
     const { p, d } = plotAt(x, y);
     if (!wild && terraced(p) && d > 1) { const f = across(p, x, y) * 4; t += (f - Math.floor(f) - 0.5) * 1.1; }
-    return mix(band('straw', t), band('thorn', 2.1 + slope + n), smooth(0.52, 0.62, m + n * 0.06) * (0.3 + g * 0.14));
+    return mix(band('straw', t), band('thorn', 2.3 + slope * 0.4 + n), smooth(0.5, 0.66, m + n * 0.06 - (1 - v) * 0.25) * (0.12 + g * 0.09));
   },
   plant(site, put) {
     const { survey, sprites: { cushions, oaks, cypresses, tamarisks, stones, blocks: stony } } = site, seed = seedOf(survey), g = grownOf(survey), B = survey.bounds;
     heap(site, seed, put);
+    strand(site, put, cushions, 0.06);
     survey.scatter(3.6, seed + 21, (x, y, f, n) => { if (f < SCRUB[g] * (thorny(x, y) > 0.54 ? 1.5 : 0.5) && rooted(site, x, y, 0.6)) put(x, y, cushions[n % cushions.length]); });
     survey.scatter(2.4, seed + 51, (x, y, f, n) => { const m = tile(x, y, 30, 599, 3); if (f < (m - 0.61) * 3 && rooted(site, x, y, 1)) put(x, y, n % 3 ? stones[n % stones.length] : stony[n % 2 ? 0 : 6]); });
-    if (g) survey.scatter(24, seed + 31, (x, y, f, n) => { if (f < 0.1 + g * 0.09 && rooted(site, x, y, 3, 0.14)) put(x, y, (n % 4 ? oaks : cypresses)[n % 4]); });
-    if (g) survey.scatter(9, seed + 41, (x, y, f, n) => { if (f < 0.1 * g && site.ch.at(x, y) < 0.13 && inland(survey, x, y) < STRIP && rooted(site, x, y, 2, 0.085)) put(x, y, tamarisks[n % tamarisks.length]); });
+    if (g) survey.scatter(24, seed + 31, (x, y, f, n) => { if (f < 0.1 + g * 0.09 && rooted(site, x, y, 3, 8)) put(x, y, (n % 4 ? oaks : cypresses)[n % 4]); });
+    if (g) survey.scatter(9, seed + 41, (x, y, f, n) => { if (f < 0.1 * g && behindBeach(survey, x, y, site.ch.at(x, y)) < 9 && rooted(site, x, y, 2)) put(x, y, tamarisks[n % tamarisks.length]); });
     // The walls, stone by stone, with here and there a gap where one has tumbled.
     const wall = (a, b, salt) => {
       const long = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / long, ny = (b[0] - a[0]) / long;
@@ -375,7 +397,7 @@ export const aegean = look('aegean', {
         const f = s / long, bow = Math.sin(f * Math.PI) * (hash(salt, 1, 595) - 0.5) * 5 + (hash(k, salt, 596) - 0.5) * 0.3;
         if (hash(Math.floor(k / 7), salt, 597) < 0.12) continue;
         const x = a[0] + (b[0] - a[0]) * f + nx * bow, y = a[1] + (b[1] - a[1]) * f + ny * bow;
-        if (rooted(site, x, y, 0.8, 0.12)) put(x, y, stones[(k * 3 + salt) % stones.length]);
+        if (rooted(site, x, y, 0.8, 5)) put(x, y, stones[(k * 3 + salt) % stones.length]);
       }
     };
     eachPlot(B, (p) => {
@@ -386,9 +408,9 @@ export const aegean = look('aegean', {
       if (terraced(p) && fit(survey, p.i, p.j)) for (const v of [0.25, 0.5, 0.75]) wall(within(p.at, 0.02, v), within(p.at, 0.98, v), salt + 2);
     });
   },
-  tuft({ areas }, x, y, h, r) {
+  tuft({ survey, areas }, x, y, h, r) {
     if (h < 0.03 || onRock(areas, x, y, 0.8, 4)) return null;
-    if (h < SHORE) return r > 0.97 ? SHELL : r > 0.9 ? [['schist', 4, 0, 0]] : null;
+    if (sandy(survey, x, y, h)) return h < 0.07 && r > 0.9 && r < 0.97 ? [['schist', 4, 0, 0]] : strewn(survey, h, r);
     return r > 0.975 ? [['schist', 4, 0, 0], ['schist', 1, 1, 1]] : r > 0.93 ? [['thorn', 1, 0, 0], ['thorn', 3, 0, -1]] : r > 0.8 ? [['straw', 5, 0, 0], ['straw', 5, 1, -1], ['straw', 1, 0, 1]] : null;
   },
 });
@@ -409,11 +431,10 @@ function cropOf(p, g) {
   for (const [k, share] of Object.entries(CROPS[g])) { if (f < share) return k; f -= share; }
   return 'pasture';
 }
-/** What grows on a square of the plots as they lie on this land: its crop where it's fit for one, on an island a grove wherever there's a plot of trees or vines, else null. */
-function grownAt(survey, p, i, j) {
-  const crop = cropOf(p, grownOf(survey));
-  return fit(survey, i, j) ? crop : !survey.lie && (crop === 'olive' || crop === 'vine') ? 'olive' : null;
-}
+/** Whether a square of the plots is worked at all: never on an island, where the olives have run wild. */
+const tilled = (survey, i, j) => !!survey.lie && fit(survey, i, j);
+/** Where the olives stand thickest on an island: in thickets, with open ground between. */
+const thicket = (x, y) => tile(x, y, 30, 609, 3);
 /** The way a plot's rows run, `WAYS`' number: with one of its own sides. */
 function wayOf(p) {
   return once(kept, `way ${p.key}`, () => {
@@ -445,13 +466,13 @@ const cropPatch = (crop, way) => once(patches, `${crop} ${way}`, () => {
 
 const GROVE = 7.4;           // units between olives in a grove
 export const olives = look('olives', {
-  thick(survey, ch, x, y) { const { p, i, j } = plotAt(x, y), crop = grownAt(survey, p, i, j); return crop === 'vine' || crop === 'corn'; }, // (where no beast is let in)
-  sprites: kitOf('olives', () => ({ olives: some(8, (k) => broad({ r: 2 + (k % 4) * 0.2, hc: 3.6, seed: k * 13 + 101, ramp: 'olive', trunk: true })), pines: some(4, (k) => bakePine(3 + k * 0.45, 10, k * 13 + 7)), oaks: oaks(), bushes: shrubs(), cypresses: cypresses(), ...rockKit('tufa', 'limeBed') })),
+  thick(survey, ch, x, y) { const { p, i, j } = plotAt(x, y), crop = tilled(survey, i, j) ? cropOf(p, grownOf(survey)) : null; return crop === 'vine' || crop === 'corn'; }, // (where no beast is let in)
+  sprites: kitOf('olives', () => ({ olives: some(8, (k) => broad({ r: 2 + (k % 4) * 0.2, hc: 3.6, seed: k * 13 + 101, ramp: 'olive', trunk: true })), saplings: some(8, (k) => broad({ r: 0.95 + (k % 4) * 0.22, hc: 1.7, seed: k * 11 + 151, ramp: 'olive', trunk: true })), pines: some(4, (k) => bakePine(3 + k * 0.45, 10, k * 13 + 7)), oaks: oaks(), bushes: shrubs(), cypresses: cypresses(), ...rockKit('tufa', 'limeBed') })),
   areas(survey, ch, B) {
     const g = grownOf(survey), fields = [];
     eachPlot(B, (p) => {
       const crop = cropOf(p, g);
-      if (crop === 'olive' || crop === 'pasture' || !shows(B, p.at) || !fit(survey, p.i, p.j)) return;
+      if (crop === 'olive' || crop === 'pasture' || !shows(B, p.at) || !tilled(survey, p.i, p.j)) return;
       const way = wayOf(p);
       fields.push(quad(p.at, 1.5, () => cropPatch(crop, way), ROWS, p.seams));
     });
@@ -460,10 +481,10 @@ export const olives = look('olives', {
   bed: (s, x, y, off) => (s.lie && off < STRIP ? brook(s, x, y, off) : null),
   sea: (site, ...a) => (site.survey.lie ? sea(site, ...a) : a[3]),
   calm: (site, x, y) => !!site.survey.lie && calm(site, x, y),
-  worked: true,
-  ground(x, y, g, wild) {
-    const n = tile(x, y, 85, 606) - 0.5, m = tile(x, y, 24, 607, 3) - 0.5, soil = () => mix(band('earth', 3.4 + n * 1.4), grass, 0.25 + smooth(-0.1, 0.1, m) * 0.3), grass = band('meadow', 2 + m * 3 + n * 1.2);
-    if (wild) return wild === 'olive' ? soil() : grass;
+  worked: (survey, x, y) => { const { i, j } = plotAt(x, y); return tilled(survey, i, j); },
+  ground(x, y, g, wild, v) {
+    const n = tile(x, y, 85, 606) - 0.5, m = tile(x, y, 24, 607, 3) - 0.5, soil = () => mix(band('earth', 3.4 + n * 1.4), grass, 0.25 + smooth(-0.1, 0.1, m) * 0.3), grass = band('meadow', 2.3 + m * 1.7 * v + n * 1.1);
+    if (wild) return grass;
     const { p, d } = plotAt(x, y), crop = cropOf(p, g);
     if (d < 1.5) return band(along(p, 0, 608) < 0.4 ? 'tufa' : 'meadow', along(p, 0, 608) < 0.4 ? 3.6 : 1.5); // a lane, or a grassy bank
     if (crop === 'vine') return mix(band('earth', 2.6), band('vine', 2), 0.5);
@@ -472,12 +493,12 @@ export const olives = look('olives', {
     return crop === 'olive' ? soil() : grass;
   },
   plant(site, put) {
-    const { survey, sprites: { olives, pines, oaks, bushes, cypresses } } = site, seed = seedOf(survey), g = grownOf(survey), B = survey.bounds;
+    const { survey, sprites: { olives, saplings, pines, oaks, bushes, cypresses } } = site, seed = seedOf(survey), g = grownOf(survey), B = survey.bounds;
     heap(site, seed, put);
     eachPlot(B, (p) => {
       if (!shows(B, p.at)) return;
-      const ok = fit(survey, p.i, p.j);
-      if (grownAt(survey, p, p.i, p.j) === 'olive') {
+      if (!tilled(survey, p.i, p.j)) return;
+      if (cropOf(p, g) === 'olive') {
         // In rows both ways, by a lattice the whole of a plot shares.
         const [a, b] = WAYS[wayOf(p)], l = Math.hypot(a, b), c = a / l, s = b / l, U1 = p.at.map(([x, y]) => (x * c + y * s) / GROVE), V1 = p.at.map(([x, y]) => (y * c - x * s) / GROVE);
         for (let v = Math.floor(Math.min(...V1)); v <= Math.max(...V1); v++) for (let u = Math.floor(Math.min(...U1)); u <= Math.max(...U1); u++) {
@@ -490,7 +511,7 @@ export const olives = look('olives', {
       if (g) for (const [k, from, to] of [[0, 0, 1], [1, 0, 3]]) {
         if (k && p.seams[3]) continue;
         const f = along(p, k, 608), [a, b] = [p.at[from], p.at[to]], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (f < 0.4 && f > 0.06 + 0.04 * g || !ok) continue;
+        if (f < 0.4 && f > 0.06 + 0.04 * g) continue;
         const tall = f < 0.4, step = tall ? 5.2 : 2.3;
         if (!tall && f > 0.4 + 0.1 * g) continue;
         for (let s = step; s < long - 1; s += step) {
@@ -501,29 +522,32 @@ export const olives = look('olives', {
       }
     });
     // The rough ground by the shore, and the pasture: a few pines and oaks, and bushes.
-    const rough = (x, y) => { const { i, j, p } = plotAt(x, y); return !fit(survey, i, j) ? (grownAt(survey, p, i, j) ? 0 : 1) : cropOf(p, g) === 'pasture' ? 0.35 : 0; };
+    const rough = (x, y) => { const { i, j, p } = plotAt(x, y); return !tilled(survey, i, j) ? 1 : cropOf(p, g) === 'pasture' ? 0.35 : 0; };
     if (g) survey.scatter(6.5, seed + 21, (x, y, f, n) => { if (f < 0.06 * g && f < 0.06 * g * rough(x, y) && rooted(site, x, y, 2)) put(x, y, (n % 3 ? pines : oaks)[n % 4]); });
     if (g) survey.scatter(3.4, seed + 31, (x, y, f, n) => { if (f < 0.07 * g && f < 0.07 * g * rough(x, y) && rooted(site, x, y, 0.8)) put(x, y, bushes[n % bushes.length]); });
+    strand(site, put, bushes);
+    // An island's olives were never planted: old trees and seedlings of theirs, crowded in thickets here and scattered there.
+    if (g && !survey.lie) survey.scatter(3.9, seed + 41, (x, y, f, n) => {
+      const k = thicket(x, y) - 0.62 + 0.045 * g;
+      if (f < (k > 0 ? 0.42 + k * 2.2 : 0.03 * g) && rooted(site, x, y, 2)) put(x, y, (hash(n, Math.round(x), 617) < 0.42 ? saplings : olives)[n % 8]);
+    });
   },
   tuft({ survey, areas }, x, y, h, r) {
     if (h < 0.03 || onRock(areas, x, y, 0.8, 4)) return null;
-    if (h < SHORE) return r > 0.97 ? SHELL : null;
+    if (sandy(survey, x, y, h)) return strewn(survey, h, r);
     if (r < 0.88) return null;
-    const { i, j, p, d } = plotAt(x, y), crop = fit(survey, i, j) ? cropOf(p, grownOf(survey)) : 'pasture';
+    const { i, j, p, d } = plotAt(x, y), crop = tilled(survey, i, j) ? cropOf(p, grownOf(survey)) : 'pasture';
     if (d < 1.5 || (crop !== 'pasture' && crop !== 'olive')) return null;
     return r > 0.985 && crop === 'pasture' ? [['red', 2, 0, 0], ['meadow', 1, 0, 1]] : [['meadow', 4, 0, 0], ['meadow', 1, -1, 1], ['meadow', 1, 1, 1]]; // (poppies)
   },
 });
 
-// ---------------------------------------------------------------- a delta: reeds, creeks and salt pans
+// ---------------------------------------------------------------- a delta: reeds, creeks and pools
 const BED = 2;               // units a side of the squares a reed bed's edge runs by, hidden under the reeds along it
 const REEDS = 256;           // pixels of art a side of the patch of reeds a bed is filled from
 /** How far a point lies into the water of a creek or a pool (above 0): the creeks wind, and the pools lie among them. */
 const wet = (x, y) => Math.max(0.021 - Math.abs(tile(x, y, 13, 621, 3) - 0.5), (tile(x, y, 21, 622, 3) - 0.71) * 0.6);
-const panned = (p) => hash(p.key, 4, 623) < 0.1;
 const RIM = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-/** Whether a point lies in a plot laid out in salt pans. */
-const salted = (survey, x, y) => { if (!survey.lie) return false; const { p, i, j } = plotAt(x, y); return panned(p) && fit(survey, i, j); };
 const DAMP = [9, 0.56, 0.46, 0.4, 0.33];
 /** Whether reeds grow at each square of the ground's repeat, by how thickly it's grown. */
 const beds = (g) => once(kept, `beds ${g}`, () => {
@@ -549,60 +573,43 @@ function reedPatch() {
   for (let j = 0; j < n / 2; j++) for (let i = 0; i < n / 2; i++) half.set(i, j, 'reed', dither(1.75 + (ring((i * 18) / n, (j * 18) / n, 9, 629, 2) - 0.5) * 1.4 + (hash(i, j, 636) - 0.5) * 1.6, i, j));
   return (reeds = { cv: sp.done().cv, plain: half.done().cv });
 }
-/** The brine of a salt pan, one of three: rose, pale blue, or dried to salt; crusted along its edges by its own salt. */
-const pan = (kind) => once(patches, `pan ${kind}`, () => {
-  const n = 64, paint = (n, k) => { const sp = new Sprite(n, n, 0, 0); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const m = ring((i * k * 5) / 64, (j * k * 5) / 64, 5, 641 + kind, 2) - 0.5; sp.set(i, j, 'brine', clamp([1, 3.5, 5][kind] + m * 2, [0, 3, 4][kind], [2, 4, 5][kind])); } return sp.done().cv; };
-  return { cv: paint(n, 1), plain: paint(n / 2, 2) };
-});
-
 export const marsh = look('marsh', {
   // For a beast: water shallow enough to wade, and where it can't go.
-  pool: (x, y) => wet(x, y) > 0.004,
-  thick: (survey, ch, x, y) => wet(x, y) > -0.004 || salted(survey, x, y) || (bedAt(beds(grownOf(survey)), x, y) && reedy(survey, ch, x, y)),
-  sprites: kitOf('marsh', () => ({ reeds: some(8, (k) => bakeReeds(1.1 + (k % 4) * 0.22, k * 9 + 5)), tamarisks: tamarisks(), salt: some(4, (k) => bakeSalt(k * 7 + 1)), ...rockKit('oldrock', 'silt') })),
+  pool: (x, y, survey, h) => wet(x, y) - (1 - variety(behindBeach(survey, x, y, h))) * 0.05 > 0.004,
+  thick: (survey, ch, x, y) => wet(x, y) > -0.004 || (bedAt(beds(grownOf(survey)), x, y) && reedy(survey, ch, x, y)),
+  sprites: kitOf('marsh', () => ({ reeds: some(8, (k) => bakeReeds(1.1 + (k % 4) * 0.22, k * 9 + 5)), tamarisks: tamarisks(), ...rockKit('oldrock', 'silt') })),
   edge: 'silt',
   areas(survey, ch, B) {
     const m = beds(grownOf(survey)), x0 = Math.floor(B.minX / BED) * BED, y0 = Math.floor(B.minY / BED) * BED, nx = Math.ceil((B.maxX - x0) / BED), ny = Math.ceil((B.maxY - y0) / BED), c = BED * U;
-    const path = new Path2D(), pans = [];
+    const path = new Path2D();
     let any = 0;
     for (let j = 0; j < ny; j++) for (let i = 0, from = -1; i <= nx; i++) {
       const x = x0 + (i + 0.5) * BED, y = y0 + (j + 0.5) * BED, on = i < nx && RIM.every(([a, b]) => bedAt(m, x + a * BED, y + b * BED)) && reedy(survey, ch, x, y);
       if (on && from < 0) from = i;
       else if (!on && from >= 0) { path.rect(from * c, j * c, (i - from) * c, c); from = -1; any += 40; }
     }
-    eachPlot(B, (p) => {
-      if (!survey.lie || !panned(p) || !shows(B, p.at) || !fit(survey, p.i, p.j)) return;
-      for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) {
-        const corner = (u, v) => within(p.at, 0.06 + ((a + u) / 3) * 0.88, 0.06 + ((b + v) / 3) * 0.88), kind = (a + 2 * b + Math.floor(hash(p.key * 3 + a, b, 632) * 2)) % 3;
-        pans.push(quad([corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)], 0.7, () => pan(kind), 64));
-      }
-    });
     const bed = { x0, y0, w: nx * c, h: ny * c, r: -1e9, cx: 0, cy: 0, edge: () => -1, phase: [wrap(x0 * U, REEDS), wrap(y0 * U, REEDS)], soft: null, path: () => path, held: () => any, fill: reedPatch };
-    return [...(any ? [bed] : []), ...pans, ...(survey.lie ? outcropsOf : isleRock)(survey, ch, B, 'oldrock')];
+    return [...(any ? [bed] : []), ...(survey.lie ? outcropsOf : isleRock)(survey, ch, B, 'oldrock')];
   },
   bed: (s, x, y, off) => (s.lie && off < STRIP ? brook(s, x, y, off, 'silt') : null),
   sea: olives.sea, calm: olives.calm,
-  worked: true,
-  ground(x, y, g, wild) {
-    const w = wet(x, y), n = tile(x, y, 85, 633) - 0.5, m = tile(x, y, 25, 624, 3), { p, d } = plotAt(x, y);
-    if (!wild && panned(p)) return band('silt', d < 1.4 ? 3 : 4 + n);
+  ground(x, y, g, wild, v) {
+    const near = (1 - v) * 0.05, w = wet(x, y) - near, n = tile(x, y, 85, 633) - 0.5, m = tile(x, y, 25, 624, 3); // (the creeks taper to nothing before they reach the beach)
     if (w > 0) return mix(band('shoal', w > 0.012 ? 0.9 : 2), band('maquis', 2), 0.5);
     if (w > -0.012) return band('silt', 1.6 + n);
-    const salt = tile(x, y, 44, 634, 3);
-    const open = mix(band('meadow', 2.2 + n * 1.6 + (m - 0.5) * 3), band('samphire', 0.8 + n), smooth(0.57, 0.66, salt) * 0.4);
-    return mix(open, band('reed', 1.8 + n * 1.5), smooth(DAMP[g] - 0.02, DAMP[g] + 0.02, m));
+    return mix(band('meadow', 2.4 + n * 1.5 + (m - 0.5) * 1.6), band('reed', 1.8 + n * 1.5), smooth(DAMP[g] - 0.02, DAMP[g] + 0.02, m) * smooth(0.1, 0.35, v));
   },
   plant(site, put) {
-    const { survey, ch, areas, sprites: { reeds, tamarisks, salt } } = site, seed = seedOf(survey), g = grownOf(survey), m = beds(g), B = survey.bounds;
+    const { survey, ch, areas, sprites: { reeds, tamarisks } } = site, seed = seedOf(survey), g = grownOf(survey), m = beds(g), B = survey.bounds;
     heap(site, seed, put);
+    strand(site, put, reeds, 0.04);
     // Thick along the edges of the beds, hiding how those run, and a tall clump here and there within.
     survey.scatter(2.3, seed + 21, (x, y, f, n) => {
       if (f > 0.85 || !B4(B, x, y) || !bedAt(m, x, y) || !reedy(survey, ch, x, y) || onRock(areas, x, y, 1, 4)) return;
       const rim = [[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => !bedAt(m, x + a, y + b) || !reedy(survey, ch, x + a, y + b));
       if (rim || f < 0.05) put(x, y, reeds[n % reeds.length]);
     });
-    if (g) survey.scatter(11, seed + 31, (x, y, f, n) => { if (f < 0.05 * g && wet(x, y) < -0.02 && !salted(survey, x, y) && rooted(site, x, y, 2)) put(x, y, tamarisks[n % tamarisks.length]); });
-    eachPlot(B, (p) => { if (survey.lie && panned(p) && shows(B, p.at) && fit(survey, p.i, p.j)) for (let k = 0; k < 4; k++) { const [x, y] = within(p.at, 0.06 + ((k + 0.5) / 4) * 0.88, 0.02); if (B4(B, x, y)) put(x, y, salt[k]); } });
+    if (g) survey.scatter(11, seed + 31, (x, y, f, n) => { if (f < 0.05 * g && wet(x, y) < -0.02 && rooted(site, x, y, 2)) put(x, y, tamarisks[n % tamarisks.length]); });
     // And standing in the lagoons, only where no ship floats.
     if (g && survey.lie) survey.scatter(2.1, seed + 51, (x, y, f, n) => {
       const h = ch.at(x, y);
@@ -611,10 +618,10 @@ export const marsh = look('marsh', {
   },
   tuft({ survey, areas }, x, y, h, r) {
     if (h < 0.03 || onRock(areas, x, y, 0.8, 4)) return null;
-    if (h < SHORE) return r > 0.98 ? SHELL : r > 0.9 && h > 0.06 ? [['samphire', 2, 0, 0], ['samphire', 0, 1, 0]] : null;
-    if (wet(x, y) > -0.014 || salted(survey, x, y)) return null;
+    if (sandy(survey, x, y, h)) return strewn(survey, h, r);
+    if (wet(x, y) > -0.014) return null;
     return r > 0.93 ? [['samphire', 1, 0, 0], ['samphire', 3, 1, -1]] : r > 0.8 ? [['reed', 4, 0, 0], ['reed', 4, 0, -1], ['reed', 1, 1, 0]] : null;
   },
 });
 /** Whether reeds may stand at a point of dry land: behind the beach, and clear of a stream. */
-const reedy = (survey, ch, x, y) => ch.at(x, y) > SHORE + 0.012 && !salted(survey, x, y) && !(survey.lie && survey.lie.far.at(x, y) < STRIP && survey.lie.gully(x, y) > -0.6);
+const reedy = (survey, ch, x, y) => behindBeach(survey, x, y, ch.at(x, y)) > 2 && !(survey.lie && survey.lie.far.at(x, y) < STRIP && survey.lie.gully(x, y) > -0.6);

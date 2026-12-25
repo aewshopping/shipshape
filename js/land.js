@@ -50,7 +50,7 @@ const NAMES = {
   sand: 'beach', grass: 'turf', wood: 'jungle', sap: 'sap', teak: 'teak', fern: 'fern', flame: 'flame', granite: 'granite', felds: 'felds', lichen: 'lichen', reef: 'reef',
   shoal: 'shoal', weed: 'weed', foam: 'foam', plank: 'wood', white: 'white',
   desert: 'desert', stone: 'stone', bed: 'bed', date: 'date', scrub: 'scrub', fruit: 'fire',
-  ...Object.fromEntries(['lime', 'limeBed', 'garrigue', 'maquis', 'pine', 'cypress', 'straw', 'schist', 'thorn', 'thyme', 'earth', 'meadow', 'olive', 'vine', 'wheat', 'tufa', 'silt', 'reed', 'plume', 'samphire', 'brine', 'oldrock', 'red', 'tan'].map((n) => [n, n])),
+  ...Object.fromEntries(['lime', 'limeBed', 'garrigue', 'maquis', 'pine', 'cypress', 'straw', 'schist', 'thorn', 'thyme', 'earth', 'meadow', 'olive', 'vine', 'wheat', 'tufa', 'silt', 'reed', 'plume', 'samphire', 'blush', 'oldrock', 'red', 'tan'].map((n) => [n, n])),
 };
 const LAND = Object.defineProperties({}, Object.fromEntries(Object.entries(NAMES).map(([k, n]) => [k, { get: () => RAMPS[n] }])));
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 0xff, n & 0xff]; };

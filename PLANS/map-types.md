@@ -266,6 +266,9 @@ With no new terrain types on it, go on from here to step 8.
 * **A new choice must be in the keys** the surveys are kept by (`piece`, `southSurvey`, `mainland` in `chart.js`, and `sketch.js`'s), or changing it shows the old land.
 * **A player will try every mixture.** Prove a new choice with `chart-check.mjs mixed`, not only on the map you had in mind.
 * **Every map gets shoals unless it says otherwise** (`PLAIN` in `atlas.js`).
+* **Blotches of colour with nothing standing on them.** The owner turned these down. They come of the country's colours fading in at one height and its plants beginning at another, so a
+  low spit or neck of land gets the first and none of the second. Have one line for the back of the beach (`behindBeach` in `mediterranean.js`): only sand to seaward of it, with a few low plants on a spit's crest, and
+  the colours and the plants both beginning there. Let patches draw in as they near it (`variety`), not fade; and keep the ground quiet wherever it's open.
 * **What suits one chart may not suit the next.** A layout that looks right on the code you've been using may leave a side walled in on another. Look at a dozen.
 * **A third name from `bottom()` loses the ship.** `GROUND.brake` and `GROUND.least` know only `sand` and `rock`; with `'mud'` her speed and
   place come out as `NaN` and she vanishes. For a new look, let `bottom()` go on saying `sand`, and tell the looks apart by the recipe. `ground()` is safe
@@ -437,7 +440,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
   (`sands` in `desert.js`, `lab/sands.html`).
 * **Four more kinds of land for the Mediterranean**, chosen by the owner: white limestone and pines, the dry Aegean, olives and vines, marsh and lagoon. Drawn (`mediterranean.js`;
   `lab/biomes.html` shows any kind of land at the same nine places, `?look=`) and waiting on the owner's word: until then no map has them and the map page doesn't offer them. Suggested to the owner: nothing
-  behaves in a new way; the limestone and olive country stop shot at the height of their trees, as a jungle does, and the Aegean and the marsh are as low as a desert's sand, where only bare rock does.
+  behaves in a new way; the limestone and olive country stop shot at the height of their trees, as a jungle does, and the Aegean and the marsh are as low as a desert's sand, where only bare rock does. The owner likes them in general, and turned down salt pans in the marsh and olives in rows on an island: planted ground is for a mainland, and an island's trees grow wild.
 * **Animals ashore** have a plan of their own, `PLANS/fauna.md`.
 * **Foliage runs evenly from sparse to thick** on every kind of land: on a jungle mainland, lone trees and small groves, bigger groves, woods with glades in them, then the closed roof.
 * **One Islands map**, with a slider from none to many, not one map for an island and another for several.
