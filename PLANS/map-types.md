@@ -450,7 +450,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **Four more kinds of land for the Mediterranean**, chosen by the owner: white limestone and pines, the dry Aegean, olives and vines, marsh and lagoon. All four are passed, and on the map page (`mediterranean.js`;
   `lab/biomes.html` shows any kind of land at the same nine places, `?look=`). Nothing
   behaves in a new way: the limestone and olive country stop shot at the height of their trees, as a jungle does, and the Aegean and the marsh are as low as a desert's sand, where only bare rock does. The owner turned down blotches of colour on ground where nothing stands (V19), salt pans in the marsh and olives in rows on an island: planted ground is for a mainland, and an island's trees grow wild.
-* **Animals ashore** have a plan of their own, `PLANS/fauna.md`.
+* **Animals and people ashore** are in the game, by the Fauna slider. How they work, and how to add one, is in `PLANS/fauna.md`.
 * **Foliage runs evenly from sparse to thick** on every kind of land: on a jungle mainland, lone trees and small groves, bigger groves, woods with glades in them, then the closed roof.
 * **One Islands map**, with a slider from none to many, not one map for an island and another for several.
 * **Where two coasts meet**, one runs round into the other in a long sweeping curve, not a right angle nor a straight slant.
@@ -509,6 +509,7 @@ charts. The number has room for sixteen. Once its pieces are passed (step 4), th
 | `LOOKS` in `land.js` | Two looks, a mainland's and an island's. An island has no `lie`: no streams, no back country, no distance from the shore |
 | Its ramps | `DAY` in `palette.js`, and `NAMES` in `land.js`; `DIM` if any is water |
 | `LANDS` and `HELD` in `sketch.js` | Its colours in the little picture, and what it weighs (check with `map-weight.cjs`) |
+| `FAUNA` in `fauna.js`, `PEOPLE` in `folk.js` | Four animals or so of all sizes, one at least a bird that flies, and two people at their work (`PLANS/fauna.md`); its look's name in `homeOf` (`ashore.js`), and its `pool` or `thick` if there's water or a crop to keep off |
 | `lab/` | A page of close-ups by the game's own painter, kept for the next change: `sands.html` is the shortest to copy |
 | The tools | `chart-check.mjs mixed`, `surf-check.cjs` on a mainland and on rocky islands, by number, and `map-snap.cjs` by night |
 

@@ -397,7 +397,9 @@ export const rubbleBytes = () => stones.size * RUBBLE * RUBBLE * 5;
 const shared = () => (patch ? patch.n * patch.n * 16 : 0) + rubbleBytes();
 
 /** The desert's look, as `LOOKS` has them. */
-export const desert = { sprites, areas: outcropsOf, plant, land, tuft, back, shared };
+/** Whether a point lies in an oasis's pool or at its very edge, where no beast is let in. */
+const thick = (survey, ch, x, y) => !!survey.recipe.oasis && fromPool(survey.recipe.oasis, x, y) < 11;
+export const desert = { sprites, areas: outcropsOf, plant, land, tuft, back, shared, thick };
 
 // ---------------------------------------------------------------- its islands
 /** A desert island's bare rock: its red heights, if it stands high enough to have any, and any ledges at its shore. */

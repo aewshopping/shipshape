@@ -18,6 +18,7 @@ import { drawRaft, shadeRaft } from './raftArt.js';
 import { drawBoat, shadeBoat } from './boatArt.js';
 import { RAMPS, lightNow, relight } from './palette.js';
 import { ropeSag } from './shipArt.js';
+import { Ashore, NOISES } from './ashore.js';
 import { layShadows } from './shadows.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawHullRing, drawMark, drawFallRing, HALF_FALL } from './overlay.js';
@@ -759,6 +760,7 @@ export class Game {
     this.pendingDamage.clear();
     this.tallies = new Map();
     this.dismounted = { player: 0, enemy: 0, neutral: 0 }; // guns each side has had knocked off their carriages, for the report
+    this.ashore = null; // the beasts, birds and people on it, only for the look of it (`ashore.js`)
     this.land = null;   // the island as it's drawn...
     this.island = null; // ...and as the rules know it, shore, rocks and all (`chart.js`)
     this.combat.land = null;
@@ -862,6 +864,7 @@ export class Game {
       keepOnly(this.island);
       this.combat.land = this.island;
       this.land = this.island && new Land(this.island);
+      this.ashore = this.land && new Ashore(this.land, this.chart.make.fauna, this.chart.seed);
     }
     this.#beginDeploy();
   }
@@ -2963,6 +2966,7 @@ export class Game {
     const listener = this.rig.target;
     for (const e of events) {
       const view = e.ship ? this.views[this.ships.indexOf(e.ship)] : null;
+      if (NOISES.has(e.type)) this.ashore?.startle(e.type, e.x, e.y);
       switch (e.type) {
         case 'broadside':
           view?.recoil(e.side);
@@ -3793,6 +3797,8 @@ export class Game {
     ctx.setTransform(pr, 0, 0, pr, 0, 0);
     this.sea.draw(ctx, cam, w, h, this.time, dt);
     this.land?.draw(ctx, cam, pr, this.time);
+    this.ashore?.step(dt, cam);
+    this.ashore?.drawLow(ctx, cam, pr);
     // While she's placed or her course is plotted, the line the ship in hand would take the ground on.
     const sounding = (this.phase === 'planning' || this.phase === 'deploy') && !this.curtain && this.planner?.alive ? this.planner : null;
     if (sounding) this.land?.drawSoundings(ctx, cam, sounding.stats.draught);
@@ -3851,6 +3857,7 @@ export class Game {
       this.effects.drawGlow(ctx, cam);
     }
     for (const v of this.views) v.drawCrossing(ctx);
+    this.ashore?.drawHigh(ctx, cam, pr);
     this.overboard.drawHigh(glass);
     this.#drawLines(ctx, cam);
     this.#drawTransfers(ctx, cam);

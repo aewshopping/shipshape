@@ -41,6 +41,7 @@ export const CHOICES = {
   shoals: { word: 'Shoals', words: ['None', 'Few', 'Some', 'Many', 'Thick'] },
   rocks: { word: 'Shore rocks', words: ['None', 'Few', 'Some', 'Many', 'Thick'], when: (m) => m.coast || m.isles || m.shoals },
   green: { word: 'Foliage', words: ['Bare', 'Sparse', 'Some', 'Lush', 'Thick'], when: (m) => m.coast || m.isles },
+  fauna: { word: 'Fauna', words: ['None', 'A few', 'Some', 'Plenty', 'Lots'], when: (m) => m.coast || m.isles },
   shore: { word: 'Shore', words: ['All beach', 'Beaches', 'Mixed', 'Rocky', 'All rock'], when: (m) => m.coast || m.isles },
   bays: { word: 'Coastline', words: ['Smooth', 'Gentle', 'Winding', 'Broken', 'Ragged'], when: (m) => m.coast || m.isles },
   size: { word: 'Island size', words: ['Tiny', 'Small', 'Middling', 'Large', 'Huge'], when: (m) => m.isles },
@@ -50,14 +51,14 @@ export const CHOICES = {
   depth: { word: 'Shoal depth', words: ['Deepest', 'Deep', 'Mixed', 'Shallow', 'Awash'], when: (m) => m.shoals },
 };
 /** The order the page offers them in (`coast` is the picture's), those most looked for first. */
-export const OFFERED = ['clime', 'isles', 'size', 'shoals', 'rocks', 'green', 'shore', 'bays', 'room', 'spits', 'bars', 'depth'];
+export const OFFERED = ['clime', 'isles', 'size', 'shoals', 'rocks', 'green', 'fauna', 'shore', 'bays', 'room', 'spits', 'bars', 'depth'];
 const KEYS = Object.keys(CHOICES);
 const size = (key) => CHOICES[key].of ?? CHOICES[key].words.length;
 /** Whether `v` is one of a choice's answers. */
 const answers = (key, v) => Number.isInteger(v) && v >= 0 && v < (CHOICES[key].words?.length ?? CHOICES[key].of);
 
 /** Where a choice stands on a map that says nothing of it. */
-const PLAIN = { coast: 0, shoals: 2, rocks: 2, green: 2, shore: 0, bays: 2, isles: 0, size: 1, room: 2, spits: 2, bars: 2, depth: 2, clime: 0 };
+const PLAIN = { coast: 0, shoals: 2, rocks: 2, green: 2, fauna: 2, shore: 0, bays: 2, isles: 0, size: 1, room: 2, spits: 2, bars: 2, depth: 2, clime: 0 };
 /**
  * The maps, by the names the settings keep, each with its figure in the number and where its choices stand to begin with. One `as`
  * another is no map of its own any more, only that one with other answers: its figure is still read, and still makes a shorter number of them.

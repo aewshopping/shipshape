@@ -146,7 +146,7 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
 * **Change the map** opens a page where any map can be made over to suit you, with a small picture of the whole of it that
   changes as you do. **N**, **E**, **S** and **W** lay a mainland along any sides of the map, together or alone (with all four
   there's no escape). **Land** makes all of it, mainland and islands, **Tropical** (jungle and granite) or **Desert** (dunes, date palms and red rock), or one of four Mediterranean shores: **Limestone** (white rock and pines), **Aegean** (dry hills, thorn and stone walls), **Olives** (groves, vines and corn) or **Marsh** (reeds, creeks and pools). The sliders set how many shoals there are, their shape and how deep they lie; how many rocks stand off the shores; how
-  much grows ashore; how much of the shore is beach and how much rock (islands begin all beach); how ragged the coast is; how far off the
+  much grows ashore; how many animals, birds and people are about there (**Fauna**: they're only to be looked at, and take fright at gunfire); how much of the shore is beach and how much rock (islands begin all beach); how ragged the coast is; how far off the
   mainland lies; its sand spits; and how many islands there are and how big. A gold mark shows where the map had each to begin
   with, and **Reset** puts them all back. At the head of the page is how long your device took to work the map out. Your changes are kept, and are part of the chart's number, so a friend who types it gets your map.
 
@@ -683,7 +683,9 @@ All code is plain ES modules in `js/`:
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
 | `desert.js` | The desert's look, mainland and islands: dunes, gullies, red sandstone, date palms, oases |
 | `mediterranean.js` | The four Mediterranean looks, mainland and islands: limestone and pines, the dry Aegean, olives and vines, marsh |
-| `fauna.js` | The animals ashore. Not in the game yet |
+| `ashore.js` | Who's ashore in a battle: puts the animals and people on the land, moves and draws them, and frightens them |
+| `fauna.js` | The animals and birds ashore: their pictures, and how they go about |
+| `folk.js` | The people ashore: herdsmen, farmers and bathers |
 | `granite.js` | A rocky tropic shore's look: ledges, blocks and stacks of granite |
 | `jungle.js` | A jungle mainland's look, and the tropics' trees: the roof of leaves, streams, mangroves |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
