@@ -510,7 +510,7 @@ charts. The number has room for sixteen. Once its pieces are passed (step 4), th
 | `LOOKS` in `land.js` | Two looks, a mainland's and an island's. An island has no `lie`: no streams, no back country, no distance from the shore |
 | Its ramps | `DAY` in `palette.js`, and `NAMES` in `land.js`; `DIM` if any is water |
 | `LANDS` and `HELD` in `sketch.js` | Its colours in the little picture, and what it weighs (check with `map-weight.cjs`) |
-| `FAUNA` in `fauna.js`, `PEOPLE` in `folk.js` | Four animals or so of all sizes, one at least a bird that flies, and two people at their work (`PLANS/fauna.md`); its look's name in `homeOf` (`ashore.js`), and its `pool` or `thick` if there's water or a crop to keep off |
+| `FAUNA` in `fauna.js`, `PEOPLE` in `folk.js` | Four animals or so of all sizes, one at least a bird that flies, and one or two people at their work (`PLANS/fauna.md`); its look's name in `homeOf` (`ashore.js`), and its `pool` or `thick` if there's water or a crop to keep off |
 | `lab/` | A page of close-ups by the game's own painter, kept for the next change: `sands.html` is the shortest to copy |
 | The tools | `chart-check.mjs mixed`, `surf-check.cjs` on a mainland and on rocky islands, by number, and `map-snap.cjs` by night |
 
