@@ -135,16 +135,22 @@ function fire() {
   flash = { x: cam.x, y, t: 1 };
   place.ashore.startle('shot', cam.x, y);
 }
+/** All who'd be in sight with the glass laid on `c`. */
+function inView(c) {
+  const { cam, herd } = place, w = cam.w / cam.scale / 2 - 3, h = cam.h / cam.scale / 2 - 3;
+  return herd.all.filter((a) => Math.abs(a.x - c.x) < w && Math.abs(a.y - c.y) < h);
+}
 /** The glass laid where there's most to see. */
 function look() {
-  const { cam, herd } = place, w = cam.w / cam.scale / 2 - 3, h = cam.h / cam.scale / 2 - 3, seen = (c) => new Set(herd.all.filter((a) => Math.abs(a.x - c.x) < w && Math.abs(a.y - c.y) < h).map((a) => a.kind)).size * 10 + herd.all.filter((a) => Math.abs(a.x - c.x) < w && Math.abs(a.y - c.y) < h).length;
+  const { cam } = place, seen = (c) => { const all = inView(c); return new Set(all.map((a) => a.kind)).size * 10 + all.length; };
   let best = { x: cam.x, y: cam.y }, most = -1;
-  for (let y = place.box.minY; y < place.box.maxY; y += 4) for (let x = place.box.minX; x < place.box.maxX; x += 4) { const n = seen({ x, y }); if (n > most) { most = n; best = { x, y }; } }
+  const { minX, maxX, minY, maxY } = place.box, w = Math.min(maxX - minX, cam.w / cam.scale) / 2, h = Math.min(maxY - minY, cam.h / cam.scale) / 2; // (only where the glass can be laid, without going off the beach)
+  for (let y = minY + h; y <= maxY - h; y += 3) for (let x = minX + w; x <= maxX - w; x += 3) { const n = seen({ x, y }); if (n > most) { most = n; best = { x, y }; } }
   Object.assign(cam, best);
 }
 function stock() {
   chosen = null;
-  place.ashore = new Ashore(place.land, much, 7, 1);
+  place.ashore = new Ashore(place.land, much, 7, [0, 1, 2, 3, 4][much]);
   place.ashore.step(0, place.cam);
   place.herd = place.ashore.herds[0]?.herd ?? { all: [], stock() {} };
   place.herd.stock();
@@ -166,6 +172,14 @@ function list() {
   }));
   for (const r of rows) drawRow(r);
 }
+/** A bather's dash for the shore and back into the sea, as a row shows it: seconds of each, how they stand and what they do there. */
+const DASH = [[1.6, 'swim', 'flee'], [0.5, 'change'], [1, 'wade', 'flee'], [0.7, 'edge', 'flee'], [3, 'shore', 'flee'], [1, 'shore', 'stand'], [1, 'shore', 'back'], [0.7, 'edge', 'back'], [1, 'wade', 'back'], [0.5, 'change'], [1.2, 'swim', 'walk']];
+function dash(clock) {
+  let t = clock % DASH.reduce((n, [s]) => n + s, 0), k = 0;
+  while (t > DASH[k][0]) t -= DASH[k++][0];
+  const [, wet, what] = DASH[k];
+  return what ? { wet, what } : { hold: 1, what: 'walk' };
+}
 function drawRow(r) {
   const { kind, c } = r, b = KINDS[kind], dpr = Math.min(3, devicePixelRatio || 1), w = Math.round(c.clientWidth * dpr), h = Math.round(152 * dpr);
   if (!w) return;
@@ -177,7 +191,7 @@ function drawRow(r) {
   g.fillStyle = DAY[ramp][tone]; g.fillRect(0, foot + d, w, h);
   const what = doing === 'fly' && !b.flies ? 'stand' : doing === 'flee' ? (b.flies ? 'fly' : b.bolts === 0 ? 'rest' : 'flee') : doing, mid = 21 * d;
   // It walks on the spot, so its size can be judged against him.
-  const a = { kind, what, dir: 1, angle: 0, clock: still ? 0 : clock };
+  const a = { kind, what, dir: 1, angle: 0, clock: still ? 0 : clock, ...(b.afloat && doing === 'flee' && dash(still ? 0 : clock)) };
   drawMan(g, { team: 'player', id: 3 }, 5 * d, foot, d, 'front', 'stand');
   if (b.keeps && what !== 'flee' && what !== 'walk') drawBeast(g, { kind, what: 'prop' }, mid + b.aside * d, foot, d);
   drawBeast(g, poseOf(a), mid, what === 'fly' ? h / 2 : foot, d);
@@ -200,7 +214,7 @@ function turnTo(k) {
 buttons('lands', Object.entries(LANDS).map(([k, [w]]) => [k, w]), now, (k) => { history.replaceState(null, '', `#${k}`); turnTo(k); });
 buttons('doing', DOING, doing, (k) => { doing = k; });
 $('much').value = much; $('many').textContent = MUCH[much];
-$('much').oninput = (e) => { much = +e.target.value; $('many').textContent = MUCH[much]; if (place?.herd) stock(); };
+$('much').oninput = (e) => { much = +e.target.value; $('many').textContent = MUCH[much]; if (place?.herd) { stock(); if (much && !inView(place.cam).length) look(); } };
 $('gun').onclick = fire;
 $('in').onclick = () => { zoom = Math.min(6, zoom + 1); };
 $('out').onclick = () => { zoom = Math.max(1, zoom - 1); };

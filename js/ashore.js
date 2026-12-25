@@ -22,8 +22,8 @@ const FRIGHT = { shot: 130, landHit: 60, burst: 170, musket: 45, exploded: 380 }
 /** The battle's events that make them take fright. */
 export const NOISES = new Set(Object.keys(FRIGHT));
 
-const [NONE, LAND, SHORE, WATER, WADE, SWIM] = [1, 2, 3, 4, 5, 6];
-const NAMES = [null, null, 'land', 'shore', 'water', 'wade', 'swim'];
+const [NONE, LAND, SHORE, WATER, WADE, SWIM, EDGE, WET] = [1, 2, 3, 4, 5, 6, 7, 8];
+const NAMES = [null, null, 'land', 'shore', 'water', 'wade', 'swim', 'edge', 'wet'];
 
 /**
  * What lies at each unit of the land painted as `map` from `survey`, for `Herd`'s `ground`, within `box` (both of the land's own frame): worked out
@@ -43,10 +43,11 @@ export function footing(survey, map, box) {
     const h = ch.at(x, y);
     if (h < -DRAUGHT.shallow * 0.9) return NONE;
     if (h < -0.008) return hidden(x, y) || onRock(map.areas, x, y, 1.5, 4) ? NONE : h < -DRAUGHT.shallow * 0.45 ? SWIM : WADE;
+    if (h < 0.02) return hidden(x, y) || onRock(map.areas, x, y, 1.5, 4) ? NONE : h < 0 ? EDGE : WET;
     const off = survey.lie ? survey.lie.far.at(x, y) : 0;
     if (off > REACH) return NONE;
     if (h > 0.1 && look.pool?.(x, y, survey, h)) return WATER;
-    if (h < 0.02 || (survey.lie && survey.lie.gully(x, y) > -0.6) || look.thick?.(survey, ch, x, y) || onRock(map.areas, x, y, 1.5, 4) || hidden(x, y)) return NONE;
+    if ((survey.lie && survey.lie.gully(x, y) > -0.6) || look.thick?.(survey, ch, x, y) || onRock(map.areas, x, y, 1.5, 4) || hidden(x, y)) return NONE;
     return (survey.lie ? off < SAND : h < DRY) ? SHORE : LAND;
   };
   return (x, y) => {
@@ -56,8 +57,8 @@ export function footing(survey, map, box) {
   };
 }
 
-/** The land within `box` sorted into squares: `area` of it, in stretches 100 units square, and `anywhere(likes)` a likely point of it for one who likes that. */
-export function sorted(survey, box, rand) {
+/** The land within `box` sorted into squares: `area` of it, in stretches 100 units square, and `anywhere(likes, rand)` a likely point of it for one who likes that. */
+export function sorted(survey, box) {
   const ch = survey.chart, land = [], sand = [], sea = [];
   for (let y = box.minY + CELL / 2; y < box.maxY; y += CELL) for (let x = box.minX + CELL / 2; x < box.maxX; x += CELL) {
     const h = ch.at(x, y);
@@ -69,7 +70,7 @@ export function sorted(survey, box, rand) {
     if (survey.lie ? off < SAND + CELL / 2 : h < DRY + 0.03) sand.push(x, y);
   }
   const from = { shore: sand, sand, swim: sea };
-  const anywhere = (likes) => {
+  const anywhere = (likes, rand) => {
     const list = likes === 'water' && rand() < 0.4 ? sea : from[likes] ?? land, k = 2 * Math.floor((rand() * list.length) / 2);
     return list.length ? { x: list[k] + (rand() - 0.5) * CELL, y: list[k + 1] + (rand() - 0.5) * CELL } : null;
   };
@@ -110,10 +111,10 @@ export class Ashore {
       if (/^shoal/.test(survey.recipe.tag ?? '')) continue; // (no land to it)
       const box = { minX: Math.max(B.minX, -R - dx), minY: Math.max(B.minY, -R - dy), maxX: Math.min(B.maxX, R - dx), maxY: Math.min(B.maxY, R - dy) };
       if (box.maxX <= box.minX || box.maxY <= box.minY) continue;
-      const rand = streamOf(this.seed, `fauna:${survey.recipe.tag ?? 'main'}`), { area, anywhere } = sorted(survey, box, rand);
+      const streams = (name) => streamOf(this.seed, `fauna:${survey.recipe.tag ?? 'main'}:${name}`), { area, anywhere } = sorted(survey, box);
       if (area < ISLET) continue;
       const kinds = seenOn(homeOf(survey.recipe.look)).filter((k) => area > SMALL || KINDS[k].flies || !KINDS[k].land);
-      this.herds.push({ dx, dy, box, herd: new Herd(kinds, box, footing(survey, map, box), this.much, { rand, area, anywhere, least: this.least }) });
+      this.herds.push({ dx, dy, box, herd: new Herd(kinds, box, footing(survey, map, box), this.much, { rand: streams('about'), streams, area, anywhere, least: this.least }) });
       return;
     }
   }

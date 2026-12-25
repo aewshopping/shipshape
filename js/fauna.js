@@ -270,12 +270,28 @@ function panic(rows, mid, k) {
   for (const s of [-1, 1]) for (const [j, i] of k ? [[-1, 3], [0, 3], [1, 2]] : [[0, 3], [1, 2]]) put(face + j, mid + s * i);
   return out.map((r) => r.join(''));
 }
+/** Someone up to `n` pixels in the sea, with the water breaking round them. */
+function waded(rows, n, mid, k) {
+  const out = rows.slice(0, rows.length - n), foam = [...'.'.repeat(rows[0].length)];
+  for (let i = -3; i <= 3; i++) if (mid + i >= 0 && mid + i < foam.length) foam[mid + i] = (i + k) % 3 ? 'w' : 'v';
+  return [...out, foam.join('')];
+}
+/** The pictures of a bather out of the sea (`ashore`), by how deep they stand: `feet` on the sand, `shin` and `waist`, each standing, walking and in a fright; and `change`. */
+function bather({ ashore: { up, legs, flee }, mid, change }) {
+  const on = legs.map((l) => [...up, ...l]), run = flee ?? [panic(on[1], mid, 1), panic(on[2], mid, 0)], out = { change };
+  for (const [deep, n] of [['feet', 0], ['shin', 1], ['waist', 4]]) {
+    const at = (rows, k) => (n ? waded(pad(rows), n, mid, k) : rows);
+    Object.assign(out, { [`${deep}Stand`]: [at(on[0], 0)], [`${deep}Walk`]: [at(on[1], 0), at(on[2], 1)], [`${deep}Flee`]: run.map(at) });
+  }
+  return out;
+}
 /** Every picture of a kind, by what it's about: `stand`, `walk`, `act`, `rest`, `fly`, `flee`, and for one who's dropped what they had, `bare`: each a list of rows. */
 export function framesOf(kind) {
-  const { up, legs, act, rest, fly, swim, flee, mid, sheds, prop, drop } = KINDS[kind];
+  const { up, legs, act, rest, fly, swim, flee, mid, sheds, prop, drop, ashore } = KINDS[kind];
   const whole = legs.map((l) => [...up, ...l]), bare = whole.map((r) => without(r, sheds));
+  const wet = ashore && bather(KINDS[kind]);
   return {
-    stand: [whole[0]], walk: swim ?? [whole[1], whole[2]], act, rest, ...(fly && { fly }),
+    ...wet, stand: [whole[0]], walk: swim ?? [whole[1], whole[2]], act, rest, ...(fly && { fly }),
     ...(flee ? { flee } : mid && { flee: [panic(bare[1], mid, 1), panic(bare[2], mid, 0)] }),
     ...(sheds && { bare }), ...(prop && { prop: [prop] }), ...(drop && { drop: [drop] }),
   };
@@ -321,11 +337,11 @@ function bakeFauna() {
       }
       return;
     }
-    // Every picture's middle is the standing one's, but what's no part of it: a parasol, or a basket on the ground.
+    // Every picture's middle is the standing one's, but what's no part of it: a towel, or a basket on the ground.
     const mid = what === 'prop' || what === 'drop' ? w / 2 : pad(b.up)[0].length / 2, flip = full.map((r) => [...r].reverse().join(''));
     [[full, mid], [flip, w - mid]].forEach(([r, m], way) => {
       add(`${kind} ${what} ${f} ${way}`, r, b.ink, m);
-      if (b.afloat) return;
+      if ((b.afloat && !what.startsWith('feet')) || (what === 'prop' && b.flat)) return; // (nothing to cast one, in the water or flat on the sand)
       // Its shadow is its own shape lying on the ground away from the sun: half as tall, and leaning.
       const lies = [];
       for (let j = 0; j < r.length; j += 2) lies.push('.'.repeat(Math.round(j * 0.35)) + r[r.length - 1 - j]);
@@ -365,8 +381,9 @@ export function shadeBeast(ctx, { kind, what = 'stand', f = 0, way = 0 }, x, y, 
 const SPELL = { stand: [1.5, 5], walk: [2.5, 7], act: [4, 11], rest: [9, 24], fly: [6, 16], flee: [3, 5.5] };
 const STEP = 0.55;           // how far a leg's length carries it: steps a second for each unit a second, over the root of its size...
 const QUICKEST = { walk: 2, flee: 3 }; // ...but never more pairs of steps a second than the eye can follow
-/** How many flocks of each kind there are to a stretch of land 100 units square, by the map's Fauna, none to lots. */
-export const FLOCKS = [0, 0.35, 0.7, 1.2, 1.8];
+/** How many flocks, of all kinds together, there are to a stretch of land 100 units square, by the map's Fauna, none to lots. */
+export const FLOCKS = [0, 3, 5, 7.5, 10.5];
+const APART = 7;             // places tried for each flock, the one furthest from the rest taken, so they lie all along the shore and not in a heap
 const WARY = [14, 26];       // seconds after a fright before one goes back the way it came
 const FAST = [6, 13];        // the slowest and the fastest any runs from a gun, units a second...
 const PANIC = 2.6;           // ...at this many times its walk
@@ -374,18 +391,25 @@ const EAR = 0.7;             // seconds: the longest any takes to start up at th
 const UNSEEN = 0.4;          // seconds between looks at one nobody can see
 const pick = ([a, b], r) => a + (b - a) * r;
 const SEAT = { land: ['land', 'shore'], shore: ['shore', 'land'], sand: ['shore'], water: ['water', 'wade', 'swim'], swim: ['swim'], ground: ['land'] };
+const BEACH = ['shore', 'wet']; // where a frightened bather runs about
+const DEEP = { wade: 'waist', edge: 'shin' }; // how a bather on their feet stands, by the ground
+/** Units a second a bather in a fright makes through each kind of water, and over the sand. */
+const DASH = { swim: 6, wade: 3.2, edge: 5 };
+const LEG = [0.8, 2.2];      // seconds a bather runs one way before they think better of it
+const ROAM = 13;             // units they keep within, of where they came out or where their towel is
+const CHANGE = 0.55;         // seconds finding their feet, or getting back on the board
 
 /**
  * All that go about on a piece of land, each going its own way. `ground(x, y)` says what lies at a point: 'land', 'shore' (the sand), 'water' (a pool
  * or creek), 'wade' and 'swim' (the sea's shallows, to a bird's knee and to a bather's neck, where no ship can come) or null where none may stand. `box` is the land they keep to and `area` how
- * much of it there is, in stretches 100 units square; `anywhere(likes)` a likely point of it for one who likes that, where the box is mostly sea or back country; `least` the fewest flocks of each kind. They keep near where their flock began, and take no notice of one another.
+ * much of it there is, in stretches 100 units square; `anywhere(likes)` a likely point of it for one who likes that, where the box is mostly sea or back country; `least` the fewest flocks of each kind; `streams(name)` a run of random numbers by its name. They keep near where their flock began, and take no notice of one another.
  */
 export class Herd {
   #stocking;
 
-  constructor(kinds, box, ground, much, { rand = Math.random, area = ((box.maxX - box.minX) * (box.maxY - box.minY)) / 1e4, anywhere = null, least = 0 } = {}) {
+  constructor(kinds, box, ground, much, { rand = Math.random, area = ((box.maxX - box.minX) * (box.maxY - box.minY)) / 1e4, anywhere = null, least = 0, streams = () => rand } = {}) {
     Object.assign(this, { ground, rand, box, anywhere, all: [] });
-    this.#stocking = this.#stock(kinds, area, much, least);
+    this.#stocking = this.#stock(kinds, area, much, least, streams);
   }
 
   /** Put them ashore, for up to `ms` milliseconds; true once they're all there. */
@@ -398,35 +422,49 @@ export class Herd {
     return true;
   }
 
-  /** Each flock of each kind, one at a time. */
-  *#stock(kinds, area, much, least) {
-    const { rand } = this;
-    if (much) for (const kind of kinds) {
-      const b = KINDS[kind], want = area * FLOCKS[much] * (b.rare ?? 1), flocks = Math.max(least, Math.floor(want + rand()));
-      for (let k = 0; k < flocks; k++) {
-        const flock = b.by && this.all.filter((a) => a.kind === b.by), beside = flock?.length ? flock[Math.floor(rand() * flock.length)].home : null;
-        const home = (beside && this.#spot({ minX: beside.x - 12, maxX: beside.x + 12, minY: beside.y - 8, maxY: beside.y + 8 }, b.likes)) ?? this.#spot(this.box, b.likes);
+  /**
+   * Each flock, one at a time, the kinds taking turns (the `rare` ones seldom). Each draws from a run of numbers of its own, and
+   * the more Fauna the further down the same list it goes: so a map with fewer has the very same flocks, only not so many.
+   */
+  *#stock(kinds, area, much, least, streams) {
+    if (!much || !kinds.length) return;
+    const deal = streams('deal'), homes = [], due = kinds.map((k) => ({ kind: k, rare: KINDS[k].rare ?? 1, owed: deal() * 0.9 })), all = Math.max(1, Math.round(area * FLOCKS[much]));
+    const order = Array.from({ length: least }, () => kinds).flat();
+    while (order.length < all) {
+      for (const d of due) d.owed += d.rare;
+      const next = due.reduce((a, b) => (b.owed > a.owed ? b : a));
+      next.owed -= due.reduce((n, d) => n + d.rare, 0);
+      order.push(next.kind);
+    }
+    for (const [k, kind] of order.entries()) {
+      const b = KINDS[kind], rand = streams(`flock${k}`), herd = b.by && this.all.filter((a) => a.kind === b.by), beside = herd?.length ? herd[Math.floor(rand() * herd.length)].home : null;
+      let home = beside && this.#spot({ minX: beside.x - 12, maxX: beside.x + 12, minY: beside.y - 8, maxY: beside.y + 8 }, b.likes, rand), far = -1;
+      for (let c = home ? APART : 0; c < APART; c++) {
+        const at = this.#spot(this.box, b.likes, rand), off = at ? Math.min(1e9, ...homes.map((h) => (h.x - at.x) ** 2 + (h.y - at.y) ** 2)) : -1;
+        if (off > far && (!b.afloat || this.#landfall(at))) { far = off; home = at; } // (bathers only off a beach they can run for)
         yield;
-        if (!home) continue;
-        const n = Math.max(1, Math.round(pick(b.flock, rand()) * (much < 2 ? 0.6 : 1)));
-        for (let i = 0; i < n; i++) {
-          const wide = 4 + n * 1.4, p = (i && this.#spot({ minX: home.x - wide, maxX: home.x + wide, minY: home.y - wide * 0.7, maxY: home.y + wide * 0.7 }, b.likes)) || home;
-          const a = { kind, home: b.keeps ? p : home, x: p.x, y: p.y, dir: b.keeps || rand() < 0.5 ? 1 : -1, what: 'stand', t: rand() * 4, clock: rand() * 9, high: 0, angle: rand() * TAU, wary: 0, owed: rand() * UNSEEN };
-          this.all.push(a);
-          this.#next(a);
-          a.t *= rand();
-        }
+      }
+      yield;
+      if (!home) continue;
+      homes.push(home);
+      const n = Math.max(1, Math.round(pick(b.flock, rand()) * (much < 2 ? 0.6 : 1)));
+      for (let i = 0; i < n; i++) {
+        const wide = 4 + n * 1.4, near = i && this.#spot({ minX: home.x - wide, maxX: home.x + wide, minY: home.y - wide * 0.7, maxY: home.y + wide * 0.7 }, b.likes, rand), p = near && (!b.afloat || this.#landfall(near)) ? near : home;
+        const a = { kind, home: b.keeps ? p : home, x: p.x, y: p.y, dir: b.keeps || rand() < 0.5 ? 1 : -1, what: 'stand', t: 0, clock: rand() * 9, high: 0, angle: rand() * TAU, wary: 0, owed: rand() * UNSEEN };
+        this.all.push(a);
+        this.#next(a);
+        a.t *= this.rand();
       }
     }
   }
 
   /** Whether one may stand at a point. */
-  #may(likes, x, y) { return SEAT[likes].includes(this.ground(x, y)); }
+  #may(likes, x, y, about = false) { return (about ? BEACH : SEAT[likes]).includes(this.ground(x, y)); }
 
   /** Somewhere in a box it may stand, in a few tries, on the ground it likes best if it can; or null. */
-  #spot(box, likes) {
+  #spot(box, likes, rand = this.rand) {
     for (let k = 0; k < 90; k++) {
-      const at = box === this.box && this.anywhere?.(likes), x = at ? at.x : pick([box.minX, box.maxX], this.rand()), y = at ? at.y : pick([box.minY, box.maxY], this.rand()), g = this.ground(x, y);
+      const at = box === this.box && this.anywhere?.(likes, rand), x = at ? at.x : pick([box.minX, box.maxX], rand()), y = at ? at.y : pick([box.minY, box.maxY], rand()), g = this.ground(x, y);
       if (k < 60 ? g === SEAT[likes][0] || (likes === 'water' && g === 'wade') : SEAT[likes].includes(g)) return { x, y };
     }
     return null;
@@ -435,8 +473,8 @@ export class Herd {
   /** What it does next. */
   #next(a) {
     const b = KINDS[a.kind], r = this.rand(), lazy = b.lazy ?? 0.15;
-    if (a.left || (b.keeps && Math.hypot(a.x - a.home.x, a.y - a.home.y) > 0.5)) { // back for what it dropped, or to its towel, once all's quiet
-      if (a.wary > 0) this.#go(a, 'stand'); else this.#go(a, 'back');
+    if (a.left || a.landed || (b.keeps && Math.hypot(a.x - a.home.x, a.y - a.home.y) > 0.5)) { // back for what it dropped, to its towel or into the sea, once all's quiet
+      if (a.wary > 0) this.#go(a, 'stand'); else { a.path = a.landed ? [a.landed, a.home] : [a.left ?? a.home]; this.#go(a, 'back'); }
     } else if (b.keeps) this.#go(a, r < lazy ? 'rest' : r < 0.9 ? 'act' : 'stand');
     else if (b.flies && (a.what === 'fly' ? this.rand() < b.aloft : this.rand() < b.aloft * 0.6)) this.#go(a, 'fly');
     else if (a.what === 'fly') this.#go(a, 'land');
@@ -449,6 +487,7 @@ export class Herd {
   #go(a, what) {
     const b = KINDS[a.kind];
     a.what = what;
+    if (what === 'act' && b.plays) a.clock = 0;
     a.t = pick(SPELL[what] ?? [30, 30], this.rand());
     if (what === 'fly') { const at = a.wary > 0 && a.away ? a.away : a.home; a.to ??= { x: at.x + (this.rand() - 0.5) * 60, y: at.y + (this.rand() - 0.5) * 44 }; }
     if (what === 'land') a.to = this.#spot({ minX: a.home.x - 14, maxX: a.home.x + 14, minY: a.home.y - 9, maxY: a.home.y + 9 }, b.likes) ?? { ...a.home };
@@ -478,7 +517,7 @@ export class Herd {
   startle(x, y, reach) {
     for (const a of this.all) {
       if (a.fright || Math.abs(a.x - x) > reach || Math.abs(a.y - y) > reach || Math.hypot(a.x - x, a.y - y) > reach) continue;
-      if (a.what === 'flee' && a.t > 1.5) continue; // (running already)
+      if (a.what === 'ashore' || (a.what === 'flee' && a.t > 1.5)) continue; // (running already)
       a.fright = { x, y, in: this.rand() * EAR };
     }
   }
@@ -488,6 +527,16 @@ export class Herd {
     const b = KINDS[a.kind], far = Math.hypot(a.x - x, a.y - y) || 1, ux = (a.x - x) / far, uy = (a.y - y) / far;
     a.wary = pick(WARY, this.rand());
     a.from = { x, y };
+    if (b.about) { // bathers lose their heads: they run about the sand for a while, and those in the sea make for it first
+      a.panic = pick(b.about, this.rand());
+      a.wary = a.panic + pick([2, 5], this.rand());
+      if (b.afloat) {
+        const to = BEACH.includes(a.wet) ? null : this.#landfall(a);
+        if (to) { a.landed = to; a.path = [to]; this.#go(a, 'ashore'); return; }
+        if (a.landed) { this.#scamper(a); return; }
+        a.panic = 0; // (nowhere to come out: away through the water)
+      }
+    }
     if (b.flies) {
       a.away = { x: a.x + ux * 60, y: a.y + uy * 60 };
       if (a.what !== 'fly') a.angle = Math.atan2(uy, ux) + (this.rand() - 0.5);
@@ -512,6 +561,35 @@ export class Herd {
     this.#go(a, 'stand');
   }
 
+  /** The nearest sand a bather can come out on, straight from where they are; or null. */
+  #landfall(a) {
+    let best = null, near = 90;
+    for (let k = 0; k < 32; k++) {
+      const c = Math.cos((k / 32) * TAU), s = Math.sin((k / 32) * TAU);
+      for (let r = 1; r < near; r += 1) {
+        const g = this.ground(a.x + c * r, a.y + s * r);
+        if (!g || g === 'land' || g === 'water') break;
+        if (g !== 'shore') continue;
+        const up = r + 3, on = this.ground(a.x + c * up, a.y + s * up) === 'shore' ? up : r + 0.5;
+        near = r; best = { x: a.x + c * on, y: a.y + s * on };
+      }
+    }
+    return best;
+  }
+
+  /** Off across the sand, any way at all, but never far from where they came out or left their things. */
+  #scamper(a) {
+    const at = a.landed ?? a.home, stray = Math.hypot(a.x - at.x, a.y - at.y) > ROAM;
+    for (let k = 0; k < 14; k++) {
+      const right = stray && k < 5 ? at.x > a.x : this.rand() < 0.35 ? a.dir > 0 : a.dir < 0, slope = stray && k < 5 ? Math.max(-1.2, Math.min(1.2, (at.y - a.y) / (Math.abs(at.x - a.x) + 0.1))) : (this.rand() - 0.5) * 2.2;
+      this.#head(a, right ? 1 : -1, slope);
+      if (!BEACH.includes(this.ground(a.x + a.vx * 2.5, a.y + a.vy * 2.5))) continue;
+      a.what = 'flee'; a.t = pick(LEG, this.rand());
+      return;
+    }
+    a.what = 'stand'; a.t = 0.4;
+  }
+
   /** On by `dt` seconds. Those out of `sight(a)` are looked at only now and then, and moved on by all the time that's gone. */
   step(dt, sight = null) {
     for (const a of this.all) {
@@ -527,15 +605,28 @@ export class Herd {
     a.clock += dt; a.t -= dt;
     if (a.wary > 0) a.wary -= dt;
     if (a.fright && (a.fright.in -= dt) <= 0) { const f = a.fright; a.fright = null; this.#bolt(a, f); }
-    if (a.what === 'walk' || a.what === 'flee' || a.what === 'back') {
-      const v = this.#speed(a) * dt;
-      if (a.what === 'back') {
-        const to = a.left ?? a.home, dx = to.x - a.x, dy = to.y - a.y, far = Math.hypot(dx, dy);
-        if (far <= v + 0.2) { a.x = to.x; a.y = to.y; a.left = null; a.t = 0; if (b.keeps) a.dir = 1; }
-        else { if (Math.abs(dx) > 0.3) a.dir = dx > 0 ? 1 : -1; a.x += (dx / far) * v; a.y += (dy / far) * v; a.t = 9; } // (by the way it went, near enough)
+    if (a.panic > 0) a.panic -= dt;
+    if (b.afloat) {
+      const wet = this.ground(a.x, a.y) ?? a.wet ?? 'swim', deep = (g) => g === 'swim';
+      if (a.wet && deep(wet) !== deep(a.wet)) a.hold = CHANGE;
+      a.wet = wet;
+      if (a.hold > 0) { a.hold -= dt; a.t += dt; return; }
+    }
+    if (a.what === 'walk' || a.what === 'flee' || a.what === 'back' || a.what === 'ashore') {
+      const v = this.#speed(a) * dt, about = a.panic > 0;
+      if (a.what === 'back' || a.what === 'ashore') {
+        const to = a.path[0], dx = to.x - a.x, dy = to.y - a.y, far = Math.hypot(dx, dy);
+        a.t = 9;
+        if (far > v + 0.2) { if (Math.abs(dx) > 0.3) a.dir = dx > 0 ? 1 : -1; a.x += (dx / far) * v; a.y += (dy / far) * v; } // (by the way it went, near enough)
+        else {
+          a.x = to.x; a.y = to.y; a.path.shift();
+          if (a.what === 'ashore') this.#scamper(a);
+          else if (!a.path.length) { a.left = null; a.landed = null; a.t = 0; if (b.keeps) a.dir = 1; }
+        }
       } else {
         const x = a.x + a.vx * v, y = a.y + a.vy * v;
-        if (this.#may(b.likes, x, y) && this.#may(b.likes, x + a.vx * 1.2, y + a.vy * 1.2)) { a.x = x; a.y = y; }
+        if (this.#may(b.likes, x, y, about) && this.#may(b.likes, x + a.vx * 1.2, y + a.vy * 1.2, about)) { a.x = x; a.y = y; }
+        else if (about) this.#scamper(a);
         else if (a.what === 'walk' || a.t < 0.6) a.t = 0;
         else { // Brought up short as it runs: aside, by whichever open way takes it furthest from the sound.
           const was = Math.atan2(a.vy, a.vx);
@@ -560,7 +651,7 @@ export class Herd {
       if (far < (a.what === 'land' ? 0.7 + b.flies * 0.3 * dt : 6)) { if (a.what === 'land') { a.x = a.to.x; a.y = a.to.y; a.t = 0; a.high = 0; } a.to = null; if (a.what === 'fly' && a.t > 0) { const t = a.t; this.#go(a, 'fly'); a.t = t; } }
       if (a.what === 'land' && a.t > 0) return;
     }
-    if (a.t <= 0) { if (a.what !== 'land') a.to = null; if (a.what === 'land' && a.high > 0) { a.t = 30; return; } if (a.what === 'flee') this.#go(a, 'stand'); else this.#next(a); }
+    if (a.t <= 0) { if (a.what !== 'land') a.to = null; if (a.what === 'land' && a.high > 0) { a.t = 30; return; } if (a.what === 'flee' && a.panic > 0) this.#scamper(a); else if (a.what === 'flee') this.#go(a, 'stand'); else this.#next(a); }
   }
 
   /** How fast it goes on foot, units a second. */
@@ -568,11 +659,13 @@ export class Herd {
 }
 
 /** How fast one goes on foot at what it's about, units a second. */
-function speedOf({ kind, what }) {
+function speedOf({ kind, what, wet }) {
   const b = KINDS[kind];
-  return what === 'flee' ? b.bolts ?? Math.max(FAST[0], Math.min(FAST[1], b.pace * PANIC)) : b.pace;
+  if (b.afloat && DASH[wet] && (what === 'flee' || what === 'ashore')) return DASH[wet];
+  return what === 'flee' || what === 'ashore' ? b.bolts ?? Math.max(FAST[0], Math.min(FAST[1], b.pace * PANIC)) : b.pace;
 }
 
+const MOVING = new Set(['walk', 'flee', 'back', 'ashore']);
 /** Which of its pictures one shows now (`drawBeast`). */
 export function poseOf(a) {
   const b = KINDS[a.kind], { kind } = a, way = a.dir > 0 ? 0 : 1;
@@ -581,8 +674,12 @@ export function poseOf(a) {
     const flap = !big || a.what === 'land' || a.wary > 0 || a.clock % 7 < 1.6; // (a soarer beats its wings only now and then, unless it's afraid)
     return { kind, what: 'fly', f: flap ? [0, 1, 2, 1][Math.floor(beat) % 4] : 0, way: q };
   }
-  if (a.what === 'walk' || a.what === 'flee' || a.what === 'back') {
-    const fleeing = a.what === 'flee', size = 6 / Math.sqrt(b.up[0].length * (b.up.length + 2)), beat = Math.floor(a.clock * Math.min(QUICKEST[a.what] ?? QUICKEST.walk, speedOf(a) * STEP * size) * 4);
+  if (a.hold > 0) return { kind, what: 'change', f: 0, way };
+  const afoot = b.afloat && a.wet && a.wet !== 'swim';
+  if (afoot && !MOVING.has(a.what)) return { kind, what: `${DEEP[a.wet] ?? 'feet'}Stand`, f: 0, way };
+  if (MOVING.has(a.what)) {
+    const fleeing = a.what === 'flee' || a.what === 'ashore', size = 6 / Math.sqrt(b.up[0].length * (b.up.length + 2)), beat = Math.floor(a.clock * Math.min(fleeing ? QUICKEST.flee : QUICKEST.walk, speedOf(a) * STEP * size) * 4);
+    if (afoot) return { kind, what: `${DEEP[a.wet] ?? 'feet'}${fleeing ? 'Flee' : 'Walk'}`, f: (beat >> 1) % 2, way };
     if (b.swim) return { kind, what: fleeing ? 'flee' : 'walk', f: (beat >> 1) % 2, way };
     if (fleeing && b.mid) return { kind, what: 'flee', f: (beat >> 1) % 2, way };
     // Each step, and its legs together between; a hare is off the ground at every bound.
@@ -594,7 +691,7 @@ export function poseOf(a) {
   return a.left && a.what === 'stand' ? { kind, what: 'bare', f: 0, way } : { kind, what: a.what, f: 0, way };
 }
 
-/** What stands or lies by one that's no part of it: { pose, x, y }, a list; its parasol or castle, and what it dropped as it ran. */
+/** What stands or lies by one that's no part of it: { pose, x, y }, a list; its towel or castle, and what it dropped as it ran. */
 export function thingsOf(a) {
   const b = KINDS[a.kind], out = [];
   if (b.prop) out.push({ pose: { kind: a.kind, what: 'prop' }, x: a.home.x + b.aside / ART_UNIT, y: a.home.y + (b.aside < 0 ? 1 / ART_UNIT : 0), under: b.aside < 0 });

@@ -8,14 +8,14 @@ import { bakeCrew, drawMan } from '../js/crewArt.js';
 import { DAY } from '../js/palette.js';
 bakeCrew();
 const q = new URLSearchParams(location.search), GROUND = { jungle: DAY.turf[3], desert: DAY.desert[3], limestone: DAY.garrigue[2], aegean: DAY.straw[2], olives: DAY.meadow[2], marsh: DAY.meadow[2] };
-const lands = q.get('of') ? [q.get('of')] : Object.keys(FAUNA), cv = document.getElementById('cv'), d = +(q.get('d') ?? 8), H = 15 * d;
+const lands = q.get('of') ? [q.get('of')] : Object.keys(FAUNA), cv = document.getElementById('cv'), d = +(q.get('d') ?? 8), H = 17 * d;
 // (people of the shore only once, unless one land's asked for)
 const kindsOf = (land) => seenOn(land).filter((k) => lands.length === 1 || land === 'jungle' || KINDS[k].land);
-cv.width = 1500; cv.height = lands.reduce((n, l) => n + kindsOf(l).length, 0) * H;
+cv.width = 2500; cv.height = lands.reduce((n, l) => n + kindsOf(l).length, 0) * H;
 const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
 let y = 0;
 for (const land of lands) for (const kind of kindsOf(land)) {
-  ctx.fillStyle = GROUND[land]; ctx.fillRect(0, y, 1500, H);
+  ctx.fillStyle = GROUND[land]; ctx.fillRect(0, y, cv.width, H);
   drawMan(ctx, { team: 'player', id: 3 }, 6 * d, y + H - 2 * d, d, 'front', 'stand');
   let x = 11 * d;
   for (const [what, fs] of Object.entries(framesOf(kind))) fs.forEach((r, f) => {

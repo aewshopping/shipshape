@@ -1,4 +1,4 @@
-// The people ashore, for the look of it: two of each kind of land at their work, and everywhere a few bathers who have no business
+// The people ashore, for the look of it: one or two of each kind of land at their work, and everywhere a few bathers who have no business
 // so near a battle. They're of a piece with the beasts (fauna.js), drawn the same way to the same scale, and as heedless of the
 // ships, until a gun goes off near by: then they throw up their arms and run, leaving what they had where they dropped it, and
 // come back for it when all's quiet.
@@ -8,22 +8,18 @@
 //   mid       the column of the picture their body stands on
 //   sheds     the letters of what they drop as they run, and `drop` how it lies where it fell
 //   by        whose flock they mind, if there's one about: they begin beside it
-//   keeps     they keep to the one spot, where their `prop` stands: a parasol and towel, or a sandcastle, `aside` pixels off
+//   keeps     they keep to the one spot, where their `prop` stands: a towel (`flat`), or a sandcastle, `aside` pixels off
+//   about     how long they run about the sand in a fright, seconds, before they pluck up the courage to go back
 //   swim      two pictures or more of making way through the water, whole, for one who's in it; and `flee`, in a hurry
+//   ashore    a bather out of the sea, on their feet: standing, two steps, and the two of a run (their arms go up by themselves if it has none);
+//             wading, up to the waist or the shins, is worked out from these
+//   change    getting out of their depth or back into it: finding their feet, or on or off a board
 
 /** Legs that walk, for a man in breeches: standing, and his two steps. `l` pads them out to his picture. */
 const legs = (l, t = 't', k = 'k') => [[`..${t}${t}...`, `..${t}${t}...`, `..${k}${k}...`], [`..${t}${t}...`, `.${t}..${t}..`, `.${k}..${k}..`], [`..${t}${t}...`, `..${t}.${t}..`, `..${k}.${k}..`]].map((rows) => rows.map((r) => l + r));
 
 export const FOLK = {
   // ------------------------------------------------------------ the tropics
-  fisher: {
-    name: 'Fisherman', land: 'tropic', size: '1.7 metres tall', does: 'casts his net', pace: 2.4, flock: [1, 1], rare: 0.2, likes: 'shore', beat: 1.2, plays: [0, 0, 0, 1, 1], mid: 3,
-    ink: { h: ['wheat', 3], a: ['hair', 0], f: ['skin', 1], s: ['skin', 1], t: ['canvas', 2], k: ['skin', 0], n: ['foam', 1], r: ['red', 2] },
-    up: ['.hhhhh.', '..aff..', '..sss..', '..sfs..', '..rrr..'],
-    legs: legs(''),
-    act: [['.hhhhh.....', '..aff......', 'n.sss......', 'nnfss......', 'nnrrr......', '..tt.......', '.t..t......', '.k..k......'], ['.hhhhh..n..', '..aff.n.n.n', '..sssf.n.n.', '..sss.n.n.n', '..rrr..n.n.', '..tt....n..', '.t..t......', '.k..k......']],
-    rest: [['.hhhhh.', '..aff..', '..sss..', '..ssf..', '..tttt.', '.....k.']],
-  },
   gatherer: {
     name: 'Fruit gatherer', land: 'tropic', size: '1.6 metres tall', does: 'fills her basket', pace: 2, flock: [1, 1], rare: 0.2, likes: 'ground', beat: 1, mid: 3, sheds: 'ogb', drop: ['..o..', 'gbbo.', '.bb.o'],
     ink: { o: ['fire', 1], g: ['turf', 5], b: ['wood', 3], a: ['hair', 0], f: ['skin', 1], s: ['gold', 2], r: ['red', 2], k: ['skin', 0] },
@@ -51,20 +47,16 @@ export const FOLK = {
   },
   // ------------------------------------------------------------ limestone and pines
   goatherd: {
-    name: 'Goatherd', land: 'limestone', size: '1.7 metres tall', does: 'plays his pipe', pace: 2.4, flock: [1, 1], rare: 0.2, by: 'goat', likes: 'ground', lazy: 0.3, beat: 2, mid: 3, sheds: 'p', drop: ['pppppp'],
-    ink: { h: ['wood', 1], a: ['hair', 0], f: ['skin', 3], s: ['canvas', 3], v: ['wood', 2], r: ['red', 2], t: ['wood', 1], k: ['ink', 0], p: ['wood', 3], w: ['white', 4] },
-    up: ['.hhhhhp', '..affpp', '..vsv.p', '..vsvfp', '..rrr.p'],
+    name: 'Goatherd', land: 'limestone', size: '1.7 metres tall', does: 'plays his pipe and dances to it', pace: 2.4, flock: [1, 1], rare: 0.2, by: 'goat', likes: 'ground', lazy: 0.3, beat: 4, plays: [1, 0, 2, 0, 1, 0, 2, 3], mid: 3, sheds: 'p', drop: ['pppppp'],
+    ink: { H: ['green', 0], q: ['red', 2], h: ['green', 0], e: ['white', 5], a: ['hair', 0], f: ['skin', 3], s: ['canvas', 3], v: ['wood', 2], r: ['red', 2], t: ['wood', 1], k: ['ink', 0], p: ['wood', 3], w: ['white', 4] },
+    up: ['..HHe..', '..qqq.p', '.hhhhhp', '..affpp', '..vsv.p', '..vsvfp', '..rrr.p'],
     legs: [['..tt..p', '..ww..p', '..kk..p'], ['..tt..p', '.w..w.p', '.k..k.p'], ['..tt..p', '..w.w.p', '..k.k.p']],
-    act: [['.hhhhh.', '..aff..', '..vsvfp', '..vss..', '..rrr..', '..tt...', '..ww...', '..kk...'], ['.hhhhh.', '..affp.', '..vsvfp', '..vss..', '..rrr..', '..tt...', '.w.w...', '.k.k...']],
-    rest: [['.hhhhh.', '..aff..', '..vsv..', '..vsf..', '..tttw.', '.....k.']],
-  },
-  woodcutter: {
-    name: 'Woodcutter', land: 'limestone', size: '1.7 metres tall', does: 'splits a log', pace: 2.4, flock: [1, 1], rare: 0.2, likes: 'ground', beat: 1.6, plays: [0, 0, 1], mid: 4, sheds: 'ip', drop: ['ii....', 'ipppp.'],
-    ink: { h: ['green', 0], a: ['hair', 1], f: ['skin', 3], s: ['blue', 3], t: ['wood', 1], k: ['ink', 0], p: ['wood', 4], i: ['iron', 4] },
-    up: ['...hhh..', '.i.aff..', '.ipsss..', '...psf..', '...sss..'],
-    legs: legs('.'),
-    act: [['ii.hhh...', '.p.aff...', '..pfsf...', '...sss...', '...sss...', '...tt..pp', '..t..t.pp', '..k..k.pp'], ['...hhh...', '...aff...', '...sss...', '...ssffp.', '...sss.ii', '...tt..pp', '..t..t.pp', '..k..k.pp']],
-    rest: [['...hhh..', '...aff..', '...sss..', '...ssf..', '...tttt.', '......k.']],
+    act: [
+      ['..HHe..', '..qqq..', '.hhhhh.', '..affp.', '..vsvfp', '..vss..', '..rrr..', '..tt...', '..ww...', '..kk...'],
+      ['..HHe..', '..qqq..', '.hhhhh.', '..aff..', '..vsvfp', '..vss.p', '..rrr..', '..ttt..', '..w.wk.', '..k....'],
+      ['..HHe..', '..qqq..', '.hhhhh.', '..aff..', '..vsvfp', '..vss.p', '..rrr..', '..tt...', 'kww.w..', '....k..'],
+      ['..HHe..', '..qqq..', '.hhhhh.', '..affp.', '..vsvfp', '..vss..', '..rrr..', '..ttt..', '.w...w.', 'k.....k', '.......']],
+    rest: [['..HHe..', '..qqq..', '.hhhhh.', '..aff..', '..vsv..', '..vsf..', '..tttw.', '.....k.']],
   },
   // ------------------------------------------------------------ the dry Aegean
   shepherd: {
@@ -92,22 +84,18 @@ export const FOLK = {
     act: [['ii.......', 'iphhhhh..', '..paff...', '..fsfs...', '...sss...', '...vvv...', '...tt....', '..t..t...', '..k..k...'], ['.........', '..hhhhh..', '...aff...', '...sss...', '...ssffp.', '...vvv..p', '...tt...i', '..t..t.ii', '..k..k...']],
     rest: [['..hhhhh.', '...aff..', '...sss..', '...ssf..', '...tttt.', '......k.']],
   },
-  picker: {
-    name: 'Olive picker', land: 'olives', size: '1.6 metres tall', does: 'beats down the olives with a pole', pace: 2, flock: [1, 2], rare: 0.2, likes: 'ground', beat: 2, mid: 3, sheds: 'bo', drop: ['.o..o', 'obbo.', '.bb.o'],
-    ink: { h: ['white', 5], f: ['skin', 3], s: ['white', 4], r: ['red', 2], q: ['red', 1], b: ['wood', 3], o: ['ink', 1], p: ['wood', 3], k: ['wood', 0] },
-    up: ['..hhh..', '..hff..', '..sss..', '..ssfo.', '..rrbbb', '..rrrb.'],
-    legs: [['.rqrr..', '..kk...'], ['.rqrr..', '.k..k..'], ['.rqrr..', '..k.k..']],
-    act: [['......p..', '......p..', '..hhhp...', '..hffp...', '..ssf....', '..sfs....', '..rrr....', '..rrr....', '.rqrr..o.', '..kk..bbb'], ['........p', '.......p.', '..hhh.p..', '..hffp...', '..ssf....', '..sfs....', '..rrr....', '..rrr....', '.rqrr..o.', '..kk..bbb']],
-    rest: [['..hhh....', '..hff....', '..sss....', '..ssf..o.', '..rrrrbbb', '.rrqrrkbb']],
-  },
   // ------------------------------------------------------------ the marsh
   rider: {
-    name: 'Mounted herdsman', land: 'marsh', size: '1.4 metres at the horse’s shoulder', does: 'raises his hat', pace: 4, flock: [1, 1], rare: 0.2, by: 'buffalo', likes: 'ground', beat: 0.7,
-    ink: { a: ['white', 4], b: ['white', 2], c: ['white', 5], m: ['white', 3], k: ['iron', 1], h: ['ink', 0], f: ['skin', 3], s: ['blue', 2], t: ['wood', 1], p: ['wood', 4], i: ['iron', 4] },
-    up: ['.........i...', '....hhh.p....', '....hff.p....', '....sss.pma..', '....ssffmcaa.', '....sssmca.k.', '.ccctttmca...', 'mcaaatcca....', 'm.aaakab.....'],
+    name: 'Mounted herdsman', land: 'marsh', size: '1.4 metres at the horse’s shoulder', does: 'doffs his hat with a bow', pace: 4, flock: [1, 1], rare: 0.2, by: 'buffalo', likes: 'ground', beat: 4, plays: [0, 0, 1, 2, 2, 3, 3, 3, 3, 2, 1, 0, 0, 0, 0],
+    ink: { a: ['white', 4], b: ['white', 2], c: ['white', 5], m: ['white', 3], k: ['iron', 1], h: ['hair', 0], H: ['wheat', 3], q: ['red', 2], f: ['skin', 3], s: ['blue', 2], t: ['wood', 1], p: ['wood', 4], i: ['iron', 4] },
+    up: ['....HHH..i...', '....qqq.p....', '...HHHHHp....', '....hff.p....', '....sss.pma..', '....ssffmcaa.', '....sssmca.k.', '.ccctttmca...', 'mcaaatcca....', 'm.aaakab.....'],
     legs: [['m.ab..ab.....', '..ab..ab.....', '..kk..kk.....'], ['m.ab..ab.....', '.a..ba..b....', '.k..kk...k...'], ['m.ab..ab.....', '...ab.ab.....', '..k.k.kk.....']],
-    act: [['....hhhf......', '....hff.......', '....sss..ma...', '....sssfmcaa..', '....sssmca.k..', '.ccctttmca....', 'mcaaatcca.....', 'm.aaakab......', 'm.ab..ab......', '..ab..ab......', '..kk..kk......'], ['.......hh.....', '....hhfh......', '....hff.......', '....sss..ma...', '....sssfmcaa..', '....sssmca.k..', '.ccctttmca....', 'mcaaatcca.....', 'm.aaakab......', '.mab..ab......', '..ab..ab......', '..kk..kk......']],
-    rest: [['....hhh.p....', '....hff.p....', '....sss.p....', '....ssffp....', '....sss.p.m..', '.ccctttcmcaa.', 'mcaaatccaca.k', 'm.aaakab.....', 'm.ab..ab.....', '..ab..ab.....', '..kk..kk.....']],
+    act: [
+      ['....HHH..i...', '....qqq.p....', '...HHHHHp....', '....hff.p....', '....sss.pma..', '....ssffmcaa.', '....sssmca.k.', '.ccctttmca...', 'mcaaatcca....', 'm.aaakab.....', 'm.ab..ab.....', '..ab..ab.....', '..kk..kk.....'],
+      ['....HHH..i...', '....qqq.p....', '..fHHHHHp....', '..s.hff.p....', '...ssss.pma..', '....ssffmcaa.', '....sssmca.k.', '.ccctttmca...', 'mcaaatcca....', 'm.aaakab.....', 'm.ab..ab.....', '..ab..ab.....', '..kk..kk.....'],
+      ['.HHH.........', '.qqq.........', 'HHHHH........', '..f......i...', '..s.....p....', '..s.hhh.p....', '...shff.p....', '....sss.pma..', '....ssffmcaa.', '....sssmca.k.', '.ccctttmca...', 'mcaaatcca....', 'm.aaakab.....', 'm.ab..ab.....', '..ab..ab.....', '..kk..kk.....'],
+      ['.........i...', '........p....', '........p....', '.....hhhp....', '..H..hffpma..', 'HqHfsssfmcaa.', 'HqHssssmca.k.', '..Hcstcmca...', 'mcaaatcca....', 'm.aaakab.....', 'm.ab..ab.....', '..ab..ab.....', '..kk..kk.....']],
+    rest: [['....HHH......', '....qqq.p....', '...HHHHHp....', '....hff.p....', '....sss.p....', '....ssffp....', '....sss.p.m..', '.ccctttcmcaa.', 'mcaaatccaca.k', 'm.aaakab.....', 'm.ab..ab.....', '..ab..ab.....', '..kk..kk.....']],
   },
   reeder: {
     name: 'Reed cutter', land: 'marsh', size: '1.7 metres tall', does: 'cuts reeds with a sickle', pace: 2, flock: [1, 2], rare: 0.18, likes: 'ground', beat: 1.2, mid: 4, sheds: 'gG', drop: ['gGgGgg.', '.GgGgGg'],
@@ -119,16 +107,16 @@ export const FOLK = {
   },
   // ------------------------------------------------------------ the bathers, on any shore
   sunbather: {
-    name: 'Sunbather', size: '1.7 metres long', does: 'lies on a towel and waves a foot', pace: 2.4, flock: [1, 1], rare: 0.28, likes: 'sand', lazy: 0.45, beat: 0.8, mid: 5, keeps: true, aside: -1,
-    prop: ['...rrwwrr....', '..rwwrrwwr...', '.rwwrrrrwwr..', '......p......', '......p......', '......p......', '......p......', '.bybybybybyb.', 'bybybybybybyb'],
-    ink: { h: ['wheat', 4], a: ['hair', 1], f: ['skin', 3], s: ['red', 2], w: ['white', 5], k: ['skin', 2], r: ['red', 2], p: ['wood', 1], b: ['blue', 3], y: ['blue', 4] },
+    name: 'Sunbather', size: '1.7 metres long', does: 'lies on a towel and waves a foot', pace: 2.4, flock: [1, 1], rare: 0.28, likes: 'sand', lazy: 0.45, beat: 0.8, mid: 5, keeps: true, about: [6, 10], aside: -1,
+    flat: true, prop: ['bwbbwbbwbbwbb', 'bwbbwbbwbbwbb', 'bwbbwbbwbbwbb', 'bwbbwbbwbbwbb'],
+    ink: { h: ['wheat', 4], a: ['hair', 1], f: ['skin', 3], s: ['red', 2], w: ['white', 5], k: ['skin', 2], r: ['red', 2], b: ['blue', 3] },
     up: ['....aaa....', '....aff....', '....sss....', '....wwf....', '....sss....'],
     legs: legs('..', 'f').map((rows) => rows.map((r) => `${r}..`)),
     act: [['......f....', '......f....', 'aaswswf.f..', 'afswswwfff.'], ['........f..', '.......f...', 'aaswswff...', 'afswswwffff']],
     rest: [['.hh........', 'hhhhswwffff', 'affswswwffk']],
   },
   castler: {
-    name: 'Sandcastle builder', size: '1.7 metres tall', does: 'digs, and pats it into shape', pace: 2.4, flock: [1, 1], rare: 0.2, likes: 'sand', lazy: 0.1, beat: 1.2, mid: 3, keeps: true, aside: 11, sheds: 'pi', drop: ['ppi'],
+    name: 'Sandcastle builder', size: '1.7 metres tall', does: 'digs, and pats it into shape', pace: 2.4, flock: [1, 1], rare: 0.2, likes: 'sand', lazy: 0.1, beat: 1.2, mid: 3, keeps: true, about: [6, 10], aside: 11, sheds: 'pi', drop: ['ppi'],
     prop: ['...rr....', '...r.....', '...p.....', '..ccc....', 'c.cdc.c..', 'cccccccc.', 'cdccdcdc.', 'ccccccccc'],
     ink: { h: ['gold', 2], g: ['fire', 1], a: ['hair', 1], f: ['skin', 3], s: ['blue', 2], w: ['white', 5], k: ['skin', 2], p: ['wood', 1], i: ['red', 2], r: ['red', 2], c: ['beach', 2], d: ['beach', 0] },
     up: ['..hhh..', '.ggggg.', '..aff..', '..sss..', '..wwfp.', '..sss.p'],
@@ -137,31 +125,41 @@ export const FOLK = {
     rest: [['..hhh..', '.ggggg.', '..aff..', '..sss..', '..wwf..', '..ssff.', '.....k.']],
   },
   swimmer: {
-    name: 'Swimmer', size: '1.7 metres long', does: 'floats and blows like a whale', pace: 2, flock: [1, 3], rare: 0.22, likes: 'swim', lazy: 0.3, beat: 1.4, plays: [0, 1, 0, 0], afloat: true,
+    name: 'Swimmer', size: '1.7 metres long', does: 'floats and blows like a whale', pace: 2, flock: [1, 3], rare: 0.22, likes: 'swim', lazy: 0.3, beat: 1.4, plays: [0, 1, 0, 0], afloat: true, about: [6, 10], mid: 5,
     ink: { r: ['red', 2], f: ['skin', 3], w: ['foam', 2], v: ['foam', 0], s: ['red', 2], o: ['gold', 2], y: ['white', 5], k: ['skin', 2] },
     up: ['....rr....', '....ff....', '...fsff...', '..vwwwv...'], legs: [[], [], []],
     swim: [['...f......', '..f..rr...', 'vwfsffff..', '.vwwvwwwv.'], ['.....rr...', '..f.fff...', 'vwfssff...', 'wvwwvwwv..']],
     flee: [['w..f..rr..', '.wf..fff..', 'vwfsffffw.', 'wvwwvwwwvw'], ['.w...rr...', 'w.f.fff.w.', 'wwfssfff.w', 'wvwwvwwwvv']],
+    ashore: { up: ['....rr....', '....fff...', '....sss...', '....ssf...', '....sss...'], legs: legs('..', 'f', 'k').map((rows) => rows.map((r) => `${r}.`)) },
+    change: [['.w......w.', '...frrf...', 'w..fffff.w', '....sss...', '.w.vwwvw..']],
     act: [['......w...', '..f...w...', '.vf.srff..', 'vwwssffrv.', '.vwwwwwv..'], ['.....w.w..', '......w...', '..f..rff..', 'vwfssffrv.', '.vwwwwwv..']],
     rest: [['....rr....', '....ff....', '..oyffoyo.', '.oyofsoyof', '..vwwwwwv.']],
   },
   paddler: {
-    name: 'Paddle boarder', size: '1.7 metres tall', does: 'nearly falls in', pace: 2.6, flock: [1, 1], rare: 0.25, likes: 'swim', lazy: 0.2, beat: 3, afloat: true,
-    ink: { h: ['ink', 0], a: ['hair', 0], f: ['skin', 3], s: ['white', 5], b: ['blue', 2], p: ['wood', 3], o: ['gold', 2], O: ['fire', 1], w: ['foam', 2], v: ['foam', 0] },
+    name: 'Paddle boarder', size: '1.7 metres tall', does: 'nearly falls in', pace: 2.6, flock: [1, 1], rare: 0.25, likes: 'swim', lazy: 0.2, beat: 2.5, afloat: true, about: [6, 10], mid: 5,
+    ink: { h: ['ink', 0], a: ['hair', 0], f: ['skin', 3], s: ['white', 5], b: ['blue', 2], p: ['wood', 2], o: ['gold', 2], O: ['fire', 1], w: ['foam', 2], v: ['foam', 0], k: ['skin', 2] },
     up: ['......p....', '....hhh....', '....aff....', '....sssp...', '....bbfp...', '....sssp...', '....ff.p...', '....ff.p...', '.ooooooOooo', '..vwwvvpvw.'], legs: [[], [], []],
     swim: [['.....pf....', '....hhh....', '....affp...', '....sssp...', '....bbfp...', '....sss.p..', '....ff..p..', '...f..f.pp.', '.ooooooOooo', '..vwwvvwvw.'], ['.....f.....', '....hhp....', '....aff....', '....ssp....', '....bfb....', '....ps.....', '....pf.....', '...pf.f....', '.oopoooOooo', 'vwwwvvwvv..']],
-    flee: [['........hh..', '.f.....haf..', '..ffsbsssff.', '.oooooooOoof', 'wvwwvvwvwwvw'], ['w.......hh..', '.w.....haf.w', 'ffffsbssfff.', '.oooooooOooo', 'vwwvwwvvwfwv']],
-    act: [['....hhh....', '.f..aff..f.', '..ssssss...', '....bbbpppp', '....sss....', '...ff.f....', '...f...f...', '.ooooooOooo', '..vwwvvwvw.'], ['...f.....f.', '...hhh..s..', '...affss...', '..ssss.....', 'ppppbbb....', '....sss....', '....f.ff...', '...f...f...', '.ooooooOooo', '..wvwvvwv..']],
-    rest: [['....hhh....', '....aff....', '....sss....', '....bbf....', '....sfff...', '.ooooooOooo', '..vwwvvwvw.']],
+    // On their knees and digging for the shore.
+    flee: [['........f..', '....hhh.p..', '....affsp..', '....sssffp.', '....bbb..p.', '...ffff..p.', '.ooooooOopw', 'w.wwvvwvpww'], ['....hhhf...', '....affp...', '....ssp....', '....fpb....', '...pbbb....', '..pffff....', '.wpooooOooo', 'wwpwvvwvww.']],
+    // The board on their head and the paddle in their fist.
+    ashore: {
+      up: ['.ooooooOooo', '...f.......', '...fhhh...p', '...faff...p', '....sss...p', '....ssssffp', '....bbb...p', '....sss...p'], legs: [['....ff....p', '....ff...pp', '....kk...pp'], ['....ff....p', '...f..f..pp', '...k..k..pp'], ['....ff....p', '....f.f..pp', '....k.k..pp']],
+      flee: [['ooooooOooo.', '...f......p', '...fhhh...p', '...faff...p', '....sss.ffp', '....ssss..p', '....bbb...p', '....sss..pp', '....ff...pp', '...f..f....', '..k....k...'], ['..........p', '.ooooooOoop', '...f......p', '...fhhh..fp', '...faff.f.p', '....ssss..p', '....sss..pp', '....bbb..pp', '....sss....', '....ff.....', '....f.f....', '....k.k....']],
+    },
+    change: [['..hhh......', '..aff......', '..sss......', '..sssff....', '..bbppppppp', '.ooooooOooo', 'vwwvwwvwvw.']],
+    // The paddle held across them like a rope-walker's pole, tipping one way and then the other.
+    act: [['..........p', '....hhh..pp', '....aff.p..', '....sssf...', '....sfp....', '...fpbb....', '..p.sss....', 'pp..ff.....', 'p..f..f....', '.ooooooOooo', '..vwwvvwvw.'], ['p..........', 'pp..hhh....', '..p.aff....', '...fsss....', '....pfs....', '....bbpf...', '....sss.p..', '.....ff..pp', '....f..f..p', '.ooooooOooo', '..wvwvvwv..']],
+    rest: [['....hhh....', '....aff....', '....sss....', '....bbf....', '...pfffpppp', '.ooooooOooo', '..vwwvvwvw.']],
   },
 };
 /** Those of each kind of land, by its look; and those of any shore. */
 export const PEOPLE = {
-  jungle: ['fisher', 'gatherer'],
+  jungle: ['gatherer'],
   desert: ['cameleer', 'jarwoman'],
-  limestone: ['goatherd', 'woodcutter'],
+  limestone: ['goatherd'],
   aegean: ['shepherd', 'thorn'],
-  olives: ['farmer', 'picker'],
+  olives: ['farmer'],
   marsh: ['rider', 'reeder'],
 };
 export const BATHERS = ['sunbather', 'castler', 'swimmer', 'paddler'];
