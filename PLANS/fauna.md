@@ -13,13 +13,13 @@ It's in the game: `fauna.js` (the animals, and how all of them go about), `folk.
 | --- | --- | --- |
 | Tropical | Crocodile, wild pig, giant tortoise, scarlet macaw | Fruit gatherer |
 | Desert | Camel, ostrich, dama gazelle, golden jackal, lanner falcon | Camel herder, water carrier |
-| Limestone | Red deer, griffon vulture, goat, hare | Goatherd\* |
+| Limestone | Red deer, griffon vulture, goat, hare | Goatherd |
 | Aegean | Donkey, Cretan ibex, sheep, rock partridge | Shepherd, brushwood gatherer |
 | Olives | White ox, white stork, black pig, goose | Farmer |
-| Marsh | Water buffalo, marsh horse, flamingo, grey heron | Mounted herdsman\*, reed cutter |
-| Any shore | | Sunbather\*, sandcastle builder, swimmer\*, paddle boarder\* |
+| Marsh | Water buffalo, marsh horse, flamingo, grey heron | Mounted herdsman, reed cutter |
+| Any shore | | Sunbather, sandcastle builder, swimmer, paddle boarder |
 
-\* Redrawn since the owner last looked: still to be passed. The rest are passed.
+All of them are passed by the owner.
 
 `lab/fauna.html` shows them all about their business on their land, with a gun to fire, and each beside a sailor. `lab/fauna-sheet.html` shows every picture of every one (`?of=marsh` for one land).
 
