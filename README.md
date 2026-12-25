@@ -144,7 +144,7 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   the fleets meet on), and, with a wind, the same wind. A new chart is drawn for each battle; type a number (the report names
   each battle's) to fight on it again, whichever map it's of, or tap the die for another. See **The island** below.
 * **Change the map** opens a page where any map can be made over to suit you, with a small picture of the whole of it that
-  changes as you do. **N**, **E**, **S** and **W** lay a mainland along any sides of the map, together or alone (with all four
+  changes as you do. The pad of eight by the picture, lettered **N** to **NW**, lays a mainland along any sides of the map and a shoulder of land in any of its corners, together or alone (with all four sides
   there's no escape). **Land** makes all of it, mainland and islands, **Tropical** (jungle and granite) or **Desert** (dunes, date palms and red rock), or one of four Mediterranean shores: **Limestone** (white rock and pines), **Aegean** (dry hills, thorn and stone walls), **Olives** (groves, vines and corn) or **Marsh** (reeds, creeks and pools). The sliders set how many shoals there are, their shape and how deep they lie; how many rocks stand off the shores; how
   much grows ashore; how many animals, birds and people are about there (**Fauna**: they're only to be looked at, and take fright at gunfire); how much of the shore is beach and how much rock (islands begin all beach); how ragged the coast is; how far off the
   mainland lies; its sand spits; and how many islands there are and how big. A gold mark shows where the map had each to begin
@@ -674,7 +674,7 @@ All code is plain ES modules in `js/`:
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
 | `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |
 | `atlas.js` | The maps, what may be changed about one, and the number a map goes by |
-| `coast.js` | A mainland shore along any side of the map: the recipe a chart makes for it, and where it lies |
+| `coast.js` | A mainland shore along any side of the map or round a corner of it: the recipe a chart makes for it, and where it lies |
 | `chart.js` | The island, or a sea of islands, as the rules know it: heights and depths, rocks and sea room, where each lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
@@ -716,4 +716,4 @@ Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `co
 
 ## Version 1 scope
 
-One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle, a sea of islands about it, or a mainland along any of its sides, in six kinds of country (no tides yet).
+One to sixteen ships a side (against the computer, or a second player on the same screen) on open sea, in nine kinds of ship, with or without a wind, and with or without an island lying off the battle, a sea of islands about it, or a mainland along any of its sides or in its corners, in six kinds of country (no tides yet).

@@ -2093,7 +2093,7 @@ body.title #deck-panel { display: none; }
 }
 
 /*
- * The map page, over the muster page: a picture of the whole map with the four sides of it beside, and the number it all
+ * The map page, over the muster page: a picture of the whole map with a pad of its sides and corners beside, and the number it all
  * goes by, stay put; the choices scroll beneath.
  */
 .map-page { z-index: 1; background: var(--page); }
@@ -2108,12 +2108,9 @@ body.title #deck-panel { display: none; }
 .map-sides { flex: 0 0 132px; }
 .map-sides .row-name { display: block; height: 48px; line-height: 40px; text-align: center; }
 .compass { display: grid; grid-template: repeat(3, 44px) / repeat(3, 44px); }
-.compass button { border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 8px; background: none; font-size: 18px; font-weight: 700; }
+.compass button { border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 8px; padding: 0; background: none; font-size: 17px; font-weight: 700; }
+.compass button:disabled { opacity: 0.4; cursor: default; }
 .compass button[aria-pressed="true"] { background: var(--paper); color: #10283a; }
-.compass [data-side="north"] { grid-area: 1 / 2; }
-.compass [data-side="west"] { grid-area: 2 / 1; }
-.compass [data-side="east"] { grid-area: 2 / 3; }
-.compass [data-side="south"] { grid-area: 3 / 2; }
 .map-page .muster-body { padding-top: 0; }
 .map-page .muster-foot { grid-template-columns: 1fr 2fr; }
 

@@ -1,10 +1,10 @@
 // The map page: what the map chosen on the muster page is made of, for the player to change. It opens over the muster page
-// from its Map rows. A picture of the whole map (sketch.js), with the sides of it a mainland may lie along beside it, and the
+// from its Map rows. A picture of the whole map (sketch.js), with the sides and corners of it a mainland may lie along on a pad beside it, and the
 // one number it all goes by, stay put at its head; below, the kind of land and a slider for each other choice (`CHOICES`, atlas.js), a gold mark where
 // the map has it to begin with. It follows GUIDES/interface-design.md: one that means nothing on the map as it stands is
 // dimmed, never taken away.
 
-import { CHOICES, CODE_MAX, FIGURES, OFFERED, SIDES_OF_MAP, asMade, changesTo, readChart, spell, unspell, writeChart } from './atlas.js';
+import { CHOICES, CODE_MAX, CORNERS_OF_MAP, FIGURES, OFFERED, SIDES_OF_MAP, asMade, besides, changesTo, meetsIn, readChart, spell, unspell, writeChart } from './atlas.js';
 import { DIE } from './icons.js';
 import { DAY } from './palette.js';
 import { listing } from './picker.js';
@@ -117,6 +117,12 @@ function wholes(parts) {
   return out;
 }
 
+/** The pad's squares, laid out as the map is, with the open sea in the middle: each its bit of the `coast` choice, what it's lettered and what it's called. */
+const PAD = ['northwest', 'north', 'northeast', 'west', null, 'east', 'southwest', 'south', 'southeast'].map((at) => at && {
+  at, bit: SIDES_OF_MAP[at] ?? CORNERS_OF_MAP[at], letters: (at in SIDES_OF_MAP ? [at] : besides(at)).map((w) => w[0].toUpperCase()).join(''),
+  name: at in SIDES_OF_MAP ? `Land along the ${at}` : `Land in the ${at} corner`,
+});
+
 /** A time in milliseconds as it's told, in seconds to a tenth. */
 export const seconds = (ms) => (ms < 95 ? 'under 0.1 s' : `${(ms / 1000).toFixed(1)} s`);
 
@@ -144,7 +150,7 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
         <canvas class="map-pic" role="img" aria-label="The whole map, and where the fleets begin"></canvas>
         <div class="map-sides"><span class="row-name" id="map-sides">${CHOICES.coast.word}</span>
           <div class="compass" role="group" aria-labelledby="map-sides">
-            ${Object.keys(SIDES_OF_MAP).map((side) => `<button type="button" data-side="${side}" title="Land to the ${side}" aria-label="Land to the ${side}">${side[0].toUpperCase()}</button>`).join('')}
+            ${PAD.map((p) => (p ? `<button type="button" data-coast="${p.bit}" title="${p.name}" aria-label="${p.name}">${p.letters}</button>` : '<i></i>')).join('')}
           </div></div>
       </div>
       <div class="row chart-row"></div>
@@ -196,7 +202,13 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
   const show = () => {
     const was = asMade(chart.map), now = chart.make, changes = changesTo(chart.map, now);
     $('h1').textContent = name(chart.map);
-    for (const b of page.querySelectorAll('[data-side]')) b.setAttribute('aria-pressed', String(!!(now.coast & SIDES_OF_MAP[b.dataset.side])));
+    for (const p of PAD) {
+      if (!p) continue;
+      // (A corner two sides meet in is land whatever he says of it: lit, and dimmed.)
+      const b = page.querySelector(`[data-coast="${p.bit}"]`), met = p.at in CORNERS_OF_MAP && meetsIn(now.coast, p.at);
+      b.setAttribute('aria-pressed', String(met || !!(now.coast & p.bit)));
+      b.disabled = met;
+    }
     for (const row of page.querySelectorAll('.slide')) {
       const key = row.dataset.key, { words, when } = CHOICES[key], off = !!when && !when(now), input = row.querySelector('input');
       row.classList.toggle('off', off);
@@ -231,7 +243,7 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
     e.stopPropagation(); // (none of it is the muster page's)
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.side) change('coast', chart.make.coast ^ SIDES_OF_MAP[b.dataset.side]);
+    if (b.dataset.coast) change('coast', chart.make.coast ^ Number(b.dataset.coast));
     else if (b.closest('.pick')) { const { key } = b.closest('.pick').dataset, n = CHOICES[key].words.length; change(key, (chart.make[key] + Number(b.dataset.by) + n) % n); }
     else if (b.classList.contains('reset')) {
       const before = chart.make;

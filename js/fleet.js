@@ -596,7 +596,7 @@ export function deployZones(angle, squadrons = []) {
 export function neutralZone(zones, ships, side = 1, coast = 0) {
   if (coast) {
     // Off a mainland they lie to seaward, on whichever side of the field looks least toward any of its shores.
-    const toward = (z) => Math.max(...[[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0]].map(([bit, x, y]) => (coast & bit ? z.x * x + z.y * y : -Infinity)));
+    const toward = (z) => Math.max(...[[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0], [16, 0.7, -0.7], [32, 0.7, 0.7], [64, -0.7, 0.7], [128, -0.7, -0.7]].map(([bit, x, y]) => (coast & bit ? z.x * x + z.y * y : -Infinity)));
     const here = neutralZone(zones, ships, side), there = neutralZone(zones, ships, -side);
     return toward(here) > 0 && toward(there) < toward(here) ? there : here;
   }

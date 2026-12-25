@@ -13,6 +13,12 @@ export const CODE_MAX = 99999;
 
 /** The sides of the map a mainland may lie along, each a bit of the `coast` choice. */
 export const SIDES_OF_MAP = { north: 1, east: 2, south: 4, west: 8 };
+/** The corners of it a shoulder of land may fill, with sea along the rest of both its edges: more bits of the same choice. */
+export const CORNERS_OF_MAP = { northeast: 16, southeast: 32, southwest: 64, northwest: 128 };
+/** The two sides a corner lies between. */
+export const besides = (corner) => [corner.slice(0, 5), corner.slice(5)];
+/** Whether a corner is land already, as two sides that are meet in it: a piece of its own there means nothing. */
+export const meetsIn = (coast, corner) => besides(corner).every((side) => coast & SIDES_OF_MAP[side]);
 
 /**
  * The kinds of land a whole map may have, mainland and islands alike, in the order the number counts them (add one last): `word` its name on
@@ -31,12 +37,12 @@ export const CLIMES = [
 /**
  * What a map is made of, in the order it's kept in the number: each choice's answers, from the least to the most, and for
  * the page its name (`word`) and when it means anything (`when`, by the choices as they stand). `of` is how many answers the number
- * has room for, if that's more than there are yet. `coast` alone isn't one of a row of answers, but any of the four sides together,
+ * has room for, if that's more than there are yet. `coast` alone isn't one of a row of answers, but any of the four sides and four corners together,
  * and `clime`'s are kinds of thing (`kinds`), not less and more.
  */
 export const CHOICES = {
   clime: { word: 'Land', words: CLIMES.map((c) => c.word), of: 16, kinds: true, when: (m) => m.coast || m.isles },
-  coast: { word: 'Mainland', of: 16 },
+  coast: { word: 'Mainland', of: 256 },
   isles: { word: 'Islands', words: ['None', 'One', 'Few', 'Several', 'Many'] },
   shoals: { word: 'Shoals', words: ['None', 'Few', 'Some', 'Many', 'Thick'] },
   rocks: { word: 'Shore rocks', words: ['None', 'Few', 'Some', 'Many', 'Thick'], when: (m) => m.coast || m.isles || m.shoals },

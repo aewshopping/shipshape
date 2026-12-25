@@ -1191,7 +1191,7 @@ export class Game {
       ctx.strokeStyle = stroke;
       ctx.stroke();
     }
-    // Named just inside each edge in sight, as near the middle of the screen as the edge runs.
+    // Named just inside each edge in sight, as near the middle of the screen as the edge runs with water there, and not at all where it's all land.
     ctx.setLineDash([]);
     ctx.font = '600 15px system-ui, sans-serif';
     ctx.textAlign = 'center';
@@ -1200,13 +1200,19 @@ export class Game {
     const midX = Math.min(Math.max(w / 2, x0 + 40), x1 - 40);
     const midY = Math.min(Math.max(h / 2, y0 + 40), y1 - 40);
     const labels = [];
-    if (y0 > 0 && y0 < h) labels.push([midX, y0 + 14]);
-    if (y1 > 0 && y1 < h) labels.push([midX, y1 - 14]);
-    if (x0 > 0 && x0 < w) labels.push([x0 + 34, midY]);
-    if (x1 > 0 && x1 < w) labels.push([x1 - 34, midY]);
-    for (const [x, y] of labels) {
-      const at = cam.toWorld(x, y);
-      if (this.island?.height(at.x, at.y) > 0) continue; // dry land: no way off the map here
+    if (y0 > 0 && y0 < h) labels.push([midX, y0 + 14, true]);
+    if (y1 > 0 && y1 < h) labels.push([midX, y1 - 14, true]);
+    if (x0 > 0 && x0 < w) labels.push([x0 + 34, midY, false]);
+    if (x1 > 0 && x1 < w) labels.push([x1 - 34, midY, false]);
+    const wet = (x, y) => { const p = cam.toWorld(x, y); return !(this.island?.height(p.x, p.y) > 0); };
+    for (const [mx, my, along] of labels) {
+      const [lo, hi, mid] = along ? [Math.max(40, x0 + 40), Math.min(w - 40, x1 - 40), mx] : [Math.max(20, y0 + 40), Math.min(h - 20, y1 - 40), my];
+      const at = (v) => (along ? [v, my] : [mx, v]);
+      const clear = (v) => { const [x, y] = at(v); return [-30, 0, 30].every((d) => wet(x + d, y - 8) && wet(x + d, y + 8)); };
+      let spot = clear(mid) ? mid : null;
+      for (let off = 16; spot === null && (mid - off >= lo || mid + off <= hi); off += 16) spot = [mid - off, mid + off].find((v) => v >= lo && v <= hi && clear(v)) ?? null;
+      if (spot === null) continue; // dry land: no way off the map here
+      const [x, y] = at(spot);
       ctx.strokeStyle = 'rgba(8, 24, 40, 0.85)';
       ctx.strokeText('Escape', x, y);
       ctx.fillStyle = 'rgba(236, 244, 250, 0.95)';

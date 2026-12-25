@@ -81,7 +81,7 @@ function prove(seed, kind, count) {
     const pilot = pilotOf(land, DRAUGHT.deep);
     const [a, b] = [ships[0], ships[count]];
     if (pilot.toward(b, a.x, a.y) === null) amiss.push('no way to the enemy for a deep ship');
-    if (make.coast !== 15) for (const s of [a, b]) if (pilot.toEdge(s.x, s.y) === null) amiss.push(`no way to the map’s edge for a deep ship of the ${s.team}’s`);
+    if ((make.coast & 15) !== 15) for (const s of [a, b]) if (pilot.toEdge(s.x, s.y) === null) amiss.push(`no way to the map’s edge for a deep ship of the ${s.team}’s`);
   }
   return { code: seed, name: spell(code), print: fingerprint(numbers), ms, laid: pieces(land).length, amiss };
 }

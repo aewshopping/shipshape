@@ -33,7 +33,7 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 ```
 
 * **A chart code is a number, and makes the same chart in every browser.** A player may type an old one to fight on it again.
-* **A map is a set of choices** (`atlas.js`): `CHOICES` lists all that may be decided about one (which sides have a mainland, how many shoals, rocks,
+* **A map is a set of choices** (`atlas.js`): `CHOICES` lists all that may be decided about one (which sides and corners have a mainland, how many shoals, rocks,
   trees, islands and so on, each in five steps), and `MAPS` where each map has them to begin with. The player may change any of them on the
   map page (`mapPage.js`). So the map itself, his changes and the seed are all in its number (`writeChart`, `readChart`), and `layLand` goes by the
   choices, never by the map's name. Five figures or fewer are a seed alone, for whichever map is chosen.
@@ -80,9 +80,12 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Barbary Coast | `desert` | A desert mainland all along the south, about a fifth of the map: bays, points of sandstone or sand, spits; half the shoals |
 | Deep sea | `deep` | Nothing, and no chart |
 
-**As made, only the Barbary Coast has a mainland shore**, though the player may lay one along any sides of any map. A shore is made in `coast.js`: a coast is a
+**As made, only the Barbary Coast has a mainland shore**, though the player may lay one along any sides and in any corners of any map. A shore is made in `coast.js`: a coast is a
 `Survey` like an island, whose heights come from its own `Lie`, and it's laid clear of the fleets, wherever they lie. Along the south alone it's charted in its own frame
 (`placeCoast`); along any other sides, all of it is charted together in the world's (`Shores`), each side's coast the south's turned about, so the corners join and the light still falls from the upper left.
+**A corner piece** is a shoulder of land in a corner of the map with sea along the rest of both its edges, as the heel of Italy might be shown (`CORNERS_OF_MAP`, up to four, along with any sides). It's the same coast again, bent round the map's
+corner (`bentRound`), so every feature, look and choice of a coast goes for it with nothing more to do, 430 to 640 units in by the chart (`PIECE`), more or less by the sea room, further beside a side that's land, where the shore is eased round between them
+(`joinsOf`). `layPiece` draws it in till it's clear of the zones and there's a way out along both edges. Between two sides that are land it means nothing (`meetsIn`).
 
 **The pattern for any shore: paint little land.** No ship ever goes inland, so a shore map needs far less land than it seems to, and every new one follows the Barbary Coast's:
 
@@ -132,7 +135,7 @@ it all in one go, as the brief below.
 | | What stays the same on every chart, and what the code may change |
 | | Whether it's as fair to one side as to the other (it should be, unless the owner says so) |
 | **Shore** | Whether it has a mainland shore, or only open sea and islands. The Barbary Coast is the one map that has |
-| | Which sides of the map it covers (one, two facing each other, two that meet, three as a bay), and how far in it comes |
+| | Which sides of the map it covers (one, two facing each other, two that meet, three as a bay), whether it fills only a corner or some of them, and how far in it comes |
 | | Whether it lies on a set side of the map, or a set way to the fleets (behind one, beside both), which turn with the code |
 | | Which sides are left open: a ship escapes only off an edge with sea at it, so each fleet needs a way to one |
 
@@ -450,7 +453,6 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **Four more kinds of land for the Mediterranean**, chosen by the owner: white limestone and pines, the dry Aegean, olives and vines, marsh and lagoon. All four are passed, and on the map page (`mediterranean.js`;
   `lab/biomes.html` shows any kind of land at the same nine places, `?look=`). Nothing
   behaves in a new way: the limestone and olive country stop shot at the height of their trees, as a jungle does, and the Aegean and the marsh are as low as a desert's sand, where only bare rock does. The owner turned down blotches of colour on ground where nothing stands (V19), salt pans in the marsh and olives in rows on an island: planted ground is for a mainland, and an island's trees grow wild.
-* **Corner pieces** (land in one to four corners of the map) are designed and tried out, and wait for the owner's word: `PLANS/corner-pieces.md`.
 * **Animals and people ashore** are in the game, by the Fauna slider. How they work, and how to add one, is in `PLANS/fauna.md`.
 * **Foliage runs evenly from sparse to thick** on every kind of land: on a jungle mainland, lone trees and small groves, bigger groves, woods with glades in them, then the closed roof.
 * **One Islands map**, with a slider from none to many, not one map for an island and another for several.

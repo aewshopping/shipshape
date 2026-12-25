@@ -637,9 +637,11 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     const pt = { x: Math.fround(rk.x + Math.cos(a) * (rk.r * 0.95 + 0.5)), y: Math.fround(rk.y + Math.sin(a) * (rk.r * 0.75 + 0.5)), n: hash(k, Math.round(rk.x), 9) };
     if (wetAt(pt.x, pt.y)) foamRings.push(pt); // (only the part of the ring that lies on water)
   }
+  // (None within a few units of the edge of what's painted of a mainland, where what stands beyond isn't known.)
+  const inside = survey.recipe.coast ? (p) => p.x > B.minX + 4 && p.x < B.maxX - 4 && p.y > B.minY + 4 && p.y < B.maxY - 4 : () => true;
   const marks = {
-    coast: pointGrid(coast, B, (p) => [p.x, p.y, p.nx, p.ny, p.f, p.n, p.hid]), breakers: pointGrid(breakers, B, (p) => [p.x, p.y, p.nx, p.ny, p.f, p.g]),
-    ripples: pointGrid(ripples, B, (p) => [p.x, p.y, p.r]), foam: pointGrid(foamRings, B, (p) => [p.x, p.y, p.n]),
+    coast: pointGrid(coast.filter(inside), B, (p) => [p.x, p.y, p.nx, p.ny, p.f, p.n, p.hid]), breakers: pointGrid(breakers.filter(inside), B, (p) => [p.x, p.y, p.nx, p.ny, p.f, p.g]),
+    ripples: pointGrid(ripples.filter(inside), B, (p) => [p.x, p.y, p.r]), foam: pointGrid(foamRings.filter(inside), B, (p) => [p.x, p.y, p.n]),
   };
   times.surf = performance.now() - t1;
   const bytes = Object.values(marks).reduce((s, g) => s + g.v.byteLength + g.from.byteLength, 0) + areas.reduce((s, m) => s + (m.path ? 0 : m.w * m.h * 4), 0) + ch.v.byteLength + (wet?.v.byteLength ?? 0) + gw * gh * 4;
