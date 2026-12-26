@@ -176,7 +176,7 @@ function paint(ctx, x, y, w, h, fn) {
 }
 
 /** The sun's direction for a bin, in the lit thing's own frame. */
-function sunFor(bin) {
+export function sunFor(bin) {
   const a = (bin / BINS) * TAU;
   return [Math.cos(a), Math.sin(a)];
 }

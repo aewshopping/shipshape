@@ -280,6 +280,24 @@ export const LEAKS = [[1, 4, 1], [2.6, 7, 2], [5.4, 11, 4]].map(([wide, reach, p
   return paint(16, 16, water, planks, jet, spray);
 });
 
+/** A wall: dressed stone with an embrasure in its head, for a battery's. */
+export const WALL = paint(16, 16, rows([
+  'LLLLLL....LLLLLL',
+  'LbbbbS....LbbbbS',
+  'LbbbbS....LbbbbS',
+  'LbbbbS....LbbbbS',
+  'LbbbbS....LbbbbS',
+  'SSSSSSLLLLSSSSSS',
+  'LbSLbbbbbbbSLbbb',
+  'bbSLbbbbbbbSLbbb',
+  'bbSLbbbbbbbSLbbb',
+  'SSSSSSSSSSSSSSSS',
+  'LbbbbSLbbbbbSLbb',
+  'LbbbbSLbbbbbSLbb',
+  'LbbbbSLbbbbbSLbb',
+  'SSSSSSSSSSSSSSSS',
+], { L: '#e4ded0', b: '#ada597', S: '#6b635b' }));
+
 /** A pump: the timber case, its brake (the handle the hands heave on) across the top, and water running from the spout. */
 export const PUMP = (() => {
   const body = (x, y) => x >= 5 && x <= 10 && y >= 5 && y <= 14;

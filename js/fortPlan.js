@@ -5,11 +5,11 @@
 //
 // Coordinates are the battery's own frame: x toward the enemy, y along its guns to the right.
 
-import { FORT, HULL, DECK } from './config.js';
+import { FORT, FURNACE, HULL, DECK } from './config.js';
 import { DeckPlan } from './deckPlan.js';
 
 /** How the guns are shared among the bays of the platform, by how many there are. */
-const BAYS = { 2: [2], 3: [3], 4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [2, 3, 2], 8: [3, 2, 3] };
+const BAYS = { 2: [2], 3: [3], 4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [2, 3, 2], 8: [3, 2, 3], 9: [3, 3, 3], 10: [3, 2, 2, 3] };
 
 /** Half its breadth across the face, with `n` guns. */
 const halfFace = (n) => (n * FORT.pitch) / 2 + FORT.end;
@@ -32,8 +32,10 @@ export class FortPlan extends DeckPlan {
     // The steps to the magazine in the middle of the yard, or to one side on a face too narrow for that and a furnace.
     const wide = n >= 4;
     const steps = { x: -4.7, y: wide ? 0 : -W * 0.4, l: 3.4, w: 2.4 };
-    const hearth = wide ? 6 : n === 3 ? 5 : 3.9;
-    const pile = { x: -5.2, y: wide ? 2.75 : n === 3 ? 1.6 : 0.4, l: 1.9, w: 1.7 };
+    // Then, in a line along the yard, the pile of shot, and the furnace, cold balls in at the near end and hot ones out at the far.
+    const pile = { x: -4.9, y: steps.y + 2.35, l: 1.7, w: 1.7 };
+    const long = Math.ceil((FURNACE.holds * n) / FURNACE.channels) * FURNACE.lies + 1.1;
+    const hearth = pile.y + 2.3 + long / 2;
     super({
       key,
       fort: true,
@@ -65,13 +67,15 @@ export class FortPlan extends DeckPlan {
       bowEdge: front - 0.5,
       railFrom: 0,
       railTo: 0,
+      /** The sections of its front wall, one before each gun: how far along it each runs. */
+      sections: ys.map((y, i) => ({ y0: i ? y - FORT.pitch / 2 : -W, y1: i < n - 1 ? y + FORT.pitch / 2 : W })),
       /** The walls across the platform, by their y. */
       traverses: bays.slice(1).map((b) => b[0] - FORT.pitch / 2),
       steps,
       /** The heap of round shot the carriers take cold balls from, and where they stand to it. */
       pile: { ...pile, stand: { x: pile.x + 1.5, y: pile.y } },
-      /** The shot furnace, if there is one: its middle, where a cold ball goes in and where a hot one's drawn out. */
-      furnace: furnace ? { x: -5, y: hearth, l: 2.6, w: 3.5, load: { x: -4.8, y: hearth - 2.35 }, draw: { x: -4.8, y: hearth + 2.35 } } : null,
+      /** The shot furnace, if there is one: its middle, where a man stands to put a cold ball in at one end, and to draw a hot one out at the other (by its front, so his way to the guns is clear of it). */
+      furnace: furnace ? { x: -4.9, y: hearth, l: 3.6, w: long, load: { x: -3.2, y: hearth - long / 2 - 0.8 }, draw: { x: -3.2, y: hearth + long / 2 + 0.8 } } : null,
     });
   }
 
@@ -178,8 +182,22 @@ export class FortPlan extends DeckPlan {
     return face === 'side' && ox + dx * at < FORT.wallTo ? 'stern' : face;
   }
 
-  /** The chance that its walls stop a shot coming in over `face`. */
-  stops(face) {
-    return FORT.stops[this.wall][face] ?? 0;
+  /** Which section of its front wall a shot at (x, y) along (dx, dy) crosses, or meets. */
+  sectionAt(x, y, dx = 0, dy = 0) {
+    const mid = (FORT.parapet + FORT.front) / 2;
+    const at = Math.abs(dx) > 0.2 ? y + (dy / dx) * (mid - x) : y;
+    const k = this.sections.findIndex((s) => at < s.y1);
+    return k < 0 ? this.sections.length - 1 : k;
+  }
+
+  /**
+   * The chance that its walls, whole, stop a shot coming in over `face` along (dx, dy): over the front, the greater the
+   * further from straight ahead it comes (`FORT.slant`).
+   */
+  stops(face, dx = -1, dy = 0) {
+    const stop = FORT.stops[this.wall][face] ?? 0;
+    if (face !== 'bow') return stop;
+    const off = Math.atan2(Math.abs(dy), -dx);
+    return 1 - (1 - stop) * Math.max(0, 1 - off / FORT.slant[this.wall]);
   }
 }

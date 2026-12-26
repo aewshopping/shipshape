@@ -373,7 +373,7 @@ export const HULLS = Object.freeze({
  * the line of guns to its right. All in units.
  */
 export const FORT = Object.freeze({
-  guns: Object.freeze([2, 8]), // fewest and most guns it may be built with
+  guns: Object.freeze([2, 10]), // fewest and most guns it may be built with
   pitch: 5,             // from gun to gun along the line...
   end: 1.7,             // ...and from the last gun's half of that to the outside of the side wall
   front: 8,             // the outer face of the parapet, forward of its middle; the open back lies as far behind it
@@ -383,16 +383,24 @@ export const FORT = Object.freeze({
   platform: 0,          // the back edge of the raised platform the guns stand on, a step up from the yard
   gunAt: 4.3,           // where each gun stands
   traverse: 0.75,       // half the thickness of the walls across the platform that part one bay of guns from the next
-  arcHalf: 35 * DEG,    // how far either way of straight ahead its guns train, as wide as the embrasures let them
+  arcHalf: 45 * DEG,    // how far either way of straight ahead its guns train, as wide as the embrasures let them
   mass: 0.8,            // what its powder is reckoned to weigh, as a ship's mass is, for how hard its magazine goes up
   size: 0.6,            // its bulk against a frigate's, for the reckoning of the battle
   berths: Object.freeze([4, 7]), // berths: so many, and so many more a gun
   // The chance that its walls stop a shot (round, grape or musket ball) coming in over its front or a side. The rest
-  // find an embrasure or clear the wall. Nothing stops one from behind. Walls don't wear away.
+  // find an embrasure or clear the wall. Nothing stops one from behind.
   stops: Object.freeze({
     stone: Object.freeze({ bow: 0.85, side: 0.5, stern: 0, deck: 0 }),
     wood: Object.freeze({ bow: 0.55, side: 0.3, stern: 0, deck: 0 }),
   }),
+  // The more slantwise a shot comes at the front the less of an embrasure it sees: of those that would get in from
+  // straight ahead, fewer and fewer do, and none from this far off it. Timber lets in more, as some come through the wall.
+  slant: Object.freeze({ stone: 70 * DEG, wood: 110 * DEG }),
+  // The front wall is a section to each gun, and every ball it stops wears away the section it strikes, till that comes
+  // down and shields its gun no more. How much one stands, in medium round shot from close aboard; a heavier ball
+  // or a nearer does more (its `leak`, and the range), and each other kind this share of round shot.
+  strength: Object.freeze({ stone: 24, wood: 3.5 }),
+  wears: Object.freeze({ round: 1, hot: 1, chain: 0.25, grape: 0, shell: 5 }),
   leaveBy: 9,           // seconds its people have, all its guns lost, to be got away to a friend before it strikes
 });
 
@@ -408,7 +416,9 @@ export const FURNACE = Object.freeze({
   heat: 12,             // seconds to bring one to red heat
   lift: 0.5,            // seconds a man takes to pick one up, or put one down
   patience: 3,          // seconds a gun crew waits for a ball that's on its way
-  radius: 1.3,          // a ball passing this close to the furnace...
+  channels: 3,          // the balls lie in so many rows side by side, each rolling down from the end they're put in to the end they're drawn from
+  lies: 0.91,           // how much of a row each takes up, in units
+  radius: 1.6,          // a ball passing this close to the furnace...
   chance: 0.5,          // ...wrecks it this often
   repair: 40,           // seconds for one whole carpenter to build it up again
 });

@@ -266,7 +266,11 @@ function pastWalls(ship, to, from) {
   if (!ship.fort) return 1;
   const c = Math.cos(to.heading), s = Math.sin(to.heading), dx = from.x - to.x, dy = from.y - to.y;
   const x = dx * c + dy * s, y = dy * c - dx * s;
-  return 1 - ship.plan.stops(ship.plan.faceFrom(x, y, -x, -y));
+  const d = Math.hypot(x, y) || 1;
+  const face = ship.plan.faceFrom(x, y, -x, -y);
+  const stopped = ship.plan.stops(face, -x / d, -y / d);
+  const { walls } = ship.board;
+  return 1 - stopped * (face === 'bow' ? walls.filter((w) => !w.down).length / walls.length : 1);
 }
 
 /**

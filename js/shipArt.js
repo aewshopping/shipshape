@@ -21,12 +21,12 @@ import { ammoRange } from './combat.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
-  ART, bake, lookOf, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, MORTAR_CELL, DAMAGE, SCARS, damageSize,
+  ART, bake, lookOf, sunFor, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, MORTAR_CELL, DAMAGE, SCARS, damageSize,
   ENSIGN, PENNANT, BROAD_PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
 } from './sprites.js';
 import { drawMan, drawHanging, drawFallen, dotColour, viewFor } from './crewArt.js';
 import { fallOf, shaded } from './shadows.js';
-import { FORT_HIGH } from './fortArt.js';
+import { FORT_HIGH, hearthOf, paintWorn, wearOf } from './fortArt.js';
 import { Scorch } from './fireArt.js';
 
 const TAU = Math.PI * 2;
@@ -55,6 +55,27 @@ const FLAG_SHADOW = 1.6;   // and her ensign's, from the head of its staff
 const SHELLS_AT = { x: 1.1, y: -2.35 }; // where a mortar's shells are piled: units forward of it, and to starboard of her keel
 const PILE_AT = { fwd: 1.55, inboard: 1.1 }; // units forward of each gun and in from her rail the shot is piled
 const POOL = { grow: 0.6, steps: 5 }; // seconds a pool of blood takes to spread a step, and its steps
+
+/**
+ * A round shot four pixels across, its corner at (x, y), pixels `n` across: of black iron, or heated (`hot`, 0 cold to 1
+ * ready for the guns) through dull red to bright orange, which gives its own light by night.
+ */
+function drawShot(ctx, x, y, n, hot = 0) {
+  const t = hot < HOT.low ? 0 : hot >= 1 ? 4 : 1 + Math.min(2, Math.floor(((hot - HOT.low) / (1 - HOT.low)) * 3));
+  const [dark, body, shine] = [
+    [R.iron[0], R.iron[1], R.iron[3]], [DAY.red[0], DAY.red[0], R.iron[2]], [DAY.red[0], DAY.red[1], DAY.red[2]],
+    [DAY.red[1], DAY.fire[0], DAY.fire[1]], [DAY.fire[0], DAY.fire[1], DAY.gold[3]],
+  ][t];
+  const put = (col, i, j, w, h) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(x + i * n, y + j * n, w * n, h * n);
+  };
+  put(body, 1, 0, 2, 4);
+  put(body, 0, 1, 4, 2);
+  put(dark, 1, 3, 2, 1);
+  put(dark, 3, 2, 1, 1);
+  put(shine, 1, 1, 1, 1);
+}
 
 /** How far back inboard a gun stands, 0 to 1: she leaps back as she fires, and her crew run her out once she's loaded. */
 function recoil(g) {
@@ -119,23 +140,10 @@ const SHELLS = [
 
 const PILE = ['...h...', '..hdh..', '.hdhdh.', 'hdhdhdh', '.ssssss'];
 
-/** The great heap of round shot in the yard of a battery, which the carriers draw on: the end of a long pile, five courses high. */
-const HEAP = [
-  '......hh.......',
-  '.....hhdo......',
-  '....hhhhdo.....',
-  '....hdohdo.....',
-  '...hhhhhhdo....',
-  '...hdohdohd....',
-  '..hhhhhhhhdo...',
-  '..hdohdohdoo...',
-  '.hhhhhhhhhhdo..',
-  '.hdohdohdohdoo.',
-  'lllllllllllllll',
-  'mmmmmmmmmmmmmmm',
-];
+/** The pile of round shot in the yard of a battery, which the carriers draw on: as those by the guns, a course higher. */
+const HEAP = ['....h....', '...hdh...', '..hdhdh..', '.hdhdhdh.', 'hdhdhdhdh', '.ssssssss'];
 
-const HOT = { low: 0.25, steps: 5 }; // how far heated a ball in the furnace is when it first glows, and the steps it brightens in
+const HOT = { low: 0.2, roll: 5 }; // how far heated a ball in the furnace is when it first glows, and how fast they roll down its bed, in balls a second
 const HEARTH = { puffs: 6, rises: 2.6, up: 3.4, drift: 1.6 }; // the furnace's smoke: puffs in the air at once, seconds each lasts, how far up the screen it goes and how far down the wind, in units
 const SCAR = 2; // pixels from the middle of the mark a ball leaves on a battery's wall to its edge
 
@@ -178,7 +186,7 @@ function fittingsOf() {
   };
   fittings = {
     pile: gridSprite(PILE, { h: R.iron[3], d: R.iron[1], s: R.wood[2] }),
-    heap: gridSprite(HEAP, { h: R.iron[3], d: R.iron[1], o: R.iron[0], l: R.wood[3], m: R.wood[1] }),
+    heap: gridSprite(HEAP, { h: R.iron[3], d: R.iron[1], s: R.wood[2] }),
     shells: gridSprite(SHELLS, { o: R.ink[0], d: R.iron[0], b: R.iron[1], h: R.iron[2], W: R.iron[4], l: R.wood[5], m: R.wood[1] }),
     // The wheel smashed: half its rim fallen against the splintered stand, spokes and splinters about it.
     wheelWreck: gridSprite([
@@ -365,7 +373,7 @@ export class ShipArt {
     if (told) shaded(X, Y, rx, ry);
     ctx.imageSmoothingEnabled = d < 1; // finer than the screen's pixels, her pixels are blended rather than dropped
     if (ship.fort) {
-      this.#fortShadow(ctx, K, X, Y, ux, uy, rot, d);
+      this.#fortShadow(ctx, K, X, Y, ux, uy, rot, d, ship.board.walls);
       ctx.imageSmoothingEnabled = false;
       ctx.setTransform(m);
       return { rx, ry };
@@ -401,23 +409,31 @@ export class ShipArt {
   /**
    * A battery's shadow: a solid block's, from the foot of its walls to as far as their tops throw it, so its picture is
    * stamped again and again along the way, close enough together to leave no gaps; its floor's no further than that
-   * stands up. The walls are where a ship's rig is in her look `K`.
+   * stands up. The walls are where a ship's rig is in her look `K`; a section of the front one that's down throws none.
    */
-  #fortShadow(ctx, K, X, Y, ux, uy, rot, d) {
+  #fortShadow(ctx, K, X, Y, ux, uy, rot, d, walls) {
     const S = K.cell;
     const most = FORT.wall / 3;
-    for (const [[sx, sy], high] of [[K.hullShadow, FORT_HIGH.floor], [K.rigShadow, FORT_HIGH.wall]]) {
+    // The pieces of a picture stamped, each [x, y, w, h]: all of it, or, breached, what's behind the front wall and each section still up.
+    const all = [[0, 0, S.w, S.h]];
+    const back = S.ox + Math.round(FORT.parapet * U);
+    const up = !walls.some((w) => w.down) ? all : [[0, 0, back, S.h], ...walls.filter((w) => !w.down).map((w) => {
+      const y0 = S.oy + Math.round(w.y0 * U);
+      return [back, y0, S.w - back, S.oy + Math.round(w.y1 * U) - y0];
+    })];
+    for (const [[sx, sy], high, pieces] of [[K.hullShadow, FORT_HIGH.floor, all], [K.rigShadow, FORT_HIGH.wall, up]]) {
       const n = Math.ceil(high / most);
       for (let k = 1; k <= n; k++) {
         ShipArt.#frame(ctx, X + (ux * high * k) / n, Y + (uy * high * k) / n, rot, d);
-        ctx.drawImage(K.extras, sx, sy, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+        for (const [x, y, w, h] of pieces) ctx.drawImage(K.extras, sx + x, sy + y, w, h, x - S.ox, y - S.oy, w, h);
       }
     }
   }
 
   /**
-   * A battery's shot furnace: the balls in it, lying in a row in its fire from where they're put in to where they're
-   * drawn, each brighter the hotter it is; or, wrecked, a heap of bricks.
+   * A battery's shot furnace: every ball in it, lying in rows on its bed from where they're put in to where they're
+   * drawn, each going from black iron through dull red to bright orange as it heats, and rolling down as those before it
+   * are taken out, over embers that glow the hotter toward that end; or, wrecked, a heap of bricks.
    */
   #furnace(ctx, ship, K) {
     const f = ship.board.furnace;
@@ -427,27 +443,39 @@ export class ShipArt {
       ctx.drawImage(K.extras, K.wreck[0], K.wreck[1], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
       return;
     }
-    const F = ship.plan.furnace;
-    const x = Math.round(F.x * U) - 2;
-    const end = Math.round((F.y + F.w / 2) * U);
-    // The hottest nearest the end they're drawn from, over a bed of coals.
-    const balls = [...f.balls].sort((a, b) => b.t - a.t);
-    const lie = Math.round(F.w * U) - 7; // as far as the foot of the chimney
-    for (let k = 0; k < lie; k++) {
-      ctx.fillStyle = DAY.fire[hash(k, Math.floor(this.time * 5 + hash(k, 1, 40) * 9), 41) < 0.4 ? 1 : 0];
-      if (hash(k, 2, 40) < 0.7) ctx.fillRect(x + Math.floor(hash(k, 3, 40) * 4), end - 1 - k, 1, 1);
+    const B = hearthOf(ship.plan);
+    const end = B.w - 3; // the last pixel of the bed, by the end they're drawn from
+    // The bed: a dark grate, the coals under it glowing up between the rows toward the hot end.
+    for (let j = 2; j <= end; j++) {
+      const near = (j - 2) / (end - 2);
+      for (let k = 0; k <= FURNACE.channels; k++) {
+        const glow = near + 0.25 * (hash(k, j * 5 + Math.floor(this.time * 2 + hash(k, j, 40) * 5), 41) - 0.5);
+        if (glow < 0.35) continue;
+        ctx.fillStyle = glow > 0.9 ? DAY.fire[0] : glow > 0.6 ? DAY.red[1] : DAY.red[0];
+        ctx.fillRect(B.x0 + B.rim + k * 5, B.y0 + j, 1, 1);
+      }
     }
-    balls.slice(0, Math.floor(lie / 4)).forEach((b, k) => {
-      const y = end - 4 - k * 4;
-      const hot = b.t / FURNACE.heat;
-      const t = hot < HOT.low ? -1 : Math.min(HOT.steps - 1, Math.floor(((hot - HOT.low) / (1 - HOT.low)) * HOT.steps));
-      const col = [DAY.red[0], DAY.red[1], DAY.fire[0], DAY.fire[1], DAY.fire[2]][t] ?? R.iron[1];
-      ctx.fillStyle = col;
-      ctx.fillRect(x + 1, y, 2, 3);
-      ctx.fillRect(x, y + 1, 4, 1);
-      ctx.fillStyle = t < 0 ? R.iron[3] : t >= 3 ? DAY.gold[3] : DAY.fire[1];
-      ctx.fillRect(x + 1, y, 1, 1);
-    });
+    // Each ball keeps the row it was put in, the one with fewest in it then, and lies behind any hotter there.
+    const dt = Math.max(0, Math.min(0.1, this.time - (this.bed?.time ?? this.time)));
+    const bed = this.bed?.of === f ? this.bed : { of: f, rows: new Map() };
+    this.bed = bed;
+    bed.time = this.time;
+    for (const b of bed.rows.keys()) if (!f.balls.includes(b)) bed.rows.delete(b);
+    const rows = Array.from({ length: FURNACE.channels }, () => []);
+    for (const b of f.balls) if (bed.rows.has(b)) rows[bed.rows.get(b).row].push(b);
+    const last = Math.floor((end - 1) / 5) - 1;
+    for (const b of [...f.balls].sort((p, q) => q.t - p.t)) {
+      if (bed.rows.has(b)) continue;
+      const row = rows.reduce((k, r, i) => (r.length < rows[k].length ? i : k), 0);
+      bed.rows.set(b, { row, at: b.t > 0.5 ? rows[row].length : last });
+      rows[row].push(b);
+    }
+    rows.forEach((row, k) => row.sort((p, q) => q.t - p.t).forEach((b, i) => {
+      const p = bed.rows.get(b);
+      p.at = p.at > i ? Math.max(i, p.at - dt * HOT.roll) : i;
+      const y = B.y0 + Math.max(2, end - 4 - Math.round(p.at * 5));
+      drawShot(ctx, B.x0 + B.rim + 1 + k * 5, y, 1, b.t / FURNACE.heat);
+    }));
   }
 
   /** The smoke of its fire going up from the chimney, each puff its own way on a cycle of its own. */
@@ -455,7 +483,7 @@ export class ShipArt {
     const f = ship.board.furnace;
     if (!f?.working || !f.balls.length) return;
     const F = ship.plan.furnace;
-    const [x, y] = at(F.x, F.y - F.w / 2 + 0.6);
+    const [x, y] = at(F.x - F.l / 2 - 0.4, F.y - F.w / 2 + 0.8);
     const n = Math.max(1, Math.round(d));
     const u = d * U;
     const from = ship.wind ?? Math.PI;
@@ -464,7 +492,7 @@ export class ShipArt {
       const q = turn % 1;
       if (q < 0.08) continue;
       const r = hash(k, Math.floor(turn), 43) - 0.5;
-      const w = (q < 0.2 ? 2 : q < 0.75 ? 3 : 2) * n;
+      const w = (q < 0.3 ? 1 : 2) * n;
       const px = Math.round(x + (r * 0.8 - Math.cos(from) * HEARTH.drift * q) * q * u);
       const py = Math.round(y - (HEARTH.up * q + Math.sin(from) * HEARTH.drift * q * q) * u);
       ctx.fillStyle = q < 0.35 ? R.dusk[2] : q < 0.7 ? R.white[1] : R.white[2];
@@ -507,7 +535,7 @@ export class ShipArt {
     this.#wrecks(ctx, ship, sail, K);
     if (ship.fort) this.#furnace(ctx, ship, K);
     if (sink < 0.5) {
-      const dmg = this.#damage(ship, flood, K);
+      const dmg = this.#damage(ship, flood, K, bin);
       if (dmg) ctx.drawImage(dmg, -S.ox, -S.oy);
     }
     const tr = this.#traces(b, S);
@@ -708,13 +736,16 @@ export class ShipArt {
    * gaps smashed through her rail. Painted again only when a pool spreads, a
    * ball strikes, a leak is patched or the water rises a step.
    */
-  #damage(ship, flood, K) {
+  #damage(ship, flood, K, bin = 0) {
     const b = ship.board;
     this.#bleed(b);
     let patched = 0;
     for (const h of b.holes) if (h.patched) patched++;
-    if (!this.pools.size && !b.holes.length) return null;
-    const key = `${flood}|${b.holes.length}|${patched}`;
+    // How the front wall of a battery stands, and its sun, by which what's left of it is painted afresh.
+    const worn = b.walls.map(wearOf);
+    const breached = worn.some((w) => w > 0);
+    if (!this.pools.size && !b.holes.length && !breached) return null;
+    const key = `${flood}|${b.holes.length}|${patched}${breached ? `|${bin}:${worn}` : ''}`;
     let dm = this.damage;
     if (dm && dm.key === key && !this.poolsChanged) return dm.cv;
     this.poolsChanged = false;
@@ -722,6 +753,7 @@ export class ShipArt {
     const words = new Uint32Array(w * h);
     const lim = floodLimit(flood);
     const mask = K.bare;
+    if (breached) paintWorn(b.plan, b.walls, ...sunFor(bin), (i, j, ramp, tone) => { words[(j + oy) * w + i + ox] = word(R[ramp][Math.min(R[ramp].length - 1, tone)]); });
     const cols = [word(R.blood[0]), word(R.red[0]), word(R.blood[1])];
     for (const pool of this.pools.values()) {
       const want = Math.min(pool.most, 1 + pool.step * 0.6);
@@ -759,7 +791,7 @@ export class ShipArt {
       const art = ART.damage[size];
       for (const hole of b.holes) {
         if (b.plan.fort) {
-          this.#scar(g, b.plan, hole, ox, oy);
+          this.#scar(g, b.plan, hole, ox, oy, b.walls);
           continue;
         }
         if (!hole.below) {
@@ -784,8 +816,9 @@ export class ShipArt {
    * The mark of a ball on a battery's wall, `g` her damage layer: a chip knocked out of its top, dark within and pale
    * where the stone (or timber) is fresh broken, with bits of it strewn about. None where a ball came in by the open back.
    */
-  #scar(g, P, hole, ox, oy) {
+  #scar(g, P, hole, ox, oy, walls) {
     const front = hole.x > FORT.parapet;
+    if (front && walls[P.sectionAt(hole.x, hole.y)].down) return;
     if (!front && hole.x < FORT.wallTo) return;
     const r = (k) => hash(hole.id, k, 57);
     const x = front ? FORT.parapet + 0.6 + r(1) * (FORT.front - FORT.parapet - 1) : hole.x;
@@ -1040,7 +1073,7 @@ export class ShipArt {
     }
     if (ship.fort) {
       const [px, py] = at(ship.plan.pile.x, ship.plan.pile.y);
-      standing.push({ sp: F.heap, px, py: py + 4 * d });
+      standing.push({ sp: F.heap, px, py: py + 3 * d });
     }
     // The wheel turns its face to the screen as her heading comes round toward up or down it. A boat has none.
     if (ship.plan.wheel) {
@@ -1095,16 +1128,22 @@ export class ShipArt {
         ctx.fillRect(Math.round(px + e * n), Math.round(py - 4 * n), 2 * n, n);
       }
       if (c.job === 'stoker' && c.shot) {
-        // A ball in his ladle, cold and dark or red hot, held well out in front of him.
-        const e = view === 'left' ? -5 : view === 'right' ? 3 : 2;
-        const hot = c.shot === 'hot';
-        const put = (col, i, j, w, h) => {
+        // A ball in his tongs, black or red hot, held well out before him: the two arms of them from his hands, crossed at
+        // the pin, and their jaws round it.
+        const way = view === 'left' ? -1 : 1;
+        const put = (i, j, w, h, col = R.iron[2]) => {
           ctx.fillStyle = col;
-          ctx.fillRect(Math.round(px + (e + i) * n), Math.round(py + (j - 5) * n), w * n, h * n);
+          ctx.fillRect(Math.round(px + (way > 0 ? i : -i - w) * n), Math.round(py + (j - 6) * n), w * n, h * n);
         };
-        put(R.iron[1], view === 'left' ? 2 : -2, 2, 3, 1);
-        put(hot ? DAY.fire[1] : R.iron[0], 0, 0, 3, 3);
-        put(hot ? DAY.gold[3] : R.iron[3], 0, 0, 2, 1);
+        put(1, 1, 2, 1);
+        put(1, 3, 2, 1);
+        put(3, 2, 1, 1, R.iron[4]);
+        put(4, 1, 1, 1);
+        put(4, 3, 1, 1);
+        put(5, 0, 2, 1);
+        put(5, 5, 2, 1);
+        put(4, 4, 1, 1);
+        drawShot(ctx, Math.round(px + (way > 0 ? 5 : -9) * n), Math.round(py - 5 * n), n, c.shot === 'hot' ? 1 : 0);
       }
       if ((frame === 'aim') && c.firedAge < 0.12 && (view === 'right' || view === 'left')) {
         // The flash of his musket.

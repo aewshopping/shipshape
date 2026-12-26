@@ -276,7 +276,7 @@ function notes(d, st, wind) {
   const out = [];
   if (h.fort) {
     out.push('A fixed battery: it never moves and can’t be sunk. Turn it to face the enemy as you deploy: its walls guard the front best, the sides less, the open back not at all.');
-    out.push(d.wall === 'stone' ? 'Stone never burns.' : 'Wood stops fewer shot than stone, and burns.');
+    out.push(d.wall === 'stone' ? 'Stone never burns.' : 'Wood stops fewer shot than stone, is sooner battered down, and burns.');
     if (d.furnace) out.push('Hands carry shot to the furnace and on to the guns; a ball that strikes red-hot may start a fire.');
     if (d.crew < st.hands) out.push(`<span class="warn">Short-handed: ${st.hands} hands to work it.</span>`);
     return out.join(' ');

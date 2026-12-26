@@ -8,19 +8,29 @@
 //
 // Colours are [ramp, tone, bare], as in sprites.js. Only for the look of it: nothing here decides an outcome.
 
-import { FORT } from './config.js';
+import { FORT, FURNACE } from './config.js';
 import { ART_UNIT as U, SUN_UP, SUN_FLAT, hash } from './pixels.js';
 
 /** How high each part stands above the yard, in units. */
-const HIGH = Object.freeze({ platform: 1.1, wall: 2.5, side: 1.9, traverse: 2.2, sill: 1.5, kerb: 0.35, hearth: 1.5, chimney: 3 });
+const HIGH = Object.freeze({ platform: 1.1, wall: 2.5, side: 1.9, traverse: 2.2, sill: 1.5, kerb: 0.35, hearth: 1.3, chimney: 2.6, rubble: 0.35 });
 /** What the walls and the platform stand up to when they throw their shadow on the sea: the walls' tops, and the platform's. */
 export const FORT_HIGH = Object.freeze({ wall: 4.4, floor: 1.9 });
-const EMBRASURE = Object.freeze({ inner: 0.5, outer: 1.05 }); // half the width of an embrasure, by the gun and at the outer face
+const EMBRASURE = Object.freeze({ inner: 0.55, outer: 1.75 }); // half the width of an embrasure, by the gun and at the outer face: splayed wide enough to train a gun across its whole arc
 const STAIR = Object.freeze({ half: 0.9, tread: 2 / U });     // half the breadth of the stairs, and each tread from front to back
 const STEPS = Object.freeze({ kerb: 0.36, tread: 3, down: 0.3 }); // the magazine's: the kerb about them, each tread in pixels, and how far it drops
+const CHIMNEY = Object.freeze({ wide: 3.5, deep: 5 });       // the furnace's, at the back of it: half its breadth and how far it stands out, in pixels
+export const WEARS = 8;                                         // the looks a section of the front wall goes through before it comes down
 const SHADE_STEP = SUN_UP / SUN_FLAT / U; // how much higher a thing must stand for each pixel further off to throw its shadow this far
 
 const FLAT = Object.freeze({ h: -9, m: 'none' });
+
+/** Where the furnace of a battery of plan `P` stands in its picture, in pixels from its middle: its corner, its length and breadth, and how thick the brick is down either side of the bed. */
+export function hearthOf(P) {
+  const F = P.furnace;
+  const l = FURNACE.channels * 5 + 5;
+  const w = Math.round(F.w * U);
+  return { x0: Math.round(F.x * U - l / 2), y0: Math.round((F.y - F.w / 2) * U), l, w, rim: 2 };
+}
 
 /** What stands at (x, y) of a battery of plan `P`, and how high: { h, m, ... }, `m` naming what it is. */
 function partAt(P, x, y) {
@@ -54,13 +64,18 @@ function partAt(P, x, y) {
     return { h: -STEPS.down * (step + 1), m: 'steps', step, back: n % STEPS.tread === STEPS.tread - 1 };
   }
   const F = P.furnace;
-  if (F && Math.abs(x - F.x) < F.l / 2 && Math.abs(y - F.y) < F.w / 2) {
-    const a = Math.floor(x * U) - Math.round(F.x * U); // pixels forward of its middle...
-    const b = Math.round((F.y + F.w / 2) * U) - 1 - Math.floor(y * U); // ...and from the end the hot balls are drawn from
-    const end = Math.round(F.w * U) - 1;
-    if (a >= -2 && a < 2 && b < end - 6) return { h: 0.8, m: 'channel' };
-    if (b >= end - 6 && Math.abs(a + 0.5) < 3.5) return Math.abs(a + 0.5) < 1.5 && Math.abs(b - end + 3) < 1.5 ? { h: HIGH.chimney, m: 'flue' } : { h: HIGH.chimney, m: 'chimney' };
-    return { h: HIGH.hearth, m: 'hearth', a, b };
+  if (F) {
+    const B = hearthOf(P);
+    const a = Math.floor(x * U) - B.x0;
+    const b = Math.floor(y * U) - B.y0;
+    if (a >= 0 && a < B.l && b >= 0 && b < B.w) {
+      // An open bed the balls lie on, within a wall of brick, open at both ends of it.
+      const rim = a < B.rim || a >= B.l - B.rim;
+      if (rim) return { h: HIGH.hearth, m: 'hearth', a, b };
+      return b < 2 || b >= B.w - 2 ? { h: HIGH.kerb, m: 'lip' } : { h: 0.9, m: 'channel' };
+    }
+    const c = b - 4; // at the cold end, so its smoke hides none of the hot balls
+    if (a < 0 && a >= -CHIMNEY.deep && Math.abs(c) < CHIMNEY.wide) return Math.abs(c) < 1.6 && a < -1 && a > -CHIMNEY.deep ? { h: HIGH.chimney, m: 'flue' } : { h: HIGH.chimney, m: 'chimney' };
   }
   return { h: 0, m: 'yard' };
 }
@@ -104,7 +119,11 @@ function paintOf(P, c, i, j, sx) {
     }
     case 'sill': return wood ? ['wood', i % 3 ? 2 : 1] : ['schist', 2];
     case 'platform': {
-      // The guns stand on planks laid fore and aft, on stone and timber batteries alike.
+      // Great flagstones in a stone battery, laid square; planks laid fore and aft in a timber one.
+      if (!wood) {
+        if ((i + 500) % 11 === 0 || (j + 500) % 11 === 0) return ['schist', 2, true];
+        return ['schist', 3, true];
+      }
       const row = Math.floor(j / 3);
       if (((j % 3) + 3) % 3 === 2 || (i + row * 7 + 700) % 23 === 0) return ['wood', 3, true];
       return ['wood', hash(row, Math.floor((i + row * 7) / 23), 5) < 0.25 ? 4 : 5, true];
@@ -117,14 +136,25 @@ function paintOf(P, c, i, j, sx) {
       return t < 0 || (c.back && t < 2) ? ['ink', 0] : [wood ? 'wood' : 'schist', c.back ? t - 2 : t];
     }
     case 'hearth': {
-      // Brick, in two banks sloping down from the fire between them, so each is lit by the way it leans.
-      const bank = Math.abs(c.a + 0.5) - 2;
-      const joint = bank > 3 ? c.b % 5 === 2 : bank > 1 ? c.b % 5 === 0 : false;
-      return ['stone', (bank < 1 ? 5 : 3) + (joint ? -1 : 0) + (c.a < 0 ? -sx : sx) * 0.9];
+      // Brick, laid along either side of the bed.
+      return ['stone', c.b % 4 === 3 ? 2 : 4];
     }
+    case 'lip': return ['iron', 1]; // an iron sill at each end, for the balls to roll over
     case 'chimney': return ['stone', 4];
     case 'flue': return ['ink', 0];
     case 'channel': return ['ink', 0];
+    case 'rubble': {
+      // Blocks fallen anyhow, three or four pixels across, on dark ground; splintered logs and clods of a timber wall.
+      const row = Math.floor(j / 3);
+      const ii = i + Math.floor(hash(row, 1, 61) * 4);
+      const col = Math.floor(ii / 4);
+      const r = hash(col, row, 62);
+      const low = [wood ? 'earth' : 'schist', hash(i, j, 63) < 0.15 ? 1 : 0];
+      if (r > 0.5 || ((ii % 4) + 4) % 4 === 0) return low;
+      if (((j % 3) + 3) % 3 === 0) return wood ? ['wood', 0] : ['schist', 1];
+      return wood ? (r < 0.22 ? ['wood', r < 0.1 ? 5 : 3] : ['earth', 3]) : ['schist', r < 0.15 ? 5 : r < 0.35 ? 4 : 3];
+    }
+    case 'gouge': return wood ? ['earth', 1] : ['schist', 2];
     default: {
       // The yard: flagstones in a stone battery, beaten earth in a timber one.
       if (!wood) return ['tufa', 4 + course(i + 500, j + 500, 13, 9, 3) * 0.6, true];
@@ -159,6 +189,57 @@ function lit(P, at, i, j, sx, sy) {
     }
   }
   return [ramp, Math.max(0, Math.round(tone)), bare];
+}
+
+/** How far gone a section of a front wall looks: 0 whole, up to `WEARS` when it's down. */
+export const wearOf = (w) => (w.down ? WEARS : Math.min(WEARS - 1, Math.ceil((1 - w.left) * WEARS - 0.3)));
+
+/**
+ * What stands at pixel (i, j) of a battery whose front wall has been knocked about, `at` telling what stood there whole
+ * and `wear(j)` how far gone the section there is (`wearOf`): its outer face bitten back and its top gouged, the more
+ * the worse it is; and once it's down a heap of rubble lying where it stood and in over the platform.
+ */
+function wornAt(at, wear, i, j) {
+  const c = at(i, j);
+  const x = (i + 0.5) / U;
+  if (c === FLAT || x < FORT.parapet - 1.3) return c;
+  const w = wear(j);
+  if (!w) return c;
+  const front = x > FORT.parapet;
+  if (w === WEARS) {
+    const lump = hash(Math.floor(i / 5), Math.floor(j / 5), 64);
+    if (!front) return c.m === 'platform' && lump < 0.75 * (1 - (FORT.parapet - x) / 1.3) ? { h: HIGH.platform + 0.3, m: 'rubble' } : c;
+    return { h: HIGH.rubble + lump * 0.9, m: 'rubble' };
+  }
+  if (!front) return c;
+  // How deep the face is bitten here: ragged along it, a bite every unit or so.
+  const y = j / 6;
+  const k = Math.floor(y);
+  const f = y - k;
+  const bite = (hash(k, 3, 65) * (1 - f) + hash(k + 1, 3, 65) * f) * 1.6 + 0.2 + hash(j, 4, 65) * 0.3;
+  if (FORT.front - x < (w / WEARS) * bite * 1.35) return { h: HIGH.rubble + 0.3, m: 'rubble' };
+  if (c.m === 'wall' && hash(Math.floor(i / 3), Math.floor(j / 3), 66) < (w / WEARS) * 0.3) return { ...c, h: c.h - 0.55, m: 'gouge' };
+  return c;
+}
+
+/**
+ * The front of a battery as its `walls` stand now, by a sun toward (sx, sy): `put(i, j, ramp, tone)` for each pixel, from
+ * its middle, of every section that isn't whole, and of the platform behind it, which lies in the wall's shadow no more.
+ */
+export function paintWorn(P, walls, sx, sy, put) {
+  const whole = partsOf(P);
+  const wear = (j) => wearOf(walls[P.sectionAt(FORT.front, (j + 0.5) / U)]);
+  const at = (i, j) => wornAt(whole, wear, i, j);
+  for (const w of walls) {
+    if (!wearOf(w)) continue;
+    const j1 = Math.min(Math.ceil(w.y1 * U) + 3, Math.floor(P.lines.beam * U));
+    for (let j = Math.max(Math.floor(w.y0 * U) - 3, -Math.floor(P.lines.beam * U)); j < j1; j++) {
+      for (let i = Math.ceil(FORT.platform * U) + 1; i < Math.ceil(FORT.front * U); i++) {
+        const c = lit(P, at, i, j, sx, sy);
+        if (c) put(i, j, c[0], c[1]);
+      }
+    }
+  }
 }
 
 /** What a battery's picture shows at (lx, ly) of its own frame (`deckAt` in sprites.js). */

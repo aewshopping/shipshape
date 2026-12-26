@@ -53,6 +53,11 @@ function planOf(raft) {
   const n = raft.men.length;
   let plan = plans.get(raft.id);
   if (plan?.n === n) return plan;
+  if (raft.ashore) {
+    plan = standersOf(raft, n);
+    plans.set(raft.id, plan);
+    return plan;
+  }
   const id = raft.id;
   const area = Math.max(8, n * 3 + 5);
   const L = Math.sqrt(area * 1.6);
@@ -94,6 +99,60 @@ function planOf(raft) {
   plans.set(raft.id, plan);
   if (plans.size > 40) plans.delete(plans.keys().next().value);
   return plan;
+}
+
+/**
+ * Where the men got clear of a battery blown up stand (`raft.ashore`): in a loose crowd on their feet where the back of it
+ * was, broader along the line of it than deep, some sat down to get their breath and one waving. Shaped as `planOf`'s.
+ */
+function standersOf(raft, n) {
+  const men = [];
+  const cols = Math.max(1, Math.round(Math.sqrt(n * 2.6)));
+  const rows = Math.ceil(n / cols);
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols);
+    const across = Math.min(cols, n - r * cols);
+    const j = (k) => hash(raft.id, i, k) - 0.5;
+    const role = i === 0 ? 'wave' : hash(raft.id, i, 7) < 0.22 ? 'sit' : 'stand';
+    men.push({ u: (r - (rows - 1) / 2) * 2.1 + j(4) * 1.2, v: ((i % cols) - (across - 1) / 2) * 2 + j(5) * 1.1, role, view: VIEWS[Math.floor(hash(raft.id, i, 8) * VIEWS.length)] });
+  }
+  return { n, men };
+}
+
+/** The men off a battery, at (x, y) on the canvas (`drawRaft`), or (`shade`) only the shadow at each one's feet. */
+function drawStanders(ctx, raft, { x, y, s, time, toward = null }, shade = false) {
+  const m0 = ctx.getTransform();
+  const pr = Math.abs(m0.a) || 1;
+  const X = m0.a * x + m0.e;
+  const Y = m0.d * y + m0.f;
+  const k = s * pr;
+  const d = k / U;
+  const n = Math.max(1, Math.round(d));
+  const cs = Math.cos(raft.from.heading);
+  const sn = Math.sin(raft.from.heading);
+  const men = planOf(raft).men.map((m, i) => ({ m, c: raft.men[i], mx: X + (m.u * cs - m.v * sn) * k, my: Y + (m.u * sn + m.v * cs) * k }));
+  men.sort((a, b) => a.my - b.my);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  if (shade) {
+    const off = fallOf(SHADOW, k);
+    ctx.fillStyle = SHADE;
+    for (const { mx, my } of men) {
+      shaded(mx + off.x, my + off.y, 4 * n);
+      ctx.fillRect(Math.round(mx - n + off.x), Math.round(my - n + off.y), 4 * n, 2 * n);
+    }
+  } else {
+    const hail = toward == null ? 'front' : viewFor(toward);
+    for (const { m, c, mx, my } of men) {
+      if (d < MEN_AT) {
+        const dot = Math.max(1, Math.round(d * 2));
+        ctx.fillStyle = dotColour({ ...c, alive: true });
+        ctx.fillRect(Math.round(mx - dot / 2), Math.round(my - dot), dot, dot);
+      } else if (m.role === 'wave') drawMan(ctx, c, mx, my, n, hail, Math.sin(time * 5) > 0 ? 'work1' : 'reach');
+      else drawMan(ctx, c, mx, my, n, m.view, m.role);
+    }
+  }
+  ctx.setTransform(m0);
 }
 
 /** The raft itself, seen from above: its timbers, the planks lashed across them, the foot of the jury mast and the cask. */
@@ -213,6 +272,10 @@ const turnOf = (raft, time) => raft.id * 1.3 + Math.sin(time * 0.7 + raft.id) * 
  * `s` pixels a unit: the platform's, close under it (the sail's would fall on the raft itself).
  */
 export function shadeRaft(ctx, raft, { x, y, s, time }) {
+  if (raft.ashore) {
+    drawStanders(ctx, raft, { x, y, s, time }, true);
+    return;
+  }
   const m = ctx.getTransform();
   const pr = Math.abs(m.a) || 1;
   const k = s * pr;
@@ -239,6 +302,10 @@ export function shadeRaft(ctx, raft, { x, y, s, time }) {
  */
 export function drawRaft(ctx, raft, { x, y, s, time, toward = null, coming = () => false }) {
   bake();
+  if (raft.ashore) {
+    drawStanders(ctx, raft, { x, y, s, time, toward });
+    return;
+  }
   const m0 = ctx.getTransform();
   const pr = Math.abs(m0.a) || 1;
   const X = m0.a * x + m0.e;

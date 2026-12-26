@@ -357,6 +357,19 @@ export class Effects {
     if (!stone && e.ammo !== 'grape') this.hit({ ...e, vx: -e.vx * 0.5, vy: -e.vy * 0.5 }, true);
   }
 
+  /** A section of a battery's front wall coming down (`e.wall`): clods and dust all along it, thrown out and in. */
+  wallFall(e) {
+    const { ship, wall } = e;
+    const c = Math.cos(ship.heading);
+    const s = Math.sin(ship.heading);
+    const ground = ship.plan.wall === 'wood' ? 'wall' : 'schist';
+    const mid = (wall.y0 + wall.y1) / 2;
+    for (const [out, share] of [[1, -0.35], [-1, 0], [1, 0.35]]) {
+      const y = (wall.y1 - wall.y0) * share;
+      this.landHit({ x: e.x - s * y, y: e.y + c * y, h: 1.2, vx: out * c, vy: out * s, ground, mid });
+    }
+  }
+
   /** A ball striking the island (`e.ground`: 'sand', 'wood' or 'rock'): clods and a cloud of dust, less for grape. */
   landHit(e) {
     const clods = CLODS[e.ground] ?? CLODS.sand;

@@ -26,7 +26,7 @@ import { DUTIES, FIRE, FURNACE, HOLD, SURGEON, servesFor, TURN_TIME, knotsOf } f
 import { fitness, legsOf, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome, crewByDuty, muster, outnumbered } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, LEAKS, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, FLAME, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
+import { DISMOUNTED, LEAK, LEAKS, PUMP, WALL, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, FLAME, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -170,7 +170,7 @@ export class DeckView {
     this.command = { can: () => null, robot: () => {}, fleets: () => null, move: () => '', dissolve: () => {}, add: () => '' };
     this.robotBtn = this.panel.querySelector('.deck-robot');
     this.fleetBtn = this.panel.querySelector('.deck-fleets');
-    const pictures = { LEAK, PUMP, FLAME, HAND, SAIL, TRUMPET, FURNACE: DUTY_ICONS.stokers };
+    const pictures = { LEAK, PUMP, WALL, FLAME, HAND, SAIL, TRUMPET, FURNACE: DUTY_ICONS.stokers };
     for (const el of this.panel.querySelectorAll('[data-pix]')) el.innerHTML = pictures[el.dataset.pix];
     this.steps = [...this.panel.querySelectorAll('.deck-step')];
     // Set by the game: turn the panel to the ship before (-1) or after (1) the one on show.
@@ -316,13 +316,14 @@ export class DeckView {
     const crewCls = yielding || hands <= least + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '';
     // Gone down: how many of her people are out there on a raft.
     const adrift = ship.sinking || ship.exploded ? this.adrift(ship) : 0;
-    this.#set('crew', adrift ? `${adrift} on a raft` : joined ? `${crew} of ${hands}` : `${crew}`, adrift ? 'bad' : crewCls);
+    this.#set('crew', adrift ? `${adrift} ${ship.fort ? 'got clear' : 'on a raft'}` : joined ? `${crew} of ${hands}` : `${crew}`, adrift ? 'bad' : crewCls);
     style(this.gauge.fill, 'width', pct((adrift || hands) / full));
     style(this.gauge.mark, 'left', pct(least / full));
     this.#cls(this.gauge.fill, adrift ? 'bad' : crewCls);
     this.#guns(ship);
     this.#masts(b);
     if (ship.fort) {
+      this.#walls(b);
       // Its furnace: the balls in it that are red hot.
       const f = b.furnace;
       const hot = f?.balls.filter((x) => x.t >= FURNACE.heat).length ?? 0;
@@ -386,6 +387,35 @@ export class DeckView {
     this.tank.mark.classList.toggle('hidden', !marked);
     if (marked) style(this.tank.mark, 'left', pct(mark / b.plan.hold));
     this.#flow(b);
+  }
+
+  /**
+   * A battery's front wall, in place of a ship's hold: a block for each section of it, as they stand left to right before
+   * its guns, filled as far as it's still whole; once it's down, an empty gap with a red cross. The wall along the top of
+   * the gun tiles opens there too, over the gun it leaves bare.
+   */
+  #walls(b) {
+    const box = this.values.walls;
+    if (box.children.length !== b.walls.length) {
+      box.replaceChildren(...b.walls.map(() => {
+        const el = document.createElement('span');
+        el.innerHTML = '<i></i>';
+        return el;
+      }));
+    }
+    b.walls.forEach((w, k) => {
+      const el = box.children[k];
+      el.classList.toggle('down', w.down);
+      style(el.firstChild, 'width', pct(w.left));
+      this.#cls(el.firstChild, w.left < 0.34 ? 'bad' : w.left < 0.67 ? 'warn' : '');
+      this.gunWalls[k]?.classList.toggle('down', w.down);
+    });
+    const down = b.walls.filter((w) => w.down).length;
+    const title = `Its front wall, a section before each gun: ${Math.round(b.wallFrac * 100)}% of it stands${down ? `, ${down} ${down === 1 ? 'section' : 'sections'} down` : ''}. Each ball it stops wears it, and a gun with its section down has no shelter`;
+    if (box.title !== title) {
+      box.title = title;
+      box.setAttribute('aria-label', title);
+    }
   }
 
   /**
@@ -491,7 +521,7 @@ export class DeckView {
         el.addEventListener('click', () => this.#tapGun(this.ship?.board.guns.find((q) => q.id === g.id)));
         if (fort) {
           el.style.gridColumn = String(g.index + 1);
-          el.style.gridRow = '1';
+          el.style.gridRow = '2';
         } else if (g.side === 'bow') {
           const keel = Math.abs(g.y) <= 0.1;
           el.style.gridColumn = String(per + (keel ? flank : 0) + 1);
@@ -511,7 +541,14 @@ export class DeckView {
       const none = document.createElement('span');
       none.className = 'gun-none';
       none.textContent = 'No guns';
-      box.replaceChildren(hull, ...this.gunTiles.map((tile) => tile.el), ...(b.guns.length ? [] : [none]));
+      // The front wall of a battery, over each of its guns (`#walls`).
+      this.gunWalls = !fort ? [] : b.walls.map((w, k) => {
+        const el = document.createElement('span');
+        el.className = `gun-wall${k ? '' : ' first'}${k < b.walls.length - 1 ? '' : ' last'}`;
+        el.style.gridColumn = String(k + 1);
+        return el;
+      });
+      box.replaceChildren(hull, ...this.gunWalls, ...this.gunTiles.map((tile) => tile.el), ...(b.guns.length ? [] : [none]));
     }
     const W = b.weight;
     const what = !b.guns.length ? 'She carries no guns' : ship.fort ? 'Its guns, left to right' : ship.plan.mortar ? 'Her mortar' : ship.bowOnly ? 'Her bow guns, port to starboard' : `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right`;

@@ -645,18 +645,21 @@ const CHECKS = {
     return bad;
   },
 
-  /** It's best defended from the front, less from the sides and not at all from the back, and stone better than wood. */
+  /**
+   * It's best defended from the front, less from the sides and not at all from the back, and stone better than wood; the
+   * more slantwise the shot the fewer get in; and hammered long enough a section of its front comes down, a wooden one far sooner, and stops no more.
+   */
   'F2 its walls stop shot': (hull, d) => {
     const through = (wall, a) => {
       let men = 0;
       for (let i = 0; i < 300; i++) {
-        const s = i % 10 ? null : build(fit({ ...d, wall }));
+        const s = i % 4 ? null : build(fit({ ...d, wall }));
         const b = (through.s = s ?? through.s).board;
         const P = b.plan;
         const [dx, dy] = [-Math.cos(a), -Math.sin(a)];
         const across = (Math.random() - 0.5) * 0.8;
-        const lx = Math.abs(Math.cos(a)) > 0.5 ? Math.sign(Math.cos(a)) * P.lines.stem : across * P.length;
-        const ly = Math.abs(Math.sin(a)) > 0.5 ? Math.sign(Math.sin(a)) * P.beam / 2 : across * P.beam;
+        const lx = Math.abs(Math.cos(a)) > 0.6 ? Math.sign(Math.cos(a)) * P.lines.stem : across * P.length;
+        const ly = Math.abs(Math.sin(a)) > 0.7 ? Math.sign(Math.sin(a)) * P.beam / 2 : across * P.beam;
         const r = b.shotHit({ lx: lx * 0.99, ly: ly * 0.99, h: 0.5 + Math.random() * 2, dx, dy, ammo: 'round', rangeFrac: 0.3 });
         if (!r.walled) men++;
       }
@@ -668,6 +671,18 @@ const CHECKS = {
       if (!(front < side && side < back && back > 0.95)) bad.push(`${wall}: ${[front, side, back].map((v) => v.toFixed(2)).join(', ')} of the shot got in by the front, side and back`);
     }
     if (!(through('stone', 0) < through('wood', 0))) bad.push('wood stops as much as stone');
+    for (const wall of ['stone', 'wood']) if (!(through(wall, 0.75) < through(wall, 0) * 0.8)) bad.push(`${wall}: as much gets in slantwise as from straight ahead`);
+    const stands = {};
+    for (const wall of ['stone', 'wood']) {
+      const b = build(fit({ ...d, wall })).board;
+      const at = { lx: b.plan.lines.stem * 0.99, ly: b.plan.bowGuns[0].y, h: 1, dx: -1, dy: 0, ammo: 'round', rangeFrac: 0.1 };
+      let n = 0;
+      while (!b.walls[0].down && n < 500) { b.shotHit(at); n++; }
+      stands[wall] = n;
+      if (b.walls.some((w, k) => k && w.left < 1)) bad.push(`${wall}: a section wore away that was never hit`);
+      if (b.walls[0].down && Array.from({ length: 40 }, () => b.shotHit(at)).some((r) => r.walled)) bad.push(`${wall}: a section that's down still stops shot`);
+    }
+    if (stands.stone >= 500 || stands.wood * 3 > stands.stone) bad.push(`a section stood ${stands.stone} shot in stone and ${stands.wood} in wood`);
     return bad;
   },
 

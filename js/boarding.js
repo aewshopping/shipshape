@@ -30,7 +30,7 @@
 // wins her over (`#winOver`): her crew stay on it as his side's, and she goes on
 // passing for a neutral until she does something hostile (`unmask`).
 
-import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, isRound, edgeGap } from './config.js';
+import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, FORT, isRound, edgeGap } from './config.js';
 import { hullGap, nearestOnHull, toLocal } from './hitbox.js';
 import { fitness, TOW_HAND } from './shipboard.js';
 import { lies } from './tow.js';
@@ -2460,6 +2460,12 @@ export class Boarding {
   /** Put men on a raft off the quarter of `ship`, on the side away from `away`. */
   #launch(ship, men, away, events) {
     if (!men.length) return;
+    if (ship.fort) {
+      // Off a battery there's no going to sea: they stand about where the back of it was.
+      const at = toWorld(ship, -FORT.front * 0.6, 0);
+      this.#raftAt(at.x, at.y, 0, 0, men, events, ship);
+      return;
+    }
     const side = away ? (toLocal(ship, away.x, away.y).y >= 0 ? -1 : 1) : 1;
     const at = toWorld(ship, -ship.plan.length * 0.35, side * (ship.plan.beam / 2 + 4));
     const v = ship.velocity;
@@ -2468,7 +2474,7 @@ export class Boarding {
 
   /** Men in the water at (x, y), drifting at (vx, vy), clamber onto a raft. */
   #raftAt(x, y, vx, vy, men, events, ship = null) {
-    const raft = { id: raftId++, x, y, vx, vy, men, age: 0, from: ship ?? men[0]?.home }; // `from`: the ship they came off (a boat lost: the ship they sailed in)
+    const raft = { id: raftId++, x, y, vx, vy, men, age: 0, from: ship ?? men[0]?.home, ashore: !!ship?.fort }; // `ashore`: on their feet where a battery stood, no raft under them; `from`: the ship they came off (a boat lost: the ship they sailed in)
     for (const c of men) {
       c.raft = raft;
       c.aboard = null;

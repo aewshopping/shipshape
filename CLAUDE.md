@@ -656,13 +656,16 @@ code is expected to match it.
   broad in the beam (a gun more is `FORT.pitch` more of it, chosen by `extra`, never `guns`) and only 16 deep. `FortPlan` (`fortPlan.js`) has the walls (`stops`, by the face a
   shot comes in at, `faceFrom`), the platform's bays parted by `traverses` with a stair each (`bayOf`, `viaLadder`), and the yard, open at the
   back, with its `steps`, shot `pile` and `furnace`. `Ship.step` runs `#stand` for it, which holds it to its `moor`; its mass is past giving; it has no hold, holes below water, helm, tow, fleet or draught.
-  A shot its walls stop is `walled` (`wallHit` in `effects.js`). With its last gun gone `silent` counts the seconds, `Combat.#fate` waits up to
+  A shot its walls stop is `walled` (`wallHit` in `effects.js`); ask `board.shelter(face, x, y, dx, dy)` for the chance, never `plan.stops` alone, which knows the slant of the shot (`FORT.slant`) but not
+  the damage. Its front wall is a section a gun (`plan.sections`, `board.walls`: `left`, `down`), worn by each ball it stops (`#wear`, `FORT.strength`, `wears`) till it comes down (event `breached`) and stops
+  nothing; only the front wears. `paintWorn` (`fortArt.js`) paints the worn front afresh on her damage layer, never in the shared look. The panel (`#walls`), her card and tab show the walls in place of the water (`wallFrac`). Men got clear of
+  one blown up are a raft marked `ashore`: they stand where it was, on the sea for now (`standersOf` in `raftArt.js`). With its last gun gone `silent` counts the seconds, `Combat.#fate` waits up to
   `FORT.leaveBy` for a party still mustering (`boarding.mustering`), it may send all but its captain, and then it strikes. **Heated shot** (`AMMO.hot`, `fire` its chance): `stokers` (duty, only with a
   furnace) carry `cold` balls from the pile to `board.furnace.balls` and `hot` ones to a gun (`c.shot`, `c.gun`, `c.bound`); a gun loads what it's brought, else cold after `patience`. `isRound` and
   `servesFor` say hot and cold are both round shot: use them, never `ammo === 'round'`. Stone never burns: `burn` on it only runs the train to its magazine; a wooden one's yard is `earth`, and shares of its deck are of
-  `blaze.timber`. A taken one is held or spiked (`prizeTerms`, `ENDINGS`), never sailed. It's painted by `fortArt.js` from a map of heights (`partAt`), each part lit and casting its shadow by them, into the ordinary look
+  `blaze.timber`. Each ball in the furnace is drawn in one of its `FURNACE.channels` rows, rolling toward the end it's drawn from and coloured by its heat (`#furnace`, `hearthOf`). A taken one is held or spiked (`prizeTerms`, `ENDINGS`), never sailed. It's painted by `fortArt.js` from a map of heights (`partAt`), each part lit and casting its shadow by them, into the ordinary look
   (`lookOf`); its shadow on the sea is drawn long (`#fortShadow`), and `Blast` breaks it across its breadth, throwing blocks of stone. The AI plans no course for one and stands off from its arc and walls. `lab/battery.html`
-  (`?only=close`, `sizes`, `round` or `hurt`, `&night=1`) shows it close up.
+  (`?only=close`, `heat`, `sizes`, `round`, `walls` or `hurt`, `&night=1`) shows it close up.
 * **Neutrals** (`settings.ships.neutral`, 0 to `SQUADRON_MAX` designs, hulls marked `civilian` only; team `'neutral'`,
   colour `--neutral`, `TEAM_RAMP` `white`, the ensign's three stripes; `SAIL_RAMP` has none for them: the Kestrel's canvas). They're no side: `#inTheFight`, the
   gauge and the report leave them out, and they have no card (`selected.neutral` only feeds the condition panel; a tap says who she is, a second opens it, and `#drawRings` rings her). They
@@ -1018,8 +1021,9 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's
      smaller hole decides it (`GUN_WEIGHTS.light.leak` 0.5); at 0.8, with a 0.8 reload, it's 15 to 22, but sloop
      duels shorten to 21 turns;
-   * the gun battery (AI against AI, 20 duels each, 4 heavy guns in stone, no furnace): it beats a brig about half the time, a sloop 1 in 4, a frigate about 1 in 7 and a galley 1 in 20
-     (they come round behind it), so it wants ships by it. With a furnace, 4 guns and 16 hands fire about 3 hot balls to 1 cold, and light about 1.5 fires in 11 turns. Ordered blown up it goes in the third turn;
+   * the gun battery (AI against AI, 20 duels each, 4 heavy guns in stone, no furnace): it beats a brig about half the time, a sloop 1 in 3, a frigate about 1 in 5 and a galley 1 in 20
+     (they come round behind it), so it wants ships by it. With a furnace, 4 guns and 16 hands fire about 3 hot balls to 1 cold, and light about 1.5 fires in 11 turns. A frigate lying 45 units before a wooden one brings down its first section in about 8 turns and a ship of the line in 3; a stone one the frigate silences
+     long before it falls, and the ship of the line breaches in about 23. From 45° off the front, stone stops about 93% of what strikes its face, against 82% from ahead. Ordered blown up it goes in the third turn;
    * the bomb ship (AI against AI, a heavy mortar unless said): a medium one's shell kills and lights about a third as many
      as a heavy one's, but falls every turn; alone against a brig or frigate she wins about 1 in 10 with it (undecided 1 in 6) and 1 in 7 with a heavy (84 duels each). At 200 units about 19% of shells hit a frigate at once, 28% after she's lain still two
      turns and 42% after four, much the same whether he lies still or holds a course at 18; learning his range shell by

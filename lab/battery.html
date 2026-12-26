@@ -20,7 +20,7 @@
 // Every look of a gun battery on one page, drawn by the game's own rules and painters: stone and timber, every number
 // of guns, each way about, knocked about, burnt and by night.
 //
-//   lab/battery.html?only=close   (`close`, `sizes`, `round`, `hurt`; all of them without)
+//   lab/battery.html?only=close   (`close`, `heat`, `sizes`, `round`, `walls`, `hurt`; all of them without)
 import { TURN_TIME, SIM_STEP } from '../js/config.js';
 import { relight } from '../js/palette.js';
 import { designOf, fit } from '../js/shipyard.js';
@@ -52,9 +52,33 @@ if (want('close')) {
     picture('Empty', [bare], { w: 31, h: 24, d: 5 });
   }
 }
+if (want('heat')) {
+  head('Heating shot: from the pile, through the furnace, to the guns');
+  for (const secs of [1, 3, 5, 7, 9, 11, 13, 15]) {
+    const s = busy({}, {}, 0.02);
+    for (const b of s.board.furnace.balls) b.t = 0;
+    for (const g of s.board.guns) g.loaded = null;
+    for (let t = 0; t < secs; t += SIM_STEP) { if (t % TURN_TIME < SIM_STEP) { s.orders.port = s.orders.starboard = false; s.beginTurn(); } s.step(SIM_STEP); }
+    s.heading = -Math.PI / 2;
+    picture(`${secs} s`, [s], { w: 27, h: 20, d: 4 });
+  }
+}
+if (want('walls')) {
+  for (const wall of ['stone', 'wood']) {
+    head(`Its front wall, from whole to breached: ${wall}`);
+    const s = busy({ wall, extra: 4 });
+    s.board.walls.forEach((w, k) => Object.assign(w, { left: 1 - k / 7, down: k === 7 }));
+    picture('', [s], { w: 48, h: 24, d: 4 });
+    for (const heading of [0, 0.8, Math.PI / 2, Math.PI]) {
+      const r = busy({ wall }, { heading });
+      r.board.walls.forEach((w, k) => Object.assign(w, [{ left: 1 }, { left: 0, down: true }, { left: 0.4 }, { left: 0, down: true }][k]));
+      picture('', [r], { w: 33, h: 33, d: 2 });
+    }
+  }
+}
 if (want('sizes')) {
-  head('From two guns to eight');
-  for (let guns = 2; guns <= 8; guns++) picture(`${guns} guns`, [busy({ extra: guns - 4, wall: guns % 2 ? 'wood' : 'stone' })], { w: guns * 5 + 10, h: 23, d: 2 });
+  head('From two guns to ten');
+  for (let guns = 2; guns <= 10; guns++) picture(`${guns} guns`, [busy({ extra: guns - 4, wall: guns % 2 ? 'wood' : 'stone' })], { w: guns * 5 + 10, h: 23, d: 2 });
 }
 if (want('round')) {
   head('Each way about, with a brig for size');

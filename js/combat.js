@@ -474,6 +474,7 @@ export class Combat {
       const res = s.sinking ? {} : s.board.shellHit({ lx: l.x, ly: l.y, by: b.crew, blast: b.blast });
       s.alarm(b.owner);
       this.events.push({ type: 'burst', ship: s, by: b.owner, x: b.x, y: b.y, h: Math.max(0, b.h), blast: b.blast, ...res });
+      this.#breached(s, res);
       return true;
     }
     if (b.h > 0 && !(this.land && this.land.top(b.x, b.y) > b.h)) return false;
@@ -988,6 +989,13 @@ export class Combat {
     this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: h0, dirX: Math.cos(ang), dirY: Math.sin(ang), slot });
   }
 
+  /** Tell of a section of a battery's front wall coming down, if what struck it (`res`) was the last it could stand. */
+  #breached(s, res) {
+    if (res?.breached == null) return;
+    const w = s.board.walls[res.breached];
+    this.events.push({ type: 'breached', ship: s, wall: w, ...toWorld(s, (FORT.parapet + FORT.front) / 2, (w.y0 + w.y1) / 2) });
+  }
+
   #updateBalls(dt, ships) {
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i];
@@ -1015,6 +1023,7 @@ export class Combat {
           const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, face, ammo: b.ammo, rangeFrac: travel / GUNS.range, from, by: b.crew, bore: b.bore, hit: b.hit }) : null;
           s.alarm(b.owner);
           this.events.push({ type: 'hit', ship: s, by: b.owner, ammo: b.ammo, face, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? {}) });
+          this.#breached(s, res);
           consumed = true;
           break;
         }

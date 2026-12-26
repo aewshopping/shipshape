@@ -3005,6 +3005,7 @@ export class Game {
       const lines = [];
       if (t.killed) lines.push(`${t.killed} killed`);
       if (t.guns) lines.push(t.guns === 1 ? '1 gun dismounted' : `${t.guns} guns dismounted`);
+      if (t.walls) lines.push(t.walls === 1 ? 'Wall breached' : `${t.walls} breaches in the wall`);
       if (t.holes) lines.push(t.holes === 1 ? '1 hole' : `${t.holes} holes`);
       if (t.helm) lines.push('Helm shot away');
       if (t.furnace) lines.push('Furnace smashed');
@@ -3188,6 +3189,16 @@ export class Game {
           this.fireworks.explode(e.ship, view?.art.scorch, (n) => this.rig.shake(n));
           this.audio.explosion(e.size);
           break;
+        case 'breached': {
+          // A section of a battery's front wall comes down in a heap.
+          this.effects.wallFall(e);
+          this.audio.crunch();
+          this.rig.shake(e.ship.team === 'player' ? 3 : 1.5);
+          view?.hit();
+          const t = this.#tally(e.ship);
+          if (t) t.walls = (t.walls ?? 0) + 1;
+          break;
+        }
         case 'felled': // men cut down on a deck near by; in a boat (`ship` null) there's no card to tell it on
           if (e.ship) this.#note(e);
           break;
@@ -3429,9 +3440,9 @@ export class Game {
         }
         case 'raft': {
           // Off a ship going down (or blown up), her people leap for it and climb aboard.
-          if (e.ship) this.overboard.abandon(e.ship, e.raft, !!e.ship.exploded);
+          if (e.ship && !e.raft.ashore) this.overboard.abandon(e.ship, e.raft, !!e.ship.exploded);
           const p = this.#project(e.x, 0, e.y);
-          setTimeout(() => this.ui.popup(`${e.count} on a raft`, p.x, p.y - 20, 'sails'), 900);
+          setTimeout(() => this.ui.popup(`${e.count} ${e.raft.ashore ? 'got clear' : 'on a raft'}`, p.x, p.y - 20, 'sails'), 900);
           break;
         }
         case 'boatAway': {
@@ -3605,7 +3616,7 @@ export class Game {
         const s = this.#featured(team);
         if (!s) continue;
         const b = s.board;
-        this.ui.setWater(team, s.floodFrac, s.alive ? b.inflow - b.pumping : 0, HOLD.fastLeak);
+        this.ui.setWater(team, s.floodFrac, s.alive ? b.inflow - b.pumping : 0, HOLD.fastLeak, s.fort ? b.wallFrac : null);
         // A squadron (or a duel won into a squadron by a prize): a tab for each of the side's ships,
         // each fleet's side by side (flagship first), ringed round.
         const fleet = this.fleetOf(team);
@@ -3624,6 +3635,7 @@ export class Game {
           on: x === s,
           out: x.sinking ? '✕' : x.escaped ? '»' : x.alive ? null : '⚑',
           water: x.floodFrac,
+          walls: x.fort ? x.board.wallFrac : null,
           rising: x.alive && x.board.inflow - x.board.pumping > 0.05,
           auto: x.robot && x.alive,
           group: group.get(x) ?? null,

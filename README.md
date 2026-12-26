@@ -174,7 +174,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 | Trawler | 19 long, a fore-and-aft ketch, no guns, 8 hands | a fishing boat: bluff and beamy, slow, and slow to gather way |
 | Whaler | 25 long, three square masts, no guns, 28 hands | a dead whale on her deck and a big crew: slow and harmless, but a prize for the hands in her |
 | Fluyt | 30 long, three short square masts, 4 light guns, 16 hands | a merchantman: the deepest hold for her size, but slow and few to defend her |
-| Gun battery | 4 heavy guns behind a parapet (2 to 8), 16 hands | not a ship at all: it never moves, and can't be sunk (see **Batteries**) |
+| Gun battery | 4 heavy guns behind a parapet (2 to 10), 16 hands | not a ship at all: it never moves, and can't be sunk (see **Batteries**) |
 
 * **Length.** Build her a gun port a side longer or shorter (a rowing bench, on a galley or gunboat; the bomb ship comes in one length): longer carries
   more guns, hold and berths, but she's slower, gathers way slower and turns wider.
@@ -207,9 +207,11 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   then holds with nobody at it until you cast off. A man alone in her sits amidships and pulls two oars, and **Defend**
   or **Board** goes for him too, her captain included.
 * **Batteries.** For now a gun battery is chosen and placed like a ship, anywhere in your zone, and turned to face the
-  enemy; there it stays. Its heavy guns fire ahead only (35° either way). It has no sails, helm, pumps or hold, and nothing fills or
+  enemy; there it stays. Its heavy guns fire ahead only (45° either way). It has no sails, helm, pumps or hold, and nothing fills or
   shifts it. Its walls stop most shot from the front, some from the sides and none from the back, which is open. **Stone** stops more than **wood**
-  (about 17 in 20 from the front against 11) and won't burn; but a ball through a gun's opening can kill men and dismount guns in either. It's
+  (about 17 in 20 from the front against 11) and won't burn; but a ball through a gun's opening can kill men and dismount guns in either. The more slantwise a shot comes at the front, the fewer get in. The front wall
+  is in sections, one before each gun, and every ball it stops wears one down: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
+  the heaviest ships. With its section down a gun has no shelter. It's
   grappled, boarded and carried as a ship is, and sends and takes hands like one. With its last gun gone it's beaten, but
   its people have up to three turns to get away to a friend by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
   of burning. One you've carried you may hold, or spike its guns and leave.
@@ -428,7 +430,8 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
 * **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right, and one for
   her bailers), so you can see what each leak lets in and each pump clears: whichever is past the middle mark is winning. The **Fire** bar below is her whole deck: charred black, then what's
-  alight, then what's sound. The mark on it is where she blows up (or, with no powder, burns through).
+  alight, then what's sound. The mark on it is where she blows up (or, with no powder, burns through). A battery has no hold: its panel and card show
+  its **Walls** instead, a block for each section of the front, with a red cross where one is down.
 * **Crew**: the hands fit to fight on her deck, and a bar of them against her complement; the gold mark is where she
   strikes.
 * **Guns**: one for each gun on a plan of a ship, port (red) above starboard (green), bow to the right, and any guns

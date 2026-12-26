@@ -215,6 +215,7 @@ body.deck-open .card-open { transform: rotate(180deg); }
 }
 .ship-tab .tab-bar .fill { display: block; height: 100%; width: 0; background: #3aa0ff; }
 .ship-tab .tab-bar .fill.rising { animation: pulse 0.8s infinite alternate; }
+.ship-tab .tab-bar .fill.walls { background: #b9b2a0; }
 .ship-tab .tab-bar .fill.critical { background: #ff2d2d; }
 .card.player .ship-tab.on { color: var(--player); }
 .card.enemy .ship-tab.on { color: var(--enemy); }
@@ -293,6 +294,8 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .card .fill.water { background: #3aa0ff; width: 0; }
 .card .fill.water.rising { animation: pulse 0.8s infinite alternate; }
 .card .fill.water.critical { background: #ff2d2d; }
+.card .fill.water.walls { background: #b9b2a0; }
+.card .fill.water.walls.critical { background: #ff2d2d; }
 .card.enemy .fill { margin-left: auto; }
 .card .fill.low { background: var(--gold); }
 .card .fill.critical { background: #ff2d2d; animation: pulse 0.8s infinite alternate; }
@@ -1371,6 +1374,16 @@ body.two[data-stage="review"] #btn-go {
 .fort .ds-hot { display: flex; }
 .fort .ds-sails,
 .fort .ds-hold > :nth-child(-n + 4) { display: none; }
+/* Its front wall in their place: a block a section, worn away from the right, and a red cross in the gap once one's down. */
+.walls-k, .walls { display: none; }
+.fort .walls-k { display: revert; }
+.fort .walls { display: flex; gap: 3px; height: 22px; }
+.walls > span { position: relative; flex: 1 1 0; border-radius: 3px; background: rgba(0, 0, 0, 0.4); overflow: hidden; }
+.walls i { position: absolute; inset: 0 auto 0 0; background: #b9b2a0; transition: width 0.35s ease-out; }
+.walls i.warn { background: var(--gold); }
+.walls i.bad { background: #ff6b5f; }
+.walls .down { overflow: visible; background: rgba(255, 107, 95, 0.18); box-shadow: inset 0 0 0 1px #ff6b5f; }
+.walls .down::after { content: '✕'; position: absolute; inset: 0; color: #ff8a80; font-size: 16px; font-weight: 800; line-height: 22px; text-align: center; }
 .fort .deck-speed { visibility: hidden; }
 
 /* Hands: how many, and a bar of what's left of her complement, with a gold mark where she strikes. */
@@ -1416,8 +1429,12 @@ body.two[data-stage="review"] #btn-go {
   padding: 4px var(--prow) 4px 10px;
 }
 /* A battery's guns: one row of them behind the parapet, a thick wall along the top of it and thinner ones down its sides. */
-.guns.line { grid-template-rows: 38px; padding: 10px 10px 2px; min-width: 0; }
-.guns.line .gun-hull { inset: 0; border: 3px solid #b9b2a0; border-top-width: 7px; border-bottom: 0; border-radius: 0; }
+.guns.line { grid-template-rows: 7px 41px; padding: 0 10px 2px; min-width: 0; }
+.guns.line .gun-hull { inset: 0; border: 3px solid #b9b2a0; border-top-width: 0; border-bottom: 0; border-radius: 0; }
+.gun-wall { grid-row: 1; background: #b9b2a0; }
+.gun-wall.first { margin-left: -10px; }
+.gun-wall.last { margin-right: -10px; }
+.gun-wall.down { background: repeating-linear-gradient(90deg, #7d776b 0 3px, transparent 3px 9px) bottom / 100% 3px no-repeat; }
 .guns.line .gun-hull svg { display: none; }
 .gun-hull {
   position: absolute;
