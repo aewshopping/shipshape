@@ -1,5 +1,5 @@
 // The builder's trials: run a hull through the rules, with no browser, before she's let into the fleet. The numbers
-// (V6, B4...) are those of the checks in PLANS/ship-types.md, which says what each is for; the ones not here need an
+// (V6, B4...) are those of the checks in GUIDES/ship-types.md, which says what each is for; the ones not here need an
 // eye on lab/ships.html, or the game itself.
 //
 //   node lab/ship-check.mjs                 every hull
@@ -144,7 +144,7 @@ function bastionWalls(d) {
   return bad;
 }
 
-/** The checks that are about a ship's way, helm, hold, masts or bottom: a battery (`fort`), which has none, has the F ones instead. */
+/** The checks that are about a ship's way, helm, hold, masts or bottom: a battery (`fort`), which has none, has the F ones instead (GUIDES/battery-types.md, section 7). */
 const AFLOAT = /^(V11|B4|B5|B6|B7|B9|B11|B12|B14 side|B18|B19)\b/;
 
 // ---------------------------------------------------------------- the checks

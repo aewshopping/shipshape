@@ -42,7 +42,7 @@ code is expected to match it.
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `fortPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `atlas.js`, `chart.js`, `coast.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
 | Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `fortArt.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `granite.js`, `jungle.js`, `mediterranean.js`, `ashore.js`, `fauna.js`, `folk.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `mapPage.js`, `sketch.js`, `sketchWorker.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
-* **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
+* **Ships are built in the shipyard** (`shipyard.js`; read `GUIDES/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
   design (`designOf(hull, changes)`: `hull`, one of `HULLS`; `extra` gun ports or rowing benches longer; `gunWeight`;
   `guns`; `crew`; `bow` chasers, always fitted where her hull takes them, by `fit`) gives her stats (`deriveStats`, `shipOptions` for `new Ship`): `SHIP`'s, with her
@@ -651,29 +651,16 @@ code is expected to match it.
   ship or boat within her range (`SHY.near`, `FISH.near`, a merchant's `GUNS.range`) she runs, scoring
   sea room, her `exposure` to his guns and stem, and a lean toward the nearest edge of the map (`SHY.home`). She never grapples
   or boards unless lashed (`peaceable`), and `planTransfers` sends no parties to an enemy from her.
-* **Gun batteries** (`HULLS.battery`, marked `fort`; `FORT` and `FURNACE` in `config.js`) are ships that never move, so everything that takes a ship takes one;
-  ask `ship.fort` or `plan.fort` for what differs. Its guns are one `BOW` battery firing along +x (`bowOnly`), so it's
-  broad in the beam (a gun more is `FORT.pitch` more of it, chosen by `extra`, never `guns`) and only 16 deep. `FortPlan` (`fortPlan.js`) has the walls (`sections`, boxes in its own frame), the guns' platform with a stair (`ladders`) behind every two or three guns and no walls across it, and the yard, open
-  behind the walls, which end just past the platform (`FORT.wallTo`), with its `steps`, and one or (from `FURNACE.second` guns) two `furnaces`, each with a `pile` of its own (`piles`), looking-glass fashion about the steps (`dir`). `Ship.step` runs `#stand` for it, which holds it to its `moor`; its mass is past giving; it has no hold, holes below water, helm, tow, fleet or draught.
-  A shot its walls stop is `walled` (`wallHit` in `effects.js`); there's no roll for whether one is in its way: `board.wallMet(x, y, dx, dy)` marches along the shot's path from where it comes in (`plan.entry`) and gives the
-  first standing section it meets, passing through the gaps as they're drawn (`FORT.embrasure`, `plan.embrasureAt`, which the painter reads too, so what looks open is open). Stone stops every one that meets it, timber most (`FORT.through`);
-  `board.letsIn(dx, dy)` is the share that would get in from a bearing, for the AI. A section a gun in front (`face` `'bow'`, first in the list) and `FORT.sides` down each side (`'side'`; `board.walls`: `left`, `down`), each worn by the balls it stops (`#wear`, `FORT.strength`, `sideStrength`, `wears`) till it comes down (event `breached`) and stops
-  nothing. `paintWorn` (`fortArt.js`) paints the worn walls afresh on her damage layer, never in the shared look. The panel (`#walls`), her card and tab show the walls in place of the water (`wallFrac`). Ordered blown up (`fired`, for good:
-  `condemned`), only a train is lit, and all its people run (`board.fleeing`, job `flee`, unless the enemy's inside) out by the back and over the open ground, on the sea for now, to a raft in all but name (`ashore`) `FORT.safe` off
-  (`boarding.#runClear`, each man at `c.afoot`; `drawStanders` in `raftArt.js`); `blastAfoot` takes any not far enough, nobody inside lives, and the AI keeps off it (`peril`). Its guns want `FORT.gunCrew` hands each, whatever their weight. With its last gun gone `silent` counts the seconds, `Combat.#fate` waits up to
-  `FORT.leaveBy` for a party still mustering (`boarding.mustering`), it may send all but its captain, and then it strikes. Its people may be sent only to another battery (`maySendTo`, and in a boat `mayPullTo`, `#haven` by `op.shore`); a ship's may be sent to one freely. **Heated shot** (`AMMO.hot`, `fire` its chance): `stokers` (duty, only with a
-  furnace) belong to a furnace each (their task's `target`, one of `board.furnaces`; `at` is its place in the plan) and carry `cold` balls from its pile to its `balls` and `hot` ones to the guns it serves (`#servedBy`: those nearest it of any furnace still working), where each stands by with the next one till the gun has fired (`#carry`; `c.shot`, `c.gun`, `c.bound`); keeping the fire full comes before standing by. A gun loads what it's brought, else cold after `patience`. `isRound` and
-  `servesFor` say hot and cold are both round shot: use them, never `ammo === 'round'`. Stone never burns: `burn` on it only runs the train to its magazine; a wooden one's yard is `earth`, and shares of its deck are of
-  `blaze.timber`. Each ball in the furnace is drawn in one of its `FURNACE.channels` rows, rolling toward the end it's drawn from and coloured by its heat (`#furnace`, `hearthOf`). A taken one is held or spiked (`prizeTerms`, `ENDINGS`), never sailed. It's painted by `fortArt.js` from a map of heights (`partAt`), each part lit and casting its shadow by them, into the ordinary look
-  (`lookOf`); its shadow on the sea is drawn long (`#fortShadow`), and blown up it leaves a ruin: `FortBlast` (`fireArt.js`) runs bursts out from the magazine over whatever ground the plan covers, and `Ruin` stands there for the rest of the battle, painted by `ruinOf` from the same map of heights
-  broken down. Both ask only `partAt` and `fortCovers` for the shape, so a battery of any other plan (a star fort) needs nothing of its own: keep it so. `ship.ruin` still parts hulls (`ship.under` is what no longer does), with no blow to it, and the AI steers round it (`inWay`). The AI plans no course for one and stands off from its arc and walls. `lab/battery.html`
-  (`?hull=bastion` for that one; `?only=close`, `heat`, `sizes`, `round`, `walls`, `hurt` or `blast`, with `&guns=2,10&wall=stone,wood&at=0.6,60`, `&night=1`) shows it close up.
-* **The bastion** (`HULLS.bastion`, also `fort`; `BASTION` in `config.js`, `BastionPlan` in `fortPlan.js`) is a battery in a triangle, and goes by every rule above but these. Its two walls are the ordinary `port` and `starboard`
-  batteries (never `bowOnly`), each facing `plan.splay` off its bow: pass the plan to `facingOf(side, plan)` as to `arcOf`, and use `sideNormal`, never ±90°. Its guns are `plan.faceGuns`, each with the way it faces, `g.a`; place anything about a gun by
-  `behind(g, back, across)`. All its shape is reckoned by `plan.by(x, y)`: how far in from the walls' outer face (`depth`) and how far `along` them from the tip; `pointOf` goes the other way. So anything that wants to know a battery's shape asks the plan
-  (`covers`, `wallAt`, `bySection`, `embrasureAt`, `entry`, `onStair`, `outward`, `levelOf(x, y)`), never `FORT`'s x and y: a battery of another shape (a star) is then only another plan. Its wall sections are one before each gun, one at the point (`s` 0) and one at each end,
-  each standing the more the longer it is (`stout`), with no `side` ones. The platform bends at the point, so `viaLadder` also takes a man round the corner of the yard (`dipsBetween`) and round a furnace. Two furnaces only from `BASTION.second` guns. In `manBattery` each side picks its own mark and shot. Close under the point no gun bears (`plan.blind`, drawn with its arcs; about 75 units long, as each gun trains only 5° past dead ahead): a weakness the owner chose to
-  keep, and chose that the computer isn't to be taught of, so `arcTarget`, judged from its middle, still says a ship there is under its guns.
+* **Gun batteries** (`HULLS.battery`, straight, and `HULLS.bastion`, a triangle; both marked `fort`; `FORT`, `BASTION` and `FURNACE` in `config.js`, `fortPlan.js`, `fortArt.js`) are ships that
+  never move. **Read `GUIDES/battery-types.md` before adding or changing one**: how they're made, behave and are tested, and what the owner decided. What any other change must mind:
+  * Everything that takes a ship takes one. Ask `ship.fort` or `plan.fort` for what differs: no hold, holes below water, helm, masts, tow, fleet, draught or course, and a mass past giving. Say "it", not "she".
+  * Its shape is its plan's to tell (`covers`, `wallAt`, `embrasureAt`, `entry`, `levelOf`, `viaLadder`...), never `FORT`'s x and y.
+  * A bastion's two walls are its `port` and `starboard` batteries, each `plan.splay` off its bow, not abeam: pass the plan to `facingOf`, `arcOf` and `nearestOf`, and use `sideNormal`, never ±90°. A straight one is `bowOnly`.
+  * A shot its walls stop is `walled` and hurts nobody; `board.letsIn` is the share that would get in, for the AI.
+  * Heated shot (`AMMO.hot`) and cold are both round: use `isRound` and `servesFor`, never `ammo === 'round'`.
+  * Its people may be sent only to another battery (`maySendTo`), and one taken is held or spiked, never sailed.
+  * Ordered burnt, it's blown up: its people run clear (`board.fleeing`, `c.afoot`) and it leaves a `ship.ruin`, which still parts hulls. In a test `setAlight` lights only its train; `ignite` sets it afire.
+  * Close under a bastion's point no gun bears (`plan.blind`, drawn with its arcs). By the owner's choice it stays so, and the AI isn't to be taught to use it.
 * **Neutrals** (`settings.ships.neutral`, 0 to `SQUADRON_MAX` designs, hulls marked `civilian` only; team `'neutral'`,
   colour `--neutral`, `TEAM_RAMP` `white`, the ensign's three stripes; `SAIL_RAMP` has none for them: the Kestrel's canvas). They're no side: `#inTheFight`, the
   gauge and the report leave them out, and they have no card (`selected.neutral` only feeds the condition panel; a tap says who she is, a second opens it, and `#drawRings` rings her). They
@@ -941,10 +928,11 @@ code is expected to match it.
 
 ## Adding things: checklists
 
-* **A new kind of ship, or a change to one:** follow `PLANS/ship-types.md` (its steps, its traps, and its 20 visual and
+* **A new kind of ship, or a change to one:** follow `GUIDES/ship-types.md` (its steps, its traps, and its 20 visual and
   20 behavioural checks). Once her hull is approved, show the owner her deck furniture, one or two pieces with a purpose and no more (its step 7), and agree what the player may change about her in the shipyard (step 8). First ask the owner for anything missing about how she looks or the part she plays, with a
   suggestion for each. Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, weigh her with
   `node lab/ship-duels.mjs <hull>`, put right what fails, and tell the owner only of the checks you couldn't put right or couldn't make. With `--seeded` before and after, the script shows the other hulls unchanged.
+* **A new gun battery, or a change to one:** follow `GUIDES/battery-types.md` (what to settle with the owner, its steps, what a plan must provide, its traps and its trials).
 * **A new map, or a new type of terrain:** follow `PLANS/map-types.md` (its brief to the owner, its steps, its traps and its checks on the map, its looks and its behaviour).
   The end of the job is a map the player can choose, made of terrain we have, new terrain, or both. First ask the owner for anything missing about the map and how anything new on it
   looks and behaves, with a suggestion for each. Take new terrain to be only a new look for something we have unless the owner says it behaves differently.
@@ -968,7 +956,7 @@ code is expected to match it.
 ## Testing
 
 There is no test suite for the game as a whole (ships have their trials: `lab/ship-check.mjs` and `lab/ships.html`, in
-`PLANS/ship-types.md`). Check changes in two ways.
+`GUIDES/ship-types.md`). Check changes in two ways.
 
 1. **Headless simulation for rules and balance.** Import the rule modules straight into a Node `.mjs` script, set up
    two `Ship`s and a `Combat`, and step them:
@@ -1029,9 +1017,7 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's
      smaller hole decides it (`GUN_WEIGHTS.light.leak` 0.5); at 0.8, with a 0.8 reload, it's 15 to 22, but sloop
      duels shorten to 21 turns;
-   * the gun battery (AI against AI, 20 duels each, 4 heavy guns in stone, no furnace): it beats a brig about half the time, a sloop 2 in 5 (as many undecided after 60 turns, both too short of men and guns to finish it), a frigate about 1 in 10 and a galley hardly ever
-     (they come round behind it), so it wants ships by it. Firing as fast as it can with nobody shooting back, two carriers a gun (four hands a gun in all) keep about 9 shots in 10 hot, at 4 guns or 10, and one a gun about 6 or 7 in 10; it made little odds to its duels (4 guns against a brig 33 in 72, against 29 with one carrier a gun). A frigate lying 45 units before a wooden one brings down its first section in about 8 turns and a ship of the line in 3; a stone front either silences
-     long before it falls. A bastion of 4 guns in stone (36 duels each, 16 hands) beats a brig about half the time (19 to 12) and a frigate 1 in 12, which storms it from behind; one of 8 guns and 32 hands beat a frigate 11 times in 14. From 45° off the front, where the side takes it too, wood goes in 3 turns or 1, and stone in about 36 or 20. In those trials stone stopped 73–82% of what struck it and wood 32–50%. Ordered blown up it goes in the third turn, with 99% of its people alive;
+   * the gun batteries: `GUIDES/battery-types.md`, section 8;
    * the bomb ship (AI against AI, a heavy mortar unless said): a medium one's shell kills and lights about a third as many
      as a heavy one's, but falls every turn; alone against a brig or frigate she wins about 1 in 10 with it (undecided 1 in 6) and 1 in 7 with a heavy (84 duels each). At 200 units about 19% of shells hit a frigate at once, 28% after she's lain still two
      turns and 42% after four, much the same whether he lies still or holds a course at 18; learning his range shell by

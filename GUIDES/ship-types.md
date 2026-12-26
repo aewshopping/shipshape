@@ -3,6 +3,9 @@
 For an agent adding a new class of ship, or changing one. Everything here is built and in the game. Read `CLAUDE.md`
 first (the ground rules, and its notes on the shipyard, the painter and batteries), then this.
 
+**Building a gun battery?** It's coded as a ship that never moves, but it has a guide of its own: begin with
+`GUIDES/battery-types.md`, which says which parts of this one it needs.
+
 1. How a ship is made, and which file decides what
 2. What to settle with the owner first, and which kind of job yours is
 3. Building her, step by step
@@ -328,12 +331,6 @@ Why it is this way:
 * A heavier gun loads more slowly, opens a bigger hole, and holes and dismounts a little more often; it kills men alike.
 * Nothing about a design is hidden from the enemy. Whoever sets up a battle picks both sides.
 * The wind holds one direction and strength all battle.
-* A gun battery is coded as a ship that never moves (`fort` on the hull), a straight line of heavy guns, stone or wood, with no foundations about
-  it but a strong shadow, steps down to a basement magazine (stone or wooden, as it is), and a furnace and pile of shot for heated
-  shot if it's built with one (two of each from 6 guns up, one to each half). Up to two carriers a gun, and one stands by each gun with the next red-hot ball, never waiting for it to fire before he sets off. Its length is its number of guns, 2 to 10, and they bear 45° either way. A stone one's floor is stone too, and nothing on it burns. No walls stand across its platform, and the side walls end just behind it. Its people may be sent only to another battery, though a ship may send hands to it. Its walls are in sections
-  that wear down and fall, timber soon and stone hardly ever, the sides before the front; a shot gets in only by the gaps as drawn. Blown up, it leaves a ruin in its own shape, whatever that is. For now it's placed anywhere in the zone, in the sea, for testing.
-* A bastion battery is the same in a triangle: two sides hold the guns, at least two each and as many on one as the other, the third is the open way in and
-  out, the corner between the gun sides is a little rounded, and it has no side walls.
 
 **Dropped**
 
@@ -348,9 +345,6 @@ Why it is this way:
 | A waterline that moves with load | A new mechanic, with no stores to load |
 | A hidden second gun deck | Too complicated for the feel of the game |
 | Leeway | The rig alone is enough |
-| A battery breaking in two as it blows up | The halves drifted off like rafts; it leaves a ruin where it stood |
-| A chance for a battery's wall to stop a shot | A solid wall stops everything; what gets in comes by the real gaps |
-| A battery's foundations, and a magazine hut in its yard | The rubble wasn't wanted; the hut looked like a box, and a magazine would be underground |
 
 **Parked**
 

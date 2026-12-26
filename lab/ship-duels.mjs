@@ -1,5 +1,5 @@
 // The builder's sea trials: the computer sails a hull against the others, and what comes of it is set out in a table
-// (B19 in PLANS/ship-types.md). For weighing a new ship: her place among the rest, and whether anything's amiss.
+// (B19 in GUIDES/ship-types.md). For weighing a new ship: her place among the rest, and whether anything's amiss.
 //
 //   node lab/ship-duels.mjs xebec                    her against every armed hull and herself, 20 duels each
 //   node lab/ship-duels.mjs xebec --against=brig,sloop --duels=60
