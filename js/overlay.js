@@ -64,7 +64,7 @@ export class ArcDisplay {
     this.colors = typeof color === 'object' ? color : null;
     this.sides = {};
     for (const side of sides) {
-      this.sides[side] = { color: typeof color === 'object' ? color[side] : color, range, frac: 1, fill: baseOpacity, edge: 0.9 };
+      this.sides[side] = { color: typeof color === 'object' ? color[side] : color, range, frac: 1, fill: baseOpacity, edge: 0.9, shown: true };
     }
   }
 
@@ -87,6 +87,11 @@ export class ArcDisplay {
   /** Where she lies; `plan`, hers, for how far her guns train and the least her mortar can throw. */
   setPose(x, y, heading, plan = this.pose.plan) {
     this.pose = { x, y, heading, plan };
+  }
+
+  /** Draw only the batteries for which `shown(side)` is true. */
+  setShown(shown) {
+    for (const side of Object.keys(this.sides)) this.sides[side].shown = shown(side);
   }
 
   /** fracs: {port, starboard} reload fractions in [0,1]; 1 = loaded. */
@@ -116,6 +121,7 @@ export class ArcDisplay {
     ctx.lineCap = 'round';
     for (const side of Object.keys(this.sides)) {
       const d = this.sides[side];
+      if (!d.shown) continue;
       const mid = sideAngle(side, this.pose.heading);
       const arc = arcOf(side, this.pose.plan);
       const near = nearestOf(side, this.pose.plan);
@@ -381,13 +387,15 @@ export class PlanOverlay {
     this.fan.draw(ctx, cam);
   }
 
-  /** The course, the arcs at its end and where the guns would bear, the ghost and her handle. */
-  draw(ctx, cam) {
+  /** The course, the arcs at its end and where the guns would bear (unless the captain has put the `arcs` away), the ghost and her handle. */
+  draw(ctx, cam, arcs = true) {
     if (!this.visible || !this.endPose) return;
     const time = this.time;
     const end = this.endPose;
-    if (!this.reveal && this.primary) this.ghostArcs.draw(ctx, cam);
-    for (const side of [...SIDES, BOW]) this.markers[side].arc.draw(ctx, cam);
+    if (arcs) {
+      if (!this.reveal && this.primary) this.ghostArcs.draw(ctx, cam);
+      for (const side of [...SIDES, BOW]) this.markers[side].arc.draw(ctx, cam);
+    }
     this.#course(ctx, cam);
 
     // The ghost: where she'll be when the turn is done, pencilled in lightly and held still.

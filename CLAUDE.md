@@ -742,7 +742,7 @@ code is expected to match it.
   (`middle`). The muster page covers it, and then (`show(false)`) it isn't drawn; while the phase is `'title'` the
   map isn't either. With reduced motion asked for, it holds still. `pixelFont.js` has its letters. **Start** is a plain
   button of the page (`.title-start`): no wood.
-* **Settings menu** (`#settings-menu`, `ui.toggleSettings`; under its rows `ui.setMapCost`, what the battle's map has cost this device: to work out, `chart.took`, and to paint and hold, `Land.cost`): the cogwheel's, over its button, a `.set-row` each for the sound and full
+* **Settings menu** (`#settings-menu`, `ui.toggleSettings`; under its rows `ui.setMapCost`, what the battle's map has cost this device: to work out, `chart.took`, and to paint and hold, `Land.cost`): the cogwheel's, over its button, a `.set-row` each for the sound, the firing arcs (`game.showArcs`, kept in localStorage: off, `#layArcs` lays none and `PlanOverlay.draw` leaves out the ghost's and the bearings) and full
   screen (hidden where there's no `document.fullscreenEnabled`), its state from `fullscreenchange`, as a gesture leaves it too. **To Battle** turns full screen on
   (`ui.setFullScreen`) where the main pointer is a finger (`pointer: coarse`), so a phone's back swipe doesn't leave the page. A new
   setting that can change in mid-battle goes here; one that shapes the battle, on the muster page.
@@ -890,7 +890,8 @@ code is expected to match it.
   ships show beneath. Their dithered shadows lie on the sea under the ships (`drawCloudShadows`, after the sea), the
   clouds over everything (`drawClouds`). They slide by a little faster than the sea as the
   glass pans (`PARALLAX`).
-* **Firing arcs** (`ArcDisplay` in `overlay.js`) are drawn lightly, like bearings pencilled on a chart: a wash that
+* **Firing arcs** (`ArcDisplay` in `overlay.js`). Only a few are ever drawn (`game.#layArcs`; the owner's choice, to keep the sea clear, and dozens cost as much as the ships): all those of the ships chosen (`#chosen`: the one in hand and
+  `game.picked`, or each side's ship on show while two captains watch), and of their enemies' only the batteries with one of them under their guns (`arcTarget`). A second tap on an enemy lets her go. They are drawn lightly, like bearings pencilled on a chart: a wash that
   gathers only toward the edge of her reach (painted once and stamped, `washOf`), a tick at each end, and the edge a fine line, solid as far as the battery
   is loaded (`setReload`) and dotted beyond, at full strength while planning and fading to `ARC_SAILING` while the
   ships sail (`game.arcFade`). The plotting is drawn the same quiet way: the ghost a dashed outline of her hull and

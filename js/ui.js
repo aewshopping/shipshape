@@ -1,7 +1,7 @@
 // DOM heads-up display: ship cards (water in the hold, sails), turn/phase,
 // buttons, overlays, bars that float over ships and damage pop-ups.
 
-import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, COG, FULL_SCREEN, RESTART, SHOT_ICONS, WHEEL, windArrow } from './icons.js';
+import { TRUMPET, TELESCOPE, SOUND_ON, SOUND_OFF, ARCS, COG, FULL_SCREEN, RESTART, SHOT_ICONS, WHEEL, windArrow } from './icons.js';
 import { seconds } from './mapPage.js';
 import { showMuster } from './muster.js';
 import { showReport } from './report.js';
@@ -66,11 +66,13 @@ export class UI {
     this.settingsBtn = $('#btn-settings');
     this.settingsMenu = $('#settings-menu');
     this.soundBtn = $('#btn-sound');
+    this.arcsBtn = $('#btn-arcs');
     this.fullBtn = $('#btn-full');
     this.restartBtn = $('#btn-restart');
     this.viewBtn.querySelector('.pix').innerHTML = TELESCOPE;
     this.settingsBtn.querySelector('.pix').innerHTML = COG;
     this.soundBtn.querySelector('.pix').innerHTML = SOUND_ON;
+    this.arcsBtn.querySelector('.pix').innerHTML = ARCS;
     this.#fitSettings();
     this.restartBtn.querySelector('.pix').innerHTML = RESTART;
     this.overlay = $('#overlay');
@@ -479,13 +481,19 @@ export class UI {
   onView(cb) { this.viewBtn.addEventListener('click', cb); }
   onSpeed(cb) { this.speedBtn.addEventListener('click', cb); }
   onSound(cb) { this.soundBtn.addEventListener('click', cb); }
+  onArcs(cb) { this.arcsBtn.addEventListener('click', cb); }
 
   setSound(on) {
     this.soundBtn.querySelector('.pix').innerHTML = on ? SOUND_ON : SOUND_OFF;
     this.#setSetting(this.soundBtn, on);
   }
 
-  /** The settings menu: its button, the full screen setting (sound is the game's to turn on and off), and closing it. */
+  /** Whether the firing arcs are drawn. */
+  setArcs(on) {
+    this.#setSetting(this.arcsBtn, on);
+  }
+
+  /** The settings menu: its button, the full screen setting (sound and the firing arcs are the game's to turn on and off), and closing it. */
   #fitSettings() {
     this.settingsBtn.addEventListener('click', () => this.toggleSettings());
     // A choice made, or a tap anywhere else, puts it away.
