@@ -40,7 +40,7 @@ code is expected to match it.
 | Layer | Files | Notes |
 | --- | --- | --- |
 | Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `atlas.js`, `chart.js`, `coast.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `granite.js`, `jungle.js`, `mediterranean.js`, `ashore.js`, `fauna.js`, `folk.js`, `clouds.js`, `camera.js`, `pace.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `mapPage.js`, `sketch.js`, `sketchWorker.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `granite.js`, `jungle.js`, `mediterranean.js`, `ashore.js`, `fauna.js`, `folk.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `mapPage.js`, `sketch.js`, `sketchWorker.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `PLANS/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -235,7 +235,7 @@ code is expected to match it.
   ships, grapple lines, smoke and shot, clouds. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages (`fine`, drawn smaller close to, and `near`, seen only there: a shell's column of water). It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
-  `main.js` runs a frame at each beat of the screen but never more than 60 a second (`game.pace`, `pace.js`; the owner's choice: a hold to 30 in heavy battles was tried and taken out);
+  `main.js` runs a frame at every beat of the screen, however fast it beats (the owner's choice: caps at 30 and at 60 were tried and taken out);
   if drawing takes too long for that (`DRAW_MOST`), the map is drawn coarser (`#adaptResolution`). A frame may be any length: anything that moves must go by `dt`, never by a frame.
   The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`) or the telescope
   follows a ship (`rig.follow`: `watch`/`unwatch`, `track` from `#frameCamera`; `update` carries the view along with

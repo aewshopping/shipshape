@@ -22,9 +22,8 @@ let failures = 0;
  */
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = game.pace.beat((now - last) / 1000);
+  const dt = (now - last) / 1000;
   last = now;
-  if (!dt) return; // a screen that beats faster than the map is drawn
   try {
     game.frame(dt);
   } catch (err) {

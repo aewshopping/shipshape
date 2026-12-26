@@ -31,7 +31,6 @@ import { Effects, PLUME_WAIT } from './effects.js';
 import { Fireworks, glassOf, drawFirelight } from './fireArt.js';
 import { Overboard } from './overboard.js';
 import { CameraRig } from './camera.js';
-import { Pace } from './pace.js';
 import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
@@ -201,7 +200,6 @@ export class Game {
     this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     this.pixelRatio = this.maxPixelRatio;
     this.perf = { time: 0, frames: 0, cooldown: 3 };
-    this.pace = new Pace(); // 60 frames a second at most (main.js)
     this.idle = 0; // seconds since the map was last drawn, while it's idle
     this.rig = new CameraRig();
     this.sea = new Sea();
