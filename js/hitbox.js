@@ -76,7 +76,7 @@ export function entryFace(ship, p0, p1) {
 
   if (plan.fort) {
     // Behind the end of its side walls, a battery is as open as at the back.
-    return face === 'deck' ? face : plan.faceFrom(a.x, a.y, b.x - a.x, b.y - a.y);
+    return face === 'deck' ? face : plan.entry(a.x, a.y, b.x - a.x, b.y - a.y).face;
   }
   if (face === 'side') {
     // Where along the hull did it cross the side?

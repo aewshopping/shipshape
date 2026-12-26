@@ -363,10 +363,12 @@ export class Effects {
     const c = Math.cos(ship.heading);
     const s = Math.sin(ship.heading);
     const ground = ship.plan.wall === 'wood' ? 'wall' : 'schist';
-    const mid = (wall.y0 + wall.y1) / 2;
+    const front = wall.face === 'bow';
     for (const [out, share] of [[1, -0.35], [-1, 0], [1, 0.35]]) {
-      const y = (wall.y1 - wall.y0) * share;
-      this.landHit({ x: e.x - s * y, y: e.y + c * y, h: 1.2, vx: out * c, vy: out * s, ground, mid });
+      // Along the wall, and to either side of it.
+      const [x, y] = front ? [0, (wall.y1 - wall.y0) * share] : [(wall.x1 - wall.x0) * share, 0];
+      const [vx, vy] = front ? [out, 0] : [0, out];
+      this.landHit({ x: e.x + x * c - y * s, y: e.y + x * s + y * c, h: 1.2, vx: vx * c - vy * s, vy: vx * s + vy * c, ground });
     }
   }
 

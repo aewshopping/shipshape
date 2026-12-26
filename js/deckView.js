@@ -390,16 +390,21 @@ export class DeckView {
   }
 
   /**
-   * A battery's front wall, in place of a ship's hold: a block for each section of it, as they stand left to right before
-   * its guns, filled as far as it's still whole; once it's down, an empty gap with a red cross. The wall along the top of
-   * the gun tiles opens there too, over the gun it leaves bare.
+   * A battery's walls, in place of a ship's hold: a block for each section of the front, as they stand left to right
+   * before its guns, and at either end narrower ones for that side's, the furthest back outermost. Each is filled as far
+   * as it's still whole; once it's down, an empty gap with a red cross. The walls drawn about the gun tiles open there too.
    */
   #walls(b) {
     const box = this.values.walls;
     if (box.children.length !== b.walls.length) {
-      box.replaceChildren(...b.walls.map(() => {
+      box.replaceChildren(...b.walls.map((w) => {
         const el = document.createElement('span');
         el.innerHTML = '<i></i>';
+        el.classList.toggle('side', w.face === 'side');
+        // In a row round it from the back of the left side to the back of the right.
+        el.style.order = String(w.face === 'bow' ? 0 : w.y0 < 0 ? Math.round(w.x0) - 100 : 100 - Math.round(w.x0));
+        const next = w.face === 'side' && !b.walls.some((o) => o.face === 'side' && o.x0 > w.x0); // to the front
+        if (next) el.classList.add(w.y0 < 0 ? 'left' : 'right');
         return el;
       }));
     }
@@ -411,7 +416,7 @@ export class DeckView {
       this.gunWalls[k]?.classList.toggle('down', w.down);
     });
     const down = b.walls.filter((w) => w.down).length;
-    const title = `Its front wall, a section before each gun: ${Math.round(b.wallFrac * 100)}% of it stands${down ? `, ${down} ${down === 1 ? 'section' : 'sections'} down` : ''}. Each ball it stops wears it, and a gun with its section down has no shelter`;
+    const title = `Its walls, a section before each gun and two down each side: ${Math.round(b.wallFrac * 100)}% of it stands${down ? `, ${down} ${down === 1 ? 'section' : 'sections'} down` : ''}. Each ball it stops wears it, and one that’s down stops nothing`;
     if (box.title !== title) {
       box.title = title;
       box.setAttribute('aria-label', title);
@@ -541,11 +546,14 @@ export class DeckView {
       const none = document.createElement('span');
       none.className = 'gun-none';
       none.textContent = 'No guns';
-      // The front wall of a battery, over each of its guns (`#walls`).
+      // The walls of a battery, over each of its guns and down either side of them (`#walls`).
       this.gunWalls = !fort ? [] : b.walls.map((w, k) => {
         const el = document.createElement('span');
-        el.className = `gun-wall${k ? '' : ' first'}${k < b.walls.length - 1 ? '' : ' last'}`;
-        el.style.gridColumn = String(k + 1);
+        if (w.face === 'side') el.className = `gun-side ${w.y0 < 0 ? 'left' : 'right'}${b.walls.some((o) => o.face === 'side' && o.x0 > w.x0) ? ' aft' : ''}`;
+        else {
+          el.className = `gun-wall${k ? '' : ' first'}${k < b.guns.length - 1 ? '' : ' last'}`;
+          el.style.gridColumn = String(k + 1);
+        }
         return el;
       });
       box.replaceChildren(hull, ...this.gunWalls, ...this.gunTiles.map((tile) => tile.el), ...(b.guns.length ? [] : [none]));

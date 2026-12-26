@@ -11,7 +11,7 @@
 import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { HULLS, SHIP, SIM_STEP, TURN_TIME, GUNS, WIND, DRAUGHT, AMMO, GUN_WEIGHTS, MORTARS, facingOf, arcOf } from '../js/config.js';
+import { HULLS, SHIP, SIM_STEP, TURN_TIME, GUNS, WIND, DRAUGHT, AMMO, GUN_WEIGHTS, MORTARS, FORT, facingOf, arcOf } from '../js/config.js';
 import { PIT } from '../js/deckPlan.js';
 import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from '../js/shipyard.js';
 import { Ship } from '../js/ship.js';
@@ -646,8 +646,10 @@ const CHECKS = {
   },
 
   /**
-   * It's best defended from the front, less from the sides and not at all from the back, and stone better than wood; the
-   * more slantwise the shot the fewer get in; and hammered long enough a section of its front comes down, a wooden one far sooner, and stops no more.
+   * A shot gets into it just where its path lies clear: through every embrasure, straight ahead or a little to one side,
+   * and by the open back; the solid stone between them, and down its sides, stops every one, and timber most. The more
+   * slantwise the shot the fewer find an embrasure. Hammered long enough any section comes down, a side's sooner than the
+   * front's and a wooden one far sooner than stone, and stops no more.
    */
   'F2 its walls stop shot': (hull, d) => {
     const through = (wall, a) => {
@@ -671,16 +673,37 @@ const CHECKS = {
       if (!(front < side && side < back && back > 0.95)) bad.push(`${wall}: ${[front, side, back].map((v) => v.toFixed(2)).join(', ')} of the shot got in by the front, side and back`);
     }
     if (!(through('stone', 0) < through('wood', 0))) bad.push('wood stops as much as stone');
+    // Shot by shot along the front: what the picture shows as an embrasure is one.
+    for (const wall of ['stone', 'wood']) {
+      const P = build(fit({ ...d, wall })).plan;
+      const { inner, outer } = FORT.embrasure;
+      for (const a of [0, 0.2, -0.35]) for (let y = -P.lines.beam + 0.05; y < P.lines.beam; y += 0.37) {
+        const b = build(fit({ ...d, wall })).board;
+        const at = y + Math.tan(a) * (P.lines.stem - FORT.parapet);
+        const clear = P.bowGuns.some((g) => Math.abs(y - g.y) < outer - 0.05 && Math.abs(at - g.y) < inner - 0.05);
+        const solid = !P.bowGuns.some((g) => Math.abs(y - g.y) < outer + 0.05 && Math.abs(at - g.y) < inner + 0.05);
+        const r = b.shotHit({ lx: P.lines.stem - 0.01, ly: y, h: 1, dx: -Math.cos(a), dy: Math.sin(a), ammo: 'round', rangeFrac: 0.5 });
+        if (clear && r.walled) bad.push(`${wall}: a shot clean through an embrasure (at ${y.toFixed(1)}, ${a} aslant) was stopped`);
+        if (solid && wall === 'stone' && !r.walled) bad.push(`stone: a shot went through solid wall (at ${y.toFixed(1)}, ${a} aslant)`);
+        if (solid && b.shotHit({ lx: P.lines.stem - 0.01, ly: y, h: 1, dx: -Math.cos(a), dy: Math.sin(a), ammo: 'grape', rangeFrac: 0.2 }).walled !== true) bad.push(`${wall}: grape went through solid wall`);
+      }
+    }
     for (const wall of ['stone', 'wood']) if (!(through(wall, 0.75) < through(wall, 0) * 0.8)) bad.push(`${wall}: as much gets in slantwise as from straight ahead`);
     const stands = {};
     for (const wall of ['stone', 'wood']) {
       const b = build(fit({ ...d, wall })).board;
-      const at = { lx: b.plan.lines.stem * 0.99, ly: b.plan.bowGuns[0].y, h: 1, dx: -1, dy: 0, ammo: 'round', rangeFrac: 0.1 };
-      let n = 0;
-      while (!b.walls[0].down && n < 500) { b.shotHit(at); n++; }
-      stands[wall] = n;
-      if (b.walls.some((w, k) => k && w.left < 1)) bad.push(`${wall}: a section wore away that was never hit`);
-      if (b.walls[0].down && Array.from({ length: 40 }, () => b.shotHit(at)).some((r) => r.walled)) bad.push(`${wall}: a section that's down still stops shot`);
+      const P = b.plan;
+      const side = b.walls.findIndex((w) => w.face === 'side' && w.y0 > 0);
+      const mid = (b.walls[side].x0 + b.walls[side].x1) / 2;
+      for (const [k, at] of [[0, { lx: P.lines.stem * 0.99, ly: -P.lines.beam + 1.6, dx: -1, dy: 0 }], [side, { lx: mid, ly: P.lines.beam * 0.99, dx: 0, dy: -1 }]]) {
+        const shot = { ...at, h: 1, ammo: 'round', rangeFrac: 0.1 };
+        const was = b.walls.map((w) => w.left);
+        let n = 0;
+        while (!b.walls[k].down && n < 500) { b.shotHit({ ...shot }); n++; }
+        if (k) { if (n >= stands[wall]) bad.push(`${wall}: a side wall stood ${n} shot and the front ${stands[wall]}`); } else stands[wall] = n;
+        if (b.walls.some((w, i) => i !== k && w.left < was[i])) bad.push(`${wall}: a section wore away that was never hit`);
+        if (b.walls[k].down && Array.from({ length: 40 }, () => b.shotHit({ ...shot })).some((r) => r.walled)) bad.push(`${wall}: a section that's down still stops shot`);
+      }
     }
     if (stands.stone >= 500 || stands.wood * 3 > stands.stone) bad.push(`a section stood ${stands.stone} shot in stone and ${stands.wood} in wood`);
     return bad;

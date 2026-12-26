@@ -15,11 +15,10 @@ import { ART_UNIT as U, SUN_UP, SUN_FLAT, hash } from './pixels.js';
 const HIGH = Object.freeze({ platform: 1.1, wall: 2.5, side: 1.9, traverse: 2.2, sill: 1.5, kerb: 0.35, hearth: 1.3, chimney: 2.6, rubble: 0.35 });
 /** What the walls and the platform stand up to when they throw their shadow on the sea: the walls' tops, and the platform's. */
 export const FORT_HIGH = Object.freeze({ wall: 4.4, floor: 1.9 });
-const EMBRASURE = Object.freeze({ inner: 0.55, outer: 1.75 }); // half the width of an embrasure, by the gun and at the outer face: splayed wide enough to train a gun across its whole arc
 const STAIR = Object.freeze({ half: 0.9, tread: 2 / U });     // half the breadth of the stairs, and each tread from front to back
 const STEPS = Object.freeze({ kerb: 0.36, tread: 3, down: 0.3 }); // the magazine's: the kerb about them, each tread in pixels, and how far it drops
 const CHIMNEY = Object.freeze({ wide: 3.5, deep: 5 });       // the furnace's, at the back of it: half its breadth and how far it stands out, in pixels
-export const WEARS = 8;                                         // the looks a section of the front wall goes through before it comes down
+export const WEARS = 8;                                         // the looks a section of the walls goes through before it comes down
 const SHADE_STEP = SUN_UP / SUN_FLAT / U; // how much higher a thing must stand for each pixel further off to throw its shadow this far
 
 const FLAT = Object.freeze({ h: -9, m: 'none' });
@@ -38,9 +37,7 @@ function partAt(P, x, y) {
   const ay = Math.abs(y);
   if (ay > W || Math.abs(x) > FORT.front) return FLAT;
   if (x > FORT.parapet) {
-    const t = (x - FORT.parapet) / (FORT.front - FORT.parapet);
-    const half = EMBRASURE.inner + (EMBRASURE.outer - EMBRASURE.inner) * t;
-    for (const g of P.bowGuns) if (Math.abs(y - g.y) < half) return { h: HIGH.sill, m: 'sill' };
+    if (P.embrasureAt(x, y)) return { h: HIGH.sill, m: 'sill' };
     return { h: HIGH.wall, m: 'wall', across: x - FORT.parapet, deep: FORT.front - FORT.parapet, along: y };
   }
   if (ay > W - FORT.wall && x > FORT.wallTo) return { h: HIGH.side, m: 'wall', across: ay - W + FORT.wall, deep: FORT.wall, along: x };
@@ -154,6 +151,19 @@ function paintOf(P, c, i, j, sx) {
       if (((j % 3) + 3) % 3 === 0) return wood ? ['wood', 0] : ['schist', 1];
       return wood ? (r < 0.22 ? ['wood', r < 0.1 ? 5 : 3] : ['earth', 3]) : ['schist', r < 0.15 ? 5 : r < 0.35 ? 4 : 3];
     }
+    case 'crater': {
+      // Torn earth, clods of it down the slope, into the dark.
+      const clod = hash(Math.floor(i / 2), Math.floor(j / 2), 73);
+      const deep = -c.h + (clod - 0.5) * 0.5;
+      return deep > 1.15 ? ['ink', 0] : deep > 0.75 ? ['ink', 1] : ['earth', deep > 0.4 ? 0 : clod > 0.8 ? 3 : 1];
+    }
+    case 'bricks': {
+      // Bricks lying anyhow, two pixels by three, soot between them.
+      const across = hash(Math.floor(i / 6), Math.floor(j / 6), 30) < 0.5;
+      const [u, v] = across ? [i, j] : [j, i];
+      const r = hash(Math.floor((u + (Math.floor(v / 2) & 1) * 2) / 4), Math.floor(v / 2), across ? 31 : 32);
+      return r < 0.3 ? ['ink', r < 0.1 ? 1 : 0] : ['stone', r > 0.8 ? 4 : r > 0.55 ? 3 : 2];
+    }
     case 'gouge': return wood ? ['earth', 1] : ['schist', 2];
     default: {
       // The yard: flagstones in a stone battery, beaten earth in a timber one.
@@ -191,56 +201,205 @@ function lit(P, at, i, j, sx, sy) {
   return [ramp, Math.max(0, Math.round(tone)), bare];
 }
 
-/** How far gone a section of a front wall looks: 0 whole, up to `WEARS` when it's down. */
+/** How far gone a section of its walls looks: 0 whole, up to `WEARS` when it's down. */
 export const wearOf = (w) => (w.down ? WEARS : Math.min(WEARS - 1, Math.ceil((1 - w.left) * WEARS - 0.3)));
 
+const SPILL = 1.3; // how far in over the ground behind it a wall that comes down spills, in units
+
 /**
- * What stands at pixel (i, j) of a battery whose front wall has been knocked about, `at` telling what stood there whole
- * and `wear(j)` how far gone the section there is (`wearOf`): its outer face bitten back and its top gouged, the more
- * the worse it is; and once it's down a heap of rubble lying where it stood and in over the platform.
+ * What stands at pixel (i, j) of a battery whose walls have been knocked about, `at` telling what stood there whole and
+ * `wears` how far gone each section of them is (`wearOf`): its outer face bitten back and its top gouged, the more the
+ * worse it is; and once it's down a heap of rubble lying where it stood and in over the ground behind.
  */
-function wornAt(at, wear, i, j) {
+function wornAt(P, at, wears, i, j) {
   const c = at(i, j);
+  if (c === FLAT) return c;
   const x = (i + 0.5) / U;
-  if (c === FLAT || x < FORT.parapet - 1.3) return c;
-  const w = wear(j);
+  const y = (j + 0.5) / U;
+  const n = P.sectionBy(x, y, SPILL);
+  const w = n < 0 ? 0 : wears[n];
   if (!w) return c;
-  const front = x > FORT.parapet;
+  const s = P.sections[n];
+  const off = Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.y0 - y, 0, y - s.y1)); // how far behind where it stands
   if (w === WEARS) {
     const lump = hash(Math.floor(i / 5), Math.floor(j / 5), 64);
-    if (!front) return c.m === 'platform' && lump < 0.75 * (1 - (FORT.parapet - x) / 1.3) ? { h: HIGH.platform + 0.3, m: 'rubble' } : c;
+    if (off) return (c.m === 'platform' || c.m === 'yard') && lump < 0.75 * (1 - off / SPILL) ? { h: c.h + 0.3, m: 'rubble' } : c;
     return { h: HIGH.rubble + lump * 0.9, m: 'rubble' };
   }
-  if (!front) return c;
-  // How deep the face is bitten here: ragged along it, a bite every unit or so.
-  const y = j / 6;
-  const k = Math.floor(y);
-  const f = y - k;
-  const bite = (hash(k, 3, 65) * (1 - f) + hash(k + 1, 3, 65) * f) * 1.6 + 0.2 + hash(j, 4, 65) * 0.3;
-  if (FORT.front - x < (w / WEARS) * bite * 1.35) return { h: HIGH.rubble + 0.3, m: 'rubble' };
+  if (off) return c;
+  // How deep the face is bitten here: ragged along it, a bite every unit or so, and no deeper than the wall is thick.
+  const front = s.face === 'bow';
+  const along = front ? j : i;
+  const u = along / 6;
+  const k = Math.floor(u);
+  const f = u - k;
+  const thick = (front ? s.x1 - s.x0 : s.y1 - s.y0) / (FORT.front - FORT.parapet);
+  const bite = ((hash(k, 3, 65) * (1 - f) + hash(k + 1, 3, 65) * f) * 1.6 + 0.2 + hash(along, 4, 65) * 0.3) * thick;
+  const deep = front ? s.x1 - x : P.lines.beam - Math.abs(y); // how far in from the outer face
+  if (deep < (w / WEARS) * bite * 1.35) return { h: HIGH.rubble + 0.3, m: 'rubble' };
   if (c.m === 'wall' && hash(Math.floor(i / 3), Math.floor(j / 3), 66) < (w / WEARS) * 0.3) return { ...c, h: c.h - 0.55, m: 'gouge' };
   return c;
 }
 
+const SHADED = 5; // how far from a wall its shadow may fall within the battery, in units
+
 /**
- * The front of a battery as its `walls` stand now, by a sun toward (sx, sy): `put(i, j, ramp, tone)` for each pixel, from
- * its middle, of every section that isn't whole, and of the platform behind it, which lies in the wall's shadow no more.
+ * A battery's `walls` as they stand now, by a sun toward (sx, sy): `put(i, j, ramp, tone)` for each pixel, from its
+ * middle, of every section that isn't whole, and of the ground about it, which lies in the wall's shadow no more.
  */
 export function paintWorn(P, walls, sx, sy, put) {
   const whole = partsOf(P);
-  const wear = (j) => wearOf(walls[P.sectionAt(FORT.front, (j + 0.5) / U)]);
-  const at = (i, j) => wornAt(whole, wear, i, j);
-  for (const w of walls) {
-    if (!wearOf(w)) continue;
-    const j1 = Math.min(Math.ceil(w.y1 * U) + 3, Math.floor(P.lines.beam * U));
-    for (let j = Math.max(Math.floor(w.y0 * U) - 3, -Math.floor(P.lines.beam * U)); j < j1; j++) {
-      for (let i = Math.ceil(FORT.platform * U) + 1; i < Math.ceil(FORT.front * U); i++) {
+  const wears = walls.map(wearOf);
+  // What stands about the walls that are worn, each pixel worked out once, for its neighbours ask after it again and again.
+  const known = new Map();
+  const at = (i, j) => {
+    const k = i * 4096 + j;
+    let c = known.get(k);
+    if (!c) known.set(k, c = wornAt(P, whole, wears, i, j));
+    return c;
+  };
+  const W = Math.ceil(P.lines.beam * U);
+  const F = Math.ceil(FORT.front * U);
+  const done = new Set();
+  walls.forEach((w, n) => {
+    if (!wears[n]) return;
+    const m = w.face === 'bow' ? [Math.round(SHADED * U), 3] : [3, Math.round(SHADED * U)];
+    for (let j = Math.max(Math.floor(w.y0 * U) - m[1], -W); j < Math.min(Math.ceil(w.y1 * U) + m[1], W); j++) {
+      for (let i = Math.max(Math.floor(w.x0 * U) - m[0], -F); i < Math.min(Math.ceil(w.x1 * U) + 3, F); i++) {
+        const k = i * 4096 + j;
+        if (done.has(k)) continue;
+        done.add(k);
         const c = lit(P, at, i, j, sx, sy);
         if (c) put(i, j, c[0], c[1]);
       }
     }
+  });
+}
+
+const RUIN_MARGIN = 2;   // units about it that its fallen walls may lie in
+const CRATER = 2.7;      // how broad a hole its magazine leaves, from the middle: bigger the more powder there was
+const CHUNK = 6;         // pixels across a piece of wall that stands or falls as one
+
+/** Noise in [0, 1) that changes smoothly over `n` pixels. */
+function smooth(i, j, n, k) {
+  const x = i / n, y = j / n;
+  const a = Math.floor(x), b = Math.floor(y);
+  const f = x - a, g = y - b;
+  return (hash(a, b, k) * (1 - f) + hash(a + 1, b, k) * f) * (1 - g) + (hash(a, b + 1, k) * (1 - f) + hash(a + 1, b + 1, k) * f) * g;
+}
+
+/** Whether any part of a battery stands at (x, y) of its own frame, in units. */
+export const fortCovers = (P, x, y) => partsOf(P)(Math.floor(x * U), Math.floor(y * U)) !== FLAT;
+
+/**
+ * What stands at pixel (i, j) of a battery once its magazine has gone up. Whatever its shape, it's worked out from what
+ * stood there (`at`) and how far off the magazine was, so any fort drawn in parts has its ruin. A crater where the
+ * magazine lay; about it all is rubble; further off stumps of the walls still stand, more and higher the further.
+ */
+function ruinedAt(P, at, i, j) {
+  const c = at(i, j);
+  const x = (i + 0.5) / U - P.steps.x;
+  const y = (j + 0.5) / U - P.steps.y;
+  const big = CRATER * Math.min(1.25, 0.75 + P.bowGuns.length * 0.05);
+  const d = Math.hypot(x, y) + (smooth(i, j, 9, 76) - 0.5) * 2.2;
+  if (c !== FLAT && d < big) return { h: -1.6 * (1 - (d / big) ** 2), m: 'crater' };
+  const lump = hash(Math.floor(i / 5), Math.floor(j / 5), 77);
+  // How hard it was hit here: all to pieces by the crater, and never less than knocked about.
+  const v = 0.52 + 0.48 * Math.exp(-Math.max(0, d - big) / 8);
+  if (c === FLAT) {
+    // Beyond its edge lies what fell outward: from a wall a good deal, from the ground's broken edge a little.
+    for (let r = 2; r <= RUIN_MARGIN * U; r += 2) for (let k = 0; k < 8; k++) {
+      const n = at(i + Math.round(r * Math.cos((k * Math.PI) / 4)), j + Math.round(r * Math.sin((k * Math.PI) / 4)));
+      if (n === FLAT) continue;
+      const reach = n.m === 'wall' || n.m === 'sill' ? 1.1 * U : 0.35 * U;
+      const heap = smooth(i, j, 7, 78) * 1.5 * v + 0.15;
+      return r < reach * heap * 1.6 && hash(Math.floor(i / 3), Math.floor(j / 3), 90) < 1.1 - r / (reach * 2) ? { h: 0.15 + lump * 0.4, m: 'rubble' } : c;
+    }
+    return c;
+  }
+  if (d < big + 1.3 && lump < 0.8) return { h: 0.5 + lump * 0.7, m: 'rubble' }; // thrown up about the crater
+  switch (c.m) {
+    case 'wall':
+    case 'sill': {
+      const ci = Math.floor((i + smooth(i, j, 5, 79) * 3) / CHUNK);
+      const cj = Math.floor((j + smooth(j, i, 5, 80) * 3) / CHUNK);
+      const stands = smooth(ci * CHUNK, cj * CHUNK, 15, 81) * 0.75 + hash(ci, cj, 82) * 0.4;
+      if (stands < v * 0.95) return { h: 0.4 + lump * 0.9, m: 'rubble' };
+      if (c.m === 'sill') return c;
+      const h = c.h * Math.min(1, 0.6 + (stands - v * 0.95) * 1.2) - (hash(i >> 1, j >> 1, 83) < 0.12 ? 0.5 : 0);
+      return { ...c, h };
+    }
+    case 'platform': {
+      const broken = smooth(i, j, 12, 84) * 0.8 + hash(Math.floor(i / 4), Math.floor(j / 4), 85) * 0.25;
+      if (broken < v * 0.78) return { h: 0.3 + lump * 0.7, m: 'rubble' };
+      return c;
+    }
+    case 'yard': {
+      // Its paving broken up here and there, and along its open edge.
+      const edge = [[3, 0], [-3, 0], [0, 3], [0, -3]].some(([p, q]) => at(i + p, j + q) === FLAT) ? 0.3 : 0;
+      const strewn = smooth(i, j, 10, 86) * 0.8 + lump * 0.35 - edge;
+      if (strewn < v * 0.58) return { h: 0.2 + lump * 0.4, m: 'rubble' };
+      return c;
+    }
+    case 'hearth': case 'lip': case 'channel': case 'chimney': case 'flue': return smooth(i, j, 5, 91) < 0.75 ? { h: 0.3 + lump * 0.7, m: 'bricks' } : { h: 0, m: 'yard' };
+    default: return { h: 0.3 + lump * 0.6, m: 'rubble' };
   }
 }
+
+/**
+ * The ruin of a battery blown up, by a sun toward (sx, sy), made ready a few rows at a time: { w, h, ox, oy, words,
+ * low, high, burns }: its pixels, and where they lie from its middle; the ground it covers and the stumps still
+ * standing on it, for its shadows (`HIGH_RUIN`), `shade` in each pixel; and places a fire would lie, in its own frame.
+ * `word(ramp, tone)` gives a colour. Call `step()` till it says it's done.
+ */
+export function ruinOf(P, sx, sy, word, shade) {
+  const ox = Math.ceil((FORT.front + RUIN_MARGIN) * U);
+  const oy = Math.ceil((P.lines.beam + RUIN_MARGIN) * U);
+  const w = 2 * ox;
+  const h = 2 * oy;
+  const whole = partsOf(P);
+  const cells = new Array(w * h);
+  const at = (i, j) => (i < -ox || j < -oy || i >= ox || j >= oy ? FLAT : cells[(j + oy) * w + i + ox]);
+  const ruin = { w, h, ox, oy, words: new Uint32Array(w * h), low: new Uint32Array(w * h), high: new Uint32Array(w * h), burns: [] };
+  const ROWS = 14; // at a time
+  let row = 0;
+  ruin.step = () => {
+    const paint = row >= h;
+    for (let r = 0; r < ROWS && row % h + r < h; r++) {
+      const j = (row % h) + r - oy;
+      for (let i = -ox; i < ox; i++) {
+        const k = (j + oy) * w + i + ox;
+        if (!paint) {
+          cells[k] = ruinedAt(P, whole, i, j);
+          continue;
+        }
+        const pixel = lit(P, at, i, j, sx, sy);
+        if (!pixel) continue;
+        const c = cells[k];
+        // Soot over all of it, thickest by the crater, and lying in streaks away from it.
+        const x = i / U - P.steps.x, y = j / U - P.steps.y;
+        const d = Math.hypot(x, y);
+        const streak = smooth(Math.round(Math.atan2(y, x) * 14), Math.round(d * 0.8), 2, 87);
+        const soot = 1.15 * Math.exp(-d / 13) + (streak - 0.5) * 0.8 + (hash(i, j, 88) - 0.5) * 0.3;
+        let [ramp, tone] = pixel;
+        if (c.m !== 'crater') {
+          if (soot > 0.85) [ramp, tone] = tone > 3 ? ['dusk', 0] : ['ink', 0];
+          else if (soot > 0.55) tone = Math.max(0, tone - 2);
+          else if (soot > 0.3) tone = Math.max(0, tone - 1);
+        }
+        ruin.words[k] = word(ramp, tone);
+        ruin.low[k] = shade;
+        if (c.h > 1.2 && c.m === 'wall') ruin.high[k] = shade;
+        if (c.m !== 'crater' && hash(i, j, 89) < 0.012) ruin.burns.push({ x: (i + 0.5) / U, y: (j + 0.5) / U, near: Math.exp(-d / 12) });
+      }
+    }
+    row = row % h + ROWS >= h ? (paint ? 2 * h : h) : row + ROWS;
+    return row >= 2 * h;
+  };
+  return ruin;
+}
+/** How high the ruin's rubble and its stumps throw their shadows from. */
+export const HIGH_RUIN = Object.freeze({ low: 1.1, high: 3 });
 
 /** What a battery's picture shows at (lx, ly) of its own frame (`deckAt` in sprites.js). */
 export function fortAt(P, lx, ly, sx, sy) {

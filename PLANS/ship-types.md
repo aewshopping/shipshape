@@ -330,8 +330,8 @@ Why it is this way:
 * The wind holds one direction and strength all battle.
 * A gun battery is coded as a ship that never moves (`fort` on the hull), a straight line of heavy guns, stone or wood, with no foundations about
   it but a strong shadow, steps down to a basement magazine (stone or wooden, as it is), and a furnace and pile of shot for heated
-  shot if it's built with one. Its length is its number of guns, 2 to 10, and they bear 45° either way. A stone one's floor is stone too, and nothing on it burns. Its front wall is in sections
-  that wear down and fall, timber soon and stone hardly ever. For now it's placed anywhere in the zone, in the sea, for testing.
+  shot if it's built with one. Its length is its number of guns, 2 to 10, and they bear 45° either way. A stone one's floor is stone too, and nothing on it burns. Its walls are in sections
+  that wear down and fall, timber soon and stone hardly ever, the sides before the front; a shot gets in only by the gaps as drawn. Blown up, it leaves a ruin in its own shape, whatever that is. For now it's placed anywhere in the zone, in the sea, for testing.
 
 **Dropped**
 
@@ -346,6 +346,8 @@ Why it is this way:
 | A waterline that moves with load | A new mechanic, with no stores to load |
 | A hidden second gun deck | Too complicated for the feel of the game |
 | Leeway | The rig alone is enough |
+| A battery breaking in two as it blows up | The halves drifted off like rafts; it leaves a ruin where it stood |
+| A chance for a battery's wall to stop a shot | A solid wall stops everything; what gets in comes by the real gaps |
 | A battery's foundations, and a magazine hut in its yard | The rubble wasn't wanted; the hut looked like a box, and a magazine would be underground |
 
 **Parked**

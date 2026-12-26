@@ -140,6 +140,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   if (me.fort) return manBattery(me, enemies, boats, fleet, fireThreshold, island);
   const others = enemies.filter((s) => s !== main && Math.hypot(s.x - me.x, s.y - me.y) < GUNS.range * 1.6);
   const consorts = fleet.filter((s) => s !== me && !s.sinking && !s.escaped && !enemies.includes(s));
+  const inWay = [...consorts, ...fleet.filter((s) => s.ruin)]; // hulls to keep clear of, and the ruins of batteries
   // No man-of-war: she seeks no fight, only her own business, and keeps clear of trouble.
   const role = roleOf(me);
   // A consort carried by the enemy, near and lightly held: go and take her back.
@@ -164,7 +165,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const target = prize ?? main;
   planDuties(me);
   // With no enemy that she knows of left in sight, a man-of-war stands on as a merchantman on passage does.
-  if ((role || !target) && !course) return goAbout(me, role ?? 'merchant', { enemies, main, boats, consorts, planned, noise, fireThreshold, island });
+  if ((role || !target) && !course) return goAbout(me, role ?? 'merchant', { enemies, main, boats, consorts, inWay, planned, noise, fireThreshold, island });
   // With no gun left to fight, she's better without their weight: running or closing to board, she heaves them over.
   me.orders.heave = (haven || boardIt) && !me.lash ? me.board.guns.filter((g) => !g.working && !g.over && !g.heave).map((g) => g.id) : [];
   if (!target) return course;
@@ -205,7 +206,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
         score -= RUN * Math.max(0, sailToEdge(memo.pilot, end.x, end.y, edgeGap(end.x, end.y)));
       } else score -= keepOff(me, cmd, memo); // still fighting: she keeps well clear of the edge, or she'd leave by mistake
       for (const [o, guess] of guesses) score += OTHERS * (bomber ? -exposure(me, cmd, o, guess, memo) : evaluate(me, cmd, o, guess, aggression, fear, threat, memo));
-      score -= crowding(me, cmd, consorts, planned, memo);
+      score -= crowding(me, cmd, inWay, planned, memo);
       score -= seaRoom(me, cmd, memo);
       if (stir) score -= STIR * Math.max(0, me.stats.minSpeed - cmd.v1);
       if (!me.board.fired) score -= heat(me, cmd, fleet);
@@ -268,10 +269,7 @@ function pastWalls(ship, to, from) {
   const c = Math.cos(to.heading), s = Math.sin(to.heading), dx = from.x - to.x, dy = from.y - to.y;
   const x = dx * c + dy * s, y = dy * c - dx * s;
   const d = Math.hypot(x, y) || 1;
-  const face = ship.plan.faceFrom(x, y, -x, -y);
-  const stopped = ship.plan.stops(face, -x / d, -y / d);
-  const { walls } = ship.board;
-  return 1 - stopped * (face === 'bow' ? walls.filter((w) => !w.down).length / walls.length : 1);
+  return ship.board.letsIn(-x / d, -y / d);
 }
 
 /**
@@ -335,7 +333,7 @@ function heat(me, cmd, ships) {
  * of his arcs and toward the nearest edge of the map. She fires as she bears if she has guns, stands to repel,
  * and strikes like any other. A neutral does the same, but has no enemies until a side harms her, and only ever runs.
  */
-function goAbout(me, role, { enemies, main, boats, consorts, planned, noise, fireThreshold, island }) {
+function goAbout(me, role, { enemies, main, boats, consorts, inWay, planned, noise, fireThreshold, island }) {
   const near = role === 'fishing' ? FISH.near : role === 'merchant' ? GUNS.range : SHY.near;
   const within = (o) => Math.hypot(o.x - me.x, o.y - me.y) < near;
   const ships = enemies.filter((e) => !e.struck && within(e));
@@ -375,7 +373,7 @@ function goAbout(me, role, { enemies, main, boats, consorts, planned, noise, fir
         // Not running, she stays well clear of the edge of the map: she'd leave the battle by mistake.
         score -= keepOff(me, cmd, memo);
       }
-      score -= crowding(me, cmd, consorts, planned, memo);
+      score -= crowding(me, cmd, inWay, planned, memo);
       score -= seaRoom(me, cmd, memo) + heat(me, cmd, [...enemies, ...consorts]);
       score += rand(-noise, noise) * 0.25;
       if (score > bestScore) {

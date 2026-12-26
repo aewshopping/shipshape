@@ -991,11 +991,11 @@ export class Combat {
     this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: h0, dirX: Math.cos(ang), dirY: Math.sin(ang), slot });
   }
 
-  /** Tell of a section of a battery's front wall coming down, if what struck it (`res`) was the last it could stand. */
+  /** Tell of a section of a battery's walls coming down, if what struck it (`res`) was the last it could stand. */
   #breached(s, res) {
     if (res?.breached == null) return;
     const w = s.board.walls[res.breached];
-    this.events.push({ type: 'breached', ship: s, wall: w, ...toWorld(s, (FORT.parapet + FORT.front) / 2, (w.y0 + w.y1) / 2) });
+    this.events.push({ type: 'breached', ship: s, wall: w, ...toWorld(s, (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2) });
   }
 
   #updateBalls(dt, ships) {
@@ -1187,7 +1187,7 @@ export class Combat {
   #keepApart(ships) {
     for (let i = 0; i < ships.length; i++) {
       for (let j = i + 1; j < ships.length; j++) {
-        if (ships[i].sinkTime > 2 || ships[j].sinkTime > 2) continue;
+        if (ships[i].under || ships[j].under) continue;
         parted(ships[i], ships[j]);
       }
     }
@@ -1256,7 +1256,7 @@ export class Combat {
       for (let j = i + 1; j < ships.length; j++) {
         const a = ships[i];
         const b = ships[j];
-        if (a.sinkTime > 2 || b.sinkTime > 2) continue;
+        if (a.under || b.under) continue;
         // Lashed alongside or locked together, the hulls are as good as touching: when they
         // part, the first bump is the same hulls grinding, not a fresh blow. Grappled but not
         // yet met, the line holds nothing off: the first meeting can be a ram.

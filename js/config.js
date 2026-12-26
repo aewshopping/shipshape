@@ -388,19 +388,20 @@ export const FORT = Object.freeze({
   mass: 0.8,            // what its powder is reckoned to weigh, as a ship's mass is, for how hard its magazine goes up
   size: 0.6,            // its bulk against a frigate's, for the reckoning of the battle
   berths: Object.freeze([4, 7]), // berths: so many, and so many more a gun
-  // The chance that its walls stop a shot (round, grape or musket ball) coming in over its front or a side. The rest
-  // find an embrasure or clear the wall. Nothing stops one from behind.
-  stops: Object.freeze({
-    stone: Object.freeze({ bow: 0.85, side: 0.5, stern: 0, deck: 0 }),
-    wood: Object.freeze({ bow: 0.55, side: 0.3, stern: 0, deck: 0 }),
-  }),
-  // The more slantwise a shot comes at the front the less of an embrasure it sees: of those that would get in from
-  // straight ahead, fewer and fewer do, and none from this far off it. Timber lets in more, as some come through the wall.
-  slant: Object.freeze({ stone: 70 * DEG, wood: 110 * DEG }),
-  // The front wall is a section to each gun, and every ball it stops wears away the section it strikes, till that comes
-  // down and shields its gun no more. How much one stands, in medium round shot from close aboard; a heavier ball
-  // or a nearer does more (its `leak`, and the range), and each other kind this share of round shot.
+  // Its walls stop whatever strikes them, and a shot gets in only where its own path lies clear: through an embrasure
+  // (half its width by the gun and at the outer face, as it's painted: splayed, so a gun can train across its arc), over
+  // a section that's down, or by the open back.
+  embrasure: Object.freeze({ inner: 0.55, outer: 1.75 }),
+  // But a medium ball from close aboard smashes clean through a wall this often (a heavier one, or a nearer, the
+  // oftener; grape and musket balls never).
+  through: Object.freeze({ stone: 0, wood: 0.3 }),
+  // The front wall is a section to each gun and each side wall `sides` more, and every ball that strikes a section wears
+  // it away, till it comes down and stops nothing. How much one of the front stands, in medium round shot from close
+  // aboard, and the share of that a side's thinner wall does; a heavier ball or a nearer does more (its `leak`, and the
+  // range), and each other kind this share of round shot.
+  sides: 2,
   strength: Object.freeze({ stone: 24, wood: 3.5 }),
+  sideStrength: 0.6,
   wears: Object.freeze({ round: 1, hot: 1, chain: 0.25, grape: 0, shell: 5 }),
   leaveBy: 9,           // seconds its people have, all its guns lost, to be got away to a friend before it strikes
   // Ordered blown up, its people lay the train to its magazine and run for it, out by the open back:

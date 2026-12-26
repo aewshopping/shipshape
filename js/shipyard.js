@@ -80,7 +80,7 @@ export function fit(design) {
   d.extra = Math.max(lo, Math.min(hi, Math.round(d.extra ?? 0)));
   if (h.fort) {
     // Always heavy guns, as many as it's long; its walls of one sort or the other.
-    Object.assign(d, { gunWeight: h.start.gunWeight, guns: fortGuns(d), bow: false, wall: FORT.stops[d.wall] ? d.wall : h.start.wall, furnace: !!d.furnace });
+    Object.assign(d, { gunWeight: h.start.gunWeight, guns: fortGuns(d), bow: false, wall: FORT.strength[d.wall] ? d.wall : h.start.wall, furnace: !!d.furnace });
     delete d.mortar;
     d.crew = Math.max(1, Math.min(fortBerths(d), Math.round(d.crew ?? 1)));
     return d;

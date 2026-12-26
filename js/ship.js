@@ -266,6 +266,16 @@ export class Ship {
     return this.settled || this.fort ? SETTLED_MASS : this.stats.mass ?? 1;
   }
 
+  /** Whether she's a battery blown up: its ruin still stands, and no ship can sail through it. */
+  get ruin() {
+    return this.exploded && this.fort;
+  }
+
+  /** Whether there's nothing of her left at the surface for another hull to touch. */
+  get under() {
+    return this.sinkTime > 2 && !this.ruin;
+  }
+
   /**
    * Her hold full where the water is too shallow to take her: she lies on the bottom instead of sinking (`ground`,
    * from `Combat.#ground`), and floats again once she's pumped out.

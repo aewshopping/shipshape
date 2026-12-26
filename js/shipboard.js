@@ -190,7 +190,7 @@ export class Shipboard {
     /** A battery's shot furnace, if it has one: `balls` heating in it (`t`, seconds each), a good few hot already; `repair`, progress (0-1) at building it up again. */
     this.furnace = plan.furnace && { x: plan.furnace.x, y: plan.furnace.y, working: true, repair: 0, isFurnace: true,
       balls: this.guns.map((g) => ({ t: FURNACE.heat * (g.index % 2 ? 0.6 : 1) })) };
-    /** The sections of a battery's front wall (`FORT.strength`): how much of each is left (1 to 0), none once it's `down`. */
+    /** The sections of a battery's walls (`FORT.strength`): how much of each is left (1 to 0), none once it's `down`. */
     this.walls = plan.fort ? plan.sections.map((s, id) => ({ id, ...s, left: 1, down: false })) : [];
     this.masts = plan.masts.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0,
       jury: false, raising: 0, raiseWork: JURY.work * m.area * plan.masts.length,
@@ -629,39 +629,49 @@ export class Shipboard {
   shotHit({ by = null, ...shot }) {
     const { plan } = this;
     if (plan.fort) {
-      // A battery's walls stop what they can, and there's no waterline under them to hole.
-      const { lx, ly, dx, dy, from } = shot;
-      const face = shot.face ?? plan.faceFrom(lx - dx * 60, ly - dy * 60, dx, dy);
-      if (Math.random() < this.shelter(face, lx, ly, dx, dy)) return this.#walled(shot, face);
-      shot.h = Infinity;
+      // A battery's walls stop what strikes them, and there's no waterline under them to hole.
+      const { lx, ly, dx, dy } = shot;
+      const at = plan.entry(lx - dx * 60, ly - dy * 60, dx, dy);
+      const met = this.wallMet(at.x, at.y, dx, dy);
+      const blow = met ? FORT.wears[shot.ammo] * (shot.bore ?? 1) * (rangeMult(shot.rangeFrac ?? 0.5) / GUNS.closeMult) : 0;
+      const breached = met && this.#wear(this.walls[met.k], blow) ? met.k : null;
+      if (met && Math.random() >= blow * FORT.through[plan.wall]) return this.#walled(shot, met, breached);
+      const res = this.#blamed(by, () => this.#shot({ ...shot, lx: at.x, ly: at.y, h: Infinity, clean: !met }));
+      if (breached !== null) res.breached = breached;
+      return res;
     }
     return this.#blamed(by, () => this.#shot(shot));
   }
 
-  /** The chance that a battery's walls, as they stand now, stop a shot at (x, y) along (dx, dy) coming in over `face`. */
-  shelter(face, x, y, dx, dy) {
-    if (face === 'bow' && this.walls[this.plan.sectionAt(x, y, dx, dy)].down) return 0;
-    return this.plan.stops(face, dx, dy);
+  /** The wall of a battery, as they stand now, that a shot along (dx, dy) coming over the edge of it at (x, y) runs into, if any (`FortPlan.wallMet`). */
+  wallMet(x, y, dx, dy) {
+    return this.plan.wallMet(x, y, dx, dy, (k) => this.walls[k].down);
   }
 
-  /** How much of a battery's front wall still stands, 0 to 1. */
+  /** How much of a volley from far off along (dx, dy) gets in past a battery's walls as they stand, 0 to 1: kept, to the nearest few degrees, till a section comes down. */
+  letsIn(dx, dy) {
+    const down = this.walls.filter((w) => w.down).length;
+    if (this.openings?.down !== down) this.openings = { down, by: [] };
+    const k = (Math.round((Math.atan2(dy, dx) * 36) / Math.PI) + 72) % 72;
+    const a = (k * Math.PI) / 36;
+    return this.openings.by[k] ??= this.plan.letsIn(Math.cos(a), Math.sin(a), (i) => this.walls[i].down, FORT.through[this.plan.wall]);
+  }
+
+  /** How much of a battery's walls still stands, 0 to 1. */
   get wallFrac() {
     return this.walls.reduce((sum, s) => sum + s.left, 0) / (this.walls.length || 1);
   }
 
-  /** Wear section `s` of a battery's front wall by `blows` medium round shot from close aboard: whether that brings it down. */
+  /** Wear section `s` of a battery's walls by `blows` medium round shot from close aboard: whether that brings it down. */
   #wear(s, blows) {
     if (s.down) return false;
-    s.left = Math.max(0, s.left - blows / FORT.strength[this.plan.wall]);
+    s.left = Math.max(0, s.left - blows / (FORT.strength[this.plan.wall] * (s.face === 'side' ? FORT.sideStrength : 1)));
     s.down = s.left < 1e-6;
     return s.down;
   }
 
-  /** A ball stopped by a battery's wall: it leaves its mark there, and wears the front of it away (`breached`, the section it brings down). */
-  #walled({ lx, ly, dx, dy, from, ammo, rangeFrac = 0.5, bore = 1 }, face) {
-    const p = this.#clampToHull(lx, ly);
-    const s = face === 'bow' ? this.walls[this.plan.sectionAt(lx, ly, dx, dy)] : null;
-    const breached = s && this.#wear(s, FORT.wears[ammo] * bore * (rangeMult(rangeFrac) / GUNS.closeMult)) ? s.id : null;
+  /** A ball stopped by a battery's wall at `p`: it leaves its mark there. `breached`, the section it brought down, if it did. */
+  #walled({ dx, dy, from, ammo }, p, breached) {
     if (ammo !== 'grape') {
       this.#addHole(p.x, p.y, 0, false, dx, dy, true);
       const start = from ?? { x: p.x - dx * TRACE_BACK, y: p.y - dy * TRACE_BACK };
@@ -671,7 +681,7 @@ export class Shipboard {
   }
 
   /** The ball's work on her (`shotHit`). */
-  #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null, bore = 1, hit = 1 }) {
+  #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null, bore = 1, hit = 1, clean = false }) {
     const kind = AMMO[ammo];
     const mult = rangeMult(rangeFrac);
     const res = { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, helmLost: false, mastsDown: [] };
@@ -717,8 +727,8 @@ export class Shipboard {
       this.traces.push({ x0: start.x, y0: start.y, x1: entry.x, y1: entry.y, age: 0, below: true });
       return res;
     }
-    // Above the waterline: a shot hole, then carnage along its path. (Into a stone battery it came by an embrasure.)
-    if (!this.stone) this.#addHole(entry.x, entry.y, 0, false, dx, dy);
+    // Above the waterline: a shot hole, then carnage along its path. (`clean`: it came into a battery touching nothing.)
+    if (!clean) this.#addHole(entry.x, entry.y, 0, false, dx, dy);
     const pen = lerp(kind.pen[0], kind.pen[1], clamp01(rangeFrac)) * rand(0.8, 1.2);
     const a = { x: entry.x, y: entry.y };
     const b = { x: entry.x + dx * pen, y: entry.y + dy * pen };
@@ -811,11 +821,9 @@ export class Shipboard {
         if (d < MORTAR.smash) m.hp -= MORTAR.mast * rand(0.6, 1.4);
         if (m.hp <= 0) res.mastsDown.push(this.#fell(m, p.y >= 0 ? -1 : 1, res));
       }
-      // Bursting on or close behind the front wall of a battery, it shakes it.
-      if (this.plan.fort && lx > FORT.parapet - 1.5) {
-        const s = this.walls[this.plan.sectionAt(lx, ly)];
-        if (this.#wear(s, FORT.wears.shell * blast)) res.breached = s.id;
-      }
+      // Bursting on or close behind a wall of a battery, it shakes it.
+      const s = this.plan.fort ? this.walls[this.plan.sectionBy(lx, ly, 1.5)] : null;
+      if (s && this.#wear(s, FORT.wears.shell * blast)) res.breached = s.id;
       const reach = MORTAR.fire * blast;
       const burst = this.deckSquares().filter((c) => Math.hypot(c.x - p.x, c.y - p.y) < reach);
       for (const c of burst) {
@@ -848,7 +856,10 @@ export class Shipboard {
    */
   musketHit({ ox, oy, dx, dy, dist, level = true, by = null }) {
     const end = dist + 4;
-    if (this.plan.fort && !(by && this.onDeck().includes(by)) && Math.random() < this.shelter(this.plan.faceFrom(ox, oy, dx, dy), ox, oy, dx, dy)) level = false; // into the wall
+    if (this.plan.fort && !(by && this.onDeck().includes(by))) {
+      const at = this.plan.entry(ox, oy, dx, dy);
+      if (at.face !== 'deck' && this.wallMet(at.x, at.y, dx, dy)) level = false; // into the wall
+    }
     let hit = null;
     let ht = Infinity;
     const a = { x: ox, y: oy };

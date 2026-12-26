@@ -46,8 +46,8 @@ export function head(title) {
  * drawn as the map draws her, shadows first. `with` is given the canvas and the camera last.
  */
 export function picture(caption, ships, { w, h, d = 2, ground = SEA, sink = 0, auto = false, ghost = false, after = null } = {}) {
-  const P = ships[0].plan;
-  const reach = Math.max(...ships.map((s) => Math.max(s.plan.length, ...s.plan.masts.map((m) => 2 * m.yard)))) + 13;
+  const P = ships[0]?.plan;
+  const reach = w ?? Math.max(...ships.map((s) => Math.max(s.plan.length, ...s.plan.masts.map((m) => 2 * m.yard)))) + 13;
   w ??= reach;
   h ??= Math.max(P.beam + 9, ...P.masts.map((m) => 3.4 * m.yard + 5));
   const s = (d * ART_UNIT) / pr;

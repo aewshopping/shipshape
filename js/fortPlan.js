@@ -67,8 +67,14 @@ export class FortPlan extends DeckPlan {
       bowEdge: front - 0.5,
       railFrom: 0,
       railTo: 0,
-      /** The sections of its front wall, one before each gun: how far along it each runs. */
-      sections: ys.map((y, i) => ({ y0: i ? y - FORT.pitch / 2 : -W, y1: i < n - 1 ? y + FORT.pitch / 2 : W })),
+      /** The sections of its walls, each the box it stands in: the front's, one before each gun, left to right (`face` 'bow'), then each side's from the front back ('side'). */
+      sections: [
+        ...ys.map((y, i) => ({ face: 'bow', x0: FORT.parapet, x1: front, y0: i ? y - FORT.pitch / 2 : -W, y1: i < n - 1 ? y + FORT.pitch / 2 : W })),
+        ...[-1, 1].flatMap((s) => Array.from({ length: FORT.sides }, (_, k) => {
+          const l = (FORT.parapet - FORT.wallTo) / FORT.sides;
+          return { face: 'side', x0: FORT.parapet - (k + 1) * l, x1: FORT.parapet - k * l, y0: s < 0 ? -W : W - FORT.wall, y1: s < 0 ? FORT.wall - W : W };
+        })),
+      ],
       /** The walls across the platform, by their y. */
       traverses: bays.slice(1).map((b) => b[0] - FORT.pitch / 2),
       steps,
@@ -168,10 +174,10 @@ export class FortPlan extends DeckPlan {
   }
 
   /**
-   * Which face a ball coming from (ox, oy) along (dx, dy) comes in over: the front ('bow'), a side as far back as its
-   * wall goes, or else the open back ('stern').
+   * Where a ball coming from (ox, oy) along (dx, dy) comes in over its edge, { x, y, face }: over the front ('bow'), a
+   * side as far back as its wall goes, or else the open back ('stern'); 'deck' if it comes from inside.
    */
-  faceFrom(ox, oy, dx, dy) {
+  entry(ox, oy, dx, dy) {
     const { stem, beam } = this.lines;
     let face = 'deck';
     let at = 0;
@@ -179,25 +185,57 @@ export class FortPlan extends DeckPlan {
     const ty = dy ? (dy < 0 ? beam - oy : -beam - oy) / dy : -1;
     if (tx > at) { at = tx; face = dx < 0 ? 'bow' : 'stern'; }
     if (ty > at) { at = ty; face = 'side'; }
-    return face === 'side' && ox + dx * at < FORT.wallTo ? 'stern' : face;
+    if (face === 'side' && ox + dx * at < FORT.wallTo) face = 'stern';
+    return { x: ox + dx * at, y: oy + dy * at, face };
   }
 
-  /** Which section of its front wall a shot at (x, y) along (dx, dy) crosses, or meets. */
-  sectionAt(x, y, dx = 0, dy = 0) {
-    const mid = (FORT.parapet + FORT.front) / 2;
-    const at = Math.abs(dx) > 0.2 ? y + (dy / dx) * (mid - x) : y;
-    const k = this.sections.findIndex((s) => at < s.y1);
-    return k < 0 ? this.sections.length - 1 : k;
+  /** The number of the section of its walls within `near` of (x, y), or −1: the nearest. */
+  sectionBy(x, y, near = 0) {
+    let best = -1;
+    let least = near + 1e-9;
+    this.sections.forEach((s, k) => {
+      const d = Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.y0 - y, 0, y - s.y1));
+      if (d < least) { least = d; best = k; }
+    });
+    return best;
+  }
+
+  /** Whether (x, y), in its front wall, is in the open of an embrasure. */
+  embrasureAt(x, y) {
+    const { inner, outer } = FORT.embrasure;
+    const half = inner + ((outer - inner) * (x - FORT.parapet)) / (FORT.front - FORT.parapet);
+    return this.bowGuns.some((g) => Math.abs(y - g.y) < half);
   }
 
   /**
-   * The chance that its walls, whole, stop a shot coming in over `face` along (dx, dy): over the front, the greater the
-   * further from straight ahead it comes (`FORT.slant`).
+   * The wall a shot along (dx, dy) runs into as it comes over the edge of it at (x, y), if any: { k, x, y }, the number
+   * of the section and where it strikes. `down(k)` tells which are down. Null if its way in is clear: through an
+   * embrasure, over a section that's down, or by the open back.
    */
-  stops(face, dx = -1, dy = 0) {
-    const stop = FORT.stops[this.wall][face] ?? 0;
-    if (face !== 'bow') return stop;
-    const off = Math.atan2(Math.abs(dy), -dx);
-    return 1 - (1 - stop) * Math.max(0, 1 - off / FORT.slant[this.wall]);
+  wallMet(x, y, dx, dy, down = () => false) {
+    for (let t = 0.02; ; t += 0.12) {
+      const px = x + dx * t, py = y + dy * t;
+      const k = this.sectionBy(px, py);
+      if (k < 0) return null;
+      if (!down(k) && !this.embrasureAt(px, py)) return { k, x: px, y: py };
+    }
+  }
+
+  /**
+   * How much of a volley from far off along (dx, dy), spread evenly over all of it that can be seen from there, gets in
+   * past its walls, 0 to 1: reckoned with the sections that are `down(k)`, and `through` the share of the balls that
+   * smash through a wall.
+   */
+  letsIn(dx, dy, down = () => false, through = 0) {
+    const { stem, beam } = this.lines;
+    const wide = Math.abs(dy) * stem + Math.abs(dx) * beam;
+    const n = Math.ceil(wide * 2.7);
+    let got = 0;
+    for (let i = 0; i < n; i++) {
+      const off = ((2 * i + 1) / n - 1) * wide;
+      const at = this.entry(-dy * off - dx * 60, dx * off - dy * 60, dx, dy);
+      got += this.wallMet(at.x, at.y, dx, dy, down) ? through : 1;
+    }
+    return got / n;
   }
 }

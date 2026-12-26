@@ -1378,12 +1378,15 @@ body.two[data-stage="review"] #btn-go {
 .walls-k, .walls { display: none; }
 .fort .walls-k { display: revert; }
 .fort .walls { display: flex; gap: 3px; height: 22px; }
-.walls > span { position: relative; flex: 1 1 0; border-radius: 3px; background: rgba(0, 0, 0, 0.4); overflow: hidden; }
+.walls > span { position: relative; flex: 1 1 0; min-width: 0; border-radius: 3px; background: rgba(0, 0, 0, 0.4); overflow: hidden; }
+.walls > .side { flex-grow: 0.7; }
+.walls > .left { margin-right: 5px; }
+.walls > .right { margin-left: 5px; }
 .walls i { position: absolute; inset: 0 auto 0 0; background: #b9b2a0; transition: width 0.35s ease-out; }
 .walls i.warn { background: var(--gold); }
 .walls i.bad { background: #ff6b5f; }
 .walls .down { overflow: visible; background: rgba(255, 107, 95, 0.18); box-shadow: inset 0 0 0 1px #ff6b5f; }
-.walls .down::after { content: '✕'; position: absolute; inset: 0; color: #ff8a80; font-size: 16px; font-weight: 800; line-height: 22px; text-align: center; }
+.walls .down::after { content: '✕'; position: absolute; inset: 0 -6px; color: #ff8a80; font-size: 16px; font-weight: 800; line-height: 22px; text-align: center; }
 .fort .deck-speed { visibility: hidden; }
 
 /* Hands: how many, and a bar of what's left of her complement, with a gold mark where she strikes. */
@@ -1430,10 +1433,15 @@ body.two[data-stage="review"] #btn-go {
 }
 /* A battery's guns: one row of them behind the parapet, a thick wall along the top of it and thinner ones down its sides. */
 .guns.line { grid-template-rows: 7px 41px; padding: 0 10px 2px; min-width: 0; }
-.guns.line .gun-hull { inset: 0; border: 3px solid #b9b2a0; border-top-width: 0; border-bottom: 0; border-radius: 0; }
+.guns.line .gun-hull { inset: 0; border: 0; border-radius: 0; }
 .gun-wall { grid-row: 1; background: #b9b2a0; }
 .gun-wall.first { margin-left: -10px; }
 .gun-wall.last { margin-right: -10px; }
+.gun-side { position: absolute; top: 0; width: 4px; height: 50%; background: #b9b2a0; }
+.gun-side.left { left: 0; }
+.gun-side.right { right: 0; }
+.gun-side.aft { top: 50%; }
+.gun-side.down { background: repeating-linear-gradient(#7d776b 0 3px, transparent 3px 8px) left / 3px 100% no-repeat; }
 .gun-wall.down { background: repeating-linear-gradient(90deg, #7d776b 0 3px, transparent 3px 9px) bottom / 100% 3px no-repeat; }
 .guns.line .gun-hull svg { display: none; }
 .gun-hull {

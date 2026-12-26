@@ -208,13 +208,14 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   or **Board** goes for him too, her captain included.
 * **Batteries.** For now a gun battery is chosen and placed like a ship, anywhere in your zone, and turned to face the
   enemy; there it stays. Its heavy guns fire ahead only (45° either way). It has no sails, helm, pumps or hold, and nothing fills or
-  shifts it. Its walls stop most shot from the front, some from the sides and none from the back, which is open. **Stone** stops more than **wood**
-  (about 17 in 20 from the front against 11) and won't burn; but a ball through a gun's opening can kill men and dismount guns in either. The more slantwise a shot comes at the front, the fewer get in. The front wall
-  is in sections, one before each gun, and every ball it stops wears one down: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
+  shifts it. It has walls to the front and sides, and its back is open. A shot gets in only if its path takes it through one of the
+  gaps the guns fire through, or by the back; there it can kill men and dismount guns. **Stone** stops everything that hits the wall itself, and won't burn;
+  **wood** lets some smash through. The more slantwise a shot comes at the front, the fewer find a gap. The walls are in sections, one before each gun
+  and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
   the heaviest ships. With its section down a gun has no shelter. It's
   grappled, boarded and carried as a ship is, and sends and takes hands like one. With its last gun gone it's beaten, but
   its people have up to three turns to get away to a friend by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
-  of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
+  of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
 
 ### One player or two
 
@@ -431,7 +432,7 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right, and one for
   her bailers), so you can see what each leak lets in and each pump clears: whichever is past the middle mark is winning. The **Fire** bar below is her whole deck: charred black, then what's
   alight, then what's sound. The mark on it is where she blows up (or, with no powder, burns through). A battery has no hold: its panel and card show
-  its **Walls** instead, a block for each section of the front, with a red cross where one is down.
+  its **Walls** instead, a block for each section of the front and narrower ones at either end for the sides, with a red cross where one is down.
 * **Crew**: the hands fit to fight on her deck, and a bar of them against her complement; the gold mark is where she
   strikes.
 * **Guns**: one for each gun on a plan of a ship, port (red) above starboard (green), bow to the right, and any guns

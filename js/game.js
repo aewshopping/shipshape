@@ -3190,7 +3190,7 @@ export class Game {
           this.audio.explosion(e.size);
           break;
         case 'breached': {
-          // A section of a battery's front wall comes down in a heap.
+          // A section of a battery's wall comes down in a heap.
           this.effects.wallFall(e);
           this.audio.crunch();
           this.rig.shake(e.ship.team === 'player' ? 3 : 1.5);
@@ -3979,6 +3979,7 @@ export class Game {
       for (const down of [true, false]) for (const v of this.views) if (Boolean(v.ship.sinking) === down) v.drawShadow(g, cam, this.time);
       for (const r of rafts) { const at = spot(r, RAFT_SIGHT); if (at) shadeRaft(g, r, at); }
       for (const b of boats) { const at = spot(b, BOAT_SIGHT); if (at) shadeBoat(g, b, at); }
+      this.fireworks.drawShadows(g, cam, pr);
     });
     for (const o of overlays) o.drawFans(ctx, cam);
     if (choosing) {

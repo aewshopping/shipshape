@@ -373,7 +373,7 @@ export class ShipArt {
     if (told) shaded(X, Y, rx, ry);
     ctx.imageSmoothingEnabled = d < 1; // finer than the screen's pixels, her pixels are blended rather than dropped
     if (ship.fort) {
-      this.#fortShadow(ctx, K, X, Y, ux, uy, rot, d, ship.board.walls);
+      this.#fortShadow(ctx, K, X, Y, ux, uy, rot, d, ship);
       ctx.imageSmoothingEnabled = false;
       ctx.setTransform(m);
       return { rx, ry };
@@ -409,18 +409,21 @@ export class ShipArt {
   /**
    * A battery's shadow: a solid block's, from the foot of its walls to as far as their tops throw it, so its picture is
    * stamped again and again along the way, close enough together to leave no gaps; its floor's no further than that
-   * stands up. The walls are where a ship's rig is in her look `K`; a section of the front one that's down throws none.
+   * stands up. The walls are where a ship's rig is in her look `K`; a section of them that's down throws none.
    */
-  #fortShadow(ctx, K, X, Y, ux, uy, rot, d, walls) {
+  #fortShadow(ctx, K, X, Y, ux, uy, rot, d, ship) {
     const S = K.cell;
+    const { walls } = ship.board;
     const most = FORT.wall / 3;
-    // The pieces of a picture stamped, each [x, y, w, h]: all of it, or, breached, what's behind the front wall and each section still up.
+    // The pieces of a picture stamped, each [x, y, w, h]: all of it, or, breached, what's within the walls and each section still up.
     const all = [[0, 0, S.w, S.h]];
-    const back = S.ox + Math.round(FORT.parapet * U);
-    const up = !walls.some((w) => w.down) ? all : [[0, 0, back, S.h], ...walls.filter((w) => !w.down).map((w) => {
-      const y0 = S.oy + Math.round(w.y0 * U);
-      return [back, y0, S.w - back, S.oy + Math.round(w.y1 * U) - y0];
-    })];
+    const piece = (x0, y0, x1, y1) => {
+      const i = S.ox + Math.round(x0 * U);
+      const j = S.oy + Math.round(y0 * U);
+      return [i, j, S.ox + Math.round(x1 * U) - i, S.oy + Math.round(y1 * U) - j];
+    };
+    const inner = ship.plan.lines.beam - FORT.wall;
+    const up = !walls.some((w) => w.down) ? all : [piece(-FORT.front, -inner, FORT.parapet, inner), ...walls.filter((w) => !w.down).map((w) => piece(w.x0, w.y0, w.x1, w.y1))];
     for (const [[sx, sy], high, pieces] of [[K.hullShadow, FORT_HIGH.floor, all], [K.rigShadow, FORT_HIGH.wall, up]]) {
       const n = Math.ceil(high / most);
       for (let k = 1; k <= n; k++) {
@@ -741,7 +744,7 @@ export class ShipArt {
     this.#bleed(b);
     let patched = 0;
     for (const h of b.holes) if (h.patched) patched++;
-    // How the front wall of a battery stands, and its sun, by which what's left of it is painted afresh.
+    // How the walls of a battery stand, and its sun, by which what's left of it is painted afresh.
     const worn = b.walls.map(wearOf);
     const breached = worn.some((w) => w > 0);
     if (!this.pools.size && !b.holes.length && !breached) return null;
@@ -817,9 +820,9 @@ export class ShipArt {
    * where the stone (or timber) is fresh broken, with bits of it strewn about. None where a ball came in by the open back.
    */
   #scar(g, P, hole, ox, oy, walls) {
-    const front = hole.x > FORT.parapet;
-    if (front && walls[P.sectionAt(hole.x, hole.y)].down) return;
-    if (!front && hole.x < FORT.wallTo) return;
+    const n = P.sectionBy(hole.x, hole.y, 0.5);
+    if (n < 0 || walls[n].down) return;
+    const front = walls[n].face === 'bow';
     const r = (k) => hash(hole.id, k, 57);
     const x = front ? FORT.parapet + 0.6 + r(1) * (FORT.front - FORT.parapet - 1) : hole.x;
     const y = front ? hole.y : Math.sign(hole.y) * (P.lines.beam - 0.55);

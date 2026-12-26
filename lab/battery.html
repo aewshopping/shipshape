@@ -20,11 +20,14 @@
 // Every look of a gun battery on one page, drawn by the game's own rules and painters: stone and timber, every number
 // of guns, each way about, knocked about, burnt and by night.
 //
-//   lab/battery.html?only=close   (`close`, `heat`, `sizes`, `round`, `walls`, `hurt`; all of them without)
+//   lab/battery.html?only=close   (`close`, `heat`, `sizes`, `round`, `walls`, `hurt`, `blast`; all of them without)
 import { TURN_TIME, SIM_STEP } from '../js/config.js';
 import { relight } from '../js/palette.js';
 import { designOf, fit } from '../js/shipyard.js';
 import { build, picture, head } from './slip.js';
+import { layShadows } from '../js/shadows.js';
+import { Effects } from '../js/effects.js';
+import { Fireworks, glassOf } from '../js/fireArt.js';
 
 const q = new URLSearchParams(location.search);
 const want = (k) => !q.get('only') || q.get('only') === k;
@@ -65,13 +68,14 @@ if (want('heat')) {
 }
 if (want('walls')) {
   for (const wall of ['stone', 'wood']) {
-    head(`Its front wall, from whole to breached: ${wall}`);
+    head(`Its walls, from whole to breached: ${wall}`);
     const s = busy({ wall, extra: 4 });
-    s.board.walls.forEach((w, k) => Object.assign(w, { left: 1 - k / 7, down: k === 7 }));
+    // Along the front from whole to down, and likewise down each side.
+    s.board.walls.forEach((w, k) => Object.assign(w, k < 8 ? { left: 1 - k / 7, down: k === 7 } : [{ left: 0.6 }, { left: 0.25 }, { left: 0.4 }, { left: 0, down: true }][k - 8]));
     picture('', [s], { w: 48, h: 24, d: 4 });
     for (const heading of [0, 0.8, Math.PI / 2, Math.PI]) {
       const r = busy({ wall }, { heading });
-      r.board.walls.forEach((w, k) => Object.assign(w, [{ left: 1 }, { left: 0, down: true }, { left: 0.4 }, { left: 0, down: true }][k]));
+      r.board.walls.forEach((w, k) => Object.assign(w, [{ left: 1 }, { left: 0, down: true }, { left: 0.4 }, { left: 0, down: true }, { left: 0, down: true }, { left: 1 }, { left: 0.3 }, { left: 0, down: true }][k]));
       picture('', [r], { w: 33, h: 33, d: 2 });
     }
   }
@@ -99,6 +103,40 @@ if (want('hurt')) {
       f.board.setAlight(4);
       for (let t = 0; t < 6; t += SIM_STEP) { if (t % 3 < SIM_STEP) f.beginTurn(); f.step(SIM_STEP); }
       picture('Afire', [f], { w: 31, h: 24, d: 4 });
+    }
+  }
+}
+if (want('blast')) {
+  // Its magazine going up, seen a moment at a time, and the ruin it leaves.
+  const night = q.get('night') === '1';
+  for (const guns of (q.get('guns') ?? '2,4,10').split(',').map(Number)) for (const wall of (q.get('wall') ?? 'stone,wood').split(',')) {
+    head(`Blown up: ${guns} guns, ${wall}`);
+    const s = busy({ extra: guns - 4, wall }, { heading: +(q.get('heading') ?? -Math.PI / 2) });
+    for (const c of s.board.crew) c.gone = !(c.alive = false);
+    s.board.setAlight(1);
+    const fx = new Effects();
+    const works = new Fireworks(fx);
+    works.fuse(s, null);
+    let t = 0;
+    const until = (to) => { for (; t < to; t += 1 / 60) { fx.update(1 / 60); works.step(1 / 60, []); } };
+    until(0.5);
+    s.explode();
+    works.explode(s, null, () => {});
+    const from = t;
+    for (const at of (q.get('at') ?? '0.05,0.35,0.8,1.6,3,6,12,30').split(',').map(Number)) {
+      until(from + at);
+      picture(`${at} s`, [], {
+        w: guns * 5 + 26, h: 40, d: +(q.get('d') ?? 2),
+        after(ctx, cam) {
+          const G = glassOf(ctx, cam, cam.dpr, t);
+          layShadows(ctx, (g) => works.drawShadows(g, cam, cam.dpr));
+          fx.drawSurface(ctx, cam);
+          works.drawLow(G);
+          works.drawLights(G, night);
+          works.drawHigh(G);
+          fx.drawAir(ctx, cam);
+        },
+      });
     }
   }
 }
