@@ -17,6 +17,42 @@ export const ENEMY_ARC_COLOR = '#ffbe3d';
 /** Which way a battery's guns point, as a world angle, for a ship heading `h` (starboard is to her right, her bow guns ahead). */
 const sideAngle = (side, h) => h + facingOf(side);
 
+/**
+ * The wash of a firing arc is painted once, for its colour and breadth, on a picture `r` pixels out from the guns, and only
+ * stamped after that, turned and stretched to her reach: with a big squadron there are dozens on the screen, each covering
+ * a good part of it, and filling each afresh took longer than drawing the ships. It's clear as far as `from` of the way out.
+ * One no stronger than `least` at its rim (a battery loading, while the ships sail) can't be seen at all, and isn't drawn:
+ * her reach is then told by its edge alone.
+ */
+const WASH = { r: 384, from: 0.55, least: 0.02 };
+const washes = new Map();
+function washOf(color, arc, from) {
+  from = Math.round(from * 50) / 50;
+  const key = `${color}|${arc}|${from}`;
+  let w = washes.get(key);
+  if (w) return w;
+  const { r } = WASH;
+  const half = Math.ceil(Math.sin(Math.min(arc, Math.PI / 2)) * r) + 1;
+  const x0 = Math.max(0, Math.floor(Math.cos(arc) * r * from) - 1); // nothing shows nearer her than that
+  const cv = document.createElement('canvas');
+  cv.width = r + 1 - x0;
+  cv.height = half * 2;
+  const g = cv.getContext('2d');
+  g.translate(-x0, half);
+  const wash = g.createRadialGradient(0, 0, r * from, 0, 0, r);
+  wash.addColorStop(0, 'rgba(0,0,0,0)');
+  wash.addColorStop(1, color);
+  g.beginPath();
+  g.arc(0, 0, r, -arc, arc);
+  g.arc(0, 0, r * from, arc, -arc, true);
+  g.closePath();
+  g.fillStyle = wash;
+  g.fill();
+  w = { cv, x0, half };
+  washes.set(key, w);
+  return w;
+}
+
 /** Broadside wedges that follow a ship and show reload state. */
 export class ArcDisplay {
   /** @param {string|{port:string,starboard:string}} color one colour or one per side */
@@ -74,6 +110,7 @@ export class ArcDisplay {
    */
   draw(ctx, cam) {
     if (!this.visible) return;
+    if (!cam.inSight(this.pose.x, this.pose.y, Math.max(...Object.values(this.sides).map((d) => d.range)), 4)) return;
     const c = cam.toScreen(this.pose.x, this.pose.y);
     const s = cam.scale;
     ctx.lineCap = 'round';
@@ -88,17 +125,17 @@ export class ArcDisplay {
       const r1 = d.range * s;
       if (r1 <= r0) continue;
       // The wash: clear near her, gathering toward the edge of her reach.
-      const wash = ctx.createRadialGradient(c.x, c.y, r0, c.x, c.y, r1);
-      wash.addColorStop(0, 'rgba(0,0,0,0)');
-      wash.addColorStop(0.55, 'rgba(0,0,0,0)');
-      wash.addColorStop(1, d.color);
-      ctx.beginPath();
-      ctx.arc(c.x, c.y, r1, a0, a1);
-      ctx.arc(c.x, c.y, r0, a1, a0, true);
-      ctx.closePath();
-      ctx.globalAlpha = d.fill;
-      ctx.fillStyle = wash;
-      ctx.fill();
+      if (d.fill > WASH.least) {
+        const w = washOf(d.color, arc, (r0 + (r1 - r0) * WASH.from) / r1);
+        const k = r1 / WASH.r;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(mid);
+        ctx.imageSmoothingEnabled = true;
+        ctx.globalAlpha = d.fill;
+        ctx.drawImage(w.cv, w.x0 * k, -w.half * k, w.cv.width * k, w.cv.height * k);
+        ctx.restore();
+      }
       if (!this.outline) continue;
       ctx.strokeStyle = d.color;
       // A tick in from each end of the edge, where the bearing lines would run.

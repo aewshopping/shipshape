@@ -9,7 +9,7 @@
 
 import { rand } from './util.js';
 import { RAMPS, DAY, SHADE, onRelight } from './palette.js';
-import { ART_UNIT, snapper } from './pixels.js';
+import { ART_UNIT, snapper, thinned, thickened } from './pixels.js';
 import { ART, bake, PUFF_SIZES, PUFF_STAGES, PUFF_CELL } from './sprites.js';
 
 const TAU = Math.PI * 2;
@@ -21,12 +21,12 @@ const CAPACITY = 1600; // particles in each layer, at most
 /**
  * Pixels of art a unit, and CSS pixels a pixel of art, for the glass's scale
  * `s`: a pixel of art never drawn finer than one of the screen's own pixels,
- * so a speck of spray far out still shows.
+ * so a speck of spray far out still shows. And the `share` of them that need be shown.
  */
 function grain(ctx, s) {
   const pr = Math.abs(ctx.getTransform().a) || 1;
   const p = Math.max(s / ART_UNIT, 1 / pr);
-  return { art: s / p, p };
+  return { art: s / p, p, share: thinned((s * pr) / ART_UNIT) };
 }
 
 /**
@@ -129,6 +129,7 @@ export class Effects {
       x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 1, age: 0, size: 1, endSize: p.size ?? 1,
       cols: SMOKE, drag: 0, gravity: 0, wind: 0, ...p,
     };
+    q.lot = q.kind === 'flash' && q.size > 1.5 ? 0 : Math.random(); // which of them show from far off (`thinned`): the heart of a flash always
     if (q.smoke) q.v ??= Math.random() < 0.5 ? 0 : 1; // which of the two shapes of puff
     const layer = q.kind === 'foam' || q.kind === 'ring' ? this.surface : this.air;
     if (layer.length >= CAPACITY) layer.shift();
@@ -417,11 +418,11 @@ export class Effects {
 
   /** Foam and ripples, under the ships. */
   drawSurface(ctx, cam) {
-    const { art, p } = grain(ctx, cam.scale);
+    const { art, p, share } = grain(ctx, cam.scale);
     const dev = snapper(ctx);
     const fine = fineness(cam.scale);
     for (const q of this.surface) {
-      if (q.age < 0 || (q.near && fine === 1)) continue;
+      if (q.age < 0 || (q.near && fine === 1) || (q.lot >= share && q.kind !== 'ring')) continue;
       const t = q.age / q.life;
       const at = cam.toScreen(q.x, q.y);
       const size = q.size + (q.endSize - q.size) * t;
@@ -432,7 +433,7 @@ export class Effects {
         const r = Math.max(1, Math.round((size / 2) * art));
         const n = Math.max(8, Math.round(r * 5));
         for (let i = 0; i < n; i++) {
-          if (t > 0.5 && i % 2) continue;
+          if ((t > 0.5 || share < 1) && i % 2) continue;
           const a = (i / n) * TAU;
           ctx.fillRect(dev(at.x + Math.round(Math.cos(a) * r) * p), dev(at.y + Math.round(Math.sin(a) * r * 0.8) * p), dev(p), dev(p));
         }
@@ -472,7 +473,8 @@ export class Effects {
 
   /** Balls, smoke, flame, spray and splinters, over the ships. */
   drawAir(ctx, cam) {
-    const { art, p } = grain(ctx, cam.scale);
+    const { art, p, share } = grain(ctx, cam.scale);
+    const thick = thickened(share);
     bake();
     const dev = snapper(ctx);
     const fine = fineness(cam.scale);
@@ -480,7 +482,7 @@ export class Effects {
     // Smoke under the flame and spray, so a fresh flash shows through its own smoke.
     for (const pass of [true, false]) {
       for (const q of this.air) {
-        if (!!q.smoke !== pass || q.age < 0 || (q.near && fine === 1)) continue;
+        if (!!q.smoke !== pass || q.age < 0 || q.lot >= share || (q.near && fine === 1)) continue;
         const t = q.age / q.life;
         let size;
         if (q.smoke) {
@@ -491,7 +493,7 @@ export class Effects {
         }
         const ci = Math.min(q.cols.length - 1, Math.floor(t * q.cols.length));
         const at = cam.toScreen(q.x, q.y - q.z * LIFT);
-        const n = Math.max(1, Math.round(drawn(q, size, fine) * art * (q.smoke ? 1 : SPECK)));
+        const n = Math.max(1, Math.round(drawn(q, size, fine) * art * (q.smoke ? thick : SPECK)));
         if (offScreen(cam, at, (n + 2) * p)) continue;
         if (q.kind === 'chip' || q.kind === 'rag') {
           // A splinter (a short stick) or a scrap of canvas, tumbling end over end.

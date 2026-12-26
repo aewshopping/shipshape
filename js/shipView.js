@@ -7,6 +7,8 @@ import { rand } from './util.js';
 import { RAMPS as R, DAY, onRelight } from './palette.js';
 import { lanternX } from './sprites.js';
 import { SHIP } from './config.js';
+import { ART_UNIT, hash } from './pixels.js';
+import { shaded } from './shadows.js';
 
 // The colours of what she throws off, as it ages, in the light of the moment.
 let FOAM;
@@ -41,10 +43,93 @@ const BUBBLES = 0.82;
 const SIGHT = 30;
 const SIGHT_PX = 120;
 
+/**
+ * Far out (under a pixel of the screen to a pixel of art) there may be thirty ships in sight, and each is some eighty
+ * stamps: planking, holes, guns, every man a dot, a rig mast by mast. Nobody can see any of it stir from up there. So
+ * she's painted, with her shadow, on a canvas of her own, and that's stamped whole until she has something new to show:
+ * `beat` seconds later (`hot`, with a fire aboard), or sooner, once she has swung so far that her stem or stern
+ * is `swing` pixels out. She's always painted at the size and heading she's seen at, so she's as crisp as ever; only while the
+ * glass is being drawn in or out is her picture stretched, up to `stretch` times. It's never less than `least`
+ * pixels in all: a browser may keep a smaller canvas off the graphics chip, and all that's stamped on it must then be fetched
+ * back. Not used for `idle` seconds, it's emptied.
+ */
+const FAR = { beat: 1 / 8, hot: 1 / 14, swing: 1.4, stretch: 1.12, least: 66000, idle: 4 };
+
+class FarPicture {
+  constructor(ship) {
+    this.ship = ship;
+    this.cv = null;
+    this.r = 0;            // half its width: she lies in the middle of its upper half, her shadow in the lower's
+    this.at = null;        // how she was last painted: { rot, s, pr }
+    this.due = 0;          // when she's to be painted again
+    this.used = 0;
+    this.owed = 0;         // seconds gone by since, for her guns' training and the like
+    this.scale = 0;        // the glass's scale a frame ago: is it still being drawn in or out?
+    this.shade = null;     // how far about her her shadow lies
+  }
+
+  /** Paint her again if it's time: `place` where she's drawn (`ShipView`), on a map of `pr` pixels to a CSS pixel. */
+  ready(art, place, pr, time) {
+    const { ship, at } = this;
+    const still = this.scale === place.s;
+    this.scale = place.s;
+    this.used = time;
+    if (at && at.pr === pr && this.cv.width) {
+      const k = place.s / at.s;
+      const turned = Math.abs(Math.atan2(Math.sin(place.rot - at.rot), Math.cos(place.rot - at.rot)));
+      const right = k === 1 || (!still && k < FAR.stretch && k > 1 / FAR.stretch);
+      if (right && time < this.due && time >= this.due - FAR.beat && turned * ship.plan.radius * place.s * pr < FAR.swing) return;
+    }
+    const r = Math.max(ShipArt.reach(ship, (place.s * pr) / ART_UNIT), Math.ceil(Math.sqrt(FAR.least / 8)));
+    const cv = this.cv ??= document.createElement('canvas');
+    const g = cv.getContext('2d');
+    if (cv.width !== r * 2) {
+      cv.width = r * 2;
+      cv.height = r * 4;
+    } else {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, r * 2, r * 4);
+    }
+    this.r = r;
+    const beat = ship.board.blaze?.alight ? FAR.hot : FAR.beat;
+    this.due = time + beat * (at ? 1 : hash(ship.id, 1, 3)); // (the first time, each at a moment of her own, so they're never all painted in one frame)
+    this.at = { rot: place.rot, s: place.s, pr };
+    g.setTransform(pr, 0, 0, pr, 0, 0);
+    const mid = r / pr;
+    this.shade = art.drawShadow(g, ship, { ...place, x: mid, y: mid * 3, told: false });
+    art.draw(g, ship, { ...place, x: mid, y: mid, time, dt: this.owed, mark: false });
+    this.owed = 0;
+  }
+
+  /** Stamp her, or her `shadow`, with her middle at (x, y). */
+  stamp(ctx, { x, y, s }, shadow = false) {
+    const { r, at } = this;
+    const m = ctx.getTransform();
+    const k = s / at.s;
+    const X = Math.round(x * m.a + m.e - r * k);
+    const Y = Math.round(y * m.d + m.f - r * k);
+    if (shadow && this.shade) shaded(X + r * k, Y + r * k, this.shade.rx * k + 1, this.shade.ry * k + 1);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = k !== 1;
+    ctx.drawImage(this.cv, 0, shadow ? r * 2 : 0, r * 2, r * 2, X, Y, r * 2 * k, r * 2 * k);
+    ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(m);
+  }
+
+  /** Not wanted this frame: let go of its pixels, once it hasn't been for a while. */
+  rest(time) {
+    this.owed = 0;
+    if (!this.cv?.width || time - this.used < FAR.idle) return;
+    this.cv.width = this.cv.height = 0;
+    this.at = null;
+  }
+}
+
 export class ShipView {
   constructor(ship) {
     this.ship = ship;
     this.art = new ShipArt();
+    this.far = new FarPicture(ship); // how she's shown from far off
     this.roll = 0;          // sideways lurch from her own broadside, in world units
     this.rollVel = 0;
     this.shudder = 0;
@@ -103,27 +188,50 @@ export class ShipView {
     return cam.inSight(this.ship.x, this.ship.y, SIGHT, SIGHT_PX);
   }
 
-  /** Her shadow on the water (every ship's is drawn before any ship). */
-  drawShadow(ctx, cam) {
+  /** Her shadow on the water (every ship's is drawn before any ship), at the clock's `time`. */
+  drawShadow(ctx, cam, time) {
     if (this.gone || this.hidden) return;
     this.place = this.#placing(cam);
-    if (this.#inSight(cam)) this.art.drawShadow(ctx, this.ship, this.place);
+    if (!this.#inSight(cam)) return;
+    if (time !== undefined && this.#fromFar(ctx, time)) this.far.stamp(ctx, this.place, true);
+    else this.art.drawShadow(ctx, this.ship, this.place);
+  }
+
+  /** Whether she's stamped from her far-off picture this frame, and that picture made ready. (Not going down, when all of her changes.) */
+  #fromFar(ctx, time) {
+    const pr = Math.abs(ctx.getTransform().a) || 1;
+    if ((this.place.s * pr) / ART_UNIT >= 1 || this.ship.sinking) return false;
+    this.far.ready(this.art, this.place, pr, time);
+    return true;
   }
 
   /**
-   * Draw her at `cam`'s scale (a very small scale draws her plainer). Off the
+   * Draw her at `cam`'s scale (far out, from a picture of her: `FarPicture`). Off the
    * screen she isn't drawn, but her picture still keeps up with her.
    */
   draw(ctx, cam, time, dt) {
-    if (this.gone) return;
+    if (this.gone) {
+      this.far.rest(Infinity);
+      return;
+    }
     if (this.hidden) {
       this.place = null;
       return;
     }
-    const at = this.place ?? this.#placing(cam);
+    const at = this.place ??= this.#placing(cam);
+    if (!this.#inSight(cam)) {
+      this.far.rest(time);
+      this.art.keep(this.ship, { ...at, time, dt });
+    } else if (this.#fromFar(ctx, time)) {
+      this.far.owed += dt;
+      this.far.stamp(ctx, at);
+      this.art.moved(ctx, this.ship, at);
+      this.art.drawMark(ctx, this.ship, { ...at, auto: this.auto });
+    } else {
+      this.far.rest(time);
+      this.art.draw(ctx, this.ship, { ...at, time, dt, auto: this.auto });
+    }
     this.place = null;
-    if (this.#inSight(cam)) this.art.draw(ctx, this.ship, { ...at, time, dt, auto: this.auto });
-    else this.art.keep(this.ship, { ...at, time, dt });
   }
 
   /** The men crossing to her from another ship, over every hull (after every ship is drawn). */

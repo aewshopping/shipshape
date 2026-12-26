@@ -3569,23 +3569,49 @@ export class Game {
       const sn = Math.sin(ship.heading);
       return cam.toScreen(ship.x + lx * c - ly * sn, ship.y + lx * sn + ly * c);
     };
-    /** A line of pixels along the screen points `pts`, each pixel a pixel of art. */
+    const far = p * this.pixelRatio < 1;
+    /** Whether a rope between two points lies wholly off one side of the screen. */
+    const unseen = (a, b) => Math.max(a.x, b.x) < -SIGHT_PAD || Math.max(a.y, b.y) < -SIGHT_PAD || Math.min(a.x, b.x) > cam.w + SIGHT_PAD || Math.min(a.y, b.y) > cam.h + SIGHT_PAD;
+    /**
+     * A line of pixels along the screen points `pts`, each pixel a pixel of art, those side by side in a row laid as one.
+     * From far off, where they're finer than the screen's, a plain stroke.
+     */
     const line = (pts, col) => {
+      if (far) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1 / this.pixelRatio;
+        ctx.beginPath();
+        pts.forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+        ctx.stroke();
+        return;
+      }
       ctx.fillStyle = col;
+      let [x0, x1, y0] = [0, 0, NaN]; // the row being laid
+      const lay = () => {
+        if (!Number.isNaN(y0)) ctx.fillRect(dev(x0 * p), dev(y0 * p), dev((x1 + 1) * p) - dev(x0 * p), dev(p));
+      };
       for (let k = 0; k < pts.length - 1; k++) {
         const [a, b] = [pts[k], pts[k + 1]];
         const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / p));
         for (let i = 0; i <= n; i++) {
-          const x = a.x + ((b.x - a.x) * i) / n;
-          const y = a.y + ((b.y - a.y) * i) / n;
-          ctx.fillRect(dev(Math.round(x / p) * p), dev(Math.round(y / p) * p), dev(p), dev(p));
+          const x = Math.round((a.x + ((b.x - a.x) * i) / n) / p);
+          const y = Math.round((a.y + ((b.y - a.y) * i) / n) / p);
+          if (y === y0 && x >= x0 - 1 && x <= x1 + 1) {
+            x0 = Math.min(x0, x);
+            x1 = Math.max(x1, x);
+            continue;
+          }
+          lay();
+          [x0, x1, y0] = [x, x, y];
         }
       }
+      lay();
     };
     /** A rope from (x, y) on `s` to (ox, oy) on `o`, each in her own frame, its iron hooked over the other's rail. */
     const rope = (s, x, y, o, ox, oy) => {
       const a = world(s, x, y);
       const b = world(o, ox, oy);
+      if (unseen(a, b)) return;
       const length = Math.hypot(b.x - a.x, b.y - a.y) / cam.scale;
       const pts = [];
       for (let k = 0; k <= 8; k++) {
@@ -3818,7 +3844,7 @@ export class Game {
     const spot = (o, reach) => cam.inSight(o.x, o.y, reach, SIGHT_PAD) && { ...cam.toScreen(o.x, o.y), s: cam.scale, time: this.time };
     layShadows(ctx, (g) => {
       // Those going down first: their shadows are paled on the layer, which mustn't touch another's (`ShipArt.drawShadow`).
-      for (const down of [true, false]) for (const v of this.views) if (Boolean(v.ship.sinking) === down) v.drawShadow(g, cam);
+      for (const down of [true, false]) for (const v of this.views) if (Boolean(v.ship.sinking) === down) v.drawShadow(g, cam, this.time);
       for (const r of rafts) { const at = spot(r, RAFT_SIGHT); if (at) shadeRaft(g, r, at); }
       for (const b of boats) { const at = spot(b, BOAT_SIGHT); if (at) shadeBoat(g, b, at); }
     });

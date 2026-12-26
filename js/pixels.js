@@ -44,6 +44,16 @@ export function nearestScale(dpr) {
 }
 
 /**
+ * Smoke, spray and foam thin out as the glass is drawn back past a pixel of the screen to a pixel of art. A speck can't
+ * be drawn finer than a pixel, so from far off each covers more of the sea than it should, and those of twenty ships crowd
+ * into the space one had: fewer of them look just the same, and are the less to draw. The share of them shown at `d` pixels
+ * of the screen to one of art, each of them showing while its own lot (0 to 1) is under it; and how much bigger the puffs
+ * of smoke left are drawn, to make as thick a bank.
+ */
+export const thinned = (d) => (d >= 1 ? 1 : Math.max(0.35, d));
+export const thickened = (share) => share ** -0.45;
+
+/**
  * The sun stands high in the upper left of the screen, wherever the ships go:
  * the side of a hull facing it is lit, the far side shaded, and shadows fall
  * down and to the right on the water. SUN points toward it across the sea.

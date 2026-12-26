@@ -255,6 +255,7 @@ export class ShipArt {
     this.damage = null;     // her bloodstains and shot holes: { cv, key }
     this.train = new Map(); // each gun's training, radians aft (−) or forward (+) of square to her side
     this.traces = null;     // the shot streaks across her, as last painted
+    this.paths = new WeakMap(); // each streak's pixels on her picture
     this.seen = new WeakMap(); // when each shot streak was first drawn, in seconds of real time
     this.time = 0;
     this.dt = 0;
@@ -316,11 +317,13 @@ export class ShipArt {
   /**
    * Her shadows, at (x, y) on the shadows' layer (`layShadows`) turned
    * `rot`, at `s` pixels a unit: laid for every ship before any ship, so no
-   * ship's shadow falls across another's deck.
+   * ship's shadow falls across another's deck. Returns how far about her
+   * they reach, in the layer's pixels (`rx`, `ry`), or null if there are
+   * none; `told`, that much of the layer is noted as stamped (`shaded`).
    */
-  drawShadow(ctx, ship, { x, y, rot = 0, s, sink = 0 }) {
+  drawShadow(ctx, ship, { x, y, rot = 0, s, sink = 0, told = true }) {
     const fade = sink > 0 ? Math.max(0, 1 - Math.ceil(sink * 4) / 4) : 1;
-    if (fade <= 0) return;
+    if (fade <= 0) return null;
     bake();
     const K = lookOf(ship.plan);
     const S = K.cell;
@@ -335,7 +338,7 @@ export class ShipArt {
     const n = Math.abs(Math.sin(rot));
     const rx = c * long + n * broad + RIG_SHADOW * Math.abs(ux) + 2;
     const ry = n * long + c * broad + RIG_SHADOW * Math.abs(uy) + 2;
-    shaded(X, Y, rx, ry);
+    if (told) shaded(X, Y, rx, ry);
     ctx.imageSmoothingEnabled = d < 1; // finer than the screen's pixels, her pixels are blended rather than dropped
     ShipArt.#frame(ctx, X + ux * RIG_SHADOW, Y + uy * RIG_SHADOW, rot, d);
     this.#rig(ctx, ship, K, K.extras, K.rigShadow[0], K.rigShadow[1]);
@@ -362,6 +365,7 @@ export class ShipArt {
       ctx.globalAlpha = 1;
     }
     ctx.setTransform(m);
+    return { rx, ry };
   }
 
   /**
@@ -369,9 +373,9 @@ export class ShipArt {
    * (0: bow to the right, port at the top), at `s` CSS pixels to a world unit.
    * `ghost` draws only her outline and sails, pale (the planned end of a
    * move). `sink` (0 to 1) shows her going down. `auto`: her own captain
-   * has her, marked beside her far-off flag.
+   * has her, marked beside her far-off flag. `mark` false leaves off that flag.
    */
-  draw(ctx, ship, { x, y, rot = 0, s, time, dt = 0, ghost = false, sink = 0, auto = false }) {
+  draw(ctx, ship, { x, y, rot = 0, s, time, dt = 0, ghost = false, sink = 0, auto = false, mark = true }) {
     if (ghost) {
       this.#ghost(ctx, ship, x, y, rot, s);
       return;
@@ -432,17 +436,41 @@ export class ShipArt {
     this.#marks(ctx, b, atCss, d, Math.min(p, 2), dev);
     if (sink < 0.5) this.#bursts(ctx, ship, atCss, d, p, dev);
     if (d >= 1) this.#fountains(ctx, b, atCss, s, p, dev);
-    if (d < 1 && !ship.struck) {
-      // Far out, a flag in her side's colours over her, the same size whatever the glass.
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const n = Math.max(1, Math.round(pr * 1.5));
-      const F = ART.colours;
-      ctx.drawImage(F.atlas, F.markX + (admiralIn(ship) ? MARK.w : 0), F.row[flag], MARK.w, MARK.h, Math.round(X - n), Math.round(Y - 9 * k - 9 * n), MARK.w * n, MARK.h * n);
-      // Left to her captain: a wheel beside her flag.
-      if (auto) ctx.drawImage(F.atlas, F.autoX, 0, AUTO.w, AUTO.h, Math.round(X + (MARK.w + 1) * n), Math.round(Y - 9 * k - 9 * n), AUTO.w * n, AUTO.h * n);
-      ctx.setTransform(m);
-    }
+    if (mark) this.drawMark(ctx, ship, { x, y, s, auto });
     ctx.globalAlpha = 1;
+  }
+
+  /** Far out, a flag in her side's colours over her, the same size whatever the glass. */
+  drawMark(ctx, ship, { x, y, s, auto = false }) {
+    const { m, X, Y, pr } = ShipArt.#device(ctx, x, y);
+    const k = s * pr;
+    if (k / U >= 1 || ship.struck) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    const n = Math.max(1, Math.round(pr * 1.5));
+    const F = ART.colours;
+    ctx.drawImage(F.atlas, F.markX + (admiralIn(ship) ? MARK.w : 0), F.row[colours(ship).flag], MARK.w, MARK.h, Math.round(X - n), Math.round(Y - 9 * k - 9 * n), MARK.w * n, MARK.h * n);
+    // Left to her captain: a wheel beside her flag.
+    if (auto) ctx.drawImage(F.atlas, F.autoX, 0, AUTO.w, AUTO.h, Math.round(X + (MARK.w + 1) * n), Math.round(Y - 9 * k - 9 * n), AUTO.w * n, AUTO.h * n);
+    ctx.setTransform(m);
+  }
+
+  /** Her middle has moved to (x, y) since she was last drawn (she's stamped whole from a picture of her: `FarPicture`): the men crossing to her go with her. */
+  moved(ctx, ship, { x, y, rot = 0, s }) {
+    if (!this.over) return;
+    const { X, Y, pr } = ShipArt.#device(ctx, x, y);
+    const c = Math.cos(rot) * s * pr;
+    const n = Math.sin(rot) * s * pr;
+    this.over.at = (lx, ly) => [X + lx * c - ly * n, Y + lx * n + ly * c];
+  }
+
+  /** How far from her middle anything of her is drawn, in the canvas's pixels at `d` of them to a pixel of art: her rig, wreckage and colours whichever way she heads, with her people and flames standing up. */
+  static reach(ship, d) {
+    bake();
+    const { cell: S, rigCell: C } = lookOf(ship.plan);
+    const long = Math.max(S.ox, S.w - S.ox, C.ox, C.w - C.ox) + ENSIGN.w;
+    const broad = Math.max(S.oy, S.h - S.oy, C.oy, C.h - C.oy) + ENSIGN.h;
+    return Math.ceil(Math.hypot(long, broad) * d + 12);
   }
 
   /**
@@ -679,17 +707,28 @@ export class ShipArt {
         const a = age(t);
         if (a >= TRACE.gone) continue;
         const col = t.musket ? cols.musket : t.grape ? cols.grape : t.below ? cols.below : cols.above;
-        const len = Math.hypot(t.x1 - t.x0, t.y1 - t.y0);
-        const n = Math.ceil(len * U * 1.5) + 1;
-        for (let q = 0; q <= n; q++) {
-          const lx = t.x0 + ((t.x1 - t.x0) * q) / n;
-          const ly = t.y0 + ((t.y1 - t.y0) * q) / n;
-          if (Math.abs(ly) > b.plan.halfWidth(lx)) continue;
-          const i = Math.floor(lx * U + ox);
-          const j = Math.floor(ly * U + oy);
-          if (i < 0 || j < 0 || i >= w || j >= h) continue;
-          if (a >= TRACE.thin && (i + j) & 1) continue;
-          pix[j * w + i] = col;
+        // Where it lies on her picture, worked out the once: a ship under fire has dozens, and one or other changes nearly every frame.
+        let path = this.paths.get(t);
+        if (!path) {
+          path = [];
+          const len = Math.hypot(t.x1 - t.x0, t.y1 - t.y0);
+          const n = Math.ceil(len * U * 1.5) + 1;
+          for (let q = 0; q <= n; q++) {
+            const lx = t.x0 + ((t.x1 - t.x0) * q) / n;
+            const ly = t.y0 + ((t.y1 - t.y0) * q) / n;
+            if (Math.abs(ly) > b.plan.halfWidth(lx)) continue;
+            const i = Math.floor(lx * U + ox);
+            const j = Math.floor(ly * U + oy);
+            if (i < 0 || j < 0 || i >= w || j >= h) continue;
+            const k = j * w + i;
+            if (path[path.length - 1] !== k) path.push(k);
+          }
+          this.paths.set(t, path);
+        }
+        const thin = a >= TRACE.thin;
+        for (const k of path) {
+          if (thin && ((k % w) + Math.floor(k / w)) & 1) continue;
+          pix[k] = col;
           any = true;
         }
       }

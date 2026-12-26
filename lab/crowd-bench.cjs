@@ -117,7 +117,7 @@ function draw([d, draws]) {
   g.perf.frames = g.perf.time = 0; // (never let it coarsen the picture under us)
   const { ctx } = g;
   const flush = () => ctx.getImageData(0, 0, 1, 1);
-  const once = () => { g.idle = Infinity; g.perf.frames = 0; g.frame(0); };
+  const once = () => { g.idle = Infinity; g.perf.frames = 0; g.time += 1 / 60; g.frame(0); };
   // First what it's made of, by part, counting.
   const tally = {};
   let part = 'rest';
