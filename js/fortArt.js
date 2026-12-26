@@ -23,12 +23,11 @@ const SHADE_STEP = SUN_UP / SUN_FLAT / U; // how much higher a thing must stand 
 
 const FLAT = Object.freeze({ h: -9, m: 'none' });
 
-/** Where the furnace of a battery of plan `P` stands in its picture, in pixels from its middle: its corner, its length and breadth, and how thick the brick is down either side of the bed. */
-export function hearthOf(P) {
-  const F = P.furnace;
+/** Where a furnace `F` of a battery's plan stands in its picture, in pixels from its middle: its corner, its length and breadth, how thick the brick is down either side of the bed, and whether the balls roll toward −y (`back`). */
+export function hearthOf(F) {
   const l = FURNACE.channels * 5 + 5;
   const w = Math.round(F.w * U);
-  return { x0: Math.round(F.x * U - l / 2), y0: Math.round((F.y - F.w / 2) * U), l, w, rim: 2 };
+  return { x0: Math.round(F.x * U - l / 2), y0: Math.round((F.y - F.w / 2) * U), l, w, rim: 2, back: F.dir < 0 };
 }
 
 /** What stands at (x, y) of a battery of plan `P`, and how high: { h, m, ... }, `m` naming what it is. */
@@ -60,9 +59,8 @@ function partAt(P, x, y) {
     const step = Math.floor(n / STEPS.tread);
     return { h: -STEPS.down * (step + 1), m: 'steps', step, back: n % STEPS.tread === STEPS.tread - 1 };
   }
-  const F = P.furnace;
-  if (F) {
-    const B = hearthOf(P);
+  for (const F of P.furnaces) {
+    const B = hearthOf(F);
     const a = Math.floor(x * U) - B.x0;
     const b = Math.floor(y * U) - B.y0;
     if (a >= 0 && a < B.l && b >= 0 && b < B.w) {
@@ -71,7 +69,7 @@ function partAt(P, x, y) {
       if (rim) return { h: HIGH.hearth, m: 'hearth', a, b };
       return b < 2 || b >= B.w - 2 ? { h: HIGH.kerb, m: 'lip' } : { h: 0.9, m: 'channel' };
     }
-    const c = b - 4; // at the cold end, so its smoke hides none of the hot balls
+    const c = (B.back ? B.w - 1 - b : b) - 4; // at the cold end, so its smoke hides none of the hot balls
     if (a < 0 && a >= -CHIMNEY.deep && Math.abs(c) < CHIMNEY.wide) return Math.abs(c) < 1.6 && a < -1 && a > -CHIMNEY.deep ? { h: HIGH.chimney, m: 'flue' } : { h: HIGH.chimney, m: 'chimney' };
   }
   return { h: 0, m: 'yard' };
@@ -412,13 +410,11 @@ export function fortWallAt(P, lx, ly) {
   return c.m === 'wall';
 }
 
-/** The shot furnace knocked down, at (lx, ly): a heap of bricks on scorched ground, or null anywhere else. */
+/** A shot furnace knocked down, at (lx, ly): a heap of bricks on scorched ground, or null anywhere else. */
 export function furnaceWreckAt(P, lx, ly) {
-  const F = P.furnace;
-  if (!F) return null;
   const i = Math.floor(lx * U);
   const j = Math.floor(ly * U);
-  const d = Math.max(Math.abs(lx - F.x) - F.l / 2, Math.abs(ly - F.y) - F.w / 2); // how far outside where it stood
+  const d = Math.min(...P.furnaces.map((F) => Math.max(Math.abs(lx - F.x) - F.l / 2, Math.abs(ly - F.y) - F.w / 2)), Infinity); // how far outside where one stood
   if (d > 0.8) return null;
   // Bricks lying anyhow, two pixels by three, each a tone of its own with its lit edge; soot between them.
   const across = hash(Math.floor(i / 6), Math.floor(j / 6), 30) < 0.5;

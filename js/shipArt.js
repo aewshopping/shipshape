@@ -434,19 +434,21 @@ export class ShipArt {
   }
 
   /**
-   * A battery's shot furnace: every ball in it, lying in rows on its bed from where they're put in to where they're
+   * A battery's shot furnace `f`: every ball in it, lying in rows on its bed from where they're put in to where they're
    * drawn, each going from black iron through dull red to bright orange as it heats, and rolling down as those before it
    * are taken out, over embers that glow the hotter toward that end; or, wrecked, a heap of bricks.
    */
-  #furnace(ctx, ship, K) {
-    const f = ship.board.furnace;
-    if (!f) return;
-    const S = K.cell;
+  #furnace(ctx, f, K) {
+    const B = hearthOf(f.at);
     if (!f.working) {
-      ctx.drawImage(K.extras, K.wreck[0], K.wreck[1], S.w, S.h, -S.ox, -S.oy, S.w, S.h);
+      // Only its own part of the picture of them all knocked down.
+      const S = K.cell;
+      const y = Math.max(0, S.oy + B.y0 - 6);
+      const h = Math.min(S.h, S.oy + B.y0 + B.w + 6) - y;
+      ctx.drawImage(K.extras, K.wreck[0], K.wreck[1] + y, S.w, h, -S.ox, y - S.oy, S.w, h);
       return;
     }
-    const B = hearthOf(ship.plan);
+    const from = (j, h) => B.y0 + (B.back ? B.w - j - h : j); // `j` pixels in from the end they're put in, for something `h` long
     const end = B.w - 3; // the last pixel of the bed, by the end they're drawn from
     // The bed: a dark grate, the coals under it glowing up between the rows toward the hot end.
     for (let j = 2; j <= end; j++) {
@@ -455,13 +457,14 @@ export class ShipArt {
         const glow = near + 0.25 * (hash(k, j * 5 + Math.floor(this.time * 2 + hash(k, j, 40) * 5), 41) - 0.5);
         if (glow < 0.35) continue;
         ctx.fillStyle = glow > 0.9 ? DAY.fire[0] : glow > 0.6 ? DAY.red[1] : DAY.red[0];
-        ctx.fillRect(B.x0 + B.rim + k * 5, B.y0 + j, 1, 1);
+        ctx.fillRect(B.x0 + B.rim + k * 5, from(j, 1), 1, 1);
       }
     }
     // Each ball keeps the row it was put in, the one with fewest in it then, and lies behind any hotter there.
-    const dt = Math.max(0, Math.min(0.1, this.time - (this.bed?.time ?? this.time)));
-    const bed = this.bed?.of === f ? this.bed : { of: f, rows: new Map() };
-    this.bed = bed;
+    this.beds ??= new WeakMap();
+    let bed = this.beds.get(f);
+    if (!bed) this.beds.set(f, (bed = { rows: new Map(), time: this.time }));
+    const dt = Math.max(0, Math.min(0.1, this.time - bed.time));
     bed.time = this.time;
     for (const b of bed.rows.keys()) if (!f.balls.includes(b)) bed.rows.delete(b);
     const rows = Array.from({ length: FURNACE.channels }, () => []);
@@ -476,22 +479,21 @@ export class ShipArt {
     rows.forEach((row, k) => row.sort((p, q) => q.t - p.t).forEach((b, i) => {
       const p = bed.rows.get(b);
       p.at = p.at > i ? Math.max(i, p.at - dt * HOT.roll) : i;
-      const y = B.y0 + Math.max(2, end - 4 - Math.round(p.at * 5));
-      drawShot(ctx, B.x0 + B.rim + 1 + k * 5, y, 1, b.t / FURNACE.heat);
+      const y = Math.max(2, end - 4 - Math.round(p.at * 5));
+      drawShot(ctx, B.x0 + B.rim + 1 + k * 5, from(y, 4), 1, b.t / FURNACE.heat);
     }));
   }
 
   /** The smoke of its fire going up from the chimney, each puff its own way on a cycle of its own. */
-  #hearthSmoke(ctx, ship, at, d) {
-    const f = ship.board.furnace;
-    if (!f?.working || !f.balls.length) return;
-    const F = ship.plan.furnace;
-    const [x, y] = at(F.x - F.l / 2 - 0.4, F.y - F.w / 2 + 0.8);
+  #hearthSmoke(ctx, ship, f, at, d) {
+    if (!f.working || !f.balls.length) return;
+    const F = f.at;
+    const [x, y] = at(F.x - F.l / 2 - 0.4, F.y - F.dir * (F.w / 2 - 0.8));
     const n = Math.max(1, Math.round(d));
     const u = d * U;
     const from = ship.wind ?? Math.PI;
     for (let k = 0; k < HEARTH.puffs; k++) {
-      const turn = this.time / HEARTH.rises + k / HEARTH.puffs;
+      const turn = this.time / HEARTH.rises + k / HEARTH.puffs + f.id * 0.37;
       const q = turn % 1;
       if (q < 0.08) continue;
       const r = hash(k, Math.floor(turn), 43) - 0.5;
@@ -536,7 +538,7 @@ export class ShipArt {
     const flood = floodStage(b.floodFrac);
     if (flood > 0) ctx.drawImage(K.extras, K.floodX(flood), 0, S.w, S.h, -S.ox, -S.oy, S.w, S.h);
     this.#wrecks(ctx, ship, sail, K);
-    if (ship.fort) this.#furnace(ctx, ship, K);
+    for (const f of b.furnaces) this.#furnace(ctx, f, K);
     if (sink < 0.5) {
       const dmg = this.#damage(ship, flood, K, bin);
       if (dmg) ctx.drawImage(dmg, -S.ox, -S.oy);
@@ -554,7 +556,7 @@ export class ShipArt {
     const at = (lx, ly) => [X + (lx * cs - ly * sn) * k, Y + (lx * sn + ly * cs) * k];
     if (sink < 0.5 && d >= 1) this.#oars(ctx, ship, at, d);
     if (sink < 0.5) this.#crew(ctx, ship, at, d, men, rot);
-    if (ship.fort && d >= 1) this.#hearthSmoke(ctx, ship, at, d);
+    if (d >= 1) for (const f of b.furnaces) this.#hearthSmoke(ctx, ship, f, at, d);
     ShipArt.#frame(ctx, X, Y, rot, d);
     ctx.imageSmoothingEnabled = d < 1;
     this.#rig(ctx, ship, K, K.rigs, bin * K.rigCell.w, K.rigRow[sail]);
@@ -1074,8 +1076,8 @@ export class ShipArt {
       const [px, py] = at(x, out * (ship.plan.halfWidth(x) - PILE_AT.inboard));
       standing.push({ sp: F.pile, px, py });
     }
-    if (ship.fort) {
-      const [px, py] = at(ship.plan.pile.x, ship.plan.pile.y);
+    if (ship.fort) for (const heap of ship.plan.piles) {
+      const [px, py] = at(heap.x, heap.y);
       standing.push({ sp: F.heap, px, py: py + 3 * d });
     }
     // The wheel turns its face to the screen as her heading comes round toward up or down it. A boat has none.
@@ -1364,7 +1366,8 @@ export class ShipArt {
       ty = c.pail.full && c.pail.cell ? c.pail.cell.y : c.y + (Math.sign(c.y) || 1) * 5;
     } else if (c.job === 'stoker') {
       // Toward the heap, the gun he's come to, or the fire.
-      const to = c.bound === 'pile' ? ship.plan.pile : c.shot === 'hot' && c.gun ? c.gun : ship.plan.furnace;
+      const { at } = t.target;
+      const to = c.bound === 'pile' ? at.pile : c.shot === 'hot' && c.gun ? c.gun : at;
       tx = to.x;
       ty = to.y;
     } else if (ship.fort && c.job === 'musket') {

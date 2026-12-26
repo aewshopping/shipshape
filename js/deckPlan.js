@@ -43,7 +43,7 @@ export class DeckPlan {
     /** How long she is from end to end: a battery is longer across its face than from front to back. */
     this.long = Math.max(this.length, this.beam);
     this.fort ??= false; // a gun battery, not a ship (fortPlan.js)
-    this.furnace ??= null; // its shot furnace, if it has one
+    this.furnaces ??= []; // a battery's shot furnaces, if it has any
     /**
      * How high her side stands out of the water against a frigate's (`top` over `HULL.top`): the gun captains lay
      * their shot at her and her waterline lies in proportion to it, so a low gunboat is struck and holed as a

@@ -2703,7 +2703,7 @@ export class Game {
       this.ui.notice('Her mortar throws only shells');
       return;
     }
-    const order = p.plan.furnace ? ['round', 'hot', 'chain', 'grape'] : ['round', 'chain', 'grape'];
+    const order = p.plan.furnaces.length ? ['round', 'hot', 'chain', 'grape'] : ['round', 'chain', 'grape'];
     p.ammo[side] = order[(order.indexOf(p.ammo[side]) + 1) % order.length];
     if (this.turn === 1) p.board.rearm(side);
     this.#refreshPlan();

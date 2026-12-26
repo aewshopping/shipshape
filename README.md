@@ -272,9 +272,12 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   * **Grape shot:** forty small balls a gun, fanning out across 90°. It only kills crew, and it's murderous close in:
     a broadside at point blank cuts down about 33 of 40, at 30 units abeam about 28, at 50 units about 13. Half the
     range of round shot.
-  * **Heated shot:** only from a battery built with a **furnace**. It's round shot, but a ball that hits a ship has about 1 chance in 5
-    of setting her deck alight where it strikes. Shot carriers (in the crew orders) run cold balls from the pile to the furnace, and red-hot
-    ones to the guns. A gun with no hot ball brought to it in time, or the furnace knocked down, fires a cold one.
+  * **Heated shot:** only from a battery built with a **furnace** (two of them from 6 guns up). It's round shot,
+    but a ball that hits a ship has about 1 chance in 5 of setting her deck alight where it strikes. Shot
+    carriers (in the crew orders), up to two a gun, run cold balls from the pile to the furnace, and stand by
+    each gun with a red-hot one, ready for when it has fired. With 4 hands a gun in all, nearly every shot goes
+    hot; with fewer, more go cold. A gun with no hot ball brought to it in time, or with its furnaces knocked
+    down, fires a cold one.
 
   **Before your first move** you can change shot for free. After that the guns must be drawn and reloaded (4.5
   seconds) before they fire the new shot, and that side's button gets a gold border.

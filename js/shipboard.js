@@ -187,9 +187,9 @@ export class Shipboard {
     // (`jury`): `raising` is how far they've got, and `raiseWork` the man-seconds it takes. Brought down again, it
     // hangs there until her swabbers cut it away (`cut`): `cutting` is how far they've got, and `cutWork` the
     // man-seconds it takes. Both are more for a bigger mast of hers.
-    /** A battery's shot furnace, if it has one: `balls` heating in it (`t`, seconds each), a good few hot already; `repair`, progress (0-1) at building it up again. */
-    this.furnace = plan.furnace && { x: plan.furnace.x, y: plan.furnace.y, working: true, repair: 0, isFurnace: true,
-      balls: this.guns.map((g) => ({ t: FURNACE.heat * (g.index % 2 ? 0.6 : 1) })) };
+    /** A battery's shot furnaces, if it has any: `at`, its place in the plan; `balls` heating in it (`t`, seconds each), full to begin with and half of them hot, for it was lit before the enemy came up; `repair`, progress (0-1) at building it up again. */
+    this.furnaces = plan.furnaces.map((at, id) => ({ id, at, x: at.x, y: at.y, working: true, repair: 0, isFurnace: true,
+      balls: Array.from({ length: at.holds }, (_, i) => ({ t: FURNACE.heat * (i % 2 ? 0.6 : 1) })) }));
     /** The sections of a battery's walls (`FORT.strength`): how much of each is left (1 to 0), none once it's `down`. */
     this.walls = plan.fort ? plan.sections.map((s, id) => ({ id, ...s, left: 1, down: false })) : [];
     this.masts = plan.masts.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0,
@@ -1049,7 +1049,7 @@ export class Shipboard {
       g.progress += (dt * this.#loadRate(g.crewHere, g) * (g.hands / g.crewHere)) / this.#loadTime(g);
       if (g.progress >= 1) this.#shotHome(g, dt);
     }
-    if (this.furnace?.working) for (const b of this.furnace.balls) b.t += dt;
+    for (const f of this.furnaces) if (f.working) for (const b of f.balls) b.t += dt;
 
     this.water = Math.max(0, Math.min(this.plan.hold, this.water + (this.inflow - this.pumping) * dt));
     if (this.opened) this.water = Math.min(this.plan.hold, this.water + (this.plan.hold / SCUTTLE.fill) * dt);
@@ -1065,7 +1065,7 @@ export class Shipboard {
 
   /**
    * Gun `g`'s powder is rammed home, and her shot after it: a red-hot ball if she's ordered it and a carrier has brought
-   * her one. If one's still on its way her crew wait a moment for it (`FURNACE.patience`), then load a cold one.
+   * her one (most often he's been standing by with it). If one's still on its way her crew wait a moment for it (`FURNACE.patience`), then load a cold one.
    */
   #shotHome(g, dt) {
     const want = this.ammo[g.side];
@@ -1081,57 +1081,63 @@ export class Shipboard {
     g.hot = false;
   }
 
+  /** The guns furnace `f` heats shot for: those it lies nearest of any that's working, so one wrecked leaves its guns to the other. */
+  #servedBy(f) {
+    const fires = this.furnaces.filter((o) => o.working);
+    const off = (o, g) => Math.abs(g.y - o.at.draw.y);
+    return this.guns.filter((g) => g.working && fires.reduce((p, o) => (off(o, g) < off(p, g) - 1e-6 ? o : p), fires[0]) === f);
+  }
+
+  /** Where the `k`th carrier to furnace `f` waits with nothing to do, along the front of it. */
+  #waitBy(f, k) {
+    const { load, dir } = f.at;
+    return { x: load.x + 1.1, y: load.y + dir * 0.9 * k };
+  }
+
   /**
-   * Where a carrier goes next (his task's x, y), by what he has in his ladle (`c.shot`): with a red-hot ball to the gun
-   * he's to bring it to (`c.gun`), with a cold one to the furnace; empty-handed to draw a hot one if a gun
-   * being loaded wants it, else for another from the pile while there's room in the furnace, else to have a hot one ready
-   * at the foot of a stair, and else he waits by it.
+   * Where a carrier goes next (his task's x, y), by what he has in his tongs (`c.shot`): with a red-hot ball to the gun
+   * he's to bring it to (`c.gun`), and he stands by it there till it has fired and wants it; with a cold one to his
+   * furnace. Empty-handed, he draws a hot one if a gun being loaded has none coming; else, while there's room in the
+   * furnace, he fetches another from the pile; and that full, he takes a hot one to stand by a gun that has nobody
+   * by it. The fire comes before standing by, or a few hands would all be stood at the guns and the next balls stay cold.
    */
   #carry(c) {
-    const f = this.furnace;
-    const { pile, furnace } = this.plan;
-    const wants = (g) => g.working && !g.loaded && !g.hot && !this.crew.some((o) => o !== c && o.alive && o.job === 'stoker' && o.gun === g);
+    const f = c.task.target;
+    const { pile, load, draw } = f.at;
+    const mates = this.crew.filter((o) => o !== c && o.alive && o.job === 'stoker');
     const go = (p, end) => {
       if (c.bound !== end) Object.assign(c, { bound: end, held: 0 });
       Object.assign(c.task, { x: p.x, y: p.y });
     };
-    if (c.gun && !wants(c.gun)) c.gun = null;
+    if (c.gun && !c.gun.working) c.gun = null;
+    const ours = mates.filter((o) => o.task?.target === f);
     const hot = f.balls.filter((b) => b.t >= FURNACE.heat).length;
-    const drawing = this.crew.filter((o) => o !== c && o.alive && o.job === 'stoker' && o.gun && !o.shot).length;
-    if (!c.gun && c.shot !== 'cold' && (c.shot === 'hot' || c.bound === 'draw' || hot > drawing)) {
-      // The gun with the longest still to go, so he's there in time.
-      const gun = this.guns.filter(wants).sort((a, b) => a.progress - b.progress)[0] ?? null;
-      c.gun = gun;
+    const spare = c.shot === 'hot' || hot > ours.filter((o) => o.gun && !o.shot).length;
+    const room = f.balls.length + ours.filter((o) => o.shot === 'cold' || o.bound === 'pile').length < f.at.holds;
+    if (!c.gun && c.shot !== 'cold' && spare) {
+      const urgent = (g) => !g.loaded && !g.hot;
+      // Of those being loaded, the gun with the longest still to go, so he's there in time; of the rest, the furthest off.
+      c.gun = this.#servedBy(f).filter((g) => (urgent(g) || !room || c.shot) && !mates.some((o) => o.gun === g))
+        .sort((p, q) => urgent(q) - urgent(p) || (urgent(p) ? p.progress - q.progress : Math.abs(q.y - draw.y) - Math.abs(p.y - draw.y)))[0] ?? null;
     }
-    const k = c.task.k;
-    if (c.shot === 'hot') {
-      if (c.gun) return go({ x: c.gun.x - 2.5, y: c.gun.y + 1.5 }, 'gun');
-      // Every gun loaded: he waits with it at the foot of a stair, ready for the first to fire.
-      const { foot } = this.plan.ladders[k % this.plan.ladders.length];
-      return go({ x: foot.x - 0.6, y: foot.y + 0.9 * (Math.floor(k / this.plan.ladders.length) - 0.5) }, 'wait');
-    }
-    if (c.shot === 'cold') return go(furnace.load, 'load');
-    if (c.gun) return go(furnace.draw, 'draw');
-    const fetching = this.crew.filter((o) => o !== c && o.alive && o.job === 'stoker' && (o.shot === 'cold' || o.bound === 'pile')).length;
-    if (f.balls.length + fetching < this.#furnaceRoom) return go(pile.stand, 'pile');
-    if (hot > drawing || c.bound === 'draw') return go(furnace.draw, 'draw'); // one in hand for the next to fire
-    return go({ x: furnace.load.x + 1.1, y: furnace.load.y + 0.9 * k }, 'wait');
-  }
-
-  /** How many balls her furnace heats at once. */
-  get #furnaceRoom() {
-    return FURNACE.holds * this.guns.length;
+    if (c.shot === 'hot' && c.gun) return go({ x: c.gun.x - 3, y: c.gun.y - 1.4 }, 'gun'); // behind her crew, and clear of the wall between two bays
+    if (c.shot === 'cold') return go(load, 'load');
+    if (!c.shot && c.gun) return go(draw, 'draw');
+    if (!c.shot && room) return go(pile.stand, 'pile');
+    return go(this.#waitBy(f, c.task.k), 'wait');
   }
 
   /** A carrier where he was bound: he takes up his ball, or puts it down, `work` seconds of it done. */
   #handleShot(c, work) {
     c.held = (c.held ?? 0) + work;
+    // By a gun still loaded, or with its next ball already brought, he stands and waits.
+    if (c.bound === 'gun' && (c.gun?.loaded || c.gun?.hot)) c.held = 0;
     if (c.bound === 'wait' || c.held < FURNACE.lift) return;
     c.held = 0;
-    const f = this.furnace;
+    const f = c.task.target;
     if (c.bound === 'pile') c.shot = 'cold';
     else if (c.bound === 'load') {
-      if (f.balls.length < this.#furnaceRoom) f.balls.push({ t: 0 });
+      if (f.balls.length < f.at.holds) f.balls.push({ t: 0 });
       c.shot = null;
     } else if (c.bound === 'draw') {
       const i = f.balls.findIndex((b) => b.t >= FURNACE.heat);
@@ -1460,13 +1466,19 @@ export class Shipboard {
     }
 
     // Carriers for a battery firing heated shot: to the furnace with it, and red hot to the guns (`#carry` sends each
-    // on his way). And its furnace wrecked, a carpenter to build it up again.
-    const oven = this.furnace;
-    if (oven?.working && this.ammo[BOW] === 'hot' && !struck) {
-      const n = Math.round(FURNACE.crew * this.guns.filter((g) => g.working).length);
-      for (let k = 0; k < n; k++) add(rank('stokers') + k * 1e-3, Object.assign(slot(`st${k}`, 'stoker', this.plan.furnace.load.x + 1.1, this.plan.furnace.load.y + 0.9 * k, oven, 'stokers'), { k }));
-    } else if (oven && !oven.working && footing(oven)) {
-      add(carpentry('pumps'), slot('fr', 'carpenter', this.plan.furnace.load.x, this.plan.furnace.load.y, oven, 'carpenters'));
+    // on his way). And a furnace wrecked, a carpenter to build it up again.
+    for (const f of this.furnaces) {
+      const { load } = f.at;
+      if (!f.working) {
+        if (footing(f)) add(carpentry('pumps'), slot(`fr${f.id}`, 'carpenter', load.x, load.y, f, 'carpenters'));
+      } else if (this.ammo[BOW] === 'hot' && !struck) {
+        // With two furnaces, hands are told off to each in turn, so a few are shared between them.
+        const n = Math.round(FURNACE.crew * this.#servedBy(f).length);
+        for (let k = 0; k < n; k++) {
+          const by = this.#waitBy(f, k);
+          add(rank('stokers') + (k * this.furnaces.length + f.id) * 1e-3, Object.assign(slot(`st${f.id}.${k}`, 'stoker', by.x, by.y, f, 'stokers'), { k }));
+        }
+      }
     }
 
     // Guns: the active guns, those that could bear on the enemy soon, are
@@ -1700,7 +1712,7 @@ export class Shipboard {
     });
     for (const c of alive) if (c.job !== 'board') c.goal = null;
     // A carrier called away to something else lets fall what he had in his ladle.
-    if (oven) for (const c of this.crew) if (c.shot && (!c.alive || c.job !== 'stoker')) c.shot = c.gun = c.bound = null;
+    if (this.furnaces.length) for (const c of this.crew) if ((c.shot || c.gun) && (!c.alive || c.job !== 'stoker')) c.shot = c.gun = c.bound = null;
   }
 
   // ---------------------------------------------------------------- fire
@@ -2380,12 +2392,11 @@ export class Shipboard {
     return true;
   }
 
-  /** Wreck a battery's shot furnace, if the ball goes by it: whether it did. The balls in it are lost. */
+  /** Wreck a battery's shot furnace, if the ball goes by one: whether it did. The balls in it are lost. */
   #wreckFurnaceAlong(a, b, r, p) {
-    const f = this.furnace;
-    if (!f?.working || segDist(f, a, b) >= r || Math.random() >= p) return false;
-    Object.assign(f, { working: false, repair: 0, balls: [] });
-    return true;
+    const hit = this.furnaces.filter((f) => f.working && segDist(f, a, b) < r && Math.random() < p);
+    for (const f of hit) Object.assign(f, { working: false, repair: 0, balls: [] });
+    return hit.length > 0;
   }
 
   #dismountAlong(a, b, r, p) {

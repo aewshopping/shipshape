@@ -725,7 +725,7 @@ const CHECKS = {
     };
     const hot = fire({ ...d, furnace: true });
     if (!hot.hot) bad.push('it never fired a hot shot');
-    const cold = fire({ ...d, furnace: true }, (s) => { s.board.furnace.working = false; s.board.duties = ['guns', ...s.board.duties.filter((k) => !['guns', 'carpenters'].includes(k)), 'carpenters']; });
+    const cold = fire({ ...d, furnace: true }, (s) => { for (const f of s.board.furnaces) f.working = false; s.board.duties = ['guns', ...s.board.duties.filter((k) => !['guns', 'carpenters'].includes(k)), 'carpenters']; });
     if (!cold.round) bad.push('with its furnace down it never fell back to cold shot');
     return bad;
   },

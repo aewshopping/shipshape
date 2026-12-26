@@ -277,7 +277,7 @@ function notes(d, st, wind) {
   if (h.fort) {
     out.push('A fixed battery: it never moves and can’t be sunk. Turn it to face the enemy as you deploy: it has walls to the front and sides, but its back is open.');
     out.push(d.wall === 'stone' ? 'Stone stops every shot that doesn’t come in by a gap, and never burns.' : 'Wood lets some shot smash through, is sooner battered down, and burns.');
-    if (d.furnace) out.push('Hands carry shot to the furnace and on to the guns; a ball that strikes red-hot may start a fire.');
+    if (d.furnace) out.push(`Hands carry shot to the ${st.plan.furnaces.length > 1 ? 'two furnaces' : 'furnace'} and on to the guns; a ball that strikes red-hot may start a fire.`);
     if (d.crew < st.hands) out.push(`<span class="warn">Short-handed: ${st.hands} hands to work it.</span>`);
     return out.join(' ');
   }

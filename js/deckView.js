@@ -96,7 +96,7 @@ const NO_FIGHT = ['muskets', 'marines'];
 const SHIPS_WORK = ['bailers', 'swabbers'];
 /** The duties her crew orders list: only those she has the gear for (oars, a wheel, pumps, guns, a shot furnace). */
 const shownDuties = (b) => b.duties.filter((d) => !(NO_FIGHT.includes(d) && b.crew[0]?.team === 'neutral') && (d !== 'oars' || b.plan.benches.length)
-  && (d !== 'stokers' || b.plan.furnace) && (!b.plan.fort || !SHIPS_WORK.includes(d)) && (d !== 'helm' || b.plan.wheel) && (d !== 'pumps' || b.pumps.length)
+  && (d !== 'stokers' || b.plan.furnaces.length) && (!b.plan.fort || !SHIPS_WORK.includes(d)) && (d !== 'helm' || b.plan.wheel) && (d !== 'pumps' || b.pumps.length)
   && ((d !== 'activeGuns' && d !== 'idleGuns') || b.guns.length));
 /**
  * Dragging a duty up or down the list: holding it this many pixels or nearer to the list's top or bottom edge scrolls
@@ -324,10 +324,12 @@ export class DeckView {
     this.#masts(b);
     if (ship.fort) {
       this.#walls(b);
-      // Its furnace: the balls in it that are red hot.
-      const f = b.furnace;
-      const hot = f?.balls.filter((x) => x.t >= FURNACE.heat).length ?? 0;
-      this.#set('hot', !f ? 'None' : !f.working ? 'Smashed' : `${hot} red hot`, f && !f.working ? 'bad' : '');
+      // Its furnaces: the balls in them that are red hot.
+      const fires = b.furnaces;
+      const lit = fires.filter((f) => f.working).length;
+      const hot = fires.reduce((n, f) => n + f.balls.filter((x) => x.t >= FURNACE.heat).length, 0);
+      this.#set('hotName', fires.length > 1 ? 'Shot furnaces' : 'Shot furnace', '');
+      this.#set('hot', !fires.length ? 'None' : !lit ? 'Smashed' : `${hot} red hot`, !fires.length || lit === fires.length ? '' : lit ? 'warn' : 'bad');
     }
 
     let alert = '';
@@ -721,7 +723,7 @@ export class DeckView {
     for (const p of b.pumps) {
       if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: pumpName(b, p), done: 'rebuilt', frac: p.repair, ...handsOn(p) });
     }
-    if (b.furnace && !b.furnace.working) work.push({ key: 'furnace', kind: 'furnace', what: 'Shot furnace', done: 'rebuilt', frac: b.furnace.repair, ...handsOn(b.furnace) });
+    for (const f of b.furnaces) if (!f.working) work.push({ key: `furnace${f.id}`, kind: 'furnace', what: 'Shot furnace', done: 'rebuilt', frac: f.repair, ...handsOn(f) });
     if (b.plan.wheel && !b.helm.working) work.push({ key: 'helm', kind: 'helm', what: 'Helm', done: 'mended', frac: b.helm.repair, ...handsOn(b.helm) });
     for (const m of b.masts) {
       if (!m.up && !m.jury) work.push({ key: `j${m.id}`, kind: 'jury', what: `Jury ${(m.name ?? 'mast').toLowerCase()}`, done: 'stepped', frac: m.raising, ...handsOn(m) });

@@ -56,10 +56,12 @@ if (want('close')) {
   }
 }
 if (want('heat')) {
+  head('Guns loaded and nothing to fire at: a carrier by each with the next ball');
+  for (const guns of [4, 10]) picture(`${guns} guns`, [busy({ extra: guns - 4, crew: 4 * guns }, {}, 24)], { w: guns * 5 + 10, h: 23, d: 4 });
   head('Heating shot: from the pile, through the furnace, to the guns');
   for (const secs of [1, 3, 5, 7, 9, 11, 13, 15]) {
     const s = busy({}, {}, 0.02);
-    for (const b of s.board.furnace.balls) b.t = 0;
+    for (const f of s.board.furnaces) for (const b of f.balls) b.t = 0;
     for (const g of s.board.guns) g.loaded = null;
     for (let t = 0; t < secs; t += SIM_STEP) { if (t % TURN_TIME < SIM_STEP) { s.orders.port = s.orders.starboard = false; s.beginTurn(); } s.step(SIM_STEP); }
     s.heading = -Math.PI / 2;
@@ -95,7 +97,7 @@ if (want('hurt')) {
     head(`Knocked about: ${wall}`);
     const s = busy({ wall });
     for (let k = 0; k < 40; k++) s.board.shotHit({ lx: 8, ly: -11 + (22 * k) / 40, h: 1, dx: -1, dy: (k % 5) / 10 - 0.2, ammo: 'round', rangeFrac: 0.3 });
-    s.board.furnace.working = false;
+    s.board.furnaces[0].working = false;
     for (let t = 0; t < 3; t += SIM_STEP) s.step(SIM_STEP);
     picture('After forty balls, its furnace wrecked', [s], { w: 31, h: 24, d: 4 });
     const f = busy({ wall });

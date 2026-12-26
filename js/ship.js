@@ -49,7 +49,7 @@ export class Ship {
     // Which shot the crews load into each battery (a ship of the line's bow chasers fire round shot only; a hull
     // whose guns are all in her bow loads them with any; a mortar throws only shells, and a battery with a furnace begins with its shot heated). Guns, crew, water and masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
-    if (stats.plan?.bowGuns?.length) this.ammo[BOW] = stats.plan.mortar ? 'shell' : stats.plan.furnace ? 'hot' : 'round';
+    if (stats.plan?.bowGuns?.length) this.ammo[BOW] = stats.plan.mortar ? 'shell' : stats.plan.furnaces.length ? 'hot' : 'round';
     /** Her guns are all in her bow (a galley or gunboat): both shot buttons choose theirs, as one. */
     this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);

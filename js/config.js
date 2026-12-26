@@ -410,13 +410,15 @@ export const FORT = Object.freeze({
 });
 
 /**
- * Red-hot shot. A battery built with a shot furnace may load it: a carrier takes a cold ball from the pile to the
- * furnace, and one that's hot to a gun being loaded. A gun crew with no hot ball by the time they've rammed home the
+ * Red-hot shot. A battery built with a shot furnace may load it: carriers take cold balls from the pile to the
+ * furnace, and stand by each gun with a red-hot one, ready for it as soon as it has fired. A long battery has two
+ * furnaces, one for each half of it, so nobody has too far to run. A gun crew with no hot ball by the time they've rammed home the
  * powder waits a moment if one's on its way, then loads a cold one. So with no carriers, or no furnace, the
  * guns fire plain round shot.
  */
 export const FURNACE = Object.freeze({
-  crew: 1,              // carriers to each gun, at most
+  crew: 2,              // carriers to each gun, at most: while one stands by it with the next ball, another feeds the fire
+  second: 6,            // guns from which it has a second furnace
   holds: 2,             // balls it heats at once, for each gun
   heat: 12,             // seconds to bring one to red heat
   lift: 0.5,            // seconds a man takes to pick one up, or put one down

@@ -32,10 +32,21 @@ export class FortPlan extends DeckPlan {
     // The steps to the magazine in the middle of the yard, or to one side on a face too narrow for that and a furnace.
     const wide = n >= 4;
     const steps = { x: -4.7, y: wide ? 0 : -W * 0.4, l: 3.4, w: 2.4 };
-    // Then, in a line along the yard, the pile of shot, and the furnace, cold balls in at the near end and hot ones out at the far.
-    const pile = { x: -4.9, y: steps.y + 2.35, l: 1.7, w: 1.7 };
-    const long = Math.ceil((FURNACE.holds * n) / FURNACE.channels) * FURNACE.lies + 1.1;
-    const hearth = pile.y + 2.3 + long / 2;
+    // Then, in a line along the yard, the pile of shot, and the furnace, cold balls in at the near end and hot ones out at
+    // the far. A long battery has another to the left of the steps, looking-glass fashion, each with a pile of its own and
+    // its hot end as near as may be to the middle of the half it serves.
+    const two = furnace && n >= FURNACE.second;
+    const holds = FURNACE.holds * (two ? Math.ceil(n / 2) : n);
+    const long = Math.ceil(holds / FURNACE.channels) * FURNACE.lies + 1.1;
+    const near = 2.35; // from the middle of the steps to a pile right by them
+    const reach = 2.3 + long + 0.8; // from the pile to where the hot ones are drawn
+    const off = two ? Math.max(near, W / 2 - reach) : near;
+    const heap = (dir) => ({ x: -4.9, y: steps.y + dir * off, l: 1.7, w: 1.7, stand: { x: -3.4, y: steps.y + dir * off } });
+    const hearth = (dir) => {
+      const y = steps.y + dir * (off + 2.3 + long / 2);
+      return { x: -4.9, y, l: 3.6, w: long, dir, holds, pile: heap(dir), load: { x: -3.2, y: y - dir * (long / 2 + 0.8) }, draw: { x: -3.2, y: y + dir * (long / 2 + 0.8) } };
+    };
+    const sides = two ? [-1, 1] : [1];
     super({
       key,
       fort: true,
@@ -78,10 +89,10 @@ export class FortPlan extends DeckPlan {
       /** The walls across the platform, by their y. */
       traverses: bays.slice(1).map((b) => b[0] - FORT.pitch / 2),
       steps,
-      /** The heap of round shot the carriers take cold balls from, and where they stand to it. */
-      pile: { ...pile, stand: { x: pile.x + 1.5, y: pile.y } },
-      /** The shot furnace, if there is one: its middle, where a man stands to put a cold ball in at one end, and to draw a hot one out at the other (by its front, so his way to the guns is clear of it). */
-      furnace: furnace ? { x: -4.9, y: hearth, l: 3.6, w: long, load: { x: -3.2, y: hearth - long / 2 - 0.8 }, draw: { x: -3.2, y: hearth + long / 2 + 0.8 } } : null,
+      /** The heaps of round shot, one to each furnace: where the carriers take cold balls from, and where they stand to it. */
+      piles: sides.map(heap),
+      /** The shot furnaces, if it's built with any: the middle of each, which way the balls roll through it (`dir`), how many it `holds`, its pile, and where a man stands to put a cold ball in at one end, and to draw a hot one out at the other (by its front, so his way to the guns is clear of it). */
+      furnaces: furnace ? sides.map(hearth) : [],
     });
   }
 
@@ -129,8 +140,8 @@ export class FortPlan extends DeckPlan {
   }
 
   overOpening(x, y) {
-    for (const o of [this.steps, this.pile, this.furnace]) {
-      if (o && Math.abs(x - o.x) < o.l / 2 + 0.4 && Math.abs(y - o.y) < o.w / 2 + 0.4) return true;
+    for (const o of [this.steps, ...this.piles, ...this.furnaces]) {
+      if (Math.abs(x - o.x) < o.l / 2 + 0.4 && Math.abs(y - o.y) < o.w / 2 + 0.4) return true;
     }
     if (x > FORT.platform - 0.5 && this.traverses.some((t) => Math.abs(y - t) < FORT.traverse + 0.4)) return true;
     return super.overOpening(x, y);

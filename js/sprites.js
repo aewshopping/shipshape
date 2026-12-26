@@ -1028,7 +1028,7 @@ function paintLook(P) {
     return rigOf(P, lx, ly, 1, 0, 'canvas') ? ['shade', 0] : null;
   });
   if (P.fort) {
-    // Never flooded, it has its furnace knocked down there instead.
+    // Never flooded, it has its furnaces knocked down there instead.
     paint(ectx, 2 * S.w, 0, S.w, S.h, (i, j) => furnaceWreckAt(P, ...local(S, i, j)));
   }
   for (let k = 1; k <= FLOODS && !P.fort; k++) {
@@ -1078,7 +1078,7 @@ function paintLook(P) {
     hullShadow: [0, 0],
     rigShadow: [S.w, 0],
     floodX: (k) => (1 + k) * S.w,
-    /** A battery's furnace knocked down. */
+    /** A battery's furnaces knocked down. */
     wreck: P.fort ? [2 * S.w, 0] : null,
     /** The picture of a mast gone by the board: in `team`'s canvas, or `'charred'`. */
     fallen: (team, mast, side) => fallenAtCell(wrecks.indexOf(team), mast, side),

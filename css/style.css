@@ -1377,7 +1377,7 @@ body.two[data-stage="review"] #btn-go {
 /* Its walls in their place: a bar a section, as a ship's masts have, falling as the section is worn away. */
 .walls-k, .walls { display: none; }
 .fort .walls-k { display: revert; }
-.fort .walls { display: flex; gap: 3px; height: 44px; border-bottom: 2px solid rgba(255, 255, 255, 0.35); }
+.fort .walls { display: flex; gap: 3px; height: 22px; border-bottom: 2px solid rgba(255, 255, 255, 0.35); }
 .walls > span {
   position: relative;
   flex: 1 1 0;

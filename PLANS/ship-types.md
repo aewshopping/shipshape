@@ -330,7 +330,7 @@ Why it is this way:
 * The wind holds one direction and strength all battle.
 * A gun battery is coded as a ship that never moves (`fort` on the hull), a straight line of heavy guns, stone or wood, with no foundations about
   it but a strong shadow, steps down to a basement magazine (stone or wooden, as it is), and a furnace and pile of shot for heated
-  shot if it's built with one. Its length is its number of guns, 2 to 10, and they bear 45° either way. A stone one's floor is stone too, and nothing on it burns. Its walls are in sections
+  shot if it's built with one (two of each from 6 guns up, one to each half). Up to two carriers a gun, and one stands by each gun with the next red-hot ball, never waiting for it to fire before he sets off. Its length is its number of guns, 2 to 10, and they bear 45° either way. A stone one's floor is stone too, and nothing on it burns. Its walls are in sections
   that wear down and fall, timber soon and stone hardly ever, the sides before the front; a shot gets in only by the gaps as drawn. Blown up, it leaves a ruin in its own shape, whatever that is. For now it's placed anywhere in the zone, in the sea, for testing.
 
 **Dropped**

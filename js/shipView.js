@@ -268,12 +268,15 @@ export class ShipView {
    * It goes down with her.
    */
   drawLight(ctx, cam, time) {
+    // A battery's light is its furnaces' fires, if it has any.
+    if (this.ship.fort) for (const f of this.ship.board.furnaces) if (f.working) this.#lamp(ctx, cam, time, f.x, f.y);
+    if (!this.ship.fort) this.#lamp(ctx, cam, time, lanternX(this.ship.plan), 0);
+  }
+
+  /** The light of a lamp, or a fire, at (`lx`, `ly`) in her own frame. */
+  #lamp(ctx, cam, time, lx, ly) {
     if (this.gone || this.hidden || this.ship.plan.open) return; // an open boat carries no lantern
     const s = this.ship;
-    // A battery's light is its furnace's fire, if it has one.
-    const F = s.board.furnace;
-    if (s.fort && !F?.working) return;
-    const [lx, ly] = s.fort ? [F.x, F.y] : [lanternX(s.plan), 0];
     const x = s.x + Math.cos(s.heading) * lx - Math.sin(s.heading) * ly;
     const y = s.y + Math.sin(s.heading) * lx + Math.cos(s.heading) * ly;
     if (!cam.inSight(x, y, LAMP.reach, 0)) return;

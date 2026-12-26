@@ -580,7 +580,7 @@ function chooseAmmo(me, foe, boatNear = false) {
   const has = (kind) => batteries.some((s) => me.ammo[s] === kind);
   const d = Math.hypot(foe.x - me.x, foe.y - me.y);
   // A battery with a furnace fires its round shot red hot.
-  const round = me.plan.furnace ? 'hot' : 'round';
+  const round = me.plan.furnaces.length ? 'hot' : 'round';
   let want = null;
   // Chain shot finds nothing aloft on a ship that never stepped a mast.
   let chain = !foe.board.masts.length ? false : has('chain')
