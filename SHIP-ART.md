@@ -1,7 +1,7 @@
 # Drawing a ship
 
 How to draw a new ship and the furniture on her deck so she looks as if she always belonged in Shipshape. How she's
-built is in `PLANS/ship-types.md`; how land is drawn is in `TERRAIN.md`. Read `CLAUDE.md`'s **Pixel art, baked once** first.
+built is in `GUIDES/ship-types.md`; how land is drawn is in `TERRAIN.md`. Read `CLAUDE.md`'s **Pixel art, baked once** first.
 
 1. What makes a ship look right
 2. The kit: furniture ready to use
@@ -25,7 +25,7 @@ her sails, one or two spots of colour, and only then what's on her deck. So work
 3. **One bold feature** no other hull has, big enough to show at two screen pixels to one of art: the trawler's net
    hung over her side. If you need three, none of them is bold enough.
 4. **Small things**: only what has a purpose. One or two pieces of furniture that belong to her alone are enough
-   (`PLANS/ship-types.md`, section 3, step 7).
+   (`GUIDES/ship-types.md`, section 3, step 7).
 
 **Laying out a deck**
 
@@ -141,7 +141,7 @@ there for the next ship too. It begins `trial: true`, and the owner decides:
 * **Not answered:** leave it `trial`, and mention it when you next show the owner anything.
 
 For a new ship the owner is asked about her furniture as a step of its own, after her hull and before she's finished, with
-pictures of the one or two pieces both aboard her and by themselves (`PLANS/ship-types.md`, section 3, step 7).
+pictures of the one or two pieces both aboard her and by themselves (`GUIDES/ship-types.md`, section 3, step 7).
 
 The same goes for anything else the owner accepts that another ship could use: a sail's shape goes with the rigs
 (`RIGS` and `rigAt`), a colour in `palette.js`, a rule of taste here.

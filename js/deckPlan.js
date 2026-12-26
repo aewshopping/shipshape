@@ -32,6 +32,8 @@ export class DeckPlan {
   constructor(form) {
     Object.assign(this, form);
     this.bowGuns ??= [];
+    this.faceGuns ??= []; // the guns along the two walls of a bastion (fortPlan.js), each { side, x, y, a }, `a` the way it faces
+    this.splay ??= null;  // ...and how far off her bow her port and starboard batteries face, if not square out of her sides
     /** Her mortar, if she's built round one: the `bowGuns` entry, on her centreline in the pit made for it. */
     this.mortar = this.bowGuns.find((g) => GUN_WEIGHTS[g.weight].blast) ?? null;
     this.benches ??= [];
@@ -40,6 +42,10 @@ export class DeckPlan {
     this.wheel ??= true;
     this.gear ??= [];
     this.canvas ??= null;
+    /** How long she is from end to end: a battery is longer across its face than from front to back. */
+    this.long = Math.max(this.length, this.beam);
+    this.fort ??= false; // a gun battery, not a ship (fortPlan.js)
+    this.furnaces ??= []; // a battery's shot furnaces, if it has any
     /**
      * How high her side stands out of the water against a frigate's (`top` over `HULL.top`): the gun captains lay
      * their shot at her and her waterline lies in proportion to it, so a low gunboat is struck and holed as a
@@ -54,11 +60,9 @@ export class DeckPlan {
       Math.hypot(Math.max(-this.rigging.xMin, this.rigging.xMax), this.rigging.halfWidth),
     ) + 0.5;
     /** Her ladders, each with where a man stands to go down it (`top`) and where he steps off it into the waist (`foot`). */
-    this.ladders = this.deck.ladders.map(([x, y, dir]) => ({
-      x, y, dir, level: this.levelOf(x - dir), top: { x: x - dir * 0.3, y }, foot: { x: x + dir * (this.deck.ladderRun + 0.2), y },
-    }));
-    this.rail = { port: this.#railSpots(-1), starboard: this.#railSpots(1) };
-    this.grid = this.#deckGrid();
+    this.ladders = this.deck.ladders.map((at) => this.ladderOf(at));
+    this.rail = { port: this.railSpots(-1), starboard: this.railSpots(1) };
+    this.grid = this.deckGrid();
     this.idlers = this.#idleSpots();
   }
 
@@ -76,6 +80,31 @@ export class DeckPlan {
       h = L.beam * Math.max(0, 1 - t ** L.fine) ** 0.6;
     }
     return h;
+  }
+
+  /** A ladder at [x, y, dir] of her `deck.ladders`. */
+  ladderOf([x, y, dir]) {
+    return { x, y, dir, level: this.levelOf(x - dir), top: { x: x - dir * 0.3, y }, foot: { x: x + dir * (this.deck.ladderRun + 0.2), y } };
+  }
+
+  /** Whether (x, y) lies in line with ladder `L`, near enough for a man there to step onto it. */
+  byLadder(L, x, y) {
+    return Math.abs(L.y - y) < 1;
+  }
+
+  /** Whether the straight way between two points of one level of her deck leaves it on the way: never on a ship (a bastion's platform bends, fortPlan.js). */
+  dipsBetween() {
+    return false;
+  }
+
+  /** How far to either side men can stand at `x`: all across her deck (a battery's walls take some of its breadth, fortPlan.js). */
+  floor(x) {
+    return this.halfWidth(x);
+  }
+
+  /** Whether a man at the edge of her deck can reach the sea from there: over any rail of hers. */
+  dips() {
+    return true;
   }
 
   /** A spot on her deck near local (x, y), at least `inset` in from her rail: a point on her side is brought in over the deck. */
@@ -137,7 +166,7 @@ export class DeckPlan {
    * rank further inboard, on across her deck to the far rail, so there's a place for every hand she could put to it,
    * on an open boat as on a frigate.
    */
-  #railSpots(s) {
+  railSpots(s) {
     const xs = [];
     for (let x = this.railFrom; x <= this.railTo; x += 1.1) {
       if (this.halfWidth(x) < 1 || this.guns.some((gx) => Math.abs(gx - x) < 1.3) || this.bowGuns.some((g) => (g === this.mortar ? Math.abs(x - g.x) < PIT + 0.6 : x > g.x - 2.4))) continue;
@@ -156,7 +185,7 @@ export class DeckPlan {
    * repel boarders: clear of the guns, the pumps, the wheel, the masts, the
    * hatches and the ladders.
    */
-  #deckGrid() {
+  deckGrid() {
     const spots = [];
     const busy = [
       ...this.guns.map((x) => [x, null]), ...this.pumps, [this.helm.stand, 0], ...this.masts.map((m) => [m.x, 0]),

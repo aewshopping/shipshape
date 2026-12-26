@@ -108,7 +108,7 @@ export class UI {
   /**
    * A squadron's tabs on her side's card (a fleet action): one per ship, each
    * { name, short, on (the ship on show), out ('✕' sunk, '⚑' struck or taken,
-   * or null), water (0 to 1), rising, auto (her own captain has her), group
+   * or null), water (0 to 1), walls (a battery's, how much still stands, else null), rising, auto (her own captain has her), group
    * (her fleet, if she's in one) }. The ships of a fleet stand side by side,
    * flagship first, outlined together. Built afresh only when the ships or
    * their state change; the water is kept up to date every call. With no
@@ -138,10 +138,11 @@ export class UI {
       const t = tabs[Number(b.dataset.i)];
       const fill = b.querySelector('.fill');
       if (!t || !fill) continue;
-      const w = `${(Math.max(0, Math.min(1, t.water)) * 100).toFixed(1)}%`;
+      const w = `${(Math.max(0, Math.min(1, t.walls ?? t.water)) * 100).toFixed(1)}%`;
       if (fill.style.width !== w) fill.style.width = w;
       fill.classList.toggle('rising', !!t.rising);
-      fill.classList.toggle('critical', t.water > 0.6);
+      fill.classList.toggle('critical', t.walls == null ? t.water > 0.6 : t.walls < 0.4);
+      fill.classList.toggle('walls', t.walls != null);
     }
     return byIndex;
   }
@@ -580,15 +581,19 @@ export class UI {
   /**
    * Water in the hold: frac 0 (dry) to 1 (founders). `net` is how fast it's
    * gaining on the pumps: + while it rises (++ at `fast` or more, and the bar
-   * pulses), − while the pumps are winning.
+   * pulses), − while the pumps are winning. A battery has `walls` instead: how much of its front still stands.
    */
-  setWater(team, frac, net = 0, fast = Infinity) {
+  setWater(team, frac, net = 0, fast = Infinity, walls = null) {
     const el = this.cards[team];
-    const w = `${(Math.max(0, Math.min(1, frac)) * 100).toFixed(1)}%`;
+    const w = `${(Math.max(0, Math.min(1, walls ?? frac)) * 100).toFixed(1)}%`;
     if (el.style.width !== w) el.style.width = w;
     const rising = net > 0.05;
     el.classList.toggle('rising', rising);
-    el.classList.toggle('critical', frac > 0.6);
+    el.classList.toggle('critical', walls == null ? frac > 0.6 : walls < 0.4);
+    el.classList.toggle('walls', walls != null);
+    const label = this.cardEls[team].querySelector('.stat-label');
+    const word = walls == null ? 'Water' : 'Walls';
+    if (label.textContent !== word) label.textContent = word;
     const sign = net >= fast ? '++' : rising ? '+' : net < -0.05 && frac > 0.005 ? '−' : '';
     const t = this.trends[team];
     if (t.textContent !== sign) {

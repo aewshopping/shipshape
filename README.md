@@ -174,6 +174,8 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 | Trawler | 19 long, a fore-and-aft ketch, no guns, 8 hands | a fishing boat: bluff and beamy, slow, and slow to gather way |
 | Whaler | 25 long, three square masts, no guns, 28 hands | a dead whale on her deck and a big crew: slow and harmless, but a prize for the hands in her |
 | Fluyt | 30 long, three short square masts, 4 light guns, 16 hands | a merchantman: the deepest hold for her size, but slow and few to defend her |
+| Gun battery | 4 heavy guns behind a parapet (2 to 10), 16 hands | not a ship at all: it never moves, and can't be sunk (see **Batteries**) |
+| Bastion battery | 4 heavy guns, half along each of two walls (up to 10), 16 hands | a battery in a triangle, its point to the enemy, open behind |
 
 * **Length.** Build her a gun port a side longer or shorter (a rowing bench, on a galley or gunboat; the bomb ship comes in one length): longer carries
   more guns, hold and berths, but she's slower, gathers way slower and turns wider.
@@ -205,6 +207,21 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   of them falls. One of them is enough to grapple a ship, leaving his oar to throw as she comes in reach, and the iron
   then holds with nobody at it until you cast off. A man alone in her sits amidships and pulls two oars, and **Defend**
   or **Board** goes for him too, her captain included.
+* **Batteries.** For now a gun battery is chosen and placed like a ship, anywhere in your zone, and turned to face the
+  enemy; there it stays. Its heavy guns fire ahead only (45° either way). It has no sails, helm, pumps or hold, and nothing fills or
+  shifts it. It has walls to the front and sides, and its back is open. A shot gets in only if its path takes it through one of the
+  gaps the guns fire through, or by the back; there it can kill men and dismount guns. **Stone** stops everything that hits the wall itself, and won't burn;
+  **wood** lets some smash through. The more slantwise a shot comes at the front, the fewer find a gap. The walls are in sections, one before each gun
+  and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
+  the heaviest ships. With its section down a gun has no shelter. It's
+  grappled, boarded and carried as a ship is. Ships can send hands to it, but its own people can go only to another battery, never to a ship.
+  With its last gun gone it's beaten, but its people have up to three turns to get away to another battery of yours by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
+  of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
+
+  A **bastion battery** is a triangle. Its guns stand along two walls that meet at a rounded point, as many on each, and the third side is open, with no wall at all.
+  Each wall is a side of its own, with its own shot button and arc: together they cover everything ahead and out to either beam.
+  But close under the point neither side's guns can reach: a narrow blind spot about two frigates long, marked off the point with its arcs. Cover it with another battery or a ship.
+  All else is as for the straight one.
 
 ### One player or two
 
@@ -261,6 +278,12 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   * **Grape shot:** forty small balls a gun, fanning out across 90°. It only kills crew, and it's murderous close in:
     a broadside at point blank cuts down about 33 of 40, at 30 units abeam about 28, at 50 units about 13. Half the
     range of round shot.
+  * **Heated shot:** only from a battery built with a **furnace** (two of them from 6 guns up, or 8 in a bastion). It's round shot,
+    but a ball that hits a ship has about 1 chance in 5 of setting her deck alight where it strikes. Shot
+    carriers (in the crew orders), up to two a gun, run cold balls from the pile to the furnace, and stand by
+    each gun with a red-hot one, ready for when it has fired. With 4 hands a gun in all, nearly every shot goes
+    hot; with fewer, more go cold. A gun with no hot ball brought to it in time, or with its furnaces knocked
+    down, fires a cold one.
 
   **Before your first move** you can change shot for free. After that the guns must be drawn and reloaded (4.5
   seconds) before they fire the new shot, and that side's button gets a gold border.
@@ -375,8 +398,8 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 
 ### Fire
 
-Three things set a ship's deck alight: her own captain's order to burn her, the burning wreckage of a ship blown up
-near her, and a burning ship alongside.
+Five things set a ship's deck alight: her own captain's order to burn her, the burning wreckage of a ship blown up
+near her, a burning ship alongside, a bomb ship's shell and a battery's heated shot.
 
 * **How it spreads.** Her deck is so many squares. A burning square may set light to those beside it, a little more
   readily down the wind than up it, until in about 8 seconds it has burnt through and is charred. Water in her hold
@@ -417,7 +440,8 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
 * **Hold**: the water in her hold, with a white mark where it stood when she last set sail. Under it her **Leaks**
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right, and one for
   her bailers), so you can see what each leak lets in and each pump clears: whichever is past the middle mark is winning. The **Fire** bar below is her whole deck: charred black, then what's
-  alight, then what's sound. The mark on it is where she blows up (or, with no powder, burns through).
+  alight, then what's sound. The mark on it is where she blows up (or, with no powder, burns through). A battery has no hold: its panel and card show
+  its **Walls** instead, a bar for each section of the front and narrower ones at either end for the sides, each falling as its section is worn away and empty once it's down.
 * **Crew**: the hands fit to fight on her deck, and a bar of them against her complement; the gold mark is where she
   strikes.
 * **Guns**: one for each gun on a plan of a ship, port (red) above starboard (green), bow to the right, and any guns
@@ -642,7 +666,7 @@ zone of their own to one side of the battle and are always sailed by the compute
 * **Getting there.** Within 6 units of her, they leap or climb across by ropes. Further off they take a boat, which pulls straight
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
-  yours that strikes, she turns back.
+  yours that strikes, she turns back. A battery's people can be sent only to another battery.
 * **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free. You can send
   more: they go by boat, however near she is, and those she can't take stay in it, lying to beside her until you send
   it on.
@@ -673,6 +697,7 @@ All code is plain ES modules in `js/`:
 | `movement.js` | Turning movement with momentum, the speed of sail and oars, the wind, steering loss, pivoting, drag-to-command search |
 | `ship.js` | Ship state (speed, top speed from canvas, flooding and crew), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
+| `fortPlan.js` | The plans of the gun batteries, straight and bastion: walls, platform, stairs, furnace, and who stands where |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
 | `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |
@@ -694,6 +719,7 @@ All code is plain ES modules in `js/`:
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
+| `fortArt.js` | Paints a gun battery, stone or wood |
 | `crewArt.js` | The crew's pixel art: a sheet of every look, wound, view and attitude, and the fallen |
 | `raftArt.js` | The rafts and the castaways on them |
 | `shadows.js` | The shadows of everything afloat, laid over sea and land |

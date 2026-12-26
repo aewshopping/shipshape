@@ -10,6 +10,7 @@ import { RAMPS } from './palette.js';
 import { ART_UNIT } from './pixels.js';
 import { portrait } from './crewArt.js';
 import { GRAVE } from './icons.js';
+import { shortName } from './names.js';
 
 const TEAMS = ['player', 'enemy'];
 /** How much of a ship gone down the sea over her hides. */
@@ -56,7 +57,7 @@ export function paintShipOn(cv, ship, { art = new ShipArt(), drowned = false, lo
 }
 
 /** A ship's name short enough to write on her picture: every one of the French squadron is Black something. */
-const short = (name) => name.replace(/^Black /, '');
+const short = shortName;
 
 /** One side's column: her admiral, then a line for each ship he brought: a small picture of her, her name, how she ended or the hands left in her, and `canvases` to be painted once it's laid out. */
 function squadron(side, team, canvases) {

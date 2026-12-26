@@ -15,7 +15,7 @@ export const SIDE_COLORS = { port: '#ff5d5d', starboard: '#3fe08a', bow: '#f2ecd
 export const ENEMY_ARC_COLOR = '#ffbe3d';
 
 /** Which way a battery's guns point, as a world angle, for a ship heading `h` (starboard is to her right, her bow guns ahead). */
-const sideAngle = (side, h) => h + facingOf(side);
+const sideAngle = (side, h, plan) => h + facingOf(side, plan);
 
 /**
  * The wash of a firing arc is painted once, for its colour and breadth, on a picture `r` pixels out from the guns, and only
@@ -124,7 +124,7 @@ export class ArcDisplay {
       if (!d.shown) continue;
       const fill = d.fill * d.shown;
       const edge = d.edge * d.shown;
-      const mid = sideAngle(side, this.pose.heading);
+      const mid = sideAngle(side, this.pose.heading, this.pose.plan);
       const arc = arcOf(side, this.pose.plan);
       const near = nearestOf(side, this.pose.plan);
       const a0 = mid - arc;
@@ -184,7 +184,31 @@ export class ArcDisplay {
         ctx.stroke();
       }
     }
+    if (this.outline && this.pose.plan?.blind) this.#blind(ctx, c, s);
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * The blind ground close under the point of a bastion, where neither side's guns will bear (`plan.blind`): a fine line from
+   * the first gun of each side to where they meet, as far as her shot carries. The arcs, struck from her middle, would hide it.
+   */
+  #blind(ctx, c, s) {
+    const { x, y, to } = this.pose.plan.blind;
+    const cos = Math.cos(this.pose.heading) * s;
+    const sin = Math.sin(this.pose.heading) * s;
+    ctx.lineWidth = 1.5;
+    for (const [side, sign] of [['port', -1], ['starboard', 1]]) {
+      const d = this.sides[side];
+      if (!d?.shown) continue;
+      const far = Math.min(to, d.range);
+      const off = (sign * y * (to - far)) / (to - x);
+      ctx.globalAlpha = 0.8 * d.edge * d.shown;
+      ctx.strokeStyle = d.color;
+      ctx.beginPath();
+      ctx.moveTo(c.x + x * cos - sign * y * sin, c.y + x * sin + sign * y * cos);
+      ctx.lineTo(c.x + far * cos - off * sin, c.y + far * sin + off * cos);
+      ctx.stroke();
+    }
   }
 }
 
@@ -297,7 +321,7 @@ export class PlanOverlay {
     this.ship = ship;
     this.ghostArcs.setSides(ship.board.batteries);
     this.fan.setShip(ship);
-    this.enemyFans = enemies.filter((e) => e?.alive).map((e) => {
+    this.enemyFans = enemies.filter((e) => e?.alive && !e.fort).map((e) => {
       const f = new ReachFan(ENEMY_ARC_COLOR, enemies.length > 1 ? 0.07 : 0.1);
       f.setShip(e);
       return f;

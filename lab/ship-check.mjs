@@ -1,5 +1,5 @@
 // The builder's trials: run a hull through the rules, with no browser, before she's let into the fleet. The numbers
-// (V6, B4...) are those of the checks in PLANS/ship-types.md, which says what each is for; the ones not here need an
+// (V6, B4...) are those of the checks in GUIDES/ship-types.md, which says what each is for; the ones not here need an
 // eye on lab/ships.html, or the game itself.
 //
 //   node lab/ship-check.mjs                 every hull
@@ -11,8 +11,9 @@
 import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { HULLS, SHIP, SIM_STEP, TURN_TIME, GUNS, WIND, DRAUGHT, AMMO, GUN_WEIGHTS, MORTARS, facingOf, arcOf } from '../js/config.js';
+import { HULLS, SHIP, SIM_STEP, TURN_TIME, GUNS, WIND, DRAUGHT, AMMO, GUN_WEIGHTS, MORTARS, FORT, facingOf, arcOf } from '../js/config.js';
 import { PIT } from '../js/deckPlan.js';
+import { pointOf } from '../js/fortPlan.js';
 import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from '../js/shipyard.js';
 import { Ship } from '../js/ship.js';
 import { Combat } from '../js/combat.js';
@@ -85,13 +86,66 @@ function fittings(P) {
     ...P.pumps.map(([x, y], i) => box(`pump ${i}`, x, y, 1.2, 1.2)),
     ...P.guns.flatMap((x, i) => [-1, 1].map((s) => box(`gun ${i}${s < 0 ? 'p' : 's'}`, x, s * (P.halfWidth(x) - 1), 0.8, 1.8))),
     ...P.bowGuns.map((g, i) => (g === P.mortar ? box('mortar', g.x, g.y, 2 * PIT, 2 * PIT) : box(`bow gun ${i}`, g.x, g.y, 1.8, 0.8))),
-    ...P.ladders.map((L, i) => box(`ladder ${i}`, L.x + (L.dir * P.deck.ladderRun) / 2, L.y, P.deck.ladderRun, 1.5)),
+    ...P.faceGuns.map((g, i) => box(`gun ${i}`, g.x, g.y, 1.4, 1.4)),
+    ...P.ladders.map((L, i) => P.splay ? box(`ladder ${i}`, (L.top.x + L.foot.x) / 2, (L.top.y + L.foot.y) / 2, P.deck.ladderRun, 1.5) : box(`ladder ${i}`, L.x + (L.dir * P.deck.ladderRun) / 2, L.y, P.deck.ladderRun, 1.5)),
   ];
   if (P.deck.hatch) things.push(box('hatch', P.deck.hatch.x, 0, P.deck.hatch.l, P.deck.hatch.w));
   if (P.deck.grating) things.push(box('grating', P.deck.grating.x, 0, P.deck.grating.l, P.deck.grating.w));
   if (P.wheel) things.push(box('wheel', P.helm.x + 0.5, 0, 1.4, 0.6), box('helmsman', P.helm.stand, 0, 0.6, 0.6));
   return things;
 }
+
+/**
+ * The same as is asked of a straight battery's walls (F2), of a bastion's: a shot along either wall gets in where an
+ * embrasure is drawn and nowhere else, less gets in slantwise and nearly all by the open side; and any section
+ * hammered long enough comes down, timber far sooner than stone, and stops no more.
+ */
+function bastionWalls(d) {
+  const bad = [];
+  const { inner, outer } = FORT.embrasure;
+  const deep = FORT.front - FORT.parapet;
+  const stands = {};
+  for (const wall of ['stone', 'wood']) {
+    const fresh = () => build(fit({ ...d, wall })).board;
+    const P = fresh().plan;
+    const each = P.faceGuns.length / 2;
+    // How far along its wall each gun stands, by the plan's own drawing of it.
+    const guns = P.faceGuns.slice(each).map((g) => P.by(g.x, g.y).along);
+    let b = fresh();
+    let shots = 0;
+    for (const s of [-1, 1]) for (const slant of [0, 0.2, -0.35]) for (let w = 4; w < P.sections[0].w1 - 5; w += 0.31) {
+      if (!(shots++ % 4)) b = fresh();
+      const [x, y] = pointOf(P.cx, s, 0.01, w);
+      const a = s * P.splay + s * slant + Math.PI;
+      const at = w - Math.tan(slant) * deep; // where it comes to the inner face
+      const lies = (r) => guns.some((g) => Math.abs(w - g) < outer - r && Math.abs(at - g) < inner - r);
+      const r = b.shotHit({ lx: x, ly: y, h: 1, dx: Math.cos(a), dy: Math.sin(a), ammo: 'round', rangeFrac: 0.5 });
+      if (lies(0.06) && r.walled) bad.push(`${wall}: a shot clean through an embrasure (${w.toFixed(1)} along, ${slant} aslant) was stopped`);
+      if (!lies(-0.06) && wall === 'stone' && !r.walled) bad.push(`stone: a shot went through solid wall (${w.toFixed(1)} along, ${slant} aslant)`);
+    }
+    const lets = (a) => P.letsIn(-Math.cos(a), -Math.sin(a));
+    const [ahead, square, aslant, back] = [0, P.splay, P.splay + 0.7, Math.PI].map(lets);
+    // (From behind, the ends of the walls themselves still stop some.)
+    if (!(aslant < square + 0.03 && square < 0.2 && ahead < 0.2 && back > 0.75)) bad.push(`${wall}: ${[ahead, square, aslant, back].map((v) => v.toFixed(2)).join(', ')} of the shot would get in from ahead, square to a wall, aslant and behind`);
+    for (const [name, k] of [['a gun', 1], ['the point', 1 + each]]) {
+      b = fresh();
+      const q = b.walls[k];
+      const [x, y] = pointOf(P.cx, q.s || 1, 0.01, q.s ? q.w1 - 0.6 : 1);
+      const a = (q.s || 0) * P.splay + Math.PI;
+      const shot = { lx: x, ly: y, h: 1, dx: Math.cos(a), dy: Math.sin(a), ammo: 'round', rangeFrac: 0.1 };
+      let n = 0;
+      while (!q.down && n < 900) { b.shotHit({ ...shot }); n++; }
+      stands[`${wall} ${name}`] = n;
+      if (b.walls.some((o) => o !== q && o.left < 1)) bad.push(`${wall}: a section wore away that was never hit`);
+      if (Array.from({ length: 40 }, () => b.shotHit({ ...shot })).some((r) => r.walled)) bad.push(`${wall}: a section that's down still stops shot`);
+    }
+  }
+  if (stands['stone a gun'] >= 900 || stands['wood a gun'] * 3 > stands['stone a gun']) bad.push(`a section stood ${JSON.stringify(stands)}`);
+  return bad;
+}
+
+/** The checks that are about a ship's way, helm, hold, masts or bottom: a battery (`fort`), which has none, has the F ones instead (GUIDES/battery-types.md, section 7). */
+const AFLOAT = /^(V11|B4|B5|B6|B7|B9|B11|B12|B14 side|B18|B19)\b/;
 
 // ---------------------------------------------------------------- the checks
 //
@@ -209,7 +263,7 @@ const CHECKS = {
     }
     for (const d of builds(hull)) {
       const st = deriveStats(d);
-      for (const k of ['maxSpeed', 'accel', 'turnAtMinSpeed', 'turnAtMaxSpeed', 'hold', 'mass', 'size', 'berths', 'hands']) {
+      for (const k of [...(HULLS[hull].fort ? [] : ['maxSpeed', 'accel', 'turnAtMinSpeed', 'turnAtMaxSpeed']), 'hold', 'mass', 'size', 'berths', 'hands']) {
         if (!(st[k] > 0 && Number.isFinite(st[k]))) bad.push(`${sizeOf(d)}: ${k} is ${st[k]}`);
       }
       if (st.draught !== DRAUGHT[HULLS[hull].draught]) bad.push(`${sizeOf(d)}: her draught isn't one of the classes`);
@@ -348,7 +402,7 @@ const CHECKS = {
       if (!guns) continue;
       const lie = (off) => {
         const s = build(d, { crew: deriveStats(d).berths });
-        const a = facingOf(side) + off;
+        const a = facingOf(side, s.plan) + off;
         const off0 = s.plan.mortar ? 120 : 70; // a mortar throws no nearer than its shortest range
         const foe = build(designOf('line'), { team: 'enemy', x: Math.cos(a) * off0, y: Math.sin(a) * off0, heading: a + Math.PI / 2, idBase: 200 });
         foe.speed = s.speed = 0;
@@ -628,6 +682,144 @@ const CHECKS = {
     if (!(moved > a.plan.length * 0.5)) return ['she never got under way'];
     return turned > 0.05 ? [] : ['she was never steered'];
   },
+
+  /** A battery stays where it was built, whatever runs into it, and never fills. */
+  'F1 never stirs': (hull, d) => {
+    const s = build(d);
+    const o = build(designOf('line'), { team: 'enemy', x: 40, heading: Math.PI, idBase: 200 });
+    o.speed = o.stats.maxSpeed;
+    let met = false;
+    sail([s, o], 5, () => [1, 0.5], new Combat(), () => { met ||= s.contacts.has(o.id); });
+    const bad = met ? [] : ['the ship of the line never ran into it'];
+    if (Math.hypot(s.x, s.y, s.heading, s.speed) > 1e-6) bad.push(`it's now at ${s.x}, ${s.y}, heading ${s.heading}, speed ${s.speed}`);
+    if (s.board.water) bad.push('it took in water');
+    return bad;
+  },
+
+  /**
+   * A shot gets into it just where its path lies clear: through every embrasure, straight ahead or a little to one side,
+   * and by the open back; the solid stone between them, and down its sides, stops every one, and timber most. The more
+   * slantwise the shot the fewer find an embrasure. Hammered long enough any section comes down, a side's sooner than the
+   * front's and a wooden one far sooner than stone, and stops no more.
+   */
+  'F2 its walls stop shot': (hull, d) => {
+    if (HULLS[hull].bastion) return bastionWalls(d);
+    const through = (wall, a) => {
+      let men = 0;
+      for (let i = 0; i < 300; i++) {
+        const s = i % 4 ? null : build(fit({ ...d, wall }));
+        const b = (through.s = s ?? through.s).board;
+        const P = b.plan;
+        const [dx, dy] = [-Math.cos(a), -Math.sin(a)];
+        const across = (Math.random() - 0.5) * 0.8;
+        const lx = Math.abs(Math.cos(a)) > 0.6 ? Math.sign(Math.cos(a)) * P.lines.stem : across * P.length;
+        const ly = Math.abs(Math.sin(a)) > 0.7 ? Math.sign(Math.sin(a)) * P.beam / 2 : across * P.beam;
+        const r = b.shotHit({ lx: lx * 0.99, ly: ly * 0.99, h: 0.5 + Math.random() * 2, dx, dy, ammo: 'round', rangeFrac: 0.3 });
+        if (!r.walled) men++;
+      }
+      return men / 300;
+    };
+    const bad = [];
+    for (const wall of ['stone', 'wood']) {
+      const [front, side, back] = [0, Math.PI / 2, Math.PI].map((a) => through(wall, a));
+      if (!(front < side && side < back && back > 0.95)) bad.push(`${wall}: ${[front, side, back].map((v) => v.toFixed(2)).join(', ')} of the shot got in by the front, side and back`);
+    }
+    if (!(through('stone', 0) < through('wood', 0))) bad.push('wood stops as much as stone');
+    // Shot by shot along the front: what the picture shows as an embrasure is one.
+    for (const wall of ['stone', 'wood']) {
+      const P = build(fit({ ...d, wall })).plan;
+      const { inner, outer } = FORT.embrasure;
+      for (const a of [0, 0.2, -0.35]) for (let y = -P.lines.beam + 0.05; y < P.lines.beam; y += 0.37) {
+        const b = build(fit({ ...d, wall })).board;
+        const at = y + Math.tan(a) * (P.lines.stem - FORT.parapet);
+        const clear = P.bowGuns.some((g) => Math.abs(y - g.y) < outer - 0.05 && Math.abs(at - g.y) < inner - 0.05);
+        const solid = !P.bowGuns.some((g) => Math.abs(y - g.y) < outer + 0.05 && Math.abs(at - g.y) < inner + 0.05);
+        const r = b.shotHit({ lx: P.lines.stem - 0.01, ly: y, h: 1, dx: -Math.cos(a), dy: Math.sin(a), ammo: 'round', rangeFrac: 0.5 });
+        if (clear && r.walled) bad.push(`${wall}: a shot clean through an embrasure (at ${y.toFixed(1)}, ${a} aslant) was stopped`);
+        if (solid && wall === 'stone' && !r.walled) bad.push(`stone: a shot went through solid wall (at ${y.toFixed(1)}, ${a} aslant)`);
+        if (solid && b.shotHit({ lx: P.lines.stem - 0.01, ly: y, h: 1, dx: -Math.cos(a), dy: Math.sin(a), ammo: 'grape', rangeFrac: 0.2 }).walled !== true) bad.push(`${wall}: grape went through solid wall`);
+      }
+    }
+    for (const wall of ['stone', 'wood']) if (!(through(wall, 0.75) < through(wall, 0) * 0.8)) bad.push(`${wall}: as much gets in slantwise as from straight ahead`);
+    const stands = {};
+    for (const wall of ['stone', 'wood']) {
+      const b = build(fit({ ...d, wall })).board;
+      const P = b.plan;
+      const side = b.walls.findIndex((w) => w.face === 'side' && w.y0 > 0);
+      const mid = (b.walls[side].x0 + b.walls[side].x1) / 2;
+      for (const [k, at] of [[0, { lx: P.lines.stem * 0.99, ly: -P.lines.beam + 1.6, dx: -1, dy: 0 }], [side, { lx: mid, ly: P.lines.beam * 0.99, dx: 0, dy: -1 }]]) {
+        const shot = { ...at, h: 1, ammo: 'round', rangeFrac: 0.1 };
+        const was = b.walls.map((w) => w.left);
+        let n = 0;
+        while (!b.walls[k].down && n < 500) { b.shotHit({ ...shot }); n++; }
+        if (k) { if (n >= stands[wall]) bad.push(`${wall}: a side wall stood ${n} shot and the front ${stands[wall]}`); } else stands[wall] = n;
+        if (b.walls.some((w, i) => i !== k && w.left < was[i])) bad.push(`${wall}: a section wore away that was never hit`);
+        if (b.walls[k].down && Array.from({ length: 40 }, () => b.shotHit({ ...shot })).some((r) => r.walled)) bad.push(`${wall}: a section that's down still stops shot`);
+      }
+    }
+    if (stands.stone >= 500 || stands.wood * 3 > stands.stone) bad.push(`a section stood ${stands.stone} shot in stone and ${stands.wood} in wood`);
+    return bad;
+  },
+
+  /** With a furnace its people carry hot shot to the guns; with nobody to carry it, or no furnace, they fire it cold. */
+  'F3 heats its shot': (hull, d) => {
+    const bad = [];
+    const fire = (design, change = () => {}) => {
+      const s = build(fit(design));
+      const o = build(designOf('line'), { team: 'enemy', x: 70, heading: Math.PI / 2, idBase: 200 });
+      for (const side of s.board.batteries) s.ammo[side] = 'hot';
+      s.orders.port = s.orders.starboard = true;
+      change(s);
+      const shot = { hot: 0, round: 0 };
+      s.speed = o.speed = 0;
+      sail([s, o], 10, () => [0, 0], new Combat(), (events) => { for (const e of events) if (e.type === 'shot' && e.ship === s) shot[e.ammo]++; });
+      return shot;
+    };
+    const hot = fire({ ...d, furnace: true });
+    if (!hot.hot) bad.push('it never fired a hot shot');
+    const cold = fire({ ...d, furnace: true }, (s) => { for (const f of s.board.furnaces) f.working = false; s.board.duties = ['guns', ...s.board.duties.filter((k) => !['guns', 'carpenters'].includes(k)), 'carpenters']; });
+    if (!cold.round) bad.push('with its furnace down it never fell back to cold shot');
+    return bad;
+  },
+
+  /** Its last gun gone, its people get away to another battery if there's one, never to a ship, and then it strikes. */
+  'F4 silenced, it gives up': (hull, d) => {
+    const bad = [];
+    for (const friend of ['battery', 'frigate', null]) {
+      const s = build(d);
+      const o = build(friend === 'battery' ? d : designOf('frigate'), { team: friend ? 'player' : 'enemy', x: -60, idBase: 200, crew: friend === 'battery' ? 10 : 20 });
+      s.speed = o.speed = 0;
+      const had = o.board.crewAlive;
+      for (const g of s.board.guns) g.working = false;
+      sail([s, o], 8, () => {
+        if (friend && s.alive && !s.struck) s.orders.transfers = [{ to: o, n: 99 }];
+        return [0, 0];
+      });
+      if (!s.struck) bad.push(friend ? `with a friendly ${friend} by, it never struck` : 'alone, it never struck');
+      if (friend === 'battery' && o.board.crewAlive <= had) bad.push('nobody got away to the other battery');
+      if (friend === 'frigate' && o.board.crewAlive > had) bad.push('its people got away to a ship');
+    }
+    return bad;
+  },
+
+  /** Ordered blown up, it goes in the third turn with nobody in it: its people have run clear, and nearly all of them live. */
+  'F5 its people run clear': (hull, d) => {
+    const bad = [];
+    let had = 0;
+    let left = 0;
+    for (const wall of ['stone', 'wood', 'stone', 'wood']) {
+      const s = build(fit({ ...d, wall }));
+      const o = build(designOf('frigate'), { team: 'enemy', x: 150, idBase: 200 });
+      s.speed = o.speed = 0;
+      had += s.board.crewAlive;
+      s.orders.burn = true;
+      sail([s, o], 3, () => [0, 0]);
+      if (!s.exploded) bad.push(`${wall}: it hadn't gone up in three turns`);
+      left += s.board.crew.filter((c) => c.alive).length;
+    }
+    if (left < had * 0.9) bad.push(`only ${left} of ${had} got clear`);
+    return bad;
+  },
 };
 
 /**
@@ -711,6 +903,7 @@ if (hulls.length > 1) {
     const trial = [...new Set((HULLS[hull].gear ?? []).map(([name]) => name).filter((name) => PIECES[name]?.trial))];
     if (trial.length) console.log(`  note Gear the owner hasn't yet passed (SHIP-ART.md, section 5): ${trial.join(', ')}`);
     for (const [name, check] of Object.entries(CHECKS)) {
+      if (HULLS[hull].fort ? AFLOAT.test(name) : name.startsWith('F')) continue;
       dice = 1;
       let bad;
       try {

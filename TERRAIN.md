@@ -4,7 +4,7 @@ The principles for drawing land in Shipshape: islands, coasts, shoals and whatev
 coast, an Arctic one, a volcanic island). They were learned building the tropic island in `lab/live/` with the
 owner, picture by picture. The plan for how land *sails* (grounding, line of fire, the AI's way round a coast) is in
 `PLANS/terrain.md`. This file is about how it looks and how it's made, so that a new kind of terrain fits the game
-without starting again. **Making a new map, or a new kind of terrain for one? Begin with `PLANS/map-types.md`**: what to ask the owner,
+without starting again. **Making a new map, or a new kind of terrain for one? Begin with `GUIDES/map-types.md`**: what to ask the owner,
 the steps, the traps and the checks. This file is only its drawing.
 
 Read `CLAUDE.md`'s **Pixel art, baked once** first: the land follows the same rules as the ships.
@@ -175,7 +175,7 @@ still crisp: blur beside crisp reads as fog.
   little beyond (`SQUARE`, `BEYOND`): about 1.5 s in all on a desktop, but what's in sight first. A tile waits till its squares are done.
 * **What repeats is nearly free; what's worked out point by point is dear.** The open sea is one tile laid over and over. So is a mainland's ground behind the strip near the
   shore (`back` in its look), and its rock is one patch of rubble cut to each outcrop's shape (`path`). Work out afresh only what must follow the shore: the shallows, the beach
-  and a strip behind it. A patch must meet at its edges (`ring`), be soft where the ground is soft, and be too big to be seen twice. The pattern is in `PLANS/map-types.md`, section 1.
+  and a strip behind it. A patch must meet at its edges (`ring`), be soft where the ground is soft, and be too big to be seen twice. The pattern is in `GUIDES/map-types.md`, section 1.
 * **Far out, less** (section 7): plainer forms are also cheaper, and below a quarter the tiles hold only the soft
   ground.
 * **The moving water** (surf, breakers, ripples, rings) is drawn afresh each frame, and costs most where the most shore is in sight and it's still live: one screen
@@ -184,7 +184,7 @@ still crisp: blur beside crisp reads as fog.
 
 ## 9. How to make a new kind of terrain
 
-(The drawing alone. All the steps, from the owner's brief to the checks, are in `PLANS/map-types.md`.)
+(The drawing alone. All the steps, from the owner's brief to the checks, are in `GUIDES/map-types.md`.)
 
 1. **In the lab first.** Copy `lab/live/` (an older copy of the painter, with one fixed island, on the real game sea, camera, palette and pixels, a dozen dummy ships firing
    with 46 men each, and a HUD of the time each layer takes). Build there; check the frame time with the whole map in

@@ -263,7 +263,8 @@ export const MORTAR = Object.freeze({
  * from the kit in deckGear.js); `canvas`, the
  * ramp of her sails if not her side's (`SAIL_RAMP`, sprites.js), as a fisherman's tanned; and `role`, what the computer
  * captain makes of her when she's no man-of-war: a `boat` lies quiet and pulls away from trouble, a `fishing` boat (or whaler)
- * works her ground until an enemy comes near, a `merchant` holds her course on passage (ai.js).
+ * works her ground until an enemy comes near, a `merchant` holds her course on passage (ai.js). And `fort`, no ship but a
+ * gun battery, which never moves (`FORT`).
  */
 const mast = (name, x, area, steer, yard) => Object.freeze({ name, x, area, steer, yard });
 const SQUARE_RIG = Object.freeze([
@@ -357,6 +358,98 @@ export const HULLS = Object.freeze({
     lines: Object.freeze({ stern: -14.6, transom: 1.6, run: 13, beam: 4.2, shoulder: 4, stem: 15.4, fine: 2.6 }),
     start: Object.freeze({ gunWeight: 'light', guns: 4, crew: 16 }),
   }),
+  // Not a ship at all, but fought, boarded, taken and crewed as one: a battery of heavy guns behind a parapet
+  // (`FORT`), her "bow" the way they face. It never moves and can't sink. Each gun it's built longer by makes it
+  // broader across the face (its beam), not deeper; `fort` sets it apart in the rules, and it's laid out by fortPlan.js.
+  battery: Object.freeze({
+    draught: 'shallow', name: 'Gun battery', fort: true, length: 16, beam: 23.4, masts: Object.freeze([]), rig: 'none', pumps: 0, ports: 0,
+    flush: true, helm: false, top: 5, start: Object.freeze({ gunWeight: 'heavy', guns: 4, crew: 16, wall: 'stone', furnace: false }),
+  }),
+  // The same with two faces (`bastion`, laid out by `BASTION`): a triangle, its point toward the enemy, half its guns
+  // along each of the sides that meet there, its left-hand face her port battery and its right-hand her starboard.
+  bastion: Object.freeze({
+    draught: 'shallow', name: 'Bastion battery', fort: true, bastion: true, length: 15.4, beam: 38.8, masts: Object.freeze([]), rig: 'none', pumps: 0, ports: 0,
+    flush: true, helm: false, top: 5, start: Object.freeze({ gunWeight: 'heavy', guns: 4, crew: 16, wall: 'stone', furnace: false }),
+  }),
+});
+
+/**
+ * A gun battery (`HULLS.battery`): one line of heavy guns on a raised platform, firing over their parapet through
+ * splayed embrasures, with a yard behind it that's open at the back. In its own frame, x toward the enemy, y along
+ * the line of guns to its right. All in units.
+ */
+export const FORT = Object.freeze({
+  guns: Object.freeze([2, 10]), // fewest and most guns it may be built with
+  pitch: 5,             // from gun to gun along the line...
+  end: 1.7,             // ...and from the last gun's half of that to the outside of the side wall
+  front: 8,             // the outer face of the parapet, forward of its middle; the open back lies as far behind it
+  parapet: 5.7,         // the inner face of the parapet: nobody stands further forward
+  wall: 1.2,            // the thickness of the side walls...
+  wallTo: -0.6,         // ...which run back from the parapet to here, just past the guns' platform, and no further
+  platform: 0,          // the back edge of the raised platform the guns stand on, a step up from the yard
+  gunAt: 4.3,           // where each gun stands
+  gunCrew: 2,           // hands at each gun, a heavy one though it is: it stands on a level platform with its shot beside it
+  arcHalf: 45 * DEG,    // how far either way of straight ahead its guns train, as wide as the embrasures let them
+  mass: 0.8,            // what its powder is reckoned to weigh, as a ship's mass is, for how hard its magazine goes up
+  size: 0.6,            // its bulk against a frigate's, for the reckoning of the battle
+  berths: Object.freeze([4, 7]), // berths: so many, and so many more a gun
+  // Its walls stop whatever strikes them, and a shot gets in only where its own path lies clear: through an embrasure
+  // (half its width by the gun and at the outer face, as it's painted: splayed, so a gun can train across its arc), over
+  // a section that's down, or by the open back.
+  embrasure: Object.freeze({ inner: 0.55, outer: 1.75 }),
+  // But a medium ball from close aboard smashes clean through a wall this often (a heavier one, or a nearer, the
+  // oftener; grape and musket balls never).
+  through: Object.freeze({ stone: 0, wood: 0.3 }),
+  // The front wall is a section to each gun and each side wall `sides` more, and every ball that strikes a section wears
+  // it away, till it comes down and stops nothing. How much one of the front stands, in medium round shot from close
+  // aboard, and the share of that a side's thinner wall does; a heavier ball or a nearer does more (its `leak`, and the
+  // range), and each other kind this share of round shot.
+  sides: 2,
+  strength: Object.freeze({ stone: 24, wood: 3.5 }),
+  sideStrength: 0.6,
+  wears: Object.freeze({ round: 1, hot: 1, chain: 0.25, grape: 0, shell: 5 }),
+  leaveBy: 9,           // seconds its people have, all its guns lost, to be got away to a friend before it strikes
+  // Ordered blown up, its people lay the train to its magazine and run for it, out by the open back:
+  run: 5,               // units a second they run, in it and over the open ground behind, twice the pace of men at work
+  safe: 23,             // units behind it they stop, clear of any harm from the blast (`BLAST.kill`)
+});
+
+/**
+ * A bastion battery (`HULLS.bastion`): a triangle, seen from above. Two sides of it are walls with guns, on a platform
+ * behind them, meeting in a rounded point toward the enemy; the third is open, the way in and out, with the yard before
+ * it. Its walls are as thick as a straight battery's, stand as much and have the same embrasures (`FORT`), but it has no side
+ * walls. Distances along a wall are from the middle of the point.
+ */
+export const BASTION = Object.freeze({
+  guns: Object.freeze([4, 10]), // fewest and most guns, always as many along each of the two sides
+  face: 40 * DEG,       // how far either way of straight ahead each side faces: with its guns' arc, both bear on a ship dead ahead, but only well out: close under the point neither does (`plan.blind`)
+  round: 4.5,           // how round the point is: its radius, at the outer face
+  first: 7.4,           // from the point to the first gun of each side, leaving room between them for the magazine's steps
+  pitch: Object.freeze({ 2: 6.5, 3: 5.5, 4: 5, 5: 5 }),  // from gun to gun, by how many there are along a side
+  long: Object.freeze({ 2: 25.4, 3: 28, 4: 31.4, 5: 36 }), // each wall, from the point to where it ends at the open side, likewise
+  platform: 7.3,        // how far in from the outer face the guns' platform reaches
+  second: 8,            // guns from which it has a second furnace: a short one's yard has no room for it
+});
+
+/**
+ * Red-hot shot. A battery built with a shot furnace may load it: carriers take cold balls from the pile to the
+ * furnace, and stand by each gun with a red-hot one, ready for it as soon as it has fired. A long battery has two
+ * furnaces, one for each half of it, so nobody has too far to run. A gun crew with no hot ball by the time they've rammed home the
+ * powder waits a moment if one's on its way, then loads a cold one. So with no carriers, or no furnace, the
+ * guns fire plain round shot.
+ */
+export const FURNACE = Object.freeze({
+  crew: 2,              // carriers to each gun, at most: while one stands by it with the next ball, another feeds the fire
+  second: 6,            // guns from which it has a second furnace
+  holds: 2,             // balls it heats at once, for each gun
+  heat: 12,             // seconds to bring one to red heat
+  lift: 0.5,            // seconds a man takes to pick one up, or put one down
+  patience: 3,          // seconds a gun crew waits for a ball that's on its way
+  channels: 3,          // the balls lie in so many rows side by side, each rolling down from the end they're put in to the end they're drawn from
+  lies: 0.91,           // how much of a row each takes up, in units
+  radius: 1.6,          // a ball passing this close to the furnace...
+  chance: 0.5,          // ...wrecks it this often
+  repair: 40,           // seconds for one whole carpenter to build it up again
 });
 
 /** Hull and rigging volumes, in ship-local coordinates (x forward, y starboard, h up). */
@@ -455,6 +548,20 @@ export const AMMO = Object.freeze({
     spread: 1.0,
     aimHeight: [0.5, 4.2], // gunners aim for the hull, often between wind and water
     passesSails: true,  // carries on through the canvas
+  },
+  // Red-hot shot, from a battery's furnace (`FURNACE`): round shot in every way, but it may start a fire. One ball starts one fire at the most.
+  hot: {
+    name: 'Heated shot',
+    fire: 0.2,          // chance that it sets light to the square of deck where it comes in over the waterline
+    leak: 2.6,
+    breach: 0.65,
+    pen: [30, 9],
+    cloth: 0.07,
+    mast: 0.3,
+    range: 1.0,
+    spread: 1.0,
+    aimHeight: [0.5, 4.2],
+    passesSails: true,
   },
   chain: {
     name: 'Chain shot',
@@ -730,7 +837,8 @@ export const HOLD = Object.freeze({
  * enemy and fight hand to hand, when she's ordered to board, and otherwise stand to
  * repel boarders (while grappled or with enemies aboard); `activeGuns` load
  * and man the guns that could bear on the enemy soon; `idleGuns` load the
- * others (and spare hands stand by them once loaded); `carpenters` mend
+ * others (and spare hands stand by them once loaded); `stokers` carry a battery's shot to its furnace, and
+ * red hot from there to its guns (`FURNACE`); `carpenters` mend
  * all that's broken in her, in the order of `CARPENTRY`; `swabbers` cut away fallen jury masts
  * (`CUT_AWAY`), and heave over any gun she's ordered over the side, which
  * comes straight after the helm wherever the duty stands (`HEAVE`);
@@ -743,7 +851,7 @@ export const HOLD = Object.freeze({
  * up the list they take all the hands that would have gone to the duties
  * below them (above the muskets, nobody fires a musket).
  */
-export const DUTIES = Object.freeze(['helm', 'firefighters', 'pumps', 'marines', 'activeGuns', 'carpenters', 'surgeon', 'idleGuns', 'oars', 'muskets', 'swabbers', 'bailers', 'idlers']);
+export const DUTIES = Object.freeze(['helm', 'firefighters', 'pumps', 'marines', 'activeGuns', 'stokers', 'carpenters', 'surgeon', 'idleGuns', 'oars', 'muskets', 'swabbers', 'bailers', 'idlers']);
 
 /** Where the idle hang about her deck, scattered from stern to stem (`DeckPlan.idlers`). */
 export const IDLERS = Object.freeze({
@@ -1027,10 +1135,14 @@ export const SIDES = ['port', 'starboard'];
 export const BOW = 'bow';
 /** Every battery a ship may have: her broadsides, then her bow guns. */
 export const BATTERIES = [...SIDES, BOW];
-/** Which way a battery's guns point, in radians from her heading: the broadsides square out of her sides, the bow guns along her keel. */
-export const facingOf = (side) => (side === 'starboard' ? Math.PI / 2 : side === 'port' ? -Math.PI / 2 : 0);
+/** Which way a battery's guns point, in radians from her heading: the broadsides square out of her sides (a bastion's, on a ship of `plan`, as its walls face), the bow guns along her keel. */
+export const facingOf = (side, plan = null) => (side === BOW ? 0 : (side === 'starboard' ? 1 : -1) * (plan?.splay ?? Math.PI / 2));
 /** How far either way of its facing a battery's guns can be trained, on a ship of `plan` (a mortar has an arc of its own). */
-export const arcOf = (side, plan = null) => (side === BOW ? (plan?.mortar ? MORTAR.arcHalf : CHASER.arcHalf) : GUNS.arcHalf);
+export const arcOf = (side, plan = null) => (plan?.fort ? FORT.arcHalf : side === BOW ? (plan?.mortar ? MORTAR.arcHalf : CHASER.arcHalf) : GUNS.arcHalf);
+/** Whether a gun loaded with `loaded` will do for the shot `want` its captain has chosen: red-hot shot and cold round shot each do for the other. */
+export const servesFor = (loaded, want) => loaded === want || (!!loaded && isRound(loaded) && isRound(want));
+/** Whether a kind of shot is a single round ball, hot or cold. */
+export const isRound = (kind) => kind === 'round' || kind === 'hot';
 /** The nearest a battery can throw its shot: on a ship of `plan`, her mortar's shortest range, else as near as you like. */
 export const nearestOf = (side, plan = null) => (side === BOW && plan?.mortar ? MORTAR.minRange : GUNS.minRange);
 /** World units a second in a knot: a frigate's top speed of 15 is about 7 knots. */

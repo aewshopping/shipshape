@@ -22,11 +22,11 @@
 // handed to the game (`orders.set`) to give, and so are her own captain and
 // the fleets (`command`).
 
-import { DUTIES, FIRE, HOLD, SURGEON, TURN_TIME, knotsOf } from './config.js';
+import { DUTIES, FIRE, FURNACE, HOLD, SURGEON, servesFor, TURN_TIME, knotsOf } from './config.js';
 import { fitness, legsOf, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome, crewByDuty, muster, outnumbered } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, LEAKS, PUMP, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, FLAME, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
+import { DISMOUNTED, LEAK, LEAKS, PUMP, WALL, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, FLAME, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -53,6 +53,7 @@ const DUTY_NAMES = {
   pumps: 'Pumps',
   marines: 'Marines',
   activeGuns: 'Active guns',
+  stokers: 'Shot carriers',
   idleGuns: 'Idle guns',
   carpenters: 'Carpenters',
   swabbers: 'Swabbers',
@@ -83,6 +84,7 @@ const REPAIR = {
   wreck: { icon: AXE, ring: '#c9d3db' },
   jury: { icon: JURY_MAST, ring: '#e0a868' },
   deck: { icon: PLANK, ring: '#c9a06a' },
+  furnace: { icon: DUTY_ICONS.stokers, ring: '#ff9a24' },
   fallen: { ring: '#ff6b5f' },
 };
 /** A modifier as the crew list shows it: ×1, ×0.75, ×1.1. */
@@ -90,9 +92,11 @@ const times = (f) => `×${Number(f.toFixed(2))}`;
 const sameOrder = (a, b) => a.length === b.length && a.every((d, i) => d === b[i]);
 /** Duties no neutral's crew are ever given: they don't fight. */
 const NO_FIGHT = ['muskets', 'marines'];
-/** The duties her crew orders list: only those she has the gear for (oars, a wheel, pumps, guns). */
+/** Duties there's no call for in a battery: nothing to bail, and no wreckage nor guns to go over the side. */
+const SHIPS_WORK = ['bailers', 'swabbers'];
+/** The duties her crew orders list: only those she has the gear for (oars, a wheel, pumps, guns, a shot furnace). */
 const shownDuties = (b) => b.duties.filter((d) => !(NO_FIGHT.includes(d) && b.crew[0]?.team === 'neutral') && (d !== 'oars' || b.plan.benches.length)
-  && (d !== 'helm' || b.plan.wheel) && (d !== 'pumps' || b.pumps.length)
+  && (d !== 'stokers' || b.plan.furnaces.length) && (!b.plan.fort || !SHIPS_WORK.includes(d)) && (d !== 'helm' || b.plan.wheel) && (d !== 'pumps' || b.pumps.length)
   && ((d !== 'activeGuns' && d !== 'idleGuns') || b.guns.length));
 /**
  * Dragging a duty up or down the list: holding it this many pixels or nearer to the list's top or bottom edge scrolls
@@ -166,7 +170,7 @@ export class DeckView {
     this.command = { can: () => null, robot: () => {}, fleets: () => null, move: () => '', dissolve: () => {}, add: () => '' };
     this.robotBtn = this.panel.querySelector('.deck-robot');
     this.fleetBtn = this.panel.querySelector('.deck-fleets');
-    const pictures = { LEAK, PUMP, FLAME, HAND, SAIL, TRUMPET };
+    const pictures = { LEAK, PUMP, WALL, FLAME, HAND, SAIL, TRUMPET, FURNACE: DUTY_ICONS.stokers };
     for (const el of this.panel.querySelectorAll('[data-pix]')) el.innerHTML = pictures[el.dataset.pix];
     this.steps = [...this.panel.querySelectorAll('.deck-step')];
     // Set by the game: turn the panel to the ship before (-1) or after (1) the one on show.
@@ -260,6 +264,7 @@ export class DeckView {
     if (!ship) return;
     if (this.ship !== ship) this.#foldAll(); // another ship's card: no list left open from the last
     this.ship = ship;
+    this.panel.classList.toggle('fort', ship.fort); // a battery has no hold, no sails and no way on it
     const cmd = this.command.can(ship);
     this.#head(cmd);
     // Her speed through the water, in knots, whichever part of the panel is open.
@@ -311,12 +316,21 @@ export class DeckView {
     const crewCls = yielding || hands <= least + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '';
     // Gone down: how many of her people are out there on a raft.
     const adrift = ship.sinking || ship.exploded ? this.adrift(ship) : 0;
-    this.#set('crew', adrift ? `${adrift} on a raft` : joined ? `${crew} of ${hands}` : `${crew}`, adrift ? 'bad' : crewCls);
+    this.#set('crew', adrift ? `${adrift} ${ship.fort ? 'got clear' : 'on a raft'}` : joined ? `${crew} of ${hands}` : `${crew}`, adrift ? 'bad' : crewCls);
     style(this.gauge.fill, 'width', pct((adrift || hands) / full));
     style(this.gauge.mark, 'left', pct(least / full));
     this.#cls(this.gauge.fill, adrift ? 'bad' : crewCls);
     this.#guns(ship);
     this.#masts(b);
+    if (ship.fort) {
+      this.#walls(b);
+      // Its furnaces: the balls in them that are red hot.
+      const fires = b.furnaces;
+      const lit = fires.filter((f) => f.working).length;
+      const hot = fires.reduce((n, f) => n + f.balls.filter((x) => x.t >= FURNACE.heat).length, 0);
+      this.#set('hotName', fires.length > 1 ? 'Shot furnaces' : 'Shot furnace', '');
+      this.#set('hot', !fires.length ? 'None' : !lit ? 'Smashed' : `${hot} red hot`, !fires.length || lit === fires.length ? '' : lit ? 'warn' : 'bad');
+    }
 
     let alert = '';
     let cls = 'bad';
@@ -328,10 +342,11 @@ export class DeckView {
       alert = '⛵ Got clear away';
       cls = 'warn';
     }
+    else if (ship.spiked) alert = '🔨 Its guns are spiked';
     else if (ship.captured) alert = '⚑ Carried by boarders';
-    else if (ship.struck) alert = '⚑ Struck her colours';
-    else if (b.blaze?.fuse != null) alert = '💥 Her magazine is going!';
-    else if (b.blaze?.alight) alert = `🔥 Afire: ${Math.max(1, Math.round(b.blaze.shares.lit * 100))}% of her deck`;
+    else if (ship.struck) alert = `⚑ Struck ${ship.fort ? 'its' : 'her'} colours`;
+    else if (b.blaze?.fuse != null) alert = `💥 ${ship.fort ? 'Its' : 'Her'} magazine is going!`;
+    else if (b.blaze?.alight) alert = `🔥 Afire: ${Math.max(1, Math.round(b.blaze.shares.lit * 100))}% of ${ship.fort ? 'it' : 'her deck'}`;
     else if (yielding) alert = `⚑ ${all.hands} against ${all.foes}: about to yield!`;
     else if (boarders) alert = `⚔️ ${boarders} boarder${boarders === 1 ? '' : 's'} on deck!`;
     else if (!b.helm.working && b.plan.wheel) alert = '☸ Helm shot away!';
@@ -374,6 +389,45 @@ export class DeckView {
     this.tank.mark.classList.toggle('hidden', !marked);
     if (marked) style(this.tank.mark, 'left', pct(mark / b.plan.hold));
     this.#flow(b);
+  }
+
+  /**
+   * A battery's walls, in place of a ship's hold: a bar for each section of the front, as they stand left to right
+   * before its guns, and at either end narrower ones for that side's, the furthest back outermost. As a mast's does with her
+   * canvas, each falls as its section is worn away, down to an empty outline once it's down. The walls drawn about the gun
+   * tiles open there too.
+   */
+  #walls(b) {
+    const box = this.values.walls;
+    if (box.children.length !== b.walls.length) {
+      box.replaceChildren(...b.walls.map((w) => {
+        const el = document.createElement('span');
+        el.innerHTML = '<i></i>';
+        el.classList.toggle('side', w.face === 'side');
+        if (b.plan.splay) {
+          // A bastion's are in their order already, and the one at its point stands a little apart from either side's.
+          el.classList.toggle('point', !w.s);
+          return el;
+        }
+        // In a row round it from the back of the left side to the back of the right.
+        el.style.order = String(w.face === 'bow' ? 0 : w.y0 < 0 ? Math.round(w.x0) - 100 : 100 - Math.round(w.x0));
+        const next = w.face === 'side' && !b.walls.some((o) => o.face === 'side' && o.x0 > w.x0); // to the front
+        if (next) el.classList.add(w.y0 < 0 ? 'left' : 'right');
+        return el;
+      }));
+    }
+    b.walls.forEach((w, k) => {
+      const el = box.children[k];
+      el.classList.toggle('worn', w.left < 0.5);
+      style(el.firstChild, 'height', pct(w.down ? 0 : w.left));
+      this.gunWalls[k]?.classList.toggle('down', w.down);
+    });
+    const down = b.walls.filter((w) => w.down).length;
+    const title = `Its walls, a section before each gun ${b.plan.splay ? 'and one at the point and at each end' : 'and two down each side'}: ${Math.round(b.wallFrac * 100)}% of it stands${down ? `, ${down} ${down === 1 ? 'section' : 'sections'} down` : ''}. Each ball it stops wears it, and one that’s down stops nothing`;
+    if (box.title !== title) {
+      box.title = title;
+      box.setAttribute('aria-label', title);
+    }
   }
 
   /**
@@ -437,7 +491,7 @@ export class DeckView {
     style(this.burn.mark, 'left', pct(b.powder ? FIRE.magazine : FIRE.gutted));
     const share = (f) => `${Math.max(1, Math.round(f * 100))}%`;
     const words = [burnt > 0 ? `${share(burnt)} charred` : '', lit > 0 ? `${share(lit)} alight` : ''].filter(Boolean).join(', ');
-    this.#set('fire', words || 'Deck sound', '');
+    this.#set('fire', words || (b.stone ? 'Stone: it won’t burn' : 'Deck sound'), '');
     const title = `Her deck: charred through (black), alight (flame) and still sound. ${b.powder
       ? `At the mark, ${Math.round(FIRE.magazine * 100)}% of it charred or alight, the fire reaches her magazine and she blows up`
       : `No powder aboard to blow up: charred to the mark, ${Math.round(FIRE.gutted * 100)}%, she burns through and fills`}`;
@@ -463,9 +517,17 @@ export class DeckView {
       this.gunPlan = b.plan;
       const per = b.plan.guns.length;
       const bows = b.guns.filter((g) => g.side === 'bow');
+      const fort = !!b.plan.fort;
       const flank = bows.some((g) => Math.abs(g.y) > 0.1) ? 1 : 0;
       const ahead = bows.some((g) => Math.abs(g.y) <= 0.1) ? 1 : 0;
-      box.style.setProperty('--cols', per + flank + ahead);
+      // (A battery's stand in one row behind its parapet, as you'd see them with the enemy at the top.)
+      box.classList.toggle('line', fort);
+      box.style.setProperty('--cols', fort ? b.guns.length : per + flank + ahead);
+      // A bastion's likewise, those of its left-hand side and then its right, a narrow column between for its point and one at either end.
+      const splay = !!b.plan.splay;
+      const each = b.plan.faceGuns.length / 2;
+      box.style.gridTemplateColumns = splay ? `8px repeat(${each}, var(--cell)) 14px repeat(${each}, var(--cell)) 8px` : '';
+      box.classList.toggle('bastion', splay);
       box.style.setProperty('--bows', flank + ahead);
       const order = [...b.guns].sort((p, q) => (p.side === q.side ? p.x - q.x : p.side === 'port' ? -1 : 1));
       this.gunTiles = order.map((g) => {
@@ -474,7 +536,10 @@ export class DeckView {
         el.className = `gun ${g.side}`;
         // Sister ships share a plan, and so these tiles: the gun tapped is the one there on the ship on show.
         el.addEventListener('click', () => this.#tapGun(this.ship?.board.guns.find((q) => q.id === g.id)));
-        if (g.side === 'bow') {
+        if (fort) {
+          el.style.gridColumn = String(!splay ? g.index + 1 : g.side === 'port' ? each - g.index + 1 : each + g.index + 3);
+          el.style.gridRow = '2';
+        } else if (g.side === 'bow') {
           const keel = Math.abs(g.y) <= 0.1;
           el.style.gridColumn = String(per + (keel ? flank : 0) + 1);
           el.style.gridRow = keel ? '1 / span 2' : g.y < 0 ? '1' : '2';
@@ -493,14 +558,27 @@ export class DeckView {
       const none = document.createElement('span');
       none.className = 'gun-none';
       none.textContent = 'No guns';
-      box.replaceChildren(hull, ...this.gunTiles.map((tile) => tile.el), ...(b.guns.length ? [] : [none]));
+      // The walls of a battery, over each of its guns and down either side of them (`#walls`).
+      this.gunWalls = !fort ? [] : b.walls.map((w, k) => {
+        const el = document.createElement('span');
+        if (splay) {
+          el.className = 'gun-wall';
+          el.style.gridColumn = String(k + 1);
+        } else if (w.face === 'side') el.className = `gun-side ${w.y0 < 0 ? 'left' : 'right'}${b.walls.some((o) => o.face === 'side' && o.x0 > w.x0) ? ' aft' : ''}`;
+        else {
+          el.className = `gun-wall${k ? '' : ' first'}${k < b.guns.length - 1 ? '' : ' last'}`;
+          el.style.gridColumn = String(k + 1);
+        }
+        return el;
+      });
+      box.replaceChildren(hull, ...this.gunWalls, ...this.gunTiles.map((tile) => tile.el), ...(b.guns.length ? [] : [none]));
     }
     const W = b.weight;
-    const what = !b.guns.length ? 'She carries no guns' : ship.plan.mortar ? 'Her mortar' : ship.bowOnly ? 'Her bow guns, port to starboard' : `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right`;
+    const what = !b.guns.length ? 'She carries no guns' : ship.fort ? 'Its guns, left to right' : ship.plan.mortar ? 'Her mortar' : ship.bowOnly ? 'Her bow guns, port to starboard' : `Her ${W.pounds}-pounders (${W.name.toLowerCase()} guns), port above, starboard below, bow to the right`;
     const edit = this.orders.can(ship) === 'edit';
-    const title = `${what}: ${ship.plan.mortar ? 'its shell' : 'the shot in each'}, or the seconds until it's loaded; a red cross is dismounted${edit ? '; tap one to heave her over the side' : ''}`;
+    const title = `${what}: ${ship.plan.mortar ? 'its shell' : 'the shot in each'}, or the seconds until it's loaded; a red cross is dismounted${edit && !ship.fort ? '; tap one to heave her over the side' : ''}`;
     if (box.title !== title) box.title = title;
-    box.classList.toggle('can', edit);
+    box.classList.toggle('can', edit && !ship.fort);
     if (this.ask.gun && (!edit || this.ask.ship !== ship || !this.#heavable(ship, this.ask.gun))) this.#asking(null);
     const mine = !!this.orders.can(ship);
     const marked = mine ? new Set(ship.orders.heave) : new Set();
@@ -529,7 +607,7 @@ export class DeckView {
         state = 'lost';
         kind = '';
         f = 0;
-      } else if (!g.loaded || (mine && g.loaded !== want)) {
+      } else if (!g.loaded || (mine && !servesFor(g.loaded, want))) {
         state = g.loaded ? 'swap' : 'empty';
         kind = g.loaded || (mine ? want : '');
         f = g.progress;
@@ -562,7 +640,7 @@ export class DeckView {
 
   /** May her captain still order `g` over the side: not gone, nor going already? */
   #heavable(ship, g) {
-    return ship.board.guns.includes(g) && !g.over && !g.heave;
+    return !ship.fort && ship.board.guns.includes(g) && !g.over && !g.heave;
   }
 
   /**
@@ -658,6 +736,7 @@ export class DeckView {
     for (const p of b.pumps) {
       if (!p.working) work.push({ key: `p${p.id}`, kind: 'pump', what: pumpName(b, p), done: 'rebuilt', frac: p.repair, ...handsOn(p) });
     }
+    for (const f of b.furnaces) if (!f.working) work.push({ key: `furnace${f.id}`, kind: 'furnace', what: 'Shot furnace', done: 'rebuilt', frac: f.repair, ...handsOn(f) });
     if (b.plan.wheel && !b.helm.working) work.push({ key: 'helm', kind: 'helm', what: 'Helm', done: 'mended', frac: b.helm.repair, ...handsOn(b.helm) });
     for (const m of b.masts) {
       if (!m.up && !m.jury) work.push({ key: `j${m.id}`, kind: 'jury', what: `Jury ${(m.name ?? 'mast').toLowerCase()}`, done: 'stepped', frac: m.raising, ...handsOn(m) });
@@ -673,7 +752,7 @@ export class DeckView {
       const pace = at.reduce((k, c) => k + fitness(c), 0);
       const part = worn.reduce((k, c) => k + c.mend, 0);
       const rest = worn.reduce((k, c) => k + c.char, 0);
-      work.push({ key: 'deck', kind: 'deck', what: `Burnt deck, ${Math.max(1, Math.round((worn.length / F.deck.length) * 100))}%`, done: 'relaid', frac: part / (part + rest), at: at.length, coming: menders.length - at.length, left: pace ? (rest * FIRE.mend) / pace : Infinity });
+      work.push({ key: 'deck', kind: 'deck', what: `Burnt deck, ${Math.max(1, Math.round((worn.length / F.timber) * 100))}%`, done: 'relaid', frac: part / (part + rest), at: at.length, coming: menders.length - at.length, left: pace ? (rest * FIRE.mend) / pace : Infinity });
     }
     for (const d of b.onDeck()) {
       if (d.alive || d.gone || d.crossing || d.prisoner || d.raft || (d.care?.drag ?? b.pastSaving(d))) continue;

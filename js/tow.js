@@ -254,7 +254,7 @@ export class Tow {
   /** Hands with spars at both rails keep the hulls from meeting; a ship too fast for them bumps, and does no harm. */
   #fend(dt) {
     const { a, b } = this;
-    const near = (a.plan.length + b.plan.length) / 2 + TOW.fend;
+    const near = (a.plan.long + b.plan.long) / 2 + TOW.fend;
     if (Math.hypot(a.x - b.x, a.y - b.y) > near) return;
     const g = hullGap(a, b);
     if (g.dist >= TOW.fend) return;

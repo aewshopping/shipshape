@@ -30,7 +30,7 @@ server.listen(0, '127.0.0.1', async () => {
   const browser = await chromium.launch();
   try {
     const tab = await browser.newPage({ viewport: { width: +width, height: 900 } });
-    tab.on('pageerror', (e) => { failed = true; console.error(`The page failed: ${e.message}`); });
+    tab.on('pageerror', (e) => { failed = true; console.error(`The page failed: ${e.stack || e.message}`); tab.close().catch(() => {}); });
     await tab.goto(`http://127.0.0.1:${server.address().port}/lab/${page}`);
     await tab.waitForFunction(() => document.body.dataset.ready, null, { timeout: 90000 });
     for (const [k, v] of Object.entries(await tab.evaluate(() => ({ ...document.body.dataset })))) {

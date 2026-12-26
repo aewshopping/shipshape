@@ -3,6 +3,9 @@
 For an agent adding a new class of ship, or changing one. Everything here is built and in the game. Read `CLAUDE.md`
 first (the ground rules, and its notes on the shipyard, the painter and batteries), then this.
 
+**Building a gun battery?** It's coded as a ship that never moves, but it has a guide of its own: begin with
+`GUIDES/battery-types.md`, which says which parts of this one it needs.
+
 1. How a ship is made, and which file decides what
 2. What to settle with the owner first, and which kind of job yours is
 3. Building her, step by step

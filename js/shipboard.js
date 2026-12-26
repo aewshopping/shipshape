@@ -28,8 +28,9 @@
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, CARPENTRY, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE, MORTAR } from './config.js';
+import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, CARPENTRY, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE, MORTAR, FURNACE, FORT, isRound, servesFor } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
+import { behind } from './fortPlan.js';
 import { Blaze, STUCK, damped, kindled } from './fire.js';
 import { rand, gauss, clamp01, lerp } from './util.js';
 
@@ -54,7 +55,7 @@ const CROSS_DECK = 5;
 /** Jobs that keep a man at one exact place (a gun, a pump, the wheel...): others step aside for him. */
 /** The post of the hand told off to throw a tow line, at the same work as the grapplers but none of them (`Combat.#heaveLine`). */
 export const TOW_HAND = 'tow';
-const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'rower', 'helm', 'grapple', 'surgeon', 'swabber', 'bailer', 'firefighter']);
+const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'rower', 'helm', 'grapple', 'surgeon', 'swabber', 'bailer', 'firefighter', 'stoker']);
 
 let holeId = 1;
 
@@ -92,6 +93,7 @@ export function fitness(c) {
 export function workLeft(target, pace) {
   if (!(pace > 0)) return Infinity;
   if (target.isDeck) return (target.char * FIRE.mend) / pace;
+  if (target.isFurnace) return ((1 - target.repair) * FURNACE.repair) / pace;
   if (target.isPump) return ((1 - target.repair) * HOLD.pumpRepair) / pace;
   if (target.isHelm) return ((1 - target.repair) * HELM.repair) / pace;
   if (target.raiseWork && !target.up && !target.jury) return ((1 - target.raising) * target.raiseWork) / pace;
@@ -146,6 +148,7 @@ export class Shipboard {
     /** The weight of her guns (`GUN_WEIGHTS`): the hands at each, how long it loads and the hole its ball opens. */
     this.gunWeight = GUN_WEIGHTS[gunWeight] ? gunWeight : 'medium';
     this.weight = GUN_WEIGHTS[this.gunWeight];
+    if (plan.fort) this.weight = { ...this.weight, crew: FORT.gunCrew };
     this.water = 0;
 
     this.guns = [];
@@ -172,8 +175,15 @@ export class Shipboard {
     // Her bow guns, firing ahead, each its own weight, worked from just abaft it.
     plan.bowGuns.forEach(({ x, y, weight }, index) => {
       this.guns.push({
-        id: this.guns.length, side: BOW, index, x, y, stationY: y, w: GUN_WEIGHTS[weight],
+        id: this.guns.length, side: BOW, index, x, y, stationY: y, w: plan.fort ? this.weight : GUN_WEIGHTS[weight],
         working: true, loaded: ammo[BOW], progress: 0, crewHere: 0, hands: 0, firedAge: Infinity, heave: null, over: false,
+      });
+    });
+    // A bastion's, half along each wall, each facing out over its own (`a`, off its bow), counted from the point.
+    plan.faceGuns.forEach(({ side, x, y, a }, k) => {
+      this.guns.push({
+        id: this.guns.length, side, index: k % (plan.faceGuns.length / 2), x, y, stationY: y, a, w: this.weight,
+        working: true, loaded: ammo[side], progress: 0, crewHere: 0, hands: 0, firedAge: Infinity, heave: null, over: false,
       });
     });
     /** Her batteries: her broadsides, and her bow guns if she has any. */
@@ -185,6 +195,11 @@ export class Shipboard {
     // (`jury`): `raising` is how far they've got, and `raiseWork` the man-seconds it takes. Brought down again, it
     // hangs there until her swabbers cut it away (`cut`): `cutting` is how far they've got, and `cutWork` the
     // man-seconds it takes. Both are more for a bigger mast of hers.
+    /** A battery's shot furnaces, if it has any: `at`, its place in the plan; `balls` heating in it (`t`, seconds each), full to begin with and half of them hot, for it was lit before the enemy came up; `repair`, progress (0-1) at building it up again. */
+    this.furnaces = plan.furnaces.map((at, id) => ({ id, at, x: at.x, y: at.y, working: true, repair: 0, isFurnace: true,
+      balls: Array.from({ length: at.holds }, (_, i) => ({ t: FURNACE.heat * (i % 2 ? 0.6 : 1) })) }));
+    /** The sections of a battery's walls (`FORT.strength`): how much of each is left (1 to 0), none once it's `down`. */
+    this.walls = plan.fort ? plan.sections.map((s, id) => ({ id, ...s, left: 1, down: false })) : [];
     this.masts = plan.masts.map((m, id) => ({ ...m, id, y: 0, up: true, hp: 1, cloth: 1, fallSide: 0,
       jury: false, raising: 0, raiseWork: JURY.work * m.area * plan.masts.length,
       cut: false, cutting: 0, cutWork: CUT_AWAY.work * m.area * plan.masts.length,
@@ -275,6 +290,11 @@ export class Shipboard {
     let n = 0;
     for (const c of this.crew) if (c.alive && !c.prisoner && !c.raft) n++;
     return n;
+  }
+
+  /** Whether it's a battery built of stone: nothing in it burns, and no ball breaks it. */
+  get stone() {
+    return this.plan.wall === 'stone';
   }
 
   /** Whether her captain in command may go over to an enemy: never, but from a rowing boat with nobody else left in the fight. */
@@ -393,9 +413,14 @@ export class Shipboard {
     return this.guns.filter((g) => g.side === side && g.working);
   }
 
+  /** Whether gun `g` is loaded, with her side's chosen shot (red-hot and cold round shot each serve for the other). */
+  ready(g) {
+    return servesFor(g.loaded, this.ammo[g.side]);
+  }
+
   /** Guns on `side` loaded with that side's chosen shot. */
   readyGuns(side) {
-    return this.sideGuns(side).filter((g) => g.loaded === this.ammo[side]);
+    return this.sideGuns(side).filter((g) => this.ready(g));
   }
 
   /** Loaded guns on `side` with at least one man standing at them: the ones that can fire now. */
@@ -434,7 +459,7 @@ export class Shipboard {
     let n = 0;
     const bailFirst = this.duties.indexOf('bailers') < this.duties.indexOf('activeGuns');
     for (const c of this.crew) {
-      if (c.alive && !(bailFirst && c.job === 'bailer') && !c.aboard && !c.prisoner && !c.raft && c.job !== 'pump' && c.job !== 'carpenter' && c.job !== 'helm' && c.job !== 'grapple' && c.job !== 'swabber') n++;
+      if (c.alive && !(bailFirst && c.job === 'bailer') && !c.aboard && !c.prisoner && !c.raft && c.job !== 'pump' && c.job !== 'carpenter' && c.job !== 'helm' && c.job !== 'grapple' && c.job !== 'swabber' && c.job !== 'stoker') n++;
     }
     return n;
   }
@@ -465,7 +490,7 @@ export class Shipboard {
     }
     if (n === 0) walk = CROSS_DECK;
     const rate = n === 0 ? 1 : this.#loadRate(n, g) * (fit / n);
-    const loading = g.loaded === this.ammo[g.side] ? 0 : ((1 - g.progress) * this.#loadTime(g)) / rate;
+    const loading = this.ready(g) ? 0 : ((1 - g.progress) * this.#loadTime(g)) / rate;
     return { t: walk + loading, n };
   }
 
@@ -476,7 +501,7 @@ export class Shipboard {
    */
   loadLeft(g) {
     if (!g.working) return Infinity;
-    if (g.loaded === this.ammo[g.side]) return 0;
+    if (this.ready(g)) return 0;
     const { t, n } = this.#gunTime(g);
     return n ? t : Infinity;
   }
@@ -531,7 +556,7 @@ export class Shipboard {
     const all = this.sideGuns(side);
     if (!all.length) return 0;
     let f = 0;
-    for (const g of all) f += g.loaded === this.ammo[side] ? 1 : g.progress;
+    for (const g of all) f += this.ready(g) ? 1 : g.progress;
     return f / all.length;
   }
 
@@ -560,6 +585,7 @@ export class Shipboard {
    * to run it out. A gun already going, or gone, is left as it is.
    */
   heaveOver(ids) {
+    if (this.plan.fort) return; // a battery's guns stay where they were built
     for (const id of ids) {
       const g = this.guns[id];
       if (!g || g.over || g.heave) continue;
@@ -609,11 +635,61 @@ export class Shipboard {
    * `from` is where the gun that fired it stands, in this ship's frame.
    */
   shotHit({ by = null, ...shot }) {
+    const { plan } = this;
+    if (plan.fort) {
+      // A battery's walls stop what strikes them, and there's no waterline under them to hole.
+      const { lx, ly, dx, dy } = shot;
+      const at = plan.entry(lx - dx * 60, ly - dy * 60, dx, dy);
+      const met = this.wallMet(at.x, at.y, dx, dy);
+      const blow = met ? FORT.wears[shot.ammo] * (shot.bore ?? 1) * (rangeMult(shot.rangeFrac ?? 0.5) / GUNS.closeMult) : 0;
+      const breached = met && this.#wear(this.walls[met.k], blow) ? met.k : null;
+      if (met && Math.random() >= blow * FORT.through[plan.wall]) return this.#walled(shot, met, breached);
+      const res = this.#blamed(by, () => this.#shot({ ...shot, lx: at.x, ly: at.y, h: Infinity, clean: !met }));
+      if (breached !== null) res.breached = breached;
+      return res;
+    }
     return this.#blamed(by, () => this.#shot(shot));
   }
 
+  /** The wall of a battery, as they stand now, that a shot along (dx, dy) coming over the edge of it at (x, y) runs into, if any (`FortPlan.wallMet`). */
+  wallMet(x, y, dx, dy) {
+    return this.plan.wallMet(x, y, dx, dy, (k) => this.walls[k].down);
+  }
+
+  /** How much of a volley from far off along (dx, dy) gets in past a battery's walls as they stand, 0 to 1: kept, to the nearest few degrees, till a section comes down. */
+  letsIn(dx, dy) {
+    const down = this.walls.filter((w) => w.down).length;
+    if (this.openings?.down !== down) this.openings = { down, by: [] };
+    const k = (Math.round((Math.atan2(dy, dx) * 36) / Math.PI) + 72) % 72;
+    const a = (k * Math.PI) / 36;
+    return this.openings.by[k] ??= this.plan.letsIn(Math.cos(a), Math.sin(a), (i) => this.walls[i].down, FORT.through[this.plan.wall]);
+  }
+
+  /** How much of a battery's walls still stands, 0 to 1. */
+  get wallFrac() {
+    return this.walls.reduce((sum, s) => sum + s.left, 0) / (this.walls.length || 1);
+  }
+
+  /** Wear section `s` of a battery's walls by `blows` medium round shot from close aboard: whether that brings it down. */
+  #wear(s, blows) {
+    if (s.down) return false;
+    s.left = Math.max(0, s.left - blows / (FORT.strength[this.plan.wall] * (s.face === 'side' ? FORT.sideStrength : 1) * (s.stout ?? 1)));
+    s.down = s.left < 1e-6;
+    return s.down;
+  }
+
+  /** A ball stopped by a battery's wall at `p`: it leaves its mark there. `breached`, the section it brought down, if it did. */
+  #walled({ dx, dy, from, ammo }, p, breached) {
+    if (ammo !== 'grape') {
+      this.#addHole(p.x, p.y, 0, false, dx, dy, true);
+      const start = from ?? { x: p.x - dx * TRACE_BACK, y: p.y - dy * TRACE_BACK };
+      this.traces.push({ x0: start.x, y0: start.y, x1: p.x, y1: p.y, age: 0, below: false });
+    }
+    return { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, helmLost: false, mastsDown: [], walled: true, breached };
+  }
+
   /** The ball's work on her (`shotHit`). */
-  #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null, bore = 1, hit = 1 }) {
+  #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null, bore = 1, hit = 1, clean = false }) {
     const kind = AMMO[ammo];
     const mult = rangeMult(rangeFrac);
     const res = { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, helmLost: false, mastsDown: [] };
@@ -659,8 +735,8 @@ export class Shipboard {
       this.traces.push({ x0: start.x, y0: start.y, x1: entry.x, y1: entry.y, age: 0, below: true });
       return res;
     }
-    // Above the waterline: a shot hole, then carnage along its path.
-    this.#addHole(entry.x, entry.y, 0, false, dx, dy);
+    // Above the waterline: a shot hole, then carnage along its path. (`clean`: it came into a battery touching nothing.)
+    if (!clean) this.#addHole(entry.x, entry.y, 0, false, dx, dy);
     const pen = lerp(kind.pen[0], kind.pen[1], clamp01(rangeFrac)) * rand(0.8, 1.2);
     const a = { x: entry.x, y: entry.y };
     const b = { x: entry.x + dx * pen, y: entry.y + dy * pen };
@@ -670,6 +746,9 @@ export class Shipboard {
     res.gunsLost = this.#dismountAlong(a, b, SHOT.gunRadius, SHOT.gunChance * hit);
     res.pumpsLost = this.#wreckPumpsAlong(a, b, SHOT.pumpRadius, SHOT.pumpChance);
     res.helmLost = this.#wreckHelmAlong(a, b, HELM.radius, HELM.chance);
+    if (this.#wreckFurnaceAlong(a, b, FURNACE.radius, FURNACE.chance)) res.furnaceLost = true;
+    // Red hot, it may set light to her where it came in.
+    if (kind.fire && Math.random() < kind.fire && this.ignite(entry.x, entry.y)) res.fires = 1;
     // A ball down the centreline can strike the foot of a mast.
     for (const m of this.masts) {
       if (m.up && segDist(m, a, b) < RIG.mastRadius) {
@@ -740,6 +819,7 @@ export class Shipboard {
       res.gunsLost = this.#dismountAlong(p, p, MORTAR.smash, MORTAR.smashChance);
       res.pumpsLost = this.#wreckPumpsAlong(p, p, MORTAR.smash, MORTAR.smashChance);
       res.helmLost = this.#wreckHelmAlong(p, p, MORTAR.smash, MORTAR.smashChance);
+      if (this.#wreckFurnaceAlong(p, p, MORTAR.smash, MORTAR.smashChance)) res.furnaceLost = true;
       for (const m of this.masts) {
         const d = Math.hypot(m.x - p.x, p.y);
         if (!m.up || d > MORTAR.splinters * blast) continue;
@@ -749,6 +829,9 @@ export class Shipboard {
         if (d < MORTAR.smash) m.hp -= MORTAR.mast * rand(0.6, 1.4);
         if (m.hp <= 0) res.mastsDown.push(this.#fell(m, p.y >= 0 ? -1 : 1, res));
       }
+      // Bursting on or close behind a wall of a battery, it shakes it.
+      const s = this.plan.fort ? this.walls[this.plan.sectionBy(lx, ly, 1.5)] : null;
+      if (s && this.#wear(s, FORT.wears.shell * blast)) res.breached = s.id;
       const reach = MORTAR.fire * blast;
       const burst = this.deckSquares().filter((c) => Math.hypot(c.x - p.x, c.y - p.y) < reach);
       for (const c of burst) {
@@ -760,6 +843,7 @@ export class Shipboard {
 
   /** Rammed at local (lx, ly). severity 1 = a full-speed blow square into the side. */
   rammed(lx, ly, severity) {
+    if (this.plan.fort) return { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, helmLost: false, mastsDown: [] }; // it doesn't feel it
     const p = this.#clampToHull(lx, ly);
     const res = { leak: HOLD.ramLeak * severity, killed: 0, gunsLost: 0, mastsDown: [] };
     if (res.leak > 0.05) this.#addHole(p.x, p.y, res.leak, true);
@@ -780,6 +864,10 @@ export class Shipboard {
    */
   musketHit({ ox, oy, dx, dy, dist, level = true, by = null }) {
     const end = dist + 4;
+    if (this.plan.fort && !(by && this.onDeck().includes(by))) {
+      const at = this.plan.entry(ox, oy, dx, dy);
+      if (at.face !== 'deck' && this.wallMet(at.x, at.y, dx, dy)) level = false; // into the wall
+    }
     let hit = null;
     let ht = Infinity;
     const a = { x: ox, y: oy };
@@ -841,6 +929,7 @@ export class Shipboard {
 
   /** Damage to the rammer's own bow, or to either ship in a scrape. */
   stove(lx, ly, leak) {
+    if (this.plan.fort) leak = 0;
     const p = this.#clampToHull(lx, ly);
     if (leak > 0.05) this.#addHole(p.x, p.y, leak, true);
     return { leak, killed: 0, gunsLost: 0, pumpsLost: 0, mastsDown: [] };
@@ -863,9 +952,9 @@ export class Shipboard {
     const ty = t.y + (c.nudge?.y ?? 0);
     // A man on a wooden leg stumps along behind; and on charred deck they all tread with care.
     c.careful = !!deck.blaze && !c.crossing && deck.blaze.cellAt(c.x, c.y).burnt;
-    const step = CREW.runSpeed * (c.careful ? FIRE.careful : c.job === 'firefighter' ? FIRE.run : 1) * fitness(c) * dt;
+    const step = CREW.runSpeed * (c.careful ? FIRE.careful : c.job === 'firefighter' ? FIRE.run : c.job === 'flee' ? FORT.run / CREW.runSpeed : 1) * fitness(c) * dt;
     // Up or down between her decks, by a ladder; and round any fire aboard, and what it has burnt through.
-    const via = c.crossing ? null : deck.blaze ? deck.blaze.via(c, tx, ty, c.job === 'firefighter') : deck.plan.viaLadder(c.x, c.y, tx, ty);
+    const via = c.crossing ? null : deck.blaze ? deck.blaze.via(c, tx, ty, c.job === 'firefighter' || c.job === 'flee') : deck.plan.viaLadder(c.x, c.y, tx, ty);
     if (via === STUCK) {
       c.atPost = false;
       return null;
@@ -948,6 +1037,7 @@ export class Shipboard {
       // Prisoners and men adrift do nothing; a man fighting hand to hand stands his ground.
       if (!c.alive || c.prisoner || c.raft || c.fight || c.crossing) continue;
       if (c.job === 'firefighter' && c.task) this.#bucket(c);
+      if (c.job === 'stoker' && c.task) this.#carry(c);
       const t = this.#walk(c, dt);
       if (!t) continue;
       if (c.aboard || c.job === 'board' || c.job === 'grapple' || c.job === 'transfer') continue; // fighting, holding the irons, or waiting at the rail to cross
@@ -963,13 +1053,11 @@ export class Shipboard {
     // the pace of its men together: a whole man and one on a wooden leg load
     // her at seven eighths of the speed of two whole men.
     for (const g of this.guns) {
-      if (!g.working || g.loaded === this.ammo[g.side] || g.crewHere < 1) continue;
+      if (!g.working || this.ready(g) || g.crewHere < 1) continue;
       g.progress += (dt * this.#loadRate(g.crewHere, g) * (g.hands / g.crewHere)) / this.#loadTime(g);
-      if (g.progress >= 1) {
-        g.loaded = this.ammo[g.side];
-        g.progress = 0;
-      }
+      if (g.progress >= 1) this.#shotHome(g, dt);
     }
+    for (const f of this.furnaces) if (f.working) for (const b of f.balls) b.t += dt;
 
     this.water = Math.max(0, Math.min(this.plan.hold, this.water + (this.inflow - this.pumping) * dt));
     if (this.opened) this.water = Math.min(this.plan.hold, this.water + (this.plan.hold / SCUTTLE.fill) * dt);
@@ -981,6 +1069,95 @@ export class Shipboard {
         if (list[i].age > 4) list.splice(i, 1);
       }
     }
+  }
+
+  /**
+   * Gun `g`'s powder is rammed home, and her shot after it: a red-hot ball if she's ordered it and a carrier has brought
+   * her one (most often he's been standing by with it). If one's still on its way her crew wait a moment for it (`FURNACE.patience`), then load a cold one.
+   */
+  #shotHome(g, dt) {
+    const want = this.ammo[g.side];
+    if (want === 'hot' && !g.hot) {
+      const coming = this.crew.some((c) => c.alive && c.job === 'stoker' && c.shot === 'hot' && c.gun === g);
+      g.progress = 1;
+      g.waited = (g.waited ?? 0) + dt;
+      if (coming && g.waited < FURNACE.patience) return;
+    }
+    g.loaded = isRound(want) ? (g.hot ? 'hot' : 'round') : want;
+    g.progress = 0;
+    g.waited = 0;
+    g.hot = false;
+  }
+
+  /** The guns furnace `f` heats shot for: those it lies nearest of any that's working, so one wrecked leaves its guns to the other. */
+  #servedBy(f) {
+    const fires = this.furnaces.filter((o) => o.working);
+    const off = (o, g) => Math.abs(g.y - o.at.draw.y);
+    return this.guns.filter((g) => g.working && fires.reduce((p, o) => (off(o, g) < off(p, g) - 1e-6 ? o : p), fires[0]) === f);
+  }
+
+  /** Where the `k`th carrier to furnace `f` waits with nothing to do, along the front of it. */
+  #waitBy(f, k) {
+    const { load, dir, waits } = f.at;
+    if (waits) return this.plan.spot(waits[k % waits.length].x, waits[k % waits.length].y, 0.5);
+    return { x: load.x + 1.1, y: load.y + dir * 0.9 * k };
+  }
+
+  /**
+   * Where a carrier goes next (his task's x, y), by what he has in his tongs (`c.shot`): with a red-hot ball to the gun
+   * he's to bring it to (`c.gun`), and he stands by it there till it has fired and wants it; with a cold one to his
+   * furnace. Empty-handed, he draws a hot one if a gun being loaded has none coming; else, while there's room in the
+   * furnace, he fetches another from the pile; and that full, he takes a hot one to stand by a gun that has nobody
+   * by it. The fire comes before standing by, or a few hands would all be stood at the guns and the next balls stay cold.
+   */
+  #carry(c) {
+    const f = c.task.target;
+    const { pile, load, draw } = f.at;
+    const mates = this.crew.filter((o) => o !== c && o.alive && o.job === 'stoker');
+    const go = (p, end) => {
+      if (c.bound !== end) Object.assign(c, { bound: end, held: 0 });
+      Object.assign(c.task, { x: p.x, y: p.y });
+    };
+    if (c.gun && !c.gun.working) c.gun = null;
+    const ours = mates.filter((o) => o.task?.target === f);
+    const hot = f.balls.filter((b) => b.t >= FURNACE.heat).length;
+    const spare = c.shot === 'hot' || hot > ours.filter((o) => o.gun && !o.shot).length;
+    const room = f.balls.length + ours.filter((o) => o.shot === 'cold' || o.bound === 'pile').length < f.at.holds;
+    if (!c.gun && c.shot !== 'cold' && spare) {
+      const urgent = (g) => !g.loaded && !g.hot;
+      // Of those being loaded, the gun with the longest still to go, so he's there in time; of the rest, the furthest off.
+      c.gun = this.#servedBy(f).filter((g) => this.ammo[g.side] === 'hot' && (urgent(g) || !room || c.shot) && !mates.some((o) => o.gun === g))
+        .sort((p, q) => urgent(q) - urgent(p) || (urgent(p) ? p.progress - q.progress : Math.abs(q.y - draw.y) - Math.abs(p.y - draw.y)))[0] ?? null;
+    }
+    if (c.shot === 'hot' && c.gun) return go(behind(c.gun, 3, c.gun.a ? -1.4 * Math.sign(c.gun.a) : -1.4), 'gun'); // behind her crew
+    if (c.shot === 'cold') return go(load, 'load');
+    if (!c.shot && c.gun) return go(draw, 'draw');
+    if (!c.shot && room) return go(pile.stand, 'pile');
+    return go(this.#waitBy(f, c.task.k), 'wait');
+  }
+
+  /** A carrier where he was bound: he takes up his ball, or puts it down, `work` seconds of it done. */
+  #handleShot(c, work) {
+    c.held = (c.held ?? 0) + work;
+    // By a gun still loaded, or with its next ball already brought, he stands and waits.
+    if (c.bound === 'gun' && (c.gun?.loaded || c.gun?.hot)) c.held = 0;
+    if (c.bound === 'wait' || c.held < FURNACE.lift) return;
+    c.held = 0;
+    const f = c.task.target;
+    if (c.bound === 'pile') c.shot = 'cold';
+    else if (c.bound === 'load') {
+      if (f.balls.length < f.at.holds) f.balls.push({ t: 0 });
+      c.shot = null;
+    } else if (c.bound === 'draw') {
+      const i = f.balls.findIndex((b) => b.t >= FURNACE.heat);
+      if (i < 0) return;
+      f.balls.splice(i, 1);
+      c.shot = 'hot';
+    } else if (c.bound === 'gun' && c.gun) {
+      c.gun.hot = true;
+      c.shot = c.gun = null;
+    }
+    c.bound = null;
   }
 
   /**
@@ -1074,6 +1251,12 @@ export class Shipboard {
           }
           break;
         }
+        if (t.target.isFurnace) {
+          const f = t.target;
+          f.repair += (dt * pace) / FURNACE.repair;
+          if (f.repair >= 1) Object.assign(f, { working: true, repair: 0 });
+          break;
+        }
         if (t.target.isPump) {
           // Rebuilding a wrecked pump.
           const p = t.target;
@@ -1113,6 +1296,9 @@ export class Shipboard {
       case 'bailer':
         this.bailers += pace;
         break;
+      case 'stoker':
+        this.#handleShot(c, dt * pace);
+        break;
       default:
         break;
     }
@@ -1137,6 +1323,15 @@ export class Shipboard {
     // enemy, been taken or are fighting hand to hand aren't to be had. Men told
     // off to cross to another ship are hers no longer, to be had for anything else.
     const alive = this.crew.filter((c) => c.alive && !c.aboard && !c.prisoner && !c.raft && !c.fight && !c.crossing && !c.transfer);
+    // A battery about to be blown up: every man of them makes for the open back of it, and out (`#runClear` in boarding.js).
+    if (this.fleeing) {
+      for (const c of alive) {
+        c.task = slot(`fl${c.id}`, 'flee', this.plan.lines.stern + 0.3, c.y, null, 'transfer');
+        c.job = 'flee';
+        c.goal = c.shot = c.gun = c.bound = null;
+      }
+      return;
+    }
     // Posts held by men fighting hand to hand on her deck: they keep them, and
     // nobody else is sent to them.
     const held = new Set();
@@ -1279,6 +1474,22 @@ export class Shipboard {
       }
     }
 
+    // Carriers for a battery firing heated shot: to the furnace with it, and red hot to the guns (`#carry` sends each
+    // on his way). And a furnace wrecked, a carpenter to build it up again.
+    for (const f of this.furnaces) {
+      const { load } = f.at;
+      if (!f.working) {
+        if (footing(f)) add(carpentry('pumps'), slot(`fr${f.id}`, 'carpenter', load.x, load.y, f, 'carpenters'));
+      } else if (!struck && this.batteries.some((side) => this.ammo[side] === 'hot')) {
+        // With two furnaces, hands are told off to each in turn, so a few are shared between them.
+        const n = Math.round(FURNACE.crew * this.#servedBy(f).filter((g) => this.ammo[g.side] === 'hot').length);
+        for (let k = 0; k < n; k++) {
+          const by = this.#waitBy(f, k);
+          add(rank('stokers') + (k * this.furnaces.length + f.id) * 1e-3, Object.assign(slot(`st${f.id}.${k}`, 'stoker', by.x, by.y, f, 'stokers'), { k }));
+        }
+      }
+    }
+
     // Guns: the active guns, those that could bear on the enemy soon, are
     // manned (loaded ones first) and loaded; the idle ones are loaded, and
     // once loaded are manned only by spare hands: after all the other gun
@@ -1289,7 +1500,7 @@ export class Shipboard {
     const lead = active?.lead ?? facing;
     for (const g of this.guns) {
       if (!g.working || struck) continue; // her colours struck, nobody serves a gun
-      const needs = g.loaded !== this.ammo[g.side];
+      const needs = !this.ready(g);
       const live = active ? active[g.side] : !facing || g.side === facing;
       const duty = live ? 'activeGuns' : 'idleGuns';
       const after = lead && g.side !== lead ? 0.2 : 0;
@@ -1304,6 +1515,9 @@ export class Shipboard {
         if (g.w.blast) {
           const a = Math.PI + spread * 0.75;
           slots.push(slot(`g${g.id}.${k}`, job, g.x + Math.cos(a) * 2.1, g.y + Math.sin(a) * 2.1, g, duty));
+        } else if (g.a) {
+          const p = behind(g, 1.7, spread * 0.9);
+          slots.push(slot(`g${g.id}.${k}`, job, p.x, p.y, g, duty));
         } else if (g.side === BOW) slots.push(slot(`g${g.id}.${k}`, job, g.x - 1.7, g.stationY + spread * 0.9, g, duty));
         else slots.push(slot(`g${g.id}.${k}`, job, g.x + spread * 1.1, g.stationY, g, duty));
       }
@@ -1456,6 +1670,7 @@ export class Shipboard {
     for (const c of alive) {
       const t = c.task && byKey.get(c.task.key);
       if (t && !filled.has(t.key) && fits(c, t)) {
+        if (t.job === 'stoker') Object.assign(t, { x: c.task.x, y: c.task.y }); // on with what he was about
         c.task = t;
         c.job = t.job;
         filled.add(t.key);
@@ -1470,7 +1685,7 @@ export class Shipboard {
       let best = -1;
       let bd = Infinity;
       free.forEach((c, i) => {
-        if ((c === this.captain && t.job === 'board' && !this.captainGoes) || !fits(c, t)) return;
+        if ((c === this.captain && ((t.job === 'board' && !this.captainGoes) || (t.job === 'stoker' && free.length > 1))) || !fits(c, t)) return;
         const d = (c.x - t.x) ** 2 + (c.y - t.y) ** 2;
         if (d < bd) { bd = d; best = i; }
       });
@@ -1508,6 +1723,8 @@ export class Shipboard {
       c.job = 'idle';
     });
     for (const c of alive) if (c.job !== 'board') c.goal = null;
+    // A carrier called away to something else lets fall what he had in his ladle.
+    if (this.furnaces.length) for (const c of this.crew) if ((c.shot || c.gun) && (!c.alive || c.job !== 'stoker')) c.shot = c.gun = c.bound = null;
   }
 
   // ---------------------------------------------------------------- fire
@@ -1519,7 +1736,7 @@ export class Shipboard {
 
   /** Set light to her deck at (x, y), if it will burn. Returns whether it took. */
   ignite(x, y) {
-    if (this.awash) return false;
+    if (this.awash || this.stone) return false;
     this.blaze ??= new Blaze(this.plan);
     if (!this.blaze.alight) this.assignTimer = 0; // the alarm: her people are told off to it at once
     return this.blaze.light(this.blaze.cellAt(x, y));
@@ -1533,12 +1750,14 @@ export class Shipboard {
    */
   setAlight(squares = 0) {
     if (this.awash) return; // settled, she won't burn
+    if (!this.condemned) this.firedFor = 0; // ordered again, she's as far gone as she was
     this.fired = true;
-    this.firedFor = 0;
+    if (this.plan.fort) this.assignTimer = 0; // they drop everything and run
     this.duties = [...this.duties.filter((d) => d !== 'firefighters'), 'firefighters'];
     const F = (this.blaze ??= new Blaze(this.plan));
+    if (this.plan.fort) return; // only the train of powder down to its magazine is lit, till its people are out of it (`#feed`)
     this.kindling = squares;
-    this.#kindle(squares || Math.round(F.deck.length * FIRE.set));
+    this.#kindle(squares || Math.round(F.timber * FIRE.set));
   }
 
   /** Her people set light to `left` more squares of her deck, in blocks of two by two, mostly amidships. */
@@ -1547,7 +1766,7 @@ export class Shipboard {
     const mid = (this.plan.lines.stern + this.plan.lines.stem) / 2;
     const spread = FIRE.amidships * this.plan.length;
     // Drawn by lot, the squares nearer her middle with the more tickets.
-    const lots = F.deck.filter((c) => !c.lit && !c.burnt && c.damp <= 0)
+    const lots = F.deck.filter((c) => !c.earth && !c.lit && !c.burnt && c.damp <= 0)
       .map((c) => [-Math.log(1 - Math.random()) * Math.exp(((c.x - mid) / spread) ** 2 / 2), c]).sort((p, q) => p[0] - q[0]);
     for (const [, c] of lots) {
       for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
@@ -1564,14 +1783,27 @@ export class Shipboard {
    */
   #feed() {
     const F = this.blaze;
+    if (this.plan.fort) {
+      // The last man out of a wooden battery leaves it burning behind him.
+      if (!this.stone && !F.alight && F.fuse === null && !this.onDeck().some((c) => c.alive)) this.#kindle(Math.round(F.timber * FIRE.set));
+      return;
+    }
     if (F.fuse !== null || F.gutted || this.awash || !this.crew.some((c) => c.alive && !c.aboard && !c.raft && !c.prisoner)) return;
-    const short = this.kindling ? 0 : Math.round(F.deck.length * (Math.min(1, kindled(this.firedFor, this.floodFrac)) - F.share));
+    const short = this.kindling ? 0 : Math.round(F.timber * (Math.min(1, kindled(this.firedFor, this.floodFrac)) - F.share));
     if (short >= 4 || !F.alight) this.#kindle(Math.max(short, Math.min(4, this.kindling || 4)));
   }
 
-  /** Burning by her own captain's order, and he hasn't thought better of it (and moved the firefighters up again). */
+  /**
+   * Burning by her own captain's order, and he hasn't thought better of it (and moved the firefighters up again). A
+   * battery's people are out of it by then, so there's no going back: only an enemy who gets in can stop the train.
+   */
   get condemned() {
-    return this.fired && this.duties[this.duties.length - 1] === 'firefighters';
+    return this.fired && (!!this.plan.fort || this.duties[this.duties.length - 1] === 'firefighters');
+  }
+
+  /** Whether a battery's people are running for it, the train to its magazine lit: all of them, unless the enemy's inside to be held off. */
+  get fleeing() {
+    return !!this.plan.fort && this.condemned && !this.onDeck().some((c) => c.alive && !c.prisoner && c.team !== this.captain.team);
   }
 
   /** Her new captain (she's a prize) wants her fire put out: the firefighters go back to their place in the order. */
@@ -1597,7 +1829,8 @@ export class Shipboard {
     F.step(dt, wind, this.floodFrac);
     if (this.condemned) this.#feed();
     this.firedFor += dt;
-    if (this.powder && (!this.fired || this.firedFor >= FIRE.train) && F.fuse === null && F.alight && F.share >= FIRE.magazine) {
+    const spent = (this.plan.fort && this.condemned) || (F.alight && F.share >= FIRE.magazine); // the fire, or the train laid in a battery, has reached her powder
+    if (this.powder && (!this.fired || this.firedFor >= FIRE.train) && F.fuse === null && spent) {
       F.fuse = FIRE.fuse;
       this.notices.push({ type: 'magazine', x: 0, y: 0 });
     }
@@ -1605,7 +1838,7 @@ export class Shipboard {
     // Burnt out, she's open to the sea: she fills whatever her people do.
     if (F.shares.burnt >= FIRE.gutted) F.gutted = true;
     else if (F.shares.burnt < FIRE.gutted / 2) F.gutted = false; // relaid enough to keep the sea out
-    if (F.gutted) this.water = Math.min(this.plan.hold, this.water + (this.plan.hold / FIRE.settle) * dt);
+    if (F.gutted && !this.plan.fort) this.water = Math.min(this.plan.hold, this.water + (this.plan.hold / FIRE.settle) * dt);
     const res = { killed: 0, gunsLost: 0, pumpsLost: 0, helmLost: false, mastsDown: [] };
     let at = null;
     if (F.alight) {
@@ -1676,7 +1909,7 @@ export class Shipboard {
       }
       c.scorched = (c.scorched ?? 0) + dt;
       if (c.scorched < FIRE.scorch && F.wayOff(q)) continue;
-      const leaps = q.side;
+      const leaps = q.side && this.plan.dips(q.x);
       this.#kill(c);
       this.casualties.pop(); // no man seen to fall: he's gone
       c.gone = true;
@@ -1834,7 +2067,7 @@ export class Shipboard {
     if (!F.alight || !patch) return Object.assign(c.task, { x: c.x, y: c.y });
     if (!p.full) {
       if (!p.well || p.well.lit || p.well.run !== here.run) {
-        const sides = patch.cells.filter((q) => q.side);
+        const sides = patch.cells.filter((q) => q.side && this.plan.dips(q.x));
         p.well = near(sides, p.cell ? (c.x + p.cell.x) / 2 : c.x, p.cell ? (c.y + p.cell.y) / 2 : c.y); // on his way back to the fire, if he was at it
         p.t = 0;
       }
@@ -1975,6 +2208,25 @@ export class Shipboard {
         return;
       }
       care.drag = true;
+      return;
+    }
+    if (this.plan.fort) {
+      // Out of a battery by its open back.
+      const back = this.plan.lines.stern + 0.6;
+      const via = this.plan.viaLadder(d.x, d.y, back, d.y);
+      const to = via ?? { x: back, y: d.y };
+      const far = Math.hypot(to.x - d.x, to.y - d.y);
+      const step = Math.min(far, CREW.runSpeed * SURGEON.dragSpeed * work);
+      if (far > 1e-6) {
+        d.x += ((to.x - d.x) / far) * step;
+        d.y += ((to.y - d.y) / far) * step;
+      }
+      Object.assign(c.task, { x: d.x + 0.75, y: d.y });
+      Object.assign(c, { x: d.x + 0.75, y: d.y });
+      if (via || far - step > 1e-6) return;
+      d.gone = true;
+      d.care = null;
+      this.notices.push({ type: 'overboard', man: d, x: back - 1.8, y: d.y });
       return;
     }
     // Shoving him athwartships to her side, following him on.
@@ -2150,6 +2402,13 @@ export class Shipboard {
     if (!this.plan.wheel || !this.helm.working || segDist(this.helm, a, b) >= r || Math.random() >= p) return false;
     Object.assign(this.helm, { working: false, repair: 0, hand: null });
     return true;
+  }
+
+  /** Wreck a battery's shot furnace, if the ball goes by one: whether it did. The balls in it are lost. */
+  #wreckFurnaceAlong(a, b, r, p) {
+    const hit = this.furnaces.filter((f) => f.working && segDist(f, a, b) < r && Math.random() < p);
+    for (const f of hit) Object.assign(f, { working: false, repair: 0, balls: [] });
+    return hit.length > 0;
   }
 
   #dismountAlong(a, b, r, p) {
