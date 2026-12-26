@@ -432,7 +432,7 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   (blue, a block each, from the left) push against her **Pumps** (green, a block each, from the right, and one for
   her bailers), so you can see what each leak lets in and each pump clears: whichever is past the middle mark is winning. The **Fire** bar below is her whole deck: charred black, then what's
   alight, then what's sound. The mark on it is where she blows up (or, with no powder, burns through). A battery has no hold: its panel and card show
-  its **Walls** instead, a block for each section of the front and narrower ones at either end for the sides, with a red cross where one is down.
+  its **Walls** instead, a bar for each section of the front and narrower ones at either end for the sides, each falling as its section is worn away and empty once it's down.
 * **Crew**: the hands fit to fight on her deck, and a bar of them against her complement; the gold mark is where she
   strikes.
 * **Guns**: one for each gun on a plan of a ship, port (red) above starboard (green), bow to the right, and any guns

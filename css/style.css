@@ -1374,19 +1374,25 @@ body.two[data-stage="review"] #btn-go {
 .fort .ds-hot { display: flex; }
 .fort .ds-sails,
 .fort .ds-hold > :nth-child(-n + 4) { display: none; }
-/* Its front wall in their place: a block a section, worn away from the right, and a red cross in the gap once one's down. */
+/* Its walls in their place: a bar a section, as a ship's masts have, falling as the section is worn away. */
 .walls-k, .walls { display: none; }
 .fort .walls-k { display: revert; }
-.fort .walls { display: flex; gap: 3px; height: 22px; }
-.walls > span { position: relative; flex: 1 1 0; min-width: 0; border-radius: 3px; background: rgba(0, 0, 0, 0.4); overflow: hidden; }
+.fort .walls { display: flex; gap: 3px; height: 44px; border-bottom: 2px solid rgba(255, 255, 255, 0.35); }
+.walls > span {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
 .walls > .side { flex-grow: 0.7; }
 .walls > .left { margin-right: 5px; }
 .walls > .right { margin-left: 5px; }
-.walls i { position: absolute; inset: 0 auto 0 0; background: #b9b2a0; transition: width 0.35s ease-out; }
-.walls i.warn { background: var(--gold); }
-.walls i.bad { background: #ff6b5f; }
-.walls .down { overflow: visible; background: rgba(255, 107, 95, 0.18); box-shadow: inset 0 0 0 1px #ff6b5f; }
-.walls .down::after { content: '✕'; position: absolute; inset: 0 -6px; color: #ff8a80; font-size: 16px; font-weight: 800; line-height: 22px; text-align: center; }
+.walls i { position: absolute; inset: auto 0 0; background: #b9b2a0; transition: height 0.35s ease-out; }
+.walls > .worn i { background: var(--gold); }
 .fort .deck-speed { visibility: hidden; }
 
 /* Hands: how many, and a bar of what's left of her complement, with a gold mark where she strikes. */

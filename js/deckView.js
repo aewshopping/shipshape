@@ -390,9 +390,10 @@ export class DeckView {
   }
 
   /**
-   * A battery's walls, in place of a ship's hold: a block for each section of the front, as they stand left to right
-   * before its guns, and at either end narrower ones for that side's, the furthest back outermost. Each is filled as far
-   * as it's still whole; once it's down, an empty gap with a red cross. The walls drawn about the gun tiles open there too.
+   * A battery's walls, in place of a ship's hold: a bar for each section of the front, as they stand left to right
+   * before its guns, and at either end narrower ones for that side's, the furthest back outermost. As a mast's does with her
+   * canvas, each falls as its section is worn away, down to an empty outline once it's down. The walls drawn about the gun
+   * tiles open there too.
    */
   #walls(b) {
     const box = this.values.walls;
@@ -410,9 +411,8 @@ export class DeckView {
     }
     b.walls.forEach((w, k) => {
       const el = box.children[k];
-      el.classList.toggle('down', w.down);
-      style(el.firstChild, 'width', pct(w.left));
-      this.#cls(el.firstChild, w.left < 0.34 ? 'bad' : w.left < 0.67 ? 'warn' : '');
+      el.classList.toggle('worn', w.left < 0.5);
+      style(el.firstChild, 'height', pct(w.down ? 0 : w.left));
       this.gunWalls[k]?.classList.toggle('down', w.down);
     });
     const down = b.walls.filter((w) => w.down).length;
