@@ -149,7 +149,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
     },
   } : null;
   // What every move she weighs would work out alike, and her chart of the way round the land.
-  const memo = { tracks: new Map(), guns: new Map(), island, pilot: pilotOf(island, me.stats.draught), draught: me.draught };
+  const memo = { tracks: new Map(), consorts: new Map(), guns: new Map(), island, pilot: pilotOf(island, me.stats.draught), draught: me.draught };
   // No guns, and too few hands to board: she runs for the edge of the map, keeping out of his arcs as she goes.
   const haven = !role && !prize && !boardIt && main && !me.board.workingGuns;
   const target = prize ?? main;
@@ -196,7 +196,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
         score -= RUN * Math.max(0, sailToEdge(memo.pilot, end.x, end.y, edgeGap(end.x, end.y)));
       } else score -= keepOff(me, cmd, memo); // still fighting: she keeps well clear of the edge, or she'd leave by mistake
       for (const [o, guess] of guesses) score += OTHERS * (bomber ? -exposure(me, cmd, o, guess, memo) : evaluate(me, cmd, o, guess, aggression, fear, threat, memo));
-      score -= crowding(me, cmd, consorts, planned);
+      score -= crowding(me, cmd, consorts, planned, memo);
       score -= seaRoom(me, cmd, memo);
       if (stir) score -= STIR * Math.max(0, me.stats.minSpeed - cmd.v1);
       if (!me.board.fired) score -= heat(me, cmd, fleet);
@@ -286,7 +286,7 @@ function goAbout(me, role, { enemies, main, boats, consorts, planned, noise, fir
   const ships = enemies.filter((e) => !e.struck && within(e));
   const foeBoats = boats.filter((b) => b.alive && (me.neutral ? me.wary.has(b.side) : b.side !== me.side && !b.guise) && within(b));
   const running = ships.length > 0 || foeBoats.length > 0;
-  const memo = { tracks: new Map(), guns: new Map(), island, pilot: pilotOf(island, me.stats.draught), draught: me.draught };
+  const memo = { tracks: new Map(), consorts: new Map(), guns: new Map(), island, pilot: pilotOf(island, me.stats.draught), draught: me.draught };
   const guesses = ships.map((e) => ({ e, cmd: predictFoe(e)[0].cmd }));
   const top = me.topSpeedAt(me.heading);
   const spot = role === 'fishing' && !running ? fishingSpot(me, enemies) : null;
@@ -320,7 +320,7 @@ function goAbout(me, role, { enemies, main, boats, consorts, planned, noise, fir
         // Not running, she stays well clear of the edge of the map: she'd leave the battle by mistake.
         score -= keepOff(me, cmd, memo);
       }
-      score -= crowding(me, cmd, consorts, planned);
+      score -= crowding(me, cmd, consorts, planned, memo);
       score -= seaRoom(me, cmd, memo) + heat(me, cmd, [...enemies, ...consorts]);
       score += rand(-noise, noise) * 0.25;
       if (score > bestScore) {
@@ -485,20 +485,26 @@ function alongside(me, cmd, prize, memo) {
 /**
  * The danger of a move running her aboard one of her consorts (or a prize
  * lying hove to): how close she comes to each, sailing as it's been ordered
- * (if its move is already plotted) or as it's going.
+ * (if its move is already plotted) or as it's going. Where each will be is
+ * worked out once a plan (`memo`), not again for every move she weighs: in
+ * a crowded battle that was most of what her captain had to think about.
  */
-function crowding(me, cmd, consorts, planned) {
+function crowding(me, cmd, consorts, planned, memo) {
   let cost = 0;
+  const mine = track(me, cmd, memo);
   for (const o of consorts) {
-    const oc = planned.has(o) ? o.command : commandFromUV(o.alive ? holdSpeedU(o) : 0, 0, o);
-    let near = Infinity;
-    for (let i = 1; i <= SAMPLES; i++) {
-      const t = (i / SAMPLES) * TURN_TIME;
-      const a = poseAt(me.pose, cmd, t);
-      const b = o.alive ? poseAt(o.pose, oc, t) : o.pose;
-      near = Math.min(near, Math.hypot(a.x - b.x, a.y - b.y));
+    let his = memo.consorts.get(o);
+    if (!his) {
+      const oc = planned.has(o) ? o.command : commandFromUV(o.alive ? holdSpeedU(o) : 0, 0, o);
+      memo.consorts.set(o, (his = o.alive ? track(o, oc, null) : mine.map(() => o.pose)));
     }
-    if (near < KEEP_CLEAR) cost += 40 * (1 - near / KEEP_CLEAR);
+    let near = KEEP_CLEAR * KEEP_CLEAR;
+    for (let i = 0; i < SAMPLES; i++) {
+      const dx = mine[i].x - his[i].x;
+      const dy = mine[i].y - his[i].y;
+      near = Math.min(near, dx * dx + dy * dy);
+    }
+    cost += 40 * (1 - Math.sqrt(near) / KEEP_CLEAR);
   }
   return cost;
 }

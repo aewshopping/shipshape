@@ -732,6 +732,18 @@ export function inArc(pose, side, tx, ty, range = GUNS.range) {
 
 /** First hull point of `target` that lies in the arc (and, with an island, `land`, isn't hidden behind it: a mortar throws over it), or null. */
 export function arcTarget(pose, side, targetPose, range = GUNS.range, land = null) {
+  // Asked of every pair of ships at every moment of every move a captain weighs, and nearly always the answer is no: a
+  // ship that lies wholly out of range, or wholly on the side her guns don't face, is passed over before anything finer.
+  const dx = targetPose.x - pose.x;
+  const dy = targetPose.y - pose.y;
+  const o = (targetPose.plan?.length ?? SHIP.length) * 0.33 + 0.01;
+  if (dx * dx + dy * dy > (range + o) * (range + o)) return null;
+  if (arcOf(side, pose.plan) <= Math.PI / 2) {
+    const s = Math.sin(pose.heading);
+    const c = Math.cos(pose.heading);
+    const toward = side === BOW ? dx * c + dy * s : side === 'starboard' ? dy * c - dx * s : dx * s - dy * c;
+    if (toward < -o) return null;
+  }
   if (side === BOW && pose.plan?.mortar) land = null;
   for (const p of hullPoints(targetPose)) {
     const d = inArc(pose, side, p.x, p.y, range);
