@@ -200,7 +200,7 @@ const ARC_FADE = 0.6;
 const ARC_AHEAD = 0.5;
 // How far from her middle anything of a raft (her timbers, jury mast and people) or a boat (her oars and pennant) is
 // drawn, in world units, and then screen pixels (her people standing up): one further off the screen isn't drawn.
-const RAFT_SIGHT = 20;
+const RAFT_SIGHT = 40; // (men running clear of a battery are this far from where they'll gather)
 const BOAT_SIGHT = 12;
 const SIGHT_PAD = 60;
 /** Seconds a ring takes to close in on a ship just put on show. */
@@ -2220,8 +2220,8 @@ export class Game {
       this.#openSheet(null, {
         question: `Give up the ${p.name}?`,
         note: () => (given === 'surrender' ? 'Striking: it gives up the fight as the ships sail.'
-          : given ? 'Blowing it up: the powder is laid as the ships sail.'
-          : `Strike: the enemy may take it. Blow it up: ${p.board.stone ? 'a slow match is laid to the magazine' : 'it’s set alight'}. Send its people away, or they go up with it, most likely in the third turn.`),
+          : given ? 'Blowing it up: its people run clear as the ships sail.'
+          : `Strike: the enemy may take it. Blow it up: ${p.board.stone ? 'a slow match is laid to the magazine' : 'it’s set alight'}. Its people run clear, out by the back, and in the third turn it goes up with anyone still inside. There’s no going back.`),
         stack: true,
         buttons: [
           { label: '🏳️ Strike colours', cls: 'alt', confirm: () => 'Sure? Strike', act: give('surrender'), disabled: given === 'surrender' },

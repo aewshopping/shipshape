@@ -228,7 +228,7 @@ function fortStats(design) {
     oars: 0,
     rowers: 0,
     berths: fortBerths(design),
-    hands: n * GUN_WEIGHTS[design.gunWeight].crew + (design.furnace ? Math.round(n * FURNACE.crew) : 0),
+    hands: n * FORT.gunCrew + (design.furnace ? Math.round(n * FURNACE.crew) : 0),
     sailHands: 0,
     standardCrew: h.start.crew,
     plan: planOf(design),

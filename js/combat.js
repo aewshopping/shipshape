@@ -718,6 +718,7 @@ export class Combat {
       return BLAST.kill.find(([far]) => off < far * size)?.[1] ?? 0;
     };
     this.boarding.blastBoats(deadly, this.events);
+    this.boarding.blastAfoot(s, deadly, this.events);
     for (const o of ships) {
       if (o === s || o.sinking) continue;
       const gap = hullGap(s, o);
@@ -880,6 +881,7 @@ export class Combat {
     if (s.group?.some((o) => o.sinking && !o.rafted)) return false; // a ship of the group has just gone, and her people are on their way over
     if (s.unyielding) return false;
     const m = muster(s);
+    if (s.fort && s.board.condemned && !m.foes) return false; // its people are out of it, and there's nobody in it to take it
     return m.hands <= m.least;
   }
 

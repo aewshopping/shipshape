@@ -725,6 +725,25 @@ const CHECKS = {
     }
     return bad;
   },
+
+  /** Ordered blown up, it goes in the third turn with nobody in it: its people have run clear, and nearly all of them live. */
+  'F5 its people run clear': (hull, d) => {
+    const bad = [];
+    let had = 0;
+    let left = 0;
+    for (const wall of ['stone', 'wood', 'stone', 'wood']) {
+      const s = build(fit({ ...d, wall }));
+      const o = build(designOf('frigate'), { team: 'enemy', x: 150, idBase: 200 });
+      s.speed = o.speed = 0;
+      had += s.board.crewAlive;
+      s.orders.burn = true;
+      sail([s, o], 3, () => [0, 0]);
+      if (!s.exploded) bad.push(`${wall}: it hadn't gone up in three turns`);
+      left += s.board.crew.filter((c) => c.alive).length;
+    }
+    if (left < had * 0.9) bad.push(`only ${left} of ${had} got clear`);
+    return bad;
+  },
 };
 
 /**

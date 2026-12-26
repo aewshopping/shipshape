@@ -382,6 +382,7 @@ export const FORT = Object.freeze({
   wallTo: -3.2,         // ...which run back from the parapet to here, and no further
   platform: 0,          // the back edge of the raised platform the guns stand on, a step up from the yard
   gunAt: 4.3,           // where each gun stands
+  gunCrew: 2,           // hands at each gun, a heavy one though it is: it stands on a level platform with its shot beside it
   traverse: 0.75,       // half the thickness of the walls across the platform that part one bay of guns from the next
   arcHalf: 45 * DEG,    // how far either way of straight ahead its guns train, as wide as the embrasures let them
   mass: 0.8,            // what its powder is reckoned to weigh, as a ship's mass is, for how hard its magazine goes up
@@ -402,6 +403,9 @@ export const FORT = Object.freeze({
   strength: Object.freeze({ stone: 24, wood: 3.5 }),
   wears: Object.freeze({ round: 1, hot: 1, chain: 0.25, grape: 0, shell: 5 }),
   leaveBy: 9,           // seconds its people have, all its guns lost, to be got away to a friend before it strikes
+  // Ordered blown up, its people lay the train to its magazine and run for it, out by the open back:
+  run: 5,               // units a second they run, in it and over the open ground behind, twice the pace of men at work
+  safe: 23,             // units behind it they stop, clear of any harm from the blast (`BLAST.kill`)
 });
 
 /**

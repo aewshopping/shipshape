@@ -249,8 +249,9 @@ function manBattery(me, enemies, boats, fleet, fireThreshold, island) {
   return still;
 }
 
-/** Whether she has the hands to storm the battery `foe`. */
+/** Whether she has the hands to storm the battery `foe`, and it isn't about to go up. */
 function storms(me, foe) {
+  if (peril(foe)) return false;
   const mine = me.board.crewAlive;
   return mine >= STORM.hands && mine >= STORM.odds * Math.max(1, muster(foe).hands);
 }
@@ -307,8 +308,9 @@ function getUnderWay(me, foe, island) {
   return me.aiStir > 0;
 }
 
-/** Whether she's burning so that her magazine may go up: how near it is to it (0-1), 0 while it's no danger yet. */
+/** Whether she's burning so that her magazine may go up: how near it is to it (0-1), 0 while it's no danger yet. A battery its people have run from is as near as can be. */
 function peril(s) {
+  if (s.fort && s.alive && s.board.condemned) return 1;
   const F = s.board.blaze;
   if (!F?.alight || !s.board.powder || s.sinking || F.share < AFIRE) return 0;
   return Math.min(1, F.share / FIRE.magazine);
@@ -318,10 +320,10 @@ function peril(s) {
 function heat(me, cmd, ships) {
   let cost = 0;
   for (const s of ships) {
-    if (s === me || !s.board.blaze?.alight || s.sinking || s.escaped) continue;
-    const end = poseAt(me.pose, cmd);
-    if (!hullsApart(end, s, CATCH_NEAR)) cost += CATCH * Math.max(0, 1 - hullGap(end, s).dist / CATCH_NEAR);
     const p = peril(s);
+    if (s === me || (!p && !s.board.blaze?.alight) || s.sinking || s.escaped) continue;
+    const end = poseAt(me.pose, cmd);
+    if (s.board.blaze?.alight && !hullsApart(end, s, CATCH_NEAR)) cost += CATCH * Math.max(0, 1 - hullGap(end, s).dist / CATCH_NEAR);
     cost += DREAD * p * Math.max(0, 1 - Math.hypot(end.x - s.x, end.y - s.y) / debrisReach(s));
   }
   return cost;

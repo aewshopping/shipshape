@@ -214,7 +214,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   the heaviest ships. With its section down a gun has no shelter. It's
   grappled, boarded and carried as a ship is, and sends and takes hands like one. With its last gun gone it's beaten, but
   its people have up to three turns to get away to a friend by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
-  of burning. One you've carried you may hold, or spike its guns and leave.
+  of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
 
 ### One player or two
 

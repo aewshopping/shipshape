@@ -532,6 +532,7 @@ export class Boarding {
     this.#fight(dt, events);
     for (const s of ships) if (s.shown) this.unmask(s, events);
     this.#surrender(ships, events);
+    this.#runClear(dt, ships);
     this.#drift(dt, ships, events);
   }
 
@@ -2416,7 +2417,7 @@ export class Boarding {
 
   /**
    * She blows up: every line on her parts, everyone in her hold is lost, and of the people on her deck (whoever they
-   * are) only `BLAST.survivors` of them live, on a raft. Returns how many were killed and how many saved.
+   * are) only `BLAST.survivors` of them live, on a raft, and nobody still inside a battery. Returns how many were killed and how many saved.
    */
   blowUp(s, ships, events) {
     for (const link of this.linksOf(s)) this.#castOff(link, events);
@@ -2424,7 +2425,7 @@ export class Boarding {
     const deck = aboard.filter((c) => !c.prisoner);
     for (const f of this.fights) if (f.deck === s) for (const c of f.sides.flat()) c.fight = null;
     this.fights = this.fights.filter((f) => f.deck !== s);
-    const n = Math.floor(deck.length * BLAST.survivors + Math.random());
+    const n = s.fort ? 0 : Math.floor(deck.length * BLAST.survivors + Math.random()); // nobody lives through it inside a battery's walls
     const saved = new Set([...deck].sort(() => Math.random() - 0.5).slice(0, n));
     for (const c of aboard) {
       if (saved.has(c)) continue;
@@ -2457,11 +2458,81 @@ export class Boarding {
     }
   }
 
+  /**
+   * The people of a battery about to be blown up run for it (`Shipboard.fleeing`): each man, once he's out by its open
+   * back, makes over the ground behind for his own place in the crowd that gathers a safe way off (a raft in all but
+   * name, `ashore`). Where he's got to is `c.afoot`: `x`, `y` in the world, and `to`, his place.
+   */
+  #runClear(dt, ships) {
+    for (const s of ships) {
+      if (!s.fort || !s.alive || !s.board.fleeing) continue;
+      for (const c of s.board.crew) {
+        if (!standing(c) || c.aboard || c.crossing || c.fight || c.job !== 'flee' || !c.atPost) continue;
+        let r = this.rafts.find((o) => o.ashore && o.from === s);
+        if (!r) {
+          r = { id: raftId++, ...this.#safeGround(s, ships), vx: 0, vy: 0, men: [], age: 0, from: s, ashore: true };
+          this.rafts.push(r);
+        }
+        // They stand in loose rows, across the way they came, the first out in the middle.
+        const k = r.men.length;
+        const file = Math.ceil((k % 8) / 2) * (k % 2 ? 1 : -1) * 2 + rand(-0.5, 0.5);
+        const row = Math.floor(k / 8) * 2.1 + rand(-0.6, 0.6);
+        const [cs, sn] = [Math.cos(r.way), Math.sin(r.way)];
+        c.afoot = { ...toWorld(s, c.x, c.y), to: { x: r.x + cs * row - sn * file, y: r.y + sn * row + cs * file } };
+        Object.assign(c, { raft: r, transfer: null, goal: null, task: null });
+        r.men.push(c);
+      }
+    }
+    for (const r of this.rafts) {
+      if (!r.ashore) continue;
+      for (const c of r.men) {
+        const a = c.afoot;
+        if (!a?.to) continue;
+        const dx = a.to.x - a.x;
+        const dy = a.to.y - a.y;
+        const d = Math.hypot(dx, dy);
+        const step = FORT.run * fitness(c) * dt;
+        a.way = Math.atan2(dy, dx);
+        if (d > step) Object.assign(a, { x: a.x + (dx / d) * step, y: a.y + (dy / d) * step });
+        else Object.assign(a, { x: a.to.x, y: a.to.y, to: null });
+      }
+    }
+  }
+
+  /** Where the people of battery `s` run to (`x`, `y`), and which `way`: straight out behind it, or as near that as keeps them clear of every ship. */
+  #safeGround(s, ships) {
+    const back = toWorld(s, s.plan.lines.stern, 0);
+    const at = (off) => {
+      const way = s.heading + Math.PI + off;
+      return { x: back.x + Math.cos(way) * FORT.safe, y: back.y + Math.sin(way) * FORT.safe, way };
+    };
+    const clear = (p) => edgeGap(p.x, p.y) > 6
+      && !ships.some((o) => o !== s && !o.sinking && !o.escaped && Math.hypot(o.x - p.x, o.y - p.y) < o.plan.radius + RAFT.pickup + 8);
+    return [0, 0.5, -0.5, 1, -1].map(at).find(clear) ?? at(0);
+  }
+
+  /** Men on foot near battery `s` as it blows up, not yet far enough off: each takes his chance, as in `blastBoats`; and how many got clear is told. */
+  blastAfoot(s, chance, events) {
+    for (const r of this.rafts) {
+      if (!r.ashore) continue;
+      let killed = 0;
+      for (const c of r.men) {
+        const p = c.alive && c.afoot ? chance(c.afoot.x, c.afoot.y) : 0;
+        if (!p || Math.random() >= p) continue;
+        Object.assign(c, { alive: false, gone: true, deadFor: 0 });
+        killed++;
+      }
+      if (killed) events.push({ type: 'felled', ship: r.from, by: s, killed, x: r.x, y: r.y });
+      r.men = r.men.filter((c) => c.alive);
+      if (r.from === s && r.men.length) events.push({ type: 'raft', ship: s, raft: r, count: r.men.length, x: r.x, y: r.y });
+    }
+  }
+
   /** Put men on a raft off the quarter of `ship`, on the side away from `away`. */
   #launch(ship, men, away, events) {
     if (!men.length) return;
     if (ship.fort) {
-      // Off a battery there's no going to sea: they stand about where the back of it was.
+      // Off a battery there's no going to sea: they stand about behind it.
       const at = toWorld(ship, -FORT.front * 0.6, 0);
       this.#raftAt(at.x, at.y, 0, 0, men, events, ship);
       return;
@@ -2474,7 +2545,7 @@ export class Boarding {
 
   /** Men in the water at (x, y), drifting at (vx, vy), clamber onto a raft. */
   #raftAt(x, y, vx, vy, men, events, ship = null) {
-    const raft = { id: raftId++, x, y, vx, vy, men, age: 0, from: ship ?? men[0]?.home, ashore: !!ship?.fort }; // `ashore`: on their feet where a battery stood, no raft under them; `from`: the ship they came off (a boat lost: the ship they sailed in)
+    const raft = { id: raftId++, x, y, vx, vy, men, age: 0, from: ship ?? men[0]?.home, ashore: !!ship?.fort }; // `ashore`: on their feet by a battery, no raft under them; `from`: the ship they came off (a boat lost: the ship they sailed in)
     for (const c of men) {
       c.raft = raft;
       c.aboard = null;
@@ -2521,7 +2592,7 @@ export class Boarding {
         if (s.neutral && r.men.some((c) => c.team !== s.team)) continue; // no neutral meddles with the men of either side
         const l = toLocal(s, r.x, r.y);
         if (Math.abs(l.x - midOf(s)) > s.plan.length / 2 + RAFT.pickup || Math.abs(l.y) > s.plan.beam / 2 + RAFT.pickup) continue;
-        if (r.age < 1) continue; // not the ship she was launched from, in the same breath
+        if (r.age < 1 || r.men.some((c) => r.ashore && c.afoot?.to)) continue; // not the ship she was launched from, in the same breath; nor men still running
         const entry = s.plan.spot(l.x, l.y);
         let own = 0;
         let joined = 0;
@@ -2531,6 +2602,7 @@ export class Boarding {
         for (const c of r.men) {
           if (c.team === 'neutral' && s.side) c.team = s.side; // saved by a ship of either side, a neutral signs on with her
           c.raft = null;
+          c.afoot = null;
           c.goal = null;
           c.task = null;
           c.nudge = null;

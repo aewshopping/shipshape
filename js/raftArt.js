@@ -102,8 +102,8 @@ function planOf(raft) {
 }
 
 /**
- * Where the men got clear of a battery blown up stand (`raft.ashore`): in a loose crowd on their feet where the back of it
- * was, broader along the line of it than deep, some sat down to get their breath and one waving. Shaped as `planOf`'s.
+ * How the men out of a battery stand (`raft.ashore`): in a loose crowd on their feet, each where the rules have him
+ * (`c.afoot`, running or come to his place), or else about the back of it, broader along the line of it than deep, some sat down to get their breath and one waving. Shaped as `planOf`'s.
  */
 function standersOf(raft, n) {
   const men = [];
@@ -130,7 +130,11 @@ function drawStanders(ctx, raft, { x, y, s, time, toward = null }, shade = false
   const n = Math.max(1, Math.round(d));
   const cs = Math.cos(raft.from.heading);
   const sn = Math.sin(raft.from.heading);
-  const men = planOf(raft).men.map((m, i) => ({ m, c: raft.men[i], mx: X + (m.u * cs - m.v * sn) * k, my: Y + (m.u * sn + m.v * cs) * k }));
+  const men = planOf(raft).men.map((m, i) => {
+    const c = raft.men[i];
+    const a = c.afoot;
+    return a ? { m, c, mx: X + (a.x - raft.x) * k, my: Y + (a.y - raft.y) * k } : { m, c, mx: X + (m.u * cs - m.v * sn) * k, my: Y + (m.u * sn + m.v * cs) * k };
+  });
   men.sort((a, b) => a.my - b.my);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -147,8 +151,12 @@ function drawStanders(ctx, raft, { x, y, s, time, toward = null }, shade = false
       if (d < MEN_AT) {
         const dot = Math.max(1, Math.round(d * 2));
         ctx.fillStyle = dotColour({ ...c, alive: true });
+        // Blue on the blue sea they'd be lost: a dot of his white breeches under the one of his colours.
+        ctx.fillRect(Math.round(mx - dot / 2), Math.round(my - dot * 2), dot, dot);
+        ctx.fillStyle = RAMPS.white[RAMPS.white.length - 1];
         ctx.fillRect(Math.round(mx - dot / 2), Math.round(my - dot), dot, dot);
-      } else if (m.role === 'wave') drawMan(ctx, c, mx, my, n, hail, Math.sin(time * 5) > 0 ? 'work1' : 'reach');
+      } else if (c.afoot?.to) drawMan(ctx, c, mx, my, n, viewFor(c.afoot.way), Math.floor(Math.hypot(c.afoot.x - c.afoot.to.x, c.afoot.y - c.afoot.to.y) + c.id * 0.37) % 2 ? 'walk1' : 'walk2');
+      else if (m.role === 'wave') drawMan(ctx, c, mx, my, n, hail, Math.sin(time * 5) > 0 ? 'work1' : 'reach');
       else drawMan(ctx, c, mx, my, n, m.view, m.role);
     }
   }

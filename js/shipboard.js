@@ -147,6 +147,7 @@ export class Shipboard {
     /** The weight of her guns (`GUN_WEIGHTS`): the hands at each, how long it loads and the hole its ball opens. */
     this.gunWeight = GUN_WEIGHTS[gunWeight] ? gunWeight : 'medium';
     this.weight = GUN_WEIGHTS[this.gunWeight];
+    if (plan.fort) this.weight = { ...this.weight, crew: FORT.gunCrew };
     this.water = 0;
 
     this.guns = [];
@@ -173,7 +174,7 @@ export class Shipboard {
     // Her bow guns, firing ahead, each its own weight, worked from just abaft it.
     plan.bowGuns.forEach(({ x, y, weight }, index) => {
       this.guns.push({
-        id: this.guns.length, side: BOW, index, x, y, stationY: y, w: GUN_WEIGHTS[weight],
+        id: this.guns.length, side: BOW, index, x, y, stationY: y, w: plan.fort ? this.weight : GUN_WEIGHTS[weight],
         working: true, loaded: ammo[BOW], progress: 0, crewHere: 0, hands: 0, firedAge: Infinity, heave: null, over: false,
       });
     });
@@ -932,9 +933,9 @@ export class Shipboard {
     const ty = t.y + (c.nudge?.y ?? 0);
     // A man on a wooden leg stumps along behind; and on charred deck they all tread with care.
     c.careful = !!deck.blaze && !c.crossing && deck.blaze.cellAt(c.x, c.y).burnt;
-    const step = CREW.runSpeed * (c.careful ? FIRE.careful : c.job === 'firefighter' ? FIRE.run : 1) * fitness(c) * dt;
+    const step = CREW.runSpeed * (c.careful ? FIRE.careful : c.job === 'firefighter' ? FIRE.run : c.job === 'flee' ? FORT.run / CREW.runSpeed : 1) * fitness(c) * dt;
     // Up or down between her decks, by a ladder; and round any fire aboard, and what it has burnt through.
-    const via = c.crossing ? null : deck.blaze ? deck.blaze.via(c, tx, ty, c.job === 'firefighter') : deck.plan.viaLadder(c.x, c.y, tx, ty);
+    const via = c.crossing ? null : deck.blaze ? deck.blaze.via(c, tx, ty, c.job === 'firefighter' || c.job === 'flee') : deck.plan.viaLadder(c.x, c.y, tx, ty);
     if (via === STUCK) {
       c.atPost = false;
       return null;
@@ -1296,6 +1297,15 @@ export class Shipboard {
     // enemy, been taken or are fighting hand to hand aren't to be had. Men told
     // off to cross to another ship are hers no longer, to be had for anything else.
     const alive = this.crew.filter((c) => c.alive && !c.aboard && !c.prisoner && !c.raft && !c.fight && !c.crossing && !c.transfer);
+    // A battery about to be blown up: every man of them makes for the open back of it, and out (`#runClear` in boarding.js).
+    if (this.fleeing) {
+      for (const c of alive) {
+        c.task = slot(`fl${c.id}`, 'flee', this.plan.lines.stern + 0.3, c.y, null, 'transfer');
+        c.job = 'flee';
+        c.goal = c.shot = c.gun = c.bound = null;
+      }
+      return;
+    }
     // Posts held by men fighting hand to hand on her deck: they keep them, and
     // nobody else is sent to them.
     const held = new Set();
@@ -1707,9 +1717,10 @@ export class Shipboard {
     if (this.awash) return; // settled, she won't burn
     if (!this.condemned) this.firedFor = 0; // ordered again, she's as far gone as she was
     this.fired = true;
+    if (this.plan.fort) this.assignTimer = 0; // they drop everything and run
     this.duties = [...this.duties.filter((d) => d !== 'firefighters'), 'firefighters'];
     const F = (this.blaze ??= new Blaze(this.plan));
-    if (this.stone) return; // there's nothing to burn but the train of powder down to its magazine
+    if (this.plan.fort) return; // only the train of powder down to its magazine is lit, till its people are out of it (`#feed`)
     this.kindling = squares;
     this.#kindle(squares || Math.round(F.timber * FIRE.set));
   }
@@ -1737,14 +1748,27 @@ export class Shipboard {
    */
   #feed() {
     const F = this.blaze;
-    if (F.fuse !== null || F.gutted || this.awash || this.stone || !this.crew.some((c) => c.alive && !c.aboard && !c.raft && !c.prisoner)) return;
+    if (this.plan.fort) {
+      // The last man out of a wooden battery leaves it burning behind him.
+      if (!this.stone && !F.alight && F.fuse === null && !this.onDeck().some((c) => c.alive)) this.#kindle(Math.round(F.timber * FIRE.set));
+      return;
+    }
+    if (F.fuse !== null || F.gutted || this.awash || !this.crew.some((c) => c.alive && !c.aboard && !c.raft && !c.prisoner)) return;
     const short = this.kindling ? 0 : Math.round(F.timber * (Math.min(1, kindled(this.firedFor, this.floodFrac)) - F.share));
     if (short >= 4 || !F.alight) this.#kindle(Math.max(short, Math.min(4, this.kindling || 4)));
   }
 
-  /** Burning by her own captain's order, and he hasn't thought better of it (and moved the firefighters up again). */
+  /**
+   * Burning by her own captain's order, and he hasn't thought better of it (and moved the firefighters up again). A
+   * battery's people are out of it by then, so there's no going back: only an enemy who gets in can stop the train.
+   */
   get condemned() {
-    return this.fired && this.duties[this.duties.length - 1] === 'firefighters';
+    return this.fired && (!!this.plan.fort || this.duties[this.duties.length - 1] === 'firefighters');
+  }
+
+  /** Whether a battery's people are running for it, the train to its magazine lit: all of them, unless the enemy's inside to be held off. */
+  get fleeing() {
+    return !!this.plan.fort && this.condemned && !this.onDeck().some((c) => c.alive && !c.prisoner && c.team !== this.captain.team);
   }
 
   /** Her new captain (she's a prize) wants her fire put out: the firefighters go back to their place in the order. */
@@ -1770,7 +1794,7 @@ export class Shipboard {
     F.step(dt, wind, this.floodFrac);
     if (this.condemned) this.#feed();
     this.firedFor += dt;
-    const spent = this.stone ? this.condemned : F.alight && F.share >= FIRE.magazine; // the fire, or in a stone battery only its train, has reached her powder
+    const spent = (this.plan.fort && this.condemned) || (F.alight && F.share >= FIRE.magazine); // the fire, or the train laid in a battery, has reached her powder
     if (this.powder && (!this.fired || this.firedFor >= FIRE.train) && F.fuse === null && spent) {
       F.fuse = FIRE.fuse;
       this.notices.push({ type: 'magazine', x: 0, y: 0 });
