@@ -1023,7 +1023,7 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      duels shorten to 21 turns;
    * the gun battery (AI against AI, 20 duels each, 4 heavy guns in stone, no furnace): it beats a brig about half the time, a sloop 1 in 3, a frigate about 1 in 5 and a galley 1 in 20
      (they come round behind it), so it wants ships by it. With a furnace, 4 guns and 16 hands fire about 3 hot balls to 1 cold, and light about 1.5 fires in 11 turns. A frigate lying 45 units before a wooden one brings down its first section in about 8 turns and a ship of the line in 3; a stone one the frigate silences
-     long before it falls, and the ship of the line breaches in about 23. From 45° off the front, stone stops about 93% of what strikes its face, against 82% from ahead. Ordered blown up it goes in the third turn;
+     long before it falls, and the ship of the line breaches in about 23. From 45° off the front, stone stops about 93% of what strikes its face, against 83% from ahead. Ordered blown up it goes in the third turn;
    * the bomb ship (AI against AI, a heavy mortar unless said): a medium one's shell kills and lights about a third as many
      as a heavy one's, but falls every turn; alone against a brig or frigate she wins about 1 in 10 with it (undecided 1 in 6) and 1 in 7 with a heavy (84 duels each). At 200 units about 19% of shells hit a frigate at once, 28% after she's lain still two
      turns and 42% after four, much the same whether he lies still or holds a course at 18; learning his range shell by
