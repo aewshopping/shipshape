@@ -1,5 +1,5 @@
 // A gun battery as it's seen from above (its plan is fortPlan.js): the parapet with an embrasure for each gun, the
-// raised platform and the walls that part it into bays, the stairs down to the yard, the steps into the magazine
+// raised platform, the stairs down to the yard, the steps into the magazine
 // below ground, and the shot furnace. In stone, or in timber and earth.
 //
 // Unlike a ship's deck, a battery is all steps and walls, so it's painted from how high each part of it stands
@@ -12,7 +12,7 @@ import { FORT, FURNACE } from './config.js';
 import { ART_UNIT as U, SUN_UP, SUN_FLAT, hash } from './pixels.js';
 
 /** How high each part stands above the yard, in units. */
-const HIGH = Object.freeze({ platform: 1.1, wall: 2.5, side: 1.9, traverse: 2.2, sill: 1.5, kerb: 0.35, hearth: 1.3, chimney: 2.6, rubble: 0.35 });
+const HIGH = Object.freeze({ platform: 1.1, wall: 2.5, side: 1.9, sill: 1.5, kerb: 0.35, hearth: 1.3, chimney: 2.6, rubble: 0.35 });
 /** What the walls and the platform stand up to when they throw their shadow on the sea: the walls' tops, and the platform's. */
 export const FORT_HIGH = Object.freeze({ wall: 4.4, floor: 1.9 });
 const STAIR = Object.freeze({ half: 0.9, tread: 2 / U });     // half the breadth of the stairs, and each tread from front to back
@@ -40,10 +40,7 @@ function partAt(P, x, y) {
     return { h: HIGH.wall, m: 'wall', across: x - FORT.parapet, deep: FORT.front - FORT.parapet, along: y };
   }
   if (ay > W - FORT.wall && x > FORT.wallTo) return { h: HIGH.side, m: 'wall', across: ay - W + FORT.wall, deep: FORT.wall, along: x };
-  if (x > FORT.platform) {
-    for (const t of P.traverses) if (Math.abs(y - t) < FORT.traverse) return { h: HIGH.traverse, m: 'wall', across: y - t + FORT.traverse, deep: 2 * FORT.traverse, along: x };
-    return { h: HIGH.platform, m: 'platform' };
-  }
+  if (x > FORT.platform) return { h: HIGH.platform, m: 'platform' };
   for (const L of P.ladders) {
     if (Math.abs(y - L.y) >= STAIR.half || x < FORT.platform - P.deck.ladderRun) continue;
     const step = Math.floor((FORT.platform - x) / STAIR.tread);

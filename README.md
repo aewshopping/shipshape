@@ -213,8 +213,8 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   **wood** lets some smash through. The more slantwise a shot comes at the front, the fewer find a gap. The walls are in sections, one before each gun
   and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
   the heaviest ships. With its section down a gun has no shelter. It's
-  grappled, boarded and carried as a ship is, and sends and takes hands like one. With its last gun gone it's beaten, but
-  its people have up to three turns to get away to a friend by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
+  grappled, boarded and carried as a ship is. Ships can send hands to it, but its own people can go only to another battery, never to a ship.
+  With its last gun gone it's beaten, but its people have up to three turns to get away to another battery of yours by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
   of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
 
 ### One player or two
@@ -660,7 +660,7 @@ zone of their own to one side of the battle and are always sailed by the compute
 * **Getting there.** Within 6 units of her, they leap or climb across by ropes. Further off they take a boat, which pulls straight
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
-  yours that strikes, she turns back.
+  yours that strikes, she turns back. A battery's people can be sent only to another battery.
 * **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free. You can send
   more: they go by boat, however near she is, and those she can't take stay in it, lying to beside her until you send
   it on.

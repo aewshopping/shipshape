@@ -1,6 +1,6 @@
 // The plan of a gun battery (`FORT` in config.js): a straight parapet with its guns in a row on a raised platform
-// behind it, walls across the platform that part them into bays, a stair down from each bay to the yard, and the
-// steps from there to the magazine below ground. The yard is open at the back. To the rest of the rules it's a deck
+// behind it, a stair down to the yard from behind every two or three of them, and the steps from there to the magazine
+// below ground. The walls go only a little further back than the platform, and the yard behind is open. To the rest of the rules it's a deck
 // plan like any ship's, its bow the way the guns face. Headless: no DOM, no canvas.
 //
 // Coordinates are the battery's own frame: x toward the enemy, y along its guns to the right.
@@ -8,8 +8,8 @@
 import { FORT, FURNACE, HULL, DECK } from './config.js';
 import { DeckPlan } from './deckPlan.js';
 
-/** How the guns are shared among the bays of the platform, by how many there are. */
-const BAYS = { 2: [2], 3: [3], 4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [2, 3, 2], 8: [3, 2, 3], 9: [3, 3, 3], 10: [3, 2, 2, 3] };
+/** How the guns are shared among the stairs down from the platform, by how many there are: one behind the middle of each lot. */
+const STAIRS = { 2: [2], 3: [3], 4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [2, 3, 2], 8: [3, 2, 3], 9: [3, 3, 3], 10: [3, 2, 2, 3] };
 
 /** Half its breadth across the face, with `n` guns. */
 const halfFace = (n) => (n * FORT.pitch) / 2 + FORT.end;
@@ -23,10 +23,10 @@ export class FortPlan extends DeckPlan {
     const W = halfFace(n);
     const { front } = FORT;
     const ys = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * FORT.pitch);
-    const bays = [];
+    const lots = [];
     let first = 0;
-    for (const size of BAYS[n]) {
-      bays.push(ys.slice(first, first + size));
+    for (const size of STAIRS[n]) {
+      lots.push(ys.slice(first, first + size));
       first += size;
     }
     // The steps to the magazine in the middle of the yard, or to one side on a face too narrow for that and a furnace.
@@ -68,7 +68,7 @@ export class FortPlan extends DeckPlan {
       deck: {
         quarterdeck: -Infinity,
         forecastle: FORT.platform,
-        ladders: bays.map((b) => [FORT.platform, (b[0] + b[b.length - 1]) / 2, -1]),
+        ladders: lots.map((b) => [FORT.platform, (b[0] + b[b.length - 1]) / 2, -1]),
         ladderRun: DECK.ladderRun,
         hatch: null,
         grating: null,
@@ -86,8 +86,6 @@ export class FortPlan extends DeckPlan {
           return { face: 'side', x0: FORT.parapet - (k + 1) * l, x1: FORT.parapet - k * l, y0: s < 0 ? -W : W - FORT.wall, y1: s < 0 ? FORT.wall - W : W };
         })),
       ],
-      /** The walls across the platform, by their y. */
-      traverses: bays.slice(1).map((b) => b[0] - FORT.pitch / 2),
       steps,
       /** The heaps of round shot, one to each furnace: where the carriers take cold balls from, and where they stand to it. */
       piles: sides.map(heap),
@@ -113,37 +111,15 @@ export class FortPlan extends DeckPlan {
     return { x: cx, y: Math.max(-hw, Math.min(hw, y)) };
   }
 
-  /** Which part of it a point is on: the yard (0), or one of the bays of the platform (1, 2...). */
-  bayOf(x, y) {
-    return x <= FORT.platform ? 0 : 1 + this.traverses.filter((t) => y > t).length;
-  }
-
-  /** Whether a wall stands between two points: from bay to bay men go down into the yard and up again. */
-  walled(x0, y0, x1, y1) {
-    return this.bayOf(x0, y0) !== this.bayOf(x1, y1) && this.levelOf(x0) === this.levelOf(x1);
-  }
-
   /** The sea is reached from the open back of the yard, not over the walls. */
   dips(x) {
     return x < FORT.wallTo;
-  }
-
-  viaLadder(x, y, tx, ty) {
-    const from = this.bayOf(x, y);
-    const to = this.bayOf(tx, ty);
-    if (from === to) return null;
-    const L = this.ladders[(from || to) - 1];
-    const along = (x - L.x) * L.dir;
-    const onIt = Math.abs(y - L.y) < 0.3 && along > -0.5 && along < this.deck.ladderRun + 0.3;
-    if (from) return onIt ? L.foot : L.top; // going down
-    return onIt ? L.top : L.foot; // going up
   }
 
   overOpening(x, y) {
     for (const o of [this.steps, ...this.piles, ...this.furnaces]) {
       if (Math.abs(x - o.x) < o.l / 2 + 0.4 && Math.abs(y - o.y) < o.w / 2 + 0.4) return true;
     }
-    if (x > FORT.platform - 0.5 && this.traverses.some((t) => Math.abs(y - t) < FORT.traverse + 0.4)) return true;
     return super.overOpening(x, y);
   }
 

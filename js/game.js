@@ -2475,7 +2475,8 @@ export class Game {
    * Transfer: tap the ship to send hands to (any afloat: one of her own side
    * to join her, one that has struck to take her, an enemy to board her), then
    * choose how many on the sheet. Pressed again while
-   * choosing, it's put off. A ship that has struck may send everyone she has, but only to a friend still fighting.
+   * choosing, it's put off. A ship that has struck may send everyone she has, but only to a friend still fighting;
+   * a battery's people go only to another battery.
    */
   startTransfer() {
     if (this.phase !== 'planning' || this.curtain || !this.#maySend(this.planner)) return;
@@ -2487,7 +2488,7 @@ export class Game {
     const targets = this.ships.filter((s) => maySendTo(from, s) && !this.views[this.ships.indexOf(s)]?.gone);
     if (!targets.length) {
       const p = this.#project(from.x, 0, from.y);
-      this.ui.notice('No ship to send hands to', p.x, p.y - 40, 'sails');
+      this.ui.notice(from.fort ? 'No other battery' : 'No ship to send hands to', p.x, p.y - 40, 'sails');
       return;
     }
     this.deck.close();
@@ -2592,7 +2593,7 @@ export class Game {
     const next = boat.orders.to;
     this.#openSheet(null, {
       question: `Boat ${bound} · ${k} hands`,
-      note: () => (next ? `As the ships sail she makes for the ${next.name} instead.` : op.to ? '' : 'She waits here until you send her to a ship.'),
+      note: () => (next ? `As the ships sail she makes for the ${next.name} instead.` : op.to ? '' : `She waits here until you send her to a ${op.shore ? 'battery' : 'ship'}.`),
       buttons: [
         next ? { label: op.to ? 'Keep course' : 'Stay here', cls: 'alt', act: () => { boat.orders.to = null; close(); } }
           : { label: 'Close', cls: 'alt', act: close },
@@ -3931,7 +3932,7 @@ export class Game {
       }
       // Choosing whom to throw it to: only the colour of the line about each hull says whether it would reach her.
       if (this.picking?.mark) label(`Tap ${this.picking.targets.some((s) => s.seemsNeutral) ? 'a ship' : 'an enemy'} to fire on first`, this.viewport.w / 2, 100);
-      if (this.picking?.send) label('Tap a ship to send hands to', this.viewport.w / 2, 100);
+      if (this.picking?.send) label(`Tap a ${this.picking.from.fort ? 'battery' : 'ship'} to send hands to`, this.viewport.w / 2, 100);
       if (this.picking?.boat) label('Tap her new ship', this.viewport.w / 2, 100);
       if (this.picking?.tow || this.picking?.grapple) {
         label(this.picking.tow ? `Tap a ship for the ${this.picking.from.name} to tow` : 'Tap a ship, or the sea for any in reach', this.viewport.w / 2, 100);

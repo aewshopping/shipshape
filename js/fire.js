@@ -101,7 +101,7 @@ export class Blaze {
     const P = this.plan;
     const la = P.levelOf(a.x);
     const lb = P.levelOf(b.x);
-    if (la === lb) return !P.walled(a.x, a.y, b.x, b.y);
+    if (la === lb) return true;
     const y = (a.y + b.y) / 2;
     return P.ladders.some((L) => (L.level === la || L.level === lb) && Math.abs(L.y - y) < 1);
   }
@@ -330,7 +330,7 @@ export class Blaze {
 
   /** Whether a man can walk straight from one point to another over sound deck, keeping (unless `brave`) a square clear of the fire. */
   #straight(x0, y0, x1, y1, brave) {
-    if (this.plan.levelOf(x0) !== this.plan.levelOf(x1) || this.plan.walled(x0, y0, x1, y1)) return false;
+    if (this.plan.levelOf(x0) !== this.plan.levelOf(x1)) return false;
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.4);
     const from = this.cellAt(x0, y0);
     for (let k = 1; k <= n; k++) {

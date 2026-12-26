@@ -87,11 +87,6 @@ export class DeckPlan {
     return this.halfWidth(x);
   }
 
-  /** Whether a wall stands between two points on one level of her deck: never aboard a ship. */
-  walled() {
-    return false;
-  }
-
   /** Whether a man at the edge of her deck can reach the sea from there: over any rail of hers. */
   dips() {
     return true;

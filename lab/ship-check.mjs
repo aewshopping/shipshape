@@ -730,12 +730,12 @@ const CHECKS = {
     return bad;
   },
 
-  /** Its last gun gone, its people get away to a friend if there's one, and then it strikes. */
+  /** Its last gun gone, its people get away to another battery if there's one, never to a ship, and then it strikes. */
   'F4 silenced, it gives up': (hull, d) => {
     const bad = [];
-    for (const friend of [true, false]) {
+    for (const friend of ['battery', 'frigate', null]) {
       const s = build(d);
-      const o = build(designOf('frigate'), { team: friend ? 'player' : 'enemy', x: -60, idBase: 200, crew: 20 });
+      const o = build(friend === 'battery' ? d : designOf('frigate'), { team: friend ? 'player' : 'enemy', x: -60, idBase: 200, crew: friend === 'battery' ? 10 : 20 });
       s.speed = o.speed = 0;
       const had = o.board.crewAlive;
       for (const g of s.board.guns) g.working = false;
@@ -743,8 +743,9 @@ const CHECKS = {
         if (friend && s.alive && !s.struck) s.orders.transfers = [{ to: o, n: 99 }];
         return [0, 0];
       });
-      if (!s.struck) bad.push(friend ? 'with a friend by, it never struck' : 'alone, it never struck');
-      if (friend && o.board.crewAlive <= had) bad.push('nobody got away to the friend');
+      if (!s.struck) bad.push(friend ? `with a friendly ${friend} by, it never struck` : 'alone, it never struck');
+      if (friend === 'battery' && o.board.crewAlive <= had) bad.push('nobody got away to the other battery');
+      if (friend === 'frigate' && o.board.crewAlive > had) bad.push('its people got away to a ship');
     }
     return bad;
   },

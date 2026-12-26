@@ -324,18 +324,20 @@ export function canReceive(to, team) {
 
 /**
  * May hands leave `from` for `to`? A ship still fighting may send them to any that `canReceive` them; one that has struck
- * only to a friend still fighting: her people have given their word, and are out of it till they're off her.
+ * only to a friend still fighting: her people have given their word, and are out of it till they're off her. Those of a
+ * battery, ashore, only to another battery.
  */
 export function maySendTo(from, to) {
-  return to !== from && canReceive(to, from.team) && (from.alive || (from.surrendered && to.alive && to.side === from.team));
+  return to !== from && (!from.fort || to.fort) && canReceive(to, from.team) && (from.alive || (from.surrendered && to.alive && to.side === from.team));
 }
 
 /**
  * May `boat` be sent on to `to`? To any ship that `canReceive` her people; but those off a ship that has struck (`op.parole`)
- * only to a friend still fighting: they may board nobody till they've signed on with another ship.
+ * only to a friend still fighting: they may board nobody till they've signed on with another ship. And those off a
+ * battery (`op.shore`) only to a battery.
  */
 export function mayPullTo(boat, to) {
-  return canReceive(to, boat.team) && (!boat.op.parole || (to.alive && to.side === boat.team));
+  return (!boat.op.shore || to?.fort) && canReceive(to, boat.team) && (!boat.op.parole || (to.alive && to.side === boat.team));
 }
 
 /** Is she held by the enemy of `team` (fighting, or a prize of theirs), so that hands sent to her must board her? */
@@ -1759,7 +1761,7 @@ export class Boarding {
       .sort((a, b) => worth(a) - worth(b))
       .slice(0, n);
     if (!men.length) return null;
-    const op = { id: opId++, team: from.team, from, to, men, mode: terms.by(men.length), crowded: men.length > terms.room, t: 0, spot: null, boat: null, landed: 0, held: to.side, parole: from.surrendered };
+    const op = { id: opId++, team: from.team, from, to, men, mode: terms.by(men.length), crowded: men.length > terms.room, t: 0, spot: null, boat: null, landed: 0, held: to.side, parole: from.surrendered, shore: !!from.fort };
     for (const c of men) {
       c.transfer = op;
       c.job = 'transfer';
@@ -1776,11 +1778,11 @@ export class Boarding {
 
   /**
    * A battery's guns are all gone, and its people with nothing left to do there: as many as may go are sent to the
-   * nearest ship of its side with a berth for any of them (their captain may send them elsewhere, once they're in a boat).
+   * nearest other battery of its side with a berth for any of them.
    */
   evacuate(s, events) {
     const near = (o) => Math.hypot(o.x - s.x, o.y - s.y);
-    const friends = (this.#ships ?? []).filter((o) => o !== s && o.alive && !o.fort && o.side === s.side && this.berthsFree(o) > 0).sort((a, b) => near(a) - near(b));
+    const friends = (this.#ships ?? []).filter((o) => o !== s && o.alive && o.fort && o.side === s.side && this.berthsFree(o) > 0).sort((a, b) => near(a) - near(b));
     for (const o of friends) {
       const { why, max } = this.transferTerms(s, o);
       if (!why && this.send(s, o, max, events)) return;
@@ -2114,7 +2116,7 @@ export class Boarding {
    * parties away), though they need not be her men.
    */
   #lieTo(from, team, men, boat = null, at = null) {
-    const op = { id: opId++, team, from, to: null, men, mode: 'boat', t: 0, spot: null, boat: null, landed: 0, held: null, parole: !!boat?.op.parole };
+    const op = { id: opId++, team, from, to: null, men, mode: 'boat', t: 0, spot: null, boat: null, landed: 0, held: null, parole: !!boat?.op.parole, shore: !!boat?.op.shore };
     if (boat) {
       boat.op = op;
       boat.returning = false;
@@ -2149,14 +2151,14 @@ export class Boarding {
   /**
    * Where a boat pulls back to when the ship she was bound for is lost: the
    * ship she came from, if she's still her side's and fighting, else the
-   * nearest of her side afloat and fighting (never one that has struck).
+   * nearest of her side afloat and fighting (never one that has struck): for a battery's people, the nearest battery.
    */
   #haven(op) {
     const from = op.from;
     if (!from.sinking && from.alive && from.side === op.team) return from;
     let best = null;
     for (const s of this.#ships ?? []) {
-      if (!s.alive || s.side !== op.team) continue;
+      if (!s.alive || s.side !== op.team || (op.shore && !s.fort)) continue;
       if (!best || Math.hypot(s.x - op.boat.x, s.y - op.boat.y) < Math.hypot(best.x - op.boat.x, best.y - op.boat.y)) best = s;
     }
     return best;

@@ -47,7 +47,7 @@
 
 import { pilotOf, sailingDistance, sailToEdge } from './navigate.js';
 import { GUNS, MORTAR, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN, MUSKET, RAM, FIRE, isRound, edgeGap } from './config.js';
-import { minCrewOf, mayPullTo, groupOf, muster } from './boarding.js';
+import { minCrewOf, mayPullTo, maySendTo, groupOf, muster } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
 import { insideHull, entryFace, hullGap, hullsApart } from './hitbox.js';
@@ -1039,7 +1039,7 @@ export function planTransfers(me, ships, boarding) {
   me.orders.transfers = [];
   if (me.surrendered) {
     const near = (s) => Math.hypot(s.x - me.x, s.y - me.y);
-    const friend = ships.filter((s) => s.alive && s.side === me.team && !peril(s) && near(s) < GUNS.range && boarding.berthsFree(s) > 0).sort((a, b) => near(a) - near(b))[0];
+    const friend = ships.filter((s) => s.alive && maySendTo(me, s) && s.side === me.team && !peril(s) && near(s) < GUNS.range && boarding.berthsFree(s) > 0).sort((a, b) => near(a) - near(b))[0];
     const terms = friend && boarding.transferTerms(me, friend, 0, 0, 0, ships);
     if (terms && !terms.why) me.orders.transfers = [{ to: friend, n: Math.min(terms.max, terms.room) }];
     return;

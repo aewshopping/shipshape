@@ -1120,7 +1120,7 @@ export class Shipboard {
       c.gun = this.#servedBy(f).filter((g) => (urgent(g) || !room || c.shot) && !mates.some((o) => o.gun === g))
         .sort((p, q) => urgent(q) - urgent(p) || (urgent(p) ? p.progress - q.progress : Math.abs(q.y - draw.y) - Math.abs(p.y - draw.y)))[0] ?? null;
     }
-    if (c.shot === 'hot' && c.gun) return go({ x: c.gun.x - 3, y: c.gun.y - 1.4 }, 'gun'); // behind her crew, and clear of the wall between two bays
+    if (c.shot === 'hot' && c.gun) return go({ x: c.gun.x - 3, y: c.gun.y - 1.4 }, 'gun'); // behind her crew
     if (c.shot === 'cold') return go(load, 'load');
     if (!c.shot && c.gun) return go(draw, 'draw');
     if (!c.shot && room) return go(pile.stand, 'pile');
