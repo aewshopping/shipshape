@@ -11,7 +11,7 @@
 
 import { FIRE } from './config.js';
 import { RAMPS as R, DAY, word, lightNow, onRelight, SHADE } from './palette.js';
-import { ART_UNIT as U, SUN, canvasOf, retire, hash, sunBin } from './pixels.js';
+import { ART_UNIT as U, SUN, canvasOf, retire, hash, sunBin, thinned, thickened } from './pixels.js';
 import { ART, lookOf, GUN_CELL, SAIL_RAMP } from './sprites.js';
 import { clamp, clamp01, lerp, rand } from './util.js';
 
@@ -495,7 +495,7 @@ export class Fireworks {
 
   puff(p) {
     if (this.smoke.length >= SMOKE_MAX) this.smoke.shift();
-    this.smoke.push({ z: 2, vx: 0, vy: 0, vz: 3, age: 0, life: 3, from: 1.5, to: 4, wind: 2.5, kind: Math.floor(Math.random() * SMOKE_KINDS), ship: null, ...p });
+    this.smoke.push({ z: 2, vx: 0, vy: 0, vz: 3, age: 0, life: 3, from: 1.5, to: 4, wind: 2.5, kind: Math.floor(Math.random() * SMOKE_KINDS), lot: Math.random(), ship: null, ...p });
   }
 
   /** The fire has reached her magazine: flames spout from her till she goes. */
@@ -594,10 +594,11 @@ export class Fireworks {
     const { ctx, d, cam } = G;
     if (this.smoke.length && !PIC.smoke) paintAll();
     ctx.imageSmoothingEnabled = d < 1;
+    const share = thinned(d), thick = thickened(share);
     for (const p of this.smoke) {
-      if (p.age <= 0 || !cam.inSight(p.x, p.y - p.z * LIFT, p.to, 0)) continue;
+      if (p.age <= 0 || p.lot >= share || !cam.inSight(p.x, p.y - p.z * LIFT, p.to, 0)) continue;
       const t = p.age / p.life;
-      const px = lerp(p.from, p.to, 1 - (1 - t) ** 2) * U;
+      const px = lerp(p.from, p.to, 1 - (1 - t) ** 2) * U * thick;
       let s = 0;
       while (s < SMOKE_SIZES.length - 1 && SMOKE_SIZES[s + 1] <= px) s++;
       const { cv, w } = PIC.smoke[s];

@@ -148,6 +148,12 @@ code is expected to match it.
   the water; a sinking ship's draws in and is paled whole on the layer, so she must be stamped before the rest. Never draw a
   silhouette straight on the map: it's lilac. Keep one `ShipArt` per ship (it
   remembers which way each man faces, her guns' training, and her blood pools and shot streaks).
+* **Far out, less is drawn**, and it must look the same. While her men are dots (`d`, screen pixels to a pixel of art, under `MEN_AT`), each ship
+  is painted on a canvas of her own (`FarPicture` in `shipView.js`, `FAR`; under one, her shadow too) only as often as a man takes to walk about a pixel of the screen
+  (11 times a second at 1, 4 far out; sooner with a fire aboard) and stamped whole in between, turned with her as she swings, so anything new `ShipArt.draw` shows is up to a quarter of a
+  second late there, and must lie within `ShipArt.reach`. Each ship has a moment of her own to be painted: many in one frame hold it up. Her far-off flag and wheel (`drawMark`, under one) are drawn live over it, and a sinking ship is always drawn
+  afresh. Under one, smoke, spray and foam are thinned (`thinned` in `pixels.js`; each particle's `lot` says whether it's one of those
+  shown) and the puffs left drawn bigger (`thickened`), in `effects.js` and `fireArt.js` alike. Ropes are plain strokes.
 * **Surgeons** (`SURGEON` in `config.js`). The `surgeon` duty gives one slot to each body on her deck
   (`#assign`; key `sg<team><id>`, kneeling inboard of him, `#surgeonSpot`). `#tend` works on one of her own
   (`!d.aboard`, fewer than `maxWounds`) for `reviveTime` seconds of work (`d.care.t`), then `#revive` (half the
@@ -229,6 +235,8 @@ code is expected to match it.
   ships, grapple lines, smoke and shot, clouds. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages (`fine`, drawn smaller close to, and `near`, seen only there: a shell's column of water). It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
+  `main.js` runs a frame at every beat of the screen, however fast it beats (the owner's choice: caps at 30 and at 60 were tried and taken out);
+  if drawing takes too long for that (`DRAW_MOST`), the map is drawn coarser (`#adaptResolution`). A frame may be any length: anything that moves must go by `dt`, never by a frame.
   The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`) or the telescope
   follows a ship (`rig.follow`: `watch`/`unwatch`, `track` from `#frameCamera`; `update` carries the view along with
   her and eases her to the middle of the clear sea, `pad`). It trains on `game.#lookout()` (the ship last chosen,
@@ -419,7 +427,8 @@ code is expected to match it.
   (`game.startTransfer`) outlines the ships she may send to (`picking.send`, `#drawTransfers`); a tap opens the sheet
   (`ui.showSheet`: both ships' crews side by side, chips that open each one's condition panel, `#zoom`); a tap on her
   boat while planning offers New target (`#openBoat`, `#pickFor`, then `#openRedirect`: all her men go).
-  **Fleets.** `board.others` holds every other ship's board (`onDeck`, `prisoners` look through them all). Who
+  **Fleets.** `board.others` holds every other ship's board. Each man is a `Hand`, whose `aboard` keeps the `guests` of the deck he's on, so
+  `onDeck` and `prisoners` look only through the crews of ships that have somebody aboard (`#strangers`): always set `c.aboard`, never go round it. Who
   holds a ship is `ship.side` (her team, her captor's once taken, null if sinking or struck to nobody); `hostile`
   in `boarding.js` compares sides, so a captured consort can be boarded and retaken. A ship may be in several
   links but throws irons only once (`free`). `#surrender` handles an ordered strike (to the enemy with most men
@@ -441,8 +450,8 @@ code is expected to match it.
   colours over her own canvas (`colours(ship)`). Event: `commissioned`.
   Grapplers stand where `predictMeeting` says the hulls will first come within reach (each ship holding her speed
   and turn rate for `GRAPPLE.lookahead` seconds, judged every 0.1 s for each pair, `meets`). Consorts (ships of
-  one team) skip `#pair` unless a link already holds them (a collision can foul them together). A pair far apart,
-  unlinked and with neither ordered to grapple gets the `FAR` gap instead of `hullGap`: nothing then reads it but
+  one team) skip `#pair` unless a link already holds them (a collision can foul them together). A pair
+  unlinked and with neither ordered to grapple, however near, gets the `FAR` gap instead of `hullGap`: nothing then reads it but
   the repellers' spot, which needs no measuring. A hard ram calls `boarding.tangle`: a link
   with `ram` set and `tangled` seconds left (the rest of the turn and `RAM.tangleTurns` more), which holds whatever
   the grapplers do, shares their way at once (`grip` 1, the helm at ×`GRAPPLE.helm`) and on expiry becomes a grapple if
@@ -732,7 +741,7 @@ code is expected to match it.
   (`middle`). The muster page covers it, and then (`show(false)`) it isn't drawn; while the phase is `'title'` the
   map isn't either. With reduced motion asked for, it holds still. `pixelFont.js` has its letters. **Start** is a plain
   button of the page (`.title-start`): no wood.
-* **Settings menu** (`#settings-menu`, `ui.toggleSettings`; under its rows `ui.setMapCost`, what the battle's map has cost this device: to work out, `chart.took`, and to paint and hold, `Land.cost`): the cogwheel's, over its button, a `.set-row` each for the sound and full
+* **Settings menu** (`#settings-menu`, `ui.toggleSettings`; under its rows `ui.setMapCost`, what the battle's map has cost this device: to work out, `chart.took`, and to paint and hold, `Land.cost`): the cogwheel's, over its button, a `.set-row` each for the sound, the firing arcs (`game.showArcs`, kept in localStorage: off, `#layArcs` lays none and `PlanOverlay.draw` leaves out the ghost's and the bearings), the water bars over the ships (`game.showWater`, kept likewise) and full
   screen (hidden where there's no `document.fullscreenEnabled`), its state from `fullscreenchange`, as a gesture leaves it too. **To Battle** turns full screen on
   (`ui.setFullScreen`) where the main pointer is a finger (`pointer: coarse`), so a phone's back swipe doesn't leave the page. A new
   setting that can change in mid-battle goes here; one that shapes the battle, on the muster page.
@@ -880,8 +889,9 @@ code is expected to match it.
   ships show beneath. Their dithered shadows lie on the sea under the ships (`drawCloudShadows`, after the sea), the
   clouds over everything (`drawClouds`). They slide by a little faster than the sea as the
   glass pans (`PARALLAX`).
-* **Firing arcs** (`ArcDisplay` in `overlay.js`) are drawn lightly, like bearings pencilled on a chart: a wash that
-  gathers only toward the edge of her reach, a tick at each end, and the edge a fine line, solid as far as the battery
+* **Firing arcs** (`ArcDisplay` in `overlay.js`). Only a few are ever drawn (`game.#layArcs`; the owner's choice, to keep the sea clear, and dozens cost as much as the ships): all those of the ships chosen (`#chosen`: the one in hand and
+  `game.picked`, or each side's ship on show while two captains watch), and of their enemies' only the batteries with one of them under their guns (`arcTarget`), or, at `ARC_AHEAD` of the strength while planning, with the ship in hand under them at the end of her plotted course. A second tap on an enemy lets her go. They are drawn lightly, like bearings pencilled on a chart: a wash that
+  gathers only toward the edge of her reach (painted once and stamped, `washOf`), a tick at each end, and the edge a fine line, solid as far as the battery
   is loaded (`setReload`) and dotted beyond, at full strength while planning and fading to `ARC_SAILING` while the
   ships sail (`game.arcFade`). The plotting is drawn the same quiet way: the ghost a dashed outline of her hull and
   sails (`ShipArt#ghost`), the ring you drag her by a fine gold line with four ticks off her bow, stern and beams,
@@ -957,7 +967,8 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
 
    Average over many runs (it's random) and compare before and after a change. A change that should only make
    things faster should change nothing at all: replace `Math.random` with a seeded generator, run a few battles, and
-   compare a fingerprint of every event and the ships' final state before and after (2 ships: about 70 µs a sim
+   compare a fingerprint of every event and the ships' final state before and after (`node lab/same-battle.mjs`, and again
+   with `--root=<the version before>`: its four lines must match; `node lab/crowd-bench.cjs` is what a crowded battle costs to draw) (2 ships: about 70 µs a sim
    step on a desktop; 16 ships, 8 a side: about 0.9 ms). For whole battles, have
    `planEnemyMove` from `ai.js` steer both ships. Rough balance, as of the last tuning:
    * (all between frigates as built) a battle lasts about 26 turns on average at 40 hands (median about 23), since about a third of the round shot

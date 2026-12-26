@@ -261,6 +261,7 @@ export function hullGap(a, b) {
   // Every corner of each hull against every edge of the other; the nearest pair wins.
   // (Worked in plain numbers, not little objects: many pairs of ships ask this each step.)
   let dist = Infinity;
+  let near = Infinity; // its square, and a hair more
   let ax = 0;
   let ay = 0;
   let bx = 0;
@@ -276,8 +277,11 @@ export function hullGap(a, b) {
       const t = Math.max(0, Math.min(1, ((v.x - p.x) * dx + (v.y - p.y) * dy) / len2));
       const nx = p.x + dx * t;
       const ny = p.y + dy * t;
+      // (Most are plainly further off, by their squares: only a near one is measured to the last figure.)
+      if ((nx - v.x) * (nx - v.x) + (ny - v.y) * (ny - v.y) > near) continue;
       const d = Math.hypot(nx - v.x, ny - v.y);
       if (d < dist) {
+        near = d * d * (1 + 1e-9);
         dist = d;
         if (vOnA) { ax = v.x; ay = v.y; bx = nx; by = ny; } else { ax = nx; ay = ny; bx = v.x; by = v.y; }
       }

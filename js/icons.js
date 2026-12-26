@@ -129,6 +129,31 @@ function speaker(on) {
 export const SOUND_ON = speaker(true);
 export const SOUND_OFF = speaker(false);
 
+/** The firing arcs setting: a brass gun pointing up, and the sweep of her fire above it, dotted and then plain at the edge of her reach. */
+export const ARCS = (() => {
+  const sweep = (x, y) => {
+    const dx = x + 0.5 - 8;
+    const dy = 15 - y - 0.5;
+    const d = Math.hypot(dx, dy);
+    if (Math.abs(Math.atan2(dx, dy)) > 0.72) return null;
+    if (d > 12.2 && d < 14) return CREAM;
+    return d > 9 && d < 10 && x % 2 ? CREAM : null; // (dotted, as an arc is while her guns load)
+  };
+  const gun = (x, y) => y >= 7 && Math.abs(x + 0.5 - 8) < (y < 9 || y > 12 ? 3 : 2);
+  return paint(16, 16, sweep, brass(gun, { shade: (x) => x > 8 }));
+})();
+
+/** The water bars setting: the bar that floats over a ship, better than half full, and the ship under it in brass. */
+export const WATER_BAR = (() => {
+  const bar = (x, y) => {
+    if (y < 1 || y > 6 || ((x === 0 || x === 15) && (y === 1 || y === 6))) return null;
+    if (x === 0 || x === 15 || y === 1 || y === 6) return CREAM;
+    return x > 9 ? WATER.out : y === 2 ? WATER.lit : WATER.body;
+  };
+  const hull = (x, y) => y >= 9 && y <= 14 && x >= 1 + (y - 9) * 0.5 && x <= 14 - (y - 9) * 0.7;
+  return paint(16, 16, bar, brass(hull, { mid: 11 }));
+})();
+
 /** The settings: a brass cogwheel, drawn by hand so that each of its eight teeth stands clear at this size. */
 export const COG = (() => {
   // A quarter of it, from the top left corner to its middle; the rest is the same turned over.

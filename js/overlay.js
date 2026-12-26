@@ -17,6 +17,42 @@ export const ENEMY_ARC_COLOR = '#ffbe3d';
 /** Which way a battery's guns point, as a world angle, for a ship heading `h` (starboard is to her right, her bow guns ahead). */
 const sideAngle = (side, h) => h + facingOf(side);
 
+/**
+ * The wash of a firing arc is painted once, for its colour and breadth, on a picture `r` pixels out from the guns, and only
+ * stamped after that, turned and stretched to her reach: with a big squadron there are dozens on the screen, each covering
+ * a good part of it, and filling each afresh took longer than drawing the ships. It's clear as far as `from` of the way out.
+ * One no stronger than `least` at its rim (a battery loading, while the ships sail) can't be seen at all, and isn't drawn:
+ * her reach is then told by its edge alone.
+ */
+const WASH = { r: 384, from: 0.55, least: 0.02 };
+const washes = new Map();
+function washOf(color, arc, from) {
+  from = Math.round(from * 50) / 50;
+  const key = `${color}|${arc}|${from}`;
+  let w = washes.get(key);
+  if (w) return w;
+  const { r } = WASH;
+  const half = Math.ceil(Math.sin(Math.min(arc, Math.PI / 2)) * r) + 1;
+  const x0 = Math.max(0, Math.floor(Math.cos(arc) * r * from) - 1); // nothing shows nearer her than that
+  const cv = document.createElement('canvas');
+  cv.width = r + 1 - x0;
+  cv.height = half * 2;
+  const g = cv.getContext('2d');
+  g.translate(-x0, half);
+  const wash = g.createRadialGradient(0, 0, r * from, 0, 0, r);
+  wash.addColorStop(0, 'rgba(0,0,0,0)');
+  wash.addColorStop(1, color);
+  g.beginPath();
+  g.arc(0, 0, r, -arc, arc);
+  g.arc(0, 0, r * from, arc, -arc, true);
+  g.closePath();
+  g.fillStyle = wash;
+  g.fill();
+  w = { cv, x0, half };
+  washes.set(key, w);
+  return w;
+}
+
 /** Broadside wedges that follow a ship and show reload state. */
 export class ArcDisplay {
   /** @param {string|{port:string,starboard:string}} color one colour or one per side */
@@ -28,7 +64,7 @@ export class ArcDisplay {
     this.colors = typeof color === 'object' ? color : null;
     this.sides = {};
     for (const side of sides) {
-      this.sides[side] = { color: typeof color === 'object' ? color[side] : color, range, frac: 1, fill: baseOpacity, edge: 0.9 };
+      this.sides[side] = { color: typeof color === 'object' ? color[side] : color, range, frac: 1, fill: baseOpacity, edge: 0.9, shown: 1 };
     }
   }
 
@@ -53,6 +89,11 @@ export class ArcDisplay {
     this.pose = { x, y, heading, plan };
   }
 
+  /** How plainly each battery's arc is drawn: `shown(side)` from 0, not at all, to 1. */
+  setShown(shown) {
+    for (const side of Object.keys(this.sides)) this.sides[side].shown = shown(side);
+  }
+
   /** fracs: {port, starboard} reload fractions in [0,1]; 1 = loaded. */
   setReload(fracs, emphasis = 1) {
     for (const side of Object.keys(this.sides)) {
@@ -74,11 +115,15 @@ export class ArcDisplay {
    */
   draw(ctx, cam) {
     if (!this.visible) return;
+    if (!cam.inSight(this.pose.x, this.pose.y, Math.max(...Object.values(this.sides).map((d) => d.range)), 4)) return;
     const c = cam.toScreen(this.pose.x, this.pose.y);
     const s = cam.scale;
     ctx.lineCap = 'round';
     for (const side of Object.keys(this.sides)) {
       const d = this.sides[side];
+      if (!d.shown) continue;
+      const fill = d.fill * d.shown;
+      const edge = d.edge * d.shown;
       const mid = sideAngle(side, this.pose.heading);
       const arc = arcOf(side, this.pose.plan);
       const near = nearestOf(side, this.pose.plan);
@@ -88,22 +133,22 @@ export class ArcDisplay {
       const r1 = d.range * s;
       if (r1 <= r0) continue;
       // The wash: clear near her, gathering toward the edge of her reach.
-      const wash = ctx.createRadialGradient(c.x, c.y, r0, c.x, c.y, r1);
-      wash.addColorStop(0, 'rgba(0,0,0,0)');
-      wash.addColorStop(0.55, 'rgba(0,0,0,0)');
-      wash.addColorStop(1, d.color);
-      ctx.beginPath();
-      ctx.arc(c.x, c.y, r1, a0, a1);
-      ctx.arc(c.x, c.y, r0, a1, a0, true);
-      ctx.closePath();
-      ctx.globalAlpha = d.fill;
-      ctx.fillStyle = wash;
-      ctx.fill();
+      if (fill > WASH.least) {
+        const w = washOf(d.color, arc, (r0 + (r1 - r0) * WASH.from) / r1);
+        const k = r1 / WASH.r;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(mid);
+        ctx.imageSmoothingEnabled = true;
+        ctx.globalAlpha = fill;
+        ctx.drawImage(w.cv, w.x0 * k, -w.half * k, w.cv.width * k, w.cv.height * k);
+        ctx.restore();
+      }
       if (!this.outline) continue;
       ctx.strokeStyle = d.color;
       // A tick in from each end of the edge, where the bearing lines would run.
       const tick = Math.min(r1 - r0, Math.max(8, r1 * 0.08));
-      ctx.globalAlpha = d.edge * 0.7;
+      ctx.globalAlpha = edge * 0.7;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       for (const a of [a0, a1]) {
@@ -113,7 +158,7 @@ export class ArcDisplay {
       ctx.stroke();
       // Too near for a mortar: a dotted line where its shells begin to fall.
       if (near > GUNS.minRange) {
-        ctx.globalAlpha = d.edge * 0.55;
+        ctx.globalAlpha = edge * 0.55;
         ctx.setLineDash([1, 5]);
         ctx.beginPath();
         ctx.arc(c.x, c.y, r0, a0, a1);
@@ -123,7 +168,7 @@ export class ArcDisplay {
       // The edge: solid as far as she's loaded, dotted where she isn't yet.
       const half = arc * d.frac;
       if (half < arc - 0.001) {
-        ctx.globalAlpha = d.edge * 0.55;
+        ctx.globalAlpha = edge * 0.55;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([1, 5]);
         ctx.beginPath();
@@ -132,7 +177,7 @@ export class ArcDisplay {
         ctx.setLineDash([]);
       }
       if (half > 0.001) {
-        ctx.globalAlpha = d.edge * 0.85;
+        ctx.globalAlpha = edge * 0.85;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(c.x, c.y, r1, mid - half, mid + half);
@@ -344,13 +389,15 @@ export class PlanOverlay {
     this.fan.draw(ctx, cam);
   }
 
-  /** The course, the arcs at its end and where the guns would bear, the ghost and her handle. */
-  draw(ctx, cam) {
+  /** The course, the arcs at its end and where the guns would bear (unless the captain has put the `arcs` away), the ghost and her handle. */
+  draw(ctx, cam, arcs = true) {
     if (!this.visible || !this.endPose) return;
     const time = this.time;
     const end = this.endPose;
-    if (!this.reveal && this.primary) this.ghostArcs.draw(ctx, cam);
-    for (const side of [...SIDES, BOW]) this.markers[side].arc.draw(ctx, cam);
+    if (arcs) {
+      if (!this.reveal && this.primary) this.ghostArcs.draw(ctx, cam);
+      for (const side of [...SIDES, BOW]) this.markers[side].arc.draw(ctx, cam);
+    }
     this.#course(ctx, cam);
 
     // The ghost: where she'll be when the turn is done, pencilled in lightly and held still.

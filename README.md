@@ -40,7 +40,7 @@ Controls work with touch, mouse or pen.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
   port/starboard shot, **O** crew orders, **G** grapple, **W** tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
-* **Settings:** the cogwheel opens them: **Sound** and **Full screen** (where the browser offers it;
+* **Settings:** the cogwheel opens them: **Sound**, **Firing arcs**, **Water bars** and **Full screen** (where the browser offers it;
   on a phone **To Battle** turns it on). Under them is what the map has asked of your device: the time to work it out and to
   paint it, and the memory it takes.
 * The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
@@ -67,7 +67,7 @@ Controls work with touch, mouse or pen.
 * **Set Sail.** Both ships play out their moves at the same time over 3 seconds. The computer chose its move (and its
   shots) before seeing yours. While a turn plays out, tap the speed button (or **T**) to switch between ½×, 1× and 2×.
 * **Squadrons.** With two ships or more a side, you give every ship her orders each turn, then one **Set Sail** sails
-  them all. The ship in hand has the gold ring, the pale fan, her arcs, and the buttons, card and
+  them all. The ship in hand has the gold ring, the pale fan, her firing arcs, and the buttons, card and
   condition panel speak for her. Tap another of your ships (or her ghost, or press **N**) to take her in hand. A ship
   you leave alone keeps her plotted course and orders. Each side's card becomes a row of tabs, one a ship: the ship
   on show has the wide tab with her name, the others her initial (✕ sunk, ⚑ struck or carried). Tap a narrow tab to
@@ -240,8 +240,11 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   the enemy could reach within a turn and a half is **active** and manned first; the other is loaded next and then
   manned only by spare hands, so with a thin crew fewer guns are served. Each side's shot button shows its battery:
   a ring sweeps round as the next gun loads, and the badge counts the guns loaded and manned (or the seconds until
-  the next; ✕ when all are lost). The edge of each firing arc is drawn solid as its battery loads and dotted
-  beyond, the enemy's in amber.
+  the next; ✕ when all are lost).
+* **Firing arcs** show how far and how wide a ship's guns bear, the enemy's in amber, the edge of each drawn solid as its battery loads and dotted
+  beyond. You see those of the ship in hand, and of each enemy battery that has her under its guns; fainter, while you plot, those
+  that would at the end of her course, if the enemy stayed where he is. Tap an enemy ship to see hers too, and
+  which of your batteries bear on her; tap her again to put them away. The settings can turn all firing arcs off.
 * **Aim.** Each gun captain picks a spot along the enemy's hull the other guns haven't just hit, so a broadside is
   spread along her length (chain shot goes for a standing mast instead). He leads a moving target by her present
   course and speed, so a turn or change of speed can still make him miss.
@@ -406,7 +409,7 @@ near her, and a burning ship alongside.
 ### The ship's condition panel
 
 Each ship's card shows her name and the **Water** in her hold: **+** rising, **++** rising fast, **−** the pumps are
-winning. A small water bar also floats over each ship. As each turn ends, what a ship suffered in it rises over her
+winning. A small water bar also floats over each ship, unless you turn them off in the settings. As each turn ends, what a ship suffered in it rises over her
 for a few seconds: men killed, guns dismounted, holes opened and the share of her sails lost (only what happened). Tap a card (or **S**) to open her condition panel:
 
 * Her name and what sort of ship she is head the panel, with her speed in knots; bold sights ring her on the map.

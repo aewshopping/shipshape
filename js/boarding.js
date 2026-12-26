@@ -31,7 +31,7 @@
 // passing for a neutral until she does something hostile (`unmask`).
 
 import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, edgeGap } from './config.js';
-import { hullGap, hullsApart, nearestOnHull, toLocal } from './hitbox.js';
+import { hullGap, nearestOnHull, toLocal } from './hitbox.js';
 import { fitness, TOW_HAND } from './shipboard.js';
 import { lies } from './tow.js';
 import { rand, lerp, clamp01 } from './util.js';
@@ -412,6 +412,7 @@ class Boat {
 
 export class Boarding {
   #ships = null;
+  #told = []; // the ships whose decks know each other (`board.others`)
   #step = 0; // seconds this step takes
   constructor() {
     // Ships grappled together, or locked by a ram (`ram`, for `tangled` seconds more):
@@ -500,12 +501,15 @@ export class Boarding {
 
   update(dt, ships, events) {
     // Each deck plan knows the others, so boarders show on, and can be hit on, the deck they stand on.
+    // (Told them afresh only as a ship joins or leaves the fight.)
+    const same = this.#told.length === ships.length && this.#told.every((s, i) => s === ships[i]);
     this.#ships = ships;
     this.#step = dt;
-    for (const s of ships) {
-      s.board.others = ships.filter((o) => o !== s).map((o) => o.board);
-      s.melee = {};
+    if (!same) {
+      this.#told = [...ships];
+      for (const s of ships) s.board.others = ships.filter((o) => o !== s).map((o) => o.board);
     }
+    for (const s of ships) s.melee = {};
     this.#abandonShips(ships, events);
     this.#crossings(dt, events);
     for (const s of ships) {
@@ -711,20 +715,19 @@ export class Boarding {
       if (link) this.#castOff(link, events);
       for (const [s, o] of [[a, b], [b, a]]) {
         if (!s.alive) continue;
-        const invaders = o.board.crew.filter((c) => standing(c) && c.aboard === s.board && c.team !== s.team);
+        const invaders = invadersFrom(o, s);
         if (invaders.length) s.melee.repel ??= centroid(invaders);
       }
       return;
     }
     // A ship throws her irons at one enemy at a time; another may still grapple her.
     const free = (s) => !this.links.some((l) => l !== link && l.by === s);
-    // Ships far apart, neither lashed nor ordered to grapple, need no measuring:
+    // Ships neither lashed nor ordered to grapple each other need no measuring, near or far:
     // nothing below asks how far apart they are but the grapplers.
     const [wa, wb] = [this.#wants(a, b), this.#wants(b, a)];
     const wants = (s) => (s === a ? wa : wb);
     const consorts = a.alive && b.alive && a.side === b.side;
-    const gap = !link && !wa && !wb && hullsApart(a, b, GRAPPLE.standBy + 1)
-      ? FAR : hullGap(a, b);
+    const gap = !link && !wa && !wb ? FAR : hullGap(a, b);
     const va = a.velocity;
     const vb = b.velocity;
     const rel = Math.hypot(va.x - vb.x, va.y - vb.y);
@@ -886,11 +889,12 @@ export class Boarding {
           m.grappleGap = held ? -1 : gap.dist;
         }
       }
-      const invaders = o.board.crew.filter((c) => standing(c) && c.aboard === s.board && c.team !== s.team);
+      const invaders = invadersFrom(o, s);
       // Anyone of the other side still standing on her deck to fight.
       // Or, lashed to a consort, on a deck beyond her that they can reach by way of hers.
       const fighting = (x) => x.board.onDeck().some((c) => standing(c) && c.team !== s.team);
-      const theirs = enemy ? fighting(o) && fairGame(s, o) : !!link && consorts && this.#next(s, (x) => (hostile(s, x) || x.alive) && fighting(x) && fairGame(s, x)) === o;
+      // (Asked only of a ship ordered to board: it's a look round every man on his deck, for each pair of ships, every step.)
+      const theirs = () => (enemy ? fighting(o) && fairGame(s, o) : !!link && consorts && this.#next(s, (x) => (hostile(s, x) || x.alive) && fighting(x) && fairGame(s, x)) === o);
       // Where boarders come over the side: where the irons bit, while she's lashed (it
       // shifts only if the irons do, so her repellers keep their places as the hulls
       // grind and swing); else where the ships are nearest, or (if they're no longer
@@ -899,7 +903,7 @@ export class Boarding {
       const spot = bit ? s.plan.spot(bit.x, bit.y, 0.6)
         : link?.crossable || !invaders.length ? s.plan.spot(mine.x, mine.y, 0.6) : centroid(invaders);
       if (s.activeOrders.board) {
-        if ((link || invaders.length) && (theirs || invaders.length)) m.muster ??= spot;
+        if ((link || invaders.length) && (invaders.length || theirs())) m.muster ??= spot;
       } else if ((link && hostile(o, s) && !o.seemsNeutral) || invaders.length) {
         m.repel ??= spot;
       }
@@ -2557,6 +2561,11 @@ export class Boarding {
     s.board.crew.push(c);
     if (c.captain) s.board.succeed();
   }
+}
+
+/** `from`'s men standing on `s`'s deck to fight her. */
+function invadersFrom(from, s) {
+  return s.board.guests.size ? from.board.crew.filter((c) => standing(c) && c.aboard === s.board && c.team !== s.team) : [];
 }
 
 /** The middle of a group of men. */

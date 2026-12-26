@@ -1,7 +1,7 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
 import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, CREW, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP } from './config.js';
-import { Ship, balance } from './ship.js';
+import { Ship, arcTarget, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, placeNeutrals } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
@@ -55,6 +55,8 @@ const SHORTEST_LINE = 34;
 const HEROES = 6; // men named in the battle report
 const RUN_ON_TAPS = 1.2; // seconds: taps of the speed button this close together pass over the speeds between, on the way to running on
 const SPEED_KEY = 'shipshape.speed';
+const ARCS_KEY = 'shipshape.arcs';
+const WATER_KEY = 'shipshape.waterBars';
 /** Battle settings chosen before the battle, and where they're kept between visits. */
 const SETTINGS_KEY = 'shipshape.settings';
 // `computer` names the admiral the computer plays in one-player games; `enemy`, the Black Gannet's second player.
@@ -165,12 +167,24 @@ function loadSpeed() {
   try { saved = Number(localStorage.getItem(SPEED_KEY)); } catch { /* storage refused: normal speed */ }
   return SPEEDS.includes(saved) ? saved : 1;
 }
+/** Whether something the settings menu can put away (the firing arcs, the water bars), kept under `key`, is to be shown: it is, unless the player put it away. */
+function loadShown(key) {
+  try { return localStorage.getItem(key) !== 'off'; } catch { return true; /* storage refused */ }
+}
+/** Remember whether it's to be shown. */
+function saveShown(key, on) {
+  try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* private browsing: just don't remember it */ }
+}
 /** Frames a second while nothing on the map is moving (planning, between turns): the sea barely stirs, and it saves the battery. */
 const IDLE_FPS = 30;
+/** ms to draw the map, on average, past which it's drawn coarser: nearly all the time there is at 60 frames a second. */
+const DRAW_MOST = 14;
 // The firing arcs at full strength while the captains plan, fading back to this share of it while the ships sail
 // (so the action shows through), over about `ARC_FADE` seconds either way.
 const ARC_SAILING = 0.3;
 const ARC_FADE = 0.6;
+// An enemy's arc that would bear on the ship in hand only at the end of the course plotted, against one that bears on her now.
+const ARC_AHEAD = 0.5;
 // How far from her middle anything of a raft (her timbers, jury mast and people) or a boat (her oars and pennant) is
 // drawn, in world units, and then screen pixels (her people standing up): one further off the screen isn't drawn.
 const RAFT_SIGHT = 20;
@@ -204,6 +218,8 @@ export class Game {
     this.ships = [];
     this.views = [];
     this.arcs = [];
+    this.showArcs = loadShown(ARCS_KEY); // the settings menu's Firing arcs: off, none are drawn at all
+    this.showWater = loadShown(WATER_KEY); // and its Water bars: off, none float over the ships
     this.arcFade = 1; // how strongly the firing arcs are drawn, easing between planning and sailing
     this.phase = 'title';
     this.mode = 'one';        // 'one': you against the computer; 'two': two captains taking turns on one screen
@@ -374,6 +390,19 @@ export class Game {
       this.audio.unlock();
       this.audio.setEnabled(!this.audio.enabled);
       this.ui.setSound(this.audio.enabled);
+    });
+    this.ui.setArcs(this.showArcs);
+    this.ui.onArcs(() => {
+      this.showArcs = !this.showArcs;
+      this.ui.setArcs(this.showArcs);
+      saveShown(ARCS_KEY, this.showArcs);
+      this.idle = Infinity;
+    });
+    this.ui.setWaterBars(this.showWater);
+    this.ui.onWaterBars(() => {
+      this.showWater = !this.showWater;
+      this.ui.setWaterBars(this.showWater);
+      saveShown(WATER_KEY, this.showWater);
     });
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -1748,6 +1777,12 @@ export class Game {
       }
       this.selected[hit.team] = hit;
       this.#showNames();
+      // A second tap on her puts her arcs away again.
+      if (hit === this.picked && !hit.neutral) {
+        this.picked = null;
+        this.idle = Infinity;
+        return true;
+      }
     }
     this.#choose(hit);
     this.idle = Infinity;
@@ -2826,6 +2861,56 @@ export class Game {
     return this.fleetOf(team).find((s) => s.alive) ?? this.fleetOf(team)[0] ?? this.player;
   }
 
+  /**
+   * The ships whose firing arcs are wanted: the one in hand and the one last chosen, whoever's she is. Two captains
+   * watching a turn together have no ship in hand, so it's each side's ship on show.
+   */
+  #chosen() {
+    const watching = this.mode === 'two' && this.phase !== 'planning' && this.phase !== 'deploy';
+    const ships = watching ? [this.#featured('player'), this.#featured('enemy'), this.picked] : [this.planner, this.picked];
+    return new Set(ships.filter((s) => s?.alive));
+  }
+
+  /**
+   * Lay out the firing arcs to be drawn, and no more, so a crowded sea stays clear: all those of the ships chosen
+   * (`#chosen`), and of their enemies' only the batteries with one of them under their guns, or, fainter, with the ship
+   * in hand under them at the end of the course plotted for her, as the enemy lies now. They follow the ships and
+   * show reload state: in port and starboard colours for the captain giving orders (you, against the computer), amber
+   * for his opponent. Two captains watching a turn together both see their colours.
+   */
+  #layArcs(dt) {
+    const viewer = this.mode === 'one' ? 'player' : this.phase === 'planning' ? this.planTeam : null;
+    const fadeTo = this.phase === 'planning' ? 1 : ARC_SAILING;
+    this.arcFade += Math.sign(fadeTo - this.arcFade) * Math.min(Math.abs(fadeTo - this.arcFade), ((1 - ARC_SAILING) * dt) / ARC_FADE);
+    for (const { own, foe } of this.arcs) own.visible = foe.visible = false;
+    if (!this.showArcs || this.phase === 'title' || this.curtain) return;
+    const chosen = this.#chosen();
+    const under = new Map(); // each enemy of theirs, and those of them she might fire on
+    for (const s of chosen) for (const o of this.#foesOf(s)) under.set(o, [...(under.get(o) ?? []), s]);
+    // Where the ship in hand is bound: nowhere known, if her captain sails her alone.
+    const plot = this.phase === 'planning' && chosen.has(this.planner) ? this.overlays.get(this.planner) : null;
+    const end = plot?.visible ? plot.endPose : null;
+    this.ships.forEach((s, i) => {
+      if (!s.alive || s.neutral || this.views[i].hidden || !(chosen.has(s) || under.has(s))) return;
+      const range = this.#ranges(s);
+      const bears = (side, pose) => !!arcTarget(s.pose, side, pose, range[side], this.island);
+      const plain = (side) => {
+        if (chosen.has(s)) return 1;
+        if (!s.board.sideGuns(side).length) return 0;
+        if (under.get(s).some((o) => bears(side, o.pose))) return 1;
+        return end && under.get(s).includes(this.planner) && bears(side, end) ? ARC_AHEAD : 0;
+      };
+      const shown = Object.fromEntries(s.board.batteries.map((side) => [side, plain(side)]));
+      if (!Object.values(shown).some(Boolean)) return;
+      const arc = this.arcs[i][!viewer || s.team === viewer ? 'own' : 'foe'];
+      arc.visible = true;
+      arc.setShown((side) => shown[side]);
+      arc.setRange(range);
+      arc.setPose(s.x, s.y, s.heading, s.plan);
+      arc.setReload(Object.fromEntries(s.board.batteries.map((side) => [side, s.reloadFraction(side)])), this.arcFade);
+    });
+  }
+
   /** The player chose a ship (a tap on her, her tab, or N): with the telescope following a ship, it swings to her. */
   #choose(ship) {
     this.picked = ship;
@@ -3384,7 +3469,7 @@ export class Game {
     const avg = p.time / p.frames;
     p.time = 0;
     p.frames = 0;
-    if (avg > 14 && this.pixelRatio > 1) {
+    if (avg > DRAW_MOST && this.pixelRatio > 1) {
       this.pixelRatio = Math.max(1, this.pixelRatio - 0.25);
       this.resize();
     }
@@ -3441,22 +3526,7 @@ export class Game {
     this.overboard.step(sdt, this.combat.boarding.rafts);
     if (this.phase !== 'title') this.#crackle(dt);
 
-    // Firing arcs follow the ships and show reload state: in port and starboard
-    // colours for the captain giving orders (you, against the computer), amber for
-    // his opponent. Two captains watching a turn together both see their colours.
-    const viewer = this.mode === 'one' ? 'player' : this.phase === 'planning' ? this.planTeam : null;
-    const fadeTo = this.phase === 'planning' ? 1 : ARC_SAILING;
-    this.arcFade += Math.sign(fadeTo - this.arcFade) * Math.min(Math.abs(fadeTo - this.arcFade), ((1 - ARC_SAILING) * dt) / ARC_FADE);
-    this.ships.forEach((s, i) => {
-      const own = !viewer || s.team === viewer;
-      for (const [arc, on] of [[this.arcs[i].own, own], [this.arcs[i].foe, !own]]) {
-        arc.visible = on && s.alive && !s.neutral && this.phase !== 'title' && !this.curtain && !this.views[i].hidden;
-        if (!arc.visible) continue;
-        arc.setRange(this.#ranges(s));
-        arc.setPose(s.x, s.y, s.heading, s.plan);
-        arc.setReload(Object.fromEntries(s.board.batteries.map((side) => [side, s.reloadFraction(side)])), this.arcFade);
-      }
-    });
+    this.#layArcs(dt);
 
     if (this.phase !== 'title') this.#updateGunUI();
     for (const o of this.overlays.values()) if (o.visible) o.update(this.time);
@@ -3524,13 +3594,13 @@ export class Game {
       this.#showNames();
     }
 
-    // Water bars over ships (out of the way while he chooses one of them, or they'd lie across her neighbours).
+    // Water bars over ships, unless the player has put them away (and out of the way while he chooses one of them, or they'd lie across her neighbours).
     this.views.forEach((v) => {
       const s = v.ship;
       const p = this.#project(s.x, 0, s.y);
       const offset = 22 * this.rig.scale + 14;
       const shown = p.visible && !v.gone && !v.hidden && this.phase !== 'title';
-      this.ui.placeShipBar(s, p.x, p.y - offset, shown && s.alive && !this.#choosing);
+      this.ui.placeShipBar(s, p.x, p.y - offset, shown && s.alive && this.showWater && !this.#choosing);
       this.ui.placeTally(s.id, p.x, p.y - offset - 8, shown);
     });
     this.ui.layoutTallies();
@@ -3569,23 +3639,49 @@ export class Game {
       const sn = Math.sin(ship.heading);
       return cam.toScreen(ship.x + lx * c - ly * sn, ship.y + lx * sn + ly * c);
     };
-    /** A line of pixels along the screen points `pts`, each pixel a pixel of art. */
+    const far = p * this.pixelRatio < 1;
+    /** Whether a rope between two points lies wholly off one side of the screen. */
+    const unseen = (a, b) => Math.max(a.x, b.x) < -SIGHT_PAD || Math.max(a.y, b.y) < -SIGHT_PAD || Math.min(a.x, b.x) > cam.w + SIGHT_PAD || Math.min(a.y, b.y) > cam.h + SIGHT_PAD;
+    /**
+     * A line of pixels along the screen points `pts`, each pixel a pixel of art, those side by side in a row laid as one.
+     * From far off, where they're finer than the screen's, a plain stroke.
+     */
     const line = (pts, col) => {
+      if (far) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1 / this.pixelRatio;
+        ctx.beginPath();
+        pts.forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+        ctx.stroke();
+        return;
+      }
       ctx.fillStyle = col;
+      let [x0, x1, y0] = [0, 0, NaN]; // the row being laid
+      const lay = () => {
+        if (!Number.isNaN(y0)) ctx.fillRect(dev(x0 * p), dev(y0 * p), dev((x1 + 1) * p) - dev(x0 * p), dev(p));
+      };
       for (let k = 0; k < pts.length - 1; k++) {
         const [a, b] = [pts[k], pts[k + 1]];
         const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / p));
         for (let i = 0; i <= n; i++) {
-          const x = a.x + ((b.x - a.x) * i) / n;
-          const y = a.y + ((b.y - a.y) * i) / n;
-          ctx.fillRect(dev(Math.round(x / p) * p), dev(Math.round(y / p) * p), dev(p), dev(p));
+          const x = Math.round((a.x + ((b.x - a.x) * i) / n) / p);
+          const y = Math.round((a.y + ((b.y - a.y) * i) / n) / p);
+          if (y === y0 && x >= x0 - 1 && x <= x1 + 1) {
+            x0 = Math.min(x0, x);
+            x1 = Math.max(x1, x);
+            continue;
+          }
+          lay();
+          [x0, x1, y0] = [x, x, y];
         }
       }
+      lay();
     };
     /** A rope from (x, y) on `s` to (ox, oy) on `o`, each in her own frame, its iron hooked over the other's rail. */
     const rope = (s, x, y, o, ox, oy) => {
       const a = world(s, x, y);
       const b = world(o, ox, oy);
+      if (unseen(a, b)) return;
       const length = Math.hypot(b.x - a.x, b.y - a.y) / cam.scale;
       const pts = [];
       for (let k = 0; k <= 8; k++) {
@@ -3818,7 +3914,7 @@ export class Game {
     const spot = (o, reach) => cam.inSight(o.x, o.y, reach, SIGHT_PAD) && { ...cam.toScreen(o.x, o.y), s: cam.scale, time: this.time };
     layShadows(ctx, (g) => {
       // Those going down first: their shadows are paled on the layer, which mustn't touch another's (`ShipArt.drawShadow`).
-      for (const down of [true, false]) for (const v of this.views) if (Boolean(v.ship.sinking) === down) v.drawShadow(g, cam);
+      for (const down of [true, false]) for (const v of this.views) if (Boolean(v.ship.sinking) === down) v.drawShadow(g, cam, this.time);
       for (const r of rafts) { const at = spot(r, RAFT_SIGHT); if (at) shadeRaft(g, r, at); }
       for (const b of boats) { const at = spot(b, BOAT_SIGHT); if (at) shadeBoat(g, b, at); }
     });
@@ -3830,7 +3926,7 @@ export class Game {
       a.own.draw(ctx, cam);
       a.foe.draw(ctx, cam);
     }
-    for (const o of overlays) o.draw(ctx, cam);
+    for (const o of overlays) o.draw(ctx, cam, this.showArcs);
     if (this.phase === 'planning' && !this.curtain && !choosing) for (const [s, track] of this.foreseen ?? []) drawForeseen(ctx, cam, s.plan, track);
     this.effects.drawSurface(ctx, cam);
     const glass = glassOf(ctx, cam, pr, this.time);

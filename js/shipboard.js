@@ -111,6 +111,28 @@ export const driveOf = (m) => (m.jury ? JURY.height * JURY.spread : 1);
 /** How far mast `m`'s yards spread either side of her, in units: a jury mast's shorter, as she stands lower. */
 export const yardOf = (m) => m.yard * (m.jury ? JURY.height : 1);
 
+/**
+ * One of her crew. `aboard`, the deck plan of another ship he's on (null: his own), is kept through this so that each deck
+ * always knows its own strangers (`guests`).
+ */
+class Hand {
+  #aboard = null;
+
+  constructor(man) {
+    Object.assign(this, man);
+  }
+
+  get aboard() {
+    return this.#aboard;
+  }
+
+  set aboard(deck) {
+    if (deck === this.#aboard) return;
+    this.#aboard?.guests.delete(this);
+    this.#aboard = deck ?? null;
+    deck?.guests.add(this);
+  }
+}
 
 export class Shipboard {
   /**
@@ -203,13 +225,13 @@ export class Shipboard {
       // falls: how often he has fallen; care: a surgeon's work on him while he lies dead
       // ({ t: seconds of it, drag: on his way over the side }); gone: over the side.
       // name: given by his ship (names.js), once she knows her side.
-      this.crew.push({
+      this.crew.push(new Hand({
         id: idBase + i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
         aboard: null, prisoner: false, raft: null, fight: null, goal: null, wounds: 0, falls: 0, care: null, gone: false,
         kills: 0, // enemies he has brought down: shared by every man of a gun's crew, and counted even if they're brought round
         revived: 0, // men he has brought round as a surgeon
         battles: 1, // battles he has been in, this one counted (always one, until ships sail from battle to battle)
-      });
+      }));
     }
     // The wheel; `hand` is whoever is steering her by it this moment (null: nobody, and she can't steer). Smashed
     // (`working` false), nobody can, until it's mended (`repair`, 0-1).
@@ -218,6 +240,7 @@ export class Shipboard {
     this.captain = Object.assign(this.crew[0], { captain: true, job: plan.wheel ? 'helm' : 'idle' });
     this.captainMourned = false; // set once his fall has been reported
     this.dogged = false;         // a rowing boat's people: the last of them goes for the enemy himself, captain or no
+    this.guests = new Set();     // the men of other ships now reckoned aboard her, boarders and prisoners (kept by `Hand`)
     this.others = [];            // every other ship's deck plan in the fight: their boarders may stand on ours
     this.duties = [...DUTIES];   // the captain's order of jobs for the hands, most urgent first
     this.assignTimer = 0;
@@ -264,15 +287,29 @@ export class Shipboard {
    * boarded the enemy or been taken, and any enemy who has boarded her.
    */
   onDeck() {
-    const here = this.crew.filter((c) => !c.aboard && !c.prisoner && !c.raft);
-    for (const o of this.others) for (const c of o.crew) if (c.aboard === this && !c.prisoner && !c.raft) here.push(c);
+    const here = [];
+    for (const c of this.crew) if (!c.aboard && !c.prisoner && !c.raft) here.push(c);
+    for (const c of this.#strangers()) if (!c.prisoner && !c.raft) here.push(c);
     return here;
+  }
+
+  /**
+   * The men of other ships aboard her, ship by ship. It's asked many times a step for every ship, and she nearly always has
+   * none, so only the crews of ships with somebody here are looked through, never the whole fleet's.
+   */
+  #strangers() {
+    if (!this.guests.size) return [];
+    const from = new Set();
+    for (const c of this.guests) from.add(c.home.board);
+    const list = [];
+    for (const o of this.others) if (from.has(o)) for (const c of o.crew) if (c.aboard === this) list.push(c);
+    return list;
   }
 
   /** Prisoners in her hold: her own men if she has been taken, and enemies who yielded aboard her. */
   get prisoners() {
     const held = this.crew.filter((c) => c.alive && c.prisoner && !c.aboard);
-    for (const o of this.others) for (const c of o.crew) if (c.alive && c.prisoner && c.aboard === this) held.push(c);
+    for (const c of this.#strangers()) if (c.alive && c.prisoner) held.push(c);
     return held;
   }
 

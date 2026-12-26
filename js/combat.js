@@ -99,6 +99,24 @@ function layAt(ox, oy, beamAngle, target, off, tf = target.forward, v = target.v
   return { rel, dist, over: Math.max(0, Math.abs(rel) - arc) };
 }
 
+/**
+ * Whether a gun at (ox, oy) plainly can't be laid on any part of the target within `range`, however she's led: judged once
+ * by a circle about everywhere `layAt` could put the mark, before trying each spot along her. True only when it's certain.
+ */
+function neverBears(ox, oy, beamAngle, target, v, arc, range) {
+  const dx = target.x - ox;
+  const dy = target.y - oy;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  const way = Math.sqrt(v.x * v.x + v.y * v.y);
+  if (way > GUNS.ballSpeed / 2) return false;
+  const most = AIM_SPOTS[AIM_SPOTS.length - 1];
+  const about = most + (way * (d + most)) / (GUNS.ballSpeed - way) + 0.01;
+  if (d <= about) return false;
+  if (d - about > range) return true;
+  const rel = Math.atan2(dy, dx) - beamAngle;
+  return Math.abs(Math.atan2(Math.sin(rel), Math.cos(rel))) - Math.asin(about / d) > arc + 1e-6;
+}
+
 /** Where a gun at local (gx, gy) on `side` fires from, in world space: over her side, or a bow gun's run out over her bow. */
 function muzzle(ship, side, gx, gy = 0) {
   if (side === BOW) return toWorld(ship, gx + 1.3, gy);
@@ -530,6 +548,12 @@ export class Combat {
    * The choice is recorded at once, so the next gun along picks another spot.
    */
   #chooseAim(ship, side, gun, o, beam, target, range, blockers = []) {
+    const v = target.velocity;
+    const arc = arcOf(side, ship.plan);
+    if (neverBears(o.x, o.y, beam, target, v, arc, range)) {
+      if (this.waiting.get(gun)?.target === target) this.waiting.delete(gun);
+      return null;
+    }
     const ammo = ship.ammo[side];
     const natural = naturalAim(o.x, o.y, beam, target);
     const masts = ammo === 'chain' ? target.board.masts.filter((m) => m.up).map((m) => m.x) : null;
@@ -537,8 +561,6 @@ export class Combat {
     const recent = (this.aims.get(key) ?? []).filter((a) => this.time - a.t < AIM.memory);
     let best = null;
     const tf = target.forward;
-    const v = target.velocity;
-    const arc = arcOf(side, ship.plan);
     for (const off of AIM_SPOTS) {
       const lay = layAt(o.x, o.y, beam, target, off, tf, v, arc);
       if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
