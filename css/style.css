@@ -1389,6 +1389,7 @@ body.two[data-stage="review"] #btn-go {
   overflow: hidden;
 }
 .walls > .side { flex-grow: 0.7; }
+.walls > .point { margin-inline: 5px; flex-grow: 0.7; }
 .walls > .left { margin-right: 5px; }
 .walls > .right { margin-left: 5px; }
 .walls i { position: absolute; inset: auto 0 0; background: #b9b2a0; transition: height 0.35s ease-out; }
@@ -1441,6 +1442,7 @@ body.two[data-stage="review"] #btn-go {
 .guns.line { grid-template-rows: 7px 41px; padding: 0 10px 2px; min-width: 0; }
 .guns.line .gun-hull { inset: 0; border: 0; border-radius: 0; }
 .gun-wall { grid-row: 1; background: #b9b2a0; }
+.guns.line.bastion { padding-inline: 0; }
 .gun-wall.first { margin-left: -10px; }
 .gun-wall.last { margin-right: -10px; }
 .gun-side { position: absolute; top: 0; width: 4px; height: 50%; background: #b9b2a0; }

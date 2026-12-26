@@ -23,6 +23,7 @@ function halfWidthAt(plan, lx) {
 
 /** Is a local point inside her hull's footprint? */
 function insideFootprint(plan, lx, ly) {
+  if (plan.splay) return plan.covers(lx, ly); // a bastion is no box
   const half = plan.length / 2;
   return lx >= -half && lx <= half && Math.abs(ly) <= halfWidthAt(plan, lx);
 }

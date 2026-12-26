@@ -30,6 +30,7 @@
 
 import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, CARPENTRY, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE, MORTAR, FURNACE, FORT, isRound, servesFor } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
+import { behind } from './fortPlan.js';
 import { Blaze, STUCK, damped, kindled } from './fire.js';
 import { rand, gauss, clamp01, lerp } from './util.js';
 
@@ -176,6 +177,13 @@ export class Shipboard {
       this.guns.push({
         id: this.guns.length, side: BOW, index, x, y, stationY: y, w: plan.fort ? this.weight : GUN_WEIGHTS[weight],
         working: true, loaded: ammo[BOW], progress: 0, crewHere: 0, hands: 0, firedAge: Infinity, heave: null, over: false,
+      });
+    });
+    // A bastion's, half along each wall, each facing out over its own (`a`, off its bow), counted from the point.
+    plan.faceGuns.forEach(({ side, x, y, a }, k) => {
+      this.guns.push({
+        id: this.guns.length, side, index: k % (plan.faceGuns.length / 2), x, y, stationY: y, a, w: this.weight,
+        working: true, loaded: ammo[side], progress: 0, crewHere: 0, hands: 0, firedAge: Infinity, heave: null, over: false,
       });
     });
     /** Her batteries: her broadsides, and her bow guns if she has any. */
@@ -665,7 +673,7 @@ export class Shipboard {
   /** Wear section `s` of a battery's walls by `blows` medium round shot from close aboard: whether that brings it down. */
   #wear(s, blows) {
     if (s.down) return false;
-    s.left = Math.max(0, s.left - blows / (FORT.strength[this.plan.wall] * (s.face === 'side' ? FORT.sideStrength : 1)));
+    s.left = Math.max(0, s.left - blows / (FORT.strength[this.plan.wall] * (s.face === 'side' ? FORT.sideStrength : 1) * (s.stout ?? 1)));
     s.down = s.left < 1e-6;
     return s.down;
   }
@@ -1090,7 +1098,8 @@ export class Shipboard {
 
   /** Where the `k`th carrier to furnace `f` waits with nothing to do, along the front of it. */
   #waitBy(f, k) {
-    const { load, dir } = f.at;
+    const { load, dir, waits } = f.at;
+    if (waits) return this.plan.spot(waits[k % waits.length].x, waits[k % waits.length].y, 0.5);
     return { x: load.x + 1.1, y: load.y + dir * 0.9 * k };
   }
 
@@ -1117,10 +1126,10 @@ export class Shipboard {
     if (!c.gun && c.shot !== 'cold' && spare) {
       const urgent = (g) => !g.loaded && !g.hot;
       // Of those being loaded, the gun with the longest still to go, so he's there in time; of the rest, the furthest off.
-      c.gun = this.#servedBy(f).filter((g) => (urgent(g) || !room || c.shot) && !mates.some((o) => o.gun === g))
+      c.gun = this.#servedBy(f).filter((g) => this.ammo[g.side] === 'hot' && (urgent(g) || !room || c.shot) && !mates.some((o) => o.gun === g))
         .sort((p, q) => urgent(q) - urgent(p) || (urgent(p) ? p.progress - q.progress : Math.abs(q.y - draw.y) - Math.abs(p.y - draw.y)))[0] ?? null;
     }
-    if (c.shot === 'hot' && c.gun) return go({ x: c.gun.x - 3, y: c.gun.y - 1.4 }, 'gun'); // behind her crew
+    if (c.shot === 'hot' && c.gun) return go(behind(c.gun, 3, c.gun.a ? -1.4 * Math.sign(c.gun.a) : -1.4), 'gun'); // behind her crew
     if (c.shot === 'cold') return go(load, 'load');
     if (!c.shot && c.gun) return go(draw, 'draw');
     if (!c.shot && room) return go(pile.stand, 'pile');
@@ -1471,9 +1480,9 @@ export class Shipboard {
       const { load } = f.at;
       if (!f.working) {
         if (footing(f)) add(carpentry('pumps'), slot(`fr${f.id}`, 'carpenter', load.x, load.y, f, 'carpenters'));
-      } else if (this.ammo[BOW] === 'hot' && !struck) {
+      } else if (!struck && this.batteries.some((side) => this.ammo[side] === 'hot')) {
         // With two furnaces, hands are told off to each in turn, so a few are shared between them.
-        const n = Math.round(FURNACE.crew * this.#servedBy(f).length);
+        const n = Math.round(FURNACE.crew * this.#servedBy(f).filter((g) => this.ammo[g.side] === 'hot').length);
         for (let k = 0; k < n; k++) {
           const by = this.#waitBy(f, k);
           add(rank('stokers') + (k * this.furnaces.length + f.id) * 1e-3, Object.assign(slot(`st${f.id}.${k}`, 'stoker', by.x, by.y, f, 'stokers'), { k }));
@@ -1506,6 +1515,9 @@ export class Shipboard {
         if (g.w.blast) {
           const a = Math.PI + spread * 0.75;
           slots.push(slot(`g${g.id}.${k}`, job, g.x + Math.cos(a) * 2.1, g.y + Math.sin(a) * 2.1, g, duty));
+        } else if (g.a) {
+          const p = behind(g, 1.7, spread * 0.9);
+          slots.push(slot(`g${g.id}.${k}`, job, p.x, p.y, g, duty));
         } else if (g.side === BOW) slots.push(slot(`g${g.id}.${k}`, job, g.x - 1.7, g.stationY + spread * 0.9, g, duty));
         else slots.push(slot(`g${g.id}.${k}`, job, g.x + spread * 1.1, g.stationY, g, duty));
       }

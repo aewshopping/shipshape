@@ -404,6 +404,11 @@ export class DeckView {
         const el = document.createElement('span');
         el.innerHTML = '<i></i>';
         el.classList.toggle('side', w.face === 'side');
+        if (b.plan.splay) {
+          // A bastion's are in their order already, and the one at its point stands a little apart from either side's.
+          el.classList.toggle('point', !w.s);
+          return el;
+        }
         // In a row round it from the back of the left side to the back of the right.
         el.style.order = String(w.face === 'bow' ? 0 : w.y0 < 0 ? Math.round(w.x0) - 100 : 100 - Math.round(w.x0));
         const next = w.face === 'side' && !b.walls.some((o) => o.face === 'side' && o.x0 > w.x0); // to the front
@@ -418,7 +423,7 @@ export class DeckView {
       this.gunWalls[k]?.classList.toggle('down', w.down);
     });
     const down = b.walls.filter((w) => w.down).length;
-    const title = `Its walls, a section before each gun and two down each side: ${Math.round(b.wallFrac * 100)}% of it stands${down ? `, ${down} ${down === 1 ? 'section' : 'sections'} down` : ''}. Each ball it stops wears it, and one that’s down stops nothing`;
+    const title = `Its walls, a section before each gun ${b.plan.splay ? 'and one at the point and at each end' : 'and two down each side'}: ${Math.round(b.wallFrac * 100)}% of it stands${down ? `, ${down} ${down === 1 ? 'section' : 'sections'} down` : ''}. Each ball it stops wears it, and one that’s down stops nothing`;
     if (box.title !== title) {
       box.title = title;
       box.setAttribute('aria-label', title);
@@ -517,7 +522,12 @@ export class DeckView {
       const ahead = bows.some((g) => Math.abs(g.y) <= 0.1) ? 1 : 0;
       // (A battery's stand in one row behind its parapet, as you'd see them with the enemy at the top.)
       box.classList.toggle('line', fort);
-      box.style.setProperty('--cols', fort ? bows.length : per + flank + ahead);
+      box.style.setProperty('--cols', fort ? b.guns.length : per + flank + ahead);
+      // A bastion's likewise, those of its left-hand side and then its right, a narrow column between for its point and one at either end.
+      const splay = !!b.plan.splay;
+      const each = b.plan.faceGuns.length / 2;
+      box.style.gridTemplateColumns = splay ? `8px repeat(${each}, var(--cell)) 14px repeat(${each}, var(--cell)) 8px` : '';
+      box.classList.toggle('bastion', splay);
       box.style.setProperty('--bows', flank + ahead);
       const order = [...b.guns].sort((p, q) => (p.side === q.side ? p.x - q.x : p.side === 'port' ? -1 : 1));
       this.gunTiles = order.map((g) => {
@@ -527,7 +537,7 @@ export class DeckView {
         // Sister ships share a plan, and so these tiles: the gun tapped is the one there on the ship on show.
         el.addEventListener('click', () => this.#tapGun(this.ship?.board.guns.find((q) => q.id === g.id)));
         if (fort) {
-          el.style.gridColumn = String(g.index + 1);
+          el.style.gridColumn = String(!splay ? g.index + 1 : g.side === 'port' ? each - g.index + 1 : each + g.index + 3);
           el.style.gridRow = '2';
         } else if (g.side === 'bow') {
           const keel = Math.abs(g.y) <= 0.1;
@@ -551,7 +561,10 @@ export class DeckView {
       // The walls of a battery, over each of its guns and down either side of them (`#walls`).
       this.gunWalls = !fort ? [] : b.walls.map((w, k) => {
         const el = document.createElement('span');
-        if (w.face === 'side') el.className = `gun-side ${w.y0 < 0 ? 'left' : 'right'}${b.walls.some((o) => o.face === 'side' && o.x0 > w.x0) ? ' aft' : ''}`;
+        if (splay) {
+          el.className = 'gun-wall';
+          el.style.gridColumn = String(k + 1);
+        } else if (w.face === 'side') el.className = `gun-side ${w.y0 < 0 ? 'left' : 'right'}${b.walls.some((o) => o.face === 'side' && o.x0 > w.x0) ? ' aft' : ''}`;
         else {
           el.className = `gun-wall${k ? '' : ' first'}${k < b.guns.length - 1 ? '' : ' last'}`;
           el.style.gridColumn = String(k + 1);

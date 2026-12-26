@@ -2535,7 +2535,7 @@ export class Boarding {
     if (!men.length) return;
     if (ship.fort) {
       // Off a battery there's no going to sea: they stand about behind it.
-      const at = toWorld(ship, -FORT.front * 0.6, 0);
+      const at = toWorld(ship, -ship.plan.length * 0.3, 0);
       this.#raftAt(at.x, at.y, 0, 0, men, events, ship);
       return;
     }

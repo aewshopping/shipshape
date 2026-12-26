@@ -4,9 +4,9 @@
 // Everything is reckoned against the frigate as built, and every stat comes out as the frigate's (`SHIP`) times a
 // ratio of hers to the frigate's, so the frigate gets exactly `SHIP`'s figures and the rest scale from her.
 
-import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, MORTARS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW, DRAUGHT, FORT, FURNACE } from './config.js';
+import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, MORTARS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW, DRAUGHT, FORT, BASTION, FURNACE } from './config.js';
 import { FRIGATE_PLAN, shapedPlan } from './deckPlan.js';
-import { FortPlan, breadthOf } from './fortPlan.js';
+import { fortPlan, bastionSize, breadthOf } from './fortPlan.js';
 
 const F = HULLS.frigate;
 
@@ -27,6 +27,7 @@ export function lengthStep(h) {
 
 /** The steps a hull may be shortened (negative) or lengthened by. */
 export function lengthRange(h) {
+  if (h.bastion) return BASTION.guns.map((n) => (n - h.start.guns) / 2); // a gun to each side at a time
   if (h.fort) return FORT.guns.map((n) => n - h.start.guns);
   const step = lengthStep(h);
   return [
@@ -38,6 +39,7 @@ export function lengthRange(h) {
 /** Her length as built. */
 export function lengthOf(design) {
   const h = HULLS[design.hull];
+  if (h.bastion) return bastionSize(fortGuns(design)).length;
   if (h.fort) return h.length; // a longer battery is broader across its face, not deeper
   return h.length + (design.extra ?? 0) * lengthStep(h);
 }
@@ -45,12 +47,13 @@ export function lengthOf(design) {
 /** Her beam as built: her hull's, but a battery's goes by its guns. */
 export function beamOf(design) {
   const h = HULLS[design.hull];
-  return h.fort ? breadthOf(fortGuns(design)) : h.beam;
+  return h.bastion ? bastionSize(fortGuns(design)).beam : h.fort ? breadthOf(fortGuns(design)) : h.beam;
 }
 
 /** The guns in a battery of `design`. */
 function fortGuns(design) {
-  return HULLS[design.hull].start.guns + (design.extra ?? 0);
+  const h = HULLS[design.hull];
+  return h.start.guns + (design.extra ?? 0) * (h.bastion ? 2 : 1);
 }
 
 /** Oars she pulls, a pair to each bench. */
@@ -215,7 +218,7 @@ function fortStats(design) {
     fort: true,
     gunWeight: design.gunWeight,
     rig: RIGS.none,
-    length: h.length,
+    length: lengthOf(design),
     beam: beamOf(design),
     size: (FORT.size * n) / h.start.guns,
     hold: 100,
@@ -291,7 +294,7 @@ export function planOf(design) {
   let plan = PLANS.get(key);
   if (plan) return plan;
   if (h.fort) {
-    plan = new FortPlan({ key, n: fortGuns(design), weight: design.gunWeight, wall: design.wall ?? h.start.wall, furnace: !!design.furnace, top: h.top });
+    plan = fortPlan({ key, bastion: !!h.bastion, n: fortGuns(design), weight: design.gunWeight, wall: design.wall ?? h.start.wall, furnace: !!design.furnace, top: h.top });
     PLANS.set(key, plan);
     return plan;
   }

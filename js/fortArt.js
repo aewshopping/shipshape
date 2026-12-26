@@ -1,6 +1,6 @@
-// A gun battery as it's seen from above (its plan is fortPlan.js): the parapet with an embrasure for each gun, the
-// raised platform, the stairs down to the yard, the steps into the magazine
-// below ground, and the shot furnace. In stone, or in timber and earth.
+// A gun battery as it's seen from above, straight or a bastion (its plan is fortPlan.js): the walls with an embrasure for
+// each gun, the raised platform, the stairs down to the yard, the steps into the magazine below ground, and the shot
+// furnace. In stone, or in timber and earth.
 //
 // Unlike a ship's deck, a battery is all steps and walls, so it's painted from how high each part of it stands
 // (`partAt`): an edge is lit where the ground falls away toward the sun and dark where it falls away from it, and
@@ -32,29 +32,26 @@ export function hearthOf(F) {
 
 /** What stands at (x, y) of a battery of plan `P`, and how high: { h, m, ... }, `m` naming what it is. */
 function partAt(P, x, y) {
-  const W = P.lines.beam;
-  const ay = Math.abs(y);
-  if (ay > W || Math.abs(x) > FORT.front) return FLAT;
-  if (x > FORT.parapet) {
-    if (P.embrasureAt(x, y)) return { h: HIGH.sill, m: 'sill' };
-    return { h: HIGH.wall, m: 'wall', across: x - FORT.parapet, deep: FORT.front - FORT.parapet, along: y };
-  }
-  if (ay > W - FORT.wall && x > FORT.wallTo) return { h: HIGH.side, m: 'wall', across: ay - W + FORT.wall, deep: FORT.wall, along: x };
-  if (x > FORT.platform) return { h: HIGH.platform, m: 'platform' };
-  for (const L of P.ladders) {
-    if (Math.abs(y - L.y) >= STAIR.half || x < FORT.platform - P.deck.ladderRun) continue;
-    const step = Math.floor((FORT.platform - x) / STAIR.tread);
-    const steps = Math.ceil(P.deck.ladderRun / STAIR.tread);
-    return { h: HIGH.platform * (1 - (step + 1) / (steps + 1)), m: 'stair', step, edge: STAIR.half - Math.abs(y - L.y), lip: ((FORT.platform - x) % STAIR.tread) * U };
-  }
+  if (!P.covers(x, y)) return FLAT;
+  const wall = P.wallAt(x, y);
+  if (wall) return !wall.low && P.embrasureAt(x, y) ? { h: HIGH.sill, m: 'sill' } : { h: wall.low ? HIGH.side : HIGH.wall, m: 'wall', across: wall.across, deep: wall.deep, along: wall.along };
+  const floor = P.levelOf(x, y) === 1 ? HIGH.platform : 0;
   const S = P.steps;
   const sx = x - (S.x - S.l / 2); // from the head of the steps, at the back, down toward the guns
   const sy = S.w / 2 - Math.abs(y - S.y);
   if (sx > 0 && sx < S.l && sy > 0) {
-    if (sy < STEPS.kerb || S.l - sx < STEPS.kerb) return { h: HIGH.kerb, m: 'kerb' };
+    if (sy < STEPS.kerb || S.l - sx < STEPS.kerb) return { h: floor + HIGH.kerb, m: 'kerb' };
     const n = Math.floor(sx * U + 0.01);
     const step = Math.floor(n / STEPS.tread);
-    return { h: -STEPS.down * (step + 1), m: 'steps', step, back: n % STEPS.tread === STEPS.tread - 1 };
+    return { h: floor - STEPS.down * (step + 1), m: 'steps', step, back: n % STEPS.tread === STEPS.tread - 1, from: floor };
+  }
+  if (floor) return { h: floor, m: 'platform' };
+  for (const L of P.ladders) {
+    const [down, off] = P.onStair(L, x, y);
+    if (off >= STAIR.half || down < 0 || down > P.deck.ladderRun) continue;
+    const step = Math.floor(down / STAIR.tread);
+    const steps = Math.ceil(P.deck.ladderRun / STAIR.tread);
+    return { h: HIGH.platform * (1 - (step + 1) / (steps + 1)), m: 'stair', step, edge: STAIR.half - off, lip: (down % STAIR.tread) * U };
   }
   for (const F of P.furnaces) {
     const B = hearthOf(F);
@@ -77,7 +74,7 @@ const PARTS = new WeakMap();
 function partsOf(P) {
   let g = PARTS.get(P);
   if (!g) {
-    const ox = Math.ceil(FORT.front * U) + 1;
+    const ox = Math.ceil(P.lines.stem * U) + 1;
     const oy = Math.ceil(P.lines.beam * U) + 1;
     const cells = new Array(4 * ox * oy);
     for (let j = 0; j < 2 * oy; j++) for (let i = 0; i < 2 * ox; i++) cells[j * 2 * ox + i] = partAt(P, (i + 0.5 - ox) / U, (j + 0.5 - oy) / U);
@@ -186,7 +183,7 @@ function lit(P, at, i, j, sx, sy) {
     else if (c.h - at(i - px, j - py).h > 0.5) tone -= 1.5;
   }
   // And in the shadow of anything higher between it and the sun.
-  const h = deep ? 0 : c.h;
+  const h = deep ? c.from : c.h;
   for (let k = 1; k < 24; k++) {
     if (at(Math.round(i + sx * k), Math.round(j + sy * k)).h > h + k * SHADE_STEP + 0.15) {
       tone -= deep ? 1 : 1.5;
@@ -215,7 +212,8 @@ function wornAt(P, at, wears, i, j) {
   const w = n < 0 ? 0 : wears[n];
   if (!w) return c;
   const s = P.sections[n];
-  const off = Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.y0 - y, 0, y - s.y1)); // how far behind where it stands
+  const lies = P.bySection(s, x, y);
+  const { off } = lies; // how far behind where it stands
   if (w === WEARS) {
     const lump = hash(Math.floor(i / 5), Math.floor(j / 5), 64);
     if (off) return (c.m === 'platform' || c.m === 'yard') && lump < 0.75 * (1 - off / SPILL) ? { h: c.h + 0.3, m: 'rubble' } : c;
@@ -223,15 +221,13 @@ function wornAt(P, at, wears, i, j) {
   }
   if (off) return c;
   // How deep the face is bitten here: ragged along it, a bite every unit or so, and no deeper than the wall is thick.
-  const front = s.face === 'bow';
-  const along = front ? j : i;
+  const along = P.splay ? Math.floor(lies.along * U) : s.face === 'bow' ? j : i;
   const u = along / 6;
   const k = Math.floor(u);
   const f = u - k;
-  const thick = (front ? s.x1 - s.x0 : s.y1 - s.y0) / (FORT.front - FORT.parapet);
+  const thick = lies.thick / (FORT.front - FORT.parapet);
   const bite = ((hash(k, 3, 65) * (1 - f) + hash(k + 1, 3, 65) * f) * 1.6 + 0.2 + hash(along, 4, 65) * 0.3) * thick;
-  const deep = front ? s.x1 - x : P.lines.beam - Math.abs(y); // how far in from the outer face
-  if (deep < (w / WEARS) * bite * 1.35) return { h: HIGH.rubble + 0.3, m: 'rubble' };
+  if (lies.depth < (w / WEARS) * bite * 1.35) return { h: HIGH.rubble + 0.3, m: 'rubble' };
   if (c.m === 'wall' && hash(Math.floor(i / 3), Math.floor(j / 3), 66) < (w / WEARS) * 0.3) return { ...c, h: c.h - 0.55, m: 'gouge' };
   return c;
 }
@@ -254,11 +250,11 @@ export function paintWorn(P, walls, sx, sy, put) {
     return c;
   };
   const W = Math.ceil(P.lines.beam * U);
-  const F = Math.ceil(FORT.front * U);
+  const F = Math.ceil(P.lines.stem * U);
   const done = new Set();
   walls.forEach((w, n) => {
     if (!wears[n]) return;
-    const m = w.face === 'bow' ? [Math.round(SHADED * U), 3] : [3, Math.round(SHADED * U)];
+    const m = P.splay ? [Math.round(SHADED * U), Math.round(SHADED * U)] : w.face === 'bow' ? [Math.round(SHADED * U), 3] : [3, Math.round(SHADED * U)];
     for (let j = Math.max(Math.floor(w.y0 * U) - m[1], -W); j < Math.min(Math.ceil(w.y1 * U) + m[1], W); j++) {
       for (let i = Math.max(Math.floor(w.x0 * U) - m[0], -F); i < Math.min(Math.ceil(w.x1 * U) + 3, F); i++) {
         const k = i * 4096 + j;
@@ -295,7 +291,7 @@ function ruinedAt(P, at, i, j) {
   const c = at(i, j);
   const x = (i + 0.5) / U - P.steps.x;
   const y = (j + 0.5) / U - P.steps.y;
-  const big = CRATER * Math.min(1.25, 0.75 + P.bowGuns.length * 0.05);
+  const big = CRATER * Math.min(1.25, 0.75 + (P.bowGuns.length + P.faceGuns.length) * 0.05);
   const d = Math.hypot(x, y) + (smooth(i, j, 9, 76) - 0.5) * 2.2;
   if (c !== FLAT && d < big) return { h: -1.6 * (1 - (d / big) ** 2), m: 'crater' };
   const lump = hash(Math.floor(i / 5), Math.floor(j / 5), 77);
@@ -348,7 +344,7 @@ function ruinedAt(P, at, i, j) {
  * `word(ramp, tone)` gives a colour. Call `step()` till it says it's done.
  */
 export function ruinOf(P, sx, sy, word, shade) {
-  const ox = Math.ceil((FORT.front + RUIN_MARGIN) * U);
+  const ox = Math.ceil((P.lines.stem + RUIN_MARGIN) * U);
   const oy = Math.ceil((P.lines.beam + RUIN_MARGIN) * U);
   const w = 2 * ox;
   const h = 2 * oy;

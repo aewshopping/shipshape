@@ -360,9 +360,15 @@ export const HULLS = Object.freeze({
   }),
   // Not a ship at all, but fought, boarded, taken and crewed as one: a battery of heavy guns behind a parapet
   // (`FORT`), her "bow" the way they face. It never moves and can't sink. Each gun it's built longer by makes it
-  // broader across the face (its beam), not deeper; `fort` sets it apart in the rules, and its laid out by fortPlan.js.
+  // broader across the face (its beam), not deeper; `fort` sets it apart in the rules, and it's laid out by fortPlan.js.
   battery: Object.freeze({
     draught: 'shallow', name: 'Gun battery', fort: true, length: 16, beam: 23.4, masts: Object.freeze([]), rig: 'none', pumps: 0, ports: 0,
+    flush: true, helm: false, top: 5, start: Object.freeze({ gunWeight: 'heavy', guns: 4, crew: 16, wall: 'stone', furnace: false }),
+  }),
+  // The same with two faces (`bastion`, laid out by `BASTION`): a triangle, its point toward the enemy, half its guns
+  // along each of the sides that meet there, its left-hand face her port battery and its right-hand her starboard.
+  bastion: Object.freeze({
+    draught: 'shallow', name: 'Bastion battery', fort: true, bastion: true, length: 15.4, beam: 38.8, masts: Object.freeze([]), rig: 'none', pumps: 0, ports: 0,
     flush: true, helm: false, top: 5, start: Object.freeze({ gunWeight: 'heavy', guns: 4, crew: 16, wall: 'stone', furnace: false }),
   }),
 });
@@ -406,6 +412,23 @@ export const FORT = Object.freeze({
   // Ordered blown up, its people lay the train to its magazine and run for it, out by the open back:
   run: 5,               // units a second they run, in it and over the open ground behind, twice the pace of men at work
   safe: 23,             // units behind it they stop, clear of any harm from the blast (`BLAST.kill`)
+});
+
+/**
+ * A bastion battery (`HULLS.bastion`): a triangle, seen from above. Two sides of it are walls with guns, on a platform
+ * behind them, meeting in a rounded point toward the enemy; the third is open, the way in and out, with the yard before
+ * it. Its walls are as thick as a straight battery's, stand as much and have the same embrasures (`FORT`), but it has no side
+ * walls. Distances along a wall are from the middle of the point.
+ */
+export const BASTION = Object.freeze({
+  guns: Object.freeze([4, 10]), // fewest and most guns, always as many along each of the two sides
+  face: 40 * DEG,       // how far either way of straight ahead each side faces: with its guns' arc, both bear on a ship dead ahead
+  round: 4.5,           // how round the point is: its radius, at the outer face
+  first: 7.4,           // from the point to the first gun of each side, leaving room between them for the magazine's steps
+  pitch: Object.freeze({ 2: 6.5, 3: 5.5, 4: 5, 5: 5 }),  // from gun to gun, by how many there are along a side
+  long: Object.freeze({ 2: 25.4, 3: 28, 4: 31.4, 5: 36 }), // each wall, from the point to where it ends at the open side, likewise
+  platform: 7.3,        // how far in from the outer face the guns' platform reaches
+  second: 8,            // guns from which it has a second furnace: a short one's yard has no room for it
 });
 
 /**
@@ -1112,10 +1135,10 @@ export const SIDES = ['port', 'starboard'];
 export const BOW = 'bow';
 /** Every battery a ship may have: her broadsides, then her bow guns. */
 export const BATTERIES = [...SIDES, BOW];
-/** Which way a battery's guns point, in radians from her heading: the broadsides square out of her sides, the bow guns along her keel. */
-export const facingOf = (side) => (side === 'starboard' ? Math.PI / 2 : side === 'port' ? -Math.PI / 2 : 0);
+/** Which way a battery's guns point, in radians from her heading: the broadsides square out of her sides (a bastion's, on a ship of `plan`, as its walls face), the bow guns along her keel. */
+export const facingOf = (side, plan = null) => (side === BOW ? 0 : (side === 'starboard' ? 1 : -1) * (plan?.splay ?? Math.PI / 2));
 /** How far either way of its facing a battery's guns can be trained, on a ship of `plan` (a mortar has an arc of its own). */
-export const arcOf = (side, plan = null) => (side === BOW ? (plan?.mortar ? MORTAR.arcHalf : plan?.fort ? FORT.arcHalf : CHASER.arcHalf) : GUNS.arcHalf);
+export const arcOf = (side, plan = null) => (plan?.fort ? FORT.arcHalf : side === BOW ? (plan?.mortar ? MORTAR.arcHalf : CHASER.arcHalf) : GUNS.arcHalf);
 /** Whether a gun loaded with `loaded` will do for the shot `want` its captain has chosen: red-hot shot and cold round shot each do for the other. */
 export const servesFor = (loaded, want) => loaded === want || (!!loaded && isRound(loaded) && isRound(want));
 /** Whether a kind of shot is a single round ball, hot or cold. */

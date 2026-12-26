@@ -4,7 +4,7 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, FORT, isRound, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, facingOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, FORT, isRound, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
@@ -41,7 +41,7 @@ const HULL_MARKS = [-15, -7.5, 0, 7.5, 16];
  */
 function lineOf(target) {
   if (!target.plan?.fort) return target.forward;
-  const k = target.plan.beam / SHIP.length;
+  const k = (target.plan.mark ?? target.plan.beam) / SHIP.length;
   const f = target.forward;
   return { x: -f.y * k, y: f.x * k };
 }
@@ -131,6 +131,11 @@ function neverBears(ox, oy, beamAngle, target, v, arc, range) {
 /** Where a gun at local (gx, gy) on `side` fires from, in world space: over her side, or a bow gun's run out over her bow. */
 function muzzle(ship, side, gx, gy = 0) {
   if (side === BOW) return toWorld(ship, ship.fort ? FORT.front + 0.4 : gx + 1.3, gy);
+  if (ship.plan.splay) {
+    const a = facingOf(side, ship.plan);
+    const out = FORT.front + 0.4 - FORT.gunAt;
+    return toWorld(ship, gx + Math.cos(a) * out, gy + Math.sin(a) * out);
+  }
   const f = ship.forward;
   const n = ship.sideNormal(side);
   return {

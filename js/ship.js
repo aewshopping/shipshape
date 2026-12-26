@@ -49,6 +49,7 @@ export class Ship {
     // Which shot the crews load into each battery (a ship of the line's bow chasers fire round shot only; a hull
     // whose guns are all in her bow loads them with any; a mortar throws only shells, and a battery with a furnace begins with its shot heated). Guns, crew, water and masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
+    if (stats.plan?.splay && stats.plan.furnaces.length) this.ammo.port = this.ammo.starboard = 'hot';
     if (stats.plan?.bowGuns?.length) this.ammo[BOW] = stats.plan.mortar ? 'shell' : stats.plan.furnaces.length ? 'hot' : 'round';
     /** Her guns are all in her bow (a galley or gunboat): both shot buttons choose theirs, as one. */
     this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
@@ -227,6 +228,10 @@ export class Ship {
     const s = Math.sin(this.heading);
     const c = Math.cos(this.heading);
     if (side === BOW) return { x: c, y: s };
+    if (this.plan.splay) {
+      const a = this.heading + facingOf(side, this.plan);
+      return { x: Math.cos(a), y: Math.sin(a) };
+    }
     return side === 'starboard' ? { x: -s, y: c } : { x: s, y: -c };
   }
 
@@ -466,7 +471,7 @@ export class Ship {
       const swing = (this.stats.turnAtMinSpeed / TURN_TIME) * h + Math.min(Math.PI, closing / d) + GUNS.activeMargin;
       const bearing = Math.atan2(l.y, l.x); // + to starboard
       for (const side of this.board.batteries) {
-        const beam = facingOf(side);
+        const beam = facingOf(side, this.plan);
         const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - arcOf(side, this.plan);
         const reach = GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + this.plan.length / 2 + closing;
         if (d > reach || off > swing) continue;
@@ -740,8 +745,8 @@ export class Ship {
   }
 }
 
-/** How long she is, from end to end: a battery, along its line of guns. */
-export const longWay = (plan) => plan?.long ?? SHIP.length;
+/** How long she is, from end to end: a battery, along its line of guns (a bastion, as far across as it's broad about its middle). */
+export const longWay = (plan) => plan?.mark ?? plan?.long ?? SHIP.length;
 
 /** World-space points along a hull used for arc checks and aiming (bow, centre, stern; a battery's from end to end of its face). */
 export function hullPoints(pose, length = longWay(pose.plan)) {
@@ -768,6 +773,10 @@ export function inArc(pose, side, tx, ty, range = GUNS.range) {
   const s = Math.sin(pose.heading);
   const c = Math.cos(pose.heading);
   const bow = side === BOW;
+  if (pose.plan?.splay) {
+    const a = pose.heading + facingOf(side, pose.plan);
+    return (dx * Math.cos(a) + dy * Math.sin(a)) / d >= Math.cos(arcOf(side, pose.plan)) ? d : -1;
+  }
   const nx = bow ? c : side === 'starboard' ? -s : s;
   const ny = bow ? s : side === 'starboard' ? c : -c;
   const cos = (dx * nx + dy * ny) / d;
@@ -782,7 +791,7 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range, land = nul
   const dy = targetPose.y - pose.y;
   const o = longWay(targetPose.plan) * 0.33 + 0.01;
   if (dx * dx + dy * dy > (range + o) * (range + o)) return null;
-  if (arcOf(side, pose.plan) <= Math.PI / 2) {
+  if (arcOf(side, pose.plan) <= Math.PI / 2 && !pose.plan?.splay) {
     const s = Math.sin(pose.heading);
     const c = Math.cos(pose.heading);
     const toward = side === BOW ? dx * c + dy * s : side === 'starboard' ? dy * c - dx * s : dx * s - dy * c;

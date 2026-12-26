@@ -57,7 +57,7 @@ export class Blaze {
         const inner = Math.abs(y) + FIRE.cell / 2 < Math.min(plan.halfWidth(x - FIRE.cell / 2), plan.halfWidth(x + FIRE.cell / 2));
         this.cells.push({
           id: this.cells.length, i, j, x, y, on: Math.abs(y) < plan.floor(x), inner, isDeck: true,
-          earth: plan.fort && plan.levelOf(x) === 0, // the yard of a battery is beaten earth, and never burns
+          earth: plan.fort && plan.levelOf(x, y) === 0, // the yard of a battery is beaten earth, and never burns
           lit: false, age: 0,     // alight, and for how many seconds
           fuel: 1,                // what's left of it to burn
           wet: 0, damp: 0,        // buckets thrown on it since it caught; seconds it's too wet to catch again
@@ -99,11 +99,10 @@ export class Blaze {
   /** Can a man step straight between two neighbouring squares? Not up or down the break of a raised deck but by a ladder. */
   #joined(a, b) {
     const P = this.plan;
-    const la = P.levelOf(a.x);
-    const lb = P.levelOf(b.x);
+    const la = P.levelOf(a.x, a.y);
+    const lb = P.levelOf(b.x, b.y);
     if (la === lb) return true;
-    const y = (a.y + b.y) / 2;
-    return P.ladders.some((L) => (L.level === la || L.level === lb) && Math.abs(L.y - y) < 1);
+    return P.ladders.some((L) => (L.level === la || L.level === lb) && P.byLadder(L, (a.x + b.x) / 2, (a.y + b.y) / 2));
   }
 
   at(i, j) {
@@ -330,7 +329,7 @@ export class Blaze {
 
   /** Whether a man can walk straight from one point to another over sound deck, keeping (unless `brave`) a square clear of the fire. */
   #straight(x0, y0, x1, y1, brave) {
-    if (this.plan.levelOf(x0) !== this.plan.levelOf(x1)) return false;
+    if (this.plan.levelOf(x0, y0) !== this.plan.levelOf(x1, y1) || this.plan.dipsBetween(x0, y0, x1, y1)) return false;
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.4);
     const from = this.cellAt(x0, y0);
     for (let k = 1; k <= n; k++) {

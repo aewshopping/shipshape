@@ -29,7 +29,6 @@
 
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, BINS, SUN_UP, SUN_FLAT, hash } from './pixels.js';
-import { FORT } from './config.js';
 import { FRIGATE_PLAN, PIT } from './deckPlan.js';
 import { gearAt } from './deckGear.js';
 import { fortAt, fortWallAt, furnaceWreckAt } from './fortArt.js';
@@ -1087,8 +1086,8 @@ function paintLook(P) {
     bare: bareMask(P, S),
     /** Where the prisoners' white flags come up through her deck (`gapsIn`). */
     gaps: gapsIn(P, S),
-    /** Where her ensign's staff stands, in units of her own frame: a battery's at the back of its left-hand wall. */
-    ensign: P.fort ? [FORT.wallTo + 0.4, 0.6 - P.lines.beam] : [P.lines.stern + ENSIGN.at[0], ENSIGN.at[1]],
+    /** Where her ensign's staff stands, in units of her own frame: a battery's at the end of its left-hand wall. */
+    ensign: P.fort ? P.staff : [P.lines.stern + ENSIGN.at[0], ENSIGN.at[1]],
     /** The mast her pennant flies from: her mainmast, or her only one. */
     pennant: main >= 0 ? main : 0,
   };

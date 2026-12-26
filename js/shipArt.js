@@ -28,6 +28,7 @@ import { drawMan, drawHanging, drawFallen, dotColour, viewFor } from './crewArt.
 import { fallOf, shaded } from './shadows.js';
 import { FORT_HIGH, hearthOf, paintWorn, wearOf } from './fortArt.js';
 import { Scorch } from './fireArt.js';
+import { behind } from './fortPlan.js';
 
 const TAU = Math.PI * 2;
 const R = RAMPS;
@@ -423,12 +424,26 @@ export class ShipArt {
       return [i, j, S.ox + Math.round(x1 * U) - i, S.oy + Math.round(y1 * U) - j];
     };
     const inner = ship.plan.lines.beam - FORT.wall;
-    const up = !walls.some((w) => w.down) ? all : [piece(-FORT.front, -inner, FORT.parapet, inner), ...walls.filter((w) => !w.down).map((w) => piece(w.x0, w.y0, w.x1, w.y1))];
+    // (A bastion's walls lie aslant in the picture: those that are down are cut out of it.)
+    const gone = ship.plan.splay ? walls.filter((w) => w.down) : [];
+    const up = gone.length || !walls.some((w) => w.down) ? all : [piece(-FORT.front, -inner, FORT.parapet, inner), ...walls.filter((w) => !w.down).map((w) => piece(w.x0, w.y0, w.x1, w.y1))];
     for (const [[sx, sy], high, pieces] of [[K.hullShadow, FORT_HIGH.floor, all], [K.rigShadow, FORT_HIGH.wall, up]]) {
       const n = Math.ceil(high / most);
       for (let k = 1; k <= n; k++) {
         ShipArt.#frame(ctx, X + (ux * high * k) / n, Y + (uy * high * k) / n, rot, d);
+        const cut = gone.length && pieces === up && high === FORT_HIGH.wall;
+        if (cut) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(-S.ox, -S.oy, S.w, S.h);
+          for (const w of gone) {
+            ship.plan.cornersOf(w).forEach(([x, y], i) => { if (i) ctx.lineTo(x * U, y * U); else ctx.moveTo(x * U, y * U); });
+            ctx.closePath();
+          }
+          ctx.clip('evenodd');
+        }
         for (const [x, y, w, h] of pieces) ctx.drawImage(K.extras, sx + x, sy + y, w, h, x - S.ox, y - S.oy, w, h);
+        if (cut) ctx.restore();
       }
     }
   }
@@ -824,10 +839,8 @@ export class ShipArt {
   #scar(g, P, hole, ox, oy, walls) {
     const n = P.sectionBy(hole.x, hole.y, 0.5);
     if (n < 0 || walls[n].down) return;
-    const front = walls[n].face === 'bow';
     const r = (k) => hash(hole.id, k, 57);
-    const x = front ? FORT.parapet + 0.6 + r(1) * (FORT.front - FORT.parapet - 1) : hole.x;
-    const y = front ? hole.y : Math.sign(hole.y) * (P.lines.beam - 0.55);
+    const [x, y] = P.markAt(walls[n], hole.x, hole.y, r(1));
     const i0 = Math.round(ox + x * U);
     const j0 = Math.round(oy + y * U);
     const wood = P.wall === 'wood';
@@ -972,7 +985,7 @@ export class ShipArt {
     for (const m of ship.board.onDeck()) if (m.alive && !m.aboard && (m.job === 'gun' || m.job === 'standby') && m.task?.target) crewed.add(m.task.target);
     for (const g of ship.board.guns) {
       if (!g.working || !(g.crewHere >= 1 || crewed.has(g)) || recoil(g) > 0) continue;
-      const face = g.side === BOW ? 0 : (Math.sign(g.y) * Math.PI) / 2;
+      const face = g.a ?? (g.side === BOW ? 0 : (Math.sign(g.y) * Math.PI) / 2);
       const arc = arcOf(g.side, ship.plan);
       let want = 0;
       if (foe) {
@@ -1007,11 +1020,11 @@ export class ShipArt {
     const whole = g.working || (g.heave && !g.heave.wreck);
     const askew = whole ? 0 : (r1 < 0.5 ? -1 : 1) * (0.95 + 1.3 * ((r1 * 2) % 1));
     // Knocked over, a broadside gun is thrown back inboard of her port, a bow gun aft along her deck.
-    const thrown = whole || !!g.w.blast ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * (bow ? 1 : out);
-    const face = bow && !g.heave ? 0 : (out * Math.PI) / 2;
+    const thrown = whole || !!g.w.blast ? 0 : WRECK_INBOARD * (1 + 0.5 * r2) * (bow || g.a ? 1 : out);
+    const face = g.a ? g.a : bow && !g.heave ? 0 : (out * Math.PI) / 2;
     const dir = face + askew + (g.working ? this.train.get(g) ?? 0 : 0);
     const back = RECOIL * recoil(g);
-    const at = g.heave ? b.heaveAt(g) : { x: g.x - (bow ? thrown : 0), y: g.y - (bow ? 0 : thrown) };
+    const at = g.a ? { x: g.x - Math.cos(g.a) * thrown, y: g.y - Math.sin(g.a) * thrown } : g.heave ? b.heaveAt(g) : { x: g.x - (bow ? thrown : 0), y: g.y - (bow ? 0 : thrown) };
     const gx = (at.x - Math.cos(dir) * back) * U;
     const gy = (at.y - Math.sin(dir) * back) * U;
     const a = rot + dir;
@@ -1063,6 +1076,13 @@ export class ShipArt {
     }
     const F = fittingsOf();
     for (const g of b.guns) {
+      if (g.a) {
+        // On a bastion, behind it, to the side away from the point.
+        const p = behind(g, PILE_AT.inboard, Math.sign(g.a) * PILE_AT.inboard);
+        const [px, py] = at(p.x, p.y);
+        standing.push({ sp: F.pile, px, py });
+        continue;
+      }
       if (g.side === BOW) {
         // A bow gun's shot is piled beside her, on her inboard side (to starboard of one on her centreline).
         // A mortar's shells are to port of its pit.
@@ -1372,8 +1392,9 @@ export class ShipArt {
       ty = to.y;
     } else if (ship.fort && c.job === 'musket') {
       // Out over the parapet, or a side wall.
-      tx = c.x + (c.x > 1 ? 5 : 0);
-      ty = c.y + (c.x > 1 ? 0 : (Math.sign(c.y) || 1) * 5);
+      const a = ship.plan.outward(c.x, c.y);
+      tx = c.x + Math.cos(a) * 5;
+      ty = c.y + Math.sin(a) * 5;
     } else if (c.job === 'musket') {
       tx = c.x;
       ty = c.y + (Math.sign(c.y) || 1) * 5;

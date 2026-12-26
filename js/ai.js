@@ -239,8 +239,17 @@ function manBattery(me, enemies, boats, fleet, fireThreshold, island) {
   planDuties(me);
   me.orders.heave = [];
   const boatNear = boatInReach(me, boats);
-  const main = enemies.find((e) => arcTarget(me, BOW, e, GUNS.range, island)) ?? enemies[0] ?? null;
-  if (main) {
+  const bearing = (side) => enemies.find((e) => arcTarget(me, side, e, GUNS.range, island));
+  const main = me.board.batteries.map(bearing).find(Boolean) ?? enemies[0] ?? null;
+  if (main && !me.bowOnly) {
+    // A bastion's two sides may each have an enemy of its own: each loads for his, and fires on him.
+    for (const side of me.board.batteries) {
+      const foe = bearing(side) ?? main;
+      me.ammo[side] = grapeAt(me, foe, me.ammo[side] === 'grape') ? 'grape' : me.plan.furnaces.length ? 'hot' : 'round';
+      const fire = planFire(me, still, foe, predictFoe(foe), fireThreshold, island, [side]);
+      me.orders[side] = boatNear || fire.port;
+    }
+  } else if (main) {
     chooseAmmo(me, main, boatNear);
     const fire = planFire(me, still, main, predictFoe(main), fireThreshold, island);
     if (boatNear) fire.port = fire.starboard = true;
@@ -249,6 +258,9 @@ function manBattery(me, enemies, boats, fleet, fireThreshold, island) {
   Object.assign(me.orders, planBoarding(me, main, fleet), { sparing: true });
   return still;
 }
+
+/** Whether grape will serve against `foe`: men enough on his deck and near enough, or a little further if it's `loaded` already. */
+const grapeAt = (me, foe, loaded) => foe.crewFrac > 0.3 && Math.hypot(foe.x - me.x, foe.y - me.y) < ammoRange('grape') * (loaded ? 1.4 : 0.9);
 
 /** Whether she has the hands to storm the battery `foe`, and it isn't about to go up. */
 function storms(me, foe) {
@@ -578,7 +590,6 @@ function chooseAmmo(me, foe, boatNear = false) {
   // A galley or gunboat has one battery, her bow guns: what she'd want is what she loads.
   const batteries = me.bowOnly ? [BOW] : SIDES;
   const has = (kind) => batteries.some((s) => me.ammo[s] === kind);
-  const d = Math.hypot(foe.x - me.x, foe.y - me.y);
   // A battery with a furnace fires its round shot red hot.
   const round = me.plan.furnaces.length ? 'hot' : 'round';
   let want = null;
@@ -591,7 +602,7 @@ function chooseAmmo(me, foe, boatNear = false) {
   if (me.bowOnly) chain = false;
   if (chain && !boatNear) {
     want = 'chain';
-  } else if (foe.crewFrac > 0.3 && d < ammoRange('grape') * (has('grape') ? 1.4 : 0.9)) {
+  } else if (grapeAt(me, foe, has('grape'))) {
     want = 'grape';
   }
   for (const s of batteries) if (me.ammo[s] !== want) me.ammo[s] = round;
@@ -964,16 +975,16 @@ function boatInReach(me, boats) {
  * first shot, from any battery, is on average worth taking (`threshold`). With
  * no gun of hers loaded and none done loading this turn, she gives it anyway
  * if the foe is likely to come within musket shot: then it costs her no
- * broadside, and her marksmen keep up the fire.
+ * broadside, and her marksmen keep up the fire. `batteries`: those it's asked about, all of hers unless told otherwise.
  */
-function planFire(me, cmd, foe, predictions, threshold, island = null) {
+function planFire(me, cmd, foe, predictions, threshold, island = null, batteries = me.board.batteries) {
   // A shell is always worth throwing: each one that misses teaches them the range.
   if (mortarOf(me)) return { port: true, starboard: true };
   const orders = { port: false, starboard: false, bow: false };
   const steps = 30;
   // Silent: no gun of hers loaded, nor any loading that will be done this turn.
   let silent = me.board.guns.every((g) => !g.working || !me.board.ready(g));
-  for (const side of me.board.batteries) {
+  for (const side of batteries) {
     const ready = me.readyAt(side);
     if (!Number.isFinite(ready)) continue;
     if (ready < TURN_TIME) silent = false;

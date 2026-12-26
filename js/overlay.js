@@ -15,7 +15,7 @@ export const SIDE_COLORS = { port: '#ff5d5d', starboard: '#3fe08a', bow: '#f2ecd
 export const ENEMY_ARC_COLOR = '#ffbe3d';
 
 /** Which way a battery's guns point, as a world angle, for a ship heading `h` (starboard is to her right, her bow guns ahead). */
-const sideAngle = (side, h) => h + facingOf(side);
+const sideAngle = (side, h, plan) => h + facingOf(side, plan);
 
 /**
  * The wash of a firing arc is painted once, for its colour and breadth, on a picture `r` pixels out from the guns, and only
@@ -124,7 +124,7 @@ export class ArcDisplay {
       if (!d.shown) continue;
       const fill = d.fill * d.shown;
       const edge = d.edge * d.shown;
-      const mid = sideAngle(side, this.pose.heading);
+      const mid = sideAngle(side, this.pose.heading, this.pose.plan);
       const arc = arcOf(side, this.pose.plan);
       const near = nearestOf(side, this.pose.plan);
       const a0 = mid - arc;

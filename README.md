@@ -175,6 +175,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 | Whaler | 25 long, three square masts, no guns, 28 hands | a dead whale on her deck and a big crew: slow and harmless, but a prize for the hands in her |
 | Fluyt | 30 long, three short square masts, 4 light guns, 16 hands | a merchantman: the deepest hold for her size, but slow and few to defend her |
 | Gun battery | 4 heavy guns behind a parapet (2 to 10), 16 hands | not a ship at all: it never moves, and can't be sunk (see **Batteries**) |
+| Bastion battery | 4 heavy guns, half along each of two walls (up to 10), 16 hands | a battery in a triangle, its point to the enemy, open behind |
 
 * **Length.** Build her a gun port a side longer or shorter (a rowing bench, on a galley or gunboat; the bomb ship comes in one length): longer carries
   more guns, hold and berths, but she's slower, gathers way slower and turns wider.
@@ -216,6 +217,10 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   grappled, boarded and carried as a ship is. Ships can send hands to it, but its own people can go only to another battery, never to a ship.
   With its last gun gone it's beaten, but its people have up to three turns to get away to another battery of yours by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
   of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
+
+  A **bastion battery** is a triangle. Its guns stand along two walls that meet at a rounded point, as many on each, and the third side is open, with no wall at all.
+  Each wall is a side of its own, with its own shot button and arc: together they cover everything ahead and out to either beam, and both bear on a ship dead ahead.
+  All else is as for the straight one.
 
 ### One player or two
 
@@ -272,7 +277,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   * **Grape shot:** forty small balls a gun, fanning out across 90°. It only kills crew, and it's murderous close in:
     a broadside at point blank cuts down about 33 of 40, at 30 units abeam about 28, at 50 units about 13. Half the
     range of round shot.
-  * **Heated shot:** only from a battery built with a **furnace** (two of them from 6 guns up). It's round shot,
+  * **Heated shot:** only from a battery built with a **furnace** (two of them from 6 guns up, or 8 in a bastion). It's round shot,
     but a ball that hits a ship has about 1 chance in 5 of setting her deck alight where it strikes. Shot
     carriers (in the crew orders), up to two a gun, run cold balls from the pile to the furnace, and stand by
     each gun with a red-hot one, ready for when it has fired. With 4 hands a gun in all, nearly every shot goes
@@ -691,7 +696,7 @@ All code is plain ES modules in `js/`:
 | `movement.js` | Turning movement with momentum, the speed of sail and oars, the wind, steering loss, pivoting, drag-to-command search |
 | `ship.js` | Ship state (speed, top speed from canvas, flooding and crew), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
-| `fortPlan.js` | The plan of a gun battery: its walls, platform, stairs, furnace, and who stands where |
+| `fortPlan.js` | The plans of the gun batteries, straight and bastion: walls, platform, stairs, furnace, and who stands where |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
 | `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |

@@ -151,7 +151,7 @@ export function shipyard(root, { ships, nameFor, most, wind }) {
     kind.value = d.hull;
     // A battery has choices of its own in the guns' rows: its shot, and its walls.
     root.classList.toggle('fort', !!h.fort);
-    $('.pick-cap').textContent = h.fort ? `${st.beam.toFixed(1)} long, ${st.length} deep, ${plural(d.guns, 'heavy gun')}` : `${st.length.toFixed(1)} long, ${st.beam} wide, ${h.masts.length ? `${plural(h.masts.length, 'mast')}, ${st.rig.name}${h.oars ? ', and oars' : ''}` : 'oars only'}`;
+    $('.pick-cap').textContent = h.fort ? `${st.beam.toFixed(1)} long, ${+st.length.toFixed(1)} deep, ${plural(d.guns, 'heavy gun')}` : `${st.length.toFixed(1)} long, ${st.beam} wide, ${h.masts.length ? `${plural(h.masts.length, 'mast')}, ${st.rig.name}${h.oars ? ', and oars' : ''}` : 'oars only'}`;
     const said = [];
     $('.pick-bars').innerHTML = BARS.map((r) => {
       const v = r.of(st, d);
@@ -275,7 +275,7 @@ function notes(d, st, wind) {
   const h = HULLS[d.hull];
   const out = [];
   if (h.fort) {
-    out.push('A fixed battery: it never moves and can’t be sunk. Turn it to face the enemy as you deploy: it has walls to the front and sides, but its back is open.');
+    out.push(`A fixed battery: it never moves and can’t be sunk. Turn it to face the enemy as you deploy: ${h.bastion ? 'its guns look out from two sides that meet at a point, each side with its own shot, and the third side is open.' : 'it has walls to the front and sides, but its back is open.'}`);
     out.push(d.wall === 'stone' ? 'Stone stops every shot that doesn’t come in by a gap, and never burns.' : 'Wood lets some shot smash through, is sooner battered down, and burns.');
     if (d.furnace) out.push(`Hands carry shot to the ${st.plan.furnaces.length > 1 ? 'two furnaces' : 'furnace'} and on to the guns; a ball that strikes red-hot may start a fire.`);
     if (d.crew < st.hands) out.push(`<span class="warn">Short-handed: ${st.hands} hands to work it.</span>`);
