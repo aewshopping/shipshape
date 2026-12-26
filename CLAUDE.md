@@ -768,7 +768,7 @@ code is expected to match it.
   The first two are tiles painted once at first need (`paintLie`, `paintSwell`, about 0.1 s on a desktop) and laid
   over the screen as repeating patterns, stretched and blended (they are the one part of the map drawn smooth
   rather than as pixel art), so they cost three fills a frame.
-* **Terrain.** To make a new map, or a new type of terrain for one, follow `PLANS/map-types.md`; `node lab/chart-check.mjs` proves every map's charts `node lab/surf-check.cjs` proves no mark of its surf lies on land or over anything standing, and `node lab/map-snap.cjs <kind> <code> <file.png>` takes a map's picture. How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
+* **Terrain.** To make a new map, or a new type of terrain for one, follow `GUIDES/map-types.md`; `node lab/chart-check.mjs` proves every map's charts `node lab/surf-check.cjs` proves no mark of its surf lies on land or over anything standing, and `node lab/map-snap.cjs <kind> <code> <file.png>` takes a map's picture. How land is drawn (the chart underneath, soft ground, crisp accents, things with height, colour,
   water over the land, rock, performance, and what the owner turned down) is in `TERRAIN.md`: read it before drawing
   any land or making a new kind of terrain. How land will sail is planned in `PLANS/terrain.md`. Land never hides a
   ship: every ship afloat is always seen, and land only stops shot and hulls. The land
@@ -807,7 +807,7 @@ code is expected to match it.
   A desert's sand is all as low as a beach to shot, an island's too, and so is any land with a `soil` (Aegean, marsh); only `stony` ground (and an island's heights) stands up (`TERRAIN.crag`), where a jungle's trees stop it as an island's do; and rock at the water's edge holes a hull (`bottom`, `touches`). Neutrals lie to seaward (`neutralZone`'s `coast`).
   `buildMap` paints it a square at a time (`SQUARE`, `ready`), nearest the glass first, only to `BEYOND` past the map's edge; beyond that (`runOn`) it's mirrored where the shore runs off the map, and past an edge that's all back country its patch of dunes goes on (`edges`). `lab/desert.html` shows its pieces close up.
   Only a strip behind the beach (`STRIP`) is worked out; past it one patch of dunes is laid over and over (`back`, `backCountry` in `desert.js`), and every outcrop is a shape (`path`) filled from one patch of
-  rubble. Any new shore follows that pattern (`PLANS/map-types.md`, section 1): little land, most of it repeated. The computer's tactics are a job of their own, never part of making a map.
+  rubble. Any new shore follows that pattern (`GUIDES/map-types.md`, section 1): little land, most of it repeated. The computer's tactics are a job of their own, never part of making a map.
   `CLASSIC` is the first island as a recipe (`surveyOf()` with no code), kept to prove changes leave it bit for bit
   the same. The island is two things. **The rules' island** (`chart.js`, `TERRAIN` in `config.js`): a `Survey`
   (`surveysOf(code, kind)`, a list, the last two charts kept; `surveyOf(code)` the one island's) holds its heights (`chart`, a grid every unit, 20 to 90 ms), its rocks
@@ -860,7 +860,7 @@ code is expected to match it.
   `sailToEdge`. Boats pull round
   it (`#skirt`), rafts fetch up on it, and the plotted course turns gold where she'd touch or ground (`setPlan`'s `land`).
   **The painted island** is `land.js` (what differs from one kind of coast to another, its trees, bare rock, ground and small things, is a look in `LOOKS`,
-  named by the recipe's `look`; none is the tropics; a new one is shown to the owner close up and passed before it's built, `PLANS/map-types.md`, step 4; a mainland's are `desert` and `jungle`, a desert island's `sands`; four for the Mediterranean, mainland and island both, are in `mediterranean.js`; the animals and people on it are `ashore.js`'s, `PLANS/fauna.md`; **no blotches**: a patch of colour must have standing on it what makes it that colour, and empty ground is plain, `TERRAIN.md`, section 3; `PLANS/map-types.md`, section 8, lists all a new kind of land needs): each island made from its survey at first need (`buildMap`, a step at a
+  named by the recipe's `look`; none is the tropics; a new one is shown to the owner close up and passed before it's built, `GUIDES/map-types.md`, step 4; a mainland's are `desert` and `jungle`, a desert island's `sands`; four for the Mediterranean, mainland and island both, are in `mediterranean.js`; the animals and people on it are `ashore.js`'s, `PLANS/fauna.md`; **no blotches**: a patch of colour must have standing on it what makes it that colour, and empty ground is plain, `TERRAIN.md`, section 3; `GUIDES/map-types.md`, section 8, lists all a new kind of land needs): each island made from its survey at first need (`buildMap`, a step at a
   time between frames, one island at a time, the nearest to the view first, `makeNext`; kept by the survey's `key` while in play, `keepOnly`; `onRelight` drops them; a `Land` draws
   one island or a sea of them, its `isles`, and their tiles share one `pool`, `TILES_KEPT` for all of them together;
   the trees and rocks, `spritesOf`, are painted once a light for every island), and drawn over the sea through a camera shifted into its
@@ -933,7 +933,7 @@ code is expected to match it.
   suggestion for each. Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, weigh her with
   `node lab/ship-duels.mjs <hull>`, put right what fails, and tell the owner only of the checks you couldn't put right or couldn't make. With `--seeded` before and after, the script shows the other hulls unchanged.
 * **A new gun battery, or a change to one:** follow `GUIDES/battery-types.md` (what to settle with the owner, its steps, what a plan must provide, its traps and its trials).
-* **A new map, or a new type of terrain:** follow `PLANS/map-types.md` (its brief to the owner, its steps, its traps and its checks on the map, its looks and its behaviour).
+* **A new map, or a new type of terrain:** follow `GUIDES/map-types.md` (its brief to the owner, its steps, its traps and its checks on the map, its looks and its behaviour).
   The end of the job is a map the player can choose, made of terrain we have, new terrain, or both. First ask the owner for anything missing about the map and how anything new on it
   looks and behaves, with a suggestion for each. Take new terrain to be only a new look for something we have unless the owner says it behaves differently.
 * **New deck furniture, or any drawing on a ship:** follow `SHIP-ART.md`. Draw a piece in `PIECES` (`deckGear.js`), see it with
