@@ -179,6 +179,8 @@ const DRAW_MOST = 28;
 // (so the action shows through), over about `ARC_FADE` seconds either way.
 const ARC_SAILING = 0.3;
 const ARC_FADE = 0.6;
+// An enemy's arc that would bear on the ship in hand only at the end of the course plotted, against one that bears on her now.
+const ARC_AHEAD = 0.5;
 // How far from her middle anything of a raft (her timbers, jury mast and people) or a boat (her oars and pennant) is
 // drawn, in world units, and then screen pixels (her people standing up): one further off the screen isn't drawn.
 const RAFT_SIGHT = 20;
@@ -2862,7 +2864,8 @@ export class Game {
 
   /**
    * Lay out the firing arcs to be drawn, and no more, so a crowded sea stays clear: all those of the ships chosen
-   * (`#chosen`), and of their enemies' only the batteries with one of them under their guns. They follow the ships and
+   * (`#chosen`), and of their enemies' only the batteries with one of them under their guns, or, fainter, with the ship
+   * in hand under them at the end of the course plotted for her, as the enemy lies now. They follow the ships and
    * show reload state: in port and starboard colours for the captain giving orders (you, against the computer), amber
    * for his opponent. Two captains watching a turn together both see their colours.
    */
@@ -2875,18 +2878,27 @@ export class Game {
     const chosen = this.#chosen();
     const under = new Map(); // each enemy of theirs, and those of them she might fire on
     for (const s of chosen) for (const o of this.#foesOf(s)) under.set(o, [...(under.get(o) ?? []), s]);
+    // Where the ship in hand is bound: nowhere known, if her captain sails her alone.
+    const plot = this.phase === 'planning' && chosen.has(this.planner) ? this.overlays.get(this.planner) : null;
+    const end = plot?.visible ? plot.endPose : null;
     this.ships.forEach((s, i) => {
       if (!s.alive || s.neutral || this.views[i].hidden || !(chosen.has(s) || under.has(s))) return;
       const range = this.#ranges(s);
-      const bears = (side) => s.board.sideGuns(side).length > 0 && under.get(s).some((o) => arcTarget(s.pose, side, o.pose, range[side], this.island));
-      const sides = s.board.batteries.filter((side) => chosen.has(s) || bears(side));
-      if (!sides.length) return;
+      const bears = (side, pose) => !!arcTarget(s.pose, side, pose, range[side], this.island);
+      const plain = (side) => {
+        if (chosen.has(s)) return 1;
+        if (!s.board.sideGuns(side).length) return 0;
+        if (under.get(s).some((o) => bears(side, o.pose))) return 1;
+        return end && under.get(s).includes(this.planner) && bears(side, end) ? ARC_AHEAD : 0;
+      };
+      const shown = Object.fromEntries(s.board.batteries.map((side) => [side, plain(side)]));
+      if (!Object.values(shown).some(Boolean)) return;
       const arc = this.arcs[i][!viewer || s.team === viewer ? 'own' : 'foe'];
       arc.visible = true;
-      arc.setShown((side) => sides.includes(side));
+      arc.setShown((side) => shown[side]);
       arc.setRange(range);
       arc.setPose(s.x, s.y, s.heading, s.plan);
-      arc.setReload(Object.fromEntries(sides.map((side) => [side, s.reloadFraction(side)])), this.arcFade);
+      arc.setReload(Object.fromEntries(s.board.batteries.map((side) => [side, s.reloadFraction(side)])), this.arcFade);
     });
   }
 

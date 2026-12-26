@@ -891,7 +891,7 @@ code is expected to match it.
   clouds over everything (`drawClouds`). They slide by a little faster than the sea as the
   glass pans (`PARALLAX`).
 * **Firing arcs** (`ArcDisplay` in `overlay.js`). Only a few are ever drawn (`game.#layArcs`; the owner's choice, to keep the sea clear, and dozens cost as much as the ships): all those of the ships chosen (`#chosen`: the one in hand and
-  `game.picked`, or each side's ship on show while two captains watch), and of their enemies' only the batteries with one of them under their guns (`arcTarget`). A second tap on an enemy lets her go. They are drawn lightly, like bearings pencilled on a chart: a wash that
+  `game.picked`, or each side's ship on show while two captains watch), and of their enemies' only the batteries with one of them under their guns (`arcTarget`), or, at `ARC_AHEAD` of the strength while planning, with the ship in hand under them at the end of her plotted course. A second tap on an enemy lets her go. They are drawn lightly, like bearings pencilled on a chart: a wash that
   gathers only toward the edge of her reach (painted once and stamped, `washOf`), a tick at each end, and the edge a fine line, solid as far as the battery
   is loaded (`setReload`) and dotted beyond, at full strength while planning and fading to `ARC_SAILING` while the
   ships sail (`game.arcFade`). The plotting is drawn the same quiet way: the ghost a dashed outline of her hull and

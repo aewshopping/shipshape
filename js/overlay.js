@@ -64,7 +64,7 @@ export class ArcDisplay {
     this.colors = typeof color === 'object' ? color : null;
     this.sides = {};
     for (const side of sides) {
-      this.sides[side] = { color: typeof color === 'object' ? color[side] : color, range, frac: 1, fill: baseOpacity, edge: 0.9, shown: true };
+      this.sides[side] = { color: typeof color === 'object' ? color[side] : color, range, frac: 1, fill: baseOpacity, edge: 0.9, shown: 1 };
     }
   }
 
@@ -89,7 +89,7 @@ export class ArcDisplay {
     this.pose = { x, y, heading, plan };
   }
 
-  /** Draw only the batteries for which `shown(side)` is true. */
+  /** How plainly each battery's arc is drawn: `shown(side)` from 0, not at all, to 1. */
   setShown(shown) {
     for (const side of Object.keys(this.sides)) this.sides[side].shown = shown(side);
   }
@@ -122,6 +122,8 @@ export class ArcDisplay {
     for (const side of Object.keys(this.sides)) {
       const d = this.sides[side];
       if (!d.shown) continue;
+      const fill = d.fill * d.shown;
+      const edge = d.edge * d.shown;
       const mid = sideAngle(side, this.pose.heading);
       const arc = arcOf(side, this.pose.plan);
       const near = nearestOf(side, this.pose.plan);
@@ -131,14 +133,14 @@ export class ArcDisplay {
       const r1 = d.range * s;
       if (r1 <= r0) continue;
       // The wash: clear near her, gathering toward the edge of her reach.
-      if (d.fill > WASH.least) {
+      if (fill > WASH.least) {
         const w = washOf(d.color, arc, (r0 + (r1 - r0) * WASH.from) / r1);
         const k = r1 / WASH.r;
         ctx.save();
         ctx.translate(c.x, c.y);
         ctx.rotate(mid);
         ctx.imageSmoothingEnabled = true;
-        ctx.globalAlpha = d.fill;
+        ctx.globalAlpha = fill;
         ctx.drawImage(w.cv, w.x0 * k, -w.half * k, w.cv.width * k, w.cv.height * k);
         ctx.restore();
       }
@@ -146,7 +148,7 @@ export class ArcDisplay {
       ctx.strokeStyle = d.color;
       // A tick in from each end of the edge, where the bearing lines would run.
       const tick = Math.min(r1 - r0, Math.max(8, r1 * 0.08));
-      ctx.globalAlpha = d.edge * 0.7;
+      ctx.globalAlpha = edge * 0.7;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       for (const a of [a0, a1]) {
@@ -156,7 +158,7 @@ export class ArcDisplay {
       ctx.stroke();
       // Too near for a mortar: a dotted line where its shells begin to fall.
       if (near > GUNS.minRange) {
-        ctx.globalAlpha = d.edge * 0.55;
+        ctx.globalAlpha = edge * 0.55;
         ctx.setLineDash([1, 5]);
         ctx.beginPath();
         ctx.arc(c.x, c.y, r0, a0, a1);
@@ -166,7 +168,7 @@ export class ArcDisplay {
       // The edge: solid as far as she's loaded, dotted where she isn't yet.
       const half = arc * d.frac;
       if (half < arc - 0.001) {
-        ctx.globalAlpha = d.edge * 0.55;
+        ctx.globalAlpha = edge * 0.55;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([1, 5]);
         ctx.beginPath();
@@ -175,7 +177,7 @@ export class ArcDisplay {
         ctx.setLineDash([]);
       }
       if (half > 0.001) {
-        ctx.globalAlpha = d.edge * 0.85;
+        ctx.globalAlpha = edge * 0.85;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(c.x, c.y, r1, mid - half, mid + half);

@@ -242,7 +242,8 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   a ring sweeps round as the next gun loads, and the badge counts the guns loaded and manned (or the seconds until
   the next; ✕ when all are lost).
 * **Firing arcs** show how far and how wide a ship's guns bear, the enemy's in amber, the edge of each drawn solid as its battery loads and dotted
-  beyond. You see those of the ship in hand, and of each enemy battery that has her under its guns. Tap an enemy ship to see hers too, and
+  beyond. You see those of the ship in hand, and of each enemy battery that has her under its guns; fainter, while you plot, those
+  that would at the end of her course, if the enemy stayed where he is. Tap an enemy ship to see hers too, and
   which of your batteries bear on her; tap her again to put them away. The settings can turn all firing arcs off.
 * **Aim.** Each gun captain picks a spot along the enemy's hull the other guns haven't just hit, so a broadside is
   spread along her length (chain shot goes for a standing mast instead). He leads a moving target by her present
