@@ -22,8 +22,10 @@ let failures = 0;
  */
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = (now - last) / 1000;
+  const dt = game.pace.beat((now - last) / 1000, game.phase === 'executing');
   last = now;
+  if (!dt) return; // a battle too heavy for every beat of the screen
+  const t0 = performance.now();
   try {
     game.frame(dt);
   } catch (err) {
@@ -34,6 +36,7 @@ function loop(now) {
     else ctx.globalAlpha = 1;
     game.idle = Infinity;
   }
+  game.pace.worked((performance.now() - t0) / 1000);
 }
 requestAnimationFrame(loop);
 

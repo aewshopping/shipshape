@@ -31,6 +31,7 @@ import { Effects, PLUME_WAIT } from './effects.js';
 import { Fireworks, glassOf, drawFirelight } from './fireArt.js';
 import { Overboard } from './overboard.js';
 import { CameraRig } from './camera.js';
+import { Pace } from './pace.js';
 import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
@@ -167,6 +168,8 @@ function loadSpeed() {
 }
 /** Frames a second while nothing on the map is moving (planning, between turns): the sea barely stirs, and it saves the battery. */
 const IDLE_FPS = 30;
+/** ms to draw the map, on average, past which it's drawn coarser: nearly all the time there is at 30 a second, as a battle too heavy for more is held to that first (`pace.js`). */
+const DRAW_MOST = 28;
 // The firing arcs at full strength while the captains plan, fading back to this share of it while the ships sail
 // (so the action shows through), over about `ARC_FADE` seconds either way.
 const ARC_SAILING = 0.3;
@@ -186,6 +189,7 @@ export class Game {
     this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     this.pixelRatio = this.maxPixelRatio;
     this.perf = { time: 0, frames: 0, cooldown: 3 };
+    this.pace = new Pace(); // every beat of the screen, or a steady 30 a second (main.js)
     this.idle = 0; // seconds since the map was last drawn, while it's idle
     this.rig = new CameraRig();
     this.sea = new Sea();
@@ -750,6 +754,7 @@ export class Game {
   // ------------------------------------------------------------------ setup
 
   #setupBattle() {
+    this.pace.reset();
     this.ui.clearShipBars();
     this.ui.setVerdict(null);
     this.effects.clear();
@@ -3375,7 +3380,7 @@ export class Game {
 
   // -------------------------------------------------------------- main loop
 
-  /** Lower the map's resolution if drawing it is consistently slow (`ms`: how long this frame's drawing took). */
+  /** Lower the map's resolution if drawing it is consistently slow, even for 30 frames a second (`ms`: how long this frame's drawing took). */
   #adaptResolution(ms) {
     const p = this.perf;
     p.time += ms;
@@ -3384,7 +3389,7 @@ export class Game {
     const avg = p.time / p.frames;
     p.time = 0;
     p.frames = 0;
-    if (avg > 14 && this.pixelRatio > 1) {
+    if (avg > DRAW_MOST && this.pixelRatio > 1) {
       this.pixelRatio = Math.max(1, this.pixelRatio - 0.25);
       this.resize();
     }
