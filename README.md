@@ -219,7 +219,8 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
 
   A **bastion battery** is a triangle. Its guns stand along two walls that meet at a rounded point, as many on each, and the third side is open, with no wall at all.
-  Each wall is a side of its own, with its own shot button and arc: together they cover everything ahead and out to either beam, and both bear on a ship dead ahead.
+  Each wall is a side of its own, with its own shot button and arc: together they cover everything ahead and out to either beam.
+  But close under the point neither side's guns can reach: a narrow blind spot about two frigates long, marked off the point with its arcs. Cover it with another battery or a ship.
   All else is as for the straight one.
 
 ### One player or two

@@ -422,7 +422,7 @@ export const FORT = Object.freeze({
  */
 export const BASTION = Object.freeze({
   guns: Object.freeze([4, 10]), // fewest and most guns, always as many along each of the two sides
-  face: 40 * DEG,       // how far either way of straight ahead each side faces: with its guns' arc, both bear on a ship dead ahead
+  face: 40 * DEG,       // how far either way of straight ahead each side faces: with its guns' arc, both bear on a ship dead ahead, but only well out: close under the point neither does (`plan.blind`)
   round: 4.5,           // how round the point is: its radius, at the outer face
   first: 7.4,           // from the point to the first gun of each side, leaving room between them for the magazine's steps
   pitch: Object.freeze({ 2: 6.5, 3: 5.5, 4: 5, 5: 5 }),  // from gun to gun, by how many there are along a side

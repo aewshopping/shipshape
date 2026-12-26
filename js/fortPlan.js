@@ -342,6 +342,9 @@ function bastion({ key, n, weight, wall, furnace, top }) {
     first += size;
   }
   const inner = cx + (BASTION.round - BASTION.platform) / COS; // the corner of the yard, under the point
+  // Close under the point neither side's guns will bear: from the muzzles of the first of each to where, trained as far round as they go, their fire meets.
+  const [mx, my] = at(1, -0.4, guns[0]);
+  const blind = { x: mx, y: my, to: mx + my / Math.tan(FORT.arcHalf - BASTION.face) };
   return {
     ...ASHORE,
     key,
@@ -357,6 +360,7 @@ function bastion({ key, n, weight, wall, furnace, top }) {
       return { side: s < 0 ? 'port' : 'starboard', x, y, a: s * BASTION.face, weight };
     })),
     splay: BASTION.face,
+    blind,
     mark: beam * 0.62, // how broad a mark it makes about its middle, for laying guns on it
     helm: { x: inner - 1, stand: inner - 1 },
     deck: { quarterdeck: -Infinity, forecastle: Infinity, ladders: stairs, ladderRun: DECK.ladderRun, hatch: null, grating: null },

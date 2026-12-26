@@ -184,7 +184,31 @@ export class ArcDisplay {
         ctx.stroke();
       }
     }
+    if (this.outline && this.pose.plan?.blind) this.#blind(ctx, c, s);
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * The blind ground close under the point of a bastion, where neither side's guns will bear (`plan.blind`): a fine line from
+   * the first gun of each side to where they meet, as far as her shot carries. The arcs, struck from her middle, would hide it.
+   */
+  #blind(ctx, c, s) {
+    const { x, y, to } = this.pose.plan.blind;
+    const cos = Math.cos(this.pose.heading) * s;
+    const sin = Math.sin(this.pose.heading) * s;
+    ctx.lineWidth = 1.5;
+    for (const [side, sign] of [['port', -1], ['starboard', 1]]) {
+      const d = this.sides[side];
+      if (!d?.shown) continue;
+      const far = Math.min(to, d.range);
+      const off = (sign * y * (to - far)) / (to - x);
+      ctx.globalAlpha = 0.8 * d.edge * d.shown;
+      ctx.strokeStyle = d.color;
+      ctx.beginPath();
+      ctx.moveTo(c.x + x * cos - sign * y * sin, c.y + x * sin + sign * y * cos);
+      ctx.lineTo(c.x + far * cos - off * sin, c.y + far * sin + off * cos);
+      ctx.stroke();
+    }
   }
 }
 
