@@ -47,6 +47,7 @@ const TRAIN_REACH = 1.3;   // they start training on an enemy this many times th
 const FLAG_BEAT = 0.16;    // seconds a frame of her colours' flutter
 const HULL_SHADOW = 0.9;   // units her hull's shadow falls from her, and her rig's
 const RIG_SHADOW = 2.6;
+const REACH = { px: 12, art: 16 }; // how far past her rig and hull her shadow, and flames and men standing at her rail, may show: pixels of the screen, and of art
 const LEAP = 1;            // units a man rises leaping between ships
 const STRETCH = 0.55;      // units a man on a rope gains each time he shifts his hold
 const FLAG_SHADOW = 1.6;   // and her ensign's, from the head of its staff
@@ -465,13 +466,20 @@ export class ShipArt {
     this.over.at = (lx, ly) => [X + lx * c - ly * n, Y + lx * n + ly * c];
   }
 
-  /** How far from her middle anything of her is drawn, in the canvas's pixels at `d` of them to a pixel of art: her rig, wreckage and colours whichever way she heads, with her people and flames standing up. */
-  static reach(ship, d) {
+  /**
+   * How far from her middle anything of her is drawn, headed `rot` on the screen, in the canvas's pixels at `d` of them to a
+   * pixel of art, across (`rx`) and up and down (`ry`): her rig, wreckage, colours and shadow, with her people and flames standing up.
+   */
+  static reach(ship, d, rot) {
     bake();
     const { cell: S, rigCell: C } = lookOf(ship.plan);
     const long = Math.max(S.ox, S.w - S.ox, C.ox, C.w - C.ox) + ENSIGN.w;
-    const broad = Math.max(S.oy, S.h - S.oy, C.oy, C.h - C.oy) + ENSIGN.h;
-    return Math.ceil(Math.hypot(long, broad) * d + 12);
+    const oars = ship.plan.benches.length ? Math.ceil((ship.plan.beam / 2 + OARS.reach) * U) : 0;
+    const broad = Math.max(S.oy, S.h - S.oy, C.oy, C.h - C.oy, oars) + ENSIGN.h;
+    const c = Math.abs(Math.cos(rot));
+    const s = Math.abs(Math.sin(rot));
+    const spare = REACH.px + REACH.art * d;
+    return { rx: Math.ceil((long * c + broad * s) * d + spare), ry: Math.ceil((long * s + broad * c) * d + spare) };
   }
 
   /**

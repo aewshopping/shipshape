@@ -148,11 +148,11 @@ code is expected to match it.
   the water; a sinking ship's draws in and is paled whole on the layer, so she must be stamped before the rest. Never draw a
   silhouette straight on the map: it's lilac. Keep one `ShipArt` per ship (it
   remembers which way each man faces, her guns' training, and her blood pools and shot streaks).
-* **Far out, less is drawn** (under a pixel of the screen to a pixel of art, `d` < 1), and it must look the same. Each ship
-  and her shadow are painted on a canvas of her own (`FarPicture` in `shipView.js`, `FAR`) about eight times a second
-  (sooner as she swings, or with a fire aboard) and stamped whole in between, so anything new `ShipArt.draw` shows is up to an eighth of a
-  second late there; her far-off flag and wheel (`drawMark`) are drawn live over it, and a sinking ship is always drawn
-  afresh. Smoke, spray and foam are thinned (`thinned` in `pixels.js`; each particle's `lot` says whether it's one of those
+* **Far out, less is drawn**, and it must look the same. While her men are dots (`d`, screen pixels to a pixel of art, under `MEN_AT`), each ship
+  is painted on a canvas of her own (`FarPicture` in `shipView.js`, `FAR`; under one, her shadow too) only as often as a man takes to walk about a pixel of the screen
+  (11 times a second at 1, 4 far out; sooner with a fire aboard) and stamped whole in between, turned with her as she swings, so anything new `ShipArt.draw` shows is up to a quarter of a
+  second late there, and must lie within `ShipArt.reach`. Each ship has a moment of her own to be painted: many in one frame hold it up. Her far-off flag and wheel (`drawMark`, under one) are drawn live over it, and a sinking ship is always drawn
+  afresh. Under one, smoke, spray and foam are thinned (`thinned` in `pixels.js`; each particle's `lot` says whether it's one of those
   shown) and the puffs left drawn bigger (`thickened`), in `effects.js` and `fireArt.js` alike. Ropes are plain strokes.
 * **Surgeons** (`SURGEON` in `config.js`). The `surgeon` duty gives one slot to each body on her deck
   (`#assign`; key `sg<team><id>`, kneeling inboard of him, `#surgeonSpot`). `#tend` works on one of her own
