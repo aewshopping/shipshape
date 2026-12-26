@@ -57,6 +57,7 @@ const HEROES = 6; // men named in the battle report
 const RUN_ON_TAPS = 1.2; // seconds: taps of the speed button this close together pass over the speeds between, on the way to running on
 const SPEED_KEY = 'shipshape.speed';
 const ARCS_KEY = 'shipshape.arcs';
+const WATER_KEY = 'shipshape.waterBars';
 /** Battle settings chosen before the battle, and where they're kept between visits. */
 const SETTINGS_KEY = 'shipshape.settings';
 // `computer` names the admiral the computer plays in one-player games; `enemy`, the Black Gannet's second player.
@@ -167,14 +168,18 @@ function loadSpeed() {
   try { saved = Number(localStorage.getItem(SPEED_KEY)); } catch { /* storage refused: normal speed */ }
   return SPEEDS.includes(saved) ? saved : 1;
 }
-/** Whether the firing arcs are to be drawn: they are, unless the player put them away. */
-function loadArcs() {
-  try { return localStorage.getItem(ARCS_KEY) !== 'off'; } catch { return true; /* storage refused */ }
+/** Whether something the settings menu can put away (the firing arcs, the water bars), kept under `key`, is to be shown: it is, unless the player put it away. */
+function loadShown(key) {
+  try { return localStorage.getItem(key) !== 'off'; } catch { return true; /* storage refused */ }
+}
+/** Remember whether it's to be shown. */
+function saveShown(key, on) {
+  try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* private browsing: just don't remember it */ }
 }
 /** Frames a second while nothing on the map is moving (planning, between turns): the sea barely stirs, and it saves the battery. */
 const IDLE_FPS = 30;
-/** ms to draw the map, on average, past which it's drawn coarser: nearly all the time there is at 30 a second, as a battle too heavy for more is held to that first (`pace.js`). */
-const DRAW_MOST = 28;
+/** ms to draw the map, on average, past which it's drawn coarser: nearly all the time there is at 60 frames a second. */
+const DRAW_MOST = 14;
 // The firing arcs at full strength while the captains plan, fading back to this share of it while the ships sail
 // (so the action shows through), over about `ARC_FADE` seconds either way.
 const ARC_SAILING = 0.3;
@@ -196,7 +201,7 @@ export class Game {
     this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     this.pixelRatio = this.maxPixelRatio;
     this.perf = { time: 0, frames: 0, cooldown: 3 };
-    this.pace = new Pace(); // every beat of the screen, or a steady 30 a second (main.js)
+    this.pace = new Pace(); // 60 frames a second at most (main.js)
     this.idle = 0; // seconds since the map was last drawn, while it's idle
     this.rig = new CameraRig();
     this.sea = new Sea();
@@ -215,7 +220,8 @@ export class Game {
     this.ships = [];
     this.views = [];
     this.arcs = [];
-    this.showArcs = loadArcs(); // the settings menu's Firing arcs: off, none are drawn at all
+    this.showArcs = loadShown(ARCS_KEY); // the settings menu's Firing arcs: off, none are drawn at all
+    this.showWater = loadShown(WATER_KEY); // and its Water bars: off, none float over the ships
     this.arcFade = 1; // how strongly the firing arcs are drawn, easing between planning and sailing
     this.phase = 'title';
     this.mode = 'one';        // 'one': you against the computer; 'two': two captains taking turns on one screen
@@ -391,8 +397,14 @@ export class Game {
     this.ui.onArcs(() => {
       this.showArcs = !this.showArcs;
       this.ui.setArcs(this.showArcs);
-      try { localStorage.setItem(ARCS_KEY, this.showArcs ? 'on' : 'off'); } catch { /* private browsing: just don't remember it */ }
+      saveShown(ARCS_KEY, this.showArcs);
       this.idle = Infinity;
+    });
+    this.ui.setWaterBars(this.showWater);
+    this.ui.onWaterBars(() => {
+      this.showWater = !this.showWater;
+      this.ui.setWaterBars(this.showWater);
+      saveShown(WATER_KEY, this.showWater);
     });
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -769,7 +781,6 @@ export class Game {
   // ------------------------------------------------------------------ setup
 
   #setupBattle() {
-    this.pace.reset();
     this.ui.clearShipBars();
     this.ui.setVerdict(null);
     this.effects.clear();
@@ -3451,7 +3462,7 @@ export class Game {
 
   // -------------------------------------------------------------- main loop
 
-  /** Lower the map's resolution if drawing it is consistently slow, even for 30 frames a second (`ms`: how long this frame's drawing took). */
+  /** Lower the map's resolution if drawing it is consistently slow (`ms`: how long this frame's drawing took). */
   #adaptResolution(ms) {
     const p = this.perf;
     p.time += ms;
@@ -3585,13 +3596,13 @@ export class Game {
       this.#showNames();
     }
 
-    // Water bars over ships (out of the way while he chooses one of them, or they'd lie across her neighbours).
+    // Water bars over ships, unless the player has put them away (and out of the way while he chooses one of them, or they'd lie across her neighbours).
     this.views.forEach((v) => {
       const s = v.ship;
       const p = this.#project(s.x, 0, s.y);
       const offset = 22 * this.rig.scale + 14;
       const shown = p.visible && !v.gone && !v.hidden && this.phase !== 'title';
-      this.ui.placeShipBar(s, p.x, p.y - offset, shown && s.alive && !this.#choosing);
+      this.ui.placeShipBar(s, p.x, p.y - offset, shown && s.alive && this.showWater && !this.#choosing);
       this.ui.placeTally(s.id, p.x, p.y - offset - 8, shown);
     });
     this.ui.layoutTallies();

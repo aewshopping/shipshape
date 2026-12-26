@@ -22,10 +22,9 @@ let failures = 0;
  */
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = game.pace.beat((now - last) / 1000, game.phase === 'executing');
+  const dt = game.pace.beat((now - last) / 1000);
   last = now;
-  if (!dt) return; // a battle too heavy for every beat of the screen
-  const t0 = performance.now();
+  if (!dt) return; // a screen that beats faster than the map is drawn
   try {
     game.frame(dt);
   } catch (err) {
@@ -36,7 +35,6 @@ function loop(now) {
     else ctx.globalAlpha = 1;
     game.idle = Infinity;
   }
-  game.pace.worked((performance.now() - t0) / 1000);
 }
 requestAnimationFrame(loop);
 

@@ -235,9 +235,8 @@ code is expected to match it.
   ships, grapple lines, smoke and shot, clouds. Particles (`effects.js`) are squares of the palette; give one
   `cols`, the colours it passes through as it ages (`fine`, drawn smaller close to, and `near`, seen only there: a shell's column of water). It is drawn every frame only while something moves (`#busy`), otherwise at `IDLE_FPS`, to spare
   the battery: if you add something that animates while planning, add it to `#busy` or accept it at that rate.
-  In a battle too heavy for the device (frames late, or too much script: `BEAT` in `pace.js`, judged each half second the ships sail)
-  `main.js` runs whole frames at a steady 30 a second (`game.pace.steady`) till there's room to spare, before the map is drawn any coarser
-  (`#adaptResolution`). A frame may so be any length: anything that moves must go by `dt`, never by a frame.
+  `main.js` runs a frame at each beat of the screen but never more than 60 a second (`game.pace`, `pace.js`; the owner's choice: a hold to 30 in heavy battles was tried and taken out);
+  if drawing takes too long for that (`DRAW_MOST`), the map is drawn coarser (`#adaptResolution`). A frame may be any length: anything that moves must go by `dt`, never by a frame.
   The view (`camera.js`) frames the action unless the player has pinched or panned (`rig.manual`) or the telescope
   follows a ship (`rig.follow`: `watch`/`unwatch`, `track` from `#frameCamera`; `update` carries the view along with
   her and eases her to the middle of the clear sea, `pad`). It trains on `game.#lookout()` (the ship last chosen,
@@ -742,7 +741,7 @@ code is expected to match it.
   (`middle`). The muster page covers it, and then (`show(false)`) it isn't drawn; while the phase is `'title'` the
   map isn't either. With reduced motion asked for, it holds still. `pixelFont.js` has its letters. **Start** is a plain
   button of the page (`.title-start`): no wood.
-* **Settings menu** (`#settings-menu`, `ui.toggleSettings`; under its rows `ui.setMapCost`, what the battle's map has cost this device: to work out, `chart.took`, and to paint and hold, `Land.cost`): the cogwheel's, over its button, a `.set-row` each for the sound, the firing arcs (`game.showArcs`, kept in localStorage: off, `#layArcs` lays none and `PlanOverlay.draw` leaves out the ghost's and the bearings) and full
+* **Settings menu** (`#settings-menu`, `ui.toggleSettings`; under its rows `ui.setMapCost`, what the battle's map has cost this device: to work out, `chart.took`, and to paint and hold, `Land.cost`): the cogwheel's, over its button, a `.set-row` each for the sound, the firing arcs (`game.showArcs`, kept in localStorage: off, `#layArcs` lays none and `PlanOverlay.draw` leaves out the ghost's and the bearings), the water bars over the ships (`game.showWater`, kept likewise) and full
   screen (hidden where there's no `document.fullscreenEnabled`), its state from `fullscreenchange`, as a gesture leaves it too. **To Battle** turns full screen on
   (`ui.setFullScreen`) where the main pointer is a finger (`pointer: coarse`), so a phone's back swipe doesn't leave the page. A new
   setting that can change in mid-battle goes here; one that shapes the battle, on the muster page.

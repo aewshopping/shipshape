@@ -40,7 +40,7 @@ Controls work with touch, mouse or pen.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
   port/starboard shot, **O** crew orders, **G** grapple, **W** tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
-* **Settings:** the cogwheel opens them: **Sound**, **Firing arcs** and **Full screen** (where the browser offers it;
+* **Settings:** the cogwheel opens them: **Sound**, **Firing arcs**, **Water bars** and **Full screen** (where the browser offers it;
   on a phone **To Battle** turns it on). Under them is what the map has asked of your device: the time to work it out and to
   paint it, and the memory it takes.
 * The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
@@ -409,7 +409,7 @@ near her, and a burning ship alongside.
 ### The ship's condition panel
 
 Each ship's card shows her name and the **Water** in her hold: **+** rising, **++** rising fast, **−** the pumps are
-winning. A small water bar also floats over each ship. As each turn ends, what a ship suffered in it rises over her
+winning. A small water bar also floats over each ship, unless you turn them off in the settings. As each turn ends, what a ship suffered in it rises over her
 for a few seconds: men killed, guns dismounted, holes opened and the share of her sails lost (only what happened). Tap a card (or **S**) to open her condition panel:
 
 * Her name and what sort of ship she is head the panel, with her speed in knots; bold sights ring her on the map.

@@ -143,6 +143,17 @@ export const ARCS = (() => {
   return paint(16, 16, sweep, brass(gun, { shade: (x) => x > 8 }));
 })();
 
+/** The water bars setting: the bar that floats over a ship, better than half full, and the ship under it in brass. */
+export const WATER_BAR = (() => {
+  const bar = (x, y) => {
+    if (y < 1 || y > 6 || ((x === 0 || x === 15) && (y === 1 || y === 6))) return null;
+    if (x === 0 || x === 15 || y === 1 || y === 6) return CREAM;
+    return x > 9 ? WATER.out : y === 2 ? WATER.lit : WATER.body;
+  };
+  const hull = (x, y) => y >= 9 && y <= 14 && x >= 1 + (y - 9) * 0.5 && x <= 14 - (y - 9) * 0.7;
+  return paint(16, 16, bar, brass(hull, { mid: 11 }));
+})();
+
 /** The settings: a brass cogwheel, drawn by hand so that each of its eight teeth stands clear at this size. */
 export const COG = (() => {
   // A quarter of it, from the top left corner to its middle; the rest is the same turned over.
