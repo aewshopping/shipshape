@@ -328,6 +328,9 @@ Why it is this way:
 * A heavier gun loads more slowly, opens a bigger hole, and holes and dismounts a little more often; it kills men alike.
 * Nothing about a design is hidden from the enemy. Whoever sets up a battle picks both sides.
 * The wind holds one direction and strength all battle.
+* A gun battery is coded as a ship that never moves (`fort` on the hull), a straight line of heavy guns, stone or wood, with no foundations about
+  it but a strong shadow, steps down to a basement magazine (stone or wooden, as it is), and a furnace and pile of shot for heated
+  shot if it's built with one. Its length is its number of guns. For now it's placed anywhere in the zone, in the sea, for testing.
 
 **Dropped**
 
@@ -342,6 +345,7 @@ Why it is this way:
 | A waterline that moves with load | A new mechanic, with no stores to load |
 | A hidden second gun deck | Too complicated for the feel of the game |
 | Leeway | The rig alone is enough |
+| A battery's foundations, and a magazine hut in its yard | The rubble wasn't wanted; the hut looked like a box, and a magazine would be underground |
 
 **Parked**
 

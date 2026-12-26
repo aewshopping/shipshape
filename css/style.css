@@ -470,6 +470,7 @@ body.deck-open .card-open { transform: rotate(180deg); }
 .ammo-btn.port { border-color: var(--port); }
 .ammo-btn.starboard { --side: var(--starboard); border-color: var(--starboard); }
 .ammo-btn.bow { --side: var(--bow); border-color: var(--bow); } /* a galley's or gunboat's bow guns: a masthead light's white, as their arc */
+.ammo-btn[data-kind="hot"] { background: #6e2212; }
 .ammo-btn[data-kind="chain"] { background: #4b3a6e; }
 .ammo-btn[data-kind="grape"] { background: #2f5a3a; }
 .ammo-btn[data-kind="shell"] { background: #6b3a1f; }
@@ -1365,6 +1366,13 @@ body.two[data-stage="review"] #btn-go {
   gap: 6px;
 }
 
+/* A battery has neither hold, sails nor way on it: of the bars only the fire's, and its shot furnace in her sails' place. */
+.ds-hot { display: none; }
+.fort .ds-hot { display: flex; }
+.fort .ds-sails,
+.fort .ds-hold > :nth-child(-n + 4) { display: none; }
+.fort .deck-speed { visibility: hidden; }
+
 /* Hands: how many, and a bar of what's left of her complement, with a gold mark where she strikes. */
 .gauge {
   position: relative;
@@ -1407,6 +1415,10 @@ body.two[data-stage="review"] #btn-go {
   justify-content: center;
   padding: 4px var(--prow) 4px 10px;
 }
+/* A battery's guns: one row of them behind the parapet, a thick wall along the top of it and thinner ones down its sides. */
+.guns.line { grid-template-rows: 38px; padding: 10px 10px 2px; min-width: 0; }
+.guns.line .gun-hull { inset: 0; border: 3px solid #b9b2a0; border-top-width: 7px; border-bottom: 0; border-radius: 0; }
+.guns.line .gun-hull svg { display: none; }
 .gun-hull {
   position: absolute;
   inset: 0 var(--shoulder) 0 0;
@@ -1454,6 +1466,7 @@ body.two[data-stage="review"] #btn-go {
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.3);
 }
+.gun[data-kind="hot"] .gun-ring { background: #6e2212; }
 .gun[data-kind="chain"] .gun-ring { background: #4b3a6e; }
 .gun[data-kind="grape"] .gun-ring { background: #2f5a3a; }
 .gun-ring::before {
@@ -2027,6 +2040,11 @@ body.title #deck-panel { display: none; }
 .row.fixed > .row-fixed { display: block; }
 .row.fixed > .stepper,
 .row.fixed > .choice { display: none; }
+/* A battery's own choices, in the same rows as a ship's guns and their weight. */
+.for-fort,
+.fort [data-kind="weight"],
+.fort .stepper:has([data-act="guns"]) { display: none; }
+.fort .for-fort { display: flex; }
 
 /* The ships leaf: the sides, then the squadron's ships in a row that slides under the finger, with the buttons to add
    and take away always at its end. */

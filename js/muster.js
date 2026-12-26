@@ -50,10 +50,10 @@ function light(box, value) {
  * `names` (`computer` the French one's in a one-player game, `enemy` the second player's), at most `nameMax` letters;
  * `weather`, 'day' or 'night'; `wind`; `terrain` (`LANDS`), `maps` what he's made of any he has changed (mapPage.js), and
  * its `chart` (`code`, its seed, and `kept` once the player has typed one; the die rolls another with `roll()`); `ships`, a design for each ship a side (changed in
- * place), at most `most`, and `shipNames`, what they're called.
+ * place), at most `most`, and `nameFor(team, k, hull)`, what each is called.
  * `onStart(chosen)` sets sail; `onBack(chosen)` returns to the start screen.
  */
-export function showMuster(root, { mode, names, weather, wind, terrain, maps, chart: last, roll, ships, shipNames, most, nameMax }, onStart, onBack) {
+export function showMuster(root, { mode, names, weather, wind, terrain, maps, chart: last, roll, ships, nameFor, most, nameMax }, onStart, onBack) {
   const chosen = { mode, names: { ...names }, weather, wind, terrain: LANDS[terrain] ? terrain : 'shoals', maps: { ...maps }, chart: { ...last }, ships };
   const admiral = (team) => `
     <label class="row"><span class="row-name ${team}">${SIDE_NAMES[team]} admiral</span>
@@ -99,7 +99,7 @@ export function showMuster(root, { mode, names, weather, wind, terrain, maps, ch
   const $ = (sel) => root.querySelector(sel);
   const page = $('.muster');
 
-  const yard = shipyard($('.leaf-ships'), { ships, names: shipNames, most, wind: () => chosen.wind });
+  const yard = shipyard($('.leaf-ships'), { ships, nameFor, most, wind: () => chosen.wind });
 
   /** What each side brings, a line each, on the way to its ships. */
   const tellShips = () => {

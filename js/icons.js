@@ -47,17 +47,20 @@ function brass(inside, { mid = Infinity, deep = () => false, shade = (x, y) => y
   };
 }
 
-/** A round shot of radius `r` at (cx, cy): dark rim, shaded to the lower right, a gleam at the upper left. */
-function ball(cx, cy, r) {
+/** Shot from the furnace: red at the rim, yellow hot within. */
+const RED_HOT = { out: '#8c1a0c', dark: '#d8380f', body: '#f7701c', lit: '#ffae34', shine: '#fff3a8' };
+
+/** A round shot of radius `r` at (cx, cy): dark rim, shaded to the lower right, a gleam at the upper left; of cold iron, or the tones of `pal`. */
+function ball(cx, cy, r, pal = IRON) {
   const inside = (x, y) => Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r;
   return (x, y) => {
     if (!inside(x, y)) return null;
-    if (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) return IRON.out;
+    if (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) return pal.out;
     const dx = x + 0.5 - cx;
     const dy = y + 0.5 - cy;
-    if (Math.hypot(dx + r * 0.38, dy + r * 0.38) < Math.max(0.75, r * 0.26)) return IRON.shine;
-    if (Math.hypot(dx + r * 0.3, dy + r * 0.3) < r * 0.5) return IRON.lit;
-    return dx + dy > r * 0.55 ? IRON.dark : IRON.body;
+    if (Math.hypot(dx + r * 0.38, dy + r * 0.38) < Math.max(0.75, r * 0.26)) return pal.shine;
+    if (Math.hypot(dx + r * 0.3, dy + r * 0.3) < r * 0.5) return pal.lit;
+    return dx + dy > r * 0.55 ? pal.dark : pal.body;
   };
 }
 
@@ -217,6 +220,7 @@ export const RESTART = (() => {
 /** Each kind of shot, for the shot buttons: a round ball; two half-balls joined by a chain (for the rigging); a cluster of small balls (grape); a mortar's shell with its fuse alight. */
 export const SHOT_ICONS = {
   round: paint(16, 16, ball(8, 8, 6.6)),
+  hot: paint(16, 16, ball(8, 8, 6.6, RED_HOT)),
   chain: (() => {
     const left = ball(5, 8, 4.8);
     const right = ball(11, 8, 4.8);
@@ -620,10 +624,10 @@ export const PLANK = paint(16, 16, rows([
  * colour no other duty has (`DUTY_RAMPS`), so a captain running his eye down the list knows each by its colour before he
  * makes out what it is. They lie on the bare panel, with nothing behind them. In the rows a figure is a tone of the
  * duty's own colour, `0` dark to `4` light; a letter is one of a few colours they share: white `x`, iron `k` `d` `b`
- * `s` (bright), brass `y` `Y` and a face `f`.
+ * `s` (bright), brass `y` `Y`, a face `f` and the furnace's glow `h` `H` `W`.
  */
 const DUTY_KEY = {
-  x: '#ffffff', k: '#2b323a', d: '#4a545e', b: '#76828d', s: '#c9d5de', y: BRASS.body, Y: BRASS.lit, f: '#e8b088',
+  x: '#ffffff', k: '#2b323a', d: '#4a545e', b: '#76828d', s: '#c9d5de', y: BRASS.body, Y: BRASS.lit, f: '#e8b088', h: '#e8480f', H: '#ff9a24', W: '#fff0a0',
 };
 /** Each duty's own colour, in five tones, dark to light. */
 const DUTY_RAMPS = {
@@ -632,6 +636,7 @@ const DUTY_RAMPS = {
   pumps: ['#12307e', '#1d4fc4', '#3478f6', '#6ba4ff', '#bcd8ff'], // blue
   marines: ['#6c0a16', '#a51422', '#d92432', '#f4504e', '#ff9288'], // scarlet
   activeGuns: ['#b08a00', '#e6c400', '#fff02a', '#fff887', '#ffffe0'], // the yellow of the flash
+  stokers: ['#4a1a16', '#74302a', '#9c4a3e', '#c06a58', '#e39a84'], // furnace brick
   idleGuns: ['#38424c', '#56636f', '#7b8996', '#a3b1bd', '#d6e0e8'], // iron grey
   carpenters: ['#4a260e', '#7a4319', '#a8642c', '#c98a4c', '#ecbd84'], // timber
   surgeon: ['#8a1c5c', '#c93488', '#f25cae', '#ff8ecb', '#ffc8e6'], // pink
@@ -741,6 +746,25 @@ export const DUTY_ICONS = {
     '..ssb.1...2.....',
     '.sbddk..........',
     '..dkk...........',
+  ]),
+  /** The shot furnace, its mouth aglow, and a red-hot ball before it. */
+  stokers: duty('stokers', [
+    '....333322......',
+    '....322221......',
+    '....322221......',
+    '...33333222.....',
+    '..4443444332....',
+    '.433343332221...',
+    '.111111111111...',
+    '.433hhhh3221....',
+    '.43hHHHHh221....',
+    '.11hHWWHh111....',
+    '.33hHWWHh221....',
+    '.43hHHHHh22hhh..',
+    '.11hhhhhh1hHHHh.',
+    '.333343321hHWHh.',
+    '444333333hhHHHh.',
+    '..........hhhh..',
   ]),
   /** The same gun, quiet. */
   idleGuns: duty('idleGuns', [

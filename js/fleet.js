@@ -630,12 +630,41 @@ function roomFor(squadrons) {
   let width = DEPLOY.width;
   let depth = DEPLOY.depth;
   for (;;) {
-    const need = Math.max(0, ...squadrons.map((ships) => rowsDepth(ships, rowsOf(ships, width))));
+    const need = Math.max(0, ...squadrons.map((all) => {
+      const { ships, forts } = asBuilt(all);
+      return (ships.length ? rowsDepth(ships, rowsOf(ships, width)) : 0) + fortDepth(fortRows(forts, width));
+    }));
     depth = Math.max(DEPLOY.depth, need);
     if (depth <= width * DEPLOY.squat) break;
     width *= 1.15;
   }
   return { depth, width };
+}
+
+/** A squadron parted into its `ships` and its `forts`, which lie apart as they're first laid: a battery keeps no line. */
+function asBuilt(all) {
+  return { ships: all.filter((s) => !s.fort), forts: all.filter((s) => s.fort) };
+}
+
+/** `forts` shared out into rows side by side, as many to a row as `width` holds. */
+function fortRows(forts, width) {
+  const rows = [];
+  let used = 0;
+  for (const s of forts) {
+    const takes = s.plan.beam + 2 * DEPLOY.clear;
+    if (!rows.length || used + takes > width - 2 * DEPLOY.margin) {
+      rows.push([]);
+      used = 0;
+    }
+    rows[rows.length - 1].push(s);
+    used += takes;
+  }
+  return rows;
+}
+
+/** The depth of water rows of batteries take, with room to turn any of them about. */
+function fortDepth(rows) {
+  return rows.reduce((d, row) => d + 2 * row[0].plan.radius + DEPLOY.margin, rows.length ? DEPLOY.margin : 0);
 }
 
 /** A row's length, bow of the first to stern of the last, its ships in line ahead at their stations. */
@@ -677,8 +706,12 @@ export function clearOf(ship, others) {
   return others.every((o) => o === ship || hullsApart(ship, o, DEPLOY.clear) || hullGap(ship, o).dist >= DEPLOY.clear);
 }
 
-/** Whether `ship` floats where she lies: no bank of the `land` (or null) under her keel, nor any rock. */
+/**
+ * Whether `ship` floats where she lies: no bank of the `land` (or null) under her keel, nor any rock. A battery needs no
+ * depth of water, but for now stands only in the sea, clear of the land.
+ */
 export function afloat(ship, land) {
+  if (ship.fort) return !land || !land.touches(ship).length;
   return !land || (!sounding(land, ship, ship.draught) && !land.touches(ship).length);
 }
 
@@ -750,9 +783,29 @@ export function fitLine(flag, ships, zone, side, land = null) {
 
 /**
  * A side's ships as they first lie in their zone: in line ahead along it,
- * the line's middle at the zone's, turned in a little toward the enemy.
+ * the line's middle at the zone's, turned in a little toward the enemy; its
+ * batteries, if any, in front of them.
  */
-export function layDefault(ships, zone) {
+export function layDefault(all, zone) {
+  const { ships, forts } = asBuilt(all);
+  if (forts.length) {
+    // Batteries first, side by side across the front of the zone with their guns to the enemy; the ships behind them.
+    const rows = fortRows(forts, zone.width);
+    let a = zone.depth / 2;
+    for (const row of rows) {
+      const deep = 2 * row[0].plan.radius + DEPLOY.margin;
+      const takes = (s) => s.plan.beam + 2 * DEPLOY.clear;
+      let b = -row.reduce((w, s) => w + takes(s), 0) / 2;
+      for (const s of row) {
+        Object.assign(s, zone.world(a - deep / 2, b + takes(s) / 2), { heading: zone.facing, inLine: false });
+        b += takes(s);
+      }
+      a -= deep;
+    }
+    const left = zone.depth - fortDepth(rows);
+    const mid = zone.world((left - zone.depth) / 2, 0);
+    zone = new Zone(mid.x, mid.y, zone.facing, left, zone.width);
+  }
   if (!ships.length) return;
   const heading = zone.facing + Math.PI / 2 - DEPLOY.turnIn;
   const half = (Line.depths(ships.slice(1)).pop() ?? 0) / 2;

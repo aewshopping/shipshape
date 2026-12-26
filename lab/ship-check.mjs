@@ -93,6 +93,9 @@ function fittings(P) {
   return things;
 }
 
+/** The checks that are about a ship's way, helm, hold, masts or bottom: a battery (`fort`), which has none, has the F ones instead. */
+const AFLOAT = /^(V11|B4|B5|B6|B7|B9|B11|B12|B14 side|B18|B19)\b/;
+
 // ---------------------------------------------------------------- the checks
 //
 // Each is given the hull's name and her design as she's offered, and returns what's wrong with her: a list of
@@ -209,7 +212,7 @@ const CHECKS = {
     }
     for (const d of builds(hull)) {
       const st = deriveStats(d);
-      for (const k of ['maxSpeed', 'accel', 'turnAtMinSpeed', 'turnAtMaxSpeed', 'hold', 'mass', 'size', 'berths', 'hands']) {
+      for (const k of [...(HULLS[hull].fort ? [] : ['maxSpeed', 'accel', 'turnAtMinSpeed', 'turnAtMaxSpeed']), 'hold', 'mass', 'size', 'berths', 'hands']) {
         if (!(st[k] > 0 && Number.isFinite(st[k]))) bad.push(`${sizeOf(d)}: ${k} is ${st[k]}`);
       }
       if (st.draught !== DRAUGHT[HULLS[hull].draught]) bad.push(`${sizeOf(d)}: her draught isn't one of the classes`);
@@ -628,6 +631,85 @@ const CHECKS = {
     if (!(moved > a.plan.length * 0.5)) return ['she never got under way'];
     return turned > 0.05 ? [] : ['she was never steered'];
   },
+
+  /** A battery stays where it was built, whatever runs into it, and never fills. */
+  'F1 never stirs': (hull, d) => {
+    const s = build(d);
+    const o = build(designOf('line'), { team: 'enemy', x: 40, heading: Math.PI, idBase: 200 });
+    o.speed = o.stats.maxSpeed;
+    let met = false;
+    sail([s, o], 5, () => [1, 0.5], new Combat(), () => { met ||= s.contacts.has(o.id); });
+    const bad = met ? [] : ['the ship of the line never ran into it'];
+    if (Math.hypot(s.x, s.y, s.heading, s.speed) > 1e-6) bad.push(`it's now at ${s.x}, ${s.y}, heading ${s.heading}, speed ${s.speed}`);
+    if (s.board.water) bad.push('it took in water');
+    return bad;
+  },
+
+  /** It's best defended from the front, less from the sides and not at all from the back, and stone better than wood. */
+  'F2 its walls stop shot': (hull, d) => {
+    const through = (wall, a) => {
+      let men = 0;
+      for (let i = 0; i < 300; i++) {
+        const s = i % 10 ? null : build(fit({ ...d, wall }));
+        const b = (through.s = s ?? through.s).board;
+        const P = b.plan;
+        const [dx, dy] = [-Math.cos(a), -Math.sin(a)];
+        const across = (Math.random() - 0.5) * 0.8;
+        const lx = Math.abs(Math.cos(a)) > 0.5 ? Math.sign(Math.cos(a)) * P.lines.stem : across * P.length;
+        const ly = Math.abs(Math.sin(a)) > 0.5 ? Math.sign(Math.sin(a)) * P.beam / 2 : across * P.beam;
+        const r = b.shotHit({ lx: lx * 0.99, ly: ly * 0.99, h: 0.5 + Math.random() * 2, dx, dy, ammo: 'round', rangeFrac: 0.3 });
+        if (!r.walled) men++;
+      }
+      return men / 300;
+    };
+    const bad = [];
+    for (const wall of ['stone', 'wood']) {
+      const [front, side, back] = [0, Math.PI / 2, Math.PI].map((a) => through(wall, a));
+      if (!(front < side && side < back && back > 0.95)) bad.push(`${wall}: ${[front, side, back].map((v) => v.toFixed(2)).join(', ')} of the shot got in by the front, side and back`);
+    }
+    if (!(through('stone', 0) < through('wood', 0))) bad.push('wood stops as much as stone');
+    return bad;
+  },
+
+  /** With a furnace its people carry hot shot to the guns; with nobody to carry it, or no furnace, they fire it cold. */
+  'F3 heats its shot': (hull, d) => {
+    const bad = [];
+    const fire = (design, change = () => {}) => {
+      const s = build(fit(design));
+      const o = build(designOf('line'), { team: 'enemy', x: 70, heading: Math.PI / 2, idBase: 200 });
+      s.ammo.bow = 'hot';
+      s.orders.port = s.orders.starboard = true;
+      change(s);
+      const shot = { hot: 0, round: 0 };
+      s.speed = o.speed = 0;
+      sail([s, o], 10, () => [0, 0], new Combat(), (events) => { for (const e of events) if (e.type === 'shot' && e.ship === s) shot[e.ammo]++; });
+      return shot;
+    };
+    const hot = fire({ ...d, furnace: true });
+    if (!hot.hot) bad.push('it never fired a hot shot');
+    const cold = fire({ ...d, furnace: true }, (s) => { s.board.furnace.working = false; s.board.duties = ['guns', ...s.board.duties.filter((k) => !['guns', 'carpenters'].includes(k)), 'carpenters']; });
+    if (!cold.round) bad.push('with its furnace down it never fell back to cold shot');
+    return bad;
+  },
+
+  /** Its last gun gone, its people get away to a friend if there's one, and then it strikes. */
+  'F4 silenced, it gives up': (hull, d) => {
+    const bad = [];
+    for (const friend of [true, false]) {
+      const s = build(d);
+      const o = build(designOf('frigate'), { team: friend ? 'player' : 'enemy', x: -60, idBase: 200, crew: 20 });
+      s.speed = o.speed = 0;
+      const had = o.board.crewAlive;
+      for (const g of s.board.guns) g.working = false;
+      sail([s, o], 8, () => {
+        if (friend && s.alive && !s.struck) s.orders.transfers = [{ to: o, n: 99 }];
+        return [0, 0];
+      });
+      if (!s.struck) bad.push(friend ? 'with a friend by, it never struck' : 'alone, it never struck');
+      if (friend && o.board.crewAlive <= had) bad.push('nobody got away to the friend');
+    }
+    return bad;
+  },
 };
 
 /**
@@ -711,6 +793,7 @@ if (hulls.length > 1) {
     const trial = [...new Set((HULLS[hull].gear ?? []).map(([name]) => name).filter((name) => PIECES[name]?.trial))];
     if (trial.length) console.log(`  note Gear the owner hasn't yet passed (SHIP-ART.md, section 5): ${trial.join(', ')}`);
     for (const [name, check] of Object.entries(CHECKS)) {
+      if (HULLS[hull].fort ? AFLOAT.test(name) : name.startsWith('F')) continue;
       dice = 1;
       let bad;
       try {

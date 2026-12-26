@@ -1,6 +1,6 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, CREW, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP } from './config.js';
+import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, CREW, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP, servesFor } from './config.js';
 import { Ship, arcTarget, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, placeNeutrals } from './ai.js';
@@ -36,6 +36,7 @@ import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
 import { TitleScene } from './titleArt.js';
+import { shortName } from './names.js';
 import { clamp01, streamOf } from './util.js';
 
 /** The ways a captain may give up his ship, orders for one turn and only one of them at a time. */
@@ -82,6 +83,13 @@ const WEATHERS = ['day', 'night'];
 const NAME_MAX = 24;
 /** The most ships a side may bring. */
 const SQUADRON_MAX = 16;
+/** What a gun battery is called instead, in each side's places. */
+const FORT_NAMES = {
+  player: ['King’s Battery', 'Queen’s Battery', 'Prince’s Battery', 'Castle Battery', 'Signal Battery', 'Chapel Battery', 'Mill Battery',
+    'Lion Battery', 'Anchor Battery', 'Crown Battery', 'Rose Battery', 'Oak Battery', 'Bell Battery', 'Thistle Battery', 'Harp Battery', 'Star Battery'],
+  enemy: ['Kraken Battery', 'Raven Battery', 'Crow Battery', 'Wolf Battery', 'Viper Battery', 'Hornet Battery', 'Scorpion Battery',
+    'Boar Battery', 'Spider Battery', 'Jackdaw Battery', 'Weasel Battery', 'Badger Battery', 'Stoat Battery', 'Adder Battery', 'Magpie Battery', 'Toad Battery'],
+};
 /** Each side's ships, flagship first: a name for each place in the squadron. */
 const SHIP_NAMES = {
   player: ['Kestrel', 'Osprey', 'Merlin', 'Falcon', 'Harrier', 'Peregrine', 'Hobby', 'Goshawk',
@@ -116,8 +124,13 @@ function savedDesign(d) {
   for (const k of ['extra', 'guns', 'crew']) if (Number.isFinite(d[k])) pick[k] = d[k];
   if (GUN_WEIGHTS[d.gunWeight] && !GUN_WEIGHTS[d.gunWeight].slideOnly) pick.gunWeight = d.gunWeight;
   if (MORTARS[d.mortar]) pick.mortar = d.mortar;
+  if (d.wall === 'stone' || d.wall === 'wood') pick.wall = d.wall;
+  if (typeof d.furnace === 'boolean') pick.furnace = d.furnace;
   return fit(designOf(d.hull, pick));
 }
+
+/** What the `k`th place in a side's squadron is called: a ship's name, or if she's of the `hull` of a battery, a battery's. */
+const nameFor = (team, k, hull) => (HULLS[hull]?.fort ? FORT_NAMES[team]?.[k] : null) ?? SHIP_NAMES[team][k];
 
 /** The battle settings last used, or the defaults. */
 function loadSettings() {
@@ -359,7 +372,7 @@ export class Game {
         return {
           robot: ship.robot,
           lock: leads && !ship.robot ? 'A fleet\'s flagship can\'t be left to her captain: take her out of the flagship\'s place first' : null,
-          fleets: !sailing && this.fleetOf(ship.team).filter((s) => s.alive).length >= 2,
+          fleets: !sailing && !ship.fort && this.fleetOf(ship.team).filter((s) => s.alive && !s.fort).length >= 2,
         };
       },
       robot: (ship) => this.#setRobot(ship, !ship.robot),
@@ -496,7 +509,7 @@ export class Game {
     this.scene.show(false);
     const { mode, names, weather, wind, terrain, maps, chart, ships } = this.settings;
     this.ui.showMuster(
-      { mode, names, weather, wind, terrain, maps, chart, ships: structuredClone(ships), roll: rollChart, shipNames: SHIP_NAMES, most: SQUADRON_MAX, nameMax: NAME_MAX },
+      { mode, names, weather, wind, terrain, maps, chart, ships: structuredClone(ships), roll: rollChart, nameFor, most: SQUADRON_MAX, nameMax: NAME_MAX },
       (chosen) => {
         // On a phone (or a tablet: anything worked chiefly by finger), so a swipe in from the edge doesn't go back a page.
         if (matchMedia('(pointer: coarse)').matches) this.ui.setFullScreen(true);
@@ -552,13 +565,13 @@ export class Game {
 
   /**
    * The ship whose course is plotted when `ship` is in hand: her fleet's
-   * flagship, or she herself; none if her own captain sails her alone, or she has struck.
+   * flagship, or she herself; none if her own captain sails her alone, or she has struck, or is a battery, which goes nowhere.
    */
   #helmFor(ship) {
     if (!ship) return null;
     const line = this.#lineOf(ship);
     if (line) return line.flag;
-    return ship.robot || !ship.alive ? null : ship;
+    return ship.robot || !ship.alive || ship.fort ? null : ship;
   }
 
   /** Whether her captain plots her course himself: not one following a flagship, nor one her own captain sails. */
@@ -566,9 +579,9 @@ export class Game {
     return !ship.robot && this.#helmFor(ship) === ship;
   }
 
-  /** How many fleets a side could form: one for each two ships it has afloat. */
+  /** How many fleets a side could form: one for each two ships it has afloat (a battery keeps no line). */
   #mostFleets(team) {
-    return Math.floor(this.fleetOf(team).filter((s) => s.alive).length / 2);
+    return Math.floor(this.fleetOf(team).filter((s) => s.alive && !s.fort).length / 2);
   }
 
   /**
@@ -596,7 +609,7 @@ export class Game {
   /** A side's ships and fleets for the fleet card. */
   #fleetData(team) {
     return {
-      ships: this.fleetOf(team).filter((s) => s.alive).map((s) => ({ id: s.id, name: s.name, robot: s.robot })),
+      ships: this.fleetOf(team).filter((s) => s.alive && !s.fort).map((s) => ({ id: s.id, name: s.name, robot: s.robot })),
       buckets: this.#buckets(team).map((l) => ({ flag: l.flag?.id ?? null, ships: l.ships.map((s) => s.id), formed: l.formed })),
       more: this.#buckets(team).length < this.#mostFleets(team),
     };
@@ -609,7 +622,7 @@ export class Game {
    */
   #moveToFleet(team, id, zone) {
     const ship = this.fleetOf(team).find((s) => s.id === id && s.alive);
-    if (!ship || ship.team !== this.planTeam) return '';
+    if (!ship || ship.fort || ship.team !== this.planTeam) return '';
     const lines = this.#buckets(team);
     const i = Number(zone.slice(1));
     const to = zone === 'pool' ? null : lines[i];
@@ -803,7 +816,7 @@ export class Game {
     // Every ship is built in the shipyard to her design (a frigate as built, if none was chosen); the zones are
     // made big enough for the larger squadron.
     const fitOut = (chosen, team, k, berth) => new Ship({
-      name: SHIP_NAMES[team][k], team, ...shipOptions(fit(designOf(chosen.hull, chosen))), heading: 0, idBase: berth * 200, x: 0, y: 0,
+      name: nameFor(team, k, chosen.hull), team, ...shipOptions(fit(designOf(chosen.hull, chosen))), heading: 0, idBase: berth * 200, x: 0, y: 0,
     });
     const squadrons = {};
     for (const team of ['player', 'enemy']) {
@@ -1095,7 +1108,7 @@ export class Game {
         ship.heading = h;
       }
       if (!this.#deployedWell(group)) putBack();
-      this.#startWay(group, frac);
+      if (!ship.fort) this.#startWay(group, frac);
     } else {
       const zone = this.zones[ship.team];
       const want = { x: p.x + g.offset.x, y: p.y + g.offset.y };
@@ -1148,10 +1161,10 @@ export class Game {
     }
   }
 
-  /** Where the knob of a ship deploying lies from her middle, on the screen: how far ahead for lying stopped, and for her full speed. */
+  /** Where the knob of a ship deploying lies from her middle, on the screen: how far ahead for lying stopped, and for her full speed (all one for a battery: its knob only turns it). */
   #knobReach(ship) {
     const stem = ship.plan.lines.stem * this.rig.scale;
-    return { lo: stem + KNOB_IN, hi: stem + KNOB_IN + KNOB_RUN };
+    return { lo: stem + KNOB_IN, hi: stem + KNOB_IN + (ship.fort ? 0 : KNOB_RUN) };
   }
 
   /** The knob a ship is turned by while deploying, on the screen: further out the more way she starts with. */
@@ -1181,7 +1194,7 @@ export class Game {
     let best = Math.max(14, 18 * this.rig.worldPerPixel());
     for (const s of this.fleetOf(this.planTeam)) {
       const d = Math.hypot(s.x - world.x, s.y - world.y);
-      if (d < best) { best = d; hit = s; }
+      if (d < (s.fort ? Math.max(best, hit ? 0 : s.plan.radius) : best)) { best = d; hit = s; }
     }
     if (!hit) return null;
     if (!press) return { kind: 'ghost' };
@@ -1299,7 +1312,7 @@ export class Game {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.beginPath();
-    for (const r of [lo, hi]) {
+    for (const r of hi > lo ? [lo, hi] : []) {
       ctx.moveTo(c.x + ux * r - uy * 6, c.y + uy * r + ux * 6);
       ctx.lineTo(c.x + ux * r + uy * 6, c.y + uy * r - ux * 6);
     }
@@ -1425,7 +1438,7 @@ export class Game {
     }
     const { prize, captor } = q;
     const who = q.admiral ? `${q.admiral}: the` : 'The';
-    const why = { hands: 'Too few hands to work her: scuttle her?' }[q.why];
+    const why = { hands: `Too few hands to ${prize.fort ? 'hold it: leave it' : 'work her: scuttle her'}?`, guns: 'It has no guns left: leave it?' }[q.why];
     const step = q.canSplit && !q.why;
     const n = step ? Math.max(q.min, Math.min(q.max, q.aboard || Math.ceil((q.min + q.max) / 2))) : q.aboard;
     const next = () => {
@@ -1433,13 +1446,13 @@ export class Game {
       this.#askPrize(asked, then);
     };
     this.#openSheet([captor, prize], {
-      question: `${who} ${q.name} is yours. ${why ?? 'Sail her, or scuttle her?'}`,
+      question: `${who} ${q.name} is yours. ${why ?? (prize.fort ? 'Hold it, or spike its guns and leave?' : 'Sail her, or scuttle her?')}`,
       counts: (k) => [q.home + q.aboard - k, k + q.others],
       n, min: q.min, max: q.max, step,
-      note: () => (step || q.why ? '' : 'Her prize crew are the hands aboard her now.'),
+      note: () => (step || q.why ? '' : `${prize.fort ? 'Its garrison is' : 'Her prize crew are'} the hands ${prize.fort ? 'in it' : 'aboard her'} now.`),
       buttons: [
-        { label: '🔥 Scuttle', cls: 'alt', act: () => { q.scuttle(); next(); } },
-        { label: '⛵ Sail her', disabled: !!q.why, act: (k) => { q.sail(k); next(); } },
+        { label: prize.fort ? '🔨 Spike it' : '🔥 Scuttle', cls: 'alt', act: () => { q.scuttle(); next(); } },
+        { label: prize.fort ? '🚩 Hold it' : '⛵ Sail her', disabled: !!q.why, act: (k) => { q.sail(k); next(); } },
       ],
     });
   }
@@ -1517,7 +1530,7 @@ export class Game {
   #snapshot(ship) {
     return {
       ammo: { ...ship.ammo },
-      guns: ship.board.guns.map((g) => ({ loaded: g.loaded, progress: g.progress })),
+      guns: ship.board.guns.map((g) => ({ loaded: g.loaded, progress: g.progress, waited: g.waited })),
       duties: [...ship.board.duties],
       ending: endingOf(ship),
       transfers: [...ship.orders.transfers],
@@ -1536,6 +1549,7 @@ export class Game {
     ship.board.guns.forEach((g, i) => {
       g.loaded = snap.guns[i].loaded;
       g.progress = snap.guns[i].progress;
+      g.waited = snap.guns[i].waited;
     });
   }
 
@@ -1734,7 +1748,7 @@ export class Game {
     for (const s of this.ships) {
       if (this.views[this.ships.indexOf(s)]?.gone || this.#unseen(s)) continue;
       const d = Math.hypot(s.x - w.x, s.y - w.y);
-      if (d < 19 && d < best) { best = d; hit = s; }
+      if (d < (s.fort ? s.plan.radius : 19) && d < best) { best = d; hit = s; }
     }
     // Over the open sea near a ghost of one of his own ships: that ship.
     if (!hit && this.phase === 'planning') {
@@ -2202,6 +2216,21 @@ export class Game {
       this.#closeSheet();
     };
     const held = p.board.prisoners.length;
+    if (p.fort) {
+      this.#openSheet(null, {
+        question: `Give up the ${p.name}?`,
+        note: () => (given === 'surrender' ? 'Striking: it gives up the fight as the ships sail.'
+          : given ? 'Blowing it up: the powder is laid as the ships sail.'
+          : `Strike: the enemy may take it. Blow it up: ${p.board.stone ? 'a slow match is laid to the magazine' : 'it’s set alight'}. Send its people away, or they go up with it, most likely in the third turn.`),
+        stack: true,
+        buttons: [
+          { label: '🏳️ Strike colours', cls: 'alt', confirm: () => 'Sure? Strike', act: give('surrender'), disabled: given === 'surrender' },
+          { label: '🔥 Blow it up', cls: 'alt', confirm: () => 'Sure? Blow it up', act: give('burn'), disabled: given === 'burn' || p.board.fired || !p.board.powder },
+          given ? { label: 'Belay that', act: give(null) } : { label: 'Fight on', act: () => this.#closeSheet() },
+        ],
+      });
+      return;
+    }
     const words = {
       surrender: 'Striking: she gives up the fight as she sails.',
       scuttle: p.ground ? 'Scuttling: aground here she only settles, her people still aboard.' : 'Scuttling: her people take to a raft as she sails.',
@@ -2295,9 +2324,9 @@ export class Game {
     this.idle = Infinity;
   }
 
-  /** The other ships of her side still fighting: those she might tow. */
+  /** The other ships of her side still fighting: those she might tow (or, for a battery, none; nor is it ever towed). */
   #consorts(ship) {
-    return this.fleetOf(ship.team).filter((s) => s !== ship && s.alive);
+    return ship.fort ? [] : this.fleetOf(ship.team).filter((s) => s !== ship && s.alive && !s.fort);
   }
 
   /** The consort who has `ship` in tow, or is ordered to throw her a line; undefined if none. */
@@ -2661,7 +2690,7 @@ export class Game {
   }
 
   /**
-   * Switch one battery to the next kind of shot: round, chain, grape. If those guns are
+   * Switch one battery to the next kind of shot: round, (with a furnace) heated, chain, grape. If those guns are
    * already loaded with the other shot they must be drawn and reloaded;
    * the other battery is not affected. Before the first move it's free.
    * On a ship whose guns are all in her bow, either button turns theirs.
@@ -2674,7 +2703,7 @@ export class Game {
       this.ui.notice('Her mortar throws only shells');
       return;
     }
-    const order = ['round', 'chain', 'grape'];
+    const order = p.plan.furnace ? ['round', 'hot', 'chain', 'grape'] : ['round', 'chain', 'grape'];
     p.ammo[side] = order[(order.indexOf(p.ammo[side]) + 1) % order.length];
     if (this.turn === 1) p.board.rearm(side);
     this.#refreshPlan();
@@ -2714,7 +2743,7 @@ export class Game {
       o.primary = ship === helm;
       o.marks = ship === p && !p.robot;
       o.grip = this.#steerable(ship);
-      if (ship.team === this.planTeam && !o.reveal) o.visible = ship.alive && (!ship.robot || !!this.#lineOf(ship));
+      if (ship.team === this.planTeam && !o.reveal) o.visible = ship.alive && !ship.fort && (!ship.robot || !!this.#lineOf(ship));
     }
     for (const ship of new Set([helm, p])) {
       const o = ship && this.overlays.get(ship);
@@ -2767,7 +2796,7 @@ export class Game {
         only: !!p.plan.mortar,
         name: AMMO[p.ammo[side]].name,
         kind: p.ammo[side],
-        warn: b.sideGuns(side).some((g) => g.loaded && g.loaded !== p.ammo[side]),
+        warn: b.sideGuns(side).some((g) => g.loaded && !servesFor(g.loaded, p.ammo[side])),
         enabled: can,
         robot,
         reload: ready ? 1 : Number.isFinite(wait) ? 1 - wait / b.reloadOf(side) : 0,
@@ -2978,8 +3007,9 @@ export class Game {
       if (t.guns) lines.push(t.guns === 1 ? '1 gun dismounted' : `${t.guns} guns dismounted`);
       if (t.holes) lines.push(t.holes === 1 ? '1 hole' : `${t.holes} holes`);
       if (t.helm) lines.push('Helm shot away');
+      if (t.furnace) lines.push('Furnace smashed');
       const alight = ship.board.blaze?.shares.lit ?? 0;
-      if (alight) lines.push(`Afire: ${Math.max(1, Math.round(alight * 100))}% of her deck`);
+      if (alight) lines.push(`Afire: ${Math.max(1, Math.round(alight * 100))}% of ${ship.fort ? 'it' : 'her deck'}`);
       if (lost >= 1) lines.push(`${lost}% of her sails lost`);
       if (lines.length) this.ui.tally(ship.id, lines, ship.neutral ? 'on-neutral' : ship.team === 'player' ? 'on-player' : 'on-enemy');
     }
@@ -3003,6 +3033,7 @@ export class Game {
       t.guns += e.gunsLost ?? 0;
       if (e.leak > 0) t.holes++;
       if (e.helmLost) t.helm = true;
+      if (e.furnaceLost) t.furnace = true;
     }
     const pd = this.#pending(e.ship);
     pd.hits++;
@@ -3171,6 +3202,13 @@ export class Game {
           if (!e.small || this.#throttle('splash', 0.08)) this.audio.splash(e.small ? 0.25 : 0.5);
           break;
         case 'hit': {
+          if (e.walled) {
+            // Stopped by a battery's wall: chips of stone or splinters, and a dull thud.
+            this.effects.wallHit(e);
+            if (e.ammo !== 'grape' || this.#throttle('landHit', 0.08)) this.audio.thud(e.ammo === 'grape' ? 0.3 : 0.7);
+            if (e.ammo !== 'grape') view?.hit();
+            break;
+          }
           if (e.ammo === 'grape') {
             // A storm of small balls: lighter effects, and not a crack for every one.
             this.effects.hit(e, true);
@@ -3272,6 +3310,18 @@ export class Game {
         case 'escaped': {
           const p = this.#project(e.ship.x, 30, e.ship.y);
           this.ui.popup('Got clear away!', p.x, p.y - 40, 'big');
+          break;
+        }
+        case 'silenced': {
+          // A battery's last gun is gone: its people are off, if there's anywhere to go.
+          const p = this.#project(e.x, 0, e.y);
+          this.ui.notice(`${e.ship.name}: every gun lost`, p.x, p.y - 40, 'word');
+          break;
+        }
+        case 'spiked': {
+          this.audio.thud(0.6);
+          const p = this.#project(e.x, 0, e.y);
+          this.ui.notice(`${e.ship.name}: guns spiked, and left empty`, p.x, p.y - 40, 'word');
           break;
         }
         case 'struck': {
@@ -3536,7 +3586,7 @@ export class Game {
       const c = this.#project(e.x, 0, e.y);
       const r = this.overlay.handleRadius * 1.1 * this.rig.scale;
       this.ui.showSpeedTag(c.x, c.y + r + 6, knotsOf(p.speed), knotsOf(p.command.v1), !p.dismasted);
-    } else if (this.phase === 'deploy' && !this.curtain && this.planner?.team === this.planTeam) {
+    } else if (this.phase === 'deploy' && !this.curtain && this.planner?.team === this.planTeam && !this.planner.fort) {
       // The way she'll start with, as her knob sets it.
       const p = this.planner;
       const c = this.#project(p.x, 0, p.y);
@@ -3570,7 +3620,7 @@ export class Game {
         this.tabShips[team] = many ? order : [];
         this.ui.setFleet(team, this.tabShips[team].map((x) => ({
           name: x.name,
-          short: x.name.replace(/^Black /, ''),
+          short: shortName(x.name),
           on: x === s,
           out: x.sinking ? '✕' : x.escaped ? '»' : x.alive ? null : '⚑',
           water: x.floodFrac,
@@ -3600,7 +3650,7 @@ export class Game {
       const p = this.#project(s.x, 0, s.y);
       const offset = 22 * this.rig.scale + 14;
       const shown = p.visible && !v.gone && !v.hidden && this.phase !== 'title';
-      this.ui.placeShipBar(s, p.x, p.y - offset, shown && s.alive && this.showWater && !this.#choosing);
+      this.ui.placeShipBar(s, p.x, p.y - offset, shown && s.alive && !s.fort && this.showWater && !this.#choosing);
       this.ui.placeTally(s.id, p.x, p.y - offset - 8, shown);
     });
     this.ui.layoutTallies();

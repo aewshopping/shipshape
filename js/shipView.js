@@ -270,9 +270,12 @@ export class ShipView {
   drawLight(ctx, cam, time) {
     if (this.gone || this.hidden || this.ship.plan.open) return; // an open boat carries no lantern
     const s = this.ship;
-    const lx = lanternX(s.plan);
-    const x = s.x + Math.cos(s.heading) * lx;
-    const y = s.y + Math.sin(s.heading) * lx;
+    // A battery's light is its furnace's fire, if it has one.
+    const F = s.board.furnace;
+    if (s.fort && !F?.working) return;
+    const [lx, ly] = s.fort ? [F.x, F.y] : [lanternX(s.plan), 0];
+    const x = s.x + Math.cos(s.heading) * lx - Math.sin(s.heading) * ly;
+    const y = s.y + Math.sin(s.heading) * lx + Math.cos(s.heading) * ly;
     if (!cam.inSight(x, y, LAMP.reach, 0)) return;
     const sink = s.sinking ? Math.min(1, this.sinkVisual / 5.5) : 0;
     this.lampSeed ??= Math.random() * 100; // each lantern flickers to its own time

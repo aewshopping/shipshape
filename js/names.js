@@ -6,6 +6,9 @@
 // two men in a battle share one until the pool runs dry; only then do they come
 // round again. Pure rules, like ship.js: no DOM.
 
+/** A ship's name cut short for a tab or a chip: the Black Gannet is the Gannet, the Lion Battery the Lion. */
+export const shortName = (name) => name.replace(/^Black (?=\w)| Battery$/g, '');
+
 /** Whole names for the British side: English, Welsh, Scots and Irish tars, sailors' nicknames, and a few jokers. */
 const BRITISH = [
   // Christened names, as the muster book has them.

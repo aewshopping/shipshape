@@ -29,8 +29,10 @@
 
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, BINS, SUN_UP, SUN_FLAT, hash } from './pixels.js';
+import { FORT } from './config.js';
 import { FRIGATE_PLAN, PIT } from './deckPlan.js';
 import { gearAt } from './deckGear.js';
+import { fortAt, fortWallAt, furnaceWreckAt } from './fortArt.js';
 
 const TAU = Math.PI * 2;
 let R = RAMPS; // the ramps being painted with
@@ -245,6 +247,7 @@ function pumpAt(dx, dy, turn, sx, sy) {
  * (shipArt.js). `P`: her plan.
  */
 function deckAt(P, i, j, lx, ly, sx, sy, awash = false) {
+  if (P.fort) return fortAt(P, lx, ly, sx, sy);
   const hw = P.halfWidth(lx);
   const LINES = P.lines;
   const DECK = P.deck;
@@ -390,21 +393,21 @@ const FLAG_GAPS = [[-0.1, 0.16], [0.14, -0.3], [0.36, 0.12]];
 /**
  * Where prisoners in her hold hold up their white flags, in units of her own frame: each at the middle of a dark
  * pixel between the bars of her grating, so its stick comes up through a gap and never through the wood; by the
- * open hatch on a ship with no grating, and amidships in an open boat.
+ * open hatch on a ship with no grating, on the magazine steps of a battery, and amidships in an open boat.
  */
 function gapsIn(P, S) {
-  const o = P.deck.grating ?? P.deck.hatch;
+  const o = P.steps ?? P.deck.grating ?? P.deck.hatch;
   if (!o) return FLAG_GAPS.map(([u, v]) => [u * 3, v]);
   const gaps = [];
   for (let j = 0; j < S.h; j++) {
     for (let i = 0; i < S.w; i++) {
       const [lx, ly] = local(S, i, j);
-      if (Math.abs(lx - o.x) < o.l / 2 && Math.abs(ly) < o.w / 2 && deckAt(P, i, j, lx, ly, 1, 0)?.[0] === 'ink') gaps.push([lx, ly]);
+      if (Math.abs(lx - o.x) < o.l / 2 && Math.abs(ly - (o.y ?? 0)) < o.w / 2 && deckAt(P, i, j, lx, ly, 1, 0)?.[0] === 'ink') gaps.push([lx, ly]);
     }
   }
   return FLAG_GAPS.map(([u, v]) => {
-    const far = ([x, y]) => Math.hypot(x - o.x - u * o.l, y - v * o.w);
-    return gaps.reduce((a, g) => (far(g) < far(a) ? g : a), gaps[0] ?? [o.x + u * o.l, v * o.w]);
+    const far = ([x, y]) => Math.hypot(x - o.x - u * o.l, y - (o.y ?? 0) - v * o.w);
+    return gaps.reduce((a, g) => (far(g) < far(a) ? g : a), gaps[0] ?? [o.x + u * o.l, (o.y ?? 0) + v * o.w]);
   });
 }
 
@@ -955,6 +958,13 @@ function bakePuffs() {
  */
 function cellsOf(P) {
   if (P === FRIGATE_PLAN) return { ship: SHIP_CELL, rig: RIG_CELL };
+  if (P.fort) {
+    // Its walls are as broad as it is: one box does for both.
+    const ox = Math.ceil(P.length / 2 * U) + 2;
+    const oy = Math.ceil(P.lines.beam * U) + 2;
+    const cell = { w: 2 * ox, h: 2 * oy, ox, oy };
+    return { ship: cell, rig: cell };
+  }
   const L = P.lines;
   const fall = fallReach(P, 1);
   const yards = P.masts.map((m) => (squareRigged(P) ? m.yard : spreadOf(m)));
@@ -988,7 +998,7 @@ function paintLook(P) {
       const [lx, ly] = local(S, i, j);
       return deckAt(P, i, j, lx, ly, sx, sy);
     });
-    if (!P.open) lantern(dctx, b * S.w + lanternAt[0], lanternAt[1]); // an open boat shows no light
+    if (!P.open && !P.fort) lantern(dctx, b * S.w + lanternAt[0], lanternAt[1]); // an open boat shows no light, nor a battery
   }
   // Her rig, for each side's canvas and each bin, with its braces.
   const rigs = canvas(C.w * BINS, C.h * SAILS.length);
@@ -1014,9 +1024,14 @@ function paintLook(P) {
   });
   paint(ectx, S.w, 0, C.w, C.h, (i, j) => {
     const [lx, ly] = local(C, i, j);
+    if (P.fort) return fortWallAt(P, lx, ly) ? ['shade', 0] : null; // a battery's walls stand in place of a rig
     return rigOf(P, lx, ly, 1, 0, 'canvas') ? ['shade', 0] : null;
   });
-  for (let k = 1; k <= FLOODS; k++) {
+  if (P.fort) {
+    // Never flooded, it has its furnace knocked down there instead.
+    paint(ectx, 2 * S.w, 0, S.w, S.h, (i, j) => furnaceWreckAt(P, ...local(S, i, j)));
+  }
+  for (let k = 1; k <= FLOODS && !P.fort; k++) {
     const lim = floodLimit(k);
     const awash = k === FLOODS;
     paint(ectx, (1 + k) * S.w, 0, S.w, S.h, (i, j) => {
@@ -1063,6 +1078,8 @@ function paintLook(P) {
     hullShadow: [0, 0],
     rigShadow: [S.w, 0],
     floodX: (k) => (1 + k) * S.w,
+    /** A battery's furnace knocked down. */
+    wreck: P.fort ? [2 * S.w, 0] : null,
     /** The picture of a mast gone by the board: in `team`'s canvas, or `'charred'`. */
     fallen: (team, mast, side) => fallenAtCell(wrecks.indexOf(team), mast, side),
     /** How far a mast gone by the board lies out from where she stood, in units forward and to `side`. */
@@ -1070,8 +1087,8 @@ function paintLook(P) {
     bare: bareMask(P, S),
     /** Where the prisoners' white flags come up through her deck (`gapsIn`). */
     gaps: gapsIn(P, S),
-    /** Where her ensign's staff stands, in units of her own frame. */
-    ensign: [P.lines.stern + ENSIGN.at[0], ENSIGN.at[1]],
+    /** Where her ensign's staff stands, in units of her own frame: a battery's at the back of its left-hand wall. */
+    ensign: P.fort ? [FORT.wallTo + 0.4, 0.6 - P.lines.beam] : [P.lines.stern + ENSIGN.at[0], ENSIGN.at[1]],
     /** The mast her pennant flies from: her mainmast, or her only one. */
     pennant: main >= 0 ? main : 0,
   };

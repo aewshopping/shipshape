@@ -166,6 +166,11 @@ function wreckOf(ramp) {
   if (!PIC.rags.has(ramp)) PIC.rags.set(ramp, RAGS.map((w, i) => paintRag(ramp, w, i)));
   return { timbers: PIC.timbers, spars: PIC.spars, rags: PIC.rags.get(ramp) };
 }
+/** Blocks of dressed stone, blown out of a battery's walls. */
+const blocksOf = () => PIC.blocks ??= [[4, 3], [5, 4], [6, 4], [7, 5], [9, 5]].map(([w, h], k) => withShadow(sheet(1, 1, w, h, (c, r, i, j) => {
+  if ((i === 0 || i === w - 1) && (j === 0 || j === h - 1) && hash(i, j, 90 + k) < 0.7) return null;
+  return R.schist[i === 0 || j === 0 ? 5 : i === w - 1 || j === h - 1 ? 1 : 3];
+})));
 const anyOf = (list) => list[Math.floor(Math.random() * list.length)];
 /** The spar nearest `len` pixels long. */
 const sparOf = (spars, len) => spars.reduce((a, b) => (Math.abs(b.w - len) < Math.abs(a.w - len) ? b : a));
@@ -212,7 +217,7 @@ function readyBall() {
   if (k >= 0) ballOf(k);
 }
 onRelight(() => {
-  PIC.smoke = PIC.gunShade = PIC.timbers = PIC.spars = null;
+  PIC.smoke = PIC.blocks = PIC.gunShade = PIC.timbers = PIC.spars = null;
   PIC.rags.clear();
   PIC.balls.clear();
 });
@@ -617,6 +622,14 @@ const DROWNED = 0.13;   // how far under (a share of the whole way down) nothing
 const BANDS = 48;       // bands her pixels are sorted into by when the sea takes them
 const bandOf = (at) => clamp(Math.floor((at / 1.2) * BANDS), 0, BANDS - 1);
 
+const pointOf = ({ x, y }) => ({ x, y });
+
+/** A battery's plan (`P`) as a ship's lying along its line of guns: only what an explosion asks of it. */
+function broadside(P) {
+  const half = P.length / 2;
+  return { length: P.beam, lines: { stern: -P.lines.beam, stem: P.lines.beam, beam: half }, halfWidth: () => half, canvas: P.canvas };
+}
+
 /**
  * Her magazine going up. Everything is measured off the ship: `long`, how her length stretches the time it all takes
  * (a big ship's explosion is a slow one), and `power`, the powder she carries for her size, by her guns.
@@ -629,12 +642,16 @@ class Blast {
     this.works = works;
     this.fx = works.fx;
     paintAll();
-    const P = ship.plan;
+    this.plan = ship.plan;
+    // A battery is broad, not long, and goes up along its line of guns: to all that follows it's a ship lying
+    // athwart the way it faces (`turned`), as long as it's broad.
+    this.turned = ship.fort ? Math.PI / 2 : 0;
+    const P = this.turned ? broadside(ship.plan) : ship.plan;
     this.P = P;
     const guns = ship.board.guns.length;
     this.long = Math.sqrt(P.length / 34);
     this.power = clamp(Math.sqrt(guns / (P.length * (10 / 34))), 0.6, 1.1);
-    this.x = lerp(P.lines.stern, P.lines.stem, 0.4); // her magazine, low down abaft her middle
+    this.x = this.turned ? ship.plan.steps.y : lerp(P.lines.stern, P.lines.stem, 0.4); // her magazine, low down abaft her middle; a battery's down its steps
     this.at = null;     // where she lay as she went
     this.t = -FIRE.fuse; // seconds: below 0, the flames jetting from her hatch and ports, until she's told to go (`blow`)
     this.flash = 0;     // seconds of the first white instant left, all else stopped
@@ -690,9 +707,9 @@ class Blast {
     this.jet += dt;
     if (this.jet < 0.07) return;
     this.jet = 0;
-    const P = this.P;
-    const H = P.deck.hatch;
-    const h = toSea(this.ship, H ? H.x : this.x, 0);
+    const P = this.plan;
+    const H = P.steps ?? P.deck.hatch;
+    const h = toSea(this.ship, H ? H.x : this.x, H?.y ?? 0);
     this.ball(h.x, h.y, rand(1, 6), 12, 0, 0.4);
     if (P.guns.length) {
       const side = Math.random() < 0.5 ? -1 : 1;
@@ -708,7 +725,7 @@ class Blast {
     if (this.blown) return;
     this.t = 0;
     const s = this.ship;
-    this.at = { x: s.x, y: s.y, heading: s.heading };
+    this.at = { x: s.x, y: s.y, heading: s.heading + this.turned };
     const P = this.P, L = P.lines, k = this.long;
     this.flash = 0.1;
     shake?.(6 * clamp(k * this.power, 0.5, 1));
@@ -776,11 +793,14 @@ class Blast {
     };
     const { timbers, spars, rags } = wreckOf(P.canvas ?? SAIL_RAMP[this.ship.origin ?? this.ship.team] ?? SAIL_RAMP.player);
     const n = Math.round(P.length * 1.1);
+    const stone = this.plan.wall === 'stone';
     for (let i = 0; i < n; i++) {
       const lx = rand(L.stern, L.stem);
       add(lx, rand(-1, 1) * P.halfWidth(lx), anyOf(timbers), { afire: Math.random() < 0.3 });
+      // The walls of a stone battery with the planks of its platform, twice as many blocks as planks.
+      if (stone) for (let k = 0; k < 2; k++) add(rand(L.stern, L.stem), -rand(0.2, 1) * L.beam, anyOf(blocksOf()), { sinks: true });
     }
-    for (const g of b.guns) if (!g.over) add(g.x, g.y, { gun: true }, { sinks: true });
+    for (const g of b.guns) if (!g.over) add(...(this.turned ? [g.y, -g.x] : [g.x, g.y]), { gun: true }, { sinks: true });
     for (const m of b.masts) {
       const yard = m.yard * 1.5 * U;
       add(m.x, rand(-1, 1), sparOf(spars, yard), { afire: true, spin: rand(-2.5, 2.5) });
@@ -864,13 +884,13 @@ class Blast {
   }
 
   #deck() {
-    const K = lookOf(this.P);
+    const K = lookOf(this.plan);
     const { w, h } = K.cell;
     return this.src ??= new Uint32Array(K.decks.getContext('2d').getImageData(this.bin * w, 0, w, h).data.buffer);
   }
 
   #shape() {
-    const K = lookOf(this.P), S = K.cell, C = K.rigCell;
+    const K = lookOf(this.plan), S = K.cell, C = K.rigCell;
     return this.white ??= [flat(K.extras, DAY.gold[3], ...K.hullShadow, S.w, S.h), flat(K.extras, DAY.white[5], ...K.rigShadow, C.w, C.h)];
   }
 
@@ -881,18 +901,19 @@ class Blast {
   #part(side) {
     if (this.parts[side]) return this.parts[side];
     const src = this.#deck();
-    const { w, h: H, ox, oy } = lookOf(this.P).cell;
+    const { w, h: H, ox, oy } = lookOf(this.plan).cell;
     const burnt = this.scorch?.words;
     const words = new Uint32Array(w * H), at = new Float32Array(w * H);
     const L = this.P.lines;
     const black = word(R.ink[0]), dark = word(R.wood[0]);
     const bands = Array.from({ length: BANDS }, () => []);
+    const jagAt = (j) => (hash(j >> 1, 7, 101) - 0.5) * 2 + (vnoise(j / 7, 3, 102) - 0.5) * 4; // the break, splintered along her planks
     for (let j = 0; j < H; j++) {
-      const jag = (hash(j >> 1, 7, 101) - 0.5) * 2 + (vnoise(j / 7, 3, 102) - 0.5) * 4; // the break, splintered along her planks
+      const jag = jagAt(j);
       for (let i = 0; i < w; i++) {
         const k = j * w + i;
         if (!src[k]) continue;
-        const off = ((i + 0.5 - ox) / U - this.x - jag) * side; // units from the break toward her end
+        const off = (this.turned ? (j + 0.5 - oy) / U - this.x - jagAt(i) : (i + 0.5 - ox) / U - this.x - jag) * side; // units from the break toward her end
         if (off < 0) continue;
         const sooty = off / 5 + (vnoise(i / 3, j / 3, 105) - 0.5) * 0.8;
         words[k] = sooty < 0.35 ? black : sooty < 0.75 ? dark : burnt?.[k] || (vnoise(i / 5, j / 5, 106) + hash(i, j, 107) * 0.25 > 0.86 ? dark : src[k]);
@@ -932,7 +953,7 @@ class Blast {
   drawLow(G) {
     if (!this.blown) return;
     const { ctx, d, time } = G;
-    const K = lookOf(this.P);
+    const K = lookOf(this.plan);
     for (const q of this.bits) {
       if (q.age < 0) continue;
       if (q.afloat) this.#stamp(G, q, q.x, q.y + Math.sin(time * 2 + q.turn) * 0.08, 0, false);
@@ -943,7 +964,7 @@ class Blast {
     for (const h of this.halves) {
       const cv = this.#half(h, K);
       const [x, y] = dev(G, h.x, h.y);
-      const c = Math.cos(h.heading) * d, s = Math.sin(h.heading) * d;
+      const c = Math.cos(h.heading - this.turned) * d, s = Math.sin(h.heading - this.turned) * d;
       ctx.setTransform(c, s, -s, c, x, y);
       ctx.drawImage(cv, -S.ox, -S.oy);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1001,10 +1022,10 @@ class Blast {
   drawFlash(G) {
     if (this.flash <= 0) return;
     const { ctx, d } = G;
-    const K = lookOf(this.P);
+    const K = lookOf(this.plan);
     const S = K.cell, C = K.rigCell;
     const [x, y] = dev(G, this.at.x, this.at.y);
-    const c = Math.cos(this.at.heading) * d, s = Math.sin(this.at.heading) * d;
+    const c = Math.cos(this.at.heading - this.turned) * d, s = Math.sin(this.at.heading - this.turned) * d;
     ctx.setTransform(c, s, -s, c, x, y);
     const [hull, rig] = this.#shape();
     ctx.drawImage(hull, -S.ox, -S.oy);
@@ -1014,7 +1035,7 @@ class Blast {
 
   /** The light of it on the sea about her, day or night, and by night of her halves still burning. */
   drawLight(G, night) {
-    const o = toSea(this.at ?? this.ship, this.x, 0);
+    const o = toSea(this.at ?? { ...pointOf(this.ship), heading: this.ship.heading + this.turned }, this.x, 0);
     const s = (this.t < 0 ? 0.25 : Math.exp(-this.t / (0.55 * this.long))) * this.power;
     if (s > 0.01) glow(G, o.x, o.y, this.P.length * (this.blown ? 1.7 : 0.5), s * (night ? 0.95 : 0.55));
     if (night && this.halves && this.sunk < 1) glow(G, o.x, o.y, this.P.length * 0.7, 0.35 * (1 - this.sunk) * (1 + 0.15 * Math.sin(G.time * 11)));

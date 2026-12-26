@@ -79,6 +79,7 @@ function tint() {
     desert: [[R.desert[3], R.desert[2]], [R.desert[2], R.desert[1]], [R.desert[5], R.desert[4]]],
     sandstone: [[R.stone[4], R.stone[3]], [R.stone[3], R.stone[2]], [R.stone[2], R.stone[1]]],
     ...clods({ limestone: 'lime', schist: 'schist', tufa: 'tufa', oldrock: 'oldrock', straw: 'straw' }),
+    wall: [[R.earth[4], R.earth[3]], [R.wood[4], R.wood[3]], [R.earth[2], R.earth[1]]], // a battery's of timber and earth
     reeds: [[R.reed[4], R.reed[3]], [R.silt[2], R.silt[1]], [R.silt[1], R.silt[0]]],
   };
   DUST = {
@@ -87,7 +88,7 @@ function tint() {
     rock: [R.reef[5], R.reef[4], R.reef[4], R.reef[3], R.reef[2]],
     desert: [R.desert[5], R.desert[4], R.desert[4], R.desert[3], R.desert[2]],
     sandstone: [R.stone[4], R.stone[4], R.stone[3], R.stone[3], R.stone[2]],
-    ...dusts({ limestone: 'lime', schist: 'schist', tufa: 'tufa', oldrock: 'oldrock', straw: 'straw', reeds: 'silt' }),
+    ...dusts({ limestone: 'lime', schist: 'schist', tufa: 'tufa', oldrock: 'oldrock', straw: 'straw', reeds: 'silt', wall: 'earth' }),
   };
 }
 tint();
@@ -96,6 +97,10 @@ onRelight(tint);
 // times its size in world units, at first `strength` strong.
 const GLOW = { from: 1.8, reach: 2.8, strength: 0.32 };
 const GLOW_RGB = [1, 3, 5].map((i) => parseInt(DAY.gold[2].slice(i, i + 2), 16)).join(', ');
+
+/** A red-hot ball's colours, its own light by day or night: itself, then its trail, and how many seconds behind it each part of that lies. */
+const FIRE_HOT = [DAY.fire[1], DAY.fire[2], DAY.fire[1], DAY.fire[0]];
+const HOT_TRAIL = 0.014;
 
 /** Seconds between a mortar shell going into the sea and the water it throws up. */
 export const PLUME_WAIT = 0.4;
@@ -345,6 +350,13 @@ export class Effects {
     this.splash(e.x, e.y);
   }
 
+  /** A ball stopped by a battery's wall: chips of its stone and dust, or splinters and earth from a timber one. */
+  wallHit(e) {
+    const stone = e.ship.plan.wall !== 'wood';
+    this.landHit({ ...e, vx: -e.vx, vy: -e.vy, ground: stone ? 'schist' : 'wall' });
+    if (!stone && e.ammo !== 'grape') this.hit({ ...e, vx: -e.vx * 0.5, vy: -e.vy * 0.5 }, true);
+  }
+
   /** A ball striking the island (`e.ground`: 'sand', 'wood' or 'rock'): clods and a cloud of dust, less for grape. */
   landHit(e) {
     const clods = CLODS[e.ground] ?? CLODS.sand;
@@ -553,7 +565,17 @@ export class Effects {
         sq(q.x + dx * p, q.y + dy * p, R.iron[0]);
         continue;
       }
-      sq(q.x, q.y, R.iron[0]);
+      const hot = b.ammo === 'hot';
+      if (hot) {
+        // Red hot, with a trail of sparks cooling behind it.
+        for (let k = 3; k > 0; k--) {
+          const w = Math.max(1, Math.round(n * (0.75 - k * 0.15)));
+          const e = cam.toScreen(b.x - b.vx * k * HOT_TRAIL, b.y - b.vy * k * HOT_TRAIL - b.h * LIFT);
+          ctx.fillStyle = FIRE_HOT[k];
+          ctx.fillRect(dev(e.x - (w * p) / 2), dev(e.y - (w * p) / 2), dev(w * p), dev(w * p));
+        }
+      }
+      sq(q.x, q.y, hot ? FIRE_HOT[0] : R.iron[0]);
       if (shell) {
         // Its fuse burning, spitting a spark or two behind it.
         const f = Math.floor(b.t * 24);
@@ -564,7 +586,7 @@ export class Effects {
         ctx.fillRect(dev(q.x + (n * p) / 2 + ((f * 7) % 3) * p), dev(q.y - (n * p) / 2 - w - ((f * 5) % 3) * p), dev(p), dev(p));
       }
       if (!grape && n >= 3) {
-        ctx.fillStyle = R.iron[3];
+        ctx.fillStyle = hot ? DAY.gold[3] : R.iron[3];
         ctx.fillRect(dev(q.x - (n * p) / 2 + p), dev(q.y - (n * p) / 2 + p), dev(p), dev(p));
       }
     }

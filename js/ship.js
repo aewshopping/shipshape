@@ -47,12 +47,15 @@ export class Ship {
     this.foe = null;       // the nearest enemy ship, so the crew know which guns to load first
     this.foes = null;      // every enemy ship still fighting, nearest first (set by Combat each step)
     // Which shot the crews load into each battery (a ship of the line's bow chasers fire round shot only; a hull
-    // whose guns are all in her bow loads them with any; a mortar throws only shells). Guns, crew, water and masts live on the deck plan.
+    // whose guns are all in her bow loads them with any; a mortar throws only shells, and a battery with a furnace begins with its shot heated). Guns, crew, water and masts live on the deck plan.
     this.ammo = { port: 'round', starboard: 'round' };
-    if (stats.plan?.bowGuns?.length) this.ammo[BOW] = stats.plan.mortar ? 'shell' : 'round';
+    if (stats.plan?.bowGuns?.length) this.ammo[BOW] = stats.plan.mortar ? 'shell' : stats.plan.furnace ? 'hot' : 'round';
     /** Her guns are all in her bow (a galley or gunboat): both shot buttons choose theirs, as one. */
     this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);
+    this.spiked = false; // a battery left empty by those who took it, its guns spiked (`spike`)
+    this.moor = null; // where a battery was built (`fort`): nothing shifts it
+    this.silent = null; // a battery with its last gun gone: seconds since, while its people get away (`Combat.#silence`)
     if (this.dogged) Object.assign(this.board, { dogged: true, strikeAt: 0 });
     // Neutrals never strike for want of hands (nobody is fighting them), only when there's nobody left.
     this.fightsTo = this.board.strikeAt; // the hands she'd strike at as a ship of either side
@@ -161,6 +164,11 @@ export class Ship {
     return !!this.stats.hull?.dogged;
   }
 
+  /** A gun battery, not a ship: it never moves, floats or sinks (`FORT`). */
+  get fort() {
+    return !!this.stats.fort;
+  }
+
   /** Whether she'll fight on however few are left: a rowing boat with one of her people, or a man of her side's in her, alive and free. */
   get unyielding() {
     return this.dogged && this.alive && (this.board.crewAlive > 0 || this.board.onDeck().some((c) => c.alive && c.team === this.team));
@@ -182,6 +190,7 @@ export class Ship {
    */
   get worth() {
     if (!this.side) return 0;
+    if (this.fort) return (SCORE.gun + (this.size * SCORE.hull) / this.board.guns.length) * this.board.workingGuns; // a battery is only its guns
     return SCORE.gun * this.board.workingGuns + this.size * (SCORE.hull * (1 - Math.min(1, this.floodFrac)) + SCORE.sails * this.sailFrac);
   }
 
@@ -251,10 +260,10 @@ export class Ship {
 
   /**
    * Her weight in the water against a frigate's as built (`SHIPYARD`): lighter for every gun or mast gone over the
-   * side. Settled on the bottom she never gives to another hull, as the land doesn't.
+   * side. Settled on the bottom she never gives to another hull, as the land doesn't; nor does a battery.
    */
   get mass() {
-    return this.settled ? SETTLED_MASS : this.stats.mass ?? 1;
+    return this.settled || this.fort ? SETTLED_MASS : this.stats.mass ?? 1;
   }
 
   /**
@@ -464,6 +473,7 @@ export class Ship {
   }
 
   beginTurn() {
+    if (this.fort) this.moor = { x: this.x, y: this.y, heading: this.heading };
     this.turnTime = 0;
     this.along = 0;
     this.impact = 1;
@@ -581,6 +591,7 @@ export class Ship {
       // Lashed or locked to the other ship, she has her to bring round as well.
       if (this.lash) this.turnRate *= 1 - (1 - GRAPPLE.helm) * (this.lash.ram ? 1 : this.lash.grip);
     }
+    if (this.fort) return this.#stand(dt);
     // Lashed, the two ships make one way through the water, whichever way each
     // points (head to tail, pulling against each other, they make none).
     const way = this.#way(this.heading + this.turnRate * dt * 0.5);
@@ -599,6 +610,19 @@ export class Ship {
     // On the bottom, it's gone at once.
     this.push.x = this.ground ? 0 : f.x * ka - f.y * kc;
     this.push.y = this.ground ? 0 : f.y * ka + f.x * kc;
+    this.#ownWork(dt);
+  }
+
+  /** A battery stands where it was built, whatever strikes it or is made fast to it. */
+  #stand(dt) {
+    Object.assign(this, this.moor);
+    this.speed = this.ownSpeed = this.turnRate = this.drawn = this.slew = 0;
+    this.push.x = this.push.y = 0;
+    this.#ownWork(dt);
+  }
+
+  /** What goes on aboard while she sails: her people's work, and any fire. */
+  #ownWork(dt) {
     for (const [id, t] of this.contacts) {
       if (t <= dt) this.contacts.delete(id);
       else this.contacts.set(id, t - dt);
@@ -636,6 +660,12 @@ export class Ship {
     this.speed = this.turnRate = 0;
     this.lash = this.group = null;
     this.ground = null;
+  }
+
+  /** A battery taken and not kept: its guns are spiked and it's left empty, no use to either side. */
+  spike() {
+    Object.assign(this, { alive: false, struck: true, captured: false, capturedBy: null, spiked: true });
+    for (const g of this.board.guns) Object.assign(g, { working: false, loaded: null, progress: 0 });
   }
 
   /** She gets clear away, off the edge of the map: out of the battle, with every soul aboard her. */
@@ -700,10 +730,14 @@ export class Ship {
   }
 }
 
-/** World-space points along a hull used for arc checks and aiming (bow, centre, stern). */
-export function hullPoints(pose, length = pose.plan?.length ?? SHIP.length) {
-  const c = Math.cos(pose.heading);
-  const s = Math.sin(pose.heading);
+/** How long she is, from end to end: a battery, along its line of guns. */
+export const longWay = (plan) => plan?.long ?? SHIP.length;
+
+/** World-space points along a hull used for arc checks and aiming (bow, centre, stern; a battery's from end to end of its face). */
+export function hullPoints(pose, length = longWay(pose.plan)) {
+  const along = pose.heading + (pose.plan?.fort ? Math.PI / 2 : 0);
+  const c = Math.cos(along);
+  const s = Math.sin(along);
   const o = length * 0.33;
   return [
     { x: pose.x, y: pose.y, off: 0 },
@@ -736,7 +770,7 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range, land = nul
   // ship that lies wholly out of range, or wholly on the side her guns don't face, is passed over before anything finer.
   const dx = targetPose.x - pose.x;
   const dy = targetPose.y - pose.y;
-  const o = (targetPose.plan?.length ?? SHIP.length) * 0.33 + 0.01;
+  const o = longWay(targetPose.plan) * 0.33 + 0.01;
   if (dx * dx + dy * dy > (range + o) * (range + o)) return null;
   if (arcOf(side, pose.plan) <= Math.PI / 2) {
     const s = Math.sin(pose.heading);

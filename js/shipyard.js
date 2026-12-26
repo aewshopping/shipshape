@@ -4,15 +4,16 @@
 // Everything is reckoned against the frigate as built, and every stat comes out as the frigate's (`SHIP`) times a
 // ratio of hers to the frigate's, so the frigate gets exactly `SHIP`'s figures and the rest scale from her.
 
-import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, MORTARS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW, DRAUGHT } from './config.js';
+import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, MORTARS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW, DRAUGHT, FORT, FURNACE } from './config.js';
 import { FRIGATE_PLAN, shapedPlan } from './deckPlan.js';
+import { FortPlan, breadthOf } from './fortPlan.js';
 
 const F = HULLS.frigate;
 
 /**
  * A design on `hull`, as the shipyard first offers her, with `changes` made: `extra` gun ports (or rowing benches)
  * longer (negative, shorter), `gunWeight`, `guns` (broadside guns, in pairs), `crew`, `bow` (chasers) and,
- * on a bomb ship, `mortar` (`MORTARS`).
+ * on a bomb ship, `mortar` (`MORTARS`); on a gun battery `extra` is guns, `wall` ('stone' or 'wood') and `furnace` (for heated shot).
  */
 export function designOf(hull = 'frigate', changes = {}) {
   const h = HULLS[hull] ?? F;
@@ -26,6 +27,7 @@ export function lengthStep(h) {
 
 /** The steps a hull may be shortened (negative) or lengthened by. */
 export function lengthRange(h) {
+  if (h.fort) return FORT.guns.map((n) => n - h.start.guns);
   const step = lengthStep(h);
   return [
     Math.ceil(-(1 - (h.shortest ?? Y.shortest)) * h.length / step - 1e-9) + 0, // (+ 0: never -0)
@@ -36,7 +38,19 @@ export function lengthRange(h) {
 /** Her length as built. */
 export function lengthOf(design) {
   const h = HULLS[design.hull];
+  if (h.fort) return h.length; // a longer battery is broader across its face, not deeper
   return h.length + (design.extra ?? 0) * lengthStep(h);
+}
+
+/** Her beam as built: her hull's, but a battery's goes by its guns. */
+export function beamOf(design) {
+  const h = HULLS[design.hull];
+  return h.fort ? breadthOf(fortGuns(design)) : h.beam;
+}
+
+/** The guns in a battery of `design`. */
+function fortGuns(design) {
+  return HULLS[design.hull].start.guns + (design.extra ?? 0);
 }
 
 /** Oars she pulls, a pair to each bench. */
@@ -64,6 +78,15 @@ export function fit(design) {
   const d = { ...design };
   const [lo, hi] = lengthRange(h);
   d.extra = Math.max(lo, Math.min(hi, Math.round(d.extra ?? 0)));
+  if (h.fort) {
+    // Always heavy guns, as many as it's long; its walls of one sort or the other.
+    Object.assign(d, { gunWeight: h.start.gunWeight, guns: fortGuns(d), bow: false, wall: FORT.stops[d.wall] ? d.wall : h.start.wall, furnace: !!d.furnace });
+    delete d.mortar;
+    d.crew = Math.max(1, Math.min(fortBerths(d), Math.round(d.crew ?? 1)));
+    return d;
+  }
+  delete d.wall;
+  delete d.furnace;
   const w = GUN_WEIGHTS[d.gunWeight];
   if (!w || w.slideOnly || h.beam < w.beam) d.gunWeight = 'light';
   d.guns = h.oars ? 0 : Math.max(0, Math.min(2 * portsOf(d).length, 2 * Math.floor((d.guns ?? 0) / 2)));
@@ -72,6 +95,11 @@ export function fit(design) {
   else delete d.mortar;
   d.crew = Math.max(1, Math.min(measure(d).berths, Math.round(d.crew ?? 1)));
   return d;
+}
+
+/** How many a battery of `design` has room for. */
+function fortBerths(design) {
+  return FORT.berths[0] + FORT.berths[1] * fortGuns(design);
 }
 
 /** A weight's pull on her turning: less amidships, most at her very ends. */
@@ -133,6 +161,7 @@ const YARDSTICK = measure(designOf('frigate'));
  * oars apart).
  */
 export function deriveStats(design) {
+  if (HULLS[design.hull].fort) return fortStats(design);
   const m = measure(design);
   const sailSpeed = m.sail ? SHIP.maxSpeed * (m.sail / YARDSTICK.sail) : 0;
   const oarSpeed = m.oar ? SHIP.maxSpeed * m.oar : 0;
@@ -169,6 +198,39 @@ export function deriveStats(design) {
     hands: m.hands,
     sailHands: m.sailHands,
     standardCrew: m.h.start.crew, // her type's crew as built: where she strikes is reckoned from it, however many sail in her
+    plan: planOf(design),
+  };
+}
+
+/** A gun battery's stats: it never stirs, so all that would move it is nothing. */
+function fortStats(design) {
+  const h = HULLS[design.hull];
+  const n = fortGuns(design);
+  const still = { maxSpeed: 0, sailSpeed: 0, oarSpeed: 0, startSpeed: 0, accel: 0, turnAtMinSpeed: 0, turnAtMaxSpeed: 0, gather: 0, handy: 0 };
+  return {
+    ...SHIP,
+    ...still,
+    design: { ...design },
+    hull: h,
+    fort: true,
+    gunWeight: design.gunWeight,
+    rig: RIGS.none,
+    length: h.length,
+    beam: beamOf(design),
+    size: (FORT.size * n) / h.start.guns,
+    hold: 100,
+    draught: DRAUGHT[h.draught],
+    mass: FORT.mass,
+    load: FORT.mass,
+    spars: 0,
+    stations: [],
+    ports: 0,
+    oars: 0,
+    rowers: 0,
+    berths: fortBerths(design),
+    hands: n * GUN_WEIGHTS[design.gunWeight].crew + (design.furnace ? Math.round(n * FURNACE.crew) : 0),
+    sailHands: 0,
+    standardCrew: h.start.crew,
     plan: planOf(design),
   };
 }
@@ -213,7 +275,7 @@ export function lightened(base, gone, masts = []) {
 
 /** A name for her form: ships with the same one share a deck plan and her pictures. */
 function formKey(d) {
-  return `${d.hull}${d.extra ? (d.extra > 0 ? '+' : '') + d.extra : ''}${d.guns ? '/' + d.guns : ''}${d.bow ? '/bow' : ''}${d.mortar ? '/' + d.mortar : ''}`;
+  return `${d.hull}${d.extra ? (d.extra > 0 ? '+' : '') + d.extra : ''}${d.guns ? '/' + d.guns : ''}${d.bow ? '/bow' : ''}${d.mortar ? '/' + d.mortar : ''}${HULLS[d.hull].fort ? `/${d.wall}${d.furnace ? '/furnace' : ''}` : ''}`;
 }
 
 const PLANS = new Map();
@@ -228,6 +290,11 @@ export function planOf(design) {
   const key = formKey(design);
   let plan = PLANS.get(key);
   if (plan) return plan;
+  if (h.fort) {
+    plan = new FortPlan({ key, n: fortGuns(design), weight: design.gunWeight, wall: design.wall ?? h.start.wall, furnace: !!design.furnace, top: h.top });
+    PLANS.set(key, plan);
+    return plan;
+  }
   const L = lengthOf(design);
   const ox = L / F.length;
   const canvas = h.masts.reduce((sum, m) => sum + m.area, 0) || 1;

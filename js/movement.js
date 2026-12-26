@@ -118,6 +118,7 @@ export function windowOn(ship, heading, w = speedWindow(ship)) {
  * within the ship's window, v in [-1,1] picks the turn.
  */
 export function commandFromUV(u, v, ship) {
+  if (ship.fort) return { v0: 0, v1: 0, turn: 0, u: 0, v: 0 }; // a battery stands where it was built
   const st = ship.stats || SHIP;
   const w = speedWindow(ship);
   u = clamp01(u);

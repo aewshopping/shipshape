@@ -297,7 +297,7 @@ export class PlanOverlay {
     this.ship = ship;
     this.ghostArcs.setSides(ship.board.batteries);
     this.fan.setShip(ship);
-    this.enemyFans = enemies.filter((e) => e?.alive).map((e) => {
+    this.enemyFans = enemies.filter((e) => e?.alive && !e.fort).map((e) => {
       const f = new ReachFan(ENEMY_ARC_COLOR, enemies.length > 1 ? 0.07 : 0.1);
       f.setShip(e);
       return f;

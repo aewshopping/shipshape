@@ -15,6 +15,7 @@ export function toLocal(ship, x, y) {
 function halfWidthAt(plan, lx) {
   const half = plan.length / 2;
   let w = plan.beam / 2 + 0.5;
+  if (plan.fort) return w - 0.5; // a battery's corners are square
   const taper = half * 0.45;
   if (lx > taper) w *= 1 - ((lx - taper) / (half - taper)) * 0.85;
   return w;
@@ -73,6 +74,10 @@ export function entryFace(ship, p0, p1) {
   // Deck, from above.
   if (p0.h > plan.top && p1.h < p0.h) consider((p0.h - plan.top) / (p0.h - p1.h), 'deck');
 
+  if (plan.fort) {
+    // Behind the end of its side walls, a battery is as open as at the back.
+    return face === 'deck' ? face : plan.faceFrom(a.x, a.y, b.x - a.x, b.y - a.y);
+  }
   if (face === 'side') {
     // Where along the hull did it cross the side?
     const t = Math.max(0, Math.min(1, best));

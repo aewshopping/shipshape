@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipshape lab: gun batteries</title>
+<style>
+  body { margin: 0; background: #0b2540; color: #e9edf5; font: 16px/1.4 system-ui, sans-serif; }
+  main { padding: 16px; }
+  h2 { margin: 0 0 6px; font-size: 19px; color: #ffd166; }
+  .pics { display: flex; gap: 10px; flex-wrap: wrap; }
+  figure { margin: 0; }
+  figcaption { color: #a7b0c4; font-size: 15px; }
+  canvas { display: block; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<main id="out"></main>
+<script type="module">
+// Every look of a gun battery on one page, drawn by the game's own rules and painters: stone and timber, every number
+// of guns, each way about, knocked about, burnt and by night.
+//
+//   lab/battery.html?only=close   (`close`, `sizes`, `round`, `hurt`; all of them without)
+import { TURN_TIME, SIM_STEP } from '../js/config.js';
+import { relight } from '../js/palette.js';
+import { designOf, fit } from '../js/shipyard.js';
+import { build, picture, head } from './slip.js';
+
+const q = new URLSearchParams(location.search);
+const want = (k) => !q.get('only') || q.get('only') === k;
+relight(q.get('night') === '1' ? 'night' : 'day');
+const battery = (o = {}) => fit({ ...designOf('battery'), furnace: true, ...o });
+/** One with its people a while at work, so the balls are hot and the carriers on their way. */
+function busy(o, at = {}, secs = 9) {
+  const s = build(battery(o), { heading: -Math.PI / 2, ...at });
+  s.ammo.bow = 'hot';
+  for (const g of s.board.guns) if (g.id % 2) g.loaded = null;
+  s.orders.port = s.orders.starboard = false;
+  for (let t = 0; t < secs; t += SIM_STEP) {
+    if (t % TURN_TIME < SIM_STEP) s.beginTurn();
+    s.step(SIM_STEP);
+  }
+  Object.assign(s, { x: at.x ?? 0, y: at.y ?? 0, heading: at.heading ?? -Math.PI / 2 });
+  return s;
+}
+
+if (want('close')) {
+  for (const wall of ['stone', 'wood']) {
+    head(wall === 'stone' ? 'Stone' : 'Timber and earth');
+    picture('At work with heated shot', [busy({ wall })], { w: 31, h: 24, d: 5 });
+    const bare = build(battery({ wall }), { heading: -Math.PI / 2, crew: false });
+    picture('Empty', [bare], { w: 31, h: 24, d: 5 });
+  }
+}
+if (want('sizes')) {
+  head('From two guns to eight');
+  for (let guns = 2; guns <= 8; guns++) picture(`${guns} guns`, [busy({ extra: guns - 4, wall: guns % 2 ? 'wood' : 'stone' })], { w: guns * 5 + 10, h: 23, d: 2 });
+}
+if (want('round')) {
+  head('Each way about, with a brig for size');
+  for (let k = 0; k < 8; k++) picture(`${k * 45}°`, [busy({}, { heading: (k * Math.PI) / 4 })], { w: 33, h: 33, d: 2 });
+  picture('', [busy({}, { x: -12 }), build(fit(designOf('brig')), { x: 14, heading: -Math.PI / 2 })], { w: 62, h: 42, d: 2 });
+  for (const d of [1, 0.6]) picture(`Far off, ${d}`, [busy({}, { x: -12 }), build(fit(designOf('brig')), { x: 14, heading: -Math.PI / 2 })], { w: 80, h: 50, d });
+}
+if (want('hurt')) {
+  for (const wall of ['stone', 'wood']) {
+    head(`Knocked about: ${wall}`);
+    const s = busy({ wall });
+    for (let k = 0; k < 40; k++) s.board.shotHit({ lx: 8, ly: -11 + (22 * k) / 40, h: 1, dx: -1, dy: (k % 5) / 10 - 0.2, ammo: 'round', rangeFrac: 0.3 });
+    s.board.furnace.working = false;
+    for (let t = 0; t < 3; t += SIM_STEP) s.step(SIM_STEP);
+    picture('After forty balls, its furnace wrecked', [s], { w: 31, h: 24, d: 4 });
+    const f = busy({ wall });
+    if (wall === 'wood') {
+      f.board.setAlight(4);
+      for (let t = 0; t < 6; t += SIM_STEP) { if (t % 3 < SIM_STEP) f.beginTurn(); f.step(SIM_STEP); }
+      picture('Afire', [f], { w: 31, h: 24, d: 4 });
+    }
+  }
+}
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

@@ -30,7 +30,7 @@
 // wins her over (`#winOver`): her crew stay on it as his side's, and she goes on
 // passing for a neutral until she does something hostile (`unmask`).
 
-import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, edgeGap } from './config.js';
+import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, isRound, edgeGap } from './config.js';
 import { hullGap, nearestOnHull, toLocal } from './hitbox.js';
 import { fitness, TOW_HAND } from './shipboard.js';
 import { lies } from './tow.js';
@@ -55,7 +55,7 @@ function flip(g) {
  */
 export function predictMeeting(a, b) {
   const step = 0.25;
-  const near = (a.plan.length + b.plan.length) / 2 + GRAPPLE.reach + 1; // centres further apart than this, the hulls can't be in reach
+  const near = (a.plan.long + b.plan.long) / 2 + GRAPPLE.reach + 1; // centres further apart than this, the hulls can't be in reach
   const reachable = near + GRAPPLE.lookahead * (Math.abs(a.speed) + Math.abs(b.speed) + 2);
   if (Math.hypot(a.x - b.x, a.y - b.y) > reachable) return null;
   const pose = (s) => ({ x: s.x, y: s.y, heading: s.heading, v: s.speed, w: s.turnRate, px: s.push.x, py: s.push.y, plan: s.plan });
@@ -316,10 +316,10 @@ export function minCrewOf(ship) {
  * by the enemy to board her (or win her back). Never one going down, and never
  * one of their own side that has struck to nobody: a ship that has hauled down
  * her colours has given her word, and her friends may not man her again until
- * the enemy has taken possession of her (then they may try to retake her).
+ * the enemy has taken possession of her (then they may try to retake her). Nor a battery spiked and left empty.
  */
 export function canReceive(to, team) {
-  return !!to && !to.sinking && !to.escaped && !(to.surrendered && to.team === team);
+  return !!to && !to.sinking && !to.escaped && !to.spiked && !(to.surrendered && to.team === team);
 }
 
 /**
@@ -1564,7 +1564,7 @@ export class Boarding {
    * own hands go aboard her (`min` to `max`), keeping enough to fight his own
    * ship; otherwise whoever is aboard her stays. `others` are his consorts'
    * men aboard her, who join her crew too. `why` says what stops her sailing:
-   * 'hands' (a prize with no guns left can still sail).
+   * 'hands' (a prize with no guns left can still sail), or 'guns' (but a battery with none is no use to anyone).
    */
   prizeTerms(prize, captor) {
     const team = captor.team;
@@ -1584,7 +1584,8 @@ export class Boarding {
     // The hands on each, as the captor would leave them sending all but `mine` of his own across:
     // `home` on his ship, besides the prize crew he chooses.
     const home = captor.board.crewAlive - mine;
-    return { canSplit, aboard: mine, others, home, min, max, need, sail: hands, why: !hands ? 'hands' : null };
+    const silent = prize.fort && !prize.board.workingGuns;
+    return { canSplit, aboard: mine, others, home, min, max, need, sail: hands && !silent, why: silent ? 'guns' : !hands ? 'hands' : null };
   }
 
   /**
@@ -1624,7 +1625,7 @@ export class Boarding {
    * Scuttle a prize: her captor's men (and any of their side aboard her) go
    * home to their own ships, across the rail if lashed alongside, else in her
    * boats; everyone else aboard her, her prisoners too, takes to a raft.
-   * Then she goes down.
+   * Then she goes down. (A battery can't: its guns are spiked, and it's left empty where it stands.)
    */
   scuttle(prize, captor, events) {
     prize.prize = 'scuttle';
@@ -1653,6 +1654,11 @@ export class Boarding {
     this.fights = this.fights.filter((f) => f.deck !== prize);
     prize.rafted = true;
     this.#launch(prize, off, captor, events);
+    if (prize.fort) {
+      prize.spike();
+      events.push({ type: 'spiked', ship: prize, by: captor, x: prize.x, y: prize.y });
+      return;
+    }
     prize.sink();
     events.push({ type: 'sunk', ship: prize, scuttled: true });
   }
@@ -1725,7 +1731,7 @@ export class Boarding {
     const by = (n) => (gap <= TRANSFER.lineGap && n <= room ? 'over' : 'boat');
     const boats = this.boatRoom(team, ships);
     const boatless = this.boatsOf(team) + plannedBoats >= boats;
-    const keep = from.board.condemned || from.surrendered ? 0 : minCrewOf(from);
+    const keep = from.board.condemned || from.surrendered || from.silent !== null ? 0 : minCrewOf(from);
     const max = Math.max(0, Math.min(free, fromCount - keep, boatless ? room : Infinity));
     let why = null;
     if (!maySendTo(from, to)) why = 'target';
@@ -1767,6 +1773,24 @@ export class Boarding {
     return op;
   }
 
+  /**
+   * A battery's guns are all gone, and its people with nothing left to do there: as many as may go are sent to the
+   * nearest ship of its side with a berth for any of them (their captain may send them elsewhere, once they're in a boat).
+   */
+  evacuate(s, events) {
+    const near = (o) => Math.hypot(o.x - s.x, o.y - s.y);
+    const friends = (this.#ships ?? []).filter((o) => o !== s && o.alive && !o.fort && o.side === s.side && this.berthsFree(o) > 0).sort((a, b) => near(a) - near(b));
+    for (const o of friends) {
+      const { why, max } = this.transferTerms(s, o);
+      if (!why && this.send(s, o, max, events)) return;
+    }
+  }
+
+  /** Whether a party of hers is still aboard her, on its way to the rail or over it. */
+  mustering(s) {
+    return this.ops.some((o) => o.from === s && o.men.some((c) => c.alive && c.transfer === o && !c.raft && (!c.aboard || c.crossing)));
+  }
+
   /** Where the party gathers: the rail where the ships are nearest, to cross by lines; else the waist on her side, to take to the boat. */
   #muster(op) {
     const { from, to } = op;
@@ -1775,6 +1799,10 @@ export class Boarding {
       const g = hullGap(from, to);
       spot = from.plan.spot(g.la.x, g.la.y, 0.6);
       op.across = g.lb;
+    } else if (from.fort) {
+      // Out at the back of a battery, and into a boat there.
+      op.side = toLocal(from, to.x, to.y).y >= 0 ? 1 : -1;
+      spot = from.plan.spot(from.plan.lines.stern, op.side * from.plan.beam * 0.3, 0.8);
     } else {
       const l = toLocal(from, to.x, to.y);
       const side = l.y >= 0 ? 1 : -1;
@@ -1873,7 +1901,7 @@ export class Boarding {
   /** The party gathered at her rail (or as many as made it in time) go down into the boat, and she shoves off. */
   #launchBoat(op, men, events) {
     const { from, to } = op;
-    const at = toWorld(from, op.spot.x, op.side * (from.plan.beam / 2 + TRANSFER.boatBeam));
+    const at = from.fort ? toWorld(from, from.plan.lines.stern - TRANSFER.boatBeam, op.spot.y) : toWorld(from, op.spot.x, op.side * (from.plan.beam / 2 + TRANSFER.boatBeam));
     const toward = Math.atan2(to.y - at.y, to.x - at.x);
     const boat = new Boat(op, at.x, at.y, from.heading, Math.max(0, from.speed * 0.8));
     // Already pointing more toward her than away: she sets off on that heading.
@@ -2232,7 +2260,7 @@ export class Boarding {
       const chance = AMMO.grape.killChance * lerp(1, 0.5, clamp01(rangeFrac));
       if (men.length && Math.random() < chance) kill(men[Math.floor(Math.random() * men.length)]);
     } else {
-      const heavy = ammo === 'round' || ammo === 'shell';
+      const heavy = isRound(ammo) || ammo === 'shell';
       for (const c of men) if (Math.random() < (heavy ? TRANSFER.roundKill : TRANSFER.chainKill)) kill(c);
       sunk = ammo === 'shell' || Math.random() < (heavy ? TRANSFER.roundSink : TRANSFER.chainSink);
     }
@@ -2375,7 +2403,7 @@ export class Boarding {
 
   /** Her captain's order to scuttle her (her sea cocks opened: she fills in moments) or to burn her. */
   #destroy(s, events) {
-    const how = s.activeOrders.burn ? 'burn' : 'scuttle';
+    const how = s.activeOrders.burn || s.fort ? 'burn' : 'scuttle'; // there's no sinking a battery
     s.activeOrders.burn = s.activeOrders.scuttle = false;
     if (how === 'burn' && s.settled) return; // she lies awash: there's no burning her
     if (how === 'burn') s.board.setAlight();
