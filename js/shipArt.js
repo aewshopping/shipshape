@@ -445,6 +445,7 @@ export class ShipArt {
     const { m, X, Y, pr } = ShipArt.#device(ctx, x, y);
     const k = s * pr;
     if (k / U >= 1 || ship.struck) return;
+    bake(); // (the light may have changed since her far-off picture was painted)
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     const n = Math.max(1, Math.round(pr * 1.5));
