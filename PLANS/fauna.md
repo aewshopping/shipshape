@@ -42,7 +42,7 @@ All of them are passed by the owner.
 
 `townsfolk.js` (see them on `lab/town.html`): a merchant, a woman from market, a porter, a water seller, a child, a boy with a laden donkey, and sentries for the castle and the mole. They're drawn as all folk are, but don't
 wander: each finds its way along the lanes (`Crowd`, over the `walk` the town's painter works out, which leaves out any ground a roof hides), goes in and out at doors, and runs indoors from a gun. `Ashore` makes a crowd once the town is painted:
-none to 200 by the **Fauna** slider (90 as made), and 8 sentries whatever it says. The beasts keep off all that's built.
+none to 100 by the **Fauna** slider (36 as made), and 8 sentries whatever it says. All but a few keep to the gates, the market and the main streets (`haunts`), by the owner's wish. The beasts keep off all that's built.
 
 ## Adding or redrawing one
 

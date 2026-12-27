@@ -6,7 +6,7 @@ import { carryOf, levelName } from './bluffs.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, placeNeutrals } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
-import { Line, layField, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
+import { Line, garrisoned, layField, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
 import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo } from './boarding.js';
 import { legsOf } from './shipboard.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -941,7 +941,7 @@ export class Game {
     };
     const squadrons = {};
     for (const team of ['player', 'enemy']) {
-      const designs = this.terms.ships?.[team]?.length ? this.terms.ships[team] : [designOf('frigate')];
+      const chosen = this.terms.ships?.[team]?.length ? this.terms.ships[team] : [designOf('frigate')], designs = team === 'enemy' ? garrisoned(chosen, this.chart) : chosen;
       squadrons[team] = designs.slice(0, SQUADRON_MAX).map((chosen, k) => fitOut(chosen, team, k, k));
       // The admiral sails in the first ship his side chose, and commands her himself.
       const flag = squadrons[team][0].board.captain;

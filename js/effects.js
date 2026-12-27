@@ -103,6 +103,9 @@ onRelight(tint);
 const GLOW = { from: 1.8, reach: 2.8, strength: 0.32 };
 const GLOW_RGB = [1, 3, 5].map((i) => parseInt(DAY.gold[2].slice(i, i + 2), 16)).join(', ');
 
+/** What a battery's wall is made of, among `CLODS`: its timber and earth, the stone of the fort it's part of, or its own. */
+const wallOf = (ship) => (ship.plan.wall === 'wood' ? 'wall' : { stone: 'sandstone', tufa: 'tufa' }[ship.stone] ?? 'schist');
+
 /** A red-hot ball's colours, its own light by day or night: itself, then its trail, and how many seconds behind it each part of that lies. */
 const FIRE_HOT = [DAY.fire[1], DAY.fire[2], DAY.fire[1], DAY.fire[0]];
 const HOT_TRAIL = 0.014;
@@ -358,7 +361,7 @@ export class Effects {
   /** A ball stopped by a battery's wall: chips of its stone and dust, or splinters and earth from a timber one. */
   wallHit(e) {
     const stone = e.ship.plan.wall !== 'wood';
-    this.landHit({ ...e, vx: -e.vx, vy: -e.vy, ground: stone ? 'schist' : 'wall' });
+    this.landHit({ ...e, vx: -e.vx, vy: -e.vy, ground: wallOf(e.ship) });
     if (!stone && e.ammo !== 'grape') this.hit({ ...e, vx: -e.vx * 0.5, vy: -e.vy * 0.5 }, true);
   }
 
@@ -367,7 +370,7 @@ export class Effects {
     const { ship, wall } = e;
     const c = Math.cos(ship.heading);
     const s = Math.sin(ship.heading);
-    const ground = ship.plan.wall === 'wood' ? 'wall' : 'schist';
+    const ground = wallOf(ship);
     const front = wall.face === 'bow';
     for (const [out, share] of [[1, -0.35], [-1, 0], [1, 0.35]]) {
       // Along the wall, and to either side of it.

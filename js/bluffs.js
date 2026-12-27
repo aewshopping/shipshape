@@ -2,7 +2,7 @@
 // is `bluffArt.js`. A bluff is a long scarp along the shore that rises out of the low ground at one end and dies away into it at the other, with the land behind
 // falling gently back. A battery has the height of the ground it stands on (`ship.stand`, 0 for any ship), and everything here goes by that.
 
-import { GUNS, RAISED } from './config.js';
+import { BASTION, FORT, GUNS, RAISED } from './config.js';
 import { boxOf, hash, inBox, inRing } from './util.js';
 
 /** The level of ground `stand` units up: 0 low, 1 elevated, 2 high. */
@@ -87,22 +87,98 @@ export class Bluff {
 }
 
 /**
- * A platform of masonry, built up to stand a battery on where there's no high ground to be had: on a reef, a shoal, a mole's head. Level on top and `high` units up, its walls straight down on every side. `x`, `y` is its
- * middle, and `c`, `s` the way its front faces; `long` across that and `deep` along it, its two front corners cut off. To the rules it's raised ground as a bluff is (`rise`).
+ * The fort a port's battery is the front of. To the rules a battery is only ever its own walls, guns and people (`FortPlan`); this is the masonry it's set in, drawn as those same walls carried on, so the two are seen as one:
+ * pointed for a bastion (`shape` 'point') and square for a straight battery ('line'), its parapet running on from theirs round the flanks, a yard behind, and a gate, where a way out leads down from it, by which its
+ * people run if it's to be blown up. Built up `high` units where there's no high ground to be had, on a reef, a shoal or a mole's head, it's raised ground to the rules as a bluff is (`rise`); on the ground (0),
+ * it's nothing to them. `x`, `y` is the battery's middle and `c`, `s` the way it faces; `of` the ramp of its stone; `gate` the side its way out is on, 'back' or 'right'; and `way` the points that leads by, the first
+ * `built` of them along a causeway.
  */
 export class Plinth {
-  constructor({ x, y, c, s, high, of = 'tufa' }) {
-    const { long, deep, cut } = RAISED.plinth, f = deep / 2, w = long / 2;
-    Object.assign(this, { x, y, c, s, high, of, made: true });
-    this.ring = [[-f, -w], [f - cut, -w], [f, cut - w], [f, w - cut], [f - cut, w], [-f, w]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
-    this.box = boxOf(this.ring);
-    this.near = boxOf(this.ring, RAISED.footing * 2);
+  #edges;
+
+  constructor(recipe) {
+    const F = RAISED.fort, { x, y, c, s, high = 0, of = 'tufa', shape = 'line', gate = 'back', way = [], built = 0, half: w = F.half, back = F.back } = recipe;
+    const f = F.front, world = ([u, v]) => [x + u * c - v * s, y + u * s + v * c];
+    Object.assign(this, { recipe, x, y, c, s, high, of, back, half: w, made: true });
+    let front;
+    if (shape === 'point') {
+      // Its two faces look out as the bastion's do, from a point as round.
+      const r = BASTION.round + f - F.seat, at = f - r, [fc, fs] = [Math.cos(BASTION.face), Math.sin(BASTION.face)], run = (w - r * fs) / fc;
+      front = [[at + r * fc - run * fs, w], ...[1, 0.5, 0, -0.5, -1].map((k) => [at + r * Math.cos(k * BASTION.face), r * Math.sin(k * BASTION.face)]), [at + r * fc - run * fs, -w]];
+    } else front = [[f - F.corner, w], [f, w - F.corner], [f, F.corner - w], [f - F.corner, -w]];
+    const ring = [[-back, w], ...front, [-back, -w]];
+    let along = 0;
+    // Each side of it, in the battery's own frame: where it begins, the way out from it, and how far round it that is; the last is the back.
+    this.#edges = ring.map(([u, v], k) => {
+      const [p, q] = ring[(k + 1) % ring.length], l = Math.hypot(p - u, q - v), e = { u, v, tu: (p - u) / l, tv: (q - v) / l, along, l, back: k === ring.length - 1, thick: shape === 'line' && Math.abs(q - v) < 0.01 ? FORT.wall : F.wall }; // (a straight battery's side walls are the thinner)
+      along += l;
+      return Object.assign(e, { nu: -e.tv, nv: e.tu });
+    });
+    this.ring = ring.map(world);
+    // The way out: the gate, the ramp from it and the causeway from that.
+    this.side = gate === 'right' ? { u: 4 - back, v: w, du: 0, dv: 1 } : { u: -back, v: 0, du: -1, dv: 0 };
+    const G = this.side, off = (a, b = 0) => world([G.u + G.du * a - G.dv * b, G.v + G.dv * a + G.du * b]);
+    this.ramp = high ? F.ramp : 0;
+    const foot = off(this.ramp + (high ? 0 : 1));
+    this.causeway = built ? [off(this.ramp - 0.5), ...way.slice(0, built)] : null;
+    this.landing = built && built === way.length ? way.at(-1) : null;
+    this.out = [off(-1.5), foot, ...way];
+    // A lantern either side of the gate, and one on the landing.
+    this.lanterns = [off(-1.4, F.gate + 1), off(-1.4, -F.gate - 1), ...(this.landing ? [[this.landing[0] + 2.4, this.landing[1] - 1.6]] : [])].map(([a, b]) => ({ x: a, y: b }));
+    this.fort = boxOf(this.ring);
+    this.box = boxOf([...this.ring, foot, ...(this.causeway ?? [])], F.head);
+    this.near = boxOf([...this.ring, foot, ...(this.causeway ?? [])], F.head + RAISED.footing * 2);
+  }
+
+  /** A point of the land in the battery's own frame. */
+  local(x, y) { return [(x - this.x) * this.c + (y - this.y) * this.s, (y - this.y) * this.c - (x - this.x) * this.s]; }
+
+  /** How far within its walls' outer face a point lies (`d`, below 0 outside), and how the nearest of its walls runs there: `wall`, how far in from it, `along` it, how `thick` it is, its way out (`nu`, `nv`), and whether it's cut through there for the gate. */
+  within(x, y) {
+    const [u, v] = this.local(x, y), G = this.side;
+    let d = Infinity, wall = Infinity, at = null, behind = Infinity;
+    for (const e of this.#edges) {
+      const off = -((u - e.u) * e.nu + (v - e.v) * e.nv);
+      if (off < d) d = off;
+      if (e.back) behind = off; else if (off < wall && (off < e.thick || wall > e.thick)) { wall = off; at = e; }
+    }
+    const open = Math.abs((u - G.u) * G.dv - (v - G.v) * G.du) < RAISED.fort.gate && (u - G.u) * G.du + (v - G.v) * G.dv > -4;
+    return { d, wall, behind, open, along: at.along + (u - at.u) * at.tu + (v - at.v) * at.tv, nu: at.nu, nv: at.nv, thick: at.thick, u, v };
+  }
+
+  /** Whether one of its walls, that stand as high as the battery's, is at a point. */
+  walled(x, y) {
+    if (!inBox(this.fort, x, y)) return false;
+    const w = this.within(x, y);
+    return w.d > 0 && w.wall < w.thick && !w.open;
+  }
+
+  /** Where a point lies on its way out, or null: `d`, how far within its edge, `along` it, `h`, how high it is there, and whether it's the ramp. */
+  onWay(x, y) {
+    if (!this.high || !inBox(this.near, x, y)) return null;
+    const F = RAISED.fort, G = this.side, [u, v] = this.local(x, y), a = (u - G.u) * G.du + (v - G.v) * G.dv, b = Math.abs((u - G.u) * G.dv - (v - G.v) * G.du), r = Math.min(a, this.ramp - a + 0.01, F.path - b);
+    if (r > -1.5 && a > 0 && a <= this.ramp) return { d: F.path - b, along: a, h: this.high + (F.low - this.high) * (a / this.ramp), ramp: true };
+    if (!this.causeway) return null;
+    let d = -Infinity, along = 0, run = 0;
+    for (let k = 0; k < this.causeway.length - 1; k++) {
+      const [p, q] = this.causeway[k], ex = this.causeway[k + 1][0] - p, ey = this.causeway[k + 1][1] - q, l = Math.hypot(ex, ey), t = Math.max(0, Math.min(1, ((x - p) * ex + (y - q) * ey) / (l * l))), off = F.path - Math.hypot(x - p - ex * t, y - q - ey * t);
+      if (off > d) { d = off; along = run + t * l; }
+      run += l;
+    }
+    if (this.landing) d = Math.max(d, F.head - Math.max(Math.abs(x - this.landing[0]), Math.abs(y - this.landing[1]), (Math.abs(x - this.landing[0]) + Math.abs(y - this.landing[1])) * 0.72));
+    return { d, along, h: F.low, ramp: false };
   }
 
   /** How high it stands at a point; 0 off it. */
   rise(x, y) {
-    return inBox(this.box, x, y) && inRing(this.ring, x, y).d > 0 ? this.high : 0;
+    if (!inBox(this.box, x, y)) return 0;
+    if (inBox(this.fort, x, y) && this.within(x, y).d > 0) return this.high;
+    const w = this.onWay(x, y);
+    return w?.d > 0 ? w.h : 0;
   }
+
+  /** Whether a point is on the fort itself. */
+  holds(x, y) { return inBox(this.fort, x, y) && this.within(x, y).d > 0; }
 
   /** How far within its edge a point lies (`d`, below 0 outside), the way out from there (`nx`, `ny`), and how wide its wall is seen there (`wide`): `RAISED.footing` on the south, a third of that on the north. */
   face(x, y) {
@@ -113,8 +189,16 @@ export class Plinth {
   /** How far within the foot of its walls, and of the boulders tipped about it, a point lies; -Infinity well off it. */
   under(x, y) {
     if (!inBox(this.near, x, y)) return -Infinity;
-    const { d, wide } = this.face(x, y);
-    return d + wide + RUBBLE;
+    const { d, wide } = this.face(x, y), w = this.onWay(x, y);
+    return Math.max(this.high ? d + wide + RUBBLE : d + 1, w ? w.d + 1.6 : -Infinity);
+  }
+
+  /** How far forward of its post a battery of plan `P` is set, so that its walls lie along the fort's front, whatever its size: as far as it can go with all of it inside. */
+  seat(P) {
+    let on = RAISED.fort.seat - P.lines.stem;
+    const inside = () => P.outline.every(([u, v]) => this.#edges.every((e) => e.back || (u + on - e.u) * e.nu + (v - e.v) * e.nv < 0.3));
+    for (let k = 0; k < 16 && !inside(); k++) on -= 0.5;
+    return on; // (one too big for the fort stands over its sides)
   }
 }
 

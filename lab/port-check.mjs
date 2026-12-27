@@ -171,7 +171,8 @@ for (const name of ports) {
     // What each battery is worth: how the cheapest way in falls once it's silenced.
     const without = forts.length > 1 ? forts.map((f, k) => `${k + 1}: ${wayIn(wet, either(each.filter((_, i) => i !== k)), from, to).turns.toFixed(1)}`).join(', ') : '';
     console.log(`  ${who}: at least ${turns(found.turns)} under fire (${Math.round(found.units)} units), ${Math.round((100 * covered) / sea)}% of her water covered${without ? `; with one battery silenced, ${without}` : ''}`);
-    if (found.units < CELL) wrong.push(`${who} can come in without passing under any guns`);
+    if (port.left?.includes(kind)) { if (found.units < CELL) console.log(`  ${who} can come in without passing under any guns: left so, by the owner's choice`); }
+    else if (found.units < CELL) wrong.push(`${who} can come in without passing under any guns`);
     else if (found.turns < LEAST) wrong.push(`${who} is under fire for only ${turns(found.turns)} on the cheapest way in, and it should be about ${LEAST}`);
   }
   const seen = ways.deep?.way.filter((_, k, all) => k % 8 === 0 || k === all.length - 1).map((k) => `${Math.round(mid(k % N) / port.plan.scale + port.plan.x)},${Math.round(mid(Math.floor(k / N)) / port.plan.scale + port.plan.y)}${hot[k] ? '!' : ''}`);

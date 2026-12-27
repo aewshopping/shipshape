@@ -415,6 +415,16 @@ class Boat {
   }
 }
 
+/** The point `back` units short of the end of a run of points `by`, and `off` to one side of it. */
+function alongBack(by, back, off) {
+  for (let k = by.length - 1; k > 0; k--) {
+    const a = by[k - 1], b = by[k], l = Math.hypot(b.x - a.x, b.y - a.y), f = (l - back) / l;
+    if (back <= l || k === 1) return { x: a.x + (b.x - a.x) * Math.max(0, f) - ((b.y - a.y) / l) * off, y: a.y + (b.y - a.y) * Math.max(0, f) + ((b.x - a.x) / l) * off };
+    back -= l;
+  }
+  return by.at(-1);
+}
+
 export class Boarding {
   #ships = null;
   #told = []; // the ships whose decks know each other (`board.others`)
@@ -2541,15 +2551,20 @@ export class Boarding {
         if (!standing(c) || c.aboard || c.crossing || c.fight || c.job !== 'flee' || !c.atPost) continue;
         let r = this.rafts.find((o) => o.ashore && o.from === s);
         if (!r) {
-          r = { id: raftId++, ...this.#safeGround(s, ships), vx: 0, vy: 0, men: [], age: 0, from: s, ashore: true };
+          r = { id: raftId++, ...(this.#wayOut(s, ships) ?? this.#safeGround(s, ships)), vx: 0, vy: 0, men: [], age: 0, from: s, ashore: true };
           this.rafts.push(r);
+          if (r.by) s.board.train = FORT.train; // (some have the length of the yard to run, so it's laid the longer)
         }
         // They stand in loose rows, across the way they came, the first out in the middle.
         const k = r.men.length;
         const file = Math.ceil((k % 8) / 2) * (k % 2 ? 1 : -1) * 2 + rand(-0.5, 0.5);
         const row = Math.floor(k / 8) * 2.1 + rand(-0.6, 0.6);
         const [cs, sn] = [Math.cos(r.way), Math.sin(r.way)];
-        c.afoot = { ...toWorld(s, c.x, c.y), to: { x: r.x + cs * row - sn * file, y: r.y + sn * row + cs * file } };
+        if (r.by) {
+          // Out by the gate and down the way from it, to stand along the end of that two abreast, the first out furthest on.
+          c.afoot = { ...toWorld(s, c.x, c.y), by: [...r.by.slice(0, -1), alongBack(r.by, Math.floor(k / 2) * 1.8, (k % 2 ? 1 : -1) * 0.8)] };
+          c.afoot.to = c.afoot.by.shift();
+        } else c.afoot = { ...toWorld(s, c.x, c.y), to: { x: r.x + cs * row - sn * file, y: r.y + sn * row + cs * file } };
         Object.assign(c, { raft: r, transfer: null, goal: null, task: null });
         r.men.push(c);
       }
@@ -2565,9 +2580,18 @@ export class Boarding {
         const step = FORT.run * fitness(c) * dt;
         a.way = Math.atan2(dy, dx);
         if (d > step) Object.assign(a, { x: a.x + (dx / d) * step, y: a.y + (dy / d) * step });
-        else Object.assign(a, { x: a.to.x, y: a.to.y, to: null });
+        else Object.assign(a, { x: a.to.x, y: a.to.y, to: a.by?.shift() ?? null });
       }
     }
+  }
+
+  /** The way out of the fort that battery `s` is the front of (`Plinth`), as the points `by` which its people run, with where that brings them (`x`, `y`) and which `way`; or null, with none, or a ship lying in the way. */
+  #wayOut(s, ships) {
+    const fort = this.land?.fortAt?.(s.x, s.y);
+    if (!fort || !fort.out.length) return null;
+    const by = fort.out.map(([x, y]) => ({ x: x + this.land.dx, y: y + this.land.dy })), end = by.at(-1), from = by.at(-2);
+    if (ships.some((o) => o !== s && !o.sinking && !o.escaped && Math.hypot(o.x - end.x, o.y - end.y) < o.plan.radius + RAFT.pickup + 8)) return null;
+    return { ...end, way: Math.atan2(end.y - from.y, end.x - from.x), by };
   }
 
   /** Where the people of battery `s` run to (`x`, `y`), and which `way`: straight out behind it, or as near that as keeps them clear of every ship. */

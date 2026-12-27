@@ -21,7 +21,7 @@ const LEAST = 0.45;               // screen pixels a pixel of art below which th
 const FRIGHT = { shot: 130, landHit: 60, burst: 170, musket: 45, exploded: 380 };
 
 const HEARD = 1.7;                // ...and how much further off in a town, where the noise runs along the lanes
-const TOWN = [0, 30, 90, 140, 200], GUARD = 8; // people about a port's town, by how many there are ashore, and sentries in its castle and on its mole
+const TOWN = [0, 14, 36, 60, 100], GUARD = 8; // people about a port's town, by how many there are ashore, and sentries in its castle and on its mole
 
 /** The battle's events that make them take fright. */
 export const NOISES = new Set(Object.keys(FRIGHT));

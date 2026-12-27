@@ -69,6 +69,9 @@ Object.assign(KINDS, TOWNSFOLK); // (so the painter of the folk ashore has them 
 
 const REACH = 150;            // squares each way that one will look for somewhere to go
 const FAR = [500, 7000];      // squares looked over before they've gone far enough, least and most
+const LONGEST = 22000;         // ...and when it's one place they're making for
+const ABOUT = 13;              // units about a gate that people gather in
+const ASTRAY = 0.15;           // the share of the time they're anywhere else than where people gather
 const EAR = 0.9;              // seconds before the last of them takes fright
 const HIDE = [14, 26], CALL = [4, 16]; // seconds indoors, from a gun, and on an errand
 const SPELL = { stand: [1, 4], act: [4, 10], rest: [10, 25] };
@@ -80,46 +83,79 @@ export class Crowd {
   #line = new Int32Array((2 * REACH + 1) ** 2);
   #due;
 
-  /** `many` people about the lanes of a `town` painted (`TownPicture`), and `guards` in the castle and on the mole: put there by `stock`. */
+  /**
+   * `many` people about the streets of a `town` painted (`TownPicture`), and `guards` in the castle and on the mole: put there by `stock`. They gather where a town's people do: about its gates, within and
+   * without, in the market and along the main streets (`haunts`, the squares of each); only a few are down the lanes.
+   */
   constructor(town, many = 90, guards = 8) {
-    Object.assign(this, { town, walk: town.walk, all: [] });
+    Object.assign(this, { town, walk: town.walk.slice(), all: [] });
+    const haunts = this.#haunts();
     const spots = { [LANE]: [], [DOOR]: [], [QUAY]: [], [YARD]: [] }, lot = Object.entries(TOWNSFOLK).filter(([k]) => k !== 'sentry').flatMap(([k, b]) => Array(b.share).fill(k));
     this.walk.forEach((g, k) => { if (g) spots[g].push(k); });
+    this.haunts = haunts.filter((h) => h.length);
     this.#due = { n: 0, many, all: many + guards, spots, lot };
   }
 
   /** Where a square of the town's ground lies, in the frame of its land. */
   #at(k) { return { x: this.town.x + ((k % this.town.wide) + 0.5) * (CELL / U), y: this.town.y + (Math.floor(k / this.town.wide) + 0.5) * (CELL / U) }; }
 
+  /** The squares about each gate and the market, and along the main streets, the roads just outside the gates made ground to walk on too: one list for each. */
+  #haunts() {
+    const { wide, deep, plan } = this.town, { gates, market: [mx, my, broad], streets, roads } = plan, out = [...gates, null, null].map(() => []);
+    const near = (lines, x, y, by) => lines.some((pts) => pts.some(([ax, ay], n) => {
+      if (!n) return false;
+      const [bx, by_] = pts[n - 1], ex = ax - bx, ey = ay - by_, t = Math.max(0, Math.min(1, ((x - bx) * ex + (y - by_) * ey) / (ex * ex + ey * ey)));
+      return (x - bx - ex * t) ** 2 + (y - by_ - ey * t) ** 2 < by * by;
+    }));
+    for (let k = 0; k < wide * deep; k++) {
+      const { x, y } = this.#at(k), g = gates.findIndex((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < ABOUT * ABOUT);
+      // Outside the gate the road is no part of the town's picture; nobody stands on it where the wall's drawn over him.
+      if (!this.walk[k] && g >= 0 && near(roads, x, y, 3) && !this.town.hides(x, y)) this.walk[k] = LANE;
+      if (this.walk[k] !== LANE && this.walk[k] !== QUAY) continue;
+      if (g >= 0) out[g].push(k); else if ((mx - x) ** 2 + (my - y) ** 2 < broad * broad) out.at(-2).push(k); else if (near(streets, x, y, 2.4)) out.at(-1).push(k);
+    }
+    return out;
+  }
+
+  /** Somewhere people go, on the ground in `where`: a gate, the market or a main street, each as likely as another; from `a`, if he's given, not too far to walk to. -1 if there's none to be found. */
+  #haunt(where, a = null) {
+    for (let n = 0; n < 12; n++) {
+      const k = any(any(this.haunts));
+      if (!where.includes(this.walk[k])) continue;
+      const p = this.#at(k), off = a ? Math.max(Math.abs(p.x - a.x), Math.abs(p.y - a.y)) : 0;
+      if (off < (REACH * CELL * 0.85) / U) return k;
+    }
+    return -1;
+  }
+
   /** Put them about the town, for as many milliseconds as are given. */
   stock(ms = Infinity) {
     const { many, all, spots, lot } = this.#due, t0 = performance.now();
     while (this.#due.n < all && performance.now() - t0 < ms) {
       const n = this.#due.n++, guard = n >= many, kind = guard ? 'sentry' : any(lot);
-      // (One in ten of the townspeople on the mole, if it's no place they never go.)
+      // (Of those anywhere, a few on the mole, if it's no place they never go.)
       const ground = guard ? (n % 2 ? YARD : QUAY) : TOWNSFOLK[kind].where.includes(QUAY) && Math.random() < 0.18 ? QUAY : LANE;
       if (!spots[ground].length) continue;
       const a = { kind, dir: Math.random() < 0.5 ? 1 : -1, clock: Math.random() * 9, path: [], what: 'stand', t: Math.random() * 2, k: 0 };
-      // The emptiest of a few places tried, so they're spread about, and with somewhere to go from there.
-      let far = -1;
-      for (let c = 0; c < 8; c++) {
-        const k = any(spots[ground]), p = this.#at(k), off = Math.min(1e6, ...this.all.map((o) => (o.x - p.x) ** 2 + (o.y - p.y) ** 2));
-        if (off > far && this.#way(k, TOWNSFOLK[kind].where, () => false).seen > 60) { far = off; Object.assign(a, p, { k }); }
+      // Where people gather, most of them; else anywhere. A few places tried, for one with somewhere to go from there and nobody on the very spot.
+      for (let c = 0; c < 12 && a.x == null; c++) {
+        const at = !guard && this.haunts.length && Math.random() > ASTRAY ? this.#haunt(TOWNSFOLK[kind].where) : -1, k = at < 0 ? any(spots[ground]) : at, p = this.#at(k);
+        if (!this.all.some((o) => (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < 3) && this.#way(k, TOWNSFOLK[kind].where, () => false).seen > 60) Object.assign(a, p, { k });
       }
-      if (far >= 0) this.all.push(a);
+      if (a.x != null) this.all.push(a);
     }
   }
 
-  /** Look out along the ways from square `k` over the ground in `where`, nearest first, till `is(square)` or it's gone far enough: `path`, the squares to there, and how many were `seen`. */
-  #way(k, where, is) {
-    const side = 2 * REACH + 1, from = this.#from, line = this.#line, x0 = (k % this.town.wide) - REACH, y0 = Math.floor(k / this.town.wide) - REACH, most = pick(FAR);
+  /** Look out along the ways from square `k` over the ground in `where`, nearest first, till `is(ground, square)` or it's gone far enough (`most` squares): `path`, the squares to there, and how many were `seen`. */
+  #way(k, where, is, most = pick(FAR)) {
+    const side = 2 * REACH + 1, from = this.#from, line = this.#line, x0 = (k % this.town.wide) - REACH, y0 = Math.floor(k / this.town.wide) - REACH;
     from.fill(-1);
     let n = 0, end = -1;
     line[n++] = REACH * side + REACH;
     from[line[0]] = line[0];
     for (let q = 0; q < n && q < most; q++) {
       const c = line[q], i = c % side, j = (c - i) / side;
-      if (is(this.walk[(y0 + j) * this.town.wide + x0 + i])) { end = c; break; }
+      if (is(this.walk[(y0 + j) * this.town.wide + x0 + i], (y0 + j) * this.town.wide + x0 + i)) { end = c; break; }
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
         const a = i + di, b = j + dj, x = x0 + a, y = y0 + b, m = b * side + a;
         if (a < 0 || b < 0 || a >= side || b >= side || x < 0 || y < 0 || x >= this.town.wide || y >= this.town.deep || from[m] >= 0 || !where.includes(this.walk[y * this.town.wide + x])) continue;
@@ -139,7 +175,10 @@ export class Crowd {
     const go = (what, t) => { a.what = what; a.t = t; };
     if (was !== 'walk' && r < 0.72) {
       const errand = a.kind !== 'sentry' && Math.random() < 0.2;
-      a.path = this.#way(a.k, b.where, errand ? (g) => g === DOOR && Math.random() < 0.02 : () => false).path;
+      // On an errand, in at some door; else, as often as not, off to a gate or the market or along a street, if there's a way to it that's not too long.
+      const to = !errand && a.kind !== 'sentry' && this.haunts.length && Math.random() > ASTRAY ? this.#haunt(b.where, a) : -1, way = this.#way(a.k, b.where, errand ? (g) => g === DOOR && Math.random() < 0.02 : (_, m) => m === to, to < 0 ? undefined : LONGEST);
+      if (to >= 0 && way.path.at(-1) !== to) return go('stand', pick(SPELL.stand)); // (no way to it from here: he thinks again)
+      a.path = way.path;
       a.enters = errand && this.walk[a.path.at(-1)] === DOOR;
       return go('walk', 99);
     }

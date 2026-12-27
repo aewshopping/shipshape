@@ -3,6 +3,7 @@
 // (`GUIDES/map-types.md`, *How a port looks*).
 import { ART_UNIT as U, hash } from './pixels.js';
 import { boxOf, inBox, inRing } from './util.js';
+import { wallRing } from './town.js';
 
 /** Its colours, a ramp for each thing: `houses` their walls and `floors` their roofs, one of each to a house. `bright` is whitewash under a red castle, the owner's choice for Tripoli. */
 export const STYLES = {
@@ -12,6 +13,7 @@ export const STYLES = {
 export const OF = { lane: 'desert', yard: 'beach', tiles: 'fern', leaves: 'date', hedge: 'maquis', soil: 'earth', beds: 'meadow', pool: 'shoal', timber: 'wood', sacks: 'canvas', bales: 'straw', rock: 'oldrock' };
 const OUT = { d: -Infinity, along: 0 };
 const none = { h: 0, m: null };
+const STREET = 2.7;             // units each side of its middle that a main street is broad
 const box = (u, v, a, b, w, h) => Math.min(u - a, a + w - u, v - b, b + h - v);
 const ball = (d, r, squat = 1) => Math.sqrt(Math.max(0, r * r - d * d)) * squat;
 const speck = (x, y) => hash(Math.floor(x * U), Math.floor(y * U), 5);
@@ -20,6 +22,15 @@ const speck = (x, y) => hash(Math.floor(x * U), Math.floor(y * U), 5);
 export function joint(u, v, w, h) {
   const j = Math.floor(v / h), a = u + (j % 2 ? w * 0.45 : 0) + hash(j, 3, 51) * w * 0.3, i = Math.floor(a / w), n = hash(i, j, 52);
   return (a - i * w < 0.19 && n < 0.5) || (v - j * h < 0.19 && n > 0.35 && n < 0.85);
+}
+/** How far a point lies from the nearer of the `lines`, each a run of points. */
+function offLine(lines, x, y) {
+  let near = Infinity;
+  for (const pts of lines) for (let k = 0; k < pts.length - 1; k++) {
+    const [ax, ay] = pts[k], ex = pts[k + 1][0] - ax, ey = pts[k + 1][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey))), dx = x - ax - ex * t, dy = y - ay - ey * t;
+    near = Math.min(near, dx * dx + dy * dy);
+  }
+  return Math.sqrt(near);
 }
 /** The top of a wall `d` in from its face: merlons along the outer edge, and a paved walk sunk behind them. */
 function wallTop(h, d, along, m) {
@@ -73,7 +84,7 @@ const COLOURS = [...Array.from({ length: 27 }, (_, s) => [0, -s, 'wood', s % 2 ?
  * colours over it.
  */
 export function townOf(plan) {
-  const { walls: WALLS, castle: CASTLE, mole: MOLE, mosques: MOSQUES, yard: [KX, KY], gates: GATES } = plan, style = STYLES.bright;
+  const { walls: WALLS, castle: CASTLE, mole: MOLE, mosques: MOSQUES, yard: [KX, KY], gates: GATES, market: [SX, SY, SQ] } = plan, style = STYLES.bright;
   const C = Math.cos(plan.lanes), S = Math.sin(plan.lanes); // the lie of its lanes, along the harbour
   const MA = Math.atan2(plan.quay[1], plan.quay[0]), MC = Math.cos(MA), MS = Math.sin(MA); // the way the mole runs out
   // (Most of the picture is nowhere near the mole or the castle, and needn't be measured against them.)
@@ -138,6 +149,23 @@ export function townOf(plan) {
     return { h: 1.7, m: 'quay', tone: slab ? 3 : 4 };
   };
 
+  // The quays: paved as the mole is, a pale kerb to the water, posts to make fast to along it, and goods landed in heaps here and there. Where one runs into another, or into the mole, there's no edge between them.
+  const QUAYS = plan.quays.map((ring) => ({ ring, box: boxOf(ring) })), SEAWALL = wallRing(plan.seawall), NEAR_WALL = boxOf(SEAWALL), OUTER = plan.seawall.reduce((s, [x, y], k, all) => s + (k ? Math.hypot(x - all[k - 1][0], y - all[k - 1][1]) : 0), 0);
+  const quayAt = (x, y) => QUAYS.reduce((best, { ring, box }) => { if (!inBox(box, x, y)) return best; const q = inRing(ring, x, y); return q.d > best.d ? q : best; }, OUT);
+  const onQuay = ({ d, along }, x, y) => {
+    if (inBox(NEAR_WALL, x, y)) { const w = inRing(SEAWALL, x, y); if (w.d > 0) return w.along < OUTER ? wallTop(6.4, w.d, w.along, 'wall') : { h: 5.7, m: 'wall', tone: w.d < 0.6 ? 5 : 4 }; }
+    if (d <= 0) return null;
+    if (d < 1.2) return { h: 1.9, m: 'quay', tone: 5 };
+    if (d > 1.5 && d < 2.4 && ((along % 13) + 13) % 13 < 0.9) return { h: 3, m: 'timber', tone: 2 };
+    const i = Math.floor(along / 2.6), j = Math.floor((d - 3) / 2.6), w = hash(i, j, 63), du = along - (i + 0.5) * 2.6, dv = d - 3 - (j + 0.5) * 2.6, q = Math.max(Math.abs(du), Math.abs(dv)), o = Math.hypot(du, dv);
+    if (d > 3 && j < 2 && hash(Math.floor(along / 10.4), 5, 64) < 0.22 && !GATES.some((G) => Math.hypot(x - G.x, y - G.y) < 16) && offLine(plan.streets, x, y) > 4) {
+      if (w < 0.3 && o < 1.1) return { h: 3.4, m: 'timber', tone: o < 0.7 ? 4 : 2 };
+      if (w > 0.3 && w < 0.6 && q < 1.2) return { h: 3.2, m: 'bales', tone: Math.abs(du) < 0.2 ? 2 : 4 };
+      if (w > 0.6 && w < 0.8 && o < 1.25) return { h: 1.9 + ball(o, 1.25, 0.9), m: 'sacks', tone: 3 };
+    }
+    return { h: 1.7, m: 'quay', tone: joint(x * MC + y * MS + 900, y * MC - x * MS + 900, 3.4, 2.2) ? 3 : 4 };
+  };
+
   /** What stands at a gate, `u` along the wall from the middle of it and `v` out from the wall: a square tower either side, and a lower house between them over the way through. */
   const atGate = (u, v, x) => {
     const e = 2.7 - Math.max(Math.abs(Math.abs(u) - 4.3), Math.abs(v + 0.9));
@@ -149,7 +177,8 @@ export function townOf(plan) {
   /** What stands at a point of the world: `{ h, m, tone, r, k, look }`, how high, of what, how pale, its ramp if it has one of its own, which house it is, and what its walls show. */
   const standing = (x, y) => {
     const mole = inBox(NEAR_MOLE, x, y) ? inRing(MOLE, x, y) : OUT;
-    if (mole.d > 0) return onMole(mole.d, x, y);
+    const quay = quayAt(x, y), open = () => onQuay(quay, x, y) ?? none;
+    if (mole.d > 0) return mole.d < 1.2 && quay.d > 1.2 ? open() : onMole(mole.d, x, y);
     if (inBox(NEAR_CASTLE, x, y)) {
       const keep = inRing(CASTLE, x, y), e = bastionAt(x, y);
       if (e > 0) return e < 0.9 ? wallTop(10.6, e, x * 0.8 + y * 0.8, 'castle') : { h: 9.9, m: 'castle', tone: (e > 3 && e < 3.2) || (e < 3 && joint(x * 0.8 + y * 0.6 + 900, y * 0.8 - x * 0.6 + 900, 2.6, 1.6)) ? 3 : 4 };
@@ -158,14 +187,14 @@ export function townOf(plan) {
       if (out > -2) return foot(out, 'castle', 4.6, 2);
       if (out > -5 && x > KX - 2) { const h = boulder(x, y, 0.8 + (out + 2) * 0.13); if (h > 0) return { h, m: 'rock', tone: 3, slope: true }; }
     }
-    if (!inBox(NEAR_TOWN, x, y)) return none;
+    if (!inBox(NEAR_TOWN, x, y)) return open();
     for (const G of GATES) if (Math.abs(x - G.x) < 9 && Math.abs(y - G.y) < 9) {
       const g = atGate((x - G.x) * G.s - (y - G.y) * G.c, (x - G.x) * G.c + (y - G.y) * G.s, x);
       if (g) return g;
     }
     const town = inRing(WALLS, x, y), tower = towerAt(x, y);
     if (tower.d > 0) return wallTop(7.8, tower.d, tower.turn, 'wall');
-    if (town.d <= 0) { const out = Math.max(town.d, tower.d); return out > -1.2 ? foot(out, 'wall', 2.6, 1.2) : none; }
+    if (town.d <= 0) { const out = Math.max(town.d, tower.d); return out > -1.2 ? foot(out, 'wall', 2.6, 1.2) : open(); }
     if (town.d < 3) return wallTop(5.8, town.d, town.along, 'wall');
     if (town.d < 5.5) return { h: 0, m: 'lane', tone: 3 };
     for (const [k, M] of MOSQUES.entries()) {
@@ -182,6 +211,14 @@ export function townOf(plan) {
       const a = ((u + 60) % 4.1) - 2.05, b = ((v + 61.5) % 4.1) - 2.05, d = Math.hypot(a, b);
       return d < 1.75 ? { h: 5.9 + ball(d, 1.75, 0.9), m: 'dome', tone: 5 } : { h: 5.8, m: 'mosque', tone: 3, k };
     }
+    // Its main streets, broad enough for a laden camel to pass another, and the market square where they meet, stalls about the sides of it under their cloths and a well in the middle.
+    const sx = x - SX, sy = y - SY, way = Math.min(offLine(plan.streets, x, y) - STREET, Math.hypot(sx, sy) - SQ);
+    if (way < 0) {
+      const r = Math.hypot(sx, sy), n = Math.floor(((Math.atan2(sy, sx) / Math.PI + 1) / 2) * 11), t = (((Math.atan2(sy, sx) / Math.PI + 1) / 2) * 11 - n) * 2 * Math.PI * r / 11;
+      if (r < 1.5) return r < 0.9 ? { h: 0.6, m: 'pool', tone: 2 } : { h: 1, m: 'slab', tone: 5 };
+      if (r > SQ - 3.6 && r < SQ - 1 && t > 0.7 && t < 4.2 && offLine(plan.streets, x, y) > STREET) return { h: 2.7, m: 'awning', tone: Math.floor(t * 1.35) % 2, k: n % 5 };
+      return { h: 0, m: 'lane', tone: 4 };
+    }
     // The houses, shoulder to shoulder in little blocks, with crooked lanes between, and here and there a garden or a market instead.
     const u0 = x * C + y * S, v0 = -x * S + y * C, u = u0 + 2.6 * Math.sin(v0 / 31) + 1.1 * Math.sin(v0 / 9.3 + Math.floor(u0 / 60) * 2), BU = 27, bu = Math.floor(u / BU);
     const v = v0 + 2.2 * Math.sin(u0 / 37 + 2) + (hash(bu, 6, 9) - 0.5) * 0.16 * (u - bu * BU) + hash(bu, 5, 9) * 18, BV = 18.4, bv = Math.floor(v / BV), ru = u - bu * BU, rv = v - bv * BV;
@@ -196,7 +233,7 @@ export function townOf(plan) {
     const kind = hash(bu, bv, 55), p = ru - 2.4, q = rv - 2, PU = BU - 2.4, PV = BV - 2;
     if (kind < 0.05) {
       // A walled garden: a well in the middle, and beds in rows with the water let in between them.
-      const e = Math.min(p, PU - p, q, PV - q), w = Math.hypot(p - PU / 2, q - PV / 2);
+      const e = Math.min(p, PU - p, q, PV - q, way), w = Math.hypot(p - PU / 2, q - PV / 2);
       if (e < 0.5) return { h: 1.9, m: 'garden', r: 'beach', tone: 5 };
       if (w < 2) return w < 1.2 ? { h: 0.6, m: 'pool', tone: 2 } : { h: 1, m: 'slab', tone: 5 };
       if (e < 1.8 || w < 3.2 || Math.abs(p - PU / 2) < 0.8) return { h: 0, m: 'lane', tone: 4 };
@@ -210,7 +247,7 @@ export function townOf(plan) {
     }
     const split = 7.4 + hash(bu, bv, 12) * 2.6, two = split + 7.2 + hash(bu, bv, 13) * 2, lot = p < split ? 0 : p < two ? 1 : 2, l0 = [0, split, two][lot], l1 = [split, two, PU][lot];
     const cut = 6.6 + hash(bu * 3 + lot, bv, 14) * 3.2, row = q < cut ? 0 : 1, w0 = row ? cut : 0, w1 = row ? PV : cut;
-    const k = bu * 71 + bv * 13 + lot * 5 + row, H = (n) => hash(k, n, 77), e = Math.min(p - l0, l1 - p, q - w0, w1 - q), a = p - (l0 + l1) / 2, b = q - (w0 + w1) / 2;
+    const k = bu * 71 + bv * 13 + lot * 5 + row, H = (n) => hash(k, n, 77), e = Math.min(p - l0, l1 - p, q - w0, w1 - q, way), a = p - (l0 + l1) / 2, b = q - (w0 + w1) / 2;
     const tall = 2.8 + H(1) * 1.8 + (H(6) < 0.3 ? 2 : 0), r = style.houses[Math.floor(H(7) * style.houses.length)], roof = style.floors[Math.floor(H(8) * style.floors.length)];
     const house = (h, tone, extra) => ({ h, m: 'house', r, tone, k, look: 'house', ...extra }), floor = { h: tall, m: 'house', r: roof, tone: 4, k };
     if (H(2) < 0.07) { const d = Math.hypot(a, b); return d < 2.7 ? { h: tall + ball(d, 2.7, 0.95), m: 'dome', tone: 5 } : house(tall, 4); }
@@ -247,5 +284,8 @@ export function townOf(plan) {
   const lamps = [...posts.map((p) => ({ ...p, up: 4.4, reach: 9 })), ...BASTIONS.map(({ x, y }) => ({ x, y, up: 11, reach: 13 })), { x: KX + 5, y: KY + 9, up: 3, reach: 10 },
     { x: MOLE[0][0] + 97 * MC - 9 * MS, y: MOLE[0][1] + 97 * MS + 9 * MC, up: 11, reach: 24 }];
 
-  return { standing, planted, style, lamps, box: boxOf([...WALLS, ...CASTLE, ...MOLE], 12) };
+  /** Whether a point is the castle's own ground: a fort built against it stops at its wall. */
+  const keeps = (x, y) => inBox(NEAR_CASTLE, x, y) && (inRing(CASTLE, x, y).d > 0 || bastionAt(x, y) > 0);
+
+  return { standing, planted, style, lamps, keeps, box: boxOf([...WALLS, ...CASTLE, ...MOLE, ...plan.quays.flat(), ...SEAWALL], 12) };
 }

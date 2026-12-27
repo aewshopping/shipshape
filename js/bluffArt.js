@@ -44,7 +44,7 @@ function scrub(x, y, thick, grows) {
  * kept that's empty; and `wash`, the colour of the ground on top, palest where it's highest and fading into the land behind, a texel a unit, for the soft ground under everything. Trees and beasts keep off its face and
  * its brow (`edge`) and have the slope behind. `pace` lets a frame in between one stretch of the work and the next.
  */
-export async function paintBluff(b, look, pace) {
+export async function paintBluff(b, look, pace, works = []) {
   const { back, seed } = b, { rock, top, green, thick } = MADE[look] ?? MADE.desert, lie = (x, y) => b.at(x, y);
   // Each point of its edge, and where the foot of the face lies below it: every piece of the face hangs between two of these and the two feet under them, so wherever it turns the whole of it joins.
   // (Its stones spill a little further here than there.)
@@ -74,7 +74,7 @@ export async function paintBluff(b, look, pace) {
       for (let i = 0; i < W; i++) if (near[row + Math.floor((i + 0.5) / U / NEAR)]) fn(i, j, j * W + i);
     }
   };
-  const room = (x, y) => { const g = lie(x, y); return g.crest > 3 && g.d > 4.5 && g.d < BROW - 2; };
+  const room = (x, y) => { const g = lie(x, y); return g.crest > 3 && g.d > 4.5 && g.d < BROW - 2 && !works.some((w) => w.under(x, y) > -1.5); };
   // Bare rock along the brow, and the scrub and stones behind it.
   await each((i, j, n) => {
     const x = X + (i + 0.5) / U, y = Y + (j + 0.5) / U, g = lie(x, y);

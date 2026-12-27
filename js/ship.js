@@ -178,8 +178,14 @@ export class Ship {
     const k = this.stood;
     if (k && k.x === this.x && k.y === this.y && k.on === this.grounds) return k.h;
     const h = this.grounds.rise(this.x, this.y);
-    this.stood = { x: this.x, y: this.y, on: this.grounds, h };
+    this.stood = { x: this.x, y: this.y, on: this.grounds, h, stone: this.grounds.fortAt?.(this.x, this.y)?.of ?? null };
     return h;
+  }
+
+  /** The stone of the fort a battery is the front of (`Plinth`), a ramp of the palette, or null: only for the look of it. */
+  get stone() {
+    this.stand; // (worked out with it)
+    return this.fort ? this.stood?.stone ?? null : null;
   }
 
   /** Whether she'll fight on however few are left: a rowing boat with one of her people, or a man of her side's in her, alive and free. */

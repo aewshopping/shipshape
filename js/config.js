@@ -412,6 +412,7 @@ export const FORT = Object.freeze({
   // Ordered blown up, its people lay the train to its magazine and run for it, out by the open back:
   run: 5,               // units a second they run, in it and over the open ground behind, twice the pace of men at work
   safe: 23,             // units behind it they stop, clear of any harm from the blast (`BLAST.kill`)
+  train: 8,             // seconds its train burns in a fort with a way out to run round to (`Plinth`), longer than any other's (`FIRE.train`)
 });
 
 /**
@@ -516,7 +517,11 @@ export const RAISED = Object.freeze({
   carry: Object.freeze([1, 1.28, 1.6]), // how many times as far as `GUNS.range` a gun reaches from each level: 125, 160 and 200 units
   blind: 30,            // units within which a gun on high ground and a mark on the low can't be laid on each other
   climb: 4,             // units up or down that irons won't be thrown, nor men climb: a battery on higher ground is stormed from the land
-  plinth: Object.freeze({ long: 48, deep: 26, cut: 9 }), // units across a masonry platform built to raise a battery, from front to back of it, and off each front corner
+  // The fort a port's battery is the front of (`Plinth`): its outline is the battery's own, carried on. Units from the battery's middle: how far forward its front stands, how far
+  // back its yard runs and half its breadth, unless its place gives others; how much a square one's front corners are cut; and how far forward the front of the battery's own wall lies within it.
+  fort: Object.freeze({ front: 8.5, back: 16, half: 22, line: 8, point: 6, corner: 0.9, seat: 8, wall: 2.3, kerb: 0.9, parapet: 2.5, // (its walls as thick and as high as a battery's; a low kerb across the back; and the most guns there's room for in a straight one and a pointed one)
+    gate: 2.6,            // half the breadth of the way out of it...
+    ramp: 9, path: 2, low: 1.7, head: 4 }), // ...how long the ramp down from there is, half the breadth of the ramp and of the causeway it comes down to, how high that stands, and how broad its landing is, from the middle
   footing: 3.2,         // units its walls' foot stands out from their tops: as far down the picture as they're drawn
   steep: 1.5,           // how much further off, as a share of `TRANSFER.beach`, a landing place seems to a boat's cox if the way up from it is a cliff's face
 });

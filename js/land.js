@@ -526,12 +526,12 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   const coral = (x, y) => survey.coral(x, y);
   const grid = (step, seed, fn) => survey.scatter(step, seed, fn);
   const areas = look.areas(survey, ch, B), bluffs = [];
-  for (const b of high) bluffs.push(await paintBluff(b, survey.recipe.look, pace));
+  for (const b of high) bluffs.push(await paintBluff(b, survey.recipe.look, pace, survey.works));
   const works = [];
-  for (const p of plinths) { works.push(paintPlinth(p, ch)); await pace(); }
+  for (const p of survey.works) { works.push(paintPlinth(p, ch)); await pace(); }
   areas.push(...bluffs.flatMap((b) => b.areas), ...works);
   /** Whether anything's built at a point, or within `by` units: nothing grows there, nor lies about on the ground. */
-  const built = town || plinths.length ? (x, y, by = 0) => !!town?.on(x, y, by) || plinths.some((p) => p.under(x, y) > -by) : () => false;
+  const built = town || survey.works.length ? (x, y, by = 0) => !!town?.on(x, y, by) || survey.works.some((p) => p.under(x, y) > -by) : () => false;
   const roads = survey.recipe.town?.roads ? new Roads(survey.recipe.town.roads, (x, y) => ch.at(x, y) > 0.012 && !built(x, y)) : null;
   const site = { survey, ch, wet, areas, sprites };
   const here = (x, y) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY;
@@ -542,7 +542,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     return { ...rk, sp: of[rk.kind === 'awash' ? 'awash' : 'skerries'][rk.n] };
   });
   for (const rk of rocks) items.push({ x: rk.x, y: rk.y, sp: rk.sp });
-  for (const l of survey.recipe.lanterns ?? []) items.push({ x: l.x, y: l.y, sp: lantern() });
+  for (const l of survey.works.flatMap((p) => p.lanterns)) items.push({ x: l.x, y: l.y, sp: lantern() });
   // Kept in squares by where they stand, each square's nearest last.
   const bx = Math.ceil(W / BUCKET), by = Math.ceil(H / BUCKET);
   const buckets = Array.from({ length: bx * by }, () => []);
@@ -580,7 +580,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
       paper.scale(1 / TEX, 1 / TEX);
       paper.translate(-B.minX, -B.minY);
       roads?.wash(paper);
-      for (const { ring, soft } of works) { paper.fillStyle = RAMPS[soft[0]][soft[1]]; paper.beginPath(); for (const [x, y] of ring) paper.lineTo(x, y); paper.fill(); }
+      for (const { ring, soft } of works) if (ring) { paper.fillStyle = RAMPS[soft[0]][soft[1]]; paper.beginPath(); for (const [x, y] of ring) paper.lineTo(x, y); paper.fill(); }
       paper.restore();
     }
     // The rock kept only as a shape (`path`), soft, under its crisp picture and for what's seen of it far out.
@@ -1370,7 +1370,7 @@ function townFor(survey, plinths) {
   if (!towns.has(survey.key)) towns.set(survey.key, new TownPicture(survey.recipe.town, plinths));
   return towns.get(survey.key);
 }
-/** The lantern that stands at the back of a port's batteries, painted once a light. */
+/** The lantern that stands by the gates of a port's batteries, painted once a light. */
 let post = null;
 onRelight(() => { post = null; });
 function lantern() {
@@ -1501,7 +1501,7 @@ export class Land {
   /** The lights that burn ashore by night, in the world: `up`, how high each hangs, and `reach`, how far it throws, in units. */
   get lamps() {
     return (this.lit ??= this.isles.flatMap(({ dx, dy, survey, key }) => {
-      const { town, lanterns = [] } = survey.recipe;
+      const { town } = survey.recipe, lanterns = survey.works.flatMap((p) => p.lanterns);
       return [...(town ? townFor({ key, recipe: survey.recipe }, survey.bluffs.filter((b) => b.made)).lamps : []), ...lanterns.map((l) => ({ ...l, up: 4.4, reach: 11 }))].map((l) => ({ ...l, x: l.x + dx, y: l.y + dy }));
     }));
   }

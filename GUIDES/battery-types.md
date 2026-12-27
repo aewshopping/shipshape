@@ -75,7 +75,7 @@ Fill in the brief yourself and let the owner correct it, as in section 2 of `GUI
 | **A new shape, guns facing one or two ways, no inward corners** | A half-moon, a square redoubt with one or two gun walls | All of section 3 |
 | **A new shape with inward corners, or guns facing three ways or more** | A star fort | The above, and the work in section 6. Tell the owner first |
 | **A new kind of part** | A tower, a gate, a mortar bed | Rules for both sides, the computer, the panel, README; follow `CLAUDE.md`'s checklists |
-| **A battery ashore** | On a headland | Built, in a port (`posts` in `ports.js`): it may stand on the beach, `DEPLOY.shore` off the waterline or twice that inland (`afloat`). Boats land people for it (`#landingBy`, `TRANSFER.beach`), who run up to it (`#upTheBeach`). Elsewhere it still stands in the sea |
+| **A battery ashore** | On a headland | Built, in a port (`posts` in `ports.js`): it may stand on the beach, `DEPLOY.shore` off the waterline or twice that inland (`afloat`). Boats land people for it (`#landingBy`, `TRANSFER.beach`), who run up to it (`#upTheBeach`). It's drawn as the front of a fort, in that fort's stone (`ship.stone`; *Its forts* in `GUIDES/map-types.md`). Elsewhere it still stands in the sea |
 
 ---
 
@@ -167,7 +167,7 @@ flies over, and can be hit back along the same flight. High and low can't hit ea
 up to `FORT.leaveBy` for a party still mustering (`boarding.mustering`), may send all but its captain, and then strikes. It's grappled, boarded and carried as a ship is. One taken is held or spiked (`prizeTerms`, `ENDINGS`), never sailed.
 
 **Fire and the magazine.** Stone never burns, and its floor is stone. A timber one's yard is `earth`, and shares of its deck are of `blaze.timber`. Ordered blown up (`burn`; `board.condemned`, for good) only the train to the magazine is
-lit, and its people run (`board.fleeing`, job `flee`, unless the enemy's inside) out by the open side to `FORT.safe` off (`boarding.#runClear`, each at `c.afoot`), where they stand in the open: a raft in all but name (`ashore`, `drawStanders`). `blastAfoot` takes any not far
+lit, and its people run (`board.fleeing`, job `flee`, unless the enemy's inside) out by the open side to `FORT.safe` off (`boarding.#runClear`, each at `c.afoot`), or down the way made for them where it's part of a port's fort (`#wayOut`), where they stand in the open: a raft in all but name (`ashore`, `drawStanders`). `blastAfoot` takes any not far
 enough, and nobody inside lives.
 
 **Explosion and ruin.** `FortBlast` runs bursts out from the magazine over whatever ground the plan covers, and `Ruin` stands there for the rest of the battle, painted from the same map of heights broken down. Both ask only `partAt` and `fortCovers` for

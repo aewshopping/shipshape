@@ -646,6 +646,7 @@ class Blast {
     this.fx = works.fx;
     paintAll();
     this.plan = ship.plan;
+    this.stone = ship.stone;
     this.at = null;     // where she lay as she went
     this.t = -FIRE.fuse; // seconds: below 0, the flames jetting from her hatch and ports, until she's told to go (`blow`)
     this.flash = 0;     // seconds of the first white instant left, all else stopped
@@ -920,13 +921,13 @@ class Blast {
   }
 
   #deck() {
-    const K = lookOf(this.plan);
+    const K = lookOf(this.plan, this.stone);
     const { w, h } = K.cell;
     return this.src ??= new Uint32Array(pixelsOf(K.decks, this.bin * w, 0, w, h).data.buffer);
   }
 
   shape() {
-    const K = lookOf(this.plan), S = K.cell, C = K.rigCell;
+    const K = lookOf(this.plan, this.stone), S = K.cell, C = K.rigCell;
     return this.white ??= [flat(K.extras, DAY.gold[3], ...K.hullShadow, S.w, S.h), flat(K.extras, DAY.white[5], ...K.rigShadow, C.w, C.h)];
   }
 
@@ -937,7 +938,7 @@ class Blast {
   #part(side) {
     if (this.parts[side]) return this.parts[side];
     const src = this.#deck();
-    const { w, h: H, ox } = lookOf(this.plan).cell;
+    const { w, h: H, ox } = lookOf(this.plan, this.stone).cell;
     const burnt = this.scorch?.words;
     const words = new Uint32Array(w * H), at = new Float32Array(w * H);
     const L = this.plan.lines;
@@ -999,7 +1000,7 @@ class Blast {
   drawWreck(G) {
     if (!this.halves || this.sunk >= 1) return;
     const { ctx, d, time } = G;
-    const K = lookOf(this.plan);
+    const K = lookOf(this.plan, this.stone);
     const S = K.cell;
     for (const h of this.halves) {
       const cv = this.#half(h, K);
@@ -1062,7 +1063,7 @@ class Blast {
   drawFlash(G) {
     if (this.flash <= 0) return;
     const { ctx, d } = G;
-    const K = lookOf(this.plan);
+    const K = lookOf(this.plan, this.stone);
     const S = K.cell, C = K.rigCell;
     const [x, y] = dev(G, this.at.x, this.at.y);
     const c = Math.cos(this.at.heading) * d, s = Math.sin(this.at.heading) * d;
@@ -1211,7 +1212,7 @@ class FortBlast extends Blast {
     const { reach } = this.ruin;
     if (this.flash > 0 || reach > this.far + 4) return;
     const { ctx, d } = G;
-    const K = lookOf(this.plan), S = K.cell;
+    const K = lookOf(this.plan, this.stone), S = K.cell;
     const [x, y] = dev(G, this.at.x, this.at.y);
     const c = Math.cos(this.at.heading) * d, s = Math.sin(this.at.heading) * d;
     ctx.save();
@@ -1229,6 +1230,7 @@ class FortBlast extends Blast {
 class Ruin {
   constructor(ship, works) {
     this.plan = ship.plan;
+    this.stone = ship.stone;
     this.works = works;
     this.at = { x: ship.x, y: ship.y, heading: ship.heading };
     // Of its guns, those near the magazine are flung away; the rest lie about where they stood.
@@ -1250,7 +1252,7 @@ class Ruin {
     bake();
     this.light0 = lightNow();
     const colour = (ramp, tone) => word(R[ramp][Math.min(R[ramp].length - 1, tone)]);
-    this.art = ruinOf(this.plan, ...sunFor(sunBin(this.at.heading)), colour, word(SHADE));
+    this.art = ruinOf(this.plan, ...sunFor(sunBin(this.at.heading)), colour, word(SHADE), this.stone);
     this.done = false;
   }
 

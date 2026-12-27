@@ -145,7 +145,7 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
 * **Toulon**, with its own batteries, is the last battle of all, open once the Armament is beaten, wherever that was. Lose there and you may try again with the fleet you had.
 * The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries: on the mole, by the
-  castle, at the English Fort, at each end of the reef and on the great shoal. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
+  castle, at the English Fort, at each end of the reef and on the great shoal, with six or eight heavy guns each. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 
 ### Battle settings

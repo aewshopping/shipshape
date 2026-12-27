@@ -4,15 +4,23 @@
 import { TERRAIN } from './config.js';
 import { boxOf, inBox, inRing } from './util.js';
 
-const FEET = { mole: 3, castle: 6, walls: 3.5 }; // units about its walls that belong to them: their foot leans out so far, and boulders are tipped along the castle's
+const SEAWALL = 2; // half the breadth of the wall along the seaward side of the outer quay, units
+/** The ring round that wall, from the line it runs along (`pts`): out along its seaward face first and back along the other. */
+export function wallRing(pts) {
+  const side = (k) => pts.map(([x, y], n) => { const a = pts[Math.max(0, n - 1)], b = pts[Math.min(pts.length - 1, n + 1)], ex = b[0] - a[0], ey = b[1] - a[1], l = Math.sqrt(ex * ex + ey * ey); return [x + (k * SEAWALL * ey) / l, y - (k * SEAWALL * ex) / l]; });
+  return [...side(1), ...side(-1).reverse()];
+}
+
+const FEET = { mole: 3, quay: 2.4, seawall: 1.5, castle: 6, walls: 3.5 }; // units about its walls that belong to them: their foot leans out so far, and boulders are tipped along the castle's
 
 const TOWER = { castle: 10.5, walls: 7 }; // ...and about each corner of the castle and the town, where a bastion or a tower stands out
 
 export class Town {
-  /** `plan` is the town of a port's recipe, in the frame of the land: `walls`, `castle` and `mole`, each a ring of points. */
+  /** `plan` is the town of a port's recipe, in the frame of the land: `walls`, `castle`, `mole` and each of its `quays` a ring of points, and `seawall` a line of them. */
   constructor(plan) {
     this.plan = plan;
-    this.parts = [['mole', TERRAIN.mole, 'tufa'], ['castle', TERRAIN.keep, 'sandstone'], ['walls', TERRAIN.house, 'tufa']].map(([k, high, of]) => ({ ring: plan[k], high, of, feet: FEET[k], box: boxOf(plan[k]), near: boxOf(plan[k], FEET[k] + 8), towers: TOWER[k] }));
+    const part = (k, high, of, ring = plan[k]) => ({ ring, high, of, feet: FEET[k], box: boxOf(ring), near: boxOf(ring, FEET[k] + 8), towers: TOWER[k] });
+    this.parts = [part('castle', TERRAIN.keep, 'sandstone'), part('walls', TERRAIN.house, 'tufa'), part('seawall', TERRAIN.house, 'tufa', wallRing(plan.seawall)), part('mole', TERRAIN.mole, 'tufa'), ...plan.quays.map((ring) => part('quay', TERRAIN.mole, 'tufa', ring))];
     this.box = boxOf(this.parts.flatMap((p) => p.ring), 10);
   }
 

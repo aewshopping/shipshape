@@ -1830,7 +1830,7 @@ export class Shipboard {
     if (this.condemned) this.#feed();
     this.firedFor += dt;
     const spent = (this.plan.fort && this.condemned) || (F.alight && F.share >= FIRE.magazine); // the fire, or the train laid in a battery, has reached her powder
-    if (this.powder && (!this.fired || this.firedFor >= FIRE.train) && F.fuse === null && spent) {
+    if (this.powder && (!this.fired || this.firedFor >= (this.train ?? FIRE.train)) && F.fuse === null && spent) {
       F.fuse = FIRE.fuse;
       this.notices.push({ type: 'magazine', x: 0, y: 0 });
     }

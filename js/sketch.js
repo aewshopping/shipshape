@@ -9,7 +9,7 @@ import { layLand, surveysOf } from './chart.js';
 import { MAPS } from './atlas.js';
 import { Shores, shoresRecipe } from './coast.js';
 import { DRAUGHT, MAP, TERRAIN } from './config.js';
-import { layField } from './fleet.js';
+import { garrisoned, layField } from './fleet.js';
 import { DAY, word } from './palette.js';
 import { Ship } from './ship.js';
 import { shipOptions } from './shipyard.js';
@@ -104,8 +104,8 @@ function draw(pieces) {
 const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height: (x, y) => survey.chart.at(x, y), recipe: survey.recipe, lie: survey.lie, stony: (x, y) => survey.stony(x, y), rocks: survey.rocks, town: survey.town, works: survey.bluffs.filter((b) => b.made), get shoal() { return !!survey.recipe.shoal; } });
 const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
 
-// The finished squares at most, each look's trees and patches, the granite's, and an island's hilltop (MB); a rock's shapes, a unit of its length (bytes).
-const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 14, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600, town: 2.5 };
+// The finished squares at most, each look's trees and patches, the granite's, and an island's hilltop (MB); a port's town, and each fort of its; a rock's shapes, a unit of its length (bytes).
+const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 14, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600, town: 2.5, fort: 0.6 };
 /**
  * About how many megabytes a battle on this `land` holds once every bit of it has been looked at close to, as the settings menu reckons it
  * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit and a little more, the shapes of its rock,
@@ -124,6 +124,7 @@ export function weighs(land) {
     const area = across(B.minX, B.maxX, dx) * across(B.minY, B.maxY, dy);
     parts[mine] += (survey.chart.v.length * 4 + area * (look ? 5 : 6)) / MB; // (one of them for the points its surf runs along)
     if (survey.town) parts.mainland += HELD.town;
+    parts[mine] += (survey.works?.length ?? 0) * HELD.fort;
     if (coast) parts.mainland += HELD[look] ?? 0; // (there's only ever one)
     else if (survey.chart.v.some((h) => h > 0.57)) parts[mine] += HELD.hilltop;
     for (const o of outcrops ?? []) parts.rock += (o.rx * (stone && stone !== 'limestone' ? HELD.outcrop : HELD.ledge)) / MB; // (limestone's in layers, as granite is)
@@ -142,7 +143,7 @@ let last = { isles: '', shoals: '', pieces: [] };
  * changed something more).
  */
 export function* sketch(number, ships) {
-  const began = performance.now(), chart = readChart(number), { make, seed } = chart, squadrons = squadronsOf(ships);
+  const began = performance.now(), chart = readChart(number), { make, seed } = chart, squadrons = squadronsOf({ ...ships, enemy: garrisoned(ships.enemy ?? [], chart) });
   const { zones } = layField(squadrons, chart);
   const corners = Object.entries(zones).filter(([, z]) => !z.open).map(([team, z]) => {
     const c = Math.cos(z.facing), s = Math.sin(z.facing), d = z.depth / 2, w = z.width / 2;

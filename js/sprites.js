@@ -31,7 +31,7 @@ import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, BINS, hash, paperOf, wanting } from './pixels.js';
 import { FRIGATE_PLAN, PIT } from './deckPlan.js';
 import { gearAt } from './deckGear.js';
-import { fortAt, fortWallAt, furnaceWreckAt } from './fortArt.js';
+import { fortAt, fortUpAt, fortWallAt, furnaceWreckAt } from './fortArt.js';
 
 const TAU = Math.PI * 2;
 let R = RAMPS; // the ramps being painted with
@@ -988,7 +988,7 @@ function cellsOf(P) {
  * rig's, the water over her deck in its looks, then her masts gone by the
  * board for each side's canvas, to either side, a row of them for each side.
  */
-function paintLook(P) {
+function paintLook(P, stone) {
   const { ship: S, rig: C } = cellsOf(P);
   const lanternAt = [Math.round(S.ox + lanternX(P) * U), S.oy];
   // Her deck, for each bin, her lantern over the taffrail.
@@ -997,7 +997,7 @@ function paintLook(P) {
     const [sx, sy] = sunFor(b);
     paint(dctx, b * S.w, 0, S.w, S.h, (i, j) => {
       const [lx, ly] = local(S, i, j);
-      return deckAt(P, i, j, lx, ly, sx, sy);
+      return P.fort ? fortAt(P, lx, ly, sx, sy, stone) : deckAt(P, i, j, lx, ly, sx, sy);
     });
     if (!P.open && !P.fort) lantern(dctx, b * S.w + lanternAt[0], lanternAt[1]); // an open boat shows no light, nor a battery
   }
@@ -1019,7 +1019,7 @@ function paintLook(P) {
   const { cv: extras, g: ectx } = paperOf(Math.max(S.w * across, S.w + C.w), S.h * (1 + wrecks.length * Math.ceil(fallen / across)));
   paint(ectx, 0, 0, S.w, S.h, (i, j) => {
     const [lx, ly] = local(S, i, j);
-    return deckAt(P, i, j, lx, ly, 1, 0) ? ['shade', 0] : null;
+    return (P.fort ? fortUpAt(P, lx, ly) : deckAt(P, i, j, lx, ly, 1, 0)) ? ['shade', 0] : null;
   });
   paint(ectx, S.w, 0, C.w, C.h, (i, j) => {
     const [lx, ly] = local(C, i, j);
@@ -1093,27 +1093,28 @@ function paintLook(P) {
   };
 }
 
-/** A form's pictures (`plan`, her deck plan), painted at first need and kept, the longest undrawn let go when too many are kept. */
-export function lookOf(plan, ramps = RAMPS) {
-  let look = LOOKS.get(plan.key);
+/** A form's pictures (`plan`, her deck plan; `stone`, a battery's fort's, `ship.stone`), painted at first need and kept, the longest undrawn let go when too many are kept. */
+export function lookOf(plan, stone = null, ramps = RAMPS) {
+  const name = stone ? `${plan.key} ${stone}` : plan.key;
+  let look = LOOKS.get(name);
   if (look && LOOK_SHEETS.some((key) => wanting(look[key]))) {
     drop(look); // some of it was left blank for want of canvas memory, and now there's enough
     look = null;
   }
   if (look) {
-    LOOKS.delete(plan.key);
-    LOOKS.set(plan.key, look); // the last drawn last
+    LOOKS.delete(name);
+    LOOKS.set(name, look); // the last drawn last
     look.drawn = performance.now();
     return look;
   }
   const t0 = performance.now();
   const was = R;
   R = ramps;
-  look = paintLook(plan);
+  look = paintLook(plan, stone);
   R = was;
   look.drawn = performance.now();
   look.ms = look.drawn - t0;
-  LOOKS.set(plan.key, look);
+  LOOKS.set(name, look);
   while (LOOKS.size > LOOKS_KEPT) {
     const [key, old] = LOOKS.entries().next().value;
     if (look.drawn - old.drawn < LOOKS_IDLE) break;
@@ -1134,7 +1135,7 @@ export function bake(ramps = RAMPS) {
   if (ART.ready) return ART;
   const t0 = performance.now();
   R = ramps;
-  lookOf(FRIGATE_PLAN, ramps);
+  lookOf(FRIGATE_PLAN, null, ramps);
   const G = GUN_CELL;
   const M = MORTAR_CELL;
   const { cv: bits, g: bctx } = paperOf(Math.max(G.w * BINS, DAMAGE[0].scar.w * SCARS), G.h * 2 + M.h * 2 + 10 + DAMAGE.reduce((h, Z) => h + Z.hole + Z.scar.h * 2, 0));

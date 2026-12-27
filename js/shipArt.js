@@ -358,7 +358,7 @@ export class ShipArt {
     const fade = sink > 0 ? Math.max(0, 1 - Math.ceil(sink * 4) / 4) : 1;
     if (fade <= 0) return null;
     bake();
-    const K = lookOf(ship.plan);
+    const K = lookOf(ship.plan, ship.stone);
     const S = K.cell;
     const { m, X, Y, pr } = ShipArt.#device(ctx, x, y);
     const d = (s * pr) / U;
@@ -428,11 +428,21 @@ export class ShipArt {
     // (A bastion's walls lie aslant in the picture: those that are down are cut out of it.)
     const gone = ship.plan.splay ? walls.filter((w) => w.down) : [];
     const up = gone.length || !walls.some((w) => w.down) ? all : [piece(-FORT.front, -inner, FORT.parapet, inner), ...walls.filter((w) => !w.down).map((w) => piece(w.x0, w.y0, w.x1, w.y1))];
-    for (const [[sx, sy], high, pieces] of [[K.hullShadow, FORT_HIGH.floor, all], [K.rigShadow, FORT_HIGH.wall, up]]) {
+    // (Part of a fort, its walls throw their shadow on the fort's yard and no further down.)
+    const tall = ship.stone ? FORT_HIGH.inFort : FORT_HIGH;
+    if (ship.stone) {
+      ctx.save();
+      ShipArt.#frame(ctx, X, Y, rot, d);
+      ctx.beginPath();
+      const { outline, splay } = ship.plan, ends = [outline.at(-1), outline[0]].map(([x, y]) => [x - 3.4, y + Math.sign(y) * 3]);
+      for (const [x, y] of splay ? [...outline, ends[0], [-FORT.front * 3, ends[0][1]], [-FORT.front * 3, ends[1][1]], ends[1]] : [[FORT.front, -99], [FORT.front, 99], [-99, 99], [-99, -99]]) ctx.lineTo(x * U, y * U);
+      ctx.clip();
+    }
+    for (const [[sx, sy], high, pieces] of [[K.hullShadow, tall.floor, all], [K.rigShadow, tall.wall, up]]) {
       const n = Math.ceil(high / most);
       for (let k = 1; k <= n; k++) {
         ShipArt.#frame(ctx, X + (ux * high * k) / n, Y + (uy * high * k) / n, rot, d);
-        const cut = gone.length && pieces === up && high === FORT_HIGH.wall;
+        const cut = gone.length && pieces === up && high === tall.wall;
         if (cut) {
           ctx.save();
           ctx.beginPath();
@@ -447,6 +457,7 @@ export class ShipArt {
         if (cut) ctx.restore();
       }
     }
+    if (ship.stone) ctx.restore();
   }
 
   /**
@@ -534,7 +545,7 @@ export class ShipArt {
       return;
     }
     bake();
-    const K = lookOf(ship.plan);
+    const K = lookOf(ship.plan, ship.stone);
     const S = K.cell;
     const b = ship.board;
     this.over = null;
@@ -626,7 +637,7 @@ export class ShipArt {
    */
   static reach(ship, d, rot) {
     bake();
-    const { cell: S, rigCell: C } = lookOf(ship.plan);
+    const { cell: S, rigCell: C } = lookOf(ship.plan, ship.stone);
     const long = Math.max(S.ox, S.w - S.ox, C.ox, C.w - C.ox) + ENSIGN.w;
     const oars = ship.plan.benches.length ? Math.ceil((ship.plan.beam / 2 + OARS.reach) * U) : 0;
     const broad = Math.max(S.oy, S.h - S.oy, C.oy, C.h - C.oy, oars) + ENSIGN.h;
@@ -774,7 +785,7 @@ export class ShipArt {
     const words = new Uint32Array(w * h);
     const lim = floodLimit(flood);
     const mask = K.bare;
-    if (breached) paintWorn(b.plan, b.walls, ...sunFor(bin), (i, j, ramp, tone) => { words[(j + oy) * w + i + ox] = word(R[ramp][Math.min(R[ramp].length - 1, tone)]); });
+    if (breached) paintWorn(b.plan, b.walls, ...sunFor(bin), (i, j, ramp, tone) => { words[(j + oy) * w + i + ox] = word(R[ramp][Math.min(R[ramp].length - 1, tone)]); }, ship.stone);
     const cols = [word(R.blood[0]), word(R.red[0]), word(R.blood[1])];
     for (const pool of this.pools.values()) {
       const want = Math.min(pool.most, 1 + pool.step * 0.6);
@@ -1110,7 +1121,7 @@ export class ShipArt {
     // Prisoners below wave white flags on sticks up through the gaps in her grating: two, or three if there are many.
     const held = b.prisoners.length;
     if (held) {
-      lookOf(ship.plan).gaps.slice(0, held < TRUCE.many ? 2 : 3).forEach(([gx, gy], k) => {
+      lookOf(ship.plan, ship.stone).gaps.slice(0, held < TRUCE.many ? 2 : 3).forEach(([gx, gy], k) => {
         const [px, py] = at(gx, gy);
         const t = this.time * CREW.animRate * TRUCE.rate * TRUCE.steps.length * (1 + k * 0.13) + k * 3.4 + ship.id;
         standing.push({ sp: F.truce[Math.floor(t) % F.truce.length], px, py });

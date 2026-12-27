@@ -627,6 +627,7 @@ export class Survey {
   #shore = null;
   #bare = null;
   #bluffs = null;
+  #works = null;
   #town = null;
 
   /**
@@ -642,7 +643,10 @@ export class Survey {
   get heights() { return this.#chart && !this.like ? this.#chart.v.length : 0; }
 
   /** The high ground on it (`bluffs.js`): its bluffs, and the platforms built to raise its batteries. */
-  get bluffs() { return (this.#bluffs ??= [...(this.recipe.bluffs ?? []).map((b) => new Bluff(b)), ...(this.recipe.plinths ?? []).map((p) => new Plinth(p))]); }
+  get bluffs() { return (this.#bluffs ??= [...(this.recipe.bluffs ?? []).map((b) => new Bluff(b)), ...this.works.filter((p) => p.high)]); }
+
+  /** The forts a port's batteries are the fronts of (`Plinth`), those on the ground with those built up. */
+  get works() { return (this.#works ??= (this.recipe.plinths ?? []).map((p) => new Plinth(p))); }
 
   /** The town that stands on it (`town.js`), or null. */
   get town() { return (this.#town ??= this.recipe.town ? new Town(this.recipe.town) : null); }
@@ -1205,6 +1209,9 @@ export class Island {
     for (const b of this.survey.bluffs) h = Math.max(h, b.rise(x - this.dx, y - this.dy));
     return h;
   }
+
+  /** The fort at a world point that a battery there is the front of (`Plinth`), or null. */
+  fortAt(x, y) { return this.survey.works.find((w) => w.holds(x - this.dx, y - this.dy)) ?? null; }
 
   /** The bluff at a world point, or null. */
   bluffAt(x, y) {

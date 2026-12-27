@@ -24,8 +24,8 @@ export const RISE = { [LANE]: 0, [DOOR]: 0, [QUAY]: 1.7, [YARD]: 0.8 };
 const ROUND = new Set(['dome', 'tiles', 'shed', 'sacks', 'leaves', 'rock', 'hedge']);
 
 const BARE = { h: 0, m: null };
-/** Whether a point is a platform's, or right by its foot, where the town keeps off. */
-const kept = (clear, x, y) => clear.some((p) => p.under(x, y) > -0.8);
+/** Whether a point is a fort's, or right by its foot, where the town keeps off, all but the castle's own walls (`keeps`), and the quay its ramp comes down to. */
+const kept = (clear, keeps, x, y) => clear.some((p) => (p.causeway ? p.under(x, y) > -0.8 : p.rise(x, y) || p.face(x, y).d > -4.2)) && !keeps(x, y);
 
 /** Where a town's picture lies in its land's frame (`x`, `y`, its corner), on whole pixels of art, and its size in them (`W`, `H`). */
 export function frameOf(box) {
@@ -38,8 +38,8 @@ export function frameOf(box) {
  * strip to `done({ from, squares, walk, table })`: the squares of it, null where one's empty, and `table`, the colour each number stands for from 2 up, `[ramp, tone, dim]`, as far as it's got.
  */
 export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
-  const { standing, planted, style, box } = townOf(plan), { x: X0, y: Y0, W, H } = frameOf(box), WIDE = Math.ceil(W / CELL);
-  const at = (x, y) => (kept(clear, x, y) ? BARE : standing(x, y)), trees = planted(X0, Y0, W / U, H / U, ISO);
+  const { standing, planted, style, box, keeps } = townOf(plan), { x: X0, y: Y0, W, H } = frameOf(box), WIDE = Math.ceil(W / CELL);
+  const at = (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), trees = planted(X0, Y0, W / U, H / U, ISO);
   const table = [], codes = new Map();
   const codeOf = (ramp, tone, dim) => {
     const key = `${ramp}${tone}${dim ? '-' : ''}`;
@@ -167,8 +167,8 @@ export class TownPicture {
   #numbers;
 
   constructor(plan, clear) {
-    const { standing, lamps, box } = townOf(plan);
-    Object.assign(this, { plan, clear, lamps, standing: (x, y) => (kept(clear, x, y) ? BARE : standing(x, y)), ...frameOf(box) });
+    const { standing, lamps, box, keeps } = townOf(plan);
+    Object.assign(this, { plan, clear, lamps, standing: (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), ...frameOf(box) });
     Object.assign(this, { cols: Math.ceil(this.W / SQUARE), wide: Math.ceil(this.W / CELL), deep: Math.ceil(this.H / CELL), rows: Math.ceil(this.H / SQUARE), squares: [], table: [] });
     this.walk = new Uint8Array(this.wide * this.deep);
     this.box = { x0: this.x, y0: this.y, x1: this.x + this.W / U, y1: this.y + this.H / U };
@@ -205,7 +205,7 @@ export class TownPicture {
         hand.onmessage = ({ data }) => { this.#take(data); if (!--left) go(); };
         hand.onerror = no;
         this.#hands.push({ hand, go });
-        hand.postMessage({ plan, clear: clear.map(({ x, y, c, s, high }) => ({ x, y, c, s, high })), strips });
+        hand.postMessage({ plan, clear: clear.map((p) => p.recipe), strips });
       })));
     } catch {
       this.#dismiss();
