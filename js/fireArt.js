@@ -11,7 +11,7 @@
 
 import { FIRE } from './config.js';
 import { RAMPS as R, DAY, word, lightNow, onRelight, SHADE } from './palette.js';
-import { ART_UNIT as U, SUN, canvasOf, retire, hash, sunBin, thinned, thickened } from './pixels.js';
+import { ART_UNIT as U, SUN, canvasOf, paperOf, pixelsOf, retire, hash, sunBin, thinned, thickened } from './pixels.js';
 import { ART, bake, lookOf, sunFor, GUN_CELL, SAIL_RAMP } from './sprites.js';
 import { fallOf, shaded } from './shadows.js';
 import { fortCovers, ruinOf, HIGH_RUIN } from './fortArt.js';
@@ -143,10 +143,7 @@ function paintRag(ramp, w, seed) {
 
 /** The same shape all one colour (`hex`). */
 function flat(src, hex, sx = 0, sy = 0, w = src.width, h = src.height) {
-  const cv = document.createElement('canvas');
-  cv.width = w;
-  cv.height = h;
-  const g = cv.getContext('2d');
+  const { cv, g } = paperOf(w, h);
   g.drawImage(src, sx, sy, w, h, 0, 0, w, h);
   g.globalCompositeOperation = 'source-in';
   g.fillStyle = hex;
@@ -186,9 +183,7 @@ const paintEmbers = () => sheet(EMBER_FRAMES, EMBER_LEVELS, EMBER, EMBER, (f, l,
 
 /** A soft round light, to be added to what's beneath. */
 function paintGlow() {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 128;
-  const g = cv.getContext('2d');
+  const { cv, g } = paperOf(128, 128);
   const n = parseInt(DAY.fire[1].slice(1), 16);
   const rgb = `${n >> 16}, ${(n >> 8) & 255}, ${n & 255}`;
   const f = g.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -316,7 +311,7 @@ export class Scorch {
     const fresh = !this.words;
     if (fresh) {
       this.words = new Uint32Array(w * h);
-      this.solid = K.decks.getContext('2d').getImageData(0, 0, w, h).data; // where she is, by its alpha
+      this.solid = pixelsOf(K.decks, 0, 0, w, h).data; // where she is, by its alpha
       this.grain = new Float32Array(w * h).fill(NaN); // the noise at each pixel, worked out once
     }
     const { solid, words, grain } = this;
@@ -651,6 +646,7 @@ class Blast {
     this.fx = works.fx;
     paintAll();
     this.plan = ship.plan;
+    this.stone = ship.stone;
     this.at = null;     // where she lay as she went
     this.t = -FIRE.fuse; // seconds: below 0, the flames jetting from her hatch and ports, until she's told to go (`blow`)
     this.flash = 0;     // seconds of the first white instant left, all else stopped
@@ -925,13 +921,13 @@ class Blast {
   }
 
   #deck() {
-    const K = lookOf(this.plan);
+    const K = lookOf(this.plan, this.stone);
     const { w, h } = K.cell;
-    return this.src ??= new Uint32Array(K.decks.getContext('2d').getImageData(this.bin * w, 0, w, h).data.buffer);
+    return this.src ??= new Uint32Array(pixelsOf(K.decks, this.bin * w, 0, w, h).data.buffer);
   }
 
   shape() {
-    const K = lookOf(this.plan), S = K.cell, C = K.rigCell;
+    const K = lookOf(this.plan, this.stone), S = K.cell, C = K.rigCell;
     return this.white ??= [flat(K.extras, DAY.gold[3], ...K.hullShadow, S.w, S.h), flat(K.extras, DAY.white[5], ...K.rigShadow, C.w, C.h)];
   }
 
@@ -942,7 +938,7 @@ class Blast {
   #part(side) {
     if (this.parts[side]) return this.parts[side];
     const src = this.#deck();
-    const { w, h: H, ox } = lookOf(this.plan).cell;
+    const { w, h: H, ox } = lookOf(this.plan, this.stone).cell;
     const burnt = this.scorch?.words;
     const words = new Uint32Array(w * H), at = new Float32Array(w * H);
     const L = this.plan.lines;
@@ -1004,7 +1000,7 @@ class Blast {
   drawWreck(G) {
     if (!this.halves || this.sunk >= 1) return;
     const { ctx, d, time } = G;
-    const K = lookOf(this.plan);
+    const K = lookOf(this.plan, this.stone);
     const S = K.cell;
     for (const h of this.halves) {
       const cv = this.#half(h, K);
@@ -1067,7 +1063,7 @@ class Blast {
   drawFlash(G) {
     if (this.flash <= 0) return;
     const { ctx, d } = G;
-    const K = lookOf(this.plan);
+    const K = lookOf(this.plan, this.stone);
     const S = K.cell, C = K.rigCell;
     const [x, y] = dev(G, this.at.x, this.at.y);
     const c = Math.cos(this.at.heading) * d, s = Math.sin(this.at.heading) * d;
@@ -1216,7 +1212,7 @@ class FortBlast extends Blast {
     const { reach } = this.ruin;
     if (this.flash > 0 || reach > this.far + 4) return;
     const { ctx, d } = G;
-    const K = lookOf(this.plan), S = K.cell;
+    const K = lookOf(this.plan, this.stone), S = K.cell;
     const [x, y] = dev(G, this.at.x, this.at.y);
     const c = Math.cos(this.at.heading) * d, s = Math.sin(this.at.heading) * d;
     ctx.save();
@@ -1234,6 +1230,7 @@ class FortBlast extends Blast {
 class Ruin {
   constructor(ship, works) {
     this.plan = ship.plan;
+    this.stone = ship.stone;
     this.works = works;
     this.at = { x: ship.x, y: ship.y, heading: ship.heading };
     // Of its guns, those near the magazine are flung away; the rest lie about where they stood.
@@ -1255,7 +1252,7 @@ class Ruin {
     bake();
     this.light0 = lightNow();
     const colour = (ramp, tone) => word(R[ramp][Math.min(R[ramp].length - 1, tone)]);
-    this.art = ruinOf(this.plan, ...sunFor(sunBin(this.at.heading)), colour, word(SHADE));
+    this.art = ruinOf(this.plan, ...sunFor(sunBin(this.at.heading)), colour, word(SHADE), this.stone);
     this.done = false;
   }
 

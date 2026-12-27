@@ -11,10 +11,12 @@
 // course passes close enough, she comes up to it, stops there and swings to
 // the line's heading; from the next turn she follows on.
 
-import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
+import { FLEET, DEPLOY, HULLS, MAP, SHIP, TURN_TIME } from './config.js';
+import { MAPS } from './atlas.js';
 import { commandFromUV, commandToward, followPath, holdSpeedU, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose, windowOn } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
-import { sounding } from './chart.js';
+import { portLand, sounding } from './chart.js';
+import { PORTS, garrisonOf, placed } from './ports.js';
 import { clamp, clamp01, lerp, streamOf, wrapAngle } from './util.js';
 
 /**
@@ -266,18 +268,17 @@ export class Line {
   /**
    * Hold the flagship's plotted course to the fleet's pace: the same helm,
    * no more way than the pace allows (or as little as she can, if she can't
-   * shed it all this turn). Returns true if she was held back.
+   * shed it all this turn).
    */
   #holdToPace() {
     const f = this.flag;
     const cmd = f.command;
-    if (cmd.path) return false;
+    if (cmd.path) return;
     const pace = this.pace(f.wind == null ? null : f.heading + cmd.turn);
-    if (cmd.v1 <= pace + 1e-6) return false;
+    if (cmd.v1 <= pace + 1e-6) return;
     const w = windowOn(f, f.heading + cmd.turn);
     const u = w.hi > w.lo ? clamp01((pace - w.lo) / (w.hi - w.lo)) : 0;
     f.command = commandFromUV(Math.min(cmd.u ?? 1, u), cmd.v ?? 0, f);
-    return true;
   }
 
   /**
@@ -290,7 +291,7 @@ export class Line {
     // Ships still lining up take whichever places are nearest them now (unless the line as it stands is
     // nearly as good: they don't swap places for a few units).
     if (this.forming) this.assign(FLEET.reorder);
-    this.paced = this.#holdToPace();
+    this.#holdToPace();
     const f = this.flag;
     const pts = this.#wake();
     const now = pts[pts.length - 1].s;
@@ -615,6 +616,7 @@ export function neutralZone(zones, ships, side = 1, coast = 0) {
  */
 export function layField({ player, enemy, neutral = [] }, chart = null) {
   const placing = chart ? streamOf(chart.seed, 'place') : Math.random;
+  if (chart && MAPS[chart.map]?.port) return { zones: layHarbour({ player, enemy, neutral }, chart), placing };
   const zones = deployZones(placing() * Math.PI * 2, [player, enemy]);
   layDefault(player, zones.player);
   layDefault(enemy, zones.enemy);
@@ -623,6 +625,56 @@ export function layField({ player, enemy, neutral = [] }, chart = null) {
     layDefault(neutral, zones.neutral);
   }
   return { zones, placing };
+}
+
+/** Where a zone lies along each side of the map: its middle, `t` along the side and `d` in from it, and the way to the battle. */
+const ALONG = {
+  north: (t, d) => [t, d - MAP.half, Math.PI / 2], south: (t, d) => [t, MAP.half - d, -Math.PI / 2],
+  west: (t, d) => [d - MAP.half, t, 0], east: (t, d) => [MAP.half - d, t, Math.PI],
+};
+
+/**
+ * Lay out a battle for a port (`ports.js`). The Kestrel's side attacks it, coming in from the side of the map that lies to seaward; the other
+ * holds it, and may lie anywhere in it (`open`), its batteries at their posts to begin with and its ships at anchor (`riding`), as any neutrals are. Gives the zones.
+ */
+function layHarbour({ player, enemy, neutral }, chart) {
+  const port = PORTS[MAPS[chart.map].port], land = portLand(MAPS[chart.map].port, chart.seed, chart.make), { side, off = 0, along, width } = port.enter;
+  const room = roomFor([player]), taken = off + DEPLOY.offshore + room.depth, left = 2 * MAP.half - taken - DEPLOY.gap;
+  const zones = {
+    player: new Zone(...ALONG[side](along, off + DEPLOY.offshore + room.depth / 2), room.depth, Math.max(width, room.width)),
+    enemy: new Zone(...ALONG[side](0, taken + DEPLOY.gap + left / 2), left, 2 * MAP.half),
+  };
+  zones.enemy.facing += Math.PI; // (toward whoever comes in)
+  zones.enemy.open = true;
+  layDefault(player, zones.player);
+  const laid = [...player];
+  const lay = (ship, [px, py, degrees]) => {
+    const [x, y] = placed(port, px, py);
+    const heading = wrapAngle((degrees * Math.PI) / 180), on = ship.fort ? land.fortAt(x, y)?.seat(ship.plan) ?? 0 : 0; // (a battery's walls along the front of the fort it's part of)
+    Object.assign(ship, { x: x + on * Math.cos(heading), y: y + on * Math.sin(heading), heading, inLine: false, riding: true, posted: !!ship.fort }); // (a battery's part of the port: its captain can't shift it as he deploys)
+  };
+  const fits = (s) => clearOf(s, laid) && (s.fort || (afloat(s, land) && land.clearance(s.x, s.y, s.draught) > s.plan.length * 0.6));
+  /** Moor each of `ships` at the first of the `spots` she'll float at with nobody there, or else as near one of them as she can lie. */
+  const moor = (ships, spots) => {
+    for (const s of ships) {
+      const at = spots.find((spot) => { lay(s, spot); return fits(s); });
+      if (!at) search: for (let r = 1; r < 24; r++) for (const spot of spots) for (let k = 0; k < 8; k++) {
+        lay(s, spot);
+        s.x += r * 20 * [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7][k];
+        s.y += r * 20 * [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7][k];
+        if (fits(s) && zones.enemy.contains(s.x, s.y, s.plan.radius)) break search;
+      }
+      laid.push(s);
+    }
+  };
+  const { ships, forts } = asBuilt(enemy);
+  // Each battery has the first post free whose fort is made for its shape, or else any.
+  const pointed = ([, , , fort]) => fort?.shape === 'point', suits = (s) => [true, false].flatMap((yes) => port.posts.filter((p) => (pointed(p) === !!s.plan.splay) === yes));
+  for (const s of forts) moor([s], [...suits(s), ...port.moorings]);
+  moor(ships, port.moorings);
+  moor(neutral, port.traders);
+  if (neutral.length) zones.neutral = zones.enemy;
+  return zones;
 }
 
 /** The depth and width of a zone with room for any of `squadrons`, laid in rows. */
@@ -639,6 +691,12 @@ function roomFor(squadrons) {
     width *= 1.15;
   }
   return { depth, width };
+}
+
+/** What the side holding the land of `chart` fights with, of the `designs` it chose: in a port its ships, and always the port's own batteries after them, never any other. */
+export function garrisoned(designs, chart) {
+  if (!MAPS[chart?.map]?.port) return designs;
+  return [...designs.filter((d) => !HULLS[d.hull]?.fort), ...garrisonOf(chart.map)];
 }
 
 /** A squadron parted into its `ships` and its `forts`, which lie apart as they're first laid: a battery keeps no line. */
@@ -708,9 +766,15 @@ export function clearOf(ship, others) {
 
 /**
  * Whether `ship` floats where she lies: no bank of the `land` (or null) under her keel, nor any rock. A battery needs no
- * depth of water, but for now stands only in the sea, clear of the land.
+ * depth of water, but stands only in the sea, clear of the land; or, in a port, on the shore too, near the water, off its bare rock and out of its town; and on any
+ * platform built there for one.
  */
 export function afloat(ship, land) {
+  if (ship.fort && land?.survey?.recipe.port) {
+    const { survey } = land, x = ship.x - land.dx, y = ship.y - land.dy, inland = survey.lie.far.at(x, y);
+    if (survey.works.some((w) => w.high && w.holds(x, y))) return true;
+    return !survey.town?.tall(x, y) && inland > -DEPLOY.shore && inland < 2 * DEPLOY.shore && !survey.stony(x, y);
+  }
   if (ship.fort) return !land || !land.touches(ship).length;
   return !land || (!sounding(land, ship, ship.draught) && !land.touches(ship).length);
 }

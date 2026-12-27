@@ -1,0 +1,54 @@
+/* The ships leaf: the sides, then the squadron's ships in a row that slides under the finger, with the buttons to add
+   and take away always at its end. */
+.pick-sides button[aria-selected="true"] { color: #10283a; }
+
+.pick-sides span { opacity: 0.8; }
+.pick-line { display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; align-items: center; height: 66px; margin-top: 4px; border-bottom: 1px solid var(--line); }
+.pick-ships { position: relative; display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.pick-ships::-webkit-scrollbar { display: none; }
+
+.pick-ships button {
+  flex: 0 0 auto;
+  min-width: 92px;
+  height: 52px;
+  padding: 0 10px;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.pick-ships button b, .pick-ships button span { display: block; }
+.pick-ships button span { color: var(--ink-dim); }
+.pick-ships button[aria-pressed="true"] { border-bottom-color: currentColor; background: rgba(255, 255, 255, 0.08); }
+.pick-forts:empty { display: none; }
+.pick-none { display: none; }
+.none .pick-none { display: block; padding-top: 8px; }
+.none .pick-ship { display: none; }
+.pick-pic { display: block; width: 100%; height: 104px; image-rendering: pixelated; }
+.muster .pick-cap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 16px; }
+.pick-bar { display: grid; grid-template-columns: 6.1em minmax(0, 1fr); align-items: center; gap: 4px; font-size: 15px; line-height: 22px; }
+.pick-bar b { font-weight: 400; white-space: nowrap; }
+.pick-bar .bar { position: relative; height: 8px; overflow: visible; border-radius: 0; background: rgba(255, 255, 255, 0.12); }
+.pick-bar .bar i { position: absolute; inset: 0 auto 0 0; background: var(--paper); }
+.pick-bar .bar.up i { background: #45c98a; }
+.pick-bar .bar.down i { background: #e8825a; }
+.pick-bar .bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.muster .pick-key { margin-bottom: 2px; }
+.pick-same { width: 100%; margin-top: 12px; }
+.pick-note .warn { color: var(--gold); font-weight: 700; }
+
+/* A battery's own choices, in the same rows as a ship's guns and their weight. */
+.for-fort,
+.fort [data-kind="weight"],
+.fort .stepper:has([data-act="guns"]) { display: none; }
+
+.fort .for-fort { display: flex; }
+
+@media (min-width: 760px) {
+  .pick-ship { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 44px; align-items: start; }
+  .pick-pic { height: 150px; }
+}

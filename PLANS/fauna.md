@@ -38,6 +38,12 @@ All of them are passed by the owner.
   their head; then in again the same way. Wading pictures are made from those on dry sand by cutting off the legs and putting foam round them (`waded`).
 * **What it costs**: with Lots, 350 to 600 of them on a coast and its islands, under 0.1 ms a frame to move and about 0.3 ms to draw at most (a desktop).
 
+## Townspeople
+
+`townsfolk.js` (see them on `lab/town.html`): a merchant, a woman from market, a porter, a water seller, a child, a boy with a laden donkey, and sentries for the castle and the mole. They're drawn as all folk are, but don't
+wander: each finds its way along the lanes (`Crowd`, over the `walk` the town's painter works out, which leaves out any ground a roof hides), goes in and out at doors, and runs indoors from a gun. `Ashore` makes a crowd once all the land is there, the surf and all:
+none to 100 by the **Fauna** slider (36 as made), and 8 sentries whatever it says. All but a few keep to the gates, the market and the main streets (`haunts`), by the owner's wish. The beasts keep off all that's built.
+
 ## Adding or redrawing one
 
 1. Draw it from the side, facing right, to the sailor's scale: about 4.7 pixels to a metre. Only what's bigger than a hare can be told apart.

@@ -42,7 +42,7 @@ export function beyondShot(ship, x, y) {
 /** Is a world point (x, y, height h) inside the hull? */
 export function insideHull(ship, x, y, h = 0) {
   const plan = ship.plan;
-  if (h > plan.top) return false;
+  if (h > plan.top + (ship.stand ?? 0)) return false;
   const l = toLocal(ship, x, y);
   return insideFootprint(plan, l.x, l.y);
 }
@@ -73,7 +73,8 @@ export function entryFace(ship, p0, p1) {
     consider((Math.abs(a.y) - w) / (Math.abs(a.y) - Math.abs(b.y)), 'side');
   }
   // Deck, from above.
-  if (p0.h > plan.top && p1.h < p0.h) consider((p0.h - plan.top) / (p0.h - p1.h), 'deck');
+  const top = plan.top + (ship.stand ?? 0);
+  if (p0.h > top && p1.h < p0.h) consider((p0.h - top) / (p0.h - p1.h), 'deck');
 
   if (plan.fort) {
     // Behind the end of its side walls, a battery is as open as at the back.

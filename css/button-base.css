@@ -1,0 +1,30 @@
+/* What the buttons share: every button on the page, then the guns' and the crew orders' (`button-fire.css`,
+   `button-ammo.css`, `button-order.css`), so this comes before them. */
+
+button {
+  font-family: inherit;
+  color: var(--ink);
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fire-btn,
+.ammo-btn,
+.order-btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+  background: var(--panel-solid);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  border: 3px solid transparent;
+  transition: background-color 0.2s, border-color 0.2s, opacity 0.2s;
+}
+
+.fire-btn:disabled,
+.ammo-btn:disabled,
+.order-btn:disabled { opacity: 0.6; cursor: default; }

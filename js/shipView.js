@@ -7,7 +7,7 @@ import { rand } from './util.js';
 import { RAMPS as R, DAY, onRelight } from './palette.js';
 import { lanternX } from './sprites.js';
 import { SHIP } from './config.js';
-import { ART_UNIT, MEN_AT, hash } from './pixels.js';
+import { ART_UNIT, MEN_AT, freshContext, hash, snapper } from './pixels.js';
 import { shaded } from './shadows.js';
 
 // The colours of what she throws off, as it ages, in the light of the moment.
@@ -42,6 +42,32 @@ const BUBBLES = 0.82;
 // men (the sparks of a fight). Further off the screen than that she isn't drawn.
 const SIGHT = 30;
 const SIGHT_PX = 120;
+
+/** A lamp's light on what's about it, `reach` units out from a point of the world. */
+function glow(ctx, cam, x, y, reach, strength) {
+  const p = cam.toScreen(x, y);
+  const r = reach * cam.scale;
+  const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+  g.addColorStop(0, `rgba(${LAMP_RGB}, ${strength})`);
+  g.addColorStop(LAMP.heart / reach, `rgba(${LAMP_RGB}, ${strength * 0.75})`);
+  g.addColorStop(0.45, `rgba(${LAMP_RGB}, ${strength * 0.25})`);
+  g.addColorStop(1, `rgba(${LAMP_RGB}, 0)`);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = g;
+  ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+  ctx.restore();
+}
+
+/** A lamp that burns ashore (`Land.lamps`): its light on the ground about it, and its flame, hung `up` units over it. */
+export function drawLamp(ctx, cam, time, { x, y, up, reach }) {
+  if (!cam.inSight(x, y, reach, 0)) return;
+  const seed = x * 3.7 + y, flicker = 1 + LAMP.flicker * (Math.sin(time * 9 + seed) * 0.6 + Math.sin(time * 21.3 + seed * 3) * 0.4);
+  glow(ctx, cam, x, y, reach, LAMP.glow * flicker);
+  const snap = snapper(ctx), s = cam.toScreen(x, y), p = cam.scale / ART_UNIT, side = Math.max(1, 2 * p);
+  ctx.fillStyle = DAY.gold[3];
+  ctx.fillRect(snap(s.x), snap(s.y - up * 0.35 * cam.scale) - snap(p), snap(side), snap(side));
+}
 
 /**
  * With the glass drawn back there may be thirty ships in sight, and each is some hundreds of stamps: planking, holes, guns,
@@ -81,7 +107,7 @@ class FarPicture {
     return Math.atan2(Math.sin(rot - this.at.rot), Math.cos(rot - this.at.rot));
   }
 
-  /** Paint her again if it's time: `place` where she's drawn (`ShipView`), on a map of `pr` pixels to a CSS pixel. */
+  /** Paint her again if it's time: `place` where she's drawn (`ShipView`), on a map of `pr` pixels to a CSS pixel. False if there's no canvas memory to paint her in. */
   ready(art, place, pr, time) {
     const { ship, at } = this;
     if (this.scale !== place.s) this.zoomed = time;
@@ -91,14 +117,16 @@ class FarPicture {
       const k = place.s / at.s;
       const stretch = 1 + (FAR.stretch - 1) * (0.4 + 0.6 * this.lot);
       const right = k === 1 || (k < stretch && k > 1 / stretch && time >= this.zoomed && time - this.zoomed <= FAR.settle * this.lot);
-      if (right && time < this.due && time >= this.due - this.beat && Math.abs(this.#swung(place.rot)) * ship.plan.radius * place.s * pr < FAR.swing) return;
+      if (right && time < this.due && time >= this.due - this.beat && Math.abs(this.#swung(place.rot)) * ship.plan.radius * place.s * pr < FAR.swing) return true;
     }
     const d = (place.s * pr) / ART_UNIT;
     const shade = d < 1;
     const { rx, ry } = ShipArt.reach(ship, d, place.rot);
     const w = rx * 2;
     const h = Math.max(ry * (shade ? 4 : 2), Math.ceil(FAR.least / w));
-    const cv = this.cv ??= document.createElement('canvas');
+    this.cv ??= freshContext(w, h)?.canvas;
+    if (!this.cv) return false;
+    const cv = this.cv;
     const g = cv.getContext('2d');
     if (cv.width < w || cv.height < h || cv.width * cv.height > w * h * FAR.loose) {
       cv.width = w;
@@ -117,6 +145,7 @@ class FarPicture {
     this.shade = shade ? art.drawShadow(g, ship, { ...place, x: rx / pr, y: (ry * 3) / pr, told: false }) : null;
     art.draw(g, ship, { ...place, x: rx / pr, y: ry / pr, time, dt: this.owed, mark: false });
     this.owed = 0;
+    return true;
   }
 
   /** Stamp her, or her `shadow` (false if it isn't in the picture), with her middle at (x, y). */
@@ -220,12 +249,11 @@ export class ShipView {
     this.art.drawShadow(ctx, this.ship, this.place);
   }
 
-  /** Whether she's stamped from her far-off picture this frame, and that picture made ready. (Not going down, when all of her changes.) */
+  /** Whether she's stamped from her far-off picture this frame, and that picture made ready. (Not going down, when all of her changes, nor with no canvas memory for one.) */
   #fromFar(ctx, time) {
     const pr = Math.abs(ctx.getTransform().a) || 1;
     if ((this.place.s * pr) / ART_UNIT >= MEN_AT || this.ship.sinking) return false;
-    this.far.ready(this.art, this.place, pr, time);
-    return true;
+    return this.far.ready(this.art, this.place, pr, time);
   }
 
   /**
@@ -285,18 +313,7 @@ export class ShipView {
     const flicker = 1 + LAMP.flicker * (Math.sin(time * 11 + this.lampSeed) * 0.6 + Math.sin(time * 23.7 + this.lampSeed * 3) * 0.4);
     const strength = LAMP.glow * (1 - sink) * flicker;
     if (strength <= 0.01) return;
-    const p = cam.toScreen(x, y);
-    const r = LAMP.reach * cam.scale;
-    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    g.addColorStop(0, `rgba(${LAMP_RGB}, ${strength})`);
-    g.addColorStop(LAMP.heart / LAMP.reach, `rgba(${LAMP_RGB}, ${strength * 0.75})`);
-    g.addColorStop(0.45, `rgba(${LAMP_RGB}, ${strength * 0.25})`);
-    g.addColorStop(1, `rgba(${LAMP_RGB}, 0)`);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = g;
-    ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
-    ctx.restore();
+    glow(ctx, cam, x, y, LAMP.reach, strength);
   }
 
   /**

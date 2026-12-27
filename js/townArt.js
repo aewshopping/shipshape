@@ -1,0 +1,296 @@
+// Paints a port's town (its plan in ports.js, and what stands on it house by house in `barbary.js`): the light, the tilt, the shadows, the courses of the stone, and where its people may walk. It's kept not as a picture but as
+// the number of each pixel's colour, a byte apiece, in squares with the empty ones left out (about 2 MB for Tripoli, against 32), and read out into the land's own tiles as they're painted (land.js). The numbers say
+// nothing of the light, so one painting does for day and night. It takes some seconds, so it's done by a hand below (`townWorker.js`), or here between frames where there's none to be had.
+// `node lab/town-check.mjs` proves it sound.
+
+import { townOf, OF } from './barbary.js';
+import { ART_UNIT as U, freshContext, hash } from './pixels.js';
+import { RAMPS, SHADE, paletteEpoch } from './palette.js';
+import { inBox } from './util.js';
+
+const ISO = 0.35, CAST = 0.45, SX = -0.6, SY = -0.8; // as land.js has them
+const CLOTHS = ['red', 'blue', 'tan', 'gold', 'green'];
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const SQUARE = 128;             // pixels a side of the squares it's kept in, and rows it's painted at a time
+const CAST_ON = 1;              // the number of a pixel where nothing stands but a shadow falls
+const UP = 56, DOWN = 48;       // rows to the north whose shadows may reach a row, and to the south whose roofs may
+const HANDS = 4;                // hands at most set to painting it
+const WASH = [10, 26, 52, 92];  // what a shadow is on open water: a wash of this over it, as near as may be to what `SHADE` makes of it
+/** Where its people may walk (`walk`), a square of `CELL` pixels of art at a time: nowhere a roof or an awning hides the ground, so nobody need be drawn behind one. */
+export const CELL = 2, [LANE, DOOR, QUAY, YARD] = [1, 2, 3, 4];
+/** Units each stands above the ground. */
+export const RISE = { [LANE]: 0, [DOOR]: 0, [QUAY]: 1.7, [YARD]: 0.8 };
+/** What's lit by how it leans to the sun. */
+const ROUND = new Set(['dome', 'tiles', 'shed', 'sacks', 'leaves', 'rock', 'hedge']);
+
+const BARE = { h: 0, m: null };
+/** Whether a point is a fort's, or right by its foot, where the town keeps off, all but the castle's own walls (`keeps`), and the quay its ramp comes down to. */
+const kept = (clear, keeps, x, y) => clear.some((p) => (p.causeway ? p.under(x, y) > -0.8 : p.rise(x, y) || p.skirts(x, y))) && !keeps(x, y);
+
+/** Where a town's picture lies in its land's frame (`x`, `y`, its corner), on whole pixels of art, and its size in them (`W`, `H`). */
+export function frameOf(box) {
+  const x = 2 * Math.floor(box.x0 / 2), y = 2 * Math.floor(box.y0 / 2);
+  return { x, y, W: 11 * Math.ceil((box.x1 - x) / 2), H: 11 * Math.ceil((box.y1 - y) / 2) };
+}
+
+/**
+ * Paint a town from its `plan`, keeping off the platforms in `clear` (`Plinth`s), a strip at a time from the first of `strips` to the last: a generator, so whoever calls it may stop for breath. Hands each
+ * strip to `done({ from, squares, walk, table })`: the squares of it, null where one's empty, and `table`, the colour each number stands for from 2 up, `[ramp, tone, dim]`, as far as it's got.
+ */
+export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
+  const { standing, planted, style, box, keeps } = townOf(plan), { x: X0, y: Y0, W, H } = frameOf(box), WIDE = Math.ceil(W / CELL);
+  const at = (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), trees = planted(X0, Y0, W / U, H / U, ISO);
+  const table = [], codes = new Map();
+  const codeOf = (ramp, tone, dim) => {
+    const key = `${ramp}${tone}${dim ? '-' : ''}`;
+    let c = codes.get(key);
+    if (!c) { c = Math.min(255, table.push([ramp, tone, !!dim]) + 1); codes.set(key, c); }
+    return c;
+  };
+  /** A tree's leaves, hiding what's behind and shading what's under. */
+  const under = (i, j) => trees.some((t) => Math.abs(t.i - i) < 9 && j < t.j + 3 && j > t.j - 34);
+
+  /** What the ground is to walk on at a pixel of the picture: nothing (0) where something hides it, or there's no room to stand. */
+  function footing(i, j, row) {
+    const p = row(j).at[i], kind = p.m === 'lane' ? LANE : p.m === 'quay' && p.h < 2 ? QUAY : p.m === 'yard' && p.h ? YARD : 0;
+    if (!kind || under(i, j)) return 0;
+    const lift = Math.round(p.h * ISO * U);
+    for (const side of [-1, 1]) if (row(j).at[i + side]?.m !== p.m) return 0;
+    for (let t = 1; t < DOWN; t++) if (Math.round(row(j + t).high[i] * ISO * U) >= t + lift) return 0;
+    // Right under a house's wall there's a door to go in at.
+    return kind === LANE && j > 3 && row(j - 3).at[i].m === 'house' ? DOOR : kind;
+  }
+
+
+  /** One strip of the picture, rows `a` to `b`, a pixel to a byte: the number of its colour (`codeOf`), `CAST_ON` where only the shadow of something lies, or 0. `row(j)` gives a row of what stands there. */
+  function* strip(a, b, row) {
+    const im = new Uint8Array(W * (b - a));
+    const tops = []; // (how high it stands, row by row, for all the rows a shadow may come from, and the highest of them all)
+    let top = 0;
+    for (let j = Math.max(0, a - UP); j < b + DOWN; j++) { tops[j] = row(j).cast; for (const h of tops[j]) if (h > top) top = h; }
+    const shaded = (i, j, up) => {
+      for (let t = 1; t < UP; t++) {
+        const p = Math.round(i + SX * t), q = Math.round(j + SY * t);
+        const over = up + t / (CAST * U) + 0.15;
+        if (p < 0 || q < 0 || over > top) return false;
+        if (tops[q][p] > over) return true;
+      }
+      return false;
+    };
+    const put = (i, j, ramp, tone, dim) => {
+      if (j < a || j >= b || i < 0 || i >= W) return;
+      im[(j - a) * W + i] = codeOf(ramp, Math.max(0, Math.min(RAMPS[ramp].length - 1, Math.round(tone))), dim);
+    };
+    const high = (i, j) => row(Math.max(0, j)).high[Math.max(0, Math.min(W - 1, i))];
+    /** Which way a wall looks, by where the higher ground lies about its foot: from -1, square to the west and so toward the sun, to 1, away from it. */
+    const looks = (i, j, mid) => {
+      let x = 0, y = 0;
+      for (let n = -6; n <= 6; n += 2) for (let m = -6; m <= 6; m += 2) if (high(i + m, j + n) > mid) { x -= m; y -= n; }
+      return x / (Math.hypot(x, y) || 1);
+    };
+    /** How squarely what's round faces the sun at a point: 0 as level ground does, below it turned away. */
+    const sunOn = (i, j) => {
+      const x = ((high(i - 1, j) - high(i + 1, j)) * U) / 2, y = ((high(i, j - 1) - high(i, j + 1)) * U) / 2;
+      return (x * SX * 0.82 + y * SY * 0.82 + 0.57) / Math.sqrt(x * x + y * y + 1) - 0.57;
+    };
+    let next = trees.findIndex((t) => t.j >= a);
+    for (let j = a; j < b + DOWN; j++) {
+      yield;
+      const here = row(j), after = row(j + 1);
+      for (let i = 0; i < W; i++) {
+        const p = here.at[i];
+        if (!p.m) {
+          if (j < b && !im[(j - a) * W + i] && !clear.some((p) => p.rise(X0 + i / U, Y0 + j / U)) && shaded(i, j, 0)) im[(j - a) * W + i] = CAST_ON;
+          continue;
+        }
+        const up = Math.round(p.h * ISO * U), ramp = p.r ?? (p.m === 'awning' ? (p.tone ? 'canvas' : CLOTHS[p.k]) : style.of[p.m] ?? OF[p.m]);
+        const round = ROUND.has(p.m) || p.vault || p.slope;
+        let tone = p.m === 'awning' ? 2 + (p.tone ? 1 : 0) : p.tone;
+        // What's round is lit by how it leans to the sun; the flat keeps the tone it was given, but for grit underfoot.
+        if (round) tone += sunOn(i, j) * (p.slope ? 1.6 : 2.6);
+        else if (p.m === 'lane' || p.m === 'soil') tone += hash(i, j, 8) > 0.95 ? -1 : 0;
+        const dim = j - up < b && shaded(i, j, p.h);
+        put(i, j - up, ramp, tone, dim);
+        // Its face to the south, down to whatever stands before it: the paler the more it looks to the west, and darkest at its foot.
+        const low = Math.round(after.high[i] * ISO * U), tall = up - low;
+        if (tall < 1) continue;
+        const bent = round && tall < 7, side = tall > 3 && !bent ? looks(i, j, (p.h + after.high[i]) / 2) : 0, base = p.m === 'awning' ? 1 : bent ? tone - (p.slope ? 0 : 0.3) : Math.min(p.tone, 4.4) - 1.2 - side * 0.9;
+        for (let t = 1; t <= tall; t++) {
+          let r = ramp, k = base - (t === tall && tall > 4 && after.at[i].m ? 0.7 : 0);
+          const f = tall - t; // rows above its foot
+          if (p.look === 'gate' && Math.abs(p.u) < 1.5 && f < 22 - Math.abs(p.u) * Math.abs(p.u) * 4) { r = Math.abs(p.u) > 1.1 ? 'wood' : 'ink'; k = Math.abs(p.u) > 1.1 ? 1 : f < 4 ? 1 : 0; } else if (p.look === 'house' && tall > 6) {
+            const c = (i + Math.abs(p.k) * 3) % 13, n = Math.floor((i + Math.abs(p.k) * 3) / 13);
+            if (c < 2 && t > 2 && t < 6 && hash(n, p.k, 6) < 0.55) { r = t === 3 ? ramp : 'ink'; k = t === 3 ? base - 1 : 1; } else if (c > 5 && c < 9 && f < 5 && low === 0 && hash(n, p.k, 7) < 0.5) { r = f === 4 ? ramp : ['wood', 'blue', 'wood', 'green'][Math.abs(p.k) % 4]; k = f === 4 ? base + 1 : c === 6 ? 1 : 0; }
+          } else if (p.look === 'windows' && t > 3 && t < 9 && i % 8 < 3) { r = t === 4 && i % 8 !== 1 ? ramp : i % 8 === 0 ? 'blue' : 'ink'; k = r === ramp ? base : r === 'blue' ? 1 : 0; } else if (p.look === 'arches' && t > 2 && i % 6 > 0 && !(t < 5 && (i % 6 === 1 || i % 6 === 5)) && t < 11) { r = ramp; k = Math.min(1, base - 2); } else if (p.look === 'doors' && f < 6 && low < 4 && tall > 6 && i % 12 < 4 && !(f === 5 && (i % 12 === 0 || i % 12 === 3))) { r = 'wood'; k = i % 12 === 1 ? 1 : 0; } else if (p.look === 'slits' && i % 4 === 0 && t % 8 > 4) { r = 'ink'; k = 1; } else if ((p.m === 'wall' || p.m === 'castle' || p.m === 'quay') && tall > 3) {
+            // Courses of stone, picked out here and there and no more; a band under the walk; and loops to fire through.
+            const n = Math.floor(t / 4), c = Math.floor((i + (n % 2) * 5) / 10);
+            if (t === 4) k += 0.8; else if (p.m !== 'quay' && tall > 14 && t > 7 && t < 11 && i % 15 === 4) { r = 'ink'; k = 1; } else if (hash(c, n + j, 41) < 0.16) k += (hash(c, n, 42) < 0.5 ? 0.7 : -0.7);
+          }
+          put(i, j - up + t, r, k, dim && bent);
+        }
+      }
+      for (; next >= 0 && next < trees.length && trees[next].j <= j; next++) for (const [x, y, r, k] of trees[next].px) put(trees[next].i + x, trees[next].j - trees[next].up + y, r, k, false);
+    }
+    const walk = new Uint8Array(WIDE * Math.ceil((b - a) / CELL));
+    for (let j = a; j < b; j += CELL) for (let i = 0; i < W; i += CELL) walk[((j - a) / CELL) * WIDE + i / CELL] = footing(i, j, row);
+    return { im, walk };
+  }
+
+  const rows = new Map();
+  const row = (j) => {
+    let r = rows.get(j);
+    if (!r) {
+      r = { at: new Array(W), high: new Float32Array(W) };
+      for (let i = 0; i < W; i++) r.high[i] = (r.at[i] = at(X0 + (i + 0.5) / U, Y0 + (j + 0.5) / U)).h;
+      r.cast = r.high.slice(); // (and the trees as they shade the ground: a head on a stem)
+      for (const t of trees) if (Math.abs(t.j - j) <= t.r) { const w = Math.round(Math.sqrt(t.r * t.r - (t.j - j) ** 2)); for (let i = Math.max(0, t.i - w); i <= Math.min(W - 1, t.i + w); i++) r.cast[i] = Math.max(r.cast[i], t.h + t.tall); }
+      rows.set(j, r);
+    }
+    return r;
+  };
+  for (let from = first * SQUARE; from < Math.min(H, last * SQUARE); from += SQUARE) {
+    const to = Math.min(H, from + SQUARE), { im, walk } = yield* strip(from, to, row), squares = [];
+    for (let i0 = 0; i0 < W; i0 += SQUARE) {
+      const s = new Uint8Array(SQUARE * SQUARE), w = Math.min(SQUARE, W - i0);
+      for (let j = 0; j < to - from; j++) s.set(im.subarray(j * W + i0, j * W + i0 + w), j * SQUARE);
+      squares.push(s.some((v) => v) ? s : null);
+    }
+    done({ from, squares, walk, table: table.slice() });
+    for (const j of rows.keys()) if (j < to - UP - 8) rows.delete(j);
+  }
+}
+
+/** A town painted, or being painted: what the land's painter reads out into its tiles. */
+export class TownPicture {
+  #ink = null;
+  #hands = [];
+  #numbers;
+
+  constructor(plan, clear) {
+    const { standing, lamps, box, keeps } = townOf(plan);
+    Object.assign(this, { plan, clear, lamps, standing: (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), ...frameOf(box) });
+    Object.assign(this, { cols: Math.ceil(this.W / SQUARE), wide: Math.ceil(this.W / CELL), deep: Math.ceil(this.H / CELL), rows: Math.ceil(this.H / SQUARE), squares: [], table: [] });
+    this.walk = new Uint8Array(this.wide * this.deep);
+    this.box = { x0: this.x, y0: this.y, x1: this.x + this.W / U, y1: this.y + this.H / U };
+    this.strips = new Uint8Array(this.rows); // (which of its strips are painted)
+    this.#numbers = new Map();
+  }
+
+  /** Whether it's all painted. */
+  get done() { return this.strips.every((v) => v); }
+
+  /** Take in a strip painted: every hand numbers the colours as he comes to them, so his numbers are changed for ours. */
+  #take({ from, squares, walk, table }) {
+    const ours = new Uint8Array(256);
+    ours[CAST_ON] = CAST_ON;
+    table.forEach((c, n) => {
+      const key = c.join();
+      if (!this.#numbers.has(key)) this.#numbers.set(key, Math.min(255, this.table.push(c) + 1));
+      ours[n + 2] = this.#numbers.get(key);
+    });
+    const at = from / SQUARE;
+    squares.forEach((s, i) => { if (s) for (let k = 0; k < s.length; k++) s[k] = ours[s[k]]; this.squares[at * this.cols + i] = s; });
+    this.walk.set(walk, (from / CELL) * this.wide);
+    this.#ink = null;
+    this.strips[at] = 1;
+  }
+
+  /** Have it painted, a strip at a time: by a few hands below, each a share of it, or here, `pace` letting a frame in now and then. Resolves once it's all done, or given up. */
+  async paint(pace) {
+    const { plan, clear, rows } = this, many = Math.max(1, Math.min(HANDS, (navigator.hardwareConcurrency || 2) - 1));
+    try {
+      await Promise.all(Array.from({ length: many }, (_, n) => new Promise((go, no) => {
+        const hand = new Worker(new URL('./townWorker.js', import.meta.url), { type: 'module' }), strips = [n, n + 1].map((k) => Math.round((k * rows) / many));
+        let left = strips[1] - strips[0];
+        hand.onmessage = ({ data }) => { this.#take(data); if (!--left) go(); };
+        hand.onerror = no;
+        this.#hands.push({ hand, go });
+        hand.postMessage({ plan, clear: clear.map((p) => p.recipe), strips });
+      })));
+    } catch {
+      this.#dismiss();
+      if (this.stopped) return;
+      this.strips.fill(0);
+      for (const _ of paintTown(plan, clear, (part) => this.#take(part))) { await pace(); if (this.stopped) return; }
+    }
+    this.#dismiss();
+  }
+
+  #dismiss() { for (const { hand, go } of this.#hands.splice(0)) { hand.terminate(); go(); } }
+
+  /** Give it up, half painted or not. */
+  stop() { this.stopped = true; this.#dismiss(); }
+
+  get bytes() { return this.squares.reduce((n, s) => n + (s ? s.length : 0), 0) + this.walk.length; }
+
+  /** Whether all of it that's seen in a box is painted. */
+  ready(x0, y0, x1, y1) {
+    const b = this.box;
+    if (x1 < b.x0 || x0 > b.x1) return true;
+    for (let k = Math.max(0, Math.floor(((y0 - b.y0) * U) / SQUARE)); k < this.rows && b.y0 + (k * SQUARE) / U < y1; k++) if (!this.strips[k]) return false;
+    return true;
+  }
+
+  /** Whether anything of it stands at a point, or within `by` units: nothing else grows there, or wanders in. */
+  on(x, y, by = 0) {
+    if (!inBox(this.box, x, y)) return false;
+    return !![[0, 0], [by, 0], [-by, 0], [0, by], [0, -by]].slice(0, by ? 5 : 1).some(([a, b]) => this.standing(x + a, y + b).m);
+  }
+
+  /** Whether its picture hides a point, or comes within a pixel of the south of it: once it's painted, as it's read off the picture itself. */
+  hides(x, y) {
+    if (!inBox(this.box, x, y)) return false;
+    const i = Math.floor((x - this.x) * U), j = Math.floor((y - this.y) * U), at = (j) => this.squares[Math.floor(j / SQUARE) * this.cols + Math.floor(i / SQUARE)]?.[(j % SQUARE) * SQUARE + (i % SQUARE)] > CAST_ON;
+    return at(j) || at(j + 1);
+  }
+
+  /** Its colours in the light there is, by their numbers. */
+  get #inks() {
+    if (this.#ink && this.epoch === paletteEpoch()) return this.#ink;
+    this.epoch = paletteEpoch();
+    const dark = rgb(SHADE).map((v) => v / 255), out = new Uint8Array(256 * 3);
+    this.table.forEach(([ramp, tone, dim], n) => rgb(RAMPS[ramp][tone]).forEach((v, q) => { out[(n + 2) * 3 + q] = v * (dim ? dark[q] : 1); }));
+    return (this.#ink = out);
+  }
+
+  /**
+   * Lay on `ctx` as much of it as `cam` sees (a tile's own look, land.js): the town itself, or with `cast` only its shadow on the ground (`'land'`, to be multiplied by, or `'sea'`, a wash). Far out, several of its pixels are
+   * averaged into each one laid, so it goes soft and never shimmers.
+   */
+  lay(ctx, cam, dpr, cast = null) {
+    const p = cam.scale / U, k = 2 ** Math.max(0, Math.floor(Math.log2(1 / (p * dpr)) + 0.01));
+    const a = cam.toWorld(0, 0), b = cam.toWorld(cam.w, cam.h), step = 2 * k;
+    const i0 = Math.max(0, step * Math.floor(((a.x - this.x) * U - step) / step)), j0 = Math.max(0, step * Math.floor(((a.y - this.y) * U - step) / step));
+    const w = Math.ceil((Math.min(this.W, (b.x - this.x) * U + step) - i0) / k), h = Math.ceil((Math.min(this.H, (b.y - this.y) * U + step) - j0) / k);
+    if (w <= 0 || h <= 0) return;
+    const im = new Uint8ClampedArray(w * h * 4), inks = this.#inks, flat = cast === 'sea' ? WASH : cast ? [...rgb(SHADE), 255] : null, share = 1 / (k * k);
+    let any = false;
+    const sum = k > 1 ? new Uint32Array(w * h * 4) : null;
+    for (let y = j0; y < Math.min(this.H, j0 + h * k); y++) {
+      const line = Math.floor(y / SQUARE) * this.cols, v = (y % SQUARE) * SQUARE, r = Math.floor((y - j0) / k) * w;
+      for (let c = Math.floor(i0 / SQUARE); c < this.cols && c * SQUARE < i0 + w * k; c++) {
+        const s = this.squares[line + c];
+        if (!s) continue;
+        const from = c * SQUARE;
+        for (let x = Math.max(i0, from); x < Math.min(from + SQUARE, i0 + w * k); x++) {
+          const n = s[v + x - from];
+          if (!n || (n === CAST_ON) !== !!cast) continue;
+          any = true;
+          const q = (r + Math.floor((x - i0) / k)) * 4;
+          if (sum) { sum[q + 3]++; if (!flat) { sum[q] += inks[n * 3]; sum[q + 1] += inks[n * 3 + 1]; sum[q + 2] += inks[n * 3 + 2]; } } else if (flat) { im[q] = flat[0]; im[q + 1] = flat[1]; im[q + 2] = flat[2]; im[q + 3] = flat[3]; } else { im[q] = inks[n * 3]; im[q + 1] = inks[n * 3 + 1]; im[q + 2] = inks[n * 3 + 2]; im[q + 3] = 255; }
+        }
+      }
+    }
+    if (!any) return;
+    if (sum) for (let q = 0; q < sum.length; q += 4) if (sum[q + 3]) { const n = sum[q + 3]; for (let e = 0; e < 3; e++) im[q + e] = flat ? flat[e] : sum[q + e] / n; im[q + 3] = (flat?.[3] ?? 255) * n * share; }
+    if (!paper || paper.canvas.width < w || paper.canvas.height < h) { const was = paper?.canvas; if (was) was.width = was.height = 0; paper = freshContext(Math.max(w, was ? 0 : 300), Math.max(h, 300)); }
+    if (!paper) return;
+    paper.clearRect(0, 0, paper.canvas.width, paper.canvas.height);
+    paper.putImageData(new ImageData(im, w, h), 0, 0);
+    const o = cam.toScreen(this.x, this.y), dev = (n) => Math.round(n * dpr) / dpr;
+    ctx.imageSmoothingEnabled = p * dpr < 1;
+    ctx.drawImage(paper.canvas, 0, 0, w, h, dev(o.x) + i0 * p, dev(o.y) + j0 * p, w * k * p, h * k * p);
+    ctx.imageSmoothingEnabled = false;
+  }
+}
+let paper = null; // (what each tile's share of a town is put together on)

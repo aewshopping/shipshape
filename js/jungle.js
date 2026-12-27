@@ -8,11 +8,10 @@ import { fbm } from './chart.js';
 import { DRAUGHT } from './config.js';
 import { STRIP } from './coast.js';
 import { onRelight } from './palette.js';
-import { CAST, ISO, LOOKS, SX, SY, Sprite, bakeTree, band, dither, lit, mix, onRock, shadowOf, smooth } from './land.js';
+import { CAST, ISO, LOOKS, SX, SY, Sprite, bakeTree, band, lit, mix, onRock, shadowOf, smooth } from './land.js';
 import { ring } from './desert.js';
 import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const ROOF = 118;           // units inland where the trees close into one roof, a patch laid over and over (well short of `STRIP`)
 const ROOF_PATCH = 704;     // pixels of art a side of that patch: 128 units
 const ROOF_CELL = 6;        // units a side of the squares its edge runs by, hidden under the trees along it

@@ -1,0 +1,35 @@
+/* The rows of buttons across the bottom: crew orders, the guns, then the big button and those beside it. */
+
+#controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(14px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+#main-row,
+#gun-row,
+#order-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+}
+
+/* The shot for each battery either side of the one Fire button: port on the left, starboard on the right. */
+#gun-row { gap: 8px; align-items: stretch; width: min(392px, 100%); padding: 0 8px; }
+
+/* Crew orders, at the left over the guns: the speaking trumpet, which opens the orders themselves beside it. */
+#order-row { justify-content: flex-start; align-items: stretch; gap: 6px; width: min(392px, 100%); padding: 0 8px; }
+
+#controls button { pointer-events: auto; }
+#controls { transition: opacity 0.4s; }
+
+@media (max-width: 420px) {
+  #main-row { gap: 6px; }
+}

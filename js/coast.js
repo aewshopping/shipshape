@@ -186,7 +186,7 @@ export function coastRecipe(code, make, side = 'south') {
 }
 
 /** How high a shore stands `d` units inland of its waterline (or below it, off it), in the chart's own scale. */
-function profile(d) {
+export function profile(d) {
   if (d < 0) return Math.max(-0.62, d * 0.0078);
   return d < 22 ? d * 0.0046 : 0.101 + Math.min(0.5, (d - 22) * 0.0022);
 }
@@ -540,7 +540,7 @@ function cornersOf(code, shores, zones) {
 }
 
 /** How far inland a point lies of a shore on a side, reckoned as if it ran dead straight along the back of its deepest bay, so its bays are left as they are and don't bend the shore across a corner. */
-const farFrom = ({ lie, turn, dy, back }, x, y) => turn.into(x, y)[1] - dy - back;
+const farFrom = ({ turn, dy, back }, x, y) => turn.into(x, y)[1] - dy - back;
 
 /** How far inland a point lies of the shore across a corner (below 0, out to sea). */
 function across({ a, b, size }, x, y) {

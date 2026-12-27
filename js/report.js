@@ -37,6 +37,7 @@ export function paintShipOn(cv, ship, { art = new ShipArt(), drowned = false, lo
   cv.width = Math.round(W * pr);
   cv.height = Math.round(H * pr);
   const ctx = cv.getContext('2d');
+  if (!ctx) return; // (no canvas memory: the page goes without her picture)
   ctx.setTransform(pr, 0, 0, pr, 0, 0);
   ctx.fillStyle = RAMPS.sea[3];
   ctx.fillRect(0, 0, W, H);
@@ -135,20 +136,21 @@ function heroes(men) {
  * Show the report in `root` (the overlay). `title`, `cls`: how it went; `note`: a line under it (turns, chart,
  * score); `sides`: for each team { admiral, face (his man, for the portrait), ships: [{ ship, art, name, fate, lost
  * (gone down), hands, of, holder (whose hands) }] }; `bars`: [label, player's, enemy's]; `men`: the heroes, best
- * first ({ man, team, name, ship, legs, revived, kills, battles, dead }). `onAgain` fights again, `onMenu` goes back to the start.
+ * first ({ man, team, name, ship, legs, revived, kills, battles, dead }); `again` and `menu`: what its two buttons say (`again` null, there's
+ * only the other). `onAgain` fights again, `onMenu` goes back to the start, or the campaign.
  */
-export function showReport(root, { title, cls, note, sides, bars, men }, onAgain, onMenu) {
+export function showReport(root, { title, cls, note, sides, bars, men, again: more = 'Sail Again', menu: back = 'Menu' }, onAgain, onMenu) {
   const panel = el('div', `panel report result-${cls}`);
   const canvases = [];
   const fleets = el('div', 'rep-fleets');
   fleets.append(...TEAMS.map((team) => squadron(sides[team], team, canvases)));
   const btns = el('div', 'btn-row');
-  const again = el('button', 'btn again', 'Sail Again');
-  const menu = el('button', 'btn alt menu', 'Menu');
+  const again = el('button', 'btn again', more);
+  const menu = el('button', more ? 'btn alt menu' : 'btn menu', back);
   again.type = menu.type = 'button';
   again.addEventListener('click', onAgain, { once: true });
   menu.addEventListener('click', onMenu, { once: true });
-  btns.append(again, menu);
+  btns.append(...(more ? [again, menu] : [menu]));
   panel.append(el('h2', '', title), el('p', 'rep-note', note), fleets, ...bars.map((b) => tug(...b)));
   if (men.length) panel.append(heroes(men));
   panel.append(btns);

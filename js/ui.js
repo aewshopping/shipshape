@@ -64,6 +64,7 @@ export class UI {
     this.viewBtn = $('#btn-view');
     this.speedBtn = $('#btn-speed');
     this.settingsBtn = $('#btn-settings');
+    this.mapProgress = $('#map-progress');
     this.settingsMenu = $('#settings-menu');
     this.soundBtn = $('#btn-sound');
     this.arcsBtn = $('#btn-arcs');
@@ -124,7 +125,7 @@ export class UI {
     if (!compact) this.fleetOpen[team] = false;
     const open = this.fleetOpen[team];
     const key = `${compact ? (open ? 'O' : 'C') : 'T'}:${tabs.map((t) => `${t.name}|${t.on ? 1 : 0}|${t.out ?? ''}|${t.auto ? 1 : 0}|${t.group ?? ''}`).join(',')}`;
-    let buttons = [];
+    let buttons;
     if (key !== this.fleetKeys[team]) {
       this.fleetKeys[team] = key;
       if (compact) buttons = this.#compactFleet(box, tabs, open, team);
@@ -323,7 +324,7 @@ export class UI {
     this.overlay.querySelector('button').addEventListener('click', onReady, { once: true });
   }
 
-  /** The page to muster for a battle (`muster.js`): `onStart(chosen)` to sea, `onBack(chosen)` to the start screen. */
+  /** The page to muster for a battle (`muster.js`): `onStart(chosen)` to sea, `onBack(chosen)` to the page before. */
   showMuster(chosen, onStart, onBack) {
     showMuster(this.overlay, chosen, onStart, onBack);
   }
@@ -541,6 +542,16 @@ export class UI {
     this.settingsBtn.setAttribute('aria-expanded', String(open));
   }
 
+  /** How far the making of the map has got, 0 to 1 (`#map-progress`, a bar along the foot of the screen): none of it to be seen once it's done, or with no map. */
+  setMapProgress(f) {
+    const box = this.mapProgress, pct = Math.floor(f * 100);
+    if (pct === this.mapPct) return;
+    this.mapPct = pct;
+    box.hidden = f >= 1;
+    box.setAttribute('aria-valuenow', String(pct));
+    box.firstElementChild.style.transform = `scaleX(${pct / 100})`;
+  }
+
   /** What the battle's map has cost this device (`worked` and `painted`, milliseconds; `done`; `mb`), under the settings; nothing without a map. */
   setMapCost(cost) {
     const box = this.settingsMenu.querySelector('.map-cost');
@@ -705,7 +716,7 @@ export class UI {
 
   hideOverlay() { this.overlay.classList.add('hidden'); }
 
-  /** The end of a battle: its report (`report.js`). Sail Again replays the same mode; Menu goes back to the start screen. */
+  /** The end of a battle: its report (`report.js`). Sail Again replays the same mode; Menu goes back to the start screen (in a campaign they say otherwise, `game.#afterwards`). */
   showResult(report, onAgain, onMenu) { showReport(this.overlay, report, onAgain, onMenu); }
 
   /**
@@ -798,10 +809,6 @@ export class UI {
       chip.classList.toggle('on', k === i);
       chip.setAttribute('aria-pressed', String(k === i));
     });
-  }
-
-  get sheetOpen() {
-    return !this.sheet.classList.contains('hidden');
   }
 
   hideSheet() {

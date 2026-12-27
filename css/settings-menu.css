@@ -1,0 +1,42 @@
+/* The settings, opened over their button: a row for each, with how it stands. */
+#settings { position: relative; flex: 0 0 auto; }
+
+#btn-settings.open { border-color: var(--gold); }
+
+#settings-menu {
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: 212px;
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+  border-radius: 16px;
+  background: var(--panel-solid);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+
+#settings-menu.hidden { display: none; }
+
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 12px 0 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.set-row[hidden] { display: none; }
+.set-row .pix, .set-row .pix svg { display: block; width: 32px; height: 32px; }
+.set-row:active { background: rgba(255, 255, 255, 0.18); }
+.set-state { margin-left: auto; color: var(--ink-dim); }
+.set-row[aria-pressed='true'] .set-state { color: var(--gold); }
+.map-cost { margin: 2px 0 0; padding: 0 8px 4px; font-size: 15px; line-height: 24px; color: var(--ink-dim); }
+.map-cost div { display: flex; justify-content: space-between; gap: 8px; }
+.map-cost dd { margin: 0; white-space: nowrap; color: var(--ink); font-variant-numeric: tabular-nums; }

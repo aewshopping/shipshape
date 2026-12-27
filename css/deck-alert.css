@@ -1,0 +1,13 @@
+/* One warning at a time, and only when there's something to warn of. */
+.deck-alert {
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: rgba(255, 107, 95, 0.16);
+  color: #ff8a80;
+}
+
+.deck-alert.warn { background: rgba(255, 207, 90, 0.14); color: var(--gold); }
+.deck-alert.hidden { display: none; }

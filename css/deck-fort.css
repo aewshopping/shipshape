@@ -1,0 +1,32 @@
+/* A battery has neither hold, sails nor way on it: of the bars only the fire's, and its shot furnace in her sails' place. */
+.ds-hot { display: none; }
+
+.fort .ds-hot { display: flex; }
+
+.fort .ds-sails,
+.fort .ds-hold > :nth-child(-n + 4) { display: none; }
+
+/* Its walls in their place: a bar a section, as a ship's masts have, falling as the section is worn away. */
+.walls-k, .walls { display: none; }
+
+.fort .walls-k { display: revert; }
+.fort .walls { display: flex; gap: 3px; height: 22px; border-bottom: 2px solid rgba(255, 255, 255, 0.35); }
+
+.walls > span {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.walls > .side { flex-grow: 0.7; }
+.walls > .point { margin-inline: 5px; flex-grow: 0.7; }
+.walls > .left { margin-right: 5px; }
+.walls > .right { margin-left: 5px; }
+.walls i { position: absolute; inset: auto 0 0; background: #b9b2a0; transition: height 0.35s ease-out; }
+.walls > .worn i { background: var(--gold); }
+.fort .deck-speed { visibility: hidden; }

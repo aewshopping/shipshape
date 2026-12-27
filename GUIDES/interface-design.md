@@ -1,7 +1,7 @@
 # Interface design
 
 How the game's pages and panels should look and behave. Read it before making or changing a screen. The muster page
-(`js/muster.js`, `js/picker.js`, the *muster page* block in `css/style.css`) is the model: copy its parts rather than
+(`js/muster.js`, `js/picker.js`, `css/muster.css` and the `css/page-*.css` parts) is the model: copy its parts rather than
 inventing new ones.
 
 ## The principles

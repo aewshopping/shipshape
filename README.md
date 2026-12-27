@@ -43,8 +43,8 @@ Controls work with touch, mouse or pen.
 * **Settings:** the cogwheel opens them: **Sound**, **Firing arcs**, **Water bars** and **Full screen** (where the browser offers it;
   on a phone **To Battle** turns it on). Under them is what the map has asked of your device: the time to work it out and to
   paint it, and the memory it takes.
-* The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
-  tap only asks.
+* The curled arrow (**R**) abandons the battle for the start screen (in a campaign, for its map): tap it twice, since
+  the first tap only asks.
 
 ## How it plays
 
@@ -52,6 +52,7 @@ Controls work with touch, mouse or pen.
   colour), at any heading. On the Shoals map there's nearly always a shoal between the zones, and there may be some in
   them, where no ship can be placed that would lie aground. Neither side sees where the other has placed his until the
   battle begins: against the computer, it deploys before you do; two players each deploy behind the handover screen.
+  Against a port you come in from the sea, in a zone along one side of the map; its defenders' ships may lie anywhere in it, and their batteries, which stay at their posts, are shown to you.
   With more than one ship a side, they start in line ahead. A fleet formed while deploying falls into line astern of
   its flagship at once, the whole line moved to fit in your zone if it must, all at one speed.
 * **Plan.** Drag the gold ring (round the ghost ship) to where your ship will be at the end of the turn. It snaps to
@@ -111,9 +112,45 @@ Controls work with touch, mouse or pen.
 
 Every ship has exactly the same speed, turning, guns, crew and range.
 
+### The campaign
+
+**Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
+
+The Armament has beaten Nelson at the Nile, taken him to Toulon, and is sailing for Gibraltar. You get the news on a beach in
+Cyprus, alone, with a rowing boat. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
+from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
+
+Drag the map to look about; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
+the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
+
+* **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament takes two turns to a place, along the red
+  line, and is at Gibraltar in fourteen; you can be there in seven. The page keeps count of both.
+* **Repair.** Guns and masts lost in a battle stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
+  the fleet, and takes a turn. Or sail on as you are.
+* **Ships.** Every ship you hold when a battle is won is yours to keep, and is made good before the next. Begin with neutrals: the
+  first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
+* **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over and by Nelson's men, held
+  prisoner in each French ship you take: no others. The dead stay dead, and
+  the wounded keep their wooden legs. Only you, the admiral, always live to fight the next battle.
+* **Fleet.** Before each battle, once you have more than one ship, you choose which of them sail and how many hands go in each. **Share out**
+  does it for you. Whoever stays behind is safe, whatever comes of the battle.
+* **Meeting the Armament.** If it comes to a place while you're there, you must fight it: three ships of the line, two frigates and a brig,
+  far too much for most fleets at sea. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
+* **Losing a battle** loses you every ship that sailed, but not those that stayed. You may fight there again or go another way. Get ships clear off the edge of the
+  map instead, and you keep those and sail on. Abandon a battle and you lose only the turn.
+* **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, Sevastopol beyond
+  it, Venice, Tripoli, Genoa, Barcelona and Lisbon lie off them: each has ships to be had, and costs you turns. To go back through a place
+  you've been to takes a turn too, but there's nobody left there to fight.
+* **Gibraltar** is where the Armament is best met: its four batteries fight beside your fleet. Come early and there's no battle till it does; **Wait**
+  passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
+* **Toulon**, with its own batteries, is the last battle of all, open once the Armament is beaten, wherever that was. Lose there and you may try again with the fleet you had.
+* The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries: on the mole, by the
+  castle, at the English Fort, at each end of the reef and on the great shoal, with six or eight heavy guns each. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
+* The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
+
 ### Battle settings
 
-**Start** brings up the page that sets up the battle. **Battle**, at its head, is who fights and where: one player or two,
+**Custom battle** brings up the page that sets up the battle. **Battle**, at its head, is who fights and where: one player or two,
 then what follows. **Ships** is the shipyard. The game remembers it all.
 
 * **Admirals.** Each player names his admiral (up to 24 letters; Admiral Ashby for the British and Amiral Duchesne
@@ -139,7 +176,9 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   round that side. Choose **Shoals** (open sea with them), **Islands**, a sea of six to ten tropic islands about the
   battle, clear of where the fleets deploy and with open water between them (each with a reef and shallows, a beach, palms and
   jungle, and the bigger ones granite heights; **Change the map** makes it a single island, or more of them), **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
-  escape that way), or **Deep sea**, nothing but water. The map is made from its **chart**, a number
+  escape that way), **Deep sea**, nothing but water, or **Tripoli**, the
+  real harbour from a plan of 1764, always the same: a white town under a red castle, a reef to seaward, shoals within, and a mole. The French hold it, and always have its six batteries:
+  you choose only the ships they have besides, or none. The map is made from its **chart**, a number
   shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing
   the fleets meet on), and, with a wind, the same wind. A new chart is drawn for each battle; type a number (the report names
   each battle's) to fight on it again, whichever map it's of, or tap the die for another. See **The island** below.
@@ -207,14 +246,14 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   of them falls. One of them is enough to grapple a ship, leaving his oar to throw as she comes in reach, and the iron
   then holds with nobody at it until you cast off. A man alone in her sits amidships and pulls two oars, and **Defend**
   or **Board** goes for him too, her captain included.
-* **Batteries.** For now a gun battery is chosen and placed like a ship, anywhere in your zone, and turned to face the
+* **Batteries.** A port has its own, fixed at their posts. Anywhere else, for now, a gun battery is chosen and placed like a ship, anywhere in your zone, and turned to face the
   enemy; there it stays. Its heavy guns fire ahead only (45° either way). It has no sails, helm, pumps or hold, and nothing fills or
-  shifts it. It has walls to the front and sides, and its back is open. A shot gets in only if its path takes it through one of the
+  shifts it. It has walls to the front and sides, and its back is open. In a port it stands on the shore. A shot gets in only if its path takes it through one of the
   gaps the guns fire through, or by the back; there it can kill men and dismount guns. **Stone** stops everything that hits the wall itself, and won't burn;
   **wood** lets some smash through. The more slantwise a shot comes at the front, the fewer find a gap. The walls are in sections, one before each gun
   and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
   the heaviest ships. With its section down a gun has no shelter. It's
-  grappled, boarded and carried as a ship is. Ships can send hands to it, but its own people can go only to another battery, never to a ship.
+  grappled, boarded and carried as a ship is. Ships can send hands to it (their boat lands them on the nearest beach, if it's ashore), but its own people can go only to another battery, never to a ship.
   With its last gun gone it's beaten, but its people have up to three turns to get away to another battery of yours by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
   of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
 
@@ -222,6 +261,10 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   Each wall is a side of its own, with its own shot button and arc: together they cover everything ahead and out to either beam.
   But close under the point neither side's guns can reach: a narrow blind spot about two frigates long, marked off the point with its arcs. Cover it with another battery or a ship.
   All else is as for the straight one.
+
+  **High ground.** In a port a battery may stand on a bluff or a stone platform, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and reach further: a third as far again if elevated, more than half as far
+  again if high. You can fire back at it over the same rocks once it's within your own reach. Close under a cliff a high battery's guns can't reach you, nor yours it: a dotted line across its arc shows how near.
+  Nobody can grapple it up there. Its people must be stormed from the land.
 
 ### One player or two
 
@@ -537,7 +580,7 @@ afloat, wherever she lies.
   rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
   the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
   the enemy. A limestone or olive country stops shot as the jungle does. Desert, Aegean and marsh are all as low as a beach: only their rock stops shot,
-  so ships can fire across a spit or a headland of them. Rock at the water's edge holes a ship that runs onto it.
+  so ships can fire across a spit or a headland of them. A town's houses and walls stop shot from low guns, but not from guns on high ground. Rock at the water's edge holes a ship that runs onto it.
 * The computer's captains keep off the island and out of water too shallow for them, know it stops shot, find their
   way round it to reach you, and work off the bottom when they touch it.
 
@@ -698,6 +741,7 @@ All code is plain ES modules in `js/`:
 | `ship.js` | Ship state (speed, top speed from canvas, flooding and crew), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
 | `fortPlan.js` | The plans of the gun batteries, straight and bastion: walls, platform, stairs, furnace, and who stands where |
+| `bluffs.js` | High ground: the shape of a bluff, and what a gun gains by standing on one |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
 | `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |
@@ -707,19 +751,28 @@ All code is plain ES modules in `js/`:
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
+| `campaign.js` | The campaign: its map of the Mediterranean, the places and the ways between them, the battle at each, and the player's ships and sailors |
+| `campaignArt.js`, `campaignPage.js` | The campaign's map painted in square tiles, and the page it's on |
+| `fleetPage.js` | The page before a campaign's battle: which ships sail, and the hands in each |
+| `modes.js` | The page that offers the campaign, a custom battle or a challenge |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
 | `desert.js` | The desert's look, mainland and islands: dunes, gullies, red sandstone, date palms, oases |
 | `mediterranean.js` | The four Mediterranean looks, mainland and islands: limestone and pines, the dry Aegean, olives and vines, marsh |
 | `ashore.js` | Who's ashore in a battle: puts the animals and people on the land, moves and draws them, and frightens them |
 | `fauna.js` | The animals and birds ashore: their pictures, and how they go about |
-| `folk.js` | The people ashore: herdsmen, farmers and bathers |
+| `folk.js`, `townsfolk.js` | The people ashore: herdsmen, farmers and bathers, and those of a town |
+| `ports.js` | The real harbours: each one's trace, its town, batteries, moorings and roads |
+| `town.js` | A town as the rules know it: how high it stands, and what shot it stops |
+| `barbary.js`, `townArt.js`, `townWorker.js` | A Barbary town's look, and the painter that builds it |
+| `masonry.js`, `roads.js` | The platforms batteries stand on, and the roads from a town's gates |
 | `granite.js` | A rocky tropic shore's look: ledges, blocks and stacks of granite |
 | `jungle.js` | A jungle mainland's look, and the tropics' trees: the roof of leaves, streams, mangroves |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
 | `fortArt.js` | Paints a gun battery, stone or wood |
+| `bluffArt.js` | Paints a bluff: its rocky face, its brow and its shadow |
 | `crewArt.js` | The crew's pixel art: a sheet of every look, wound, view and attitude, and the fallen |
 | `raftArt.js` | The rafts and the castaways on them |
 | `shadows.js` | The shadows of everything afloat, laid over sea and land |
@@ -741,7 +794,7 @@ All code is plain ES modules in `js/`:
 | `picker.js` | The shipyard, that page's other half: choosing each ship's design |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
-Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`) has no rendering dependencies, so it can run headless in Node.
+Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`, `campaign`) has no rendering dependencies, so it can run headless in Node.
 
 ## Version 1 scope
 

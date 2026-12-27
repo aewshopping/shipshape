@@ -18,6 +18,7 @@
 // leg, c a blade, i iron, m a musket's stock, r the rammer.
 
 import { RAMPS, DAY, word, lightNow, onRelight } from './palette.js';
+import { freshContext, isBlank, paperOf, wanting } from './pixels.js';
 
 const TAU = Math.PI * 2;
 
@@ -204,10 +205,11 @@ const ATLAS = { cv: null, ms: 0 };
 /**
  * The crew atlas: for each side, look and wounds a row of cells, every view
  * of every attitude, then the fallen lying either way. `ramps`, the palette
- * to paint with.
+ * to paint with. Left blank for want of canvas memory, it's painted again when
+ * there's some.
  */
 export function bakeCrew(ramps = RAMPS) {
-  if (ATLAS.cv) return ATLAS;
+  if (ATLAS.cv && !wanting(ATLAS.cv)) return ATLAS;
   const t0 = performance.now();
   ATLAS.cv = paintCrew(ramps);
   ATLAS.ms = performance.now() - t0;
@@ -267,10 +269,8 @@ function paintCrew(ramps) {
     }
     void ti;
   });
-  const cv = document.createElement('canvas');
-  cv.width = w;
-  cv.height = h;
-  cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(words.buffer), w, h), 0, 0);
+  const { cv, g } = paperOf(w, h);
+  g.putImageData(new ImageData(new Uint8ClampedArray(words.buffer), w, h), 0, 0);
   return cv;
 }
 
@@ -303,7 +303,7 @@ export function viewFor(angle, last) {
  * `view` how he's seen, `frame` his attitude.
  */
 export function drawMan(ctx, c, x, y, d, view, frame) {
-  const cv = ATLAS.cv ?? bakeCrew().cv;
+  const cv = bakeCrew().cv;
   const row = rowOf(c.team, lookOf(c), c.wounds ?? 0) * CELL;
   const col = (VIEW[view] * FRAMES.length + FRAME[frame]) * CELL;
   const ax = view === 'left' ? 4.5 : 3.5;
@@ -321,7 +321,7 @@ export function drawHanging(ctx, c, x, y, d, view, frame) {
 
 /** Stamp a man lying along the deck, his middle at (x, y), head to the right or (`flip`) the left. */
 export function drawFallen(ctx, c, x, y, d, flip) {
-  const cv = ATLAS.cv ?? bakeCrew().cv;
+  const cv = bakeCrew().cv;
   const row = rowOf(c.team, lookOf(c), c.wounds ?? 0) * CELL;
   const col = (VIEWS.length * FRAMES.length + (flip ? 1 : 0)) * CELL;
   ctx.drawImage(cv, col, row + 5, CELL, 3, Math.round(x - 4 * d), Math.round(y - 2 * d), CELL * d, 3 * d);
@@ -336,7 +336,7 @@ export function dotColour(c) {
 
 /** Portraits already made, by side, look and wounds. */
 const PORTRAITS = new Map();
-let portraitCanvas = null;
+let portraitPaper = null;
 
 /**
  * A man's picture for the page (the crew lists, the surgeons' work): his
@@ -353,7 +353,7 @@ export function portrait(c) {
   const key = `${c.team}|${look}|${wounds}`;
   const url = PORTRAITS.get(key);
   if (url) return url;
-  if (lightNow() === 'day') sitFor(ATLAS.cv ?? bakeCrew().cv, [[c.team, look, wounds]]);
+  if (lightNow() === 'day') sitFor(bakeCrew().cv, [[c.team, look, wounds]]);
   else {
     const cv = paintCrew(DAY);
     const all = [];
@@ -361,18 +361,19 @@ export function portrait(c) {
     sitFor(cv, all);
     cv.width = cv.height = 0;
   }
-  return PORTRAITS.get(key);
+  return PORTRAITS.get(key) ?? '';
 }
 
 /** Make the portraits of each [side, look, wounds] in `who` from the atlas `cv`. */
 function sitFor(cv, who) {
-  portraitCanvas ??= Object.assign(document.createElement('canvas'), { width: CELL, height: CELL });
-  const ctx = portraitCanvas.getContext('2d');
+  portraitPaper ??= freshContext(CELL, CELL);
+  const ctx = portraitPaper;
+  if (!ctx || isBlank(cv)) return; // (no canvas memory: left to be made when they're next wanted)
   for (const [team, look, wounds] of who) {
     const key = `${team}|${look}|${wounds}`;
     if (PORTRAITS.has(key)) continue;
     ctx.clearRect(0, 0, CELL, CELL);
     ctx.drawImage(cv, (VIEW.front * FRAMES.length + FRAME.stand) * CELL, rowOf(team, look, wounds) * CELL, CELL, CELL, 0, 0, CELL, CELL);
-    PORTRAITS.set(key, portraitCanvas.toDataURL());
+    PORTRAITS.set(key, ctx.canvas.toDataURL());
   }
 }

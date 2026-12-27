@@ -1,0 +1,42 @@
+/* The campaign's fleet: how many sailors there are held still at the head, then each ship, her picture, whether she sails, and her hands. */
+.fleet-tally {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 68px;
+  margin-top: 5px; /* clear of the chart's border */
+  padding: 0 var(--edge);
+  border-bottom: 1px solid var(--line);
+}
+
+.fleet-tally p { margin: 0; font-size: 16px; line-height: 1.3; }
+.fleet-tally .key { flex: 0 0 auto; font-size: 16px; }
+.fleet-page .muster-body { padding-top: 0; }
+
+.berth {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.berth canvas { width: 64px; height: 44px; background: #2ba9ec; }
+.berth-name b, .berth-name span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.berth-name b { font-size: 16px; font-weight: 700; }
+.berth-name span { font-size: 15px; color: var(--ink-dim); }
+.berth .choice { width: 128px; justify-self: end; }
+.berth .hint { grid-column: 1 / 3; margin: 0; }
+.berth .hint.hurt { color: var(--gold); }
+.berth > .stepper { margin-left: -26px; } /* (it's wider than the choice over it, and there's room beside the words) */
+.berth.stays canvas { filter: grayscale(0.7) brightness(0.65); }
+.berth.stays b { color: var(--ink-dim); }
+.berth.stays output { visibility: hidden; }
+.fleet-page .key.main.back { grid-column: 2; }
+
+@media (min-width: 760px) {
+  .berths { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 44px; }
+}

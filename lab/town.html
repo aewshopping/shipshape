@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipshape lab: a Barbary town, close up</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c2a3d; color: #f2ead6; font: 18px/1.4 system-ui, sans-serif; }
+  main { padding: 16px; display: grid; gap: 22px 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--w, 640px)), 1fr)); align-items: start; }
+  h2 { margin: 0; font-size: 22px; }
+  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main id="out"></main>
+<script type="module">
+// A port's town close up, as the game paints it: its houses, castle, mole and gates, its people, and the batteries' platforms.
+//
+//   node lab/snap.cjs town.html town.png 1320            all the pictures (`SHOWN`), or one: "town.html?only=2"
+//   node lab/snap.cjs "town.html?night=1" night.png 1320
+//   node lab/snap.cjs "town.html?at=322,407,2;354,468,2" posts.png 1320   any places on the plate, each with its screen pixels to a pixel of art
+import { ART_UNIT as U } from '../js/pixels.js';
+import { Sea } from '../js/sea.js';
+import { Land } from '../js/land.js';
+import { Ashore } from '../js/ashore.js';
+import { Ship } from '../js/ship.js';
+import { ShipView, drawLamp } from '../js/shipView.js';
+import { designOf, fit, shipOptions } from '../js/shipyard.js';
+import { layShadows } from '../js/shadows.js';
+import { bake } from '../js/sprites.js';
+import { bakeCrew, drawMan } from '../js/crewArt.js';
+import { drawBeast, framesOf } from '../js/fauna.js';
+import { portLand } from '../js/chart.js';
+import { RAMPS, relight } from '../js/palette.js';
+import { asMade } from '../js/atlas.js';
+import { PORTS, placed } from '../js/ports.js';
+import { PLACES } from '../js/campaign.js';
+import { TOWNSFOLK } from '../js/townsfolk.js';
+
+const q = new URLSearchParams(location.search), out = document.getElementById('out');
+const port = PORTS.tripoli;
+
+/** The people each beside a sailor, `k` screen pixels to a pixel of art: standing, their steps, their business, at rest and in a fright. */
+function sheetOfPeople(k = 5) {
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), kinds = Object.keys(TOWNSFOLK), row = 17, col = 17;
+  cv.width = col * 9 * k; cv.height = kinds.length * row * k;
+  g.fillStyle = RAMPS.desert[3]; g.fillRect(0, 0, cv.width, cv.height);
+  g.imageSmoothingEnabled = false;
+  kinds.forEach((kind, n) => {
+    const y = (n + 1) * row * k - 3 * k;
+    drawMan(g, { id: 3, team: 'player' }, 6 * k, y, k, 'front', 'stand');
+    const all = framesOf(kind);
+    [['stand', 0], ['walk', 0], ['walk', 1], ['act', 0], ['act', 1], ['rest', 0], ['flee', 0], ['bare', 0]].filter(([what]) => all[what]).forEach(([what, f], i) => drawBeast(g, { kind, what, f }, (col * (i + 1) + 9) * k, y, k));
+  });
+  return cv;
+}
+
+/** What's shown: a name, the place on the plate, screen pixels to a pixel of art, and any ships by hull, side, place on the plate and heading. */
+const ARMED = q.get('guns'); // (its batteries with another number of guns, to see how they sit in their forts)
+const SHIPS = [...PLACES.tripoli.enemy.slice(1).map((d, k) => [ARMED ? fit(designOf(d.hull, { extra: d.hull === 'bastion' ? (ARMED - 4) / 2 : ARMED - 4 })) : d, 'enemy', ...port.posts[k]]), ['gunboat', 'enemy', 300, 470, 40], ['frigate', 'player', 392, 470, 250], ['brig', 'player', 420, 560, 200]];
+const SHOWN = [
+  ['The town, the castle and the mole', 290, 486, 0.5],
+  ['The harbour wall', 262, 512, 1],
+  ['Closer', 256, 522, 2],
+  ['The castle and the port', 316, 560, 1],
+  ['The mole', 334, 448, 1],
+  ['The market', 226, 497, 2],
+  ['The south gate', 262, 604, 2],
+  ['The battery at the end of the mole', 354, 468, 1],
+];
+
+bake(); bakeCrew();
+if (q.get('night')) relight('night');
+document.documentElement.style.setProperty('--w', `${q.get('w') ?? 600}px`);
+const W = +(q.get('size') ?? 640), H = W;
+try {
+  if (q.get('only') !== 'none' && !q.get('at')) { const s = document.createElement('section'), h = document.createElement('h2'); h.textContent = 'Its people, each beside a sailor'; s.append(h, sheetOfPeople()); out.append(s); }
+  const island = portLand('tripoli', 7, asMade('tripoli')), land = new Land(island), ashore = new Ashore(land, asMade('tripoli').fauna, 7), sea = new Sea();
+  const views = SHIPS.map(([d, team, a, b, deg], k) => {
+    const [x, y] = placed(port, a, b), ship = new Ship({ name: d.name ?? d, team, ...shipOptions(d.hull ? d : designOf(d)), x, y, heading: (deg * Math.PI) / 180, idBase: k * 200 });
+    ship.grounds = island;
+    const on = ship.fort ? island.fortAt(x, y)?.seat(ship.plan) ?? 0 : 0; // (as `layHarbour` seats it)
+    ship.x += on * Math.cos(ship.heading); ship.y += on * Math.sin(ship.heading);
+    return new ShipView(ship);
+  });
+  const asked = q.get('at')?.split(';').map((t) => [t, ...t.split(',').map(Number)]);
+  const pictures = asked ? asked.map(picture) : SHOWN.filter((_, k) => !q.get('only') || q.get('only').split(',').includes(String(k + 1))).map(picture);
+  function picture([name, px, py, p]) {
+    const [x, y] = placed(port, px, py), scale = p * U, s = document.createElement('section'), h = document.createElement('h2'), cv = document.createElement('canvas');
+    h.textContent = name;
+    s.append(h, cv);
+    out.append(s);
+    cv.width = W; cv.height = H;
+    return { ctx: cv.getContext('2d'), cam: { x, y, scale, goal: { scale }, zoomHeld: 0, w: W, h: H, shakeX: 0, shakeY: 0, dpr: 1, pixel: 1,
+      toScreen(a, b) { return { x: (a - this.x) * scale + W / 2, y: (b - this.y) * scale + H / 2 }; },
+      toWorld(a, b) { return { x: (a - W / 2) / scale + this.x, y: (b - H / 2) / scale + this.y }; }, inSight: () => true } };
+  }
+  const frame = ({ ctx, cam }) => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    sea.draw(ctx, cam, W, H, 3, 0.016);
+    ctx.imageSmoothingEnabled = false;
+    land.draw(ctx, cam, 1, 3);
+    ashore.drawLow(ctx, cam, 1);
+    layShadows(ctx, (g) => { for (const v of views) v.drawShadow(g, cam); });
+    for (const v of views) v.draw(ctx, cam, 3, 0.016);
+    if (q.get('night')) { for (const v of views) v.drawLight(ctx, cam, 3); for (const lamp of land.lamps) drawLamp(ctx, cam, 3, lamp); }
+  };
+  // The town is painted by other hands (townWorker.js), a while after the ground.
+  while (pictures.length && !(land.made === 1 && !land.busy)) { frame(pictures[0]); await new Promise((r) => setTimeout(r, 20)); }
+  for (let k = 0; k < 400; k++) ashore.step(0.05, pictures[0]?.cam); // (about their business already)
+  for (const one of pictures) for (let k = 0; k < 60; k++) { frame(one); await new Promise((r) => setTimeout(r, 5)); } // (a tile or two is painted a frame)
+} catch (e) { document.body.dataset.wrong = e.stack; }
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

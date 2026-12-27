@@ -32,7 +32,7 @@ import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDE
 import { FRIGATE_PLAN } from './deckPlan.js';
 import { behind } from './fortPlan.js';
 import { Blaze, STUCK, damped, kindled } from './fire.js';
-import { rand, gauss, clamp01, lerp } from './util.js';
+import { rand, clamp01, lerp } from './util.js';
 
 /** Distance from point p to the segment a-b. */
 function segDist(p, a, b) {
@@ -1830,7 +1830,7 @@ export class Shipboard {
     if (this.condemned) this.#feed();
     this.firedFor += dt;
     const spent = (this.plan.fort && this.condemned) || (F.alight && F.share >= FIRE.magazine); // the fire, or the train laid in a battery, has reached her powder
-    if (this.powder && (!this.fired || this.firedFor >= FIRE.train) && F.fuse === null && spent) {
+    if (this.powder && (!this.fired || this.firedFor >= (this.train ?? FIRE.train)) && F.fuse === null && spent) {
       F.fuse = FIRE.fuse;
       this.notices.push({ type: 'magazine', x: 0, y: 0 });
     }
@@ -2285,6 +2285,21 @@ export class Shipboard {
     const x = m.x + (k - (CUT_AWAY.crew - 1) / 2) * 1.1;
     const side = m.fallSide || 1;
     return this.#clampToHull(x, side * (this.plan.halfWidth(x) - 0.9));
+  }
+
+  /** What she'll want replaced after a battle, by number: the guns she can't use, wherever they are, and the masts shot away, jury rigged or not. */
+  get hurts() {
+    return { guns: this.guns.filter((g) => !g.working).map((g) => g.id), masts: this.masts.filter((m) => !m.up || m.jury).map((m) => m.id) };
+  }
+
+  /** Begin a battle with what the last one did (`hurts`) not made good: those guns gone from her deck, and jury rigs for those masts. */
+  comeHurt({ guns, masts }) {
+    for (const g of this.guns) {
+      if (!guns.includes(g.id)) continue;
+      Object.assign(g, { working: false, over: true });
+      this.overboard++;
+    }
+    for (const m of this.masts) if (masts.includes(m.id)) Object.assign(m, { jury: true, raising: 1 });
   }
 
   /**

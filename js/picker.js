@@ -34,8 +34,6 @@ const BARS = [
 /** Who brings ships: the two sides, and the neutrals about the battle, who may be none at all and only civilians. */
 const TEAMS = ['player', 'enemy', 'neutral'];
 const SIDE_NAMES = { player: 'British', enemy: 'French', neutral: 'Neutral' };
-const hullsFor = (team) => (team === 'neutral' ? HULL_ORDER.filter((h) => HULLS[h].civilian) : HULL_ORDER);
-const least = (team) => (team === 'neutral' ? 0 : 1);
 
 /** Men a tap of the crew stepper adds or takes away: fewer on a small or oared hull, one at a time in an open boat. */
 const crewStep = (d) => (HULLS[d.hull].open ? 1 : HULLS[d.hull].fort || HULLS[d.hull].oars || HULLS[d.hull].length < 20 ? 2 : 5);
@@ -55,9 +53,12 @@ export const listing = (act, label, before, next, answers = []) => `
 /**
  * Lay the shipyard out in `root`: `ships` each side's designs, one a ship (changed in place, and as many as the side
  * brings, 1 to `most`; of neutrals, none to `most`), `nameFor(team, k, hull)` what the ship in each place is called, `wind()` whether the
- * battle has one. `show(team)` opens it, at a side's squadron if one is named; `close()` as the page goes.
+ * battle has one, and `forts()` how many batteries the French hold the port with, if it's fought in one (0 if not): they're theirs besides these ships, which may then be none, and no other can be chosen. `show(team)` opens it, at a side's squadron if one is named; `close()` as the page goes.
  */
-export function shipyard(root, { ships, nameFor, most, wind }) {
+export function shipyard(root, { ships, nameFor, most, wind, forts }) {
+  const holds = (side) => side === 'enemy' && forts() > 0;
+  const hullsFor = (side) => (side === 'neutral' ? HULL_ORDER.filter((h) => HULLS[h].civilian) : holds(side) ? HULL_ORDER.filter((h) => !HULLS[h].fort) : HULL_ORDER);
+  const least = (side) => (side === 'neutral' || holds(side) ? 0 : 1);
   let team = 'player';
   const place = { player: 0, enemy: 0, neutral: 0 }; // the ship on show in each squadron
   root.innerHTML = `
@@ -69,7 +70,8 @@ export function shipyard(root, { ships, nameFor, most, wind }) {
       <button class="step" type="button" data-act="fewer" aria-label="Take this ship away" title="Take this ship away">−</button>
       <button class="step" type="button" data-act="more" aria-label="Add a ship like this one" title="Add a ship like this one">+</button>
     </div>
-    <p class="hint pick-none">No neutral ships. Tap + for civilians sailed by the computer: they never fight, and join the first side to board them.</p>
+    <p class="hint pick-forts"></p>
+    <p class="hint pick-none"></p>
     <div class="pick-ship">
       <div class="half">
         ${listing('hull', 'Her kind', 'The kind before', 'The next kind')}
@@ -102,7 +104,7 @@ export function shipyard(root, { ships, nameFor, most, wind }) {
   let painting = 0;
   const repaint = () => {
     clearTimeout(painting);
-    painting = setTimeout(() => paintShip(pic, design(), team, nameFor(team, place[team], design().hull)), 80);
+    painting = setTimeout(() => { if (design()) paintShip(pic, design(), team, nameFor(team, place[team], design().hull)); }, 80); // (the last of them may have been taken away meanwhile)
   };
 
   /** The sides and the squadron's ships in their row, the one on show marked and kept in sight. */
@@ -134,6 +136,8 @@ export function shipyard(root, { ships, nameFor, most, wind }) {
     $('[data-act="fewer"]').disabled = list.length <= least(team);
     $('[data-act="more"]').disabled = list.length >= most;
     root.classList.toggle('none', !list.length);
+    $('.pick-none').textContent = team === 'neutral' ? 'No neutral ships. Tap + for civilians sailed by the computer: they never fight, and join the first side to board them.' : 'No French ships: the batteries hold the port alone. Tap + to add one.';
+    $('.pick-forts').textContent = forts() ? `The French also have the port’s ${forts()} batteries.` : ''; // (whichever side's on show, so nothing shifts between them)
     if (list.length) showShip();
   }
 
@@ -144,8 +148,9 @@ export function shipyard(root, { ships, nameFor, most, wind }) {
     const st = deriveStats(d);
     const kinds = hullsFor(team);
     const kind = $('.listing select');
-    if (kind.dataset.for !== (team === 'neutral' ? 'neutral' : 'side')) {
-      kind.dataset.for = team === 'neutral' ? 'neutral' : 'side';
+    const lot = kinds.join();
+    if (kind.dataset.for !== lot) {
+      kind.dataset.for = lot;
       kind.replaceChildren(...kinds.map((k) => new Option(HULLS[k].name, k)));
     }
     kind.value = d.hull;

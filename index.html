@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Shipshape — Broadsides at Sea</title>
   <meta name="claude:search" content="A turn-based age-of-sail naval battle for the browser, alone against the computer or two players on one screen. Drag a ghost ship to plot each move, then both sides sail at once while broadsides of round, chain or grape shot tear through a top-down deck plan, killing crew, holing the hull and bringing down masts. Drawn in bright pixel art, with every sailor at work on deck; a WEGO tactics game in the style of Steambirds, with sailing ships.">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body class="title">
   <div id="app">
@@ -182,7 +182,7 @@
           <dl class="map-cost" title="What this map has asked of this device" hidden></dl>
         </div>
       </div>
-      <button id="btn-restart" class="icon-btn" type="button" aria-label="Abandon the battle: back to the start screen" title="Abandon the battle: back to the start screen (R)">
+      <button id="btn-restart" class="icon-btn" type="button" aria-label="Abandon the battle" title="Abandon the battle (R)">
         <span class="pix" aria-hidden="true"></span>
       </button>
       </div>
@@ -198,6 +198,9 @@
 
     <!-- Two players: a border in the colours of the captain giving orders, grey while the ships sail. -->
     <div id="stage-frame" aria-hidden="true"></div>
+
+    <!-- How far the making of the battle's map has got, along the very foot of the screen -->
+    <div id="map-progress" role="progressbar" aria-label="Drawing the map" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
   </div>
 
   <script type="module" src="js/main.js"></script>

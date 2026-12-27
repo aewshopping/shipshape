@@ -1,0 +1,23 @@
+/* The gauges' own boxes, each with its picture, its word and its figure. What's drawn in them is in `deck-hold.css`,
+   `deck-hands.css`, `deck-sails.css` and `deck-fort.css`, which come after. */
+
+.ds {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 4px 6px 7px;
+}
+
+.ds-k { font-size: 15px; color: var(--ink-dim); white-space: nowrap; }
+.ds-v { font-size: 20px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.ds-v.warn { color: var(--gold); }
+.ds-v.bad { color: #ff8a80; }
+
+/* Her pictures beside a word, pixel art like the map's. */
+.ds-k .pix { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -2px; }
+
+.ds-k .pix svg { display: block; width: 100%; height: 100%; }

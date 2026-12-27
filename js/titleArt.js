@@ -426,7 +426,7 @@ export class TitleScene {
     for (const at of MASTS) buildMast(m, at);
     buildHead(m);
     buildHands(m);
-    this.#layWater(m);
+    this.#layWater();
 
     this.tints = Uint32Array.from(TINTS, (c) => (c ? pack(rgb(c)) : 0));
     const water = rgb(COLOURS.sea[1]);
@@ -505,7 +505,7 @@ export class TitleScene {
    * What each pixel of water needs to be drawn from: how far off it is, and what of her side the eye sees in it if it lay
    * flat (`mirror`, a palette number, or 0 where it holds only sky), and how near her side it washes (`wash`, metres).
    */
-  #layWater(m) {
+  #layWater() {
     const { w, h, horizon: hz } = this;
     const { cx, f } = this.view;
     this.mirror = new Uint8Array(w * h);

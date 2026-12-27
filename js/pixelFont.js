@@ -82,9 +82,6 @@ function set(text, letters, gap) {
 const SMALL_GRIDS = Object.fromEntries(Object.entries(SMALL).map(([k, v]) => [k, gridOf(v)]));
 const BIG_GRIDS = Object.fromEntries(Object.entries(BIG).map(([k, v]) => [k, doubled(gridOf(v))]));
 
-/** `text` in the small capitals. */
-const smallText = (text) => set(text, SMALL_GRIDS, 1);
-
 /** `text` in the small capitals, leaning as a quotation does: a dot to the right for every three rows up, and spaced wider to stay clear. */
 export function leaningText(text) {
   const t = set(text, SMALL_GRIDS, 2);

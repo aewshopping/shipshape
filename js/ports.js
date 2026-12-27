@@ -1,0 +1,232 @@
+// Real harbours, traced from the pilots' books of the day: how each one's shore, reefs, banks and rocks lie, where its batteries
+// stand, where ships ride at anchor in it, and where a fleet comes in to attack it. Nothing about one is left to chance: it's
+// the same harbour in every battle, whatever the chart's number (which only strews the scrub on it). A port is a map like any other (`MAPS`,
+// atlas.js, its `port`), and its land a `Survey` like any coast's (chart.js), read through its own `PortLie`, so ships, shot, the
+// computer's captains and the painter all take it as they take any other. No DOM here.
+//
+// Each is kept in the pixels of the old plate it was traced from, turned with north up (`plan`: how many units a pixel is, and which
+// pixel lies at the middle of the map), so it can be laid over the plate again and put right.
+
+import { AWASH, Chart, SKERRIES, fbm, onStone, rockNear, rockOf } from './chart.js';
+import { profile } from './coast.js';
+import { CLIMES, MAPS } from './atlas.js';
+import { designOf, fit } from './shipyard.js';
+import { clamp01, hash } from './util.js';
+import { Plinth } from './bluffs.js';
+import { Town } from './town.js';
+
+const FRAME = 896;   // units each way from the middle of the map that a port is charted: past its edge, as far as is seen
+const FELT = 4;      // units between the points how far inland it lies is worked out at
+const ROUGH = { amp: 5, scale: 26 };  // how far its traced lines are roughened, units each way, and over how many
+const FALL = 0.009;  // how fast the bottom drops from the edge of a bank, chart depth a unit
+const DEEP = -0.62;  // the open sea
+const WALL = 2;       // units within the foot of a wall that its ground is as high as it goes
+const CLEAR = 88;    // units to seaward of its outermost bank that a port is charted: past that there's nothing but open sea, which needs no chart
+
+/**
+ * The ports. `source` is the plate; `land` the shore, a ring of points with the land inside it; `rock` bare rock standing on it or out of the sea (its middle,
+ * half its length and breadth, and the degrees it's turned); `bluffs` ground that stands high (`Bluff`: the points of its edge, each with how high it is there, the low ground on its left hand; `back` in units); `banks` what lies under water, each a ring with its depth (`DRAUGHT`: 0.04 floats
+ * a gunboat, 0.1 a brig, 0.18 anything), the deepest first; `awash` and `skerries` single rocks; `palms` clumps of trees, with how many.
+ * `town` is its town (`town.js`, `barbary.js`): its `walls`, `castle` and `mole`, each a ring; the middle of its `mosques`, with their length and breadth in units; the middle of the castle's `yard`; `lanes`, the way its lanes lie; `quay`, the way the mole runs out; its `quays`, each a ring, and the `seawall` that shuts in the outer one; its main `streets`, broader than the lanes, and its `market` square, with its breadth from the middle in units; its `gates`, with the way each looks out; and the `roads` that lead away from them.
+ * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, and the fort each is the front of (`Plinth`, bluffs.js: how `high` it's built up, its `shape`, the ramp of its stone (`of`) if it isn't
+ * the honey-coloured sort, and the `way` out of it, that its people run by); `moorings` where its ships ride at
+ * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass); and `enter` the side of the map an attacker comes in by, with how far in from it his zone begins (`off`), how far along
+ * it the zone's middle lies, and its length, units.
+ */
+export const PORTS = {
+  tripoli: {
+    name: 'Tripoli', source: 'Joseph Roux, Recueil des principaux plans des ports et des rades de la Mer Méditerranée, 1764, plate 55',
+    plan: { scale: 1.6, x: 580, y: 740 - 580 / 1.6 },
+    land: [
+      [-200, 478], [25, 477], [45, 472], [70, 474], [86, 462], [102, 460], [112, 465], [121, 446], [136, 433], [175, 431], [200, 437], [245, 434], [268, 426], // the west beach and the town's north wall
+      [267, 410], [276, 402], [292, 404], [303, 394], [316, 389], [327, 396], [334, 413], [329, 422], [341, 442], [350, 449], [372, 478], [368, 488], [354, 491], [326, 452], [311, 428], [296, 432], [280, 437], [256, 438], // the mole: its battery, and the arm that shuts in the port
+      [248, 456], [258, 480], [266, 490], [262, 505], [276, 522], [300, 534], [314, 541], [331, 552], [333, 566], [321, 576], // the port, and the castle
+      [332, 592], [340, 615], [355, 645], [365, 665], [385, 690], [400, 705], [430, 728], [460, 742], [480, 748], [505, 750], [525, 735], [530, 722], [545, 715], [570, 712], // the bay
+      [580, 700], [598, 690], [612, 678], [625, 664], [645, 665], [660, 657], [690, 650], [705, 640], [722, 625], [740, 612], [752, 598], [758, 580], [762, 563], [780, 552],
+      [805, 546], [820, 555], [840, 558], [865, 562], [878, 573], [905, 573], [920, 580], [950, 583], [975, 590], [1000, 597], [1050, 600], [1068, 586], [1085, 578], // the English fort's point, and the bay east of it
+      [1095, 560], [1102, 540], [1100, 515], [1088, 495], [1082, 478], [1085, 460], [1100, 451], [1120, 446], [1400, 446], [1400, 1500], [-200, 1500],
+    ],
+    rock: [
+      [440, 345, 13, 8, -25], [490, 327, 9, 7, 0], [524, 302, 11, 7, -20], [580, 292, 10, 7, 0], [634, 266, 9, 5, 60], // the reef's islets, broken one from the next
+      [336, 438, 10, 4, 57], [285, 412, 10, 5, -10], [175, 437, 26, 7, 0], [120, 456, 12, 7, -40], // the mole's arm, and the rock the town stands on
+      [640, 676, 22, 9, -10], [600, 740, 18, 9, 0], [900, 640, 24, 11, 0], // a low cliff in the bay, and the hills behind (three of the plate's ten: away from the town there's little to look at, and it all takes time to paint)
+    ],
+    bluffs: [{ back: 70, seed: 5, rim: [[757, 612, 0], [764, 603, 5], [769, 590, 12], [772, 576, 17], [784, 565, 18], [803, 558, 18], [822, 566, 18.2], [842, 569, 17.5], [862, 574, 15], [882, 584, 11], [904, 584, 9.2], [926, 592, 7], [946, 596, 3], [962, 602, 0]] }], // the English fort's height
+    banks: [
+      { deep: 0.26, at: [[330, 372], [430, 350], [560, 300], [640, 276], [705, 288], [760, 372], [740, 560], [650, 670], [480, 780], [330, 610], [240, 450]] }, // the road: water for anything
+      { deep: 0.14, at: [[240, 430], [312, 440], [344, 486], [370, 560], [420, 625], [520, 640], [590, 605], [640, 570], [660, 610], [640, 680], [480, 780], [320, 640], [250, 530]] }, // the head of the bay and the port, too shoal for a frigate
+      { deep: 0.13, at: [[881, 370], [895, 348], [920, 345], [932, 362], [925, 370], [910, 374]] },
+      { deep: 0.08, at: [[798, 380], [803, 374], [825, 374], [835, 367], [860, 369], [868, 385], [862, 398], [840, 393], [820, 398]] },
+      { deep: 0.06, at: [[632, 420], [640, 404], [668, 400], [676, 410], [665, 430], [636, 440]] },
+      { deep: 0.055, at: [[425, 352], [432, 332], [480, 314], [518, 290], [560, 272], [595, 256], [645, 238], [674, 262], [640, 284], [600, 304], [560, 312], [520, 344], [480, 350], [440, 362]] }, // the reef
+      { deep: 0.03, at: [[738, 400], [755, 396], [770, 410], [800, 410], [815, 418], [812, 435], [802, 452], [807, 470], [795, 485], [775, 500], [760, 508], [752, 530], [738, 550], [718, 545], [708, 550], [700, 560], [680, 565], [662, 568], [660, 530], [672, 505], [690, 495], [700, 480], [715, 468], [722, 450], [725, 425]] }, // the great shoal
+      { deep: 0.02, at: [[-200, 440], [20, 428], [60, 412], [92, 404], [120, 386], [158, 380], [190, 367], [222, 362], [246, 346], [270, 346], [290, 338], [312, 350], [319, 368], [317, 388], [300, 400], [268, 432], [120, 475], [-200, 490]] }, // the broken reef under the town's north wall, that nothing floats over: it keeps the back of the mole's battery
+      { deep: 0.05, at: [[395, 695], [430, 715], [470, 725], [500, 728], [540, 710], [570, 690], [600, 657], [645, 650], [645, 640], [636, 620], [636, 595], [650, 588], [660, 600], [665, 612], [690, 620], [715, 605], [730, 590], [745, 575], [750, 550], [770, 528], [800, 527], [830, 538], [860, 540], [890, 550], [950, 548], [1000, 540], [1040, 522], [1075, 490], [1130, 520], [1110, 640], [700, 760], [390, 760]] }, // the flats all along the shore
+    ],
+    skerries: [[594, 262], [506, 330], [332, 385], [240, 399], [282, 368], [196, 390], [140, 402], [86, 424]],
+    awash: [[465, 337], [508, 341], [545, 286], [600, 299], [648, 247], [655, 262],
+      [40, 459], [70, 454], [95, 443], [132, 424], [192, 424], [230, 419], [245, 418], [262, 402], [282, 397], [292, 386], [305, 380], [302, 372]],
+    palms: [[355, 690, 7], [395, 730, 6], [330, 625, 5], [450, 765, 7], [700, 668, 4], [735, 640, 5], [60, 500, 5], [100, 490, 4], [560, 745, 5], [280, 640, 6], [310, 660, 5]],
+    town: {
+      walls: [[132, 455], [180, 450], [234, 449], [241, 470], [250, 490], [272, 516], [298, 541], [286, 556], [304, 590], [238, 602], [222, 604], [200, 597], [142, 550], [122, 540], [130, 535]],
+      castle: [[301, 540], [312, 539], [326, 552], [329, 565], [318, 573], [316, 588], [303, 586], [291, 562]],
+      mole: [[318, 418], [329, 426], [349, 463], [337.5, 468.5], [312, 428]],
+      // The harbour front, all one with the town: the quay out to the mole under its sea wall, from the corner of the town to the battery at the mole's head; and the quay from the mole gate along the foot of the wall to the castle.
+      quays: [[[234, 448.5], [250, 439.5], [270, 428.5], [290, 419], [311, 405.5], [326, 418], [313, 431], [298, 435], [282, 441], [265, 446], [258, 453], [258, 468], [243, 468]],
+        [[242, 455], [257, 455], [265, 478], [273, 494], [286, 511], [309, 533], [302, 541], [297, 544], [270, 519], [247, 492], [238, 471]]],
+      seawall: [[234, 449], [250, 440], [270, 429], [290, 419.5], [311, 406]],
+      mosques: [[252, 520, 24, 17], [196, 480, 20, 15], [226, 568, 20, 14], [168, 520, 17, 13]],
+      yard: [315, 562], lanes: 0.62, quay: [37, 56],
+      streets: [[[264, 597], [259, 581], [247, 556], [238, 530], [235, 500], [237, 478], [238, 461]], [[238, 461], [252, 452], [268, 441], [290, 430], [309, 422], [326, 432], [339, 450]], [[171, 573], [177, 556], [186, 532], [207, 511], [235, 500]]], // from the south gate through the market to the mole gate, on from there along the mole, and from the oasis gate to the market
+      market: [235, 501, 9],
+      gates: [[264, 597.3, 80], [171, 573.5, 129], [238, 460.8, -18]], // the south gate, the oasis gate, and the gate to the mole
+      roads: [
+        [[264, 597], [266, 618], [292, 652], [330, 700], [392, 752], [470, 778], [540, 756], [582, 720], [628, 706], [690, 706], [745, 662], [788, 622], [802, 612], [812, 600], [808, 587], [805, 579]], // round the bay to the English fort
+        [[266, 618], [262, 660], [285, 720], [276, 800], [300, 900]], // to the south
+        [[171, 573], [158, 592], [124, 612], [70, 628], [0, 632]],
+        [[329.5, 590], [326, 599], [314, 606], [303, 620], [292, 652]], // from the battery under the castle
+        [[318, 634], [306, 642], [292, 652]], // from the one on the beach
+        [[847, 588], [845, 598], [836, 610], [818, 619], [788, 622]], // and from the redoubt by the English fort
+      ],
+    },
+    // Its batteries, one to a post in the same order: whoever holds the port has them, besides any ships. Each has as many guns as the front of its fort has room for, and hands enough to serve them.
+    garrison: ['Mole Battery', 'Lantern Battery', 'Castle Battery', 'Beach Battery', 'English Fort', 'English Redoubt'].map((name) => ['bastion', name, { extra: 1, crew: 24 }]),
+    // Four down the side of the harbour and two on the English fort's height, each in reach of the next, and all with their backs to the quay, the port, the town or the desert.
+    posts: [
+      [322, 407, -32, { high: 9, shape: 'point', way: [[303, 424], [290, 430], [268, 441], [252, 452]] }],                      // the mole's head: out along the quay to the town
+      [354, 468, -36, { high: 9, shape: 'point', gate: 'left', way: [[341.5, 452.5], [332, 438], [325.4, 428]] }],              // the mole's end: back along the mole
+      [337, 562, -8, { high: 9, shape: 'point', of: 'stone', gate: 'right', way: [[329.5, 592], [326, 599], [314, 606], [303, 620]], built: 1 }], // under the castle: by its foot to the road
+      [334, 626, -28, { high: 9, shape: 'point', way: [[312, 637], [300, 655]] }],                                              // the beach south of it: straight inland
+      [796, 572, -85, { of: 'stone', back: 14, shape: 'point', way: [[800, 592], [802, 612], [788, 622], [768, 641]] }],        // the English fort, and the redoubt beside it: down behind the hill
+      [842, 576, -120, { of: 'stone', back: 14, shape: 'point', way: [[847, 594], [838, 610], [822, 622], [800, 634]] }],
+    ],
+    moorings: [[400, 470, -60], [440, 505, -70], [395, 535, -45], [450, 560, -60], [430, 425, -60], [490, 455, -70], [500, 530, -90], [545, 490, -70]],
+    traders: [[384, 590, 80], [560, 590, 20], [600, 560, 200], [470, 600, 100]],
+    road: [400, 500],
+    inner: [[256, 436], [280, 437], [310, 430], [341, 476], [357, 489], [341, 552], [300, 540], [250, 500]],
+    enter: { side: 'north', off: 160, along: 60, width: 420 },
+  },
+};
+
+/** The batteries of `map`'s port, a design each with its name: whoever holds it has them all, always. None, if it's no port. */
+export const garrisonOf = (map) => (PORTS[MAPS[map]?.port]?.garrison ?? []).map(([hull, name, changes]) => ({ ...fit(designOf(hull, changes)), name }));
+
+/** A point of a port's plate, in the world's units. */
+export const placed = ({ plan }, x, y) => [(x - plan.x) * plan.scale, (y - plan.y) * plan.scale];
+
+/** A turn of so many degrees, as its cosine and sine, worked out with products alone, so it's the same in every browser. */
+function turnOf(degrees) {
+  // (By the tangent of half of it, and that by its series: a turn past a right angle each way is made of two.)
+  const half = (degrees * Math.PI) / 360, h2 = half * half;
+  const s = half * (1 - (h2 / 6) * (1 - (h2 / 20) * (1 - h2 / 42))), c = 1 - (h2 / 2) * (1 - (h2 / 12) * (1 - h2 / 30));
+  return { c: c * c - s * s, s: 2 * s * c };
+}
+
+/** Where its chart begins to the north, if it's the sea that lies there: a little beyond the furthest of its banks, on a whole square of the painter's. */
+function seaward(port) {
+  const [, top] = placed(port, 0, Math.min(...port.banks.flatMap(({ at }) => at.map(([, y]) => y))));
+  return { minY: port.enter.side === 'north' ? Math.max(-FRAME, Math.floor((top - CLEAR) / 8) * 8) : -FRAME };
+}
+
+/**
+ * The recipe of a port, for a `Survey`: what's kept of it above, laid in the world, with what any mainland has besides (`coast.js`). `seed` only varies the
+ * noise its ground is painted with, and `make` has the kind of land it's on (`clime`) and how green it is.
+ */
+export function portRecipe(name, seed, make) {
+  const port = PORTS[name], { scale } = port.plan, ring = (pts) => pts.map(([x, y]) => placed(port, x, y));
+  const { look, stone, soil } = CLIMES[make.clime], seedOf = (k) => 1 + Math.floor(hash(seed, k, 71) * 90000);
+  return {
+    code: seed, make, coast: true, port: name, look, stone, soil, grown: make.green, scrub: [0, 0.4, 1, 2.2, 4][make.green],
+    land: ring(port.land), banks: port.banks.map(({ deep, at }) => ({ deep, at: ring(at) })),
+    outcrops: port.rock.map(([x, y, long, broad, turn]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, rx: long * scale, ry: broad * scale, ...turnOf(turn) }; }),
+    clumps: port.palms.map(([x, y, palms], k) => { const [px, py] = placed(port, x, y); return { x: px, y: py, palms: Math.round(palms * [0, 0.4, 1, 1.6, 2.2][make.green]), wide: 9 + palms, seed: seedOf(k) }; }).filter((c) => c.palms),
+    bluffs: (port.bluffs ?? []).map((b) => ({ ...b, rim: b.rim.map(([x, y, h]) => [...placed(port, x, y), h]) })),
+    plinths: port.posts.map(([x, y, turn, fort]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(turn), ...fort, way: ring(fort.way) }; }),
+    town: port.town && { ...port.town, ...Object.fromEntries(['walls', 'castle', 'mole', 'seawall'].map((k) => [k, ring(port.town[k])])), quays: port.town.quays.map(ring), yard: placed(port, ...port.town.yard), roads: port.town.roads.map(ring), streets: port.town.streets.map(ring), market: [...placed(port, ...port.town.market), port.town.market[2]], gates: port.town.gates.map(([x, y, way]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(way) }; }), mosques: port.town.mosques.map(([x, y, w, h]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, w, h }; }) },
+    gullies: [], spits: [], stacks: [],
+    // (The noise that shapes the shore itself is always the same.)
+    dunes: 4177, rough: 612, coral: 9341, awash: { seed: 77, coral: 0.72 }, paint: { wet: seedOf(90), ripples: seedOf(91), scrub: seedOf(92) },
+    bounds: { minX: -FRAME, maxX: FRAME, maxY: FRAME, ...seaward(port) },
+  };
+}
+
+/** How far within a ring of points every point of a box about it lies (below 0, outside it), as a chart every few units, `pad` units beyond it and no further. */
+function within(ring, pad, frame = null) {
+  const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), clip = (v) => (frame ? Math.max(-frame, Math.min(frame, v)) : v);
+  const x0 = clip(Math.min(...xs) - pad), y0 = clip(Math.min(...ys) - pad), x1 = clip(Math.max(...xs) + pad), y1 = clip(Math.max(...ys) + pad);
+  const F = new Chart(x0, y0, x1 - x0, y1 - y0, FELT), n = ring.length;
+  for (let j = 0; j < F.ny; j++) for (let i = 0; i < F.nx; i++) {
+    const x = x0 + i * FELT, y = y0 + j * FELT;
+    let near = Infinity, inside = false;
+    for (let k = 0; k < n; k++) {
+      const [ax, ay] = ring[k], [bx, by] = ring[(k + 1) % n], ex = bx - ax, ey = by - ay;
+      const t = clamp01(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)), dx = x - ax - ex * t, dy = y - ay - ey * t;
+      near = Math.min(near, dx * dx + dy * dy);
+      if ((ay > y) !== (by > y) && x < ax + (ex * (y - ay)) / ey) inside = !inside;
+    }
+    F.v[j * F.nx + i] = (inside ? 1 : -1) * Math.sqrt(near);
+  }
+  return Object.assign(F, { x1, y1 });
+}
+
+/** How a port lies at every point of the world, from its recipe: what a `Survey` charts, as `Lie` is for a coast the chart code makes. */
+export class PortLie {
+  #far = null;
+  #banks = null;
+
+  constructor(recipe) {
+    this.recipe = recipe;
+    this.works = [...recipe.plinths.filter((p) => p.high).map((p) => new Plinth(p)), ...(recipe.town ? [new Town(recipe.town)] : [])];
+  }
+
+  /** How far within anything built there a point lies: walls and platforms stand on ground of their own, so what's drawn and what a hull strikes are always one. */
+  #built(x, y) {
+    let d = -Infinity;
+    for (const w of this.works) d = Math.max(d, w.under(x, y));
+    return d;
+  }
+
+  /** How far inland of the waterline each square of it lies (below 0, out to sea). */
+  get far() {
+    return (this.#far ??= within(this.recipe.land, Infinity, FRAME));
+  }
+
+  /** Its banks, each with how far within it a point lies. */
+  get banks() {
+    return (this.#banks ??= this.recipe.banks.map(({ deep, at }) => ({ deep, in: within(at, 40, FRAME) })));
+  }
+
+  height(x, y) {
+    const { rough, dunes } = this.recipe, off = this.far.at(x, y);
+    const wander = Math.abs(off) < 120 || off < 0 ? ROUGH.amp * 2 * (fbm(x / ROUGH.scale, y / ROUGH.scale, rough, 3) - 0.5) : 0;
+    let h = off > -90 ? profile(off + wander) : DEEP;
+    if (h < 0) for (const { deep, in: b } of this.banks) {
+      if (x < b.x0 || y < b.y0 || x > b.x1 || y > b.y1) continue;
+      const d = b.at(x, y) + wander, floor = -deep + 0.05 * deep * (fbm(x / 30, y / 30, rough + 5, 2) - 0.5);
+      h = Math.max(h, d > 0 ? floor : floor + d * FALL);
+    }
+    if (h > 0.1) h = Math.max(0.1, h + 0.16 * (fbm(x / 34, y / 22, dunes, 2) - 0.5));
+    const k = this.#built(x, y);
+    return onStone(onStone(h, this.rocky(x, y)), Math.min(1, k / WALL));
+  }
+
+  /** (The foot of anything built, all round, is as hard as rock.) */
+  rocky(x, y) {
+    const k = this.#built(x, y), stone = rockOf(this.recipe.outcrops, this.recipe.dunes + 3, x, y);
+    return k < WALL * 2 ? Math.max(stone, k / WALL) : stone;
+  }
+
+  rockyNear(x, y, reach) { return rockNear(this.recipe.outcrops, this.recipe.dunes + 3, x, y, reach); }
+
+  // No stream runs out in any of them yet, nor is any part of one a lagoon to the painter.
+  gully() { return -99; }
+  outflow() { return null; }
+  sheltered() { return false; }
+
+  /** The rocks in the sea: those on the plate, every one, wherever there's water to stand in. */
+  rocks(survey) {
+    const port = PORTS[this.recipe.port], wet = (x, y) => survey.chart.at(x, y) < -0.01;
+    const of = (list, sizes, kind) => list.map(([x, y], k) => { const [px, py] = placed(port, x, y), n = (k * 7 + 3) % sizes.length; return { x: px, y: py, ...sizes[n], kind, n }; });
+    return [...of(port.skerries, SKERRIES, 'skerry'), ...of(port.awash, AWASH, 'awash')].filter((r) => wet(r.x, r.y));
+  }
+}

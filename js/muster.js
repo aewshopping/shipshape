@@ -5,9 +5,11 @@
 // shows and gathers the choices: what they mean is game.js's business.
 
 import { HULLS } from './config.js';
-import { asMade, changesTo } from './atlas.js';
+import { MAPS, asMade, changesTo } from './atlas.js';
 import { chartField, showMapPage } from './mapPage.js';
 import { listing, shipyard } from './picker.js';
+import { garrisonOf } from './ports.js';
+import { designOf, fit } from './shipyard.js';
 
 /** The sides, as they're called here. */
 export const SIDE_NAMES = { player: 'British', enemy: 'French', neutral: 'Neutral' };
@@ -18,18 +20,19 @@ export const LANDS = {
   islands: ['Islands', 'An island or many, and shoals.'],
   desert: ['Barbary Coast', 'A desert shore to the south, and shoals.'],
   deep: ['Deep sea', 'Nothing but water.'],
+  tripoli: ['Tripoli', 'The French hold it, with 6 batteries.'],
 };
 
 /**
  * A squadron in a few words, by its kinds of ship, the commonest first: "a frigate", "2 frigates, a sloop".
  */
-function squadronWords(designs) {
+export function squadronWords(designs) {
   const count = new Map();
   for (const d of designs) count.set(d.hull, (count.get(d.hull) ?? 0) + 1);
   const kinds = [...count].sort((a, b) => b[1] - a[1]).map(([hull, n]) => {
     const name = (HULLS[hull]?.name ?? hull).toLowerCase();
     if (n === 1) return `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
-    return `${n} ${name.startsWith('ship ') ? name.replace('ship', 'ships') : `${name}s`}`;
+    return `${n} ${name.startsWith('ship ') ? name.replace('ship', 'ships') : name.endsWith('y') && !name.endsWith('ey') ? name.replace(/y$/, 'ies') : `${name}s`}`;
   });
   return kinds.join(', ');
 }
@@ -99,11 +102,31 @@ export function showMuster(root, { mode, names, weather, wind, terrain, maps, ch
   const $ = (sel) => root.querySelector(sel);
   const page = $('.muster');
 
-  const yard = shipyard($('.leaf-ships'), { ships, nameFor, most, wind: () => chosen.wind });
+  const yard = shipyard($('.leaf-ships'), { ships, nameFor, most, wind: () => chosen.wind, forts: () => garrisonOf(chosen.terrain).length });
+
+  /**
+   * A port's batteries are its own, and always the French side's, so in one that side chooses only ships, or none: any battery it had is put by, and given
+   * back if another map is chosen, where a side has one ship at least.
+   */
+  let putBy = [];
+  const settle = () => {
+    const list = ships.enemy, fort = (d) => HULLS[d.hull].fort;
+    if (MAPS[chosen.terrain]?.port) {
+      if (!list.some(fort)) return;
+      putBy = list.filter(fort);
+      list.splice(0, list.length, ...list.filter((d) => !fort(d)));
+    } else {
+      list.push(...putBy.splice(0).slice(0, most - list.length));
+      if (!list.length) list.push(fit(designOf('frigate')));
+    }
+  };
 
   /** What each side brings, a line each, on the way to its ships. */
   const tellShips = () => {
-    for (const b of root.querySelectorAll('.squadron')) b.querySelector('.squadron-what').textContent = squadronWords(ships[b.dataset.team]) || 'none';
+    for (const b of root.querySelectorAll('.squadron')) {
+      const words = squadronWords(ships[b.dataset.team]), forts = b.dataset.team === 'enemy' ? garrisonOf(chosen.terrain).length : 0;
+      b.querySelector('.squadron-what').textContent = [words, forts && `${forts} batteries`].filter(Boolean).join(', ') || 'none';
+    }
   };
 
   /** Turn to a leaf: `battle`, or `ships` (at `team`'s squadron, if one is named). */
@@ -124,6 +147,8 @@ export function showMuster(root, { mode, names, weather, wind, terrain, maps, ch
 
   /** Light every choice as it stands. The rows are always there, so nothing shifts: a chart that isn't wanted is only dimmed. */
   const show = () => {
+    settle();
+    tellShips();
     for (const box of root.querySelectorAll('.leaf-battle [data-choice]')) light(box, chosen[box.dataset.choice]);
     $('.mode-hint').textContent = chosen.mode === 'two' ? 'Two captains, turn about at this screen.' : 'You sail for the British.';
     french.value = chosen.names[foe()];

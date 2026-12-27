@@ -73,12 +73,6 @@ export function sunBin(heading) {
   return ((Math.round(((SUN.angle - heading) / TAU) * BINS) % BINS) + BINS) % BINS;
 }
 
-/** The sun's direction for a bin, in the lit thing's own frame. */
-export function sunOf(bin) {
-  const a = (bin / BINS) * TAU;
-  return { x: Math.cos(a), y: Math.sin(a) };
-}
-
 /**
  * A function that snaps a length in CSS pixels to whole device pixels for
  * this canvas, so squares stay crisp wherever they fall.
@@ -103,9 +97,10 @@ let sparePixels = 0;
 const flushers = [];
 
 /**
- * Register `fn`, which forgets a cache of pictures, to be called when canvas
- * memory runs out. It must only drop them, never retire them: one may be in
- * the middle of being drawn.
+ * Register `fn`, which gives up what pictures it can, to be called when canvas
+ * memory runs out. It must empty them (a width of 0 frees a canvas's memory at
+ * once), never retire them, and spare any that may be in the middle of being
+ * drawn, as an emptied canvas can't be stamped.
  */
 export function onShortage(fn) {
   flushers.push(fn);
@@ -143,13 +138,73 @@ function takeSpare(w, h) {
   return cv;
 }
 
-/** Forget every cache of pictures and empty the spares: canvas memory has run out. */
+/** Give up every picture that can be spared, and empty the spare canvases: canvas memory has run out. */
 function shortage() {
   for (const fn of flushers) fn();
   for (const list of spare.values()) for (const cv of list) cv.width = cv.height = 0;
   spare.clear();
   spares = 0;
   sparePixels = 0;
+}
+
+/**
+ * The 2D context of a new canvas `w` by `h`, for a picture painted on it stroke
+ * by stroke. With no canvas memory left, what can be spared is given up and
+ * it's tried once more: null if there's still none to be had.
+ */
+export function freshContext(w, h) {
+  for (let tries = 0; tries < 2; tries++) {
+    if (tries) shortage();
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const g = cv.getContext('2d');
+    if (g) return g;
+    cv.width = cv.height = 0;
+  }
+  return null;
+}
+
+/** The canvases left blank for want of memory, and when each is next worth trying again. */
+const blanks = new WeakMap();
+const TRY_AGAIN = 2000; // milliseconds between tries
+/** A scrap of canvas, had while there was memory for it, to take the paint meant for a blank one. */
+let scrap = null;
+
+/**
+ * A new canvas `w` by `h` and the context to paint it with: { cv, g }. There's
+ * always one of each, so no painter need fear a phone short of memory: at the
+ * worst the canvas is a blank one, which can be stamped but shows nothing, and
+ * the paint goes on a scrap. A picture that's kept should be painted afresh
+ * once it's `wanting`.
+ */
+export function paperOf(w, h) {
+  scrap ??= freshContext(1, 1);
+  const g = freshContext(w, h);
+  if (g) return { cv: g.canvas, g };
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  blanks.set(cv, performance.now() + TRY_AGAIN);
+  return { cv, g: scrap };
+}
+
+/** Whether a picture was left blank for want of canvas memory (`paperOf`). */
+export const isBlank = (cv) => blanks.has(cv);
+
+/** Whether a picture was left blank (`paperOf`) and there's now the memory to paint it: tried only now and then. */
+export function wanting(cv) {
+  const due = blanks.get(cv);
+  if (due === undefined || performance.now() < due) return false;
+  const g = freshContext(cv.width, cv.height);
+  if (g) g.canvas.width = g.canvas.height = 0; // (it was only to see)
+  else blanks.set(cv, performance.now() + TRY_AGAIN);
+  return !!g;
+}
+
+/** The pixels of a box of a picture, `w` by `h` from (x, y), as ImageData: clear ones, if it was left blank. */
+export function pixelsOf(cv, x, y, w, h) {
+  return cv.getContext('2d')?.getImageData(x, y, w, h) ?? new ImageData(w, h);
 }
 
 /**

@@ -8,10 +8,13 @@
 // island, in any browser, so a battle can be refought. No DOM here: it runs in Node with the rest of the rules.
 
 import { hash, clamp01, streamOf } from './util.js';
+import { Bluff, Plinth, flightPath } from './bluffs.js';
+import { Town } from './town.js';
 import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, DEPLOY, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
-import { CLIMES, CODE_MAX, SIDES_OF_MAP, asMade, readChart } from './atlas.js';
+import { CLIMES, MAPS, SIDES_OF_MAP, readChart } from './atlas.js';
 import { Lie, Shores, coastRecipe, placeCoast, shoresRecipe } from './coast.js';
+import { PortLie, portRecipe } from './ports.js';
 
 /** Units of open water kept between any land (its shallows too) and every deployment zone, and a lone island and the edge. */
 const CLEAR = 40;
@@ -352,7 +355,7 @@ function islandRecipe(code, tag, form, bays) {
  * (`desert`, `coast.js`), each charted on its own, though those with land have the first half of the same shoals.
  * (The battle settings' deep sea, with nothing but water, needs no chart till the player puts something in it.)
  */
-export const KINDS = ['shoals', 'island', 'islands', 'desert'];
+export const KINDS = ['shoals', 'island', 'islands', 'desert', 'tripoli'];
 
 /** A sea of islands: how many, at fewest and at most, and how many islets besides, for a few of them, the usual several, or many. */
 const ISLES = { few: { isles: [2, 2], islets: [2, 2] }, several: { isles: [3, 5], islets: [3, 5] }, many: { isles: [7, 9], islets: [4, 6] } };
@@ -623,6 +626,9 @@ export class Survey {
   #fields = new Map();
   #shore = null;
   #bare = null;
+  #bluffs = null;
+  #works = null;
+  #town = null;
 
   /**
    * (`like` is another survey of the same ground, but for its rocks and trees, whose chart will do for this one; `bare`, one of the
@@ -630,11 +636,20 @@ export class Survey {
    */
   constructor(recipe, key, like = null, bare = null) {
     this.#bare = bare;
-    Object.assign(this, { recipe, key, like, bounds: recipe.bounds, lie: recipe.shores ? new Shores(recipe) : recipe.coast ? new Lie(recipe) : null });
+    Object.assign(this, { recipe, key, like, bounds: recipe.bounds, lie: recipe.port ? new PortLie(recipe) : recipe.shores ? new Shores(recipe) : recipe.coast ? new Lie(recipe) : null });
   }
 
   /** How many heights its own chart holds, if it's been charted. */
   get heights() { return this.#chart && !this.like ? this.#chart.v.length : 0; }
+
+  /** The high ground on it (`bluffs.js`): its bluffs, and the platforms built to raise its batteries. */
+  get bluffs() { return (this.#bluffs ??= [...(this.recipe.bluffs ?? []).map((b) => new Bluff(b)), ...this.works.filter((p) => p.high)]); }
+
+  /** The forts a port's batteries are the fronts of (`Plinth`), those on the ground with those built up. */
+  get works() { return (this.#works ??= (this.recipe.plinths ?? []).map((p) => new Plinth(p))); }
+
+  /** The town that stands on it (`town.js`), or null. */
+  get town() { return (this.#town ??= this.recipe.town ? new Town(this.recipe.town) : null); }
 
   /** The height at a point of the island's frame, worked out afresh (the chart keeps it every unit). */
   height(x, y) {
@@ -881,6 +896,12 @@ function mainland(seed, make, zones) {
   return { dx: 0, dy: 0, survey: kept(key, () => new Survey(shoresRecipe(seed, make, zones), key)) };
 }
 
+/** The land of a port (`ports.js`): the one harbour, lying where it always does, with nothing about it but what's on its plan. */
+export function portLand(name, seed, make) {
+  const key = `${CHART_VERSION}-${seed}-port-${name}-${make.clime}${make.green}`;
+  return new Island({ dx: 0, dy: 0, survey: kept(key, () => new Survey(portRecipe(name, seed, make), key)) });
+}
+
 /** The first island (`CLASSIC`), as `surveyOf()`; or the one island a chart code makes. */
 export function surveyOf(code = null) {
   return surveysOf(code)[0];
@@ -894,7 +915,8 @@ export function surveyOf(code = null) {
 export function surveysOf(code = null, kind = 'island') {
   if (code == null) return [kept('classic', () => new Survey(CLASSIC, 'classic'))];
   const shoals = kind === 'shoals' || kind === 'fewer shoals';
-  const { seed, make } = readChart(code, kind === 'fewer shoals' ? 'island' : kind);
+  const { map, seed, make } = readChart(code, kind === 'fewer shoals' ? 'island' : kind);
+  if (MAPS[map].port) return shoals ? [] : [portLand(MAPS[map].port, seed, make).survey];
   if (shoals) return shoalSurveys(seed, make);
   return make.coast === SIDES_OF_MAP.south ? [southSurvey(seed, make), ...isleSurveys(seed, make)] : isleSurveys(seed, make);
 }
@@ -1028,7 +1050,8 @@ export function placeShoals(zones, land, surveys, run = Math.random, ships = nul
  * one; null if there's nothing to lay, or nothing found room.
  */
 export function layLand(code, kind, zones, run = Math.random, ships = null) {
-  const { seed, make } = readChart(code, kind);
+  const { map, seed, make } = readChart(code, kind);
+  if (MAPS[map].port) return portLand(MAPS[map].port, seed, make);
   const main = mainland(seed, make, zones);
   // Laid as they'd be all beach, with the usual rocks, whatever the player has at their shores, so they stay where they are as he tries it.
   const surveys = isleSurveys(seed, { ...make, shore: 0, rocks: 2, green: 2, clime: 0 });
@@ -1180,8 +1203,38 @@ export class Island {
     return inside + Math.hypot(Math.max(0, -fx, fx - F.nx + 1), Math.max(0, -fy, fy - F.ny + 1)) * c;
   }
 
-  /** How high whatever stands at a world point rises over the water, for shot: -Infinity on open water. */
-  top(x, y) {
+  /** How high the ground at a world point stands over the low ground, on a bluff (`bluffs.js`); 0 elsewhere. */
+  rise(x, y) {
+    let h = 0;
+    for (const b of this.survey.bluffs) h = Math.max(h, b.rise(x - this.dx, y - this.dy));
+    return h;
+  }
+
+  /** The fort at a world point that a battery there is the front of (`Plinth`), or null. */
+  fortAt(x, y) { return this.survey.works.find((w) => w.holds(x - this.dx, y - this.dy)) ?? null; }
+
+  /** The bluff at a world point, or null. */
+  bluffAt(x, y) {
+    return this.survey.bluffs.find((b) => b.rise(x - this.dx, y - this.dy) > 0) ?? null;
+  }
+
+  /** How high whatever stands at a world point rises over the water, for shot: -Infinity on open water. `past` are bluffs whose ground isn't counted, only what stands on it (`screened`). */
+  top(x, y, past = null) {
+    const t = this.#over(x, y), { bluffs, town } = this.survey;
+    if (!(bluffs.length || town) || t === -Infinity) return t;
+    const lx = x - this.dx, ly = y - this.dy;
+    let h = 0;
+    for (const b of bluffs) {
+      const up = b.rise(lx, ly);
+      if (b.made && up) return past?.includes(b) ? TERRAIN.beach : up; // (the masonry stands in place of the rock it's built on)
+      if (!past?.includes(b)) h = Math.max(h, up);
+    }
+    // Houses and walls stop shot from low guns; a gun a level up fires over them.
+    return town?.tall(lx, ly) || t + h;
+  }
+
+  /** The same, over the low ground. */
+  #over(x, y) {
     if (this.far(x, y)) return -Infinity;
     const h = this.height(x, y);
     // Bare rock at the shore stands up out of the beach. A desert's sand and dunes lie low however far inland, and so do thorn and reeds, so shot skims over them all, but for an island's rocky heights.
@@ -1196,6 +1249,9 @@ export class Island {
   /** What a ball or a hull strikes at a world point, for what it throws up: 'rock', 'sand' (the beach) or 'wood' (what grows behind it); on other kinds of land their own `stone` and `soil` (`CLIMES`, atlas.js). */
   ground(x, y) {
     const h = this.height(x, y), { recipe } = this.survey;
+    const { town } = this.survey, built = town?.of(x - this.dx, y - this.dy);
+    if (built) return built;
+    if ((recipe.bluffs || recipe.plinths) && this.rise(x, y) > 1) return recipe.stone ?? 'rock';
     if (h <= 0 || this.survey.stony(x - this.dx, y - this.dy)) return recipe.stone ?? 'rock';
     return h < TERRAIN.grassFrom ? 'sand' : h < HEIGHTS || recipe.coast || !recipe.stone ? recipe.soil ?? 'wood' : recipe.stone;
   }
@@ -1204,18 +1260,22 @@ export class Island {
    * Whether land or a rock standing higher than a gun's muzzle lies between two world points, so a ball fired
    * from one at the other would strike it: the line is run along in long strides over open water (as far as the
    * nearest land, `clearance`) and short ones near the shore.
+   *
+   * With either of them on raised ground (`s0` and `s1`, how high each stands, `RAISED`) it goes by the ball's own flight between the two muzzles, which is the same whichever
+   * of them fires: over a rock half way, and into one that shelters the mark close by. The bluff either stands on is no screen to it: a battery is built to fire out over its own brow, and stands up over it to be fired at.
    */
-  screened(x0, y0, x1, y1) {
+  screened(x0, y0, x1, y1, s0 = 0, s1 = 0) {
     const len = Math.hypot(x1 - x0, y1 - y0);
     if (len < 1e-6) return false;
     const b = this.box;
     if (Math.max(x0, x1) < b.x0 || Math.min(x0, x1) > b.x1 || Math.max(y0, y1) < b.y0 || Math.min(y0, y1) > b.y1) return false;
-    const ux = (x1 - x0) / len, uy = (y1 - y0) / len;
+    const ux = (x1 - x0) / len, uy = (y1 - y0) / len, raised = s0 > 0 || s1 > 0;
+    const flight = raised ? flightPath(s0 + GUNS.muzzleHeight, s1 + GUNS.muzzleHeight, len) : null, past = raised ? [s0 > 0 && this.bluffAt(x0, y0), s1 > 0 && this.bluffAt(x1, y1)] : null;
     for (let t = 0; t < len;) {
       const x = x0 + ux * t, y = y0 + uy * t;
       const room = this.clearance(x, y);
       if (room > TERRAIN.lineStep) { t += room; continue; }
-      if (this.top(x, y) > GUNS.muzzleHeight) return true;
+      if (this.top(x, y, past) > (raised ? flight(t) : GUNS.muzzleHeight)) return true;
       t += TERRAIN.lineStep;
     }
     return false;
@@ -1377,10 +1437,23 @@ export class Archipelago {
   }
 
   /** How high whatever stands at a world point rises over the water, for shot: -Infinity on open water. */
-  top(x, y) {
+  top(x, y, past = null) {
     let t = -Infinity;
-    for (const i of this.#near(x, y)) t = Math.max(t, i.top(x, y));
+    for (const i of this.#near(x, y)) t = Math.max(t, i.top(x, y, past));
     return t;
+  }
+
+  /** How high the ground at a world point stands over the low ground, on any island's bluff. */
+  rise(x, y) {
+    let h = 0;
+    for (const i of this.#near(x, y)) h = Math.max(h, i.rise(x, y));
+    return h;
+  }
+
+  /** The bluff at a world point, or null. */
+  bluffAt(x, y) {
+    for (const i of this.#near(x, y)) { const b = i.bluffAt(x, y); if (b) return b; }
+    return null;
   }
 
   /** What a ball or a hull strikes at a world point, on the island standing highest there. */
@@ -1390,9 +1463,9 @@ export class Archipelago {
     return (best ?? this.isles[0]).ground(x, y);
   }
 
-  /** Whether any island stands higher than a gun's muzzle between two world points. */
-  screened(x0, y0, x1, y1) {
-    return this.isles.some((i) => i.screened(x0, y0, x1, y1));
+  /** Whether anything on any island stands in the way of a ball between two world points (`Island.screened`). */
+  screened(x0, y0, x1, y1, s0 = 0, s1 = 0) {
+    return this.isles.some((i) => i.screened(x0, y0, x1, y1, s0, s1));
   }
 
   /** How far a world point lies inside the land of any island, and which way is open water, or null in the water. */

@@ -3,9 +3,11 @@
 // markers showing where ordered broadsides would bear. Drawn in screen pixels
 // on the battle map's canvas, in the same inked cartoon style as the ships.
 
-import { GUNS, SIDES, BOW, facingOf, arcOf, nearestOf, TURN_TIME, RIGS } from './config.js';
+import { levelAt } from './bluffs.js';
+import { GUNS, RAISED, SIDES, BOW, facingOf, arcOf, nearestOf, TURN_TIME, RIGS } from './config.js';
 import { commandFromUV, poseAt } from './movement.js';
 import { ShipArt } from './shipArt.js';
+import { paperOf, wanting } from './pixels.js';
 import { sounding } from './chart.js';
 
 const TAU = Math.PI * 2;
@@ -30,14 +32,12 @@ function washOf(color, arc, from) {
   from = Math.round(from * 50) / 50;
   const key = `${color}|${arc}|${from}`;
   let w = washes.get(key);
-  if (w) return w;
+  if (w && !wanting(w.cv)) return w;
   const { r } = WASH;
   const half = Math.ceil(Math.sin(Math.min(arc, Math.PI / 2)) * r) + 1;
   const x0 = Math.max(0, Math.floor(Math.cos(arc) * r * from) - 1); // nothing shows nearer her than that
-  const cv = document.createElement('canvas');
-  cv.width = r + 1 - x0;
-  cv.height = half * 2;
-  const g = cv.getContext('2d');
+  const { cv, g } = paperOf(r + 1 - x0, half * 2);
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.translate(-x0, half);
   const wash = g.createRadialGradient(0, 0, r * from, 0, 0, r);
   wash.addColorStop(0, 'rgba(0,0,0,0)');
@@ -84,9 +84,9 @@ export class ArcDisplay {
     }
   }
 
-  /** Where she lies; `plan`, hers, for how far her guns train and the least her mortar can throw. */
-  setPose(x, y, heading, plan = this.pose.plan) {
-    this.pose = { x, y, heading, plan };
+  /** Where she lies; `plan`, hers, for how far her guns train and the least her mortar can throw; and how high the ground under a battery stands (`RAISED`), for what lies too close beneath its guns. */
+  setPose(x, y, heading, plan = this.pose.plan, stand = 0) {
+    this.pose = { x, y, heading, plan, stand };
   }
 
   /** How plainly each battery's arc is drawn: `shown(side)` from 0, not at all, to 1. */
@@ -126,7 +126,7 @@ export class ArcDisplay {
       const edge = d.edge * d.shown;
       const mid = sideAngle(side, this.pose.heading, this.pose.plan);
       const arc = arcOf(side, this.pose.plan);
-      const near = nearestOf(side, this.pose.plan);
+      const near = levelAt(this.pose.stand) > 1 ? RAISED.blind : nearestOf(side, this.pose.plan);
       const a0 = mid - arc;
       const a1 = mid + arc;
       const r0 = Math.max(4, near > GUNS.minRange ? near : 0) * s;
@@ -156,7 +156,7 @@ export class ArcDisplay {
         ctx.lineTo(c.x + Math.cos(a) * (r1 - tick), c.y + Math.sin(a) * (r1 - tick));
       }
       ctx.stroke();
-      // Too near for a mortar: a dotted line where its shells begin to fall.
+      // Too near for a mortar, or for guns on a cliff: a dotted line where their shot begins to fall.
       if (near > GUNS.minRange) {
         ctx.globalAlpha = edge * 0.55;
         ctx.setLineDash([1, 5]);

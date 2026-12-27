@@ -1,0 +1,14 @@
+/* Two players: the handover screen hides the sea and everything on it, so
+   neither captain sees the other's orders. */
+.screen.curtain { background: #082235; transition: none; }
+
+body.curtain #hud,
+body.curtain #controls,
+body.curtain #speed-tag,
+body.curtain #labels,
+body.curtain #deck-panel { visibility: hidden; }
+
+.handover .team-player { color: var(--player); }
+.handover .team-enemy { color: var(--enemy); }
+.panel.handover.player .btn { background: var(--player); }
+.panel.handover.enemy .btn { background: var(--enemy); color: #2a0806; }

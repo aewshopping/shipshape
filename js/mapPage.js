@@ -4,9 +4,10 @@
 // the map has it to begin with. It follows GUIDES/interface-design.md: one that means nothing on the map as it stands is
 // dimmed, never taken away.
 
-import { CHOICES, CODE_MAX, CORNERS_OF_MAP, FIGURES, OFFERED, SIDES_OF_MAP, asMade, besides, changesTo, meetsIn, readChart, spell, unspell, writeChart } from './atlas.js';
+import { CHOICES, CODE_MAX, CORNERS_OF_MAP, FIGURES, MAPS, OFFERED, OF_A_PORT, SIDES_OF_MAP, asMade, besides, changesTo, meetsIn, readChart, spell, unspell, writeChart } from './atlas.js';
 import { DIE } from './icons.js';
 import { DAY } from './palette.js';
+import { paperOf } from './pixels.js';
 import { listing } from './picker.js';
 import { ACROSS, sketch } from './sketch.js';
 
@@ -165,8 +166,7 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
   const $ = (sel) => page.querySelector(sel);
 
   // The picture, a pixel of it a whole number of the screen's, and the fleets' zones over it.
-  const pic = $('.map-pic'), sheet = document.createElement('canvas');
-  sheet.width = sheet.height = ACROSS;
+  const pic = $('.map-pic'), { cv: sheet, g: paper } = paperOf(ACROSS, ACROSS);
   const times = Math.max(1, Math.ceil((pic.clientWidth * devicePixelRatio) / ACROSS - 0.01));
   pic.width = pic.height = ACROSS * times;
   const draw = ({ pixels, zones, took, mb }) => {
@@ -182,7 +182,8 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
       }
     }
     const ctx = pic.getContext('2d');
-    sheet.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer), ACROSS, ACROSS), 0, 0);
+    if (!ctx) return;
+    paper.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer), ACROSS, ACROSS), 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(sheet, 0, 0, pic.width, pic.height);
     ctx.lineWidth = times;
@@ -202,6 +203,10 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
   const show = () => {
     const was = asMade(chart.map), now = chart.make, changes = changesTo(chart.map, now);
     $('h1').textContent = name(chart.map);
+    // (Of a port there's little to choose: its land is what it is.)
+    const port = !!MAPS[chart.map].port;
+    $('.map-sides').hidden = port;
+    for (const row of page.querySelectorAll('.muster-body > [data-key]')) row.hidden = port && !OF_A_PORT.includes(row.dataset.key);
     for (const p of PAD) {
       if (!p) continue;
       // (A corner two sides meet in is land whatever he says of it: lit, and dimmed.)

@@ -1,0 +1,20 @@
+/* One of a long list: the list itself, with the one before and the next either side of it. */
+.listing { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; }
+
+.pick-ship .listing { margin: 10px 0 8px; }
+.muster .row .listing { flex: 0 1 288px; }
+
+.listing select {
+  min-width: 0;
+  height: 44px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  text-align-last: center;
+}

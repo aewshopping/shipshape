@@ -39,8 +39,8 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `fortPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `atlas.js`, `chart.js`, `coast.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `fortArt.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `granite.js`, `jungle.js`, `mediterranean.js`, `ashore.js`, `fauna.js`, `folk.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `mapPage.js`, `sketch.js`, `sketchWorker.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `fortPlan.js`, `bluffs.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `atlas.js`, `chart.js`, `coast.js`, `navigate.js`, `ports.js`, `town.js`, `fleet.js`, `ai.js`, `names.js`, `campaign.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `fortArt.js`, `bluffArt.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `granite.js`, `jungle.js`, `mediterranean.js`, `barbary.js`, `townArt.js`, `townWorker.js`, `masonry.js`, `roads.js`, `ashore.js`, `fauna.js`, `folk.js`, `townsfolk.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `mapPage.js`, `sketch.js`, `sketchWorker.js`, `modes.js`, `campaignPage.js`, `campaignArt.js`, `fleetPage.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `GUIDES/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -61,6 +61,11 @@ code is expected to match it.
   a ball of any weight kills men alike, but a heavier one holes her and dismounts guns a little more often (`hit`).
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
+* **The styles are one file a part.** `style.css` is only the list: an `@import` for each file in `css/`, which holds one part of
+  the page (`card.css`, `button-go.css`, `deck-guns.css`...) with its states and its media queries. A new part gets a file of its
+  own and a line in `style.css` (a file not listed is never loaded, and nothing says so); don't add rules to a file
+  they don't belong to. Colours and measures are in `variables.css`. Between rules equally particular the later file wins, so keep what's shared (`button-base.css`,
+  `bar.css`, `deck-gauges.css`, `panel.css`) before what builds on it. When a part of the page goes, its file and line go too.
 * **Events.** `Combat.update()` pushes events (`broadside`, `hit`, `musket`, `sunk`, `struck`, …), and `game.js`
   drains them with `takeEvents()` and turns them into effects, sounds and pop-ups (the pop-ups' chatter is
   worked out but not shown for now: `ui.chatter` is off; `ui.notice` still shows a word answering a tap). Instead
@@ -112,8 +117,10 @@ code is expected to match it.
   little of it, so painting pictures as they were needed once ran it out and froze the game. The sheets are made once;
   the few canvases still painted (a ship's damage layer and streaks, `into`; a raft's sail, kept in a small
   least-recently-used cache) are repainted in place or handed to `retire` (`pixels.js`), and `canvasOf` paints into a
-  spare before making a canvas. Out of canvas memory, `canvasOf` clears what it can (`onShortage`) rather than throw,
-  and `main.js` keeps the loop running if a frame does throw.
+  spare before making a canvas. **A new canvas comes only from `pixels.js`** (never `document.createElement`): out of canvas memory, a bare `getContext` gives null, and the
+  frame that throws on it leaves the map black. `canvasOf`, `paperOf` (a picture painted stroke by stroke) and `freshContext` (null if there's none to be had, for a painter with another
+  way to draw) first give up what can be spared (`onShortage`: the land's tiles out of sight) and try again. At the worst a picture is blank, and one that's kept is painted afresh when `wanting` says
+  there's room; a land tile's ground is drawn live, and a far-off ship too. `main.js` keeps the loop running if a frame does throw.
 * **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above at the map's scale
   (`shipView.js`) from the sheets in `ART` (what every ship shares: guns, holes, colours, smoke) and her form's own,
   `lookOf(ship.plan)` (a look: her deck, rig, shadows, floods and fallen masts, painted to her plan at first need,
@@ -203,7 +210,7 @@ code is expected to match it.
   men at it (`#unfold`, `#men`, from `crewByDuty(ship)` in `boarding.js`: the very men the hands gauge counts,
   `homeHands`, each under the duty of his task, whether or not he has reached it, so the rows always add up to it;
   the grapples and a party going across, `EXTRA`, get unnumbered rows above the order while anyone is at them): his `portrait`, `c.name`, legs, `fitness`, `fightStrength`
-  (`boarding.js`, as if repelling at home), `c.kills` and `c.battles` (1 for now: a campaign will add to it). A ship
+  (`boarding.js`, as if repelling at home), `c.kills` and `c.battles` (1 but in a campaign, which adds to it). A ship
   that's sunk shows her people on a raft in red (`adrift`, `raft.from`), and a tap on the raft opens her panel (`game.#raftOf`). On a wide screen it floats in the middle of the sea between
   the cards and the buttons, and the camera doesn't pad for it. `deck.orders.can(ship)` in `game.js` says who may see
   or change them (`'edit'` only for the planner, `'view'` for any other ship afloat, the enemy's too) and
@@ -577,7 +584,7 @@ code is expected to match it.
   ship's men aboard the enemy keep moving (`Shipboard.updateAway`), and her foe stands to repel them. Then either
   mode goes to phase `'ending'`: like `'review'`, nothing moves (the sim
   stops; only `combat` events, such as a prize scuttled, are still handled), so the captains can look over the carnage, and only **Results** (`#finish`, phase `'over'`) brings up the report. ↻ (`restart`)
-  abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
+  abandons the battle for the start screen, or the campaign's page (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border and big button from it, so the players can always tell whose turn it is.
 * **Deployment** (`DEPLOY` in `config.js`, `fleet.js`). `#setupBattle` makes each side's `Zone` (`deployZones`, a
   random bearing, `DEPLOY.gap` of open water between, deeper or wider to hold the bigger squadron in rows, `rowsOf`)
@@ -620,8 +627,8 @@ code is expected to match it.
   if a course passes within `joinReach` of where her station will be she sails it, brakes and pivots onto the line
   (`cmd.script`: a `path` worked out beforehand, which `poseAt` replays); else she `approach`es it, keeping clear of
   consorts. Three aids keep a fleet together, as in Total War: Empire: `Line.plan` first holds the flagship's
-  command to the fleet's `pace()` (the slowest member's top speed; `FLEET.formPace` while any ship is `forming`;
-  `paced`); a ship lining up is `pressing` (crowding on sail: `speedWindow` and `Ship.step` give her
+  command to the fleet's `pace()` (the slowest member's top speed; `FLEET.formPace` while any ship is
+  `forming`); a ship lining up is `pressing` (crowding on sail: `speedWindow` and `Ship.step` give her
   `FLEET.press` times the top speed and gain, cleared at `beginPlanning` and before each `#planLines`, stashed with
   the two-player orders); and `#endTurn` calls `Line.snap`, laying a ship within `FLEET.snap` of her station (and
   `snapHeading` of its heading, with `snapClear` water round her) in it at the flagship's speed. Such commands carry `path` and fill in `u`, `v` and `turn` (`likeAnOrder`) so they read as ordinary
@@ -660,6 +667,10 @@ code is expected to match it.
   * Heated shot (`AMMO.hot`) and cold are both round: use `isRound` and `servesFor`, never `ammo === 'round'`.
   * Its people may be sent only to another battery (`maySendTo`), and one taken is held or spiked, never sailed.
   * Ordered burnt, it's blown up: its people run clear (`board.fleeing`, `c.afoot`) and it leaves a `ship.ruin`, which still parts hulls. In a test `setAlight` lights only its train; `ignite` sets it afire.
+  * **Raised ground** (`RAISED`, `bluffs.js`; `lab/heights.html`; a port's `bluffs`). `ship.stand` is how high the ground under a battery is (0 for any ship; it wants `combat.standOn(ships)` once the land's laid), carried on its pose, and its level
+    (`levelAt`) goes by that. `inArc`, `arcTarget` and `shotValue` allow for the longer reach (`carryOf`) themselves: hand them the reach from low ground. Anything that works out a reach of its own must multiply. Pass the stands of both ends to
+    `land.screened`: with either raised it goes by the ball's flight (`flightPath`), not the flat rule, and leaves out the bluff each stands on (`top`'s `past`), as the ball itself does (`#overGround`, `#passing`). A height against its walls is
+    less its `stand`; events' `h` is over the ground there. `tooSteep`: high and low can't hit each other within `blind`. Irons and leaps don't go up to one (`steepTo`), and boats look for a landing with no cliff in the way (`#cliffBetween`).
   * Close under a bastion's point no gun bears (`plan.blind`, drawn with its arcs). By the owner's choice it stays so, and the AI isn't to be taught to use it.
 * **Neutrals** (`settings.ships.neutral`, 0 to `SQUADRON_MAX` designs, hulls marked `civilian` only; team `'neutral'`,
   colour `--neutral`, `TEAM_RAMP` `white`, the ensign's three stripes; `SAIL_RAMP` has none for them: the Kestrel's canvas). They're no side: `#inTheFight`, the
@@ -748,9 +759,29 @@ code is expected to match it.
   that once a size (about 0.1 s), with sky, clouds and island, on `Sheet`s of palette numbers (`PAL`, from `COLOURS`);
   a frame (`FPS`, 8 a second, about 4 ms on a desktop) only shifts the clouds and works out the sea (`#drawSea`), with what `#layWater`
   found of her side reflected in each pixel. The name stands over her on a tall screen, to the right on a wide one
-  (`middle`). The muster page covers it, and then (`show(false)`) it isn't drawn; while the phase is `'title'` the
+  (`middle`). The pages after it cover it, and then (`show(false)`) it isn't drawn; while the phase is `'title'` the
   map isn't either. With reduced motion asked for, it holds still. `pixelFont.js` has its letters. **Start** is a plain
   button of the page (`.title-start`): no wood.
+* **The choice of game** (`modes.js`, `game.#modes`) comes between the start screen and all else: the campaign, a custom battle (the muster page) and a challenge
+  battle, shown but not to be chosen till it's built. Every page's Back goes to the one before.
+* **The campaign** (`campaign.js` the rules of it, `campaignArt.js` its map, `campaignPage.js` its page, `css/voyage.css`, and `fleetPage.js`, `css/fleet-page.css`). The story is the owner's: the Armament has beaten Nelson at the Nile
+  and makes for Gibraltar. It isn't chasing him, but there first, it has won. The player, alone on a beach in Cyprus with a rowing boat, takes neutrals and roving Frenchmen for a fleet on the way, holds the Rock with it and the batteries there, then sails for Toulon to
+  free Nelson. The map is a grid of letters (`TILES`), a tile a letter, painted at `TILE` (24) pixels of art a tile, on a Mercator chart from 12.3° W to 36.8° E and 46.2° N down (checked tile by tile against a real coastline). `PLACES` are where battles are
+  fought (`at`, a tile of sea; `enemy` and `neutral`, its ships, each with a name of her own, no two alike) and `WAYS` the lines between them, sailed either way (`beyond(way, place)` is its other end), as straight as the land allows, at most a bend each (`by`), so it's plain what joins what (the owner's choice: move a place or an islet sooner than add a bend).
+  The shortest road to the Rock is seven turns, always by Malta; everything off it (the Sublime Porte, Sevastopol, Venice, Tripoli, Genoa, Barcelona, Lisbon) is a detour, more ships and hands for the turns it costs (`turnsTo`), and new places should be more of those, never a longer road. **Nothing is given him** (the owner's choice): every ship and sailor is fought for, or won from the neutrals; only a man with no ship left finds a rowing boat on the beach (`muster`). A place in the `log` is quiet ever after (`arrive`).
+  **A battle's map is read off the tiles about its place** (unless the place has a `map` of its own, a real port, as Tripoli has; `landAbout`, `battleAt`: its coasts, islands and `clime`), so change the tiles, never a battle's land by hand; a `make` on the place is only for what
+  tiles can't say. A battle has one clime, so the two shores of a strait are alike. `game.bout` (`{ place, terms, before, ended }`) is the battle of it being fought, null in a custom one, and `game.terms` what any battle is fought with, shaped like `game.settings`:
+  **setting up a battle reads `terms`, never `settings`**.
+  `game.campaign` (`Campaign`, kept whole in localStorage, checked by `Campaign.from`) is a seed, the `log` of places come to, the `turn`, the `fleet`
+  (designs with a `name`, the `hands` to sail in her, none if she stays, and what's `hurt`), and the `men` (name, rank, battles, wounds; the hands ashore and aboard are only a count, dealt out by `companies`).
+  **It goes by turns**: a leg sailed is one, `repair` another. The Armament (`ARMAMENT`, its ships; `sunk`, those gone from it) goes a place of its road (`MARCHES`) every `MARCH` turns and is at the Rock at `COMES`: he's `lost` if he isn't there then, or if he's beaten there or breaks off (`fallen`). `meets(place)` says whether
+  it will be there when he is, and then `battleAt` gives it for the enemy; `facing`, that it's upon him now and must be fought; `waiting`, that he holds the Rock before it's come (`arrive`: a place with nobody to fight). `beaten`, wherever it was, opens the ways marked `after`, to Toulon.
+  `hurt` is a ship's lost guns and masts by number (`Shipboard.hurts`), put into her as the next battle begins (`Ship.comeHurt`: those guns off her deck, jury rigs for those masts); holes, canvas and fire are always made good.
+  `settle` reckons up a battle, from what `game.#reckonUp` finds, as it's decided and again
+  once the wounded are tended, each time from the campaign as it stood `before`; `breakOff` is one abandoned after the ships have sailed. Toulon lost changes nothing: it's to be tried again. The admiral (`admiral` among the `men`) can't be lost: killed or taken, he's back for the next battle (the owner's choices). How hard it is lies in `PLACES`, `ARMAMENT`, `MARCH`, `HELD` and `GARRISON`.
+  The map is painted once (`paintSea`, about 0.5 s and 4.5 MB), kept by `seaChart` for both pages and given up by `furlSea` as a battle starts; what moves (`drawLive`) is on a clear canvas over it. The land loses its colour inland, nearly to bare paper (`fade`, `FADE`; the owner's choice of seven). Towns (`SEEN`, by `city`, in each country's `WALLS`) stand on tiles of land, Venice alone on the sea, and a port's harbour arms (`harbour`) run out on the side the sea is; towns that aren't places of the voyage are never named (the owner's choices). After
+  any change to the tiles, places, ways or the reckoning run `node lab/campaign-check.mjs` (every way at sea, the Rock seven turns off, every detour one he can be back from in time, men and ships adding up through 400 campaigns at hazard, every battle's ships afloat; `--fights=N` has the computer fight them all, which is slow, or `--at=malta,toulon` only those; `sea` is the Armament met off Malta).
+  AI against AI, with the fleet he'd have if he'd taken everything and lost a man in four, the battles from Malta on come out from about even to 3 in 4 his; the first ones are for boarding neutrals, which the computer's captains never do: one man alone in his boat, steered straight at the nearest, takes both of the Lycian Shore's in 15 to 35 turns, and in about 7 tries of 10 one or more of the Cretan Shore's three, which lie further off. Venice is about even to worse, and Sevastopol nearly always undecided; Genoa, Barcelona and Lisbon, by the shortest road, are won every time (6 each). The Armament met off Malta always wins (4 of 4), and at the Rock, against the batteries too, hasn't (1 lost, 3 undecided after 50 turns).
 * **Settings menu** (`#settings-menu`, `ui.toggleSettings`; under its rows `ui.setMapCost`, what the battle's map has cost this device: to work out, `chart.took`, and to paint and hold, `Land.cost`): the cogwheel's, over its button, a `.set-row` each for the sound, the firing arcs (`game.showArcs`, kept in localStorage: off, `#layArcs` lays none and `PlanOverlay.draw` leaves out the ghost's and the bearings), the water bars over the ships (`game.showWater`, kept likewise) and full
   screen (hidden where there's no `document.fullscreenEnabled`), its state from `fullscreenchange`, as a gesture leaves it too. **To Battle** turns full screen on
   (`ui.setFullScreen`) where the main pointer is a finger (`pointer: coarse`), so a phone's back swipe doesn't leave the page. A new
@@ -798,6 +829,14 @@ code is expected to match it.
   waterline of the island all beach, from its own `stone` run, and `lowStone` raises the ground there, never past the island's own shallows nor as high as its heights. It's bare rock to
   the rules as a coast's is (`stony`: `TERRAIN.crag` to shot, holes a hull). `layLand` lays islands and shoals by the islands all beach with the usual rocks, then puts the player's in their
   places, so no slider for what's ashore moves them. Every ledge is a shape filled from shared patches: about 2 MB for the patches and blocks, and 1 to 5 MB of shapes (`held`), all worked out as the map's painted (`paintGround` in `buildMap`), never at first sight of them, which held up frames of a battle for a second at a time. `keepOnly` lets go of charts not in the battle.
+  **A port** (`ports.js`, `PORTS`; a map with `port` in `MAPS`) is a real harbour traced from an old plate, in the plate's pixels, always the same whatever the seed; `PortLie` is its `Lie`, `portLand` its one `Island`. Read
+  `GUIDES/port-types.md` before adding or changing one (its trace, its defences, its town, what went wrong at Tripoli, and what still takes every port for Tripoli). `node lab/port-check.mjs` proves its defences by the owner's rules: no battery with its back to the open sea, each covered by another's guns, no way in clear of them all, and the anchorage (`road`) under two of them or more. `layHarbour` (`fleet.js`) lays the battle: the player's zone along the side he comes in by (`enter`), the other side's zone `open`, all the rest of the map, its own batteries (`garrison`, a design to a post; `garrisonOf(map)`) at their `posts` ashore, `posted`, so their captain can't shift them, and its ships
+  at `moorings`, `riding` till an enemy comes within `DEPLOY.slip` or harms them (`ai.js`). A player's deployment shows him a port's batteries, never its ships. No other choice of the map page's means anything of one but `OF_A_PORT`. Its English fort stands on a bluff (`bluffs`: raised ground, under *Gun batteries*) and most of its other batteries are built up (`high`).
+  **Each battery is the front of a fort** (`Plinth` in `bluffs.js`, `RAISED.fort`, from a post's fourth entry; `survey.works`, `land.fortAt`; painted by `masonry.js`), its walls carried on round a yard with the same courses, only for the look of it: no rule reads a fort's walls, and nothing of the battery's own changes but
+  where it's `seat`ed and the stone it's drawn in (`ship.stone`). What the rules do take from it is the ground raised under it and its way `out`: a gate, a ramp and a path, down which its people run when it's blown up (`#wayOut`). Every post needs one. A fort has room for 8 guns in a row or 6 about a point, as all
+  Tripoli's have. **Whoever holds a port always has its batteries** (the owner's), in the campaign and a custom battle alike: `garrisoned` puts them after the ships that side chose, over and above `SQUADRON_MAX`, and leaves out any battery it chose, so on the muster page the French choose only ships there, or none (`settle` in `muster.js`, `forts` in `picker.js`).
+  **Its town** (`town` in its `PORTS` entry): `Town` (`town.js`, `survey.town`) is what the rules know of it: `tall`, for shot (`TERRAIN.house`, `keep`, `mole`: it stops low guns' and not raised ones', the owner's choice), and the ground raised under it. `townOf` (`barbary.js`) says what stands at each point, and `TownPicture` (`townArt.js`) has up to four workers paint it, a few seconds after the ground, as colour numbers
+  that the land's tiles are painted from (kept through a change of light, let go by `keepOnly`). The harbour and town are all of a piece (the owner's): `quays` paved from the castle round to the mole, shut in by a `seawall`. The people keep to the `streets`, the `market` and the gates (`Crowd`'s `haunts`). Gates, `roads` and the lamps at them, at the castle and on the platforms by night (`Land.lamps`, `drawLamp`) are the owner's. `Crowd` (`townsfolk.js`) is its people, kept by `Ashore`. `node lab/town-check.mjs` proves it, and `lab/town.html` shows it close up.
   **A mainland** (`coast.js`): `coastRecipe(code, make, side)` makes a shore from the map's west edge to its east (one along another side is the same, turned, `TURNS`, from runs of its own) (bays between points, `layBays`; `spits` with lagoons; `outcrops`, `stacks`,
   `gullies`, clumps and an oasis, each from a `desert:` stream), `Lie` gives its height at a point (by its distance from the waterline, `far`) and where it's bare rock (`rocky`), and the
   ordinary `Survey` reads it (`survey.lie`, null for an island; `stony`). `placeCoast` lays one along the south alone south of every zone, always to the map's south edge, so there's no escape that way; along any other sides `shoresRecipe` lays them all and `Shores` is their one lie, in the world's frame (`dx`, `dy` 0): the highest of them at each point, and where two meet a long curve joins them (`CORNER`, `cornersOf`, `across`).
@@ -805,7 +844,10 @@ code is expected to match it.
   with no side of its own keeps a way out; `joinsOf`/`between` ease the shore from it into a side beside it. Where two sides meet, a corner's bit means nothing (`meetsIn`), and `sidesOf` leaves it out, though it's kept for when a side is taken away.
   Ask `sidesOf` which there are, never the bits. The map page's pad (`PAD`) lights such a corner and dims it.
   A desert's sand is all as low as a beach to shot, an island's too, and so is any land with a `soil` (Aegean, marsh); only `stony` ground (and an island's heights) stands up (`TERRAIN.crag`), where a jungle's trees stop it as an island's do; and rock at the water's edge holes a hull (`bottom`, `touches`). Neutrals lie to seaward (`neutralZone`'s `coast`).
-  `buildMap` paints it a square at a time (`SQUARE`, `ready`), nearest the glass first, only to `BEYOND` past the map's edge; beyond that (`runOn`) it's mirrored where the shore runs off the map, and past an edge that's all back country its patch of dunes goes on (`edges`). `lab/desert.html` shows its pieces close up.
+  **Something's to be seen of any land at once, and its surf comes last of all** (the owner's). `buildMap` hands over its map (`started`) before there's anything on it, then goes through its `jobs` by their `turn`: a rough draft of the whole ground (`DRAFT`,
+  0.1 s), the ground, what's planted, its bluffs and forts, each with the box of tiles that waits for it (`ready`; till then its soft ground is what's drawn). `map.lap()` lays the surf (`surfOf`) once every land in the battle is made and a port's town is painted, on the tiles already there too (`dry`, `#wet`), so
+  each mark need only look at its own spot in the town's picture (`hides`): no building is asked. `Land.made` is how far it's all got, 0 to 1, shown by the bar along the foot of the screen (`#map-progress`, `ui.setMapProgress`; a part's share of it is in `WORK`), and beasts and people come ashore only when it's 1; `busy` says only whether what's in sight is there. Anything new that's slow to paint is a job, with a figure in `WORK`.
+  The ground's painted a square at a time (`SQUARE`), nearest the glass first, only to `BEYOND` past the map's edge; beyond that (`runOn`) it's mirrored where the shore runs off the map, and past an edge that's all back country its patch of dunes goes on (`edges`). `lab/desert.html` shows its pieces close up.
   Only a strip behind the beach (`STRIP`) is worked out; past it one patch of dunes is laid over and over (`back`, `backCountry` in `desert.js`), and every outcrop is a shape (`path`) filled from one patch of
   rubble. Any new shore follows that pattern (`GUIDES/map-types.md`, section 1): little land, most of it repeated. The computer's tactics are a job of their own, never part of making a map.
   `CLASSIC` is the first island as a recipe (`surveyOf()` with no code), kept to prove changes leave it bit for bit
@@ -886,7 +928,7 @@ code is expected to match it.
   (`lab/cay.js`, a recipe of its own: beach, sand bar and reef). Use it to tune `GROUND` and to try a new kind of terrain.
 * **Fauna** (the choice `fauna` in `atlas.js`, None to Lots; read `PLANS/fauna.md` before adding or redrawing one). Beasts and birds (`BEASTS`, `fauna.js`) and people
   (`FOLK`, `folk.js`; `PEOPLE` by the kind of land, `BATHERS` on any shore), drawn by hand to the sailor's scale, each kind of land its own (`seenOn`). Only for the look of it:
-  no rule reads them, and the choice is no part of any survey's key. `game.ashore` (`Ashore`, `ashore.js`) makes a `Herd` for each island and coast once it's planted, the same for the same
+  no rule reads them, and the choice is no part of any survey's key. `game.ashore` (`Ashore`, `ashore.js`) makes a `Herd` for each island and coast once all the battle's land is there, the surf and all (the owner's: they come last), the same for the same
   chart, stocked a little a frame; `footing` says where they may stand (the beach, the land within `REACH` of the sea, pools, and shallows no ship can
   float in, so none is ever run over; never on rock, crops or under a tree). `step` runs in `#draw` on the real clock, those out of sight only now and then; `drawLow` puts them on the land under the ships, `drawHigh` the birds on the
   wing over them. `startle` (`NOISES`, the reach of each in `FRIGHT`) sends all in earshot running or flying from a gun, a burst or a ship blown up: a new loud event belongs there. Every picture of one lies on the same columns, so none jumps as it turns
@@ -933,6 +975,7 @@ code is expected to match it.
   suggestion for each. Run `node lab/ship-check.mjs <hull>`, go over `lab/ships.html?hull=<hull>` by eye, weigh her with
   `node lab/ship-duels.mjs <hull>`, put right what fails, and tell the owner only of the checks you couldn't put right or couldn't make. With `--seeded` before and after, the script shows the other hulls unchanged.
 * **A new gun battery, or a change to one:** follow `GUIDES/battery-types.md` (what to settle with the owner, its steps, what a plan must provide, its traps and its trials).
+* **A new port, or a change to one:** follow `GUIDES/port-types.md` (what to settle with the owner, its steps, its traps and its trials). Settle and prove its defences before drawing its town.
 * **A new map, or a new type of terrain:** follow `GUIDES/map-types.md` (its brief to the owner, its steps, its traps and its checks on the map, its looks and its behaviour).
   The end of the job is a map the player can choose, made of terrain we have, new terrain, or both. First ask the owner for anything missing about the map and how anything new on it
   looks and behaves, with a suggestion for each. Take new terrain to be only a new look for something we have unless the owner says it behaves differently.
@@ -940,7 +983,7 @@ code is expected to match it.
   `node lab/snap.cjs gear.html <file.png>`, and once the owner accepts it take off its `trial` so it's kept for every ship to come;
   if it's turned down, delete it and note why there.
 * **A new kind of shot:** `AMMO` in `config.js`, how it hits in `shipboard.js` (`shotHit`, rigging), how it flies in
-  `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
+  `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/button-ammo.css`
   (`.ammo-btn.<kind>`), the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
   and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
 * **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES`,
@@ -1072,7 +1115,7 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
 2. **The real page in a browser.** Playwright and Chromium are available. Launch with
    the default `chromium.launch()`. The game object is
    `window.shipshape` (`player`, `enemy`, `phase`, `turn`, `beginPlanning()`, …), so a script can place the ships and
-   set orders before pressing **Set Sail** (`#btn-go`). Start a battle with `#btn-start`, then on the battle settings
+   set orders before pressing **Set Sail** (`#btn-go`). Start a battle with `#btn-start`, `[data-mode=custom]`, then on the battle settings
    screen `#btn-play1` or `#btn-play2` (the last chosen is kept) and `.btn.sail`; open a ship's plan with
    `.card.player` / `.card.enemy`, and screenshot `#deck-panel`. Watch for `pageerror`s. To test pinch and pan,
    dispatch `PointerEvent`s with `pointerType: 'touch'` and two `pointerId`s on `#scene`.

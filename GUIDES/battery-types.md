@@ -75,7 +75,7 @@ Fill in the brief yourself and let the owner correct it, as in section 2 of `GUI
 | **A new shape, guns facing one or two ways, no inward corners** | A half-moon, a square redoubt with one or two gun walls | All of section 3 |
 | **A new shape with inward corners, or guns facing three ways or more** | A star fort | The above, and the work in section 6. Tell the owner first |
 | **A new kind of part** | A tower, a gate, a mortar bed | Rules for both sides, the computer, the panel, README; follow `CLAUDE.md`'s checklists |
-| **A battery ashore** | On a headland | Not built. It's a force, never part of a map or its chart: *Batteries are forces, not terrain* in `PLANS/terrain.md` |
+| **A battery ashore** | On a headland | Built, in a port (`posts` in `ports.js`): it may stand on the beach, `DEPLOY.shore` off the waterline or twice that inland (`afloat`). Boats land people for it (`#landingBy`, `TRANSFER.beach`), who run up to it (`#upTheBeach`). It's drawn as the front of a fort, in that fort's stone (`ship.stone`; section 5 of `GUIDES/port-types.md`). Elsewhere it still stands in the sea |
 
 ---
 
@@ -160,11 +160,14 @@ the plan: always pass it. For the way a side faces use `sideNormal`, never ±90�
 `cold` balls from its pile and `hot` ones to the guns it serves (`#servedBy`: those nearest it of any furnace still working), and stand by with the next till the gun has fired (`#carry`; `c.shot`, `c.gun`, `c.bound`). Keeping the fire full comes
 before standing by. A gun with nothing brought waits `FURNACE.patience` if one's on its way, then loads cold; with no carriers it always fires cold. Each ball in the fire is drawn in one of its rows, coloured by its heat (`hearthOf`).
 
+**High ground** (`RAISED`, `bluffs.js`). A battery has the height of the ground under it (`ship.stand`): from 4.5 units up it's elevated and from 13.5 high, and reaches 160 or 200 units to a low one's 125. It fires over whatever its ball
+flies over, and can be hit back along the same flight. High and low can't hit each other within 30 units. Nothing about a new type needs to know of it, so long as its guns are laid and its walls struck by the code all batteries share.
+
 **Its people.** They may be sent only to another battery (`maySendTo`; in a boat `mayPullTo`, and `#haven` by `op.shore`), though a ship may send hands to one freely. With its last gun gone (`silent`) it holds on
 up to `FORT.leaveBy` for a party still mustering (`boarding.mustering`), may send all but its captain, and then strikes. It's grappled, boarded and carried as a ship is. One taken is held or spiked (`prizeTerms`, `ENDINGS`), never sailed.
 
 **Fire and the magazine.** Stone never burns, and its floor is stone. A timber one's yard is `earth`, and shares of its deck are of `blaze.timber`. Ordered blown up (`burn`; `board.condemned`, for good) only the train to the magazine is
-lit, and its people run (`board.fleeing`, job `flee`, unless the enemy's inside) out by the open side to `FORT.safe` off (`boarding.#runClear`, each at `c.afoot`), where they stand in the open: a raft in all but name (`ashore`, `drawStanders`). `blastAfoot` takes any not far
+lit, and its people run (`board.fleeing`, job `flee`, unless the enemy's inside) out by the open side to `FORT.safe` off (`boarding.#runClear`, each at `c.afoot`), or down the way made for them where it's part of a port's fort (`#wayOut`), where they stand in the open: a raft in all but name (`ashore`, `drawStanders`). `blastAfoot` takes any not far
 enough, and nobody inside lives.
 
 **Explosion and ruin.** `FortBlast` runs bursts out from the magazine over whatever ground the plan covers, and `Ruin` stands there for the rest of the battle, painted from the same map of heights broken down. Both ask only `partAt` and `fortCovers` for
@@ -198,7 +201,7 @@ the shape: **keep it so**. `ship.ruin` still parts hulls, with no blow to it (`s
   (perhaps all alike, by one button), then batteries of its own in `batteries`, `facingOf` and `arcOf`, and in the arcs and the panel.
 * **Inward corners.** `outline` must be convex, as the hull tests are (`hullOverlap`). A star would be struck, rammed and grappled at the line between its points, where nothing's drawn. It needs a test of several
   convex pieces, and that runs for every pair of ships every step, so keep the cheap rejects before it.
-* **More than one level of guns**, or a tower that sees over the rest.
+* **More than one level of guns** in one battery.
 
 ---
 
@@ -259,7 +262,12 @@ offered as; for other builds write a short harness on the same lines. Against an
   a brig: 33 in 72 with two, 29 with one).
 * **Walls.** A frigate lying 45 units before a timber one brings down its first section in about 8 turns, a ship of the line in 3; a stone front silences either long before it falls. From 45° off the front, where the
   side takes it too, timber goes in 3 turns or 1 and stone in about 36 or 20. In those trials stone stopped 73–82% of what struck it and timber 32–50%.
-* **Blown up by order**, it goes in the third turn, with 99% of its people alive.
+* **On high ground** (4 guns, one frigate, AI against AI on an open desert shore, 30 battles each): she's lost 20 times on low ground, 17 elevated and 19 high, so height alone, with no rocks about, tells little: she's across
+  the extra reach in a turn or two. What it's for is a shore with rocks: of the lines of fire a rock hides from low guns, three in four are open from elevated ground and five in six from high.
+* **Stormed by boat** from a frigate close by, with no bombardment first (the English Fort at Tripoli, 20 tries each): 20 men took 4 guns and 16 hands 13 times, and 28 men 18 times; 8 guns and 32 hands never and 8 times; 10 guns and 44 hands
+  fell to 28 men twice. Six guns and 24 hands, as all Tripoli's six have (12 tries each): 28 men took them 56 times in 72, and 40 men 70, in 7 to 11 turns.
+* **What its guns do** to a frigate of 40 hands lying 70 units off, in four turns: a straight one kills 5 with four guns and 11 with eight; a bastion, whose two faces don't both bear, 3 with four and 5 with six.
+* **Blown up by order**, it goes in the third turn, with 99% of its people alive on open ground (fewer where a port's way out is long: 20 of 24 at the worst of Tripoli's).
 * **The bastion's blind ground** (a still sloop dead ahead of 4 guns): end on, no shots at 60 units or nearer; side on, her two ends are fired at, and 0–13% hit at 25 to 40 units, about half at 60. By 10° off the point one side nearly always has her.
 
 ---
@@ -279,6 +287,7 @@ offered as; for other builds write a short harness on the same lines. Against an
 * The magazine is underground: steps down, stone or wooden as it is.
 * The furnace shows each ball heating as it rolls through. The shot is a pyramid, a layer higher than a gun's pile. Up to two carriers a gun, and one stands by it with the next red-hot ball, never waiting for it to fire before he sets off.
 * Its people may be sent only to another battery. A ship may send hands to it.
+* On high ground it fires over rocks and further (125, 160 and 200 units), can be hit in return, and is blind close under a cliff, in a small patch only.
 * Silenced, it's beaten, but its spare people may get away before it strikes.
 * Ordered blown up, its people must run to a safe distance; nobody left inside lives. It leaves a ruin in its own shape, whatever that is.
 * Its panel shows its walls as upright bars that fall as they wear, as the sails' do, and low ones, so they take little room. One that's down is an empty bar, with no cross.
@@ -307,4 +316,4 @@ offered as; for other builds write a short harness on the same lines. Against an
 **Parked**
 
 * **A star fort.** Wants the two pieces of work in section 6, and the owner's word on how its guns are fired. The explosion and ruin are ready for it.
-* **Batteries ashore**, on a headland or a map's coast (`PLANS/terrain.md`). Their people would then stand on land, not on the sea, when it blows up.
+* **Batteries ashore on ordinary maps**, on a headland or a coast. In a port they're built (section 2; `GUIDES/port-types.md`), with a fort behind and a path for their people; elsewhere one still stands alone in the sea.

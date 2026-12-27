@@ -6,6 +6,9 @@
 // (`partAt`): an edge is lit where the ground falls away toward the sun and dark where it falls away from it, and
 // whatever stands higher throws its shadow over what's lower. sprites.js bakes it with every other form's pictures.
 //
+// Where it's the front of a fort (`Plinth`, bluffs.js; masonry.js paints that), it's in the fort's `stone`, a ramp, in place of its own grey, and its yard is the fort's, or the bare ground: nothing's painted there, so
+// there's no telling where the one ends and the other begins.
+//
 // Colours are [ramp, tone, bare], as in sprites.js. Only for the look of it: nothing here decides an outcome.
 
 import { FORT, FURNACE } from './config.js';
@@ -14,7 +17,7 @@ import { ART_UNIT as U, SUN_UP, SUN_FLAT, hash } from './pixels.js';
 /** How high each part stands above the yard, in units. */
 const HIGH = Object.freeze({ platform: 1.1, wall: 2.5, side: 1.9, sill: 1.5, kerb: 0.35, hearth: 1.3, chimney: 2.6, rubble: 0.35 });
 /** What the walls and the platform stand up to when they throw their shadow on the sea: the walls' tops, and the platform's. */
-export const FORT_HIGH = Object.freeze({ wall: 4.4, floor: 1.9 });
+export const FORT_HIGH = Object.freeze({ wall: 4.4, floor: 1.9, inFort: Object.freeze({ wall: HIGH.wall, floor: HIGH.platform }) });
 const STAIR = Object.freeze({ half: 0.9, tread: 2 / U });     // half the breadth of the stairs, and each tread from front to back
 const STEPS = Object.freeze({ kerb: 0.36, tread: 3, down: 0.3 }); // the magazine's: the kerb about them, each tread in pixels, and how far it drops
 const CHIMNEY = Object.freeze({ wide: 3.5, deep: 5 });       // the furnace's, at the back of it: half its breadth and how far it stands out, in pixels
@@ -84,7 +87,7 @@ function partsOf(P) {
 }
 
 /** A course of dressed stone or brick: −1 in the joints, else a shade up or down by the block. Blocks `bw` by `bh` pixels. */
-function course(i, j, bw, bh, k) {
+export function course(i, j, bw, bh, k) {
   const row = Math.floor(j / bh);
   const ii = i + (row & 1 ? bw >> 1 : 0);
   if (((j % bh) + bh) % bh === 0 || ((ii % bw) + bw) % bw === 0) return -1;
@@ -92,8 +95,8 @@ function course(i, j, bw, bh, k) {
   return r < 0.22 ? -0.5 : r > 0.8 ? 0.5 : 0;
 }
 
-/** The colour of a part before the light falls on it, the sun `sx` forward: [ramp, tone], tones in halves allowed. */
-function paintOf(P, c, i, j, sx) {
+/** The colour of a part before the light falls on it: [ramp, tone], tones in halves allowed. */
+function paintOf(P, c, i, j) {
   const wood = P.wall === 'wood';
   switch (c.m) {
     case 'wall': {
@@ -167,12 +170,13 @@ function paintOf(P, c, i, j, sx) {
 
 /**
  * What a battery shows at pixel (i, j) from its middle, by a sun toward (sx, sy): [ramp, tone, bare], or null for the sea.
- * `bare`, ground where blood may soak in.
+ * `bare`, ground where blood may soak in. `stone`, the ramp of the fort's it's part of, if any.
  */
-function lit(P, at, i, j, sx, sy) {
+function lit(P, at, i, j, sx, sy, stone = null) {
   const c = at(i, j);
-  if (c === FLAT) return null;
-  let [ramp, tone, bare] = paintOf(P, c, i, j, sx);
+  if (c === FLAT || (stone && c.m === 'yard')) return null;
+  let [ramp, tone, bare] = paintOf(P, c, i, j);
+  if (stone && ramp === 'schist') ramp = stone;
   if (c.m === 'flue' || c.m === 'channel') return [ramp, tone];
   const deep = c.m === 'steps';
   // Its edges: lit where it falls away toward the sun, dark where it falls away from it.
@@ -238,7 +242,7 @@ const SHADED = 5; // how far from a wall its shadow may fall within the battery,
  * A battery's `walls` as they stand now, by a sun toward (sx, sy): `put(i, j, ramp, tone)` for each pixel, from its
  * middle, of every section that isn't whole, and of the ground about it, which lies in the wall's shadow no more.
  */
-export function paintWorn(P, walls, sx, sy, put) {
+export function paintWorn(P, walls, sx, sy, put, stone) {
   const whole = partsOf(P);
   const wears = walls.map(wearOf);
   // What stands about the walls that are worn, each pixel worked out once, for its neighbours ask after it again and again.
@@ -260,7 +264,7 @@ export function paintWorn(P, walls, sx, sy, put) {
         const k = i * 4096 + j;
         if (done.has(k)) continue;
         done.add(k);
-        const c = lit(P, at, i, j, sx, sy);
+        const c = lit(P, at, i, j, sx, sy, stone);
         if (c) put(i, j, c[0], c[1]);
       }
     }
@@ -343,7 +347,7 @@ function ruinedAt(P, at, i, j) {
  * standing on it, for its shadows (`HIGH_RUIN`), `shade` in each pixel; and places a fire would lie, in its own frame.
  * `word(ramp, tone)` gives a colour. Call `step()` till it says it's done.
  */
-export function ruinOf(P, sx, sy, word, shade) {
+export function ruinOf(P, sx, sy, word, shade, stone) {
   const ox = Math.ceil((P.lines.stem + RUIN_MARGIN) * U);
   const oy = Math.ceil((P.lines.beam + RUIN_MARGIN) * U);
   const w = 2 * ox;
@@ -364,7 +368,7 @@ export function ruinOf(P, sx, sy, word, shade) {
           cells[k] = ruinedAt(P, whole, i, j);
           continue;
         }
-        const pixel = lit(P, at, i, j, sx, sy);
+        const pixel = lit(P, at, i, j, sx, sy, stone);
         if (!pixel) continue;
         const c = cells[k];
         // Soot over all of it, thickest by the crater, and lying in streaks away from it.
@@ -393,8 +397,14 @@ export function ruinOf(P, sx, sy, word, shade) {
 export const HIGH_RUIN = Object.freeze({ low: 1.1, high: 3 });
 
 /** What a battery's picture shows at (lx, ly) of its own frame (`deckAt` in sprites.js). */
-export function fortAt(P, lx, ly, sx, sy) {
-  return lit(P, partsOf(P), Math.floor(lx * U), Math.floor(ly * U), sx, sy);
+export function fortAt(P, lx, ly, sx, sy, stone) {
+  return lit(P, partsOf(P), Math.floor(lx * U), Math.floor(ly * U), sx, sy, stone);
+}
+
+/** Whether anything stands up off the ground at (lx, ly): its yard lies level with what's about it, and throws no shadow. */
+export function fortUpAt(P, lx, ly) {
+  const c = partsOf(P)(Math.floor(lx * U), Math.floor(ly * U));
+  return c !== FLAT && c.m !== 'yard';
 }
 
 /** Whether the walls stand at (lx, ly): what throws the longer shadow on the sea. */

@@ -4,8 +4,9 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, facingOf, RAM, AMMO, CREW, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, FORT, isRound, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, facingOf, RAM, AMMO, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, FORT, isRound, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
+import { carryOf, flightPath, tooSteep } from './bluffs.js';
 import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { burst, damped, debrisReach } from './fire.js';
@@ -32,6 +33,8 @@ const AIM_SPOTS = Array.from({ length: 29 }, (_, i) => -14 + i);
 const AIM = { memory: 2.5, spacing: 5, patience: 0.9 };
 /** Clear water (units, beyond her half-beam) a gun captain wants between his line of fire and a friendly hull. */
 const LINE_CLEAR = 4;
+/** Units over a friend's masts (or a battery's walls) that a ball to or from raised ground must pass to be fired over her. */
+const OVER_CLEAR = 3;
 /** Points along a frigate's hull (from her middle), stretched to each ship's length, that a line of fire must clear. */
 const HULL_MARKS = [-15, -7.5, 0, 7.5, 16];
 
@@ -287,6 +290,11 @@ export class Combat {
     this.boarding.reset();
   }
 
+  /** Let every battery know the land it stands on, and so how high (`Ship.stand`): asked for as soon as the ships and the land are laid, before anything's planned. */
+  standOn(ships) {
+    for (const s of ships) if (s.fort) s.grounds = this.land;
+  }
+
   /** Drain events produced since the last call. */
   takeEvents() {
     const e = this.events;
@@ -298,6 +306,7 @@ export class Combat {
     this.time += dt;
     // A ship that has got clear away is out of it: nothing hits her, and she touches nobody.
     if (ships.some((s) => s.escaped)) ships = ships.filter((s) => !s.escaped);
+    if (this.land) this.standOn(ships);
     this.#sightFoes(ships);
     this.#orders(ships);
     this.#muskets(ships);
@@ -359,7 +368,7 @@ export class Combat {
           this.#layMortar(ship, manned[0], blockers);
           continue;
         }
-        const range = ammoRange(ship.ammo[side]);
+        const range = ammoRange(ship.ammo[side]) * carryOf(ship.stand);
         const n = ship.sideNormal(side);
         const beam = Math.atan2(n.y, n.x);
         let fired = false;
@@ -459,10 +468,10 @@ export class Combat {
     const x = aim.x + gauss() * Math.SQRT2 * spread; // (`gauss` comes out at 0.71 of a full sd)
     const y = aim.y + gauss() * Math.SQRT2 * spread;
     const d = Math.hypot(x - ox, y - oy) || 1;
-    const T = flightOf(d);
+    const T = flightOf(d), h0 = GUNS.muzzleHeight + ship.stand;
     this.balls.push({
-      id: ballId++, owner: ship, crew, ammo, x: ox, y: oy, x0: ox, y0: oy, h: GUNS.muzzleHeight,
-      vx: (x - ox) / T, vy: (y - oy) / T, vh: 0.5 * GUNS.gravity * T - GUNS.muzzleHeight / T, t: 0, flight: T, blast: gun.w.blast, spin: rand(0, Math.PI * 2),
+      id: ballId++, owner: ship, crew, ammo, x: ox, y: oy, x0: ox, y0: oy, h: h0, ...this.#overGround(ship, target, d),
+      vx: (x - ox) / T, vy: (y - oy) / T, vh: 0.5 * GUNS.gravity * T - (h0 - (target.stand ?? 0)) / T, t: 0, flight: T, blast: gun.w.blast, spin: rand(0, Math.PI * 2),
     });
     this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: GUNS.muzzleHeight, dirX: (x - ox) / d, dirY: (y - oy) / d, slot });
   }
@@ -474,11 +483,11 @@ export class Combat {
   #shellDown(b, ships) {
     if (b.vh > 0) return false;
     for (const s of ships) {
-      if (s === b.owner || s.sinkTime > 3 || b.h > s.plan.top * MORTAR.deck || !insideHull(s, b.x, b.y, b.h)) continue;
+      if (s === b.owner || s.sinkTime > 3 || b.h > s.plan.top * MORTAR.deck + s.stand || !insideHull(s, b.x, b.y, b.h)) continue;
       const l = toLocal(s, b.x, b.y);
       const res = s.sinking ? {} : s.board.shellHit({ lx: l.x, ly: l.y, by: b.crew, blast: b.blast });
       s.alarm(b.owner);
-      this.events.push({ type: 'burst', ship: s, by: b.owner, x: b.x, y: b.y, h: Math.max(0, b.h), blast: b.blast, ...res });
+      this.events.push({ type: 'burst', ship: s, by: b.owner, x: b.x, y: b.y, h: Math.max(0, b.h - s.stand), blast: b.blast, ...res });
       this.#breached(s, res);
       return true;
     }
@@ -491,7 +500,7 @@ export class Combat {
       this.events.push({ type: 'boatHit', boat, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: 0, vx: 0, vy: 0, ...res });
       return true;
     }
-    if (this.land && this.land.top(b.x, b.y) > b.h) this.events.push({ type: 'burst', ship: null, by: b.owner, ground: this.land.ground(b.x, b.y), x: b.x, y: b.y, h: Math.max(0, b.h), blast: b.blast });
+    if (this.land && this.land.top(b.x, b.y) > b.h) this.events.push({ type: 'burst', ship: null, by: b.owner, ground: this.land.ground(b.x, b.y), x: b.x, y: b.y, h: Math.max(0, b.h - this.land.rise(b.x, b.y)), blast: b.blast });
     else this.events.push({ type: 'plume', x: b.x, y: b.y });
     return true;
   }
@@ -512,8 +521,9 @@ export class Combat {
         const o = muzzle(ship, side, g.x, g.y);
         const lay = layAt(o.x, o.y, beam, boat, 0, boat.forward, boat.velocity, arcOf(side, ship.plan));
         if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
-        if (this.#fouled(o, beam + lay.rel, lay.dist, ship.ammo[side], blockers)) continue;
-        if (this.#screened(o, beam + lay.rel, lay.dist)) continue;
+        if (tooSteep(ship.stand, 0, lay.dist)) continue;
+        if (this.#fouled(o, beam + lay.rel, lay.dist, ship.ammo[side], blockers, ship.stand)) continue;
+        if (this.#screened(o, beam + lay.rel, lay.dist, ship.stand)) continue;
         guns.push({ gun: g, off: 0 });
       }
       if (!guns.length) continue;
@@ -527,13 +537,14 @@ export class Combat {
 
   /**
    * Would a ball from `o` toward a point `dist` off along `ang` pass close by
-   * any of `blockers` on its way (grape spreading as it goes)?
+   * any of `blockers` on its way (grape spreading as it goes)? Between a gun and a mark one of which stands on raised ground (`from` and `to`, how high) it may go clean over them.
    */
-  #fouled(o, ang, dist, ammo, blockers) {
+  #fouled(o, ang, dist, ammo, blockers, from = 0, to = 0) {
     if (!blockers.length) return false;
     const dx = Math.cos(ang);
     const dy = Math.sin(ang);
     const spread = AMMO[ammo].fan ? Math.tan(AMMO[ammo].fan / 2) : 0;
+    const flight = from || to ? flightPath(GUNS.muzzleHeight + from, GUNS.muzzleHeight + to, dist) : null;
     for (const b of blockers) {
       const { x: fx, y: fy } = b.plan.fort ? { x: -Math.sin(b.heading), y: Math.cos(b.heading) } : { x: Math.cos(b.heading), y: Math.sin(b.heading) };
       const broad = b.plan.fort ? b.plan.length : b.plan.beam;
@@ -544,6 +555,7 @@ export class Combat {
         const p = { x: b.x + fx * k, y: b.y + fy * k };
         const along = (p.x - o.x) * dx + (p.y - o.y) * dy;
         if (along < 0 || along > dist * 1.3 + 6) continue;
+        if (flight && flight(along) > (b.plan.fort ? b.plan.top : b.plan.rigging.hMax) + b.stand + OVER_CLEAR) continue;
         const across = Math.abs((p.x - o.x) * dy - (p.y - o.y) * dx);
         if (across < broad / 2 + LINE_CLEAR + along * spread) return true;
       }
@@ -551,9 +563,9 @@ export class Combat {
     return false;
   }
 
-  /** Would the island stand in the way of a ball from `o` toward a point `dist` off along `ang`? */
-  #screened(o, ang, dist) {
-    return !!this.land?.screened(o.x, o.y, o.x + Math.cos(ang) * dist, o.y + Math.sin(ang) * dist);
+  /** Would the island stand in the way of a ball from `o` toward a point `dist` off along `ang`, the gun and the mark standing `from` and `to` up (`RAISED`)? */
+  #screened(o, ang, dist, from = 0, to = 0) {
+    return !!this.land?.screened(o.x, o.y, o.x + Math.cos(ang) * dist, o.y + Math.sin(ang) * dist, from, to);
   }
 
   /**
@@ -581,8 +593,9 @@ export class Combat {
     for (const off of AIM_SPOTS) {
       const lay = layAt(o.x, o.y, beam, target, off, tf, v, arc);
       if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
-      if (this.#fouled(o, beam + lay.rel, lay.dist, ammo, blockers)) continue;
-      if (this.#screened(o, beam + lay.rel, lay.dist)) continue;
+      if (tooSteep(ship.stand, target.stand, lay.dist)) continue;
+      if (this.#fouled(o, beam + lay.rel, lay.dist, ammo, blockers, ship.stand, target.stand)) continue;
+      if (this.#screened(o, beam + lay.rel, lay.dist, ship.stand, target.stand)) continue;
       let score;
       let fresh = true;
       if (masts?.length) {
@@ -928,7 +941,8 @@ export class Combat {
     const bore = gun.w.leak; // a heavier ball opens a bigger hole
     const hit = gun.w.hit; // ...more often, and dismounts a gun more surely
     const kind = AMMO[ammo];
-    const range = ammoRange(ammo);
+    const carry = carryOf(ship.stand); // from raised ground it goes further, and tells as much at the end of its reach as any
+    const range = ammoRange(ammo) * carry;
     const n = ship.sideNormal(side);
     const { x: ox, y: oy } = muzzle(ship, side, gx, gy);
     const beamAngle = Math.atan2(n.y, n.x);
@@ -948,7 +962,7 @@ export class Combat {
     }
 
     // Inaccuracy grows with range, and with turning while firing.
-    const rangeFrac = Math.min(1, dist / GUNS.range);
+    const rangeFrac = Math.min(1, dist / (GUNS.range * carry));
     const spread = (GUNS.spreadBase + GUNS.spreadAtRange * rangeFrac + GUNS.spreadPerTurnRate * steadiness) * kind.spread;
     ang += gauss() * spread;
     const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError * kind.spread));
@@ -959,7 +973,9 @@ export class Combat {
     let hAim = target?.isBoat ? rand(0.2, TRANSFER.boatHeight) : rand(kind.aimHeight[0], kind.aimHeight[1]) * freeboard;
     hAim += gauss() * 1.5 * rangeFrac;
 
-    const h0 = GUNS.muzzleHeight;
+    const h0 = GUNS.muzzleHeight + ship.stand;
+    if (target?.stand) hAim += target.stand;
+    const over = this.#overGround(ship, target, dist);
     // Grape shot leaves the muzzle as a fan of small balls; other shot is one ball.
     const count = kind.pellets ?? 1;
     for (let k = 0; k < count; k++) {
@@ -988,12 +1004,31 @@ export class Combat {
         vh,
         t: 0,
         maxDist: range * 1.1,
+        full: GUNS.range * carry, // how far a round shot from her carries, against which what it has flown is judged
+        ...over,
         spin: rand(0, Math.PI * 2),
         throughSails: new Set(), // ships whose rigging this ball already tore through
       });
     }
     // The flash and smoke go the way she was laid, not square out of her side.
-    this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: h0, dirX: Math.cos(ang), dirY: Math.sin(ang), slot });
+    this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: GUNS.muzzleHeight, dirX: Math.cos(ang), dirY: Math.sin(ang), slot });
+  }
+
+  /**
+   * What a ball fired from raised ground or at a battery on it carries: the bluffs whose ground is no bar to it (`past`: the one it leaves, and the one it's aimed at, until it has come as far as its mark, `mark`), as `Island.screened`
+   * has it; and how high the ground is at each end (`from`, `to`), for the drawing. Nothing, for a ball between ships.
+   */
+  #overGround(ship, target, dist) {
+    const from = ship.stand, to = target?.stand ?? 0;
+    if (!from && !to) return null;
+    return { past: [from ? this.land.bluffAt(ship.x, ship.y) : null, to ? this.land.bluffAt(target.x, target.y) : null], mark: dist, from, to };
+  }
+
+  /** The bluffs whose ground a ball that has gone `travel` still passes over: the one it left, till it's clear of it, and its mark's, till it's there. */
+  #passing(b, travel) {
+    if (b.past[0] && this.land.bluffAt(b.x, b.y) !== b.past[0]) b.past[0] = null;
+    if (b.past[1] && travel > b.mark) b.past[1] = null;
+    return b.past;
   }
 
   /** Tell of a section of a battery's walls coming down, if what struck it (`res`) was the last it could stand. */
@@ -1027,9 +1062,9 @@ export class Combat {
           const face = entryFace(s, p0, b);
           // The gun it came from, in her frame, so the deck plan draws each ball's path from its own gun.
           const from = toLocal(s, b.x0, b.y0);
-          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: b.h, face, ammo: b.ammo, rangeFrac: travel / GUNS.range, from, by: b.crew, bore: b.bore, hit: b.hit }) : null;
+          const res = s.alive ? s.board.shotHit({ ...this.#local(s, b), h: s.stand ? Math.max(0, b.h - s.stand) : b.h, face, ammo: b.ammo, rangeFrac: travel / b.full, from, by: b.crew, bore: b.bore, hit: b.hit }) : null;
           s.alarm(b.owner);
-          this.events.push({ type: 'hit', ship: s, by: b.owner, ammo: b.ammo, face, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? {}) });
+          this.events.push({ type: 'hit', ship: s, by: b.owner, ammo: b.ammo, face, x: b.x, y: b.y, h: s.stand ? Math.max(0, b.h - s.stand) : b.h, vx: b.vx, vy: b.vy, ...(res ?? {}) });
           this.#breached(s, res);
           consumed = true;
           break;
@@ -1037,7 +1072,7 @@ export class Combat {
 
         if (!b.throughSails.has(s.id) && insideRigging(s, b.x, b.y, b.h)) {
           b.throughSails.add(s.id);
-          const res = s.alive ? s.board.riggingHit({ ...this.#local(s, b), ammo: b.ammo, rangeFrac: travel / GUNS.range, by: b.crew }) : null;
+          const res = s.alive ? s.board.riggingHit({ ...this.#local(s, b), ammo: b.ammo, rangeFrac: travel / b.full, by: b.crew }) : null;
           s.alarm(b.owner);
           this.events.push({ type: 'sailHit', ship: s, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...(res ?? { torn: 0, mastsDown: [] }) });
           if (!kind.passesSails) { consumed = true; break; } // chain shot tangles in the rigging
@@ -1049,15 +1084,15 @@ export class Combat {
           if (boat.sunk || boat.side === b.owner.team) continue;
           const l = toLocal(boat, b.x, b.y);
           if (Math.abs(l.x) > TRANSFER.boatLength / 2 || Math.abs(l.y) > TRANSFER.boatBeam / 2) continue;
-          const res = this.boarding.boatHit(boat, b.ammo, travel / GUNS.range, this.events, b.crew);
+          const res = this.boarding.boatHit(boat, b.ammo, travel / b.full, this.events, b.crew);
           this.events.push({ type: 'boatHit', boat, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...res });
           consumed = true;
           break;
         }
       }
       // The island: a ball lower than whatever stands there (the beach, the jungle, a rock) strikes it.
-      if (!consumed && this.land && this.land.top(b.x, b.y) > b.h) {
-        this.events.push({ type: 'landHit', ground: this.land.ground(b.x, b.y), ammo: b.ammo, x: b.x, y: b.y, h: Math.max(0, b.h), vx: b.vx, vy: b.vy });
+      if (!consumed && this.land && this.land.top(b.x, b.y, b.past ? this.#passing(b, travel) : null) > b.h) {
+        this.events.push({ type: 'landHit', ground: this.land.ground(b.x, b.y), ammo: b.ammo, x: b.x, y: b.y, h: Math.max(0, b.h - this.land.rise(b.x, b.y)), vx: b.vx, vy: b.vy });
         consumed = true;
       }
       if (consumed) {

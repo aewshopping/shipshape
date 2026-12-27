@@ -412,6 +412,7 @@ export const FORT = Object.freeze({
   // Ordered blown up, its people lay the train to its magazine and run for it, out by the open back:
   run: 5,               // units a second they run, in it and over the open ground behind, twice the pace of men at work
   safe: 23,             // units behind it they stop, clear of any harm from the blast (`BLAST.kill`)
+  train: 8,             // seconds its train burns in a fort with a way out to run round to (`Plinth`), longer than any other's (`FIRE.train`)
 });
 
 /**
@@ -504,6 +505,26 @@ export const HIT_FACE = {
   side: 1.0,
   deck: 1.0,            // plunging shot
 };
+
+/**
+ * Ground that stands up over the rest, and what a gun gains by standing on it (`bluffs.js`). There are three levels: low, where every ship lies and any battery
+ * not on a bluff; elevated; and high, a cliff's top. A gun up there fires over whatever its ball flies over, reaches further, and can be fired on in return along the same flight.
+ */
+export const RAISED = Object.freeze({
+  step: 9,              // units from one level to the next: as high as rocks and trees stand (`TERRAIN.crag`), so one up looks over them
+  elevated: 4.5,        // units up from which ground counts as elevated...
+  high: 13.5,           // ...and as high
+  carry: Object.freeze([1, 1.28, 1.6]), // how many times as far as `GUNS.range` a gun reaches from each level: 125, 160 and 200 units
+  blind: 30,            // units within which a gun on high ground and a mark on the low can't be laid on each other
+  climb: 4,             // units up or down that irons won't be thrown, nor men climb: a battery on higher ground is stormed from the land
+  // The fort a port's battery is the front of (`Plinth`): its outline is the battery's own, carried on. Units from the battery's middle: how far forward its front stands, how far
+  // back its yard runs and half its breadth, unless its place gives others; how much a square one's front corners are cut; and how far forward the front of the battery's own wall lies within it.
+  fort: Object.freeze({ front: 8.5, back: 16, half: 22, line: 8, point: 6, corner: 0.9, seat: 8, wall: 2.3, kerb: 0.9, parapet: 2.5, // (its walls as thick and as high as a battery's; a low kerb across the back; and the most guns there's room for in a straight one and a pointed one)
+    gate: 2.6,            // half the breadth of the way out of it...
+    ramp: 9, path: 2, low: 1.7 }), // ...how long the ramp down from there is, half the breadth of the ramp and of any causeway it comes down to, and how high that stands
+  footing: 3.2,         // units its walls' foot stands out from their tops: as far down the picture as they're drawn
+  steep: 1.5,           // how much further off, as a share of `TRANSFER.beach`, a landing place seems to a boat's cox if the way up from it is a cliff's face
+});
 
 export const GUNS = Object.freeze({
   range: 125,           // max broadside range (same for both ships)
@@ -1120,6 +1141,7 @@ export const TRANSFER = Object.freeze({
   boatHeight: 1.4,      // shot lower than this over the water strikes her
   besideGap: 0.5,       // units of water between her side and a boat lying alongside, or one that ships are passing
   arrive: 2,            // a boat this near a ship's hull comes alongside her
+  beach: 60,            // units from a battery standing ashore that a boat looks for a place to land people for it
   strokes: 2.4,         // strokes of her oars a second, pulling hard (for the drawing: her speed is boatSpeed)
   // What shot does to a boat. A round shot stoves her in; chain shot (made for the rigging) seldom finds
   // her low hull; grape kills the men as on any deck (AMMO.grape.killChance a ball).
@@ -1195,6 +1217,9 @@ export const FLEET = Object.freeze({
   snapClear: 1,         // units of water she must then have from every other hull
 });
 
+/** The most ships a side may bring. */
+export const SQUADRON_MAX = 16;
+
 /**
  * Deployment, before the first turn. Each side places its ships anywhere in
  * its own zone, at any heading, unseen by the other; open water lies between
@@ -1212,6 +1237,9 @@ export const DEPLOY = Object.freeze({
   fitStep: 3,           // units: the steps in which a fleet formed while deploying is moved to find room for it
   offing: 20,           // units of water deeper than any ship draws kept round each ship as her side is first laid...
   ahead: 50,            // ...and round a point this far ahead of her middle, so she has room to get under way
+  offshore: 20,         // attacking a port, units between the edge of the map he comes in by and his zone
+  shore: 20,            // ...and a battery of a port's may stand so far off its waterline, units, and twice as far inland
+  slip: 260,            // units: ships at anchor in one, in the computer's hands, slip their cables as an enemy comes this near
   way: Object.freeze([0.4, 0.9]), // the share of her best speed the computer's ships start with: between these
 });
 
@@ -1244,6 +1272,9 @@ export const TERRAIN = Object.freeze({
   sand: 0.2,            // ...and on the solid ground behind the beach (the sand itself only holds her: `GROUND`)
   beach: 1.2,           // units: how high the beach stands over the water, for shot (a ball skims over it)...
   wood: 9,              // ...and the jungle and the high ground behind it, the trees' height (it stops a ball)
+  house: 6,             // ...a town's houses and its walls (`town.js`): over any gun on low ground, and under one a level up...
+  keep: 8.5,            // ...its castle...
+  mole: 4.5,            // ...and its mole, with the storehouses on it
   crag: 9,              // ...and a desert's outcrops of bare rock, whose blocks stand about as high (its sand is all as low as a beach)
   stoneFoot: 0.3,       // how far out from such an outcrop the bottom is rock: a share of its breadth, near enough
   woodFrom: 0.15,       // the chart's height where the jungle begins behind the beach

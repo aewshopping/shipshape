@@ -30,7 +30,7 @@
 // wins her over (`#winOver`): her crew stay on it as his side's, and she goes on
 // passing for a neutral until she does something hostile (`unmask`).
 
-import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, FORT, isRound, edgeGap } from './config.js';
+import { DUTIES, RAISED, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, FORT, isRound, edgeGap } from './config.js';
 import { hullGap, nearestOnHull, toLocal } from './hitbox.js';
 import { fitness, TOW_HAND } from './shipboard.js';
 import { lies } from './tow.js';
@@ -47,6 +47,9 @@ function toWorld(ship, lx, ly) {
 function flip(g) {
   return { dist: g.dist, pa: g.pb, pb: g.pa, la: g.lb, lb: g.la };
 }
+
+/** Whether one of them stands too far over the other (a battery on raised ground) for a line, or men, to go straight between them. */
+const steepTo = (a, b) => Math.abs(a.stand - b.stand) > RAISED.climb;
 
 /**
  * Sail both ships on as they're going, a quarter second at a time, and find
@@ -412,6 +415,16 @@ class Boat {
   }
 }
 
+/** The point `back` units short of the end of a run of points `by`, and `off` to one side of it. */
+function alongBack(by, back, off) {
+  for (let k = by.length - 1; k > 0; k--) {
+    const a = by[k - 1], b = by[k], l = Math.hypot(b.x - a.x, b.y - a.y), f = (l - back) / l;
+    if (back <= l || k === 1) return { x: a.x + (b.x - a.x) * Math.max(0, f) - ((b.y - a.y) / l) * off, y: a.y + (b.y - a.y) * Math.max(0, f) + ((b.x - a.x) / l) * off };
+    back -= l;
+  }
+  return by.at(-1);
+}
+
 export class Boarding {
   #ships = null;
   #told = []; // the ships whose decks know each other (`board.others`)
@@ -530,7 +543,7 @@ export class Boarding {
       }
     }
     this.#gather(ships, events);
-    this.#boarders(ships, events);
+    this.#boarders(ships);
     this.#fight(dt, events);
     for (const s of ships) if (s.shown) this.unmask(s, events);
     this.#surrender(ships, events);
@@ -577,6 +590,7 @@ export class Boarding {
    * captain is `sparing`: never one who passes for a neutral)?
    */
   #wants(s, o) {
+    if (steepTo(s, o)) return false; // nobody throws irons up a cliff, or down one
     const { grapple, grappleTo, sparing } = s.activeOrders;
     if (!grapple || !s.alive || s.sinking || o.sinking) return false;
     return grappleTo ? o === grappleTo && (hostile(s, o) || o.side === s.side) : hostile(s, o) && !(sparing && o.seemsNeutral);
@@ -935,7 +949,7 @@ export class Boarding {
    * ships apart, they have no choice but to fight on (or, on a consort's deck, to join her crew). One who has come to
    * command his ship while he was over there, her captain fallen, is wanted home whatever the orders.
    */
-  #boarders(ships, events) {
+  #boarders(ships) {
     // The men still fighting on each deck.
     // (Not men leaping across or on the ropes: nobody can reach them till they're over.)
     // (Nor the people of a ship that has struck: they have given up the fight, and are only taken.)
@@ -1138,6 +1152,14 @@ export class Boarding {
           continue;
         }
         let over;
+        if (w.beach) {
+          w.t += dt;
+          const u = clamp01((w.t * TRANSFER.dash) / Math.max(0.1, Math.hypot(w.x1 - w.x0, w.y1 - w.y0)));
+          c.x = lerp(w.x0, w.x1, u);
+          c.y = lerp(w.y0, w.y1, u);
+          if (u >= 1) c.crossing = null;
+          continue;
+        }
         if (w.run) {
           w.t += dt;
           const p = this.#running(w);
@@ -1731,7 +1753,7 @@ export class Boarding {
     const room = to.alive && !hostile ? this.berthsFree(to) : Infinity;
     const min = to.alive || hostile ? 1 : Math.max(1, minCrewOf(to) - toCount);
     const gap = hullGap(from, to).dist;
-    const by = (n) => (gap <= TRANSFER.lineGap && n <= room ? 'over' : 'boat');
+    const by = (n) => (gap <= TRANSFER.lineGap && n <= room && !steepTo(from, to) ? 'over' : 'boat');
     const boats = this.boatRoom(team, ships);
     const boatless = this.boatsOf(team) + plannedBoats >= boats;
     const keep = from.board.condemned || from.surrendered || from.silent !== null ? 0 : minCrewOf(from);
@@ -1861,7 +1883,7 @@ export class Boarding {
       }
       op.t += dt;
       const gap = hullGap(from, to);
-      const close = gap.dist <= TRANSFER.lineGap && !op.crowded; // (more than she has berths for go by boat, however near)
+      const close = gap.dist <= TRANSFER.lineGap && !op.crowded && !steepTo(from, to); // (more than she has berths for go by boat, however near)
       if ((op.mode === 'over') !== close) {
         // The ships have drawn apart (or together): the boat instead of the lines, or the other way about,
         // if there's a boat for them (else they go back to work).
@@ -1904,7 +1926,7 @@ export class Boarding {
   /** The party gathered at her rail (or as many as made it in time) go down into the boat, and she shoves off. */
   #launchBoat(op, men, events) {
     const { from, to } = op;
-    const at = from.fort ? toWorld(from, from.plan.lines.stern - TRANSFER.boatBeam, op.spot.y) : toWorld(from, op.spot.x, op.side * (from.plan.beam / 2 + TRANSFER.boatBeam));
+    const at = this.#landingBy(from, to) ?? (from.fort ? toWorld(from, from.plan.lines.stern - TRANSFER.boatBeam, op.spot.y) : toWorld(from, op.spot.x, op.side * (from.plan.beam / 2 + TRANSFER.boatBeam)));
     const toward = Math.atan2(to.y - at.y, to.x - at.x);
     const boat = new Boat(op, at.x, at.y, from.heading, Math.max(0, from.speed * 0.8));
     // Already pointing more toward her than away: she sets off on that heading.
@@ -1950,6 +1972,8 @@ export class Boarding {
       events.push({ type: 'boatBack', boat, x: boat.x, y: boat.y });
     }
     const dest = boat.returning ? this.#haven(op) : op.to;
+    // (A battery ashore she can't lie alongside: she lands her people on the nearest beach to it.)
+    const beach = dest && this.#landingBy(dest, boat);
     if (!dest && boat.returning) {
       // Nowhere left to pull for: they ship their oars and wait on the sea, on what is now a raft.
       this.#raftAt(boat.x, boat.y, boat.velocity.x * 0.3, boat.velocity.y * 0.3, boat.men.filter((c) => c.alive), events);
@@ -1959,10 +1983,11 @@ export class Boarding {
     if (dest) {
       // For where she'll be by the time they reach her.
       boat.stroke = (boat.stroke + dt * TRANSFER.strokes) % 1;
-      const d = Math.hypot(dest.x - boat.x, dest.y - boat.y);
+      const goal = beach ?? dest;
+      const d = Math.hypot(goal.x - boat.x, goal.y - boat.y);
       const lead = Math.min(2, d / TRANSFER.boatSpeed);
       const v = dest.velocity;
-      const want = this.#skirt(boat, Math.atan2(dest.y + v.y * lead - boat.y, dest.x + v.x * lead - boat.x));
+      const want = this.#skirt(boat, Math.atan2(goal.y + v.y * lead - boat.y, goal.x + v.x * lead - boat.x), beach ? d : Infinity);
       const off = Math.atan2(Math.sin(want - boat.heading), Math.cos(want - boat.heading));
       const most = TRANSFER.boatTurn * dt;
       boat.heading += Math.max(-most, Math.min(most, off));
@@ -1981,7 +2006,8 @@ export class Boarding {
     boat.y = Math.max(-MAP.half, Math.min(MAP.half, boat.y));
 
     // At her side: the ship she pulls for, or an enemy that has run into her (they board her instead).
-    let at = dest && this.#touching(dest, boat, TRANSFER.arrive) ? dest : null;
+    const landing = !!beach && Math.hypot(beach.x - boat.x, beach.y - boat.y) < TRANSFER.arrive;
+    let at = dest && (landing || this.#touching(dest, boat, TRANSFER.arrive)) ? dest : null;
     for (const s of ships) {
       if (at || op.parole || boat.guise || s === dest || s.sinking || !s.alive || s.seemsNeutral || !heldAgainst(s, op.team)) continue;
       if (this.#touching(s, boat, 0.5)) at = s;
@@ -2040,15 +2066,16 @@ export class Boarding {
   /**
    * The heading her cox steers for `want`, the way to her goal, with the island in the way: the nearest to it that
    * keeps open water ahead (`TERRAIN.boatLook`), turning the same way round the shore as she began (`boat.skirt`)
-   * until the way to her goal is open again.
+   * until the way to her goal is open again. He looks no further ahead than her goal, if it's a beach she's to land on, `far` off.
    */
-  #skirt(boat, want) {
+  #skirt(boat, want, far = Infinity) {
     const land = this.land;
     if (!land || land.far(boat.x, boat.y, TERRAIN.boatLook + TERRAIN.boatRoom)) {
       boat.skirt = 0;
       return want;
     }
-    const open = (a) => [0.5, 1].every((f) => land.clearance(boat.x + Math.cos(a) * TERRAIN.boatLook * f, boat.y + Math.sin(a) * TERRAIN.boatLook * f) > TERRAIN.boatRoom);
+    const look = Math.min(TERRAIN.boatLook, far);
+    const open = (a) => [0.5, 1].every((f) => land.clearance(boat.x + Math.cos(a) * look * f, boat.y + Math.sin(a) * look * f) > (look < TERRAIN.boatLook ? 0 : TERRAIN.boatRoom));
     if (open(want)) {
       boat.skirt = 0;
       return want;
@@ -2067,6 +2094,57 @@ export class Boarding {
     return want;
   }
 
+  /**
+   * Where a boat lands people for a battery standing ashore (in a port, `ports.js`), or takes them off: of the water she can lie in about it, the
+   * nearest its walls, and of places much alike the nearer to `by` (the boat, or where she's bound), with no land between if there's such a one. A boat
+   * keeps to the one she first made for. Null for a battery in the sea, or any ship.
+   */
+  #landingBy(fort, by) {
+    const land = this.land;
+    if (!fort.fort || !land || land.clearance(fort.x, fort.y) > fort.plan.radius) return null;
+    if (by.landing?.fort === fort) return by.landing;
+    // (It never moves, and nor does the shore: the places are found once.)
+    const beaches = fort.beaches ??= Array.from({ length: 24 }, (_, k) => {
+      const a = (k * Math.PI) / 12;
+      for (let r = 4; r < TRANSFER.beach; r += 1) {
+        const x = fort.x + Math.cos(a) * r, y = fort.y + Math.sin(a) * r;
+        const { d } = nearestOnHull(fort, x, y);
+        if (d > TERRAIN.boatRoom && land.clearance(x, y) > TERRAIN.boatRoom) return { x, y, d, face: fort.stand > 0 && this.#cliffBetween(x, y, fort) };
+      }
+      return null;
+    }).filter(Boolean);
+    let best = null, least = Infinity;
+    for (const b of beaches) {
+      const way = Math.hypot(b.x - by.x, b.y - by.y);
+      let cost = b.d + 0.1 * way + (b.face ? RAISED.steep * TRANSFER.beach : 0); // (round by the easy slope, sooner than up a cliff)
+      for (let t = 4; t < way; t += 4) if (land.clearance(lerp(by.x, b.x, t / way), lerp(by.y, b.y, t / way)) <= 0) { cost += TRANSFER.beach; break; }
+      if (cost < least) { best = b; least = cost; }
+    }
+    if (best && by instanceof Boat) by.landing = { fort, ...best };
+    return best;
+  }
+
+  /** Whether the way up from a landing place to a battery is a cliff's face: the ground steps up it in a pace or two. */
+  #cliffBetween(x, y, fort) {
+    const d = Math.hypot(fort.x - x, fort.y - y);
+    for (let t = 2, last = this.land.rise(x, y); t < d; t += 2) {
+      const h = this.land.rise(lerp(x, fort.x, t / d), lerp(y, fort.y, t / d));
+      if (h - last > RAISED.climb) return true;
+      last = h;
+    }
+    return false;
+  }
+
+  /** Men landed from a boat on the shore by a battery, already reckoned within it, run up the beach to its walls from `at`, in its frame. */
+  #upTheBeach(men, fort, at) {
+    for (const c of men) {
+      const x0 = at.x + rand(-1.5, 1.5), y0 = at.y + rand(-1.5, 1.5);
+      c.crossing = { rope: false, run: true, beach: true, t: 0, from: fort, to: fort, x0, y0, x1: c.x, y1: c.y, look: { x: c.x, y: c.y } };
+      c.x = x0;
+      c.y = y0;
+    }
+  }
+
   /** The boat at `dest`'s side: her people go up it, to join her or to fight for her. */
   #alongside(op, dest, events) {
     const boat = op.boat;
@@ -2079,7 +2157,7 @@ export class Boarding {
         men = men.filter((c) => !stay.includes(c));
         op.boat = null; // the boat is the stayers' now: dropping this party leaves her afloat
         this.#lieTo(dest, op.team, stay, boat);
-        boat.beside = dest;
+        if (!this.#landingBy(dest, boat)) boat.beside = dest;
         boat.speed = 0;
         events.push({ type: 'noBerths', ship: dest, boat, count: stay.length, x: boat.x, y: boat.y });
         if (!men.length) {
@@ -2107,6 +2185,7 @@ export class Boarding {
       op.men = men;
       this.#landed(op, men, events, true);
     }
+    if (this.#landingBy(dest, boat)) this.#upTheBeach(men.filter((c) => c.alive && !c.prisoner && !c.raft), dest, toLocal(dest, boat.x, boat.y));
   }
 
   /**
@@ -2472,15 +2551,20 @@ export class Boarding {
         if (!standing(c) || c.aboard || c.crossing || c.fight || c.job !== 'flee' || !c.atPost) continue;
         let r = this.rafts.find((o) => o.ashore && o.from === s);
         if (!r) {
-          r = { id: raftId++, ...this.#safeGround(s, ships), vx: 0, vy: 0, men: [], age: 0, from: s, ashore: true };
+          r = { id: raftId++, ...(this.#wayOut(s, ships) ?? this.#safeGround(s, ships)), vx: 0, vy: 0, men: [], age: 0, from: s, ashore: true };
           this.rafts.push(r);
+          if (r.by) s.board.train = FORT.train; // (some have the length of the yard to run, so it's laid the longer)
         }
         // They stand in loose rows, across the way they came, the first out in the middle.
         const k = r.men.length;
         const file = Math.ceil((k % 8) / 2) * (k % 2 ? 1 : -1) * 2 + rand(-0.5, 0.5);
         const row = Math.floor(k / 8) * 2.1 + rand(-0.6, 0.6);
         const [cs, sn] = [Math.cos(r.way), Math.sin(r.way)];
-        c.afoot = { ...toWorld(s, c.x, c.y), to: { x: r.x + cs * row - sn * file, y: r.y + sn * row + cs * file } };
+        if (r.by) {
+          // Out by the gate and down the way from it, to stand along the end of that two abreast, the first out furthest on.
+          c.afoot = { ...toWorld(s, c.x, c.y), by: [...r.by.slice(0, -1), alongBack(r.by, Math.floor(k / 2) * 1.8, (k % 2 ? 1 : -1) * 0.8)] };
+          c.afoot.to = c.afoot.by.shift();
+        } else c.afoot = { ...toWorld(s, c.x, c.y), to: { x: r.x + cs * row - sn * file, y: r.y + sn * row + cs * file } };
         Object.assign(c, { raft: r, transfer: null, goal: null, task: null });
         r.men.push(c);
       }
@@ -2496,9 +2580,18 @@ export class Boarding {
         const step = FORT.run * fitness(c) * dt;
         a.way = Math.atan2(dy, dx);
         if (d > step) Object.assign(a, { x: a.x + (dx / d) * step, y: a.y + (dy / d) * step });
-        else Object.assign(a, { x: a.to.x, y: a.to.y, to: null });
+        else Object.assign(a, { x: a.to.x, y: a.to.y, to: a.by?.shift() ?? null });
       }
     }
+  }
+
+  /** The way out of the fort that battery `s` is the front of (`Plinth`), as the points `by` which its people run, with where that brings them (`x`, `y`) and which `way`; or null, with none, or a ship lying in the way. */
+  #wayOut(s, ships) {
+    const fort = this.land?.fortAt?.(s.x, s.y);
+    if (!fort || !fort.out.length) return null;
+    const by = fort.out.map(([x, y]) => ({ x: x + this.land.dx, y: y + this.land.dy })), end = by.at(-1), from = by.at(-2);
+    if (ships.some((o) => o !== s && !o.sinking && !o.escaped && Math.hypot(o.x - end.x, o.y - end.y) < o.plan.radius + RAFT.pickup + 8)) return null;
+    return { ...end, way: Math.atan2(end.y - from.y, end.x - from.x), by };
   }
 
   /** Where the people of battery `s` run to (`x`, `y`), and which `way`: straight out behind it, or as near that as keeps them clear of every ship. */

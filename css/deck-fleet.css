@@ -1,0 +1,96 @@
+/* The fleet card: ships sailing alone at the top, then each fleet's flagship's place and her line. */
+.deck-fleet { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
+
+.deck-fleet.hidden { display: none; }
+.fl-body { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; touch-action: pan-y; }
+.fl-h { display: block; width: 100%; font-size: 15px; font-weight: 700; color: var(--ink-dim); }
+.fl-k { font-size: 15px; font-weight: 700; color: var(--ink-dim); margin-right: 2px; }
+
+.fl-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 4px 6px;
+  border: 2px dashed rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+}
+
+.fl-pool { border-style: solid; border-color: rgba(255, 255, 255, 0.12); }
+.fl-pool .fl-h { width: auto; }
+.fl-flag { border-color: rgba(255, 207, 90, 0.55); }
+.fl-zone.over { border-color: var(--gold); background: rgba(255, 207, 90, 0.12); }
+.fl-bucket { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); }
+.fl-bucket.formed { box-shadow: inset 0 0 0 2px rgba(255, 207, 90, 0.6); }
+.fl-empty { font-size: 15px; color: rgba(255, 253, 246, 0.5); }
+
+.fl-ship {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px 0 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fl-ship[data-team="player"] { color: var(--player); }
+.fl-ship[data-team="enemy"] { color: var(--enemy); }
+.fl-ship.picked { border-color: var(--gold); background: #3a2c08; }
+.fl-ship.lifted { opacity: 0.35; }
+.fl-pic { display: block; width: 28px; height: 12px; }
+.fl-pic svg, .fl-auto svg { display: block; width: 100%; height: 100%; }
+.fl-auto { display: block; width: 20px; height: 20px; }
+
+.fl-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  background: var(--panel-solid);
+  border-color: var(--gold);
+}
+
+.fl-dissolve {
+  align-self: flex-end;
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.1);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.fl-note { margin: 0; min-height: 1.2em; font-size: 15px; color: var(--ink-dim); }
+.fl-note.warn { color: var(--gold); font-weight: 700; }
+
+/* Another fleet: a place for one more, below the last. Dim when every pair of ships is spoken for. */
+.fl-add {
+  min-height: 44px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gold);
+  background: rgba(255, 207, 90, 0.08);
+  border: 2px dashed rgba(255, 207, 90, 0.5);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.fl-add.full { color: var(--ink-dim); border-color: rgba(255, 255, 255, 0.2); background: none; opacity: 0.7; }

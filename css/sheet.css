@@ -1,0 +1,56 @@
+/*
+ * The sheet at the foot of the screen, in place of the buttons: hands sent
+ * between two ships (or a prize settled), each ship a chip that opens her
+ * condition, the men moved from one to the other with the stepper between them.
+ */
+#sheet {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: calc(14px + var(--safe-bottom));
+  width: min(392px, calc(100% - 16px));
+  margin: 0 auto;
+  padding: 10px 10px 12px;
+  background: var(--panel-solid);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+#sheet.hidden { display: none; }
+
+body.sheet-open #controls,
+body.sheet-open #speed-tag { visibility: hidden; }
+
+body.title #sheet,
+body.curtain #sheet { display: none; }
+
+.sheet-q { margin: 0 0 8px; font-size: 16px; font-weight: 800; text-align: center; }
+.sheet-crew { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; }
+.sheet-step { display: flex; align-items: center; gap: 4px; }
+.sheet-n { min-width: 42px; text-align: center; font-size: 18px; white-space: nowrap; }
+.sheet-step.fixed .step { visibility: hidden; width: 4px; flex-basis: 4px; }
+.sheet-note { margin: 8px 0 0; font-size: 15px; color: var(--ink-dim); text-align: center; }
+.sheet-note:empty { display: none; }
+.sheet-note.warn { color: var(--gold); }
+.sheet-btns { display: flex; gap: 10px; margin-top: 10px; }
+
+/* More choices than fit in a row: two by two. */
+.sheet-btns.stack { display: grid; grid-template-columns: 1fr 1fr; }
+
+/* The transfer sheet's stepper: a round gold button either side of a number. */
+.sheet-step .step {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+  background: linear-gradient(180deg, #ffd35e, #f0a21c);
+  color: #3b2300;
+  box-shadow: 0 4px 0 #b86f00;
+}
+
+.sheet-step .step:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
+.sheet-step .step:disabled { opacity: 0.35; cursor: default; }

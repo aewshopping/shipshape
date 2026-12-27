@@ -28,10 +28,10 @@
 // palette's ramps are with `R`.
 
 import { RAMPS, DAY, word, onRelight } from './palette.js';
-import { ART_UNIT as U, BINS, SUN_UP, SUN_FLAT, hash } from './pixels.js';
+import { ART_UNIT as U, BINS, hash, paperOf, wanting } from './pixels.js';
 import { FRIGATE_PLAN, PIT } from './deckPlan.js';
 import { gearAt } from './deckGear.js';
-import { fortAt, fortWallAt, furnaceWreckAt } from './fortArt.js';
+import { fortAt, fortUpAt, fortWallAt, furnaceWreckAt } from './fortArt.js';
 
 const TAU = Math.PI * 2;
 let R = RAMPS; // the ramps being painted with
@@ -132,29 +132,34 @@ const LOOKS = new Map();
 
 /** Let go of a form's pictures: its canvases are emptied at once, so a phone needn't wait for them to be collected. */
 function drop(look) {
-  for (const key of ['decks', 'rigs', 'extras']) look[key].width = look[key].height = 0;
+  for (const key of LOOK_SHEETS) look[key].width = look[key].height = 0;
+}
+
+/** The sheets of a form's pictures, and those every ship shares. */
+const LOOK_SHEETS = ['decks', 'rigs', 'extras'];
+const SHARED_SHEETS = ['bits', 'colours', 'puffs'];
+/** The canvas of one of those every ship shares (her colours keep theirs as `atlas`, with where each flag lies on it). */
+const sheetOf = (key) => ART[key]?.atlas ?? ART[key];
+
+/** Let go of the pictures every ship shares, to be painted afresh at their next use. */
+function dropShared() {
+  for (const key of SHARED_SHEETS) {
+    const cv = sheetOf(key);
+    if (cv) cv.width = cv.height = 0;
+    delete ART[key];
+  }
+  ART.ready = false;
 }
 
 // A change of light: what was baked in the old one is painted afresh at its next use. The old sheets are let
 // go whole (they're painted only at the start of a battle, so there are never more than two lots).
 onRelight(() => {
-  for (const key of ['bits', 'colours', 'puffs']) {
-    if (ART[key]) ART[key].width = ART[key].height = 0;
-    delete ART[key];
-  }
+  dropShared();
   for (const look of LOOKS.values()) drop(look);
   LOOKS.clear();
-  ART.ready = false;
 });
 
 // ---------------------------------------------------------------- helpers
-
-function canvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
-}
 
 /** A colour of the ramp being painted with, by ramp name and tone (held to its ends). */
 function ink(ramp, tone) {
@@ -793,8 +798,7 @@ function ensignPixel(k, r, ph) {
 function bakeColours() {
   const rowH = 14;
   const w = ENSIGN.w * ENSIGN.frames * 2 + PENNANT.w * PENNANT.frames + BOAT_PENNANT.w * BOAT_PENNANT.frames + MARK.w * 2 + AUTO.w + BROAD_PENNANT.w * BROAD_PENNANT.frames;
-  const atlas = canvas(w, (TEAMS.length + 1) * rowH);
-  const ctx = atlas.getContext('2d');
+  const { cv: atlas, g: ctx } = paperOf(w, (TEAMS.length + 1) * rowH);
   const pennantX = ENSIGN.w * ENSIGN.frames;
   const boatX = pennantX + PENNANT.w * PENNANT.frames;
   const markX = boatX + BOAT_PENNANT.w * BOAT_PENNANT.frames;
@@ -915,8 +919,7 @@ function bakeColours() {
  * smoke and in the black smoke of a fire.
  */
 function bakePuffs() {
-  const atlas = canvas(PUFF_CELL * PUFF_SIZES.length * 2, PUFF_CELL * PUFF_STAGES * 2);
-  const ctx = atlas.getContext('2d');
+  const { cv: atlas, g: ctx } = paperOf(PUFF_CELL * PUFF_SIZES.length * 2, PUFF_CELL * PUFF_STAGES * 2);
   // Grey-white powder smoke, then the black smoke of a ship afire, light to dark.
   const tones = [
     [['white', 5], ['white', 4], ['white', 3], ['white', 2], ['white', 1], ['white', 0]],
@@ -985,23 +988,21 @@ function cellsOf(P) {
  * rig's, the water over her deck in its looks, then her masts gone by the
  * board for each side's canvas, to either side, a row of them for each side.
  */
-function paintLook(P) {
+function paintLook(P, stone) {
   const { ship: S, rig: C } = cellsOf(P);
   const lanternAt = [Math.round(S.ox + lanternX(P) * U), S.oy];
   // Her deck, for each bin, her lantern over the taffrail.
-  const decks = canvas(S.w * BINS, S.h);
-  const dctx = decks.getContext('2d');
+  const { cv: decks, g: dctx } = paperOf(S.w * BINS, S.h);
   for (let b = 0; b < BINS; b++) {
     const [sx, sy] = sunFor(b);
     paint(dctx, b * S.w, 0, S.w, S.h, (i, j) => {
       const [lx, ly] = local(S, i, j);
-      return deckAt(P, i, j, lx, ly, sx, sy);
+      return P.fort ? fortAt(P, lx, ly, sx, sy, stone) : deckAt(P, i, j, lx, ly, sx, sy);
     });
     if (!P.open && !P.fort) lantern(dctx, b * S.w + lanternAt[0], lanternAt[1]); // an open boat shows no light, nor a battery
   }
   // Her rig, for each side's canvas and each bin, with its braces.
-  const rigs = canvas(C.w * BINS, C.h * SAILS.length);
-  const rctx = rigs.getContext('2d');
+  const { cv: rigs, g: rctx } = paperOf(C.w * BINS, C.h * SAILS.length);
   SAILS.forEach((team, ti) => {
     for (let b = 0; b < BINS; b++) {
       const [sx, sy] = sunFor(b);
@@ -1015,11 +1016,10 @@ function paintLook(P) {
   const across = 2 + FLOODS; // cells a row of the extras
   const fallen = P.masts.length * 2; // fallen masts a side's colours
   const wrecks = [...SAILS, 'charred']; // those in each side's canvas, then those burnt, with none
-  const extras = canvas(Math.max(S.w * across, S.w + C.w), S.h * (1 + wrecks.length * Math.ceil(fallen / across)));
-  const ectx = extras.getContext('2d');
+  const { cv: extras, g: ectx } = paperOf(Math.max(S.w * across, S.w + C.w), S.h * (1 + wrecks.length * Math.ceil(fallen / across)));
   paint(ectx, 0, 0, S.w, S.h, (i, j) => {
     const [lx, ly] = local(S, i, j);
-    return deckAt(P, i, j, lx, ly, 1, 0) ? ['shade', 0] : null;
+    return (P.fort ? fortUpAt(P, lx, ly) : deckAt(P, i, j, lx, ly, 1, 0)) ? ['shade', 0] : null;
   });
   paint(ectx, S.w, 0, C.w, C.h, (i, j) => {
     const [lx, ly] = local(C, i, j);
@@ -1093,23 +1093,28 @@ function paintLook(P) {
   };
 }
 
-/** A form's pictures (`plan`, her deck plan), painted at first need and kept, the longest undrawn let go when too many are kept. */
-export function lookOf(plan, ramps = RAMPS) {
-  let look = LOOKS.get(plan.key);
+/** A form's pictures (`plan`, her deck plan; `stone`, a battery's fort's, `ship.stone`), painted at first need and kept, the longest undrawn let go when too many are kept. */
+export function lookOf(plan, stone = null, ramps = RAMPS) {
+  const name = stone ? `${plan.key} ${stone}` : plan.key;
+  let look = LOOKS.get(name);
+  if (look && LOOK_SHEETS.some((key) => wanting(look[key]))) {
+    drop(look); // some of it was left blank for want of canvas memory, and now there's enough
+    look = null;
+  }
   if (look) {
-    LOOKS.delete(plan.key);
-    LOOKS.set(plan.key, look); // the last drawn last
+    LOOKS.delete(name);
+    LOOKS.set(name, look); // the last drawn last
     look.drawn = performance.now();
     return look;
   }
   const t0 = performance.now();
   const was = R;
   R = ramps;
-  look = paintLook(plan);
+  look = paintLook(plan, stone);
   R = was;
   look.drawn = performance.now();
   look.ms = look.drawn - t0;
-  LOOKS.set(plan.key, look);
+  LOOKS.set(name, look);
   while (LOOKS.size > LOOKS_KEPT) {
     const [key, old] = LOOKS.entries().next().value;
     if (look.drawn - old.drawn < LOOKS_IDLE) break;
@@ -1126,14 +1131,14 @@ export function lookOf(plan, ramps = RAMPS) {
  * flipped), her colours and the smoke.
  */
 export function bake(ramps = RAMPS) {
+  if (ART.ready && SHARED_SHEETS.some((key) => wanting(sheetOf(key)))) dropShared(); // (left blank for want of canvas memory, and now there's enough)
   if (ART.ready) return ART;
   const t0 = performance.now();
   R = ramps;
-  lookOf(FRIGATE_PLAN, ramps);
+  lookOf(FRIGATE_PLAN, null, ramps);
   const G = GUN_CELL;
   const M = MORTAR_CELL;
-  const bits = canvas(Math.max(G.w * BINS, DAMAGE[0].scar.w * SCARS), G.h * 2 + M.h * 2 + 10 + DAMAGE.reduce((h, Z) => h + Z.hole + Z.scar.h * 2, 0));
-  const bctx = bits.getContext('2d');
+  const { cv: bits, g: bctx } = paperOf(Math.max(G.w * BINS, DAMAGE[0].scar.w * SCARS), G.h * 2 + M.h * 2 + 10 + DAMAGE.reduce((h, Z) => h + Z.hole + Z.scar.h * 2, 0));
   for (let b = 0; b < BINS; b++) {
     const [sx, sy] = sunFor(b);
     paint(bctx, b * G.w, 0, G.w, G.h, (i, j) => gunAt(i - G.ox, j - G.oy, sx, sy));

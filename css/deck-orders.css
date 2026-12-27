@@ -1,0 +1,176 @@
+/* Crew orders: the duties in order, each moved by its arrows or dragged by its grip. */
+
+.do-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.do-back {
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 12px;
+  font-size: 28px;
+  line-height: 1;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.do-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: 18px; font-weight: 800; line-height: 1.15; }
+.do-title small { font-size: 15px; font-weight: 400; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.do-reset {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.do-reset:disabled { opacity: 0.35; cursor: default; }
+.deck-orders.locked .do-reset { display: none; }
+.deck-orders:not(.hidden) { min-height: 0; flex: 1 1 auto; }
+
+.do-list {
+  position: relative; /* (a row's place is reckoned from the list's top as it's dragged) */
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.do-row {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 1px 2px 1px 7px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.do-row.hidden { display: none; }
+.do-row.extra .do-num { visibility: hidden; } /* outside the order: no place in it */
+
+.do-num {
+  flex: 0 0 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: #10181e;
+  background: var(--gold);
+}
+
+.do-ico { flex: 0 0 32px; width: 32px; height: 32px; margin: 0 6px 0 5px; }
+.do-ico svg { display: block; width: 100%; height: 100%; }
+
+.do-text {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  line-height: 1.15;
+  color: var(--ink);
+  background: none;
+  cursor: pointer;
+}
+
+.do-text:hover .do-name { text-decoration: underline; }
+.do-hands::after { content: ' ▸'; }
+.do-row.open .do-hands::after { content: ' ▾'; }
+
+/* The men at a duty, unfolded under it: his picture, his name, and how he stands. */
+.do-men {
+  flex: 1 0 100%;
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.do-men.hidden { display: none; }
+
+.do-man {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.do-man.none { color: var(--ink-dim); font-size: 15px; }
+.do-face { flex: 0 0 32px; width: 32px; height: 32px; image-rendering: pixelated; }
+.do-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.do-man-name { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.do-stats { font-size: 15px; color: var(--ink-dim); }
+.do-name { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.do-hands { font-size: 15px; color: var(--ink-dim); }
+
+.do-move,
+.do-grip {
+  flex: 0 0 min(44px, 10.4vw);
+  height: 40px;
+  border-radius: 10px;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.do-move:not(:disabled):hover,
+.do-back:hover,
+.do-reset:not(:disabled):hover { background: rgba(255, 255, 255, 0.22); }
+
+.do-move:not(:disabled):active { background: var(--gold); color: #10181e; }
+.do-move:disabled { opacity: 0.2; cursor: default; }
+
+/* The grip a duty is dragged by; the row held stands out over the rest, which slide aside for it. */
+.do-grip {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  cursor: grab;
+  touch-action: none;
+}
+
+.do-grip[hidden] { display: none; }
+.do-grip svg { width: 20px; height: 20px; }
+.do-grip:hover { color: var(--ink); }
+.do-list.sorting { user-select: none; -webkit-user-select: none; }
+.do-list.sorting .do-row { transition: transform 0.14s ease-out; }
+
+.do-list.sorting .do-row.lifted {
+  position: relative;
+  z-index: 2;
+  transition: none;
+  background: #3c5060;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), 0 0 0 2px var(--gold);
+}
+
+.do-list.sorting .do-grip { cursor: grabbing; }
+
+.deck-orders.locked .do-move,
+.deck-orders.locked .do-grip { display: none; }
+
+.deck-orders.locked .do-num { background: rgba(255, 255, 255, 0.5); }

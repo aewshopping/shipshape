@@ -16,6 +16,11 @@ const TAU = Math.PI * 2;
 const R = RAMPS;
 /** How far up the screen a particle is drawn for each unit of height (a gentle cheat on top-down). */
 const LIFT = 0.5;
+/**
+ * How high a ball is drawn. Raised ground is drawn where it lies on the map, and not lifted up the picture, so a ball fired from it or at it is drawn as high as it is over the
+ * straight line between the two of them, and leaves the gun's own muzzle.
+ */
+const heightOf = (b) => (b.mark ? Math.max(0, b.h - (b.from + (b.to - b.from) * Math.min(1, Math.hypot(b.x - b.x0, b.y - b.y0) / b.mark))) : b.h);
 const CAPACITY = 1600; // particles in each layer, at most
 
 /**
@@ -97,6 +102,9 @@ onRelight(tint);
 // times its size in world units, at first `strength` strong.
 const GLOW = { from: 1.8, reach: 2.8, strength: 0.32 };
 const GLOW_RGB = [1, 3, 5].map((i) => parseInt(DAY.gold[2].slice(i, i + 2), 16)).join(', ');
+
+/** What a battery's wall is made of, among `CLODS`: its timber and earth, the stone of the fort it's part of, or its own. */
+const wallOf = (ship) => (ship.plan.wall === 'wood' ? 'wall' : { stone: 'sandstone', tufa: 'tufa' }[ship.stone] ?? 'schist');
 
 /** A red-hot ball's colours, its own light by day or night: itself, then its trail, and how many seconds behind it each part of that lies. */
 const FIRE_HOT = [DAY.fire[1], DAY.fire[2], DAY.fire[1], DAY.fire[0]];
@@ -353,7 +361,7 @@ export class Effects {
   /** A ball stopped by a battery's wall: chips of its stone and dust, or splinters and earth from a timber one. */
   wallHit(e) {
     const stone = e.ship.plan.wall !== 'wood';
-    this.landHit({ ...e, vx: -e.vx, vy: -e.vy, ground: stone ? 'schist' : 'wall' });
+    this.landHit({ ...e, vx: -e.vx, vy: -e.vy, ground: wallOf(e.ship) });
     if (!stone && e.ammo !== 'grape') this.hit({ ...e, vx: -e.vx * 0.5, vy: -e.vy * 0.5 }, true);
   }
 
@@ -362,7 +370,7 @@ export class Effects {
     const { ship, wall } = e;
     const c = Math.cos(ship.heading);
     const s = Math.sin(ship.heading);
-    const ground = ship.plan.wall === 'wood' ? 'wall' : 'schist';
+    const ground = wallOf(ship);
     const front = wall.face === 'bow';
     for (const [out, share] of [[1, -0.35], [-1, 0], [1, 0.35]]) {
       // Along the wall, and to either side of it.
@@ -553,7 +561,8 @@ export class Effects {
   #drawBalls(ctx, cam, art, p, dev) {
     for (const b of this.balls) {
       const g = cam.toScreen(b.x, b.y);
-      const q = cam.toScreen(b.x, b.y - b.h * LIFT);
+      const up = heightOf(b) * LIFT;
+      const q = cam.toScreen(b.x, b.y - up);
       const grape = b.ammo === 'grape';
       const shell = b.ammo === 'shell';
       const n = grape ? Math.max(1, Math.round(0.35 * art)) : Math.max(2, Math.round((shell ? 1.3 : 0.8) * art));
@@ -585,7 +594,7 @@ export class Effects {
         // Red hot, with a trail of sparks cooling behind it.
         for (let k = 3; k > 0; k--) {
           const w = Math.max(1, Math.round(n * (0.75 - k * 0.15)));
-          const e = cam.toScreen(b.x - b.vx * k * HOT_TRAIL, b.y - b.vy * k * HOT_TRAIL - b.h * LIFT);
+          const e = cam.toScreen(b.x - b.vx * k * HOT_TRAIL, b.y - b.vy * k * HOT_TRAIL - up);
           ctx.fillStyle = FIRE_HOT[k];
           ctx.fillRect(dev(e.x - (w * p) / 2), dev(e.y - (w * p) / 2), dev(w * p), dev(w * p));
         }

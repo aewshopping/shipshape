@@ -144,3 +144,6 @@ export function nameCrew(crew, team) {
     }
   }
 }
+
+/** A man made captain, by his rank and surname: "Ned Ruddock" is "Capt. Ruddock" from now on. */
+export const promoted = (name, team) => `${(SIDES[team] ?? SIDES.player).rank} ${name.split(' ').at(-1)}`;

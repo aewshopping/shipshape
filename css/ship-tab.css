@@ -1,0 +1,70 @@
+/* A ship's tab on her side's card, and in the list of a big squadron. */
+
+.ship-tab {
+  position: relative;
+  flex: 0 0 32px;
+  min-width: 0;
+  min-height: 44px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  border-radius: 10px;
+  padding: 0 2px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ship-tab.on {
+  flex: 1 1 auto;
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+  padding: 0 4px 8px;
+}
+
+.ship-tab:active { transform: scale(0.96); }
+.ship-tab.out { opacity: 0.55; }
+
+.ship-tab .tab-bar {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 5px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+
+.ship-tab .tab-bar .fill { display: block; height: 100%; width: 0; background: #3aa0ff; }
+.ship-tab .tab-bar .fill.rising { animation: pulse 0.8s infinite alternate; }
+.ship-tab .tab-bar .fill.walls { background: #b9b2a0; }
+.ship-tab .tab-bar .fill.critical { background: #ff2d2d; }
+.card.player .ship-tab.on { color: var(--player); }
+.card.enemy .ship-tab.on { color: var(--enemy); }
+.ship-tab .tab-word { vertical-align: middle; }
+.ship-tab.auto:not(.on) { flex-basis: 44px; }
+.tab-auto { display: inline-block; width: 16px; height: 16px; margin-left: 2px; vertical-align: middle; }
+.tab-auto svg { display: block; width: 100%; height: 100%; }
+
+/* A fleet's tabs on her side's card: side by side, flagship first, outlined together. */
+.tab-group {
+  display: flex;
+  gap: 4px;
+  padding: 2px;
+  border: 2px solid rgba(255, 207, 90, 0.7);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.tab-group:has(.ship-tab.on) { flex: 1 1 auto; }
+.card.enemy .tab-group { flex-direction: row-reverse; }
+.tab-group .ship-tab { border-radius: 8px; }
+
+@media (max-width: 400px) {
+  .ship-tab { flex-basis: 28px; }
+}

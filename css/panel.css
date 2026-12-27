@@ -1,0 +1,55 @@
+/* What the handover and the report share: a heading, a line under it, and their buttons. */
+
+.panel {
+  width: min(560px, 100%);
+  background: var(--panel-solid);
+  border-radius: 22px;
+  padding: 28px 26px 30px;
+  text-align: center;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+}
+
+.panel h2 {
+  margin: 0 0 8px;
+  font-size: clamp(34px, 9vw, 48px);
+}
+
+.panel .subtitle {
+  margin: 6px 0 18px;
+  font-size: 19px;
+  color: var(--ink-dim);
+}
+
+.panel .subtitle.small { font-size: 17px; }
+
+/* Short phones: tighten the screens so their buttons fit without scrolling. */
+@media (max-height: 660px) {
+  .panel { padding: 18px 18px 22px; }
+  .panel .subtitle { margin: 2px 0 10px; }
+}
+
+/* Both are pages too, with no box round them (the box is for the word that the game can't start, in `main.js`). */
+.panel.handover,
+.panel.report { background: none; border: 0; border-radius: 0; box-shadow: none; }
+
+.panel .btn {
+  min-height: 50px;
+  min-width: 220px;
+  padding: 0 30px;
+  font-size: 22px;
+  font-weight: 800;
+  border-radius: 8px;
+  background: var(--gold);
+  color: #1d2a33;
+}
+
+.panel .btn:active { filter: brightness(0.88); }
+
+.panel .btn-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.panel .btn-row .btn { min-width: 0; flex: 0 1 220px; padding: 0 14px; font-size: 21px; }

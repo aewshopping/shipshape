@@ -1,0 +1,33 @@
+/* The start screen: its picture fills the page, a pixel of art a whole
+   number of pixels, with Start over the water. */
+#title-scene {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  image-rendering: pixelated;
+}
+
+body.title #title-scene { display: block; }
+
+.screen.start {
+  background: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: calc(6vh + var(--safe-bottom));
+}
+
+.screen.start h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+/* The start screen's one button. */
+.title-start { min-width: 170px; min-height: 54px; border-radius: 8px; font: inherit; font-size: 21px; font-weight: 800; cursor: pointer; }
+
+/* Hide the in-game HUD while the title card is up. */
+body.title #hud,
+body.title #controls,
+body.title #speed-tag {
+  opacity: 0;
+  pointer-events: none;
+}

@@ -79,6 +79,11 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Islands | `islands` | Several small islands and islets all about; half the shoals |
 | Barbary Coast | `desert` | A desert mainland all along the south, about a fifth of the map: bays, points of sandstone or sand, spits; half the shoals |
 | Deep sea | `deep` | Nothing, and no chart |
+| Tripoli | `tripoli` | A port: the real harbour, traced from a plate of 1764 (`GUIDES/port-types.md`) |
+
+### Ports
+
+A **port** is a real harbour traced from an old plate, with its defences and its town. It has a guide of its own: **`GUIDES/port-types.md`**. It's a map like any other all the same, so the trials here (section 5) go for it too.
 
 **As made, only the Barbary Coast has a mainland shore**, though the player may lay one along any sides and in any corners of any map. A shore is made in `coast.js`: a coast is a
 `Survey` like an island, whose heights come from its own `Lie`, and it's laid clear of the fleets, wherever they lie. Along the south alone it's charted in its own frame
@@ -294,7 +299,7 @@ With no new terrain types on it, go on from here to step 8.
 * **Everything high is jungle, but on a coast.** `top()` and `ground()` go by height alone for an island: any land above `TERRAIN.woodFrom` stops shot at the trees'
   height and throws up leaves. A coast stops it only where its `Lie` says it's `rocky`. A marsh or a village needs an answer of its own.
 * **The water's marks aren't drawn where they're kept.** The surf runs in and out up to two units from its point, and a ripple is seven pixels long, so a
-  point that's clear of a rock says nothing of the mark. Ask the very pixel it's drawn on, all through its swing (`wetAt` and `SURF` in `buildMap`). A ring round a
+  point that's clear of a rock says nothing of the mark. Ask the very pixel it's drawn on, all through its swing (`wetAt` and `SURF` in `surfOf`). A ring round a
   rock must be asked too: half of it may lie on a beach. Anything new drawn live over the tiles is the same, and only `surf-check` sees it: a picture shows one moment.
 * **Land past the map's edge is seen**, under the wash. An island may just stop. A shore can't, so its ground runs on past the end of what's painted (`runOn`): to the south
   the repeated patch simply goes on; east and west it's mirrored, the one way a waterline is sure to meet itself. Ridges meeting their own reflection make arrowheads, so mirror only where nothing else will join.
@@ -311,7 +316,8 @@ With no new terrain types on it, go on from here to step 8.
 | How far one chart may span | `SPAN_MAX`, `chart.js` | The land is longer than the largest island: charting costs time by its area |
 | The land an island may have | `LAND`, `FORMS`, `chart.js` | It's a different size: give it a form of its own |
 | The open sea begins at one depth | `OPEN`, `chart.js` | Something must be seen or felt deeper than the deepest ship draws |
-| A mainland is far bigger than an island | `SQUARE`, `BEYOND`, `land.js` | Its ground and its rocks are painted a square at a time, nearest the glass first, and only as far as the map's edge. Anything slow to paint must go in one of those jobs, or the phone stalls |
+| A mainland is far bigger than an island | `SQUARE`, `BEYOND`, `land.js` | Its ground and its rocks are painted a square at a time, nearest the glass first, and only as far as the map's edge. Anything slow to paint must be one of those jobs (`jobs` in `buildMap`), or the phone stalls |
+| What each part of making a land comes to beside the rest | `WORK`, `land.js` | You add a job: give it its milliseconds on a desktop, or the bar along the foot of the screen runs false |
 | The painted tiles, shared by all the land in sight | `TILES_KEPT`, `land.js` | There's much more land than now: a phone allows little canvas |
 | Milliseconds a frame for painting tiles | `PAINT_MS`, `land.js` | Its picture is slow to stamp: it fills in late as the glass moves |
 
@@ -335,6 +341,7 @@ Every new map, or change to one, goes through all of these; one with no new terr
 can't (steps 13 and 15). The mark says where to look.
 
 * ***chart***: `node lab/chart-check.mjs <kind>` decides it, over a dozen codes in a few seconds. Then once with `--codes=60`, and once with `--ships=16`. Then `mixed --codes=60`: maps with every choice at random. All three tools take a map's number in place of its name.
+* ***port***: `node lab/port-check.mjs <port>`, for a port only: that no ship can come in without passing under its guns, and no battery stands with its back bare or out of reach of help (`GUIDES/port-types.md`).
 * ***surf***: `node lab/surf-check.cjs <kind>` decides it: it looks for every mark of moving water where it's really drawn, all through its swing. Once with `--codes=6`.
 * ***picture***: judge it by eye on `node lab/map-snap.cjs <kind> <code> <file.png>`: the whole map, and one piece of its land (`--piece=<n>`) at each step of the glass, from
   the game itself. Again with `--night`, and with `--page` as a player sees it on a phone. Never judge by one code.
@@ -358,7 +365,7 @@ A pass from the tools isn't a pass for what they don't check. They can say nobod
 | M7 | Duels there end about as often as on open sea. If the computer's ships dither or lie idle now and then, note it and go on: it's another job (section 7) | duels, below |
 | M8 | A battle there is what the brief said it would be, for the smallest ships and the largest | game |
 | M9 | The same code gives the same chart, twice running and in another browser | chart; step 5's rule for the rest |
-| M10 | Charting and painting take no longer than the maps we have (about 1.5 s for a shore, on a desktop), nor a frame with the most land in sight; the game never stalls as it begins | chart; game |
+| M10 | Charting and painting take no longer than the maps we have (about 1.5 s for a shore, on a desktop), nor a frame with the most land in sight; the game never stalls as it begins; something of the land is seen within half a second of its being charted, and the bar along the foot of the screen gets to its end and goes | chart; game |
 | M11 | It can be chosen, is still chosen after the page is reloaded, its code can be typed again, and the report names it | game |
 | M12 | Nothing on the battle page moves as it's chosen, and it fits at 360×640 | game |
 | M13 | Every map and hull that wasn't meant to change is exactly as before | chart, and script with `--seeded` |
@@ -462,10 +469,11 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **A stream runs out into the sea**: no surf breaks across its mouth and no edge of colour marks where the sea begins, but its water goes on out in a widening tongue and is
   lost in the shallows (`outflow` in `coast.js`; a look's `sea` and `calm`).
 * **Nothing about land is worked out at first sight of it** in a battle: a new area's shapes and patches are made in `paintGround`, a step at a time.
+* **Something of the land is seen at once, its surf comes after everything else on it, and the beasts and people last of all** (the owner's). It goes up as a rough draft of the whole ground, the ground itself, what stands on it, its forts and town, then the surf; a bar along the foot of the screen shows how far it's got (`Land.made`).
 * **Islands begin all beach**; the player's Shore slider puts the rock on them. A slider for what's ashore never moves an island.
 * The map runs on past its east and west edges as if in a looking-glass: it saves time and memory over making more coast.
 * Water's marks go behind whatever stands, and never on land.
-* A town is only for the look of it: no side holds it, nobody fights in it, and nothing in it is damaged.
+* A town is scenery: no side holds it, nobody fights in it, and nothing in it is damaged. But its houses and walls stop shot from low guns, and not from guns on raised ground.
 
 **Dropped**
 
@@ -489,11 +497,9 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **More maps:** a strait, a coast in another climate, and maps in other climates, temperate or Arctic. A climate would be a map's own, unless
   the owner wants it as a choice beside the map: ask.
 * Fixed things such as a wreck or a beacon.
-* **Ports with towns**, each in a style of its own (Ottoman, Italian, Spanish...), which the owner wants later. This guide isn't enough for one yet. A port needs a coast
-  first, then a part here on towns: quays and moles, how a town is laid out, a kit of buildings for each style, and where the fleets lie. Towns are
+* **Towns in other styles** (Ottoman, Italian, Spanish...), which the owner wants later. How one is made is in `GUIDES/port-types.md`; Tripoli's is built. Towns are
   scenery and their defences are forces (above), so a style is a new look and no rule changes for it. Only the quays and moles are new to a hull: a
-  straight wall with deep water beside it. The map should leave low, open ground where a fort could stand. Still to ask: whether houses stop
-  shot, as the jungle does (the suggestion, or ships would fire through a town).
+  straight wall with deep water beside it. The map should leave low, open ground where a fort could stand.
 * The computer using shoals against a deeper enemy.
 * Kedging, tides, a wind shadow under high land.
 
