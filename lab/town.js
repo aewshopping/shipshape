@@ -1,6 +1,6 @@
 // A sample of Tripoli's town, castle and mole, laid where the plate of 1764 has them (js/ports.js): for the owner to pass before any of it goes in the
 // game (GUIDES/map-types.md, step 4), so no rule knows of it. No picture is stored: every house is worked out. `paintTown` paints it a strip at a
-// time from the northern edge down; run as a worker, this is told 'day' or 'night' and sends each strip as it's done. lab/town.html shows it.
+// time from the northern edge down; run as a worker, this is told `{ when: 'day' or 'night', part, of }` and sends each strip of its share as it's done. lab/town.html shows it.
 import { ART_UNIT as U, hash } from '../js/pixels.js';
 import { RAMPS, SHADE, relight } from '../js/palette.js';
 import { PORTS, placed } from '../js/ports.js';
@@ -18,14 +18,19 @@ const TURN = 0.62, C = Math.cos(TURN), S = Math.sin(TURN); // the lie of its lan
 function inside(pts, x, y) {
   let near = Infinity, along = 0, run = 0, is = false;
   for (let k = 0; k < pts.length; k++) {
-    const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % pts.length], ex = bx - ax, ey = by - ay, l = Math.hypot(ex, ey);
-    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (l * l))), d = Math.hypot(x - ax - ex * t, y - ay - ey * t);
+    const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % pts.length], ex = bx - ax, ey = by - ay, l = Math.sqrt(ex * ex + ey * ey);
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (l * l))), dx = x - ax - ex * t, dy = y - ay - ey * t, d = dx * dx + dy * dy;
     if (d < near) { near = d; along = run + t * l; }
     run += l;
     if ((ay > y) !== (by > y) && x < ax + (ex * (y - ay)) / ey) is = !is;
   }
+  near = Math.sqrt(near);
   return { d: is ? near : -near, along };
 }
+/** Whether a point lies in the box about a ring, `pad` units beyond it: most of the picture is nowhere near the mole or the castle, and needn't be measured against them. */
+const boxOf = (pts, pad) => [0, 1].flatMap((n) => [Math.min(...pts.map((p) => p[n])) - pad, Math.max(...pts.map((p) => p[n])) + pad]);
+const by = ([x0, x1, y0, y1], x, y) => x > x0 && x < x1 && y > y0 && y < y1;
+const NEAR_MOLE = boxOf(MOLE, 0), NEAR_CASTLE = boxOf(CASTLE, 5), NEAR_TOWN = boxOf(WALLS, 5), TOWERS = CASTLE.filter((_, k) => k % 2 === 0), OUT = { d: -Infinity, along: 0 };
 const corner = (pts, x, y, half) => pts.some(([a, b]) => Math.max(Math.abs(x - a), Math.abs(y - b)) < half);
 const none = { h: 0, m: null };
 /** The top of a wall `d` in from its face: merlons along the outer edge, the walk behind. */
@@ -33,10 +38,10 @@ const wallTop = (h, d, along, m = 'wall') => ({ h: d < 0.8 ? h + (along % 2.2 < 
 
 /** What stands at a point of the world: `{ h, m, tone, k }`, how high, of what, how pale, and which house it is. */
 function standing(x, y) {
-  const mole = inside(MOLE, x, y);
+  const mole = by(NEAR_MOLE, x, y) ? inside(MOLE, x, y) : OUT;
   if (mole.d > 0) return mole.d < 1.1 && x > MOLE[0][0] && mole.along < 100 ? { h: 2.9, m: 'quay', tone: 4 } : { h: 1.7, m: 'quay', tone: 3 };
-  const keep = inside(CASTLE, x, y);
-  if (corner(CASTLE.filter((_, k) => k % 2 === 0), x, y, 4.6)) return wallTop(9.5, 4.6 - Math.max(...CASTLE.map(([a, b]) => Math.max(Math.abs(x - a), Math.abs(y - b))).filter((v) => v < 4.6)), x + y, 'castle');
+  const close = by(NEAR_CASTLE, x, y), keep = close ? inside(CASTLE, x, y) : OUT;
+  if (close && corner(TOWERS, x, y, 4.6)) return wallTop(9.5, 4.6 - Math.max(...CASTLE.map(([a, b]) => Math.max(Math.abs(x - a), Math.abs(y - b))).filter((v) => v < 4.6)), x + y, 'castle');
   if (keep.d > 0) {
     if (keep.d < 4) return wallTop(8, keep.d, keep.along, 'castle');
     // Within, the Pasha's house against the west wall about a court of its own, a domed chapel to it, a barrack along the south, and an open yard with palms.
@@ -50,6 +55,7 @@ function standing(x, y) {
     for (const [a, b] of [[4, 6], [9, 9], [12, 4], [-6.6, -11.4]]) { const d = Math.hypot(u - a, v - b); if (d < 1.6) return { h: 3 + (1.6 - d), m: 'leaves', tone: 2 + (hash(Math.floor(x * U), Math.floor(y * U), 5) > 0.5 ? 1 : 0) }; }
     return { h: 0.8, m: 'yard', tone: 3 };
   }
+  if (!by(NEAR_TOWN, x, y)) return none;
   const town = inside(WALLS, x, y);
   if (corner(WALLS, x, y, 4)) return wallTop(7.2, 4 - Math.max(...WALLS.map(([a, b]) => Math.max(Math.abs(x - a), Math.abs(y - b))).filter((v) => v < 4)), x + y);
   if (town.d <= 0) return none;
@@ -121,11 +127,15 @@ function footing(i, j, row) {
 /** One strip of the picture, rows `a` to `b`: the town's pixels, and those of its shadow on the ground outside. `row(j)` gives a row of what stands there. */
 function strip(a, b, row) {
   const im = new Uint8ClampedArray(W * (b - a) * 4), un = new Uint8ClampedArray(W * (b - a) * 4), shade = rgb(SHADE), dark = shade.map((v) => v / 255);
+  const tops = []; // (how high it stands, row by row, for all the rows a shadow may come from, and the highest of them all)
+  let top = 0;
+  for (let j = Math.max(0, a - UP); j < b + DOWN; j++) { tops[j] = row(j).high; for (const h of tops[j]) if (h > top) top = h; }
   const shaded = (i, j, up) => {
     for (let t = 1; t < UP; t++) {
       const p = Math.round(i + SX * t), q = Math.round(j + SY * t);
-      if (p < 0 || q < 0) return false;
-      if (row(q).high[p] > up + t / (CAST * U) + 0.15) return true;
+      const over = up + t / (CAST * U) + 0.15;
+      if (p < 0 || q < 0 || over > top) return false;
+      if (tops[q][p] > over) return true;
     }
     return false;
   };
@@ -148,7 +158,7 @@ function strip(a, b, row) {
       if (p.m === 'dome' || p.m === 'tiles') tone += Math.max(-2.4, Math.min(1, ((j > 1 && i > 0 ? row(j - 2).high[i - 1] : p.h) - (i < W - 1 ? row(j + 2).high[i + 1] : p.h)) * 1.5)) - (p.m === 'dome' ? 0.6 : 0);
       else if (p.m === 'lane' || p.m === 'yard' || p.m === 'quay') tone += hash(i, j, 8) > 0.94 ? -1 : 0;
       if (p.m === 'quay' && p.h < 2 && (j % 7 === 0 || (i + (Math.floor(j / 7) % 2) * 5) % 11 === 0)) tone -= 0.6;
-      put(i, j - up, ramp, tone, shaded(i, j, p.h));
+      put(i, j - up, ramp, tone, j - up < b && shaded(i, j, p.h));
       // Its face to the south, down to whatever stands before it.
       const low = Math.round(next.high[i] * ISO * U), tall = up - low;
       for (let t = 1; t < tall; t++) {
@@ -167,8 +177,8 @@ function strip(a, b, row) {
 }
 
 let inks = null;
-/** Paint it all by the light of `when`, handing each strip to `done(from, to, { im, un, walk })`. */
-export function paintTown(when, done, deep = 96) {
+/** Paint it all by the light of `when`, handing each strip to `done(from, to, { im, un, walk })`; or only the `part`th share of it, `of` so many, as each stands by itself. */
+export function paintTown(when, done, part = 0, of = 1, deep = 96) {
   relight(when);
   inks = Object.fromEntries(Object.entries(RAMPS).map(([k, r]) => [k, r.map(rgb)]));
   const kept = new Map();
@@ -181,13 +191,14 @@ export function paintTown(when, done, deep = 96) {
     }
     return r;
   };
-  for (let a = 0; a < H; a += deep) {
-    const b = Math.min(H, a + deep), part = strip(a, b, row);
-    done(a, b, part);
+  const strips = Math.ceil(H / deep);
+  for (let k = Math.floor((strips * part) / of); k < Math.floor((strips * (part + 1)) / of); k++) {
+    const a = k * deep, b = Math.min(H, a + deep);
+    done(a, b, strip(a, b, row));
     for (const j of kept.keys()) if (j < b - UP - 2) kept.delete(j);
   }
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  self.onmessage = ({ data }) => paintTown(data, (from, to, part) => self.postMessage({ when: data, from, to, ...part }, [part.im.buffer, part.un.buffer, part.walk.buffer]));
+  self.onmessage = ({ data: { when, part, of } }) => paintTown(when, (from, to, it) => self.postMessage({ when, from, to, ...it }, [it.im.buffer, it.un.buffer, it.walk.buffer]), part, of);
 }
