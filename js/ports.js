@@ -24,7 +24,7 @@ const CLEAR = 88;    // units to seaward of its outermost bank that a port is ch
  * half its length and breadth, and the degrees it's turned); `banks` what lies under water, each a ring with its depth (`DRAUGHT`: 0.04 floats
  * a gunboat, 0.1 a brig, 0.18 anything), the deepest first; `awash` and `skerries` single rocks; `palms` clumps of trees, with how many.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, `moorings` where its ships ride at
- * anchor and `traders` where any neutrals do; and `enter` the side of the map an attacker comes in by, with how far in from it his zone begins (`off`), how far along
+ * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from (only `lab/port-check.mjs` asks); and `enter` the side of the map an attacker comes in by, with how far in from it his zone begins (`off`), how far along
  * it the zone's middle lies, and its length, units.
  */
 export const PORTS = {
@@ -65,6 +65,7 @@ export const PORTS = {
     posts: [[322, 407, -40], [800, 554, -135], [326, 561, 0], [222, 446, -90]],
     moorings: [[430, 440, -60], [515, 470, -80], [470, 520, -60], [560, 430, -60], [590, 500, -90], [430, 560, -45], [520, 560, -90], [640, 360, -45]],
     traders: [[390, 530, 80], [560, 590, 20], [600, 560, 200], [470, 600, 100]],
+    road: [500, 520],
     enter: { side: 'north', off: 160, along: 60, width: 420 },
   },
 };
