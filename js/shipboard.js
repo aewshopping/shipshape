@@ -2287,6 +2287,21 @@ export class Shipboard {
     return this.#clampToHull(x, side * (this.plan.halfWidth(x) - 0.9));
   }
 
+  /** What she'll want replaced after a battle, by number: the guns she can't use, wherever they are, and the masts shot away, jury rigged or not. */
+  get hurts() {
+    return { guns: this.guns.filter((g) => !g.working).map((g) => g.id), masts: this.masts.filter((m) => !m.up || m.jury).map((m) => m.id) };
+  }
+
+  /** Begin a battle with what the last one did (`hurts`) not made good: those guns gone from her deck, and jury rigs for those masts. */
+  comeHurt({ guns, masts }) {
+    for (const g of this.guns) {
+      if (!guns.includes(g.id)) continue;
+      Object.assign(g, { working: false, over: true });
+      this.overboard++;
+    }
+    for (const m of this.masts) if (masts.includes(m.id)) Object.assign(m, { jury: true, raising: 1 });
+  }
+
   /**
    * A swabber's axe at fallen mast `m`, `work` seconds of a whole man's; cut
    * through, the wreck goes over the side, and its weight with it.

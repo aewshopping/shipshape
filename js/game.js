@@ -515,11 +515,23 @@ export class Game {
   #voyage() {
     this.scene.show(false);
     this.campaign ??= new Campaign();
+    // Time goes by with no battle, and the page shows how things stand after it.
+    const pass = (what) => {
+      what(this.campaign);
+      this.#keepCampaign();
+      this.#voyage();
+    };
     showCampaign(this.ui.overlay, this.campaign, {
       onSail: () => this.#fillScreen(),
       onFleet: () => this.#fleetPage(null),
       // Come to a place, he says which of his ships go into the battle there, if there's more than one.
-      onFight: (place) => (this.campaign.fleet.length > 1 ? this.#fleetPage(place) : this.#engage(place)),
+      onFight: (place) => {
+        if (!battleAt(place, this.campaign).ships.enemy.length) pass((c) => c.arrive(place));
+        else if (this.campaign.fleet.length > 1) this.#fleetPage(place);
+        else this.#engage(place);
+      },
+      onRepair: () => pass((c) => c.repair()),
+      onWait: () => pass((c) => c.wait()),
       onAnew: () => {
         this.campaign = new Campaign();
         this.#keepCampaign();
@@ -564,7 +576,9 @@ export class Game {
     this.campaign.settle(this.bout.place, {
       outcome: this.bout.ended, men,
       lost: this.ships.filter((s) => own(s) && !kept.includes(s)).map((s) => s.name),
-      taken: kept.filter((s) => !own(s)).map((s) => ({ ...s.design, name: s.name, french: s.origin === 'enemy' })),
+      hurts: Object.fromEntries(kept.filter(own).map((s) => [s.name, s.board.hurts])),
+      taken: kept.filter((s) => !own(s)).map((s) => ({ ...s.design, name: s.name, hurt: s.board.hurts, french: s.origin === 'enemy' })),
+      beat: this.ships.filter((s) => s.origin === 'enemy' && !s.escaped && (s.sinking || s.exploded || s.struck || kept.includes(s))).map((s) => s.name),
     });
     this.#keepCampaign();
   }
@@ -920,6 +934,7 @@ export class Game {
         name: chosen.name ?? nameFor(team, k, chosen.hull), team, ...shipOptions(fit(designOf(chosen.hull, chosen))), heading: 0, idBase: berth * 200, x: 0, y: 0,
       });
       ship.design = chosen;
+      if (chosen.hurt) ship.comeHurt(chosen.hurt); // (a campaign's ship, not repaired since her last battle)
       if (team === 'player' && this.terms.men?.[k]) signOn(ship, this.terms.men[k]);
       return ship;
     };

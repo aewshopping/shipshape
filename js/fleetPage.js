@@ -60,7 +60,10 @@ export function showFleet(root, campaign, place, { onChange, onFight, onBack }) 
       stay.disabled = !!ship.hands && sailing.length === 1;
       sail.disabled = !ship.hands && !!short;
       row.classList.toggle('stays', !ship.hands);
-      row.querySelector('.hint').textContent = !ship.hands && short ? `${plural(short, 'sailor')} short` : `${gunsOf(ship) || 'No'} guns, full crew ${fullHands(ship)}`;
+      const hint = row.querySelector('.hint'), { guns = [], masts = [] } = ship.hurt ?? {}, all = gunsOf(ship);
+      hint.textContent = !ship.hands && short ? `${plural(short, 'sailor')} short` : ship.hurt ? `${guns.length ? `${all - guns.length} of ` : ''}${plural(all, 'gun')}, crew ${fullHands(ship)}` : `${all ? plural(all, 'gun') : 'No guns'}, full crew ${fullHands(ship)}`;
+      if (masts.length) hint.append(document.createElement('br'), `${plural(masts.length, 'mast')} lost`);
+      hint.classList.toggle('hurt', !!ship.hurt);
       row.querySelector('output').textContent = String(ship.hands);
       less.disabled = !ship.hands || ship.hands <= leastHands(ship);
       more.disabled = !ship.hands || ship.hands >= mostHands(ship) || !ashore;
@@ -72,7 +75,9 @@ export function showFleet(root, campaign, place, { onChange, onFight, onBack }) 
   const paint = (k = 0) => {
     if (k >= rows.length) return;
     const ship = campaign.fleet[k];
-    paintShipOn(rows[k].querySelector('canvas'), new Ship({ name: ship.name, team: 'player', x: 0, y: 0, heading: 0, ...shipOptions(fit(designOf(ship.hull, { ...ship, crew: ship.hands || leastHands(ship) }))) }));
+    const shown = new Ship({ name: ship.name, team: 'player', x: 0, y: 0, heading: 0, ...shipOptions(fit(designOf(ship.hull, { ...ship, crew: ship.hands || leastHands(ship) }))) });
+    if (ship.hurt) shown.comeHurt(ship.hurt);
+    paintShipOn(rows[k].querySelector('canvas'), shown);
     timer = setTimeout(paint, 0, k + 1);
   };
   timer = setTimeout(paint, 30);

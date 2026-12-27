@@ -205,6 +205,12 @@ export class Ship {
     this.stats = lightened(this.built, this.board.guns.filter((g) => g.over), this.board.masts.filter((m) => m.cut));
   }
 
+  /** Begin a battle with the last one's damage still in her (`Shipboard.comeHurt`), and trim her for the guns she hasn't got. */
+  comeHurt(hurts) {
+    this.board.comeHurt(hurts);
+    this.#lighten();
+  }
+
   /** How many hands she sailed with. */
   get complement() {
     return this.board.complement;

@@ -115,13 +115,17 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 **Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
 
-The Armament has beaten Nelson at the Nile, taken him to Toulon, and is making for Gibraltar. You get the news on a beach in
-Cyprus, with a rowing boat and five men. The Armament is far too strong for you: keep ahead of it, build a fleet from the ships you
-take on the way, hold Gibraltar against it, and then sail for Toulon to free Nelson.
+The Armament has beaten Nelson at the Nile, taken him to Toulon, and is sailing for Gibraltar. You get the news on a beach in
+Cyprus, alone, with a rowing boat. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
+from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
 Drag the map to look about; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
 the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
 
+* **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament takes two turns to a place, along the red
+  line, and is at Gibraltar in fourteen; you can be there in seven.
+* **Repair.** Guns and masts lost in a battle stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
+  the fleet, and takes a turn. Or sail on as you are.
 * **Ships.** Every ship you hold when a battle is won is yours to keep, and is made good before the next. Begin with neutrals: the
   first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
 * **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over, by Nelson's men, held
@@ -129,12 +133,14 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
   the wounded keep their wooden legs.
 * **Fleet.** Before each battle, once you have more than one ship, you choose which of them sail and how many hands go in each. **Share out**
   does it for you. Whoever stays behind is safe, whatever comes of the battle.
-* **The Armament** begins three places behind you. Lose a battle, or abandon one, and it gains a place; with none left you're caught, and
-  the campaign is lost. A battle is lost when you've no ship left in it: all that sailed are gone, but you may fight there again or go
-  another way. Get ships clear off the edge of the map instead, and you keep those and sail on.
+* **Meeting the Armament.** If it comes to a place while you're there, you must fight it: three ships of the line, two frigates and a brig,
+  far too much for most fleets at sea. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
+* **Losing a battle** loses you every ship that sailed, but not those that stayed. You may fight there again or go another way. Get ships clear off the edge of the
+  map instead, and you keep those and sail on. Abandon a battle and you lose only the turn.
 * **The way** is yours to choose, but always west, and always through Malta.
-* **Gibraltar** is where you turn and fight. Its batteries are yours for that battle: one, and another for each place the Armament is
-  still behind. **Toulon**, with its own batteries, is the last battle of all. Lose either and you may try again with the fleet you had.
+* **Gibraltar** is where the Armament is best met: its four batteries fight beside your fleet. Come early and there's no battle till it does; **Wait**
+  passes the time, and your fleet is repaired meanwhile. **Toulon**, with its own batteries, is the last battle of all, open once the Armament is beaten, wherever that was.
+  Lose at either and you may try again with the fleet you had.
 * The land about a battle is what the map shows there, on the same sides.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 

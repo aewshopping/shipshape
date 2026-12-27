@@ -4,7 +4,7 @@
 //
 // The sun stands in the upper left, as it does over a battle, so everything is lit there and shaded to the lower right. It's always day here.
 
-import { ACROSS, DOWN, LAST, PLACES, TILES, WAYS, curveOf } from './campaign.js';
+import { ACROSS, DOWN, LAST, MARCH, MARCHES, PLACES, ROCK, TILES, WAYS, curveOf } from './campaign.js';
 import { HULLS } from './config.js';
 import { DAY, SHADE, word } from './palette.js';
 import { canvasOf, hash, retire } from './pixels.js';
@@ -593,9 +593,9 @@ function field(e, x, y, crops) {
 
 /**
  * Everything that keeps still, on a canvas `WIDTH` by `HEIGHT`: the sea shelving up to the land, the ground a tile at a
- * time, and all that stands on it, its colour going inland as `how` says (`FADES`). About half a second on a desktop.
+ * time, and all that stands on it, its colour going inland (`FADE`). About half a second on a desktop.
  */
-export function paintSea(how = FADE) {
+export function paintSea() {
   const e = new Easel(W, H), { px } = e;
   const mask = new Uint8Array(W * H);
   for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k++) mask[k] = ashore(x, y) ? 1 : 0;
@@ -641,45 +641,28 @@ export function paintSea(how = FADE) {
   for (let j = 0; j < DOWN; j++) for (let i = 0; i < ACROSS; i++) if (land(i, j) && !taken.has(j * ACROSS + i)) furnish(e, i, j);
   for (const [kind, i, j, { port, size } = {}] of SEEN) if (port) harbour(e, i, j, port, ...(kind !== 'city' ? [15, 13] : size > 2 ? [17, 12] : []));
   for (const [kind, i, j, { style, size } = {}] of [...SEEN].sort((p, q) => p[2] - q[2])) SIGHTS[kind](e, i * TILE + 12, j * TILE + 15, style, size);
-  fade(px, mask, far, how);
+  fade(px, mask, far);
   return canvasOf(px, W, H);
 }
 
 /**
- * The ways the land may lose its colour inland, as a chart's does that's made for sailors: `ink`, what a pixel of land comes to, red,
- * green and blue, by how bright it is (0 to 1); `reach`, where it begins to go and where it's all gone, in tiles from the sea; and `steps`, if
- * it goes by a few plain bands rather than gently. The owner is to choose: `lab/campaign-map.html` shows them all.
+ * The land loses its colour inland, as a chart's does that's made for sailors, till it's nearly bare paper with the ghost of what's there (the
+ * owner's choice, of seven): `ink`, what a pixel of land comes to, red, green and blue, by how bright it is (0 to 1); `reach`, where it
+ * begins to go and where it's all gone, in tiles from the sea; and `steps`, the shades it goes by.
  */
-export const FADES = {
-  none: null,
-  /** The brown of an old chart's paper. */
-  parchment: { ink: mix([128, 94, 62], [255, 240, 210]), reach: [0.7, 3.2] },
-  /** The same by three plain bands, each with an edge to be seen, as an atlas colours heights. */
-  bands: { ink: mix([128, 94, 62], [255, 240, 210]), reach: [0.4, 3.4], steps: 3 },
-  /** Nearly nothing: bare paper, with the ghost of what's there. */
-  blank: { ink: mix([196, 172, 134], [248, 236, 208]), reach: [0.7, 3.2] },
-  /** The blue-grey of far hills. */
-  slate: { ink: mix([62, 78, 104], [222, 232, 240]), reach: [0.7, 3.2] },
-  /** Grey, as if the colour had run out. */
-  grey: { ink: mix([70, 68, 66], [236, 234, 228]), reach: [0.7, 3.2] },
-  /** Sea ink: the whole land in the blues of the water about it. */
-  ink: { ink: mix([18, 58, 104], [214, 236, 246]), reach: [0.7, 3.2] },
-};
-/** Which of them the chart is painted in. */
-export const FADE = 'parchment';
+const FADE = { ink: mix([196, 172, 134], [248, 236, 208]), reach: [0.7, 3.2], steps: 12 };
 
 function mix(dark, light) { return (t) => dark.map((d, i) => d + (light[i] - d) * t); }
 
 /** Take the colour out of the land, the more the further it lies from the sea (`far`, thirds of a pixel). */
-function fade(px, mask, far, how) {
-  if (!FADES[how]) return;
-  const { ink, reach: [from, to], steps = 12 } = FADES[how], done = new Map();
+function fade(px, mask, far) {
+  const { ink, reach: [from, to], steps } = FADE, done = new Map();
   for (let k = 0; k < px.length; k++) {
     if (!mask[k]) continue;
     const t = (far[k] / 3 / TILE - from) / (to - from);
     if (t <= 0) continue;
     const x = k % W, y = (k / W) | 0;
-    const step = Math.min(steps, Math.floor(t * steps + (hash(x, y, 51) - 0.5) * (steps > 6 ? 1 : 0.08) + (steps > 6 ? 0.5 : 0.9)));
+    const step = Math.min(steps, Math.floor(t * steps + hash(x, y, 51)));
     if (step <= 0) continue;
     const c = px[k], key = c * 16 + step;
     let out = done.get(key);
@@ -742,23 +725,21 @@ function paintShip(sails, flag, band, n) {
   return canvasOf(e.px, e.w, e.h);
 }
 
-/** All he has to begin with: a rowing boat, four at the oars and the admiral in her stern, in as many attitudes as a ship has. */
+/** All he has to begin with: a rowing boat, and himself alone in her at the oars, in as many attitudes as a ship has. */
 function paintBoat(n) {
   const e = new Easel(SHIP.w, SHIP.h), y = SHIP.line - 1, pull = [0, 1, 2, 1][n];
   for (let x = 7; x < 28; x++) {
     const rise = x < 10 ? 10 - x : x > 25 ? x - 25 : 0;
     for (let j = 0; j < 5 - (x < 9 || x > 26 ? 2 : 0); j++) e.put(x, y - 3 - rise + j, j === 0 ? col('wood', 5) : j === 1 ? col('blue', 2) : col('wood', j > 3 ? 1 : 3));
   }
-  for (const x of [11, 15, 19]) {
-    e.rect(x + pull, y - 7, 2, 4, col('white', 4));
-    e.put(x + pull, y - 5, col('blue', 1));
-    e.rect(x + pull, y - 9, 2, 2, col('beach', 4));
-    for (let k = 0; k < 6; k++) e.put(x + 1 + pull * 0.4 + k * (0.9 - pull * 0.5), y - 4 + k, col('wood', 4));
-  }
-  e.rect(23, y - 9, 3, 6, col('blue', 1));
-  e.rect(23, y - 11, 2, 2, col('beach', 4));
-  e.rect(22, y - 12, 5, 1, col('ink', 0));
-  e.rect(23, y - 13, 3, 1, col('gold', 2));
+  const x = 15 + pull;
+  e.rect(x, y - 9, 4, 6, col('blue', 1));
+  e.rect(x + 1, y - 9, 1, 5, col('white', 4));
+  e.rect(x, y - 12, 3, 3, col('beach', 4));
+  e.rect(x - 1, y - 13, 6, 1, col('ink', 0));
+  e.rect(x, y - 14, 4, 1, col('gold', 2));
+  e.rect(x - 2, y - 7, 2, 1, col('blue', 2));
+  for (let k = 0; k < 9; k++) e.put(x - 2 + k * (0.9 - pull * 0.6), y - 6 + k * 0.8, col('wood', 5));
   e.rect(27, y - 14, 1, 11, col('wood', 1));
   for (let k = 0; k < 6; k++) { const dip = Math.round(Math.sin((k + n * 2) * 0.8) * 0.8); e.rect(28 + k, y - 14 + dip, 1, 4, col('blue', 2)); e.put(28 + k, y - 12 + dip, col('white', 5)); }
   return canvasOf(e.px, e.w, e.h);
@@ -794,7 +775,7 @@ function drawShip(g, looks, x, y, time, east, smooth) {
 // ------------------------------------------------------------- what moves over it
 
 /** The ways as dots along them, a step apart, and the length of each, in pixels of art. */
-const TRACKS = new Map(WAYS.map((way) => {
+const TRACKS = new Map([...WAYS, MARCHES[0]].map((way) => {
   const pts = curveOf(way).map(([x, y]) => [x * TILE, y * TILE]);
   const run = [0];
   for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -845,7 +826,7 @@ const MILLS = SEEN.filter(([kind]) => kind === 'mill').map(([, x, y]) => [x * TI
 
 /**
  * Draw all that moves, over the painted sea: `campaign` as it stands; `chosen`, the place picked out, if any; `ships`
- * (`paintShips`); `sailing`, the way his fleet is on and how far along it she's got (`way`, `s`), or null; `box`, what of the map is in sight. `time` in seconds.
+ * (`paintShips`); `sailing`, the way his fleet is on, if it's not lying still (`way`), how far along it's got (`s` of `length`) and the `turns` it all takes, or null if no time's going by; `box`, what of the map is in sight. `time` in seconds.
  */
 export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
   g.clearRect(0, 0, W, H);
@@ -895,11 +876,10 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
   }
 
   // The ways: gold for those open to him now, his own track in blue, white for all he might yet come to, and nothing where he can't.
-  const ahead = new Set([campaign.at]);
-  for (const w of WAYS) if (ahead.has(w.from)) ahead.add(w.to); // (they're set down from east to west)
+  const { ahead, ways } = campaign;
   for (const way of WAYS) {
-    const mine = campaign.sailed(way), open = way.from === campaign.at, track = TRACKS.get(way);
-    if (!mine && !ahead.has(way.from)) continue;
+    const mine = campaign.sailed(way), open = ways.includes(way), track = TRACKS.get(way);
+    if (!mine && !(ahead.has(way.from) && (campaign.opens(way) || way.from === ROCK))) continue;
     const picked = open && way.to === chosen, size = open ? 3 : 2, step = open ? 8 : 9;
     const flow = picked ? (time * 14) % step : 0;
     for (let s = 11 + flow; s < track.length - 9; s += step) {
@@ -931,20 +911,34 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
     if (key === LAST && !won) flagAt(g, x + 16, y - 26, 'red', time); // (over the arsenal)
   }
 
-  // The Armament, its flagship and a consort beside her, lying off its place till it's beaten; then his own fleet, over everything.
+  // The Armament, its flagship and a consort beside her, as far along its road as the turns have brought it, with what's left of the road pricked out
+  // in red beside the other ways, till it's beaten; then his own fleet, over everything.
   if (!campaign.beaten) {
-    const [x, y] = spotOf(campaign.armament), east = false;
+    const gone = Math.min(MARCHES.length, (campaign.turn + (sailing ? (sailing.turns * sailing.s) / sailing.length : 0)) / MARCH), leg = Math.floor(gone);
+    for (let k = leg; k < MARCHES.length; k++) {
+      const track = TRACKS.get(MARCHES[k]);
+      for (let s = k === leg ? (gone - leg) * track.length + 6 : 6; s < track.length - 4; s += 9) {
+        const [x, y] = along(track, s).map(Math.round);
+        if (!seen(x, y, 4)) continue;
+        g.fillStyle = DAY.ink[0];
+        g.fillRect(x - 2, y - 6, 5, 4);
+        g.fillStyle = DAY.red[3];
+        g.fillRect(x - 1, y - 5, 3, 2);
+      }
+    }
+    const track = TRACKS.get(MARCHES[Math.min(leg, MARCHES.length - 1)]), s = leg < MARCHES.length ? (gone - leg) * track.length : track.length;
+    const [x, y] = along(track, s), [u] = along(track, Math.min(track.length, s + 14)), [v] = along(track, Math.max(0, s - 14)), east = u > v;
     if (seen(x, y, 60)) {
-      drawShip(g, ships.enemy, x + 27, y - 9, time + 1, east, false);
-      drawShip(g, ships.enemy, x + 13, y - 2, time, east, false);
+      drawShip(g, ships.enemy, x + 27, y - 9, time + 1, east, !!sailing);
+      drawShip(g, ships.enemy, x + 13, y - 2, time, east, !!sailing);
     }
   }
   let [x, y] = spotOf(campaign.at), east = false;
-  if (sailing) {
+  if (sailing?.way) {
     const track = TRACKS.get(sailing.way);
     [x, y] = along(track, sailing.s);
     const [u] = along(track, sailing.s + 14), [v] = along(track, sailing.s - 14);
     east = u > v;
   }
-  drawShip(g, campaign.fleet.every((s) => HULLS[s.hull].open) ? ships.boat : ships.player, x, y + 2, time, east, !!sailing);
+  drawShip(g, campaign.fleet.every((s) => HULLS[s.hull].open) ? ships.boat : ships.player, x, y + 2, time, east, !!sailing?.way);
 }
