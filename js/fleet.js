@@ -634,20 +634,21 @@ const ALONG = {
 };
 
 /**
- * Lay out a battle for a port (`ports.js`). The Kestrel's side attacks it, coming in from the side of the map that lies to seaward; the other
- * holds it, and may lie anywhere in it (`open`), its batteries at their posts to begin with and its ships at anchor (`riding`), as any neutrals are. Gives the zones.
+ * Lay out a battle for a port (`ports.js`). One side attacks it, coming in from the side of the map that lies to seaward; the other
+ * (`chart.holds`, the French unless it says) holds it, and may lie anywhere in it (`open`), its batteries at their posts to begin with and its ships at anchor (`riding`), as any neutrals are. Gives the zones.
  */
-function layHarbour({ player, enemy, neutral }, chart) {
+function layHarbour({ neutral, ...sides }, chart) {
+  const holder = chart.holds ?? 'enemy', comer = holder === 'enemy' ? 'player' : 'enemy', attack = sides[comer];
   const port = PORTS[MAPS[chart.map].port], land = portLand(MAPS[chart.map].port, chart.seed, chart.make), { side, off = 0, along, width } = port.enter;
-  const room = roomFor([player]), taken = off + DEPLOY.offshore + room.depth, left = 2 * MAP.half - taken - DEPLOY.gap;
+  const room = roomFor([attack]), taken = off + DEPLOY.offshore + room.depth, left = 2 * MAP.half - taken - DEPLOY.gap;
   const zones = {
-    player: new Zone(...ALONG[side](along, off + DEPLOY.offshore + room.depth / 2), room.depth, Math.max(width, room.width)),
-    enemy: new Zone(...ALONG[side](0, taken + DEPLOY.gap + left / 2), left, 2 * MAP.half),
+    [comer]: new Zone(...ALONG[side](along, off + DEPLOY.offshore + room.depth / 2), room.depth, Math.max(width, room.width)),
+    [holder]: new Zone(...ALONG[side](0, taken + DEPLOY.gap + left / 2), left, 2 * MAP.half),
   };
-  zones.enemy.facing += Math.PI; // (toward whoever comes in)
-  zones.enemy.open = true;
-  layDefault(player, zones.player);
-  const laid = [...player];
+  zones[holder].facing += Math.PI; // (toward whoever comes in)
+  zones[holder].open = true;
+  layDefault(attack, zones[comer]);
+  const laid = [...attack];
   const lay = (ship, [px, py, degrees]) => {
     const [x, y] = placed(port, px, py);
     const heading = wrapAngle((degrees * Math.PI) / 180), on = ship.fort ? land.fortAt(x, y)?.seat(ship.plan) ?? 0 : 0; // (a battery's walls along the front of the fort it's part of)
@@ -662,18 +663,18 @@ function layHarbour({ player, enemy, neutral }, chart) {
         lay(s, spot);
         s.x += r * 20 * [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7][k];
         s.y += r * 20 * [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7][k];
-        if (fits(s) && zones.enemy.contains(s.x, s.y, s.plan.radius)) break search;
+        if (fits(s) && zones[holder].contains(s.x, s.y, s.plan.radius)) break search;
       }
       laid.push(s);
     }
   };
-  const { ships, forts } = asBuilt(enemy);
+  const { ships, forts } = asBuilt(sides[holder]);
   // Each battery has the first post free whose fort is made for its shape, or else any.
   const pointed = ([, , , fort]) => fort?.shape === 'point', suits = (s) => [true, false].flatMap((yes) => port.posts.filter((p) => (pointed(p) === !!s.plan.splay) === yes));
   for (const s of forts) moor([s], [...suits(s), ...port.moorings]);
   moor(ships, port.moorings);
   moor(neutral, port.traders);
-  if (neutral.length) zones.neutral = zones.enemy;
+  if (neutral.length) zones.neutral = zones[holder];
   return zones;
 }
 
@@ -693,10 +694,13 @@ function roomFor(squadrons) {
   return { depth, width };
 }
 
-/** What the side holding the land of `chart` fights with, of the `designs` it chose: in a port its ships, and always the port's own batteries after them, never any other. */
-export function garrisoned(designs, chart) {
+/**
+ * What `team` fights with on the land of `chart`, of the `designs` it chose. In a port neither side brings a battery, and the one that holds it (`chart.holds`, the
+ * French unless it says) always has the port's own after its ships.
+ */
+export function garrisoned(designs, chart, team) {
   if (!MAPS[chart?.map]?.port) return designs;
-  return [...designs.filter((d) => !HULLS[d.hull]?.fort), ...garrisonOf(chart.map)];
+  return [...designs.filter((d) => !HULLS[d.hull]?.fort), ...(team === (chart.holds ?? 'enemy') ? garrisonOf(chart.map) : [])];
 }
 
 /** A squadron parted into its `ships` and its `forts`, which lie apart as they're first laid: a battery keeps no line. */

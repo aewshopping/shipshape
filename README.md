@@ -52,7 +52,8 @@ Controls work with touch, mouse or pen.
   colour), at any heading. On the Shoals map there's nearly always a shoal between the zones, and there may be some in
   them, where no ship can be placed that would lie aground. Neither side sees where the other has placed his until the
   battle begins: against the computer, it deploys before you do; two players each deploy behind the handover screen.
-  Against a port you come in from the sea, in a zone along one side of the map; its defenders' ships may lie anywhere in it, and their batteries, which stay at their posts, are shown to you.
+  At a port the side attacking comes in from the sea, from a zone along one side of the map; the defenders' ships may
+  lie anywhere else, and their batteries, which stay at their posts, are shown to both.
   With more than one ship a side, they start in line ahead. A fleet formed while deploying falls into line astern of
   its flagship at once, the whole line moved to fit in your zone if it must, all at one speed.
 * **Plan.** Drag the gold ring (round the ghost ship) to where your ship will be at the end of the turn. It snaps to
@@ -177,8 +178,9 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   battle, clear of where the fleets deploy and with open water between them (each with a reef and shallows, a beach, palms and
   jungle, and the bigger ones granite heights; **Change the map** makes it a single island, or more of them), **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
   escape that way), **Deep sea**, nothing but water, or **Tripoli**, the
-  real harbour from a plan of 1764, always the same: a white town under a red castle, a reef to seaward, shoals within, and a mole. The French hold it, and always have its six batteries:
-  you choose only the ships they have besides, or none. The map is made from its **chart**, a number
+  real harbour from a plan of 1764, always the same: a white town under a red castle, a reef to seaward, shoals within, and a mole. **Port held by** says
+  whether the French or the British defend it, and the other side attacks. Its six batteries always go with it, so the
+  defenders choose only the ships they have besides, or none. The map is made from its **chart**, a number
   shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing
   the fleets meet on), and, with a wind, the same wind. A new chart is drawn for each battle; type a number (the report names
   each battle's) to fight on it again, whichever map it's of, or tap the die for another. See **The island** below.

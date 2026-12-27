@@ -53,11 +53,11 @@ export const listing = (act, label, before, next, answers = []) => `
 /**
  * Lay the shipyard out in `root`: `ships` each side's designs, one a ship (changed in place, and as many as the side
  * brings, 1 to `most`; of neutrals, none to `most`), `nameFor(team, k, hull)` what the ship in each place is called, `wind()` whether the
- * battle has one, and `forts()` how many batteries the French hold the port with, if it's fought in one (0 if not): they're theirs besides these ships, which may then be none, and no other can be chosen. `show(team)` opens it, at a side's squadron if one is named; `close()` as the page goes.
+ * battle has one, and `port()` who holds the port it's fought in, `{ holds, forts }`, with how many batteries (null if it isn't one): they're theirs besides these ships, which may then be none, and neither side can choose another. `show(team)` opens it, at a side's squadron if one is named; `close()` as the page goes.
  */
-export function shipyard(root, { ships, nameFor, most, wind, forts }) {
-  const holds = (side) => side === 'enemy' && forts() > 0;
-  const hullsFor = (side) => (side === 'neutral' ? HULL_ORDER.filter((h) => HULLS[h].civilian) : holds(side) ? HULL_ORDER.filter((h) => !HULLS[h].fort) : HULL_ORDER);
+export function shipyard(root, { ships, nameFor, most, wind, port }) {
+  const holds = (side) => side === port()?.holds;
+  const hullsFor = (side) => (side === 'neutral' ? HULL_ORDER.filter((h) => HULLS[h].civilian) : port() ? HULL_ORDER.filter((h) => !HULLS[h].fort) : HULL_ORDER);
   const least = (side) => (side === 'neutral' || holds(side) ? 0 : 1);
   let team = 'player';
   const place = { player: 0, enemy: 0, neutral: 0 }; // the ship on show in each squadron
@@ -136,8 +136,8 @@ export function shipyard(root, { ships, nameFor, most, wind, forts }) {
     $('[data-act="fewer"]').disabled = list.length <= least(team);
     $('[data-act="more"]').disabled = list.length >= most;
     root.classList.toggle('none', !list.length);
-    $('.pick-none').textContent = team === 'neutral' ? 'No neutral ships. Tap + for civilians sailed by the computer: they never fight, and join the first side to board them.' : 'No French ships: the batteries hold the port alone. Tap + to add one.';
-    $('.pick-forts').textContent = forts() ? `The French also have the port’s ${forts()} batteries.` : ''; // (whichever side's on show, so nothing shifts between them)
+    $('.pick-none').textContent = team === 'neutral' ? 'No neutral ships. Tap + for civilians sailed by the computer: they never fight, and join the first side to board them.' : `No ${SIDE_NAMES[team]} ships: the batteries hold the port alone. Tap + to add one.`;
+    $('.pick-forts').textContent = port() ? `The ${SIDE_NAMES[port().holds]} also have the port’s ${port().forts} batteries.` : ''; // (whichever side's on show, so nothing shifts between them)
     if (list.length) showShip();
   }
 

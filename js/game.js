@@ -79,7 +79,7 @@ const CAMPAIGN_KEY = 'shipshape.campaign';
 // The admirals' names: a British one for the Kestrel's side, French ones for the Black Gannet's.
 const DEFAULT_SETTINGS = {
   mode: 'one',
-  names: { player: 'Admiral Ashby', enemy: 'Amiral Duchesne', computer: 'Amiral Bouillabaisse' }, weather: 'day', wind: false, terrain: 'shoals',
+  names: { player: 'Admiral Ashby', enemy: 'Amiral Duchesne', computer: 'Amiral Bouillabaisse' }, weather: 'day', wind: false, terrain: 'shoals', holds: 'enemy',
   maps: {}, chart: { code: null, kept: false },
   get ships() { return frigates(); },
 };
@@ -158,6 +158,7 @@ function loadSettings() {
   const chart = isSeed(saved.chart?.code) ? { code: saved.chart.code, kept: saved.chart.kept === true } : { code: rollChart(), kept: false };
   // Designs chosen before, a squadron of 1 to SQUADRON_MAX a side; else frigates, with the hands the old crew
   // setting gave every ship, if there was one.
+  const holds = saved.holds === 'player' ? 'player' : DEFAULT_SETTINGS.holds, holding = (team) => !!MAPS[terrain]?.port && team === holds;
   const squadron = (list, none = false) => {
     if (none && Array.isArray(list) && !list.length) return []; // (a port's batteries may hold it alone)
     const kept = Array.isArray(list) ? list.slice(0, fleet ?? SQUADRON_MAX).map(savedDesign) : [];
@@ -166,10 +167,10 @@ function loadSettings() {
   // The neutrals about the battle: none unless chosen, and no ships of war.
   const neutrals = (list) => (Array.isArray(list) ? list.slice(0, SQUADRON_MAX).map(savedDesign).filter((d) => HULLS[d.hull].civilian) : []);
   const ships = saved.ships && typeof saved.ships === 'object'
-    ? { player: squadron(saved.ships.player), enemy: squadron(saved.ships.enemy, !!MAPS[terrain]?.port), neutral: neutrals(saved.ships.neutral) }
+    ? { player: squadron(saved.ships.player, holding('player')), enemy: squadron(saved.ships.enemy, holding('enemy')), neutral: neutrals(saved.ships.neutral) }
     : frigates(Number(saved.crew), fleet ?? 1);
   const mode = saved.mode === 'two' ? 'two' : DEFAULT_SETTINGS.mode;
-  return { mode, names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, maps, chart, ships };
+  return { mode, names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, maps, holds, chart, ships };
 }
 
 /** The campaign left off at the last visit, or null. */
@@ -624,9 +625,9 @@ export class Game {
   /** The muster page, for a battle of the player's own making: one player or two, what they fight with, and where. */
   #muster() {
     this.scene.show(false);
-    const { mode, names, weather, wind, terrain, maps, chart, ships } = this.settings;
+    const { mode, names, weather, wind, terrain, maps, holds, chart, ships } = this.settings;
     this.ui.showMuster(
-      { mode, names, weather, wind, terrain, maps, chart, ships: structuredClone(ships), roll: rollChart, nameFor, most: SQUADRON_MAX, nameMax: NAME_MAX },
+      { mode, names, weather, wind, terrain, maps, holds, chart, ships: structuredClone(ships), roll: rollChart, nameFor, most: SQUADRON_MAX, nameMax: NAME_MAX },
       (chosen) => {
         this.#fillScreen();
         this.#keepMuster(chosen);
@@ -650,10 +651,10 @@ export class Game {
   }
 
   /** Keep what was chosen on the muster page, and remember it for next time. */
-  #keepMuster({ mode, names, weather, wind, terrain, maps, chart, ships }) {
+  #keepMuster({ mode, names, weather, wind, terrain, maps, holds, chart, ships }) {
     const tidy = (key) => names[key].trim().slice(0, NAME_MAX) || DEFAULT_SETTINGS.names[key];
     const next = { ...this.settings, mode, names: { player: tidy('player'), enemy: tidy('enemy'), computer: tidy('computer') }, weather, wind, ships,
-      terrain: TERRAINS.includes(terrain) ? terrain : DEFAULT_SETTINGS.terrain, maps: checkMaps(maps),
+      terrain: TERRAINS.includes(terrain) ? terrain : DEFAULT_SETTINGS.terrain, maps: checkMaps(maps), holds,
       chart: isSeed(chart?.code) ? { code: chart.code, kept: !!chart.kept } : { code: rollChart(), kept: false } };
     // A fresh pair of admirals starts a fresh score.
     if (next.names.player !== this.settings.names.player || next.names.enemy !== this.settings.names.enemy) this.score = { player: 0, enemy: 0 };
@@ -942,7 +943,7 @@ export class Game {
     };
     const squadrons = {};
     for (const team of ['player', 'enemy']) {
-      const chosen = (this.terms.ships?.[team] ?? []).slice(0, SQUADRON_MAX), designs = team === 'enemy' ? garrisoned(chosen, this.chart) : chosen; // (a port's batteries are over and above them)
+      const chosen = (this.terms.ships?.[team] ?? []).slice(0, SQUADRON_MAX), designs = garrisoned(chosen, this.chart, team); // (a port's batteries are over and above them)
       squadrons[team] = (designs.length ? designs : [designOf('frigate')]).map((chosen, k) => fitOut(chosen, team, k, k));
       // The admiral sails in the first ship his side chose, and commands her himself.
       const flag = squadrons[team][0].board.captain;
@@ -951,7 +952,7 @@ export class Game {
     }
     // Neutrals, if the settings call for any, lie in a zone of their own to one side of the field. (Their men are numbered
     // after both squadrons', as they may sign on with either.)
-    const neutrals = (this.terms.ships?.neutral ?? []).slice(0, SQUADRON_MAX).map((chosen, k) => fitOut(chosen, 'neutral', k, Math.max(SQUADRON_MAX, squadrons.enemy.length) + k));
+    const neutrals = (this.terms.ships?.neutral ?? []).slice(0, SQUADRON_MAX).map((chosen, k) => fitOut(chosen, 'neutral', k, Math.max(SQUADRON_MAX, squadrons.player.length, squadrons.enemy.length) + k));
     const field = layField({ ...squadrons, neutral: neutrals }, this.chart);
     this.placing = field.placing;
     this.zones = field.zones;
@@ -1014,9 +1015,9 @@ export class Game {
     // The land's chart, if the settings call for one: the code chosen, then a fresh one ready for the next battle
     // unless the player keeps this; the kind of land it's read as goes with it.
     this.chart = null;
-    const { terrain: map, maps, chart: { code, kept } } = this.terms;
+    const { terrain: map, maps, holds = 'enemy', chart: { code, kept } } = this.terms; // (`holds`: whose a port is; the French's in the campaign)
     if (map !== 'deep' || maps.deep) {
-      this.chart = { map, make: maps[map] ?? asMade(map), seed: isSeed(code) ? code : rollChart() };
+      this.chart = { map, make: maps[map] ?? asMade(map), seed: isSeed(code) ? code : rollChart(), holds };
       if (!kept) this.#saveSettings({ ...this.settings, chart: { code: rollChart(), kept: false } });
     }
     this.#setupBattle(); // with the crews and in the light the settings call for

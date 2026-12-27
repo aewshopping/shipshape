@@ -38,7 +38,7 @@ A **port** (`ports.js`, a map with a `port` in `MAPS`) is a real harbour, the sa
 Ask the owner for whatever the request leaves out, with a suggestion for each, and few at a time:
 
 * **Which plate**, and how much of the country round it is wanted. Show the trace laid over the plate.
-* **Who holds it.** So far the player always attacks. If he's to defend it (Gibraltar), that's new work: section 8.
+* **Who holds it.** In a custom battle, either side, as the player chooses; in the campaign the French, so far (section 8).
 * **How many batteries, where, and how strong.** Bring the figures from `port-check`, not a guess.
 * **Whether any way in is to be left open.** The owner wants none by oversight; one may be `left` on purpose.
 * **The town's style, and one great thing to know it by.** Two styles drawn close up, side by side, settled Tripoli's at once.
@@ -228,7 +228,8 @@ Nothing here is hard, but none of it will tell you it's missing:
 * **There's one style, and it's built in.** `townArt.js` takes `townOf` straight from `barbary.js`, which uses `STYLES.bright`. A port of another country needs a way to say which style it wants, in its `town`, and the painter to go by it, in the workers too. `Crowd`'s people are Barbary's as well.
 * **A town must have everything Tripoli's has.** `portRecipe` and `Town` expect `walls`, `castle`, `mole`, `seawall`, `quays`, `yard`, `streets`, `market`, `mosques`, `gates` and `roads`, and fail without one. Make them optional as a port needs it. A port with no `town` at all is allowed.
 * **Every post needs a fort with a `way`**, or `portRecipe` fails, even one that stands on the ground.
-* **The player always attacks.** `layHarbour` gives the outer zone to the `player` and the whole harbour, batteries and all, to the `enemy`; `garrisoned` gives the batteries to the enemy's side alone, and `port-check` reckons its ways in for the player's ships. For him to hold one, all three must go by who holds the port, and he must be able to deploy anywhere in it.
+* **In the campaign the player always attacks.** `chart.holds` says who has the port, and `layHarbour` and `garrisoned` go by it, but only a custom battle sets it (`settings.holds`). For him to hold one in the campaign (Gibraltar), its place must give `holds: 'player'` in the battle's `terms`, and its `enemy` no batteries. `port-check` lays the French in it, which proves it for either side.
+* **The computer's captains attack simply.** They find the way in by `navigate.js`, keep off the shoals and fight whatever's nearest, ships before batteries, and few get out again. They don't pick a weak battery, keep together or make for the anchorage: the owner wants them no cleverer for now.
 * **Only a port open to the north has its empty sea left uncharted** (`seaward`). `enter` may be any side, but the others cost the full 5 MB more until that's done for them.
 * **Bluffs have colours for desert and limestone only** (`MADE` in `bluffArt.js`); on any other land they come out in the desert's till the owner has passed others.
 * **`lab/town.html` shows Tripoli and no other**, its points and ships written into it. The checks take any port by its name.

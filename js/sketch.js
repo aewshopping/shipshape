@@ -138,12 +138,12 @@ export function weighs(land) {
 let last = { isles: '', shoals: '', pieces: [] };
 
 /**
- * The picture of the map a `number` stands for, about the squadrons of `ships` (their designs), stage by stage: each
+ * The picture of the map a `number` stands for, about the squadrons of `ships` (their designs, and who `holds` it if it's a port), stage by stage: each
  * `{ pixels, zones }`, the zones' corners in shares of the picture, the last with `took`, the milliseconds it took to work out, and `mb`, what it'll weigh, part by part (`weighs`). The caller may leave off between stages (and does, once the player's
  * changed something more).
  */
 export function* sketch(number, ships) {
-  const began = performance.now(), chart = readChart(number), { make, seed } = chart, squadrons = squadronsOf({ ...ships, enemy: garrisoned(ships.enemy ?? [], chart) });
+  const began = performance.now(), chart = { ...readChart(number), holds: ships.holds }, { make, seed } = chart, squadrons = squadronsOf({ ...ships, ...Object.fromEntries(['player', 'enemy'].map((team) => [team, garrisoned(ships[team] ?? [], chart, team)])) });
   const { zones } = layField(squadrons, chart);
   const corners = Object.entries(zones).filter(([, z]) => !z.open).map(([team, z]) => {
     const c = Math.cos(z.facing), s = Math.sin(z.facing), d = z.depth / 2, w = z.width / 2;
