@@ -108,7 +108,7 @@ for the ground raised under it. The battery works, fights and falls as it does a
 
 * **It must fill its front.** Four guns in a front 44 units long looked lost; there's room for eight in a row, or six about a point (`line`, `point`), as all Tripoli's are. A battery bigger than that, brought to a port in a custom battle, leaves the rest behind (`garrisoned`, `fleet.js`).
 * **It joins what's beside it**: the castle's battery is built against the castle in its red stone, the mole's stands at the head of the quay. With low ground about it, it has boulders at its foot.
-* **It has a way out on foot** (the owner's): a gate, a ramp down if it's built up, and a path (`way`), clear of the blast (48 units), over dry ground and through nobody's wall. Its people run down it when it's ordered blown up. `town-check` proves each one. Their train burns longer than any other battery's (`FORT.train`), as they've further to run; those of the castle's have the whole yard to cross, and one in five is still caught.
+* **It has a way out on foot** (the owner's): a gate, a ramp down if it's built up, and a path (`way`), clear of the blast (48 units), over dry ground and through nobody's wall. Its people run down it when it's ordered blown up. `town-check` proves each one. Their train burns longer than any other battery's (`FORT.train`), as they've further to run. At Tripoli all 24 get clear of four of the six, about 22 of the castle's and 20 of the Lantern Battery's, whose way doubles back along the mole.
 * See them with `node lab/snap.cjs "town.html?at=354,468,2;334,562,2" <file.png> 1980` (points of the plate, and how many pixels of the screen to one of art; `&guns=4` for another number of guns).
 
 * **`seat` sets the battery where its walls meet the fort's front**, so it stands a few units forward of its post. Anything that places one by hand (a bench, a test, a viewer) must do the same, and set `ship.grounds` to the land, or it's drawn in its own grey stone in the wrong place.
@@ -159,7 +159,7 @@ A second style is a file beside `barbary.js` that answers `townOf` alike; the pa
 **Its people** (`PLANS/fauna.md`): six or seven kinds for a country, known by their dress and what they carry, each drawn beside a sailor first. About 36 for a town of Tripoli's size, and 8 sentries (the owner found 90 too many, strewn all over). They gather at the gates, the market and along the main streets (`haunts`), go in and out at
 doors, run indoors from a gun, and are never drawn where a roof would hide them (`walk`).
 
-**Order of drawing:** the land, the beasts on it, the town's shadow, the town, its people, then ships' shadows and ships. Nothing in a town may hide a ship afloat, and none of it may stand in the sea.
+**Order of drawing** (what lies over what; what's *made* first is another matter, section 7)**:** the land, the beasts on it, the town's shadow, the town, its people, then ships' shadows and ships. Nothing in a town may hide a ship afloat, and none of it may stand in the sea.
 
 **Another country's style** is a new sheet to show the owner, close up, before it's built (step 4 of the map guide). Starting points, none of them drawn or agreed:
 
@@ -197,14 +197,15 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 * **Try it with more and fewer guns than you made it for** (`&guns=4`, `&guns=10` on the bench). Ten guns stood through the castle's wall, which nobody would have seen in the campaign but anyone could have had in a custom battle.
 * **What grows on a bluff grows through a fort** unless it's told of it (`works` in `paintBluff`). The same goes for anything newly strewn on the ground.
 * **A cliff needs one unbroken foot**, and falls away behind. Flat round tops were turned down, and so was a face worked out piece by piece, which jumped along its foot.
-* **A way out can be sound and still too long.** `town-check` proves the path, not that there's time to run it. Tripoli's others are short enough for all to get clear; the castle's people have its whole yard to cross, and about 1 in 5 don't. Bring the way out down close by the battery.
+* **A way out can be sound and still too long.** `town-check` proves the path, not that there's time to run it. When the castle's people had its whole yard to cross, 1 in 5 were caught; by its foot to the road, 1 in 12. Bring the way out down close by the battery, and blow each one up by order a dozen times to count who gets clear: that's the place's doing, not the battery's.
 
 **In the town**
 
 * **A wall's face painted a row of pixels short shows the sea behind it.** Easy to miss, as it's mostly sand that shows; the owner found it.
 * **The painter is slow by default.** Measuring every pixel against a castle and mole nowhere near it took 16 to 18 s; asking only of what's near (`inBox`) took 4, to the same picture. The people and quays since have put some back. Time it whenever you add a kind of thing, and compare the pictures pixel for pixel when you speed it up.
 * **Show the land first.** A port took 6 s on a desktop, and 20 at its worst, before *anything* of it was seen, and the owner took it for a map that wouldn't load. Now a rough draft of the whole land is up half a second after the page is ready, and the town, the forts and last the surf fill in on it (`jobs` in
-  `buildMap`). So time from opening the page to seeing the ground, not only to the end, and make anything slow a job of its own.
+  `buildMap`). So time from opening the page to seeing the ground, not only to the end, and make anything slow a job of its own, with its figure in `WORK` so the bar along the foot of the screen stays true. The people and beasts wait
+  till all of it's there (`Land.made`), and look over a whole picture, not a half-built one.
 * **It isn't only the painter that asks about the town.** Every point of surf along the coast, a third of a million of them, asks whether the town hides it; asked of the houses themselves, that was a quarter of all the work. It's read off the finished picture now (`hides`), which is why the surf waits for it. Anything else
   that asks about the town many times over should do the same, or ask first whether it's anywhere near (`skirts` in `bluffs.js`).
 * **Whole pictures of a town don't fit in a phone.** It was 32 MB until each pixel's colour was kept as a number.
@@ -241,7 +242,7 @@ Nothing here is hard, but none of it will tell you it's missing:
 
 | | Proves |
 | --- | --- |
-| `node lab/port-check.mjs <port> --map` | No way in is free, but any `left` so; what each battery is worth; that the land hides no battery's mark |
+| `node lab/port-check.mjs <port> --map` | No way in is free, but any `left` so; no battery has its back to the open sea, and each has another's help; the anchorage lies under two or more; what each is worth; that the land hides no battery's mark |
 | `node lab/town-check.mjs <port>` | The town has no holes, stands on dry land, and its lanes, gates and batteries' ways out can be walked |
 | `node lab/chart-check.mjs`, `node lab/surf-check.cjs <port>` | As for any map |
 | `node lab/map-weight.cjs <its number>` | What the map page says it holds is what it holds |
@@ -250,7 +251,7 @@ Nothing here is hard, but none of it will tell you it's missing:
 | `node lab/snap.cjs "town.html?at=x,y,2;..." <file.png> 1980` | Close pictures of any places on the plate, to look at and to show the owner |
 
 **No trial battles against each battery.** How hard one hits, how many men it takes to storm it, and who lives when it's blown up are much the same wherever it stands: the battery guide has the figures (its section 8), and fighting them over again for each port
-says nothing of the port (the owner's point). What the *place* decides is all in the checks above, but for one thing none of them looks at: **that a boat can land by every battery**. Send one from a ship close by to each, once, and see her men get ashore.
+says nothing of the port (the owner's point). What the *place* decides is all in the checks above, but for two things none of them looks at: **that a boat can land by every battery** (send one from a ship close by to each, once, and see her men get ashore), and **that its people have time to get away** (section 7).
 
 **By eye**, with V1 to V13 of the map guide:
 
@@ -278,7 +279,7 @@ The owner's, and not to be reopened without a reason:
 * **Little is drawn far from the town.** The rocks in the bay to the east were mostly taken out. (It's only for the look of it: they took no time to speak of.)
 * **Levels and reaches**: low 125 units, elevated 160, high 200. A cliff's guns are blind within 30 units of it; an elevated battery's aren't. High ground is a bluff that slopes away behind.
 * **Houses and walls stop shot from low guns only**, and nobody fights in a town.
-* **Batteries are fronts of forts, and the fort is only for the look of it.** Eight guns in a straight one at Tripoli and six in a bastion. Each has a path its people can flee by.
+* **Batteries are fronts of forts, and the fort is only for the look of it.** All six of Tripoli's are pointed, with six guns, three to a side. Each has a path its people can flee by.
 * **Harbour and town are one**, joined by wall, quay or path.
 * **Tripoli is a white town under a red castle.** Honey stone throughout was turned down.
 * **Gates with paths leading off from them, and a few lamps by night**, at the gates and on the forts.
@@ -287,4 +288,4 @@ The owner's, and not to be reopened without a reason:
 
 Ideas that came to nothing: batteries out on the reef and the shoals; a longer reach alone; a town kept as one picture.
 
-Still open: how hard the whole battle is for a fleet as the campaign gives it; the player holding a port.
+Still open: how hard the whole battle is for a fleet as the campaign gives it (nobody has fought Tripoli through since its batteries were drawn in round the anchorage); the player holding a port.
