@@ -47,5 +47,4 @@
 .card .fill.water.walls { background: #b9b2a0; }
 .card .fill.water.walls.critical { background: #ff2d2d; }
 .card.enemy .fill { margin-left: auto; }
-.card .fill.low { background: var(--gold); }
 .card .fill.critical { background: #ff2d2d; animation: pulse 0.8s infinite alternate; }

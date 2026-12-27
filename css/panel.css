@@ -10,14 +10,6 @@
   border: 2px solid rgba(255, 255, 255, 0.12);
 }
 
-.panel h1 {
-  margin: 0;
-  font-size: clamp(40px, 11vw, 60px);
-  letter-spacing: 0.02em;
-  color: var(--gold);
-  text-shadow: 0 3px 0 #8a5a00, 0 8px 20px rgba(0, 0, 0, 0.4);
-}
-
 .panel h2 {
   margin: 0 0 8px;
   font-size: clamp(34px, 9vw, 48px);
@@ -37,19 +29,22 @@
   .panel .subtitle { margin: 2px 0 10px; }
 }
 
-#btn-play, .panel .btn {
-  min-height: 60px;
+/* Both are pages too, with no box round them (the box is for the word that the game can't start, in `main.js`). */
+.panel.handover,
+.panel.report { background: none; border: 0; border-radius: 0; box-shadow: none; }
+
+.panel .btn {
+  min-height: 50px;
   min-width: 220px;
   padding: 0 30px;
   font-size: 22px;
   font-weight: 800;
-  border-radius: 30px;
-  background: linear-gradient(180deg, #ffd35e, #f0a21c);
-  color: #3b2300;
-  box-shadow: 0 6px 0 #b86f00, 0 10px 22px rgba(0, 0, 0, 0.3);
+  border-radius: 8px;
+  background: var(--gold);
+  color: #1d2a33;
 }
 
-#btn-play:active, .panel .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b86f00; }
+.panel .btn:active { filter: brightness(0.88); }
 
 .panel .btn-row {
   display: flex;
@@ -58,41 +53,3 @@
 }
 
 .panel .btn-row .btn { min-width: 0; flex: 0 1 220px; padding: 0 14px; font-size: 21px; }
-
-.panel .btn.alt {
-  background: linear-gradient(180deg, #6fa9c4, #3f7f9e);
-  color: var(--ink);
-  box-shadow: 0 6px 0 #275a73, 0 10px 22px rgba(0, 0, 0, 0.3);
-}
-
-.handover.player .btn {
-  background: linear-gradient(180deg, #8ad6ff, #2b9be2);
-  color: #04243a;
-  box-shadow: 0 6px 0 #17689c, 0 10px 22px rgba(0, 0, 0, 0.3);
-}
-
-.handover.enemy .btn {
-  background: linear-gradient(180deg, #ff958b, #e0463b);
-  color: #3a0703;
-  box-shadow: 0 6px 0 #9c2a22, 0 10px 22px rgba(0, 0, 0, 0.3);
-}
-
-.handover.player { border-color: var(--player); }
-.handover.enemy { border-color: var(--enemy); }
-
-/* Both are pages too, with no box round them. */
-.panel.handover,
-.panel.report { background: none; border: 0; border-radius: 0; box-shadow: none; }
-
-.panel.report .btn,
-.panel.handover .btn {
-  min-height: 50px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--gold);
-  color: #1d2a33;
-  box-shadow: none;
-}
-
-.panel.report .btn:active,
-.panel.handover .btn:active { transform: none; box-shadow: none; filter: brightness(0.88); }
