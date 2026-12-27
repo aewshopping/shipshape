@@ -15,7 +15,7 @@
 <body>
 <main id="out"></main>
 <script type="module">
-// A sample of raised ground (heights.js): a battery on the low ground, one on a shelf and one on a cliff, on a shore that looks north and on one that looks south.
+// A sample of raised ground (heights.js): a battery on the low ground, one on the lower end of a bluff and one on its height, on a shore that looks north and on one that looks south.
 // None of it is in the game, and no rule knows of it.
 //
 //   node lab/snap.cjs heights.html heights.png 1072
@@ -33,7 +33,9 @@ import { Island, Survey, layLand } from '../js/chart.js';
 import { SIDES_OF_MAP, asMade, writeChart } from '../js/atlas.js';
 import { layField } from '../js/fleet.js';
 import { relight } from '../js/palette.js';
-import { paintHeights } from './heights.js';
+import { desert } from '../js/desert.js';
+import { limestone } from '../js/mediterranean.js';
+import { bluff } from './heights.js';
 
 const q = new URLSearchParams(location.search), out = document.getElementById('out');
 const make = (side, clime) => ({ ...asMade('desert'), coast: SIDES_OF_MAP[side], clime, shore: 0, spits: 0, bays: 1, green: 1, fauna: 0 });
@@ -45,13 +47,26 @@ const SHOWN = [
   ['The same, far out', 'south', 1, 'stone', 'desert', ['scrub', 0.2], 0.5],
   ['The same, far out', 'north', 2, 'lime', 'garrigue', ['maquis', 0.55], 0.5],
 ];
-/** The raised pieces and the batteries, for a shore with the sea at its head: x along it, y inland from the water's edge. */
-const LAID = [
-  { level: 1, base: 0, ring: [[-30, 12], [-10, 6], [8, 8], [20, 16], [18, 34], [2, 44], [-22, 42], [-34, 28]] },
-  { level: 2, base: 0, ring: [[36, 9], [54, 4], [72, 8], [84, 20], [82, 38], [92, 60], [104, 130], [20, 130], [30, 62], [40, 46], [34, 28]] },
-];
-const POSTS = [['battery', -64, 19], ['battery', -7, 20], ['bastion', 58, 25]];
+/** The bluffs, for a shore with the sea at its head: x along it, how far their edge lies in from the water, and how high they stand there. A long one, low to the left and high to the right. */
+const LAID = [[-54, 16, 0], [-46, 15, 4], [-36, 13, 8.6], [-20, 14, 9.4], [-4, 12, 9], [8, 16, 7], [16, 19, 8], [24, 15, 13], [34, 11, 17.4], [48, 9, 18], [62, 12, 18], [78, 10, 18.2], [94, 13, 17.6], [110, 12, 14], [124, 16, 10.5], [140, 14, 9.4], [156, 17, 7], [170, 20, 3], [180, 23, 0]];
+const BEHIND = 74; // units behind the edge the ground takes to fall away
+/** The batteries: on the low ground, on the bluff's lower end and on the height; x along the shore and how far in from the water. */
+const POSTS = [['battery', -72, 17], ['battery', -19, 25], ['bastion', 62, 24]];
 const SHIPS = [['frigate', 'player', -30, -42, 20], ['brig', 'player', 44, -30, 8]];
+
+// The bluff laid among whatever bare rock the land has of its own.
+let lies = null, kept = [];
+for (const look of [desert, limestone]) {
+  const { areas, plant } = look;
+  look.areas = (...a) => [...areas(...a), lies];
+  // Of the blocks a rocky place is heaped with, only a few small ones here, fallen to the foot of the face; and nothing where a battery stands.
+  look.plant = (site, put) => plant(site, (x, y, sp) => {
+    if (kept.some(([a, b, w, h]) => Math.abs(x - a) < w && Math.abs(y - b) < h)) return;
+    const d = lies.behind(x, y);
+    if (site.sprites.blocks?.includes(sp) && Math.abs(d) < 14 && !(d < -1.5 && sp.w < 20 && (Math.floor(x * 7) & 3) === 0)) return;
+    put(x, y, sp);
+  });
+}
 
 bake(); bakeCrew();
 if (q.get('night')) relight('night');
@@ -66,14 +81,16 @@ try {
     for (let x = -300; x <= 300; x += 10) { const ys = [-60, -30, 0, 30, 60].map((d) => wet(x + d)), n = Math.max(...ys) - Math.min(...ys); if (!best || n < best.n) best = { n, x, y: flip > 0 ? Math.max(...ys) : Math.min(...ys) }; }
     const W = 1040, H = p < 1 ? 420 : 640, scale = p * U, cx = best.x + 8, cy = best.y + 8 * flip, sx = W / scale / 2 + 24, sy = H / scale / 2 + 24;
     const cut = { minX: Math.floor(cx - sx), minY: Math.floor(cy - sy), maxX: Math.ceil(cx + sx), maxY: Math.ceil(cy + sy) };
-    const survey = Object.assign(new Survey(recipe, `heights ${side} ${p}`), { bounds: { minX: cut.minX - main.dx, maxX: cut.maxX - main.dx, minY: cut.minY - main.dy, maxY: cut.maxY - main.dy } }), land = new Land(new Island({ dx: main.dx, dy: main.dy, survey })), sea = new Sea();
+    const survey = Object.assign(new Survey(recipe, `heights ${side} ${p}`), { bounds: { minX: cut.minX - main.dx, maxX: cut.maxX - main.dx, minY: cut.minY - main.dy, maxY: cut.maxY - main.dy } }), sea = new Sea();
     const s = document.createElement('section'), h = document.createElement('h2'), cv = document.createElement('canvas');
     h.textContent = name; s.append(h, cv); out.append(s); cv.width = W; cv.height = H;
-    const ctx = cv.getContext('2d'), at = (x, y) => [best.x + x, best.y + y * flip];
-    const pieces = LAID.map((o) => ({ ...o, rock, top, green, thick, ring: (flip > 0 ? o.ring : [...o.ring].reverse()).map(([x, y]) => at(x, y)), stair: flip > 0 ? 80 : 30 }));
-    const up = paintHeights(pieces, { x: best.x - 110, y: best.y - 90, w: 220, h: 180 });
-    const ship = (hull, team, x, y, deg, k) => { const [a, b] = at(x, y); return new ShipView(new Ship({ name: hull, team, ...shipOptions(designOf(hull)), x: a, y: b, heading: (deg * flip * Math.PI) / 180, idBase: k * 200 })); };
-    const forts = POSTS.map(([hull, x, y], k) => ship(hull, 'enemy', x, y, -90, k)), afloat = SHIPS.map(([hull, team, x, y, d], k) => ship(hull, team, x, y, d, k + 9)), views = [...forts, ...afloat];
+    const ctx = cv.getContext('2d'), at = (x, y) => [best.x + x, best.y + y * flip], ashore = (x, y) => { let sum = 0; for (let d = -12; d <= 12; d += 4) sum += wet(best.x + x + d); return [best.x + x, sum / 7 + y * flip]; };
+    const rim = LAID.map(([x, y, h]) => [...ashore(x, y), h]);
+    const land = new Land(new Island({ dx: main.dx, dy: main.dy, survey }));
+    kept = POSTS.map(([, x, y]) => { const [a, b] = ashore(x, y); return [a - main.dx, b - main.dy + 3, 24, 15]; });
+    lies = bluff({ rim: (flip > 0 ? rim : rim.reverse()).map(([x, y, h]) => [x - main.dx, y - main.dy, h]), back: BEHIND, rock, top, green, thick, seed: 5 }, { x: best.x - 80 - main.dx, y: best.y - 110 - main.dy, w: 280, h: 220 });
+    const ship = (hull, team, x, y, deg, k, by = at) => { const [a, b] = by(x, y); return new ShipView(new Ship({ name: hull, team, ...shipOptions(designOf(hull)), x: a, y: b, heading: (deg * flip * Math.PI) / 180, idBase: k * 200 })); };
+    const forts = POSTS.map(([hull, x, y], k) => ship(hull, 'enemy', x, y, -90, k, ashore)), afloat = SHIPS.map(([hull, team, x, y, d], k) => ship(hull, team, x, y, d, k + 9)), views = [...forts, ...afloat];
     const cam = { x: cx, y: cy, scale, goal: { scale }, zoomHeld: 0, w: W, h: H, shakeX: 0, shakeY: 0, dpr: 1, inSight: () => true, pixel: 1,
       toScreen(a, b) { return { x: (a - this.x) * scale + W / 2, y: (b - this.y) * scale + H / 2 }; }, toWorld(a, b) { return { x: (a - W / 2) / scale + this.x, y: (b - H / 2) / scale + this.y }; } };
     const frame = () => {
@@ -81,11 +98,6 @@ try {
       sea.draw(ctx, cam, W, H, 3, 0.016);
       ctx.imageSmoothingEnabled = false;
       land.draw(ctx, cam, 1, 3);
-      const o = cam.toScreen(up.x, up.y), box = [Math.round(o.x), Math.round(o.y), up.w * scale, up.h * scale];
-      ctx.imageSmoothingEnabled = p < 1;
-      ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(up.under, ...box);
-      ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(up.cv, ...box);
-      ctx.imageSmoothingEnabled = false;
       layShadows(ctx, (g) => { for (const v of views) v.drawShadow(g, cam); });
       for (const v of views) v.draw(ctx, cam, 3, 0.016);
     };

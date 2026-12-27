@@ -121,9 +121,9 @@ batteries with `--forts=` and another reach with `--reach=` before you change an
 
 #### How a port looks
 
-**Nothing here is passed yet, nor in the game.** It's what the sample of Tripoli taught (`lab/town.js`, `lab/townsfolk.js`; see it with `node lab/snap.cjs town.html <file.png> 1320`, or `"town.html?night=1"`). Look at that picture before you draw
-anything: a new port should look as if the same hand drew it. The first drawing was liked but thought plain; this is the second, in two styles for the owner to choose from (`STYLES`: a white town under a red castle, or old honey stone; `"town.html?look=old"`).
-When the owner passes it or changes it, put that here.
+**The owner has passed the look of it (a white town under a red castle); it isn't in the game yet.** It's what the sample of Tripoli taught (`lab/town.js`, `lab/townsfolk.js`; see it with `node lab/snap.cjs town.html <file.png> 1320`, or `"town.html?night=1"`). Look at that picture before you draw
+anything: a new port should look as if the same hand drew it. The first drawing was liked but thought plain; this is the second. Its colours are a
+style (`STYLES`), so another port may have its own; the owner turned down bare honey stone for Tripoli.
 
 **What it's made of.** No picture is stored. One function, `standing(x, y)`, says what stands at a point of the world: how high (`h`), of what (`m`), how pale (`tone`). One painter turns that into pixels, faces, shadows and where people may walk. So:
 

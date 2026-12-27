@@ -20,7 +20,6 @@
 //
 //   node lab/snap.cjs town.html town.png 1320            all the pictures (`SHOWN`), or one: "town.html?only=2"
 //   node lab/snap.cjs "town.html?night=1" night.png 1320
-//   node lab/snap.cjs "town.html?look=old&only=4" old.png 1320    one style of the two (`STYLES` in town.js)
 import { ART_UNIT as U } from '../js/pixels.js';
 import { Sea } from '../js/sea.js';
 import { Land } from '../js/land.js';
@@ -70,7 +69,7 @@ function sheetOfPeople(k = 5) {
 
 /** What's shown: a name, the place on the plate, screen pixels to a pixel of art, and any ships by hull, side, place on the plate and heading. */
 const SHIPS = [['gunboat', 'enemy', 300, 470, 40], ['battery', 'enemy', 322, 407, -40], ['frigate', 'player', 392, 470, 250], ['brig', 'player', 420, 560, 200]];
-const LOOKS = { bright: 'white town, red castle', old: 'old honey stone' };
+const LOOKS = { bright: 'white town, red castle' };
 const SHOWN = [
   ['The town, the castle and the mole', 290, 486, 0.5],
   ['The harbour wall', 262, 512, 1],
@@ -86,7 +85,7 @@ document.documentElement.style.setProperty('--w', `${q.get('w') ?? 600}px`);
 const W = +(q.get('size') ?? 640), H = W;
 try {
   if (q.get('only') !== 'none') { const s = document.createElement('section'), h = document.createElement('h2'); h.textContent = 'Its people, each beside a sailor'; s.append(h, sheetOfPeople()); out.append(s); }
-  for (const look of (q.get('look') ?? 'bright,old').split(',')) {
+  for (const look of (q.get('look') ?? 'bright').split(',')) {
   const town = paintWhole(q.get('night') ? 'night' : 'day', look), crowd = new Crowd(town.walk);
   for (let k = 0; k < 400; k++) crowd.step(0.05); // (about their business already)
   for (const [name, px, py, p] of SHOWN.filter((_, k) => !q.get('only') || q.get('only').split(',').includes(String(k + 1)))) {

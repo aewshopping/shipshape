@@ -16,12 +16,10 @@ const TURN = 0.62, C = Math.cos(TURN), S = Math.sin(TURN); // the lie of its lan
 const [KX, KY] = placed(port, 315, 562);                   // the middle of the castle's yard
 const MA = Math.atan2(56, 37), MC = Math.cos(MA), MS = Math.sin(MA); // the way the mole runs out
 
-/** Its colours, a ramp for each thing: `houses` their walls and `floors` their roofs, one of each to a house. `bright` is whitewash under a red castle; `old` is bare honey stone, a third of it washed. */
+/** Its colours, a ramp for each thing: `houses` their walls and `floors` their roofs, one of each to a house. `bright` is whitewash under a red castle, the owner's choice for Tripoli. */
 export const STYLES = {
   bright: { houses: ['white', 'white', 'white', 'white', 'lime', 'beach', 'earth'], floors: ['white', 'lime', 'lime', 'beach', 'beach', 'tufa'],
     of: { wall: 'tufa', castle: 'stone', quay: 'tufa', slab: 'tufa', shed: 'white', palace: 'white', dome: 'white', minaret: 'white', mosque: 'white' } },
-  old: { houses: ['lime', 'lime', 'beach', 'beach', 'tufa', 'tufa', 'desert'], floors: ['lime', 'beach', 'beach', 'tufa', 'tufa', 'desert'],
-    of: { wall: 'desert', castle: 'tufa', quay: 'tufa', slab: 'beach', shed: 'beach', palace: 'lime', dome: 'lime', minaret: 'lime', mosque: 'lime' } },
 };
 const OF = { lane: 'desert', yard: 'beach', tiles: 'fern', leaves: 'date', hedge: 'maquis', soil: 'earth', beds: 'meadow', pool: 'shoal', timber: 'wood', sacks: 'canvas', bales: 'straw', rock: 'oldrock' };
 let style = STYLES.bright;

@@ -111,7 +111,7 @@ pixels (5.5 a world unit), crisp, and stamped over the ground. They aren't stret
 **Don't raise mountains.** A heightfield seen from above, however it was shaded, read wrongly: contour rings,
 terraces like wedding cakes, faceted stars radiating from a summit, cliffs as picket fences, a crag field of
 blocks. The owner turned all of them down. High ground is drawn flat, as a stretch of rock, and only small things
-(boulders, skerries) stand up. (Another way is being tried: flat tops with a face round them, `PLANS/heights.md`. It isn't passed.)
+(boulders, skerries) stand up. (Another way is being tried: long bluffs with the land sloping off behind, `PLANS/heights.md`. It isn't passed.)
 
 **Draw the rock by its nature**, with the sea's principles:
 
