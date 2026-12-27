@@ -117,8 +117,10 @@ code is expected to match it.
   little of it, so painting pictures as they were needed once ran it out and froze the game. The sheets are made once;
   the few canvases still painted (a ship's damage layer and streaks, `into`; a raft's sail, kept in a small
   least-recently-used cache) are repainted in place or handed to `retire` (`pixels.js`), and `canvasOf` paints into a
-  spare before making a canvas. Out of canvas memory, `canvasOf` clears what it can (`onShortage`) rather than throw,
-  and `main.js` keeps the loop running if a frame does throw.
+  spare before making a canvas. **A new canvas comes only from `pixels.js`** (never `document.createElement`): out of canvas memory, a bare `getContext` gives null, and the
+  frame that throws on it leaves the map black. `canvasOf`, `paperOf` (a picture painted stroke by stroke) and `freshContext` (null if there's none to be had, for a painter with another
+  way to draw) first give up what can be spared (`onShortage`: the land's tiles out of sight) and try again. At the worst a picture is blank, and one that's kept is painted afresh when `wanting` says
+  there's room; a land tile's ground is drawn live, and a far-off ship too. `main.js` keeps the loop running if a frame does throw.
 * **One painter for every ship.** `ShipArt` (`shipArt.js`) draws a ship from above at the map's scale
   (`shipView.js`) from the sheets in `ART` (what every ship shares: guns, holes, colours, smoke) and her form's own,
   `lookOf(ship.plan)` (a look: her deck, rig, shadows, floods and fallen masts, painted to her plan at first need,

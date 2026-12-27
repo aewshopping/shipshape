@@ -6,6 +6,7 @@
 import { GUNS, SIDES, BOW, facingOf, arcOf, nearestOf, TURN_TIME, RIGS } from './config.js';
 import { commandFromUV, poseAt } from './movement.js';
 import { ShipArt } from './shipArt.js';
+import { paperOf, wanting } from './pixels.js';
 import { sounding } from './chart.js';
 
 const TAU = Math.PI * 2;
@@ -30,14 +31,12 @@ function washOf(color, arc, from) {
   from = Math.round(from * 50) / 50;
   const key = `${color}|${arc}|${from}`;
   let w = washes.get(key);
-  if (w) return w;
+  if (w && !wanting(w.cv)) return w;
   const { r } = WASH;
   const half = Math.ceil(Math.sin(Math.min(arc, Math.PI / 2)) * r) + 1;
   const x0 = Math.max(0, Math.floor(Math.cos(arc) * r * from) - 1); // nothing shows nearer her than that
-  const cv = document.createElement('canvas');
-  cv.width = r + 1 - x0;
-  cv.height = half * 2;
-  const g = cv.getContext('2d');
+  const { cv, g } = paperOf(r + 1 - x0, half * 2);
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.translate(-x0, half);
   const wash = g.createRadialGradient(0, 0, r * from, 0, 0, r);
   wash.addColorStop(0, 'rgba(0,0,0,0)');

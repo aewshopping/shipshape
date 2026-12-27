@@ -3,7 +3,7 @@
 // their own, which is multiplied over the map once, so a shadow is whatever it
 // falls on, darker (sea, shoal, sand or leaves).
 
-import { SUN } from './pixels.js';
+import { SUN, freshContext } from './pixels.js';
 
 // The layer: one canvas, kept, only ever grown, for every caller. `boxes` are the parts of it stamped since it was last
 // cleared, in its pixels ([left, top, right, bottom], none lying over another), so only those need clearing and laying.
@@ -26,14 +26,14 @@ export const fallOf = (up, k) => ({ x: FALL.x * up * k, y: FALL.y * up * k });
  */
 export function layShadows(ctx, stamp) {
   const { width: w, height: h } = ctx.canvas;
-  const cv = layer ??= document.createElement('canvas');
+  const cv = layer ??= freshContext(w, h)?.canvas;
+  if (!cv) return; // (no canvas memory: no shadows for now)
   if (cv.width < w || cv.height < h) {
     cv.width = Math.max(cv.width, w);
     cv.height = Math.max(cv.height, h);
     boxes = [];
   }
   const g = cv.getContext('2d');
-  if (!g) return;
   g.setTransform(1, 0, 0, 1, 0, 0);
   for (const [x0, y0, x1, y1] of boxes) g.clearRect(x0, y0, x1 - x0, y1 - y0);
   boxes = [];

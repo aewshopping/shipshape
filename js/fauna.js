@@ -16,7 +16,7 @@
 
 import { FOLK, PEOPLE, BATHERS } from './folk.js';
 import { RAMPS, onRelight, word } from './palette.js';
-import { ART_UNIT } from './pixels.js';
+import { ART_UNIT, paperOf, wanting } from './pixels.js';
 
 const TAU = Math.PI * 2;
 
@@ -323,7 +323,7 @@ let sheet = null;
 onRelight(() => { sheet = null; });
 /** One canvas of every kind's every picture, facing right and left (a bird on the wing, eight ways), and its shadow; and where each lies on it. */
 function bakeFauna() {
-  if (sheet) return sheet;
+  if (sheet && !wanting(sheet.cv)) return sheet;
   const at = {}, list = [];
   const add = (key, rows, ink, mid) => list.push((at[key] = { rows, ink, w: rows[0].length, h: rows.length, mid }));
   for (const [kind, b] of Object.entries(KINDS)) for (const [what, frames] of Object.entries(framesOf(kind))) frames.forEach((rows, f) => {
@@ -352,9 +352,7 @@ function bakeFauna() {
   let x = 0, y = 0, tall = 0;
   list.sort((a, b) => b.h - a.h);
   for (const s of list) { if (x + s.w > W) { x = 0; y += tall + 1; tall = 0; } Object.assign(s, { x, y }); x += s.w + 1; tall = Math.max(tall, s.h); }
-  const cv = document.createElement('canvas'), H = y + tall;
-  cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), px = new Uint32Array(img.data.buffer), dark = word(RAMPS.shade[0]);
+  const H = y + tall, { cv, g: ctx } = paperOf(W, H), img = ctx.createImageData(W, H), px = new Uint32Array(img.data.buffer), dark = word(RAMPS.shade[0]);
   for (const s of list) s.rows.forEach((r, j) => [...r].forEach((ch, i) => {
     if (ch !== '.') px[(s.y + j) * W + s.x + i] = s.ink ? word(RAMPS[s.ink[ch][0]][s.ink[ch][1]]) : dark;
   }));

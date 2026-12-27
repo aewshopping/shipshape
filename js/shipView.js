@@ -7,7 +7,7 @@ import { rand } from './util.js';
 import { RAMPS as R, DAY, onRelight } from './palette.js';
 import { lanternX } from './sprites.js';
 import { SHIP } from './config.js';
-import { ART_UNIT, MEN_AT, hash } from './pixels.js';
+import { ART_UNIT, MEN_AT, freshContext, hash } from './pixels.js';
 import { shaded } from './shadows.js';
 
 // The colours of what she throws off, as it ages, in the light of the moment.
@@ -81,7 +81,7 @@ class FarPicture {
     return Math.atan2(Math.sin(rot - this.at.rot), Math.cos(rot - this.at.rot));
   }
 
-  /** Paint her again if it's time: `place` where she's drawn (`ShipView`), on a map of `pr` pixels to a CSS pixel. */
+  /** Paint her again if it's time: `place` where she's drawn (`ShipView`), on a map of `pr` pixels to a CSS pixel. False if there's no canvas memory to paint her in. */
   ready(art, place, pr, time) {
     const { ship, at } = this;
     if (this.scale !== place.s) this.zoomed = time;
@@ -91,14 +91,16 @@ class FarPicture {
       const k = place.s / at.s;
       const stretch = 1 + (FAR.stretch - 1) * (0.4 + 0.6 * this.lot);
       const right = k === 1 || (k < stretch && k > 1 / stretch && time >= this.zoomed && time - this.zoomed <= FAR.settle * this.lot);
-      if (right && time < this.due && time >= this.due - this.beat && Math.abs(this.#swung(place.rot)) * ship.plan.radius * place.s * pr < FAR.swing) return;
+      if (right && time < this.due && time >= this.due - this.beat && Math.abs(this.#swung(place.rot)) * ship.plan.radius * place.s * pr < FAR.swing) return true;
     }
     const d = (place.s * pr) / ART_UNIT;
     const shade = d < 1;
     const { rx, ry } = ShipArt.reach(ship, d, place.rot);
     const w = rx * 2;
     const h = Math.max(ry * (shade ? 4 : 2), Math.ceil(FAR.least / w));
-    const cv = this.cv ??= document.createElement('canvas');
+    this.cv ??= freshContext(w, h)?.canvas;
+    if (!this.cv) return false;
+    const cv = this.cv;
     const g = cv.getContext('2d');
     if (cv.width < w || cv.height < h || cv.width * cv.height > w * h * FAR.loose) {
       cv.width = w;
@@ -117,6 +119,7 @@ class FarPicture {
     this.shade = shade ? art.drawShadow(g, ship, { ...place, x: rx / pr, y: (ry * 3) / pr, told: false }) : null;
     art.draw(g, ship, { ...place, x: rx / pr, y: ry / pr, time, dt: this.owed, mark: false });
     this.owed = 0;
+    return true;
   }
 
   /** Stamp her, or her `shadow` (false if it isn't in the picture), with her middle at (x, y). */
@@ -220,12 +223,11 @@ export class ShipView {
     this.art.drawShadow(ctx, this.ship, this.place);
   }
 
-  /** Whether she's stamped from her far-off picture this frame, and that picture made ready. (Not going down, when all of her changes.) */
+  /** Whether she's stamped from her far-off picture this frame, and that picture made ready. (Not going down, when all of her changes, nor with no canvas memory for one.) */
   #fromFar(ctx, time) {
     const pr = Math.abs(ctx.getTransform().a) || 1;
     if ((this.place.s * pr) / ART_UNIT >= MEN_AT || this.ship.sinking) return false;
-    this.far.ready(this.art, this.place, pr, time);
-    return true;
+    return this.far.ready(this.art, this.place, pr, time);
   }
 
   /**

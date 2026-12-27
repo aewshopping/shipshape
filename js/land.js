@@ -6,7 +6,7 @@
 // The island is made in its own frame (its survey's `bounds`, `chart.js`) and laid beside the deployment zones by an
 // offset (`placeIsland`). Each chart code makes its own island; the trees and rocks are painted once a light for all.
 
-import { hash, ART_UNIT as U, canvasOf, retire } from './pixels.js';
+import { hash, ART_UNIT as U, canvasOf, freshContext, onShortage, retire } from './pixels.js';
 import { OPEN, fbm, Chart, AWASH, SKERRIES } from './chart.js';
 import { RAMPS, SHADE, word, onRelight } from './palette.js';
 import { desert, sands } from './desert.js';
@@ -540,9 +540,9 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
 
   // The ground, blank until its squares are painted: all of it at once for an island.
   const gw = Math.ceil(W / TEX), gh = Math.ceil(H / TEX);
-  const cv = document.createElement('canvas');
-  cv.width = gw; cv.height = gh;
-  const paper = cv.getContext('2d');
+  let paper;
+  while (!(paper = freshContext(gw, gh))) await new Promise((r) => setTimeout(r, GROUND_WAIT)); // (no canvas memory: it's made when there's some)
+  const cv = paper.canvas;
   /** Paint the ground's texels from (i0, j0) up to (i1, j1), softened with those round them. */
   const paintGround = async (i0, j0, i1, j1) => {
     // Where the ground's all alike its look may have a patch to lay over it whole (`back`), and nothing to work out.
@@ -1106,11 +1106,23 @@ function stampAll(ctx, cam, list, dpr, shadow) {
 // the tiles he had are drawn stretched, and new ones are painted once the glass settles.
 const TILE = 256;       // screen pixels a side
 const PAINT_MS = 5;     // milliseconds a frame may spend painting tiles
+const TILE_WAIT = 30;   // frames without a new tile, once there was no canvas memory for one
+const GROUND_WAIT = 1000; // milliseconds before an island's ground is tried for again, for the same want
 const TILES_KEPT = 96;  // tiles kept, of every island together, the oldest painted over first (24 MB)
 
 // What every island's tiles share: the clock they're seen by (a tick a frame), the canvases put by to paint again,
-// a scratch canvas for the shadows, and the caches themselves, so `TILES_KEPT` holds for a sea of islands as for one.
-const pool = { clock: 0, spare: [], scratch: null, caches: new Set() };
+// a scratch canvas for the shadows, the caches themselves, so `TILES_KEPT` holds for a sea of islands as for one, and
+// the tick before which no new tile is tried for (`again`), canvas memory having run out.
+const pool = { clock: 0, spare: [], scratch: null, caches: new Set(), again: 0 };
+// Out of canvas memory: every tile out of sight is given up, and the canvases put by. Those seen this frame or the last are kept.
+onShortage(() => {
+  for (const cache of pool.caches) for (const [key, t] of cache.tiles) {
+    if (!t.cv || t.used >= pool.clock - 1) continue;
+    cache.tiles.delete(key);
+    t.cv.width = 0;
+  }
+  for (const cv of pool.spare.splice(0)) cv.width = 0;
+});
 
 /** The camera's sums, for one tile of the map at one scale: what the painters above need of a camera. */
 class TileLook {
@@ -1126,10 +1138,7 @@ export class TileCache {
   /** Tiles of `map`, painted on canvases from the pool every island's tiles share. */
   constructor(map) {
     Object.assign(this, { map, tiles: new Map(), level: 0, dpr: 0, painted: 0 });
-    if (!pool.scratch) {
-      pool.scratch = document.createElement('canvas');
-      pool.scratch.width = pool.scratch.height = TILE;
-    }
+    pool.scratch ??= freshContext(TILE, TILE);
     pool.caches.add(this);
   }
 
@@ -1173,7 +1182,7 @@ export class TileCache {
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const key = `${L}:${tx}:${ty}`;
       let t = this.tiles.get(key);
-      if (!t && performance.now() - t0 < budget && this.map.ready(tx * S - TALL, ty * S - TALL, (tx + 1) * S + TALL, (ty + 1) * S + TALL)) { t = this.#paint(key, tx * S, ty * S, L, dpr, opts); painted++; }
+      if (!t && pool.clock >= pool.again && performance.now() - t0 < budget && this.map.ready(tx * S - TALL, ty * S - TALL, (tx + 1) * S + TALL, (ty + 1) * S + TALL)) { t = this.#paint(key, tx * S, ty * S, L, dpr, opts); if (t) painted++; }
       const x = Math.round(ox + tx * side), y = Math.round(oy + ty * side);
       const w = Math.round(ox + (tx + 1) * side) - x, h = Math.round(oy + (ty + 1) * side) - y;
       if (t) {
@@ -1197,12 +1206,13 @@ export class TileCache {
     return { drawn, missing, painted };
   }
 
-  /** Paint the tile whose corner is world (x0, y0) at scale L; open sea gets no canvas. */
+  /** Paint the tile whose corner is world (x0, y0) at scale L; open sea gets no canvas. Null if there's no canvas memory for one. */
   #paint(key, x0, y0, L, dpr, opts) {
     const S = TILE / (L * dpr);
     if (this.#open(x0, y0, S)) { const t = { cv: null, used: pool.clock }; this.tiles.set(key, t); return t; }
-    const cv = pool.spare.pop() || Object.assign(document.createElement('canvas'), { width: TILE, height: TILE });
-    const c = cv.getContext('2d');
+    const c = pool.spare.pop()?.getContext('2d') ?? freshContext(TILE, TILE);
+    if (!c) { pool.again = pool.clock + TILE_WAIT; return null; }
+    const cv = c.canvas;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-over';
     c.clearRect(0, 0, TILE, TILE);
@@ -1213,9 +1223,9 @@ export class TileCache {
     if (opts.ground) drawGround(c, look, map);
     if (opts.ground) for (const m of map.areas) drawArea(c, look, m, dpr);
     const list = opts.sprites ? standing(look, map) : [];
-    if (opts.sprites && opts.shadows && (L * dpr) / U >= FAR_SPRITES) {
+    const sc = pool.scratch ??= freshContext(TILE, TILE);
+    if (sc && opts.sprites && opts.shadows && (L * dpr) / U >= FAR_SPRITES) {
       // The shadows, laid only where there's ground to fall on (the tile's own pixels mask them), then darkening it.
-      const sc = pool.scratch.getContext('2d');
       sc.setTransform(1, 0, 0, 1, 0, 0);
       sc.globalCompositeOperation = 'source-over';
       sc.clearRect(0, 0, TILE, TILE);
@@ -1226,7 +1236,7 @@ export class TileCache {
       sc.drawImage(cv, 0, 0);
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = 'multiply';
-      c.drawImage(pool.scratch, 0, 0);
+      c.drawImage(sc.canvas, 0, 0);
       c.globalCompositeOperation = 'source-over';
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
     }

@@ -37,6 +37,7 @@ export function paintShipOn(cv, ship, { art = new ShipArt(), drowned = false, lo
   cv.width = Math.round(W * pr);
   cv.height = Math.round(H * pr);
   const ctx = cv.getContext('2d');
+  if (!ctx) return; // (no canvas memory: the page goes without her picture)
   ctx.setTransform(pr, 0, 0, pr, 0, 0);
   ctx.fillStyle = RAMPS.sea[3];
   ctx.fillRect(0, 0, W, H);
