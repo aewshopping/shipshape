@@ -40,7 +40,7 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
 * **Which plate**, and how much of the country round it is wanted. Show the trace laid over the plate.
 * **Who holds it.** So far the player always attacks. If he's to defend it (Gibraltar), that's new work: section 8.
 * **How many batteries, where, and how strong.** Bring the figures from `port-check`, not a guess.
-* **Whether any way in is to be left open.** The owner wants none by oversight, but kept one on purpose at Tripoli for a gunboat.
+* **Whether any way in is to be left open.** The owner wants none by oversight; one may be `left` on purpose.
 * **The town's style, and one great thing to know it by.** Two styles drawn close up, side by side, settled Tripoli's at once.
 * **What stands high**, and how high: ground level, elevated or high.
 
@@ -53,7 +53,7 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
    forts and batteries. Many have north down or to one side: turn it up first. Trace the geography; never put the picture in the game or the repository.
 2. **Trace it** into `PORTS` in the plate's own pixels: `land`, `rock` (cliffs, islets), `banks` with a depth each (by whose keel should float there, not by the plate's feet), `skerries`, `awash`, `palms`, and `bluffs` for ground a battery should stand high on (the points of its edge, each with its height, 9 units a level, 0 at both ends, the low ground on its left hand; its face must lie on dry land, 12 units or more from the water a hull can float in). `plan`
    sets its scale: choose it so the whole of the fighting ground lies on the map with sea room for a fleet to come in by, and no way in is narrower than a ship of the line is long.
-3. **Set its forces' places**: `posts` for batteries, each `[x, y, heading, fort]` on the plate (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them). The `fort` is what it's the front of (section 5): `high`, how far it's built up (9, elevated; left out, it stands on the ground as it lies), in which case it may stand in shoal water too; `shape`, `'point'` for a bastion; `of`, the ramp of its stone (`'stone'` for a red castle's own; the default is pale); `gate: 'right'` for a way out at its side; and `way`, the path from there. Then `moorings`, `traders`, `road` (the middle of the anchorage), and `enter`, the side the attacker comes in by and how far in from the edge he begins (`off`).
+3. **Set its forces' places**: `posts` for batteries, each `[x, y, heading, fort]` on the plate (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them). The `fort` is what it's the front of (section 5): `high`, how far it's built up (9, elevated; left out, it stands on the ground as it lies), in which case it may stand in shoal water too; `shape`, `'point'` for a bastion; `of`, the ramp of its stone (`'stone'` for a red castle's own; the default is pale); `gate: 'right'` or `'left'` for a way out at its side; and `way`, the path from there. Then `moorings`, `traders`, `road` (the middle of the anchorage), `inner` (the water inside the port), and `enter`, the side the attacker comes in by and how far in from the edge he begins (`off`).
    How much of it is land costs nothing, but how much is charted does: a port's chart stops a little to seaward of its outermost bank (`seaward`), so lay the harbour well down the map, away from the side he comes in by (Tripoli, before it had a town: 25.5 MB, against 30.4 charted whole).
 4. **Plan it as its defender would** (section 4): more than one way in, so the attacker has a choice of dangers, and never one that's free.
 5. **Prove it**: lay the chart over the plate and compare; `chart-check`, `surf-check`, `map-weight` and `map-snap` all take it by its name; `port-check` for its defences; and see that a boat can land by every post.
@@ -65,25 +65,37 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
 
 ## 4. Its defences
 
-**The rule: every way in lies under the guns, and the cheapest of them costs about three turns under fire, until the attacker silences a battery.** (The owner's: a port is planned to keep ships out. The three turns are a first
-guess, to be tuned in play.) So taking a port is a choice of which battery to deal with first, and how: with guns, by a landing behind it, or by running past. It must never be past winning.
+**The rules** (the owner's, all of them; `port-check` holds a port to each):
+
+1. **No battery has its back to the open sea**, whoever's guns are there to help it: not a drop of it within gunshot for 45° either side of straight behind, unless nothing can float there. Behind it should be the town, a quay, the desert, or the water inside the port (`inner`), that none comes to but past the guns.
+2. **Each covers the next.** Of the water a ship would lie in to attack one, within 80 units of it, another battery's guns bear on at least half. So none can be dealt with alone.
+3. **None stands by itself in the sea** with a path to nowhere. A battery's way out ends on dry land.
+4. **Every way in comes under the guns**, and the anchorage lies under those of two batteries or more, or else the way to it costs about three turns under fire.
+
+**How to place them so.** What went before was six batteries spread over the whole bay, two on the reef and one on the great shoal, to stretch the guns over every way in: all six had bare backs, and none could help another. What works is the other way about: **draw them in round what's worth guarding, and let the road be the water before it**, not the whole bay.
+
+* **Make a chain along the shore**, each 100 to 150 units from the next (one built up a level reaches 160), all facing the anchorage, with land behind. Tripoli's runs down the mole, past the castle to the beach.
+* **The ends of a chain are its weak places**, as nothing covers them from beyond. Shut each with something no ship can pass: Tripoli's south end is dry land, and its north end the broken reef its plate shows under the town wall, charted too shoal for a gunboat (`deep: 0.02`). Look for such a thing on the plate before adding a battery.
+* **A pointed battery suits a chain**, as its two sides sweep 140° between them and so look along the shore to its neighbours. A straight one sweeps 60° and helps nobody but one right before it.
+* **Two alone should cross their fire**: the English fort's two, 74 units apart, each point across the other's front.
+* **Turn them to the masonry last**: at Tripoli anything within 10° or so did as well, so each lies square to the mole, the castle wall or the shore.
+
+So taking a port is a choice of which battery to deal with first, and how: with guns, by a landing behind it, or by running past. It must never be past winning.
 
 `node lab/port-check.mjs <port> --map` proves it, by the game's own arcs, reach (each battery's by the height of its ground) and depths: how long each class of ship is under fire by her cheapest way in, what silencing each battery opens, and a plan of it all. Try other
 batteries with `--forts=` and another reach with `--reach=` before you change anything.
 
-* **Reach and place count for more than guns.** A gun reaches 125 units and a harbour mouth may be five times that, so two batteries cover next to nothing. Look for where the deep water narrows, and put them there: on the
-  reef's ends and the shoals as well as the shore.
+* **Reach and place count for more than guns.** A gun reaches 125 units and a bay may be five times that across, so don't try to shut the bay.
 * **Every class of ship has her own ways in.** A gunboat crosses flats no frigate can, so guard those too, or let them be long and leave her little to do once she's in.
 * **Never set a battery on a rock, or behind one.** The rock stands higher than its muzzles, so its captain sees no mark and it never fires. It looks perfect on a plan; the check says so ("the land hides...").
 * **A bastion bears nearly all round its front, but not close under its point** (`GUIDES/battery-types.md`), so a way in that hugs one is half free: have another battery look at that water.
-* **Batteries should cover each other's backs**, as boats land where a battery's own guns don't bear.
 * **Give it hands enough to hold** against a landing: four a gun fell too easily at Tripoli, and its six have 24 each (section 8 of the battery guide has the figures).
 * **The check knows only where the guns bear**, not how hard they hit, nor ships in the port or men in boats. Fight the port before you call it done.
 
-**Tripoli has six** (mole, English Fort, castle, both ends of the reef, the great shoal), all but the English Fort built up and that on its bluff: eight guns in each straight one and six in each bastion, three to a side, with 24 hands (the owner's). A frigate's cheapest way in costs her 2.3 turns and a brig 2.1, so the check still calls it
-amiss: its narrowest deep water is too wide for more, and a seventh battery in the middle of the reef changed nothing. A gunboat can slip in over the reef untouched, and that's left so on purpose (the owner's choice; `left` in its `PORTS` entry, which the check lets pass): one clever way in, for the smallest, is worth having.
+**Tripoli has six**: the mole's head, its end, the castle and the beach south of it, and the two of the English fort. Each has six guns, three to a side, and 24 hands. No sea lies behind any of them, and a neighbour covers 73% or more of the water about each. A ship of any size is under fire for 1.1 turns by the quickest way to the
+road, and then lies in it. A gunboat used to be able to reach it untouched over the reef, left so on purpose; now she gets into the bay that way, but not to the anchorage.
 
-* **Height and reach go together.** At Tripoli either alone did nothing: with six batteries and a reach of 200 but no height, the two on the reef saw nothing over their own rocks; with height but a reach of 125, a frigate still had a free way in. Raise any battery with rocks about it a level (9), which gives it the longer reach as well.
+* **Height and reach go together.** Raise any battery with rocks or houses about it a level (9), which gives it the longer reach (160) as well as the view.
 * **More guns don't close a gap, they only punish.** `port-check` gives the same turns under fire for four guns as for eight. What they change is the harm done (section 8 of the battery guide).
 * **After moving a post, or raising one, do all of it again**: `port-check`, a boat landed by it, `town-check` for its way out.
 
@@ -94,10 +106,10 @@ amiss: its narrowest deep water is too wide for more, and a seventh battery in t
 A battery set down by itself on a platform looked like a toy left on the shore, and the owner turned it down. **Each is the front of a fort** (`Plinth`, `bluffs.js`; its measures `RAISED.fort`; painted by `masonry.js`): the battery's own wall, carried on round a yard in the same courses, stone and height, with a low kerb across the back. It's only for the look of it, but
 for the ground raised under it. The battery works, fights and falls as it does anywhere.
 
-* **It must fill its front.** Four guns in a front 44 units long looked lost; there's room for eight in a row, or six about a point (`line`, `point`). A battery bigger than that, brought to a port in a custom battle, leaves the rest behind (`garrisoned`, `fleet.js`).
-* **It joins what's beside it**: the castle's battery is built against the castle in its red stone, the mole's stands at the head of the quay. Out on a reef it has boulders about its foot and a landing.
+* **It must fill its front.** Four guns in a front 44 units long looked lost; there's room for eight in a row, or six about a point (`line`, `point`), as all Tripoli's are. A battery bigger than that, brought to a port in a custom battle, leaves the rest behind (`garrisoned`, `fleet.js`).
+* **It joins what's beside it**: the castle's battery is built against the castle in its red stone, the mole's stands at the head of the quay. With low ground about it, it has boulders at its foot.
 * **It has a way out on foot** (the owner's): a gate, a ramp down if it's built up, and a path (`way`), clear of the blast (48 units), over dry ground and through nobody's wall. Its people run down it when it's ordered blown up. `town-check` proves each one. Their train burns longer than any other battery's (`FORT.train`), as they've further to run; those of the castle's have the whole yard to cross, and one in five is still caught.
-* See them with `node lab/snap.cjs "town.html?at=322,407,2;334,562,2" <file.png> 1980` (points of the plate, and how many pixels of the screen to one of art; `&guns=4` for another number of guns).
+* See them with `node lab/snap.cjs "town.html?at=354,468,2;334,562,2" <file.png> 1980` (points of the plate, and how many pixels of the screen to one of art; `&guns=4` for another number of guns).
 
 * **`seat` sets the battery where its walls meet the fort's front**, so it stands a few units forward of its post. Anything that places one by hand (a bench, a test, a viewer) must do the same, and set `ship.grounds` to the land, or it's drawn in its own grey stone in the wrong place.
 
@@ -192,7 +204,7 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 * **A wall's face painted a row of pixels short shows the sea behind it.** Easy to miss, as it's mostly sand that shows; the owner found it.
 * **The painter is slow by default.** Measuring every pixel against a castle and mole nowhere near it took 16 to 18 s; asking only of what's near (`inBox`) took 4, to the same picture. The people and quays since have put some back. Time it whenever you add a kind of thing, and compare the pictures pixel for pixel when you speed it up.
 * **It isn't only the painter that asks about the town.** Every point of surf along the coast, a third of a million of them, asks whether the town hides it, and that asks what stands at 48 points down the screen. Adding the forts' walls to that question doubled the
-  time before *anything* of the map was seen, to 20 s on a desktop, with the page frozen for half of it; the owner took it for a map that wouldn't load. Ask first whether a point is anywhere near (`open` in `barbary.js`, `skirts` in `bluffs.js`), and time from opening the page to seeing the ground, not only the town.
+  time before *anything* of the map was seen, to 20 s on a desktop, with the page frozen for half of it; the owner took it for a map that wouldn't load. Ask first whether a point is anywhere near (`open` in `barbary.js`, `skirts` in `bluffs.js`), keep the answer for each pixel, as neighbouring specks fall on the same one (`builtOver` in `land.js`: 8 s to the first sight of the ground came down to 6), and time from opening the page to seeing the ground, not only the town.
 * **Whole pictures of a town don't fit in a phone.** It was 32 MB until each pixel's colour was kept as a number.
 * **People need somewhere to be going.** Scattered evenly they look lost, and sent to a gate across the town they wander off down the lanes: `#haunt` offers only what's near enough to walk to.
 * **A gap of beach between two built things reads as a mistake.** Look at the whole waterfront from far out as well as each part of it close up.
@@ -259,7 +271,9 @@ says nothing of the port (the owner's point). What the *place* decides is all in
 
 The owner's, and not to be reopened without a reason:
 
-* **A port is planned to keep ships out.** No way in is safe by oversight. Tripoli's over the reef for a gunboat is left on purpose.
+* **A port is planned to keep ships out.** No way in is safe by oversight.
+* **No battery has its back to the open sea, each covers the next, and none stands alone in the sea with a path to nowhere** (section 4). The three out on Tripoli's reef and shoal were turned down for it.
+* **Little is drawn far from the town.** The rocks in the bay to the east were mostly taken out. (It's only for the look of it: they took no time to speak of.)
 * **Levels and reaches**: low 125 units, elevated 160, high 200. A cliff's guns are blind within 30 units of it; an elevated battery's aren't. High ground is a bluff that slopes away behind.
 * **Houses and walls stop shot from low guns only**, and nobody fights in a town.
 * **Batteries are fronts of forts, and the fort is only for the look of it.** Eight guns in a straight one at Tripoli and six in a bastion. Each has a path its people can flee by.
@@ -269,6 +283,6 @@ The owner's, and not to be reopened without a reason:
 * **Few townspeople, about the gates and the main ways.** 90 all over was too many.
 * **As much as can be is worked out, not stored**, and no scan of a plate goes in the repository.
 
-Ideas that came to nothing: a seventh battery in the middle of the reef (it changed no way in); a longer reach alone; a town kept as one picture.
+Ideas that came to nothing: batteries out on the reef and the shoals; a longer reach alone; a town kept as one picture.
 
-Still open: whether three turns under fire is right, as Tripoli gives a frigate only 2.3 and there's no better place for its guns; how hard the whole battle is for a fleet as the campaign gives it; the player holding a port.
+Still open: how hard the whole battle is for a fleet as the campaign gives it; the player holding a port.

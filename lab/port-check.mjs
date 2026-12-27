@@ -1,5 +1,6 @@
 // The engineer's proof of a port's defences: whether a ship can come in from sea without passing under its guns, headless, in a few seconds
-// (GUIDES/port-types.md). Every way in must lie under them, the cheapest of them for about `LEAST` turns, until a battery is silenced.
+// (GUIDES/port-types.md). Every way in must lie under them, and either lie under them for about `LEAST` turns or end under the guns of `ROAD` batteries, so that she's never out of their fire, until one is silenced. And whether each battery is well
+// placed: none with its back to the open sea, whoever's guns are there to help it (`ASTERN`), nor much of the water to either side of its back under no guns (`BACK`), and each with another to help it if it's attacked (`HELP`).
 //
 //   node lab/port-check.mjs                          every port, with the batteries its place in the campaign has (or, with none, a battery at each post)
 //   node lab/port-check.mjs tripoli --map            one, with a plan of what's under fire and the way in she'd take
@@ -15,14 +16,19 @@ import { MAPS, asMade } from '../js/atlas.js';
 import { portLand } from '../js/chart.js';
 import { carryOf, tooSteep } from '../js/bluffs.js';
 import { PLACES } from '../js/campaign.js';
-import { DRAUGHT, GUNS, HULLS, MAP, TURN_TIME, arcOf } from '../js/config.js';
+import { DRAUGHT, GUNS, HULLS, MAP, RAISED, TURN_TIME, arcOf } from '../js/config.js';
 import { layField } from '../js/fleet.js';
 import { PORTS, placed } from '../js/ports.js';
 import { Ship, inArc } from '../js/ship.js';
 import { designOf, fit, shipOptions } from '../js/shipyard.js';
 
 const LEAST = 3;       // turns under fire the cheapest way in should cost
+const ROAD = 2;        // ...unless the anchorage itself lies under the guns of as many batteries as this
 const PACE = 20;       // units a second she comes in at: a little under a frigate's best
+const ASTERN = 45 * (Math.PI / 180); // how far either side of straight behind a battery there may be no water at all within gunshot that a ship can lie in and fire on it from, but what's inside the port
+const BACK = 0.1;      // the most of the water behind a battery, from which it could be fired on, that may lie under no guns
+const HELP = 0.5;      // the least of the water close about it that another battery's guns should bear on...
+const CLOSE = 80;      // ...as far as this from it, units: where a ship lies to batter it, or to land her men
 const CELL = 10;       // units a square of the plan
 const BEAM = 8;        // units of water she wants either side of her
 const FREE = 0.001;    // what a unit out of their reach costs against one under fire, so that of two ways alike she takes the shorter
@@ -41,7 +47,9 @@ const built = (hull, changes) => fit(designOf(hull, changes));
 const told = (text) => {
   const [hull, at = ''] = text.split(':'), post = at.split(',').map(Number);
   if (!HULLS[hull]?.fort || post.length < 3 || post.length > 4 || !post.every(Number.isFinite)) { console.error(`"${text}" isn't a battery: say, "bastion:322,407,-40", or "bastion:322,407,-40,9" for one on a platform 9 units high.`); process.exit(2); }
-  return { design: { ...built(hull), name: `${hull} at ${post[0]},${post[1]}` }, post };
+  // (Its guns as many as the campaign gives a port's batteries, and its fort of its own shape, or it wouldn't be what stands there in the game.)
+  const { line, point } = RAISED.fort, guns = HULLS[hull].bastion ? point : line, design = fit(designOf(hull, { extra: HULLS[hull].bastion ? guns / 2 - 2 : guns - 4 }));
+  return { design: { ...design, name: `${hull} at ${post[0]},${post[1]}` }, post: [...post.slice(0, 3), { high: post[3] ?? 0, shape: HULLS[hull].bastion ? 'point' : 'line', way: [] }] };
 };
 
 /** The batteries a port is proved with, each its design and its post. */
@@ -131,6 +139,28 @@ function wayIn(wet, hot, from, to) {
   return { way, units, turns: units / PACE / TURN_TIME };
 }
 
+/** Whether a point lies in the water inside the port (`inner`). */
+function inside({ plan, inner = [] }, wx, wy) {
+  const x = wx / plan.scale + plan.x, y = wy / plan.scale + plan.y;
+  return inner.reduce((yes, [ax, ay], k) => { const [bx, by] = inner.at(k - 1); return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !yes : yes; }, false);
+}
+
+/**
+ * How well a battery is placed: of the water within gunshot behind it (more than a right angle off the way it faces) that a gunboat can lie in and fire on it from, how many squares there are, how much is straight behind it (`sea`) and how much lies under
+ * no guns (`bare`), leaving out what's inside the port; and of all such water close about it, how much another battery's guns bear on (`helped`).
+ */
+function standing(port, k, forts, each, land, wet) {
+  const f = forts[k], others = either(each.filter((_, i) => i !== k)), c = Math.cos(f.heading), s = Math.sin(f.heading), R = GUNS.range;
+  let behind = 0, sea = 0, bare = 0, close = 0, helped = 0;
+  for (let n = 0; n < N * N; n++) {
+    const x = mid(n % N), y = mid(Math.floor(n / N)), dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy);
+    if (!wet[n] || d > R || land.screened(x, y, f.x, f.y, 0, f.stand)) continue;
+    if (dx * c + dy * s < 0 && !inside(port, x, y)) { behind++; if (-(dx * c + dy * s) > d * Math.cos(ASTERN)) sea++; if (!each.some((hot) => hot[n])) bare++; }
+    if (d <= CLOSE) { close++; helped += others[n]; }
+  }
+  return { behind, sea, bare, helped: close ? helped / close : 1 };
+}
+
 const either = (all) => { const hot = new Uint8Array(N * N); for (const one of all) for (let k = 0; k < hot.length; k++) hot[k] |= one[k]; return hot; };
 const turns = (t) => `${t.toFixed(1)} turns`;
 
@@ -163,6 +193,17 @@ for (const name of ports) {
     for (let c = 0; c < hot.length; c++) if (land.height(mid(c % N), mid(Math.floor(c / N))) < 0 && bears(f, mid(c % N), mid(Math.floor(c / N)), null)) { could++; does += each[k][c]; }
     if (does < could / 2) wrong.push(`the land hides ${Math.round((100 * (could - does)) / could)}% of the water before ${f.name}'s guns from them`);
   });
+  const over = each.filter((h) => h[to]).length;
+  console.log(`  The road lies under the guns of ${over} of them`);
+  const shoal = afloat(land, DRAUGHT.shallow);
+  console.log('  How each stands:');
+  forts.forEach((f, k) => {
+    const { behind, sea, bare, helped } = standing(port, k, forts, each, land, shoal), open = behind ? bare / behind : 0;
+    console.log(`    ${k + 1}. ${f.name}: ${sea ? 'the open sea straight behind it' : 'no sea straight behind it'}${behind ? `, ${Math.round(100 * open)}% of the water to either side of its back under no guns` : ''}; another battery bears on ${Math.round(100 * helped)}% of the water close about it`);
+    if (sea) wrong.push(`${f.name} has its back to the open sea`);
+    if (behind > 3 && open > BACK) wrong.push(`${f.name} has its flanks open to water under no guns`);
+    if (helped < HELP) wrong.push(`${f.name} would have little help if it were attacked`);
+  });
   for (const [kind, who] of Object.entries(CLASSES)) {
     const wet = afloat(land, DRAUGHT[kind]), found = (ways[kind] = wayIn(wet, hot, from, to));
     if (!found) { console.log(`  ${who}: no way in to the road`); if (kind === 'deep') wrong.push('a frigate has no way in at all: there must be one, however dear'); continue; }
@@ -173,7 +214,7 @@ for (const name of ports) {
     console.log(`  ${who}: at least ${turns(found.turns)} under fire (${Math.round(found.units)} units), ${Math.round((100 * covered) / sea)}% of her water covered${without ? `; with one battery silenced, ${without}` : ''}`);
     if (port.left?.includes(kind)) { if (found.units < CELL) console.log(`  ${who} can come in without passing under any guns: left so, by the owner's choice`); }
     else if (found.units < CELL) wrong.push(`${who} can come in without passing under any guns`);
-    else if (found.turns < LEAST) wrong.push(`${who} is under fire for only ${turns(found.turns)} on the cheapest way in, and it should be about ${LEAST}`);
+    else if (found.turns < LEAST && over < ROAD) wrong.push(`${who} is under fire for only ${turns(found.turns)} on the cheapest way in, and then lies in the road with fewer than ${ROAD} batteries on her: it should be about ${LEAST}`);
   }
   const seen = ways.deep?.way.filter((_, k, all) => k % 8 === 0 || k === all.length - 1).map((k) => `${Math.round(mid(k % N) / port.plan.scale + port.plan.x)},${Math.round(mid(Math.floor(k / N)) / port.plan.scale + port.plan.y)}${hot[k] ? '!' : ''}`);
   if (seen) console.log(`  A frigate's cheapest way in, on the plate (! under fire): ${seen.join('  ')}`);

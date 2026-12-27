@@ -29,7 +29,7 @@ const CLEAR = 88;    // units to seaward of its outermost bank that a port is ch
  * `town` is its town (`town.js`, `barbary.js`): its `walls`, `castle` and `mole`, each a ring; the middle of its `mosques`, with their length and breadth in units; the middle of the castle's `yard`; `lanes`, the way its lanes lie; `quay`, the way the mole runs out; its `quays`, each a ring, and the `seawall` that shuts in the outer one; its main `streets`, broader than the lanes, and its `market` square, with its breadth from the middle in units; its `gates`, with the way each looks out; and the `roads` that lead away from them.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, and the fort each is the front of (`Plinth`, bluffs.js: how `high` it's built up, its `shape`, the ramp of its stone (`of`) if it isn't
  * the honey-coloured sort, and the `way` out of it, that its people run by); `moorings` where its ships ride at
- * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from (only `lab/port-check.mjs` asks); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass); and `enter` the side of the map an attacker comes in by, with how far in from it his zone begins (`off`), how far along
+ * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass); and `enter` the side of the map an attacker comes in by, with how far in from it his zone begins (`off`), how far along
  * it the zone's middle lies, and its length, units.
  */
 export const PORTS = {
@@ -38,7 +38,7 @@ export const PORTS = {
     plan: { scale: 1.6, x: 580, y: 740 - 580 / 1.6 },
     land: [
       [-200, 478], [25, 477], [45, 472], [70, 474], [86, 462], [102, 460], [112, 465], [121, 446], [136, 433], [175, 431], [200, 437], [245, 434], [268, 426], // the west beach and the town's north wall
-      [267, 410], [276, 402], [292, 404], [303, 394], [316, 389], [327, 396], [334, 413], [329, 422], [341, 444], [359, 472], [350, 482], [326, 452], [311, 428], [296, 432], [280, 437], [256, 438], // the mole: its battery, and the arm that shuts in the port
+      [267, 410], [276, 402], [292, 404], [303, 394], [316, 389], [327, 396], [334, 413], [329, 422], [341, 442], [350, 449], [372, 478], [368, 488], [354, 491], [326, 452], [311, 428], [296, 432], [280, 437], [256, 438], // the mole: its battery, and the arm that shuts in the port
       [248, 456], [258, 480], [266, 490], [262, 505], [276, 522], [300, 534], [314, 541], [331, 552], [333, 566], [321, 576], // the port, and the castle
       [332, 592], [340, 615], [355, 645], [365, 665], [385, 690], [400, 705], [430, 728], [460, 742], [480, 748], [505, 750], [525, 735], [530, 722], [545, 715], [570, 712], // the bay
       [580, 700], [598, 690], [612, 678], [625, 664], [645, 665], [660, 657], [690, 650], [705, 640], [722, 625], [740, 612], [752, 598], [758, 580], [762, 563], [780, 552],
@@ -46,10 +46,9 @@ export const PORTS = {
       [1095, 560], [1102, 540], [1100, 515], [1088, 495], [1082, 478], [1085, 460], [1100, 451], [1120, 446], [1400, 446], [1400, 1500], [-200, 1500],
     ],
     rock: [
-      [440, 345, 13, 8, -25], [490, 327, 9, 7, 0], [524, 302, 11, 7, -20], [565, 296, 10, 7, 0], [612, 276, 9, 5, 0], [636, 266, 8, 4, 80], // the reef's islets, broken one from the next
-      [346, 455, 26, 4, 57], [285, 412, 10, 5, -10], [175, 437, 26, 7, 0], [120, 456, 12, 7, -40], // the mole's arm, and the rock the town stands on
-      [640, 676, 22, 9, -10], [548, 726, 14, 8, 0], [1100, 470, 20, 11, 80], [955, 592, 20, 8, 8], // low cliffs along the shore
-      [830, 668, 26, 12, 0], [885, 610, 18, 9, 0], [1020, 655, 30, 12, 0], [1075, 650, 20, 10, 0], [650, 738, 26, 11, 0], [600, 740, 16, 9, 0], // the hills behind
+      [440, 345, 13, 8, -25], [490, 327, 9, 7, 0], [524, 302, 11, 7, -20], [580, 292, 10, 7, 0], [634, 266, 9, 5, 60], // the reef's islets, broken one from the next
+      [336, 438, 10, 4, 57], [285, 412, 10, 5, -10], [175, 437, 26, 7, 0], [120, 456, 12, 7, -40], // the mole's arm, and the rock the town stands on
+      [640, 676, 22, 9, -10], [600, 740, 18, 9, 0], [900, 640, 24, 11, 0], // a low cliff in the bay, and the hills behind (three of the plate's ten: away from the town there's little to look at, and it all takes time to paint)
     ],
     bluffs: [{ back: 70, seed: 5, rim: [[757, 612, 0], [764, 603, 5], [769, 590, 12], [772, 576, 17], [784, 565, 18], [803, 558, 18], [822, 566, 18.2], [842, 569, 17.5], [862, 574, 15], [882, 584, 11], [904, 584, 9.2], [926, 592, 7], [946, 596, 3], [962, 602, 0]] }], // the English fort's height
     banks: [
@@ -57,50 +56,51 @@ export const PORTS = {
       { deep: 0.14, at: [[240, 430], [312, 440], [344, 486], [370, 560], [420, 625], [520, 640], [590, 605], [640, 570], [660, 610], [640, 680], [480, 780], [320, 640], [250, 530]] }, // the head of the bay and the port, too shoal for a frigate
       { deep: 0.13, at: [[881, 370], [895, 348], [920, 345], [932, 362], [925, 370], [910, 374]] },
       { deep: 0.08, at: [[798, 380], [803, 374], [825, 374], [835, 367], [860, 369], [868, 385], [862, 398], [840, 393], [820, 398]] },
-      { deep: 0.08, at: [[934, 330], [944, 320], [947, 340], [938, 346]] },
       { deep: 0.06, at: [[632, 420], [640, 404], [668, 400], [676, 410], [665, 430], [636, 440]] },
-      { deep: 0.05, at: [[682, 468], [692, 446], [702, 452], [700, 462]] },
       { deep: 0.055, at: [[425, 352], [432, 332], [480, 314], [518, 290], [560, 272], [595, 256], [645, 238], [674, 262], [640, 284], [600, 304], [560, 312], [520, 344], [480, 350], [440, 362]] }, // the reef
       { deep: 0.03, at: [[738, 400], [755, 396], [770, 410], [800, 410], [815, 418], [812, 435], [802, 452], [807, 470], [795, 485], [775, 500], [760, 508], [752, 530], [738, 550], [718, 545], [708, 550], [700, 560], [680, 565], [662, 568], [660, 530], [672, 505], [690, 495], [700, 480], [715, 468], [722, 450], [725, 425]] }, // the great shoal
+      { deep: 0.02, at: [[-200, 440], [20, 428], [60, 412], [92, 404], [120, 386], [158, 380], [190, 367], [222, 362], [246, 346], [270, 346], [290, 338], [312, 350], [319, 368], [317, 388], [300, 400], [268, 432], [120, 475], [-200, 490]] }, // the broken reef under the town's north wall, that nothing floats over: it keeps the back of the mole's battery
       { deep: 0.05, at: [[395, 695], [430, 715], [470, 725], [500, 728], [540, 710], [570, 690], [600, 657], [645, 650], [645, 640], [636, 620], [636, 595], [650, 588], [660, 600], [665, 612], [690, 620], [715, 605], [730, 590], [745, 575], [750, 550], [770, 528], [800, 527], [830, 538], [860, 540], [890, 550], [950, 548], [1000, 540], [1040, 522], [1075, 490], [1130, 520], [1110, 640], [700, 760], [390, 760]] }, // the flats all along the shore
     ],
-    skerries: [[581, 281], [594, 262], [506, 330], [332, 385], [352, 378], [341, 404], [240, 399], [990, 549], [1020, 578], [1035, 545], [1058, 566]],
-    awash: [[462, 333], [468, 341], [478, 336], [500, 343], [515, 340], [525, 337], [540, 284], [548, 288], [575, 298], [583, 299], [600, 299], [640, 245], [648, 247], [655, 262], [668, 265],
-      [40, 459], [70, 454], [95, 443], [132, 424], [192, 424], [230, 419], [245, 418], [262, 402], [282, 397], [292, 386], [305, 380], [302, 372], [980, 570], [1000, 556], [1012, 566], [1046, 552]],
-    palms: [[355, 690, 7], [395, 730, 6], [330, 625, 5], [450, 765, 7], [700, 668, 4], [735, 640, 5], [905, 600, 4], [1030, 616, 6], [60, 500, 5], [100, 490, 4], [560, 745, 5], [280, 640, 6], [310, 660, 5]],
+    skerries: [[594, 262], [506, 330], [332, 385], [240, 399], [282, 368], [196, 390], [140, 402], [86, 424]],
+    awash: [[465, 337], [508, 341], [545, 286], [600, 299], [648, 247], [655, 262],
+      [40, 459], [70, 454], [95, 443], [132, 424], [192, 424], [230, 419], [245, 418], [262, 402], [282, 397], [292, 386], [305, 380], [302, 372]],
+    palms: [[355, 690, 7], [395, 730, 6], [330, 625, 5], [450, 765, 7], [700, 668, 4], [735, 640, 5], [60, 500, 5], [100, 490, 4], [560, 745, 5], [280, 640, 6], [310, 660, 5]],
     town: {
       walls: [[132, 455], [180, 450], [234, 449], [241, 470], [250, 490], [272, 516], [298, 541], [286, 556], [304, 590], [238, 602], [222, 604], [200, 597], [142, 550], [122, 540], [130, 535]],
       castle: [[301, 540], [312, 539], [326, 552], [329, 565], [318, 573], [316, 588], [303, 586], [291, 562]],
-      mole: [[318, 418], [329, 426], [355, 474], [349, 480], [341, 474], [312, 428]],
+      mole: [[318, 418], [329, 426], [349, 463], [337.5, 468.5], [312, 428]],
       // The harbour front, all one with the town: the quay out to the mole under its sea wall, from the corner of the town to the battery at the mole's head; and the quay from the mole gate along the foot of the wall to the castle.
       quays: [[[234, 448.5], [250, 439.5], [270, 428.5], [290, 419], [311, 405.5], [326, 418], [313, 431], [298, 435], [282, 441], [265, 446], [258, 453], [258, 468], [243, 468]],
         [[242, 455], [257, 455], [265, 478], [273, 494], [286, 511], [309, 533], [302, 541], [297, 544], [270, 519], [247, 492], [238, 471]]],
       seawall: [[234, 449], [250, 440], [270, 429], [290, 419.5], [311, 406]],
       mosques: [[252, 520, 24, 17], [196, 480, 20, 15], [226, 568, 20, 14], [168, 520, 17, 13]],
       yard: [315, 562], lanes: 0.62, quay: [37, 56],
-      streets: [[[264, 597], [259, 581], [247, 556], [238, 530], [235, 500], [237, 478], [238, 461]], [[238, 461], [252, 452], [268, 441], [290, 430], [309, 422], [326, 432], [342, 460]], [[171, 573], [177, 556], [186, 532], [207, 511], [235, 500]]], // from the south gate through the market to the mole gate, on from there along the mole, and from the oasis gate to the market
+      streets: [[[264, 597], [259, 581], [247, 556], [238, 530], [235, 500], [237, 478], [238, 461]], [[238, 461], [252, 452], [268, 441], [290, 430], [309, 422], [326, 432], [339, 450]], [[171, 573], [177, 556], [186, 532], [207, 511], [235, 500]]], // from the south gate through the market to the mole gate, on from there along the mole, and from the oasis gate to the market
       market: [235, 501, 9],
       gates: [[264, 597.3, 80], [171, 573.5, 129], [238, 460.8, -18]], // the south gate, the oasis gate, and the gate to the mole
       roads: [
         [[264, 597], [266, 618], [292, 652], [330, 700], [392, 752], [470, 778], [540, 756], [582, 720], [628, 706], [690, 706], [745, 662], [788, 622], [802, 612], [812, 600], [808, 587], [805, 579]], // round the bay to the English fort
         [[266, 618], [262, 660], [285, 720], [276, 800], [300, 900]], // to the south
         [[171, 573], [158, 592], [124, 612], [70, 628], [0, 632]],
-        [[329.5, 588], [330, 604], [331, 620], [318, 640], [292, 652]], // from the battery under the castle
+        [[329.5, 590], [326, 599], [314, 606], [303, 620], [292, 652]], // from the battery under the castle
+        [[318, 634], [306, 642], [292, 652]], // from the one on the beach
+        [[847, 588], [845, 598], [836, 610], [818, 619], [788, 622]], // and from the redoubt by the English fort
       ],
     },
+    // Four down the side of the harbour and two on the English fort's height, each in reach of the next, and all with their backs to the quay, the port, the town or the desert.
     posts: [
-      [322, 407, -40, { high: 9, shape: 'point', way: [[303, 424], [290, 430], [268, 441], [252, 452]] }],                                 // the mole's head: out along the quay to the town
-      [801, 570, -115, { of: 'stone', back: 14, way: [[808, 587], [812, 600], [802, 612], [788, 622], [768, 641]] }],             // the English fort: down behind the hill to the road
-      [337, 562, 0, { high: 9, of: 'stone', gate: 'right', way: [[329.5, 592], [330, 604], [331, 620], [324, 634]], built: 1 }],           // under the castle: by its foot to the beach
-      [440, 345, -120, { high: 9, shape: 'point', way: [[451, 365], [467, 372]], built: 2 }],                                              // the reef's western end, its eastern, and the great shoal: to a landing of its own
-      [638, 267, 60, { high: 9, shape: 'point', way: [[626, 247], [610, 241]], built: 2 }],
-      [738, 410, -130, { high: 9, shape: 'point', way: [[753, 428], [770, 433]], built: 2 }],
-      [214, 441, -93, { back: 9.5, way: [[208, 446], [180, 443], [160, 443]] }],                                                 // the beach west of the town
+      [322, 407, -32, { high: 9, shape: 'point', way: [[303, 424], [290, 430], [268, 441], [252, 452]] }],                      // the mole's head: out along the quay to the town
+      [354, 468, -36, { high: 9, shape: 'point', gate: 'left', way: [[341.5, 452.5], [332, 438], [325.4, 428]] }],              // the mole's end: back along the mole
+      [337, 562, -8, { high: 9, shape: 'point', of: 'stone', gate: 'right', way: [[329.5, 592], [326, 599], [314, 606], [303, 620]], built: 1 }], // under the castle: by its foot to the road
+      [334, 626, -28, { high: 9, shape: 'point', way: [[312, 637], [300, 655]] }],                                              // the beach south of it: straight inland
+      [796, 572, -85, { of: 'stone', back: 14, shape: 'point', way: [[800, 592], [802, 612], [788, 622], [768, 641]] }],        // the English fort, and the redoubt beside it: down behind the hill
+      [842, 576, -120, { of: 'stone', back: 14, shape: 'point', way: [[847, 594], [838, 610], [822, 622], [800, 634]] }],
     ],
-    left: ['shallow'], // a gunboat may slip in over the reef: the clever way in
-    moorings: [[430, 440, -60], [515, 470, -80], [470, 520, -60], [560, 430, -60], [590, 500, -90], [430, 560, -45], [520, 560, -90], [640, 360, -45]],
-    traders: [[390, 530, 80], [560, 590, 20], [600, 560, 200], [470, 600, 100]],
-    road: [500, 520],
+    moorings: [[400, 470, -60], [440, 505, -70], [395, 535, -45], [450, 560, -60], [430, 425, -60], [490, 455, -70], [500, 530, -90], [545, 490, -70]],
+    traders: [[384, 590, 80], [560, 590, 20], [600, 560, 200], [470, 600, 100]],
+    road: [400, 500],
+    inner: [[256, 436], [280, 437], [310, 430], [341, 476], [357, 489], [341, 552], [300, 540], [250, 500]],
     enter: { side: 'north', off: 160, along: 60, width: 420 },
   },
 };

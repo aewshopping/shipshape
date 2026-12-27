@@ -91,7 +91,7 @@ export class Bluff {
  * The fort a port's battery is the front of. To the rules a battery is only ever its own walls, guns and people (`FortPlan`); this is the masonry it's set in, drawn as those same walls carried on, so the two are seen as one:
  * pointed for a bastion (`shape` 'point') and square for a straight battery ('line'), its parapet running on from theirs round the flanks, a yard behind, and a gate, where a way out leads down from it, by which its
  * people run if it's to be blown up. Built up `high` units where there's no high ground to be had, on a reef, a shoal or a mole's head, it's raised ground to the rules as a bluff is (`rise`); on the ground (0),
- * it's nothing to them. `x`, `y` is the battery's middle and `c`, `s` the way it faces; `of` the ramp of its stone; `gate` the side its way out is on, 'back' or 'right'; and `way` the points that leads by, the first
+ * it's nothing to them. `x`, `y` is the battery's middle and `c`, `s` the way it faces; `of` the ramp of its stone; `gate` the side its way out is on, 'back', 'right' or 'left'; and `way` the points that leads by, the first
  * `built` of them along a causeway.
  */
 export class Plinth {
@@ -117,19 +117,18 @@ export class Plinth {
     });
     this.ring = ring.map(world);
     // The way out: the gate, the ramp from it and the causeway from that.
-    this.side = gate === 'right' ? { u: 4 - back, v: w, du: 0, dv: 1 } : { u: -back, v: 0, du: -1, dv: 0 };
+    this.side = gate === 'right' ? { u: 4 - back, v: w, du: 0, dv: 1 } : gate === 'left' ? { u: 4 - back, v: -w, du: 0, dv: -1 } : { u: -back, v: 0, du: -1, dv: 0 };
     const G = this.side, off = (a, b = 0) => world([G.u + G.du * a - G.dv * b, G.v + G.dv * a + G.du * b]);
     this.ramp = high ? F.ramp : 0;
     const foot = off(this.ramp + (high ? 0 : 1));
     this.causeway = built ? [off(this.ramp - 0.5), ...way.slice(0, built)] : null;
-    this.landing = built && built === way.length ? way.at(-1) : null;
     this.out = [off(-1.5), foot, ...way];
-    // A lantern either side of the gate, and one on the landing.
-    this.lanterns = [off(-1.4, F.gate + 1), off(-1.4, -F.gate - 1), ...(this.landing ? [[this.landing[0] + 2.4, this.landing[1] - 1.6]] : [])].map(([a, b]) => ({ x: a, y: b }));
+    // A lantern either side of the gate.
+    this.lanterns = [off(-1.4, F.gate + 1), off(-1.4, -F.gate - 1)].map(([a, b]) => ({ x: a, y: b }));
     this.fort = boxOf(this.ring);
-    this.box = boxOf([...this.ring, foot, ...(this.causeway ?? [])], F.head);
+    this.box = boxOf([...this.ring, foot, ...(this.causeway ?? [])], 2 * F.path);
     this.skirt = boxOf(this.ring, SKIRT);
-    this.near = boxOf([...this.ring, foot, ...(this.causeway ?? [])], F.head + RAISED.footing * 2);
+    this.near = boxOf([...this.ring, foot, ...(this.causeway ?? [])], 2 * F.path + RAISED.footing * 2);
   }
 
   /** A point of the land in the battery's own frame. */
@@ -167,7 +166,6 @@ export class Plinth {
       if (off > d) { d = off; along = run + t * l; }
       run += l;
     }
-    if (this.landing) d = Math.max(d, F.head - Math.max(Math.abs(x - this.landing[0]), Math.abs(y - this.landing[1]), (Math.abs(x - this.landing[0]) + Math.abs(y - this.landing[1])) * 0.72));
     return { d, along, h: F.low, ramp: false };
   }
 

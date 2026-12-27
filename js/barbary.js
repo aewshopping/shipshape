@@ -89,6 +89,7 @@ export function townOf(plan) {
   const { walls: WALLS, castle: CASTLE, mole: MOLE, mosques: MOSQUES, yard: [KX, KY], gates: GATES, market: [SX, SY, SQ] } = plan, style = STYLES.bright;
   const C = Math.cos(plan.lanes), S = Math.sin(plan.lanes); // the lie of its lanes, along the harbour
   const MA = Math.atan2(plan.quay[1], plan.quay[0]), MC = Math.cos(MA), MS = Math.sin(MA); // the way the mole runs out
+  const LIGHT = { a: 22, b: 7 }; // where the harbour light stands, along the mole and toward the port, units
   // (Most of the picture is nowhere near the mole or the castle, and needn't be measured against them.)
   const NEAR_MOLE = boxOf(MOLE), NEAR_CASTLE = boxOf(CASTLE, 9), NEAR_TOWN = boxOf(WALLS, 6);
 
@@ -134,13 +135,13 @@ export function townOf(plan) {
     const a = (x - MOLE[0][0]) * MC + (y - MOLE[0][1]) * MS, b = -(x - MOLE[0][0]) * MS + (y - MOLE[0][1]) * MC; // along it, and toward the port
     const slab = joint(a + 90, b + 90, 3.4, 2.2);
     if (d < 1.2) return b < 0 && a > 8 ? { h: 1.7 + (((a % 2.6) + 2.6) % 2.6 < 1.5 ? 2.2 : 1.2), m: 'quay', tone: 5 } : { h: 1.9, m: 'quay', tone: 5 };
-    const n = Math.floor((a - 14) / 19), t = a - 14 - n * 19;
-    if (n >= 0 && n < 4 && t < 15.5 && b > 4 && b < 11.4) return { h: 5 + ball(b - 7.7, 3.7, 0.75), m: 'shed', tone: 5, look: 'doors' };
-    // At the end of it the harbour light.
-    const lamp = Math.hypot(a - 97, b - 9);
+    const n = Math.floor((a - 11.5) / 19), t = a - 11.5 - n * 19;
+    if (n > 0 && n < 3 && t < 15.5 && b > 4 && b < 11.4) return { h: 5 + ball(b - 7.7, 3.7, 0.75), m: 'shed', tone: 5, look: 'doors' };
+    // By the first of them the harbour light. (The end of it is the battery's.)
+    const lamp = Math.hypot(a - LIGHT.a, b - LIGHT.b);
     if (lamp < 3.4) return lamp < 1.3 ? { h: 12.6 + ball(lamp, 1.3), m: 'tiles', tone: 4 } : lamp < 1.9 ? { h: 9.6, m: 'lamp', r: 'gold', tone: 2 } : { h: lamp > 2.9 ? 9.4 : 8.8, m: 'minaret', tone: lamp > 2.9 ? 5 : 4 };
     // Casks, bales and sacks, landed in heaps between the sheds and the water.
-    if (a > 12 && a < 92 && b > 12.6 && d > 1.2 && hash(Math.floor(a / 10.4), 3, 62) < 0.62) {
+    if (a > 30 && a < 66 && b > 12.6 && d > 1.2 && hash(Math.floor(a / 10.4), 3, 62) < 0.62) {
       const i = Math.floor(a / 2.6), j = Math.floor((b - 12.6) / 2.6), w = hash(i, j, 61), du = a - (i + 0.5) * 2.6, dv = b - 12.6 - (j + 0.5) * 2.6, q = Math.max(Math.abs(du), Math.abs(dv)), o = Math.hypot(du, dv);
       if (j < 2 && d + dv > 3.2) { // (none of it over the edge)
         if (w < 0.3 && o < 1.1) return { h: 3.4, m: 'timber', tone: o < 0.7 ? 4 : 2 };
@@ -291,10 +292,10 @@ export function townOf(plan) {
     return all.sort((p, q) => p.j - q.j);
   };
 
-  // By night a lantern burns either side of each gate, at the castle's bastions and over its yard, and the harbour light at the end of the mole: `up`, how high each hangs, and `reach`, how far it throws, in units.
+  // By night a lantern burns either side of each gate, at the castle's bastions and over its yard, and the harbour light on the mole: `up`, how high each hangs, and `reach`, how far it throws, in units.
   const posts = GATES.flatMap((G) => [-1, 1].map((k) => ({ x: G.x + G.c * 3 - G.s * k * 3.4, y: G.y + G.s * 3 + G.c * k * 3.4 })));
   const lamps = [...posts.map((p) => ({ ...p, up: 4.4, reach: 9 })), ...BASTIONS.map(({ x, y }) => ({ x, y, up: 11, reach: 13 })), { x: KX + 5, y: KY + 9, up: 3, reach: 10 },
-    { x: MOLE[0][0] + 97 * MC - 9 * MS, y: MOLE[0][1] + 97 * MS + 9 * MC, up: 11, reach: 24 }];
+    { x: MOLE[0][0] + LIGHT.a * MC - LIGHT.b * MS, y: MOLE[0][1] + LIGHT.a * MS + LIGHT.b * MC, up: 11, reach: 24 }];
 
   /** Whether a point is the castle's own ground: a fort built against it stops at its wall. */
   const keeps = (x, y) => inBox(NEAR_CASTLE, x, y) && (inRing(CASTLE, x, y).d > 0 || bastionAt(x, y) > 0);

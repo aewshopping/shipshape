@@ -627,8 +627,17 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   // breaker, ripple or white water runs over a rock or a tree's picture (standing up the screen, it covers the water
   // beyond its foot), nor up on dry land. They're drawn live over the tiles, so where each may show is worked out here.
   // They break a pixel short of whatever stands there.
+  // (What's built is asked once for each pixel of art, and its answer kept while the marks are laid: one after another falls on the same, and each asks what every house down the screen from it is.)
+  const told = town && new Uint8Array(town.W * town.H);
+  const builtOver = (x, y) => {
+    const i = Math.round(x * U), j = Math.round(y * U), a = i - Math.round((town?.x ?? 0) * U), b = j - Math.round((town?.y ?? 0) * U), n = told && a >= 0 && b >= 0 && a < town.W && b < town.H ? b * town.W + a : -1;
+    if (n >= 0 && told[n]) return told[n] === 2;
+    const px = (i + 0.5) / U, py = (j + 0.5) / U, over = !!town?.hides(px, py) || plinths.some((p) => p.under(px, py) > -2 / U);
+    if (n >= 0) told[n] = over ? 2 : 1;
+    return over;
+  };
   const covered = (x, y) => {
-    if (town?.hides(x, y) || plinths.some((p) => p.under(x, y) > -2 / U)) return true;
+    if (builtOver(x, y)) return true;
     const i0 = Math.floor((x - B.minX - TALL) / BUCKET), i1 = Math.floor((x - B.minX + TALL) / BUCKET);
     const j0 = Math.floor((y - B.minY - TALL) / BUCKET), j1 = Math.floor((y - B.minY + TALL) / BUCKET);
     for (let bj = Math.max(0, j0); bj <= Math.min(by - 1, j1); bj++) for (let bi = Math.max(0, i0); bi <= Math.min(bx - 1, i1); bi++) {
