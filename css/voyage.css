@@ -53,8 +53,15 @@
 .place.gone span { display: none; }
 
 /* What's known of it: always the same height, whatever's said. */
-.voyage-about { flex: 0 0 auto; height: 88px; padding: 10px var(--edge) 0; border-top: 1px solid var(--line); }
+.voyage-about { flex: 0 0 auto; height: 112px; padding: 10px var(--edge) 0; border-top: 1px solid var(--line); }
+.voyage-about div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.voyage-lead { font-size: 15px; font-weight: 700; white-space: nowrap; color: var(--enemy); }
 .voyage-about h3 { margin: 0 0 2px; font-size: 19px; font-weight: 800; line-height: 1.25; }
 .voyage-about p { margin: 0; font-size: 15px; line-height: 1.35; color: var(--ink-dim); }
-.voyage-about b { color: var(--enemy); }
-.voyage .muster-foot { border-top: 0; }
+.voyage .muster-foot { grid-template-columns: 1fr 1fr 2fr; border-top: 0; }
+.voyage .muster-foot .key { padding: 0 4px; }
+
+@media (min-width: 760px) {
+  .voyage .muster-foot { grid-template-columns: 130px 130px 1fr; }
+  .voyage .muster-foot .main { justify-self: end; width: 260px; }
+}

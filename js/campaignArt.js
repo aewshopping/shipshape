@@ -5,6 +5,7 @@
 // The sun stands in the upper left, as it does over a battle, so everything is lit there and shaded to the lower right. It's always day here.
 
 import { ACROSS, DOWN, LAST, PLACES, TILES, WAYS, curveOf } from './campaign.js';
+import { HULLS } from './config.js';
 import { DAY, SHADE, word } from './palette.js';
 import { canvasOf, hash, retire } from './pixels.js';
 
@@ -38,7 +39,7 @@ const GROUND = (() => {
   const plain = { p: 'p', f: 'p', l: 'l', a: 'a', o: 'o', d: 'd', m: 'm', V: 'o', G: 'l' };
   return Array.from({ length: DOWN }, (_, y) => Array.from({ length: ACROSS }, (_, x) => {
     if (plain[tile(x, y)]) return plain[tile(x, y)];
-    if (y > 17 && x < 40) return 'd'; // (the Barbary shore's, whatever lies across the strait)
+    if (y > 17 && x < 45) return 'd'; // (the Barbary shore's, whatever lies across the strait)
     const n = {};
     for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
       const g = TILES[y + j]?.[x + i], k = plain[g];
@@ -81,7 +82,8 @@ const STRAND = { m: ['silt', 3] };
 
 /**
  * Whether a pixel is land. A tile of land fills its square but for a ragged edge along the sea and its corners rounded off, and
- * a corner of sea between two sides of land is filled in a little: the squares are still plain to see.
+ * the head of a bay is filled in a little (but never where two lands only touch at a corner: there's a strait between them).
+ * The squares are still plain to see.
  */
 function ashore(x, y) {
   const i = Math.floor(x / TILE), j = Math.floor(y / TILE), u = x - i * TILE, v = y - j * TILE;
@@ -94,13 +96,13 @@ function ashore(x, y) {
     const r = 10;
     return !((!n && !w && cut(up, left, r)) || (!n && !e && cut(up, right, r)) || (!s && !w && cut(down, left, r)) || (!s && !e && cut(down, right, r)));
   }
-  const r = 7;
-  return (n && w && cut(up, left, r)) || (n && e && cut(up, right, r)) || (s && w && cut(down, left, r)) || (s && e && cut(down, right, r));
+  const r = 7, joined = (a, b) => land(i + a, j + b);
+  return (n && w && joined(-1, -1) && cut(up, left, r)) || (n && e && joined(1, -1) && cut(up, right, r)) || (s && w && joined(-1, 1) && cut(down, left, r)) || (s && e && joined(1, 1) && cut(down, right, r));
 }
 
 /** How far each pixel is from the nearest whose `mask` isn't its own, in thirds of a pixel, by two passes over the picture. */
 function offShore(mask) {
-  const d = new Uint8Array(W * H).fill(255);
+  const d = new Uint16Array(W * H).fill(65000);
   // Each pass takes a pixel's distance from the four already passed: beside it, over it and at either corner.
   const pass = (from, to, by) => {
     let k = 0, m = 0, best = 0;
@@ -244,27 +246,155 @@ const TREES = {
   },
 };
 
-const HOUSE = ['.rrr.', 'rrrrR', 'wwwsS', 'wdwsS'];
-/** A handful of houses: `roof` and `wall` their ramps, white and flat-roofed on the southern shore. */
-function houses(e, x, y, wall = 'canvas', roof = 'red') {
-  const flat = roof === 'white';
-  const key = { r: flat ? col('white', 4) : col('tan', 3), R: flat ? col('white', 2) : col('tan', 2), w: col(wall, 5), s: col(wall, 2), S: col(wall, 1), d: col('ink', 1) };
-  e.pool(x + 4, y + 3, 11, 2);
-  for (const [i, j] of [[-3, -5], [3, -4], [-7, -1], [-1, 0], [5, 1]]) e.stamp(x + i, y + j - 1, HOUSE, key);
+/** A few houses by themselves, white and flat-roofed: a village. */
+function village(e, x, y) {
+  e.pool(x + 3, y + 3, 8, 2);
+  for (const [i, j, w] of [[-5, -2, 4], [1, -1, 5], [-3, 3, 5], [4, 4, 4]]) house(e, x + i, y + j, w, 3, WALLS.moor, i + 9);
+}
+
+/**
+ * How each country builds: the ramps of its walls and roofs (picked house by house), and whether its roofs are flat. `tile` pantiles and
+ * plaster, `moor` whitewash, `turk` painted wood under tiles, `levant` honey-coloured stone.
+ */
+const WALLS = {
+  tile: { walls: ['canvas', 'tufa', 'white', 'beach'], roofs: ['tan', 'tan', 'red', 'stone'] },
+  moor: { walls: ['white', 'white', 'lime', 'canvas'], flat: true },
+  turk: { walls: ['canvas', 'lime', 'beach', 'white'], roofs: ['stone', 'tan', 'earth', 'stone'] },
+  levant: { walls: ['beach', 'tufa', 'lime', 'canvas'], flat: true },
+};
+
+/** One house, its foot at (x, y) and `w` wide: `h` of wall, its windows, and its roof over it. */
+function house(e, x, y, w, h, { walls, roofs, flat }, n) {
+  const pick = (list, k) => list[Math.floor(hash(n, k, 41) * list.length)];
+  const wall = pick(walls, 1), top = TONES[wall].length - 1;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) e.put(x + i, y - j, col(wall, i === w - 1 ? top - 3 : i === w - 2 ? top - 2 : top - (hash(n, i + j * 9, 2) > 0.8 ? 1 : 0)));
+  for (let i = 1; i < w - 1; i += 2) e.put(x + i, y - h + 2, col('ink', 1));
+  if (flat) {
+    e.rect(x, y - h, w, 1, col(wall, top));
+    e.put(x + w - 1, y - h, col(wall, top - 2));
+    return;
+  }
+  const roof = pick(roofs, 2);
+  e.rect(x, y - h, w, 1, col(roof, 2));
+  e.rect(x, y - h - 1, w, 1, col(roof, 3));
+  e.rect(x + 1, y - h - 2, w - 2, 1, col(roof, 3));
+  e.put(x + w - 1, y - h, col(roof, 1));
+  e.put(x + w - 1, y - h - 1, col(roof, 1));
+}
+
+/** A dome on its drum, `r` across from its middle, with a gilt finial. */
+function dome(e, x, y, r, ramp = 'lime') {
+  e.rect(x - r, y - 1, r * 2 + 1, 2, col(ramp, 3));
+  for (let v = 0; v <= r; v++) for (let u = -r; u <= r; u++) if (u * u + v * v <= r * r + 1) e.put(x + u, y - 2 - v, col(ramp, u - v * 0.6 < -r * 0.45 ? 4 : u > r * 0.35 ? 1 : 2));
+  e.rect(x, y - r - 5, 1, 2, col('gold', 2));
+}
+
+/** A tower `h` high and `w` wide: a minaret's cap, or a belfry's pointed roof. */
+function tower(e, x, y, w, h, ramp, cap) {
+  const top = TONES[ramp].length - 1;
+  for (let i = 0; i < w; i++) e.rect(x + i, y - h, 1, h, col(ramp, i < w / 2 ? top : top - 3));
+  if (w > 1) e.put(x + (w >> 1) - 1, y - h + 2, col('ink', 1));
+  if (cap === 'slim') { e.rect(x - 1, y - h + 4, w + 2, 1, col(ramp, top - 3)); e.rect(x, y - h - 2, 1, 2, col('gold', 1)); } else if (cap === 'square') {
+    e.rect(x - 1, y - h, w + 2, 1, col(ramp, top - 2));
+    e.rect(x, y - h - 2, Math.max(1, w - 1), 2, col('green', 0));
+  } else for (let j = 0; j < 4; j++) { const half = Math.round(((3 - j) / 3) * (w / 2)); e.rect(x + (w >> 1) - half, y - h - 1 - j, half * 2 || 1, 1, col('tan', j ? 3 : 2)); }
+}
+
+/**
+ * A city: streets of houses packed one behind another, the furthest first, `size` 1 a town, 2 a city or 3 a great one,
+ * its churches or mosques standing up out of them by its country's `style`; a great one has a wall before it.
+ */
+function city(e, x, y, style = 'tile', size = 2) {
+  const half = [0, 9, 14, 19][size], deep = [0, 2, 4, 5][size], tall = [0, 10, 14, 18][size], built = WALLS[style], n = x * 7 + y;
+  e.pool(x + 3, y + 5, half + 2, 4);
+  const holy = style === 'tile'
+    ? [[-half + 4, 0, () => 0], [0, 1, (u, v) => { if (size > 1) dome(e, u + 4, v - 7, size > 2 ? 4 : 3, 'tan'); tower(e, u - 3, v, 3, 12 + size * 2, 'canvas'); }], [half - 6, 3, (u, v) => { if (size > 2) tower(e, u, v, 3, 12, 'tufa'); }]]
+    : [[0, 1, (u, v) => { dome(e, u, v - 6, size + 2, style === 'turk' ? 'lime' : style === 'moor' ? 'white' : 'tufa'); }],
+      [half - 5, 1, (u, v) => (style === 'moor' ? tower(e, u, v, 3, 12 + size * 2, 'white', 'square') : tower(e, u, v, 2, 13 + size * 2, 'white', 'slim'))],
+      [-half + 4, 2, (u, v) => { if (size > 1) tower(e, u, v, style === 'moor' ? 3 : 2, 11 + size, style === 'moor' ? 'canvas' : 'white', style === 'moor' ? 'square' : 'slim'); }]];
+  for (let row = 0; row <= deep; row++) {
+    const v = y + 5 - tall + Math.round((row * tall) / deep), wide = Math.round(half * Math.sqrt(1 - ((row / deep) * 2 - 1) ** 2 * 0.45));
+    for (const [u, at, draw] of holy) if (at === row) draw(x + u, v);
+    for (let u = -wide, k = 0; u < wide - 2; k++) {
+      const w = 4 + Math.floor(hash(n, row * 31 + k, 42) * 2.6), h = 3 + Math.floor(hash(n, row * 31 + k, 43) * 2.4);
+      if (hash(n, row * 31 + k, 44) > 0.1) house(e, x + u, v + Math.floor(hash(n, row * 31 + k, 45) * 2), Math.min(w, wide - u + 1), h, built, n + row * 31 + k);
+      else if (style !== 'moor') TREES.cypress(e, x + u + 2, v); // (a garden)
+      else TREES.palm(e, x + u + 2, v);
+      u += w;
+    }
+  }
+  if (size < 3) return;
+  for (let u = -half + 3; u < half - 2; u++) if (Math.abs(u - 2) > 2) { e.rect(x + u, y + 5 + (u & 1), 1, 1, col('tufa', 5)); e.rect(x + u, y + 6, 1, 3, col('tufa', 3)); }
+  for (const u of [-half + 1, -2, 5, half - 4]) { e.rect(x + u, y + 3, 3, 6, col('tufa', 4)); e.rect(x + u + 2, y + 3, 1, 6, col('tufa', 1)); }
+}
+
+/** Which way the sea lies from a port: its harbour's arms run out that way. */
+const SEAWARD = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+
+/**
+ * A harbour: two arms of stone built out from the shore of the tile at (i, j) and bent in toward each other, `out` pixels
+ * from the land, a light on the end of one, and ships lying within.
+ */
+function harbour(e, i, j, side, out = 11, wide = 10) {
+  const [ox, oy] = SEAWARD[side], cx = i * TILE + 12 + ox * 11, cy = j * TILE + 12 + oy * 11;
+  const at = (a, o) => [Math.round(cx + ox * o + Math.abs(oy) * a), Math.round(cy + oy * o + Math.abs(ox) * a)];
+  const stones = [];
+  for (const s of [-1, 1]) {
+    for (let o = -4; o <= out - 4; o++) stones.push(at(s * wide, o));
+    for (let k = 1; k <= 4; k++) stones.push(at(s * (wide - k), out - 4 + k));
+    for (let a = wide - 5; a > 4 - (s > 0); a--) stones.push(at(s * a, out));
+  }
+  for (const [u, v] of stones) e.rect(u - 2, v - 2, 5, 6, col('foam', (u + v) % 3 ? 0 : 1));
+  for (const [u, v] of stones) e.rect(u - 1, v, 3, 3, col('tufa', 1));
+  for (const [u, v] of stones) { e.rect(u - 1, v - 1, 3, 3, col('tufa', 4)); if ((u + v) % 4 === 0) e.put(u, v, col('tufa', 3)); }
+  const [u, v] = at(4, out);
+  e.rect(u - 1, v - 7, 2, 7, col('white', 5));
+  e.rect(u, v - 7, 1, 7, col('white', 3));
+  e.rect(u - 1, v - 9, 2, 2, col('gold', 2));
+  for (const [a, o] of [[-5, out * 0.3], [4, out * 0.45]]) moored(e, ...at(a, Math.round(o)));
+}
+
+/** A ship lying at a quay with her sails furled, her waterline at (x, y). */
+function moored(e, x, y) {
+  e.rect(x - 3, y - 1, 7, 2, col('wood', 1));
+  e.rect(x - 3, y - 2, 7, 1, col('wood', 3));
+  e.put(x + 4, y - 2, col('wood', 1));
+  for (const i of [-1, 2]) { e.rect(x + i, y - 9, 1, 7, col('wood', 0)); e.rect(x + i - 1, y - 7, 3, 1, col('canvas', 1)); }
 }
 
 /** The famous places and the sights, each about the foot of its tile's middle. */
 const SIGHTS = {
-  town(e, x, y) { houses(e, x, y); },
-  white(e, x, y) {
-    houses(e, x, y, 'white', 'white');
-    e.rect(x + 8, y - 11, 2, 12, col('white', 4));
-    e.rect(x + 9, y - 11, 1, 12, col('white', 2));
-    e.put(x + 8, y - 12, col('green', 0));
+  city,
+  village,
+  /** Venice, all of it standing in the sea: palaces on their islands, a great bell tower and a domed church, and canals between. */
+  venice(e, x, y) {
+    for (const [i, j, w] of [[-14, -4, 12], [0, -6, 14], [-12, 4, 13], [3, 4, 12]]) {
+      e.rect(x + i - 1, y + j - 1, w + 2, 5, col('foam', 0));
+      e.rect(x + i, y + j, w, 3, col('tufa', 4));
+      e.rect(x + i, y + j + 2, w, 1, col('tufa', 1));
+    }
+    const row = (i, j, w, n) => { for (let u = 0, k = 0; u < w - 2; k++) { const s = 4 + (hash(n, k, 3) > 0.6); house(e, x + i + u, y + j, Math.min(s, w - u), 4 + (k & 1), WALLS.tile, n * 13 + k); u += s; } };
+    row(-14, -3, 12, 1);
+    row(0, -5, 14, 2);
+    dome(e, x + 9, y - 11, 3);
+    dome(e, x + 4, y - 10, 2);
+    row(-12, 5, 13, 3);
+    tower(e, x - 2, y + 4, 3, 21, 'tan');
+    row(3, 5, 12, 4);
+    for (const [i, j] of [[-3, 9], [9, 10]]) { e.rect(x + i, y + j, 6, 1, col('ink', 0)); e.put(x + i - 1, y + j - 1, col('ink', 0)); e.put(x + i + 6, y + j - 1, col('iron', 2)); e.rect(x + i + 4, y + j - 3, 1, 3, col('red', 2)); }
+  },
+  /** Rome: a city under one great dome. */
+  rome(e, x, y) {
+    city(e, x, y, 'tile', 3);
+    e.rect(x - 12, y - 7, 12, 6, col('lime', 5));
+    for (let i = 0; i < 12; i += 2) e.rect(x - 12 + i, y - 6, 1, 5, col('lime', 2));
+    e.rect(x - 9, y - 12, 7, 5, col('lime', 4));
+    dome(e, x - 6, y - 12, 5, 'iron');
   },
   /** The Sublime Porte: a great dome among lesser ones, and four minarets. */
   porte(e, x, y) {
-    e.pool(x + 4, y + 3, 16, 3);
+    city(e, x + 1, y - 1, 'turk', 3);
+    y -= 2;
     e.rect(x - 9, y - 5, 19, 8, col('beach', 4));
     e.rect(x + 4, y - 5, 6, 8, col('beach', 2));
     for (let i = -7; i <= 7; i += 3) e.rect(x + i, y - 1, 1, 3, col('wood', 1));
@@ -290,28 +420,27 @@ const SIGHTS = {
     }
     for (const i of [-9, 6]) { e.rect(x + i, y - 3, 5, 9, col('tufa', 3)); e.rect(x + i, y - 4, 5, 2, col('tufa', 5)); e.rect(x + i + 4, y - 2, 1, 8, col('tufa', 1)); }
     for (let i = -8; i < 10; i += 2) e.put(x + i, y - 5, col('tufa', 4));
-    e.rect(x - 2, y - 8, 5, 8, col('tufa', 5));
-    e.rect(x + 1, y - 8, 2, 8, col('tufa', 2));
-    e.ball(x, y - 9, 2.6, 2.4, 'red', 1, 3);
+    for (let i = -7, k = 0; i < 7; i += 4, k++) house(e, x + i, y - 2 + (k & 1), 4, 4, WALLS.levant, k + 60);
+    dome(e, x, y - 7, 3, 'tan');
+    tower(e, x + 6, y - 2, 2, 11, 'tufa');
     for (const i of [-6, -3, 3]) e.put(x + i, y + 3, col('ink', 0));
   },
-  /** Toulon: the arsenal, its long roofs, and masts laid up behind them. */
+  /** Toulon: the town on its hill, and before it along the quay the arsenal: long roofs, a ship building on the slip, and a round tower. */
   toulon(e, x, y) {
-    e.pool(x + 4, y + 3, 14, 3);
-    for (const i of [-8, -2, 5]) {
-      e.rect(x + i, y - 16, 1, 14, col('wood', 1));
-      e.rect(x + i - 2, y - 12, 5, 1, col('wood', 2));
-      e.rect(x + i - 3, y - 8, 7, 1, col('wood', 2));
+    city(e, x - 2, y - 7, 'tile', 2);
+    for (const [i, w] of [[-15, 9], [-5, 11]]) {
+      for (let v = 0; v < 4; v++) e.rect(x + i + v, y - 4 + v, w - v, 1, col('iron', v ? 3 - (v > 2) : 4));
+      e.rect(x + i, y, w, 5, col('tufa', 5));
+      e.rect(x + i + w - 3, y, 3, 5, col('tufa', 3));
+      for (let u = 1; u < w - 1; u += 3) e.rect(x + i + u, y + 2, 2, 3, col('ink', 1));
     }
-    for (const [i, w, j] of [[-11, 9, 0], [-1, 12, 1]]) {
-      for (let v = 0; v < 3; v++) e.rect(x + i + v, y - 5 + v + j - 1, w - v, 1, col('tan', 3 - (v > 1)));
-      e.rect(x + i, y - 3 + j, w, 5, col('tufa', 5));
-      e.rect(x + i + w - 3, y - 3 + j, 3, 5, col('tufa', 3));
-      for (let u = 1; u < w - 1; u += 2) e.rect(x + i + u, y - 1 + j, 1, 3, col('ink', 1));
-    }
-    e.rect(x + 9, y - 9, 4, 12, col('tufa', 4));
-    e.rect(x + 12, y - 9, 1, 12, col('tufa', 2));
-    e.rect(x + 8, y - 10, 6, 1, col('tufa', 5));
+    for (let i = 0; i < 9; i++) { const up = i < 2 || i > 6 ? 5 : 4; e.rect(x + 7 + i, y + 4 - up, 1, up, col('wood', i % 2 ? 4 : 2)); } // (her bare ribs)
+    for (const i of [9, 13]) e.rect(x + i, y - 9, 1, 9, col('wood', 1));
+    e.rect(x + 7, y - 6, 9, 1, col('wood', 2));
+    tower(e, x - 19, y + 5, 5, 11, 'tufa', 'flat');
+    e.rect(x - 20, y - 7, 7, 2, col('tufa', 5));
+    e.rect(x - 17, y - 14, 1, 7, col('wood', 0));
+    e.rect(x - 16, y - 14, 5, 3, col('red', 2));
   },
   /** The Rock: long and grey, steepest to the east, with a battery at its foot. */
   rock(e, x, y) {
@@ -323,8 +452,13 @@ const SIGHTS = {
         e.put(x + i, y - j, j < 1 + n * 3 && i < 4 ? col('maquis', 2 + (n > 0.5)) : i > 4 ? col('lime', n > 0.6 ? 2 : 1) : col('lime', n > 0.8 ? 2 : j > top - 2 ? 5 : n > 0.5 ? 3 : 4));
       }
     }
-    e.rect(x - 9, y + 1, 11, 3, col('tufa', 4));
-    for (let i = -8; i < 2; i += 3) e.put(x + i, y + 2, col('ink', 0));
+    // The town and its dockyard along the foot of it, behind a wall with guns.
+    for (let i = -11, k = 0; i < 6; i += 4, k++) house(e, x + i, y + 1 - (k & 1), 4, 3, WALLS.tile, k + 3);
+    e.rect(x - 12, y + 3, 19, 4, col('tufa', 4));
+    e.rect(x - 12, y + 6, 19, 1, col('tufa', 1));
+    for (let i = -11; i < 7; i += 3) e.put(x + i, y + 4, col('ink', 0));
+    e.rect(x + 1, y - 22, 1, 8, col('wood', 0));
+    e.rect(x + 2, y - 22, 6, 4, col('blue', 2));
   },
   pyramids(e, x, y) {
     for (const [i, j, r] of [[6, -3, 6], [-4, 2, 10]]) {
@@ -339,7 +473,7 @@ const SIGHTS = {
     e.rect(x - 7, y + 1, 15, 2, col('lime', 3));
   },
   pharos(e, x, y) {
-    houses(e, x - 3, y + 1, 'white', 'white');
+    city(e, x - 2, y, 'moor', 2);
     e.rect(x + 6, y - 13, 4, 15, col('white', 5));
     e.rect(x + 8, y - 13, 2, 15, col('white', 2));
     e.rect(x + 5, y - 14, 6, 1, col('white', 3));
@@ -356,12 +490,30 @@ const SIGHTS = {
     for (const [i, j] of [[-10, -6], [2, 0]]) { e.pool(x + i + 6, y + j + 6, 5, 1.2); e.stamp(x + i, y + j, rows, key); }
   },
 };
-/** Where each sight is. (The ports a voyage may call at, first.) */
+/** Where each sight is, all on tiles of land but Venice: `[kind, x, y]`, a city's style and size, and `port`, the way its harbour lies, if it has one. */
 const SEEN = [
-  ['porte', 50, 9], ['malta', 31, 18], ['toulon', 20, 5], ['rock', 4, 17],
-  ['town', 28, 1], ['town', 15, 8], ['town', 29, 7], ['town', 22, 4], ['town', 49, 14], ['town', 30, 16], ['town', 3, 12],
-  ['white', 16, 17], ['white', 26, 18], ['white', 31, 24], ['white', 42, 25], ['white', 59, 24], ['pharos', 52, 26],
-  ['temple', 44, 14], ['pyramids', 53, 28], ['mill', 7, 12], ['mill', 5, 11], ['camels', 21, 25], ['camels', 45, 27], ['camels', 9, 26], ['camels', 34, 27],
+  // The ports a voyage calls at.
+  ['porte', 55, 9, { port: 's' }], ['malta', 36, 18, { port: 's' }], ['toulon', 25, 5, { port: 's' }], ['rock', 9, 17, { port: 's' }],
+  // Spain and Portugal: Lisbon, Oporto, Santiago, Madrid, Valladolid, Saragossa, Seville, Granada, Valencia, Barcelona, Bilbao.
+  ['city', 4, 13, { size: 3, port: 'w' }], ['city', 5, 9, { size: 1 }], ['city', 5, 6, { size: 1 }], ['city', 11, 10, { size: 3 }], ['city', 9, 8, { size: 1 }], ['city', 14, 8, { size: 1 }],
+  ['city', 8, 15, { size: 2 }], ['city', 12, 16, { size: 1 }], ['city', 16, 12, { size: 1, port: 'e' }], ['city', 18, 9, { size: 2, port: 's' }], ['city', 12, 5, { size: 1 }],
+  // France: Bordeaux, Toulouse, Lyons.
+  ['city', 15, 2, { size: 2 }], ['city', 18, 4, { size: 1 }], ['city', 22, 1, { size: 2 }],
+  // Italy: Milan, Genoa, Venice, Florence, Rome, Naples, Bari, Palermo, Cagliari.
+  ['city', 29, 1, { size: 2 }], ['city', 28, 3, { size: 2, port: 's' }], ['venice', 33, 1], ['city', 32, 4, { size: 2 }], ['rome', 35, 8], ['city', 36, 9, { size: 2, port: 's' }],
+  ['city', 39, 9, { size: 1, port: 'e' }], ['city', 35, 15, { size: 2, port: 'n' }], ['city', 29, 12, { size: 1, port: 's' }],
+  // The Balkans and Greece: Zagreb, Belgrade, Bucharest, Sarajevo, Ragusa, Sofia, Adrianople, Salonica, Athens, Varna.
+  ['city', 38, 0, { size: 1 }], ['city', 43, 2, { style: 'turk', size: 2 }], ['city', 51, 2, { style: 'turk', size: 2 }], ['city', 42, 4, { style: 'turk', size: 1 }], ['city', 41, 6, { size: 1, port: 'w' }],
+  ['city', 49, 6, { style: 'turk', size: 2 }], ['city', 53, 8, { style: 'turk', size: 1 }], ['city', 48, 10, { style: 'turk', size: 1, port: 'e' }], ['temple', 49, 14], ['city', 54, 5, { style: 'turk', size: 1, port: 'e' }],
+  // The Levant: Smyrna, Brusa, Angora, Konia, Aleppo, Beirut, Damascus, Acre, Jerusalem.
+  ['city', 53, 14, { style: 'turk', size: 2, port: 'w' }], ['city', 57, 12, { style: 'turk', size: 1 }], ['city', 61, 11, { style: 'turk', size: 2 }], ['city', 61, 15, { style: 'turk', size: 1 }],
+  ['city', 66, 18, { style: 'levant', size: 2 }], ['city', 65, 21, { style: 'levant', size: 1, port: 'w' }], ['city', 66, 23, { style: 'levant', size: 2 }],
+  ['city', 65, 25, { style: 'levant', size: 2 }],
+  // Barbary and Egypt: Fez, Morocco, Rabat, Oran, Algiers, Constantine, Tunis, Kairouan, Tripoli, Bengazi, Alexandria, Cairo.
+  ['city', 9, 21, { style: 'moor', size: 2 }], ['city', 6, 25, { style: 'moor', size: 2 }], ['city', 6, 22, { style: 'moor', size: 1, port: 'w' }], ['city', 16, 19, { style: 'moor', size: 1, port: 'n' }],
+  ['city', 20, 17, { style: 'moor', size: 2, port: 'n' }], ['city', 25, 18, { style: 'moor', size: 1 }], ['city', 31, 17, { style: 'moor', size: 2, port: 'e' }], ['city', 30, 20, { style: 'moor', size: 1 }],
+  ['city', 35, 24, { style: 'moor', size: 2, port: 'n' }], ['city', 44, 25, { style: 'moor', size: 1, port: 'w' }], ['pharos', 57, 26, { port: 'n' }], ['city', 61, 27, { style: 'levant', size: 3 }],
+  ['pyramids', 58, 28], ['mill', 13, 12], ['mill', 10, 12], ['camels', 26, 25], ['camels', 50, 27], ['camels', 14, 26], ['camels', 39, 27],
 ];
 
 /** What stands on a tile with nothing else to show for itself: trees, crops, rocks, hills or a mountain, by its kind. */
@@ -375,8 +527,8 @@ function furnish(e, i, j) {
   };
   const stones = (n, ramp) => spread(n, (u, v) => { e.pool(u + 1, v, 2.4, 1); e.ball(u, v - 1, 1.9, 1.5, ramp, 2, 5); });
   if (k === 'M') {
-    const ramp = g === 'd' ? 'stone' : g === 'a' ? 'schist' : g === 'l' || (g === 'o' && i > 30) ? 'lime' : 'granite';
-    const snow = j < 4 && i < 30 ? 0.5 : j < 9 || (g === 'd' && i < 9) ? 0.32 : roll(1) > 0.5 ? 0.24 : 0;
+    const ramp = g === 'd' ? 'stone' : g === 'a' ? 'schist' : g === 'l' || (g === 'o' && i > 35) ? 'lime' : 'granite';
+    const snow = j < 4 && i < 35 ? 0.5 : j < 9 || (g === 'd' && i < 14) ? 0.32 : roll(1) > 0.5 ? 0.24 : 0;
     const tall = 15 + Math.round(roll(2) * 5), lean = roll(3) > 0.5 ? 1 : -1;
     e.rise(x + lean * 6, y + 3, 7, tall - 6, ramp, { steep: 1, snow: snow * 0.7, seed: i * 7 + j });
     e.rise(x - lean * 3, y + 9, 10, tall, ramp, { steep: 1, snow, seed: i + j * 5 });
@@ -402,7 +554,7 @@ function furnish(e, i, j) {
     if (roll(1) > 0.4) spread(3, (u, v, q) => (q === 1 ? stoneAt(e, u, v, 'lime') : TREES.pine(e, u, v)));
     else stones(3, 'lime');
   } else if (k === 'a') {
-    if (roll(1) > 0.55) { houses(e, x, y + 1, 'white', 'white'); e.rect(x, y - 7, 3, 2, col('blue', 2)); } else {
+    if (roll(1) > 0.55) { village(e, x, y + 1); } else {
       spread(4, (u, v, q) => (q % 2 ? e.ball(u, v, 2, 1.6, q > 2 ? 'thyme' : 'thorn', 0, 4) : TREES.olive(e, u, v)));
     }
   } else if (k === 'm') {
@@ -441,9 +593,9 @@ function field(e, x, y, crops) {
 
 /**
  * Everything that keeps still, on a canvas `WIDTH` by `HEIGHT`: the sea shelving up to the land, the ground a tile at a
- * time, and all that stands on it. About a third of a second on a desktop.
+ * time, and all that stands on it, its colour going inland as `how` says (`FADES`). About half a second on a desktop.
  */
-export function paintSea() {
+export function paintSea(how = FADE) {
   const e = new Easel(W, H), { px } = e;
   const mask = new Uint8Array(W * H);
   for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k++) mask[k] = ashore(x, y) ? 1 : 0;
@@ -485,24 +637,58 @@ export function paintSea() {
     }
   }
   // What stands on the land, the furthest first, so the nearer overlaps it.
-  const seen = new Map(SEEN.map(([kind, i, j]) => [j * ACROSS + i, kind]));
-  for (let j = 0; j < DOWN; j++) for (let i = 0; i < ACROSS; i++) {
-    const kind = seen.get(j * ACROSS + i);
-    if (kind) SIGHTS[kind](e, i * TILE + 12, j * TILE + 15);
-    else if (land(i, j)) furnish(e, i, j);
-  }
-  wrecks(e, 51 * TILE + 8, 25 * TILE + 8);
+  const taken = new Set(SEEN.map(([, i, j]) => j * ACROSS + i));
+  for (let j = 0; j < DOWN; j++) for (let i = 0; i < ACROSS; i++) if (land(i, j) && !taken.has(j * ACROSS + i)) furnish(e, i, j);
+  for (const [kind, i, j, { port, size } = {}] of SEEN) if (port) harbour(e, i, j, port, ...(kind !== 'city' ? [15, 13] : size > 2 ? [17, 12] : []));
+  for (const [kind, i, j, { style, size } = {}] of [...SEEN].sort((p, q) => p[2] - q[2])) SIGHTS[kind](e, i * TILE + 12, j * TILE + 15, style, size);
+  fade(px, mask, far, how);
   return canvasOf(px, W, H);
 }
 
-/** What's left of Nelson's squadron off the Nile: masts canted over the water, and wreckage about them. */
-function wrecks(e, x, y) {
-  for (const [i, j, lean] of [[0, 0, 1], [13, 6, -1], [-9, 9, 1]]) {
-    for (let k = 0; k < 10; k++) e.put(x + i + Math.round(k * 0.4 * lean), y + j - k, col('wood', k > 7 ? 2 : 1));
-    for (let u = -3; u <= 3; u++) e.put(x + i + Math.round(6 * 0.4 * lean) + u, y + j - 6 + Math.round(u * 0.4 * lean), col('wood', 1));
-    e.rect(x + i + (lean > 0 ? 0 : -3), y + j - 5, 3, 3, col('canvas', 1));
-    for (let u = -4; u <= 4; u++) e.put(x + i + u, y + j + 1, col('foam', (u & 1) + 1));
-    e.rect(x + i + 4, y + j + 2, 3, 1, col('wood', 3));
+/**
+ * The ways the land may lose its colour inland, as a chart's does that's made for sailors: `ink`, what a pixel of land comes to, red,
+ * green and blue, by how bright it is (0 to 1); `reach`, where it begins to go and where it's all gone, in tiles from the sea; and `steps`, if
+ * it goes by a few plain bands rather than gently. The owner is to choose: `lab/campaign-map.html` shows them all.
+ */
+export const FADES = {
+  none: null,
+  /** The brown of an old chart's paper. */
+  parchment: { ink: mix([128, 94, 62], [255, 240, 210]), reach: [0.7, 3.2] },
+  /** The same by three plain bands, each with an edge to be seen, as an atlas colours heights. */
+  bands: { ink: mix([128, 94, 62], [255, 240, 210]), reach: [0.4, 3.4], steps: 3 },
+  /** Nearly nothing: bare paper, with the ghost of what's there. */
+  blank: { ink: mix([196, 172, 134], [248, 236, 208]), reach: [0.7, 3.2] },
+  /** The blue-grey of far hills. */
+  slate: { ink: mix([62, 78, 104], [222, 232, 240]), reach: [0.7, 3.2] },
+  /** Grey, as if the colour had run out. */
+  grey: { ink: mix([70, 68, 66], [236, 234, 228]), reach: [0.7, 3.2] },
+  /** Sea ink: the whole land in the blues of the water about it. */
+  ink: { ink: mix([18, 58, 104], [214, 236, 246]), reach: [0.7, 3.2] },
+};
+/** Which of them the chart is painted in. */
+export const FADE = 'parchment';
+
+function mix(dark, light) { return (t) => dark.map((d, i) => d + (light[i] - d) * t); }
+
+/** Take the colour out of the land, the more the further it lies from the sea (`far`, thirds of a pixel). */
+function fade(px, mask, far, how) {
+  if (!FADES[how]) return;
+  const { ink, reach: [from, to], steps = 12 } = FADES[how], done = new Map();
+  for (let k = 0; k < px.length; k++) {
+    if (!mask[k]) continue;
+    const t = (far[k] / 3 / TILE - from) / (to - from);
+    if (t <= 0) continue;
+    const x = k % W, y = (k / W) | 0;
+    const step = Math.min(steps, Math.floor(t * steps + (hash(x, y, 51) - 0.5) * (steps > 6 ? 1 : 0.08) + (steps > 6 ? 0.5 : 0.9)));
+    if (step <= 0) continue;
+    const c = px[k], key = c * 16 + step;
+    let out = done.get(key);
+    if (out === undefined) {
+      const rgb = [c & 255, (c >> 8) & 255, (c >> 16) & 255], bright = (rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11) / 255, s = step / steps;
+      const [r, g, b] = ink(bright).map((v, i) => Math.round(rgb[i] + (v - rgb[i]) * s));
+      done.set(key, out = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0);
+    }
+    px[k] = out;
   }
 }
 
@@ -556,10 +742,32 @@ function paintShip(sails, flag, band, n) {
   return canvasOf(e.px, e.w, e.h);
 }
 
+/** All he has to begin with: a rowing boat, four at the oars and the admiral in her stern, in as many attitudes as a ship has. */
+function paintBoat(n) {
+  const e = new Easel(SHIP.w, SHIP.h), y = SHIP.line - 1, pull = [0, 1, 2, 1][n];
+  for (let x = 7; x < 28; x++) {
+    const rise = x < 10 ? 10 - x : x > 25 ? x - 25 : 0;
+    for (let j = 0; j < 5 - (x < 9 || x > 26 ? 2 : 0); j++) e.put(x, y - 3 - rise + j, j === 0 ? col('wood', 5) : j === 1 ? col('blue', 2) : col('wood', j > 3 ? 1 : 3));
+  }
+  for (const x of [11, 15, 19]) {
+    e.rect(x + pull, y - 7, 2, 4, col('white', 4));
+    e.put(x + pull, y - 5, col('blue', 1));
+    e.rect(x + pull, y - 9, 2, 2, col('beach', 4));
+    for (let k = 0; k < 6; k++) e.put(x + 1 + pull * 0.4 + k * (0.9 - pull * 0.5), y - 4 + k, col('wood', 4));
+  }
+  e.rect(23, y - 9, 3, 6, col('blue', 1));
+  e.rect(23, y - 11, 2, 2, col('beach', 4));
+  e.rect(22, y - 12, 5, 1, col('ink', 0));
+  e.rect(23, y - 13, 3, 1, col('gold', 2));
+  e.rect(27, y - 14, 1, 11, col('wood', 1));
+  for (let k = 0; k < 6; k++) { const dip = Math.round(Math.sin((k + n * 2) * 0.8) * 0.8); e.rect(28 + k, y - 14 + dip, 1, 4, col('blue', 2)); e.put(28 + k, y - 12 + dip, col('white', 5)); }
+  return canvasOf(e.px, e.w, e.h);
+}
+
 /** The pictures of what moves, made as the page opens (`flags` ways a flag lies, for each ship). */
 export function paintShips() {
   const both = (...look) => [0, 1, 2, 3].map((n) => paintShip(...look, n));
-  return { player: both('canvas', 'blue', 'blue'), enemy: both('dusk', 'red', 'red') };
+  return { player: both('canvas', 'blue', 'blue'), boat: [0, 1, 2, 3].map(paintBoat), enemy: both('dusk', 'red', 'red') };
 }
 
 /** Give up the pictures `paintShips` made. */
@@ -631,8 +839,8 @@ function flagAt(g, x, y, ramp, time) {
 }
 
 /** Dolphins' and smoke's own places. */
-const SMOKES = [[32, 15], [31, 10]].map(([x, y]) => [x * TILE + 12, y * TILE + 3]);
-const PODS = [[23, 11.6], [37, 20.4], [52, 21.7], [11, 14.4], [6, 3.4], [55.4, 6.2], [32, 5.6]].map(([x, y]) => [x * TILE, y * TILE]);
+const SMOKES = TILES.flatMap((row, y) => [...row].flatMap((t, x) => (t === 'V' ? [[x * TILE + 12, y * TILE + 3]] : [])));
+const PODS = [[26, 11.4], [42, 20.4], [57, 22.6], [17.6, 14.4], [11, 3.4], [2, 9.6], [1.8, 19.4], [60.4, 6.2], [37, 5.6]].map(([x, y]) => [x * TILE, y * TILE]);
 const MILLS = SEEN.filter(([kind]) => kind === 'mill').map(([, x, y]) => [x * TILE + 12, y * TILE + 7]);
 
 /**
@@ -710,6 +918,7 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
     const [x, y] = spotOf(key).map(Math.floor);
     if (!seen(x, y)) continue;
     const won = campaign.log.includes(key);
+    if (key === 'nile') continue; // (nowhere he may go)
     if (won) {
       disc(g, x, y, 4, DAY.blue[2], DAY.ink[0]);
       if (key !== campaign.at) flagAt(g, x, y, 'blue', time);
@@ -719,11 +928,11 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
       disc(g, x, y, 2, DAY.gold[3], DAY.gold[1]);
     } else if (ahead.has(key)) disc(g, x, y, place.port ? 5 : 4, DAY.canvas[2], DAY.ink[1]);
     else disc(g, x, y, 3, DAY.sea[2], DAY.sea[1]);
-    if (key === LAST && !won) flagAt(g, x, y - 5, 'red', time);
+    if (key === LAST && !won) flagAt(g, x + 16, y - 26, 'red', time); // (over the arsenal)
   }
 
-  // The Armament, its flagship and a consort either side of her, lying off its place; then his own fleet, over everything.
-  if (!campaign.over) {
+  // The Armament, its flagship and a consort beside her, lying off its place till it's beaten; then his own fleet, over everything.
+  if (!campaign.beaten) {
     const [x, y] = spotOf(campaign.armament), east = false;
     if (seen(x, y, 60)) {
       drawShip(g, ships.enemy, x + 27, y - 9, time + 1, east, false);
@@ -737,5 +946,5 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
     const [u] = along(track, sailing.s + 14), [v] = along(track, sailing.s - 14);
     east = u > v;
   }
-  drawShip(g, ships.player, x, y + 2, time, east, !!sailing);
+  drawShip(g, campaign.fleet.every((s) => HULLS[s.hull].open) ? ships.boat : ships.player, x, y + 2, time, east, !!sailing);
 }

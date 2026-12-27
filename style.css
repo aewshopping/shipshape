@@ -73,6 +73,7 @@
 @import url("css/map-weights.css");
 @import url("css/modes.css");
 @import url("css/voyage.css");
+@import url("css/fleet-page.css");
 
 /* Between turns, and after the battle */
 @import url("css/panel.css");

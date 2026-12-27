@@ -115,14 +115,27 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 **Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
 
-The Armament has beaten Nelson at the Nile and is sailing for Gibraltar. You chase it there from Cyprus with two frigates and
-a brig, against the computer. Drag the map to look about; tap one of the gold places your fleet can sail to, and what waits
-there is told under the map: the French ships, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
+The Armament has beaten Nelson at the Nile, taken him to Toulon, and is making for Gibraltar. You get the news on a beach in
+Cyprus, with a rowing boat and five men. The Armament is far too strong for you: keep ahead of it, build a fleet from the ships you
+take on the way, hold Gibraltar against it, and then sail for Toulon to free Nelson.
 
-* There are seven battles from Cyprus to Gibraltar, and you choose the way, but every way goes through Malta. You can't turn back.
+Drag the map to look about; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
+the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
+
+* **Ships.** Every ship you hold when a battle is won is yours to keep, and is made good before the next. Begin with neutrals: the
+  first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
+* **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over, by Nelson's men, held
+  prisoner in each French ship you take, and by those who join you at the Sublime Porte, Malta and Gibraltar. The dead stay dead, and
+  the wounded keep their wooden legs.
+* **Fleet.** Before each battle, once you have more than one ship, you choose which of them sail and how many hands go in each. **Share out**
+  does it for you. Whoever stays behind is safe, whatever comes of the battle.
+* **The Armament** begins three places behind you. Lose a battle, or abandon one, and it gains a place; with none left you're caught, and
+  the campaign is lost. A battle is lost when you've no ship left in it: all that sailed are gone, but you may fight there again or go
+  another way. Get ships clear off the edge of the map instead, and you keep those and sail on.
+* **The way** is yours to choose, but always west, and always through Malta.
+* **Gibraltar** is where you turn and fight. Its batteries are yours for that battle: one, and another for each place the Armament is
+  still behind. **Toulon**, with its own batteries, is the last battle of all. Lose either and you may try again with the fleet you had.
 * The land about a battle is what the map shows there, on the same sides.
-* Win and you may sail on. Lose, or abandon the battle, and you may try again or go another way. Your fleet is
-  repaired and fully manned before every battle.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 
 ### Battle settings
@@ -721,8 +734,9 @@ All code is plain ES modules in `js/`:
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
-| `campaign.js` | The campaign: its map of the Mediterranean, the places and the ways between them, and the battle at each |
+| `campaign.js` | The campaign: its map of the Mediterranean, the places and the ways between them, the battle at each, and the player's ships and sailors |
 | `campaignArt.js`, `campaignPage.js` | The campaign's map painted in square tiles, and the page it's on |
+| `fleetPage.js` | The page before a campaign's battle: which ships sail, and the hands in each |
 | `modes.js` | The page that offers the campaign, a custom battle or a challenge |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |

@@ -4,8 +4,9 @@
 // happens at a place is game.js's business.
 
 import { CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP } from './atlas.js';
-import { LAST, PLACES, WAYS, battleAt, called } from './campaign.js';
+import { LAST, PLACES, ROCK, WAYS, battleAt, called } from './campaign.js';
 import { HEIGHT, WIDTH, drawLive, giveUp, lengthOf, paintSea, paintShips, spotOf } from './campaignArt.js';
+import { HULLS } from './config.js';
 import { squadronWords } from './muster.js';
 import { freshContext, isBlank, retire } from './pixels.js';
 
@@ -39,37 +40,52 @@ function landWords({ coast, isles, clime }) {
   return isles ? `${land} island${isles > 1 ? 's' : ''}` : 'Open sea';
 }
 
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
 /** How far a campaign has come, in a few words, for the page that offers it. */
 export function voyageWords(campaign) {
-  if (!campaign) return 'Hunt the Armament from Cyprus to Gibraltar.';
-  if (campaign.over) return 'Won: the Armament is broken.';
-  const { won } = campaign;
-  return `At ${called(campaign.at)}, ${won ? `${won} battle${won > 1 ? 's' : ''} won` : 'ready to sail'}.`;
+  if (!campaign) return 'Beaten at the Nile, race the Armament to Gibraltar.';
+  if (campaign.over) return 'Won: Nelson is free.';
+  if (campaign.caught) return 'Lost: the Armament caught you.';
+  return `At ${called(campaign.at)}: ${plural(campaign.fleet.length, 'ship')}, ${plural(campaign.men.length, 'sailor')}.`;
+}
+
+/** What came of the last battle, in a line or two; before the first, how the story stands. */
+function newsOf({ news, beaten }) {
+  if (!news) return 'Nelson is beaten and taken to Toulon. You have a rowing boat. Reach Gibraltar before the Armament.';
+  const { outcome, lost, taken = [], freed, joined, from } = news;
+  if (outcome === 'again') return 'Beaten off. Your fleet is as it was: muster it, and try again.';
+  if (outcome === 'off') return 'You broke off the battle, and the Armament has gained on you.';
+  if (outcome === 'lost') return 'Beaten: every ship that sailed is lost, and the Armament has gained on you.';
+  const said = [taken.length ? `${plural(taken.length, 'ship')} taken` : '', lost ? `${lost} lost` : ''].filter(Boolean).join(', ') || 'No ships taken or lost';
+  const more = [freed ? `${freed} of Nelson’s men freed` : '', joined ? `${joined} of ${from} joined`.replace('of Turks', 'Turks').replace('of Maltese', 'Maltese') : ''].filter(Boolean).join(', ');
+  return `${outcome === 'away' ? 'Got clear. ' : ''}${said}.${more ? ` ${more}.` : ''}${beaten ? ' Now for Toulon, and Nelson.' : ''}`;
 }
 
 /**
- * Show the page in `root` (the overlay) for `campaign`. `onSail()` at the tap that sets sail, `onFight(place)` once the fleet has come to
+ * Show the page in `root` (the overlay) for `campaign`. `onFleet()` to look over his ships, `onSail()` at the tap that sets sail, `onFight(place)` once the fleet has come to
  * where it's bound, `onAnew()` to begin another campaign, and `onBack()` for the page before.
  */
-export function showCampaign(root, campaign, { onSail, onFight, onAnew, onBack }) {
+export function showCampaign(root, campaign, { onFleet, onSail, onFight, onAnew, onBack }) {
   root.innerHTML = `
     <div class="muster voyage">
       <header class="muster-head"><h2>Campaign</h2><button class="key anew" type="button">Start again</button></header>
       <main class="voyage-map" aria-label="The Mediterranean" tabindex="-1"><div class="voyage-sea">
         ${Object.keys(PLACES).map((k) => `<button class="place" type="button" data-place="${k}"><span></span></button>`).join('')}
       </div></main>
-      <section class="voyage-about" aria-live="polite"><h3></h3><p></p></section>
-      <footer class="muster-foot"><button class="key back" type="button">Back</button><button class="key main sail" type="button">Set Sail</button></footer>
+      <section class="voyage-about" aria-live="polite"><div><h3></h3><span class="voyage-lead"></span></div><p></p></section>
+      <footer class="muster-foot"><button class="key back" type="button">Back</button><button class="key fleet" type="button">Fleet</button><button class="key main sail" type="button">Set Sail</button></footer>
     </div>`;
   root.classList.remove('hidden', 'curtain', 'start');
   root.classList.add('page');
   const $ = (sel) => root.querySelector(sel);
-  const map = $('.voyage-map'), sea = $('.voyage-sea'), sail = $('.sail'), anew = $('.anew');
+  const map = $('.voyage-map'), sea = $('.voyage-sea'), sail = $('.sail'), fleet = $('.fleet'), anew = $('.anew');
   const next = campaign.next, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const live = freshContext(WIDTH, HEIGHT), ships = paintShips();
   sea.prepend(...[seaChart(), live?.canvas].filter(Boolean));
 
-  let chosen = next.length === 1 ? next[0] : null; // (one way on: there's nothing to choose)
+  // One way on, and there's nothing to choose; but news is told first, and a tap on the place says what's there.
+  let chosen = null;
   let sailing = null, open = true, asked = 0, last = 0, scale = 1;
 
   /** The chart at a whole number of the screen's pixels to a pixel of art, a CSS pixel at least, and big enough to fill the page from top to bottom. */
@@ -99,26 +115,41 @@ export function showCampaign(root, campaign, { onSail, onFight, onAnew, onBack }
   /** Say what's known of the place picked out, or how the hunt stands. */
   const tell = () => {
     const place = PLACES[chosen ?? campaign.at], about = $('.voyage-about p');
-    $('.voyage-about h3').textContent = campaign.over ? 'Victory!' : place.name;
+    const done = campaign.over || campaign.caught;
+    $('.voyage-about h3').textContent = campaign.over ? 'Victory!' : campaign.caught ? 'Caught' : place.name;
+    $('.voyage-lead').textContent = done || campaign.beaten ? '' : `Armament ${plural(campaign.lead, 'place')} behind`;
     const lines = [];
-    if (campaign.over) lines.push('The Armament is broken at Gibraltar, and the Nile is avenged.');
-    else if (!chosen) {
-      lines.push(campaign.won ? `Yours. The Armament ${campaign.armament === LAST ? 'waits' : 'was last seen'} off ${called(campaign.armament)}.`
-        : 'The Armament has beaten Nelson at the Nile, and sails for Gibraltar. Hunt it down.');
-    } else {
-      const { weather, wind, maps, terrain, ships: { enemy } } = battleAt(chosen, campaign.seed);
-      const what = document.createElement('b');
-      what.textContent = `${chosen === LAST ? 'The Armament' : 'French'}: ${squadronWords(enemy)}`;
-      lines.push(what, [landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'a wind blowing' : ''].filter(Boolean).join(', '));
+    if (campaign.over) lines.push('Toulon has fallen, its fleet is yours, and Nelson is free.');
+    else if (campaign.caught) lines.push('The Armament has come up with you, and there’s no fighting it here. The Mediterranean is lost.');
+    else if (!chosen) lines.push(newsOf(campaign));
+    else {
+      const { weather, wind, maps, terrain, ships: { player, enemy, neutral } } = battleAt(chosen, campaign);
+      const who = (cls, words, list) => {
+        const what = document.createElement('b');
+        what.className = cls;
+        what.textContent = `${words}: ${squadronWords(list)}`;
+        lines.push(what);
+      };
+      const forts = player.filter((d) => HULLS[d.hull].fort);
+      who('enemy', chosen === ROCK ? 'The Armament' : 'French', enemy);
+      if (neutral.length) who('neutral', 'Neutral', neutral);
+      if (forts.length) {
+        const what = document.createElement('b');
+        what.className = 'player';
+        what.textContent = `Yours: your fleet, and ${plural(forts.length, 'battery', 'batteries')} of the Rock`;
+        lines.push(what);
+      }
+      if (![ROCK, LAST].includes(chosen)) lines.push([landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'a wind blowing' : ''].filter(Boolean).join(', '));
     }
     about.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), l] : [l])));
-    sail.textContent = campaign.over ? 'New campaign' : sailing ? 'Under way' : 'Set Sail';
-    sail.disabled = !campaign.over && (!chosen || !!sailing);
+    sail.textContent = done ? 'New campaign' : sailing ? 'Under way' : 'Set Sail';
+    sail.disabled = !done && (!chosen || !!sailing);
+    fleet.disabled = done || !!sailing;
     for (const b of sea.querySelectorAll('.place')) {
       const k = b.dataset.place, on = next.includes(k);
       b.disabled = !on || !!sailing;
       b.classList.toggle('next', on);
-      b.classList.toggle('gone', !on && !campaign.log.includes(k) && PLACES[k].leg <= campaign.won + 1);
+      b.classList.toggle('gone', !on && !campaign.log.includes(k) && k !== 'nile' && PLACES[k].leg <= campaign.won + 1);
       b.setAttribute('aria-pressed', String(k === chosen));
       b.setAttribute('aria-label', PLACES[k].name + (campaign.log.includes(k) ? ', yours' : on ? '' : ', out of reach'));
       b.firstChild.textContent = PLACES[k].name;
@@ -170,7 +201,7 @@ export function showCampaign(root, campaign, { onSail, onFight, onAnew, onBack }
     draw(performance.now() / 1000);
   });
   sail.addEventListener('click', () => {
-    if (campaign.over) { leave(onAnew); return; }
+    if (campaign.over || campaign.caught) { leave(onAnew); return; }
     if (sailing || !chosen) return;
     onSail();
     const way = WAYS.find((w) => w.from === campaign.at && w.to === chosen), length = lengthOf(way);
@@ -188,7 +219,8 @@ export function showCampaign(root, campaign, { onSail, onFight, onAnew, onBack }
     anew.classList.add('confirm');
     sure = setTimeout(calm, 3000);
   });
-  anew.disabled = !campaign.won;
+  anew.disabled = !campaign.news;
+  fleet.addEventListener('click', () => { if (!sailing) leave(onFleet); });
   $('.back').addEventListener('click', () => { if (!sailing) leave(onBack); });
 
   // A finger slides the chart by the page's own scrolling; a mouse takes hold of it.

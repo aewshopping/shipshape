@@ -1195,6 +1195,9 @@ export const FLEET = Object.freeze({
   snapClear: 1,         // units of water she must then have from every other hull
 });
 
+/** The most ships a side may bring. */
+export const SQUADRON_MAX = 16;
+
 /**
  * Deployment, before the first turn. Each side places its ships anywhere in
  * its own zone, at any heading, unseen by the other; open water lies between

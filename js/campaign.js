@@ -1,13 +1,15 @@
 // The campaign: the Mediterranean from Cyprus to Gibraltar, the places a fleet may call at and the ways between them, how far
-// the player has come, and the battle that waits at each place. The Armament has beaten Nelson at the Nile and sails home for
-// Gibraltar with it all before it; the player goes after it, a battle at every place he comes to.
+// the player has come, his ships and sailors, and the battle that waits at each place. The Armament has beaten Nelson at the
+// Nile and makes for Gibraltar, too strong to fight. The player, on a beach in Cyprus with a rowing boat, must get there first, taking what
+// neutrals and roving Frenchmen he can on the way, hold the Rock against it with the fleet he's made, and then fetch Nelson out of Toulon.
 //
 // The land is a grid of square tiles (`TILES`), and a battle's map is read off the tiles about its place (`landAbout`), so what's
 // seen on the campaign's map is what's fought beside: its coasts on the same sides, and the same kind of land. No DOM here;
 // it's painted by `campaignArt.js` and shown by `campaignPage.js`.
 
 import { CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP, asMade, besides } from './atlas.js';
-import { designOf, fit } from './shipyard.js';
+import { CREW, HULLS, SQUADRON_MAX } from './config.js';
+import { deriveStats, designOf, fit } from './shipyard.js';
 import { streamOf } from './util.js';
 
 /**
@@ -16,35 +18,35 @@ import { streamOf } from './util.js';
  * `h` hills, `M` mountains, `r` a river. `V` is a volcano and `G` the Rock, coasts of olives both.
  */
 export const TILES = [
-  '..........fpppfpppfhhMMMMMMMhhfffppppffpffhMMMhhpppmm...fpf...',
-  '..........pppfpppfhMMMhppppm.lhhfffpppppfhMMMhppppm.....ffh...',
-  '..........pppphhhhMMMMMhrrrrr...lhhffpprrrpppppprrrrr....hh...',
-  '..........pppfhhhhrMMMhhMMhpo...lhMhfhffhrrrrrrrrpr...........',
-  '..........ppfhpphhrhMhl...ohMo...lhMhfhMhhhppfpphpp...........',
-  'hhMhhMMhhhMhhpMhlmrmll....ohMo.....lhMhMhhMhpphhpo............',
-  'fhhppphhhMMMMMMl........l..ohMo.....lMhMhhMMhphhpo............',
-  'hpppppphpphhhhhl.......lh...ohMo.....lMhhMMMhhphho............',
-  'hhpppppppphhhhpl........l....ohMpo....lhMhhhMMhhpo......fhhf..',
-  'hhpppppppphphhl...............ohhpo...lhhMhhMhhppoo.ohhfhhfhhf',
-  'hppppppppphhl..........lo......VhMhpo.lMhMho....a...ohhfhhhhMh',
-  'fppppppphppo.....l.....oh........Mo.o..hMhpo..a...ahhhfhhhhMMh',
-  'hpppppphppho...lh......ho........Mo..l.hMhho....ahhhhhpphhhhhh',
-  'hpppppphpphl.l....................o.....hMha....ahhpphhpppphhh',
-  'hppphhhhppo......................o.....l.hhha...ohhhppphhppphh',
-  'hhhpphhhhho..................ohhV........lhha.a..ahhhphhhpphhh',
-  'hhohhhMMho..............d.....oho........lhl...a.ahhhhphhhhMMh',
-  '...oGoolo....ddhdddhddhddhd.....o.........l.......ahl.lMMho.oh',
-  '...........dhhMhhMhhMhhhhhd....l.................a......o....h',
-  '...dhh....dhMMhMMMhhMMhhhdd.................lMhl.........oho.h',
-  '...dhhhMMMhhhMMMhhhhddddddd.............................oMo..h',
-  '..dhhMMMhhMMMhhddddhdddddd..................................lM',
-  '.dhhMMhMMMhddddddhhdddddddd.................................lh',
-  'hhMMhMMhhddddddddhhddddddddd................................oh',
-  'hhhMhhdddddddddddhhdddddddddhddd........dhhd...............ohh',
-  'hhhhddddddddddddddhhdddddddddhddd......dhhddddd............dhd',
-  'hhdddddddddddhhhdddddddddddddddhddd....ddddhddddddddmrmrmdddhd',
-  'ddddddddddhhddddddddddddhhdddddddddddddddddddhddddddmrrrmddhhd',
-  'ddddddhhddddddddddddddddddhhddddddddddddddddddddddddddrddddhhd',
+  '...............fpppfpppfhhMMMMMMMhhfffppppffpffhMMMhhpppmm....pf...',
+  '...............pppfpppfhMMMhppppm..ohfffpppppfhMMMhppppmm....ffhh..',
+  '...............pppphhhhMMMMMhrrrrr...lhhffpprrrpppppprrrr.....hho..',
+  '...............pppfhhhhrMMMhhMMhpo...lhMhfhffhrrrrrrrrpr...........',
+  '...............ppfhpphhrhMhl...ohMo...lhMhfhMhhhppfpphpp...........',
+  '....lhMMhhMMhhhMhhpMhl.rll.....ohMo.....lhMhMhhMhpphhpo............',
+  '....ophhppphhhMMMMMMl........l..ohMo.....lMhMhhMMhphhpo............',
+  '....ohpppppphpphhhhhl.......lh...ohMo.....lMhhMMMhhphho............',
+  '.....ohpppppppphhhhpl........l....ohMpo....lhMhhhMMhhpo......fhhf..',
+  '.....ophppppppphphh................ohhpo...lhhMhhMhhppoo.ohhfhhfhhf',
+  '.....ophppppppphhl..........lo.......VMhpo.lMhMho....o...ohhfhhhhMh',
+  '.....ofpppppphppo.....l.....oh........Mo.o..hMhpo..a...ahhhfhhhhMMh',
+  '....ohpppppphppho...lh......ho........Mo...lhMhho....ahhhhhpphhhhhh',
+  '....oppppppphpphl.l....................o.....hMha....ahhpphhpppphhh',
+  '.....ophphhhhppo......................o.....l.hhha...ohhhppphhppphh',
+  '.....ohppphhhhho..................ohhV........lhha.a..ahhhphhhpphhh',
+  '.....oohhhMMhl...............d.....oho........lhl...a.ahhhhphhhhMMh',
+  '........oGo........dhdddhddhddhd.....o.........l.......ahl..MMho.oh',
+  '.................hhMhhMhhMhhhhd.....l.................a...........h',
+  '........dh.....dhMMhMMMhhMMhhhdd.................lMhl.........oh..h',
+  '........dhhhMMMhhhMMMhhhhddddddd.............................oMo..h',
+  '.......dhhMMMhhMMMhhddddhdddddd..................................lM',
+  '......dhhMMhMMMhddddddhhdddddddd.................................lh',
+  '.....dhMMhMMhhddddddddhhddddddddd................................oh',
+  '....dhhhMhhdddddddddddhhdddddddddhddd........dhhd...............ohh',
+  '....dhhhhddddddddddddddhhdddddddddhddd......dhhdddd.............dhd',
+  '...ddhhdddddddddddhhhdddddddddddddddhddd....ddddhdddddd.dmrmrmdddhd',
+  '...ddddddddddddhhddddddddddddhhddddddddddd.dddddddhddddddmrrrmddhhd',
+  '...ddddddddhhddddddddddddddddddhhddddddddddddddddddddddddddrddddhhd',
 ];
 export const ACROSS = TILES[0].length;
 export const DOWN = TILES.length;
@@ -57,73 +59,76 @@ export const isLand = (x, y) => tileAt(x, y) !== '.';
 const CLIME = Object.fromEntries(Object.entries({ l: 'Limestone', a: 'Aegean', o: 'Olives', d: 'Desert', m: 'Marsh', V: 'Olives', G: 'Olives' })
   .map(([k, word]) => [k, CLIMES.findIndex((c) => c.word === word)]));
 
-/** The player's fleet, his whole campaign: mended and manned afresh before each battle, for now. */
-export const FLEET = ['frigate', 'frigate', 'brig'].map((hull) => fit(designOf(hull)));
-
-/** The hulls `list` names, as the shipyard first offers them. */
-const squadron = (...list) => list.map((hull) => fit(designOf(hull)));
+/** Ships by name, as the shipyard first offers their kind: `['brig', 'Hasard']`, and any changes to her design. */
+const ships = (...list) => list.map(([hull, name, changes]) => ({ ...fit(designOf(hull, changes)), name }));
 
 /**
- * The places, from the first to the last: where each lies (`at`, a tile of sea), its `name`, how many battles deep it is (`leg`),
- * the ships of the Armament that wait there (`enemy`), and what else is settled about a battle there: `night`, `wind`, or
- * choices of its map (`make`) the tiles can't say. `port` is a famous one, with a picture of its own.
+ * The places: where each lies (`at`, a tile of sea), its `name`, how many battles deep it is (`leg`), the French there (`enemy`) and the
+ * `neutral` ships to be had, the hands who `join` him there once it's won (`from`: who they are), and what else is settled about a
+ * battle there: `night`, `wind`, or choices of its map (`make`) the tiles can't say. `port` is a famous one, with a picture of its own.
  */
 export const PLACES = {
-  cyprus: { name: 'Cyprus', at: [57, 21], leg: 0 },
-  lycia: { name: 'Lycian Shore', at: [54, 18], leg: 1, enemy: squadron('brig', 'brig', 'sloop') },
-  nile: { name: 'Mouths of the Nile', at: [54, 25], leg: 1, enemy: squadron('frigate', 'gunboat', 'gunboat'), night: true, make: { shoals: 2 } },
-  porte: { name: 'Sublime Porte', at: [50, 10], leg: 2, port: true, enemy: squadron('frigate', 'galley', 'gunboat'), make: { shoals: 0 } },
-  cyclades: { name: 'The Cyclades', at: [46, 16], leg: 2, enemy: squadron('frigate', 'brig') },
-  cyrene: { name: 'Cyrenaica', at: [42, 23], leg: 2, enemy: squadron('frigate', 'brig') },
-  ionian: { name: 'Ionian Isles', at: [38, 14], leg: 3, enemy: squadron('frigate', 'brig', 'sloop') },
-  sirte: { name: 'Gulf of Sirte', at: [36, 26], leg: 3, enemy: squadron('frigate', 'brig', 'sloop'), make: { shoals: 3 } },
-  malta: { name: 'Malta', at: [32, 19], leg: 4, port: true, enemy: squadron('frigate', 'frigate', 'gunboat') },
-  amalfi: { name: 'Amalfi Shore', at: [30, 11], leg: 5, enemy: squadron('frigate', 'brig', 'brig') },
-  bon: { name: 'Cape Bon', at: [27, 17], leg: 5, enemy: squadron('frigate', 'galley', 'galley') },
-  toulon: { name: 'Toulon', at: [20, 6], leg: 6, port: true, enemy: squadron('frigate', 'frigate', 'bomb'), wind: true },
-  balearics: { name: 'Balearic Isles', at: [16, 13], leg: 6, enemy: squadron('frigate', 'frigate', 'brig') },
-  barbary: { name: 'Barbary Shore', at: [17, 16], leg: 6, enemy: squadron('frigate', 'brig', 'galley'), wind: true },
-  gibraltar: { name: 'Gibraltar', at: [5, 18], leg: 7, port: true, enemy: squadron('line', 'frigate', 'brig') },
+  cyprus: { name: 'Cyprus', at: [62, 21], leg: 0 },
+  nile: { name: 'Mouths of the Nile', at: [59, 25], leg: 0 }, // (the Armament's anchorage: he's in no state to call)
+  lycia: { name: 'Lycian Shore', at: [57, 18], leg: 1, enemy: ships(['rowboat', 'Puce']), neutral: ships(['whaler', 'Groene Leeuw'], ['trawler', 'Zeester']) },
+  crete: { name: 'Cretan Shore', at: [51, 20], leg: 1, enemy: ships(['rowboat', 'Moustique']), neutral: ships(['trawler', 'Haring'], ['trawler', 'Zeehond'], ['fluyt', 'Drie Gezusters']) },
+  porte: { name: 'Sublime Porte', at: [55, 10], leg: 2, port: true, enemy: ships(['sloop', 'Hirondelle']), neutral: ships(['fluyt', 'Oranjeboom']), join: 12, from: 'Turks', make: { shoals: 0 } },
+  cyclades: { name: 'The Cyclades', at: [51, 16], leg: 2, enemy: ships(['gunboat', 'Guêpe']), neutral: ships(['fluyt', 'Windhond'], ['trawler', 'Meermin']) },
+  cyrene: { name: 'Cyrenaica', at: [47, 23], leg: 2, enemy: ships(['sloop', 'Alouette']), neutral: ships(['whaler', 'Jonas']) },
+  ionian: { name: 'Ionian Isles', at: [43, 14], leg: 3, enemy: ships(['brig', 'Hasard']), neutral: ships(['trawler', 'Kabeljauw']) },
+  sirte: { name: 'Gulf of Sirte', at: [41, 26], leg: 3, enemy: ships(['sloop', 'Mouette'], ['gunboat', 'Frelon']), neutral: ships(['fluyt', 'Koopvaarder']), make: { shoals: 3 } },
+  malta: { name: 'Malta', at: [37, 19], leg: 4, port: true, enemy: ships(['frigate', 'Carthage'], ['gunboat', 'Taon']), join: 20, from: 'Maltese' },
+  amalfi: { name: 'Amalfi Shore', at: [35, 11], leg: 5, enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['gunboat', 'Puceron']), neutral: ships(['fluyt', 'Goudvink']) },
+  bon: { name: 'Cape Bon', at: [32, 17], leg: 5, enemy: ships(['galley', 'Sirène'], ['brig', 'Bécasse'], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']) },
+  catalan: { name: 'Catalan Shore', at: [19, 9], leg: 6, enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi']), wind: true },
+  balearics: { name: 'Balearic Isles', at: [21, 13], leg: 6, enemy: ships(['frigate', 'Sensible'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), night: true },
+  barbary: { name: 'Barbary Shore', at: [22, 16], leg: 6, enemy: ships(['frigate', 'Alceste'], ['galley', 'Hydre']), neutral: ships(['fluyt', 'Zwarte Ruiter']), wind: true },
+  gibraltar: { name: 'Gibraltar', at: [10, 18], leg: 7, port: true, join: 30, from: 'the garrison',
+    enemy: ships(['line', 'Orient'], ['line', 'Franklin'], ['frigate', 'Diane'], ['frigate', 'Justice'], ['brig', 'Salamine']) },
+  toulon: { name: 'Toulon', at: [25, 6], leg: 8, port: true,
+    enemy: ships(['line', 'Tonnant'], ['frigate', 'Junon'], ['bastion', 'Grosse Tour'], ['battery', 'Fort Lamalgue'], ['bomb', 'Volcan']) },
 };
 /** A place as it's spoken of: "Malta", "the Gulf of Sirte". */
 export const called = (place) => PLACES[place].name.replace(/^(The )?(?=.*(Shore|Mouths|Porte|Cyclades|Isles|Gulf))/, 'the ');
 
 export const START = 'cyprus';
-export const LAST = 'gibraltar';
+/** Where the Armament must be met and beaten, and where Nelson lies, the last place of all. */
+export const ROCK = 'gibraltar';
+export const LAST = 'toulon';
 
-/** The ways between them, all westward, each `[from, to, ...the tiles of sea it bends through]`. */
+/** The ways between them, each `[from, to, ...the tiles of sea it bends through]`: westward to the Rock, and back to Toulon. */
 export const WAYS = [
-  ['cyprus', 'lycia', [55.2, 21.2], [54.4, 19.6]],
-  ['cyprus', 'nile', [56, 23]],
-  ['lycia', 'porte', [51.5, 19.3], [49, 19.6], [47.8, 18.2], [48, 16.5], [47.4, 14.6], [47, 13], [47.4, 11.6], [48.6, 11]],
-  ['lycia', 'cyclades', [51.5, 19.3], [49, 19.4], [47, 17.7]],
-  ['nile', 'cyclades', [51, 23], [49, 20.8], [48.2, 18.8], [47, 17.7]],
-  ['nile', 'cyrene', [49, 24], [45, 22.8]],
-  ['porte', 'ionian', [48.8, 10.9], [47.2, 11.4], [46.2, 13], [45.1, 14.6], [44.9, 16.4], [43.8, 17.8], [41.8, 18.3], [39.6, 17]],
-  ['cyclades', 'ionian', [45.2, 17.6], [43.4, 18], [41.8, 18.3], [39.6, 17]],
-  ['cyclades', 'sirte', [45.2, 17.6], [43.2, 18.4], [41.4, 20.6], [38, 24]],
-  ['cyrene', 'sirte', [39, 23]],
-  ['ionian', 'malta', [35, 17]],
-  ['sirte', 'malta', [34, 22]],
-  ['malta', 'amalfi', [30, 18.8], [28.4, 17], [28, 14.6], [28.8, 12.4]],
-  ['malta', 'bon', [30, 18.8], [28.6, 18]],
-  ['amalfi', 'toulon', [27.4, 10], [25.4, 9], [23.2, 9], [21.4, 7.4]],
-  ['amalfi', 'balearics', [27, 13], [23, 14.2]],
-  ['bon', 'balearics', [26.8, 15.2], [23, 14.8], [19, 14.4]],
-  ['bon', 'barbary', [26.2, 15.6], [24, 15], [20.4, 15.7]],
-  ['toulon', 'gibraltar', [17.4, 8.8], [14.2, 11], [13.8, 13.4], [12, 15.6], [9.4, 17.6]],
-  ['balearics', 'gibraltar', [13, 15.2], [9.4, 17.6]],
-  ['barbary', 'gibraltar', [12.8, 16.2], [9.4, 17.6]],
+  ['cyprus', 'lycia', [60.2, 21.4], [58.6, 19.6]],
+  ['cyprus', 'crete', [59, 22], [55, 21.2]],
+  ['lycia', 'porte', [55.6, 19.4], [54, 19.8], [52.8, 18.2], [53, 16.5], [52.4, 14.6], [52, 13], [52.2, 11.6], [53.6, 11]],
+  ['lycia', 'cyclades', [55.6, 19.4], [53.8, 19.2], [52, 17.7]],
+  ['crete', 'cyclades', [53.2, 20], [53.4, 18.6], [52, 17.7]],
+  ['crete', 'cyrene', [49, 21.6]],
+  ['porte', 'ionian', [53.4, 11], [52, 11.6], [51.2, 13], [50.1, 14.6], [49.9, 16.4], [48.8, 17.8], [46.8, 18.3], [44.6, 17]],
+  ['cyclades', 'ionian', [50.2, 17.6], [48.4, 18], [46.8, 18.3], [44.6, 17]],
+  ['cyclades', 'sirte', [50.2, 17.6], [48.2, 18.4], [46.4, 20.6], [43, 24]],
+  ['cyrene', 'sirte', [44, 23]],
+  ['ionian', 'malta', [40, 17]],
+  ['sirte', 'malta', [39, 22]],
+  ['malta', 'amalfi', [35, 18.8], [33.4, 17], [33, 14.6], [33.8, 12.4]],
+  ['malta', 'bon', [35, 18.8], [33.6, 18]],
+  ['amalfi', 'catalan', [32, 9.6], [30.2, 9], [26, 9.4]],
+  ['amalfi', 'balearics', [32, 13], [28, 14.2]],
+  ['bon', 'balearics', [31.8, 15.2], [28, 14.8], [24, 14.4]],
+  ['bon', 'barbary', [31.2, 15.6], [29, 15], [25.4, 15.7]],
+  ['catalan', 'gibraltar', [18.8, 11], [18.8, 13.6], [16.6, 15.6], [14.4, 17.6]],
+  ['balearics', 'gibraltar', [18, 15.2], [14.4, 17.6]],
+  ['barbary', 'gibraltar', [17.6, 16.2], [14.4, 17.6]],
+  ['gibraltar', 'toulon', [14.8, 18], [19, 15], [22.6, 14], [24.4, 11], [24.6, 8]],
 ].map(([from, to, ...by]) => ({ from, to, by }));
 
 /** The ways on from a place. */
 export const waysFrom = (place) => WAYS.filter((w) => w.from === place);
 
-/**
- * Where the Armament lies once the player has won so many battles: always two places ahead of him, till there's no sea left to
- * run into, and he brings its flagship to bay at Gibraltar.
- */
-const FLIGHT = ['cyrene', 'sirte', 'malta', 'bon', 'barbary', LAST];
+/** The Armament's own way, a place for each leg of the voyage: it knows nothing of him, and calls wherever its road lies. */
+const ROAD = ['nile', 'crete', 'cyrene', 'sirte', 'malta', 'bon', 'barbary', ROCK];
+/** How many places ahead of it he begins, and is no more than ever: a battle lost or broken off costs him one, and with none left he's caught. */
+export const LEAD = 3;
 
 /** A way as a line of points in tiles, a smooth curve from place to place through its bends, `n` steps to each. */
 export function curveOf({ from, to, by }, n = 12) {
@@ -193,44 +198,179 @@ export function landAbout([x, y]) {
 const MAP = 'islands';
 const PLAIN = { shoals: 1, shore: 2, size: 1, bays: 2, fauna: 3 };
 
-/** The battle at a place in the campaign numbered `seed`, as the muster page would give it: the same each time it's fought. */
-export function battleAt(place, seed) {
-  const { at, enemy, night = false, wind = false, make = {} } = PLACES[place];
+/** Hands a ship can't fight without: a couple more than she'd strike at. (No more than two pull a boat.) */
+export const leastHands = ({ hull }) => (HULLS[hull].dogged ? 2 : Math.round(CREW.strikeFrac * HULLS[hull].start.crew) + 2);
+/** Hands her kind is built to sail with, and the most she has berths for. */
+export const fullHands = ({ hull }) => HULLS[hull].start.crew;
+const berths = new Map();
+export const mostHands = (d) => {
+  const key = [d.hull, d.extra, d.guns, d.gunWeight].join();
+  if (!berths.has(key)) berths.set(key, deriveStats(fit(designOf(d.hull, d))).berths);
+  return berths.get(key);
+};
+/** What a ship's worth in a fight, to say which should have sailors first. */
+const worth = (d) => HULLS[d.hull].length * HULLS[d.hull].beam * (HULLS[d.hull].civilian ? 0.25 : 1) * (1 + 0.15 * (d.guns ?? 0) + (HULLS[d.hull].slide || HULLS[d.hull].mortar ? 1 : 0));
+
+/** Nelson's men, prisoners in the hold of every Frenchman since the Nile: the share of her own crew there are of them, set free if she's taken. */
+const HELD = 0.4;
+
+/** The batteries of the Rock: the first is always manned, and another for every place he's come there ahead of the Armament. */
+const GARRISON = ships(['bastion', "King's Bastion", { extra: 1, crew: 24 }], ['battery', 'Grand Battery', { extra: 1, furnace: true, crew: 22 }],
+  ['battery', "Devil's Tongue Battery", { crew: 18 }], ['battery', 'Europa Battery', { crew: 18 }]);
+
+/** The one ship nobody can take from him. */
+const BOAT = { ...fit(designOf('rowboat')), name: 'Wren' };
+/** The admiral and the five who beached with him; he's never left with fewer, for somebody always wades out to join him. */
+const FEWEST = 6;
+
+/**
+ * The battle at a place, as the muster page would give it: the same map each time it's fought in the same campaign. `men` is who
+ * sails in each of his ships (`Campaign.companies`). At the Rock its batteries come after them.
+ */
+export function battleAt(place, campaign) {
+  const { at, enemy, neutral = [], night = false, wind = false, make = {} } = PLACES[place];
+  const garrison = place === ROCK ? GARRISON.slice(0, 1 + campaign.lead) : [];
   return {
-    ships: { player: structuredClone(FLEET), enemy: structuredClone(enemy), neutral: [] },
+    ships: { player: [...campaign.sailing.map((s) => ({ ...s, crew: s.hands })), ...structuredClone(garrison)], enemy: structuredClone(enemy), neutral: structuredClone(neutral) },
+    men: campaign.companies.aboard,
     weather: night ? 'night' : 'day', wind, terrain: MAP,
     maps: { [MAP]: { ...asMade(MAP), ...PLAIN, ...landAbout(at), ...make } },
-    chart: { code: 1 + Math.floor(streamOf(seed, place)() * 99999), kept: true },
+    chart: { code: 1 + Math.floor(streamOf(campaign.seed, place)() * 99999), kept: true },
   };
 }
 
-/** A campaign: its `seed`, which every battle's map comes from, and the `log`, the places the player has come to, the last where he lies now. */
+/**
+ * A campaign: its `seed`, which every battle's map comes from; the `log`, the places he's come to, the last where he lies now; `delays`,
+ * the places the Armament has gained on him; his `fleet`, the ships he's taken, each a design with her `name` and the `hands` who'll sail in her next battle (none: she stays out of it);
+ * his `men`, each `{ name, captain, admiral, battles, wounds }` (nothing yet known of one who hasn't fought); and the `news` of the last battle, for the page to tell.
+ */
 export class Campaign {
-  constructor({ seed = 1 + Math.floor(Math.random() * 99999), log = [START] } = {}) {
-    this.seed = seed;
-    this.log = log;
+  constructor({ seed = 1 + Math.floor(Math.random() * 99999), log = [START], delays = 0, fleet, men, news = null } = {}) {
+    Object.assign(this, { seed, log, delays, news });
+    this.men = men ?? Array.from({ length: FEWEST }, () => ({}));
+    this.fleet = fleet ?? [{ ...BOAT, hands: FEWEST }];
   }
 
   /** One kept between visits, checked: null if it isn't a voyage that could have been made. */
   static from(saved) {
-    const { seed, log } = saved ?? {};
-    if (!Number.isInteger(seed) || !Array.isArray(log) || log[0] !== START) return null;
-    return log.every((place, i) => !i || WAYS.some((w) => w.from === log[i - 1] && w.to === place)) ? new Campaign({ seed, log }) : null;
+    const { seed, log, delays, fleet, men, news } = saved ?? {};
+    if (!Number.isInteger(seed) || !Array.isArray(log) || log[0] !== START || !Number.isInteger(delays)) return null;
+    if (!log.every((place, i) => !i || WAYS.some((w) => w.from === log[i - 1] && w.to === place))) return null;
+    if (!Array.isArray(men) || men.length < FEWEST || !Array.isArray(fleet) || !fleet.length) return null;
+    if (!fleet.every((s) => HULLS[s?.hull] && !HULLS[s.hull].fort && typeof s.name === 'string' && Number.isInteger(s.hands))) return null;
+    const c = new Campaign({ seed, log, delays, men, news: news ?? null, fleet: fleet.map((s) => ({ ...fit(designOf(s.hull, s)), name: s.name, hands: s.hands })) });
+    if (!c.sailing.length || c.ashore < 0) c.muster();
+    return c;
+  }
+
+  /** What's kept of it. */
+  toJSON() {
+    const { seed, log, delays, fleet, men, news } = this;
+    return { seed, log, delays, fleet, men, news };
   }
 
   get at() { return this.log.at(-1); }
-  /** Battles won. */
+  /** Places come to since Cyprus. */
   get won() { return this.log.length - 1; }
+  /** Won outright: Nelson's out of Toulon. */
   get over() { return this.at === LAST; }
+  /** How many places ahead of the Armament he is; and whether it's come up with him (it's done for once it's beaten at the Rock). */
+  get lead() { return Math.max(0, LEAD - this.delays); }
+  get beaten() { return this.log.includes(ROCK); }
+  get caught() { return !this.beaten && !this.lead; }
   /** Where the Armament lies. */
-  get armament() { return FLIGHT[Math.min(this.won, FLIGHT.length - 1)]; }
+  get armament() { return ROAD[Math.max(0, Math.min(ROAD.length - 1, this.won - this.lead))]; }
   /** The places he may sail to next. */
-  get next() { return waysFrom(this.at).map((w) => w.to); }
-  /** Whether a way has been sailed, or leads on from here. */
+  get next() { return this.caught ? [] : waysFrom(this.at).map((w) => w.to); }
+  /** Whether a way has been sailed. */
   sailed({ from, to }) { const i = this.log.indexOf(from); return i >= 0 && this.log[i + 1] === to; }
 
-  /** The battle at `place` won: the fleet lies there now. */
-  win(place) {
-    if (this.next.includes(place)) this.log.push(place);
+  // ---------------------------------------------------------------- his fleet
+
+  /** The ships that sail to the next battle, and the sailors not told off to any. */
+  get sailing() { return this.fleet.filter((s) => s.hands); }
+  get ashore() { return this.men.length - this.fleet.reduce((n, s) => n + s.hands, 0); }
+
+  /** Who sails in each of the `sailing`, her captain first: the admiral in the first of them, a captain in each while there are any, else the first hand, who's promoted. Then who's `ashore`. */
+  get companies() {
+    const captains = this.men.filter((m) => m.captain).sort((a, b) => !!b.admiral - !!a.admiral), hands = this.men.filter((m) => !m.captain);
+    const heads = this.sailing.map(() => captains.shift() ?? hands.shift());
+    const rest = [...captains, ...hands];
+    const aboard = this.sailing.map((s, k) => [heads[k], ...rest.splice(0, s.hands - 1)]);
+    return { aboard, ashore: rest };
+  }
+
+  /** Sailors he's short of, to man `ship` as well as those that sail already, with no more in any than she needs. */
+  short(ship) {
+    return Math.max(0, leastHands(ship) + this.sailing.reduce((n, s) => n + (s === ship ? 0 : leastHands(s)), 0) - this.men.length);
+  }
+
+  /** Bring a ship to the next battle, or leave her out of it, and share the sailors out again. One must always sail. */
+  turnOut(ship) {
+    const out = this.sailing;
+    if (ship.hands ? out.length === 1 : this.short(ship) || out.length >= SQUADRON_MAX - GARRISON.length) return;
+    this.#share(ship.hands ? out.filter((s) => s !== ship) : this.fleet.filter((s) => s.hands || s === ship));
+  }
+
+  /** Give a ship `n` hands more, or fewer, of those ashore. */
+  crew(ship, n) {
+    const to = Math.max(leastHands(ship), Math.min(mostHands(ship), ship.hands + Math.min(n, this.ashore)));
+    if (ship.hands) ship.hands = to;
+  }
+
+  /** Man his best ships, as many as there are full crews for. */
+  muster() {
+    if (!this.fleet.some((s) => leastHands(s) <= this.men.length)) this.fleet.push({ ...BOAT, hands: 0 }); // (there's always a boat to be begged on some beach)
+    this.fleet.sort((a, b) => worth(b) - worth(a));
+    const out = [];
+    let left = this.men.length;
+    for (const s of this.fleet) {
+      if (out.length && (left < fullHands(s) || HULLS[s.hull].open || out.length >= SQUADRON_MAX - GARRISON.length)) continue;
+      if (left < leastHands(s)) continue;
+      out.push(s);
+      left -= fullHands(s);
+    }
+    this.#share(out);
+  }
+
+  /** Share the sailors among the ships that sail, each by her size: what she can't do without, then a full crew, then as many as she'll berth. */
+  #share(out) {
+    for (const s of this.fleet) s.hands = out.includes(s) ? leastHands(s) : 0;
+    for (let left = this.ashore; left > 0; left--) {
+      const want = out.filter((s) => s.hands < mostHands(s)).sort((a, b) => a.hands / fullHands(a) - b.hands / fullHands(b))[0];
+      if (!want) break;
+      want.hands++;
+    }
+  }
+
+  // --------------------------------------------------------- how a battle ended
+
+  /**
+   * Reckon up the battle at `place`: `outcome` 'won', 'away' (he got clear with something, and sails on) or 'lost'; `lost`, the names of his
+   * own ships gone; `taken`, those he took, each a design with her name and whether she was `french`; and `men`, who's left of all that sailed.
+   * Of the two battles he can't go round, one lost or fled from is as if it had never been: it's to be fought again.
+   */
+  settle(place, { outcome, lost, taken, men }) {
+    const stand = place === ROCK || place === LAST;
+    if (!this.next.includes(place)) return;
+    if (stand && outcome !== 'won') { this.news = { place, outcome: 'again' }; return; }
+    const { join = 0, from } = PLACES[place], had = this.men.length;
+    const freed = taken.reduce((n, s) => n + (s.french ? Math.round(HELD * fullHands(s)) : 0), 0);
+    const stayed = this.companies.ashore;
+    this.fleet = [...this.fleet.filter((s) => !lost.includes(s.name)), ...taken.map(({ french, ...s }) => ({ ...s, hands: 0 }))];
+    const joined = outcome === 'won' ? join : 0;
+    this.men = [...men, ...stayed, ...Array.from({ length: freed + joined }, () => ({}))];
+    while (this.men.length < FEWEST) this.men.push({});
+    if (outcome === 'lost') this.delays++;
+    else this.log.push(place);
+    this.news = { place, outcome, lost: lost.length, taken: taken.map((s) => ({ hull: s.hull })), freed, joined, from, men: this.men.length - had };
+    this.muster();
+  }
+
+  /** A battle broken off: his ships are his still, but the Armament has gained on him. */
+  breakOff(place) {
+    const stand = place === ROCK || place === LAST;
+    if (!stand) this.delays++;
+    this.news = { place, outcome: stand ? 'again' : 'off' };
   }
 }

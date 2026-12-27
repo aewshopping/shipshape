@@ -1,6 +1,6 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, CREW, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP, servesFor } from './config.js';
+import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, CREW, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP, SQUADRON_MAX, servesFor } from './config.js';
 import { Ship, arcTarget, balance } from './ship.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, placeNeutrals } from './ai.js';
@@ -37,9 +37,10 @@ import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
 import { TitleScene } from './titleArt.js';
 import { Campaign, PLACES, battleAt } from './campaign.js';
+import { showFleet } from './fleetPage.js';
 import { furlSea, seaChart, showCampaign, voyageWords } from './campaignPage.js';
 import { showModes } from './modes.js';
-import { shortName } from './names.js';
+import { shortName, promoted } from './names.js';
 import { clamp01 } from './util.js';
 
 /** The ways a captain may give up his ship, orders for one turn and only one of them at a time. */
@@ -86,8 +87,6 @@ const OLD_NAMES = { enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms
 /** The weather the battle settings offer. */
 const WEATHERS = ['day', 'night'];
 const NAME_MAX = 24;
-/** The most ships a side may bring. */
-const SQUADRON_MAX = 16;
 /** What a gun battery is called instead, in each side's places. */
 const FORT_NAMES = {
   player: ['King’s Battery', 'Queen’s Battery', 'Prince’s Battery', 'Castle Battery', 'Signal Battery', 'Chapel Battery', 'Mill Battery',
@@ -174,6 +173,17 @@ function loadSettings() {
 /** The campaign left off at the last visit, or null. */
 function loadCampaign() {
   try { return Campaign.from(JSON.parse(localStorage.getItem(CAMPAIGN_KEY))); } catch { return null; /* nothing saved, or spoilt */ }
+}
+
+/** Put `men` of the campaign (`Campaign.men`) in a ship of the player's, her captain first: each who's fought before keeps his name, his legs and his battles. */
+function signOn(ship, men) {
+  ship.board.crew.forEach((c, i) => {
+    const { name, captain = false, battles = 0, wounds = 0 } = men[i] ?? {};
+    if (name) c.name = c.captain && !captain ? promoted(name, 'player') : name;
+    if (captain) c.captain = true;
+    c.battles = battles + 1;
+    c.wounds = wounds;
+  });
 }
 
 /** What may lie about a battle (`settings.terrain`): the maps (atlas.js), of which the deep sea has no chart at all till it's changed. */
@@ -507,10 +517,9 @@ export class Game {
     this.campaign ??= new Campaign();
     showCampaign(this.ui.overlay, this.campaign, {
       onSail: () => this.#fillScreen(),
-      onFight: (place) => {
-        this.bout = { place, terms: battleAt(place, this.campaign.seed) };
-        this.start('one');
-      },
+      onFleet: () => this.#fleetPage(null),
+      // Come to a place, he says which of his ships go into the battle there, if there's more than one.
+      onFight: (place) => (this.campaign.fleet.length > 1 ? this.#fleetPage(place) : this.#engage(place)),
       onAnew: () => {
         this.campaign = new Campaign();
         this.#keepCampaign();
@@ -518,6 +527,46 @@ export class Game {
       },
       onBack: () => this.#modes(),
     });
+  }
+
+  /** The campaign's fleet: which ships sail to the battle at `place`, or, with none, only how they stand. */
+  #fleetPage(place) {
+    showFleet(this.ui.overlay, this.campaign, place, {
+      onChange: () => this.#keepCampaign(),
+      onFight: () => this.#engage(place),
+      onBack: () => this.#voyage(),
+    });
+  }
+
+  /** Begin the campaign's battle at `place`. */
+  #engage(place) {
+    this.bout = { place, terms: battleAt(place, this.campaign), before: JSON.stringify(this.campaign), ended: null };
+    this.start('one');
+  }
+
+  /**
+   * A battle of the campaign is decided: what he keeps of it, set down in the campaign as it stood before the battle. Beaten, he keeps whatever
+   * ships got clear off the map and all aboard them; the victor, every ship he holds and any that struck, and all his men but those carried off.
+   */
+  #reckonUp() {
+    if (!this.bout) return;
+    const won = this.#victor() === 'player';
+    const kept = this.ships.filter((s) => !s.sinking && !s.exploded && !s.fort
+      && (s.escaped ? s.team === 'player' : won && (s.side === 'player' || (s.struck && s.origin === 'enemy' && !s.captured))));
+    const his = kept.map((s) => s.board), gone = this.ships.filter((s) => s.escaped && !kept.includes(s)).map((s) => s.board);
+    const men = this.ships.filter((s) => !s.fort).flatMap(({ board }) => board.crew.filter((c) => {
+      const deck = c.aboard ?? board;
+      return c.alive && c.team === 'player' && (won ? !gone.includes(deck) : his.includes(deck) && !c.raft && !c.prisoner);
+    })).map(({ name, captain, admiral, battles, wounds }) => ({ name, captain: !!captain, admiral: !!admiral, battles, wounds }));
+    const own = (s) => s.origin === 'player';
+    this.bout.ended = won ? 'won' : kept.length ? 'away' : 'lost';
+    this.campaign = Campaign.from(JSON.parse(this.bout.before));
+    this.campaign.settle(this.bout.place, {
+      outcome: this.bout.ended, men,
+      lost: this.ships.filter((s) => own(s) && !kept.includes(s)).map((s) => s.name),
+      taken: kept.filter((s) => !own(s)).map((s) => ({ ...s.design, name: s.name, french: s.origin === 'enemy' })),
+    });
+    this.#keepCampaign();
   }
 
   /** Remember the campaign for the next visit. */
@@ -866,9 +915,14 @@ export class Game {
     // in line ahead along the zone, turned in toward the enemy.
     // Every ship is built in the shipyard to her design (a frigate as built, if none was chosen); the zones are
     // made big enough for the larger squadron.
-    const fitOut = (chosen, team, k, berth) => new Ship({
-      name: nameFor(team, k, chosen.hull), team, ...shipOptions(fit(designOf(chosen.hull, chosen))), heading: 0, idBase: berth * 200, x: 0, y: 0,
-    });
+    const fitOut = (chosen, team, k, berth) => {
+      const ship = new Ship({
+        name: chosen.name ?? nameFor(team, k, chosen.hull), team, ...shipOptions(fit(designOf(chosen.hull, chosen))), heading: 0, idBase: berth * 200, x: 0, y: 0,
+      });
+      ship.design = chosen;
+      if (team === 'player' && this.terms.men?.[k]) signOn(ship, this.terms.men[k]);
+      return ship;
+    };
     const squadrons = {};
     for (const team of ['player', 'enemy']) {
       const designs = this.terms.ships?.[team]?.length ? this.terms.ships[team] : [designOf('frigate')];
@@ -976,6 +1030,11 @@ export class Game {
   /** Back to the start screen, to muster for another, or to the campaign's page from a battle of it. */
   #menu() {
     const voyage = !!this.bout;
+    // Broken off before it was decided, once the ships had sailed, a battle of the campaign costs him time.
+    if (voyage && !this.bout.ended && this.phase !== 'deploy') {
+      this.campaign.breakOff(this.bout.place);
+      this.#keepCampaign();
+    }
     this.bout = null;
     this.#stopRunning();
     this.curtain = false;
@@ -2043,10 +2102,7 @@ export class Game {
       this.phase = 'ending';
       this.#stopRunning();
       this.goGuard = this.time + 1; // a stray tap as the button changes shouldn't skip it
-      if (this.bout && this.#victor() === 'player') { // the place is his at once, whether or not he stays for the report
-        this.campaign.win(this.bout.place);
-        this.#keepCampaign();
-      }
+      this.#reckonUp(); // the place is his, or isn't, at once, whether or not he stays for the report
       this.ui.setGo({ enabled: true, label: 'Results', progress: 0 });
       this.#sayVerdict();
       this.ui.setActiveCard(null);
@@ -2073,7 +2129,8 @@ export class Game {
    */
   #sayVerdict() {
     const victor = this.#victor();
-    if (!victor) this.ui.setVerdict('No victor', 'draw');
+    if (this.bout?.ended === 'away') this.ui.setVerdict('Got clear', 'draw');
+    else if (!victor) this.ui.setVerdict('No victor', 'draw');
     else if (this.mode === 'two') this.ui.setVerdict(`${this.admiralOf(victor)} wins!`, 'win');
     else if (victor === 'player') this.ui.setVerdict('Victory!', 'win');
     else this.ui.setVerdict('Defeat', 'loss');
@@ -2108,6 +2165,7 @@ export class Game {
     if (this.mode === 'two' && victor) this.score[victor]++;
     this.#keepPrizes(victor);
     for (const s of this.ships) if (!s.sinking && !s.exploded) s.board.tendFallen(s.side ?? victor);
+    this.#reckonUp(); // (again, for those brought round)
     this.ui.showResult(this.#report(victor), () => this.start(), () => this.#menu());
   }
 
@@ -2160,8 +2218,7 @@ export class Game {
   /** What the report's buttons say, if they're not the usual (`report.js`): in a campaign, a place won is left for the next, and one lost may be tried again. */
   #afterwards(victor) {
     if (!this.bout) return {};
-    if (victor === 'player') return { again: null, menu: 'Sail On' };
-    return { again: 'Try Again', menu: 'Campaign Map' };
+    return { again: null, menu: victor === 'player' ? 'Sail On' : 'Campaign Map' };
   }
 
   /** The land's chart code for the report, to fight the battle again by it (nothing on the open sea). */
@@ -2183,6 +2240,7 @@ export class Game {
   /** The report's title: who won, and in a duel lost to the computer how, and the class that colours it. */
   #verdict(victor) {
     const p = this.player;
+    if (this.bout?.ended === 'away') return { title: 'Got Clear', cls: 'draw' };
     if (!victor) return { title: this.#duel ? 'Both Ships Lost' : 'All Ships Lost', cls: 'draw' };
     if (this.mode === 'two') return { title: `${this.admiralOf(victor)} Wins!`, cls: victor === 'player' ? 'p1' : 'p2' };
     if (victor === 'player') return { title: 'Victory!', cls: 'win' };
