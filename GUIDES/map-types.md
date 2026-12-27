@@ -88,7 +88,7 @@ A **port** (`ports.js`, a map with a `port` in `MAPS`) is a real harbour, the sa
 1. **Find a plan of it.** Joseph Roux's *Recueil des principaux plans des ports et des rades de la Mer Méditerranée* (1764, and enlarged after) has most of the campaign's, in
    the David Rumsey collection: Gibraltar is plate 2, Mahon 10, Barcelona 12, Toulon 23, Genoa 28, Naples 34, Tripoli 55, Malta 56, Venice 64, the Dardanelles 98. They give soundings, shoals (dotted), rocks,
    forts and batteries. Many have north down or to one side: turn it up first. Trace the geography; never put the picture in the game or the repository.
-2. **Trace it** into `PORTS` in the plate's own pixels: `land`, `rock` (cliffs, islets), `banks` with a depth each (by whose keel should float there, not by the plate's feet), `skerries`, `awash`, `palms`. `plan`
+2. **Trace it** into `PORTS` in the plate's own pixels: `land`, `rock` (cliffs, islets), `banks` with a depth each (by whose keel should float there, not by the plate's feet), `skerries`, `awash`, `palms`, and `bluffs` for ground a battery should stand high on (the points of its edge, each with its height, 9 units a level, 0 at both ends, the low ground on its left hand; its face must lie on dry land, 12 units or more from the water a hull can float in). `plan`
    sets its scale: choose it so the whole of the fighting ground lies on the map with sea room for a fleet to come in by, and no way in is narrower than a ship of the line is long.
 3. **Set its forces' places**: `posts` for batteries (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them), `moorings`, `traders`, `road` (the middle of the anchorage), and `enter`, the side the attacker comes in by and how far in from the edge he begins (`off`).
    How much of it is land costs nothing, but how much is charted does: a port's chart stops a little to seaward of its outermost bank (`seaward`), so lay the harbour well down the map, away from the side he comes in by (Tripoli: 25.5 MB, against 30.4 charted whole).
@@ -103,7 +103,7 @@ Still to come: a town in the game (`lab/town.html` is a sample for the owner to 
 **The rule: every way in lies under the guns, and the cheapest of them costs about three turns under fire, until the attacker silences a battery.** (The owner's: a port is planned to keep ships out. The three turns are a first
 guess, to be tuned in play.) So taking a port is a choice of which battery to deal with first, and how: with guns, by a landing behind it, or by running past. It must never be past winning.
 
-`node lab/port-check.mjs <port> --map` proves it, by the game's own arcs, reach and depths: how long each class of ship is under fire by her cheapest way in, what silencing each battery opens, and a plan of it all. Try other
+`node lab/port-check.mjs <port> --map` proves it, by the game's own arcs, reach (each battery's by the height of its ground) and depths: how long each class of ship is under fire by her cheapest way in, what silencing each battery opens, and a plan of it all. Try other
 batteries with `--forts=` and another reach with `--reach=` before you change anything.
 
 * **Reach and place count for more than guns.** A gun reaches 125 units and a harbour mouth may be five times that, so two batteries cover next to nothing. Look for where the deep water narrows, and put them there: on the

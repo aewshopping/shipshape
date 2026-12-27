@@ -50,6 +50,7 @@ import { GUNS, MORTAR, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY,
 import { minCrewOf, mayPullTo, maySendTo, groupOf, muster } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
+import { carryOf } from './bluffs.js';
 import { insideHull, entryFace, hullGap, hullsApart } from './hitbox.js';
 import { rangeMult, ammoRange, ramDamage } from './combat.js';
 import { debrisReach } from './fire.js';
@@ -72,6 +73,7 @@ const RUN = 0.3;
 // has her running, for `run` of score a unit she puts between them. Score lost a radian her bow is off him (`aim`), a unit
 // too far (`reach`) or too near (`room`), and a unit a second of way still on her when the mortar bears (`still`).
 const BOMB = { near: 130, far: 238, close: 62, run: 0.3, aim: 30, reach: 0.4, room: 0.15, still: 1 };
+const BOMB_ROOM = 25; // units of the range she likes left to her, however far a battery's guns reach
 // What her enemy makes of a shell thrown at him, against a gun's shot well placed; and how near he reckons her, against
 // any other ship as far off, in choosing whom to fight.
 const SHELL_WORTH = 6;
@@ -265,7 +267,7 @@ function manBattery(me, enemies, boats, fleet, fireThreshold, island) {
 }
 
 /** Whether grape will serve against `foe`: men enough on his deck and near enough, or a little further if it's `loaded` already. */
-const grapeAt = (me, foe, loaded) => foe.crewFrac > 0.3 && Math.hypot(foe.x - me.x, foe.y - me.y) < ammoRange('grape') * (loaded ? 1.4 : 0.9);
+const grapeAt = (me, foe, loaded) => foe.crewFrac > 0.3 && Math.hypot(foe.x - me.x, foe.y - me.y) < ammoRange('grape') * carryOf(me.stand) * (loaded ? 1.4 : 0.9);
 
 /** Whether she has the hands to storm the battery `foe`, and it isn't about to go up. */
 function storms(me, foe) {
@@ -306,7 +308,9 @@ function bombard(me, cmd, foe, foeCmd, memo) {
   const off = Math.abs(wrapAngle(Math.atan2(b.y - a.y, b.x - a.x) - a.heading));
   const wide = Math.max(0, off - MORTAR.arcHalf * 0.7);
   const far = Math.max(0, d - BOMB.far);
-  let score = -hurt - BOMB.aim * wide - BOMB.reach * far - BOMB.room * Math.max(0, BOMB.near - d);
+  // (A battery on raised ground reaches further, and her mortar further still: she keeps out of it.)
+  const near = foe.stand ? Math.max(BOMB.near, Math.min(BOMB.far - BOMB_ROOM, GUNS.range * carryOf(foe.stand))) : BOMB.near;
+  let score = -hurt - BOMB.aim * wide - BOMB.reach * far - BOMB.room * Math.max(0, near - d);
   // With the mark in her arc and in range she takes her way off; otherwise she keeps enough on her to steer by.
   if (!wide && !far) score -= BOMB.still * cmd.v1;
   else score -= WAY_STEERAGE * 0.5 * Math.max(0, me.stats.minSpeed - cmd.v1);
@@ -651,7 +655,7 @@ function shotValue(shooter, side, target, ammo, targetShip, bore = 1, island = n
   const useful = isRound(ammo) ? (1 + bore) / 2
     : ammo === 'grape' ? (targetShip.crewFrac > 0.3 ? 0.9 : 0.4)
     : !targetShip.board.masts.length ? 0 : targetShip.sailFrac > 0.6 ? 0.6 : 0.2;
-  return rangeMult(a.dist) * (targetShip.fort ? pastWalls(targetShip, target, shooter) : faceMult(target, shooter)) * useful;
+  return rangeMult(shooter.stand ? a.dist / carryOf(shooter.stand) : a.dist) * (targetShip.fort ? pastWalls(targetShip, target, shooter) : faceMult(target, shooter)) * useful;
 }
 
 /** Estimated ram damage if `a`'s prow is inside `b` at these poses, as between equal ships. */

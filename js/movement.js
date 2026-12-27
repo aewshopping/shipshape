@@ -156,6 +156,7 @@ const SIMPSON_N = 16;
 export function poseAt(start, cmd, t = TURN_TIME) {
   // A course worked out beforehand (a ship in a fleet's line, or lining up): read off it.
   if (cmd.path) return { ...pathPose(cmd.path, t), plan: start.plan };
+  if (start.stand) return { x: start.x, y: start.y, heading: start.heading, speed: 0, plan: start.plan, stand: start.stand }; // a battery on raised ground, which goes nowhere
   const w = cmd.turn / TURN_TIME;
   const b = (cmd.v1 - cmd.v0) / TURN_TIME;
   const h = t / SIMPSON_N;

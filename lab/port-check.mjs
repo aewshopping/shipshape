@@ -13,6 +13,7 @@
 
 import { MAPS, asMade } from '../js/atlas.js';
 import { portLand } from '../js/chart.js';
+import { carryOf, tooSteep } from '../js/bluffs.js';
 import { PLACES } from '../js/campaign.js';
 import { DRAUGHT, GUNS, HULLS, MAP, TURN_TIME, arcOf } from '../js/config.js';
 import { layField } from '../js/fleet.js';
@@ -58,7 +59,9 @@ function lay(name) {
   if (flag('forts')) port.posts = forts.map(({ post }) => post);
   const { zones } = layField({ player: [ship('player', built('frigate'), 0)], enemy, neutral: [] }, chart);
   port.posts = posts;
-  return { land: portLand(name, chart.seed, make), forts: enemy, zone: zones.player };
+  const land = portLand(name, chart.seed, make);
+  for (const f of enemy) f.grounds = land; // (so each stands as high as its ground, `RAISED`)
+  return { land, forts: enemy, zone: zones.player };
 }
 
 /**
@@ -68,18 +71,18 @@ function lay(name) {
  */
 function bears(fort, x, y, land) {
   const sides = fort.board.batteries.filter((side) => fort.board.guns.some((g) => g.side === side));
-  if (!sides.some((side) => inArc(fort, side, x, y, reach) >= 0) || land?.screened(fort.x, fort.y, x, y)) return false;
-  const c = Math.cos(fort.heading), s = Math.sin(fort.heading);
+  if (!sides.some((side) => inArc(fort, side, x, y, reach) >= 0) || land?.screened(fort.x, fort.y, x, y, fort.stand)) return false;
+  const c = Math.cos(fort.heading), s = Math.sin(fort.heading), far = reach * carryOf(fort.stand);
   return fort.board.guns.some((g) => {
     const ox = fort.x + g.x * c - g.y * s, oy = fort.y + g.x * s + g.y * c, n = fort.sideNormal(g.side), d = Math.hypot(x - ox, y - oy);
-    return d <= reach && (x - ox) * n.x + (y - oy) * n.y >= d * Math.cos(arcOf(g.side, fort.plan)) && !land?.screened(ox, oy, x, y);
+    return d <= far && !tooSteep(fort.stand, 0, d) && (x - ox) * n.x + (y - oy) * n.y >= d * Math.cos(arcOf(g.side, fort.plan)) && !land?.screened(ox, oy, x, y, fort.stand);
   });
 }
 
 /** The squares of the map one battery's guns bear on. */
 function under(fort, land) {
-  const hot = new Uint8Array(N * N), near = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + MAP.half) / CELL)));
-  for (let j = near(fort.y - reach); j <= near(fort.y + reach); j++) for (let i = near(fort.x - reach); i <= near(fort.x + reach); i++) {
+  const hot = new Uint8Array(N * N), far = reach * carryOf(fort.stand), near = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + MAP.half) / CELL)));
+  for (let j = near(fort.y - far); j <= near(fort.y + far); j++) for (let i = near(fort.x - far); i <= near(fort.x + far); i++) {
     const x = mid(i), y = mid(j);
     if (bears(fort, x, y, land)) hot[j * N + i] = 1;
   }

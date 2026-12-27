@@ -505,6 +505,20 @@ export const HIT_FACE = {
   deck: 1.0,            // plunging shot
 };
 
+/**
+ * Ground that stands up over the rest, and what a gun gains by standing on it (`bluffs.js`). There are three levels: low, where every ship lies and any battery
+ * not on a bluff; elevated; and high, a cliff's top. A gun up there fires over whatever its ball flies over, reaches further, and can be fired on in return along the same flight.
+ */
+export const RAISED = Object.freeze({
+  step: 9,              // units from one level to the next: as high as rocks and trees stand (`TERRAIN.crag`), so one up looks over them
+  elevated: 4.5,        // units up from which ground counts as elevated...
+  high: 13.5,           // ...and as high
+  carry: Object.freeze([1, 1.28, 1.6]), // how many times as far as `GUNS.range` a gun reaches from each level: 125, 160 and 200 units
+  blind: 30,            // units within which a gun on high ground and a mark on the low can't be laid on each other
+  climb: 4,             // units up or down that irons won't be thrown, nor men climb: a battery on higher ground is stormed from the land
+  steep: 1.5,           // how much further off, as a share of `TRANSFER.beach`, a landing place seems to a boat's cox if the way up from it is a cliff's face
+});
+
 export const GUNS = Object.freeze({
   range: 125,           // max broadside range (same for both ships)
   minRange: 2,          // guns can fire right up to hull-to-hull

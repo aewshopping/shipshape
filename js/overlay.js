@@ -3,7 +3,8 @@
 // markers showing where ordered broadsides would bear. Drawn in screen pixels
 // on the battle map's canvas, in the same inked cartoon style as the ships.
 
-import { GUNS, SIDES, BOW, facingOf, arcOf, nearestOf, TURN_TIME, RIGS } from './config.js';
+import { levelAt } from './bluffs.js';
+import { GUNS, RAISED, SIDES, BOW, facingOf, arcOf, nearestOf, TURN_TIME, RIGS } from './config.js';
 import { commandFromUV, poseAt } from './movement.js';
 import { ShipArt } from './shipArt.js';
 import { paperOf, wanting } from './pixels.js';
@@ -83,9 +84,9 @@ export class ArcDisplay {
     }
   }
 
-  /** Where she lies; `plan`, hers, for how far her guns train and the least her mortar can throw. */
-  setPose(x, y, heading, plan = this.pose.plan) {
-    this.pose = { x, y, heading, plan };
+  /** Where she lies; `plan`, hers, for how far her guns train and the least her mortar can throw; and how high the ground under a battery stands (`RAISED`), for what lies too close beneath its guns. */
+  setPose(x, y, heading, plan = this.pose.plan, stand = 0) {
+    this.pose = { x, y, heading, plan, stand };
   }
 
   /** How plainly each battery's arc is drawn: `shown(side)` from 0, not at all, to 1. */
@@ -125,7 +126,7 @@ export class ArcDisplay {
       const edge = d.edge * d.shown;
       const mid = sideAngle(side, this.pose.heading, this.pose.plan);
       const arc = arcOf(side, this.pose.plan);
-      const near = nearestOf(side, this.pose.plan);
+      const near = levelAt(this.pose.stand) > 1 ? RAISED.blind : nearestOf(side, this.pose.plan);
       const a0 = mid - arc;
       const a1 = mid + arc;
       const r0 = Math.max(4, near > GUNS.minRange ? near : 0) * s;
@@ -155,7 +156,7 @@ export class ArcDisplay {
         ctx.lineTo(c.x + Math.cos(a) * (r1 - tick), c.y + Math.sin(a) * (r1 - tick));
       }
       ctx.stroke();
-      // Too near for a mortar: a dotted line where its shells begin to fall.
+      // Too near for a mortar, or for guns on a cliff: a dotted line where their shot begins to fall.
       if (near > GUNS.minRange) {
         ctx.globalAlpha = edge * 0.55;
         ctx.setLineDash([1, 5]);

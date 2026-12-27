@@ -21,7 +21,7 @@ const CLEAR = 88;    // units to seaward of its outermost bank that a port is ch
 
 /**
  * The ports. `source` is the plate; `land` the shore, a ring of points with the land inside it; `rock` bare rock standing on it or out of the sea (its middle,
- * half its length and breadth, and the degrees it's turned); `banks` what lies under water, each a ring with its depth (`DRAUGHT`: 0.04 floats
+ * half its length and breadth, and the degrees it's turned); `bluffs` ground that stands high (`Bluff`: the points of its edge, each with how high it is there, the low ground on its left hand; `back` in units); `banks` what lies under water, each a ring with its depth (`DRAUGHT`: 0.04 floats
  * a gunboat, 0.1 a brig, 0.18 anything), the deepest first; `awash` and `skerries` single rocks; `palms` clumps of trees, with how many.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, `moorings` where its ships ride at
  * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from (only `lab/port-check.mjs` asks); and `enter` the side of the map an attacker comes in by, with how far in from it his zone begins (`off`), how far along
@@ -43,9 +43,10 @@ export const PORTS = {
     rock: [
       [440, 345, 13, 8, -25], [490, 327, 9, 7, 0], [524, 302, 11, 7, -20], [565, 296, 10, 7, 0], [612, 276, 9, 5, 0], [636, 266, 8, 4, 80], // the reef's islets, broken one from the next
       [346, 455, 26, 4, 57], [285, 412, 10, 5, -10], [175, 437, 26, 7, 0], [120, 456, 12, 7, -40], // the mole's arm, and the rock the town stands on
-      [842, 566, 24, 9, 12], [762, 588, 12, 9, 70], [640, 676, 22, 9, -10], [548, 726, 14, 8, 0], [1100, 470, 20, 11, 80], [955, 592, 20, 8, 8], // low cliffs along the shore
+      [640, 676, 22, 9, -10], [548, 726, 14, 8, 0], [1100, 470, 20, 11, 80], [955, 592, 20, 8, 8], // low cliffs along the shore
       [830, 668, 26, 12, 0], [885, 610, 18, 9, 0], [1020, 655, 30, 12, 0], [1075, 650, 20, 10, 0], [650, 738, 26, 11, 0], [600, 740, 16, 9, 0], // the hills behind
     ],
+    bluffs: [{ back: 70, seed: 5, rim: [[757, 612, 0], [764, 603, 5], [769, 590, 12], [772, 576, 17], [784, 565, 18], [803, 558, 18], [822, 566, 18.2], [842, 569, 17.5], [862, 574, 15], [882, 584, 11], [904, 584, 9.2], [926, 592, 7], [946, 596, 3], [962, 602, 0]] }], // the English fort's height
     banks: [
       { deep: 0.26, at: [[330, 372], [430, 350], [560, 300], [640, 276], [705, 288], [760, 372], [740, 560], [650, 670], [480, 780], [330, 610], [240, 450]] }, // the road: water for anything
       { deep: 0.14, at: [[240, 430], [312, 440], [344, 486], [370, 560], [420, 625], [520, 640], [590, 605], [640, 570], [660, 610], [640, 680], [480, 780], [320, 640], [250, 530]] }, // the head of the bay and the port, too shoal for a frigate
@@ -62,7 +63,7 @@ export const PORTS = {
     awash: [[462, 333], [468, 341], [478, 336], [500, 343], [515, 340], [525, 337], [540, 284], [548, 288], [575, 298], [583, 299], [600, 299], [640, 245], [648, 247], [655, 262], [668, 265],
       [40, 459], [70, 454], [95, 443], [132, 424], [192, 424], [230, 419], [245, 418], [262, 402], [282, 397], [292, 386], [305, 380], [302, 372], [980, 570], [1000, 556], [1012, 566], [1046, 552]],
     palms: [[355, 690, 7], [395, 730, 6], [330, 625, 5], [450, 765, 7], [700, 668, 4], [735, 640, 5], [905, 600, 4], [1030, 616, 6], [60, 500, 5], [100, 490, 4], [560, 745, 5], [280, 640, 6], [310, 660, 5]],
-    posts: [[322, 407, -40], [800, 554, -135], [326, 561, 0], [222, 446, -90]],
+    posts: [[322, 407, -40], [801, 570, -115], [326, 561, 0], [222, 446, -90]],
     moorings: [[430, 440, -60], [515, 470, -80], [470, 520, -60], [560, 430, -60], [590, 500, -90], [430, 560, -45], [520, 560, -90], [640, 360, -45]],
     traders: [[390, 530, 80], [560, 590, 20], [600, 560, 200], [470, 600, 100]],
     road: [500, 520],
@@ -99,6 +100,7 @@ export function portRecipe(name, seed, make) {
     land: ring(port.land), banks: port.banks.map(({ deep, at }) => ({ deep, at: ring(at) })),
     outcrops: port.rock.map(([x, y, long, broad, turn]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, rx: long * scale, ry: broad * scale, ...turnOf(turn) }; }),
     clumps: port.palms.map(([x, y, palms], k) => { const [px, py] = placed(port, x, y); return { x: px, y: py, palms: Math.round(palms * [0, 0.4, 1, 1.6, 2.2][make.green]), wide: 9 + palms, seed: seedOf(k) }; }).filter((c) => c.palms),
+    bluffs: (port.bluffs ?? []).map((b) => ({ ...b, rim: b.rim.map(([x, y, h]) => [...placed(port, x, y), h]) })),
     gullies: [], spits: [], stacks: [],
     // (The noise that shapes the shore itself is always the same.)
     dunes: 4177, rough: 612, coral: 9341, awash: { seed: 77, coral: 0.72 }, paint: { wet: seedOf(90), ripples: seedOf(91), scrub: seedOf(92) },

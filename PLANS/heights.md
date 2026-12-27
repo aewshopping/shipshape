@@ -1,10 +1,10 @@
 # Ground at three heights
 
-A plan, and a sample picture (`lab/heights.html`, `lab/heights.js`). **None of it is in the game.** The owner asked for three levels: the ground as it is, *elevated* (a fort, a shelf of rock) and *high*
-(a cliff), that can be seen, that let guns fire over low things such as rocks and be hit in return, and that carry shot further.
+**Built**: the rules (`RAISED` in `config.js`, `bluffs.js`), the bluffs (`bluffArt.js`, `lab/heights.html`) and the first of them in a map, under Tripoli's English fort. What follows is why they're as they are, and what's still to do. The owner asked for
+three levels: the ground as it is, *elevated* (a fort, a shelf of rock) and *high* (a cliff), that can be seen, that let guns fire over low things such as rocks and be hit in return, and that carry shot further.
 
 **Settled by the owner:** the reaches (125, 160, 200); that a cliff's guns are blind close underneath, in a small patch only; and high ground as **bluffs**, long and sloping away behind, never a flat round top, with no break in the line of
-their foot. The bluffs as now drawn wait to be passed.
+their foot, as `lab/heights.html` has them.
 
 ## The rule, as a player would read it
 
@@ -17,7 +17,7 @@ their foot. The bluffs as now drawn wait to be passed.
 | **High** | 18 | 21 | 200 | Those, and elevated ground |
 
 * **A level is 9 units**, because rocks and trees already stand 9 (`TERRAIN.crag`, `wood`). One step up looks just over them.
-* **The ball's own flight decides**, not the level: `screened` would follow the path the ball will take, from the gun's height to the target's. The path is the same run backward, so being hit in return needs no rule. Between two low guns
+* **The ball's own flight decides**, not the level: `screened` follows the path the ball will take, from the gun's height to the target's. The path is the same run backward, so being hit in return needs no rule. Between two low guns
   `screened` stays as it is, so no battle there is now changes.
 * **A rock still shelters a ship lying close behind it**: within about 20 units of a rock 9 high (28 at 100 units from a shelf, 17 at 160 from a cliff).
 * **Ships reach 125 whatever they fire at**, so a cliff has a ship under fire for 75 units before she can answer: 1.3 turns at 20 a second. A bomb ship's mortar (250) outreaches it, which gives her work only she can do.
@@ -52,18 +52,9 @@ The owner turned down raised mountains, terraces and cliffs before (`TERRAIN.md`
 * **It's an area of rock to the land's painter** (`drawArea` in `land.js`), as an outcrop is: laid on the ground and under the trees, which keep off its face and grow on the slope behind.
 * A castle's or a tower's wall is already such a face, in masonry.
 
-## What it touches, if it's passed
+## Still to do
 
-| | |
-| --- | --- |
-| Chart | bluffs for a port (a brow, with a height at each point of it), `level(x, y)` on `Survey`, `Island` and `Archipelago`, and `top` that much higher. The face must lie on land, never over water a hull can float in |
-| Guns | A battery's level is the ground's under it: the ball's `h0`, its aim, `ammoRange` by gun, `inArc`, `arcTarget`, `#chooseAim`, `#screened` |
-| Being shot at | `aimHeight` and the walls' `top` are measured from the ground it stands on (`letsIn`, `entry`) |
-| Marksmen, boarders | The same sight. Anyone landing goes round by the low end: no new rule |
-| The computer | Its reckoning of a battery's reach (`dread`, `exposure`, `shotValue`), and the shelter behind a rock and under a cliff |
-| Shown to a player | The arcs, drawn to each battery's own reach and cut away where a rock shelters; "Elevated" or "High" on its card |
-| Generated maps | Later: a bluff along a mainland's shore, as a recipe's piece |
-
-## For the owner
-
-Do the bluffs pass?
+* **Tripoli's other batteries**: the castle, the reef's two and the great shoal's on masonry (a tower, a plinth), as the table above has them, with the town. Only the English fort is raised yet, so `port-check` still finds ways in.
+* **Houses** should stop shot from low guns and not from raised ones, once there are any.
+* **Marksmen** take no notice of land at all, high or low, as before.
+* **Generated maps**: a bluff along a mainland's shore, as a piece of its recipe. On kinds of land other than the desert and limestone its colours are the desert's, till the owner has passed others (`MADE` in `bluffArt.js`).

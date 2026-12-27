@@ -2,6 +2,7 @@
 
 import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, CREW, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP, SQUADRON_MAX, servesFor } from './config.js';
 import { Ship, arcTarget, balance } from './ship.js';
+import { carryOf, levelName } from './bluffs.js';
 import { Combat, ammoRange, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, placeNeutrals } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
@@ -884,7 +885,7 @@ export class Game {
     for (const team of ['player', 'enemy', 'neutral']) {
       const ship = this.#featured(team);
       names[team] = ship?.name ?? '';
-      kinds[team] = ship ? `${classOf(ship)}${team === 'neutral' ? ', neutral' : ''}` : '';
+      kinds[team] = ship ? `${classOf(ship)}${ship.stand ? `, ${levelName(ship.stand)}` : ''}${team === 'neutral' ? ', neutral' : ''}` : '';
       if (team !== 'neutral') this.ui.setCardName(team, names[team]); // they've no card, only the condition panel
     }
     this.deck.setNames(names, kinds);
@@ -1026,6 +1027,7 @@ export class Game {
       this.chart.took = performance.now() - began;
       keepOnly(this.island);
       this.combat.land = this.island;
+      if (this.island) this.combat.standOn(this.ships);
       this.land = this.island && new Land(this.island);
       this.ashore = this.land && new Ashore(this.land, this.chart.make.fauna, this.chart.seed);
     }
@@ -2957,9 +2959,10 @@ export class Game {
     });
   }
 
-  /** Drawn range of each battery, which depends on the shot chosen for it (a ship of the line's chasers' is always round shot's). */
+  /** Drawn range of each battery, which depends on the shot chosen for it, and on how high a battery ashore stands (a ship of the line's chasers' is always round shot's). */
   #ranges(ship) {
-    return { port: ammoRange(ship.ammo.port), starboard: ammoRange(ship.ammo.starboard), bow: ammoRange(ship.ammo.bow ?? 'round') };
+    const carry = carryOf(ship.stand);
+    return { port: ammoRange(ship.ammo.port) * carry, starboard: ammoRange(ship.ammo.starboard) * carry, bow: ammoRange(ship.ammo.bow ?? 'round') * carry };
   }
 
   /** Re-frame the battle after the panel opens or closes (and rescale the plan's handles). */
@@ -3067,7 +3070,7 @@ export class Game {
     this.ships.forEach((s, i) => {
       if (!s.alive || s.neutral || this.views[i].hidden || !(chosen.has(s) || under.has(s))) return;
       const range = this.#ranges(s);
-      const bears = (side, pose) => !!arcTarget(s.pose, side, pose, range[side], this.island);
+      const bears = (side, pose) => !!arcTarget(s.pose, side, pose, ammoRange(s.ammo[side] ?? 'round'), this.island); // (from raised ground it allows for that itself)
       const plain = (side) => {
         if (chosen.has(s)) return 1;
         if (!s.board.sideGuns(side).length) return 0;
@@ -3080,7 +3083,7 @@ export class Game {
       arc.visible = true;
       arc.setShown((side) => shown[side]);
       arc.setRange(range);
-      arc.setPose(s.x, s.y, s.heading, s.plan);
+      arc.setPose(s.x, s.y, s.heading, s.plan, s.stand);
       arc.setReload(Object.fromEntries(s.board.batteries.map((side) => [side, s.reloadFraction(side)])), this.arcFade);
     });
   }

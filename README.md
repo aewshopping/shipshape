@@ -261,6 +261,10 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   But close under the point neither side's guns can reach: a narrow blind spot about two frigates long, marked off the point with its arcs. Cover it with another battery or a ship.
   All else is as for the straight one.
 
+  **High ground.** In a port a battery may stand on a bluff, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and reach further: a third as far again if elevated, more than half as far
+  again if high. You can fire back at it over the same rocks once it's within your own reach. Close under a cliff a high battery's guns can't reach you, nor yours it: a dotted line across its arc shows how near.
+  Nobody can grapple it up there. Its people must be stormed from the land.
+
 ### One player or two
 
 **One Player** sails the Kestrel against the computer's Black Gannet. **Two Players** share one screen:
@@ -736,6 +740,7 @@ All code is plain ES modules in `js/`:
 | `ship.js` | Ship state (speed, top speed from canvas, flooding and crew), firing-arc checks |
 | `shipboard.js` | The deck-plan simulation: guns, crew and their jobs, holes, pumps, water, masts; tracing shot across the deck |
 | `fortPlan.js` | The plans of the gun batteries, straight and bastion: walls, platform, stairs, furnace, and who stands where |
+| `bluffs.js` | High ground: the shape of a bluff, and what a gun gains by standing on one |
 | `hitbox.js` | Hull outline and rigging volumes; hull-to-hull contact and the narrowest gap between hulls |
 | `combat.js` | Fire as she bears, cannonball flight, hits, musketry, ramming, collisions (with the island too), grounding, sinking and striking |
 | `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |
@@ -762,6 +767,7 @@ All code is plain ES modules in `js/`:
 | `shipArt.js` | Paints a ship in pixel art, with her shadow, damage and her crew at work |
 | `sprites.js` | Paints every picture once at start-up into sheets: decks, rigging, guns, damage, flags, smoke |
 | `fortArt.js` | Paints a gun battery, stone or wood |
+| `bluffArt.js` | Paints a bluff: its rocky face, its brow and its shadow |
 | `crewArt.js` | The crew's pixel art: a sheet of every look, wound, view and attitude, and the fallen |
 | `raftArt.js` | The rafts and the castaways on them |
 | `shadows.js` | The shadows of everything afloat, laid over sea and land |

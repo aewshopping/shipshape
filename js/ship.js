@@ -6,6 +6,7 @@ import { Shipboard } from './shipboard.js';
 import { lightened } from './shipyard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
+import { carryOf, tooSteep } from './bluffs.js';
 import { wrapAngle } from './util.js';
 import { carried, easeTow } from './tow.js';
 
@@ -55,6 +56,7 @@ export class Ship {
     this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);
     this.spiked = false; // a battery left empty by those who took it, its guns spiked (`spike`)
+    this.grounds = null; // the land a battery stands on (`stand`)
     this.moor = null; // where a battery was built (`fort`): nothing shifts it
     this.silent = null; // a battery with its last gun gone: seconds since, while its people get away (`Combat.#silence`)
     if (this.dogged) Object.assign(this.board, { dogged: true, strikeAt: 0 });
@@ -170,6 +172,16 @@ export class Ship {
     return !!this.stats.fort;
   }
 
+  /** How high the ground under a battery stands (`RAISED`); 0 for any ship, or a battery on the low ground or in the sea. */
+  get stand() {
+    if (!this.grounds || !this.fort) return 0;
+    const k = this.stood;
+    if (k && k.x === this.x && k.y === this.y && k.on === this.grounds) return k.h;
+    const h = this.grounds.rise(this.x, this.y);
+    this.stood = { x: this.x, y: this.y, on: this.grounds, h };
+    return h;
+  }
+
   /** Whether she'll fight on however few are left: a rowing boat with one of her people, or a man of her side's in her, alive and free. */
   get unyielding() {
     return this.dogged && this.alive && (this.board.crewAlive > 0 || this.board.onDeck().some((c) => c.alive && c.team === this.team));
@@ -222,7 +234,9 @@ export class Ship {
   }
 
   get pose() {
-    return { x: this.x, y: this.y, heading: this.heading, plan: this.board.plan };
+    const at = { x: this.x, y: this.y, heading: this.heading, plan: this.board.plan };
+    if (this.fort) at.stand = this.stand;
+    return at;
   }
 
   get forward() {
@@ -479,7 +493,7 @@ export class Ship {
       for (const side of this.board.batteries) {
         const beam = facingOf(side, this.plan);
         const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - arcOf(side, this.plan);
-        const reach = GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + this.plan.length / 2 + closing;
+        const reach = carryOf(this.stand) * GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + this.plan.length / 2 + closing;
         if (d > reach || off > swing) continue;
         out[side] = true;
         // Dead ahead or astern he's as near one beam as the other: the side he's on leads.
@@ -769,9 +783,10 @@ export function hullPoints(pose, length = longWay(pose.plan)) {
 
 /**
  * Is the point (tx,ty) inside the arc of her battery `side` (a broadside, or her bow guns) at `pose`?
- * Returns the distance if so, otherwise -1.
+ * Returns the distance if so, otherwise -1. (`range` is what her shot carries from low ground: from higher it goes further.)
  */
 export function inArc(pose, side, tx, ty, range = GUNS.range) {
+  if (pose.stand) range *= carryOf(pose.stand);
   const dx = tx - pose.x;
   const dy = ty - pose.y;
   const d = Math.hypot(dx, dy);
@@ -796,7 +811,8 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range, land = nul
   const dx = targetPose.x - pose.x;
   const dy = targetPose.y - pose.y;
   const o = longWay(targetPose.plan) * 0.33 + 0.01;
-  if (dx * dx + dy * dy > (range + o) * (range + o)) return null;
+  const far = pose.stand ? range * carryOf(pose.stand) : range;
+  if (dx * dx + dy * dy > (far + o) * (far + o)) return null;
   if (arcOf(side, pose.plan) <= Math.PI / 2 && !pose.plan?.splay) {
     const s = Math.sin(pose.heading);
     const c = Math.cos(pose.heading);
@@ -806,7 +822,7 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range, land = nul
   if (side === BOW && pose.plan?.mortar) land = null;
   for (const p of hullPoints(targetPose)) {
     const d = inArc(pose, side, p.x, p.y, range);
-    if (d >= 0 && !land?.screened(pose.x, pose.y, p.x, p.y)) return { ...p, dist: d };
+    if (d >= 0 && !tooSteep(pose.stand, targetPose.stand, d) && !land?.screened(pose.x, pose.y, p.x, p.y, pose.stand, targetPose.stand)) return { ...p, dist: d };
   }
   return null;
 }

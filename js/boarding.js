@@ -30,7 +30,7 @@
 // wins her over (`#winOver`): her crew stay on it as his side's, and she goes on
 // passing for a neutral until she does something hostile (`unmask`).
 
-import { DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, FORT, isRound, edgeGap } from './config.js';
+import { DUTIES, RAISED, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, FORT, isRound, edgeGap } from './config.js';
 import { hullGap, nearestOnHull, toLocal } from './hitbox.js';
 import { fitness, TOW_HAND } from './shipboard.js';
 import { lies } from './tow.js';
@@ -47,6 +47,9 @@ function toWorld(ship, lx, ly) {
 function flip(g) {
   return { dist: g.dist, pa: g.pb, pb: g.pa, la: g.lb, lb: g.la };
 }
+
+/** Whether one of them stands too far over the other (a battery on raised ground) for a line, or men, to go straight between them. */
+const steepTo = (a, b) => Math.abs(a.stand - b.stand) > RAISED.climb;
 
 /**
  * Sail both ships on as they're going, a quarter second at a time, and find
@@ -577,6 +580,7 @@ export class Boarding {
    * captain is `sparing`: never one who passes for a neutral)?
    */
   #wants(s, o) {
+    if (steepTo(s, o)) return false; // nobody throws irons up a cliff, or down one
     const { grapple, grappleTo, sparing } = s.activeOrders;
     if (!grapple || !s.alive || s.sinking || o.sinking) return false;
     return grappleTo ? o === grappleTo && (hostile(s, o) || o.side === s.side) : hostile(s, o) && !(sparing && o.seemsNeutral);
@@ -1739,7 +1743,7 @@ export class Boarding {
     const room = to.alive && !hostile ? this.berthsFree(to) : Infinity;
     const min = to.alive || hostile ? 1 : Math.max(1, minCrewOf(to) - toCount);
     const gap = hullGap(from, to).dist;
-    const by = (n) => (gap <= TRANSFER.lineGap && n <= room ? 'over' : 'boat');
+    const by = (n) => (gap <= TRANSFER.lineGap && n <= room && !steepTo(from, to) ? 'over' : 'boat');
     const boats = this.boatRoom(team, ships);
     const boatless = this.boatsOf(team) + plannedBoats >= boats;
     const keep = from.board.condemned || from.surrendered || from.silent !== null ? 0 : minCrewOf(from);
@@ -1869,7 +1873,7 @@ export class Boarding {
       }
       op.t += dt;
       const gap = hullGap(from, to);
-      const close = gap.dist <= TRANSFER.lineGap && !op.crowded; // (more than she has berths for go by boat, however near)
+      const close = gap.dist <= TRANSFER.lineGap && !op.crowded && !steepTo(from, to); // (more than she has berths for go by boat, however near)
       if ((op.mode === 'over') !== close) {
         // The ships have drawn apart (or together): the boat instead of the lines, or the other way about,
         // if there's a boat for them (else they go back to work).
@@ -2095,19 +2099,30 @@ export class Boarding {
       for (let r = 4; r < TRANSFER.beach; r += 1) {
         const x = fort.x + Math.cos(a) * r, y = fort.y + Math.sin(a) * r;
         const { d } = nearestOnHull(fort, x, y);
-        if (d > TERRAIN.boatRoom && land.clearance(x, y) > TERRAIN.boatRoom) return { x, y, d };
+        if (d > TERRAIN.boatRoom && land.clearance(x, y) > TERRAIN.boatRoom) return { x, y, d, face: fort.stand > 0 && this.#cliffBetween(x, y, fort) };
       }
       return null;
     }).filter(Boolean);
     let best = null, least = Infinity;
     for (const b of beaches) {
       const way = Math.hypot(b.x - by.x, b.y - by.y);
-      let cost = b.d + 0.1 * way;
+      let cost = b.d + 0.1 * way + (b.face ? RAISED.steep * TRANSFER.beach : 0); // (round by the easy slope, sooner than up a cliff)
       for (let t = 4; t < way; t += 4) if (land.clearance(lerp(by.x, b.x, t / way), lerp(by.y, b.y, t / way)) <= 0) { cost += TRANSFER.beach; break; }
       if (cost < least) { best = b; least = cost; }
     }
     if (best && by instanceof Boat) by.landing = { fort, ...best };
     return best;
+  }
+
+  /** Whether the way up from a landing place to a battery is a cliff's face: the ground steps up it in a pace or two. */
+  #cliffBetween(x, y, fort) {
+    const d = Math.hypot(fort.x - x, fort.y - y);
+    for (let t = 2, last = this.land.rise(x, y); t < d; t += 2) {
+      const h = this.land.rise(lerp(x, fort.x, t / d), lerp(y, fort.y, t / d));
+      if (h - last > RAISED.climb) return true;
+      last = h;
+    }
+    return false;
   }
 
   /** Men landed from a boat on the shore by a battery, already reckoned within it, run up the beach to its walls from `at`, in its frame. */

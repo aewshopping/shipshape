@@ -13,6 +13,7 @@ import { desert, sands } from './desert.js';
 import { allSorts, jungle } from './jungle.js';
 import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
 import { aegean, limestone, marsh, olives } from './mediterranean.js';
+import { grows, paintBluff } from './bluffArt.js';
 import { DRAUGHT, MAP, TERRAIN } from './config.js';
 
 export const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
@@ -518,10 +519,12 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   const coral = (x, y) => survey.coral(x, y);
   const grid = (step, seed, fn) => survey.scatter(step, seed, fn);
   const pace = pacer();
-  const areas = look.areas(survey, ch, B);
+  const areas = look.areas(survey, ch, B), bluffs = [];
+  for (const b of survey.bluffs) bluffs.push(await paintBluff(b, survey.recipe.look, pace));
+  areas.push(...bluffs.flatMap((b) => b.areas));
   const site = { survey, ch, wet, areas, sprites };
   const here = (x, y) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY;
-  look.plant(site, (x, y, sp) => { if (!within || here(x, y)) items.push({ x, y, sp }); });
+  look.plant(site, (x, y, sp) => { if ((!within || here(x, y)) && survey.bluffs.every((b) => grows(b, x, y, sp, sprites.blocks))) items.push({ x, y, sp }); });
   // The rocks awash over the coral and the skerries off the reef, where the chart has them (they're solid to a hull).
   const rocks = survey.rocks.filter((rk) => !within || here(rk.x, rk.y)).map((rk) => {
     const of = rk.stone && look === LOOKS.tropic ? blocks() : sprites; // (a tropic island's own are the reef's)
@@ -551,6 +554,13 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
       paper.fillStyle = laid(paper, patch, -B.minX / TEX, -B.minY / TEX, 1 / TEX);
       paper.fillRect(i0, j0, i1 - i0, j1 - j0);
     } else await paintTexels(i0, j0, i1, j1);
+    // The ground on its bluffs, over the rest.
+    for (const { wash } of bluffs) {
+      paper.save();
+      paper.beginPath(); paper.rect(i0, j0, i1 - i0, j1 - j0); paper.clip();
+      paper.drawImage(wash.cv, (wash.x0 - B.minX) / TEX, (wash.y0 - B.minY) / TEX, wash.cv.width / TEX, wash.cv.height / TEX);
+      paper.restore();
+    }
     // The rock kept only as a shape (`path`), soft, under its crisp picture and for what's seen of it far out.
     for (const m of areas) {
       if (!m.path || m.soft === null || m.x0 > B.minX + i1 * TEX || m.y0 > B.minY + j1 * TEX || m.x0 + m.w / U < B.minX + i0 * TEX || m.y0 + m.h / U < B.minY + j0 * TEX) continue;
@@ -651,7 +661,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     jobs.push({ ...box, run: () => paintGround(i, j, i1, j1) });
   }
   const map = {
-    chart: ch, areas, site, look, bounds: B, key: survey.key,
+    chart: ch, areas, bluffs, site, look, bounds: B, key: survey.key,
     ground: { cv, x: B.minX, y: B.minY, w: gw, h: gh },
     // A coast runs on past the end of what's painted, which lies beyond the map's edge: its ground is drawn out from there.
     runsOn: survey.recipe.coast ? RUNS_ON : 0,
@@ -1316,6 +1326,7 @@ function retireMap(map) {
   map.dropped = true; // (nothing more of it's to be painted)
   retire(map.ground.cv);
   for (const m of map.areas) for (const cv of [m.cv, m.plain]) if (cv) retire(cv);
+  for (const { wash } of map.bluffs) retire(wash.cv);
 }
 
 /** Give up every island made but those of `keys` (the islands now in play), their canvases freed or put by. */

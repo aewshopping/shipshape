@@ -160,6 +160,9 @@ the plan: always pass it. For the way a side faces use `sideNormal`, never ±90�
 `cold` balls from its pile and `hot` ones to the guns it serves (`#servedBy`: those nearest it of any furnace still working), and stand by with the next till the gun has fired (`#carry`; `c.shot`, `c.gun`, `c.bound`). Keeping the fire full comes
 before standing by. A gun with nothing brought waits `FURNACE.patience` if one's on its way, then loads cold; with no carriers it always fires cold. Each ball in the fire is drawn in one of its rows, coloured by its heat (`hearthOf`).
 
+**High ground** (`RAISED`, `bluffs.js`). A battery has the height of the ground under it (`ship.stand`): from 4.5 units up it's elevated and from 13.5 high, and reaches 160 or 200 units to a low one's 125. It fires over whatever its ball
+flies over, and can be hit back along the same flight. High and low can't hit each other within 30 units. Nothing about a new type needs to know of it, so long as its guns are laid and its walls struck by the code all batteries share.
+
 **Its people.** They may be sent only to another battery (`maySendTo`; in a boat `mayPullTo`, and `#haven` by `op.shore`), though a ship may send hands to one freely. With its last gun gone (`silent`) it holds on
 up to `FORT.leaveBy` for a party still mustering (`boarding.mustering`), may send all but its captain, and then strikes. It's grappled, boarded and carried as a ship is. One taken is held or spiked (`prizeTerms`, `ENDINGS`), never sailed.
 
@@ -198,7 +201,7 @@ the shape: **keep it so**. `ship.ruin` still parts hulls, with no blow to it (`s
   (perhaps all alike, by one button), then batteries of its own in `batteries`, `facingOf` and `arcOf`, and in the arcs and the panel.
 * **Inward corners.** `outline` must be convex, as the hull tests are (`hullOverlap`). A star would be struck, rammed and grappled at the line between its points, where nothing's drawn. It needs a test of several
   convex pieces, and that runs for every pair of ships every step, so keep the cheap rejects before it.
-* **More than one level of guns**, or a tower that sees over the rest.
+* **More than one level of guns** in one battery.
 
 ---
 
@@ -259,6 +262,8 @@ offered as; for other builds write a short harness on the same lines. Against an
   a brig: 33 in 72 with two, 29 with one).
 * **Walls.** A frigate lying 45 units before a timber one brings down its first section in about 8 turns, a ship of the line in 3; a stone front silences either long before it falls. From 45° off the front, where the
   side takes it too, timber goes in 3 turns or 1 and stone in about 36 or 20. In those trials stone stopped 73–82% of what struck it and timber 32–50%.
+* **On high ground** (4 guns, one frigate, AI against AI on an open desert shore, 30 battles each): she's lost 20 times on low ground, 17 elevated and 19 high, so height alone, with no rocks about, tells little: she's across
+  the extra reach in a turn or two. What it's for is a shore with rocks: of the lines of fire a rock hides from low guns, three in four are open from elevated ground and five in six from high.
 * **Blown up by order**, it goes in the third turn, with 99% of its people alive.
 * **The bastion's blind ground** (a still sloop dead ahead of 4 guns): end on, no shots at 60 units or nearer; side on, her two ends are fired at, and 0–13% hit at 25 to 40 units, about half at 60. By 10° off the point one side nearly always has her.
 
@@ -279,6 +284,7 @@ offered as; for other builds write a short harness on the same lines. Against an
 * The magazine is underground: steps down, stone or wooden as it is.
 * The furnace shows each ball heating as it rolls through. The shot is a pyramid, a layer higher than a gun's pile. Up to two carriers a gun, and one stands by it with the next red-hot ball, never waiting for it to fire before he sets off.
 * Its people may be sent only to another battery. A ship may send hands to it.
+* On high ground it fires over rocks and further (125, 160 and 200 units), can be hit in return, and is blind close under a cliff, in a small patch only.
 * Silenced, it's beaten, but its spare people may get away before it strikes.
 * Ordered blown up, its people must run to a safe distance; nobody left inside lives. It leaves a ruin in its own shape, whatever that is.
 * Its panel shows its walls as upright bars that fall as they wear, as the sails' do, and low ones, so they take little room. One that's down is an empty bar, with no cross.

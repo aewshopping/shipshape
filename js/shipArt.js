@@ -18,6 +18,7 @@
 
 import { CREW, FORT, FURNACE, GRAPPLE, BOW, OARS, JURY, arcOf } from './config.js';
 import { ammoRange } from './combat.js';
+import { carryOf } from './bluffs.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, sunBin, snapper, canvasOf, hash } from './pixels.js';
 import {
@@ -993,7 +994,7 @@ export class ShipArt {
         const wy = foe.y - ship.y;
         const tx = wx * c + wy * s - g.x;
         const ty = -wx * s + wy * c - g.y;
-        if (Math.hypot(tx, ty) < ammoRange(ship.ammo[g.side]) * TRAIN_REACH) {
+        if (Math.hypot(tx, ty) < ammoRange(ship.ammo[g.side]) * carryOf(ship.stand) * TRAIN_REACH) {
           let rel = Math.atan2(ty, tx) - face;
           rel = Math.atan2(Math.sin(rel), Math.cos(rel));
           if (Math.abs(rel) < Math.PI / 2) want = Math.max(-arc, Math.min(arc, rel));
