@@ -1,0 +1,198 @@
+// A sample of the people of a Barbary town, for the owner to pass before they go in the game: a few of them about its lanes, its castle yard and its
+// mole (lab/town.js), so it doesn't look deserted. Drawn as all the folk ashore are (js/folk.js: the same letters, scale and pictures), and like them
+// only for show. But they don't wander over open ground, as those do: each picks somewhere further along the lanes, walks there by the way
+// they run, stops about its business, and now and then goes in at a door and comes out again. At the sound of a gun they all run indoors, and the streets are
+// empty till it's been quiet a while.
+import { ART_UNIT as U } from '../js/pixels.js';
+import { KINDS, drawBeast, poseOf, shadeBeast } from '../js/fauna.js';
+import { CELL, DEEP, DOOR, LANE, QUAY, RISE, TOWN, WIDE, YARD } from './town.js';
+
+/** `where` is the ground each keeps to, and `share` how many of a hundred they are. */
+export const TOWNSFOLK = {
+  merchant: {
+    name: 'Merchant', where: [LANE, DOOR, QUAY], share: 24, does: 'haggles with his hands', pace: 1.8, beat: 1.6, mid: 3,
+    ink: { r: ['red', 2], t: ['white', 5], f: ['skin', 1], a: ['hair', 0], k: ['blue', 2], K: ['blue', 1], g: ['gold', 3], s: ['red', 1] },
+    up: ['..rr...', '.tttt..', '..fff..', '..kaa..', '.Kkgkk.', '.Kkgkf.', '.Kkgk..'],
+    legs: [['.Kkgk..', '..ss...'], ['.Kkgkk.', '.s...s.'], ['.Kkgk..', '..s.s..']],
+    act: [['..rr...', '.tttt..', '..fff..', '..kaa..', '.Kkgkkf', '.Kkgk..', '.Kkgk..', '.Kkgk..', '..ss...'], ['..rr...', '.tttt..', '..fff.f', '..kaak.', '.Kkgk..', '.Kkgk..', '.Kkgk..', '.Kkgk..', '..ss...']],
+    rest: [['..rr...', '.tttt..', '..fff..', '..kaa..', '.Kkgkf.', 'KKkgkks']],
+  },
+  marketer: {
+    name: 'Woman from market', where: [LANE, DOOR], share: 24, does: 'steadies her basket of oranges', pace: 1.7, beat: 0.8, mid: 3, sheds: 'ob',
+    ink: { o: ['fire', 2], b: ['wood', 3], w: ['white', 5], W: ['white', 3], f: ['skin', 1], k: ['red', 1] },
+    up: ['..ooo..', '.bbbbb.', '..www..', '.Wwff..', '.Wwww..', '.Wwwww.', '.WwWww.'],
+    legs: [['.WwWww.', '..kk...'], ['WWwWww.', '.k...k.'], ['.WwWww.', '..k.k..']],
+    act: [['..ooo..', '.bbbbb.', '..www.f', '.Wwffw.', '.Wwww..', '.Wwww..', '.WwWww.', '.WwWww.', '..kk...'], ['..ooo..', '.bbbbb.', '..www..', '.Wwff..', '.Wwwwf.', '.Wwwww.', '.WwWww.', '.WwWww.', '..kk...']],
+    rest: [['..www..', '.Wwff..', '.Wwww..', '.WwWwwo', 'WWwWbbb']],
+  },
+  porter: {
+    name: 'Porter', where: [LANE, DOOR, QUAY], share: 16, does: 'puts down his bale and mops his brow', pace: 1.5, beat: 0.7, mid: 5, sheds: 'Bc',
+    ink: { B: ['wheat', 3], c: ['wheat', 1], h: ['red', 2], f: ['skin', 1], s: ['tan', 3], t: ['white', 4], k: ['skin', 0] },
+    up: ['.BBcB....', 'BBBcBB...', 'cccccchh.', 'BBBcBBff.', '.BBcsssf.', '...sss...'],
+    legs: [['...ttt...', '...kk....'], ['...ttt...', '..k...k..'], ['...ttt...', '...k.k...']],
+    act: [['....hh...', '....fff..', '...sss...', '...sssf..', 'BcB.sss..', 'BcBB.tt..', 'cccc.tt..', 'BcBB.kk..'], ['....hhf..', '....fff..', '...sss...', '...sss...', 'BcB.sss..', 'BcBB.tt..', 'cccc.tt..', 'BcBB.kk..']],
+    rest: [['....hh...', 'BcB.ff...', 'BcBBsss..', 'ccccssf..', 'BcBBtttk.']],
+  },
+  waterseller: {
+    name: 'Water seller', where: [LANE, DOOR, QUAY, YARD], share: 10, does: 'pours a cup from his goatskin', pace: 1.8, beat: 0.8, mid: 4,
+    ink: { h: ['red', 2], f: ['skin', 0], s: ['green', 2], S: ['green', 1], g: ['wood', 1], G: ['wood', 0], b: ['gold', 3], w: ['foam', 2], t: ['white', 4], k: ['skin', 0] },
+    up: ['...hh...', '...fff..', '.ggsss..', 'gggGsss.', 'GggGsfb.', '.GGsss..'],
+    legs: [['...ttt..', '...kk...'], ['...ttt..', '..k...k.'], ['...ttt..', '...k.k..']],
+    act: [['...hh...', '...fff..', '.ggsss..', 'gggGssgf', 'GggGs.w.', '.GGsssb.', '...ttt..', '...kk...'], ['...hh...', '...fff..', '.ggsssfb', 'gggGsss.', 'GggGs...', '.GGsss..', '...ttt..', '...kk...']],
+    rest: [['...hh...', '.ggfff..', 'gggsss..', 'GggSsfb.', '.GGtttk.']],
+  },
+  child: {
+    name: 'Child', where: [LANE, DOOR, YARD], share: 16, does: 'throws up a ball and catches it', pace: 4, beat: 3, plays: [0, 1, 2, 1], mid: 2,
+    ink: { h: ['red', 3], f: ['skin', 1], s: ['gold', 3], S: ['gold', 1], k: ['skin', 0], o: ['white', 5] },
+    up: ['.hh..', '.ff..', '.sss.', '.sSf.'],
+    legs: [['.sS..', '.kk..'], ['.sss.', 'k..k.'], ['.sS..', '.k.k.']],
+    act: [['.....', '.....', '.hh..', '.ff..', '.ssfo', '.sSs.', '.sS..', '.kk..'], ['.....', '....o', '.hh..', '.ff.f', '.sss.', '.sSs.', '.sS..', '.kk..'], ['....o', '.....', '.hh..', '.ff.f', '.sss.', '.sSs.', '.sS..', '.kk..']],
+    rest: [['.hh..', '.ff..', '.sss.', '.sSkk']],
+  },
+  donkey: {
+    name: 'Boy and his laden donkey', where: [LANE, DOOR, QUAY], share: 10, does: 'gets it to go on', pace: 1.6, beat: 1.5,
+    ink: { h: ['red', 2], f: ['skin', 1], s: ['white', 4], k: ['skin', 0], d: ['schist', 2], D: ['schist', 1], n: ['white', 5], p: ['tan', 3], P: ['tan', 1], g: ['turf', 4], l: ['schist', 0] },
+    up: ['.............D.D', '....gggggg...dd.', '.hh.pPpPpP..dddn', '.ff.PpPpPp.dd...', '.sssdpPpPdddd...', '.ssf.dddddddd...', '.sss.dd...dd....'],
+    legs: [['..k..l.l..l.l...'], ['.k.k.l..l.l..l..'], ['..kk..ll...ll...']],
+    act: [['.............D.D', '....gggggg...dd.', '.hh.pPpPpP..dddn', '.ff.PpPpPp.dd...', '.sssfpPpPdddd...', '.ss..dddddddd...', '.sss.dd...dd....', '..k..l.l..l.l...'], ['.............DD.', '....gggggg...dd.', '.hhfpPpPpP..dddn', '.ffsPpPpPp.dd...', '.ss.dpPpPdddd...', '.ss..dddddddd...', '.sss.dd...dd....', '..k..l.l..l.l...']],
+    rest: [['....gggggg......', '....pPpPpP...D.D', '.hh.PpPpPp...dd.', '.ff.dpPpPd..dddn', '.ssf.dddddddd...', '.sss.dd...dd....', '..k..l.l..l.l...']],
+  },
+  sentry: {
+    name: 'Sentry', where: [YARD, QUAY], share: 100, does: 'shoulders his musket', pace: 1.7, beat: 0.35, mid: 3, sheds: 'mw',
+    ink: { t: ['white', 5], T: ['white', 3], f: ['skin', 2], a: ['hair', 0], r: ['red', 2], R: ['red', 1], g: ['gold', 3], b: ['blue', 1], k: ['gold', 2], m: ['iron', 4], w: ['wood', 1] },
+    up: ['..tt..m', '.Ttt..m', '.Tfff.m', '..raa.w', '.Rrrrfw', '.Rggg.w', '.Rrrr..'],
+    legs: [['..bbb..', '..kk...'], ['..bbb..', '.k...k.'], ['..bbb..', '..k.k..']],
+    act: [['..tt...', '.Ttt..m', '.Tfffm.', '..raw..', '.Rrwf..', '.Rggg..', '.Rrrr..', '..bbb..', '..kk...'], ['..tt..m', '.Ttt..m', '.Tfff.m', '..raa.w', '.Rrrrfw', '.Rggg.w', '.Rrrr..', '..bbb..', '..kk...']],
+    rest: [['..tt..m', '.Ttt..m', '.Tfff.m', '..raa.w', '.Rrrrfw', '.Rggg.w', '.Rrrr..', '..bbb..', '..kk...']],
+  },
+};
+Object.assign(KINDS, TOWNSFOLK); // (so the painter of the folk ashore has them on his sheet, on the bench alone)
+
+const REACH = 150;            // squares each way that one will look for somewhere to go
+const FAR = [500, 7000];      // squares looked over before they've gone far enough, least and most
+const EAR = 0.9;              // seconds before the last of them takes fright
+const HIDE = [14, 26], CALL = [4, 16]; // seconds indoors, from a gun, and on an errand
+const SPELL = { stand: [1, 4], act: [4, 10], rest: [10, 25] };
+const LEAST = 0.45;           // screen pixels a pixel of art below which they're too small to draw
+const pick = ([a, b]) => a + (b - a) * Math.random(), any = (list) => list[Math.floor(Math.random() * list.length)];
+const at = (k) => ({ x: TOWN.x + ((k % WIDE) + 0.5) * (CELL / U), y: TOWN.y + (Math.floor(k / WIDE) + 0.5) * (CELL / U) });
+
+export class Crowd {
+  #from = new Int32Array((2 * REACH + 1) ** 2);
+  #line = new Int32Array((2 * REACH + 1) ** 2);
+
+  /** `many` people about the lanes of `walk` (lab/town.js), and `guards` in the castle and on the mole. */
+  constructor(walk, many = 90, guards = 8) {
+    this.walk = walk;
+    this.all = [];
+    const spots = { [LANE]: [], [DOOR]: [], [QUAY]: [], [YARD]: [] };
+    for (let k = 0; k < walk.length; k++) if (walk[k]) spots[walk[k]].push(k);
+    const lot = Object.entries(TOWNSFOLK).filter(([k]) => k !== 'sentry').flatMap(([k, b]) => Array(b.share).fill(k));
+    for (let n = 0; n < many + guards; n++) {
+      const guard = n >= many, kind = guard ? 'sentry' : any(lot);
+      // (One in ten of the townspeople on the mole, if it's no place they never go.)
+      const ground = guard ? (n % 2 ? YARD : QUAY) : TOWNSFOLK[kind].where.includes(QUAY) && Math.random() < 0.18 ? QUAY : LANE;
+      if (!spots[ground].length) continue;
+      const a = { kind, dir: Math.random() < 0.5 ? 1 : -1, clock: Math.random() * 9, path: [], what: 'stand', t: Math.random() * 2, k: 0 };
+      // The emptiest of a few places tried, so they're spread about, and with somewhere to go from there.
+      let far = -1;
+      for (let c = 0; c < 8; c++) {
+        const k = any(spots[ground]), p = at(k), off = Math.min(1e6, ...this.all.map((o) => (o.x - p.x) ** 2 + (o.y - p.y) ** 2));
+        if (off > far && this.#way(k, TOWNSFOLK[kind].where, () => false).seen > 60) { far = off; Object.assign(a, p, { k }); }
+      }
+      if (far >= 0) this.all.push(a);
+    }
+  }
+
+  /** Look out along the ways from square `k` over the ground in `where`, nearest first, till `is(square)` or it's gone far enough: `path`, the squares to there, and how many were `seen`. */
+  #way(k, where, is) {
+    const side = 2 * REACH + 1, from = this.#from, line = this.#line, x0 = (k % WIDE) - REACH, y0 = Math.floor(k / WIDE) - REACH, most = pick(FAR);
+    from.fill(-1);
+    let n = 0, end = -1;
+    line[n++] = REACH * side + REACH;
+    from[line[0]] = line[0];
+    for (let q = 0; q < n && q < most; q++) {
+      const c = line[q], i = c % side, j = (c - i) / side;
+      if (is(this.walk[(y0 + j) * WIDE + x0 + i])) { end = c; break; }
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const a = i + di, b = j + dj, x = x0 + a, y = y0 + b, m = b * side + a;
+        if (a < 0 || b < 0 || a >= side || b >= side || x < 0 || y < 0 || x >= WIDE || y >= DEEP || from[m] >= 0 || !where.includes(this.walk[y * WIDE + x])) continue;
+        from[m] = c;
+        line[n++] = m;
+      }
+      end = c;
+    }
+    const path = [];
+    for (let c = end; from[c] !== c; c = from[c]) path.push((y0 + Math.floor(c / side)) * WIDE + x0 + (c % side));
+    return { path: path.reverse(), seen: n };
+  }
+
+  /** What one does next. */
+  #next(a) {
+    const b = TOWNSFOLK[a.kind], r = Math.random(), was = a.what;
+    const go = (what, t) => { a.what = what; a.t = t; };
+    if (was !== 'walk' && r < 0.72) {
+      const errand = a.kind !== 'sentry' && Math.random() < 0.2;
+      a.path = this.#way(a.k, b.where, errand ? (g) => g === DOOR && Math.random() < 0.02 : () => false).path;
+      a.enters = errand && this.walk[a.path.at(-1)] === DOOR;
+      return go('walk', 99);
+    }
+    if (r < 0.2) go('stand', pick(SPELL.stand)); else if (r < 0.93) { a.clock = 0; go('act', pick(SPELL.act)); } else go('rest', pick(SPELL.rest));
+  }
+
+  /** On by `dt` seconds. */
+  step(dt) {
+    for (const a of this.all) {
+      a.clock += dt; a.t -= dt;
+      if (a.fright != null && (a.fright -= dt) <= 0) this.#bolt(a);
+      if (a.what === 'walk' || a.what === 'flee') this.#walk(a, dt);
+      else if (a.t <= 0) this.#next(a);
+    }
+  }
+
+  #walk(a, dt) {
+    let left = TOWNSFOLK[a.kind].pace * (a.what === 'flee' ? 2.4 : 1) * dt;
+    while (left > 0 && a.path.length) {
+      const to = at(a.path[0]), dx = to.x - a.x, dy = to.y - a.y, far = Math.hypot(dx, dy);
+      if (far > left) { a.x += (dx / far) * left; a.y += (dy / far) * left; break; }
+      a.x = to.x; a.y = to.y; a.k = a.path.shift(); left -= far;
+    }
+    // Which way they face goes by where they'll be a little further on, not by every crook in the lane.
+    const on = a.path[Math.min(8, a.path.length - 1)];
+    if (on != null) { const dx = at(on).x - a.x; if (Math.abs(dx) > 0.6) a.dir = dx > 0 ? 1 : -1; }
+    if (a.path.length) return;
+    if (a.enters) { a.what = 'indoors'; a.t = pick(a.what === 'flee' || a.hiding ? HIDE : CALL); a.enters = a.hiding = false; } else { a.what = 'stand'; a.t = a.hiding ? pick(HIDE) : 0.3; a.hiding = false; }
+  }
+
+  /** In at a door, not always the nearest; a sentry stands to where he is. */
+  #bolt(a) {
+    a.fright = null;
+    if (a.what === 'indoors') { a.t = Math.max(a.t, pick(HIDE)); return; }
+    if (a.kind === 'sentry') { a.what = 'act'; a.t = pick(HIDE); return; }
+    a.path = this.#way(a.k, TOWNSFOLK[a.kind].where, (g) => g === DOOR && Math.random() < 0.012).path;
+    a.enters = this.walk[a.path.at(-1) ?? a.k] === DOOR;
+    a.hiding = true;
+    a.what = 'flee';
+  }
+
+  /** A gun goes off: all run for a door. */
+  startle() { for (const a of this.all) a.fright = Math.random() * EAR; }
+
+  /** Draw those in sight on a canvas of `dpr` pixels to one of the screen's, over the town. */
+  draw(ctx, cam, dpr) {
+    const d = (cam.scale / U) * dpr;
+    if (d < LEAST) return;
+    const seen = this.all.filter((a) => a.what !== 'indoors' && cam.inSight(a.x, a.y, 5)).sort((a, b) => a.y - b.y).map((a) => {
+      const s = cam.toScreen(a.x, a.y), up = Math.round(RISE[this.walk[a.k]] * 0.35 * U);
+      return { pose: poseOf(a), x: s.x * dpr, y: s.y * dpr - up * d };
+    });
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = d < 1;
+    ctx.globalCompositeOperation = 'multiply';
+    for (const { pose, x, y } of seen) shadeBeast(ctx, pose, x, y, d);
+    ctx.globalCompositeOperation = 'source-over';
+    for (const { pose, x, y } of seen) drawBeast(ctx, pose, x, y, d);
+    ctx.restore();
+  }
+}
