@@ -75,7 +75,7 @@ Fill in the brief yourself and let the owner correct it, as in section 2 of `GUI
 | **A new shape, guns facing one or two ways, no inward corners** | A half-moon, a square redoubt with one or two gun walls | All of section 3 |
 | **A new shape with inward corners, or guns facing three ways or more** | A star fort | The above, and the work in section 6. Tell the owner first |
 | **A new kind of part** | A tower, a gate, a mortar bed | Rules for both sides, the computer, the panel, README; follow `CLAUDE.md`'s checklists |
-| **A battery ashore** | On a headland | Built, in a port (`posts` in `ports.js`): it may stand on the beach, `DEPLOY.shore` off the waterline or twice that inland (`afloat`). Boats land people for it (`#landingBy`, `TRANSFER.beach`), who run up to it (`#upTheBeach`). It's drawn as the front of a fort, in that fort's stone (`ship.stone`; *Its forts* in `GUIDES/map-types.md`). Elsewhere it still stands in the sea |
+| **A battery ashore** | On a headland | Built, in a port (`posts` in `ports.js`): it may stand on the beach, `DEPLOY.shore` off the waterline or twice that inland (`afloat`). Boats land people for it (`#landingBy`, `TRANSFER.beach`), who run up to it (`#upTheBeach`). It's drawn as the front of a fort, in that fort's stone (`ship.stone`; section 5 of `GUIDES/port-types.md`). Elsewhere it still stands in the sea |
 
 ---
 

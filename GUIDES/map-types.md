@@ -79,128 +79,11 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Islands | `islands` | Several small islands and islets all about; half the shoals |
 | Barbary Coast | `desert` | A desert mainland all along the south, about a fifth of the map: bays, points of sandstone or sand, spits; half the shoals |
 | Deep sea | `deep` | Nothing, and no chart |
-| Tripoli | `tripoli` | A port: the real harbour, traced from a plate of 1764 (*Ports*, below) |
+| Tripoli | `tripoli` | A port: the real harbour, traced from a plate of 1764 (`GUIDES/port-types.md`) |
 
 ### Ports
 
-A **port** (`ports.js`, a map with a `port` in `MAPS`) is a real harbour, the same whatever the chart's number, which only strews its scrub. To make another:
-
-1. **Find a plan of it.** Joseph Roux's *Recueil des principaux plans des ports et des rades de la Mer Méditerranée* (1764, and enlarged after) has most of the campaign's, in
-   the David Rumsey collection: Gibraltar is plate 2, Mahon 10, Barcelona 12, Toulon 23, Genoa 28, Naples 34, Tripoli 55, Malta 56, Venice 64, the Dardanelles 98. They give soundings, shoals (dotted), rocks,
-   forts and batteries. Many have north down or to one side: turn it up first. Trace the geography; never put the picture in the game or the repository.
-2. **Trace it** into `PORTS` in the plate's own pixels: `land`, `rock` (cliffs, islets), `banks` with a depth each (by whose keel should float there, not by the plate's feet), `skerries`, `awash`, `palms`, and `bluffs` for ground a battery should stand high on (the points of its edge, each with its height, 9 units a level, 0 at both ends, the low ground on its left hand; its face must lie on dry land, 12 units or more from the water a hull can float in). `plan`
-   sets its scale: choose it so the whole of the fighting ground lies on the map with sea room for a fleet to come in by, and no way in is narrower than a ship of the line is long.
-3. **Set its forces' places**: `posts` for batteries, each `[x, y, heading, fort]` on the plate (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them). The `fort` is what it's the front of (*Its forts*, below): `high`, how far it's built up (9, elevated; left out, it stands on the ground as it lies), in which case it may stand in shoal water too; `shape`, `'point'` for a bastion; `of`, the ramp of its stone (`'stone'` for a red castle's own; the default is pale); `gate: 'right'` for a way out at its side; and `way`, the path from there. Then `moorings`, `traders`, `road` (the middle of the anchorage), and `enter`, the side the attacker comes in by and how far in from the edge he begins (`off`).
-   How much of it is land costs nothing, but how much is charted does: a port's chart stops a little to seaward of its outermost bank (`seaward`), so lay the harbour well down the map, away from the side he comes in by (Tripoli: 25.5 MB, against 30.4 charted whole).
-4. **Plan it as its defender would** (below): more than one way in, so the attacker has a choice of dangers, and never one that's free.
-5. **Prove it**: lay the chart over the plate and compare; `chart-check`, `surf-check`, `map-weight` and `map-snap` all take it by its name; `port-check` for its defences; and see that every post can be stormed by boat.
-6. **Dress it**: its town, quays and people (*How a port looks*, below).
-
-Still to come: the player defending a port.
-
-#### Its defences
-
-**The rule: every way in lies under the guns, and the cheapest of them costs about three turns under fire, until the attacker silences a battery.** (The owner's: a port is planned to keep ships out. The three turns are a first
-guess, to be tuned in play.) So taking a port is a choice of which battery to deal with first, and how: with guns, by a landing behind it, or by running past. It must never be past winning.
-
-`node lab/port-check.mjs <port> --map` proves it, by the game's own arcs, reach (each battery's by the height of its ground) and depths: how long each class of ship is under fire by her cheapest way in, what silencing each battery opens, and a plan of it all. Try other
-batteries with `--forts=` and another reach with `--reach=` before you change anything.
-
-* **Reach and place count for more than guns.** A gun reaches 125 units and a harbour mouth may be five times that, so two batteries cover next to nothing. Look for where the deep water narrows, and put them there: on the
-  reef's ends and the shoals as well as the shore.
-* **Every class of ship has her own ways in.** A gunboat crosses flats no frigate can, so guard those too, or let them be long and leave her little to do once she's in.
-* **Never set a battery on a rock, or behind one.** The rock stands higher than its muzzles, so its captain sees no mark and it never fires. It looks perfect on a plan; the check says so ("the land hides...").
-* **A bastion bears nearly all round its front, but not close under its point** (`GUIDES/battery-types.md`), so a way in that hugs one is half free: have another battery look at that water.
-* **Batteries should cover each other's backs**, as boats land where a battery's own guns don't bear.
-* **Give it hands enough to hold.** Landings by boat on the English Fort, 20 tries each and no bombardment first: 20 men took a battery of 4 guns and 16 hands 13 times, and 28 men 18 times; with 8 guns and 32 hands, never
-  and 8 times; with 10 guns and 44 hands, 28 men took it twice. All six of Tripoli's (4 guns, 16 hands) fall to 28 men from a frigate close by, 5 or 6 times in 6, in 8 to 10 turns.
-* **The check knows only where the guns bear**, not how hard they hit, nor ships in the port or men in boats. Fight the port before you call it done.
-
-**Tripoli has six** (mole, English Fort, castle, both ends of the reef, the great shoal), all but the English Fort built up and that on its bluff: eight guns in each straight one and six in each bastion, three to a side, with 24 hands (the owner's). A frigate's cheapest way in costs her 2.3 turns and a brig 2.1, so the check still calls it
-amiss: its narrowest deep water is too wide for more, and a seventh battery in the middle of the reef changed nothing. A gunboat can slip in over the reef untouched, and that's left so on purpose (the owner's choice; `left` in its `PORTS` entry, which the check lets pass): one clever way in, for the smallest, is worth having.
-
-#### Its forts
-
-A battery set down by itself on a platform looked like a toy left on the shore, and the owner turned it down. **Each is the front of a fort** (`Plinth`, `bluffs.js`; its measures `RAISED.fort`; painted by `masonry.js`): the battery's own wall, carried on round a yard in the same courses, stone and height, with a low kerb across the back. It's only for the look of it, but
-for the ground raised under it. The battery works, fights and falls as it does anywhere.
-
-* **It must fill its front.** Four guns in a front 44 units long looked lost; there's room for eight in a row, or six about a point (`line`, `point`). A battery bigger than that, brought to a port in a custom battle, leaves the rest behind (`garrisoned`, `fleet.js`).
-* **It joins what's beside it**: the castle's battery is built against the castle in its red stone, the mole's stands at the head of the quay. Out on a reef it has boulders about its foot and a landing.
-* **It has a way out on foot** (the owner's): a gate, a ramp down if it's built up, and a path (`way`), clear of the blast (48 units), over dry ground and through nobody's wall. Its people run down it when it's ordered blown up. `town-check` proves each one. Their train burns longer than any other battery's (`FORT.train`), as they've further to run; those of the castle's have the whole yard to cross, and one in five is still caught.
-* See them with `node lab/snap.cjs "town.html?at=322,407,2;334,562,2" <file.png> 1980` (points of the plate, and how many pixels of the screen to one of art; `&guns=4` for another number of guns).
-
-#### How a port looks
-
-**The owner has passed the look of it: a white town under a red castle.** Look at Tripoli's before you draw anything (`node lab/snap.cjs town.html <file.png> 1320`, or `"town.html?night=1"`): a new port should look as if the same hand drew it. The first
-drawing was liked but thought plain; this is the second. Its colours are a style (`STYLES`), so another port may have its own; the owner turned down bare honey stone for Tripoli.
-
-**What it's made of.** No picture is stored. One function, `standing(x, y)`, says what stands at a point of the world: how high (`h`), of what (`m`), how pale (`tone`). One painter turns that into pixels, faces, shadows and where people may walk. So:
-
-| Layer | Whose | Where |
-| --- | --- | --- |
-| **The plan** | Each port's own, traced off its plate | `town` in `ports.js`: `walls`, `castle`, `mole`, `mosques`, `yard`, `quay`, `quays`, `seawall`, `streets`, `market`, `gates`, `roads`, and `lanes`, the way they lie |
-| **What the rules know of it** | Shared by every port | `town.js` (`Town`): how high it stands, for shot and hulls, and the ground raised under it |
-| **The style** | Shared by all the ports of a country | `barbary.js` (`townOf(plan)`): its houses, great buildings, roofs, colours and cloths; `townsfolk.js`, its people |
-| **The painter** | Shared by every port | `townArt.js` (`paintTown`, `TownPicture`), `townWorker.js`, `masonry.js` (the forts), `roads.js`: the light, the tilt, shadows, brick courses, doors |
-
-A second style is a file beside `barbary.js` that answers `townOf` alike; the painter must then be told which a port wants.
-
-**How it's drawn**
-
-* **Tilted as trees are, never in perspective**: a thing's top is moved up the picture by its height × `ISO` (0.35), its south face shows below, and its shadow falls down and to the right by `CAST`, both as `land.js` has them. No other face is ever seen.
-* **To the scale of a sailor**, who is 8 pixels of art high, 1.5 units. Houses stand 2.8 to 9 units, the town wall 5.8, its towers 7.8, a castle 8.4 to 10.6, a minaret 16; a mole lies 1.7 above the sea. Lanes are about 2 units wide, a house 6 to 10 across. A frigate is 34 long:
-  a house as big as one is wrong.
-* **Three tones to a building**: a pale rim round the roof, the roof a tone darker, the south face darker again. That, and the shadow, are what make it stand up. No outlines.
-* **A face is lit by the way it looks**: the west side of a house, a tower or a bastion paler, the east side darker (`looks`). With every face one tone, walls at a slant look like folded paper. What's round (a dome, a vault, a boulder) goes by how squarely it faces the sun, upper left (`sunOn`).
-* **Heights must differ, and plainly**: a house of one storey beside one of two, an upper room, a vault, a dome. All of a height, a town reads as paving.
-* **Paint a face to its very foot.** A row short, and whatever lies behind shows through all along it: the owner saw the sea behind the castle's walls. `node lab/town-check.mjs` proves there's none of it.
-* **Colours from the ramps of the land it stands on**, so town and shore belong together, with lanes of the bare ground. One great thing may have a colour of its own (Tripoli's red castle). Other strong colour only in small things: an awning, a tiled dome, a rug on a roof, a garden.
-* **Things upright are stamped**, not built up from the ground: palms, cypresses, a flag (`planted`), each over what's behind its foot.
-* **Small things on a face, and few**: a window or a door here and there by `hash`, courses in the stone of walls and quays, merlons along a rampart.
-
-**How it's laid out**
-
-* **Blocks of houses shoulder to shoulder, with crooked lanes between.** Bend the grid with a slow wave each way and shift each block by its own `hash`, or it reads as graph paper (V7). Vary each house's height, roof, court and stair.
-* **A few great things to know it by**: the castle, the mosques, the wall with its towers, the mole. Place them where the plate does. They're what a captain steers by, and all he can make out far off.
-* **Leave ground open**: along the inside of the wall, the castle's yard, the beach before the town where boats land, and a clear field round every battery.
-* **Trace a quay or mole twice**: as `land` in `ports.js`, so hulls meet it, and as a ring in the town's plan, so it's painted. The two must agree, or ships touch what isn't there (V3).
-* **Give it gates, and a road away from each** (the owner's): `gates` in the town's plan, `[x, y]` on the wall's line, each with its two towers and arch, and `roads` that run off into the country, to the batteries or off the map's edge (`roads.js`, a paler tread worn in the ground). Bend them round rock and keep them dry.
-* **The harbour and the town are one** (the owner's): no beach between them. Tripoli's quay is paved from the castle round to the mole's end (`quays`), a kerb and mooring posts along the water, goods on it, the town's wall behind and a `seawall` on the side of the sea, and a gate opens on to it.
-* **A few main streets, from gate to gate by way of a market** (`streets`, `market`): broader than the lanes, for the people to gather in and the eye to follow.
-* **Lamps by night** (the owner's): two at each gate, some on the castle's bastions and two at the way out of each fort (`lamps`, `lanterns`; drawn by `drawLamp` as a ship's is). A few: they show a captain where the danger is.
-* **A garden, a market, a storehouse, goods on the quay**: a bare space the size of a ship looks unfinished. But no guns on walls that never fire: a captain would steer clear of them.
-
-**Its people** (`PLANS/fauna.md`): six or seven kinds for a country, known by their dress and what they carry, each drawn beside a sailor first. About 36 for a town of Tripoli's size, and 8 sentries (the owner found 90 too many, strewn all over). They gather at the gates, the market and along the main streets (`haunts`), go in and out at
-doors, run indoors from a gun, and are never drawn where a roof would hide them (`walk`).
-
-**Order of drawing:** the land, the beasts on it, the town's shadow, the town, its people, then ships' shadows and ships. Nothing in a town may hide a ship afloat, and none of it may stand in the sea.
-
-**Another country's style** is a new sheet to show the owner, close up, before it's built (step 4). Starting points, none of them drawn or agreed:
-
-| Style | Ports | Known by |
-| --- | --- | --- |
-| Barbary (the sample) | Tripoli | White and sand flat roofs, courts, domes, thin round minarets, striped awnings |
-| Ottoman | The Sublime Porte | Low red-tiled roofs and timber houses, great grey domes, pencil minarets, plane trees |
-| Italian and French | Naples, Genoa, Toulon | Tall narrow houses in ochre and rose, red tiles, a square bell tower, an arcaded quay |
-| Spanish | Barcelona, and Gibraltar, partly | Whitewash and red tiles, walled gardens, a broad low fort, a windmill |
-| Maltese | Malta | Honey stone throughout, flat roofs, star forts, a church with two towers and a dome |
-| Venetian | Venice | Brick and rose, canals for lanes, a tall campanile, domes in a cluster, gondola posts |
-
-**Before it goes in the game**
-
-* **Its memory**: the number of each pixel's colour is kept, a byte apiece (Tripoli's has 178; a town may have 253), in squares of 128 pixels with the empty ones left out: 2.2 MB, where the picture whole would be 32. They're read out into the land's own
-  tiles as those are painted, after the ground and before the trees. The whole map comes to about 32 MB besides its finished squares. `HELD.town` in `sketch.js` is what the map page reckons for it.
-* **Its time**: about 7 to 14 s of work, shared among up to four workers (`townWorker.js`), or done on the page a strip at a time if there are none; the ground and the ships are there meanwhile. Ask what stands at each point once, and only of things whose box it's in.
-* **Its shore**: `Town.under` raises the land beneath all that's built, a few units beyond each wall and round each tower (`FEET`, `TOWER`), and its foot is rock to a hull.
-* **Prove it**: `node lab/town-check.mjs` (nothing shows through it, its colours fit a byte, none of it or its roads stands in the sea, a road leads from every gate, all its lanes can be walked).
-
---- | --- |
-| P1 | Someone who knows the place could name it from the whole-map picture, by its shape and its great buildings |
-| P2 | Seen from as far out as the glass goes it's a town, not a grid or a rash of spots |
-| P3 | A sailor, a townsman, a door and a frigate look right side by side |
-| P4 | Batteries stand out from the houses at every step of the glass, and no roof hides one |
-| P5 | Ships at the quay, their colours and their shadows show clearly against it, by day and by night |
-| P6 | People keep to the lanes, none on a roof, in a wall or in the sea, and the streets look neither empty nor crowded |
+A **port** is a real harbour traced from an old plate, with its defences and its town. It has a guide of its own: **`GUIDES/port-types.md`**. It's a map like any other all the same, so the trials here (section 5) go for it too.
 
 **As made, only the Barbary Coast has a mainland shore**, though the player may lay one along any sides and in any corners of any map. A shore is made in `coast.js`: a coast is a
 `Survey` like an island, whose heights come from its own `Lie`, and it's laid clear of the fleets, wherever they lie. Along the south alone it's charted in its own frame
@@ -457,7 +340,7 @@ Every new map, or change to one, goes through all of these; one with no new terr
 can't (steps 13 and 15). The mark says where to look.
 
 * ***chart***: `node lab/chart-check.mjs <kind>` decides it, over a dozen codes in a few seconds. Then once with `--codes=60`, and once with `--ships=16`. Then `mixed --codes=60`: maps with every choice at random. All three tools take a map's number in place of its name.
-* ***port***: `node lab/port-check.mjs <port>`, for a port only: that no ship can come in without passing under its guns (section 1, *Its defences*).
+* ***port***: `node lab/port-check.mjs <port>`, for a port only: that no ship can come in without passing under its guns (`GUIDES/port-types.md`).
 * ***surf***: `node lab/surf-check.cjs <kind>` decides it: it looks for every mark of moving water where it's really drawn, all through its swing. Once with `--codes=6`.
 * ***picture***: judge it by eye on `node lab/map-snap.cjs <kind> <code> <file.png>`: the whole map, and one piece of its land (`--piece=<n>`) at each step of the glass, from
   the game itself. Again with `--night`, and with `--page` as a player sees it on a phone. Never judge by one code.
@@ -612,7 +495,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **More maps:** a strait, a coast in another climate, and maps in other climates, temperate or Arctic. A climate would be a map's own, unless
   the owner wants it as a choice beside the map: ask.
 * Fixed things such as a wreck or a beacon.
-* **Towns in other styles** (Ottoman, Italian, Spanish...), which the owner wants later. How one is made is in section 1, *Ports*; Tripoli's is built. Towns are
+* **Towns in other styles** (Ottoman, Italian, Spanish...), which the owner wants later. How one is made is in `GUIDES/port-types.md`; Tripoli's is built. Towns are
   scenery and their defences are forces (above), so a style is a new look and no rule changes for it. Only the quays and moles are new to a hull: a
   straight wall with deep water beside it. The map should leave low, open ground where a fort could stand.
 * The computer using shoals against a deeper enemy.

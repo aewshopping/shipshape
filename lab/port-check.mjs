@@ -1,5 +1,5 @@
 // The engineer's proof of a port's defences: whether a ship can come in from sea without passing under its guns, headless, in a few seconds
-// (GUIDES/map-types.md, *Ports*). Every way in must lie under them, the cheapest of them for about `LEAST` turns, until a battery is silenced.
+// (GUIDES/port-types.md). Every way in must lie under them, the cheapest of them for about `LEAST` turns, until a battery is silenced.
 //
 //   node lab/port-check.mjs                          every port, with the batteries its place in the campaign has (or, with none, a battery at each post)
 //   node lab/port-check.mjs tripoli --map            one, with a plan of what's under fire and the way in she'd take

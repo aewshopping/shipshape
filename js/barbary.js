@@ -1,6 +1,6 @@
 // What stands in a Barbary town (`town` in ports.js), house by house, on the plan traced from its plate: its walls and towers, its castle, its mosques, its lanes and markets, and its mole. No picture is stored: each house is
 // worked out. `townArt.js` paints it, and to the rules it's only as high as `town.js` has it. The look is the owner's choice: a white town under a red castle. Another country's towns want a file like this of their own
-// (`GUIDES/map-types.md`, *How a port looks*).
+// (`GUIDES/port-types.md`).
 import { ART_UNIT as U, hash } from './pixels.js';
 import { boxOf, inBox, inRing } from './util.js';
 import { wallRing } from './town.js';
