@@ -79,6 +79,23 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Islands | `islands` | Several small islands and islets all about; half the shoals |
 | Barbary Coast | `desert` | A desert mainland all along the south, about a fifth of the map: bays, points of sandstone or sand, spits; half the shoals |
 | Deep sea | `deep` | Nothing, and no chart |
+| Tripoli | `tripoli` | A port: the real harbour, traced from a plate of 1764 (*Ports*, below) |
+
+### Ports
+
+A **port** (`ports.js`, a map with a `port` in `MAPS`) is a real harbour, the same whatever the chart's number, which only strews its scrub. To make another:
+
+1. **Find a plan of it.** Joseph Roux's *Recueil des principaux plans des ports et des rades de la Mer Méditerranée* (1764, and enlarged after) has most of the campaign's, in
+   the David Rumsey collection: Gibraltar is plate 2, Mahon 10, Barcelona 12, Toulon 23, Genoa 28, Naples 34, Tripoli 55, Malta 56, Venice 64, the Dardanelles 98. They give soundings, shoals (dotted), rocks,
+   forts and batteries. Many have north down or to one side: turn it up first. Trace the geography; never put the picture in the game or the repository.
+2. **Trace it** into `PORTS` in the plate's own pixels: `land`, `rock` (cliffs, islets), `banks` with a depth each (by whose keel should float there, not by the plate's feet), `skerries`, `awash`, `palms`. `plan`
+   sets its scale: choose it so the whole of the fighting ground lies on the map with sea room for a fleet to come in by, and no way in is narrower than a ship of the line is long.
+3. **Set its forces' places**: `posts` for batteries (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them), `moorings`, `traders`, and `enter`, the side the attacker comes in by.
+4. **Give it more than one way in**, each with its own danger, and let a shallow ship have one that a deep one hasn't. At Tripoli: between the mole and the reef, under the mole's guns; round the reef's east end, wide and out of
+   their reach; and over the flats under the English Fort, for gunboats and boats only.
+5. **Prove it**: lay the chart over the plate and compare; `chart-check`, `surf-check`, `map-weight` and `map-snap` all take it by its name; and see that every post can be stormed by boat.
+
+Still to come: its town (`lab/town.html` is a sample for the owner to pass), and the player defending one.
 
 **As made, only the Barbary Coast has a mainland shore**, though the player may lay one along any sides and in any corners of any map. A shore is made in `coast.js`: a coast is a
 `Survey` like an island, whose heights come from its own `Lie`, and it's laid clear of the fleets, wherever they lie. Along the south alone it's charted in its own frame

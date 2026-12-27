@@ -52,6 +52,7 @@ Controls work with touch, mouse or pen.
   colour), at any heading. On the Shoals map there's nearly always a shoal between the zones, and there may be some in
   them, where no ship can be placed that would lie aground. Neither side sees where the other has placed his until the
   battle begins: against the computer, it deploys before you do; two players each deploy behind the handover screen.
+  Against a port you come in from the sea, in a zone along one side of the map; its defenders may lie anywhere in it, and their batteries are shown to you.
   With more than one ship a side, they start in line ahead. A fleet formed while deploying falls into line astern of
   its flagship at once, the whole line moved to fit in your zone if it must, all at one speed.
 * **Plan.** Drag the gold ring (round the ghost ship) to where your ship will be at the end of the turn. It snaps to
@@ -143,7 +144,8 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
 * **Gibraltar** is where the Armament is best met: its four batteries fight beside your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
 * **Toulon**, with its own batteries, is the last battle of all, open once the Armament is beaten, wherever that was. Lose there and you may try again with the fleet you had.
-* The land about a battle is what the map shows there, on the same sides.
+* The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with a battery on the mole and another at the
+  English Fort: both must be taken, blown up or silenced to win it.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 
 ### Battle settings
@@ -174,7 +176,8 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   round that side. Choose **Shoals** (open sea with them), **Islands**, a sea of six to ten tropic islands about the
   battle, clear of where the fleets deploy and with open water between them (each with a reef and shallows, a beach, palms and
   jungle, and the bigger ones granite heights; **Change the map** makes it a single island, or more of them), **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
-  escape that way), or **Deep sea**, nothing but water. The map is made from its **chart**, a number
+  escape that way), **Deep sea**, nothing but water, or **Tripoli**, the
+  real harbour from a plan of 1764, always the same: a reef to seaward, shoals within, and a mole. The French hold it. The map is made from its **chart**, a number
   shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing
   the fleets meet on), and, with a wind, the same wind. A new chart is drawn for each battle; type a number (the report names
   each battle's) to fight on it again, whichever map it's of, or tap the die for another. See **The island** below.
@@ -244,12 +247,12 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   or **Board** goes for him too, her captain included.
 * **Batteries.** For now a gun battery is chosen and placed like a ship, anywhere in your zone, and turned to face the
   enemy; there it stays. Its heavy guns fire ahead only (45° either way). It has no sails, helm, pumps or hold, and nothing fills or
-  shifts it. It has walls to the front and sides, and its back is open. A shot gets in only if its path takes it through one of the
+  shifts it. It has walls to the front and sides, and its back is open. In a port it stands on the shore. A shot gets in only if its path takes it through one of the
   gaps the guns fire through, or by the back; there it can kill men and dismount guns. **Stone** stops everything that hits the wall itself, and won't burn;
   **wood** lets some smash through. The more slantwise a shot comes at the front, the fewer find a gap. The walls are in sections, one before each gun
   and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
   the heaviest ships. With its section down a gun has no shelter. It's
-  grappled, boarded and carried as a ship is. Ships can send hands to it, but its own people can go only to another battery, never to a ship.
+  grappled, boarded and carried as a ship is. Ships can send hands to it (their boat lands them on the nearest beach, if it's ashore), but its own people can go only to another battery, never to a ship.
   With its last gun gone it's beaten, but its people have up to three turns to get away to another battery of yours by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
   of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
 
