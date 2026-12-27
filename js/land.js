@@ -1147,6 +1147,7 @@ const TILE = 256;       // screen pixels a side
 const PAINT_MS = 5;     // milliseconds a frame may spend painting tiles
 const TILE_WAIT = 30;   // frames without a new tile, once there was no canvas memory for one
 const GROUND_WAIT = 1000; // milliseconds before an island's ground is tried for again, for the same want
+const UNDER = 0.5;       // screen pixels to a unit of the squares kept of a whole mainland, to show for an instant where a sharper one's still to be painted (20 or so of them at most, and part of those below)
 const TILES_KEPT = 96;  // tiles kept, of every island together, the oldest painted over first (24 MB)
 
 // What every island's tiles share: the clock they're seen by (a tick a frame), the canvases put by to paint again,
@@ -1173,10 +1174,13 @@ class TileLook {
   toWorld(px, py) { return { x: (px - this.w / 2) / this.scale + this.x, y: (py - this.h / 2) / this.scale + this.y }; }
 }
 
+/** What a tile's kept by: the scale it's painted at, and which it is. */
+const keyOf = (L, dpr, tx, ty) => `${L},${dpr}:${tx}:${ty}`;
+
 export class TileCache {
   /** Tiles of `map`, painted on canvases from the pool every island's tiles share. */
   constructor(map) {
-    Object.assign(this, { map, tiles: new Map(), level: 0, dpr: 0, painted: 0 });
+    Object.assign(this, { map, tiles: new Map(), level: 0, dpr: 0, painted: 0, was: [], whole: false });
     pool.scratch ??= freshContext(TILE, TILE);
     pool.caches.add(this);
   }
@@ -1185,6 +1189,8 @@ export class TileCache {
   clear() {
     for (const t of this.tiles.values()) if (t.cv) pool.spare.push(t.cv);
     this.tiles.clear();
+    this.was = [];
+    this.whole = false;
   }
 
   /** Give up its tiles for good (its island no longer in play): a few canvases kept to paint again, the rest freed. */
@@ -1200,13 +1206,17 @@ export class TileCache {
   get count() { return [...this.tiles.values()].filter((t) => t.cv).length; }
 
   /**
-   * Draw the tiles over the screen, painting those missing for up to `budget` ms; any still missing has its ground
-   * drawn live, so nothing is ever blank. `opts` says which layers to paint. Returns { drawn, missing, painted }.
+   * Draw the tiles over the screen, painting those missing for up to `budget` ms; any still missing is
+   * laid from the tiles of a scale before this one, stretched, or drawn live if there are none, so nothing is ever blank, and nothing
+   * that stands there goes and comes back as the glass is drawn in or out. `opts` says which layers to paint. Returns { drawn, missing, painted }.
    */
   draw(ctx, cam, dpr, opts, budget = PAINT_MS) {
-    if (dpr !== this.dpr) { this.clear(); this.dpr = dpr; }
     // The scale they're painted at: where the glass will settle, held while the player pinches.
-    if (!(cam.zoomHeld > 0 && this.level)) this.level = cam.goal.scale;
+    const to = cam.zoomHeld > 0 && this.level ? this.level : cam.goal.scale;
+    if (to !== this.level || dpr !== this.dpr) {
+      if (this.level) this.was = [{ L: this.level, dpr: this.dpr }, ...this.was].filter((w) => w.L !== to || w.dpr !== dpr).slice(0, 3); // (the last first)
+      Object.assign(this, { level: to, dpr });
+    }
     const L = this.level, S = TILE / (L * dpr);
     const box = viewBox(cam, 0);
     const tx0 = Math.floor(box.minX / S), tx1 = Math.floor(box.maxX / S);
@@ -1219,7 +1229,7 @@ export class TileCache {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = !exact || (L * dpr) / U < 1;
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      const key = `${L}:${tx}:${ty}`;
+      const key = keyOf(L, dpr, tx, ty);
       let t = this.tiles.get(key);
       if (!t && pool.clock >= pool.again && performance.now() - t0 < budget && this.map.ready(tx * S - TALL, ty * S - TALL, (tx + 1) * S + TALL, (ty + 1) * S + TALL)) { t = this.#paint(key, tx * S, ty * S, L, dpr, opts); if (t) painted++; }
       const x = Math.round(ox + tx * side), y = Math.round(oy + ty * side);
@@ -1233,16 +1243,51 @@ export class TileCache {
       if (opts.ground) {
         ctx.save();
         ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawGround(ctx, cam, this.map);
+        ctx.imageSmoothingEnabled = true;
+        if (!this.#stretched(ctx, cam, dpr, tx * S, ty * S, S)) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawGround(ctx, cam, this.map);
+        }
         ctx.restore();
       }
     }
     ctx.restore();
     ctx.imageSmoothingEnabled = false;
+    if (!missing && !painted) this.#lookUnder(opts);
     this.painted += painted;
     this.#trim();
     return { drawn, missing, painted };
+  }
+
+  /** Lay the square whose corner is world (x0, y0), `S` units a side, from tiles painted at another scale, stretched: the last scale that has the whole of it. False if none has. */
+  #stretched(ctx, cam, dpr, x0, y0, S) {
+    for (const w of [...this.was, { L: UNDER, dpr: 1 }].sort((a, b) => (a.L === UNDER) - (b.L === UNDER))) {
+      const s = TILE / (w.L * w.dpr), found = [];
+      for (let ty = Math.floor(y0 / s); ty * s < y0 + S; ty++) for (let tx = Math.floor(x0 / s); tx * s < x0 + S; tx++) found.push([this.tiles.get(keyOf(w.L, w.dpr, tx, ty)), tx, ty]);
+      if (!found.every(([t]) => t)) continue; // (never two scales one over the other: the shallows are half clear, and would show twice as deep)
+      const o = cam.toScreen(0, 0), at = (v, from) => Math.round((from + v * s * cam.scale) * dpr);
+      for (const [t, tx, ty] of found) {
+        t.used = pool.clock;
+        if (t.cv) ctx.drawImage(t.cv, at(tx, o.x), at(ty, o.y), at(tx + 1, o.x) - at(tx, o.x), at(ty + 1, o.y) - at(ty, o.y));
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /** Paint one more of the squares kept of the whole of a mainland (`UNDER`), if there's one to do: when there's nothing else to paint. */
+  #lookUnder(opts) {
+    const { bounds: B, runsOn } = this.map, S = TILE / UNDER;
+    if (!runsOn || this.whole) return;
+    for (let ty = Math.floor(B.minY / S); ty * S < B.maxY; ty++) for (let tx = Math.floor(B.minX / S); tx * S < B.maxX; tx++) {
+      const key = keyOf(UNDER, 1, tx, ty);
+      if (this.tiles.has(key)) continue;
+      if (pool.clock < pool.again || !this.map.ready(tx * S - TALL, ty * S - TALL, (tx + 1) * S + TALL, (ty + 1) * S + TALL)) return;
+      const t = this.#paint(key, tx * S, ty * S, UNDER, 1, opts);
+      if (t) t.keep = true;
+      return;
+    }
+    this.whole = true;
   }
 
   /** Paint the tile whose corner is world (x0, y0) at scale L; open sea gets no canvas. Null if there's no canvas memory for one. */
@@ -1324,14 +1369,15 @@ export class TileCache {
 
   /**
    * Paint over the tiles longest unseen, of every island's caches together, past `TILES_KEPT`; never one seen this
-   * frame.
+   * frame, nor one of the whole mainland's (`UNDER`).
    */
   #trim() {
     const live = [];
-    for (const cache of pool.caches) for (const [key, t] of cache.tiles) if (t.cv) live.push([cache, key, t]);
-    if (live.length > TILES_KEPT) {
+    let most = TILES_KEPT;
+    for (const cache of pool.caches) for (const [key, t] of cache.tiles) if (t.keep) most -= t.cv ? 1 : 0; else if (t.cv) live.push([cache, key, t]);
+    if (live.length > most) {
       live.sort((a, b) => a[2].used - b[2].used);
-      for (const [cache, key, t] of live.slice(0, live.length - TILES_KEPT)) {
+      for (const [cache, key, t] of live.slice(0, live.length - most)) {
         if (t.used === pool.clock) break;
         cache.tiles.delete(key);
         if (pool.spare.length < 16) pool.spare.push(t.cv); else t.cv.width = 0;
