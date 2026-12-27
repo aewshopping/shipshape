@@ -64,6 +64,7 @@ export class UI {
     this.viewBtn = $('#btn-view');
     this.speedBtn = $('#btn-speed');
     this.settingsBtn = $('#btn-settings');
+    this.mapProgress = $('#map-progress');
     this.settingsMenu = $('#settings-menu');
     this.soundBtn = $('#btn-sound');
     this.arcsBtn = $('#btn-arcs');
@@ -539,6 +540,16 @@ export class UI {
     this.settingsMenu.classList.toggle('hidden', !open);
     this.settingsBtn.classList.toggle('open', open);
     this.settingsBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  /** How far the making of the map has got, 0 to 1 (`#map-progress`, a bar along the foot of the screen): none of it to be seen once it's done, or with no map. */
+  setMapProgress(f) {
+    const box = this.mapProgress, pct = Math.floor(f * 100);
+    if (pct === this.mapPct) return;
+    this.mapPct = pct;
+    box.hidden = f >= 1;
+    box.setAttribute('aria-valuenow', String(pct));
+    box.firstElementChild.style.transform = `scaleX(${pct / 100})`;
   }
 
   /** What the battle's map has cost this device (`worked` and `painted`, milliseconds; `done`; `mb`), under the settings; nothing without a map. */

@@ -458,6 +458,8 @@ function plantTropics(site, put) {
 
 // ---------------------------------------------------------------- building the map
 const DRAFT = 8;    // texels to one of the first draft of the ground
+/** What each part of making a land comes to beside the rest, for showing how far it's got (`map.made`; a square of the ground goes by its size): near enough its milliseconds on a desktop. And the surf's share of the whole. */
+const WORK = { draft: 60, plants: 110, depths: 80, bluffs: 900, forts: 280, surf: 0.17 };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const SLICE = 12, SLICE_MOST = 40; // milliseconds of making land before a frame is let in, and the most of them where the frames themselves take long
 /** A pause for a frame, taken only when the work has run `SLICE` since the last, or as long as that last frame took: where they're slow, the land would be all day about it. */
@@ -514,7 +516,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
 
   // The sprites, a few of each kind.
   let t1 = performance.now();
-  progress(0.3, 'Painting the trees');
+  progress(0, 'Painting the trees');
   await tick();
   const sprites = look.sprites();
   times.sprites = performance.now() - t1;
@@ -647,7 +649,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     const box = { x0: B.minX + i * TEX, y0: B.minY + j * TEX, x1: B.minX + i1 * TEX, y1: B.minY + j1 * TEX };
     if (survey.recipe.coast && openSea(ch, box)) continue; // (nothing of it to paint)
     boxes.push([i, j, i1, j1]);
-    jobs.push({ ...box, turn: 1, of: 'ground', run: () => paintGround(i, j, i1, j1) });
+    jobs.push({ ...box, work: ((i1 - i) * (j1 - j)) / 160, turn: 1, of: 'ground', run: () => paintGround(i, j, i1, j1) });
   }
   jobs.push({ ...ALL, turn: 0, of: 'draft', run: () => draft(boxes) }, { ...ALL, turn: 2, of: 'plants', run: plant });
   /** A picture to paint and hang in its place among the areas; or cast off, if the map's been given up meanwhile. */
@@ -659,6 +661,8 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     for (const d of [DRAUGHT.shallow, DRAUGHT.middling, DRAUGHT.deep]) { lines.set(d, contours(ch, -d)); await pace(); }
     map.soundings = lines;
   } });
+  const all = jobs.reduce((s, b) => s + (b.work ?? WORK[b.of]), 0) / (1 - WORK.surf); // (what's still to do of it at the start, the surf's share and all)
+  let lapping = 0;
   const none = () => pointGrid([], B);
   const map = {
     chart: ch, areas, washes, site, look, town, roads, built, bounds: B, key: survey.key,
@@ -677,6 +681,8 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
       /** Megabytes held in its chart, its pictures and its surf. */
       get mb() { return ([map.coast, map.breakers, map.ripples, map.foam].reduce((s, g) => s + g.v.byteLength + g.from.byteLength, 0) + areas.reduce((s, m) => s + (m.path ? 0 : m.w * m.h * 4), 0) + ch.v.byteLength + (wet?.v.byteLength ?? 0) + gw * gh * 4) / 1048576; },
     },
+    /** How far it's got, from 0 to 1. */
+    get made() { return map.lapped ? 1 : (1 - WORK.surf + WORK.surf * lapping) - jobs.reduce((s, b) => s + (b.work ?? WORK[b.of]), 0) / all; },
     /** Whether all that stands on it is there: everything but the surf. */
     get planted() { return !jobs.length && (!town || town.done); },
     /** Whether all that's seen in a box of the map is there, but for the surf (past the ends of a coast, what it's drawn from: `runOn`). */
@@ -691,7 +697,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     async lap() {
       await (town?.painting);
       if (map.dropped || map.lapped) return;
-      const t1 = performance.now(), marks = await surfOf({ survey, map, rocks, within, plinths });
+      const t1 = performance.now(), marks = await surfOf({ survey, map, rocks, within, plinths, told: (f) => { lapping = f; } });
       if (map.dropped) return;
       times.surf = performance.now() - t1;
       times.total += times.surf;
@@ -700,8 +706,8 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     },
   };
   started(map);
-  for (let done = 0, all = jobs.length; jobs.length && !map.dropped; done++) {
-    progress(0.4 + (0.5 * done) / all, 'Painting the land');
+  while (jobs.length && !map.dropped) {
+    progress(map.made, 'Painting the land');
     await tick();
     const at = sight(), off = (b) => Math.max(b.x0 - at.x, 0, at.x - b.x1) + Math.max(b.y0 - at.y, 0, at.y - b.y1);
     const next = jobs.reduce((a, b) => (b.turn < a.turn || (b.turn === a.turn && off(b) < off(a)) ? b : a));
@@ -712,16 +718,16 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   }
   map.stats.items = items.length;
   times.total = performance.now() - t0;
-  if (!later) { progress(0.9, 'Marking the surf'); await map.lap(); }
+  if (!later) { progress(map.made, 'Marking the surf'); await map.lap(); }
   progress(1, 'Ready');
   return map;
 }
 
 /**
  * The marks of the water moving over a map (`drawWater`), worked out once everything that stands on it is there: the surf's points along the beach, the breakers' over the outer bank, the ripples' over the shallows
- * and the white water's round the `rocks`.
+ * and the white water's round the `rocks`. `told(f)` hears how far it's got.
  */
-async function surfOf({ survey, map, rocks, within, plinths }) {
+async function surfOf({ survey, map, rocks, within, plinths, told }) {
   const { chart: ch, bounds: B, look, site, town, buckets, bx, by } = map, pace = pacer(), seeds = survey.recipe.paint;
   const here = (x, y) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY;
   // Everything that stands is in front of the water behind it, and the water's marks lie only on water: no line of surf,
@@ -749,7 +755,10 @@ async function surfOf({ survey, map, rocks, within, plinths }) {
   // The surf runs out from the waterline and back (`SURF`): where, along its run, each point of it is hidden, a bit a step.
   const coast = [];
   let shown = 0;
-  for (const p of trace(ch, 0)) {
+  const shore = trace(ch, 0), bank = trace(ch, -0.11);
+  let seen = 0;
+  for (const p of shore) {
+    told((0.35 * seen++) / shore.length);
     if (within && !here(p.x, p.y)) continue;
     p.hid = 0;
     SURF.steps.forEach((d, k) => { const x = p.x + p.nx * d, y = p.y + p.ny * d; if (!breaks(x, y) || !wetAt(x + 1 / U, y)) p.hid |= 1 << k; });
@@ -758,10 +767,12 @@ async function surfOf({ survey, map, rocks, within, plinths }) {
   }
   await pace();
   const breakers = [];
-  for (const p of trace(ch, -0.11)) { if (clear(p) && breaks(p.x, p.y) && wetAt(p.x - p.nx / U, p.y - p.ny / U)) breakers.push(p); await pace(); }
+  seen = 0;
+  for (const p of bank) { told(0.35 + (0.35 * seen++) / bank.length); if (clear(p) && breaks(p.x, p.y) && wetAt(p.x - p.nx / U, p.y - p.ny / U)) breakers.push(p); await pace(); }
   const maybe = [], ripples = [];
   survey.scatter(2.2, seeds.ripples, (gx, gy, r) => { const x = Math.fround(gx), y = Math.fround(gy), h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4) maybe.push({ x, y, r }); });
-  for (const p of maybe) { if ([-3, -2, -1, 0, 1, 2, 3].every((d) => clear({ x: p.x + d / U, y: p.y }))) ripples.push(p); await pace(); }
+  seen = 0;
+  for (const p of maybe) { told(0.7 + (0.3 * seen++) / maybe.length); if ([-3, -2, -1, 0, 1, 2, 3].every((d) => clear({ x: p.x + d / U, y: p.y }))) ripples.push(p); await pace(); }
   const foamRings = [];
   for (const rk of rocks) for (let k = 0, n = Math.ceil(rk.r * 6 * U); k < n; k++) {
     const a = (k / n) * Math.PI * 2;
@@ -1619,7 +1630,7 @@ export class Land {
     for (const look of looks) mb += (look.sprites().sheets.reduce((s, sp) => s + bytes(sp), 0) + (look.shared?.() ?? 0)) / 1048576;
     let tiles = pool.spare.length;
     for (const cache of pool.caches) tiles += cache.count;
-    return { painted, done: this.isles.every((i) => built.get(i.key)?.map.lapped), mb: mb + TERRAIN.sundries + (tiles * TILE * TILE * 4) / 1048576 };
+    return { painted, done: this.made === 1, mb: mb + TERRAIN.sundries + (tiles * TILE * TILE * 4) / 1048576 };
   }
 
   /** The painted maps of its islands, those that are ready, each with where it lies. */
@@ -1631,6 +1642,13 @@ export class Land {
       const { town } = survey.recipe, lanterns = survey.works.flatMap((p) => p.lanterns);
       return [...(town ? townFor({ key, recipe: survey.recipe }, survey.bluffs.filter((b) => b.made)).lamps : []), ...lanterns.map((l) => ({ ...l, up: 4.4, reach: 11 }))].map((l) => ({ ...l, x: l.x + dx, y: l.y + dy }));
     }));
+  }
+
+  /** How far the making of it has got, from 0 to 1, each land counting by its size: 1 only when it's all there, to the last of the surf. */
+  get made() {
+    let all = 0, done = 0;
+    for (const { key, survey: { bounds: B } } of this.isles) { const size = (B.maxX - B.minX) * (B.maxY - B.minY); all += size; done += size * (built.get(key)?.map.made ?? 0); }
+    return all ? done / all : 1;
   }
 
   /** Whether any island, or tiles of one, are still to be painted, so the map should be drawn again soon. */

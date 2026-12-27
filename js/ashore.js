@@ -1,5 +1,5 @@
 // Who's ashore in a battle: the beasts, birds and people (fauna.js, folk.js) of every coast and island in it, as many as the map's
-// Fauna has (`fauna`, atlas.js), put where they may stand once the land they're on is planted, moved on and drawn. Only for
+// Fauna has (`fauna`, atlas.js), put where they may stand once all the land's there, moved on and drawn. Only for
 // the look of it: no rule knows of them, no shot touches them, and a headless battle has none. They go by the real clock, as the
 // sea does, so they're about their business while the captains plan.
 
@@ -91,12 +91,15 @@ export class Ashore {
     Object.assign(this, { land, much, seed, least, herds: [], crowds: [], done: new Set() });
   }
 
+  /** Whether they may be about: nobody comes ashore till all the land's there, to the last of the surf (the owner's). */
+  get #may() { return this.land.made === 1; }
+
   /** How many there are, so far. */
   get count() { return this.herds.reduce((n, { herd }) => n + herd.all.length, 0); }
 
   /** On by `dt` seconds: those in sight of `cam` every time, the rest now and then. */
   step(dt, cam) {
-    if (!this.much) return;
+    if (!this.much || !this.#may) return;
     if (this.done.size < this.land.isles.length) this.#settle();
     this.#people();
     let left = STOCK_MS;
@@ -117,7 +120,7 @@ export class Ashore {
   #settle() {
     for (const { dx, dy, map } of this.land.maps) {
       const isle = this.land.isles.find((i) => i.dx === dx && i.dy === dy);
-      if (this.done.has(isle) || !map.planted) continue;
+      if (this.done.has(isle)) continue;
       this.done.add(isle);
       const { survey } = isle, B = map.bounds, R = MAP.half - 3;
       if (/^shoal/.test(survey.recipe.tag ?? '')) continue; // (no land to it)
@@ -142,12 +145,13 @@ export class Ashore {
 
   /** Draw those on the ground, and the shadows of all, over the land. */
   drawLow(ctx, cam, dpr) {
+    if (!this.#may) return;
     this.#draw(ctx, cam, dpr, false);
     for (const { crowd, dx, dy } of this.crowds) crowd.draw(ctx, cam, dpr, dx, dy);
   }
 
   /** Draw the birds on the wing, over the ships. */
-  drawHigh(ctx, cam, dpr) { this.#draw(ctx, cam, dpr, true); }
+  drawHigh(ctx, cam, dpr) { if (this.#may) this.#draw(ctx, cam, dpr, true); }
 
   #draw(ctx, cam, dpr, aloft) {
     const d = (cam.scale / U) * dpr;

@@ -3757,6 +3757,7 @@ export class Game {
 
     // Water on the cards (sails and hands are in the condition panel), and the deck plan if it's open:
     // each side's ship on show.
+    this.ui.setMapProgress(this.phase === 'title' ? 1 : this.land?.made ?? 1);
     if (this.phase !== 'title') {
       this.#gauge();
       if (this.ui.settingsOpen) this.ui.setMapCost(this.#mapCost);

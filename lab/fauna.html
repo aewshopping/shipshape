@@ -114,7 +114,7 @@ function draw(dt) {
   place.sea.draw(ctx, cam, cam.w, cam.h, clock, dt);
   ctx.imageSmoothingEnabled = false;
   place.land.draw(ctx, cam, dpr, clock);
-  if (!place.herd && place.land.maps.length && !place.land.busy) { stock(); look(); $('word').textContent = ''; }
+  if (!place.herd && place.land.made === 1) { stock(); look(); $('word').textContent = ''; }
   if (!place.herd) return;
   if (!still) place.ashore.step(dt, cam);
   place.ashore.drawLow(ctx, cam, dpr);

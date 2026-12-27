@@ -30,6 +30,7 @@
 
 /* The foot of the screen */
 @import url("css/controls.css");
+@import url("css/map-progress.css");
 @import url("css/button-fire.css");
 @import url("css/button-ammo.css");
 @import url("css/button-order.css");

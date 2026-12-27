@@ -1,0 +1,25 @@
+/* How far the making of the battle's map has got: a bar along the very foot of the screen, below the buttons, gone once it's all there. */
+
+#map-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21; /* (over the coloured border of a two-player game) */
+  height: calc(6px + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background: var(--panel-solid);
+  pointer-events: none;
+}
+
+#map-progress[hidden] { display: none; }
+
+#map-progress i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--gold);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s linear;
+}
