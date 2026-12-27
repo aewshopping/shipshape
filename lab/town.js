@@ -161,7 +161,7 @@ function strip(a, b, row) {
       put(i, j - up, ramp, tone, j - up < b && shaded(i, j, p.h));
       // Its face to the south, down to whatever stands before it.
       const low = Math.round(next.high[i] * ISO * U), tall = up - low;
-      for (let t = 1; t < tall; t++) {
+      for (let t = 1; t <= tall; t++) { // (to the very foot of it: a row short, and whatever lies behind shows through)
         let r = ramp, k = p.m === 'awning' ? 1 : tone - 1.7;
         if (p.m === 'roof' && tall > 5) {
           const c = (i + Math.abs(p.k) * 3) % 13;
