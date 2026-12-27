@@ -1,0 +1,51 @@
+/* A ship's water on her side's card: the word, the bar and the sign on it. */
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.stat-label {
+  flex: 0 0 auto;
+  width: 44px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+
+.card.enemy .stat { flex-direction: row-reverse; }
+.card.enemy .stat-label { text-align: right; }
+.stat .bar { flex: 1 1 auto; }
+
+/* Water in the hold: an empty bar is a dry ship; full means she founders. Its sign
+   says which way it's going: + rising, ++ rising fast, − the pumps are winning. */
+.card .bar { position: relative; }
+
+.trend {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-52%);
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -1px;
+  color: #fff;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.95), 0 1px 2px #000;
+  pointer-events: none;
+}
+
+.card.enemy .trend { right: auto; left: 6px; }
+.trend.up { color: var(--gold); }
+.trend.fast { color: #ff7a6b; }
+.trend.down { color: #8dffa5; }
+.card .fill.water { background: #3aa0ff; width: 0; }
+.card .fill.water.rising { animation: pulse 0.8s infinite alternate; }
+.card .fill.water.critical { background: #ff2d2d; }
+.card .fill.water.walls { background: #b9b2a0; }
+.card .fill.water.walls.critical { background: #ff2d2d; }
+.card.enemy .fill { margin-left: auto; }
+.card .fill.low { background: var(--gold); }
+.card .fill.critical { background: #ff2d2d; animation: pulse 0.8s infinite alternate; }

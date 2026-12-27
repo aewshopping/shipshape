@@ -1,0 +1,23 @@
+/* The water bar over a ship on the map. */
+
+.ship-bar {
+  position: absolute;
+  width: 64px;
+  margin-left: -32px;
+  margin-top: -10px;
+  will-change: transform;
+}
+
+.ship-bar .track {
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+}
+
+.ship-bar .fill { height: 100%; transition: width 0.3s; }
+.ship-bar .fill.water { background: #3aa0ff; }
+.ship-bar.player .track:first-child { border-color: var(--player); }
+.ship-bar.enemy .track:first-child { border-color: var(--enemy); }
+.ship-bar.neutral .track:first-child { border-color: var(--neutral); }

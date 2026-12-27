@@ -1,0 +1,31 @@
+/* The verdict, once the battle's decided: big words on the open sea under the gauge, below the cards so they never
+   cover them, with no panel behind them, so a dark outline and shadow keep them clear over a bright day's sea and a
+   dark night's alike. */
+.meter-verdict {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--gold);
+  text-shadow:
+    -2px 0 #04243a, 2px 0 #04243a, 0 -2px #04243a, 0 2px #04243a,
+    -1.5px -1.5px #04243a, 1.5px -1.5px #04243a, -1.5px 1.5px #04243a, 1.5px 1.5px #04243a,
+    0 3px 6px rgba(0, 0, 0, 0.6);
+  animation: verdict 0.5s ease-out;
+}
+
+.meter-verdict:empty { display: none; }
+.meter-verdict[data-kind="loss"] { color: #ff6b5e; }
+.meter-verdict[data-kind="draw"] { color: var(--ink); }
+@keyframes verdict { from { opacity: 0; transform: translateX(-50%) scale(0.6); } }
+@media (prefers-reduced-motion: reduce) { .meter-verdict { animation: none; } }
+
+@media (max-width: 560px) {
+  .meter-verdict { font-size: 22px; }
+}

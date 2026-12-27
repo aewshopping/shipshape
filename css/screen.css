@@ -1,0 +1,23 @@
+/* What covers the sea: the start screen, the pages before a battle, the handover and the report. */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  /* A report taller than the screen (a squadron's prizes) starts at the top and scrolls, never cut off above. */
+  place-items: safe center;
+  grid-template-columns: minmax(0, 1fr); /* never wider than the screen, whatever a panel holds */
+  padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
+  background: radial-gradient(ellipse at center, rgba(4, 40, 62, 0.15), rgba(2, 22, 36, 0.55));
+  transition: opacity 0.5s;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+.screen.hidden {
+  opacity: 0;
+  pointer-events: none;
+}

@@ -1,0 +1,102 @@
+/* Across the top a tank with the water in her hold (and a white mark where it stood when she last set sail), under it
+   her leaks (blue, pushing from the left) against her pumps (green, from the right), and then her deck and the fire on it. */
+
+.ds-hold {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 5px 10px;
+  padding: 7px 10px 8px;
+}
+
+/* Three bars, one under another, all of a size and in line at both ends. */
+.tank,
+.flow,
+.burn {
+  position: relative;
+  height: 22px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+
+.tank-v,
+.flow-in,
+.flow-out,
+.burn-v {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+.tank-v, .flow-out { right: 8px; }
+.flow-in, .burn-v { left: 8px; }
+.tank-v { font-size: 16px; font-weight: 800; }
+.tank-v.warn { color: var(--gold); }
+.tank-v.bad { color: #ffb3ab; }
+
+.tank-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: linear-gradient(180deg, #7cc4ff, #2f86e0);
+  transition: width 0.35s ease-out;
+}
+
+.tank-fill.warn { background: linear-gradient(180deg, #ffd88a, #e0a020); }
+.tank-fill.bad { background: linear-gradient(180deg, #ff8a80, #d9342a); }
+
+.tank-mark {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+.tank-mark.hidden { display: none; }
+
+.flow .seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  box-sizing: border-box;
+  transition: width 0.35s ease-out, left 0.35s ease-out, right 0.35s ease-out;
+}
+
+/* A length for each leak from the left, and each pump drawing water from the right, a dark seam between them. */
+.flow .seg.in { background: #3aa0ff; border-right: 2px solid rgba(6, 34, 54, 0.85); }
+
+.flow .seg.out { background: #38b566; border-left: 2px solid rgba(6, 34, 54, 0.85); }
+
+.flow::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+/* Her deck: sound planking, with what's charred black and what's alight eating into it from the left, and a red
+   mark where it reaches her powder. */
+.burn { background: #77603f; }
+
+.burn i { position: absolute; top: 0; bottom: 0; transition: width 0.35s ease-out, left 0.35s ease-out; }
+.burn-charred { left: 0; width: 0; background: #14100d; }
+.burn-lit { width: 0; background: linear-gradient(180deg, #ffb03a, #e8521a); }
+.burn .burn-mark { width: 3px; margin-left: -1.5px; background: #ff4a3d; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }

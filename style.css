@@ -1,0 +1,79 @@
+/*
+ * The page's styles, one file in css/ for each part of it, and nothing here but the list of them. A new part gets a file
+ * of its own and a line here: a file not in the list is never loaded. Where two rules are equally particular the later
+ * file wins, so what's shared comes before what builds on it.
+ */
+
+/* The palette and the measures every other file goes by */
+@import url("css/variables.css");
+@import url("css/base.css");
+@import url("css/button-base.css");
+@import url("css/bar.css");
+
+/* The sea, and what floats over the ships */
+@import url("css/scene.css");
+@import url("css/labels.css");
+@import url("css/ship-bar.css");
+@import url("css/speed-tag.css");
+@import url("css/popup.css");
+@import url("css/tally.css");
+
+/* The head of the screen */
+@import url("css/hud.css");
+@import url("css/card.css");
+@import url("css/card-fleet.css");
+@import url("css/ship-tab.css");
+@import url("css/card-water.css");
+@import url("css/wind-mark.css");
+@import url("css/weather-gauge.css");
+@import url("css/verdict.css");
+
+/* The foot of the screen */
+@import url("css/controls.css");
+@import url("css/button-fire.css");
+@import url("css/button-ammo.css");
+@import url("css/button-order.css");
+@import url("css/button-go.css");
+@import url("css/button-icon.css");
+@import url("css/button-restart.css");
+@import url("css/settings-menu.css");
+@import url("css/sheet.css");
+@import url("css/ship-chip.css");
+@import url("css/button-sheet.css");
+
+/* Her condition panel */
+@import url("css/deck-panel.css");
+@import url("css/deck-buttons.css");
+@import url("css/deck-gauges.css");
+@import url("css/deck-hold.css");
+@import url("css/deck-guns.css");
+@import url("css/deck-heave.css");
+@import url("css/deck-hands.css");
+@import url("css/deck-sails.css");
+@import url("css/deck-fort.css");
+@import url("css/deck-alert.css");
+@import url("css/deck-repairs.css");
+@import url("css/deck-orders.css");
+@import url("css/deck-fleet.css");
+
+/* The start screen, and the pages before a battle (GUIDES/interface-design.md) */
+@import url("css/screen.css");
+@import url("css/title-screen.css");
+@import url("css/muster.css");
+@import url("css/page-key.css");
+@import url("css/page-row.css");
+@import url("css/page-choice.css");
+@import url("css/page-input.css");
+@import url("css/page-stepper.css");
+@import url("css/page-listing.css");
+@import url("css/page-slider.css");
+@import url("css/chart-code.css");
+@import url("css/muster-picker.css");
+@import url("css/map-page.css");
+@import url("css/map-weights.css");
+
+/* Between turns, and after the battle */
+@import url("css/panel.css");
+@import url("css/report.css");
+@import url("css/handover.css");
+@import url("css/stage.css");

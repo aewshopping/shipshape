@@ -1,0 +1,21 @@
+:root {
+  --ink: #fffdf6;
+  --ink-dim: rgba(255, 253, 246, 0.82);
+  --panel: rgba(8, 42, 64, 0.72);
+  --panel-solid: rgba(6, 34, 54, 0.92);
+  --player: #3fb6ff;
+  --enemy: #ff5a4e;
+  --neutral: #d3dde4;
+  --gold: #ffcf5a;
+  --sail: #fff4dc;
+  --page: #0c2a3d;   /* the pages before a battle... */
+  --paper: #efe6cf;  /* ...and chart paper, for the answer chosen on them */
+  --port: #ff5d5d;
+  --starboard: #3fe08a;
+  --bow: #f2ecd8;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  font-size: 16px;
+}

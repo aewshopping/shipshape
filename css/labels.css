@@ -1,0 +1,8 @@
+/* The layer over the map for all that keeps to a ship on the screen: her bar, her speed, a cry, her tally. */
+
+#labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}

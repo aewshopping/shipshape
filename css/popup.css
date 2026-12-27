@@ -1,0 +1,50 @@
+/* Words that rise off a ship and fade. */
+
+.popup {
+  position: absolute;
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff;
+  -webkit-text-stroke: 1px rgba(60, 0, 0, 0.6);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+  transform: translate(-50%, -50%);
+  animation: popup 1.2s ease-out forwards;
+  white-space: nowrap;
+}
+
+.popup.on-player { color: #ffd0cb; }
+.popup.on-enemy { color: #ffe27a; }
+.popup.on-neutral { color: #e6edf2; }
+.popup.big { font-size: 30px; }
+.popup.sails { color: #fff4dc; font-size: 20px; -webkit-text-stroke: 1px rgba(40, 40, 60, 0.6); }
+.popup.raked { color: #ffb347; font-size: 30px; }
+
+/* A word to the captain, to be read rather than glimpsed: on a plate, wrapped if it's long, and up for longer. */
+.popup.word {
+  width: max-content;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 5px 12px;
+  border-radius: 14px;
+  background: rgba(8, 24, 40, 0.85);
+  color: #fff4dc;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  animation: word 3s ease-out forwards;
+}
+
+@keyframes word {
+  0% { opacity: 0; transform: translate(-50%, -60%); }
+  6%, 85% { opacity: 1; transform: translate(-50%, -100%); }
+  100% { opacity: 0; transform: translate(-50%, -110%); }
+}
+
+@keyframes popup {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
+  15% { opacity: 1; transform: translate(-50%, -80%) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -220%) scale(1); }
+}

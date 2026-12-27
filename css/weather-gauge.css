@@ -1,0 +1,55 @@
+/* The turn box is only the weather gauge: the balance of the battle, the player's side to port (blue), the
+   enemy's to starboard (red), and no words. Its panel hangs from the top of the screen between the cards, like a
+   tab: flush with the top edge, square above and rounded below. */
+#turn-indicator {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: 96px;
+  margin-top: calc(-8px - var(--safe-top));
+  padding: calc(8px + var(--safe-top)) 12px 9px;
+  background: var(--panel);
+  border-radius: 0 0 14px 14px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+#turn-indicator svg { display: block; width: 100%; height: auto; }
+
+/* The turn, the number alone, on a little panel of its own over the needle's pivot (26 of the dial's 30 down). */
+.meter-dial { position: relative; display: block; }
+
+.meter-turn {
+  position: absolute;
+  left: 50%;
+  top: 86.7%;
+  transform: translate(-50%, -50%);
+  min-width: 18px;
+  padding: 0 4px;
+  font-size: 12px;      /* under the 15 px floor on purpose: a quiet mark, read at a glance */
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  color: var(--ink);
+  background: rgba(8, 42, 64, 0.22); /* faint and unblurred, so the needle and dial show through */
+  border-radius: 7px;
+  text-shadow: 0 0 2px #04243a, 0 1px 1px #04243a; /* the figure stays clear over the needle */
+}
+
+.meter-turn:empty { display: none; }
+.meter-port { fill: var(--player); }
+.meter-stbd { fill: var(--enemy); }
+.meter-face { fill: #082a40; }
+.meter-tick { fill: var(--ink); }
+.meter-needle { stroke: var(--gold); stroke-width: 3; stroke-linecap: round; transform-box: view-box; transform-origin: 30px 26px; transition: transform 0.8s ease-out; }
+.meter-hub { fill: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .meter-needle { transition: none; } }
+
+@media (max-width: 560px) {
+  #turn-indicator { width: 72px; padding: calc(8px + var(--safe-top)) 8px 8px; }
+  .meter-turn { font-size: 14px; line-height: 16px; } /* the dial is smaller here, so its number a touch larger */
+}
+
+@media (max-width: 400px) {
+  #turn-indicator { width: 58px; padding: calc(8px + var(--safe-top)) 6px 7px; }
+}

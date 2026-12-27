@@ -1,0 +1,20 @@
+/* The sheet's answers. */
+
+.sbtn.armed { background: linear-gradient(180deg, #e0584c, #a9302a); color: #fff; box-shadow: 0 4px 0 #6e1d19; }
+
+.sbtn {
+  flex: 1 1 0;
+  min-height: 48px;
+  padding: 0 8px;
+  border-radius: 24px;
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #ffd35e, #f0a21c);
+  color: #3b2300;
+  box-shadow: 0 4px 0 #b86f00;
+}
+
+.sbtn.alt { background: linear-gradient(180deg, #6fa9c4, #3f7f9e); color: var(--ink); box-shadow: 0 4px 0 #275a73; }
+.sbtn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b86f00; }
+.sbtn:disabled { opacity: 0.4; cursor: default; }

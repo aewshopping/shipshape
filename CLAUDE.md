@@ -61,6 +61,11 @@ code is expected to match it.
   a ball of any weight kills men alike, but a heavier one holes her and dismounts guns a little more often (`hit`).
 * **All tunable numbers live in `config.js`**, with a comment giving the unit and meaning. Don't scatter magic numbers
   through the rules.
+* **The styles are one file a part.** `style.css` is only the list: an `@import` for each file in `css/`, which holds one part of
+  the page (`card.css`, `button-go.css`, `deck-guns.css`...) with its states and its media queries. A new part gets a file of its
+  own and a line in `style.css` (a file not listed is never loaded, and nothing says so); don't add rules to a file
+  they don't belong to. Colours and measures are in `variables.css`. Between rules equally particular the later file wins, so keep what's shared (`button-base.css`,
+  `bar.css`, `deck-gauges.css`, `panel.css`) before what builds on it. When a part of the page goes, its file and line go too.
 * **Events.** `Combat.update()` pushes events (`broadside`, `hit`, `musket`, `sunk`, `struck`, …), and `game.js`
   drains them with `takeEvents()` and turns them into effects, sounds and pop-ups (the pop-ups' chatter is
   worked out but not shown for now: `ui.chatter` is off; `ui.notice` still shows a word answering a tap). Instead
@@ -940,7 +945,7 @@ code is expected to match it.
   `node lab/snap.cjs gear.html <file.png>`, and once the owner accepts it take off its `trial` so it's kept for every ship to come;
   if it's turned down, delete it and note why there.
 * **A new kind of shot:** `AMMO` in `config.js`, how it hits in `shipboard.js` (`shotHit`, rigging), how it flies in
-  `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/style.css`
+  `combat.js` (`#spawnBall`), the ammo cycle and its pop-ups in `game.js`, the button colour in `css/button-ammo.css`
   (`.ammo-btn.<kind>`), the shot the gun crew carry (`#shot`) in `shipArt.js`, effects
   and sound, the AI's `chooseAmmo` and `shotValue`, then the README.
 * **A new crew job:** its slots in `shipboard.js` `#assign` under a duty (a new duty goes in `DUTIES`,

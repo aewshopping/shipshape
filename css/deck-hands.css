@@ -1,0 +1,23 @@
+/* Hands: how many, and a bar of what's left of her complement, with a gold mark where she strikes. */
+.gauge {
+  position: relative;
+  align-self: stretch;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.gauge-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--ink); transition: width 0.35s ease-out; }
+.gauge-fill.warn { background: var(--gold); }
+.gauge-fill.bad { background: #ff6b5f; }
+
+.gauge-mark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--gold);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}

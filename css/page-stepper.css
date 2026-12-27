@@ -1,0 +1,18 @@
+/* A number stepped up and down. */
+.stepper { flex: 0 0 auto; display: grid; grid-template-columns: 48px 58px 48px; align-items: center; }
+
+.stepper output { font-size: 18px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+
+.muster .step {
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  background: none;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.muster .step:active:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.muster .step:disabled { opacity: 0.3; cursor: default; }

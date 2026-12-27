@@ -1,0 +1,26 @@
+/* Fire as she bears. */
+
+.fire-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 58px;
+  padding: 5px 8px 6px;
+  flex-direction: column;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.fire-title {
+  color: var(--ink-dim);
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.fire-btn.armed { border-color: rgba(255, 255, 255, 0.85); }
+.fire-btn.armed .fire-title { color: #fff; }
+
+/* Left to her captain: it says so. */
+.fire-btn.robot { border-color: rgba(255, 255, 255, 0.3); }
+
+.fire-btn.robot .fire-title { color: var(--ink-dim); }
+.fire-btn.robot:disabled { opacity: 0.85; }

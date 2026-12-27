@@ -1,0 +1,27 @@
+/* One answer out of a few, every one of them on show: the one chosen is the colour of chart paper. */
+.choice {
+  display: flex;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.choice button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.choice button + button { border-left: 1px solid rgba(255, 255, 255, 0.35); }
+
+.choice button[aria-checked="true"],
+.choice button[aria-selected="true"] { background: var(--paper); color: #10283a; }
+
+.choice button:disabled { opacity: 0.35; cursor: default; }
+.muster .choice button:focus-visible { outline-offset: -3px; }
+.muster .row .choice { flex: 0 1 232px; }

@@ -1,0 +1,49 @@
+/* The big button: Set Sail, and how far through the turn the ships are. */
+
+#btn-go {
+  position: relative;
+  isolation: isolate; /* her label stays under the battle report */
+  overflow: hidden;
+  min-width: 200px;
+  min-height: 60px;
+  padding: 0 28px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  border-radius: 30px;
+  background: linear-gradient(180deg, #ffd35e, #f0a21c);
+  color: #3b2300;
+  box-shadow: 0 6px 0 #b86f00, 0 10px 22px rgba(0, 0, 0, 0.3);
+  transition: transform 0.08s, box-shadow 0.08s, filter 0.2s;
+}
+
+#btn-go:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #b86f00, 0 6px 14px rgba(0, 0, 0, 0.3);
+}
+
+/* While a turn plays out, the big button shows how far through it the ships are. */
+#btn-go.sailing,
+#btn-go:disabled {
+  cursor: default;
+  background: linear-gradient(180deg, #6fa9c4, #3f7f9e);
+  color: var(--ink);
+  box-shadow: 0 6px 0 #275a73, 0 10px 22px rgba(0, 0, 0, 0.2);
+}
+
+#btn-go .go-label { position: relative; z-index: 1; }
+#btn-go.wordy { font-size: 18px; line-height: 1.1; }
+
+#btn-go .go-progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+@media (max-width: 420px) {
+  #btn-go { min-width: 0; flex: 0 1 150px; padding: 0 10px; font-size: 20px; }
+  #btn-go.wordy { font-size: 16px; }
+}

@@ -1,0 +1,21 @@
+/* The speed chosen, by the ghost as she's dragged. */
+
+#speed-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, 0);
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--panel-solid);
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+#speed-tag.hidden { opacity: 0; }
+#speed-tag .up { color: #8dffa5; }
+#speed-tag .down { color: #ffb08a; }
+#speed-tag .stopped { color: #ff8a80; }

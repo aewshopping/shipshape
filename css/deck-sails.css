@@ -1,0 +1,48 @@
+/* Her sails: how much of her canvas is drawing, and a bar a mast, bow to the right, each outlined as tall as the
+   canvas she was built to carry on it and filled by what draws now (gold once it's in rags); a fallen mast's stands
+   empty on a red foot. */
+.ds-sails {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  justify-items: center;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.masts {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: stretch;
+  justify-self: stretch;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+.masts:empty { visibility: hidden; }
+
+.mast {
+  position: relative;
+  box-sizing: border-box;
+  width: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.mast i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--sail);
+  transition: height 0.35s ease-out;
+}
+
+.mast.torn i { background: var(--gold); }
+.mast.down { border-style: dashed; border-color: #ff8a80; box-shadow: inset 0 -5px 0 #ff6b5f; }

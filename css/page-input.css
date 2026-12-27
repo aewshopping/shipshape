@@ -1,0 +1,19 @@
+/* Something to write in: a line to write on. */
+.muster input {
+  min-width: 0;
+  height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  text-align: right;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.muster label.row input { flex: 1 1 auto; }
+.muster input:focus { outline: none; border-bottom-color: var(--gold); }

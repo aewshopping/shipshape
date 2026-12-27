@@ -1,0 +1,30 @@
+/* Asking her captain before a gun goes over the side, under her guns. */
+.heave-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  align-self: stretch;
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--gold);
+}
+
+.heave-ask.hidden { display: none; }
+.heave-btns { display: flex; gap: 6px; }
+
+.heave-btns button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  cursor: pointer;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.heave-btns .heave-yes { flex-grow: 2; background: rgba(255, 207, 90, 0.22); color: var(--gold); }

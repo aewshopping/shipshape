@@ -1,0 +1,133 @@
+/* A ship's condition: the panel, its head, and what scrolls inside it. Each part of it has a file of its own (`deck-*.css`). */
+
+#deck-panel {
+  --panel-top: 82px;
+  position: absolute;
+  z-index: 5;
+  top: calc(var(--panel-top) + var(--safe-top));
+  /* Never down over the buttons at the bottom: the crew orders scroll inside it instead. */
+  max-height: calc(100% - var(--panel-top) - var(--safe-top) - 212px - var(--safe-bottom));
+  left: calc(8px + var(--safe-left));
+  width: min(480px, calc(100vw - 16px));
+  padding: 8px 10px 10px;
+  background: var(--panel-solid);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#deck-panel.hidden { display: none; }
+
+.deck-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.deck-close {
+  font: inherit;
+  color: var(--ink);
+  border: 0;
+  border-radius: 12px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  width: 44px;
+  font-size: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+
+/* On to the ship before or after her. */
+.deck-step {
+  flex: 0 0 40px;
+  height: 44px;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+
+.deck-step[hidden] { display: none; }
+.deck-step:active { background: rgba(255, 255, 255, 0.24); }
+
+/* The ship on show: her name in her side's colour, underlined like the ring round her on the map. */
+.deck-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 18px;
+  font-weight: 800;
+  /* After her name, what sort of ship she is, plain; a long pair wraps rather than hiding it. */
+  white-space: normal;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.deck-title[data-team="player"] { color: var(--player); }
+.deck-title[data-team="enemy"] { color: var(--enemy); }
+.deck-title[data-team="neutral"] { color: var(--neutral); }
+.deck-kind { color: var(--ink); font-size: 16px; font-weight: 400; white-space: nowrap; }
+
+/* Her speed: the knots over the word, so her name and kind keep the room. */
+.deck-speed { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; color: var(--ink); line-height: 1.05; }
+
+.deck-speed b { font-size: 18px; font-weight: 800; }
+.deck-speed small { font-size: 15px; font-weight: 600; color: var(--ink-dim); }
+
+.deck-main,
+.deck-orders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.deck-main.hidden,
+.deck-orders.hidden { display: none; }
+
+/* Her condition scrolls inside the panel when the repairs run long. */
+.deck-main:not(.hidden) {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Scrolling, not squeezing: everything in it keeps its height. */
+.deck-main > * { flex-shrink: 0; }
+
+/* Then two side by side, hands and masts, under her guns across the panel. */
+.deck-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+/* On a phone it takes the place of the ship cards. */
+@media (max-width: 560px) {
+  #deck-panel { --panel-top: 50px; }
+}
+
+/* On a bigger screen it opens in the middle of it: centred across, and up and down in the sea
+   between the cards and the buttons, which it never covers. */
+@media (min-width: 561px) {
+  #deck-panel {
+    --panel-foot: calc(212px + var(--safe-bottom));
+    top: calc((var(--panel-top) + var(--safe-top) + 100% - var(--panel-foot)) / 2);
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+}
+
+body.title #deck-panel { display: none; }

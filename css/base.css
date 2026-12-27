@@ -1,0 +1,27 @@
+/* The page itself, and what no one part of it owns. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0a6c8f;
+  color: var(--ink);
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+/* What throbs as a warning: the water bars on the cards and tabs. */
+@keyframes pulse {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
+}
