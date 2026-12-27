@@ -20,6 +20,7 @@
 //
 //   node lab/snap.cjs town.html town.png 1320            all the pictures (`SHOWN`), or one: "town.html?only=2"
 //   node lab/snap.cjs "town.html?night=1" night.png 1320
+//   node lab/snap.cjs "town.html?look=old&only=4" old.png 1320    one style of the two (`STYLES` in town.js)
 import { ART_UNIT as U } from '../js/pixels.js';
 import { Sea } from '../js/sea.js';
 import { Land } from '../js/land.js';
@@ -41,14 +42,14 @@ const q = new URLSearchParams(location.search), out = document.getElementById('o
 const port = PORTS.tripoli;
 
 /** The town painted whole (lab/town.js), its shadow on the ground, and where its people may walk. */
-function paintWhole(when) {
+function paintWhole(when, look) {
   const { W, H } = TOWN, cv = document.createElement('canvas'), under = document.createElement('canvas'), walk = new Uint8Array(WIDE * DEEP);
   cv.width = under.width = W; cv.height = under.height = H;
   paintTown(when, (from, to, part) => {
     cv.getContext('2d').putImageData(new ImageData(part.im, W, to - from), 0, from);
     under.getContext('2d').putImageData(new ImageData(part.un, W, to - from), 0, from);
     walk.set(part.walk, (from / CELL) * WIDE);
-  });
+  }, 0, 1, 96, look);
   return { ...TOWN, cv, under, walk };
 }
 
@@ -69,11 +70,14 @@ function sheetOfPeople(k = 5) {
 
 /** What's shown: a name, the place on the plate, screen pixels to a pixel of art, and any ships by hull, side, place on the plate and heading. */
 const SHIPS = [['gunboat', 'enemy', 300, 470, 40], ['battery', 'enemy', 322, 407, -40], ['frigate', 'player', 392, 470, 250], ['brig', 'player', 420, 560, 200]];
+const LOOKS = { bright: 'white town, red castle', old: 'old honey stone' };
 const SHOWN = [
   ['The town, the castle and the mole', 290, 486, 0.5],
   ['The harbour wall', 262, 512, 1],
   ['Closer', 256, 522, 2],
-  ['The castle and the port', 318, 548, 1],
+  ['The castle and the port', 316, 560, 1],
+  ['The mole', 334, 448, 1],
+  ['The market', 226, 497, 2],
 ];
 
 bake(); bakeCrew();
@@ -82,14 +86,15 @@ document.documentElement.style.setProperty('--w', `${q.get('w') ?? 600}px`);
 const W = +(q.get('size') ?? 640), H = W;
 try {
   if (q.get('only') !== 'none') { const s = document.createElement('section'), h = document.createElement('h2'); h.textContent = 'Its people, each beside a sailor'; s.append(h, sheetOfPeople()); out.append(s); }
-  const town = paintWhole(q.get('night') ? 'night' : 'day'), crowd = new Crowd(town.walk);
+  for (const look of (q.get('look') ?? 'bright,old').split(',')) {
+  const town = paintWhole(q.get('night') ? 'night' : 'day', look), crowd = new Crowd(town.walk);
   for (let k = 0; k < 400; k++) crowd.step(0.05); // (about their business already)
   for (const [name, px, py, p] of SHOWN.filter((_, k) => !q.get('only') || q.get('only').split(',').includes(String(k + 1)))) {
     const [x, y] = placed(port, px, py), scale = p * U, span = W / scale / 2 + 24;
     const cut = { minX: Math.floor(x - span), minY: Math.floor(y - span), maxX: Math.ceil(x + span), maxY: Math.ceil(y + span) };
     const survey = Object.assign(new Survey(portRecipe('tripoli', 7, asMade('tripoli')), `town ${px} ${py} ${p}`), { bounds: cut }), island = new Island({ dx: 0, dy: 0, survey });
     const s = document.createElement('section'), h = document.createElement('h2'), cv = document.createElement('canvas');
-    h.textContent = name;
+    h.textContent = `${name}: ${LOOKS[look]}`;
     s.append(h, cv);
     out.append(s);
     cv.width = W; cv.height = H;
@@ -117,6 +122,7 @@ try {
     };
     for (let k = 0; k < 200; k++) { frame(); if (!land.busy) break; await new Promise((r) => setTimeout(r, 10)); }
     frame();
+  }
   }
 } catch (e) { document.body.dataset.wrong = e.stack; }
 document.body.dataset.ready = '1';

@@ -122,7 +122,8 @@ batteries with `--forts=` and another reach with `--reach=` before you change an
 #### How a port looks
 
 **Nothing here is passed yet, nor in the game.** It's what the sample of Tripoli taught (`lab/town.js`, `lab/townsfolk.js`; see it with `node lab/snap.cjs town.html <file.png> 1320`, or `"town.html?night=1"`). Look at that picture before you draw
-anything: a new port should look as if the same hand drew it. When the owner passes it or changes it, put that here.
+anything: a new port should look as if the same hand drew it. The first drawing was liked but thought plain; this is the second, in two styles for the owner to choose from (`STYLES`: a white town under a red castle, or old honey stone; `"town.html?look=old"`).
+When the owner passes it or changes it, put that here.
 
 **What it's made of.** No picture is stored. One function, `standing(x, y)`, says what stands at a point of the world: how high (`h`), of what (`m`), how pale (`tone`). One painter turns that into pixels, faces, shadows and where people may walk. So:
 
@@ -137,10 +138,14 @@ The sample has all three in one file, for Tripoli alone. **The second town shoul
 **How it's drawn**
 
 * **Tilted as trees are, never in perspective**: a thing's top is moved up the picture by its height × `ISO` (0.35), its south face shows below, and its shadow falls down and to the right by `CAST`, both as `land.js` has them. No other face is ever seen.
-* **To the scale of a sailor**, who is 8 pixels of art high, 1.5 units. Houses stand 2.7 to 5.1 units, the town wall 5.6, its towers 7.2, a castle 8 to 9.5, a minaret 14; a mole lies 1.7 above the sea. Lanes are about 2 units wide, a house 6 to 10 across. A frigate is 34 long:
+* **To the scale of a sailor**, who is 8 pixels of art high, 1.5 units. Houses stand 2.8 to 9 units, the town wall 5.8, its towers 7.8, a castle 8.4 to 10.6, a minaret 16; a mole lies 1.7 above the sea. Lanes are about 2 units wide, a house 6 to 10 across. A frigate is 34 long:
   a house as big as one is wrong.
-* **Three tones to a building**: a pale rim round the roof, the roof a tone darker, the south face darker again (1.7). That, and the shadow, are what make it stand up. No outlines.
-* **Colours from the ramps of the land it stands on**, so town and shore belong together: at Tripoli half the houses `lime`, a third `beach`, the rest `tufa`, with lanes of the bare `desert`. Strong colour only in small things: an awning, a tiled cap, a palm in a court.
+* **Three tones to a building**: a pale rim round the roof, the roof a tone darker, the south face darker again. That, and the shadow, are what make it stand up. No outlines.
+* **A face is lit by the way it looks**: the west side of a house, a tower or a bastion paler, the east side darker (`looks`). With every face one tone, walls at a slant look like folded paper. What's round (a dome, a vault, a boulder) goes by how squarely it faces the sun, upper left (`sunOn`).
+* **Heights must differ, and plainly**: a house of one storey beside one of two, an upper room, a vault, a dome. All of a height, a town reads as paving.
+* **Paint a face to its very foot.** A row short, and whatever lies behind shows through all along it: the owner saw the sea behind the castle's walls. `node lab/town-check.mjs` proves there's none of it.
+* **Colours from the ramps of the land it stands on**, so town and shore belong together, with lanes of the bare ground. One great thing may have a colour of its own (Tripoli's red castle). Other strong colour only in small things: an awning, a tiled dome, a rug on a roof, a garden.
+* **Things upright are stamped**, not built up from the ground: palms, cypresses, a flag (`planted`), each over what's behind its foot.
 * **Small things on a face, and few**: a window or a door here and there by `hash`, courses in the stone of walls and quays, merlons along a rampart.
 
 **How it's laid out**
@@ -149,6 +154,7 @@ The sample has all three in one file, for Tripoli alone. **The second town shoul
 * **A few great things to know it by**: the castle, the mosques, the wall with its towers, the mole. Place them where the plate does. They're what a captain steers by, and all he can make out far off.
 * **Leave ground open**: along the inside of the wall, the castle's yard, the beach before the town where boats land, and a clear field round every battery.
 * **Trace a quay or mole twice**: as `land` in `ports.js`, so hulls meet it, and as a ring in the town's plan, so it's painted. The two must agree, or ships touch what isn't there (V3).
+* **A garden, a market, a storehouse, goods on the quay**: a bare space the size of a ship looks unfinished. But no guns on walls that never fire: a captain would steer clear of them.
 
 **Its people** (`PLANS/fauna.md`): six or seven kinds for a country, known by their dress and what they carry, each drawn beside a sailor first. About 90 for a town of Tripoli's size, and 8 sentries. They keep to the lanes, go in and out at
 doors, run indoors from a gun, and are never drawn where a roof would hide them (`walk`).
@@ -168,8 +174,10 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 
 **Before it goes in the game**
 
-* **Its memory**: painted whole and kept, Tripoli's town is 16 MB, and its shadow as much again, beside 25.5 MB for all the rest of its map. It must be painted by tiles and let go out of sight, as the land is (`land.js`), or at half detail far out.
-* **Its time**: about 4.3 s on a desktop, done in strips, which several workers may share. Ask what stands at each point once, and only of things whose box it's in: measuring every point against the mole and castle once made it four times slower.
+* **Its memory** (the owner likes this way; it isn't built): painted whole and kept, Tripoli's town and its shadow are 32 MB, beside 25.5 MB for all the rest of its map. Keep instead the number of each pixel's colour, a byte apiece (it has 170; a town may have 253), in squares of 128 pixels
+  with the empty ones left out: 2.2 MB, and not a pixel different (`town-check` measures it). Read them out into the land's own tiles as those are painted, after the ground and before the trees. The number says nothing of the look, so any style can be kept so.
+* **Its shore**: the harbour wall and the castle stand a little over water a gunboat could float in, at three places (plate 274,514, 313,539 and 326,546), and so do the boulders at the castle's foot. Bring the trace's `land` out to them, and make the boulders its rock.
+* **Its time**: about 6.5 s on a desktop, done in strips, which several workers may share. Ask what stands at each point once, and only of things whose box it's in: measuring every point against the mole and castle once made it four times slower.
 * **Shot**: whether houses and walls stop it is the owner's to say (the suggestion: yes).
 
 **Judge it** by V1 to V13 (section 5), and by these:
