@@ -56,7 +56,7 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
 3. **Set its forces' places**: `posts` for batteries, each `[x, y, heading, fort]` on the plate (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them). The `fort` is what it's the front of (section 5): `high`, how far it's built up (9, elevated; left out, it stands on the ground as it lies), in which case it may stand in shoal water too; `shape`, `'point'` for a bastion; `of`, the ramp of its stone (`'stone'` for a red castle's own; the default is pale); `gate: 'right'` for a way out at its side; and `way`, the path from there. Then `moorings`, `traders`, `road` (the middle of the anchorage), and `enter`, the side the attacker comes in by and how far in from the edge he begins (`off`).
    How much of it is land costs nothing, but how much is charted does: a port's chart stops a little to seaward of its outermost bank (`seaward`), so lay the harbour well down the map, away from the side he comes in by (Tripoli, before it had a town: 25.5 MB, against 30.4 charted whole).
 4. **Plan it as its defender would** (section 4): more than one way in, so the attacker has a choice of dangers, and never one that's free.
-5. **Prove it**: lay the chart over the plate and compare; `chart-check`, `surf-check`, `map-weight` and `map-snap` all take it by its name; `port-check` for its defences; and see that every post can be stormed by boat.
+5. **Prove it**: lay the chart over the plate and compare; `chart-check`, `surf-check`, `map-weight` and `map-snap` all take it by its name; `port-check` for its defences; and see that a boat can land by every post.
 6. **Dress it**: its town, quays and people (section 6).
 
 **Do it in that order, and have the guns settled before the town.** At Tripoli the town came first as a sample and the defences were then done three times over; each time a battery moved, the quay, the castle and the roads by it had to move too. Lay out each battery together with what it's joined to and its people's way out.
@@ -77,16 +77,15 @@ batteries with `--forts=` and another reach with `--reach=` before you change an
 * **Never set a battery on a rock, or behind one.** The rock stands higher than its muzzles, so its captain sees no mark and it never fires. It looks perfect on a plan; the check says so ("the land hides...").
 * **A bastion bears nearly all round its front, but not close under its point** (`GUIDES/battery-types.md`), so a way in that hugs one is half free: have another battery look at that water.
 * **Batteries should cover each other's backs**, as boats land where a battery's own guns don't bear.
-* **Give it hands enough to hold.** Landings by boat on the English Fort, 20 tries each and no bombardment first: 20 men took a battery of 4 guns and 16 hands 13 times, and 28 men 18 times; with 8 guns and 32 hands, never
-  and 8 times; with 10 guns and 44 hands, 28 men took it twice. Tripoli's six, with 24 hands each, fall to 40 men from a frigate close by, 3 or 4 times in 4, in 8 to 12 turns (28 did it when they had 16).
+* **Give it hands enough to hold** against a landing: four a gun fell too easily at Tripoli, and its six have 24 each (section 8 of the battery guide has the figures).
 * **The check knows only where the guns bear**, not how hard they hit, nor ships in the port or men in boats. Fight the port before you call it done.
 
 **Tripoli has six** (mole, English Fort, castle, both ends of the reef, the great shoal), all but the English Fort built up and that on its bluff: eight guns in each straight one and six in each bastion, three to a side, with 24 hands (the owner's). A frigate's cheapest way in costs her 2.3 turns and a brig 2.1, so the check still calls it
 amiss: its narrowest deep water is too wide for more, and a seventh battery in the middle of the reef changed nothing. A gunboat can slip in over the reef untouched, and that's left so on purpose (the owner's choice; `left` in its `PORTS` entry, which the check lets pass): one clever way in, for the smallest, is worth having.
 
 * **Height and reach go together.** At Tripoli either alone did nothing: with six batteries and a reach of 200 but no height, the two on the reef saw nothing over their own rocks; with height but a reach of 125, a frigate still had a free way in. Raise any battery with rocks about it a level (9), which gives it the longer reach as well.
-* **More guns don't close a gap, they only punish.** `port-check` gives the same turns under fire for four guns as for eight. What they change is the harm done. A frigate lying 70 units off a straight battery lost 5 of her 40 hands in four turns to four guns and 11 to eight; to a bastion, whose two faces don't both bear, 3 to four guns and 5 to six.
-* **After moving a post, or raising one, do all of it again**: `port-check`, the landings by boat, `town-check` for its way out.
+* **More guns don't close a gap, they only punish.** `port-check` gives the same turns under fire for four guns as for eight. What they change is the harm done (section 8 of the battery guide).
+* **After moving a post, or raising one, do all of it again**: `port-check`, a boat landed by it, `town-check` for its way out.
 
 ---
 
@@ -186,7 +185,7 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 * **Try it with more and fewer guns than you made it for** (`&guns=4`, `&guns=10` on the bench). Ten guns stood through the castle's wall, which nobody would have seen in the campaign but anyone could have had in a custom battle.
 * **What grows on a bluff grows through a fort** unless it's told of it (`works` in `paintBluff`). The same goes for anything newly strewn on the ground.
 * **A cliff needs one unbroken foot**, and falls away behind. Flat round tops were turned down, and so was a face worked out piece by piece, which jumped along its foot.
-* **A way out can be sound and still too long.** `town-check` proves the path, not that anyone gets to the end of it: blow the battery up and count them.
+* **A way out can be sound and still too long.** `town-check` proves the path, not that there's time to run it. Tripoli's others are short enough for all to get clear; the castle's people have its whole yard to cross, and about 1 in 5 don't. Bring the way out down close by the battery.
 
 **In the town**
 
@@ -234,13 +233,8 @@ Nothing here is hard, but none of it will tell you it's missing:
 | `node lab/same-battle.mjs` | Battles elsewhere are bit for bit what they were: the same four lines before and after |
 | `node lab/snap.cjs "town.html?at=x,y,2;..." <file.png> 1980` | Close pictures of any places on the plate, to look at and to show the owner |
 
-**By a trial battle, headless, for each battery** (there's no script for these in the repository yet; section 7 has what one needs):
-
-| | Check |
-| --- | --- |
-| B1 | Men sent by boat from a ship close by can take it, more often than not, with about 1.7 times its hands; and not with fewer than it has |
-| B2 | Ordered blown up, it goes in the third turn, and at least four in five of its people live |
-| B3 | A frigate lying before it is hurt in earnest, and not beaten in a turn or two |
+**No trial battles against each battery.** How hard one hits, how many men it takes to storm it, and who lives when it's blown up are much the same wherever it stands: the battery guide has the figures (its section 8), and fighting them over again for each port
+says nothing of the port (the owner's point). What the *place* decides is all in the checks above, but for one thing none of them looks at: **that a boat can land by every battery**. Send one from a ship close by to each, once, and see her men get ashore.
 
 **By eye**, with V1 to V13 of the map guide:
 

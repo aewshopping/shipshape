@@ -264,7 +264,10 @@ offered as; for other builds write a short harness on the same lines. Against an
   side takes it too, timber goes in 3 turns or 1 and stone in about 36 or 20. In those trials stone stopped 73–82% of what struck it and timber 32–50%.
 * **On high ground** (4 guns, one frigate, AI against AI on an open desert shore, 30 battles each): she's lost 20 times on low ground, 17 elevated and 19 high, so height alone, with no rocks about, tells little: she's across
   the extra reach in a turn or two. What it's for is a shore with rocks: of the lines of fire a rock hides from low guns, three in four are open from elevated ground and five in six from high.
-* **Blown up by order**, it goes in the third turn, with 99% of its people alive.
+* **Stormed by boat** from a frigate close by, with no bombardment first (the English Fort at Tripoli, 20 tries each): 20 men took 4 guns and 16 hands 13 times, and 28 men 18 times; 8 guns and 32 hands never and 8 times; 10 guns and 44 hands
+  fell to 28 men twice. With 24 hands, 40 men took each of Tripoli's six 3 or 4 times in 4, in 8 to 12 turns.
+* **What its guns do** to a frigate of 40 hands lying 70 units off, in four turns: a straight one kills 5 with four guns and 11 with eight; a bastion, whose two faces don't both bear, 3 with four and 5 with six.
+* **Blown up by order**, it goes in the third turn, with 99% of its people alive on open ground (fewer if they've a fort's yard to cross).
 * **The bastion's blind ground** (a still sloop dead ahead of 4 guns): end on, no shots at 60 units or nearer; side on, her two ends are fired at, and 0–13% hit at 25 to 40 units, about half at 60. By 10° off the point one side nearly always has her.
 
 ---
