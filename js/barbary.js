@@ -13,6 +13,8 @@ export const STYLES = {
 export const OF = { lane: 'desert', yard: 'beach', tiles: 'fern', leaves: 'date', hedge: 'maquis', soil: 'earth', beds: 'meadow', pool: 'shoal', timber: 'wood', sacks: 'canvas', bales: 'straw', rock: 'oldrock' };
 const OUT = { d: -Infinity, along: 0 };
 const none = { h: 0, m: null };
+const SQ_OPEN = 4;              // units a side of the squares its empty surroundings are marked by...
+const STRAYS = { castle: 15, walls: 10, quay: 0.1 }; // ...and how far beyond its castle, its walls and its quays anything of it may stand: a bastion and the boulders by it, a tower or a gate, nothing
 const STREET = 2.7;             // units each side of its middle that a main street is broad
 const box = (u, v, a, b, w, h) => Math.min(u - a, a + w - u, v - b, b + h - v);
 const ball = (d, r, squat = 1) => Math.sqrt(Math.max(0, r * r - d * d)) * squat;
@@ -174,11 +176,21 @@ export function townOf(plan) {
     return Math.abs(u) < 7 && v > -5.6 && v < 2.4 && (v > 1.5 || v < -3.4) ? { h: 0, m: 'lane', tone: 4 } : null; // (trodden ground before it and behind)
   };
 
+  // The water and beach about it with nothing of it anywhere near, marked once, a square of `SQ_OPEN` units at a time: most points asked about lie there, and needn't be measured against all of it.
+  const about = boxOf([...WALLS, ...CASTLE, ...MOLE, ...plan.quays.flat(), ...SEAWALL], 12), across = Math.ceil((about.x1 - about.x0) / SQ_OPEN), RINGS = [[WALLS, STRAYS.walls], [CASTLE, STRAYS.castle], ...[MOLE, SEAWALL, ...plan.quays].map((ring) => [ring, STRAYS.quay])];
+  const OPEN = Uint8Array.from({ length: across * Math.ceil((about.y1 - about.y0) / SQ_OPEN) }, (_, k) => {
+    const x = about.x0 + ((k % across) + 0.5) * SQ_OPEN, y = about.y0 + (Math.floor(k / across) + 0.5) * SQ_OPEN;
+    return RINGS.every(([ring, strays]) => inRing(ring, x, y).d < -(strays + SQ_OPEN * 0.71)) ? 1 : 0;
+  });
+  /** Whether a point is known to have nothing of the town near it. */
+  const open = (x, y) => inBox(about, x, y) && OPEN[Math.floor((y - about.y0) / SQ_OPEN) * across + Math.floor((x - about.x0) / SQ_OPEN)] === 1;
+
   /** What stands at a point of the world: `{ h, m, tone, r, k, look }`, how high, of what, how pale, its ramp if it has one of its own, which house it is, and what its walls show. */
   const standing = (x, y) => {
+    if (open(x, y)) return none;
     const mole = inBox(NEAR_MOLE, x, y) ? inRing(MOLE, x, y) : OUT;
-    const quay = quayAt(x, y), open = () => onQuay(quay, x, y) ?? none;
-    if (mole.d > 0) return mole.d < 1.2 && quay.d > 1.2 ? open() : onMole(mole.d, x, y);
+    const quay = quayAt(x, y), onIt = () => onQuay(quay, x, y) ?? none;
+    if (mole.d > 0) return mole.d < 1.2 && quay.d > 1.2 ? onIt() : onMole(mole.d, x, y);
     if (inBox(NEAR_CASTLE, x, y)) {
       const keep = inRing(CASTLE, x, y), e = bastionAt(x, y);
       if (e > 0) return e < 0.9 ? wallTop(10.6, e, x * 0.8 + y * 0.8, 'castle') : { h: 9.9, m: 'castle', tone: (e > 3 && e < 3.2) || (e < 3 && joint(x * 0.8 + y * 0.6 + 900, y * 0.8 - x * 0.6 + 900, 2.6, 1.6)) ? 3 : 4 };
@@ -187,14 +199,14 @@ export function townOf(plan) {
       if (out > -2) return foot(out, 'castle', 4.6, 2);
       if (out > -5 && x > KX - 2) { const h = boulder(x, y, 0.8 + (out + 2) * 0.13); if (h > 0) return { h, m: 'rock', tone: 3, slope: true }; }
     }
-    if (!inBox(NEAR_TOWN, x, y)) return open();
+    if (!inBox(NEAR_TOWN, x, y)) return onIt();
     for (const G of GATES) if (Math.abs(x - G.x) < 9 && Math.abs(y - G.y) < 9) {
       const g = atGate((x - G.x) * G.s - (y - G.y) * G.c, (x - G.x) * G.c + (y - G.y) * G.s, x);
       if (g) return g;
     }
     const town = inRing(WALLS, x, y), tower = towerAt(x, y);
     if (tower.d > 0) return wallTop(7.8, tower.d, tower.turn, 'wall');
-    if (town.d <= 0) { const out = Math.max(town.d, tower.d); return out > -1.2 ? foot(out, 'wall', 2.6, 1.2) : open(); }
+    if (town.d <= 0) { const out = Math.max(town.d, tower.d); return out > -1.2 ? foot(out, 'wall', 2.6, 1.2) : onIt(); }
     if (town.d < 3) return wallTop(5.8, town.d, town.along, 'wall');
     if (town.d < 5.5) return { h: 0, m: 'lane', tone: 3 };
     for (const [k, M] of MOSQUES.entries()) {
@@ -287,5 +299,5 @@ export function townOf(plan) {
   /** Whether a point is the castle's own ground: a fort built against it stops at its wall. */
   const keeps = (x, y) => inBox(NEAR_CASTLE, x, y) && (inRing(CASTLE, x, y).d > 0 || bastionAt(x, y) > 0);
 
-  return { standing, planted, style, lamps, keeps, box: boxOf([...WALLS, ...CASTLE, ...MOLE, ...plan.quays.flat(), ...SEAWALL], 12) };
+  return { standing, open, planted, style, lamps, keeps, box: about };
 }

@@ -191,6 +191,8 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 
 * **A wall's face painted a row of pixels short shows the sea behind it.** Easy to miss, as it's mostly sand that shows; the owner found it.
 * **The painter is slow by default.** Measuring every pixel against a castle and mole nowhere near it took 16 to 18 s; asking only of what's near (`inBox`) took 4, to the same picture. The people and quays since have put some back. Time it whenever you add a kind of thing, and compare the pictures pixel for pixel when you speed it up.
+* **It isn't only the painter that asks about the town.** Every point of surf along the coast, a third of a million of them, asks whether the town hides it, and that asks what stands at 48 points down the screen. Adding the forts' walls to that question doubled the
+  time before *anything* of the map was seen, to 20 s on a desktop, with the page frozen for half of it; the owner took it for a map that wouldn't load. Ask first whether a point is anywhere near (`open` in `barbary.js`, `skirts` in `bluffs.js`), and time from opening the page to seeing the ground, not only the town.
 * **Whole pictures of a town don't fit in a phone.** It was 32 MB until each pixel's colour was kept as a number.
 * **People need somewhere to be going.** Scattered evenly they look lost, and sent to a gate across the town they wander off down the lanes: `#haunt` offers only what's near enough to walk to.
 * **A gap of beach between two built things reads as a mistake.** Look at the whole waterfront from far out as well as each part of it close up.

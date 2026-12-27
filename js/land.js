@@ -652,20 +652,23 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     p.hid = 0;
     SURF.steps.forEach((d, k) => { const x = p.x + p.nx * d, y = p.y + p.ny * d; if (!breaks(x, y) || !wetAt(x + 1 / U, y)) p.hid |= 1 << k; });
     if (p.hid !== SURF.all && shown++ % 3 === 0) coast.push(p); // (a dash every half unit is enough of a line)
+    await pace();
   }
   await pace();
   // The line each class of ship takes the ground on, for the captain plotting her course (`drawSoundings`).
   const soundings = new Map([DRAUGHT.shallow, DRAUGHT.middling, DRAUGHT.deep].map((d) => [d, contours(ch, -d)]));
   await pace();
-  const breakers = trace(ch, -0.11).filter((p) => clear(p) && breaks(p.x, p.y) && wetAt(p.x - p.nx / U, p.y - p.ny / U));
-  await pace();
-  const ripples = [];
-  grid(2.2, seeds.ripples, (gx, gy, r) => { const x = Math.fround(gx), y = Math.fround(gy), h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4 && [-3, -2, -1, 0, 1, 2, 3].every((d) => clear({ x: x + d / U, y }))) ripples.push({ x, y, r }); });
+  const breakers = [];
+  for (const p of trace(ch, -0.11)) { if (clear(p) && breaks(p.x, p.y) && wetAt(p.x - p.nx / U, p.y - p.ny / U)) breakers.push(p); await pace(); }
+  const maybe = [], ripples = [];
+  grid(2.2, seeds.ripples, (gx, gy, r) => { const x = Math.fround(gx), y = Math.fround(gy), h = ch.at(x, y); if (h < -0.03 && h > -0.24 && r > 0.4) maybe.push({ x, y, r }); });
+  for (const p of maybe) { if ([-3, -2, -1, 0, 1, 2, 3].every((d) => clear({ x: p.x + d / U, y: p.y }))) ripples.push(p); await pace(); }
   const foamRings = [];
   for (const rk of rocks) for (let k = 0, n = Math.ceil(rk.r * 6 * U); k < n; k++) {
     const a = (k / n) * Math.PI * 2;
     const pt = { x: Math.fround(rk.x + Math.cos(a) * (rk.r * 0.95 + 0.5)), y: Math.fround(rk.y + Math.sin(a) * (rk.r * 0.75 + 0.5)), n: hash(k, Math.round(rk.x), 9) };
     if (wetAt(pt.x, pt.y)) foamRings.push(pt); // (only the part of the ring that lies on water)
+    await pace();
   }
   // (None within a few units of the edge of what's painted of a mainland, where what stands beyond isn't known.)
   const inside = survey.recipe.coast ? (p) => p.x > B.minX + 4 && p.x < B.maxX - 4 && p.y > B.minY + 4 && p.y < B.maxY - 4 : () => true;

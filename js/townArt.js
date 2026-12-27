@@ -25,7 +25,7 @@ const ROUND = new Set(['dome', 'tiles', 'shed', 'sacks', 'leaves', 'rock', 'hedg
 
 const BARE = { h: 0, m: null };
 /** Whether a point is a fort's, or right by its foot, where the town keeps off, all but the castle's own walls (`keeps`), and the quay its ramp comes down to. */
-const kept = (clear, keeps, x, y) => clear.some((p) => (p.causeway ? p.under(x, y) > -0.8 : p.rise(x, y) || p.face(x, y).d > -4.2)) && !keeps(x, y);
+const kept = (clear, keeps, x, y) => clear.some((p) => (p.causeway ? p.under(x, y) > -0.8 : p.rise(x, y) || p.skirts(x, y))) && !keeps(x, y);
 
 /** Where a town's picture lies in its land's frame (`x`, `y`, its corner), on whole pixels of art, and its size in them (`W`, `H`). */
 export function frameOf(box) {
@@ -167,8 +167,8 @@ export class TownPicture {
   #numbers;
 
   constructor(plan, clear) {
-    const { standing, lamps, box, keeps } = townOf(plan);
-    Object.assign(this, { plan, clear, lamps, standing: (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), ...frameOf(box) });
+    const { standing, open, lamps, box, keeps } = townOf(plan);
+    Object.assign(this, { plan, clear, lamps, open, standing: (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), ...frameOf(box) });
     Object.assign(this, { cols: Math.ceil(this.W / SQUARE), wide: Math.ceil(this.W / CELL), deep: Math.ceil(this.H / CELL), rows: Math.ceil(this.H / SQUARE), squares: [], table: [] });
     this.walk = new Uint8Array(this.wide * this.deep);
     this.box = { x0: this.x, y0: this.y, x1: this.x + this.W / U, y1: this.y + this.H / U };
@@ -240,6 +240,7 @@ export class TownPicture {
   /** Whether its picture hides a point: something stands there, or its roof is drawn up over it. Worked out from the plan, so before it's painted. */
   hides(x, y) {
     if (!inBox(this.box, x, y)) return false;
+    if ([0, 1, 2, 3].every((k) => this.open(x, y + (DOWN / U / 3) * k))) return false; // (none of it anywhere down the screen from here)
     for (let t = 0; t < DOWN; t++) { const p = this.standing(x, y + t / U); if (p.m && (!t || p.h * ISO * U >= t - 1)) return true; }
     return false;
   }

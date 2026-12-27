@@ -24,6 +24,7 @@ const ease = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 -
 /** Noise along a line, smooth, -1 to 1. */
 export const wave = (s, seed) => { const i = Math.floor(s), f = ease(s - i); return (hash(i, seed, 41) * (1 - f) + hash(i + 1, seed, 41) * f) * 2 - 1; };
 const GRID = 2;     // units between the points a bluff's ground is worked out at
+const SKIRT = 4.2; // units about a fort's walls that a town keeps clear of
 const RUBBLE = 1.4; // units beyond a platform's walls that boulders are tipped about their foot
 const FULL = 14;    // units behind its edge that it stands at its full height, before it begins to fall away
 
@@ -127,6 +128,7 @@ export class Plinth {
     this.lanterns = [off(-1.4, F.gate + 1), off(-1.4, -F.gate - 1), ...(this.landing ? [[this.landing[0] + 2.4, this.landing[1] - 1.6]] : [])].map(([a, b]) => ({ x: a, y: b }));
     this.fort = boxOf(this.ring);
     this.box = boxOf([...this.ring, foot, ...(this.causeway ?? [])], F.head);
+    this.skirt = boxOf(this.ring, SKIRT);
     this.near = boxOf([...this.ring, foot, ...(this.causeway ?? [])], F.head + RAISED.footing * 2);
   }
 
@@ -179,6 +181,9 @@ export class Plinth {
 
   /** Whether a point is on the fort itself. */
   holds(x, y) { return inBox(this.fort, x, y) && this.within(x, y).d > 0; }
+
+  /** Whether a point is within `SKIRT` of its walls, or inside them. (Asked for every point of a town, nearly all of them nowhere near it, so its box is asked first.) */
+  skirts(x, y) { return inBox(this.skirt, x, y) && inRing(this.ring, x, y).d > -SKIRT; }
 
   /** How far within its edge a point lies (`d`, below 0 outside), the way out from there (`nx`, `ny`), and how wide its wall is seen there (`wide`): `RAISED.footing` on the south, a third of that on the north. */
   face(x, y) {
