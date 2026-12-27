@@ -4,7 +4,7 @@
 //
 // The sun stands in the upper left, as it does over a battle, so everything is lit there and shaded to the lower right. It's always day here.
 
-import { ACROSS, DOWN, LAST, MARCH, MARCHES, PLACES, ROCK, TILES, WAYS, curveOf } from './campaign.js';
+import { ACROSS, DOWN, LAST, MARCH, MARCHES, PLACES, TILES, WAYS, beyond, curveOf } from './campaign.js';
 import { HULLS } from './config.js';
 import { DAY, SHADE, word } from './palette.js';
 import { canvasOf, hash, retire } from './pixels.js';
@@ -492,8 +492,8 @@ const SIGHTS = {
 };
 /** Where each sight is, all on tiles of land but Venice: `[kind, x, y]`, a city's style and size, and `port`, the way its harbour lies, if it has one. */
 const SEEN = [
-  // The ports a voyage calls at.
-  ['porte', 55, 9, { port: 's' }], ['malta', 36, 18, { port: 's' }], ['toulon', 25, 5, { port: 's' }], ['rock', 9, 17, { port: 's' }],
+  // The ports a voyage calls at that are nobody's below: Constantinople, Sevastopol, Malta, Toulon and the Rock.
+  ['porte', 55, 9, { port: 's' }], ['city', 62, 2, { size: 2, port: 's' }], ['malta', 36, 18, { port: 's' }], ['toulon', 25, 5, { port: 's' }], ['rock', 9, 17, { port: 's' }],
   // Spain and Portugal: Lisbon, Oporto, Santiago, Madrid, Valladolid, Saragossa, Seville, Granada, Valencia, Barcelona, Bilbao.
   ['city', 4, 13, { size: 3, port: 'w' }], ['city', 5, 9, { size: 1 }], ['city', 5, 6, { size: 1 }], ['city', 11, 10, { size: 3 }], ['city', 9, 8, { size: 1 }], ['city', 14, 8, { size: 1 }],
   ['city', 8, 15, { size: 2 }], ['city', 12, 16, { size: 1 }], ['city', 16, 12, { size: 1, port: 'e' }], ['city', 18, 9, { size: 2, port: 's' }], ['city', 12, 5, { size: 1 }],
@@ -875,19 +875,19 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
     }
   }
 
-  // The ways: gold for those open to him now, his own track in blue, white for all he might yet come to, and nothing where he can't.
-  const { ahead, ways } = campaign;
+  // The ways: gold for those open to him now, those he's sailed in blue, white for the rest, and nothing where no way's open yet.
+  const { ways } = campaign;
   for (const way of WAYS) {
     const mine = campaign.sailed(way), open = ways.includes(way), track = TRACKS.get(way);
-    if (!mine && !(ahead.has(way.from) && (campaign.opens(way) || way.from === ROCK))) continue;
-    const picked = open && way.to === chosen, size = open ? 3 : 2, step = open ? 8 : 9;
-    const flow = picked ? (time * 14) % step : 0;
+    if (!campaign.opens(way)) continue;
+    const picked = open && beyond(way, campaign.at) === chosen, size = 3, step = open ? 7 : 9;
+    const flow = !picked ? 0 : way.from === campaign.at ? (time * 14) % step : step - (time * 14) % step;
     for (let s = 11 + flow; s < track.length - 9; s += step) {
       const [x, y] = along(track, s).map(Math.round);
       if (!seen(x, y, 4)) continue;
-      g.fillStyle = open ? DAY.ink[0] : DAY.sea[1];
+      g.fillStyle = open ? DAY.ink[0] : DAY.sea[0];
       g.fillRect(x - 1, y, size, size);
-      g.fillStyle = mine ? DAY.blue[4] : picked ? DAY.gold[3] : open ? DAY.gold[2] : DAY.sea[5];
+      g.fillStyle = picked ? DAY.gold[3] : open ? DAY.gold[2] : mine ? DAY.blue[1] : DAY.canvas[3];
       g.fillRect(x - 1, y - 1, size, size);
     }
   }
@@ -899,15 +899,14 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
     if (!seen(x, y)) continue;
     const won = campaign.log.includes(key);
     if (key === 'nile') continue; // (nowhere he may go)
+    if (next.includes(key) && key === chosen) disc(g, x, y, 10, DAY.canvas[3], DAY.ink[0]); // (a white ring round the one he's bound for)
     if (won) {
       disc(g, x, y, 4, DAY.blue[2], DAY.ink[0]);
       if (key !== campaign.at) flagAt(g, x, y, 'blue', time);
     } else if (next.includes(key)) {
-      if (key === chosen) disc(g, x, y, 10, DAY.canvas[3], DAY.ink[0]); // (a white ring round the one he's bound for)
       disc(g, x, y, key === chosen ? 7 : 6 + Math.round(Math.sin(time * 4) * 0.5 + 0.5), DAY.gold[2], DAY.ink[0]);
       disc(g, x, y, 2, DAY.gold[3], DAY.gold[1]);
-    } else if (ahead.has(key)) disc(g, x, y, place.port ? 5 : 4, DAY.canvas[2], DAY.ink[1]);
-    else disc(g, x, y, 3, DAY.sea[2], DAY.sea[1]);
+    } else disc(g, x, y, place.port ? 5 : 4, DAY.canvas[2], DAY.ink[1]);
     if (key === LAST && !won) flagAt(g, x + 16, y - 26, 'red', time); // (over the arsenal)
   }
 
@@ -936,8 +935,9 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
   let [x, y] = spotOf(campaign.at), east = false;
   if (sailing?.way) {
     const track = TRACKS.get(sailing.way);
-    [x, y] = along(track, sailing.s);
-    const [u] = along(track, sailing.s + 14), [v] = along(track, sailing.s - 14);
+    const on = sailing.way.from === campaign.at ? 1 : -1, s = on > 0 ? sailing.s : track.length - sailing.s; // (either way along it)
+    [x, y] = along(track, s);
+    const [u] = along(track, s + 14 * on), [v] = along(track, s - 14 * on);
     east = u > v;
   }
   drawShip(g, campaign.fleet.every((s) => HULLS[s.hull].open) ? ships.boat : ships.player, x, y + 2, time, east, !!sailing?.way);

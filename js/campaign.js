@@ -32,22 +32,22 @@ export const TILES = [
   '.....ohpppppppphhhhpl........l....ohMpo....lhMhhhMMhhpo......fhhf..',
   '.....ophppppppphphh................ohhpo...lhhMhhMhhppoo.ohhfhhfhhf',
   '.....ophppppppphhl..........lo.......VMhpo.lMhMho....o...ohhfhhhhMh',
-  '.....ofpppppphppo.....l.....oh........Mo.o..hMhpo..a...ahhhfhhhhMMh',
-  '....ohpppppphppho...lh......ho........Mo...lhMhho....ahhhhhpphhhhhh',
-  '....oppppppphpphl.l....................o.....hMha....ahhpphhpppphhh',
-  '.....ophphhhhppo......................o.....l.hhha...ohhhppphhppphh',
+  '.....ofpppppphppo.....l.....oh........Mo.o..hMhpo..a....ahhfhhhhMMh',
+  '....ohpppppphppho...lh......ho........Mo...lhMhho.....ahhhhpphhhhhh',
+  '....oppppppphpphl..l...................o.....hMha....ahhpphhpppphhh',
+  '.....ophphhhhppo............................l.hhha...ohhhppphhppphh',
   '.....ohppphhhhho..................ohhV........lhha.a..ahhhphhhpphhh',
-  '.....oohhhMMhl...............d.....oho........lhl...a.ahhhhphhhhMMh',
+  '.....oohhhMMhl.....................oho........lhl.....ahhhhphhhhMMh',
   '........oGo........dhdddhddhddhd.....o.........l.......ahl..MMho.oh',
   '.................hhMhhMhhMhhhhd.....l.................a...........h',
-  '........dh.....dhMMhMMMhhMMhhhdd.................lMhl.........oh..h',
+  '........dh.....dhMMhMMMhhMMhhhdd................lMhl..........oh..h',
   '........dhhhMMMhhhMMMhhhhddddddd.............................oMo..h',
   '.......dhhMMMhhMMMhhddddhdddddd..................................lM',
   '......dhhMMhMMMhddddddhhdddddddd.................................lh',
   '.....dhMMhMMhhddddddddhhddddddddd................................oh',
-  '....dhhhMhhdddddddddddhhdddddddddhddd........dhhd...............ohh',
-  '....dhhhhddddddddddddddhhdddddddddhddd......dhhdddd.............dhd',
-  '...ddhhdddddddddddhhhdddddddddddddddhddd....ddddhdddddd.dmrmrmdddhd',
+  '....dhhhMhhdddddddddddhhdddddddddhddd.........hhd...............ohh',
+  '....dhhhhddddddddddddddhhdddddddddhddd......ddhdddd.............dhd',
+  '...ddhhdddddddddddhhhdddddddddddddddhdddddd.ddddhdddddd.dmrmrmdddhd',
   '...ddddddddddddhhddddddddddddhhddddddddddd.dddddddhddddddmrrrmddhhd',
   '...ddddddddhhddddddddddddddddddhhddddddddddddddddddddddddddrddddhhd',
 ];
@@ -66,32 +66,37 @@ const CLIME = Object.fromEntries(Object.entries({ l: 'Limestone', a: 'Aegean', o
 const ships = (...list) => list.map(([hull, name, changes]) => ({ ...fit(designOf(hull, changes)), name }));
 
 /**
- * The places: where each lies (`at`, a tile of sea), its `name`, how many battles deep it is (`leg`), the French there (`enemy`: none at the Rock but the Armament, when it comes) and the
+ * The places: where each lies (`at`, a tile of sea), its `name`, the French there (`enemy`: none at the Rock but the Armament, when it comes) and the
  * `neutral` ships to be had, the hands who `join` him there once it's won (`from`: who they are), and what else is settled about a
  * battle there: `night`, `wind`, or choices of its map (`make`) the tiles can't say. `port` is a famous one, with a picture of its own.
  */
 export const PLACES = {
-  cyprus: { name: 'Cyprus', at: [62, 21], leg: 0 },
-  nile: { name: 'Mouths of the Nile', at: [59, 25], leg: 0 }, // (the Armament's anchorage: he's in no state to call)
-  lycia: { name: 'Lycian Shore', at: [57, 18], leg: 1, enemy: ships(['rowboat', 'Puce', { crew: 2 }]), neutral: ships(['whaler', 'Groene Leeuw'], ['trawler', 'Zeester']) },
-  crete: { name: 'Cretan Shore', at: [51, 20], leg: 1, enemy: ships(['rowboat', 'Moustique', { crew: 2 }]), neutral: ships(['trawler', 'Haring'], ['trawler', 'Zeehond'], ['fluyt', 'Drie Gezusters']) },
-  porte: { name: 'Sublime Porte', at: [55, 10], leg: 2, port: true, enemy: ships(['sloop', 'Hirondelle']), neutral: ships(['fluyt', 'Oranjeboom']), join: 12, from: 'Turks', make: { shoals: 0 } },
-  cyclades: { name: 'The Cyclades', at: [51, 16], leg: 2, enemy: ships(['gunboat', 'Guêpe']), neutral: ships(['fluyt', 'Windhond'], ['trawler', 'Meermin']) },
-  cyrene: { name: 'Cyrenaica', at: [47, 23], leg: 2, enemy: ships(['sloop', 'Alouette']), neutral: ships(['whaler', 'Jonas']) },
-  ionian: { name: 'Ionian Isles', at: [43, 14], leg: 3, enemy: ships(['brig', 'Hasard']), neutral: ships(['trawler', 'Kabeljauw']) },
-  sirte: { name: 'Gulf of Sirte', at: [41, 26], leg: 3, enemy: ships(['sloop', 'Mouette'], ['gunboat', 'Frelon']), neutral: ships(['fluyt', 'Koopvaarder']), make: { shoals: 3 } },
-  malta: { name: 'Malta', at: [37, 19], leg: 4, port: true, enemy: ships(['frigate', 'Carthage'], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']), join: 20, from: 'Maltese' },
-  amalfi: { name: 'Amalfi Shore', at: [35, 11], leg: 5, enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['gunboat', 'Puceron']), neutral: ships(['fluyt', 'Goudvink']) },
-  bon: { name: 'Cape Bon', at: [32, 17], leg: 5, enemy: ships(['galley', 'Sirène'], ['brig', 'Bécasse'], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']) },
-  catalan: { name: 'Catalan Shore', at: [19, 9], leg: 6, enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi']), neutral: ships(['fluyt', 'Gouden Leeuw']), wind: true },
-  balearics: { name: 'Balearic Isles', at: [21, 13], leg: 6, enemy: ships(['frigate', 'Sensible'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), neutral: ships(['trawler', 'Zeemeeuw']), night: true },
-  barbary: { name: 'Barbary Shore', at: [22, 16], leg: 6, enemy: ships(['frigate', 'Alceste'], ['galley', 'Hydre']), neutral: ships(['fluyt', 'Zwarte Ruiter']), wind: true },
-  gibraltar: { name: 'Gibraltar', at: [10, 18], leg: 7, port: true, join: 30, from: 'the garrison' },
-  toulon: { name: 'Toulon', at: [25, 6], leg: 8, port: true,
+  cyprus: { name: 'Cyprus', at: [60, 20] },
+  nile: { name: 'The Nile', at: [59, 25] }, // (the Armament's anchorage: he's in no state to call)
+  lycia: { name: 'Lycian Shore', at: [57, 19], enemy: ships(['rowboat', 'Puce', { crew: 2 }]), neutral: ships(['whaler', 'Groene Leeuw'], ['trawler', 'Zeester']) },
+  crete: { name: 'Cretan Shore', at: [52, 20], enemy: ships(['rowboat', 'Moustique', { crew: 2 }]), neutral: ships(['trawler', 'Haring'], ['trawler', 'Zeehond'], ['fluyt', 'Drie Gezusters']) },
+  cyclades: { name: 'The Cyclades', at: [52, 16], enemy: ships(['gunboat', 'Guêpe']), neutral: ships(['fluyt', 'Windhond'], ['trawler', 'Meermin']) },
+  porte: { name: 'Sublime Porte', at: [56, 10], port: true, enemy: ships(['sloop', 'Hirondelle']), neutral: ships(['fluyt', 'Oranjeboom']), join: 12, from: 'Turks', make: { shoals: 0 } },
+  sevastopol: { name: 'Sevastopol', at: [61, 3], port: true, enemy: ships(['frigate', 'Sérieuse', { crew: 22 }], ['gunboat', 'Bourrasque']), neutral: ships(['fluyt', 'Zeepaard']), join: 25, from: 'Russians' },
+  cyrene: { name: 'Cyrenaica', at: [46, 23], enemy: ships(['sloop', 'Alouette']), neutral: ships(['whaler', 'Jonas']) },
+  ionian: { name: 'Ionian Isles', at: [42, 16], enemy: ships(['brig', 'Hasard']), neutral: ships(['trawler', 'Kabeljauw']) },
+  venice: { name: 'Venice', at: [34, 2], port: true, enemy: ships(['galley', 'Bucentaure'], ['gunboat', 'Rialto']), neutral: ships(['fluyt', 'Halve Maen']), join: 15, from: 'Venetians' },
+  sirte: { name: 'Gulf of Sirte', at: [41, 25], enemy: ships(['sloop', 'Mouette'], ['gunboat', 'Frelon']), neutral: ships(['fluyt', 'Koopvaarder']), make: { shoals: 3 } },
+  tripoli: { name: 'Tripoli', at: [36, 23], port: true, enemy: ships(['gunboat', 'Scorpion'], ['gunboat', 'Vipère']), neutral: ships(['trawler', 'Garnaal']), join: 15, from: 'corsairs' },
+  malta: { name: 'Malta', at: [38, 20], port: true, enemy: ships(['frigate', 'Carthage'], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']), join: 20, from: 'Maltese' },
+  naples: { name: 'Naples', at: [36, 10], port: true, enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['gunboat', 'Puceron']), neutral: ships(['fluyt', 'Goudvink']) },
+  bon: { name: 'Cape Bon', at: [32, 18], enemy: ships(['galley', 'Sirène'], ['brig', 'Bécasse'], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west } },
+  genoa: { name: 'Genoa', at: [29, 4], port: true, enemy: ships(['brig', 'Ligurie'], ['bomb', 'Foudre']), neutral: ships(['fluyt', 'Zilveren Maan']), join: 15, from: 'Genoese' },
+  barcelona: { name: 'Barcelona', at: [19, 9], port: true, enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi']), neutral: ships(['fluyt', 'Gouden Leeuw']), join: 15, from: 'Catalans', wind: true },
+  balearics: { name: 'Balearic Isles', at: [23, 13], enemy: ships(['frigate', 'Sensible'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), neutral: ships(['trawler', 'Zeemeeuw']), night: true },
+  barbary: { name: 'Barbary Shore', at: [22, 16], enemy: ships(['frigate', 'Alceste'], ['galley', 'Hydre']), neutral: ships(['fluyt', 'Zwarte Ruiter']), wind: true },
+  gibraltar: { name: 'Gibraltar', at: [10, 18], port: true, join: 30, from: 'of the garrison' },
+  lisbon: { name: 'Lisbon', at: [3, 13], port: true, enemy: ships(['frigate', 'Minerve'], ['sloop', 'Cigale']), neutral: ships(['whaler', 'Potvis']), join: 25, from: 'Portuguese' },
+  toulon: { name: 'Toulon', at: [25, 6], port: true,
     enemy: ships(['line', 'Tonnant'], ['frigate', 'Junon'], ['bastion', 'Grosse Tour'], ['battery', 'Fort Lamalgue'], ['bomb', 'Volcan']) },
 };
 /** A place as it's spoken of: "Malta", "the Gulf of Sirte". */
-export const called = (place) => PLACES[place].name.replace(/^(The )?(?=.*(Shore|Mouths|Porte|Cyclades|Isles|Gulf))/, 'the ');
+export const called = (place) => PLACES[place].name.replace(/^(The )?(?=.*(Shore|Nile|Porte|Cyclades|Isles|Gulf))/, 'the ');
 
 export const START = 'cyprus';
 /** Where the Armament is bound, and where Nelson lies, the last place of all. */
@@ -99,40 +104,56 @@ export const ROCK = 'gibraltar';
 export const LAST = 'toulon';
 
 /**
- * The ways between them, each `[from, to, ...the tiles of sea it bends through]`: westward to the Rock, and back to Toulon. Those `AFTER` it's
- * beaten are open only then: he needn't go by the Rock with nothing coming there.
+ * The ways between them, each `[from, to, ...the tiles of sea it bends at]`, set down from east to west but sailed either way: as straight as the land lets them be, so it's
+ * plain what they join. Seven turns is the shortest road to the Rock. Everything off that road (the Sublime Porte and Sevastopol beyond it, Venice,
+ * Tripoli, Genoa and Barcelona, Lisbon) is something to be had for the turns it costs. Those `AFTER` the Armament's beaten are open only then.
  */
 const AFTER = [
-  ['amalfi', 'toulon', [32, 9.6], [30.2, 9], [27, 8.6]],
-  ['catalan', 'toulon', [21, 9.4], [24, 8.4]],
-  ['balearics', 'toulon', [23.6, 12.6], [24.6, 10.4], [24.8, 8]],
-  ['barbary', 'toulon', [24.4, 14.4], [24.6, 11], [24.8, 8]],
-  ['gibraltar', 'toulon', [14.8, 18], [19, 15], [22.6, 14], [24.4, 11], [24.6, 8]],
+  ['genoa', 'toulon', [27.5, 5]],
+  ['barcelona', 'toulon', [21, 9]],
+  ['balearics', 'toulon'],
 ];
 export const WAYS = [
-  ['cyprus', 'lycia', [60.2, 21.4], [58.6, 19.6]],
-  ['cyprus', 'crete', [59, 22], [55, 21.2]],
-  ['lycia', 'porte', [55.6, 19.4], [54, 19.8], [52.8, 18.2], [53, 16.5], [52.4, 14.6], [52, 13], [52.2, 11.6], [53.6, 11]],
-  ['lycia', 'cyclades', [55.6, 19.4], [53.8, 19.2], [52, 17.7]],
-  ['crete', 'cyclades', [53.2, 20], [53.4, 18.6], [52, 17.7]],
-  ['crete', 'cyrene', [49, 21.6]],
-  ['porte', 'ionian', [53.4, 11], [52, 11.6], [51.2, 13], [50.1, 14.6], [49.9, 16.4], [48.8, 17.8], [46.8, 18.3], [44.6, 17]],
-  ['cyclades', 'ionian', [50.2, 17.6], [48.4, 18], [46.8, 18.3], [44.6, 17]],
-  ['cyclades', 'sirte', [50.2, 17.6], [48.2, 18.4], [46.4, 20.6], [43, 24]],
-  ['cyrene', 'sirte', [44, 23]],
-  ['ionian', 'malta', [40, 17]],
-  ['sirte', 'malta', [39, 22]],
-  ['malta', 'amalfi', [35, 18.8], [33.4, 17], [33, 14.6], [33.8, 12.4]],
-  ['malta', 'bon', [35, 18.8], [33.6, 18]],
-  ['amalfi', 'catalan', [32, 9.6], [30.2, 9], [26, 9.4]],
-  ['amalfi', 'balearics', [32, 13], [28, 14.2]],
-  ['bon', 'balearics', [31.8, 15.2], [28, 14.8], [24, 14.4]],
-  ['bon', 'barbary', [31.2, 15.6], [29, 15], [25.4, 15.7]],
-  ['catalan', 'gibraltar', [18.8, 11], [18.8, 13.6], [16.6, 15.6], [14.4, 17.6]],
-  ['balearics', 'gibraltar', [18, 15.2], [14.4, 17.6]],
-  ['barbary', 'gibraltar', [17.6, 16.2], [14.4, 17.6]],
+  ['cyprus', 'lycia'],
+  ['cyprus', 'crete'],
+  ['lycia', 'cyclades', [53, 18.9]],
+  ['crete', 'cyclades'],
+  ['crete', 'cyrene'],
+  ['cyclades', 'porte', [52.3, 11.6]],
+  ['porte', 'sevastopol', [56, 8]],
+  ['cyclades', 'ionian', [46.9, 18.2]],
+  ['cyrene', 'ionian'],
+  ['cyrene', 'sirte'],
+  ['ionian', 'venice', [42, 9.3]],
+  ['ionian', 'malta'],
+  ['sirte', 'tripoli'],
+  ['sirte', 'malta'],
+  ['tripoli', 'malta'],
+  ['malta', 'naples', [37.9, 14]],
+  ['malta', 'bon'],
+  ['naples', 'genoa', [32.5, 9.9]],
+  ['naples', 'balearics', [28.6, 13.2]],
+  ['bon', 'balearics', [32, 15.4]],
+  ['bon', 'barbary', [32, 15.4]],
+  ['genoa', 'barcelona', [21.5, 9]],
+  ['barcelona', 'gibraltar', [15.9, 16.4]],
+  ['balearics', 'gibraltar', [14.4, 17]],
+  ['barbary', 'gibraltar', [19.6, 15.6]],
+  ['gibraltar', 'lisbon', [4.5, 17.5]],
   ...AFTER,
 ].map((w) => ({ from: w[0], to: w[1], by: w.slice(2), after: AFTER.includes(w) }));
+/** Where a way leads from `place`: its other end, or null if it doesn't touch there. */
+export const beyond = ({ from, to }, place) => (place === from ? to : place === to ? from : null);
+
+/** Turns it takes to sail from one place to another by the shortest road, `open` saying which ways may be sailed. */
+export function turnsTo(from, to, open = (w) => !w.after) {
+  const far = new Map([[from, 0]]);
+  for (const [k, n] of far) for (const w of WAYS) {
+    const on = open(w) && beyond(w, k);
+    if (on && !far.has(on)) far.set(on, n + 1);
+  }
+  return far.get(to) ?? Infinity;
+}
 
 /** The Armament: every ship of it, wherever it's met. Those he sinks or takes are gone from it for good. */
 export const ARMAMENT = ships(['line', 'Orient'], ['line', 'Franklin'], ['line', 'Guerrier'], ['frigate', 'Diane'], ['frigate', 'Justice'], ['brig', 'Salamine']);
@@ -141,20 +162,24 @@ const ROAD = ['nile', 'crete', 'cyrene', 'sirte', 'malta', 'bon', 'barbary', ROC
 export const MARCH = 2;
 export const COMES = MARCH * (ROAD.length - 1);
 /** The way it goes from each of them: his own, but for the first. */
-export const MARCHES = ROAD.slice(1).map((to, k) => WAYS.find((w) => w.from === ROAD[k] && w.to === to) ?? { from: ROAD[k], to, by: [[55.6, 23]] });
+export const MARCHES = ROAD.slice(1).map((to, k) => WAYS.find((w) => w.from === ROAD[k] && w.to === to) ?? { from: ROAD[k], to, by: [] });
 /** The place it lies at in a turn, or null while it's at sea between two. */
 const calls = (turn) => (turn % MARCH ? null : ROAD[Math.min(turn / MARCH, ROAD.length - 1)]);
 
-/** A way as a line of points in tiles, a smooth curve from place to place through its bends, `n` steps to each. */
-export function curveOf({ from, to, by }, n = 12) {
-  const mid = ([x, y]) => [x + 0.5, y + 0.5];
-  const pts = [PLACES[from].at, ...by, PLACES[to].at].map(mid);
-  const out = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [a, b, c, d] = [pts[i - 1] ?? pts[i], pts[i], pts[i + 1], pts[i + 2] ?? pts[i + 1]];
-    for (let k = 0; k < n; k++) {
+/** How far short of a bend a way begins to turn, in tiles. */
+const TURN = 0.9;
+/** A way as a line of points in tiles, straight from place to place but for its bends, each rounded off in `n` steps. */
+export function curveOf({ from, to, by }, n = 8) {
+  const pts = [PLACES[from].at, ...by, PLACES[to].at].map(([x, y]) => [x + 0.5, y + 0.5]);
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const b = pts[i], short = [pts[i - 1], pts[i + 1]].map((p) => {
+      const t = Math.min(0.5, TURN / Math.hypot(p[0] - b[0], p[1] - b[1]));
+      return [0, 1].map((j) => b[j] + (p[j] - b[j]) * t);
+    });
+    for (let k = 0; k <= n; k++) {
       const t = k / n;
-      out.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)));
+      out.push([0, 1].map((j) => short[0][j] * (1 - t) ** 2 + 2 * b[j] * t * (1 - t) + short[1][j] * t * t));
     }
   }
   out.push(pts.at(-1));
@@ -239,13 +264,13 @@ const BOAT = { ...fit(designOf('rowboat')), name: 'Wren' };
 /**
  * The battle at a place, as the muster page would give it: the same map each time it's fought in the same campaign. `men` is who
  * sails in each of his ships (`Campaign.companies`). If the Armament will be there when he is, it's the Armament he fights, and nobody else has
- * stayed to see it; and at the Rock its batteries come after his ships. `enemy` is empty where there's nobody to fight.
+ * stayed to see it; and at the Rock its batteries come after his ships. `enemy` is empty where there's nobody to fight: at the Rock before that, and anywhere he's been already.
  */
 export function battleAt(place, campaign) {
   const { at, enemy = [], neutral = [], night = false, wind = false, make = {} } = PLACES[place];
-  const met = campaign.meets(place), garrison = place === ROCK && met ? GARRISON : [];
+  const met = campaign.meets(place), garrison = place === ROCK && met ? GARRISON : [], quiet = met || campaign.log.includes(place);
   return {
-    ships: { player: [...campaign.sailing.map((s) => ({ ...s, crew: s.hands })), ...structuredClone(garrison)], enemy: structuredClone(met ? campaign.armament : enemy), neutral: met ? [] : structuredClone(neutral) },
+    ships: { player: [...campaign.sailing.map((s) => ({ ...s, crew: s.hands })), ...structuredClone(garrison)], enemy: structuredClone(met ? campaign.armament : quiet ? [] : enemy), neutral: structuredClone(quiet ? [] : neutral) },
     men: campaign.companies.aboard,
     weather: night ? 'night' : 'day', wind, terrain: MAP,
     maps: { [MAP]: { ...asMade(MAP), ...PLAIN, ...landAbout(at), ...make } },
@@ -259,35 +284,36 @@ const sound = ({ hurt, ...ship }) => ship;
 
 /**
  * A campaign: its `seed`, which every battle's map comes from; the `log`, the places he's come to, the last where he lies now; the `turn`s gone by;
- * `sunk`, the names of the Armament's ships that are gone, `met`, the last turn he fought it, and whether it's `beaten`; his `fleet`, the ships he's taken, each a design with her
+ * `sunk`, the names of the Armament's ships that are gone, `met`, the last turn he fought it, whether it's `beaten`, and whether the Rock is `fallen` to it with him there; his `fleet`, the ships he's taken, each a design with her
  * `name`, the `hands` who'll sail in her next battle (none: she stays out of it) and what's `hurt` in her, if anything is;
  * his `men`, each `{ name, captain, admiral, battles, wounds }` (nothing yet known of one who hasn't fought); and the `news` of the last battle, for the page to tell.
  */
 export class Campaign {
-  constructor({ seed = 1 + Math.floor(Math.random() * 99999), log = [START], turn = 0, sunk = [], met = -1, beaten = false, fleet, men, news = null } = {}) {
-    Object.assign(this, { seed, log, turn, sunk, met, beaten, news });
-    this.men = men ?? [{}];
+  constructor({ seed = 1 + Math.floor(Math.random() * 99999), log = [START], turn = 0, sunk = [], met = -1, beaten = false, fallen = false, fleet, men, news = null } = {}) {
+    Object.assign(this, { seed, log, turn, sunk, met, beaten, fallen, news });
+    this.men = men ?? [{ captain: true, admiral: true }];
     this.fleet = fleet ?? [{ ...BOAT, hands: 1 }];
   }
 
   /** One kept between visits, checked: null if it isn't a voyage that could have been made. */
   static from(saved) {
-    const { seed, log, turn, sunk, met, beaten, fleet, men, news } = saved ?? {};
+    const { seed, log, turn, sunk, met, beaten, fallen, fleet, men, news } = saved ?? {};
     const count = (n) => Number.isInteger(n), counts = (list) => Array.isArray(list) && list.every(count);
     if (!count(seed) || !count(turn) || !count(met) || !Array.isArray(sunk) || !Array.isArray(log) || log[0] !== START) return null;
-    if (!log.every((place, i) => !i || WAYS.some((w) => w.from === log[i - 1] && w.to === place))) return null;
+    if (!log.every((place, i) => PLACES[place] && (!i || WAYS.some((w) => beyond(w, place) === log[i - 1])))) return null;
     if (!Array.isArray(men) || !men.length || !Array.isArray(fleet) || !fleet.length) return null;
     if (!fleet.every((s) => HULLS[s?.hull] && !HULLS[s.hull].fort && typeof s.name === 'string' && count(s.hands) && (!s.hurt || (counts(s.hurt.guns) && counts(s.hurt.masts))))) return null;
     const ships = fleet.map(({ hurt, ...s }) => ({ ...fit(designOf(s.hull, s)), name: s.name, hands: s.hands, ...(hurt ? { hurt } : {}) }));
-    const c = new Campaign({ seed, log, turn, sunk, met, beaten: !!beaten, men, news: news ?? null, fleet: ships });
+    const c = new Campaign({ seed, log, turn, sunk, met, beaten: !!beaten, fallen: !!fallen, men, news: news ?? null, fleet: ships });
+    if (!men.some((m) => m.admiral)) Object.assign(men[0], { captain: true, admiral: true });
     if (!c.sailing.length || c.ashore < 0) c.muster();
     return c;
   }
 
   /** What's kept of it. */
   toJSON() {
-    const { seed, log, turn, sunk, met, beaten, fleet, men, news } = this;
-    return { seed, log, turn, sunk, met, beaten, fleet, men, news };
+    const { seed, log, turn, sunk, met, beaten, fallen, fleet, men, news } = this;
+    return { seed, log, turn, sunk, met, beaten, fallen, fleet, men, news };
   }
 
   get at() { return this.log.at(-1); }
@@ -300,29 +326,25 @@ export class Campaign {
   get armament() { return ARMAMENT.filter((s) => !this.sunk.includes(s.name)); }
   /** Turns till it's at the Rock. */
   get left() { return Math.max(0, COMES - this.turn); }
-  /** Lost outright: it's at the Rock, and he isn't. */
-  get lost() { return !this.beaten && !this.left && this.at !== ROCK; }
+  /** Turns he is from the Rock himself. */
+  get off() { return turnsTo(this.at, ROCK); }
+  /** Lost outright: it's at the Rock, and he isn't, or he couldn't hold it. */
+  get lost() { return this.fallen || (!this.beaten && !this.left && this.at !== ROCK); }
   /** Whether it will be at `place` when he is: next turn, or if he lies there already, now. */
   meets(place) { return !this.beaten && calls(this.turn + (place === this.at ? 0 : 1)) === place; }
   /** Whether it's come up with him where he lies, and must be fought before anything else. (Once fought, they leave one another alone that turn.) */
   get facing() { return this.meets(this.at) && this.met !== this.turn; }
   /** Whether it will, if he stays a turn. */
   get coming() { return !this.beaten && calls(this.turn + 1) === this.at; }
-  /** Whether he holds the Rock, with nothing to do but wait for it. */
-  get waiting() { return this.at === ROCK && !this.beaten && !this.facing; }
+  /** Whether he holds the Rock before it's come, and may wait for it there. */
+  get waiting() { return this.at === ROCK && !this.beaten && !this.facing && !this.lost; }
 
-  /** Whether a way is open to anybody yet, and the ways he may take now. */
+  /** Whether a way is open yet, the ways he may take now, and the places they lead to. */
   opens(way) { return !way.after || this.beaten; }
-  get ways() { return this.lost || this.facing ? [] : WAYS.filter((w) => w.from === this.at && this.opens(w)); }
-  get next() { return this.ways.map((w) => w.to); }
-  /** Every place he might yet come to, where he is among them. (The ways are set down from east to west.) */
-  get ahead() {
-    const all = new Set([this.at]);
-    for (const w of WAYS) if (all.has(w.from) && (this.opens(w) || w.from === ROCK)) all.add(w.to);
-    return all;
-  }
-  /** Whether a way has been sailed. */
-  sailed({ from, to }) { const i = this.log.indexOf(from); return i >= 0 && this.log[i + 1] === to; }
+  get ways() { return this.lost || this.over || this.facing ? [] : WAYS.filter((w) => beyond(w, this.at) && this.opens(w)); }
+  get next() { return this.ways.map((w) => beyond(w, this.at)); }
+  /** Whether a way has been sailed, one way or the other. */
+  sailed(way) { return this.log.some((place, i) => i > 0 && beyond(way, place) === this.log[i - 1]); }
 
   // ------------------------------------------------------------------- repairs
 
@@ -407,9 +429,9 @@ export class Campaign {
 
   // --------------------------------------------------------- how a battle ended
 
-  /** Come to a place with nobody there to fight: the Rock, ahead of the Armament or with it beaten. */
+  /** Come to a place with nobody there to fight: the Rock, ahead of the Armament or with it beaten, or one he's been to before, where there's nobody more to join him. */
   arrive(place) {
-    const { join = 0, from } = PLACES[place];
+    const { from } = PLACES[place], join = this.log.includes(place) ? 0 : PLACES[place].join ?? 0;
     this.turn++;
     this.log.push(place);
     this.men.push(...Array.from({ length: join }, () => ({})));
@@ -421,20 +443,21 @@ export class Campaign {
    * Reckon up the battle at `place`: `outcome` 'won', 'away' (he got clear with something, and sails on) or 'lost'; `lost`, the names of his
    * own ships gone; `hurts`, by name, what's hurt in those he still has; `taken`, those he took, each a design with her name, what's `hurt` in her and whether she was `french`; `men`, who's left of all that sailed;
    * and `beat`, the names of the enemy's ships sunk or taken.
-   * Of the two battles he can't go round, one lost or fled from is as if it had never been: it's to be fought again.
+   * Lose the battle for the Rock, or leave it, and the war is lost; Toulon lost or left is as if it had never been, and may be tried again. Whatever becomes of the rest, the admiral himself always lives to fight another day.
    */
   settle(place, { outcome, lost, hurts = {}, taken, men, beat = [] }) {
     const met = this.meets(place), here = place === this.at;
     if (here ? !this.facing : !this.next.includes(place)) return;
-    if (this.#stand(place) && outcome !== 'won') { this.news = { place, outcome: 'again' }; return; }
+    if (place === ROCK && outcome !== 'won') { this.#fall(); return; }
+    if (place === LAST && outcome !== 'won') { this.news = { place, outcome: 'again' }; return; }
     const { join = 0, from } = PLACES[place], had = this.men.length;
     const freed = taken.reduce((n, s) => n + (s.french ? Math.round(HELD * fullHands(s)) : 0), 0);
-    const stayed = this.companies.ashore;
+    const stayed = this.companies.ashore, self = this.men.find((m) => m.admiral);
     const still = this.fleet.filter((s) => !lost.includes(s.name)).map((s) => (s.name in hurts ? { ...s, hurt: hurtOf(hurts[s.name]) } : s));
     this.fleet = [...still, ...taken.map(({ french, ...s }) => ({ ...s, hands: 0, hurt: hurtOf(s.hurt) }))].map((s) => (s.hurt ? s : sound(s)));
     const joined = outcome === 'won' && !here ? join : 0;
     this.men = [...men, ...stayed, ...Array.from({ length: freed + joined }, () => ({}))];
-    if (!this.men.length) this.men.push({}); // (the admiral always comes ashore somewhere)
+    if (!this.men.some((m) => m.admiral)) this.men.unshift({ ...self, battles: (self.battles ?? 0) + 1 }); // (he always comes ashore somewhere)
     if (!here) this.turn++;
     if (!here && outcome !== 'lost') this.log.push(place);
     if (met) {
@@ -446,14 +469,19 @@ export class Campaign {
     this.muster();
   }
 
-  /** The two battles there's no going round: the Armament's at the Rock, and Toulon. */
-  #stand(place) { return place === ROCK || place === LAST; }
+  /** The Rock lost, and the war with it. */
+  #fall() {
+    this.fallen = true;
+    this.news = { place: ROCK, outcome: 'fallen' };
+  }
 
-  /** A battle broken off: his ships are his still, but the turn is gone. */
+  /** A battle broken off: his ships are his still, but the turn is gone; or, at the Rock, the war. */
   breakOff(place) {
-    const stand = this.#stand(place), met = this.meets(place);
-    if (!stand && place !== this.at) this.turn++;
-    if (!stand && met) this.met = this.turn;
-    this.news = { place, outcome: stand ? 'again' : 'off' };
+    if (place === ROCK) { this.#fall(); return; }
+    if (place === LAST) { this.news = { place, outcome: 'again' }; return; }
+    const met = this.meets(place);
+    if (place !== this.at) this.turn++;
+    if (met) this.met = this.turn;
+    this.news = { place, outcome: 'off' };
   }
 }

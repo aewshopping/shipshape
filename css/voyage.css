@@ -50,14 +50,12 @@
 
 .place.next { z-index: 1; cursor: pointer; }
 .place.next span { font-size: 16px; font-weight: 800; color: var(--gold); }
-.place.gone span { display: none; }
 
 /* What's known of it: always the same height, whatever's said. */
-.voyage-about { flex: 0 0 auto; height: 128px; padding: 10px var(--edge) 0; border-top: 1px solid var(--line); }
-.voyage-about div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.voyage-lead { font-size: 15px; font-weight: 700; white-space: nowrap; color: var(--enemy); }
+.voyage-about { flex: 0 0 auto; height: 144px; padding: 8px var(--edge) 0; border-top: 1px solid var(--line); }
 .voyage-about h3 { margin: 0 0 2px; font-size: 19px; font-weight: 800; line-height: 1.25; }
 .voyage-about p { margin: 0; font-size: 15px; line-height: 1.35; color: var(--ink-dim); }
+.voyage-about .voyage-race { min-height: 20px; font-weight: 700; color: var(--ink); }
 .voyage-about .hurt { color: var(--gold); }
 .voyage .muster-foot { grid-template-columns: 62px 62px 76px 1fr; border-top: 0; }
 .voyage .muster-foot .key { padding: 0 4px; }

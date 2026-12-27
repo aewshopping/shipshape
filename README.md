@@ -120,27 +120,29 @@ Cyprus, alone, with a rowing boat. The Armament isn't hunting you, but if it's a
 from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
 Drag the map to look about; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
-the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
+the neutrals, the sailors who'll join you if you win, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
 
 * **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament takes two turns to a place, along the red
-  line, and is at Gibraltar in fourteen; you can be there in seven.
+  line, and is at Gibraltar in fourteen; you can be there in seven. The page keeps count of both.
 * **Repair.** Guns and masts lost in a battle stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
   the fleet, and takes a turn. Or sail on as you are.
 * **Ships.** Every ship you hold when a battle is won is yours to keep, and is made good before the next. Begin with neutrals: the
   first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
 * **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over, by Nelson's men, held
-  prisoner in each French ship you take, and by those who join you at the Sublime Porte, Malta and Gibraltar. The dead stay dead, and
-  the wounded keep their wooden legs.
+  prisoner in each French ship you take, and by those who join you in the great ports. The dead stay dead, and
+  the wounded keep their wooden legs. Only you, the admiral, always live to fight the next battle.
 * **Fleet.** Before each battle, once you have more than one ship, you choose which of them sail and how many hands go in each. **Share out**
   does it for you. Whoever stays behind is safe, whatever comes of the battle.
 * **Meeting the Armament.** If it comes to a place while you're there, you must fight it: three ships of the line, two frigates and a brig,
   far too much for most fleets at sea. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
 * **Losing a battle** loses you every ship that sailed, but not those that stayed. You may fight there again or go another way. Get ships clear off the edge of the
   map instead, and you keep those and sail on. Abandon a battle and you lose only the turn.
-* **The way** is yours to choose, but always west, and always through Malta.
+* **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, Sevastopol beyond
+  it, Venice, Tripoli, Genoa, Barcelona and Lisbon lie off them: each has ships and sailors to be had, and costs you turns. To go back through a place
+  you've been to takes a turn too, but there's nobody left there to fight.
 * **Gibraltar** is where the Armament is best met: its four batteries fight beside your fleet. Come early and there's no battle till it does; **Wait**
-  passes the time, and your fleet is repaired meanwhile. **Toulon**, with its own batteries, is the last battle of all, open once the Armament is beaten, wherever that was.
-  Lose at either and you may try again with the fleet you had.
+  passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
+* **Toulon**, with its own batteries, is the last battle of all, open once the Armament is beaten, wherever that was. Lose there and you may try again with the fleet you had.
 * The land about a battle is what the map shows there, on the same sides.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 
