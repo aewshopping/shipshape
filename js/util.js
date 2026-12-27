@@ -1,10 +1,6 @@
 export const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 export const clamp01 = (v) => clamp(v, 0, 1);
 export const lerp = (a, b, t) => a + (b - a) * t;
-export const smoothstep = (a, b, v) => {
-  const t = clamp01((v - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
 
 /** Wrap an angle to (-PI, PI]. */
 export function wrapAngle(a) {

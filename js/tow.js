@@ -173,7 +173,7 @@ export class Tow {
       else this.foul = foul;
     }
     if (!this.foul) return null;
-    const { ship, side } = this.foul;
+    const { ship } = this.foul;
     const round = (f) => (f.ship.sinking || f.ship.escaped ? [] : this.#round(pa, pb, f.ship, f.side));
     this.bent = round(this.foul);
     if (!this.bent.length) {

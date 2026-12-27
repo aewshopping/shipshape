@@ -10,7 +10,7 @@
 import { hash, clamp01, streamOf } from './util.js';
 import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, DEPLOY, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
-import { CLIMES, CODE_MAX, SIDES_OF_MAP, asMade, readChart } from './atlas.js';
+import { CLIMES, SIDES_OF_MAP, readChart } from './atlas.js';
 import { Lie, Shores, coastRecipe, placeCoast, shoresRecipe } from './coast.js';
 
 /** Units of open water kept between any land (its shallows too) and every deployment zone, and a lone island and the edge. */

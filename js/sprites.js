@@ -28,7 +28,7 @@
 // palette's ramps are with `R`.
 
 import { RAMPS, DAY, word, onRelight } from './palette.js';
-import { ART_UNIT as U, BINS, SUN_UP, SUN_FLAT, hash } from './pixels.js';
+import { ART_UNIT as U, BINS, hash } from './pixels.js';
 import { FRIGATE_PLAN, PIT } from './deckPlan.js';
 import { gearAt } from './deckGear.js';
 import { fortAt, fortWallAt, furnaceWreckAt } from './fortArt.js';

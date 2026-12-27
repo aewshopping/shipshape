@@ -73,12 +73,6 @@ export function sunBin(heading) {
   return ((Math.round(((SUN.angle - heading) / TAU) * BINS) % BINS) + BINS) % BINS;
 }
 
-/** The sun's direction for a bin, in the lit thing's own frame. */
-export function sunOf(bin) {
-  const a = (bin / BINS) * TAU;
-  return { x: Math.cos(a), y: Math.sin(a) };
-}
-
 /**
  * A function that snaps a length in CSS pixels to whole device pixels for
  * this canvas, so squares stay crisp wherever they fall.

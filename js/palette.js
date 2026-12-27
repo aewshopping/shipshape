@@ -82,9 +82,6 @@ export const DAY = Object.freeze({
 });
 for (const ramp of Object.values(DAY)) Object.freeze(ramp);
 
-/** Every colour of the day's palette, in ramp order. */
-export const PALETTE = Object.freeze(Object.values(DAY).flat());
-
 // Moonlight: how much of each colour's own hue is left (the rest goes to grey), the moon's tint, how bright
 // the darkest and the brightest come out, and the blue of the night that even black takes on.
 const MOON = { colour: 0.5, tint: [0.66, 0.76, 1], dark: 0.34, bright: 0.74, sky: [9, 13, 30] };
@@ -152,9 +149,6 @@ export function word(hex) {
   }
   return w;
 }
-
-/** The day's palette as ImageData words, to check a sprite against. */
-export const PALETTE_WORDS = new Set(PALETTE.map(word));
 
 /** A colour of a ramp by index, held to the ramp's ends. */
 export function shade(ramp, i) {

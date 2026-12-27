@@ -138,7 +138,7 @@ let last = { isles: '', shoals: '', pieces: [] };
  */
 export function* sketch(number, ships) {
   const began = performance.now(), chart = readChart(number), { make, seed } = chart, squadrons = squadronsOf(ships);
-  const { zones, placing } = layField(squadrons, chart);
+  const { zones } = layField(squadrons, chart);
   const corners = Object.entries(zones).map(([team, z]) => {
     const c = Math.cos(z.facing), s = Math.sin(z.facing), d = z.depth / 2, w = z.width / 2;
     return { team, at: [[d, w], [d, -w], [-d, -w], [-d, w]].map(([a, b]) => [0.5 + (z.x + c * a - s * b) / (2 * MAP.half), 0.5 + (z.y + s * a + c * b) / (2 * MAP.half)]) };

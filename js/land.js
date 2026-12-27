@@ -301,9 +301,6 @@ export function bands(x, y, seed, scale, lo = 0.42, hi = 0.58) {
   return p > hi + w ? 2 : p > hi - w ? 1.5 : p > lo + w ? 1 : p > lo - w ? 0.5 : 0;
 }
 
-/** A pixel now and then a tone darker or lighter: the rock's grain. */
-const grit = (i, j, seed, lo = 0.06, hi = 0.95) => { const g = hash(i, j, seed); return g < lo ? -1 : g > hi ? 1 : 0; };
-
 /** How far the granite's whaleback at (x, y) faces the sun (about −1 to 1): the slope of a slow swell toward it. */
 function granSlope(x, y) {
   const D = (p, q) => fbm(p / 11, q / 11, 190, 3);

@@ -37,7 +37,7 @@ import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
 import { TitleScene } from './titleArt.js';
 import { shortName } from './names.js';
-import { clamp01, streamOf } from './util.js';
+import { clamp01 } from './util.js';
 
 /** The ways a captain may give up his ship, orders for one turn and only one of them at a time. */
 const ENDINGS = ['surrender', 'scuttle', 'burn'];

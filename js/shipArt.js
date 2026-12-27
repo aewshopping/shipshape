@@ -16,7 +16,7 @@
 // Everything here only draws the rules' state; where her guns, pumps, masts
 // and wheel stand follows the deck plan in shipboard.js.
 
-import { CREW, FORT, FURNACE, GRAPPLE, GUNS, BOW, OARS, JURY, arcOf } from './config.js';
+import { CREW, FORT, FURNACE, GRAPPLE, BOW, OARS, JURY, arcOf } from './config.js';
 import { ammoRange } from './combat.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, sunBin, snapper, canvasOf, hash } from './pixels.js';

@@ -32,7 +32,7 @@ import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDE
 import { FRIGATE_PLAN } from './deckPlan.js';
 import { behind } from './fortPlan.js';
 import { Blaze, STUCK, damped, kindled } from './fire.js';
-import { rand, gauss, clamp01, lerp } from './util.js';
+import { rand, clamp01, lerp } from './util.js';
 
 /** Distance from point p to the segment a-b. */
 function segDist(p, a, b) {

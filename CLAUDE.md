@@ -625,8 +625,8 @@ code is expected to match it.
   if a course passes within `joinReach` of where her station will be she sails it, brakes and pivots onto the line
   (`cmd.script`: a `path` worked out beforehand, which `poseAt` replays); else she `approach`es it, keeping clear of
   consorts. Three aids keep a fleet together, as in Total War: Empire: `Line.plan` first holds the flagship's
-  command to the fleet's `pace()` (the slowest member's top speed; `FLEET.formPace` while any ship is `forming`;
-  `paced`); a ship lining up is `pressing` (crowding on sail: `speedWindow` and `Ship.step` give her
+  command to the fleet's `pace()` (the slowest member's top speed; `FLEET.formPace` while any ship is
+  `forming`); a ship lining up is `pressing` (crowding on sail: `speedWindow` and `Ship.step` give her
   `FLEET.press` times the top speed and gain, cleared at `beginPlanning` and before each `#planLines`, stashed with
   the two-player orders); and `#endTurn` calls `Line.snap`, laying a ship within `FLEET.snap` of her station (and
   `snapHeading` of its heading, with `snapClear` water round her) in it at the flagship's speed. Such commands carry `path` and fill in `u`, `v` and `turn` (`likeAnOrder`) so they read as ordinary

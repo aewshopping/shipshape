@@ -92,8 +92,8 @@ function course(i, j, bw, bh, k) {
   return r < 0.22 ? -0.5 : r > 0.8 ? 0.5 : 0;
 }
 
-/** The colour of a part before the light falls on it, the sun `sx` forward: [ramp, tone], tones in halves allowed. */
-function paintOf(P, c, i, j, sx) {
+/** The colour of a part before the light falls on it: [ramp, tone], tones in halves allowed. */
+function paintOf(P, c, i, j) {
   const wood = P.wall === 'wood';
   switch (c.m) {
     case 'wall': {
@@ -172,7 +172,7 @@ function paintOf(P, c, i, j, sx) {
 function lit(P, at, i, j, sx, sy) {
   const c = at(i, j);
   if (c === FLAT) return null;
-  let [ramp, tone, bare] = paintOf(P, c, i, j, sx);
+  let [ramp, tone, bare] = paintOf(P, c, i, j);
   if (c.m === 'flue' || c.m === 'channel') return [ramp, tone];
   const deep = c.m === 'steps';
   // Its edges: lit where it falls away toward the sun, dark where it falls away from it.

@@ -266,18 +266,17 @@ export class Line {
   /**
    * Hold the flagship's plotted course to the fleet's pace: the same helm,
    * no more way than the pace allows (or as little as she can, if she can't
-   * shed it all this turn). Returns true if she was held back.
+   * shed it all this turn).
    */
   #holdToPace() {
     const f = this.flag;
     const cmd = f.command;
-    if (cmd.path) return false;
+    if (cmd.path) return;
     const pace = this.pace(f.wind == null ? null : f.heading + cmd.turn);
-    if (cmd.v1 <= pace + 1e-6) return false;
+    if (cmd.v1 <= pace + 1e-6) return;
     const w = windowOn(f, f.heading + cmd.turn);
     const u = w.hi > w.lo ? clamp01((pace - w.lo) / (w.hi - w.lo)) : 0;
     f.command = commandFromUV(Math.min(cmd.u ?? 1, u), cmd.v ?? 0, f);
-    return true;
   }
 
   /**
@@ -290,7 +289,7 @@ export class Line {
     // Ships still lining up take whichever places are nearest them now (unless the line as it stands is
     // nearly as good: they don't swap places for a few units).
     if (this.forming) this.assign(FLEET.reorder);
-    this.paced = this.#holdToPace();
+    this.#holdToPace();
     const f = this.flag;
     const pts = this.#wake();
     const now = pts[pts.length - 1].s;

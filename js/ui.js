@@ -124,7 +124,7 @@ export class UI {
     if (!compact) this.fleetOpen[team] = false;
     const open = this.fleetOpen[team];
     const key = `${compact ? (open ? 'O' : 'C') : 'T'}:${tabs.map((t) => `${t.name}|${t.on ? 1 : 0}|${t.out ?? ''}|${t.auto ? 1 : 0}|${t.group ?? ''}`).join(',')}`;
-    let buttons = [];
+    let buttons;
     if (key !== this.fleetKeys[team]) {
       this.fleetKeys[team] = key;
       if (compact) buttons = this.#compactFleet(box, tabs, open, team);
@@ -798,10 +798,6 @@ export class UI {
       chip.classList.toggle('on', k === i);
       chip.setAttribute('aria-pressed', String(k === i));
     });
-  }
-
-  get sheetOpen() {
-    return !this.sheet.classList.contains('hidden');
   }
 
   hideSheet() {

@@ -30,7 +30,7 @@
 // wins her over (`#winOver`): her crew stay on it as his side's, and she goes on
 // passing for a neutral until she does something hostile (`unmask`).
 
-import { CREW, DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, FORT, isRound, edgeGap } from './config.js';
+import { DUTIES, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, FORT, isRound, edgeGap } from './config.js';
 import { hullGap, nearestOnHull, toLocal } from './hitbox.js';
 import { fitness, TOW_HAND } from './shipboard.js';
 import { lies } from './tow.js';
@@ -530,7 +530,7 @@ export class Boarding {
       }
     }
     this.#gather(ships, events);
-    this.#boarders(ships, events);
+    this.#boarders(ships);
     this.#fight(dt, events);
     for (const s of ships) if (s.shown) this.unmask(s, events);
     this.#surrender(ships, events);
@@ -935,7 +935,7 @@ export class Boarding {
    * ships apart, they have no choice but to fight on (or, on a consort's deck, to join her crew). One who has come to
    * command his ship while he was over there, her captain fallen, is wanted home whatever the orders.
    */
-  #boarders(ships, events) {
+  #boarders(ships) {
     // The men still fighting on each deck.
     // (Not men leaping across or on the ropes: nobody can reach them till they're over.)
     // (Nor the people of a ship that has struck: they have given up the fight, and are only taken.)
