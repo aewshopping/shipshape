@@ -29,7 +29,7 @@ export function squadronWords(designs) {
   const kinds = [...count].sort((a, b) => b[1] - a[1]).map(([hull, n]) => {
     const name = (HULLS[hull]?.name ?? hull).toLowerCase();
     if (n === 1) return `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
-    return `${n} ${name.startsWith('ship ') ? name.replace('ship', 'ships') : `${name}s`}`;
+    return `${n} ${name.startsWith('ship ') ? name.replace('ship', 'ships') : name.endsWith('y') && !name.endsWith('ey') ? name.replace(/y$/, 'ies') : `${name}s`}`;
   });
   return kinds.join(', ');
 }
