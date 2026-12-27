@@ -40,12 +40,31 @@ function scrub(x, y, thick, grows) {
 }
 
 /**
- * A bluff painted, on land of the look named `look`: `areas`, the crisp picture of its face, its brow and its shadow, as areas of the land's rock (land.js, `drawArea`), a piece to each stretch of it so little is
- * kept that's empty; and `wash`, the colour of the ground on top, palest where it's highest and fading into the land behind, a texel a unit, for the soft ground under everything. Trees and beasts keep off its face and
- * its brow (`edge`) and have the slope behind. `pace` lets a frame in between one stretch of the work and the next.
+ * The ground on top of a bluff, on land of the look named `look`: its colour, palest where it's highest and fading into the land behind, a texel a unit, for the soft ground under everything. Quickly done, so it's there
+ * with the first of the land.
+ */
+export function topOf(b, look) {
+  const { back } = b, { top } = MADE[look] ?? MADE.desert, ink = RAMPS[top].map(rgb), at = (tone) => ink[Math.max(0, Math.min(ink.length - 1, tone))];
+  const across = b.x1 - b.x0, down = b.y1 - b.y0, soft = new Uint8ClampedArray(across * down * 4);
+  for (let j = 0, n = 0; j < down; j++) for (let i = 0; i < across; i++, n += 4) {
+    const g = b.at(b.x0 + i + 0.5, b.y0 + j + 0.5);
+    if (g.d < 0 || g.d > back || g.crest < 0.4) continue;
+    const t = 2.4 + g.crest / STEP, lo = at(Math.floor(t)), hi = at(Math.floor(t) + 1), k = t - Math.floor(t);
+    for (let q = 0; q < 3; q++) soft[n + q] = lo[q] + (hi[q] - lo[q]) * k;
+    soft[n + 3] = 230 * ease(g.h / 13);
+  }
+  return { cv: canvasOf(soft, across, down), x0: b.x0, y0: b.y0 };
+}
+
+/** What trees, beasts and small things keep off of a bluff, its face and its brow, as an area of the land's rock is asked (`onRock`, land.js): they have the slope behind. */
+export const faceOf = (b) => ({ cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, r: Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2, edge: (x, y) => { const g = b.at(x, y); return g.crest < 0.8 ? -9 : Math.min(g.d + 6, 11 - g.d); } });
+
+/**
+ * The crisp picture of a bluff's face, its brow and its shadow, as areas of the land's rock (land.js, `drawArea`), a piece to each stretch of it so little is kept that's empty. `pace` lets a frame in between one
+ * stretch of the work and the next.
  */
 export async function paintBluff(b, look, pace, works = []) {
-  const { back, seed } = b, { rock, top, green, thick } = MADE[look] ?? MADE.desert, lie = (x, y) => b.at(x, y);
+  const { seed } = b, { rock, top, green, thick } = MADE[look] ?? MADE.desert, lie = (x, y) => b.at(x, y);
   // Each point of its edge, and where the foot of the face lies below it: every piece of the face hangs between two of these and the two feet under them, so wherever it turns the whole of it joins.
   // (Its stones spill a little further here than there.)
   const edge = b.edge.map((p) => {
@@ -54,15 +73,6 @@ export async function paintBluff(b, look, pace, works = []) {
   });
   const X = b.x0, Y = b.y0, across = b.x1 - X, down = b.y1 - Y, W = across * U, H = down * U;
   const inks = Object.fromEntries([rock, top, green].map((k) => [k, RAMPS[k].map(rgb)])), ink = (ramp, tone) => inks[ramp][Math.max(0, Math.min(inks[ramp].length - 1, Math.round(tone)))];
-  // The ground on top.
-  const soft = new Uint8ClampedArray(across * down * 4);
-  for (let j = 0, n = 0; j < down; j++, await pace()) for (let i = 0; i < across; i++, n += 4) {
-    const g = lie(X + i + 0.5, Y + j + 0.5);
-    if (g.d < 0 || g.d > back || g.crest < 0.4) continue;
-    const t = 2.4 + g.crest / STEP, lo = ink(top, Math.floor(t)), hi = ink(top, Math.floor(t) + 1), k = t - Math.floor(t);
-    for (let q = 0; q < 3; q++) soft[n + q] = lo[q] + (hi[q] - lo[q]) * k;
-    soft[n + 3] = 230 * ease(g.h / 13);
-  }
   // The rest is worked out only near the edge (`near`, a square of `NEAR` units at a time).
   const im = new Uint8ClampedArray(W * H * 4), high = new Float32Array(W * H), cols = Math.ceil(across / NEAR), near = new Uint8Array(cols * Math.ceil(down / NEAR));
   for (let n = 0; n < near.length; n++) { const g = lie(X + ((n % cols) + 0.5) * NEAR, Y + (Math.floor(n / cols) + 0.5) * NEAR); near[n] = g.crest > 0.2 && g.d > -SHADED - NEAR && g.d < BROW + NEAR ? 1 : 0; }
@@ -120,7 +130,7 @@ export async function paintBluff(b, look, pace, works = []) {
     });
   }
   // Cut into pieces, each no taller than what there is of it.
-  const areas = [], wide = PIECE * U, edgeAt = (x, y) => { const g = lie(x, y); return g.crest < 0.8 ? -9 : Math.min(g.d + 6, 11 - g.d); }; // (to what grows, only the face and the strip by the brow are rock)
+  const areas = [], wide = PIECE * U, { edge: edgeAt } = faceOf(b); // (to what grows, only the face and the strip by the brow are rock)
   for (let i0 = 0; i0 < W; i0 += wide) {
     await pace();
     const w = Math.min(wide, W - i0);
@@ -134,7 +144,7 @@ export async function paintBluff(b, look, pace, works = []) {
     g.drawImage(cv, 0, 0, w >> 1, h >> 1);
     areas.push({ cv, plain, x0, y0, w, h, cx: x0 + w / U / 2, cy: y0 + h / U / 2, r: Math.hypot(w, h) / U / 2, edge: edgeAt });
   }
-  return { areas, wash: { cv: canvasOf(soft, across, down), x0: X, y0: Y } };
+  return areas;
 }
 
 /** Whether what's planted at a point near a bluff has a place there: of the blocks a rocky place is heaped with, only a few small ones, fallen to the foot of its face. */

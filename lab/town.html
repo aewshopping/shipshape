@@ -107,7 +107,7 @@ try {
     if (q.get('night')) { for (const v of views) v.drawLight(ctx, cam, 3); for (const lamp of land.lamps) drawLamp(ctx, cam, 3, lamp); }
   };
   // The town is painted by other hands (townWorker.js), a while after the ground.
-  while (pictures.length && !(land.maps[0]?.map.town?.done && !land.busy)) { frame(pictures[0]); await new Promise((r) => setTimeout(r, 20)); }
+  while (pictures.length && !(land.cost.done && !land.busy)) { frame(pictures[0]); await new Promise((r) => setTimeout(r, 20)); }
   for (let k = 0; k < 400; k++) ashore.step(0.05, pictures[0]?.cam); // (about their business already)
   for (const one of pictures) for (let k = 0; k < 60; k++) { frame(one); await new Promise((r) => setTimeout(r, 5)); } // (a tile or two is painted a frame)
 } catch (e) { document.body.dataset.wrong = e.stack; }

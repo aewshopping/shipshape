@@ -82,7 +82,7 @@ try {
       layShadows(ctx, (g) => { for (const v of views) v.drawShadow(g, cam); });
       for (const v of views) v.draw(ctx, cam, 3, 0.016);
     };
-    for (let k = 0; k < 150; k++) { frame(); if (!land.busy) break; await new Promise((r) => setTimeout(r, 10)); }
+    for (let k = 0; k < 150; k++) { frame(); if (!land.busy && land.cost.done) break; await new Promise((r) => setTimeout(r, 10)); }
     frame();
   }
 } catch (e) { document.body.dataset.wrong = e.stack; }

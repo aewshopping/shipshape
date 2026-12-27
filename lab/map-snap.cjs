@@ -49,7 +49,7 @@ async function look(tab, at) {
     Object.assign(rig, to, { follow: null, manual: true, goal: { ...to } });
   }, at);
   await tab.waitForTimeout(600); // (a frame or two, for the land to know what's in sight)
-  await tab.waitForFunction(() => !window.shipshape.land.busy, null, { timeout: 60000 });
+  await tab.waitForFunction(() => !window.shipshape.land.busy && window.shipshape.land.cost.done, null, { timeout: 60000 });
   await tab.waitForTimeout(400);
   return `data:image/png;base64,${(await tab.screenshot()).toString('base64')}`;
 }

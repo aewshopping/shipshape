@@ -299,7 +299,7 @@ With no new terrain types on it, go on from here to step 8.
 * **Everything high is jungle, but on a coast.** `top()` and `ground()` go by height alone for an island: any land above `TERRAIN.woodFrom` stops shot at the trees'
   height and throws up leaves. A coast stops it only where its `Lie` says it's `rocky`. A marsh or a village needs an answer of its own.
 * **The water's marks aren't drawn where they're kept.** The surf runs in and out up to two units from its point, and a ripple is seven pixels long, so a
-  point that's clear of a rock says nothing of the mark. Ask the very pixel it's drawn on, all through its swing (`wetAt` and `SURF` in `buildMap`). A ring round a
+  point that's clear of a rock says nothing of the mark. Ask the very pixel it's drawn on, all through its swing (`wetAt` and `SURF` in `surfOf`). A ring round a
   rock must be asked too: half of it may lie on a beach. Anything new drawn live over the tiles is the same, and only `surf-check` sees it: a picture shows one moment.
 * **Land past the map's edge is seen**, under the wash. An island may just stop. A shore can't, so its ground runs on past the end of what's painted (`runOn`): to the south
   the repeated patch simply goes on; east and west it's mirrored, the one way a waterline is sure to meet itself. Ridges meeting their own reflection make arrowheads, so mirror only where nothing else will join.

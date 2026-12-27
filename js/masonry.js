@@ -31,8 +31,11 @@ function boulder(x, y, near) {
   return best;
 }
 
-/** A fort painted, standing on land whose chart is `ch`: an area of the land's rock (land.js, `drawArea`), and the `soft` colour of its top for the ground under it, all that's seen of it far out. */
-export function paintPlinth(p, ch) {
+/** What keeps off a fort, as an area of the land's rock is asked (`onRock`, land.js). */
+export const footOf = (p) => ({ cx: (p.box.x0 + p.box.x1) / 2, cy: (p.box.y0 + p.box.y1) / 2, r: Math.hypot(p.box.x1 - p.box.x0, p.box.y1 - p.box.y0) / 2 + 5, edge: (x, y) => p.under(x, y) });
+
+/** A fort painted, standing on land whose chart is `ch`: an area of the land's rock (land.js, `drawArea`). `pace` lets a frame in between one row and the next. */
+export async function paintPlinth(p, ch, pace) {
   const pad = 9, x0 = 2 * Math.floor((p.box.x0 - pad) / 2), y0 = 2 * Math.floor((p.box.y0 - pad) / 2), w = 11 * Math.ceil((p.box.x1 + pad - x0) / 2), h = 11 * Math.ceil((p.box.y1 + pad - y0) / 2);
   const im = new Uint8ClampedArray(w * h * 4), inks = Object.fromEntries([p.of, 'oldrock', 'weed', 'white', 'ink', 'wood'].map((k) => [k, RAMPS[k].map(rgb)]));
   const { wall: WALL, kerb: KERB, parapet: HIGH } = RAISED.fort;
@@ -51,7 +54,7 @@ export function paintPlinth(p, ch) {
     for (let t = 0.1; t < HOUSE.h * ISO; t += 0.15) if (house(x, y + t) > 0) { const [, q] = p.local(x, y + t); return Math.abs(q + p.half - WALL - HOUSE.v) < 0.55 && t < 0.9 ? [0, 'wood'] : [2.6, 'white']; }
     return null;
   };
-  for (let j = 0, n = 0; j < h; j++) for (let i = 0; i < w; i++, n++) {
+  for (let j = 0, n = 0; j < h; j++, await pace()) for (let i = 0; i < w; i++, n++) {
     const x = x0 + (i + 0.5) / U, y = y0 + (j + 0.5) / U, at = p.within(x, y), way = p.onWay(x, y);
     if (at.d > 0) {
       const { wall, thick, behind, along, nu, nv, u, v } = at, sun = (nu * p.c - nv * p.s) * SX + (nu * p.s + nv * p.c) * SY;
@@ -100,5 +103,5 @@ export function paintPlinth(p, ch) {
   }
   const cv = canvasOf(new Uint32Array(im.buffer), w, h), { cv: plain, g } = paperOf(Math.ceil(w / 2), Math.ceil(h / 2));
   g.drawImage(cv, 0, 0, w / 2, h / 2);
-  return { cv, plain, x0, y0, w, h, cx: (p.box.x0 + p.box.x1) / 2, cy: (p.box.y0 + p.box.y1) / 2, r: Math.hypot(p.box.x1 - p.box.x0, p.box.y1 - p.box.y0) / 2 + 5, edge: (x, y) => p.under(x, y), ring: p.high ? p.ring : null, soft: [p.of, 4] };
+  return { cv, plain, x0, y0, w, h, ...footOf(p) };
 }

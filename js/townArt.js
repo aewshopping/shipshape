@@ -167,8 +167,8 @@ export class TownPicture {
   #numbers;
 
   constructor(plan, clear) {
-    const { standing, open, lamps, box, keeps } = townOf(plan);
-    Object.assign(this, { plan, clear, lamps, open, standing: (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), ...frameOf(box) });
+    const { standing, lamps, box, keeps } = townOf(plan);
+    Object.assign(this, { plan, clear, lamps, standing: (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), ...frameOf(box) });
     Object.assign(this, { cols: Math.ceil(this.W / SQUARE), wide: Math.ceil(this.W / CELL), deep: Math.ceil(this.H / CELL), rows: Math.ceil(this.H / SQUARE), squares: [], table: [] });
     this.walk = new Uint8Array(this.wide * this.deep);
     this.box = { x0: this.x, y0: this.y, x1: this.x + this.W / U, y1: this.y + this.H / U };
@@ -237,12 +237,11 @@ export class TownPicture {
     return !![[0, 0], [by, 0], [-by, 0], [0, by], [0, -by]].slice(0, by ? 5 : 1).some(([a, b]) => this.standing(x + a, y + b).m);
   }
 
-  /** Whether its picture hides a point: something stands there, or its roof is drawn up over it. Worked out from the plan, so before it's painted. */
+  /** Whether its picture hides a point, or comes within a pixel of the south of it: once it's painted, as it's read off the picture itself. */
   hides(x, y) {
     if (!inBox(this.box, x, y)) return false;
-    if ([0, 1, 2, 3].every((k) => this.open(x, y + (DOWN / U / 3) * k))) return false; // (none of it anywhere down the screen from here)
-    for (let t = 0; t < DOWN; t++) { const p = this.standing(x, y + t / U); if (p.m && (!t || p.h * ISO * U >= t - 1)) return true; }
-    return false;
+    const i = Math.floor((x - this.x) * U), j = Math.floor((y - this.y) * U), at = (j) => this.squares[Math.floor(j / SQUARE) * this.cols + Math.floor(i / SQUARE)]?.[(j % SQUARE) * SQUARE + (i % SQUARE)] > CAST_ON;
+    return at(j) || at(j + 1);
   }
 
   /** Its colours in the light there is, by their numbers. */

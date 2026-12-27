@@ -300,5 +300,5 @@ export function townOf(plan) {
   /** Whether a point is the castle's own ground: a fort built against it stops at its wall. */
   const keeps = (x, y) => inBox(NEAR_CASTLE, x, y) && (inRing(CASTLE, x, y).d > 0 || bastionAt(x, y) > 0);
 
-  return { standing, open, planted, style, lamps, keeps, box: about };
+  return { standing, planted, style, lamps, keeps, box: about };
 }

@@ -117,7 +117,7 @@ export class Ashore {
   #settle() {
     for (const { dx, dy, map } of this.land.maps) {
       const isle = this.land.isles.find((i) => i.dx === dx && i.dy === dy);
-      if (this.done.has(isle)) continue;
+      if (this.done.has(isle) || !map.planted) continue;
       this.done.add(isle);
       const { survey } = isle, B = map.bounds, R = MAP.half - 3;
       if (/^shoal/.test(survey.recipe.tag ?? '')) continue; // (no land to it)
