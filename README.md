@@ -43,8 +43,8 @@ Controls work with touch, mouse or pen.
 * **Settings:** the cogwheel opens them: **Sound**, **Firing arcs**, **Water bars** and **Full screen** (where the browser offers it;
   on a phone **To Battle** turns it on). Under them is what the map has asked of your device: the time to work it out and to
   paint it, and the memory it takes.
-* The curled arrow (**R**) abandons the battle for the start screen: tap it twice, since the first
-  tap only asks.
+* The curled arrow (**R**) abandons the battle for the start screen (in a campaign, for its map): tap it twice, since
+  the first tap only asks.
 
 ## How it plays
 
@@ -111,9 +111,23 @@ Controls work with touch, mouse or pen.
 
 Every ship has exactly the same speed, turning, guns, crew and range.
 
+### The campaign
+
+**Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
+
+The Armament has beaten Nelson at the Nile and is sailing for Gibraltar. You chase it there from Cyprus with two frigates and
+a brig, against the computer. Drag the map to look about; tap one of the gold places your fleet can sail to, and what waits
+there is told under the map: the French ships, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
+
+* There are seven battles from Cyprus to Gibraltar, and you choose the way, but every way goes through Malta. You can't turn back.
+* The land about a battle is what the map shows there, on the same sides.
+* Win and you may sail on. Lose, or abandon the battle, and you may try again or go another way. Your fleet is
+  repaired and fully manned before every battle.
+* The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
+
 ### Battle settings
 
-**Start** brings up the page that sets up the battle. **Battle**, at its head, is who fights and where: one player or two,
+**Custom battle** brings up the page that sets up the battle. **Battle**, at its head, is who fights and where: one player or two,
 then what follows. **Ships** is the shipyard. The game remembers it all.
 
 * **Admirals.** Each player names his admiral (up to 24 letters; Admiral Ashby for the British and Amiral Duchesne
@@ -707,6 +721,9 @@ All code is plain ES modules in `js/`:
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
+| `campaign.js` | The campaign: its map of the Mediterranean, the places and the ways between them, and the battle at each |
+| `campaignArt.js`, `campaignPage.js` | The campaign's map painted in square tiles, and the page it's on |
+| `modes.js` | The page that offers the campaign, a custom battle or a challenge |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
 | `desert.js` | The desert's look, mainland and islands: dunes, gullies, red sandstone, date palms, oases |
@@ -741,7 +758,7 @@ All code is plain ES modules in `js/`:
 | `picker.js` | The shipyard, that page's other half: choosing each ship's design |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
-Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`) has no rendering dependencies, so it can run headless in Node.
+Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`, `campaign`) has no rendering dependencies, so it can run headless in Node.
 
 ## Version 1 scope
 

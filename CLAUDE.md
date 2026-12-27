@@ -39,8 +39,8 @@ code is expected to match it.
 
 | Layer | Files | Notes |
 | --- | --- | --- |
-| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `fortPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `atlas.js`, `chart.js`, `coast.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
-| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `fortArt.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `granite.js`, `jungle.js`, `mediterranean.js`, `ashore.js`, `fauna.js`, `folk.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `mapPage.js`, `sketch.js`, `sketchWorker.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
+| Rules (headless) | `config.js`, `shipyard.js`, `deckPlan.js`, `fortPlan.js`, `movement.js`, `ship.js`, `shipboard.js`, `fire.js`, `combat.js`, `boarding.js`, `tow.js`, `hitbox.js`, `atlas.js`, `chart.js`, `coast.js`, `navigate.js`, `fleet.js`, `ai.js`, `names.js`, `campaign.js`, `util.js` | No DOM, no canvas. Must keep running in Node so balance can be tested by simulation. |
+| Presentation | `game.js`, `palette.js`, `pixels.js`, `sprites.js`, `deckGear.js`, `fortArt.js`, `shipArt.js`, `crewArt.js`, `raftArt.js`, `boatArt.js`, `shadows.js`, `fireArt.js`, `overboard.js`, `shipView.js`, `towArt.js`, `effects.js`, `overlay.js`, `sea.js`, `land.js`, `desert.js`, `granite.js`, `jungle.js`, `mediterranean.js`, `ashore.js`, `fauna.js`, `folk.js`, `clouds.js`, `camera.js`, `deckView.js`, `picker.js`, `report.js`, `titleArt.js`, `pixelFont.js`, `icons.js`, `ui.js`, `muster.js`, `mapPage.js`, `sketch.js`, `sketchWorker.js`, `modes.js`, `campaignPage.js`, `campaignArt.js`, `audio.js`, `input.js` | Reads the rules' state and the events they emit. Never decides an outcome. |
 
 * **Ships are built in the shipyard** (`shipyard.js`; read `GUIDES/ship-types.md`, the guide to building them, before adding a hull or
   changing one). A
@@ -584,7 +584,7 @@ code is expected to match it.
   ship's men aboard the enemy keep moving (`Shipboard.updateAway`), and her foe stands to repel them. Then either
   mode goes to phase `'ending'`: like `'review'`, nothing moves (the sim
   stops; only `combat` events, such as a prize scuttled, are still handled), so the captains can look over the carnage, and only **Results** (`#finish`, phase `'over'`) brings up the report. ↻ (`restart`)
-  abandons the battle for the start screen (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
+  abandons the battle for the start screen, or the campaign's page (`#menu`). `ui.setStage` puts the stage on `body[data-stage]` (`player`, `enemy`, `watch`, `review`), and the CSS
   colours the screen border and big button from it, so the players can always tell whose turn it is.
 * **Deployment** (`DEPLOY` in `config.js`, `fleet.js`). `#setupBattle` makes each side's `Zone` (`deployZones`, a
   random bearing, `DEPLOY.gap` of open water between, deeper or wider to hold the bigger squadron in rows, `rowsOf`)
@@ -755,9 +755,20 @@ code is expected to match it.
   that once a size (about 0.1 s), with sky, clouds and island, on `Sheet`s of palette numbers (`PAL`, from `COLOURS`);
   a frame (`FPS`, 8 a second, about 4 ms on a desktop) only shifts the clouds and works out the sea (`#drawSea`), with what `#layWater`
   found of her side reflected in each pixel. The name stands over her on a tall screen, to the right on a wide one
-  (`middle`). The muster page covers it, and then (`show(false)`) it isn't drawn; while the phase is `'title'` the
+  (`middle`). The pages after it cover it, and then (`show(false)`) it isn't drawn; while the phase is `'title'` the
   map isn't either. With reduced motion asked for, it holds still. `pixelFont.js` has its letters. **Start** is a plain
   button of the page (`.title-start`): no wood.
+* **The choice of game** (`modes.js`, `game.#modes`) comes between the start screen and all else: the campaign, a custom battle (the muster page) and a challenge
+  battle, shown but not to be chosen till it's built. Every page's Back goes to the one before.
+* **The campaign** (`campaign.js` the rules of it, `campaignArt.js` its map, `campaignPage.js` its page, `css/voyage.css`). The story is counterfactual: the Armament has beaten Nelson at the Nile
+  and makes for Gibraltar, and the player chases it from Cyprus. The map is a grid of letters (`TILES`), a tile a letter, painted at `TILE` (24) pixels of art a tile. `PLACES` are where battles are
+  fought (`at`, a tile of sea; `leg`, how many battles deep; `enemy`, its ships) and `WAYS` the lines between them (`by`, a point each way bends round): seven battles by any way, all through Malta (the owner's choice).
+  **A battle's map is read off the tiles about its place** (`landAbout`, `battleAt`: its coasts, islands and `clime`), so change the tiles, never a battle's land by hand; a `make` on the place is only for what
+  tiles can't say. A battle has one clime, so the two shores of a strait are alike. `game.bout` (`{ place, terms }`) is the battle of it being fought, null in a custom one, and `game.terms` what any battle is fought with, shaped like `game.settings`:
+  **setting up a battle reads `terms`, never `settings`**. `game.campaign` (`Campaign`: a seed, and the `log` of places won, all that's kept in localStorage) moves on only by `win`, as the battle is decided. The fleet is the same (`FLEET`) and whole in every
+  battle for now. The Armament is only shown (`FLIGHT`, always two places ahead) till it's met at Gibraltar.
+  The map is painted once (`paintSea`, about 0.4 s and 4 MB), kept by `seaChart` for both pages and given up by `furlSea` as a battle starts; what moves (`drawLive`) is on a clear canvas over it. After
+  any change to the tiles, places or ways run `node lab/campaign-check.mjs` (every way at sea, every voyage by Malta to the end, every battle's ships afloat; `--fights=N` has the computer fight them all, which is slow, or `--at=malta,toulon` only those).
 * **Settings menu** (`#settings-menu`, `ui.toggleSettings`; under its rows `ui.setMapCost`, what the battle's map has cost this device: to work out, `chart.took`, and to paint and hold, `Land.cost`): the cogwheel's, over its button, a `.set-row` each for the sound, the firing arcs (`game.showArcs`, kept in localStorage: off, `#layArcs` lays none and `PlanOverlay.draw` leaves out the ghost's and the bearings), the water bars over the ships (`game.showWater`, kept likewise) and full
   screen (hidden where there's no `document.fullscreenEnabled`), its state from `fullscreenchange`, as a gesture leaves it too. **To Battle** turns full screen on
   (`ui.setFullScreen`) where the main pointer is a finger (`pointer: coarse`), so a phone's back swipe doesn't leave the page. A new
@@ -1079,7 +1090,7 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
 2. **The real page in a browser.** Playwright and Chromium are available. Launch with
    the default `chromium.launch()`. The game object is
    `window.shipshape` (`player`, `enemy`, `phase`, `turn`, `beginPlanning()`, …), so a script can place the ships and
-   set orders before pressing **Set Sail** (`#btn-go`). Start a battle with `#btn-start`, then on the battle settings
+   set orders before pressing **Set Sail** (`#btn-go`). Start a battle with `#btn-start`, `[data-mode=custom]`, then on the battle settings
    screen `#btn-play1` or `#btn-play2` (the last chosen is kept) and `.btn.sail`; open a ship's plan with
    `.card.player` / `.card.enemy`, and screenshot `#deck-panel`. Watch for `pageerror`s. To test pinch and pan,
    dispatch `PointerEvent`s with `pointerType: 'touch'` and two `pointerId`s on `#scene`.

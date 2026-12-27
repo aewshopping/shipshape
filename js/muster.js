@@ -23,7 +23,7 @@ export const LANDS = {
 /**
  * A squadron in a few words, by its kinds of ship, the commonest first: "a frigate", "2 frigates, a sloop".
  */
-function squadronWords(designs) {
+export function squadronWords(designs) {
   const count = new Map();
   for (const d of designs) count.set(d.hull, (count.get(d.hull) ?? 0) + 1);
   const kinds = [...count].sort((a, b) => b[1] - a[1]).map(([hull, n]) => {

@@ -323,7 +323,7 @@ export class UI {
     this.overlay.querySelector('button').addEventListener('click', onReady, { once: true });
   }
 
-  /** The page to muster for a battle (`muster.js`): `onStart(chosen)` to sea, `onBack(chosen)` to the start screen. */
+  /** The page to muster for a battle (`muster.js`): `onStart(chosen)` to sea, `onBack(chosen)` to the page before. */
   showMuster(chosen, onStart, onBack) {
     showMuster(this.overlay, chosen, onStart, onBack);
   }
@@ -705,7 +705,7 @@ export class UI {
 
   hideOverlay() { this.overlay.classList.add('hidden'); }
 
-  /** The end of a battle: its report (`report.js`). Sail Again replays the same mode; Menu goes back to the start screen. */
+  /** The end of a battle: its report (`report.js`). Sail Again replays the same mode; Menu goes back to the start screen (in a campaign they say otherwise, `game.#afterwards`). */
   showResult(report, onAgain, onMenu) { showReport(this.overlay, report, onAgain, onMenu); }
 
   /**

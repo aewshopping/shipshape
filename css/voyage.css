@@ -1,0 +1,60 @@
+/* The campaign's page: the chart between its head and what's known of the place picked out, slid about like a map on a table. */
+.voyage .muster-head { align-items: center; }
+.voyage .muster-head .anew { min-height: 44px; width: 140px; padding: 0; border: 0; font-size: 16px; font-weight: 700; color: var(--ink-dim); opacity: 1; text-align: right; }
+.voyage .muster-head .anew:disabled { visibility: hidden; }
+.voyage .muster-head .anew.confirm { color: var(--gold); }
+
+.voyage-map {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: 5px; /* clear of the chart's border */
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  scrollbar-width: none;
+  background: #2ba9ec;
+  cursor: grab;
+}
+
+.voyage-map::-webkit-scrollbar { display: none; }
+.voyage-map.held { cursor: grabbing; }
+.voyage-sea { position: relative; overflow: hidden; }
+.voyage-sea canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+
+/* A place: a finger's breadth of nothing over its mark on the chart, its name under it. */
+.place {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: inherit;
+}
+
+.place span {
+  position: absolute;
+  left: 50%;
+  top: 36px;
+  transform: translateX(-50%);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: 0 0 2px #0b2536, 0 0 2px #0b2536, 0 0 3px #0b2536, 0 0 4px #0b2536, 0 1px 5px #0b2536;
+  pointer-events: none;
+}
+
+.place.next { z-index: 1; cursor: pointer; }
+.place.next span { font-size: 16px; font-weight: 800; color: var(--gold); }
+.place.gone span { display: none; }
+
+/* What's known of it: always the same height, whatever's said. */
+.voyage-about { flex: 0 0 auto; height: 88px; padding: 10px var(--edge) 0; border-top: 1px solid var(--line); }
+.voyage-about h3 { margin: 0 0 2px; font-size: 19px; font-weight: 800; line-height: 1.25; }
+.voyage-about p { margin: 0; font-size: 15px; line-height: 1.35; color: var(--ink-dim); }
+.voyage-about b { color: var(--enemy); }
+.voyage .muster-foot { border-top: 0; }

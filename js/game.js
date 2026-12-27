@@ -36,6 +36,9 @@ import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
 import { TitleScene } from './titleArt.js';
+import { Campaign, PLACES, battleAt } from './campaign.js';
+import { furlSea, seaChart, showCampaign, voyageWords } from './campaignPage.js';
+import { showModes } from './modes.js';
 import { shortName } from './names.js';
 import { clamp01 } from './util.js';
 
@@ -60,6 +63,8 @@ const ARCS_KEY = 'shipshape.arcs';
 const WATER_KEY = 'shipshape.waterBars';
 /** Battle settings chosen before the battle, and where they're kept between visits. */
 const SETTINGS_KEY = 'shipshape.settings';
+/** Where the campaign under way is kept (`Campaign`, campaign.js). */
+const CAMPAIGN_KEY = 'shipshape.campaign';
 // `computer` names the admiral the computer plays in one-player games; `enemy`, the Black Gannet's second player.
 // `fleet` is how many ships each side brings; `weather` whether they fight by day or by night; `wind` whether a
 // wind blows, from a quarter of its own each battle, slowing ships under sail that head into it; `terrain` what
@@ -166,6 +171,11 @@ function loadSettings() {
   return { mode, names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, maps, chart, ships };
 }
 
+/** The campaign left off at the last visit, or null. */
+function loadCampaign() {
+  try { return Campaign.from(JSON.parse(localStorage.getItem(CAMPAIGN_KEY))); } catch { return null; /* nothing saved, or spoilt */ }
+}
+
 /** What may lie about a battle (`settings.terrain`): the maps (atlas.js), of which the deep sea has no chart at all till it's changed. */
 const TERRAINS = CHARTED;
 /** Whether `code` is a chart's seed: a whole number from 1 to `CODE_MAX`. */
@@ -245,6 +255,8 @@ export class Game {
     this.curtain = false;     // two players: the handover screen is up
     this.score = { player: 0, enemy: 0 }; // two players: battles won this session
     this.settings = loadSettings();
+    this.campaign = loadCampaign(); // the campaign under way, if there is one
+    this.bout = null;               // the battle of it being fought, `{ place, terms }`, or null in a custom battle
     this.speed = loadSpeed();
     this.runOn = false;      // the speed button turned to >>: the big button offers Continuous Sailing (one player only)
     this.running = false;    // sailing continuously: each turn follows the last with no stop to plan
@@ -480,7 +492,47 @@ export class Game {
   #title() {
     this.#light('day');
     this.scene.show(true);
-    this.ui.showTitle(() => this.#muster());
+    this.ui.showTitle(() => this.#modes());
+  }
+
+  /** The choice between the campaign and a battle of the player's own making. */
+  #modes() {
+    this.scene.show(false);
+    showModes(this.ui.overlay, { voyage: voyageWords(this.campaign), sea: seaChart }, (key) => (key === 'campaign' ? this.#voyage() : this.#muster()), () => this.#title());
+  }
+
+  /** The campaign's page: where the fleet lies, and where it may sail to fight. */
+  #voyage() {
+    this.scene.show(false);
+    this.campaign ??= new Campaign();
+    showCampaign(this.ui.overlay, this.campaign, {
+      onSail: () => this.#fillScreen(),
+      onFight: (place) => {
+        this.bout = { place, terms: battleAt(place, this.campaign.seed) };
+        this.start('one');
+      },
+      onAnew: () => {
+        this.campaign = new Campaign();
+        this.#keepCampaign();
+        this.#voyage();
+      },
+      onBack: () => this.#modes(),
+    });
+  }
+
+  /** Remember the campaign for the next visit. */
+  #keepCampaign() {
+    try { localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(this.campaign)); } catch { /* private browsing: just don't remember it */ }
+  }
+
+  /** What this battle is fought with and in (its ships, weather and land): the muster page's choices, or the campaign's for the place. */
+  get terms() {
+    return this.bout?.terms ?? this.settings;
+  }
+
+  /** Take the whole screen on a phone (or a tablet: anything worked chiefly by finger), so a swipe in from the edge doesn't go back a page. Only at a tap. */
+  #fillScreen() {
+    if (matchMedia('(pointer: coarse)').matches) this.ui.setFullScreen(true);
   }
 
   /**
@@ -504,21 +556,20 @@ export class Game {
     return this.settings.names[this.mode === 'one' && team === 'enemy' ? 'computer' : team];
   }
 
-  /** The muster page, between the start screen and the battle: one player or two, what they fight with, and where. */
+  /** The muster page, for a battle of the player's own making: one player or two, what they fight with, and where. */
   #muster() {
     this.scene.show(false);
     const { mode, names, weather, wind, terrain, maps, chart, ships } = this.settings;
     this.ui.showMuster(
       { mode, names, weather, wind, terrain, maps, chart, ships: structuredClone(ships), roll: rollChart, nameFor, most: SQUADRON_MAX, nameMax: NAME_MAX },
       (chosen) => {
-        // On a phone (or a tablet: anything worked chiefly by finger), so a swipe in from the edge doesn't go back a page.
-        if (matchMedia('(pointer: coarse)').matches) this.ui.setFullScreen(true);
+        this.#fillScreen();
         this.#keepMuster(chosen);
         this.start(chosen.mode);
       },
       (chosen) => {
         this.#keepMuster(chosen);
-        this.#title();
+        this.#modes();
       },
     );
   }
@@ -820,7 +871,7 @@ export class Game {
     });
     const squadrons = {};
     for (const team of ['player', 'enemy']) {
-      const designs = this.settings.ships?.[team]?.length ? this.settings.ships[team] : [designOf('frigate')];
+      const designs = this.terms.ships?.[team]?.length ? this.terms.ships[team] : [designOf('frigate')];
       squadrons[team] = designs.slice(0, SQUADRON_MAX).map((chosen, k) => fitOut(chosen, team, k, k));
       // The admiral sails in the first ship his side chose, and commands her himself.
       const flag = squadrons[team][0].board.captain;
@@ -829,7 +880,7 @@ export class Game {
     }
     // Neutrals, if the settings call for any, lie in a zone of their own to one side of the field. (Their men are numbered
     // after both squadrons', as they may sign on with either.)
-    const neutrals = (this.settings.ships?.neutral ?? []).slice(0, SQUADRON_MAX).map((chosen, k) => fitOut(chosen, 'neutral', k, SQUADRON_MAX + k));
+    const neutrals = (this.terms.ships?.neutral ?? []).slice(0, SQUADRON_MAX).map((chosen, k) => fitOut(chosen, 'neutral', k, SQUADRON_MAX + k));
     const field = layField({ ...squadrons, neutral: neutrals }, this.chart);
     this.placing = field.placing;
     this.zones = field.zones;
@@ -838,7 +889,7 @@ export class Game {
     // chart code's if there is one, so the same code meets the same weather. How hard it blows (`windSpeed`) is
     // always `WIND.speed` (1) for now, and nothing reads it yet. The swell, the smoke and the clouds go with it
     // (toward +x when there's none to slow the ships).
-    const weather = !this.settings.wind ? null : this.chart ? windOf(this.chart.seed) : { from: Math.random() * Math.PI * 2, speed: WIND.speed };
+    const weather = !this.terms.wind ? null : this.chart ? windOf(this.chart.seed) : { from: Math.random() * Math.PI * 2, speed: WIND.speed };
     this.wind = weather?.from ?? null;
     this.windSpeed = weather?.speed ?? 0;
     for (const s of this.ships) s.wind = this.wind;
@@ -887,11 +938,12 @@ export class Game {
     this.mode = mode;
     this.ui.setMode(mode);
     this.#stopRunning();
-    this.#light(this.settings.weather);
+    furlSea(); // (the campaign's chart: the battle wants its room)
+    this.#light(this.terms.weather);
     // The land's chart, if the settings call for one: the code chosen, then a fresh one ready for the next battle
     // unless the player keeps this; the kind of land it's read as goes with it.
     this.chart = null;
-    const { terrain: map, maps, chart: { code, kept } } = this.settings;
+    const { terrain: map, maps, chart: { code, kept } } = this.terms;
     if (map !== 'deep' || maps.deep) {
       this.chart = { map, make: maps[map] ?? asMade(map), seed: isSeed(code) ? code : rollChart() };
       if (!kept) this.#saveSettings({ ...this.settings, chart: { code: rollChart(), kept: false } });
@@ -911,7 +963,7 @@ export class Game {
     this.#beginDeploy();
   }
 
-  /** Abandon this battle, whatever is happening, and go back to the start screen to muster for another. */
+  /** Abandon this battle, whatever is happening, and go back to the start screen to muster for another (or to the campaign's page). */
   restart() {
     if (this.phase === 'title') return;
     this.input.cancel();
@@ -921,8 +973,10 @@ export class Game {
     this.#menu();
   }
 
-  /** Back to the start screen, to muster for another. */
+  /** Back to the start screen, to muster for another, or to the campaign's page from a battle of it. */
   #menu() {
+    const voyage = !!this.bout;
+    this.bout = null;
     this.#stopRunning();
     this.curtain = false;
     this.ui.hideHandover();
@@ -933,7 +987,9 @@ export class Game {
     this.ui.setActiveCard(null);
     this.ui.setStage(null);
     document.body.classList.remove('watching');
-    this.#title();
+    document.body.classList.add('title');
+    if (voyage) this.#voyage();
+    else this.#title();
   }
 
   /**
@@ -1987,6 +2043,10 @@ export class Game {
       this.phase = 'ending';
       this.#stopRunning();
       this.goGuard = this.time + 1; // a stray tap as the button changes shouldn't skip it
+      if (this.bout && this.#victor() === 'player') { // the place is his at once, whether or not he stays for the report
+        this.campaign.win(this.bout.place);
+        this.#keepCampaign();
+      }
       this.ui.setGo({ enabled: true, label: 'Results', progress: 0 });
       this.#sayVerdict();
       this.ui.setActiveCard(null);
@@ -2084,6 +2144,7 @@ export class Game {
     const score = this.mode === 'two' ? ` · Score ${this.score.player}–${this.score.enemy}` : '';
     return {
       ...this.#verdict(victor),
+      ...this.#afterwards(victor),
       note: `${this.turn} turn${this.turn === 1 ? '' : 's'}${this.#chartLine()}${score}`,
       sides: { player: side('player'), enemy: side('enemy') },
       bars: [
@@ -2096,10 +2157,17 @@ export class Game {
     };
   }
 
+  /** What the report's buttons say, if they're not the usual (`report.js`): in a campaign, a place won is left for the next, and one lost may be tried again. */
+  #afterwards(victor) {
+    if (!this.bout) return {};
+    if (victor === 'player') return { again: null, menu: 'Sail On' };
+    return { again: 'Try Again', menu: 'Campaign Map' };
+  }
+
   /** The land's chart code for the report, to fight the battle again by it (nothing on the open sea). */
   #chartLine() {
     if (!this.chart) return '';
-    return ` · ${LANDS[this.chart.map][0]} chart ${spell(this.chartNumber)}`;
+    return ` · ${this.bout ? PLACES[this.bout.place].name : LANDS[this.chart.map][0]} chart ${spell(this.chartNumber)}`;
   }
 
   /** What the battle's map has cost this device: milliseconds to work out and to paint, whether it's all painted yet, and megabytes held. Null with no land. */
