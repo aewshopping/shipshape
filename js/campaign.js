@@ -135,7 +135,7 @@ export const WAYS = [
   ['naples', 'balearics', [28.6, 13.2]],
   ['bon', 'balearics', [32, 15.4]],
   ['bon', 'barbary', [32, 15.4]],
-  ['genoa', 'barcelona', [21.5, 9]],
+  ['genoa', 'barcelona', [24.6, 9.4]],
   ['barcelona', 'gibraltar', [15.9, 16.4]],
   ['balearics', 'gibraltar', [14.4, 17]],
   ['barbary', 'gibraltar', [19.6, 15.6]],
