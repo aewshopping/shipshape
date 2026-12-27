@@ -7,7 +7,7 @@ import { rand } from './util.js';
 import { RAMPS as R, DAY, onRelight } from './palette.js';
 import { lanternX } from './sprites.js';
 import { SHIP } from './config.js';
-import { ART_UNIT, MEN_AT, freshContext, hash } from './pixels.js';
+import { ART_UNIT, MEN_AT, freshContext, hash, snapper } from './pixels.js';
 import { shaded } from './shadows.js';
 
 // The colours of what she throws off, as it ages, in the light of the moment.
@@ -42,6 +42,32 @@ const BUBBLES = 0.82;
 // men (the sparks of a fight). Further off the screen than that she isn't drawn.
 const SIGHT = 30;
 const SIGHT_PX = 120;
+
+/** A lamp's light on what's about it, `reach` units out from a point of the world. */
+function glow(ctx, cam, x, y, reach, strength) {
+  const p = cam.toScreen(x, y);
+  const r = reach * cam.scale;
+  const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+  g.addColorStop(0, `rgba(${LAMP_RGB}, ${strength})`);
+  g.addColorStop(LAMP.heart / reach, `rgba(${LAMP_RGB}, ${strength * 0.75})`);
+  g.addColorStop(0.45, `rgba(${LAMP_RGB}, ${strength * 0.25})`);
+  g.addColorStop(1, `rgba(${LAMP_RGB}, 0)`);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = g;
+  ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+  ctx.restore();
+}
+
+/** A lamp that burns ashore (`Land.lamps`): its light on the ground about it, and its flame, hung `up` units over it. */
+export function drawLamp(ctx, cam, time, { x, y, up, reach }) {
+  if (!cam.inSight(x, y, reach, 0)) return;
+  const seed = x * 3.7 + y, flicker = 1 + LAMP.flicker * (Math.sin(time * 9 + seed) * 0.6 + Math.sin(time * 21.3 + seed * 3) * 0.4);
+  glow(ctx, cam, x, y, reach, LAMP.glow * flicker);
+  const snap = snapper(ctx), s = cam.toScreen(x, y), p = cam.scale / ART_UNIT, side = Math.max(1, 2 * p);
+  ctx.fillStyle = DAY.gold[3];
+  ctx.fillRect(snap(s.x), snap(s.y - up * 0.35 * cam.scale) - snap(p), snap(side), snap(side));
+}
 
 /**
  * With the glass drawn back there may be thirty ships in sight, and each is some hundreds of stamps: planking, holes, guns,
@@ -287,18 +313,7 @@ export class ShipView {
     const flicker = 1 + LAMP.flicker * (Math.sin(time * 11 + this.lampSeed) * 0.6 + Math.sin(time * 23.7 + this.lampSeed * 3) * 0.4);
     const strength = LAMP.glow * (1 - sink) * flicker;
     if (strength <= 0.01) return;
-    const p = cam.toScreen(x, y);
-    const r = LAMP.reach * cam.scale;
-    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    g.addColorStop(0, `rgba(${LAMP_RGB}, ${strength})`);
-    g.addColorStop(LAMP.heart / LAMP.reach, `rgba(${LAMP_RGB}, ${strength * 0.75})`);
-    g.addColorStop(0.45, `rgba(${LAMP_RGB}, ${strength * 0.25})`);
-    g.addColorStop(1, `rgba(${LAMP_RGB}, 0)`);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = g;
-    ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
-    ctx.restore();
+    glow(ctx, cam, x, y, LAMP.reach, strength);
   }
 
   /**

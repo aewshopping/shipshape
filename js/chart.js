@@ -8,7 +8,8 @@
 // island, in any browser, so a battle can be refought. No DOM here: it runs in Node with the rest of the rules.
 
 import { hash, clamp01, streamOf } from './util.js';
-import { Bluff, flightPath } from './bluffs.js';
+import { Bluff, Plinth, flightPath } from './bluffs.js';
+import { Town } from './town.js';
 import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, DEPLOY, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
 import { CLIMES, MAPS, SIDES_OF_MAP, readChart } from './atlas.js';
@@ -626,6 +627,7 @@ export class Survey {
   #shore = null;
   #bare = null;
   #bluffs = null;
+  #town = null;
 
   /**
    * (`like` is another survey of the same ground, but for its rocks and trees, whose chart will do for this one; `bare`, one of the
@@ -639,8 +641,11 @@ export class Survey {
   /** How many heights its own chart holds, if it's been charted. */
   get heights() { return this.#chart && !this.like ? this.#chart.v.length : 0; }
 
-  /** The bluffs that stand on it (`bluffs.js`). */
-  get bluffs() { return (this.#bluffs ??= (this.recipe.bluffs ?? []).map((b) => new Bluff(b))); }
+  /** The high ground on it (`bluffs.js`): its bluffs, and the platforms built to raise its batteries. */
+  get bluffs() { return (this.#bluffs ??= [...(this.recipe.bluffs ?? []).map((b) => new Bluff(b)), ...(this.recipe.plinths ?? []).map((p) => new Plinth(p))]); }
+
+  /** The town that stands on it (`town.js`), or null. */
+  get town() { return (this.#town ??= this.recipe.town ? new Town(this.recipe.town) : null); }
 
   /** The height at a point of the island's frame, worked out afresh (the chart keeps it every unit). */
   height(x, y) {
@@ -1208,11 +1213,17 @@ export class Island {
 
   /** How high whatever stands at a world point rises over the water, for shot: -Infinity on open water. `past` are bluffs whose ground isn't counted, only what stands on it (`screened`). */
   top(x, y, past = null) {
-    const t = this.#over(x, y), { bluffs } = this.survey;
-    if (!bluffs.length || t === -Infinity) return t;
+    const t = this.#over(x, y), { bluffs, town } = this.survey;
+    if (!(bluffs.length || town) || t === -Infinity) return t;
+    const lx = x - this.dx, ly = y - this.dy;
     let h = 0;
-    for (const b of bluffs) if (!past?.includes(b)) h = Math.max(h, b.rise(x - this.dx, y - this.dy));
-    return t + h;
+    for (const b of bluffs) {
+      const up = b.rise(lx, ly);
+      if (b.made && up) return past?.includes(b) ? TERRAIN.beach : up; // (the masonry stands in place of the rock it's built on)
+      if (!past?.includes(b)) h = Math.max(h, up);
+    }
+    // Houses and walls stop shot from low guns; a gun a level up fires over them.
+    return town?.tall(lx, ly) || t + h;
   }
 
   /** The same, over the low ground. */
@@ -1231,7 +1242,9 @@ export class Island {
   /** What a ball or a hull strikes at a world point, for what it throws up: 'rock', 'sand' (the beach) or 'wood' (what grows behind it); on other kinds of land their own `stone` and `soil` (`CLIMES`, atlas.js). */
   ground(x, y) {
     const h = this.height(x, y), { recipe } = this.survey;
-    if (recipe.bluffs && this.rise(x, y) > 1) return recipe.stone ?? 'rock';
+    const { town } = this.survey, built = town?.of(x - this.dx, y - this.dy);
+    if (built) return built;
+    if ((recipe.bluffs || recipe.plinths) && this.rise(x, y) > 1) return recipe.stone ?? 'rock';
     if (h <= 0 || this.survey.stony(x - this.dx, y - this.dy)) return recipe.stone ?? 'rock';
     return h < TERRAIN.grassFrom ? 'sand' : h < HEIGHTS || recipe.coast || !recipe.stone ? recipe.soil ?? 'wood' : recipe.stone;
   }

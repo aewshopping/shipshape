@@ -14,7 +14,7 @@ import { foresee, settleWay } from './tow.js';
 import { Parted, drawForeseen, drawTow } from './towArt.js';
 import { hullGap, hullsApart, nearestOnHull } from './hitbox.js';
 import { Sea } from './sea.js';
-import { ShipView } from './shipView.js';
+import { ShipView, drawLamp } from './shipView.js';
 import { drawRaft, shadeRaft } from './raftArt.js';
 import { drawBoat, shadeBoat } from './boatArt.js';
 import { RAMPS, lightNow, relight } from './palette.js';
@@ -4167,6 +4167,7 @@ export class Game {
     if (night) {
       for (const v of this.views) if (!v.gone && !v.hidden && !v.ship.sinking) drawFirelight(glass, v.ship);
       for (const v of this.views) v.drawLight(ctx, cam, this.time);
+      for (const lamp of this.land?.lamps ?? []) drawLamp(ctx, cam, this.time, lamp);
       this.effects.drawGlow(ctx, cam);
     }
     for (const v of this.views) v.drawCrossing(ctx);

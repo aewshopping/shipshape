@@ -38,10 +38,11 @@ All of them are passed by the owner.
   their head; then in again the same way. Wading pictures are made from those on dry sand by cutting off the legs and putting foam round them (`waded`).
 * **What it costs**: with Lots, 350 to 600 of them on a coast and its islands, under 0.1 ms a frame to move and about 0.3 ms to draw at most (a desktop).
 
-## Townspeople (a sample, waiting on the owner)
+## Townspeople
 
-`lab/townsfolk.js`, seen on `lab/town.html`: a merchant, a woman from market, a porter, a water seller, a child, a boy with a laden donkey, and sentries for the castle and the mole. They're drawn as all folk are, but don't
-wander: each finds its way along the lanes (`Crowd`, over the `walk` that `lab/town.js` works out as it paints, which leaves out any ground a roof hides), goes in and out at doors, and runs indoors from a gun. They go in the game with the town, and not before.
+`townsfolk.js` (see them on `lab/town.html`): a merchant, a woman from market, a porter, a water seller, a child, a boy with a laden donkey, and sentries for the castle and the mole. They're drawn as all folk are, but don't
+wander: each finds its way along the lanes (`Crowd`, over the `walk` the town's painter works out, which leaves out any ground a roof hides), goes in and out at doors, and runs indoors from a gun. `Ashore` makes a crowd once the town is painted:
+none to 200 by the **Fauna** slider (90 as made), and 8 sentries whatever it says. The beasts keep off all that's built.
 
 ## Adding or redrawing one
 

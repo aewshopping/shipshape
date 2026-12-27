@@ -7,6 +7,7 @@ import { ART_UNIT as U } from './pixels.js';
 import { DRAUGHT, MAP } from './config.js';
 import { Herd, KINDS, drawBeast, poseOf, seenOn, shadeBeast, thingsOf } from './fauna.js';
 import { BUCKET, TALL, onRock } from './land.js';
+import { Crowd } from './townsfolk.js';
 import { streamOf } from './util.js';
 
 const REACH = 70;                 // units inland: as far as a captain would make one out
@@ -18,6 +19,9 @@ const STOCK_MS = 2;               // milliseconds a frame may spend putting them
 const LEAST = 0.45;               // screen pixels a pixel of art below which they're too small to draw
 /** Units off that a noise puts them to flight: a great gun, a ball or a shell coming down on the land, a musket, and a ship blown up. */
 const FRIGHT = { shot: 130, landHit: 60, burst: 170, musket: 45, exploded: 380 };
+
+const HEARD = 1.7;                // ...and how much further off in a town, where the noise runs along the lanes
+const TOWN = [0, 30, 90, 140, 200], GUARD = 8; // people about a port's town, by how many there are ashore, and sentries in its castle and on its mole
 
 /** The battle's events that make them take fright. */
 export const NOISES = new Set(Object.keys(FRIGHT));
@@ -40,6 +44,7 @@ export function footing(survey, map, box) {
     return false;
   };
   const what = (x, y) => {
+    if (map.built(x, y, 1) || map.town?.hides(x, y)) return NONE;
     const h = ch.at(x, y);
     if (h < -DRAUGHT.shallow * 0.9) return NONE;
     if (h < -0.008) return hidden(x, y) || onRock(map.areas, x, y, 1.5, 4) ? NONE : h < -DRAUGHT.shallow * 0.45 ? SWIM : WADE;
@@ -83,7 +88,7 @@ const homeOf = (look) => ({ tropic: 'jungle', sands: 'desert' })[look ?? 'tropic
 /** All those ashore in one battle: on `land` (`Land`), as many as `much` (0 none to 4 lots), the same for the same `seed`; `least` flocks of each kind at the fewest (the bench's, lab/fauna.html). */
 export class Ashore {
   constructor(land, much, seed, least = 0) {
-    Object.assign(this, { land, much, seed, least, herds: [], done: new Set() });
+    Object.assign(this, { land, much, seed, least, herds: [], crowds: [], done: new Set() });
   }
 
   /** How many there are, so far. */
@@ -93,12 +98,19 @@ export class Ashore {
   step(dt, cam) {
     if (!this.much) return;
     if (this.done.size < this.land.isles.length) this.#settle();
+    this.#people();
     let left = STOCK_MS;
     const tl = cam.toWorld(0, 0), br = cam.toWorld(cam.w, cam.h);
     for (const { herd, dx, dy } of this.herds) {
       if (left > 0) { const t0 = performance.now(); herd.stock(left); left -= performance.now() - t0; }
       herd.step(dt, (a) => a.x + dx > tl.x - 6 && a.x + dx < br.x + 6 && a.y + dy > tl.y - 6 && a.y + dy < br.y + 6);
     }
+    for (const { crowd } of this.crowds) { if (left > 0) { const t0 = performance.now(); crowd.stock(left); left -= performance.now() - t0; } crowd.step(dt); }
+  }
+
+  /** Put a town's people about it, once it's painted. */
+  #people() {
+    for (const { dx, dy, map: { town } } of this.land.maps) if (town?.done && !this.crowds.some((c) => c.crowd.town === town)) this.crowds.push({ dx, dy, crowd: new Crowd(town, TOWN[this.much], GUARD) });
   }
 
   /** Make a herd for the next land that's planted, one at a time. */
@@ -122,13 +134,17 @@ export class Ashore {
   /** Something goes off at a world point: what the battle's `event` is called. */
   startle(event, x, y) {
     const reach = FRIGHT[event];
+    for (const { crowd, dx, dy } of this.crowds) crowd.startle(x - dx, y - dy, reach * HEARD);
     for (const { herd, dx, dy, box } of this.herds) {
       if (x - dx > box.minX - reach && x - dx < box.maxX + reach && y - dy > box.minY - reach && y - dy < box.maxY + reach) herd.startle(x - dx, y - dy, reach);
     }
   }
 
   /** Draw those on the ground, and the shadows of all, over the land. */
-  drawLow(ctx, cam, dpr) { this.#draw(ctx, cam, dpr, false); }
+  drawLow(ctx, cam, dpr) {
+    this.#draw(ctx, cam, dpr, false);
+    for (const { crowd, dx, dy } of this.crowds) crowd.draw(ctx, cam, dpr, dx, dy);
+  }
 
   /** Draw the birds on the wing, over the ships. */
   drawHigh(ctx, cam, dpr) { this.#draw(ctx, cam, dpr, true); }

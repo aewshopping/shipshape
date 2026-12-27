@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
 const root = path.join(__dirname, '..');
 const most = { shoals: 4, rocks: 4, green: 4, shore: 4, bays: 4, isles: 4, size: 4 };
 const asked = process.argv.slice(2).map((n) => [`number ${n}`, null, n]);
-const LIST = asked.length ? asked : [['Shoals', 'shoals', {}], ['Islands', 'islands', {}], ['Islands, mixed shore', 'islands', { shore: 2 }], ['Islands, all rock', 'islands', { shore: 4 }],
+const LIST = asked.length ? asked : [['Shoals', 'shoals', {}], ['Tripoli', 'tripoli', {}], ['Islands', 'islands', {}], ['Islands, mixed shore', 'islands', { shore: 2 }], ['Islands, all rock', 'islands', { shore: 4 }],
   ['Barbary Coast', 'desert', {}], ...['limestone', 'aegean', 'olives', 'marsh'].map((name, k) => [`The same, ${name}`, 'desert', { clime: 2 + k, isles: 3 }]), ['Barbary Coast, islands', 'desert', { isles: 3 }], ['All at its most', 'islands', most], ...['tropical', 'desert', 'limestone', 'aegean', 'olives', 'marsh'].map((name, clime) => [`Four coasts, ${name}`, 'islands', { ...most, coast: 15, clime }])];
 
 const server = http.createServer((req, res) => {

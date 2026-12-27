@@ -25,7 +25,7 @@ const ink = (ramp, tone) => word(DAY[ramp][tone]);
 const SEA = ink('sea', 2);
 /** The water over a bank, by the draughts that ground there: from the deepest that's marked to the shallowest. */
 const SHALLOWS = [[DRAUGHT.shallow, ink('shoal', 4)], [DRAUGHT.middling, ink('shoal', 3)], [DRAUGHT.deep, ink('shoal', 2)]];
-const COLOURS = { palms: ink('date', 1), rock: ink('reef', 1), awash: ink('shoal', 0) };
+const COLOURS = { palms: ink('date', 1), rock: ink('reef', 1), awash: ink('shoal', 0), roofs: [ink('white', 5), ink('white', 4), ink('beach', 4), ink('white', 5), ink('tufa', 3)], sandstone: ink('stone', 3), tufa: ink('tufa', 4), stone: ink('stone', 3) };
 /** Each kind of land by its look: its beach, the open ground behind, what grows on it (nothing, in a desert) and its rock. */
 const LANDS = {
   jungle: [ink('beach', 4), ink('turf', 3), ink('jungle', 2), ink('granite', 2)],
@@ -50,7 +50,10 @@ function squadronsOf(designs) {
 }
 
 /** The colour of a point of dry land: `h` its height there on `piece`, `lie` a mainland's. */
-function dry(h, x, y, { recipe, lie, stony }) {
+function dry(h, x, y, { recipe, lie, stony, town, works }) {
+  // What's built there: a platform for a battery, a castle, a mole, or a town's roofs.
+  const on = works?.find((p) => p.rise(x, y)), of = on ? on.of : town?.of(x, y);
+  if (of) return !on && town.tall(x, y) === TERRAIN.house ? COLOURS.roofs[Math.floor(hash(Math.floor(x / 5), Math.floor(y / 5), 8) * COLOURS.roofs.length)] : COLOURS[of];
   const [sand, open, grown, rock] = LANDS[recipe.look ?? 'jungle'];
   if (lie ? lie.rocky(x, y) > 0 : stony?.(x, y)) return rock;
   if (!grown && lie) return lie.far.at(x, y) > 40 ? open : sand;
@@ -98,11 +101,11 @@ function draw(pieces) {
 }
 
 /** What `draw` needs of a piece of land laid on a map (an `Island`). */
-const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height: (x, y) => survey.chart.at(x, y), recipe: survey.recipe, lie: survey.lie, stony: (x, y) => survey.stony(x, y), rocks: survey.rocks, get shoal() { return !!survey.recipe.shoal; } });
+const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height: (x, y) => survey.chart.at(x, y), recipe: survey.recipe, lie: survey.lie, stony: (x, y) => survey.stony(x, y), rocks: survey.rocks, town: survey.town, works: survey.bluffs.filter((b) => b.made), get shoal() { return !!survey.recipe.shoal; } });
 const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
 
 // The finished squares at most, each look's trees and patches, the granite's, and an island's hilltop (MB); a rock's shapes, a unit of its length (bytes).
-const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 14, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600 };
+const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 14, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600, town: 2.5 };
 /**
  * About how many megabytes a battle on this `land` holds once every bit of it has been looked at close to, as the settings menu reckons it
  * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit and a little more, the shapes of its rock,
@@ -120,6 +123,7 @@ export function weighs(land) {
     const across = (lo, hi, d) => (coast ? Math.max(0, Math.min(hi, R - d) - Math.max(lo, -R - d)) : hi - lo); // (a coast is only painted a little past the map's edge)
     const area = across(B.minX, B.maxX, dx) * across(B.minY, B.maxY, dy);
     parts[mine] += (survey.chart.v.length * 4 + area * (look ? 5 : 6)) / MB; // (one of them for the points its surf runs along)
+    if (survey.town) parts.mainland += HELD.town;
     if (coast) parts.mainland += HELD[look] ?? 0; // (there's only ever one)
     else if (survey.chart.v.some((h) => h > 0.57)) parts[mine] += HELD.hilltop;
     for (const o of outcrops ?? []) parts.rock += (o.rx * (stone && stone !== 'limestone' ? HELD.outcrop : HELD.ledge)) / MB; // (limestone's in layers, as granite is)

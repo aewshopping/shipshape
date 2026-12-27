@@ -46,3 +46,24 @@ export function hash(i, j, k = 0) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+
+/** How far within a ring of points (`[x, y]`) a point lies (`d`, below 0 outside it), and how far along it from its first the nearest place on it is (`along`). */
+export function inRing(ring, x, y) {
+  let near = Infinity, along = 0, run = 0, inside = false;
+  for (let k = 0; k < ring.length; k++) {
+    const [ax, ay] = ring[k], [bx, by] = ring[(k + 1) % ring.length], ex = bx - ax, ey = by - ay, l = Math.sqrt(ex * ex + ey * ey);
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (l * l || 1))), dx = x - ax - ex * t, dy = y - ay - ey * t, d = dx * dx + dy * dy;
+    if (d < near) { near = d; along = run + t * l; }
+    run += l;
+    if ((ay > y) !== (by > y) && x < ax + (ex * (y - ay)) / ey) inside = !inside;
+  }
+  return { d: inside ? Math.sqrt(near) : -Math.sqrt(near), along };
+}
+
+/** The box about a ring of points, `pad` units beyond it. */
+export function boxOf(ring, pad = 0) {
+  const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
+  return { x0: Math.min(...xs) - pad, y0: Math.min(...ys) - pad, x1: Math.max(...xs) + pad, y1: Math.max(...ys) + pad };
+}
+/** Whether a point lies in a box. */
+export const inBox = (b, x, y) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1;

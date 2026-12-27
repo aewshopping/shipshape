@@ -3,7 +3,7 @@
 // falling gently back. A battery has the height of the ground it stands on (`ship.stand`, 0 for any ship), and everything here goes by that.
 
 import { GUNS, RAISED } from './config.js';
-import { hash } from './util.js';
+import { boxOf, hash, inBox, inRing } from './util.js';
 
 /** The level of ground `stand` units up: 0 low, 1 elevated, 2 high. */
 export const levelAt = (stand = 0) => (stand >= RAISED.high ? 2 : stand >= RAISED.elevated ? 1 : 0);
@@ -24,6 +24,7 @@ const ease = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 -
 /** Noise along a line, smooth, -1 to 1. */
 export const wave = (s, seed) => { const i = Math.floor(s), f = ease(s - i); return (hash(i, seed, 41) * (1 - f) + hash(i + 1, seed, 41) * f) * 2 - 1; };
 const GRID = 2;     // units between the points a bluff's ground is worked out at
+const RUBBLE = 1.4; // units beyond a platform's walls that boulders are tipped about their foot
 const FULL = 14;    // units behind its edge that it stands at its full height, before it begins to fall away
 
 /**
@@ -82,6 +83,38 @@ export class Bluff {
       cs[j * nx + i] = sum / all;
     }
     return { nx, ny, ds, cs };
+  }
+}
+
+/**
+ * A platform of masonry, built up to stand a battery on where there's no high ground to be had: on a reef, a shoal, a mole's head. Level on top and `high` units up, its walls straight down on every side. `x`, `y` is its
+ * middle, and `c`, `s` the way its front faces; `long` across that and `deep` along it, its two front corners cut off. To the rules it's raised ground as a bluff is (`rise`).
+ */
+export class Plinth {
+  constructor({ x, y, c, s, high, of = 'tufa' }) {
+    const { long, deep, cut } = RAISED.plinth, f = deep / 2, w = long / 2;
+    Object.assign(this, { x, y, c, s, high, of, made: true });
+    this.ring = [[-f, -w], [f - cut, -w], [f, cut - w], [f, w - cut], [f - cut, w], [-f, w]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
+    this.box = boxOf(this.ring);
+    this.near = boxOf(this.ring, RAISED.footing * 2);
+  }
+
+  /** How high it stands at a point; 0 off it. */
+  rise(x, y) {
+    return inBox(this.box, x, y) && inRing(this.ring, x, y).d > 0 ? this.high : 0;
+  }
+
+  /** How far within its edge a point lies (`d`, below 0 outside), the way out from there (`nx`, `ny`), and how wide its wall is seen there (`wide`): `RAISED.footing` on the south, a third of that on the north. */
+  face(x, y) {
+    const { d } = inRing(this.ring, x, y), gx = d - inRing(this.ring, x + 0.05, y).d, gy = d - inRing(this.ring, x, y + 0.05).d, l = Math.sqrt(gx * gx + gy * gy) || 1;
+    return { d, nx: gx / l, ny: gy / l, wide: RAISED.footing * (0.34 + 0.66 * ease((gy / l + 0.35) / 1.35)) };
+  }
+
+  /** How far within the foot of its walls, and of the boulders tipped about it, a point lies; -Infinity well off it. */
+  under(x, y) {
+    if (!inBox(this.near, x, y)) return -Infinity;
+    const { d, wide } = this.face(x, y);
+    return d + wide + RUBBLE;
   }
 }
 

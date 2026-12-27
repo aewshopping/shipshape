@@ -1,11 +1,10 @@
-// A sample of the people of a Barbary town, for the owner to pass before they go in the game: a few of them about its lanes, its castle yard and its
-// mole (lab/town.js), so it doesn't look deserted. Drawn as all the folk ashore are (js/folk.js: the same letters, scale and pictures), and like them
+// The people of a port's town, about its lanes, its castle yard and its mole, so it doesn't look deserted: drawn as all the folk ashore are (folk.js: the same letters, scale and pictures), and like them
 // only for show. But they don't wander over open ground, as those do: each picks somewhere further along the lanes, walks there by the way
-// they run, stops about its business, and now and then goes in at a door and comes out again. At the sound of a gun they all run indoors, and the streets are
-// empty till it's been quiet a while.
-import { ART_UNIT as U } from '../js/pixels.js';
-import { KINDS, drawBeast, poseOf, shadeBeast } from '../js/fauna.js';
-import { CELL, DEEP, DOOR, LANE, QUAY, RISE, TOWN, WIDE, YARD } from './town.js';
+// they run, stops about its business, and now and then goes in at a door and comes out again. At the sound of a gun those near it run indoors, and their streets are
+// empty till it's been quiet a while. `Ashore` (ashore.js) has them put about the town once it's painted.
+import { ART_UNIT as U } from './pixels.js';
+import { KINDS, drawBeast, poseOf, shadeBeast } from './fauna.js';
+import { CELL, DOOR, LANE, QUAY, RISE, YARD } from './townArt.js';
 
 /** `where` is the ground each keeps to, and `share` how many of a hundred they are. */
 export const TOWNSFOLK = {
@@ -66,7 +65,7 @@ export const TOWNSFOLK = {
     rest: [['..tt..m', '.Ttt..m', '.Tfff.m', '..raa.w', '.Rrrrfw', '.Rggg.w', '.Rrrr..', '..bbb..', '..kk...']],
   },
 };
-Object.assign(KINDS, TOWNSFOLK); // (so the painter of the folk ashore has them on his sheet, on the bench alone)
+Object.assign(KINDS, TOWNSFOLK); // (so the painter of the folk ashore has them on his sheet)
 
 const REACH = 150;            // squares each way that one will look for somewhere to go
 const FAR = [500, 7000];      // squares looked over before they've gone far enough, least and most
@@ -75,21 +74,28 @@ const HIDE = [14, 26], CALL = [4, 16]; // seconds indoors, from a gun, and on an
 const SPELL = { stand: [1, 4], act: [4, 10], rest: [10, 25] };
 const LEAST = 0.45;           // screen pixels a pixel of art below which they're too small to draw
 const pick = ([a, b]) => a + (b - a) * Math.random(), any = (list) => list[Math.floor(Math.random() * list.length)];
-const at = (k) => ({ x: TOWN.x + ((k % WIDE) + 0.5) * (CELL / U), y: TOWN.y + (Math.floor(k / WIDE) + 0.5) * (CELL / U) });
 
 export class Crowd {
   #from = new Int32Array((2 * REACH + 1) ** 2);
   #line = new Int32Array((2 * REACH + 1) ** 2);
+  #due;
 
-  /** `many` people about the lanes of `walk` (lab/town.js), and `guards` in the castle and on the mole. */
-  constructor(walk, many = 90, guards = 8) {
-    this.walk = walk;
-    this.all = [];
-    const spots = { [LANE]: [], [DOOR]: [], [QUAY]: [], [YARD]: [] };
-    for (let k = 0; k < walk.length; k++) if (walk[k]) spots[walk[k]].push(k);
-    const lot = Object.entries(TOWNSFOLK).filter(([k]) => k !== 'sentry').flatMap(([k, b]) => Array(b.share).fill(k));
-    for (let n = 0; n < many + guards; n++) {
-      const guard = n >= many, kind = guard ? 'sentry' : any(lot);
+  /** `many` people about the lanes of a `town` painted (`TownPicture`), and `guards` in the castle and on the mole: put there by `stock`. */
+  constructor(town, many = 90, guards = 8) {
+    Object.assign(this, { town, walk: town.walk, all: [] });
+    const spots = { [LANE]: [], [DOOR]: [], [QUAY]: [], [YARD]: [] }, lot = Object.entries(TOWNSFOLK).filter(([k]) => k !== 'sentry').flatMap(([k, b]) => Array(b.share).fill(k));
+    this.walk.forEach((g, k) => { if (g) spots[g].push(k); });
+    this.#due = { n: 0, many, all: many + guards, spots, lot };
+  }
+
+  /** Where a square of the town's ground lies, in the frame of its land. */
+  #at(k) { return { x: this.town.x + ((k % this.town.wide) + 0.5) * (CELL / U), y: this.town.y + (Math.floor(k / this.town.wide) + 0.5) * (CELL / U) }; }
+
+  /** Put them about the town, for as many milliseconds as are given. */
+  stock(ms = Infinity) {
+    const { many, all, spots, lot } = this.#due, t0 = performance.now();
+    while (this.#due.n < all && performance.now() - t0 < ms) {
+      const n = this.#due.n++, guard = n >= many, kind = guard ? 'sentry' : any(lot);
       // (One in ten of the townspeople on the mole, if it's no place they never go.)
       const ground = guard ? (n % 2 ? YARD : QUAY) : TOWNSFOLK[kind].where.includes(QUAY) && Math.random() < 0.18 ? QUAY : LANE;
       if (!spots[ground].length) continue;
@@ -97,7 +103,7 @@ export class Crowd {
       // The emptiest of a few places tried, so they're spread about, and with somewhere to go from there.
       let far = -1;
       for (let c = 0; c < 8; c++) {
-        const k = any(spots[ground]), p = at(k), off = Math.min(1e6, ...this.all.map((o) => (o.x - p.x) ** 2 + (o.y - p.y) ** 2));
+        const k = any(spots[ground]), p = this.#at(k), off = Math.min(1e6, ...this.all.map((o) => (o.x - p.x) ** 2 + (o.y - p.y) ** 2));
         if (off > far && this.#way(k, TOWNSFOLK[kind].where, () => false).seen > 60) { far = off; Object.assign(a, p, { k }); }
       }
       if (far >= 0) this.all.push(a);
@@ -106,24 +112,24 @@ export class Crowd {
 
   /** Look out along the ways from square `k` over the ground in `where`, nearest first, till `is(square)` or it's gone far enough: `path`, the squares to there, and how many were `seen`. */
   #way(k, where, is) {
-    const side = 2 * REACH + 1, from = this.#from, line = this.#line, x0 = (k % WIDE) - REACH, y0 = Math.floor(k / WIDE) - REACH, most = pick(FAR);
+    const side = 2 * REACH + 1, from = this.#from, line = this.#line, x0 = (k % this.town.wide) - REACH, y0 = Math.floor(k / this.town.wide) - REACH, most = pick(FAR);
     from.fill(-1);
     let n = 0, end = -1;
     line[n++] = REACH * side + REACH;
     from[line[0]] = line[0];
     for (let q = 0; q < n && q < most; q++) {
       const c = line[q], i = c % side, j = (c - i) / side;
-      if (is(this.walk[(y0 + j) * WIDE + x0 + i])) { end = c; break; }
+      if (is(this.walk[(y0 + j) * this.town.wide + x0 + i])) { end = c; break; }
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
         const a = i + di, b = j + dj, x = x0 + a, y = y0 + b, m = b * side + a;
-        if (a < 0 || b < 0 || a >= side || b >= side || x < 0 || y < 0 || x >= WIDE || y >= DEEP || from[m] >= 0 || !where.includes(this.walk[y * WIDE + x])) continue;
+        if (a < 0 || b < 0 || a >= side || b >= side || x < 0 || y < 0 || x >= this.town.wide || y >= this.town.deep || from[m] >= 0 || !where.includes(this.walk[y * this.town.wide + x])) continue;
         from[m] = c;
         line[n++] = m;
       }
       end = c;
     }
     const path = [];
-    for (let c = end; from[c] !== c; c = from[c]) path.push((y0 + Math.floor(c / side)) * WIDE + x0 + (c % side));
+    for (let c = end; from[c] !== c; c = from[c]) path.push((y0 + Math.floor(c / side)) * this.town.wide + x0 + (c % side));
     return { path: path.reverse(), seen: n };
   }
 
@@ -153,13 +159,13 @@ export class Crowd {
   #walk(a, dt) {
     let left = TOWNSFOLK[a.kind].pace * (a.what === 'flee' ? 2.4 : 1) * dt;
     while (left > 0 && a.path.length) {
-      const to = at(a.path[0]), dx = to.x - a.x, dy = to.y - a.y, far = Math.hypot(dx, dy);
+      const to = this.#at(a.path[0]), dx = to.x - a.x, dy = to.y - a.y, far = Math.hypot(dx, dy);
       if (far > left) { a.x += (dx / far) * left; a.y += (dy / far) * left; break; }
       a.x = to.x; a.y = to.y; a.k = a.path.shift(); left -= far;
     }
     // Which way they face goes by where they'll be a little further on, not by every crook in the lane.
     const on = a.path[Math.min(8, a.path.length - 1)];
-    if (on != null) { const dx = at(on).x - a.x; if (Math.abs(dx) > 0.6) a.dir = dx > 0 ? 1 : -1; }
+    if (on != null) { const dx = this.#at(on).x - a.x; if (Math.abs(dx) > 0.6) a.dir = dx > 0 ? 1 : -1; }
     if (a.path.length) return;
     if (a.enters) { a.what = 'indoors'; a.t = pick(a.what === 'flee' || a.hiding ? HIDE : CALL); a.enters = a.hiding = false; } else { a.what = 'stand'; a.t = a.hiding ? pick(HIDE) : 0.3; a.hiding = false; }
   }
@@ -175,15 +181,15 @@ export class Crowd {
     a.what = 'flee';
   }
 
-  /** A gun goes off: all run for a door. */
-  startle() { for (const a of this.all) a.fright = Math.random() * EAR; }
+  /** Something goes off at a point: all within `reach` run for a door. */
+  startle(x, y, reach) { for (const a of this.all) if ((a.x - x) ** 2 + (a.y - y) ** 2 < reach * reach) a.fright = Math.random() * EAR; }
 
-  /** Draw those in sight on a canvas of `dpr` pixels to one of the screen's, over the town. */
-  draw(ctx, cam, dpr) {
+  /** Draw those in sight on a canvas of `dpr` pixels to one of the screen's, over the town, whose land lies `dx`, `dy` off. */
+  draw(ctx, cam, dpr, dx, dy) {
     const d = (cam.scale / U) * dpr;
     if (d < LEAST) return;
-    const seen = this.all.filter((a) => a.what !== 'indoors' && cam.inSight(a.x, a.y, 5)).sort((a, b) => a.y - b.y).map((a) => {
-      const s = cam.toScreen(a.x, a.y), up = Math.round(RISE[this.walk[a.k]] * 0.35 * U);
+    const seen = this.all.filter((a) => a.what !== 'indoors' && cam.inSight(a.x + dx, a.y + dy, 5)).sort((a, b) => a.y - b.y).map((a) => {
+      const s = cam.toScreen(a.x + dx, a.y + dy), up = Math.round(RISE[this.walk[a.k]] * 0.35 * U);
       return { pose: poseOf(a), x: s.x * dpr, y: s.y * dpr - up * d };
     });
     ctx.save();

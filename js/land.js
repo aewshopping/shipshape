@@ -14,6 +14,10 @@ import { allSorts, jungle } from './jungle.js';
 import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
 import { aegean, limestone, marsh, olives } from './mediterranean.js';
 import { grows, paintBluff } from './bluffArt.js';
+import { LANTERN } from './barbary.js';
+import { paintPlinth } from './masonry.js';
+import { Roads } from './roads.js';
+import { TownPicture } from './townArt.js';
 import { DRAUGHT, MAP, TERRAIN } from './config.js';
 
 export const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
@@ -501,6 +505,9 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   // (Where the tropics' ground is wet, for the jungle; a desert has no use for it.)
   const wet = look === LOOKS.tropic ? new Chart(B.minX, B.minY, W, H, 2) : null;
   if (wet) for (let j = 0; j < wet.ny; j++) for (let i = 0; i < wet.nx; i++) wet.v[j * wet.nx + i] = fbm((B.minX + i * 2) / 35, (B.minY + j * 2) / 35, seeds.wet, 3);
+  // A port's town is painted by hands of its own, set to it at once, and is kept through any change of the light.
+  const pace = pacer(), high = survey.bluffs.filter((b) => !b.made), plinths = survey.bluffs.filter((b) => b.made), town = survey.recipe.town ? townFor(survey, plinths) : null;
+  if (town) town.painting ??= town.paint(pace);
   times.chart = performance.now() - t0;
 
   // The sprites, a few of each kind.
@@ -518,19 +525,24 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   const items = [];
   const coral = (x, y) => survey.coral(x, y);
   const grid = (step, seed, fn) => survey.scatter(step, seed, fn);
-  const pace = pacer();
   const areas = look.areas(survey, ch, B), bluffs = [];
-  for (const b of survey.bluffs) bluffs.push(await paintBluff(b, survey.recipe.look, pace));
-  areas.push(...bluffs.flatMap((b) => b.areas));
+  for (const b of high) bluffs.push(await paintBluff(b, survey.recipe.look, pace));
+  const works = [];
+  for (const p of plinths) { works.push(paintPlinth(p, ch)); await pace(); }
+  areas.push(...bluffs.flatMap((b) => b.areas), ...works);
+  /** Whether anything's built at a point, or within `by` units: nothing grows there, nor lies about on the ground. */
+  const built = town || plinths.length ? (x, y, by = 0) => !!town?.on(x, y, by) || plinths.some((p) => p.under(x, y) > -by) : () => false;
+  const roads = survey.recipe.town?.roads ? new Roads(survey.recipe.town.roads, (x, y) => ch.at(x, y) > 0.012 && !built(x, y)) : null;
   const site = { survey, ch, wet, areas, sprites };
   const here = (x, y) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY;
-  look.plant(site, (x, y, sp) => { if ((!within || here(x, y)) && survey.bluffs.every((b) => grows(b, x, y, sp, sprites.blocks))) items.push({ x, y, sp }); });
+  look.plant(site, (x, y, sp) => { if ((!within || here(x, y)) && !built(x, y, 2) && !roads?.on(x, y, 1.5) && high.every((b) => grows(b, x, y, sp, sprites.blocks))) items.push({ x, y, sp }); });
   // The rocks awash over the coral and the skerries off the reef, where the chart has them (they're solid to a hull).
   const rocks = survey.rocks.filter((rk) => !within || here(rk.x, rk.y)).map((rk) => {
     const of = rk.stone && look === LOOKS.tropic ? blocks() : sprites; // (a tropic island's own are the reef's)
     return { ...rk, sp: of[rk.kind === 'awash' ? 'awash' : 'skerries'][rk.n] };
   });
   for (const rk of rocks) items.push({ x: rk.x, y: rk.y, sp: rk.sp });
+  for (const l of survey.recipe.lanterns ?? []) items.push({ x: l.x, y: l.y, sp: lantern() });
   // Kept in squares by where they stand, each square's nearest last.
   const bx = Math.ceil(W / BUCKET), by = Math.ceil(H / BUCKET);
   const buckets = Array.from({ length: bx * by }, () => []);
@@ -559,6 +571,16 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
       paper.save();
       paper.beginPath(); paper.rect(i0, j0, i1 - i0, j1 - j0); paper.clip();
       paper.drawImage(wash.cv, (wash.x0 - B.minX) / TEX, (wash.y0 - B.minY) / TEX, wash.cv.width / TEX, wash.cv.height / TEX);
+      paper.restore();
+    }
+    // The roads that lead away from its town; and the platforms its batteries stand on, all that's seen of them far out.
+    if (roads || works.length) {
+      paper.save();
+      paper.beginPath(); paper.rect(i0, j0, i1 - i0, j1 - j0); paper.clip();
+      paper.scale(1 / TEX, 1 / TEX);
+      paper.translate(-B.minX, -B.minY);
+      roads?.wash(paper);
+      for (const { ring, soft } of works) { paper.fillStyle = RAMPS[soft[0]][soft[1]]; paper.beginPath(); for (const [x, y] of ring) paper.lineTo(x, y); paper.fill(); }
       paper.restore();
     }
     // The rock kept only as a shape (`path`), soft, under its crisp picture and for what's seen of it far out.
@@ -606,6 +628,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   // beyond its foot), nor up on dry land. They're drawn live over the tiles, so where each may show is worked out here.
   // They break a pixel short of whatever stands there.
   const covered = (x, y) => {
+    if (town?.hides(x, y) || plinths.some((p) => p.under(x, y) > -2 / U)) return true;
     const i0 = Math.floor((x - B.minX - TALL) / BUCKET), i1 = Math.floor((x - B.minX + TALL) / BUCKET);
     const j0 = Math.floor((y - B.minY - TALL) / BUCKET), j1 = Math.floor((y - B.minY + TALL) / BUCKET);
     for (let bj = Math.max(0, j0); bj <= Math.min(by - 1, j1); bj++) for (let bi = Math.max(0, i0); bi <= Math.min(bx - 1, i1); bi++) {
@@ -661,7 +684,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     jobs.push({ ...box, run: () => paintGround(i, j, i1, j1) });
   }
   const map = {
-    chart: ch, areas, bluffs, site, look, bounds: B, key: survey.key,
+    chart: ch, areas, bluffs, site, look, town, roads, built, bounds: B, key: survey.key,
     ground: { cv, x: B.minX, y: B.minY, w: gw, h: gh },
     // A coast runs on past the end of what's painted, which lies beyond the map's edge: its ground is drawn out from there.
     runsOn: survey.recipe.coast ? RUNS_ON : 0,
@@ -673,6 +696,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     stats: { times, items: items.length, coast: coast.length, ripples: ripples.length, mb: bytes / 1048576, ground: `${gw}×${gh}` },
     /** Whether all that's seen in a box of the map is painted (past the ends of a coast, what it's drawn from: `runOn`). */
     ready(x0, y0, x1, y1) {
+      if (town && !town.ready(x0, y0, x1, y1)) return false;
       if (!jobs.length) return true;
       const xs = [[x0, x1]], ys = [[y0, y1]];
       if (this.runsOn) { xs.push([2 * B.minX - x1, 2 * B.minX - x0], [2 * B.maxX - x1, 2 * B.maxX - x0]); ys.push([2 * B.minY - y1, 2 * B.minY - y0], [2 * B.maxY - y1, 2 * B.maxY - y0]); }
@@ -689,6 +713,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     jobs.splice(jobs.indexOf(next), 1);
   }
   times.ground = performance.now() - t1;
+  await (town?.painting);
   times.total = performance.now() - t0;
   progress(1, 'Ready');
   return map;
@@ -1065,6 +1090,7 @@ export function drawTufts(ctx, cam, map, dpr) {
     const r = hash(gx, gy, 53);
     if (r < 0.8) continue;
     const x = (gx + hash(gx, gy, 51)) * step, y = (gy + hash(gx, gy, 52)) * step;
+    if (map.built(x, y, 0.6) || map.roads?.on(x, y)) continue;
     const bits = map.look.tuft(map.site, x, y, ch.at(x, y), r);
     if (!bits) continue;
     const s = cam.toScreen(x, y);
@@ -1232,8 +1258,10 @@ export class TileCache {
     const map = this.map;
     if (opts.ground) drawGround(c, look, map);
     if (opts.ground) for (const m of map.areas) drawArea(c, look, m, dpr);
+    if (opts.ground) map.roads?.draw(c, look, dpr, viewBox(look, 1));
     const list = opts.sprites ? standing(look, map) : [];
     const sc = pool.scratch ??= freshContext(TILE, TILE);
+    if (map.town && sc) this.#townShade(c, sc, look, dpr);
     if (sc && opts.sprites && opts.shadows && (L * dpr) / U >= FAR_SPRITES) {
       // The shadows, laid only where there's ground to fall on (the tile's own pixels mask them), then darkening it.
       sc.setTransform(1, 0, 0, 1, 0, 0);
@@ -1252,10 +1280,32 @@ export class TileCache {
     }
     if (opts.tufts) drawTufts(c, look, map, dpr);
     if (opts.water && (L * dpr) / U < 0.999) drawWater(c, look, map, 0, dpr);
+    map.town?.lay(c, look, dpr);
     if (opts.sprites && (L * dpr) / U >= FAR_SPRITES) stampAll(c, look, list, dpr, false);
     const t = { cv, used: pool.clock };
     this.tiles.set(key, t);
     return t;
+  }
+
+  /** The shadow of a town: darkening the ground, and a wash over open water, where the tile is clear. */
+  #townShade(c, sc, look, dpr) {
+    const { town } = this.map, a = look.toWorld(0, 0), b = look.toWorld(look.w, look.h);
+    if (b.x < town.box.x0 || a.x > town.box.x1 || b.y < town.box.y0 || a.y > town.box.y1) return;
+    const fresh = () => { sc.setTransform(1, 0, 0, 1, 0, 0); sc.globalCompositeOperation = 'source-over'; sc.clearRect(0, 0, TILE, TILE); sc.setTransform(dpr, 0, 0, dpr, 0, 0); };
+    fresh();
+    town.lay(sc, look, dpr, 'land');
+    sc.setTransform(1, 0, 0, 1, 0, 0);
+    sc.globalCompositeOperation = 'destination-in';
+    sc.drawImage(c.canvas, 0, 0);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'multiply';
+    c.drawImage(sc.canvas, 0, 0);
+    fresh();
+    town.lay(sc, look, dpr, 'sea');
+    c.globalCompositeOperation = 'destination-over';
+    c.drawImage(sc.canvas, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   /** Whether a tile is all open sea: no ground under it and nothing standing in it. */
@@ -1314,6 +1364,21 @@ const built = new Map();     // key -> { map, tiles } once made
 const building = new Map();  // key -> the promise of it while it's being made
 const waiting = new Map();   // key -> { survey, x, y } of those still to be made, and where each lies
 const eye = { x: 0, y: 0 };  // where the player's looking
+const towns = new Map();     // key -> the picture of a port's town, which is the same by day and by night, so it's kept when the light changes
+/** The picture of the town on `survey`, with room left for the platforms its batteries stand on. */
+function townFor(survey, plinths) {
+  if (!towns.has(survey.key)) towns.set(survey.key, new TownPicture(survey.recipe.town, plinths));
+  return towns.get(survey.key);
+}
+/** The lantern that stands at the back of a port's batteries, painted once a light. */
+let post = null;
+onRelight(() => { post = null; });
+function lantern() {
+  if (post) return post;
+  post = new Sprite(4, 12, 1, 11);
+  for (const [x, y, ramp, tone] of LANTERN) post.words[(y + 11) * post.w + x + 1] = word(RAMPS[ramp][tone]);
+  return post.done();
+}
 onRelight(() => {
   for (const b of built.values()) { b.tiles.dispose(); retireMap(b.map); }
   built.clear();
@@ -1337,6 +1402,7 @@ function keepOnly(keys) {
     retireMap(b.map);
     built.delete(key);
   }
+  for (const [key, t] of towns) if (!keys.has(key)) { t.stop(); towns.delete(key); }
   for (const list of [building, waiting]) for (const key of list.keys()) if (!keys.has(key)) list.delete(key);
 }
 
@@ -1419,7 +1485,7 @@ export class Land {
     const looks = new Set();
     for (const { map } of new Set(this.isles.map((i) => built.get(i.key)).filter(Boolean))) {
       painted += map.stats.times.total ?? 0;
-      mb += map.stats.mb + map.areas.reduce((s, m) => s + (m.held?.() ?? 0), 0) / 1048576;
+      mb += map.stats.mb + (map.town?.bytes ?? 0) / 1048576 + map.areas.reduce((s, m) => s + (m.held?.() ?? 0), 0) / 1048576;
       looks.add(map.look);
     }
     const bytes = (sp) => sp.w * sp.h * 4 + (sp.shadow ? bytes(sp.shadow) : 0);
@@ -1431,6 +1497,14 @@ export class Land {
 
   /** The painted maps of its islands, those that are ready, each with where it lies. */
   get maps() { return this.isles.flatMap(({ dx, dy, key }) => { const b = built.get(key); return b ? [{ dx, dy, map: b.map }] : []; }); }
+
+  /** The lights that burn ashore by night, in the world: `up`, how high each hangs, and `reach`, how far it throws, in units. */
+  get lamps() {
+    return (this.lit ??= this.isles.flatMap(({ dx, dy, survey, key }) => {
+      const { town, lanterns = [] } = survey.recipe;
+      return [...(town ? townFor({ key, recipe: survey.recipe }, survey.bluffs.filter((b) => b.made)).lamps : []), ...lanterns.map((l) => ({ ...l, up: 4.4, reach: 11 }))].map((l) => ({ ...l, x: l.x + dx, y: l.y + dy }));
+    }));
+  }
 
   /** Whether any island, or tiles of one, are still to be painted, so the map should be drawn again soon. */
   get busy() { return this.missing > 0; }

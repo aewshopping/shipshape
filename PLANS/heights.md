@@ -1,6 +1,6 @@
 # Ground at three heights
 
-**Built**: the rules (`RAISED` in `config.js`, `bluffs.js`), the bluffs (`bluffArt.js`, `lab/heights.html`) and the first of them in a map, under Tripoli's English fort. What follows is why they're as they are, and what's still to do. The owner asked for
+**Built**: the rules (`RAISED` in `config.js`, `bluffs.js`), the bluffs (`bluffArt.js`, `lab/heights.html`) the first of them in a map, under Tripoli's English fort, and stone platforms (`Plinth`, `masonry.js`) under its other five batteries, with a town whose houses stop only low guns. What follows is why they're as they are, and what's still to do. The owner asked for
 three levels: the ground as it is, *elevated* (a fort, a shelf of rock) and *high* (a cliff), that can be seen, that let guns fire over low things such as rocks and be hit in return, and that carry shot further.
 
 **Settled by the owner:** the reaches (125, 160, 200); that a cliff's guns are blind close underneath, in a small patch only; and high ground as **bluffs**, long and sloping away behind, never a flat round top, with no break in the line of
@@ -54,7 +54,6 @@ The owner turned down raised mountains, terraces and cliffs before (`TERRAIN.md`
 
 ## Still to do
 
-* **Tripoli's other batteries**: the castle, the reef's two and the great shoal's on masonry (a tower, a plinth), as the table above has them, with the town. Only the English fort is raised yet, so `port-check` still finds ways in.
-* **Houses** should stop shot from low guns and not from raised ones, once there are any.
+* **Tripoli's gunboat**: she still slips in over the reef untouched (a frigate has 2.2 turns under fire at least, a brig 1.7).
 * **Marksmen** take no notice of land at all, high or low, as before.
 * **Generated maps**: a bluff along a mainland's shore, as a piece of its recipe. On kinds of land other than the desert and limestone its colours are the desert's, till the owner has passed others (`MADE` in `bluffArt.js`).

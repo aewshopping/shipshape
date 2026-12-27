@@ -11,19 +11,23 @@ import { AWASH, Chart, SKERRIES, fbm, onStone, rockNear, rockOf } from './chart.
 import { profile } from './coast.js';
 import { CLIMES } from './atlas.js';
 import { clamp01, hash } from './util.js';
+import { Plinth } from './bluffs.js';
+import { Town } from './town.js';
 
 const FRAME = 896;   // units each way from the middle of the map that a port is charted: past its edge, as far as is seen
 const FELT = 4;      // units between the points how far inland it lies is worked out at
 const ROUGH = { amp: 5, scale: 26 };  // how far its traced lines are roughened, units each way, and over how many
 const FALL = 0.009;  // how fast the bottom drops from the edge of a bank, chart depth a unit
 const DEEP = -0.62;  // the open sea
+const WALL = 2;       // units within the foot of a wall that its ground is as high as it goes
 const CLEAR = 88;    // units to seaward of its outermost bank that a port is charted: past that there's nothing but open sea, which needs no chart
 
 /**
  * The ports. `source` is the plate; `land` the shore, a ring of points with the land inside it; `rock` bare rock standing on it or out of the sea (its middle,
  * half its length and breadth, and the degrees it's turned); `bluffs` ground that stands high (`Bluff`: the points of its edge, each with how high it is there, the low ground on its left hand; `back` in units); `banks` what lies under water, each a ring with its depth (`DRAUGHT`: 0.04 floats
  * a gunboat, 0.1 a brig, 0.18 anything), the deepest first; `awash` and `skerries` single rocks; `palms` clumps of trees, with how many.
- * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, `moorings` where its ships ride at
+ * `town` is its town (`town.js`, `barbary.js`): its `walls`, `castle` and `mole`, each a ring; the middle of its `mosques`, with their length and breadth in units; the middle of the castle's `yard`; `lanes`, the way its lanes lie; `quay`, the way the mole runs out; its `gates`, with the way each looks out; and the `roads` that lead away from them.
+ * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, with how high a platform of masonry is built there to raise it, if any (`Plinth`), and the ramp of its stone if it isn't the honey-coloured sort; `moorings` where its ships ride at
  * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from (only `lab/port-check.mjs` asks); and `enter` the side of the map an attacker comes in by, with how far in from it his zone begins (`off`), how far along
  * it the zone's middle lies, and its length, units.
  */
@@ -63,7 +67,22 @@ export const PORTS = {
     awash: [[462, 333], [468, 341], [478, 336], [500, 343], [515, 340], [525, 337], [540, 284], [548, 288], [575, 298], [583, 299], [600, 299], [640, 245], [648, 247], [655, 262], [668, 265],
       [40, 459], [70, 454], [95, 443], [132, 424], [192, 424], [230, 419], [245, 418], [262, 402], [282, 397], [292, 386], [305, 380], [302, 372], [980, 570], [1000, 556], [1012, 566], [1046, 552]],
     palms: [[355, 690, 7], [395, 730, 6], [330, 625, 5], [450, 765, 7], [700, 668, 4], [735, 640, 5], [905, 600, 4], [1030, 616, 6], [60, 500, 5], [100, 490, 4], [560, 745, 5], [280, 640, 6], [310, 660, 5]],
-    posts: [[322, 407, -40], [801, 570, -115], [326, 561, 0], [222, 446, -90]],
+    town: {
+      walls: [[132, 455], [180, 450], [234, 449], [241, 470], [250, 490], [272, 516], [298, 541], [286, 556], [304, 590], [238, 602], [222, 604], [200, 597], [142, 550], [122, 540], [130, 535]],
+      castle: [[301, 540], [312, 539], [326, 552], [329, 565], [318, 573], [316, 588], [303, 586], [291, 562]],
+      mole: [[318, 418], [329, 426], [355, 474], [349, 480], [341, 474], [312, 428]],
+      mosques: [[252, 520, 24, 17], [196, 480, 20, 15], [226, 568, 20, 14], [168, 520, 17, 13]],
+      yard: [315, 562], lanes: 0.62, quay: [37, 56],
+      gates: [[264, 597.3, 80], [171, 573.5, 129], [238, 460.8, -18]], // the south gate, the oasis gate, and the gate to the mole
+      roads: [
+        [[264, 597], [266, 618], [292, 652], [330, 700], [392, 752], [470, 778], [540, 756], [582, 720], [628, 706], [690, 706], [745, 662], [788, 622], [812, 600]], // round the bay to the English fort
+        [[266, 618], [262, 660], [285, 720], [276, 800], [300, 900]], // to the south
+        [[171, 573], [158, 592], [124, 612], [70, 628], [0, 632]],
+        [[238, 461], [246, 452], [248, 441], [252, 437], [262, 432], [272, 426], [282, 421], [292, 418], [306, 421]],
+      ],
+    },
+    // The mole's head; the English fort; the platform under the castle; the reef's western end and its eastern; the great shoal; and the beach west of the town.
+    posts: [[322, 407, -40, 9], [801, 570, -115], [341, 562, 0, 9, 'stone'], [440, 345, -120, 9], [638, 267, 60, 9], [738, 410, -130, 9], [214, 441, -93]],
     moorings: [[430, 440, -60], [515, 470, -80], [470, 520, -60], [560, 430, -60], [590, 500, -90], [430, 560, -45], [520, 560, -90], [640, 360, -45]],
     traders: [[390, 530, 80], [560, 590, 20], [600, 560, 200], [470, 600, 100]],
     road: [500, 520],
@@ -101,6 +120,10 @@ export function portRecipe(name, seed, make) {
     outcrops: port.rock.map(([x, y, long, broad, turn]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, rx: long * scale, ry: broad * scale, ...turnOf(turn) }; }),
     clumps: port.palms.map(([x, y, palms], k) => { const [px, py] = placed(port, x, y); return { x: px, y: py, palms: Math.round(palms * [0, 0.4, 1, 1.6, 2.2][make.green]), wide: 9 + palms, seed: seedOf(k) }; }).filter((c) => c.palms),
     bluffs: (port.bluffs ?? []).map((b) => ({ ...b, rim: b.rim.map(([x, y, h]) => [...placed(port, x, y), h]) })),
+    plinths: port.posts.filter(([, , , high]) => high).map(([x, y, turn, high, of]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(turn), high, of }; }),
+    // A lantern either side of the back of each battery, that burns by night.
+    lanterns: port.posts.flatMap(([x, y, turn, high]) => { const [px, py] = placed(port, x, y), { c, s } = turnOf(turn); return [-1, 1].map((k) => { const [u, v] = high ? [-10.5, k * 15 - 3] : [-11, k * 14]; return { x: px + u * c - v * s, y: py + u * s + v * c }; }); }),
+    town: port.town && { ...port.town, ...Object.fromEntries(['walls', 'castle', 'mole'].map((k) => [k, ring(port.town[k])])), yard: placed(port, ...port.town.yard), roads: port.town.roads.map(ring), gates: port.town.gates.map(([x, y, way]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(way) }; }), mosques: port.town.mosques.map(([x, y, w, h]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, w, h }; }) },
     gullies: [], spits: [], stacks: [],
     // (The noise that shapes the shore itself is always the same.)
     dunes: 4177, rough: 612, coral: 9341, awash: { seed: 77, coral: 0.72 }, paint: { wet: seedOf(90), ripples: seedOf(91), scrub: seedOf(92) },
@@ -134,6 +157,14 @@ export class PortLie {
 
   constructor(recipe) {
     this.recipe = recipe;
+    this.works = [...recipe.plinths.map((p) => new Plinth(p)), ...(recipe.town ? [new Town(recipe.town)] : [])];
+  }
+
+  /** How far within anything built there a point lies: walls and platforms stand on ground of their own, so what's drawn and what a hull strikes are always one. */
+  #built(x, y) {
+    let d = -Infinity;
+    for (const w of this.works) d = Math.max(d, w.under(x, y));
+    return d;
   }
 
   /** How far inland of the waterline each square of it lies (below 0, out to sea). */
@@ -156,10 +187,16 @@ export class PortLie {
       h = Math.max(h, d > 0 ? floor : floor + d * FALL);
     }
     if (h > 0.1) h = Math.max(0.1, h + 0.16 * (fbm(x / 34, y / 22, dunes, 2) - 0.5));
-    return onStone(h, this.rocky(x, y));
+    const k = this.#built(x, y);
+    return onStone(onStone(h, this.rocky(x, y)), Math.min(1, k / WALL));
   }
 
-  rocky(x, y) { return rockOf(this.recipe.outcrops, this.recipe.dunes + 3, x, y); }
+  /** (The foot of anything built, all round, is as hard as rock.) */
+  rocky(x, y) {
+    const k = this.#built(x, y), stone = rockOf(this.recipe.outcrops, this.recipe.dunes + 3, x, y);
+    return k < WALL * 2 ? Math.max(stone, k / WALL) : stone;
+  }
+
   rockyNear(x, y, reach) { return rockNear(this.recipe.outcrops, this.recipe.dunes + 3, x, y, reach); }
 
   // No stream runs out in any of them yet, nor is any part of one a lagoon to the painter.

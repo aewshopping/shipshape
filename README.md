@@ -144,8 +144,8 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
 * **Gibraltar** is where the Armament is best met: its four batteries fight beside your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
 * **Toulon**, with its own batteries, is the last battle of all, open once the Armament is beaten, wherever that was. Lose there and you may try again with the fleet you had.
-* The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with a battery on the mole and another at the
-  English Fort: both must be taken, blown up or silenced to win it.
+* The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries: on the mole, by the
+  castle, at the English Fort, at each end of the reef and on the great shoal. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 
 ### Battle settings
@@ -177,7 +177,7 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   battle, clear of where the fleets deploy and with open water between them (each with a reef and shallows, a beach, palms and
   jungle, and the bigger ones granite heights; **Change the map** makes it a single island, or more of them), **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
   escape that way), **Deep sea**, nothing but water, or **Tripoli**, the
-  real harbour from a plan of 1764, always the same: a reef to seaward, shoals within, and a mole. The French hold it. The map is made from its **chart**, a number
+  real harbour from a plan of 1764, always the same: a white town under a red castle, a reef to seaward, shoals within, and a mole. The French hold it. The map is made from its **chart**, a number
   shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing
   the fleets meet on), and, with a wind, the same wind. A new chart is drawn for each battle; type a number (the report names
   each battle's) to fight on it again, whichever map it's of, or tap the die for another. See **The island** below.
@@ -261,7 +261,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   But close under the point neither side's guns can reach: a narrow blind spot about two frigates long, marked off the point with its arcs. Cover it with another battery or a ship.
   All else is as for the straight one.
 
-  **High ground.** In a port a battery may stand on a bluff, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and reach further: a third as far again if elevated, more than half as far
+  **High ground.** In a port a battery may stand on a bluff or a stone platform, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and reach further: a third as far again if elevated, more than half as far
   again if high. You can fire back at it over the same rocks once it's within your own reach. Close under a cliff a high battery's guns can't reach you, nor yours it: a dotted line across its arc shows how near.
   Nobody can grapple it up there. Its people must be stormed from the land.
 
@@ -579,7 +579,7 @@ afloat, wherever she lies.
   rock, or the jungle behind the beach (the trees' height). So shot skims over the sand and the shallows but stops in
   the trees and on the skerries, and a gun captain won't fire when the jungle or a skerry stands between his gun and
   the enemy. A limestone or olive country stops shot as the jungle does. Desert, Aegean and marsh are all as low as a beach: only their rock stops shot,
-  so ships can fire across a spit or a headland of them. Rock at the water's edge holes a ship that runs onto it.
+  so ships can fire across a spit or a headland of them. A town's houses and walls stop shot from low guns, but not from guns on high ground. Rock at the water's edge holes a ship that runs onto it.
 * The computer's captains keep off the island and out of water too shallow for them, know it stops shot, find their
   way round it to reach you, and work off the bottom when they touch it.
 
@@ -760,7 +760,11 @@ All code is plain ES modules in `js/`:
 | `mediterranean.js` | The four Mediterranean looks, mainland and islands: limestone and pines, the dry Aegean, olives and vines, marsh |
 | `ashore.js` | Who's ashore in a battle: puts the animals and people on the land, moves and draws them, and frightens them |
 | `fauna.js` | The animals and birds ashore: their pictures, and how they go about |
-| `folk.js` | The people ashore: herdsmen, farmers and bathers |
+| `folk.js`, `townsfolk.js` | The people ashore: herdsmen, farmers and bathers, and those of a town |
+| `ports.js` | The real harbours: each one's trace, its town, batteries, moorings and roads |
+| `town.js` | A town as the rules know it: how high it stands, and what shot it stops |
+| `barbary.js`, `townArt.js`, `townWorker.js` | A Barbary town's look, and the painter that builds it |
+| `masonry.js`, `roads.js` | The platforms batteries stand on, and the roads from a town's gates |
 | `granite.js` | A rocky tropic shore's look: ledges, blocks and stacks of granite |
 | `jungle.js` | A jungle mainland's look, and the tropics' trees: the roof of leaves, streams, mangroves |
 | `clouds.js` | Clouds drifting over the battle, seen only from high up |

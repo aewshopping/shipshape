@@ -1,29 +1,38 @@
-// Proves the sample town is sound (lab/town.js): that wherever something stands, something is painted, so no sea shows behind a wall; and that it can
-// be kept as colour numbers, a byte a pixel, in squares of `SQUARE` pixels with the empty ones left out (GUIDES/map-types.md, Ports). Half a minute.
+// Proves a port's town is sound (js/barbary.js, js/townArt.js): that wherever something stands, something is painted, so no sea shows behind a wall; that its colours fit a byte a pixel; that nothing of it but a boulder's edge
+// stands in the water; that its roads are on dry land from its gates; and that its people have somewhere to go (GUIDES/map-types.md, *How a port looks*). About ten seconds.
 //
-//   node lab/town-check.mjs            both styles by day, and the first by night
-import { STYLES, TOWN, paintTown, standing } from './town.js';
+//   node lab/town-check.mjs [port]
+import { asMade } from '../js/atlas.js';
+import { portLand } from '../js/chart.js';
+import { TownPicture, paintTown } from '../js/townArt.js';
+import { ART_UNIT as U } from '../js/pixels.js';
 
-const SQUARE = 128, { W, H, x: X, y: Y } = TOWN, UNIT = TOWN.w / W;
-const stood = new Uint8Array(W * H);
-for (let j = 0, k = 0; j < H; j++) for (let i = 0; i < W; i++, k++) stood[k] = standing(X + (i + 0.5) * UNIT, Y + (j + 0.5) * UNIT).m ? 1 : 0;
+const name = process.argv[2] ?? 'tripoli', { survey } = portLand(name, 7, asMade(name)), { town: plan } = survey.recipe;
+if (!plan) { console.log(`${name} has no town.`); process.exit(); }
+const plinths = survey.bluffs.filter((b) => b.made), town = new TownPicture(plan, plinths), { W, H, x: X, y: Y, cols } = town, ch = survey.chart;
+const wrong = [], say = (ok, good, bad) => { console.log(`  ${ok ? good : `AMISS: ${bad}`}`); if (!ok) wrong.push(bad); };
+const parts = [], start = Date.now();
+for (const _ of paintTown(plan, plinths, (p) => parts.push(p)));
+const took = (Date.now() - start) / 1000, colours = parts.at(-1).table.length, squares = parts.flatMap((p) => p.squares).filter(Boolean), side = Math.sqrt(squares[0].length);
 
-let amiss = 0;
-for (const [when, look] of [...Object.keys(STYLES).map((s) => ['day', s]), ['night', Object.keys(STYLES)[0]]]) {
-  const colours = new Set(), squares = new Set();
-  let bare = 0, first = null;
-  const start = Date.now();
-  paintTown(when, (from, to, { im, un }) => {
-    const px = new Uint32Array(im.buffer), shade = new Uint32Array(un.buffer);
-    for (let j = from, k = 0; j < to; j++) for (let i = 0; i < W; i++, k++) {
-      if (px[k]) colours.add(px[k]);
-      if (px[k] || shade[k]) squares.add(Math.floor(j / SQUARE) * 1000 + Math.floor(i / SQUARE));
-      if (!px[k] && stood[j * W + i]) { bare++; first ??= [i, j]; }
-    }
-  }, 0, 1, 96, look);
-  const fits = colours.size < 254; // (a number for nothing there, and one for the shadow on the ground)
-  if (bare || !fits) amiss++;
-  console.log(`${look} by ${when}: ${bare ? `${bare} pixels show what's behind, the first at ${first}` : 'nothing shows through'}; ${colours.size} colours${fits ? '' : ', too many for a byte'}; ${squares.size} squares, ${((squares.size * SQUARE * SQUARE) / 1048576).toFixed(1)} MB; ${((Date.now() - start) / 1000).toFixed(1)} s`);
+let bare = 0, first = null, wet = 0, at = null;
+for (const { from, squares: row } of parts) for (let j = from; j < Math.min(H, from + side); j++) for (let i = 0; i < W; i++) {
+  const x = X + (i + 0.5) / U, y = Y + (j + 0.5) / U, stands = town.standing(x, y);
+  if (!stands.m) continue;
+  const n = row[Math.floor(i / side)]?.[(j - from) * side + (i % side)] ?? 0;
+  if (n < 2) { bare++; first ??= [i, j]; }
+  if (stands.m !== 'rock' && ch.at(x, y) < 0) { wet++; at ??= [x.toFixed(0), y.toFixed(0), stands.m]; }
 }
-console.log(amiss ? 'Something is amiss.' : 'All sound.');
-process.exit(amiss ? 1 : 0);
+console.log(`\n${name}'s town: ${colours} colours, ${squares.length} squares of ${Math.ceil(H / side) * cols}, ${((squares.length * side * side) / 1048576).toFixed(1)} MB; ${took.toFixed(1)} s to paint with one hand`);
+say(!bare, 'nothing shows through it', `${bare} pixels show what's behind, the first at ${first}`);
+say(colours < 254, 'its colours fit a byte', `${colours} colours, too many for a byte`);
+say(!wet, 'all of it stands on dry land', `${wet} pixels of it stand in the sea, the first at ${at}`);
+const sunk = plan.roads.flat().filter(([x, y]) => Math.abs(x) < 800 && Math.abs(y) < 800 && ch.at(x, y) < 0.012);
+say(!sunk.length, 'its roads are on dry land', `its roads go through the sea at ${sunk.map((p) => p.map(Math.round)).join('; ')}`);
+const far = plan.gates.filter((g) => !plan.roads.some(([[x, y]]) => Math.hypot(x - g.x, y - g.y) < 6));
+say(!far.length, 'a road leads from every gate', `${far.length} of its gates have no road`);
+const ways = [0, 0, 0, 0, 0];
+for (const { walk } of parts) for (const w of walk) ways[w]++;
+say(ways.slice(1).every((n) => n > 30), 'its lanes, doors, quay and yard can all be walked', `squares to walk, of lane, door, quay and yard: ${ways.slice(1)}`);
+console.log(wrong.length ? '\nSomething is amiss.' : '\nAll sound.');
+process.exit(wrong.length ? 1 : 0);

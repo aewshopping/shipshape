@@ -83,7 +83,7 @@ export const PLACES = {
   ionian: { name: 'Ionian Isles', at: [42, 16], enemy: ships(['brig', 'Hasard']), neutral: ships(['trawler', 'Kabeljauw']) },
   venice: { name: 'Venice', at: [34, 2], port: true, enemy: ships(['galley', 'Bucentaure'], ['gunboat', 'Rialto']), neutral: ships(['fluyt', 'Halve Maen']) },
   sirte: { name: 'Gulf of Sirte', at: [41, 25], enemy: ships(['sloop', 'Mouette'], ['gunboat', 'Frelon']), neutral: ships(['fluyt', 'Koopvaarder']), make: { shoals: 3 } },
-  tripoli: { name: 'Tripoli', at: [36, 23], port: true, map: 'tripoli', enemy: ships(['gunboat', 'Scorpion'], ['battery', 'Mole Battery'], ['battery', 'English Fort']), neutral: ships(['trawler', 'Garnaal'], ['fluyt', 'Vliegende Vis']) },
+  tripoli: { name: 'Tripoli', at: [36, 23], port: true, map: 'tripoli', enemy: ships(['gunboat', 'Scorpion'], ['bastion', 'Mole Battery'], ['battery', 'English Fort'], ['battery', 'Castle Battery'], ['bastion', 'West Reef Battery'], ['bastion', 'East Reef Battery'], ['bastion', 'Great Shoal Battery']), neutral: ships(['trawler', 'Garnaal'], ['fluyt', 'Vliegende Vis']) },
   malta: { name: 'Malta', at: [38, 20], port: true, enemy: ships(['frigate', 'Carthage'], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']) },
   naples: { name: 'Naples', at: [36, 10], port: true, enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['gunboat', 'Puceron']), neutral: ships(['fluyt', 'Goudvink']) },
   bon: { name: 'Cape Bon', at: [32, 18], enemy: ships(['galley', 'Sirène'], ['brig', 'Bécasse'], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west } },

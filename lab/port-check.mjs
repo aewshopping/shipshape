@@ -5,7 +5,7 @@
 //   node lab/port-check.mjs tripoli --map            one, with a plan of what's under fire and the way in she'd take
 //   node lab/port-check.mjs tripoli --reach=200      as if its guns reached further than the game's do
 //   node lab/port-check.mjs tripoli --forts="bastion:322,407,-40 battery:800,554,-135"
-//                                                    with these batteries in place of its own: each its hull, its place in the plate's pixels, and the way it faces
+//                                                    with these batteries in place of its own: each its hull, its place in the plate's pixels, and the way it faces, and how high a platform it's raised on, if any
 //
 // It goes by the game's own rules: the port's chart, the arcs and reach of the batteries as they're built, land that stands in the way of
 // shot, and the draught of each class of ship. It says nothing of how hard the guns hit, nor of ships in the port, nor of men landed from boats: for those,
@@ -40,7 +40,7 @@ const built = (hull, changes) => fit(designOf(hull, changes));
 /** A battery told on the command line, "hull:x,y,degrees". */
 const told = (text) => {
   const [hull, at = ''] = text.split(':'), post = at.split(',').map(Number);
-  if (!HULLS[hull]?.fort || post.length !== 3 || !post.every(Number.isFinite)) { console.error(`"${text}" isn't a battery: say, "bastion:322,407,-40".`); process.exit(2); }
+  if (!HULLS[hull]?.fort || post.length < 3 || post.length > 4 || !post.every(Number.isFinite)) { console.error(`"${text}" isn't a battery: say, "bastion:322,407,-40", or "bastion:322,407,-40,9" for one on a platform 9 units high.`); process.exit(2); }
   return { design: { ...built(hull), name: `${hull} at ${post[0]},${post[1]}` }, post };
 };
 

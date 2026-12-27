@@ -516,6 +516,8 @@ export const RAISED = Object.freeze({
   carry: Object.freeze([1, 1.28, 1.6]), // how many times as far as `GUNS.range` a gun reaches from each level: 125, 160 and 200 units
   blind: 30,            // units within which a gun on high ground and a mark on the low can't be laid on each other
   climb: 4,             // units up or down that irons won't be thrown, nor men climb: a battery on higher ground is stormed from the land
+  plinth: Object.freeze({ long: 48, deep: 26, cut: 9 }), // units across a masonry platform built to raise a battery, from front to back of it, and off each front corner
+  footing: 3.2,         // units its walls' foot stands out from their tops: as far down the picture as they're drawn
   steep: 1.5,           // how much further off, as a share of `TRANSFER.beach`, a landing place seems to a boat's cox if the way up from it is a cliff's face
 });
 
@@ -1265,6 +1267,9 @@ export const TERRAIN = Object.freeze({
   sand: 0.2,            // ...and on the solid ground behind the beach (the sand itself only holds her: `GROUND`)
   beach: 1.2,           // units: how high the beach stands over the water, for shot (a ball skims over it)...
   wood: 9,              // ...and the jungle and the high ground behind it, the trees' height (it stops a ball)
+  house: 6,             // ...a town's houses and its walls (`town.js`): over any gun on low ground, and under one a level up...
+  keep: 8.5,            // ...its castle...
+  mole: 4.5,            // ...and its mole, with the storehouses on it
   crag: 9,              // ...and a desert's outcrops of bare rock, whose blocks stand about as high (its sand is all as low as a beach)
   stoneFoot: 0.3,       // how far out from such an outcrop the bottom is rock: a share of its breadth, near enough
   woodFrom: 0.15,       // the chart's height where the jungle begins behind the beach

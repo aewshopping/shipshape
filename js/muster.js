@@ -18,7 +18,7 @@ export const LANDS = {
   islands: ['Islands', 'An island or many, and shoals.'],
   desert: ['Barbary Coast', 'A desert shore to the south, and shoals.'],
   deep: ['Deep sea', 'Nothing but water.'],
-  tripoli: ['Tripoli', 'The harbour as it was in 1764: a reef to seaward, shoals within.'],
+  tripoli: ['Tripoli', 'The harbour as it was in 1764: a white town, a red castle, a reef to seaward.'],
 };
 
 /**
