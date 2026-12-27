@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { CHOICES, MAPS, asMade, readChart, spell, unspell, writeChart } from '../js/atlas.js';
 import { DRAUGHT, HULLS } from '../js/config.js';
 import { KINDS, layLand, surveysOf } from '../js/chart.js';
-import { afloat, deployZones, layDefault } from '../js/fleet.js';
+import { afloat, deployZones, layDefault, layField } from '../js/fleet.js';
 import { pilotOf } from '../js/navigate.js';
 import { Ship } from '../js/ship.js';
 import { designOf, fit, shipOptions } from '../js/shipyard.js';
@@ -30,7 +30,7 @@ function fingerprint(numbers) {
 }
 
 /** Two squadrons of the deepest ships there are, laid in their zones as a battle on this code begins. */
-function muster(code, ships) {
+function muster({ map, make, seed: code }, ships) {
   // The longest of them, built as long as she may be, as sixteen of those want a bigger zone than any others.
   const deepest = Object.keys(HULLS).filter((h) => HULLS[h].draught === 'deep').sort((a, b) => HULLS[b].length - HULLS[a].length)[0];
   const design = fit(designOf(deepest, { extra: 99 }));
@@ -38,6 +38,7 @@ function muster(code, ships) {
   const sides = ['player', 'enemy'].map((team, i) => Array.from({ length: ships }, (_, n) => new Ship({
     name: team, team, x: 0, y: 0, heading: 0, idBase: 200 * (i * ships + n), ...shipOptions(design),
   })));
+  if (MAPS[map].port) return { run, zones: layField({ player: sides[0], enemy: sides[1] }, { map, seed: code, make }).zones, ships: sides.flat() };
   const zones = deployZones(run() * Math.PI * 2, sides);
   for (const side of sides) layDefault(side, zones[side[0].team]);
   return { run, zones, ships: sides.flat() };
@@ -54,7 +55,7 @@ function mixed(code) {
 /** One battle's land: its fingerprint, how long it took to chart, how much of it found room, and what's amiss. */
 function prove(seed, kind, count) {
   const code = kind === 'mixed' ? mixed(seed) : KINDS.includes(kind) ? seed : unspell(kind);
-  const { make, seed: placing } = readChart(code, kind);
+  const chart = readChart(code, kind), { make } = chart;
   const t = performance.now();
   const surveys = surveysOf(code, kind);
   const numbers = [];
@@ -65,7 +66,7 @@ function prove(seed, kind, count) {
   }
   const ms = performance.now() - t;
   const lay = () => {
-    const { run, zones, ships } = muster(placing, count);
+    const { run, zones, ships } = muster(chart, count);
     return { ships, land: layLand(code, kind, Object.values(zones), run, ships) };
   };
   const { ships, land } = lay();

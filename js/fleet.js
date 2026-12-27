@@ -11,10 +11,12 @@
 // course passes close enough, she comes up to it, stops there and swings to
 // the line's heading; from the next turn she follows on.
 
-import { FLEET, DEPLOY, SHIP, TURN_TIME } from './config.js';
+import { FLEET, DEPLOY, MAP, SHIP, TURN_TIME } from './config.js';
+import { MAPS } from './atlas.js';
 import { commandFromUV, commandToward, followPath, holdSpeedU, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose, windowOn } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
-import { sounding } from './chart.js';
+import { portLand, sounding } from './chart.js';
+import { PORTS, placed } from './ports.js';
 import { clamp, clamp01, lerp, streamOf, wrapAngle } from './util.js';
 
 /**
@@ -614,6 +616,7 @@ export function neutralZone(zones, ships, side = 1, coast = 0) {
  */
 export function layField({ player, enemy, neutral = [] }, chart = null) {
   const placing = chart ? streamOf(chart.seed, 'place') : Math.random;
+  if (chart && MAPS[chart.map]?.port) return { zones: layHarbour({ player, enemy, neutral }, chart), placing };
   const zones = deployZones(placing() * Math.PI * 2, [player, enemy]);
   layDefault(player, zones.player);
   layDefault(enemy, zones.enemy);
@@ -622,6 +625,53 @@ export function layField({ player, enemy, neutral = [] }, chart = null) {
     layDefault(neutral, zones.neutral);
   }
   return { zones, placing };
+}
+
+/** Where a zone lies along each side of the map: its middle, `t` along the side and `d` in from it, and the way to the battle. */
+const ALONG = {
+  north: (t, d) => [t, d - MAP.half, Math.PI / 2], south: (t, d) => [t, MAP.half - d, -Math.PI / 2],
+  west: (t, d) => [d - MAP.half, t, 0], east: (t, d) => [MAP.half - d, t, Math.PI],
+};
+
+/**
+ * Lay out a battle for a port (`ports.js`). The Kestrel's side attacks it, coming in from the side of the map that lies to seaward; the other
+ * holds it, and may lie anywhere in it (`open`), its batteries at their posts to begin with and its ships at anchor (`riding`), as any neutrals are. Gives the zones.
+ */
+function layHarbour({ player, enemy, neutral }, chart) {
+  const port = PORTS[MAPS[chart.map].port], land = portLand(MAPS[chart.map].port, chart.seed, chart.make), { side, along, width } = port.enter;
+  const room = roomFor([player]), taken = DEPLOY.offshore + room.depth, left = 2 * MAP.half - taken - DEPLOY.gap;
+  const zones = {
+    player: new Zone(...ALONG[side](along, DEPLOY.offshore + room.depth / 2), room.depth, Math.max(width, room.width)),
+    enemy: new Zone(...ALONG[side](0, taken + DEPLOY.gap + left / 2), left, 2 * MAP.half),
+  };
+  zones.enemy.facing += Math.PI; // (toward whoever comes in)
+  zones.enemy.open = true;
+  layDefault(player, zones.player);
+  const laid = [...player];
+  const lay = (ship, [px, py, degrees]) => {
+    const [x, y] = placed(port, px, py);
+    Object.assign(ship, { x, y, heading: wrapAngle((degrees * Math.PI) / 180), inLine: false, riding: true });
+  };
+  const fits = (s) => clearOf(s, laid) && (s.fort || (afloat(s, land) && land.clearance(s.x, s.y, s.draught) > s.plan.length * 0.6));
+  /** Moor each of `ships` at the first of the `spots` she'll float at with nobody there, or else as near one of them as she can lie. */
+  const moor = (ships, spots) => {
+    for (const s of ships) {
+      const at = spots.find((spot) => { lay(s, spot); return fits(s); });
+      if (!at) search: for (let r = 1; r < 24; r++) for (const spot of spots) for (let k = 0; k < 8; k++) {
+        lay(s, spot);
+        s.x += r * 20 * [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7][k];
+        s.y += r * 20 * [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7][k];
+        if (fits(s) && zones.enemy.contains(s.x, s.y, s.plan.radius)) break search;
+      }
+      laid.push(s);
+    }
+  };
+  const { ships, forts } = asBuilt(enemy);
+  moor(forts, [...port.posts, ...port.moorings]);
+  moor(ships, port.moorings);
+  moor(neutral, port.traders);
+  if (neutral.length) zones.neutral = zones.enemy;
+  return zones;
 }
 
 /** The depth and width of a zone with room for any of `squadrons`, laid in rows. */
@@ -707,9 +757,13 @@ export function clearOf(ship, others) {
 
 /**
  * Whether `ship` floats where she lies: no bank of the `land` (or null) under her keel, nor any rock. A battery needs no
- * depth of water, but for now stands only in the sea, clear of the land.
+ * depth of water, but stands only in the sea, clear of the land; or, in a port, on the shore too, near the water and off its bare rock.
  */
 export function afloat(ship, land) {
+  if (ship.fort && land?.survey?.recipe.port) {
+    const inland = land.survey.lie.far.at(ship.x, ship.y);
+    return inland > -DEPLOY.shore && inland < 2 * DEPLOY.shore && !land.survey.stony(ship.x, ship.y);
+  }
   if (ship.fort) return !land || !land.touches(ship).length;
   return !land || (!sounding(land, ship, ship.draught) && !land.touches(ship).length);
 }

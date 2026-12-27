@@ -58,6 +58,8 @@ export const CHOICES = {
 };
 /** The order the page offers them in (`coast` is the picture's), those most looked for first. */
 export const OFFERED = ['clime', 'isles', 'size', 'shoals', 'rocks', 'green', 'fauna', 'shore', 'bays', 'room', 'spits', 'bars', 'depth'];
+/** Those that mean anything of a port, whose land is what it is. */
+export const OF_A_PORT = ['green', 'fauna'];
 const KEYS = Object.keys(CHOICES);
 const size = (key) => CHOICES[key].of ?? CHOICES[key].words.length;
 /** Whether `v` is one of a choice's answers. */
@@ -68,6 +70,7 @@ const PLAIN = { coast: 0, shoals: 2, rocks: 2, green: 2, fauna: 2, shore: 0, bay
 /**
  * The maps, by the names the settings keep, each with its figure in the number and where its choices stand to begin with. One `as`
  * another is no map of its own any more, only that one with other answers: its figure is still read, and still makes a shorter number of them.
+ * A `port` is a real harbour (`ports.js`), drawn from an old plan: of its choices only those in `OF_A_PORT` mean anything.
  */
 export const MAPS = {
   shoals: { figure: 1, shoals: 3 },
@@ -75,6 +78,7 @@ export const MAPS = {
   islands: { figure: 3, isles: 3 },
   desert: { figure: 4, coast: SIDES_OF_MAP.south, shore: 2, clime: 1 },
   deep: { figure: 5, shoals: 0 },
+  tripoli: { figure: 6, port: 'tripoli', coast: SIDES_OF_MAP.south, shoals: 0, clime: 1 },
 };
 
 /** The map a name stands for now. */

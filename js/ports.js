@@ -1,0 +1,165 @@
+// Real harbours, traced from the pilots' books of the day: how each one's shore, reefs, banks and rocks lie, where its batteries
+// stand, where ships ride at anchor in it, and where a fleet comes in to attack it. Nothing about one is left to chance: it's
+// the same harbour in every battle, whatever the chart's number (which only strews the scrub on it). A port is a map like any other (`MAPS`,
+// atlas.js, its `port`), and its land a `Survey` like any coast's (chart.js), read through its own `PortLie`, so ships, shot, the
+// computer's captains and the painter all take it as they take any other. No DOM here.
+//
+// Each is kept in the pixels of the old plate it was traced from, turned with north up (`plan`: how many units a pixel is, and which
+// pixel lies at the middle of the map), so it can be laid over the plate again and put right.
+
+import { AWASH, Chart, SKERRIES, fbm, onStone, rockNear, rockOf } from './chart.js';
+import { profile } from './coast.js';
+import { CLIMES } from './atlas.js';
+import { clamp01, hash } from './util.js';
+
+const FRAME = 896;   // units each way from the middle of the map that a port is charted: past its edge, as far as is seen
+const FELT = 4;      // units between the points how far inland it lies is worked out at
+const ROUGH = { amp: 5, scale: 26 };  // how far its traced lines are roughened, units each way, and over how many
+const FALL = 0.009;  // how fast the bottom drops from the edge of a bank, chart depth a unit
+const DEEP = -0.62;  // the open sea
+
+/**
+ * The ports. `source` is the plate; `land` the shore, a ring of points with the land inside it; `rock` bare rock standing on it or out of the sea (its middle,
+ * half its length and breadth, and the degrees it's turned); `banks` what lies under water, each a ring with its depth (`DRAUGHT`: 0.04 floats
+ * a gunboat, 0.1 a brig, 0.18 anything), the deepest first; `awash` and `skerries` single rocks; `palms` clumps of trees, with how many.
+ * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, `moorings` where its ships ride at
+ * anchor and `traders` where any neutrals do; and `enter` the side of the map an attacker comes in by, with how far along it the middle of his zone lies, and its length, units.
+ */
+export const PORTS = {
+  tripoli: {
+    name: 'Tripoli', source: 'Joseph Roux, Recueil des principaux plans des ports et des rades de la Mer Méditerranée, 1764, plate 55',
+    plan: { scale: 1.6, x: 580, y: 740 - 420 / 1.6 },
+    land: [
+      [-200, 478], [25, 477], [45, 472], [70, 474], [86, 462], [102, 460], [112, 465], [121, 446], [136, 433], [175, 431], [200, 437], [245, 434], [268, 426], // the west beach and the town's north wall
+      [267, 410], [276, 402], [292, 404], [303, 394], [316, 389], [327, 396], [334, 413], [329, 422], [341, 444], [359, 472], [350, 482], [326, 452], [311, 428], [296, 432], [280, 437], [256, 438], // the mole: its battery, and the arm that shuts in the port
+      [248, 456], [258, 480], [266, 490], [262, 505], [276, 522], [300, 534], [314, 541], [331, 552], [333, 566], [321, 576], // the port, and the castle
+      [332, 592], [340, 615], [355, 645], [365, 665], [385, 690], [400, 705], [430, 728], [460, 742], [480, 748], [505, 750], [525, 735], [530, 722], [545, 715], [570, 712], // the bay
+      [580, 700], [598, 690], [612, 678], [625, 664], [645, 665], [660, 657], [690, 650], [705, 640], [722, 625], [740, 612], [752, 598], [758, 580], [762, 563], [780, 552],
+      [805, 546], [820, 555], [840, 558], [865, 562], [878, 573], [905, 573], [920, 580], [950, 583], [975, 590], [1000, 597], [1050, 600], [1068, 586], [1085, 578], // the English fort's point, and the bay east of it
+      [1095, 560], [1102, 540], [1100, 515], [1088, 495], [1082, 478], [1085, 460], [1100, 451], [1120, 446], [1400, 446], [1400, 1500], [-200, 1500],
+    ],
+    rock: [
+      [440, 345, 13, 8, -25], [490, 327, 9, 7, 0], [524, 302, 11, 7, -20], [565, 296, 10, 7, 0], [612, 276, 9, 5, 0], [636, 266, 8, 4, 80], // the reef's islets, broken one from the next
+      [346, 455, 26, 4, 57], [285, 412, 10, 5, -10], [175, 437, 26, 7, 0], [120, 456, 12, 7, -40], // the mole's arm, and the rock the town stands on
+      [842, 566, 24, 9, 12], [762, 588, 12, 9, 70], [640, 676, 22, 9, -10], [548, 726, 14, 8, 0], [1100, 470, 20, 11, 80], [955, 592, 20, 8, 8], // low cliffs along the shore
+      [830, 668, 26, 12, 0], [885, 610, 18, 9, 0], [1020, 655, 30, 12, 0], [1075, 650, 20, 10, 0], [650, 738, 26, 11, 0], [600, 740, 16, 9, 0], // the hills behind
+    ],
+    banks: [
+      { deep: 0.26, at: [[330, 372], [430, 350], [560, 300], [640, 276], [705, 288], [760, 372], [740, 560], [650, 670], [480, 780], [330, 610], [240, 450]] }, // the road: water for anything
+      { deep: 0.14, at: [[240, 430], [312, 440], [344, 486], [370, 560], [420, 625], [520, 640], [590, 605], [640, 570], [660, 610], [640, 680], [480, 780], [320, 640], [250, 530]] }, // the head of the bay and the port, too shoal for a frigate
+      { deep: 0.13, at: [[881, 370], [895, 348], [920, 345], [932, 362], [925, 370], [910, 374]] },
+      { deep: 0.08, at: [[798, 380], [803, 374], [825, 374], [835, 367], [860, 369], [868, 385], [862, 398], [840, 393], [820, 398]] },
+      { deep: 0.08, at: [[934, 330], [944, 320], [947, 340], [938, 346]] },
+      { deep: 0.06, at: [[632, 420], [640, 404], [668, 400], [676, 410], [665, 430], [636, 440]] },
+      { deep: 0.05, at: [[682, 468], [692, 446], [702, 452], [700, 462]] },
+      { deep: 0.055, at: [[425, 352], [432, 332], [480, 314], [518, 290], [560, 272], [595, 256], [645, 238], [674, 262], [640, 284], [600, 304], [560, 312], [520, 344], [480, 350], [440, 362]] }, // the reef
+      { deep: 0.03, at: [[738, 400], [755, 396], [770, 410], [800, 410], [815, 418], [812, 435], [802, 452], [807, 470], [795, 485], [775, 500], [760, 508], [752, 530], [738, 550], [718, 545], [708, 550], [700, 560], [680, 565], [662, 568], [660, 530], [672, 505], [690, 495], [700, 480], [715, 468], [722, 450], [725, 425]] }, // the great shoal
+      { deep: 0.05, at: [[395, 695], [430, 715], [470, 725], [500, 728], [540, 710], [570, 690], [600, 657], [645, 650], [645, 640], [636, 620], [636, 595], [650, 588], [660, 600], [665, 612], [690, 620], [715, 605], [730, 590], [745, 575], [750, 550], [770, 528], [800, 527], [830, 538], [860, 540], [890, 550], [950, 548], [1000, 540], [1040, 522], [1075, 490], [1130, 520], [1110, 640], [700, 760], [390, 760]] }, // the flats all along the shore
+    ],
+    skerries: [[581, 281], [594, 262], [506, 330], [332, 385], [352, 378], [341, 404], [240, 399], [990, 549], [1020, 578], [1035, 545], [1058, 566]],
+    awash: [[462, 333], [468, 341], [478, 336], [500, 343], [515, 340], [525, 337], [540, 284], [548, 288], [575, 298], [583, 299], [600, 299], [640, 245], [648, 247], [655, 262], [668, 265],
+      [40, 459], [70, 454], [95, 443], [132, 424], [192, 424], [230, 419], [245, 418], [262, 402], [282, 397], [292, 386], [305, 380], [302, 372], [980, 570], [1000, 556], [1012, 566], [1046, 552]],
+    palms: [[355, 690, 7], [395, 730, 6], [330, 625, 5], [450, 765, 7], [700, 668, 4], [735, 640, 5], [905, 600, 4], [1030, 616, 6], [60, 500, 5], [100, 490, 4], [560, 745, 5], [280, 640, 6], [310, 660, 5]],
+    posts: [[322, 407, -40], [800, 554, -135], [326, 561, 0], [222, 446, -90]],
+    moorings: [[430, 440, -60], [515, 470, -80], [470, 520, -60], [560, 430, -60], [590, 500, -90], [430, 560, -45], [520, 560, -90], [640, 360, -45]],
+    traders: [[390, 530, 80], [560, 590, 20], [600, 560, 200], [470, 600, 100]],
+    enter: { side: 'north', along: 60, width: 420 },
+  },
+};
+
+/** A point of a port's plate, in the world's units. */
+export const placed = ({ plan }, x, y) => [(x - plan.x) * plan.scale, (y - plan.y) * plan.scale];
+
+/** A turn of so many degrees, as its cosine and sine, worked out with products alone, so it's the same in every browser. */
+function turnOf(degrees) {
+  // (By the tangent of half of it, and that by its series: a turn past a right angle each way is made of two.)
+  const half = (degrees * Math.PI) / 360, h2 = half * half;
+  const s = half * (1 - (h2 / 6) * (1 - (h2 / 20) * (1 - h2 / 42))), c = 1 - (h2 / 2) * (1 - (h2 / 12) * (1 - h2 / 30));
+  return { c: c * c - s * s, s: 2 * s * c };
+}
+
+/**
+ * The recipe of a port, for a `Survey`: what's kept of it above, laid in the world, with what any mainland has besides (`coast.js`). `seed` only varies the
+ * noise its ground is painted with, and `make` has the kind of land it's on (`clime`) and how green it is.
+ */
+export function portRecipe(name, seed, make) {
+  const port = PORTS[name], { scale } = port.plan, ring = (pts) => pts.map(([x, y]) => placed(port, x, y));
+  const { look, stone, soil } = CLIMES[make.clime], seedOf = (k) => 1 + Math.floor(hash(seed, k, 71) * 90000);
+  return {
+    code: seed, make, coast: true, port: name, look, stone, soil, grown: make.green, scrub: [0, 0.4, 1, 2.2, 4][make.green],
+    land: ring(port.land), banks: port.banks.map(({ deep, at }) => ({ deep, at: ring(at) })),
+    outcrops: port.rock.map(([x, y, long, broad, turn]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, rx: long * scale, ry: broad * scale, ...turnOf(turn) }; }),
+    clumps: port.palms.map(([x, y, palms], k) => { const [px, py] = placed(port, x, y); return { x: px, y: py, palms: Math.round(palms * [0, 0.4, 1, 1.6, 2.2][make.green]), wide: 9 + palms, seed: seedOf(k) }; }).filter((c) => c.palms),
+    gullies: [], spits: [], stacks: [],
+    // (The noise that shapes the shore itself is always the same.)
+    dunes: 4177, rough: 612, coral: 9341, awash: { seed: 77, coral: 0.72 }, paint: { wet: seedOf(90), ripples: seedOf(91), scrub: seedOf(92) },
+    bounds: { minX: -FRAME, minY: -FRAME, maxX: FRAME, maxY: FRAME },
+  };
+}
+
+/** How far within a ring of points every point of a box about it lies (below 0, outside it), as a chart every few units, `pad` units beyond it and no further. */
+function within(ring, pad, frame = null) {
+  const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), clip = (v) => (frame ? Math.max(-frame, Math.min(frame, v)) : v);
+  const x0 = clip(Math.min(...xs) - pad), y0 = clip(Math.min(...ys) - pad), x1 = clip(Math.max(...xs) + pad), y1 = clip(Math.max(...ys) + pad);
+  const F = new Chart(x0, y0, x1 - x0, y1 - y0, FELT), n = ring.length;
+  for (let j = 0; j < F.ny; j++) for (let i = 0; i < F.nx; i++) {
+    const x = x0 + i * FELT, y = y0 + j * FELT;
+    let near = Infinity, inside = false;
+    for (let k = 0; k < n; k++) {
+      const [ax, ay] = ring[k], [bx, by] = ring[(k + 1) % n], ex = bx - ax, ey = by - ay;
+      const t = clamp01(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)), dx = x - ax - ex * t, dy = y - ay - ey * t;
+      near = Math.min(near, dx * dx + dy * dy);
+      if ((ay > y) !== (by > y) && x < ax + (ex * (y - ay)) / ey) inside = !inside;
+    }
+    F.v[j * F.nx + i] = (inside ? 1 : -1) * Math.sqrt(near);
+  }
+  return Object.assign(F, { x1, y1 });
+}
+
+/** How a port lies at every point of the world, from its recipe: what a `Survey` charts, as `Lie` is for a coast the chart code makes. */
+export class PortLie {
+  #far = null;
+  #banks = null;
+
+  constructor(recipe) {
+    this.recipe = recipe;
+  }
+
+  /** How far inland of the waterline each square of it lies (below 0, out to sea). */
+  get far() {
+    return (this.#far ??= within(this.recipe.land, Infinity, FRAME));
+  }
+
+  /** Its banks, each with how far within it a point lies. */
+  get banks() {
+    return (this.#banks ??= this.recipe.banks.map(({ deep, at }) => ({ deep, in: within(at, 40, FRAME) })));
+  }
+
+  height(x, y) {
+    const { rough, dunes } = this.recipe, off = this.far.at(x, y);
+    const wander = Math.abs(off) < 120 || off < 0 ? ROUGH.amp * 2 * (fbm(x / ROUGH.scale, y / ROUGH.scale, rough, 3) - 0.5) : 0;
+    let h = off > -90 ? profile(off + wander) : DEEP;
+    if (h < 0) for (const { deep, in: b } of this.banks) {
+      if (x < b.x0 || y < b.y0 || x > b.x1 || y > b.y1) continue;
+      const d = b.at(x, y) + wander, floor = -deep + 0.05 * deep * (fbm(x / 30, y / 30, rough + 5, 2) - 0.5);
+      h = Math.max(h, d > 0 ? floor : floor + d * FALL);
+    }
+    if (h > 0.1) h = Math.max(0.1, h + 0.16 * (fbm(x / 34, y / 22, dunes, 2) - 0.5));
+    return onStone(h, this.rocky(x, y));
+  }
+
+  rocky(x, y) { return rockOf(this.recipe.outcrops, this.recipe.dunes + 3, x, y); }
+  rockyNear(x, y, reach) { return rockNear(this.recipe.outcrops, this.recipe.dunes + 3, x, y, reach); }
+
+  // No stream runs out in any of them yet, nor is any part of one a lagoon to the painter.
+  gully() { return -99; }
+  outflow() { return null; }
+  sheltered() { return false; }
+
+  /** The rocks in the sea: those on the plate, every one, wherever there's water to stand in. */
+  rocks(survey) {
+    const port = PORTS[this.recipe.port], wet = (x, y) => survey.chart.at(x, y) < -0.01;
+    const of = (list, sizes, kind) => list.map(([x, y], k) => { const [px, py] = placed(port, x, y), n = (k * 7 + 3) % sizes.length; return { x: px, y: py, ...sizes[n], kind, n }; });
+    return [...of(port.skerries, SKERRIES, 'skerry'), ...of(port.awash, AWASH, 'awash')].filter((r) => wet(r.x, r.y));
+  }
+}

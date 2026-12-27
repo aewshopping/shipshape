@@ -1152,7 +1152,8 @@ export class Game {
     this.picked = null;
     this.rig.resetLook(); // framing his own zone
     this.#showFollow();
-    this.views.forEach((v) => { v.hidden = v.ship.team !== team && !v.ship.neutral; });
+    // (A port's batteries are on every pilot's plan of it.)
+    this.views.forEach((v) => { v.hidden = v.ship.team !== team && !v.ship.neutral && !(v.ship.fort && this.zones[v.ship.team].open); });
     this.#showNames();
     this.ui.setGo({ enabled: true, label: two && this.deployQueue.length ? 'Hand Over' : 'Ready', progress: 0 });
     this.ui.setActiveCard(two ? team : null);
@@ -1405,6 +1406,7 @@ export class Game {
     ctx.save();
     for (const team of Object.keys(this.zones)) {
       const own = team === this.planTeam;
+      if (!own && this.zones[team].open) continue; // (anywhere at all in the port)
       const pts = this.zones[team].corners().map((q) => cam.toScreen(q.x, q.y));
       ctx.beginPath();
       pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
@@ -2984,11 +2986,12 @@ export class Game {
     }
     this.ships.forEach((s, i) => {
       if (choice && s !== p && !choice.includes(s)) return;
+      if (this.phase === 'deploy' && s.team !== this.planTeam && this.zones[s.team]?.open) return; // (off a port, it's his own ships he's placing)
       if (s === p || (!this.views[i]?.gone && !this.views[i]?.hidden)) add(s.x, s.y, s === p ? 34 : 40);
     });
     if (this.phase === 'deploy') {
-      // Deploying: his own zone, all of it.
-      for (const q of this.zones[this.planTeam].corners()) add(q.x, q.y, 8);
+      // Deploying: his own zone, all of it; or if that's a whole port, only his ships as they lie in it.
+      if (!this.zones[this.planTeam].open) for (const q of this.zones[this.planTeam].corners()) add(q.x, q.y, 8);
     } else if (choice) {
       // Nothing more: the nearer the better.
     } else if (this.phase === 'planning' || this.phase === 'title') {

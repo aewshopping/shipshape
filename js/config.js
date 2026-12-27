@@ -1120,6 +1120,7 @@ export const TRANSFER = Object.freeze({
   boatHeight: 1.4,      // shot lower than this over the water strikes her
   besideGap: 0.5,       // units of water between her side and a boat lying alongside, or one that ships are passing
   arrive: 2,            // a boat this near a ship's hull comes alongside her
+  beach: 60,            // units from a battery standing ashore that a boat looks for a place to land people for it
   strokes: 2.4,         // strokes of her oars a second, pulling hard (for the drawing: her speed is boatSpeed)
   // What shot does to a boat. A round shot stoves her in; chain shot (made for the rigging) seldom finds
   // her low hull; grape kills the men as on any deck (AMMO.grape.killChance a ball).
@@ -1215,6 +1216,9 @@ export const DEPLOY = Object.freeze({
   fitStep: 3,           // units: the steps in which a fleet formed while deploying is moved to find room for it
   offing: 20,           // units of water deeper than any ship draws kept round each ship as her side is first laid...
   ahead: 50,            // ...and round a point this far ahead of her middle, so she has room to get under way
+  offshore: 20,         // attacking a port, units between the edge of the map he comes in by and his zone
+  shore: 20,            // ...and a battery of a port's may stand so far off its waterline, units, and twice as far inland
+  slip: 260,            // units: ships at anchor in one, in the computer's hands, slip their cables as an enemy comes this near
   way: Object.freeze([0.4, 0.9]), // the share of her best speed the computer's ships start with: between these
 });
 

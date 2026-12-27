@@ -10,8 +10,9 @@
 import { hash, clamp01, streamOf } from './util.js';
 import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, DEPLOY, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
-import { CLIMES, SIDES_OF_MAP, readChart } from './atlas.js';
+import { CLIMES, MAPS, SIDES_OF_MAP, readChart } from './atlas.js';
 import { Lie, Shores, coastRecipe, placeCoast, shoresRecipe } from './coast.js';
+import { PortLie, portRecipe } from './ports.js';
 
 /** Units of open water kept between any land (its shallows too) and every deployment zone, and a lone island and the edge. */
 const CLEAR = 40;
@@ -352,7 +353,7 @@ function islandRecipe(code, tag, form, bays) {
  * (`desert`, `coast.js`), each charted on its own, though those with land have the first half of the same shoals.
  * (The battle settings' deep sea, with nothing but water, needs no chart till the player puts something in it.)
  */
-export const KINDS = ['shoals', 'island', 'islands', 'desert'];
+export const KINDS = ['shoals', 'island', 'islands', 'desert', 'tripoli'];
 
 /** A sea of islands: how many, at fewest and at most, and how many islets besides, for a few of them, the usual several, or many. */
 const ISLES = { few: { isles: [2, 2], islets: [2, 2] }, several: { isles: [3, 5], islets: [3, 5] }, many: { isles: [7, 9], islets: [4, 6] } };
@@ -630,7 +631,7 @@ export class Survey {
    */
   constructor(recipe, key, like = null, bare = null) {
     this.#bare = bare;
-    Object.assign(this, { recipe, key, like, bounds: recipe.bounds, lie: recipe.shores ? new Shores(recipe) : recipe.coast ? new Lie(recipe) : null });
+    Object.assign(this, { recipe, key, like, bounds: recipe.bounds, lie: recipe.port ? new PortLie(recipe) : recipe.shores ? new Shores(recipe) : recipe.coast ? new Lie(recipe) : null });
   }
 
   /** How many heights its own chart holds, if it's been charted. */
@@ -881,6 +882,12 @@ function mainland(seed, make, zones) {
   return { dx: 0, dy: 0, survey: kept(key, () => new Survey(shoresRecipe(seed, make, zones), key)) };
 }
 
+/** The land of a port (`ports.js`): the one harbour, lying where it always does, with nothing about it but what's on its plan. */
+export function portLand(name, seed, make) {
+  const key = `${CHART_VERSION}-${seed}-port-${name}-${make.clime}${make.green}`;
+  return new Island({ dx: 0, dy: 0, survey: kept(key, () => new Survey(portRecipe(name, seed, make), key)) });
+}
+
 /** The first island (`CLASSIC`), as `surveyOf()`; or the one island a chart code makes. */
 export function surveyOf(code = null) {
   return surveysOf(code)[0];
@@ -894,7 +901,8 @@ export function surveyOf(code = null) {
 export function surveysOf(code = null, kind = 'island') {
   if (code == null) return [kept('classic', () => new Survey(CLASSIC, 'classic'))];
   const shoals = kind === 'shoals' || kind === 'fewer shoals';
-  const { seed, make } = readChart(code, kind === 'fewer shoals' ? 'island' : kind);
+  const { map, seed, make } = readChart(code, kind === 'fewer shoals' ? 'island' : kind);
+  if (MAPS[map].port) return shoals ? [] : [portLand(MAPS[map].port, seed, make).survey];
   if (shoals) return shoalSurveys(seed, make);
   return make.coast === SIDES_OF_MAP.south ? [southSurvey(seed, make), ...isleSurveys(seed, make)] : isleSurveys(seed, make);
 }
@@ -1028,7 +1036,8 @@ export function placeShoals(zones, land, surveys, run = Math.random, ships = nul
  * one; null if there's nothing to lay, or nothing found room.
  */
 export function layLand(code, kind, zones, run = Math.random, ships = null) {
-  const { seed, make } = readChart(code, kind);
+  const { map, seed, make } = readChart(code, kind);
+  if (MAPS[map].port) return portLand(MAPS[map].port, seed, make);
   const main = mainland(seed, make, zones);
   // Laid as they'd be all beach, with the usual rocks, whatever the player has at their shores, so they stay where they are as he tries it.
   const surveys = isleSurveys(seed, { ...make, shore: 0, rocks: 2, green: 2, clime: 0 });

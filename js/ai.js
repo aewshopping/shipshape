@@ -138,6 +138,11 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   enemies.sort((p, q) => reckon(p) - reckon(q));
   const main = foe && enemies.includes(foe) ? foe : enemies[0] ?? (foe && !me.neutral && !foe.seemsNeutral ? foe : null);
   if (me.fort) return manBattery(me, enemies, boats, fleet, fireThreshold, island);
+  // At anchor in a port she lies there, under its batteries, till an enemy comes in or she's hurt.
+  if (me.riding) {
+    if (me.crewFrac === 1 && !me.floodFrac && !boatInReach(me, boats) && !enemies.some((s) => Math.hypot(s.x - me.x, s.y - me.y) < DEPLOY.slip)) return commandFromUV(0, 0, me);
+    me.riding = false;
+  }
   const others = enemies.filter((s) => s !== main && Math.hypot(s.x - me.x, s.y - me.y) < GUNS.range * 1.6);
   const consorts = fleet.filter((s) => s !== me && !s.sinking && !s.escaped && !enemies.includes(s));
   const inWay = [...consorts, ...fleet.filter((s) => s.ruin)]; // hulls to keep clear of, and the ruins of batteries
@@ -1162,6 +1167,7 @@ export function planPrize(terms) {
  * Its batteries go first, in the front of the zone with their guns toward the enemy, and the ships find room about them.
  */
 export function planDeployment(all, zone, land = null) {
+  if (zone.open) return lieAtAnchor(all); // (holding a port, each lies where the port has her)
   const forts = all.filter((s) => s.fort);
   const ships = all.filter((s) => !s.fort);
   if (forts.length) layDefault(all, zone);
@@ -1208,12 +1214,21 @@ export function planDeployment(all, zone, land = null) {
   }
 }
 
+/** Ships at anchor in a port, or its batteries, as the port has them (`layHarbour`): no way on them, and no orders but to lie there. */
+function lieAtAnchor(ships) {
+  for (const s of ships) {
+    s.speed = s.ownSpeed = 0;
+    s.command = commandFromUV(0, 0, s);
+  }
+}
+
 /**
  * Lay the neutrals in their `zone`, each on her own business: a merchantman with her head toward the water the two
  * sides will fight over, on passage across it; a fisherman any way at all, barely moving. Each lies afloat and clear of
  * the others, or, where there's no room for her, as they were first laid.
  */
 export function placeNeutrals(ships, zone, land = null) {
+  if (zone.open) return lieAtAnchor(ships);
   layDefault(ships, zone);
   for (const s of ships) {
     const was = { x: s.x, y: s.y, heading: s.heading };

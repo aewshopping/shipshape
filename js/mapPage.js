@@ -4,7 +4,7 @@
 // the map has it to begin with. It follows GUIDES/interface-design.md: one that means nothing on the map as it stands is
 // dimmed, never taken away.
 
-import { CHOICES, CODE_MAX, CORNERS_OF_MAP, FIGURES, OFFERED, SIDES_OF_MAP, asMade, besides, changesTo, meetsIn, readChart, spell, unspell, writeChart } from './atlas.js';
+import { CHOICES, CODE_MAX, CORNERS_OF_MAP, FIGURES, MAPS, OFFERED, OF_A_PORT, SIDES_OF_MAP, asMade, besides, changesTo, meetsIn, readChart, spell, unspell, writeChart } from './atlas.js';
 import { DIE } from './icons.js';
 import { DAY } from './palette.js';
 import { paperOf } from './pixels.js';
@@ -203,6 +203,10 @@ export function showMapPage(root, under, { map, make, seed, kept, name, ships, r
   const show = () => {
     const was = asMade(chart.map), now = chart.make, changes = changesTo(chart.map, now);
     $('h1').textContent = name(chart.map);
+    // (Of a port there's little to choose: its land is what it is.)
+    const port = !!MAPS[chart.map].port;
+    $('.map-sides').hidden = port;
+    for (const row of page.querySelectorAll('.muster-body > [data-key]')) row.hidden = port && !OF_A_PORT.includes(row.dataset.key);
     for (const p of PAD) {
       if (!p) continue;
       // (A corner two sides meet in is land whatever he says of it: lit, and dimmed.)

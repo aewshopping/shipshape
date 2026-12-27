@@ -6,6 +6,7 @@
 
 import { readChart, writeChart } from './atlas.js';
 import { layLand, surveysOf } from './chart.js';
+import { MAPS } from './atlas.js';
 import { Shores, shoresRecipe } from './coast.js';
 import { DRAUGHT, MAP, TERRAIN } from './config.js';
 import { layField } from './fleet.js';
@@ -139,7 +140,7 @@ let last = { isles: '', shoals: '', pieces: [] };
 export function* sketch(number, ships) {
   const began = performance.now(), chart = readChart(number), { make, seed } = chart, squadrons = squadronsOf(ships);
   const { zones } = layField(squadrons, chart);
-  const corners = Object.entries(zones).map(([team, z]) => {
+  const corners = Object.entries(zones).filter(([, z]) => !z.open).map(([team, z]) => {
     const c = Math.cos(z.facing), s = Math.sin(z.facing), d = z.depth / 2, w = z.width / 2;
     return { team, at: [[d, w], [d, -w], [-d, -w], [-d, w]].map(([a, b]) => [0.5 + (z.x + c * a - s * b) / (2 * MAP.half), 0.5 + (z.y + s * a + c * b) / (2 * MAP.half)]) };
   });
@@ -147,7 +148,8 @@ export function* sketch(number, ships) {
   const all = Object.values(zones), fleetKey = fleet.key;
   const isles = [seed, make.isles, make.size, make.bays, make.shore, make.clime, fleetKey].join(), shoals = [seed, make.shoals, make.bars, make.depth, fleetKey].join();
   const kept = (shoal) => ((shoal ? last.shoals === shoals : last.isles === isles) ? last.pieces.filter((p) => !p.recipe.coast && p.shoal === shoal) : []);
-  if (make.coast) {
+  const port = MAPS[chart.map].port; // (a port's all of a piece)
+  if (make.coast && !port) {
     const recipe = shoresRecipe(seed, make, all), lie = new Shores(recipe);
     yield picture([...kept(true), ...kept(false), { dx: 0, dy: 0, bounds: recipe.bounds, height: (x, y) => lie.height(x, y), recipe, lie }]);
   }
@@ -155,9 +157,9 @@ export function* sketch(number, ships) {
     const run = layField(squadrons, chart).placing;
     return layLand(writeChart({ ...chart, make: chosen }), null, all, run, [...squadrons.player, ...squadrons.enemy, ...squadrons.neutral]);
   };
-  if (make.shoals && (make.coast || make.isles)) yield picture([...piecesOf(lay({ ...make, shoals: 0 })), ...kept(true)]);
+  if (!port && make.shoals && (make.coast || make.isles)) yield picture([...piecesOf(lay({ ...make, shoals: 0 })), ...kept(true)]);
   // The shoals are many: charted a few at a time, so the player may change his mind.
-  if (make.shoals) { let k = 0; for (const s of surveysOf(number, 'shoals')) { if (s.shore && ++k % 6 === 0) yield null; } }
+  if (make.shoals && !port) { let k = 0; for (const s of surveysOf(number, 'shoals')) { if (s.shore && ++k % 6 === 0) yield null; } }
   const land = lay(make), pieces = piecesOf(land);
   last = { isles, shoals, pieces };
   yield picture(pieces, { took: performance.now() - began, mb: weighs(land) });

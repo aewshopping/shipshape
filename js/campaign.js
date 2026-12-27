@@ -10,7 +10,7 @@
 // seen on the campaign's map is what's fought beside: its coasts on the same sides, and the same kind of land. No DOM here;
 // it's painted by `campaignArt.js` and shown by `campaignPage.js`.
 
-import { CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP, asMade, besides } from './atlas.js';
+import { CLIMES, CORNERS_OF_MAP, MAPS, SIDES_OF_MAP, asMade, besides } from './atlas.js';
 import { CREW, HULLS, SQUADRON_MAX } from './config.js';
 import { deriveStats, designOf, fit } from './shipyard.js';
 import { streamOf } from './util.js';
@@ -68,7 +68,8 @@ const ships = (...list) => list.map(([hull, name, changes]) => ({ ...fit(designO
 /**
  * The places: where each lies (`at`, a tile of sea), its `name`, the French there (`enemy`: none at the Rock but the Armament, when it comes) and the
  * `neutral` ships to be had, and what else is settled about a
- * battle there: `night`, `wind`, or choices of its map (`make`) the tiles can't say. `port` is a famous one, with a picture of its own.
+ * battle there: `night`, `wind`, or choices of its map (`make`) the tiles can't say. `port` is a famous one, with a picture of its own,
+ * and `map` its real harbour, if that's been drawn (`ports.js`).
  */
 export const PLACES = {
   cyprus: { name: 'Cyprus', at: [60, 20] },
@@ -82,7 +83,7 @@ export const PLACES = {
   ionian: { name: 'Ionian Isles', at: [42, 16], enemy: ships(['brig', 'Hasard']), neutral: ships(['trawler', 'Kabeljauw']) },
   venice: { name: 'Venice', at: [34, 2], port: true, enemy: ships(['galley', 'Bucentaure'], ['gunboat', 'Rialto']), neutral: ships(['fluyt', 'Halve Maen']) },
   sirte: { name: 'Gulf of Sirte', at: [41, 25], enemy: ships(['sloop', 'Mouette'], ['gunboat', 'Frelon']), neutral: ships(['fluyt', 'Koopvaarder']), make: { shoals: 3 } },
-  tripoli: { name: 'Tripoli', at: [36, 23], port: true, enemy: ships(['gunboat', 'Scorpion'], ['gunboat', 'Vipère']), neutral: ships(['trawler', 'Garnaal']) },
+  tripoli: { name: 'Tripoli', at: [36, 23], port: true, map: 'tripoli', enemy: ships(['gunboat', 'Scorpion'], ['battery', 'Mole Battery'], ['battery', 'English Fort']), neutral: ships(['trawler', 'Garnaal'], ['fluyt', 'Vliegende Vis']) },
   malta: { name: 'Malta', at: [38, 20], port: true, enemy: ships(['frigate', 'Carthage'], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']) },
   naples: { name: 'Naples', at: [36, 10], port: true, enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['gunboat', 'Puceron']), neutral: ships(['fluyt', 'Goudvink']) },
   bon: { name: 'Cape Bon', at: [32, 18], enemy: ships(['galley', 'Sirène'], ['brig', 'Bécasse'], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west } },
@@ -267,13 +268,13 @@ const BOAT = { ...fit(designOf('rowboat')), name: 'Wren' };
  * stayed to see it; and at the Rock its batteries come after his ships. `enemy` is empty where there's nobody to fight: at the Rock before that, and anywhere he's been already.
  */
 export function battleAt(place, campaign) {
-  const { at, enemy = [], neutral = [], night = false, wind = false, make = {} } = PLACES[place];
+  const { at, enemy = [], neutral = [], night = false, wind = false, make = {}, map = MAP } = PLACES[place];
   const met = campaign.meets(place), garrison = place === ROCK && met ? GARRISON : [], quiet = met || campaign.log.includes(place);
   return {
     ships: { player: [...campaign.sailing.map((s) => ({ ...s, crew: s.hands })), ...structuredClone(garrison)], enemy: structuredClone(met ? campaign.armament : quiet ? [] : enemy), neutral: structuredClone(quiet ? [] : neutral) },
     men: campaign.companies.aboard,
-    weather: night ? 'night' : 'day', wind, terrain: MAP,
-    maps: { [MAP]: { ...asMade(MAP), ...PLAIN, ...landAbout(at), ...make } },
+    weather: night ? 'night' : 'day', wind, terrain: map,
+    maps: { [map]: MAPS[map].port ? asMade(map) : { ...asMade(MAP), ...PLAIN, ...landAbout(at), ...make } },
     chart: { code: 1 + Math.floor(streamOf(campaign.seed, place)() * 99999), kept: true },
   };
 }

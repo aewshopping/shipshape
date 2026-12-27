@@ -3,7 +3,7 @@
 // that moves; the places are buttons of the page, so they can be reached by keyboard and their names are the page's own letters. What
 // happens at a place is game.js's business.
 
-import { CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP } from './atlas.js';
+import { CLIMES, CORNERS_OF_MAP, MAPS, SIDES_OF_MAP } from './atlas.js';
 import { LAST, MARCH, PLACES, ROCK, battleAt, beyond, called } from './campaign.js';
 import { HEIGHT, WIDTH, drawLive, giveUp, lengthOf, paintSea, paintShips, spotOf } from './campaignArt.js';
 import { HULLS } from './config.js';
@@ -153,7 +153,7 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       if (neutral.length) mark('neutral', `Neutral: ${squadronWords(neutral)}`);
       if (forts.length) mark('player', `Yours: your fleet, and ${plural(forts.length, 'battery', 'batteries')}`);
       if (!enemy.length) lines.push(chosen !== ROCK ? 'All quiet: you’ve been here already.' : campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
-      else if (![ROCK, LAST].includes(chosen)) lines.push([landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
+      else if (![ROCK, LAST].includes(chosen)) lines.push([MAPS[terrain].port ? 'The harbour, behind its reef and shoals' : landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
     }
     about.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), l] : [l])));
     sail.textContent = done ? 'Restart' : sailing ? (sailing.way ? 'Sailing' : 'Waiting') : facing ? 'To Battle' : waiting && !chosen ? 'Wait' : 'Set Sail';
