@@ -67,7 +67,7 @@ const ships = (...list) => list.map(([hull, name, changes]) => ({ ...fit(designO
 
 /**
  * The places: where each lies (`at`, a tile of sea), its `name`, the French there (`enemy`: none at the Rock but the Armament, when it comes) and the
- * `neutral` ships to be had, the hands who `join` him there once it's won (`from`: who they are), and what else is settled about a
+ * `neutral` ships to be had, and what else is settled about a
  * battle there: `night`, `wind`, or choices of its map (`make`) the tiles can't say. `port` is a famous one, with a picture of its own.
  */
 export const PLACES = {
@@ -76,22 +76,22 @@ export const PLACES = {
   lycia: { name: 'Lycian Shore', at: [57, 19], enemy: ships(['rowboat', 'Puce', { crew: 2 }]), neutral: ships(['whaler', 'Groene Leeuw'], ['trawler', 'Zeester']) },
   crete: { name: 'Cretan Shore', at: [52, 20], enemy: ships(['rowboat', 'Moustique', { crew: 2 }]), neutral: ships(['trawler', 'Haring'], ['trawler', 'Zeehond'], ['fluyt', 'Drie Gezusters']) },
   cyclades: { name: 'The Cyclades', at: [52, 16], enemy: ships(['gunboat', 'Guêpe']), neutral: ships(['fluyt', 'Windhond'], ['trawler', 'Meermin']) },
-  porte: { name: 'Sublime Porte', at: [56, 10], port: true, enemy: ships(['sloop', 'Hirondelle']), neutral: ships(['fluyt', 'Oranjeboom']), join: 12, from: 'Turks', make: { shoals: 0 } },
-  sevastopol: { name: 'Sevastopol', at: [61, 3], port: true, enemy: ships(['frigate', 'Sérieuse', { crew: 22 }], ['gunboat', 'Bourrasque']), neutral: ships(['fluyt', 'Zeepaard']), join: 25, from: 'Russians' },
+  porte: { name: 'Sublime Porte', at: [56, 10], port: true, enemy: ships(['sloop', 'Hirondelle']), neutral: ships(['fluyt', 'Oranjeboom']), make: { shoals: 0 } },
+  sevastopol: { name: 'Sevastopol', at: [61, 3], port: true, enemy: ships(['frigate', 'Sérieuse', { crew: 22 }], ['gunboat', 'Bourrasque']), neutral: ships(['fluyt', 'Zeepaard']) },
   cyrene: { name: 'Cyrenaica', at: [46, 23], enemy: ships(['sloop', 'Alouette']), neutral: ships(['whaler', 'Jonas']) },
   ionian: { name: 'Ionian Isles', at: [42, 16], enemy: ships(['brig', 'Hasard']), neutral: ships(['trawler', 'Kabeljauw']) },
-  venice: { name: 'Venice', at: [34, 2], port: true, enemy: ships(['galley', 'Bucentaure'], ['gunboat', 'Rialto']), neutral: ships(['fluyt', 'Halve Maen']), join: 15, from: 'Venetians' },
+  venice: { name: 'Venice', at: [34, 2], port: true, enemy: ships(['galley', 'Bucentaure'], ['gunboat', 'Rialto']), neutral: ships(['fluyt', 'Halve Maen']) },
   sirte: { name: 'Gulf of Sirte', at: [41, 25], enemy: ships(['sloop', 'Mouette'], ['gunboat', 'Frelon']), neutral: ships(['fluyt', 'Koopvaarder']), make: { shoals: 3 } },
-  tripoli: { name: 'Tripoli', at: [36, 23], port: true, enemy: ships(['gunboat', 'Scorpion'], ['gunboat', 'Vipère']), neutral: ships(['trawler', 'Garnaal']), join: 15, from: 'corsairs' },
-  malta: { name: 'Malta', at: [38, 20], port: true, enemy: ships(['frigate', 'Carthage'], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']), join: 20, from: 'Maltese' },
+  tripoli: { name: 'Tripoli', at: [36, 23], port: true, enemy: ships(['gunboat', 'Scorpion'], ['gunboat', 'Vipère']), neutral: ships(['trawler', 'Garnaal']) },
+  malta: { name: 'Malta', at: [38, 20], port: true, enemy: ships(['frigate', 'Carthage'], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']) },
   naples: { name: 'Naples', at: [36, 10], port: true, enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['gunboat', 'Puceron']), neutral: ships(['fluyt', 'Goudvink']) },
   bon: { name: 'Cape Bon', at: [32, 18], enemy: ships(['galley', 'Sirène'], ['brig', 'Bécasse'], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west } },
-  genoa: { name: 'Genoa', at: [29, 4], port: true, enemy: ships(['brig', 'Ligurie'], ['bomb', 'Foudre']), neutral: ships(['fluyt', 'Zilveren Maan']), join: 15, from: 'Genoese' },
-  barcelona: { name: 'Barcelona', at: [19, 9], port: true, enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi']), neutral: ships(['fluyt', 'Gouden Leeuw']), join: 15, from: 'Catalans', wind: true },
+  genoa: { name: 'Genoa', at: [29, 4], port: true, enemy: ships(['brig', 'Ligurie'], ['bomb', 'Foudre']), neutral: ships(['fluyt', 'Zilveren Maan']) },
+  barcelona: { name: 'Barcelona', at: [19, 9], port: true, enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi']), neutral: ships(['fluyt', 'Gouden Leeuw']), wind: true },
   balearics: { name: 'Balearic Isles', at: [23, 13], enemy: ships(['frigate', 'Sensible'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), neutral: ships(['trawler', 'Zeemeeuw']), night: true },
   barbary: { name: 'Barbary Shore', at: [22, 16], enemy: ships(['frigate', 'Alceste'], ['galley', 'Hydre']), neutral: ships(['fluyt', 'Zwarte Ruiter']), wind: true },
-  gibraltar: { name: 'Gibraltar', at: [10, 18], port: true, join: 30, from: 'of the garrison' },
-  lisbon: { name: 'Lisbon', at: [3, 13], port: true, enemy: ships(['frigate', 'Minerve'], ['sloop', 'Cigale']), neutral: ships(['whaler', 'Potvis']), join: 25, from: 'Portuguese' },
+  gibraltar: { name: 'Gibraltar', at: [10, 18], port: true },
+  lisbon: { name: 'Lisbon', at: [3, 13], port: true, enemy: ships(['frigate', 'Minerve'], ['sloop', 'Cigale']), neutral: ships(['whaler', 'Potvis']) },
   toulon: { name: 'Toulon', at: [25, 6], port: true,
     enemy: ships(['line', 'Tonnant'], ['frigate', 'Junon'], ['bastion', 'Grosse Tour'], ['battery', 'Fort Lamalgue'], ['bomb', 'Volcan']) },
 };
@@ -429,13 +429,11 @@ export class Campaign {
 
   // --------------------------------------------------------- how a battle ended
 
-  /** Come to a place with nobody there to fight: the Rock, ahead of the Armament or with it beaten, or one he's been to before, where there's nobody more to join him. */
+  /** Come to a place with nobody there to fight: the Rock, ahead of the Armament or with it beaten, or one he's been to before. */
   arrive(place) {
-    const { from } = PLACES[place], join = this.log.includes(place) ? 0 : PLACES[place].join ?? 0;
     this.turn++;
     this.log.push(place);
-    this.men.push(...Array.from({ length: join }, () => ({})));
-    this.news = { place, outcome: 'come', joined: join, from };
+    this.news = { place, outcome: 'come' };
     this.muster();
   }
 
@@ -450,13 +448,12 @@ export class Campaign {
     if (here ? !this.facing : !this.next.includes(place)) return;
     if (place === ROCK && outcome !== 'won') { this.#fall(); return; }
     if (place === LAST && outcome !== 'won') { this.news = { place, outcome: 'again' }; return; }
-    const { join = 0, from } = PLACES[place], had = this.men.length;
+    const had = this.men.length;
     const freed = taken.reduce((n, s) => n + (s.french ? Math.round(HELD * fullHands(s)) : 0), 0);
     const stayed = this.companies.ashore, self = this.men.find((m) => m.admiral);
     const still = this.fleet.filter((s) => !lost.includes(s.name)).map((s) => (s.name in hurts ? { ...s, hurt: hurtOf(hurts[s.name]) } : s));
     this.fleet = [...still, ...taken.map(({ french, ...s }) => ({ ...s, hands: 0, hurt: hurtOf(s.hurt) }))].map((s) => (s.hurt ? s : sound(s)));
-    const joined = outcome === 'won' && !here ? join : 0;
-    this.men = [...men, ...stayed, ...Array.from({ length: freed + joined }, () => ({}))];
+    this.men = [...men, ...stayed, ...Array.from({ length: freed }, () => ({}))];
     if (!this.men.some((m) => m.admiral)) this.men.unshift({ ...self, battles: (self.battles ?? 0) + 1 }); // (he always comes ashore somewhere)
     if (!here) this.turn++;
     if (!here && outcome !== 'lost') this.log.push(place);
@@ -465,7 +462,7 @@ export class Campaign {
       this.sunk = [...this.sunk, ...beat];
       this.beaten = outcome === 'won' || !this.armament.length;
     }
-    this.news = { place, outcome, met, lost: lost.length, taken: taken.map((s) => ({ hull: s.hull })), freed, joined, from, men: this.men.length - had };
+    this.news = { place, outcome, met, lost: lost.length, taken: taken.map((s) => ({ hull: s.hull })), freed, men: this.men.length - had };
     this.muster();
   }
 

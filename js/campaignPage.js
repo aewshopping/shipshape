@@ -62,18 +62,16 @@ const ON = 'Now for Toulon, and Nelson.';
 /** What came of the last turn, in a line or two; before the first, how the story stands. */
 function newsOf({ news, beaten, left }) {
   if (!news) return `The Armament sails for Gibraltar, a place every ${MARCH} turns. You have a rowing boat. Be there first.`;
-  const { place, outcome, met, lost, taken = [], freed, joined, from } = news;
-  const signed = joined ? `${joined} ${from} joined` : '';
+  const { place, outcome, met, lost, taken = [], freed } = news;
   if (outcome === 'again') return 'Beaten off. Your fleet is as it was: muster it, and try again.';
   if (outcome === 'off') return 'You broke off the battle. The turn is lost.';
   if (outcome === 'mended') return 'Every gun and mast is replaced.';
   if (outcome === 'come' && place !== ROCK) return 'All quiet here.';
-  if (outcome === 'come') return `${signed ? `${signed}. ` : ''}${beaten ? ON : left ? 'Wait for the Armament here, beside the batteries. Your fleet will be repaired.' : ''}`;
+  if (outcome === 'come') return beaten ? ON : left ? 'Wait for the Armament here, beside the batteries. Your fleet will be repaired.' : '';
   if (outcome === 'waited') return '';
   if (outcome === 'lost') return `Beaten: every ship that sailed is lost.${met ? ' The Armament sails on.' : ''}`;
   const said = [taken.length ? `${plural(taken.length, 'ship')} taken` : '', lost ? `${lost} lost` : ''].filter(Boolean).join(', ') || 'No ships taken or lost';
-  const more = [freed ? `${freed} of Nelson’s men freed` : '', signed].filter(Boolean).join(', ');
-  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${more ? ` ${more}.` : ''}${beaten && met ? ` ${ON}` : ''}`;
+  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${freed ? ` ${freed} of Nelson’s men freed.` : ''}${beaten && met ? ` ${ON}` : ''}`;
 }
 
 /**
@@ -153,9 +151,8 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       const met = campaign.meets(chosen), forts = player.filter((d) => HULLS[d.hull].fort);
       if (enemy.length) mark('enemy', `${met ? `The Armament${facing ? ' is here' : ''}` : 'French'}: ${squadronWords(enemy)}`);
       if (neutral.length) mark('neutral', `Neutral: ${squadronWords(neutral)}`);
-      if (place.join && enemy.length && !met) mark('player', `Yours if you win: ${place.join} ${place.from}`);
       if (forts.length) mark('player', `Yours: your fleet, and ${plural(forts.length, 'battery', 'batteries')}`);
-      if (!enemy.length) lines.push(chosen !== ROCK ? 'All quiet: you’ve been here already.' : campaign.beaten ? 'Safe in your hands.' : 'Its batteries and garrison are yours to command. Be there when the Armament comes.');
+      if (!enemy.length) lines.push(chosen !== ROCK ? 'All quiet: you’ve been here already.' : campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
       else if (![ROCK, LAST].includes(chosen)) lines.push([landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
     }
     about.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), l] : [l])));

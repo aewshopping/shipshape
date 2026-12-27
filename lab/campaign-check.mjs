@@ -155,7 +155,7 @@ if (flag('only')) {
         if (!enemy.length) {
           if (place !== ROCK && !been) amiss.push(`campaign ${seed}: nobody to fight at ${place}`);
           c.arrive(place);
-          if (been && c.men.length !== crew) amiss.push(`campaign ${seed}: more hands joined at ${place} the second time`);
+          if (c.men.length !== crew) amiss.push(`campaign ${seed}: hands come from nowhere at ${place}`);
         } else if (outcome === 'lost' && Math.random() < 0.3) c.breakOff(place);
         else {
           c.settle(place, { outcome, men: outcome === 'lost' ? [] : men.flat().filter(() => Math.random() < 0.7),
