@@ -23,6 +23,7 @@
 .pick-ships button b, .pick-ships button span { display: block; }
 .pick-ships button span { color: var(--ink-dim); }
 .pick-ships button[aria-pressed="true"] { border-bottom-color: currentColor; background: rgba(255, 255, 255, 0.08); }
+.pick-forts:empty { display: none; }
 .pick-none { display: none; }
 .none .pick-none { display: block; padding-top: 8px; }
 .none .pick-ship { display: none; }

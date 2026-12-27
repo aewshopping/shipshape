@@ -27,7 +27,7 @@ A **port** (`ports.js`, a map with a `port` in `MAPS`) is a real harbour, the sa
 | The harbour itself: shore, banks, rocks, posts, moorings, town plan | its entry in `PORTS` (`ports.js`), in the pixels of the old plate |
 | How high every point stands, for hulls and for paint | `PortLie` (`ports.js`), read by the ordinary `Survey` and `Island` (`chart.js`) |
 | Raised ground: bluffs, and the forts built up | `bluffs.js` (`Bluff`, `Plinth`), numbers in `RAISED`; painted by `bluffArt.js` and `masonry.js` |
-| Its batteries, and their guns and hands | the place's `enemy` in `PLACES` (`campaign.js`), by way of `layHarbour` and `garrisoned` (`fleet.js`) |
+| Its batteries, and their guns and hands | `garrison` in its `PORTS` entry, one to each of its `posts` in the same order. Whoever holds it always has them: `garrisonOf` gives them to its place in `PLACES` (`campaign.js`), and `garrisoned` (`fleet.js`) to a custom battle |
 | The town | `town.js` (the rules), `barbary.js` (the style), `townArt.js` (the painter), `townsfolk.js` (the people), `roads.js` |
 | Its place in the lists | `MAPS` (`atlas.js`, with a new `figure`, added last), `LANDS` (`muster.js`), `KINDS` (`chart.js`), the place's `map` (`campaign.js`) |
 
@@ -106,7 +106,7 @@ road, and then lies in it. A gunboat used to be able to reach it untouched over 
 A battery set down by itself on a platform looked like a toy left on the shore, and the owner turned it down. **Each is the front of a fort** (`Plinth`, `bluffs.js`; its measures `RAISED.fort`; painted by `masonry.js`): the battery's own wall, carried on round a yard in the same courses, stone and height, with a low kerb across the back. It's only for the look of it, but
 for the ground raised under it. The battery works, fights and falls as it does anywhere.
 
-* **It must fill its front.** Four guns in a front 44 units long looked lost; there's room for eight in a row, or six about a point (`line`, `point`), as all Tripoli's are. A battery bigger than that, brought to a port in a custom battle, leaves the rest behind (`garrisoned`, `fleet.js`).
+* **It must fill its front.** Four guns in a front 44 units long looked lost; there's room for eight in a row, or six about a point (`line`, `point`), as all Tripoli's are. Nobody can bring any other battery to it: whoever holds the port has its `garrison`, no more and no less.
 * **It joins what's beside it**: the castle's battery is built against the castle in its red stone, the mole's stands at the head of the quay. With low ground about it, it has boulders at its foot.
 * **It has a way out on foot** (the owner's): a gate, a ramp down if it's built up, and a path (`way`), clear of the blast (48 units), over dry ground and through nobody's wall. Its people run down it when it's ordered blown up. `town-check` proves each one. Their train burns longer than any other battery's (`FORT.train`), as they've further to run. At Tripoli all 24 get clear of four of the six, about 22 of the castle's and 20 of the Lantern Battery's, whose way doubles back along the mole.
 * See them with `node lab/snap.cjs "town.html?at=354,468,2;334,562,2" <file.png> 1980` (points of the plate, and how many pixels of the screen to one of art; `&guns=4` for another number of guns).
@@ -187,14 +187,14 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 **In the defences**
 
 * **A plan drawn by arcs and reach alone is wrong.** The first sum for six batteries at Tripoli gave a frigate three turns under fire; with the land in the way of the shot counted, it was little more than one at best, and two of the six could never have fired at all. Nothing on the map shows it.
-* **A battery takes the first free post made for its shape**, in the order the campaign lists them. So the straight ones must be listed in the order of the straight posts, and the bastions in that of the pointed, or the Castle Battery turns up at the English Fort.
+* **A battery takes the first free post made for its shape**, in the order its `garrison` lists them. So the straight ones must be listed in the order of the straight posts, and the bastions in that of the pointed, or the Castle Battery turns up at the English Fort.
 * **Test the ways in for each draught.** Closing the harbour to a frigate leaves it open to a gunboat.
 
 **In the forts and raised ground**
 
 * **A battery alone on a platform looks like a toy left on the shore**, however well it's drawn. The owner sent it back to be built into something.
 * **Two drawings of one wall must agree in everything**: courses, colour, thickness, height and shadow. The battery's side walls are thinner (`FORT.wall`) than the fort's front (`RAISED.fort.wall`), and its shadow on a yard is shorter than on low ground (`FORT_HIGH.inFort`). Any one of them wrong, and it looks set down there again.
-* **Try it with more and fewer guns than you made it for** (`&guns=4`, `&guns=10` on the bench). Ten guns stood through the castle's wall, which nobody would have seen in the campaign but anyone could have had in a custom battle.
+* **Try it with more and fewer guns than you made it for** (`&guns=4`, `&guns=10` on the bench). Ten guns stood through the castle's wall, which is why a port's batteries are now its own and nobody chooses them. Still try a gun or two either way, as the owner may change them.
 * **What grows on a bluff grows through a fort** unless it's told of it (`works` in `paintBluff`). The same goes for anything newly strewn on the ground.
 * **A cliff needs one unbroken foot**, and falls away behind. Flat round tops were turned down, and so was a face worked out piece by piece, which jumped along its foot.
 * **A way out can be sound and still too long.** `town-check` proves the path, not that there's time to run it. When the castle's people had its whole yard to cross, 1 in 5 were caught; by its foot to the road, 1 in 12. Bring the way out down close by the battery, and blow each one up by order a dozen times to count who gets clear: that's the place's doing, not the battery's.
@@ -228,7 +228,7 @@ Nothing here is hard, but none of it will tell you it's missing:
 * **There's one style, and it's built in.** `townArt.js` takes `townOf` straight from `barbary.js`, which uses `STYLES.bright`. A port of another country needs a way to say which style it wants, in its `town`, and the painter to go by it, in the workers too. `Crowd`'s people are Barbary's as well.
 * **A town must have everything Tripoli's has.** `portRecipe` and `Town` expect `walls`, `castle`, `mole`, `seawall`, `quays`, `yard`, `streets`, `market`, `mosques`, `gates` and `roads`, and fail without one. Make them optional as a port needs it. A port with no `town` at all is allowed.
 * **Every post needs a fort with a `way`**, or `portRecipe` fails, even one that stands on the ground.
-* **The player always attacks.** `layHarbour` gives the outer zone to the `player` and the whole harbour, batteries and all, to the `enemy`; `garrisoned` looks only at the enemy's batteries, and `port-check` reckons its ways in for the player's ships. For him to hold one, all three must go by who holds the port, and he must be able to deploy anywhere in it.
+* **The player always attacks.** `layHarbour` gives the outer zone to the `player` and the whole harbour, batteries and all, to the `enemy`; `garrisoned` gives the batteries to the enemy's side alone, and `port-check` reckons its ways in for the player's ships. For him to hold one, all three must go by who holds the port, and he must be able to deploy anywhere in it.
 * **Only a port open to the north has its empty sea left uncharted** (`seaward`). `enter` may be any side, but the others cost the full 5 MB more until that's done for them.
 * **Bluffs have colours for desert and limestone only** (`MADE` in `bluffArt.js`); on any other land they come out in the desert's till the owner has passed others.
 * **`lab/town.html` shows Tripoli and no other**, its points and ships written into it. The checks take any port by its name.
@@ -280,6 +280,7 @@ The owner's, and not to be reopened without a reason:
 * **Levels and reaches**: low 125 units, elevated 160, high 200. A cliff's guns are blind within 30 units of it; an elevated battery's aren't. High ground is a bluff that slopes away behind.
 * **Houses and walls stop shot from low guns only**, and nobody fights in a town.
 * **Batteries are fronts of forts, and the fort is only for the look of it.** All six of Tripoli's are pointed, with six guns, three to a side. Each has a path its people can flee by.
+* **Whoever holds a port always has its batteries, as planned**, in a custom battle too, and chooses only ships besides, or none.
 * **Harbour and town are one**, joined by wall, quay or path.
 * **Tripoli is a white town under a red castle.** Honey stone throughout was turned down.
 * **Gates with paths leading off from them, and a few lamps by night**, at the gates and on the forts.

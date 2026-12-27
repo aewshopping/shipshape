@@ -12,6 +12,7 @@
 
 import { CLIMES, CORNERS_OF_MAP, MAPS, SIDES_OF_MAP, asMade, besides } from './atlas.js';
 import { CREW, HULLS, SQUADRON_MAX } from './config.js';
+import { garrisonOf } from './ports.js';
 import { deriveStats, designOf, fit } from './shipyard.js';
 import { streamOf } from './util.js';
 
@@ -65,9 +66,6 @@ const CLIME = Object.fromEntries(Object.entries({ l: 'Limestone', a: 'Aegean', o
 /** Ships by name, as the shipyard first offers their kind: `['brig', 'Hasard']`, and any changes to her design. */
 const ships = (...list) => list.map(([hull, name, changes]) => ({ ...fit(designOf(hull, changes)), name }));
 
-/** The guns of a port's batteries, as many as the front of each fort has room for (`posts` in ports.js), with hands enough to serve them: three to a side of a pointed one. */
-const SIX = { extra: 1, crew: 24 };
-
 /**
  * The places: where each lies (`at`, a tile of sea), its `name`, the French there (`enemy`: none at the Rock but the Armament, when it comes) and the
  * `neutral` ships to be had, and what else is settled about a
@@ -86,7 +84,7 @@ export const PLACES = {
   ionian: { name: 'Ionian Isles', at: [42, 16], enemy: ships(['brig', 'Hasard']), neutral: ships(['trawler', 'Kabeljauw']) },
   venice: { name: 'Venice', at: [34, 2], port: true, enemy: ships(['galley', 'Bucentaure'], ['gunboat', 'Rialto']), neutral: ships(['fluyt', 'Halve Maen']) },
   sirte: { name: 'Gulf of Sirte', at: [41, 25], enemy: ships(['sloop', 'Mouette'], ['gunboat', 'Frelon']), neutral: ships(['fluyt', 'Koopvaarder']), make: { shoals: 3 } },
-  tripoli: { name: 'Tripoli', at: [36, 23], port: true, map: 'tripoli', enemy: ships(['gunboat', 'Scorpion'], ['bastion', 'Mole Battery', SIX], ['bastion', 'Lantern Battery', SIX], ['bastion', 'Castle Battery', SIX], ['bastion', 'Beach Battery', SIX], ['bastion', 'English Fort', SIX], ['bastion', 'English Redoubt', SIX]), neutral: ships(['trawler', 'Garnaal'], ['fluyt', 'Vliegende Vis']) },
+  tripoli: { name: 'Tripoli', at: [36, 23], port: true, map: 'tripoli', enemy: [...ships(['gunboat', 'Scorpion']), ...garrisonOf('tripoli')], neutral: ships(['trawler', 'Garnaal'], ['fluyt', 'Vliegende Vis']) },
   malta: { name: 'Malta', at: [38, 20], port: true, enemy: ships(['frigate', 'Carthage'], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']) },
   naples: { name: 'Naples', at: [36, 10], port: true, enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['gunboat', 'Puceron']), neutral: ships(['fluyt', 'Goudvink']) },
   bon: { name: 'Cape Bon', at: [32, 18], enemy: ships(['galley', 'Sirène'], ['brig', 'Bécasse'], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west } },

@@ -9,7 +9,8 @@
 
 import { AWASH, Chart, SKERRIES, fbm, onStone, rockNear, rockOf } from './chart.js';
 import { profile } from './coast.js';
-import { CLIMES } from './atlas.js';
+import { CLIMES, MAPS } from './atlas.js';
+import { designOf, fit } from './shipyard.js';
 import { clamp01, hash } from './util.js';
 import { Plinth } from './bluffs.js';
 import { Town } from './town.js';
@@ -88,6 +89,8 @@ export const PORTS = {
         [[847, 588], [845, 598], [836, 610], [818, 619], [788, 622]], // and from the redoubt by the English fort
       ],
     },
+    // Its batteries, one to a post in the same order: whoever holds the port has them, besides any ships. Each has as many guns as the front of its fort has room for, and hands enough to serve them.
+    garrison: ['Mole Battery', 'Lantern Battery', 'Castle Battery', 'Beach Battery', 'English Fort', 'English Redoubt'].map((name) => ['bastion', name, { extra: 1, crew: 24 }]),
     // Four down the side of the harbour and two on the English fort's height, each in reach of the next, and all with their backs to the quay, the port, the town or the desert.
     posts: [
       [322, 407, -32, { high: 9, shape: 'point', way: [[303, 424], [290, 430], [268, 441], [252, 452]] }],                      // the mole's head: out along the quay to the town
@@ -104,6 +107,9 @@ export const PORTS = {
     enter: { side: 'north', off: 160, along: 60, width: 420 },
   },
 };
+
+/** The batteries of `map`'s port, a design each with its name: whoever holds it has them all, always. None, if it's no port. */
+export const garrisonOf = (map) => (PORTS[MAPS[map]?.port]?.garrison ?? []).map(([hull, name, changes]) => ({ ...fit(designOf(hull, changes)), name }));
 
 /** A point of a port's plate, in the world's units. */
 export const placed = ({ plan }, x, y) => [(x - plan.x) * plan.scale, (y - plan.y) * plan.scale];

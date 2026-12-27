@@ -11,13 +11,12 @@
 // course passes close enough, she comes up to it, stops there and swings to
 // the line's heading; from the next turn she follows on.
 
-import { FLEET, DEPLOY, HULLS, MAP, RAISED, SHIP, TURN_TIME } from './config.js';
+import { FLEET, DEPLOY, HULLS, MAP, SHIP, TURN_TIME } from './config.js';
 import { MAPS } from './atlas.js';
 import { commandFromUV, commandToward, followPath, holdSpeedU, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose, windowOn } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
-import { fit } from './shipyard.js';
 import { portLand, sounding } from './chart.js';
-import { PORTS, placed } from './ports.js';
+import { PORTS, garrisonOf, placed } from './ports.js';
 import { clamp, clamp01, lerp, streamOf, wrapAngle } from './util.js';
 
 /**
@@ -652,7 +651,7 @@ function layHarbour({ player, enemy, neutral }, chart) {
   const lay = (ship, [px, py, degrees]) => {
     const [x, y] = placed(port, px, py);
     const heading = wrapAngle((degrees * Math.PI) / 180), on = ship.fort ? land.fortAt(x, y)?.seat(ship.plan) ?? 0 : 0; // (a battery's walls along the front of the fort it's part of)
-    Object.assign(ship, { x: x + on * Math.cos(heading), y: y + on * Math.sin(heading), heading, inLine: false, riding: true });
+    Object.assign(ship, { x: x + on * Math.cos(heading), y: y + on * Math.sin(heading), heading, inLine: false, riding: true, posted: !!ship.fort }); // (a battery's part of the port: its captain can't shift it as he deploys)
   };
   const fits = (s) => clearOf(s, laid) && (s.fort || (afloat(s, land) && land.clearance(s.x, s.y, s.draught) > s.plan.length * 0.6));
   /** Moor each of `ships` at the first of the `spots` she'll float at with nobody there, or else as near one of them as she can lie. */
@@ -694,16 +693,10 @@ function roomFor(squadrons) {
   return { depth, width };
 }
 
-/** The designs of whoever holds the land of `chart`: in a port, no battery of theirs has more guns than the forts there have room for. */
+/** What the side holding the land of `chart` fights with, of the `designs` it chose: in a port its ships, and always the port's own batteries after them, never any other. */
 export function garrisoned(designs, chart) {
-  if (!chart || !MAPS[chart.map]?.port) return designs;
-  const { line, point } = RAISED.fort;
-  return designs.map((d) => {
-    const h = HULLS[d.hull];
-    if (!h?.fort) return d;
-    const most = h.bastion ? (point - h.start.guns) / 2 : line - h.start.guns;
-    return (d.extra ?? 0) > most ? fit({ ...d, extra: most }) : d;
-  });
+  if (!MAPS[chart?.map]?.port) return designs;
+  return [...designs.filter((d) => !HULLS[d.hull]?.fort), ...garrisonOf(chart.map)];
 }
 
 /** A squadron parted into its `ships` and its `forts`, which lie apart as they're first laid: a battery keeps no line. */

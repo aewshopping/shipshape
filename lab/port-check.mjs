@@ -15,10 +15,9 @@
 import { MAPS, asMade } from '../js/atlas.js';
 import { portLand } from '../js/chart.js';
 import { carryOf, tooSteep } from '../js/bluffs.js';
-import { PLACES } from '../js/campaign.js';
 import { DRAUGHT, GUNS, HULLS, MAP, RAISED, TURN_TIME, arcOf } from '../js/config.js';
 import { layField } from '../js/fleet.js';
-import { PORTS, placed } from '../js/ports.js';
+import { PORTS, garrisonOf, placed } from '../js/ports.js';
 import { Ship, inArc } from '../js/ship.js';
 import { designOf, fit, shipOptions } from '../js/shipyard.js';
 
@@ -55,7 +54,7 @@ const told = (text) => {
 /** The batteries a port is proved with, each its design and its post. */
 function fortsOf(name) {
   if (flag('forts')) return flag('forts').trim().split(/\s+/).map(told);
-  const { posts } = PORTS[name], own = Object.values(PLACES).find((p) => p.map && MAPS[p.map].port === name)?.enemy?.filter((d) => HULLS[d.hull].fort) ?? [];
+  const { posts } = PORTS[name], own = garrisonOf(Object.keys(MAPS).find((m) => MAPS[m].port === name));
   return own.length ? own.map((design, k) => ({ design, post: posts[k] })) : posts.map((post, k) => ({ design: { ...built('battery'), name: `battery ${k + 1}` }, post }));
 }
 

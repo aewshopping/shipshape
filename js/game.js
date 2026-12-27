@@ -1,6 +1,6 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, HOLD, GRAPPLE, CREW, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP, SQUADRON_MAX, servesFor } from './config.js';
+import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, GUNS, HOLD, GRAPPLE, CREW, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP, SQUADRON_MAX, servesFor } from './config.js';
 import { Ship, arcTarget, balance } from './ship.js';
 import { carryOf, levelName } from './bluffs.js';
 import { Combat, ammoRange, bears } from './combat.js';
@@ -158,14 +158,15 @@ function loadSettings() {
   const chart = isSeed(saved.chart?.code) ? { code: saved.chart.code, kept: saved.chart.kept === true } : { code: rollChart(), kept: false };
   // Designs chosen before, a squadron of 1 to SQUADRON_MAX a side; else frigates, with the hands the old crew
   // setting gave every ship, if there was one.
-  const squadron = (list) => {
+  const squadron = (list, none = false) => {
+    if (none && Array.isArray(list) && !list.length) return []; // (a port's batteries may hold it alone)
     const kept = Array.isArray(list) ? list.slice(0, fleet ?? SQUADRON_MAX).map(savedDesign) : [];
     return kept.length ? kept : [fit(designOf('frigate'))];
   };
   // The neutrals about the battle: none unless chosen, and no ships of war.
   const neutrals = (list) => (Array.isArray(list) ? list.slice(0, SQUADRON_MAX).map(savedDesign).filter((d) => HULLS[d.hull].civilian) : []);
   const ships = saved.ships && typeof saved.ships === 'object'
-    ? { player: squadron(saved.ships.player), enemy: squadron(saved.ships.enemy), neutral: neutrals(saved.ships.neutral) }
+    ? { player: squadron(saved.ships.player), enemy: squadron(saved.ships.enemy, !!MAPS[terrain]?.port), neutral: neutrals(saved.ships.neutral) }
     : frigates(Number(saved.crew), fleet ?? 1);
   const mode = saved.mode === 'two' ? 'two' : DEFAULT_SETTINGS.mode;
   return { mode, names: { player: name('player'), enemy: name('enemy'), computer: name('computer') }, weather, wind, terrain, maps, chart, ships };
@@ -941,8 +942,8 @@ export class Game {
     };
     const squadrons = {};
     for (const team of ['player', 'enemy']) {
-      const chosen = this.terms.ships?.[team]?.length ? this.terms.ships[team] : [designOf('frigate')], designs = team === 'enemy' ? garrisoned(chosen, this.chart) : chosen;
-      squadrons[team] = designs.slice(0, SQUADRON_MAX).map((chosen, k) => fitOut(chosen, team, k, k));
+      const chosen = (this.terms.ships?.[team] ?? []).slice(0, SQUADRON_MAX), designs = team === 'enemy' ? garrisoned(chosen, this.chart) : chosen; // (a port's batteries are over and above them)
+      squadrons[team] = (designs.length ? designs : [designOf('frigate')]).map((chosen, k) => fitOut(chosen, team, k, k));
       // The admiral sails in the first ship his side chose, and commands her himself.
       const flag = squadrons[team][0].board.captain;
       if (flag) Object.assign(flag, { name: this.admiralOf(team), admiral: true });
@@ -950,7 +951,7 @@ export class Game {
     }
     // Neutrals, if the settings call for any, lie in a zone of their own to one side of the field. (Their men are numbered
     // after both squadrons', as they may sign on with either.)
-    const neutrals = (this.terms.ships?.neutral ?? []).slice(0, SQUADRON_MAX).map((chosen, k) => fitOut(chosen, 'neutral', k, SQUADRON_MAX + k));
+    const neutrals = (this.terms.ships?.neutral ?? []).slice(0, SQUADRON_MAX).map((chosen, k) => fitOut(chosen, 'neutral', k, Math.max(SQUADRON_MAX, squadrons.enemy.length) + k));
     const field = layField({ ...squadrons, neutral: neutrals }, this.chart);
     this.placing = field.placing;
     this.zones = field.zones;
@@ -1216,7 +1217,7 @@ export class Game {
    */
   #deployDrag(p) {
     const g = this.deployGrab;
-    if (!g?.ship) return;
+    if (!g?.ship || g.ship.posted) return;
     const ship = g.ship;
     const group = this.#deployGroup(ship);
     const before = new Map(group.map((s) => [s, { x: s.x, y: s.y, heading: s.heading }]));
@@ -1316,7 +1317,7 @@ export class Game {
    */
   #deployGrabAt(px, py, world) {
     const k = this.#knob(this.planner);
-    if (Math.hypot(px - k.x, py - k.y) < KNOB_GRIP) {
+    if (!this.planner.posted && Math.hypot(px - k.x, py - k.y) < KNOB_GRIP) {
       if (world) this.deployGrab = { ship: this.planner, turn: true };
       return { kind: 'ghost', offset: { x: 0, y: 0 } };
     }
@@ -1326,6 +1327,7 @@ export class Game {
     let hit = null;
     let best = Math.max(14, 18 * this.rig.worldPerPixel());
     for (const s of this.fleetOf(this.planTeam)) {
+      if (s.posted) continue;
       const d = Math.hypot(s.x - world.x, s.y - world.y);
       if (d < (s.fort ? Math.max(best, hit ? 0 : s.plan.radius) : best)) { best = d; hit = s; }
     }
@@ -1428,6 +1430,7 @@ export class Game {
     const ship = this.planner;
     if (!ship || ship.team !== this.planTeam) return;
     drawShownRing(ctx, cam, ship, { bold: true });
+    if (ship.posted) return;
     const c = cam.toScreen(ship.x, ship.y);
     const k = this.#knob(ship);
     const gold = css.getPropertyValue('--gold').trim() || '#ffcf5a';
@@ -2311,7 +2314,7 @@ export class Game {
    * another of the admiral's ships (pressing on it takes her in hand), or open sea.
    */
   #grab(px, py, world) {
-    if (this.phase === 'deploy') return this.#deployGrabAt(px, py, world) ?? { kind: 'sea' };
+    if (this.phase === 'deploy') return this.#deployGrabAt(px, py, world) ?? (this.planner.posted ? null : { kind: 'sea' }); // (a port's battery stays at its post, so a drag carries the glass)
     const wpp = this.rig.worldPerPixel();
     // Only the ghosts of ships whose course is her captain's to plot: a fleet's flagship, a ship sailing alone.
     const ghosts = [...this.overlays].filter(([s, o]) => o.visible && o.endPose && s.alive && s.team === this.planTeam && this.#steerable(s));
@@ -2990,6 +2993,7 @@ export class Game {
     this.ships.forEach((s, i) => {
       if (choice && s !== p && !choice.includes(s)) return;
       if (this.phase === 'deploy' && s.team !== this.planTeam && this.zones[s.team]?.open) return; // (off a port, it's his own ships he's placing)
+      if (this.phase === 'deploy' && s.posted && Math.hypot(s.x - p.x, s.y - p.y) > 2 * GUNS.range) return; // (and holding one, them and the batteries near: a phone can't show both ends of it)
       if (s === p || (!this.views[i]?.gone && !this.views[i]?.hidden)) add(s.x, s.y, s === p ? 34 : 40);
     });
     if (this.phase === 'deploy') {
