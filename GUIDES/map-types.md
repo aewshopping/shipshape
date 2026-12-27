@@ -90,7 +90,8 @@ A **port** (`ports.js`, a map with a `port` in `MAPS`) is a real harbour, the sa
    forts and batteries. Many have north down or to one side: turn it up first. Trace the geography; never put the picture in the game or the repository.
 2. **Trace it** into `PORTS` in the plate's own pixels: `land`, `rock` (cliffs, islets), `banks` with a depth each (by whose keel should float there, not by the plate's feet), `skerries`, `awash`, `palms`. `plan`
    sets its scale: choose it so the whole of the fighting ground lies on the map with sea room for a fleet to come in by, and no way in is narrower than a ship of the line is long.
-3. **Set its forces' places**: `posts` for batteries (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them), `moorings`, `traders`, and `enter`, the side the attacker comes in by.
+3. **Set its forces' places**: `posts` for batteries (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them), `moorings`, `traders`, and `enter`, the side the attacker comes in by and how far in from the edge he begins (`off`).
+   How much of it is land costs nothing, but how much is charted does: a port's chart stops a little to seaward of its outermost bank (`seaward`), so lay the harbour well down the map, away from the side he comes in by (Tripoli: 25.5 MB, against 30.4 charted whole).
 4. **Give it more than one way in**, each with its own danger, and let a shallow ship have one that a deep one hasn't. At Tripoli: between the mole and the reef, under the mole's guns; round the reef's east end, wide and out of
    their reach; and over the flats under the English Fort, for gunboats and boats only.
 5. **Prove it**: lay the chart over the plate and compare; `chart-check`, `surf-check`, `map-weight` and `map-snap` all take it by its name; and see that every post can be stormed by boat.

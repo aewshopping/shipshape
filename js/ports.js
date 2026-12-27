@@ -17,18 +17,20 @@ const FELT = 4;      // units between the points how far inland it lies is worke
 const ROUGH = { amp: 5, scale: 26 };  // how far its traced lines are roughened, units each way, and over how many
 const FALL = 0.009;  // how fast the bottom drops from the edge of a bank, chart depth a unit
 const DEEP = -0.62;  // the open sea
+const CLEAR = 88;    // units to seaward of its outermost bank that a port is charted: past that there's nothing but open sea, which needs no chart
 
 /**
  * The ports. `source` is the plate; `land` the shore, a ring of points with the land inside it; `rock` bare rock standing on it or out of the sea (its middle,
  * half its length and breadth, and the degrees it's turned); `banks` what lies under water, each a ring with its depth (`DRAUGHT`: 0.04 floats
  * a gunboat, 0.1 a brig, 0.18 anything), the deepest first; `awash` and `skerries` single rocks; `palms` clumps of trees, with how many.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, `moorings` where its ships ride at
- * anchor and `traders` where any neutrals do; and `enter` the side of the map an attacker comes in by, with how far along it the middle of his zone lies, and its length, units.
+ * anchor and `traders` where any neutrals do; and `enter` the side of the map an attacker comes in by, with how far in from it his zone begins (`off`), how far along
+ * it the zone's middle lies, and its length, units.
  */
 export const PORTS = {
   tripoli: {
     name: 'Tripoli', source: 'Joseph Roux, Recueil des principaux plans des ports et des rades de la Mer Méditerranée, 1764, plate 55',
-    plan: { scale: 1.6, x: 580, y: 740 - 420 / 1.6 },
+    plan: { scale: 1.6, x: 580, y: 740 - 580 / 1.6 },
     land: [
       [-200, 478], [25, 477], [45, 472], [70, 474], [86, 462], [102, 460], [112, 465], [121, 446], [136, 433], [175, 431], [200, 437], [245, 434], [268, 426], // the west beach and the town's north wall
       [267, 410], [276, 402], [292, 404], [303, 394], [316, 389], [327, 396], [334, 413], [329, 422], [341, 444], [359, 472], [350, 482], [326, 452], [311, 428], [296, 432], [280, 437], [256, 438], // the mole: its battery, and the arm that shuts in the port
@@ -63,7 +65,7 @@ export const PORTS = {
     posts: [[322, 407, -40], [800, 554, -135], [326, 561, 0], [222, 446, -90]],
     moorings: [[430, 440, -60], [515, 470, -80], [470, 520, -60], [560, 430, -60], [590, 500, -90], [430, 560, -45], [520, 560, -90], [640, 360, -45]],
     traders: [[390, 530, 80], [560, 590, 20], [600, 560, 200], [470, 600, 100]],
-    enter: { side: 'north', along: 60, width: 420 },
+    enter: { side: 'north', off: 160, along: 60, width: 420 },
   },
 };
 
@@ -76,6 +78,12 @@ function turnOf(degrees) {
   const half = (degrees * Math.PI) / 360, h2 = half * half;
   const s = half * (1 - (h2 / 6) * (1 - (h2 / 20) * (1 - h2 / 42))), c = 1 - (h2 / 2) * (1 - (h2 / 12) * (1 - h2 / 30));
   return { c: c * c - s * s, s: 2 * s * c };
+}
+
+/** Where its chart begins to the north, if it's the sea that lies there: a little beyond the furthest of its banks, on a whole square of the painter's. */
+function seaward(port) {
+  const [, top] = placed(port, 0, Math.min(...port.banks.flatMap(({ at }) => at.map(([, y]) => y))));
+  return { minY: port.enter.side === 'north' ? Math.max(-FRAME, Math.floor((top - CLEAR) / 8) * 8) : -FRAME };
 }
 
 /**
@@ -93,7 +101,7 @@ export function portRecipe(name, seed, make) {
     gullies: [], spits: [], stacks: [],
     // (The noise that shapes the shore itself is always the same.)
     dunes: 4177, rough: 612, coral: 9341, awash: { seed: 77, coral: 0.72 }, paint: { wet: seedOf(90), ripples: seedOf(91), scrub: seedOf(92) },
-    bounds: { minX: -FRAME, minY: -FRAME, maxX: FRAME, maxY: FRAME },
+    bounds: { minX: -FRAME, maxX: FRAME, maxY: FRAME, ...seaward(port) },
   };
 }
 

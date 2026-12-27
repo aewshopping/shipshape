@@ -638,10 +638,10 @@ const ALONG = {
  * holds it, and may lie anywhere in it (`open`), its batteries at their posts to begin with and its ships at anchor (`riding`), as any neutrals are. Gives the zones.
  */
 function layHarbour({ player, enemy, neutral }, chart) {
-  const port = PORTS[MAPS[chart.map].port], land = portLand(MAPS[chart.map].port, chart.seed, chart.make), { side, along, width } = port.enter;
-  const room = roomFor([player]), taken = DEPLOY.offshore + room.depth, left = 2 * MAP.half - taken - DEPLOY.gap;
+  const port = PORTS[MAPS[chart.map].port], land = portLand(MAPS[chart.map].port, chart.seed, chart.make), { side, off = 0, along, width } = port.enter;
+  const room = roomFor([player]), taken = off + DEPLOY.offshore + room.depth, left = 2 * MAP.half - taken - DEPLOY.gap;
   const zones = {
-    player: new Zone(...ALONG[side](along, DEPLOY.offshore + room.depth / 2), room.depth, Math.max(width, room.width)),
+    player: new Zone(...ALONG[side](along, off + DEPLOY.offshore + room.depth / 2), room.depth, Math.max(width, room.width)),
     enemy: new Zone(...ALONG[side](0, taken + DEPLOY.gap + left / 2), left, 2 * MAP.half),
   };
   zones.enemy.facing += Math.PI; // (toward whoever comes in)
