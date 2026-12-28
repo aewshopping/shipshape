@@ -435,7 +435,7 @@ export class UI {
   /**
    * The crew orders: grapple (`hooked`: the one ship her irons are for, if any), tow (only with a consort, `towable`; choosing one, ordered or on a line, `tow`; `towing` and `towedBy`: the names of the ships at the other ends), board or defend (only while she's in a grapple,
    * `grappled`), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
-   * turn; `picking`: choosing the ship to send them to), and target (only where there's a choice of enemies, `markable`; `marked`:
+   * turn; `picking`: choosing the ship to send them to, `'fort'` from a battery), and target (only where there's a choice of enemies, `markable`; `marked`:
    * the name of the one to be fired on first, if any; `marking`: choosing her). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
@@ -455,7 +455,7 @@ export class UI {
     this.transferBtn.classList.toggle('on', on);
     this.transferBtn.setAttribute('aria-pressed', String(on));
     const tw = this.transferBtn.querySelector('.order-word');
-    const tt = picking ? 'Tap ship' : transfers ? `${transfers} to go` : 'Transfer';
+    const tt = picking ? (picking === 'fort' ? 'Tap one' : 'Tap ship') : transfers ? `${transfers} to go` : 'Transfer';
     if (tw.textContent !== tt) tw.textContent = tt;
     this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || tow || (grappled && board) || ending || transfers || picking || (markable && (marking || marked))));
     this.surrenderBtn.classList.toggle('on', !!ending);

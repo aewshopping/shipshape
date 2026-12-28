@@ -57,6 +57,7 @@ export class Ship {
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);
     this.spiked = false; // a battery left empty by those who took it, its guns spiked (`spike`)
     this.grounds = null; // the land a battery stands on (`stand`)
+    this.posts = null; // ...and every battery of the battle, this one too (`walk`, afoot.js)
     this.moor = null; // where a battery was built (`fort`): nothing shifts it
     this.silent = null; // a battery with its last gun gone: seconds since, while its people get away (`Combat.#silence`)
     if (this.dogged) Object.assign(this.board, { dogged: true, strikeAt: 0 });

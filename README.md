@@ -257,7 +257,9 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
   the heaviest ships. With its section down a gun has no shelter. It's
   grappled, boarded and carried as a ship is. Ships can send hands to it. Nobody climbs a wall that's standing, nor a cliff: a boat goes round to its open back, or to a section that's down, and if it's ashore her men land where there's a
-  way up to it (a beach, or the steps of a quay) and go on foot, however far round that is, by paths, ramps and gates. Its people turn and fire their muskets at any coming to storm it. Its own people can go only to another battery, never to a ship.
+  way up to it (a beach, or the steps of a quay) and go on foot, however far round that is, by paths, ramps and gates. Its people turn and fire their muskets at any coming to storm it.
+  Its own people can go only to another battery they can walk to, never to a ship; but men you sent there from a ship can always go back to her (see **Sending hands across**).
+  It never strikes for want of hands: you may empty it, and it's still yours, but it does nothing, and the first enemy inside has it.
   With its last gun gone it's beaten, but its people have up to three turns to get away to another battery of yours by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
   of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
 
@@ -705,7 +707,7 @@ zone of their own to one side of the battle and are always sailed by the compute
   that has struck: she has given her word, and can't be manned again until the enemy takes her. The sheet shows both
   ships' hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship
   keeps at least 5 hands, or one more than she'd strike at if that's more (one you've ordered burnt, only her
-  captain; a rowing boat, one man). A ship of yours that has struck can send everyone, her captain too, but only to a friend still
+  captain; a rowing boat, one man; a battery, nobody). A ship of yours that has struck can send everyone, her captain too, but only to a friend still
   fighting, never to board anyone. Once aboard they're her crew like any others. A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
   count. The order is carried out when you set sail; tap the same ship again to change or remove it. A ship can have
   at most 3 parties away at once, and your side no more boats away than it has ships still fighting, or struck with people aboard (boats already
@@ -713,7 +715,10 @@ zone of their own to one side of the battle and are always sailed by the compute
 * **Getting there.** Within 6 units of her, they leap or climb across by ropes. Further off they take a boat, which pulls straight
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
-  yours that strikes, she turns back. A battery's people can be sent only to another battery.
+  yours that strikes, she turns back.
+* **From a battery.** Its people go on foot, so only to batteries there's a way to by land: the sheet says about how many turns it takes, and a dashed line shows the path.
+  Men who came there from a ship can also go back to her, and to no other ship, however many batteries they've been in since: they walk down to the water, and a boat
+  takes them off. With men from two ships in it, both ships can be tapped, and only her own go to each.
 * **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free. You can send
   more: they go by boat, however near she is, and those she can't take stay in it, lying to beside her until you send
   it on.

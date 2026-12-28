@@ -15,7 +15,7 @@
 import { MAPS, asMade } from '../js/atlas.js';
 import { portLand } from '../js/chart.js';
 import { carryOf, tooSteep } from '../js/bluffs.js';
-import { Approach } from '../js/afoot.js';
+import { Approach, walk } from '../js/afoot.js';
 import { DRAUGHT, GUNS, HULLS, MAP, RAISED, TURN_TIME, arcOf } from '../js/config.js';
 import { layField } from '../js/fleet.js';
 import { PORTS, garrisonOf, placed } from '../js/ports.js';
@@ -210,6 +210,14 @@ for (const name of ports) {
     const way = new Approach(land, f).by({ x: road[0], y: road[1] }), on = (p) => [p.x / port.plan.scale + port.plan.x, p.y / port.plan.scale + port.plan.y].map(Math.round).join(',');
     if (!way) { wrong.push(`${f.name} has no way up to it for men landed from boats`); return; }
     console.log(`    ${k + 1}. ${f.name}: ashore at ${on(way)}, and ${Math.round(way.path.reduce((d, p, i, all) => d + (i ? Math.hypot(p.x - all[i - 1].x, p.y - all[i - 1].y) : 0), 0))} units on foot by ${way.path.slice(1).map(on).join('  ')}`);
+  });
+  // And which of the others its people can walk to: the only ones they may be sent to.
+  for (const f of forts) Object.assign(f, { grounds: land, posts: forts });
+  console.log('  On foot between them (turns):');
+  forts.forEach((f, k) => {
+    const to = forts.map((o, j) => [j + 1, walk(f, o)]).filter(([, w]) => w);
+    console.log(`    ${k + 1}. ${f.name}: ${to.map(([j, w]) => `${j} in ${Math.ceil(w.seconds / TURN_TIME)}`).join(', ') || 'none'}`);
+    if (forts.length > 1 && !to.length) wrong.push(`${f.name} has no way on foot to any other battery`);
   });
   for (const [kind, who] of Object.entries(CLASSES)) {
     const wet = afloat(land, DRAUGHT[kind]), found = (ways[kind] = wayIn(wet, hot, from, to));

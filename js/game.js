@@ -8,6 +8,7 @@ import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, pla
 import { designOf, fit, shipOptions } from './shipyard.js';
 import { Line, garrisoned, layField, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
 import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo } from './boarding.js';
+import { walk } from './afoot.js';
 import { legsOf } from './shipboard.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { foresee, settleWay } from './tow.js';
@@ -2121,14 +2122,14 @@ export class Game {
   /**
    * The sides still in the fight: each holding a ship afloat, or with men
    * fighting on aboard one held by the enemy (boarders whose own ship has gone
-   * down under them). It's not over until only one side, or none, is left.
+   * down under them). It's not over until only one side, or none, is left. A battery with nobody in it keeps nobody in the fight, but men on their way from one to another do.
    */
   #inTheFight() {
-    const sides = new Set();
+    const sides = new Set(this.combat.boarding.ops.filter((o) => o.men.some((c) => c.alive && c.afoot)).map((o) => o.team));
     for (const ship of this.ships) {
       const held = this.#holder(ship);
       if (ship.neutral) continue; // no part of it, whatever becomes of her
-      if (held) sides.add(held);
+      if (held && !(ship.fort && ship.alive && !ship.board.crewAlive)) sides.add(held);
       if (ship.sinking || ship.escaped) continue;
       for (const o of this.ships) {
         for (const c of o.board.crew) {
@@ -2660,7 +2661,7 @@ export class Game {
    * to join her, one that has struck to take her, an enemy to board her), then
    * choose how many on the sheet. Pressed again while
    * choosing, it's put off. A ship that has struck may send everyone she has, but only to a friend still fighting;
-   * a battery's people go only to another battery.
+   * a battery's people go only to another battery they can walk to, or back to the ship they came from.
    */
   startTransfer() {
     if (this.phase !== 'planning' || this.curtain || !this.#maySend(this.planner)) return;
@@ -2672,7 +2673,7 @@ export class Game {
     const targets = this.ships.filter((s) => maySendTo(from, s) && !this.views[this.ships.indexOf(s)]?.gone);
     if (!targets.length) {
       const p = this.#project(from.x, 0, from.y);
-      this.ui.notice(from.fort ? 'No other battery' : 'No ship to send hands to', p.x, p.y - 40, 'sails');
+      this.ui.notice(from.fort ? 'No way on foot to any other battery' : 'No ship to send hands to', p.x, p.y - 40, 'sails');
       return;
     }
     this.deck.close();
@@ -2722,7 +2723,7 @@ export class Game {
       return;
     }
     const n = Math.max(terms.min, Math.min(terms.max, order?.n ?? (!from.alive ? Math.min(terms.max, terms.room) : to.alive ? Math.min(5, terms.max) : terms.min)));
-    const { warn, theirs } = this.#errand(to, team, 'boat');
+    const { warn, theirs } = this.#errand(to, team, terms.by(1), from);
     // Those she has no berths for stay in the boat beside her.
     const stay = (k) => Math.max(0, k - terms.room);
     const close = () => this.#closeSheet();
@@ -2730,7 +2731,7 @@ export class Game {
       question: `Send hands to the ${to.name}`,
       counts: (k) => [terms.fromCount - k, terms.hostile ? [terms.toCount + k, theirs] : terms.toCount + k - stay(k)],
       n, min: terms.min, max: terms.max,
-      note: (k) => this.#errand(to, team, terms.by(k)).note + (stay(k) ? ` She has berths for ${k - stay(k)}: ${stay(k)} stay in the boat.` : ''),
+      note: (k) => this.#errand(to, team, terms.by(k), from).note + (stay(k) ? ` She has berths for ${k - stay(k)}: ${stay(k)} stay in the boat.` : ''),
       warn,
       buttons: [
         { label: order ? 'Remove' : 'Cancel', cls: 'alt', act: () => {
@@ -2746,21 +2747,22 @@ export class Game {
   }
 
   /**
-   * What hands sent to `to` (of `team`, going by `mode`) will do there, as a
+   * What hands sent to `to` (of `team`, going by `mode`, on foot `from` a battery) will do there, as a
    * line for the sheet (`note`); whether it's a fight, to be warned of and
    * asked twice (`warn`); and her own people standing on her deck, what a
    * boarding party will have to beat, as her card shows (`theirs`).
    */
-  #errand(to, team, mode) {
-    const hostile = heldAgainst(to, team) && !to.neutral;
-    const how = mode === 'over' ? 'Crossing by rope' : 'By boat';
+  #errand(to, team, mode, from = null) {
+    const hostile = heldAgainst(to, team) && !to.neutral, her = to.fort ? 'its' : 'her', on = to.fort ? 'it' : 'her';
+    const turns = mode === 'foot' ? Math.ceil(walk(from, to).seconds / TURN_TIME) : 0;
+    const how = mode === 'foot' ? `On foot, about ${turns} turns` : mode === 'over' ? 'Crossing by rope' : 'By boat';
     let what;
     if (to.neutral) what = 'to take her: her crew won’t fight, but sign on with you';
-    else if (hostile) what = to.alive ? 'to board her and fight for her' : 'to fight her prize crew for her';
-    else if (to.alive) what = 'to join her crew';
-    else what = 'to take her: her people go below';
+    else if (hostile) what = to.fort ? 'to storm it' : to.alive ? 'to board her and fight for her' : 'to fight her prize crew for her';
+    else if (to.alive) what = from?.fort && !to.fort ? 'back to their own ship' : `to join ${her} crew`;
+    else what = `to take ${on}: ${her} people ${to.fort ? 'are prisoners' : 'go below'}`;
     // Against a ship that fights back: her guns and muskets play on them all the way.
-    const warn = hostile ? (mode === 'boat' ? ' Her guns will fire on the boat.' : '') + ' Too few, and they must yield.' : '';
+    const warn = hostile ? (mode === 'boat' ? ` ${to.fort ? 'Its' : 'Her'} guns will fire on the boat.` : '') + ' Too few, and they must yield.' : '';
     const theirs = to.board.onDeck().filter((c) => c.alive && !c.prisoner && c.team === to.side).length;
     return { note: `${how}, ${what}.${warn}`, warn: !!warn, theirs };
   }
@@ -2993,7 +2995,7 @@ export class Game {
     this.ui.setBoarding({
       grapple: !!orders.grapple || this.#heldBy(p).length > 0, hooked: orders.grapple ? orders.grappleTo?.name ?? null : null,
       towable: this.#consorts(p).length > 0, tow: !!this.picking?.tow || !!orders.tow, towing: orders.tow?.name ?? null, towedBy: planning ? this.#towerOf(p)?.name ?? null : null, board: !!orders.board, ending: planning ? endingOf(p) : null, enabled: can, sends: planning && this.#maySend(p), grappled: this.#grappled(p),
-      transfers: planning ? p.orders.transfers.reduce((k, t) => k + t.n, 0) : 0, picking: !!(this.picking?.send || this.picking?.boat),
+      transfers: planning ? p.orders.transfers.reduce((k, t) => k + t.n, 0) : 0, picking: (this.picking?.send || this.picking?.boat) && (p.fort ? 'fort' : 'ship'),
       markable: this.#mayMark(p), marking: !!this.picking?.mark, marked: orders.target?.name ?? null,
     });
   }
@@ -3024,6 +3026,10 @@ export class Game {
     let choice = this.#choosing ? this.picking?.targets ?? this.sheetOf.ships : null;
     if (this.picking?.tow || this.picking?.grapple) {
       const near = choice.filter((s) => !hullsApart(p, s, LINE_NOTED));
+      if (near.length) choice = near;
+    } else if (this.picking?.send && p.fort) {
+      // (A port's too long for a phone to show both ends of it: the batteries, and the ships, near this one. He can look along it for the rest.)
+      const near = choice.filter((s) => Math.hypot(s.x - p.x, s.y - p.y) < 2 * GUNS.range);
       if (near.length) choice = near;
     }
     this.ships.forEach((s, i) => {
@@ -4044,28 +4050,16 @@ export class Game {
       const at = clear(text, x, y) ?? { x, y };
       label(text, at.x, at.y, colour);
     };
-    // A dashed gold line from the side of one ship (or a boat) to the side of another, a ball at the one and a barb at the
-    // other, so a line passing over a ship between them isn't taken for two that end at her.
-    const line = (from, to, text, colour) => {
-      const gap = from.isBoat ? { pa: from, pb: nearestOnHull(to, from.x, from.y) } : hullGap(from, to);
-      let a = cam.toScreen(gap.pa.x, gap.pa.y);
-      let b = cam.toScreen(gap.pb.x, gap.pb.y);
-      // Side by side, there's little to see of it: let it run in over both rails a bit.
-      const [ma, mb] = [cam.toScreen(from.x, from.y), cam.toScreen(to.x, to.y)];
-      const d = Math.hypot(b.x - a.x, b.y - a.y);
-      const [ux, uy] = d > 4 ? [(b.x - a.x) / d, (b.y - a.y) / d] : (() => {
-        const m = Math.hypot(mb.x - ma.x, mb.y - ma.y) || 1;
-        return [(mb.x - ma.x) / m, (mb.y - ma.y) / m];
-      })();
-      const more = Math.max(0, SHORTEST_LINE - d) / 2;
-      a = { x: a.x - ux * more, y: a.y - uy * more };
-      b = { x: b.x + ux * more, y: b.y + uy * more };
+    // A dashed gold line by some points of the screen, a ball at the one end and a barb at the other.
+    const dashed = (pts) => {
+      const [a] = pts, b = pts.at(-1), c = pts.at(-2), d = Math.hypot(b.x - c.x, b.y - c.y) || 1, ux = (b.x - c.x) / d, uy = (b.y - c.y) / d;
       for (const [width, stroke] of [[6, 'rgba(8, 24, 40, 0.7)'], [3, '#ffd35e']]) {
         ctx.setLineDash([10, 8]);
         ctx.lineWidth = width;
         ctx.strokeStyle = ctx.fillStyle = stroke;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
+        for (const p of pts.slice(1, -1)) ctx.lineTo(p.x, p.y);
         ctx.lineTo(b.x - ux * 6, b.y - uy * 6);
         ctx.stroke();
         ctx.setLineDash([]);
@@ -4080,11 +4074,37 @@ export class Game {
         ctx.closePath();
         ctx.fill();
       }
+    };
+    // Hands going on foot from one battery to another: a line along the very path they'll take, their number half way.
+    const trail = (from, to, text) => {
+      const pts = (walk(from, to)?.path ?? [from, to]).map((p) => cam.toScreen(p.x, p.y));
+      dashed(pts);
+      let left = pts.reduce((l, p, k) => (k ? l + Math.hypot(p.x - pts[k - 1].x, p.y - pts[k - 1].y) : 0), 0) / 2, k = 1;
+      for (let l; k < pts.length - 1 && left > (l = Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y)); k++) left -= l;
+      const l = Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y) || 1;
+      beside(text, pts[k - 1].x + ((pts[k].x - pts[k - 1].x) * left) / l, pts[k - 1].y + ((pts[k].y - pts[k - 1].y) * left) / l);
+    };
+    // ...and from the side of one ship (or a boat) to the side of another, so a line passing over a ship between them isn't taken for two that end at her.
+    const line = (from, to, text, colour) => {
+      const gap = from.isBoat ? { pa: from, pb: nearestOnHull(to, from.x, from.y) } : hullGap(from, to);
+      let a = cam.toScreen(gap.pa.x, gap.pa.y);
+      let b = cam.toScreen(gap.pb.x, gap.pb.y);
+      // Side by side, there's little to see of it: let it run in over both rails a bit.
+      const [ma, mb] = [cam.toScreen(from.x, from.y), cam.toScreen(to.x, to.y)];
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      const [ux, uy] = d > 4 ? [(b.x - a.x) / d, (b.y - a.y) / d] : (() => {
+        const m = Math.hypot(mb.x - ma.x, mb.y - ma.y) || 1;
+        return [(mb.x - ma.x) / m, (mb.y - ma.y) / m];
+      })();
+      const more = Math.max(0, SHORTEST_LINE - d) / 2;
+      a = { x: a.x - ux * more, y: a.y - uy * more };
+      b = { x: b.x + ux * more, y: b.y + uy * more };
+      dashed([a, b]);
       if (text) beside(text, (a.x + b.x) / 2, (a.y + b.y) / 2, colour);
     };
     if (this.phase === 'planning') {
       for (const ship of this.fleetOf(this.planTeam ?? 'player')) {
-        for (const t of ship.orders.transfers ?? []) line(ship, t.to, `👤 ${t.n}`);
+        for (const t of ship.orders.transfers ?? []) (ship.fort && t.to.fort ? trail : line)(ship, t.to, `👤 ${t.n}`);
       }
       for (const boat of this.combat.boarding.boats) {
         if (boat.team !== this.planTeam || !boat.orders.to) continue;
@@ -4117,7 +4137,7 @@ export class Game {
       }
       // Choosing whom to throw it to: only the colour of the line about each hull says whether it would reach her.
       if (this.picking?.mark) label(`Tap ${this.picking.targets.some((s) => s.seemsNeutral) ? 'a ship' : 'an enemy'} to fire on first`, this.viewport.w / 2, 100);
-      if (this.picking?.send) label(`Tap a ${this.picking.from.fort ? 'battery' : 'ship'} to send hands to`, this.viewport.w / 2, 100);
+      if (this.picking?.send) label(!this.picking.from.fort ? 'Tap a ship to send hands to' : this.picking.targets.some((s) => !s.fort) ? 'Tap a battery, or their own ship' : 'Tap a battery to send hands to', this.viewport.w / 2, 100);
       if (this.picking?.boat) label('Tap her new ship', this.viewport.w / 2, 100);
       if (this.picking?.tow || this.picking?.grapple) {
         label(this.picking.tow ? `Tap a ship for the ${this.picking.from.name} to tow` : 'Tap a ship, or the sea for any in reach', this.viewport.w / 2, 100);

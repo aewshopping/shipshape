@@ -1,4 +1,4 @@
-// Men on foot ashore: which ground they can cross, and the way up to a battery from the water (`Approach`), for hands landed from a boat to storm it or join it, and for its own going off in one.
+// Men on foot ashore: which ground they can cross, the way up to a battery from the water (`Approach`), for hands landed from a boat to storm it or join it, and for a ship's going back to her in one, and the way by land from one battery to another (`walk`).
 // They go by the ways there are, and no other: never up a cliff, over a wall that's standing, through a house or by water over their heads. Rules only, no DOM.
 
 import { FORT, RAISED, TERRAIN, TRANSFER } from './config.js';
@@ -16,7 +16,8 @@ const FOOT = 3.5;      // units from the end of one over which it comes down to 
 const GATE = 6;        // units about the middle of a gate that are open: through it, and the trodden ground before it and behind
 const KERB = 1.2;      // how far in from the back edge of a fort that's built up its kerb is
 const LANDING = 3;     // seconds it's worth to a boat not to have to land her men and begin over again: it's why she looks no further than she must
-const NONE = 0, WET = 1, LAND = 2, EDGE = 3; // where nobody and nothing goes; water for a boat; ground; and the water's edge, waded from a boat to the ground, or a flight of steps
+const ROUND = 240;     // units of ground beyond the outermost of a land's batteries that a way between two of them may take
+const NONE = 0, WET = 1, LAND = 2, EDGE = 3, UNSEEN = 4; // where nobody and nothing goes; water for a boat; ground; and the water's edge, waded from a boat to the ground, or a flight of steps; and ground nobody's looked at yet
 
 /** How far a point is from a run of points. */
 function offRun(pts, x, y) {
@@ -106,39 +107,121 @@ class Heap {
   }
 }
 
+/** The ground (and the water) about one or more batteries, in squares, with how long it takes from everywhere to the back of one of them (`cost`, seconds) and which square is next on the way there (`next`). */
+class Ground {
+  /** The box from (`x0`, `y0`), `n` squares by `m`, of `land` (`Island`). */
+  constructor(land, x0, y0, n, m) {
+    Object.assign(this, { land, x0, y0, n, m, kind: new Uint8Array(n * m), high: new Float32Array(n * m) });
+  }
+
+  /** Begin a reckoning: nowhere's been reached. */
+  clear() {
+    this.cost = new Float64Array(this.n * this.m).fill(Infinity);
+    this.next = new Int32Array(this.n * this.m).fill(-1);
+  }
+
+  /** What there is in a square. */
+  kindOf(k) { return this.kind[k]; }
+
+  /** The square a point is in, or -1 off the edge. */
+  cell(x, y) {
+    const i = Math.round((x - this.x0) / CELL), j = Math.round((y - this.y0) / CELL);
+    return i < 1 || j < 1 || i > this.n - 2 || j > this.m - 2 ? -1 : j * this.n + i;
+  }
+
+  /** The middle of a square. */
+  point(k) { return { x: this.x0 + (k % this.n) * CELL, y: this.y0 + Math.floor(k / this.n) * CELL }; }
+
+  /** The square of ground nearest a point, that a man can stand on. */
+  near(p) {
+    const at = this.cell(p.x, p.y);
+    for (let r = 0; r < 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (this.kindOf(at + j * this.n + i) === LAND) return at + j * this.n + i;
+    return at;
+  }
+
+  /** Nobody walks through battery `fort`: its own guns and walls are in the way, all but the back of it, that they make for. Returns where that is. */
+  shut(fort) {
+    const { stern, stem } = fort.plan.lines, door = stern - 0.8, c = Math.cos(fort.heading), s = Math.sin(fort.heading);
+    for (let u = stern; u <= stem; u += CELL * 0.6) for (let v = -fort.plan.halfWidth(u); v <= fort.plan.halfWidth(u); v += CELL * 0.6) { const k = this.cell(fort.x + u * c - v * s, fort.y + u * s + v * c); if (k >= 0) this.kind[k] = NONE; }
+    return { x: fort.x + door * c, y: fort.y + door * s };
+  }
+
+  /** How long the way takes from every square of one `kind`, from the `starts` ([square, seconds, the one it's come to from]). */
+  spread(kind, starts, slow) {
+    const { n, m, cost, next } = this, heap = new Heap();
+    for (const [k, v, to = -1] of starts) if (v < cost[k]) { cost[k] = v; next[k] = to; heap.push(k, v); }
+    const steps = [[1, 1], [-1, 1], [n, 1], [-n, 1], [n + 1, 1.4142], [n - 1, 1.4142], [1 - n, 1.4142], [-1 - n, 1.4142]];
+    while (heap.size) {
+      const [v, k] = heap.pop();
+      if (v > cost[k] + 1e-6) continue;
+      const i = k % n;
+      if (i < 1 || i > n - 2 || k < n || k >= n * (m - 1)) continue;
+      for (const [o, l] of steps) {
+        const q = k + o;
+        if (this.kindOf(q) !== kind || (l > 1 && (this.kindOf(k + (o > 0 ? (o > n ? 1 : -1) : (o < -n ? -1 : 1))) !== kind || this.kindOf(k + (o > 0 ? n : -n)) !== kind))) continue;
+        if (kind === LAND && Math.abs(this.high[q] - this.high[k]) > Math.min(STEP, CLIMB * CELL * l)) continue;
+        const w = v + l * CELL * slow;
+        if (w < cost[q] - 1e-6) { cost[q] = w; next[q] = k; heap.push(q, w); }
+      }
+    }
+  }
+
+  /** Whether the ground between two squares can be crossed straight. */
+  straight(a, b, kind) {
+    const p = this.point(a), q = this.point(b), m = Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / (CELL * 0.5));
+    let last = a;
+    for (let t = 1; t <= m; t++) {
+      const k = this.cell(p.x + ((q.x - p.x) * t) / m, p.y + ((q.y - p.y) * t) / m);
+      if (this.kindOf(k) !== kind || Math.abs(this.high[k] - this.high[last]) > STEP) return false;
+      last = k;
+    }
+    return true;
+  }
+
+  /** From square `k` on, by squares of its own kind, the points of the way, cut straight where it can be. */
+  run(k) {
+    const kind = this.kind[k], all = [k];
+    while (this.next[all.at(-1)] >= 0 && this.kind[this.next[all.at(-1)]] === kind) all.push(this.next[all.at(-1)]);
+    const out = [all[0]];
+    for (let i = 0; i < all.length - 1;) {
+      let j = Math.min(all.length - 1, i + 40);
+      while (j > i + 1 && !this.straight(all[i], all[j], kind)) j--;
+      out.push(all[j]);
+      i = j;
+    }
+    return { cells: out, last: all.at(-1) };
+  }
+}
+
 /**
  * The ways to a battery ashore, from everywhere about it: by land from its open back, out by the gate of the fort it's the front of (`Plinth`), and on from every shore they lead to by water, for a boat. Worked out once, at first need
  * (about a tenth of a second), as neither moves.
  */
-export class Approach {
+export class Approach extends Ground {
   /** `land` is the battle's (`Island`), `fort` the battery. */
   constructor(land, fort) {
     const n = Math.ceil((2 * REACH) / CELL), survey = land.survey;
-    Object.assign(this, { n, x0: fort.x - REACH, y0: fort.y - REACH, fort, land });
-    const kind = this.kind = new Uint8Array(n * n), high = this.high = new Float32Array(n * n);
+    super(land, fort.x - REACH, fort.y - REACH, n, n);
+    this.fort = fort;
+    const { kind, high } = this;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = this.x0 + i * CELL, y = this.y0 + j * CELL, k = j * n + i, h = footing(survey, x - land.dx, y - land.dy);
       if (h != null) { kind[k] = LAND; high[k] = h; }
       else if (land.clearance(x, y) > TERRAIN.boatRoom) kind[k] = WET;
       else if ((land.height(x, y) <= 0 && !built(survey, x - land.dx, y - land.dy)) || stairs(survey, x - land.dx, y - land.dy)) kind[k] = EDGE;
     }
-    // Its own guns and walls are in the way, all but the back of it, that they make for.
-    const { stern, stem } = fort.plan.lines, door = fort.plan.lines.stern - 0.8;
-    const c = Math.cos(fort.heading), s = Math.sin(fort.heading);
-    this.door = { x: fort.x + door * c, y: fort.y + door * s };
-    for (let u = stern; u <= stem; u += CELL * 0.6) for (let v = -fort.plan.halfWidth(u); v <= fort.plan.halfWidth(u); v += CELL * 0.6) { const k = this.#cell(fort.x + u * c - v * s, fort.y + u * s + v * c); if (k >= 0) kind[k] = NONE; }
-    this.cost = new Float64Array(n * n).fill(Infinity);
-    this.from = new Int32Array(n * n).fill(-1);
-    this.#spread(LAND, [[this.#near(this.door), 0]], 1 / FORT.run);
+    this.door = this.shut(fort);
+    this.clear();
+    this.spread(LAND, [[this.near(this.door), 0]], 1 / FORT.run);
     // Then the water, from every shore they can reach.
     const shores = [], ways = Array.from({ length: 16 }, (_, k) => [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)]);
     for (let k = n; k < n * (n - 1); k++) {
       if (kind[k] !== WET || [k + 1, k - 1, k + n, k - n].every((q) => kind[q] === WET)) continue;
       // Water by the shore, or by a quay: the ground men get to from it soonest, wading or up the steps, with no wall between.
-      const p = this.#point(k);
+      const p = this.point(k);
       let best = -1, least = Infinity;
       for (const [cx, cy] of ways) for (let r = CELL; r <= HOP; r += CELL) {
-        const q = this.#cell(p.x + cx * r, p.y + cy * r);
+        const q = this.cell(p.x + cx * r, p.y + cy * r);
         if (q < 0 || kind[q] === NONE) break;
         if (kind[q] !== LAND) continue;
         if (this.high[q] > STEP / 2) break; // (not up the side of a causeway)
@@ -148,67 +231,7 @@ export class Approach {
       }
       if (best >= 0) shores.push([k, least + LANDING, best]);
     }
-    this.#spread(WET, shores, 1 / TRANSFER.boatSpeed);
-  }
-
-  #cell(x, y) {
-    const i = Math.round((x - this.x0) / CELL), j = Math.round((y - this.y0) / CELL);
-    return i < 1 || j < 1 || i > this.n - 2 || j > this.n - 2 ? -1 : j * this.n + i;
-  }
-
-  #point(k) { return { x: this.x0 + (k % this.n) * CELL, y: this.y0 + Math.floor(k / this.n) * CELL }; }
-
-  /** The square of ground nearest a point, that a man can stand on. */
-  #near(p) {
-    const at = this.#cell(p.x, p.y);
-    for (let r = 0; r < 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (this.kind[at + j * this.n + i] === LAND) return at + j * this.n + i;
-    return at;
-  }
-
-  /** How long the way takes from every square of one `kind`, from the `starts` ([square, seconds, the one it's come to from]). */
-  #spread(kind, starts, slow) {
-    const { n, cost, from } = this, heap = new Heap();
-    for (const [k, v, to = -1] of starts) if (v < cost[k]) { cost[k] = v; from[k] = to; heap.push(k, v); }
-    const steps = [[1, 1], [-1, 1], [n, 1], [-n, 1], [n + 1, 1.4142], [n - 1, 1.4142], [1 - n, 1.4142], [-1 - n, 1.4142]];
-    while (heap.size) {
-      const [v, k] = heap.pop();
-      if (v > cost[k] + 1e-6) continue;
-      const i = k % n;
-      if (i < 1 || i > n - 2 || k < n || k >= n * (n - 1)) continue;
-      for (const [o, l] of steps) {
-        const q = k + o;
-        if (this.kind[q] !== kind || (l > 1 && (this.kind[k + (o > 0 ? (o > n ? 1 : -1) : (o < -n ? -1 : 1))] !== kind || this.kind[k + (o > 0 ? n : -n)] !== kind))) continue;
-        if (kind === LAND && Math.abs(this.high[q] - this.high[k]) > Math.min(STEP, CLIMB * CELL * l)) continue;
-        const w = v + l * CELL * slow;
-        if (w < cost[q] - 1e-6) { cost[q] = w; from[q] = k; heap.push(q, w); }
-      }
-    }
-  }
-
-  /** Whether the ground between two squares can be crossed straight. */
-  #straight(a, b, kind) {
-    const p = this.#point(a), q = this.#point(b), m = Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / (CELL * 0.5));
-    let last = a;
-    for (let t = 1; t <= m; t++) {
-      const k = this.#cell(p.x + ((q.x - p.x) * t) / m, p.y + ((q.y - p.y) * t) / m);
-      if (this.kind[k] !== kind || Math.abs(this.high[k] - this.high[last]) > STEP) return false;
-      last = k;
-    }
-    return true;
-  }
-
-  /** From square `k` on, by squares of its own kind, the points of the way, cut straight where it can be. */
-  #run(k) {
-    const kind = this.kind[k], all = [k];
-    while (this.from[all.at(-1)] >= 0 && this.kind[this.from[all.at(-1)]] === kind) all.push(this.from[all.at(-1)]);
-    const out = [all[0]];
-    for (let i = 0; i < all.length - 1;) {
-      let j = Math.min(all.length - 1, i + 40);
-      while (j > i + 1 && !this.#straight(all[i], all[j], kind)) j--;
-      out.push(all[j]);
-      i = j;
-    }
-    return { cells: out, last: all.at(-1) };
+    this.spread(WET, shores, 1 / TRANSFER.boatSpeed);
   }
 
   /**
@@ -217,7 +240,7 @@ export class Approach {
    */
   by(at) {
     const edge = REACH - 3 * CELL, x = Math.max(-edge, Math.min(edge, at.x - this.fort.x)) + this.fort.x, y = Math.max(-edge, Math.min(edge, at.y - this.fort.y)) + this.fort.y;
-    let k = this.#cell(x, y);
+    let k = this.cell(x, y);
     if (this.kind[k] !== WET || !(this.cost[k] < Infinity)) {
       // Some way inside the shallows, or against a hull: the nearest open water from there.
       let best = -1, least = Infinity;
@@ -225,11 +248,87 @@ export class Approach {
       if (best < 0) return null;
       k = best;
     }
-    const sea = this.#run(k), shore = this.from[sea.last];
+    const sea = this.run(k), shore = this.next[sea.last];
     if (shore < 0) return null;
-    const course = sea.cells.map((q) => this.#point(q)), path = [...this.#run(shore).cells.map((q) => this.#point(q)), this.door];
-    return { ...this.#point(sea.last), course, path, seconds: this.cost[k] };
+    const course = sea.cells.map((q) => this.point(q)), path = [...this.run(shore).cells.map((q) => this.point(q)), this.door];
+    return { ...this.point(sea.last), course, path, seconds: this.cost[k] };
   }
+}
+
+/** The ground the batteries of one land stand on, looked at a square at a time, as somebody comes to it, and kept for them all. */
+class Field extends Ground {
+  constructor(land, forts) {
+    const xs = forts.map((f) => f.x), ys = forts.map((f) => f.y), x0 = Math.min(...xs) - ROUND, y0 = Math.min(...ys) - ROUND;
+    super(land, x0, y0, Math.ceil((Math.max(...xs) + ROUND - x0) / CELL), Math.ceil((Math.max(...ys) + ROUND - y0) / CELL));
+    this.kind.fill(UNSEEN);
+    this.doors = new Map(forts.map((f) => [f, this.shut(f)]));
+    this.root = null;       // the battery the ways were last reckoned to
+    this.walks = new Map(); // from each of them, the way to each of the rest (`walk`), once somebody's asked
+  }
+
+  kindOf(k) {
+    if (this.kind[k] === UNSEEN) {
+      const p = this.point(k), h = footing(this.land.survey, p.x - this.land.dx, p.y - this.land.dy);
+      this.kind[k] = h == null ? NONE : LAND;
+      this.high[k] = h ?? 0;
+    }
+    return this.kind[k];
+  }
+
+  /** Reckon the ways to battery `fort` from everywhere, if they weren't the last reckoned. */
+  about(fort) {
+    if (this.root === fort) return;
+    this.root = fort;
+    this.clear();
+    this.spread(LAND, [[this.near(this.doors.get(fort)), 0]], 1 / FORT.run);
+  }
+
+  /** The way from battery `fort` to each of the others (null for one there's none to). */
+  from(fort) {
+    if (this.walks.has(fort)) return this.walks.get(fort);
+    this.about(fort);
+    const ways = new Map();
+    for (const [to, door] of this.doors) {
+      const k = this.near(door), seconds = this.cost[k];
+      ways.set(to, to !== fort && seconds < Infinity ? { path: [this.doors.get(fort), ...this.run(k).cells.reverse().map((q) => this.point(q)), door], seconds } : null);
+    }
+    this.walks.set(fort, ways);
+    return ways;
+  }
+}
+
+/** The batteries of a battle (the one list its `Combat` keeps) → the ground each stands on, and what's known of it. */
+const fields = new WeakMap();
+
+/** The ground battery `fort` stands on, with every other on the same; null for one in the sea, or with no other to walk to. */
+function fieldOf(fort) {
+  const { grounds, posts } = fort;
+  if (!grounds || !posts) return null;
+  if (!fields.has(posts)) fields.set(posts, new Map());
+  const known = fields.get(posts);
+  if (!known.has(fort)) {
+    const land = grounds.height(fort.x, fort.y) > 0 && (grounds.isles ? grounds.isles.find((i) => i.height(fort.x, fort.y) > 0) : grounds);
+    const all = land?.survey ? posts.filter((o) => land.height(o.x, o.y) > 0) : [], field = all.length > 1 ? new Field(land, all) : null;
+    for (const o of field ? all : [fort]) known.set(o, field);
+  }
+  return known.get(fort);
+}
+
+/**
+ * The way on foot from one battery to another: the points of the `path`, from the open back of the one to the open back of the other, and the `seconds` it takes; or null if there's none, by land alone (one stands in the sea, or is cut off by water, a
+ * cliff or a wall). The first asked for from each battery takes about a tenth of a second to find.
+ */
+export function walk(from, to) {
+  return fieldOf(from)?.from(from).get(to) ?? null;
+}
+
+/** ...and from wherever a man is ashore, `at`, to a battery. */
+export function walkTo(fort, at) {
+  const field = fieldOf(fort), c = field ? field.cell(at.x, at.y) : -1;
+  if (c < 0) return null;
+  field.about(fort);
+  const k = field.near(at);
+  return field.cost[k] < Infinity ? { path: [...field.run(k).cells.map((q) => field.point(q)), field.doors.get(fort)], seconds: field.cost[k] } : null;
 }
 
 /**

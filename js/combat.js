@@ -11,7 +11,7 @@ import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { burst, damped, debrisReach } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
-import { Boarding, muster, predictMeeting } from './boarding.js';
+import { Boarding, entered, muster, predictMeeting } from './boarding.js';
 import { TOW_HAND } from './shipboard.js';
 import { Tow, hindrance, lies } from './tow.js';
 
@@ -292,7 +292,8 @@ export class Combat {
 
   /** Let every battery know the land it stands on, and so how high (`Ship.stand`): asked for as soon as the ships and the land are laid, before anything's planned. */
   standOn(ships) {
-    for (const s of ships) if (s.fort) s.grounds = this.land;
+    if (this.posts?.land !== this.land) this.posts = Object.assign(ships.filter((s) => s.fort), { land: this.land });
+    for (const s of this.posts) Object.assign(s, { grounds: this.land, posts: this.posts });
   }
 
   /** Drain events produced since the last call. */
@@ -877,7 +878,7 @@ export class Combat {
         // Every ship of her side grappled with her strikes too: they stood or fell together.
         // With the enemy alongside or aboard, she is carried and her people made prisoner
         // (even by boarders whose own ship has gone down under them).
-        for (const [o, by] of muster(s).mates.filter((m) => !m.unyielding).map((m) => [m, this.boarding.captorOf(m)])) {
+        for (const [o, by] of muster(s).mates.filter((m) => !m.unyielding && (!m.fort || entered(m))).map((m) => [m, this.boarding.captorOf(m)])) {
           if (by) this.boarding.carry(o, by, this.events);
           else {
             o.strike();
@@ -911,13 +912,14 @@ export class Combat {
   /**
    * Whether her side has too few hands left to fight her: on her own, `strikeAt` or fewer; grappled with others of her
    * side, no more than all their limits added together among them all. (Burning by her captain's order, she's meant to be
-   * left: she fights on while there's a man aboard.) A rowing boat never strikes while a man of hers lives.
+   * left: she fights on while there's a man aboard.) A rowing boat never strikes while a man of hers lives, and a battery never does for want of hands: with nobody
+   * left in it, it's taken by the first enemy inside.
    */
   #tooFew(s) {
     if (s.group?.some((o) => o.sinking && !o.rafted)) return false; // a ship of the group has just gone, and her people are on their way over
     if (s.unyielding) return false;
+    if (s.fort && !entered(s)) return false;
     const m = muster(s);
-    if (s.fort && s.board.condemned && !m.foes) return false; // its people are out of it, and there's nobody in it to take it
     return m.hands <= m.least;
   }
 
