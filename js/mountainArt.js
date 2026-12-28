@@ -1,9 +1,7 @@
 // How a mountain looks (`Mountain`, bluffs.js, has its shape), as the Rock of Gibraltar is. It isn't drawn from the smooth shape the rules have, or it would lie on the land like a dollop of cream: rain is run down that shape for an age (`worn`), till it's cut
 // into ridges and gullies as a real one is, its foot reaching out into the low ground in one place and drawn back in another. That ground is then seen as the houses are, from high up and a little to the south, so whatever is steep stands up and shows its
-// face, and it's lit from the left, each part of it one plain tone.
-//
-// There are several ways for its rock to be broken (`ROCKS`) and colours for it to be (`STONES`), all of the one worn mountain, till the owner has chosen.
-import { GRID, wave } from './bluffs.js';
+// face, and it's lit from the left, each part of it one plain tone. The side that's lit is one broad face with no gullies but at its foot, as the real Rock's is.
+import { GRID } from './bluffs.js';
 import { SX, SY } from './land.js';
 import { RAMPS, SHADE } from './palette.js';
 import { ART_UNIT as U, canvasOf, hash, paperOf } from './pixels.js';
@@ -13,6 +11,7 @@ const LIFT = 0.6;                  // units up the picture that a thing stands f
 const LONG = 1.15;                 // how long its shadow is for its height: longer than other things' (`CAST`), or its own slope would hide it all
 const SHADED = 46;                 // units that its shadow reaches, at the most
 const AGE = 60, WEAR = 0.12, SPREAD = 0.4, STEEPEST = 2.2, CREEP = 0.07; // how it's worn: the rounds of rain, how hard they cut, how much more a big stream does than a small one, how steep its sides may stand, units up for each along, and how fast what's loose creeps down them
+const FACE = { smooth: 4, crest: 6, sag: 0.25, low: 2, over: 14, left: 0.22, green: 2.2 }; // its broad side, to the west: the rows of its grid either way that its crest is evened over, the units from the crest that it's all broad by, how much it sags on the way down, the units in from its foot that it begins and how many more till it's all broad, the share of its gullies left on it, and how much further the green climbs them
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const clamp = (t, a = 0, b = 1) => (t < a ? a : t > b ? b : t);
 const ease = (t) => { const k = clamp(t); return k * k * (3 - 2 * k); };
@@ -73,7 +72,24 @@ function worn(b) {
   for (const n of inside) h[n] *= meant / is;
   const even = (v, rounds) => { const a = v.slice(); for (let r = 0; r < rounds; r++) { const was = a.slice(); for (let n = nx + 1; n < size - nx - 1; n++) a[n] = (was[n - 1] + was[n + 1] + was[n - nx] + was[n + nx] + was[n] * 2) / 6; } return a; };
   const all = even(h, 14);
-  return (b.worn = { nx, ny, h, broad: even(h, 1), proud: h.map((z, n) => z - all[n]) });
+  const proud = h.map((z, n) => z - all[n]);
+  // Its western side, that the sun's on, is one broad face as the Rock's is, running down from the crest the rain has left it to its foot: only a little's left of the gullies on it, but down by its foot, where the green comes up between the spurs.
+  const some = even(h, 2), crest = [];
+  for (let j = 0; j < ny; j++) { let top = 0, at = -1; for (let i = 1; i < nx; i++) if (some[j * nx + i] > top) { top = some[j * nx + i]; at = i; } crest.push(at < 0 ? null : [at, top]); }
+  /** Where the crest is along a row, and how high, taking it with the rows near it. */
+  const along = (j) => { let x = 0, z = 0, w = 0; for (let q = -FACE.smooth; q <= FACE.smooth; q++) { const c = crest[j + q], k = FACE.smooth + 1 - Math.abs(q); if (c) { x += c[0] * k; z += c[1] * k; w += k; } } return [x / w, z / w]; };
+  for (let j = 0; j < ny; j++) {
+    if (!crest[j]) continue;
+    const [x, z] = along(j);
+    for (let i = 1; i < x; i++) {
+      const n = j * nx + i, off = (x - i) * GRID;
+      if (!(d[n] > 0)) continue;
+      const t = d[n] / (d[n] + off);
+      h[n] += (z * t * (1 - FACE.sag * (1 - t)) + proud[n] * FACE.left - h[n]) * ease(off / FACE.crest) * ease((d[n] - FACE.low) / FACE.over);
+      if (proud[n] < 0) proud[n] *= 1 + (FACE.green - 1) * ease(off / FACE.crest); // (the green goes by this, and has a gentler slope to climb)
+    }
+  }
+  return (b.worn = { nx, ny, h, broad: even(h, 1), proud });
 }
 
 /** What reads one of those grids at a point, 0 off it. */
@@ -86,45 +102,6 @@ const reader = (b, v, G = GRID, nx = b.lie.nx, ny = b.lie.ny) => {
     return (v[n] * (1 - a) + v[n + 1] * a) * (1 - c) + (v[n + nx] * (1 - a) + v[n + nx + 1] * a) * c;
   };
 };
-
-// ---------------------------------------------------------------- the ways it may be broken
-
-/** The slab or block of rock that a point is part of, put into `c`: its middle, and `r`, a number of its own. (Asked for every pixel, nearly always of the same few pieces as the last time, so `c` keeps what was worked out for those.) */
-const cut = {
-  // Slabs that stand on end side by side, broad ones and narrow, each broken across at heights of its own.
-  slab(x, y, c) {
-    const W = 8.4, X = (x + wave(y / 24, 6) * 1.3) / W, J = Math.floor(X);
-    if (J !== c.J) { c.J = J; c.set = hash(J, 8, 15); c.row = NaN; }
-    const row = Math.floor(y / 26 + c.set);
-    if (row !== c.row) { c.row = row; c.many = 2 + Math.floor(hash(J, row, 14) * 2.99); c.bend = (hash(J, row, 13) - 0.5) * 0.6; c.id = NaN; }
-    const part = X - J, i = Math.min(c.many - 1, Math.floor((part + c.bend * part * (1 - part)) * c.many)), id = J * 5 + i;
-    if (id !== c.id) { c.id = id; c.long = 7 + hash(id, row, 12) * 9; c.off = hash(id, row, 16); c.j = NaN; }
-    const j = Math.floor(y / c.long + c.off);
-    if (j !== c.j) { c.j = j; c.x = (J + (i + 0.5) / c.many) * W; c.y = (j + 0.5 - c.off) * c.long; c.r = hash(id, j + row * 31, 17); }
-  },
-  // Blocks of no one shape, longer down the slope than across it.
-  block(x, y, c) {
-    const W = 4.4, L = 6, i0 = Math.floor(x / W), j0 = Math.floor(y / L);
-    if (i0 !== c.i || j0 !== c.j) {
-      c.i = i0; c.j = j0;
-      c.about = [-1, 0, 1].flatMap((q) => [-1, 0, 1].map((k) => { const i = i0 + k, j = j0 + q; return { i, j, x: (i + 0.1 + hash(i, j, 18) * 0.8) * W, y: (j + 0.1 + hash(i, j, 19) * 0.8) * L, r: hash(i, j, 17) }; }));
-    }
-    let near = Infinity, best = null;
-    for (const p of c.about) { const u = (x - p.x) / W, v = (y - p.y) / L, q = Math.abs(u) * 1.1 + Math.abs(v) + Math.abs(u + v) * 0.4; if (q < near) { near = q; best = p; } }
-    c.x = best.x; c.y = best.y; c.r = best.r; c.a = best.i; c.b = best.j;
-  },
-};
-/** Each way: how its rock is `cut` (not at all, if it has none), how far one piece stands above another (`step`), how much each leans its own way (`lean`), how much its tone is its own (`own`), and, if only its faces are cut and the slopes toward the sun are left whole, how steep one is that is (`faces`). The first is the one the game has. */
-export const ROCKS = {
-  slabs: { cut: cut.slab, step: 3, lean: 0, own: 1, faces: 0.12 },
-  crags: { cut: cut.block, step: 2, lean: 0.9, own: 0 },
-  ridges: { cut: null },
-};
-/** The ramps its rock may be. */
-export const STONES = { warm: 'slab', grey: 'crag' };
-let chosen = ROCKS.slabs, stone = STONES.warm;
-/** Paint mountains another way from now on (`ROCKS`, `STONES`): for the bench, and until one is settled on. */
-export const paintRock = (way, of) => { chosen = ROCKS[way] ?? ROCKS.slabs; stone = STONES[of] ?? STONES.warm; };
 
 /** How light ground is that rises by `gx` to the east and `gy` to the south for each unit along: from the left, and a little from the front, with a faint light on what's turned from that so it isn't all one dark. */
 function lightOf(gx, gy) {
@@ -144,53 +121,33 @@ function ragged(b) {
   return (b.ragged = reader(b, v, G, nx, ny));
 }
 
-/** What the painters ask of a mountain: how high its rock stands at a point (`high`), and what's seen there (`seen`), a ramp and a tone put into `ink` (no ramp, `''`, where it's only the ground under it). */
-function faceOf(b, way) {
-  const { h, broad, proud } = worn(b), H = reader(b, h), B = reader(b, broad), P = reader(b, proud), R = ragged(b), of = stone, c = { x: 0, y: 0, r: 0, a: 0, b: 0, k: 1 }, ink = { ramp: of, tone: 0 };
-  /** How high a piece of rock stands at its middle, which way it leans and how much, and how far it's cut from the rest (`k`). */
-  const lean = () => {
-    if (c.x === c.wx && c.y === c.wy) return; // (the same piece as the last time)
-    c.wx = c.x; c.wy = c.y; c.h = H(c.x, c.y);
-    c.gx = (B(c.x + 1.2, c.y) - B(c.x - 1.2, c.y)) / 2.4; c.gy = (B(c.x, c.y + 1.2) - B(c.x, c.y - 1.2)) / 2.4; c.k = way.faces ? ease((Math.max(-c.gy, -c.gx * 0.75) - way.faces) * 2.2) : 1; if (way.lean) { c.gx += (hash(c.a, c.b, 20) - 0.5) * way.lean; c.gy += (hash(c.a, c.b, 21) - 0.5) * way.lean; }
-  };
-  const high = (x, y) => {
-    const z = R(x, y);
-    if (z <= 1.5 || !way.cut) return z;
-    way.cut(x, y, c); lean();
-    const k = ease((z - 1.5) / 5) * c.k, gy = way.lean ? c.gy : clamp(c.gy, -0.6, 0.6) * 0.35, gx = way.lean ? c.gx : c.gx * 0.5;
-    return Math.max(0, z * (1 - k) + k * (c.h + (c.r - 0.5) * way.step + gx * (x - c.x) + gy * (y - c.y)));
-  };
-  /** (`z` is how high it is there; `gx`, `gy` how it rises about there; `lit` whether the sun's on it; `up`, whether it's a face that stands up; and `joint`, whether the rock falls away close on its right.) */
-  const seen = (x, y, z, gx, gy, lit, up, joint) => {
+/** What the painters ask of a mountain: how high it stands at a point (`high`), and what's seen there (`seen`), a ramp and a tone put into `ink` (no ramp, `''`, where it's only the ground under it). */
+function faceOf(b) {
+  const { broad, proud } = worn(b), B = reader(b, broad), P = reader(b, proud), ink = { ramp: 'slab', tone: 0 };
+  /** (`z` is how high it is there; `gx`, `gy` how it rises about there; and `lit` whether the sun's on it.) */
+  const seen = (x, y, z, gx, gy, lit) => {
     // The green of the low ground runs up its gullies, and leaves the ridges between them bare.
-    if (z < 13 && (z < 0.6 + clamp(-P(x, y) / 3.2) * 9 + noise(x / 5, y / 5, 61) * 1.2 + noise(x / 1.6, y / 1.6, 62) * 0.7 || z < 0.35)) {
+    if (z < 18 && (z < 0.6 + clamp(-P(x, y) / 3.2, 0, 1.7) * 9 + noise(x / 5, y / 5, 61) * 1.2 + noise(x / 1.6, y / 1.6, 62) * 0.7 || z < 0.35)) {
       ink.ramp = (lit || z < 1) && z < 1.8 + noise(x / 3, y / 3, 63) * 1.4 ? '' : 'garrigue'; // (right down by its foot it's the land's own ground that's seen)
-      const tone = 2.1 + clamp(gx, -1.4, 1) * 0.75 + clamp(gy, -1, 1) * 0.3;
+      const tone = 2.1 + clamp(gx, -1.4, 0.4) * 0.75 + clamp(gy, -1, 1) * 0.3;
       ink.tone = lit ? tone : Math.min(tone, 1.6) - 1.1;
       return ink;
     }
-    let tone;
-    if (way.cut) { way.cut(x, y, c); lean(); }
-    if (way.cut && c.k > 0.5) {
-      tone = lightOf(c.gx, c.gy) + (c.r - 0.5) * way.own + (c.gx > -0.5 ? clamp(-c.gy * 1.1, 0, 1.2) : 0) - (up ? 0.3 : 0) - (joint ? 1.6 : 0);
-    } else {
-      // (Mostly by the broad lie of it, or its shaded side is all blotches.)
-      const bx = (B(x + 1, y) - B(x - 1, y)) / 2, by = (B(x, y + 1) - B(x, y - 1)) / 2, k = bx < -0.1 ? 0.7 : 0.35;
-      tone = lightOf(gx * (1 - k) + bx * k, gy * (1 - k) + by * k);
-    }
-    ink.ramp = of;
+    // (Mostly by the broad lie of it, or its shaded side is all blotches.)
+    const bx = (B(x + 1, y) - B(x - 1, y)) / 2, by = (B(x, y + 1) - B(x, y - 1)) / 2, k = bx < -0.1 ? 0.7 : 0.35, tone = lightOf(gx * (1 - k) + bx * k, gy * (1 - k) + by * k) - clamp(bx * 2) * 0.2; // (what's full in the sun a shade less, so it's of two tones, as the dark side is, and not one)
+    ink.ramp = 'slab';
     ink.tone = lit ? tone : Math.min(tone, 2.3) - 0.7;
     return ink;
   };
-  return { high, seen };
+  return { high: ragged(b), seen };
 }
 
 /**
  * Its picture, `u` pixels to a unit, a strip of `wide` of them across at a time: `strip(i0, put)` works out one of them, in order from the west, and gives each pixel that there's anything on to `put(i, j, ramp, tone)`, with the ramp null for its shadow on
  * the low ground. Each column of it is gone up from the south, and only what isn't hidden by something nearer is seen.
  */
-function viewOf(b, u, wide, way = chosen) {
-  const { high, seen } = faceOf(b, way), { nx, ny, d } = b.lie, E = Math.max(1, Math.round(0.55 * u)), M = E + 1, down = Math.ceil((b.y1 - b.y0) * u), cols = wide + 2 * M, h = new Float32Array(cols * down), sh = new Float32Array(cols * down), lead = -SY / -SX, whole = Math.floor(lead), part = lead - whole, drop = Math.sqrt(1 + lead * lead) / u / LONG;
+function viewOf(b, u, wide) {
+  const { high, seen } = faceOf(b), { nx, ny, d } = b.lie, E = Math.max(1, Math.round(0.55 * u)), M = E + 1, down = Math.ceil((b.y1 - b.y0) * u), cols = wide + 2 * M, h = new Float32Array(cols * down), sh = new Float32Array(cols * down), lead = -SY / -SX, whole = Math.floor(lead), part = lead - whole, drop = Math.sqrt(1 + lead * lead) / u / LONG;
   let last = null; // the shadow over the last column but its margin of the strip before, and how high that was
   /** The rows of a column between which there's any mountain. */
   const reach = (i) => {
@@ -226,7 +183,7 @@ function viewOf(b, u, wide, way = chosen) {
         if (z <= 0.02) { if (j < low) { if (sh[n] > 0.5) put(i, j, null, 0); low = j; } continue; }
         const top = Math.max(0, Math.round(j - z * LIFT * u));
         if (top >= low) continue;
-        const above = j >= E ? h[n - E] : 0, below = j + E < down ? h[n + E] : 0, { ramp, tone } = seen(x, b.y0 + (j + 0.5) / u, z, ((h[n + X] - h[n - X]) * u) / 2 / E, ((below - above) * u) / 2 / E, sh[n] < z + 0.4, low - top > u, h[n + down] < z - 1.2 || h[n + (M - 1) * down] < z - 1.6);
+        const above = j >= E ? h[n - E] : 0, below = j + E < down ? h[n + E] : 0, { ramp, tone } = seen(x, b.y0 + (j + 0.5) / u, z, ((h[n + X] - h[n - X]) * u) / 2 / E, ((below - above) * u) / 2 / E, sh[n] < z + 0.4);
         if (ramp) for (let q = top; q < low; q++) put(i, q, ramp, tone); else if (sh[n] > z + 0.4) for (let q = top; q < low; q++) put(i, q, null, 0);
         low = top;
       }
@@ -236,10 +193,10 @@ function viewOf(b, u, wide, way = chosen) {
 
 // ---------------------------------------------------------------- the pictures
 
-/** What the land keeps of it, for the soft ground under everything and what's seen of it far out: its colours, a texel a unit. (Quickly done, with its rock left whole, so there's something of it to be seen at once.) */
+/** What the land keeps of it, for the soft ground under everything and what's seen of it far out: its colours, a texel a unit. (Quickly done, so there's something of it to be seen at once.) */
 export function mountainTop(b, works = []) {
   const across = b.x1 - b.x0, down = b.y1 - b.y0, soft = new Uint8ClampedArray(across * down * 4), inks = {};
-  viewOf(b, 1, across, ROCKS.ridges)(0, (i, j, ramp, tone) => {
+  viewOf(b, 1, across)(0, (i, j, ramp, tone) => {
     if (!ramp || works.some((w) => w.under(b.x0 + i + 0.5, b.y0 + j + 0.5) > -2)) return;
     const k = (inks[ramp] ??= RAMPS[ramp].map(rgb)), n = (j * across + i) * 4;
     soft.set(k[clamp(Math.round(tone), 0, k.length - 1)], n);
@@ -283,7 +240,7 @@ export async function mountainPicture(b, pace, works, height) {
       for (let j = 0; j < h && j0 + b0 + j < down; j++) of.set(im.subarray((j0 + b0 + j) * wide + a0, (j0 + b0 + j) * wide + a0 + w), j * w);
       const cv = canvasOf(of, w, h), { cv: plain, g } = paperOf(w >> 1, h >> 1), x0 = X + (i0 + a0) / U, y0 = Y + (j0 + b0) / U;
       g.drawImage(cv, 0, 0, w >> 1, h >> 1);
-      areas.push({ of: b, cv, plain, x0, y0, w, h, cx: x0 + w / U / 2, cy: y0 + h / U / 2, r: Math.hypot(w, h) / U / 2, edge });
+      areas.push({ cv, plain, x0, y0, w, h, cx: x0 + w / U / 2, cy: y0 + h / U / 2, r: Math.hypot(w, h) / U / 2, edge });
     }
     await pace();
   }

@@ -26,7 +26,7 @@ const ink = (ramp, tone) => word(DAY[ramp][tone]);
 const SEA = ink('sea', 2);
 /** The water over a bank, by the draughts that ground there: from the deepest that's marked to the shallowest. */
 const SHALLOWS = [[DRAUGHT.shallow, ink('shoal', 4)], [DRAUGHT.middling, ink('shoal', 3)], [DRAUGHT.deep, ink('shoal', 2)]];
-const COLOURS = { palms: ink('date', 1), rock: ink('reef', 1), awash: ink('shoal', 0), roofs: [ink('white', 5), ink('white', 4), ink('beach', 4), ink('white', 5), ink('tufa', 3)], tiled: [ink('tile', 2), ink('tile', 3), ink('ochre', 4), ink('tile', 2), ink('beach', 4)], sandstone: ink('stone', 3), tufa: ink('tufa', 4), stone: ink('stone', 3), lime: ink('lime', 5), crest: ink('lime', 3), cliff: ink('lime', 1) };
+const COLOURS = { palms: ink('date', 1), rock: ink('reef', 1), awash: ink('shoal', 0), roofs: [ink('white', 5), ink('white', 4), ink('beach', 4), ink('white', 5), ink('tufa', 3)], tiled: [ink('tile', 2), ink('tile', 3), ink('ochre', 4), ink('tile', 2), ink('beach', 4)], sandstone: ink('stone', 3), tufa: ink('tufa', 4), stone: ink('stone', 3), lime: ink('lime', 5), crest: ink('slab', 4), cliff: ink('slab', 2) };
 /** Each kind of land by its look: its beach, the open ground behind, what grows on it (nothing, in a desert) and its rock. */
 const LANDS = {
   jungle: [ink('beach', 4), ink('turf', 3), ink('jungle', 2), ink('granite', 2)],

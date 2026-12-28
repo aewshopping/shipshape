@@ -24,7 +24,6 @@
 import { ART_UNIT as U } from '../js/pixels.js';
 import { Sea } from '../js/sea.js';
 import { Land } from '../js/land.js';
-import { paintRock } from '../js/mountainArt.js';
 import { Ashore } from '../js/ashore.js';
 import { Ship } from '../js/ship.js';
 import { ShipView, drawLamp } from '../js/shipView.js';
@@ -96,7 +95,6 @@ const SHOWN = { gibraltar: [
 
 bake(); bakeCrew();
 if (q.get('night')) relight('night');
-if (q.get('rock')) paintRock(...q.get('rock').split(',')); // (another way of painting its mountain, `ROCKS`, and another stone, `STONES`)
 document.documentElement.style.setProperty('--w', `${q.get('w') ?? 600}px`);
 const W = +(q.get('size') ?? 640), H = W;
 try {

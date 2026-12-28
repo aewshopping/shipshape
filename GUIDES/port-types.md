@@ -425,4 +425,4 @@ Ideas that came to nothing: batteries out on the reef and the shoals; a longer r
 
 * **Gibraltar keeps its later moles.**
 
-Still open: which of the three ways of breaking the Rock's face, and of its two colours, the owner chooses (`ROCKS` and `STONES` in `mountainArt.js`). Then the others go, and the choice with them; the small charts take its colour (`sketch.js`); and trees are added to it as the owner wants.
+* **The Rock is plain warm stone**: a broad even slope toward the town, a dark sheer side to the east, a sharp crest, and green coming up at its foot. The real one has no gullies down its western side. Trees may be added to it as the owner wants.
