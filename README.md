@@ -120,7 +120,7 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
 Cyprus, alone, with a rowing boat. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
-from the ships you take on the way, be there first and hold it, and then sail for Toulon, where he'll be held, to free him.
+from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
 Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
 the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
@@ -147,8 +147,8 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
   you've been to takes a turn too, but there's nobody left there to fight.
 * **Gibraltar** is where the Armament is best met: its four batteries fight beside your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
-* **Toulon**, with its own batteries, is the last battle of all, once the Armament is beaten, wherever that was: Nelson is held there from then on. Lose it and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
-  stronger than nearly any fleet you'll have by then, and as Nelson isn't there yet you must take it again when he is, though without the ships you took.
+* **Toulon**, with its own batteries, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
+  stronger than nearly any fleet you'll have by then.
 * The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
   castle, one on the beach and two on the English Fort's height. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
