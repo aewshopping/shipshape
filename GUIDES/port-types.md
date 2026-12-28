@@ -169,7 +169,16 @@ It needs `combat.land` and `combat.standOn(ships)`, which give each battery the 
 
 ## 6. How it looks
 
-**The owner has passed the look of it: a white town under a red castle.** Look at Tripoli's before you draw anything (`node lab/snap.cjs town.html <file.png> 1320`, or `"town.html?night=1"`): a new port should look as if the same hand drew it. The first
+**Every town is drawn as that town was** (the owner's). Its kinds of building, their shapes and their colours must be its own: its country's, its faith's and its century's. Nothing already in the game is a safe place to start from, and it may all want working out afresh.
+Malta was first drawn by altering Tripoli's: round domes, low cubes about courts, battlements, striped awnings, men in turbans, all in honey stone. It was a Barbary town still, and wrong: Valletta was a Christian city of the baroque. Changing the colours doesn't change the country. So before drawing:
+
+1. **Find out what it looked like from above** in the year of its plate: old views and plans of it, travellers' accounts, and the town today where it's little changed (Valletta's houses are; look out for what came later, as its great spire of 1844 and dome of 1958 did).
+2. **Write down, for this town alone**: how its streets lie (straight, winding, stepped); how high its houses are, and how they meet the street; their roofs (flat slabs, tiles, lead, domes) and the colour of each; walls, washed or bare, and what of; windows, balconies and shutters; what its people pray in, and how that's shaped
+   and topped; its palaces, inns, markets, fountains and squares; its walls and gates, whether medieval with battlements or bastions cut for guns; its windmills, arsenals and lighthouses; and what its people wear.
+3. **List what in the game's towns would be wrong there**, and make new ones. Only sums and small things are to be shared (`box`, `ball`, `joint`, `foot`, a lantern).
+4. **Mind what isn't in the town's own file**: the guardhouse in each fort (`lodge` of a post), the people (`townsfolk.js`), the fronts of houses (`look`, in `townArt.js`) and the colour of the paving.
+
+**The owner has passed the look of Tripoli: a white town under a red castle.** Look at it before you draw anything (`node lab/snap.cjs town.html <file.png> 1320`, or `"town.html?night=1"`): a new port should look as if the same hand drew it, by its scale, its light and its neatness, not by its buildings. The first
 drawing was liked but thought plain; this is the second. Its colours are a style (`STYLES`), so another port may have its own; the owner turned down bare honey stone for Tripoli.
 
 **What it's made of.** No picture is stored. One function, `standing(x, y)`, says what stands at a point of the world: how high (`h`), of what (`m`), how pale (`tone`). One painter turns that into pixels, faces, shadows and where people may walk. So:
@@ -178,7 +187,7 @@ drawing was liked but thought plain; this is the second. Its colours are a style
 | --- | --- | --- |
 | **The plan** | Each port's own, traced off its plate | `town` in `ports.js`: `walls`, `castle`, `mole`, `mosques`, `yard`, `quay`, `quays`, `seawall`, `streets`, `market`, `gates`, `roads`, and `lanes`, the way they lie |
 | **What the rules know of it** | Shared by every port | `town.js` (`Town`): how high it stands, for shot and hulls, and the ground raised under it |
-| **The style** | Shared by all the ports of a country | `barbary.js` (`townOf(plan)`): its houses, great buildings, roofs, colours and cloths; `townsfolk.js`, its people |
+| **The style** | A country's, or one town's alone | `barbary.js` (`townOf(plan)`): its houses, great buildings, roofs, colours and cloths; `townsfolk.js`, its people |
 | **The painter** | Shared by every port | `townArt.js` (`paintTown`, `TownPicture`), `townWorker.js`, `masonry.js` (the forts), `roads.js`: the light, the tilt, shadows, brick courses, doors |
 
 A second style is a file beside `barbary.js` that answers `townOf` alike; the painter must then be told which a port wants.
@@ -221,7 +230,7 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 | Ottoman | The Sublime Porte | Low red-tiled roofs and timber houses, great grey domes, pencil minarets, plane trees |
 | Italian and French | Naples, Genoa, Toulon | Tall narrow houses in ochre and rose, red tiles, a square bell tower, an arcaded quay |
 | Spanish | Barcelona, and Gibraltar, partly | Whitewash and red tiles, walled gardens, a broad low fort, a windmill |
-| Maltese (built, `knights.js`) | Malta | Honey stone throughout, straight streets, flat roofs, wooden balconies in green, red and blue, square bastions with a sentry box, churches with two towers and a red dome |
+| Maltese (built, `knights.js`) | Malta | Straight streets of tall honey-stone houses, flat slab roofs, rows of windows and closed wooden balconies in green, red and blue; St John's with two spires and no dome, other churches with an eight-sided ribbed stone dome, a lantern and a cross; the Palace and the knights' inns washed red; paved squares with fountains; pointed bastions with no battlements; windmills |
 | Venetian | Venice | Brick and rose, canals for lanes, a tall campanile, domes in a cluster, gondola posts |
 
 **Before it goes in the game**
@@ -343,7 +352,8 @@ The owner's, and not to be reopened without a reason:
 * **Batteries are fronts of forts, and the fort is only for the look of it.** All six of Tripoli's are pointed, with six guns, three to a side. Each has a path its people can flee by.
 * **Whoever holds a port always has its batteries, as planned**, in a custom battle too, and chooses only ships besides, or none.
 * **Harbour and town are one**, joined by wall, quay or path.
-* **Tripoli is a white town under a red castle.** Honey stone throughout was turned down there; Malta's towns are of it, as they are in life (not yet passed by the owner).
+* **Tripoli is a white town under a red castle.** Honey stone throughout was turned down there.
+* **Each town's buildings, shapes and colours are its own**, worked out afresh where the game has nothing like them (section 6). Malta was a Christian town, and its first drawing, made over from Tripoli's, was turned down for its Islamic look.
 * **Gates with paths leading off from them, and a few lamps by night**, at the gates and on the forts.
 * **Few townspeople, about the gates and the main ways.** 90 all over was too many.
 * **As much as can be is worked out, not stored**, and no scan of a plate goes in the repository.

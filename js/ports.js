@@ -29,7 +29,7 @@ const CLEAR = 88;    // units to seaward of its outermost bank that a port is ch
  * a gunboat, 0.1 a brig, 0.18 anything), the deepest first; `awash` and `skerries` single rocks; `palms` clumps of trees, with how many.
  * `isles` are islands lying in it, each a ring as `land` is; and `shelf` how much steeper than a beach's its bottom falls away.
  * `town` is its town (`town.js`, `barbary.js`): its `walls`, `castle` and `mole`, each a ring; the middle of its `mosques`, with their length and breadth in units; the middle of the castle's `yard`; `lanes`, the way its lanes lie; `quay`, the way the mole runs out; its `stairs`, flights of steps up from boats, each with the way it goes down to the water, in degrees; its `quays`, each a ring, and the `seawall` that shuts in the outer one; its main `streets`, broader than the lanes, and its `market` square, with its breadth from the middle in units; its `gates`, with the way each looks out; and the `roads` that lead away from them.
- * One of several towns together has `wards` instead of `walls` (`knights.js`, Malta's `style`): each its own `walls`, the way its `lanes` lie, in degrees, its `churches` (the way each looks, and its size) and its `palace`. It needn't have a castle, a mole or a seawall.
+ * One of several towns together has `wards` instead of `walls` (`knights.js`, Malta's `style`): each its own `walls`, the way its `lanes` lie, in degrees, the `axis` its blocks are laid out from, where its main streets cross, and what `great` building or square fills any of them (counted along the lanes and across, 0 the first beyond the axis, -1 the first before it; `old` if its cross lanes don't meet). It may have `mills`, each on a bastion. It needn't have a castle, a mole or a seawall.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, and the fort each is the front of (`Plinth`, bluffs.js: how `high` it's built up, its `shape`, the ramp of its stone (`of`) if it isn't
  * the honey-coloured sort, and the `way` out of it, that its people run by); `moorings` where its ships ride at
  * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass); and `enter` the side of the map an attacker comes in by, with how far in from it his zone begins (`off`), how far along
@@ -151,20 +151,21 @@ export const PORTS = {
     town: {
       style: 'maltese',
       wards: [
-        { name: 'Valletta', lanes: 101, walls: [[766, 414], [806, 402], [850, 404], [872, 428], [866, 462], [834, 494], [827, 530], [828, 600], [838, 632], [828, 662], [738, 664], [722, 640], [712, 600], [740, 542], [758, 504], [766, 464]],
-          churches: [[772, 588, 11, 1.15], [785, 470, 11, 0.9], [812, 624, -169, 0.9]], palace: [781, 522] },
-        { name: 'Birgu', lanes: 1, walls: [[1024, 550], [1104, 548], [1124, 560], [1124, 584], [1104, 590], [1024, 590]], churches: [[1060, 584, -89, 0.62]] },
-        { name: 'Senglea', lanes: 3, walls: [[1000, 646], [1050, 650], [1124, 656], [1126, 690], [1050, 687], [1002, 682]], churches: [[1066, 678, -87, 0.62]] },
-        { name: 'The Lazaretto', lanes: 0, plain: true, lazaretto: true, walls: [[636, 472], [676, 468], [676, 486], [636, 492]] },
+        { name: 'Valletta', lanes: 101, axis: [803, 520], walls: [[766, 414], [806, 402], [850, 404], [872, 428], [866, 462], [834, 494], [827, 530], [828, 600], [838, 632], [828, 662], [738, 664], [722, 640], [712, 600], [740, 542], [758, 504], [766, 464]],
+          great: { '0,0': 'square', '0,-1': 'palace', '1,-1': 'inn', '2,-1': 'cathedral', '3,-1': 'market', '2,0': 'inn', '-2,-1': 'church', '-1,1': 'church', '4,1': 'church', '3,-2': 'barrakka', '4,-2': 'inn', '5,-2': 'square', '-4,0': 'inn' } },
+        { name: 'Birgu', lanes: 1, old: true, axis: [1074, 571.5], walls: [[1024, 550], [1104, 548], [1124, 560], [1124, 584], [1104, 590], [1024, 590]], great: { '0,0': 'church', '-1,-1': 'inn', '0,-1': 'square' } },
+        { name: 'Senglea', lanes: 3, old: true, axis: [1070, 670], walls: [[1000, 646], [1050, 650], [1124, 656], [1126, 690], [1050, 687], [1002, 682]], great: { '0,-1': 'church' } },
+        { name: 'The Lazaretto', lanes: 0, axis: [656, 480], plain: true, lazaretto: true, walls: [[636, 472], [676, 468], [676, 486], [636, 492]] },
       ],
       quays: [[[832, 500], [850, 501], [856, 534], [852, 546], [828, 544]], [[1030, 588], [1104, 588], [1104, 607], [1030, 604]]], // under Valletta, where the boats come from the ships; and the galleys', under Birgu
       stairs: [[853, 518, -10], [1066, 605.5, 90]],
-      market: [803, 520, 12],
-      streets: [[[831, 403], [824, 418], [803, 520], [776, 664]], [[803, 520], [829, 522]], [[792, 577], [828, 577]], [[1024, 571], [1124, 572]], [[1016, 668], [1125, 672]]],
-      gates: [[831, 403.1, -88], [776, 663.2, 90], [828.5, 522, -4], [827.7, 577, 0], [1024, 571, 180], [1124, 572, 0], [1125, 672, 0]],
+      market: [792.5, 530.5, 9.5], // the square before the Palace
+      mills: [[712, 600], [738, 664]],
+      streets: [[[831, 403], [824, 418], [803, 520], [776, 664]], [[803, 520], [829, 525]], [[794, 565], [828, 571.8]], [[1024, 571], [1124, 572]], [[1016, 668], [1125, 672]]],
+      gates: [[831, 403.1, -88], [776, 663.2, 90], [828, 525, 4], [827.6, 571.8, 0], [1024, 571, 180], [1124, 572, 0], [1125, 672, 0]],
       roads: [
         [[831, 402], [829, 392], [818, 388], [806, 378]], [[829, 392], [840, 380]], // to St Elmo
-        [[828, 577], [836, 576], [846, 575]], [[1024, 571], [1010, 576], [990, 573]],
+        [[828, 572], [836, 573], [846, 575]], [[1024, 571], [1010, 576], [990, 573]],
         [[776, 664], [776, 690], [760, 750], [745, 830], [700, 900], [640, 960], [560, 1010]], // out by the land gate to the country
         [[1125, 672], [1200, 685], [1240, 720], [1220, 780], [1130, 810], [1050, 870], [950, 915], [860, 910], [800, 880], [745, 830]], // from Senglea round the head of the harbour
         [[1124, 572], [1190, 575], [1260, 600], [1270, 670], [1240, 720]], [[1190, 575], [1215, 500], [1160, 430], [1110, 385], [1060, 385], [1030, 380]], // to Birgu, and on to Ricasoli
@@ -172,12 +173,12 @@ export const PORTS = {
     },
     garrison: ['Fort St Elmo', 'St Elmo Bastion', 'Ricasoli Point', 'Fort Ricasoli', 'Fort St Angelo', 'Barrakka Battery'].map((name) => ['bastion', name, { extra: 1, crew: 24 }]),
     posts: [
-      [804, 350, -98, { high: 9, shape: 'point', of: 'tufa', way: [[806, 376], [818, 396]] }],
-      [844, 353, -86, { high: 9, shape: 'point', of: 'tufa', way: [[842, 378], [830, 396]] }],
-      [966, 345, -95, { high: 9, shape: 'point', of: 'tufa', way: [[968, 364], [984, 366], [998, 368]] }],
-      [1022, 357, -98, { high: 9, shape: 'point', of: 'tufa', way: [[1026, 378], [1040, 392]] }],
-      [968, 566, -165, { high: 9, shape: 'point', of: 'tufa', way: [[988, 574], [1010, 578]] }],
-      [866, 575, 0, { high: 9, shape: 'point', of: 'tufa', way: [[850, 575], [841, 570], [839, 551]] }],
+      [804, 350, -98, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[806, 376], [818, 396]] }],
+      [844, 353, -86, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[842, 378], [830, 396]] }],
+      [966, 345, -95, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[968, 364], [984, 366], [998, 368]] }],
+      [1022, 357, -98, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[1026, 378], [1040, 392]] }],
+      [968, 566, -165, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[988, 574], [1010, 578]] }],
+      [866, 575, 0, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[850, 575], [841, 570], [839, 551]] }],
     ],
     moorings: [[925, 520, -100], [930, 600, -95], [915, 660, -100], [940, 710, -90], [900, 560, -95], [930, 455, -110], [905, 735, -90], [955, 735, -90]],
     traders: [[720, 455, -60], [700, 510, -80], [740, 395, -50], [665, 545, -70]],
@@ -234,7 +235,8 @@ function layTown(port) {
   if (town.yard) out.yard = placed(port, ...town.yard);
   out.market = [...placed(port, town.market[0], town.market[1]), town.market[2]];
   if (town.mosques) out.mosques = town.mosques.map(([x, y, w, h]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, w, h }; });
-  if (town.wards) out.wards = town.wards.map((w) => ({ ...w, walls: ring(w.walls), ...turnOf(bearingOf(port, w.lanes)), churches: (w.churches ?? []).map(([x, y, way, size]) => ({ ...facing([x, y, way]), size })), palace: w.palace && placed(port, ...w.palace) }));
+  if (town.wards) out.wards = town.wards.map((w) => ({ ...w, walls: ring(w.walls), ...turnOf(bearingOf(port, w.lanes)), axis: placed(port, ...w.axis) }));
+  if (town.mills) out.mills = town.mills.map(([x, y]) => { const [px, py] = placed(port, x, y); return { x: px, y: py }; });
   return out;
 }
 

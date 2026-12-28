@@ -37,7 +37,7 @@ export const footOf = (p) => ({ cx: (p.box.x0 + p.box.x1) / 2, cy: (p.box.y0 + p
 /** A fort painted, standing on land whose chart is `ch`: an area of the land's rock (land.js, `drawArea`). `pace` lets a frame in between one row and the next. */
 export async function paintPlinth(p, ch, pace) {
   const pad = 9, x0 = 2 * Math.floor((p.box.x0 - pad) / 2), y0 = 2 * Math.floor((p.box.y0 - pad) / 2), w = 11 * Math.ceil((p.box.x1 + pad - x0) / 2), h = 11 * Math.ceil((p.box.y1 + pad - y0) / 2);
-  const im = new Uint8ClampedArray(w * h * 4), inks = Object.fromEntries([p.of, 'oldrock', 'weed', 'white', 'ink', 'wood'].map((k) => [k, RAMPS[k].map(rgb)]));
+  const im = new Uint8ClampedArray(w * h * 4), inks = Object.fromEntries([p.of, 'oldrock', 'weed', 'white', 'ink', 'wood', 'stone'].map((k) => [k, RAMPS[k].map(rgb)]));
   const { wall: WALL, kerb: KERB, parapet: HIGH } = RAISED.fort;
   const lodging = p.high && p.recipe.gate !== 'right'; // (one built against a castle has no need of a guardhouse)
   const put = (n, ramp, tone, a = 255) => { const c = Array.isArray(ramp) ? ramp : inks[ramp][Math.max(0, Math.min(inks[ramp].length - 1, Math.round(tone)))]; im.set([...c, a], n * 4); };
@@ -45,13 +45,15 @@ export async function paintPlinth(p, ch, pace) {
   const shaded = (x, y, up = 0) => { for (let t = 0.3; t * RATE + up < HIGH; t += 0.4) if (p.walled(x + SX * t, y + SY * t)) return true; return false; };
   /** Where a point lies from the middle of the guardhouse, square to the fort: inside it, over 0. */
   const house = (x, y) => { const [u, v] = p.local(x, y); return HOUSE.half - Math.max(Math.abs(u + p.back - HOUSE.u), Math.abs(v + p.half - WALL - HOUSE.v)); };
-  /** What shows of the guardhouse at a point: [tone, ramp], or null. White, with a dome, as the town's are. */
+  /** What shows of the guardhouse at a point: [tone, ramp], or null. White, with a dome, as the town's are; or of the fort's own stone under a ridged roof (`lodge: 'ridge'`), as Malta's. */
+  const ridged = p.recipe.lodge === 'ridge', walls = ridged ? p.of : 'white';
   const lodge = (x, y) => {
     const [u, v] = p.local(x, y + (HOUSE.h + 0.6) * ISO), r = Math.hypot(u + p.back - HOUSE.u, v + p.half - WALL - HOUSE.v);
-    if (r < HOUSE.dome) { const [a, b] = p.local(x + 3, y + 4), [e, f] = p.local(x, y); return [4.4 - ((u + p.back - HOUSE.u) * (a - e) + (v + p.half - WALL - HOUSE.v) * (b - f)) / 5 / HOUSE.dome * 1.6 - (r > HOUSE.dome - 0.25 ? 0.6 : 0), 'white']; }
+    if (!ridged && r < HOUSE.dome) { const [a, b] = p.local(x + 3, y + 4), [e, f] = p.local(x, y); return [4.4 - ((u + p.back - HOUSE.u) * (a - e) + (v + p.half - WALL - HOUSE.v) * (b - f)) / 5 / HOUSE.dome * 1.6 - (r > HOUSE.dome - 0.25 ? 0.6 : 0), 'white']; }
     const e = house(x, y + HOUSE.h * ISO);
+    if (e > 0 && ridged) { const [, q] = p.local(x, y + HOUSE.h * ISO), a = q + p.half - WALL - HOUSE.v; return [Math.abs(a) < 0.2 ? 5 : e < 0.25 ? 4 : a < 0 === (p.c * SY - p.s * SX > 0) ? 2 : 3, 'stone']; }
     if (e > 0) return [e < 0.4 ? 5 : 4, 'white'];
-    for (let t = 0.1; t < HOUSE.h * ISO; t += 0.15) if (house(x, y + t) > 0) { const [, q] = p.local(x, y + t); return Math.abs(q + p.half - WALL - HOUSE.v) < 0.55 && t < 0.9 ? [0, 'wood'] : [2.6, 'white']; }
+    for (let t = 0.1; t < HOUSE.h * ISO; t += 0.15) if (house(x, y + t) > 0) { const [, q] = p.local(x, y + t); return Math.abs(q + p.half - WALL - HOUSE.v) < 0.55 && t < 0.9 ? [0, 'wood'] : [2.6, walls]; }
     return null;
   };
   for (let j = 0, n = 0; j < h; j++, await pace()) for (let i = 0; i < w; i++, n++) {

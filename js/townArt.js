@@ -123,15 +123,25 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
         if (tall < 1) continue;
         const bent = round && tall < 7, side = tall > 3 && !bent ? looks(i, j, (p.h + after.high[i]) / 2) : 0, base = p.m === 'awning' ? 1 : bent ? tone - (p.slope ? 0 : 0.3) : Math.min(p.tone, 4.4) - 1.2 - side * 0.9;
         for (let t = 1; t <= tall; t++) {
-          let r = ramp, k = base - (t === tall && tall > 4 && after.at[i].m ? 0.7 : 0);
+          let r = p.face ?? ramp, k = base - (t === tall && tall > 4 && after.at[i].m ? 0.7 : 0);
           const f = tall - t; // rows above its foot
           if (p.look === 'galleries' && tall > 5) {
-            // A Maltese front: the closed wooden balcony on an upper floor, in its painter's colour, tall dark windows, and a door in the street.
-            const c = (i + Math.abs(p.k) * 5) % 12, n = Math.floor((i + Math.abs(p.k) * 5) / 12);
+            // A Maltese front: a cornice, tall dark windows in rows, here and there the closed wooden balcony on the first floor in its painter's colour, and a door in the street.
+            const at = i + Math.abs(p.k) * 5, c = ((at % 7) + 7) % 7, n = Math.floor(at / 7), out = c < 5 && t > 5 && t < 11 && tall > 11 && hash(n, p.k, 6) < 0.24;
+            if (t === 2) k -= 0.8; else if (out) { r = ['fern', 'fern', 'red', 'blue', 'wood', 'fern'][Math.abs(p.k) % 6]; k = t === 6 ? 3 : t === 10 ? 0 : c % 2 && t < 9 ? 0 : 1; } else if ((c === 1 || c === 2) && ((t > 3 && t < 7) || (t > 8 && t < 12 && f > 1)) && hash(n, p.k, 7) < 0.85) { r = c === 1 ? 'ink' : 'wood'; k = c === 1 ? 1 : 0; } else if (c > 3 && c < 6 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.35) { r = 'wood'; k = c === 4 ? 1 : 0; }
             if (c < 5 && t > 1 && t < 6 && hash(n, p.k, 6) < 0.5) { r = ['fern', 'fern', 'red', 'blue', 'wood'][Math.abs(p.k) % 5]; k = t === 2 ? 3 : t === 5 ? 0 : c % 2 ? 1 : 2; } else if (c > 6 && c < 9 && t > 2 && t < 6 && hash(n, p.k, 7) < 0.7) { r = 'ink'; k = 1; } else if (c > 8 && c < 12 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.4) { r = f === 3 ? ramp : 'wood'; k = f === 3 ? base + 1 : c === 9 ? 1 : 0; }
           } else if (p.look === 'gate' && Math.abs(p.u) < 1.5 && f < 22 - Math.abs(p.u) * Math.abs(p.u) * 4) { r = Math.abs(p.u) > 1.1 ? 'wood' : 'ink'; k = Math.abs(p.u) > 1.1 ? 1 : f < 4 ? 1 : 0; } else if (p.look === 'house' && tall > 6) {
             const c = (i + Math.abs(p.k) * 3) % 13, n = Math.floor((i + Math.abs(p.k) * 3) / 13);
             if (c < 2 && t > 2 && t < 6 && hash(n, p.k, 6) < 0.55) { r = t === 3 ? ramp : 'ink'; k = t === 3 ? base - 1 : 1; } else if (c > 5 && c < 9 && f < 5 && low === 0 && hash(n, p.k, 7) < 0.5) { r = f === 4 ? ramp : ['wood', 'blue', 'wood', 'green'][Math.abs(p.k) % 4]; k = f === 4 ? base + 1 : c === 6 ? 1 : 0; }
+          } else if (p.look === 'palazzo' && tall > 6) {
+            // Great fronts: a pale cornice and quoins, and windows in rows, each in a pale frame.
+            const c = i % 8, up = t > 3 && t < 9 ? t - 3 : t > 10 && t < 16 && f > 0 ? t - 10 : 0;
+            if (t < 3) { r = ramp; k = t === 1 ? base + 0.8 : base; } else if (up && c > 1 && c < 6) { r = c > 2 && c < 5 && up > 1 ? 'ink' : ramp; k = r === 'ink' ? (up === 2 ? 0 : 1) : base + 1; }
+          } else if (p.look === 'belfry' && tall > 10) {
+            // A bell tower: a tall round-headed opening near the top, and a string course under it.
+            const c = i % 9; if (t > 3 && t < 13 && c > 2 && c < 7 && !(t === 4 && (c === 3 || c === 6))) { r = 'ink'; k = t < 6 ? 0 : 1; } else if (t === 15 || t === 2) k += 0.9;
+          } else if (p.look === 'front' && tall > 8) {
+            const c = i % 11; if (t === 5 || t === 1) k += 0.9; else if (c > 3 && c < 8 && f < 8 && !(f === 7 && (c === 4 || c === 7))) { r = 'wood'; k = c === 5 ? 1 : 0; } else if (c === 0) k += 0.6;
           } else if (p.look === 'windows' && t > 3 && t < 9 && i % 8 < 3) { r = t === 4 && i % 8 !== 1 ? ramp : i % 8 === 0 ? 'blue' : 'ink'; k = r === ramp ? base : r === 'blue' ? 1 : 0; } else if (p.look === 'arches' && t > 2 && i % 6 > 0 && !(t < 5 && (i % 6 === 1 || i % 6 === 5)) && t < 11) { r = ramp; k = Math.min(1, base - 2); } else if (p.look === 'doors' && f < 6 && low < 4 && tall > 6 && i % 12 < 4 && !(f === 5 && (i % 12 === 0 || i % 12 === 3))) { r = 'wood'; k = i % 12 === 1 ? 1 : 0; } else if (p.look === 'slits' && i % 4 === 0 && t % 8 > 4) { r = 'ink'; k = 1; } else if ((p.m === 'wall' || p.m === 'castle' || p.m === 'quay') && tall > 3) {
             // Courses of stone, picked out here and there and no more; a band under the walk; and loops to fire through.
             const n = Math.floor(t / 4), c = Math.floor((i + (n % 2) * 5) / 10);

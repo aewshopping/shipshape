@@ -65,16 +65,60 @@ export const TOWNSFOLK = {
     rest: [['..tt..m', '.Ttt..m', '.Tfff.m', '..raa.w', '.Rrrrfw', '.Rggg.w', '.Rrrr..', '..bbb..', '..kk...']],
   },
 };
-/** The people of Malta: the same trades, in dark hats, the women in the black hood they all wear out of doors, and its guards in blue. */
-export const MALTESE = Object.fromEntries(Object.entries({
-  merchant: { r: ['wood', 0], t: ['wood', 0], k: ['green', 0], K: ['fern', 1], g: ['white', 4], s: ['wood', 0] },
-  marketer: { w: ['hair', 0], W: ['ink', 0], k: ['wood', 0] },
-  porter: { t: ['blue', 1] },
-  waterseller: { h: ['wood', 1], s: ['white', 4], S: ['white', 3], t: ['blue', 1] },
-  child: { h: ['hair', 0] },
-  donkey: { h: ['wood', 1] },
-  sentry: { t: ['wood', 0], T: ['wood', 0], r: ['blue', 1], R: ['blue', 0], g: ['white', 5], b: ['white', 4], k: ['wood', 0] },
-}).map(([kind, ink]) => [`maltese ${kind}`, { ...TOWNSFOLK[kind], ink: { ...TOWNSFOLK[kind].ink, ...ink } }]));
+/** The people of Malta, dressed as Christian Europe was in the 1760s: cocked hats, coats and breeches; a Knight in his black habit with the white cross; and the women in the faldetta, their hooded cloak, black for most and white for a lady. */
+export const MALTESE = {
+  'maltese gentleman': {
+    name: 'Gentleman', where: [LANE, DOOR, QUAY], share: 18, does: 'sweeps off his hat', pace: 1.8, beat: 0.8, mid: 3,
+    ink: { h: ['ink', 0], g: ['gold', 2], w: ['white', 4], f: ['skin', 3], c: ['tan', 2], C: ['tan', 1], v: ['canvas', 3], b: ['canvas', 1], s: ['white', 5], k: ['ink', 0] },
+    up: ['..hhh..', '.hhghh.', '..wfw..', '..fff..', '.ccvcC.', '.ccvcf.', '.ccvcC.'],
+    legs: [['.cbbbC.', '..s.s..', '..k.k..'], ['.cbbbC.', '.s...s.', '.k...k.'], ['.cbbbC.', '..ss...', '..k.k..']],
+    act: [['.......', '..www..', '..wfw..', '..fff.h', '.ccvchg', '.ccvcfh', '.ccvcC.', '.cbbbC.', '..s.s..', '..k.k..'], ['..hhh..', '.hhghh.', '..wfw..', '..fff..', '.ccvcC.', '.fcvcf.', '.ccvcC.', '.cbbbC.', '..s.s..', '..k.k..']],
+    rest: [['..hhh..', '.hhghh.', '..wfw..', '..fff..', '.ccvcC.', '.ccvcf.', '.cbbbss', '......k']],
+  },
+  'maltese knight': {
+    name: 'Knight of the Order', where: [LANE, DOOR, QUAY], share: 10, does: 'leans on his sword to look about him', pace: 1.7, beat: 0.5, mid: 3,
+    ink: { h: ['ink', 0], g: ['white', 5], w: ['white', 4], f: ['skin', 3], c: ['ink', 0], C: ['ink', 1], x: ['white', 5], m: ['iron', 4], s: ['white', 4], k: ['ink', 0] },
+    up: ['..hhh..', '.hhhhg.', '..wfw..', '..fff..', '.CcxcC.', '.CxxxC.', '.CcxcC.', '.CcccC.'],
+    legs: [['.CcccC.', '..k.k..'], ['CCcccC.', '.k...k.'], ['.CcccC.', '..kk...']],
+    act: [['..hhh..', '.hhhhg.', '..wfw..', '..fff..', '.CcxcC.', '.CxxxCf', '.CcxcCm', '.CcccCm', '.CcccCm', '..k.k.m'], ['..hhh..', '.hhhhg.', '..fff..', '..fff..', '.CcxcC.', '.CxxxCf', '.CcxcCm', '.CcccCm', '.CcccCm', '..k.k.m']],
+    rest: [['..hhh..', '.hhhhg.', '..wfw..', '..fff..', '.CcxcC.', '.CxxxC.', '.CcxcC.', '.CcccC.', '.CcccC.', '..k.k..']],
+  },
+  'maltese woman': {
+    name: 'Woman of the town', where: [LANE, DOOR], share: 18, does: 'shifts her basket to the other arm', pace: 1.7, beat: 0.6, mid: 3, sheds: 'ob',
+    ink: { h: ['ink', 0], H: ['ink', 1], f: ['skin', 2], w: ['white', 5], r: ['blue', 2], R: ['blue', 1], o: ['fire', 2], b: ['wood', 3], k: ['wood', 0] },
+    up: ['..hhh..', '.hhfhH.', '.hfffH.', '.hhwhH.', '.hwwfoo', '.hrrHbb', '.hrrrH.'],
+    legs: [['.rrRrr.', '..k.k..'], ['.rrRrr.', '.k...k.'], ['.rrRrr.', '..kk...']],
+    act: [['..hhh..', '.hhfhH.', '.hfffH.', '.hhwhH.', 'oofwwH.', 'bbrrrH.', '.hrrrH.', '.rrRrr.', '..k.k..'], ['..hhh..', '.hhfhH.', '.hfffH.', '.hhwhH.', '.hwwfoo', '.hrrHbb', '.hrrrH.', '.rrRrr.', '..k.k..']],
+    rest: [['..hhh..', '.hhfhH.', '.hfffH.', '.hwwwH.', '.hrrrHo', 'rrRrrbb']],
+  },
+  'maltese lady': {
+    name: 'Lady', where: [LANE, DOOR], share: 10, does: 'opens her fan', pace: 1.4, beat: 1.2, mid: 3,
+    ink: { h: ['white', 5], H: ['white', 3], a: ['hair', 0], f: ['skin', 4], g: ['red', 2], G: ['red', 1], p: ['gold', 2], k: ['ink', 0] },
+    up: ['..hhh..', '.hhaaH.', '.hhffH.', '.hhffH.', '.hgggH.', '.hggfH.', '.hgggH.'],
+    legs: [['.gGgGg.', 'ggGgGgg'], ['ggGgGg.', 'ggGgGgg'], ['.gGgGgg', 'ggGgGgg']],
+    act: [['..hhh..', '.hhaaH.', '.hhffH.', '.hhff.p', '.hgggfp', '.hgggHp', '.hgggH.', '.gGgGg.', 'ggGgGgg'], ['..hhh..', '.hhaaH.', '.hhffHp', '.hhffpp', '.hgggfp', '.hgggH.', '.hgggH.', '.gGgGg.', 'ggGgGgg']],
+    rest: [['..hhh..', '.hhaaH.', '.hhffH.', '.hhffH.', '.hgggH.', '.hggfH.', '.hgggH.', '.gGgGg.', 'ggGgGgg']],
+  },
+  'maltese friar': {
+    name: 'Friar', where: [LANE, DOOR], share: 8, does: 'tells his beads', pace: 1.5, beat: 0.8, mid: 3,
+    ink: { a: ['hair', 0], t: ['skin', 3], f: ['skin', 3], b: ['wood', 1], B: ['wood', 0], w: ['white', 4], k: ['skin', 2] },
+    up: ['..ttt..', '..afa..', '..fff..', '.bbBbb.', '.bbbbB.', '.bfwfB.', '.bbwbB.'],
+    legs: [['.bbwbB.', '..k.k..'], ['.bbwbB.', '.k...k.'], ['.bbwbB.', '..kk...']],
+    act: [['..ttt..', '..afa..', '..fff..', '.bbBbb.', '.bbbbB.', '.bfwfB.', '.bbwbB.', '.bbwbB.', '..k.k..'], ['..ttt..', '..afa..', '..fff..', '.bbBbb.', '.bbffB.', '.bbwbB.', '.bbwbB.', '.bbwbB.', '..k.k..']],
+    rest: [['..ttt..', '..afa..', '..fff..', '.bbBbb.', '.bfwfB.', '.bbwbB.', 'bbbwbBk']],
+  },
+  'maltese porter': { ...TOWNSFOLK.porter, ink: { ...TOWNSFOLK.porter.ink, f: ['skin', 2], s: ['white', 4], t: ['blue', 1] } },
+  'maltese child': { ...TOWNSFOLK.child, ink: { ...TOWNSFOLK.child.ink, h: ['hair', 0], f: ['skin', 3], s: ['white', 5], S: ['tan', 2] } },
+  'maltese donkey': { ...TOWNSFOLK.donkey, name: 'Boy and his donkey, laden with greens', ink: { ...TOWNSFOLK.donkey.ink, h: ['wood', 4], f: ['skin', 2], p: ['wheat', 3], P: ['wheat', 1] } },
+  'maltese sentry': {
+    name: 'Grenadier', where: [YARD, QUAY], share: 100, does: 'shoulders his musket', pace: 1.7, beat: 0.35, mid: 3, sheds: 'mW',
+    ink: { h: ['ink', 0], g: ['white', 5], f: ['skin', 3], c: ['white', 5], C: ['white', 3], r: ['red', 1], b: ['white', 4], k: ['ink', 0], m: ['iron', 4], W: ['wood', 1] },
+    up: ['..hhh.m', '.hhghhm', '..fff.m', '.rcccrm', '.ccrcfW', '.ccrcCW', '.rcrcr.'],
+    legs: [['..bbb..', '..k.k..'], ['..bbb..', '.k...k.'], ['..bbb..', '..kk...']],
+    act: [['..hhh..', '.hhghh.', '..fff.m', '.rcccm.', '.ccWf..', '.cWrcC.', '.rcrcr.', '..bbb..', '..k.k..'], ['..hhh.m', '.hhghhm', '..fff.m', '.rcccrm', '.ccrcfW', '.ccrcCW', '.rcrcr.', '..bbb..', '..k.k..']],
+    rest: [['..hhh.m', '.hhghhm', '..fff.m', '.rcccrm', '.ccrcfW', '.ccrcCW', '.rcrcr.', '..bbb..', '..k.k..']],
+  },
+};
 const EVERYBODY = { ...TOWNSFOLK, ...MALTESE };
 const isGuard = (kind) => kind.endsWith('sentry');
 Object.assign(KINDS, EVERYBODY); // (so the painter of the folk ashore has them on his sheet)
