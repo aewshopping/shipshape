@@ -287,8 +287,8 @@ function bather({ ashore: { up, legs, flee }, mid, change }) {
 }
 /** Every picture of a kind, by what it's about: `stand`, `walk`, `act`, `rest`, `fly`, `flee`, and for one who's dropped what they had, `bare`: each a list of rows. */
 export function framesOf(kind) {
-  const { up, legs, act, rest, fly, swim, flee, mid, sheds, prop, drop, ashore } = KINDS[kind];
-  const whole = legs.map((l) => [...up, ...l]), bare = whole.map((r) => without(r, sheds));
+  const { up, legs, act, rest, fly, swim, flee, mid, sheds, prop, drop, ashore, empty } = KINDS[kind];
+  const whole = legs.map((l) => [...up, ...l]), bare = empty ? legs.map((l) => [...empty, ...l]) : whole.map((r) => without(r, sheds));
   const wet = ashore && bather(KINDS[kind]);
   return {
     ...wet, stand: [whole[0]], walk: swim ?? [whole[1], whole[2]], act, rest, ...(fly && { fly }),

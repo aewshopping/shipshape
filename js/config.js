@@ -399,6 +399,7 @@ export const FORT = Object.freeze({
   // both ways as fast as the gun trains (`arcHalf`): so a gun fires clear of the wall right across its arc, and whatever
   // it can fire on can fire back in at it. (With the guns `pitch` apart they all but meet at the outer face.)
   embrasure: Object.freeze({ neck: 0.55, at: 6.4 }),
+  laid: 0.4,            // units behind the neck of its embrasure, on its barrel, that a gun of a battery's is aimed at
   // But a medium ball from close aboard smashes clean through a wall this often (a heavier one, or a nearer, the
   // oftener; grape and musket balls never).
   through: Object.freeze({ stone: 0, wood: 0.3 }),
@@ -1241,7 +1242,8 @@ export const DEPLOY = Object.freeze({
   fitStep: 3,           // units: the steps in which a fleet formed while deploying is moved to find room for it
   offing: 20,           // units of water deeper than any ship draws kept round each ship as her side is first laid...
   ahead: 50,            // ...and round a point this far ahead of her middle, so she has room to get under way
-  offshore: 20,         // attacking a port, units between his zone and the edge of the map he comes in by, and those at either end of it
+  offshore: 20,         // attacking a port, units between his zone and the edge of the map he comes in by, and those at either end of it...
+  standOff: 100,        // ...and between the front of it and the furthest that any of the port's batteries can reach toward him
   shore: 20,            // ...and a battery of a port's may stand so far off its waterline, units, and twice as far inland
   slip: 260,            // units: ships at anchor in one, in the computer's hands, slip their cables as an enemy comes this near
   way: Object.freeze([0.4, 0.9]), // the share of her best speed the computer's ships start with: between these

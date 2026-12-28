@@ -9,9 +9,15 @@ import { commandFromUV, poseAt } from './movement.js';
 import { ShipArt } from './shipArt.js';
 import { paperOf, wanting } from './pixels.js';
 import { sounding } from './chart.js';
+import { drawGhostMark, markLength } from './chartView.js';
 
 const TAU = Math.PI * 2;
 const INK = 'rgba(20, 14, 9, 0.55)';
+
+/** The course plotted, inked `ink` pixels wide and `line` within, in dashes: on the map, and finer on the chart, where a turn's sailing is short. */
+const COURSE = { map: { ink: 7.5, line: 4.5, dash: [14, 9] }, chart: { ink: 4, line: 2, dash: [5, 3] } };
+/** The ring you drag her by, on the chart (pixels): small, as the ships lie close together there, but a finger can still find it. */
+const CHART_RING = 24;
 
 export const SIDE_COLORS = { port: '#ff5d5d', starboard: '#3fe08a', bow: '#f2ecd8' }; // navigation-light colours, the bow guns' a masthead light's white
 export const ENEMY_ARC_COLOR = '#ffbe3d';
@@ -406,6 +412,11 @@ export class PlanOverlay {
     this.time = time;
   }
 
+  /** How big the ring you drag her by is drawn, in pixels of the screen. */
+  ringOn(cam) {
+    return cam.charting ? CHART_RING : this.handleRadius * cam.scale;
+  }
+
   /** Where she and her enemy could reach: drawn first, under everything else. */
   drawFans(ctx, cam) {
     if (!this.visible || this.reveal || !this.primary) return;
@@ -413,7 +424,7 @@ export class PlanOverlay {
     this.fan.draw(ctx, cam);
   }
 
-  /** The course, the arcs at its end and where the guns would bear (unless the captain has put the `arcs` away), the ghost and her handle. */
+  /** The course, the arcs at its end and where the guns would bear (unless the captain has put the `arcs` away), the ghost (on the chart, a mark like her own) and her handle. */
   draw(ctx, cam, arcs = true) {
     if (!this.visible || !this.endPose) return;
     const time = this.time;
@@ -426,7 +437,8 @@ export class PlanOverlay {
 
     // The ghost: where she'll be when the turn is done, pencilled in lightly and held still.
     const g = cam.toScreen(end.x, end.y);
-    if (this.ship) {
+    if (this.ship && cam.charting) drawGhostMark(ctx, cam, this.ship, end);
+    else if (this.ship) {
       ctx.globalAlpha = 0.7;
       this.art.draw(ctx, this.ship, { x: g.x, y: g.y, rot: end.heading, s: cam.scale, time, ghost: true });
       ctx.globalAlpha = 1;
@@ -438,7 +450,7 @@ export class PlanOverlay {
     // while held. A ship not in hand has a fainter white one. A dark hairline under each
     // keeps it clear of a bright sea.
     const held = this.dragging === 'ghost';
-    const r = this.handleRadius * cam.scale * (this.primary ? (held ? 1.06 : 1) : 0.7);
+    const r = this.ringOn(cam) * (this.primary ? (held ? 1.06 : 1) : 0.7);
     const ticks = this.primary ? Math.max(5, r * 0.18) : 0;
     const path = () => {
       ctx.beginPath();
@@ -518,8 +530,11 @@ export class PlanOverlay {
     if (s.length < 2) return;
     const cum = this.cum;
     const total = cum[cum.length - 1];
-    const start = 16;
-    const stop = total - 17;
+    const pen = cam.charting ? COURSE.chart : COURSE.map;
+    // From her stem to the stern of her ghost: on the chart, of the marks that stand for them.
+    const half = cam.charting && this.ship ? markLength(this.ship, cam) / 2 / cam.scale : 0;
+    const start = half || 16;
+    const stop = total - (half || 17);
     const strike = this.strike >= 0 ? cum[this.strike] : Infinity;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -532,11 +547,11 @@ export class PlanOverlay {
         const p = cam.toScreen(s[i].x, s[i].y);
         if (first) { ctx.moveTo(p.x, p.y); first = false; } else ctx.lineTo(p.x, p.y);
       }
-      ctx.setLineDash([14, 9]);
-      ctx.lineWidth = 7.5;
+      ctx.setLineDash(pen.dash);
+      ctx.lineWidth = pen.ink;
       ctx.strokeStyle = INK;
       ctx.stroke();
-      ctx.lineWidth = 4.5;
+      ctx.lineWidth = pen.line;
       ctx.strokeStyle = colour;
       ctx.stroke();
       ctx.setLineDash([]);
@@ -547,16 +562,16 @@ export class PlanOverlay {
     }
     if (this.strike < 0) return;
     const p = cam.toScreen(this.strikeAt.x, this.strikeAt.y);
-    const k = 7;
+    const k = cam.charting ? 4 : 7;
     ctx.beginPath();
     ctx.moveTo(p.x - k, p.y - k);
     ctx.lineTo(p.x + k, p.y + k);
     ctx.moveTo(p.x + k, p.y - k);
     ctx.lineTo(p.x - k, p.y + k);
-    ctx.lineWidth = 7;
+    ctx.lineWidth = cam.charting ? 4 : 7;
     ctx.strokeStyle = INK;
     ctx.stroke();
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = cam.charting ? 2 : 3.5;
     ctx.strokeStyle = '#ffcf5a';
     ctx.stroke();
   }

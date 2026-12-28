@@ -115,6 +115,16 @@ function layAt(ox, oy, beamAngle, target, off, tf = target.forward, v = target.v
 }
 
 /**
+ * Where a gun is laid to strike gun `g` of a battery: on its barrel, just behind the neck of its embrasure (`FORT.laid`), so that a ball
+ * that comes in by the gap strikes the gun and not the cheek of the wall. As an offset from the battery's middle, in the world and in its own frame (`lx`, `ly`).
+ */
+function markOn(target, g) {
+  const a = facingOf(g.side, target.plan), out = RUN_OUT - FORT.laid, lx = g.x + Math.cos(a) * out, ly = g.y + Math.sin(a) * out;
+  const c = Math.cos(target.heading), s = Math.sin(target.heading);
+  return { x: lx * c - ly * s, y: lx * s + ly * c, lx, ly };
+}
+
+/**
  * Whether a gun at (ox, oy) plainly can't be laid on any part of the target within `range`, however she's led: judged once
  * by a circle about everywhere `layAt` could put the mark, before trying each spot along her. True only when it's certain.
  */
@@ -378,6 +388,11 @@ export class Combat {
           const guns = [];
           for (const g of manned) {
             const o = muzzle(ship, side, g.x, g.y);
+            if (target.fort && target.board.workingGuns) {
+              const mark = this.#chooseGun(ship, side, o, beam, target, range, blockers);
+              if (mark) guns.push({ gun: g, mark });
+              continue;
+            }
             const off = this.#chooseAim(ship, side, g, o, beam, target, range, blockers);
             if (off != null) guns.push({ gun: g, off });
           }
@@ -625,7 +640,38 @@ export class Combat {
     return best.off;
   }
 
-  /** Fire these guns ({ gun, off }: each with the spot along her hull it's laid on), all of which bear on `target`. */
+  /**
+   * Which gun of the battery `target` this gun's captain will aim at, if he fires now, or null if he can lay his own on none of
+   * them. Walls stop most of what strikes them, so he never fires at the battery at large:
+   * only at a gun still on its carriage, and at one he can see in at, by its embrasure or where its section is down, before
+   * any the wall hides. Of those he takes the one least fired at just now by her other guns, the nearest to straight before him:
+   * the choice is recorded at once, so the next gun along picks another. He never waits for a fresh one, as he may for a ship
+   * (`#chooseAim`): a battery won't swing, and two balls at one gun are none too many.
+   */
+  #chooseGun(ship, side, o, beam, target, range, blockers) {
+    const { board, plan } = target, arc = arcOf(side, ship.plan), ammo = ship.ammo[side];
+    const key = `${ship.id}>g${target.id}`;
+    const recent = (this.aims.get(key) ?? []).filter((a) => this.time - a.t < AIM.memory);
+    const shared = (g) => recent.filter((a) => a.mark === g).length;
+    let best = null;
+    for (const g of board.guns) {
+      if (!g.working) continue;
+      const at = markOn(target, g), lay = layAt(o.x, o.y, beam, target, 1, at, target.velocity, arc);
+      if (lay.over > 0 || lay.dist > range || lay.dist < GUNS.minRange) continue;
+      if (tooSteep(ship.stand, target.stand, lay.dist)) continue;
+      if (this.#fouled(o, beam + lay.rel, lay.dist, ammo, blockers, ship.stand, target.stand)) continue;
+      if (this.#screened(o, beam + lay.rel, lay.dist, ship.stand, target.stand)) continue;
+      const a = beam + lay.rel - target.heading, dx = Math.cos(a), dy = Math.sin(a), from = plan.entry(at.lx - dx * 60, at.ly - dy * 60, dx, dy);
+      const score = (board.wallMet(from.x, from.y, dx, dy) ? 100 : 0) + shared(g) * 10 + Math.abs(lay.rel);
+      if (!best || score < best.score) best = { g, score };
+    }
+    if (!best) return null;
+    recent.push({ mark: best.g, t: this.time });
+    this.aims.set(key, recent);
+    return best.g;
+  }
+
+  /** Fire these guns ({ gun, off }: each with the spot along her hull it's laid on, or for a battery `mark`, the gun of it), all of which bear on `target`. */
   #fire(ship, side, target, guns) {
     const ammo = ship.ammo[side];
     const aim = !!target;
@@ -637,11 +683,12 @@ export class Combat {
     this.events.push({ type: 'broadside', ship, side, ammo, guns: guns.length, onTarget: aim });
     if (!target?.seemsNeutral) this.boarding.unmask(ship, this.events); // her guns turned on an enemy, or his boat
     guns.slice().sort(() => Math.random() - 0.5).forEach((g, i) => {
-      const { gun, off } = g;
+      const { gun, off, mark = null } = g;
       this.queue.push({
         ship, side, ammo: load.get(g), gun, slot: gun.index, gx: gun.x, gy: gun.y, steadiness,
         crew: ship.board.gunCrew(gun), // her gun's crew as she fires: they share whatever the ball does
-        aimOff: off + gauss() * 0.8,
+        aimOff: mark ? null : off + gauss() * 0.8,
+        mark,
         target: aim ? target : null,
         delay: i * GUNS.stagger + rand(0, 0.03),
       });
@@ -957,7 +1004,7 @@ export class Combat {
     }
   }
 
-  #spawnBall({ ship, side, ammo, gun, slot, gx, gy, steadiness, target, aimOff, crew = null }) {
+  #spawnBall({ ship, side, ammo, gun, slot, gx, gy, steadiness, target, aimOff, mark = null, crew = null }) {
     const bore = gun.w.leak; // a heavier ball opens a bigger hole
     const hit = gun.w.hit; // ...more often, and dismounts a gun more surely
     const kind = AMMO[ammo];
@@ -973,6 +1020,11 @@ export class Combat {
       // A boat: laid on her middle, as near as the gun will train.
       const arc = arcOf(side, ship.plan);
       const lay = layAt(ox, oy, beamAngle, target, 0, target.forward, target.velocity, arc);
+      ang = beamAngle + Math.max(-arc, Math.min(arc, lay.rel));
+      dist = lay.dist;
+    } else if (mark && target.alive) {
+      // A battery: laid on the gun of it he chose.
+      const arc = arcOf(side, ship.plan), lay = layAt(ox, oy, beamAngle, target, 1, markOn(target, mark), target.velocity, arc);
       ang = beamAngle + Math.max(-arc, Math.min(arc, lay.rel));
       dist = lay.dist;
     } else if (target && target.alive) {

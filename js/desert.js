@@ -152,9 +152,9 @@ function strewn(t, i, j, plain) {
 export function ring(x, y, n, seed, oct = 2) {
   let s = 0, amp = 0.5, tot = 0;
   for (let o = 0, f = 1; o < oct; o++, f *= 2, amp *= 0.5) {
-    const m = n * f, at = (i, j) => hash(((i % m) + m) % m, ((j % m) + m) % m, seed + o * 17);
-    const X = x * f, Y = y * f, i = Math.floor(X), j = Math.floor(Y), u = X - i, v = Y - j, p = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v);
-    s += amp * ((at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) + (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q);
+    const m = n * f, k = seed + o * 17, X = x * f, Y = y * f, i = Math.floor(X), j = Math.floor(Y), u = X - i, v = Y - j, p = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v);
+    const a = ((i % m) + m) % m, b = ((j % m) + m) % m, c = a + 1 < m ? a + 1 : a + 1 - m, d = b + 1 < m ? b + 1 : b + 1 - m;
+    s += amp * ((hash(a, b, k) * (1 - p) + hash(c, b, k) * p) * (1 - q) + (hash(a, d, k) * (1 - p) + hash(c, d, k) * p) * q);
     tot += amp;
   }
   return s / tot;

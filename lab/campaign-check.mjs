@@ -48,7 +48,7 @@ function eveOf(key, seed, early = false) {
     const { ships: { enemy, neutral }, men } = battleAt(k, c), sailed = men.flat();
     if (!enemy.length) { c.arrive(k); continue; }
     c.settle(k, { outcome: 'won', lost: [], men: Array.from({ length: Math.ceil((sailed.length + neutral.reduce((n, s) => n + s.crew, 0)) * 0.75) }, (_, i) => ({ captain: !i, admiral: !i })),
-      taken: [...neutral, ...enemy.map((s) => ({ ...s, french: true }))].filter((s) => s.hull !== 'rowboat') });
+      taken: [...neutral, ...enemy.map((s) => ({ ...s, french: true }))].filter((s) => s.hull !== 'rowboat' && !HULLS[s.hull].fort) }); // (a battery taken stays where it is)
   }
   if (place === ROCK) c.turn = COMES - 1;
   if (key === 'sea') c.turn = 7; // (it's off Malta a turn later)
@@ -57,8 +57,8 @@ function eveOf(key, seed, early = false) {
 
 /** A battle as the game lays it: its ships in their zones, and the land. */
 function lay(place, seed) {
-  const { ships, terrain: map, maps, chart: { code } } = battleAt(whereIs(place), eveOf(place, seed));
-  const chart = { map, make: maps[map], seed: code };
+  const { ships, terrain: map, maps, holds, chart: { code } } = battleAt(whereIs(place), eveOf(place, seed));
+  const chart = { map, make: maps[map], seed: code, holds };
   let berth = 0;
   const sides = Object.fromEntries(['player', 'enemy', 'neutral'].map((team) => [team, ships[team].map((d, k) => new Ship({
     name: `${team} ${k}`, team, x: 0, y: 0, heading: 0, idBase: 200 * berth++, ...shipOptions(d),

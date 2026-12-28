@@ -15,6 +15,7 @@ const STEP = 1.6;      // ...and the most he'll step up or down at once: not on 
 const FOOT = 3.5;      // units from the end of one over which it comes down to the ground
 const GATE = 6;        // units about the middle of a gate that are open: through it, and the trodden ground before it and behind
 const KERB = 1.2;      // how far in from the back edge of a fort that's built up its kerb is
+const SHEER = 3.6;     // units from a wall that rises sheer from the water, with no foot to it, that are up against it all the same: enough that no square slips between
 const LANDING = 3;     // seconds it's worth to a boat not to have to land her men and begin over again: it's why she looks no further than she must
 const ROUND = 240;     // units of ground beyond the outermost of a land's batteries that a way between two of them may take
 const NONE = 0, WET = 1, LAND = 2, EDGE = 3, UNSEEN = 4; // where nobody and nothing goes; water for a boat; ground; and the water's edge, waded from a boat to the ground, or a flight of steps; and ground nobody's looked at yet
@@ -37,7 +38,8 @@ export function footing(survey, x, y) {
   let made = null; // ground that's been built, whatever lies under it
   for (const w of survey.works) {
     const way = w.onWay(x, y);
-    if (way?.d > 0) made = way.h * Math.min(1, Math.hypot(x - w.ends[0], y - w.ends[1]) / FOOT); // (it comes down to the ground at the end of it)
+    // (It comes down to the ground at the end of it: a ramp that leads on to no causeway, evenly all the way, or its last few units would be too steep for a man.)
+    if (way?.d > 0) made = way.ramp && !w.causeway ? w.high * (1 - way.along / w.ramp) : way.h * Math.min(1, Math.hypot(x - w.ends[0], y - w.ends[1]) / FOOT);
     if (!inBox(w.near, x, y)) continue;
     const { d, wide } = w.face(x, y);
     if (d > 0) {
@@ -70,7 +72,7 @@ export function footing(survey, x, y) {
 }
 
 /** Whether a point is on something built, or up against it: a wall's foot in the sea is no place to wade. */
-const built = (survey, x, y) => survey.works.some((w) => w.under(x, y) > 0) || (survey.town?.under(x, y) ?? -1) > 0;
+const built = (survey, x, y) => survey.works.some((w) => w.under(x, y) > (w.recipe.sheer ? -SHEER : 0)) || (survey.town?.under(x, y) ?? -99) > (survey.town?.plan.sheer ? -SHEER : 0);
 
 /** Whether a point is by the foot of a flight of steps up a quay or a mole: the only way up one from a boat. */
 const stairs = (survey, x, y) => !!survey.town?.plan.stairs.some((s) => { const { out, along } = byStairs(s, x, y); return Math.abs(along) < STAIRS.half && out > -STAIRS.deep && out < HOP; });
@@ -207,7 +209,7 @@ export class Approach extends Ground {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = this.x0 + i * CELL, y = this.y0 + j * CELL, k = j * n + i, h = footing(survey, x - land.dx, y - land.dy);
       if (h != null) { kind[k] = LAND; high[k] = h; }
-      else if (land.clearance(x, y) > TERRAIN.boatRoom) kind[k] = WET;
+      else if (land.clearance(x, y) > TERRAIN.boatRoom && (!built(survey, x - land.dx, y - land.dy) || stairs(survey, x - land.dx, y - land.dy))) kind[k] = WET;
       else if ((land.height(x, y) <= 0 && !built(survey, x - land.dx, y - land.dy)) || stairs(survey, x - land.dx, y - land.dy)) kind[k] = EDGE;
     }
     this.door = this.shut(fort);
@@ -245,6 +247,8 @@ export class Approach extends Ground {
       // Some way inside the shallows, or against a hull: the nearest open water from there.
       let best = -1, least = Infinity;
       for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) { const q = k + j * this.n + i, d = i * i + j * j; if (q >= 0 && q < this.kind.length && this.kind[q] === WET && this.cost[q] < Infinity && d < least) { least = d; best = q; } }
+      // (Or, with a whole neck of land between, the nearest there is on any side of it: she has that to pull round first.)
+      if (best < 0) for (let q = 0; q < this.kind.length; q++) if (this.kind[q] === WET && this.cost[q] < Infinity) { const i = (q % this.n) - (k % this.n), j = Math.floor(q / this.n) - Math.floor(k / this.n), d = i * i + j * j; if (d < least) { least = d; best = q; } }
       if (best < 0) return null;
       k = best;
     }

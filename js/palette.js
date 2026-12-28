@@ -54,6 +54,7 @@ export const DAY = Object.freeze({
   scrub: ['#54552f', '#74733c', '#95914f', '#b5ad6c'],                        // dry scrub
   // The Mediterranean's coasts (mediterranean.js).
   lime:  ['#6d6a6c', '#979290', '#bbb5ac', '#d8d2c5', '#ebe6d9', '#fdfaf0'],  // white limestone
+  slab:  ['#2b3040', '#3d4256', '#5d5a68', '#857a7f', '#a8978f', '#c4b2a6', '#dccdbf'], // a mountain's bare rock, warm in the sun, with slate in its shadows
   limeBed:['#c9a37c', '#dcbf98', '#ead6b4'],                                  // the warm stains on it
   garrigue:['#66713f', '#858c52', '#a5a56a', '#c2bb85', '#dbd2a5'],           // its stony ground, thinly green
   maquis:['#17332b', '#234a37', '#336345', '#4d7f50', '#76a062', '#a4c17c'],  // dark evergreen scrub
@@ -61,6 +62,7 @@ export const DAY = Object.freeze({
   cypress:['#0f2723', '#173a2e', '#235138', '#356c44', '#528a52'],            // the darkest of trees
   straw: ['#74683a', '#958649', '#b3a25a', '#cbbb71', '#ded092', '#eee4b5'],  // the Aegean's hills, burnt dry
   schist:['#4b443f', '#6b635b', '#8d857a', '#ada597', '#cac3b3', '#e4ded0'],  // their grey rock and dry-stone walls
+  pond:  ['#2a5560', '#386c74', '#4f878a', '#7fb0a6', '#b4d4c4'],             // still water ashore, over mud
   thorn: ['#4c5236', '#6a7046', '#8b8f5a', '#acad75', '#cbc998'],             // cushions of thorn
   thyme: ['#7d4a86', '#a869ab', '#d095c9'],                                   // ...and those in flower
   earth: ['#6e3b27', '#8c4f32', '#a9663f', '#c17f50', '#d59a68', '#e6b888'],  // red tilled earth
@@ -69,6 +71,9 @@ export const DAY = Object.freeze({
   vine:  ['#254a22', '#38692a', '#558b34', '#7cab45', '#a9c961'],
   wheat: ['#a87f33', '#c69c45', '#dcb75c', '#ecce7d', '#f7e3a4'],
   tufa:  ['#6b4c30', '#936c43', '#b78f5c', '#d1ae78', '#e5ca99', '#f4e2ba'],  // honey-coloured stone
+  tile:  ['#6a2f22', '#8c4230', '#ab5840', '#c5725a', '#da937a', '#ecb8a0'],  // red roof tiles
+  ochre: ['#8a6434', '#b08548', '#cfa561', '#e3c07f', '#f0d7a2', '#faebc8'],  // render on a wall: ochre...
+  rosy:  ['#8a5a4c', '#b07c69', '#cf9e88', '#e4bda8', '#f1d6c6', '#faeae0'],  // ...and rose
   silt:  ['#574d3f', '#756a55', '#948870', '#b1a68b', '#cbc2a7', '#e1dac2'],  // a delta's grey mud and sand
   reed:  ['#4a5330', '#667139', '#869045', '#a7ac59', '#c8c679', '#e2dca0'],  // reeds
   plume: ['#8d6f55', '#b3937a', '#d3b9a0'],                                   // ...their heads

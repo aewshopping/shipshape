@@ -8,7 +8,7 @@
 // island, in any browser, so a battle can be refought. No DOM here: it runs in Node with the rest of the rules.
 
 import { hash, clamp01, streamOf } from './util.js';
-import { Bluff, Plinth, flightPath } from './bluffs.js';
+import { Bluff, Mountain, Plinth, flightPath } from './bluffs.js';
 import { Town } from './town.js';
 import { TERRAIN, GUNS, WIND, GROUND, DRAUGHT, DEPLOY, edgeGap } from './config.js';
 import { hullPolygon } from './hitbox.js';
@@ -355,7 +355,7 @@ function islandRecipe(code, tag, form, bays) {
  * (`desert`, `coast.js`), each charted on its own, though those with land have the first half of the same shoals.
  * (The battle settings' deep sea, with nothing but water, needs no chart till the player puts something in it.)
  */
-export const KINDS = ['shoals', 'island', 'islands', 'desert', 'tripoli'];
+export const KINDS = ['shoals', 'island', 'islands', 'desert', 'tripoli', 'malta', 'gibraltar'];
 
 /** A sea of islands: how many, at fewest and at most, and how many islets besides, for a few of them, the usual several, or many. */
 const ISLES = { few: { isles: [2, 2], islets: [2, 2] }, several: { isles: [3, 5], islets: [3, 5] }, many: { isles: [7, 9], islets: [4, 6] } };
@@ -643,7 +643,7 @@ export class Survey {
   get heights() { return this.#chart && !this.like ? this.#chart.v.length : 0; }
 
   /** The high ground on it (`bluffs.js`): its bluffs, and the platforms built to raise its batteries. */
-  get bluffs() { return (this.#bluffs ??= [...(this.recipe.bluffs ?? []).map((b) => new Bluff(b)), ...this.works.filter((p) => p.high)]); }
+  get bluffs() { return (this.#bluffs ??= [...(this.recipe.bluffs ?? []).map((b) => (b.crest ? new Mountain(b) : new Bluff(b))), ...this.works.filter((p) => p.high)]); }
 
   /** The forts a port's batteries are the fronts of (`Plinth`), those on the ground with those built up. */
   get works() { return (this.#works ??= (this.recipe.plinths ?? []).map((p) => new Plinth(p))); }

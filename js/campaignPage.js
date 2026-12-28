@@ -207,7 +207,7 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       if (comes === 'may') mark('enemy', 'The Armament may be here before you.'); // (more to him than the land, and there isn't room for both)
       else if (!enemy.length) lines.push(chosen !== ROCK ? (campaign.log.includes(chosen) ? 'All quiet: you’ve been here already.' : campaign.foeAt === chosen ? 'The Armament will have sailed.' : 'All quiet: the Armament has sailed.') : campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
       else if (chosen === LAST) { if (campaign.beaten) lines.push('Nelson is held here.'); }
-      else if (chosen !== ROCK) lines.push([MAPS[terrain].port ? 'The harbour, behind its reef and shoals' : landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
+      else if (chosen !== ROCK) lines.push([MAPS[terrain].port ? PLACES[chosen].lies : landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
     }
     about.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), l] : [l])));
     sail.textContent = done ? 'Restart' : sailing ? (sailing.way ? 'Sailing' : 'Waiting') : facing ? 'To Battle' : waiting && !chosen ? 'Wait' : 'Set Sail';

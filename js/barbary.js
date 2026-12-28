@@ -1,5 +1,6 @@
 // What stands in a Barbary town (`town` in ports.js), house by house, on the plan traced from its plate: its walls and towers, its castle, its mosques, its lanes and markets, and its mole. No picture is stored: each house is
-// worked out. `townArt.js` paints it, and to the rules it's only as high as `town.js` has it. The look is the owner's choice: a white town under a red castle. Another country's towns want a file like this of their own
+// worked out. `townArt.js` paints it, and to the rules it's only as high as `town.js` has it. The look is the owner's choice: a white town under a red castle. Another country's towns want a file like this of their own,
+// as Malta's have (`knights.js`), which shares its walls, quays and small things
 // (`GUIDES/port-types.md`).
 import { ART_UNIT as U, hash } from './pixels.js';
 import { boxOf, inBox, inRing } from './util.js';
@@ -11,14 +12,14 @@ export const STYLES = {
     of: { wall: 'tufa', castle: 'stone', quay: 'tufa', slab: 'tufa', shed: 'white', palace: 'white', dome: 'white', minaret: 'white', mosque: 'white' } },
 };
 export const OF = { lane: 'desert', yard: 'beach', tiles: 'fern', leaves: 'date', hedge: 'maquis', soil: 'earth', beds: 'meadow', pool: 'shoal', timber: 'wood', sacks: 'canvas', bales: 'straw', rock: 'oldrock' };
-const OUT = { d: -Infinity, along: 0 };
-const none = { h: 0, m: null };
+export const OUT = { d: -Infinity, along: 0 };
+export const none = { h: 0, m: null };
 const SQ_OPEN = 4;              // units a side of the squares its empty surroundings are marked by...
 const STRAYS = { castle: 15, walls: 10, quay: 0.1 }; // ...and how far beyond its castle, its walls and its quays anything of it may stand: a bastion and the boulders by it, a tower or a gate, nothing
 const STREET = 2.7;             // units each side of its middle that a main street is broad
-const box = (u, v, a, b, w, h) => Math.min(u - a, a + w - u, v - b, b + h - v);
-const ball = (d, r, squat = 1) => Math.sqrt(Math.max(0, r * r - d * d)) * squat;
-const speck = (x, y) => hash(Math.floor(x * U), Math.floor(y * U), 5);
+export const box = (u, v, a, b, w, h) => Math.min(u - a, a + w - u, v - b, b + h - v);
+export const ball = (d, r, squat = 1) => Math.sqrt(Math.max(0, r * r - d * d)) * squat;
+export const speck = (x, y) => hash(Math.floor(x * U), Math.floor(y * U), 5);
 
 /** Whether a point is on a joint between two flagstones, `w` by `h` units, laid like bricks; most joints are too fine to see. */
 export function joint(u, v, w, h) {
@@ -26,7 +27,7 @@ export function joint(u, v, w, h) {
   return (a - i * w < 0.19 && n < 0.5) || (v - j * h < 0.19 && n > 0.35 && n < 0.85);
 }
 /** How far a point lies from the nearer of the `lines`, each a run of points. */
-function offLine(lines, x, y) {
+export function offLine(lines, x, y) {
   let near = Infinity;
   for (const pts of lines) for (let k = 0; k < pts.length - 1; k++) {
     const [ax, ay] = pts[k], ex = pts[k + 1][0] - ax, ey = pts[k + 1][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey))), dx = x - ax - ex * t, dy = y - ay - ey * t;
@@ -35,12 +36,12 @@ function offLine(lines, x, y) {
   return Math.sqrt(near);
 }
 /** The top of a wall `d` in from its face: merlons along the outer edge, and a paved walk sunk behind them. */
-function wallTop(h, d, along, m) {
+export function wallTop(h, d, along, m) {
   if (d < 0.9) return { h: h + (((along % 2.6) + 2.6) % 2.6 < 1.5 ? 1.3 : 0.1), m, tone: 5 };
   return { h: h - 0.7, m, tone: joint(along, d, 2.9, 1.5) ? 3 : 4 };
 }
 /** The foot of a wall, leaning out to meet the ground: `d` is how far outside its face (below 0). */
-const foot = (d, m, h, wide) => ({ h: h * (1 + d / wide), m, tone: 3.4, slope: true });
+export const foot = (d, m, h, wide) => ({ h: h * (1 + d / wide), m, tone: 3.4, slope: true });
 /** Boulders tipped along the sea's side of the castle, `near` its face (1) to scattered (0). */
 function boulder(x, y, near) {
   let best = 0;
@@ -68,7 +69,7 @@ function palm(seed) {
   return out;
 }
 /** A cypress: a dark spindle, lit down its left side. */
-function cypress(seed) {
+export function cypress(seed) {
   const out = [], tall = 20 + Math.floor(hash(seed, 1, 311) * 8);
   for (let s = 0; s <= tall; s++) {
     const w = Math.max(0.4, 3.1 * Math.sin(Math.min(1, (1 - s / tall) * 1.25 + 0.12) * 1.9) ** 0.8);
@@ -172,7 +173,7 @@ export function townOf(plan) {
   const atGate = (u, v, x) => {
     const e = 2.7 - Math.max(Math.abs(Math.abs(u) - 4.3), Math.abs(v + 0.9));
     if (e > 0) return wallTop(9, e, u + v, 'wall');
-    if (Math.abs(u) < 2 && v < 0.9 && v > -3.4) return { h: v > 0 || v < -2.5 ? 7.6 : 7, m: 'wall', tone: v > 0 || v < -2.5 ? 5 : 4, look: 'gate', u };
+    if (Math.abs(u) < 2 && v < 0.9 && v > -3.4) { const edge = v > 0 || v < -2.5; return { h: edge ? (Math.abs(Math.abs(u) - 1) < 0.45 ? 7.7 : 8.6) : 7.2, m: 'wall', tone: edge ? 5 : 4, look: 'gate', u }; }
     return Math.abs(u) < 7 && v > -5.6 && v < 2.4 && (v > 1.5 || v < -3.4) ? { h: 0, m: 'lane', tone: 4 } : null; // (trodden ground before it and behind)
   };
 
@@ -212,7 +213,9 @@ export function townOf(plan) {
       const g = atGate((x - G.x) * G.s - (y - G.y) * G.c, (x - G.x) * G.c + (y - G.y) * G.s, x);
       if (g) return g;
     }
-    const town = inRing(WALLS, x, y), tower = towerAt(x, y);
+    const town = inRing(WALLS, x, y);
+    if (town.d < -6) return onIt(); // (clear of its towers too, which stand on its corners)
+    const tower = town.d < 4.7 ? towerAt(x, y) : OUT;
     if (tower.d > 0) return wallTop(7.8, tower.d, tower.turn, 'wall');
     if (town.d <= 0) { const out = Math.max(town.d, tower.d); return out > -1.2 ? foot(out, 'wall', 2.6, 1.2) : onIt(); }
     if (town.d < 3) return wallTop(5.8, town.d, town.along, 'wall');
@@ -307,5 +310,5 @@ export function townOf(plan) {
   /** Whether a point is the castle's own ground: a fort built against it stops at its wall. */
   const keeps = (x, y) => inBox(NEAR_CASTLE, x, y) && (inRing(CASTLE, x, y).d > 0 || bastionAt(x, y) > 0);
 
-  return { standing, planted, style, lamps, keeps, box: about };
+  return { standing, open, planted, style, lamps, keeps, box: about };
 }

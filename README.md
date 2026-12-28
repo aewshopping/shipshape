@@ -23,7 +23,7 @@ Controls work with touch, mouse or pen.
 * **Plot your course:** drag the ghost ship, or tap the sea to send it toward that point. You can plot at any zoom.
 * **Look about:** pinch (or turn the mouse wheel) to zoom and drag the sea to pan, anywhere on the map; the view then stays where you put
   it. Zoom right out for a chart of the whole map: the land and shallows in plain colours, a triangle for each ship, a square for each
-  battery, and the firing arcs. You can place ships and choose them there, but not plot a course. With two players, each turn opens on your first ship, zoomed as you left it when you last handed over.
+  battery, and the firing arcs. You can place ships there, choose them and plot their courses as on the map: the ghost of the ship in hand is a pale triangle. With two players, each turn opens on your first ship, zoomed as you left it when you last handed over.
 * **Telescope** (**V**): closes in on the ship you last chose (tapped, or by her card), or your first ship, and follows
   her as she sails. Zooming keeps it on her; tap another ship to swing it to her. Dragging the sea, or the telescope
   again, lets her go and leaves the view where it is.
@@ -53,7 +53,8 @@ Controls work with touch, mouse or pen.
   colour), at any heading. On the Shoals map there's nearly always a shoal between the zones, and there may be some in
   them, where no ship can be placed that would lie aground. Neither side sees where the other has placed his until the
   battle begins: against the computer, it deploys before you do; two players each deploy behind the handover screen.
-  At a port the side attacking comes in from the sea, from a zone the whole length of one side of the map; the defenders' ships may
+  At a port the side attacking comes in from the sea, from a zone the whole length of one side of the map and reaching in to a little
+  way (100 units) outside the range of the furthest battery; the defenders' ships may
   lie anywhere else, and their batteries, which stay at their posts, are shown to both.
   With more than one ship a side, they start in line ahead. A fleet formed while deploying falls into line astern of
   its flagship at once, the whole line moved to fit in your zone if it must, all at one speed.
@@ -145,12 +146,12 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
 * **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, Sevastopol beyond
   it, Venice, Tripoli, Genoa, Barcelona, Toulon and Lisbon lie off them: each has ships to be had, and costs you turns. To go back through a place
   you've been to takes a turn too, but there's nobody left there to fight.
-* **Gibraltar** is where the Armament is best met: its four batteries fight beside your fleet. Come early and there's no battle till it does; **Wait**
+* **Gibraltar** is where the Armament is best met: you fight it in the harbour under the Rock, and hold the port and all six of its stone batteries, with their red-hot shot, besides your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
 * **Toulon**, with its own batteries, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
   stronger than nearly any fleet you'll have by then.
 * The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
-  castle, one on the beach and two on the English Fort's height. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
+  castle, one on the beach and two on the English Fort's height. At Malta too, with two batteries on each point of its mouth and two on the anchorage, but these are wooden: round shot breaks them down, and they burn. All must be taken, blown up or silenced to win there. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 
 ### Battle settings
@@ -181,8 +182,9 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   round that side. Choose **Shoals** (open sea with them), **Islands**, a sea of six to ten tropic islands about the
   battle, clear of where the fleets deploy and with open water between them (each with a reef and shallows, a beach, palms and
   jungle, and the bigger ones granite heights; **Change the map** makes it a single island, or more of them), **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
-  escape that way), **Deep sea**, nothing but water, or **Tripoli**, the
-  real harbour from a plan of 1764, always the same: a white town under a red castle, a reef to seaward, shoals within, and a mole. **Port held by** says
+  escape that way), **Deep sea**, nothing but water, or one of three
+  real harbours from old plans, always the same: **Tripoli**, a white town under a red castle, a reef to seaward, shoals within, and a mole; **Malta**, its long deep harbour behind a narrow mouth, forts on both points of it
+  and more inside, with wide open sea to come in from; or **Gibraltar**, a British garrison town under the great Rock, its harbour shut in by three long moles with a way in between each, and batteries on the moles and all along the front, each with a furnace for red-hot shot. **Port held by** says
   whether the French or the British defend it, and the other side attacks. Its six batteries always go with it, so the
   defenders choose only the ships they have besides, or none. The map is made from its **chart**, a number
   shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing
@@ -317,7 +319,9 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   which of your batteries bear on her; tap her again to put them away. The settings can show every ship's and battery's arcs at once, or none.
 * **Aim.** Each gun captain picks a spot along the enemy's hull the other guns haven't just hit, so a broadside is
   spread along her length (chain shot goes for a standing mast instead). He leads a moving target by her present
-  course and speed, so a turn or change of speed can still make him miss.
+  course and speed, so a turn or change of speed can still make him miss. Against a battery he aims at one of its guns
+  still standing, through the gap it fires by if he can see in: close to (within about 50 units) that soon silences it, but from
+  further off the shot scatters and most of it strikes the wall.
 * **Hold steady.** Firing in a hard turn scatters the shot, and shot spreads more at long range. Close shot hits
   lower, smashes further across the deck and kills more men. Balls fall into the sea just past maximum range.
 * **Ammunition.** Each side has its own shot button, port on the left (**A**), starboard on the right (**D**) (on a

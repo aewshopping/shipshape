@@ -25,7 +25,7 @@ export function flightPath(h0, h1, dist) {
 const ease = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
 /** Noise along a line, smooth, -1 to 1. */
 export const wave = (s, seed) => { const i = Math.floor(s), f = ease(s - i); return (hash(i, seed, 41) * (1 - f) + hash(i + 1, seed, 41) * f) * 2 - 1; };
-const GRID = 2;     // units between the points a bluff's ground is worked out at
+export const GRID = 2;     // units between the points that a bluff's or a mountain's ground is worked out at
 const SKIRT = 4.2; // units about a fort's walls that a town keeps clear of
 const RUBBLE = 1.4; // units beyond a platform's walls that boulders are tipped about their foot
 const FULL = 14;    // units behind its edge that it stands at its full height, before it begins to fall away
@@ -67,7 +67,10 @@ export class Bluff {
     const { x0, y0 } = this, g = (this.#lie ??= this.#survey());
     const u = Math.max(0, Math.min(g.nx - 1.01, (x - x0) / GRID)), t = Math.max(0, Math.min(g.ny - 1.01, (y - y0) / GRID)), i = Math.floor(u), j = Math.floor(t), n = j * g.nx + i, a = u - i, b = t - j;
     const read = (v) => (v[n] * (1 - a) + v[n + 1] * a) * (1 - b) + (v[n + g.nx] * (1 - a) + v[n + g.nx + 1] * a) * b;
-    const d = read(g.ds), crest = read(g.cs);
+    const crest = read(g.cs), four = [g.ds[n], g.ds[n + 1], g.ds[n + g.nx], g.ds[n + g.nx + 1]];
+    // (Off past an end of the edge, what lies far behind it is next to what lies far before it, and there's no high ground between the two.)
+    if (Math.max(...four) - Math.min(...four) > GRID * 4) return { d: -this.back, crest, h: 0 };
+    const d = read(g.ds);
     return { d, crest, h: d < 0 ? 0 : crest * (1 - ease((d - FULL) / (this.back - FULL))) };
   }
 
@@ -90,11 +93,71 @@ export class Bluff {
 }
 
 /**
+ * A mountain, as the Rock of Gibraltar is: one mass of high ground, from its recipe. `foot` is a ring of points round it, `crest` the line its top runs along, across it from one end to the other (`[x, y, h]`, `h` how high it stands there),
+ * and `seed` what breaks them up. Its ground goes evenly from the one to the other, as a sheet would hang stretched between them, so a slope is long and gentle where they lie far apart and sheer where they're close.
+ */
+export class Mountain {
+  #lie = null;
+
+  constructor({ foot, crest, seed }) {
+    this.mountain = true;
+    this.seed = seed;
+    this.crest = edgeOf(crest, seed, 0.45);
+    this.foot = edgeOf([...foot, foot[0]].map(([x, y]) => [x, y, RAISED.step]), seed + 20, 0.7);
+    const xs = this.foot.map((p) => p.x), ys = this.foot.map((p) => p.y);
+    this.x0 = 2 * Math.floor(Math.min(...xs) / 2) - 24; this.x1 = 2 * Math.ceil(Math.max(...xs) / 2) + 32; // (with room for its shadow, and to a whole even number of units)
+    this.y0 = 2 * Math.floor(Math.min(...ys) / 2) - 20; this.y1 = 2 * Math.ceil(Math.max(...ys) / 2) + 32;
+  }
+
+  /** Its ground on a grid, worked out once: `nx` by `ny` points, `GRID` units apart, how high (`h`) it is at each, how far within its foot (`d`), and which side of its crest and how far from it (`o`, below 0 on the left hand as that runs). */
+  get lie() { return (this.#lie ??= this.#survey()); }
+
+  /** How its ground lies at a point: how far within its foot (`d`, below 0 outside), how high it is there (`h`), and how far to the right of its crest, as that runs (`o`, below 0 to the left). */
+  at(x, y) {
+    const { nx, ny, h, d, o } = this.lie, u = Math.max(0, Math.min(nx - 1.01, (x - this.x0) / GRID)), t = Math.max(0, Math.min(ny - 1.01, (y - this.y0) / GRID)), i = Math.floor(u), j = Math.floor(t), n = j * nx + i, a = u - i, b = t - j;
+    const read = (v) => (v[n] * (1 - a) + v[n + 1] * a) * (1 - b) + (v[n + nx] * (1 - a) + v[n + nx + 1] * a) * b;
+    return { d: read(d), h: read(h), o: read(o) };
+  }
+
+  /** How high its ground stands at a point; 0 off it. */
+  rise(x, y) { return x < this.x0 || y < this.y0 || x > this.x1 || y > this.y1 ? 0 : this.at(x, y).h; }
+
+  #survey() {
+    const { crest, foot, x0, y0 } = this, nx = Math.ceil((this.x1 - x0) / GRID) + 1, ny = Math.ceil((this.y1 - y0) / GRID) + 1, size = nx * ny;
+    const h = new Float32Array(size), d = new Float32Array(size), o = new Float32Array(size), free = [];
+    /** The nearest of a line to a point: how far off, which side of it, and what `h` is there. */
+    const nearest = (line, x, y, NEAR = 3) => {
+      let best = Infinity, k = 0;
+      for (let m = 0; m < line.length; m += NEAR) { const q = (line[m].x - x) ** 2 + (line[m].y - y) ** 2; if (q < best) { best = q; k = m; } }
+      let near = Infinity, side = 1, up = 0;
+      for (let m = Math.max(0, k - NEAR); m < Math.min(line.length - 1, k + NEAR); m++) {
+        const a = line[m], b = line[m + 1], ex = b.x - a.x, ey = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * ex + (y - a.y) * ey) / (ex * ex + ey * ey || 1))), dx = x - a.x - ex * t, dy = y - a.y - ey * t, q = dx * dx + dy * dy;
+        if (q < near) { near = q; side = ex * dy - ey * dx < 0 ? -1 : 1; up = a.h + (b.h - a.h) * t; }
+      }
+      return { off: Math.sqrt(near) * side, up };
+    };
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const n = j * nx + i, x = x0 + i * GRID, y = y0 + j * GRID;
+      d[n] = nearest(foot, x, y).off;
+      const { off, up } = nearest(crest, x, y);
+      o[n] = off;
+      if (d[n] <= 0 || i === 0 || j === 0 || i === nx - 1 || j === ny - 1) continue;
+      if (Math.abs(off) < GRID * 0.6) { h[n] = up; continue; }
+      h[n] = (up * d[n]) / (d[n] + Math.abs(off)); // (near enough, to begin with)
+      free.push(n);
+    }
+    // Each point the mean of its neighbours: a few score rounds of it, each going a little past the mark, so it settles sooner.
+    for (let r = 0; r < 60; r++) for (const n of free) h[n] += 1.6 * ((h[n - 1] + h[n + 1] + h[n - nx] + h[n + nx]) / 4 - h[n]);
+    return { nx, ny, h, d, o };
+  }
+}
+
+/**
  * The fort a port's battery is the front of. To the rules a battery is only ever its own walls, guns and people (`FortPlan`); this is the masonry it's set in, drawn as those same walls carried on, so the two are seen as one:
  * pointed for a bastion (`shape` 'point') and square for a straight battery ('line'), its parapet running on from theirs round the flanks, a yard behind, and a gate, where a way out leads down from it, by which its
  * people run if it's to be blown up. Built up `high` units where there's no high ground to be had, on a reef, a shoal or a mole's head, it's raised ground to the rules as a bluff is (`rise`); on the ground (0),
  * it's nothing to them. `x`, `y` is the battery's middle and `c`, `s` the way it faces; `of` the ramp of its stone; `gate` the side its way out is on, 'back', 'right' or 'left'; and `way` the points that leads by, the first
- * `built` of them along a causeway.
+ * `built` of them along a causeway. `sheer`: it's part of a quay or a mole (Gibraltar's), its walls rising clean from the water or the paving with no boulders about them, and its yard paved as that is.
  */
 export class Plinth {
   #edges;
@@ -161,8 +224,8 @@ export class Plinth {
   /** Where a point lies on its way out, or null: `d`, how far within its edge, `along` it, `h`, how high it is there, and whether it's the ramp. */
   onWay(x, y) {
     if (!this.high || !inBox(this.near, x, y)) return null;
-    const F = RAISED.fort, G = this.side, [u, v] = this.local(x, y), a = (u - G.u) * G.du + (v - G.v) * G.dv, b = Math.abs((u - G.u) * G.dv - (v - G.v) * G.du), r = Math.min(a, this.ramp - a + 0.01, F.path - b);
-    if (r > -1.5 && a > 0 && a <= this.ramp) return { d: F.path - b, along: a, h: this.high + (F.low - this.high) * (a / this.ramp), ramp: true };
+    const F = RAISED.fort, G = this.side, [u, v] = this.local(x, y), a = (u - G.u) * G.du + (v - G.v) * G.dv, b = Math.abs((u - G.u) * G.dv - (v - G.v) * G.du), r = Math.min(a, this.ramp - a + 0.01, F.path - b); // (it begins right at the gate, with no crack between them to stop a man)
+    if (r > -1.5 && a > -0.01 && a <= this.ramp) return { d: F.path - b, along: a, h: this.high + (F.low - this.high) * (a / this.ramp), ramp: true };
     if (!this.causeway) return null;
     let d = -Infinity, along = 0, run = 0;
     for (let k = 0; k < this.causeway.length - 1; k++) {
@@ -197,6 +260,7 @@ export class Plinth {
   under(x, y) {
     if (!inBox(this.near, x, y)) return -Infinity;
     const { d, wide } = this.face(x, y), w = this.onWay(x, y);
+    if (this.recipe.sheer) return Math.max(d + wide - 0.5, w ? w.d : -Infinity); // (nothing's tipped about one that's all of a piece with a quay)
     return Math.max(this.high ? d + wide + RUBBLE : d + 1, w ? w.d + 1.6 : -Infinity);
   }
 
@@ -210,7 +274,7 @@ export class Plinth {
 }
 
 /** A bluff's edge: a curve through the points of its `rim`, broken into short pieces, each point with the way out from it (`nx`, `ny`), how high it stands (`h`) and how far along it is (`s`). */
-function edgeOf(rim, seed) {
+function edgeOf(rim, seed, broken = 1) {
   const pts = [], at = (k) => rim[Math.max(0, Math.min(rim.length - 1, k))];
   for (let k = 0; k < rim.length - 1; k++) {
     const [a, b, c, d] = [at(k - 1), at(k), at(k + 1), at(k + 2)], n = Math.max(1, Math.round(Math.sqrt((c[0] - b[0]) ** 2 + (c[1] - b[1]) ** 2) / 1.6));
@@ -221,7 +285,7 @@ function edgeOf(rim, seed) {
   let s = 0;
   const smooth = normals(pts, 2), run = pts.map((p, k) => (s += k ? Math.sqrt((p[0] - pts[k - 1][0]) ** 2 + (p[1] - pts[k - 1][1]) ** 2) : 0));
   const rough = pts.map(([x, y, h], k) => {
-    const high = Math.max(0, h), o = (wave(run[k] / 8, seed) * 2.8 + wave(run[k] / 3, seed + 1) * 1.1) * Math.min(1, high / RAISED.step);
+    const high = Math.max(0, h), o = (wave(run[k] / 8, seed) * 2.8 + wave(run[k] / 3, seed + 1) * 1.1) * broken * Math.min(1, high / RAISED.step);
     return [x + smooth[k][0] * o, y + smooth[k][1] * o, high];
   });
   const out = normals(rough, 3);

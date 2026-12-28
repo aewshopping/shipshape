@@ -1,5 +1,5 @@
-// Proves a port's town is sound (js/barbary.js, js/townArt.js): that wherever something stands, something is painted, so no sea shows behind a wall; that its colours fit a byte a pixel; that nothing of it but a boulder's edge
-// stands in the water; that its roads are on dry land from its gates; and that its people have somewhere to go (GUIDES/port-types.md). About ten seconds.
+// Proves a port's town is sound (js/barbary.js or js/knights.js, js/townArt.js): that wherever something stands, something is painted, so no sea shows behind a wall; that its colours fit a byte a pixel; that nothing of it but a boulder's edge
+// stands in the water (or the very edge of a quay that rises sheer from it); that its roads are on dry land from its gates; and that its people have somewhere to go (GUIDES/port-types.md). About ten seconds.
 //
 //   node lab/town-check.mjs [port]
 import { byStairs } from '../js/town.js';
@@ -22,7 +22,7 @@ for (const { from, squares: row } of parts) for (let j = from; j < Math.min(H, f
   if (!stands.m) continue;
   const n = row[Math.floor(i / side)]?.[(j - from) * side + (i % side)] ?? 0;
   if (n < 2) { bare++; first ??= [i, j]; }
-  if (stands.m !== 'rock' && ch.at(x, y) < 0 && !plan.stairs.some((s) => byStairs(s, x, y).out > 0 && Math.hypot(x - s.x, y - s.y) < 6)) { wet++; at ??= [x.toFixed(0), y.toFixed(0), stands.m]; }
+  if (stands.m !== 'rock' && ch.at(x, y) < 0 && !(plan.sheer && survey.town.under(x, y) < 1.2) && !plan.stairs.some((s) => byStairs(s, x, y).out > 0 && Math.hypot(x - s.x, y - s.y) < 6)) { wet++; at ??= [x.toFixed(0), y.toFixed(0), stands.m]; }
 }
 console.log(`\n${name}'s town: ${colours} colours, ${squares.length} squares of ${Math.ceil(H / side) * cols}, ${((squares.length * side * side) / 1048576).toFixed(1)} MB; ${took.toFixed(1)} s to paint with one hand`);
 say(!bare, 'nothing shows through it', `${bare} pixels show what's behind, the first at ${first}`);
@@ -35,12 +35,12 @@ say(!far.length, 'a road or a quay leads from every gate', `${far.length} of its
 // Each battery's people have a way out on foot, over dry ground and through nobody's wall, to somewhere the blast won't reach as it's blown up.
 const shut = survey.works.flatMap((w, n) => {
   const steps = w.out.flatMap(([x, y], k) => { if (!k) return []; const [a, b] = w.out[k - 1], l = Math.hypot(x - a, y - b); return Array.from({ length: Math.ceil(l) }, (_, i) => [a + ((x - a) * i) / l, b + ((y - b) * i) / l]); }), [ex, ey] = w.out.at(-1);
-  const bad = steps.find(([x, y]) => ch.at(x, y) < 0.012 || (!w.rise(x, y) && town.standing(x, y).h > 3)), away = Math.hypot(ex - w.x, ey - w.y);
+  const bad = steps.find(([x, y]) => ch.at(x, y) < 0.012 || (!w.rise(x, y) && (town.standing(x, y).h > 3 || survey.town.housed(x, y)))), away = Math.hypot(ex - w.x, ey - w.y);
   return bad ? [`${n + 1}: blocked at ${bad.map(Math.round)}`] : away < 48 ? [`${n + 1}: only ${away.toFixed(0)} units off`] : [];
 });
 say(!shut.length, 'every battery has a way out on foot', `the ways out of its batteries: ${shut.join('; ')}`);
 const ways = [0, 0, 0, 0, 0];
 for (const { walk } of parts) for (const w of walk) ways[w]++;
-say(ways.slice(1).every((n) => n > 30), 'its lanes, doors, quay and yard can all be walked', `squares to walk, of lane, door, quay and yard: ${ways.slice(1)}`);
+say(ways.slice(1).every((n, k) => n > 30 || (k === 3 && !plan.castle)), `its lanes, doors${plan.castle ? ', quay and yard' : ' and quays'} can all be walked`, `squares to walk, of lane, door, quay and yard: ${ways.slice(1)}`);
 console.log(wrong.length ? '\nSomething is amiss.' : '\nAll sound.');
 process.exit(wrong.length ? 1 : 0);

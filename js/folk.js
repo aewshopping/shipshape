@@ -6,7 +6,7 @@
 // What's theirs beyond a beast's (`BEASTS`):
 //
 //   mid       the column of the picture their body stands on
-//   sheds     the letters of what they drop as they run, and `drop` how it lies where it fell
+//   sheds     the letters of what they drop as they run, and `drop` how it lies where it fell; `empty`, how they stand without it, if not only as they were
 //   by        whose flock they mind, if there's one about: they begin beside it
 //   keeps     they keep to the one spot, where their `prop` stands: a towel (`flat`), or a sandcastle, `aside` pixels off
 //   about     how long they run about the sand in a fright, seconds, before they pluck up the courage to go back

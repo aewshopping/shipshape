@@ -79,6 +79,8 @@ export const MAPS = {
   desert: { figure: 4, coast: SIDES_OF_MAP.south, shore: 2, clime: 1 },
   deep: { figure: 5, shoals: 0 },
   tripoli: { figure: 6, port: 'tripoli', coast: SIDES_OF_MAP.south, shoals: 0, clime: 1 },
+  malta: { figure: 7, port: 'malta', coast: SIDES_OF_MAP.south, shoals: 0, clime: 2, green: 1 },
+  gibraltar: { figure: 8, port: 'gibraltar', coast: SIDES_OF_MAP.east, shoals: 0, clime: 2, green: 1 },
 };
 
 /** The map a name stands for now. */

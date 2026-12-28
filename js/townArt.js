@@ -1,20 +1,58 @@
-// Paints a port's town (its plan in ports.js, and what stands on it house by house in `barbary.js`): the light, the tilt, the shadows, the courses of the stone, and where its people may walk. It's kept not as a picture but as
+// Paints a port's town (its plan in ports.js, and what stands on it house by house in `barbary.js`, `knights.js` for Malta's or `garrison.js` for Gibraltar's): the light, the tilt, the shadows, the courses of the stone, and where its people may walk. It's kept not as a picture but as
 // the number of each pixel's colour, a byte apiece, in squares with the empty ones left out (about 2 MB for Tripoli, against 32), and read out into the land's own tiles as they're painted (land.js). The numbers say
 // nothing of the light, so one painting does for day and night. It takes some seconds, so it's done by a hand below (`townWorker.js`), or here between frames where there's none to be had.
 // `node lab/town-check.mjs` proves it sound.
 
-import { townOf, OF } from './barbary.js';
+import { OF, townOf as barbary } from './barbary.js';
+import { townOf as garrison } from './garrison.js';
+import { townOf as maltese } from './knights.js';
+import { townOf as outworks } from './outworks.js';
 import { ART_UNIT as U, freshContext, hash } from './pixels.js';
 import { RAMPS, SHADE, paletteEpoch } from './palette.js';
 import { inBox } from './util.js';
+
+/** What stands in a town, by the `style` of its plan: the Barbary Coast's, unless it says. */
+const townOf = (plan) => ({ maltese, garrison, outworks }[plan.style] ?? barbary)(plan);
 
 const ISO = 0.35, CAST = 0.45, SX = -0.6, SY = -0.8; // as land.js has them
 const CLOTHS = ['red', 'blue', 'tan', 'gold', 'green'];
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const SQUARE = 128;             // pixels a side of the squares it's kept in, and rows it's painted at a time
+const STRIDE = 16;              // ...and pixels of a row looked over at a time for the open ground about it: fewer than the least square that's marked open has
 const CAST_ON = 1;              // the number of a pixel where nothing stands but a shadow falls
+/** How far up an arch reaches, `u` units from the middle of it: `half` its breadth, springing `foot` rows up and rising `rise` more. Below nothing beyond its side. */
+const arch = (u, half, foot, rise) => (Math.abs(u) < half ? foot + rise * Math.sqrt(1 - (u / half) ** 2) : -1);
+/**
+ * What a gate shows on the front and back of it, by the look of it, at `u` units from its middle and `f` rows up from its foot: a ramp and a tone, or null for plain wall. The arch must end well below the roof, with stone
+ * enough over it to carry what's there, or the gate looks as if its top had been sawn off.
+ */
+const GATEWAYS = {
+  // Tripoli's: a round arch of red and pale stones by turns, a pale course over it, and the battlements above.
+  gate(u, f, ramp, base) {
+    if (f < arch(u, 1.15, 5, 3.4)) return ['ink', f < 3 ? 1 : 0];
+    if (f < arch(u, 1.7, 5.4, 5)) return Math.floor(f < 6 ? f / 2 : Math.atan2(f - 5, u * 5.5) * 2.6 + 9) % 2 ? ['stone', 4] : [ramp, 5];
+    return f === 11 || f === 12 ? [ramp, base + 1.2] : null;
+  },
+  // Malta's: a great arch in a frame of pale stone between flat pillars, a cornice right across, and over it a pediment, where the knights' arms hang (`ARMS` in knights.js).
+  portal(u, f, ramp, base) {
+    const a = Math.abs(u);
+    if (f < arch(u, 1.45, 6, 3.8)) return ['ink', f < 3 ? 1 : 0];
+    if (f < arch(u, 2.1, 6.4, 5.8)) return [ramp, base + (f > 11 && a < 0.4 ? 2 : 1.2)];
+    if (f === 13 || f === 14) return [ramp, base + 1.5];
+    return f < 13 && ((a > 2.7 && a < 3.4) || (a > 4.5 && a < 5.2)) ? [ramp, base + 0.9] : null;
+  },
+  // Gibraltar's: a low round arch of squared stones, a plain course over it, and the king's arms carved on the stone in the middle of the parapet.
+  sallyport(u, f, ramp, base) {
+    const a = Math.abs(u);
+    if (f < arch(u, 1.3, 4, 3.2)) return ['ink', f < 3 ? 1 : 0];
+    if (f < arch(u, 2.3, 4.6, 5)) return [ramp, base + (Math.floor(f < 5 ? f / 2 : Math.atan2(f - 4, u * 5.5) * 2.4 + 9) % 2 ? 1.4 : 0.5)];
+    if (f === 11) return [ramp, base + 1.4];
+    return a < 0.9 && f > 12 && f < 17 ? (a < 0.5 && f > 12 && f < 16 ? ['gold', 1] : [ramp, base + 1.6]) : null;
+  },
+};
 const UP = 56, DOWN = 48;       // rows to the north whose shadows may reach a row, and to the south whose roofs may
-const HANDS = 4;                // hands at most set to painting it
+const BIT = 32;                 // pixels a side of the pieces it's asked in whether there's anything there at all
+const HANDS = 4;                // hands at most set to painting it (and half as many to a fortress's outworks, where there's little to paint)
 const WASH = [10, 26, 52, 92];  // what a shadow is on open water: a wash of this over it, as near as may be to what `SHADE` makes of it
 /** Where its people may walk (`walk`), a square of `CELL` pixels of art at a time: nowhere a roof or an awning hides the ground, so nobody need be drawn behind one. */
 export const CELL = 2, [LANE, DOOR, QUAY, YARD] = [1, 2, 3, 4];
@@ -26,6 +64,23 @@ const ROUND = new Set(['dome', 'tiles', 'shed', 'sacks', 'leaves', 'rock', 'hedg
 const BARE = { h: 0, m: null };
 /** Whether a point is a fort's, or right by its foot, where the town keeps off, all but the castle's own walls (`keeps`), and the quay its ramp comes down to. */
 const kept = (clear, keeps, x, y) => clear.some((p) => (p.causeway ? p.under(x, y) > -0.8 : p.rise(x, y) || p.skirts(x, y))) && !keeps(x, y);
+/** The same where a harbour is built quays all round (`sheer`): the paving runs right up to the foot of a fort, and so does any wall that runs into it, but nobody leaves goods against it. */
+const FORT_CAST = 3.4; // units the shadow of a fort's walls reaches across the paving they stand on
+const SLAB = { h: 1.7, m: 'quay', tone: 3 };
+const paved = (clear, p, x, y) => {
+  if (clear.some((f) => f.under(x, y) > 0.7)) return BARE;
+  if (p.m === 'wall') return p;
+  const q = p.m === 'quay' && p.h < 2 ? p : SLAB;
+  // (A fort's walls throw their shadow on it. They're no part of the town's own picture, so they're asked here.)
+  for (let t = 0.4; t < FORT_CAST; t += 0.5) if (clear.some((f) => f.holds(x + SX * t, y + SY * t))) return { ...q, dim: true };
+  return q;
+};
+
+/** How far each step toward the sun takes a shadow across the picture, and up it. */
+const SUNWARD = Array.from({ length: UP }, (_, t) => [Math.round(SX * t), Math.round(SY * t)]);
+
+/** What stands at a point, the forts let be. (Most points have nothing there at all, so that's asked first.) */
+const clearOf = (standing, clear, keeps, sheer) => (x, y) => { const p = standing(x, y); return !p.m || !kept(clear, keeps, x, y) ? p : sheer ? paved(clear, p, x, y) : BARE; };
 
 /** Where a town's picture lies in its land's frame (`x`, `y`, its corner), on whole pixels of art, and its size in them (`W`, `H`). */
 export function frameOf(box) {
@@ -38,8 +93,8 @@ export function frameOf(box) {
  * strip to `done({ from, squares, walk, table })`: the squares of it, null where one's empty, and `table`, the colour each number stands for from 2 up, `[ramp, tone, dim]`, as far as it's got.
  */
 export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
-  const { standing, planted, style, box, keeps } = townOf(plan), { x: X0, y: Y0, W, H } = frameOf(box), WIDE = Math.ceil(W / CELL);
-  const at = (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), trees = planted(X0, Y0, W / U, H / U, ISO);
+  const { standing, open, planted, style, box, keeps } = townOf(plan), { x: X0, y: Y0, W, H } = frameOf(box), WIDE = Math.ceil(W / CELL);
+  const at = clearOf(standing, clear, keeps, plan.sheer), trees = planted(X0, Y0, W / U, H / U, ISO);
   const table = [], codes = new Map();
   const codeOf = (ramp, tone, dim) => {
     const key = `${ramp}${tone}${dim ? '-' : ''}`;
@@ -48,7 +103,7 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
     return c;
   };
   /** A tree's leaves, hiding what's behind and shading what's under. */
-  const under = (i, j) => trees.some((t) => Math.abs(t.i - i) < 9 && j < t.j + 3 && j > t.j - 34);
+  const under = (i, j) => trees.some((t) => Math.abs(t.i - i) < (t.wide ? t.wide + 3 : 9) && j < t.j + 3 && j > t.j - (t.wide ? t.high + 4 : 34));
 
   /** What the ground is to walk on at a pixel of the picture: nothing (0) where something hides it, or there's no room to stand. */
   function footing(i, j, row) {
@@ -65,13 +120,15 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
   /** One strip of the picture, rows `a` to `b`, a pixel to a byte: the number of its colour (`codeOf`), `CAST_ON` where only the shadow of something lies, or 0. `row(j)` gives a row of what stands there. */
   function* strip(a, b, row) {
     const im = new Uint8Array(W * (b - a));
-    const tops = []; // (how high it stands, row by row, for all the rows a shadow may come from, and the highest of them all)
-    let top = 0;
-    for (let j = Math.max(0, a - UP); j < b + DOWN; j++) { tops[j] = row(j).cast; for (const h of tops[j]) if (h > top) top = h; }
+    const tops = []; // (how high it stands, row by row, for all the rows a shadow may come from; and the highest of it in each piece `BIT` pixels a side, and then in those any shadow on that piece may come from)
+    const from = Math.max(0, a - UP), across = Math.ceil(W / BIT), peaks = new Float32Array(across * Math.ceil((b + DOWN - from) / BIT));
+    for (let j = from; j < b + DOWN; j++) { const { cast, tall } = row(j), n = Math.floor((j - from) / BIT) * across; tops[j] = cast; for (let k = 0; k < across; k++) if (tall[k] > peaks[n + k]) peaks[n + k] = tall[k]; }
+    const over = peaks.map((_, n) => { let most = 0; for (let v = 0; v <= 2; v++) for (let u = 0; u <= Math.min(2, n % across); u++) most = Math.max(most, peaks[n - v * across - u] ?? 0); return most; });
+    const topAt = (i, j) => over[Math.floor((j - from) / BIT) * across + Math.floor(i / BIT)];
     const shaded = (i, j, up) => {
+      const top = topAt(i, j);
       for (let t = 1; t < UP; t++) {
-        const p = Math.round(i + SX * t), q = Math.round(j + SY * t);
-        const over = up + t / (CAST * U) + 0.15;
+        const p = i + SUNWARD[t][0], q = j + SUNWARD[t][1], over = up + t / (CAST * U) + 0.15;
         if (p < 0 || q < 0 || over > top) return false;
         if (tops[q][p] > over) return true;
       }
@@ -98,9 +155,10 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
       yield;
       const here = row(j), after = row(j + 1);
       for (let i = 0; i < W; i++) {
+        if (i % BIT === 0 && !here.full[i / BIT] && !topAt(i, j)) { i += BIT - 1; continue; } // (nothing in all that piece of the row, nor any shadow on it)
         const p = here.at[i];
         if (!p.m) {
-          if (j < b && !im[(j - a) * W + i] && !clear.some((p) => p.rise(X0 + i / U, Y0 + j / U)) && shaded(i, j, 0)) im[(j - a) * W + i] = CAST_ON;
+          if (j < b && !im[(j - a) * W + i] && shaded(i, j, 0) && !clear.some((p) => p.rise(X0 + i / U, Y0 + j / U))) im[(j - a) * W + i] = CAST_ON;
           continue;
         }
         const up = Math.round(p.h * ISO * U), ramp = p.r ?? (p.m === 'awning' ? (p.tone ? 'canvas' : CLOTHS[p.k]) : style.of[p.m] ?? OF[p.m]);
@@ -109,18 +167,46 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
         // What's round is lit by how it leans to the sun; the flat keeps the tone it was given, but for grit underfoot.
         if (round) tone += sunOn(i, j) * (p.slope ? 1.6 : 2.6);
         else if (p.m === 'lane' || p.m === 'soil') tone += hash(i, j, 8) > 0.95 ? -1 : 0;
-        const dim = j - up < b && shaded(i, j, p.h);
+        const dim = j - up < b && (p.dim || shaded(i, j, p.h));
         put(i, j - up, ramp, tone, dim);
         // Its face to the south, down to whatever stands before it: the paler the more it looks to the west, and darkest at its foot.
         const low = Math.round(after.high[i] * ISO * U), tall = up - low;
         if (tall < 1) continue;
         const bent = round && tall < 7, side = tall > 3 && !bent ? looks(i, j, (p.h + after.high[i]) / 2) : 0, base = p.m === 'awning' ? 1 : bent ? tone - (p.slope ? 0 : 0.3) : Math.min(p.tone, 4.4) - 1.2 - side * 0.9;
         for (let t = 1; t <= tall; t++) {
-          let r = ramp, k = base - (t === tall && tall > 4 && after.at[i].m ? 0.7 : 0);
+          let r = p.face ?? ramp, k = base - (t === tall && tall > 4 && after.at[i].m ? 0.7 : 0);
           const f = tall - t; // rows above its foot
-          if (p.look === 'gate' && Math.abs(p.u) < 1.5 && f < 22 - Math.abs(p.u) * Math.abs(p.u) * 4) { r = Math.abs(p.u) > 1.1 ? 'wood' : 'ink'; k = Math.abs(p.u) > 1.1 ? 1 : f < 4 ? 1 : 0; } else if (p.look === 'house' && tall > 6) {
+          if (p.look === 'galleries' && tall > 5) {
+            // A Maltese front: a cornice, tall dark windows in rows, here and there the closed wooden balcony on the first floor in its painter's colour, and a door in the street.
+            const at = i + Math.abs(p.k) * 5, c = ((at % 7) + 7) % 7, n = Math.floor(at / 7), out = c < 5 && t > 5 && t < 11 && tall > 11 && hash(n, p.k, 6) < 0.24;
+            if (t === 2) k -= 0.8; else if (out) { r = ['fern', 'fern', 'red', 'blue', 'wood', 'fern'][Math.abs(p.k) % 6]; k = t === 6 ? 3 : t === 10 ? 0 : c % 2 && t < 9 ? 0 : 1; } else if ((c === 1 || c === 2) && ((t > 3 && t < 7) || (t > 8 && t < 12 && f > 1)) && hash(n, p.k, 7) < 0.85) { r = c === 1 ? 'ink' : 'wood'; k = c === 1 ? 1 : 0; } else if (c > 3 && c < 6 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.35) { r = 'wood'; k = c === 4 ? 1 : 0; }
+            if (c < 5 && t > 1 && t < 6 && hash(n, p.k, 6) < 0.5) { r = ['fern', 'fern', 'red', 'blue', 'wood'][Math.abs(p.k) % 5]; k = t === 2 ? 3 : t === 5 ? 0 : c % 2 ? 1 : 2; } else if (c > 6 && c < 9 && t > 2 && t < 6 && hash(n, p.k, 7) < 0.7) { r = 'ink'; k = 1; } else if (c > 8 && c < 12 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.4) { r = f === 3 ? ramp : 'wood'; k = f === 3 ? base + 1 : c === 9 ? 1 : 0; }
+          } else if (p.look === 'sashes' && tall > 5) {
+            // A rendered front: a pale course under the eaves, rows of sash windows each between its green shutters, and a door in the street with a pale surround.
+            const at = i + Math.abs(p.k) * 5, c = ((at % 9) + 9) % 9, n = Math.floor(at / 9), lit = (t > 2 && t < 6) || (t > 7 && t < 11 && f > 1);
+            if (t === 1) k += 0.9; else if (c > 2 && c < 5 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.5) { r = f === 3 ? 'white' : 'wood'; k = f === 3 ? 4 : c === 3 ? 1 : 0; } else if (lit && c > 1 && c < 6 && hash(n, p.k, 7) < 0.9) { r = c === 2 || c === 5 ? 'fern' : 'ink'; k = c === 2 || c === 5 ? 3 : t % 5 === 3 ? 0 : 1; }
+          } else if (p.look === 'gallery' && tall > 8) {
+            // A barrack: a gallery to every floor, dark behind pale posts and a rail.
+            const row = t % 5; if (t < 2) k += 0.8; else if (row && i % 7) { r = row === 4 ? 'fern' : 'ink'; k = row === 4 ? 2 : 1; } else k += 0.5;
+          } else if (p.look === 'clock' && tall > 12) {
+            // The church's tower: the white face of its clock, a pair of round-headed openings for the bells over it, and courses.
+            const c = Math.round(p.u * 5.5), a = Math.abs(c), o = Math.hypot(c, t - 14);
+            if (t === 1 || t === 10 || t === 18) k += 0.9; else if (t > 2 && t < 9 && a > 1 && a < 6 && !(t === 3 && (a === 2 || a === 5))) { r = 'ink'; k = t < 5 ? 0 : 1; } else if (o < 3) { r = c === 0 && t < 15 && t > 11 ? 'ink' : 'white'; k = r === 'ink' ? 0 : 5; }
+          } else if (p.look === 'keep' && tall > 12) {
+            // The Moors' keep: rammed earth in broad bands, a few slits, and the scars of shot.
+            const n = Math.floor(t / 6), h = hash(Math.floor(i / 5), n, 45); if (t % 6 === 0) k -= 0.5; if (h < 0.16) k += h < 0.08 ? -0.9 : 0.7; if (i % 17 === 5 && t % 14 > 7 && t % 14 < 12) { r = 'ink'; k = 1; }
+          } else if (GATEWAYS[p.look] && tall > 11) { [r, k] = GATEWAYS[p.look](p.u, f, ramp, base) ?? [r, k]; } else if (p.look === 'house' && tall > 6) {
             const c = (i + Math.abs(p.k) * 3) % 13, n = Math.floor((i + Math.abs(p.k) * 3) / 13);
             if (c < 2 && t > 2 && t < 6 && hash(n, p.k, 6) < 0.55) { r = t === 3 ? ramp : 'ink'; k = t === 3 ? base - 1 : 1; } else if (c > 5 && c < 9 && f < 5 && low === 0 && hash(n, p.k, 7) < 0.5) { r = f === 4 ? ramp : ['wood', 'blue', 'wood', 'green'][Math.abs(p.k) % 4]; k = f === 4 ? base + 1 : c === 6 ? 1 : 0; }
+          } else if (p.look === 'palazzo' && tall > 6) {
+            // Great fronts: a pale cornice and quoins, and windows in rows, each in a pale frame.
+            const c = i % 8, up = t > 3 && t < 9 ? t - 3 : t > 10 && t < 16 && f > 0 ? t - 10 : 0;
+            if (t < 3) { r = ramp; k = t === 1 ? base + 0.8 : base; } else if (up && c > 1 && c < 6) { r = c > 2 && c < 5 && up > 1 ? 'ink' : ramp; k = r === 'ink' ? (up === 2 ? 0 : 1) : base + 1; }
+          } else if (p.look === 'belfry' && tall > 10) {
+            // A bell tower: a tall round-headed opening near the top, and a string course under it.
+            const c = i % 9; if (t > 3 && t < 13 && c > 2 && c < 7 && !(t === 4 && (c === 3 || c === 6))) { r = 'ink'; k = t < 6 ? 0 : 1; } else if (t === 15 || t === 2) k += 0.9;
+          } else if (p.look === 'front' && tall > 8) {
+            const c = i % 11; if (t === 5 || t === 1) k += 0.9; else if (c > 3 && c < 8 && f < 8 && !(f === 7 && (c === 4 || c === 7))) { r = 'wood'; k = c === 5 ? 1 : 0; } else if (c === 0) k += 0.6;
           } else if (p.look === 'windows' && t > 3 && t < 9 && i % 8 < 3) { r = t === 4 && i % 8 !== 1 ? ramp : i % 8 === 0 ? 'blue' : 'ink'; k = r === ramp ? base : r === 'blue' ? 1 : 0; } else if (p.look === 'arches' && t > 2 && i % 6 > 0 && !(t < 5 && (i % 6 === 1 || i % 6 === 5)) && t < 11) { r = ramp; k = Math.min(1, base - 2); } else if (p.look === 'doors' && f < 6 && low < 4 && tall > 6 && i % 12 < 4 && !(f === 5 && (i % 12 === 0 || i % 12 === 3))) { r = 'wood'; k = i % 12 === 1 ? 1 : 0; } else if (p.look === 'slits' && i % 4 === 0 && t % 8 > 4) { r = 'ink'; k = 1; } else if ((p.m === 'wall' || p.m === 'castle' || p.m === 'quay') && tall > 3) {
             // Courses of stone, picked out here and there and no more; a band under the walk; and loops to fire through.
             const n = Math.floor(t / 4), c = Math.floor((i + (n % 2) * 5) / 10);
@@ -131,19 +217,32 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
       }
       for (; next >= 0 && next < trees.length && trees[next].j <= j; next++) for (const [x, y, r, k] of trees[next].px) put(trees[next].i + x, trees[next].j - trees[next].up + y, r, k, false);
     }
-    const walk = new Uint8Array(WIDE * Math.ceil((b - a) / CELL));
-    for (let j = a; j < b; j += CELL) for (let i = 0; i < W; i += CELL) walk[((j - a) / CELL) * WIDE + i / CELL] = footing(i, j, row);
+    const walk = new Uint8Array(plan.style === 'outworks' ? 0 : WIDE * Math.ceil((b - a) / CELL)); // (nobody walks about a fortress's outworks)
+    if (walk.length) for (let j = a; j < b; j += CELL) for (let i = 0; i < W; i += CELL) walk[((j - a) / CELL) * WIDE + i / CELL] = footing(i, j, row);
     return { im, walk };
   }
 
   const rows = new Map();
+  let blank = null;
   const row = (j) => {
     let r = rows.get(j);
     if (!r) {
-      r = { at: new Array(W), high: new Float32Array(W) };
-      for (let i = 0; i < W; i++) r.high[i] = (r.at[i] = at(X0 + (i + 0.5) / U, Y0 + (j + 0.5) / U)).h;
-      r.cast = r.high.slice(); // (and the trees as they shade the ground: a head on a stem)
-      for (const t of trees) if (Math.abs(t.j - j) <= t.r) { const w = Math.round(Math.sqrt(t.r * t.r - (t.j - j) ** 2)); for (let i = Math.max(0, t.i - w); i <= Math.min(W - 1, t.i + w); i++) r.cast[i] = Math.max(r.cast[i], t.h + t.tall); }
+      // (`full`, whether there's anything in each piece of it `BIT` long, and `tall`, the most any of it stands.)
+      const many = Math.ceil(W / BIT), y = Y0 + (j + 0.5) / U;
+      // (A row with nothing on it at all is the same as any other: there are a good many of them among a fortress's outworks.)
+      let any = trees.some((t) => Math.abs(t.j - j) < UP);
+      for (let i = 0; i < W && !any; i += STRIDE) any = !open(X0 + (i + 0.5) / U, y) || !open(X0 + (i + 0.5 + STRIDE) / U, y);
+      if (!any) { blank ??= { at: new Array(W).fill(BARE), high: new Float32Array(W), full: new Uint8Array(many), tall: new Float32Array(many), cast: new Float32Array(W) }; rows.set(j, blank); return blank; }
+      r = { at: new Array(W).fill(BARE), high: new Float32Array(W), full: new Uint8Array(many), tall: new Float32Array(many) };
+      for (let i = 0; i < W; i++) {
+        const x = X0 + (i + 0.5) / U;
+        if (i % STRIDE === 0 && i + STRIDE <= W && open(x, y) && open(x + STRIDE / U, y)) { i += STRIDE - 1; continue; }
+        const p = at(x, y);
+        if (p.m) { r.at[i] = p; r.high[i] = p.h; r.full[Math.floor(i / BIT)] = 1; }
+      }
+      r.cast = r.high.slice(); // (and the trees as they shade the ground: a head on a stem; and the goods on the quays, `wide`, square to the ground)
+      for (const t of trees) if (t.wide ? j <= t.j && j > t.j - t.deep : Math.abs(t.j - j) <= t.r) { const w = t.wide ? 0 : Math.round(Math.sqrt(t.r * t.r - (t.j - j) ** 2)), [from, to] = t.wide ? [t.from, t.to] : [-w, w]; for (let i = Math.max(0, t.i + from); i <= Math.min(W - 1, t.i + to); i++) r.cast[i] = Math.max(r.cast[i], t.h + t.tall); }
+      for (let i = 0; i < W; i++) { const k = Math.floor(i / BIT); if (r.cast[i] > r.tall[k]) r.tall[k] = r.cast[i]; }
       rows.set(j, r);
     }
     return r;
@@ -168,9 +267,9 @@ export class TownPicture {
 
   constructor(plan, clear) {
     const { standing, lamps, box, keeps } = townOf(plan);
-    Object.assign(this, { plan, clear, lamps, standing: (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), ...frameOf(box) });
+    Object.assign(this, { plan, clear, lamps, standing: clearOf(standing, clear, keeps, plan.sheer), ...frameOf(box) });
     Object.assign(this, { cols: Math.ceil(this.W / SQUARE), wide: Math.ceil(this.W / CELL), deep: Math.ceil(this.H / CELL), rows: Math.ceil(this.H / SQUARE), squares: [], table: [] });
-    this.walk = new Uint8Array(this.wide * this.deep);
+    this.walk = new Uint8Array(plan.style === 'outworks' ? 0 : this.wide * this.deep);
     this.box = { x0: this.x, y0: this.y, x1: this.x + this.W / U, y1: this.y + this.H / U };
     this.strips = new Uint8Array(this.rows); // (which of its strips are painted)
     this.#numbers = new Map();
@@ -190,14 +289,15 @@ export class TownPicture {
     });
     const at = from / SQUARE;
     squares.forEach((s, i) => { if (s) for (let k = 0; k < s.length; k++) s[k] = ours[s[k]]; this.squares[at * this.cols + i] = s; });
-    this.walk.set(walk, (from / CELL) * this.wide);
+    if (walk.length) this.walk.set(walk, (from / CELL) * this.wide);
     this.#ink = null;
     this.strips[at] = 1;
   }
 
   /** Have it painted, a strip at a time: by a few hands below, each a share of it, or here, `pace` letting a frame in now and then. Resolves once it's all done, or given up. */
   async paint(pace) {
-    const { plan, clear, rows } = this, many = Math.max(1, Math.min(HANDS, (navigator.hardwareConcurrency || 2) - 1));
+    if (this.stopped) return;
+    const { plan, clear, rows } = this, many = Math.max(1, Math.min(plan.style === 'outworks' ? HANDS / 2 : HANDS, (navigator.hardwareConcurrency || 2) - 1));
     try {
       await Promise.all(Array.from({ length: many }, (_, n) => new Promise((go, no) => {
         const hand = new Worker(new URL('./townWorker.js', import.meta.url), { type: 'module' }), strips = [n, n + 1].map((k) => Math.round((k * rows) / many));

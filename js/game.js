@@ -115,6 +115,9 @@ const KNOB_IN = 22;
 const KNOB_RUN = 72;
 const KNOB_GRIP = 26;
 
+/** On the chart, how near a ship's small mark a tap must fall to choose her (CSS pixels). */
+const CHART_TAP = 18;
+
 /** What sort of ship she is: her hull's name (a frigate, if she was built with none of her own). */
 const classOf = (ship) => ship.stats.hull?.name ?? HULLS.frigate.name;
 
@@ -307,7 +310,7 @@ export class Game {
 
     this.input = new PlanInput(canvas, {
       enabled: () => !this.curtain && !this.picking && !this.sheetOf
-        && (this.phase === 'deploy' || (this.phase === 'planning' && !this.rig.charting && !!this.#helmFor(this.planner))), // (on the chart no course can be plotted: her ring's too small to take hold of)
+        && (this.phase === 'deploy' || (this.phase === 'planning' && !!this.#helmFor(this.planner))),
       pick: (x, y) => this.#pick(x, y),
       grab: (x, y, world) => this.#grab(x, y, world),
       tap: (x, y) => this.#tapShip(x, y),
@@ -580,7 +583,9 @@ export class Game {
     const kept = this.ships.filter((s) => !s.sinking && !s.exploded && !s.fort
       && (s.escaped ? s.team === 'player' : won && (s.side === 'player' || (s.struck && s.origin === 'enemy' && !s.captured))));
     const his = kept.map((s) => s.board), gone = this.ships.filter((s) => s.escaped && !kept.includes(s)).map((s) => s.board);
-    const men = this.ships.filter((s) => !s.fort).flatMap(({ board }) => board.crew.filter((c) => {
+    // (A battery's own people are no part of his company; a sailor put into one off a ship still is, `c.ship`.)
+    const men = this.ships.flatMap(({ board, fort }) => board.crew.filter((c) => {
+      if (fort && !c.ship) return false;
       const deck = c.aboard ?? board;
       return c.alive && c.team === 'player' && (won ? !gone.includes(deck) : his.includes(deck) && !c.raft && !c.prisoner);
     })).map(({ name, captain, admiral, battles, wounds }) => ({ name, captain: !!captain, admiral: !!admiral, battles, wounds }));
@@ -1917,10 +1922,10 @@ export class Game {
     for (const s of this.ships) {
       if (this.views[this.ships.indexOf(s)]?.gone || this.#unseen(s)) continue;
       const d = Math.hypot(s.x - w.x, s.y - w.y);
-      if (d < (s.fort ? s.plan.radius : 19) && d < best) { best = d; hit = s; }
+      if (d < Math.max(s.fort ? s.plan.radius : 19, this.rig.charting ? CHART_TAP * this.rig.worldPerPixel() : 0) && d < best) { best = d; hit = s; }
     }
-    // Over the open sea near a ghost of one of his own ships: that ship.
-    if (!hit && this.phase === 'planning') {
+    // Over the open sea near a ghost of one of his own ships: that ship. (On the chart only the ghost of the ship in hand is shown.)
+    if (!hit && this.phase === 'planning' && !this.rig.charting) {
       for (const [s, o] of this.overlays) {
         if (!o.visible || !o.endPose || s.team !== this.planTeam) continue;
         const d = Math.hypot(o.endPose.x - w.x, o.endPose.y - w.y);
@@ -2352,7 +2357,7 @@ export class Game {
    */
   #grab(px, py, world) {
     if (this.phase === 'deploy') return this.#deployGrabAt(px, py, world) ?? (this.planner.posted ? null : { kind: 'sea' }); // (a port's battery stays at its post, so a drag carries the glass)
-    const wpp = this.rig.worldPerPixel();
+    if (this.rig.charting) return this.#chartGrab(px, py, world);
     // Only the ghosts of ships whose course is her captain's to plot: a fleet's flagship, a ship sailing alone.
     const ghosts = [...this.overlays].filter(([s, o]) => o.visible && o.endPose && s.alive && s.team === this.planTeam && this.#steerable(s));
     // The ship being plotted first, so her ring wins where two overlap.
@@ -2361,12 +2366,25 @@ export class Game {
     for (const [ship, o] of ghosts) {
       const e = o.endPose;
       const c = this.#project(e.x, 0, e.y);
-      const r = ship === helm ? o.handleRadius / wpp + 16 : o.handleRadius * 0.7 / wpp + 10;
+      const r = ship === helm ? o.ringOn(this.rig) + 16 : o.ringOn(this.rig) * 0.7 + 10;
       if (Math.hypot(px - c.x, py - c.y) > r) continue;
       if (world && ship !== helm) this.#take(ship);
       return { kind: 'ghost', offset: world ? { x: e.x - world.x, y: e.y - world.y } : null };
     }
     return { kind: 'sea' };
+  }
+
+  /**
+   * What's under the pointer on the chart: the ghost of the ship whose course is plotted, the only one shown there. A squadron's
+   * marks lie so close together that her ring takes in several, so a press on it that never moves is a tap, to choose one of them.
+   */
+  #chartGrab(px, py, world) {
+    const o = this.overlays.get(this.#helmFor(this.planner));
+    if (!o?.visible || !o.endPose) return { kind: 'sea' };
+    const e = o.endPose;
+    const at = this.rig.toScreen(e.x, e.y);
+    if (Math.hypot(px - at.x, py - at.y) > o.ringOn(this.rig) + 16) return { kind: 'sea' };
+    return { kind: 'ghost', taps: true, offset: world ? { x: e.x - world.x, y: e.y - world.y } : null };
   }
 
   /** Plot her course toward `p`: the ship in hand's, or her fleet's flagship's, the fleet following. */
@@ -3789,12 +3807,12 @@ export class Game {
 
     if (this.phase !== 'title') this.#updateGunUI();
     for (const o of this.overlays.values()) if (o.visible) o.update(this.time);
-    const charting = this.rig.charting; // (and then nothing's written by the ships but their marks)
-    if (this.phase === 'planning' && !this.curtain && this.overlay.visible && !this.#choosing && !charting) {
+    const charting = this.rig.charting; // (and then nothing's written by the ships but the speed of the one whose course is plotted)
+    if (this.phase === 'planning' && !this.curtain && this.overlay.visible && !this.#choosing) {
       const p = this.#helmFor(this.planner) ?? this.planner;
       const e = this.overlay.endPose;
       const c = this.#project(e.x, 0, e.y);
-      const r = this.overlay.handleRadius * 1.1 * this.rig.scale;
+      const r = this.overlay.ringOn(this.rig) * 1.1;
       this.ui.showSpeedTag(c.x, c.y + r + 6, knotsOf(p.speed), knotsOf(p.command.v1), !p.dismasted);
     } else if (this.phase === 'deploy' && !this.curtain && this.planner?.team === this.planTeam && !this.planner.fort) {
       // The way she'll start with, as her knob sets it.
@@ -3991,7 +4009,8 @@ export class Game {
         this.ringed[team] = want;
         this.ringAt[team] = want ? this.time : -Infinity;
       }
-      if (!want) continue;
+      // On the chart, where all's so small, the gold ring about the ghost of the ship in hand is enough to tell her by.
+      if (!want || (cam.charting && this.phase === 'planning' && !this.deck.isOpen && want === this.overlay.ship && this.overlay.visible)) continue;
       const fresh = Math.max(0, 1 - (this.time - this.ringAt[team]) / RING_CLOSE);
       drawShownRing(ctx, cam, want, { team, bold: this.deck.isOpen, fresh });
     }
@@ -4155,7 +4174,8 @@ export class Game {
 
   /**
    * The battle on a chart, the glass drawn back past all its art (chartView.js): the land and shallows in flat colours, the edge
-   * of the map, the zones while they deploy, the firing arcs, and a mark for each ship and boat. While he chooses a ship for an order, those he may choose.
+   * of the map, the zones while they deploy, the firing arcs, and a mark for each ship and boat; while the captains plan, the course and ghost of the ship
+   * in hand alone (or her flagship's). While he chooses a ship for an order, those he may choose.
    */
   #drawChart(ctx, cam, w, h, dt) {
     this.chartView?.drawGround(ctx, cam, w, h);
@@ -4168,6 +4188,7 @@ export class Game {
       a.foe.draw(ctx, cam);
     }
     this.#drawZones(ctx, cam);
+    if (this.phase === 'planning' && !this.curtain && !this.#choosing) this.overlay.draw(ctx, cam, this.showArcs !== 'none');
     this.#drawRings(ctx, cam);
     const seen = this.views.filter((v) => !v.gone && !v.hidden).map((v) => v.ship).filter((s) => !s.sinking);
     this.chartView?.drawShips(ctx, cam, seen, this.combat.boarding.boats);

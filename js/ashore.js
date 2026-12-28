@@ -44,7 +44,7 @@ export function footing(survey, map, box) {
     return false;
   };
   const what = (x, y) => {
-    if (map.built(x, y, 1) || map.town?.hides(x, y)) return NONE;
+    if (map.built(x, y, 1) || map.town?.hides(x, y) || map.outworks?.hides(x, y)) return NONE;
     const h = ch.at(x, y);
     if (h < -DRAUGHT.shallow * 0.9) return NONE;
     if (h < -0.008) return hidden(x, y) || onRock(map.areas, x, y, 1.5, 4) ? NONE : h < -DRAUGHT.shallow * 0.45 ? SWIM : WADE;

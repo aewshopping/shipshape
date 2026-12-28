@@ -11,12 +11,13 @@
 // course passes close enough, she comes up to it, stops there and swings to
 // the line's heading; from the next turn she follows on.
 
-import { FLEET, DEPLOY, HULLS, MAP, SHIP, TURN_TIME } from './config.js';
+import { FLEET, DEPLOY, HULLS, MAP, SHIP, TURN_TIME, arcOf, edgeGap, facingOf } from './config.js';
+import { reachOf } from './bluffs.js';
 import { MAPS } from './atlas.js';
 import { commandFromUV, commandToward, followPath, holdSpeedU, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose, windowOn } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
 import { portLand, sounding } from './chart.js';
-import { PORTS, garrisonOf, placed } from './ports.js';
+import { PORTS, bearingOf, garrisonOf, placed } from './ports.js';
 import { clamp, clamp01, lerp, streamOf, wrapAngle } from './util.js';
 
 /**
@@ -634,26 +635,29 @@ const ALONG = {
 };
 
 /**
+ * How far in from the side of the map a port is come at by (the way in being `facing`) the round shot of its batteries begins to reach, units: to
+ * the furthest out that any gun of theirs carries, within its arc and by the height it stands at. Endless with no batteries.
+ */
+function coveredFrom(forts, land, facing) {
+  const c = Math.cos(facing), s = Math.sin(facing);
+  return Math.min(...forts.map((f) => {
+    const off = Math.min(...f.board.batteries.map((side) => Math.max(0, Math.abs(wrapAngle(f.heading + facingOf(side, f.plan) - facing - Math.PI)) - arcOf(side, f.plan))));
+    return MAP.half + f.x * c + f.y * s - reachOf('round', land.rise(f.x, f.y)) * Math.max(0, Math.cos(off));
+  }));
+}
+
+/**
  * Lay out a battle for a port (`ports.js`). One side attacks it, coming in from the side of the map that lies to seaward; the other
  * (`chart.holds`, the French unless it says) holds it, and may lie anywhere in it (`open`), its batteries at their posts to begin with and its ships at anchor (`riding`), as any neutrals are. Gives the zones.
  */
 function layHarbour({ neutral, ...sides }, chart) {
   const holder = chart.holds ?? 'enemy', comer = holder === 'enemy' ? 'player' : 'enemy', attack = sides[comer];
-  const port = PORTS[MAPS[chart.map].port], land = portLand(MAPS[chart.map].port, chart.seed, chart.make), { side, off = 0, along, width } = port.enter;
-  const room = roomFor([attack]), taken = off + DEPLOY.offshore + room.depth, left = 2 * MAP.half - taken - DEPLOY.gap;
-  // He may lie anywhere along the whole of that side, and right out to its edge; he's laid to begin with where ships would come from (`usual`).
-  const deep = taken - DEPLOY.offshore, usual = new Zone(...ALONG[side](along, off + DEPLOY.offshore + room.depth / 2), room.depth, Math.max(width, room.width));
-  const zones = {
-    [comer]: Object.assign(new Zone(...ALONG[side](0, DEPLOY.offshore + deep / 2), deep, 2 * (MAP.half - DEPLOY.offshore)), { usual }),
-    [holder]: new Zone(...ALONG[side](0, taken + DEPLOY.gap + left / 2), left, 2 * MAP.half),
-  };
-  zones[holder].facing += Math.PI; // (toward whoever comes in)
-  zones[holder].open = true;
-  layDefault(attack, usual);
-  const laid = [...attack];
+  const port = PORTS[MAPS[chart.map].port], land = portLand(MAPS[chart.map].port, chart.seed, chart.make), { side, along, width } = port.enter;
+  let zones = null;
+  const laid = [];
   const lay = (ship, [px, py, degrees]) => {
     const [x, y] = placed(port, px, py);
-    const heading = wrapAngle((degrees * Math.PI) / 180), on = ship.fort ? land.fortAt(x, y)?.seat(ship.plan) ?? 0 : 0; // (a battery's walls along the front of the fort it's part of)
+    const heading = wrapAngle((bearingOf(port, degrees) * Math.PI) / 180), on = ship.fort ? land.fortAt(x, y)?.seat(ship.plan) ?? 0 : 0; // (a battery's walls along the front of the fort it's part of)
     Object.assign(ship, { x: x + on * Math.cos(heading), y: y + on * Math.sin(heading), heading, inLine: false, riding: true, posted: !!ship.fort }); // (a battery's part of the port: its captain can't shift it as he deploys)
   };
   const fits = (s) => clearOf(s, laid) && (s.fort || (afloat(s, land) && land.clearance(s.x, s.y, s.draught) > s.plan.length * 0.6));
@@ -665,7 +669,7 @@ function layHarbour({ neutral, ...sides }, chart) {
         lay(s, spot);
         s.x += r * 20 * [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7][k];
         s.y += r * 20 * [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7][k];
-        if (fits(s) && zones[holder].contains(s.x, s.y, s.plan.radius)) break search;
+        if (fits(s) && (zones ? zones[holder].contains(s.x, s.y, s.plan.radius) : edgeGap(s.x, s.y) > s.plan.radius)) break search;
       }
       laid.push(s);
     }
@@ -674,6 +678,19 @@ function layHarbour({ neutral, ...sides }, chart) {
   // Each battery has the first post free whose fort is made for its shape, or else any.
   const pointed = ([, , , fort]) => fort?.shape === 'point', suits = (s) => [true, false].flatMap((yes) => port.posts.filter((p) => (pointed(p) === !!s.plan.splay) === yes));
   for (const s of forts) moor([s], [...suits(s), ...port.moorings]);
+  // He may lie anywhere along the whole of that side, from the map's edge in to a line well clear of the furthest reach of any battery (`DEPLOY.standOff`), so he's soon
+  // in action. He's laid to begin with at the front of it, where ships would come from (`usual`).
+  const room = roomFor([attack]), covered = Math.round(coveredFrom(forts, land, ALONG[side](0, 0)[2]));
+  const taken = Math.max(DEPLOY.offshore + room.depth, Math.min(MAP.half, covered - DEPLOY.standOff)), left = 2 * MAP.half - taken - DEPLOY.gap, deep = taken - DEPLOY.offshore;
+  const usual = new Zone(...ALONG[side](along, taken - room.depth / 2), room.depth, Math.max(width, room.width));
+  zones = {
+    [comer]: Object.assign(new Zone(...ALONG[side](0, DEPLOY.offshore + deep / 2), deep, 2 * (MAP.half - DEPLOY.offshore)), { usual }),
+    [holder]: new Zone(...ALONG[side](0, taken + DEPLOY.gap + left / 2), left, 2 * MAP.half),
+  };
+  zones[holder].facing += Math.PI; // (toward whoever comes in)
+  zones[holder].open = true;
+  layDefault(attack, usual);
+  laid.push(...attack);
   moor(ships, port.moorings);
   moor(neutral, port.traders);
   if (neutral.length) zones.neutral = zones[holder];
@@ -773,12 +790,12 @@ export function clearOf(ship, others) {
 /**
  * Whether `ship` floats where she lies: no bank of the `land` (or null) under her keel, nor any rock. A battery needs no
  * depth of water, but stands only in the sea, clear of the land; or, in a port, on the shore too, near the water, off its bare rock and out of its town; and on any
- * platform built there for one.
+ * fort built there for one.
  */
 export function afloat(ship, land) {
   if (ship.fort && land?.survey?.recipe.port) {
     const { survey } = land, x = ship.x - land.dx, y = ship.y - land.dy, inland = survey.lie.far.at(x, y);
-    if (survey.works.some((w) => w.high && w.holds(x, y))) return true;
+    if (survey.works.some((w) => w.holds(x, y))) return true;
     return !survey.town?.tall(x, y) && inland > -DEPLOY.shore && inland < 2 * DEPLOY.shore && !survey.stony(x, y);
   }
   if (ship.fort) return !land || !land.touches(ship).length;

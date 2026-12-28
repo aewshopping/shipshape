@@ -4,6 +4,7 @@
 //
 //   node lab/port-check.mjs                          every port, with the batteries its place in the campaign has (or, with none, a battery at each post)
 //   node lab/port-check.mjs tripoli --map            one, with a plan of what's under fire and the way in she'd take
+//   node lab/port-check.mjs tripoli --page           one, with a line of what the owner's page of the port draws: the water under fire, and the way in
 //   node lab/port-check.mjs tripoli --reach=200      as if its guns reached further than the game's do
 //   node lab/port-check.mjs tripoli --forts="bastion:322,407,-40 battery:800,554,-135"
 //                                                    with these batteries in place of its own: each its hull, its place in the plate's pixels, and the way it faces, and how high a platform it's raised on, if any
@@ -18,7 +19,7 @@ import { carryOf, tooSteep } from '../js/bluffs.js';
 import { Approach, walk } from '../js/afoot.js';
 import { DRAUGHT, GUNS, HULLS, MAP, RAISED, TURN_TIME, arcOf } from '../js/config.js';
 import { layField } from '../js/fleet.js';
-import { PORTS, garrisonOf, placed } from '../js/ports.js';
+import { PORTS, garrisonOf, onPlate, placed } from '../js/ports.js';
 import { Ship, inArc } from '../js/ship.js';
 import { designOf, fit, shipOptions } from '../js/shipyard.js';
 
@@ -140,8 +141,8 @@ function wayIn(wet, hot, from, to) {
 }
 
 /** Whether a point lies in the water inside the port (`inner`). */
-function inside({ plan, inner = [] }, wx, wy) {
-  const x = wx / plan.scale + plan.x, y = wy / plan.scale + plan.y;
+function inside(port, wx, wy) {
+  const [x, y] = onPlate(port, wx, wy), { inner = [] } = port;
   return inner.reduce((yes, [ax, ay], k) => { const [bx, by] = inner.at(k - 1); return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !yes : yes; }, false);
 }
 
@@ -181,6 +182,17 @@ function plan(land, hot, way, forts, road) {
 }
 
 let amiss = 0;
+/** What the owner's page of the port draws of all this: the squares of sea under fire, a row at a time from one to another, and a frigate's way in, with whether each point of it's under fire. */
+function forPage(land, hot, way) {
+  const rows = [];
+  for (let j = 0; j < N; j++) for (let i = 0, from = -1; i <= N; i++) {
+    const on = i < N && hot[j * N + i] && land.height(mid(i), mid(j)) < 0;
+    if (on && from < 0) from = i;
+    if (!on && from >= 0) { rows.push([j, from, i]); from = -1; }
+  }
+  return { cell: CELL, rows, way: way.map((k) => [mid(k % N), mid(Math.floor(k / N)), hot[k]]) };
+}
+
 for (const name of ports) {
   const port = PORTS[name], { land, forts, zone } = lay(name), each = forts.map((f) => under(f, land)), hot = either(each), road = placed(port, ...port.road);
   const from = cellOf(zone.x, zone.y), to = cellOf(...road);
@@ -207,7 +219,7 @@ for (const name of ports) {
   // Each must have a way up to it on foot, from water a boat can come to: that's how it's stormed, and how its people get away.
   console.log('  The way up to each, for men landed from boats lying in the road:');
   forts.forEach((f, k) => {
-    const way = new Approach(land, f).by({ x: road[0], y: road[1] }), on = (p) => [p.x / port.plan.scale + port.plan.x, p.y / port.plan.scale + port.plan.y].map(Math.round).join(',');
+    const way = new Approach(land, f).by({ x: road[0], y: road[1] }), on = (p) => onPlate(port, p.x, p.y).map(Math.round).join(',');
     if (!way) { wrong.push(`${f.name} has no way up to it for men landed from boats`); return; }
     console.log(`    ${k + 1}. ${f.name}: ashore at ${on(way)}, and ${Math.round(way.path.reduce((d, p, i, all) => d + (i ? Math.hypot(p.x - all[i - 1].x, p.y - all[i - 1].y) : 0), 0))} units on foot by ${way.path.slice(1).map(on).join('  ')}`);
   });
@@ -231,8 +243,9 @@ for (const name of ports) {
     else if (found.units < CELL) wrong.push(`${who} can come in without passing under any guns`);
     else if (found.turns < LEAST && over < ROAD) wrong.push(`${who} is under fire for only ${turns(found.turns)} on the cheapest way in, and then lies in the road with fewer than ${ROAD} batteries on her: it should be about ${LEAST}`);
   }
-  const seen = ways.deep?.way.filter((_, k, all) => k % 8 === 0 || k === all.length - 1).map((k) => `${Math.round(mid(k % N) / port.plan.scale + port.plan.x)},${Math.round(mid(Math.floor(k / N)) / port.plan.scale + port.plan.y)}${hot[k] ? '!' : ''}`);
+  const seen = ways.deep?.way.filter((_, k, all) => k % 8 === 0 || k === all.length - 1).map((k) => `${onPlate(port, mid(k % N), mid(Math.floor(k / N))).map(Math.round).join(',')}${hot[k] ? '!' : ''}`);
   if (seen) console.log(`  A frigate's cheapest way in, on the plate (! under fire): ${seen.join('  ')}`);
+  if (args.includes('--page')) console.log(`PAGE ${JSON.stringify(forPage(land, hot, ways.deep?.way ?? []))}`);
   if (args.includes('--map')) console.log(plan(land, hot, ways.deep?.way, forts, to));
   for (const w of wrong) console.log(`  AMISS: ${w}`);
   if (!wrong.length) console.log('  Sound: every way in lies under the guns.');

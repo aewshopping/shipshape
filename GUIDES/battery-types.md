@@ -155,6 +155,10 @@ alike, so *what looks open is open*), and that goes for the battery's own shot a
 * **Its own shot is stopped by its own wall** (`Combat.#intoOwnWall`, `Shipboard.ownWall`): the same `hit` event as any ball a wall stops, with `by` the battery itself. It leaves its mark and hurts nobody, and by our choice doesn't wear the wall. Round shot
   laid within the arc hardly ever does it. A fan of grape is as wide as the arc, so with the gun trained right round about half of it is lost; straight ahead, none. Musket balls aren't stopped going out: the men fire over the parapet.
 
+**Ships aim at its guns** (`#chooseGun`, `markOn` in `combat.js`; the owner's). Each gun firing on it, a ship's or another battery's, is laid on one gun of its still on its carriage: one whose embrasure (or fallen section) lets that line in before one the wall hides, and of
+those the one least fired at just now. With none left they fire at it at large, as at a ship. A new type needs only its guns' `x`, `y` and `side`. Six guns of stone, lying abeam and still (`FORT.laid`; a frigate, 8 turns, its guns silent): half its guns gone in about 2 turns at 20 units, 4 or 5 at 40 (a bastion, off one face, 3 and 5) and
+8 at 70 or more, where the scatter is wider than any embrasure and aiming makes little difference. Fired on at large, it seldom lost half in the 8 turns at any range.
+
 Stone stops every ball that meets it; a ball may smash through timber (`FORT.through`). Each ball stopped wears its section (`#wear`; `FORT.strength`,
 `sideStrength`, `wears`) until it comes down and stops nothing. Events: `walled`, `breached`. `board.walls` holds what's `left` of each and which are `down`. `paintWorn` paints them on its damage
 layer, never in the shared look. Its card, tab and panel show the walls in place of the water (`wallFrac`, `#walls`).
@@ -284,6 +288,7 @@ F2 aims by the shape, so a new shape needs its own version, as `bastionWalls` is
 * Stone or timber, as the player chooses. A stone one's floor is stone too, and nothing on it burns.
 * No foundations round it, but a strong shadow.
 * A solid wall stops everything (a ball may smash through timber), the battery's own shot too; a shot gets in or out only by the gaps as drawn, and they're as wide as the guns' arc needs, so whatever a gun can fire on can fire back in at it. **That they're easier to hit for it is meant**: don't make it up to them elsewhere. Walls wear down in sections, timber soon and stone hardly ever.
+* A ship's guns aim at its guns, one each, never at the wall at large, whoever commands her. Ships fire on ships as they always did.
 * No walls inside it. Several stairs up to its platform.
 * The magazine is underground: steps down, stone or wooden as it is.
 * The furnace shows each ball heating as it rolls through. The shot is a pyramid, a layer higher than a gun's pile. Up to two carriers a gun, and one stands by it with the next red-hot ball, never waiting for it to fire before he sets off.
