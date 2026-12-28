@@ -872,11 +872,10 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
     }
   }
 
-  // The ways: gold for those open to him now, those he's sailed in blue, white for the rest, and nothing where no way's open yet.
+  // The ways: gold for those open to him now, those he's sailed in blue, white for the rest.
   const { ways } = campaign;
   for (const way of WAYS) {
     const mine = campaign.sailed(way), open = ways.includes(way), track = TRACKS.get(way);
-    if (!campaign.opens(way)) continue;
     const picked = open && beyond(way, campaign.at) === chosen, size = 3, step = open ? 7 : 9;
     const flow = !picked ? 0 : way.from === campaign.at ? (time * 14) % step : step - (time * 14) % step;
     for (let s = 11 + flow; s < track.length - 9; s += step) {
@@ -894,7 +893,7 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
   for (const [key, place] of Object.entries(PLACES)) {
     const [x, y] = spotOf(key).map(Math.floor);
     if (!seen(x, y)) continue;
-    const won = campaign.log.includes(key) && key !== campaign.foeAt; // (he may have got clear of the Armament there)
+    const won = campaign.holds(key);
     if (next.includes(key) && key === chosen) disc(g, x, y, 10, DAY.canvas[3], DAY.ink[0]); // (a white ring round the one he's bound for)
     if (won) {
       disc(g, x, y, 4, DAY.blue[2], DAY.ink[0]);

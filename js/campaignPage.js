@@ -206,7 +206,8 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       if (forts.length) mark('player', `Yours: your fleet, and ${plural(forts.length, 'battery', 'batteries')}`);
       if (comes === 'may') mark('enemy', 'The Armament may be here before you.'); // (more to him than the land, and there isn't room for both)
       else if (!enemy.length) lines.push(chosen !== ROCK ? (campaign.log.includes(chosen) ? 'All quiet: you’ve been here already.' : campaign.foeAt === chosen ? 'The Armament will have sailed.' : 'All quiet: the Armament has sailed.') : campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
-      else if (![ROCK, LAST].includes(chosen)) lines.push([MAPS[terrain].port ? 'The harbour, behind its reef and shoals' : landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
+      else if (chosen === LAST) lines.push(campaign.beaten ? 'Nelson is held here.' : 'Nelson isn’t here yet: take it now, and you must take it again.');
+      else if (chosen !== ROCK) lines.push([MAPS[terrain].port ? 'The harbour, behind its reef and shoals' : landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
     }
     about.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), l] : [l])));
     sail.textContent = done ? 'Restart' : sailing ? (sailing.way ? 'Sailing' : 'Waiting') : facing ? 'To Battle' : waiting && !chosen ? 'Wait' : 'Set Sail';
@@ -219,7 +220,7 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       b.classList.toggle('next', on);
       b.classList.toggle('here', here);
       b.setAttribute('aria-pressed', String(k === chosen));
-      b.setAttribute('aria-label', PLACES[k].name + (here ? ', where you are' : campaign.log.includes(k) ? ', yours' : on ? '' : ', out of reach'));
+      b.setAttribute('aria-label', PLACES[k].name + (here ? ', where you are' : campaign.holds(k) ? ', yours' : on ? '' : ', out of reach'));
       b.firstChild.textContent = PLACES[k].name;
     }
   };

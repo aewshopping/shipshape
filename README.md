@@ -118,9 +118,9 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 **Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
 
-The Armament has beaten Nelson at the Nile, taken him to Toulon, and is sailing for Gibraltar. You get the news on a beach in
+The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
 Cyprus, alone, with a rowing boat. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
-from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
+from the ships you take on the way, be there first and hold it, and then sail for Toulon, where he'll be held, to free him.
 
 Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
 the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
@@ -143,11 +143,12 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
 * **Losing a battle** loses you every ship that sailed, but not those that stayed. You may fight there again or go another way. Get ships clear off the edge of the
   map instead, and you keep those and sail on. Abandon a battle and you lose only the turn.
 * **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, Sevastopol beyond
-  it, Venice, Tripoli, Genoa, Barcelona and Lisbon lie off them: each has ships to be had, and costs you turns. To go back through a place
+  it, Venice, Tripoli, Genoa, Barcelona, Toulon and Lisbon lie off them: each has ships to be had, and costs you turns. To go back through a place
   you've been to takes a turn too, but there's nobody left there to fight.
 * **Gibraltar** is where the Armament is best met: its four batteries fight beside your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
-* **Toulon**, with its own batteries, is the last battle of all, open once the Armament is beaten, wherever that was. Lose there and you may try again with the fleet you had.
+* **Toulon**, with its own batteries, is the last battle of all, once the Armament is beaten, wherever that was: Nelson is held there from then on. Lose it and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
+  stronger than nearly any fleet you'll have by then, and as Nelson isn't there yet you must take it again when he is, though without the ships you took.
 * The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
   castle, one on the beach and two on the English Fort's height. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
