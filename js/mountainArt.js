@@ -2,7 +2,7 @@
 // into ridges and gullies as a real one is, its foot reaching out into the low ground in one place and drawn back in another. That ground is then seen as the houses are, from high up and a little to the south, so whatever is steep stands up and shows its
 // face, and it's lit from the left, each part of it one plain tone. The side that's lit is one broad face with no gullies but at its foot, as the real Rock's is.
 import { GRID } from './bluffs.js';
-import { SX, SY } from './land.js';
+import { SX, SY, onRock } from './land.js';
 import { RAMPS, SHADE } from './palette.js';
 import { ART_UNIT as U, canvasOf, hash, paperOf } from './pixels.js';
 
@@ -12,7 +12,7 @@ const LONG = 1.15;                 // how long its shadow is for its height: lon
 const SHADED = 46;                 // units that its shadow reaches, at the most
 const AGE = 60, WEAR = 0.12, SPREAD = 0.4, STEEPEST = 2.2, CREEP = 0.07; // how it's worn: the rounds of rain, how hard they cut, how much more a big stream does than a small one, how steep its sides may stand, units up for each along, and how fast what's loose creeps down them
 const FACE = { smooth: 4, crest: 6, sag: 0.25, low: 2, over: 14, left: 0.22, green: 2.2 }; // its broad side, to the west: the rows of its grid either way that its crest is evened over, the units from the crest that it's all broad by, how much it sags on the way down, the units in from its foot that it begins and how many more till it's all broad, the share of its gullies left on it, and how much further the green climbs them
-const WOODS = { top: 0.75, off: 12, thin: 2, trees: 0.38, bushes: 0.38, many: [0, 1, 1.5, 2, 2.6] }; // its trees: the share of the crest's height above which none stands, how far below it they keep, units across the map, how fast they thin on the way up to it, the share of the places at its foot that have a tree, and a bush, and how many more for each step the land's grown
+const WOODS = { top: 0.75, off: 12, thin: 2, past: 50, shore: 22, trees: 0.38, bushes: 0.38, many: [0, 1, 1.5, 2, 2.6] }; // its trees: the share of the crest's height above which none stands, how far below it they keep, units across the map, how fast they thin on the way up to it, how far past its ends they go on, growing fewer, and how near the sea they come, units, the share of the places at its foot that have a tree, and a bush, and how many more for each step the land's grown
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const clamp = (t, a = 0, b = 1) => (t < a ? a : t > b ? b : t);
 const ease = (t) => { const k = clamp(t); return k * k * (3 - 2 * k); };
@@ -208,25 +208,32 @@ export function mountainTop(b, works = []) {
 }
 
 /** What trees, beasts and small things keep off of it, as an area of the land's rock is asked (`onRock`, land.js): all of it, and what lies hidden behind it. */
-export const mountainOf = (b) => ({ cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, r: Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2, edge: (x, y) => {
+export const mountainOf = (b) => ({ of: b, cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, r: Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2, edge: (x, y) => {
   if (x < b.x0 || y < b.y0 || x > b.x1 || y > b.y1) return -9;
   let on = b.at(x, y).d + 1;
   for (let t = 4; t < 28 && on < 2; t += 4) on = Math.max(on, b.rise(x, y + t) * LIFT - t);
   return on;
 } });
 
-/** What grows on its sunny side, each handed to `put(x, y, sprite)` where it's seen, up the picture by the height it stands at: pines and oaks loosely about its foot, most of them in what's left of its gullies, fewer the higher up, and bushes, that go on a little above the last of them. */
-export function woodsOf(b, survey, { pines, oaks, bushes }, put) {
-  const many = WOODS.many[survey.recipe.grown ?? 2], { h, proud, ridge } = worn(b), H = reader(b, h), P = reader(b, proud);
+/**
+ * What grows on its sunny side and on the low ground before that, each handed to `put(x, y, sprite)` where it's seen, up the picture by the height it stands at. Pines, oaks and bushes stand in loose groups, as thick all over the low ground as they are about its foot, so there's no
+ * telling by them where the one ends and the other begins; and there are fewer the higher up, the bushes going on a little above the last of the trees. `site` is the land's (`LOOKS`, land.js).
+ */
+export function woodsOf(b, { survey, areas, sprites: { pines, oaks, bushes } }, put) {
+  const many = WOODS.many[survey.recipe.grown ?? 2], { h, proud, ridge } = worn(b), H = reader(b, h), P = reader(b, proud), others = areas.filter((a) => a.of !== b), first = ridge.findIndex(Boolean), last = ridge.findLastIndex(Boolean);
   if (!many || !pines) return;
   const plant = (step, seed, share, top, list) => survey.scatter(step, seed, (x, y, f, n) => {
-    if (f > share * many || x < b.x0 || y < b.y0 || x > b.x1 || y > b.y1) return;
-    const z = H(x, y), at = ridge[Math.round((y - b.y0) / GRID)], up = at ? z / (at[1] * top) : 1;
-    if (z < 1 || up > 1 || x > b.x0 + at[0] * GRID - WOODS.off) return; // (on its slope to the west and well below the crest, nowhere else)
-    if (f > share * many * ((1 - up) ** WOODS.thin) * (0.45 + clamp(-P(x, y) / 2.5) * 1.1)) return;
+    if (f > share * many * 1.55) return;
+    const row = Math.round((y - b.y0) / GRID), [cx, cz] = ridge[clamp(row, first, last)] ?? [0, 1], past = Math.max(first - row, row - last, 0) * GRID;
+    if (x > b.x0 + cx * GRID - WOODS.off || past > WOODS.past) return; // (to the west of its crest and well below that, nowhere else)
+    const z = past ? 0 : H(x, y), low = z < 1, up = low ? 0 : z / (cz * top);
+    if (up > 1 || low && (survey.lie.far.at(x, y) < WOODS.shore || onRock(others, x, y, 1.5, 4))) return;
+    // (On its slope they're thickest in the gullies; on the low ground, here and there.)
+    const group = low ? clamp(noise(x / 8, y / 8, b.seed + 73) * 1.1) : clamp(-P(x, y) / 2.5);
+    if (f > share * many * ((1 - up) ** WOODS.thin) * (0.45 + group * 1.1) * (1 - past / WOODS.past)) return;
     // (Not where a spur nearer than it stands before it.)
     for (let t = 2; t < 20; t += 2) if ((H(x, y + t) - z) * LIFT > t + 0.5) return;
-    put(x, y - z * LIFT, list(n));
+    put(x, low ? y : y - z * LIFT, list(n));
   });
   plant(5, b.seed + 71, WOODS.trees, WOODS.top, (n) => (n % 4 === 3 ? oaks[n % oaks.length] : pines[n % pines.length]));
   plant(3.4, b.seed + 72, WOODS.bushes, WOODS.top * 1.1, (n) => bushes[n % bushes.length]);

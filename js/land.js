@@ -559,7 +559,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     const t1 = performance.now();
     const put = (x, y, sp) => { if ((!within || here(x, y)) && !built(x, y, 2) && !roads?.on(x, y, 1.5) && high.every((b) => grows(b, x, y, sp, sprites.blocks))) items.push({ x, y, sp }); };
     look.plant(site, put);
-    for (const b of high) if (b.mountain) woodsOf(b, survey, sprites, put);
+    for (const b of high) if (b.mountain) woodsOf(b, site, put);
     await pace();
     for (const rk of rocks) items.push({ x: rk.x, y: rk.y, sp: rk.sp });
     for (const l of survey.works.flatMap((p) => p.lanterns)) items.push({ x: l.x, y: l.y, sp: lantern() });

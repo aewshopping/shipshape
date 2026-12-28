@@ -425,4 +425,4 @@ Ideas that came to nothing: batteries out on the reef and the shoals; a longer r
 
 * **Gibraltar keeps its later moles.**
 
-* **The Rock is plain warm stone**: a broad even slope toward the town, a dark sheer side to the east, a sharp crest, and green coming up at its foot. The real one has no gullies down its western side. Pines, oaks and bushes stand loosely on the lower part of the western side, thinning as it climbs, with none on the crest or the dark side.
+* **The Rock is plain warm stone**: a broad even slope toward the town, a dark sheer side to the east, a sharp crest, and green coming up at its foot. The real one has no gullies down its western side. Pines, oaks and bushes stand loosely on the ground to the west of it and as thickly on the lower part of that side, thinning as it climbs, with none on the crest or the dark side.
