@@ -176,7 +176,7 @@ export class UI {
   }
 
   /**
-   * A big squadron: the ship on show as one wide tab, a button giving how many ships the side has that opens
+   * A big squadron: the ship on show as one wide tab, a button giving how many ships the side has left that opens
    * (`open`) a list of them all, a row a ship, each fleet's rows marked together.
    */
   #compactFleet(box, tabs, open, team) {
@@ -188,8 +188,9 @@ export class UI {
     const more = document.createElement('button');
     more.type = 'button';
     more.className = `fleet-more${open ? ' open' : ''}`;
-    more.textContent = `${tabs.length} ▾`;
-    more.title = `All ${tabs.length} ships`;
+    const afloat = tabs.filter((x) => !x.out).length; // (those sunk, struck or gone are still in the list, but not counted)
+    more.textContent = `${afloat} ▾`;
+    more.title = `${afloat} ship${afloat === 1 ? '' : 's'} left of ${tabs.length}: list them all`;
     more.setAttribute('aria-label', more.title);
     more.setAttribute('aria-expanded', String(open));
     more.addEventListener('click', () => this.#openFleet(team, !this.fleetOpen[team]));

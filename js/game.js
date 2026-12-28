@@ -2,8 +2,8 @@
 
 import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, GUNS, HOLD, GRAPPLE, CREW, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP, SQUADRON_MAX, servesFor } from './config.js';
 import { Ship, arcTarget, balance } from './ship.js';
-import { carryOf, levelName } from './bluffs.js';
-import { Combat, ammoRange, bears } from './combat.js';
+import { levelName, reachOf } from './bluffs.js';
+import { Combat, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, placeNeutrals } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
 import { Line, garrisoned, layField, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
@@ -863,10 +863,13 @@ export class Game {
     return this.ships.filter((o) => o.alive && o.side !== ship.side);
   }
 
-  /** The ship on show for a side: the one chosen, else her flagship, else the first still afloat. */
+  /**
+   * The ship on show for a side: the one chosen, else her flagship, else the first still afloat. One gone from the map stays
+   * on show while her condition is open (`#forget`), so it never turns to another ship under his eye as her raft is picked up.
+   */
   #featured(team) {
     const s = this.selected[team];
-    if (s && s.team === team && !this.#lost(s)) return s;
+    if (s && s.team === team) return s;
     return this.fleetOf(team).find((x) => x.alive) ?? this.fleetOf(team)[0] ?? this.squadron(team)[0];
   }
 
@@ -878,6 +881,19 @@ export class Game {
   /** Whether there's nothing left of a ship to put on show: gone from the map, and nobody of hers on a raft. */
   #lost(ship) {
     return !!this.views[this.ships.indexOf(ship)]?.gone && !this.#raftOf(ship);
+  }
+
+  /** A ship lost from the map gives up her place on her side's card, unless her condition is open or her people are out on a raft he has tapped. */
+  #forget() {
+    this.views.forEach((v) => {
+      const { team } = v.ship;
+      if (!v.gone || this.selected[team] !== v.ship) return;
+      const first = !v.struckOff;
+      v.struckOff = true;
+      if ((this.deck.isOpen && this.deck.team === team) || (!first && this.#raftOf(v.ship))) return;
+      this.selected[team] = null;
+      this.#showNames();
+    });
   }
 
   /** Put the ships on show on the cards and the condition panel's tabs. */
@@ -1955,8 +1971,10 @@ export class Game {
       if ((this.phase === 'planning' || this.phase === 'deploy') && this.#commands(ship)) this.#takeOne(ship);
       else this.selected[team] = ship;
       this.#showNames();
-      if (this.deck.isOpen) this.deck.show(team);
-      this.#choose(ship);
+      // One gone down has only her condition left to show: she's not there to be chosen, or followed by the glass.
+      const gone = this.views[this.ships.indexOf(ship)]?.gone;
+      if (this.deck.isOpen || gone) this.deck.show(team);
+      if (!gone) this.#choose(ship);
     }
     this.#refit();
     this.idle = Infinity;
@@ -1978,7 +1996,7 @@ export class Game {
     const list = this.#showable(this.deck.team);
     if (list.length < 2) return;
     const at = list.indexOf(this.#featured(this.deck.team));
-    const ship = list[(at + by + list.length) % list.length];
+    const ship = list[at < 0 ? (by > 0 ? 0 : list.length - 1) : (at + by + list.length) % list.length];
     if ((this.phase === 'planning' || this.phase === 'deploy') && this.#commands(ship) && !this.sheetOf) this.#takeOne(ship);
     else this.selected[ship.team] = ship;
     this.picked = ship;
@@ -2201,7 +2219,8 @@ export class Game {
     // All who sailed for a side, the living and the lost (and any neutrals who came over to it).
     const sailed = (team) => men.filter((c) => c.team === team).length;
     // Each man counted by his own side, wherever he ended up (sailing a prize, say).
-    const left = (team) => men.filter((c) => c.team === team && c.alive && !c.prisoner && !c.raft).length;
+    // (Those on a raft or in a boat have come through it too.)
+    const left = (team) => men.filter((c) => c.team === team && c.alive && !c.prisoner).length;
     const kills = (team) => men.reduce((n, c) => n + (c.team === team ? c.kills ?? 0 : 0), 0);
     const words = { sunk: 'Sunk', exploded: 'Blown up', carried: 'Prize', sailed: 'Prize', struck: 'Struck', escaped: 'Escaped' };
     const side = (team) => ({
@@ -2210,10 +2229,12 @@ export class Game {
       // Those he brought, and any neutral who came over to him.
       ships: this.ships.filter((s) => s.origin === team || (s.origin === 'neutral' && s.team === team)).map((ship) => {
         const holder = ship.side ?? ship.origin;
+        // Gone down, those of her people who came through it, on a raft or in a boat.
+        const saved = () => ship.board.crew.filter((c) => c.alive && c.team === holder && c.raft).length;
         return {
           ship, name: ship.name, art: this.views[this.ships.indexOf(ship)].art,
           fate: words[this.#fateOf(ship)] ?? '', lost: ship.sinking, holder,
-          hands: ship.sinking ? 0 : ship.board.onDeck().filter((c) => c.alive && c.team === holder && !c.prisoner && !c.raft).length,
+          hands: ship.sinking || ship.exploded ? saved() : ship.board.onDeck().filter((c) => c.alive && c.team === holder && !c.prisoner && !c.raft).length,
           of: ship.complement,
         };
       }),
@@ -2965,8 +2986,8 @@ export class Game {
 
   /** Drawn range of each battery, which depends on the shot chosen for it, and on how high a battery ashore stands (a ship of the line's chasers' is always round shot's). */
   #ranges(ship) {
-    const carry = carryOf(ship.stand);
-    return { port: ammoRange(ship.ammo.port) * carry, starboard: ammoRange(ship.ammo.starboard) * carry, bow: ammoRange(ship.ammo.bow ?? 'round') * carry };
+    const reach = (side) => reachOf(ship.ammo[side] ?? 'round', ship.stand);
+    return { port: reach('port'), starboard: reach('starboard'), bow: reach('bow') };
   }
 
   /** Re-frame the battle after the panel opens or closes (and rescale the plan's handles). */
@@ -3075,7 +3096,7 @@ export class Game {
     this.ships.forEach((s, i) => {
       if (!s.alive || s.neutral || this.views[i].hidden || !(chosen.has(s) || under.has(s))) return;
       const range = this.#ranges(s);
-      const bears = (side, pose) => !!arcTarget(s.pose, side, pose, ammoRange(s.ammo[side] ?? 'round'), this.island); // (from raised ground it allows for that itself)
+      const bears = (side, pose) => !!arcTarget(s.pose, side, pose, reachOf(s.ammo[side] ?? 'round', s.stand), this.island);
       const plain = (side) => {
         if (chosen.has(s)) return 1;
         if (!s.board.sideGuns(side).length) return 0;
@@ -3800,15 +3821,7 @@ export class Game {
 
     // Her own captain's mark by each ship he has, seen from afar.
     for (const v of this.views) v.auto = v.ship.robot && v.ship.alive;
-    // A ship lost from the map gives up her place on her side's card, unless her condition is open.
-    for (const v of this.views) {
-      const { team } = v.ship;
-      if (!v.gone || v.struckOff) continue;
-      v.struckOff = true;
-      if (this.selected[team] !== v.ship || (this.deck.isOpen && this.deck.team === team)) continue;
-      this.selected[team] = null;
-      this.#showNames();
-    }
+    this.#forget();
 
     // Water bars over ships, unless the player has put them away (and out of the way while he chooses one of them, or they'd lie across her neighbours).
     this.views.forEach((v) => {

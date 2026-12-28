@@ -195,11 +195,13 @@ export class ShipView {
 
   /** A broadside kicks her the other way (her bow guns, firing along her keel, don't roll her). */
   recoil(side) {
-    if (side !== 'port' && side !== 'starboard') return;
+    if (this.ship.fort || (side !== 'port' && side !== 'starboard')) return; // (a battery's walls stand fast)
     this.rollVel += (side === 'starboard' ? -1 : 1) * 3.2;
   }
 
+  /** A blow shakes her (never a battery: it's built on the ground). */
   hit() {
+    if (this.ship.fort) return;
     this.shudder = Math.min(1, this.shudder + 0.5);
   }
 

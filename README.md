@@ -264,8 +264,8 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   But close under the point neither side's guns can reach: a narrow blind spot about two frigates long, marked off the point with its arcs. Cover it with another battery or a ship.
   All else is as for the straight one.
 
-  **High ground.** In a port a battery may stand on a bluff or a stone platform, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and reach further: a third as far again if elevated, more than half as far
-  again if high. You can fire back at it over the same rocks once it's within your own reach. Close under a cliff a high battery's guns can't reach you, nor yours it: a dotted line across its arc shows how near.
+  **High ground.** In a port a battery may stand on a bluff or a stone platform, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and round shot, hot or cold, reaches further: a third as far again if elevated, more than half as far
+  again if high. Grape and chain carry no further than from low ground. You can fire back at it over the same rocks once it's within your own reach. Close under a cliff a high battery's guns can't reach you, nor yours it: a dotted line across its arc shows how near.
   Nobody can grapple it up there. Its people must be stormed from the land.
 
 ### One player or two

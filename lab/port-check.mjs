@@ -78,7 +78,7 @@ function lay(name) {
  */
 function bears(fort, x, y, land) {
   const sides = fort.board.batteries.filter((side) => fort.board.guns.some((g) => g.side === side));
-  if (!sides.some((side) => inArc(fort, side, x, y, reach) >= 0) || land?.screened(fort.x, fort.y, x, y, fort.stand)) return false;
+  if (!sides.some((side) => inArc(fort, side, x, y, reach * carryOf(fort.stand)) >= 0) || land?.screened(fort.x, fort.y, x, y, fort.stand)) return false;
   const c = Math.cos(fort.heading), s = Math.sin(fort.heading), far = reach * carryOf(fort.stand);
   return fort.board.guns.some((g) => {
     const ox = fort.x + g.x * c - g.y * s, oy = fort.y + g.x * s + g.y * c, n = fort.sideNormal(g.side), d = Math.hypot(x - ox, y - oy);

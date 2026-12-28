@@ -6,7 +6,7 @@
 
 import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, facingOf, RAM, AMMO, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, FORT, isRound, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
-import { carryOf, flightPath, tooSteep } from './bluffs.js';
+import { carryOf, flightPath, reachOf, tooSteep } from './bluffs.js';
 import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { burst, damped, debrisReach } from './fire.js';
@@ -246,7 +246,7 @@ export function ammoRange(key) {
  * island, `land`) no land stands between.
  */
 export function bears(pose, side, targetPose, ammo, land = null) {
-  return arcTarget(pose, side, targetPose, ammoRange(ammo), land) != null;
+  return arcTarget(pose, side, targetPose, reachOf(ammo, pose.stand), land) != null;
 }
 
 /**
@@ -368,7 +368,7 @@ export class Combat {
           this.#layMortar(ship, manned[0], blockers);
           continue;
         }
-        const range = ammoRange(ship.ammo[side]) * carryOf(ship.stand);
+        const range = reachOf(ship.ammo[side], ship.stand);
         const n = ship.sideNormal(side);
         const beam = Math.atan2(n.y, n.x);
         let fired = false;
@@ -941,8 +941,8 @@ export class Combat {
     const bore = gun.w.leak; // a heavier ball opens a bigger hole
     const hit = gun.w.hit; // ...more often, and dismounts a gun more surely
     const kind = AMMO[ammo];
-    const carry = carryOf(ship.stand); // from raised ground it goes further, and tells as much at the end of its reach as any
-    const range = ammoRange(ammo) * carry;
+    const carry = carryOf(ship.stand, ammo); // from raised ground round shot goes further, and tells as much at the end of its reach as any
+    const range = reachOf(ammo, ship.stand);
     const n = ship.sideNormal(side);
     const { x: ox, y: oy } = muzzle(ship, side, gx, gy);
     const beamAngle = Math.atan2(n.y, n.x);
