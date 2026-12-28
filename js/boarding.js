@@ -227,8 +227,8 @@ function dutyWorth(c, order) {
  */
 const maySend = (c) => c !== c.home.board.captain || c.home.surrendered;
 
-/** Has she a captain of her own on his feet? */
-const led = (s) => standing(s.board.captain) && s.board.captain.home === s;
+/** Has she a captain of her own on his feet? (A battery never has.) */
+const led = (s) => !!s.board.captain && standing(s.board.captain) && s.board.captain.home === s;
 
 /** The side of `ship` (1 starboard, -1 port) a man at `p` on her deck jumps from: the nearer, unless another of the `ships` lies close along it. */
 export function leapSide(ship, p, ships, id) {
@@ -656,7 +656,7 @@ export class Boarding {
     const { from, to, gap } = best;
     const rail = from.plan.spot(gap.la.x, gap.la.y, 0.6);
     // Her own people first, then the idle; of those, the nearest to the rail. Men fighting for their lives last, and never the captain in command of another ship; but a captain to spare first, if she has none living.
-    const off = (c) => (c.home === to ? -1e6 : 0) + (c.captain && !led(to) ? -1e5 : 0) + (c.fight ? 1e6 : 0) + (dutyWorth(c, from.board.duties) < 0 ? 0 : 100) + Math.hypot(c.x - rail.x, c.y - rail.y);
+    const off = (c) => (c.home === to ? -1e6 : 0) + (c.captain && !to.fort && !led(to) ? -1e5 : 0) + (c.fight ? 1e6 : 0) + (dutyWorth(c, from.board.duties) < 0 ? 0 : 100) + Math.hypot(c.x - rail.x, c.y - rail.y);
     const men = from.board.onDeck()
       .filter((c) => standing(c) && c.team === from.side && !c.crossing && (maySend(c) || c.home === to))
       .sort((a, b) => off(a) - off(b))
@@ -1635,7 +1635,7 @@ export class Boarding {
     const b = prize.board;
     const wheel = (c) => (c.captain ? 0 : 1e3) + Math.hypot(c.x - b.helm.x, c.y - b.helm.y);
     const master = crew.filter((c) => !c.fight).sort((p, q) => wheel(p) - wheel(q))[0] ?? crew[0];
-    if (master) {
+    if (master && !prize.fort) {
       master.captain = true;
       b.captain = master;
     }
@@ -1776,7 +1776,7 @@ export class Boarding {
     const terms = this.transferTerms(from, to);
     if (terms.why) return null;
     n = Math.max(terms.min, Math.min(terms.max, Math.round(n)));
-    const wants = to.alive && !terms.hostile && !led(to);
+    const wants = to.alive && !terms.hostile && !to.fort && !led(to);
     const worth = (c) => (c.captain && wants ? -99 : dutyWorth(c, from.board.duties));
     const men = from.board.crew
       .filter((c) => standing(c) && !c.aboard && maySend(c) && !c.fight && !c.crossing && !c.transfer)

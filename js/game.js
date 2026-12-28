@@ -961,10 +961,12 @@ export class Game {
     for (const team of ['player', 'enemy']) {
       const chosen = (this.terms.ships?.[team] ?? []).slice(0, SQUADRON_MAX), designs = garrisoned(chosen, this.chart, team); // (a port's batteries are over and above them)
       squadrons[team] = (designs.length ? designs : [designOf('frigate')]).map((chosen, k) => fitOut(chosen, team, k, k));
-      // The admiral sails in the first ship his side chose, and commands her himself.
-      const flag = squadrons[team][0].board.captain;
-      if (flag) Object.assign(flag, { name: this.admiralOf(team), admiral: true });
-      squadrons[team][0].admiral = true; // she flies his broad pennant and his flag
+      // The admiral sails in the first ship his side chose, and commands her himself. (None sits in a battery: it has no captain.)
+      const flag = squadrons[team].find((s) => s.board.captain);
+      if (flag) {
+        Object.assign(flag.board.captain, { name: this.admiralOf(team), admiral: true });
+        flag.admiral = true; // she flies his broad pennant and his flag
+      }
     }
     // Neutrals, if the settings call for any, lie in a zone of their own to one side of the field. (Their men are numbered
     // after both squadrons', as they may sign on with either.)

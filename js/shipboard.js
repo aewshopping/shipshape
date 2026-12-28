@@ -252,7 +252,8 @@ export class Shipboard {
     // (`working` false), nobody can, until it's mended (`repair`, 0-1).
     this.helm = { x: plan.helm.x, y: 0, hand: null, working: true, repair: 0, isHelm: true };
     // An open boat has no wheel: she's steered by her oars, and her captain takes a hand wherever he's wanted.
-    this.captain = Object.assign(this.crew[0], { captain: true, job: plan.wheel ? 'helm' : 'idle' });
+    // A battery has none (null): there's nothing to steer, and by the owner's choice nobody's eye there steels its people against boarders.
+    this.captain = plan.fort ? null : Object.assign(this.crew[0], { captain: true, job: plan.wheel ? 'helm' : 'idle' });
     this.captainMourned = false; // set once his fall has been reported
     this.dogged = false;         // a rowing boat's people: the last of them goes for the enemy himself, captain or no
     this.guests = new Set();     // the men of other ships now reckoned aboard her, boarders and prisoners (kept by `Hand`)
@@ -274,7 +275,7 @@ export class Shipboard {
    */
   succeed() {
     const here = (c) => c.alive && !c.prisoner && !c.raft && this.crew.includes(c);
-    if (here(this.captain)) return;
+    if (this.plan.fort || here(this.captain)) return;
     const off = (c) => (c.crossing || c.aboard ? 1e3 : 0) + Math.hypot(c.x - this.helm.x, c.y);
     const next = this.crew.filter((c) => c !== this.captain && c.captain && c.team === this.captain.team && here(c)).sort((a, b) => off(a) - off(b))[0];
     if (!next) return;
@@ -284,6 +285,11 @@ export class Shipboard {
   }
 
   // ------------------------------------------------------------- queries
+
+  /** The side whose people work her: her captain's, or in a battery, which has none, its own. */
+  get mannedBy() {
+    return (this.captain ?? this.crew[0])?.team;
+  }
 
   /** Her hands still in the fight: alive, not taken prisoner, not cast adrift. */
   get crewAlive() {
@@ -1803,7 +1809,7 @@ export class Shipboard {
 
   /** Whether a battery's people are running for it, the train to its magazine lit: all of them, unless the enemy's inside to be held off. */
   get fleeing() {
-    return !!this.plan.fort && this.condemned && !this.onDeck().some((c) => c.alive && !c.prisoner && c.team !== this.captain.team);
+    return !!this.plan.fort && this.condemned && !this.onDeck().some((c) => c.alive && !c.prisoner && c.team !== this.mannedBy);
   }
 
   /** Her new captain (she's a prize) wants her fire put out: the firefighters go back to their place in the order. */
@@ -2186,7 +2192,7 @@ export class Shipboard {
    * side is not theirs), or one already brought round as often as he can be?
    */
   pastSaving(d) {
-    return !!d.aboard || d.team !== this.captain.team || d.wounds >= SURGEON.maxWounds;
+    return !!d.aboard || d.team !== this.mannedBy || d.wounds >= SURGEON.maxWounds;
   }
 
   /**

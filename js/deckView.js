@@ -362,7 +362,7 @@ export class DeckView {
       // On the bottom: she works off by heading for deeper water.
       alert = '⚓ Aground: steer for deeper water';
       cls = 'warn';
-    } else if (!b.captain.alive) {
+    } else if (b.captain && !b.captain.alive) {
       alert = '☠ Captain killed';
       cls = 'warn';
     } else if (held) {

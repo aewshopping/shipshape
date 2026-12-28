@@ -117,7 +117,7 @@ Fill in the brief yourself and let the owner correct it, as in section 2 of `GUI
   and the box round it. `stout` makes a longer one stand more.
 * `deck`: the platform, with a stair (`ladders`) behind every two or three guns.
 * `steps` to the magazine, a `pile` of shot, and with a furnace `furnaces`, each with its own `pile`, where a man stands to `load` it and to `draw` from it, and which way the balls roll (`dir`).
-* `helm` (only where its captain stands), `staff` (its colours), `bowEdge`, `mark` (how broad a target it makes, if it isn't a box), and `blind` if it has blind ground off the bow.
+* `helm` (only the middle of its platform: nobody steers it, and it has no captain), `staff` (its colours), `bowEdge`, `mark` (how broad a target it makes, if it isn't a box), and `blind` if it has blind ground off the bow.
 
 **The answers** (the class). These are what the rest of the game asks:
 
@@ -164,7 +164,7 @@ before standing by. A gun with nothing brought waits `FURNACE.patience` if one's
 flies over, and can be hit back along the same flight. High and low can't hit each other within 30 units. Nothing about a new type needs to know of it, so long as its guns are laid and its walls struck by the code all batteries share.
 
 **Its people.** They may be sent only to another battery (`maySendTo`; in a boat `mayPullTo`, and `#haven` by `op.shore`), though a ship may send hands to one freely. With its last gun gone (`silent`) it holds on
-up to `FORT.leaveBy` for a party still mustering (`boarding.mustering`), may send all but its captain, and then strikes. It's grappled, boarded and carried as a ship is. One taken is held or spiked (`prizeTerms`, `ENDINGS`), never sailed.
+up to `FORT.leaveBy` for a party still mustering (`boarding.mustering`), may send every man, and then strikes. It's grappled, boarded and carried as a ship is. One taken is held or spiked (`prizeTerms`, `ENDINGS`), never sailed.
 
 **Fire and the magazine.** Stone never burns, and its floor is stone. A timber one's yard is `earth`, and shares of its deck are of `blaze.timber`. Ordered blown up (`burn`; `board.condemned`, for good) only the train to the magazine is
 lit, and its people run (`board.fleeing`, job `flee`, unless the enemy's inside) out by the open side to `FORT.safe` off (`boarding.#runClear`, each at `c.afoot`), or down the way made for them where it's part of a port's fort (`#wayOut`), where they stand in the open: a raft in all but name (`ashore`, `drawStanders`). `blastAfoot` takes any not far

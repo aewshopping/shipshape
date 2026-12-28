@@ -842,7 +842,7 @@ export class Combat {
         }
         continue;
       }
-      if (!s.board.captain.alive && !s.board.captainMourned) {
+      if (s.board.captain && !s.board.captain.alive && !s.board.captainMourned) {
         s.board.captainMourned = true;
         this.events.push({ type: 'captain', ship: s });
       }
