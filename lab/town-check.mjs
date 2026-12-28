@@ -1,4 +1,4 @@
-// Proves a port's town is sound (js/barbary.js or js/knights.js, js/townArt.js): that wherever something stands, something is painted, so no sea shows behind a wall; that its colours fit a byte a pixel; that nothing of it but a boulder's edge
+// Proves a port's town is sound (its style's file, as js/barbary.js, and js/townArt.js): that wherever something stands, something is painted, so no sea shows behind a wall; that its colours fit a byte a pixel; that nothing of it but a boulder's edge
 // stands in the water (or the very edge of a quay that rises sheer from it); that its roads are on dry land from its gates; and that its people have somewhere to go (GUIDES/port-types.md). About ten seconds.
 //
 //   node lab/town-check.mjs [port]

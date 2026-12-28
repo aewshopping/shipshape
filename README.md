@@ -148,7 +148,7 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
   you've been to takes a turn too, but there's nobody left there to fight.
 * **Gibraltar** is where the Armament is best met: you fight it in the harbour under the Rock, and hold the port and all six of its stone batteries, with their red-hot shot, besides your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
-* **Toulon**, with its own batteries, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
+* **Toulon**, behind eight stone batteries, three of them with red-hot shot, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
   stronger than nearly any fleet you'll have by then.
 * The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
   castle, one on the beach and two on the English Fort's height. At Malta too, with two batteries on each point of its mouth and two on the anchorage, but these are wooden: round shot breaks them down, and they burn. All must be taken, blown up or silenced to win there. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
@@ -184,8 +184,9 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   jungle, and the bigger ones granite heights; **Change the map** makes it a single island, or more of them), **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
   escape that way), **Deep sea**, nothing but water, or one of three
   real harbours from old plans, always the same: **Tripoli**, a white town under a red castle, a reef to seaward, shoals within, and a mole; **Malta**, its long deep harbour behind a narrow mouth, forts on both points of it
-  and more inside, with wide open sea to come in from; or **Gibraltar**, a British garrison town under the great Rock, its harbour shut in by three long moles with a way in between each, and batteries on the moles and all along the front, each with a furnace for red-hot shot. **Port held by** says
-  whether the French or the British defend it, and the other side attacks. Its six batteries always go with it, so the
+  and more inside, with wide open sea to come in from; **Gibraltar**, a British garrison town under the great Rock, its harbour shut in by three long moles with a way in between each, and batteries on the moles and all along the front, each with a furnace for red-hot shot; or **Toulon**, the great French arsenal, up two roads with a narrow
+  way between them, its town and basins at the head of the inner one, and eight batteries, three with a furnace, at the narrows. **Port held by** says
+  whether the French or the British defend it, and the other side attacks. Its batteries always go with it, so the
   defenders choose only the ships they have besides, or none. The map is made from its **chart**, a number
   shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing
   the fleets meet on), and, with a wind, the same wind. A new chart is drawn for each battle; type a number (the report names
