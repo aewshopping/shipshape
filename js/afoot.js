@@ -37,7 +37,8 @@ export function footing(survey, x, y) {
   let made = null; // ground that's been built, whatever lies under it
   for (const w of survey.works) {
     const way = w.onWay(x, y);
-    if (way?.d > 0) made = way.h * Math.min(1, Math.hypot(x - w.ends[0], y - w.ends[1]) / FOOT); // (it comes down to the ground at the end of it)
+    // (It comes down to the ground at the end of it: a ramp that leads on to no causeway, evenly all the way, or its last few units would be too steep for a man.)
+    if (way?.d > 0) made = way.ramp && !w.causeway ? w.high * (1 - way.along / w.ramp) : way.h * Math.min(1, Math.hypot(x - w.ends[0], y - w.ends[1]) / FOOT);
     if (!inBox(w.near, x, y)) continue;
     const { d, wide } = w.face(x, y);
     if (d > 0) {
