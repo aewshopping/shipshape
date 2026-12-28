@@ -1172,6 +1172,7 @@ export function planPrize(terms) {
  */
 export function planDeployment(all, zone, land = null) {
   if (zone.open) return lieAtAnchor(all); // (holding a port, each lies where the port has her)
+  zone = zone.usual ?? zone; // (and coming at one, its captains keep together where ships come in from)
   const forts = all.filter((s) => s.fort);
   const ships = all.filter((s) => !s.fort);
   if (forts.length) layDefault(all, zone);

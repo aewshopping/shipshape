@@ -32,6 +32,7 @@ import { Effects, PLUME_WAIT } from './effects.js';
 import { Fireworks, glassOf, drawFirelight } from './fireArt.js';
 import { Overboard } from './overboard.js';
 import { CameraRig } from './camera.js';
+import { ChartView } from './chartView.js';
 import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
@@ -211,6 +212,15 @@ function loadShown(key) {
 function saveShown(key, on) {
   try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* private browsing: just don't remember it */ }
 }
+/** The settings menu's Firing arcs, in the order a tap goes through them: those of the ships chosen, everybody's, or none at all. */
+const ARCS_SHOWN = ['chosen', 'all', 'none'];
+/** Which are drawn, as he left it. */
+function loadArcs() {
+  try {
+    const kept = localStorage.getItem(ARCS_KEY);
+    return kept === 'off' ? 'none' : ARCS_SHOWN.includes(kept) ? kept : 'chosen'; // ('on' and 'off', from when there were only the two)
+  } catch { return 'chosen'; }
+}
 /** Frames a second while nothing on the map is moving (planning, between turns): the sea barely stirs, and it saves the battery. */
 const IDLE_FPS = 30;
 /** ms to draw the map, on average, past which it's drawn coarser: nearly all the time there is at 60 frames a second. */
@@ -254,7 +264,7 @@ export class Game {
     this.ships = [];
     this.views = [];
     this.arcs = [];
-    this.showArcs = loadShown(ARCS_KEY); // the settings menu's Firing arcs: off, none are drawn at all
+    this.showArcs = loadArcs(); // the settings menu's Firing arcs, one of `ARCS_SHOWN`
     this.showWater = loadShown(WATER_KEY); // and its Water bars: off, none float over the ships
     this.arcFade = 1; // how strongly the firing arcs are drawn, easing between planning and sailing
     this.phase = 'title';
@@ -296,7 +306,7 @@ export class Game {
 
     this.input = new PlanInput(canvas, {
       enabled: () => !this.curtain && !this.picking && !this.sheetOf
-        && (this.phase === 'deploy' || (this.phase === 'planning' && !!this.#helmFor(this.planner))),
+        && (this.phase === 'deploy' || (this.phase === 'planning' && !this.rig.charting && !!this.#helmFor(this.planner))), // (on the chart no course can be plotted: her ring's too small to take hold of)
       pick: (x, y) => this.#pick(x, y),
       grab: (x, y, world) => this.#grab(x, y, world),
       tap: (x, y) => this.#tapShip(x, y),
@@ -431,9 +441,9 @@ export class Game {
     });
     this.ui.setArcs(this.showArcs);
     this.ui.onArcs(() => {
-      this.showArcs = !this.showArcs;
+      this.showArcs = ARCS_SHOWN[(ARCS_SHOWN.indexOf(this.showArcs) + 1) % ARCS_SHOWN.length];
       this.ui.setArcs(this.showArcs);
-      saveShown(ARCS_KEY, this.showArcs);
+      try { localStorage.setItem(ARCS_KEY, this.showArcs); } catch { /* private browsing: just don't remember it */ }
       this.idle = Infinity;
     });
     this.ui.setWaterBars(this.showWater);
@@ -1049,6 +1059,8 @@ export class Game {
       this.combat.land = this.island;
       if (this.island) this.combat.standOn(this.ships);
       this.land = this.island && new Land(this.island);
+      this.chartView?.furl();
+      this.chartView = new ChartView(this.island);
       this.ashore = this.land && new Ashore(this.land, this.chart.make.fauna, this.chart.seed);
     }
     this.#beginDeploy();
@@ -3021,8 +3033,9 @@ export class Game {
       if (s === p || (!this.views[i]?.gone && !this.views[i]?.hidden)) add(s.x, s.y, s === p ? 34 : 40);
     });
     if (this.phase === 'deploy') {
-      // Deploying: his own zone, all of it; or if that's a whole port, only his ships as they lie in it.
-      if (!this.zones[this.planTeam].open) for (const q of this.zones[this.planTeam].corners()) add(q.x, q.y, 8);
+      // Deploying: his own zone, all of it (or coming at a port, the middle of it, where his ships are laid); or if that's a whole port, only his ships as they lie in it.
+      const zone = this.zones[this.planTeam];
+      if (!zone.open) for (const q of (zone.usual ?? zone).corners()) add(q.x, q.y, 8);
     } else if (choice) {
       // Nothing more: the nearer the better.
     } else if (this.phase === 'planning' || this.phase === 'title') {
@@ -3079,7 +3092,7 @@ export class Game {
   /**
    * Lay out the firing arcs to be drawn, and no more, so a crowded sea stays clear: all those of the ships chosen
    * (`#chosen`), and of their enemies' only the batteries with one of them under their guns, or, fainter, with the ship
-   * in hand under them at the end of the course plotted for her, as the enemy lies now. They follow the ships and
+   * in hand under them at the end of the course plotted for her, as the enemy lies now. (Or, as the settings menu has it, every ship's, or none.) They follow the ships and
    * show reload state: in port and starboard colours for the captain giving orders (you, against the computer), amber
    * for his opponent. Two captains watching a turn together both see their colours.
    */
@@ -3088,7 +3101,8 @@ export class Game {
     const fadeTo = this.phase === 'planning' ? 1 : ARC_SAILING;
     this.arcFade += Math.sign(fadeTo - this.arcFade) * Math.min(Math.abs(fadeTo - this.arcFade), ((1 - ARC_SAILING) * dt) / ARC_FADE);
     for (const { own, foe } of this.arcs) own.visible = foe.visible = false;
-    if (!this.showArcs || this.phase === 'title' || this.curtain) return;
+    if (this.showArcs === 'none' || this.phase === 'title' || this.curtain) return;
+    const all = this.showArcs === 'all';
     const chosen = this.#chosen();
     const under = new Map(); // each enemy of theirs, and those of them she might fire on
     for (const s of chosen) for (const o of this.#foesOf(s)) under.set(o, [...(under.get(o) ?? []), s]);
@@ -3096,11 +3110,12 @@ export class Game {
     const plot = this.phase === 'planning' && chosen.has(this.planner) ? this.overlays.get(this.planner) : null;
     const end = plot?.visible ? plot.endPose : null;
     this.ships.forEach((s, i) => {
-      if (!s.alive || s.neutral || this.views[i].hidden || !(chosen.has(s) || under.has(s))) return;
+      const wanted = chosen.has(s) || (all && (!s.seemsNeutral || s.team === viewer)); // (a prize among the neutrals isn't given away by hers)
+      if (!s.alive || s.neutral || this.views[i].hidden || !(wanted || under.has(s))) return;
       const range = this.#ranges(s);
       const bears = (side, pose) => !!arcTarget(s.pose, side, pose, reachOf(s.ammo[side] ?? 'round', s.stand), this.island);
       const plain = (side) => {
-        if (chosen.has(s)) return 1;
+        if (wanted) return 1;
         if (!s.board.sideGuns(side).length) return 0;
         if (under.get(s).some((o) => bears(side, o.pose))) return 1;
         return end && under.get(s).includes(this.planner) && bears(side, end) ? ARC_AHEAD : 0;
@@ -3728,7 +3743,7 @@ export class Game {
       || this.views.some((v) => v.shudder > 0.02 || Math.abs(v.roll) > 0.02 || (v.ship.sinking && !v.gone))
       || Math.max(...Object.values(this.ringAt)) > this.time - RING_CLOSE
       || !!this.picking
-      || !!this.land?.busy
+      || !!this.land?.busy || (this.rig.charting && !!this.chartView?.busy)
       || this.fireworks.busy || this.overboard.busy || this.parted.length > 0 || this.ships.some((s) => s.board.blaze?.alight && !s.sinking && !s.escaped);
   }
 
@@ -3768,7 +3783,8 @@ export class Game {
 
     if (this.phase !== 'title') this.#updateGunUI();
     for (const o of this.overlays.values()) if (o.visible) o.update(this.time);
-    if (this.phase === 'planning' && !this.curtain && this.overlay.visible && !this.#choosing) {
+    const charting = this.rig.charting; // (and then nothing's written by the ships but their marks)
+    if (this.phase === 'planning' && !this.curtain && this.overlay.visible && !this.#choosing && !charting) {
       const p = this.#helmFor(this.planner) ?? this.planner;
       const e = this.overlay.endPose;
       const c = this.#project(e.x, 0, e.y);
@@ -3831,7 +3847,7 @@ export class Game {
       const s = v.ship;
       const p = this.#project(s.x, 0, s.y);
       const offset = 22 * this.rig.scale + 14;
-      const shown = p.visible && !v.gone && !v.hidden && this.phase !== 'title';
+      const shown = p.visible && !v.gone && !v.hidden && this.phase !== 'title' && !charting;
       this.ui.placeShipBar(s, p.x, p.y - offset, shown && s.alive && !s.fort && this.showWater && !this.#choosing);
       this.ui.placeTally(s.id, p.x, p.y - offset - 8, shown);
     });
@@ -4118,6 +4134,28 @@ export class Game {
   }
 
   /**
+   * The battle on a chart, the glass drawn back past all its art (chartView.js): the land and shallows in flat colours, the edge
+   * of the map, the zones while they deploy, the firing arcs, and a mark for each ship and boat. While he chooses a ship for an order, those he may choose.
+   */
+  #drawChart(ctx, cam, w, h, dt) {
+    this.chartView?.drawGround(ctx, cam, w, h);
+    this.#drawEdge(ctx, cam, w, h);
+    if (this.#choosing) {
+      ctx.fillStyle = 'rgba(6, 20, 36, 0.4)';
+      ctx.fillRect(0, 0, w, h);
+    } else for (const a of this.arcs) {
+      a.own.draw(ctx, cam);
+      a.foe.draw(ctx, cam);
+    }
+    this.#drawZones(ctx, cam);
+    this.#drawRings(ctx, cam);
+    const seen = this.views.filter((v) => !v.gone && !v.hidden).map((v) => v.ship).filter((s) => !s.sinking);
+    this.chartView?.drawShips(ctx, cam, seen, this.combat.boarding.boats);
+    if (this.#choosing) this.#drawTransfers(ctx, cam);
+    for (const v of this.views) v.keep(cam, this.time, dt);
+  }
+
+  /**
    * The battle map, bottom to top: the sea, the land (and, while deploying or plotting, the line the ship in hand would take the
    * ground on), the clouds' shadows on it, the ships' shadows, where
    * each ship could sail, the firing arcs, the plotted course and ghost, foam, the ships, by night
@@ -4129,6 +4167,9 @@ export class Game {
     const { w, h } = this.viewport;
     const cam = this.rig;
     ctx.setTransform(pr, 0, 0, pr, 0, 0);
+    // The chart's drawn up while there's nothing better to do, or as it's wanted.
+    if (cam.charting || !this.land || this.land.made === 1) this.chartView?.step(cam.charting);
+    if (cam.charting) return this.#drawChart(ctx, cam, w, h, dt);
     this.sea.draw(ctx, cam, w, h, this.time, dt);
     this.land?.draw(ctx, cam, pr, this.time);
     this.ashore?.step(dt, cam);
@@ -4159,7 +4200,7 @@ export class Game {
       a.own.draw(ctx, cam);
       a.foe.draw(ctx, cam);
     }
-    for (const o of overlays) o.draw(ctx, cam, this.showArcs);
+    for (const o of overlays) o.draw(ctx, cam, this.showArcs !== 'none');
     if (this.phase === 'planning' && !this.curtain && !choosing) for (const [s, track] of this.foreseen ?? []) drawForeseen(ctx, cam, s.plan, track);
     this.effects.drawSurface(ctx, cam);
     const glass = glassOf(ctx, cam, pr, this.time);

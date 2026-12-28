@@ -494,9 +494,10 @@ export class UI {
     this.#setSetting(this.soundBtn, on);
   }
 
-  /** Whether the firing arcs are drawn. */
-  setArcs(on) {
-    this.#setSetting(this.arcsBtn, on);
+  /** Which firing arcs are drawn: `'all'`, those of the ships `'chosen'`, or `'none'`. */
+  setArcs(which) {
+    this.#setSetting(this.arcsBtn, which !== 'none');
+    this.arcsBtn.querySelector('.set-state').textContent = { all: 'All', chosen: 'Chosen', none: 'None' }[which];
   }
 
   /** Whether a water bar floats over each ship. */
@@ -507,8 +508,8 @@ export class UI {
   /** The settings menu: its button, the full screen setting (the others are the game's to turn on and off), and closing it. */
   #fitSettings() {
     this.settingsBtn.addEventListener('click', () => this.toggleSettings());
-    // A choice made, or a tap anywhere else, puts it away.
-    this.settingsMenu.addEventListener('click', (e) => { if (e.target.closest('.set-row')) this.toggleSettings(false); });
+    // A choice made, or a tap anywhere else, puts it away (but for the arcs, which have three to tap through).
+    this.settingsMenu.addEventListener('click', (e) => { const row = e.target.closest('.set-row'); if (row && row !== this.arcsBtn) this.toggleSettings(false); });
     document.addEventListener('pointerdown', (e) => {
       if (this.settingsOpen && !e.target.closest('#settings')) this.toggleSettings(false);
     });

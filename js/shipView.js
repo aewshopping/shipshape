@@ -287,6 +287,13 @@ export class ShipView {
     this.place = null;
   }
 
+  /** She isn't drawn this frame, the battle being shown on a chart: her picture keeps up with her all the same. */
+  keep(cam, time, dt) {
+    if (this.gone || this.hidden) return;
+    this.far.rest(time);
+    this.art.keep(this.ship, { ...this.#placing(cam), time, dt });
+  }
+
   /** The men crossing to her from another ship, over every hull (after every ship is drawn). */
   drawCrossing(ctx) {
     if (!this.gone && !this.hidden) this.art.drawCrossing(ctx);

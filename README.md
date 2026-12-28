@@ -21,8 +21,9 @@ The battle is drawn top-down in pixel art on a plain 2D canvas, kept light so a 
 Controls work with touch, mouse or pen.
 
 * **Plot your course:** drag the ghost ship, or tap the sea to send it toward that point. You can plot at any zoom.
-* **Look about:** pinch (or turn the mouse wheel) to zoom and drag the sea to pan; the view then stays where you put
-  it. With two players, each turn opens on your first ship, zoomed as you left it when you last handed over.
+* **Look about:** pinch (or turn the mouse wheel) to zoom and drag the sea to pan, anywhere on the map; the view then stays where you put
+  it. Zoom right out for a chart of the whole map: the land and shallows in plain colours, a triangle for each ship, a square for each
+  battery, and the firing arcs. You can place ships and choose them there, but not plot a course. With two players, each turn opens on your first ship, zoomed as you left it when you last handed over.
 * **Telescope** (**V**): closes in on the ship you last chose (tapped, or by her card), or your first ship, and follows
   her as she sails. Zooming keeps it on her; tap another ship to swing it to her. Dragging the sea, or the telescope
   again, lets her go and leaves the view where it is.
@@ -40,7 +41,7 @@ Controls work with touch, mouse or pen.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
   port/starboard shot, **O** crew orders, **G** grapple, **W** tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
-* **Settings:** the cogwheel opens them: **Sound**, **Firing arcs**, **Water bars** and **Full screen** (where the browser offers it;
+* **Settings:** the cogwheel opens them: **Sound**, **Firing arcs** (each tap goes on to the next: those of the ships **Chosen**, **All**, or **None**), **Water bars** and **Full screen** (where the browser offers it;
   on a phone **To Battle** turns it on). Under them is what the map has asked of your device: the time to work it out and to
   paint it, and the memory it takes.
 * The curled arrow (**R**) abandons the battle for the start screen (in a campaign, for its map): tap it twice, since
@@ -52,7 +53,7 @@ Controls work with touch, mouse or pen.
   colour), at any heading. On the Shoals map there's nearly always a shoal between the zones, and there may be some in
   them, where no ship can be placed that would lie aground. Neither side sees where the other has placed his until the
   battle begins: against the computer, it deploys before you do; two players each deploy behind the handover screen.
-  At a port the side attacking comes in from the sea, from a zone along one side of the map; the defenders' ships may
+  At a port the side attacking comes in from the sea, from a zone the whole length of one side of the map; the defenders' ships may
   lie anywhere else, and their batteries, which stay at their posts, are shown to both.
   With more than one ship a side, they start in line ahead. A fleet formed while deploying falls into line astern of
   its flagship at once, the whole line moved to fit in your zone if it must, all at one speed.
@@ -307,7 +308,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 * **Firing arcs** show how far and how wide a ship's guns bear, the enemy's in amber, the edge of each drawn solid as its battery loads and dotted
   beyond. You see those of the ship in hand, and of each enemy battery that has her under its guns; fainter, while you plot, those
   that would at the end of her course, if the enemy stayed where he is. Tap an enemy ship to see hers too, and
-  which of your batteries bear on her; tap her again to put them away. The settings can turn all firing arcs off.
+  which of your batteries bear on her; tap her again to put them away. The settings can show every ship's and battery's arcs at once, or none.
 * **Aim.** Each gun captain picks a spot along the enemy's hull the other guns haven't just hit, so a broadside is
   spread along her length (chain shot goes for a standing mast instead). He leads a moving target by her present
   course and speed, so a turn or change of speed can still make him miss.
@@ -750,6 +751,7 @@ All code is plain ES modules in `js/`:
 | `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |
 | `atlas.js` | The maps, what may be changed about one, and the number a map goes by |
 | `coast.js` | A mainland shore along any side of the map or round a corner of it: the recipe a chart makes for it, and where it lies |
+| `afoot.js` | Where men can go on foot ashore, and the way up to a battery for those who come to storm it |
 | `chart.js` | The island, or a sea of islands, as the rules know it: heights and depths, rocks and sea room, where each lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
@@ -787,6 +789,7 @@ All code is plain ES modules in `js/`:
 | `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing arcs, firing arcs |
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | The view: auto-framing, the telescope following a ship, pinch-zoom and pan |
+| `chartView.js` | The chart shown when the view is zoomed right out |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
 | `titleArt.js`, `pixelFont.js` | The start screen: a ship of the line close to on a fine day, built in the round, and its lettering |
 | `icons.js` | The buttons' pixel-art pictures: the speaking trumpet, telescope, settings, restart and the shot |

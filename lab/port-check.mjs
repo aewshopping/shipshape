@@ -69,7 +69,7 @@ function lay(name) {
   port.posts = posts;
   const land = portLand(name, chart.seed, make);
   for (const f of enemy) f.grounds = land; // (so each stands as high as its ground, `RAISED`)
-  return { land, forts: enemy, zone: zones.player };
+  return { land, forts: enemy, zone: zones.player.usual };
 }
 
 /**

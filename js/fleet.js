@@ -641,13 +641,15 @@ function layHarbour({ neutral, ...sides }, chart) {
   const holder = chart.holds ?? 'enemy', comer = holder === 'enemy' ? 'player' : 'enemy', attack = sides[comer];
   const port = PORTS[MAPS[chart.map].port], land = portLand(MAPS[chart.map].port, chart.seed, chart.make), { side, off = 0, along, width } = port.enter;
   const room = roomFor([attack]), taken = off + DEPLOY.offshore + room.depth, left = 2 * MAP.half - taken - DEPLOY.gap;
+  // He may lie anywhere along the whole of that side, and right out to its edge; he's laid to begin with where ships would come from (`usual`).
+  const deep = taken - DEPLOY.offshore, usual = new Zone(...ALONG[side](along, off + DEPLOY.offshore + room.depth / 2), room.depth, Math.max(width, room.width));
   const zones = {
-    [comer]: new Zone(...ALONG[side](along, off + DEPLOY.offshore + room.depth / 2), room.depth, Math.max(width, room.width)),
+    [comer]: Object.assign(new Zone(...ALONG[side](0, DEPLOY.offshore + deep / 2), deep, 2 * (MAP.half - DEPLOY.offshore)), { usual }),
     [holder]: new Zone(...ALONG[side](0, taken + DEPLOY.gap + left / 2), left, 2 * MAP.half),
   };
   zones[holder].facing += Math.PI; // (toward whoever comes in)
   zones[holder].open = true;
-  layDefault(attack, zones[comer]);
+  layDefault(attack, usual);
   const laid = [...attack];
   const lay = (ship, [px, py, degrees]) => {
     const [x, y] = placed(port, px, py);

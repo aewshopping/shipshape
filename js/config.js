@@ -1239,7 +1239,7 @@ export const DEPLOY = Object.freeze({
   fitStep: 3,           // units: the steps in which a fleet formed while deploying is moved to find room for it
   offing: 20,           // units of water deeper than any ship draws kept round each ship as her side is first laid...
   ahead: 50,            // ...and round a point this far ahead of her middle, so she has room to get under way
-  offshore: 20,         // attacking a port, units between the edge of the map he comes in by and his zone
+  offshore: 20,         // attacking a port, units between his zone and the edge of the map he comes in by, and those at either end of it
   shore: 20,            // ...and a battery of a port's may stand so far off its waterline, units, and twice as far inland
   slip: 260,            // units: ships at anchor in one, in the computer's hands, slip their cables as an enemy comes this near
   way: Object.freeze([0.4, 0.9]), // the share of her best speed the computer's ships start with: between these
