@@ -266,6 +266,9 @@ F2 aims by the shape, so a new shape needs its own version, as `bastionWalls` is
 
 ## 8. How they fight
 
+> **Take these figures with caution.** They're the computer's captains, or ships that lie still, over a few tries each, and a player does otherwise. They serve to tell one battery from another and to see whether a change has moved anything, not to say how hard a battery is to take. **There are none for storming**: those there were came of
+> parties simply sent off with nothing done first, and the owner doubted them. How hard that should be is to be judged by playing it.
+
 `node lab/ship-duels.mjs <hull>` has the computer fight it against every armed hull, 20 duels each: about a minute for all of them, so name a few (`--against=brig,frigate,galley`) while you tune. It takes the design it's
 offered as; for other builds write a short harness on the same lines. Against another battery every duel is undecided, as neither can move: pass over that. Twenty duels tell a rout from a fair fight, no more. A battery alone *should* lose to a frigate, which comes round behind it: it's meant to have ships by it.
 
@@ -279,8 +282,6 @@ offered as; for other builds write a short harness on the same lines. Against an
   side takes it too, timber goes in 3 turns or 1 and stone in about 36 or 20. In those trials stone stopped 73–82% of what struck it and timber 32–50%.
 * **On high ground** (4 guns, one frigate, AI against AI on an open desert shore, 30 battles each): she's lost 20 times on low ground, 17 elevated and 19 high, so height alone, with no rocks about, tells little: she's across
   the extra reach in a turn or two. What it's for is a shore with rocks: of the lines of fire a rock hides from low guns, three in four are open from elevated ground and five in six from high.
-* **Stormed by boat** from a frigate close by, with no bombardment first (the English Fort at Tripoli, 20 tries each): 20 men took 4 guns and 16 hands 13 times, and 28 men 18 times; 8 guns and 32 hands never and 8 times; 10 guns and 44 hands
-  fell to 28 men twice. Six guns and 24 hands, as all Tripoli's six have (12 tries each): 28 men took them 56 times in 72, and 40 men 70, in 7 to 11 turns.
 * **What its guns do** to a frigate of 40 hands lying 70 units off, in four turns: a straight one kills 5 with four guns and 11 with eight; a bastion, whose two faces don't both bear, 3 with four and 5 with six.
 * **Blown up by order**, it goes in the third turn, with 99% of its people alive on open ground (fewer where a port's way out is long: 20 of 24 at the worst of Tripoli's).
 * **The bastion's blind ground** (a still sloop dead ahead of 4 guns): end on, no shots at 60 units or nearer; side on, her two ends are fired at, and 0–13% hit at 25 to 40 units, about half at 60. By 10° off the point one side nearly always has her.

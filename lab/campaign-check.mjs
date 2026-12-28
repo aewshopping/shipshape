@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP, spell, writeChart } from '../js/atlas.js';
 import { planEnemyMove, planTransfers } from '../js/ai.js';
-import { ACROSS, ARMAMENT, COMES, Campaign, DOWN, LAST, PLACES, ROCK, START, TILES, WAYS, battleAt, beyond, curveOf, isLand, leastHands, mostHands, turnsTo } from '../js/campaign.js';
+import { ACROSS, ARMAMENT, COMES, Campaign, DOWN, LAST, PLACES, ROCK, START, TILES, WAYS, battleAt, beyond, curveOf, isLand, leastHands, mostHands, roadOf, turnsTo } from '../js/campaign.js';
 import { layLand } from '../js/chart.js';
 import { Combat } from '../js/combat.js';
 import { DEPLOY, HULLS, SIDES, SIM_STEP, TURN_TIME } from '../js/config.js';
@@ -124,10 +124,19 @@ if (flag('only')) {
   if (Number.isFinite(turnsTo(START, ROCK, (w) => !w.after && w.from !== 'malta' && w.to !== 'malta'))) amiss.push('there is a road to the Rock that misses Malta');
   if (Number.isFinite(turnsTo(START, LAST))) amiss.push('Toulon may be come to before the Armament is beaten');
   if (!Number.isFinite(turnsTo(ROCK, LAST, () => true))) amiss.push('no way from the Rock to Toulon');
+  // The Armament's roads: always as long, always by Malta, and never the same few.
+  const roads = new Map();
+  for (let seed = 1; seed <= 2000; seed++) {
+    const { places: road, ways } = roadOf(seed), said = road.slice(1, -1).join(' ');
+    roads.set(said, (roads.get(said) ?? 0) + 1);
+    if (road.length !== ROAD + 1 || road[4] !== 'malta' || ways.some((w) => !w)) amiss.push(`the Armament goes astray in campaign ${seed}: ${said}`);
+  }
+  if (roads.size < 6) amiss.push(`the Armament has only ${roads.size} roads`);
   const longer = (k) => turnsTo(START, k) + turnsTo(k, ROCK) - ROAD;
   for (const k of called) if (longer(k) > COMES - ROAD) amiss.push(`${k} can't be called at in time`);
   console.log(`${ACROSS} by ${DOWN} tiles, ${places.length} places. The Rock is ${ROAD} turns off, and the Armament there in ${COMES}. Off the road, with the turns each adds: ${
-    called.filter(longer).map((k) => `${PLACES[k].name} ${longer(k)}`).join(', ')}\n`);
+    called.filter(longer).map((k) => `${PLACES[k].name} ${longer(k)}`).join(', ')}`);
+  console.log(`The Armament's roads, in how many campaigns of 2000: ${[...roads].map(([r, n]) => `${r} ${n}`).join('; ')}\n`);
 
   // Campaigns won, lost, fled, broken off and stopped for repairs at hazard, met by the Armament and not, kept and taken up again: his men and ships must always add up.
   const names = [...ARMAMENT, ...Object.values(PLACES).flatMap(({ enemy = [], neutral = [] }) => [...enemy, ...neutral])].map((s) => s.name);
@@ -149,8 +158,9 @@ if (flag('only')) {
         did = place;
         if (!place) { amiss.push(`campaign ${seed}: nowhere to go from ${c.at}`); break; }
         for (const s of c.fleet) if (Math.random() < 0.3) c.turnOut(s); else c.crew(s, Math.round(Math.random() * 12 - 6));
-        const { ships, men } = battleAt(place, c), { enemy, neutral } = ships, outcome = pick(['won', 'won', 'won', 'away', 'lost']), turn = c.turn, met = c.meets(place), here = place === c.at, been = c.log.includes(place), crew = c.men.length;
+        const { ships, men } = battleAt(place, c), { enemy, neutral } = ships, outcome = pick(['won', 'won', 'won', 'away', 'lost']), turn = c.turn, met = c.meets(place), tells = place === c.at ? 'sure' : c.forecast(place), here = place === c.at, been = c.log.includes(place), crew = c.men.length;
         ends.met += met;
+        if (met ? !tells : tells === 'sure' && place !== c.at) amiss.push(`campaign ${seed}: told ${tells} of the Armament at ${place}, and it was ${met ? '' : 'not '}there`);
         if (ships.player.some((d, k) => men[k] && (men[k].length !== d.crew || men[k].some((m) => !m)))) amiss.push(`campaign ${seed}: a ship's company at ${place} isn't her crew`);
         if (!enemy.length) {
           if (place !== ROCK && place !== 'nile' && !been) amiss.push(`campaign ${seed}: nobody to fight at ${place}`);

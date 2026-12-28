@@ -4,7 +4,7 @@
 // boat, sails faster than it does, and must be there before it, taking what neutrals and roving Frenchmen he can on the way; hold the Rock against
 // it with the fleet he's made (or beat it at sea, if they meet and he can); and then fetch Nelson out of Toulon.
 //
-// It goes by turns: to sail to the next place and fight there is one, and to stop and repair the fleet is one. The Armament lies at the Nile for `PAUSE` of them, and then goes a place a turn too.
+// It goes by turns: to sail to the next place and fight there is one, and to stop and repair the fleet is one. The Armament lies at the Nile for `PAUSE` of them, and then goes a place a turn too, by a road of its own in each campaign (`roadOf`).
 //
 // The land is a grid of square tiles (`TILES`), and a battle's map is read off the tiles about its place (`landAbout`), so what's
 // seen on the campaign's map is what's fought beside: its coasts on the same sides, and the same kind of land. No DOM here;
@@ -161,15 +161,25 @@ export function turnsTo(from, to, open = (w) => !w.after) {
 
 /** The Armament: every ship of it, wherever it's met. Those he sinks or takes are gone from it for good. */
 export const ARMAMENT = ships(['line', 'Orient'], ['line', 'Franklin'], ['line', 'Guerrier'], ['frigate', 'Diane'], ['frigate', 'Justice'], ['brig', 'Salamine']);
-/** Its road to the Rock, place by place; the turns it lies at the first of them, putting right what Nelson did to it, before it sails; and so, at a place a turn (as he sails himself), the turn it's there. */
-const ROAD = ['nile', 'crete', 'cyrene', 'sirte', 'malta', 'bon', 'barbary', ROCK];
+/** Where it lies to begin with, and the turns it stays there, putting right what Nelson did to it; then it goes a place a turn, as he does, and so the turn it's at the Rock. */
+export const HAVEN = 'nile';
 export const PAUSE = 4;
-export const COMES = PAUSE + ROAD.length - 1;
-/** The way it goes from each of them. */
-export const MARCHES = ROAD.slice(1).map((to, k) => WAYS.find((w) => w.from === ROAD[k] && w.to === to));
-/** How many of those ways it's sailed by a `turn` (or part of the way through one), and the place it lies at in a turn. */
-export const marched = (turn) => Math.max(0, Math.min(MARCHES.length, turn - PAUSE));
-const calls = (turn) => ROAD[marched(turn)];
+const LEGS = turnsTo(HAVEN, ROCK);
+export const COMES = PAUSE + LEGS;
+/** The places it may make for next from one: any that brings it a turn nearer the Rock. That much anybody can tell. */
+const onward = (place) => WAYS.filter((w) => !w.after).map((w) => beyond(w, place)).filter((k) => k && turnsTo(k, ROCK) === turnsTo(place, ROCK) - 1);
+/** The road it takes in a campaign, place by place: one of the shortest, by the campaign's seed, and nobody's told which. The last asked for is kept. */
+let laid = { seed: null };
+export function roadOf(seed) {
+  if (laid.seed !== seed) {
+    const roll = streamOf(seed, 'armament'), places = [HAVEN];
+    while (places.at(-1) !== ROCK) { const all = onward(places.at(-1)); places.push(all[Math.floor(roll() * all.length)]); }
+    laid = { seed, places, ways: places.slice(1).map((to, k) => WAYS.find((w) => w.from === places[k] && w.to === to)) };
+  }
+  return laid;
+}
+/** How many legs of it it's sailed by a `turn` (or part of the way through one). */
+export const marched = (turn) => Math.max(0, Math.min(LEGS, turn - PAUSE));
 
 /** How far short of a bend a way begins to turn, in tiles. */
 const TURN = 0.9;
@@ -270,10 +280,11 @@ const BOAT = { ...fit(designOf('rowboat')), name: 'Wren' };
  * The battle at a place, as the muster page would give it: the same map each time it's fought in the same campaign. `men` is who
  * sails in each of his ships (`Campaign.companies`). If the Armament will be there when he is, it's the Armament he fights, and nobody else has
  * stayed to see it; and at the Rock its batteries come after his ships. `enemy` is empty where there's nobody to fight: at the Rock before that, and anywhere he's been already.
+ * (`met`: for the page to tell of it as far as he knows himself.)
  */
-export function battleAt(place, campaign) {
+export function battleAt(place, campaign, met = campaign.meets(place)) {
   const { at, enemy = [], neutral = [], night = false, wind = false, make = {}, map = MAP } = PLACES[place];
-  const met = campaign.meets(place), garrison = place === ROCK && met ? GARRISON : [], quiet = met || campaign.log.includes(place);
+  const garrison = place === ROCK && met ? GARRISON : [], quiet = met || campaign.log.includes(place);
   return {
     ships: { player: [...campaign.sailing.map((s) => ({ ...s, crew: s.hands })), ...structuredClone(garrison)], enemy: structuredClone(met ? campaign.armament : quiet ? [] : enemy), neutral: structuredClone(quiet ? [] : neutral) },
     men: campaign.companies.aboard,
@@ -336,13 +347,18 @@ export class Campaign {
   /** Lost outright: it's at the Rock, and he isn't, or he couldn't hold it. */
   get lost() { return this.fallen || (!this.beaten && !this.left && this.at !== ROCK); }
   /** Whether it will be at `place` when he is: next turn, or if he lies there already, now. */
-  meets(place) { return !this.beaten && calls(this.turn + (place === this.at ? 0 : 1)) === place; }
-  /** Where it lies now, till it's beaten. */
-  get foeAt() { return this.beaten ? null : calls(this.turn); }
+  meets(place) { return !this.beaten && this.#calls(this.turn + (place === this.at ? 0 : 1)) === place; }
+  /** The place it lies at in a turn, and where it lies now, till it's beaten. */
+  #calls(turn) { return roadOf(this.seed).places[marched(turn)]; }
+  get foeAt() { return this.beaten ? null : this.#calls(this.turn); }
+  /** What he can tell of its being at `place` next turn: that it's 'sure' to be, that it 'may', or null, that it won't. It's seen where it lies, and known to be bound for the Rock, but not by what road. */
+  forecast(place) {
+    if (this.beaten) return null;
+    const all = this.turn < PAUSE ? [HAVEN] : this.left ? onward(this.foeAt) : [ROCK];
+    return all.includes(place) ? (all.length > 1 ? 'may' : 'sure') : null;
+  }
   /** Whether it's come up with him where he lies, and must be fought before anything else. (Once fought, they leave one another alone that turn.) */
   get facing() { return this.meets(this.at) && this.met !== this.turn; }
-  /** Whether it will, if he stays a turn. */
-  get coming() { return !this.beaten && calls(this.turn + 1) === this.at; }
   /** Whether he holds the Rock before it's come, and may wait for it there. */
   get waiting() { return this.at === ROCK && !this.beaten && !this.facing && !this.lost; }
 

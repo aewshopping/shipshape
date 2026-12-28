@@ -89,7 +89,7 @@ batteries with `--forts=` and another reach with `--reach=` before you change an
 * **Every class of ship has her own ways in.** A gunboat crosses flats no frigate can, so guard those too, or let them be long and leave her little to do once she's in.
 * **Never set a battery on a rock, or behind one.** The rock stands higher than its muzzles, so its captain sees no mark and it never fires. It looks perfect on a plan; the check says so ("the land hides...").
 * **A bastion bears nearly all round its front, but not close under its point** (`GUIDES/battery-types.md`), so a way in that hugs one is half free: have another battery look at that water.
-* **Give it hands enough to hold** against a landing: four a gun fell too easily at Tripoli, and its six have 24 each (section 8 of the battery guide has the figures).
+* **Give it hands enough to hold** against a landing: Tripoli's six have 24 each, four a gun. Whether that's right is to be judged by playing it, not by trials.
 * **The check knows only where the guns bear**, not how hard they hit, nor ships in the port or men in boats. Fight the port before you call it done.
 
 **Tripoli has six**, each a post in `ports.js` (`posts`, in the order of `garrison`). What each stands on and has at its back is what makes it one of a set:

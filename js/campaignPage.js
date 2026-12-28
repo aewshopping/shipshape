@@ -69,7 +69,7 @@ const ON = 'Now for Toulon, and Nelson.';
 
 /** What came of the last turn, in a line or two; before the first, how the story stands. */
 function newsOf({ news, beaten, left }) {
-  if (!news) return `The Armament is repairing at the Nile. In ${PAUSE} turns it sails for Gibraltar, a place a turn. You have a rowing boat. Be there first.`;
+  if (!news) return `The Armament is repairing at the Nile. In ${PAUSE} turns it sails for Gibraltar, nobody knows by what road. You have a rowing boat. Be there first.`;
   const { place, outcome, met, lost, taken = [], freed } = news;
   if (outcome === 'again') return 'Beaten off. Your fleet is as it was: muster it, and try again.';
   if (outcome === 'off' && met) return 'You got clear of the Armament, with all your ships.';
@@ -196,14 +196,17 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       const news = newsOf(campaign), hurt = hurtWords(campaign.hurt);
       if (news) lines.push(news);
       if (hurt && !waiting) mark('hurt', `${hurt} lost. Repair: 1 turn.`);
-      if (campaign.coming) mark('enemy', campaign.foeAt === campaign.at ? 'The Armament is here. Stay, and it will fight you again.' : 'The Armament will be here next turn.');
+      const comes = campaign.forecast(campaign.at);
+      if (comes) mark('enemy', comes === 'may' ? 'The Armament may be here next turn.' : campaign.foeAt === campaign.at ? 'The Armament is here. Stay, and it will fight you again.' : 'The Armament will be here next turn.');
     } else {
-      const { weather, wind, maps, terrain, ships: { player, enemy, neutral } } = battleAt(chosen, campaign);
-      const met = campaign.meets(chosen), forts = player.filter((d) => HULLS[d.hull].fort);
+      const comes = facing ? 'sure' : campaign.forecast(chosen), met = comes === 'sure';
+      const { weather, wind, maps, terrain, ships: { player, enemy, neutral } } = battleAt(chosen, campaign, met);
+      const forts = player.filter((d) => HULLS[d.hull].fort);
       if (enemy.length) mark('enemy', `${met ? `The Armament${facing ? ' is here' : ''}` : 'French'}: ${squadronWords(enemy)}`);
       if (neutral.length) mark('neutral', `Neutral: ${squadronWords(neutral)}`);
       if (forts.length) mark('player', `Yours: your fleet, and ${plural(forts.length, 'battery', 'batteries')}`);
-      if (!enemy.length) lines.push(chosen !== ROCK ? (campaign.log.includes(chosen) ? 'All quiet: you’ve been here already.' : 'All quiet: the Armament has sailed.') : campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
+      if (comes === 'may') mark('enemy', 'The Armament may be here before you.'); // (more to him than the land, and there isn't room for both)
+      else if (!enemy.length) lines.push(chosen !== ROCK ? (campaign.log.includes(chosen) ? 'All quiet: you’ve been here already.' : campaign.foeAt === chosen ? 'The Armament will have sailed.' : 'All quiet: the Armament has sailed.') : campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
       else if (![ROCK, LAST].includes(chosen)) lines.push([MAPS[terrain].port ? 'The harbour, behind its reef and shoals' : landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
     }
     about.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), l] : [l])));

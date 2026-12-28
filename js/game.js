@@ -39,7 +39,7 @@ import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
 import { TitleScene } from './titleArt.js';
-import { Campaign, PLACES, battleAt } from './campaign.js';
+import { Campaign, PLACES, ROCK, battleAt } from './campaign.js';
 import { showFleet } from './fleetPage.js';
 import { furlSea, showCampaign, voyageWords } from './campaignPage.js';
 import { showModes } from './modes.js';
@@ -1080,8 +1080,8 @@ export class Game {
   /** Back to the start screen, to muster for another, or to the campaign's page from a battle of it. */
   #menu() {
     const voyage = !!this.bout;
-    // Broken off before it was decided, once the ships had sailed, a battle of the campaign costs him time.
-    if (voyage && !this.bout.ended && this.phase !== 'deploy') {
+    // Broken off before it was decided, once the ships had sailed, a battle of the campaign costs him time; and before that too, if he came there to fight it, or he'd have found out for nothing where the Armament went meanwhile (but not at the Rock, where it would cost him the war).
+    if (voyage && !this.bout.ended && (this.phase !== 'deploy' || ![ROCK, this.campaign.at].includes(this.bout.place))) {
       this.campaign.breakOff(this.bout.place);
       this.#keepCampaign();
     }
