@@ -1138,6 +1138,8 @@ export const TRANSFER = Object.freeze({
   boatTurn: 4,          // radians / second the boat can turn: she spins on her own length
   boatLength: 7,        // her length, bow to stern
   boatBeam: 2.6,        // and her beam
+  boatClear: 1.5,       // water (units) her cox keeps between her side and the hull of any ship in his way, pulling round her,
+  boatAhead: 18,        // and how far ahead he looks for one
   boatHeight: 1.4,      // shot lower than this over the water strikes her
   besideGap: 0.5,       // units of water between her side and a boat lying alongside, or one that ships are passing
   arrive: 2,            // a boat this near a ship's hull comes alongside her

@@ -1987,7 +1987,7 @@ export class Boarding {
       const d = Math.hypot(goal.x - boat.x, goal.y - boat.y);
       const lead = Math.min(2, d / TRANSFER.boatSpeed);
       const v = dest.velocity;
-      const want = this.#skirt(boat, Math.atan2(goal.y + v.y * lead - boat.y, goal.x + v.x * lead - boat.x), beach ? d : Infinity);
+      const want = this.#skirt(boat, Math.atan2(goal.y + v.y * lead - boat.y, goal.x + v.x * lead - boat.x), beach ? d : Infinity, ships.filter((s) => s !== dest && !s.escaped && !s.exploded && !s.rafted), d);
       const off = Math.atan2(Math.sin(want - boat.heading), Math.cos(want - boat.heading));
       const most = TRANSFER.boatTurn * dt;
       boat.heading += Math.max(-most, Math.min(most, off));
@@ -2012,7 +2012,10 @@ export class Boarding {
       if (at || op.parole || boat.guise || s === dest || s.sinking || !s.alive || s.seemsNeutral || !heldAgainst(s, op.team)) continue;
       if (this.#touching(s, boat, 0.5)) at = s;
     }
-    if (!at) return;
+    if (!at) {
+      if (dest) this.#shoulder(boat, dest, ships);
+      return;
+    }
     if (at !== dest) {
       op.to = at;
       op.held = at.side;
@@ -2020,6 +2023,28 @@ export class Boarding {
       events.push({ type: 'boatFouled', ship: at, boat, x: boat.x, y: boat.y });
     }
     this.#alongside(op, at, events);
+  }
+
+  /**
+   * A boat under oars never goes through a ship: any hull but her goal's that she has run against, or that has come over her, puts her
+   * aside to where its side ends, and no harm done to either.
+   */
+  #shoulder(boat, dest, ships) {
+    const half = TRANSFER.boatBeam / 2;
+    for (const s of ships) {
+      if (s === dest || s.escaped || s.exploded || s.rafted) continue;
+      const l = toLocal(s, boat.x, boat.y);
+      const { stern, stem } = s.plan.lines;
+      const [fore, aft] = [stem + half - l.x, l.x - stern + half];
+      if (fore <= 0 || aft <= 0) continue;
+      const wide = s.plan.halfWidth(Math.max(stern, Math.min(stem, l.x))) + half;
+      const abeam = wide - Math.abs(l.y);
+      if (abeam <= 0) continue;
+      const out = Math.min(abeam, fore, aft);
+      const at = out === abeam ? toWorld(s, l.x, (Math.sign(l.y) || 1) * wide) : toWorld(s, out === fore ? stem + half : stern - half, l.y);
+      boat.x = at.x;
+      boat.y = at.y;
+    }
   }
 
   /**
@@ -2064,31 +2089,44 @@ export class Boarding {
   }
 
   /**
-   * The heading her cox steers for `want`, the way to her goal, with the island in the way: the nearest to it that
-   * keeps open water ahead (`TERRAIN.boatLook`), turning the same way round the shore as she began (`boat.skirt`)
-   * until the way to her goal is open again. He looks no further ahead than her goal, if it's a beach she's to land on, `far` off.
+   * The heading her cox steers for `want`, the way to her goal, with the island or the hulls of other ships (`hulls`) in the way: the nearest to it that
+   * keeps open water ahead (`TERRAIN.boatLook`, `TRANSFER.boatAhead`), turning the same way round them as she began (`boat.skirt`)
+   * until the way to her goal is open again. He looks no further ahead than her goal, if it's a beach she's to land on, `far` off (or for ships, than the middle of the one she's bound for, `d` off).
    */
-  #skirt(boat, want, far = Infinity) {
-    const land = this.land;
-    if (!land || land.far(boat.x, boat.y, TERRAIN.boatLook + TERRAIN.boatRoom)) {
+  #skirt(boat, want, far = Infinity, hulls = [], d = Infinity) {
+    let land = this.land;
+    if (land?.far(boat.x, boat.y, TERRAIN.boatLook + TERRAIN.boatRoom)) land = null;
+    const ahead = Math.min(TRANSFER.boatAhead, d);
+    const room = TRANSFER.boatBeam / 2 + TRANSFER.boatClear;
+    const near = hulls.filter((s) => Math.hypot(s.x - boat.x, s.y - boat.y) < s.plan.radius + room + ahead * 2);
+    if (!land && !near.length) {
       boat.skirt = 0;
       return want;
     }
     const look = Math.min(TERRAIN.boatLook, far);
-    const open = (a) => [0.5, 1].every((f) => land.clearance(boat.x + Math.cos(a) * look * f, boat.y + Math.sin(a) * look * f) > (look < TERRAIN.boatLook ? 0 : TERRAIN.boatRoom));
+    // Beside a hull already (the ship she's put off from, say), it's enough that she comes no nearer to it.
+    const gaps = near.map((s) => Math.min(room, nearestOnHull(s, boat.x, boat.y).d) * 0.95);
+    const clear = (a) => near.every((s, k) => [0.2, 0.4, 0.6, 0.8, 1].every((f) => {
+      const t = (ahead * f) / TRANSFER.boatSpeed, v = s.velocity; // (where she'll have got to by then)
+      return nearestOnHull(s, boat.x + Math.cos(a) * ahead * f - v.x * t, boat.y + Math.sin(a) * ahead * f - v.y * t).d >= gaps[k];
+    }));
+    const wet = (a) => !land || [0.5, 1].every((f) => land.clearance(boat.x + Math.cos(a) * look * f, boat.y + Math.sin(a) * look * f) > (look < TERRAIN.boatLook ? 0 : TERRAIN.boatRoom));
+    const open = (a) => wet(a) && clear(a);
     if (open(want)) {
       boat.skirt = 0;
       return want;
     }
     // The side she turns to: the one she's already rounding the shore by, else the nearer to her heading.
     const side = boat.skirt || (Math.sin(want - boat.heading) < 0 ? -1 : 1);
-    for (let k = 1; k <= 11; k++) {
-      for (const sign of [side, -side]) {
-        const a = want + sign * k * (Math.PI / 12);
-        if (open(a)) {
-          boat.skirt = sign;
-          return a;
-        }
+    const turns = [];
+    for (let k = 1; k <= 11; k++) turns.push([side, k], [-side, k]);
+    // Working along a ship's side to the end of it, she holds on the way she began, or she'd go to and fro there for ever.
+    if (boat.skirt && near.length) turns.sort((p, q) => (q[0] === side) - (p[0] === side));
+    for (const [sign, k] of turns) {
+      const a = want + sign * k * (Math.PI / 12);
+      if (open(a)) {
+        boat.skirt = sign;
+        return a;
       }
     }
     return want;
