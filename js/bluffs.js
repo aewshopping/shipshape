@@ -124,12 +124,14 @@ export class Plinth {
     this.ramp = high ? F.ramp : 0;
     const foot = off(this.ramp + (high ? 0 : 1));
     this.causeway = built ? [off(this.ramp - 0.5), ...way.slice(0, built)] : null;
+    this.ends = this.causeway?.at(-1) ?? foot; // where that comes down to the ground
     this.out = [off(-1.5), foot, ...way];
     // A lantern either side of the gate.
     this.lanterns = [off(-1.4, F.gate + 1), off(-1.4, -F.gate - 1)].map(([a, b]) => ({ x: a, y: b }));
     this.fort = boxOf(this.ring);
     this.box = boxOf([...this.ring, foot, ...(this.causeway ?? [])], 2 * F.path);
     this.skirt = boxOf(this.ring, SKIRT);
+    this.clear = boxOf(this.out, F.path);
     this.near = boxOf([...this.ring, foot, ...(this.causeway ?? [])], 2 * F.path + RAISED.footing * 2);
   }
 

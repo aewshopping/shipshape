@@ -523,7 +523,6 @@ export const RAISED = Object.freeze({
     gate: 2.6,            // half the breadth of the way out of it...
     ramp: 9, path: 2, low: 1.7 }), // ...how long the ramp down from there is, half the breadth of the ramp and of any causeway it comes down to, and how high that stands
   footing: 3.2,         // units its walls' foot stands out from their tops: as far down the picture as they're drawn
-  steep: 1.5,           // how much further off, as a share of `TRANSFER.beach`, a landing place seems to a boat's cox if the way up from it is a cliff's face
 });
 
 export const GUNS = Object.freeze({
@@ -1143,7 +1142,8 @@ export const TRANSFER = Object.freeze({
   boatHeight: 1.4,      // shot lower than this over the water strikes her
   besideGap: 0.5,       // units of water between her side and a boat lying alongside, or one that ships are passing
   arrive: 2,            // a boat this near a ship's hull comes alongside her
-  beach: 60,            // units from a battery standing ashore that a boat looks for a place to land people for it
+  turnAt: 6,            // units short of a point her course turns at that she makes for the next
+  ashore: 0.12,         // seconds between one man and the next getting out of her, to go up to a battery on foot
   strokes: 2.4,         // strokes of her oars a second, pulling hard (for the drawing: her speed is boatSpeed)
   // What shot does to a boat. A round shot stoves her in; chain shot (made for the rigging) seldom finds
   // her low hull; grape kills the men as on any deck (AMMO.grape.killChance a ball).

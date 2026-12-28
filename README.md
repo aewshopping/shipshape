@@ -145,8 +145,8 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
 * **Gibraltar** is where the Armament is best met: its four batteries fight beside your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
 * **Toulon**, with its own batteries, is the last battle of all, open once the Armament is beaten, wherever that was. Lose there and you may try again with the fleet you had.
-* The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries: on the mole, by the
-  castle, at the English Fort, at each end of the reef and on the great shoal, with six or eight heavy guns each. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
+* The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
+  castle, one on the beach and two on the English Fort's height. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 
 ### Battle settings
@@ -255,7 +255,8 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   **wood** lets some smash through. The more slantwise a shot comes at the front, the fewer find a gap. The walls are in sections, one before each gun
   and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
   the heaviest ships. With its section down a gun has no shelter. It's
-  grappled, boarded and carried as a ship is. Ships can send hands to it (their boat lands them on the nearest beach, if it's ashore), but its own people can go only to another battery, never to a ship.
+  grappled, boarded and carried as a ship is. Ships can send hands to it. Nobody climbs a wall that's standing, nor a cliff: a boat goes round to its open back, or to a section that's down, and if it's ashore her men land where there's a
+  way up to it (a beach, or the steps of a quay) and go on foot, however far round that is, by paths, ramps and gates. Its people turn and fire their muskets at any coming to storm it. Its own people can go only to another battery, never to a ship.
   With its last gun gone it's beaten, but its people have up to three turns to get away to another battery of yours by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
   of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
 
@@ -266,7 +267,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 
   **High ground.** In a port a battery may stand on a bluff or a stone platform, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and round shot, hot or cold, reaches further: a third as far again if elevated, more than half as far
   again if high. Grape and chain carry no further than from low ground. You can fire back at it over the same rocks once it's within your own reach. Close under a cliff a high battery's guns can't reach you, nor yours it: a dotted line across its arc shows how near.
-  Nobody can grapple it up there. Its people must be stormed from the land.
+  Nobody can grapple it up there: it must be stormed from the land. One on low ground by the sea can be grappled and boarded from a ship alongside.
 
 ### One player or two
 

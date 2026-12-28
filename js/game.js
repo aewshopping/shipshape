@@ -15,7 +15,7 @@ import { Parted, drawForeseen, drawTow } from './towArt.js';
 import { hullGap, hullsApart, nearestOnHull } from './hitbox.js';
 import { Sea } from './sea.js';
 import { ShipView, drawLamp } from './shipView.js';
-import { drawRaft, shadeRaft } from './raftArt.js';
+import { drawRaft, drawSlain, shadeRaft } from './raftArt.js';
 import { drawBoat, shadeBoat } from './boatArt.js';
 import { RAMPS, lightNow, relight } from './palette.js';
 import { ropeSag } from './shipArt.js';
@@ -3444,8 +3444,9 @@ export class Game {
           this.effects.musket(e);
           this.audio.musket(Math.hypot(e.x - listener.x, e.y - listener.y));
           if (e.killed) {
-            this.#pending(e.ship).shot += e.killed;
-            const t = this.#tally(e.ship);
+            const whose = e.ship ?? e.of; // (a man on foot ashore counts against the ship he came from)
+            this.#pending(whose).shot += e.killed;
+            const t = this.#tally(whose);
             if (t) t.killed += e.killed;
           }
           break;
@@ -4164,6 +4165,7 @@ export class Game {
     const glass = glassOf(ctx, cam, pr, this.time);
     this.fireworks.drawLow(glass);
     this.#drawRings(ctx, cam);
+    drawSlain(ctx, this.combat.boarding.slain, (f) => spot(f, 2));
     for (const r of rafts) {
       const at = spot(r, RAFT_SIGHT);
       if (!at) continue;

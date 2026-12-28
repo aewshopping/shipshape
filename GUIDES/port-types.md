@@ -56,7 +56,7 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
 3. **Set its forces' places**: `posts` for batteries, each `[x, y, heading, fort]` on the plate (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them). The `fort` is what it's the front of (section 5): `high`, how far it's built up (9, elevated; left out, it stands on the ground as it lies), in which case it may stand in shoal water too; `shape`, `'point'` for a bastion; `of`, the ramp of its stone (`'stone'` for a red castle's own; the default is pale); `gate: 'right'` or `'left'` for a way out at its side; and `way`, the path from there. Then `moorings`, `traders`, `road` (the middle of the anchorage), `inner` (the water inside the port), and `enter`, the side the attacker comes in by and how far in from the edge he begins (`off`).
    How much of it is land costs nothing, but how much is charted does: a port's chart stops a little to seaward of its outermost bank (`seaward`), so lay the harbour well down the map, away from the side he comes in by (Tripoli, before it had a town: 25.5 MB, against 30.4 charted whole).
 4. **Plan it as its defender would** (section 4): more than one way in, so the attacker has a choice of dangers, and never one that's free.
-5. **Prove it**: lay the chart over the plate and compare; `chart-check`, `surf-check`, `map-weight` and `map-snap` all take it by its name; `port-check` for its defences; and see that a boat can land by every post.
+5. **Prove it**: lay the chart over the plate and compare; `chart-check`, `surf-check`, `map-weight` and `map-snap` all take it by its name; `port-check` for its defences; and see that a boat can land for every post, and that there's a way up to it on foot (`port-check` says where, and by what points; the owner's rule is that there's always one, however far round, and to be seen by eye). A quay or a mole is got up only by its `stairs`: give each stretch of them one, down to water a boat can lie in.
 6. **Dress it**: its town, quays and people (section 6).
 
 **Do it in that order, and have the guns settled before the town.** At Tripoli the town came first as a sample and the defences were then done three times over; each time a battery moved, the quay, the castle and the roads by it had to move too. Lay out each battery together with what it's joined to and its people's way out.
@@ -97,7 +97,7 @@ road, and then lies in it. A gunboat used to be able to reach it untouched over 
 
 * **Height and reach go together.** Raise any battery with rocks or houses about it a level (9), which gives it the longer reach (160) as well as the view.
 * **More guns don't close a gap, they only punish.** `port-check` gives the same turns under fire for four guns as for eight. What they change is the harm done (section 8 of the battery guide).
-* **After moving a post, or raising one, do all of it again**: `port-check`, a boat landed by it, `town-check` for its way out.
+* **After moving a post, or raising one, do all of it again**: `port-check` (its way up on foot too), a boat landed by it, `town-check` for its way out.
 
 ---
 

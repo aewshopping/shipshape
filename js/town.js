@@ -11,6 +11,15 @@ export function wallRing(pts) {
   return [...side(1), ...side(-1).reverse()];
 }
 
+/** The storehouses in a row along its mole, their back to the seaward side, and the harbour light by the first of them: how far along the mole (`a`) and toward the port (`b`), units. */
+export const SHEDS = { from: 11.5, every: 19, long: 15.5, rows: [1, 2], b0: 4, b1: 11.4 }, LIGHT = { a: 22, b: 7, r: 3.4 };
+
+/** The steps up a quay's or a mole's side from a boat (`stairs` of a town's plan): half their breadth, how far in they're cut and how far out they come down, and how many. */
+export const STAIRS = { half: 2.6, deep: 4.6, out: 3.6, steps: 9 };
+
+/** Where a point lies by a flight of steps: `out` from the quay's edge, and `along` it from the middle of them. */
+export const byStairs = (s, x, y) => ({ out: (x - s.x) * s.c + (y - s.y) * s.s, along: (y - s.y) * s.c - (x - s.x) * s.s });
+
 const FEET = { mole: 3, quay: 2.4, seawall: 1.5, castle: 6, walls: 3.5 }; // units about its walls that belong to them: their foot leans out so far, and boulders are tipped along the castle's
 
 const TOWER = { castle: 10.5, walls: 7 }; // ...and about each corner of the castle and the town, where a bastion or a tower stands out
@@ -19,9 +28,16 @@ export class Town {
   /** `plan` is the town of a port's recipe, in the frame of the land: `walls`, `castle`, `mole` and each of its `quays` a ring of points, and `seawall` a line of them. */
   constructor(plan) {
     this.plan = plan;
-    const part = (k, high, of, ring = plan[k]) => ({ ring, high, of, feet: FEET[k], box: boxOf(ring), near: boxOf(ring, FEET[k] + 8), towers: TOWER[k] });
+    const part = (k, high, of, ring = plan[k]) => ({ name: k, ring, high, of, feet: FEET[k], box: boxOf(ring), near: boxOf(ring, FEET[k] + 8), towers: TOWER[k] });
     this.parts = [part('castle', TERRAIN.keep, 'sandstone'), part('walls', TERRAIN.house, 'tufa'), part('seawall', TERRAIN.house, 'tufa', wallRing(plan.seawall)), part('mole', TERRAIN.mole, 'tufa'), ...plan.quays.map((ring) => part('quay', TERRAIN.mole, 'tufa', ring))];
     this.box = boxOf(this.parts.flatMap((p) => p.ring), 10);
+  }
+
+  /** Whether a point is in one of the mole's storehouses, or the harbour light. */
+  housed(x, y) {
+    const { mole: [[mx, my]], quay: [qx, qy] } = this.plan, l = Math.sqrt(qx * qx + qy * qy);
+    const a = ((x - mx) * qx + (y - my) * qy) / l, b = ((y - my) * qx - (x - mx) * qy) / l, n = Math.floor((a - SHEDS.from) / SHEDS.every);
+    return (SHEDS.rows.includes(n) && a - SHEDS.from - n * SHEDS.every < SHEDS.long && b > SHEDS.b0 && b < SHEDS.b1) || (a - LIGHT.a) ** 2 + (b - LIGHT.b) ** 2 < LIGHT.r ** 2;
   }
 
   #at(x, y) {

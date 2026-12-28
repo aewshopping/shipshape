@@ -4,7 +4,7 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, facingOf, RAM, AMMO, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, FORT, isRound, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, facingOf, RAM, AMMO, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, FORT, RAISED, isRound, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { carryOf, flightPath, reachOf, tooSteep } from './bluffs.js';
 import { sounding } from './chart.js';
@@ -673,6 +673,11 @@ export class Combat {
           if (c.alive && c.team !== ship.team && !c.fight && !c.crossing && !(deck.surrendered && c.team === deck.team)) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
         }
       }
+      // And men coming up on foot to storm a battery, with nothing in between: at those coming for his own he fires whatever his orders, as at boarders.
+      for (const r of this.boarding.rafts) {
+        if (!r.march || !(firing || r.men[0]?.transfer?.to === ship) || Math.hypot(r.x - ship.x, r.y - ship.y) > MUSKET.range + ship.plan.long) continue;
+        for (const c of r.men) if (c.alive && c.team !== ship.team && c.afoot && !(this.land && this.#walled(ship, c.afoot))) targets.push({ c, deck: null, x: c.afoot.x, y: c.afoot.y });
+      }
       if (!targets.length) continue;
       const sway = MUSKET.spread + MUSKET.turnSpread * Math.abs(ship.turnRate);
       for (const m of shooters) {
@@ -686,6 +691,12 @@ export class Combat {
         m.firedAge = 0;
         // Into the frame of the deck he's firing across.
         const deck = t.deck;
+        if (!deck) {
+          const [dx, dy] = [Math.cos(ang), Math.sin(ang)];
+          const res = this.boarding.musketAfoot({ x: from.x, y: from.y, dx, dy, dist, level: Math.abs(gauss() * sway * dist) < MUSKET.manHeight / 2, by: m });
+          this.events.push({ type: 'musket', ship: null, by: ship, x: from.x, y: from.y, dirX: dx, dirY: dy, ...res });
+          continue;
+        }
         const o = toLocal(deck, from.x, from.y);
         const rel = ang - deck.heading;
         // Too high or too low and it misses everyone; that gets likelier with distance.
@@ -696,6 +707,13 @@ export class Combat {
         this.events.push({ type: 'musket', ship: deck, by: ship, x: from.x, y: from.y, dirX: Math.cos(ang), dirY: Math.sin(ang), ...res });
       }
     }
+  }
+
+  /** Whether the walls of a town, or its houses, stand between a ship or battery and a point ashore, `p`. */
+  #walled(ship, p) {
+    const n = Math.ceil(Math.hypot(p.x - ship.x, p.y - ship.y) / 3);
+    for (let k = 1; k < n; k++) if (this.land.top(lerp(ship.x, p.x, k / n), lerp(ship.y, p.y, k / n)) > RAISED.climb + ship.stand + TERRAIN.beach && !this.land.rise(lerp(ship.x, p.x, k / n), lerp(ship.y, p.y, k / n))) return true;
+    return false;
   }
 
   /**

@@ -160,11 +160,15 @@ the plan: always pass it. For the way a side faces use `sideNormal`, never Â±90Â
 `cold` balls from its pile and `hot` ones to the guns it serves (`#servedBy`: those nearest it of any furnace still working), and stand by with the next till the gun has fired (`#carry`; `c.shot`, `c.gun`, `c.bound`). Keeping the fire full comes
 before standing by. A gun with nothing brought waits `FURNACE.patience` if one's on its way, then loads cold; with no carriers it always fires cold. Each ball in the fire is drawn in one of its rows, coloured by its heat (`hearthOf`).
 
-**High ground** (`RAISED`, `bluffs.js`). A battery has the height of the ground under it (`ship.stand`): from 4.5 units up it's elevated and from 13.5 high, and reaches 160 or 200 units to a low one's 125. It fires over whatever its ball
+**High ground** (`RAISED`, `bluffs.js`). A battery has the height of the ground under it (`ship.stand`): from 4.5 units up it's elevated and from 13.5 high, and with round shot, hot or cold, reaches 160 or 200 units to a low one's 125 (`reachOf`; the owner's: grape and chain gain nothing). It fires over whatever its ball
 flies over, and can be hit back along the same flight. High and low can't hit each other within 30 units. Nothing about a new type needs to know of it, so long as its guns are laid and its walls struck by the code all batteries share.
 
 **Its people.** They may be sent only to another battery (`maySendTo`; in a boat `mayPullTo`, and `#haven` by `op.shore`), though a ship may send hands to one freely. With its last gun gone (`silent`) it holds on
-up to `FORT.leaveBy` for a party still mustering (`boarding.mustering`), may send every man, and then strikes. It's grappled, boarded and carried as a ship is. One taken is held or spiked (`prizeTerms`, `ENDINGS`), never sailed.
+up to `FORT.leaveBy` for a party still mustering (`boarding.mustering`), may send every man, and then strikes. It's grappled, boarded and carried as a ship is, on low ground; it has no captain (`board.captain` null, by the owner's choice). One taken is held or spiked (`prizeTerms`, `ENDINGS`), never sailed.
+
+**Stormed on foot** (`afoot.js`). `boarding.#wayIn` says where a boat lands men for it. In the sea, that's off its open back or a section that's down (`breach`). Ashore, `Approach` works out once, from what men can stand on (`footing`: never a cliff's face, a wall, a house or
+bare rock) and how steeply they can go, every way to its back and which water leads soonest to one; the party goes on foot (`#march`, a raft in all but name with its `march` set, each man at `c.afoot`), gathers at the back, and goes in together. Its people stand to at the back meanwhile (`#standTo`), and
+their muskets play on them (`musketAfoot`). A party off to another battery goes down the same way to its boat. Anything new that's built has to be known to `footing`, and a wall must be a wall: nobody goes through one that's drawn.
 
 **Fire and the magazine.** Stone never burns, and its floor is stone. A timber one's yard is `earth`, and shares of its deck are of `blaze.timber`. Ordered blown up (`burn`; `board.condemned`, for good) only the train to the magazine is
 lit, and its people run (`board.fleeing`, job `flee`, unless the enemy's inside) out by the open side to `FORT.safe` off (`boarding.#runClear`, each at `c.afoot`), or down the way made for them where it's part of a port's fort (`#wayOut`), where they stand in the open: a raft in all but name (`ashore`, `drawStanders`). `blastAfoot` takes any not far
@@ -287,7 +291,7 @@ offered as; for other builds write a short harness on the same lines. Against an
 * The magazine is underground: steps down, stone or wooden as it is.
 * The furnace shows each ball heating as it rolls through. The shot is a pyramid, a layer higher than a gun's pile. Up to two carriers a gun, and one stands by it with the next red-hot ball, never waiting for it to fire before he sets off.
 * Its people may be sent only to another battery. A ship may send hands to it.
-* On high ground it fires over rocks and further (125, 160 and 200 units), can be hit in return, and is blind close under a cliff, in a small patch only.
+* On high ground it fires over rocks and further (125, 160 and 200 units, round shot alone), can be hit in return, and is blind close under a cliff, in a small patch only.
 * Silenced, it's beaten, but its spare people may get away before it strikes.
 * Ordered blown up, its people must run to a safe distance; nobody left inside lives. It leaves a ruin in its own shape, whatever that is.
 * Its panel shows its walls as upright bars that fall as they wear, as the sails' do, and low ones, so they take little room. One that's down is an empty bar, with no cross.
