@@ -1,4 +1,4 @@
-// The works that guarded a fortress from the land (`outworks` of a port, ports.js), and those thrown up against it: Gibraltar's, as a plan of 1799 has them. Under the Rock lies the Inundation, a morass flooded and staked so that nobody
+// The works that guarded a fortress from the land (`outworks` of a port, ports.js), and those thrown up against it: Gibraltar's, as a plan of 1799 has them. Under the Rock lies the Inundation, a morass flooded so that nobody
 // could come at the gate but by a causeway along the beach; the dry ditch before the north wall; the King's, Queen's and Prince's Lines, ledges walled along the Rock's corner; and an old watch tower by the other sea. Then the neutral ground,
 // bare but for what's left of the trenches of the great siege; and right across it the Spanish Lines, from a fort on one shore to a fort on the other. They look only to the land and never see the battle, so it's all for show: no
 // rule reads any of it, and nobody walks there. `townArt.js` paints it as it does a town, in a picture of its own with little in it.
@@ -83,14 +83,12 @@ function trench(runs, x, y) {
   return v > 0 && d < w + 1 && h > 0.45 ? { h: 0, m: 'ditch', r: 'garrigue', tone: 1 } : null;
 }
 
-/** The Inundation: still, muddy water as deep as a man, reeds here and there about its edge, with rows of stakes standing in it. */
-function flood({ within, stakes }, x, y) {
+/** The Inundation: still, muddy water as deep as a man, reeds here and there about its edge. (It was staked too, but the owner had the stakes taken out.) */
+function flood({ within }, x, y) {
   const { d: in_, along } = within(x, y), d = in_ + wave(along / 6, 9) * 0.9 + wave(along / 1.9, 10) * 0.3;
   if (d < -1.5) return null;
   if (d < 0.9 && wave(along / 8, 12) > 0.25 && hash(Math.floor(x * 5.5), Math.floor(y * 2.2), 14) < 0.3) return { h: 1.2, m: 'bank', r: 'reed', tone: 1 + speck(x, y) * 2.5 };
   if (d < 0) return d > -0.7 - wave(along / 4, 11) * 0.7 ? { h: 0, m: 'bank', r: 'silt', tone: d > -0.4 ? 1.6 : 3 } : null;
-  const s = byLine(stakes, x, y);
-  if (s.d < 0.16) return ((s.u % 0.9) + 0.9) % 0.9 < 0.45 ? { h: 1.5, m: 'stakes', tone: 2 } : { h: 0, m: 'water', tone: 0 };
   // (A few glints on it, and darker toward the middle.)
   const deep = d - 4 - wave(x / 8, 8) * 2 - wave(y / 6, 13) * 1.6;
   return { h: 0, m: 'water', tone: hash(Math.floor(x * 1.4), Math.floor(y * 5.5), 17) > 0.985 ? 3.6 : deep > 1 || (deep > 0 && (Math.floor(x * 5.5) + Math.floor(y * 5.5)) % 2) ? 1 : 2 };

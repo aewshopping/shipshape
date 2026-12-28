@@ -231,7 +231,7 @@ export const PORTS = {
       castle: [[1563, 1448], [1580, 1450], [1580, 1472], [1564, 1471]], // the Moors' keep, at the head of the town under the Rock
       quays: [
         [[1519, 1433], [1536, 1437], [1536, 1597], [1519, 1597]], // the Line Wall, from the Old Mole to Ragged Staff, with the town's own wall behind
-        [[1536, 1423], [1440.5, 1406.3], [1437.8, 1409], [1437.8, 1446], [1448.6, 1446], [1448.6, 1421.8], [1524, 1435], [1536, 1440]], // the North Mole, out to the fort at the head of it
+        [[1536, 1423], [1440.5, 1406.3], [1437.8, 1409], [1437.8, 1446], [1448.6, 1446], [1448.6, 1421.8], [1519, 1434.1], [1519.6, 1446], [1536, 1446]], // the North Mole, out to the fort at the head of it
         [[1496, 1484], [1523, 1484], [1523, 1491], [1496, 1491]], [[1496, 1545], [1523, 1545], [1523, 1552], [1496, 1552]], // the jetties
         [[1406.3, 1521], [1410, 1514], [1416, 1513.5], [1417.7, 1517], [1432.2, 1582], [1430.5, 1587], [1424.5, 1588.5], [1420.8, 1586]], // the Detached Mole
         [[1535, 1664], [1549, 1668], [1549, 1739], [1526.5, 1739], [1453.1, 1645.3], [1453.6, 1639], [1458.6, 1635], [1464.1, 1636.7], [1508, 1692.7]], // the South Mole and the dockyard
@@ -274,8 +274,8 @@ export const PORTS = {
     },
     // What guards it from the land, and the Spaniards' works across the isthmus (`outworks.js`), from Barbié du Bocage's plan of 1799: only for show, as none of it looks on the harbour.
     outworks: {
-      fosse: { line: [[1537.5, 1443.6], [1549, 1441.4], [1562, 1441.6], [1580.5, 1444], [1588, 1448.5], [1595, 1458]], bridge: [1548.9, 1441.4] }, // the ditch before the Landport and the Grand Battery
-      flood: { ring: [[1567, 1433], [1576, 1425], [1585, 1415], [1594, 1406], [1605, 1403], [1612, 1409], [1611, 1419], [1604, 1428], [1593, 1433], [1579, 1436]], stakes: [[[1582, 1414], [1589, 1424], [1587, 1438]], [[1597, 1401], [1602, 1414], [1614, 1421]]] }, // the Inundation, and the stakes in it
+      fosse: { line: [[1534, 1444.2], [1549, 1441.4], [1562, 1441.6], [1580.5, 1444], [1588, 1448.5], [1595, 1458]], bridge: [1548.9, 1441.4] }, // the ditch before the Landport and the Grand Battery
+      flood: { ring: [[1567, 1433], [1576, 1425], [1585, 1415], [1594, 1406], [1605, 1403], [1612, 1409], [1611, 1419], [1604, 1428], [1593, 1433], [1579, 1436]] }, // the Inundation
       paling: [[[1560, 1405], [1573, 1406.5]], [[1579.5, 1408.5], [1588, 1410]], [[1613, 1413], [1622, 1420], [1625, 1445.5]]], // the Bayside barrier, across the causeway into the sea, and Forbes', to the foot of the Rock
       guards: [[1586, 1402.5], [1621, 1413]],
       ledges: [[[1580.6, 1476], [1585, 1469], [1596, 1459], [1609, 1450.5], [1624, 1445]], [[1580.6, 1490], [1589, 1482], [1600, 1468], [1613, 1457], [1628, 1449]]], // the King's Lines and the Queen's, with the Prince's above them
