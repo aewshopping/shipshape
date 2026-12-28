@@ -415,7 +415,7 @@ says nothing of the port (the owner's point). What the *place* decides is all in
 | P8 | The waterfront is all of a piece, from one end of the harbour to the other |
 | P9 | Every gate, every corner of the walls, every flight of steps and every fort has been looked at close up, one by one, on a sheet of them all: both of the faults the owner found in Malta's walls were at gates |
 
-**Give the owner a map to walk about in**, not only pictures: the faults at Malta's gates were found by zooming in on one. The owner has such a page for each port ("Tripoli harbour map", "Malta harbour map" and "Gibraltar harbour map", artifacts), which runs the game's own modules, so it shows the very port. Make the next from the last, as a page of its own, and leave
+**Give the owner a map to walk about in**, not only pictures: the faults at Malta's gates were found by zooming in on one. The owner has such a page for each port ("Tripoli harbour map", "Malta harbour map", "Gibraltar harbour map" and "Toulon harbour map", artifacts), which runs the game's own modules, so it shows the very port. Make the next from the last, as a page of its own, and leave
 the others be. It needs the port's name, its list of places to go to and the `js` modules as they stand; its layer of the guns' reach is worked out beforehand (`node lab/port-check.mjs <port> --page` gives the line for it), so do that again whenever a post, a shape or a height changes.
 
 **And then play it**, from the campaign and from a custom battle, on a phone's screen: a few turns, looking for errors and for anything hidden or out of place. Don't have the computer fight it to find its odds (the owner's): its captains aren't up to taking a port yet, so the figures mean nothing.
