@@ -9,7 +9,7 @@ For an agent adding a real harbour to the game, or changing the one we have. **T
 4. Its defences
 5. Its forts, and the ways men go between them
 6. How it looks
-7. Traps: what went wrong at Tripoli
+7. Traps: what went wrong at Tripoli and Malta
 8. What Malta settled, and what the next port will still run into
 9. The trials
 10. Decisions taken and ideas dropped, so they aren't proposed again without new reason
@@ -43,6 +43,8 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
 * **Whether any way in is to be left open.** The owner wants none by oversight; one may be `left` on purpose.
 * **The town's style, and one great thing to know it by.** Two styles drawn close up, side by side, settled Tripoli's at once.
 * **What stands high**, and how high: ground level, elevated or high.
+* **What its batteries are built of**, stone or timber, and which are pointed and which straight. Neither was asked at Malta, and both were changed after it was built.
+* **Whether the campaign fights in it.** If it's on a road every player must take, that settles how hard it may be.
 
 ---
 
@@ -51,9 +53,11 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
 1. **Find a plan of it.** Joseph Roux's *Recueil des principaux plans des ports et des rades de la Mer Méditerranée* (1764, and enlarged after) has most of the campaign's, in
    the David Rumsey collection: Gibraltar is plate 2, Mahon 10, Barcelona 12, Toulon 23, Genoa 28, Naples 34, Tripoli 55, Malta 56, Venice 64, the Dardanelles 98. They give soundings, shoals (dotted), rocks,
    forts and batteries. Many have north down or to one side: turn it up first. Trace the geography; never put the picture in the game or the repository.
+   The plate's year is the port's year: leave out every fort, spire and mole built since, whatever a modern map shows.
 2. **Trace it** into `PORTS` in the plate's own pixels: `land`, `rock` (cliffs, islets), `banks` with a depth each (by whose keel should float there, not by the plate's feet), `skerries`, `awash`, `palms`, and `bluffs` for ground a battery should stand high on (the points of its edge, each with its height, 9 units a level, 0 at both ends, the low ground on its left hand; its face must lie on dry land, 12 units or more from the water a hull can float in). `plan`
    sets its scale: choose it so the whole of the fighting ground lies on the map with sea room for a fleet to come in by, and no way in is narrower than a ship of the line is long.
-3. **Set its forces' places**: `posts` for batteries, each `[x, y, heading, fort]` on the plate (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them). The `fort` is what it's the front of (section 5): `high`, how far it's built up (9, elevated; left out, it stands on the ground as it lies), in which case it may stand in shoal water too; `shape`, `'point'` for a bastion; `of`, the ramp of its stone (`'stone'` for a red castle's own; the default is pale); `gate: 'right'` or `'left'` for a way out at its side; and `way`, the path from there. Then `moorings`, `traders`, `road` (the middle of the anchorage), `inner` (the water inside the port), and `enter`, the side the attacker comes in by and how far in from the edge he begins (`off`).
+   **Turn it to true north, take out the small inlets and settle the scale now** (section 8), before anything's placed on it: the shore moves under whatever stands there. At Malta all three came after a first trace, and it was done again.
+3. **Set its forces' places**: `posts` for batteries, each `[x, y, heading, fort]` on the plate (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them). The `fort` is what it's the front of (section 5): `high`, how far it's built up (9, elevated; left out, it stands on the ground as it lies), in which case it may stand in shoal water too; `shape`, `'point'` for a bastion; `of`, the ramp of its stone (`'stone'` for a red castle's own; the default is pale); `gate: 'right'` or `'left'` for a way out at its side; and `way`, the path from there. Then `moorings`, `traders`, `road` (the middle of the anchorage), `inner` (the water inside the port), and `enter`, the side the attacker comes in by, and where along the front of his zone his ships are laid to begin with (`along`, the middle of them, and `width`).
    How much of it is land costs nothing, but how much is charted does: a port's chart stops a little to seaward of its outermost bank (`seaward`), so lay the harbour well down the map, away from the side he comes in by (Tripoli, before it had a town: 25.5 MB, against 30.4 charted whole).
 4. **Plan it as its defender would** (section 4): more than one way in, so the attacker has a choice of dangers, and never one that's free.
 5. **Prove it**: lay the chart over the plate and compare; `chart-check`, `surf-check`, `map-weight` and `map-snap` all take it by its name; `port-check` for its defences; and see that a boat can land for every post, and that there's a way up to it on foot (`port-check` says where, and by what points; the owner's rule is that there's always one, however far round, and to be seen by eye). A quay or a mole is got up only by its `stairs`: give each stretch of them one, down to water a boat can lie in.
@@ -79,6 +83,8 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
 * **A pointed battery suits a chain**, as its two sides sweep 140° between them and so look along the shore to its neighbours. A straight one throws all its guns at one mark, but bears only 45° either side of straight before it, and so helps nobody but one it looks at.
 * **Mix the two** (the owner's: it gives a captain something to choose between). A straight battery is best **across water from another**, each looking at the ground before the other; the owner wants a harbour's mouth held by pointed ones. In the middle of a chain it leaves the next one with no help: at Malta every post was tried straight, and `port-check` turned down the first three. His ships can lie off the flank of one and not be touched, and not off a pointed one.
 * **Two alone should cross their fire**: the English fort's two, 74 units apart, each point across the other's front.
+* **Search for the places, don't guess at them.** Six batteries, each with a few places and headings that would suit it, are too many to try by hand, and moving one spoils another. List those places and headings; work out once for each what water its guns bear on (`under` in `port-check`); then try every
+  set of them against the rules above, which is only adding up, and keep the best. Malta's took three seconds. Ask also for clear ground between any two forts (about 40 pixels of its plate, 60 units): the best set by the guns alone had two standing in one another. Then prove the winner with `port-check` itself.
 * **Turn them to the masonry last**: at Tripoli anything within 10° or so did as well, so each lies square to the mole, the castle wall or the shore.
 
 So taking a port is a choice of which battery to deal with first, and how: with guns, by a landing behind it, or by running past. It must never be past winning.
@@ -267,6 +273,9 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 * **A wall's face painted a row of pixels short shows the sea behind it.** Easy to miss, as it's mostly sand that shows; the owner found it.
 * **A doorway has to end below the roof.** The gates of both ports were painted open right up to the parapet, higher than the wall they were in, and looked as if their tops had been sawn off (the owner found it). Leave a third of the wall over an arch: its ring of stones, a course, and whatever crowns it (`GATEWAYS` in `townArt.js`, a look to each town).
   A thing to be read, as the knights' arms are, hangs upright (`planted`), as a slanting wall shears it past knowing.
+* **What's put at every corner by rule lands on something at one of them.** Each corner of Valletta's wall had a bastion, and one stood half in the gate beside it (the owner found it; a corner near a gate has none now, `BASTION.clear`). Whatever is strewn or repeated by rule, look at every one of it, not a sample. And what's taken away
+  uncovers what it hid: there was a strip of grass under that bastion, between the quay and the wall.
+* **Prove the other ports haven't changed.** The painter, the masonry and the people are shared. Before touching them, take a fingerprint of every town there is (a hash of all that `paintTown` gives, a few lines of Node), and the lines of `chart-check` and `same-battle`; take them again after.
 * **The painter is slow by default.** Measuring every pixel against a castle and mole nowhere near it took 16 to 18 s; asking only of what's near (`inBox`) took 4, to the same picture. The people and quays since have put some back. Time it whenever you add a kind of thing, and compare the pictures pixel for pixel when you speed it up.
 * **Most of a town's picture has nothing in it**, and half its time used to go on that: looking for a shadow, over and over, where nothing stood near enough to throw one. It's asked in pieces 32 pixels a side now (`BIT`, `topAt` in `townArt.js`), and a style answers `open(x, y)`, whether a point is known to be bare: any new style must.
 * **Nobody looks at the back country, and it was a third of the work.** Malta was planted from shore to shore with 26,000 pines, bushes and stones, and its ground worked out a unit at a time. Give a port a `strip` (Malta's is 60): past that many units from the water its ground is one plain patch laid over and over, with hardly
@@ -283,6 +292,7 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 
 **In testing**
 
+* **Lay squadrons of 1, 6 and 16 off it**, frigates and ships of the line (`layField`), and see that every ship is afloat with 100 units of clear water ahead of her. Nothing else looks at that, and it changes whenever a post, a bank or `enter` does: Tripoli's once began on the tip of the reef with their bows toward it.
 * **A battle on the bench needs `combat.land`, and then `combat.standOn(ships)`**, or every battery stands on low ground and reaches 125.
 * **Orders are cleared as they're carried out**, so set `orders.burn` before `beginTurn`, once.
 * **Give each ship an `idBase` of its own**, or men of two ships share a number.
@@ -295,9 +305,9 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 What a port may now have, or do without:
 
 * **A plate that lies askew**: `plan.turn`, how many degrees to turn the trace clockwise to bring true north to the top (the owner's rule: north is up). Find it from where three or four of its forts really stand, not from the plate's compass, which is magnetic and a century
-  or two old. Everything stays in the plate's pixels, headings too; `placed` and `bearingOf` lay them in the world, and `onPlate` goes back.
+  or two old. Fit all of them at once by least squares (a turn, a scale and a shift): it gives the metres to a pixel besides, and how far out each fort is, which shows up a point mistraced. Malta's came to 36°, its forts 100 to 180 metres out, as near as a plate of 1764 can be asked for. Everything stays in the plate's pixels, headings too; `placed` and `bearingOf` lay them in the world, and `onPlate` goes back.
 * **At least half the map open sea** outside the harbour (the owner's): getting in is the battle, and a squadron needs room to do it. Malta's is 55%, with its mouth near the middle of the map.
-* **A shore without its small inlets** (the owner's): whatever's too narrow to sail into only costs memory. Malta's was traced in 365 points and closed and smoothed to 158.
+* **A shore without its small inlets** (the owner's): whatever's too narrow to sail into only costs memory. Malta's was traced in 365 points and closed and smoothed to 158: grown by 11 pixels of the plate and shrunk again, which shuts the inlets, then shrunk by 10 and grown again, which takes off the spurs, and thinned to within 5.5. The channels ships use must come through it, so look at it over the plate again.
 * **Islands** in it (`isles`), and a bottom that falls away steeper than a beach's (`shelf`).
 * **Several walled towns** (`wards`), and a town with no castle, mole or seawall. It must still have `quays`, `streets`, a `market`, `gates`, `roads` and `stairs`.
 * **A style of its own**: `style` in its `town`, a file beside `barbary.js` that answers `townOf` alike (`knights.js`), chosen in `townArt.js`, which the workers go by too; and its people's dress in `townsfolk.js` (`MALTESE`).
@@ -315,7 +325,7 @@ And what's still to run into. Nothing here is hard, but none of it will tell you
 
 ## 9. The trials
 
-**By the tools.** None takes two minutes, and several can run at once.
+**By the tools.** None takes two minutes, and several can run at once, but give the two that take pictures, `map-snap` and `snap`, a turn without the heavy ones: a port paints slowly beside them, and they give up waiting after a minute or so.
 
 | | Proves |
 | --- | --- |
@@ -342,6 +352,10 @@ says nothing of the port (the owner's point). What the *place* decides is all in
 | P6 | People keep to the lanes, none on a roof, in a wall or in the sea, and the streets look neither empty nor crowded |
 | P7 | Every battery looks built into the place, at any number of guns it may have there |
 | P8 | The waterfront is all of a piece, from one end of the harbour to the other |
+| P9 | Every gate, every corner of the walls, every flight of steps and every fort has been looked at close up, one by one, on a sheet of them all: nearly all that the owner found wrong at Malta was at one of these |
+
+**Give the owner a map to walk about in**, not only pictures: the faults at Malta's gates were found by zooming in on one. The owner has such a page for each port ("Tripoli harbour map" and "Malta harbour map", artifacts), which runs the game's own modules, so it shows the very port. Make the next from the last, as a page of its own, and leave
+the others be. It needs the port's name, its list of places to go to and the `js` modules as they stand; its layer of the guns' reach is worked out beforehand, so do that again whenever a post, a shape or a height changes.
 
 **And then play it**, from the campaign and from a custom battle, on a phone's screen: a few turns, looking for errors and for anything hidden or out of place. Don't have the computer fight it to find its odds (the owner's): its captains aren't up to taking a port yet, so the figures mean nothing.
 

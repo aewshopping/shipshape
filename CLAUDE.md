@@ -1136,7 +1136,7 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      (`const f = g.frame.bind(g); g.frame = (dt) => f(dt * window.__ts)`), set `__ts = 0`, and advance by hand.
    * Check both a desktop viewport and a phone (390×664, and 360×640 for the bottom row of buttons).
 
-Run `node --check js/<file>.js` after editing a module; a syntax error otherwise only shows up as a blank page.
+Run `node --input-type=module --check < js/<file>.js` after editing a module; a syntax error otherwise only shows up as a blank page. (Plain `node --check js/<file>.js` lets some through, such as a name both imported and declared.)
 
 ## Conventions
 
