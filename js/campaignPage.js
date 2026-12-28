@@ -94,7 +94,7 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       <main class="voyage-map" aria-label="The Mediterranean" tabindex="-1"><div class="voyage-sea" style="--w:${WIDTH}; --h:${HEIGHT}">
         ${Object.keys(PLACES).map((k) => `<button class="place" type="button" data-place="${k}" style="--x:${spotOf(k)[0]}; --y:${spotOf(k)[1]}"><span></span></button>`).join('')}
       </div></main>
-      <section class="voyage-about" aria-live="polite"><p class="voyage-race"></p><h3></h3><p class="voyage-told"></p></section>
+      <section class="voyage-about" aria-live="polite"><h3></h3><p class="voyage-told"></p></section>
       <footer class="muster-foot"><button class="key back" type="button">Back</button><button class="key fleet" type="button">Fleet</button><button class="key repair" type="button">Repair</button><button class="key main sail" type="button">Set Sail</button></footer>
     </div>`;
   root.classList.remove('hidden', 'curtain', 'start');
@@ -179,9 +179,8 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
   /** Say what's known of the place picked out, or how the voyage stands. */
   const tell = () => {
     const place = PLACES[chosen ?? campaign.at], about = $('.voyage-told');
-    const done = campaign.over || campaign.lost, { facing, waiting, left } = campaign;
+    const done = campaign.over || campaign.lost, { facing, waiting } = campaign;
     $('.voyage-about h3').textContent = campaign.over ? 'Victory!' : campaign.lost ? 'Defeat' : place.name;
-    $('.voyage-race').textContent = done || campaign.beaten ? '' : campaign.off ? `Turns to Gibraltar: you ${campaign.off}, the Armament ${left}` : left ? `The Armament comes in ${plural(left, 'turn')}` : '';
     const lines = [];
     /** A line of its own colour: whose it is. */
     const mark = (cls, words) => {

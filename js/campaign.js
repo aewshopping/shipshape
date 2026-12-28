@@ -342,8 +342,6 @@ export class Campaign {
   get armament() { return ARMAMENT.filter((s) => !this.sunk.includes(s.name)); }
   /** Turns till it's at the Rock. */
   get left() { return Math.max(0, COMES - this.turn); }
-  /** Turns he is from the Rock himself. */
-  get off() { return turnsTo(this.at, ROCK); }
   /** Lost outright: it's at the Rock, and he isn't, or he couldn't hold it. */
   get lost() { return this.fallen || (!this.beaten && !this.left && this.at !== ROCK); }
   /** Whether it will be at `place` when he is: next turn, or if he lies there already, now. */

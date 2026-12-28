@@ -126,7 +126,7 @@ Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the 
 the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
 
 * **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament lies at the Nile for four turns, repairing, and then goes a place
-  a turn, so it's at Gibraltar in eleven; you can be there in seven. The page keeps count of both. You can see where the Armament lies, but not which way it will go: that differs from one campaign to the next. The page warns you of any
+  a turn, so it's at Gibraltar in eleven; you can be there in seven. You can see where the Armament lies, but not which way it will go: that differs from one campaign to the next. The page warns you of any
   place it may be at next turn.
 * **Repair.** Guns and masts lost in a battle stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
   the fleet, and takes a turn. Or sail on as you are.
