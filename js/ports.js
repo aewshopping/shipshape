@@ -157,7 +157,7 @@ export const PORTS = {
         { name: 'Senglea', lanes: 3, old: true, axis: [1070, 670], walls: [[1000, 646], [1050, 650], [1124, 656], [1126, 690], [1050, 687], [1002, 682]], great: { '0,-1': 'church' } },
         { name: 'The Lazaretto', lanes: 0, axis: [656, 480], plain: true, lazaretto: true, walls: [[636, 472], [676, 468], [676, 486], [636, 492]] },
       ],
-      quays: [[[832, 500], [850, 501], [856, 534], [852, 546], [828, 544]], [[1030, 588], [1104, 588], [1104, 607], [1030, 604]]], // under Valletta, where the boats come from the ships; and the galleys', under Birgu
+      quays: [[[830, 498], [850, 501], [856, 534], [852, 546], [824, 544], [824, 530]], [[1030, 588], [1104, 588], [1104, 607], [1030, 604]]], // under Valletta, where the boats come from the ships; and the galleys', under Birgu
       stairs: [[853, 518, -10], [1066, 605.5, 90]],
       market: [792.5, 530.5, 9.5], // the square before the Palace
       streets: [[[831, 403], [824, 418], [803, 520], [776, 664]], [[803, 520], [829, 525]], [[794, 565], [828, 571.8]], [[1024, 571], [1124, 572]], [[1016, 668], [1125, 672]]],

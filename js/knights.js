@@ -16,7 +16,7 @@ const SQ_OPEN = 4;            // units a side of the squares its empty surroundi
 const INNER = 12;             // units in from its walls, past which how far makes no odds to what stands there
 const STRAYS = 10;            // ...and how far beyond its walls anything of it may stand
 const STREET = 2.9;           // units each side of its middle that a main street is broad
-const BASTION = { out: 7.4, half: 6, back: 7, rake: 0.7 }; // a bastion: how far its point stands out from the corner of the wall, half its breadth, how far it runs back in, and how its faces fall away
+const BASTION = { out: 7.4, half: 6, back: 7, rake: 0.7, clear: 12 }; // a bastion: how far its point stands out from the corner of the wall, half its breadth, how far it runs back in, and how its faces fall away
 const BLOCK = { long: 34, deep: 22, lane: 3 }; // a block of houses, lane and all, along the streets and across them
 const PU = BLOCK.long - BLOCK.lane, PV = BLOCK.deep - BLOCK.lane;
 const STONE = { m: 'church', tone: 5 };
@@ -130,7 +130,7 @@ export function townOf(plan) {
   const { gates: GATES, streets } = plan;
   const WARDS = plan.wards.map((w) => {
     const [mx, my] = w.axis, great = Object.entries(w.great ?? {}).map(([at, what], k) => ({ at, what, k }));
-    const bastions = w.plain ? [] : w.walls.map(([x, y], k) => { const [ax, ay] = w.walls.at(k - 1), [bx, by] = w.walls[(k + 1) % w.walls.length], p = Math.hypot(ax - x, ay - y), q = Math.hypot(bx - x, by - y); let c = -(ax - x) / p - (bx - x) / q, s = -(ay - y) / p - (by - y) / q; const l = Math.hypot(c, s) * (inRing(w.walls, x + c * 0.1, y + s * 0.1).d > 0 ? -1 : 1); c /= l; s /= l; return { x, y, c, s }; });
+    const bastions = w.plain ? [] : w.walls.map(([x, y], k) => { const [ax, ay] = w.walls.at(k - 1), [bx, by] = w.walls[(k + 1) % w.walls.length], p = Math.hypot(ax - x, ay - y), q = Math.hypot(bx - x, by - y); let c = -(ax - x) / p - (bx - x) / q, s = -(ay - y) / p - (by - y) / q; const l = Math.hypot(c, s) * (inRing(w.walls, x + c * 0.1, y + s * 0.1).d > 0 ? -1 : 1); c /= l; s /= l; return { x, y, c, s }; }).filter((B) => !GATES.some((G) => Math.hypot(B.x - G.x, B.y - G.y) < BASTION.clear)); // (none on a corner by a gate, or the two would stand in one another)
     return { ...w, mx, my, near: boxOf(w.walls, STRAYS), bastions, great: new Map(great.map((g) => [g.at, g])) };
   });
   /** The middle of a block of a ward, in the world, or a point `u`, `v` from it. */
