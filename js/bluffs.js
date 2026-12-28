@@ -2,15 +2,17 @@
 // is `bluffArt.js`. A bluff is a long scarp along the shore that rises out of the low ground at one end and dies away into it at the other, with the land behind
 // falling gently back. A battery has the height of the ground it stands on (`ship.stand`, 0 for any ship), and everything here goes by that.
 
-import { BASTION, FORT, GUNS, RAISED } from './config.js';
+import { AMMO, BASTION, FORT, GUNS, RAISED, isRound } from './config.js';
 import { boxOf, hash, inBox, inRing } from './util.js';
 
 /** The level of ground `stand` units up: 0 low, 1 elevated, 2 high. */
 export const levelAt = (stand = 0) => (stand >= RAISED.high ? 2 : stand >= RAISED.elevated ? 1 : 0);
 /** What a level is called to a player; nothing, for low ground. */
 export const levelName = (stand) => ['', 'elevated', 'high'][levelAt(stand)];
-/** How many times as far as from low ground a gun standing at `stand` carries. */
-export const carryOf = (stand = 0) => RAISED.carry[levelAt(stand)];
+/** How many times as far as from low ground a gun standing at `stand` carries, loaded with `kind`: only round shot, hot or cold, gains by the height (the owner's choice), as grape and chain lose their force too soon. */
+export const carryOf = (stand = 0, kind = 'round') => (isRound(kind) ? RAISED.carry[levelAt(stand)] : 1);
+/** How far a shot of `kind` carries from a gun standing at `stand`. */
+export const reachOf = (kind, stand = 0) => GUNS.range * AMMO[kind].range * carryOf(stand, kind);
 /** Whether a gun and its mark, `dist` apart, are too nearly one above the other for either to be laid on the other: under a cliff its guns can't be pointed down so far, nor any below it up. */
 export const tooSteep = (from = 0, to = 0, dist) => dist < RAISED.blind && Math.abs(levelAt(from) - levelAt(to)) > 1;
 
@@ -122,12 +124,14 @@ export class Plinth {
     this.ramp = high ? F.ramp : 0;
     const foot = off(this.ramp + (high ? 0 : 1));
     this.causeway = built ? [off(this.ramp - 0.5), ...way.slice(0, built)] : null;
+    this.ends = this.causeway?.at(-1) ?? foot; // where that comes down to the ground
     this.out = [off(-1.5), foot, ...way];
     // A lantern either side of the gate.
     this.lanterns = [off(-1.4, F.gate + 1), off(-1.4, -F.gate - 1)].map(([a, b]) => ({ x: a, y: b }));
     this.fort = boxOf(this.ring);
     this.box = boxOf([...this.ring, foot, ...(this.causeway ?? [])], 2 * F.path);
     this.skirt = boxOf(this.ring, SKIRT);
+    this.clear = boxOf(this.out, F.path);
     this.near = boxOf([...this.ring, foot, ...(this.causeway ?? [])], 2 * F.path + RAISED.footing * 2);
   }
 

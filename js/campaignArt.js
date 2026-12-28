@@ -4,7 +4,7 @@
 //
 // The sun stands in the upper left, as it does over a battle, so everything is lit there and shaded to the lower right. It's always day here.
 
-import { ACROSS, DOWN, LAST, MARCH, MARCHES, PLACES, TILES, WAYS, beyond, curveOf } from './campaign.js';
+import { ACROSS, DOWN, LAST, PLACES, TILES, WAYS, beyond, curveOf, marched, roadOf } from './campaign.js';
 import { HULLS } from './config.js';
 import { DAY, SHADE, word } from './palette.js';
 import { canvasOf, hash, retire } from './pixels.js';
@@ -756,9 +756,6 @@ export function giveUp(ships) {
   for (const cv of Object.values(ships).flat()) retire(cv);
 }
 
-/** A ship by herself, lying still at (x, y) on another page's picture of the chart. */
-export const shipOn = (g, looks, x, y) => drawShip(g, looks, x, y, 0, false, false);
-
 /** A ship on the map at (x, y) on her waterline, facing east if `east`, on the swell at `time`. */
 function drawShip(g, looks, x, y, time, east, smooth) {
   const bob = Math.round(Math.sin(time * 2.1 + x * 0.05) * 0.9), n = Math.floor(time * 6) % looks.length;
@@ -775,7 +772,7 @@ function drawShip(g, looks, x, y, time, east, smooth) {
 // ------------------------------------------------------------- what moves over it
 
 /** The ways as dots along them, a step apart, and the length of each, in pixels of art. */
-const TRACKS = new Map([...WAYS, MARCHES[0]].map((way) => {
+const TRACKS = new Map(WAYS.map((way) => {
   const pts = curveOf(way).map(([x, y]) => [x * TILE, y * TILE]);
   const run = [0];
   for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -875,11 +872,10 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
     }
   }
 
-  // The ways: gold for those open to him now, those he's sailed in blue, white for the rest, and nothing where no way's open yet.
+  // The ways: gold for those open to him now, those he's sailed in blue, white for the rest.
   const { ways } = campaign;
   for (const way of WAYS) {
     const mine = campaign.sailed(way), open = ways.includes(way), track = TRACKS.get(way);
-    if (!campaign.opens(way)) continue;
     const picked = open && beyond(way, campaign.at) === chosen, size = 3, step = open ? 7 : 9;
     const flow = !picked ? 0 : way.from === campaign.at ? (time * 14) % step : step - (time * 14) % step;
     for (let s = 11 + flow; s < track.length - 9; s += step) {
@@ -897,8 +893,7 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
   for (const [key, place] of Object.entries(PLACES)) {
     const [x, y] = spotOf(key).map(Math.floor);
     if (!seen(x, y)) continue;
-    const won = campaign.log.includes(key);
-    if (key === 'nile') continue; // (nowhere he may go)
+    const won = campaign.holds(key);
     if (next.includes(key) && key === chosen) disc(g, x, y, 10, DAY.canvas[3], DAY.ink[0]); // (a white ring round the one he's bound for)
     if (won) {
       disc(g, x, y, 4, DAY.blue[2], DAY.ink[0]);
@@ -910,23 +905,12 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
     if (key === LAST && !won) flagAt(g, x + 16, y - 26, 'red', time); // (over the arsenal)
   }
 
-  // The Armament, its flagship and a consort beside her, as far along its road as the turns have brought it, with what's left of the road pricked out
-  // in red beside the other ways, till it's beaten; then his own fleet, over everything.
+  // The Armament, its flagship and a consort beside her, as far along its road as the turns have brought it, till it's beaten. Nobody knows where it's bound for
+  // next, so nothing here tells: no line, and lying still it heads as it came. Then his own fleet, over everything.
   if (!campaign.beaten) {
-    const gone = Math.min(MARCHES.length, (campaign.turn + (sailing ? (sailing.turns * sailing.s) / sailing.length : 0)) / MARCH), leg = Math.floor(gone);
-    for (let k = leg; k < MARCHES.length; k++) {
-      const track = TRACKS.get(MARCHES[k]);
-      for (let s = k === leg ? (gone - leg) * track.length + 6 : 6; s < track.length - 4; s += 9) {
-        const [x, y] = along(track, s).map(Math.round);
-        if (!seen(x, y, 4)) continue;
-        g.fillStyle = DAY.ink[0];
-        g.fillRect(x - 2, y - 6, 5, 4);
-        g.fillStyle = DAY.red[3];
-        g.fillRect(x - 1, y - 5, 3, 2);
-      }
-    }
-    const track = TRACKS.get(MARCHES[Math.min(leg, MARCHES.length - 1)]), s = leg < MARCHES.length ? (gone - leg) * track.length : track.length;
-    const [x, y] = along(track, s), [u] = along(track, Math.min(track.length, s + 14)), [v] = along(track, Math.max(0, s - 14)), east = u > v;
+    const gone = marched(campaign.turn + (sailing ? (sailing.turns * sailing.s) / sailing.length : 0)), leg = Math.max(0, Math.ceil(gone) - 1);
+    const track = TRACKS.get(roadOf(campaign.seed).ways[leg]), s = (gone - leg) * track.length;
+    const [x, y] = along(track, s), [u] = along(track, Math.min(track.length, s + 14)), [v] = along(track, Math.max(0, s - 14)), east = gone > 0 && u > v;
     if (seen(x, y, 60)) {
       drawShip(g, ships.enemy, x + 27, y - 9, time + 1, east, !!sailing);
       drawShip(g, ships.enemy, x + 13, y - 2, time, east, !!sailing);

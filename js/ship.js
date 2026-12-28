@@ -6,7 +6,7 @@ import { Shipboard } from './shipboard.js';
 import { lightened } from './shipyard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
-import { carryOf, tooSteep } from './bluffs.js';
+import { reachOf, tooSteep } from './bluffs.js';
 import { wrapAngle } from './util.js';
 import { carried, easeTow } from './tow.js';
 
@@ -57,6 +57,7 @@ export class Ship {
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);
     this.spiked = false; // a battery left empty by those who took it, its guns spiked (`spike`)
     this.grounds = null; // the land a battery stands on (`stand`)
+    this.posts = null; // ...and every battery of the battle, this one too (`walk`, afoot.js)
     this.moor = null; // where a battery was built (`fort`): nothing shifts it
     this.silent = null; // a battery with its last gun gone: seconds since, while its people get away (`Combat.#silence`)
     if (this.dogged) Object.assign(this.board, { dogged: true, strikeAt: 0 });
@@ -499,7 +500,7 @@ export class Ship {
       for (const side of this.board.batteries) {
         const beam = facingOf(side, this.plan);
         const off = Math.abs(Math.atan2(Math.sin(bearing - beam), Math.cos(bearing - beam))) - arcOf(side, this.plan);
-        const reach = carryOf(this.stand) * GUNS.range * Math.max(AMMO[this.ammo[side]].range, 1) + this.plan.length / 2 + closing;
+        const reach = Math.max(reachOf(this.ammo[side], this.stand), GUNS.range) + this.plan.length / 2 + closing;
         if (d > reach || off > swing) continue;
         out[side] = true;
         // Dead ahead or astern he's as near one beam as the other: the side he's on leads.
@@ -789,10 +790,9 @@ export function hullPoints(pose, length = longWay(pose.plan)) {
 
 /**
  * Is the point (tx,ty) inside the arc of her battery `side` (a broadside, or her bow guns) at `pose`?
- * Returns the distance if so, otherwise -1. (`range` is what her shot carries from low ground: from higher it goes further.)
+ * Returns the distance if so, otherwise -1. (`range` is how far her shot carries from where she stands: `reachOf`, bluffs.js.)
  */
 export function inArc(pose, side, tx, ty, range = GUNS.range) {
-  if (pose.stand) range *= carryOf(pose.stand);
   const dx = tx - pose.x;
   const dy = ty - pose.y;
   const d = Math.hypot(dx, dy);
@@ -817,8 +817,7 @@ export function arcTarget(pose, side, targetPose, range = GUNS.range, land = nul
   const dx = targetPose.x - pose.x;
   const dy = targetPose.y - pose.y;
   const o = longWay(targetPose.plan) * 0.33 + 0.01;
-  const far = pose.stand ? range * carryOf(pose.stand) : range;
-  if (dx * dx + dy * dy > (far + o) * (far + o)) return null;
+  if (dx * dx + dy * dy > (range + o) * (range + o)) return null;
   if (arcOf(side, pose.plan) <= Math.PI / 2 && !pose.plan?.splay) {
     const s = Math.sin(pose.heading);
     const c = Math.cos(pose.heading);

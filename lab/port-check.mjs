@@ -9,12 +9,13 @@
 //                                                    with these batteries in place of its own: each its hull, its place in the plate's pixels, and the way it faces, and how high a platform it's raised on, if any
 //
 // It goes by the game's own rules: the port's chart, the arcs and reach of the batteries as they're built, land that stands in the way of
-// shot, and the draught of each class of ship. It says nothing of how hard the guns hit, nor of ships in the port, nor of men landed from boats: for those,
+// shot, and the draught of each class of ship. It says nothing of how hard the guns hit, nor of ships in the port, nor of how men landed from boats would fare: for those,
 // fight it. Exits with 1 if anything's amiss.
 
 import { MAPS, asMade } from '../js/atlas.js';
 import { portLand } from '../js/chart.js';
 import { carryOf, tooSteep } from '../js/bluffs.js';
+import { Approach, walk } from '../js/afoot.js';
 import { DRAUGHT, GUNS, HULLS, MAP, RAISED, TURN_TIME, arcOf } from '../js/config.js';
 import { layField } from '../js/fleet.js';
 import { PORTS, garrisonOf, placed } from '../js/ports.js';
@@ -68,7 +69,7 @@ function lay(name) {
   port.posts = posts;
   const land = portLand(name, chart.seed, make);
   for (const f of enemy) f.grounds = land; // (so each stands as high as its ground, `RAISED`)
-  return { land, forts: enemy, zone: zones.player };
+  return { land, forts: enemy, zone: zones.player.usual };
 }
 
 /**
@@ -78,7 +79,7 @@ function lay(name) {
  */
 function bears(fort, x, y, land) {
   const sides = fort.board.batteries.filter((side) => fort.board.guns.some((g) => g.side === side));
-  if (!sides.some((side) => inArc(fort, side, x, y, reach) >= 0) || land?.screened(fort.x, fort.y, x, y, fort.stand)) return false;
+  if (!sides.some((side) => inArc(fort, side, x, y, reach * carryOf(fort.stand)) >= 0) || land?.screened(fort.x, fort.y, x, y, fort.stand)) return false;
   const c = Math.cos(fort.heading), s = Math.sin(fort.heading), far = reach * carryOf(fort.stand);
   return fort.board.guns.some((g) => {
     const ox = fort.x + g.x * c - g.y * s, oy = fort.y + g.x * s + g.y * c, n = fort.sideNormal(g.side), d = Math.hypot(x - ox, y - oy);
@@ -202,6 +203,21 @@ for (const name of ports) {
     if (sea) wrong.push(`${f.name} has its back to the open sea`);
     if (behind > 3 && open > BACK) wrong.push(`${f.name} has its flanks open to water under no guns`);
     if (helped < HELP) wrong.push(`${f.name} would have little help if it were attacked`);
+  });
+  // Each must have a way up to it on foot, from water a boat can come to: that's how it's stormed, and how its people get away.
+  console.log('  The way up to each, for men landed from boats lying in the road:');
+  forts.forEach((f, k) => {
+    const way = new Approach(land, f).by({ x: road[0], y: road[1] }), on = (p) => [p.x / port.plan.scale + port.plan.x, p.y / port.plan.scale + port.plan.y].map(Math.round).join(',');
+    if (!way) { wrong.push(`${f.name} has no way up to it for men landed from boats`); return; }
+    console.log(`    ${k + 1}. ${f.name}: ashore at ${on(way)}, and ${Math.round(way.path.reduce((d, p, i, all) => d + (i ? Math.hypot(p.x - all[i - 1].x, p.y - all[i - 1].y) : 0), 0))} units on foot by ${way.path.slice(1).map(on).join('  ')}`);
+  });
+  // And which of the others its people can walk to: the only ones they may be sent to.
+  for (const f of forts) Object.assign(f, { grounds: land, posts: forts });
+  console.log('  On foot between them (turns):');
+  forts.forEach((f, k) => {
+    const to = forts.map((o, j) => [j + 1, walk(f, o)]).filter(([, w]) => w);
+    console.log(`    ${k + 1}. ${f.name}: ${to.map(([j, w]) => `${j} in ${Math.ceil(w.seconds / TURN_TIME)}`).join(', ') || 'none'}`);
+    if (forts.length > 1 && !to.length) wrong.push(`${f.name} has no way on foot to any other battery`);
   });
   for (const [kind, who] of Object.entries(CLASSES)) {
     const wet = afloat(land, DRAUGHT[kind]), found = (ways[kind] = wayIn(wet, hot, from, to));

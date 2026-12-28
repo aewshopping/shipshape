@@ -4,14 +4,14 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, facingOf, RAM, AMMO, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, FORT, isRound, edgeGap } from './config.js';
+import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, facingOf, RAM, AMMO, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, FORT, RAISED, isRound, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
-import { carryOf, flightPath, tooSteep } from './bluffs.js';
+import { carryOf, flightPath, reachOf, tooSteep } from './bluffs.js';
 import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { burst, damped, debrisReach } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
-import { Boarding, muster, predictMeeting } from './boarding.js';
+import { Boarding, entered, muster, predictMeeting } from './boarding.js';
 import { TOW_HAND } from './shipboard.js';
 import { Tow, hindrance, lies } from './tow.js';
 
@@ -246,7 +246,7 @@ export function ammoRange(key) {
  * island, `land`) no land stands between.
  */
 export function bears(pose, side, targetPose, ammo, land = null) {
-  return arcTarget(pose, side, targetPose, ammoRange(ammo), land) != null;
+  return arcTarget(pose, side, targetPose, reachOf(ammo, pose.stand), land) != null;
 }
 
 /**
@@ -292,7 +292,8 @@ export class Combat {
 
   /** Let every battery know the land it stands on, and so how high (`Ship.stand`): asked for as soon as the ships and the land are laid, before anything's planned. */
   standOn(ships) {
-    for (const s of ships) if (s.fort) s.grounds = this.land;
+    if (this.posts?.land !== this.land) this.posts = Object.assign(ships.filter((s) => s.fort), { land: this.land });
+    for (const s of this.posts) Object.assign(s, { grounds: this.land, posts: this.posts });
   }
 
   /** Drain events produced since the last call. */
@@ -368,7 +369,7 @@ export class Combat {
           this.#layMortar(ship, manned[0], blockers);
           continue;
         }
-        const range = ammoRange(ship.ammo[side]) * carryOf(ship.stand);
+        const range = reachOf(ship.ammo[side], ship.stand);
         const n = ship.sideNormal(side);
         const beam = Math.atan2(n.y, n.x);
         let fired = false;
@@ -673,6 +674,11 @@ export class Combat {
           if (c.alive && c.team !== ship.team && !c.fight && !c.crossing && !(deck.surrendered && c.team === deck.team)) targets.push({ c, deck, ...toWorld(deck, c.x, c.y) });
         }
       }
+      // And men coming up on foot to storm a battery, with nothing in between: at those coming for his own he fires whatever his orders, as at boarders.
+      for (const r of this.boarding.rafts) {
+        if (!r.march || !(firing || r.men[0]?.transfer?.to === ship) || Math.hypot(r.x - ship.x, r.y - ship.y) > MUSKET.range + ship.plan.long) continue;
+        for (const c of r.men) if (c.alive && c.team !== ship.team && c.afoot && !(this.land && this.#walled(ship, c.afoot))) targets.push({ c, deck: null, x: c.afoot.x, y: c.afoot.y });
+      }
       if (!targets.length) continue;
       const sway = MUSKET.spread + MUSKET.turnSpread * Math.abs(ship.turnRate);
       for (const m of shooters) {
@@ -686,6 +692,12 @@ export class Combat {
         m.firedAge = 0;
         // Into the frame of the deck he's firing across.
         const deck = t.deck;
+        if (!deck) {
+          const [dx, dy] = [Math.cos(ang), Math.sin(ang)];
+          const res = this.boarding.musketAfoot({ x: from.x, y: from.y, dx, dy, dist, level: Math.abs(gauss() * sway * dist) < MUSKET.manHeight / 2, by: m });
+          this.events.push({ type: 'musket', ship: null, by: ship, x: from.x, y: from.y, dirX: dx, dirY: dy, ...res });
+          continue;
+        }
         const o = toLocal(deck, from.x, from.y);
         const rel = ang - deck.heading;
         // Too high or too low and it misses everyone; that gets likelier with distance.
@@ -696,6 +708,13 @@ export class Combat {
         this.events.push({ type: 'musket', ship: deck, by: ship, x: from.x, y: from.y, dirX: Math.cos(ang), dirY: Math.sin(ang), ...res });
       }
     }
+  }
+
+  /** Whether the walls of a town, or its houses, stand between a ship or battery and a point ashore, `p`. */
+  #walled(ship, p) {
+    const n = Math.ceil(Math.hypot(p.x - ship.x, p.y - ship.y) / 3);
+    for (let k = 1; k < n; k++) if (this.land.top(lerp(ship.x, p.x, k / n), lerp(ship.y, p.y, k / n)) > RAISED.climb + ship.stand + TERRAIN.beach && !this.land.rise(lerp(ship.x, p.x, k / n), lerp(ship.y, p.y, k / n))) return true;
+    return false;
   }
 
   /**
@@ -842,7 +861,7 @@ export class Combat {
         }
         continue;
       }
-      if (!s.board.captain.alive && !s.board.captainMourned) {
+      if (s.board.captain && !s.board.captain.alive && !s.board.captainMourned) {
         s.board.captainMourned = true;
         this.events.push({ type: 'captain', ship: s });
       }
@@ -859,7 +878,7 @@ export class Combat {
         // Every ship of her side grappled with her strikes too: they stood or fell together.
         // With the enemy alongside or aboard, she is carried and her people made prisoner
         // (even by boarders whose own ship has gone down under them).
-        for (const [o, by] of muster(s).mates.filter((m) => !m.unyielding).map((m) => [m, this.boarding.captorOf(m)])) {
+        for (const [o, by] of muster(s).mates.filter((m) => !m.unyielding && (!m.fort || entered(m))).map((m) => [m, this.boarding.captorOf(m)])) {
           if (by) this.boarding.carry(o, by, this.events);
           else {
             o.strike();
@@ -893,13 +912,14 @@ export class Combat {
   /**
    * Whether her side has too few hands left to fight her: on her own, `strikeAt` or fewer; grappled with others of her
    * side, no more than all their limits added together among them all. (Burning by her captain's order, she's meant to be
-   * left: she fights on while there's a man aboard.) A rowing boat never strikes while a man of hers lives.
+   * left: she fights on while there's a man aboard.) A rowing boat never strikes while a man of hers lives, and a battery never does for want of hands: with nobody
+   * left in it, it's taken by the first enemy inside.
    */
   #tooFew(s) {
     if (s.group?.some((o) => o.sinking && !o.rafted)) return false; // a ship of the group has just gone, and her people are on their way over
     if (s.unyielding) return false;
+    if (s.fort && !entered(s)) return false;
     const m = muster(s);
-    if (s.fort && s.board.condemned && !m.foes) return false; // its people are out of it, and there's nobody in it to take it
     return m.hands <= m.least;
   }
 
@@ -941,8 +961,8 @@ export class Combat {
     const bore = gun.w.leak; // a heavier ball opens a bigger hole
     const hit = gun.w.hit; // ...more often, and dismounts a gun more surely
     const kind = AMMO[ammo];
-    const carry = carryOf(ship.stand); // from raised ground it goes further, and tells as much at the end of its reach as any
-    const range = ammoRange(ammo) * carry;
+    const carry = carryOf(ship.stand, ammo); // from raised ground round shot goes further, and tells as much at the end of its reach as any
+    const range = reachOf(ammo, ship.stand);
     const n = ship.sideNormal(side);
     const { x: ox, y: oy } = muzzle(ship, side, gx, gy);
     const beamAngle = Math.atan2(n.y, n.x);

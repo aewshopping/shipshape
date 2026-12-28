@@ -195,11 +195,13 @@ export class ShipView {
 
   /** A broadside kicks her the other way (her bow guns, firing along her keel, don't roll her). */
   recoil(side) {
-    if (side !== 'port' && side !== 'starboard') return;
+    if (this.ship.fort || (side !== 'port' && side !== 'starboard')) return; // (a battery's walls stand fast)
     this.rollVel += (side === 'starboard' ? -1 : 1) * 3.2;
   }
 
+  /** A blow shakes her (never a battery: it's built on the ground). */
   hit() {
+    if (this.ship.fort) return;
     this.shudder = Math.min(1, this.shudder + 0.5);
   }
 
@@ -283,6 +285,13 @@ export class ShipView {
       this.art.draw(ctx, this.ship, { ...at, time, dt, auto: this.auto });
     }
     this.place = null;
+  }
+
+  /** She isn't drawn this frame, the battle being shown on a chart: her picture keeps up with her all the same. */
+  keep(cam, time, dt) {
+    if (this.gone || this.hidden) return;
+    this.far.rest(time);
+    this.art.keep(this.ship, { ...this.#placing(cam), time, dt });
   }
 
   /** The men crossing to her from another ship, over every hull (after every ship is drawn). */

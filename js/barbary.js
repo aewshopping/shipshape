@@ -3,7 +3,7 @@
 // (`GUIDES/port-types.md`).
 import { ART_UNIT as U, hash } from './pixels.js';
 import { boxOf, inBox, inRing } from './util.js';
-import { wallRing } from './town.js';
+import { LIGHT, SHEDS, STAIRS, byStairs, wallRing } from './town.js';
 
 /** Its colours, a ramp for each thing: `houses` their walls and `floors` their roofs, one of each to a house. `bright` is whitewash under a red castle, the owner's choice for Tripoli. */
 export const STYLES = {
@@ -89,7 +89,6 @@ export function townOf(plan) {
   const { walls: WALLS, castle: CASTLE, mole: MOLE, mosques: MOSQUES, yard: [KX, KY], gates: GATES, market: [SX, SY, SQ] } = plan, style = STYLES.bright;
   const C = Math.cos(plan.lanes), S = Math.sin(plan.lanes); // the lie of its lanes, along the harbour
   const MA = Math.atan2(plan.quay[1], plan.quay[0]), MC = Math.cos(MA), MS = Math.sin(MA); // the way the mole runs out
-  const LIGHT = { a: 22, b: 7 }; // where the harbour light stands, along the mole and toward the port, units
   // (Most of the picture is nowhere near the mole or the castle, and needn't be measured against them.)
   const NEAR_MOLE = boxOf(MOLE), NEAR_CASTLE = boxOf(CASTLE, 9), NEAR_TOWN = boxOf(WALLS, 6);
 
@@ -135,11 +134,11 @@ export function townOf(plan) {
     const a = (x - MOLE[0][0]) * MC + (y - MOLE[0][1]) * MS, b = -(x - MOLE[0][0]) * MS + (y - MOLE[0][1]) * MC; // along it, and toward the port
     const slab = joint(a + 90, b + 90, 3.4, 2.2);
     if (d < 1.2) return b < 0 && a > 8 ? { h: 1.7 + (((a % 2.6) + 2.6) % 2.6 < 1.5 ? 2.2 : 1.2), m: 'quay', tone: 5 } : { h: 1.9, m: 'quay', tone: 5 };
-    const n = Math.floor((a - 11.5) / 19), t = a - 11.5 - n * 19;
-    if (n > 0 && n < 3 && t < 15.5 && b > 4 && b < 11.4) return { h: 5 + ball(b - 7.7, 3.7, 0.75), m: 'shed', tone: 5, look: 'doors' };
+    const n = Math.floor((a - SHEDS.from) / SHEDS.every), t = a - SHEDS.from - n * SHEDS.every;
+    if (SHEDS.rows.includes(n) && t < SHEDS.long && b > SHEDS.b0 && b < SHEDS.b1) return { h: 5 + ball(b - 7.7, 3.7, 0.75), m: 'shed', tone: 5, look: 'doors' };
     // By the first of them the harbour light. (The end of it is the battery's.)
     const lamp = Math.hypot(a - LIGHT.a, b - LIGHT.b);
-    if (lamp < 3.4) return lamp < 1.3 ? { h: 12.6 + ball(lamp, 1.3), m: 'tiles', tone: 4 } : lamp < 1.9 ? { h: 9.6, m: 'lamp', r: 'gold', tone: 2 } : { h: lamp > 2.9 ? 9.4 : 8.8, m: 'minaret', tone: lamp > 2.9 ? 5 : 4 };
+    if (lamp < LIGHT.r) return lamp < 1.3 ? { h: 12.6 + ball(lamp, 1.3), m: 'tiles', tone: 4 } : lamp < 1.9 ? { h: 9.6, m: 'lamp', r: 'gold', tone: 2 } : { h: lamp > 2.9 ? 9.4 : 8.8, m: 'minaret', tone: lamp > 2.9 ? 5 : 4 };
     // Casks, bales and sacks, landed in heaps between the sheds and the water.
     if (a > 30 && a < 66 && b > 12.6 && d > 1.2 && hash(Math.floor(a / 10.4), 3, 62) < 0.62) {
       const i = Math.floor(a / 2.6), j = Math.floor((b - 12.6) / 2.6), w = hash(i, j, 61), du = a - (i + 0.5) * 2.6, dv = b - 12.6 - (j + 0.5) * 2.6, q = Math.max(Math.abs(du), Math.abs(dv)), o = Math.hypot(du, dv);
@@ -178,7 +177,7 @@ export function townOf(plan) {
   };
 
   // The water and beach about it with nothing of it anywhere near, marked once, a square of `SQ_OPEN` units at a time: most points asked about lie there, and needn't be measured against all of it.
-  const about = boxOf([...WALLS, ...CASTLE, ...MOLE, ...plan.quays.flat(), ...SEAWALL], 12), across = Math.ceil((about.x1 - about.x0) / SQ_OPEN), RINGS = [[WALLS, STRAYS.walls], [CASTLE, STRAYS.castle], ...[MOLE, SEAWALL, ...plan.quays].map((ring) => [ring, STRAYS.quay])];
+  const about = boxOf([...WALLS, ...CASTLE, ...MOLE, ...plan.quays.flat(), ...SEAWALL], 12), across = Math.ceil((about.x1 - about.x0) / SQ_OPEN), RINGS = [[WALLS, STRAYS.walls], [CASTLE, STRAYS.castle], ...[MOLE, SEAWALL, ...plan.quays].map((ring) => [ring, STRAYS.quay]), ...plan.stairs.map(({ x, y }) => [[[x - 6, y - 6], [x + 6, y - 6], [x + 6, y + 6], [x - 6, y + 6]], 0])];
   const OPEN = Uint8Array.from({ length: across * Math.ceil((about.y1 - about.y0) / SQ_OPEN) }, (_, k) => {
     const x = about.x0 + ((k % across) + 0.5) * SQ_OPEN, y = about.y0 + (Math.floor(k / across) + 0.5) * SQ_OPEN;
     return RINGS.every(([ring, strays]) => inRing(ring, x, y).d < -(strays + SQ_OPEN * 0.71)) ? 1 : 0;
@@ -189,6 +188,14 @@ export function townOf(plan) {
   /** What stands at a point of the world: `{ h, m, tone, r, k, look }`, how high, of what, how pale, its ramp if it has one of its own, which house it is, and what its walls show. */
   const standing = (x, y) => {
     if (open(x, y)) return none;
+    // Steps cut into the side of a quay, down to the boats: each a tread lower than the last, with its edge worn dark.
+    for (const s of plan.stairs) {
+      if (Math.abs(x - s.x) > 8 || Math.abs(y - s.y) > 8) continue;
+      const { out, along } = byStairs(s, x, y), t = ((out + STAIRS.deep) / (STAIRS.deep + STAIRS.out)) * STAIRS.steps, k = Math.floor(t);
+      if (k >= STAIRS.steps || k < 0 || Math.abs(along) > STAIRS.half + 0.6) continue;
+      if (Math.abs(along) > STAIRS.half) return { h: 1.9, m: 'quay', tone: 5 };
+      return { h: 1.6 * (1 - k / STAIRS.steps) + 0.1, m: 'quay', tone: t - k > 0.6 ? 1 : 4.6 - k * 0.15 };
+    }
     const mole = inBox(NEAR_MOLE, x, y) ? inRing(MOLE, x, y) : OUT;
     const quay = quayAt(x, y), onIt = () => onQuay(quay, x, y) ?? none;
     if (mole.d > 0) return mole.d < 1.2 && quay.d > 1.2 ? onIt() : onMole(mole.d, x, y);

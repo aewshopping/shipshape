@@ -4,4 +4,4 @@
 .chart-code input { flex: 1 1 0; width: 0; min-width: 0; padding: 0 8px; word-spacing: -1.5px; font-variant-numeric: tabular-nums; } /* (room for some eighteen figures on the narrowest phone, and more on any other) */
 .die { flex: 0 0 44px; width: 44px; height: 44px; padding: 9px; background: none; }
 .die svg { display: block; width: 26px; height: 26px; }
-.chart-row.off { opacity: 0.4; }
+.chart-row.off, .holds-row.off > .row-name { opacity: 0.4; }

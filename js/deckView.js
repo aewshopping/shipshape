@@ -311,7 +311,7 @@ export class DeckView {
     const crew = handsAtHome(ship);
     const all = muster(ship);
     const joined = all.mates.length > 1;
-    const [hands, least, full] = joined ? [all.hands, all.least, all.mates.reduce((n, s) => n + s.board.complement, 0)] : [crew, b.strikeAt, b.complement];
+    const [hands, least, full] = joined ? [all.hands, all.least, all.mates.reduce((n, s) => n + s.board.complement, 0)] : [crew, ship.fort ? 0 : b.strikeAt, b.complement]; // (a battery never strikes for want of hands)
     const yielding = ship.alive && outnumbered(all);
     const crewCls = yielding || hands <= least + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '';
     // Gone down: how many of her people are out there on a raft.
@@ -343,6 +343,7 @@ export class DeckView {
       cls = 'warn';
     }
     else if (ship.spiked) alert = '🔨 Its guns are spiked';
+    else if (ship.fort && ship.alive && !b.crewAlive) alert = 'Empty: nobody to fire its guns';
     else if (ship.captured) alert = '⚑ Carried by boarders';
     else if (ship.struck) alert = `⚑ Struck ${ship.fort ? 'its' : 'her'} colours`;
     else if (b.blaze?.fuse != null) alert = `💥 ${ship.fort ? 'Its' : 'Her'} magazine is going!`;
@@ -362,7 +363,7 @@ export class DeckView {
       // On the bottom: she works off by heading for deeper water.
       alert = '⚓ Aground: steer for deeper water';
       cls = 'warn';
-    } else if (!b.captain.alive) {
+    } else if (b.captain && !b.captain.alive) {
       alert = '☠ Captain killed';
       cls = 'warn';
     } else if (held) {

@@ -50,7 +50,7 @@ import { GUNS, MORTAR, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY,
 import { minCrewOf, mayPullTo, maySendTo, groupOf, muster } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
-import { carryOf } from './bluffs.js';
+import { carryOf, reachOf } from './bluffs.js';
 import { insideHull, entryFace, hullGap, hullsApart } from './hitbox.js';
 import { rangeMult, ammoRange, ramDamage } from './combat.js';
 import { debrisReach } from './fire.js';
@@ -246,7 +246,7 @@ function manBattery(me, enemies, boats, fleet, fireThreshold, island) {
   planDuties(me);
   me.orders.heave = [];
   const boatNear = boatInReach(me, boats);
-  const bearing = (side) => enemies.find((e) => arcTarget(me, side, e, GUNS.range, island));
+  const bearing = (side) => enemies.find((e) => arcTarget(me, side, e, reachOf('round', me.stand), island));
   const main = me.board.batteries.map(bearing).find(Boolean) ?? enemies[0] ?? null;
   if (main && !me.bowOnly) {
     // A bastion's two sides may each have an enemy of its own: each loads for his, and fires on him.
@@ -267,7 +267,7 @@ function manBattery(me, enemies, boats, fleet, fireThreshold, island) {
 }
 
 /** Whether grape will serve against `foe`: men enough on his deck and near enough, or a little further if it's `loaded` already. */
-const grapeAt = (me, foe, loaded) => foe.crewFrac > 0.3 && Math.hypot(foe.x - me.x, foe.y - me.y) < ammoRange('grape') * carryOf(me.stand) * (loaded ? 1.4 : 0.9);
+const grapeAt = (me, foe, loaded) => foe.crewFrac > 0.3 && Math.hypot(foe.x - me.x, foe.y - me.y) < ammoRange('grape') * (loaded ? 1.4 : 0.9);
 
 /** Whether she has the hands to storm the battery `foe`, and it isn't about to go up. */
 function storms(me, foe) {
@@ -309,7 +309,7 @@ function bombard(me, cmd, foe, foeCmd, memo) {
   const wide = Math.max(0, off - MORTAR.arcHalf * 0.7);
   const far = Math.max(0, d - BOMB.far);
   // (A battery on raised ground reaches further, and her mortar further still: she keeps out of it.)
-  const near = foe.stand ? Math.max(BOMB.near, Math.min(BOMB.far - BOMB_ROOM, GUNS.range * carryOf(foe.stand))) : BOMB.near;
+  const near = foe.stand ? Math.max(BOMB.near, Math.min(BOMB.far - BOMB_ROOM, reachOf('round', foe.stand))) : BOMB.near;
   let score = -hurt - BOMB.aim * wide - BOMB.reach * far - BOMB.room * Math.max(0, near - d);
   // With the mark in her arc and in range she takes her way off; otherwise she keeps enough on her to steer by.
   if (!wide && !far) score -= BOMB.still * cmd.v1;
@@ -649,13 +649,13 @@ function faceMult(to, from) {
  * counts for half of what round shot is good for (the men it kills, the rest).
  */
 function shotValue(shooter, side, target, ammo, targetShip, bore = 1, island = null) {
-  const a = arcTarget(shooter, side, target, ammoRange(ammo), island);
+  const a = arcTarget(shooter, side, target, reachOf(ammo, shooter.stand), island);
   if (!a) return 0;
   if (ammo === 'shell') return SHELL_WORTH / (1 + (target.speed ?? 0) / MORTAR.brisk);
   const useful = isRound(ammo) ? (1 + bore) / 2
     : ammo === 'grape' ? (targetShip.crewFrac > 0.3 ? 0.9 : 0.4)
     : !targetShip.board.masts.length ? 0 : targetShip.sailFrac > 0.6 ? 0.6 : 0.2;
-  return rangeMult(shooter.stand ? a.dist / carryOf(shooter.stand) : a.dist) * (targetShip.fort ? pastWalls(targetShip, target, shooter) : faceMult(target, shooter)) * useful;
+  return rangeMult(shooter.stand ? a.dist / carryOf(shooter.stand, ammo) : a.dist) * (targetShip.fort ? pastWalls(targetShip, target, shooter) : faceMult(target, shooter)) * useful;
 }
 
 /** Estimated ram damage if `a`'s prow is inside `b` at these poses, as between equal ships. */
@@ -1172,6 +1172,7 @@ export function planPrize(terms) {
  */
 export function planDeployment(all, zone, land = null) {
   if (zone.open) return lieAtAnchor(all); // (holding a port, each lies where the port has her)
+  zone = zone.usual ?? zone; // (and coming at one, its captains keep together where ships come in from)
   const forts = all.filter((s) => s.fort);
   const ships = all.filter((s) => !s.fort);
   if (forts.length) layDefault(all, zone);

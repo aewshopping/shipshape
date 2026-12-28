@@ -17,7 +17,7 @@ import { hash } from './util.js';
 
 /** Pixels a side of the picture. */
 export const ACROSS = 184;
-const PX = (2 * MAP.half) / ACROSS; // world units to a pixel
+const PX = (2 * MAP.half) / ACROSS; // world units to a pixel of it
 /** Points looked at a side of each pixel, so a shoal thinner than one still shows. */
 const FINE = 2;
 
@@ -63,13 +63,16 @@ function dry(h, x, y, { recipe, lie, stony, town, works }) {
   return grown && h >= TERRAIN.woodFrom && hash(Math.floor(x / 9), Math.floor(y / 9), 3) < 0.55 * (recipe.wood ?? (recipe.grown ?? 2) / 2) ? grown : open;
 }
 
-/** The pixels of a picture of `pieces` of land (`{ dx, dy, bounds, height(x, y), recipe, lie, rocks }`, heights and all in a piece's own frame). */
-function draw(pieces) {
-  const n = ACROSS * FINE, step = PX / FINE, high = new Float32Array(n * n).fill(-1), what = new Uint32Array(n * n).fill(SEA);
+/**
+ * Make a picture of the whole map, `ACROSS` pixels a side, a row at a time (a generator, giving its pixels at the last), of `pieces` of land
+ * (`{ dx, dy, bounds, height(x, y), recipe, lie, rocks }`, heights and all in a piece's own frame). For the map page, and the battle's own chart (chartView.js).
+ */
+export function* surveyed(pieces, ACROSS) {
+  const PX = (2 * MAP.half) / ACROSS, n = ACROSS * FINE, step = PX / FINE, high = new Float32Array(n * n).fill(-1), what = new Uint32Array(n * n).fill(SEA);
   for (const p of pieces) {
     const at = (v) => Math.ceil((v + MAP.half) / step - 0.5), B = p.bounds;
     const i0 = Math.max(0, at(B.minX + p.dx)), i1 = Math.min(n, at(B.maxX + p.dx)), j0 = Math.max(0, at(B.minY + p.dy)), j1 = Math.min(n, at(B.maxY + p.dy));
-    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+    for (let j = j0; j < j1; j++, yield) for (let i = i0; i < i1; i++) {
       const x = (i + 0.5) * step - MAP.half - p.dx, y = (j + 0.5) * step - MAP.half - p.dy, h = p.height(x, y), k = j * n + i;
       if (h <= high[k] || h < -DRAUGHT.deep) continue;
       high[k] = h;
@@ -78,7 +81,7 @@ function draw(pieces) {
   }
   // Each pixel the mean of the points in it.
   const out = new Uint32Array(ACROSS * ACROSS);
-  for (let j = 0; j < ACROSS; j++) for (let i = 0; i < ACROSS; i++) {
+  for (let j = 0; j < ACROSS; j++, yield) for (let i = 0; i < ACROSS; i++) {
     let r = 0, g = 0, b = 0;
     for (let v = 0; v < FINE; v++) for (let u = 0; u < FINE; u++) {
       const c = what[(j * FINE + v) * n + i * FINE + u];
@@ -100,9 +103,16 @@ function draw(pieces) {
   return out;
 }
 
-/** What `draw` needs of a piece of land laid on a map (an `Island`). */
+/** All of the map page's little picture of `pieces`, at once. */
+function draw(pieces) {
+  const work = surveyed(pieces, ACROSS);
+  for (;;) { const { done, value } = work.next(); if (done) return value; }
+}
+
+/** What `surveyed` needs of a piece of land laid on a map (an `Island`). */
 const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height: (x, y) => survey.chart.at(x, y), recipe: survey.recipe, lie: survey.lie, stony: (x, y) => survey.stony(x, y), rocks: survey.rocks, town: survey.town, works: survey.bluffs.filter((b) => b.made), get shoal() { return !!survey.recipe.shoal; } });
-const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
+/** ...and of all the land of a battle. */
+export const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
 
 // The finished squares at most, each look's trees and patches, the granite's, and an island's hilltop (MB); a port's town, and each fort of its; a rock's shapes, a unit of its length (bytes).
 const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 14, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600, town: 2.5, fort: 0.6 };
@@ -138,12 +148,12 @@ export function weighs(land) {
 let last = { isles: '', shoals: '', pieces: [] };
 
 /**
- * The picture of the map a `number` stands for, about the squadrons of `ships` (their designs), stage by stage: each
+ * The picture of the map a `number` stands for, about the squadrons of `ships` (their designs, and who `holds` it if it's a port), stage by stage: each
  * `{ pixels, zones }`, the zones' corners in shares of the picture, the last with `took`, the milliseconds it took to work out, and `mb`, what it'll weigh, part by part (`weighs`). The caller may leave off between stages (and does, once the player's
  * changed something more).
  */
 export function* sketch(number, ships) {
-  const began = performance.now(), chart = readChart(number), { make, seed } = chart, squadrons = squadronsOf({ ...ships, enemy: garrisoned(ships.enemy ?? [], chart) });
+  const began = performance.now(), chart = { ...readChart(number), holds: ships.holds }, { make, seed } = chart, squadrons = squadronsOf({ ...ships, ...Object.fromEntries(['player', 'enemy'].map((team) => [team, garrisoned(ships[team] ?? [], chart, team)])) });
   const { zones } = layField(squadrons, chart);
   const corners = Object.entries(zones).filter(([, z]) => !z.open).map(([team, z]) => {
     const c = Math.cos(z.facing), s = Math.sin(z.facing), d = z.depth / 2, w = z.width / 2;

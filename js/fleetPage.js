@@ -17,7 +17,7 @@ const gunsOf = (ship) => (ship.guns ?? 0) + deriveStats(ship).plan.bowGuns.lengt
 
 /**
  * Show the page in `root` (the overlay) for `campaign`, before the battle at `place`, or, with none, only to look over and change.
- * `onChange()` whenever he's changed something, `onFight()` as he goes to battle, `onBack()` for the chart.
+ * `onChange()` whenever he's changed something, `onFight()` as he goes to battle, `onBack()` for the chart (but not once he's sailed: he's seen what the Armament did meanwhile).
  */
 export function showFleet(root, campaign, place, { onChange, onFight, onBack }) {
   root.innerHTML = `
@@ -25,12 +25,12 @@ export function showFleet(root, campaign, place, { onChange, onFight, onBack }) 
       <header class="muster-head"><h2></h2></header>
       <div class="fleet-tally"><p aria-live="polite"></p><button class="key" type="button" data-act="share">Share out</button></div>
       <main class="muster-body"><div class="berths"></div></main>
-      <footer class="muster-foot">${place ? '<button class="key back" type="button">Back</button><button class="key main go" type="button">To Battle</button>' : '<button class="key main back" type="button">Done</button>'}</footer>
+      <footer class="muster-foot">${place ? `${place === campaign.at ? '<button class="key back" type="button">Back</button>' : ''}<button class="key main go" type="button">To Battle</button>` : '<button class="key main back" type="button">Done</button>'}</footer>
     </div>`;
   root.classList.remove('hidden', 'curtain', 'start');
   root.classList.add('page');
   const $ = (sel) => root.querySelector(sel);
-  $('h2').textContent = place ? `Fleet for ${called(place)}` : 'Your fleet';
+  $('h2').textContent = place ? (campaign.meets(place) ? 'The Armament is here!' : `Fleet for ${called(place)}`) : 'Your fleet';
 
   const rows = campaign.fleet.map((ship, k) => {
     const row = document.createElement('section');
@@ -97,7 +97,7 @@ export function showFleet(root, campaign, place, { onChange, onFight, onBack }) 
     tell();
     onChange();
   });
-  $('.back').addEventListener('click', () => leave(onBack), { once: true });
+  $('.back')?.addEventListener('click', () => leave(onBack), { once: true });
   $('.go')?.addEventListener('click', () => leave(onFight), { once: true });
   tell();
 }

@@ -4,8 +4,10 @@
 // pinch and drag to look about for himself; then the glass stays where he put
 // it. Pinching doesn't take it off a ship it follows; dragging the sea does.
 // For a captain taking his turn it's laid on his ship as close as he last had it.
+// Drawn back past the art's furthest it shows the battle on a chart (`charting`, chartView.js), out to the whole map.
 // World x runs to the right and world y down the screen.
 
+import { MAP } from './config.js';
 import { damp } from './util.js';
 import { settleScale, nearestScale } from './pixels.js';
 
@@ -14,6 +16,15 @@ const SETTLE_AFTER = 0.25;
 
 /** World units across the view when the glass is first trained on a ship: her length and a little sea either side. */
 const DETAIL_SPAN = 46;
+
+/** World units up the screen when the art is drawn as small as it goes: past that it's a chart. */
+const FURTHEST = 960;
+/** How far past that the glass must be drawn, as a share of its scale, before it's the chart. */
+const CHART_AT = 0.95;
+/** Drawn right back on the chart: units left to see past the map's edge, and pixels of the screen under the cards at the top and the buttons at the bottom. */
+const WHOLE = { past: 32, top: 64, bottom: 136 };
+/** Units past the edge of the map the player may look. */
+const LOOK_PAST = 60;
 
 export class CameraRig {
   constructor() {
@@ -105,20 +116,27 @@ export class CameraRig {
 
   /**
    * Farthest and closest the glass can be drawn, in pixels per world unit:
-   * from the whole fight down to a sailor a few dozen pixels tall (closer
-   * than that would only blow the pixels up).
+   * from the whole of the map (`min`), on the chart, down to a sailor a few dozen
+   * pixels tall (closer than that would only blow the pixels up); and the furthest the art is drawn (`far`).
    */
   get #limits() {
-    return { min: this.h / 960, max: nearestScale(this.dpr) };
+    const far = this.h / FURTHEST, side = 2 * (MAP.half + WHOLE.past);
+    return { min: Math.min(far, this.w / side, Math.max(this.h * 0.6, this.h - WHOLE.top - WHOLE.bottom) / side), far, max: nearestScale(this.dpr) };
+  }
+
+  /** Whether it's drawn back so far that the battle is shown on a chart. */
+  get charting() {
+    return this.scale < (this.h / FURTHEST) * CHART_AT;
   }
 
   /**
    * The nearest scale to `s` that draws a pixel of art a whole number of
    * screen pixels across (or a whole fraction of one), so the pixel art is
-   * crisp and even when the glass is still.
+   * crisp and even when the glass is still. On the chart, any will do.
    */
   #settled(s) {
-    const { min, max } = this.#limits;
+    const { min: least, far: min, max } = this.#limits;
+    if (s < min * CHART_AT) return Math.max(least, s);
     let want = settleScale(Math.min(max, s), this.dpr);
     if (want > max * 1.0001) want = max;
     return want < min * 0.999 ? settleScale(min * 1.5, this.dpr) : want;
@@ -164,17 +182,23 @@ export class CameraRig {
     this.#hold();
   }
 
-  /** Keep the view where the player put it (but never far from the fight). */
+  /** Keep the view where the player put it: anywhere on the map, or near the fight wherever that is. */
   #hold() {
     this.manual = true;
     this.laid = null;
     const b = this.bounds;
     if (b) {
       const m = 150; // world units he may look past the action
-      this.x = Math.min(b.maxX + m, Math.max(b.minX - m, this.x));
-      this.y = Math.min(b.maxY + m, Math.max(b.minY - m, this.y));
+      const edge = MAP.half + LOOK_PAST;
+      this.x = Math.min(Math.max(b.maxX + m, edge), Math.max(Math.min(b.minX - m, -edge), this.x));
+      this.y = Math.min(Math.max(b.maxY + m, edge), Math.max(Math.min(b.minY - m, -edge), this.y));
     }
     this.goal = { x: this.x, y: this.y, scale: this.zoomHeld > 0 ? this.scale : this.goal.scale };
+    // On the chart, whichever way the whole of the map fits the screen it settles in the middle of it, clear of the cards and buttons.
+    if (!this.charting) return;
+    const side = 2 * MAP.half * this.scale, spare = this.h - side, covered = WHOLE.top + WHOLE.bottom;
+    if (side <= this.w) this.goal.x = 0;
+    if (spare > 0) this.goal.y = (this.h / 2 - side / 2 - (spare < covered ? (spare * WHOLE.top) / covered : WHOLE.top + (spare - covered) / 2)) / this.scale;
   }
 
   /**
@@ -219,7 +243,7 @@ export class CameraRig {
     const halfH = Math.max(1, (box.maxY - box.minY) / 2);
     // Never so close that a ship fills the screen, nor so far that she's a speck.
     let scale = Math.min(usableW / (2 * halfW), usableH / (2 * halfH));
-    scale = Math.min(this.h / 150, Math.max(this.h / 960, scale));
+    scale = Math.min(this.h / 150, Math.max(this.h / FURTHEST, scale));
     const cx = (box.minX + box.maxX) / 2;
     const cy = (box.minY + box.maxY) / 2;
     // Shift so the box sits in the middle of the unpadded area.

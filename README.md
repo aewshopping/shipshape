@@ -21,8 +21,9 @@ The battle is drawn top-down in pixel art on a plain 2D canvas, kept light so a 
 Controls work with touch, mouse or pen.
 
 * **Plot your course:** drag the ghost ship, or tap the sea to send it toward that point. You can plot at any zoom.
-* **Look about:** pinch (or turn the mouse wheel) to zoom and drag the sea to pan; the view then stays where you put
-  it. With two players, each turn opens on your first ship, zoomed as you left it when you last handed over.
+* **Look about:** pinch (or turn the mouse wheel) to zoom and drag the sea to pan, anywhere on the map; the view then stays where you put
+  it. Zoom right out for a chart of the whole map: the land and shallows in plain colours, a triangle for each ship, a square for each
+  battery, and the firing arcs. You can place ships and choose them there, but not plot a course. With two players, each turn opens on your first ship, zoomed as you left it when you last handed over.
 * **Telescope** (**V**): closes in on the ship you last chose (tapped, or by her card), or your first ship, and follows
   her as she sails. Zooming keeps it on her; tap another ship to swing it to her. Dragging the sea, or the telescope
   again, lets her go and leaves the view where it is.
@@ -40,7 +41,7 @@ Controls work with touch, mouse or pen.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
   port/starboard shot, **O** crew orders, **G** grapple, **W** tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
-* **Settings:** the cogwheel opens them: **Sound**, **Firing arcs**, **Water bars** and **Full screen** (where the browser offers it;
+* **Settings:** the cogwheel opens them: **Sound**, **Firing arcs** (each tap goes on to the next: those of the ships **Chosen**, **All**, or **None**), **Water bars** and **Full screen** (where the browser offers it;
   on a phone **To Battle** turns it on). Under them is what the map has asked of your device: the time to work it out and to
   paint it, and the memory it takes.
 * The curled arrow (**R**) abandons the battle for the start screen (in a campaign, for its map): tap it twice, since
@@ -52,7 +53,8 @@ Controls work with touch, mouse or pen.
   colour), at any heading. On the Shoals map there's nearly always a shoal between the zones, and there may be some in
   them, where no ship can be placed that would lie aground. Neither side sees where the other has placed his until the
   battle begins: against the computer, it deploys before you do; two players each deploy behind the handover screen.
-  Against a port you come in from the sea, in a zone along one side of the map; its defenders' ships may lie anywhere in it, and their batteries, which stay at their posts, are shown to you.
+  At a port the side attacking comes in from the sea, from a zone the whole length of one side of the map; the defenders' ships may
+  lie anywhere else, and their batteries, which stay at their posts, are shown to both.
   With more than one ship a side, they start in line ahead. A fleet formed while deploying falls into line astern of
   its flagship at once, the whole line moved to fit in your zone if it must, all at one speed.
 * **Plan.** Drag the gold ring (round the ghost ship) to where your ship will be at the end of the turn. It snaps to
@@ -116,15 +118,16 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 **Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
 
-The Armament has beaten Nelson at the Nile, taken him to Toulon, and is sailing for Gibraltar. You get the news on a beach in
+The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
 Cyprus, alone, with a rowing boat. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
 from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
-Drag the map to look about; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
+Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
 the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
 
-* **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament takes two turns to a place, along the red
-  line, and is at Gibraltar in fourteen; you can be there in seven. The page keeps count of both.
+* **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament lies at the Nile for four turns, repairing, and then goes a place
+  a turn, as you do. You can see where the Armament lies, but not which way it will go: that differs from one campaign to the next. The page warns you of any
+  place it may be at next turn.
 * **Repair.** Guns and masts lost in a battle stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
   the fleet, and takes a turn. Or sail on as you are.
 * **Ships.** Every ship you hold when a battle is won is yours to keep, and is made good before the next. Begin with neutrals: the
@@ -134,18 +137,20 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
   the wounded keep their wooden legs. Only you, the admiral, always live to fight the next battle.
 * **Fleet.** Before each battle, once you have more than one ship, you choose which of them sail and how many hands go in each. **Share out**
   does it for you. Whoever stays behind is safe, whatever comes of the battle.
-* **Meeting the Armament.** If it comes to a place while you're there, you must fight it: three ships of the line, two frigates and a brig,
-  far too much for most fleets at sea. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
+* **Meeting the Armament.** If you go where it lies, or it comes to a place while you're there, you must fight it: three ships of the line, two frigates and a brig,
+  far too much for most fleets at sea. You can always run: abandon the battle, or get your ships off the edge of the map, and they lie where you met it, ready to sail next turn. Stay there with it, and it
+  fights you again. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
 * **Losing a battle** loses you every ship that sailed, but not those that stayed. You may fight there again or go another way. Get ships clear off the edge of the
   map instead, and you keep those and sail on. Abandon a battle and you lose only the turn.
 * **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, Sevastopol beyond
-  it, Venice, Tripoli, Genoa, Barcelona and Lisbon lie off them: each has ships to be had, and costs you turns. To go back through a place
+  it, Venice, Tripoli, Genoa, Barcelona, Toulon and Lisbon lie off them: each has ships to be had, and costs you turns. To go back through a place
   you've been to takes a turn too, but there's nobody left there to fight.
 * **Gibraltar** is where the Armament is best met: its four batteries fight beside your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
-* **Toulon**, with its own batteries, is the last battle of all, open once the Armament is beaten, wherever that was. Lose there and you may try again with the fleet you had.
-* The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries: on the mole, by the
-  castle, at the English Fort, at each end of the reef and on the great shoal, with six or eight heavy guns each. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
+* **Toulon**, with its own batteries, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
+  stronger than nearly any fleet you'll have by then.
+* The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
+  castle, one on the beach and two on the English Fort's height. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 
 ### Battle settings
@@ -177,8 +182,9 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   battle, clear of where the fleets deploy and with open water between them (each with a reef and shallows, a beach, palms and
   jungle, and the bigger ones granite heights; **Change the map** makes it a single island, or more of them), **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
   escape that way), **Deep sea**, nothing but water, or **Tripoli**, the
-  real harbour from a plan of 1764, always the same: a white town under a red castle, a reef to seaward, shoals within, and a mole. The French hold it, and always have its six batteries:
-  you choose only the ships they have besides, or none. The map is made from its **chart**, a number
+  real harbour from a plan of 1764, always the same: a white town under a red castle, a reef to seaward, shoals within, and a mole. **Port held by** says
+  whether the French or the British defend it, and the other side attacks. Its six batteries always go with it, so the
+  defenders choose only the ships they have besides, or none. The map is made from its **chart**, a number
   shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing
   the fleets meet on), and, with a wind, the same wind. A new chart is drawn for each battle; type a number (the report names
   each battle's) to fight on it again, whichever map it's of, or tap the die for another. See **The island** below.
@@ -248,12 +254,15 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   or **Board** goes for him too, her captain included.
 * **Batteries.** A port has its own, fixed at their posts. Anywhere else, for now, a gun battery is chosen and placed like a ship, anywhere in your zone, and turned to face the
   enemy; there it stays. Its heavy guns fire ahead only (45° either way). It has no sails, helm, pumps or hold, and nothing fills or
-  shifts it. It has walls to the front and sides, and its back is open. In a port it stands on the shore. A shot gets in only if its path takes it through one of the
+  shifts it. It has no captain either, so its people fight without the heart one gives (see **Boarding**). It has walls to the front and sides, and its back is open. In a port it stands on the shore. A shot gets in only if its path takes it through one of the
   gaps the guns fire through, or by the back; there it can kill men and dismount guns. **Stone** stops everything that hits the wall itself, and won't burn;
   **wood** lets some smash through. The more slantwise a shot comes at the front, the fewer find a gap. The walls are in sections, one before each gun
   and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
   the heaviest ships. With its section down a gun has no shelter. It's
-  grappled, boarded and carried as a ship is. Ships can send hands to it (their boat lands them on the nearest beach, if it's ashore), but its own people can go only to another battery, never to a ship.
+  grappled, boarded and carried as a ship is. Ships can send hands to it. Nobody climbs a wall that's standing, nor a cliff: a boat goes round to its open back, or to a section that's down, and if it's ashore her men land where there's a
+  way up to it (a beach, or the steps of a quay) and go on foot, however far round that is, by paths, ramps and gates. Its people turn and fire their muskets at any coming to storm it.
+  Its own people can go only to another battery they can walk to, never to a ship; but men you sent there from a ship can always go back to her (see **Sending hands across**).
+  It never strikes for want of hands: you may empty it, and it's still yours, but it does nothing, and the first enemy inside has it.
   With its last gun gone it's beaten, but its people have up to three turns to get away to another battery of yours by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
   of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
 
@@ -262,9 +271,9 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   But close under the point neither side's guns can reach: a narrow blind spot about two frigates long, marked off the point with its arcs. Cover it with another battery or a ship.
   All else is as for the straight one.
 
-  **High ground.** In a port a battery may stand on a bluff or a stone platform, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and reach further: a third as far again if elevated, more than half as far
-  again if high. You can fire back at it over the same rocks once it's within your own reach. Close under a cliff a high battery's guns can't reach you, nor yours it: a dotted line across its arc shows how near.
-  Nobody can grapple it up there. Its people must be stormed from the land.
+  **High ground.** In a port a battery may stand on a bluff or a stone platform, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and round shot, hot or cold, reaches further: a third as far again if elevated, more than half as far
+  again if high. Grape and chain carry no further than from low ground. You can fire back at it over the same rocks once it's within your own reach. Close under a cliff a high battery's guns can't reach you, nor yours it: a dotted line across its arc shows how near.
+  Nobody can grapple it up there: it must be stormed from the land. One on low ground by the sea can be grappled and boarded from a ship alongside.
 
 ### One player or two
 
@@ -304,7 +313,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 * **Firing arcs** show how far and how wide a ship's guns bear, the enemy's in amber, the edge of each drawn solid as its battery loads and dotted
   beyond. You see those of the ship in hand, and of each enemy battery that has her under its guns; fainter, while you plot, those
   that would at the end of her course, if the enemy stayed where he is. Tap an enemy ship to see hers too, and
-  which of your batteries bear on her; tap her again to put them away. The settings can turn all firing arcs off.
+  which of your batteries bear on her; tap her again to put them away. The settings can show every ship's and battery's arcs at once, or none.
 * **Aim.** Each gun captain picks a spot along the enemy's hull the other guns haven't just hit, so a broadside is
   spread along her length (chain shot goes for a standing mast instead). He leads a moving target by her present
   course and speed, so a turn or change of speed can still make him miss.
@@ -701,7 +710,7 @@ zone of their own to one side of the battle and are always sailed by the compute
   that has struck: she has given her word, and can't be manned again until the enemy takes her. The sheet shows both
   ships' hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship
   keeps at least 5 hands, or one more than she'd strike at if that's more (one you've ordered burnt, only her
-  captain; a rowing boat, one man). A ship of yours that has struck can send everyone, her captain too, but only to a friend still
+  captain; a rowing boat, one man; a battery, nobody). A ship of yours that has struck can send everyone, her captain too, but only to a friend still
   fighting, never to board anyone. Once aboard they're her crew like any others. A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
   count. The order is carried out when you set sail; tap the same ship again to change or remove it. A ship can have
   at most 3 parties away at once, and your side no more boats away than it has ships still fighting, or struck with people aboard (boats already
@@ -709,7 +718,10 @@ zone of their own to one side of the battle and are always sailed by the compute
 * **Getting there.** Within 6 units of her, they leap or climb across by ropes. Further off they take a boat, which pulls straight
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
-  yours that strikes, she turns back. A battery's people can be sent only to another battery.
+  yours that strikes, she turns back.
+* **From a battery.** Its people go on foot, so only to batteries there's a way to by land: the sheet says about how many turns it takes, and a dashed line shows the path.
+  Men who came there from a ship can also go back to her, and to no other ship, however many batteries they've been in since: they walk down to the water, and a boat
+  takes them off. With men from two ships in it, both ships can be tapped, and only her own go to each.
 * **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free. You can send
   more: they go by boat, however near she is, and those she can't take stay in it, lying to beside her until you send
   it on.
@@ -747,6 +759,7 @@ All code is plain ES modules in `js/`:
 | `fire.js` | Fire on a ship's deck, square by square: how it spreads, chars and is put out, and the way round it |
 | `atlas.js` | The maps, what may be changed about one, and the number a map goes by |
 | `coast.js` | A mainland shore along any side of the map or round a corner of it: the recipe a chart makes for it, and where it lies |
+| `afoot.js` | Where men can go on foot ashore, and the way up to a battery for those who come to storm it |
 | `chart.js` | The island, or a sea of islands, as the rules know it: heights and depths, rocks and sea room, where each lies, what it stops |
 | `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
@@ -784,6 +797,7 @@ All code is plain ES modules in `js/`:
 | `overlay.js` | Planning visuals: reach fans, course, ghost ship, bearing arcs, firing arcs |
 | `effects.js` | Muzzle flashes, smoke, splashes, splinters, cannonballs |
 | `camera.js` | The view: auto-framing, the telescope following a ship, pinch-zoom and pan |
+| `chartView.js` | The chart shown when the view is zoomed right out |
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
 | `titleArt.js`, `pixelFont.js` | The start screen: a ship of the line close to on a fine day, built in the round, and its lettering |
 | `icons.js` | The buttons' pixel-art pictures: the speaking trumpet, telescope, settings, restart and the shot |

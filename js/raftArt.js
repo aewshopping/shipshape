@@ -156,11 +156,30 @@ function drawStanders(ctx, raft, { x, y, s, time, toward = null }, shade = false
         ctx.fillStyle = RAMPS.white[RAMPS.white.length - 1];
         ctx.fillRect(Math.round(mx - dot / 2), Math.round(my - dot), dot, dot);
       } else if (c.afoot?.to) drawMan(ctx, c, mx, my, n, viewFor(c.afoot.way), Math.floor(Math.hypot(c.afoot.x - c.afoot.to.x, c.afoot.y - c.afoot.to.y) + c.id * 0.37) % 2 ? 'walk1' : 'walk2');
+      else if (raft.march) drawMan(ctx, c, mx, my, n, viewFor(c.afoot.way ?? 0), 'stand'); // (waiting for the rest to come up)
       else if (m.role === 'wave') drawMan(ctx, c, mx, my, n, hail, Math.sin(time * 5) > 0 ? 'work1' : 'reach');
       else drawMan(ctx, c, mx, my, n, m.view, m.role);
     }
   }
   ctx.setTransform(m0);
+}
+
+/** Those shot down ashore, lying where they fell (`slain`, boarding.js), each at `spot` of him on the canvas (null off it). */
+export function drawSlain(ctx, slain, spot) {
+  for (const f of slain) {
+    const at = spot(f);
+    if (!at) continue;
+    const m = ctx.getTransform(), pr = Math.abs(m.a) || 1, d = (at.s * pr) / U, x = m.a * at.x + m.e, y = m.d * at.y + m.f, n = Math.max(1, Math.round(d));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = RAMPS.blood[1];
+    if (d < MEN_AT) ctx.fillRect(Math.round(x - n / 2), Math.round(y - n / 2), n * 2, n);
+    else {
+      ctx.fillRect(Math.round(x - 2 * n), Math.round(y), 5 * n, 2 * n);
+      drawFallen(ctx, f.c, x, y, n, f.c.id % 2 === 1);
+    }
+    ctx.setTransform(m);
+  }
 }
 
 /** The raft itself, seen from above: its timbers, the planks lashed across them, the foot of the jury mast and the cask. */

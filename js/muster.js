@@ -20,7 +20,7 @@ export const LANDS = {
   islands: ['Islands', 'An island or many, and shoals.'],
   desert: ['Barbary Coast', 'A desert shore to the south, and shoals.'],
   deep: ['Deep sea', 'Nothing but water.'],
-  tripoli: ['Tripoli', 'The French hold it, with 6 batteries.'],
+  tripoli: ['Tripoli', 'The harbour in 1764, with 6 batteries.'],
 };
 
 /**
@@ -51,13 +51,13 @@ function light(box, value) {
 /**
  * Show the page in `root` (the overlay), with what was chosen last: `mode`, 'one' or 'two' players; the admirals'
  * `names` (`computer` the French one's in a one-player game, `enemy` the second player's), at most `nameMax` letters;
- * `weather`, 'day' or 'night'; `wind`; `terrain` (`LANDS`), `maps` what he's made of any he has changed (mapPage.js), and
+ * `weather`, 'day' or 'night'; `wind`; `terrain` (`LANDS`), whose it is if it's a port (`holds`, 'player' or 'enemy'), `maps` what he's made of any he has changed (mapPage.js), and
  * its `chart` (`code`, its seed, and `kept` once the player has typed one; the die rolls another with `roll()`); `ships`, a design for each ship a side (changed in
  * place), at most `most`, and `nameFor(team, k, hull)`, what each is called.
  * `onStart(chosen)` sets sail; `onBack(chosen)` returns to the start screen.
  */
-export function showMuster(root, { mode, names, weather, wind, terrain, maps, chart: last, roll, ships, nameFor, most, nameMax }, onStart, onBack) {
-  const chosen = { mode, names: { ...names }, weather, wind, terrain: LANDS[terrain] ? terrain : 'shoals', maps: { ...maps }, chart: { ...last }, ships };
+export function showMuster(root, { mode, names, weather, wind, terrain, maps, holds, chart: last, roll, ships, nameFor, most, nameMax }, onStart, onBack) {
+  const chosen = { mode, names: { ...names }, weather, wind, terrain: LANDS[terrain] ? terrain : 'shoals', maps: { ...maps }, holds, chart: { ...last }, ships };
   const admiral = (team) => `
     <label class="row"><span class="row-name ${team}">${SIDE_NAMES[team]} admiral</span>
       <input class="admiral-${team}" type="text" maxlength="${nameMax}" autocomplete="off" spellcheck="false"></label>`;
@@ -85,6 +85,7 @@ export function showMuster(root, { mode, names, weather, wind, terrain, maps, ch
             <p class="hint">A ship under sail is slow heading into it.</p>
             <div class="row"><span class="row-name">Map</span>${listing('map', 'Map', 'The map before', 'The next map', Object.entries(LANDS).map(([k, [word]]) => [k, word]))}</div>
             <p class="hint land-hint"></p>
+            <div class="row holds-row"><span class="row-name">Port held by</span>${choice('holds', 'Who holds the port', [['enemy', 'French'], ['player', 'British']])}</div>
             <button class="row leads edit-map" type="button"><span class="row-name">Change the map</span><span class="leads-what"></span><i aria-hidden="true">›</i></button>
             <div class="row chart-row"></div>
             <p class="hint">The same number, the same sea again.</p>
@@ -102,29 +103,33 @@ export function showMuster(root, { mode, names, weather, wind, terrain, maps, ch
   const $ = (sel) => root.querySelector(sel);
   const page = $('.muster');
 
-  const yard = shipyard($('.leaf-ships'), { ships, nameFor, most, wind: () => chosen.wind, forts: () => garrisonOf(chosen.terrain).length });
+  /** The port the battle's in: who `holds` it, and with how many `forts`; null if the map's no port. */
+  const port = () => (MAPS[chosen.terrain]?.port ? { holds: chosen.holds, forts: garrisonOf(chosen.terrain).length } : null);
+
+  const yard = shipyard($('.leaf-ships'), { ships, nameFor, most, wind: () => chosen.wind, port: () => port() });
 
   /**
-   * A port's batteries are its own, and always the French side's, so in one that side chooses only ships, or none: any battery it had is put by, and given
-   * back if another map is chosen, where a side has one ship at least.
+   * A port's batteries are its own, and always the side's that holds it, so in one each side chooses only ships, and that one none if it likes: any
+   * battery they had is put by, and given back if another map is chosen. A side that holds no port has one ship at least.
    */
-  let putBy = [];
+  const putBy = { player: [], enemy: [] };
   const settle = () => {
-    const list = ships.enemy, fort = (d) => HULLS[d.hull].fort;
-    if (MAPS[chosen.terrain]?.port) {
-      if (!list.some(fort)) return;
-      putBy = list.filter(fort);
-      list.splice(0, list.length, ...list.filter((d) => !fort(d)));
-    } else {
-      list.push(...putBy.splice(0).slice(0, most - list.length));
-      if (!list.length) list.push(fit(designOf('frigate')));
+    const at = port(), fort = (d) => HULLS[d.hull].fort;
+    for (const team of ['player', 'enemy']) {
+      const list = ships[team];
+      if (!at) list.push(...putBy[team].splice(0).slice(0, most - list.length));
+      else if (list.some(fort)) {
+        putBy[team] = list.filter(fort);
+        list.splice(0, list.length, ...list.filter((d) => !fort(d)));
+      }
+      if (!list.length && at?.holds !== team) list.push(fit(designOf('frigate')));
     }
   };
 
   /** What each side brings, a line each, on the way to its ships. */
   const tellShips = () => {
     for (const b of root.querySelectorAll('.squadron')) {
-      const words = squadronWords(ships[b.dataset.team]), forts = b.dataset.team === 'enemy' ? garrisonOf(chosen.terrain).length : 0;
+      const words = squadronWords(ships[b.dataset.team]), forts = port()?.holds === b.dataset.team ? port().forts : 0;
       b.querySelector('.squadron-what').textContent = [words, forts && `${forts} batteries`].filter(Boolean).join(', ') || 'none';
     }
   };
@@ -155,6 +160,8 @@ export function showMuster(root, { mode, names, weather, wind, terrain, maps, ch
     mapIn.value = chosen.terrain;
     const changes = chosen.maps[chosen.terrain] ? changesTo(chosen.terrain, chosen.maps[chosen.terrain]) : 0;
     $('.land-hint').textContent = changes ? 'Your own, made from this map.' : LANDS[chosen.terrain][1];
+    $('.holds-row').classList.toggle('off', !port());
+    for (const b of $('.holds-row .choice').children) b.disabled = !port();
     $('.leads-what').textContent = !changes ? 'as made' : changes === 1 ? '1 change' : `${changes} changes`;
     chart.show();
     const charted = chosen.terrain !== 'deep' || changes > 0;
@@ -180,7 +187,7 @@ export function showMuster(root, { mode, names, weather, wind, terrain, maps, ch
     if (!b) return;
     if (b.getAttribute('role') === 'tab' && b.dataset.leaf) turn(b.dataset.leaf);
     else if (b.classList.contains('squadron')) turn('ships', b.dataset.team);
-    else if (b.classList.contains('edit-map')) showMapPage(root, page, { ...mapNow(), kept: chosen.chart.kept, name: (map) => LANDS[map][0], ships, roll }, take);
+    else if (b.classList.contains('edit-map')) showMapPage(root, page, { ...mapNow(), kept: chosen.chart.kept, name: (map) => LANDS[map][0], ships: { ...ships, holds: chosen.holds }, roll }, take);
     else if (b.closest('.leaf-battle') && b.closest('[data-choice]')) {
       const key = b.closest('[data-choice]').dataset.choice;
       chosen[key] = key === 'wind' ? b.dataset.value === 'true' : b.dataset.value;

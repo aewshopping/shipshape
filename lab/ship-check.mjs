@@ -782,23 +782,36 @@ const CHECKS = {
     return bad;
   },
 
-  /** Its last gun gone, its people get away to another battery if there's one, never to a ship, and then it strikes. */
+  /** Its last gun gone, its people get away to another battery if they can walk to one, never by water nor to a ship that isn't theirs, and then it strikes; and it's no matter how few they are till then. */
   'F4 silenced, it gives up': (hull, d) => {
     const bad = [];
-    for (const friend of ['battery', 'frigate', null]) {
+    const flat = { dx: 0, dy: 0, height: () => 5, rise: () => 0, survey: { works: [], bluffs: [], town: null, stony: () => false, chart: { at: () => 5 } } }; // (all of it dry land)
+    for (const by of ['battery on the same shore', 'battery', 'frigate', null]) {
+      const friend = by?.split(' ')[0] ?? null, shore = by !== friend;
       const s = build(d);
       const o = build(friend === 'battery' ? d : designOf('frigate'), { team: friend ? 'player' : 'enemy', x: -60, idBase: 200, crew: friend === 'battery' ? 10 : 20 });
       s.speed = o.speed = 0;
+      if (shore) for (const f of [s, o]) Object.assign(f, { grounds: flat, posts: [s, o] });
       const had = o.board.crewAlive;
       for (const g of s.board.guns) g.working = false;
       sail([s, o], 8, () => {
         if (friend && s.alive && !s.struck) s.orders.transfers = [{ to: o, n: 99 }];
         return [0, 0];
       });
-      if (!s.struck) bad.push(friend ? `with a friendly ${friend} by, it never struck` : 'alone, it never struck');
-      if (friend === 'battery' && o.board.crewAlive <= had) bad.push('nobody got away to the other battery');
+      if (!s.struck) bad.push(friend ? `with a friendly ${by} by, it never struck` : 'alone, it never struck');
+      if (shore && o.board.crewAlive <= had) bad.push('nobody got away to the other battery');
+      if (friend === 'battery' && !shore && o.board.crewAlive > had) bad.push('its people went to a battery they can\'t walk to');
       if (friend === 'frigate' && o.board.crewAlive > had) bad.push('its people got away to a ship');
     }
+    // Emptied to the last man, its colours still fly, and it fires nothing.
+    const s = build(d), o = build(designOf('frigate'), { team: 'enemy', x: 60, idBase: 200 });
+    s.speed = o.speed = 0;
+    o.orders = { ...o.orders, port: false, starboard: false };
+    for (const c of s.board.crew) Object.assign(c, { alive: false, gone: true });
+    const whole = o.board.crewAlive;
+    sail([s, o], 4, () => [0, 0]);
+    if (!s.alive || s.struck) bad.push('left empty, it struck');
+    if (o.board.crewAlive < whole) bad.push('left empty, it still fired');
     return bad;
   },
 

@@ -1,14 +1,15 @@
-// The campaign's page: the chart of the Mediterranean, slid about under the finger, with the places on it to tap, what's known of the
+// The campaign's page: the chart of the Mediterranean, slid about and zoomed as the battle is (`input.js`), with the places on it to tap, what's known of the
 // one picked out under it, and Set Sail. The chart is `campaignArt.js`'s, a still picture with a clear canvas over it for all
 // that moves; the places are buttons of the page, so they can be reached by keyboard and their names are the page's own letters. What
 // happens at a place is game.js's business.
 
 import { CLIMES, CORNERS_OF_MAP, MAPS, SIDES_OF_MAP } from './atlas.js';
-import { LAST, MARCH, PLACES, ROCK, battleAt, beyond, called } from './campaign.js';
+import { LAST, PAUSE, PLACES, ROCK, battleAt, beyond, called } from './campaign.js';
 import { HEIGHT, WIDTH, drawLive, giveUp, lengthOf, paintSea, paintShips, spotOf } from './campaignArt.js';
 import { HULLS } from './config.js';
+import { PlanInput } from './input.js';
 import { squadronWords } from './muster.js';
-import { freshContext, isBlank, retire } from './pixels.js';
+import { ART_MAX, ART_UNIT, freshContext, isBlank, retire, settleScale } from './pixels.js';
 
 /** Pictures a second: the water and flags, and while his fleet's under way. */
 const FPS = 10;
@@ -20,10 +21,17 @@ const LONGEST = 3.6;
 /** Seconds a turn takes with his fleet lying still, and the most any number of them may. */
 const STILL = 1.4;
 const STILL_MOST = 4;
-/** How far a mouse must move with its button down before it's sliding the chart, not picking a place, in CSS pixels. */
-const SLIDE = 5;
+/** How near a tap must fall to a place to pick it out, in CSS pixels. */
+const FINGER = 32;
+/** Under this many CSS pixels to a pixel of art there's no room for the names, but for where he lies and the place picked out. */
+const NAMED = 0.8;
+/** Seconds after the last pinch or turn of the wheel before the zoom settles on a crisp one, and how quickly the chart goes where it's sent (a second). */
+const SETTLE = 0.2;
+const QUICK = 9;
 
 let painted = null;
+/** The zoom the player last left the chart at, or null till he's changed it. */
+let zoomed = null;
 /** The chart as painted: made at first need, and kept from page to page till a battle wants the room (`furlSea`). */
 export function seaChart() {
   if (!painted || isBlank(painted) || !painted.width) painted = paintSea();
@@ -61,9 +69,10 @@ const ON = 'Now for Toulon, and Nelson.';
 
 /** What came of the last turn, in a line or two; before the first, how the story stands. */
 function newsOf({ news, beaten, left }) {
-  if (!news) return `The Armament sails for Gibraltar, a place every ${MARCH} turns. You have a rowing boat. Be there first.`;
+  if (!news) return `The Armament is repairing at the Nile. In ${PAUSE} turns it sails for Gibraltar, nobody knows by what road. You have a rowing boat. Be there first.`;
   const { place, outcome, met, lost, taken = [], freed } = news;
   if (outcome === 'again') return 'Beaten off. Your fleet is as it was: muster it, and try again.';
+  if (outcome === 'off' && met) return 'You got clear of the Armament, with all your ships.';
   if (outcome === 'off') return 'You broke off the battle. The turn is lost.';
   if (outcome === 'mended') return 'Every gun and mast is replaced.';
   if (outcome === 'come' && place !== ROCK) return 'All quiet here.';
@@ -82,10 +91,10 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
   root.innerHTML = `
     <div class="muster voyage">
       <header class="muster-head"><h2>Campaign</h2><button class="key anew" type="button">Start again</button></header>
-      <main class="voyage-map" aria-label="The Mediterranean" tabindex="-1"><div class="voyage-sea">
-        ${Object.keys(PLACES).map((k) => `<button class="place" type="button" data-place="${k}"><span></span></button>`).join('')}
+      <main class="voyage-map" aria-label="The Mediterranean" tabindex="-1"><div class="voyage-sea" style="--w:${WIDTH}; --h:${HEIGHT}">
+        ${Object.keys(PLACES).map((k) => `<button class="place" type="button" data-place="${k}" style="--x:${spotOf(k)[0]}; --y:${spotOf(k)[1]}"><span></span></button>`).join('')}
       </div></main>
-      <section class="voyage-about" aria-live="polite"><p class="voyage-race"></p><h3></h3><p class="voyage-told"></p></section>
+      <section class="voyage-about" aria-live="polite"><h3></h3><p class="voyage-told"></p></section>
       <footer class="muster-foot"><button class="key back" type="button">Back</button><button class="key fleet" type="button">Fleet</button><button class="key repair" type="button">Repair</button><button class="key main sail" type="button">Set Sail</button></footer>
     </div>`;
   root.classList.remove('hidden', 'curtain', 'start');
@@ -99,38 +108,79 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
   // One way on, and there's nothing to choose; but news is told first, and a tap on the place says what's there. (With the Armament upon him there's
   // no choice, and that's what is told.)
   let chosen = campaign.facing ? campaign.at : null;
-  let sailing = null, open = true, asked = 0, last = 0, scale = 1;
+  let sailing = null, open = true, asked = 0, last = 0, beat = 0;
+  // What's in sight: the point of the chart in the middle of the page and its `scale` (CSS pixels to a pixel of art), and where that's going. `settling`: seconds till the zoom does, about `by`.
+  const view = { x: 0, y: 0, scale: 1 }, goal = { ...view }, page = { w: 1, h: 1, pr: 1 };
+  let settling = 0, by = [0, 0];
 
-  /** The chart at a whole number of the screen's pixels to a pixel of art, a CSS pixel at least, and big enough to fill the page from top to bottom. */
+  /** The furthest out it goes: the whole chart in sight; and the nearest, as near as the battle does. */
+  const least = () => Math.min(page.w / WIDTH, page.h / HEIGHT);
+  const bounded = (scale) => Math.max(least(), Math.min(ART_MAX, scale));
+  /** The nearest zoom to `scale` that draws every pixel of art alike, as the battle's settles; but nearly out to the whole chart, the whole of it. */
+  const crisp = (scale) => (scale < least() * 1.15 ? least() : bounded(settleScale(scale * ART_UNIT, page.pr) / ART_UNIT));
+  /** Keep the page full of chart, or the chart in the middle of the page if there's less of it. */
+  const hold = (v) => {
+    const within = (at, room, all) => (all * v.scale <= room ? all / 2 : Math.max(room / 2 / v.scale, Math.min(all - room / 2 / v.scale, at)));
+    v.x = within(v.x, page.w, WIDTH);
+    v.y = within(v.y, page.h, HEIGHT);
+  };
+  /** Put the chart where `view` has it. */
+  const put = () => {
+    hold(view);
+    const { x, y, scale } = view;
+    sea.style.setProperty('--s', scale);
+    sea.classList.toggle('far', scale < NAMED);
+    sea.classList.toggle('fine', scale * page.pr < 0.99);
+    map.scrollLeft = x * scale - page.w / 2;
+    map.scrollTop = y * scale - page.h / 2;
+  };
+  /** The page's size, and the zoom to suit it: as he left it, or else the least whole number of the screen's pixels to a pixel of art that fills the page with chart, a CSS pixel at least. */
   const size = () => {
     const pr = window.devicePixelRatio || 1;
-    scale = Math.max(1, Math.ceil((map.clientHeight / HEIGHT) * pr) / pr, Math.ceil((map.clientWidth / WIDTH) * pr) / pr);
-    sea.style.width = `${WIDTH * scale}px`;
-    sea.style.height = `${HEIGHT * scale}px`;
-    for (const b of sea.querySelectorAll('.place')) {
-      const [x, y] = spotOf(b.dataset.place);
-      b.style.left = `${x * scale}px`;
-      b.style.top = `${y * scale}px`;
-    }
+    Object.assign(page, { w: map.clientWidth, h: map.clientHeight, pr });
+    const fills = Math.max(1, Math.ceil(Math.max(page.h / HEIGHT, page.w / WIDTH) * pr) / pr);
+    view.scale = goal.scale = zoomed ? crisp(zoomed) : fills;
   };
   /** Bring a point of the chart to the middle of the page. */
-  const centre = (x, y, smooth = false) => map.scrollTo({ left: x * scale - map.clientWidth / 2, top: y * scale - map.clientHeight / 2, behavior: smooth && !still ? 'smooth' : 'instant' });
+  const centre = (x, y, smooth = false) => {
+    Object.assign(goal, { x, y });
+    hold(goal);
+    if (!smooth || still) { Object.assign(view, goal); put(); }
+  };
+  /** Zoom to `scale`, keeping what's under a point of the page (`cx`, `cy`) under it. */
+  const zoomTo = (v, scale, [cx, cy]) => {
+    const s = bounded(scale), k = 1 / v.scale - 1 / s;
+    v.x += (cx - page.w / 2) * k;
+    v.y += (cy - page.h / 2) * k;
+    v.scale = s;
+    hold(v);
+  };
+  /** Let `dt` seconds of the chart's own motion go by: its zoom settling, and on its way to where it's sent. */
+  const drift = (dt) => {
+    if (settling > 0 && !hand.active && (settling -= dt) <= 0) {
+      zoomTo(goal, crisp(goal.scale), by);
+      zoomed = goal.scale;
+    }
+    if (view.x === goal.x && view.y === goal.y && view.scale === goal.scale) return;
+    const f = still ? 1 : 1 - Math.exp(-QUICK * dt), near = Math.hypot(goal.x - view.x, goal.y - view.y) * view.scale < 0.4 && Math.abs(goal.scale / view.scale - 1) < 0.002;
+    for (const k of ['x', 'y', 'scale']) view[k] = near ? goal[k] : view[k] + (goal[k] - view[k]) * f;
+    put();
+  };
   /** Lay the chart so his fleet and the places it may sail to are all in sight, or the fleet and as much of the way on as there's room for. */
   const lookOn = () => {
     const pts = [campaign.at, ...next].map(spotOf), [here] = pts;
     const mid = (k, room) => {
-      const lo = Math.min(...pts.map((p) => p[k])), hi = Math.max(...pts.map((p) => p[k])), half = room / scale / 2 - 40;
+      const lo = Math.min(...pts.map((p) => p[k])), hi = Math.max(...pts.map((p) => p[k])), half = Math.max(0, room / goal.scale / 2 - 40);
       return Math.max(here[k] - half, Math.min(here[k] + half, (lo + hi) / 2));
     };
-    centre(mid(0, map.clientWidth), mid(1, map.clientHeight));
+    centre(mid(0, page.w), mid(1, page.h));
   };
 
   /** Say what's known of the place picked out, or how the voyage stands. */
   const tell = () => {
     const place = PLACES[chosen ?? campaign.at], about = $('.voyage-told');
-    const done = campaign.over || campaign.lost, { facing, waiting, left } = campaign;
+    const done = campaign.over || campaign.lost, { facing, waiting } = campaign;
     $('.voyage-about h3').textContent = campaign.over ? 'Victory!' : campaign.lost ? 'Defeat' : place.name;
-    $('.voyage-race').textContent = done || campaign.beaten ? '' : campaign.off ? `Turns to Gibraltar: you ${campaign.off}, the Armament ${left}` : left ? `The Armament comes in ${plural(left, 'turn')}` : '';
     const lines = [];
     /** A line of its own colour: whose it is. */
     const mark = (cls, words) => {
@@ -145,15 +195,19 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       const news = newsOf(campaign), hurt = hurtWords(campaign.hurt);
       if (news) lines.push(news);
       if (hurt && !waiting) mark('hurt', `${hurt} lost. Repair: 1 turn.`);
-      if (campaign.coming) mark('enemy', 'The Armament will be here next turn.');
+      const comes = campaign.forecast(campaign.at);
+      if (comes) mark('enemy', comes === 'may' ? 'The Armament may be here next turn.' : campaign.foeAt === campaign.at ? 'The Armament is here. Stay, and it will fight you again.' : 'The Armament will be here next turn.');
     } else {
-      const { weather, wind, maps, terrain, ships: { player, enemy, neutral } } = battleAt(chosen, campaign);
-      const met = campaign.meets(chosen), forts = player.filter((d) => HULLS[d.hull].fort);
+      const comes = facing ? 'sure' : campaign.forecast(chosen), met = comes === 'sure';
+      const { weather, wind, maps, terrain, ships: { player, enemy, neutral } } = battleAt(chosen, campaign, met);
+      const forts = player.filter((d) => HULLS[d.hull].fort);
       if (enemy.length) mark('enemy', `${met ? `The Armament${facing ? ' is here' : ''}` : 'French'}: ${squadronWords(enemy)}`);
       if (neutral.length) mark('neutral', `Neutral: ${squadronWords(neutral)}`);
       if (forts.length) mark('player', `Yours: your fleet, and ${plural(forts.length, 'battery', 'batteries')}`);
-      if (!enemy.length) lines.push(chosen !== ROCK ? 'All quiet: you’ve been here already.' : campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
-      else if (![ROCK, LAST].includes(chosen)) lines.push([MAPS[terrain].port ? 'The harbour, behind its reef and shoals' : landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
+      if (comes === 'may') mark('enemy', 'The Armament may be here before you.'); // (more to him than the land, and there isn't room for both)
+      else if (!enemy.length) lines.push(chosen !== ROCK ? (campaign.log.includes(chosen) ? 'All quiet: you’ve been here already.' : campaign.foeAt === chosen ? 'The Armament will have sailed.' : 'All quiet: the Armament has sailed.') : campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
+      else if (chosen === LAST) { if (campaign.beaten) lines.push('Nelson is held here.'); }
+      else if (chosen !== ROCK) lines.push([MAPS[terrain].port ? 'The harbour, behind its reef and shoals' : landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
     }
     about.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), l] : [l])));
     sail.textContent = done ? 'Restart' : sailing ? (sailing.way ? 'Sailing' : 'Waiting') : facing ? 'To Battle' : waiting && !chosen ? 'Wait' : 'Set Sail';
@@ -164,20 +218,23 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       const k = b.dataset.place, on = next.includes(k), here = k === campaign.at;
       b.disabled = !(on || here) || !!sailing || done; // (a tap where he lies puts the choice away)
       b.classList.toggle('next', on);
+      b.classList.toggle('here', here);
       b.setAttribute('aria-pressed', String(k === chosen));
-      b.setAttribute('aria-label', PLACES[k].name + (here ? ', where you are' : campaign.log.includes(k) ? ', yours' : on ? '' : ', out of reach'));
+      b.setAttribute('aria-label', PLACES[k].name + (here ? ', where you are' : campaign.holds(k) ? ', yours' : on ? '' : ', out of reach'));
       b.firstChild.textContent = PLACES[k].name;
     }
   };
 
   const draw = (time) => {
     if (!live) return;
-    const box = { x: map.scrollLeft / scale, y: map.scrollTop / scale, w: map.clientWidth / scale, h: map.clientHeight / scale };
+    const w = page.w / view.scale, h = page.h / view.scale, box = { x: Math.max(0, view.x - w / 2), y: Math.max(0, view.y - h / 2), w, h };
     drawLive(live, { campaign, chosen, ships, sailing, box, time: still ? 0 : time });
   };
   const frame = (now) => {
     if (!open) return;
     asked = requestAnimationFrame(frame);
+    drift(Math.min(0.1, (now - beat) / 1000));
+    beat = now;
     const dt = (now - last) / 1000;
     if (dt < 1 / (sailing ? FPS_SAILING : FPS) - 0.004) return;
     last = now;
@@ -208,13 +265,16 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
   const resized = () => { size(); if (sailing) lookAhead(false); else lookOn(); };
   window.addEventListener('resize', resized);
 
-  sea.addEventListener('click', (e) => {
-    const b = e.target.closest('.place');
-    if (!b || slid || sailing || campaign.facing) return;
-    chosen = b.dataset.place === campaign.at ? null : b.dataset.place;
+  /** Pick a place out, or put the choice away with where he lies. */
+  const choose = (place) => {
+    if (sailing || campaign.facing) return;
+    chosen = place === campaign.at ? null : place;
     tell();
     draw(performance.now() / 1000);
-  });
+  };
+  // (A finger's or a mouse's tap is told by `hand`, below; this is for the keyboard, which has a place brought into sight as it comes to it.)
+  sea.addEventListener('click', (e) => { const b = e.target.closest('.place'); if (b && !e.detail) choose(b.dataset.place); });
+  sea.addEventListener('focusin', (e) => { if (e.target.matches('.place:focus-visible')) centre(...spotOf(e.target.dataset.place), true); });
   /** Let time go by: his fleet away on `way`, or lying still (null) for so many `turns`, while the Armament sails on; and `then`. */
   const pass = (way, turns, then) => {
     const length = way ? lengthOf(way) : 1;
@@ -249,24 +309,32 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
   fleet.addEventListener('click', () => { if (!sailing) leave(onFleet); });
   $('.back').addEventListener('click', () => { if (!sailing) leave(onBack); });
 
-  // A finger slides the chart by the page's own scrolling; a mouse takes hold of it.
-  let hold = null, slid = false;
-  map.addEventListener('pointerdown', (e) => {
-    slid = false;
-    if (e.pointerType === 'mouse' && e.button === 0) hold = { x: e.clientX, y: e.clientY, left: map.scrollLeft, top: map.scrollTop };
+  // The chart is slid, pinched and zoomed by the wheel just as the battle is, and by the same hand.
+  const hand = new PlanInput(map, {
+    enabled: () => false,
+    canLook: () => true,
+    pick: () => null,
+    tap: (x, y) => {
+      const off = (k) => { const [i, j] = spotOf(k); return Math.hypot((i - view.x) * view.scale + page.w / 2 - x, (j - view.y) * view.scale + page.h / 2 - y); };
+      const place = [campaign.at, ...next].sort((a, b) => off(a) - off(b))[0];
+      if (off(place) < FINGER) choose(place);
+      return true;
+    },
+    onPan: (dx, dy) => {
+      view.x -= dx / view.scale;
+      view.y -= dy / view.scale;
+      put();
+      Object.assign(goal, view);
+    },
+    onZoom: (factor, x, y) => {
+      by = [x, y];
+      settling = SETTLE;
+      zoomTo(view, view.scale * factor, by);
+      put();
+      Object.assign(goal, view);
+    },
+    onLookEnd: () => {},
   });
-  map.addEventListener('pointermove', (e) => {
-    if (!hold) return;
-    if (!(e.buttons & 1)) { hold = null; return; }
-    const dx = e.clientX - hold.x, dy = e.clientY - hold.y;
-    if (!slid && Math.hypot(dx, dy) < SLIDE) return;
-    if (!slid) { slid = true; map.setPointerCapture(e.pointerId); map.classList.add('held'); }
-    map.scrollLeft = hold.left - dx;
-    map.scrollTop = hold.top - dy;
-  });
-  const letGo = () => { hold = null; map.classList.remove('held'); };
-  map.addEventListener('pointerup', letGo);
-  map.addEventListener('pointercancel', letGo);
 
   size();
   lookOn();

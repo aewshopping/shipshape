@@ -75,7 +75,7 @@ Fill in the brief yourself and let the owner correct it, as in section 2 of `GUI
 | **A new shape, guns facing one or two ways, no inward corners** | A half-moon, a square redoubt with one or two gun walls | All of section 3 |
 | **A new shape with inward corners, or guns facing three ways or more** | A star fort | The above, and the work in section 6. Tell the owner first |
 | **A new kind of part** | A tower, a gate, a mortar bed | Rules for both sides, the computer, the panel, README; follow `CLAUDE.md`'s checklists |
-| **A battery ashore** | On a headland | Built, in a port (`posts` in `ports.js`): it may stand on the beach, `DEPLOY.shore` off the waterline or twice that inland (`afloat`). Boats land people for it (`#landingBy`, `TRANSFER.beach`), who run up to it (`#upTheBeach`). It's drawn as the front of a fort, in that fort's stone (`ship.stone`; section 5 of `GUIDES/port-types.md`). Elsewhere it still stands in the sea |
+| **A battery ashore** | On a headland | Built, in a port (`posts` in `ports.js`): it may stand on the beach, `DEPLOY.shore` off the waterline or twice that inland (`afloat`). Men get to it on foot, from the water or from another battery (section 5). It's drawn as the front of a fort, in that fort's stone (`ship.stone`; section 5 of `GUIDES/port-types.md`). Elsewhere it still stands in the sea |
 
 ---
 
@@ -117,7 +117,7 @@ Fill in the brief yourself and let the owner correct it, as in section 2 of `GUI
   and the box round it. `stout` makes a longer one stand more.
 * `deck`: the platform, with a stair (`ladders`) behind every two or three guns.
 * `steps` to the magazine, a `pile` of shot, and with a furnace `furnaces`, each with its own `pile`, where a man stands to `load` it and to `draw` from it, and which way the balls roll (`dir`).
-* `helm` (only where its captain stands), `staff` (its colours), `bowEdge`, `mark` (how broad a target it makes, if it isn't a box), and `blind` if it has blind ground off the bow.
+* `helm` (only the middle of its platform: nobody steers it, and it has no captain), `staff` (its colours), `bowEdge`, `mark` (how broad a target it makes, if it isn't a box), and `blind` if it has blind ground off the bow.
 
 **The answers** (the class). These are what the rest of the game asks:
 
@@ -160,11 +160,26 @@ the plan: always pass it. For the way a side faces use `sideNormal`, never ±90�
 `cold` balls from its pile and `hot` ones to the guns it serves (`#servedBy`: those nearest it of any furnace still working), and stand by with the next till the gun has fired (`#carry`; `c.shot`, `c.gun`, `c.bound`). Keeping the fire full comes
 before standing by. A gun with nothing brought waits `FURNACE.patience` if one's on its way, then loads cold; with no carriers it always fires cold. Each ball in the fire is drawn in one of its rows, coloured by its heat (`hearthOf`).
 
-**High ground** (`RAISED`, `bluffs.js`). A battery has the height of the ground under it (`ship.stand`): from 4.5 units up it's elevated and from 13.5 high, and reaches 160 or 200 units to a low one's 125. It fires over whatever its ball
+**High ground** (`RAISED`, `bluffs.js`). A battery has the height of the ground under it (`ship.stand`): from 4.5 units up it's elevated and from 13.5 high, and with round shot, hot or cold, reaches 160 or 200 units to a low one's 125 (`reachOf`; the owner's: grape and chain gain nothing). It fires over whatever its ball
 flies over, and can be hit back along the same flight. High and low can't hit each other within 30 units. Nothing about a new type needs to know of it, so long as its guns are laid and its walls struck by the code all batteries share.
 
-**Its people.** They may be sent only to another battery (`maySendTo`; in a boat `mayPullTo`, and `#haven` by `op.shore`), though a ship may send hands to one freely. With its last gun gone (`silent`) it holds on
-up to `FORT.leaveBy` for a party still mustering (`boarding.mustering`), may send all but its captain, and then strikes. It's grappled, boarded and carried as a ship is. One taken is held or spiked (`prizeTerms`, `ENDINGS`), never sailed.
+**Its people.** A ship may send hands to it freely. Out of it (`maySendTo`; all the owner's rules):
+
+* **To another battery, if there's a way to it by land** (`walk`, `afoot.js`), and they go by that way, on foot (an op whose `mode` is `foot`). One in the sea, as every battery is for now off a port, has none, and its people stay.
+* **To the ship a man came from, always**, and to no other. He signs on with the battery as with any ship, but it's kept in `c.ship` what ship he was off (`#signOn`), however many batteries he goes through, till he's aboard her again. Each such ship still fighting is a target, and
+  `transferTerms` and `send` count and send only her own men. They've berths in her, whoever else has come aboard. They go down to the water by the way the battery is stormed by (`Approach`), and by boat from there (`op.shore`; `mayPullTo` lets that boat be sent on to a battery or to that ship, `#haven` brings it back to a battery).
+* **The battery's own people never go to a ship.**
+* A party on foot whose goal is lost on the way turns back for the battery it left, or the nearest of its side it can walk to (`#marching`).
+
+**Nobody need be in it.** `minCrewOf` is 0 and `needOf` too: it never strikes for want of hands, whether they were sent away or killed. Left empty it's still its side's, fires nothing, and may be manned again. The first enemy inside has it (`entered`; irons alone don't take it). It doesn't keep its side in the battle (`#inTheFight`), and its panel says it's empty.
+
+With its last gun gone (`silent`) it holds on up to `FORT.leaveBy` for a party still mustering (`boarding.mustering`), may send every man, and then strikes (`evacuate` sends the computer's, and yours if you've sent none: to a battery, or home to their ship if there's none to walk to). It has no captain (`board.captain` null, by the owner's choice). One taken is held or spiked (`prizeTerms`, `ENDINGS`), never sailed.
+
+**Boarded.** On low ground by the sea it's grappled, boarded and carried from a ship alongside as a ship is; raised, irons don't reach it (`steepTo`), and it's stormed from the land. Those who go over fight man to man as anywhere, with no captain on its side to put heart in it. When it yields, or there's nobody left in it to fight, it's theirs, and they sign on with it when it's held.
+
+**Stormed on foot** (`afoot.js`). `boarding.#wayIn` says where a boat lands men for it. In the sea, that's off its open back or a section that's down (`breach`). Ashore, `Approach` works out once, from what men can stand on (`footing`: never a cliff's face, a wall, a house or
+bare rock) and how steeply they can go, every way to its back and which water leads soonest to one; the party goes on foot (`#march`, a raft in all but name with its `march` set, each man at `c.afoot`), gathers at the back, and goes in together. Its people stand to at the back meanwhile (`#standTo`), and
+their muskets play on them (`musketAfoot`). A party going back to its ship goes down the same way to the boat. Anything new that's built has to be known to `footing`, and a wall must be a wall: nobody goes through one that's drawn.
 
 **Fire and the magazine.** Stone never burns, and its floor is stone. A timber one's yard is `earth`, and shares of its deck are of `blaze.timber`. Ordered blown up (`burn`; `board.condemned`, for good) only the train to the magazine is
 lit, and its people run (`board.fleeing`, job `flee`, unless the enemy's inside) out by the open side to `FORT.safe` off (`boarding.#runClear`, each at `c.afoot`), or down the way made for them where it's part of a port's fort (`#wayOut`), where they stand in the open: a raft in all but name (`ashore`, `drawStanders`). `blastAfoot` takes any not far
@@ -217,7 +232,7 @@ way, helm, hold, masts and bottom it makes these:
 | F1 | It never stirs, whatever runs into it, and takes in no water |
 | F2 | Its walls stop shot: through every embrasure as drawn and nowhere else in stone; less gets in slantwise; nearly all by the open side; a section hammered long enough comes down, timber far sooner than stone, and then stops nothing |
 | F3 | It fires hot shot with a furnace, and cold when the furnace is down |
-| F4 | Its last gun gone, its people get away to another battery, never to a ship, and it strikes |
+| F4 | Its last gun gone, its people walk to another battery on the same shore, never to one across water nor to a ship, and it strikes; emptied to the last man, it doesn't strike, and fires nothing |
 | F5 | Ordered blown up, it goes in the third turn, with nine in ten of its people clear |
 
 F2 aims by the shape, so a new shape needs its own version, as `bastionWalls` is the bastion's, and so may V6's and B8's boxes. Teach a check the shape; never loosen it to pass.
@@ -251,6 +266,9 @@ F2 aims by the shape, so a new shape needs its own version, as `bastionWalls` is
 
 ## 8. How they fight
 
+> **Take these figures with caution.** They're the computer's captains, or ships that lie still, over a few tries each, and a player does otherwise. They serve to tell one battery from another and to see whether a change has moved anything, not to say how hard a battery is to take. **There are none for storming**: those there were came of
+> parties simply sent off with nothing done first, and the owner doubted them. How hard that should be is to be judged by playing it.
+
 `node lab/ship-duels.mjs <hull>` has the computer fight it against every armed hull, 20 duels each: about a minute for all of them, so name a few (`--against=brig,frigate,galley`) while you tune. It takes the design it's
 offered as; for other builds write a short harness on the same lines. Against another battery every duel is undecided, as neither can move: pass over that. Twenty duels tell a rout from a fair fight, no more. A battery alone *should* lose to a frigate, which comes round behind it: it's meant to have ships by it.
 
@@ -264,8 +282,6 @@ offered as; for other builds write a short harness on the same lines. Against an
   side takes it too, timber goes in 3 turns or 1 and stone in about 36 or 20. In those trials stone stopped 73–82% of what struck it and timber 32–50%.
 * **On high ground** (4 guns, one frigate, AI against AI on an open desert shore, 30 battles each): she's lost 20 times on low ground, 17 elevated and 19 high, so height alone, with no rocks about, tells little: she's across
   the extra reach in a turn or two. What it's for is a shore with rocks: of the lines of fire a rock hides from low guns, three in four are open from elevated ground and five in six from high.
-* **Stormed by boat** from a frigate close by, with no bombardment first (the English Fort at Tripoli, 20 tries each): 20 men took 4 guns and 16 hands 13 times, and 28 men 18 times; 8 guns and 32 hands never and 8 times; 10 guns and 44 hands
-  fell to 28 men twice. Six guns and 24 hands, as all Tripoli's six have (12 tries each): 28 men took them 56 times in 72, and 40 men 70, in 7 to 11 turns.
 * **What its guns do** to a frigate of 40 hands lying 70 units off, in four turns: a straight one kills 5 with four guns and 11 with eight; a bastion, whose two faces don't both bear, 3 with four and 5 with six.
 * **Blown up by order**, it goes in the third turn, with 99% of its people alive on open ground (fewer where a port's way out is long: 20 of 24 at the worst of Tripoli's).
 * **The bastion's blind ground** (a still sloop dead ahead of 4 guns): end on, no shots at 60 units or nearer; side on, her two ends are fired at, and 0–13% hit at 25 to 40 units, about half at 60. By 10° off the point one side nearly always has her.
@@ -286,8 +302,9 @@ offered as; for other builds write a short harness on the same lines. Against an
 * No walls inside it. Several stairs up to its platform.
 * The magazine is underground: steps down, stone or wooden as it is.
 * The furnace shows each ball heating as it rolls through. The shot is a pyramid, a layer higher than a gun's pile. Up to two carriers a gun, and one stands by it with the next red-hot ball, never waiting for it to fire before he sets off.
-* Its people may be sent only to another battery. A ship may send hands to it.
-* On high ground it fires over rocks and further (125, 160 and 200 units), can be hit in return, and is blind close under a cliff, in a small patch only.
+* Its people may be sent only to another battery, and only if they can walk to it. Those who came from a ship may always go back to her, by the shore and a boat, but to no other. A ship may send hands to it.
+* No least number of hands: it may be emptied, and is still its side's, but does nothing.
+* On high ground it fires over rocks and further (125, 160 and 200 units, round shot alone), can be hit in return, and is blind close under a cliff, in a small patch only.
 * Silenced, it's beaten, but its spare people may get away before it strikes.
 * Ordered blown up, its people must run to a safe distance; nobody left inside lives. It leaves a ruin in its own shape, whatever that is.
 * Its panel shows its walls as upright bars that fall as they wear, as the sails' do, and low ones, so they take little room. One that's down is an empty bar, with no cross.

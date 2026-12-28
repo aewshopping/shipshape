@@ -176,7 +176,7 @@ export class UI {
   }
 
   /**
-   * A big squadron: the ship on show as one wide tab, a button giving how many ships the side has that opens
+   * A big squadron: the ship on show as one wide tab, a button giving how many ships the side has left that opens
    * (`open`) a list of them all, a row a ship, each fleet's rows marked together.
    */
   #compactFleet(box, tabs, open, team) {
@@ -188,8 +188,9 @@ export class UI {
     const more = document.createElement('button');
     more.type = 'button';
     more.className = `fleet-more${open ? ' open' : ''}`;
-    more.textContent = `${tabs.length} ▾`;
-    more.title = `All ${tabs.length} ships`;
+    const afloat = tabs.filter((x) => !x.out).length; // (those sunk, struck or gone are still in the list, but not counted)
+    more.textContent = `${afloat} ▾`;
+    more.title = `${afloat} ship${afloat === 1 ? '' : 's'} left of ${tabs.length}: list them all`;
     more.setAttribute('aria-label', more.title);
     more.setAttribute('aria-expanded', String(open));
     more.addEventListener('click', () => this.#openFleet(team, !this.fleetOpen[team]));
@@ -434,7 +435,7 @@ export class UI {
   /**
    * The crew orders: grapple (`hooked`: the one ship her irons are for, if any), tow (only with a consort, `towable`; choosing one, ordered or on a line, `tow`; `towing` and `towedBy`: the names of the ships at the other ends), board or defend (only while she's in a grapple,
    * `grappled`), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
-   * turn; `picking`: choosing the ship to send them to), and target (only where there's a choice of enemies, `markable`; `marked`:
+   * turn; `picking`: choosing the ship to send them to, `'fort'` from a battery), and target (only where there's a choice of enemies, `markable`; `marked`:
    * the name of the one to be fired on first, if any; `marking`: choosing her). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
@@ -454,7 +455,7 @@ export class UI {
     this.transferBtn.classList.toggle('on', on);
     this.transferBtn.setAttribute('aria-pressed', String(on));
     const tw = this.transferBtn.querySelector('.order-word');
-    const tt = picking ? 'Tap ship' : transfers ? `${transfers} to go` : 'Transfer';
+    const tt = picking ? (picking === 'fort' ? 'Tap one' : 'Tap ship') : transfers ? `${transfers} to go` : 'Transfer';
     if (tw.textContent !== tt) tw.textContent = tt;
     this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || tow || (grappled && board) || ending || transfers || picking || (markable && (marking || marked))));
     this.surrenderBtn.classList.toggle('on', !!ending);
@@ -493,9 +494,10 @@ export class UI {
     this.#setSetting(this.soundBtn, on);
   }
 
-  /** Whether the firing arcs are drawn. */
-  setArcs(on) {
-    this.#setSetting(this.arcsBtn, on);
+  /** Which firing arcs are drawn: `'all'`, those of the ships `'chosen'`, or `'none'`. */
+  setArcs(which) {
+    this.#setSetting(this.arcsBtn, which !== 'none');
+    this.arcsBtn.querySelector('.set-state').textContent = { all: 'All', chosen: 'Chosen', none: 'None' }[which];
   }
 
   /** Whether a water bar floats over each ship. */
@@ -506,8 +508,8 @@ export class UI {
   /** The settings menu: its button, the full screen setting (the others are the game's to turn on and off), and closing it. */
   #fitSettings() {
     this.settingsBtn.addEventListener('click', () => this.toggleSettings());
-    // A choice made, or a tap anywhere else, puts it away.
-    this.settingsMenu.addEventListener('click', (e) => { if (e.target.closest('.set-row')) this.toggleSettings(false); });
+    // A choice made, or a tap anywhere else, puts it away (but for the arcs, which have three to tap through).
+    this.settingsMenu.addEventListener('click', (e) => { const row = e.target.closest('.set-row'); if (row && row !== this.arcsBtn) this.toggleSettings(false); });
     document.addEventListener('pointerdown', (e) => {
       if (this.settingsOpen && !e.target.closest('#settings')) this.toggleSettings(false);
     });

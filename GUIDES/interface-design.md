@@ -18,7 +18,9 @@ inventing new ones.
    that will grow (the kinds of ship, the maps), is a drop-down list, with ‹ and › beside it.
 3. **On the page, not in boxes.** No cards, no panels within panels, no shadows or rounded slabs to hold things. Rows
    lie straight on the page with a fine line between them. Space and alignment do the grouping. (Panels are only for
-   what must lie over the battle, and then there is one, not a nest.)
+   what must lie over the battle, and then there is one, not a nest.) **Above all, no big cards with a picture on.** The choice of game
+   (`js/modes.js`) was three of them, each a painted scene over its name, and the owner didn't like it: where a page offers a few ways on,
+   give each a plain button with its name on it and a line of words, no picture.
 4. **One page, few places.** At most two tabs, always at the head. What a row leads to is on the other tab, not on
    another screen to come back from. (The one exception is the map page, `js/mapPage.js`, which the owner asked for: a page of its
    own, with its picture and number held still at the head and **Reset** and **Done** at the foot.) Going on and going back are at the foot, always in the same place, always in reach.

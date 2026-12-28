@@ -2,6 +2,7 @@
 // stands in the water; that its roads are on dry land from its gates; and that its people have somewhere to go (GUIDES/port-types.md). About ten seconds.
 //
 //   node lab/town-check.mjs [port]
+import { byStairs } from '../js/town.js';
 import { asMade } from '../js/atlas.js';
 import { portLand } from '../js/chart.js';
 import { TownPicture, paintTown } from '../js/townArt.js';
@@ -21,7 +22,7 @@ for (const { from, squares: row } of parts) for (let j = from; j < Math.min(H, f
   if (!stands.m) continue;
   const n = row[Math.floor(i / side)]?.[(j - from) * side + (i % side)] ?? 0;
   if (n < 2) { bare++; first ??= [i, j]; }
-  if (stands.m !== 'rock' && ch.at(x, y) < 0) { wet++; at ??= [x.toFixed(0), y.toFixed(0), stands.m]; }
+  if (stands.m !== 'rock' && ch.at(x, y) < 0 && !plan.stairs.some((s) => byStairs(s, x, y).out > 0 && Math.hypot(x - s.x, y - s.y) < 6)) { wet++; at ??= [x.toFixed(0), y.toFixed(0), stands.m]; }
 }
 console.log(`\n${name}'s town: ${colours} colours, ${squares.length} squares of ${Math.ceil(H / side) * cols}, ${((squares.length * side * side) / 1048576).toFixed(1)} MB; ${took.toFixed(1)} s to paint with one hand`);
 say(!bare, 'nothing shows through it', `${bare} pixels show what's behind, the first at ${first}`);

@@ -88,7 +88,7 @@ function straight({ key, n, weight, wall, furnace, top }) {
     outline: [[-front, -W], [front, -W], [front, W], [-front, W]],
     top,
     bowGuns: ys.map((y) => ({ x: FORT.gunAt, y, weight })),
-    // Nobody steers it: this is only where its captain makes for, by the steps up to the guns.
+    // Nobody steers it, and it has no captain: this is only the middle of its platform, by the steps up to the guns.
     helm: { x: FORT.platform - 2, stand: FORT.platform - 2 },
     deck: {
       quarterdeck: -Infinity,
