@@ -41,7 +41,7 @@ import { DeckView } from './deckView.js';
 import { TitleScene } from './titleArt.js';
 import { Campaign, PLACES, battleAt } from './campaign.js';
 import { showFleet } from './fleetPage.js';
-import { furlSea, seaChart, showCampaign, voyageWords } from './campaignPage.js';
+import { furlSea, showCampaign, voyageWords } from './campaignPage.js';
 import { showModes } from './modes.js';
 import { shortName, promoted } from './names.js';
 import { clamp01 } from './util.js';
@@ -522,7 +522,7 @@ export class Game {
   /** The choice between the campaign and a battle of the player's own making. */
   #modes() {
     this.scene.show(false);
-    showModes(this.ui.overlay, { voyage: voyageWords(this.campaign), sea: seaChart }, (key) => (key === 'campaign' ? this.#voyage() : this.#muster()), () => this.#title());
+    showModes(this.ui.overlay, voyageWords(this.campaign), (key) => (key === 'campaign' ? this.#voyage() : this.#muster()), () => this.#title());
   }
 
   /** The campaign's page: where the fleet lies, and where it may sail to fight. */

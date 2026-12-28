@@ -122,11 +122,11 @@ The Armament has beaten Nelson at the Nile, taken him to Toulon, and is sailing 
 Cyprus, alone, with a rowing boat. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
 from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
-Drag the map to look about; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
+Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
 the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
 
-* **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament takes two turns to a place, along the red
-  line, and is at Gibraltar in fourteen; you can be there in seven. The page keeps count of both.
+* **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament lies at the Nile for four turns, repairing, and then goes a place
+  a turn along the red line, so it's at Gibraltar in eleven; you can be there in seven. The page keeps count of both.
 * **Repair.** Guns and masts lost in a battle stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
   the fleet, and takes a turn. Or sail on as you are.
 * **Ships.** Every ship you hold when a battle is won is yours to keep, and is made good before the next. Begin with neutrals: the
@@ -136,8 +136,9 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
   the wounded keep their wooden legs. Only you, the admiral, always live to fight the next battle.
 * **Fleet.** Before each battle, once you have more than one ship, you choose which of them sail and how many hands go in each. **Share out**
   does it for you. Whoever stays behind is safe, whatever comes of the battle.
-* **Meeting the Armament.** If it comes to a place while you're there, you must fight it: three ships of the line, two frigates and a brig,
-  far too much for most fleets at sea. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
+* **Meeting the Armament.** If you go where it lies, or it comes to a place while you're there, you must fight it: three ships of the line, two frigates and a brig,
+  far too much for most fleets at sea. You can always run: abandon the battle, or get your ships off the edge of the map, and they lie where you met it, ready to sail next turn. Stay there with it, and it
+  fights you again. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
 * **Losing a battle** loses you every ship that sailed, but not those that stayed. You may fight there again or go another way. Get ships clear off the edge of the
   map instead, and you keep those and sail on. Abandon a battle and you lose only the turn.
 * **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, Sevastopol beyond

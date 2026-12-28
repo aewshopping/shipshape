@@ -4,7 +4,7 @@
 // boat, sails faster than it does, and must be there before it, taking what neutrals and roving Frenchmen he can on the way; hold the Rock against
 // it with the fleet he's made (or beat it at sea, if they meet and he can); and then fetch Nelson out of Toulon.
 //
-// It goes by turns: to sail to the next place and fight there is one, and to stop and repair the fleet is one. The Armament takes `MARCH` to a place.
+// It goes by turns: to sail to the next place and fight there is one, and to stop and repair the fleet is one. The Armament lies at the Nile for `PAUSE` of them, and then goes a place a turn too.
 //
 // The land is a grid of square tiles (`TILES`), and a battle's map is read off the tiles about its place (`landAbout`), so what's
 // seen on the campaign's map is what's fought beside: its coasts on the same sides, and the same kind of land. No DOM here;
@@ -74,7 +74,7 @@ const ships = (...list) => list.map(([hull, name, changes]) => ({ ...fit(designO
  */
 export const PLACES = {
   cyprus: { name: 'Cyprus', at: [60, 20] },
-  nile: { name: 'The Nile', at: [59, 25] }, // (the Armament's anchorage: he's in no state to call)
+  nile: { name: 'The Nile', at: [59, 25] }, // (where the Armament lies to begin with, and nobody else)
   lycia: { name: 'Lycian Shore', at: [57, 19], enemy: ships(['rowboat', 'Puce', { crew: 2 }]), neutral: ships(['whaler', 'Groene Leeuw'], ['trawler', 'Zeester']) },
   crete: { name: 'Cretan Shore', at: [52, 20], enemy: ships(['rowboat', 'Moustique', { crew: 2 }]), neutral: ships(['trawler', 'Haring'], ['trawler', 'Zeehond'], ['fluyt', 'Drie Gezusters']) },
   cyclades: { name: 'The Cyclades', at: [52, 16], enemy: ships(['gunboat', 'Guêpe']), neutral: ships(['fluyt', 'Windhond'], ['trawler', 'Meermin']) },
@@ -108,7 +108,7 @@ export const LAST = 'toulon';
 /**
  * The ways between them, each `[from, to, ...the tiles of sea it bends at]`, set down from east to west but sailed either way: as straight as the land lets them be, so it's
  * plain what they join. Seven turns is the shortest road to the Rock. Everything off that road (the Sublime Porte and Sevastopol beyond it, Venice,
- * Tripoli, Genoa and Barcelona, Lisbon) is something to be had for the turns it costs. Those `AFTER` the Armament's beaten are open only then.
+ * Tripoli, Genoa and Barcelona, Lisbon, the Nile itself) is something to be had for the turns it costs. Those `AFTER` the Armament's beaten are open only then.
  */
 const AFTER = [
   ['genoa', 'toulon', [27.5, 5]],
@@ -116,8 +116,10 @@ const AFTER = [
   ['balearics', 'toulon'],
 ];
 export const WAYS = [
+  ['cyprus', 'nile'],
   ['cyprus', 'lycia'],
   ['cyprus', 'crete'],
+  ['nile', 'crete'],
   ['lycia', 'cyclades', [53, 18.9]],
   ['crete', 'cyclades'],
   ['crete', 'cyrene'],
@@ -159,14 +161,15 @@ export function turnsTo(from, to, open = (w) => !w.after) {
 
 /** The Armament: every ship of it, wherever it's met. Those he sinks or takes are gone from it for good. */
 export const ARMAMENT = ships(['line', 'Orient'], ['line', 'Franklin'], ['line', 'Guerrier'], ['frigate', 'Diane'], ['frigate', 'Justice'], ['brig', 'Salamine']);
-/** Its road to the Rock, place by place, the turns it takes from each to the next (he takes one), and so the turn it's there. */
+/** Its road to the Rock, place by place; the turns it lies at the first of them, putting right what Nelson did to it, before it sails; and so, at a place a turn (as he sails himself), the turn it's there. */
 const ROAD = ['nile', 'crete', 'cyrene', 'sirte', 'malta', 'bon', 'barbary', ROCK];
-export const MARCH = 2;
-export const COMES = MARCH * (ROAD.length - 1);
-/** The way it goes from each of them: his own, but for the first. */
-export const MARCHES = ROAD.slice(1).map((to, k) => WAYS.find((w) => w.from === ROAD[k] && w.to === to) ?? { from: ROAD[k], to, by: [] });
-/** The place it lies at in a turn, or null while it's at sea between two. */
-const calls = (turn) => (turn % MARCH ? null : ROAD[Math.min(turn / MARCH, ROAD.length - 1)]);
+export const PAUSE = 4;
+export const COMES = PAUSE + ROAD.length - 1;
+/** The way it goes from each of them. */
+export const MARCHES = ROAD.slice(1).map((to, k) => WAYS.find((w) => w.from === ROAD[k] && w.to === to));
+/** How many of those ways it's sailed by a `turn` (or part of the way through one), and the place it lies at in a turn. */
+export const marched = (turn) => Math.max(0, Math.min(MARCHES.length, turn - PAUSE));
+const calls = (turn) => ROAD[marched(turn)];
 
 /** How far short of a bend a way begins to turn, in tiles. */
 const TURN = 0.9;
@@ -334,6 +337,8 @@ export class Campaign {
   get lost() { return this.fallen || (!this.beaten && !this.left && this.at !== ROCK); }
   /** Whether it will be at `place` when he is: next turn, or if he lies there already, now. */
   meets(place) { return !this.beaten && calls(this.turn + (place === this.at ? 0 : 1)) === place; }
+  /** Where it lies now, till it's beaten. */
+  get foeAt() { return this.beaten ? null : calls(this.turn); }
   /** Whether it's come up with him where he lies, and must be fought before anything else. (Once fought, they leave one another alone that turn.) */
   get facing() { return this.meets(this.at) && this.met !== this.turn; }
   /** Whether it will, if he stays a turn. */
@@ -474,13 +479,16 @@ export class Campaign {
     this.news = { place: ROCK, outcome: 'fallen' };
   }
 
-  /** A battle broken off: his ships are his still, but the turn is gone; or, at the Rock, the war. */
+  /** A battle broken off: his ships are his still, but the turn is gone; or, at the Rock, the war. Breaking off from the Armament, he's got clear of it, and lies where it was met. */
   breakOff(place) {
     if (place === ROCK) { this.#fall(); return; }
     if (place === LAST) { this.news = { place, outcome: 'again' }; return; }
     const met = this.meets(place);
-    if (place !== this.at) this.turn++;
+    if (place !== this.at) {
+      this.turn++;
+      if (met) this.log.push(place);
+    }
     if (met) this.met = this.turn;
-    this.news = { place, outcome: 'off' };
+    this.news = { place, outcome: 'off', met };
   }
 }

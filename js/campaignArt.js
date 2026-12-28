@@ -4,7 +4,7 @@
 //
 // The sun stands in the upper left, as it does over a battle, so everything is lit there and shaded to the lower right. It's always day here.
 
-import { ACROSS, DOWN, LAST, MARCH, MARCHES, PLACES, TILES, WAYS, beyond, curveOf } from './campaign.js';
+import { ACROSS, DOWN, LAST, MARCHES, marched, PLACES, TILES, WAYS, beyond, curveOf } from './campaign.js';
 import { HULLS } from './config.js';
 import { DAY, SHADE, word } from './palette.js';
 import { canvasOf, hash, retire } from './pixels.js';
@@ -756,9 +756,6 @@ export function giveUp(ships) {
   for (const cv of Object.values(ships).flat()) retire(cv);
 }
 
-/** A ship by herself, lying still at (x, y) on another page's picture of the chart. */
-export const shipOn = (g, looks, x, y) => drawShip(g, looks, x, y, 0, false, false);
-
 /** A ship on the map at (x, y) on her waterline, facing east if `east`, on the swell at `time`. */
 function drawShip(g, looks, x, y, time, east, smooth) {
   const bob = Math.round(Math.sin(time * 2.1 + x * 0.05) * 0.9), n = Math.floor(time * 6) % looks.length;
@@ -775,7 +772,7 @@ function drawShip(g, looks, x, y, time, east, smooth) {
 // ------------------------------------------------------------- what moves over it
 
 /** The ways as dots along them, a step apart, and the length of each, in pixels of art. */
-const TRACKS = new Map([...WAYS, MARCHES[0]].map((way) => {
+const TRACKS = new Map(WAYS.map((way) => {
   const pts = curveOf(way).map(([x, y]) => [x * TILE, y * TILE]);
   const run = [0];
   for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -897,8 +894,7 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
   for (const [key, place] of Object.entries(PLACES)) {
     const [x, y] = spotOf(key).map(Math.floor);
     if (!seen(x, y)) continue;
-    const won = campaign.log.includes(key);
-    if (key === 'nile') continue; // (nowhere he may go)
+    const won = campaign.log.includes(key) && key !== campaign.foeAt; // (he may have got clear of the Armament there)
     if (next.includes(key) && key === chosen) disc(g, x, y, 10, DAY.canvas[3], DAY.ink[0]); // (a white ring round the one he's bound for)
     if (won) {
       disc(g, x, y, 4, DAY.blue[2], DAY.ink[0]);
@@ -913,7 +909,7 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
   // The Armament, its flagship and a consort beside her, as far along its road as the turns have brought it, with what's left of the road pricked out
   // in red beside the other ways, till it's beaten; then his own fleet, over everything.
   if (!campaign.beaten) {
-    const gone = Math.min(MARCHES.length, (campaign.turn + (sailing ? (sailing.turns * sailing.s) / sailing.length : 0)) / MARCH), leg = Math.floor(gone);
+    const gone = marched(campaign.turn + (sailing ? (sailing.turns * sailing.s) / sailing.length : 0)), leg = Math.floor(gone);
     for (let k = leg; k < MARCHES.length; k++) {
       const track = TRACKS.get(MARCHES[k]);
       for (let s = k === leg ? (gone - leg) * track.length + 6 : 6; s < track.length - 4; s += 9) {

@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP, spell, writeChart } from '../js/atlas.js';
 import { planEnemyMove, planTransfers } from '../js/ai.js';
-import { ACROSS, ARMAMENT, COMES, Campaign, DOWN, LAST, MARCHES, PLACES, ROCK, START, TILES, WAYS, battleAt, beyond, curveOf, isLand, leastHands, mostHands, turnsTo } from '../js/campaign.js';
+import { ACROSS, ARMAMENT, COMES, Campaign, DOWN, LAST, PLACES, ROCK, START, TILES, WAYS, battleAt, beyond, curveOf, isLand, leastHands, mostHands, turnsTo } from '../js/campaign.js';
 import { layLand } from '../js/chart.js';
 import { Combat } from '../js/combat.js';
 import { DEPLOY, HULLS, SIDES, SIM_STEP, TURN_TIME } from '../js/config.js';
@@ -50,7 +50,7 @@ function eveOf(key, seed) {
       taken: [...neutral, ...enemy.map((s) => ({ ...s, french: true }))].filter((s) => s.hull !== 'rowboat') });
   }
   if (place === ROCK) c.turn = COMES - 1;
-  if (key === 'sea') c.turn = 7;
+  if (key === 'sea') c.turn = 7; // (it's off Malta a turn later)
   return c;
 }
 
@@ -115,17 +115,17 @@ if (flag('only')) {
   const amiss = [];
   TILES.forEach((row, y) => { if (row.length !== ACROSS) amiss.push(`row ${y} of the chart is ${row.length} tiles, not ${ACROSS}`); });
   for (const [k, p] of Object.entries(PLACES)) if (isLand(...p.at)) amiss.push(`${p.name} lies ashore (${k})`);
-  for (const w of [...WAYS, MARCHES[0]]) {
+  for (const w of WAYS) {
     const dry = curveOf(w, 40).filter(([x, y]) => isLand(Math.floor(x), Math.floor(y)));
     if (dry.length) amiss.push(`${w.from} to ${w.to} runs ashore at ${[...new Set(dry.map((p) => p.map(Math.floor).join(',')))].join(' and ')}`);
   }
-  const places = Object.keys(PLACES).filter((k) => k !== 'nile'), called = places.filter((k) => k !== START && k !== LAST);
+  const places = Object.keys(PLACES), called = places.filter((k) => k !== START && k !== LAST);
   if (turnsTo(START, ROCK) !== ROAD) amiss.push(`the Rock is ${turnsTo(START, ROCK)} turns off, not ${ROAD}`);
   if (Number.isFinite(turnsTo(START, ROCK, (w) => !w.after && w.from !== 'malta' && w.to !== 'malta'))) amiss.push('there is a road to the Rock that misses Malta');
   if (Number.isFinite(turnsTo(START, LAST))) amiss.push('Toulon may be come to before the Armament is beaten');
   if (!Number.isFinite(turnsTo(ROCK, LAST, () => true))) amiss.push('no way from the Rock to Toulon');
   const longer = (k) => turnsTo(START, k) + turnsTo(k, ROCK) - ROAD;
-  for (const k of called) if (!(longer(k) < COMES - ROAD)) amiss.push(`${k} can't be called at in time`);
+  for (const k of called) if (longer(k) > COMES - ROAD) amiss.push(`${k} can't be called at in time`);
   console.log(`${ACROSS} by ${DOWN} tiles, ${places.length} places. The Rock is ${ROAD} turns off, and the Armament there in ${COMES}. Off the road, with the turns each adds: ${
     called.filter(longer).map((k) => `${PLACES[k].name} ${longer(k)}`).join(', ')}\n`);
 
@@ -153,7 +153,7 @@ if (flag('only')) {
         ends.met += met;
         if (ships.player.some((d, k) => men[k] && (men[k].length !== d.crew || men[k].some((m) => !m)))) amiss.push(`campaign ${seed}: a ship's company at ${place} isn't her crew`);
         if (!enemy.length) {
-          if (place !== ROCK && !been) amiss.push(`campaign ${seed}: nobody to fight at ${place}`);
+          if (place !== ROCK && place !== 'nile' && !been) amiss.push(`campaign ${seed}: nobody to fight at ${place}`);
           c.arrive(place);
           if (c.men.length !== crew) amiss.push(`campaign ${seed}: hands come from nowhere at ${place}`);
         } else if (outcome === 'lost' && Math.random() < 0.3) c.breakOff(place);
@@ -163,6 +163,7 @@ if (flag('only')) {
             hurts: Object.fromEntries(c.sailing.map((s) => [s.name, hurt(s)])), beat: enemy.filter(() => outcome === 'won' || Math.random() < 0.2).map((s) => s.name),
             taken: outcome === 'won' ? [...neutral, ...enemy.filter((d) => !HULLS[d.hull].fort).map((s) => ({ ...s, french: true }))].filter(() => Math.random() < 0.6).map((s) => ({ ...s, hurt: hurt(s) })) : [] });
         }
+        if (met && ['away', 'off'].includes(c.news.outcome) && (c.at !== place || c.facing || !(c.next.length || c.lost))) amiss.push(`campaign ${seed}: clear of the Armament at ${place}, but lying at ${c.at}, and not free to sail`);
         if (!['again', 'fallen'].includes(c.news.outcome) && c.turn !== turn + (here ? 0 : 1)) amiss.push(`campaign ${seed}: ${c.turn - turn} turns gone at ${place}`);
       }
       if (c.men.filter((m) => m.admiral).length !== 1) amiss.push(`campaign ${seed}: ${c.men.filter((m) => m.admiral).length} admirals after ${did}`);

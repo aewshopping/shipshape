@@ -1,4 +1,4 @@
-/* The campaign's page: the chart between its head and what's known of the place picked out, slid about like a map on a table. */
+/* The campaign's page: the chart between its head and what's known of the place picked out, slid about and zoomed as the battle is. */
 .voyage .muster-head { align-items: center; }
 .voyage .muster-head .anew { min-height: 44px; width: 140px; padding: 0; border: 0; font-size: 16px; font-weight: 700; color: var(--ink-dim); opacity: 1; text-align: right; }
 .voyage .muster-head .anew:disabled { visibility: hidden; }
@@ -8,22 +8,25 @@
   flex: 1 1 0;
   min-height: 0;
   margin-top: 5px; /* clear of the chart's border */
-  overflow: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-x pan-y;
-  scrollbar-width: none;
+  display: flex;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   background: #2ba9ec;
   cursor: grab;
 }
 
-.voyage-map::-webkit-scrollbar { display: none; }
-.voyage-map.held { cursor: grabbing; }
-.voyage-sea { position: relative; overflow: hidden; }
+.voyage-map.grabbing { cursor: grabbing; }
+.voyage-sea { position: relative; flex: 0 0 auto; width: calc(var(--w) * var(--s, 1) * 1px); height: calc(var(--h) * var(--s, 1) * 1px); margin: auto; overflow: hidden; }
 .voyage-sea canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.voyage-sea.fine canvas { image-rendering: auto; }
 
 /* A place: a finger's breadth of nothing over its mark on the chart, its name under it. */
 .place {
   position: absolute;
+  left: calc(var(--x) * var(--s, 1) * 1px);
+  top: calc(var(--y) * var(--s, 1) * 1px);
   width: 52px;
   height: 52px;
   margin: -26px 0 0 -26px;
@@ -37,7 +40,7 @@
 .place span {
   position: absolute;
   left: 50%;
-  top: 36px;
+  top: calc(26px + 10px * max(1, var(--s, 1))); /* clear of its mark, however near that's brought */
   transform: translateX(-50%);
   font-size: 15px;
   font-weight: 700;
@@ -48,6 +51,10 @@
   pointer-events: none;
 }
 
+/* Zoomed far out, there's room for few names. */
+.voyage-sea.far .place:not(.here):not([aria-pressed='true']) span { display: none; }
+
+.place:disabled { pointer-events: none; } /* (so the chart can be taken hold of there) */
 .place.next { z-index: 1; cursor: pointer; }
 .place.next span { font-size: 16px; font-weight: 800; color: var(--gold); }
 
