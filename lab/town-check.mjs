@@ -1,4 +1,4 @@
-// Proves a port's town is sound (js/barbary.js, js/townArt.js): that wherever something stands, something is painted, so no sea shows behind a wall; that its colours fit a byte a pixel; that nothing of it but a boulder's edge
+// Proves a port's town is sound (js/barbary.js or js/knights.js, js/townArt.js): that wherever something stands, something is painted, so no sea shows behind a wall; that its colours fit a byte a pixel; that nothing of it but a boulder's edge
 // stands in the water; that its roads are on dry land from its gates; and that its people have somewhere to go (GUIDES/port-types.md). About ten seconds.
 //
 //   node lab/town-check.mjs [port]
@@ -41,6 +41,6 @@ const shut = survey.works.flatMap((w, n) => {
 say(!shut.length, 'every battery has a way out on foot', `the ways out of its batteries: ${shut.join('; ')}`);
 const ways = [0, 0, 0, 0, 0];
 for (const { walk } of parts) for (const w of walk) ways[w]++;
-say(ways.slice(1).every((n) => n > 30), 'its lanes, doors, quay and yard can all be walked', `squares to walk, of lane, door, quay and yard: ${ways.slice(1)}`);
+say(ways.slice(1).every((n, k) => n > 30 || (k === 3 && !plan.castle)), `its lanes, doors${plan.castle ? ', quay and yard' : ' and quays'} can all be walked`, `squares to walk, of lane, door, quay and yard: ${ways.slice(1)}`);
 console.log(wrong.length ? '\nSomething is amiss.' : '\nAll sound.');
 process.exit(wrong.length ? 1 : 0);

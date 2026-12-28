@@ -65,7 +65,19 @@ export const TOWNSFOLK = {
     rest: [['..tt..m', '.Ttt..m', '.Tfff.m', '..raa.w', '.Rrrrfw', '.Rggg.w', '.Rrrr..', '..bbb..', '..kk...']],
   },
 };
-Object.assign(KINDS, TOWNSFOLK); // (so the painter of the folk ashore has them on his sheet)
+/** The people of Malta: the same trades, in dark hats, the women in the black hood they all wear out of doors, and its guards in blue. */
+export const MALTESE = Object.fromEntries(Object.entries({
+  merchant: { r: ['wood', 0], t: ['wood', 0], k: ['green', 0], K: ['fern', 1], g: ['white', 4], s: ['wood', 0] },
+  marketer: { w: ['hair', 0], W: ['ink', 0], k: ['wood', 0] },
+  porter: { t: ['blue', 1] },
+  waterseller: { h: ['wood', 1], s: ['white', 4], S: ['white', 3], t: ['blue', 1] },
+  child: { h: ['hair', 0] },
+  donkey: { h: ['wood', 1] },
+  sentry: { t: ['wood', 0], T: ['wood', 0], r: ['blue', 1], R: ['blue', 0], g: ['white', 5], b: ['white', 4], k: ['wood', 0] },
+}).map(([kind, ink]) => [`maltese ${kind}`, { ...TOWNSFOLK[kind], ink: { ...TOWNSFOLK[kind].ink, ...ink } }]));
+const EVERYBODY = { ...TOWNSFOLK, ...MALTESE };
+const isGuard = (kind) => kind.endsWith('sentry');
+Object.assign(KINDS, EVERYBODY); // (so the painter of the folk ashore has them on his sheet)
 
 const REACH = 150;            // squares each way that one will look for somewhere to go
 const FAR = [500, 7000];      // squares looked over before they've gone far enough, least and most
@@ -90,10 +102,10 @@ export class Crowd {
   constructor(town, many = 90, guards = 8) {
     Object.assign(this, { town, walk: town.walk.slice(), all: [] });
     const haunts = this.#haunts();
-    const spots = { [LANE]: [], [DOOR]: [], [QUAY]: [], [YARD]: [] }, lot = Object.entries(TOWNSFOLK).filter(([k]) => k !== 'sentry').flatMap(([k, b]) => Array(b.share).fill(k));
+    const spots = { [LANE]: [], [DOOR]: [], [QUAY]: [], [YARD]: [] }, folk = Object.entries(town.plan.style === 'maltese' ? MALTESE : TOWNSFOLK), lot = folk.filter(([k]) => !isGuard(k)).flatMap(([k, b]) => Array(b.share).fill(k));
     this.walk.forEach((g, k) => { if (g) spots[g].push(k); });
     this.haunts = haunts.filter((h) => h.length);
-    this.#due = { n: 0, many, all: many + guards, spots, lot };
+    this.#due = { n: 0, many, all: many + guards, spots, lot, sentry: folk.find(([k]) => isGuard(k))[0] };
   }
 
   /** Where a square of the town's ground lies, in the frame of its land. */
@@ -130,17 +142,17 @@ export class Crowd {
 
   /** Put them about the town, for as many milliseconds as are given. */
   stock(ms = Infinity) {
-    const { many, all, spots, lot } = this.#due, t0 = performance.now();
+    const { many, all, spots, lot, sentry } = this.#due, t0 = performance.now();
     while (this.#due.n < all && performance.now() - t0 < ms) {
-      const n = this.#due.n++, guard = n >= many, kind = guard ? 'sentry' : any(lot);
+      const n = this.#due.n++, guard = n >= many, kind = guard ? sentry : any(lot);
       // (Of those anywhere, a few on the mole, if it's no place they never go.)
-      const ground = guard ? (n % 2 ? YARD : QUAY) : TOWNSFOLK[kind].where.includes(QUAY) && Math.random() < 0.18 ? QUAY : LANE;
+      const ground = guard ? (n % 2 ? YARD : QUAY) : EVERYBODY[kind].where.includes(QUAY) && Math.random() < 0.18 ? QUAY : LANE;
       if (!spots[ground].length) continue;
       const a = { kind, dir: Math.random() < 0.5 ? 1 : -1, clock: Math.random() * 9, path: [], what: 'stand', t: Math.random() * 2, k: 0 };
       // Where people gather, most of them; else anywhere. A few places tried, for one with somewhere to go from there and nobody on the very spot.
       for (let c = 0; c < 12 && a.x == null; c++) {
-        const at = !guard && this.haunts.length && Math.random() > ASTRAY ? this.#haunt(TOWNSFOLK[kind].where) : -1, k = at < 0 ? any(spots[ground]) : at, p = this.#at(k);
-        if (!this.all.some((o) => (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < 3) && this.#way(k, TOWNSFOLK[kind].where, () => false).seen > 60) Object.assign(a, p, { k });
+        const at = !guard && this.haunts.length && Math.random() > ASTRAY ? this.#haunt(EVERYBODY[kind].where) : -1, k = at < 0 ? any(spots[ground]) : at, p = this.#at(k);
+        if (!this.all.some((o) => (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < 3) && this.#way(k, EVERYBODY[kind].where, () => false).seen > 60) Object.assign(a, p, { k });
       }
       if (a.x != null) this.all.push(a);
     }
@@ -171,12 +183,12 @@ export class Crowd {
 
   /** What one does next. */
   #next(a) {
-    const b = TOWNSFOLK[a.kind], r = Math.random(), was = a.what;
+    const b = EVERYBODY[a.kind], r = Math.random(), was = a.what;
     const go = (what, t) => { a.what = what; a.t = t; };
     if (was !== 'walk' && r < 0.72) {
-      const errand = a.kind !== 'sentry' && Math.random() < 0.2;
+      const errand = !isGuard(a.kind) && Math.random() < 0.2;
       // On an errand, in at some door; else, as often as not, off to a gate or the market or along a street, if there's a way to it that's not too long.
-      const to = !errand && a.kind !== 'sentry' && this.haunts.length && Math.random() > ASTRAY ? this.#haunt(b.where, a) : -1, way = this.#way(a.k, b.where, errand ? (g) => g === DOOR && Math.random() < 0.02 : (_, m) => m === to, to < 0 ? undefined : LONGEST);
+      const to = !errand && !isGuard(a.kind) && this.haunts.length && Math.random() > ASTRAY ? this.#haunt(b.where, a) : -1, way = this.#way(a.k, b.where, errand ? (g) => g === DOOR && Math.random() < 0.02 : (_, m) => m === to, to < 0 ? undefined : LONGEST);
       if (to >= 0 && way.path.at(-1) !== to) return go('stand', pick(SPELL.stand)); // (no way to it from here: he thinks again)
       a.path = way.path;
       a.enters = errand && this.walk[a.path.at(-1)] === DOOR;
@@ -196,7 +208,7 @@ export class Crowd {
   }
 
   #walk(a, dt) {
-    let left = TOWNSFOLK[a.kind].pace * (a.what === 'flee' ? 2.4 : 1) * dt;
+    let left = EVERYBODY[a.kind].pace * (a.what === 'flee' ? 2.4 : 1) * dt;
     while (left > 0 && a.path.length) {
       const to = this.#at(a.path[0]), dx = to.x - a.x, dy = to.y - a.y, far = Math.hypot(dx, dy);
       if (far > left) { a.x += (dx / far) * left; a.y += (dy / far) * left; break; }
@@ -213,8 +225,8 @@ export class Crowd {
   #bolt(a) {
     a.fright = null;
     if (a.what === 'indoors') { a.t = Math.max(a.t, pick(HIDE)); return; }
-    if (a.kind === 'sentry') { a.what = 'act'; a.t = pick(HIDE); return; }
-    a.path = this.#way(a.k, TOWNSFOLK[a.kind].where, (g) => g === DOOR && Math.random() < 0.012).path;
+    if (isGuard(a.kind)) { a.what = 'act'; a.t = pick(HIDE); return; }
+    a.path = this.#way(a.k, EVERYBODY[a.kind].where, (g) => g === DOOR && Math.random() < 0.012).path;
     a.enters = this.walk[a.path.at(-1) ?? a.k] === DOOR;
     a.hiding = true;
     a.what = 'flee';

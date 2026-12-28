@@ -1,5 +1,5 @@
 // A port's town as the rules know it (`town` in ports.js): where its walls, its castle and its mole stand, and how high, so that shot from low guns stops against them and a gun raised on a platform fires
-// over the roofs. Every house is alike to them. What stands at each point as it's drawn is `barbary.js`, and `townArt.js` paints it. Nobody holds a town, fights in it, or does it any harm. No DOM here.
+// over the roofs. Every house is alike to them. What stands at each point as it's drawn is `barbary.js` or `knights.js`, and `townArt.js` paints it. Nobody holds a town, fights in it, or does it any harm. No DOM here.
 
 import { TERRAIN } from './config.js';
 import { boxOf, inBox, inRing } from './util.js';
@@ -25,16 +25,17 @@ const FEET = { mole: 3, quay: 2.4, seawall: 1.5, castle: 6, walls: 3.5 }; // uni
 const TOWER = { castle: 10.5, walls: 7 }; // ...and about each corner of the castle and the town, where a bastion or a tower stands out
 
 export class Town {
-  /** `plan` is the town of a port's recipe, in the frame of the land: `walls`, `castle`, `mole` and each of its `quays` a ring of points, and `seawall` a line of them. */
+  /** `plan` is the town of a port's recipe, in the frame of the land: `walls` (or those of each of its `wards`), `castle`, `mole` and each of its `quays` a ring of points, and `seawall` a line of them. Any but its walls it may be without. */
   constructor(plan) {
     this.plan = plan;
     const part = (k, high, of, ring = plan[k]) => ({ name: k, ring, high, of, feet: FEET[k], box: boxOf(ring), near: boxOf(ring, FEET[k] + 8), towers: TOWER[k] });
-    this.parts = [part('castle', TERRAIN.keep, 'sandstone'), part('walls', TERRAIN.house, 'tufa'), part('seawall', TERRAIN.house, 'tufa', wallRing(plan.seawall)), part('mole', TERRAIN.mole, 'tufa'), ...plan.quays.map((ring) => part('quay', TERRAIN.mole, 'tufa', ring))];
+    this.parts = [...(plan.castle ? [part('castle', TERRAIN.keep, 'sandstone')] : []), ...(plan.wards ?? [plan]).map((w) => part('walls', TERRAIN.house, 'tufa', w.walls)), ...(plan.seawall ? [part('seawall', TERRAIN.house, 'tufa', wallRing(plan.seawall))] : []), ...(plan.mole ? [part('mole', TERRAIN.mole, 'tufa')] : []), ...plan.quays.map((ring) => part('quay', TERRAIN.mole, 'tufa', ring))];
     this.box = boxOf(this.parts.flatMap((p) => p.ring), 10);
   }
 
   /** Whether a point is in one of the mole's storehouses, or the harbour light. */
   housed(x, y) {
+    if (!this.plan.mole) return false;
     const { mole: [[mx, my]], quay: [qx, qy] } = this.plan, l = Math.sqrt(qx * qx + qy * qy);
     const a = ((x - mx) * qx + (y - my) * qy) / l, b = ((y - my) * qx - (x - mx) * qy) / l, n = Math.floor((a - SHEDS.from) / SHEDS.every);
     return (SHEDS.rows.includes(n) && a - SHEDS.from - n * SHEDS.every < SHEDS.long && b > SHEDS.b0 && b < SHEDS.b1) || (a - LIGHT.a) ** 2 + (b - LIGHT.b) ** 2 < LIGHT.r ** 2;

@@ -1,12 +1,16 @@
-// Paints a port's town (its plan in ports.js, and what stands on it house by house in `barbary.js`): the light, the tilt, the shadows, the courses of the stone, and where its people may walk. It's kept not as a picture but as
+// Paints a port's town (its plan in ports.js, and what stands on it house by house in `barbary.js`, or `knights.js` for Malta's): the light, the tilt, the shadows, the courses of the stone, and where its people may walk. It's kept not as a picture but as
 // the number of each pixel's colour, a byte apiece, in squares with the empty ones left out (about 2 MB for Tripoli, against 32), and read out into the land's own tiles as they're painted (land.js). The numbers say
 // nothing of the light, so one painting does for day and night. It takes some seconds, so it's done by a hand below (`townWorker.js`), or here between frames where there's none to be had.
 // `node lab/town-check.mjs` proves it sound.
 
-import { townOf, OF } from './barbary.js';
+import { OF, townOf as barbary } from './barbary.js';
+import { townOf as maltese } from './knights.js';
 import { ART_UNIT as U, freshContext, hash } from './pixels.js';
 import { RAMPS, SHADE, paletteEpoch } from './palette.js';
 import { inBox } from './util.js';
+
+/** What stands in a town, by the `style` of its plan: the Barbary Coast's, unless it says. */
+const townOf = (plan) => (plan.style === 'maltese' ? maltese : barbary)(plan);
 
 const ISO = 0.35, CAST = 0.45, SX = -0.6, SY = -0.8; // as land.js has them
 const CLOTHS = ['red', 'blue', 'tan', 'gold', 'green'];
@@ -27,6 +31,9 @@ const BARE = { h: 0, m: null };
 /** Whether a point is a fort's, or right by its foot, where the town keeps off, all but the castle's own walls (`keeps`), and the quay its ramp comes down to. */
 const kept = (clear, keeps, x, y) => clear.some((p) => (p.causeway ? p.under(x, y) > -0.8 : p.rise(x, y) || p.skirts(x, y))) && !keeps(x, y);
 
+/** What stands at a point, the forts let be. (Most points have nothing there at all, so that's asked first.) */
+const clearOf = (standing, clear, keeps) => (x, y) => { const p = standing(x, y); return p.m && kept(clear, keeps, x, y) ? BARE : p; };
+
 /** Where a town's picture lies in its land's frame (`x`, `y`, its corner), on whole pixels of art, and its size in them (`W`, `H`). */
 export function frameOf(box) {
   const x = 2 * Math.floor(box.x0 / 2), y = 2 * Math.floor(box.y0 / 2);
@@ -39,7 +46,7 @@ export function frameOf(box) {
  */
 export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
   const { standing, planted, style, box, keeps } = townOf(plan), { x: X0, y: Y0, W, H } = frameOf(box), WIDE = Math.ceil(W / CELL);
-  const at = (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), trees = planted(X0, Y0, W / U, H / U, ISO);
+  const at = clearOf(standing, clear, keeps), trees = planted(X0, Y0, W / U, H / U, ISO);
   const table = [], codes = new Map();
   const codeOf = (ramp, tone, dim) => {
     const key = `${ramp}${tone}${dim ? '-' : ''}`;
@@ -118,7 +125,11 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
         for (let t = 1; t <= tall; t++) {
           let r = ramp, k = base - (t === tall && tall > 4 && after.at[i].m ? 0.7 : 0);
           const f = tall - t; // rows above its foot
-          if (p.look === 'gate' && Math.abs(p.u) < 1.5 && f < 22 - Math.abs(p.u) * Math.abs(p.u) * 4) { r = Math.abs(p.u) > 1.1 ? 'wood' : 'ink'; k = Math.abs(p.u) > 1.1 ? 1 : f < 4 ? 1 : 0; } else if (p.look === 'house' && tall > 6) {
+          if (p.look === 'galleries' && tall > 5) {
+            // A Maltese front: the closed wooden balcony on an upper floor, in its painter's colour, tall dark windows, and a door in the street.
+            const c = (i + Math.abs(p.k) * 5) % 12, n = Math.floor((i + Math.abs(p.k) * 5) / 12);
+            if (c < 5 && t > 1 && t < 6 && hash(n, p.k, 6) < 0.5) { r = ['fern', 'fern', 'red', 'blue', 'wood'][Math.abs(p.k) % 5]; k = t === 2 ? 3 : t === 5 ? 0 : c % 2 ? 1 : 2; } else if (c > 6 && c < 9 && t > 2 && t < 6 && hash(n, p.k, 7) < 0.7) { r = 'ink'; k = 1; } else if (c > 8 && c < 12 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.4) { r = f === 3 ? ramp : 'wood'; k = f === 3 ? base + 1 : c === 9 ? 1 : 0; }
+          } else if (p.look === 'gate' && Math.abs(p.u) < 1.5 && f < 22 - Math.abs(p.u) * Math.abs(p.u) * 4) { r = Math.abs(p.u) > 1.1 ? 'wood' : 'ink'; k = Math.abs(p.u) > 1.1 ? 1 : f < 4 ? 1 : 0; } else if (p.look === 'house' && tall > 6) {
             const c = (i + Math.abs(p.k) * 3) % 13, n = Math.floor((i + Math.abs(p.k) * 3) / 13);
             if (c < 2 && t > 2 && t < 6 && hash(n, p.k, 6) < 0.55) { r = t === 3 ? ramp : 'ink'; k = t === 3 ? base - 1 : 1; } else if (c > 5 && c < 9 && f < 5 && low === 0 && hash(n, p.k, 7) < 0.5) { r = f === 4 ? ramp : ['wood', 'blue', 'wood', 'green'][Math.abs(p.k) % 4]; k = f === 4 ? base + 1 : c === 6 ? 1 : 0; }
           } else if (p.look === 'windows' && t > 3 && t < 9 && i % 8 < 3) { r = t === 4 && i % 8 !== 1 ? ramp : i % 8 === 0 ? 'blue' : 'ink'; k = r === ramp ? base : r === 'blue' ? 1 : 0; } else if (p.look === 'arches' && t > 2 && i % 6 > 0 && !(t < 5 && (i % 6 === 1 || i % 6 === 5)) && t < 11) { r = ramp; k = Math.min(1, base - 2); } else if (p.look === 'doors' && f < 6 && low < 4 && tall > 6 && i % 12 < 4 && !(f === 5 && (i % 12 === 0 || i % 12 === 3))) { r = 'wood'; k = i % 12 === 1 ? 1 : 0; } else if (p.look === 'slits' && i % 4 === 0 && t % 8 > 4) { r = 'ink'; k = 1; } else if ((p.m === 'wall' || p.m === 'castle' || p.m === 'quay') && tall > 3) {
@@ -168,7 +179,7 @@ export class TownPicture {
 
   constructor(plan, clear) {
     const { standing, lamps, box, keeps } = townOf(plan);
-    Object.assign(this, { plan, clear, lamps, standing: (x, y) => (kept(clear, keeps, x, y) ? BARE : standing(x, y)), ...frameOf(box) });
+    Object.assign(this, { plan, clear, lamps, standing: clearOf(standing, clear, keeps), ...frameOf(box) });
     Object.assign(this, { cols: Math.ceil(this.W / SQUARE), wide: Math.ceil(this.W / CELL), deep: Math.ceil(this.H / CELL), rows: Math.ceil(this.H / SQUARE), squares: [], table: [] });
     this.walk = new Uint8Array(this.wide * this.deep);
     this.box = { x0: this.x, y0: this.y, x1: this.x + this.W / U, y1: this.y + this.H / U };

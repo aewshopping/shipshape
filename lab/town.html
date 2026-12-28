@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shipshape lab: a Barbary town, close up</title>
+<title>Shipshape lab: a port's town, close up</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #0c2a3d; color: #f2ead6; font: 18px/1.4 system-ui, sans-serif; }
@@ -18,6 +18,7 @@
 // A port's town close up, as the game paints it: its houses, castle, mole and gates, its people, and the batteries' platforms.
 //
 //   node lab/snap.cjs town.html town.png 1320            all the pictures (`SHOWN`), or one: "town.html?only=2"
+//   node lab/snap.cjs "town.html?port=malta" malta.png 1320   another port's than Tripoli's
 //   node lab/snap.cjs "town.html?night=1" night.png 1320
 //   node lab/snap.cjs "town.html?at=322,407,2;354,468,2" posts.png 1320   any places on the plate, each with its screen pixels to a pixel of art
 import { ART_UNIT as U } from '../js/pixels.js';
@@ -34,16 +35,15 @@ import { drawBeast, framesOf } from '../js/fauna.js';
 import { portLand } from '../js/chart.js';
 import { RAMPS, relight } from '../js/palette.js';
 import { asMade } from '../js/atlas.js';
-import { PORTS, placed } from '../js/ports.js';
-import { PLACES } from '../js/campaign.js';
-import { TOWNSFOLK } from '../js/townsfolk.js';
+import { PORTS, bearingOf, garrisonOf, placed } from '../js/ports.js';
+import { MALTESE, TOWNSFOLK } from '../js/townsfolk.js';
 
 const q = new URLSearchParams(location.search), out = document.getElementById('out');
-const port = PORTS.tripoli;
+const PORT = q.get('port') ?? 'tripoli', port = PORTS[PORT];
 
 /** The people each beside a sailor, `k` screen pixels to a pixel of art: standing, their steps, their business, at rest and in a fright. */
 function sheetOfPeople(k = 5) {
-  const cv = document.createElement('canvas'), g = cv.getContext('2d'), kinds = Object.keys(TOWNSFOLK), row = 17, col = 17;
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), kinds = Object.keys(port.town.style === 'maltese' ? MALTESE : TOWNSFOLK), row = 17, col = 17;
   cv.width = col * 9 * k; cv.height = kinds.length * row * k;
   g.fillStyle = RAMPS.desert[3]; g.fillRect(0, 0, cv.width, cv.height);
   g.imageSmoothingEnabled = false;
@@ -58,8 +58,17 @@ function sheetOfPeople(k = 5) {
 
 /** What's shown: a name, the place on the plate, screen pixels to a pixel of art, and any ships by hull, side, place on the plate and heading. */
 const ARMED = q.get('guns'); // (its batteries with another number of guns, to see how they sit in their forts)
-const SHIPS = [...PLACES.tripoli.enemy.slice(1).map((d, k) => [ARMED ? fit(designOf(d.hull, { extra: d.hull === 'bastion' ? (ARMED - 4) / 2 : ARMED - 4 })) : d, 'enemy', ...port.posts[k]]), ['gunboat', 'enemy', 300, 470, 40], ['frigate', 'player', 392, 470, 250], ['brig', 'player', 420, 560, 200]];
-const SHOWN = [
+const SHIPS = [...garrisonOf(PORT).map((d, k) => [ARMED ? fit(designOf(d.hull, { extra: d.hull === 'bastion' ? (ARMED - 4) / 2 : ARMED - 4 })) : d, 'enemy', ...port.posts[k]]), ...({ tripoli: [['gunboat', 'enemy', 300, 470, 40], ['frigate', 'player', 392, 470, 250], ['brig', 'player', 420, 560, 200]], malta: [['frigate', 'player', 905, 420, 95], ['brig', 'enemy', 905, 525, -95], ['gunboat', 'enemy', 1010, 617, 180]] }[PORT] ?? [])];
+const SHOWN = { malta: [
+  ['The harbours', 850, 520, 0.4],
+  ['Valletta', 800, 520, 0.7],
+  ['The palace and its square', 795, 522, 2],
+  ['The cathedral', 775, 580, 2],
+  ['The quay under the wall', 838, 520, 2],
+  ['St Elmo', 824, 372, 1],
+  ['Birgu and St Angelo', 1030, 575, 1],
+  ['The land gate', 776, 664, 2],
+], tripoli: [
   ['The town, the castle and the mole', 290, 486, 0.5],
   ['The harbour wall', 262, 512, 1],
   ['Closer', 256, 522, 2],
@@ -68,7 +77,7 @@ const SHOWN = [
   ['The market', 226, 497, 2],
   ['The south gate', 262, 604, 2],
   ['The battery at the end of the mole', 354, 468, 1],
-];
+] }[PORT] ?? [];
 
 bake(); bakeCrew();
 if (q.get('night')) relight('night');
@@ -76,9 +85,9 @@ document.documentElement.style.setProperty('--w', `${q.get('w') ?? 600}px`);
 const W = +(q.get('size') ?? 640), H = W;
 try {
   if (q.get('only') !== 'none' && !q.get('at')) { const s = document.createElement('section'), h = document.createElement('h2'); h.textContent = 'Its people, each beside a sailor'; s.append(h, sheetOfPeople()); out.append(s); }
-  const island = portLand('tripoli', 7, asMade('tripoli')), land = new Land(island), ashore = new Ashore(land, asMade('tripoli').fauna, 7), sea = new Sea();
+  const island = portLand(PORT, 7, asMade(PORT)), land = new Land(island), ashore = new Ashore(land, asMade(PORT).fauna, 7), sea = new Sea();
   const views = SHIPS.map(([d, team, a, b, deg], k) => {
-    const [x, y] = placed(port, a, b), ship = new Ship({ name: d.name ?? d, team, ...shipOptions(d.hull ? d : designOf(d)), x, y, heading: (deg * Math.PI) / 180, idBase: k * 200 });
+    const [x, y] = placed(port, a, b), ship = new Ship({ name: d.name ?? d, team, ...shipOptions(d.hull ? d : designOf(d)), x, y, heading: (bearingOf(port, deg) * Math.PI) / 180, idBase: k * 200 });
     ship.grounds = island;
     const on = ship.fort ? island.fortAt(x, y)?.seat(ship.plan) ?? 0 : 0; // (as `layHarbour` seats it)
     ship.x += on * Math.cos(ship.heading); ship.y += on * Math.sin(ship.heading);
