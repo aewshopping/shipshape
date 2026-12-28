@@ -119,7 +119,7 @@ const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height
 export const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
 
 // The finished squares at most, each look's trees and patches, the granite's, and an island's hilltop (MB); a port's town, and each fort of its; a rock's shapes, a unit of its length (bytes).
-const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 14, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600, town: 2.5, fort: 0.6, mountain: 11.2 };
+const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 14, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600, town: 2.5, fort: 0.6, mountain: 10.2 };
 /**
  * About how many megabytes a battle on this `land` holds once every bit of it has been looked at close to, as the settings menu reckons it
  * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit and a little more, the shapes of its rock,

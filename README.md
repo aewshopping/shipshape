@@ -184,7 +184,7 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   jungle, and the bigger ones granite heights; **Change the map** makes it a single island, or more of them), **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
   escape that way), **Deep sea**, nothing but water, or one of three
   real harbours from old plans, always the same: **Tripoli**, a white town under a red castle, a reef to seaward, shoals within, and a mole; **Malta**, its long deep harbour behind a narrow mouth, forts on both points of it
-  and more inside, with wide open sea to come in from; or **Gibraltar**, a British garrison town under the great grey Rock, its harbour shut in by three long moles with a way in between each, and batteries on the moles and all along the front. **Port held by** says
+  and more inside, with wide open sea to come in from; or **Gibraltar**, a British garrison town under the great Rock, its harbour shut in by three long moles with a way in between each, and batteries on the moles and all along the front. **Port held by** says
   whether the French or the British defend it, and the other side attacks. Its batteries, six or eight of them, always go with it, so the
   defenders choose only the ships they have besides, or none. The map is made from its **chart**, a number
   shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing

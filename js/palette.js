@@ -54,6 +54,8 @@ export const DAY = Object.freeze({
   scrub: ['#54552f', '#74733c', '#95914f', '#b5ad6c'],                        // dry scrub
   // The Mediterranean's coasts (mediterranean.js).
   lime:  ['#6d6a6c', '#979290', '#bbb5ac', '#d8d2c5', '#ebe6d9', '#fdfaf0'],  // white limestone
+  crag:  ['#434450', '#5e5d69', '#7f7b7d', '#9f9990', '#b9b2a5', '#d0c8b9', '#e4dccb'], // a mountain's bare rock, grey
+  slab:  ['#2b3040', '#3d4256', '#5d5a68', '#857a7f', '#a8978f', '#c4b2a6', '#dccdbf'], // ...or warm, with slate in its shadows
   limeBed:['#c9a37c', '#dcbf98', '#ead6b4'],                                  // the warm stains on it
   garrigue:['#66713f', '#858c52', '#a5a56a', '#c2bb85', '#dbd2a5'],           // its stony ground, thinly green
   maquis:['#17332b', '#234a37', '#336345', '#4d7f50', '#76a062', '#a4c17c'],  // dark evergreen scrub

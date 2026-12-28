@@ -418,11 +418,11 @@ The owner's, and not to be reopened without a reason:
 * **Few townspeople, about the gates and the main ways.** 90 all over was too many.
 * **As much as can be is worked out, not stored**, and no scan of a plate goes in the repository.
 
-* **Gibraltar is a British garrison town**, not a Spanish one, with its batteries where history had them, under the Rock, one single mountain with the look of the bluffs' cliffs. Its first drawing, a quay on an open bay, was turned down: it's to look and feel like a port, with harbour walls, and be known for Gibraltar at sight. The Rock is drawn from how it looks from the air.
+* **Gibraltar is a British garrison town**, not a Spanish one, with its batteries where history had them, under the Rock, one single mountain that grows out of the land, with natural rock faces. Its first drawing, a quay on an open bay, was turned down: it's to look and feel like a port, with harbour walls, and be known for Gibraltar at sight. The Rock is drawn from how it looks from the air.
 * **A port takes no longer to paint than the ones before it**, unless there's more to see for it. Gibraltar's first took a third longer than Tripoli's, most of it on the Rock; now they're about even (`Land.cost`).
 
 Ideas that came to nothing: batteries out on the reef and the shoals; a longer reach alone; a town kept as one picture.
 
 * **Gibraltar keeps its later moles.**
 
-Still open: which of the four ways of painting the Rock the owner chooses (`ROCKS` in `mountainArt.js`). Then the other three go, and the choice with them.
+Still open: which of the three ways of breaking the Rock's face, and of its two colours, the owner chooses (`ROCKS` and `STONES` in `mountainArt.js`). Then the others go, and the choice with them; the small charts take its colour (`sketch.js`); and trees are added to it as the owner wants.
