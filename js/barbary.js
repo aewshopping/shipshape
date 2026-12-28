@@ -173,7 +173,7 @@ export function townOf(plan) {
   const atGate = (u, v, x) => {
     const e = 2.7 - Math.max(Math.abs(Math.abs(u) - 4.3), Math.abs(v + 0.9));
     if (e > 0) return wallTop(9, e, u + v, 'wall');
-    if (Math.abs(u) < 2 && v < 0.9 && v > -3.4) return { h: v > 0 || v < -2.5 ? 7.6 : 7, m: 'wall', tone: v > 0 || v < -2.5 ? 5 : 4, look: 'gate', u };
+    if (Math.abs(u) < 2 && v < 0.9 && v > -3.4) { const edge = v > 0 || v < -2.5; return { h: edge ? (Math.abs(Math.abs(u) - 1) < 0.45 ? 7.7 : 8.6) : 7.2, m: 'wall', tone: edge ? 5 : 4, look: 'gate', u }; }
     return Math.abs(u) < 7 && v > -5.6 && v < 2.4 && (v > 1.5 || v < -3.4) ? { h: 0, m: 'lane', tone: 4 } : null; // (trodden ground before it and behind)
   };
 

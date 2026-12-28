@@ -170,14 +170,14 @@ export const PORTS = {
         [[1124, 572], [1190, 575], [1260, 600], [1270, 670], [1240, 720]], [[1190, 575], [1215, 500], [1160, 430], [1110, 385], [1060, 385], [1030, 380]], // to Birgu, and on to Ricasoli
       ],
     },
-    // Three pointed at the mouth, that sweep wide and see to one another, and three straight, all of whose guns bear at once but only before them: one looking out over the sea and two across the harbour at each other. Six guns and 24
+    // Four pointed at the mouth (the owner's), that sweep wide and see to one another, and two straight, all of whose guns bear at once but only before them, looking across the harbour at each other. Six guns and 24
     // hands in each. (Of timber and earth, the owner's choice: they can be battered down, and burnt.)
-    garrison: [['bastion', 'Fort St Elmo'], ['bastion', 'St Elmo Bastion'], ['bastion', 'Ricasoli Point'], ['battery', 'Fort Ricasoli'], ['battery', 'Fort St Angelo'], ['battery', 'Barrakka Battery']].map(([hull, name]) => [hull, name, { extra: hull === 'bastion' ? 1 : 2, crew: 24, wall: 'wood' }]),
+    garrison: [['bastion', 'Fort St Elmo'], ['bastion', 'St Elmo Bastion'], ['bastion', 'Ricasoli Point'], ['bastion', 'Fort Ricasoli'], ['battery', 'Fort St Angelo'], ['battery', 'Barrakka Battery']].map(([hull, name]) => [hull, name, { extra: hull === 'bastion' ? 1 : 2, crew: 24, wall: 'wood' }]),
     posts: [
       [804, 350, -98, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[806, 376], [818, 396]] }],
       [844, 353, -86, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[842, 378], [830, 396]] }],
       [966, 345, -95, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[968, 364], [984, 366], [998, 368]] }],
-      [1022, 357, -98, { high: 9, shape: 'line', of: 'tufa', lodge: 'ridge', way: [[1026, 378], [1040, 392]] }],
+      [1022, 357, -98, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[1026, 378], [1040, 392]] }],
       [968, 566, -165, { high: 9, shape: 'line', of: 'tufa', lodge: 'ridge', way: [[988, 574], [1010, 578]] }],
       [866, 575, 0, { high: 9, shape: 'line', of: 'tufa', lodge: 'ridge', way: [[850, 575], [841, 570], [839, 551]] }],
     ],

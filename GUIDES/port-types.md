@@ -77,7 +77,7 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
 * **Make a chain along the shore**, each 100 to 150 units from the next (one built up a level reaches 160), all facing the anchorage, with land behind. Tripoli's runs down the mole, past the castle to the beach.
 * **The ends of a chain are its weak places**, as nothing covers them from beyond. Shut each with something no ship can pass: Tripoli's south end is dry land, and its north end the broken reef its plate shows under the town wall, charted too shoal for a gunboat (`deep: 0.02`). Look for such a thing on the plate before adding a battery.
 * **A pointed battery suits a chain**, as its two sides sweep 140° between them and so look along the shore to its neighbours. A straight one throws all its guns at one mark, but bears only 45° either side of straight before it, and so helps nobody but one it looks at.
-* **Mix the two** (the owner's: it gives a captain something to choose between). A straight battery is best **across water from another**, each looking at the ground before the other, or at the **end** of a chain with the open sea before it, its neighbours pointed. In the middle of a chain it leaves the next one with no help: at Malta every post was tried straight, and `port-check` turned down the first three. His ships can lie off the flank of one and not be touched, and not off a pointed one.
+* **Mix the two** (the owner's: it gives a captain something to choose between). A straight battery is best **across water from another**, each looking at the ground before the other; the owner wants a harbour's mouth held by pointed ones. In the middle of a chain it leaves the next one with no help: at Malta every post was tried straight, and `port-check` turned down the first three. His ships can lie off the flank of one and not be touched, and not off a pointed one.
 * **Two alone should cross their fire**: the English fort's two, 74 units apart, each point across the other's front.
 * **Turn them to the masonry last**: at Tripoli anything within 10° or so did as well, so each lies square to the mole, the castle wall or the shore.
 
@@ -107,17 +107,16 @@ batteries with `--forts=` and another reach with `--reach=` before you change an
 Each has six guns, three to a side, and 24 hands. No sea lies behind any of them, and a neighbour covers 73% or more of the water about each. A ship of any size is under fire for 1.1 turns by the quickest way to the
 road, and then lies in it. A gunboat used to be able to reach it untouched over the reef, left so on purpose; now she gets into the bay that way, but not to the anchorage.
 
-**Malta has six** too, three pointed and three straight, all built up a level, with the same guns and hands, but of **timber and earth** (`wall: 'wood'` in its `garrison`; the owner's choice, as every road to the Rock goes by Malta): round shot smashes through them and soon has them down, and they burn. Only the battery is wooden: the fort behind is stone, and the two go well together. True north is at the top of the map, so the harbour opens to the north-east:
+**Malta has six** too, four pointed and two straight, all built up a level, with the same guns and hands, but of **timber and earth** (`wall: 'wood'` in its `garrison`; the owner's choice, as every road to the Rock goes by Malta): round shot smashes through them and soon has them down, and they burn. Only the battery is wooden: the fort behind is stone, and the two go well together. True north is at the top of the map, so the harbour opens to the north-east:
 
 | | Where, on the plate | Shape | Watches |
 | --- | --- | --- | --- |
 | 1 Fort St Elmo, 2 St Elmo Bastion | the point the city stands on, 804,350 and 844,353 | pointed | both harbours' mouths, and the sea before them |
-| 3 Ricasoli Point | the point across from it, 966,345 | pointed | the mouth from the other side |
-| 4 Fort Ricasoli | beside it, at the end of the chain, 1022,357 | straight | the open sea, and the coast beyond |
+| 3 Ricasoli Point, 4 Fort Ricasoli | the point across from it, 966,345 and 1022,357 | pointed | the mouth from the other side, and the coast beyond |
 | 5 Fort St Angelo | the tip of Birgu, 968,566 | straight | the anchorage |
 | 6 Barrakka Battery | under Valletta's wall, 866,575 | straight | the anchorage, across from it |
 
-Another covers 53% or more of the water about each, and a frigate is under fire for 3.5 turns by the quickest way to the road, where two bear on her. Fort Tigné isn't there: it was built in 1793, and nobody could walk from it to any other. So Marsamxett, the western harbour, has only
+Another covers 58% or more of the water about each, and a frigate is under fire for 3.5 turns by the quickest way to the road, where two bear on her. Fort Tigné isn't there: it was built in 1793, and nobody could walk from it to any other. So Marsamxett, the western harbour, has only
 St Elmo's guns at its mouth and none within.
 
 * **Height and reach go together.** Raise any battery with rocks or houses about it a level (9), which gives it the longer reach (160) as well as the view.
@@ -266,6 +265,8 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 **In the town**
 
 * **A wall's face painted a row of pixels short shows the sea behind it.** Easy to miss, as it's mostly sand that shows; the owner found it.
+* **A doorway has to end below the roof.** The gates of both ports were painted open right up to the parapet, higher than the wall they were in, and looked as if their tops had been sawn off (the owner found it). Leave a third of the wall over an arch: its ring of stones, a course, and whatever crowns it (`GATEWAYS` in `townArt.js`, a look to each town).
+  A thing to be read, as the knights' arms are, hangs upright (`planted`), as a slanting wall shears it past knowing.
 * **The painter is slow by default.** Measuring every pixel against a castle and mole nowhere near it took 16 to 18 s; asking only of what's near (`inBox`) took 4, to the same picture. The people and quays since have put some back. Time it whenever you add a kind of thing, and compare the pictures pixel for pixel when you speed it up.
 * **Most of a town's picture has nothing in it**, and half its time used to go on that: looking for a shadow, over and over, where nothing stood near enough to throw one. It's asked in pieces 32 pixels a side now (`BIT`, `topAt` in `townArt.js`), and a style answers `open(x, y)`, whether a point is known to be bare: any new style must.
 * **Nobody looks at the back country, and it was a third of the work.** Malta was planted from shore to shore with 26,000 pines, bushes and stones, and its ground worked out a unit at a time. Give a port a `strip` (Malta's is 60): past that many units from the water its ground is one plain patch laid over and over, with hardly

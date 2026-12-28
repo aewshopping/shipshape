@@ -107,6 +107,8 @@ const GREAT = {
   square: (u, v) => square(u, v, false), market: (u, v) => square(u, v, true),
 };
 
+/** The knights' arms over a gate, a white cross on a red shield: `[dx, dy, ramp, tone]` from the point of it. It hangs upright whichever way the wall slants, or its cross would be lost in the slope. */
+const ARMS = ['rrwrr', 'rrwrr', 'wwwww', 'rrwrr', 'rrwrr', ' rwr '].flatMap((row, j) => [...row].flatMap((c, i) => (c === ' ' ? [] : [[i - 2, j - 5, c === 'w' ? 'white' : 'red', c === 'w' ? 5 : 2]])));
 /** A cross of wrought iron, on the point of a church's front or its lantern: `[dx, dy, ramp, tone]` from its foot; and where they stand on each, `u`, `v` and how high. */
 const CROSS = [[0, 0], [0, -1], [0, -2], [0, -3], [0, -4], [-1, -3], [1, -3]].map(([x, y]) => [x, y, 'iron', 1]);
 const CROSSES = { cathedral: () => [[11.5, 0, 10.6], [9.2, 6, 18], [9.2, -6, 18]], church: () => [[10.4, 0, 9.2], [-4, 0, 16.4]] };
@@ -154,9 +156,10 @@ export function townOf(plan) {
     return { h: 1.7, m: 'quay', tone: joint(x + 900, y + 900, 3.4, 2.2) ? 3 : 4 };
   };
 
-  /** What stands at a gate, `u` along the wall from the middle of it and `v` out from the wall: a heavy front with a cornice, higher than the wall, and the arch through it. */
+  /** What stands at a gate, `u` along the wall from the middle of it and `v` out from the wall: a heavy front, higher than the wall, the arch through it, and over the arch a pitched roof of stone that ends in a pediment. */
   const atGate = (u, v) => {
-    if (Math.abs(u) < 5.4 && v < 1.4 && v > -3.6) return { h: v > 0.5 || v < -2.8 || Math.abs(u) > 4.6 ? 8.6 : 8, m: 'wall', tone: v > 0.5 || v < -2.8 || Math.abs(u) > 4.6 ? 5 : 4, look: 'gate', u };
+    if (Math.abs(u) < 3 && v < 1.4 && v > -3.6) return { h: 12.4 - Math.abs(u) * 1.4, m: 'wall', tone: v > 0.7 || v < -2.9 ? 5 : 4, slope: true, look: 'portal', u };
+    if (Math.abs(u) < 5.4 && v < 1.4 && v > -3.6) return { h: v > 0.5 || v < -2.8 || Math.abs(u) > 4.6 ? 8.6 : 8, m: 'wall', tone: v > 0.5 || v < -2.8 || Math.abs(u) > 4.6 ? 5 : 4, look: 'portal', u };
     return Math.abs(u) < 6 && v > -6 && v < 3 ? { h: 0, m: 'lane', tone: 4 } : null; // (trodden ground before it and behind)
   };
 
@@ -259,6 +262,7 @@ export function townOf(plan) {
       if (n < 0.3 && standing(x, y).m === 'beds') put(x, y, 0.5, 7, 3, spires[Math.floor(n * 97) % 3]);
     }
     for (const { x, y } of posts) put(x, y, 0, 1.4, 1, LANTERN);
+    for (const G of GATES) { const v = G.s > 0 ? 1.6 : -3.8; put(G.x + G.c * v, G.y + G.s * v, 7.6, 0, 0, ARMS); } // (on whichever side of it is seen)
     for (const w of WARDS) for (const { at, what, k } of w.great.values()) for (const [u, v, h] of CROSSES[what]?.(k) ?? []) { const p = middle(w, at, u, v); put(p.x, p.y, h, 0, 0, CROSS); }
     return all.sort((p, q) => p.j - q.j);
   };

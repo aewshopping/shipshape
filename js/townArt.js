@@ -18,6 +18,28 @@ const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const SQUARE = 128;             // pixels a side of the squares it's kept in, and rows it's painted at a time
 const STRIDE = 16;              // ...and pixels of a row looked over at a time for the open ground about it: fewer than the least square that's marked open has
 const CAST_ON = 1;              // the number of a pixel where nothing stands but a shadow falls
+/** How far up an arch reaches, `u` units from the middle of it: `half` its breadth, springing `foot` rows up and rising `rise` more. Below nothing beyond its side. */
+const arch = (u, half, foot, rise) => (Math.abs(u) < half ? foot + rise * Math.sqrt(1 - (u / half) ** 2) : -1);
+/**
+ * What a gate shows on the front and back of it, by the look of it, at `u` units from its middle and `f` rows up from its foot: a ramp and a tone, or null for plain wall. The arch must end well below the roof, with stone
+ * enough over it to carry what's there, or the gate looks as if its top had been sawn off.
+ */
+const GATEWAYS = {
+  // Tripoli's: a round arch of red and pale stones by turns, a pale course over it, and the battlements above.
+  gate(u, f, ramp, base) {
+    if (f < arch(u, 1.15, 5, 3.4)) return ['ink', f < 3 ? 1 : 0];
+    if (f < arch(u, 1.7, 5.4, 5)) return Math.floor(f < 6 ? f / 2 : Math.atan2(f - 5, u * 5.5) * 2.6 + 9) % 2 ? ['stone', 4] : [ramp, 5];
+    return f === 11 || f === 12 ? [ramp, base + 1.2] : null;
+  },
+  // Malta's: a great arch in a frame of pale stone between flat pillars, a cornice right across, and over it a pediment, where the knights' arms hang (`ARMS` in knights.js).
+  portal(u, f, ramp, base) {
+    const a = Math.abs(u);
+    if (f < arch(u, 1.45, 6, 3.8)) return ['ink', f < 3 ? 1 : 0];
+    if (f < arch(u, 2.1, 6.4, 5.8)) return [ramp, base + (f > 11 && a < 0.4 ? 2 : 1.2)];
+    if (f === 13 || f === 14) return [ramp, base + 1.5];
+    return f < 13 && ((a > 2.7 && a < 3.4) || (a > 4.5 && a < 5.2)) ? [ramp, base + 0.9] : null;
+  },
+};
 const UP = 56, DOWN = 48;       // rows to the north whose shadows may reach a row, and to the south whose roofs may
 const BIT = 32;                 // pixels a side of the pieces it's asked in whether there's anything there at all
 const HANDS = 4;                // hands at most set to painting it
@@ -138,7 +160,7 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
             const at = i + Math.abs(p.k) * 5, c = ((at % 7) + 7) % 7, n = Math.floor(at / 7), out = c < 5 && t > 5 && t < 11 && tall > 11 && hash(n, p.k, 6) < 0.24;
             if (t === 2) k -= 0.8; else if (out) { r = ['fern', 'fern', 'red', 'blue', 'wood', 'fern'][Math.abs(p.k) % 6]; k = t === 6 ? 3 : t === 10 ? 0 : c % 2 && t < 9 ? 0 : 1; } else if ((c === 1 || c === 2) && ((t > 3 && t < 7) || (t > 8 && t < 12 && f > 1)) && hash(n, p.k, 7) < 0.85) { r = c === 1 ? 'ink' : 'wood'; k = c === 1 ? 1 : 0; } else if (c > 3 && c < 6 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.35) { r = 'wood'; k = c === 4 ? 1 : 0; }
             if (c < 5 && t > 1 && t < 6 && hash(n, p.k, 6) < 0.5) { r = ['fern', 'fern', 'red', 'blue', 'wood'][Math.abs(p.k) % 5]; k = t === 2 ? 3 : t === 5 ? 0 : c % 2 ? 1 : 2; } else if (c > 6 && c < 9 && t > 2 && t < 6 && hash(n, p.k, 7) < 0.7) { r = 'ink'; k = 1; } else if (c > 8 && c < 12 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.4) { r = f === 3 ? ramp : 'wood'; k = f === 3 ? base + 1 : c === 9 ? 1 : 0; }
-          } else if (p.look === 'gate' && Math.abs(p.u) < 1.5 && f < 22 - Math.abs(p.u) * Math.abs(p.u) * 4) { r = Math.abs(p.u) > 1.1 ? 'wood' : 'ink'; k = Math.abs(p.u) > 1.1 ? 1 : f < 4 ? 1 : 0; } else if (p.look === 'house' && tall > 6) {
+          } else if (GATEWAYS[p.look] && tall > 11) { [r, k] = GATEWAYS[p.look](p.u, f, ramp, base) ?? [r, k]; } else if (p.look === 'house' && tall > 6) {
             const c = (i + Math.abs(p.k) * 3) % 13, n = Math.floor((i + Math.abs(p.k) * 3) / 13);
             if (c < 2 && t > 2 && t < 6 && hash(n, p.k, 6) < 0.55) { r = t === 3 ? ramp : 'ink'; k = t === 3 ? base - 1 : 1; } else if (c > 5 && c < 9 && f < 5 && low === 0 && hash(n, p.k, 7) < 0.5) { r = f === 4 ? ramp : ['wood', 'blue', 'wood', 'green'][Math.abs(p.k) % 4]; k = f === 4 ? base + 1 : c === 6 ? 1 : 0; }
           } else if (p.look === 'palazzo' && tall > 6) {
