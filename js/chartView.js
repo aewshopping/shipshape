@@ -1,6 +1,6 @@
 // The battle seen on a chart: what the glass shows drawn back past all its art. The whole map at once, very simply: the
 // sea and its shallows, each kind of land in its own few flat colours, and a small mark for each ship, with the guns' arcs over
-// them. The land is the very picture the map page makes (sketch.js), of the land the battle is fought by, drawn finer; it's
+// them, and the course of the ship in hand to a mark like her own, hollow: her ghost. The land is the very picture the map page makes (sketch.js), of the land the battle is fought by, drawn finer; it's
 // worked out a little at a time and kept as one small canvas while the battle lasts.
 
 import { MAP } from './config.js';
@@ -26,6 +26,25 @@ function markOf(ctx, x, y, a, long, fort) {
   ctx.beginPath();
   for (const [u, v] of shape) ctx.lineTo(x + (c * u - s * v) * half, y + (s * u + c * v) * half);
   ctx.closePath();
+}
+
+/** How long a ship's mark is on the screen, pixels. */
+export const markLength = (ship, cam) => Math.max(MARK.least + MARK.unit * ship.plan.length, ship.plan.length * cam.scale);
+
+/** Where `ship` will be when the turn is done (`pose`): her mark over again, but pale and seen through. */
+export function drawGhostMark(ctx, cam, ship, pose) {
+  const p = cam.toScreen(pose.x, pose.y);
+  ctx.save();
+  ctx.lineJoin = 'round';
+  markOf(ctx, p.x, p.y, pose.heading, markLength(ship, cam), false);
+  for (const [width, stroke] of [[MARK.line + 2, 'rgba(8, 24, 42, 0.7)'], [MARK.line, '#ffffff']]) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.fill();
+  ctx.restore();
 }
 
 export class ChartView {
@@ -78,8 +97,8 @@ export class ChartView {
     ctx.lineJoin = 'round';
     ctx.lineWidth = MARK.line;
     for (const s of ships) {
-      const p = cam.toScreen(s.x, s.y), { length } = s.plan;
-      markOf(ctx, p.x, p.y, s.heading, Math.max(MARK.least + MARK.unit * length, length * cam.scale), s.fort);
+      const p = cam.toScreen(s.x, s.y);
+      markOf(ctx, p.x, p.y, s.heading, markLength(s, cam), s.fort);
       [ctx.fillStyle, ctx.strokeStyle] = COLOURS[s.side ? (s.seemsNeutral ? 'neutral' : s.side) : 'none'];
       ctx.fill();
       ctx.stroke();

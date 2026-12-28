@@ -12,6 +12,8 @@
 
 /** How far (pixels) a finger may wander before a tap becomes a drag. */
 const TAP_SLOP = 8;
+/** ...and how far on a ghost that a tap may choose a ship beneath: less, as there he may be moving her only a little. */
+const STILL = 4;
 
 export class PlanInput {
   /**
@@ -20,7 +22,7 @@ export class PlanInput {
    * @param {() => boolean} h.enabled may the course be plotted now?
    * @param {() => boolean} h.canLook may the view be panned and zoomed now?
    * @param {(cx:number, cy:number) => {x:number,y:number}|null} h.pick screen -> world point on the sea
-   * @param {(cx:number, cy:number, world:{x:number,y:number}) => {kind:string, offset?:{x:number,y:number}}|null} h.grab
+   * @param {(cx:number, cy:number, world:{x:number,y:number}) => {kind:string, offset?:{x:number,y:number}, taps?:boolean}|null} h.grab `taps`: pressed and let go without moving, it's a tap
    * @param {(cx:number, cy:number) => boolean} h.hover is the pointer over something grabbable?
    * @param {(cx:number, cy:number) => boolean} [h.tap] a tap: true if it fell on a ship (and was dealt with)
    * @param {(kind:string, p:{x:number,y:number}) => void} h.onDrag target point in world
@@ -38,7 +40,8 @@ export class PlanInput {
     this.mode = null;          // 'plot' | 'tap' | 'pan' | 'pinch' | null
     this.kind = null;
     this.offset = { x: 0, y: 0 };
-    this.start = null;         // where a tap began
+    this.start = null;         // where a tap began, or a plot that may yet be one
+    this.taps = false;         // whether the plot begun may yet be one
     this.pinch = null;         // {d, mx, my}: the fingers' spread and middle, last move
 
     el.addEventListener('pointerdown', (e) => this.#down(e));
@@ -94,6 +97,8 @@ export class PlanInput {
       this.mode = 'plot';
       this.kind = g.kind;
       this.offset = g.offset || { x: 0, y: 0 };
+      this.start = { ...p, button: 0 };
+      this.taps = !!g.taps;
       this.el.classList.add('grabbing');
       this.h.onStart(this.kind);
       this.h.onDrag(this.kind, { x: world.x + this.offset.x, y: world.y + this.offset.y });
@@ -117,6 +122,7 @@ export class PlanInput {
     this.pointers.set(e.pointerId, p);
     switch (this.mode) {
       case 'plot': {
+        if (Math.hypot(p.x - this.start.x, p.y - this.start.y) > STILL) this.taps = false;
         const world = this.h.pick(p.x, p.y);
         if (world) this.h.onDrag(this.kind, { x: world.x + this.offset.x, y: world.y + this.offset.y });
         break;
@@ -157,8 +163,11 @@ export class PlanInput {
     if (this.pointers.size) return;
     this.mode = null;
     this.el.classList.remove('grabbing');
-    if (mode === 'plot') this.#endPlot(false);
-    else if (mode === 'pan' || mode === 'pinch') this.h.onLookEnd();
+    if (mode === 'plot') {
+      const tapped = this.taps && !cancelled;
+      this.#endPlot(tapped);
+      if (tapped) this.h.tap?.(this.start.x, this.start.y);
+    } else if (mode === 'pan' || mode === 'pinch') this.h.onLookEnd();
     else if (mode === 'tap' && !cancelled && this.start.button === 0 && this.h.tap?.(this.start.x, this.start.y)) {
       // A tap on a ship: dealt with.
     } else if (mode === 'tap' && !cancelled && this.start.button === 0 && this.h.enabled()) {

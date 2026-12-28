@@ -253,7 +253,8 @@ code is expected to match it.
   Of two captains, each begins his turn with his first ship in hand and the glass laid on her (`#layGlass`, `rig.layOn`,
   `rig.laid`) at the `zoom` he ended his last with, or following her if it followed one (`game.looks`); `release` as he ends it.
   **The chart** (`chartView.js`): drawn back past the furthest the art goes (`rig.charting`), out to the whole map, `#draw` hands over to `#drawChart`: the land as the map page's picture has it (`surveyed` in `sketch.js`, 400 pixels a side, made a little at a time
-  once the battle's map is painted, or as it's wanted), the zones, the arcs and the rings, and a small mark for each ship and boat; no shot, smoke, men, courses or water bars, and no course can be plotted there. `ShipView.keep` keeps each ship's picture up meanwhile. By the owner's choice it stays as simple as that.
+  once the battle's map is painted, or as it's wanted), the zones, the arcs and the rings, and a small mark for each ship and boat; no shot, smoke, men or water bars. While planning, the course of the ship in hand (`#helmFor`) alone is shown and plotted there, her ghost a pale mark (`drawGhostMark`),
+  her ring small (`ringOn`), and a press on it that never moves a tap, to choose a ship whose mark lies within it (`#chartGrab`, `taps`). `ShipView.keep` keeps each ship's picture up meanwhile. By the owner's choice it's otherwise as simple as that.
   He may look anywhere on the map at any time (`#hold`).
   What lies off the screen isn't drawn (`camera.inSight`, with a margin): ships, their shadows, rafts, boats and
   particles. A ship out of sight still calls `ShipArt.keep`, which keeps up what her picture remembers from frame to

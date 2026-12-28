@@ -23,7 +23,7 @@ Controls work with touch, mouse or pen.
 * **Plot your course:** drag the ghost ship, or tap the sea to send it toward that point. You can plot at any zoom.
 * **Look about:** pinch (or turn the mouse wheel) to zoom and drag the sea to pan, anywhere on the map; the view then stays where you put
   it. Zoom right out for a chart of the whole map: the land and shallows in plain colours, a triangle for each ship, a square for each
-  battery, and the firing arcs. You can place ships and choose them there, but not plot a course. With two players, each turn opens on your first ship, zoomed as you left it when you last handed over.
+  battery, and the firing arcs. You can place ships there, choose them and plot their courses as on the map: the ghost of the ship in hand is a pale triangle. With two players, each turn opens on your first ship, zoomed as you left it when you last handed over.
 * **Telescope** (**V**): closes in on the ship you last chose (tapped, or by her card), or your first ship, and follows
   her as she sails. Zooming keeps it on her; tap another ship to swing it to her. Dragging the sea, or the telescope
   again, lets her go and leaves the view where it is.
