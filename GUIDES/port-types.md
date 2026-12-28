@@ -43,8 +43,12 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
 * **Whether any way in is to be left open.** The owner wants none by oversight; one may be `left` on purpose.
 * **The town's style, and one great thing to know it by.** Two styles drawn close up, side by side, settled Tripoli's at once.
 * **What stands high**, and how high: ground level, elevated or high.
-* **What its batteries are built of**, stone or timber, and which are pointed and which straight. Neither was asked at Malta, and both were changed after it was built.
-* **Whether the campaign fights in it.** If it's on a road every player must take, that settles how hard it may be.
+
+**Don't ask these; take them as settled** unless the owner says otherwise:
+
+* **Its batteries are stone.** (Malta's timber was asked for.)
+* **They're a mix of pointed and straight** (section 4 says which goes where).
+* **The campaign fights in it, if the place is on the campaign's map**: give its entry in `PLACES` its `map` and its `garrisonOf` (`campaign.js`), and run `campaign-check`. Only the Armament is still met at sea off it.
 
 ---
 
@@ -373,7 +377,8 @@ The owner's, and not to be reopened without a reason:
 * **Batteries are fronts of forts, and the fort is only for the look of it.** All six of Tripoli's are pointed, with six guns, three to a side. Each has a path its people can flee by.
 * **Whoever holds a port always has its batteries, as planned**, in a custom battle too, and chooses only ships besides, or none.
 * **The campaign's battles at Tripoli and Malta are fought in their harbours** (`map` on the place, and its `garrisonOf` among its `enemy`), but the Armament is met at sea off a port, never in it (`battleAt`).
-* **Malta's batteries are wooden**, wherever it's fought for; Tripoli's are stone.
+* **A port's batteries are stone, and a mix of pointed and straight**, unless the owner says otherwise. Malta's are wooden, wherever it's fought for, because it was asked for; Tripoli's six, built before this was settled, are all pointed.
+* **A port on the campaign's map is always fought for in its own harbour** there.
 * **Harbour and town are one**, joined by wall, quay or path.
 * **Tripoli is a white town under a red castle.** Honey stone throughout was turned down there.
 * **Each town's buildings, shapes and colours are its own**, worked out afresh where the game has nothing like them (section 6). Malta was a Christian town, and its first drawing, made over from Tripoli's, was turned down for its Islamic look.
