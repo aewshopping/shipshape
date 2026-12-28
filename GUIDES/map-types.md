@@ -81,6 +81,7 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Deep sea | `deep` | Nothing, and no chart |
 | Tripoli | `tripoli` | A port: the real harbour, traced from a plate of 1764 (`GUIDES/port-types.md`) |
 | Malta | `malta` | The same, from the next plate: Valletta between its two harbours, and open sea to the north-east |
+| Gibraltar | `gibraltar` | The same, from a chart of 1786: a garrison town under the Rock, and the bay open to the west |
 
 ### Ports
 
@@ -498,7 +499,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **More maps:** a strait, a coast in another climate, and maps in other climates, temperate or Arctic. A climate would be a map's own, unless
   the owner wants it as a choice beside the map: ask.
 * Fixed things such as a wreck or a beacon.
-* **Towns in other styles** (Ottoman, Italian, Spanish...), which the owner wants later. How one is made is in `GUIDES/port-types.md`; Tripoli's and Malta's are built. Towns are
+* **Towns in other styles** (Ottoman, Italian, Spanish...), which the owner wants later. How one is made is in `GUIDES/port-types.md`; Tripoli's, Malta's and Gibraltar's are built. Towns are
   scenery and their defences are forces (above), so a style is a new look and no rule changes for it. Only the quays and moles are new to a hull: a
   straight wall with deep water beside it. The map should leave low, open ground where a fort could stand.
 * The computer using shoals against a deeper enemy.

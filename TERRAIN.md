@@ -112,7 +112,10 @@ pixels (5.5 a world unit), crisp, and stamped over the ground. They aren't stret
 terraces like wedding cakes, faceted stars radiating from a summit, cliffs as picket fences, a crag field of
 blocks. The owner turned all of them down. High ground is drawn flat, as a stretch of rock, and only small things
 (boulders, skerries) stand up. (One kind of high ground is passed: a long **bluff**, only its face steep, the land behind it sloping gently back, and the ground on top never lifted up the picture. `bluffArt.js` paints it, `lab/heights.html`
-shows it, and `PLANS/heights.md` says why it's so. Flat round tops with a face all about them were turned down.)
+shows it, and `PLANS/heights.md` says why it's so. Flat round tops with a face all about them were turned down.
+A second kind, a **great ridge**, is drawn for Gibraltar's Rock at the owner's asking, and waits to be passed: `ridgeArt.js`, for a bluff marked `ridge`. It keeps the bluff's lesson, one unbroken
+crest with its steep face all on one side, and has a long slope toward the sun, of bare ribs with scrub running up between them. Two things spoiled it on the way: ribs all alike and close together looked like fur, so they're
+uneven, kinked and cut in facets; and lime in its palest tones looked like snow, so most of it is grey.)
 
 **Draw the rock by its nature**, with the sea's principles:
 
